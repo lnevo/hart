@@ -1,4 +1,4 @@
-"""The `worktree` events worktrees.py writes (wiki/projects/process-reset.md, P-L28)."""
+"""The `worktree` events of the event log, which the portal still reads; since rerail W4b nothing writes new ones."""
 
 from __future__ import annotations
 

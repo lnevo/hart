@@ -22,7 +22,7 @@ One hand-off at a time: the lead first, then the Superintendent, then the desk. 
 
 ## Clear and return, every role
 
-Every session clears itself: `make clear-self` as the last action of a turn, and the waiter types `/clear` once the session is idle. The cleared session reads its state home and takes its role back ([`clear-session.md`](clear-session.md)). No owner action and no peer is needed. Another session runs `make clear-session` only for a stuck session. A rule for one night goes in a bulletin with an expiry, never in a skill.
+Every session clears itself: `make clear-self` as the last action of a turn, and the waiter types `/clear` once the session is idle. The cleared session reads its state home and takes its role back ([`clear-session.md`](clear-session.md)). No owner action and no peer is needed. Another session runs `make clear-session` only for a stuck session. A rule for one night never goes in a skill.
 
 ## What /instructor checks
 

@@ -18,14 +18,17 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent")
+import events  # noqa: E402
+import lanes  # noqa: E402
 import owner_notify  # noqa: E402
 import pr_owner  # noqa: E402
+import proposed  # noqa: E402
 from pr_owner import Run, failing, landing, run_cmd  # noqa: E402
 
 UNLANDED_AFTER = timedelta(hours=2)
 SWEEP_GH_TIMEOUT = 8
 BRANCH_PREFIX = "agent/"  # why: only agent branches are shipped by make ready and landed by a session
-LIST_FIELDS = "number,headRefName,statusCheckRollup,updatedAt"
+LIST_FIELDS = "number,headRefName,statusCheckRollup,updatedAt,body"
 LIST_LIMIT = 100
 
 
@@ -35,6 +38,17 @@ def last_push(pr: Mapping[str, Any]) -> datetime | None:
         return datetime.fromisoformat(str(pr.get("updatedAt")).replace("Z", "+00:00"))
     except ValueError:
         return None
+
+
+def eta_ahead(pr: Mapping[str, Any], at: datetime) -> bool:
+    # why: a lane with an ETA still ahead is held on purpose; no ETA, an unreadable one or any error keeps the alarm
+    try:
+        project, lane = proposed.pr_lane(dict(pr)) or ("", "")
+        shown = lanes.open_etas(events.read(at.date() - timedelta(days=1)), at).get(project)
+        eta = shown.lanes.get(lane.casefold()) if shown else None
+        return eta is not None and eta.at >= at
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError):
+        return False
 
 
 def unlanded(
@@ -48,7 +62,12 @@ def unlanded(
         pushed = last_push(pr)
         if not isinstance(number, int) or not branch.startswith(BRANCH_PREFIX) or pushed is None:
             continue
-        if at - pushed < UNLANDED_AFTER or failing(pr.get("statusCheckRollup")) or is_landing(number):
+        if (
+            at - pushed < UNLANDED_AFTER
+            or failing(pr.get("statusCheckRollup"))
+            or is_landing(number)
+            or eta_ahead(pr, at)
+        ):
             continue
         hours = (at - pushed).total_seconds() / 3600
         found.append((number, f"#{number} {branch}: last push {hours:.0f} h ago: make land PR={number}"))

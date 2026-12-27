@@ -124,7 +124,7 @@ def _allowed(args: list[str], own_task: str) -> bool:
 
 
 MIMIC = re.compile(r"(lcos_mqtt_mimic|mimic_bus|mimic_http)(\.py)?")
-LAUNCHERS = re.compile(r"python[0-9.]*|uv|pipx|env|exec|nohup|caffeinate")
+LAUNCHERS = re.compile(r"(hart-)?python[0-9.]*|uv|pipx|env|exec|nohup|caffeinate")
 
 
 def mimic_start(command: str) -> bool:

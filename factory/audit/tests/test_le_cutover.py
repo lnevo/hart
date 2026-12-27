@@ -28,6 +28,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
 import test_build_layout_le as T  # noqa: E402  loads the builder and the audit once
+from repo_template import load_module  # noqa: E402
 
 B, AUDIT = T.B, T.AUDIT
 staging_key = T.staging_key
@@ -648,7 +649,7 @@ class ThreeLevels(unittest.TestCase):
         self.assertGreaterEqual(w, self.P.size[0])
 
     def test_audit_and_facts_on_the_candidate(self) -> None:
-        facts = T._load("check_layout_facts", T.ROOT / "jmri/build/schematic/check_layout_facts.py")
+        facts = load_module("check_layout_facts", T.ROOT / "jmri/build/schematic/check_layout_facts.py")
         # the tables as build_tables.py writes them: the build with its band panels (band_panels.add)
         bands_mod = importlib.import_module("band_panels")
         doc = tables.loads(self.data)

@@ -272,6 +272,16 @@ class Glob(Base):
 
     def test_git_failing_is_an_error(self) -> None:
         self.assertRaisesRegex(C.DataError, "git ls-files failed", C.find_sidecars, self.tmp)  # not a repo
+        for script, why in (
+            ("exit 1", "failed in .*: exit 1"),
+            ("kill -9 $$", "failed in .*: exit -9"),
+            (r"printf '\377.columns.csv\0'", "can't decode"),
+        ):
+            self.write("bin/git", f"#!/bin/sh\n{script}\n").chmod(0o755)
+            with self.subTest(script), mock.patch.dict("os.environ", {"PATH": f"{self.tmp}/bin:/usr/bin:/bin"}):
+                self.assertRaisesRegex(C.DataError, why, C.find_sidecars, self.tmp)
+        with mock.patch.dict("os.environ", {"PATH": f"{self.tmp}/none"}):
+            self.assertRaisesRegex(C.DataError, "could not run", C.find_sidecars, self.tmp)
 
     def test_main_reports_and_exits_1(self) -> None:
         side = self.write("t.columns.csv", HEAD + "a,x,int,,,,\n")

@@ -16,8 +16,8 @@ Owner order, 2026-12-22: "fill all the timings". Every gap in the build times on
 | T6a | A step-timings row and feed series per golden gate build step | site-builder | done, #3046 |
 | T6b | Land phases, whole test runs and merge-main as series | site-builder | done, #3052 |
 | T6 | Golden gate builds use the main checkout's cache folder: the ready tests step about 96 s to 18 s | unowned | done, #3027 |
-| T7 | Cut list: every figure on the Engineering page and the admin build-times card counts only the runs since the latest change that moved it (`CUTS` in `www/admin/build-times.js`); `www/scripts/tests/test_timing_cuts.py` fails when a PR named in this table has no row | site-builder | done, #3047 |
-| T8 | Cold split: the cold series cut at the first true cold run (#3060), so the cold medians count only cache-on runs; Windows cache-on series (not in the feed, see below) | site-builder | done, #3060 |
+| T7 | Cut list per series (`CUTS` in `www/admin/build-times.js`); removed by rerail W7b (2026-12-26): every figure counts from `CLEAN_START`, the end of ci-trim (#3120, 2026-12-23 01:11 UTC). History, the stringline and the fixed comparisons keep the older runs | site-builder | done, #3047; list removed |
+| T8 | Cold split: cold medians count only cache-on runs (#3060); `CLEAN_START` is later than the first true cold run; Windows cache-on series (not in the feed, see below) | site-builder | done, #3060 |
 | T4 | Timing trees and new instrumentation: the items under "Needs a timer" | site-builder | done, #3043, #3045, #3046, #3052; deploy rows stay empty until a deploy runs |
 | T5 | Cache-off runs (not a baseline) of make static and make panels (3 each, host=mac); the site-check series in the feed; this page | site-builder | done, #3048 |
 | label-cold | The page marks the cache-off cold series "cold, cache off" | site-builder | done, #3055 |
@@ -70,7 +70,7 @@ Host in the feed: a point carries `"mac"`, `"windows"` or `"cloud"` as a trailin
 
 ## Filled in lane T5
 
-- `static-cold`, `panels-cold`: three timed runs each on the Mac (host=mac) with the schematic cache off (`SCHEMATIC_CACHE=`, NOT a baseline), through `make static` and `make panels`. They are logged as `cold` and sit in the cold series; the page marks the panels history rows from 22 Dec "cache off" (lane label-cold; the 20 Dec point is a true cold). Lane T8 (#3060) cut the cold series at 2026-12-22 16:11 UTC, the first true cold run, so the cold medians no longer count them; the history rows still read "cold, cache off". Cache off repeats the sheet solve in every step. Medians, cache off: static 11 s (17, 11, 11), panels 653 s (629, 658, 653). A cold baseline is an empty `HART_CACHE_DIR` with the cache on (what the 12-20 and 12-21 profiles used); `SCHEMATIC_CACHE=` with an empty value is not that.
+- `static-cold`, `panels-cold`: three timed runs each on the Mac (host=mac) with the schematic cache off (`SCHEMATIC_CACHE=`, NOT a baseline), through `make static` and `make panels`. They are logged as `cold` and sit in the cold series; the page marks the panels history rows from 22 Dec "cache off" (lane label-cold; the 20 Dec point is a true cold). The cold medians start at `CLEAN_START` (2026-12-23), so they do not count them; the history rows still read "cold, cache off". Cache off repeats the sheet solve in every step. Medians, cache off: static 11 s (17, 11, 11), panels 653 s (629, 658, 653). A cold baseline is an empty `HART_CACHE_DIR` with the cache on (what the 12-20 and 12-21 profiles used); `SCHEMATIC_CACHE=` with an empty value is not that.
 - The four site-check parts as series, with plain labels; a series with no rows is left out of the feed.
 
 ## Needs a timer (lane T4)
@@ -86,7 +86,7 @@ Host in the feed: a point carries `"mac"`, `"windows"` or `"cloud"` as a trailin
 
 ## Cold split and Windows (lane T8, 2026-12-22)
 
-- True cold points (empty `HART_CACHE_DIR`, cache on, host=mac, worktree `timing-window`, 16:11 to 16:17 UTC): make panels cold 55, 54, 53 s, warm 13, 14, 14 s; make static cold 28, 27, 28, 26 s, warm 9, 9, 9 s. The three static warm rows were relabelled cold to warm by hand in the log. `CUTS` has a row for `static-cold` and `panels-cold` at that time; the cache-off runs stay in the history, labelled "cold, cache off" (`COLD_CACHE_OFF_FROM` and `_TO` in `www/admin/eng/index.html`).
+- True cold points (empty `HART_CACHE_DIR`, cache on, host=mac, worktree `timing-window`, 16:11 to 16:17 UTC): make panels cold 55, 54, 53 s, warm 13, 14, 14 s; make static cold 28, 27, 28, 26 s, warm 9, 9, 9 s. The three static warm rows were relabelled cold to warm by hand in the log. The medians start at `CLEAN_START`, after these runs; the cache-off runs stay in the history, labelled "cold, cache off" (`COLD_CACHE_OFF_FROM` and `_TO` in `www/admin/eng/index.html`).
 - Windows cache-on series (host=windows, 2026-12-22 11:59 EST, 16-core WSL box): make static cold 54.0 s, warm 15.4 s (medians of 3); make panels cold 107.1 s, warm 26.8 s. The 372 log rows are only in the comment on PR #2780 (comment 7959842332). The feed reads the Mac's log in the main checkout and no Windows rows are in it, so none of these points are on the page. Needed: the Windows log file (or its rows) copied into a place the feed reads, a rule for merging two logs, and run rows for make static (the comment's rows are step rows). No such path exists; none was made.
 - Windows warm `make static` rows are logged `cold`: make static does not write the schematic cache folder the label reads, so the folder is still empty on the second run. Read those rows by their time, not their label.
 
@@ -95,7 +95,7 @@ Host in the feed: a point carries `"mac"`, `"windows"` or `"cloud"` as a trailin
 | What | Before | After | Source |
 |------|--------|-------|--------|
 | make panels, cold (Mac) | 192 s | 54 s (55, 54, 53; warm 13, 14, 14) | 2026-12-20 profile; 2026-12-22 window, empty `HART_CACHE_DIR`, cache on; fix #3054 |
-| ready tests step (Stop 3, `ready-tests`) | 96 s median, 159 runs of 12-21 to the cut | 18 s median, 24 runs after it | feed series, cut `ready-tests` at #3027 in `CUTS` |
+| ready tests step (Stop 3, `ready-tests`) | 96 s median, 159 runs of 12-21 to the cut | 18 s median, 24 runs after it | feed series, split at #3027 |
 | make static (Mac) | | cold 28, 27, 28, 26 s; warm 9, 9, 9 s | 2026-12-22 window |
 | make static (Windows) | | cold 54.0 s, warm 15.4 s (medians of 3) | 11:59 EST window, main 1dd66099b787, host=windows, cache on; PR #2780 comment 7959842332 |
 | make panels (Windows) | | cold 107.1 s, warm 26.8 s | same window |

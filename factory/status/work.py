@@ -49,11 +49,13 @@ import events
 import gh_gate
 import github_prs
 import job_lanes
+from lane_eta import eta_at
 import lane_waits
 import merge_flow
 import merge_local
 import owners
 import proposed
+from proposed import listed_lane as pr_lane
 import sessions
 import step_timer
 import summary
@@ -78,14 +80,11 @@ from work_github import (
     read_pages as read_pages,
     wiki_pages,
 )
-from work_projects import (  # noqa: F401  # why: the old names other modules and tests import
+from work_projects import (  # why: the old names other modules and tests import
     ProjectBuilder as ProjectBuilder,
-    eta_time as eta_at,
-    lane_of as pr_lane,
     lands_stopped,
     ms,
     wiki_status as wiki_status,
-    work_state_module as lanes_module,
 )
 
 SCHEMA = 1
@@ -242,7 +241,7 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
     # why: the 'Starts after' cells place a planned lane (lane_waits.planned_start); a closed project's page is archived
     starts = {pid: lane_cells(t, STARTS_COLUMNS) for pid, t in {**(logs.archived or {}), **logs.pages}.items()}
     topics = proposed.topics(prs, logs.pages, now)  # why: D1214-d939: on the bodies as GitHub holds them
-    prs = proposed.adopt(prs, logs.pages, pr_lane)
+    prs = proposed.adopt(prs, logs.pages)
     read = (logs.pages, logs.archived or {}, logs.coordinators or [])
     projects = job_lanes.build_projects(unsampled, prs if prs_ok else None, *read, now, logs.jobs)
     unowned.label_proposed(projects, proposed.by_pr(topics))

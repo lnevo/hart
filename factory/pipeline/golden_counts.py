@@ -3,14 +3,19 @@
 
 from __future__ import annotations
 
+import json
+import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import hartlib.root
 
 hartlib.root.use("www/scripts", "factory/pipeline")
+import agents_page as ap
 import manifest_base
+import portal_search_index as si
 import repo_guide_page as rg
 
 EXPLAINED = "counts explain:"  # why: the note prefix the golden check counts and lists
@@ -134,6 +139,46 @@ class Counts:
         )
 
 
+def _read(path: Path) -> str:
+    return path.read_bytes().decode("utf-8")
+
+
+def _masked(page: str, template: str) -> tuple[str, dict[str, int]]:
+    lines = [line for line in template.split("\n") if ap.TOKEN.search(line)]
+    found: dict[str, int] = {}
+    for line in lines:
+        text, names, words = (ap.TOKEN.split(line)[i::4] for i in range(3))
+        spots = [r"(\d+)" if one is None else "[^<]*" for one in words]
+        hit = re.search("".join(re.escape(t) + s for t, s in zip(text, [*spots, ""], strict=True)), page)
+        if hit is None:
+            raise ValueError(f"{ap.PAGE_REL} does not hold the committed line {line.strip()[:80]!r}")
+        counted = [name for name, one in zip(names, words, strict=True) if one is None]
+        found |= zip(counted, map(int, hit.groups()), strict=True)
+    for line in lines:
+        if page.count(filled := ap.fill(line, found)) != 1:
+            raise ValueError(f"{ap.PAGE_REL} does not give one count of each name in {line.strip()[:80]!r}")
+        page = page.replace(filled, line)
+    return page, found
+
+
+def _page_changes(a: Path, b: Path) -> str:
+    template = _read(hartlib.root.REPO_ROOT / "www" / ap.PAGE_REL)
+    (old, was), (new, now) = (_masked(_read(p), template) for p in (a, b))
+    if old != new:
+        raise ValueError(f"{ap.PAGE_REL} differs outside its counts")
+    return ", ".join(f"{name} {was[name]} to {now[name]}" for name in was if was[name] != now[name])
+
+
+def _index_changes(a: Path, b: Path) -> str:
+    pages = [p.parent / ap.PAGE_REL for p in (a, b)]
+    said = _page_changes(*pages)
+    records = (si._index_record(ap.PAGE_REL, _read(p)) for p in pages)
+    old, new = (json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in records)
+    if _read(a).replace(old, new) != _read(b):
+        raise ValueError(f"it differs outside the counts in the record of {ap.PAGE_REL}")
+    return said
+
+
 class Explain:
     # why: what snapshot_outputs.compare takes as renames: the PR's moves (golden_renames.Renames), then its counts;
     # why: changed is the PR's diff (git diff --name-only --no-renames), which a source kind's globs are matched against
@@ -144,6 +189,15 @@ class Explain:
         # why: the first file of the diff a glob matches, named in the note; "" when none does
         regexes = [manifest_base.glob_regex(g) for g in globs]
         return next((p for p in self.changed if any(r.fullmatch(p) for r in regexes)), "")
+
+    def counted(self, pair: Any, globs: Iterable[str]) -> tuple[bool, str]:
+        if (same := pair.same_bytes()) or not (hit := self.sourced(globs)) or (both := pair.both()) is None:
+            return same, ""
+        try:
+            changes = (_index_changes if both[1].name == si.INDEX_NAME else _page_changes)(*both)
+        except (OSError, ValueError, ap.PageError) as err:
+            return False, str(err)
+        return True, f"the PR changes {hit}: {changes} in"
 
     def __bool__(self) -> bool:
         return bool(self.renames or self.counts)

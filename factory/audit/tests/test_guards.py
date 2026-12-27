@@ -139,6 +139,31 @@ class MainGuard(unittest.TestCase):
             subprocess.run(["git", "init", "-q", "-b", "main", other], check=True)
             self.assertEqual(code(f"git -C {other} push origin main", tree), 0)
             self.assertEqual(code(f"cd {other} && git commit -m x", tree), 0)
+        new, push, y = "switch -c z", "git push origin HEAD", self.repo
+        for want, command in (
+            (2, f"git -C {y} {new} && {push}"),
+            (2, f"git -C {y} checkout -b z; {push}"),
+            (2, f"(cd {y} && git {new}) && {push}"),
+            (2, f"git --git-dir={y}/.git {new} && {push}"),
+            (2, f"GIT_DIR={y}/.git git {new} && {push}"),
+            (2, f'git -C "$OTHER" {new} && {push}'),
+            (2, f"uv run git {new} && {push}"),
+            (2, f"env -C {y} sudo poetry run git {new} && {push}"),
+            (2, f"bash -c 'v=$(uv --cache-dir c run git {new})' && {push}"),
+            (2, f"pdm run bash -c 'git {new}' && {push}"),
+            (2, f"env -C {y} uv --cache-dir c run git {new} && {push}"),
+            (2, f"uv --cache-dir c run cd {y} && {push}"),
+            (2, f"uv run cd {y} && {push}"),
+            (2, f"git -C {y} {new} && uv run cd {y} && {push}"),
+            (2, f"pushd {y} && git {new} && pushd {tree} && popd | cat && {push}"),
+            (2, f"git {new} && pushd sub && popd && {push}"),
+            (0, f"git -C {tree}/sub {new} && {push}"),
+            (0, f"cd sub && git {new} && cd .. && {push}"),
+            (0, f"(git {new}) && {push}"),
+            (0, f'cd "$(git rev-parse --show-toplevel)" && git {new} && {push}'),
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(code(command, tree), want)
 
     def test_a_field_command_publish_is_blocked(self) -> None:
         code, out = in_process(PUBLISH_CMD, self.repo)
@@ -205,6 +230,7 @@ class OperatingFlag(unittest.TestCase):
             "./tools/hosts/redeploy_commit.sh abc --pi",
             'HOSTS="--pi --win" make redeploy COMMIT=abc',
             'export HOSTS="--pi"; make redeploy COMMIT=abc',
+            'export HOSTS="--pi"; uv run export HOSTS="--mac"; make redeploy COMMIT=abc',
             "HOSTS=--all && make redeploy COMMIT=abc",
             "tools/hosts/pi_quit_panelpro.sh --for-deploy",
             "tools/hosts/pi_start_panelpro.sh",
@@ -226,6 +252,7 @@ class OperatingFlag(unittest.TestCase):
             "python3 -X dev -W ignore -u jmri/layouts/hart/scripts/speedmatch/speedmatch.py drop /tmp/j.py",
             "python3 -Wignore jmri/layouts/hart/scripts/speedmatch/speedmatch.py drop /tmp/j.py",
             "cd jmri/layouts/hart/scripts/speedmatch && python3 -m speedmatch pom p.json --send",
+            "hart-python jmri/layouts/hart/scripts/speedmatch/speedmatch.py pom p.json --send",
             'make speedmatch ARGS="pom p.json --apply --consists-broken --send"',
             "make speedmatch ARGS='drop /tmp/job.py'",
         )

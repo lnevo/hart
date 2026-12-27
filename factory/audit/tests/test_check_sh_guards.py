@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from collections.abc import Callable
 from pathlib import Path
@@ -47,10 +48,7 @@ class GuardsShTest(unittest.TestCase):
         # why: owner D1222-21ac; the two notice ratchets live only in the report cards
         for name in ("habits", "py-sizes"):
             self.assertNotIn(name, NAMES)
-        listed = subprocess.run(
-            ["python3", "factory/pipeline/manifest.py", "list"], cwd=ROOT, check=True, capture_output=True, text=True
-        )
-        steps = {line.split()[0] for line in listed.stdout.splitlines() if line.strip()}
+        steps = {s["name"] for s in tomllib.loads((ROOT / "factory/pipeline/checks.toml").read_text())["step"]}
         self.assertTrue(steps)
         self.assertEqual(set(), steps & {"habits", "py-sizes"})
 

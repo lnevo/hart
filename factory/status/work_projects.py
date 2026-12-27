@@ -1,34 +1,20 @@
 from __future__ import annotations
 
 import re
-import sys
 from datetime import datetime
-from types import ModuleType
 from typing import Any
 
 import close_rules
 import events
 from lane_table import LANE_SUFFIX, lane_states, lane_what, lane_whats, multi_id, state_kind
+from lane_eta import eta_at
 import lead_context
+import project_pages
+from proposed import listed_lane as lane_of
 import summary
 import unowned
 import work_model
 from work_model import PROJECTS, Project
-
-_LANES: list[ModuleType | None] = []
-
-
-def work_state_module() -> ModuleType | None:
-    # why: a tree an older build.py extracted lacks factory/repo and hartlib; that is no lane status, not a failed build
-    if not _LANES:
-        try:
-            import work_state
-        except (ImportError, SystemExit) as err:  # why: work_state.py exits when tools/hartlib/src is not above it
-            print(f"work.py: lane status not read, factory/agent/work_state.py did not load: {err}", file=sys.stderr)
-            _LANES.append(None)
-        else:
-            _LANES.append(work_state)
-    return _LANES[0]
 
 
 def wiki_status(text: str) -> tuple[str, str, str]:
@@ -98,8 +84,7 @@ class ProjectBuilder:
             return Project(pid, title or pid, "done", f"{work_model.ARCHIVED}{pid}.md")
         text = self.pages.get(pid, "")
         title, status, coord = wiki_status(text)
-        state = work_state_module()
-        taken = state.coordinator(pid, text, [*self.evs, *self.coordinators]) if state is not None else None
+        taken = project_pages.coordinator(pid, text, [*self.evs, *self.coordinators])
         if taken is not None and taken.source == "event":
             coord = f"{taken.name}, since {taken.since:%Y-%m-%d %H:%M}"
         claims = [m.strip() for m in re.findall(r"^Claimed:\s*(.+)$", text, re.M)]
@@ -138,7 +123,7 @@ class ProjectBuilder:
             self.project_event(p, ev, own[0])
         # why: an event opens and changes no lane (an ask names a free-text one); lanes come from the records and GitHub
         if not own[1] and ev["kind"] == "note" and "eta" in ev:
-            p.eta, p.eta_at = ev["eta"], eta_time(ev["eta"], ev["at"])
+            p.eta, p.eta_at = ev["eta"], eta_at(ev["eta"], ev["at"])
 
     def project_event(self, p: Project, ev: dict[str, Any], pid: str) -> None:
         if ev.get("status") == "done":
@@ -178,11 +163,6 @@ class ProjectBuilder:
         )
 
 
-def lane_of(pr: dict[str, Any]) -> tuple[str, str] | None:
-    state = work_state_module()
-    return state.listed_lane(pr) if state is not None else None
-
-
 def old_head(text: str, head: str) -> bool:
     m = re.search(r"\b([0-9a-f]{12})\b", text)
     return bool(m and head and not head.startswith(m.group(1)))
@@ -204,12 +184,6 @@ def lands_stopped(evs: list[dict[str, Any]], prs: list[dict[str, Any]]) -> list[
 def pid_status_from_events(pages: dict[str, str], archived: dict[str, str], pid: str) -> bool:
     # why: Project events set the status only for a project with no wiki Status line of its own and no archived page.
     return not wiki_status(pages.get(pid, ""))[1] and (pid in pages or pid not in archived)
-
-
-def eta_time(eta: str, given: str) -> str:
-    # why: An ETA as a local ISO time, read at `given` (the note's time) by work_state.eta_at; '' when it is no time or work_state.py did not load.
-    state = work_state_module()
-    return str(state.eta_at(eta, given)) if state is not None else ""
 
 
 def ms(ts: str) -> float:

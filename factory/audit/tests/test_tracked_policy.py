@@ -6,11 +6,13 @@ import contextlib
 import importlib.util
 import io
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -71,8 +73,41 @@ class PolicyTest(unittest.TestCase):
                 self.assertEqual(POLICY.main(Path(plain)), 1)
         self.assertRegex(out.getvalue(), r"^FAIL git ls-files -ci --exclude-standard failed in .*not a git repository")
 
+    def test_exit_1_of_any_listing_is_one_fail_line(self) -> None:
+        for listing in ("-ci --exclude-standard", "-s", "--"):
+            fake = self.repo / "bin/git"
+            fake.parent.mkdir(exist_ok=True)
+            fake.write_text(f'#!/bin/sh\ncase "$*" in *"ls-files -z {listing}"*) exit 1;; esac\n')
+            fake.chmod(0o755)
+            out = io.StringIO()
+            with (
+                self.subTest(listing),
+                mock.patch.dict(os.environ, {"PATH": f"{fake.parent}:/usr/bin:/bin"}),
+                contextlib.redirect_stdout(out),
+            ):
+                self.assertEqual(POLICY.main(self.repo), 1)
+            self.assertRegex(out.getvalue(), r"^FAIL git ls-files .*failed in .*: exit 1\n$")
+
 
 class PreCommitHookTest(unittest.TestCase):
+    def test_the_hook_runs_the_real_check_on_a_commit(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            top = Path(tmp)
+            _git(top, "init", "-q")
+            for rel in ("factory/audit/check_tracked_policy.py", "tools/hartlib/src/hartlib"):
+                (top / rel).parent.mkdir(parents=True, exist_ok=True)
+                copy = shutil.copytree if (ROOT / rel).is_dir() else shutil.copy
+                copy(ROOT / rel, top / rel)
+            _git(top, "config", "core.hooksPath", str(ROOT / ".githooks"))
+            commit = ["git", "-C", tmp, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "x"]
+            for name, code, said in ((".env", 1, "FAIL forbidden file: .env"), ("a.md", 0, "OK: nothing tracked")):
+                (top / name).write_text("x\n")
+                _git(top, "add", name)
+                done = subprocess.run(commit, capture_output=True, text=True, timeout=60)
+                self.assertEqual(done.returncode, code, done.stderr)
+                self.assertIn(said, done.stdout + done.stderr)
+                _git(top, "rm", "-q", "--cached", name)
+
     def run_hook(self, folders: tuple[str, ...]) -> subprocess.CompletedProcess[str]:
         with tempfile.TemporaryDirectory() as tmp:
             top = Path(tmp)

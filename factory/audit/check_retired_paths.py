@@ -6,7 +6,6 @@ from __future__ import annotations
 import csv
 import os
 import re
-import subprocess
 import sys
 from datetime import date, timedelta
 from pathlib import Path
@@ -15,7 +14,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
-from hartlib.core.files import GitError, tracked_files  # noqa: E402
+from hartlib.core.files import GitError, git_stdout, tracked_files  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 LIST = "factory/audit/retired_paths.csv"
@@ -56,19 +55,13 @@ def pattern(olds: list[str]) -> re.Pattern[str]:
 
 
 def _grep(root: Path, olds: list[str]) -> list[tuple[str, int, str]]:
-    cmd = ["git", "-C", str(root), "grep", "-I", "-n", "-z", "--no-color", "-F"]
+    args = ["grep", "-I", "-n", "-z", "--no-color", "-F"]
     for old in olds:
-        cmd += ["-e", old]
-    cmd += ["--", ".", f":(exclude){LIST}", *(f":(exclude){h}" for h in HISTORY)]
-    try:
-        done = subprocess.run(cmd, capture_output=True, timeout=120)
-    except (OSError, subprocess.SubprocessError) as err:
-        raise GitError(f"git grep could not run in {root}: {err}") from err
-    if done.returncode not in (0, 1):  # why: git grep exits 1 when nothing matches
-        detail = done.stderr.decode("utf-8", "replace").strip() or f"exit {done.returncode}"
-        raise GitError(f"git grep failed in {root}: {detail}")
+        args += ["-e", old]
+    args += ["--", ".", f":(exclude){LIST}", *(f":(exclude){h}" for h in HISTORY)]
+    found = git_stdout(root, *args, codes=(0, 1), timeout=120)  # why: git grep exits 1 when nothing matches
     hits = []
-    for line in filter(None, os.fsdecode(done.stdout).split("\n")):
+    for line in filter(None, os.fsdecode(found).split("\n")):
         name, num, text = line.split("\0", 2)
         hits.append((name, int(num), text))
     return hits

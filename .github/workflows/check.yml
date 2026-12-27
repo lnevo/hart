@@ -20,7 +20,7 @@ concurrency:
 # The jobs: `guards` runs the cheap static checks (factory/ci/guards.sh) beside `plan` and cancels a pull request's run
 # when one fails; `plan` says which path the change takes; on the full path `shard` runs factory/check.sh on three runners,
 # each with CHECK_SHARD=<i>/3 (factory/ci/shards.py: every job on exactly one shard, the panels jobs on shard 1, the rest
-# balanced by job count), or, for a pull request whose changed paths factory/ci/select_checks.py can narrow (a website or
+# balanced by the seconds in shard_weights.tsv), or, for a pull request whose changed paths factory/ci/select_checks.py can narrow (a website or
 # ops data content edit), on one runner with CHECK_SHARD=1/1 and CHECK_ONLY the exact names it selected; `check`, the
 # required status check, passes only when the guards and every planned shard passed, and every job the shards planned
 # has a result. A
@@ -58,6 +58,9 @@ jobs:
       test_seed: ${{ steps.seed.outputs.seed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env:                    # a fetch that stands still fails and is tried again
+          GIT_HTTP_LOW_SPEED_LIMIT: 1000
+          GIT_HTTP_LOW_SPEED_TIME: 30
         with:
           fetch-depth: 2        # a pull request's merge commit and its first parent (the base): the changed paths
       # the plugin before the verdict: changed_kind.py reads the unit-job declarations, which load it
@@ -200,6 +203,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env:                    # a fetch that stands still fails and is tried again
+          GIT_HTTP_LOW_SPEED_LIMIT: 1000
+          GIT_HTTP_LOW_SPEED_TIME: 30
         with:
           fetch-depth: 2
       - run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills'
@@ -302,6 +308,9 @@ jobs:
       CHECK_BASE: HEAD^1    # the ratchets' base, as the shards'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env:                    # a fetch that stands still fails and is tried again
+          GIT_HTTP_LOW_SPEED_LIMIT: 1000
+          GIT_HTTP_LOW_SPEED_TIME: 30
         with:
           fetch-depth: 2
       - run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills'
@@ -351,6 +360,9 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env:                    # a fetch that stands still fails and is tried again
+          GIT_HTTP_LOW_SPEED_LIMIT: 1000
+          GIT_HTTP_LOW_SPEED_TIME: 30
       - id: python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -391,6 +403,9 @@ jobs:
         shard: ${{ fromJSON(needs.plan.outputs.matrix || '[1,2,3]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env:                    # a fetch that stands still fails and is tried again
+          GIT_HTTP_LOW_SPEED_LIMIT: 1000
+          GIT_HTTP_LOW_SPEED_TIME: 30
         with:
           fetch-depth: 2
       - run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills'
@@ -526,6 +541,9 @@ jobs:
       CHECK_BASE: HEAD^1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env:                    # a fetch that stands still fails and is tried again
+          GIT_HTTP_LOW_SPEED_LIMIT: 1000
+          GIT_HTTP_LOW_SPEED_TIME: 30
         with:
           fetch-depth: 2
       - run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills'
@@ -549,6 +567,26 @@ jobs:
         # the guards job runs on this path too, so the guards in the docs list (rulings, retired-paths,
         # docs-index) run there only, once per tree (JOB 57 on #2780; lane L19 of ci-trim)
         run: DOCS_SKIP="$(bash factory/ci/guards.sh --names elsewhere | paste -sd' ' -)" bash factory/ci/docs_checks.sh
+  # Whether the shard weights are stale: outside `check`'s needs, so it costs the required check no time and no red.
+  shard-weights:
+    needs: [plan, shard]
+    if: ${{ !cancelled() && needs.plan.outputs.kind == 'full' && needs.shard.result == 'success' }}
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env:                    # a fetch that stands still fails and is tried again
+          GIT_HTTP_LOW_SPEED_LIMIT: 1000
+          GIT_HTTP_LOW_SPEED_TIME: 30
+        with:
+          sparse-checkout: factory/ci
+      - run: python3 factory/ci/shards.py stale "$GITHUB_RUN_ID"
+        env:
+          GH_TOKEN: ${{ github.token }}
   # The required status check. It runs whatever happened before it (always()), so a cancelled, failed or wrongly
   # skipped shard, docs-light or plan is a failed `check`, never a skipped one (which a required check would let through).
   check:
@@ -562,6 +600,9 @@ jobs:
       # python3, so it checks out that folder alone, with no file contents outside it (5-7 s for the whole checkout),
       # and sets up no Python; green_tree.py reads the trees of HEAD and HEAD^1, which the two commits hold
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env:                    # a fetch that stands still fails and is tried again
+          GIT_HTTP_LOW_SPEED_LIMIT: 1000
+          GIT_HTTP_LOW_SPEED_TIME: 30
         with:
           fetch-depth: 2
           filter: blob:none

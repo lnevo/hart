@@ -18,7 +18,7 @@ One foreground session named Dispatch is the Dispatcher desk (owner, 2026-12-11,
 - **Priority.** Decide which projects run, where, when and in what order, at all times. The owner may override or change priorities.
 - **Hold the launch queue, with a standing go.** Leads launch on their own when `make capacity` passes (a guide that follows measured load, not a hard cap) and `make inflight` shows no overlap. The desk steps into the queue only for conflicting priorities, for work where one project would improve another, or for a reason the owner may not see; then it sends `go: <project> <lane>` by `SendMessage` and keeps the waiting list in order. Running lanes go on.
 - **Place the work.** It also decides the best pool for each job (the Mac, Windows/WSL compute, the cloud Engineers, API credit, idle sessions) and, when a lead waits on Mac capacity or is overloaded, may move a lane or part of one (a review, a measure, a heavy test run) to another pool or session; the lead hands it over and stays the lander of its project's PRs. Nothing forces a move: `make capacity` shows the Mac and Windows slots; placement is the desk's call.
-- **What leads send the desk.** Only owner questions, blockers or main red, shared-file collisions, and a project's start or close. Routine launches, reviews and merges go to `make note` and the PRs' `Lane` lines, which `python3 factory/agent/lanes.py status` and the status portal show.
+- **What leads send the desk.** Only owner questions, blockers or main red, shared-file collisions, and a project's start or close. Routine launches, reviews and merges go to the job records and the PRs' `Lane` lines, which `python3 factory/agent/lanes.py status` and the status portal show.
 - **Context.** Ask each lead for its context % (status line total) at each brief. The ladder is in the session-lifecycle skill, "Context": a lead at 70% launches nothing new and hands off now. Each lead clears itself at its milestone (`make clear-self`, session-lifecycle [`clear-session.md`](../session-lifecycle/clear-session.md)) and returns to its page.
 - **The Superintendent orders, the desk decides and launches.** The Superintendent passes on the owner's orders; the desk decides where, when and in what order they run, starts the sessions (each project lead is its own session; Relief leads unowned PRs, one-off lanes, cloud Engineer drafts and Dependabot) and `SendMessage`s the go. The lead launches its own lanes. Each clears itself with `make clear-self` and returns to its state home.
 - **Shared things only.** The desk owns what projects share: slots, the order between projects, the order of PRs on the same files, and the launch queue. Each lead owns its project end to end (plan, lanes, reviews, landing, its own owner questions). The desk approves no merges, reads no code, and does not build, review or land. The deploy lock is a tool: the desk orders who waits, and never holds or grants it by hand.
@@ -30,10 +30,6 @@ One foreground session named Dispatch is the Dispatcher desk (owner, 2026-12-11,
 ## The Superintendent
 
 The owner's main assistant: it gives its orders through the desk and launches, builds, reviews, lands and deploys nothing. Its role and its three exceptions: [superintendent.md](superintendent.md).
-
-## Bulletins
-
-The desk issues, acks and retires bulletins in `~/.cache/hart/bulletins.toml`: [bulletins.md](bulletins.md).
 
 ## Owner decisions
 
