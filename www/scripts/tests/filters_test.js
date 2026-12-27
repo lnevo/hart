@@ -7,7 +7,10 @@ const path = require("path");
 const vm = require("vm");
 
 const window = {};
-vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "..", "admin", "filters.js"), "utf8"), { window, document: {}, localStorage: {} });
+const admin = name => fs.readFileSync(path.join(__dirname, "..", "..", "admin", name), "utf8");
+const ctx = vm.createContext({ window, document: {}, localStorage: {} });
+vm.runInContext(admin("admin-wire.js"), ctx);
+vm.runInContext(admin("filters.js"), ctx);
 const F = window.HartFilters;
 
 assert.deepStrictEqual(["running", "remote", "review", "ci", "merged", "done", "blocked", "queued", undefined].map(F.stateOf),
@@ -28,4 +31,10 @@ const paged = [{ lane: "b", project: "P", order: 1, who: "Ann", start: "2026-12-
 const by = sort => paged.slice().sort(F.compare(sort)).map(l => l.lane);
 assert.deepStrictEqual([by("project"), by("state"), by("start"), by("who")], [["a", "b", "c"], ["c", "a", "b"], ["c", "b", "a"], ["b", "c", "a"]]);
 assert.deepStrictEqual(lanes.filter(l => F.stateOf(l.status) === "queued").map(l => l.lane), ["Join", "Gate"]);
+// A lane's state is hartState's: a `state` that is not text leaves the status to file the lane.
+const work = { projects: [{ id: "p", lanes: [{ id: "bad", state: { a: 1 }, status: "running" }, { id: "q", status: "queued" }] }] };
+const ids = state => F.projects(work, { project: "all", state, sort: "project" }).flatMap(p => p.lanes.map(l => l.id)).join();
+assert.deepStrictEqual([ids("running"), ids("queued")], ["bad", "q"]);
+const two = { projects: [{ id: "a", lanes: [{ status: "queued" }] }, { id: "b", lanes: [{ state: { a: 1 }, status: "running" }] }] };
+assert.strictEqual(F.projects(two, { project: "all", state: "all", sort: "state" }).map(p => p.id).join(), "b,a");
 console.log("filters_test: ok");

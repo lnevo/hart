@@ -134,8 +134,10 @@ const fromDay=l=>l.carried&&l.started?`<br><span class="mute">from ${esc(l.start
 
 /** A lane's state word: work.json's `state`, else its `status`; a value that is not text shows nothing. */
 const laneState=l=>(typeof l.state==='string'&&l.state)||(typeof l.status==='string'?l.status:'');
-/** An open lane's ETA as written, with its day when `eta_at` is not on the day of `built`. */
-const etaText=(l,built)=>{const d=String(l.eta_at||'').slice(0,10);
+/** An open lane's ETA as written, with its day when `eta_at` is not on the day of `built`;
+    none when `eta_at` is not text. */
+const etaText=(l,built)=>{if(l.eta_at!=null&&typeof l.eta_at!=='string') return '';
+  const d=(l.eta_at||'').slice(0,10);
   return l.eta&&d&&built&&d!==built.slice(0,10)&&!String(l.eta).includes(d)?`${short(d)} ${hm(l.eta_at)}`:l.eta;};
 
 /** A project's lanes as a table: lane (with its name), state, what it is doing (with any blocker), PRs, ETA (an OPEN lane's only), last change. */

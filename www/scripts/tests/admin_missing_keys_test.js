@@ -103,6 +103,20 @@ box.checked = true;
 box.on.change();
 assert.strictEqual(cells.map(c => c[1]).sort().join(), "l,m");
 
+// The start text shows in an Up next row's small line, and a lane's start in the Lanes by project "Started" column.
+const dom = () => ({ kids: [], textContent: "", append(...k) { this.kids.push(...k); }, replaceChildren(...k) { this.kids = k; }, setAttribute() {} });
+ctx.hartEl = (tag, text) => Object.assign(dom(), { textContent: text == null ? "" : String(text) });
+Object.assign(ctx.document, { createElement: dom });
+boxes["upnext-rows"] = dom();
+Object.assign(ctx, { hartUpFilter: { projects() {}, count() {}, choice: () => ({ project: "all", state: "all", sort: "eta" }) },
+  hartNextState: { now, running: [], work: { up_next: [{ lane: "a", start_at: tomorrow }] } } });
+vm.runInContext(grab(sup, "hartPaintUpNext"), ctx);
+ctx.hartPaintUpNext();
+assert.ok(all(boxes["upnext-rows"]).includes("starts 28 Dec 09:00"), all(boxes["upnext-rows"]));
+ctx.hqLanes = { now, projects: [{ id: "p", lanes: [{ id: "s", status: "running", started: "2026-12-27T08:30:00" }] }] };
+ctx.hqPaintLanes();
+assert.strictEqual(cells[0][6], "08:30");
+
 // The status project pages: a state that is not text shows nothing, and an ETA on another day names it.
 const status = path.join(__dirname, "..", "..", "..", "factory", "status", "site", "work", "projects.js");
 const site = { window: null, Portal: { esc: v => String(v == null ? "" : v), short: d => "day " + d.slice(8, 10), hm: t => String(t || "").slice(11, 16), ms: Date.parse, when: String, out: () => "" } };
@@ -110,4 +124,9 @@ site.window = site;
 vm.runInNewContext(fs.readFileSync(status, "utf8"), site);
 const drawn = [site.Work.lanesTable, site.Work.openTable].map(f => f({ lanes: [{ id: "A", status: "running", state: { a: 1 }, eta: "09:00", eta_at: tomorrow, prs: [] }] }, "2026-12-27T12:00:00"));
 drawn.forEach(html => assert.ok(html.includes(">day 28 09:00<") && !html.includes("[object"), html));
+// an eta_at that is not text shows no time
+[site.Work.lanesTable, site.Work.openTable].forEach(f => {
+  const html = f({ lanes: [{ id: "A", status: "running", eta: "09:23", eta_at: 5, prs: [] }] }, "2026-12-27T12:00:00");
+  assert.ok(!html.includes("09:23") && !html.includes("day "), html);
+});
 console.log("admin_missing_keys_test: ok");
