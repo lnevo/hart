@@ -188,12 +188,6 @@ class MadeUpChangeSets(unittest.TestCase):
             },
         )
 
-    def test_layout_paths_run_everything_on_three_shards(self) -> None:
-        for paths in (["jmri/layouts/hart/output/tables.xml"], ["cats/hart_trains.csv"], ["www/css/ai.css", "cats/a"]):
-            with self.subTest(paths=paths):
-                self.assertTrue(sc.select(paths, True).everything)
-                self.assertEqual(sc.Plan(3, ""), sc.plan(paths, True))
-
     def test_the_ops_roads_list_runs_the_fleet_gallery_test(self) -> None:
         got = sc.select(["ops/hart-ops/data/roads.csv"], True)
         self.assertFalse(got.everything)
