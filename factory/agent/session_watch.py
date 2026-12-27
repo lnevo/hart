@@ -28,7 +28,7 @@ import pr_unlanded  # noqa: E402
 import session_inbox  # noqa: E402
 import session_line  # noqa: E402
 import session_registry  # noqa: E402
-from context_monitor import base_dir, read_json  # noqa: E402
+from context_monitor import base_dir, parse_at, read_json  # noqa: E402
 
 LABEL = "com.hartrailroad.sessionwatch"
 INTERVAL = 180
@@ -71,14 +71,6 @@ class Ctx:
     sessions: list[Session] = field(default_factory=list)
     state: dict[str, Any] = field(default_factory=dict)
     gh: Callable[[], list[dict[str, Any]]] = lambda: pr_unlanded.list_open(GH_TIMEOUT)
-
-
-def parse_at(text: Any) -> datetime | None:
-    try:
-        at = datetime.fromisoformat(str(text))
-    except ValueError:
-        return None
-    return at if at.tzinfo else None
 
 
 def event_states(log: Path) -> dict[str, tuple[str, str]]:

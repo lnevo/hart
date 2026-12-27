@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import re
 import sys
@@ -21,6 +20,7 @@ hartlib.root.use("factory/agent", root=ROOT)
 import events  # noqa: E402
 import session_registry  # noqa: E402
 import tab_title  # noqa: E402
+from context_monitor import read_dict  # noqa: E402
 
 PAGES = Path("wiki") / "projects"
 LEAD = re.compile(r"^Lead: (.+?), since ", re.M)
@@ -28,24 +28,16 @@ STATUS = re.compile(r"^Status: (\S+)", re.M)
 ADDRESS = "ListAgents lists the names the desk can address"
 
 
-def read_entry(path: Path) -> dict[str, Any]:
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
-
-
 def entry(session_id: str, env: dict[str, str] | None = None, folder: Path | None = None) -> dict[str, Any]:
     env = dict(os.environ) if env is None else env
     folder = folder or session_registry.sessions_dir()
     pid = env.get("CLAUDE_PID", "")
     # why: the name lives in the registry under the pid through a /clear; the session id there may still be the old one
-    found = read_entry(folder / f"{pid}.json") if pid.isdigit() else {}
+    found = read_dict(folder / f"{pid}.json") if pid.isdigit() else {}
     if found or not session_id:
         return found
     for path in sorted(folder.glob("*.json")):
-        data = read_entry(path)
+        data = read_dict(path)
         if data.get("sessionId") == session_id:
             return data
     return {}
@@ -148,7 +140,7 @@ def last_context(session_id: str, env: dict[str, str] | None = None) -> str:
     folder = Path(env.get("HART_STATUSLINE_DIR") or Path.home() / ".cache" / "hart" / "statusline")
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", session_id):
         return "-"
-    reading = read_entry(folder / f"{session_id}.json").get("*")
+    reading = read_dict(folder / f"{session_id}.json").get("*")
     pct = reading.get("pct") if isinstance(reading, dict) else None
     return f"{pct}%" if type(pct) is int else "-"
 

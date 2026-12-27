@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 import session_registry
+from context_monitor import read_dict, write_text_atomic
 
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 DONE_TITLE = "done - clear me"
@@ -93,11 +94,7 @@ def read_record(path: Path) -> Record | None:
 
 
 def registry_name(pid: int, registry: Path | None = None) -> str:
-    try:
-        data = json.loads(((registry or session_registry.sessions_dir()) / f"{pid}.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return ""
-    name = data.get("name") if isinstance(data, dict) else None
+    name = read_dict((registry or session_registry.sessions_dir()) / f"{pid}.json").get("name")
     return name.strip() if isinstance(name, str) else ""
 
 
@@ -146,10 +143,7 @@ def claim(title: str, env: Mapping[str, str] | None = None, registry: Path | Non
     session = env.get("CLAUDE_CODE_SESSION_ID", "")
     now = datetime.now().astimezone().isoformat(timespec="seconds")
     rec = Record(title, session, pid, registry_name(pid, registry), now)
-    folder.mkdir(parents=True, exist_ok=True)
-    tmp = folder / f".{pid}.tmp"
-    tmp.write_text(json.dumps(rec._asdict()), encoding="utf-8")
-    os.replace(tmp, folder / f"{pid}.json")
+    write_text_atomic(folder / f"{pid}.json", json.dumps(rec._asdict()))
     return rec
 
 

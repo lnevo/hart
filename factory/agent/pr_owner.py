@@ -11,6 +11,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from context_monitor import write_text_atomic
+
 OWNERS_ENV = "HART_PR_OWNERS_DIR"
 LAND_ENV = "HART_LAND_LOGS"  # why: ship_merge.land_dir(): <N>.log and <N>.result of make land
 OPEN_FILE = "open.json"
@@ -39,10 +41,7 @@ def run_cmd(args: list[str], **kw: Any) -> subprocess.CompletedProcess[str]:
 
 
 def write_json(path: Path, data: Any) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f"{path.name}.{os.getpid()}.part")
-    tmp.write_text(json.dumps(data, indent=1), encoding="utf-8")
-    os.replace(tmp, path)
+    write_text_atomic(path, json.dumps(data, indent=1))
 
 
 def landing(pr: int) -> bool:
