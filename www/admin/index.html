@@ -1756,8 +1756,8 @@ function hartPaintWork(got, now) {
   const handText = !running ? "Missing projects" : hands == null ? "Missing built" : hartNword(hands, "hand-off due", "hand-offs due");
   hartSet("handoff-running", handText);
   hartSet("duty-handoff", handText === "Missing projects" || handText === "Missing built" ? handText : handText.replace(" due", " due ↗"));
-  const handShort = !running ? "Missing projects" : hands == null ? "Missing built" : hartNword(hands, "hand-off ↗", "hand-offs ↗");
-  hartSet("wire-handoff", handShort);
+  const over = hartOverContext(work);
+  hartSet("wire-handoff", over == null ? "Missing sessions" : hartNword(over, "session ↗", "sessions ↗"));
   if (!("main" in work)) hartSet("wire-main", "Missing main");
   else hartSet("wire-main", hartMainText(work.main, "wire"));
   hartPaintDeploys(work, now);

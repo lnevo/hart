@@ -140,6 +140,11 @@ function hartHandoffs(projects, built) {
   return n;
 }
 
+function hartOverContext(work) {
+  if (!work || typeof work !== "object" || !Array.isArray(work.sessions)) return null;
+  return work.sessions.filter(s => hartNum(s, "context") > 70).length;
+}
+
 function hartLetter(card) {
   if (!card || typeof card !== "object") return null;
   if (typeof card.letter !== "string" || !card.letter) return null;

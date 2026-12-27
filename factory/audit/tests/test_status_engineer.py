@@ -95,11 +95,12 @@ class CrewRows(unittest.TestCase):
         for pair in ([old, new], [new, old]):
             self.assertEqual([r["context"] for r in engineer.rows(pair, NOW)], [41])
 
-    def test_a_reading_over_two_hours_old_has_no_number(self) -> None:
-        (r,) = engineer.rows([comment(line(at="2026-12-19 10:49 EST"))], NOW)
-        self.assertEqual((r["context"], r["at"]), (None, "2026-12-19T10:49:00-05:00"))
-        (r,) = engineer.rows([comment(line(at="2026-12-19 10:50 EST"))], NOW)
+    def test_a_reading_keeps_its_number_and_time_for_24_hours_then_the_row_goes(self) -> None:
+        (r,) = engineer.rows([comment(line(at="2026-12-19 05:50 EST"))], NOW)
+        self.assertEqual((r["context"], r["at"]), (52, "2026-12-19T05:50:00-05:00"))
+        (r,) = engineer.rows([comment(line(at="2026-12-18 12:50 EST"))], NOW)
         self.assertEqual(r["context"], 52)
+        self.none(line(at="2026-12-18 12:49 EST"), line(at="2026-12-18 11:50 EST"))
 
     def test_a_future_time_gives_no_row_and_hides_no_other(self) -> None:
         self.none(line(at="2026-12-19 12:51 EST"), line(at="2099-12-31 23:59 EST"))
@@ -142,23 +143,23 @@ class CrewCall(unittest.TestCase):
             got = engineer.read(NOW, real)
         return got, said.getvalue()
 
-    def test_every_page_of_the_comments_changed_in_the_last_six_hours_is_asked_for(self) -> None:
+    def test_every_page_of_the_comments_changed_in_the_last_day_is_asked_for(self) -> None:
         got, said = self.read(json.dumps([comment("a report")] * engineer.PAGE + [comment(GOOD)]))
         self.assertEqual(([r["context"] for r in got], said), ([52], ""))
         ((cmd, kw),) = self.calls
-        url = "repos/lnevo/hart/issues/2780/comments?since=2026-12-19T11:50:00Z&per_page=100"
+        url = "repos/lnevo/hart/issues/2780/comments?since=2026-12-18T17:50:00Z&per_page=100"
         self.assertEqual(cmd, ["gh", "api", "--paginate", url])
         self.assertEqual(kw["timeout"], 20)
 
-    def test_a_reading_three_hours_old_is_still_asked_for_and_shows_without_a_number(self) -> None:
-        edited = datetime(2026, 12, 19, 14, 50, tzinfo=UTC)  # why: the line's own time; not edited since
+    def test_a_reading_seven_hours_old_is_asked_for_and_shows_its_number(self) -> None:
+        edited = datetime(2026, 12, 19, 10, 50, tzinfo=UTC)  # why: the line's own time; not edited since
 
         def real(cmd: list[str], **_kw: Any) -> subprocess.CompletedProcess[str]:
             since = datetime.fromisoformat(cmd[-1].split("since=")[1].split("&")[0])
-            found = [comment(line(at="2026-12-19 14:50 UTC"))] if edited >= since else []
+            found = [comment(line(at="2026-12-19 10:50 UTC"))] if edited >= since else []
             return subprocess.CompletedProcess(cmd, 0, json.dumps(found), "")
 
-        self.assertEqual([r["context"] for r in engineer.read(NOW, real)], [None])
+        self.assertEqual([r["context"] for r in engineer.read(NOW, real)], [52])
 
     def test_a_failed_late_or_odd_answer_gives_no_rows_and_repeats_none_of_it(self) -> None:
         offline = f"error connecting to api.github.com {SECRET}"

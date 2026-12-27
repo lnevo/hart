@@ -15,11 +15,8 @@ from work_model import Run
 PR = 2780  # why: each crew session keeps one comment of its own on this PR and edits it
 OWNER = github_prs.REPO_SLUG.split("/")[0]  # why: the PR is public; a comment from any other login is not read
 NAMES = ("Cloud Engineer 1", "Cloud Engineer 2", "Cloud Engineer 3", "Windows Engineer")
-# why: a number shows for 2 h (as sessions.STALE); comments are asked for over 6 h, so a quiet session keeps its row
-# without a number until then
-STALE = timedelta(hours=2)
-WINDOW = timedelta(hours=6)
-PAGE = 100  # why: the most GitHub gives at once; oldest first, and a busy 6 h had 201, so every page is read
+WINDOW = timedelta(hours=24)  # why: an idle session's context does not change, so its last reading stays for a day
+PAGE = 100  # why: the most GitHub gives at once; oldest first, and a busy day has several pages, so every page is read
 TIMEOUT = 20
 NEW_YORK = ZoneInfo("America/New_York")
 ZONES = {"UTC": UTC, "EST": timezone(timedelta(hours=-5)), "EDT": timezone(timedelta(hours=-4))}
@@ -45,14 +42,14 @@ def reading(comment: Any, now: datetime) -> tuple[datetime, dict[str, Any]] | No
     except ValueError:
         return None
     # why: EST in summer or EDT in winter is a wrong time, not a reading
-    if when > now or (m[4] != "UTC" and when.astimezone(NEW_YORK).tzname() != m[4]):
+    if when > now or now - when > WINDOW or (m[4] != "UTC" and when.astimezone(NEW_YORK).tzname() != m[4]):
         return None
     return when, {
         "session": m[5].lower().replace(" ", "-"),
         "name": m[5],
         "model": f"{got[1].title()} {got[2]}.{got[3]}" if (got := MODEL_ID.match(m[6] or "")) else m[6] or "",
         "projects": [],
-        "context": int(m[1]) if now - when <= STALE else None,  # why: a stale reading keeps the row with no number
+        "context": int(m[1]),
         "at": when.astimezone(NEW_YORK).isoformat(),
     }
 
