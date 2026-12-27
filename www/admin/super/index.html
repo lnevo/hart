@@ -393,7 +393,7 @@ window.HARTHqFrame.clock();
 <p>…</p>
 </div><p><a href="#upnext">View every up-next lane →</a> · <a href="#lanes">View lanes by project →</a></p></section></div>
 <div hidden data-view data-parent="projects" id="upnext" class=spread>
-<section class="box full"><h2 id="upnext-heading">Up next</h2><p>Every open lane, as the GM page's Running today box lists them: by PRIO, then the sooner ETA.</p>
+<section class="box full"><h2 id="upnext-heading">Up next</h2><p>Every open lane, as the GM page's Running today box lists them: by project, in the project page's order.</p>
 <div id="upnext-filters"></div><div id="upnext-rows"><p>…</p></div><p><a href="#projects">Back to projects →</a></p></section></div>
 <div hidden data-view data-parent="" id="cards" class=spread><p id="cards-wait">…</p></div>
 <div hidden data-view data-parent="cards" id="card-overall" class=spread></div>
@@ -682,9 +682,10 @@ function hartPaintUpNext() {
   if (!all) { rows.replaceChildren(hartEl("p", "Missing up_next")); return; }
   hartUpFilter.projects(st.running.map(p => ({ id: p.id, title: p.title })));
   const c = hartUpFilter.choice();
-  const laneOf = r => ((st.running.find(p => p.id === r.project) || {}).lanes || []).find(l => l && l.id === r.lane) || {};
-  const item = r => ({ project: r.project, order: r.order, prio: r.prio, eta_at: r.eta_at, state: r.state, start: r.start_at, who: laneOf(r).who, lane: r.lane });
-  const keep = all.filter(r => (c.project === "all" || r.project === c.project) && (c.state === "all" || window.HartFilters.stateOf(r.state) === c.state))
+  const laneOf = r => hartRowLane(st.running, r);
+  const stateOf = r => laneOf(r).state || r.state;
+  const item = r => ({ project: r.project, order: r.order, prio: r.prio, eta_at: r.eta_at, state: stateOf(r), start: r.start_at, who: laneOf(r).who, lane: r.lane });
+  const keep = all.filter(r => (c.project === "all" || r.project === c.project) && (c.state === "all" || window.HartFilters.stateOf(stateOf(r)) === c.state))
     .sort((a, b) => window.HartFilters.compare(c.sort)(item(a), item(b)));
   hartUpFilter.count(keep.length, all.length, "lanes");
   rows.replaceChildren();
@@ -699,7 +700,7 @@ function hartPaintUpNext() {
     const bits = [r.project, r.prio == null ? "no PRIO" : "PRIO " + r.prio, laneOf(r).who, hartStartText(r, st.now)].filter(Boolean);
     const span = document.createElement("span");
     span.append(link, hartEl("small", bits.join(" · ")));
-    row.append(span, hartEl("b", (t == null ? "no ETA" : hartEtaLabel(t, st.now)) + " · " + String(r.state || "") + (late ? " · " + late : "")));
+    row.append(span, hartEl("b", (t == null ? "no ETA" : hartEtaLabel(t, st.now)) + " · " + String(stateOf(r) || "") + (late ? " · " + late : "")));
     rows.append(row);
   });
 }

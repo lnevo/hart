@@ -1681,7 +1681,7 @@ function hartLine(parts, href, late) {
   return row;
 }
 
-function hartUpNextRows(list, now) {
+function hartUpNextRows(list, now, projects) {
   return (Array.isArray(list) ? list : []).filter(r => r && typeof r === "object").map(r => {
     const t = hartLaneInstant(r.eta_at || r.eta, now);
     const late = t != null && t < now;
@@ -1689,7 +1689,7 @@ function hartUpNextRows(list, now) {
     const at = r.eta && t != null ? hartEtaLabel(t, now) : r.eta ? String(r.eta) : start || "no ETA";
     return {
       title: (r.lane ? r.lane + " · " : "") + String(r.title || r.lane || ""),
-      mark: at + " · " + String(r.state || ""),
+      mark: at + " · " + String(hartRowLane(projects, r).state || r.state || ""),
       late,
       href: typeof r.url === "string" && r.url ? r.url : "/admin/super/#projects",
     };
@@ -1699,7 +1699,7 @@ function hartUpNextRows(list, now) {
 function hartPaintRunning(work, now) {
   const rows = document.getElementById("running-rows");
   const sess = hartSessionRows(work.sessions, now);
-  const next = hartUpNextRows(work.up_next, now);
+  const next = hartUpNextRows(work.up_next, now, work.projects);
   const head = text => hartEl("h3", text, { class: "blk" });
   const more = (n, href) => (n > 0 ? [hartEl("a", "+" + n + " more", { class: "more", href })] : []);
   const sBox = hartEl("div", null, { class: "rblk" });
@@ -2124,7 +2124,7 @@ function hqPaintPools(hq) {
   box.replaceChildren(...(d && Array.isArray(d.pools) ? d.pools : []).filter(p => p && p.name && p.state).map(p => {
     const row = hartEl("div", null, { class: "row" });
     const age = typeof p.age_min === "number" ? "read " + hqAge(p.age_min * 60) + " ago" : "";
-    row.append(hartEl("span", [p.name, p.why, age].filter(Boolean).join(" · ")), hartEl("b", p.state));
+    row.append(hartEl("span", [p.name, p.why, age].filter(Boolean).join(" · ")), hartEl("b", p.state.replace(/ /g, "\u00a0"), { style: "flex:none" }));
     return row;
   }));
 }

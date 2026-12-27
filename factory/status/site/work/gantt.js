@@ -9,7 +9,7 @@
 'use strict';
 const {esc,ms}=Portal;
 const at=t=>new Date(t).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
-const FULL={ROW:14,HEAD:16,PAD:{l:300,r:16,t:22,b:8},COL:{lane:8,state:112,eta:196},W:1100,TITLE:30,ID:14};
+const FULL={ROW:14,HEAD:16,PAD:{l:300,r:16,t:22,b:8},COL:{lane:8,state:112,eta:212},W:1100,TITLE:30,ID:14};
 // the compact chart (GM page, half width): tight rows, short text; only open lanes and today's merges (opt.compact)
 const SMALL={ROW:11,HEAD:13,PAD:{l:178,r:8,t:16,b:4},COL:{lane:4,state:74,eta:130},W:640,TITLE:24,ID:10};
 const MIN_W=4, HATCH=14;

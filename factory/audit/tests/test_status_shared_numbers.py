@@ -151,7 +151,7 @@ let cells=[];const hqTable=(h,r)=>{cells=r;return el('table')},hqLanesTable=el('
             stubs
             + f"const hartNextState={{running:[{json.dumps(project)}],now,built:'',work:{{up_next:{json.dumps(rows)}}}}};"
             + "const hqLanes={projects:hartNextState.running,now};"
-            + "".join(fn(WIRE, n) + "\n" for n in ("hartLateText", "hartStartText"))
+            + "".join(fn(WIRE, n) + "\n" for n in ("hartLateText", "hartStartText", "hartRowLane"))
             + "".join(
                 fn(SUPER, n) + "\n"
                 for n in ("hartProjectDue", "hartPaintUpNext", "hartNextRow", "hartActiveRow", "hqPaintLanes")

@@ -57,6 +57,12 @@ function hartState(lane) {
   return { remote: "running", review: "in review", ci: "in checks" }[status] || status;
 }
 
+// An up_next row's state is its lane's, which says more than the row's own status word.
+function hartRowLane(projects, row) {
+  const project = (Array.isArray(projects) ? projects : []).find(p => p && p.id === row.project);
+  return ((project && project.lanes) || []).find(l => l && l.id === row.lane) || {};
+}
+
 // And the one reader of an ETA. work.json writes a full time; a bare "HH:MM" is that time today, or the next day when it is long past.
 function hartLaneInstant(eta, nowMs) {
   if (typeof eta !== "string") return null;
@@ -88,7 +94,7 @@ function hartLateText(t, nowMs) {
 // Up next: the expected start of a row, "" for data without one.
 function hartStartText(row, nowMs) {
   const t = row && typeof row.start_at === "string" && row.start_at ? Date.parse(row.start_at) : NaN;
-  if (!Number.isNaN(t)) return "starts " + hartEtaLabel(t, nowMs);
+  if (!Number.isNaN(t)) return (t > nowMs ? "starts " : "started ") + hartEtaLabel(t, nowMs);
   return row && typeof row.start_text === "string" ? row.start_text : "";
 }
 
