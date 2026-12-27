@@ -153,7 +153,7 @@ class Verdict(unittest.TestCase):
         self.s.write(".claude/skills/s/SKILL.md", "# S\n")  # untracked
         self.s.write(".claude/agents/a.md", "# A\n")
         git(self.s.repo, "add", ".claude/agents/a.md")  # staged
-        self.s.write("docs/INDEX.md", "# Index\n\n- s\n")  # unstaged, as make docs-index leaves it
+        self.s.write("docs/INDEX.md", "# Index\n\n- s\n")
         uncommitted = self.s.verdict()
         self.assertEqual("docs: 3 changed paths, all Markdown docs", uncommitted)
         self.s.commit("skill")
