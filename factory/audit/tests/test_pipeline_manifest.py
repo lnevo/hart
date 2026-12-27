@@ -8,7 +8,6 @@ on the stand-in manifest in test_pipeline_manifest_check_sh.py. Both import thei
 
 from __future__ import annotations
 
-import importlib.util
 import io
 import os
 import re
@@ -21,16 +20,15 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
+from repo_template import load_module
+
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-SPEC = importlib.util.spec_from_file_location("pipeline_manifest", ROOT / "factory/pipeline/manifest.py")
-M = importlib.util.module_from_spec(SPEC)
-sys.modules[SPEC.name] = M  # its dataclasses look their module up while the class is made
-SPEC.loader.exec_module(M)
+M = load_module("pipeline_manifest", ROOT / "factory/pipeline/manifest.py")
 
 TRACKED = {
     "tools/a.py",

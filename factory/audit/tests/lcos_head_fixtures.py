@@ -1,10 +1,11 @@
 from __future__ import annotations
 
-import importlib.util
 import json
 import sys
 import tempfile
 from pathlib import Path
+
+from repo_template import load_module
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -12,19 +13,9 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-
-
-def _load(name: str):
-    spec = importlib.util.spec_from_file_location(name, ROOT / f"docs/wiring/scripts/{name}.py")
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module  # its dataclasses look their module up while the module loads
-    spec.loader.exec_module(module)
-    return module
-
-
-SNAP = _load("sml_snapshot")
-RULES = _load("lcos_head_rules")
+WIRING = ROOT / "docs/wiring/scripts"
+SNAP = load_module("sml_snapshot", WIRING / "sml_snapshot.py")
+RULES = load_module("lcos_head_rules", WIRING / "lcos_head_rules.py")
 BUMPER = sys.modules["lcos_bumper_side"]  # the module lcos_head_rules imported, not a second copy
 
 
