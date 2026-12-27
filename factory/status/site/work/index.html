@@ -375,7 +375,7 @@ function deploys(D){
   const counts=D.block_counts||[];  // by rule id, over block_days; older data has none
   $('#blockwrap').hidden=!D.blocks.length&&!counts.length;
   $('#blocklist').innerHTML=D.blocks.slice(0,FEED_SHOWN).map(b=>`<li><span class="t">${esc(hm(b.at))}</span><span class="k">${esc(b.hook)}</span><span>${esc(b.rule)}</span></li>`).join('');
-  $('#blockcounts').innerHTML=counts.map(c=>`<li><span class="t">${esc(D.block_days||7)} days</span><span class="k">${esc(c.count)}</span><span>${esc(c.rule)}</span></li>`).join('');
+  $('#blockcounts').innerHTML=counts.map(c=>`<li><span class="t">${esc(typeof D.block_days==='number'?D.block_days:7)} days</span><span class="k">${esc(c.count)}</span><span>${esc(c.rule)}</span></li>`).join('');
 }
 let feedAll=false;
 function feed(D){

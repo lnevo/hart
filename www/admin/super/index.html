@@ -641,7 +641,7 @@ function hartNextRow(project, now, built) {
       bits.push("Missing lane");
       return;
     }
-    const piece = [hartField(lane, "id"), lane.state || hartField(lane, "status"), lane.who, hartLaneWords(lane)];
+    const piece = [hartField(lane, "id"), hartState(lane) || (lane.status == null ? "Missing status" : ""), hartWho(lane), hartLaneWords(lane)];
     const t = hartLaneInstant(lane.eta_at, now);
     if (t != null) piece.push(hartEtaLabel(t, now));
     else if ("eta" in lane) piece.push("Missing eta");
@@ -689,8 +689,8 @@ function hartPaintUpNext() {
   hartUpFilter.projects(st.running.map(p => ({ id: p.id, title: p.title })));
   const c = hartUpFilter.choice();
   const laneOf = r => hartRowLane(st.running, r);
-  const stateOf = r => laneOf(r).state || r.state;
-  const item = r => ({ project: r.project, order: r.order, prio: r.prio, eta_at: r.eta_at, state: stateOf(r), start: r.start_at, who: laneOf(r).who, lane: r.lane });
+  const stateOf = r => hartRowState(st.running, r);
+  const item = r => ({ project: r.project, order: r.order, prio: r.prio, eta_at: r.eta_at, state: stateOf(r), start: r.start_at, who: hartWho(laneOf(r)), lane: r.lane });
   const keep = all.filter(r => (c.project === "all" || r.project === c.project) && (c.state === "all" || window.HartFilters.stateOf(stateOf(r)) === c.state))
     .sort((a, b) => window.HartFilters.compare(c.sort)(item(a), item(b)));
   hartUpFilter.count(keep.length, all.length, "lanes");
@@ -703,10 +703,10 @@ function hartPaintUpNext() {
     const href = typeof r.url === "string" && r.url ? r.url : "#projects";
     const link = hartEl("a", (r.lane ? r.lane + " · " : "") + String(r.title || r.lane || ""), { href: href.startsWith("/admin/super/#") ? href.slice(href.indexOf("#")) : href });
     if (href.startsWith("/") && !href.startsWith("/admin/super/#")) link.setAttribute("data-local-only", "");
-    const bits = [r.project, r.prio == null ? "no PRIO" : "PRIO " + r.prio, laneOf(r).who, hartStartText(r, st.now)].filter(Boolean);
+    const bits = [r.project, r.prio == null ? "no PRIO" : "PRIO " + r.prio, hartWho(laneOf(r)), hartStartText(r, st.now)].filter(Boolean);
     const span = document.createElement("span");
     span.append(link, hartEl("small", bits.join(" · ")));
-    row.append(span, hartEl("b", (t == null ? "no ETA" : hartEtaLabel(t, st.now)) + " · " + String(stateOf(r) || "") + (late ? " · " + late : "")));
+    row.append(span, hartEl("b", (t == null ? "no ETA" : hartEtaLabel(t, st.now)) + " · " + stateOf(r) + (late ? " · " + late : "")));
     rows.append(row);
   });
 }
@@ -971,7 +971,7 @@ function hartPaintBlocks(work, slot) {
   }
   slot.replaceChildren(...(work.blocks.length ? work.blocks.map(hartBlockRow) : [hartEmpty()]));
   if (!Array.isArray(work.block_counts) || !work.block_counts.length) return;
-  slot.append(hartEl("h3", "By rule, last " + (work.block_days || 7) + " days"));
+  slot.append(hartEl("h3", "By rule, last " + hartBlockDays(work) + " days"));
   work.block_counts.forEach(b => {
     const row = hartEl("div", null, { class: "row" });
     row.append(hartEl("span", hartField(b, "rule")), hartEl("b", hartField(b, "count")));
@@ -1295,7 +1295,7 @@ function hqPaintLanes() {
   const c = hqLanesFilter.choice();
   const all = [];
   projects.forEach(p => (p.lanes || []).forEach(l => all.push({ p, l, project: p.title || p.id || "", prio: l.prio, eta_at: l.eta_at,
-    state: l.state || l.status, start: l.started || l.planned_start, who: l.who, lane: l.id })));
+    state: hartState(l), start: l.started || l.planned_start, who: hartWho(l), lane: l.id })));
   // done and merged lanes are hidden unless the bar's box is checked or "Merged today" is picked
   const keep = all.filter(r => (c.project === "all" || r.p.id === c.project) && (c.state === "all" || window.HartFilters.stateOf(r.state) === c.state))
     .filter(r => c.done || c.state === "merged" || window.HartFilters.stateOf(r.state) !== "merged")
@@ -1304,13 +1304,13 @@ function hqPaintLanes() {
   const rows = keep.map(({ p, l }) => {
     const words = hqLaneWords(l);
     const due = hartLaneInstant(l.eta_at, now);
-    const late = window.HartFilters.stateOf(l.state || l.status) === "merged" ? "" : hartLateText(due, now);
+    const late = window.HartFilters.stateOf(hartState(l)) === "merged" ? "" : hartLateText(due, now);
     const began = hartLaneInstant(l.started, now);
     return [
       p.title || p.id || HQ_NR,
-      (l.id || HQ_NR) + (l.who ? " · " + l.who : "") + (words ? " · " + words : ""),
+      (l.id || HQ_NR) + (hartWho(l) ? " · " + hartWho(l) : "") + (words ? " · " + words : ""),
       hqLaneBar(l, now),
-      hqCap(l.state || l.status),
+      hqCap(hartState(l)),
       (l.prs || []).length ? (l.prs || []).map(n => "#" + n).join(" ") : "—",
       l.blocker || l.waits || "—",
       began == null ? "—" : hartEtaLabel(began, now),

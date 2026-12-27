@@ -54,7 +54,8 @@ function span(l,now){
   if(k==='planned'&&!eta&&a>now) return {a,b:a,late:false,noEta:true};
   return {a:Math.min(a,now),b:now,late:true,eta:eta||NaN};
 }
-const tip=(l,k,s,now)=>[`${l.id} · ${l.state||k}`,l.what,l.who?'who: '+l.who:'',
+const str=v=>typeof v==='string'?v:'';
+const tip=(l,k,s,now)=>[`${l.id} · ${str(l.state)||k}`,l.what,str(l.who)?'who: '+l.who:'',
   (l.prs||[]).length?'PRs '+l.prs.map(n=>'#'+n).join(', '):'',
   l.waits?'waits on: '+l.waits:'',
   k==='planned'?`planned start ${at(s.a)}`:l.started?`started ${at(ms(l.started))}`:'',

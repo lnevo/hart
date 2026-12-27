@@ -136,7 +136,7 @@ function mount(host, key, onChange) {
     lanes in the chosen state. A project left with none is dropped. */
 function projects(work, c) {
   const eta = l => (OPENISH(l) ? l.eta_at : "");
-  const item = (p, l) => ({ project: p.title || p.id, prio: l.prio, eta_at: eta(l), state: l.state || l.status, start: l.started || l.planned_start, who: l.who, lane: l.id });
+  const item = (p, l) => ({ project: p.title || p.id, prio: l.prio, eta_at: eta(l), state: (typeof l.state === "string" && l.state) || l.status, start: l.started || l.planned_start, who: l.who, lane: l.id });
   const rows = (work.projects || []).filter(p => p && (c.project === "all" || p.id === c.project)).map(p => {
     const lanes = (p.lanes || []).filter(l => c.state === "all" || stateOf(l.state || l.status) === c.state);
     const top = lanes.map(l => item(p, l)).sort(compare(c.sort))[0] || {};

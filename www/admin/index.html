@@ -1692,7 +1692,7 @@ function hartUpNextRows(list, now, projects) {
     const at = r.eta && t != null ? hartEtaLabel(t, now) : r.eta ? String(r.eta) : start || "no ETA";
     return {
       title: (r.lane ? r.lane + " · " : "") + String(r.title || r.lane || ""),
-      mark: at + " · " + String(hartRowLane(projects, r).state || r.state || ""),
+      mark: at + " · " + hartRowState(projects, r),
       late,
       href: typeof r.url === "string" && r.url ? r.url : "/admin/super/#projects",
     };
@@ -2130,10 +2130,10 @@ function hqPoolRow(hq, key, id) {
 function hqPaintPools(hq) {
   const box = document.getElementById("pl-state"), d = hqHeadquarters(hq);
   if (!box) return;
-  box.replaceChildren(...(d && Array.isArray(d.pools) ? d.pools : []).filter(p => p && p.name && p.state).map(p => {
+  box.replaceChildren(...(d && Array.isArray(d.pools) ? d.pools : []).filter(p => p && hartText(p.name) && hartText(p.state)).map(p => {
     const row = hartEl("div", null, { class: "row" });
     const age = typeof p.age_min === "number" ? "read " + hqAge(p.age_min * 60) + " ago" : "";
-    row.append(hartEl("span", [p.name, p.why, age].filter(Boolean).join(" · ")), hartEl("b", p.state.replace(/ /g, "\u00a0"), { style: "flex:none" }));
+    row.append(hartEl("span", [p.name, hartText(p.why), age].filter(Boolean).join(" · ")), hartEl("b", p.state.replace(/ /g, "\u00a0"), { style: "flex:none" }));
     return row;
   }));
 }
