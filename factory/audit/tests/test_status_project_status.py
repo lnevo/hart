@@ -9,6 +9,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/status", "factory/agent")
 import summary  # noqa: E402
+import work_model  # noqa: E402
 
 
 def line(*states):
@@ -78,8 +79,8 @@ class UnstartedRowsTest(unittest.TestCase):
 
         b = work_projects.ProjectBuilder([], [], {"p": self.PAGE}, {}, [])
         p = b.project("p")
-        p.lanes.append(work_projects.Lane(id="P-1", status="merged"))
-        p.lanes.append(work_projects.Lane(id="P-2b-docs", status="running"))
+        p.lanes.append(work_model.Lane(id="P-1", status="merged"))
+        p.lanes.append(work_model.Lane(id="P-2b-docs", status="running"))
         return b.finish({}, datetime(2026, 12, 12, tzinfo=timezone.utc))[0]
 
     def test_rows_without_a_lane_are_counted(self):
@@ -95,7 +96,7 @@ class PageRowStatesTest(unittest.TestCase):
 
         b = work_projects.ProjectBuilder([], [], {"p": self.HEAD + rows}, {}, [])
         p = b.project("p")
-        p.lanes.extend(work_projects.Lane(id=i, status=s) for i, s in lanes)
+        p.lanes.extend(work_model.Lane(id=i, status=s) for i, s in lanes)
         got = b.finish({}, datetime(2026, 12, 12, tzinfo=timezone.utc))[0]
         d = {
             "id": "p",

@@ -21,7 +21,6 @@ import reconcile  # noqa: E402
 import waves  # noqa: E402
 import work  # noqa: E402
 import work_check  # noqa: E402
-from test_status_job_lanes import from_events  # noqa: E402
 
 TZ = timezone(timedelta(hours=-5))
 NOW = datetime(2026, 12, 9, 15, 0, tzinfo=TZ)
@@ -166,43 +165,14 @@ class MergedNoteReaders(unittest.TestCase):
         found = lanes.lane_states([pr], [{**self.NOTE, "text": "part 1 merged #6"}], NOW)
         self.assertEqual([(ln.id, ln.prs) for ln in found["p"]], [("P-L1", [7])])
 
-    def test_work_marks_the_lane_merged_on_the_same_note(self) -> None:
-        own = [lane_truth.Pr(19, "MERGED", "agent/claude/p-l1")]
-        ln = work.Lane("P-L1", status="running")
-        work.apply_lane_note(ln, dict(self.NOTE), own)
-        self.assertEqual(ln.status, "merged")
-        for text, prs in (("merges next", own), ("merged #18", own), (self.NOTE["text"], None)):
-            other = work.Lane("P-L1", status="running")
-            work.apply_lane_note(other, {**self.NOTE, "text": text}, prs)
-            self.assertEqual(other.status, "running", text)
-
-    def test_work_ends_the_lane_on_a_note_naming_a_pr_only_an_event_logged(self) -> None:
-        logged = {**self.START, "kind": "lane", "status": "running", "pr": 19, "branch": ""}
-        prs = [self.pr(19, branch="agent/claude/elsewhere")]
-        for evs, status in (([self.START, logged, self.NOTE], "merged"), ([self.START, self.NOTE], "running")):
-            lane = {ln.id: ln.status for ln in from_events(evs, {}, prs)["p"].lanes}
-            self.assertEqual(lane.get("P-L1"), status, f"{len(evs)} events")
-
 
 class ClearedEtaNoGap(unittest.TestCase):
-    CLEAR = {
-        "at": at("14:00"),
-        "kind": "note",
-        "project": "p",
-        "lane": "P-L1",
-        "eta_cleared": "13:00",
-        "source": "reconcile",
-    }
-
     def gaps(self, ln: work.Lane, status: str) -> list[str]:
         p, row = {"id": "p", "status": "running"}, {**asdict(ln), "status": status}
         return [c.name for c in work_check.CHECKS if c.scope == "lane" and c.gap(p, row)]
 
     def test_a_cleared_eta_is_not_a_data_gap(self) -> None:
-        ln = work.Lane("P-L1", status="running", what="x")
-        work.apply_lane_note(ln, {"at": at("12:00"), "kind": "note", "eta": "13:00"})
-        work.apply_lane_note(ln, dict(self.CLEAR))
-        self.assertEqual((ln.eta, ln.eta_at, ln.eta_cleared), ("", "", True))
+        ln = work.Lane("P-L1", status="running", what="x", eta_cleared=True)
         for status in ("running", "review", "ci"):
             with self.subTest(status=status):
                 self.assertEqual([g for g in self.gaps(ln, status) if "eta" in g], [])
@@ -211,18 +181,6 @@ class ClearedEtaNoGap(unittest.TestCase):
         ln = work.Lane("P-L1", status="running", what="x")
         self.assertIn("eta", self.gaps(ln, "running"))
         self.assertIn("step_eta", self.gaps(ln, "review"))
-
-    def test_a_new_eta_after_the_clear_resets_the_mark(self) -> None:
-        ln = work.Lane("P-L1", status="running", what="x")
-        work.apply_lane_note(ln, dict(self.CLEAR))
-        work.apply_lane_note(ln, {"at": at("14:30"), "kind": "note", "eta": "16:00"})
-        self.assertFalse(ln.eta_cleared)
-        self.assertTrue(ln.eta_at)
-
-    def test_a_rank_only_note_leaves_a_blocked_lane_blocked(self) -> None:
-        ln = work.Lane("P-L1", status="blocked", blocker="waits on P-L0", what="x")
-        work.apply_lane_note(ln, {"at": at("12:00"), "kind": "note", "prio": 1})
-        self.assertEqual((ln.status, ln.blocker, ln.prio), ("blocked", "waits on P-L0", 1))
 
 
 class Known(unittest.TestCase):

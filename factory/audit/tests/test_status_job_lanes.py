@@ -132,16 +132,6 @@ def projects(
     return {p.id: p for p in job_lanes.build_projects(*read, job_lanes.Jobs(list(jobs), ("s-1",)))}
 
 
-def from_events(
-    evs: list[dict[str, Any]], pages: dict[str, str], prs: Iterable[dict[str, Any]] = ()
-) -> dict[str, work.Project]:
-    # why: ProjectBuilder still reads an event that names a lane; RecordBuilder leaves such an event out
-    builder = work.ProjectBuilder(evs, list(prs), pages, {}, [])
-    for ev in evs:
-        builder.add_event(ev)
-    return {p.id: p for p in builder.finish({}, NOW)}
-
-
 def lanes(data: dict[str, Any], project: str = "rerail") -> dict[str, dict[str, Any]]:
     return {ln["id"]: ln for p in data["projects"] if p["id"] == project for ln in p["lanes"]}
 

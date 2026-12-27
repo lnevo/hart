@@ -26,7 +26,7 @@ import events  # noqa: E402
 import lanes  # noqa: E402
 import work  # noqa: E402
 import worktree_events  # noqa: E402
-from test_status_job_lanes import from_events, job, projects  # noqa: E402
+from test_status_job_lanes import job, projects  # noqa: E402
 from test_workflows import FLOWS, HARNESS  # noqa: E402
 
 PROJECT = "flow-test"
@@ -176,12 +176,11 @@ class LaneRun(unittest.TestCase):
         self.jobs[0].update(state="ended")
         self.assertEqual(("done", "none"), self.states())
 
-    def test_a_merge_event_ends_a_lane_only_a_build_note_started(self) -> None:
+    def test_a_merge_event_ends_a_lane_only_a_build_note_started_in_make_orient(self) -> None:
         calls = {c["label"]: c["prompt"] for c in self.run_lane()["calls"]}
         self.note(calls["build S9"])
+        self.assertEqual("running", self.states()[1])
         events.append("merge", "merged #41", pr=41, commit=FIXED, project=PROJECT, lane="S9", lane_open="")
-        (ln,) = from_events(self.read(), {PROJECT: PAGE})[PROJECT].lanes
-        self.assertEqual("merged", ln.status)
         self.assertEqual("none", self.states()[1], "make orient lists lanes still open; a merged one leaves the list")
 
     def test_the_coordinators_planning_eta_starts_no_lane(self) -> None:

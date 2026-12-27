@@ -79,7 +79,6 @@ from work_github import (
 )
 from work_projects import (  # noqa: F401  # why: the old names other modules and tests import
     ProjectBuilder as ProjectBuilder,
-    apply_lane_note as apply_lane_note,
     eta_time as eta_at,
     lane_of as pr_lane,
     lands_stopped,

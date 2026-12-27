@@ -11,7 +11,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/status", "factory/agent", "factory/audit/tests")
 import reconcile  # noqa: E402
-from test_status_job_lanes import from_events  # noqa: E402
+from test_status_job_lanes import job, projects  # noqa: E402
 
 NOW = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)
 
@@ -29,22 +29,13 @@ def ev(kind: str, lane: str, minute: int, **fields) -> dict:
 
 class OwnerAskLanes(unittest.TestCase):
     def test_ask_and_answer_open_no_lane(self) -> None:
-        evs = [ev("ask", "X-free", 1, text="q"), ev("answer", "X-free", 2, text="a")]
-        p = from_events(evs, {})["unowned"]
+        evs = [ev("ask", "X-free", 1, project="p"), ev("answer", "X-free", 2, project="p")]
+        p = projects([], {"p": "# P\n\nStatus: active\n"}, evs=evs)["p"]
         self.assertEqual(([e["kind"] for e in p.timeline], p.lanes), (["ask", "answer"], []))
 
     def test_ask_leaves_an_existing_lane_status(self) -> None:
-        evs = [
-            {
-                "at": "2026-12-14T11:00:00+00:00",
-                "kind": "lane",
-                "project": "unowned",
-                "lane": "U-7",
-                "status": "running",
-            },
-            ev("ask", "U-7", 5, text="q"),
-        ]
-        self.assertEqual({ln.id: ln.status for ln in from_events(evs, {})["unowned"].lanes}, {"U-7": "running"})
+        found = projects([], {}, [job("7")], [ev("ask", "U-7", 5, text="q")])
+        self.assertEqual({ln.id: ln.status for ln in found["unowned"].lanes}, {"U-7": "running"})
 
     def test_reconcile_opens_no_draft_for_an_ask(self) -> None:
         rp = reconcile.replay([ev("ask", "X-free", 1)], NOW)

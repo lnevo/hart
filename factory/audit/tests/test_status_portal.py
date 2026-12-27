@@ -25,7 +25,7 @@ hartlib.root.use("factory/status", "factory/agent", "factory/audit/tests")
 import build  # noqa: E402
 import events  # noqa: E402
 import work  # noqa: E402
-from test_status_job_lanes import from_events, job, projects  # noqa: E402
+from test_status_job_lanes import job, projects  # noqa: E402
 
 TZ = timezone(timedelta(hours=-5))
 
@@ -221,20 +221,11 @@ class WorkTest(unittest.TestCase):
         self.assertEqual([e["kind"] for e in p.timeline], ["worktree", "note", "merge"])
 
     def test_a_lane_that_moves_on_drops_its_blocker(self):
-        evs = [
-            {"at": at("12:00"), "kind": "lane", "project": "p", "lane": "L", "status": "running", "text": "go"},
-            {
-                "at": at("12:10"),
-                "kind": "note",
-                "project": "p",
-                "lane": "L",
-                "blocker": "waits on owner",
-                "text": "wait",
-            },
-            {"at": at("12:20"), "kind": "lane", "project": "p", "lane": "L", "status": "done", "text": "done"},
-        ]
-        (ln,) = from_events(evs, {})["p"].lanes
-        self.assertEqual((ln.status, ln.blocker), ("done", ""))
+        stuck = job("a", "L", project="p", blocked_on={"kind": "owner", "why": "waits on owner"})
+        for more, want in (({"blocked_on": None}, "running"), ({"state": "ended"}, "done"), ({"state": "merged"}, "merged")):  # fmt: skip
+            with self.subTest(want=want):
+                (ln,) = projects([], {"p": PAGE}, [stuck | more])["p"].lanes
+                self.assertEqual((ln.status, ln.blocker), (want, ""))
 
     def test_an_eta_past_midnight_is_the_next_day_and_bad_etas_are_no_time(self):
         new_york(self)
@@ -242,9 +233,9 @@ class WorkTest(unittest.TestCase):
         self.assertEqual(work.eta_at("1430", at("12:00")), at("14:30"))
         self.assertEqual(work.eta_at("11:30", at("12:00")), at("11:30"))  # a little late is still today
         self.assertEqual((work.eta_at("soon", at("12:00")), work.eta_at("25:00", at("12:00"))), ("", ""))
-        evs = [{"at": at("22:44"), "kind": "note", "project": "p", "lane": "L", "eta": "00:15", "text": "eta"}]
-        (ln,) = from_events(evs, {})["p"].lanes
-        self.assertEqual((ln.eta, ln.eta_at), ("00:15", at("00:15", "2026-12-01")))
+        evs = [{"at": at("22:44"), "kind": "note", "project": "p", "eta": "00:15", "text": "eta"}]
+        p = projects([], {"p": PAGE}, evs=evs)["p"]
+        self.assertEqual((p.eta, p.eta_at), ("00:15", at("00:15", "2026-12-01")))
 
     def test_an_eta_can_name_a_weekday_or_a_date_for_runs_past_a_day(self):
         new_york(self)
