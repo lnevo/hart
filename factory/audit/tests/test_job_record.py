@@ -503,6 +503,14 @@ class Condition(JobCase):
         for row, live, trees, want in cases:
             self.assertEqual(jr.condition(row, live, trees, at), want)
 
+    def test_a_tree_the_sweep_moved_aside_is_no_live_worktree(self) -> None:
+        main = self.repo()
+        self.tree(main, "live", "agent/claude/topic")
+        gone, spot = self.tree(main, "gone", "agent/claude/held"), Path.home() / jr.ship_locks.HELD / "gone-1"
+        spot.mkdir(parents=True)
+        git(main, "worktree", "move", str(gone), str(spot / "tree"))
+        self.assertEqual(jr.worktrees(main), {"main", "live", "agent/claude/topic"})
+
     def test_a_cloud_job_is_lost_by_age_and_never_once_it_has_a_pr(self) -> None:
         jr.start("", LANE, who={"agent": "cloud"})
         job, late = self.one(), jr.now() + timedelta(hours=13)
