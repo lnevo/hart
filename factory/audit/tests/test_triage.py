@@ -519,7 +519,7 @@ class Tree(unittest.TestCase):
         self.assertEqual(len(self.worktrees().strip().splitlines()), 1)
 
     def test_a_failed_removal_is_tried_again_once_the_folder_is_gone_by_the_path_git_recorded(self) -> None:
-        link = Path(self.tmp.name, "link")  # why: as /var is a link to /private/var on the Mac
+        link = Path(self.tmp, "link")  # why: as /var is a link to /private/var on the Mac
         link.with_name("real").mkdir()
         link.symlink_to(link.with_name("real"))
         real = git_cmd.git_try
