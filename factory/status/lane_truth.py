@@ -32,7 +32,7 @@ def gh_own(
     numbers: Collection[int],
     lane_of: Callable[[Mapping[str, Any]], tuple[str, str] | None],
 ) -> list[Pr]:
-    # why: lanes.py and work.py hold gh pr list rows; a lane's own PRs are on its branches, logged for it or name it
+    # why: work_state.py holds gh pr list rows; a lane's own PRs are on its branches, logged for it or name it
     out = []
     for pr in prs:
         named = lane_of(pr) if pr.get("state") in ("OPEN", "MERGED") else None
@@ -44,7 +44,7 @@ def gh_own(
 
 
 def ends(ev: Mapping[str, Any], own: Iterable[Pr] | None = None) -> bool:
-    # why: the one end rule reconcile.py, lanes.py and work.py read, so the portal and orient agree with the reconciler
+    # why: the one end rule reconcile.py, lanes.py, lane_end.py and work_state.py read, so orient agrees with it
     kind, status = ev.get("kind"), str(ev.get("status") or "")
     return (
         (kind in ("lane", "worktree") and status in ENDED)

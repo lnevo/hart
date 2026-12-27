@@ -10,16 +10,12 @@ import re
 import subprocess
 from collections import Counter
 from collections.abc import Callable, Mapping
-import dataclasses
 import functools
 from dataclasses import dataclass
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import git_cmd
-import unowned
-import waves
 
 BRANCH_PREFIXES = ("agent/claude/", "agent/", "worktree-agent-", "worktree-wf_")
 PATH_TOKEN = re.compile(r"`([A-Za-z0-9_.][A-Za-z0-9_./-]*/[A-Za-z0-9_./-]*)`")
@@ -138,7 +134,7 @@ class Resolver:
 
 
 def merged_project(pr: Mapping[str, Any], resolver: Resolver) -> str:
-    # why: a merged PR's project id as its open lane had it (a built page, else "one-off-<slug>"), for the duty board's stripe; the Lane line may be on any body line, none gives ""
+    # why: a merged PR's project id (the page Resolver.pr finds, else "one-off-<slug>"), for the duty board's stripe; the Lane line may be on any body line, none gives ""
     for line in str(pr.get("body") or "").splitlines():
         if resolver.lane_of({**pr, "body": line, "state": "MERGED"}):
             who = resolver.pr({**pr, "body": line, "state": "MERGED"})
@@ -147,79 +143,6 @@ def merged_project(pr: Mapping[str, Any], resolver: Resolver) -> str:
             topic = who.topic or topic_of(str(pr.get("title", ""))) or topic_of(tail(str(pr.get("headRefName", ""))))
             return "one-off-" + topic_slug(topic) if topic else ""
     return ""
-
-
-def pr_of(ln: Any, by_number: Mapping[int, Mapping[str, Any]]) -> Mapping[str, Any] | None:
-    # why: only a lane with a PR gets an owner; a worktree-only lane or a note-only lane has none
-    found = [by_number[n] for n in ln.prs if n in by_number]
-    return found[-1] if found else None
-
-
-def apply(
-    projects: list[Any],
-    prs: list[Mapping[str, Any]],
-    resolver: Resolver,
-    now: datetime,
-) -> dict[str, str]:
-    # why: moves each Unowned lane with a PR to its built project, else a one-off (a paused or done owner builds none); returns {lane id: owner id}
-    p = next((x for x in projects if x.id == unowned.ID), None)
-    if p is None:
-        return {}
-    by_number = {int(x["number"]): x for x in prs if "number" in x}
-    known = {x.id: x for x in projects}
-    placed: dict[str, str] = {}
-    one_offs: dict[str, tuple[str, list[Any]]] = {}
-    for ln in list(p.lanes):
-        pr = pr_of(ln, by_number)
-        if pr is None:
-            continue
-        who = resolver.pr(pr)
-        home = known.get(who.project) if who.project else None
-        if home is not None:
-            if any(x.id == ln.id for x in home.lanes):
-                continue
-            home.lanes.append(ln)
-            placed[ln.id] = home.id
-        else:
-            topic = who.topic or topic_of(str(pr.get("title", ""))) or topic_of(tail(str(pr.get("headRefName", ""))))
-            one_offs.setdefault(slug := topic_slug(topic), (topic, []))[1].append(ln)
-            placed[ln.id] = f"one-off-{slug}"
-    if not placed:
-        return {}
-    p.lanes = [ln for ln in p.lanes if ln.id not in placed]
-    by_lane = {lid.casefold(): owner for lid, owner in placed.items()}
-    rest: list[dict[str, Any]] = []
-    given: dict[str, list[dict[str, Any]]] = {}
-    for e in p.timeline:  # why: a note naming a moved lane by its id goes with it; no other note moves
-        owner = by_lane.get(str(e.get("lane", "")).casefold())
-        (given.setdefault(owner, []) if owner else rest).append(e)
-    p.timeline = rest
-    for pid, evs in given.items():
-        if pid in known:
-            known[pid].timeline = sorted([*known[pid].timeline, *evs], key=lambda x: str(x.get("at", "")))
-    made = [
-        one_off(
-            p, (slug, topic), lanes, sorted(given.get(f"one-off-{slug}", []), key=lambda x: str(x.get("at", ""))), now
-        )
-        for slug, (topic, lanes) in sorted(one_offs.items())
-    ]
-    at = next(i for i, x in enumerate(projects) if x.id == unowned.ID)
-    projects[at + 1 : at + 1] = made
-    return placed
-
-
-def one_off(p: Any, name: tuple[str, str], lanes: list[Any], evs: list[dict[str, Any]], now: datetime) -> Any:
-    slug, topic = name
-    spans = [waves.lane_span(ln, now) for ln in lanes]
-    start = min(s for s, _ in spans)
-    end = None if any(e is None for _, e in spans) else max(e for _, e in spans if e is not None)
-    return dataclasses.replace(
-        p, id=f"one-off-{slug}", title=f"one-off: {topic}", status="running" if end is None else "done",
-        page="", coordinator="", claims=[], questions=[], waits="", started=waves.stamp(start),
-        ended="" if end is None else waves.stamp(end), lanes=lanes, timeline=evs,
-        day=start.astimezone(now.tzinfo).date().isoformat(), wave=p.id,
-        lead_context=None, lead_context_at="",
-    )  # fmt: skip
 
 
 MERGED_KEPT = Path.home() / ".cache" / "hart" / "merged-files.json"  # why: repo, ref, tip sha and {PR number: files}

@@ -19,10 +19,14 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent", "factory/repo")
+hartlib.root.use("factory/agent", "factory/repo", "factory/status")
 import events  # noqa: E402
+import job_lanes  # noqa: E402
+import job_record  # noqa: E402
 import lanes  # noqa: E402
 import project_idle  # noqa: E402
+import project_pages  # noqa: E402
+import proposed  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 NOW = datetime(2026, 12, 5, 20, 0).astimezone()
@@ -52,6 +56,12 @@ def pr(number: int, body: str, state: str = "OPEN", draft: bool = False, merged:
     return {"number": number, "body": body, "state": state, "isDraft": draft, "mergedAt": merged, "headRefName": "b"}
 
 
+def job(lane: str, minutes: int = 60, project: str = "process-reset", **more: Any) -> dict[str, Any]:
+    at = {k: (NOW + timedelta(minutes=m)).isoformat() for k, m in (("started", -60), ("updated", -5), ("due", minutes))}
+    names = {"id": lane.lower(), "project": project, "lane": lane, "state": "running", "who": {"session": "s"}}
+    return job_record.BLANK | names | at | more
+
+
 def ev(kind: str, minutes_ago: int = 10, **fields: Any) -> dict[str, Any]:
     return {"at": (NOW - timedelta(minutes=minutes_ago)).isoformat(), "kind": kind, **fields}
 
@@ -65,7 +75,8 @@ class Repo(unittest.TestCase):
         (self.root / "wiki/projects/process-reset.md").write_text(PAGE, encoding="utf-8")
         (self.root / "wiki/projects/slim-down.md").write_text("# Slim\n\nStatus: done\n", encoding="utf-8")
         self.events = self.root / "events"
-        env = mock.patch.dict(os.environ, {"HART_EVENTS_DIR": str(self.events)})
+        self.jobs = self.root / "jobs"
+        env = mock.patch.dict(os.environ, {"HART_EVENTS_DIR": str(self.events), "HART_JOBS_DIR": str(self.jobs)})
         env.start()
         self.addCleanup(env.stop)
 
@@ -106,7 +117,7 @@ class KnownProject(Repo):
 
 class LaneLine(unittest.TestCase):
     def test_a_one_off_lane_line_names_unowned_and_a_u_pr_id(self) -> None:
-        self.assertEqual(lanes.pr_lane(pr(1, "Lane U-1987 of unowned\n\nBody")), ("unowned", "U-1987"))
+        self.assertEqual(proposed.pr_lane(pr(1, "Lane U-1987 of unowned\n\nBody")), ("unowned", "U-1987"))
         self.assertTrue(lanes.LANE_ID.match("U-1987"))
 
     def test_a_lane_id_with_several_hyphens_is_read_whole(self) -> None:
@@ -120,21 +131,24 @@ class LaneLine(unittest.TestCase):
             ("Lane U-fix- of unowned", ("unowned", "U-fix")),
             ("Lane: process-reset P-L2b-c\n\nBody", ("process-reset", "P-L2b-c")),
         ):
-            self.assertEqual(lanes.pr_lane(pr(1, body)), want, body)
-        self.assertIsNone(lanes.pr_lane(pr(1, "Lane-based routing of unowned")))
+            self.assertEqual(proposed.pr_lane(pr(1, body)), want, body)
+        self.assertIsNone(proposed.pr_lane(pr(1, "Lane-based routing of unowned")))
 
     def test_every_lane_id_is_a_plain_lane_for_the_event_log(self) -> None:
         # why: events.LANE_ID checks a stored lane name and also takes names make note logs (1-L4, guard-fp)
         for lid in ("U-fix-forward", "U-growth-test-push", "P-L2b", "U-2004", "G6b"):
-            self.assertTrue(re.fullmatch(lanes.ID, lid), lid)
+            self.assertTrue(re.fullmatch(project_pages.ID, lid), lid)
             self.assertTrue(lanes.LANE_ID.match(lid), lid)
 
     def test_the_slug_and_the_page_path_forms(self) -> None:
-        self.assertEqual(lanes.pr_lane(pr(1, "Lane P-L28 of process-reset\n\nBody")), ("process-reset", "P-L28"))
-        self.assertEqual(lanes.pr_lane(pr(1, "Lane P-L28 of process-reset: one hand-off")), ("process-reset", "P-L28"))
-        self.assertEqual(lanes.pr_lane(pr(1, "Lane P-L28 of process-reset.")), ("process-reset", "P-L28"))
+        self.assertEqual(proposed.pr_lane(pr(1, "Lane P-L28 of process-reset\n\nBody")), ("process-reset", "P-L28"))
         self.assertEqual(
-            lanes.pr_lane(pr(1, "Lane P-L7 (stage 2) of wiki/projects/process-reset.md: x")), ("process-reset", "P-L7")
+            proposed.pr_lane(pr(1, "Lane P-L28 of process-reset: one hand-off")), ("process-reset", "P-L28")
+        )
+        self.assertEqual(proposed.pr_lane(pr(1, "Lane P-L28 of process-reset.")), ("process-reset", "P-L28"))
+        self.assertEqual(
+            proposed.pr_lane(pr(1, "Lane P-L7 (stage 2) of wiki/projects/process-reset.md: x")),
+            ("process-reset", "P-L7"),
         )
 
     def test_a_page_path_then_a_bracket_and_a_later_of(self) -> None:
@@ -144,7 +158,7 @@ class LaneLine(unittest.TestCase):
             ("Lane P-L2a of wiki/projects/process-reset.md (PR 1 of 2: measurements).", "P-L2a"),
             ("Lane P-L2a of process-reset (PR 1 of 2: measurements).", "P-L2a"),
         ):
-            self.assertEqual(lanes.pr_lane(pr(1, body)), ("process-reset", lane), body)
+            self.assertEqual(proposed.pr_lane(pr(1, body)), ("process-reset", lane), body)
 
     def test_the_brief_lane_line_with_a_colon(self) -> None:
         for body, want in (
@@ -152,7 +166,7 @@ class LaneLine(unittest.TestCase):
             ("Lane: session-host SH-L3", ("session-host", "SH-L3")),
             ("Lane: P-L44 of wiki/projects/process-reset.md", ("process-reset", "P-L44")),
         ):
-            self.assertEqual(lanes.pr_lane(pr(1, body)), want, body)
+            self.assertEqual(proposed.pr_lane(pr(1, body)), want, body)
         for body in (
             "Lane: P-L44\n\n## Why",
             "Lane: the P-L1-x",
@@ -160,17 +174,17 @@ class LaneLine(unittest.TestCase):
             "Lane: see P-L1 for details",
             "Lane: fix P-L1",
         ):
-            self.assertIsNone(lanes.pr_lane(pr(1, body)), body)
-        archived = next((ROOT / lanes.ARCHIVED).glob("*.md")).stem
-        self.assertEqual(lanes.pr_lane(pr(1, f"Lane: {archived} X-L1")), (archived, "X-L1"))
+            self.assertIsNone(proposed.pr_lane(pr(1, body)), body)
+        archived = next((ROOT / project_pages.ARCHIVED).glob("*.md")).stem
+        self.assertEqual(proposed.pr_lane(pr(1, f"Lane: {archived} X-L1")), (archived, "X-L1"))
 
     def test_a_tree_with_no_wiki_takes_the_slug_as_given(self) -> None:
         with tempfile.TemporaryDirectory() as d:
-            self.assertTrue(lanes.project_page("see", Path(d)))
+            self.assertTrue(project_pages.project_page("see", Path(d)))
             (Path(d) / lanes.PROJECTS).mkdir(parents=True)
-            self.assertFalse(lanes.project_page("see", Path(d)))
+            self.assertFalse(project_pages.project_page("see", Path(d)))
             (Path(d) / lanes.PROJECTS / "see.md").write_text("# See\n", encoding="utf-8")
-            self.assertTrue(lanes.project_page("wiki/projects/see.md", Path(d)))
+            self.assertTrue(project_pages.project_page("wiki/projects/see.md", Path(d)))
 
     def test_an_id_with_no_hyphen_holds_a_digit(self) -> None:
         for body, want in (
@@ -180,14 +194,14 @@ class LaneLine(unittest.TestCase):
             ("Lane: data-phase2 G2b\n", ("data-phase2", "G2b")),
             ("Lane P-L16 of wiki/projects/process-reset.md", ("process-reset", "P-L16")),
         ):
-            self.assertEqual(lanes.pr_lane(pr(1, body)), want, body)
+            self.assertEqual(proposed.pr_lane(pr(1, body)), want, body)
         for body in (
             "Lane changes of the plan",
             "Lane Gx of wiki/projects/data-phase2.md",
             "Lane g7 of wiki/projects/data-phase2.md",
             "Fixes a bug.\n\nLane G7 of wiki/projects/data-phase2.md",
         ):
-            self.assertIsNone(lanes.pr_lane(pr(1, body)), body)
+            self.assertIsNone(proposed.pr_lane(pr(1, body)), body)
         table = "## Lanes\n\n| Lane | What |\n|---|---|\n| G1 | a |\n| G6b | b |\n| CQ-L2 | c |\n| Done | d |\n"
         self.assertEqual(lanes.page_lane_ids(table), {"g1", "g6b", "cq-l2"})
         titled = (
@@ -197,10 +211,10 @@ class LaneLine(unittest.TestCase):
         self.assertEqual(lanes.page_lane_ids(titled), {"g1", "g2c", "g6a", "p-l16"})
 
     def test_prose_is_no_lane_line(self) -> None:
-        self.assertIsNone(lanes.pr_lane(pr(1, "Lane P-L1 of the process reset (draft of 2: x)")))
-        self.assertIsNone(lanes.pr_lane(pr(1, "Lane P-L1 of the process reset")))
-        self.assertIsNone(lanes.pr_lane(pr(1, "Fixes a bug.\n\nLane P-L1 of process-reset")))
-        self.assertIsNone(lanes.pr_lane(pr(1, "")))
+        self.assertIsNone(proposed.pr_lane(pr(1, "Lane P-L1 of the process reset (draft of 2: x)")))
+        self.assertIsNone(proposed.pr_lane(pr(1, "Lane P-L1 of the process reset")))
+        self.assertIsNone(proposed.pr_lane(pr(1, "Fixes a bug.\n\nLane P-L1 of process-reset")))
+        self.assertIsNone(proposed.pr_lane(pr(1, "")))
 
 
 class States(unittest.TestCase):
@@ -344,8 +358,6 @@ class States(unittest.TestCase):
         prs = [pr(7, "Lane P-L7 of process-reset", draft=True)]
         found = {ln.id: ln.state for ln in lanes.lane_states(prs, evs, NOW)["process-reset"]}
         self.assertEqual(found, {"P-L7": "open", "P-L3": "blocked", "P-L4": "running"})
-        out = "\n".join(lanes.status_lines(lanes.Snapshot({"process-reset": PAGE}, [], evs[:2], {"hart-43": 1}, NOW)))
-        self.assertNotIn("P-L1", out)
 
     def test_a_removed_worktree_ends_its_lane_with_no_pr(self) -> None:
         evs = [
@@ -368,8 +380,9 @@ class States(unittest.TestCase):
 
 
 class Warnings(unittest.TestCase):
-    def lines(self, page: str, prs: Any, evs: list[dict[str, Any]], running: Any) -> list[str]:
-        return lanes.status_lines(lanes.Snapshot({"process-reset": page}, prs, evs, running, NOW))
+    def lines(self, page: str, prs: Any, evs: list[dict[str, Any]], running: Any, *rows: dict[str, Any]) -> list[str]:
+        jobs = job_lanes.Jobs(list(rows), {"s"})
+        return lanes.status_lines(lanes.Snapshot({"process-reset": page}, prs, evs, running, NOW, jobs))
 
     def test_open_lanes_and_no_coordinator(self) -> None:
         out = self.lines("# P\n\nStatus: active\n", [pr(2, "Lane P-L2 of process-reset", draft=True)], [], {})
@@ -395,20 +408,52 @@ class Warnings(unittest.TestCase):
         old = [ev("coordinator", 60 * 24, project="process-reset", name="hart-a7")]
         self.assertTrue([l for l in self.lines(PAGE, prs, old, {"hart-a7": 1}) if "hart-43" in l])
 
-    def test_a_running_lane_with_no_eta(self) -> None:
+    def test_an_open_pr_with_no_record_has_no_eta_and_a_record_gives_one(self) -> None:
         prs = [pr(2, "Lane P-L2 of process-reset", draft=True), pr(3, "Lane P-L3 of process-reset")]
         out = self.lines(PAGE, prs, [], {"hart-43": 1})
         self.assertEqual(
             [l for l in out if "warning" in l],
             [
-                '  warning: process-reset P-L2 is open with no ETA; make note PROJECT=process-reset LANE="P-L2" '
-                "ETA=HH:MM"
+                "  warning: process-reset P-L2 is open with no ETA; in its worktree, "
+                'make job-start PROJECT=process-reset LANE=P-L2 WHAT="..."'
             ],
         )
-        evs = [ev("note", project="process-reset", lane="P-L2", eta="21:00")]
-        out = self.lines(PAGE, prs, evs, {"hart-43": 1})
-        self.assertEqual(out[1], "  process-reset: P-L2 open #2 (ETA 21:00); P-L3 in review #3")
-        self.assertFalse([l for l in out if "warning" in l])
+        out = self.lines(PAGE, prs, [], {"hart-43": 1}, job("P-L2", pr=2, state="review"))
+        self.assertEqual(out[1:], ["  process-reset: P-L2 open #2 (ETA 21:00); P-L3 in review #3"])
+
+    def test_the_lanes_come_from_the_job_records(self) -> None:
+        rows = [
+            job("P-L1"),
+            job("P-L2", blocked_on={"kind": "owner", "why": "a pick"}),
+            job("P-L3", who={"session": "gone"}),
+            job("P-L4", state="review", pr=4),
+            job("P-L5", state="merged", pr=5, ended=NOW.isoformat()),
+            job("P-L6", state="ended", ended=NOW.isoformat()),
+        ]
+        out = self.lines(PAGE, [], [], {"hart-43": 1}, *rows)
+        self.assertEqual(
+            out[1:],
+            [
+                "  process-reset: P-L1 running (ETA 21:00); P-L2 blocked (ETA 21:00; a pick); "
+                "P-L3 running (ETA 21:00; lost); P-L4 in review #4 (ETA 21:00); P-L5 merged #5"
+            ],
+        )
+
+    def test_a_closed_pr_ends_its_job_and_is_no_lanes_last_pr(self) -> None:
+        rows = [job("P-L1", pr=1, state="review"), job("P-L2", pr=2, state="review")]
+        prs = [
+            pr(2, "Lane P-L2 of process-reset", "CLOSED"),
+            pr(1, "Lane P-L1 of process-reset"),
+            pr(9, "Lane P-L1 of process-reset", "CLOSED"),
+        ]
+        self.assertEqual(
+            self.lines(PAGE, prs, [], {"hart-43": 1}, *rows)[1:], ["  process-reset: P-L1 in review #1 (ETA 21:00)"]
+        )
+
+    def test_a_lane_typed_with_and_without_a_capital_is_one_job(self) -> None:
+        rows = [job("p-l2", id="a", project="Process-Reset"), job("P-L2", id="b", pr=2, state="review")]
+        out = self.lines(PAGE, [pr(2, "Lane P-L2 of process-reset")], [], {"hart-43": 1}, *rows)
+        self.assertEqual(out[1:], ["  process-reset: p-l2 in review #2 (ETA 21:00)"])
 
     def test_an_active_page_whose_lanes_all_merged_long_ago_is_told_to_close(self) -> None:
         old = (NOW - timedelta(hours=7)).isoformat()
@@ -508,10 +553,19 @@ class Warnings(unittest.TestCase):
 
     def test_no_lanes_says_nothing_and_a_gh_failure_says_so(self) -> None:
         self.assertEqual(self.lines(PAGE, [], [], {}), [])
+        out = self.lines(PAGE, None, [], {"hart-43": 1}, job("P-L1"))
         self.assertEqual(
-            self.lines(PAGE, "gh pr list failed: offline", [], {})[1:2],
-            ["Lanes: PRs not read (gh pr list failed: offline); lanes from events only"],
+            out[1:],
+            ["Lanes: GitHub not read; the job records as last written", "  process-reset: P-L1 running (ETA 21:00)"],
         )
+
+    def test_a_page_is_not_told_to_close_while_github_is_not_read(self) -> None:
+        old = (NOW - timedelta(hours=7)).isoformat()
+        merged = job("P-L1", pr=1, state="merged", updated=old, ended=old)
+        reads: tuple[list[dict[str, Any]] | None, ...] = ([], None)
+        told = [[l for l in self.lines(PAGE, prs, [], {"hart-43": 1}, merged) if "close" in l] for prs in reads]
+        self.assertEqual([len(lines) for lines in told], [1, 0], "a PR with no record may still be open")
+        self.assertIn("no PR open", told[0][0])
 
     def test_short_counts_the_merged_lanes(self) -> None:
         prs = [pr(1, "Lane P-L1 of process-reset", "MERGED", merged=NOW.isoformat())]
@@ -535,59 +589,55 @@ class Warnings(unittest.TestCase):
         self.assertEqual(sum("warning" in l for l in short), 3)
 
 
-class Orient(unittest.TestCase):
-    def test_report_reads_the_prs_once_and_shows_the_warnings(self) -> None:
-        prs = [pr(9, "Lane X-1 of p", draft=True)]
+class Report(Repo):
+    def report(self, short: bool, **github: Any) -> list[str]:
+        self.jobs.mkdir(exist_ok=True)
+        (self.jobs / "x-1.json").write_text(json.dumps(job("X-1", project="p")))
+        page = {"p": "# P\n\nStatus: active\n"}
         with (
-            mock.patch.object(lanes.project_idle, "open_pages", return_value={"p": "# P\n\nStatus: active\n"}),
+            mock.patch.object(lanes.project_pages, "all_pages", return_value=page),
             mock.patch.object(lanes, "running_sessions", return_value={}),
-            mock.patch.object(lanes.events, "read", return_value=iter([])),
+            mock.patch.object(lanes.job_lanes.session_registry, "running_sessions", return_value={"s": 1}),
+            mock.patch.object(lanes.events, "now", return_value=NOW),
+            mock.patch.multiple(lanes.github_prs, **github),
         ):
-            out = lanes.report(prs=prs)
+            return lanes.report(short)
+
+    def test_the_full_status_reads_github_and_shows_the_warnings_and_the_proposed_topics(self) -> None:
+        prs = [pr(9, "Lane X-9 of p", draft=True), pr(8, "Lane: U-8 of unowned\n\nProposed: tab-reset")]
+        out = self.report(False, cached=mock.Mock(return_value=None), read=mock.Mock(return_value=prs))
         self.assertEqual(
             out,
             [
-                "Lanes (from the PRs' Lane lines):",
-                "  p: X-1 open #9",
-                "  warning: p has 1 open lane(s) and no Lead line; make takeover PROJECT=p",
-                '  warning: p X-1 is open with no ETA; make note PROJECT=p LANE="X-1" ETA=HH:MM',
+                "Lanes (from the job records):",
+                "  p: X-1 running (ETA 21:00); X-9 open #9",
+                "  warning: p has 2 open lane(s) and no Lead line; make takeover PROJECT=p",
+                '  warning: p X-9 is open with no ETA; in its worktree, make job-start PROJECT=p LANE=X-9 WHAT="..."',
+                "Proposed (Unowned PRs grouped by branch topic):",
+                "  proposed: tab-reset: #8",
             ],
         )
-        self.assertEqual(lanes.read_prs(1, "", "x\noffline"), "gh pr list failed: offline")
 
+    def test_the_session_start_calls_no_github(self) -> None:
+        read = mock.Mock(side_effect=AssertionError("the session start waits for no network"))
+        want = ["Lanes (from the job records):", "Lanes: GitHub not read; the job records as last written"]
+        want += ["  p: X-1 running (ETA 21:00)"]
+        want += ["  warning: p has 1 open lane(s) and no Lead line; make takeover PROJECT=p"]
+        self.assertEqual(self.report(True, cached=mock.Mock(return_value=None), read=read), want)
+        self.assertIn("X-9 in review #9", self.report(True, cached=lambda _: [pr(9, "Lane X-9 of p")], read=read)[1])
 
-class PullRequests(unittest.TestCase):
-    def fake(self, by_state: dict[str, list[dict[str, Any]]], code: int = 0) -> Any:
-        self.calls: list[list[str]] = []
-
-        def run(cmd: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
-            self.calls.append(cmd)
-            state = cmd[cmd.index("--state") + 1]
-            return subprocess.CompletedProcess(cmd, code, json.dumps(by_state[state]), "offline")
-
-        return run
-
-    def test_open_and_merged_are_read_apart(self) -> None:
-        old_open = pr(5, "Lane P-L1 of process-reset")
-        merged = pr(9, "Lane P-L2 of process-reset", "MERGED", merged=NOW.isoformat())
-        found = lanes.pull_requests(self.fake({"open": [old_open], "merged": [merged]}))
-        self.assertEqual(found, [old_open, merged])
-        states = [c[c.index("--state") + 1] for c in self.calls]
-        limits = [c[c.index("--limit") + 1] for c in self.calls]
-        self.assertEqual(states, ["open", "merged"])
-        self.assertEqual(limits, [str(lanes.OPEN_LIMIT), str(lanes.MERGED_LIMIT)])
-        self.assertEqual(lanes.limit_notes(found), [])
-
-    def test_a_full_list_says_so(self) -> None:
-        many = [pr(n, "x", "MERGED") for n in range(lanes.MERGED_LIMIT)]
-        found = lanes.pull_requests(self.fake({"open": [], "merged": many}))
-        note = f"Lanes: only the newest {lanes.MERGED_LIMIT} merged PRs were read; older merged lanes are not shown"
-        self.assertEqual(lanes.limit_notes(found), [note])
-        out = lanes.status_lines(lanes.Snapshot({"process-reset": PAGE}, found, [], {}, NOW))
-        self.assertEqual(out[1], note)
-
-    def test_a_failed_call_is_a_message(self) -> None:
-        self.assertEqual(lanes.pull_requests(self.fake({"open": []}, code=1)), "gh pr list failed: offline")
+    def test_the_session_start_command_runs_no_gh(self) -> None:
+        called = self.root / "called"
+        gh = self.root / "bin/gh"
+        gh.parent.mkdir()
+        gh.write_text(f"#!/bin/sh\necho x >> {called}\nexit 1\n")
+        gh.chmod(0o755)
+        env = {**os.environ, "HOME": str(self.root), "PATH": f"{gh.parent}:{os.environ['PATH']}"}
+        cmd = [sys.executable, str(ROOT / "factory/agent/lanes.py"), "status"]
+        done = subprocess.run([*cmd, "--short"], env=env, capture_output=True, text=True, timeout=60)
+        self.assertEqual((done.returncode, called.exists()), (0, False), done.stderr)
+        subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=60)
+        self.assertTrue(called.exists(), "the full status asks GitHub")
 
 
 if __name__ == "__main__":

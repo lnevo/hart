@@ -14,10 +14,12 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/status", "factory/agent")
+hartlib.root.use("factory/status", "factory/agent", "factory/audit/tests")
 import cards_read  # noqa: E402
+import job_lanes  # noqa: E402
 import summary  # noqa: E402
 import work  # noqa: E402
+from test_status_job_lanes import job, projects  # noqa: E402
 
 TZ = timezone(timedelta(hours=-5))
 NOW = datetime(2026, 12, 5, 12, 0, tzinfo=TZ)
@@ -264,10 +266,9 @@ class CoordinatorTest(NewYorkClock):
     def test_a_takeover_event_newer_than_the_page_line_names_the_coordinator(self):
         page = PAGE.replace("Status: active\n", "Status: active\nLead: hart-43, since 2026-12-05 08:00\n")
         evs = [{"at": at("09:00"), "kind": "coordinator", "project": "process-reset", "name": "hart-a7"}]
-        (p,) = work.build_projects(evs, [], {"process-reset": page})
-        self.assertEqual(p.coordinator, "hart-a7, since 2026-12-05 09:00")
-        (p,) = work.build_projects([], [], {"process-reset": page})
-        self.assertEqual(p.coordinator, "hart-43, since 2026-12-05 08:00")
+        for got, want in ((evs, "hart-a7, since 2026-12-05 09:00"), ([], "hart-43, since 2026-12-05 08:00")):
+            p = projects([], {"process-reset": page}, evs=got)["process-reset"]
+            self.assertEqual(p.coordinator, want)
 
 
 class PrLanesInProjectsTest(NewYorkClock):
@@ -279,44 +280,16 @@ class PrLanesInProjectsTest(NewYorkClock):
             pr(13, "agent/claude/a4", "MERGED", lane_body("P-L9"), merged=utc("15:30")),
             pr(14, "agent/claude/a5", "OPEN", lane_body("X-L1", "no-such-page")),
         ]
-        projects = work.build_projects([], prs, {"process-reset": PAGE})
-        (p,) = projects
+        p = projects(prs, {"process-reset": PAGE})["process-reset"]
         lanes = {ln.id: (ln.status, ln.prs) for ln in p.lanes}
         self.assertEqual(lanes, {"P-L32": ("review", [10]), "P-L7": ("review", [11, 12]), "P-L9": ("merged", [13])})
         self.assertEqual((p.goal, p.questions[0]), (summary.page_goal(PAGE), "Pick A or B for the audit prune"))
         self.assertEqual(next(ln for ln in p.lanes if ln.id == "P-L32").text, "PR 10")
 
-    def test_a_lane_tag_from_make_wt_wins_over_the_pr_line(self):
-        evs = [
-            {
-                "at": at("09:00"),
-                "kind": "worktree",
-                "branch": "b1",
-                "topic": "t",
-                "project": "process-reset",
-                "lane": "P-L3",
-            }
-        ]
-        (p,) = work.build_projects(evs, [pr(1, "b1", "OPEN", lane_body("P-L99"))], {"process-reset": PAGE})
-        self.assertEqual([ln.id for ln in p.lanes], ["P-L3"])
-
-    def test_a_worktree_started_after_the_last_merge_keeps_the_lane_running(self):
-        # why: 2026-12-10: W3's next PR had a worktree but no PR yet, and the portal showed the lane merged
-        def wt(t: str, branch: str) -> dict:
-            return {
-                "at": at(t),
-                "kind": "worktree",
-                "branch": branch,
-                "topic": branch,
-                "project": "process-reset",
-                "lane": "P-L3",
-            }
-
-        merged = pr(1, "b1", "MERGED", merged=utc("14:30"))
-        (p,) = work.build_projects([wt("09:00", "b1"), wt("10:00", "b2")], [merged], {"process-reset": PAGE})
-        self.assertEqual(p.lanes[0].status, "running")
-        (p,) = work.build_projects([wt("09:00", "b1")], [merged], {"process-reset": PAGE})
-        self.assertEqual(p.lanes[0].status, "merged", "the merged branch is the lane's latest: merged")
+    def test_the_lane_of_a_job_wins_over_the_line_of_its_pr(self):
+        jobs = [job("b1", "P-L3", project="process-reset", pr=1, state="review")]
+        p = projects([pr(1, "b1", "OPEN", lane_body("P-L99"))], {"process-reset": PAGE}, jobs)["process-reset"]
+        self.assertEqual([(ln.id, ln.prs) for ln in p.lanes], [("P-L3", [1])])
 
 
 class LandsStoppedTest(unittest.TestCase):
@@ -381,59 +354,10 @@ class AttentionChecksTest(NewYorkClock):
         self.assertEqual(summary.checks_warned([run_check("FAILURE"), run_check("SUCCESS", name=ORDER)]), [])
 
 
-class LaneNotesTest(NewYorkClock):
-    BRANCH = "agent/claude/l1"
-
-    def lane_status(self, notes, prs=()):
-        start = {"at": at("07:00"), "kind": "worktree", "project": "process-reset", "lane": "L1", "branch": self.BRANCH}
-        evs = [start] + [{"at": at(t), "kind": "note", "project": "process-reset", "lane": "L1", **n} for t, n in notes]
-        (p,) = [x for x in work.build_projects(evs, list(prs), {"process-reset": PAGE}) if x.id == "process-reset"]
-        return next(ln for ln in p.lanes if ln.id == "L1")
-
-    def merged_pr(self, number=5):
-        return {
-            "number": number,
-            "state": "MERGED",
-            "headRefName": self.BRANCH,
-            "title": "x",
-            "body": "",
-            "createdAt": at("07:30"),
-            "mergedAt": at("08:30"),
-        }
-
-    def test_a_blocker_stays_until_a_later_note_or_a_merge(self):
-        self.assertEqual(self.lane_status([("08:00", {"text": "q", "blocker": "x"})]).status, "blocked")
-        later = self.lane_status(
-            [("08:00", {"text": "q", "blocker": "x"}), ("09:00", {"text": "going", "eta": "10:00"})]
-        )
-        self.assertEqual((later.status, later.blocker), ("running", ""))
-        notes = [("08:00", {"text": "q", "blocker": "x"}), ("09:00", {"text": "merged #5"})]
-        self.assertEqual(self.lane_status(notes, [self.merged_pr()]).status, "merged")
-        both = self.lane_status([("09:00", {"text": "merged #5; waiting", "blocker": "owner"})], [self.merged_pr()])
-        self.assertEqual((both.status, both.blocker), ("merged", ""))
-
-    def test_a_merged_note_without_its_own_merged_pr_does_not_merge_the_lane(self):
-        notes = [("09:00", {"text": "part 1 merged #5"})]
-        self.assertEqual(self.lane_status(notes).status, "running", "GitHub lists no PR of the lane")
-        still_open = {**self.merged_pr(), "state": "OPEN", "mergedAt": None}
-        self.assertEqual(self.lane_status(notes, [still_open]).status, "review", "#5 is still open")
-        other = {**self.merged_pr(6), "headRefName": "agent/claude/other"}
-        self.assertEqual(self.lane_status(notes, [other]).status, "running", "#6 merged on another lane's branch")
-
-
 class SummaryTest(NewYorkClock):
     def test_counts_handling_and_waiting_from_prs_scores_and_events(self):
-        evs = [
-            {
-                "at": at("08:00"),
-                "kind": "worktree",
-                "branch": "w1",
-                "topic": "w",
-                "project": "process-reset",
-                "lane": "P-L40",
-            },
-            {"at": at("10:00"), "kind": "land", "text": "STOP: check failed", "pr": 21, "exit": 1},
-        ]
+        evs = [{"at": at("10:00"), "kind": "land", "text": "STOP: check failed", "pr": 21, "exit": 1}]
+        jobs = job_lanes.Jobs([job("w1", "P-L40", project="process-reset")])
         fail = [run_check("FAILURE")]
         prs = [
             pr(20, "a1", "MERGED", lane_body("P-L1"), merged=utc("15:00")),
@@ -443,10 +367,10 @@ class SummaryTest(NewYorkClock):
         ]
         pages = {"process-reset": PAGE, "old": DONE_PAGE}
         main = {"status": "completed", "done_conclusion": "failure", "done_at": at("11:00"), "done_url": "run-url"}
-        data = json.loads(json.dumps(work.build(work.Logs(evs, prs, pages, [], main=main), NOW)))
+        data = json.loads(json.dumps(work.build(work.Logs(evs, prs, pages, [], main=main, jobs=jobs), NOW)))
         got = summary.build(data, cards_read.join(SCORES, [], NOW.date()), NOW)
         (line,) = got["projects"]
-        self.assertEqual(line["lanes"], {"running": ["P-L40"], "review": ["P-L4", "P-L2"], "merged": ["P-L1", "P-L3"]})
+        self.assertEqual(line["lanes"], {"running": ["P-L40"], "review": ["P-L2", "P-L4"], "merged": ["P-L1", "P-L3"]})
         self.assertEqual(got["totals"], {"running": 1, "review": 2, "blocked": 0, "merged_today": 1})
         self.assertEqual(line["merged_today"], ["P-L1"])
         self.assertEqual(got["main"]["state"], "red")
@@ -525,17 +449,6 @@ LANES_PAGE = (
 )
 
 
-def worktree_ev(hhmm: str, lane: str, branch: str) -> dict[str, str]:
-    return {
-        "at": at(hhmm),
-        "kind": "worktree",
-        "text": f"worktree {lane.lower()}",
-        "branch": branch,
-        "project": "process-reset",
-        "lane": lane,
-    }
-
-
 class LaneWhatTest(NewYorkClock):
     def test_the_lanes_table_gives_each_lane_its_first_sentence_plain_and_cut_at_a_word(self):
         got = work.lane_whats(LANES_PAGE)
@@ -561,23 +474,17 @@ class LaneWhatTest(NewYorkClock):
         self.assertEqual(work.lane_whats("| Lane | Workflow |\n|---|---|\n| W3 | lane.js |\n"), {})
         self.assertEqual(work.lane_whats("| Lane | Work remaining |\n|---|---|\n| W3 | two PRs |\n"), {})
 
-    def test_the_page_row_comes_before_a_logged_what_and_the_first_logged_one_stays_for_a_lane_with_no_row(self):
-        def note(hhmm: str, lane: str, what: str) -> dict[str, str]:
-            return {"at": at(hhmm), "kind": "note", "text": "x", "project": "process-reset", "lane": lane, "what": what}
-
-        evs = [
-            worktree_ev("12:00", "P-L5", "b5") | {"what": "check_habits: a side branch's one-liner."},
-            note("12:01", "P-L23b", "Part note."),
-            worktree_ev("12:02", "P-L99", "b99") | {"what": "Logged `first`. Then more."},
-            note("12:03", "P-L99", "later"),
-            worktree_ev("12:04", "P-L16", "b16"),
-        ]
-        (p,) = work.build_projects(evs, [], {"process-reset": LANES_PAGE})
-        got = {ln.id: ln.what for ln in p.lanes}
+    def test_the_page_row_comes_before_the_title_of_the_job_and_a_lane_with_no_row_takes_the_title(self):
+        jobs = [job(f"b{n}", lane, project="process-reset") for n, lane in enumerate(("P-L5", "P-L23b", "P-L99"))]
+        p = projects([], {"process-reset": LANES_PAGE}, jobs)["process-reset"]
         self.assertEqual(
-            (got["P-L5"], got["P-L23b"], got["P-L99"]), ("One quality bar in CI.", "Pipes | kept", "Logged first.")
+            {ln.id: (ln.what, ln.text, ln.branch) for ln in p.lanes if ln.branch},
+            {
+                "P-L5": ("One quality bar in CI.", "title of b0", "b0"),
+                "P-L23b": ("Pipes | kept", "title of b1", "b1"),
+                "P-L99": ("title of b2", "title of b2", "b2"),
+            },
         )
-        self.assertTrue(got["P-L16"].startswith("Review where risk is"))
 
     def test_a_lane_part_takes_its_parents_row_unless_it_has_its_own(self):
         whats = work.lane_whats(LANES_PAGE)
@@ -585,28 +492,6 @@ class LaneWhatTest(NewYorkClock):
         self.assertEqual(work.lane_what(whats, "P-L23b-docs"), "Pipes | kept")
         self.assertEqual(work.lane_what(whats, "P-L5b"), "Bug-candidate rules (ruff) on tools/")
         self.assertEqual((work.lane_what(whats, "P-L99"), work.lane_what(whats, "P-L99b")), ("", ""))
-
-    def test_a_worktree_event_names_the_branch_and_gives_text_only_until_a_lane_event_and_the_page_gives_what(self):
-        evs = [
-            worktree_ev("12:00", "P-L16", "b16"),
-            worktree_ev("12:00", "P-L23b", "b23"),
-            {
-                "at": at("12:05"),
-                "kind": "lane",
-                "text": "remote run green",
-                "project": "process-reset",
-                "lane": "P-L23b",
-                "status": "review",
-            },
-            worktree_ev("12:06", "P-L23b", "b23"),
-            worktree_ev("12:10", "X-1", "bx"),
-        ]
-        (p,) = work.build_projects(evs, [], {"process-reset": LANES_PAGE})
-        got = {ln.id: (ln.what, ln.text, ln.branch) for ln in p.lanes}
-        self.assertEqual(got["P-L16"][1:], ("worktree p-l16", "b16"))
-        self.assertTrue(got["P-L16"][0].startswith("Review where risk is"))
-        self.assertEqual(got["P-L23b"], ("Pipes | kept", "remote run green", "b23"))
-        self.assertEqual(got["X-1"], ("", "worktree x-1", "bx"))  # why: no Lanes row, so the What cell is not empty
 
     def test_the_first_sentence_keeps_a_whole_last_word_and_runs_past_e_g_and_i_e(self):
         self.assertEqual(

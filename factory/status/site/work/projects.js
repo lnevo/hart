@@ -142,7 +142,7 @@ function lanesTable(p){
 /** The lane states that are still open: factory/status/unowned.py OPEN, the set lane_waits.py writes `waits` for. */
 const OPEN=['queued','running','remote','review','ci','blocked'];
 /** Waits-on text shown in the warning colour: a blocker, or a failed check (lane_waits.CI_FAILED). */
-const waitsCls=l=>l.status==='blocked'||l.waits==='CI check failed'?' class="warn-t"':'';
+const waitsCls=l=>l.status==='blocked'||(l.status==='running'&&l.blocker)||l.waits==='CI check failed'?' class="warn-t"':'';
 /** The project's open lanes as a table (the Open now panel): lane, what it is, state, PRs, what it waits on (work.json's
     `waits`, from factory/status/lane_waits.py), ETA and the time since its last update; "Nothing open." when none is. */
 function openTable(p, built){
@@ -160,9 +160,16 @@ function openTable(p, built){
 function runSummary(p, built){
   const a=p.timeline[0]?.at||p.started||built, z=p.status==='running'?built:(p.ended||p.timeline[p.timeline.length-1]?.at||a);
   const open=p.lanes.filter(l=>!DONE.includes(l.status)&&!['closed','paused'].includes(l.status)), etas=open.map(l=>l.eta_at).filter(Boolean).sort();
-  return {a, z, min:(ms(z)-ms(a))/60000, lanes:p.lanes.length, done:p.lanes.filter(l=>DONE.includes(l.status)).length,
+  // why: work.json's total and finished (summary.lane_counts) add the page's rows with no lane; older data has neither
+  return {a, z, min:(ms(z)-ms(a))/60000, lanes:p.total??p.lanes.length, done:p.finished??p.lanes.filter(l=>DONE.includes(l.status)).length,
     merges:p.timeline.filter(e=>e.kind==='merge').length, open:open.length,
     blocked:open.filter(l=>['blocked','failed'].includes(l.status)).map(l=>l.name||l.id), eta:p.eta_at&&ms(p.eta_at)>=ms(built)?p.eta_at:(etas[etas.length-1]||p.eta_at||'')};
+}
+
+/** Today's merges for a tile, as [value, unit] HTML: "32 lanes, 54 PRs"; the PRs alone for data with no lane count. */
+function mergedToday(W){
+  const n=Number(W.merged_today), l=W.merged_today_lanes, prs=n===1?'PR':'PRs';
+  return l==null?[`${n}`,prs]:[`${Number(l)}<small>${Number(l)===1?'lane':'lanes'},</small> ${n}`,prs];
 }
 
 /** Projects with no ETA by design: one-off work (factory/status/work_check.py NO_ETA_PROJECTS). */
@@ -220,7 +227,7 @@ function loadRows(samples){
   const pct=(l,c)=>c?Math.round(100*l/c):null;
   return samples.map(s=>({t:s.at.slice(0,19),mac:pct(s.mac_load1,s.mac_cpus),win:pct(s.win_load1,s.win_cpus),
     macRaw:s.mac_cpus?{load:s.mac_load1,cpus:s.mac_cpus}:null,winRaw:s.win_cpus?{load:s.win_load1,cpus:s.win_cpus}:null,
-    sessions:s.sessions??null,subagents:s.subagents??null}));  // raw, as the Claude now tile reads them; a missing field is no point
+    sessions:s.sessions??null,subagents:s.subagents??null}));  // raw, for the Claude chart; a missing field is no point
 }
 /** A project's host-load samples from data/samples.json: those inside its [from,to] span, thinned to `shown` (work.py project_samples does the same). */
 function spanSamples(all,shown,span){
@@ -234,5 +241,5 @@ function loadTip(S,r){
     return `<i class="sw" style="background:${c}"></i>${n} <b>${x?x[k]+'%':'—'}</b>${raw?` (load ${Portal.f1?Portal.f1(raw.load):raw.load} of ${raw.cpus})`:''}${x&&x[k]>LOAD_TOP?', off scale':''}`};
   return `${Portal.esc(Portal.when(r.t))}<br>${v('mac','Mac','var(--s1)')}<br>${v('win','Windows','var(--s2)')}`;
 }
-window.Work={listed,LOAD_TOP,loadRows,spanSamples,loadTip,axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,contextGauge,contextReading,chronology,chronologyBlock,runSummary,statusLine,lanesTable,laneWhat,openTable,OPEN,NO_ETA};
+window.Work={listed,LOAD_TOP,loadRows,spanSamples,loadTip,axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,contextGauge,contextReading,chronology,chronologyBlock,runSummary,mergedToday,statusLine,lanesTable,laneWhat,openTable,OPEN,NO_ETA};
 })();

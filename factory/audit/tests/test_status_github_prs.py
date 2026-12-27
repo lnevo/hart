@@ -91,28 +91,11 @@ class ByDate(unittest.TestCase):
         self.assertIn(2018, [p["number"] for p in prs])
         self.assertNotIn(1500, [p["number"] for p in prs], "updated before the window")
         self.assertEqual([p["number"] for p in prs], sorted((p["number"] for p in prs), reverse=True))
-        evs = [
-            {"at": "2026-12-09T10:49:16-05:00", "kind": "note", "project": "unowned", "lane": "U-lane-ids",
-             "eta": "11:06", "text": "build started"},
-            {"at": "2026-12-09T11:20:00-05:00", "kind": "project", "project": "unowned", "status": "done",
-             "source": "reconcile"},
-        ]  # fmt: skip
         same_day = datetime(2026, 12, 9, 13, 0, tzinfo=TZ)
-        data = work.build(work.Logs(evs, prs, {}, [], trees=[]), same_day, name_check=lambda _t: None)
-        got = {
-            ln["id"]: (ln["status"], ln["prs"])
-            for p in data["projects"]
-            if p.get("wave") == unowned.ID
-            for ln in p["lanes"]
-        }
-        self.assertEqual(got["U-lane-ids"], ("merged", [2018]))
-        newest_100 = sorted(prs, key=lambda p: p["number"], reverse=True)[:100]
-        # why: with #2018 unread the lane keeps its ETA note open, so reconcile never closed the project
-        old = work.build(work.Logs(evs[:1], newest_100, {}, [], trees=[]), same_day, name_check=lambda _t: None)
-        lane = [
-            ln for p in old["projects"] if p.get("wave") == unowned.ID for ln in p["lanes"] if ln["id"] == "U-lane-ids"
-        ]
-        self.assertEqual([ln["status"] for ln in lane], ["queued"], "the old window lost #2018")
+        for read, want in ((prs, [("merged", [2018])]), (prs[:-1], [])):  # why: the old newest-100 window lost #2018
+            data = work.build(work.Logs([], read, {}, []), same_day, name_check=lambda _t: None)
+            (other,) = [p for p in data["projects"] if p["wave"] == unowned.ID]
+            self.assertEqual([(ln["status"], ln["prs"]) for ln in other["lanes"] if ln["id"] == "U-2018"], want)
 
     def test_a_cold_cache_reads_each_day_of_the_window_and_the_open_prs(self) -> None:
         gh = FakeGh(busy_day())

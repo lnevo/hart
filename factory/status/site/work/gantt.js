@@ -61,7 +61,8 @@ function rows(D,now,compact){
     let open=p.lanes.filter(l=>OPEN.includes(l.status)), merged=p.lanes.filter(l=>MERGED.includes(l.status));
     if(compact){  // running, in review and waiting lanes first, then one row for the merges of today
       open=open.filter(l=>kind(l)!=='planned');
-      merged=merged.filter(l=>l.updated&&new Date(ms(l.updated)).toDateString()===day);
+      // why: work.json names the lanes merged today, as its tiles count them; older data goes by the lane's last change
+      merged=merged.filter(l=>p.merged_today?p.merged_today.includes(l.id):l.updated&&new Date(ms(l.updated)).toDateString()===day);
     }
     if(p.status!=='running'||(!open.length&&!merged.length)) continue;
     out.push({t:'head',p});

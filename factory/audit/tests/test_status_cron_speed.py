@@ -14,9 +14,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/status", "factory/agent")
 import build  # noqa: E402
 import gh_gate  # noqa: E402
-import lane_truth  # noqa: E402
 import step_timer  # noqa: E402
-import work_projects  # noqa: E402
 
 OFFLINE = "error connecting to api.github.com\ncheck your internet connection or https://githubstatus.com\n"
 
@@ -130,28 +128,6 @@ class BuildEnv(unittest.TestCase):
         with mock.patch.object(build, "git") as git, mock.patch.dict(os.environ, {}, clear=True):
             build.fetch_if_due()
         git.assert_not_called()
-
-
-class LaneNoteIndex(unittest.TestCase):
-    def test_the_index_keeps_exactly_what_gh_own_keeps_from_every_pr(self) -> None:
-        named = {1: ("p", "L1"), 2: ("p", "l1"), 3: ("q", "L1"), 6: ("p", "L2")}
-        prs = [
-            {"number": 1, "state": "OPEN", "headRefName": "x"},
-            {"number": 2, "state": "MERGED", "headRefName": "y"},
-            {"number": 3, "state": "OPEN", "headRefName": "z"},
-            {"number": 4, "state": "CLOSED", "headRefName": "b-l1"},
-            {"number": 5, "state": "CLOSED", "headRefName": "other"},
-            {"number": 6, "state": "CLOSED", "headRefName": "w"},
-            {"number": 7, "state": "OPEN", "headRefName": "b-l2"},
-        ]
-        with mock.patch.object(work_projects, "lane_of", side_effect=lambda pr: named.get(pr["number"])):
-            b = work_projects.ProjectBuilder([], prs, {}, {}, [])
-            b.branch_lane = {"b-l1": ("p", "L1"), "b-l2": ("p", "L2")}
-            for key in (("p", "L1"), ("p", "L2"), ("q", "l1"), ("r", "x")):
-                for numbers in (set(), {5}, {5, 6, 99}):
-                    want = lane_truth.gh_own(prs, key, b.branch_lane, numbers, work_projects.lane_of)
-                    got = lane_truth.gh_own(b.near(key, numbers), key, b.branch_lane, numbers, b.named)
-                    self.assertEqual(got, want, (key, numbers))
 
 
 if __name__ == "__main__":

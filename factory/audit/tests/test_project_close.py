@@ -23,6 +23,7 @@ hartlib.root.use("factory/agent", "factory/repo")
 import events  # noqa: E402
 import lanes  # noqa: E402
 import project_close  # noqa: E402
+import project_pages  # noqa: E402
 
 NOW = datetime(2026, 12, 7, 12, 0).astimezone()
 PAGE = "# Process reset\n\nStatus: active\nLead: hart-26, since 2026-12-06 20:38\n\nGoal: x\n"
@@ -30,15 +31,6 @@ RETRO = (
     "\n## Retro\n\nWhat worked:\n\n- Lanes through the workflow.\n\n"
     "What to fix, each a lane:\n\n- Stale ETAs: P-L45.\n- Dependabot stalls: #1900.\n- Nothing else: none.\n"
 )
-NO_CACHE = mock.patch.dict(os.environ, {"HART_LANE_PRS": str(Path(tempfile.gettempdir()) / "hart-no-lane-prs.json")})
-
-
-def setUpModule() -> None:
-    NO_CACHE.start()
-
-
-def tearDownModule() -> None:
-    NO_CACHE.stop()
 
 
 def ev(kind: str, minutes_ago: int, **fields: Any) -> dict[str, Any]:
@@ -86,7 +78,7 @@ class Close(unittest.TestCase):
         self.addCleanup(env.stop)
 
     def test_a_close_rewrites_the_home_line_from_the_pages_and_a_second_close_finds_it_current(self) -> None:
-        with mock.patch.object(lanes, "is_main_checkout", return_value=False):
+        with mock.patch.object(project_close, "is_main_checkout", return_value=False):
             out = project_close.close("process-reset", self.root, NOW)
             again = project_close.close("process-reset", self.root, NOW)
         self.assertIn("  wiki/home.md: Active projects line rewritten from the pages", out)
@@ -96,13 +88,13 @@ class Close(unittest.TestCase):
 
     def test_a_tree_with_no_home_page_still_closes(self) -> None:
         (self.root / project_close.HOME).unlink()
-        with mock.patch.object(lanes, "is_main_checkout", return_value=False):
+        with mock.patch.object(project_close, "is_main_checkout", return_value=False):
             out = project_close.close("process-reset", self.root, NOW)
         self.assertIn("  wiki/home.md: Active projects line already current", out)
         self.assertFalse((self.root / project_close.HOME).exists())
 
     def test_a_worktree_close_writes_the_page_and_logs_the_done_event(self) -> None:
-        with mock.patch.object(lanes, "is_main_checkout", return_value=False):
+        with mock.patch.object(project_close, "is_main_checkout", return_value=False):
             out = project_close.close("process-reset", self.root, NOW)
         self.assertIn("process-reset: done; its ETAs ended", out)
         text = (self.root / lanes.PROJECTS / "process-reset.md").read_text(encoding="utf-8")
@@ -114,7 +106,10 @@ class Close(unittest.TestCase):
         )
 
     def test_the_main_checkout_is_refused_and_nothing_changes(self) -> None:
-        with mock.patch.object(lanes, "is_main_checkout", return_value=True), self.assertRaises(lanes.LaneError):
+        with (
+            mock.patch.object(project_close, "is_main_checkout", return_value=True),
+            self.assertRaises(lanes.LaneError),
+        ):
             project_close.close("process-reset", self.root, NOW)
         self.assertEqual(PAGE + RETRO, (self.root / lanes.PROJECTS / "process-reset.md").read_text(encoding="utf-8"))
         self.assertEqual(HOME, (self.root / project_close.HOME).read_text(encoding="utf-8"))
@@ -130,7 +125,7 @@ class RetroRequired(unittest.TestCase):
         env = mock.patch.dict(os.environ, {"HART_EVENTS_DIR": str(self.root / "events")})
         env.start()
         self.addCleanup(env.stop)
-        checkout = mock.patch.object(lanes, "is_main_checkout", return_value=False)
+        checkout = mock.patch.object(project_close, "is_main_checkout", return_value=False)
         checkout.start()
         self.addCleanup(checkout.stop)
 
@@ -213,7 +208,7 @@ class RetroRequired(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             project_close.main(["process-reset", "--retro", "lesson"])
         with mock.patch.object(project_close, "close", return_value=["ok"]) as close, mock.patch("builtins.print"):
-            with mock.patch.object(lanes, "require_project", side_effect=lambda slug: slug):
+            with mock.patch.object(project_close, "require_project", side_effect=lambda slug: slug):
                 self.assertEqual(0, project_close.main(["process-reset", "--retro", "incident"]))
         close.assert_called_once_with("process-reset", retro="incident")
 
@@ -235,7 +230,7 @@ class DoneProjectEtas(unittest.TestCase):
             (root / lanes.PROJECTS).mkdir(parents=True)
             (root / lanes.PROJECTS / "a.md").write_text("# A\n\nStatus: done (2026-12-07)\n", encoding="utf-8")
             (root / lanes.PROJECTS / "b.md").write_text("# B\n\nStatus: active\n", encoding="utf-8")
-            self.assertEqual({"a"}, lanes.done_slugs(root))
+            self.assertEqual({"a"}, project_pages.done_slugs(root))
 
 
 if __name__ == "__main__":

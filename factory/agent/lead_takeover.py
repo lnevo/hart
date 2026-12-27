@@ -7,12 +7,14 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from work_state import PROJECTS, ROOT, LaneError, coordinator, coordinator_events, lane_states, limit_notes
-from work_state import page_text, pull_requests, save_prs  # why: before orient_pages, which work_state puts on the path
+from project_pages import PROJECTS, ROOT, LaneError, coordinator, coordinator_events, page_text
 import events
 import git_cmd
+import github_prs
 import home_projects
+import job_lanes
 import orient_pages
+from work_model import DAYS
 
 BAD_NAME = re.compile(r"[,\x00-\x1f\x7f]")
 NEXT_HEADING = re.compile(r"^## Next\b(?! projects)")
@@ -84,7 +86,7 @@ def write_page(root: Path, slug: str, new_text: str) -> list[str]:
 def takeover(
     change: Takeover,
     root: Path = ROOT,
-    prs: list[dict[str, Any]] | str | None = None,
+    prs: list[dict[str, Any]] | None = None,
 ) -> list[str]:
     slug, name, now, session, title = change
     if not name.strip() or BAD_NAME.search(name):
@@ -117,14 +119,14 @@ def takeover(
     if not session:
         out.append(f"  no session id logged: orient finds the lead by the name {name} only, so a /rename reads as gone")
     out += ["", *(next_items(text) or ["(no Next section on the page)"]), ""]
-    found = pull_requests() if prs is None else prs
-    if prs is None:
-        save_prs(found)
-    if isinstance(found, str):
-        out.append(f"Open lane PRs: not read ({found})")
-    else:
-        mine = [ln for ln in lane_states(found, []).get(slug, []) if ln.state in ("open", "in review")]
-        out += limit_notes(found)
-        out.append(f"Open lane PRs ({len(mine)})" + (":" if mine else ": none"))
-        out += [f"  {ln.id} {ln.state} " + ", ".join(f"#{n}" for n in ln.prs) for ln in mine]
-    return out
+    found = github_prs.latest(now, DAYS, str(ROOT)) if prs is None else prs
+    jobs = job_lanes.read(ROOT)
+    lanes = job_lanes.by_page(jobs, found or [], {slug: text}, now).get(slug, [])
+    seen = {p["number"]: p["state"] == "OPEN" for p in found or []}
+    shut = {j["pr"] for j in jobs.rows if j["state"] in job_lanes.ENDED and not seen.get(j["pr"])}
+    shut |= {n for n, still_open in seen.items() if not still_open}
+    still = [(ln, [n for n in ln.prs if n not in shut]) for ln in lanes]
+    mine = [(ln, prs) for ln, prs in still if prs and ln.status in ("open", "in review", "blocked")]
+    unread = " (GitHub not read; from the job records)" if found is None else ""
+    out.append(f"Open lane PRs ({len(mine)}){unread}" + (":" if mine else ": none"))
+    return out + [f"  {ln.id} {ln.status} " + ", ".join(f"#{n}" for n in prs) for ln, prs in mine]
