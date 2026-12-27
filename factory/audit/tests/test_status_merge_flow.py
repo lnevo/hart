@@ -114,6 +114,7 @@ class WorkJson(unittest.TestCase):
 
     def test_a_github_answer_gives_the_merges_git_found_their_own_titles(self) -> None:
         answer = pr(1, "b", "10:00", "GitHub's title") | {"state": "MERGED", "createdAt": utc("09:00")}
+        from_git = [pr(1, "b", "10:00", "git's title"), pr(2, "b2", "09:30", "only in git")]
         with (
             tempfile.TemporaryDirectory() as d,
             contextlib.redirect_stderr(io.StringIO()),
@@ -129,11 +130,12 @@ class WorkJson(unittest.TestCase):
             mock.patch.object(work.sessions, "build", return_value=[]),
             mock.patch.object(work.decisions, "name_check", return_value=lambda _t: None),
             mock.patch.object(work.merge_flow, "CACHE", Path(d, "cache.json")),
-            mock.patch.object(work.merge_local, "merged", return_value=[pr(1, "b", "10:00", "git's title")]),
+            mock.patch.object(work.merge_local, "merged", return_value=from_git),
         ):
             self.assertEqual(work.main([str(Path(d, "work.json")), "--no-sample"]), 0)
             data = json.loads(Path(d, "work.json").read_text(encoding="utf-8"))
-        self.assertEqual([(m["number"], m["title"]) for m in data["merged"]], [(1, "GitHub's title")])
+        got = [(m["number"], m["title"]) for m in data["merged"]]
+        self.assertEqual(got, [(1, "GitHub's title"), (2, "only in git")])
 
 
 if __name__ == "__main__":

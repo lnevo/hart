@@ -408,8 +408,8 @@ class SummaryTest(NewYorkClock):
             "decisions": [waiting, waiting | {"id": "D1206-cd34", "project": "gone", "lane": ""}],
         }
         got = summary.build(data, None, NOW)
-        titled = [(d["id"], d["title"]) for d in got["decisions"]]
-        self.assertEqual(titled, [("D1206-ab12", "Process reset"), ("D1206-cd34", "gone")])
+        titled = [(d["id"], d["title"], d.get("lane")) for d in got["decisions"]]
+        self.assertEqual(titled, [("D1206-ab12", "Process reset", "P-L27"), ("D1206-cd34", "gone", "")])
         self.assertEqual(
             got["handling"],
             [
