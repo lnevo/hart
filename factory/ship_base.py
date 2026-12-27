@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -16,6 +17,8 @@ GH_ALLOWED = {
     ("pr", "ready"),
     ("pr", "update-branch"),
 }
+ARM_FLAGS = ("--auto", "--merge", "--match-head-commit")
+HEAD_OID = re.compile(r"[0-9a-f]{40,64}")
 GH_WRITE = ("-X", "--method", "-f", "-F", "--field", "--raw-field", "--input")
 MAKE_VARS = frozenset(
     "MAKEFLAGS MFLAGS MAKELEVEL MAKEOVERRIDES PR TITLE BODY_FILE FILES MSG MSG_FILE REPLACE_BODY TOPIC AGENT".split()
@@ -68,7 +71,7 @@ def paths(repo: Path, *args: str) -> list[str]:
 
 
 def gh_allowed(args: tuple[str, ...]) -> bool:
-    kind, sub, given = args[0], args[1], set(args)
+    kind, sub = args[0], args[1]
     if kind == "api":
         if sub == "graphql":
             return not any("mutation" in a.lower() for a in args)
@@ -76,9 +79,9 @@ def gh_allowed(args: tuple[str, ...]) -> bool:
     if (kind, sub) == ("pr", "edit"):
         return args[2].isdigit() and "--body-file" in args
     if (kind, sub) == ("pr", "merge"):
-        if args[2].isdigit() and args[3:] == ("--disable-auto",):
-            return True
-        return {"--auto", "--merge", "--match-head-commit"} <= given and not {"--admin", "--squash"} & given
+        number, rest = args[2:3], args[3:]
+        armed = len(rest) == 4 and rest[:3] == ARM_FLAGS and HEAD_OID.fullmatch(rest[3]) is not None
+        return len(number) == 1 and number[0].isdigit() and (armed or rest == ("--disable-auto",))
     return (kind, sub) in GH_ALLOWED | {("run", "list")}
 
 
