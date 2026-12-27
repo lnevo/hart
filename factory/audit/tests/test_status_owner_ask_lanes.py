@@ -9,9 +9,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/status", "factory/agent")
+hartlib.root.use("factory/status", "factory/agent", "factory/audit/tests")
 import reconcile  # noqa: E402
-import work  # noqa: E402
+from test_status_job_lanes import from_events  # noqa: E402
 
 NOW = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)
 
@@ -30,14 +30,8 @@ def ev(kind: str, lane: str, minute: int, **fields) -> dict:
 class OwnerAskLanes(unittest.TestCase):
     def test_ask_and_answer_open_no_lane(self) -> None:
         evs = [ev("ask", "X-free", 1, text="q"), ev("answer", "X-free", 2, text="a")]
-        projects = work.build_projects(evs, [], {}, now=NOW)
-        lanes = [ln.id for p in projects for ln in p.lanes]
-        self.assertNotIn("X-free", lanes)
-        builder = work.ProjectBuilder(evs, [], {}, {}, [])
-        for e in evs:
-            builder.add_event(e)
-        self.assertEqual([e["kind"] for e in builder.project("unowned").timeline], ["ask", "answer"])
-        self.assertEqual(builder.project("unowned").lanes, [])
+        p = from_events(evs, {})["unowned"]
+        self.assertEqual(([e["kind"] for e in p.timeline], p.lanes), (["ask", "answer"], []))
 
     def test_ask_leaves_an_existing_lane_status(self) -> None:
         evs = [
@@ -50,9 +44,7 @@ class OwnerAskLanes(unittest.TestCase):
             },
             ev("ask", "U-7", 5, text="q"),
         ]
-        projects = work.build_projects(evs, [], {}, now=NOW)
-        lanes = {ln.id: ln.status for p in projects for ln in p.lanes}
-        self.assertEqual(lanes.get("U-7"), "running")
+        self.assertEqual({ln.id: ln.status for ln in from_events(evs, {})["unowned"].lanes}, {"U-7": "running"})
 
     def test_reconcile_opens_no_draft_for_an_ask(self) -> None:
         rp = reconcile.replay([ev("ask", "X-free", 1)], NOW)

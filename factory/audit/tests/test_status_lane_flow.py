@@ -26,6 +26,7 @@ import events  # noqa: E402
 import lanes  # noqa: E402
 import work  # noqa: E402
 import worktree_events  # noqa: E402
+from test_status_job_lanes import from_events, job, projects  # noqa: E402
 from test_workflows import FLOWS, HARNESS  # noqa: E402
 
 PROJECT = "flow-test"
@@ -76,6 +77,7 @@ class LaneRun(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
         self.prs: list[dict[str, Any]] = []
+        self.jobs: list[dict[str, Any]] = []
 
     def run_lane(self) -> dict[str, Any]:
         answers = {
@@ -100,8 +102,8 @@ class LaneRun(unittest.TestCase):
 
     def states(self, now: datetime | None = None) -> tuple[str, str]:
         evs = list(events.read(date.min, self.dir))
-        projects = work.build_projects(evs, self.prs, {PROJECT: PAGE}, now=now)
-        portal = {ln.id: ln.status for p in projects if p.id == PROJECT for ln in p.lanes}
+        found = projects(self.prs, {PROJECT: PAGE}, self.jobs, evs)
+        portal = {ln.id: ln.status for ln in found[PROJECT].lanes}
         orient = {ln.id: ln.state for ln in lanes.lane_states(self.prs, evs, now).get(PROJECT, [])}
         self.assertLessEqual(set(portal), {"S8", "S9"}, "the portal shows a lane the run never named")
         return portal.get("S9", "none"), orient.get("S9", "none")
@@ -122,15 +124,18 @@ class LaneRun(unittest.TestCase):
                 "url": "https://example.invalid/pull/41",
             }
         ]
+        self.jobs[0].update(state="review", pr=41)
 
     def test_the_lane_state_at_each_step_of_a_risky_lane_run(self) -> None:
         out = self.run_lane()
         calls = {c["label"]: c["prompt"] for c in out["calls"]}
         self.assertEqual(["build S9", "review S9", "verify S9", "fix S9", "re-review S9"], [*calls])
-        self.assertEqual(("none", "none"), self.states())
+        self.assertEqual(("queued", "none"), self.states())
 
         self.note(calls["build S9"])
-        self.assertEqual(("running", "running"), self.states(), "build note in a harness worktree, no make wt")
+        self.assertEqual(("queued", "running"), self.states(), "a note alone is no job on the portal")
+        self.jobs = [job("s9", "S9", project=PROJECT)]
+        self.assertEqual(("running", "running"), self.states())
 
         self.open_pr(calls["build S9"])
         self.assertEqual(("review", "open"), self.states(), "make ready opened a draft PR")
@@ -157,9 +162,10 @@ class LaneRun(unittest.TestCase):
         self.assertTrue(out["result"][0]["ready"])
 
     def test_a_build_note_with_no_pr_stops_running_when_the_reconciler_ends_it(self) -> None:
-        # why: lane HK-L5: portal and orient read lane_truth's rule through reconcile.py's events, not the ETA alone
+        # why: lane HK-L5: orient reads lane_truth's rule through reconcile.py's events, not the ETA alone
         calls = {c["label"]: c["prompt"] for c in self.run_lane()["calls"]}
         self.note(calls["build S9"])
+        self.jobs = [job("s9", "S9", project=PROJECT)]
         self.assertEqual(("running", "running"), self.states())
         (build,) = self.read()
         due = datetime.fromisoformat(work.eta_at(build["eta"], build["at"]))
@@ -167,15 +173,16 @@ class LaneRun(unittest.TestCase):
         events.append(
             "lane", "no PR, the worktree is gone", project=PROJECT, lane="S9", status="done", source="reconcile"
         )
+        self.jobs[0].update(state="ended")
         self.assertEqual(("done", "none"), self.states())
 
     def test_a_merge_event_ends_a_lane_only_a_build_note_started(self) -> None:
         calls = {c["label"]: c["prompt"] for c in self.run_lane()["calls"]}
         self.note(calls["build S9"])
         events.append("merge", "merged #41", pr=41, commit=FIXED, project=PROJECT, lane="S9", lane_open="")
-        portal, orient = self.states()
-        self.assertEqual("merged", portal)
-        self.assertEqual("none", orient)  # why: make orient lists lanes still open; a merged one leaves the list
+        (ln,) = from_events(self.read(), {PROJECT: PAGE})[PROJECT].lanes
+        self.assertEqual("merged", ln.status)
+        self.assertEqual("none", self.states()[1], "make orient lists lanes still open; a merged one leaves the list")
 
     def test_the_coordinators_planning_eta_starts_no_lane(self) -> None:
         with unittest.mock.patch.object(events, "lane_worktree", return_value=""):
@@ -194,7 +201,7 @@ class LaneRun(unittest.TestCase):
         ]
         lines = [json.dumps({"at": events.now().isoformat(), **ev}) for ev in old]
         (self.dir / f"{date.today().isoformat()}.jsonl").write_text("\n".join(lines) + "\n")
-        self.assertEqual(("none", "none"), self.states())
+        self.assertEqual(("queued", "none"), self.states())
         self.prs = [
             {**pr, "headRefName": "agent/claude/s1b"} for pr in self.pr("Lane S9 of wiki/projects/flow-test.md")
         ]
@@ -224,7 +231,7 @@ class LaneRun(unittest.TestCase):
     def test_an_old_event_with_a_lane_id_with_a_space_is_no_lane(self) -> None:
         old = {"at": events.now().isoformat(), "kind": "note", "project": PROJECT, "lane": "S1b 2", "eta": "23:00"}
         (self.dir / f"{date.today().isoformat()}.jsonl").write_text(json.dumps(old) + "\n")
-        self.assertEqual(("none", "none"), self.states())
+        self.assertEqual(("queued", "none"), self.states())
 
 
 if __name__ == "__main__":

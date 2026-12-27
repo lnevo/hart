@@ -15,11 +15,13 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("factory/status", "factory/agent")
+hartlib.root.use("factory/status", "factory/agent", "factory/audit/tests")
+import job_lanes  # noqa: E402
 import lane_waits  # noqa: E402
 import unowned  # noqa: E402
 import work  # noqa: E402
 import work_check  # noqa: E402
+from test_status_job_lanes import job  # noqa: E402
 
 TZ = timezone(timedelta(hours=-5))
 
@@ -95,19 +97,19 @@ class LaneOrder(unittest.TestCase):
         self.assertEqual(got, ["r1", "q1", "d1", "m2", "m1", "c1"])
 
     def test_build_writes_waits_and_the_order_into_work_json(self) -> None:
-        def ev(minute: int, lid: str, status: str, **fields: Any) -> dict[str, Any]:
-            at = f"2026-12-09T00:{minute:02}:00-05:00"
-            return {"at": at, "kind": "lane", "project": "p", "lane": lid, "status": status, **fields}
+        def ended(lid: str, minute: int) -> dict[str, Any]:
+            return job(lid, lid, project="p", state="merged", ended=f"2026-12-09T00:{minute:02}:00-05:00")
 
-        evs = [
-            ev(0, "L1", "running", branch="agent/claude/b1"),
-            ev(1, "L2", "merged"),
-            ev(2, "L3", "running", text="writing tests"),
-            ev(3, "L4", "merged"),
+        jobs = [
+            job("L1", "L1", project="p", state="review", pr=1),
+            ended("L2", 1),
+            job("L3", "L3", project="p", title="writing tests", started="2026-12-26T09:02:00-05:00"),
+            ended("L4", 3),
         ]
         prs = [open_pr(1, "SUCCESS", "agent/claude/b1")]
-        page = "# P\n\nStatus: active\n"
-        d = work.build(work.Logs(evs, prs, {"p": page}, []), datetime(2026, 12, 9, 1, 0, tzinfo=TZ))
+        page = "# P\n\nStatus: active\n\n| Lane | What |\n|---|---|\n| L3 | Tests. |\n"
+        logs = work.Logs([], prs, {"p": page}, [], jobs=job_lanes.Jobs(jobs))
+        d = work.build(logs, datetime(2026, 12, 9, 1, 0, tzinfo=TZ))
         p = next(x for x in d["projects"] if x["id"] == "p")
         got = [(ln["id"], ln["status"], ln["waits"]) for ln in p["lanes"]]
         self.assertEqual(

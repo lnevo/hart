@@ -14,13 +14,14 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent", "factory/status")
+hartlib.root.use("factory/agent", "factory/status", "factory/audit/tests")
 import lane_truth  # noqa: E402
 import lanes  # noqa: E402
 import reconcile  # noqa: E402
 import waves  # noqa: E402
 import work  # noqa: E402
 import work_check  # noqa: E402
+from test_status_job_lanes import from_events  # noqa: E402
 
 TZ = timezone(timedelta(hours=-5))
 NOW = datetime(2026, 12, 9, 15, 0, tzinfo=TZ)
@@ -179,8 +180,7 @@ class MergedNoteReaders(unittest.TestCase):
         logged = {**self.START, "kind": "lane", "status": "running", "pr": 19, "branch": ""}
         prs = [self.pr(19, branch="agent/claude/elsewhere")]
         for evs, status in (([self.START, logged, self.NOTE], "merged"), ([self.START, self.NOTE], "running")):
-            found = work.build_projects(evs, prs, {}, now=NOW)
-            lane = {ln.id: ln.status for p in found if p.id == "p" for ln in p.lanes}
+            lane = {ln.id: ln.status for ln in from_events(evs, {}, prs)["p"].lanes}
             self.assertEqual(lane.get("P-L1"), status, f"{len(evs)} events")
 
 

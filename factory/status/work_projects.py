@@ -254,19 +254,6 @@ class ProjectBuilder:
         if ev["kind"] == "merge" and not ev.get("lane_open"):  # why: as work_state.lane_states; land.py's merge ends it
             ln.status, ln.blocker = "merged", ""
 
-    def add_prs(self) -> dict[str, set[str]]:
-        by_branch: dict[str, list[dict[str, Any]]] = {}
-        for pr in self.prs:
-            by_branch.setdefault(pr.get("headRefName", ""), []).append(pr)
-        open_pr: dict[str, set[str]] = {}  # why: close_rules.close keeps a lane whose PR is still open
-        lane_prs: dict[tuple[str, str], list[dict[str, Any]]] = {}
-        for branch, key in self.branch_lane.items():
-            lane_prs.setdefault(key, []).extend(by_branch.get(branch, []))
-        for (pid, lid), found in lane_prs.items():
-            if lid and apply_lane_prs(lane_in(self.project(pid), lid), found):
-                open_pr.setdefault(pid, set()).add(lid)
-        return open_pr
-
     def finish(self, open_pr: dict[str, set[str]], now: datetime) -> list[Project]:
         # why: a lane only a build note started ends by reconcile.py's lane event (lane_truth.judge), not at its ETA
         for pid, text in self.pages.items():

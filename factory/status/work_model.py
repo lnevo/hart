@@ -31,7 +31,7 @@ class Lane:
     prio: int | None = None  # why: the desk's rank from make note PRIO=; the GM page's Up next sorts by it
     started: str = ""
     updated: str = ""
-    carried: bool = False  # why: an Unowned lane that started on another day than its wave (waves.split_unowned)
+    carried: bool = False  # why: projects.js reads it; no lane sets it since the job records
 
 
 @dataclass

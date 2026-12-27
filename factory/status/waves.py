@@ -1,24 +1,23 @@
-"""Lane F31 of wiki/projects/process-followups.md: Unowned and Dependabot work as waves."""
+"""Lane F31 of wiki/projects/process-followups.md: Dependabot work as waves."""
 
 from __future__ import annotations
 
 import dataclasses
 from collections.abc import Callable, Iterable, Mapping
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from typing import Any
 
 import close_rules
 import unowned
 
-OPEN = unowned.OPEN
-Span = tuple[datetime, datetime | None, Any]  # why: (start, end or None while open, the lane or PR)
+Span = tuple[datetime, datetime | None, Any]  # why: (start, end or None while open, the PR)
 
 
 @dataclasses.dataclass
 class Wave:
     items: list[Any]
     start: datetime
-    end: datetime | None  # why: None while any lane is open
+    end: datetime | None  # why: None while any PR is open
     day: date
     n: int
 
@@ -46,15 +45,6 @@ def wave_id(kind: str, w: Wave) -> str:
     return f"{kind}-{w.day.isoformat()}-{w.n}"
 
 
-def lane_span(ln: Any, now: datetime) -> tuple[datetime, datetime | None]:
-    start = unowned.when(ln.started) or unowned.when(ln.updated) or now
-    if ln.status in OPEN:
-        last = max(start, unowned.when(ln.updated) or start)
-        # why: an open lane untouched for STALE_DAYS no longer holds its wave open; the wave ends at its last sign of life
-        return (start, last) if now - last > timedelta(days=unowned.STALE_DAYS) else (start, None)
-    return start, max(start, unowned.when(ln.updated) or start)
-
-
 def stamp(at: datetime | None) -> str:
     return at.astimezone().isoformat(timespec="seconds") if at is not None else ""
 
@@ -79,37 +69,12 @@ def timelines(
     return out
 
 
-def lane_names(lanes: Iterable[Any]) -> set[str]:
-    return {k for ln in lanes for k in (ln.id.casefold(), ln.branch, *(f"#{n}" for n in ln.prs)) if k}
-
-
 def place(projects: list[Any], kind: str, made: list[Any]) -> None:
     # why: the open wave takes the old project's place in the list; closed waves follow at the end, newest first
     at = next((i for i, p in enumerate(projects) if p.id == kind), len(projects))
     projects[:] = [p for p in projects if p.id != kind]
     projects[at:at] = [p for p in made if p.status == "running"]
     projects.extend(sorted((p for p in made if p.status != "running"), key=lambda p: p.started, reverse=True))
-
-
-def split_unowned(projects: list[Any], now: datetime) -> None:
-    p = next((x for x in projects if x.id == unowned.ID), None)
-    if p is None:
-        return
-    waves = group(((*lane_span(ln, now), ln) for ln in p.lanes), now)
-    made = []
-    for w, evs in zip(waves, timelines(p.timeline, waves, lambda w: lane_names(w.items), now), strict=True):
-        for ln in w.items:
-            started = unowned.local_day(ln.started, now)
-            ln.carried = started is not None and started != w.day  # why: projects.js names the day it started
-        running = w.end is None
-        made.append(dataclasses.replace(
-            p, id=wave_id(unowned.ID, w), title=title(unowned.TITLE, w), status="running" if running else "done",
-            page="", goal=unowned.GOAL, coordinator="", claims=[], questions=[], waits="",
-            started=stamp(w.start), ended="" if running else stamp(w.end), lanes=list(w.items), timeline=evs,
-            day=w.day.isoformat(), wave=unowned.ID,
-            lead_context=p.lead_context if running else None, lead_context_at=p.lead_context_at if running else "",
-        ))  # fmt: skip
-    place(projects, unowned.ID, made)
 
 
 def pr_span(pr: Mapping[str, Any]) -> tuple[datetime, datetime | None] | None:

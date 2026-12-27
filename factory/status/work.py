@@ -22,7 +22,7 @@ import json
 import os
 import sys
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -79,18 +79,11 @@ from work_github import (
 )
 from work_projects import (  # noqa: F401  # why: the old names other modules and tests import
     ProjectBuilder as ProjectBuilder,
-    _LANES as _LANES,
     apply_lane_note as apply_lane_note,
-    apply_lane_prs as apply_lane_prs,
     eta_time as eta_at,
-    lane_branches as lane_branches,
-    lane_in as lane_in,
     lane_of as pr_lane,
     lands_stopped,
     ms,
-    old_head as old_head,
-    pid_status_from_events as pid_status_from_events,
-    portal_lane_event as apply_lane_event,
     wiki_status as wiki_status,
     work_state_module as lanes_module,
 )
@@ -101,30 +94,6 @@ BLOCKS_SHOWN = 30
 EVENTS_SHOWN = 200
 SAMPLES_SHOWN = 720  # per project page: thinned evenly when the project ran longer than 12 hours
 HOOK_BLOCKS = Path.home() / ".cache" / "hart" / "hooks"
-
-
-def build_projects(
-    evs: list[dict[str, Any]],
-    prs: list[dict[str, Any]],
-    pages: dict[str, str],
-    archived: dict[str, str] | None = None,
-    coordinators: list[dict[str, Any]] | None = None,
-    now: datetime | None = None,
-    trees: list[unowned.Tree] | None = None,
-    files: Callable[[int], list[str]] | None = None,
-) -> list[Project]:
-    # why: Every project with an event, plus every page whose Status is active; an archived page is done.
-    builder = ProjectBuilder(evs, prs, pages, archived or {}, coordinators or [])
-    live = unowned.claim(builder.branch_lane, prs, evs, trees, pr_lane)
-    for ev in evs:
-        builder.add_event(ev)
-    projects = builder.finish(builder.add_prs(), now or events.now())
-    unowned.finish(projects, live, prs, Project, Lane)
-    unowned.life(projects, prs, trees or ())
-    # why: a lane with a PR gets a project or a one-off; worktree-only lanes and notes stay as they were
-    owners.apply(projects, prs, owners.Resolver(pages, pr_lane, files, archived), now or events.now())
-    waves.split_unowned(projects, now or events.now())
-    return projects
 
 
 # ---- hook blocks ----
@@ -197,10 +166,9 @@ class Logs:
     asked: list[dict[str, Any]] | None = None
     coordinators: list[dict[str, Any]] | None = None
     flow: Flow | None = None
-    trees: list[unowned.Tree] | None = None  # why: live worktrees, for the Unowned project's worktree-only lanes
     files: Callable[[int], list[str]] | None = None  # why: a merged PR's files, for owners.by_files
     late_bodies: Callable[[date], list[dict[str, Any]]] | None = None  # why: bodies of merges the PR read missed
-    jobs: job_lanes.Jobs | None = None  # why: None builds the lanes from the event log, as before the job records
+    jobs: job_lanes.Jobs = field(default_factory=lambda: job_lanes.Jobs([]))
 
 
 def open_pr_rows(prs: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -274,13 +242,8 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
     starts = {pid: lane_cells(t, STARTS_COLUMNS) for pid, t in {**(logs.archived or {}), **logs.pages}.items()}
     topics = proposed.topics(prs, logs.pages, now)  # why: D1214-d939: on the bodies as GitHub holds them
     prs = proposed.adopt(prs, logs.pages, pr_lane)
-    if logs.jobs is None:
-        projects = build_projects(
-            unsampled, prs, logs.pages, logs.archived, logs.coordinators, now, logs.trees, logs.files
-        )
-    else:
-        read = (logs.pages, logs.archived or {}, logs.coordinators or [])
-        projects = job_lanes.build_projects(unsampled, prs if prs_ok else None, *read, now, logs.jobs)
+    read = (logs.pages, logs.archived or {}, logs.coordinators or [])
+    projects = job_lanes.build_projects(unsampled, prs if prs_ok else None, *read, now, logs.jobs)
     unowned.label_proposed(projects, proposed.by_pr(topics))
     waves.split_dependabot(projects, prs, now, Project, Lane)
     for p in projects:

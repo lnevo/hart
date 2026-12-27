@@ -119,6 +119,28 @@ def built(
     return json.loads(json.dumps(work.build(logs, NOW, name_check=lambda _t: None)))
 
 
+def projects(
+    prs: list[dict[str, Any]],
+    pages: dict[str, str],
+    jobs: list[dict[str, Any]] = (),
+    evs: list[dict[str, Any]] = (),
+    archived: dict[str, str] | None = None,
+    coordinators: list[dict[str, Any]] = (),
+) -> dict[str, work.Project]:
+    read = (list(evs), list(prs), pages, archived or {}, list(coordinators), NOW)
+    return {p.id: p for p in job_lanes.build_projects(*read, job_lanes.Jobs(list(jobs), ("s-1",)))}
+
+
+def from_events(
+    evs: list[dict[str, Any]], pages: dict[str, str], prs: list[dict[str, Any]] = ()
+) -> dict[str, work.Project]:
+    # why: ProjectBuilder still reads an event that names a lane; RecordBuilder leaves such an event out
+    builder = work.ProjectBuilder(evs, list(prs), pages, {}, [])
+    for ev in evs:
+        builder.add_event(ev)
+    return {p.id: p for p in builder.finish({}, NOW)}
+
+
 def lanes(data: dict[str, Any], project: str = "rerail") -> dict[str, dict[str, Any]]:
     return {ln["id"]: ln for p in data["projects"] if p["id"] == project for ln in p["lanes"]}
 
@@ -328,18 +350,11 @@ class Shape(unittest.TestCase):
         for evs, lead in (([], "Chief Engineer, since 2026-12-26 06:00"), ([took], "hart-1, since ")):
             self.assertIn(lead, built([], evs=evs)["projects"][0]["coordinator"])
 
-    def test_the_keys_are_those_of_the_event_log_build(self) -> None:
-        note = {"kind": "lane", "project": "rerail", "lane": "W3", "branch": "a", "at": at(9), "status": "running"}
-        old = json.loads(json.dumps(work.build(work.Logs([note], [], {"rerail": PAGE}, []), NOW)))
-        new = built([job("a", "W3")])
-
-        def keys(data: dict[str, Any]) -> list[set[str]]:
-            short = summary.build(data, None, NOW)
-            rows = (data, data["projects"][0], lanes(data)["W3"], data["up_next"][0], short, short["projects"][0])
-            return [set(r) for r in rows]
-
-        self.assertEqual(keys(new), keys(old))
-        self.assertEqual(keys(new), KEYS)
+    def test_the_keys_are_those_the_pages_read(self) -> None:
+        data = built([job("a", "W3")])
+        short = summary.build(data, None, NOW)
+        rows = (data, data["projects"][0], lanes(data)["W3"], data["up_next"][0], short, short["projects"][0])
+        self.assertEqual([set(r) for r in rows], KEYS)
 
 
 if __name__ == "__main__":
