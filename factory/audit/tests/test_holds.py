@@ -35,7 +35,7 @@ class HoldsCase(unittest.TestCase):
         self.tmp = Path(tmp.name)
         env = mock.patch.dict(
             os.environ,
-            {holds.HOLDS_ENV: str(self.tmp / "holds"), holds.SESSIONS_ENV: str(self.tmp / "sessions")},
+            {deploy_lock.HOLDS_ENV: str(self.tmp / "holds"), deploy_lock.SESSIONS_ENV: str(self.tmp / "sessions")},
         )
         env.start()
         self.addCleanup(env.stop)
@@ -46,8 +46,8 @@ class HoldsCase(unittest.TestCase):
         self.addCleanup(p.kill)
         return p.pid
 
-    def hold(self, pid: int, what: str = "site deploy", started: str = "") -> holds.Hold:
-        return holds.Hold(what, "hart-99", pid, started, "2026-12-11T02:00:00")
+    def hold(self, pid: int, what: str = "site deploy", started: str = "") -> deploy_lock.Hold:
+        return deploy_lock.Hold(what, "hart-99", pid, started, "2026-12-11T02:00:00")
 
 
 class LockTest(HoldsCase):
@@ -56,63 +56,63 @@ class LockTest(HoldsCase):
 
     def test_a_free_lock_is_taken_and_given_back(self) -> None:
         me = self.hold(self.live_pid())
-        self.assertEqual(holds.take(self.path(), me, {me.pid}), (True, []))
-        self.assertEqual(holds.read(self.path()), me)
+        self.assertEqual(deploy_lock.take(self.path(), me, {me.pid}), (True, []))
+        self.assertEqual(deploy_lock.read(self.path()), me)
         self.assertEqual(holds.release(self.path(), me.pid), "")
-        self.assertIsNone(holds.read(self.path()))
+        self.assertIsNone(deploy_lock.read(self.path()))
 
     def test_a_live_holder_keeps_it_and_is_named(self) -> None:
-        holds.take(self.path(), self.hold(self.live_pid()), set())
-        got, lines = holds.take(self.path(), self.hold(self.live_pid(), "layout deploy"), set())
+        deploy_lock.take(self.path(), self.hold(self.live_pid()), set())
+        got, lines = deploy_lock.take(self.path(), self.hold(self.live_pid(), "layout deploy"), set())
         self.assertFalse(got)
         self.assertIn("held: site deploy by hart-99 (process", lines[0])
 
     def test_a_dead_holder_is_taken_over_with_a_line(self) -> None:
-        holds.take(self.path(), self.hold(dead_pid()), set())
+        deploy_lock.take(self.path(), self.hold(dead_pid()), set())
         me = self.hold(self.live_pid(), "layout deploy")
-        got, lines = holds.take(self.path(), me, {me.pid})
+        got, lines = deploy_lock.take(self.path(), me, {me.pid})
         self.assertTrue(got)
         self.assertIn("took over from site deploy by hart-99", lines[0])
-        self.assertEqual(holds.read(self.path()), me)
+        self.assertEqual(deploy_lock.read(self.path()), me)
 
     def test_a_reused_pid_counts_as_dead(self) -> None:
         old = self.hold(self.live_pid(), started="Thu Jan  1 00:00:00 2026")
-        self.assertFalse(holds.live(old))
-        self.assertTrue(holds.live(self.hold(old.pid, started=holds.process_start(old.pid))))
+        self.assertFalse(deploy_lock.live(old))
+        self.assertTrue(deploy_lock.live(self.hold(old.pid, started=deploy_lock.process_start(old.pid))))
 
     def test_an_unreadable_record_is_replaced_with_a_line(self) -> None:
         self.path().parent.mkdir(parents=True)
         self.path().write_text("{half", encoding="utf-8")
-        got, lines = holds.take(self.path(), self.hold(self.live_pid()), set())
+        got, lines = deploy_lock.take(self.path(), self.hold(self.live_pid()), set())
         self.assertTrue(got)
         self.assertIn("replaced an unreadable record", lines[0])
 
     def test_a_release_leaves_another_holders_record(self) -> None:
         other = self.hold(self.live_pid())
-        holds.take(self.path(), other, set())
+        deploy_lock.take(self.path(), other, set())
         self.assertIn("left as it is", holds.release(self.path(), other.pid + 1))
-        self.assertEqual(holds.read(self.path()), other)
+        self.assertEqual(deploy_lock.read(self.path()), other)
 
     def test_a_deploy_started_by_the_holder_passes(self) -> None:
         parent = self.hold(self.live_pid())
-        holds.take(self.path(), parent, set())
-        got, _ = holds.take(self.path(), self.hold(self.live_pid()), {12345, parent.pid})
+        deploy_lock.take(self.path(), parent, set())
+        got, _ = deploy_lock.take(self.path(), self.hold(self.live_pid()), {12345, parent.pid})
         self.assertTrue(got)
-        self.assertEqual(holds.read(self.path()), parent)
+        self.assertEqual(deploy_lock.read(self.path()), parent)
 
     def test_ancestors_walk_up_to_init(self) -> None:
         chain = {50: 40, 40: 30, 30: 1}
-        self.assertEqual(holds.ancestors(50, chain.__getitem__), {50, 40, 30})
-        self.assertIn(os.getpid(), holds.ancestors(os.getpid()))
+        self.assertEqual(deploy_lock.ancestors(50, chain.__getitem__), {50, 40, 30})
+        self.assertIn(os.getpid(), deploy_lock.ancestors(os.getpid()))
 
     def test_two_takers_at_once_one_wins(self) -> None:
         takers = [self.hold(self.live_pid()) for _ in range(8)]
         won: list[bool] = []
         start = threading.Barrier(len(takers))
 
-        def go(h: holds.Hold) -> None:
+        def go(h: deploy_lock.Hold) -> None:
             start.wait()
-            won.append(holds.take(self.path(), h, {h.pid})[0])
+            won.append(deploy_lock.take(self.path(), h, {h.pid})[0])
 
         threads = [threading.Thread(target=go, args=(h,)) for h in takers]
         for t in threads:
@@ -122,12 +122,12 @@ class LockTest(HoldsCase):
         self.assertEqual(sorted(won), [False] * 7 + [True])
 
     def test_deploy_take_waits_then_refuses_naming_the_holder(self) -> None:
-        holds.take(self.path(), self.hold(self.live_pid()), set())
+        deploy_lock.take(self.path(), self.hold(self.live_pid()), set())
         naps: list[float] = []
         err = io.StringIO()
         with redirect_stderr(err), mock.patch.object(deploy_lock.time, "monotonic", side_effect=[0.0, 0.0, 1.0, 9.0]):
             code = holds.deploy_take(self.live_pid(), "layout deploy", "/here", 5.0, naps.append)
-        self.assertEqual(code, holds.HELD)
+        self.assertEqual(code, deploy_lock.HELD)
         self.assertEqual(len(naps), 1)
         self.assertIn("Refusing to deploy: the deploy lock is held: site deploy by hart-99", err.getvalue())
         self.assertIn(deploy_lock.WAIT_ENV, err.getvalue())
@@ -136,9 +136,9 @@ class LockTest(HoldsCase):
     def test_the_start_time_reads_the_same_under_any_locale_or_time_zone(self) -> None:
         pid = self.live_pid()
         with mock.patch.dict(os.environ, {"LC_ALL": "C", "TZ": "UTC0"}):
-            here = holds.process_start(pid)
+            here = deploy_lock.process_start(pid)
         with mock.patch.dict(os.environ, {"LC_ALL": "en_GB.UTF-8", "TZ": "Asia/Tokyo"}):
-            there = holds.process_start(pid)
+            there = deploy_lock.process_start(pid)
         self.assertTrue(here)
         self.assertEqual(here, there)
 
@@ -151,7 +151,7 @@ class LockTest(HoldsCase):
     def test_deploy_take_gets_it_once_the_holder_goes(self) -> None:
         holder = subprocess.Popen(["sleep", "60"])
         self.addCleanup(holder.wait)
-        holds.take(self.path(), self.hold(holder.pid), set())
+        deploy_lock.take(self.path(), self.hold(holder.pid), set())
 
         def nap(_: float) -> None:
             holder.kill()
@@ -171,10 +171,10 @@ class LockTest(HoldsCase):
         folder = self.tmp / "sessions"
         folder.mkdir()
         (folder / "42.json").write_text(json.dumps({"name": "hart-62"}), encoding="utf-8")
-        env = {"CLAUDE_PID": "42", holds.SESSIONS_ENV: str(folder)}
-        self.assertEqual(holds.session_name(env), "hart-62")
-        self.assertEqual(holds.session_name({"CLAUDE_CODE_SESSION_ID": "abcdef123456"}), "session abcdef12")
-        self.assertEqual(holds.session_name({}), "a shell with no Claude session")
+        env = {"CLAUDE_PID": "42", deploy_lock.SESSIONS_ENV: str(folder)}
+        self.assertEqual(deploy_lock.session_name(env), "hart-62")
+        self.assertEqual(deploy_lock.session_name({"CLAUDE_CODE_SESSION_ID": "abcdef123456"}), "session abcdef12")
+        self.assertEqual(deploy_lock.session_name({}), "a shell with no Claude session")
 
 
 if __name__ == "__main__":

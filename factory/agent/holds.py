@@ -13,25 +13,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "tools/hosts/deploy")
-from deploy_lock import (  # noqa: E402, F401  # why: the lock's helpers; the tests reach them here too
-    DEPLOY,
-    HELD,
-    HOLDS_ENV,
-    SESSIONS_ENV,
-    add_commands,
-    Hold,
-    HoldError,
-    ancestors,
-    deploy_take,
-    holds_dir,
-    live,
-    process_start,
-    read,
-    release,
-    session_name,
-    take,
-    wait_seconds,
-)
+from deploy_lock import DEPLOY, HoldError, add_commands, deploy_take, holds_dir, release, wait_seconds  # noqa: E402
 
 
 def main(argv: list[str] | None = None) -> int:
