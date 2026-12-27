@@ -73,7 +73,7 @@ CODE_PATHS = (
     "factory/audit",
     ".claude/hooks",
 )
-EXTRACTED = CODE_PATHS
+EXTRACTED = (*CODE_PATHS, "factory/ship_locks.py", "factory/ship_report.py")
 CODE_CACHE = Path.home() / ".cache" / "hart" / "status-code"
 CODE_KEPT = 3
 # why: make status-preview builds from main with branches merged
