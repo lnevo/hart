@@ -31,7 +31,7 @@ Agents in `.claude/agents/` carry their own model. For others: `haiku` for read-
 
 ## Hand-over
 
-Lane agents may not edit `wiki/projects/*.md`, and the lead does not open a PR only to change lane rows: `lanes.py status` reads lane state from the PRs' Lane lines (owner D1213-fd94). The lead's page edits collect in its one page PR per tenure, in the `<slug>-page` worktree, shipped at hand-over or earlier only for an owner decision another session must read from main.
+Lane agents may not edit `wiki/projects/*.md`, and the lead does not open a PR only to change lane rows: `lanes.py status` reads lane state from the job records and the PRs' Lane lines (owner D1213-fd94). The lead's page edits collect in its one page PR per tenure, in the `<slug>-page` worktree, shipped at hand-over or earlier only for an owner decision another session must read from main.
 
 Batch lanes only when they have the same lead, the same review tier and the same domain, share no files with another open PR, and would revert as one. Never batch cuts with new helpers, and never batch ready or gate files with anything else (D1213-fd94).
 

@@ -163,9 +163,10 @@ def recent(jobs: Jobs, prs: list[Pr], now: datetime) -> list[Job]:
 
 def by_page(jobs: Jobs, prs: list[Pr], pages: Mapping[str, str], now: datetime) -> dict[str, list[Lane]]:
     """The lanes of each page for make takeover and lanes.py status; a lane that only closed is not one of them."""
-    prs = proposed.adopt(prs, pages)
+    rows = recent(jobs, prs, now)
+    named = proposed.adopt([p for p in prs if p["state"] != "CLOSED"], pages)  # why: a closed PR is no lane's last PR
     out: dict[str, list[Lane]] = {}
-    for (pid, loose), group in grouped(recent(jobs, prs, now), prs, pages).items():
+    for (pid, loose), group in grouped(rows, named, pages).items():
         ln = Lane(group.name or loose)
         fill(ln, group, jobs, now)
         if ln.status == "review":

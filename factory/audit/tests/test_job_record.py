@@ -248,6 +248,11 @@ class Life(JobCase):
         self.ready(tree, body="Lane: W3a of rerail")
         self.assertEqual(self.one()["pr"], 9)
 
+    def test_a_lane_launched_with_and_without_a_capital_is_one_job(self) -> None:
+        jr.start("agent/claude/first", ("rerail", "W3a"))
+        jr.start("agent/claude/second", ("Rerail", "w3a"))
+        self.assertEqual(self.one()["branch"], "agent/claude/second")
+
     def test_a_project_typed_with_and_without_a_capital_is_one_job_at_ready(self) -> None:
         tree = self.tree(self.repo(), "topic", "agent/claude/topic")
         jr.start("", ("Rerail", "W3a"))

@@ -1,4 +1,4 @@
-"""work_state.py, the reader orient, lanes and the portal render (wiki/projects/repo-trim.md, seam 1)."""
+"""work_state.py: lane states from the event log (wiki/projects/repo-trim.md, seam 1)."""
 
 from __future__ import annotations
 

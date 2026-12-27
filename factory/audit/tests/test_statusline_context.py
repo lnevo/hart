@@ -125,7 +125,7 @@ class LeadReading(unittest.TestCase):
     def test_a_reading_is_no_lane_activity_for_the_close_project_warning(self) -> None:
         self.takeover("pf", LEAD, T0)
         merged = T0 - timedelta(hours=7)
-        done = [lanes.Lane("pf", "P-L1", "merged", [1], merged.isoformat())]
+        done = [lanes.Lane("P-L1", "merged", prs=[1], updated=merged.isoformat())]
         self.assertEqual(sl.record(payload(42), T0), ["pf"])
         evs = self.notes()
         self.assertEqual(lanes.last_activity("pf", done, evs), merged)

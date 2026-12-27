@@ -439,6 +439,17 @@ class Warnings(unittest.TestCase):
             ],
         )
 
+    def test_a_closed_pr_ends_its_job_and_is_no_lanes_last_pr(self) -> None:
+        rows = [job("P-L1", pr=1, state="review"), job("P-L2", pr=2, state="review")]
+        prs = [
+            pr(2, "Lane P-L2 of process-reset", "CLOSED"),
+            pr(1, "Lane P-L1 of process-reset"),
+            pr(9, "Lane P-L1 of process-reset", "CLOSED"),
+        ]
+        self.assertEqual(
+            self.lines(PAGE, prs, [], {"hart-43": 1}, *rows)[1:], ["  process-reset: P-L1 in review #1 (ETA 21:00)"]
+        )
+
     def test_a_lane_typed_with_and_without_a_capital_is_one_job(self) -> None:
         rows = [job("p-l2", id="a", project="Process-Reset"), job("P-L2", id="b", pr=2, state="review")]
         out = self.lines(PAGE, [pr(2, "Lane P-L2 of process-reset")], [], {"hart-43": 1}, *rows)
