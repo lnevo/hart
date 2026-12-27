@@ -4,6 +4,7 @@
 Nothing here is typed by a coordinator. Sources:
   the event log         factory/agent/events.py (~/.cache/hart/events/*.jsonl)
   GitHub                one `gh pr list` call: open and recent PRs, their branches and merges
+  crew comments         one `gh api` call: each cloud or Windows crew session's own comment on PR #2780 (engineer.py)
   wiki/projects/*.md    on origin/main: each project's title, Status line and Lead line (or old Coordinator line)
   hook blocks           ~/.cache/hart/hooks/blocks*.jsonl
 
@@ -168,6 +169,7 @@ class Logs:
     files: Callable[[int], list[str]] | None = None  # why: a merged PR's files, for owners.by_files
     late_bodies: Callable[[date], list[dict[str, Any]]] | None = None  # why: bodies of merges the PR read missed
     jobs: job_lanes.Jobs = field(default_factory=lambda: job_lanes.Jobs([]))
+    crew: list[dict[str, Any]] = field(default_factory=list)  # why: engineer.read's session rows
 
 
 def open_pr_rows(prs: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -266,7 +268,7 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
         "built": now.isoformat(timespec="seconds"),
         "github": prs_ok,
         "projects": projects_json,
-        "sessions": sessions.build(logs.evs, now) + engineer.from_prs(prs, now),
+        "sessions": sessions.build(logs.evs, now) + logs.crew,
         "up_next": up_next.build(projects_json, open_pr_rows(prs)),
         "open_prs": open_pr_rows(prs),
         "unowned": [pr["number"] for pr in prs if pr["state"] == "OPEN" and pr["number"] not in owned],
@@ -337,21 +339,23 @@ def main(argv: list[str] | None = None) -> int:
             return fn()
 
     # why: the GitHub reads and the Windows sample are waits, not work; they run side by side (2026-12-18)
-    with ThreadPoolExecutor(max_workers=5) as pool:
+    with ThreadPoolExecutor(max_workers=6) as pool:
         f_logs = pool.submit(read_logs)
         f_prs = pool.submit(timed, "host.github.prs", pull_requests)
         f_ci = pool.submit(timed, "host.github.main_ci", lambda: main_ci(now=now))
         f_flow = pool.submit(timed, "host.github.merge_flow", lambda: read_flow(now))
+        f_crew = pool.submit(timed, "host.github.crew", lambda: engineer.read(now))
         f_jobs = pool.submit(timed, "work.jobs", lambda: job_lanes.read(REPO))
         evs, pages, archived, asked, coordinators = f_logs.result()
         prs, main, flow, jobs = f_prs.result(), f_ci.result(), f_flow.result(), f_jobs.result()
+        crew = f_crew.result()
     if flow is not None:
         flow = replace(flow, merged=merge_local.adopt(flow.merged, prs))
     with steps.step("work.pr_pages"):
         pages.update(unowned.pr_pages(prs or [], {**archived, **pages}, pr_lane, github_prs.page_reader(str(REPO))))
     logs = Logs(
         evs, prs, pages, hook_blocks(since=now - timedelta(days=1)), main, archived,
-        asked=asked, coordinators=coordinators, flow=flow, jobs=jobs,
+        asked=asked, coordinators=coordinators, flow=flow, jobs=jobs, crew=crew,
         files=owners.merged_files(REPO), late_bodies=late_bodies,
     )  # fmt: skip
     with steps.step("work.build"):
