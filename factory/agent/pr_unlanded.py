@@ -38,8 +38,8 @@ def last_push(pr: Mapping[str, Any]) -> datetime | None:
         return None
 
 
-def due_ahead(pr: Mapping[str, Any], at: datetime) -> bool:
-    # why: a job whose due time is still ahead is no alarm yet; no record, an unreadable one or any error keeps the alarm
+def blocked_or_ahead(pr: Mapping[str, Any], at: datetime) -> bool:
+    # why: a job that waits on purpose or is not due yet is no alarm; no record, a bad one or any error keeps the alarm
     try:
         jobs = job_record.matching(
             job_record.read_all()[0],
@@ -47,7 +47,7 @@ def due_ahead(pr: Mapping[str, Any], at: datetime) -> bool:
             branches=[str(pr["headRefName"])],
             lane=job_record.pr_lane(dict(pr)),
         )
-        return bool(jobs) and job_record.local(jobs[0]["due"]) >= at
+        return bool(jobs) and (bool(jobs[0]["blocked_on"].get("why")) or job_record.local(jobs[0]["due"]) >= at)
     except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError):
         return False
 
@@ -67,7 +67,7 @@ def unlanded(
             at - pushed < UNLANDED_AFTER
             or failing(pr.get("statusCheckRollup"))
             or is_landing(number)
-            or due_ahead(pr, at)
+            or blocked_or_ahead(pr, at)
         ):
             continue
         hours = (at - pushed).total_seconds() / 3600

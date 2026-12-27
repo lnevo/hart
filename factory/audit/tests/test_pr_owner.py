@@ -151,6 +151,21 @@ class Sweep(Folders):
         self.assertEqual([7], self.alarms(self.lane_pr(ahead, state="ended", ended=NOW.isoformat())))
         self.assertEqual([7], self.alarms(self.lane_pr((NOW - timedelta(minutes=30)).isoformat())))
 
+    def test_a_late_job_with_a_blocked_reason_raises_no_alarm_and_adds_no_line(self) -> None:
+        pr = self.lane_pr((NOW - timedelta(hours=3)).isoformat(), blocked_on={"kind": "owner", "why": "his look first"})
+        self.assertEqual([], self.alarms(pr))
+        self.assertEqual([], U.sweep(NOW, 8, Gh(done([pr]))))
+        self.assertEqual([], list(events.read(NOW.date(), kinds=("notice",))))
+
+    def test_the_alarm_comes_back_once_the_blocked_reason_is_cleared(self) -> None:
+        late = (NOW - timedelta(hours=3)).isoformat()
+        self.assertEqual([], self.alarms(self.lane_pr(late, blocked_on={"kind": "review", "why": "his look first"})))
+        with mock.patch.object(job_record, "here", return_value=("agent/claude/t7", "t7")):
+            self.lane_pr(late, blocked_on={"kind": "review", "why": "his look first"}, branch="agent/claude/t7")
+            job_record.block("", "review")
+        self.assertEqual([7], self.alarms(listed(7, 6, PASSED)))
+        self.assertEqual([7], self.alarms(self.lane_pr(late, blocked_on={"kind": "review"})), "a kind with no reason")
+
     def test_a_draft_with_no_record_or_a_due_time_nobody_can_read_still_alarms(self) -> None:
         self.assertEqual([7], self.alarms(self.lane_pr(None)))
         self.assertEqual([7], self.alarms(self.lane_pr("soonish")))
