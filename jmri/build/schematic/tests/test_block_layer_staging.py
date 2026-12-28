@@ -70,17 +70,17 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         sources = self.sources(extra_exception, pins, places)
         return bdm.staging_rows(self.bands, self.joined, self.runs, self.files, sources).rows
 
-    def sources(self, extra_exception="", pins=None, places=None):
+    def sources(self, extra_exception="", pins=None, places=None, names=None):
         ex = temp_file("block_overrides.csv", BL.overrides_path().read_text(encoding="utf-8") + extra_exception)
         self.addCleanup(remove, ex)
         text = bdm.WIRING.read_text(encoding="utf-8")
         pf = temp_file("wiring.csv", pins(text) if pins else text)
         self.addCleanup(remove, pf)
-        return DMS.StagingSources(ex, pf, places)
+        return DMS.StagingSources(ex, pf, places, names)
 
     def general(self, files, **changed):
-        """The general path's block and part rows as master_outputs would finish them."""
-        made = AB.staging_block_rows(self.bands, self.joined, self.runs, files, self.sources(**changed))
+        """The general path's rows as master_outputs would finish them."""
+        made = AB.staging_generated_rows(self.bands, self.joined, self.runs, files, self.sources(**changed))
         rows, generated = bdm.owned_rows([], [*self.main_blocks(), *made], files)
         final = bdm.device_merge.follow_renames(rows, generated)
         return [dict(r) for r in final if r["level"] == "1"]
@@ -93,12 +93,51 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         ]
 
     def today(self, files, **changed):
-        """staging_rows' block and part rows as master_outputs finishes them."""
+        """staging_rows' rows as master_outputs finishes them."""
         sources = self.sources(**changed)
         rows, drawn = bdm.staging_rows(self.bands, self.joined, self.runs, files, sources)
-        rows = [r for r in rows if r["layer"] == "block"]
         generated = [dict(r, user_name=drawn.get(r["id"], r["user_name"])) for r in rows]
         return [dict(r) for r in bdm.device_merge.follow_renames(rows, generated)]
+
+    def test_the_general_path_gives_todays_occupancy_and_spare_rows(self):
+        def cells(name, **new):
+            def edit(rows):
+                self.field(rows, name).update(new)
+                return rows
+
+            return edit
+
+        def gone(rows):
+            return [r for r in rows if r["user_name"] not in ("Track East Lead", "BS East Lead")]
+
+        def bare(rows):
+            self.field(rows, "OS Switch 9").update(user_name="OS Engine House West", role="home", cp="st:princess")
+            return [r for r in rows if r["id"] != "det:os:9"]
+
+        def to_spare(text):
+            return text.replace("det:block:7A-13C,", "det:spare:west-staging-b-1,").replace(
+                "det:spare:north-staging-a-2,", "det:block:7A-13C,"
+            )
+
+        names = DMS.staging_part_names()
+        number = {"block:33A-35A": DMS.Beans("IB:AUTO:0999", "ILB999")}
+        part = {"extra_exception": "1,track,33,35,,,os:33,,,\n", "names": names._replace(mine=names.mine | number)}
+        for what, edit, changed, spares in (
+            ("committed", None, {}, 2),
+            ("block on a spare input", None, {"pins": to_spare}, 2),
+            ("block that is now a part", gone, part, 3),
+            ("renamed detector", cells("BS Barn", user_name="A Barn", notes="east wall", stop="yes"), {}, 2),
+            ("detector named as an input", cells("BS Barn", user_name="unused Block 13-1"), {}, 2),
+            ("owner's cells equal to the rule's", cells("BS Barn", node="13", jmri_name="M2S1300"), {}, 2),
+            ("owner's role and detector", cells("BS Barn", role="spur", detector="planned"), {}, 2),
+            ("owner's block cells and no detector row", bare, {}, 2),
+        ):
+            with self.subTest(what=what):
+                files = self.pair(edit)
+                got, want = self.general(files, **changed), self.today(files, **changed)
+                self.assertEqual(got, want)
+                self.assertEqual([r["layer"] for r in got], ["block"] * 59 + ["occupancy"] * 45)
+                self.assertEqual(sum(r["role"] == "spare" for r in got), spares)
 
     def test_the_general_path_gives_todays_block_and_part_rows(self):
         def rename(rows):
@@ -137,8 +176,8 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
                 files = self.pair(edit)
                 got, want = self.general(files, **changed), self.today(files, **changed)
                 self.assertEqual(got, want)
-                self.assertEqual(len(got), 59)
-        committed = [r.cells() for r in devices.load() if r.level_cell == "1" and r.layer == "block"]
+                self.assertEqual(sum(r["layer"] == "block" for r in got), 59)
+        committed = [r.cells() for r in devices.load() if r.level_cell == "1" and r.layer in ("block", "occupancy")]
         key = lambda r: r["id"]  # noqa: E731
         cells = [{c: r[c] for c in devices.FIELD_COLUMNS} for r in sorted(self.general(self.pair()), key=key)]
         self.assertEqual(cells, [{c: r[c] for c in devices.FIELD_COLUMNS} for r in sorted(committed, key=key)])
@@ -181,6 +220,67 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
             with self.subTest(msg=msg), self.assertRaisesRegex(bdm.MapError, msg):
                 self.general(self.pair(edit), **changed)
 
+    def test_the_general_path_makes_the_stops_of_the_occupancy_and_spare_rows(self):
+        def cells(name, **new):
+            def edit(rows):
+                self.field(rows, name).update(new)
+                return rows
+
+            return edit
+
+        def add(**new):
+            def edit(rows):
+                at = next(i for i, r in enumerate(rows) if r["level"] == "1" and r["layer"] == "occupancy")
+                row = dict.fromkeys(devices.COLUMNS, "") | {"level": "1", "layer": "occupancy"} | new
+                return [*rows[:at], row, *rows[at:]]
+
+            return edit
+
+        no_barn_pin = {"pins": self.unpin("block:7A-13C")}
+        spare = r"occupancy unused Block 2-2 is a spare input of wiring\.csv, which makes its row: remove the field row"
+        stray = r"staging rows of devices_field\.csv the drawing has no block for: "
+        helix = {"id": "det:block:37B-helix", "user_name": "BS Inner"}
+        for edit, changed, msg in (
+            (None, no_barn_pin, r"Track Barn: its detector BS Barn has no level 1 row in wiring\.csv"),
+            (cells("BS Barn", user_name="BS Lead"), no_barn_pin, "Track Barn: its detector BS Lead has no level 1 row"),
+            (add(id="spare:M2S201"), {}, spare),
+            (add(id="det:none", user_name="unused Block 2-2"), {}, spare),
+            (cells("BS Barn", id="det:block:99Z-end"), {}, stray + r"occupancy BS Barn \(id det:block:99Z-end\)$"),
+            (add(**helix), {}, stray + r"occupancy BS Inner \(id det:block:37B-helix\)$"),
+        ):
+            files = self.pair(edit)
+            for path in (self.today, self.general):
+                with self.subTest(msg=msg, path=path.__name__), self.assertRaisesRegex(bdm.MapError, msg) as cm:
+                    path(files, **changed)
+                if msg == spare:
+                    self.assertNotIn("no block for", str(cm.exception))
+
+    def test_an_owners_wiring_or_place_of_a_detector_stops_as_the_write_does(self):
+        for column, cell in (("cp", "st:princess"), ("node", "4"), ("system_name", "M2S498"), ("jmri_name", "M2S498")):
+
+            def edit(rows, column=column, cell=cell):
+                self.field(rows, "BS Barn")[column] = cell
+                return rows
+
+            files = self.pair(edit)
+            with self.subTest(column=column):
+                with self.assertRaisesRegex(devices.DevicesError, f"gives .*BS Barn.* {column} .* holds "):
+                    devices.unmerge(self.today(files), devices.field_rows(files))
+                with self.assertRaisesRegex(
+                    bdm.MapError, rf"staging detector BS Barn \(id det:block:7A-13C\): its {column} is the builder's"
+                ):
+                    self.general(files)
+
+    def test_a_detector_names_its_own_block_when_two_blocks_swap_names(self):
+        def edit(rows):
+            one, two = self.field(rows, "OS Switch 9"), self.field(rows, "OS Switch 11")
+            one["user_name"], two["user_name"] = two["user_name"], one["user_name"]
+            return rows
+
+        got = {r["id"]: r for r in self.general(self.pair(edit))}
+        self.assertEqual(got["det:os:9"]["blocks"], got["os:9"]["user_name"])
+        self.assertEqual(got["det:os:11"]["blocks"], got["os:11"]["user_name"])
+
     def test_a_line_role_on_an_os_block_stops_on_both_paths(self):
         def edit(rows):
             self.field(rows, "OS Switch 9")["role"] = "track"
@@ -203,9 +303,9 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         own = self.field(devices.field_rows(), "Track Barn")
         held = {own["id"]: DMS.Beans(own["jmri_name"], own["layout_block"])}
         sources = self.sources()._replace(part_names=names._replace(mine=names.mine | held))
-        AB.staging_block_rows(self.bands, self.joined, self.runs, self.pair(edit), sources)
+        AB.staging_generated_rows(self.bands, self.joined, self.runs, self.pair(edit), sources)
         with self.assertRaisesRegex(bdm.MapError, "numbers block:7A-13C, which is no staging block"):
-            AB.staging_block_rows(self.bands, self.joined, self.runs, self.pair(), sources)
+            AB.staging_generated_rows(self.bands, self.joined, self.runs, self.pair(), sources)
 
     @staticmethod
     def unpin(ident):

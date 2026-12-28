@@ -1,9 +1,9 @@
-"""An as-built level's block and part rows; never import build_device_map at load (wiki/pipelines/schematic-panels.md)."""
+"""An as-built level's block, part and detector rows; never import build_device_map at load (wiki/pipelines/schematic-panels.md)."""
 
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping, Sequence
 from typing import NamedTuple
 
 import block_layer
@@ -27,7 +27,7 @@ from device_map_rows import Device, Wired, check_unique, device_row, owner_over
 from device_map_schematic import builder, helix_tracks, line_role
 from device_map_staging import StagingSources, staging_layer
 from device_map_staging_beans import Beans, NameMemory, check_numbers_kept, part_bean_names, staging_part_names
-from hartlib.layout import device_ids, devices, layer_files, railroad
+from hartlib.layout import device_ids, devices, layer_files, level_devices, railroad
 from map_error import MapError
 from plan_bands import Bands
 from plan_tracks import Joined, Runs
@@ -44,7 +44,8 @@ class AsBuiltBlocks(NamedTuple):
     ids: Mapping[str, str]
     cp_of: Mapping[str, str]
     field: Mapping[tuple[str, ...], Mapping[str, str]]  # devices.field_index
-    wired: Mapping[str, StagingPin]  # {block ID: its detector}
+    pins: Sequence[StagingPin]  # the level's own detectors, the spare inputs too
+    wired: Mapping[str, StagingPin]  # {block ID: its detector}, a helix block's from its other level
     places: Places
     helix: Mapping[str, set[str]]  # helix_ends
     numbers: NameMemory
@@ -56,11 +57,15 @@ class AsBuiltBlocks(NamedTuple):
     def owner_name(self, name: str) -> str:
         return self.owner(self.ids.get(name, "")).get("user_name") or name
 
+    def owned(self, row: MasterCells) -> MasterCells:
+        return owner_over(row, self.owner(row["id"]) or None)
 
-def staging_block_rows(
+
+def staging_generated_rows(
     bands: Bands, joined: Joined, runs: Runs, files: devices.Files, sources: StagingSources = StagingSources()
 ) -> list[MasterCells]:
-    """Staging's block and part rows as generated, for owned_rows: its drawn blocks on wiring.csv's detectors."""
+    """Staging's block, part, occupancy and spare rows as generated, for owned_rows: its drawn blocks on wiring.csv's
+    detectors."""
     lay, bi, _found = staging_layer(bands, joined, runs, sources.exceptions)
     trials, ids = staging_keys(bands[bi][1], lay, bi)
     helix = helix_tracks()
@@ -75,30 +80,35 @@ def staging_block_rows(
         ids=ids,
         cp_of=staging_cps(),
         field=devices.field_index(files),
+        pins=pins,
         wired={i: StagingPin(0, "", node, k, i) for i, (node, k) in on_helix.items()} | {p.id: p for p in pins if p.id},
         places=read_places() if sources.places is None else sources.places,
         helix=helix_ends(helix),
         numbers=staging_part_names(files) if sources.part_names is None else sources.part_names,
         bad=[],
     )
-    check_pins(given, pins)
-    rows = as_built_block_rows(given)
-    check_numbers_kept([owner_over(r, given.owner(r["id"]) or None) for r in rows], given.numbers)
+    rows = as_built_level_rows(given)
+    check_numbers_kept([given.owned(r) for r in rows], given.numbers)
     return rows
 
 
-def as_built_block_rows(given: AsBuiltBlocks) -> list[MasterCells]:
-    """The block and part rows of `given` in name order. MapError naming every problem found."""
+def as_built_level_rows(given: AsBuiltBlocks) -> list[MasterCells]:
+    """The block and part rows of `given` in name order, then its occupancy and spare rows in the order of the names
+    the owner gives them. MapError naming every problem found."""
+    check_pins(given)
     beans = as_built_beans(given)
     check_drawn(given)
     named = {n: as_built_block(given, n, beans) for n in given.blocks if n in given.ids}
     for name in sorted(given.lay.parts, key=natural):
         if name in given.ids:
             named[name] = as_built_part(given, name, beans[name], named.get(given.lay.parts[name]["part_of"]))
+    detectors = [*as_built_detectors(given, named), *as_built_spares(given)]
+    check_field_rows(given)
     if given.bad:
         raise MapError("; ".join(given.bad))
     rows = [named[n] for n in sorted(named, key=natural)]
-    check_unique(rows, "staging's block rows")
+    rows += sorted(detectors, key=lambda r: natural(given.owned(r)["user_name"]))
+    check_unique(rows, "staging's block and occupancy rows")
     return rows
 
 
@@ -139,10 +149,10 @@ def as_built_block(given: AsBuiltBlocks, name: str, beans: Mapping[str, Beans]) 
         role, cp = line_role(track, half), ""
         if (held or role) in devices.LINE_ROLES:
             cp = line_cp(name, given.level, track, given.places, given.helix)
-            check_ruled(given, name, "cp", cp)
+            check_ruled(given, ident, f"block {given.owner_name(name)}", cp=cp)
     pin = given.wired.get(ident)
     if pin:
-        check_ruled(given, name, "node", str(pin.node))
+        check_ruled(given, ident, f"block {given.owner_name(name)}", node=str(pin.node))
     block = Device(given.level, cp, "block", name, role, ident, trial=given.trials[name])
     row = master_rows([device_row(block, Wired("", pin.node if pin else "", ""))])[0]
     return numbered_row(dict(row, jmri_comment=block_comment(given, name, pin)), beans.get(name))
@@ -190,17 +200,90 @@ def as_built_part(given: AsBuiltBlocks, name: str, beans: Beans, block: MasterCe
     return row
 
 
-def check_ruled(given: AsBuiltBlocks, name: str, column: str, value: str) -> None:
-    held = given.owner(given.ids[name]).get(column)
-    if held and held != value:
+def as_built_detectors(given: AsBuiltBlocks, named: Mapping[str, MasterCells]) -> list[MasterCells]:
+    """The occupancy row of each block but a helix block, whose detector is the other level's: its place, role and
+    words the block's as the owner has them, its blocks cell the drawn name, for follow_renames."""
+    wired = {p.id: p for p in given.pins if p.id}
+    rows = []
+    for name in sorted((given.blocks & given.ids.keys()) - set(given.helix), key=natural):
+        ident = device_ids.det_id(given.ids[name])
+        pin = wired.get(given.ids[name])
+        if pin is None:
+            detector = given.owner(ident).get("user_name") or level_devices.occupancy_user(name)
+            given.bad.append(f"staging block {name}: its detector {detector} has no level 1 row in {PINS.name}")
+            continue
+        block = given.owned(named[name])
+        of = block["user_name"]
+        user = level_devices.occupancy_user(of)
+        device = Device(given.level, block["cp"], "occupancy", user, block["role"], ident, pin.sensor)
+        wiring = Wired(pin.sensor, pin.node, pin.wiring)
+        row = master_rows([device_row(device, wiring, f"blocks {of}", blocks=name, detector="wired")])[0]
+        ruled = {c: row[c] for c in ("cp", "node", "system_name", "jmri_name")}
+        check_ruled(given, ident, f"detector {given.owned(row)['user_name']}", **ruled)
+        rows.append(row)
+    return rows
+
+
+def as_built_spares(given: AsBuiltBlocks) -> list[MasterCells]:
+    """The row of each input with no block, or whose block is now a part."""
+    parts = {given.ids[n] for n in given.lay.parts if n in given.ids}
+    rows = []
+    for p in given.pins:
+        if not p.id or p.id in parts:
+            ident = device_ids.spare_id(p.sensor)
+            spare = Device(given.level, "", "occupancy", f"unused {p.input}", "spare", ident, p.sensor)
+            row = master_rows([device_row(spare, Wired(p.sensor, p.node, p.wiring), detector="none")])[0]
+            rows.append(dict(row, assignment="spare"))
+    return rows
+
+
+def check_ruled(given: AsBuiltBlocks, ident: str, what: str, **ruled: str) -> None:
+    for column, value in ruled.items():
+        held = given.owner(ident).get(column)
+        if held and held != value:
+            given.bad.append(
+                f"{devices.FIELD_FILE}: staging {what} (id {ident}): its {column} is the builder's, {value!r}, not "
+                f"{held!r}; clear the cell"
+            )
+
+
+def check_field_rows(given: AsBuiltBlocks) -> None:
+    """Each block and occupancy row of the owner's is a drawn block's or its detector's, and none is a spare input's."""
+    drawn = given.blocks | set(given.lay.parts)
+    no_id = {n for n in drawn if n not in given.ids}
+    own_detector = drawn - set(given.helix) - no_id
+    known = {
+        "block": {given.ids[n] for n in drawn - no_id},
+        "occupancy": {device_ids.det_id(given.ids[n]) for n in own_detector},
+    }
+    reported = {"block": no_id, "occupancy": {level_devices.occupancy_user(n) for n in no_id}}
+    left = {
+        (r["layer"], ident): r
+        for (level, ident), r in given.field.items()
+        if level == str(given.level)
+        and r["layer"] in known
+        and ident not in known[r["layer"]]
+        and r["user_name"] not in reported[r["layer"]]
+    }
+    for p in given.pins:
+        name, ident = f"unused {p.input}", device_ids.spare_id(p.sensor)
+        for k in [k for k, r in left.items() if k[0] == "occupancy" and (k[1] == ident or r["user_name"] == name)]:
+            del left[k]
+            given.bad.append(
+                f"{devices.FIELD_FILE}: occupancy {name} is a spare input of {PINS.name}, which makes its row: "
+                "remove the field row"
+            )
+    if left:
         given.bad.append(
-            f"{devices.FIELD_FILE}: staging block {given.owner_name(name)} (id {given.ids[name]}): its {column} is "
-            f"the builder's, {value!r}, not {held!r}; clear the cell"
+            f"staging rows of {devices.FIELD_FILE} the drawing has no block for: "
+            + ", ".join(
+                f"{layer} {r['user_name'] or '(no name)'} (id {ident})" for (layer, ident), r in sorted(left.items())
+            )
         )
 
 
 def check_drawn(given: AsBuiltBlocks) -> None:
-    """The owner's rows and stations.csv name only blocks the level draws, and no part has a row of the owner's."""
+    """stations.csv names only blocks the level draws, each has an ID, and no part has a row of the owner's."""
     drawn = given.blocks | set(given.lay.parts)
     no_id = {n for n in drawn if n not in given.ids}
     given.bad.extend(
@@ -216,14 +299,6 @@ def check_drawn(given: AsBuiltBlocks) -> None:
                 + " and ".join(f"{r['layer']} row {r['user_name']}" for r in held)
                 + ": remove them (its detector's input becomes a spare)"
             )
-    known = {given.ids[n] for n in drawn - no_id}
-    stray = [
-        f"block {r['user_name'] or '(no name)'} (id {r['id']})"
-        for (level, ident), r in sorted(given.field.items())
-        if level == str(given.level) and r["layer"] == "block" and ident not in known and r["user_name"] not in no_id
-    ]
-    if stray:
-        given.bad.append(f"staging rows of {devices.FIELD_FILE} the drawing has no block for: " + ", ".join(stray))
     given.bad.extend(
         f"{STATIONS.name}: {', '.join(given.places.tracks[t])} lists {t.removeprefix('Track ')} in its tracks, "
         "which is no staging block"
@@ -232,11 +307,11 @@ def check_drawn(given: AsBuiltBlocks) -> None:
     )
 
 
-def check_pins(given: AsBuiltBlocks, pins: Iterable[StagingPin]) -> None:
-    """Each detector of `pins` is on a block the level draws and no helix block, whose detector is the other level's."""
+def check_pins(given: AsBuiltBlocks) -> None:
+    """Each detector is on a block the level draws and no helix block, whose detector is the other level's."""
     helix = {given.ids[n] for n in given.helix if n in given.ids}
     drawn = {given.ids[n] for n in given.blocks | set(given.lay.parts) if n in given.ids}
-    for p in pins:
+    for p in given.pins:
         if p.id in helix:
             given.bad.append(
                 f"{PINS.name} line {p.line}: {p.block} is a helix block; its detector is its main or upper row's"
