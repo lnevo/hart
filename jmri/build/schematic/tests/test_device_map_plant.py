@@ -154,6 +154,8 @@ class Switches(unittest.TestCase):
     def test_a_switch_with_no_node_and_no_frozen_turnout_stops(self):
         with self.assertRaisesRegex(MapError, "Switch 201: not frozen in wiring.csv, and no node was picked"):
             plant.switch_rows(state(), GROUP, "201", None)
+        with self.assertRaisesRegex(MapError, "Switch 5: no row in wiring.csv, and its level's nodes are as built"):
+            plant.as_built_switch_rows(Nodes(), plant.AsBuilt(1, {"5": ["5"]}, {}, {}))
 
     def test_feedback_is_frozen_or_the_next_sensor_input(self):
         st = state(nodes=Nodes(frozen={("fb", "FB Switch 201 N"): self.FROZEN}))

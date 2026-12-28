@@ -132,6 +132,8 @@ class TheNodes(unittest.TestCase):
     def test_a_frozen_device_on_a_node_the_rule_does_not_hold_stops(self):
         with self.assertRaisesRegex(bdm.MapError, "Switch 9 is on node 13, which lcos_nodes.csv does not list"):
             self.nodes().freeze(wires('2,turnout,switch:9,,,,,,node:west-staging-b,0,OU1,"1,2",wired,\n'))
+        with self.assertRaisesRegex(bdm.MapError, "Switch 9 is on node 42, which .* does not list for staging"):
+            self.nodes().freeze(wires('1,turnout,switch:9,,,,,,node:north-main-a,0,OU1,"1,2",wired,\n'))
 
     def test_what_a_node_gives_out_is_read_by_field(self):
         nodes = self.nodes()

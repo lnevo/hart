@@ -253,6 +253,10 @@ def frozen_wires(path: Path | None = None) -> list[wiring.Wire]:
     return wiring.held(wires=wiring_rows(path)).devices
 
 
+def as_built_wires(path: Path | None = None, files: devices.Files | None = None) -> list[wiring.Wire]:
+    return [w for w in wiring_rows(path, STAGING_NAMES, files) if w.level == STAGING and w.kind in ("turnout", "fb")]
+
+
 class Places(NamedTuple):
     """Where a line block sits: `of` {switch: its places}, a switch's places the stations of
     stations.csv that list it, or, for a switch in no station, the control points of interlockings.csv that list it;

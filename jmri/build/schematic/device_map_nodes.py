@@ -77,8 +77,11 @@ class Nodes:
     def __init__(self, rows: Iterable[railroad.LcosNode]) -> None:
         self.pool: defaultdict[tuple[int, str], list[int]] = defaultdict(list)  # (level, area) -> its nodes
         self.area: dict[int, str] = {}
+        self.as_built: set[int] = set()
         for r in rows:
-            if r.level != STAGING_LEVEL:
+            if r.level == STAGING_LEVEL:
+                self.as_built.add(r.node)
+            else:
                 self.pool[(r.level, r.area)].append(r.node)
                 self.area[r.node] = r.area
         # node -> {what: how many are given out or pinned}
@@ -88,7 +91,7 @@ class Nodes:
         self.pins: dict[str, Pin] = {}  # block -> (node, index): wiring.csv's main and upper detectors
         # node -> {OU board: the pins its heads use}
         self.boards: defaultdict[int, defaultdict[int, set[int]]] = defaultdict(lambda: defaultdict(set))
-        # (kind, device) -> wiring.csv's Wire of a frozen main or upper device
+        # (kind, device) -> wiring.csv's Wire of a frozen device
         self.frozen: dict[tuple[wiring.Kind, str], wiring.Wire] = {}
         self.turnout_boards: defaultdict[int, set[int]] = defaultdict(set)  # node -> its frozen turnouts' 12V boards
         self.frozen_turnouts: defaultdict[int, set[int]] = defaultdict(set)  # node -> their LCOS numbers
@@ -125,16 +128,17 @@ class Nodes:
         self.pins = dict(pins)
 
     def freeze(self, wires: Iterable[wiring.Wire]) -> None:
-        """Hold the node, LCOS number and pins of each frozen main or upper device (wiring.csv's turnout, fb and head
-        rows of levels 2 and 3: a control point wired and frozen, freeze_wiring.py) before any other is given out,
-        so the rule hands them to nothing else and gives the device the same values again (take_frozen). MapError
-        on a node lcos_nodes.csv does not list for main or upper, or a row with no LCOS number."""
+        """Hold the node, LCOS number and pins of each frozen device (wiring.csv's turnout, fb and head rows of levels
+        2 and 3: a control point wired and frozen, freeze_wiring.py; staging's as built) before any other is given
+        out, so the rule hands them to nothing else and gives the device the same values again (take_frozen).
+        MapError on a node lcos_nodes.csv does not list for the row's level, or a row with no LCOS number."""
         known = {n for nodes in self.pool.values() for n in nodes}
         for w in wires:
-            if w.node not in known:
+            staging = w.level == STAGING_LEVEL
+            if w.node not in (self.as_built if staging else known):
                 raise MapError(
                     f"{PINS.name} line {w.line}: {w.device} is on node {w.node}, which {NODES.name} does "
-                    "not list for main or upper"
+                    f"not list for {'staging' if staging else 'main or upper'}"
                 )
             if w.index is None:
                 raise MapError(f"{PINS.name} line {w.line}: {w.device} has no LCOS number to freeze")
