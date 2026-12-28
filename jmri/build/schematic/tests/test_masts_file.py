@@ -431,16 +431,16 @@ class Reader(unittest.TestCase):
     def test_some_plan_facts_but_not_all(self):
         self.fails(
             self.committed().replace(",Main West,586.7,0.0,e16,TOL34067", ",Main West,,0.0,e16,TOL34067", 1),
-            "line 6: mast Mast 2L: plan facts",
+            "line 7: mast Mast 2R: plan facts",
         )
 
     def test_heads_not_its_system_names_or_another_levels_names(self):
         t = self.committed()
         self.fails(
-            t.replace("IH:HART:C1:2L_Top=Head 2L Top", "IH:HART:C1:2L_Top=Head 2R Top", 1),
-            "line 6: mast Mast 2L: head Head 2R Top is",
+            t.replace("IH:HART:C1:2R_Top=Head 2R Top", "IH:HART:C1:2R_Top=Head 2L Top", 1),
+            "line 7: mast Mast 2R: head Head 2L Top is",
         )
-        self.fails(t.replace("=Head 2L Bottom", "", 1), "are not system=user pairs")
+        self.fails(t.replace("=Head 2R Bottom", "", 1), "are not system=user pairs")
 
     def test_a_virtual_mast_out_of_its_levels_thousand(self):
         self.fails(self.committed().replace("one-low($1001)", "one-low($2999)"), "virtual mast")
@@ -448,10 +448,10 @@ class Reader(unittest.TestCase):
     def test_derived_signal_facts(self):
         rows = {r["mast"]: r for r in level_masts.read(levels=(1,))}
         self.assertEqual(
-            [level_masts.signal_kind(rows[m]) for m in ("Mast 2L", "Mast 6LB", "Bumper W-1")],
+            [level_masts.signal_kind(rows[m]) for m in ("Mast 2R", "Mast 6LB", "Bumper W-1")],
             ["planned", "field", "virtual"],
         )
-        self.assertEqual([level_masts.head_count(rows[m]) for m in ("Mast 2L", "Mast 6LB", "Bumper W-1")], [2, 1, 1])
+        self.assertEqual([level_masts.head_count(rows[m]) for m in ("Mast 2R", "Mast 6LB", "Bumper W-1")], [2, 1, 1])
         self.assertEqual(level_masts.signal_name("Mast 24RA"), "24RA")
 
 
