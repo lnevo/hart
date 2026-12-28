@@ -10,7 +10,7 @@ from pathlib import Path
 from . import track_names
 from ..core.errors import FactsError
 from .fact_rows import _where, read_rows
-from .levels import Level, parse_level
+from .levels import NAMES, STAGING, Level, parse_level
 from .switch_rows import HALF_OS_ID, OS_BLOCK, SwitchRow, read_switch_rows
 
 STATION_COLUMNS = ("level", "station", "switches", "tracks", "desk_code")
@@ -224,28 +224,31 @@ def _check_leads(members: Mapping[str, list[Station]], path: Path) -> None:
             )
 
 
-def _check_staging_switches(
-    stations: list[Station], areas: list[DeskArea], switches: Iterable[str], path: Path
+def _check_level_switches(
+    stations: list[Station], areas: list[DeskArea], switches: Iterable[str], path: Path, level: Level
 ) -> None:
     known = set(switches)
     for st in stations:
         for s in st.switches:
-            if st.level == 1 and s not in known:
+            if st.level == level and s not in known:
                 raise FactsError(
-                    f"{_where(path, st.line)} ({st.name}): switch {s} is no staging switch (level 1 of switches.csv)"
+                    f"{_where(path, st.line)} ({st.name}): switch {s} is no {NAMES[level]} switch "
+                    f"(level {level} of switches.csv)"
                 )
-    held_all = {s for a in areas if a.level == 1 for s in a.switches}
+    held_all = {s for a in areas if a.level == level for s in a.switches}
     lost = sorted(known - held_all, key=lambda s: (len(s), s))
     if lost:
-        raise FactsError(f"{path.name}: staging switch(es) {', '.join(lost)} are in no desk area")
+        raise FactsError(f"{path.name}: {NAMES[level]} switch(es) {', '.join(lost)} are in no desk area")
 
 
-def desk_areas(stations: list[Station], path: Path, switches: Iterable[str] | None = None) -> list[DeskArea]:
+def desk_areas(
+    stations: list[Station], path: Path, switches: Iterable[str] | None = None, level: Level = STAGING
+) -> list[DeskArea]:
     """The desk areas of `stations` (read from `path`, named in errors), each named by its first station: first the
     areas nested in no other area's station, then those that are (nested_own_areas: Engine House), each in the order
     its code first appears.
-    `switches`, when given, are staging's switch numbers (level 1 of switches.csv): each must be in one staging desk
-    area and every staging station switch one of them. Stops on a code used on two levels, an area left with no
+    `switches`, when given, are the switch numbers of `level` in switches.csv: each must be in one desk area of that
+    level and every switch of its stations one of them. Stops on a code used on two levels, an area left with no
     switches of its own, an area whose first station lies inside another station of the same area (it would name
     the area), and what _innermost stops on."""
     inner = _innermost(stations, path)
@@ -263,13 +266,13 @@ def desk_areas(stations: list[Station], path: Path, switches: Iterable[str] | No
             )
         out.append(DeskArea(lead.line, lead.level, lead.name, code, held, tuple(st.name for st in held_by), lead.notes))
     if switches is not None:
-        _check_staging_switches(stations, out, switches, path)
+        _check_level_switches(stations, out, switches, path, level)
     return out
 
 
-def read_desk_areas(path: Path, switches: Iterable[str] | None = None) -> list[DeskArea]:
+def read_desk_areas(path: Path, switches: Iterable[str] | None = None, level: Level = STAGING) -> list[DeskArea]:
     """desk_areas of the stations in `path` (stations.csv)."""
-    return desk_areas(read_stations(path), path, switches)
+    return desk_areas(read_stations(path), path, switches, level)
 
 
 STATION_GROUP_COLUMNS = ("cp_key", "cp_name", "level", "switches", "notes", "code")

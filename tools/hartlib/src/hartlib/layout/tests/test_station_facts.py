@@ -71,6 +71,9 @@ class Stations(unittest.TestCase):
             station_facts.read_desk_areas(path, ["3"])
         with self.assertRaisesRegex(FactsError, r"stations.csv: staging switch\(es\) 3, 11 are in no desk area"):
             station_facts.read_desk_areas(path, ["11", "1", "3"])
+        self.assertEqual(len(station_facts.read_desk_areas(path, ["101"], 2)), 2)
+        with self.assertRaisesRegex(FactsError, r"line 3 \(B\): switch 101 is no main switch \(level 2 of"):
+            station_facts.read_desk_areas(path, ["103"], 2)
 
 
 if __name__ == "__main__":
