@@ -217,14 +217,14 @@ class BlockSteps(unittest.TestCase):
         self.assertIn("staging block OS Switch 1: the plan gives it no ends, so no device ID", str(cm.exception))
         self.assertIn("staging part Track 1-3: its block OS Switch 1 has no row", str(cm.exception))
 
-    def test_an_os_block_takes_the_owners_os_role_and_no_line_role(self):
-        for role in ("os", "xover_corner"):
+    def test_an_os_block_takes_any_role_of_the_owners_but_a_line_role(self):
+        for role in ("os", "xover_corner", "home"):
             as_built.as_built_block_rows(self.given(field={("1", "os:1"): self.owned(role=role)}))
         for role in devices.LINE_ROLES:
             with (
                 self.subTest(role=role),
                 self.assertRaisesRegex(
-                    MapError, rf"block OS Switch 1 \(id os:1\): its role is one of os, xover_corner, not '{role}'"
+                    MapError, rf"block OS Switch 1 \(id os:1\): an OS block cannot take the line role '{role}'"
                 ),
             ):
                 as_built.as_built_block_rows(self.given(field={("1", "os:1"): self.owned(role=role)}))

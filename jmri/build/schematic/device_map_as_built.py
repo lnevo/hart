@@ -129,10 +129,10 @@ def as_built_block(given: AsBuiltBlocks, name: str, beans: Mapping[str, Beans]) 
     if ident.startswith("os:"):
         role = CORNER if ":A-" in ident else "os"
         cp = given.cp_of.get(ident.split(":")[1], "")
-        if held and held not in devices.OS_ROLES:
+        if held in devices.LINE_ROLES:
             given.bad.append(
-                f"{devices.FIELD_FILE}: staging block {given.owner_name(name)} (id {ident}): its role is one of "
-                f"{', '.join(devices.OS_ROLES)}, not {held!r}"
+                f"{devices.FIELD_FILE}: staging block {given.owner_name(name)} (id {ident}): an OS block cannot take "
+                f"the line role {held!r}"
             )
     else:
         track, half = given.lay.tracks[name]

@@ -189,7 +189,9 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         files = self.pair(edit)
         with self.assertRaises(KeyError):
             self.today(files)
-        with self.assertRaisesRegex(bdm.MapError, r"OS Switch 9 \(id os:9\): its role is one of os, .*, not 'track'"):
+        with self.assertRaisesRegex(
+            bdm.MapError, r"OS Switch 9 \(id os:9\): an OS block cannot take the line role 'track'"
+        ):
             self.general(files)
 
     def test_a_number_row_stands_for_a_block_the_owner_calls_virtual(self):
