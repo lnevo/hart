@@ -36,13 +36,15 @@ class TheArticleIsWhatTheGeneratorBuilds(unittest.TestCase):
 
     def test_the_plan_version_is_printed_and_nothing_is_left_to_fill(self) -> None:
         html = PAGE
-        self.assertIn("plan version 5.3c", html)
+        self.assertIn("plan version 5.6I", html)
         self.assertNotIn("@PLAN@", html)
 
     def test_the_levels_counts_in_the_text_are_the_drawings(self) -> None:
         meta = json.loads((LEVELS / "levels_meta.json").read_text())
         html = PAGE
-        for level, name in LP.LEVEL_NAMES.items():
+        self.assertEqual(LP.drawn_levels(meta), ["staging", "main"])
+        self.assertNotIn('id="upper"', html)
+        for level in LP.drawn_levels(meta):
             found = re.search(r'<section id="%s">(.*?)</section>' % level, html, re.S)
             assert found is not None, f"the article has no {level} section"
             sec = found.group(1)
@@ -272,8 +274,8 @@ class TheInputsAreChecked(unittest.TestCase):
     def test_a_missing_drawing_stops(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             shutil.copytree(LEVELS, tmp, dirs_exist_ok=True)
-            (Path(tmp) / "upper.svg").unlink()
-            with self.assertRaisesRegex(LP.LevelsPageError, "cannot read .*upper.svg"):
+            (Path(tmp) / "main.svg").unlink()
+            with self.assertRaisesRegex(LP.LevelsPageError, "cannot read .*main.svg"):
                 LP.render(Path(tmp))
 
     def test_a_timed_or_helix_block_without_a_plan_length_stops(self) -> None:
@@ -334,7 +336,7 @@ class TheInputsAreChecked(unittest.TestCase):
             return m
 
         with mock.patch.object(LP, "read_meta", one_ramp):
-            with self.assertRaisesRegex(LP.LevelsPageError, "two helix tracks and one climb"):
+            with self.assertRaisesRegex(LP.LevelsPageError, "two helix tracks and climbs within main"):
                 LP.render(LEVELS)
 
 

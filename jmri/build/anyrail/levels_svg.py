@@ -4,17 +4,17 @@
     python3 jmri/build/anyrail/levels_svg.py [PLAN.any] [OUT_DIR] [--check]
 
 Reads the plan with the schematic-maps plugin's plan reader (`schematic anyplan`, its schematic.anyplan module, from
-the pinned submodule) and writes staging.svg, main.svg, upper.svg and levels_meta.json into OUT_DIR
+the pinned submodule) and writes staging.svg, main.svg, upper.svg (none for an empty level) and levels_meta.json into OUT_DIR
 (`jmri/build/anyrail/levels/`, committed, so the track plan page builds without the plan). `--check` writes nothing and
 stops when the committed files differ from what the plan gives, and prints SKIPPED, passing, when the default plan
 is not on this machine (never in CI). PLAN.any is plan_source.PLAN unless given. The plan is the owner's, private, and never committed;
 only the railroad's track is read (plan_source.railroad_parts), so no scenery or building (third-party copyright) reaches a drawing.
 
-Coordinates are plan centimetres, y down, so the three drawings line up. What a drawing holds:
+Coordinates are plan centimetres, y down, so the drawings line up. What a drawing holds:
 
 - A level is the heights its turnouts sit at: staging below HELIX_CUT_CM, main and upper by the bands of
-  plan_overrides.json. A flat flex piece goes to the level it lies at. An upper level with no band is empty.
-- A flex piece whose ends differ in height is a ramp (the helix and the climb to the upper level), drawn dotted. A
+  plan_overrides.json. Main has two, the low line and the high line, in one drawing. A flat flex piece goes to the level it lies at. An upper level with no band is empty.
+- A flex piece whose ends differ in height is a ramp (the helix, and a climb on the main level or to the upper level), drawn dotted. A
   helix track that starts on staging is drawn on the level it reaches for its top layer, down to where it first
   passes under itself or under the other helix track, and on staging below that. A staging climb of less than one
   turn is split at HELIX_CUT_CM, the cut the schematic parts the levels at (also each track's share in
@@ -76,6 +76,11 @@ OVERLAP_CM = 1.5  # a helix track lies this close in plan to where it ran one tu
 SELF_GAP_CM = 100.0  # ... and that far back along the track, so a piece's own next points never count
 CLEAR_CM = 1.0  # another helix track this much higher where they cross is over this one
 HELIX_CUT_CM = -5.0  # the height that parts staging's graph from the main and upper graph (anyplan --cut -5)
+HEIGHTS_OF: dict[Level, int] = {
+    "staging": 1,
+    "main": 2,
+    "upper": 1,
+}  # main: the low line (0) and the high line (+4 1/4 in)
 SNAP_CM = 0.5  # a flat part this close to a level's height is on that level
 CM_PER_IN = 2.54
 DEFAULT_PLAN = plan_source.PLAN  # the page draws every level from one plan
@@ -163,6 +168,13 @@ class Assignment(NamedTuple):
     partial: dict[int, dict[Level, Split]]
 
 
+class HeightCount(TypedDict):
+    """The switches that sit at one of a level's heights."""
+
+    cm: float
+    switches: int
+
+
 class LevelCounts(TypedDict):
     """A level's entry in levels_meta.json, less its height."""
 
@@ -179,6 +191,7 @@ class LevelCounts(TypedDict):
 class HelixTrack(TypedDict):
     foot: str  # the owner's number of the switch at its foot
     top: str  # ... and at its top
+    top_cm: float  # the height that switch sits at
     cm: float  # its length along the flex
     below_cut_cm: float  # the part of it below the schematic's cut
 
@@ -237,21 +250,20 @@ class LevelBand(NamedTuple):
 
 
 def level_bands() -> list[LevelBand]:
-    """The bands, lowest first: staging's lies below HELIX_CUT_CM, the others are the levels.bands of
-    plan_overrides.json, where a main band may declare `heights` 2 (1 when absent)."""
+    """The bands, lowest first: staging's lies below HELIX_CUT_CM, the others are the levels of the levels.bands of
+    plan_overrides.json. Bands of one level are one band here, up to the highest: the Coke Works is a band of the main
+    level's schematic, split off by switch number, and no level of the plan. HEIGHTS_OF gives each level's heights."""
     overrides = railroad_facts.read_plan_overrides(railroad_facts.Sources.under().plan_overrides, OVERRIDES["main"])
     try:
         places = plan_bands.band_places(overrides.data)
     except MapError as exc:
         raise LevelsError(f"{overrides.name}: {exc}") from exc
-    declared = {b["name"]: b["heights"] for b in overrides.data.get("levels", {}).get("bands", ()) if "heights" in b}
-    above: list[LevelBand] = []
-    for name, (n, below) in places.items():
-        level, count = LEVELS[n - 1], declared.get(name, 1)
-        if type(count) is not int or count not in ((1, 2) if level == "main" else (1,)):
-            raise LevelsError(f"{overrides.name}: band {name!r} has heights {count!r}; only a main band may have 2")
-        above.append(LevelBand(math.inf if below is None else below, level, count))
-    return [LevelBand(HELIX_CUT_CM, LEVELS[0], 1), *sorted(above)]
+    top: dict[Level, float] = {}
+    for n, below in places.values():
+        level = LEVELS[n - 1]
+        top[level] = max(top.get(level, -math.inf), math.inf if below is None else below)
+    above = [LevelBand(below, level, HEIGHTS_OF[level]) for level, below in top.items()]
+    return [LevelBand(HELIX_CUT_CM, LEVELS[0], HEIGHTS_OF[LEVELS[0]]), *sorted(above)]
 
 
 def level_heights(parts: Sequence[Part]) -> dict[float, Level]:
@@ -293,7 +305,7 @@ def nearest_level(z: float, heights: Heights, what: str) -> Level:
 
 def helix_chains(parts: Sequence[Part], links: Iterable[Link]) -> list[set[int]]:
     """The sloped flex pieces joined end to end: a list of sets of part indices, one per helix track. A level piece
-    partway up a helix is not part of a chain and stops the build in assign() ('not at a level'): plans 5.3b and 5.3c
+    partway up a helix is not part of a chain and stops the build in assign() ('not at a level'): plans 5.3c and 5.6I
     have none, and the drawing would need a rule for one."""
     sloped = {p["index"] for p in parts if len(p["ends"]) == 2 and _height_span(p) > anyplan().LEVEL_CM}
     root = {i: i for i in sloped}
@@ -654,7 +666,13 @@ def helix_tracks(parts: Sequence[Part], links: Sequence[Link], heights: Heights,
     for c in cuts:
         foot, top = (_switch_name(parts[part], heights, names) for part, _end in (c["low"], c["high"]))
         out.append(
-            HelixTrack(foot=foot, top=top, cm=round(c["low_cm"] + c["high_cm"], 1), below_cut_cm=round(c["low_cm"], 1))
+            HelixTrack(
+                foot=foot,
+                top=top,
+                top_cm=round(parts[c["high"][0]]["ends"][0]["z"], 2),
+                cm=round(c["low_cm"] + c["high_cm"], 1),
+                below_cut_cm=round(c["low_cm"], 1),
+            )
         )
     return sorted(out, key=lambda t: t["foot"])
 
@@ -681,10 +699,12 @@ def _max_grade_pct(parts: Sequence[Part], ramp: Iterable[int]) -> float:
     return round(max(100 * _height_span(p) / _cm(p) for p in pieces), 2)
 
 
-def _level_meta(level: Level, counts: LevelCounts, heights: Heights) -> dict[str, object]:
-    """A level's entry in levels_meta.json: height_cm is its lowest height, left out for an empty level."""
-    zs = [z for z, name in heights.items() if name == level]
-    return dict(height_cm=min(zs), **counts) if zs else dict(counts)
+def _level_meta(level: Level, counts: LevelCounts, heights: Heights, parts: Sequence[Part]) -> dict[str, object]:
+    """A level's entry in levels_meta.json: height_cm is its lowest height, left out for an empty level, and heights
+    the switches at each of its heights, lowest first."""
+    at = collections.Counter(round(p["ends"][0]["z"], 2) for p in parts if len(p["ends"]) > 2)
+    rows = [HeightCount(cm=z, switches=at[z]) for z in sorted(heights) if heights[z] == level]
+    return dict(height_cm=rows[0]["cm"], heights=rows, **counts) if rows else dict(heights=rows, **counts)
 
 
 def build(plan_path: str | Path) -> dict[str, str]:
@@ -699,12 +719,14 @@ def build(plan_path: str | Path) -> dict[str, str]:
     files: dict[str, str] = {}
     counts: dict[Level, LevelCounts] = {}
     for level in LEVELS:
-        files[level + ".svg"], counts[level] = draw(parts, where, ramp, level, partial, names[level])
+        svg, counts[level] = draw(parts, where, ramp, level, partial, names[level])
+        if level in heights.values():  # an empty level has no drawing
+            files[level + ".svg"] = svg
     meta = dict(
         plan=plan_version(plan_path),
         parts=len(parts),
         cut_cm=HELIX_CUT_CM,
-        levels={level: _level_meta(level, c, heights) for level, c in counts.items()},
+        levels={level: _level_meta(level, c, heights, parts) for level, c in counts.items()},
         helix=helix_tracks(whole, links, heights, names),
         ramps=ramps(parts, links, heights),
         max_grade_pct=_max_grade_pct(parts, ramp),

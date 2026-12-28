@@ -1,5 +1,5 @@
 """jmri/build/anyrail/levels_svg.py: how a part gets its level, how a helix is drawn and each symbol, on made-up parts; and,
-where the owner's plan 5.3c is on this machine (never in CI), that the committed drawings are what it gives and the
+where the owner's plan 5.6I is on this machine (never in CI), that the committed drawings are what it gives and the
 counts agree with the plan's own parts."""
 
 import json
@@ -293,8 +293,8 @@ class Cli(unittest.TestCase):
         self.assertEqual(got.stdout.strip(), "False")
 
 
-@unittest.skipUnless(PLAN.exists(), "the owner's plan 5.3c is not on this machine")
-class Plan53c(unittest.TestCase):
+@unittest.skipUnless(PLAN.exists(), "the owner's plan 5.6I is not on this machine")
+class Plan56I(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.files = L.build(PLAN)
@@ -311,7 +311,14 @@ class Plan53c(unittest.TestCase):
             if len(p["ends"]) > 2:
                 h = round(p["ends"][0]["z"], 2)
                 by_height[h] = by_height.get(h, 0) + 1
-        self.assertEqual({lv["height_cm"]: lv["switches"] for lv in self.meta["levels"].values()}, by_height)
+        levels = self.meta["levels"]
+        self.assertEqual({h["cm"]: h["switches"] for lv in levels.values() for h in lv["heights"]}, by_height)
+        for lv in levels.values():
+            self.assertEqual(sum(h["switches"] for h in lv["heights"]), lv["switches"])
+        self.assertEqual(
+            {name: len(lv["heights"]) for name, lv in levels.items()}, {"staging": 1, "main": 2, "upper": 0}
+        )
+        self.assertEqual((levels["main"]["height_cm"], levels["staging"]["height_cm"]), (0.0, -38.1))
 
     def test_every_flex_piece_is_drawn_once_and_the_ramps_are_the_sloped_ones(self) -> None:
         flat = sum(lv["flex"] for lv in self.meta["levels"].values())
@@ -321,8 +328,10 @@ class Plan53c(unittest.TestCase):
             if len(p["ends"]) == 2 and abs(p["ends"][0]["z"] - p["ends"][1]["z"]) > L.anyplan().LEVEL_CM
         )
         self.assertEqual(flat + sloped, sum(1 for p in self.parts if len(p["ends"]) == 2))
-        # each helix track's top layer ends inside one piece, drawn in two parts (upper level and staging)
-        self.assertEqual(sum(self.files[k + ".svg"].count('class="ramp"') for k in L.LEVELS), sloped + 2)
+        # each helix track's top layer ends inside one piece, drawn in two parts (main level and staging)
+        drawings = [text for name, text in self.files.items() if name.endswith(".svg")]
+        self.assertEqual(len(drawings), 2)
+        self.assertEqual(sum(text.count('class="ramp"') for text in drawings), sloped + 2)
 
     def test_no_drawn_helix_track_runs_under_another_on_the_main_level(self) -> None:
         import re
@@ -338,17 +347,17 @@ class Plan53c(unittest.TestCase):
     def test_the_helix_runs_are_the_plans(self) -> None:
         self.assertEqual(
             sorted((t["foot"], t["top"], round(t["cm"] / 2.54, 1)) for t in self.meta["helix"]),
-            [("37", "131B", 916.5), ("39", "131A", 947.2)],
+            [("37", "125", 973.0), ("39", "101", 956.7)],
         )
         self.assertEqual(
             [(r["foot"], r["top"]) for r in self.meta["ramps"]],
-            [("staging", "main"), ("staging", "main"), ("main", "upper")],
+            [("staging", "main"), ("staging", "main"), ("main", "main"), ("main", "main")],
         )
 
     def test_every_turnout_has_the_owners_number(self) -> None:
         labels = [s for lv in self.meta["levels"].values() for s in lv["labels"]]
         self.assertEqual([s for s in labels if s.startswith("T")], [])
-        self.assertIn("101A/103A", labels)
+        self.assertIn("135/137", labels)
 
     def test_only_track_reaches_a_drawing(self) -> None:
         for name, text in self.files.items():
