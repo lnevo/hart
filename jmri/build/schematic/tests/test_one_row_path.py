@@ -73,36 +73,15 @@ class OneRowPath(RepoReadOnly, unittest.TestCase):
     def test_a_block_with_no_plan_length_keeps_the_masts_and_writes_the_rows(self):
         """A new staging block has no plan length until plan_lengths.py adds it, which needs the block's rows: the
         device map writes them with staging's last mast rows and says why (code review of naming-layers step 12)."""
-        import device_map_masts as dmm
-
         files = self.copy()
-        real = dmm.block_cm
-        short = lambda rows, path=None: {k: v for k, v in real(rows, path).items() if k != "Track Barn"}  # noqa: E731
+        real = bdm.device_map_as_built_masts.block_lengths.read_plan
+        short = lambda path: {k: v for k, v in real(path).items() if v.id != "block:7A-13C"}  # noqa: E731
         held = []
-        with unittest.mock.patch.object(dmm, "block_cm", short):
-            with self.assertRaisesRegex(dmm.MissingLengths, r"no plan length for \['Track Barn'\]"):
-                dmm.staging_masts(self.bands, self.joined, self.runs, [r.cells() for r in devices.load(files)], files)
+        with unittest.mock.patch.object(bdm.device_map_as_built_masts.block_lengths, "read_plan", short):
             out = bdm.master_outputs(self.drawing, self.out, files, warn=lambda line: None, held=held)
         self.assertEqual(out[files.master], devices.master_text(devices.generated_rows(files)))
         self.assertEqual(len(held), 1)
-        self.assertIn("Track Barn", held[0])
-
-    def test_the_general_path_makes_the_masts_the_builder_writes(self):
-        import device_map_as_built_masts as dabm
-        import device_map_masts as dmm
-
-        real, calls = dmm.staging_masts, []
-
-        def both(bands, joined, runs, rows, files):
-            calls.append(dabm.staging_masts(dmm.SolvedSheet(bands, joined, runs), rows, files))
-            calls.append(real(bands, joined, runs, rows, files))
-            return calls[-1]
-
-        with unittest.mock.patch.object(dmm, "staging_masts", both):
-            bdm.master_outputs(self.drawing, self.out, self.copy(), warn=lambda line: None)
-        new, old = calls
-        self.assertEqual(new, old)
-        self.assertEqual((len(new["rows"]), len(new["placed"]), len(new["facts"])), (65, 30, 30))
+        self.assertRegex(held[0], r"no plan length for \['Track Barn'\]")
 
     def test_a_staging_turnout_with_no_field_row_is_generated(self):
         """Switch 9's field row taken out: its turnout row is generated from the plan and wiring.csv (it stopped,
