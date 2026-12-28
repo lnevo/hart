@@ -263,10 +263,11 @@ class KindsTest(ContractCase):
         self.assertEqual("names", self.contract.kind_of("site/crew/maps/barn/photo.png").name)
         self.assertIn(tables, self.contract.kind_of("site/search-index.json").source)
 
-    def test_the_hart_contract_lets_the_drawings_differ_with_the_tables_file_or_the_lower_level_graph(self) -> None:
+    def test_the_hart_contract_lets_the_drawings_differ_with_the_tables_file_or_a_plan_graph(self) -> None:
         self.contract = S.read_contract(ROOT / S.GOLDEN_TOML)
         layout = "jmri/layouts/hart/"
-        tables, graph = layout + "output/tables.xml", layout + "data/schematic/inputs/staging.json"
+        tables = layout + "output/tables.xml"
+        graphs = (layout + "data/schematic/inputs/staging.json", layout + "data/schematic/inputs/main.json")
         drawings = (
             "outputs/docs/ops/schematic-system-draft.pdf",
             "outputs/docs/ops/schematic-system-draft.svg",
@@ -276,7 +277,7 @@ class KindsTest(ContractCase):
             "site/crew/maps/schematic/system-schematic.svg",
             "site/docs/index.html",
         )
-        # why: outputs of the tables file that the graph does not free
+        # why: outputs of the tables file that a graph does not free
         others = (
             "outputs/docs/ops/schematic-system-draft.md",
             "outputs/www/data/layout-index.json",
@@ -290,9 +291,8 @@ class KindsTest(ContractCase):
             "site/layout/index.html",
             "site/roster/index.html",
         )
-        # why: files the drawings also read, or that sit beside the graph, and do not free them
+        # why: files the drawings also read, or that sit beside the graphs, and do not free them
         guarded = (
-            layout + "data/schematic/inputs/main.json",
             layout + "data/schematic/inputs/parts.json",
             layout + "data/schematic/plan_overrides.json",
             layout + "data/schematic/preferences.json",
@@ -302,9 +302,10 @@ class KindsTest(ContractCase):
         )
         old, new = ({p: text for p in (*drawings, *others)} for text in (b"1", b"2"))
         self.assertEqual([], self.diffed(old, new, (tables,))[0])
-        lines, notes = self.diffed(old, new, (graph,))
-        self.assertEqual([f"changed {p} (source)" for p in others], lines)
-        self.assertEqual([f"the PR changes {graph}: {p} (source)" for p in drawings], notes)
+        for graph in graphs:
+            lines, notes = self.diffed(old, new, (graph,))
+            self.assertEqual([f"changed {p} (source)" for p in others], lines, graph)
+            self.assertEqual([f"the PR changes {graph}: {p} (source)" for p in drawings], notes)
         for other in guarded:
             lines, _ = self.diffed(old, new, (other,))
             self.assertEqual([f"changed {p} (source)" for p in sorted((*drawings, *others))], lines, other)

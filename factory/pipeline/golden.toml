@@ -230,10 +230,11 @@ script = ["jmri/build/schematic/publish_draft.py"]
 ]
 
 # source: the schematic, its station sheets, their copies in the site, and the two pages that show the schematic's revision
-# may differ when the PR's diff touches the tables file or the lower level's plan graph (inputs/staging.json), which
-# publish_draft.py draws from. It raises the revision when a drawing changes, so every sheet and both pages follow the
-# graph. The sheets also read inputs/main.json, plan_overrides.json, preferences.json (the revision is in it) and the
-# devices CSVs, which are not listed: a PR that changes one of those and neither source is compared byte for byte.
+# may differ when the PR's diff touches the tables file or a plan graph publish_draft.py draws from: the lower level's
+# (inputs/staging.json) or the main and upper levels' (inputs/main.json). It raises the revision when a drawing changes,
+# so every sheet and both pages follow either graph. The sheets also read plan_overrides.json, preferences.json (the
+# revision is in it) and the devices CSVs, which are not listed: a PR that changes one of those and no source is
+# compared byte for byte.
 # After names, ahead of the tables file's kind, since the first kind whose glob matches wins.
 [[kind]]
 name = "source"
@@ -242,7 +243,10 @@ paths = [
   "outputs/docs/ops/stations/*.svg", "site/crew/maps/generated-sheets/*.svg",
   "site/crew/maps/schematic/system-schematic.svg", "site/crew/maps/index.html", "site/docs/index.html",
 ]
-source = ["jmri/layouts/hart/output/tables.xml", "jmri/layouts/hart/data/schematic/inputs/staging.json"]
+source = [
+  "jmri/layouts/hart/output/tables.xml", "jmri/layouts/hart/data/schematic/inputs/staging.json",
+  "jmri/layouts/hart/data/schematic/inputs/main.json",
+]
 
 # source: the other crew maps, layout indexes and pages built from the tables file may differ when the PR's diff
 # touches it. tables-browser.json is read from it alone; roster/index.html is the no-JS table of layout-index.json.
