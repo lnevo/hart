@@ -343,3 +343,207 @@ nav a{padding:0 3px}
 #main:focus { outline: none; }
 button[aria-busy=true] { cursor: progress; opacity: .6; }
 #files .download-status { font-size: 14px; color: var(--green); }
+
+/* Keep the measuring mode in sight above the drawing, including on phones. */
+.measure-bar,.measurement,.measurement div,.foam-tabs,.switches {
+  display:flex; align-items:center; gap:12px;
+}
+.measure-bar {
+  flex-wrap:wrap; justify-content:space-between; margin:0 0 16px;
+  font-size:15px; color:var(--sub);
+}
+.measurement div {
+  border:1px solid #bbcfca; background:#fff; gap:2px; padding:3px; border-radius:10px;
+}
+.measurement a,.foam-tabs a,.switches button {
+  font-weight:700; padding:8px 16px; color:var(--green); border-radius:7px;
+}
+.measurement a:hover,.foam-tabs a:hover,.switches button:hover {background:#e0efea}
+.measurement a[aria-current] {background:var(--green);color:white}
+.tracking .measurement a[aria-current] {background:#075ea1}
+.foam-tabs {gap:4px}
+.foam-tabs a {padding:8px 12px}
+.foam-tabs a[aria-current] {background:#dceae6;color:#103e38}
+.foam-index {padding:18px;min-width:0}
+.foam-index h2 a {color:var(--green)}
+.foam-index h2:not(:first-child) {margin-top:20px}
+.foam-index .sideitem {margin:5px 0;width:100%}
+.mapgrid+.note {margin-top:16px}
+.switches {
+  flex-wrap:wrap; gap:8px; padding:12px 20px; font-size:14px;
+  border-top:1px solid var(--line);
+}
+.switches button {border:1px solid #c2d5d1; padding:7px 12px}
+.switches small {font-size:14px; color:var(--sub)}
+.center-view .legend,.mapcard .legend {flex-wrap:wrap}
+.legend .toe-dot {width:10px;height:10px;border:0;border-radius:50%;background:#132f39}
+.track-offsets {margin-top:18px}
+.track-offsets p {margin-bottom:0}
+.tracking #pan:not(.zoomed) #drawing,.tracking #pan:not(.zoomed) .region {cursor:crosshair}
+.tracking .single #pan {height:clamp(260px,45vh,525px)}
+.tracking #readout,.tracking #previewmark {line-height:1.55}
+.tracking .mapcard .legend {font-size:13px;justify-content:center}
+@media (max-width:1300px){.tools>span{display:none}}
+@media (max-width:1020px){#top{column-gap:20px}nav{gap:18px}.bookname{display:none}}
+@media (max-width:720px){
+  .measure-bar>span {display:none}
+  .measurement,.foam-tabs {justify-content:center}
+  .foam-tabs {width:100%;gap:0}
+  .measure-bar {gap:9px;margin-bottom:12px}
+  .switches {padding:10px 13px}
+  .tracking .single #pan {height:clamp(185px,65vw,345px)}
+  .tracking .vtools {justify-content:center;gap:14px}
+  .foam-index {padding:14px}
+  .foam-index .sideitem {margin:0}
+  .mapgrid:has(.foam-index) {grid-template-columns:1fr}
+}
+@media (max-width:660px){
+  nav a {padding:0 5px;white-space:nowrap}
+  .bookname {display:block}
+}
+@media (max-width:425px){nav a .icon{display:none}.foam-tabs a{font-size:14px;padding:8px}}
+@media print {
+  .measure-bar,.switches {display:none}
+  .tracking #locator {display:inline!important}
+  .tracking #readout:not([hidden]) {display:flex!important;font-size:13px}
+  .tracking .single #pan,.tracking .board #pan {height:4.9in}
+  .tracking .center-view {break-inside:avoid}
+  .tracking .track-offsets:has(details[open]) {display:block!important;break-before:page}
+  .tracking .track-offsets .controls,.tracking .track-offsets #previewmark {display:none}
+  .tracking #offsettable {max-height:none;overflow:visible}
+  .tracking #offsettable table {table-layout:fixed;white-space:normal;font-size:11px}
+  .tracking #offsettable td,.tracking #offsettable th {padding:5px;position:static}
+  .tracking #offsettable tr {break-inside:avoid}
+}
+
+@media screen and (max-width:720px), screen and (pointer:coarse) {
+  .measurement a,.foam-tabs a,.switches button,.visual .icbtn,#pct,.controls .btn,
+  .controls input,.controls select {min-height:44px;display:inline-flex;align-items:center}
+  .visual .icbtn {width:44px}
+  .tracking #readout {padding:11px 14px;font-size:16px;gap:4px 14px}
+  .tracking #readout span:first-child {width:100%}
+  .tracking #readout b {margin:0}
+  .tracking #offsettable button {min-height:40px}
+  .foam-index {margin-top:10px}
+}
+@media screen and (max-width:720px) {
+  .tracking .vtools {width:auto;gap:6px}
+  .tracking .legend {gap:6px 12px}
+  .tracking .controls {display:grid;grid-template-columns:1.4fr 1fr;gap:12px 8px}
+  .tracking .controls :is(input,select,label) {width:100%;min-width:0;max-width:none}
+  .tracking .controls .btn {grid-column:1/-1}
+}
+@media screen and (max-height:500px) {
+  .wide .visual .bar {padding:2px 10px}
+  .wide .legend {display:none}
+  .wide.tracking #readout {max-height:26vh;overflow:auto;padding:6px 14px}
+  .wide.tracking #readout span:first-child {width:auto}
+}
+
+/* Only the moving line and its badge take over a drag on a touch screen. */
+#drawing .ruler-hit {pointer-events:all;touch-action:none;-webkit-touch-callout:none}
+#drawing line.ruler-hit {pointer-events:stroke}
+.tracking #pan #drawing .slide-x,.tracking #pan #drawing.slide-x {cursor:ew-resize}
+.tracking #pan #drawing .slide-y,.tracking #pan #drawing.slide-y {cursor:ns-resize}
+.ruler-control {
+  display:flex; align-items:center; gap:14px; padding:0 20px;
+  border-top:1px solid #e7edeb; font-size:15px; color:#743018;
+}
+.ruler-control label {font-weight:700;white-space:nowrap}
+#ruler {
+  accent-color:#963a1f; cursor:ew-resize; min-width:0; flex:1;
+  height:44px; margin:0; touch-action:pan-y;
+}
+#ruler-value {font-weight:700;min-width:4.8em;text-align:right}
+@media (max-width:660px) {
+  .ruler-control {padding:0 12px;gap:9px;font-size:14px}
+  #drawing line.ruler-hit {stroke-width:32}
+}
+@media (max-height:500px) {
+  .wide #ruler {height:34px}
+}
+@media print {.ruler-control {display:none}}
+
+/* Cut references never take the ruler's pointer or change the track marks. */
+.tongue-option,.tongue-option label,.tongue-key,.ruler-options {
+  display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+}
+.tongue-option label {font-weight:700;color:var(--ink);min-height:42px;cursor:pointer}
+#show-tongues {width:19px;height:19px;accent-color:var(--green);margin:0}
+.tongue-key {gap:7px;font-size:14px}
+.tongue-key::before {content:'';width:23px;border-top:3px solid #b4442c}
+.tongue-key.below::before {border-top-style:dashed}
+.hide-tongues :is(.tongue-lines,.tongue-key) {display:none}
+.ruler-options {
+  gap:8px; padding:2px 20px 10px; color:var(--sub);font-size:14px;
+}
+.ruler-options button {
+  min-height:36px; border:1px solid #bdcfca; border-radius:7px;
+  font-weight:700; color:var(--green); padding:5px 12px;
+}
+.ruler-options button:hover {background:#edf6f1}
+.ruler-options button[aria-pressed="true"] {color:white;background:var(--green);border-color:var(--green)}
+#from-corner {margin-left:auto}
+@media screen and (pointer:coarse) {
+  .ruler-options button {min-height:44px}
+}
+@media screen and (max-width:720px) {
+  .ruler-options {justify-content:center;gap:5px;padding:2px 6px 8px}
+  .ruler-options button {min-height:42px;flex:auto;padding:5px;font-size:14px}
+  #from-corner {width:100%;text-align:center}
+  .tongue-option {gap:0 10px}
+  .tongue-option label {gap:6px;font-size:14px}
+}
+@media screen and (max-width:380px) {
+  .ruler-options button {font-size:13px;padding:4px 3px}
+}
+@media screen and (max-height:500px) {
+  .wide .ruler-options {padding:0 10px 5px}
+  .wide .ruler-options button {min-height:32px}
+  .wide #from-corner {width:auto}
+}
+@media print {
+  .ruler-options,.tongue-option label {display:none}
+  .tracking .measure-bar:has(.tongue-key) {display:block;margin-bottom:5px}
+  .tracking .measure-bar :is(.measurement,.foam-tabs) {display:none}
+  .tracking .tongue-key {font-size:12px}
+}
+
+/* One sweep at a time keeps adjacent pivots legible on the shop floor. */
+.curves{padding:14px 19px;background:#f2f7fa;border-top:1px solid #d6e3e8;color:#133f52}
+.curve-top,.curve-top label,.curves .filelink{display:flex;align-items:center;gap:8px}
+.curve-top{flex-wrap:wrap;gap:8px 14px}
+.curve-top label{font-weight:700;white-space:nowrap}
+.curve-top select{max-width:100%;flex:1;min-width:175px;min-height:40px;border:1px solid #b7cbd6;border-radius:7px;background:white;padding:5px 8px;font:inherit;color:inherit}
+.curves .filelink{color:#075776;font-size:14px;font-weight:700}
+.curve-values{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:9px 12px;margin-top:12px}
+.curve-values div{display:block;border:0;padding:0;font-size:15px}
+.curve-values dt{max-width:none;color:#466676;font-size:13px}
+.curve-values dd{text-align:left;font-variant-numeric:tabular-nums}
+.curves p{margin:9px 0 0;line-height:1.4;font-size:14px}
+.curves p b{font-weight:700}
+.legend .dash{border-color:#075776}
+@media screen and (max-width:700px){
+ .curves{padding:12px}
+ .curve-top{justify-content:space-between}
+ .curve-top select{order:3;flex-basis:100%;min-height:44px}
+ .curve-values{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .curve-values div{font-size:14px}
+}
+@media print{
+ .curves{padding:5px 10px;break-inside:avoid}
+ .curve-top label,.curve-top select{font-size:12px;min-height:0;padding:0;border:0}
+ .curves .filelink{display:none}
+ .curve-values{margin-top:5px;gap:4px;grid-template-columns:repeat(4,1fr)}
+ .curve-values div,.curve-values dt,.curves p{font-size:11px}
+ .curves p{margin-top:5px}
+ .board:has(.curves) #pan{height:3.07in}
+ .figure:has(.curves) #pan{height:2.98in}
+}
+.wide .curves{max-height:36vh;overflow:auto}
+@media screen and (max-height:520px){
+ .wide .curves{padding:5px 12px}
+ .wide .curve-top label,.wide .curves p,.wide .curves .filelink{display:none}
+ .wide .curve-values{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:5px}
+ .wide .curve-top select{min-height:34px}
+}
