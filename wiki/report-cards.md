@@ -15,7 +15,7 @@ The status portal (www.hartrailroad.com/status/work/) and the admin pages show t
 
 ## The nightly run
 
-- The Mac runs `factory/agent/report_cards_nightly.py` at 04:37, one card at a time, from a crontab line ([rerail](projects/rerail.md)).
+- The Mac runs `factory/agent/report_cards_nightly.py` at 04:37, one card at a time, from a crontab line. The line itself is only in the Mac's crontab.
 - It scores `origin/main` in a temporary clone. The GitHub counts and the housekeeping state are read live.
 - One line per date goes to `~/.cache/hart/report-cards/nightly.jsonl`, outside git. The same crontab line then copies the file to a folder in the Mac's Documents, as a second copy.
 - A second run on one date replaces the cards it ran and keeps the others.

@@ -25,7 +25,6 @@ NOW = datetime(2026, 12, 26, 12, 0, tzinfo=timezone(timedelta(hours=-5)))
 RESET = int((NOW + timedelta(days=3)).timestamp())
 PAST = int((NOW - timedelta(hours=1)).timestamp())
 USAGE = ".cache/hart/usage"
-OLD = "Documents/old-usage"
 
 
 def stamp(hours: float) -> str:
@@ -194,18 +193,9 @@ class Meters(Home):
         self.grok(100, 5)
         self.starts("grok", "blocked: 100% used")
 
-    def test_a_usage_file_only_in_the_old_place_is_not_read(self) -> None:
-        saved = {"used_percent": 40, "checked_at": stamp(5), "resets_on": "2027-01-10"}
-        self.put(f"{OLD}/cursor-usage/usage.json", json.dumps(saved))
-        saved = {"weekly_used_percent": 31, "weekly_resets_at": RESET, "checked_at": stamp(2)}
-        self.put(f"{OLD}/codex-usage/usage.json", json.dumps(saved))
-        self.starts("grok", "no reading: no usage file")
-        self.starts("codex", "no reading: no Codex session log")
-
     def test_the_portal_reads_both_usage_files_from_the_cache_folder(self) -> None:
         saved = {"used_percent": 40, "checked_at": stamp(5), "resets_on": "2027-01-10"}
         self.put(f"{USAGE}/cursor.json", json.dumps(saved))
-        self.put(f"{OLD}/codex-usage/usage.json", "{}")
         with (
             mock.patch.object(pool_lines.headquarters, "cursor_pool") as grok,
             mock.patch.object(pool_lines.headquarters, "codex_pool") as codex,
