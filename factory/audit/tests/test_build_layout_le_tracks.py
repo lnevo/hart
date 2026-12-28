@@ -124,7 +124,7 @@ class LoopAndCrossover(unittest.TestCase):
 
     def test_a_bad_numbering_file_stops_with_its_line(self) -> None:
         # a live block by its id (naming-layers step 5), named by the name store; a retired one by its old name
-        head = "id,numbered_as,append_order,retired,notes\n"
+        head = "id,numbered_as,append_order,retired,number,notes\n"
         names = {("2", "block:a"): "A", ("3", "block:b"): "B"}
         cases = {
             "block:a,,,,\n": "line 2 (A): give exactly one of numbered_as, append_order",

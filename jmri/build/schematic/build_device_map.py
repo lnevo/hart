@@ -192,12 +192,14 @@ from device_map_inputs import (  # noqa: E402,F401  the readers; re-exported: ca
     staging_nodes,
     wiring_rows,
 )
+from device_map_staging_beans import check_numbers_kept  # noqa: E402
 from device_map_staging import (  # noqa: E402,F401  staging's rows; re-exported: callers read them from this module
     BEAN_NAME,
     FIELD_LAYERS,
     PART_BLOCK_FIRST,
     STAGING_SHEET,
     WIRED_LAYERS,
+    StagingSources,
     alias_note,
     field_row,
     helix_ends,
@@ -573,7 +575,9 @@ def master_outputs(
     held = [] if held is None else held
     bands, joined, runs, _corners = drawing
     f = files or device_files()
-    staging, drawn = staging_rows(bands, joined, runs, f)
+    names = staging_part_names(f)
+    staging, drawn = staging_rows(bands, joined, runs, f, StagingSources(part_names=names))
+    check_numbers_kept(staging, names)
     wired = staging_wired_rows(f)
     check_switch_ids(staging + wired)
     main, made = owned_rows(out.rows, out.parts, f)

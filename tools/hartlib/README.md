@@ -249,7 +249,9 @@ parts).
 
 ### `hartlib.layout.block_numbering`
 
-The main and upper blocks' JMRI numbers (naming-layers step 8, builder merge step 2). `read(path, names)`:
+The blocks' JMRI numbers: the main and upper blocks' (naming-layers step 8, builder merge step 2) and the lower level's
+part blocks'. A lower level part's row gives its id and, in `number`, the n of `IB:AUTO:<nnnn>` and `ILB<n>`;
+`staging_numbers()` reads those rows as `{device ID: n}`. The rest is main and upper only. `read(path, names)`:
 `block_numbering.csv`, its ids named by `names` (default `devices.user_names()`), a `Numbering` of `numbered_as`,
 `appended` and `retired` by block name, `NumberingError` (a `ValueError`) naming the file and line. `order(blocks,
 numbering, require_listed)`: OS blocks first, then by the number at the end of the name (`block_sort`), a block in

@@ -60,8 +60,7 @@ def allocated_names(
 ) -> dict[str, Mapping[str, str]]:
     """{user name: generated row} of the `layer` rows of `levels` (and `roles`) as the builders last wrote them: the
     one read-back a builder makes of its own output (ADR-029 amendment), for the names it numbered itself (a virtual
-    mast's ordinal, a part's block and layout block numbers), so a rebuild gives every one the number it had. Never
-    an owner's cell: those are field_index's."""
+    mast's ordinal), so a rebuild gives every one the number it had. Never an owner's cell: those are field_index's."""
     levels, roles = frozenset(levels), None if roles is None else frozenset(roles)
     return {
         r["user_name"]: r

@@ -60,6 +60,27 @@ class Rule(unittest.TestCase):
             bn.bean_names(BLOCKS, numbering(",,,Track 105-109,\n"))
         with self.assertRaisesRegex(bn.NumberingError, "no longer have"):
             bn.bean_names(["OS Switch 105"], numbering("block:107B-107C#2,,1,,\n"))
+        for rows, why in (
+            ("block:9A-11C,Track 9,,,56,\n", "line 2: a row with a number is a level 1 block's"),
+            ("block:9A-11C,,1,,56,\n", "line 2: a row with a number is a level 1 block's"),
+            (",,,Track 9,56,\n", "line 2: a row with a number is a level 1 block's"),
+            (",,,,56,\n", "line 2: a row with a number is a level 1 block's"),
+            ("block:9A-11C,,,,x,\n", "number 'x' is not a whole number from 1 up"),
+            ("block:9A-11C,,,,0,\n", "number '0' is not a whole number from 1 up"),
+            ("block:9A-11C,,,,56,\nblock:9A-11C,,,,57,\n", "line 3: block block:9A-11C is listed twice"),
+            ("block:9A-11C,,,,56,\nblock:11A-13B,,,,056,\n", "line 3 .*: number 56 is another block's"),
+            ("block:107B-107C#1,,,,56,\n", "block:107B-107C#1: a main or upper block gives no number"),
+        ):
+            with self.subTest(rows=rows), self.assertRaisesRegex(bn.NumberingError, why):
+                numbering(rows)
+
+    def test_a_level_1_row_gives_its_number_and_leaves_the_main_and_upper_numbering(self):
+        main = "block:107B-107C#1,Track 107 Loop,,,,\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / bn.PATH.name
+            path.write_text(HEADER + main + "block:9A-11C,,,,56,\n", encoding="utf-8")
+            self.assertEqual(bn.staging_numbers(path), {"block:9A-11C": 56})
+            self.assertEqual(bn.read(path, NAMES), numbering(main))
 
     def test_a_message_names_the_file_read(self):
         with tempfile.TemporaryDirectory() as tmp:

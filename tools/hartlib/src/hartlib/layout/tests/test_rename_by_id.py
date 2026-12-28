@@ -405,7 +405,7 @@ class OtherKeys(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "block_numbering.csv"
             path.write_text(
-                "id,numbered_as,append_order,retired,notes\n"
+                "id,numbered_as,append_order,retired,number,notes\n"
                 "block:107B-107C#1,Track 107 Loop,,,\nblock:107B-107C#2,,1,,\n,,,Track 131-H1,\n",
                 encoding="utf-8",
             )
@@ -415,7 +415,7 @@ class OtherKeys(unittest.TestCase):
                 (dict(got.numbered_as), got.appended, got.retired),
                 ({"Track Loop A": "Track 107 Loop"}, ("Track Loop B",), ("Track 131-H1",)),
             )
-            path.write_text("id,numbered_as,append_order,retired,notes\nblock:9X-9Y,,1,,\n", encoding="utf-8")
+            path.write_text("id,numbered_as,append_order,retired,number,notes\nblock:9X-9Y,,1,,\n", encoding="utf-8")
             with self.assertRaisesRegex(le_tables.BuildError, "no main or upper device"):
                 le_tables.load_numbering(path, names)
 
