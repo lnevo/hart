@@ -44,17 +44,20 @@ Owner, 2026-12-27 unless dated.
 | L0 | This page and ADR-046 (Proposed) | Merged | #3418 |
 | P | Read-only plan of the lower level unification | Done (no PR) | |
 | S3 | Rename the shared code: `strand_keys.py`, `strand_records.py`, the writer name and row type in `device_map_rows.py` | Merged | #3419 |
-| S2 | The lower level's part block numbers come from `block_numbering.csv`, not from the builder's last output | Running | |
-| S4 | Switch rows through the general path; delete `device_map_staging_switches.py` | Not started | |
-| S5 | Block, part, occupancy and spare rows through the general path; delete `device_map_staging.py` and `device_map_staging_beans.py` | Not started | |
+| S2 | The lower level's part block numbers come from `block_numbering.csv`, not from the builder's last output | Merged | #3420 |
+| S4a | The general switch rows can take the lower level's as-built wiring; no output changes | Running | |
+| S4b | The build uses that path for the lower level's switch rows; delete `device_map_staging_switches.py` | Not started | |
+| S5 | Block, part, occupancy and spare rows through the general path; delete `device_map_staging.py` and `device_map_staging_beans.py`. Settle the block with no number row (below) | Not started | |
 | S6 | Masts and heads through the general path | Not started | |
 | S7 | The Layout Editor, CATS and signal readers; delete `staging_device_map.py`, `staging_mast_rows.py` and `staging_records.py` | Not started | |
 | S8 | Station sets for any level (can run beside the others) | Not started | |
 | S9 | Labels renamed from staging to lower level | Later | |
 | R1 onward | Rebuild from the 5.6E `.any`: sheet, Layout Editor panels, CATS desks, names on panels | Not started (waits for the frozen file) | |
-| Debt | Move the `.any` reader into the schematic-maps plugin (model-railroad-skills#94 item 15). A plugin setting for a switch's row (model-railroad-skills#97) is drafted as model-railroad-skills#98, to be tried on the 5.6E sheet | Not started | |
+| Debt | Move the `.any` reader into the schematic-maps plugin (model-railroad-skills#94 item 15). A plugin setting for a switch's row (model-railroad-skills#97) is drafted as model-railroad-skills#98: tried on the 5.6E sheet, a review found faults, a second round is with the cloud crew. The other means the sheet needs to state and override its look are asked for in model-railroad-skills#99 | Running | |
 
 The S lanes run one at a time, in the order shown. Each lane is proven by what exists: the generated files come out byte-identical after a regenerate, the current tests pass and the approval fingerprints do not move. A lane that cannot show that stops and reports.
+
+Left for S5 (lead's call after the advisor's check on #3420, for the owner's review): a lower level block that is no part and has no bean names from the owner still takes the next free number without a row in `block_numbering.csv`. No such block exists today, and two builds of the same data agree. If a field row is removed or loses both names, that block's number can move when other names change.
 
 ## What the rebuild has to change
 
@@ -68,4 +71,4 @@ These are later lane work, found in the repo on 2026-12-28.
 
 - Decided: the source, the names, one build path, the frozen lower level wiring and the definition of done. The table above has each.
 - Waits on the owner: freezing the plan file, which sets ADR-046's open item. Approving the panels and desks when they are rebuilt.
-- Next: S2, then S4 to S8 in order. None of them needs the new file.
+- Next: S4a, S4b, then S5 to S8 in order. None of them needs the new file.
