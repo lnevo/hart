@@ -66,8 +66,8 @@ function icon(name,size=18){return '<svg class="icon" aria-hidden="true" width="
 const esc=x=>String(x).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 const frac=['','⅛','¼','⅜','½','⅝','¾','⅞'];
 const unitsKey='hart-cuts-inches';
-let fractions=false;
-try{fractions=localStorage.getItem(unitsKey)==='frac'}catch{}
+let fractions=true;
+try{fractions=localStorage.getItem(unitsKey)!=='in'}catch{}
 // Round only the readout. Never feed a tape mark back into the geometry.
 function inch(value){
  if(!fractions)return +value.toFixed(3)+'″';
@@ -738,6 +738,8 @@ function tongueArt(set,u,transform){
 }
 
 const linesOf=set=>set.flatMap(n=>(paths[n]||[]).map(line=>({...line,n})));
+// Keep the helix visible without giving it ruler marks, offsets or snap targets.
+const measuredLines=set=>linesOf(set).filter(line=>!line.reference);
 const toesOf=set=>set.flatMap(n=>(toes[n]||[]).map(t=>({...t,n}))).sort((a,b)=>a.name.localeCompare(b.name));
 const category=line=>line.type==='covered'?'Covered':line.grade?'T1 climb':'Track';
 const inks={'Track':'#075ea1','T1 climb':'#a94b05','Covered':'#79418c'};
@@ -792,14 +794,14 @@ function trackPage(id){
   return header+`<div class="card">${view(id)}<div class="note">${msg}</div></div><div class="links">${jump}</div>`
  }
  const instructions=[
-  `Use the marked corner of ${origin(id)}. Drag the red line or its number to see every crossing. Tap a track for a single point.`,
+  `Use the marked corner of ${origin(id)}. Drag the red line or its number to see the crossings. Tap a track for a single point.`,
   parent[id]?`${title(id)} is shown on the whole ${title(n)} blank.`:'',
   set.includes('B2')?'Mark B2 on the back before flipping it left to right.':'',
   set.includes('B1')?'B1 is an approximate outline only.':'',
   set.includes('S2')?'The gold tab carries about '+inch(4.358)+' of track over W2.':set.includes('FW2')?'Gold marks the shallow pocket for S2.':set.includes('W2')?'Gold shows the S2 tab above the W2 tongue.':'',
   lines.some(p=>p.grade)?'Orange shows the T1 climb.':'',
   set.some(k=>foam.lift[k])?'J and K mark the foam cuts over the plywood tongue.':'',
-  lines.some(p=>p.type==='covered')?'Dashed lines show hidden track for reference.':'',
+  lines.some(p=>p.reference==='helix')?'The dashed helix top turn is for reference only. The ruler skips it.':'',
   !board&&parts[n].turn.startsWith('Turn')?parts[n].turn+' after marking.':''
  ].filter(Boolean).join(' ');
  const buttons=switches.map((t,i)=>`<button data-toe="${i}">${t.name}</button>`).join('');
@@ -817,7 +819,7 @@ function trackPage(id){
 const reflect=(value,length,flip)=>flip?length-value:value;
 function trackGroups(set,p,axis,flips){
  const groups=new Map();
- for(const line of linesOf(set)){
+ for(const line of measuredLines(set)){
   const kind=category(line),name=title(line.n)+(kind==='Track'?'':' · '+kind);
   if(!groups.has(name))groups.set(name,{name,kind,sections:[]});
   const pts=line.points.map(([x,y])=>{
@@ -1034,7 +1036,7 @@ function showTrack(go){
  report.anchor=axis?[cross,fix]:[fix,cross];
  art+=measureLabels(axis,fix,hits,p,u);
  for(const hit of hits)art+=dot(...(axis?[hit.at,fix]:[fix,hit.at]),.53*u,hit.color,'#fff',.18*u);
- displayTrack(art,start+(marks||'<span>No track at this mark.</span>'),go)
+ displayTrack(art,start+(marks||'<span>No track to measure here.</span>'),go)
 }
 function pinTrack(point,go=false){
  const {x,y,name}=point,{p,n,axis}=report;
@@ -1063,7 +1065,7 @@ function snapTrack(e){
  };
  for(const t of toesOf(set))consider(t.x,t.y,title(t.n)+' · '+t.name);
  if(!hit||best*matrix.a>5){
-  for(const line of linesOf(set)){
+  for(const line of measuredLines(set)){
    const a=line.points;
    for(let i=1;i<a.length;i++){
     const [x,y]=a[i-1],dx=a[i][0]-x,dy=a[i][1]-y;
