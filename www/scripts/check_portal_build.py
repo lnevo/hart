@@ -350,7 +350,8 @@ THEME_SCRIPT = re.compile(
 )
 # why: agents/ and option/ are temporary hand-made private mockups, owner will remove them
 THEME_EXEMPT = {"google542f49f1175c633f.html", "agents/index.html", "option/index.html"}
-# why: cuts/ is a hand-made private tool the crew fills by pull request; any page in it keeps its own look
+# why: cuts/ is a hand-made tool the crew fills by pull request: unlisted but open to anyone with the URL; its pages
+# keep their own look. It has no provenance rule on purpose: a page there without noindex stops the build
 THEME_EXEMPT_DIRS = ("cuts/",)
 
 
