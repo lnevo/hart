@@ -153,9 +153,6 @@ run_id="$(date +%Y%m%d-%H%M%S)-$$"
 # Concurrent runs allowed on the Windows box (WIN_RUN_SLOTS, default 2); each gets nproc/slots check.sh jobs.
 slots="${WIN_RUN_SLOTS:-2}"
 [[ "$slots" =~ ^[1-9][0-9]*$ ]] || { echo "win_run.sh: WIN_RUN_SLOTS must be a whole number above 0, got $slots" >&2; exit 2; }
-# Seconds a run waits between looks at the slots on Windows (WIN_RUN_SLOT_POLL, default 10); no whole number above 0 gives 10.
-slot_poll="${WIN_RUN_SLOT_POLL:-10}"
-[[ "$slot_poll" =~ ^[1-9][0-9]*$ ]] || slot_poll=10
 # The newest remote-run logs kept on the Mac (the log block, below).
 keep_logs="${WIN_RUN_KEEP_LOGS:-20}"
 [[ "$keep_logs" =~ ^[1-9][0-9]*$ ]] || { echo "win_run.sh: WIN_RUN_KEEP_LOGS must be a whole number above 0, got $keep_logs" >&2; exit 2; }
@@ -282,7 +279,7 @@ while [[ -z "\$got" ]]; do
   done
   if [[ -z "\$got" ]]; then
     if [[ \$waited -eq 0 ]]; then echo "win_run.sh: $slots runs already going on Windows; waiting for a free slot" >&2; fi
-    waited=\$(( waited + $slot_poll )); sleep $slot_poll
+    waited=\$(( waited + 10 )); sleep 10
   fi
 done
 # the Mac's wait_row reads this line from the run's log

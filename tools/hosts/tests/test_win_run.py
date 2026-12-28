@@ -92,9 +92,8 @@ class WinRunSlots(unittest.TestCase):
         self.held: dict[int, subprocess.Popen] = {}
         self.render()
 
-    def render(self, **env: str) -> None:
-        base = {k: v for k, v in os.environ.items() if k != "WIN_RUN_SLOT_POLL"}
-        env = dict(base, WIN_RUN_SLOTS="2", HART_WIN_SSH="nobody@example.invalid", **env)
+    def render(self) -> None:
+        env = dict(os.environ, WIN_RUN_SLOTS="2", HART_WIN_SSH="nobody@example.invalid")
         script = subprocess.run(
             ["bash", str(WIN_RUN), "--print-script", "--", "true"],
             cwd=ROOT,
@@ -184,32 +183,6 @@ class WinRunSlots(unittest.TestCase):
         self.assertEqual(0, done.returncode, done.stderr)
         self.assertIn("win_run.sh: waited 10 s for a Windows slot", done.stderr)
         self.assertNotIn("waited", self.run_block(10).stderr, "a run that did not wait says nothing")
-
-    def test_the_slot_poll_is_10_s_unless_the_environment_gives_a_whole_number_above_0(self) -> None:
-        for value, want in (
-            (None, "10"),
-            ("3", "3"),
-            ("120", "120"),
-            ("", "10"),
-            ("0", "10"),
-            ("abc", "10"),
-            ("-5", "10"),
-            ("2.5", "10"),
-            ("07", "10"),
-            (" 5", "10"),
-            ("5 ", "10"),
-            ("1e3", "10"),
-        ):
-            with self.subTest(value=value):
-                self.render(**({} if value is None else {"WIN_RUN_SLOT_POLL": value}))
-                self.hold(0), self.hold(1)
-                self.wait_held(0), self.wait_held(1)
-                seen = self.stand_in_sleep(frees=(0, 1))
-                seen.unlink(missing_ok=True)
-                done = self.run_block(30)
-                self.assertEqual(0, done.returncode, done.stderr)
-                self.assertEqual([want], seen.read_text().split(), "one sleep, never 0")
-                self.assertIn(f"win_run.sh: waited {want} s for a Windows slot", done.stderr)
 
 
 class WinRunWaitRow(unittest.TestCase):
