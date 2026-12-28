@@ -3,9 +3,11 @@ command. A stand-in ssh on PATH records any call, so a refusal that still connec
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -75,6 +77,12 @@ class WinRunRefuses(unittest.TestCase):
 FLOCK = shutil.which("flock")
 
 
+def kill_group(p: subprocess.Popen) -> None:
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        os.killpg(p.pid, signal.SIGKILL)
+    p.wait()
+
+
 @unittest.skipUnless(FLOCK, "flock is a Linux tool (CI and the Windows box have it)")
 class WinRunSlots(unittest.TestCase):
     """The block that runs on Windows before the command: at most WIN_RUN_SLOTS runs at once, each with
@@ -87,6 +95,7 @@ class WinRunSlots(unittest.TestCase):
         self.bin.mkdir()
         (self.bin / "nproc").write_text("#!/bin/sh\necho 8\n")
         (self.bin / "nproc").chmod(0o755)
+        self.held: dict[int, subprocess.Popen] = {}
         env = dict(os.environ, WIN_RUN_SLOTS="2", HART_WIN_SSH="nobody@example.invalid")
         script = subprocess.run(
             ["bash", str(WIN_RUN), "--print-script", "--", "true"],
@@ -103,6 +112,19 @@ class WinRunSlots(unittest.TestCase):
             f'set -euo pipefail\nmain="{self.tmp}/main"\n#{block}\necho "jobs=$CHECK_MAX_JOBS slot=$got"\n'
         )
 
+    def stand_in_sleep(self, frees: tuple[int, ...] = ()) -> Path:
+        # why: no real wait; it writes the seconds asked to the returned file, frees the slots held (it returns once
+        # they are free) or, with none to free, ends the block that sleeps (a wait that reached its sleep)
+        seen = self.tmp / "slept"
+        lines = [f'echo "$1" >>"{seen}"'] + ([] if frees else ["kill -TERM $PPID"])
+        for slot in frees:
+            lock = self.tmp / f"main/.git/win_run.slot{slot}"
+            lines += [f"kill -9 -{self.held[slot].pid}", f'"{FLOCK}" -w 10 "{lock}" true']
+        sleep = self.bin / "sleep"
+        sleep.write_text("#!/bin/sh\n" + "\n".join(lines) + "\n")
+        sleep.chmod(0o755)
+        return seen
+
     def run_block(self, timeout: float) -> subprocess.CompletedProcess:
         env = dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}")
         try:
@@ -116,9 +138,19 @@ class WinRunSlots(unittest.TestCase):
             )
 
     def hold(self, slot: int) -> subprocess.Popen:
-        p = subprocess.Popen([FLOCK, str(self.tmp / f"main/.git/win_run.slot{slot}"), "sleep", "30"])
-        self.addCleanup(p.kill)
+        p = subprocess.Popen(
+            [FLOCK, str(self.tmp / f"main/.git/win_run.slot{slot}"), "sleep", "30"], start_new_session=True
+        )
+        self.addCleanup(kill_group, p)
+        self.held[slot] = p
         return p
+
+    def wait_held(self, slot: int) -> None:
+        lock = self.tmp / f"main/.git/win_run.slot{slot}"
+        deadline = time.monotonic() + 10
+        while subprocess.run([str(FLOCK), "-n", str(lock), "true"]).returncode == 0:
+            self.assertLess(time.monotonic(), deadline, f"slot {slot} was never taken")
+            time.sleep(0.01)
 
     def test_a_free_slot_gives_half_the_cpus(self) -> None:
         done = self.run_block(10)
@@ -127,22 +159,23 @@ class WinRunSlots(unittest.TestCase):
 
     def test_the_second_slot_is_used_when_the_first_is_held(self) -> None:
         self.hold(0)
-        time.sleep(0.5)
+        self.wait_held(0)
         done = self.run_block(10)
         self.assertIn("slot=1", done.stdout)
 
     def test_a_third_run_waits(self) -> None:
         self.hold(0), self.hold(1)
-        time.sleep(0.5)
-        done = self.run_block(3)
-        self.assertEqual(-1, done.returncode)
+        self.wait_held(0), self.wait_held(1)
+        seen = self.stand_in_sleep()
+        done = self.run_block(30)
+        self.assertEqual(-signal.SIGTERM, done.returncode, "the block ended only when it reached its sleep")
+        self.assertEqual(["10"], seen.read_text().split())
         self.assertIn("waiting for a free slot", done.stderr)
 
     def test_a_run_that_waited_says_how_long_for_the_macs_wait_row(self) -> None:
-        for slot in (0, 1):
-            p = subprocess.Popen([str(FLOCK), str(self.tmp / f"main/.git/win_run.slot{slot}"), "sleep", "2"])
-            self.addCleanup(p.kill)
-        time.sleep(0.5)
+        self.hold(0), self.hold(1)
+        self.wait_held(0), self.wait_held(1)
+        self.stand_in_sleep(frees=(0, 1))
         done = self.run_block(30)
         self.assertEqual(0, done.returncode, done.stderr)
         self.assertIn("win_run.sh: waited 10 s for a Windows slot", done.stderr)
@@ -540,13 +573,16 @@ class WinRunMacLock(unittest.TestCase):
         )
 
     def start(self, **env: str) -> subprocess.Popen:
-        return subprocess.Popen(
+        p = subprocess.Popen(
             ["/bin/bash", str(self.block)],
             env={**self.env, **env},
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
+            start_new_session=True,
         )
+        self.addCleanup(kill_group, p)
+        return p
 
     def hold(self, n: int, pid: int, since: int) -> None:
         self.slot(n).mkdir()
@@ -556,6 +592,24 @@ class WinRunMacLock(unittest.TestCase):
         proc = subprocess.Popen(["true"])
         proc.wait()
         return proc.pid
+
+    def stand_in(self, name: str, body: str) -> str:
+        # why: a PATH for the block with one command of ours first, so a wait is read, not slept through
+        folder = self.tmp / "bin"
+        folder.mkdir(exist_ok=True)
+        (folder / name).write_text(f"#!/bin/sh\n{body}\n")
+        (folder / name).chmod(0o755)
+        return f"{folder}:{os.environ['PATH']}"
+
+    def stop_at_sleep(self) -> tuple[str, Path]:
+        seen = self.tmp / "slept"
+        return self.stand_in("sleep", f'echo "$1" >>"{seen}"\n[ "$(wc -l <"{seen}")" -lt 2 ] || kill -TERM $PPID'), seen
+
+    def wait_for(self, path: Path) -> None:
+        deadline = time.monotonic() + 10
+        while not path.exists():
+            self.assertLess(time.monotonic(), deadline, f"{path} never appeared")
+            time.sleep(0.01)
 
     def test_a_free_slot_is_taken_and_released_on_exit(self) -> None:
         for rc in ("0", "1"):
@@ -567,9 +621,13 @@ class WinRunMacLock(unittest.TestCase):
                 self.assertFalse(self.slot(1).exists())
 
     def test_two_runs_hold_the_two_slots_at_once(self) -> None:
-        first = self.start(END_SLEEP="2")
-        time.sleep(0.5)
-        second = self.start(END_SLEEP="2")
+        release = self.tmp / "release"
+        path = self.stand_in("sleep", f'until [ -e "{release}" ]; do /bin/sleep 0.01; done')
+        first = self.start(END_SLEEP="1", PATH=path)
+        self.wait_for(self.slot(1) / "owner")
+        second = self.start(END_SLEEP="1", PATH=path)
+        self.wait_for(self.slot(2) / "owner")
+        release.touch()
         outs = [p.communicate(timeout=20) for p in (first, second)]
         self.assertEqual([0, 0], [first.returncode, second.returncode], outs)
         taken = sorted(out.split()[1] for out, _ in outs)
@@ -580,10 +638,11 @@ class WinRunMacLock(unittest.TestCase):
     def test_a_third_run_waits_with_a_line(self) -> None:
         for n in (1, 2):
             self.hold(n, os.getpid(), int(time.time()) - 4000)
-        proc = self.start()
-        time.sleep(1.5)
-        proc.terminate()
-        out, err = proc.communicate(timeout=10)
+        path, seen = self.stop_at_sleep()
+        done = self.bash(PATH=path)
+        self.assertEqual(-signal.SIGTERM, done.returncode, "the block ended only at its second sleep")
+        self.assertEqual(["1", "1"], seen.read_text().split())
+        out, err = done.stdout, done.stderr
         self.assertNotIn("TAKEN", out)
         self.assertIn("all 2 remote slots", err)
         self.assertTrue(
@@ -592,14 +651,10 @@ class WinRunMacLock(unittest.TestCase):
 
     def test_one_slot_waits_when_win_run_slots_is_1(self) -> None:
         self.hold(1, os.getpid(), int(time.time()))
-        with self.assertRaises(subprocess.TimeoutExpired):
-            subprocess.run(
-                ["/bin/bash", str(self.block)],
-                env={**self.env, "WIN_RUN_SLOTS": "1"},
-                capture_output=True,
-                text=True,
-                timeout=2,
-            )
+        path, seen = self.stop_at_sleep()
+        done = self.bash(WIN_RUN_SLOTS="1", PATH=path)
+        self.assertEqual(-signal.SIGTERM, done.returncode, "the block ended only at its second sleep")
+        self.assertEqual(["1", "1"], seen.read_text().split())
         self.assertFalse(self.slot(2).exists())
 
     def test_a_stale_slot_is_reclaimed(self) -> None:
@@ -632,8 +687,10 @@ class WinRunMacLock(unittest.TestCase):
     def test_a_new_slot_with_no_owner_file_yet_is_waited_for(self) -> None:  # mkdir done, owner not yet written
         self.hold(1, os.getpid(), int(time.time()))
         self.slot(2).mkdir()
-        with self.assertRaises(subprocess.TimeoutExpired):
-            subprocess.run(["/bin/bash", str(self.block)], env=self.env, capture_output=True, text=True, timeout=2)
+        path, seen = self.stop_at_sleep()
+        done = self.bash(PATH=path)
+        self.assertEqual(-signal.SIGTERM, done.returncode, "the block ended only at its second sleep")
+        self.assertEqual(["1", "1"], seen.read_text().split())
         self.assertTrue(self.slot(2).is_dir())
 
     def test_a_stale_slot_another_waiter_has_just_claimed_is_left_alone(self) -> None:
@@ -641,22 +698,17 @@ class WinRunMacLock(unittest.TestCase):
         self.hold(1, os.getpid(), int(time.time()))
         self.hold(2, self.dead_pid(), int(time.time()) - 3000)
         fresh = f"{os.getpid()} {int(time.time())} fresh/claim"
-        shim = self.tmp / "bin"
-        shim.mkdir()
         real_cat = shutil.which("cat")
-        (shim / "cat").write_text(
-            f'#!/bin/sh\n"{real_cat}" "$@"\n[ "$1" != "{self.slot(2)}/owner" ] || [ -f "{self.tmp}/swapped" ] || '
-            f'{{ printf "%s\\n" "{fresh}" > "{self.slot(2)}/owner"; : > "{self.tmp}/swapped"; }}\n'
+        self.stand_in(
+            "cat",
+            f'"{real_cat}" "$@"\n[ "$1" != "{self.slot(2)}/owner" ] || [ -f "{self.tmp}/swapped" ] || '
+            f'{{ printf "%s\\n" "{fresh}" > "{self.slot(2)}/owner"; : > "{self.tmp}/swapped"; }}',
         )
-        (shim / "cat").chmod(0o755)
-        with self.assertRaises(subprocess.TimeoutExpired):
-            subprocess.run(
-                ["/bin/bash", str(self.block)],
-                env={**self.env, "PATH": f"{shim}:{os.environ['PATH']}"},
-                capture_output=True,
-                text=True,
-                timeout=2,
-            )
+        path, seen = self.stop_at_sleep()
+        done = self.bash(PATH=path)
+        self.assertEqual(-signal.SIGTERM, done.returncode, "the block ended only at its second sleep")
+        self.assertEqual(["1", "1"], seen.read_text().split())
+        self.assertTrue(self.slot(2).is_dir())
         self.assertEqual(fresh, (self.slot(2) / "owner").read_text().strip())
 
 
