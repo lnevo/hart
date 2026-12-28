@@ -418,8 +418,10 @@ class ByPiece(unittest.TestCase):
             },
         )
 
+    RELABEL = {"op": "relabel", "places": [{"cm": [0, 0], "z": 0, "label": "131A"}]}
+
     def test_a_helix_track_on_another_level_takes_its_staging_blocks_name(self) -> None:
-        sec = {"level": 2, "helix": {"131A": "block:39B-helix"}}
+        sec = {"level": 2, "edits": [self.RELABEL], "helix": {"131A": "block:39B-helix"}}
         self.assertEqual(
             T.piece_names(sec, ["131AA-helix", "131BB-helix", "101B-103A"], owner=self.OWNER),
             {"131AA-helix": "Helix Outer"},
@@ -446,7 +448,7 @@ class ByPiece(unittest.TestCase):
         )
 
     def test_two_tracks_up_the_helix_from_one_switch_stop(self) -> None:
-        sec = {"level": 2, "helix": {"131A": "block:39B-helix"}}
+        sec = {"level": 2, "edits": [self.RELABEL], "helix": {"131A": "block:39B-helix"}}
         with self.assertRaisesRegex(T.TrackNameError, "helix track from switch 131A: 2 drawn tracks"):
             T.piece_names(sec, ["131AA-helix", "131AB-helix"], owner=self.OWNER)
 

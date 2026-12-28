@@ -11,9 +11,9 @@ between its points end and the leg the route uses) and the flex track between tu
 pinned turnout sits at the centre of its route through it, in mm from Switch 5's points, rounded to the mm.
 
 A plan turnout's switch number comes from the staging relabel edit of plan_overrides.json, by its position in the
-committed plan graph, whose T numbers (a part's place in the file) are the plan file's. The walk stops with PlanRouteError when a turnout is not the switch ROUTE_STEPS expects,
-when a leg it names is the one the route came in on, when the route reaches a track end, or when it does not close
-at Switch 5's points.
+committed plan graph, whose T numbers (a part's place in the file) are the plan file's. The walk stops with
+PlanRouteError when a turnout is not the switch ROUTE_STEPS expects, when a leg it names is the one the route came
+in on, when the route reaches a track end, or when it does not close at Switch 5's points.
 
 The plan file is the owner's and never committed: PLAN (plan_lengths.PLAN; ANYRAIL_PLAN overrides it).
 """

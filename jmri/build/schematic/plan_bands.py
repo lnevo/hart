@@ -76,11 +76,13 @@ def helix_tags(bands: Bands, overrides: Overrides) -> dict[int, str]:
     levels: dict[str, int] = band_levels(overrides)
     out: dict[int, str] = {}
     for i, label in enumerate(overrides.get("helix", {})):
-        for title, band, _ in bands:
-            if any(d.get("label", "").rstrip("*") == label for d in band["nodes"].values()):
-                lv = band_level(title, levels)
-                if lv is not None:  # a band with no level (none today) draws no helix track
-                    out[lv] = f"H{i + 1}"
+        titles = [t for t, b, _ in bands if any(d.get("label", "").rstrip("*") == label for d in b["nodes"].values())]
+        if not titles:
+            raise MapError(f"the plan overrides' helix {label} is no switch of a band")
+        for title in titles:
+            lv = band_level(title, levels)
+            if lv is not None:  # a band with no level (none today) draws no helix track
+                out[lv] = f"H{i + 1}"
     return out
 
 

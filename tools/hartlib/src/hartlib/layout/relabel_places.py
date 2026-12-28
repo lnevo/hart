@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import math
+from collections import Counter
 from collections.abc import Mapping
 from typing import Any
 
 from ..core.errors import HartlibError
 
-# The edit and the plan graph's nodes are JSON read as is: Any is their values' type (json.loads).
 PX_PER_CM = 12 / 2.54  # the plan graph's xy: 12 px per inch of plan
 PLACE_CM, PLACE_Z_CM = 2.0, 0.5  # the plugin's own reach (schematic.edits PLACE_CM, HEIGHT_CM)
 
@@ -55,19 +55,25 @@ def _at_place(place: Any, nodes: Mapping[str, Any]) -> str:
 def relabel_map(section: Mapping[str, Any], nodes: Mapping[str, Any]) -> dict[str, str]:
     """{plan label, or the node id of a switch with none: drawing label} of a plan override section's `relabel` edits,
     later edits over earlier ones. `nodes`: the plan graph's, in which each edit's `places` are looked up.
-    TrackNameError on an edit without places, or a place that is not one switch of its own."""
-    out: dict[str, str] = {}
+    TrackNameError: an edit with no places, a place not one switch, a half with no alias."""
+    placed: dict[str, dict[str, Any]] = {}
     for e in section.get("edits", ()):
         if e.get("op") != "relabel":
             continue
         places = e.get("places")
         if not isinstance(places, list) or not places or {"map", "within", "px_per_cm"} & set(e):
             raise TrackNameError("a relabel edit needs `places`, one per switch, and no map, within or px_per_cm")
-        found: dict[str, str] = {}
+        found: dict[str, dict[str, Any]] = {}
         for p in places:
             old = _at_place(p, nodes)
             if old in found:
-                raise TrackNameError(f"relabel to {found[old]} and to {p['label']}: both places are plan switch {old}")
-            found[old] = p["label"]
-        out.update(found)
-    return out
+                raise TrackNameError(
+                    f"relabel to {found[old]['label']} and to {p['label']}: both places are plan switch {old}"
+                )
+            found[old] = p
+        placed.update(found)
+    shared = Counter(p["label"] for p in placed.values())
+    bare = sorted({p["label"] for p in placed.values() if shared[p["label"]] > 1 and not p.get("alias")})
+    if bare:
+        raise TrackNameError(f"relabel to {', '.join(bare)}: places share the number, and each needs an `alias`")
+    return {old: p["label"] for old, p in placed.items()}

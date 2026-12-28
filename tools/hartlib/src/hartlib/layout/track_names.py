@@ -176,7 +176,7 @@ def section_levels(section: Mapping[str, Any]) -> set[str]:
 
 
 def _helix_ends(
-    graph: Mapping[str, Any], section: Mapping[str, Any], by_label: Mapping[str, list[str]]
+    sheet: str, graph: Mapping[str, Any], section: Mapping[str, Any], by_label: Mapping[str, list[str]]
 ) -> set[str | None]:
     nodes = graph["nodes"]
     helix_ends: set[str | None] = set()
@@ -188,7 +188,9 @@ def _helix_ends(
                     for n in by_label.get(str(ref), ()):
                         helix_ends |= {_far(graph, n, port)}
     for ref in section.get("helix", {}):
-        for n in by_label.get(ref, ()):
+        if ref not in by_label:
+            raise TrackNameError(f"plan_overrides.json[{sheet}]: helix {ref} is no switch of the plan graph")
+        for n in by_label[ref]:
             ends = [(ed, ed["v"] if ed["u"] == n else ed["u"]) for ed in graph["edges"] if n in (ed["u"], ed["v"])]
             ends = [(ed, m) for ed, m in ends if nodes[m]["kind"] == "end"]
             if ends:
@@ -207,7 +209,7 @@ def plan_runs(sheet: str, section: Mapping[str, Any], data: Path = SCHEMATIC) ->
     by_label: dict[str, list[str]] = {}
     for n, lb in label.items():
         by_label.setdefault(lb.rstrip("*"), []).append(n)
-    helix_ends = _helix_ends(graph, section, by_label)
+    helix_ends = _helix_ends(sheet, graph, section, by_label)
 
     def key(n: str, port: str) -> str:
         return end_key({**nodes[n], "label": label.get(n)}, port, n, helix=n in helix_ends)
@@ -319,8 +321,12 @@ HELIX_END = "-helix"
 
 def _helix_names(section: Mapping[str, Any], any_level: Mapping[str, str], bad: list[str]) -> dict[str, str]:
     helix = {}
+    relabels = [e for e in section.get("edits", ()) if e.get("op") == "relabel"]
+    numbers = {p["label"].rstrip("*") for e in relabels for p in e["places"]}
     for ref, bid in section.get("helix", {}).items():
-        if bid not in any_level:
+        if ref not in numbers:
+            bad.append(f"plan_overrides.json helix {ref} is no switch of the section's relabel edit")
+        elif bid not in any_level:
             bad.append(f"helix {ref}: {bid} has no named block row in {FIELD_FILE}")
         else:
             helix[str(ref).rstrip("*")] = any_level[bid]

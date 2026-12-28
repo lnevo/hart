@@ -502,7 +502,7 @@ def label_of(p: Part, names: Mapping[str, str]) -> str:
     if p["kind"] == "threeway":
         if sum(1 for k in names if THREEWAY_KEY.fullmatch(k)) > 2:
             raise LevelsError(
-                "the relabel map names more than one three-way on a level; label_of cannot tell them apart"
+                "the relabel places name more than one three-way on a level; label_of cannot tell them apart"
             )
         halves = sorted(v for k, v in names.items() if THREEWAY_KEY.fullmatch(k))
         return "/".join(halves) if halves else t
@@ -645,7 +645,7 @@ def draw(
 
 
 def _switch_name(p: Part, heights: Heights) -> str:
-    """The owner's number of a switch, from the relabel map of the level it sits at."""
+    """The owner's number of a switch, from the relabel places of the level it sits at."""
     return label_of(p, labels(nearest_level(p["ends"][0]["z"], heights, f"T{p['index']}")))
 
 
