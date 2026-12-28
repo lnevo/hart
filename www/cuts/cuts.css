@@ -343,3 +343,75 @@ nav a{padding:0 3px}
 #main:focus { outline: none; }
 button[aria-busy=true] { cursor: progress; opacity: .6; }
 #files .download-status { font-size: 14px; color: var(--green); }
+
+/* Keep the measuring mode in sight above the drawing, including on phones. */
+.measure-bar,.measurement,.measurement div,.foam-tabs,.switches {
+  display:flex; align-items:center; gap:12px;
+}
+.measure-bar {
+  flex-wrap:wrap; justify-content:space-between; margin:0 0 16px;
+  font-size:15px; color:var(--sub);
+}
+.measurement div {
+  border:1px solid #bbcfca; background:#fff; gap:2px; padding:3px; border-radius:10px;
+}
+.measurement a,.foam-tabs a,.switches button {
+  font-weight:700; padding:8px 16px; color:var(--green); border-radius:7px;
+}
+.measurement a:hover,.foam-tabs a:hover,.switches button:hover {background:#e0efea}
+.measurement a[aria-current] {background:var(--green);color:white}
+.tracking .measurement a[aria-current] {background:#075ea1}
+.foam-tabs {gap:4px}
+.foam-tabs a {padding:8px 12px}
+.foam-tabs a[aria-current] {background:#dceae6;color:#103e38}
+.foam-index {padding:18px;min-width:0}
+.foam-index h2 a {color:var(--green)}
+.foam-index h2:not(:first-child) {margin-top:20px}
+.foam-index .sideitem {margin:5px 0;width:100%}
+.mapgrid+.note {margin-top:16px}
+.switches {
+  flex-wrap:wrap; gap:8px; padding:12px 20px; font-size:14px;
+  border-top:1px solid var(--line);
+}
+.switches button {border:1px solid #c2d5d1; padding:7px 12px}
+.switches small {font-size:14px; color:var(--sub)}
+.center-view .legend,.mapcard .legend {flex-wrap:wrap}
+.legend .toe-dot {width:10px;height:10px;border:0;border-radius:50%;background:#132f39}
+.track-offsets {margin-top:18px}
+.track-offsets p {margin-bottom:0}
+.tracking #pan:not(.zoomed) #drawing,.tracking #pan:not(.zoomed) .region {cursor:crosshair}
+.tracking .single #pan {height:clamp(260px,45vh,525px)}
+.tracking #readout,.tracking #previewmark {line-height:1.55}
+.tracking .mapcard .legend {font-size:13px;justify-content:center}
+@media (max-width:1300px){.tools>span{display:none}}
+@media (max-width:1020px){#top{column-gap:20px}nav{gap:18px}.bookname{display:none}}
+@media (max-width:720px){
+  .measure-bar>span {display:none}
+  .measurement,.foam-tabs {justify-content:center}
+  .foam-tabs {width:100%;gap:0}
+  .measure-bar {gap:9px;margin-bottom:12px}
+  .switches {padding:10px 13px}
+  .tracking .single #pan {height:clamp(185px,65vw,345px)}
+  .tracking .vtools {justify-content:center;gap:14px}
+  .foam-index {padding:14px}
+  .foam-index .sideitem {margin:0}
+  .mapgrid:has(.foam-index) {grid-template-columns:1fr}
+}
+@media (max-width:660px){
+  nav a {padding:0 5px;white-space:nowrap}
+  .bookname {display:block}
+}
+@media (max-width:425px){nav a .icon{display:none}.foam-tabs a{font-size:14px;padding:8px}}
+@media print {
+  .measure-bar,.switches {display:none}
+  .tracking #locator {display:inline!important}
+  .tracking #readout:not([hidden]) {display:flex!important;font-size:13px}
+  .tracking .single #pan,.tracking .board #pan {height:4.9in}
+  .tracking .center-view {break-inside:avoid}
+  .tracking .track-offsets:has(details[open]) {display:block!important;break-before:page}
+  .tracking .track-offsets .controls,.tracking .track-offsets #previewmark {display:none}
+  .tracking #offsettable {max-height:none;overflow:visible}
+  .tracking #offsettable table {table-layout:fixed;white-space:normal;font-size:11px}
+  .tracking #offsettable td,.tracking #offsettable th {padding:5px;position:static}
+  .tracking #offsettable tr {break-inside:avoid}
+}
