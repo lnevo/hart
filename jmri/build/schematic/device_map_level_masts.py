@@ -76,14 +76,16 @@ def head_name(user: str, level: int | str) -> str:
         raise MapError(str(exc)) from exc
 
 
-def master_virtual_names(files: devices.Files) -> VirtualNames:
-    """{mast id: its old names} of the main and upper virtual masts as the builder last wrote them (each keeps its
+def master_virtual_names(
+    files: devices.Files, levels: Iterable[str] = LEVELS, name_cell: str = "jmri_name"
+) -> VirtualNames:
+    """{mast id: its old names} of the virtual masts of `levels` as the builder last wrote them (each keeps its
     ordinal by its ID, so a mast whose letter changed keeps its system name): name memory, its one read-back of its
     own output (devices.allocated_names)."""
     return {
-        r["id"]: OldVirtual(u, r["jmri_name"])
-        for u, r in devices.allocated_names(LEVELS, "mast", files=files).items()
-        if level_masts.virtual_ordinal(r["jmri_name"])
+        r["id"]: OldVirtual(u, r[name_cell])
+        for u, r in devices.allocated_names(levels, "mast", files=files).items()
+        if level_masts.virtual_ordinal(r[name_cell])
     }
 
 
@@ -236,7 +238,7 @@ def name_masts(
         m["needed_by"] = [renamed.get(x, x) for x in m["needed_by"]]
     old_virtual = virtual_memory(virtual, known.old_virtual)
     vnames: dict[str, str] = {}
-    for lv in (2, 3):
+    for lv in map(int, LEVELS):
         vnames |= mast_plan.virtual_system_names(
             [m["name"] for m in virtual if m["level"] == lv], lv, old_virtual.get(lv, {})
         )

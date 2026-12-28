@@ -17,9 +17,10 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
 import build_device_map as bdm  # noqa: E402
+import device_map_as_built_masts as dabm  # noqa: E402
 import device_map_masts as dmm  # noqa: E402
 import staging_device_map as sdm  # noqa: E402
-from hartlib.layout import devices  # noqa: E402
+from hartlib.layout import devices, wiring  # noqa: E402
 
 SIX_LB = "mast:5:B:west:single"  # Head 6LB's device ID: wiring.csv keys a head by it (naming-layers step 5)
 
@@ -58,7 +59,7 @@ class WiredHeads(unittest.TestCase):
     """wired_heads: a wired head's address, node and wiring text are wiring.csv's, by its ID, its notes its field
     row's; a field head row wiring.csv does not list stops."""
 
-    HEAD = ",".join(dmm.wiring.COLUMNS) + "\n"
+    HEAD = ",".join(wiring.COLUMNS) + "\n"
 
     def test_the_committed_head(self):
         h = dmm.wired_heads(owned())[SIX_LB]
@@ -109,15 +110,33 @@ class Rebuild(unittest.TestCase):
         cls.got = cls.build_with()
 
     @classmethod
-    def build_with(cls, wiring_edit=None):
+    def general(cls, bands, joined, runs, rows, files):
+        return dabm.staging_masts(dmm.SolvedSheet(bands, joined, runs), rows, files)
+
+    @classmethod
+    def build_with(cls, wiring_edit=None, make=dmm.staging_masts):
         """staging_masts on a copy of the repo's two device files and of wiring.csv (`wiring_edit(text)`)."""
         with tempfile.TemporaryDirectory() as d:
             files = devices.pair_copy(Path(d))
-            text = dmm.wiring.PATH.read_text(encoding="utf-8")
+            text = wiring.PATH.read_text(encoding="utf-8")
             wf = Path(d) / "wiring.csv"
             wf.write_text(wiring_edit(text) if wiring_edit else text, encoding="utf-8")
-            with unittest.mock.patch.object(dmm.wiring, "PATH", wf):
-                return dmm.staging_masts(*cls.solved, [r.cells() for r in devices.load(files)], files)
+            with unittest.mock.patch.object(wiring, "PATH", wf):
+                return make(*cls.solved, [r.cells() for r in devices.load(files)], files)
+
+    def test_the_general_path_makes_the_same_masts(self):
+        self.assertEqual([r["layer"] for r in self.got["rows"]], ["mast"] * 30 + ["head"] * 35)
+        for edit in (None, self.wire("Head 4RA", 13, 0), self.wire("Head 67", 13, 1)):
+            with self.subTest(edit=edit):
+                self.assertEqual(self.build_with(edit, self.general), self.build_with(edit))
+
+    def test_a_bad_wired_head_or_interlocking_stops_before_a_missing_length(self):
+        lengths = unittest.mock.patch.object(dabm, "plan_cm", side_effect=dmm.MissingLengths("no plan length"))
+        locks = unittest.mock.patch.object(dabm, "switch_locks", side_effect=dmm.RuleError("no staging switch"))
+        with lengths, self.assertRaisesRegex(dmm.RuleError, "is no level 1 device"):
+            self.build_with(self.wire("Head 98L", 13, 2, ident="mast:97:A:west:single"), self.general)
+        with lengths, locks, self.assertRaisesRegex(dmm.RuleError, "no staging switch"):
+            self.build_with(None, self.general)
 
     @staticmethod
     def wire(user, node, index, notes="wired (test)", ident=None):
