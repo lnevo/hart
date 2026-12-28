@@ -37,7 +37,7 @@ Owner, 2026-12-27 unless dated.
 | D1228-ab6c | 2026-12-28: the main level may reuse keys 101 to 131, which the old plan's never-built rows held ("placeholders in the 5.3f plan ok to reuse and shift"). It is a one-time exception to "a key is never reused" ([`factory/data/README.md`](../../factory/data/README.md)). ADR-046 will list the reused keys. Before the reuse, a lane checks that no live file still holds an old 101 to 131 row. |
 | D1228-9230, D1228-3ef5 | 2026-12-28: the off-island staging station is McKees Rocks, code MR; the other six codes are accepted. The lower level's "McKees Rocks" and "McKeesport" labels on the two helix tracks were placeholders and go when the rebuilt look is approved. Operations Pro and STS are not touched (R71). |
 | D1228-eb48 | 2026-12-28: the recorded lengths of blocks 37B-helix and 39B-helix follow 5.6I; the helix itself does not change. The swap lane must show piece by piece that all the extra length lies past the top of the helix, or stop. |
-| D1228-764e | 2026-12-28: the lower level band's fold moves so that switches 1 and 3 are below on the loop. Drawing only; the look is approved from a picture. |
+| D1228-764e | 2026-12-28: the lower level band's fold moves so that switches 1 and 3 are below on the loop. Drawing only; the look is approved from a picture. Picture picked 2026-12-28: turnout 1 flipped and two columns left. |
 | owner, 2026-12-28 | 5.6I answers anything the plan itself settles. Looks, ADR-046, the lower level's installed devices and the Coke Works stub still go to the owner. |
 
 ## The plan
@@ -123,8 +123,8 @@ Lead's calls on the advisor's picks. Both main lines (low line and high line) ar
 | S8 | Station sets for any level. Not done before the frozen file, for the owner's review (lead's call on a read-only scoping, about 80% sure): the lower level's station sets come from `stations.csv` and `sheets.csv`, which hold lower level rows only; main and upper get placeholder control points from `interlockings.csv` in another shape (no desk code, no station tracks, no detail sheets), and neither builder can make the other's output. A builder that takes a level would have nothing to run on until the rebuild brings station rows for the other levels, so it moves to R1, and the names to S9 | Became R1-D; the names are S9 | |
 | S9 | Labels renamed from staging to lower level | Later | |
 | R1-A | ADR-046 names the 5.6I file. Where the file lives for the build is still open | Merged | #3453 |
-| R1-B | A graph from the `.any` file alone, in two steps: proof on the 5.3c file, then the swap to 5.6I | Waits for the plugin's graph builder (model-railroad-skills#112, draft) | |
-| R1-C | The plan readers take the plan path from `ANYRAIL_PLAN` and read only the largest connected piece | In review; three review findings being fixed | #3456 |
+| R1-B | A graph from the `.any` file alone, in two steps: proof on the 5.3c file, then the swap to 5.6I | Step 1 trial running on the plugin's draft (model-railroad-skills#112) | |
+| R1-C | The plan readers take the plan path from `ANYRAIL_PLAN` and read only the largest connected piece | In review; three review findings being fixed; the three added test methods come out | #3456 |
 | R1-D | Station sets for any level (was S8). D1: station sets take the level and section. D2: the rest, with R1-E | D1 merged; D2 goes with R1-E | #3455 |
 | R1-T | Trial build with throwaway numbers, to list every stop and every lower level byte that moves | Not started; waits on R1-B | |
 | R1-E | Main level data: numbers, station codes, the key exception | Not started; waits on R1-B, R1-D and R1-T | |
@@ -152,11 +152,10 @@ These are later lane work, found in the repo on 2026-12-28.
 
 ## Hand-off
 
-- Decided: as the tables above say.
+- Decided: as the tables above say. There are no new tests in this project (D1228-fb11, D1228-87d9): #3455 stays as merged and #3456 lands without its three added test methods.
 - Waits on the owner:
-  1. Whether the tests of #3455 come back and #3456 keeps its three test methods, after the owner said "I didn't want something dedicated to the migration that sticks around". Lead's pick: keep them. Until there is an answer, #3456 keeps its tests.
-  2. Which of three pictures of the fold with turnout 1 further left to use, and how the fold reaches the repo: A, move it everywhere and pin the block ids (lead's pick); B, on the sheet only (not possible today, since the panel and desks use the same solved sheet); C, leave it.
-  3. The Coke Works upper stub beyond 19: whether it may end one column short (plugin `keep_width`). A true picture pair is still owed.
-  4. Accepting ADR-046.
-  5. Approving the sheet, the panels and the desks when they are rebuilt.
-- Next: fix the findings on #3456 and land it; the R1-B trial on the plugin's new head; then R1-T, R1-E and R1-F in that order.
+  1. How the fold reaches the repo. The picture is picked ("the first one is good"): turnout 1 flipped and two columns further left; a draft full sheet with it, built outside the repo, was sent and is not a panel approval. A, move the fold everywhere and pin the block ids (lead's pick); the pin list may count as a "pin file" (D1228-1ab2), so nothing is built on A before the owner's yes. C, leave the repo's fold as it is. B, the sheet only, is not possible today.
+  2. The Coke Works upper stub beyond 19: whether it may end one column short (plugin `keep_width`). A true picture pair is still owed.
+  3. Accepting ADR-046.
+  4. Approving the sheet, the panels and the desks when they are rebuilt.
+- Next: fix the findings on #3456 and land it; the R1-B trial is running on the new head of model-railroad-skills#112; then R1-T, R1-E and R1-F in that order.
