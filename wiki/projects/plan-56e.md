@@ -48,6 +48,7 @@ Owner, 2026-12-27 unless dated.
 | D1228-fb11, D1228-87d9 | With no new tests, the R1-T trial reports from the 5.6I trial build: the main level drawn with both heights, part numbers unchanged (there are no loose pieces to leave out), and no empty upper level on the page. |
 | owner, 2026-12-28 | Mileposts (the ADR-024 change, in R1-E): MP 5.7 is at Switch 111's points. One count, east first: from 109 east along the island main, down the inner helix, across the lower level from Princess to Brick, up the outer helix past Kosmos and Calgon, closing at 109 as 11.07 = 5.92. The lower level's count reverses, so every printed milepost there changes; the owner gets the full old-to-new list before anything is renamed. Masts 67 and 68 are renamed by the rule, to 82 and 81. The Coke Works counts on from 125. Switch 109 is the McKees Rocks turnout. |
 | owner, 2026-12-28 | Stations: 101 and 105 belong to Kosmos Cement; 119 and 121 to Aristech Chemical. |
+| owner, 2026-12-28 17:02 | 115 is part of Aristech Chemical. McKees Rocks holds 111 and the two staging tracks beyond it; 109 stays on the island main. Stucki is the spur off 123 and Ferrell Gas the spur off 127. The quench track gets no label. |
 | owner, 2026-12-28 | The Coke Works gets its own Layout Editor panel. No main level switch is wired ("nothing even close to wiring"), so every main level row goes in as planned. |
 | owner, 2026-12-28 | The old main and upper level keys (692, never built) go without retired rows. The check's exemption is in #3470. |
 
@@ -191,12 +192,10 @@ These are later lane work, found in the repo on 2026-12-28.
 
 - Decided: as the tables above say. There are no new tests in this project (D1228-fb11, D1228-87d9). The first lead's session (Track plan lead) ended at 16:40 on 2026-12-28 in the fix round of #3470; the lead since 16:49 is named on the Lead line. Dispatch's standing go carries over. Nothing is blocked.
 - Waits on the owner:
-  1. Whether the quench track is the level track through 139 or 139's straight leg toward 141.
-  2. Which spur is Stucki and which Ferrell Gas (the plan's layer holds the two spurs off 123 and 127 only).
-  3. The Coke Works upper stub beyond 19: whether it may end one column short (plugin `keep_width`). A true picture pair is still owed. To be re-checked against the new Coke Works band.
-  4. Accepting ADR-046.
-  5. Approving the repo-built sheet, the panels and the desks.
-  6. Which station 115 belongs to, and what McKees Rocks holds.
-  7. Whether a closing lane is added: a new plan goes through in one pass (the builders' read-your-own-output order, the look edits as settings, the new-plan recipe, proven by one clean rebuild of 5.6I; about half a day after the swap).
-  8. Plugin draft model-railroad-skills#113 (`station_layers`, stations from the plan's layers) is not this project's; it is left alone unless the owner wants it in the swap.
+  1. The Coke Works upper stub beyond 19: whether it may end one column short (plugin `keep_width`). A true picture pair is still owed. To be re-checked against the new Coke Works band.
+  2. Accepting ADR-046.
+  3. Approving the repo-built sheet, the panels and the desks.
+  4. Whether a closing lane is added: a new plan goes through in one pass (the builders' read-your-own-output order, the look edits as settings, the new-plan recipe, proven by one clean rebuild of 5.6I; about half a day after the swap).
+  5. Plugin draft model-railroad-skills#113 (`station_layers`, stations from the plan's layers) is not this project's; it is left alone unless the owner wants it in the swap.
+- Running since 17:05 on 2026-12-28: lane R1-E4, the swap (one schematic-builder, then a high review; it stays a draft until the owner has seen the sheet, the panels, the desks and the old-to-new milepost and mast list).
 - Next on the critical path: R1-E step 4 (the swap), with R1-F to R1-H's approvals in it. R1-J (the track plan page) may start once the swap lands.
