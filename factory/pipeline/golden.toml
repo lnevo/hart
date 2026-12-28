@@ -229,14 +229,29 @@ script = ["jmri/build/schematic/publish_draft.py"]
   "tools/hartlib/src/hartlib/layout/layer_files.py", "tools/hartlib/src/hartlib/layout/track_names.py",
 ]
 
-# source: the drawings, crew maps, layout indexes and pages built from the tables file may differ when the PR's diff
+# source: the schematic, its station sheets, their copies in the site, and the two pages that show the schematic's revision
+# may differ when the PR's diff touches the tables file or the lower level's plan graph (inputs/staging.json), which
+# publish_draft.py draws from. It raises the revision when a drawing changes, so every sheet and both pages follow the
+# graph. The sheets also read inputs/main.json, plan_overrides.json, preferences.json (the revision is in it) and the
+# devices CSVs, which are not listed: a PR that changes one of those and neither source is compared byte for byte.
+# After names, ahead of the tables file's kind, since the first kind whose glob matches wins.
+[[kind]]
+name = "source"
+paths = [
+  "outputs/docs/ops/schematic-system-draft.svg", "outputs/docs/ops/schematic-system-draft.pdf",
+  "outputs/docs/ops/stations/*.svg", "site/crew/maps/generated-sheets/*.svg",
+  "site/crew/maps/schematic/system-schematic.svg", "site/crew/maps/index.html", "site/docs/index.html",
+]
+source = ["jmri/layouts/hart/output/tables.xml", "jmri/layouts/hart/data/schematic/inputs/staging.json"]
+
+# source: the other crew maps, layout indexes and pages built from the tables file may differ when the PR's diff
 # touches it. tables-browser.json is read from it alone; roster/index.html is the no-JS table of layout-index.json.
 # After names, so the photos under site/crew/maps/ are still compared by name.
 [[kind]]
 name = "source"
 paths = [
-  "outputs/docs/ops/schematic-system-draft.*", "outputs/docs/ops/stations/*.svg", "outputs/www/data/layout-index*.json",
-  "outputs/www/data/wiring-inventory.json", "site/crew/maps/**", "site/behind/tables-file.html", "site/docs/index.html",
+  "outputs/docs/ops/schematic-system-draft.md", "outputs/www/data/layout-index*.json",
+  "outputs/www/data/wiring-inventory.json", "site/crew/maps/**", "site/behind/tables-file.html",
   "site/layout/index.html", "site/data/crew.json", "site/data/layout-index*.json", "site/data/publications.json",
   "site/data/wiring-inventory.json", "outputs/www/data/tables-browser.json", "site/data/tables-browser.json",
   "site/roster/index.html",

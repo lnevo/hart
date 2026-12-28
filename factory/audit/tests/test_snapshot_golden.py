@@ -263,6 +263,52 @@ class KindsTest(ContractCase):
         self.assertEqual("names", self.contract.kind_of("site/crew/maps/barn/photo.png").name)
         self.assertIn(tables, self.contract.kind_of("site/search-index.json").source)
 
+    def test_the_hart_contract_lets_the_drawings_differ_with_the_tables_file_or_the_lower_level_graph(self) -> None:
+        self.contract = S.read_contract(ROOT / S.GOLDEN_TOML)
+        layout = "jmri/layouts/hart/"
+        tables, graph = layout + "output/tables.xml", layout + "data/schematic/inputs/staging.json"
+        drawings = (
+            "outputs/docs/ops/schematic-system-draft.pdf",
+            "outputs/docs/ops/schematic-system-draft.svg",
+            "outputs/docs/ops/stations/barn.svg",
+            "site/crew/maps/generated-sheets/barn.svg",
+            "site/crew/maps/index.html",
+            "site/crew/maps/schematic/system-schematic.svg",
+            "site/docs/index.html",
+        )
+        # why: outputs of the tables file that the graph does not free
+        others = (
+            "outputs/docs/ops/schematic-system-draft.md",
+            "outputs/www/data/layout-index.json",
+            "outputs/www/data/tables-browser.json",
+            "outputs/www/data/wiring-inventory.json",
+            "site/behind/tables-file.html",
+            "site/crew/maps/archive/index.html",
+            "site/crew/maps/barn/index.html",
+            "site/data/crew.json",
+            "site/data/publications.json",
+            "site/layout/index.html",
+            "site/roster/index.html",
+        )
+        # why: files the drawings also read, or that sit beside the graph, and do not free them
+        guarded = (
+            layout + "data/schematic/inputs/main.json",
+            layout + "data/schematic/inputs/parts.json",
+            layout + "data/schematic/plan_overrides.json",
+            layout + "data/schematic/preferences.json",
+            layout + "data/devices_field.csv",
+            layout + "data/devices_generated.csv",
+            "jmri/build/schematic/publish_draft.py",
+        )
+        old, new = ({p: text for p in (*drawings, *others)} for text in (b"1", b"2"))
+        self.assertEqual([], self.diffed(old, new, (tables,))[0])
+        lines, notes = self.diffed(old, new, (graph,))
+        self.assertEqual([f"changed {p} (source)" for p in others], lines)
+        self.assertEqual([f"the PR changes {graph}: {p} (source)" for p in drawings], notes)
+        for other in guarded:
+            lines, _ = self.diffed(old, new, (other,))
+            self.assertEqual([f"changed {p} (source)" for p in sorted((*drawings, *others))], lines, other)
+
     def test_the_hart_contract_ties_the_mast_outputs_each_to_its_one_source(self) -> None:
         self.contract = S.read_contract(ROOT / S.GOLDEN_TOML)
         layout = "jmri/layouts/hart/"
