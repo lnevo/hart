@@ -87,6 +87,23 @@ class OneRowPath(RepoReadOnly, unittest.TestCase):
         self.assertEqual(len(held), 1)
         self.assertIn("Track Barn", held[0])
 
+    def test_the_general_path_makes_the_masts_the_builder_writes(self):
+        import device_map_as_built_masts as dabm
+        import device_map_masts as dmm
+
+        real, calls = dmm.staging_masts, []
+
+        def both(bands, joined, runs, rows, files):
+            calls.append(dabm.staging_masts(dmm.SolvedSheet(bands, joined, runs), rows, files))
+            calls.append(real(bands, joined, runs, rows, files))
+            return calls[-1]
+
+        with unittest.mock.patch.object(dmm, "staging_masts", both):
+            bdm.master_outputs(self.drawing, self.out, self.copy(), warn=lambda line: None)
+        new, old = calls
+        self.assertEqual(new, old)
+        self.assertEqual((len(new["rows"]), len(new["placed"]), len(new["facts"])), (65, 30, 30))
+
     def test_a_staging_turnout_with_no_field_row_is_generated(self):
         """Switch 9's field row taken out: its turnout row is generated from the plan and wiring.csv (it stopped,
         "no row in devices_field.csv", before step 7), and only the owner's cells it no longer has change."""
