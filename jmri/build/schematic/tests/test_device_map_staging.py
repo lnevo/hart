@@ -16,6 +16,8 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
 import build_device_map as bdm  # noqa: E402
+import device_map_as_built as as_built  # noqa: E402
+import device_map_inputs as inputs  # noqa: E402
 import device_map_level_keys as level_keys  # noqa: E402
 import device_map_plant as plant  # noqa: E402
 import device_map_rows as rows_of  # noqa: E402
@@ -177,6 +179,72 @@ class SwitchSteps(unittest.TestCase):
     def test_a_name_changed_with_its_binding_or_a_cleared_binding_passes(self):
         self.bound(switch_5=field(user_name="Yard lead", jmri_name="Yard lead"))
         self.bound(switch_5=field(user_name="Yard lead"))
+
+
+class BlockSteps(unittest.TestCase):
+    """as_built_block_rows over a fake block layer: the stops no committed drawing reaches."""
+
+    @staticmethod
+    def given(**changed) -> as_built.AsBuiltBlocks:
+        track = {"name": "Track 1-3", "ends": (("sw", "1"), ("sw", "3")), "cm": 20.0, "loop": False}
+        part = {"part_of": "OS Switch 1", "level": 1, "track": track, "cm": 20.0, "why": "the rule"}
+        return as_built.AsBuiltBlocks(
+            level=1,
+            lay=SimpleNamespace(parts={"Track 1-3": part}, tracks={}),
+            blocks={"OS Switch 1"},
+            trials={"OS Switch 1": "OS Switch 1", "Track 1-3": "Track 1A-3A"},
+            ids={"OS Switch 1": "os:1", "Track 1-3": "block:1A-3A"},
+            cp_of={},
+            field={},
+            wired={"os:1": inputs.StagingPin(2, "OS Switch 1", 4, 0, "os:1")},
+            places=inputs.Places({}, {}, {}, {}),
+            helix={},
+            numbers=beans.NameMemory({}, set()),
+            bad=[],
+        )._replace(**changed)
+
+    def test_a_part_takes_its_blocks_detector(self):
+        block, part = as_built.as_built_block_rows(self.given())
+        self.assertEqual((block["id"], block["node"]), ("os:1", "4"))
+        self.assertEqual(
+            part["jmri_comment"],
+            "Part of OS Switch 1, the track from Switch 1 to Switch 3; occupancy Block 4-1 / M2S400",
+        )
+
+    def test_a_block_with_no_id_and_its_part_with_no_detector_stop_together(self):
+        with self.assertRaises(MapError) as cm:
+            as_built.as_built_block_rows(self.given(ids={"Track 1-3": "block:1A-3A"}))
+        self.assertIn("staging block OS Switch 1: the plan gives it no ends, so no device ID", str(cm.exception))
+        self.assertIn("staging part Track 1-3: its block OS Switch 1 has no row", str(cm.exception))
+
+    def test_an_os_block_takes_any_role_of_the_owners_but_a_line_role(self):
+        for role in ("os", "xover_corner", "home"):
+            as_built.as_built_block_rows(self.given(field={("1", "os:1"): self.owned(role=role)}))
+        for role in devices.LINE_ROLES:
+            with (
+                self.subTest(role=role),
+                self.assertRaisesRegex(
+                    MapError, rf"block OS Switch 1 \(id os:1\): an OS block cannot take the line role '{role}'"
+                ),
+            ):
+                as_built.as_built_block_rows(self.given(field={("1", "os:1"): self.owned(role=role)}))
+
+    def test_an_owners_comment_that_reads_as_wiring_stays_a_comment(self):
+        words = {("1", "os:1"): self.owned(jmri_comment="Node: 4 lead; {occupancy}")}
+        block, part = as_built.as_built_block_rows(self.given(field=words))
+        self.assertEqual((block["wiring"], block["jmri_comment"]), ("", "Node: 4 lead; occupancy Block 4-1 / M2S400"))
+        self.assertTrue(part["jmri_comment"].endswith("; occupancy Block 4-1 / M2S400"))
+
+    @staticmethod
+    def owned(**cells):
+        return field(level="1", layer="block", id="os:1", **cells)
+
+    def test_two_blocks_with_one_id_or_a_taken_number_stop(self):
+        with self.assertRaisesRegex(MapError, "^staging's block rows: block os:1 given by no row or by more than one"):
+            as_built.as_built_block_rows(self.given(ids={"OS Switch 1": "os:1", "Track 1-3": "os:1"}))
+        held = beans.NameMemory({"block:1A-3A": beans.Beans("IB:AUTO:0052", "ILB52")}, {"ILB52"})
+        with self.assertRaisesRegex(MapError, "^staging parts: Track 1-3: its row has layout_block ILB52, which"):
+            as_built.as_built_block_rows(self.given(numbers=held))
 
 
 class CommittedRows(unittest.TestCase):

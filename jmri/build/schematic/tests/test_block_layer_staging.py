@@ -18,6 +18,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("jmri/build/schematic/tests", "jmri/build/schematic")
 import block_layer as BL  # noqa: E402
 import build_device_map as bdm  # noqa: E402
+import device_map_as_built as AB  # noqa: E402
 import device_map_staging as DMS  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
 from repo_read_only import RepoReadOnly  # noqa: E402
@@ -66,12 +67,150 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         """staging_rows over a copy of the two files (the field file `edit`ed), of block_overrides.csv (plus
         `extra_exception`) and of wiring.csv (`pins`: a function of its text)."""
         self.files = files or self.pair(edit)
+        sources = self.sources(extra_exception, pins, places)
+        return bdm.staging_rows(self.bands, self.joined, self.runs, self.files, sources).rows
+
+    def sources(self, extra_exception="", pins=None, places=None):
         ex = temp_file("block_overrides.csv", BL.overrides_path().read_text(encoding="utf-8") + extra_exception)
         self.addCleanup(remove, ex)
         text = bdm.WIRING.read_text(encoding="utf-8")
         pf = temp_file("wiring.csv", pins(text) if pins else text)
         self.addCleanup(remove, pf)
-        return bdm.staging_rows(self.bands, self.joined, self.runs, self.files, DMS.StagingSources(ex, pf, places)).rows
+        return DMS.StagingSources(ex, pf, places)
+
+    def general(self, files, **changed):
+        """The general path's block and part rows as master_outputs would finish them."""
+        made = AB.staging_block_rows(self.bands, self.joined, self.runs, files, self.sources(**changed))
+        rows, generated = bdm.owned_rows([], [*self.main_blocks(), *made], files)
+        final = bdm.device_merge.follow_renames(rows, generated)
+        return [dict(r) for r in final if r["level"] == "1"]
+
+    @staticmethod
+    def main_blocks():
+        """The main and upper block rows, which owned_rows numbers."""
+        return [
+            r for r in devices.generated_rows() if r["layer"] == "block" and r["level"] in bdm.block_numbering.LEVELS
+        ]
+
+    def today(self, files, **changed):
+        """staging_rows' block and part rows as master_outputs finishes them."""
+        sources = self.sources(**changed)
+        rows, drawn = bdm.staging_rows(self.bands, self.joined, self.runs, files, sources)
+        rows = [r for r in rows if r["layer"] == "block"]
+        generated = [dict(r, user_name=drawn.get(r["id"], r["user_name"])) for r in rows]
+        return [dict(r) for r in bdm.device_merge.follow_renames(rows, generated)]
+
+    def test_the_general_path_gives_todays_block_and_part_rows(self):
+        def rename(rows):
+            next(r for r in rows if r["id"] == "os:9")["user_name"] = "OS Engine House West"
+            return rows
+
+        def swap(text):
+            return text.replace("os:9,,,,,,node:west-staging-b,8,", "os:9,,,,,,node:west-staging-b,2,").replace(
+                "os:11,,,,,,node:west-staging-b,2,", "os:11,,,,,,node:west-staging-b,8,"
+            )
+
+        def unnamed(rows):
+            self.field(rows, "Track Barn").update(system_name="", jmri_name="", layout_block="", assignment="")
+            return rows
+
+        def gone(rows):
+            return [r for r in rows if not (r["level"] == "1" and r["id"].endswith("block:7A-13C"))]
+
+        def owned(**cells):
+            def edit(rows):
+                self.field(rows, "Track Barn").update(cells)
+                return rows
+
+            return edit
+
+        for what, edit, changed in (
+            ("comment that reads as wiring", owned(jmri_comment="Node: 4 lead; {occupancy}"), {}),
+            ("line block the owner calls an OS block", owned(role="os"), {}),
+            ("committed", None, {}),
+            ("renamed block", rename, {}),
+            ("rewired blocks", None, {"pins": swap}),
+            ("block with no bean names", unnamed, {}),
+            ("block with no field row", gone, {}),
+        ):
+            with self.subTest(what=what):
+                files = self.pair(edit)
+                got, want = self.general(files, **changed), self.today(files, **changed)
+                self.assertEqual(got, want)
+                self.assertEqual(len(got), 59)
+        committed = [r.cells() for r in devices.load() if r.level_cell == "1" and r.layer == "block"]
+        key = lambda r: r["id"]  # noqa: E731
+        cells = [{c: r[c] for c in devices.FIELD_COLUMNS} for r in sorted(self.general(self.pair()), key=key)]
+        self.assertEqual(cells, [{c: r[c] for c in devices.FIELD_COLUMNS} for r in sorted(committed, key=key)])
+
+    def test_the_general_path_makes_the_stops_of_the_block_and_part_rows(self):
+        def cells(name, **new):
+            def edit(rows):
+                self.field(rows, name).update(new)
+                return rows
+
+            return edit
+
+        def without(*names):
+            return lambda rows: [r for r in rows if r["user_name"] not in names]
+
+        lead = "1,track,33,35,,,os:33,,,\n"
+        barn_pin = "1,detector,det:block:7A-13C,,,,,,node:west-staging-b,1,,,wired,\n"
+        helix_pin = barn_pin.replace("7A-13C", "37B-helix")
+        mast_pin = "1,detector,det:mast:5:B:west,,,,,,node:helix-staging-c,1,,,wired,\n"
+        nowhere = bdm.read_places()._replace(tracks={"Track Nowhere": ["Princess"]})
+        for edit, changed, msg in (
+            (cells("Track Barn", layout_block=""), {}, "it gives jmri_name but not layout_block"),
+            (cells("Track Barn", jmri_name=""), {}, "it gives layout_block but not jmri_name"),
+            (cells("Track Barn", jmri_comment="Lead"), {}, r"has no \{occupancy\} for its detector's \"occupancy Bl"),
+            (cells("Track Barn", id="block:99Z-end"), {}, r"no block for: block Track Barn \(id block:99Z-end\)"),
+            (cells("Track Barn", cp="st:princess"), {}, "its cp is the builder's, 'Barn;Engine House', not 'Princess'"),
+            (cells("Track Barn", node="4"), {}, "its node is the builder's, '13', not '4'"),
+            (cells("OS Switch 9", jmri_comment=""), {"pins": self.unpin("os:9")}, "Track 9-11: its block OS Switch 9 "),
+            (None, {"pins": self.unpin("block:7A-13C")}, r"Track Barn: its jmri_comment marks \{occupancy\}, but no"),
+            (None, {"pins": lambda t: t + mast_pin}, r"staging has no block Mast 6LB \(mast:5:B:west\)"),
+            (None, {"pins": lambda t: t.replace(barn_pin, helix_pin)}, "Track Helix Inner is a helix block"),
+            (None, {"places": nowhere}, "Princess lists Nowhere in its tracks, which is no staging block"),
+            (None, {"extra_exception": lead}, "has its block row Track East Lead and occupancy row BS East Lead"),
+            (
+                without("Track East Lead", "BS East Lead"),
+                {"extra_exception": lead},
+                "block:33A-35A has no number in block_numbering.csv; add its row",
+            ),
+        ):
+            with self.subTest(msg=msg), self.assertRaisesRegex(bdm.MapError, msg):
+                self.general(self.pair(edit), **changed)
+
+    def test_a_line_role_on_an_os_block_stops_on_both_paths(self):
+        def edit(rows):
+            self.field(rows, "OS Switch 9")["role"] = "track"
+            return rows
+
+        files = self.pair(edit)
+        with self.assertRaises(KeyError):
+            self.today(files)
+        with self.assertRaisesRegex(
+            bdm.MapError, r"OS Switch 9 \(id os:9\): an OS block cannot take the line role 'track'"
+        ):
+            self.general(files)
+
+    def test_a_number_row_stands_for_a_block_the_owner_calls_virtual(self):
+        def edit(rows):
+            self.field(rows, "Track Barn")["assignment"] = "virtual"
+            return rows
+
+        names = DMS.staging_part_names()
+        own = self.field(devices.field_rows(), "Track Barn")
+        held = {own["id"]: DMS.Beans(own["jmri_name"], own["layout_block"])}
+        sources = self.sources()._replace(part_names=names._replace(mine=names.mine | held))
+        AB.staging_block_rows(self.bands, self.joined, self.runs, self.pair(edit), sources)
+        with self.assertRaisesRegex(bdm.MapError, "numbers block:7A-13C, which is no staging block"):
+            AB.staging_block_rows(self.bands, self.joined, self.runs, self.pair(), sources)
+
+    @staticmethod
+    def unpin(ident):
+        """An edit of wiring.csv that takes out the detector of the block `ident`."""
+        return lambda text: re.sub(rf"(?m)^1,detector,det:{re.escape(ident)},.*\n", "", text)
 
     @staticmethod
     def by(got):
