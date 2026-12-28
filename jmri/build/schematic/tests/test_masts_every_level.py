@@ -279,8 +279,8 @@ class RuleOutput(RepoReadOnly, unittest.TestCase):
     def setUpClass(cls):
         super().setUpClass()
         try:
-            bsm.sdm.lc.plugin()
-        except bsm.sdm.lc.BuildError as exc:
+            bsm.lc.plugin()
+        except bsm.lc.BuildError as exc:
             skip_or_fail(exc, "the rule pins")
         _want, cls.gen, cls.virtual = bsm.build()
         cls.planned = main_upper_rule()

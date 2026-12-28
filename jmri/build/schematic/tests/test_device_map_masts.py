@@ -26,7 +26,6 @@ import device_map_mast_place as dmp  # noqa: E402
 import device_map_mast_records as dmr  # noqa: E402
 import mast_plan  # noqa: E402
 from device_map_records import OldVirtual  # noqa: E402
-import staging_device_map as sdm  # noqa: E402
 from hartlib.layout import devices, level_masts, railroad  # noqa: E402
 
 
@@ -699,13 +698,13 @@ class CommittedData(unittest.TestCase):
         self.assertEqual(set(self.got["facts"]), {(1, n) for n in names})
 
     def test_virtual_masts_are_hidden_one_low_and_in_a_control_point(self):
-        stations = sdm.switch_areas(dabm.STATIONS)
+        stations = {s: a.name for a in railroad.read_desk_areas(dabm.STATIONS) if a.level == 1 for s in a.switches}
         for m in (m for m in self.got["placed"] if m["role"] == "hidden"):
             self.assertEqual((m["kind"], m["heads"], m["signal_kind"]), ("one-low", 1, "virtual"), m["mast"])
             self.assertIn(m["cp"], set(stations.values()), m["mast"])
 
     def test_home_masts_stand_only_at_switches_of_an_interlocking(self):
-        stations = sdm.switch_areas(dabm.STATIONS)
+        stations = {s: a.name for a in railroad.read_desk_areas(dabm.STATIONS) if a.level == 1 for s in a.switches}
         locks = dabm.staging_mast_inputs(self.sheet, self.master).locks
         self.assertLessEqual(set(locks), set(stations))
         for m in (m for m in self.got["placed"] if m["role"] == "home"):

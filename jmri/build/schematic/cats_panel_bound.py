@@ -21,6 +21,8 @@ from hartlib.layout.cats import station_plate  # noqa: E402
 from hartlib.layout.levels import level_text  # noqa: E402
 from hartlib.layout import level_masts  # noqa: E402
 
+import strand_keys  # noqa: E402
+from strand_records import StagingMapError  # noqa: E402
 from cats_panel_facts import CatsPanelError, Facts, template_by_type  # noqa: E402
 from cats_panel_shapes import (  # noqa: E402
     STAGING_DISCIPLINE,
@@ -97,13 +99,11 @@ def switch_of(F: Facts, d: Mapping[str, Any]) -> Switch:
 
 def staging_names(band: Band, data: Path) -> dict[str, str]:
     """{strand: track name} of the staging band, from the name store of the schematic folder `data` the band was
-    solved from, by each strand's ID (staging_device_map.staging_names), never read off the drawing: what os_blocks,
+    solved from, by each strand's ID (strand_keys.staging_names), never read off the drawing: what os_blocks,
     dest, block_bindings and helix_block take as `stored`."""
-    import staging_device_map as sdm
-
     try:
-        return sdm.staging_names(band, data)
-    except sdm.StagingMapError as exc:
+        return strand_keys.staging_names(band, data)
+    except StagingMapError as exc:
         raise CatsPanelError(f"the staging track names: {exc}") from exc
 
 
