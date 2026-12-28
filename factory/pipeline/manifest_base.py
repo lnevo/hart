@@ -172,7 +172,7 @@ def _entries(data: dict, shown: str) -> list[dict]:
 
 
 def is_glob(pattern: str) -> bool:
-    return any(c in pattern for c in "*?")
+    return "*" in pattern or "?" in pattern
 
 
 def _path_list_problems(paths: list, where: Repo | None) -> list[str]:
