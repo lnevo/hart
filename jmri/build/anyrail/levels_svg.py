@@ -236,34 +236,47 @@ def _cm(p: Part) -> float:
     return p["cm"]
 
 
-def level_bands() -> list[tuple[float, Level]]:
-    """[(the height cm a level's track lies below, level)], lowest first: staging's is HELIX_CUT_CM, the others the
-    levels.bands of plan_overrides.json."""
+class LevelBand(NamedTuple):
+    below: float  # the height cm its track lies below
+    level: Level
+    heights: int  # how many heights its turnouts sit at
+
+
+def level_bands() -> list[LevelBand]:
+    """The bands, lowest first: staging's lies below HELIX_CUT_CM, the others are the levels.bands of
+    plan_overrides.json, where a main band may declare `heights` 2 (1 when absent)."""
     overrides = railroad_facts.read_plan_overrides(railroad_facts.Sources.under().plan_overrides, OVERRIDES["main"])
     try:
         places = plan_bands.band_places(overrides.data)
     except MapError as exc:
         raise LevelsError(f"{overrides.name}: {exc}") from exc
-    above = sorted((math.inf if below is None else below, LEVELS[n - 1]) for n, below in places.values())
-    return [(HELIX_CUT_CM, LEVELS[0]), *above]
+    declared = {b["name"]: b["heights"] for b in overrides.data.get("levels", {}).get("bands", ()) if "heights" in b}
+    above: list[LevelBand] = []
+    for name, (n, below) in places.items():
+        level, count = LEVELS[n - 1], declared.get(name, 1)
+        if type(count) is not int or count not in ((1, 2) if level == "main" else (1,)):
+            raise LevelsError(f"{overrides.name}: band {name!r} has heights {count!r}; only a main band may have 2")
+        above.append(LevelBand(math.inf if below is None else below, level, count))
+    return [LevelBand(HELIX_CUT_CM, LEVELS[0], 1), *sorted(above)]
 
 
 def level_heights(parts: Sequence[Part]) -> dict[float, Level]:
-    """{height cm: level} of the heights the plan's turnouts sit at, lowest first: every level with a band has a
-    turnout, and main has one at 0."""
+    """{height cm: level} of the heights the plan's turnouts sit at: as many as each band has, main with one at 0."""
     bands = level_bands()
     heights: dict[float, Level] = {}
+    in_band: collections.Counter[LevelBand] = collections.Counter()
     for z in sorted({round(p["ends"][0]["z"], 2) for p in parts if len(p["ends"]) > 2}):
-        level = next((name for below, name in bands if z < below), None)
-        if level is None:
+        band = next((b for b in bands if z < b.below), None)
+        if band is None:
             raise LevelsError(f"a turnout sits at {z} cm, above every band ({bands})")
-        heights[z] = level
+        heights[z] = band.level
+        in_band[band] += 1
     found = list(heights)
-    want = {name for _below, name in bands}
-    if set(heights.values()) != want or not any(abs(z) <= SNAP_CM for z in found if heights[z] == "main"):
+    if any(in_band[b] != b.heights for b in bands) or not any(abs(z) <= SNAP_CM for z in found if heights[z] == "main"):
+        total = sum(b.heights for b in bands)
         raise LevelsError(
-            f"the turnouts sit at {found} cm; expected turnouts on {', '.join(k for k in LEVELS if k in want)}, "
-            "with main at 0"
+            f"the turnouts sit at {found} cm; expected {'three' if total == 3 else total} heights with main at 0 "
+            f"({', '.join(f'{b.heights} on {b.level}' for b in bands)})"
         )
     if any(b - a <= SNAP_CM for a, b in zip(found, found[1:])):
         raise LevelsError(f"the turnouts sit at {found} cm; two heights are within {SNAP_CM} cm of each other")
@@ -428,8 +441,7 @@ def _flat_levels(parts: Sequence[Part], heights: Heights) -> dict[int, Level]:
 
 
 def _helix_spans(parts: Sequence[Part], chains: Sequence[set[int]], heights: Heights) -> list[tuple[Level, Level]]:
-    """(top, bottom) level of each helix track, one level twice for a climb between two heights of it; one that does
-    not climb stops."""
+    """(top, bottom) level of each helix track; one that does not climb stops."""
     by_index = _by_index(parts)
     span: list[tuple[Level, Level]] = []
     for chain in chains:
@@ -638,8 +650,7 @@ def _switch_name(p: Part, heights: Heights) -> str:
 
 
 def helix_tracks(parts: Sequence[Part], links: Sequence[Link], heights: Heights) -> list[HelixTrack]:
-    """Each helix track from the plugin's level_cuts, named by the owner's numbers of the switches at its ends.
-    `parts` is the whole plan, which level_cuts reads by place; `links` the railroad's joins."""
+    """Each helix track from the plugin's level_cuts, named by the owner's numbers of the switches at its ends."""
     out: list[HelixTrack] = []
     cuts: list[LevelCut] = anyplan().level_cuts(parts, links, HELIX_CUT_CM)
     for c in cuts:

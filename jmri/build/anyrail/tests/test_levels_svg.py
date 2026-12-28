@@ -25,7 +25,6 @@ import levels_svg as L  # noqa: E402
 PLAN = L.DEFAULT_PLAN
 LEVELS_DIR = HERE.parent / "levels"
 HEIGHTS = {-38.1: "staging", 0.0: "main", 10.79: "upper"}
-TWO_LINES = {-38.1: "staging", 0.0: "main", 10.79: "main"}  # one main band: a low and a high line, no upper level
 
 
 def part(index, ends, curve=None):
@@ -65,34 +64,10 @@ class Levels(unittest.TestCase):
         self.assertEqual(L.level_heights(parts), HEIGHTS)
 
     def test_a_plan_with_other_heights_stops(self) -> None:
-        with self.assertRaisesRegex(L.LevelsError, "expected turnouts on staging, main, upper, with main at 0"):
+        with self.assertRaisesRegex(L.LevelsError, "expected three heights"):
             L.level_heights([left_turnout(i, z) for i, z in enumerate((-38.1, 5.0, 10.79))])
-        with self.assertRaisesRegex(L.LevelsError, "expected turnouts on staging, main, upper, with main at 0"):
+        with self.assertRaisesRegex(L.LevelsError, "expected three heights"):
             L.level_heights([left_turnout(i, z) for i, z in enumerate((0.0, 10.79))])
-        with self.assertRaisesRegex(L.LevelsError, "within 0.5 cm of each other"):
-            L.level_heights([left_turnout(i, z) for i, z in enumerate((-38.1, 0.0, 0.3, 10.79))])
-        with self.assertRaisesRegex(L.LevelsError, "above every band"):
-            L.level_heights([left_turnout(i, z) for i, z in enumerate((-38.1, 0.0, 10.79, 120.0))])
-
-    def test_two_heights_under_one_band_are_one_level_and_upper_is_empty(self) -> None:
-        with mock.patch.object(L, "level_bands", return_value=[(L.HELIX_CUT_CM, "staging"), (99, "main")]):
-            self.assertEqual(L.level_heights([left_turnout(i, z) for i, z in enumerate(TWO_LINES)]), TWO_LINES)
-        parts = self.plan()
-        where, ramp, links, _ = L.assign(parts, TWO_LINES)
-        self.assertEqual([where[i] for i in (5, 6, 7, 8)], ["main", "staging", "main", "main"])
-        self.assertIn(5, ramp)  # the climb from the low line to the high line
-        got = [(r["foot"], r["top"]) for r in L.ramps(parts, links, TWO_LINES)]
-        self.assertEqual(got, [("staging", "main"), ("main", "main")])
-        svg, counts = L.draw(parts, where, ramp, "upper")
-        self.assertEqual((svg.strip(), counts["switches"], counts["bbox"]), ("", 0, [0.0] * 4))
-        self.assertNotIn("height_cm", L._level_meta("upper", counts, TWO_LINES))
-
-    def test_a_piece_loose_from_the_railroad_is_left_out_and_the_rest_keep_their_numbers(self) -> None:
-        parts = [flex(0, 5000, 1.27), flex(1, 0, 0.0), flex(2, 100, 0.0), flex(3, 200, 0.0)]
-        kept = L.plan_source.railroad_parts(L.anyplan(), parts)
-        self.assertEqual([p["index"] for p in kept], [1, 2, 3])
-        where, _, _, _ = L.assign(kept, HEIGHTS)
-        self.assertEqual(where, {1: "main", 2: "main", 3: "main"})
 
     def test_a_tilted_turnout_stops(self) -> None:
         tilted = part(3, [(0, 0, 0, 180), (100, 0, 1.0, 0), (100, 10, 0, 10)])

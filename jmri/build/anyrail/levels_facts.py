@@ -300,8 +300,7 @@ def drawn_levels(meta: Meta) -> list[str]:
 
 
 def climb(meta: Meta) -> Ramp | None:
-    """The one ramp from main to upper, once the plan's ramps are checked to be the two helix tracks and it. None on a
-    plan with an empty upper level, whose other ramps all climb within main."""
+    """The one ramp from main to upper, once the plan's ramps are checked to be the two helix tracks and it."""
     if "upper" not in drawn_levels(meta):
         within = [r for r in meta["ramps"] if r["foot"] == r["top"] == "main"]
         if len(meta["helix"]) != 2 or len(within) != len(meta["ramps"]) - 2:
