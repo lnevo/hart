@@ -367,8 +367,7 @@ def read_main_lines(
 ) -> list[dict]:
     """The main lines of one sheet of main_lines.csv (MAIN_LINE_COLUMNS; build_main_route.py's module text says what
     each column holds). The whole file is checked first: its columns, a known sheet on every row, a line name used
-    once per sheet, from and to given, count yes or blank and only on staging (the main and upper mileposts follow
-    main_route), loop and double only on main_upper (staging_text reads neither); the sheet asked for must have a
+    once per sheet, from and to given, count yes or blank, loop and double only on main_upper (staging_text reads neither); the sheet asked for must have a
     line. Each stop's tracks are given by block id and come back by name (resolve_stop; `names` the name store's,
     default hartlib.layout.devices.user_names of the repo), a `via` track (is_via_track) as it is written.
     HandListError naming the file and line otherwise."""
@@ -414,10 +413,6 @@ def _check_main_line(r: dict[Any, Any], where: str, seen: set[tuple[str, str]]) 
         raise HandListError(f"{where}: from and to are both needed")
     if r["count"].strip() not in ("", "yes"):
         raise HandListError(f"{where}: count is yes or blank, not {r['count']!r}")
-    if r["count"].strip() and r["sheet"] != "staging":
-        raise HandListError(
-            f"{where}: count is only read on the staging sheet; the {r['sheet']} mileposts follow main_route"
-        )
     if r["sheet"] == "staging" and (r["loop"].strip() or r["double"].strip()):
         raise HandListError(
             f"{where}: loop and double are only read on the main_upper sheet; a staging line names its junctions in via"

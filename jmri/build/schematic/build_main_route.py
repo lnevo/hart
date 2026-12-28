@@ -19,7 +19,8 @@ by what the railroad calls things, and this works the hops out:
   loop    the switches of the turnback the line ends in, in order, ";" between them: the line runs from `to` round them
           and back to `to` (a balloon on one switch repeats `to`);
   double  switch pairs joined by two tracks that are both main ("223-225");
-  count   yes on the lines the mileposts run along (staging only, see below), else blank;
+  count   yes on the lines the mileposts run along, in the order the count runs, else blank (milepost_route: on
+          main_upper with no such line the plugin counts along main_route);
   notes   free text.
 
 Each stretch between two stops is the shortest way along the plan (centimetres plus one per track, as the plugin
@@ -35,8 +36,8 @@ Staging (the rows whose sheet is staging). Staging's drawings take no main_route
 would turn on the direction letters of a route), so its lines write two other things in plan_generated.json's staging
 section (name_main, the runs of the tracks on a main line: "1A-23A", hartlib.layout.track_names.run_of). The name store
 gives each of them an entry flagged "main" in the plugin's `name` edit, and no other track is flagged; a helix end and
-the short link between the halves of a crossover are left out, as the plugin marks them itself. A line with `count` yes is the way the mileposts run: milepost_route is its stops, one hop from each to the
-next (the origin, Switch 1 at MP 5.7, stays in milepost_origin).
+the short link between the halves of a crossover are left out, as the plugin marks them itself. A line with `count` yes, on either sheet, is the way the mileposts run: milepost_route is its stops, one hop from each
+to the next (the origin is milepost_origin in plan_overrides.json).
 """
 
 from __future__ import annotations
@@ -313,9 +314,10 @@ def prepared(
     return g, node_ref
 
 
-def generated_main_upper(hops: list) -> dict:
-    """The keys of plan_generated.json's main_upper section this writes."""
-    return {"main_route": hops}
+def generated_main_upper(hops: list, counted: list) -> dict:
+    """The keys of plan_generated.json's main_upper section this writes. With no line marked `count` there is no
+    milepost_route: the plugin then counts along main_route."""
+    return {"main_route": hops, **({"milepost_route": counted} if counted else {})}
 
 
 def line_edges(plan: Plan, rows: list[dict]) -> set[str]:
@@ -376,11 +378,12 @@ def main(argv=None) -> int:
     try:
         overrides = layer_files.read("plan_overrides", "main_upper", pd.DATA)
         g, by_label = prepared(overrides)
-        hops = route(Plan(g, by_label), read_lines("main_upper"))
+        plan, lines = Plan(g, by_label), read_lines("main_upper")
+        hops = route(plan, lines)
         st = layer_files.read("plan_overrides", "staging", pd.DATA)
         sg, sby = prepared(st, "staging", STAGING_GRAPH)
         updates = {
-            "main_upper": generated_main_upper(hops),
+            "main_upper": generated_main_upper(hops, milepost_route(plan, lines)),
             "staging": staging_keys(st, Plan(sg, sby), read_lines("staging")),
         }
         want = layer_files.generated_texts(updates, pd.DATA)

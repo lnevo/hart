@@ -1245,23 +1245,23 @@
     ],
     "main-level": [
       "Main level",
-      "Switches 101 to 135, placeholder control points"
+      "Switches 101 to 127"
     ],
-    "upper-level": [
-      "Upper level",
-      "Switches 201 to 245, placeholder control points"
+    "coke-works": [
+      "Coke Works",
+      "Switches 129 to 145"
     ]
   },
   "levels": [
     "staging-level",
     "main-level",
-    "upper-level"
+    "coke-works"
   ],
   "schematic": {
     "title": "System schematic",
-    "caption": "System schematic: staging, main and upper level.",
+    "caption": "System schematic: staging, main level and Coke Works.",
     "svg": "crew/maps/schematic/system-schematic.svg",
     "pdf": "crew/maps/schematic/system-schematic.pdf",
-    "alt": "System schematic of the whole layout: staging, main level and upper level, with switch numbers, track names and masts."
+    "alt": "System schematic of the whole layout: staging, main level and Coke Works, with switch numbers, track names and masts."
   }
 }
