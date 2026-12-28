@@ -3,9 +3,11 @@ command. A stand-in ssh on PATH records any call, so a refusal that still connec
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -87,7 +89,12 @@ class WinRunSlots(unittest.TestCase):
         self.bin.mkdir()
         (self.bin / "nproc").write_text("#!/bin/sh\necho 8\n")
         (self.bin / "nproc").chmod(0o755)
-        env = dict(os.environ, WIN_RUN_SLOTS="2", HART_WIN_SSH="nobody@example.invalid")
+        self.held: dict[int, subprocess.Popen] = {}
+        self.render()
+
+    def render(self, **env: str) -> None:
+        base = {k: v for k, v in os.environ.items() if k != "WIN_RUN_SLOT_POLL"}
+        env = dict(base, WIN_RUN_SLOTS="2", HART_WIN_SSH="nobody@example.invalid", **env)
         script = subprocess.run(
             ["bash", str(WIN_RUN), "--print-script", "--", "true"],
             cwd=ROOT,
@@ -103,6 +110,19 @@ class WinRunSlots(unittest.TestCase):
             f'set -euo pipefail\nmain="{self.tmp}/main"\n#{block}\necho "jobs=$CHECK_MAX_JOBS slot=$got"\n'
         )
 
+    def stand_in_sleep(self, frees: tuple[int, ...] = ()) -> Path:
+        # why: no real wait; it writes the seconds asked to the returned file, frees the slots held (it returns once
+        # they are free) or, with none to free, ends the block that sleeps (a wait that reached its sleep)
+        seen = self.tmp / "slept"
+        lines = [f'echo "$1" >>"{seen}"']
+        for slot in frees:
+            lock = self.tmp / f"main/.git/win_run.slot{slot}"
+            lines += [f"kill -9 -{self.held[slot].pid}", f'"{FLOCK}" -w 10 "{lock}" true']
+        sleep = self.bin / "sleep"
+        sleep.write_text("#!/bin/sh\n" + "\n".join(lines or ["kill -TERM $PPID"]) + "\n")
+        sleep.chmod(0o755)
+        return seen
+
     def run_block(self, timeout: float) -> subprocess.CompletedProcess:
         env = dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}")
         try:
@@ -116,9 +136,25 @@ class WinRunSlots(unittest.TestCase):
             )
 
     def hold(self, slot: int) -> subprocess.Popen:
-        p = subprocess.Popen([FLOCK, str(self.tmp / f"main/.git/win_run.slot{slot}"), "sleep", "30"])
-        self.addCleanup(p.kill)
+        p = subprocess.Popen(
+            [FLOCK, str(self.tmp / f"main/.git/win_run.slot{slot}"), "sleep", "30"], start_new_session=True
+        )
+        self.addCleanup(self.kill_group, p)
+        self.held[slot] = p
         return p
+
+    @staticmethod
+    def kill_group(p: subprocess.Popen) -> None:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(p.pid, signal.SIGKILL)
+        p.wait()
+
+    def wait_held(self, slot: int) -> None:
+        lock = self.tmp / f"main/.git/win_run.slot{slot}"
+        deadline = time.monotonic() + 10
+        while subprocess.run([str(FLOCK), "-n", str(lock), "true"]).returncode == 0:
+            self.assertLess(time.monotonic(), deadline, f"slot {slot} was never taken")
+            time.sleep(0.01)
 
     def test_a_free_slot_gives_half_the_cpus(self) -> None:
         done = self.run_block(10)
@@ -147,6 +183,32 @@ class WinRunSlots(unittest.TestCase):
         self.assertEqual(0, done.returncode, done.stderr)
         self.assertIn("win_run.sh: waited 10 s for a Windows slot", done.stderr)
         self.assertNotIn("waited", self.run_block(10).stderr, "a run that did not wait says nothing")
+
+    def test_the_slot_poll_is_10_s_unless_the_environment_gives_a_whole_number_above_0(self) -> None:
+        for value, want in (
+            (None, "10"),
+            ("3", "3"),
+            ("120", "120"),
+            ("", "10"),
+            ("0", "10"),
+            ("abc", "10"),
+            ("-5", "10"),
+            ("2.5", "10"),
+            ("07", "10"),
+            (" 5", "10"),
+            ("5 ", "10"),
+            ("1e3", "10"),
+        ):
+            with self.subTest(value=value):
+                self.render(**({} if value is None else {"WIN_RUN_SLOT_POLL": value}))
+                self.hold(0), self.hold(1)
+                self.wait_held(0), self.wait_held(1)
+                seen = self.stand_in_sleep(frees=(0, 1))
+                seen.unlink(missing_ok=True)
+                done = self.run_block(30)
+                self.assertEqual(0, done.returncode, done.stderr)
+                self.assertEqual([want], seen.read_text().split(), "one sleep, never 0")
+                self.assertIn(f"win_run.sh: waited {want} s for a Windows slot", done.stderr)
 
 
 class WinRunWaitRow(unittest.TestCase):
