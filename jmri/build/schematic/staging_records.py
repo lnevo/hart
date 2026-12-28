@@ -1,6 +1,6 @@
 """The records staging_device_map.py reads staging's rows into and gives its readers: the plugin's names for the
 staging band (StagingNames), its masts as the plugin and build_signals.py read them, and the type names of the shapes
-it passes on. staging_device_map re-exports them."""
+it passes on."""
 
 from __future__ import annotations
 

@@ -103,7 +103,7 @@ def end_label(bands: Bands, joined: Joined, bi: int, node_id: str) -> str:
 def end_leg(bands: Bands, joined: Joined, bi: int, end: Leg) -> str:
     """A track end (node, port) by its plan switch label and leg ("103AB", "113C"; a moved switch's star dropped),
     followed through a connector to the switch beyond it as end_ref does; "helix" at a helix end, "end" at any other
-    (a bumper). The same key staging_device_map.end_key gives a run's end, so it comes from the plan, not the drawing."""
+    (a bumper). The same key strand_keys.end_key gives a run's end, so it comes from the plan, not the drawing."""
     node, port = end
     d = bands[bi][1]["nodes"][node]
     if d["kind"] in ("switch", "dx"):

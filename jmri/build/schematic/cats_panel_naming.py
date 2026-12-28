@@ -47,7 +47,7 @@ def placeholder(strand: Mapping[str, Any]) -> str:
 
 def name_loop_halves(bands: Bands, device: DeviceMap | None = None) -> Bands:
     """A copy of `bands` as the device map holds them. Each main and upper strand carries its trial key (`trial`,
-    read by placeholder): the switch-and-leg key of its piece (staging_device_map.band_refs, one grammar for every
+    read by placeholder): the switch-and-leg key of its piece (strand_keys.band_refs, one grammar for every
     level; strand_placeholders, one desk block per strand; CatsPanelError on a connector the plugin's
     partners do not pair). Each balloon loop is two desk blocks: each half's strand is named by its device map
     block less "Track " (the plugin parts a turnback between two differently named tracks in the middle of its run,
