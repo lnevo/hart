@@ -107,9 +107,7 @@ class Levels(unittest.TestCase):
         sheet, _le_mod, _core = bl.plugin()
         bands = B.name_loop_halves(B.pd.solved_sheet(sheet).bands)
         main = next(b for t, b, _o in bands if B.bdm.band_level(t) == 2)
-        self.assertLessEqual(
-            {"Track 107B-109A", "Track 103B-end"}, {s["trial"] for s in main["strands"].values()}
-        )
+        self.assertLessEqual({"Track 107B-109A", "Track 103B-end"}, {s["trial"] for s in main["strands"].values()})
         self.assertFalse(
             [s for t, b, _o in bands if B.bdm.band_level(t) for s in b["strands"].values() if "trial" not in s]
         )

@@ -198,11 +198,6 @@ class SignalsCheck(unittest.TestCase):
         self.assertEqual(self.bs.leg_problems(row, plain), [])
         self.assertRegex(self.bs.leg_problems(dict(row, leg="B"), plain)[0], "is no loop")
 
-    def test_the_committed_loop_masts_name_their_legs(self) -> None:
-        rows = PD.layer_files.read("signals", "main_upper")["signals"]
-        legs = {r["mast"]: r.get("leg") for r in rows if r["_edge"] == "e33"}
-        self.assertEqual(legs, {"A83": "C", "A84": "B", "108LA": "B", "108LB": "C"})
-
     def test_skips_without_the_plugin(self) -> None:
         self.assertEqual(self.without_plugin(), 0)
 
@@ -322,7 +317,7 @@ class SignalsCheck(unittest.TestCase):
     def test_a_run_not_in_the_plan_fails(self) -> None:
         masts = self.bs.sdm.load_signal_masts()
         first = next(i for i, m in enumerate(masts) if m["signal"] == "2R")  # a turnout mast, switch 1 to 23
-        anchor = next(i for i, m in enumerate(masts) if m["signal"] == "67")  # an anchor at the K-1/K-2 turnback
+        anchor = next(i for i, m in enumerate(masts) if m["signal"] == "81")  # an anchor at the K-1/K-2 turnback
         self.assertEqual((masts[first]["kind"], masts[anchor]["kind"]), ("turnout", "anchor"))
         for i, field, value, why in (
             (first, "schematic_edge", "e9999", "not in the plan graph"),

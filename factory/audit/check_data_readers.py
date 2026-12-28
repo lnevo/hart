@@ -101,7 +101,6 @@ ALLOWED: dict[str, dict[str, str]] = {
     },
     "factory/audit/check_name_copies.py": dict.fromkeys(
         (
-            "block_numbering.csv",
             "discovered_sml.xml",
             "mast_cells.csv",
             "masts.csv",

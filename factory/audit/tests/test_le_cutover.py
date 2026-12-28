@@ -255,7 +255,7 @@ class ThreeLevels(unittest.TestCase):
         # The helix-join release: the helix bumpers become anchors, their tracks run on
         self.assertTrue([j for (b, j) in self.P.join_ends if b == 0])  # the helix joins reach staging
         self.assertEqual(self.names[staging_key(self.bands)]["joins"], "other")  # the build joins the helix
-        self.assertEqual(sum(1 for s in self.le.findall("tracksegment") if s.get("hidden") == "yes"), 4)
+        self.assertEqual(sum(1 for s in self.le.findall("tracksegment") if s.get("hidden") == "yes"), 3)
         self.assertEqual(self.P.scale, B.grid(page_prefs(), B.plugin()[1])[0])
 
     def test_the_panel_has_the_windows_shape(self) -> None:
@@ -324,8 +324,10 @@ class ThreeLevels(unittest.TestCase):
         titles = [lb for lb in self.P.labels if lb.get("kind") == "title"][1:]
         extent = B.plugin()[1].extent
         lows = [max(extent(self.P, 0)[3], self.P.items["bottom"]), extent(self.P, 1)[3]]
-        room = page_prefs().get("le_title_room", {})  # a band's title that much lower again (Upper: 20 px)
-        for (title, low), below in zip(zip(titles, lows), ("Main", "Upper")):
+        room = page_prefs().get(
+            "le_title_room", {}
+        )  # a band's title that much lower again (preferences.json, le_title_room)
+        for (title, low), below in zip(zip(titles, lows), ("Main", "Coke")):
             self.assertAlmostEqual(
                 title["box"][1] - low, page_prefs()["le_title_clear"] + room.get(below, 0), delta=1.0
             )
@@ -393,51 +395,9 @@ class ThreeLevels(unittest.TestCase):
         self.assertEqual(self.P.extra_x, {})  # no caller's items: the station clusters are parked
 
     def test_owner_layout_rules_of_2026_11_16_second_round(self) -> None:
-        import math
-
         xo = {t.get("turnoutname"): t for t in self.le.findall("layoutturnout") if "XOVER" in t.get("type")}
-        # 101 and 103 (one three-way switch): each two plain turnouts on its one name, their throats on the shared
-        # track two legs and Track 101-103's least length apart, each diagonal at 45 degrees
-        plain = defaultdict(list)
-        for t in self.le.findall("layoutturnout"):
-            if t.get("turnoutname") in ("Switch 101", "Switch 103"):
-                plain[t.get("turnoutname")].append(t)
-        self.assertEqual(
-            {k: sorted(t.get("type") for t in v) for k, v in plain.items()},
-            {"Switch 101": ["RH_TURNOUT", "RH_TURNOUT"], "Switch 103": ["LH_TURNOUT", "LH_TURNOUT"]},
-        )
-        shared = {t.get("ycen") for t in plain["Switch 101"]} & {t.get("ycen") for t in plain["Switch 103"]}
-        self.assertEqual(len(shared), 1)  # the one track both crossovers stand on
-        middle = {k: next(t for t in v if t.get("ycen") in shared) for k, v in plain.items()}
-        throats = abs(float(middle["Switch 103"].get("xcen")) - float(middle["Switch 101"].get("xcen")))
-        self.assertLessEqual(throats, 37)
-        for k, v in plain.items():
-            (x0, y0), (x1, y1) = sorted((float(t.get("xcen")), float(t.get("ycen"))) for t in v)
-            self.assertAlmostEqual(abs(y1 - y0), abs(x1 - x0), delta=0.5, msg=k)
-        self.assertNotIn("101-103", {el.get("text") for el in self.le.iter("positionablelabel")})
-        limited = {
-            re.search(r"switch (\d+)", line).group(1)
-            for line in self.P.log
-            if "no room for" in line and "crossover" in line
-        }
-        self.assertFalse(limited & {"225", "243"})
-        # 243 (241 before the upper renumber, 2026-11-19) was short of room from the straight-level rules
-        # (2026-11-18) until the 1920 x 1032 window's wider grid (2026-11-21): drawn at 45.8 degrees, owner accepted,
-        # then slid to the band's angle and rounded to whole pixels (schematic-maps 0.1.42). It has room now and stands
-        # at 45 degrees; whichever way it is drawn it stays at no more than 46
-        x243 = next(
-            t
-            for t in self.le.findall("layoutturnout")
-            if t.get("turnoutname") == "Switch 243" and "XOVER" in t.get("type")
-        )
-        p243 = {L: (float(x243.get("x" + L.lower())), float(x243.get("y" + L.lower()))) for L in "ABCD"}
-        dx = (p243["D"][0] + p243["C"][0] - p243["A"][0] - p243["B"][0]) / 2
-        dy = (p243["D"][1] + p243["C"][1] - p243["A"][1] - p243["B"][1]) / 2
-        self.assertLessEqual(math.degrees(math.atan2(abs(dy), abs(dx))), 46.0)
-        # SW-101 once, below its lower turnout
-        labels = [el for el in self.le.iter("positionablelabel") if el.get("text") == "SW-101"]
-        self.assertEqual(len(labels), 1)
-        self.assertGreaterEqual(int(labels[0].get("y")), max(float(t.get("ycen")) for t in plain["Switch 101"]))
+        # SW-101 once: a switch's number is drawn once
+        self.assertEqual(sum(el.get("text") == "SW-101" for el in self.le.iter("positionablelabel")), 1)
         # the OS lamps are parked with the Dispatcher System: none on the panel, and the parked
         # file keeps one for every half of a single crossover, each anchored to its half's own OS block
         self.assertFalse([el for el in self.le.iter("sensoricon") if (el.get("sensor") or "").startswith("BS ")])
@@ -447,8 +407,8 @@ class ThreeLevels(unittest.TestCase):
         for name in ("Switch 7", "Switch 23", "Switch 35"):
             t = xo[name]
             self.assertLessEqual({t.get("blockname"), t.get("blockcname")}, lamps, name)
-        # staging from Plane to East End drawn two columns west (staging's le_shift), and Track 235-241's straight
-        # at 241 longer (main_upper's le_longer_straights): on the Layout Editor bands only, applied by the plugin
+        # staging from Plane to East End drawn two columns west (staging's le_shift): on the Layout Editor bands only,
+        # applied by the plugin; every other track keeps its length
         raw = B.schematic()[0]
         drawn = B.plugin()[1].drawn_bands(raw, page_prefs())
         shift = raw[0][2]["le_shift"]["Staging"]
@@ -462,12 +422,7 @@ class ThreeLevels(unittest.TestCase):
             for sid in b0["need"]
             if b0["need"][sid] != b1["need"][sid]
         ]
-        self.assertEqual(len(changed), 1)
-        i, sid = changed[0]
-        self.assertAlmostEqual(
-            raw[i][1]["need"][sid][0] - drawn[i][1]["need"][sid][0],
-            page_prefs()["le_longer_straights"]["Upper"][0]["columns"],
-        )
+        self.assertEqual(changed, [])
 
     def test_station_buttons_show_no_track_word(self) -> None:
         # parked with the Dispatcher System: none on the candidate, all 12 in the parked lamps file
@@ -484,9 +439,8 @@ class ThreeLevels(unittest.TestCase):
         self.assertIn("MoveToTrack_EH-1_stored", {el.get("sensor") for el in buttons})  # the names keep it
 
     def test_main_and_upper_masts_and_no_sensors(self) -> None:
-        """Main and upper: their masts (masts.csv: control-point masts and APB intermediates), each in the slot JMRI resolves to its
-        facing track and protected OS block (108LA and 108LB on Switch 107's normal and diverging legs, facing the 107
-        Loop's two halves; 226RA and 226RB each protecting its own corner of double crossover 225), on virtual heads
+        """Main and upper: their masts (masts.csv), each in the slot JMRI resolves to its
+        facing track and protected OS block (110LA and 110LB on Switch 109's normal and diverging legs), on virtual heads
         and masts signal_coordinator.py never enrols; no sensors."""
         level = {t["ident"] for t in self.P.turnouts if t["band"]} | {k for k, p in self.P.points.items() if p["band"]}
         rows = {r["mast"]: r for r in B.read_level_masts()}
@@ -503,11 +457,11 @@ class ThreeLevels(unittest.TestCase):
                 normal = "B" if turnouts[ident]["continuing"] == "2" else "C"
                 self.assertEqual(m["slot"] == normal, rows[m["mast"]]["leg"] == "normal", m["mast"])
         slot = {m["mast"]: (self.P.name(m["ident"]), m["slot"]) for m in on_level}
-        normal = "B" if turnouts[slot["Mast 108LA"][0]]["continuing"] == "2" else "C"
-        self.assertEqual((slot["Mast 108LA"][1], slot["Mast 108LB"][1]), (normal, "BC".replace(normal, "")))
+        normal = "B" if turnouts[slot["Mast 110LA"][0]]["continuing"] == "2" else "C"
+        self.assertEqual((slot["Mast 110LA"][1], slot["Mast 110LB"][1]), (normal, "BC".replace(normal, "")))
         self.assertEqual(
-            {m: (rows[m]["facing"], rows[m]["protects"]) for m in ("Mast 226RA", "Mast 226RB")},
-            {"Mast 226RA": ("Track 223-225 1", "OS Switch 225a"), "Mast 226RB": ("Track 223-225 2", "OS Switch 225d")},
+            {m: (rows[m]["facing"], rows[m]["protects"]) for m in ("Mast 110LA", "Mast 110LB")},
+            {"Mast 110LA": ("Track 109-115", "OS Switch 109"), "Mast 110LB": ("Track 109-111", "OS Switch 109")},
         )
         heads = [h for h in self.root.find("signalheads") if T.is_new(h)]
         masts = [m for m in self.root.find("signalmasts") if T.is_new(m)]
@@ -564,13 +518,9 @@ class ThreeLevels(unittest.TestCase):
     def test_switch_numbers_and_track_names(self) -> None:
         labels = [el for el in self.le.iter("positionablelabel") if el.get("text")]
         numbers = {el.get("text"): el.get("size") for el in labels if el.get("text").startswith("SW-")}
-        # a single crossover reads by its number; the helix-top 127 and 131 keep a half on each level
-        self.assertLessEqual({"SW-101", "SW-225", "SW-245", "SW-127A", "SW-127B", "SW-131A", "SW-131B"}, set(numbers))
-        # 121 and 125 (halves joined B to C, drawn as two turnouts on one name) carry their number once, with no
-        # half's letter (schematic-maps 0.1.43)
-        for n in ("121", "125"):
-            self.assertEqual([t for t in numbers if re.fullmatch(rf"SW-{n}[AB]?", t)], [f"SW-{n}"], n)
-        self.assertNotIn("SW-101A", numbers)
+        # a single crossover reads by its number, as a plain turnout does
+        self.assertLessEqual({"SW-7", "SW-35", "SW-101", "SW-127", "SW-145"}, set(numbers))
+        self.assertEqual([t for t in numbers if not re.fullmatch(r"SW-\d+", t)], [])  # no half's letter
         self.assertEqual(set(numbers.values()), {"12"})  # candidate C1: SW- kept, 12 px (2026-11-21)
         names = {lb["text"] for lb in self.P.labels if lb.get("kind") == "name" and lb["band"]}
         tracks = {v.removeprefix("Track ") for v in self.device.values() if v.startswith("Track ")}

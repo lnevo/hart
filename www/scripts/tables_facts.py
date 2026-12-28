@@ -78,7 +78,7 @@ GROUPS = {
     "filehistory": ("end", "File history", "A short record of loads and stores."),
 }
 # What the page calls a band where its title is not the public name.
-BAND_WORDS = {"Staging level": "The lower level", "Main level": "The main level", "Upper level": "The upper level"}
+BAND_WORDS = {"Staging level": "The lower level", "Main level": "The main level", "Coke Works": "The coke works"}
 # What each panel is. A panel not listed here stops the build.
 PANELS = {
     "USS CTC": "The lever machine, a Panel Editor screen.",

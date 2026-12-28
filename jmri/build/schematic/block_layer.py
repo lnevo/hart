@@ -27,8 +27,7 @@ What it makes, for each level drawn on a band:
   is its row's cm and the rest of the track is its own block.
 
 LINK_CM is 50 cm on every level: staging's wiring folds every track between two switches up to
-42 cm (11-13) by the rule, and its next is Barn at 92 cm; on main and upper it folds 25 links, the longest 229-233
-(48.2 cm).
+42 cm (11-13) by the rule, and its next is Barn at 92 cm; on the main level it folds 10 links.
 
 block_overrides.csv (block_override_rows.OVERRIDE_COLUMNS, read and checked for shape by block_override_rows.read_block_overrides, the
 one reader of the file), every row the owner's fact, keyed by switch numbers so a new export moves rows with their

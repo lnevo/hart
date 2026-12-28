@@ -305,9 +305,7 @@ class MainAndUpper(unittest.TestCase):
         dm = B.load_device_map()
         occ = dm.occupancy
         self.assertEqual(set(occ), set(dm.blocks))  # one per block
-        self.assertEqual(
-            len(occ), 57
-        )  # the links are parts, not blocks
+        self.assertEqual(len(occ), 57)  # the links are parts, not blocks
         self.assertTrue(all(occ[b].user_name == B.bdm.occupancy_user(b) for b in dm.blocks))
         self.assertTrue(all(occ[b].jmri_name == B.bdm.block_sensor(b) for b in dm.blocks))
         planned = {r.user_name: r.system_name for r in occ.values() if r.system_name}
@@ -395,11 +393,7 @@ class MainAndUpper(unittest.TestCase):
         got = json.loads(B.BINDINGS.read_text(encoding="utf-8"))
         dm = B.load_device_map()
         sensors = B.railroad.read_tables(B.paths.TABLES_XML).sensors
-        level = {
-            e.get("name", k): e
-            for k, e in got["blocks"].items()
-            if e.get("name", k) in dm.blocks
-        }
+        level = {e.get("name", k): e for k, e in got["blocks"].items() if e.get("name", k) in dm.blocks}
         self.assertGreater(len(level), 50)  # the links are parts since step 5 part 2: not device map blocks
         for name, e in sorted(level.items()):
             with self.subTest(block=name):

@@ -86,13 +86,13 @@ def level_switch_bindings(
     system name: split_system_name), closed on leg B (NORMAL) and thrown on leg C. A crossover's halves, on one band or two,
     each take the one turnout, and each half is closed on the leg away from its other half and thrown on the leg
     toward it: on one band, the link leg the plugin pairs it by (schematic.core.crossover_halves: leg C for most
-    halves, leg B for 121B and 125B, which the plan joins by their leg B); on two bands, leg C, which must lead to
+    halves, leg B for a half the plan joins by its leg B); on two bands, leg C, which must lead to
     the link between the levels. A lettered half that is neither stops the build, with the plugin's reason. A double
     crossover's one turnout moves all four of its points (the plugin: B along the through tracks, C into the X).
     `dx_corners` ({switch number: {leg: Layout Editor corner}}, build_device_map.dx_corners) gives a double crossover
     a desk block per corner, named as the Layout Editor's (OS Switch <n>a to d, by the corner each leg reaches), and
     the middle of its X OS Switch <n>. A crossover half block_overrides.csv gives an OS block of its own
-    (device_map_schematic.half_blocks: 119A, OS Switch 119a) is bound to it (`block`), as staging's halves are."""
+    (device_map_schematic.half_blocks: <n>A, OS Switch <n>a) is bound to it (`block`), as staging's halves are."""
     try:
         core = schematic_plugin()[2]
     except BuildError as exc:  # the plugin not found, or not at its pinned commit

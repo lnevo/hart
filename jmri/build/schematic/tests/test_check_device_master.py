@@ -100,7 +100,9 @@ class RowRules(Master):
         """A track is in the control points of its end switches: Track 121-123 joins CP 115 and CP 123, and the
         stations those switches stand in."""
         ends = self.ends()
-        self.assertEqual(ends["Track 121-123"], {"CP 115", "Aristech Chemical", "CP 123", "A. Stucki Co. + Ferrell Gas"})
+        self.assertEqual(
+            ends["Track 121-123"], {"CP 115", "Aristech Chemical", "CP 123", "A. Stucki Co. + Ferrell Gas"}
+        )
         self.assertFalse(hasattr(cdm, "KNOWN_CP"))
         self.assertEqual(
             cdm.row_problems(self.lines, self.cps, rules=cdm.CpRules(ends_cps=ends, places=self.places)), []
@@ -121,7 +123,9 @@ class RowRules(Master):
             cdm.row_problems(self.lines, self.cps, rules=cdm.CpRules(places=self.places, line_places=line_places)), []
         )
         got = cdm.row_problems(
-            self.edited({("1", "Track Barn"): dict(cp="CP 101"), ("2", "BS 121-123"): dict(cp="Aristech Chemical;CP 107")}),
+            self.edited(
+                {("1", "Track Barn"): dict(cp="CP 101"), ("2", "BS 121-123"): dict(cp="Aristech Chemical;CP 107")}
+            ),
             self.cps,
             rules=cdm.CpRules(places=self.places, line_places=line_places),
         )

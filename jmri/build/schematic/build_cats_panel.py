@@ -26,16 +26,16 @@ turns them ABS with the rest. They take their names from the block rows of
 the main and upper rows of the device master (by the schematic tracks each holds). Their switches
 command and report the turnouts their device-master rows give (internal today, IT:HART:C3:<n>; cats_panel's
 split_system_name), closed on the drawn leg B, which is
-NORMAL; double crossover 225 too, its one turnout moving all four points, and a desk block per corner as in the
-Layout Editor, OS Switch 225a to d on their corners' detectors, with the middle of its X a block of its own and no
-detector: the plugin's `corners` binding, which opens a row between its tracks on the upper level), and their
+NORMAL; a double crossover too, its one turnout moving all four points, and a desk block per corner as in the
+Layout Editor, OS Switch <n>a to d on their corners' detectors, with the middle of its X a block of its own and no
+detector: the plugin's `corners` binding, which opens a row between its tracks), and their
 control-point masts (masts.csv, on virtual heads) are drawn and bound as staging's are: each on the track
 it faces at the switch it protects (level_signals), its CATS template the one staging's masts of its appearance type
 take. Every main and upper desk block is bound to its virtual occupancy sensor (the device map's jmri_name,
 IS:HART:C3:B:<block key>, hartlib.layout.level_devices), as OCCUPIEDSPEC / UNOCCUPIEDSPEC (the physical plant is a draft,
 swapped in later by the device map alone); the planned detector, when the
 map has one, is kept in the bindings as _planned_occupied / _planned_unoccupied for the record and is not on the
-panel. The middle of 225's X, a desk-only block, has no sensor. Each helix track is one desk
+panel. The middle of a double crossover's X, a desk-only block, has no sensor. Each helix track is one desk
 block over both bands it is drawn on (cats_helix_blocks "one": one JMRI block from its staging switch to its main
 or upper switch), named and bound as the main and upper device map gives it (Track Helix Outer,
 Track Helix Inner: its virtual sensor), the staging device map naming the same block for the staging piece.

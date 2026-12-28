@@ -65,8 +65,10 @@ class HartBandPanelHider(object):
         self.tries += 1
         if self.tries >= self.MAX_TRIES:
             missing = [t for t in self.BAND_PANELS if self.frame(t) is None]
-            print("HART: band panels not all open after %d passes; never found: %s"
-                  % (self.MAX_TRIES, ", ".join(missing) or "none"))
+            print(
+                "HART: band panels not all open after %d passes; never found: %s"
+                % (self.MAX_TRIES, ", ".join(missing) or "none")
+            )
             return
         ThreadingUtil.runOnGUIDelayed(self.run, self.DELAY_MS)
 

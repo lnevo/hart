@@ -182,7 +182,6 @@ class CommittedMastFiles(unittest.TestCase):
         self.assertEqual(got, INTERMEDIATES)
 
 
-
 def main_upper_rule(no_pruning: bool = False) -> dict:
     """mast_plan.plan's main and upper masts over the committed plan, through build_device_map.plan_masts, the
     function build() calls. `no_pruning` turns reaches_signal off, to show what it leaves out."""

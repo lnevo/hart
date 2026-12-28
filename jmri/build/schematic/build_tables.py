@@ -19,7 +19,7 @@ tables.xml is an output; nothing reads it as a source. It is, in this order:
 3. the Layout Editor build on that base (build_layout_le.build), which adds no bean: the "HART Railroad"
    panel (make panels
    checks it against the owner-approved fingerprint after this writes it: check_approved.py le-panel), then the
-   three band panels after it, "Staging Level", "Main Level" and "Upper Level": copies of that panel trimmed to one
+   three band panels after it, "Staging Level", "Main Level" and "Coke Works": copies of that panel trimmed to one
    band each, joined by edge connectors where the full panel joins two bands (band_panels.add);
 4. the discovered Signal Mast Logic and mast properties, data/schematic/discovered_sml.xml, which only
    --discovered-from writes. The build stops when that file names a mast the tables no longer hold (a mast renamed

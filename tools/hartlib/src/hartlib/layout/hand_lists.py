@@ -210,9 +210,8 @@ def os_block_name(
 ) -> str:
     """The generated name of the OS block with device ID `ident`: os:<n> is OS Switch <n>; a crossover half,
     os:<n>:A-<end>, is the half whose leg A runs to the end's switch, named by its crossover_half row (`halves`:
-    {(level, crossover, switch): name}); a double crossover's corner, os:<n>:<leg> (os:225:D), is named by the device
-    master (`names`, hartlib.layout.devices.user_names, default the repo's: its letter is not its leg, OS Switch 225a is
-    os:225:C). HandListError on an ID of no OS block, a half with no crossover_half row, or a corner the master
+    {(level, crossover, switch): name}); a double crossover's corner, os:<n>:<leg>, is named by the device
+    master (`names`, hartlib.layout.devices.user_names, default the repo's: its letter is not its leg). HandListError on an ID of no OS block, a half with no crossover_half row, or a corner the master
     lacks."""
     m = OS_ID.fullmatch(ident)
     if not m:

@@ -142,8 +142,8 @@ def match_turnout(by: Mapping[str, Item], blocks: set[str]) -> Item | None:
     """The turnout an OS block names ("OS Switch 9" is Switch 9); None when no block names one."""
     for bl in sorted(blocks):
         name = bl.replace("OS ", "").lower()
-        # a double crossover's corner block (OS Switch 225b) is a block of the Layout Editor, not a turnout: its
-        # points belong to the crossover's one turnout (Switch 225)
+        # a double crossover's corner block (OS Switch <n>b) is a block of the Layout Editor, not a turnout: its
+        # points belong to the crossover's one turnout (Switch <n>)
         for key in (name, re.sub(r"(?<=\d)[a-d]$", "", name)):
             it = by.get(key)
             if it is not None and it.get("kind") == "turnout":

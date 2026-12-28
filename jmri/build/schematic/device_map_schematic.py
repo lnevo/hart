@@ -295,7 +295,7 @@ def check_helix_ends(
     bands: Bands, joined: Joined, found: Sequence[Track], helix: Mapping[str, Mapping[str, str]]
 ) -> None:
     """Stop unless each track up the helix ends at the switch plan_overrides.json gives it (level_switch, the label the
-    drawing prints: 131A, 131B), so the file cannot give a helix track the other one's block."""
+    drawing prints: 101, 125), so the file cannot give a helix track the other one's block."""
     if not helix:
         return
     want = {v["block"]: v["level_switch"] for v in helix.values()}

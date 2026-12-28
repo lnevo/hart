@@ -451,12 +451,12 @@ class AdvisorNodeCasesTest(unittest.TestCase):
             [w.name for w in ns.blocks.overflow],
         )
 
-    def test_c11_holds_seven_with_67_and_68_on_c1(self):
+    def test_c11_holds_seven_with_81_and_82_on_c1(self):
         self.assertEqual(self.case("C11"), (7, [], [], [], []))
         self.assertEqual(self.nodes["C11"].errors, [])
         self.assertEqual(self.case("C1"), (4, [], [], [], []))
         heads = {h.id: h for h in self.std.heads}
-        self.assertEqual((heads["Mast 67 S"].node, heads["Mast 68 S"].node), ("C1", "C1"))
+        self.assertEqual((heads["Mast 81 S"].node, heads["Mast 82 S"].node), ("C1", "C1"))
         reviewed = SLOTS.node_slots(
             [heads[h] for h in self.approved], self.std.inputs.detectors, self.std.inputs.turnout_wiring
         )["C11"]
@@ -475,41 +475,30 @@ class AdvisorNodeCasesTest(unittest.TestCase):
         self.assertIn("Left out: BS Switch 35b, the Approach block of Mast 24RA T", note)
         self.assertIsNone(SHEETS.wont_fit(self.nodes["C11"]))
 
-    def test_c23_holds_switches_203_221_with_no_cap(self):
-        self.assertEqual(self.case("C23"), (8, [], [], [], []))
-
-    def test_c32_holds_switches_127_131_with_no_cap(self):
-        self.assertEqual(self.case("C32"), (8, [], [], [], []))
+    def test_c32_holds_switches_123_125_with_no_cap(self):
+        self.assertEqual(self.case("C32"), (4, [], [], [], []))
 
     def test_each_mast_sits_on_its_switchs_node(self):
         heads = {h.id: h for h in self.std.heads}
         want = {
-            "Mast 202R T": "C53",
-            "Mast 220R T": "C53",
-            "Mast 204RB T": "C23",
-            "Mast 222LA S": "C23",
-            "Mast 120RA T": "C43",
-            "Mast 112L T": "C133",
-            "Mast 118L T": "C133",
-            "Mast A84 S": "C43",
-            "Mast 124LA T": "C22",
-            "Mast 126RA T": "C42",
-            "Mast 128LA T": "C32",
-            "Mast 230LA T": "C21",
-            "Mast 226RA T": "C31",
-            "Mast 212LA S": "C14",
-            "Mast 218LA S": "C24",
+            "Mast 102R T": "C42",
+            "Mast 106RB S": "C42",
+            "Mast 108R T": "C33",
+            "Mast 110LB S": "C33",
+            "Mast 116LA S": "C24",
+            "Mast 122L B": "C24",
+            "Mast 124R T": "C32",
+            "Mast 126LA T": "C32",
         }
         self.assertEqual({h: heads[h].node for h in want}, want)
-        self.assertEqual(self.case("C53"), (6, [], [], [], []))
+        self.assertEqual(self.case("C24"), (3, [], [], [], []))
 
-    def test_c22_and_c42_cap_no_head(self):
-        self.assertEqual(self.case("C22")[2:], ([], [], []))
+    def test_c42_caps_no_head(self):
         self.assertEqual(self.case("C42")[2:], ([], [], []))
         self.assertLessEqual(self.case("C12")[0], 8)
 
-    def test_no_main_or_upper_node_caps_a_head_or_moves_a_mast(self):
-        for n in ("C21", "C31", "C22", "C32", "C42", "C23", "C33", "C43", "C53", "C14", "C24"):
+    def test_no_main_level_node_caps_a_head_or_moves_a_mast(self):
+        for n in ("C24", "C32", "C33", "C42"):
             with self.subTest(node=n):
                 self.assertEqual(self.case(n)[1:4], ([], [], []))
 
@@ -539,7 +528,7 @@ class AdvisorNodeCasesTest(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(SLOTS.main(["--level", "1"]), 0)
         self.assertTrue(SLOTS.failed(self.nodes))
-        self.assertTrue(self.nodes["C22"].errors)
+        self.assertTrue(self.nodes["C32"].errors)
         self.assertEqual(self.nodes["C13"].errors, [])
 
 

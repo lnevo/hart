@@ -230,7 +230,9 @@ class Masts(unittest.TestCase):
         rows = [r["mast"] for r in k["F"].level_masts if not r["switch"]]
         self.assertTrue(rows and all(m.startswith("Bumper ") for m in rows), rows)
         signals = {sg["mast"]: sg for sg in k["bands"][0][2]["signals"] if sg["mast"] in ("81", "82")}
-        self.assertEqual({m: (sg["dir"], sg["heads"]) for m, sg in signals.items()}, {"81": ("west", 1), "82": ("east", 1)})
+        self.assertEqual(
+            {m: (sg["dir"], sg["heads"]) for m, sg in signals.items()}, {"81": ("west", 1), "82": ("east", 1)}
+        )
         self.assertEqual({m: sg["names"] for m, sg in signals.items()}, dict.fromkeys(("81", "82"), ["K-1", "K-2"]))
 
 

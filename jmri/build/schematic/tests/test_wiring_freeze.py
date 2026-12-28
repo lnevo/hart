@@ -365,7 +365,9 @@ class TheBuild(unittest.TestCase):
         cls.rr = bdm.railroad.Railroad(bdm.sources(), upto="inputs")
 
     def build(self, frozen, pins=None, masts=None):
-        _cp, rows, _parts = bdm.build(self.solved, bdm.MapInputs.of(self.rr), bdm.Supplied(frozen=frozen, pins=pins, masts=masts))
+        _cp, rows, _parts = bdm.build(
+            self.solved, bdm.MapInputs.of(self.rr), bdm.Supplied(frozen=frozen, pins=pins, masts=masts)
+        )
         return {(r["layer"], r["user_name"]): r for r in rows}
 
     def freeze(self, cp, today="2026-11-21"):

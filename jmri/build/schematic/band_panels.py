@@ -14,8 +14,8 @@ first) to its own bottom: its box (P.band_boxes), and for the staging band also 
 generated-panel marker label are copied into every band panel, the options under the band panel's name. An element
 in no band, in two bands, or of a kind this module does not know stops the build (BandPanelError).
 
-The hidden track segments that join two bands (P.joins: the two helix tracks and the two halves of crossovers 127 and
-131 on the main and upper levels) are left out of the band panels. Each of their end anchors becomes an edge
+The hidden track segments that join two bands (P.joins: the two helix tracks and Track 127-129, which joins the
+Main Level and the Coke Works) are left out of the band panels. Each of their end anchors becomes an edge
 connector: a positionablepoint of type EDGE_CONNECTOR whose connect1name is the track segment it ends on that panel,
 linkedpanel the other band panel's name and linkpointid the anchor at the far end (JMRI 5.16
 PositionablePointViewXml; the link is made when the second panel loads). A join is inside one block, so the

@@ -474,9 +474,7 @@ class CommittedMainAndUpper(unittest.TestCase):
         self.assertEqual({e["normal"] for e in level.values()}, {"B"})  # closed on leg B: no crossover half here
         names = {e["name"] for e in self.bound["masts"].values()}
         self.assertLessEqual(B.level_masts.visible_names(levels=(2, 3)), names)
-        self.assertEqual(
-            len(B.level_masts.visible_names(levels=(2, 3))), 18
-        )  # masts.csv main level rows
+        self.assertEqual(len(B.level_masts.visible_names(levels=(2, 3))), 18)  # masts.csv main level rows
         hidden = B.level_masts.names(levels=(2, 3)) - B.level_masts.visible_names(levels=(2, 3))
         self.assertEqual(len(hidden), 14)  # buffer-stop destinations, never on a desk
         self.assertFalse(hidden & names)

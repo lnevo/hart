@@ -349,9 +349,7 @@ class Readers(Copy):
         self.assertEqual((rr.switches[7].le_ident, rr.switches[7].hand), ("TO117", "L"))
         self.assertEqual(set(rr.switches), {r.switch for r in rr.switch_rows if r.level == 1})
         local = {s.switch: s for s in rr.local_switches}
-        self.assertEqual(
-            (local["103"].level, local["103"].area, local["103"].notes), (2, "North", "")
-        )
+        self.assertEqual((local["103"].level, local["103"].area, local["103"].notes), (2, "North", ""))
         self.assertNotIn("107", local)  # a control point switch: no area here
         self.assertEqual((rr.hands["101"].hand, rr.hands["101"].source), ("L", "plan"))
         self.assertFalse(any(label.isdigit() and int(label) < 100 for label in rr.hands))

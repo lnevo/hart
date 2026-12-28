@@ -75,8 +75,7 @@ class LiveDeskLevels(unittest.TestCase):
         level = {
             e.get("name", k): e
             for k, e in bound.items()
-            if "_planned_occupied" in e
-            or e.get("occupied", {}).get("DECADDR", "").startswith(LEVEL_SENSOR)
+            if "_planned_occupied" in e or e.get("occupied", {}).get("DECADDR", "").startswith(LEVEL_SENSOR)
         }
         self.assertGreater(len(level), 50)
         self.assertEqual(sorted(n for n, e in level.items() if "occupied" not in e), [])

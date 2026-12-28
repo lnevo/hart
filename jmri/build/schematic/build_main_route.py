@@ -25,7 +25,7 @@ by what the railroad calls things, and this works the hops out:
 
 Each stretch between two stops is the shortest way along the plan (centimetres plus one per track, as the plugin
 counts) that does not cut across a crossover (the short track between the A and B halves of one crossover number,
-131A and 131B), and stops when two ways tie. A loop's stretches that join neighbouring switches use that track, whatever its
+its two switches), and stops when two ways tie. A loop's stretches that join neighbouring switches use that track, whatever its
 length. A pair of switches the line crosses that has two tracks must be in `double`, so no choice between parallel
 tracks is made silently. Every hop is written [a, b, "direct"], marking every track between the two, in the order the
 line runs; switches are named by their number, so the hops do not depend on the plan's part numbers.
@@ -117,7 +117,7 @@ class Plan:
                     adj[e["v"]].append((e["u"], e))
 
     def crossing(self, e: dict) -> bool:
-        """The short track between the two halves of one crossover (131A to 131B): it is no part of a main line."""
+        """The short track between the two halves of one crossover (half A to half B): it is no part of a main line."""
         halves = [HALF.fullmatch(self.g["nodes"][n].get("label") or "") for n in (e["u"], e["v"])]
         return all(halves) and halves[0].group(1) == halves[1].group(1) and {h.group(2) for h in halves} == {"A", "B"}
 
