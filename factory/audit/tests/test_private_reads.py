@@ -42,6 +42,7 @@ GROUPS = {
     "external/model-railroad-skills/plugins/schematic-maps/x.py": {LENGTHS},
     "external/model-railroad-skills": {LENGTHS},
     "jmri/layouts/hart/data/schematic/block_overrides.csv": {LENGTHS},
+    "jmri/layouts/hart/data/schematic/inputs/main_parts.json": {LENGTHS},
     "jmri/layouts/hart/data/schematic/inputs/parts.json": {LENGTHS},
     "jmri/layouts/hart/data/schematic/inputs/main.json": BOTH,
     "jmri/layouts/hart/data/schematic/inputs/staging.json": BOTH,

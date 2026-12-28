@@ -127,7 +127,7 @@ class Refs(unittest.TestCase):
             half = edits.by_label(sg, "35@East Lead")
         except Exception as exc:  # a plugin older than label@track
             self.skipTest(f"the plugin does not know label@track yet: {exc}")
-        self.assertEqual(sg["nodes"][half]["alias"], "T95")
+        self.assertEqual(sg["nodes"][half]["alias"], "35A")
 
 
 if __name__ == "__main__":

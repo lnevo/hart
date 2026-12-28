@@ -1,4 +1,4 @@
-"""plan_routes: the walk of a route over plan parts, its errors, and the values read from the owner's plan 5.3c
+"""plan_routes: the walk of a route over plan parts, its errors, and the values read from the owner's plan 5.6I
 where it is on this machine (never in CI: the .any file stays private)."""
 
 import sys
@@ -13,10 +13,10 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/layouts/hart/scripts/tests", "jmri/layouts/hart/scripts")
 import infer_block_lengths as ibl  # noqa: E402
-import lengths_fixture  # noqa: E402  the routes' values on the plan 5.3c
+import lengths_fixture  # noqa: E402  the routes' values on the plan 5.6I
 import plan_routes as pr  # noqa: E402
 
-PLAN_C = pr.plan_path()  # plan_lengths.PLAN: ANYRAIL_PLAN, else the owner's copy; absent on GitHub CI
+PLAN = pr.plan_path()  # plan_lengths.PLAN: ANYRAIL_PLAN, else the owner's copy; absent on GitHub CI
 
 
 def turnout(index, x0=0.0):
@@ -131,12 +131,12 @@ class ReaderFails(unittest.TestCase):
                 pr.read_plan(Path("plan.any"))
 
 
-@unittest.skipUnless(PLAN_C.exists(), "the owner's plan 5.3c is not on this machine")
-class Plan53c(unittest.TestCase):
+@unittest.skipUnless(PLAN.exists(), "the owner's plan 5.6I is not on this machine")
+class PlanFile(unittest.TestCase):
     """The values read from the plan file are the fixture's, which the tests without the plan use."""
 
     def test_routes_read_from_the_plan(self):
-        self.assertEqual(pr.read_plan(PLAN_C), lengths_fixture.PLAN_ROUTES)
+        self.assertEqual(pr.read_plan(PLAN), lengths_fixture.PLAN_ROUTES)
 
 
 if __name__ == "__main__":

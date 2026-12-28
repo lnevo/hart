@@ -97,6 +97,7 @@ inputs = [
   "jmri/layouts/hart/data/schematic/block_numbering.csv",
   "jmri/layouts/hart/data/schematic/plan_overrides.json",
   "jmri/layouts/hart/data/schematic/inputs/main.json",
+  "jmri/layouts/hart/data/schematic/inputs/main_parts.json",
   "jmri/layouts/hart/data/schematic/inputs/parts.json",
   "jmri/layouts/hart/data/schematic/inputs/staging.json",
   "jmri/layouts/hart/data/schematic/interlockings.csv",
@@ -122,8 +123,8 @@ updates = [
   "jmri/layouts/hart/data/schematic/plan_generated.json",
 ]
 
-# block_lengths.csv's plan_in (the AnyRail plan 5.3c lengths) is written by plan_lengths.py, run by hand (it reads the
-# private plan file): this only checks it, in both modes. After device-map, since it finds the OS blocks in the device
+# block_lengths.csv's plan_in (the AnyRail plan lengths) is written by plan_lengths.py, run by hand (it reads the
+# private plan files of plan_source.py): this only checks it, in both modes. After device-map, since it finds the OS blocks in the device
 # master that device-map writes.
 [[step]]
 name = "plan-lengths"
@@ -133,6 +134,7 @@ check_args = []
 inputs = [
   "jmri/layouts/hart/data/schematic/block_overrides.csv",
   "jmri/layouts/hart/data/schematic/inputs/main.json",
+  "jmri/layouts/hart/data/schematic/inputs/main_parts.json",
   "jmri/layouts/hart/data/schematic/inputs/parts.json",
   "jmri/layouts/hart/data/schematic/inputs/staging.json",
   { path = "jmri/layouts/hart/data/devices_generated.csv", written_later = ["panel-items"] },

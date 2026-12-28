@@ -1,5 +1,5 @@
-"""The owner's AnyRail plan file and the part of it that is the railroad, for every script that reads the .any file
-(plan_lengths.py, plan_routes.py, jmri/build/anyrail/levels_svg.py)."""
+"""The owner's AnyRail plan files (PLAN: 5.6I, the lower level; MAIN_PLAN: 5.3c, the levels above until lane R1-E of
+wiki/projects/plan-56e.md) and the part of a plan that is the railroad, for every script that reads a .any file."""
 
 from __future__ import annotations
 
@@ -10,7 +10,9 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-PLAN = Path(os.environ.get("ANYRAIL_PLAN") or Path.home() / "Documents/Layout/Lee Nevo Design Version 5.3c.any")
+LAYOUT = Path.home() / "Documents/Layout"
+PLAN = Path(os.environ.get("ANYRAIL_PLAN") or LAYOUT / "Working Schematic/5.6I/plan/HART-56I-Track.any")
+MAIN_PLAN = Path(os.environ.get("ANYRAIL_MAIN_PLAN") or LAYOUT / "Lee Nevo Design Version 5.3c.any")
 SPOT_CM = 0.5
 
 Spot = tuple[float, float, float]

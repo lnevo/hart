@@ -326,7 +326,7 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
     def test_pieces_at_both_ends_share_the_track_evenly(self):
         lay = self.layer()
         self.assertEqual(lay.parts["Track 1-3 at 1"]["cm"], lay.parts["Track 1-3 at 3"]["cm"])
-        self.assertEqual(lay.parts["Track 9-11"]["cm"], 38.7)
+        self.assertEqual(lay.parts["Track 9-11"]["cm"], 38.9)
 
     def test_a_piece_at_one_end_needs_its_length(self):
         self.stops(self.committed + SCALE_AT_7.replace(",23,", ",,"), "Track Scale at 7: give its cm")

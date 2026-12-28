@@ -7,7 +7,7 @@ Reads the plan with the schematic-maps plugin's plan reader (`schematic anyplan`
 the pinned submodule) and writes staging.svg, main.svg, upper.svg and levels_meta.json into OUT_DIR
 (`jmri/build/anyrail/levels/`, committed, so the track plan page builds without the plan). `--check` writes nothing and
 stops when the committed files differ from what the plan gives, and prints SKIPPED, passing, when the default plan
-is not on this machine (never in CI). PLAN.any is plan_source.PLAN unless given. The plan is the owner's, private, and never committed;
+is not on this machine (never in CI). PLAN.any is plan_source.MAIN_PLAN unless given. The plan is the owner's, private, and never committed;
 only the railroad's track is read (plan_source.railroad_parts), so no scenery or building (third-party copyright) reaches a drawing.
 
 Coordinates are plan centimetres, y down, so the three drawings line up. What a drawing holds:
@@ -20,8 +20,7 @@ Coordinates are plan centimetres, y down, so the three drawings line up. What a 
   turn is split at HELIX_CUT_CM, the cut the schematic parts the levels at (also each track's share in
   levels_meta.json); a climb that starts higher is drawn on the level it climbs from.
 - A turnout is labelled with the owner's switch number from the relabel edit of the staging or main_upper section of
-  plan_overrides.json, by its position in the committed plan graph, whose T numbers are the plan's; one the edits do
-  not name carries its T number.
+  plan_overrides.json, by its position in the plan drawn; one the edits do not name carries its T number.
 """
 
 from __future__ import annotations
@@ -43,7 +42,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
-from hartlib.layout import railroad_facts  # noqa: E402
+from hartlib.layout import layer_files, railroad_facts, relabel_places  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
 import plan_bands  # noqa: E402
@@ -79,7 +78,7 @@ CLEAR_CM = 1.0  # another helix track this much higher where they cross is over 
 HELIX_CUT_CM = -5.0  # the height that parts staging's graph from the main and upper graph (anyplan --cut -5)
 SNAP_CM = 0.5  # a flat part this close to a level's height is on that level
 CM_PER_IN = 2.54
-DEFAULT_PLAN = plan_source.PLAN
+DEFAULT_PLAN = plan_source.MAIN_PLAN  # the page draws every level from one plan
 OVERRIDES: dict[Level, str] = {
     "staging": "staging",
     "main": "main_upper",
@@ -87,7 +86,6 @@ OVERRIDES: dict[Level, str] = {
 }  # plan_overrides.json section
 VERSION = re.compile(r"Version (\d+(?:\.\d+)*[a-z]?)\b")
 VERSION_OF = {"HART-56I-Track.any": "5.6I"}  # the plan files whose name does not spell the version out
-THREEWAY_KEY = re.compile(r"(?!T\d+$).+")  # the relabel keys of the three-way's halves: no T number
 
 
 class LevelsError(ValueError):
@@ -132,6 +130,7 @@ Point3 = tuple[float, float, float]
 Segment3 = tuple[Point3, Point3]
 Line = tuple[float, float, float, float]  # (x1, y1, x2, y2)
 Heights = Mapping[float, Level]  # {height cm the turnouts sit at: its level}
+Names = Mapping[Level, Mapping[str, str]]  # labels(): {level: {plan label: owner's switch number}}
 
 
 class Cut(NamedTuple):
@@ -492,20 +491,24 @@ def assign(parts: Sequence[Part], heights: Heights) -> Assignment:
     return Assignment(where, ramp, links, partial)
 
 
-def labels(level: Level) -> dict[str, str]:
-    """{plan label: owner's switch number} for a level, from its section of plan_overrides.json."""
-    return railroad_facts.read_plan_overrides(railroad_facts.Sources.under().plan_overrides, OVERRIDES[level]).relabel
+def labels(plan_path: str | Path) -> Names:
+    """{level: {plan label: owner's switch number}} of the plan drawn: each level's relabel places in plan_overrides.json,
+    looked up in the plugin's graph of that plan (schematic.any_graph), whose labels are the plan's own T numbers."""
+    nodes = le_common().plugin_module("any_graph").read(plan_path)["nodes"]
+    folder = railroad_facts.Sources.under().plan_overrides.parent
+    try:
+        return {
+            level: relabel_places.relabel_map(layer_files.read("plan_overrides", sheet, folder), nodes)
+            for level, sheet in OVERRIDES.items()
+        }
+    except (relabel_places.TrackNameError, layer_files.LayerFileError) as exc:
+        raise LevelsError(f"{Path(plan_path).name}: {exc}") from exc
 
 
 def label_of(p: Part, names: Mapping[str, str]) -> str:
     t = "T%d" % p["index"]
-    if p["kind"] == "threeway":
-        if sum(1 for k in names if THREEWAY_KEY.fullmatch(k)) > 2:
-            raise LevelsError(
-                "the relabel places name more than one three-way on a level; label_of cannot tell them apart"
-            )
-        halves = sorted(v for k, v in names.items() if THREEWAY_KEY.fullmatch(k))
-        return "/".join(halves) if halves else t
+    if p["kind"] == "threeway":  # the plugin labels its halves T<n> and T<n>b
+        return "/".join(sorted(names[k] for k in (t, f"{t}b") if k in names)) or t
     return names.get(t, t)
 
 
@@ -616,11 +619,11 @@ def draw(
     ramp: set[int],
     level: Level,
     partial: Mapping[int, Mapping[Level, Split]] | None = None,
+    names: Mapping[str, str] | None = None,
 ) -> tuple[str, LevelCounts]:
-    """(svg text, counts) of one level. partial: the helix pieces split between two levels, drawn on each from its own
+    """(svg text, counts) of one level. names: the level's entry of labels(). partial: the helix pieces split between two levels, drawn on each from its own
     points and counted at its share of the piece's plan length."""
     partial = partial or {}
-    names = labels(level)
     sheet = _Sheet()
     for by_level in partial.values():
         split = by_level.get(level)
@@ -629,7 +632,7 @@ def draw(
             sheet.ramp_cm += split.cm
     for p in parts:
         if where[p["index"]] == level and p["index"] not in partial:
-            _draw_part(sheet, p, ramp, names)
+            _draw_part(sheet, p, ramp, names or {})
     on_level = [p for p in parts if where[p["index"]] == level]
     counts = LevelCounts(
         switches=len(sheet.switches),
@@ -644,17 +647,17 @@ def draw(
     return "\n".join(sheet.out) + "\n", counts
 
 
-def _switch_name(p: Part, heights: Heights) -> str:
+def _switch_name(p: Part, heights: Heights, names: Names) -> str:
     """The owner's number of a switch, from the relabel places of the level it sits at."""
-    return label_of(p, labels(nearest_level(p["ends"][0]["z"], heights, f"T{p['index']}")))
+    return label_of(p, names[nearest_level(p["ends"][0]["z"], heights, f"T{p['index']}")])
 
 
-def helix_tracks(parts: Sequence[Part], links: Sequence[Link], heights: Heights) -> list[HelixTrack]:
+def helix_tracks(parts: Sequence[Part], links: Sequence[Link], heights: Heights, names: Names) -> list[HelixTrack]:
     """Each helix track from the plugin's level_cuts, named by the owner's numbers of the switches at its ends."""
     out: list[HelixTrack] = []
     cuts: list[LevelCut] = anyplan().level_cuts(parts, links, HELIX_CUT_CM)
     for c in cuts:
-        foot, top = (_switch_name(parts[part], heights) for part, _end in (c["low"], c["high"]))
+        foot, top = (_switch_name(parts[part], heights, names) for part, _end in (c["low"], c["high"]))
         out.append(
             HelixTrack(foot=foot, top=top, cm=round(c["low_cm"] + c["high_cm"], 1), below_cut_cm=round(c["low_cm"], 1))
         )
@@ -697,16 +700,17 @@ def build(plan_path: str | Path) -> dict[str, str]:
         print(f"levels_svg: {len(whole) - len(parts)} of {len(whole)} parts are loose from the railroad and left out")
     heights = level_heights(parts)
     where, ramp, links, partial = assign(parts, heights)
+    names = labels(plan_path)
     files: dict[str, str] = {}
     counts: dict[Level, LevelCounts] = {}
     for level in LEVELS:
-        files[level + ".svg"], counts[level] = draw(parts, where, ramp, level, partial)
+        files[level + ".svg"], counts[level] = draw(parts, where, ramp, level, partial, names[level])
     meta = dict(
         plan=plan_version(plan_path),
         parts=len(parts),
         cut_cm=HELIX_CUT_CM,
         levels={level: _level_meta(level, c, heights) for level, c in counts.items()},
-        helix=helix_tracks(whole, links, heights),
+        helix=helix_tracks(whole, links, heights, names),
         ramps=ramps(parts, links, heights),
         max_grade_pct=_max_grade_pct(parts, ramp),
     )

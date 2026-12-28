@@ -314,8 +314,12 @@ class RuleOutput(RepoReadOnly, unittest.TestCase):
             )
             for m in self.planned["home"]
         ]
+        held = {
+            "A85": "A83",
+            "B94": "B92",
+        }  # the rule's milepost names whose devices keep an older one (devices_field.csv)
         got += [
-            (m["name"], "one-searchlight", 1, "", m["facing"], m["protects"], m["dir"])
+            (held.get(m["name"], m["name"]), "one-searchlight", 1, "", m["facing"], m["protects"], m["dir"])
             for m in self.planned["intermediates"]
         ]
         # the rule names a crossover half's switch; build_masts finds the half's own OS block from the mast's ID

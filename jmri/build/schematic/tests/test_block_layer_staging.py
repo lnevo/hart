@@ -172,7 +172,7 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
                 "node": "",
                 "jmri_comment": "Part of OS Switch 33, the track from Switch 33 to Switch 35; "
                 "occupancy Block 12-8 / M2S1207",
-                "notes": "a piece of the 262.0 cm track from Switch 33 to Switch 35, part of OS Switch 33 "
+                "notes": "a piece of the 285.8 cm track from Switch 33 to Switch 35, part of OS Switch 33 "
                 f"(block_overrides.csv line {len(BL.overrides_path().read_text(encoding='utf-8').splitlines()) + 1})",
                 "layout_block": "ILB999",
                 "cats_discipline": "",
@@ -623,12 +623,14 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         )
         # the master takes it and reads it back as written, and the next build over it gives the same rows
         wired = owned_switch_rows(files)
-        # staging's masts and heads are the builder's too: kept as they are here
+        # staging's masts and heads, and the masts above it with a field row, are the builder's too: kept as they are
         field = devices.field_index(files)  # the owner's cells over them (the merged view is broken here)
         masts = [
             {**r, **{c: v for c, v in field.get(devices.key_of(r), {}).items() if c in devices.FIELD_COLUMNS and v}}
             for r in devices.generated_rows(files)
-            if r["level"] == "1" and r["layer"] in ("mast", "head") and r["written_by"] == "build_device_map.py"
+            if (r["level"] == "1" or devices.key_of(r) in field)
+            and r["layer"] in ("mast", "head")
+            and r["written_by"] == "build_device_map.py"
         ]
         out = devices.outputs_after(
             "build_device_map.py", [], files, master_rows=got + wired + masts, warn=lambda line: None

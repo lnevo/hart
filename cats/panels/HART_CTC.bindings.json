@@ -5100,9 +5100,9 @@
     }
    }
   },
-  "23/T126": {
-   "block": "OS Switch 23b",
-   "label": "23B",
+  "23/23A": {
+   "block": "OS Switch 23a",
+   "label": "23A",
    "normal": "B",
    "routes": {
     "B": {
@@ -5135,9 +5135,9 @@
     }
    }
   },
-  "23/T57": {
-   "block": "OS Switch 23a",
-   "label": "23A",
+  "23/23B": {
+   "block": "OS Switch 23b",
+   "label": "23B",
    "normal": "B",
    "routes": {
     "B": {
@@ -5708,9 +5708,9 @@
     }
    }
   },
-  "35/T54": {
-   "block": "OS Switch 35b",
-   "label": "35B",
+  "35/35A": {
+   "block": "OS Switch 35a",
+   "label": "35A",
    "normal": "B",
    "routes": {
     "B": {
@@ -5743,9 +5743,9 @@
     }
    }
   },
-  "35/T95": {
-   "block": "OS Switch 35a",
-   "label": "35A",
+  "35/35B": {
+   "block": "OS Switch 35b",
+   "label": "35B",
    "normal": "B",
    "routes": {
     "B": {
@@ -5880,7 +5880,7 @@
     }
    }
   },
-  "7/T139": {
+  "7/7A": {
    "block": "OS Switch 7",
    "label": "7A",
    "normal": "B",
@@ -5915,7 +5915,7 @@
     }
    }
   },
-  "7/T33": {
+  "7/7B": {
    "block": "OS Switch 7b",
    "label": "7B",
    "normal": "B",

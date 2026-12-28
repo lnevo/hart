@@ -193,7 +193,7 @@ class Symbols(unittest.TestCase):
     def test_a_threeway_label_joins_the_halves_the_owner_numbered(self) -> None:
         threeway = part(7, [(0, 0, 0, 180), (50, 0, 0, 0), (50, 5, 0, 10), (50, -5, 0, 350)])
         self.assertEqual(threeway["kind"], "threeway")
-        names = {"T7": "wrong", "TO_3W1-1": "101A", "TO_3W1-2": "103A", "T9": "105"}
+        names = {"T7": "101A", "T7b": "103A", "T9": "105"}
         self.assertEqual(L.label_of(threeway, names), "101A/103A")
         self.assertEqual(L.label_of(dict(left_turnout(9, 0.0), index=9), names), "105")
         self.assertEqual(L.label_of(dict(left_turnout(8, 0.0), index=8), names), "T8")  # no number: its T name
@@ -240,10 +240,10 @@ class Cli(unittest.TestCase):
             sorted(["211A", "T12", "101A/103A", "7", "211"], key=L.switch_key), ["7", "101A/103A", "211", "211A", "T12"]
         )
 
-    def test_two_three_ways_on_one_level_stop(self) -> None:
-        names = {"TO_3Wa-1": "101A", "TO_3Wa-2": "103A", "TO_3Wb-1": "105A"}
-        with self.assertRaisesRegex(L.LevelsError, "more than one three-way"):
-            L.label_of({"index": 4, "kind": "threeway"}, names)
+    def test_two_three_ways_on_one_level_each_keep_their_own_numbers(self) -> None:
+        names = {"T4": "103A", "T4b": "101A", "T5": "105A", "T5b": "107A"}
+        self.assertEqual(L.label_of({"index": 4, "kind": "threeway"}, names), "101A/103A")
+        self.assertEqual(L.label_of({"index": 5, "kind": "threeway"}, names), "105A/107A")
 
     def test_writing_without_the_plan_is_an_error(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, redirect_stderr(io.StringIO()) as err:

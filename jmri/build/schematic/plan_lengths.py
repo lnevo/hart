@@ -39,10 +39,11 @@ those levels:
   corners a to d) share their part's span, its longest end-to-end distance (part_span_inches), evenly over their OS
   blocks.
 
-Track lengths need the plan file itself (plan_source.PLAN, private, never committed), its railroad only. Without it,
---check checks the OS rows only and says so; a write stops. OS lengths need only parts.json (committed). Which block
-is on which track comes from the staging device map (staging_device_map.load) on the staging band, and from
-the device master on main and upper.
+Track lengths need the plan files (private, never committed), their railroad only: plan_source.PLAN for staging,
+MAIN_PLAN for main, upper and the helix (helix_lengths: it ends at main's switches). Without both, --check checks the OS
+rows only and says so; a write stops. OS lengths need only the parts lists: parts.json is PLAN's, main_parts.json
+MAIN_PLAN's. Which block is on which track comes from the staging device map (staging_device_map.load) on the staging
+band, and from the device master on main and upper.
 """
 
 from __future__ import annotations
@@ -88,10 +89,12 @@ def anyplan() -> ModuleType:
 
 LENGTHS = block_lengths.PLAN
 PARTS = pd.GRAPHS / "parts.json"
+MAIN_PARTS = pd.GRAPHS / "main_parts.json"
 GRAPH = pd.GRAPHS / "staging.json"
 MAIN_GRAPH = pd.GRAPHS / "main.json"  # main and upper's plan graph
 MAIN_UPPER = ("2", "3")
 PLAN = plan_source.PLAN
+MAIN_PLAN = plan_source.MAIN_PLAN
 CM = 2.54
 # A turnout's class comes from its geometry, never from a maker's part name (any maker's track reads the same way).
 # TURNOUT_NUMBERS: the leg-end chord number of each class, cot(angle at the points between the two leg ends); it reads
@@ -155,7 +158,7 @@ def turnout_inches(part: dict) -> float:
 
 
 def part_index(label: str) -> int:
-    """The parts.json index of a plan graph node's label ("T139" -> 139: a part's T number is its place in the
+    """The parts list index of a plan graph node's label ("T139" -> 139: a part's T number is its place in the
     file)."""
     if not (label or "").startswith("T") or not label[1:].isdigit():
         raise LengthError(f"plan graph node label {label!r} is no part (T<n>)")
@@ -340,7 +343,7 @@ def main_edge_inches(graph: dict, runs: dict, threeway_bumper: float | None) -> 
         elif kinds == ["threeway", "threeway"]:
             out[e["id"]] = 0.0
         else:
-            bad.append(f"edge {e['id']} ({e['u']} {e['up']} to {e['v']} {e['vp']}): no run in {PLAN.name}")
+            bad.append(f"edge {e['id']} ({e['u']} {e['up']} to {e['v']} {e['vp']}): no run in {MAIN_PLAN.name}")
     if bad:
         raise LengthError(f"{paths.rel(MAIN_GRAPH)}: " + "; ".join(bad))
     return out
@@ -357,7 +360,7 @@ def threeway_bumper_inches(plan_parts: list) -> float | None:
     if not three:
         return None
     if len(three) != 1:
-        raise LengthError(f"{PLAN.name} has {len(three)} three-ways; main_edge_inches reads one")
+        raise LengthError(f"{MAIN_PLAN.name} has {len(three)} three-ways; main_edge_inches reads one")
     links, _free = anyplan().joins(plan_parts)
     got = [cm for a, _ka, b, _kb, cm in anyplan().runs(plan_parts, links) if a == three[0] and b is None]
     if len(got) != 1:
@@ -391,7 +394,7 @@ def main_upper_os(bands: Bands, graph: dict, parts: list, threeways: list[int]) 
         for block, inches in _switch_os(part, number, (level, d), halves, corners or {}):
             out[block] += inches
     if len(three) != len(threeways):
-        bad.append(f"{len(three)} three-way(s) drawn on main and upper, {len(threeways)} in {PLAN.name}")
+        bad.append(f"{len(three)} three-way(s) drawn on main and upper, {len(threeways)} in {MAIN_PLAN.name}")
     for (_key, blocks), index in zip(sorted(three.items()), sorted(threeways)):
         for b in blocks:
             out[b] += part_span_inches(parts[index]) / len(blocks)
@@ -405,7 +408,7 @@ def _switch_part(graph: dict, parts: list, n: str, d: dict, bad: list[str]) -> d
     try:
         return parts[part_index(label)]
     except (LengthError, IndexError):
-        bad.append(f"switch {d['label']} ({n}): graph label {label!r} names no part in {PARTS.name}")
+        bad.append(f"switch {d['label']} ({n}): graph label {label!r} names no part in {MAIN_PARTS.name}")
         return None
 
 
@@ -475,6 +478,31 @@ def track_inches(r: dict, pieces: dict, edge_in: dict, bad: list) -> float | Non
     return total
 
 
+def main_edges(plan: Path) -> tuple[dict, list, dict[str, float]]:
+    """main.json, the parts of the plan file it was made from, and main_edge_inches of the two."""
+    graph = json.loads(MAIN_GRAPH.read_text(encoding="utf-8"))
+    parts = anyplan().read(plan)
+    return graph, parts, main_edge_inches(graph, plan_runs(plan), threeway_bumper_inches(parts))
+
+
+def helix_lengths(plan: Path) -> dict[str, float]:
+    """{helix block: inches} of the whole run from staging's switch to the main or upper one main.json holds."""
+    import build_device_map as bdm
+
+    graph, _parts, edge_in = main_edges(plan)
+    nodes = graph["nodes"]
+    relabel = railroad.read_plan_overrides(railroad.Sources.under().plan_overrides).relabel
+    run = {}
+    for e in graph["edges"]:
+        if any("cut" in nodes[n] for n in (e["u"], e["v"])):
+            run.update({relabel.get(nodes[n].get("label")): edge_in[e["id"]] for n in (e["u"], e["v"])})
+    tracks = bdm.read_helix_tracks().values()
+    lost = sorted(h["level_switch"] for h in tracks if h["level_switch"] not in run)
+    if lost:
+        raise LengthError(f"{paths.rel(MAIN_GRAPH)}: no helix run at {', '.join(lost)}")
+    return {h["block"]: run[h["level_switch"]] for h in tracks}
+
+
 def main_upper_lengths(plan: Path) -> dict:
     """{block: (level, inches, the block whose occupancy sensor it has)} of every main and upper block of the device master,
     its parts too (a JMRI block of their own whose sensor is their OS block's; a link whose turnouts touch in the plan
@@ -483,11 +511,8 @@ def main_upper_lengths(plan: Path) -> dict:
     import build_device_map as bdm
     from hartlib.layout import devices
 
-    graph = json.loads(MAIN_GRAPH.read_text(encoding="utf-8"))
-    parts = json.loads(PARTS.read_text(encoding="utf-8"))
-    plan_parts = anyplan().read(plan)
-    runs = plan_runs(plan)
-    edge_in = main_edge_inches(graph, runs, threeway_bumper_inches(plan_parts))
+    parts = json.loads(MAIN_PARTS.read_text(encoding="utf-8"))
+    graph, plan_parts, edge_in = main_edges(plan)
     helix = {h["block"] for h in bdm.read_helix_tracks().values()}
     bands, joined, _runs, _corners = bdm.solve()
     mine = [bi for bi, lv in enumerate(lc.band_levels(bands)) if lv not in lc.STAGING_LEVELS]  # main, upper
@@ -605,6 +630,10 @@ def show(lengths: dict, main_upper: dict | None) -> int:
     return 0
 
 
+def missing_plans() -> list[Path]:
+    return [p for p in (PLAN, MAIN_PLAN) if not p.exists()]
+
+
 def check_os_rows(lengths: dict) -> int:
     have = block_lengths.plan_lengths(LENGTHS)
     bad = [
@@ -612,7 +641,7 @@ def check_os_rows(lengths: dict) -> int:
         for b, v in sorted(lengths.items())
         if b not in have or abs(have[b] - round(v, 1)) > 1e-9
     ]
-    print(f"plan lengths: no plan file {PLAN.name}; the OS rows only are checked")
+    print(f"plan lengths: no plan file {' or '.join(p.name for p in missing_plans())}; the OS rows only are checked")
     for b in bad:
         print(f"{LENGTHS.name}: {b}", file=sys.stderr)
     return 1 if bad else 0
@@ -632,13 +661,21 @@ def main(argv: list[str] | None = None) -> int:
             return 1 if os.environ.get("SCHEMATIC_REQUIRED") == "1" else 0
         print(f"plan_lengths.py: {exc}", file=sys.stderr)
         return 2
-    plan = PLAN if PLAN.exists() else None
-    if plan is None and not args.check:
-        print(f"plan_lengths.py: no plan file {PLAN} (set ANYRAIL_PLAN): the track lengths need it", file=sys.stderr)
+    missing = missing_plans()
+    if missing and not args.check:
+        files = " or ".join(map(str, missing))
+        print(
+            f"plan_lengths.py: no plan file {files} (set ANYRAIL_PLAN, ANYRAIL_MAIN_PLAN): the track lengths need it",
+            file=sys.stderr,
+        )
         return 2
+    plan = None if missing else PLAN
     try:
         lengths, whole = compute(plan)
-        main_upper = main_upper_lengths(plan) if plan is not None and whole else None
+        main_upper = None
+        if plan is not None and whole:
+            lengths.update(helix_lengths(MAIN_PLAN))
+            main_upper = main_upper_lengths(MAIN_PLAN)
         if args.show:
             return show(lengths, main_upper)
         if main_upper is None:
