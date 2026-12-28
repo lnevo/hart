@@ -23,7 +23,7 @@ from hartlib.layout import devices  # noqa: E402  (build_staging_sets put hartli
 HEAD = "level,station,switches,tracks,desk_code,notes\n"
 ID_HEAD = "station_id," + HEAD  # a stations.csv a sheet can name its stations from
 SHEET_HEAD = "sheet_id,level,sheet,stations,notes\n"
-SWITCHES = {"1", "3", "5"}
+SWITCHES = {n: (n,) for n in ("1", "3", "5")}
 KINDS = ("plan_overrides", "plan_generated", "preferences", "preferences_generated")  # the layer files it reads
 
 
@@ -222,18 +222,41 @@ class BadMasters(Tmp):
         self.assertEqual(len(ids), len(set(ids)))
         self.assertIn("sheet:south-yard", ids)
 
-    def test_a_row_of_another_level_stops(self):
+    def test_a_level_2_station_is_built_as_a_lower_level_one(self):
+        """Stations, desk areas and sheets of main and upper go to the main_upper section, a crossover by its halves."""
+        labels = {"107": ("107",), "119": ("119A", "119B")}
+        path = self.write("stations.csv", ID_HEAD + 'st:one,1,One,"1,3,5",,AA,\nst:yard,2,Yard,"119,107",none,YD,\n')
+        areas, stations = S.read_masters(path, labels, level=2)
+        keys = S.generated_keys(areas, stations)
+        self.assertEqual(keys["control_points"], {"Yard": {"switches": ["119A", "119B", "107"], "code": "YD"}})
+        self.assertEqual(keys["stations"], {"Yard": ["119A", "119B", "107"]})
+        sheets = self.write("sheets.csv", SHEET_HEAD + "sheet:one,1,One,st:one,\nsheet:yard,2,Yard,st:yard,\n")
+        [sheet] = S.read_sheets(stations, sheets, level=2)
+        self.assertEqual(S.sheet_switches(sheet, stations), ["107", "119A", "119B"])
+        self.assertEqual(S.built_sections(path, sheets), ["staging", "main_upper"])
         self.assertStops(
-            lambda: self.masters('1,One,"1,3,5",,AA,\n2,Yard,107,,YD,\n'),
-            "stations.csv line 3",
-            "level '2'; only staging",
+            lambda: S.read_masters(path, {"107": ("107",)}, level=2), "line 3 (Yard): switch 119 is no main"
         )
+        self.assertStops(
+            lambda: S.read_masters(path, {**labels, "111": ("111",)}, level=2),
+            "main switch(es) 111 are in no desk area",
+        )
+
+    def test_the_real_main_switches_are_labelled_by_their_halves(self):
+        labels = S.switch_labels(level=2)
+        self.assertEqual((labels["107"], labels["119"]), (("107",), ("119A", "119B")))
+
+    def test_a_section_with_no_row_is_not_built(self):
+        self.assertEqual(S.built_sections(), ["staging"])
+
+    def test_a_sheet_of_another_level_or_none_stops(self):
         _cps, stations = self.id_masters('st:one,1,One,"1,3,5",,AA,\n')
         path = self.write("sheets.csv", SHEET_HEAD + "sheet:upper,3,Upper level,st:one,\n")
-        self.assertStops(lambda: S.read_sheets(stations, path), "sheets.csv line 2", "level '3'; only staging")
+        self.assertStops(lambda: S.read_sheets([], path, level=3), "sheets.csv line 2", "st:one is no station_id")
+        self.assertEqual(S.read_sheets(stations, path), [])
         path = self.write("sheets.csv", SHEET_HEAD + "sheet:s,1.0,S,st:one,\n")
         self.assertStops(
-            lambda: S.read_sheets(stations, path), "sheets.csv line 2", "level '1.0' is not a level number"
+            lambda: S.read_sheets(stations, path), "sheets.csv line 2 (S)", "level is a whole number, not '1.0'"
         )
         path = self.write("sheets.csv", SHEET_HEAD + "sheet:s,01,S,st:one,\n")
         self.assertEqual([x.name for x in S.read_sheets(stations, path)], ["S"])

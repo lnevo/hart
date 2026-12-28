@@ -40,7 +40,7 @@ those levels:
   blocks.
 
 Track lengths need the plan files (private, never committed), their railroad only: plan_source.PLAN for staging,
-MAIN_PLAN for main, upper and the helix (helix_lengths: it ends at main's switches). Without both, --check checks the OS
+MAIN_PLAN for main, upper and the helix (helix_lengths: it ends at main's switches; not with one plan for all). Without both, --check checks the OS
 rows only and says so; a write stops. OS lengths need only the parts lists: parts.json is PLAN's, main_parts.json
 MAIN_PLAN's. Which block is on which track comes from the staging device map (staging_device_map.load) on the staging
 band, and from the device master on main and upper.
@@ -88,8 +88,8 @@ def anyplan() -> ModuleType:
 
 
 LENGTHS = block_lengths.PLAN
-PARTS = pd.GRAPHS / "parts.json"
-MAIN_PARTS = pd.GRAPHS / "main_parts.json"
+PARTS = plan_source.PARTS
+MAIN_PARTS = plan_source.MAIN_PARTS
 GRAPH = pd.GRAPHS / "staging.json"
 MAIN_GRAPH = pd.GRAPHS / "main.json"  # main and upper's plan graph
 MAIN_UPPER = ("2", "3")
@@ -317,11 +317,11 @@ def part_span_inches(part: dict) -> float:
     return max(math.dist(a, b) for i, a in enumerate(xy) for b in xy[i + 1 :]) / CM
 
 
-def main_edge_inches(graph: dict, runs: dict, threeway_bumper: float | None) -> dict:
+def main_edge_inches(graph: dict, runs: dict, bumpers: dict) -> dict:
     """{plan edge: inches} of main.json's edges, from the plan file (`runs`, plan_runs: flex track only, the turnouts
     left out, as staging's tracks): each edge takes the run from a plain turnout at one of its ends (a "T" label, a
-    turnout in the plan); an edge from the three-way to a buffer stop takes `threeway_bumper`, the three-way's one run
-    to a buffer stop; the three-way's own inner edge (between its two switch nodes) takes nothing, as it is inside its
+    turnout in the plan); an edge from the three-way to a buffer stop takes its leg's run in `bumpers`
+    (threeway_bumper_inches); the three-way's own inner edge (between its two switch nodes) takes nothing, as it is inside its
     OS blocks. LengthError on any other edge."""
     nodes = graph["nodes"]
     out, bad = {}, []
@@ -338,8 +338,9 @@ def main_edge_inches(graph: dict, runs: dict, threeway_bumper: float | None) -> 
             out[e["id"]] = got[0]
             continue
         kinds = sorted("threeway" if n.startswith("TO_3W") else nodes[n]["kind"] for n, _p in ends)
-        if kinds == ["end", "threeway"] and threeway_bumper is not None:
-            out[e["id"]] = threeway_bumper
+        leg = next((end for end in ends if end in bumpers), None)
+        if kinds == ["end", "threeway"] and leg is not None:
+            out[e["id"]] = bumpers[leg]
         elif kinds == ["threeway", "threeway"]:
             out[e["id"]] = 0.0
         else:
@@ -353,19 +354,41 @@ def threeway_parts(plan_parts: list) -> list[int]:
     return [p["index"] for p in plan_source.railroad_parts(anyplan(), plan_parts) if p["kind"] == "threeway"]
 
 
-def threeway_bumper_inches(plan_parts: list) -> float | None:
-    """The run from the plan's one three-way to a buffer stop, in inches (anyplan.runs), or None with no three-way.
-    LengthError when the three-way has other than one run to a buffer stop, or there is more than one three-way."""
+def threeway_legs(part: dict, halves: dict[str, dict]) -> dict[int, tuple[str, str]]:
+    """{end of the plan's three-way `part`: its (graph node, port)}. `halves`: the graph's two TO_3W nodes, the points
+    at port A of the first, the straight leg at B of the second, each side leg at C of the half of its `hand`."""
+    ends, points = part["ends"], part["points"]
+    back = ends[points]["a"] + math.pi
+    legs = sorted(
+        (k for k in range(len(ends)) if k != points),
+        key=lambda k: abs(math.remainder(ends[k]["a"] - back, math.tau)),
+    )
+    centre, sides = legs[0], legs[1:]
+    names = sorted(halves)
+    by_hand = {halves[n]["hand"]: n for n in names}
+    if len(names) != 2 or set(by_hand) != {1, -1} or len(sides) != 2:
+        raise LengthError(f"{MAIN_GRAPH.name}: three-way nodes {names} are not one left and one right half")
+    out = {points: (names[0], "A"), centre: (names[1], "B")}
+    px, py = ends[points]["x"], ends[points]["y"]
+    for k in sides:
+        turn = (ends[centre]["x"] - px) * (ends[k]["y"] - py) - (ends[centre]["y"] - py) * (ends[k]["x"] - px)
+        out[k] = (by_hand[1 if turn > 0 else -1], "C")
+    return out
+
+
+def threeway_bumper_inches(plan_parts: list, graph: dict) -> dict[tuple[str, str], float]:
+    """{(graph node, port): inches} of every run from the plan's one three-way to a buffer stop (anyplan.runs), by the
+    leg it leaves by (threeway_legs). LengthError on more than one three-way."""
     three = threeway_parts(plan_parts)
     if not three:
-        return None
+        return {}
     if len(three) != 1:
         raise LengthError(f"{MAIN_PLAN.name} has {len(three)} three-ways; main_edge_inches reads one")
     links, _free = anyplan().joins(plan_parts)
-    got = [cm for a, _ka, b, _kb, cm in anyplan().runs(plan_parts, links) if a == three[0] and b is None]
-    if len(got) != 1:
-        raise LengthError(f"the three-way (part {three[0]}) has {len(got)} runs to a buffer stop, not one")
-    return got[0] / CM
+    halves = {n: d for n, d in graph["nodes"].items() if n.startswith("TO_3W")}
+    leg = threeway_legs(next(p for p in plan_parts if p["index"] == three[0]), halves)
+    runs = anyplan().runs(plan_parts, links)
+    return {leg[k]: cm / CM for a, k, b, _kb, cm in runs if a == three[0] and b is None}
 
 
 def main_upper_os(bands: Bands, graph: dict, parts: list, threeways: list[int]) -> dict[str, float]:
@@ -482,7 +505,7 @@ def main_edges(plan: Path) -> tuple[dict, list, dict[str, float]]:
     """main.json, the parts of the plan file it was made from, and main_edge_inches of the two."""
     graph = json.loads(MAIN_GRAPH.read_text(encoding="utf-8"))
     parts = anyplan().read(plan)
-    return graph, parts, main_edge_inches(graph, plan_runs(plan), threeway_bumper_inches(parts))
+    return graph, parts, main_edge_inches(graph, plan_runs(plan), threeway_bumper_inches(parts, graph))
 
 
 def helix_lengths(plan: Path) -> dict[str, float]:
@@ -674,7 +697,8 @@ def main(argv: list[str] | None = None) -> int:
         lengths, whole = compute(plan)
         main_upper = None
         if plan is not None and whole:
-            lengths.update(helix_lengths(MAIN_PLAN))
+            if plan_source.TWO_PLANS:
+                lengths.update(helix_lengths(MAIN_PLAN))
             main_upper = main_upper_lengths(MAIN_PLAN)
         if args.show:
             return show(lengths, main_upper)

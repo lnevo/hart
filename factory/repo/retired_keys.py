@@ -7,7 +7,8 @@ import os
 import re
 import sys
 import tempfile
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path[:0] = [
@@ -26,6 +27,10 @@ ENTITIES = "factory/data/entities.csv"
 PAIR_SUFFIXES = ("_field", "_generated")
 BRACKETS = re.compile(r"\([^)]*\)")
 KeyGroups = list[tuple[str, list[str]]]
+Row = dict[str, str]
+DEVICE_FILES = ("jmri/layouts/hart/data/devices_field.csv", "jmri/layouts/hart/data/devices_generated.csv")
+WIRING = "jmri/layouts/hart/data/wiring.csv"
+PLANNED_LEVELS = frozenset({"2", "3"})  # main and upper, planned only (owner, 2026-12-28); staging is never one
 
 
 @dataclass(frozen=True)
@@ -67,12 +72,18 @@ def key_columns(key_cells: tuple[str, ...], spec: list[dict[str, str]]) -> KeyGr
     return list(C._key_groups(spec).items())
 
 
-def keys_of(rows: list[dict[str, str]], groups: KeyGroups, names: list[str]) -> set[str]:
-    out = set()
+def rows_by_key(rows: list[Row], groups: KeyGroups, names: list[str]) -> dict[str, list[Row]]:
+    out: dict[str, list[Row]] = {}
     for cell, cols in groups:
         cond = C.parse_condition(cell, names, ",".join(cols))
-        out |= {"/".join(r[c] for c in cols) for r in rows if C._holds(cond, r) and any(r[c] for c in cols)}
+        for r in rows:
+            if C._holds(cond, r) and any(r[c] for c in cols):
+                out.setdefault("/".join(r[c] for c in cols), []).append(r)
     return out
+
+
+def keys_of(rows: list[Row], groups: KeyGroups, names: list[str]) -> set[str]:
+    return set(rows_by_key(rows, groups, names))
 
 
 def master_keys(checker: C.Checker, sidecar: Path, key_cells: tuple[str, ...]) -> set[str]:
@@ -118,7 +129,40 @@ def _base_files(side: str, texts: dict[str, str | None]) -> list[str] | None:
     return None
 
 
-def _base_keys(tmp: Path, side: str, files: list[str], texts: dict[str, str | None], root: Path, m: Master) -> set[str]:
+@dataclass(frozen=True)
+class NeverBuilt:
+    """What the base's device pair and wiring say was only planned: `levels` of PLANNED_LEVELS with no field, spare or
+    wired device and no wiring row but planned ones, `level_of` {device id: level}, and `owned`, the ids and names of
+    the owner's rows (devices_field.csv)."""
+
+    levels: frozenset[str] = frozenset()
+    level_of: Mapping[str, str] = field(default_factory=dict)
+    owned: frozenset[str] = frozenset()
+
+    def covers(self, row: Row) -> bool:
+        """Whether `row`'s key may go with no retired row: its level was never built and the row is not the owner's."""
+        ident = row.get("id", "")
+        level = row.get("level") or self.level_of.get(ident, "")
+        return level in self.levels and not self.owned & {ident, row.get("user_name", ""), row.get("mast", "")}
+
+
+def read_never_built(root: Path, base: str, moved: Mapping[str, str]) -> NeverBuilt:
+    wanted = (*DEVICE_FILES, WIRING)
+    got = ratchet_base.texts(root, base, [moved.get(p, p) for p in wanted])
+    texts = [got[moved.get(p, p)] for p in wanted]
+    if any(t is None for t in texts):
+        return NeverBuilt()
+    owner, generated, wires = (list(csv.DictReader((t or "").splitlines())) for t in texts)
+    devices = owner + generated
+    built = {r["level"] for r in devices if r["assignment"] in ("field", "spare") or r["detector"] == "wired"}
+    built |= {r["level"] for r in wires if r["status"] != "planned"}
+    owned = {r[c] for r in owner for c in ("id", "user_name")} - {""}
+    return NeverBuilt(PLANNED_LEVELS - built, {r["id"]: r["level"] for r in devices}, frozenset(owned))
+
+
+def _base_rows(
+    tmp: Path, side: str, files: list[str], texts: dict[str, str | None], root: Path, m: Master
+) -> dict[str, list[Row]]:
     side_text = texts.get(side)
     if side_text is None:
         side_text = (root / side).read_text(encoding="utf-8")
@@ -126,7 +170,7 @@ def _base_keys(tmp: Path, side: str, files: list[str], texts: dict[str, str | No
         (tmp / p).parent.mkdir(parents=True, exist_ok=True)
         (tmp / p).write_text(text, encoding="utf-8")
     _, head, rows, _ = C.Checker().master(tmp / side)
-    return keys_of(rows, key_columns(m.key_cells, C.read_sidecar(tmp / side)), head)
+    return rows_by_key(rows, key_columns(m.key_cells, C.read_sidecar(tmp / side)), head)
 
 
 def _by_key(rows: list[dict[str, str]]) -> dict[tuple[str, str], dict[str, str]]:
@@ -178,6 +222,8 @@ def history_problems(root: Path = ROOT) -> tuple[list[str], str]:
     problems: list[str] = []
     skipped: list[str] = []
     held: dict[str, set[str]] = {}
+    planned: NeverBuilt | None = None
+    unbuilt = 0
     now = C.Checker()
     with tempfile.TemporaryDirectory() as tmp:
         for n, side in enumerate(todo):
@@ -190,11 +236,16 @@ def history_problems(root: Path = ROOT) -> tuple[list[str], str]:
                     skipped.append(f"{side} (only part of a pair at the base)")
                 continue  # why: with no master file at the base the master is new
             try:
-                was = _base_keys(Path(tmp) / str(n), side, was_files, texts, root, m)
+                was = _base_rows(Path(tmp) / str(n), side, was_files, texts, root, m)
             except C.DataError as exc:
                 skipped.append(f"{side} (the base copy does not read: {exc})")
                 continue
-            gone = was - keys - set().union(*(retired.get(k, set()) for k in m.kinds))
+            gone = set(was) - keys - set().union(*(retired.get(k, set()) for k in m.kinds))
+            if gone and planned is None:
+                planned = read_never_built(root, base, moved)
+            free = {key for key in gone if planned and all(planned.covers(r) for r in was[key])}
+            unbuilt += len(free)
+            gone -= free
             problems += [
                 f"{files[side][0]}: key {key!r} was there at {base[:12]} and is gone; add a {RETIRED} row "
                 f"(kind {m.kinds[0]!r}, old_key {key!r}) so it is not given again"
@@ -207,6 +258,8 @@ def history_problems(root: Path = ROOT) -> tuple[list[str], str]:
             held[kind] = master_keys(now, root / by_kind[kind].sidecar, by_kind[kind].key_cells)
         problems += register_problems(was_rows, now_rows, held, base)
     note = f"history checked against {base[:12]}, {len(todo)} changed master(s)"
+    if unbuilt:
+        note += f"; {unbuilt} key(s) of a level never built gone with no row"
     if skipped:
         note += f"; {len(skipped)} not checked: " + "; ".join(skipped)
     return problems, note

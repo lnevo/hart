@@ -3,11 +3,11 @@
 # LogixNG IQ:AUTO:0001 ("Hide windows on start") runs this at init as IQC:AUTO:0005. The band panels are reference
 # copies of HART Railroad, one per level (jmri/build/schematic/band_panels.py). A LogixNG Window
 # Management Hide fires before the Layout Editor load makes the windows visible, so this script retries: every
-# half second it hides each band window it finds, and stops once all three have been there and hidden for
+# half second it hides each band window it finds, and stops once all of them have been there and hidden for
 # STABLE passes in a row (a window shown again in that time is hidden again). It gives up after MAX_TRIES passes
 # and says which windows it never found. It touches no bean and commands nothing on the layout.
 #
-# The names follow hartlib.layout.tables.BAND_PANEL_NAMES (Jython cannot import hartlib; test_hide_band_panels.py holds
+# The names follow the bands of plan_overrides.json, hartlib.layout.bands (Jython cannot import hartlib; test_hide_band_panels.py holds
 # the two equal).
 #
 # MUST stay ASCII, and no "from __future__ import print_function" (hide_cats_desk_windows.py says why).

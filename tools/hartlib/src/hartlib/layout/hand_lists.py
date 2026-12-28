@@ -357,6 +357,11 @@ def resolve_stop(token: str, names: Mapping[tuple[str, str], str] | None, where:
     return f"{label}{at}{hit.removeprefix(TRACK_PREFIX)}"
 
 
+def is_via_track(item: str) -> bool:
+    """Whether an item of `via` is the track the line takes between its stops (block:101A-105B), not a stop."""
+    return item.startswith("block:")
+
+
 def read_main_lines(
     sheet: str, path: Path = MAIN_LINES, names: Mapping[tuple[str, str], str] | None = None
 ) -> list[dict]:
@@ -365,7 +370,8 @@ def read_main_lines(
     once per sheet, from and to given, count yes or blank and only on staging (the main and upper mileposts follow
     main_route), loop and double only on main_upper (staging_text reads neither); the sheet asked for must have a
     line. Each stop's tracks are given by block id and come back by name (resolve_stop; `names` the name store's,
-    default hartlib.layout.devices.user_names of the repo). HandListError naming the file and line otherwise."""
+    default hartlib.layout.devices.user_names of the repo), a `via` track (is_via_track) as it is written.
+    HandListError naming the file and line otherwise."""
     if sheet not in SHEETS:
         raise HandListError(f"unknown sheet {sheet!r}: the sheets are {', '.join(SHEETS)}")
     rows, header = _dict_rows(path)
@@ -387,7 +393,7 @@ def read_main_lines(
         for c in STOP_CELLS:
             where = f"{path.name} line {n} ({r['line']}), {c}"
             r[c] = (
-                ";".join(resolve_stop(t, names, where) for t in split(r[c]))
+                ";".join(t if c == "via" and is_via_track(t) else resolve_stop(t, names, where) for t in split(r[c]))
                 if c in ("via", "loop")
                 else resolve_stop(r[c].strip(), names, where)
             )

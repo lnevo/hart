@@ -253,9 +253,14 @@ class StationGroupRows(Files):
     def test_every_level_is_given(self):
         st, sw = self.files("1,X,5,,XX,\n1,Y,7,,YY,\n", "1,5,OS Switch 5\n1,7,OS Switch 7\n")
         self.assertEqual([(r["cp_name"], r["level"]) for r in rf.station_group_rows(st, sw)], [("X", "1"), ("Y", "1")])
-        # a main or upper switch is keyed by its half and has no OS block yet, so a desk area of it stops
-        st, sw = self.files("2,Y,105,,YY,\n", "2,105,\n")
-        with self.assertRaisesRegex(rf.FactsError, r"stations.csv line 2 \(Y\): switch 105 has no OS block"):
+        # a main or upper switch is keyed by its half and has no OS block yet: its half is its label
+        st, sw = self.files('1,X,5,,XX,\n2,Y,"105,107",,YY,\n', "1,5,OS Switch 5\n2,105,\n2,107,\n")
+        self.assertEqual(
+            [(r["cp_name"], r["level"], r["code"], r["switches"]) for r in rf.station_group_rows(st, sw)],
+            [("X", "1", "XX", "5"), ("Y", "2", "YY", "105,107")],
+        )
+        st, sw = self.files("2,Y,109,,YY,\n", "2,105,\n")
+        with self.assertRaisesRegex(rf.FactsError, r"stations.csv line 2 \(Y\): switch 109 has no OS block"):
             rf.station_group_rows(st, sw)
 
     def test_a_switch_with_no_os_block_names_the_station_that_holds_it(self):

@@ -216,7 +216,7 @@ class RenameInPreferencesAndStations(unittest.TestCase):
             railroad.station_tracks(railroad.read_stations(stations), stations),
             {"West Yard": ("Track Brick 1", "Track W-2")},
         )
-        _areas, sets = build_staging_sets.read_masters(stations, build_staging_sets.staging_switches())
+        _areas, sets = build_staging_sets.read_masters(stations, build_staging_sets.switch_labels())
         self.assertEqual(next(s.tracks for s in sets if s.name == "West Yard"), ("Brick 1", "W-2"))
         places = device_map_inputs.read_places(stations)
         self.assertEqual(places.tracks, {"Track Brick 1": ["West Yard"], "Track W-2": ["West Yard"]})

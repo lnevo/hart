@@ -16,7 +16,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/layouts/hart/scripts")
-from hartlib.layout import tables  # noqa: E402
+from hartlib.layout import bands  # noqa: E402
 
 SCRIPT = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts/hide_band_panels.py"
 
@@ -99,7 +99,7 @@ class HideBandPanels(unittest.TestCase):
     def test_the_names_are_hartlibs(self):
         cls = next(n for n in ast.parse(SCRIPT.read_text()).body if isinstance(n, ast.ClassDef))
         node = next(n for n in cls.body if isinstance(n, ast.Assign) and n.targets[0].id == "BAND_PANELS")
-        self.assertEqual(tuple(ast.literal_eval(node.value)), tuple(tables.BAND_PANEL_NAMES.values()))
+        self.assertEqual(tuple(ast.literal_eval(node.value)), tuple(bands.panel_names()))
 
     def test_it_defines_one_module_name_and_leaves_the_cats_scripts_names_alone(self):
         """The shared Jython engine: hide_cats_desk_windows.py's queued passes look up _state and _pass again."""
@@ -114,7 +114,7 @@ class HideBandPanels(unittest.TestCase):
 
     def test_open_windows_are_hidden_and_the_passes_stop_once_stable(self):
         jvm = Jvm()
-        frames = [jvm.open(t) for t in tables.BAND_PANEL_NAMES.values()]
+        frames = [jvm.open(t) for t in bands.panel_names()]
         jvm.load(self)
         jvm.tick()
         self.assertTrue(all(not f.visible for f in frames))
@@ -123,7 +123,7 @@ class HideBandPanels(unittest.TestCase):
 
     def test_windows_that_open_late_are_hidden_when_they_open(self):
         jvm = Jvm()
-        names = list(tables.BAND_PANEL_NAMES.values())
+        names = bands.panel_names()
         jvm.load(self)
         self.assertEqual([ms for _, ms in jvm.delayed], [500])
 
@@ -138,7 +138,7 @@ class HideBandPanels(unittest.TestCase):
 
     def test_a_window_shown_again_soon_after_is_hidden_again(self):
         jvm = Jvm()
-        frames = [jvm.open(t) for t in tables.BAND_PANEL_NAMES.values()]
+        frames = [jvm.open(t) for t in bands.panel_names()]
         jvm.load(self)
 
         def reshow(ran):
@@ -151,7 +151,7 @@ class HideBandPanels(unittest.TestCase):
 
     def test_a_plain_frame_with_the_title_counts(self):
         jvm = Jvm()
-        names = list(tables.BAND_PANEL_NAMES.values())
+        names = bands.panel_names()
         for t in names[:2]:
             jvm.open(t)
         plain = Frame(names[2])

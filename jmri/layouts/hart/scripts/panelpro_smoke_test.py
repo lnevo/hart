@@ -68,9 +68,9 @@ def expected_counts(path, parked):
 # Entry/Exit is parked no pair is loaded.
 PARKED = set(os.environ.get("HART_PARKED", "").split())
 PARKED_WINDOWS = {"uss": u"USS CTC", "dispatcher": u"Dispatcher System"}
-# The hidden band panels (hartlib.layout.tables.BAND_PANEL_NAMES; Jython cannot import hartlib, test_band_panels.py holds the
-# two lists equal): each loads as a Layout Editor panel and the "Hide windows on start" LogixNG hides its window.
-BAND_PANELS = (u"Staging Level", u"Main Level", u"Upper Level")
+# The hidden band panels (hartlib.layout.bands; run_panelpro_smoke_test.sh passes them, ";" after each): each loads as
+# a Layout Editor panel and the "Hide windows on start" LogixNG hides its window.
+BAND_PANELS = tuple(t for t in os.environ.get("HART_BAND_PANELS", "").split(";") if t)
 
 # The main and upper blocks (internal IB:C3: blocks, hartlib.layout.tables_build.master_beans) and their virtual occupancy
 # sensors (their detector rows), which the LogixNG "Main and upper block sensors clear on start" sets INACTIVE when the
@@ -211,7 +211,8 @@ def band_panel_errors(wait):
     seconds, so a window PanelPro shows again later is still seen."""
     editors = jmri.InstanceManager.getDefault(jmri.jmrit.display.EditorManager)
     names = set(editor.getTitle() for editor in editors.getAll())
-    errors = ["band panel %s not loaded" % title for title in BAND_PANELS if title not in names]
+    errors = [] if BAND_PANELS else ["HART_BAND_PANELS names no band panel (run_panelpro_smoke_test.sh sets it)"]
+    errors.extend("band panel %s not loaded" % title for title in BAND_PANELS if title not in names)
 
     def frame(title):
         return jmri.util.JmriJFrame.getFrame(title)

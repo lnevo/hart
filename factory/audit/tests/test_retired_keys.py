@@ -215,6 +215,61 @@ class History(Scratch):
         self.assertEqual(R.history_problems(self.root)[0], [])
 
 
+class PlannedOnly(Scratch):
+    """Keys of a level that was never built go with no row (owner, 2026-12-28); a wired or field one still needs one."""
+
+    HEAD = "level,id,user_name,assignment,detector\n"
+    PLANNED = "2,block:a,Track A,virtual,planned\n2,mast:b,Mast 2,virtual,\n3,switch:7,Switch 7,none,\n"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.write(
+            "factory/data/entities.csv", ENTITIES + "device,id,jmri/layouts/hart/data/devices.csv,none,none,repo\n"
+        )
+        self.write(
+            "jmri/layouts/hart/data/devices.columns.csv",
+            "column,file,description,key\nlevel,field,l,\nid,field,i,yes\nuser_name,field,u,\n"
+            "assignment,field,a,\ndetector,field,d,\n",
+        )
+
+    def gone(self, generated: str, owner: str = "", wiring: str = "2,det:a,planned\n") -> tuple[list[str], str]:
+        """history_problems once every main and upper row of these files is gone."""
+        kept = "1,block:s,Track S,field,wired\n"
+        self.write(R.DEVICE_FILES[0], self.HEAD + owner)
+        self.write(R.DEVICE_FILES[1], self.HEAD + kept + generated)
+        self.write(R.WIRING, "level,id,status\n1,det:s,wired\n" + wiring)
+        self.commit_base()
+        self.write(R.DEVICE_FILES[0], self.HEAD)
+        self.write(R.DEVICE_FILES[1], self.HEAD + kept)
+        return R.history_problems(self.root)
+
+    def test_planned_and_virtual_rows_go_with_no_row_and_are_counted(self) -> None:
+        problems, note = self.gone(self.PLANNED)
+        self.assertEqual(problems, [])
+        self.assertIn("3 key(s) of a level never built gone with no row", note)
+
+    def test_one_field_device_makes_its_whole_level_need_rows(self) -> None:
+        problems, _note = self.gone(self.PLANNED + "2,switch:9,Switch 9,field,\n")
+        self.assertEqual([p.split("'")[1] for p in problems], ["block:a", "mast:b", "switch:9"])
+
+    def test_a_wired_detector_or_wiring_row_needs_rows(self) -> None:
+        problems, _note = self.gone(self.PLANNED + "3,block:w,Track W,virtual,wired\n", wiring="2,det:a,wired\n")
+        self.assertEqual([p.split("'")[1] for p in problems], ["block:a", "block:w", "mast:b", "switch:7"])
+
+    def test_the_owners_row_needs_one(self) -> None:
+        problems, _note = self.gone(self.PLANNED, owner="2,mast:b,Mast 2,,\n")
+        self.assertEqual([p.split("'")[1] for p in problems], ["mast:b"])
+
+    def test_a_staging_key_always_needs_one(self) -> None:
+        problems, _note = self.gone(self.PLANNED + "1,block:t,Track T,virtual,none\n")
+        self.assertEqual([p.split("'")[1] for p in problems], ["block:t"])
+
+    def test_a_key_with_no_level_takes_its_devices(self) -> None:
+        built = R.NeverBuilt(frozenset({"2"}), {"block:a": "2", "block:s": "1"}, frozenset({"Mast 2"}))
+        rows = ({"id": "block:a"}, {"id": "block:s"}, {"id": "block:x"}, {"level": "2", "mast": "Mast 2"})
+        self.assertEqual([built.covers(r) for r in rows], [True, False, False, False])
+
+
 class Register(Scratch):
     def setUp(self) -> None:
         super().setUp()

@@ -228,6 +228,20 @@ class Ties(unittest.TestCase):
         way = self.plan(11).shortest("A", "D")
         self.assertEqual([(a, b) for a, _, b in way], [("A", "B"), ("B", "D")])
 
+    def test_a_track_in_via_takes_the_longer_way(self):
+        """101 to 105 straight is longer than by the siding's switch 103: `via` names the straight track."""
+        nodes = {n: {"kind": "switch", "label": n} for n in ("101", "103", "105")}
+        legs = [("101", "B", "105", "C", 99.0), ("101", "C", "103", "A", 40.0), ("103", "B", "105", "B", 40.0)]
+        edges = [dict(id=f"e{i}", u=u, up=up, v=v, vp=vp, cm=cm, names=[]) for i, (u, up, v, vp, cm) in enumerate(legs)]
+        plan = M.Plan({"nodes": nodes, "edges": edges}, lambda graph, name: name)
+        row = {"line": "Main", "from": "101", "via": "", "to": "105", "loop": "", "double": ""}
+        self.assertEqual([["101", "103", "direct"], ["103", "105", "direct"]], M.route(plan, [row]))
+        self.assertEqual([["101", "105", "direct"]], M.route(plan, [dict(row, via="block:101B-105C")]))
+        with self.assertRaisesRegex(M.RouteError, "Main: block:101C-103A does not join 101 and 105"):
+            M.route(plan, [dict(row, via="block:101C-103A")])
+        with self.assertRaisesRegex(M.RouteError, "names block:101B-105C and block:9A-9B with no stop between"):
+            M.route(plan, [dict(row, via="block:101B-105C;block:9A-9B")])
+
     def test_equal_parallel_tracks_of_a_declared_double_are_no_choice(self):
         nodes = {n: {"kind": "switch", "label": n} for n in "AB"}
         g = {

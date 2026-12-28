@@ -26,7 +26,6 @@ hartlib.root.use("jmri/build/schematic/tests", "jmri/build/schematic")  # repo_r
 import band_panels as bp  # noqa: E402
 import build_layout_le as ble  # noqa: E402
 import publish_draft as pd  # noqa: E402
-from hartlib.layout import paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 from repo_read_only import repo_read_only  # noqa: E402
 
@@ -161,7 +160,7 @@ class RealBuild(unittest.TestCase):
         moves = {r["name"]: r["translation"] for r in self.report}
         self.assertLess(moves["Main Level"][1], 0)
         self.assertLess(moves["Upper Level"][1], 0)
-        for name in bp.tables.BAND_PANEL_NAMES.values():
+        for name in self.bands:
             p = self.bands[name]
             band = [el for el in p if el.tag not in bp.EVERY_PANEL and not marker(el)]  # the band's own
             ys = [float(e.get(a)) for el in band for e in el.iter() for a in bp.Y_ATTRS if e.get(a) is not None]
@@ -235,11 +234,8 @@ class SmallPanel(unittest.TestCase):
 
     def test_two_bands_become_two_panels_joined_by_edge_connectors(self) -> None:
         root, P = small()
-        with (
-            mock.patch.object(bp, "PANELS", {1: "One", 2: "Two"}),
-            mock.patch.object(bp, "band_levels", return_value=[1, 2]),
-        ):
-            report = bp.add(root, P, bands=None, chrome=(18, 60))
+        with mock.patch.object(bp, "band_places", return_value=[(1, None), (2, None)]):
+            report = bp.add(root, P, bands=[("One", {}, {}), ("Two", {}, {})], chrome=(18, 60))
         self.assertEqual([("A1", "Two", "A2")], report[0]["edges"])
         self.assertEqual([("A2", "One", "A1")], report[1]["edges"])
         for name in ("One", "Two"):  # the window: the panel's height and the frame's, the full panel's width
@@ -342,18 +338,19 @@ class EdgeConnectorAndMove(unittest.TestCase):
             bp.translation(full, of, 1, (18, 60))
 
 
-class SmokeTestNames(unittest.TestCase):
-    def test_the_panelpro_smoke_test_checks_the_same_band_panels(self):
-        """The Jython smoke test cannot import hartlib, so it keeps its own list; this holds the two equal."""
-        import ast
+class PanelNames(unittest.TestCase):
+    def names(self, *bands):
+        """panel_names of (title, level, height) bands, as the solved sheet gives them."""
+        with mock.patch.object(bp, "band_places", return_value=[(lv, h) for _t, lv, h in bands]):
+            return bp.panel_names([(t, {}, {}) for t, _lv, _h in bands])
 
-        src = (paths.LAYOUT_SCRIPTS / "panelpro_smoke_test.py").read_text()
-        node = next(
-            n
-            for n in ast.parse(src).body
-            if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "BAND_PANELS"
-        )
-        self.assertEqual(tuple(ast.literal_eval(node.value)), tuple(bp.tables.BAND_PANEL_NAMES.values()))
+    def test_every_band_has_a_panel_from_the_lowest_up_whatever_the_levels(self):
+        got = self.names(("Coke Works", 2, 99), ("Main level", 2, 15), ("Staging level", 1, None))
+        self.assertEqual([(2, "Staging Level"), (1, "Main Level"), (0, "Coke Works")], list(got.items()))
+
+    def test_two_bands_of_one_panel_name_stop(self):
+        with self.assertRaisesRegex(bp.BandPanelError, "one panel name: Main Level, Main Level"):
+            self.names(("Main level", 2, 15), ("Main Level", 3, 99))
 
 
 if __name__ == "__main__":

@@ -62,6 +62,7 @@ def steps(parked: str = "") -> dict:
         STEPS,
         {
             "PARKED": set(parked.split()),
+            "os": types.SimpleNamespace(environ={"HART_BAND_PANELS": "Staging Level;Main Level;Upper Level;"}),
             "unicode": type("unicode", (), {}),
             "json": json,
             "numbers": numbers,

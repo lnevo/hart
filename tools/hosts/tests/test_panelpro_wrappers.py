@@ -178,7 +178,9 @@ class Sandbox:
             "sys.exit(1 if os.environ.get('FAKE_UNAPPROVED') else 0)\n",
             encoding="utf-8",
         )
-        (self.root / "jmri/layouts/hart/data/schematic").mkdir(parents=True)
+        sheets = "jmri/layouts/hart/data/schematic"
+        (self.root / sheets).mkdir(parents=True)
+        shutil.copy2(ROOT / sheets / "plan_overrides.json", self.root / sheets)  # the band panels' names
         self.home = tmp / "home"
         self.profile = self.make_profile(
             self.home / "Library/Preferences/JMRI", "My_JMRI_Railroad", LIVE_ID, r"home\:JMRI_UserFiles/"

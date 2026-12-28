@@ -611,6 +611,13 @@ class TheRun(TempFiles):
         self.assertEqual(status, 2)
         self.assertIn("gone.csv", err)
 
+    def test_the_control_points_are_the_stations_once_a_main_level_has_one(self):
+        cps = {"CP 9": {"switches": ["9"]}}
+        self.assertIn('"CP 9"', bdm.generated_text(cps))
+        station = unittest.mock.Mock(level=2)
+        with unittest.mock.patch.object(bdm.railroad, "read_stations", return_value=[station]):
+            self.assertEqual(bdm.generated_text(cps), bdm.GENERATED.read_text(encoding="utf-8"))
+
     def test_held_wiring_reads_the_given_pins_and_frozen_wires(self):
         held = bdm._held([], bdm.Supplied(pins={}, frozen=[]), [], set(), {})
         self.assertEqual((held.os_pin_level, held.cps, held.devices, held.blocks), ({}, frozenset(), set(), set()))

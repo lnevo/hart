@@ -325,12 +325,32 @@ class MainUpper(unittest.TestCase):
         self.assertEqual(got, {"107B-107C #1": {"e33": 0.5}, "107B-107C #2": {"e33": 0.5}, "131AC-131BC": {"e35": 1.0}})
 
     def test_edges_take_the_plans_run_not_the_graphs_length(self):
-        got = PL.main_edge_inches(self.GRAPH, {(1, "B"): (10.0, None)}, threeway_bumper=20.0)
+        got = PL.main_edge_inches(self.GRAPH, {(1, "B"): (10.0, None)}, {("TO_3W1-1", "A"): 20.0})
         self.assertEqual(got, {"e0": 10.0, "e1": 20.0, "e2": 0.0})
+
+    def test_each_leg_of_a_three_way_has_its_own_node_and_port(self):
+        """Two legs of one three-way may each end at a buffer stop; the side legs go by hand, whichever half is first."""
+        ends = [{"x": x, "y": y, "a": a} for x, y, a in ((9, 1, 0.1), (0, 0, math.pi), (10, 0, 0), (9, -1, -0.1))]
+        part = {"ends": ends, "points": 1}
+        for left, right in ((1, 2), (2, 1)):
+            halves = {f"TO_3W1-{left}": {"hand": -1}, f"TO_3W1-{right}": {"hand": 1}}
+            self.assertEqual(
+                {
+                    1: ("TO_3W1-1", "A"),
+                    2: ("TO_3W1-2", "B"),
+                    0: (f"TO_3W1-{right}", "C"),
+                    3: (f"TO_3W1-{left}", "C"),
+                },
+                PL.threeway_legs(part, halves),
+            )
+        with self.assertRaisesRegex(PL.LengthError, "not one left and one right half"):
+            PL.threeway_legs(part, {"TO_3W1-1": {"hand": 1}, "TO_3W1-2": {"hand": 1}})
 
     def test_an_edge_with_no_run_stops(self):
         with self.assertRaisesRegex(PL.LengthError, "edge e0 .*no run"):
-            PL.main_edge_inches(self.GRAPH, {}, threeway_bumper=20.0)
+            PL.main_edge_inches(self.GRAPH, {}, {("TO_3W1-1", "A"): 20.0})
+        with self.assertRaisesRegex(PL.LengthError, "edge e1 .*no run"):  # a run on another leg is not this edge's
+            PL.main_edge_inches(self.GRAPH, {(1, "B"): (10.0, None)}, {("TO_3W1-2", "C"): 20.0})
 
     def test_the_main_and_upper_number_5_turnout_reads_from_its_geometry(self):
         self.assertEqual(PL.turnout_class(turnout("Made-Up Maker 5", 8.3, spread_in=1.0)), "#5")

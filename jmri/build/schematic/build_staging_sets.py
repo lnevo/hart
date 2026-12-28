@@ -1,6 +1,6 @@
 """build_staging_sets.py [--check]
 
-Write staging's station and control-point membership, in every place the build reads it, from the two files the owner
+Write every level's station and control-point membership, in every place the build reads it, from the two files the owner
 edits (jmri/layouts/hart/data/schematic/):
 
   stations.csv   level,station,switches,tracks,desk_code,desk_plate,notes   the stations of every level (one file, a level
@@ -19,25 +19,26 @@ switches. A station whose switches all lie in another's is nested in it and take
 stations that partly overlap, or a switch in two nested stations, stop it. The signal rule's own interlockings are
 another fact: interlockings.csv, every level.
 
-BUILT names the sections written and each one's level. Only staging (level 1) has stations so far; a row of a level
-that is not there stops the build (the main and upper levels' two whole-level sheets stay in preferences.json's
-main_upper section meanwhile).
+BUILT names the sections written and each one's levels. A section with no row of its levels in either file is not
+written: main_upper has none so far, so build_device_map.py writes its control points and its two whole-level sheets
+stay in preferences.json.
 
 What it writes, and nothing else of those files:
 
-  plan_generated.json          staging's section: the keys control_points, stations and station_tracks
-  preferences_generated.json   staging's section: the key detail_sheets
+  plan_generated.json          each section: the keys control_points, stations and station_tracks
+  preferences_generated.json   each section with a sheet: the key detail_sheets
 (through hartlib.layout.layer_files, which keeps the other sections and the notes as they are, and merges each file under
 the owner's hand file, plan_overrides.json and preferences.json, for every reader). It writes neither hand file, and
-stops when preferences.json's staging section holds detail_sheets: a hand value wins the merge and would hide the
+stops when a section it writes holds detail_sheets in preferences.json: a hand value wins the merge and would hide the
 generated one.
 
 The older data/control_points.csv and schematic/control_points_staging.csv are gone (level-unification step 8,
 2026-11-20): their readers build the same rows from stations.csv and switches.csv
 (hartlib.layout.railroad_facts.station_group_rows).
 
-Every staging switch (level 1 of switches.csv) is in one desk area and every station switch is a staging switch; a
-sheet's stations are stations. A row that breaks a rule stops the
+Every switch of a written section's levels (switches.csv) is in one desk area and every station switch is a switch of
+its level, written as the drawings label it (both halves of a main or upper crossover: 119A, 119B); a
+sheet's stations are stations of its level. A row that breaks a rule stops the
 build with the file and line. --check regenerates in memory and exits 1 if a file differs.
 """
 
@@ -46,7 +47,8 @@ from __future__ import annotations
 import argparse
 import re
 import sys
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 sys.path[:0] = [
@@ -59,14 +61,15 @@ import publish_draft as pd  # noqa: E402  DATA
 from hartlib.layout import hand_lists, layer_files  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 from hartlib.layout import railroad_facts as rf  # noqa: E402
-from hartlib.layout.levels import NAMES, STAGING, Level  # noqa: E402
+from hartlib.layout.levels import MAIN_UPPER, STAGING, Level, parse_level  # noqa: E402
 from hartlib.layout.railroad_facts import DeskArea, FactsError, station_group_rows  # noqa: E402
 
 STATIONS = pd.DATA / "stations.csv"
 SHEETS = hand_lists.SHEETS_FILE  # the station detail sheets (hartlib.layout.hand_lists.read_sheet_rows)
-# the sections of plan_generated.json and preferences_generated.json this writes, each with its level's rows
-BUILT: dict[str, Level] = {"staging": STAGING}
+# the sections of plan_generated.json and preferences_generated.json this writes, each with its levels' rows
+BUILT: dict[str, tuple[Level, ...]] = {"staging": (STAGING,), "main_upper": MAIN_UPPER}
 SWITCHES = paths.LAYOUT_DATA / "switches.csv"
+Labels = Mapping[str, tuple[str, ...]]  # {switch number: its labels on the drawings} (switch_labels)
 
 
 class SetsError(ValueError):
@@ -101,36 +104,37 @@ def _split(cell: str) -> tuple[str, ...]:
     return tuple(p.strip() for p in re.split(r"[;,]", cell) if p.strip())
 
 
-def _on_level(where: str, name: str, cell: str, level: Level) -> bool:
-    """Whether a row is `level`'s. Stops on a row of a level that is neither `level` nor in BUILT."""
+def switch_labels(path: Path = SWITCHES, level: Level = STAGING) -> Labels:
+    """{switch number: its labels on the drawings} of `level` in switches.csv (rf.read_switch_rows, every row checked):
+    each half cell of a row keyed by its half (119A, 119B), else the number."""
+    out: dict[str, tuple[str, ...]] = {}
     try:
-        number = int(cell)
-    except ValueError as exc:
-        raise SetsError(f"{where} ({name}): level {cell!r} is not a level number (1 staging, 2 main, 3 upper)") from exc
-    if number != level and number not in BUILT.values():
-        built = " and ".join(f"{NAMES[n]} (level {n})" for n in BUILT.values())
-        raise SetsError(f"{where} ({name}): level {cell!r}; only {built} stations and sheets are built so far")
-    return number == level
-
-
-def staging_switches(path: Path = SWITCHES, level: Level = STAGING) -> set[str]:
-    """The switch numbers of `level` in switches.csv (rf.read_switch_rows, every row checked)."""
-    try:
-        return {str(r.switch) for r in rf.read_switch_rows(path) if r.level == level}
+        for r in rf.read_switch_rows(path):
+            if r.level == level:
+                out[str(r.switch)] = (*out.get(str(r.switch), ()), r.half) if r.half else (str(r.switch),)
     except FactsError as exc:
         raise SetsError(str(exc)) from exc
+    return out
+
+
+def _labelled(switches: tuple[str, ...], labels: Labels) -> tuple[str, ...]:
+    return tuple(label for s in switches for label in labels[s])
 
 
 def read_masters(
-    path: Path = STATIONS, switches: set[str] | None = None, level: Level = STAGING
+    path: Path = STATIONS, switches: Labels | None = None, level: Level = STAGING
 ) -> tuple[list[DeskArea], list[Station]]:
-    """(the desk areas, the stations) of `level` in stations.csv, each in file order (rf.read_desk_areas' rules,
-    `switches` the level's switches, switches.csv's unless given). Stops, too, on a row _on_level stops on."""
-    known = staging_switches(level=level) if switches is None else switches
+    """(the desk areas, the stations) of `level` in stations.csv, each in file order (rf.read_desk_areas' rules), their
+    switches by the labels in `switches`, the level's switches (switch_labels unless given)."""
+    known = switch_labels(level=level) if switches is None else switches
     try:
         every = rf.read_stations(path)
-        rows = [st for st in every if _on_level(_where(path, st.line), st.name, str(st.level), level)]
-        areas = [a for a in rf.desk_areas(every, path, known, level) if a.level == level]
+        rows = [st for st in every if st.level == level]
+        areas = [
+            replace(a, switches=_labelled(a.switches, known))
+            for a in rf.desk_areas(every, path, known, level)
+            if a.level == level
+        ]
         named = rf.station_tracks(rows, path)  # the tracks' names, by their block IDs, from the name store
         ids = {r["station"]: r["station_id"] for _line, r in rf.read_rows(path, ("station",), optional=("station_id",))}
     except FactsError as exc:
@@ -139,13 +143,30 @@ def read_masters(
         Station(
             st.line,
             st.name,
-            st.switches,
+            _labelled(st.switches, known),
             None if st.track_ids is None else tuple(n.removeprefix("Track ") for n in named.get(st.name, ())),
             ids.get(st.name, ""),
         )
         for st in rows
     ]
     return areas, stations
+
+
+def _sheet_level(where: str, row: Mapping[str, str]) -> Level:
+    try:
+        return parse_level(row["level"], f"{where} ({row['sheet']})")
+    except FactsError as exc:
+        raise SetsError(str(exc)) from exc
+
+
+def built_sections(stations: Path = STATIONS, sheets: Path = SHEETS) -> list[str]:
+    """The sections of BUILT with a row of one of their levels in either file, and staging's."""
+    try:
+        used = {st.level for st in rf.read_stations(stations)}
+        used |= {_sheet_level(_where(sheets, line), r) for line, r in hand_lists.read_sheet_rows(sheets)}
+    except FactsError as exc:
+        raise SetsError(str(exc)) from exc
+    return [section for section, levels in BUILT.items() if STAGING in levels or used & set(levels)]
 
 
 def read_sheets(
@@ -164,7 +185,7 @@ def read_sheets(
         raise SetsError(str(exc)) from exc
     for line, r in rows:
         where = _where(path, line)
-        mine = _on_level(where, r["sheet"], r["level"], level)
+        mine = _sheet_level(where, r) == level
         if not r["sheet"] or r["sheet"] in names:
             raise SetsError(f"{where}: sheet {r['sheet']!r} is empty or also on line {names.get(r['sheet'])}")
         names[r["sheet"]] = line
@@ -188,7 +209,8 @@ def read_sheets(
 
 def sheet_switches(sheet: Sheet, stations: list[Station]) -> list[str]:
     by_name = {s.name: s for s in stations}
-    return sorted({sw for n in sheet.stations for sw in by_name[n].switches}, key=int)
+    labels = {sw for n in sheet.stations for sw in by_name[n].switches}
+    return sorted(labels, key=lambda label: (int(label.rstrip("AB")), label))
 
 
 def generated_keys(cps, stations) -> dict:
@@ -239,17 +261,23 @@ def wanted(data: Path | None = None) -> dict[Path, str]:
     """{layer file: the whole text it should hold} (data: the layer folder, pd.DATA unless given)."""
     data = pd.DATA if data is None else data
     plan, prefs = {}, {}
-    for section, level in BUILT.items():
-        cps, stations = read_masters(level=level)
+    for section in built_sections():
+        cps, stations, sheets = [], [], []
+        for level in BUILT[section]:
+            areas, held = read_masters(level=level)
+            cps += areas
+            stations += held
+            sheets += read_sheets(held, level=level)
         plan[section] = generated_keys(cps, stations)
-        prefs[section] = generated_preferences(read_sheets(stations, level=level), stations, section)
+        if sheets:
+            prefs[section] = generated_preferences(sheets, stations, section)
     try:  # stop here, at the source, if a switch has no OS block: the website build and the layout checks read
         # these rows through station_group_rows and would stop later (step 8)
         station_group_rows(STATIONS, SWITCHES)
     except FactsError as exc:
         raise SetsError(str(exc)) from exc
     try:
-        for section in BUILT:
+        for section in prefs:
             check_hand_preferences(data, section)
         return {
             **layer_files.generated_texts(plan, data),

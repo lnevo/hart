@@ -12,6 +12,8 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, TypedDict
 
+from hartlib.core.errors import FactsError
+from hartlib.layout import bands as facts
 from hartlib.layout import railroad
 from map_error import MapError
 
@@ -32,33 +34,10 @@ def band_places(overrides: Overrides) -> dict[str, tuple[int, float | None]]:
     input, `level_title` with the file's own `level` (staging: 1) and no height. MapError for a band with no level, a
     level that is not 1, 2 or 3, a height that is not a number above 0, a title two bands share, two bands at one
     level and height, or a file that names no band."""
-    entries = [
-        (b.get("name"), b.get("level"), b.get("below"), f"levels.bands entry {b.get('name')!r}")
-        for b in overrides.get("levels", {}).get("bands", ())
-    ]
-    if not entries and overrides.get("level_title"):
-        entries = [(overrides["level_title"], overrides.get("level"), None, "level_title")]
-    if not entries:
-        raise MapError("the plan overrides name no band (levels.bands, or level_title)")
-    out: dict[str, tuple[int, float | None]] = {}
-    at: dict[tuple[int, float | None], str] = {}
-    for name, level, height, what in entries:
-        if not name:
-            raise MapError(f"{what}: no name")
-        if type(level) is not int or level not in (1, 2, 3):
-            raise MapError(f"{what} has level {level!r}, which is not 1, 2 or 3")
-        if height is not None and (type(height) not in (int, float) or not height > 0):
-            raise MapError(f"{what}: band {name!r} has height (below) {height!r}, which is not a number above 0")
-        if name in out:
-            raise MapError(f"two bands are titled {name!r}")
-        if (level, height) in at:
-            raise MapError(
-                f"bands {at[(level, height)]!r} and {name!r} are both at level {level}, "
-                f"{'height ' + format(height, 'g') if height is not None else 'no height'}"
-            )
-        at[(level, height)] = name
-        out[name] = (level, height)
-    return out
+    try:
+        return facts.band_places(overrides)
+    except FactsError as exc:
+        raise MapError(str(exc)) from exc
 
 
 def band_levels(overrides: Overrides) -> dict[str, int]:
