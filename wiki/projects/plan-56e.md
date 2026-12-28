@@ -1,7 +1,7 @@
 # Plan 5.6I (2026-12-27)
 
 Status: active (2026-12-28)
-Lead: Track plan lead, since 2026-12-28 00:36
+Lead: lees-mac-mini-4-local-fluttering-sun, since 2026-12-28 16:49
 Goal: Make AnyRail plan 5.6I the source of the schematic, the Layout Editor panels and the CATS desks in place of plan 5.3c. Build the lower level like any other level and keep its installed wiring unchanged.
 
 The proposed decision is [ADR-046](../decisions/ADR-046-anyrail-5-6e-master-plan.md). It replaces [ADR-026](../decisions/ADR-026-anyrail-5-3c-master-plan.md) when accepted.
@@ -46,6 +46,10 @@ Owner, 2026-12-27 unless dated.
 | owner, 2026-12-28 | The HELIX OUTER and HELIX INNER labels stay where McKees Rocks and McKeesport stood ("yes I want the inner outer labels"). |
 | owner, 2026-12-28 | Main level look: the draft "v9" replaces the one-band draft approved at 00:01 (see Main level look). |
 | D1228-fb11, D1228-87d9 | With no new tests, the R1-T trial reports from the 5.6I trial build: the main level drawn with both heights, part numbers unchanged (there are no loose pieces to leave out), and no empty upper level on the page. |
+| owner, 2026-12-28 | Mileposts (the ADR-024 change, in R1-E): MP 5.7 is at Switch 111's points. One count, east first: from 109 east along the island main, down the inner helix, across the lower level from Princess to Brick, up the outer helix past Kosmos and Calgon, closing at 109 as 11.07 = 5.92. The lower level's count reverses, so every printed milepost there changes; the owner gets the full old-to-new list before anything is renamed. Masts 67 and 68 are renamed by the rule, to 82 and 81. The Coke Works counts on from 125. Switch 109 is the McKees Rocks turnout. |
+| owner, 2026-12-28 | Stations: 101 and 105 belong to Kosmos Cement; 119 and 121 to Aristech Chemical. |
+| owner, 2026-12-28 | The Coke Works gets its own Layout Editor panel. No main level switch is wired ("nothing even close to wiring"), so every main level row goes in as planned. |
+| owner, 2026-12-28 | The old main and upper level keys (692, never built) go without retired rows. The check's exemption is in #3470. |
 
 ## The plan
 
@@ -146,14 +150,14 @@ Also lead's calls of 2026-12-28: take the plugin's new track lengths, which are 
 | S8 | Station sets for any level. Not done before the frozen file, for the owner's review (lead's call on a read-only scoping, about 80% sure): the lower level's station sets come from `stations.csv` and `sheets.csv`, which hold lower level rows only; main and upper get placeholder control points from `interlockings.csv` in another shape (no desk code, no station tracks, no detail sheets), and neither builder can make the other's output. A builder that takes a level would have nothing to run on until the rebuild brings station rows for the other levels, so it moves to R1, and the names to S9 | Became R1-D; the names are S9 | |
 | S9 | Labels renamed from staging to lower level | Later | |
 | R1-A | ADR-046 names the 5.6I file. Where the file lives for the build is still open | Merged | #3453 |
-| R1-B | A graph from the `.any` file alone, in two steps: proof on the 5.3c file, then the swap to 5.6I | Step 1, the plugin pin at 0.1.69 only, merged. Step 2, the swap with the regeneration, is running since 14:12 on 2026-12-28, for the lower level and the plan readers only | #3460 |
+| R1-B | A graph from the `.any` file alone, in two steps: proof on the 5.3c file, then the swap to 5.6I | Merged: step 1, the plugin pin at 0.1.69 (#3460); step 2, the lower level graph and parts from 5.6I (#3467, sheets at rev 23) | #3460, #3467 |
 | R1-B0 | Switch relabels keyed by plan position | Merged 11:16 on 2026-12-28 (45e9774f) | #3461 |
 | R1-C | The plan readers take the plan path from `ANYRAIL_PLAN` and read only the largest connected piece | Merged | #3456 |
 | R1-D | Station sets for any level (was S8). D1: station sets take the level and section. D2: the rest, with R1-E | D1 merged; D2 goes with R1-E | #3455 |
 | Look | Lower level look change (D1228-764e): the fold and the mast renames | Merged; look approved 14:03 on 2026-12-28; hosts and site deployed (see below) | #3464 |
 | Golden | The 8 built outputs that follow the changed masters are compared by their sources | Merged | #3463 |
-| R1-T | Trial build with throwaway numbers, to list every stop and every lower level byte that moves. It also reports the main level heights, part numbers and upper level page (see Decisions) | Not started; waits on R1-B | |
-| R1-E | Main level data: numbers, station codes, the key reuse, built to the three-band look (station codes unchanged) | Not started; waits on R1-B, R1-D and R1-T | |
+| R1-T | Trial build with throwaway numbers, to list every stop and every lower level byte that moves. It also reports the main level heights, part numbers and upper level page (see Decisions) | Done 2026-12-28 (no PR, nothing committed). The main level builds through every builder only with hand patches at 15 points; 133 of 1,232 schematic tests failed in the trial, so the swap carries a large test update. Both heights draw as one Main band, part numbers are unchanged (329) and the empty upper level page is gone. The swap needs one Signal Mast Logic discovery in the sandbox (32 new masts and bumpers have no logic). Not expected: the lower level Layout Editor panel shrinks (width 2542 to 2137, 54 items shift); R1-E tries to keep it as approved first | |
+| R1-E | Main level data: numbers, station codes, the key reuse, built to the three-band look (station codes unchanged) | In five steps. 1, the golden tie for `inputs/main.json`: merged (#3466, #3468). 2, plugin fixes (model-railroad-skills#114) and the pin at 0.1.71: merged (#3469). 3, level-neutral code with identical outputs: merged (#3470; its body lists what the swap does by hand). 4, the swap, with discovery and the owner's approvals of the sheet, the panels and the desks in the same PR: next. 5, docs | #3470 |
 | R1-F | The schematic sheet, built to the three-band look, with the draft's label moves as plugin settings or sheet data | Not started; waits on R1-E and the owner's approval of the sheet | |
 | R1-G | Layout Editor panels, `tables.xml` and Signal Mast Logic | Not started; waits on R1-F, the owner's approval and a clear operating flag | |
 | R1-H | CATS desks | Not started; waits on R1-G and the owner's approval | |
@@ -185,11 +189,14 @@ These are later lane work, found in the repo on 2026-12-28.
 
 ## Hand-off
 
-- Decided: as the tables above say. There are no new tests in this project (D1228-fb11, D1228-87d9). The lead is Track plan lead. Nothing is blocked.
+- Decided: as the tables above say. There are no new tests in this project (D1228-fb11, D1228-87d9). The first lead's session (Track plan lead) ended at 16:40 on 2026-12-28 in the fix round of #3470; the lead since 16:49 is named on the Lead line. Dispatch's standing go carries over. Nothing is blocked.
 - Waits on the owner:
   1. Whether the quench track is the level track through 139 or 139's straight leg toward 141.
   2. Which spur is Stucki and which Ferrell Gas (the plan's layer holds the two spurs off 123 and 127 only).
   3. The Coke Works upper stub beyond 19: whether it may end one column short (plugin `keep_width`). A true picture pair is still owed. To be re-checked against the new Coke Works band.
   4. Accepting ADR-046.
   5. Approving the repo-built sheet, the panels and the desks.
-- Next on the critical path: R1-B step 2 (the 5.6I swap), then R1-T, R1-E and R1-F in that order.
+  6. Which station 115 belongs to, and what McKees Rocks holds.
+  7. Whether a closing lane is added: a new plan goes through in one pass (the builders' read-your-own-output order, the look edits as settings, the new-plan recipe, proven by one clean rebuild of 5.6I; about half a day after the swap).
+  8. Plugin draft model-railroad-skills#113 (`station_layers`, stations from the plan's layers) is not this project's; it is left alone unless the owner wants it in the swap.
+- Next on the critical path: R1-E step 4 (the swap), with R1-F to R1-H's approvals in it. R1-J (the track plan page) may start once the swap lands.
