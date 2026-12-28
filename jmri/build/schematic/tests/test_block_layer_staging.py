@@ -369,16 +369,20 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
 
     def test_a_line_blocks_cp_is_the_rule_not_the_owners(self):
         """A line block's cp (and its sensor's, its block's) lists the stations of the switches at its ends, plus a
-        station whose tracks name it: written by the rule on every build, so a cp in its field
-        row does not stand (and the write would refuse to override it: devices.unmerge)."""
+        station whose tracks name it: written by the rule on every build, so a cp in its field row stops."""
 
         def edit(rows):
             for r in rows:
                 if r["level"] == "1" and r["user_name"] in ("Track Barn", "BS Barn"):
-                    r["cp"] = "Brick Plane"
+                    r["cp"] = "st:princess"
             return rows
 
-        by = self.by(self.rows(edit))
+        with self.assertRaisesRegex(
+            bdm.MapError,
+            r"block Track Barn \(id block:7A-13C\): its cp is the builder's, 'Barn;Engine House', not 'Princess'",
+        ):
+            self.general(self.pair(edit))
+        by = self.by(self.general(self.pair()))
         self.assertEqual(
             (by[("block", "Track Barn")]["cp"], by[("occupancy", "BS Barn")]["cp"]),
             ("Barn;Engine House", "Barn;Engine House"),
@@ -395,7 +399,7 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         with self.assertRaisesRegex(bdm.MapError, "Princess lists Nowhere in its tracks, which is no staging block"):
             self.rows(places=places._replace(tracks={"Track Nowhere": ["Princess"]}))
 
-    def test_wiring_cells_in_the_field_file_are_overwritten_by_the_pins(self):
+    def test_wiring_cells_in_the_field_file_that_are_not_the_pins_stop(self):
         stale = {"BS Barn": dict(node="4", system_name="M2S498", jmri_name="M2S498"), "Track Barn": dict(node="4")}
 
         def edit(rows):
@@ -404,7 +408,12 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
                     r.update(stale[r["user_name"]])
             return rows
 
-        self.assertEqual(self.rows(edit), self.rows())
+        with self.assertRaises(bdm.MapError) as cm:
+            self.general(self.pair(edit))
+        for name, cells in stale.items():
+            for column, cell in cells.items():
+                msg = rf"{name} \(id \S+\): its {column} is the builder's, '[^']*', not '{cell}'"
+                self.assertRegex(str(cm.exception), msg)
 
     def test_pins_that_do_not_fit_stop(self):
         for pins, msg in (

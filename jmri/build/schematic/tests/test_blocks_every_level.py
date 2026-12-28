@@ -520,10 +520,10 @@ class Readers(RepoReadOnly, unittest.TestCase):
         """(level, user name, trial name) of every block row (parts too) the builder writes for `bands`."""
         rr = bdm.railroad.Railroad(bdm.sources(), upto="inputs")
         _cp, rows, parts = bdm.build(bdm.Drawing(bands, joined, runs, corners), bdm.MapInputs.of(rr))
-        staging = bdm.staging_rows(bands, joined, runs).rows
-        return sorted(
-            (str(r["level"]), r["user_name"], r["trial_name"]) for r in rows + parts + staging if r["layer"] == "block"
-        )
+        files = bdm.device_files()
+        staging = bdm.staging_generated_rows(bands, joined, runs, files)
+        owned, _made = bdm.owned_rows(rows, [*parts, *staging], files)
+        return sorted((r["level"], r["user_name"], r["trial_name"]) for r in owned if r["layer"] == "block")
 
     def test_a_renumbered_edge_id_leaves_the_rows_unchanged(self):
         """Every level's trial names are switch-and-leg keys, so a new AnyRail export, whose

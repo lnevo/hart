@@ -23,7 +23,7 @@ def part_row(level: str, name: str, part: block_layer.Part, trial: str, device_i
     """The master row of a part (block_layer.Layer.parts): a piece of track inside another block, part_of naming it,
     with no occupancy row or detector of its own (hartlib.layout.devices: role part). It is a JMRI block of its own on every
     level, its sensor its OS block's: main and upper's the Layout Editor build makes (assignment
-    none here); staging_rows gives staging's their bean names (part_bean_names, assignment virtual). `device_id`: its
+    none here); device_map_as_built gives staging's their bean names (part_bean_names, assignment virtual). `device_id`: its
     block ID from the plan ends its trial name has (staging_keys, level_keys)."""
     t = part["track"]
     row = dict.fromkeys(devices.COLUMNS, "")
