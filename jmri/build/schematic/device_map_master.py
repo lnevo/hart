@@ -34,8 +34,8 @@ def master_rows(rows: Iterable[DeviceMapRow]) -> list[MasterCells]:
 def owned_rows(
     rows: Iterable[DeviceMapRow], parts: Iterable[Mapping[str, str]], files: devices.Files
 ) -> tuple[list[MasterCells], list[MasterCells]]:
-    """(the main and upper rows with the owner's values over them, the same rows as generated): build()'s `rows`
-    (the device-map form) and `parts` (already master rows) in the master's form, each with the field row of its id
+    """(the rows with the owner's values over them, the same rows as generated): build()'s and staging_switch_rows'
+    `rows` (the device-map form) and `parts` (already master rows) in the master's form, each with the field row of its id
     in the field file of `files` over it (device_map_rows.owner_over, hartlib.layout.devices.KEY), as staging's are: on
     every level the owner's name and values go over the generated ones the same way. A virtual JMRI name stays the
     generated one (hartlib.layout.level_devices) unless the owner's row gives a jmri_name (its assignment then the name's
@@ -107,7 +107,7 @@ def startup_thrown(bands: Bands) -> frozenset[str]:
 
 def check_switch_ids(rows: Iterable[Mapping[str, str]]) -> None:
     """Every switch number in a staging turnout, LCC alias or feedback ID is a switch the drawing has: it has an OS
-    block ID (os:<n>, or a crossover half's os:<n>:...) among `rows`. staging_wired_rows makes those rows for the
+    block ID (os:<n>, or a crossover half's os:<n>:...) among `rows`. staging_switch_rows makes those rows for the
     switches of the plan graph (staging_switches), the drawing's blocks come from the solved plan: this holds the two
     to each other. MapError naming each that is not."""
     rows = list(rows)
@@ -118,6 +118,21 @@ def check_switch_ids(rows: Iterable[Mapping[str, str]]) -> None:
     )
     if stray:
         raise MapError(f"staging device IDs {', '.join(stray)} name a switch the plan does not draw")
+
+
+def check_staging_bindings(rows: Iterable[Mapping[str, str]], made: Iterable[Mapping[str, str]]) -> None:
+    address = {devices.key_of(r): r["system_name"] for r in made}
+    bad = [
+        f"{devices.FIELD_FILE}: staging {r['layer']} {r['user_name']} (id {r['id']}): its jmri_name "
+        f"{r['jmri_name']!r} is neither its address nor its user name; change jmri_name and user_name together, or "
+        f"clear jmri_name to bind it by its address {address[devices.key_of(r)]}"
+        for r in rows
+        if r["level"] == railroad.STAGING_LEVEL
+        and r["id"].startswith(("switch:", "fb:"))
+        and r["jmri_name"] not in (address[devices.key_of(r)], r["user_name"])
+    ]
+    if bad:
+        raise MapError("; ".join(bad))
 
 
 def check_virtual(rows: Iterable[Mapping[str, object]]) -> None:
