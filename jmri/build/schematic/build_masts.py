@@ -10,12 +10,12 @@ When the plugin submodule is not checked out or not at its pinned commit, --chec
 SCHEMATIC_REQUIRED=1, set in CI), as the other schematic checks do; a write or --show names the fault and exits 2.
 
 Every level's mast and head rows are build_device_map.py's (one writer):
-staging's by the rule in device_map_masts.py, main and upper's in
+staging's by the rule in device_map_as_built_masts.py, main and upper's in
 build_device_map.build, both through the one mast process (mast_plan.plan). This script writes masts.csv from those
 rows (file_rows, one transform; the file's rules are hartlib.layout.level_masts), with the plan facts
 (level_masts.PLAN_FIELDS: where the drawing puts each mast) of staging's masts, which it reads from the same plan
-(device_map_masts.staging_masts over the device master's rows). It stops when the master's staging masts are not
-the ones the rule places now (run build_device_map.py first). On staging each mast and head row's system_name and
+(device_map_as_built_masts.staging_masts over the device master's rows). It stops when the master's staging masts are
+not the ones the rule places now (run build_device_map.py first). On staging each mast and head row's system_name and
 jmri_name are its JMRI name; on main and upper system_name is the planned physical part, so masts.csv's
 device_system_name keeps it.
 
@@ -40,7 +40,8 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
 import build_device_map as bdm  # noqa: E402
-import device_map_masts as dmm  # noqa: E402  staging's masts by the rule
+import device_map_as_built_masts as dabm  # noqa: E402  staging's masts by the rule
+from device_map_mast_records import PlanFacts, RuleError, SolvedSheet, StagingMast  # noqa: E402
 from map_error import MapError  # noqa: E402
 import publish_draft as pd  # noqa: E402
 import staging_device_map as sdm  # noqa: E402
@@ -50,10 +51,9 @@ from hartlib.layout import places, railroad  # noqa: E402
 DATA = pd.DATA
 MASTS, DEVICE_MAP = level_masts.PATH, sdm.DEVICE_MAP  # masts.csv, every level; the device master
 WRITER = Path(__file__).name
-RuleError = dmm.RuleError
 MasterCells = Mapping[str, str]  # a device master row (hartlib.layout.devices.load), its cells by column
-Facts = Mapping[tuple[int, str], dmm.PlanFacts]  # {(level, mast): its plan facts}, staging's (dmm.plan_facts)
-NO_FACTS = dmm.PlanFacts(**dict.fromkeys(level_masts.PLAN_FIELDS, ""))  # a mast the drawing does not place
+Facts = Mapping[tuple[int, str], PlanFacts]  # {(level, mast): its plan facts}, staging's (dabm.plan_facts)
+NO_FACTS = PlanFacts(**dict.fromkeys(level_masts.PLAN_FIELDS, ""))  # a mast the drawing does not place
 
 
 class MastsRow(TypedDict):
@@ -89,8 +89,8 @@ class Built(NamedTuple):
     """build()'s result: {masts.csv: its text}, staging's visible masts and its virtual masts by the rule."""
 
     files: dict[Path, str]
-    visible: list[dmm.StagingMast]
-    virtual: list[dmm.StagingMast]
+    visible: list[StagingMast]
+    virtual: list[StagingMast]
 
 
 def device_files() -> devices.Files:
@@ -330,12 +330,12 @@ def file_rows(master: Iterable[MasterCells], plan: Facts) -> list[MastsRow]:
     bad += _naming_problems(out, plan)
     if bad:
         raise RuleError("; ".join(bad))
-    return sorted(out, key=lambda r: (int(r["level"]), dmm.mast_number(r["mast"]), r["mast"]))
+    return sorted(out, key=lambda r: (int(r["level"]), dabm.mast_number(r["mast"]), r["mast"]))
 
 
 def current(master: Iterable[MasterCells], made: Iterable[MasterCells]) -> None:
-    """RuleError when the master's staging mast and head rows are not the rule's (`made`: device_map_masts
-    .staging_masts' rows): build_device_map.py writes them, and masts.csv must follow the rows it reads."""
+    """RuleError when the master's staging mast and head rows are not the rule's (`made`: staging_masts' rows):
+    build_device_map.py writes them, and masts.csv must follow the rows it reads."""
 
     def key(r: MasterCells) -> tuple[str, str, str, str]:
         return (r["layer"], r["id"], r["user_name"], r["system_name"])
@@ -343,7 +343,7 @@ def current(master: Iterable[MasterCells], made: Iterable[MasterCells]) -> None:
     have = sorted(
         key(r)
         for r in master
-        if r["level"] == str(dmm.LEVEL) and r["layer"] in dmm.LAYERS and r["written_by"] == dmm.WRITER
+        if r["level"] == str(bdm.STAGING_LEVEL) and r["layer"] in dabm.LAYERS and r["written_by"] == bdm.WRITER
     )
     want = sorted(key(r) for r in made)
     if have != want:
@@ -364,7 +364,7 @@ def build(check: bool = False) -> Built:
     if problems:
         raise RuleError("; ".join(problems))
     master = [r.cells() for r in devices.load(files)]  # the rows as the master's text (MasterCells)
-    got = dmm.staging_masts(bands, joined, runs, master, files)
+    got = dabm.staging_masts(SolvedSheet(bands, joined, runs), master, files)
     current(master, got["rows"])
     rows = file_rows(master, got["facts"])
     placed = got["placed"]

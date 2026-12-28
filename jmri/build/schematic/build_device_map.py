@@ -151,7 +151,7 @@ hartlib.root.use("jmri/build/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, INPUTS and the pinned plugin
 import block_layer  # noqa: E402  the one block process for every level
 import block_override_rows  # noqa: E402  OVERRIDES_NAME
-import device_map_masts  # noqa: E402  staging's mast and head rows
+import device_map_as_built_masts  # noqa: E402  staging's mast and head rows
 import mast_plan  # noqa: E402  the one mast process for every level
 import plan_bands  # noqa: E402  band_level
 from map_error import MapError  # noqa: E402
@@ -197,6 +197,7 @@ from device_map_inputs import (  # noqa: E402,F401  the readers; re-exported: ca
     wiring_rows,
 )
 from device_map_as_built import staging_generated_rows  # noqa: E402
+from device_map_mast_records import MissingLengths, SolvedSheet  # noqa: E402
 from device_map_level_keys import (  # noqa: E402,F401  every level's keys; re-exported: callers read them here
     helix_ends,
     level_keys,
@@ -551,7 +552,7 @@ def master_outputs(
     """{path: text} of the device master once this script has written every level's rows: main and upper's
     (build()'s `out`: its rows and parts) with staging's switch rows (staging_switch_rows) and its block and occupancy
     rows (staging_generated_rows), all through owned_rows, and staging's masts and heads
-    (device_map_masts.staging_masts), in `files` (default device_files()). The cells that name a block the
+    (device_map_as_built_masts.staging_masts), in `files` (default device_files()). The cells that name a block the
     owner renamed (a part's part_of, a detector's blocks, a mast's facing and protects) follow the new name on every
     level at once (hartlib.layout.device_merge.follow_renames: a main mast facing a renamed staging helix block too). `warn`:
     hartlib.layout.device_writes.outputs_after's. `held` gets why staging's masts were not placed again (a block with
@@ -565,14 +566,13 @@ def master_outputs(
     check_staging_bindings(owned, made)
     check_switch_ids(r for r in owned if r["level"] == str(STAGING_LEVEL))
     every: list[Mapping[str, str]] = [dict(r) for r in device_merge.follow_renames(owned, made)]
-    # staging's masts and heads, from the block rows above (device_map_masts: one writer of every level's mast and
-    # head rows)
+    # staging's masts and heads, from the block rows above (one writer of every level's mast and head rows)
     try:
         every += [
             device_writes.master_row(o, WRITER)
-            for o in device_map_masts.staging_masts(bands, joined, runs, every, f)["rows"]
+            for o in device_map_as_built_masts.staging_masts(SolvedSheet(bands, joined, runs), every, f)["rows"]
         ]
-    except device_map_masts.MissingLengths as exc:
+    except MissingLengths as exc:
         # a new staging block has no plan length yet: write the rows (plan_lengths.py needs them) with staging's
         # last mast and head rows, and stop after the write (main)
         every += last_staging_masts(f)
@@ -597,7 +597,7 @@ def last_staging_masts(files: device_schema.Files) -> list[MasterCells]:
     return [
         r.cells()
         for r in device_read.load(files)
-        if r.level == STAGING_LEVEL and r.layer in device_map_masts.LAYERS and r.written_by == WRITER
+        if r.level == STAGING_LEVEL and r.layer in device_map_as_built_masts.LAYERS and r.written_by == WRITER
     ]
 
 
