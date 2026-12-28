@@ -44,7 +44,7 @@ Facts about the railroad. They override the plan, and every output uses them (sc
 
 | `op` | Meaning | Required fields |
 |------|---------|-----------------|
-| `relabel` | Plan position to the railroad's switch number; two switches may share a number (a crossover's halves, each with an `alias`) | `places` (`cm`, `z`, `label`) |
+| `relabel` | Plan part number to the railroad's switch number; two parts may share a number (a crossover) | `map` |
 | `remove` | Not built; the straight route stays as track | `switches` |
 | `switch` | Built but not in the plan, with what hangs off its diverging leg | `label`, `hand`, `on`, `cm_from_first`, `points_toward`, `source` |
 | `crossover` | Two new switches joined by their diverging legs | `label`, `hand`, `sides`, `source` |
