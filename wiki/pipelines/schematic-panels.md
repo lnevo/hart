@@ -35,7 +35,7 @@ points facing it, part of the OS block at its other end, so the block boundary i
 track on the panel whose occupancy sensor is its OS block's (owner, 2026-11-20: main and upper's 25, staging's 14).
 Every level's carry their bean names in their rows: main and upper's, like their other blocks, IB:C3:<n> and
 ILB<1000 + n> from `block_numbering.csv` (`hartlib.layout.block_numbering`, naming-layers step 8); staging's
-(`build_device_map.part_bean_names`) IB:AUTO:<n> and ILB<n>, the next free number, never shifted. The masts read a part inside its OS block (`staging_device_map.os_layer`, as
+(`device_map_master.part_bean_names`) IB:AUTO:<n> and ILB<n>, the next free number, never shifted. The masts read a part inside its OS block (`staging_device_map.os_layer`, as
 `block_layer.Layer.bands` on main and upper) and face the JMRI block next to them (Mast 32R faces Track 29-31).
 A part's block contents icon is optional on every level: `optional_block_contents` in `preferences.json` lists
 every level's parts by block ID (the plugin takes the list from the preferences only, named in the merged view;
