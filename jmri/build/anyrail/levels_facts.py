@@ -5,7 +5,7 @@ import re
 import sys
 from collections.abc import Iterable, Mapping
 from pathlib import Path
-from typing import NamedTuple, TypedDict, cast
+from typing import NamedTuple, NotRequired, TypedDict, cast
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -19,7 +19,7 @@ import analyze  # the test loop's blocks in running order (routes.json)
 
 HELIX_SOURCE = railroad.Sources.under().plan_overrides  # the helix tracks: hartlib.layout.railroad.read_helix_tracks
 CM_PER_IN = 2.54
-FITTED = re.compile(r"AnyRail (\d+(?:\.\d+)*[a-z]?) loop")
+FITTED = re.compile(r"AnyRail (\d+(?:\.\d+)*[A-Za-z]?) loop")
 PASSES = re.compile(r"\(([^,()]+?), Switch 5 to Switch 15, steps (\d+) and (\d+)\)")
 PASSES_ANY = re.compile(r"\([^()]*\bsteps\b[^()]*\)")  # a note that names passes in any wording
 SPREAD = re.compile(r"\+-(\d+(?:\.\d+)?) in over (\d+) laps")
@@ -38,7 +38,7 @@ class LevelMeta(TypedDict):
     threeways: int
     flex_m: float
     ramp_m: float
-    height_cm: float
+    height_cm: NotRequired[float]  # an empty upper level has none
     switches: int
     labels: list[str]
 
@@ -163,11 +163,13 @@ def _check_level(path: Path, level: str, lv: object) -> None:
         raise LevelsPageError(f"{path} has no {level} level; rerun levels_svg.py")
     _expect(path, level + " level", lv, dict)
     lv = cast(dict, lv)
-    missing = [k for k in LEVEL_KEYS if k not in lv]
+    empty = level == "upper" and lv.get("switches") == 0
+    missing = [k for k in LEVEL_KEYS if k not in lv and not (empty and k == "height_cm")]
     if missing:
         raise LevelsPageError(f"{path}: the {level} level has no {', '.join(missing)}; rerun levels_svg.py")
     for key, want in LEVEL_TYPES.items():
-        _expect(path, f"{level} level {key!r}", lv[key], want)
+        if key in lv:
+            _expect(path, f"{level} level {key!r}", lv[key], want)
     _expect_all(path, f"{level} level 'bbox'", lv["bbox"], NUMBER)
     if len(lv["bbox"]) != 4:
         raise LevelsPageError(
@@ -292,8 +294,21 @@ def helix_rows(meta: Meta, blocks: Mapping[str, block_lengths.Block]) -> list[He
     return rows
 
 
-def climb(meta: Meta) -> Ramp:
-    """The one ramp from main to upper, once the plan's ramps are checked to be the two helix tracks and it."""
+def drawn_levels(meta: Meta) -> list[str]:
+    """The levels that hold switches, lowest first."""
+    return [level for level in LEVEL_NAMES if meta["levels"][level]["switches"]]
+
+
+def climb(meta: Meta) -> Ramp | None:
+    """The one ramp from main to upper, once the plan's ramps are checked to be the two helix tracks and it. None on a
+    plan with an empty upper level, whose other ramps all climb within main."""
+    if "upper" not in drawn_levels(meta):
+        within = [r for r in meta["ramps"] if r["foot"] == r["top"] == "main"]
+        if len(meta["helix"]) != 2 or len(within) != len(meta["ramps"]) - 2:
+            raise LevelsPageError(
+                "the plan's ramps are not two helix tracks and climbs within main; the helix text needs a rewrite"
+            )
+        return None
     climbs = [r for r in meta["ramps"] if r["foot"] == "main" and r["top"] == "upper"]
     if len(meta["helix"]) != 2 or len(climbs) != 1 or len(meta["ramps"]) != 3:
         raise LevelsPageError(

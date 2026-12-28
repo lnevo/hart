@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""The speed-match test routes on the AnyRail plan 5.3c (ADR-026): each route's length and where its pinned turnouts
+"""The speed-match test routes on the AnyRail plan (ADR-026): each route's length and where its pinned turnouts
 sit along it, read from the plan file with the schematic-maps plugin's plan reader.
 
     python3 jmri/layouts/hart/scripts/plan_routes.py [PLAN.any]     # print both routes' values
@@ -101,7 +101,7 @@ ROUTE_STEPS: dict[str, tuple[Step, ...]] = {
 
 
 def plan_path() -> Path:
-    """The plan file: plan_lengths.PLAN (ANYRAIL_PLAN, else the owner's 5.3c in ~/Documents/Layout)."""
+    """The plan file: plan_lengths.PLAN (plan_source.PLAN)."""
     return Path(_plan_lengths().PLAN)
 
 

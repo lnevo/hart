@@ -45,6 +45,7 @@ from levels_facts import Meta as Meta
 from levels_facts import TimedRow as TimedRow
 from levels_facts import block_rows as block_rows
 from levels_facts import climb as climb
+from levels_facts import drawn_levels as drawn_levels
 from levels_facts import helix_rows as helix_rows
 from levels_facts import inches as inches
 from levels_facts import loop_fit_plan as loop_fit_plan
@@ -56,7 +57,7 @@ from levels_facts import timed_rows as timed_rows
 from levels_svg import switch_key  # noqa: E402
 
 TURNOUT_LABEL = re.compile(r'<text class="tl" x="([\d.-]+)" y="([\d.-]+)">([^<]*)</text>')
-PLAN_VERSION = re.compile(r"\d+(\.\d+)*[a-z]?")
+PLAN_VERSION = re.compile(r"\d+(\.\d+)*[A-Za-z]?")
 TERMINAL_SWITCHES = {"7", "9", "11", "13"}  # the staging text names these
 
 
@@ -67,7 +68,7 @@ class Sections(NamedTuple):
     staging: str
     lengths: str
     main: str
-    upper: str
+    upper: str  # "" for an empty upper level: the page leaves it out
     helix: str
 
 
@@ -147,7 +148,7 @@ def summary_table(meta: Meta) -> str:
         '<div class="tw"><table><thead><tr><th>Level</th><th class="n">Height above main</th>'
         '<th class="n">Switch parts</th><th class="n">Flex track</th></tr></thead><tbody>'
     )
-    for level in LEVEL_NAMES:
+    for level in drawn_levels(meta):
         lv = meta["levels"][level]
         flex = lv["flex_m"] + lv["ramp_m"]
         h += '<tr><td>%s</td><td class="n">%s</td><td class="n">%d</td><td class="n">%.1f m</td></tr>' % (
@@ -184,7 +185,7 @@ def _and(items: list[str]) -> str:
 def figures(levels: Path, meta: Meta) -> dict[str, str]:
     """{level: its drawing}, from the level's svg in `levels`."""
     out = {}
-    for k in LEVEL_NAMES:
+    for k in drawn_levels(meta):
         lv = meta["levels"][k]
         path = levels / (k + ".svg")
         try:
@@ -197,17 +198,15 @@ def figures(levels: Path, meta: Meta) -> dict[str, str]:
 
 def intro_text(meta: Meta) -> str:
     lv = meta["levels"]
+    ramp = climb(meta)
+    above = " and the upper level %s above it" % height_text(lv["upper"]["height_cm"]) if ramp else ""
+    up = ", and a ramp of %.1f m of flex climbs from the main level to the upper level" % ramp["flex_m"] if ramp else ""
     return (
-        "<p>Track plans of the staging, main and upper levels, drawn to scale in centimetres from layout plan version %s. "
-        "Staging lies %s below the main level and the upper level %s above it. Two helix tracks join staging to the main level, "
-        "and a ramp of %.1f m of flex climbs from the main level to the upper level. The drawings show track only and are generated from the plan file by script; "
+        "<p>Track plans of the %s levels, drawn to scale in centimetres from layout plan version %s. "
+        "Staging lies %s below the main level%s. Two helix tracks join staging to the main level%s. "
+        "The drawings show track only and are generated from the plan file by script; "
         "each turnout carries its switch number on the railroad.</p>"
-        % (
-            meta["plan"],
-            height_text(lv["staging"]["height_cm"]),
-            height_text(lv["upper"]["height_cm"]),
-            climb(meta)["flex_m"],
-        )
+        % (_and(drawn_levels(meta)), meta["plan"], height_text(lv["staging"]["height_cm"]), above, up)
         + summary_table(meta)
         + '<p class="muted">Switch parts are the plan&rsquo;s turnouts. Flex track is the total length of the flex pieces on the level, ramps included.</p>'
     )
@@ -252,9 +251,10 @@ def lengths_text(plan: str, loop: list[TimedRow], run: list[TimedRow], notes: Ma
     )
 
 
-def main_text(mid: LevelMeta, fig: str) -> str:
+def main_text(mid: LevelMeta, fig: str, upper: bool = True) -> str:
     return (
-        '<div class="key"><span class="k-trk">track</span><span class="k-ramp">the helix&rsquo;s top layer, and the climb to the upper level</span></div>'
+        '<div class="key"><span class="k-trk">track</span><span class="k-ramp">the helix&rsquo;s top layer, and the %s</span></div>'
+        % ("climb to the upper level" if upper else "climbs on the level")
         + fig
         + "<p>%d switch parts and %.1f m of flex, with %.1f m of ramp drawn dotted.%s</p>"
         % (mid["switches"], mid["flex_m"], mid["ramp_m"], switch_note(mid))
@@ -314,8 +314,8 @@ def sections(levels: Path, meta: Meta) -> Sections:
         intro=intro,
         staging=staging,
         lengths=lengths_text(meta["plan"], loop, run, notes),
-        main=main_text(lv["main"], fig["main"]),
-        upper=upper_text(lv["upper"], fig["upper"]),
+        main=main_text(lv["main"], fig["main"], "upper" in fig),
+        upper=upper_text(lv["upper"], fig["upper"]) if "upper" in fig else "",
         helix=helix_text(meta, helix),
     )
 
@@ -351,15 +351,20 @@ polyline,line,circle{fill:none;stroke-linecap:round}
 
 
 def body(t: Sections) -> str:
+    upper = '<section id="upper"><h2><span class="num">03</span>Upper level</h2>' + t.upper + "</section>"
     return (
         t.intro
         + '<section id="staging"><h2><span class="num">01</span>Staging level</h2>'
         + t.staging
         + t.lengths
         + "</section>"
-        '<section id="main"><h2><span class="num">02</span>Main level</h2>' + t.main + "</section>"
-        '<section id="upper"><h2><span class="num">03</span>Upper level</h2>' + t.upper + "</section>"
-        '<section id="helix"><h2><span class="num">04</span>Helix</h2>' + t.helix + "</section>"
+        '<section id="main"><h2><span class="num">02</span>Main level</h2>'
+        + t.main
+        + "</section>"
+        + (upper if t.upper else "")
+        + '<section id="helix"><h2><span class="num">%s</span>Helix</h2>' % ("04" if t.upper else "03")
+        + t.helix
+        + "</section>"
     )
 
 
@@ -369,7 +374,7 @@ SITE = """<!DOCTYPE html>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Track plan — HART</title>
-  <meta name="description" content="Track plans of the staging, main and upper levels drawn to scale from plan @PLAN@, with the helix and the plan and timed block lengths.">
+  <meta name="description" content="Track plans of the @LEVELS@ levels drawn to scale from plan @PLAN@, with the helix and the plan and timed block lengths.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
   <link rel="stylesheet" href="../css/article.css">
@@ -388,15 +393,14 @@ SITE = """<!DOCTYPE html>
     <article class="feature">
       <header class="feature-head">
         <h1>Track plan</h1>
-        <p class="standfirst">Staging, main and upper level drawn to scale from plan @PLAN@, with the helix and the plan and timed block lengths.</p>
+        <p class="standfirst">@CAPITAL_LEVELS@ level drawn to scale from plan @PLAN@, with the helix and the plan and timed block lengths.</p>
         <p class="byline">The Build · November 2026</p>
       </header>
       <nav class="feature-toc" aria-label="On this page">
         <h2>On this page</h2>
         <ol>
           <li><a href="#staging">Staging level</a></li>
-          <li><a href="#main">Main level</a></li>
-          <li><a href="#upper">Upper level</a></li>
+          <li><a href="#main">Main level</a></li>@UPPER_LINK@
           <li><a href="#helix">Helix</a></li>
         </ol>
       </nav>
@@ -429,7 +433,7 @@ a{color:var(--track)}
 %s
 .panel img{border:1px solid var(--rule);border-radius:6px;background:#121418;max-width:100%%}  /* colour-ok: the schematic's own dark backing */
 </style></head><body><div class="wrap"><h1>Level plans from plan @PLAN@</h1>
-<p class="muted">Staging, main and upper level, drawn to scale from plan @PLAN@.</p>
+<p class="muted">@CAPITAL_LEVELS@ level, drawn to scale from plan @PLAN@.</p>
 <div class="lv">
 %s
 </div>
@@ -444,8 +448,18 @@ def render(levels: Path) -> tuple[str, str]:
     plan = meta["plan"]
     if not isinstance(plan, str) or not PLAN_VERSION.fullmatch(plan):
         raise LevelsPageError(f"the plan version is a number like 5.3c, not {plan!r}")
-    b = body(sections(levels, meta))
-    return (SITE % (CSS, b)).replace("@PLAN@", plan), (ART % (CSS, b)).replace("@PLAN@", plan)
+    t = sections(levels, meta)
+    names = _and(drawn_levels(meta))
+    fills = {
+        "@PLAN@": plan,
+        "@LEVELS@": names,
+        "@CAPITAL_LEVELS@": names.capitalize(),
+        "@UPPER_LINK@": '\n          <li><a href="#upper">Upper level</a></li>' if t.upper else "",
+    }
+    site, art = (page % (CSS, body(t)) for page in (SITE, ART))
+    for token, text in fills.items():
+        site, art = site.replace(token, text), art.replace(token, text)
+    return site, art
 
 
 def panel_section(png: Path) -> str:

@@ -325,6 +325,23 @@ class TheInputsAreChecked(unittest.TestCase):
                 LP.render(LEVELS)
         self.assertIn("13", meta["levels"]["staging"]["labels"])
 
+    def test_an_empty_upper_level_is_left_out_of_the_page(self) -> None:
+        def edit(m: dict) -> None:
+            m["plan"] = "5.6I"
+            upper = m["levels"]["upper"]
+            del upper["height_cm"]
+            upper.update(switches=0, labels=[], flex_m=0.0, bbox=[0.0] * 4)
+            m["ramps"][2]["top"] = "main"
+
+        tmp = self._meta_with(edit)
+        for level in ("staging", "main"):
+            shutil.copy(LEVELS / f"{level}.svg", tmp)
+        for html in LP.render(tmp):
+            self.assertIn("5.6I", html)
+            self.assertIn("Staging and main level", html)
+            self.assertNotIn("pper level", html)
+            self.assertIsNone(re.search("@(PLAN|LEVELS|CAPITAL_LEVELS|UPPER_LINK)@", html))
+
     def test_a_plan_with_other_ramps_stops(self) -> None:
         real = LP.read_meta
 

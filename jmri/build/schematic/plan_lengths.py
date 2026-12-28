@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""Each block's length in the AnyRail plan 5.3c, on every level, written into block_lengths.csv (the plan file).
+"""Each block's length in the AnyRail plan, on every level, written into block_lengths.csv (the plan file).
 
     python3 jmri/build/schematic/plan_lengths.py            # write plan_in
     python3 jmri/build/schematic/plan_lengths.py --check    # exit 1 if plan_in is stale
@@ -39,7 +39,7 @@ those levels:
   corners a to d) share their part's span, its longest end-to-end distance (part_span_inches), evenly over their OS
   blocks.
 
-Track lengths need the plan file itself (PLAN, private, never committed; ANYRAIL_PLAN overrides the path). Without it,
+Track lengths need the plan file itself (plan_source.PLAN, private, never committed), its railroad only. Without it,
 --check checks the OS rows only and says so; a write stops. OS lengths need only parts.json (committed). Which block
 is on which track comes from the staging device map (staging_device_map.load) on the staging band, and from
 the device master on main and upper.
@@ -68,6 +68,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
 import le_common as lc  # noqa: E402
+import plan_source  # noqa: E402
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, hartlib paths and the pinned plugin
 import staging_device_map as sdm  # noqa: E402  the staging band and its blocks
 import strand_keys  # noqa: E402
@@ -90,7 +91,7 @@ PARTS = pd.GRAPHS / "parts.json"
 GRAPH = pd.GRAPHS / "staging.json"
 MAIN_GRAPH = pd.GRAPHS / "main.json"  # main and upper's plan graph
 MAIN_UPPER = ("2", "3")
-PLAN = Path(os.environ.get("ANYRAIL_PLAN") or Path.home() / "Documents/Layout/Lee Nevo Design Version 5.3c.any")
+PLAN = plan_source.PLAN
 CM = 2.54
 # A turnout's class comes from its geometry, never from a maker's part name (any maker's track reads the same way).
 # TURNOUT_NUMBERS: the leg-end chord number of each class, cot(angle at the points between the two leg ends); it reads
@@ -183,7 +184,7 @@ def plan_runs(plan: Path) -> dict:
     parts = anyplan().read(plan)
     links, _free = anyplan().joins(parts)
     legs = {}
-    for p in parts:
+    for p in plan_source.railroad_parts(anyplan(), parts):
         if p["kind"] == "turnout":
             legs[p["index"]] = {p[k]: v for k, v in LEG_OF.items()}
     out = {}
@@ -345,10 +346,14 @@ def main_edge_inches(graph: dict, runs: dict, threeway_bumper: float | None) -> 
     return out
 
 
+def threeway_parts(plan_parts: list) -> list[int]:
+    return [p["index"] for p in plan_source.railroad_parts(anyplan(), plan_parts) if p["kind"] == "threeway"]
+
+
 def threeway_bumper_inches(plan_parts: list) -> float | None:
     """The run from the plan's one three-way to a buffer stop, in inches (anyplan.runs), or None with no three-way.
     LengthError when the three-way has other than one run to a buffer stop, or there is more than one three-way."""
-    three = [p["index"] for p in plan_parts if p["kind"] == "threeway"]
+    three = threeway_parts(plan_parts)
     if not three:
         return None
     if len(three) != 1:
@@ -492,7 +497,7 @@ def main_upper_lengths(plan: Path) -> dict:
         )
     except StagingMapError as exc:
         raise LengthError(str(exc)) from exc
-    os_in = main_upper_os(bands, graph, parts, [p["index"] for p in plan_parts if p["kind"] == "threeway"])
+    os_in = main_upper_os(bands, graph, parts, threeway_parts(plan_parts))
     out, bad = {}, []
     ix = devices.index()  # built once: a row's location text only for a message
     for _n, r in ix.lines:
