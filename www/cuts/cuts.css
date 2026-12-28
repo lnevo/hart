@@ -344,6 +344,13 @@ nav a{padding:0 3px}
 button[aria-busy=true] { cursor: progress; opacity: .6; }
 #files .download-status { font-size: 14px; color: var(--green); }
 
+.inch-toggle{display:flex;gap:2px;background:white;padding:3px;border:1px solid #bbcfca;border-radius:10px}
+.inch-toggle button{padding:8px 12px;border-radius:7px;color:var(--green);font-weight:700}
+.inch-toggle button:hover{background:#e0efea}
+.inch-toggle button[aria-pressed=true]{background:var(--green);color:white}
+@media (pointer:coarse){.inch-toggle button{min-height:44px}}
+@media print{.inch-toggle{display:none}}
+
 /* Keep the measuring mode in sight above the drawing, including on phones. */
 .measure-bar,.measurement,.measurement div,.foam-tabs,.switches {
   display:flex; align-items:center; gap:12px;
@@ -562,4 +569,24 @@ button[aria-busy=true] { cursor: progress; opacity: .6; }
  .lap{padding:10px}
  .lap-grid svg{max-width:2.9in}
  .lap-grid p{font-size:12px}
+}
+
+.lift-card{margin:20px 0;padding:18px 20px;break-inside:avoid}
+.lift-card .rowtitle{margin:0;gap:8px 15px;flex-wrap:wrap}
+.lift-card p{font-size:15px;line-height:1.45;margin:10px 0}
+.lift-card table{font-variant-numeric:tabular-nums}
+.lift-card :is(td,th){padding:8px 12px}
+.lift-card :is(td,th):last-child{background:#e4f2ed;color:#064d3b}
+.lift-card td:nth-child(3){color:#154f75}
+@media(max-width:650px){
+ .lift-card{padding:14px 10px}
+ .lift-card :is(td,th){padding:8px 3px;font-size:13px}
+ .lift-card th{white-space:normal;line-height:1.2}
+ .lift-card h2{font-size:18px}
+}
+@media print{
+ .lift-card{padding:10px}
+ .lift-card p{font-size:12px;margin:5px 0}
+ .lift-card :is(td,th){font-size:12px;padding:4px 8px}
+ .lift-card .filelink{display:none}
 }

@@ -25,6 +25,7 @@ const s2Tab = [
 const cutBook = {
   files: {},
   sources: {
+    "foam-T1": "patterns/foam.js",
     "Pivots": "patterns/pivots.js",
     "detail-S2": "patterns/pivots.js",
     "Full-Size-Cuts": "patterns/plans.js",
@@ -504,11 +505,11 @@ const cutBook = {
       "marks": [
         [
           "Keep the top left tab",
-          "About 4½″ over W2 at the top edge"
+          "4.515″ over W2 at the top edge"
         ],
         [
           "Tab tip on top edge",
-          "7 11/16″ from left (approx.)"
+          "7.685″ from left"
         ],
         [
           "Divider recess at lower left",
