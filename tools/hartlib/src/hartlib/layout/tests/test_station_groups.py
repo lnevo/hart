@@ -200,7 +200,7 @@ class DeskAreas(Files):
 class NestedStations(unittest.TestCase):
     def test_only_a_station_nested_in_another_desk_area_is_an_area_of_its_own(self):
         rows = rf.read_stations(STATIONS)
-        self.assertEqual(rf.nested_own_areas(rows), {"Engine House"})  # not West Yard, nested in Brick (BK)
+        self.assertEqual(rf.nested_own_areas(rows), set())  # Engine House is beside Barn; West Yard is in Brick (BK)
 
 
 class StationGroupRows(Files):

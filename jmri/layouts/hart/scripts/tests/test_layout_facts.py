@@ -107,7 +107,7 @@ class LoaderTest(unittest.TestCase):
 
     def test_a_control_point_without_a_level_is_refused(self) -> None:
         self.move_princess("")
-        with self.assertRaisesRegex(ValueError, r"stations.csv line 8 \(Princess\): level is a whole number, not ''"):
+        with self.assertRaisesRegex(ValueError, r"stations.csv line 9 \(Princess\): level is a whole number, not ''"):
             facts.cp_levels(self.data)
 
     def test_a_mast_follows_its_control_point_to_a_new_level(self) -> None:

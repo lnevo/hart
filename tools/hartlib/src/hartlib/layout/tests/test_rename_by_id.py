@@ -7,9 +7,9 @@ Switch 19, os:19) in its field file, as the owner would, and nothing else; then:
 - block_lengths.csv's labels come out renamed and its lengths unchanged (plan_lengths.labelled);
 - switches.csv's staging rows read the new names by their IDs (railroad.read_switch_rows), the file unedited;
 - main_lines.csv's stop 35@block:33A-35A reads 35@Princess Lead (build_main_route.read_lines).
-A second copy (step 5b, RenameInPreferencesAndStations) renames Track S-1 (block:17C-29C) and a West Yard track,
-Track W-1 (block:3B-end), and checks that preferences.json and stations.csv, which name tracks by block ID, are left
-as they are while the merged preferences the plugin reads, the station's tracks (build_staging_sets, read_places)
+A second copy (step 5b, RenameInPreferencesAndStations) renames Track S-1 (block:17C-29C), a West Yard track,
+Track W-1 (block:3B-end), and the left end, Track EH-2 (block:9B-end), and checks that preferences.json and
+stations.csv, which name tracks by block ID, are left as they are while the merged preferences the plugin reads, the station's tracks (build_staging_sets, read_places)
 and the left end take the new names.
 A third (RenameCrossoverHalf) renames a staging crossover half, OS Switch 23a (os:23:A-1A), whose letter is its
 crossover_half row's, by its ID, and not its name's.
@@ -158,10 +158,14 @@ class RenameById(unittest.TestCase):
 
 
 class RenameInPreferencesAndStations(unittest.TestCase):
-    """Step 5b: preferences.json and stations.csv name tracks by block ID, so renaming Track S-1 and Track W-1 in the
-    field file alone renames them wherever those files' tracks are read."""
+    """Step 5b: preferences.json and stations.csv name tracks by block ID, so renaming Track S-1, Track W-1 and Track EH-2
+    in the field file alone renames them wherever those files' tracks are read."""
 
-    RENAMES = {("1", "block:17C-29C"): "Track South 1", ("1", "block:3B-end"): "Track Brick 1"}
+    RENAMES = {
+        ("1", "block:17C-29C"): "Track South 1",
+        ("1", "block:3B-end"): "Track Brick 1",
+        ("1", "block:9B-end"): "Track House 2",  # the left end
+    }
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -201,7 +205,7 @@ class RenameInPreferencesAndStations(unittest.TestCase):
         self.assertEqual(labels["name_columns"], [["S-R", "South 1", "S-2", "S-3", "S-4"]])
         self.assertEqual(labels["extra_follow"], [["Track Brick 1", "Track W-2"]])
         self.assertEqual(got["main_upper"]["helix_tags"], ["Helix Outer", "Helix Inner"])
-        self.assertEqual(layer_files.merged(self.schematic)["staging"]["left_end"], "Brick 1")
+        self.assertEqual(layer_files.merged(self.schematic)["staging"]["left_end"], "House 2")
 
     def test_the_station_tracks_take_the_new_names(self) -> None:
         import build_staging_sets

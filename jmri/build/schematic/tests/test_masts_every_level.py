@@ -72,8 +72,8 @@ STAGING_VISIBLE = (
 )
 # (mast, switch, facing, protects, dir) of the virtual masts (IF$vsm, one-low, no heads)
 STAGING_VIRTUAL = (
-    ("Bumper W-1", "", "Track W-1", "", "west"),
-    ("Bumper W-2", "", "Track W-2", "", "west"),
+    ("Bumper W-1", "", "Track W-1", "", "east"),
+    ("Bumper W-2", "", "Track W-2", "", "east"),
     ("Bumper EH-2", "", "Track EH-2", "", "west"),
     ("Bumper EH-3", "", "Track EH-3", "", "west"),
     ("Bumper EH-1", "", "Track EH-1", "", "west"),
