@@ -114,8 +114,8 @@ source = ["www/admin/**", "www/admin-feed/**"]
 # source: temporary hand-made pages, owner will remove them; they may differ when the PR's diff touches them.
 [[kind]]
 name = "source"
-paths = ["site/agents/**", "site/option/**"]
-source = ["www/agents/**", "www/option/**"]
+paths = ["site/agents/**", "site/option/**", "site/cuts/**"]
+source = ["www/agents/**", "www/option/**", "www/cuts/**"]
 
 # counts: a source kind that also names the files the output only counts from (counted). When the PR's diff touches a
 # counted file and no source file, only the counts agents_page.py fills into behind/agents.html may differ

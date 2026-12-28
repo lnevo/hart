@@ -350,13 +350,15 @@ THEME_SCRIPT = re.compile(
 )
 # why: agents/ and option/ are temporary hand-made private mockups, owner will remove them
 THEME_EXEMPT = {"google542f49f1175c633f.html", "agents/index.html", "option/index.html"}
+# why: cuts/ is a hand-made private tool the crew fills by pull request; any page in it keeps its own look
+THEME_EXEMPT_DIRS = ("cuts/",)
 
 
 def theme_head_problems(root: Path) -> list[str]:
     out = []
     for page in sorted(root.rglob("*.html")):
         rel = page.relative_to(root).as_posix()
-        if rel in THEME_EXEMPT:
+        if rel in THEME_EXEMPT or rel.startswith(THEME_EXEMPT_DIRS):
             continue
         head = re.split(r"</head>|<body\b", page.read_text(encoding="utf-8", errors="replace"), maxsplit=1, flags=re.I)[
             0
