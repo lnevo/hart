@@ -17,6 +17,7 @@ hartlib.root.use("jmri/build/schematic")
 import staging_device_map as sdm  # noqa: E402
 import staging_mast_rows as smr  # noqa: E402
 import staging_records  # noqa: E402
+import strand_records  # noqa: E402
 from hartlib.layout import drawing_keys  # noqa: E402
 
 
@@ -194,7 +195,7 @@ class TheSplit(unittest.TestCase):
         ):
             with self.subTest(name=name):
                 self.assertIs(getattr(sdm, name), getattr(smr, name))
-        self.assertIs(sdm.StagingMapError, staging_records.StagingMapError)
+        self.assertIs(sdm.StagingMapError, strand_records.StagingMapError)
         self.assertEqual(sdm.LEVEL, 1)
 
 

@@ -30,11 +30,11 @@ hartlib.root.use("jmri/build/schematic")
 import mast_rule  # noqa: E402  LOOP_HALF
 import block_override_rows  # noqa: E402
 from device_map_inputs import PINS, UID, loop_placeholder  # noqa: E402
+from device_map_level_keys import helix_ends, line_cp, part_row  # noqa: E402
 from device_map_nodes import DetectorInput  # noqa: E402
 from device_map_records import DeviceMapRow, Group, MapBuild, MasterCells, cells  # noqa: E402
 from device_map_rows import UNWIRED, Device, SwitchSpec, Wired, device_row, switch_device_rows  # noqa: E402
 from device_map_schematic import half_blocks, line_role  # noqa: E402
-from device_map_staging import helix_ends, line_cp, part_row  # noqa: E402
 from hartlib.layout import device_ids, devices, level_devices  # noqa: E402
 from hartlib.layout import railroad  # noqa: E402
 from map_error import MapError  # noqa: E402

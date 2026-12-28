@@ -22,7 +22,8 @@ from hartlib.layout import devices, level_masts  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 from hartlib.layout import railroad  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
-from staging_records import MastFact, MastKind, Row, SignalMast, StagingMapError, StagingMast  # noqa: E402
+from staging_records import MastFact, MastKind, Row, SignalMast, StagingMast  # noqa: E402
+from strand_records import StagingMapError  # noqa: E402
 
 LEVEL = int(railroad.STAGING_LEVEL)  # staging's level, as masts.csv and the device master number it
 DEVICE_MAP = devices.MASTER  # the master: its level 1 rows are staging's device map

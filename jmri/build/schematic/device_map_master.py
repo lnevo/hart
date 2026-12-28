@@ -18,14 +18,12 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("jmri/build/schematic")
 import le_common  # noqa: E402  band_levels, STAGING_LEVELS
 from device_map_records import DeviceMapRow, MasterCells, cells  # noqa: E402
-from device_map_rows import follow_swaps, owner_over  # noqa: E402
+from device_map_rows import WRITER, follow_swaps, owner_over  # noqa: E402
 from hartlib.layout import block_numbering, railroad  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
 from hartlib.layout.device_rows import DeviceRow  # noqa: E402
 from mast_plan import Bands  # noqa: E402  the plugin's solved bands
 from map_error import MapError  # noqa: E402
-
-WRITER = "build_device_map.py"  # the master's written_by of every row the builder makes
 
 
 def master_rows(rows: Iterable[DeviceMapRow]) -> list[MasterCells]:

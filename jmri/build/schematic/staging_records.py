@@ -1,33 +1,14 @@
 """The records staging_device_map.py reads staging's rows into and gives its readers: the plugin's names for the
-staging band (StagingNames), its masts as the plugin and build_signals.py read them, the type names of the shapes
-it passes on, and the error its readers raise (StagingMapError). staging_device_map re-exports them."""
+staging band (StagingNames), its masts as the plugin and build_signals.py read them, and the type names of the shapes
+it passes on. staging_device_map re-exports them."""
 
 from __future__ import annotations
 
-import sys
-from collections.abc import Callable, Mapping
-from pathlib import Path
 from typing import Any, Literal, NotRequired, TypedDict
 
-sys.path[:0] = [
-    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
-][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-import hartlib.root  # noqa: E402
-
-hartlib.root.use("jmri/build/schematic")
-from plan_tracks import Leg  # noqa: E402  a band end (node, port)
-
-Ref = tuple[str, bool]  # a strand's (piece reference, whether it runs against the piece): piece_refs
-Beyond = Callable[[Leg], str]  # the key of what is beyond a connector end (band_refs)
 Row = dict[str, str]  # a device-master or masts.csv row as its reader gives it: column -> text
-Joined = Mapping[tuple[int, str], tuple[int, str]]  # the plugin's connector partners: (band, node) -> (band, node)
 MastKind = Literal["turnout", "end bumper", "anchor"]  # the kind of slot a mast stands in (mast_kind)
 TrackRuns = dict[str, dict[int, tuple[int, str]]]  # {piece: {k: (n, trial key)}} of the block rows' track keys
-
-
-class StagingMapError(RuntimeError):
-    """Staging's device-map rows, masts.csv's staging rows or the staging drawing break a rule staging_device_map reads
-    them by; the message names the file and row, or the switch or track."""
 
 
 class Idents(TypedDict):

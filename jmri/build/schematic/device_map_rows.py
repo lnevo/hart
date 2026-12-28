@@ -38,7 +38,11 @@ from hartlib.layout.tables_build import with_direction  # noqa: E402  a mast's c
 if TYPE_CHECKING:  # the records module imports the plan modules; the row makers need only its type names
     from device_map_records import DeviceMapRow, Layer, MasterCells
 
+WRITER = "build_device_map.py"  # the master's written_by of every row the builder makes
 Key = tuple[str, str]  # (level, id) of a master row, as its text cells give them
+# One row of the device master, keyed by hartlib.layout.devices.COLUMNS. A plain dict, not a TypedDict: hartlib's row
+# functions (devices.master_row, describe, merge) take Mapping[str, str], which a TypedDict does not satisfy.
+MasterRow = dict[str, str]
 
 
 class Device(NamedTuple):

@@ -7,8 +7,9 @@ from collections.abc import Iterable, Mapping
 from typing import NamedTuple
 
 from map_error import MapError
+from device_map_rows import WRITER
 from device_map_schematic import builder
-from device_map_staging_switches import STAGING_LEVEL, WRITER
+from device_map_staging_switches import STAGING_LEVEL
 from hartlib.layout import devices, railroad
 
 natural = railroad.natural

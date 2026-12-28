@@ -24,7 +24,14 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("jmri/build/schematic")
 from map_error import MapError  # noqa: E402
 from device_map_inputs import CPS, NODES, STAGING_NAMES, WIRING, staging_nodes, wiring_rows  # noqa: E402  the readers
-from device_map_rows import SwitchSpec, Wired, owner_over, switch_device_rows  # noqa: E402  every level's row makers
+from device_map_rows import (  # noqa: E402  every level's row makers
+    WRITER,
+    MasterRow,
+    SwitchSpec,
+    Wired,
+    owner_over,
+    switch_device_rows,
+)
 from device_map_schematic import builder  # noqa: E402
 from hartlib.layout import device_ids, devices  # noqa: E402
 from hartlib.layout import layer_files, railroad, track_names  # noqa: E402
@@ -36,11 +43,7 @@ natural = railroad.natural
 STAGING_SHEET = "staging"  # staging's section of plan_overrides.json
 STAGING = int(railroad.STAGING_LEVEL)  # staging's level, as wiring.csv and interlockings.csv number it
 STAGING_LEVEL = railroad.STAGING_LEVEL  # and as the device master does
-WRITER = "build_device_map.py"
 FIELD_LAYERS = ("block", "occupancy")
-# One row of the device master, keyed by hartlib.layout.devices.COLUMNS. A plain dict, not a TypedDict: hartlib's row
-# functions (devices.master_row, describe, merge) take Mapping[str, str], which a TypedDict does not satisfy.
-MasterRow = dict[str, str]
 FieldKey = tuple[str, str]  # (layer, device ID): how the owner's field rows are found (hartlib.layout.devices.KEY)
 
 

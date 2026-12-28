@@ -11,7 +11,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
-import staging_keys as sk  # noqa: E402
+import strand_keys as sk  # noqa: E402
 
 REFS = {"s1": ("1C-3B", False), "s2": ("5C-7B #2", True)}
 

@@ -1,0 +1,16 @@
+"""The type names strand_keys.py keys every level's strands with, and the error its functions raise (StagingMapError)."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+
+from plan_tracks import Leg
+
+Ref = tuple[str, bool]  # a strand's (piece reference, whether it runs against the piece): piece_refs
+Beyond = Callable[[Leg], str]  # the key of what is beyond a connector end (band_refs)
+Joined = Mapping[tuple[int, str], tuple[int, str]]  # the plugin's connector partners: (band, node) -> (band, node)
+
+
+class StagingMapError(RuntimeError):
+    """Staging's device-map rows, masts.csv's staging rows or the staging drawing break a rule staging_device_map reads
+    them by; the message names the file and row, or the switch or track."""
