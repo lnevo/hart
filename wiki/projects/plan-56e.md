@@ -48,18 +48,19 @@ Owner, 2026-12-27 unless dated.
 | S4a | The general switch rows can take the lower level's as-built wiring; no output changes | Merged | #3423 |
 | S4b | The build uses that path for the lower level's switch rows; `device_map_staging_switches.py` is deleted. A review found one stop the old module made and the new path did not (a turnout or feedback row bound by a name that is neither its wired address nor its user name); it is kept as `check_staging_bindings` | Merged | #3424 |
 | S5a | The general path can make the lower level's block and part rows (`device_map_as_built.py`, not called by the build yet); no output changes. A review found one stop the new path lacked (a line role on an OS block); it is added, and the PR lists 21 stops | Merged | #3428 |
-| S5b | The general path can make the lower level's occupancy and spare rows; no output changes | Not started | |
-| S5c | The build uses that path for those rows; delete `device_map_staging.py` and `device_map_staging_beans.py`. Settle the block with no number row (below). From S5a: two test cases that expect an owner's `cp` or `node` to be overwritten are repointed, and the names the new module still imports from the old ones move first | Not started | |
+| S5b | The general path can make the lower level's occupancy and spare rows; no output changes. A review ran the old and new paths on about 1,800 altered inputs and found no lost or wider stop | Merged | #3430 |
+| S5c1 | The build uses that path for the lower level's block, part, occupancy and spare rows; every generated file is unchanged. The two test cases that expected an owner's `cp` or `node` to be overwritten now expect the stop. For the owner's review, differences on data that does not exist today: with renamed blocks in a swap or a chain, the new build names the right block where the old one named the other; an owner's role `fb` or `turnout` on a wired block gets a description ending "on LCOS node N" | Merged | #3432 |
+| S5c2 | `device_map_staging.py` and `device_map_staging_beans.py` are deleted; the names still used moved with their code unchanged, and the old path's test cases moved to the new path | Merged | #3433 |
 | S6 | Masts and heads through the general path | Not started | |
 | S7 | The Layout Editor, CATS and signal readers; delete `staging_device_map.py`, `staging_mast_rows.py` and `staging_records.py` | Not started | |
 | S8 | Station sets for any level (can run beside the others) | Not started | |
 | S9 | Labels renamed from staging to lower level | Later | |
 | R1 onward | Rebuild from the 5.6E `.any`: sheet, Layout Editor panels, CATS desks, names on panels | Not started (waits for the frozen file) | |
-| Debt | Move the `.any` reader into the schematic-maps plugin (model-railroad-skills#94 item 15). A plugin setting for a switch's row (model-railroad-skills#97) is drafted as model-railroad-skills#98: its third round draws the 5.6E sheet with no faults and one difference from the approved draft (the track from 20 to 19 is one column shorter); it is merged with its follow-up (model-railroad-skills#103), and hart pins that plugin commit (#3427, sheets unchanged). Plugin drafts #101 (reader fixes, can shift measured lengths by about 0.4%) and #102 are tried on the real sheet before they merge; #101 gets its own pin with hart's build run against it. The other means the sheet needs to state and override its look are asked for in model-railroad-skills#99 | Running | |
+| Debt | Move the `.any` reader into the schematic-maps plugin (model-railroad-skills#94 item 15). A plugin setting for a switch's row (model-railroad-skills#97) is drafted as model-railroad-skills#98: its third round draws the 5.6E sheet with no faults and one difference from the approved draft (the track from 20 to 19 is one column shorter); it is merged with its follow-up (model-railroad-skills#103), and hart pins that plugin commit (#3427, sheets unchanged). Plugin drafts model-railroad-skills#101 (reader fixes) and model-railroad-skills#102 (the `switch_side` setting) are merged after a trial on the real sheet, and hart pins plugin 0.1.60 (#3431): the sheet, the plan lengths and the fingerprints did not move. The other means the sheet needs to state and override its look are asked for in model-railroad-skills#99 | Running | |
 
 The S lanes run one at a time, in the order shown. Each lane is proven by what exists: the generated files come out byte-identical after a regenerate, the current tests pass and the approval fingerprints do not move. A lane that cannot show that stops and reports.
 
-Left for S5 (lead's call after the advisor's check on #3420, for the owner's review): a lower level block that is no part and has no bean names from the owner still takes the next free number without a row in `block_numbering.csv`. No such block exists today, and two builds of the same data agree. If a field row is removed or loses both names, that block's number can move when other names change.
+Left open after S5 (lead's call after the advisor's check on #3420, for the owner's review): a lower level block that is no part and has no bean names from the owner still takes the next free number without a row in `block_numbering.csv`. No such block exists today, and two builds of the same data agree. If a field row is removed or loses both names, that block's number can move when other names change.
 
 ## What the rebuild has to change
 
@@ -73,4 +74,4 @@ These are later lane work, found in the repo on 2026-12-28.
 
 - Decided: the source, the names, one build path, the frozen lower level wiring and the definition of done. The table above has each.
 - Waits on the owner: freezing the plan file, which sets ADR-046's open item. Approving the panels and desks when they are rebuilt.
-- Next: S5b, S5c, then S6 to S8 in order. None of them needs the new file.
+- Next: S6, S7, S8 in order. None of them needs the new file.
