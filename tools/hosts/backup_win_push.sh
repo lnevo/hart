@@ -46,6 +46,8 @@ FOLDERS=(
   # Sheets credentials. ~/.ssh is not here: agents cannot read it; the owner adds it by hand.
   "secrets-config-hart|$HOME/.config/hart"  # the credentials home (owner, 2026-12-08): pi-os/ and the rest; links are kept as links
   "secrets-net|$HOME/dev/net"
+  "secrets-sts-mac|$MAIN/external/sts-docker-data/config"  # access tokens; ~/.config/hart holds only links to these two
+  "secrets-sts-sandbox|$MAIN/external/sts-docker-data/sandbox/config"
   "secrets-env|$MAIN/.env.local"
   "secrets-hart-env|$MAIN/tools/env/hart.env"  # the LAN addresses and Windows login (R4)
 )
@@ -139,11 +141,13 @@ set -e
 EOF
 # Secrets, and their replaced copies (rsync's backup keeps the old mode, and makes the replaced/<time>/ folders with
 # the default one), are owner-only; then nothing under them may be open to group or other. A failure of either fails
-# the run, so win-last-ok is never written over secrets left readable.
+# the run, so win-last-ok is never written over secrets left readable. Links are skipped: a link's own mode opens
+# nothing and Linux always shows it as 777. -H still looks inside a secrets-* folder that is itself a link.
+# The six -perm tests are /077 spelled so that the Mac's find (the tests) reads it too.
 open_secrets="$(remote <<EOF
 set -e
 find "$TARGET" -maxdepth 3 -name 'secrets-*' -exec chmod -R go-rwx {} +
-find "$TARGET" -maxdepth 3 -name 'secrets-*' -exec find {} -perm /077 \; | head -5
+find "$TARGET" -maxdepth 3 -name 'secrets-*' -exec find -H {} ! -type l \( -perm -040 -o -perm -020 -o -perm -010 -o -perm -004 -o -perm -002 -o -perm -001 \) -print \; | head -5
 echo checked
 EOF
 )" || open_secrets="the permission step itself failed"
