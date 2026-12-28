@@ -230,16 +230,38 @@ script = ["jmri/build/schematic/publish_draft.py"]
 ]
 
 # source: the drawings, crew maps, layout indexes and pages built from the tables file may differ when the PR's diff
-# touches it. After names, so the photos under site/crew/maps/ are still compared by name.
+# touches it. tables-browser.json is read from it alone; roster/index.html is the no-JS table of layout-index.json.
+# After names, so the photos under site/crew/maps/ are still compared by name.
 [[kind]]
 name = "source"
 paths = [
   "outputs/docs/ops/schematic-system-draft.*", "outputs/docs/ops/stations/*.svg", "outputs/www/data/layout-index*.json",
   "outputs/www/data/wiring-inventory.json", "site/crew/maps/**", "site/behind/tables-file.html", "site/docs/index.html",
   "site/layout/index.html", "site/data/crew.json", "site/data/layout-index*.json", "site/data/publications.json",
-  "site/data/wiring-inventory.json",
+  "site/data/wiring-inventory.json", "outputs/www/data/tables-browser.json", "site/data/tables-browser.json",
+  "site/roster/index.html",
 ]
 source = ["jmri/layouts/hart/output/tables.xml"]
+
+# source: the LCOS mast sheets' data and the two library pages filled from it may differ when the PR's diff touches the
+# signal twin's stored snapshot, which lcos_head_rules.py builds them from. It also reads masts.csv, the devices CSVs,
+# wiring.csv and docs/wiring/README.md; a PR that changes one of those and not the snapshot is compared byte for byte.
+[[kind]]
+name = "source"
+paths = [
+  "outputs/www/data/lcos-sheets.json", "site/data/lcos-sheets.json", "site/library/lcos-sheets.html",
+  "site/library/lcos-differences.html",
+]
+source = ["jmri/layouts/hart/data/schematic/sml_resolved.json"]
+
+# source: the wiring deck names the planned heads from the head tables of docs/wiring/README.md (write_inventory.py,
+# head_plan.py), so it may differ when the PR's diff touches that file; otherwise its zip members must match. It also
+# reads the devices CSVs and wiring.csv, which are not listed. Ahead of the zip kind, since the first kind whose glob
+# matches wins.
+[[kind]]
+name = "source"
+paths = ["outputs/docs/wiring/Wiring_Schematic.pptx"]
+source = ["docs/wiring/README.md"]
 
 # source: the remote dispatcher's profile zip may differ when the PR's diff touches a file build_remote_profile.py packs
 # or reads, or the builder.
