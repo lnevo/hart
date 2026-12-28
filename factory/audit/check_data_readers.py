@@ -128,9 +128,8 @@ ALLOWED: dict[str, dict[str, str]] = {
     "jmri/build/schematic/le_common.py": {"stations.csv": THROUGH},
     "jmri/build/schematic/panel_items.py": {"panel_items.json": TAG},
     # the steps' data files are named in factory/pipeline/panels.toml since ADR-037 stage 5; only these stay here
-    "jmri/build/schematic/plan_lengths.py": dict.fromkeys(
-        ("main.json", "main_parts.json", "parts.json", "staging.json"), PLAN
-    ),
+    "jmri/build/schematic/plan_lengths.py": {"main.json": PLAN, "staging.json": PLAN},
+    "jmri/build/schematic/plan_source.py": {"main_parts.json": PLAN, "parts.json": PLAN},
     "jmri/build/schematic/publish_draft.py": {"main.json": PLAN, "staging.json": PLAN},
     "jmri/build/schematic/split_store.py": {"tables_template.xml": WRITES + " from a PanelPro Store"},
     "jmri/build/schematic/staging_device_map.py": {"stations.csv": THROUGH},

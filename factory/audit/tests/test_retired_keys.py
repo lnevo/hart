@@ -15,6 +15,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
+from hartlib.core.files import tracked_files  # noqa: E402
 
 hartlib.root.use("factory/repo", "factory/audit", "factory/audit/tests")
 import ratchet_base  # noqa: E402
@@ -242,6 +243,12 @@ class PlannedOnly(Scratch):
         self.write(R.DEVICE_FILES[0], self.HEAD)
         self.write(R.DEVICE_FILES[1], self.HEAD + kept)
         return R.history_problems(self.root)
+
+    def test_the_files_it_reads_are_tracked_ones(self) -> None:
+        """A path git does not know at the base would read as a base with no device files, so no level as planned."""
+        wanted = [*R.DEVICE_FILES, R.WIRING]
+        self.assertEqual([Path(p).name for p in wanted], ["devices_field.csv", "devices_generated.csv", "wiring.csv"])
+        self.assertEqual(sorted(tracked_files(R.ROOT, *wanted)), sorted(wanted))
 
     def test_planned_and_virtual_rows_go_with_no_row_and_are_counted(self) -> None:
         problems, note = self.gone(self.PLANNED)
