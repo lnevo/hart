@@ -1,19 +1,19 @@
-# ADR-046 — AnyRail plan 5.6E is the schematic source
+# ADR-046 — AnyRail plan 5.6I is the schematic source
 
 - **Status:** Proposed
 - **Date:** 2026-12-28
 - **Deciders:** lnevo
 - **Replaces when accepted:** [ADR-026](ADR-026-anyrail-5-3c-master-plan.md) (AnyRail plan 5.3c is the master plan), which stands until then
 - **Builds on:** [ADR-030](ADR-030-level-is-a-column.md) (the level is a column), [ADR-033](ADR-033-generated-then-owner.md) (generated values, then the owner's, then frozen wiring)
-- **Project:** [plan 5.6E](../projects/plan-56e.md)
+- **Project:** [plan 5.6I](../projects/plan-56e.md)
 
-## Open
+## Plan file
 
-**File name and location: set when the owner freezes the file.** The final plan file is pending from the plan's author, who is finishing scenery work. The owner says the track will not change (D1228-4025, 2026-12-28).
+`HART-56I-Track.any`, kept outside the repo, frozen by the owner on 2026-12-28 (D1228-959b). The work so far was done on 5.6E, and the track is the same ([comparison](../projects/plan-56e.md#the-plan)).
 
 ## Context
 
-ADR-026 makes plan 5.3c the source of the schematic, the Layout Editor panels and the CATS desks. Plan 5.6E draws the same track on the lower level (all 23 switches within 0.04 cm, and all 349 track ends). Its low and high lines are new, with 22 live turnouts numbered 01 to 24. Numbers 17 and 23 are unused, and 15 is a three-way. Two loose hidden "Legacy" pieces are left out by layer.
+ADR-026 makes plan 5.3c the source of the schematic, the Layout Editor panels and the CATS desks. Plan 5.6E draws the same track on the lower level (all 23 switches within 0.04 cm, and all 349 track ends). Its low and high lines are new, with 22 live turnouts numbered 01 to 24. Numbers 17 and 23 are unused, and 15 is a three-way. Two loose hidden "Legacy" pieces are left out by layer. The frozen 5.6I has the same track as 5.6E.
 
 The build still has a path of its own for staging, with checks that compare its output to a locked reference. ADR-030 and ADR-033 already say no level is special.
 
@@ -21,7 +21,7 @@ The build still has a path of its own for staging, with checks that compare its 
 
 Owner decisions of 2026-12-27 unless dated.
 
-- **Source.** AnyRail plan 5.6E is the schematic source (D1227-4791). The build reads the AnyRail `.any` file only, with no XML export.
+- **Source.** AnyRail plan 5.6I is the schematic source (D1227-4791 named 5.6E; D1228-959b, 2026-12-28, freezes 5.6I). The build reads the AnyRail `.any` file only, with no XML export.
 - **Names** (D1227-17d6). The -15 in level is the "lower level". On the main level the 0 in deck is the "low line" and the +4 1/4 in deck is the "high line". "Off-island staging" keeps the word. Operations Pro and STS "staging" is a different thing and stays.
 - **One build path** (D1227-b27b). The staging-only build path and its locked-reference checks go. The lower level builds like any other level.
 - **Frozen wiring** (D1227-3311). What is installed and wired on the lower level is frozen. Its turnouts, buttons, turnout feedback and block detectors keep their addresses and names. Only head 6LB is wired today, so signal wiring is open work. Lower level masts should not need to change, which the owner called "not a hard rule".

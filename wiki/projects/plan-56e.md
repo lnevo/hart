@@ -1,8 +1,8 @@
-# Plan 5.6E (2026-12-27)
+# Plan 5.6I (2026-12-27)
 
 Status: active (2026-12-28)
 Lead: Track plan lead, since 2026-12-28 00:36
-Goal: Make AnyRail plan 5.6E the source of the schematic, the Layout Editor panels and the CATS desks in place of plan 5.3c. Build the lower level like any other level and keep its installed wiring unchanged.
+Goal: Make AnyRail plan 5.6I the source of the schematic, the Layout Editor panels and the CATS desks in place of plan 5.3c. Build the lower level like any other level and keep its installed wiring unchanged.
 
 The proposed decision is [ADR-046](../decisions/ADR-046-anyrail-5-6e-master-plan.md). It replaces [ADR-026](../decisions/ADR-026-anyrail-5-3c-master-plan.md) when accepted.
 
@@ -29,13 +29,42 @@ Owner, 2026-12-27 unless dated.
 | D1228-fb11, D1228-1ab2, D1228-87d9 | 2026-12-28: no new tests, no new factory and no change to the lower level. No guard test, pin file, parity test, new lock or second ADR. |
 | D1228-133a | 2026-12-28: the old staging-only modules are deleted when proven. |
 | D1228-4025 | 2026-12-28: the ADR is required. Work that does not depend on the new file name being locked into the ADR goes ahead now. The final `.any` file is pending, and the track will not change. |
+| D1228-959b | 2026-12-28: plan 5.6I is final and frozen. It replaces 5.6E as the source named in D1227-4791. |
+| D1228-392f | 2026-12-28: renumber the main level so every turnout on the railroad has its own number. The lower level keeps its wired numbers. The number scheme is not decided. |
+| D1228-d87e | 2026-12-28: main and upper level stations become desk areas with codes and sheets like the lower level's. The owner has already given the station names. |
+| D1228-ebf8 | 2026-12-28: the helix coils may stand one column further east than on the approved draft ("The second drawing is fine"). |
 
 ## The plan
+
+The frozen source is `HART-56I-Track.any`, kept outside the repo; its sha256 starts `af5b20c7039d269c`. The work so far was done on 5.6E, and the track is the same. Before the rebuild the lead compared the two with the plugin's plan reader:
+
+- 373 track parts (313 track, 58 turnouts, 1 double crossover, 1 three-way) are equal part for part in every end's position, height and angle, part type and layer.
+- The 386 connections, 36 open ends and three connected pieces (329, 41 and 3 parts) are equal.
+- Scenery was not compared, and by its notes 5.6I changed scenery only.
+- The desktop AnyRail check of the full revision that the plan's notes ask for is the owner's and is not done.
 
 - 5.6E's lower level is the same track as 5.3c (all 23 switches within 0.04 cm, and all 349 track ends).
 - The low and high lines are new, with 22 live turnouts numbered 01 to 24. Numbers 17 and 23 are unused, and 15 is a three-way.
 - Two loose hidden "Legacy" pieces are left out by layer.
 - The owner approved the look of a draft 5.6E sheet on 2026-12-28 ("that looks great"). The draft was built outside the repo and is not a panel approval.
+
+## Proposed, waiting for the owner's OK
+
+Sent to the owner through the Superintendent. Nothing is built on either before his OK.
+
+**Turnout numbers** (D1228-392f). Each number is the plan number plus 100, so 01 to 24 become 101 to 124. 117 and 123 stay unused, as 17 and 23 are, and the three-way 15 is 115 and 115b. The high line is numbered with the main level. A later upper level would take 201 up.
+
+**Station codes** (D1228-d87e). The names are the seven station bars of the 5.6E draft sheet (D1227-bf0d).
+
+| Station | Code |
+|---------|------|
+| Kosmos Cement | KC |
+| Calgon Carbon | CC |
+| Aristech Chemical | AC |
+| A. Stucki Co. + Ferrell Gas | SF |
+| Shenango Coke Works | CW |
+| North Yard | NY |
+| Staging (off-island staging) | OS |
 
 ## Lanes
 
@@ -60,8 +89,8 @@ Owner, 2026-12-27 unless dated.
 | S7 (rest) | Not done, for the owner's review (lead's call on the advisor's pick, confidence medium to high): `staging_device_map.py`, `staging_mast_rows.py` and `staging_records.py` stay as the lower level's as-built reader. After S6 they hold no build path; they read the committed master and `masts.csv`. The main and upper readers cannot take the lower level without changing `signals.json` and `tables.xml` (frozen Layout Editor idents, JMRI names, several blocks on one strand, masts at end bumpers), so deleting the modules would only move the same code to other files, and the Layout Editor move is the one step that can disturb `tables.xml`. ADR-046 asks for the staging-only build path to go, which S6 finished. The owner can still choose the move (into existing files, or into one new module) | Stopped | |
 | S8 | Station sets for any level. Not done before the frozen file, for the owner's review (lead's call on a read-only scoping, about 80% sure): the lower level's station sets come from `stations.csv` and `sheets.csv`, which hold lower level rows only; main and upper get placeholder control points from `interlockings.csv` in another shape (no desk code, no station tracks, no detail sheets), and neither builder can make the other's output. A builder that takes a level would have nothing to run on until the rebuild brings station rows for the other levels, so it moves to R1, and the names to S9 | Moved to R1 and S9 | |
 | S9 | Labels renamed from staging to lower level | Later | |
-| R1 onward | Rebuild from the 5.6E `.any`: sheet, Layout Editor panels, CATS desks, names on panels | Not started (waits for the frozen file) | |
-| Debt | Move the `.any` reader into the schematic-maps plugin (model-railroad-skills#94 item 15). A plugin setting for a switch's row (model-railroad-skills#97) is drafted as model-railroad-skills#98: its third round draws the 5.6E sheet with no faults and one difference from the approved draft (the track from 20 to 19 is one column shorter); it is merged with its follow-up (model-railroad-skills#103), and hart pins that plugin commit (#3427, sheets unchanged). Plugin drafts model-railroad-skills#101 (reader fixes) and model-railroad-skills#102 (the `switch_side` setting) are merged after a trial on the real sheet, and hart pins plugin 0.1.60 (#3431): the sheet, the plan lengths and the fingerprints did not move. The other means the sheet needs to state and override its look are asked for in model-railroad-skills#99: the `mirror` setting (model-railroad-skills#104) and the `column_offset` setting (model-railroad-skills#105) are merged after a trial on the real sheet, and a faster search for it (model-railroad-skills#107) and a switch moved within the band's width (model-railroad-skills#106) are merged after a trial on the real sheet, and hart pins plugin 0.1.64 (#3435, #3437, #3442, nothing of ours moved). With the width kept, the track from 20 to 19 is drawn at the approved length and the upper stub beyond 19 ends one column short, which the owner has been asked about. A stub shortened to its bumper, picked by its leg (model-railroad-skills#108), is merged after a trial on the real sheet, and hart pins plugin 0.1.65 (#3445, nothing of ours moved); the sheet does not use it, since its stubs are short already. A switch lined up with one of another band (model-railroad-skills#109) is merged after a trial, and hart pins plugin 0.1.66 (#3449, nothing of ours moved): with it switch 35 stands over 22 without the owner script's step, and the helix coils come out one column further east than on the approved draft, which the owner has been asked about, so the sheet does not use it yet. One draft is held: the helix tag letters and side (model-railroad-skills#110); the letters are right, and the tag above or below a coil does not yet keep its words with it | Running | |
+| R1 onward | Rebuild from the 5.6I `.any`: sheet, Layout Editor panels, CATS desks, names on panels | Being planned; waits for the owner's OK on the number scheme and station codes | |
+| Debt | Move the `.any` reader into the schematic-maps plugin (model-railroad-skills#94 item 15). A plugin setting for a switch's row (model-railroad-skills#97) is drafted as model-railroad-skills#98: its third round draws the 5.6E sheet with no faults and one difference from the approved draft (the track from 20 to 19 is one column shorter); it is merged with its follow-up (model-railroad-skills#103), and hart pins that plugin commit (#3427, sheets unchanged). Plugin drafts model-railroad-skills#101 (reader fixes) and model-railroad-skills#102 (the `switch_side` setting) are merged after a trial on the real sheet, and hart pins plugin 0.1.60 (#3431): the sheet, the plan lengths and the fingerprints did not move. The other means the sheet needs to state and override its look are asked for in model-railroad-skills#99: the `mirror` setting (model-railroad-skills#104) and the `column_offset` setting (model-railroad-skills#105) are merged after a trial on the real sheet, and a faster search for it (model-railroad-skills#107) and a switch moved within the band's width (model-railroad-skills#106) are merged after a trial on the real sheet, and hart pins plugin 0.1.64 (#3435, #3437, #3442, nothing of ours moved). With the width kept, the track from 20 to 19 is drawn at the approved length and the upper stub beyond 19 ends one column short, which the owner has been asked about. A stub shortened to its bumper, picked by its leg (model-railroad-skills#108), is merged after a trial on the real sheet, and hart pins plugin 0.1.65 (#3445, nothing of ours moved); the sheet does not use it, since its stubs are short already. A switch lined up with one of another band (model-railroad-skills#109) is merged after a trial, and hart pins plugin 0.1.66 (#3449, nothing of ours moved): with it switch 35 stands over 22 without the owner script's step, and the helix coils come out one column further east than on the approved draft, which the owner has accepted (D1228-ebf8, `align_column {"35@39": "22"}`); the sheet does not use it yet. The helix tag letters and side (model-railroad-skills#110, plugin 0.1.67) and relabel by place with levels by height (model-railroad-skills#111, plugin 0.1.68) are merged after trials. hart pins 0.1.67 (#3451, merged) and 0.1.68 (#3452, open) | Running | |
 
 The S lanes run one at a time, in the order shown. Each lane is proven by what exists: the generated files come out byte-identical after a regenerate, the current tests pass and the approval fingerprints do not move. A lane that cannot show that stops and reports.
 
@@ -78,5 +107,5 @@ These are later lane work, found in the repo on 2026-12-28.
 ## Hand-off
 
 - Decided: the source, the names, one build path, the frozen lower level wiring and the definition of done. The table above has each.
-- Waits on the owner: freezing the plan file, which sets ADR-046's open item. Approving the panels and desks when they are rebuilt. Whether the upper stub beyond 19 may end one column short on the 5.6E sheet, and whether the helix coils may stand one column further east. For R1: whether main and upper stations become desk areas with codes and sheets like the lower level's, and how the main level's turnout numbers 01 to 24 stay apart from the lower level's 1 to 39 (several readers take a bare switch number as unique on the railroad; not checked against the plan file).
-- Next: nothing more can be done without the frozen file or an owner's answer. The lanes that needed neither are finished (S2 to S7g). S9 changes what panels, desks and sheets say, so it waits for the owner. For the owner's review: the three reader modules stay (the S7 row) and S8 moves to R1 (the S8 row).
+- Waits on the owner: OK on the number scheme and the station codes. Approving the panels and desks when they are rebuilt. Whether the Coke Works upper stub beyond 19 may end one column short (plugin `keep_width`). The two pictures sent at 05:32 were identical files, so the owner has not seen the difference; the lead owes a checked pair before asking again.
+- Next: a sheet lane that adopts `align_column` and the helix keys can go first. R1 lanes are planned on 5.6I once the numbers are OK'd. The S lanes S2 to S7g are finished. S9 changes what panels, desks and sheets say, so it waits for the owner. For the owner's review: the three reader modules stay (the S7 row) and S8 moves to R1 (the S8 row).
