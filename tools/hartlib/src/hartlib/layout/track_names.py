@@ -20,7 +20,7 @@ its `left_end` and its `helix` names are made here from the store, when hartlib.
 plugin reads. A renamed track is one edited user name; nothing in plan_overrides.json changes.
 
 A block ID comes from the plan: each end of its track is the switch label (after the `relabel` edit) and leg it ends
-at, or "end" (a bumper) or "helix" (staging_device_map.end_key, plan_tracks.end_leg), so a track is found in the AnyRail
+at, or "end" (a bumper) or "helix" (strand_keys.end_key, plan_tracks.end_leg), so a track is found in the AnyRail
 plan graph (inputs/<graph>.json) with no drawing. The pieces of a run the drawing parts at a turnback ("#1", "#2",
 from the lower end) are named in order: one name for every piece is one plan name, different names a list (the
 owner's split, K-1 and K-2). The `main` flags of the `name` edit are build_main_route.py's (plan_generated.json
@@ -31,7 +31,7 @@ block_layer.name_tracks makes them from the plan's track ends (plan_tracks.plan_
 
 The readers by ID: block_layer (name_tracks, the halves), cats_panel.py, device_map_as_built_masts.py and
 staging_device_map.check_helix take a drawn strand's track name from piece_names, by the strand's ID part
-(staging_device_map.band_refs, strand_names), not from the drawing. The store reads only the folder it is given: a
+(strand_keys.band_refs, strand_names), not from the drawing. The store reads only the folder it is given: a
 missing devices_field.csv or plan graph stops (a test whose copy holds only the layer files calls repo_inputs).
 
 preferences.json and stations.csv name tracks by block ID too: the preferences' track keys
@@ -97,7 +97,7 @@ def end_key(node: Mapping[str, Any], port: str, node_id: str = "", helix: bool |
     """A track end's key in a plan graph: at a junction (`node`, a graph node whose label is already relabelled) its
     label, else `node_id`, with a moved switch's star dropped, then the `port` the track leaves it by ("17C",
     "103AB"); at a track end "helix" (`helix`; default: the node's sub is helix) or "end". The one end key of
-    plan_runs and build_main_route.staging_keys (staging_device_map.end_key gives the drawing's, the same keys)."""
+    plan_runs and build_main_route.staging_keys (strand_keys.end_key gives the drawing's, the same keys)."""
     if node["kind"] != "end":
         return f"{(node.get('label') or node_id).rstrip('*')}{port}"
     if helix is None:
@@ -335,7 +335,7 @@ def piece_names(
     owner: Mapping[tuple[str, str], str] | None = None,
     data: Path = SCHEMATIC,
 ) -> dict[str, str]:
-    """{piece: name without "Track "} of each drawn piece of `pieces` (staging_device_map.band_refs' piece
+    """{piece: name without "Track "} of each drawn piece of `pieces` (strand_keys.band_refs' piece
     references: "17C-29C", "37C-39C #2", the ID parts of a block ID) that the store names, for a hand plan_overrides
     section (its `helix` map holding block IDs): a run the owner names whole gives each of its pieces that name, a
     run named by piece its i-th piece the i-th name (owner_names on the section's levels; `owner` in its shape); a

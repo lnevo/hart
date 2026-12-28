@@ -38,7 +38,7 @@ Files (jmri/layouts/hart/data/, schematic/ for the rest):
   station_tracks) and the `detail_sheets` preference from it and sheets.csv (other readers take the areas' rows
   through hartlib.layout.railroad_facts.station_group_rows).
 - masts.csv (hartlib.layout.level_masts, every level's masts), its level 1 rows. A mast's kind of slot follows from its
-  row (mast_kind): a switch number means a turnout mast, no protected block an end bumper (buffer stop) mast, else an
+  row: a switch number means a turnout mast, no protected block an end bumper (buffer stop) mast, else an
   anchor mast. Hidden is a virtual mast (IF$vsm), its icon size hartlib.layout.tables.mast_icon_size. Each staging row
   carries its plan facts (its schematic run and lengths: level_masts.PLAN_FIELDS); build_signals.py writes
   signals.json's staging section from them (load_signal_masts, signal_rows).
@@ -56,8 +56,8 @@ ids when the files are read, and one that matches nothing, or more than one thin
   the half's key is not written as a block name, so check_name_copies.py does not take it for one).
 - track block: "Track <end>-<end>" for the run between two ends, each a switch label and the leg the run leaves
   it by ("17C"; a lettered crossover half on main and upper "121AB", Switch 121A's leg B; a double crossover's leg
-  "225D"), "end" for a bumper or "helix" (end_key), the lower switch first; a run that ends at a connector is keyed
-  by the switch and leg beyond it on the other band (band_refs); " #<i>" for the i-th of a run's pieces (a run
+  "225D"), "end" for a bumper or "helix", the lower switch first; a run that ends at a connector is keyed
+  by the switch and leg beyond it on the other band; " #<i>" for the i-th of a run's pieces (a run
   folded at a turnback, a balloon loop) from that first end; " <k>/<n>" for the k-th of the piece's n blocks from
   that end (Scale was "Track 5C-7B 1/2", OS Switch 7 "2/2").
 The track keys are one grammar for every level: main and upper's track and part rows take them
@@ -88,49 +88,25 @@ import le_names as ln  # noqa: E402  runs and crossovers
 import plan_bands  # noqa: E402
 import publish_draft as pd  # noqa: E402  DATA and the plugin cache
 from hartlib.layout import devices  # noqa: E402
-from hartlib.layout import drawing_keys, layer_files, railroad  # noqa: E402
+from hartlib.layout import drawing_keys, railroad  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 from plan_bands import Band  # noqa: E402  the plugin's solved band shapes
 from plan_tracks import Leg  # noqa: E402
-from staging_records import (  # noqa: E402,F401  the records; re-exported: callers read them here
-    Idents,
-    MastFact,
-    MastKind,
-    Row,
-    SignalMast,
-    StagingMast,
-    StagingNames,
-    TrackRuns,
-)
+from staging_records import Idents, Row, StagingNames, TrackRuns  # noqa: E402  the records
 from strand_records import Ref, StagingMapError  # noqa: E402
 from staging_mast_rows import (  # noqa: E402,F401  masts.csv's staging rows; re-exported: callers read them here
     DEVICE_MAP,
     LEVEL,
-    LIST,
     MASTS,
     load_masts,
     load_signal_masts,
     mast_facts,
-    mast_kind,
-    read_device_rows,
     signal_rows,
-    staging_masts,
 )
-from strand_keys import SHEET as SHEET
 from strand_keys import TRACK_RE as TRACK_RE
-from strand_keys import NameStore as NameStore
-from strand_keys import band_refs as band_refs
 from strand_keys import crossover_halves as crossover_halves
-from strand_keys import end_key as end_key
-from strand_keys import os_keys as os_keys
 from strand_keys import piece_of as piece_of
-from strand_keys import piece_refs as piece_refs
 from strand_keys import placeholders as placeholders
-from strand_keys import staging_names as staging_names
-from strand_keys import strand_ids as strand_ids
-from strand_keys import strand_names as strand_names
-from strand_keys import strand_placeholders as strand_placeholders
-from strand_keys import track_placeholder as track_placeholder
 
 STATIONS = pd.DATA / "stations.csv"  # the stations; their desk areas are staging's control points
 INTERLOCKINGS = railroad.Sources.under().interlockings  # every level's (the control points a row's cp may name)
@@ -140,11 +116,6 @@ LAYERS = ("turnout", "fb", "block", "occupancy", "mast", "head")
 
 
 T = TypeVar("T")
-
-
-def overrides() -> dict[str, Any]:
-    """Staging's section of plan_overrides.json (hartlib.layout.layer_files; LayerFileError if it is missing)."""
-    return layer_files.read("plan_overrides", SHEET, pd.DATA)
 
 
 def split_names(cell: str) -> list[str]:
@@ -211,25 +182,6 @@ def desk_areas(path: Path = STATIONS) -> list[railroad.DeskArea]:
         return railroad.read_desk_areas(path)
     except railroad.FactsError as exc:
         raise StagingMapError(str(exc)) from exc
-
-
-def switch_areas(path: Path = STATIONS, level: int = LEVEL) -> dict[str, str]:
-    """{switch number: the name of the desk area it is in} for `level` (staging unless given)."""
-    return {s: a.name for a in desk_areas(path) if a.level == level for s in a.switches}
-
-
-def read_rows(path: Path, columns: Sequence[str]) -> list[Row]:
-    """The rows of the CSV file at `path`, whose columns must be `columns` in that order. StagingMapError when it
-    cannot be read, has no rows or other columns."""
-    try:
-        rows = lc.read_csv(path)
-    except OSError as exc:
-        raise StagingMapError(f"cannot read {paths.rel(path)}: {exc}") from exc
-    if not rows:
-        raise StagingMapError(f"{paths.rel(path)}: no rows")
-    if list(rows[0]) != list(columns):
-        raise StagingMapError(f"{paths.rel(path)}: columns {list(rows[0])}, not {list(columns)}")
-    return rows
 
 
 def switch_facts(read: Callable[[], T]) -> T:

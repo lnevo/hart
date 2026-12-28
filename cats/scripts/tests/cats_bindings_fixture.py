@@ -22,7 +22,7 @@ def node(label, alias, ins, outs, kind="switch"):
 
 def strand(src, dst, name="", trial=None):
     """A drawn strand; `trial` its switch-and-leg trial key, as cats_panel.name_loop_halves keys a main or upper
-    strand (staging_device_map.band_refs)."""
+    strand (strand_keys.band_refs)."""
     return {"src": src, "dst": dst, "name": name, **({"trial": trial} if trial else {})}
 
 

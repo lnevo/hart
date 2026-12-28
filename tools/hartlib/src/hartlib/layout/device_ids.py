@@ -10,7 +10,7 @@ The grammar, one function per kind below:
 - dcc:<n>             its LCC alias
 - fb:<n>:N, fb:<n>:R  its feedback sensors
 - block:<ends>        a track, spur, loop half, helix or part block, from the ends of its strands (the trial keys of
-                      staging_device_map.strand_placeholders): "1B-3A:1/2" for the first of two blocks on the piece
+                      strand_keys.strand_placeholders): "1B-3A:1/2" for the first of two blocks on the piece
                       1B-3A, "107B-107C#1" for the first piece of a run, several strands joined by "+"
 - os:<n>              the OS block of switch n
 - os:<n>:A-<end>      a staging single crossover's half (7, 23, 35), told apart by where its leg A runs, as
@@ -39,7 +39,7 @@ HEAD_PLACES = ("top", "bottom", "single")
 DIRS = ("east", "west")
 _LABEL = re.compile(r"\d+[A-Z]?")  # a switch label as the plan prints it: 101, 101A
 _NUMBER = re.compile(r"\d+")
-# a staging crossover half: where its leg A runs, as staging_device_map.end_key gives it (A-13C, A-5B, A-121AB, and
+# a staging crossover half: where its leg A runs, as strand_keys.end_key gives it (A-13C, A-5B, A-121AB, and
 # A-helix or A-end at a helix or a bumper)
 _HALF = re.compile(r"A-(\d+[A-Z]?[A-D]|helix|end)")
 
@@ -69,7 +69,7 @@ def fb_id(n: int | str, position: str) -> str:
 
 
 def strand_key(piece: str, k: int = 1, count: int = 1) -> str:
-    """The ID part of the k-th of `count` blocks on a plan piece (staging_device_map.piece_refs: "1B-3A",
+    """The ID part of the k-th of `count` blocks on a plan piece (strand_keys.piece_refs: "1B-3A",
     "1C-5A #1"): the piece with its " #" closed up, and ":k/count" when the piece carries several blocks."""
     _need(bool(piece) and 1 <= k <= count, f"piece {piece!r} block {k} of {count}")
     key = piece.replace(" #", "#")

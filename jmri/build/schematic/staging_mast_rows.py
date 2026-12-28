@@ -1,7 +1,7 @@
 """masts.csv's staging rows (hartlib.layout.level_masts, its level 1 rows) as staging_device_map's readers take them: the
 plugin's drawn masts (load_masts, which staging_device_map.load runs), build_signals.py's masts and signals.json rows
 (load_signal_masts, signal_rows) and test_le_mast_parity.py's facts (mast_facts). A mast's kind of slot follows from
-its row (mast_kind). staging_device_map re-exports every name here; callers read them from that module.
+its row (mast_kind). staging_device_map re-exports load_signal_masts, mast_facts and signal_rows.
 """
 
 from __future__ import annotations

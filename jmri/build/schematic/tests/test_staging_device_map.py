@@ -20,7 +20,9 @@ ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("jmri/build/schematic")
 import check_device_master as cdm  # noqa: E402
 import staging_device_map as sdm  # noqa: E402
-from hartlib.layout import devices  # noqa: E402
+import staging_mast_rows as smr  # noqa: E402
+import strand_keys as sk  # noqa: E402
+from hartlib.layout import devices, drawing_keys, layer_files  # noqa: E402
 
 
 def band(nodes, strands):
@@ -84,8 +86,6 @@ class SwitchFacts(unittest.TestCase):
 
 def keys_of(rows):
     """A drawing_keys.Keys of {trial key: (layer, user name)}, each row its own device."""
-    from hartlib.layout import drawing_keys
-
     ids = {ph: ("1", f"id{n}") for n, ph in enumerate(rows)}
     return drawing_keys.Keys(
         ids, {ids[ph]: dict(layer=layer, user_name=user, jmri_name=f"J{user}") for ph, (layer, user) in rows.items()}
@@ -139,13 +139,13 @@ class LoadSteps(unittest.TestCase):
 
 class Pure(unittest.TestCase):
     def test_mast_kind_follows_the_row(self):
-        self.assertEqual(sdm.mast_kind(dict(switch="1", protects="OS Switch 1")), "turnout")
-        self.assertEqual(sdm.mast_kind(dict(switch="", protects="Track S-1 West")), "anchor")
-        self.assertEqual(sdm.mast_kind(dict(switch="", protects="")), "end bumper")
+        self.assertEqual(smr.mast_kind(dict(switch="1", protects="OS Switch 1")), "turnout")
+        self.assertEqual(smr.mast_kind(dict(switch="", protects="Track S-1 West")), "anchor")
+        self.assertEqual(smr.mast_kind(dict(switch="", protects="")), "end bumper")
 
     def test_track_placeholder_numbers_only_split_tracks(self):
-        self.assertEqual(sdm.track_placeholder("17C-29C", 1, 1), "Track 17C-29C")
-        self.assertEqual(sdm.track_placeholder("17C-29C", 2, 3), "Track 17C-29C 2/3")
+        self.assertEqual(sk.track_placeholder("17C-29C", 1, 1), "Track 17C-29C")
+        self.assertEqual(sk.track_placeholder("17C-29C", 2, 3), "Track 17C-29C 2/3")
         self.assertEqual(sdm.TRACK_RE.fullmatch("Track 1C-5A #2").groups(), ("1C-5A #2", None, None))
         self.assertEqual(sdm.TRACK_RE.fullmatch("Track 37C-39C #2 1/2").groups(), ("37C-39C #2", "1", "2"))
 
@@ -181,8 +181,8 @@ class Pure(unittest.TestCase):
                 },
             )
 
-        one = sdm.piece_refs(drawn(("N1", "N3", "T", "e1", "e2", "e3"), False))
-        two = sdm.piece_refs(drawn(("Q7", "Q8", "Q9", "k5", "k6", "k7"), True))
+        one = sk.piece_refs(drawn(("N1", "N3", "T", "e1", "e2", "e3"), False))
+        two = sk.piece_refs(drawn(("Q7", "Q8", "Q9", "k5", "k6", "k7"), True))
         self.assertEqual(sorted(r for r, _a in one.values()), ["1B-3A #1", "1B-3A #2", "3B-end"])
         self.assertEqual(sorted(r for r, _a in two.values()), ["1B-3A #1", "1B-3A #2", "3B-end"])
         self.assertEqual(one["e2"][0], two["k6"][0])
@@ -204,21 +204,21 @@ class Pure(unittest.TestCase):
         far = band({"f": sw("127B"), "M": dict(kind="end", sub="link")}, {"e9": dict(src=("M", "E"), dst=("f", "A"))})
         bands = [("Main level", b, {}), ("Upper level", far, {})]
         joined = {(0, "L"): (1, "M"), (1, "M"): (0, "L")}
-        got = {k: v[0] for k, v in sdm.band_refs(bands, joined, 0).items()}
+        got = {k: v[0] for k, v in sk.band_refs(bands, joined, 0).items()}
         self.assertEqual(got, {"e1": "121AB-125BC", "e2": "225D-229A", "e3": "121AC-127BA"})
-        self.assertEqual({k: v[0] for k, v in sdm.band_refs(bands, joined, 1).items()}, {"e9": "121AC-127BA"})
+        self.assertEqual({k: v[0] for k, v in sk.band_refs(bands, joined, 1).items()}, {"e9": "121AC-127BA"})
         with self.assertRaisesRegex(sdm.StagingMapError, "connector L: a run ends at it"):
-            sdm.piece_refs(b)
+            sk.piece_refs(b)
         with self.assertRaisesRegex(sdm.StagingMapError, "connector L is joined to no other band"):
-            sdm.band_refs(bands, {}, 0)
+            sk.band_refs(bands, {}, 0)
 
     def test_a_strands_keys_count_from_its_pieces_first_end(self):
         """strand_placeholders: the one k/n rule the writer and every reader key a strand by; piece_of reads it back."""
-        self.assertEqual(sdm.strand_placeholders(("5C-7B", False)), ["Track 5C-7B"])
-        self.assertEqual(sdm.strand_placeholders(("5C-7B", False), 2), ["Track 5C-7B 1/2", "Track 5C-7B 2/2"])
-        self.assertEqual(sdm.strand_placeholders(("5C-7B", True), 2), ["Track 5C-7B 2/2", "Track 5C-7B 1/2"])
+        self.assertEqual(sk.strand_placeholders(("5C-7B", False)), ["Track 5C-7B"])
+        self.assertEqual(sk.strand_placeholders(("5C-7B", False), 2), ["Track 5C-7B 1/2", "Track 5C-7B 2/2"])
+        self.assertEqual(sk.strand_placeholders(("5C-7B", True), 2), ["Track 5C-7B 2/2", "Track 5C-7B 1/2"])
         with self.assertRaisesRegex(ValueError, "at least one block"):
-            sdm.strand_placeholders(("5C-7B", False), 0)
+            sk.strand_placeholders(("5C-7B", False), 0)
         self.assertEqual(sdm.piece_of("Track 37C-39C #2 1/2"), ("37C-39C #2", 1, 2))
         self.assertEqual(sdm.piece_of("Track 107B-107C #1"), ("107B-107C #1", 1, 1))
         with self.assertRaisesRegex(sdm.StagingMapError, "'OS Switch 9' is no track trial key"):
@@ -244,7 +244,7 @@ class Pure(unittest.TestCase):
             {"e1": dict(src=("a", "B"), dst=("b", "A")), "e2": dict(src=("b", "A"), dst=("a", "B"))},
         )
         with self.assertRaisesRegex(sdm.StagingMapError, "both run 1B-3A"):
-            sdm.piece_refs(b)
+            sk.piece_refs(b)
 
     def test_a_switch_label_that_is_no_number_stops(self):
         with self.assertRaisesRegex(sdm.StagingMapError, "no switch number"):
@@ -362,12 +362,12 @@ class Files(unittest.TestCase):
         ID): the drawn names are not read (naming-layers step 3b)."""
         import copy
 
-        stored = sdm.staging_names(self.band, sdm.pd.DATA)
+        stored = sk.staging_names(self.band, sdm.pd.DATA)
         self.assertEqual({stored[s] for s in stored if stored[s].startswith("Helix")}, {"Helix Outer", "Helix Inner"})
         drawn = copy.deepcopy(self.band)
         for s in drawn["strands"].values():
             s["name"] = ""
-        self.assertEqual(sdm.check_helix(drawn, self.names, sdm.staging_names(drawn, sdm.pd.DATA)), [])
+        self.assertEqual(sdm.check_helix(drawn, self.names, sk.staging_names(drawn, sdm.pd.DATA)), [])
         self.assertEqual(len(sdm.check_helix(self.band, self.names, {})), 2)  # no stored name: not found
 
     def test_the_names_come_from_the_folder_given(self):
@@ -379,10 +379,10 @@ class Files(unittest.TestCase):
             text = devices.field_path(sdm.pd.DATA.parent).read_text(encoding="utf-8")
             self.assertIn(",Track S-1,", text)
             field.write_text(text.replace(",Track S-1,", ",Track S-9,", 1), encoding="utf-8")
-            got = sdm.staging_names(self.band, data)
+            got = sk.staging_names(self.band, data)
         self.assertIn("S-9", got.values())
         self.assertNotIn("S-1", got.values())
-        self.assertIn("S-1", sdm.staging_names(self.band, sdm.pd.DATA).values())
+        self.assertIn("S-1", sk.staging_names(self.band, sdm.pd.DATA).values())
 
     def _copy(self, edit):
         tmp = Path(tempfile.mkdtemp())
@@ -391,7 +391,7 @@ class Files(unittest.TestCase):
         edit(rows)
         out = tmp / devices.ONE_FILE
         out.write_text(sdm.devices.master_text(rows), encoding="utf-8")
-        return out, sdm.read_device_rows(out)
+        return out, smr.read_device_rows(out)
 
     def _without(self, ph):
         def edit(rows):
@@ -415,9 +415,9 @@ class Files(unittest.TestCase):
     def test_a_part_is_a_block_of_its_own_inside_the_block_it_names(self):
         """A part row (part_of) carries its pieces' trial names; load() draws them as the part's own JMRI block, and
         os_layer gives them to the block it names, as the masts read them."""
-        sid = next(s for s, (piece, _rev) in sdm.piece_refs(self.band).items() if piece == "35B-37A")
+        sid = next(s for s, (piece, _rev) in sk.piece_refs(self.band).items() if piece == "35B-37A")
         self.assertEqual(self.names["blocks"][sid], ["Track 35-37"])
-        both = next(s for s, (p, _r) in sdm.piece_refs(self.band).items() if p == "1B-3A")
+        both = next(s for s, (p, _r) in sk.piece_refs(self.band).items() if p == "1B-3A")
         self.assertEqual(self.names["blocks"][both], ["Track 1-3 at 3", "Track 1-3 at 1"])
         parts = sdm.staging_parts()
         self.assertEqual(len(parts), 14)  # the halves of 35-39 stay inside their OS blocks (inside yes)
@@ -495,7 +495,7 @@ class Files(unittest.TestCase):
     def test_the_signal_plan_reads_back(self):
         masts = sdm.load_signal_masts()
         self.assertEqual(len(masts), 30)
-        got = sdm.layer_files.read("signals", "staging", sdm.pd.DATA)
+        got = layer_files.read("signals", "staging", sdm.pd.DATA)
         self.assertEqual(got["signals"], sdm.signal_rows(masts))
         self.assertEqual(got["source"], sdm.SIGNALS_SOURCE)
 
