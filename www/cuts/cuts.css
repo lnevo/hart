@@ -415,3 +415,27 @@ button[aria-busy=true] { cursor: progress; opacity: .6; }
   .tracking #offsettable td,.tracking #offsettable th {padding:5px;position:static}
   .tracking #offsettable tr {break-inside:avoid}
 }
+
+@media screen and (max-width:720px), screen and (pointer:coarse) {
+  .measurement a,.foam-tabs a,.switches button,.visual .icbtn,#pct,.controls .btn,
+  .controls input,.controls select {min-height:44px;display:inline-flex;align-items:center}
+  .visual .icbtn {width:44px}
+  .tracking #readout {padding:11px 14px;font-size:16px;gap:4px 14px}
+  .tracking #readout span:first-child {width:100%}
+  .tracking #readout b {margin:0}
+  .tracking #offsettable button {min-height:40px}
+  .foam-index {margin-top:10px}
+}
+@media screen and (max-width:720px) {
+  .tracking .vtools {width:auto;gap:6px}
+  .tracking .legend {gap:6px 12px}
+  .tracking .controls {display:grid;grid-template-columns:1.4fr 1fr;gap:12px 8px}
+  .tracking .controls :is(input,select,label) {width:100%;min-width:0;max-width:none}
+  .tracking .controls .btn {grid-column:1/-1}
+}
+@media screen and (max-height:500px) {
+  .wide .visual .bar {padding:2px 10px}
+  .wide .legend {display:none}
+  .wide.tracking #readout {max-height:26vh;overflow:auto;padding:6px 14px}
+  .wide.tracking #readout span:first-child {width:auto}
+}

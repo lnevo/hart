@@ -187,7 +187,10 @@ function ticks(){
   const l=i%12===0?1.02:i%6===0?.76:i%3===0?.5:.26;
   a+=ln(i,-l,i,0,'#486263',.095);
   if(i<=48)a+=ln(-l,i,0,i,'#486263',.095);
-  if(i%12===0){a+=text(i,-2.52,i+'',1.64,400,'#42595b');if(i<=48)a+=text(-1.7,i,i+'',1.64,400,'#42595b','end')}
+  if(i%12===0){
+   a+=text(i,-2.52,i+'',1.64,400,'#42595b','middle','data-right="'+i+'"');
+   if(i<=48)a+=text(-1.7,i,i+'',1.64,400,'#42595b','end','data-down="'+i+'"');
+  }
  }
  return a;
 }
@@ -545,14 +548,20 @@ function setupTracks(id){
   showTrack(false);
  }
  axisInput.onchange=()=>calc(true);
- $('#step').onchange=()=>calc(false);
- $('#units').onchange=()=>{const last=report.point;calc(false);if(last)pinTrack(last)};
+ $('#step').onchange=$('#units').onchange=()=>{const last=report.point;calc(false);if(last)pinTrack(last)};
  inp.oninput=()=>showTrack(false);
  inp.onkeydown=e=>{if(e.key==='Enter')showTrack(true)};
  calc(true)
 }
 
 function displayTrack(art,message,go){
+ // Hide ruler numbers behind the current mark, including partially covered digits.
+ const {point,axis}=report,distance=$('#station').valueAsNumber;
+ const x=point?point.x:axis?NaN:distance,y=point?point.y:axis?distance:NaN;
+ for(const tick of $$('#drawing [data-right],#drawing [data-down]')){
+  const delta=tick.dataset.right===undefined?tick.dataset.down-y:tick.dataset.right-x;
+  tick.style.visibility=art&&Math.abs(delta)<6.5?'hidden':'visible';
+ }
  $('#locator').innerHTML=art;
  $('#readout').hidden=false;
  $('#readout').innerHTML=message;
@@ -811,7 +820,7 @@ function zoomTo(k){
  $('[data-do=plus]').disabled=zoom>=5;$('[data-do=minus]').disabled=zoom===1;
 }
 function clearpoint(){reading=false;$('#locator').innerHTML='';$('#readout').hidden=true;$('.measure')?.setAttribute('aria-pressed','false');$('#pan').classList.remove('reading')}
-function showDrawer(v){document.body.classList.toggle('drawer',v);if(v)$('#search').focus()}
+function showDrawer(v){document.body.classList.toggle('drawer',v);if(v&&!matchMedia('(pointer: coarse)').matches)$('#search').focus()}
 function zoomRoom(){
  const wide=document.body.classList.toggle('wide');
  $('[data-do=wide]').innerHTML=icon(wide?'x':'expand',19);
