@@ -79,15 +79,13 @@ class Read(unittest.TestCase):
         rows = W.read()
         self.assertTrue(all(w.row_id for w in rows))
         own = {w.row_id for w in rows if not w.id}
-        self.assertEqual(len(own), 35)
+        self.assertEqual(len(own), 28)
         self.assertLessEqual(
             {
                 "button:35",
                 "calibration:west-staging-b",
                 "det:spare:north-staging-a-2",
                 "det:spare:west-staging-a-8",
-                "det:track:227-241#1",
-                "det:track:227-241#2",
             },
             own,
         )
@@ -294,8 +292,8 @@ class Digicon(unittest.TestCase):
             return dict.fromkeys(devices.COLUMNS, "") | dict(
                 level="2",
                 layer="head",
-                id=f"mast:107:B:west:{place}",
-                user_name=f"Head 108LA {place.title()}",
+                id=f"mast:107:A:east:{place}",
+                user_name=f"Head 108R {place.title()}",
                 assignment=assignment,
                 jmri_name=jmri,
                 wiring=wiring,
@@ -303,10 +301,10 @@ class Digicon(unittest.TestCase):
             )
 
         mast = dict.fromkeys(devices.COLUMNS, "") | dict(
-            level="2", layer="mast", id="mast:107:B:west", user_name="Mast 108LA", role="home"
+            level="2", layer="mast", id="mast:107:A:east", user_name="Mast 108R", role="home"
         )
-        p = self.read('2,head,mast:107:B:west:bottom,,,,,,node:west-main-a,1,OU3,"4,5,6",wired,\n')
-        bottom = head("virtual", "IH:HART:C3:108LA_Bottom", "Node: 33 Signal: 1 | OU: 3 Ports: 4,5,6", "bottom")
+        p = self.read('2,head,mast:107:A:east:bottom,,,,,,node:west-main-a,1,OU3,"4,5,6",wired,\n')
+        bottom = head("virtual", "IH:HART:C3:108R_Bottom", "Node: 33 Signal: 1 | OU: 3 Ports: 4,5,6", "bottom")
         with unittest.mock.patch.object(
             devices, "load", lambda files=None: devices.as_device_rows([mast, head("field", "IH3332"), bottom])
         ):
@@ -314,9 +312,9 @@ class Digicon(unittest.TestCase):
         self.assertEqual(
             [(r["port_id"], r["system_name"], r["user_name"], r["mast_user_name"]) for r in rows],
             [
-                ("C33-OU3-1", "IH3332", "Head 108LA T R", "Mast 108LA"),
-                ("C33-OU4-2", "IH3332", "Head 108LA T Y", "Mast 108LA"),
-                ("C33-OU3-3", "IH3332", "Head 108LA T G", "Mast 108LA"),
+                ("C33-OU3-1", "IH3332", "Head 108R T R", "Mast 108R"),
+                ("C33-OU4-2", "IH3332", "Head 108R T Y", "Mast 108R"),
+                ("C33-OU3-3", "IH3332", "Head 108R T G", "Mast 108R"),
             ],
         )
         for bad, msg in (

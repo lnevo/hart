@@ -51,7 +51,7 @@ class NamesTest(unittest.TestCase):
     def test_the_naming_rule_holds_every_main_and_upper_name_and_no_other(self):
         """is_level_name: every name of a main or upper device in the released tables follows it (system and user
         names; a layout block by its user name, the block's, since JMRI may number one added in PanelPro anywhere; the
-        sensors-clear LogixNG by its system names), and no other device's name does, staging's Mast 67 and 68
+        sensors-clear LogixNG by its system names), and no other device's name does, staging's Mast 81 and 82
         included (2035 and 2036 before ADR-024)."""
         root = tables.read()
         level = {
@@ -79,9 +79,7 @@ class NamesTest(unittest.TestCase):
         ]
         users = {tables.user_name(el) for el in mine} - {""}
         lbs = [lb for lb in tables.layout_blocks(root) if tables.user_name(lb) in users]
-        self.assertEqual(
-            len(lbs), 126
-        )  # Track 227-241 two blocks (APB split); 121 and 125 one crossover each (2026-11-19); 131-H1 and 131-H2 went with the one-block helix (2026-11-20); six single crossovers two OS blocks each
+        self.assertEqual(len(lbs), 65)
         # a hidden main or upper virtual mast is known by its ordinal (level_masts.is_level_virtual), its user name by
         # the naming rule
         names = (

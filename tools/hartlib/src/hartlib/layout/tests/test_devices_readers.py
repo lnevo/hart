@@ -23,7 +23,7 @@ class TheReaders(unittest.TestCase):
 
     def test_the_lines_give_the_old_forms(self):
         rows = list(D.load())
-        for levels in (("1",), ("2", "3")):
+        for levels in (("1",), ("2",)):
             with self.subTest(levels=levels):
                 got = D.device_map_lines(levels)
                 self.assertTrue(got)
@@ -80,9 +80,9 @@ class TheKindFromTheRow(unittest.TestCase):
     def test_the_index_finds_a_device_by_layer_and_name(self):
         ix = D.index()
         self.assertIs(ix, D.index())  # built once per file state
-        self.assertEqual(ix.role("block", "OS Switch 225b"), "xover_corner")
+        self.assertEqual(ix.role("block", "Track 103 Spur"), "spur")
         self.assertTrue(ix.is_os("OS Switch 101"))
-        self.assertFalse(ix.is_os("Track Helix Inner"))  # a row on staging and one on the upper level
+        self.assertFalse(ix.is_os("Track Helix Inner"))  # a row on staging and one on the main level
         self.assertEqual(len(ix.rows("block", "Track Helix Inner")), 2)
         self.assertIn("Switch 101", ix.names("turnout", roles=("turnout",)))
         self.assertNotIn("DCC Switch 101", ix.names("turnout", roles=("turnout",)))
@@ -139,7 +139,7 @@ class TheKindFromTheRow(unittest.TestCase):
             with self.assertRaisesRegex(
                 D.DevicesError,
                 r"Track Helix Inner \(level 1, block\); devices.csv: Track "
-                r"Helix Inner \(level 3, block\): block "
+                r"Helix Inner \(level 2, block\): block "
                 r"'Track Helix Inner' has roles helix, track",
             ):
                 ix.role("block", "Track Helix Inner")

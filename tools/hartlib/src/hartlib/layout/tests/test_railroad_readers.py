@@ -30,14 +30,13 @@ class Readers(Copy):
         self.assertEqual(
             (occ["BS Helix Inner"].served, occ["BS Helix Inner"].detector), (["Track Helix Inner"], "planned")
         )
-        self.assertEqual(occ["BS 101 Spur 1"].detector, "none")
-        mast = dm.by_user("mast")["Mast 132RA"]
-        self.assertEqual((mast.switch, mast.facing, mast.protected), ("131", "Track Helix Outer", []))
-        self.assertEqual(dm.by_user("mast")["Mast A83"].protected, ["Track 107 Loop 1"])
+        self.assertEqual(occ["BS 103 Spur"].detector, "none")
+        mast = dm.by_user("mast")["Mast 102R"]
+        self.assertEqual((mast.switch, mast.facing, mast.protected), ("101", "Track Helix Outer", []))
         for user, columns, msg in (
-            ("BS 101 Spur 1", dict(blocks="Track 101 Spur 2"), "not the one block"),
-            ("BS 101 Spur 1", dict(detector="planned"), "needs system name"),
-            ("BS 101 Spur 1", dict(detector="dark"), "is not one of"),
+            ("BS 103 Spur", dict(blocks="Track 107 Spur"), "not the one block"),
+            ("BS 103 Spur", dict(detector="planned"), "needs system name"),
+            ("BS 103 Spur", dict(detector="dark"), "is not one of"),
             ("BS Helix Inner", dict(detector="wired"), "calls it wired"),
         ):
             with self.subTest(msg=msg):
@@ -193,7 +192,7 @@ class Readers(Copy):
     def test_read_masts_gives_the_rows_of_the_levels_asked_for(self) -> None:
         staging = R.read_masts(self.src.masts, levels=(1,))
         self.assertEqual((len(staging), staging[0].level, staging[0].mast, staging[0].line), (30, 1, "Bumper EH-1", 2))
-        self.assertEqual({m.level for m in R.read_masts(self.src.masts)}, {1, 2, 3})
+        self.assertEqual({m.level for m in R.read_masts(self.src.masts)}, {1, 2})
 
     def test_staging_devices_are_level_1_rows_of_the_device_layers(self) -> None:
         sd = R.read_staging_devices(self.src.devices)
@@ -248,10 +247,10 @@ class Readers(Copy):
                 r"line 7 \(Switch 9\): closed_id block:9X-end is no level 1 "
                 r"device of the device master",
             ),
-            ("2,105,105,,,,", "2,105,105,,block:105B,,", "closed_id and thrown_id go with an os_id"),
+            ("2,107,107,,,,", "2,107,107,,block:107B,,", "closed_id and thrown_id go with an os_id"),
             (
-                "2,105,105,,,,",
-                "2,105,105,os:105,,,",
+                "2,107,107,,,,",
+                "2,107,107,os:107,,,",
                 "a main or upper row is keyed by its half until its switches are bound",
             ),
             # a staging row with its IDs blanked is told it needs them, not a half-keyed row's rules (code review)
@@ -271,14 +270,14 @@ class Readers(Copy):
                 "os:7:A-13C,,,,TO117,",
                 r"line 6 \(Switch 7\): le_ident hold a fact of the whole switch: give them on its first row \(line 5\)",
             ),
-            ("2,105,105,", "2,105,106,", r"\(Switch 105\): half is 105, 105A or 105B, not '106'"),
+            ("2,107,107,", "2,107,108,", r"\(Switch 107\): half is 107, 107A or 107B, not '108'"),
             (
-                "2,105,105,,,,L,plan,West,,",
-                "2,105,105,,,,L,plan,West,TO1,",
+                "2,103,103,,,,L,plan,North,,",
+                "2,103,103,,,,L,plan,North,TO1,",
                 "le_ident bind a row keyed by its OS block .* a row keyed by its half leaves them blank",
             ),
-            ("2,105,105,", "4,105,105,", "level is 1, 2 or 3"),
-            ("2,101,101B,", "2,101,101A,", r"lines \d+ and \d+: both are 101A"),
+            ("2,107,107,", "4,107,107,", "level is 1, 2 or 3"),
+            ("2,107,107,,,,L", "2,105,105,,,,R", r"lines \d+ and \d+: both are 105"),
         )
         for old, new, msg in cases:
             with self.subTest(new=new):
@@ -293,15 +292,15 @@ class Readers(Copy):
                 r"line 6 \(Switch 7\): hand, hand_source hold a fact of the whole switch",
             ),
             # an owner row gives its hand; only a plan row waits for build_hands.py
-            ("2,105,105,,,,L,plan,", "2,105,105,,,,,owner,", "an owner hand_source a hand"),
+            ("2,107,107,,,,L,plan,", "2,107,107,,,,,owner,", "an owner hand_source a hand"),
             # one row, half N, or both halves NA and NB
             (
-                "2,105,105,",
-                "2,105,105A,",
-                r"\(Switch 105\): a switch keyed by its halves has one row, half 105, or "
-                r"two, halves 105A and 105B; not 105A",
+                "2,107,107,",
+                "2,107,107A,",
+                r"\(Switch 107\): a switch keyed by its halves has one row, half 107, or "
+                r"two, halves 107A and 107B; not 107A",
             ),
-            ("2,101,101B,", "2,101,101,", r"\(Switch 101\): .* not 101, 101A"),
+            ("2,107,107,,,,L", "2,105,105A,,,,R", r"\(Switch 105\): .* not 105, 105A"),
         )
         for old, new, msg in more:
             with self.subTest(new=new):
@@ -309,13 +308,13 @@ class Readers(Copy):
                 self.src.switches.write_text(text.replace(old, new, 1), encoding="utf-8")
                 self.fails(lambda: R.read_switch_rows(self.src.switches), msg)
         # a new plan row may leave its hand blank for build_hands.py; it is no hand until then
-        self.src.switches.write_text(text.replace("2,105,105,,,,L,plan,", "2,105,105,,,,,plan,", 1), encoding="utf-8")
-        self.assertNotIn("105", R.read_hands(self.src.switches))
+        self.src.switches.write_text(text.replace("2,107,107,,,,L,plan,", "2,107,107,,,,,plan,", 1), encoding="utf-8")
+        self.assertNotIn("107", R.read_hands(self.src.switches))
         # a row's shape is its key's (naming-layers step 14), but only staging's switches are bound to the live
         # panels so far: a main row keyed by its OS block stops (code review: staging_switches and build_hands read
         # OS-keyed rows as staging's)
         self.src.switches.write_text(
-            text.replace("2,105,105,,,,L,plan,", "2,105,,os:105,block:105B,block:105C,L,owner,", 1), encoding="utf-8"
+            text.replace("2,107,107,,,,L,plan,", "2,107,,os:107,block:107B,block:107C,L,owner,", 1), encoding="utf-8"
         )
         self.fails(lambda: R.read_switch_rows(self.src.switches), "keyed by its half until its switches are bound")
         # a main or upper row has no OS block or legs
@@ -351,31 +350,30 @@ class Readers(Copy):
         self.assertEqual(set(rr.switches), {r.switch for r in rr.switch_rows if r.level == 1})
         local = {s.switch: s for s in rr.local_switches}
         self.assertEqual(
-            (local["101"].level, local["101"].area, local["101"].notes), (2, "Peninsula", "Yard throat crossover")
+            (local["103"].level, local["103"].area, local["103"].notes), (2, "North", "")
         )
         self.assertNotIn("107", local)  # a control point switch: no area here
-        self.assertEqual((rr.hands["101A"].hand, rr.hands["101A"].source), ("L", "plan"))
-        self.assertNotIn("225", rr.hands)  # the double crossover has a row, no hand
+        self.assertEqual((rr.hands["101"].hand, rr.hands["101"].source), ("L", "plan"))
         self.assertFalse(any(label.isdigit() and int(label) < 100 for label in rr.hands))
 
     def test_interlockings(self) -> None:
         read = lambda: R.read_interlockings(self.src.interlockings)  # noqa: E731
         rr = R.Railroad(self.src, upto="inputs")
-        self.assertEqual({i.level for i in rr.interlockings}, {1, 2, 3})
-        self.assertEqual({i.level for i in rr.level_control_points}, {2, 3})
+        self.assertEqual({i.level for i in rr.interlockings}, {1, 2})
+        self.assertEqual({i.level for i in rr.level_control_points}, {2})
         self.assertEqual(
             [i.name for i in R.read_interlockings(self.src.interlockings, (1,))],
             ["Brick", "Plane", "Barn", "East End", "Princess"],
         )
-        self.edit("interlockings", "3,CP 211,211,", '2,CP 211,"211,107",')
-        self.fails(read, "switch 107 is in CP 107 and CP 211")
-        self.edit("interlockings", '2,CP 211,"211,107",', "4,CP 211,211,")
+        self.edit("interlockings", '2,CP 115,"115,121",', '2,CP 115,"115,107",')
+        self.fails(read, "switch 107 is in CP 107 and CP 115")
+        self.edit("interlockings", '2,CP 115,"115,107",', "4,CP 115,115,")
         self.fails(read, "level is 1, 2 or 3")
-        self.edit("interlockings", "4,CP 211,211,", "3,CP 201,211,")
-        self.fails(read, "named, once per level; 'CP 201' is not")
-        self.edit("interlockings", "3,CP 201,211,Peninsula", "3,CP 211,211,")
-        self.fails(read, r"\(CP 211\): no area")
-        self.edit("interlockings", "3,CP 211,211,", "3,CP 211,211,Peninsula")
+        self.edit("interlockings", "4,CP 115,115,", "2,CP 101,115,")
+        self.fails(read, "named, once per level; 'CP 101' is not")
+        self.edit("interlockings", "2,CP 101,115,Peninsula", "2,CP 115,115,")
+        self.fails(read, r"\(CP 115\): no area")
+        self.edit("interlockings", "2,CP 115,115,", "2,CP 115,115,Peninsula")
         self.edit("interlockings", "1,Barn,7,,", "1,Barn,7,Barn,")
         self.fails(read, "a staging interlocking has no area")
         self.edit("interlockings", "1,Barn,7,Barn,", "1,Barn,x,,")
@@ -400,7 +398,7 @@ class Readers(Copy):
         self.fails(read, "no_train is pairs of two of its switches")
         self.edit("interlockings", ',"23,31,33",,23-23,', ',"23,31,33",,23-33;31-33,')
         self.assertEqual(R.no_train_pairs(read()), frozenset({frozenset({"23", "33"}), frozenset({"31", "33"})}))
-        self.edit("interlockings", '"107,109,111,117,119",West,', '"107,109,111,117,119",West,107-109')
+        self.edit("interlockings", '"107,109",West,', '"107,109",West,107-109')
         self.fails(read, "no_train is for staging")
 
     def test_join_main_upper_refuses_a_staging_interlocking(self) -> None:
@@ -451,15 +449,15 @@ class Readers(Copy):
         self.assertEqual(R.read_plan_overrides(self.src.plan_overrides, "staging").name, "plan_overrides.json[staging]")
 
     def test_hands_read_strictly(self) -> None:
-        self.edit("switches", "2,101,101A,,,,L,", "2,101,101A,,,,X,")
+        self.edit("switches", "2,101,101,,,,L,", "2,101,101,,,,X,")
         self.fails(
             lambda: R.read_hands(self.src.switches), r"switches.csv line 25 \(Switch 101\): hand is L, R or blank"
         )
 
     def test_device_map(self) -> None:
         dm = R.read_device_map(self.src.devices)
-        self.assertEqual(dm.blocks["Track 107-109"].trial, {"Track 107A-109B"})
-        self.assertEqual(dm.heads_by_system["IH3332"].user_name, "Head 108LA Top")
+        self.assertEqual(dm.blocks["Track 107-109"].trial, {"Track 107B-109A"})
+        self.assertEqual(dm.heads_by_system["IH3332"].user_name, "Head 108R Top")
         self.assertEqual(dm.turnouts["101"].role, "turnout")
         occ = self.key("occupancy", "BS Switch 101")
         change(self.src.devices, occ, jmri_name="IS:OS101")
