@@ -284,6 +284,7 @@ class KindsTest(ContractCase):
             "outputs/www/data/tables-browser.json",
             "outputs/www/data/wiring-inventory.json",
             "site/behind/tables-file.html",
+            "site/behind/wiring.html",
             "site/crew/maps/archive/index.html",
             "site/crew/maps/barn/index.html",
             "site/data/crew.json",
