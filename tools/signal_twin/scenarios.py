@@ -23,7 +23,7 @@ the route, so it is recorded, not judged. Results go to ``<scratch>/scenarios.js
 safety checks of ``run_twin.prepare`` (twin copy, profile, operating flag) run before JMRI starts; nothing here
 reaches a broker or a host.
 
-    python3 tools/signal_twin/scenarios.py --scratch <empty folder> [--only "Mast 4RA"] [--limit 5] [--probe] [--smoke]
+    python3 tools/signal_twin/scenarios.py --scratch <empty folder> [--only "Mast 4LA"] [--limit 5] [--probe] [--smoke]
 """
 
 from __future__ import annotations

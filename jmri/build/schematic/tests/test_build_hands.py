@@ -62,7 +62,7 @@ class BuildHands(unittest.TestCase):
 HEADER = ",".join(BH.railroad.SWITCH_COLUMNS) + "\n"
 # a staging row gives its OS block and legs by device ID only (os_id, closed_id, thrown_id); their names are the name
 # store's, which the reader looks up (railroad.read_switch_rows)
-STAGING = "1,1,,os:1,os:3,block:1C-5A#1+1C-5A#2,L,owner,,TO1,no,3,yes,\n"
+STAGING = "1,1,,os:1,os:3,block:1C-5A,L,owner,,TO1,no,3,yes,\n"
 
 
 class PlanAndOwnerRows(unittest.TestCase):
@@ -133,7 +133,7 @@ class PlanAndOwnerRows(unittest.TestCase):
             names = {
                 ("1", "os:1"): "OS Switch 1",
                 ("1", "os:3"): "OS Brick West",
-                ("1", "block:1C-5A#1+1C-5A#2"): "Track Brick",
+                ("1", "block:1C-5A"): "Track Brick",
             }
             self.assertEqual(BH.apply(p, {}, names), HEADER + STAGING)
 
@@ -143,7 +143,7 @@ class PlanAndOwnerRows(unittest.TestCase):
 
             with tempfile.TemporaryDirectory() as tmp:
                 p = Path(tmp) / "switches.csv"
-                p.write_text(HEADER + STAGING.replace("block:1C-5A#1+1C-5A#2", "block:9Z-end"), encoding="utf-8")
+                p.write_text(HEADER + STAGING.replace("block:1C-5A", "block:9Z-end"), encoding="utf-8")
                 BH.apply(p, {})
 
     def test_a_row_the_reader_refuses_stops_with_its_line(self):

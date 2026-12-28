@@ -96,12 +96,12 @@ class Invariants(Copy):
         # switches.csv itself refuses a number on two levels (read_switch_rows); a control point can still list one
         self.edit("interlockings", "3,CP 217,217,", '3,CP 217,"217,9",')
         self.edit("interlockings", "3,CP 211,", "3,CP 212,")
-        self.edit("interlockings", '1,Brick Plane,"1,3,5"', '1,Brick Plane,"1,3,5,99"')
+        self.edit("interlockings", '1,Brick,"1,3"', '1,Brick,"1,3,99"')
         got = self.problems("switch-numbers")
         self.assertIn("Switch 9 is a switch of levels 1 (switches.csv) and 3 (interlockings.csv)", got)
         self.assertTrue(any("CP 212 is named CP 211 by its lowest switch" in p for p in got), got)
         self.assertTrue(
-            any("level 1 interlocking Brick Plane lists Switch 99, which is no level 1 switch" in p for p in got), got
+            any("level 1 interlocking Brick lists Switch 99, which is no level 1 switch" in p for p in got), got
         )
         self.edit("interlockings", '2,CP 107,"107,', '2,CP 107,"201,107,')
         self.assertTrue(
@@ -171,15 +171,15 @@ class Invariants(Copy):
         )
 
     def test_a_staging_mast_on_a_block_staging_has_not(self) -> None:
-        self.edit("masts", "1,Mast 2L,st:brick,1,Track Main West,", "1,Mast 2L,st:brick,1,Track Nowhere,")
+        self.edit("masts", "1,Mast 2R,st:brick,1,Track Main West,", "1,Mast 2R,st:brick,1,Track Nowhere,")
         self.assertIn(
-            "masts.csv: Mast 2L: block Track Nowhere is no level 1 block row of the device master",
+            "masts.csv: Mast 2R: block Track Nowhere is no level 1 block row of the device master",
             self.problems("masts"),
         )
 
     def test_staging_blocks(self) -> None:
         # a leg's ID is a device of the master (read_switch_rows), but here an occupancy, not a block
-        self.edit("switches", "1,1,,os:1,os:3,block:1C-5A#1+1C-5A#2,", "1,1,,os:1,os:3,det:os:3,")
+        self.edit("switches", "1,1,,os:1,os:3,block:1C-5A,", "1,1,,os:1,os:3,det:os:3,")
         self.assertIn(
             "Switch 1 (switches.csv): thrown leg BS Switch 3 is no staging block row of the device master",
             self.problems("staging-blocks"),

@@ -3,19 +3,18 @@
  "_note": "Written by build_staging_sets.py (staging: stations, control_points, station_tracks), build_main_route.py (staging: name_main, milepost_route; main_upper: main_route) and build_device_map.py (main_upper: control_points, stations). Not edited by hand; hartlib.layout.layer_files merges it under plan_overrides.json (hand values win).",
  "staging": {
   "stations": {
-   "Brick Plane": [
+   "Brick": [
     "1",
-    "3",
-    "5"
+    "3"
    ],
    "West Yard": [
     "3"
    ],
+   "Plane": [
+    "5"
+   ],
    "Barn": [
-    "7",
-    "9",
-    "11",
-    "13"
+    "7"
    ],
    "Engine House": [
     "9",
@@ -43,19 +42,32 @@
    ]
   },
   "control_points": {
-   "Brick Plane": {
+   "Brick": {
     "switches": [
      "1",
-     "5",
      "3"
     ],
     "code": "BK"
+   },
+   "Plane": {
+    "switches": [
+     "5"
+    ],
+    "code": "PL"
    },
    "Barn": {
     "switches": [
      "7"
     ],
     "code": "BN"
+   },
+   "Engine House": {
+    "switches": [
+     "9",
+     "11",
+     "13"
+    ],
+    "code": "EH"
    },
    "South Yard": {
     "switches": [
@@ -84,22 +96,15 @@
      "39"
     ],
     "code": "PR"
-   },
-   "Engine House": {
-    "switches": [
-     "9",
-     "11",
-     "13"
-    ],
-    "code": "EH"
    }
   },
   "station_tracks": {
-   "Brick Plane": [],
+   "Brick": [],
    "West Yard": [
     "W-1",
     "W-2"
-   ]
+   ],
+   "Plane": []
   },
   "_control_points": "Written by jmri/build/schematic/build_staging_sets.py from stations.csv (stations, station_tracks, and control_points: the desk areas, by desk_code); edit that file, not these keys.",
   "milepost_route": [

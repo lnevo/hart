@@ -73,7 +73,7 @@ class Repo(unittest.TestCase):
         sec = staging_view()
         ends = next(e for e in sec["edits"] if e["op"] == "end")["ends"]
         self.assertEqual({(r, p): n for r, p, n, _k, _t in ends}, ENDS)
-        self.assertEqual(sec["left_end"], "W-1")
+        self.assertEqual(sec["left_end"], "EH-2")
 
     def test_main_and_upper_have_no_owner_names_yet(self) -> None:
         self.assertFalse(any(e["op"] == "name" for e in L.merged()["main_upper"]["edits"]))
@@ -156,7 +156,7 @@ class Copy(unittest.TestCase):
             folder = L.view(self.data)
             self.assertNotEqual(folder, self.data.resolve())
             got = L.parse((folder / "plan_overrides.json").read_text(encoding="utf-8"), "plan_overrides", "view")
-        self.assertEqual(got["staging"]["left_end"], "W-1")
+        self.assertEqual(got["staging"]["left_end"], "EH-2")
 
     def test_a_rename_reaches_the_preferences_with_no_edit_there(self) -> None:
         """preferences.json names tracks by block ID (step 5b): renaming Track S-1 and Track W-1 in the field file
@@ -180,7 +180,7 @@ class Copy(unittest.TestCase):
             r"not a block ID",
         ):
             L.merged(self.data, "preferences")
-        whole["staging"]["turnbacks"] = ["block:1C-5A#1+1C-5A#2"]
+        whole["staging"]["turnbacks"] = ["block:1A-23A#1+1A-23A#2"]
         L.path("preferences", self.data).write_text(L.dumps(whole), encoding="utf-8")
         with self.assertRaisesRegex(
             L.LayerFileError,

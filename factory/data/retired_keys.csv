@@ -26,8 +26,6 @@ mast,Mast 244RA,Bumper 243 Spur 1,2026-11-29,58496ca9e,renamed: hidden bumper ma
 mast,Mast 244RB,Bumper 243 Spur 2,2026-11-29,58496ca9e,renamed: hidden bumper masts are named Bumper <track> (ruling 47); same system name IF$vsm:basic:one-low($3011)
 mast,Mast 246LA,Bumper 245 Spur 1,2026-11-29,58496ca9e,renamed: hidden bumper masts are named Bumper <track> (ruling 47); same system name IF$vsm:basic:one-low($3014)
 mast,Mast 246LB,Bumper 245 Spur 2,2026-11-29,58496ca9e,renamed: hidden bumper masts are named Bumper <track> (ruling 47); same system name IF$vsm:basic:one-low($3013)
-mast,Mast 4LA,Bumper W-1,2026-11-29,58496ca9e,renamed: hidden bumper masts are named Bumper <track> (ruling 47); same system name IF$vsm:basic:one-low($1001)
-mast,Mast 4LB,Bumper W-2,2026-11-29,58496ca9e,renamed: hidden bumper masts are named Bumper <track> (ruling 47); same system name IF$vsm:basic:one-low($1002)
 device,mast:23:A:east,mast:23:A-1A:A:east,2026-11-25,d8c60bfc3,renamed: a staging mast id names the block it protects; same system name IF$shsm:basic:two-searchlight(IH:HART:C1:24RA_Top)(IH:HART:C1:24RA_Bottom)
 device,mast:23:A:east:bottom,mast:23:A-1A:A:east:bottom,2026-11-25,d8c60bfc3,renamed: a staging mast id names the block it protects; same system name IH:HART:C1:24RA_Bottom
 device,mast:23:A:east:top,mast:23:A-1A:A:east:top,2026-11-25,d8c60bfc3,renamed: a staging mast id names the block it protects; same system name IH:HART:C1:24RA_Top
@@ -99,8 +97,6 @@ device,fb:243:N,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired
 device,fb:243:R,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
 device,fb:245:N,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
 device,fb:245:R,,2026-11-30,a1b211e7f,"removed: only mainline turnouts are wired on main and upper, so this feedback sensor went"
-station,st:plane,st:brick,2026-11-29,d9e0ea699,"merged into st:brick: Brick and Plane are one interlocking, Brick Plane (ruling 48)"
-control point,cp:plane,cp:brick,2026-11-29,d9e0ea699,"merged into cp:brick: Brick and Plane are one interlocking, Brick Plane (ruling 48)"
 industry,interchange,,2026-11-25,bdc5414f2,"removed: interchange is a kind of waybill traffic, not an industry"
 prototype track,pt:unread-k,pt:k-13,2026-11-28,2769a81f4,renamed: the unread label is recorded as K-13
 wiring record,1/calibration:1,1/calibration:helix-staging-b,2026-12-08,,re-keyed to the node's stable id (node:helix-staging-b) when wiring.csv moved to node ids (G6b)
@@ -111,3 +107,24 @@ wiring record,1/calibration:12,1/calibration:north-staging-b,2026-12-08,,re-keye
 wiring record,1/calibration:13,1/calibration:west-staging-b,2026-12-08,,re-keyed to the node's stable id (node:west-staging-b) when wiring.csv moved to node ids (G6b)
 wiring record,1/det:spare:2-2,1/det:spare:north-staging-a-2,2026-12-08,,re-keyed to the node's stable id (node:north-staging-a) when wiring.csv moved to node ids (G6b)
 wiring record,1/det:spare:3-8,1/det:spare:west-staging-a-8,2026-12-08,,re-keyed to the node's stable id (node:west-staging-a) when wiring.csv moved to node ids (G6b)
+block,block:1A-23A,block:1A-23A#1+1A-23A#2,2026-12-28,,"re-keyed: the lower level folds on Track Main West, not Track Brick-Plane, so its row id gives the pieces the sheet draws; same track, names and hardware"
+device,block:1A-23A,block:1A-23A#1+1A-23A#2,2026-12-28,,"re-keyed: the lower level folds on Track Main West, not Track Brick-Plane, so its row id gives the pieces the sheet draws; same track, names and hardware"
+device,det:block:1A-23A,det:block:1A-23A#1+1A-23A#2,2026-12-28,,"re-keyed: the lower level folds on Track Main West, not Track Brick-Plane, so its row id gives the pieces the sheet draws; same track, names and hardware"
+wiring record,1/det:block:1A-23A,1/det:block:1A-23A#1+1A-23A#2,2026-12-28,,"re-keyed: the lower level folds on Track Main West, not Track Brick-Plane, so its row id gives the pieces the sheet draws; same track, names and hardware"
+block,block:1C-5A#1+1C-5A#2,block:1C-5A,2026-12-28,,"re-keyed: the lower level folds on Track Main West, not Track Brick-Plane, so its row id gives the pieces the sheet draws; same track, names and hardware"
+device,block:1C-5A#1+1C-5A#2,block:1C-5A,2026-12-28,,"re-keyed: the lower level folds on Track Main West, not Track Brick-Plane, so its row id gives the pieces the sheet draws; same track, names and hardware"
+device,det:block:1C-5A#1+1C-5A#2,det:block:1C-5A,2026-12-28,,"re-keyed: the lower level folds on Track Main West, not Track Brick-Plane, so its row id gives the pieces the sheet draws; same track, names and hardware"
+wiring record,1/det:block:1C-5A#1+1C-5A#2,1/det:block:1C-5A,2026-12-28,,"re-keyed: the lower level folds on Track Main West, not Track Brick-Plane, so its row id gives the pieces the sheet draws; same track, names and hardware"
+device,mast:1:A:west,mast:1:A:east,2026-12-28,,"renamed by the lever plan: with the fold on Main West the mast faces the other way on the sheet; same place, not wired"
+device,mast:1:A:west:top,mast:1:A:east:top,2026-12-28,,"renamed by the lever plan: with the fold on Main West the mast faces the other way on the sheet; same place, not wired"
+device,mast:1:A:west:bottom,mast:1:A:east:bottom,2026-12-28,,"renamed by the lever plan: with the fold on Main West the mast faces the other way on the sheet; same place, not wired"
+device,mast:1:C:east,mast:1:C:west,2026-12-28,,"renamed by the lever plan: with the fold on Main West the mast faces the other way on the sheet; same place, not wired"
+device,mast:1:C:east:single,mast:1:C:west:single,2026-12-28,,"renamed by the lever plan: with the fold on Main West the mast faces the other way on the sheet; same place, not wired"
+device,mast:3:B:east,mast:3:B:west,2026-12-28,,"renamed by the lever plan: with the fold on Main West the mast faces the other way on the sheet; same place, not wired"
+device,mast:3:B:east:single,mast:3:B:west:single,2026-12-28,,"renamed by the lever plan: with the fold on Main West the mast faces the other way on the sheet; same place, not wired"
+device,mast:3:C:east,mast:3:C:west,2026-12-28,,"renamed by the lever plan: with the fold on Main West the mast faces the other way on the sheet; same place, not wired"
+device,mast:3:C:east:single,mast:3:C:west:single,2026-12-28,,"renamed by the lever plan: with the fold on Main West the mast faces the other way on the sheet; same place, not wired"
+device,mast:block:3B-end:west,mast:block:3B-end:east,2026-12-28,,"re-keyed: with the fold on Main West the bumper faces east on the sheet; same bumper, name and system name"
+device,mast:block:3C-end:west,mast:block:3C-end:east,2026-12-28,,"re-keyed: with the fold on Main West the bumper faces east on the sheet; same bumper, name and system name"
+mast,Mast 4RA,Mast 4LA,2026-12-28,,"renamed by the lever plan: with the fold on Main West the mast faces the other way on the sheet; same place, not wired"
+mast,Mast 4RB,Mast 4LB,2026-12-28,,"renamed by the lever plan: with the fold on Main West the mast faces the other way on the sheet; same place, not wired"

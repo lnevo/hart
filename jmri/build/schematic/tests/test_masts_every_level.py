@@ -44,10 +44,10 @@ from repo_read_only import RepoReadOnly  # noqa: E402
 
 # (mast without "Mast ", kind, heads, switch, facing, protects, dir) of the visible masts; heads 2 means Top and Bottom
 STAGING_VISIBLE = (
-    ("2L", "two-searchlight", 2, "1", "Track Main West", "OS Switch 1", "west"),
-    ("2R", "one-searchlight", 1, "1", "Track Brick-Plane", "OS Switch 1", "east"),
-    ("4RA", "one-low", 1, "3", "Track W-1", "OS Switch 3", "east"),
-    ("4RB", "one-low", 1, "3", "Track W-2", "OS Switch 3", "east"),
+    ("2L", "one-searchlight", 1, "1", "Track Brick-Plane", "OS Switch 1", "west"),
+    ("2R", "two-searchlight", 2, "1", "Track Main West", "OS Switch 1", "east"),
+    ("4LA", "one-low", 1, "3", "Track W-1", "OS Switch 3", "west"),
+    ("4LB", "one-low", 1, "3", "Track W-2", "OS Switch 3", "west"),
     ("6LA", "one-searchlight", 1, "5", "Track Scale", "OS Switch 5", "west"),
     ("6LB", "one-searchlight", 1, "5", "Track East Ext", "OS Switch 5", "west"),
     ("6R", "two-searchlight", 2, "5", "Track Brick-Plane", "OS Switch 5", "east"),
@@ -72,8 +72,8 @@ STAGING_VISIBLE = (
 )
 # (mast, switch, facing, protects, dir) of the virtual masts (IF$vsm, one-low, no heads)
 STAGING_VIRTUAL = (
-    ("Bumper W-1", "", "Track W-1", "", "west"),
-    ("Bumper W-2", "", "Track W-2", "", "west"),
+    ("Bumper W-1", "", "Track W-1", "", "east"),
+    ("Bumper W-2", "", "Track W-2", "", "east"),
     ("Bumper EH-2", "", "Track EH-2", "", "west"),
     ("Bumper EH-3", "", "Track EH-3", "", "west"),
     ("Bumper EH-1", "", "Track EH-1", "", "west"),

@@ -1,7 +1,7 @@
 {
  "about": "LCOS staging plan, ruling 15 of wiki/projects/lcos-standard-build.md. Per head: node, ports and the Signal Manager settings as reviewed with the owner. A plan: nothing is wired or set in a node. Remote slots use the old Legend rule (8 + block number), which collides; see the page's Open list.",
  "heads": {
-  "Mast 2L T": {
+  "Mast 2R T": {
    "node": "C4",
    "ports": {
     "from": "plan",
@@ -87,10 +87,10 @@
     }
    ],
    "notes": [
-    "Green back on this head (Clear on a green lamp, 2L T is not wired yet, so the C4 pin plan gives it a third pin again; replaces ruling 12's Clear on yellow). Switch 1 picks the head (Normal clear, otherwise Stop); Switch 3 is not checked. Stop on BS Switch 1 and BS Switch 3; Approach on BS W-1 and BS W-2. So toward W-1 or W-2: green with both stub tracks empty, yellow with either occupied, red with OS 1 or OS 3 occupied. JMRI never shows green here (a bumper is always at Stop), and toward W-2 it lights the bottom head (Diverging Approach)."
+    "Green back on this head (Clear on a green lamp, 2R T is not wired yet, so the C4 pin plan gives it a third pin again; replaces ruling 12's Clear on yellow). Switch 1 picks the head (Normal clear, otherwise Stop); Switch 3 is not checked. Stop on BS Switch 1 and BS Switch 3; Approach on BS W-1 and BS W-2. So toward W-1 or W-2: green with both stub tracks empty, yellow with either occupied, red with OS 1 or OS 3 occupied. JMRI never shows green here (a bumper is always at Stop), and toward W-2 it lights the bottom head (Diverging Approach)."
    ]
   },
-  "Mast 2L B": {
+  "Mast 2R B": {
    "node": "C4",
    "ports": {
     "from": "plan",
@@ -598,7 +598,7 @@
      "clear": "N",
      "otherwise": "Approach",
      "motion_only": false,
-     "reason": "exception to rule 2: Normal (8LA) clear, Reverse (2L) Approach",
+     "reason": "exception to rule 2: Normal (8LA) clear, Reverse (2R) Approach",
      "wiring": "Node: 12 Turnout: 4",
      "checkbox": "Local 4",
      "rule_source": "rule (old Legend), vendor mapping not documented"
@@ -712,8 +712,8 @@
     }
    ],
    "notes": [
-    "The standard, strict: Switch 33 Normal picks the top head for 2L, 8LA and the Engine House. Switches 33 and 31 Normal clear, otherwise Stop. Switch 23 Normal (8LA) clear, Reverse (2L) Approach, so 2L shows yellow over red: an exception to rule 2, which would leave a split with both sides signalled unchecked (owner, 2026-12-02). Switch 13 Normal (8LA) clear, Reverse (Engine House) Approach. Switch 15 is not checked: Stop runs through its OS. Stop on BS Switch 33, 31, 23b, S-R and Switch 15; Approach on BS Switch 13, the first block past them.",
-    "Optional Approach blocks toward 2L (BS Switch 23a, BS Main West); the owner picks whether to add them. Nothing past Switch 13 is watched. Each acts on the whole head."
+    "The standard, strict: Switch 33 Normal picks the top head for 2R, 8LA and the Engine House. Switches 33 and 31 Normal clear, otherwise Stop. Switch 23 Normal (8LA) clear, Reverse (2R) Approach, so 2R shows yellow over red: an exception to rule 2, which would leave a split with both sides signalled unchecked (owner, 2026-12-02). Switch 13 Normal (8LA) clear, Reverse (Engine House) Approach. Switch 15 is not checked: Stop runs through its OS. Stop on BS Switch 33, 31, 23b, S-R and Switch 15; Approach on BS Switch 13, the first block past them.",
+    "Optional Approach blocks toward 2R (BS Switch 23a, BS Main West); the owner picks whether to add them. Nothing past Switch 13 is watched. Each acts on the whole head."
    ]
   },
   "Mast 34L B": {

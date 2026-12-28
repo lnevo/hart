@@ -50,8 +50,8 @@ Head 24L (`IH:HART:C1:24L`), one-searchlight, faces Track West Ext into OS Switc
 | Approach | yellow | B (Approach) | Switch 23 Main, into OS Switch 23b / Track Main West; destination showing Stop |
 | Stop | red | A (Stop) | any watched block occupied, the route not set, or no destination clear |
 
-JMRI destinations (discovered_sml.xml, enabled): Mast 2L.
-Beyond the next plant, route not shown here: Mast 2L.
+JMRI destinations (discovered_sml.xml, enabled): Mast 2R.
+Beyond the next plant, route not shown here: Mast 2R.
 
 ### Mast 24RA, head T
 

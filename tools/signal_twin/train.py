@@ -25,14 +25,14 @@ drop. Three checks per mast:
 Event log (``<scratch>/events.jsonl``), one JSON object per line, in time order within a route; meant to be read by
 a future session replay on the website:
 
-    {"t": 0.0,  "route": "4RA-24RA", "kind": "start",   "name": "Mast 4RA", "value": "Mast 24RA", "length": 1}
-    {"t": 0.1,  "route": "4RA-24RA", "kind": "turnout", "name": "Switch 3", "value": "CLOSED"}
-    {"t": 0.4,  "route": "4RA-24RA", "kind": "block",   "name": "OS Switch 3", "value": "occupied"}
-    {"t": 4.5,  "route": "4RA-24RA", "kind": "aspect",  "name": "Mast 4RA", "value": "Clear", "phase": "before",
+    {"t": 0.0,  "route": "4LA-24RA", "kind": "start",   "name": "Mast 4LA", "value": "Mast 24RA", "length": 1}
+    {"t": 0.1,  "route": "4LA-24RA", "kind": "turnout", "name": "Switch 3", "value": "CLOSED"}
+    {"t": 0.4,  "route": "4LA-24RA", "kind": "block",   "name": "OS Switch 3", "value": "occupied"}
+    {"t": 4.5,  "route": "4LA-24RA", "kind": "aspect",  "name": "Mast 4LA", "value": "Clear", "phase": "before",
      "block": "OS Switch 3"}
-    {"t": 5.2,  "route": "4RA-24RA", "kind": "check",   "name": "Mast 4RA", "value": "pass",
+    {"t": 5.2,  "route": "4LA-24RA", "kind": "check",   "name": "Mast 4LA", "value": "pass",
      "rule": "stop-when-occupied", "detail": "Stop"}
-    {"t": 30.1, "route": "4RA-24RA", "kind": "end",     "name": "Mast 4RA", "value": "pass"}
+    {"t": 30.1, "route": "4LA-24RA", "kind": "end",     "name": "Mast 4LA", "value": "pass"}
 
 ``t`` is seconds since the route's walk began (one decimal), ``route`` the route's key and ``name`` a user name (a
 block, turnout or mast). ``kind`` is one of ``start`` (``name`` the SML source, ``value`` its destination,
@@ -41,7 +41,7 @@ clear), ``aspect`` (``value`` the aspect or null; ``phase`` before, after or rec
 train enters past the mast), ``check`` (``value`` pass or fail; ``rule`` one of the three above; ``detail`` the
 aspect seen) and ``end`` (``value`` pass or fail for the whole route). Readers ignore keys they do not know.
 
-    python3 tools/signal_twin/train.py --scratch <empty folder> [--route 4RA-24RA ...] [--route-file r.json]
+    python3 tools/signal_twin/train.py --scratch <empty folder> [--route 4LA-24RA ...] [--route-file r.json]
 
 Uses the run_twin safety path: the twin copy, the hardware-free profile, the operating flag check, a loopback JSON
 port, JMRI stopped by its process group. ``<scratch>/result.json`` has the per-mast results. Exit 1 when a check
@@ -120,17 +120,17 @@ ROUTES: dict[str, Route] = {
     r.key: r
     for r in (
         Route(
-            "4RA-24RA",
-            "Mast 4RA",
+            "4LA-24RA",
+            "Mast 4LA",
             "Mast 24RA",
             (("Switch 3", "CLOSED"), ("Switch 1", "CLOSED")),
             ("Track W-1", "OS Switch 3", "Track 1-3 at 3", "Track 1-3 at 1", "OS Switch 1", "Track Main West"),
-            (("Mast 4RA", 1),),
+            (("Mast 4LA", 1),),
         ),
         Route(
-            "40LB-24L-2L",
+            "40LB-24L-2R",
             "Mast 40LB",
-            "Mast 2L",
+            "Mast 2R",
             (("Switch 39", "CLOSED"), ("Switch 35", "CLOSED"), ("Switch 23", "CLOSED")),
             (
                 "Track Helix Outer",
@@ -143,9 +143,9 @@ ROUTES: dict[str, Route] = {
             (("Mast 40LB", 1), ("Mast 24L", 4)),
         ),
         Route(
-            "40LA-24L-2L",
+            "40LA-24L-2R",
             "Mast 40LA",
-            "Mast 2L",
+            "Mast 2R",
             (("Switch 39", "THROWN"), ("Switch 35", "CLOSED"), ("Switch 23", "CLOSED")),
             ("Track K-1", "OS Switch 39", "OS Switch 35b", "Track West Ext", "OS Switch 23a", "Track Main West"),
             (("Mast 40LA", 1), ("Mast 24L", 4)),

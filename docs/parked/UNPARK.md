@@ -106,8 +106,8 @@ A rebuilt script reads these and nothing older:
   `staging_masts.csv`, `main_upper_masts.csv`, `staging_masts_virtual.csv` and `le_signal_boundaries.csv`. Hidden
   masts are placed by rule (`mast_plan.py`; `build_device_map.py` writes their rows, `build_masts.py` the file).
 - The helix is two blocks, Track Helix Outer and Track Helix Inner, named by their plan names in
-  `plan_overrides.json` (`hartlib.layout.railroad.read_helix_tracks`; `helix_tracks.csv` is gone). McKees Rocks and
-  McKeesport are only labels, from the `track_labels` preference in `preferences.json[main_upper]`.
+  `plan_overrides.json` (`hartlib.layout.railroad.read_helix_tracks`; `helix_tracks.csv` is gone). Their McKees
+  Rocks and McKeesport labels were placeholders and went on 2026-12-28 (owner).
 - `block_lengths.csv` `plan_in` for block lengths (the AnyRail plan 5.3c).
 - The layer files `plan_overrides.json`, `preferences.json` and `signals.json`, read through `hartlib.layout.layer_files`.
 

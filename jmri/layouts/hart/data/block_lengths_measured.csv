@@ -1,7 +1,7 @@
 id,measured_in,run,date,note
-block:1C-5A#1+1C-5A#2,58.1,loop1 laps,2026-11-08,"timed share of the AnyRail 5.3b loop, pinned to the plan turnouts either side; +-0.5 in over 33 laps"
+block:1C-5A,58.1,loop1 laps,2026-11-08,"timed share of the AnyRail 5.3b loop, pinned to the plan turnouts either side; +-0.5 in over 33 laps"
 block:33A-35A,103.6,loop1 laps,2026-11-08,"timed share of the AnyRail 5.3b loop, pinned to the plan turnouts either side; +-1.4 in over 33 laps; the whole detector"
-block:1A-23A,217.3,loop1 laps,2026-11-08,"timed share of the AnyRail 5.3b loop, pinned to the plan turnouts either side; +-1.1 in over 33 laps"
+block:1A-23A#1+1A-23A#2,217.3,loop1 laps,2026-11-08,"timed share of the AnyRail 5.3b loop, pinned to the plan turnouts either side; +-1.1 in over 33 laps"
 block:23B-35B,156.1,loop1 laps,2026-11-08,"timed share of the AnyRail 5.3b loop, pinned to the plan turnouts either side; +-0.6 in over 33 laps"
 block:7B-33C,315.1,loop1 laps,2026-11-08,"timed share of the AnyRail 5.3b loop, pinned to the plan turnouts either side; +-0.8 in over 33 laps"
 block:5B-7A,140.8,loop1 laps,2026-11-08,"timed share of the AnyRail 5.3b loop, pinned to the plan turnouts either side; +-0.5 in over 16 laps"

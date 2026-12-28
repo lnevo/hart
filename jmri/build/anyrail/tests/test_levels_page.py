@@ -190,7 +190,7 @@ class TheTablesComeFromTheData(unittest.TestCase):
         meta = LP.read_meta(LEVELS)
         blocks, _ = LP.block_rows()
         rows = LP.helix_rows(meta, blocks)
-        self.assertEqual(sorted(r.shown for r in rows), ["McKees Rocks", "McKeesport"])
+        self.assertEqual(sorted(r.shown for r in rows), ["Helix Inner", "Helix Outer"])
         meta["helix"][0]["cm"] += 100
         with self.assertRaisesRegex(LP.LevelsPageError, "block_lengths.csv has"):
             LP.helix_rows(meta, blocks)

@@ -217,7 +217,7 @@
 <text x="802.7" y="165.0" font-size="7.5" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" letter-spacing="0.4">EAST →</text>
 <text x="910.0" y="193.0" font-size="7.5" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" letter-spacing="0.4">← EAST</text>
 <text x="974.1" y="193.1" font-size="6.5" text-anchor="start" font-weight="normal" fill="#000" stroke="none" >132RB</text>
-<text x="1057.0" y="193.0" font-size="8.5" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.4">MCKEESPORT</text>
+<text x="1057.0" y="193.0" font-size="8.5" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.4">HELIX INNER</text>
 <text x="1438.9" y="249.1" font-size="6.5" text-anchor="start" font-weight="normal" fill="#000" stroke="none" >B92</text>
 <text x="1438.9" y="25.1" font-size="6.5" text-anchor="start" font-weight="normal" fill="#000" stroke="none" >B93</text>
 <text x="134.1" y="166.0" font-size="6.5" text-anchor="start" font-weight="normal" fill="#000" stroke="none" >204RB</text>
@@ -285,7 +285,7 @@
 <text x="34" y="766" font-size="11" font-weight="normal" letter-spacing="1">STATION DETAIL SHEET</text>
 <text x="34" y="784" font-size="11" font-weight="normal" letter-spacing="1">UPPER LEVEL</text>
 <rect x="354" y="728" width="104" height="64" fill="#fff" stroke="#000" stroke-width="1.5"/>
-<text x="362" y="742.5" font-size="9.5" letter-spacing="1">DEC 1, 2026</text>
+<text x="362" y="742.5" font-size="9.5" letter-spacing="1">DEC 28, 2026</text>
 <path d="M354,749.3 L458,749.3" stroke="#000" stroke-width="0.8"/>
-<text x="362" y="763.8" font-size="9.5" letter-spacing="1">REV 21</text>
+<text x="362" y="763.8" font-size="9.5" letter-spacing="1">REV 22</text>
 </svg>

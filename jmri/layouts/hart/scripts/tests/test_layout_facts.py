@@ -100,14 +100,14 @@ class LoaderTest(unittest.TestCase):
         def row(cp):
             return dict(layer="block", user_name="Track X", role="track", cp=cp)
 
-        self.assertEqual(facts.staging_levels(rows=[row("Brick Plane;West Yard")]), {("block", "Track X"): "1"})
+        self.assertEqual(facts.staging_levels(rows=[row("Brick;West Yard")]), {("block", "Track X"): "1"})
         self.assertEqual(facts.staging_levels(rows=[row("Brick;Nowhere")]), {})  # a place with no level
         self.assertEqual(facts.staging_levels(rows=[row("Princess;CP 127")]), {})  # places on two levels
         self.assertEqual(facts.staging_levels(rows=[row("")]), {})
 
     def test_a_control_point_without_a_level_is_refused(self) -> None:
         self.move_princess("")
-        with self.assertRaisesRegex(ValueError, r"stations.csv line 8 \(Princess\): level is a whole number, not ''"):
+        with self.assertRaisesRegex(ValueError, r"stations.csv line 9 \(Princess\): level is a whole number, not ''"):
             facts.cp_levels(self.data)
 
     def test_a_mast_follows_its_control_point_to_a_new_level(self) -> None:

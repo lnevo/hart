@@ -47,16 +47,13 @@
   ],
   "_min_cells_east_lead": "Owner, 2026-11-13: East Lead (33-35) longer so its name and Mast 34L fit; South Yard tracks shorter (6 to 4 cells) to give the length back. Owner, 2026-11-14: Switch 13 to 15 drawn short (one cell, as on the upper level); the cells go to East Lead (7 cells), which lengthens West Ext beside it. The plugin draws 13 to 15 at one cell by itself, so its `shorten` entry went (2026-11-21, row 10 of the source-data hand-off: no output changed without it).",
   "turnbacks": [
-   "block:1C-5A#1+1C-5A#2"
+   "block:1A-23A#1+1A-23A#2"
   ],
-  "_turnbacks": "Brick-Plane turns back on the sheet, as the owner approved it (2026-11-17). With the plan 5.3c the cheapest drawing turned Main West back instead (2026-11-19), so it is pinned.",
+  "_turnbacks": "Main West turns back on the sheet and the panels, with Switch 1 flipped (edits) and drawn two columns further left (column_offset) so its yard lies inside the loop (owner, 2026-12-28).",
   "facing_letters": false,
   "direction_arrows": true,
   "capacity": {
    "car_in": 7.4
-  },
-  "station_side": {
-   "West Yard": "top"
   },
   "le_shift": {
    "Staging": [
@@ -122,11 +119,26 @@
   },
   "_le_band_align": "Layout Editor only (owner, 2026-11-16; moved here from build_layout_le.py, 2026-11-20): on the three-level panel, staging (level 1) stands against the left edge, where it stands drawn alone, however wide the other levels are. Keyed by level, found by the band's level in plan_overrides.json, never by its title; build_layout_le.py gives it to the plugin as the page's band_align, which the published sheet does not read.",
   "le_nested_station_labels": false,
-  "_le_nested_station_labels": "Layout Editor only (owner, 2026-11-20): false leaves out of the Layout Editor panel's station names each station of this section's level that is a desk area nested in a station of another (Engine House in Barn: stations.csv, hartlib.layout.railroad.nested_own_areas); West Yard, nested in Brick's own BK area, keeps its name. build_layout_le.py filters the stations it hands the plugin's labeller (le_common.le_station_labels); the published sheets read the layer files and keep the Engine House bar. True, or not set, names every station.",
+  "_le_nested_station_labels": "Layout Editor only (owner, 2026-11-20): false leaves out of the Layout Editor panel's station names each station of this section's level that is a desk area nested in a station of another (stations.csv, hartlib.layout.railroad.nested_own_areas). None is since 2026-12-28, when Barn became Switch 7 only and Engine House a place beside it (owner); West Yard, inside Brick's own BK area, keeps its name. True, or not set, names every station.",
+  "le_stations_by_hand": [
+   "West Yard"
+  ],
+  "_le_stations_by_hand": "Layout Editor only (owner, 2026-12-28): West Yard's name stands beside its tracks W-1 and W-2, placed by panel_items.json (west-yard), not under the band.",
   "le_crossover_angle": {
    "Staging": 45
   },
-  "_le_crossover_angle": "The angle each level's crossovers (single and double) cross at on the Layout Editor cut-over candidates (owner, 2026-11-16): staging at the schematic's own diverging angle, one grid column across per row, so 45 degrees; main and upper at 45 too, double crossover included (after a round at 30). A crossover with no room for its angle is drawn as steep as it must be (the plugin logs which). The fitted viewing trials draw them as they fall."
+  "_le_crossover_angle": "The angle each level's crossovers (single and double) cross at on the Layout Editor cut-over candidates (owner, 2026-11-16): staging at the schematic's own diverging angle, one grid column across per row, so 45 degrees; main and upper at 45 too, double crossover included (after a round at 30). A crossover with no room for its angle is drawn as steep as it must be (the plugin logs which). The fitted viewing trials draw them as they fall.",
+  "edits": [
+   {
+    "op": "flip",
+    "switches": [
+     "1"
+    ]
+   }
+  ],
+  "column_offset": {
+   "1": -2
+  }
  },
  "main_upper": {
   "_layer": 3,
@@ -141,8 +153,8 @@
    "Staging, main and upper level",
    "Stage 0 proof, as built"
   ],
-  "date": "2026-12-01",
-  "revision": 21,
+  "date": "2026-12-28",
+  "revision": 22,
   "sheet": "1 of 1",
   "num_px": 6.5,
   "helix_style": "coil",
@@ -296,10 +308,10 @@
   "_le_title_room": "Layout Editor three-level panel only (owner, 2026-11-29): the upper level's title 20 px lower than le_title_clear puts it, so it stands clear of the main level's CP names; build_layout_le.title_room. Keyed by band, as band_shift.",
   "_le_title_clear": "The cut-over candidate (owner, 2026-11-16): each level's title 8 px below the lowest thing of the level above (for staging, everything its candidate holds: the status cluster stands in the gap), so the gaps between the levels are as small as is clean.",
   "le_stretch": {
-   "factor": 1.06767578125,
+   "factor": 1.013,
    "tolerance": 0.03
   },
-  "_le_stretch": "le_stretch.factor 1.06767578125 is today's grid: the old factor 1.3 times staging's own fit, 0.8212890625 across. The three-level Layout Editor panel's grid across, as a share of the plugin's cell; its rows are le_row (build_layout_le.py, lane SA-0, 2026-12-12). 1.06767578125 is the grid the panel had when it was drawn at staging's own fit (0.8212890625 across) widened by 1.3, so the panel kept its place when staging stopped being drawn alone first. The build stops when the panel's shape drifts more than the tolerance from the window's panel area, naming the factor that would fit. History: the cut-over candidate's grid (owner, 2026-11-16): staging's own fit to the window (host_screen: 1920 x 1032) widened by the factor, so the three-level panel has the shape of the window's panel area (1902 x 972, about 1.96 wide to 1 high) and fills it when zoomed to fit. 1.3 since candidate C1 (below); 1.437 from when the window became the layout hosts' screen (2026-11-21; it was 1.307 for a 1900 x 1140 window, about 1.74 to 1). The build stops when the panel's shape drifts more than the tolerance from it, naming the factor that would fit. Candidate C1 of the 1:1 sizing sweep (owner, 2026-11-21): le_row 40, le_stretch 1.3, switch numbers 12 px bold with the SW- prefix kept, block contents icons 11 px on every level, station and control point names 14 px, so the three-level panel zooms to fit the hosts' window larger than before (0.683). Before it: le_row 48, factor 1.437, SW- at 13 px, icons 12 (main, upper) and 13 (staging).",
+  "_le_stretch": "le_stretch.factor 1.013 since the lower level folds on Main West (2026-12-28): the wider level still fits the window's shape and SW-231 keeps a clean spot. Before it: 1.06767578125, the old factor 1.3 times staging's own fit, 0.8212890625 across. The three-level Layout Editor panel's grid across, as a share of the plugin's cell; its rows are le_row (build_layout_le.py, lane SA-0, 2026-12-12). 1.06767578125 is the grid the panel had when it was drawn at staging's own fit (0.8212890625 across) widened by 1.3, so the panel kept its place when staging stopped being drawn alone first. The build stops when the panel's shape drifts more than the tolerance from the window's panel area, naming the factor that would fit. History: the cut-over candidate's grid (owner, 2026-11-16): staging's own fit to the window (host_screen: 1920 x 1032) widened by the factor, so the three-level panel has the shape of the window's panel area (1902 x 972, about 1.96 wide to 1 high) and fills it when zoomed to fit. 1.3 since candidate C1 (below); 1.437 from when the window became the layout hosts' screen (2026-11-21; it was 1.307 for a 1900 x 1140 window, about 1.74 to 1). The build stops when the panel's shape drifts more than the tolerance from it, naming the factor that would fit. Candidate C1 of the 1:1 sizing sweep (owner, 2026-11-21): le_row 40, le_stretch 1.3, switch numbers 12 px bold with the SW- prefix kept, block contents icons 11 px on every level, station and control point names 14 px, so the three-level panel zooms to fit the hosts' window larger than before (0.683). Before it: le_row 48, factor 1.437, SW- at 13 px, icons 12 (main, upper) and 13 (staging).",
   "le_crossover_angle": {
    "Main": 45,
    "Upper": 45
@@ -390,10 +402,10 @@
    }
   },
   "_le_band_labels": "Each level's own label options (owner, 2026-11-16). Main and upper at staging's grid (the three-level candidate) are denser than staging, so every block's contents icon comes first and a track name with no room is left out (logged; names_last), and the icons are 12 px, the short reserve still tried before none: at 13 px three have no clean spot at any reserve (staging keeps 13). numbers_below: SW-101 on its crossover's bottom track side, clear of 103 drawn tight above it. hidden_names: track 101-103, the short track inside the 101/103 three-way, has no name on the Layout Editor panel; it keeps it everywhere else. names_first: Tracks 101 Spur 1, 101 Spur 2 and 103 Spur keep their names beside their tracks, placed before the block contents icons, which take the next clean spots (owner, 2026-11-27: under names_last the icons took the spots by the tracks and pushed the names away). With them there, Track 101-103's icon has no clean spot and is left out (logged; it is in optional_block_contents); the owner does not need it shown (2026-11-27). optional_block_contents: Track 227-231 (227-233 before the upper renumber) is 16 px between switches 227 and 231, and with Masts 228RA and 228RB beside it no clean spot is left for its icon, which may be left out (logged; 2026-11-16). crowded_block_contents (OS Switch 235, 2026-11-20) went on 2026-11-21 (row 10 of the source-data hand-off): its icon finds a clean spot again (with the short reserve, room made by moving Track 235 Spur's name and icon), so the entry changed nothing; give it back if the icon is dropped again. Every part's block contents icon is optional (optional_block_contents: the level's parts in devices.csv; owner, 2026-11-20).",
-  "track_labels": {
-   "block:39B-helix": "McKees Rocks",
-   "block:37B-helix": "McKeesport"
-  },
-  "_track_labels": "The label drawn for a track in place of its plan name, keyed by the staging helix block's ID (owner, 2026-11-21), on every output: the schematic and station sheets (the plugin's track_labels, sheet-wide, so this one section gives it for staging too), the Layout Editor labels, the CATS desks and the track-plan article (HART's builders read this same key). The helix tracks' plan names, Helix Outer and Helix Inner, name their blocks by the ordinary rule (Track <plan name>); the labels are the places each runs toward. Temporary: a moving target until the layout expands, when these labels change or go."
+  "helix_tags": [
+   "Helix Outer",
+   "Helix Inner"
+  ],
+  "_helix_tags": "Helix Outer is H1 and Helix Inner H2 on every sheet. The tracks print their plan names: their McKees Rocks and McKeesport labels (track_labels) were placeholders and went on 2026-12-28 (owner)."
  }
 }

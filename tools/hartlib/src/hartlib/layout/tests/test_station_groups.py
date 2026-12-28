@@ -46,23 +46,24 @@ class TheRepo(Files):
         self.assertEqual(
             [(a.name, a.code, a.switches) for a in areas],
             [
-                ("Brick Plane", "BK", ("1", "5", "3")),
+                ("Brick", "BK", ("1", "3")),
+                ("Plane", "PL", ("5",)),
                 ("Barn", "BN", ("7",)),
+                ("Engine House", "EH", ("9", "11", "13")),
                 ("South Yard", "SY", ("15", "17", "19", "21")),
                 ("East End", "EE", ("25", "27", "29", "31", "23", "33")),
                 ("Princess", "PR", ("35", "37", "39")),
-                ("Engine House", "EH", ("9", "11", "13")),
             ],
         )
-        self.assertEqual(areas[0].stations, ("Brick Plane", "West Yard"))
+        self.assertEqual(areas[0].stations, ("Brick", "West Yard"))
         self.assertEqual({a.level for a in areas}, {1})
 
-    def test_the_desk_plates_are_the_hand_built_desks_less_plane(self):
+    def test_the_desk_plates_are_the_hand_built_desks(self):
         # the control point plates the hand-built CATS desk had, now from stations.csv; Brick and
-        # Plane are one, Brick Plane (ADR-024)
+        # Plane are two (owner, 2026-12-28)
         self.assertEqual(
             [s.name for s in rf.read_stations(STATIONS) if s.desk_plate],
-            ["Brick Plane", "Barn", "East End", "Princess"],
+            ["Brick", "Plane", "Barn", "East End", "Princess"],
         )
 
     def test_desk_plate_is_yes_or_empty(self):
@@ -199,7 +200,7 @@ class DeskAreas(Files):
 class NestedStations(unittest.TestCase):
     def test_only_a_station_nested_in_another_desk_area_is_an_area_of_its_own(self):
         rows = rf.read_stations(STATIONS)
-        self.assertEqual(rf.nested_own_areas(rows), {"Engine House"})  # not West Yard, nested in Brick (BK)
+        self.assertEqual(rf.nested_own_areas(rows), set())  # Engine House is beside Barn; West Yard is in Brick (BK)
 
 
 class StationGroupRows(Files):

@@ -419,8 +419,8 @@
       "rows": [
         {"kind": "turnout", "name": "Switch 1"},
         {"kind": "turnout", "name": "Switch 3"},
-        {"kind": "signal", "name": "Mast 2L"},
-        {"kind": "signal", "name": "Mast 4RA"},
+        {"kind": "signal", "name": "Mast 2R"},
+        {"kind": "signal", "name": "Mast 4LA"},
         {"kind": "occupancy", "name": "OS Switch 1"},
         {"kind": "occupancy", "name": "OS Switch 3"}
       ]

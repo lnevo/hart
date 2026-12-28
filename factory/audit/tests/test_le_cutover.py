@@ -158,8 +158,8 @@ class Cutover(unittest.TestCase):
                 c.tail = None
                 got[B.canon(c)] += 1
         self.assertEqual(want - got, Counter())  # each item there, attributes as the file has them
-        self.assertEqual(len(item_elements(self.items)), 15)  # the compass back
-        self.assertEqual(self.P.items["count"], 15)
+        self.assertEqual(len(item_elements(self.items)), 13)  # West Yard in, the helix and Neville Island West out
+        self.assertEqual(self.P.items["count"], 13)
 
     def test_what_panel_status_and_signal_coordinator_look_up(self) -> None:
         for tag, names in STATUS.items():
@@ -172,9 +172,10 @@ class Cutover(unittest.TestCase):
         self.assertNotIn("Neville Island", texts)
         bcis = Counter(i.get("blockcontents") for i in self.le.findall("BlockContentsIcon"))
         self.assertEqual(set(bcis.values()), {1})  # one block contents icon per block
-        # but the optional ones with no clean spot (logged): staging's Track 29-31 at candidate C1's grid (owner,
-        # 2026-11-21; Track 27-29 and 31-33 at the 1920 x 1032 window's grid before it, 11-13 and 13-15 at 1900 x 1140)
-        self.assertEqual(self.staging - set(bcis), {"Track 29-31"})
+        # but the optional ones with no clean spot (logged): staging's Track 31-33 with the fold on Main West (2026-12-28;
+        # Track 29-31 at candidate C1's grid, 2026-11-21; Track 27-29 and 31-33 at the 1920 x 1032 window's grid
+        # before it, 11-13 and 13-15 at 1900 x 1140)
+        self.assertEqual(self.staging - set(bcis), {"Track 31-33"})
         self.assertLessEqual(self.staging - set(bcis), optional_staging())
         # the lamps and station clusters are parked: only the status cluster's sensor icons are on the panel
         self.assertEqual({i.get("sensor") for i in self.le.findall("sensoricon")}, STATUS["sensoricon"])
@@ -187,7 +188,7 @@ class Cutover(unittest.TestCase):
         self.assertIn("S-R", texts)
         self.assertNotIn("Track S-R", texts)
         lower = Counter(t.lower() for t in texts if t)
-        for caption in ("Brick Plane", "South Yard", "Princess"):
+        for caption in ("Brick", "Plane", "South Yard", "Princess"):
             with self.subTest(caption=caption):
                 self.assertGreaterEqual(lower[caption.lower()], 1)  # the plugin's station caption
 
@@ -197,7 +198,7 @@ class Cutover(unittest.TestCase):
                 self.assertEqual(B.main([]), 0)
         built.assert_called_with(as_live=True)  # on the generator's base, never a tables file
         self.assertIn("nothing written", out.getvalue())
-        self.assertIn("  panel items: 15 elements from", out.getvalue())
+        self.assertIn("  panel items: 13 elements from", out.getvalue())
         self.assertIn("panel 'HART Railroad'", out.getvalue())
 
     def test_the_viewing_trials_are_retired(self) -> None:
@@ -365,9 +366,10 @@ class ThreeLevels(unittest.TestCase):
         self.assertEqual(sorted(el.get("text") for el in yard), sorted(SOUTH_YARD))  # every name drawn, once
         centres = {round(int(el.get("x")) + jt.width(el.get("text"), int(el.get("size")), False) / 2) for el in yard}
         self.assertLessEqual(max(centres) - min(centres), 1, centres)
-        # the engine house's buttons step alike, and West Yard's W-2 follows W-1 one row down at that step: kept
-        # so in the parked station clusters (staging's le_labels extra_steps and extra_follow place them again when
-        # the Dispatcher System is unparked and its clusters go back to the plugin as extras)
+        # the engine house's buttons step alike; West Yard opens the other way since the fold on Main West
+        # (2026-12-28), so W-2's button stands east of W-1's: read from the parked station clusters (staging's
+        # le_labels extra_steps and extra_follow place them again when the Dispatcher System is unparked and its
+        # clusters go back to the plugin as extras)
         parked_items = B.panel_items.load(PARKED_LAMPS)
         frame = {self.P.name(o["ident"]) for o in self.P.segments + self.P.turnouts if o["band"] == 0}
         whole, blocks = B.panel_items.drawn_boxes(self.le, B.plugin()[1], B.slots_module(), frame_idents=frame)
@@ -378,14 +380,12 @@ class ThreeLevels(unittest.TestCase):
                 at[el.get("sensor")] = B.panel_items.anchor_point(it["anchor"], whole, blocks, it["id"])
         button = lambda n: at[f"MoveToTrack_{n}_stored"]  # noqa: E731
         # (EH-1 is 36 in since 2026-11-18, longer than EH-2 and EH-3, so its button stands just west of its own
-        # track's end, east of EH-2's; EH-2 and EH-3 still step one row apart as W-1 and W-2 do)
+        # track's end, east of EH-2's; EH-2 and EH-3 still step one row apart)
         xs = [round(button(f"EH-{n}")[0]) for n in (1, 2, 3)]
         self.assertGreater(xs[0], xs[1])
         self.assertGreater(xs[1], xs[2])
         w1, w2 = button("W-1"), button("W-2")
-        rows = (w2[1] - w1[1]) / (button("EH-3")[1] - button("EH-2")[1])
-        self.assertAlmostEqual(w2[0] - w1[0], rows * (xs[2] - xs[1]), delta=2)  # parked; within 2 px
-        self.assertLess(w2[0], w1[0])
+        self.assertGreater(w2[0], w1[0])
         # the title is HART RAILROAD (panel_items.json), not the hand-drawn panel's Neville Island
         texts = {el.get("text") for el in self.le.iter("positionablelabel")}
         self.assertIn("HART RAILROAD", texts)
@@ -575,7 +575,7 @@ class ThreeLevels(unittest.TestCase):
         names = {lb["text"] for lb in self.P.labels if lb.get("kind") == "name" and lb["band"]}
         tracks = {v.removeprefix("Track ") for v in self.device.values() if v.startswith("Track ")}
         self.assertTrue(names)
-        self.assertLessEqual(names - {"McKees Rocks", "McKeesport"}, tracks)  # the helix tracks keep their names
+        self.assertLessEqual(names, tracks)
         self.assertEqual(len(self.P.names_skipped), len([x for x in self.P.log if "names_last: left out" in x]))
 
     def test_audit_and_facts_on_the_candidate(self) -> None:

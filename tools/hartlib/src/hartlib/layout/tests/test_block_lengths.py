@@ -154,10 +154,12 @@ class Files(unittest.TestCase):
             if name not in measured:
                 self.assertEqual(operating[name], plan[name], name)
         mw = measured["Track Main West"]
-        self.assertEqual((mw.id, mw.measured_in, mw.run, mw.date), ("block:1A-23A", 217.3, "loop1 laps", "2026-11-08"))
+        self.assertEqual(
+            (mw.id, mw.measured_in, mw.run, mw.date), ("block:1A-23A#1+1A-23A#2", 217.3, "loop1 laps", "2026-11-08")
+        )
         self.assertEqual(plan["Track Main West"], 231.0)
-        self.assertEqual(BL.plan_length("block:1A-23A", self.plan), 231.0)
-        self.assertEqual(BL.operating_length("block:1A-23A", self.plan), 217.3)
+        self.assertEqual(BL.plan_length("block:1A-23A#1+1A-23A#2", self.plan), 231.0)
+        self.assertEqual(BL.operating_length("block:1A-23A#1+1A-23A#2", self.plan), 217.3)
         self.assertEqual(BL.operating_length("block:3B-end", self.plan), 105.2)
         self.assertEqual(BL.plan_cm(self.plan)["Track Main West"], 231.0 * 2.54)
         self.fails(lambda: BL.plan_length("block:nowhere", self.plan), "no row for block:nowhere")

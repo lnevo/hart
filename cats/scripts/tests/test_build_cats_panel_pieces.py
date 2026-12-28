@@ -268,10 +268,10 @@ class ControlPointPlates(unittest.TestCase):
 
         return ET.parse(ROOT / "cats/panels" / desk).getroot()
 
-    def test_both_desks_carry_the_four_plates_in_the_window(self):
+    def test_both_desks_carry_the_five_plates_in_the_window(self):
         for desk in ("HART_CTC.xml", "HART_ABS.xml"):
             plates = {n.get("NAME"): n for n in self.root(desk).iter("SEC_NAME") if n.get("FONT_NAME") == "FONT_CP"}
-            self.assertEqual(sorted(plates), ["BARN", "BRICK PLANE", "EAST END", "PRINCESS"], desk)
+            self.assertEqual(sorted(plates), ["BARN", "BRICK", "EAST END", "PLANE", "PRINCESS"], desk)
             self.assertEqual({n.get("LOC_NAME") for n in plates.values()}, {"LOWCENT"})
 
     def test_a_plate_with_no_plant_or_no_free_cell_stops(self):

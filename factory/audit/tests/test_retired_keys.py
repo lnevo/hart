@@ -223,7 +223,7 @@ class Register(Scratch):
 
     def test_a_row_deleted_while_the_key_stays_retired_fails(self) -> None:
         self.retire("")
-        self.write("data/things.csv", "thing_id,name\nt:a,A\nt:b,B\nt:z,Z\n")
+        self.write("data/things.csv", "thing_id,name\nt:a,A2\nt:b,B\n")
         problems = R.history_problems(self.root)[0]
         self.assertEqual(len(problems), 1, problems)
         self.assertIn("row for 't:z' was there", problems[0])
@@ -233,12 +233,13 @@ class Register(Scratch):
         self.write("data/things.csv", "thing_id,name\nt:z,A\nt:b,B\n")
         self.assertEqual(R.history_problems(self.root)[0], [])
 
-    def test_a_row_of_a_removed_key_never_goes(self) -> None:
-        self.retire("thing,t:z,,2026-12-08,abc,removed\n")
+    def test_a_row_goes_when_the_naming_convention_gives_the_key_again(self) -> None:
+        """The owner's rule of 2026-12-28: also beside the key the old record moved on to, and for a removed key."""
+        self.retire("thing,t:z,t:a,2026-12-08,abc,renamed\nthing,t:y,,2026-12-08,abc,removed\n")
         self.commit_base()
         self.retire("")
-        self.write("data/things.csv", "thing_id,name\nt:a,A\nt:b,B\nt:z,Z\n")
-        self.assertIn("row for 't:z' was there", R.history_problems(self.root)[0][0])
+        self.write("data/things.csv", "thing_id,name\nt:a,A\nt:b,B\nt:y,Y\nt:z,Z\n")
+        self.assertEqual(R.history_problems(self.root)[0], [])
 
     def test_a_new_key_does_not_change(self) -> None:
         self.retire("thing,t:z,t:b,2026-12-08,abc,renamed\n")

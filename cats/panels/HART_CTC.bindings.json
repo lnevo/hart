@@ -912,6 +912,22 @@
     "command": "throw"
    }
   },
+  "23-31": {
+   "discipline": "CTC",
+   "name": "Track 23-31",
+   "occupied": {
+    "DECADDR": "1206",
+    "JMRIPREFIX": "M2S",
+    "USER_NAME": "BS Switch 31",
+    "command": "close"
+   },
+   "station": "23-31",
+   "unoccupied": {
+    "DECADDR": "1206",
+    "JMRIPREFIX": "M2S",
+    "command": "throw"
+   }
+  },
   "231-237": {
    "discipline": "CTC",
    "name": "Track 231-237",
@@ -3374,11 +3390,11 @@
   },
   "2L": {
    "name": "Mast 2L",
-   "template": "double"
+   "template": "single"
   },
   "2R": {
    "name": "Mast 2R",
-   "template": "single"
+   "template": "double"
   },
   "32R": {
    "name": "Mast 32R",
@@ -3416,12 +3432,12 @@
    "name": "Mast 40LB",
    "template": "double"
   },
-  "4RA": {
-   "name": "Mast 4RA",
+  "4LA": {
+   "name": "Mast 4LA",
    "template": "single"
   },
-  "4RB": {
-   "name": "Mast 4RB",
+  "4LB": {
+   "name": "Mast 4LB",
    "template": "single"
   },
   "67": {

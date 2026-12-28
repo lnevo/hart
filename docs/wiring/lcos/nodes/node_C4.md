@@ -15,9 +15,45 @@ this node and remote 8 + B-1 on another.
 
 7 masts, 9 heads: 1 wired, 8 planned. Order: by plant (switch), then mast, top head first.
 
-### Mast 2L, head T
+### Mast 2L, single head
 
-Head 2L Top (`IH:HART:C1:2L_Top`), two-searchlight, faces Track Main West into OS Switch 1 (westbound).
+Head 2L (`IH:HART:C1:2L`), one-searchlight, faces Track Brick-Plane into OS Switch 1 (westbound).
+
+**Screen 1: signal and ports**
+
+| Field | Value | From |
+|---|---|---|
+| LCOS signal | plan: 3 (UID 35, packed IH435) | plan: README.md |
+| Port A (Stop) | plan: 18 (C4-OU3-3) | plan: README.md |
+| Port B (Approach) | plan: 22 (C4-OU3-7) | plan: README.md |
+| Port C (Clear) | plan: 23 (C4-OU3-8) | plan: README.md |
+
+**Screen 2: aligned turnout and OR aspect**
+
+| Field | Value | From |
+|---|---|---|
+| Turnout | Switch 1 (Node: 4 Turnout: 0) | device master |
+| Aligned | Diverged | rule: the leg the head faces from |
+| OR aspect | Stop | rule: Stop except the balloon intermediates |
+
+**Screen 3: blocks that force Stop**
+
+- BS Switch 1 (Node: 4 Block: 2) -> Local 1 (rule: the OS and the block the route leaves into)
+- BS Main West (Node: 2 Block: 1) -> Remote 8 (Node 2) (rule: the OS and the block the route leaves into)
+
+**Aspects this head lights, and Stop**
+
+| Aspect | This head | Port lit | JMRI: route and destination |
+|---|---|---|---|
+| Clear | green | C (Clear) | Switch 1 Diverged, into Track Main West, to Mast 24RA; destination showing a proceed aspect |
+| Approach | yellow | B (Approach) | Switch 1 Diverged, into Track Main West, to Mast 24RA; destination showing Stop |
+| Stop | red | A (Stop) | any watched block occupied, the route not set, or no destination clear |
+
+JMRI destinations (discovered_sml.xml, enabled): Mast 24RA.
+
+### Mast 2R, head T
+
+Head 2R Top (`IH:HART:C1:2R_Top`), two-searchlight, faces Track Main West into OS Switch 1 (eastbound).
 
 **Screen 1: signal and ports**
 
@@ -52,9 +88,9 @@ Head 2L Top (`IH:HART:C1:2L_Top`), two-searchlight, faces Track Main West into O
 JMRI destinations (discovered_sml.xml, enabled): Mast 6R, Bumper W-1, Bumper W-2.
 Beyond the next plant, route not shown here: Bumper W-1, Bumper W-2.
 
-### Mast 2L, head B
+### Mast 2R, head B
 
-Head 2L Bottom (`IH:HART:C1:2L_Bottom`), two-searchlight, faces Track Main West into OS Switch 1 (westbound).
+Head 2R Bottom (`IH:HART:C1:2R_Bottom`), two-searchlight, faces Track Main West into OS Switch 1 (eastbound).
 
 **Screen 1: signal and ports**
 
@@ -89,45 +125,9 @@ Head 2L Bottom (`IH:HART:C1:2L_Bottom`), two-searchlight, faces Track Main West 
 JMRI destinations (discovered_sml.xml, enabled): Mast 6R, Bumper W-1, Bumper W-2.
 Beyond the next plant, route not shown here: Bumper W-1, Bumper W-2.
 
-### Mast 2R, single head
+### Mast 4LA, single head
 
-Head 2R (`IH:HART:C1:2R`), one-searchlight, faces Track Brick-Plane into OS Switch 1 (eastbound).
-
-**Screen 1: signal and ports**
-
-| Field | Value | From |
-|---|---|---|
-| LCOS signal | plan: 3 (UID 35, packed IH435) | plan: README.md |
-| Port A (Stop) | plan: 18 (C4-OU3-3) | plan: README.md |
-| Port B (Approach) | plan: 22 (C4-OU3-7) | plan: README.md |
-| Port C (Clear) | plan: 23 (C4-OU3-8) | plan: README.md |
-
-**Screen 2: aligned turnout and OR aspect**
-
-| Field | Value | From |
-|---|---|---|
-| Turnout | Switch 1 (Node: 4 Turnout: 0) | device master |
-| Aligned | Diverged | rule: the leg the head faces from |
-| OR aspect | Stop | rule: Stop except the balloon intermediates |
-
-**Screen 3: blocks that force Stop**
-
-- BS Switch 1 (Node: 4 Block: 2) -> Local 1 (rule: the OS and the block the route leaves into)
-- BS Main West (Node: 2 Block: 1) -> Remote 8 (Node 2) (rule: the OS and the block the route leaves into)
-
-**Aspects this head lights, and Stop**
-
-| Aspect | This head | Port lit | JMRI: route and destination |
-|---|---|---|---|
-| Clear | green | C (Clear) | Switch 1 Diverged, into Track Main West, to Mast 24RA; destination showing a proceed aspect |
-| Approach | yellow | B (Approach) | Switch 1 Diverged, into Track Main West, to Mast 24RA; destination showing Stop |
-| Stop | red | A (Stop) | any watched block occupied, the route not set, or no destination clear |
-
-JMRI destinations (discovered_sml.xml, enabled): Mast 24RA.
-
-### Mast 4RA, single head
-
-Head 4RA (`IH:HART:C1:4RA`), one-low, faces Track W-1 into OS Switch 3 (eastbound).
+Head 4LA (`IH:HART:C1:4LA`), one-low, faces Track W-1 into OS Switch 3 (westbound).
 
 **Screen 1: signal and ports**
 
@@ -162,9 +162,9 @@ Head 4RA (`IH:HART:C1:4RA`), one-low, faces Track W-1 into OS Switch 3 (eastboun
 JMRI destinations (discovered_sml.xml, enabled): Mast 24RA.
 Beyond the next plant, route not shown here: Mast 24RA.
 
-### Mast 4RB, single head
+### Mast 4LB, single head
 
-Head 4RB (`IH:HART:C1:4RB`), one-low, faces Track W-2 into OS Switch 3 (eastbound).
+Head 4LB (`IH:HART:C1:4LB`), one-low, faces Track W-2 into OS Switch 3 (westbound).
 
 **Screen 1: signal and ports**
 
@@ -229,11 +229,11 @@ Head 6LA (`IH:HART:C1:6LA`), one-searchlight, faces Track Scale into OS Switch 5
 
 | Aspect | This head | Port lit | JMRI: route and destination |
 |---|---|---|---|
-| Clear | green | C (Clear) | Switch 5 Diverged, into Track Brick-Plane, to Mast 2R; destination showing a proceed aspect |
-| Approach | yellow | B (Approach) | Switch 5 Diverged, into Track Brick-Plane, to Mast 2R; destination showing Stop |
+| Clear | green | C (Clear) | Switch 5 Diverged, into Track Brick-Plane, to Mast 2L; destination showing a proceed aspect |
+| Approach | yellow | B (Approach) | Switch 5 Diverged, into Track Brick-Plane, to Mast 2L; destination showing Stop |
 | Stop | red | A (Stop) | any watched block occupied, the route not set, or no destination clear |
 
-JMRI destinations (discovered_sml.xml, enabled): Mast 2R.
+JMRI destinations (discovered_sml.xml, enabled): Mast 2L.
 
 ### Mast 6LB, single head
 
@@ -265,11 +265,11 @@ Head 6LB (`IH432`), one-searchlight, faces Track East Ext into OS Switch 5 (west
 
 | Aspect | This head | Port lit | JMRI: route and destination |
 |---|---|---|---|
-| Clear | green | C (Clear) | Switch 5 Main, into Track Brick-Plane, to Mast 2R; destination showing a proceed aspect |
-| Approach | yellow | B (Approach) | Switch 5 Main, into Track Brick-Plane, to Mast 2R; destination showing Stop |
+| Clear | green | C (Clear) | Switch 5 Main, into Track Brick-Plane, to Mast 2L; destination showing a proceed aspect |
+| Approach | yellow | B (Approach) | Switch 5 Main, into Track Brick-Plane, to Mast 2L; destination showing Stop |
 | Stop | red | A (Stop) | any watched block occupied, the route not set, or no destination clear |
 
-JMRI destinations (discovered_sml.xml, enabled): Mast 2R.
+JMRI destinations (discovered_sml.xml, enabled): Mast 2L.
 
 ### Mast 6R, head T
 

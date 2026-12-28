@@ -81,7 +81,7 @@ class NativeSmlQaTest(unittest.TestCase):
 
     def test_live_masts_are_staging_visible_masts(self) -> None:
         self.assertIn("Mast 67", self.qa.LIVE_MASTS)
-        self.assertNotIn("Mast 4LA", self.qa.LIVE_MASTS)  # hidden virtual mast
+        self.assertNotIn("Bumper W-1", self.qa.LIVE_MASTS)  # hidden virtual mast
         self.assertNotIn("Mast 108LA", self.qa.LIVE_MASTS)  # main level
 
     def test_unreadable_head_mast_fails_loudly(self) -> None:

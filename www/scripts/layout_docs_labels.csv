@@ -7,10 +7,10 @@ block:21B-25B,Yard track
 block:11B-end,Engine storage
 block:9B-end,Engine storage
 block:9C-end,Engine storage
-block:1A-23A,"Main line, west"
+block:1A-23A#1+1A-23A#2,"Main line, west"
 block:23B-35B,Double track
 block:33A-35A,Double track
-block:1C-5A#1+1C-5A#2,Main line at the west end
+block:1C-5A,Main line at the west end
 block:5B-7A,Main line beside the passing siding
 block:7B-33C,"Main line, east"
 block:37C-39C#2,Return loop

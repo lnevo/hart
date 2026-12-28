@@ -1,9 +1,9 @@
 level,id,plan_in,note
 1,block:3B-end,105.2,
 1,block:3C-end,105.4,
-1,block:1C-5A#1+1C-5A#2,71.6,
+1,block:1C-5A,71.6,
 1,block:33A-35A,107.9,
-1,block:1A-23A,231.0,
+1,block:1A-23A#1+1A-23A#2,231.0,
 1,block:23B-35B,169.2,
 1,block:7B-33C,309.7,
 1,block:5B-7A,154.6,

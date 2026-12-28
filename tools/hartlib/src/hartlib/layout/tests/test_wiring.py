@@ -368,7 +368,7 @@ class Spans(unittest.TestCase):
     def test_a_fifth_board_is_read_and_parsed(self):
         """OU5 and up (the device map adds boards where a zone needs them): a row's board, another board's pin, and a
         head's wiring text with fewer than three pins."""
-        (w,) = W.read(self.read('1,head,mast:1:A:west:top,,,,,,node:peninsula-staging-a,0,OU5,"7,8,OU6-1",wired,\n'))
+        (w,) = W.read(self.read('1,head,mast:1:A:east:top,,,,,,node:peninsula-staging-a,0,OU5,"7,8,OU6-1",wired,\n'))
         self.assertEqual(w.pins, [("OU5", 7), ("OU5", 8), ("OU6", 1)])
         self.assertEqual(W.head_text("Node: 52 Signal: 3 | OU: 5 Ports: 1,2"), W.HeadText(52, 3, ("OU5-1", "OU5-2")))
         self.assertEqual(W.head_text("Node: 52 Signal: 4 | OU: 5 Ports: 8 | OU: 6 Ports: 1").pins, ("OU5-8", "OU6-1"))
@@ -381,11 +381,11 @@ class Spans(unittest.TestCase):
             ('"4,5"', [("OU2", 4), ("OU2", 5)]),
             ('"6,7,8"', [("OU2", 6), ("OU2", 7), ("OU2", 8)]),
         ):
-            (w,) = W.read(self.read(f"1,head,mast:1:A:west:top,,,,,,node:peninsula-staging-a,0,OU2,{ports},wired,\n"))
+            (w,) = W.read(self.read(f"1,head,mast:1:A:east:top,,,,,,node:peninsula-staging-a,0,OU2,{ports},wired,\n"))
             self.assertEqual(w.pins, pins)
         for ports in ('""', '"1,2,3,4"'):
             with self.assertRaisesRegex(FactsError, "a head takes 1 to 3 port"):
-                W.read(self.read(f"1,head,mast:1:A:west:top,,,,,,node:peninsula-staging-a,0,OU2,{ports},wired,\n"))
+                W.read(self.read(f"1,head,mast:1:A:east:top,,,,,,node:peninsula-staging-a,0,OU2,{ports},wired,\n"))
         with self.assertRaisesRegex(FactsError, "a turnout takes 2 port"):
             W.read(self.read('1,turnout,switch:1,,,,,,node:peninsula-staging-a,0,OU1,"1",wired,\n'))
 
@@ -393,28 +393,28 @@ class Spans(unittest.TestCase):
         for text, msg in (
             ('1,turnout,switch:1,,,,,,node:peninsula-staging-a,0,OU1,"1,OU2-2",wired,', "only a head's pins may span"),
             (
-                '1,head,mast:1:A:west:top,,,,,,node:peninsula-staging-a,0,OU2,"OU3-1,2,3",wired,',
+                '1,head,mast:1:A:east:top,,,,,,node:peninsula-staging-a,0,OU2,"OU3-1,2,3",wired,',
                 "the first pin OU3-1 is on the row's board",
             ),
             (
-                '1,head,mast:1:A:west:top,,,,,,node:peninsula-staging-a,0,OU2,"1,OU2-2,3",wired,',
+                '1,head,mast:1:A:east:top,,,,,,node:peninsula-staging-a,0,OU2,"1,OU2-2,3",wired,',
                 "given as a pin alone, not OU2-<pin>",
             ),
             (
-                '1,head,mast:1:A:west:top,,,,,,node:peninsula-staging-a,0,OU2,"7,OU3-8,6",wired,',
+                '1,head,mast:1:A:east:top,,,,,,node:peninsula-staging-a,0,OU2,"7,OU3-8,6",wired,',
                 "on OU2 come first, then those on",
             ),
             (
-                '1,head,mast:1:A:west:top,,,,,,node:peninsula-staging-a,0,OU2,"7,OU0-8,OU0-7",wired,',
+                '1,head,mast:1:A:east:top,,,,,,node:peninsula-staging-a,0,OU2,"7,OU0-8,OU0-7",wired,',
                 "port 'OU0-8' is a pin 1 to 8",
             ),
             (
-                '1,head,mast:1:A:west:top,,,,,,node:peninsula-staging-a,0,OU1,"1,OU2-1,OU3-1",wired,',
+                '1,head,mast:1:A:east:top,,,,,,node:peninsula-staging-a,0,OU1,"1,OU2-1,OU3-1",wired,',
                 "at most two boards",
             ),
-            ('1,head,mast:1:A:west:top,,,,,,node:peninsula-staging-a,0,OU2,"1,1,2",wired,', "a pin is given twice"),
+            ('1,head,mast:1:A:east:top,,,,,,node:peninsula-staging-a,0,OU2,"1,1,2",wired,', "a pin is given twice"),
             (
-                '1,head,mast:1:A:west:top,,,,,,node:peninsula-staging-a,0,OU2,"6,7,8",wired,\n1,head,mast:1:A:west:bottom,,,,,,node:peninsula-staging-a,1,OU3,"8,OU2-8,OU2-7",wired,',
+                '1,head,mast:1:A:east:top,,,,,,node:peninsula-staging-a,0,OU2,"6,7,8",wired,\n1,head,mast:1:A:east:bottom,,,,,,node:peninsula-staging-a,1,OU3,"8,OU2-8,OU2-7",wired,',
                 "node 4 OU2-8 is line 2's, OU2-7 is line 2's",
             ),
         ):

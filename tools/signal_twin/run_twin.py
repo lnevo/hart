@@ -15,7 +15,7 @@ settings folder and profile (``check_launch``). The JSON server listens on ``--p
 127.0.0.1 only. It never publishes to MQTT, commands a turnout, Stores, or uses a host. JMRI is stopped through its
 own process group (the launcher and its java child), never by name.
 
-    python3 tools/signal_twin/run_twin.py --scratch <empty folder> [--mast "Mast 4RA"] [--block "OS Switch 3"]
+    python3 tools/signal_twin/run_twin.py --scratch <empty folder> [--mast "Mast 4LA"] [--block "OS Switch 3"]
 
 Prints the timings and aspects and writes them to ``<scratch>/result.json``.
 """
@@ -646,7 +646,7 @@ def main(argv: list[str] | None = None) -> int:
         default="gui",
         help="gui: the PanelPro app (loads the Layout Editor panels); faceless: JmriFaceless",
     )
-    parser.add_argument("--mast", default="Mast 4RA")
+    parser.add_argument("--mast", default="Mast 4LA")
     parser.add_argument("--block", default="OS Switch 3", help="layout block whose sensor is occupied")
     parser.add_argument("--timeout", type=float, default=240.0, help="seconds to wait for JMRI to be ready")
     parser.add_argument("--settle", type=float, default=10.0, help="seconds to wait for a mast to change")

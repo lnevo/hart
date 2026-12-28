@@ -47,7 +47,7 @@ def mast(facing: str, heads: str = "IH1=Head X") -> dict[str, str]:
 
 class RouteRule(unittest.TestCase):
     def test_run_ends_of_a_track_and_a_crossover_half(self):
-        self.assertEqual(NS.run_ends("block:1C-5A#1+1C-5A#2"), {"1C", "5A"})
+        self.assertEqual(NS.run_ends("block:1C-5A"), {"1C", "5A"})
         self.assertEqual(NS.run_ends("os:35:A-39A"), {"A", "39A"})
         self.assertEqual(NS.run_ends("os:5"), set())
 
@@ -228,20 +228,20 @@ class Pages(unittest.TestCase):
         ):
             self.assertIn(line, section)
 
-    def test_2l_t_and_40la_t_light_all_three_lamps(self):
-        two = self.section("node_C4.md", "Mast 2L, head T")
+    def test_2r_t_and_40la_t_light_all_three_lamps(self):
+        two = self.section("node_C4.md", "Mast 2R, head T")
         self.assertIn("| Port C (Clear) | plan: 14 (C4-OU2-7) | plan: README.md |", two)
         self.assertIn("| Clear | green | C (Clear) |", two)
         three = self.section("node_C11.md", "Mast 40LA, head T")
         self.assertIn("| Clear | green | C (Clear) |", three)
 
     def test_unwired_head_shows_its_plan(self):
-        section = self.section("node_C4.md", "Mast 2L, head T")
+        section = self.section("node_C4.md", "Mast 2R, head T")
         self.assertIn("| LCOS signal | plan: 2 (UID 34, packed IH434) | plan: README.md |", section)
         self.assertIn("| Port A (Stop) | plan: 16 (C4-OU3-1) | plan: README.md |", section)
 
     def test_readme_heads_match_masts_csv(self):
-        """Every head masts.csv gives a staging mast has a signal on its page (C4's board plan placed Masts 2R and
+        """Every head masts.csv gives a staging mast has a signal on its page (C4's board plan placed Masts 2L and
         6R, docs/wiring/README.md)."""
         unplaced = set()
         for page, text in self.pages.items():
@@ -253,7 +253,7 @@ class Pages(unittest.TestCase):
         self.assertNotIn("Heads with no node yet", self.pages["index.md"])
 
     def test_aspect_rows_only_what_the_head_lights_and_stop(self):
-        bottom = self.section("node_C4.md", "Mast 2L, head B")
+        bottom = self.section("node_C4.md", "Mast 2R, head B")
         table = bottom.split("**Aspects", 1)[1].splitlines()
         rows = [line.split(" | ", 1)[0] for line in table if line.startswith("| ")]
         self.assertEqual(rows[1:], ["| Diverging Clear", "| Diverging Approach", "| Stop"])
@@ -264,7 +264,7 @@ class Pages(unittest.TestCase):
         for page, text in self.pages.items():
             self.assertNotIn(", into -;", text, page)
         self.assertIn(
-            "Switch 5 Main, into Track Brick-Plane, to Mast 2R;", self.section("node_C4.md", "Mast 6LB, single head")
+            "Switch 5 Main, into Track Brick-Plane, to Mast 2L;", self.section("node_C4.md", "Mast 6LB, single head")
         )
         self.assertIn("BS Brick-Plane", self.section("node_C4.md", "Mast 6LA, single head"))
 
