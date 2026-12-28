@@ -259,7 +259,10 @@ class Cli(unittest.TestCase):
         self.assertEqual(0, run.returncode, run.stderr)
         self.assertIn("crew-json", run.stdout.splitlines())
         self.assertIn("unit-hart-ops", run.stdout.splitlines())
-        self.assertEqual(0, self.run_cli("www/data/crew.json\0", "-z", "--ci").returncode)
+        run = self.run_cli("www/data/crew.json\0", "-z", "--ci")
+        self.assertEqual(0, run.returncode, run.stderr)
+        self.assertIn("crew-json", run.stdout.splitlines())
+        self.assertNotIn("unit-cats", run.stdout.splitlines())
 
     def names(self, text: str) -> list[str]:
         out = io.StringIO()
@@ -292,6 +295,9 @@ class Cli(unittest.TestCase):
                     redirect_stderr(io.StringIO()),
                 ):
                     self.assertEqual(2, sc.main(["-z", "--name-status", "--ci"]))
+        self.assertEqual(
+            2, self.run_cli("M\0", "-z", "--name-status", "--ci").returncode, "the process's own exit code"
+        )
 
     def test_a_bad_call_is_exit_2(self) -> None:
         self.assertEqual(2, self.run_cli("", "--bad").returncode)
