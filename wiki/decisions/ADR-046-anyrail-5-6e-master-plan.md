@@ -13,7 +13,7 @@
 
 ## Context
 
-ADR-026 makes plan 5.3c the source of the schematic, the Layout Editor panels and the CATS desks. Plan 5.6E draws the same track on the lower level (all 23 switches within 0.04 cm, and all 349 track ends). Its low and high lines are new, with 22 live turnouts numbered 01 to 24. Numbers 17 and 23 are unused, and 15 is a three-way. Two loose hidden "Legacy" pieces are left out by layer. The frozen 5.6I has the same track as 5.6E.
+ADR-026 makes plan 5.3c the source of the schematic, the Layout Editor panels and the CATS desks. Plan 5.6E draws the same track on the lower level (all 23 switches within 0.04 cm, and all 349 track ends). Its low and high lines are new, with 22 live turnouts numbered 01 to 24. Numbers 17 and 23 are unused, and 15 is a three-way. Two loose hidden "Legacy" pieces are left out by layer. The frozen 5.6I has the same track as 5.6E. The Legacy pieces were removed from the 5.6I file on 2026-12-28, so it needs no `loose` declaration and no `--leave-out`.
 
 The build still has a path of its own for staging, with checks that compare its output to a locked reference. ADR-030 and ADR-033 already say no level is special.
 
