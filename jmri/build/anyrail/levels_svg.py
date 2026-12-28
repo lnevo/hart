@@ -7,7 +7,7 @@ Reads the plan with the schematic-maps plugin's plan reader (`schematic anyplan`
 the pinned submodule) and writes staging.svg, main.svg, upper.svg and levels_meta.json into OUT_DIR
 (`jmri/build/anyrail/levels/`, committed, so the track plan page builds without the plan). `--check` writes nothing and
 stops when the committed files differ from what the plan gives, and prints SKIPPED, passing, when the default plan
-is not on this machine (never in CI). PLAN.any is plan_source.MAIN_PLAN unless given. The plan is the owner's, private, and never committed;
+is not on this machine (never in CI). PLAN.any is plan_source.PLAN unless given. The plan is the owner's, private, and never committed;
 only the railroad's track is read (plan_source.railroad_parts), so no scenery or building (third-party copyright) reaches a drawing.
 
 Coordinates are plan centimetres, y down, so the three drawings line up. What a drawing holds:
@@ -78,7 +78,7 @@ CLEAR_CM = 1.0  # another helix track this much higher where they cross is over 
 HELIX_CUT_CM = -5.0  # the height that parts staging's graph from the main and upper graph (anyplan --cut -5)
 SNAP_CM = 0.5  # a flat part this close to a level's height is on that level
 CM_PER_IN = 2.54
-DEFAULT_PLAN = plan_source.MAIN_PLAN  # the page draws every level from one plan
+DEFAULT_PLAN = plan_source.PLAN  # the page draws every level from one plan
 OVERRIDES: dict[Level, str] = {
     "staging": "staging",
     "main": "main_upper",
