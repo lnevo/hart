@@ -8,6 +8,7 @@ import datetime
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -304,6 +305,12 @@ class OneFileADay(LogCase):
 
 
 class TestsKeepTheRealLog(unittest.TestCase):
+    def test_no_test_file_sets_the_environment_as_it_is_imported(self) -> None:
+        """A folder run imports every file first, so such a line would undo guards_case's log for the others."""
+        for path in sorted(Path(__file__).parent.glob("test*.py")):
+            with self.subTest(path.name):
+                self.assertEqual(re.findall(r"(?m)^(?:os\.)?environ\b.*", path.read_text(encoding="utf-8")), [])
+
     def test_every_guard_test_module_points_the_log_at_a_temporary_file(self) -> None:
         tests = Path(__file__).parent
         real = os.path.dirname(os.path.realpath(os.path.expanduser(BLOCK_LOG.DEFAULT_LOG)))
