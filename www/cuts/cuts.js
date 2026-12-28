@@ -25,12 +25,12 @@ const actions={
  F1:'Rip W1 at 23⅞″. Cut N1 to 23⅜″ deep and round its wall corner with a 10″ radius. Save the offcut for F.',
  F2:'Crosscut W3 at 23⅞″ first. Split the rest into two strips for N2 and W2. Fit N2 to the front edge of the deck.',
  A:'Leave the 13⅞″ × 4½″ tongue on N2. Check the gap behind the plywood before you mark it.',
- B:'Check the rip first. W2, W3 and a ⅛″ kerf use all 48″. Stop J and K at the dots.',
+ B:'Check the rip first. W2, W3 and a ⅛″ kerf use all 48″. Cut J and K in the W2 plywood. Stop at the dots.',
  C:'Cut W1 from the clear corner of the remnant. B1 is already installed. Its dashed shape is approximate.',
  D:'Mark both 23″ arcs first. Lay B2 back up and B3 face up. Leave an extra ½″ on the B2 tab until it fits B1.',
  E:'Mark L2 before cutting H1. Set the trammel pin 56.696″ right and 36.475″ down from the sheet’s top left. Swing a 31″ arc.',
  F:'Start B at the top and C3 at the right. Stop at the dots and leave both ends attached.',
- G:'Keep the 52.4″ × 1½″ recess for the scenic divider. Cut A all the way through and keep both pieces.',
+ G:'Mark the pivots before trimming Sheet G. Keep the 52.4″ × 1½″ divider recess. Cut A through and keep both pieces.',
  H:'Leave L7 attached to H2. Cut DN through L5N and keep both pieces. Fit the wharf before opening the cap.',
  I:'Cut L5S and T2 as one blank. Cut their shared curve last, keeping the blade on the L5S side. Cut C through L4 and save both pieces.'
 };
@@ -169,7 +169,7 @@ function partPage(id){
  <section class="instructions"><h2>${isB1?'Fit to B1':'Marking notes'}</h2><ol>${j.steps.map(x=>'<li>'+x+'</li>').join('')}</ol></section>${!isB1?offsetPanel(n):''}`;
 }
 function render(){
- drag=null;moved=false;
+ curveIndex=0;drag=null;moved=false;
  document.body.classList.remove('wide','drawer');zoom=1;reading=false;selected=getRoute();q='';
  mode=selected==='foam'?'foam':selected==='layout'?'map':letter.includes(selected)?'sheets':'parts';
  if(!isFoam(selected)&&mode==='sheets'){focusSheet=selected;focusPart=blanks(selected)[0]}
@@ -238,28 +238,86 @@ function shape(n,onSheet,unit=1){
  }
  return linkShape(n,art,onSheet)
 }
-function guide(n,board,U){
- let p=part(n);
- if(!p.arc)return '';
- let [m,a,b,r]=p.arc,[x,y]=m,label='R'+r+'″',t='',k='#136856';
- for(const v of [a,b])t+=ln(...m,...v,k,.18*U,'.75 .48')+dot(...v,.32*U,green,'white',.1*U);
- const d=U*.92;
- t+=ln(x-d,y,x+d,y,k,.19*U)+ln(x,y-d,x,y+d,k,.19*U)+dot(x,y,.39*U,'#fff',k,.18*U);
- const locations={B2:[24,6.4],B3:[72,39.5],W1:[29,13],W3:[24.5,44],L2:[78.5,32.1]};
- let [xx,yy]=locations[n];
- if(!board){
-  if(n==='W1'){xx=29;yy=12.3}
-  if(n==='L2'){xx=71;yy=33}
- }
- t+=text(xx,yy,label,2.08*U,700,k,'middle','class="contrast"');
- if(board&&n==='L2')t+=text(x-1.5,y+2,'Pivot',1.72,700,k,'end');
- if(!board&&['B2','B3','L2'].includes(n)){
-  let str=n==='L2'?'Pin on E': 'Pivot';
-  let x1=x+(n==='B3'?-1.6:1.6)*U,y1=y+(n==='B3'?-1.5:1.95)*U;
-  t+=text(x1,y1,str,1.85*U,700,k,n==='B3'?'end':'start','class="contrast"')
- }
- return '<g pointer-events="none">'+t+'</g>'
+// Every mark is stored in sheet coordinates, including pins beyond the board.
+// A part uses the same drawing and shifts only the tape readings to its own origin.
+let curveIndex=0;
+function curvesFor(id){
+ if(trackMode)return [];
+ if(id==='Lift')return data.pivots.B2.slice(1).map(mark=>({...mark,n:'B2'}));
+ const set=letter.includes(id)?inSheet(id):[real(id)];
+ if(id==='E'||id==='B')set.reverse();
+ return set.flatMap(n=>{
+  if(n==='FF'&&set.includes('FN1'))return [];
+  return (data.pivots[n]||[]).map(mark=>({...mark,n}))
+ });
 }
+function curveArt(mark,u,box){
+ const {pin:[x,y],start:a,end:b,radius:r,second,kind}=mark;
+ const k='#075776',size=.19*u,d=1.35*u;
+ const pin=([x,y])=>dot(x,y,d*.68,'white',k,size)+ln(x-d,y,x+d,y,k,size)+ln(x,y-d,x,y+d,k,size);
+ const ray=(p,q)=>ln(...p,...q,k,.18*u,.7*u+' '+.46*u);
+ const first=mark.pin;
+ let art=pin(first);
+ if(second){
+  // Show the pencil at the start of the ellipse, with one string end on each pin.
+  art+=pin(second)+ray(first,a)+ray(second,a);
+ }else{
+  art+=ray(first,a)+ray(first,b);
+  const sweep=(a[0]-x)*(b[1]-y)-(a[1]-y)*(b[0]-x)>0?1:0;
+  art+='<path d="M'+a+' A'+r+' '+r+' 0 0 '+sweep+' '+b+'" fill="none" stroke="'+k+'" stroke-width="'+(.42*u)+'" opacity=".85"/>';
+ }
+ for(const pt of [a,b])art+=dot(...pt,.46*u,k,'white',.14*u);
+ const side=x>box[0]+box[2]/2?-1:1;
+ const dy=mark.n==='S2'&&y>44?-3*u:mark.n==='S4'&&y<1?3.8*u:
+  mark.n==='H1'||mark.n==='H2'||mark.n==='L5N'||mark.n==='L5S'?-2.3*u:0;
+ const label=second?'Cord '+inch(r):(kind==='guide'?'≈ R':'R')+inch(r);
+ art+=text(x+side*1.85*u,y+dy,label,2.04*u,700,k,side<0?'end':'start','class="contrast"');
+ return '<g pointer-events="none" class="trammel-mark">'+art+'</g>'
+}
+function pinBounds(box,mark,u){
+ const [left,top,w,h]=box,margin=4.2*u;
+ const pins=mark.second?[mark.pin,mark.second]:[mark.pin];
+ let x=left,y=top,r=x+w,b=y+h;
+ for(const [px,py] of pins){
+  x=Math.min(x,px-margin); y=Math.min(y,py-margin);
+  r=Math.max(r,px+margin); b=Math.max(b,py+margin);
+ }
+ return [x,y,r-x,b-y];
+}
+function markValues(id,mark){
+ const board=letter.includes(id),p=board?{x:0,y:0,w:96,h:48}:part(id);
+ const from=board?'Sheet '+id:title(real(id));
+ const coordinate=(v,axis)=>inch(Math.abs(v))+' '+(axis?(v<0?'above':'down'):(v<0?'left':'right'));
+ const location=([x,y])=>coordinate(x-p.x,0)+' · '+coordinate(y-p.y,1);
+ const off=([x,y])=>x<p.x||x>p.x+p.w||y<p.y||y>p.y+p.h;
+ const {second,pin,radius,start,end,note,kind}=mark;
+ const setup=second?'Cord via pencil':kind==='guide'?'Approx. radius':'Radius';
+ const fields=[[setup,inch(radius)],[second?'Pin 1':'Pivot',location(pin)]];
+ if(second)fields.push(['Pin 2',location(second)]);
+ fields.push(['Start',location(start)],['Finish',location(end)]);
+ const tip=(off(pin)||second&&off(second))&&!(mark.n==='L2'||mark.name==='Left shoulder'||mark.name==='Cut A · S4 end')?
+  ' Use the uncut sheet or a flush extension for the pin.':'';
+ const fit=kind==='guide'?' Check the sweep against the pattern.':'';
+ return '<dl class="curve-values">'+fields.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+value+'</dd></div>').join('')+
+  '</dl><p>From the top left of <b>'+from+'</b> as drawn.'+tip+(note?' '+note:'')+fit+'</p>'
+}
+function curvePanel(id){
+ const rows=curvesFor(id);
+ if(!rows.length)return '';
+ return '<section class="curves"><div class="curve-top"><label for="curve-select">'+icon('pin',18)+' Radii &amp; pivots</label>'+
+  '<select id="curve-select">'+rows.map(({name,n},i)=>'<option value="'+i+'">'+(i+1)+' / '+rows.length+' · '+(n==='L5S'?'L5S':title(n))+' · '+name+'</option>').join('')+
+  '<option value="-1">Hide pivot marks</option></select>'+oneFile('Pivots','All pivots PDF')+'</div>'+
+  '<div id="curve-readings" aria-live="polite">'+markValues(id,rows[0])+'</div></section>'
+}
+document.addEventListener('change',event=>{
+ if(event.target.id!=='curve-select')return;
+ curveIndex=+event.target.value;
+ const mark=curvesFor(selected)[curveIndex];
+ clearpoint();
+ $('#space').innerHTML=renderSVG(selected);
+ $('#curve-readings').innerHTML=mark?markValues(selected,mark):'';
+ zoomTo(1);
+});
 const cutTags={J:[33,21.6],K:[24,13.45],B:[80,24.8],C3:[85,42.65],A:[50,15],DN:[75.8,8.1],C:[12,25.1],Lift:[43.8,34.35],T2:[76,24.3]};
 function sawPath(q,stop,u,reference=false){
  const dash=reference?`stroke-dasharray="${.66*u} ${.45*u}"`:'';
@@ -318,7 +376,7 @@ function details(n,u){
  if(n==='S4')z+=at(61.61,33.18,'61.61″',true);
  if(n==='L5N')z+=at(66.125,10.381,'10.381″')+at(87.428,41.875,'21.303″',true);
  if(n==='L5S')z+=span(87.45265,89.95344,10.7,'2½″')+label(55,37.5,'B2 lift joint')+ln(61.8,37.5,64.95,37.5,ink,.11)+label(83,42,'L5S · +4¼″');
- if(n==='FN1')z+=point(10,34)+ln(10,34,10,24,green,.15,'.5 .4')+ln(10,34,0,34,green,.15,'.5 .4')+label(18,34,'10″ radius');
+
  if(n==='FN2')z+=point(51.265,23.375)+label(43,20,'27.265″ to bend');
  if(n==='Cap')z+=label(71.5,41.5,'Keep solid');
  return z
@@ -341,8 +399,15 @@ function renderSVG(id){
   b+=trackArt(set,u);
   if(board||single)b+=`<g id="ruler-origin" pointer-events="none">${dot(0,0,.44*u,green,'white',.12*u)}</g>`;
  }else{
-  b+=set.map(id=>guide(id,board,u)+saws(id,board,u)).join('');
+  b+=set.map(id=>saws(id,board,u)).join('');
   if(single)b+=details(n,u);
+  const curve=curvesFor(id)[curveIndex];
+  if(curve){
+   const reach=pinBounds(V,curve,u);
+   const scale=Math.max(u,reach[2]/104,reach[3]/72);
+   V=pinBounds(V,curve,scale);
+   b+=curveArt(curve,scale,V);
+  }
  }
  if(!trackMode)for(const k of set){
   const feature=extra(k);
@@ -369,9 +434,9 @@ function rulerControl(){
  </div>`
 }
 function view(id){
- const s=letter.includes(id),n=real(id),items=s?inSheet(id):[n],has=items.some(k=>part(k).cuts.length),arc=items.some(k=>part(k).arc),dots=items.some(k=>part(k).cuts.some(c=>c.stop));
+ const s=letter.includes(id),n=real(id),items=s?inSheet(id):[n],has=items.some(k=>part(k).cuts.length),arc=!!curvesFor(id)[curveIndex],dots=items.some(k=>part(k).cuts.some(c=>c.stop));
  return `<div class="visual ${s?'board':'single'}"><div id="pan"><div id="space">${renderSVG(id)}</div></div>${trackMode&&items.some(k=>paths[k]?.length)?rulerControl():''}<div class="bar"><div class="legend">${trackMode?trackLegend(items):`<span><i></i>${n==='B1'?'Reference':'Part edge'}</span>${arc?'<span><i class="dash"></i>Radius guide</span>':''}${has?'<span><i class="saw '+(dots?'stop':'')+'"></i>'+(dots?'Cut to dot':'Through cut')+'</span>':''}`}</div>
- <div class="vtools">${!trackMode&&n!=='B1'?btn('read','<span>Measure</span>','ruler','measure','aria-label="Measure on drawing" aria-pressed="false"'):''}${icbtn('minus','Zoom out','minus','disabled')}<button data-do="reset" id="pct" aria-label="Reset zoom">100%</button>${icbtn('plus','Zoom in','plus')}${icbtn('wide','Expand drawing','expand')}</div></div><div id="readout" role="status" hidden></div></div>`
+ <div class="vtools">${!trackMode&&n!=='B1'?btn('read','<span>Measure</span>','ruler','measure','aria-label="Measure on drawing" aria-pressed="false"'):''}${icbtn('minus','Zoom out','minus','disabled')}<button data-do="reset" id="pct" aria-label="Reset zoom">100%</button>${icbtn('plus','Zoom in','plus')}${icbtn('wide','Expand drawing','expand')}</div></div><div id="readout" role="status" hidden></div>${curvePanel(id)}</div>`
 }
 
 // Intersect the perimeter and the saw lines at each requested station.
@@ -871,7 +936,7 @@ function layoutMap(base){
 }
 function layout(){return head('Neville Island <i></i> North up','Main-level layout',null)+'<div class="mapgrid">'+layoutMap(true)+layoutMap(false)+'</div><div class="links">'+oneFile('Plywood-Cuts','Complete cut plan')+oneFile('Full-Size-Cuts','All full-size sheets')+'</div>'}
 
-// Keep the 43 PDF assets out of the initial page request. Each pack is a
+// Keep the PDF assets out of the initial page request. Each pack is a
 // local script so the folder also works when opened directly from disk.
 const pending = new Map();
 
@@ -957,14 +1022,14 @@ function saveAs(blob,filename){
  const url=URL.createObjectURL(blob),el=document.createElement('a');el.href=url;el.download=filename;document.body.appendChild(el);el.click();el.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
 }
 function downloads(){
- let items=[['Plywood-Cuts','Complete cut plan','Overview and sheets A–I · 10 pages'],['Full-Size-Cuts','All full-size patterns','One drawing per sheet · 9 pages']];
+ let items=[['Pivots','Radii and pivot points','Plywood and foam · printable marking guides'],['Plywood-Cuts','Complete cut plan','Overview and sheets A–I · 10 pages'],['Full-Size-Cuts','All full-size patterns','One drawing per sheet · 9 pages']];
  if(mode==='sheets'&&!isFoam(selected))items.unshift(['sheet-'+selected,'Sheet '+selected,'Letter · dimensions and cutting notes'],['pattern-'+selected,'Sheet '+selected+' at full size','Pattern at 1:1']);
  if(mode==='parts'&&!isFoam(selected)&&selected!=='B1'){
   const n=real(selected);items.unshift(['part-'+n,title(n)+' at full size','Individual blank · 1:1 pattern']);
   if(sources['detail-'+n])items.unshift(['detail-'+n,n+' dimension sheet','Detailed marking guide · letter']);
  }
  $('#files').innerHTML=`<div class="rowtitle"><h2 id="fileTitle">Downloads</h2>${icbtn('dismiss','Close','x')}</div>
- <p>PDFs show plywood cuts. Use Print for the current view. Check both scale bars on full-size patterns at 100%.</p>
+ <p>The pivot guide covers plywood and foam. Use Print for the current view. Check both scale bars on full-size patterns at 100%.</p>
  ${items.map(([k,h,s])=>`<button data-pdf="${k}" class="dl">${icon('file',22)}<span>${h}<small>${s}</small></span>${icon('download')}</button>`).join('')}
  <button class="dl" data-do="offline">${icon('save',22)}<span>Offline cut book<small>All sheets, parts and PDFs · HTML</small></span>${icon('download')}</button><p>Cut status is saved in this browser. The offline copy starts with the ¾″ sheets marked cut.</p><div id="download-status" role="status" class="download-status"></div>`;
  $('#files').showModal();

@@ -508,3 +508,42 @@ button[aria-busy=true] { cursor: progress; opacity: .6; }
   .tracking .measure-bar :is(.measurement,.foam-tabs) {display:none}
   .tracking .tongue-key {font-size:12px}
 }
+
+/* One sweep at a time keeps adjacent pivots legible on the shop floor. */
+.curves{padding:14px 19px;background:#f2f7fa;border-top:1px solid #d6e3e8;color:#133f52}
+.curve-top,.curve-top label,.curves .filelink{display:flex;align-items:center;gap:8px}
+.curve-top{flex-wrap:wrap;gap:8px 14px}
+.curve-top label{font-weight:700;white-space:nowrap}
+.curve-top select{max-width:100%;flex:1;min-width:175px;min-height:40px;border:1px solid #b7cbd6;border-radius:7px;background:white;padding:5px 8px;font:inherit;color:inherit}
+.curves .filelink{color:#075776;font-size:14px;font-weight:700}
+.curve-values{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:9px 12px;margin-top:12px}
+.curve-values div{display:block;border:0;padding:0;font-size:15px}
+.curve-values dt{max-width:none;color:#466676;font-size:13px}
+.curve-values dd{text-align:left;font-variant-numeric:tabular-nums}
+.curves p{margin:9px 0 0;line-height:1.4;font-size:14px}
+.curves p b{font-weight:700}
+.legend .dash{border-color:#075776}
+@media screen and (max-width:700px){
+ .curves{padding:12px}
+ .curve-top{justify-content:space-between}
+ .curve-top select{order:3;flex-basis:100%;min-height:44px}
+ .curve-values{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .curve-values div{font-size:14px}
+}
+@media print{
+ .curves{padding:5px 10px;break-inside:avoid}
+ .curve-top label,.curve-top select{font-size:12px;min-height:0;padding:0;border:0}
+ .curves .filelink{display:none}
+ .curve-values{margin-top:5px;gap:4px;grid-template-columns:repeat(4,1fr)}
+ .curve-values div,.curve-values dt,.curves p{font-size:11px}
+ .curves p{margin-top:5px}
+ .board:has(.curves) #pan{height:3.07in}
+ .figure:has(.curves) #pan{height:2.98in}
+}
+.wide .curves{max-height:36vh;overflow:auto}
+@media screen and (max-height:520px){
+ .wide .curves{padding:5px 12px}
+ .wide .curve-top label,.wide .curves p,.wide .curves .filelink{display:none}
+ .wide .curve-values{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:5px}
+ .wide .curve-top select{min-height:34px}
+}
