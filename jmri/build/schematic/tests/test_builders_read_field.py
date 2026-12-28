@@ -3,8 +3,8 @@ amendment, 2026-11-21).
 
 Under a Python audit hook, build_device_map's staging rows
 (staging_rows, staging_wired_rows) and build_masts' owner's cells (field_rows, wiring_heads) open the generated file
-for no read at all; the one read-back each makes of its own output is its name memory (devices.allocated_names:
-part bean numbers, virtual mast ordinals), taken before the hook and passed in. Outside these, a builder reads the
+for no read at all; the names taken elsewhere (staging_part_names) and the virtual masts' ordinals
+(devices.allocated_names) are read before the hook and passed in. Outside these, a builder reads the
 generated file only to keep the other writers' rows when it writes (devices.outputs_after_rows) and for its --check
 compare, and the masts builder reads the staging rows build_device_map wrote before it (an earlier step's output).
 """
@@ -71,7 +71,7 @@ class TheStagingRows(unittest.TestCase):
             raise unittest.SkipTest(str(exc))
 
     def test_staging_rows_read_the_field_file_and_never_the_generated_one(self):
-        names = bdm.staging_part_names()  # the name memory: the generated file, read before the watch
+        names = bdm.staging_part_names()  # the names taken: the generated file, read before the watch
         with opens() as got:
             rows, drawn = bdm.staging_rows(
                 self.bands, self.joined, self.runs, sources=device_map_staging.StagingSources(part_names=names)

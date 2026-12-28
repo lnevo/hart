@@ -10,7 +10,7 @@ from map_error import MapError
 from device_map_rows import WRITER
 from device_map_schematic import builder
 from device_map_staging_switches import STAGING_LEVEL
-from hartlib.layout import devices, railroad
+from hartlib.layout import block_numbering, devices, railroad
 
 natural = railroad.natural
 
@@ -23,14 +23,18 @@ class Beans(NamedTuple):
 
 
 class NameMemory(NamedTuple):
-    """What part_bean_names keeps its numbers by (staging_part_names): {device ID: the beans this script last gave
-    it}, and every bean name taken elsewhere."""
+    """What part_bean_names keeps its numbers by (staging_part_names): {device ID: the beans block_numbering.csv
+    gives it}, and every bean name taken elsewhere."""
 
     mine: dict[str, Beans]
     taken: set[str]
 
 
 PART_BLOCK_FIRST = 52  # a new staging part's number: the first above staging's last JMRI block (IB:AUTO:0051)
+
+
+def _beans(n: int) -> Beans:
+    return Beans(f"IB:AUTO:{n:04d}", f"ILB{n}")
 
 
 def part_bean_names(
@@ -65,9 +69,9 @@ def part_bean_names(
     for p in parts:
         if p in out:
             continue
-        while f"IB:AUTO:{n:04d}" in used or f"ILB{n}" in used:
+        while used & set(_beans(n)):
             n += 1
-        out[p] = Beans(f"IB:AUTO:{n:04d}", f"ILB{n}")
+        out[p] = _beans(n)
         used |= set(out[p])
     return out
 
@@ -96,17 +100,32 @@ def taken_bean_names(master: Iterable[Mapping[str, str]]) -> set[str]:
 
 
 def staging_part_names(files: devices.Files | None = None) -> NameMemory:
-    """({block ID: Beans} of staging's block rows as this script last numbered them (its parts, and
-    a block with no field row), every other bean's names): the name memory part_bean_names keeps its numbers by
-    (devices.allocated_names, the one read-back of this script's own output; a block the owner names has no number
-    there), and every name taken (taken_bean_names) so a new number is free."""
-    bdm = builder()
-    f = files or bdm.device_files()
-    mine = {
-        r["id"]: Beans(r["jmri_name"], r["layout_block"])
-        for r in devices.allocated_names((STAGING_LEVEL,), "block", None, f).values()
-        if r["jmri_name"] and r["layout_block"]
-    }
+    """({block ID: Beans} of block_numbering.csv's level 1 rows (block_numbering.staging_numbers), every other bean's
+    names): what part_bean_names numbers by, every name taken (taken_bean_names) so a new number is free. MapError
+    on a bad row."""
+    f = files or builder().device_files()
+    try:
+        mine = {i: _beans(n) for i, n in block_numbering.staging_numbers().items()}
+    except block_numbering.NumberingError as exc:
+        raise MapError(str(exc)) from exc
     # both files as written, not their merge: a field row the owner just removed leaves a generated row that no
     # longer merges, and this build is what writes it again
     return NameMemory(mine, taken_bean_names(list(devices.generated_rows(f)) + list(devices.field_rows(f))))
+
+
+def check_numbers_kept(rows: Iterable[Mapping[str, str]], names: NameMemory) -> None:
+    """MapError when a part of staging's `rows` has no level 1 row in block_numbering.csv, naming the row to add, or
+    a level 1 row names no block numbered here (a part, or a block the owner gives no bean names: a virtual row)."""
+    file = block_numbering.PATH.name
+    numbered = {r["id"]: r for r in rows if r["layer"] == "block" and r["assignment"] == "virtual"}
+    bad = [
+        f"{i} has no number in {file}; add its row: id {i}, number {numbered[i]['layout_block'].removeprefix('ILB')}"
+        for i in sorted(numbered.keys() - names.mine.keys(), key=natural)
+        if numbered[i]["part_of"]
+    ]
+    bad += [
+        f"{file} numbers {i}, which is no staging block the builder numbers; take the row out or give its new id"
+        for i in sorted(names.mine.keys() - numbered.keys(), key=natural)
+    ]
+    if bad:
+        raise MapError("staging parts: " + "; ".join(bad))

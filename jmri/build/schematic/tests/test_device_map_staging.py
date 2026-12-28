@@ -53,6 +53,19 @@ class BeanNumbers(unittest.TestCase):
         with self.assertRaisesRegex(MapError, "P1: its row has layout_block ILB52, which another bean has"):
             beans.part_bean_names(["P1"], {"P1": ("IB:AUTO:0052", "ILB52")}, {"ILB52"})
 
+    def test_a_part_with_no_number_row_or_a_number_row_with_no_part_stops(self):
+        rows = [
+            field(layer="block", id="block:a", assignment="virtual", layout_block="ILB52", part_of="OS Switch 9"),
+            field(layer="block", id="block:own", assignment="field", layout_block="ILB9"),
+            field(layer="block", id="block:unnamed", assignment="virtual", layout_block="ILB53"),
+        ]
+        kept = beans.Beans("IB:AUTO:0052", "ILB52")
+        beans.check_numbers_kept(rows, beans.NameMemory({"block:a": kept}, set()))
+        with self.assertRaisesRegex(MapError, "block:a has no number in .*; add its row: id block:a, number 52$"):
+            beans.check_numbers_kept(rows, beans.NameMemory({}, set()))
+        with self.assertRaisesRegex(MapError, "numbers block:gone, which is no staging block"):
+            beans.check_numbers_kept(rows, beans.NameMemory({"block:a": kept, "block:gone": kept}, set()))
+
 
 class ReExports(unittest.TestCase):
     def test_staging_re_exports_its_keys_and_bean_numbers(self):

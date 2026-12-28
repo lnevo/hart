@@ -16,7 +16,7 @@ source), as are its turnouts' and feedback's (staging_wired_rows) and main and u
 detectors: staging's nodes are as built, so the builder proposes none and a staging device with no wiring row stops.
 Any other field fact of a staging device (a block system name, its comment, a DCC address) is the owner's, in its row
 of devices_field.csv (ADR-029 amendment), which this script reads and never writes: it writes
-devices_generated.csv, and never reads its own last rows back but for the numbers it gave (devices.allocated_names).
+devices_generated.csv, and takes a part's numbers from block_numbering.csv, never from its own last rows.
 
 The drawing's tracks come from device_map_schematic; the builder's paths (OVERRIDES, OUT through device_files) are read
 from build_device_map when a function runs (device_map_schematic.builder), as they are then: that module imports this
@@ -247,10 +247,9 @@ def staging_rows(
     and wiring, a block row's node and the occupancy text in its comment (wire_block), and the spare inputs (no block,
     or a block that is now a part), each row "unused Block <n>-<k>" (new_spare); `pins` (default the committed file).
     A helix block's occupancy row is the level of its helix switch's (main or upper), not staging's: the block is one
-    across levels. A part's beans keep the numbers this script gave them (`part_names`, default staging_part_names),
-    and so does a block whose field row gives no bean names. The result is a StagingRows: the rows and `drawn`.
-    MapError on a field row the drawing has no block for, a block that is now
-    a part while its field rows stand (the owner's cells would be lost: remove them), a detector block with no pin, or
+    across levels. A part's beans, and those of a block whose field row gives no bean names, take the numbers of
+    block_numbering.csv (`part_names`, default staging_part_names), else the next free. The result is a StagingRows:
+    the rows and `drawn`. MapError on a field row the drawing has no block for, a block that is now a part while its field rows stand (the owner's cells would be lost: remove them), a detector block with no pin, or
     a pin whose block staging does not
     have or is a helix block."""
     exceptions, pins, places, part_names = sources
