@@ -182,6 +182,7 @@ from device_map_inputs import (  # noqa: E402,F401  the readers; re-exported: ca
     WIRING,
     Places,
     StagingPin,
+    as_built_wires,
     frozen_wires,
     helix_pins,
     loop_placeholder,
@@ -282,6 +283,8 @@ from device_map_plant import (  # noqa: E402,F401  main and upper's switch, bloc
     NOT_WIRED,
     PIN_RE,
     VIRTUAL_TURNOUT,
+    AsBuilt,
+    as_built_switch_rows,
     assign_ports,
     block_sensor,
     check_frozen_cps,
@@ -603,6 +606,17 @@ def master_outputs(
         held.append(str(exc))
     # what a main or upper bean takes from its row: its start and bean comment
     return device_writes.outputs_after(WRITER, [], f, master_rows=bean_cells(every, startup_thrown(bands)), warn=warn)
+
+
+def staging_switch_rows(files: device_schema.Files, path: Path | None = None) -> list[DeviceMapRow]:
+    """Staging's turnout, LCC alias and feedback rows as generated, for owned_rows: every row of wiring.csv (`path`)
+    is frozen."""
+    nodes = Nodes(railroad.read_lcos_nodes(NODES))
+    nodes.freeze(as_built_wires(path, files))
+    field = device_read.field_index(files)
+    rows = as_built_switch_rows(nodes, AsBuilt(STAGING_LEVEL, staging_switches(), staging_cps(), field))
+    nodes.check_frozen()
+    return sorted(rows, key=lambda r: (LAYER_ORDER[r["layer"]], natural(r["user_name"])))
 
 
 def last_staging_masts(files: device_schema.Files) -> list[MasterCells]:

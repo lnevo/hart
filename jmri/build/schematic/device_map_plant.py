@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import re
 import sys
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import NamedTuple, cast
 
@@ -31,11 +31,11 @@ import mast_rule  # noqa: E402  LOOP_HALF
 import block_override_rows  # noqa: E402
 from device_map_inputs import PINS, UID, loop_placeholder  # noqa: E402
 from device_map_level_keys import helix_ends, line_cp, part_row  # noqa: E402
-from device_map_nodes import DetectorInput  # noqa: E402
+from device_map_nodes import DetectorInput, Nodes  # noqa: E402
 from device_map_records import DeviceMapRow, Group, MapBuild, MasterCells, cells  # noqa: E402
 from device_map_rows import UNWIRED, Device, SwitchSpec, Wired, device_row, switch_device_rows  # noqa: E402
 from device_map_schematic import half_blocks, line_role  # noqa: E402
-from hartlib.layout import device_ids, devices, level_devices  # noqa: E402
+from hartlib.layout import device_ids, devices, level_devices, names  # noqa: E402
 from hartlib.layout import railroad  # noqa: E402
 from map_error import MapError  # noqa: E402
 from plan_tracks import Track  # noqa: E402
@@ -192,13 +192,22 @@ def switch_and_os_rows(st: MapBuild, cps: Sequence[railroad.Interlocking]) -> No
         os_rows(st, Group(r.level, r.area, ""), s, detect=False)
 
 
+def frozen_turnout(nodes: Nodes, device: str) -> Wired | None:
+    w = nodes.take_frozen("turnout", device)
+    return Wired(f"M2T{w.node * 100 + UID['turnout'] + w.index}", w.node, w.wiring_text) if w else None
+
+
+def frozen_feedback(nodes: Nodes, device: str) -> Wired | None:
+    w = nodes.take_frozen("fb", device)
+    return Wired(w.address, w.node, w.wiring_text) if w else None
+
+
 def turnout_wiring(st: MapBuild, s: str, node: int | None) -> Wired:
     """Where the turnout of switch `s` is wired: a frozen turnout's own wiring.csv values, else the next free
     turnout of `node`. MapError when it is not frozen and no node was picked for it."""
-    frozen = st.nodes.take_frozen("turnout", f"Switch {s}")
+    frozen = frozen_turnout(st.nodes, f"Switch {s}")
     if frozen:
-        packed = frozen.node * 100 + UID["turnout"] + frozen.index
-        return Wired(f"M2T{packed}", frozen.node, frozen.wiring_text)
+        return frozen
     if node is None:  # switch_and_os_rows picks a node for every control point with a switch not frozen
         raise MapError(f"Switch {s}: not frozen in {PINS.name}, and no node was picked for its turnout")
     k, packed = st.nodes.take(node, "turnout")
@@ -208,9 +217,9 @@ def turnout_wiring(st: MapBuild, s: str, node: int | None) -> Wired:
 def feedback_wiring(st: MapBuild, group: Group, s: str, nr: str, turnout_node: object) -> Wired:
     """Where the feedback `nr` (N or R) of switch `s` is wired: a frozen one's own wiring.csv values, else the next
     free sensor input, on the turnout's node first."""
-    fb = st.nodes.take_frozen("fb", f"FB Switch {s} {nr}")
-    if fb:
-        return Wired(fb.address, fb.node, fb.wiring_text)
+    frozen = frozen_feedback(st.nodes, f"FB Switch {s} {nr}")
+    if frozen:
+        return frozen
     node = st.nodes.pick(group.level, group.area, "sensor", prefer=[turnout_node])
     k, packed = st.nodes.take(node, "sensor")
     return Wired(f"M2S{packed}", node, f"Node: {node} Sensor: {k}")
@@ -249,6 +258,49 @@ def switch_spec(st: MapBuild, group: Group, s: str, note: str) -> SwitchSpec:
 def switch_labels(st: MapBuild, s: str) -> list[str]:
     """The schematic labels of switch `s` on the main and upper bands ("127A", "127B")."""
     return [lb for labels in st.by_level.values() for lb in labels if railroad.switch_number(lb) == s]
+
+
+class AsBuilt(NamedTuple):
+    level: int
+    labels: Mapping[str, Sequence[str]]  # {switch: its plan labels}
+    cp_of: Mapping[str, str]
+    field: Mapping[tuple[str, ...], Mapping[str, str]]  # devices.field_index
+
+
+def as_built_switch_rows(nodes: Nodes, given: AsBuilt) -> list[DeviceMapRow]:
+    """The turnout, LCC alias (when the owner gives a DCC address) and feedback rows of each switch of `given`, wired
+    only as `nodes` holds them frozen and bound to their addresses. MapError on a device that is not frozen."""
+    return [row for s in given.labels for row in as_built_rows(nodes, given, s)]
+
+
+def as_built_rows(nodes: Nodes, given: AsBuilt, s: str) -> list[DeviceMapRow]:
+    def owner(ident: str) -> Mapping[str, str]:
+        return given.field.get((str(given.level), ident), {})
+
+    own = owner(device_ids.switch_id(s))
+    name = own.get("user_name") or f"Switch {s}"
+    fb_names = {nr: owner(device_ids.fb_id(s, nr)).get("user_name") or f"FB Switch {s} {nr}" for nr in "NR"}
+    turnout = as_built_wiring(frozen_turnout(nodes, name), name)
+    fbs = {nr: as_built_wiring(frozen_feedback(nodes, fb), fb) for nr, fb in fb_names.items()}
+    dcc = own.get("dcc") or owner(device_ids.dcc_id(s)).get("dcc", "")
+    spec = SwitchSpec(
+        level=given.level,
+        cp=given.cp_of.get(s, ""),
+        number=s,
+        labels=given.labels[s],
+        dcc=dcc,
+        jmri=turnout.system,
+        alias_notes=f"LCC alias of {name} ({turnout.system})",
+    )
+    rows = switch_device_rows(spec, turnout, fbs, alias=bool(dcc))
+    rows[0]["comment"] = names.jmri_comment(turnout.where, dcc)
+    return rows
+
+
+def as_built_wiring(wired: Wired | None, device: str) -> Wired:
+    if wired is None:
+        raise MapError(f"{device}: no row in {PINS.name}, and its level's nodes are as built")
+    return wired
 
 
 def hand_thrown_rows(st: MapBuild, group: Group, s: str, note: str) -> None:
