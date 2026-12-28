@@ -61,7 +61,7 @@ ids when the files are read, and one that matches nothing, or more than one thin
   folded at a turnback, a balloon loop) from that first end; " <k>/<n>" for the k-th of the piece's n blocks from
   that end (Scale was "Track 5C-7B 1/2", OS Switch 7 "2/2").
 The track keys are one grammar for every level: main and upper's track and part rows take them
-too (build_device_map.level_trials), where they used to name AnyRail plan edges ("Track e33"). A block that several
+too (build_device_map.level_keys), where they used to name AnyRail plan edges ("Track e33"). A block that several
 tracks or a switch share lists every placeholder, comma separated, in key order; a part's pieces are on its own row.
 Every piece of the drawing is on exactly one row.
 

@@ -53,18 +53,14 @@ def end_switches(track: Track) -> list[str]:
     return sorted((v for v in sws if v is not None), key=natural)
 
 
-def staging_trials(band: Band, lay: block_layer.Layer, bi: int) -> dict[str, str]:
-    """{row name: trial_name} of staging's block rows in its drawing's keys (strand_keys.placeholders: switch
-    numbers and legs, which survive a new export): a row's OS placeholders, then its track pieces in strand order,
-    each "Track <piece>" or, for the k-th of a piece's n rows from the piece's first end, "Track <piece> k/n"."""
-    return staging_keys(band, lay, bi)[0]
-
-
 def staging_keys(band: Band, lay: block_layer.Layer, bi: int) -> tuple[dict[str, str], dict[str, str]]:
-    """({row name: trial_name} (staging_trials), {row name: device ID}) of staging's block rows, both from the same
-    plan ends (hartlib.layout.device_ids): an OS block's ID is its switch's (strand_keys.os_keys: os:<n>, or
-    os:<n>:A-<end> of a crossover half), even when a piece of track lies inside it; any other row's is block: and
-    its pieces' keys, in key order. MapError on a row that two switches' OS blocks share."""
+    """({row name: trial_name}, {row name: device ID}) of staging's block rows, both from the same plan ends
+    (hartlib.layout.device_ids). A trial name is in the drawing's keys (strand_keys.placeholders: switch numbers and
+    legs, which survive a new export): a row's OS placeholders, then its track pieces in strand order, each
+    "Track <piece>" or, for the k-th of a piece's n rows from the piece's first end, "Track <piece> k/n". An OS
+    block's ID is its switch's (strand_keys.os_keys: os:<n>, or os:<n>:A-<end> of a crossover half), even when a
+    piece of track lies inside it; any other row's is block: and its pieces' keys, in key order. MapError on a row
+    that two switches' OS blocks share."""
     _turnouts, _os_ph, refs = strand_keys.placeholders(band)
     got: defaultdict[str, list[str]] = defaultdict(list)
     ids: dict[str, str] = {}
@@ -116,16 +112,11 @@ def piece_keys(rows: BandRows, refs: BandRefs, inside: Mapping[int, set[str]]) -
     return {row: sorted(phs.items(), key=lambda kv: natural(kv[0])) for row, phs in got.items()}
 
 
-def level_trials(bands: Bands, joined: Joined, lay: block_layer.Layer) -> dict[str, str]:
-    """{row name: trial_name} of the main and upper track, half and part rows of `lay` (main_upper_layer), in the
-    switch-and-leg keys staging's rows have (piece_trials over strand_keys.band_refs), which survive a new
-    export. A strand inside a crossover is its OS block's ("OS Switch <n>", written by os_rows)."""
-    return level_keys(bands, joined, lay)[0]
-
-
 def level_keys(bands: Bands, joined: Joined, lay: block_layer.Layer) -> tuple[dict[str, str], dict[str, str]]:
-    """({row name: trial_name} (level_trials), {row name: device ID}) of the main and upper track, half and part rows
-    of `lay`, both from the same plan ends: the ID is block: and the row's pieces' keys (hartlib.layout.device_ids)."""
+    """({row name: trial_name}, {row name: device ID}) of the main and upper track, half and part rows of `lay`
+    (main_upper_layer), both from the same plan ends: the trial name in the switch-and-leg keys staging's rows have
+    (strand_keys.band_refs), which survive a new export, the ID block: and the row's pieces' keys
+    (hartlib.layout.device_ids). A strand inside a crossover is its OS block's ("OS Switch <n>", written by os_rows)."""
     try:
         refs = {bi: strand_keys.band_refs(bands, joined, bi) for bi in lay.rows}
     except strand_keys.StagingMapError as exc:
