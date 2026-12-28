@@ -177,6 +177,7 @@ from device_map_inputs import (  # noqa: E402,F401  the readers; re-exported: ca
     OS_BLOCK,
     PINS,
     SOURCES,
+    STAGING_SHEET,
     STATIONS,
     UID,
     WIRING,
@@ -190,7 +191,9 @@ from device_map_inputs import (  # noqa: E402,F401  the readers; re-exported: ca
     read_switch_nodes,
     read_places,
     read_staging_pins,
+    staging_cps,
     staging_nodes,
+    staging_switches,
     wiring_rows,
 )
 from device_map_staging_beans import check_numbers_kept  # noqa: E402
@@ -198,11 +201,7 @@ from device_map_staging import (  # noqa: E402,F401  staging's rows; re-exported
     BEAN_NAME,
     FIELD_LAYERS,
     PART_BLOCK_FIRST,
-    STAGING_SHEET,
-    WIRED_LAYERS,
     StagingSources,
-    alias_note,
-    field_row,
     helix_ends,
     level_keys,
     level_trials,
@@ -213,13 +212,10 @@ from device_map_staging import (  # noqa: E402,F401  staging's rows; re-exported
     piece_trials,
     staging_field,
     staging_layer,
-    staging_cps,
     staging_keys,
     staging_part_names,
     staging_rows,
-    staging_switches,
     staging_trials,
-    staging_wired_rows,
     taken_bean_names,
     wire_block,
     wire_occupancy,
@@ -307,6 +303,7 @@ from device_map_level_masts import (  # noqa: E402,F401  main and upper's mast a
 )
 from device_map_master import (  # noqa: E402,F401  the rows in the master's form; re-exported
     block_beans,
+    check_staging_bindings,
     check_switch_ids,
     check_virtual,
     master_rows,
@@ -567,9 +564,9 @@ def master_outputs(
     held: list[str] | None = None,
 ) -> dict[Path, str]:
     """{path: text} of the device master once this script has written every level's rows: main and upper's
-    (build()'s `out`: its rows and parts, owned_rows) and staging's (staging_rows, staging_wired_rows, and its masts
-    and heads from those rows, device_map_masts.staging_masts), all generated from the plan with the owner's values over
-    them, in `files` (default device_files()). The cells that name a block the
+    (build()'s `out`: its rows and parts) with staging's switch rows (staging_switch_rows), both through owned_rows,
+    and staging's blocks (staging_rows) and masts and heads (device_map_masts.staging_masts), all generated from the
+    plan with the owner's values over them, in `files` (default device_files()). The cells that name a block the
     owner renamed (a part's part_of, a detector's blocks, a mast's facing and protects) follow the new name on every
     level at once (hartlib.layout.device_merge.follow_renames: a main mast facing a renamed staging helix block too). `warn`:
     hartlib.layout.device_writes.outputs_after's. `held` gets why staging's masts were not placed again (a block with
@@ -581,17 +578,15 @@ def master_outputs(
     names = staging_part_names(f)
     staging, drawn = staging_rows(bands, joined, runs, f, StagingSources(part_names=names))
     check_numbers_kept(staging, names)
-    wired = staging_wired_rows(f)
-    check_switch_ids(staging + wired)
-    main, made = owned_rows(out.rows, out.parts, f)
+    main, made = owned_rows([*out.rows, *staging_switch_rows(f)], out.parts, f)
+    check_staging_bindings(main, made)
+    check_switch_ids([*staging, *(r for r in main if r["level"] == str(STAGING_LEVEL))])
     # every block as generated (its drawn name), for follow_renames to see which ones the owner renamed
     generated = [
         *made,
         *(dict(r, user_name=drawn[r["id"]]) if r["layer"] == "block" and r["id"] in drawn else r for r in staging),
     ]
-    every: list[Mapping[str, str]] = [
-        dict(r) for r in device_merge.follow_renames([*main, *staging, *wired], generated)
-    ]
+    every: list[Mapping[str, str]] = [dict(r) for r in device_merge.follow_renames([*main, *staging], generated)]
     # staging's masts and heads, from the block rows above (device_map_masts: one writer of every level's mast and
     # head rows)
     try:
@@ -614,7 +609,7 @@ def staging_switch_rows(files: device_schema.Files, path: Path | None = None) ->
     nodes = Nodes(railroad.read_lcos_nodes(NODES))
     nodes.freeze(as_built_wires(path, files))
     field = device_read.field_index(files)
-    rows = as_built_switch_rows(nodes, AsBuilt(STAGING_LEVEL, staging_switches(), staging_cps(), field))
+    rows = as_built_switch_rows(nodes, AsBuilt(STAGING_LEVEL, staging_switches(OVERRIDES.parent), staging_cps(), field))
     nodes.check_frozen()
     return sorted(rows, key=lambda r: (LAYER_ORDER[r["layer"]], natural(r["user_name"])))
 

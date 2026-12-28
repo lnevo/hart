@@ -127,6 +127,25 @@ class OneRowPath(RepoReadOnly, unittest.TestCase):
         mine = self.generated(files, "1", "switch:9")
         self.assertEqual((mine["role"], mine["assignment"], mine["trial_name"]), ("turnout", "field", "Switch 9"))
 
+    def test_a_staging_switch_bound_by_neither_its_address_nor_its_name_stops(self):
+        def edit(ident, **cells):
+            return lambda rows: [dict(r, **cells) if (r["level"], r["id"]) == ("1", ident) else r for r in rows]
+
+        for ident, cells in (
+            ("switch:1", {"system_name": "M2T999", "jmri_name": "M2T999"}),
+            ("switch:1", {"assignment": "", "jmri_name": "IT:HART:9"}),
+            ("switch:23", {"assignment": "virtual", "user_name": "Switch East"}),
+        ):
+            with (
+                self.subTest(cells=cells),
+                self.assertRaisesRegex(bdm.MapError, rf"\(id {ident}\): its jmri_name '.*' is neither its address"),
+            ):
+                self.write(self.copy(edit(ident, **cells)))
+        both = self.write(self.copy(edit("switch:23", user_name="Switch East", jmri_name="Switch East")))
+        self.assertEqual(both[("1", "switch:23")]["jmri_name"], "Switch East")
+        cleared = self.write(self.copy(edit("switch:23", jmri_name="")))[("1", "switch:23")]
+        self.assertEqual(cleared["jmri_name"], cleared["system_name"])
+
     def test_a_staging_block_with_no_field_row_is_generated(self):
         """Track Barn's block row taken out of the field file: the block is generated (a JMRI block of its own under
         the next free number, as a part's, its comment the generated one with its detector) instead of stopping;
