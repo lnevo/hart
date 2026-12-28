@@ -217,6 +217,28 @@ class BlockSteps(unittest.TestCase):
         self.assertIn("staging block OS Switch 1: the plan gives it no ends, so no device ID", str(cm.exception))
         self.assertIn("staging part Track 1-3: its block OS Switch 1 has no row", str(cm.exception))
 
+    def test_an_os_block_takes_the_owners_os_role_and_no_line_role(self):
+        for role in ("os", "xover_corner"):
+            as_built.as_built_block_rows(self.given(field={("1", "os:1"): self.owned(role=role)}))
+        for role in devices.LINE_ROLES:
+            with (
+                self.subTest(role=role),
+                self.assertRaisesRegex(
+                    MapError, rf"block OS Switch 1 \(id os:1\): its role is one of os, xover_corner, not '{role}'"
+                ),
+            ):
+                as_built.as_built_block_rows(self.given(field={("1", "os:1"): self.owned(role=role)}))
+
+    def test_an_owners_comment_that_reads_as_wiring_stays_a_comment(self):
+        words = {("1", "os:1"): self.owned(jmri_comment="Node: 4 lead; {occupancy}")}
+        block, part = as_built.as_built_block_rows(self.given(field=words))
+        self.assertEqual((block["wiring"], block["jmri_comment"]), ("", "Node: 4 lead; occupancy Block 4-1 / M2S400"))
+        self.assertTrue(part["jmri_comment"].endswith("; occupancy Block 4-1 / M2S400"))
+
+    @staticmethod
+    def owned(**cells):
+        return field(level="1", layer="block", id="os:1", **cells)
+
     def test_two_blocks_with_one_id_or_a_taken_number_stop(self):
         with self.assertRaisesRegex(MapError, "^staging's block rows: block os:1 given by no row or by more than one"):
             as_built.as_built_block_rows(self.given(ids={"OS Switch 1": "os:1", "Track 1-3": "os:1"}))

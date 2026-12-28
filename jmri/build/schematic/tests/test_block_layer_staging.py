@@ -117,7 +117,16 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         def gone(rows):
             return [r for r in rows if not (r["level"] == "1" and r["id"].endswith("block:7A-13C"))]
 
+        def owned(**cells):
+            def edit(rows):
+                self.field(rows, "Track Barn").update(cells)
+                return rows
+
+            return edit
+
         for what, edit, changed in (
+            ("comment that reads as wiring", owned(jmri_comment="Node: 4 lead; {occupancy}"), {}),
+            ("line block the owner calls an OS block", owned(role="os"), {}),
             ("committed", None, {}),
             ("renamed block", rename, {}),
             ("rewired blocks", None, {"pins": swap}),
@@ -171,6 +180,30 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         ):
             with self.subTest(msg=msg), self.assertRaisesRegex(bdm.MapError, msg):
                 self.general(self.pair(edit), **changed)
+
+    def test_a_line_role_on_an_os_block_stops_on_both_paths(self):
+        def edit(rows):
+            self.field(rows, "OS Switch 9")["role"] = "track"
+            return rows
+
+        files = self.pair(edit)
+        with self.assertRaises(KeyError):
+            self.today(files)
+        with self.assertRaisesRegex(bdm.MapError, r"OS Switch 9 \(id os:9\): its role is one of os, .*, not 'track'"):
+            self.general(files)
+
+    def test_a_number_row_stands_for_a_block_the_owner_calls_virtual(self):
+        def edit(rows):
+            self.field(rows, "Track Barn")["assignment"] = "virtual"
+            return rows
+
+        names = DMS.staging_part_names()
+        own = self.field(devices.field_rows(), "Track Barn")
+        held = {own["id"]: DMS.Beans(own["jmri_name"], own["layout_block"])}
+        sources = self.sources()._replace(part_names=names._replace(mine=names.mine | held))
+        AB.staging_block_rows(self.bands, self.joined, self.runs, self.pair(edit), sources)
+        with self.assertRaisesRegex(bdm.MapError, "numbers block:7A-13C, which is no staging block"):
+            AB.staging_block_rows(self.bands, self.joined, self.runs, self.pair(), sources)
 
     @staticmethod
     def unpin(ident):

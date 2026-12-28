@@ -23,7 +23,7 @@ from device_map_level_keys import end_switches, helix_ends, line_cp, part_row, s
 from device_map_master import master_rows
 from device_map_plant import CORNER
 from device_map_records import MasterCells
-from device_map_rows import Device, Wired, check_unique, device_row
+from device_map_rows import Device, Wired, check_unique, device_row, owner_over
 from device_map_schematic import builder, helix_tracks, line_role
 from device_map_staging import StagingSources, staging_layer
 from device_map_staging_beans import Beans, NameMemory, check_numbers_kept, part_bean_names, staging_part_names
@@ -83,7 +83,7 @@ def staging_block_rows(
     )
     check_pins(given, pins)
     rows = as_built_block_rows(given)
-    check_numbers_kept(rows, given.numbers)
+    check_numbers_kept([owner_over(r, given.owner(r["id"]) or None) for r in rows], given.numbers)
     return rows
 
 
@@ -125,19 +125,27 @@ def as_built_beans(given: AsBuiltBlocks) -> dict[str, Beans]:
 
 def as_built_block(given: AsBuiltBlocks, name: str, beans: Mapping[str, Beans]) -> MasterCells:
     ident = given.ids[name]
+    held = given.owner(ident).get("role")
     if ident.startswith("os:"):
         role = CORNER if ":A-" in ident else "os"
         cp = given.cp_of.get(ident.split(":")[1], "")
+        if held and held not in devices.OS_ROLES:
+            given.bad.append(
+                f"{devices.FIELD_FILE}: staging block {given.owner_name(name)} (id {ident}): its role is one of "
+                f"{', '.join(devices.OS_ROLES)}, not {held!r}"
+            )
     else:
         track, half = given.lay.tracks[name]
-        role, cp = line_role(track, half), line_cp(name, given.level, track, given.places, given.helix)
-        check_ruled(given, name, "cp", cp)
+        role, cp = line_role(track, half), ""
+        if (held or role) in devices.LINE_ROLES:
+            cp = line_cp(name, given.level, track, given.places, given.helix)
+            check_ruled(given, name, "cp", cp)
     pin = given.wired.get(ident)
     if pin:
         check_ruled(given, name, "node", str(pin.node))
     block = Device(given.level, cp, "block", name, role, ident, trial=given.trials[name])
-    wired = Wired("", pin.node if pin else "", block_comment(given, name, pin))
-    return numbered_row(master_rows([device_row(block, wired)])[0], beans.get(name))
+    row = master_rows([device_row(block, Wired("", pin.node if pin else "", ""))])[0]
+    return numbered_row(dict(row, jmri_comment=block_comment(given, name, pin)), beans.get(name))
 
 
 def numbered_row(row: MasterCells, beans: Beans | None) -> MasterCells:
