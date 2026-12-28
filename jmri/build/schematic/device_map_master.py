@@ -120,6 +120,21 @@ def check_switch_ids(rows: Iterable[Mapping[str, str]]) -> None:
         raise MapError(f"staging device IDs {', '.join(stray)} name a switch the plan does not draw")
 
 
+def check_staging_bindings(rows: Iterable[Mapping[str, str]], made: Iterable[Mapping[str, str]]) -> None:
+    address = {devices.key_of(r): r["system_name"] for r in made}
+    bad = [
+        f"{devices.FIELD_FILE}: staging {r['layer']} {r['user_name']} (id {r['id']}): its jmri_name "
+        f"{r['jmri_name']!r} is neither its address nor its user name; change jmri_name and user_name together, or "
+        f"clear jmri_name to bind it by its address {address[devices.key_of(r)]}"
+        for r in rows
+        if r["level"] == railroad.STAGING_LEVEL
+        and r["id"].startswith(("switch:", "fb:"))
+        and r["jmri_name"] not in (address[devices.key_of(r)], r["user_name"])
+    ]
+    if bad:
+        raise MapError("; ".join(bad))
+
+
 def check_virtual(rows: Iterable[Mapping[str, object]]) -> None:
     """The rows' virtual names follow hartlib.layout.level_devices (hartlib.layout.railroad.check_virtual_names, which
     `python3 -m hartlib.layout.railroad check` also holds the written file to); MapError naming each problem."""

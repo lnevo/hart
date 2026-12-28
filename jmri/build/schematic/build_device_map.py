@@ -303,6 +303,7 @@ from device_map_level_masts import (  # noqa: E402,F401  main and upper's mast a
 )
 from device_map_master import (  # noqa: E402,F401  the rows in the master's form; re-exported
     block_beans,
+    check_staging_bindings,
     check_switch_ids,
     check_virtual,
     master_rows,
@@ -578,6 +579,7 @@ def master_outputs(
     staging, drawn = staging_rows(bands, joined, runs, f, StagingSources(part_names=names))
     check_numbers_kept(staging, names)
     main, made = owned_rows([*out.rows, *staging_switch_rows(f)], out.parts, f)
+    check_staging_bindings(main, made)
     check_switch_ids([*staging, *(r for r in main if r["level"] == str(STAGING_LEVEL))])
     # every block as generated (its drawn name), for follow_renames to see which ones the owner renamed
     generated = [

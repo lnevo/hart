@@ -150,6 +150,34 @@ class SwitchSteps(unittest.TestCase):
         self.assertEqual(len(alias), 1)
         self.assertEqual(alias[0]["notes"], "LCC alias of Switch 5 (M2T408)")
 
+    def bound(self, **owned):
+        """check_staging_bindings over switch 5's rows with the owner's cells ({id: cells}) over them."""
+        made = self.rows(self.WIRED)
+        rows = [bdm.owner_over(r, owned.get(r["id"].replace(":", "_"))) for r in made]
+        bdm.check_staging_bindings(rows, made)
+
+    def test_a_device_bound_by_neither_its_address_nor_its_name_stops(self):
+        for cells in (
+            {"system_name": "M2T999", "jmri_name": "M2T999"},
+            {"jmri_name": "IT:HART:9"},
+            {"user_name": "Yard lead", "jmri_name": "Switch 5", "assignment": "virtual"},
+        ):
+            with (
+                self.subTest(cells=cells),
+                self.assertRaisesRegex(
+                    MapError, rf"\(id switch:5\): its jmri_name '{cells['jmri_name']}' is neither .* address M2T408$"
+                ),
+            ):
+                self.bound(switch_5=field(**cells))
+
+    def test_every_wrong_binding_is_named_at_once(self):
+        with self.assertRaisesRegex(MapError, r"id switch:5\).*M2T408; .*staging fb FB Switch 5 N \(id fb:5:N\)"):
+            self.bound(switch_5=field(jmri_name="Old"), fb_5_N=field(jmri_name="FB Old"))
+
+    def test_a_name_changed_with_its_binding_or_a_cleared_binding_passes(self):
+        self.bound(switch_5=field(user_name="Yard lead", jmri_name="Yard lead"))
+        self.bound(switch_5=field(user_name="Yard lead"))
+
 
 class CommittedRows(unittest.TestCase):
     """staging_switch_rows over the committed files: one row per device, in layer then name order."""
