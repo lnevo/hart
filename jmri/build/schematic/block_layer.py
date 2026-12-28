@@ -39,7 +39,7 @@ tracks, a row of any level (1 staging, 2 main, 3 upper). Its kind split rows are
   switches for the piece at that end; `block` the OS block it is part of, which must be the OS block at that end (at
   either end for a whole track); `cm` the piece's length, given only for a piece at one end whose track keeps the
   rest (and then needed, under the track's length); `inside` yes keeps the piece inside its OS block with no JMRI or
-  layout block of its own (Layer.inside; the owner's: the halves of 35-39, for Mast 36RB's route to Mast 68),
+  layout block of its own (Layer.inside; the owner's: the halves of 35-39, for Mast 36RB's route to Mast 81),
   empty for the rule, a part that is a JMRI block of its own.
 - kind crossover_half: switch_a the crossover's number, switch_b the switch its half's leg A track runs to, `block`
   the half's own OS block's ID (os:7:A-13C) and `parallel` its letter, 1 a or 2 b (hartlib.layout.hand_lists). Both halves

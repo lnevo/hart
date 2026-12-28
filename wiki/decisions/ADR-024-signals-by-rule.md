@@ -74,3 +74,10 @@ One mast process places every mast on every level (owner, 2026-11-20). The rules
 - An LCOS node has 8 remote block slots shared by every head on it, filled required Stop, then required Approach, then optional, closest first; past 8 it drops optional blocks, then next-signal Approach blocks, farthest first, and only a required block past 8 is an error (was R37).
 - Signals stay on a node in their switch's zone, and when a node is full whole switches move within the zone (was R38).
 - A node address is an octal radio route under the Beagle Bay address doc and its digits do not set the area; a zone is an area on any level (was R46). `test_lcos_standard.py`, `test_lcos_routes.py` and `test_wiring_freeze.py` test these.
+
+## Amendment 2026-12-28: one milepost count, east first
+
+- The owner moved the origin and turned the count (plan-56e): MP 5.7 is at Switch 111's points, not Switch 1. The count runs from Switch 109 (5.93, 427.5 cm of lead from 111) east along the island main to Switch 125, down Helix Inner, across the lower level from Princess to Brick, up Helix Outer and past Kosmos and Calgon to 109 again, where it closes at 11.07. The lines marked `count` in `main_lines.csv`, on either sheet, are its way; `milepost_origin` in `plan_overrides.json` is its start.
+- The lower level's printed mileposts all change with it. Its pair 67/68 becomes 82/81: the same two places, blocks and heads, named by the same rule.
+- The main and upper level of plan 5.3c, never built, went with their pairs A83/A84 and B92/B93. The main level of plan 5.6I has no track split at a turnback, so it has no intermediate pair. The Coke Works and the McKees Rocks tracks are no main track and carry no mileposts.
+- The helix's upper ends are Switches 101 (Helix Outer) and 125 (Helix Inner), where the notes above say 127 and 131.
