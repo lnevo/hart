@@ -483,8 +483,8 @@ class MissingPlugin(unittest.TestCase):
                 "schematic-maps plugin not found: run git submodule update --init external/model-railroad-skills"
             )
 
-        bsm.sdm.lc.plugin.cache_clear()
-        self.addCleanup(bsm.sdm.lc.plugin.cache_clear)
+        bsm.lc.plugin.cache_clear()
+        self.addCleanup(bsm.lc.plugin.cache_clear)
         out, err = io.StringIO(), io.StringIO()
         with (
             mock.patch.object(pd, "plugin", gone),

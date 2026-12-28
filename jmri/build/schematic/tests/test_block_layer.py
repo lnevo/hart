@@ -338,13 +338,13 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
 
     def renamed(self, names: dict):
         """(bands, found) with the name store's names of staging strands changed ({strand: name}): each strand's
-        owner row, by its ID (staging_device_map.band_refs), renamed; the drawing is left as it is."""
-        import staging_device_map as sdm
+        owner row, by its ID (strand_keys.band_refs), renamed; the drawing is left as it is."""
+        import strand_keys
         from hartlib.layout import device_ids
         from hartlib.layout import track_names
 
         bi = next(i for i, (t, _b, _o) in enumerate(self.bands) if self.levels.get(t) == 1)
-        refs = sdm.band_refs(self.bands, self.joined, bi)
+        refs = strand_keys.band_refs(self.bands, self.joined, bi)
         owner = track_names.owner_names()
         for sid, name in names.items():
             owner[("1", device_ids.block_id([device_ids.strand_key(refs[sid][0])]))] = name
@@ -464,13 +464,13 @@ class TheCommand(RepoReadOnly, unittest.TestCase):
     def test_data_errors_exit_2(self):
         import contextlib
         import io
-        import staging_device_map as sdm
+        from strand_records import StagingMapError
 
         try:
             bdm.solve()
         except Exception as exc:  # noqa: BLE001  no plugin: nothing to run
             raise unittest.SkipTest(str(exc))
-        for exc in (sdm.StagingMapError("staging: bad"), bdm.railroad.FactsError("facts: bad")):
+        for exc in (StagingMapError("staging: bad"), bdm.railroad.FactsError("facts: bad")):
             with (
                 self.subTest(exc=type(exc).__name__),
                 unittest.mock.patch.object(bdm, "staging_generated_rows", side_effect=exc),

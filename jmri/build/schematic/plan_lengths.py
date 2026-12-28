@@ -67,8 +67,11 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
+import le_common as lc  # noqa: E402
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, hartlib paths and the pinned plugin
 import staging_device_map as sdm  # noqa: E402  the staging band and its blocks
+import strand_keys  # noqa: E402
+from strand_records import StagingMapError  # noqa: E402
 from hartlib.layout import block_lengths, railroad  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 
@@ -79,7 +82,7 @@ if TYPE_CHECKING:
 
 def anyplan() -> ModuleType:
     """The plan reader: the schematic-maps plugin's schematic.anyplan (le_common.plugin_module, the pinned plugin)."""
-    return sdm.lc.plugin_module("anyplan")
+    return lc.plugin_module("anyplan")
 
 
 LENGTHS = block_lengths.PLAN
@@ -422,8 +425,8 @@ def switch_nodes(bands: Bands) -> Iterator[tuple[int, str, dict]]:
 
 def piece_edges(strands: dict, refs: dict) -> dict[str, dict[str, float]]:
     """{piece: {plan edge: the piece's share of it}} of the main and upper drawing: `strands` ({band index: the band's
-    strands}) and `refs` ({band index: staging_device_map.band_refs}), each strand's piece its switch-and-leg key
-    without "Track " or a k/n (staging_device_map.piece_of reads a trial name back to it). A piece's share of an edge
+    strands}) and `refs` ({band index: strand_keys.band_refs}), each strand's piece its switch-and-leg key
+    without "Track " or a k/n (strand_keys.piece_of reads a trial name back to it). A piece's share of an edge
     is its strands of that edge over all the edge's strands (a balloon loop half: one of two; a track cut by a
     connector: both of its pieces), the edge its strand's with a connector's x/y piece letter dropped."""
     held: defaultdict[str, defaultdict[str, int]] = defaultdict(lambda: defaultdict(int))
@@ -437,9 +440,9 @@ def piece_edges(strands: dict, refs: dict) -> dict[str, dict[str, float]]:
 
 
 def track_inches(r: dict, pieces: dict, edge_in: dict, bad: list) -> float | None:
-    """A main or upper track block row's plan length, in inches: each trial name's piece (staging_device_map.piece_of)
+    """A main or upper track block row's plan length, in inches: each trial name's piece (strand_keys.piece_of)
     and its share of plan edges (`pieces`, piece_edges), a k/n key taking 1/n of it (the k-th of a strand's n blocks,
-    staging_device_map.strand_placeholders), times each edge's length (`edge_in`, main_edge_inches). None, with the
+    strand_keys.strand_placeholders), times each edge's length (`edge_in`, main_edge_inches). None, with the
     problem in `bad`, for a row with no trial name, a trial name that is no track key or is drawn on no strand, or an
     edge the plan graph does not have."""
     where = f"{r['user_name']} (level {r['level']})"
@@ -450,8 +453,8 @@ def track_inches(r: dict, pieces: dict, edge_in: dict, bad: list) -> float | Non
     total = 0.0
     for trial in trials:
         try:
-            piece, _k, n = sdm.piece_of(trial)
-        except sdm.StagingMapError as exc:
+            piece, _k, n = strand_keys.piece_of(trial)
+        except StagingMapError as exc:
             bad.append(f"{where}: {exc}")
             return None
         if piece not in pieces:
@@ -482,12 +485,12 @@ def main_upper_lengths(plan: Path) -> dict:
     edge_in = main_edge_inches(graph, runs, threeway_bumper_inches(plan_parts))
     helix = {h["block"] for h in bdm.read_helix_tracks().values()}
     bands, joined, _runs, _corners = bdm.solve()
-    mine = [bi for bi, lv in enumerate(sdm.lc.band_levels(bands)) if lv not in sdm.lc.STAGING_LEVELS]  # main, upper
+    mine = [bi for bi, lv in enumerate(lc.band_levels(bands)) if lv not in lc.STAGING_LEVELS]  # main, upper
     try:
         pieces = piece_edges(
-            {bi: bands[bi][1]["strands"] for bi in mine}, {bi: sdm.band_refs(bands, joined, bi) for bi in mine}
+            {bi: bands[bi][1]["strands"] for bi in mine}, {bi: strand_keys.band_refs(bands, joined, bi) for bi in mine}
         )
-    except sdm.StagingMapError as exc:
+    except StagingMapError as exc:
         raise LengthError(str(exc)) from exc
     os_in = main_upper_os(bands, graph, parts, [p["index"] for p in plan_parts if p["kind"] == "threeway"])
     out, bad = {}, []
@@ -618,7 +621,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     try:
         reader = anyplan()
-    except sdm.lc.BuildError as exc:
+    except lc.BuildError as exc:
         if args.check:
             print(f"SKIPPED plan lengths check: {exc}")
             return 1 if os.environ.get("SCHEMATIC_REQUIRED") == "1" else 0
@@ -636,7 +639,7 @@ def main(argv: list[str] | None = None) -> int:
         if main_upper is None:
             return check_os_rows(lengths)
         text = csv_with(lengths, main_upper, parts={r["user_name"]: r["part_of"] for _n, r in sdm.part_lines()})
-    except (LengthError, sdm.StagingMapError, sdm.lc.BuildError, reader.PlanError, railroad.FactsError) as exc:
+    except (LengthError, StagingMapError, lc.BuildError, reader.PlanError, railroad.FactsError) as exc:
         print(f"plan_lengths.py: {exc}", file=sys.stderr)
         return 2
     stale = LENGTHS.read_text(encoding="utf-8") != text

@@ -109,7 +109,7 @@ class Cli(unittest.TestCase):
         with (
             contextlib.redirect_stdout(out),
             contextlib.redirect_stderr(err),
-            unittest.mock.patch.object(bsm.sdm.lc, "plugin", lambda: None),
+            unittest.mock.patch.object(bsm.lc, "plugin", lambda: None),
         ):
             code = bsm.main(list(args))
         return code, out.getvalue(), err.getvalue()

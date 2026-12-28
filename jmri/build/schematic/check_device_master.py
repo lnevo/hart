@@ -62,19 +62,21 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
 import device_map_slots  # noqa: E402
+from device_map_inputs import STATIONS  # noqa: E402  staging's control points: the desk areas of its stations
 import le_common as lc  # noqa: E402  the plugin
 from map_error import MapError  # noqa: E402
 import plan_bands  # noqa: E402
 import publish_draft as pd  # noqa: E402  the plugin cache
 import staging_device_map as sdm  # noqa: E402  staging's rows, band and mast files
+import strand_keys  # noqa: E402
+from strand_records import StagingMapError  # noqa: E402
 from hartlib.layout import devices, level_devices, level_masts  # noqa: E402
 from hartlib.layout import layer_files, railroad, railroad_invariants  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 from hartlib.layout import lcos_routes  # noqa: E402
 
-DEVICE_MAP = sdm.DEVICE_MAP
-STATIONS = sdm.STATIONS  # staging's control points: the desk areas of its stations
+DEVICE_MAP = devices.MASTER
 TRIAL_LAYERS = ("turnout", "block")  # the rows that link to the drawing
 
 
@@ -101,7 +103,7 @@ def master_lines(path: Path = DEVICE_MAP) -> list[tuple[int, dict[str, str]]]:
 def _desk_areas(stations_path: Path) -> list[railroad.DeskArea]:
     try:
         return sdm.desk_areas(stations_path)
-    except sdm.StagingMapError as exc:
+    except StagingMapError as exc:
         raise DeviceMasterError(str(exc)) from exc
 
 
@@ -146,7 +148,7 @@ def switch_cps(interlockings: list[railroad.Interlocking], stations_path: Path =
 def block_end_switches(lines: list[tuple[int, dict]], drawing=None) -> dict[str, set[str]]:
     """{block: the switches at its track's ends} of every block row whose trial names are tracks of the drawing
     (`drawing`: (bands, joined, runs), default build_device_map.solve's; its tracks build_device_map.named_tracks,
-    each strand keyed by staging_device_map.band_refs, the grammar of every level's trial names). A row's level is the
+    each strand keyed by strand_keys.band_refs, the grammar of every level's trial names). A row's level is the
     band its track is drawn on, so a track drawn on the upper band from a main level switch (Track 127-221) has that
     switch among them."""
     import build_device_map as bdm  # the drawing's tracks and their end switches (needs the plugin)
@@ -160,9 +162,9 @@ def block_end_switches(lines: list[tuple[int, dict]], drawing=None) -> dict[str,
         for ph in sdm.split_names(r["trial_name"]):
             if not ph.startswith("Track "):
                 continue  # an OS block's placeholder: its switch, not a track's ends
-            try:  # by its piece (staging_device_map.piece_of: a k/n key is the k-th block of its strand)
-                got = ends.get(sdm.piece_of(ph)[0])
-            except sdm.StagingMapError as exc:
+            try:  # by its piece (strand_keys.piece_of: a k/n key is the k-th block of its strand)
+                got = ends.get(strand_keys.piece_of(ph)[0])
+            except StagingMapError as exc:
                 raise DeviceMasterError(f"block {r['user_name']}: {exc}") from exc
             out[r["user_name"]] |= set(got or ())
     for name, sws in _staging_end_switches(lines, (bands, joined, runs)).items():
@@ -176,10 +178,10 @@ def _strand_end_switches(bands, joined, found) -> dict[str, set[str]]:
     try:
         for t in found:
             if t["band"] not in refs:
-                refs[t["band"]] = sdm.band_refs(bands, joined, t["band"])
+                refs[t["band"]] = strand_keys.band_refs(bands, joined, t["band"])
             for sid in t["strands"]:
                 ends[refs[t["band"]][sid][0]] = {v for k, v in t["ends"] if k == "sw"}
-    except sdm.StagingMapError as exc:
+    except StagingMapError as exc:
         raise DeviceMasterError(str(exc)) from exc
     return ends
 
@@ -191,7 +193,7 @@ def _staging_end_switches(lines: list[tuple[int, dict]], drawing) -> dict[str, s
         lay, _bi, _found = bdm.staging_layer(*drawing)
     except bdm.MapError as exc:
         raise DeviceMasterError(f"staging's blocks: {exc}") from exc
-    staging = {r["user_name"] for _n, r in lines if r["level"] == str(sdm.LEVEL) and r["layer"] == "block"}
+    staging = {r["user_name"] for _n, r in lines if r["level"] == railroad.STAGING_LEVEL and r["layer"] == "block"}
     tracks = {name: t for name, (t, _h) in lay.tracks.items()} | {name: p["track"] for name, p in lay.parts.items()}
     return {name: {v for k, v in tracks[name]["ends"] if k == "sw"} for name in staging & set(tracks)}
 
@@ -279,7 +281,7 @@ def _cp_problems(at: str, r: dict, cps: dict[str, set[str]], rules: CpRules, pla
                 "interlockings.csv"
             )
         elif line_places is not None:
-            blocks = [r["user_name"]] if layer == "block" else sdm.occupancy_blocks(r)
+            blocks = [r["user_name"]] if layer == "block" else railroad.device_list(r["blocks"])
             allowed = set().union(*(line_places.get(b, set()) for b in blocks))
             off = [p for p in devices.cp_list(r) if p not in allowed]
             if off:
@@ -288,7 +290,9 @@ def _cp_problems(at: str, r: dict, cps: dict[str, set[str]], rules: CpRules, pla
                     f"by no station's tracks in {STATIONS.name}"
                 )
     elif r["cp"] and r["cp"] not in cps.get(level, ()):
-        blocks = [r["user_name"]] if layer == "block" else sdm.occupancy_blocks(r) if layer == "occupancy" else []
+        blocks = (
+            [r["user_name"]] if layer == "block" else railroad.device_list(r["blocks"]) if layer == "occupancy" else []
+        )
         if ends_cps is None and blocks:
             pass  # the drawing is not read: check_device_master main says SKIPPED
         elif not any(r["cp"] in (ends_cps or {}).get(b, ()) for b in blocks):
@@ -354,7 +358,7 @@ def _table_beans(rows: list[dict], rr: railroad.Railroad) -> _TableBeans:
         layout_blocks={tables.user_name(b): b for b in tables.layout_blocks(t.root)},
         turnout_els=tables.by_any_name(tables.turnouts(t.root)),
         by_layer={"turnout": t.turnouts, "fb": t.sensors, "occupancy": t.sensors, "mast": t.masts},
-        serves={b: r for r in rows if r["layer"] == "occupancy" for b in sdm.occupancy_blocks(r)},
+        serves={b: r for r in rows if r["layer"] == "occupancy" for b in railroad.device_list(r["blocks"])},
         fb={r["user_name"] for r in rows if r["layer"] == "fb" and r["assignment"] != "none"},
         head_names={r["jmri_name"] for r in rows if r["layer"] == "head"},
         head_planned={r["system_name"] for r in rows if r["layer"] == "head" and r["system_name"]},
@@ -498,10 +502,10 @@ def check_drawing(band, lines: list[tuple[int, dict]], data: Path) -> list[str]:
     """Staging's rows against the drawing (the module text): the helix tracks drawn from their staging switches,
     each found by the name store's names in the schematic folder `data`. Every row with a level has a writer
     (hartlib.layout.devices.check_generated), whose --check reads it."""
-    return sdm.check_helix(band, sdm.load(band), sdm.staging_names(band, data))
+    return sdm.check_helix(band, sdm.load(band), strand_keys.staging_names(band, data))
 
 
-ERRORS = (DeviceMasterError, sdm.StagingMapError, railroad.FactsError, MapError, lc.BuildError)
+ERRORS = (DeviceMasterError, StagingMapError, railroad.FactsError, MapError, lc.BuildError)
 
 
 def _part(bad: list[str], fn) -> None:
@@ -547,7 +551,7 @@ def check(band=None) -> list[str]:
     staging_bad = False
     for level, mine in sorted(by_level.items()):
         got = row_problems(mine, cps, rules=CpRules(ends, places, line_places))
-        staging_bad = staging_bad or (level == str(sdm.LEVEL) and bool(got))
+        staging_bad = staging_bad or (level == railroad.STAGING_LEVEL and bool(got))
         bad += got
     _part(bad, lambda: check_rows(lines, {h.block for h in rr.helix_tracks.values()}))
     if band is not None and not staging_bad:
@@ -575,7 +579,7 @@ def main(argv=None) -> int:
         try:
             with pd.cache_on():
                 band, _opts, _core = sdm.staging_band()
-        except (sdm.StagingMapError, lc.BuildError) as exc:
+        except (StagingMapError, lc.BuildError) as exc:
             print(f"ERROR: {exc}", file=sys.stderr)
             return 2
     with pd.cache_on():
@@ -590,7 +594,7 @@ def main(argv=None) -> int:
     if not bad:
         print(
             "ok: "
-            + ", ".join(p.name for p in (DEVICE_MAP, STATIONS, sdm.MASTS))
+            + ", ".join(p.name for p in (DEVICE_MAP, STATIONS, level_masts.PATH))
             + " hold their rules"
             + (" (but the drawing)" if skipped else "")
         )

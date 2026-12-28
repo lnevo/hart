@@ -157,6 +157,7 @@ import plan_bands  # noqa: E402  band_level
 from map_error import MapError  # noqa: E402
 from plan_bands import Bands, band_levels, read_helix_tracks  # noqa: E402,F401  callers read them from this module too
 from plan_tracks import Track  # noqa: E402  a named track
+from strand_records import StagingMapError  # noqa: E402
 from hartlib.layout import (  # noqa: E402,F401  facts, the master
     block_numbering,
     layer_files,
@@ -601,14 +602,6 @@ def last_staging_masts(files: device_schema.Files) -> list[MasterCells]:
     ]
 
 
-def staging_map_error() -> type[Exception]:
-    """staging_device_map's StagingMapError, imported at call time (that module imports this one)."""
-    import staging_device_map as sdm
-
-    error: type[Exception] = sdm.StagingMapError
-    return error
-
-
 def csv_text(rows: Iterable[Mapping[str, object]], columns: Sequence[str] = COLUMNS) -> str:
     """The CSV text of `rows` under `columns` (default: the device map's), as the schematic data files are written;
     a row with a column not in `columns` stops (ValueError)."""
@@ -718,7 +711,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1 if os.environ.get("SCHEMATIC_REQUIRED") == "1" else 0
     try:
         want = wanted(drawing, inputs, args.check)
-    except (MapError, staging_map_error(), FactsError, layer_files.LayerFileError) as exc:
+    except (MapError, StagingMapError, FactsError, layer_files.LayerFileError) as exc:
         return _stopped(exc)
     stale = [p for p, text in want.texts.items() if not p.exists() or p.read_text(encoding="utf-8") != text]
     return _report_stale(stale, want.held) if args.check else _write(want, stale)

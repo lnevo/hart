@@ -72,7 +72,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("jmri/build/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, INPUTS, hartlib paths and the pinned plugin
 import build_device_map as bdm  # noqa: E402  the device map's naming helpers (base, band_level, natural)
-import staging_device_map as sdm  # noqa: E402  the staging tracks and their blocks (the level 1 rows of the device master)
+import le_common as lc  # noqa: E402
 from hartlib.layout import (  # noqa: E402,F401  the tests read B.level_masts, B.railroad
     level_devices,
     level_masts,
@@ -233,8 +233,8 @@ def bound_index(bands: Bands) -> int:
     """The index of the staging band, the one bound to the field: the band of level BOUND_LEVEL, found by its level
     (le_common.find_band), never by its title. Stops when no band, or several, are at that level."""
     try:
-        found: int = sdm.lc.find_band(bands, BOUND_LEVEL)
-    except sdm.lc.BuildError as exc:
+        found: int = lc.find_band(bands, BOUND_LEVEL)
+    except lc.BuildError as exc:
         raise CatsPanelError(f"the band bound to the field: {exc}") from exc
     return found
 

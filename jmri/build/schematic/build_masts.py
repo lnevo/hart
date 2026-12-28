@@ -42,14 +42,15 @@ hartlib.root.use("jmri/build/schematic")
 import build_device_map as bdm  # noqa: E402
 import device_map_as_built_masts as dabm  # noqa: E402  staging's masts by the rule
 from device_map_mast_records import PlanFacts, RuleError, SolvedSheet, StagingMast  # noqa: E402
+import le_common as lc  # noqa: E402
 from map_error import MapError  # noqa: E402
 import publish_draft as pd  # noqa: E402
-import staging_device_map as sdm  # noqa: E402
+from strand_records import StagingMapError  # noqa: E402
 from hartlib.layout import devices, level_masts  # noqa: E402
 from hartlib.layout import places, railroad  # noqa: E402
 
 DATA = pd.DATA
-MASTS, DEVICE_MAP = level_masts.PATH, sdm.DEVICE_MAP  # masts.csv, every level; the device master
+MASTS, DEVICE_MAP = level_masts.PATH, devices.MASTER  # masts.csv, every level; the device master
 WRITER = Path(__file__).name
 MasterCells = Mapping[str, str]  # a device master row (hartlib.layout.devices.load), its cells by column
 Facts = Mapping[tuple[int, str], PlanFacts]  # {(level, mast): its plan facts}, staging's (dabm.plan_facts)
@@ -385,8 +386,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     g.add_argument("--show", action="store_true", help="print the masts and write nothing")
     args = ap.parse_args(argv)
     try:
-        sdm.lc.plugin()
-    except sdm.lc.BuildError as exc:
+        lc.plugin()
+    except lc.BuildError as exc:
         if args.check:
             print(f"SKIPPED masts check: {exc}")
             return 1 if os.environ.get("SCHEMATIC_REQUIRED") == "1" else 0
@@ -394,7 +395,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     try:
         want, gen, vgen = build(check=args.check or args.show)
-    except (sdm.StagingMapError, sdm.lc.BuildError, MapError, railroad.FactsError) as exc:
+    except (StagingMapError, lc.BuildError, MapError, railroad.FactsError) as exc:
         # a RuleError is a MapError, a DevicesError a FactsError
         print(f"{WRITER}: {exc}", file=sys.stderr)
         return 2
