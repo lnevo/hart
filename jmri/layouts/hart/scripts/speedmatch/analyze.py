@@ -102,9 +102,9 @@ ROUTE_BLOCKS = {
         "os:35:A-39A",
         "block:23B-35B",
         "os:23:A-1A",
-        "block:1A-23A",
+        "block:1A-23A#1+1A-23A#2",
         "os:1",
-        "block:1C-5A#1+1C-5A#2",
+        "block:1C-5A",
         "os:5",
     ],
     "loop2": [
@@ -127,9 +127,9 @@ ROUTE_BLOCKS = {
         "os:35:A-39A",
         "block:23B-35B",
         "os:23:A-1A",
-        "block:1A-23A",
+        "block:1A-23A#1+1A-23A#2",
         "os:1",
-        "block:1C-5A#1+1C-5A#2",
+        "block:1C-5A",
     ],
 }
 # The warm-up lap counter counts REF (the route's first sensor) lit again after MID, the sensor

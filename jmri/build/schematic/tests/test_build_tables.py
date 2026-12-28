@@ -165,14 +165,14 @@ class Generated(unittest.TestCase):
         added since discovery fails the build, naming the mast and the wrapper to run."""
 
         def drop_source(text: str) -> str:
-            start = text.index('<signalmastlogic source="Mast 4RA">')
+            start = text.index('<signalmastlogic source="Mast 4LA">')
             return text[:start] + text[text.index("</signalmastlogic>", start) + len("</signalmastlogic>\n  ") :]
 
         disc = self.discovered_copy(drop_source)
         with mock.patch.object(tables_sml, "DISCOVERED", disc):
             code, _stdout, err = run("--check")
         self.assertEqual(2, code)
-        self.assertIn("1 mast(s) with no discovered logic they need (Mast 4RA)", err)
+        self.assertIn("1 mast(s) with no discovered logic they need (Mast 4LA)", err)
         self.assertIn("run_sml_discover.sh", err)
 
     def test_a_missing_store_stops_naming_it(self) -> None:

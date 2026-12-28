@@ -21,7 +21,7 @@ level,kind,id,device,switch_a,switch_b,parallel,half,node,index,board,ports,stat
 1,detector,det:block:33A-35A,,,,,,node:helix-staging-b,7,,,wired,
 1,detector,det:block:23B-35B,,,,,,node:helix-staging-b,8,,,wired,
 1,calibration,calibration:north-staging-a,C2 calibration relay,,,,,node:north-staging-a,,OU2,8,wired,C2 RELAY 1
-1,detector,det:block:1A-23A,,,,,,node:north-staging-a,1,,,wired,
+1,detector,det:block:1A-23A#1+1A-23A#2,,,,,,node:north-staging-a,1,,,wired,
 1,detector,det:spare:north-staging-a-2,,,,,,node:north-staging-a,2,,,wired,"spare: wired, no block assigned"
 1,detector,det:block:7B-33C,,,,,,node:north-staging-a,3,,,wired,
 1,detector,det:block:21B-25B,,,,,,node:north-staging-a,4,,,wired,
@@ -75,7 +75,7 @@ level,kind,id,device,switch_a,switch_b,parallel,half,node,index,board,ports,stat
 1,detector,det:block:3C-end,,,,,,node:peninsula-staging-a,3,,,wired,
 1,detector,det:block:3B-end,,,,,,node:peninsula-staging-a,4,,,wired,
 1,detector,det:os:5,,,,,,node:peninsula-staging-a,5,,,wired,
-1,detector,det:block:1C-5A#1+1C-5A#2,,,,,,node:peninsula-staging-a,6,,,wired,
+1,detector,det:block:1C-5A,,,,,,node:peninsula-staging-a,6,,,wired,
 1,detector,det:block:5B-7A,,,,,,node:peninsula-staging-a,7,,,wired,
 1,detector,det:block:5C-7B,,,,,,node:peninsula-staging-a,8,,,wired,
 1,turnout,switch:25,,,,,,node:north-staging-b,0,OU1,"1,2",wired,

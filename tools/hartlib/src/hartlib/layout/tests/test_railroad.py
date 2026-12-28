@@ -171,15 +171,15 @@ class Invariants(Copy):
         )
 
     def test_a_staging_mast_on_a_block_staging_has_not(self) -> None:
-        self.edit("masts", "1,Mast 2L,st:brick,1,Track Main West,", "1,Mast 2L,st:brick,1,Track Nowhere,")
+        self.edit("masts", "1,Mast 2R,st:brick,1,Track Main West,", "1,Mast 2R,st:brick,1,Track Nowhere,")
         self.assertIn(
-            "masts.csv: Mast 2L: block Track Nowhere is no level 1 block row of the device master",
+            "masts.csv: Mast 2R: block Track Nowhere is no level 1 block row of the device master",
             self.problems("masts"),
         )
 
     def test_staging_blocks(self) -> None:
         # a leg's ID is a device of the master (read_switch_rows), but here an occupancy, not a block
-        self.edit("switches", "1,1,,os:1,os:3,block:1C-5A#1+1C-5A#2,", "1,1,,os:1,os:3,det:os:3,")
+        self.edit("switches", "1,1,,os:1,os:3,block:1C-5A,", "1,1,,os:1,os:3,det:os:3,")
         self.assertIn(
             "Switch 1 (switches.csv): thrown leg BS Switch 3 is no staging block row of the device master",
             self.problems("staging-blocks"),

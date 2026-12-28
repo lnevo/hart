@@ -180,7 +180,7 @@ class Copy(unittest.TestCase):
             r"not a block ID",
         ):
             L.merged(self.data, "preferences")
-        whole["staging"]["turnbacks"] = ["block:1C-5A#1+1C-5A#2"]
+        whole["staging"]["turnbacks"] = ["block:1A-23A#1+1A-23A#2"]
         L.path("preferences", self.data).write_text(L.dumps(whole), encoding="utf-8")
         with self.assertRaisesRegex(
             L.LayerFileError,

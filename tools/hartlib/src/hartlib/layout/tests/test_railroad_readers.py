@@ -187,8 +187,8 @@ class Readers(Copy):
         self.fails(lambda: R.read_rows(noted, ("mast",), note=True), "noted.csv line 1: the note line")
 
     def test_a_mast_needs_its_facing_block(self) -> None:
-        self.edit("masts", "1,Mast 2L,st:brick,1,Track Main West,", "1,Mast 2L,st:brick,1,,")
-        self.fails(lambda: R.read_masts(self.src.masts), "masts.csv line 6: mast Mast 2L: a visible mast faces a block")
+        self.edit("masts", "1,Mast 2R,st:brick,1,Track Main West,", "1,Mast 2R,st:brick,1,,")
+        self.fails(lambda: R.read_masts(self.src.masts), "masts.csv line 7: mast Mast 2R: a visible mast faces a block")
 
     def test_read_masts_gives_the_rows_of_the_levels_asked_for(self) -> None:
         staging = R.read_masts(self.src.masts, levels=(1,))
@@ -383,13 +383,13 @@ class Readers(Copy):
 
     def test_brick_plane_is_one_interlocking_and_brick_plane_is_a_signalled_block(self) -> None:
         # cp:brick, Brick Plane, holds Switches 1, 3 and 5 (ADR-024); Track Brick-Plane, inside it, holds a train, so
-        # Masts 2R and 6R stand at its ends facing it
+        # Masts 2L and 6R stand at its ends facing it
         got = {i.name: i for i in R.read_interlockings(REPO.interlockings, (1,))}
         self.assertEqual(got["Brick Plane"].switches, ("1", "3", "5"))
         self.assertEqual(got["Brick Plane"].no_train, ())
         with REPO.masts.open(newline="") as f:
             facing = {r["mast"]: r["facing"] for r in csv.DictReader(f) if r["level"] == "1"}
-        self.assertEqual(facing.get("Mast 2R"), "Track Brick-Plane")
+        self.assertEqual(facing.get("Mast 2L"), "Track Brick-Plane")
         self.assertEqual(facing.get("Mast 6R"), "Track Brick-Plane")
 
     def test_no_train_is_pairs_of_the_interlockings_own_switches_on_staging(self) -> None:

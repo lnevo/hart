@@ -330,7 +330,7 @@ class StagingLines(unittest.TestCase):
                 ("1", "block:37B-helix"): "Track Helix Inner",
                 ("1", "block:5B-7A"): "Track East Ext",
                 ("1", "block:23B-35B"): "Track West Ext",
-                ("1", "block:1A-23A"): "Track Main West",
+                ("1", "block:1A-23A#1+1A-23A#2"): "Track Main West",
             }
             got = M.read_lines("staging", path, names)
             self.assertEqual((got[1]["from"], got[1]["to"]), ("35@Lead East", "Helix West"))

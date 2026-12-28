@@ -4,12 +4,12 @@
  "staging": {
   "_layer": 1,
   "_note": "Facts about the railroad that the AnyRail plan 5.3c does not hold or holds wrongly. Every output uses them. Since 5.3c (owner, 2026-11-19) the plan draws the Switch 7 crossover, Switches 13, 11 and 9 with EH-1 to EH-3, and no crossover T41/T43, all left-hand as built; the helix comes from the plan, cut at -5 cm (the schematic-maps plugin's schematic anyplan --cut -5 --stubs).",
-  "left_end": "block:3B-end",
+  "left_end": "block:9B-end",
   "direction_breaks": [
-   "1C-5A",
+   "1A-23A",
    "37C-39C"
   ],
-  "_direction_breaks": "The runs where direction turns back (Brick-Plane, and K-1/K-2 between Switches 37 and 39): a mast's direction and its L or R letter come from these, never from where the drawing folds (jmri/build/schematic/direction_breaks.py).",
+  "_direction_breaks": "The runs where direction turns back (Main West, and K-1/K-2 between Switches 37 and 39): a mast's direction and its L or R letter come from these, never from where the drawing folds (jmri/build/schematic/direction_breaks.py).",
   "edits": [
    {
     "op": "relabel",

@@ -111,7 +111,7 @@ class SmlCurrentTest(unittest.TestCase):
         import build_tables as bt
 
         text = self.base().decode("utf-8")
-        mast = text.replace("<userName>Mast 4RA</userName>", "<userName>Mast 4RAx</userName>", 1)
+        mast = text.replace("<userName>Mast 4LA</userName>", "<userName>Mast 4RAx</userName>", 1)
         self.assertNotEqual(mast, text)
         self.assertNotEqual(bt.discovery_digest(text.encode()), bt.discovery_digest(mast.encode()))
         track = re.sub(r"(<tracksegment [^>]*?)ident=\"([^\"]+)\"", r'\1ident="\2x"', text, count=1)

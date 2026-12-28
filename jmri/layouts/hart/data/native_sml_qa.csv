@@ -17,7 +17,7 @@ qa00_rest,15,before,det:os:35:A-39A,INACTIVE,,,
 qa00_rest,16,before,det:os:35:A-33A,INACTIVE,,,
 qa00_rest,17,before,det:block:33A-35A,INACTIVE,,,
 qa00_rest,18,before,det:block:23B-35B,INACTIVE,,,
-qa00_rest,19,before,det:block:1A-23A,INACTIVE,,,
+qa00_rest,19,before,det:block:1A-23A#1+1A-23A#2,INACTIVE,,,
 qa00_rest,20,before,det:block:7B-33C,INACTIVE,,,
 qa00_rest,21,before,det:os:1,INACTIVE,,,
 qa00_rest,22,before,det:os:5,INACTIVE,,,
@@ -80,12 +80,12 @@ qa09_117_thrown,5,after,switch:7,CLOSED,,,
 qa10_100_thrown,1,about,,,,,100 THROWN + 102 CLOSED: Plane East Ext lined to EE West Main West.
 qa10_100_thrown,2,before,switch:1,THROWN,,,
 qa10_100_thrown,3,expect,,,mast:5:B:west,nonstop,
-qa10_100_thrown,4,expect,,,mast:1:A:west,nonstop,dest Mast 8RB via Switch 1 thrown and Switch 5 closed
+qa10_100_thrown,4,expect,,,mast:1:A:east,nonstop,dest Mast 8RB via Switch 1 thrown and Switch 5 closed
 qa10_100_thrown,5,expect,,,mast:23:A-1A:B:west,Clear,
 qa11_100T_main_west_occ,1,about,,,,,100 THROWN + Main West occupied: Plane East Ext route fouled.
-qa11_100T_main_west_occ,2,before,det:block:1A-23A,ACTIVE,,,
+qa11_100T_main_west_occ,2,before,det:block:1A-23A#1+1A-23A#2,ACTIVE,,,
 qa11_100T_main_west_occ,3,expect,,,mast:5:B:west,stop,
-qa11_100T_main_west_occ,4,after,det:block:1A-23A,INACTIVE,,,
+qa11_100T_main_west_occ,4,after,det:block:1A-23A#1+1A-23A#2,INACTIVE,,,
 qa11_100T_main_west_occ,5,after,switch:1,CLOSED,,,
 qa12_back_to_rest,1,about,,,,,Everything back at field rest.
 qa12_back_to_rest,2,expect,,,mast:39:B:west,nonstop,

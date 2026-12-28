@@ -40,8 +40,8 @@
       </property>
     </properties>
   </mastproperties>
-  <signalmastlogic source="Mast 4RA">
-    <sourceSignalMast>Mast 4RA</sourceSignalMast>
+  <signalmastlogic source="Mast 4LA">
+    <sourceSignalMast>Mast 4LA</sourceSignalMast>
     <destinationMast destination="Mast 24RA">
       <destinationSignalMast>Mast 24RA</destinationSignalMast>
       <comment />
@@ -53,8 +53,8 @@
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
   </signalmastlogic>
-  <signalmastlogic source="Mast 4RB">
-    <sourceSignalMast>Mast 4RB</sourceSignalMast>
+  <signalmastlogic source="Mast 4LB">
+    <sourceSignalMast>Mast 4LB</sourceSignalMast>
     <destinationMast destination="Mast 24RA">
       <destinationSignalMast>Mast 24RA</destinationSignalMast>
       <comment />
@@ -107,8 +107,8 @@
   </signalmastlogic>
   <signalmastlogic source="Mast 6LB">
     <sourceSignalMast>Mast 6LB</sourceSignalMast>
-    <destinationMast destination="Mast 2R">
-      <destinationSignalMast>Mast 2R</destinationSignalMast>
+    <destinationMast destination="Mast 2L">
+      <destinationSignalMast>Mast 2L</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -118,8 +118,8 @@
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
   </signalmastlogic>
-  <signalmastlogic source="Mast 2R">
-    <sourceSignalMast>Mast 2R</sourceSignalMast>
+  <signalmastlogic source="Mast 2L">
+    <sourceSignalMast>Mast 2L</sourceSignalMast>
     <destinationMast destination="Mast 24RA">
       <destinationSignalMast>Mast 24RA</destinationSignalMast>
       <comment />
@@ -133,8 +133,8 @@
   </signalmastlogic>
   <signalmastlogic source="Mast 6LA">
     <sourceSignalMast>Mast 6LA</sourceSignalMast>
-    <destinationMast destination="Mast 2R">
-      <destinationSignalMast>Mast 2R</destinationSignalMast>
+    <destinationMast destination="Mast 2L">
+      <destinationSignalMast>Mast 2L</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -182,8 +182,8 @@
   </signalmastlogic>
   <signalmastlogic source="Mast 24L">
     <sourceSignalMast>Mast 24L</sourceSignalMast>
-    <destinationMast destination="Mast 2L">
-      <destinationSignalMast>Mast 2L</destinationSignalMast>
+    <destinationMast destination="Mast 2R">
+      <destinationSignalMast>Mast 2R</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>
@@ -641,8 +641,8 @@
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
   </signalmastlogic>
-  <signalmastlogic source="Mast 2L">
-    <sourceSignalMast>Mast 2L</sourceSignalMast>
+  <signalmastlogic source="Mast 2R">
+    <sourceSignalMast>Mast 2R</sourceSignalMast>
     <destinationMast destination="Mast 6R">
       <destinationSignalMast>Mast 6R</destinationSignalMast>
       <comment />
@@ -775,8 +775,8 @@
       <useLayoutEditorBlocks>yes</useLayoutEditorBlocks>
       <lockTurnouts>no</lockTurnouts>
     </destinationMast>
-    <destinationMast destination="Mast 2L">
-      <destinationSignalMast>Mast 2L</destinationSignalMast>
+    <destinationMast destination="Mast 2R">
+      <destinationSignalMast>Mast 2R</destinationSignalMast>
       <comment />
       <enabled>yes</enabled>
       <allowAutoMaticSignalMastGeneration>no</allowAutoMaticSignalMastGeneration>

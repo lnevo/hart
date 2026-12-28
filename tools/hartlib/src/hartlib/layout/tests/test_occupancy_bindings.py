@@ -71,7 +71,7 @@ class OnACopy(unittest.TestCase):
         before = digicon_lib.load_disciplines(self.files.master)
         self.assertEqual(before["Track Main West"], "CTC")
         self.assertEqual(before["Track W-1"], "CTC")  # YARD is written to the desks as CTC
-        set_field_cell(self.files, "block:1A-23A", "")  # Track Main West
+        set_field_cell(self.files, "block:1A-23A#1+1A-23A#2", "")  # Track Main West
         set_field_cell(self.files, "block:3B-end", "CTC")  # Track W-1
         after = digicon_lib.load_disciplines(self.files.master)
         self.assertNotIn("Track Main West", after)

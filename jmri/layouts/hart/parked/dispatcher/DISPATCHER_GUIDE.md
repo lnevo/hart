@@ -203,7 +203,7 @@ stations unless you are locking a one-way plant for the session.
 ## 9. NX on HART Railroad (separate desk)
 
 JMRI Entry/Exit lives on **HART Railroad** as a **white USS lamp** on the
-approach track into each CTC switch (`NX Mast 2L`, `NX Mast 6LB`, …). It turns
+approach track into each CTC switch (`NX Mast 2R`, `NX Mast 6LB`, …). It turns
 **green** when that end of a route is active. That is not the Dispatcher
 System pair: the **loco** is MoveTo, the **small track-circuit square** is
 progress.
@@ -223,8 +223,8 @@ Signal Mode**. Store from PanelPro if you change it there.
 
 1. Open **PanelPro**.
 2. Click the white lamp, then the exit lamp to line turnouts / SML.
-3. First prove-out pair: **NX Mast 2L → NX Mast 6LB** (Brick main) and
-   **NX Mast 4RA → NX Mast 2L** (OS W-1 out).
+3. First prove-out pair: **NX Mast 2R → NX Mast 6LB** (Brick main) and
+   **NX Mast 4LA → NX Mast 2R** (OS W-1 out).
 
 Do not click Dispatcher System **MoveTo** labels as NX points — those are a
 different desk. Yard stubs are not NX ends (switches 7, 9, 11 and 13 are wired with motors).

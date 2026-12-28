@@ -76,7 +76,7 @@ LABELS_CSV = PORTAL / "scripts/layout_docs_labels.csv"
 LABEL_COLUMNS = ["id", "label"]
 # The sections whose lengths the page's text states (facts)
 YARD = ("block:15B-23B", "block:17C-29C", "block:19C-27C", "block:21C-25C", "block:21B-25B")  # Y1 to Y5
-RS1, SIDING = "block:1A-23A", "block:5C-7B"
+RS1, SIDING = "block:1A-23A#1+1A-23A#2", "block:5C-7B"
 PLANS = sorted(DRAWINGS.glob("P*.svg"))  # the plans, each labelled with every staging switch number
 # A switch label on the plans: "Sw <n>" on P0; on P1 to P5 a number in the labels' bold grey, which no other number has
 P0_LABEL = re.compile(r"Sw (\d+)")
