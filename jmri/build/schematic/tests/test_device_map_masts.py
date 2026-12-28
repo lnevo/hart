@@ -515,7 +515,7 @@ class Rows(unittest.TestCase):
             dict(mast="Mast 4LA", role="hidden", facing="Track W-1", dir="west"),
         ]
         keys = {"n7": ("OS 7 A-13C", "os:7:A-13C"), "n1": ("OS Switch 1", "os:1")}
-        with unittest.mock.patch.object(dmm.sdm, "os_keys", lambda band: keys):
+        with unittest.mock.patch.object(dabm.strand_keys, "os_keys", lambda band: keys):
             got = dmm.mast_ids(band, ms, {"Track K-2": "block:37C-39C#1", "Track W-1": "block:3B-end"})
             self.assertEqual(
                 got, ["mast:7:A-13C:A:west", "mast:1:A:west", "mast:block:37C-39C#1:west", "mast:block:3B-end:west"]
@@ -640,7 +640,7 @@ class EdgeCases(unittest.TestCase):
         band = {"nodes": {"n7": {"label": "7"}}}
         ms = [dict(mast="Mast 8LA", role="home", node="n7", leg="E", dir="west")]
         with (
-            unittest.mock.patch.object(dmm.sdm, "os_keys", lambda band: {}),
+            unittest.mock.patch.object(dabm.strand_keys, "os_keys", lambda band: {}),
             self.assertRaisesRegex(dmm.RuleError, "Mast 8LA: no device ID for a home mast"),
         ):
             dmm.mast_ids(band, ms, {})
