@@ -171,7 +171,7 @@ def owner_over(row: Mapping[str, str], field: Mapping[str, str] | None) -> Maste
     the builder gives what readers will see (a user name included: the owner's name is the device's on every level).
     A jmri_comment with hartlib.layout.devices.OCCUPANCY_MARK is the builder's to fill: the generated cell stands when it
     is already the field text with the mark filled (as devices.merge takes it), else the field text is taken as it is
-    for the caller to fill (staging_rows' wire_block). A field jmri_name with no field assignment sets the
+    for the caller to fill (device_map_as_built.block_comment). A field jmri_name with no field assignment sets the
     assignment its name gives (devices.assignment_of: a swap is that one cell, ADR-028). The description is written again from the result
     (devices.describe). `row` as it is (a copy) when `field` is None."""
     out = dict(row)

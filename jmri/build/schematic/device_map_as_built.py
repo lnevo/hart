@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import NamedTuple
 
 import block_layer
@@ -20,13 +21,11 @@ from device_map_inputs import (
     staging_cps,
 )
 from device_map_level_keys import end_switches, helix_ends, line_cp, part_row, staging_keys
-from device_map_master import master_rows
+from device_map_master import Beans, NameMemory, check_numbers_kept, master_rows, part_bean_names, staging_part_names
 from device_map_plant import CORNER
 from device_map_records import MasterCells
 from device_map_rows import Device, Wired, check_unique, device_row, owner_over
-from device_map_schematic import builder, helix_tracks, line_role
-from device_map_staging import StagingSources, staging_layer
-from device_map_staging_beans import Beans, NameMemory, check_numbers_kept, part_bean_names, staging_part_names
+from device_map_schematic import builder, helix_tracks, line_role, staging_layer
 from hartlib.layout import device_ids, devices, layer_files, level_devices, railroad
 from map_error import MapError
 from plan_bands import Bands
@@ -34,6 +33,13 @@ from plan_tracks import Joined, Runs
 
 natural = railroad.natural
 OCCUPANCY = re.compile(r"occupancy .*$")
+
+
+class StagingSources(NamedTuple):
+    exceptions: Path | None = None
+    pins: Path | None = None
+    places: Places | None = None
+    part_names: NameMemory | None = None
 
 
 class AsBuiltBlocks(NamedTuple):

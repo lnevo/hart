@@ -11,6 +11,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from device_map_fixtures import BD, R, cp, rows, track  # noqa: E402
+import device_map_master as master  # noqa: E402
 
 
 class Pure(unittest.TestCase):
@@ -108,7 +109,7 @@ class Pure(unittest.TestCase):
         2026-11-20): its block and layout block names stay as its row has them, and a new part takes the next number
         free for both (IB:AUTO:<n>, ILB<n>), in name order, so no name shifts."""
         taken = {"IB:AUTO:0051", "ILB51", "ILB53", "IB:AUTO:0054"}
-        got = BD.part_bean_names(
+        got = master.part_bean_names(
             ["Track 9-11", "Track 1-3 at 1", "Track 11-13"], {"Track 11-13": ("IB:AUTO:0060", "ILB60")}, taken
         )
         self.assertEqual(
@@ -122,9 +123,9 @@ class Pure(unittest.TestCase):
         with self.assertRaisesRegex(
             BD.MapError, "Track 9-11: its row has jmri_name IB:AUTO:0051, which another bean has"
         ):
-            BD.part_bean_names(["Track 9-11"], {"Track 9-11": ("IB:AUTO:0051", "ILB70")}, taken)
+            master.part_bean_names(["Track 9-11"], {"Track 9-11": ("IB:AUTO:0051", "ILB70")}, taken)
         with self.assertRaisesRegex(BD.MapError, "Track 9-11: its row has a jmri_name or a layout_block, not both"):
-            BD.part_bean_names(["Track 9-11"], {"Track 9-11": ("IB:AUTO:0070", "")}, taken)
+            master.part_bean_names(["Track 9-11"], {"Track 9-11": ("IB:AUTO:0070", "")}, taken)
 
     def test_nodes_pack_lcos_ids_and_overflow_in_area_order(self):
         nodes = BD.Nodes([R.LcosNode(0, 2, "West", 33), R.LcosNode(0, 2, "West", 43)])

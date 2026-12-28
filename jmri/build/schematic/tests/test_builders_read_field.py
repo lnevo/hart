@@ -24,8 +24,9 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
 import build_device_map as bdm  # noqa: E402
+import device_map_as_built  # noqa: E402
+import device_map_master  # noqa: E402
 import device_map_masts as dmm  # noqa: E402
-import device_map_staging  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
 
 GENERATED = os.path.realpath(devices.MASTER)
@@ -71,22 +72,16 @@ class TheStagingRows(unittest.TestCase):
             raise unittest.SkipTest(str(exc))
 
     def test_staging_rows_read_the_field_file_and_never_the_generated_one(self):
-        names = bdm.staging_part_names()  # the names taken: the generated file, read before the watch
-        given = device_map_staging.StagingSources(part_names=names)
+        names = device_map_master.staging_part_names()  # the names taken: the generated file, read before the watch
+        given = device_map_as_built.StagingSources(part_names=names)
         with opens() as got:
             made = bdm.staging_generated_rows(self.bands, self.joined, self.runs, devices.Files.here(), given)
         self.assertNotIn(GENERATED, got)
         self.assertIn(FIELD, got)
         self.assertGreater(len(made), 100)
-        with opens() as got:
-            rows, drawn = bdm.staging_rows(self.bands, self.joined, self.runs, sources=given)
-        self.assertNotIn(GENERATED, got)
-        self.assertIn(FIELD, got)
-        self.assertGreater(len(rows), 100)
-        # drawn: every block row's id, and only those, by the name the drawing gives it
-        blocks = {r["id"]: r for r in rows if r["layer"] == "block" and not r["part_of"]}
-        self.assertEqual(set(drawn), set(blocks))
-        self.assertEqual(len(set(drawn.values())), len(drawn))  # one generated name per block
+        blocks = [r for r in made if r["layer"] == "block" and not r["part_of"]]
+        self.assertEqual(len({r["id"] for r in blocks}), len(blocks))
+        self.assertEqual(len({r["user_name"] for r in blocks}), len(blocks))  # one generated name per block
 
     def test_staging_switch_rows_read_the_field_file_and_never_the_generated_one(self):
         with opens() as got:

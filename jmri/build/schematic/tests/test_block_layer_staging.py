@@ -1,4 +1,4 @@
-"""build_device_map.staging_rows from block_layer: rows, wired rows, pins: wiki/pipelines/schematic-panels.md"""
+"""Staging's rows from block_layer: block rows, pins: wiki/pipelines/schematic-panels.md"""
 
 from __future__ import annotations
 
@@ -19,24 +19,16 @@ hartlib.root.use("jmri/build/schematic/tests", "jmri/build/schematic")
 import block_layer as BL  # noqa: E402
 import build_device_map as bdm  # noqa: E402
 import device_map_as_built as AB  # noqa: E402
-import device_map_staging as DMS  # noqa: E402
+import device_map_master as master  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
 from repo_read_only import RepoReadOnly  # noqa: E402
-from block_layer_fixtures import remove, temp_file  # noqa: E402
+from block_layer_fixtures import owned_switch_rows, remove, temp_file  # noqa: E402
 
-B, N, P = "node:west-staging-b", "north-staging-a", "node:peninsula-staging-a"
-
-
-def owned_switch_rows(files=None, path=None):
-    """build_device_map.staging_switch_rows as master rows, the owner's values over them as owned_rows puts them."""
-    files = files or bdm.device_files()
-    field = devices.field_index(files)
-    made = bdm.master_rows(bdm.staging_switch_rows(files, path))
-    return [bdm.owner_over(r, field.get(devices.key_of(r))) for r in made]
+B, N = "node:west-staging-b", "north-staging-a"
 
 
 class StagingRows(RepoReadOnly, unittest.TestCase):
-    """build_device_map.staging_rows over a copy of the two files: the owner's cells come from devices_field.csv, the
+    """device_map_as_built.staging_generated_rows over a copy of the two files: the owner's cells come from devices_field.csv, the
     rest is the builder's, and a block with no field row, or a field row with no block, stops."""
 
     @classmethod
@@ -63,12 +55,11 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
             files.field.write_text(devices.master_text(rows), encoding="utf-8")
         return files
 
-    def rows(self, edit=None, extra_exception="", pins=None, places=None, files=None):
-        """staging_rows over a copy of the two files (the field file `edit`ed), of block_overrides.csv (plus
+    def rows(self, edit=None, extra_exception="", pins=None, places=None, files=None, names=None):
+        """The rows (general) over a copy of the two files (the field file `edit`ed), of block_overrides.csv (plus
         `extra_exception`) and of wiring.csv (`pins`: a function of its text)."""
         self.files = files or self.pair(edit)
-        sources = self.sources(extra_exception, pins, places)
-        return bdm.staging_rows(self.bands, self.joined, self.runs, self.files, sources).rows
+        return self.general(self.files, extra_exception=extra_exception, pins=pins, places=places, names=names)
 
     def sources(self, extra_exception="", pins=None, places=None, names=None):
         ex = temp_file("block_overrides.csv", BL.overrides_path().read_text(encoding="utf-8") + extra_exception)
@@ -76,10 +67,10 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         text = bdm.WIRING.read_text(encoding="utf-8")
         pf = temp_file("wiring.csv", pins(text) if pins else text)
         self.addCleanup(remove, pf)
-        return DMS.StagingSources(ex, pf, places, names)
+        return AB.StagingSources(ex, pf, places, names)
 
     def general(self, files, **changed):
-        """The general path's rows as master_outputs would finish them."""
+        """staging_generated_rows' rows as master_outputs finishes them."""
         made = AB.staging_generated_rows(self.bands, self.joined, self.runs, files, self.sources(**changed))
         rows, generated = bdm.owned_rows([], [*self.main_blocks(), *made], files)
         final = bdm.device_merge.follow_renames(rows, generated)
@@ -92,14 +83,52 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
             r for r in devices.generated_rows() if r["layer"] == "block" and r["level"] in bdm.block_numbering.LEVELS
         ]
 
-    def today(self, files, **changed):
-        """staging_rows' rows as master_outputs finishes them."""
-        sources = self.sources(**changed)
-        rows, drawn = bdm.staging_rows(self.bands, self.joined, self.runs, files, sources)
-        generated = [dict(r, user_name=drawn.get(r["id"], r["user_name"])) for r in rows]
-        return [dict(r) for r in bdm.device_merge.follow_renames(rows, generated)]
+    def check_changes(self, got, want):
+        """`got` is the committed master's level 1 block and occupancy rows but for `want` ({id: its changed cells, or
+        None for a row that is gone; a new row's cells that are not empty}), each kind of row in name order."""
+        kinds = ("block", "occupancy")
+        held = {r.id: r.cells() for r in devices.load() if r.level_cell == "1" and r.layer in kinds}
+        rows = {r["id"]: r for r in got}
+        self.assertEqual(len(rows), len(got))
+        changed = dict.fromkeys(held.keys() - rows.keys())
+        for ident, row in rows.items():
+            was = held.get(ident) or dict.fromkeys(row, "")
+            if cells := {c: v for c, v in row.items() if v != was[c]}:
+                changed[ident] = cells
+        self.assertEqual(changed, want)
+        blocks = [i for i, r in held.items() if r["layer"] == "block"]
+        self.assertEqual([r["id"] for r in got[: len(blocks)]], blocks)
+        names = [r["user_name"] for r in got[len(blocks) :]]
+        self.assertEqual(names, sorted(names, key=bdm.natural))
 
-    def test_the_general_path_gives_todays_occupancy_and_spare_rows(self):
+    @staticmethod
+    def spare(n, k):
+        """The cells of the spare row of input `k` of node `n`."""
+        sensor, name = f"M2S{n}{k - 1:02d}", f"unused Block {n}-{k}"
+        return dict(
+            level="1",
+            layer="occupancy",
+            role="spare",
+            id=f"spare:{sensor}",
+            user_name=name,
+            assignment="spare",
+            system_name=sensor,
+            jmri_name=sensor,
+            node=str(n),
+            wiring=f"Node: {n} Block: {k}",
+            detector="none",
+            written_by="build_device_map.py",
+            description=f"Spare detector {name}: a field detector with no block assigned.",
+        )
+
+    @staticmethod
+    def west_part():
+        """The changed cells of Track 9-11 when the owner calls OS Switch 9 OS Engine House West."""
+        row = next(r.cells() for r in devices.load() if r.id == "block:9A-11C")
+        cells = ("jmri_comment", "notes", "part_of", "description")
+        return {c: row[c].replace("OS Switch 9", "OS Engine House West") for c in cells}
+
+    def test_the_general_path_gives_the_occupancy_and_spare_rows(self):
         def cells(name, **new):
             def edit(rows):
                 self.field(rows, name).update(new)
@@ -119,27 +148,86 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
                 "det:spare:north-staging-a-2,", "det:block:7A-13C,"
             )
 
-        names = DMS.staging_part_names()
-        number = {"block:33A-35A": DMS.Beans("IB:AUTO:0999", "ILB999")}
+        names = master.staging_part_names()
+        number = {"block:33A-35A": master.Beans("IB:AUTO:0999", "ILB999")}
         part = {"extra_exception": "1,track,33,35,,,os:33,,,\n", "names": names._replace(mine=names.mine | number)}
-        for what, edit, changed, spares in (
-            ("committed", None, {}, 2),
-            ("block on a spare input", None, {"pins": to_spare}, 2),
-            ("block that is now a part", gone, part, 3),
-            ("renamed detector", cells("BS Barn", user_name="A Barn", notes="east wall", stop="yes"), {}, 2),
-            ("detector named as an input", cells("BS Barn", user_name="unused Block 13-1"), {}, 2),
-            ("owner's cells equal to the rule's", cells("BS Barn", node="13", jmri_name="M2S1300"), {}, 2),
-            ("owner's role and detector", cells("BS Barn", role="spur", detector="planned"), {}, 2),
-            ("owner's block cells and no detector row", bare, {}, 2),
+        barn = "det:block:7A-13C"
+        on_spare = {
+            "spare:M2S201": None,
+            "spare:M2S1300": self.spare(13, 1),
+            "block:7A-13C": {
+                "node": "2",
+                "jmri_comment": "Lead Switch 7 to Switch 13; occupancy Block 2-2 / M2S201",
+            },
+            barn: {"system_name": "M2S201", "jmri_name": "M2S201", "node": "2", "wiring": "Node: 2 Block: 2"},
+        }
+        now_part = {
+            "det:block:33A-35A": None,
+            "spare:M2S106": self.spare(1, 7),
+            "block:33A-35A": {
+                "role": "part",
+                "assignment": "virtual",
+                "system_name": "",
+                "jmri_name": "IB:AUTO:0999",
+                "node": "",
+                "jmri_comment": "Part of OS Switch 33, the track from Switch 33 to Switch 35; "
+                "occupancy Block 12-8 / M2S1207",
+                "notes": "a piece of the 262.0 cm track from Switch 33 to Switch 35, part of OS Switch 33 "
+                f"(block_overrides.csv line {len(BL.overrides_path().read_text(encoding='utf-8').splitlines()) + 1})",
+                "layout_block": "ILB999",
+                "cats_discipline": "",
+                "part_of": "OS Switch 33",
+                "description": "Piece Track East Lead of block OS Switch 33: a JMRI block of its own on "
+                "OS Switch 33's occupancy sensor.",
+            },
+        }
+        renamed = {"user_name": "A Barn", "notes": "east wall", "stop": "yes", "description": "Track block A Barn."}
+        as_input = {"user_name": "unused Block 13-1", "description": "Track block unused Block 13-1."}
+        spur = {
+            "role": "spur",
+            "detector": "planned",
+            "description": "Block BS Barn: a spur that ends at a buffer stop.",
+        }
+        home = {
+            "os:9": {
+                "cp": "Princess",
+                "role": "home",
+                "user_name": "OS Engine House West",
+                "description": "Signal mast OS Engine House West at a switch, facing its track.",
+            },
+            "block:9A-11C": self.west_part(),
+            "det:os:9": {
+                "cp": "Princess",
+                "role": "home",
+                "user_name": "BS OS Engine House West",
+                "notes": "blocks OS Engine House West",
+                "blocks": "OS Engine House West",
+                "description": "Signal mast BS OS Engine House West at a switch, facing its track.",
+            },
+        }
+        for what, edit, changed, spares, want in (
+            ("committed", None, {}, 2, {}),
+            ("block on a spare input", None, {"pins": to_spare}, 2, on_spare),
+            ("block that is now a part", gone, part, 3, now_part),
+            (
+                "renamed detector",
+                cells("BS Barn", user_name="A Barn", notes="east wall", stop="yes"),
+                {},
+                2,
+                {barn: renamed},
+            ),
+            ("detector named as an input", cells("BS Barn", user_name="unused Block 13-1"), {}, 2, {barn: as_input}),
+            ("owner's cells equal to the rule's", cells("BS Barn", node="13", jmri_name="M2S1300"), {}, 2, {}),
+            ("owner's role and detector", cells("BS Barn", role="spur", detector="planned"), {}, 2, {barn: spur}),
+            ("owner's block cells and no detector row", bare, {}, 2, home),
         ):
             with self.subTest(what=what):
-                files = self.pair(edit)
-                got, want = self.general(files, **changed), self.today(files, **changed)
-                self.assertEqual(got, want)
+                got = self.general(self.pair(edit), **changed)
+                self.check_changes(got, want)
                 self.assertEqual([r["layer"] for r in got], ["block"] * 59 + ["occupancy"] * 45)
                 self.assertEqual(sum(r["role"] == "spare" for r in got), spares)
 
-    def test_the_general_path_gives_todays_block_and_part_rows(self):
+    def test_the_general_path_gives_the_block_and_part_rows(self):
         def rename(rows):
             next(r for r in rows if r["id"] == "os:9")["user_name"] = "OS Engine House West"
             return rows
@@ -163,19 +251,54 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
 
             return edit
 
-        for what, edit, changed in (
-            ("comment that reads as wiring", owned(jmri_comment="Node: 4 lead; {occupancy}"), {}),
-            ("line block the owner calls an OS block", owned(role="os"), {}),
-            ("committed", None, {}),
-            ("renamed block", rename, {}),
-            ("rewired blocks", None, {"pins": swap}),
-            ("block with no bean names", unnamed, {}),
-            ("block with no field row", gone, {}),
+        barn, detector = "block:7A-13C", "occupancy Block 13-1 / M2S1300"
+        as_os = {
+            "cp": "",
+            "role": "os",
+            "description": "Block Track Barn: the track through the points of its switch.",
+        }
+        renamed = {
+            "os:9": {
+                "user_name": "OS Engine House West",
+                "description": "Block OS Engine House West: the track through the points of its switch.",
+            },
+            "block:9A-11C": self.west_part(),
+            "det:os:9": {"blocks": "OS Engine House West"},
+        }
+        nine, eleven = "occupancy Block 13-2 / M2S1301", "occupancy Block 13-8 / M2S1307"
+        rewired = {
+            "os:9": {"jmri_comment": f"Engine House, Switch 9; {nine}"},
+            "os:11": {"jmri_comment": f"Engine House lead, Switch 11; {eleven}"},
+            "block:9A-11C": {"jmri_comment": f"Part of OS Switch 9, the track from Switch 9 to Switch 11; {nine}"},
+            "block:11A-13B": {"jmri_comment": f"Part of OS Switch 11, the track from Switch 11 to Switch 13; {eleven}"},
+            "det:os:9": {"system_name": "M2S1301", "jmri_name": "M2S1301", "wiring": "Node: 13 Block: 2"},
+            "det:os:11": {"system_name": "M2S1307", "jmri_name": "M2S1307", "wiring": "Node: 13 Block: 8"},
+        }
+        # the next free number, whose layout block is the one the owner's row held
+        numbered = {"assignment": "virtual", "system_name": "", "jmri_name": "IB:AUTO:0062"}
+        made = numbered | {"jmri_comment": f"Track Barn; {detector}", "cats_discipline": ""}
+        for what, edit, changed, want in (
+            (
+                "comment that reads as wiring",
+                owned(jmri_comment="Node: 4 lead; {occupancy}"),
+                {},
+                {barn: {"jmri_comment": f"Node: 4 lead; {detector}"}},
+            ),
+            (
+                "line block the owner calls an OS block",
+                owned(role="os"),
+                {},
+                {barn: as_os, f"det:{barn}": {"cp": ""}},
+            ),
+            ("committed", None, {}, {}),
+            ("renamed block", rename, {}, renamed),
+            ("rewired blocks", None, {"pins": swap}, rewired),
+            ("block with no bean names", unnamed, {}, {barn: numbered}),
+            ("block with no field row", gone, {}, {barn: made}),
         ):
             with self.subTest(what=what):
-                files = self.pair(edit)
-                got, want = self.general(files, **changed), self.today(files, **changed)
-                self.assertEqual(got, want)
+                got = self.general(self.pair(edit), **changed)
+                self.check_changes(got, want)
                 self.assertEqual(sum(r["layer"] == "block" for r in got), 59)
         committed = [r.cells() for r in devices.load() if r.level_cell == "1" and r.layer in ("block", "occupancy")]
         key = lambda r: r["id"]  # noqa: E731
@@ -248,10 +371,9 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
             (cells("BS Barn", id="det:block:99Z-end"), {}, stray + r"occupancy BS Barn \(id det:block:99Z-end\)$"),
             (add(**helix), {}, stray + r"occupancy BS Inner \(id det:block:37B-helix\)$"),
         ):
-            files = self.pair(edit)
-            for path in (self.today, self.general):
-                with self.subTest(msg=msg, path=path.__name__), self.assertRaisesRegex(bdm.MapError, msg) as cm:
-                    path(files, **changed)
+            with self.subTest(msg=msg):
+                with self.assertRaisesRegex(bdm.MapError, msg) as cm:
+                    self.general(self.pair(edit), **changed)
                 if msg == spare:
                     self.assertNotIn("no block for", str(cm.exception))
 
@@ -265,7 +387,7 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
             files = self.pair(edit)
             with self.subTest(column=column):
                 with self.assertRaisesRegex(devices.DevicesError, f"gives .*BS Barn.* {column} .* holds "):
-                    devices.unmerge(self.today(files), devices.field_rows(files))
+                    devices.unmerge(self.general(self.pair()), devices.field_rows(files))
                 with self.assertRaisesRegex(
                     bdm.MapError, rf"staging detector BS Barn \(id det:block:7A-13C\): its {column} is the builder's"
                 ):
@@ -281,27 +403,24 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         self.assertEqual(got["det:os:9"]["blocks"], got["os:9"]["user_name"])
         self.assertEqual(got["det:os:11"]["blocks"], got["os:11"]["user_name"])
 
-    def test_a_line_role_on_an_os_block_stops_on_both_paths(self):
+    def test_a_line_role_on_an_os_block_stops(self):
         def edit(rows):
             self.field(rows, "OS Switch 9")["role"] = "track"
             return rows
 
-        files = self.pair(edit)
-        with self.assertRaises(KeyError):
-            self.today(files)
         with self.assertRaisesRegex(
             bdm.MapError, r"OS Switch 9 \(id os:9\): an OS block cannot take the line role 'track'"
         ):
-            self.general(files)
+            self.general(self.pair(edit))
 
     def test_a_number_row_stands_for_a_block_the_owner_calls_virtual(self):
         def edit(rows):
             self.field(rows, "Track Barn")["assignment"] = "virtual"
             return rows
 
-        names = DMS.staging_part_names()
+        names = master.staging_part_names()
         own = self.field(devices.field_rows(), "Track Barn")
-        held = {own["id"]: DMS.Beans(own["jmri_name"], own["layout_block"])}
+        held = {own["id"]: master.Beans(own["jmri_name"], own["layout_block"])}
         sources = self.sources()._replace(part_names=names._replace(mine=names.mine | held))
         AB.staging_generated_rows(self.bands, self.joined, self.runs, self.pair(edit), sources)
         with self.assertRaisesRegex(bdm.MapError, "numbers block:7A-13C, which is no staging block"):
@@ -467,9 +586,9 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
 
     def test_a_block_that_becomes_a_part_stops_until_its_field_rows_go(self):
         """East Lead given to OS Switch 33: its field rows (the owner's names and comment) would be lost, so the build
-        stops and names them. Once the owner removes them, its block row is a part, its detector's input a spare, and
-        the part, a JMRI block of its own, takes its OS block's control point and detector; the next build over that
-        output gives the same rows."""
+        stops and names them. Once the owner removes them and adds the number row the next stop names, its block row
+        is a part, its detector's input a spare, and the part, a JMRI block of its own, takes its OS block's control
+        point and detector; the next build over that output gives the same rows."""
         extra = "1,track,33,35,,,os:33,,,\n"
         with self.assertRaisesRegex(
             bdm.MapError,
@@ -480,7 +599,16 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
             self.rows(extra_exception=extra)
         gone = ("Track East Lead", "BS East Lead")
         files = self.pair(lambda rows: [r for r in rows if r["user_name"] not in gone])
-        got = self.rows(extra_exception=extra, files=files)
+        with self.assertRaisesRegex(bdm.MapError, r"add its row: id block:33A-35A, number \d+$") as cm:
+            self.rows(extra_exception=extra, files=files)
+        number = int(str(cm.exception).rsplit(" ", 1)[1])
+
+        def numbered():
+            names = master.staging_part_names(files)
+            beans = master.Beans(f"IB:AUTO:{number:04d}", f"ILB{number}")
+            return names._replace(mine=names.mine | {"block:33A-35A": beans})
+
+        got = self.rows(extra_exception=extra, files=files, names=numbered())
         by = self.by(got)
         part = by[("block", "Track East Lead")]
         self.assertEqual((part["role"], part["part_of"], part["assignment"]), ("part", "OS Switch 33", "virtual"))
@@ -507,7 +635,7 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         )  # main and upper's rows are left out: gone
         self.assertIn("unused Block 1-7", out[files.master])
         devices.write_all(files, out)
-        self.assertEqual(self.rows(extra_exception=extra, files=files), got)
+        self.assertEqual(self.rows(extra_exception=extra, files=files, names=numbered()), got)
 
     def test_a_block_comment_with_no_occupancy_mark_stops(self):
         def edit(rows):
@@ -653,149 +781,6 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
             self.rows(add)
         self.assertIn("occupancy unused Block 2-2 is a spare input", str(cm.exception))
         self.assertNotIn("the drawing has no block for", str(cm.exception))
-
-
-class StagingWiredRows(RepoReadOnly, unittest.TestCase):
-    """build_device_map.staging_switch_rows: staging's turnout, LCC alias and feedback rows take their wiring cells
-    from wiring.csv."""
-
-    def rows(self, edit=None):
-        text = bdm.WIRING.read_text(encoding="utf-8")
-        p = temp_file("wiring.csv", edit(text) if edit else text)
-        self.addCleanup(remove, p)
-        return owned_switch_rows(path=p)
-
-    def test_the_wiring_comes_from_wiring_csv(self):
-        """Switches 1 and 3 swap their LCOS numbers and ports: both turnouts and their aliases follow; the alias keeps
-        its MTT name and Switch 23 keeps the JMRI name the panel binds ("Switch 23")."""
-
-        def swap(t):
-            return (
-                t.replace(f'switch:1,,,,,,{P},0,OU1,"1,2"', f"switch:1,,,,,,{P},9,OU1,X")
-                .replace(f'switch:3,,,,,,{P},1,OU1,"3,4"', f'switch:3,,,,,,{P},0,OU1,"1,2"')
-                .replace(f"switch:1,,,,,,{P},9,OU1,X", f'switch:1,,,,,,{P},1,OU1,"3,4"')
-            )
-
-        by = {r["user_name"]: r for r in self.rows(swap)}
-        self.assertEqual(
-            (by["Switch 1"]["system_name"], by["Switch 1"]["jmri_name"], by["Switch 1"]["wiring"]),
-            ("M2T409", "M2T409", "Node: 4 Turnout: 1 | OU: 1 Ports: 3,4"),
-        )
-        self.assertEqual(
-            (by["DCC Switch 1"]["system_name"], by["DCC Switch 1"]["wiring"]),
-            ("MTT100", "Node: 4 Turnout: 1 | OU: 1 Ports: 3,4"),
-        )
-        self.assertEqual(by["Switch 3"]["system_name"], "M2T408")
-        self.assertEqual(by["Switch 23"]["jmri_name"], "Switch 23")
-        self.assertEqual(by["DCC Switch 1"]["dcc"], "100")  # the alias keeps its address
-        self.assertEqual(by["DCC Switch 1"]["notes"], "LCC alias of Switch 1 (M2T409)")  # and names its turnout's
-        self.assertEqual(by["DCC Switch 3"]["notes"], "LCC alias of Switch 3 (M2T408)")
-
-    def test_the_description_names_the_new_node(self):
-        got = {
-            r["user_name"]: r
-            for r in self.rows(
-                lambda t: t.replace(f'switch:13,,,,,,{P},3,OU1,"7,8"', f'switch:13,,,,,,{B},5,OU3,"1,2"')
-            )
-        }
-        self.assertEqual(got["Switch 13"]["system_name"], "M2T1313")
-        self.assertIn("LCOS node 13", got["Switch 13"]["description"])
-
-    def test_a_turnout_renamed_by_the_owner_keeps_its_wiring(self):
-        """A staging turnout renamed in its field row (id switch:1) keeps its wiring.csv row,
-        which knows it by its id."""
-        d = Path(tempfile.mkdtemp())
-        self.addCleanup(os.rmdir, d)
-        files = devices.pair_copy(d)
-        for p in (files.master, files.field, files.dictionary):
-            self.addCleanup(os.remove, p)
-        rows = [dict(r) for r in devices.field_rows(files)]
-        next(r for r in rows if r["id"] == "switch:1")["user_name"] = "Switch Brick West"
-        files.field.write_text(devices.master_text(rows), encoding="utf-8")
-        got = {r["id"]: r for r in owned_switch_rows(files)}
-        want = {r["id"]: r for r in self.rows()}
-        self.assertEqual(got["switch:1"]["user_name"], "Switch Brick West")
-        self.assertEqual(
-            {c for c in got["switch:1"] if got["switch:1"][c] != want["switch:1"][c]}, {"user_name", "description"}
-        )
-
-    def field_copy(self, edit) -> devices.Files:
-        """A copy of the master's two files with its field rows `edit`ed ({id: {column: value}})."""
-        d = Path(tempfile.mkdtemp())
-        self.addCleanup(os.rmdir, d)
-        files = devices.pair_copy(d)
-        for p in (files.master, files.field, files.dictionary):
-            self.addCleanup(os.remove, p)
-        rows = [dict(r) for r in devices.field_rows(files)]
-        for r in rows:
-            r.update(edit.get(r["id"], {}))
-        files.field.write_text(devices.master_text(rows), encoding="utf-8")
-        return files
-
-    def write(self, files):
-        """The device master's texts with the switch rows of `files` in place of the committed ones."""
-        kept = [
-            r
-            for r in (row.cells() for row in devices.load(bdm.device_files()))
-            if r["written_by"] == bdm.WRITER and not (r["level"] == "1" and r["layer"] in ("turnout", "fb"))
-        ]
-        rows = kept + owned_switch_rows(files)
-        return devices.outputs_after(bdm.WRITER, [], files, master_rows=rows, warn=lambda line: None)
-
-    def test_an_alias_note_names_its_turnout_as_readers_see_it(self):
-        """The alias's note follows its turnout's owner name, by the switch number."""
-        got = {r["id"]: r for r in owned_switch_rows(self.field_copy({"switch:1": {"user_name": "Switch Brick"}}))}
-        self.assertEqual(got["dcc:1"]["notes"], "LCC alias of Switch Brick (M2T408)")
-
-    def test_a_turnout_bound_by_its_name_is_renamed_with_its_binding(self):
-        """Switch 23's panels bind it by its user name (its field
-        jmri_name), so a rename of the user name alone stops, naming both cells; both together pass."""
-        with self.assertRaisesRegex(
-            devices.DevicesError,
-            r"Switch East \(level 1, turnout\): field, but system_name 'M2T\d+' is not jmri_name 'Switch 23'",
-        ):
-            self.write(self.field_copy({"switch:23": {"user_name": "Switch East"}}))
-        files = self.field_copy({"switch:23": {"user_name": "Switch East", "jmri_name": "Switch East"}})
-        self.write(files)
-        got = {r["id"]: r for r in owned_switch_rows(files)}
-        self.assertEqual((got["switch:23"]["user_name"], got["switch:23"]["jmri_name"]), ("Switch East", "Switch East"))
-
-    def test_a_feedback_bound_by_its_old_name_stops(self):
-        """The binding check holds a feedback row too, after the owner's values go over it."""
-        with self.assertRaisesRegex(
-            devices.DevicesError,
-            r"FB Switch 1 N \(level 1, fb\): field, but system_name 'M2S\d+' is not jmri_name 'FB Old'",
-        ):
-            self.write(self.field_copy({"fb:1:N": {"jmri_name": "FB Old"}}))
-
-    def test_an_alias_with_no_dcc_address_stops(self):
-        """An alias field row whose switch has no DCC address anywhere stops (it would be a
-        broken alias, system name MTT)."""
-        with self.assertRaisesRegex(
-            devices.DevicesError, r"id 'dcc:1' \(DCC Switch 1 \(level 1, turnout\)\) is gone from the plan"
-        ):
-            self.write(
-                self.field_copy({"dcc:1": {"dcc": "", "system_name": "", "jmri_name": ""}, "switch:1": {"dcc": ""}})
-            )
-
-    def test_rows_that_do_not_match_stop(self):
-        for edit, msg in (
-            (
-                lambda t: t.replace('1,turnout,switch:1,,,,,,node:peninsula-staging-a,0,OU1,"1,2",wired,\n', ""),
-                "Switch 1: no row in wiring.csv, and its level's nodes are as built",
-            ),
-            # wiring.csv keys a turnout by its id: one the device master lacks is refused as it is read
-            (
-                lambda t: t + '1,turnout,switch:999,,,,,,node:helix-staging-c,0,OU1,"1,2",wired,\n',
-                "switch:999 is no level 1 device of the device master",
-            ),
-            (
-                lambda t: t.replace(f"switch:13,,,,,,{P},3,", "switch:13,,,,,,node:helix-upper-b,3,"),
-                "Switch 13 is on node 31, which lcos_nodes.csv does not list for staging",
-            ),
-        ):
-            with self.subTest(msg=msg), self.assertRaisesRegex(bdm.MapError, msg):
-                self.rows(edit)
 
 
 class StagingPins(unittest.TestCase):
