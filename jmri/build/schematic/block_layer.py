@@ -89,7 +89,7 @@ Drawings = Mapping[int, str]  # {level: drawing} (drawings): the plan_overrides.
 
 def plan_name(t: Track, bi: int, sid: str) -> str:
     """The name store's name of strand `sid` of band `bi`, a strand of track entry `t` ("" when it has none): the
-    names tracks() looked up by the strands' IDs (staging_device_map.strand_names), never the drawing's."""
+    names tracks() looked up by the strands' IDs (strand_keys.strand_names), never the drawing's."""
     return t["names"].get((bi, sid), "")
 
 

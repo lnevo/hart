@@ -17,6 +17,7 @@ hartlib.root.use("jmri/build/schematic")
 import staging_device_map as sdm  # noqa: E402
 import staging_mast_rows as smr  # noqa: E402
 import staging_records  # noqa: E402
+import strand_keys as sk  # noqa: E402
 import strand_records  # noqa: E402
 from hartlib.layout import drawing_keys  # noqa: E402
 
@@ -40,10 +41,10 @@ class KeyGrammar(unittest.TestCase):
             sdm.piece_of("OS Switch 5")
 
     def test_a_strand_run_against_its_piece_counts_from_the_piece_end(self):
-        self.assertEqual(sdm.strand_placeholders(("5C-7B", True), 2), ["Track 5C-7B 2/2", "Track 5C-7B 1/2"])
-        self.assertEqual(sdm.strand_placeholders(("5C-7B", False)), ["Track 5C-7B"])
-        self.assertEqual(len(sdm.strand_ids(("5C-7B", True), 2)), 2)
-        for f in (sdm.strand_placeholders, sdm.strand_ids):
+        self.assertEqual(sk.strand_placeholders(("5C-7B", True), 2), ["Track 5C-7B 2/2", "Track 5C-7B 1/2"])
+        self.assertEqual(sk.strand_placeholders(("5C-7B", False)), ["Track 5C-7B"])
+        self.assertEqual(len(sk.strand_ids(("5C-7B", True), 2)), 2)
+        for f in (sk.strand_placeholders, sk.strand_ids):
             with self.subTest(f=f.__name__), self.assertRaises(ValueError):
                 f(("5C-7B", False), 0)
 
@@ -183,15 +184,11 @@ class TheSplit(unittest.TestCase):
         for name in (
             "DEVICE_MAP",
             "LEVEL",
-            "LIST",
             "MASTS",
             "load_masts",
             "load_signal_masts",
             "mast_facts",
-            "mast_kind",
-            "read_device_rows",
             "signal_rows",
-            "staging_masts",
         ):
             with self.subTest(name=name):
                 self.assertIs(getattr(sdm, name), getattr(smr, name))
