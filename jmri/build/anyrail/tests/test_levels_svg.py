@@ -24,7 +24,7 @@ import levels_svg as L  # noqa: E402
 
 PLAN = L.DEFAULT_PLAN
 LEVELS_DIR = HERE.parent / "levels"
-HEIGHTS = {"staging": -38.1, "main": 0.0, "upper": 10.79}
+HEIGHTS = {-38.1: "staging", 0.0: "main", 10.79: "upper"}
 
 
 def part(index, ends, curve=None):
@@ -200,6 +200,7 @@ class Symbols(unittest.TestCase):
 
     def test_the_plan_version_is_read_from_the_file_name(self) -> None:
         self.assertEqual(L.plan_version("/x/Lee Nevo Design Version 5.3c.any"), "5.3c")
+        self.assertEqual(L.plan_version("/x/HART-56I-Track.any"), "5.6I")
         with self.assertRaisesRegex(L.LevelsError, "no 'Version"):
             L.plan_version("/x/plan.any")
 
