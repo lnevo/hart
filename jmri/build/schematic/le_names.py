@@ -322,11 +322,11 @@ def placeholder_names(bands: Sequence[Any], le_mod: Any, page: Mapping[str, Any]
     A balloon loop is two blocks (the device map's loop_halves) and a double crossover four, one per corner
     (`xover_blocks`, named by the corner each leg reaches as the plugin draws it: the device map's xover_corners;
     `page`: the sheet's options, for rotate_bands). A track's placeholder is its switch-and-leg key
-    (staging_device_map.band_refs: the grammar of every level's trial names; a balloon loop's halves are its pieces
+    (strand_keys.band_refs: the grammar of every level's trial names; a balloon loop's halves are its pieces
     #1 and #2); BuildError on a connector the plugin's partners do not pair, which has no switch and leg beyond it
     to key a track by."""
     import build_device_map as bdm
-    import staging_device_map as sdm
+    import strand_keys
 
     joined = le_mod.partners(bands)
     out: dict[str, dict[str, Any]] = {}
@@ -345,8 +345,8 @@ def placeholder_names(bands: Sequence[Any], le_mod: Any, page: Mapping[str, Any]
             raise BuildError(f"{title}: {exc}") from exc
         names = _switch_names(_BandAt(title, key, band), le_mod, page, bdm, halves.get(level, {}))
         try:
-            refs = sdm.band_refs(bands, joined, bi)
-        except sdm.StagingMapError as exc:
+            refs = strand_keys.band_refs(bands, joined, bi)
+        except strand_keys.StagingMapError as exc:
             raise BuildError(f"{title}: {exc}") from exc
         for start, chain, end in runs(band):
             a, b = (_end_label(bands, joined, bi, n) for n, _ in (start, end))
@@ -355,7 +355,7 @@ def placeholder_names(bands: Sequence[Any], le_mod: Any, page: Mapping[str, Any]
                 block = (
                     halves[level].get(min(a, b), f"OS Switch {a[:-1]}")
                     if inside_crossover(a, b)
-                    else sdm.strand_placeholders(refs[sid])[0]
+                    else strand_keys.strand_placeholders(refs[sid])[0]
                 )  # a crossover with halves: the crossing in half a
                 names["blocks"][sid] = [block]
                 # a turnback's two tracks each carry their whole edge's length (count it once, or half each for a

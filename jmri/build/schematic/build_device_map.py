@@ -229,6 +229,7 @@ from device_map_nodes import (  # noqa: E402,F401  the LCOS node allocator; re-e
     Nodes,
 )
 from device_map_rows import (  # noqa: E402,F401  every level's rows
+    WRITER,
     Wired,
     bean_cells,
     device_row,
@@ -300,7 +301,6 @@ from device_map_level_masts import (  # noqa: E402,F401  main and upper's mast a
     virtual_memory,
 )
 from device_map_master import (  # noqa: E402,F401  the rows in the master's form; re-exported
-    WRITER,
     block_beans,
     check_switch_ids,
     check_virtual,

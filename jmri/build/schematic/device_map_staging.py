@@ -53,7 +53,7 @@ from device_map_inputs import (  # noqa: E402  the readers
     read_places,
     read_staging_pins,
 )
-from device_map_rows import Device, Wired, device_row, owner_over  # noqa: E402  every level's row makers
+from device_map_rows import WRITER, Device, MasterRow, Wired, device_row, owner_over  # noqa: E402  every level's
 from device_map_schematic import (  # noqa: E402
     block_overrides,
     builder,
@@ -68,9 +68,7 @@ from device_map_staging_switches import (  # noqa: E402,F401  staging's switch r
     STAGING_LEVEL,
     STAGING_SHEET,
     WIRED_LAYERS,
-    WRITER,
     FieldKey,
-    MasterRow,
     alias_note,
     check_unique,
     field_row,

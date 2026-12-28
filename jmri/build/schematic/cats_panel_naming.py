@@ -64,9 +64,9 @@ def name_loop_halves(bands: Bands, device: DeviceMap | None = None) -> Bands:
 
 def _key_strands(out: Bands, bl: ModuleType) -> None:
     """Give each main and upper strand of `out` its trial key (`trial`: the first switch-and-leg key of its piece,
-    staging_device_map.band_refs and strand_placeholders), in place. CatsPanelError naming the band on a connector
+    strand_keys.band_refs and strand_placeholders), in place. CatsPanelError naming the band on a connector
     the plugin's partners do not pair."""
-    import staging_device_map as sdm
+    import strand_keys
 
     _sheet, le_mod, _core = bl.plugin()
     joined = le_mod.partners(out)
@@ -74,11 +74,11 @@ def _key_strands(out: Bands, bl: ModuleType) -> None:
         if not bdm.band_level(title):
             continue
         try:
-            refs = sdm.band_refs(out, joined, bi)
-        except sdm.StagingMapError as exc:
+            refs = strand_keys.band_refs(out, joined, bi)
+        except strand_keys.StagingMapError as exc:
             raise CatsPanelError(f"{title}: {exc}") from exc
         for sid, ref in refs.items():  # one desk block per strand on main and upper
-            band["strands"][sid]["trial"] = sdm.strand_placeholders(ref)[0]
+            band["strands"][sid]["trial"] = strand_keys.strand_placeholders(ref)[0]
 
 
 def _name_halves(out: Bands, keys: drawing_keys.Keys, bl: ModuleType) -> None:

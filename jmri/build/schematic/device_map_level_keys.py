@@ -7,13 +7,13 @@ from collections import defaultdict
 from collections.abc import Mapping
 
 import block_layer
-import staging_device_map as sdm
+import strand_keys
 from map_error import MapError
 from plan_bands import Band, Bands, HelixEntry
 from plan_tracks import Joined, Track
-from staging_records import Ref
+from strand_records import Ref
 from device_map_inputs import Places
-from device_map_staging_switches import WRITER, MasterRow
+from device_map_rows import WRITER, MasterRow
 from hartlib.layout import device_ids, devices, railroad
 
 natural = railroad.natural
@@ -54,7 +54,7 @@ def end_switches(track: Track) -> list[str]:
 
 
 def staging_trials(band: Band, lay: block_layer.Layer, bi: int) -> dict[str, str]:
-    """{row name: trial_name} of staging's block rows in its drawing's keys (staging_device_map.placeholders: switch
+    """{row name: trial_name} of staging's block rows in its drawing's keys (strand_keys.placeholders: switch
     numbers and legs, which survive a new export): a row's OS placeholders, then its track pieces in strand order,
     each "Track <piece>" or, for the k-th of a piece's n rows from the piece's first end, "Track <piece> k/n"."""
     return staging_keys(band, lay, bi)[0]
@@ -62,14 +62,14 @@ def staging_trials(band: Band, lay: block_layer.Layer, bi: int) -> dict[str, str
 
 def staging_keys(band: Band, lay: block_layer.Layer, bi: int) -> tuple[dict[str, str], dict[str, str]]:
     """({row name: trial_name} (staging_trials), {row name: device ID}) of staging's block rows, both from the same
-    plan ends (hartlib.layout.device_ids): an OS block's ID is its switch's (staging_device_map.os_keys: os:<n>, or
+    plan ends (hartlib.layout.device_ids): an OS block's ID is its switch's (strand_keys.os_keys: os:<n>, or
     os:<n>:A-<end> of a crossover half), even when a piece of track lies inside it; any other row's is block: and
     its pieces' keys, in key order. MapError on a row that two switches' OS blocks share."""
-    _turnouts, _os_ph, refs = sdm.placeholders(band)
+    _turnouts, _os_ph, refs = strand_keys.placeholders(band)
     got: defaultdict[str, list[str]] = defaultdict(list)
     ids: dict[str, str] = {}
     bad: list[str] = []
-    for n, (ph, oid) in sdm.os_keys(band).items():
+    for n, (ph, oid) in strand_keys.os_keys(band).items():
         row = lay.bands[bi]["os"][n]
         got[row].append(ph)
         if ids.setdefault(row, oid) != oid:
@@ -89,8 +89,8 @@ BandRefs = Mapping[int, Mapping[str, Ref]]  # {band index: {strand: (piece refer
 def piece_trials(rows: BandRows, refs: BandRefs, inside: Mapping[int, set[str]]) -> dict[str, list[str]]:
     """{row name: its track placeholders, in key order} of the layer rows of some bands (`rows`: {band index: {strand:
     [row, ...] from the strand's first end]}, block_layer.Layer.rows), each strand keyed by `refs` ({band index:
-    staging_device_map.piece_refs or band_refs}): "Track <piece>", or "Track <piece> k/n" for the k-th of its n rows
-    from the piece's first end (staging_device_map.strand_placeholders, the rule every reader keys by). A strand whose
+    strand_keys.piece_refs or band_refs}): "Track <piece>", or "Track <piece> k/n" for the k-th of its n rows
+    from the piece's first end (strand_keys.strand_placeholders, the rule every reader keys by). A strand whose
     rows are all in `inside` ({band index: OS blocks}) is inside a crossover and keyed by its OS block's own
     placeholder, not here. One grammar for every level; a key drawn on two bands (a track cut by a
     connector) is listed once. MapError on a strand with rows but no key."""
@@ -99,7 +99,7 @@ def piece_trials(rows: BandRows, refs: BandRefs, inside: Mapping[int, set[str]])
 
 def piece_keys(rows: BandRows, refs: BandRefs, inside: Mapping[int, set[str]]) -> dict[str, list[tuple[str, str]]]:
     """{row name: [(track placeholder, device-ID part)], in placeholder key order}: piece_trials' placeholders, each
-    with the ID part of the same piece, k and n (staging_device_map.strand_ids, hartlib.layout.device_ids.strand_key)."""
+    with the ID part of the same piece, k and n (strand_keys.strand_ids, hartlib.layout.device_ids.strand_key)."""
     got: defaultdict[str, dict[str, str]] = defaultdict(dict)
     for bi, band_rows in rows.items():
         for sid, names in band_rows.items():
@@ -110,14 +110,15 @@ def piece_keys(rows: BandRows, refs: BandRefs, inside: Mapping[int, set[str]]) -
                     f"strand {sid} of band {bi} has blocks {names} but no piece key (staging_device_map.piece_refs)"
                 )
             ref = refs[bi][sid]
-            for row, key, part in zip(names, sdm.strand_placeholders(ref, len(names)), sdm.strand_ids(ref, len(names))):
+            placeholders = strand_keys.strand_placeholders(ref, len(names))
+            for row, key, part in zip(names, placeholders, strand_keys.strand_ids(ref, len(names))):
                 got[row][key] = part
     return {row: sorted(phs.items(), key=lambda kv: natural(kv[0])) for row, phs in got.items()}
 
 
 def level_trials(bands: Bands, joined: Joined, lay: block_layer.Layer) -> dict[str, str]:
     """{row name: trial_name} of the main and upper track, half and part rows of `lay` (main_upper_layer), in the
-    switch-and-leg keys staging's rows have (piece_trials over staging_device_map.band_refs), which survive a new
+    switch-and-leg keys staging's rows have (piece_trials over strand_keys.band_refs), which survive a new
     export. A strand inside a crossover is its OS block's ("OS Switch <n>", written by os_rows)."""
     return level_keys(bands, joined, lay)[0]
 
@@ -126,8 +127,8 @@ def level_keys(bands: Bands, joined: Joined, lay: block_layer.Layer) -> tuple[di
     """({row name: trial_name} (level_trials), {row name: device ID}) of the main and upper track, half and part rows
     of `lay`, both from the same plan ends: the ID is block: and the row's pieces' keys (hartlib.layout.device_ids)."""
     try:
-        refs = {bi: sdm.band_refs(bands, joined, bi) for bi in lay.rows}
-    except sdm.StagingMapError as exc:
+        refs = {bi: strand_keys.band_refs(bands, joined, bi) for bi in lay.rows}
+    except strand_keys.StagingMapError as exc:
         raise MapError(str(exc)) from exc
     inside = {bi: set(b["os"].values()) for bi, b in lay.bands.items()}
     keys = piece_keys(lay.rows, refs, inside)

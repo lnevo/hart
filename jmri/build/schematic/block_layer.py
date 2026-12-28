@@ -148,7 +148,7 @@ def tracks(bands: Bands, runs: Runs, joined: Joined, levels: Levels, source: Nam
     within its drawing; drawings of `data`), each level's helix ends tagged "H" (name_tracks names a helix track by
     its plan name). Each entry's `names` ({(band index, strand): name}) are the name store's for its strands on every
     band of its drawing (a track cut by a connector is one entry), looked up by their IDs
-    (staging_device_map.strand_names over the drawing's hand plan_overrides section; `source`: the data folder and
+    (strand_keys.strand_names over the drawing's hand plan_overrides section; `source`: the data folder and
     the owner's names). BlockError when a name cannot be looked up."""
     out: list[Track] = []
     of = drawings(source.data)
@@ -168,9 +168,9 @@ def store_names(
 ) -> None:
     """Give each track entry of `found` (plan_tracks.tracks of the bands `levels` holds) its `names`, {(band index,
     strand): name}: the name store's for its strands on every band of its drawing (a track cut by a connector is one
-    entry), looked up by their IDs (staging_device_map.strand_names over the drawing's hand plan_overrides section in
+    entry), looked up by their IDs (strand_keys.strand_names over the drawing's hand plan_overrides section in
     `source.data`, with `source.owner`'s names). plan_name reads them. BlockError when a name cannot be looked up."""
-    import staging_device_map as sdm  # band_refs, the strands' IDs (it does not import this module)
+    import strand_keys  # band_refs, the strands' IDs (it does not import this module)
 
     folder = Path(pd.DATA if source.data is None else source.data)
     try:
@@ -181,8 +181,9 @@ def store_names(
     named: dict[int, Mapping[str, str]] = {}
     for bi, name in sheet.items():
         try:
-            named[bi] = sdm.strand_names(bands, joined, bi, sdm.NameStore(whole[name], source.owner, folder))
-        except sdm.StagingMapError as exc:
+            store = strand_keys.NameStore(whole[name], source.owner, folder)
+            named[bi] = strand_keys.strand_names(bands, joined, bi, store)
+        except strand_keys.StagingMapError as exc:
             raise BlockError(f"the track names of {bands[bi][0]!r}: {exc}") from exc
     for t in found:
         edges = {edge_key(bands[t["band"]][1]["strands"][sid]["edge"]) for sid in t["strands"]}
