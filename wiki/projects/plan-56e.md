@@ -1,7 +1,7 @@
 # Plan 5.6E (2026-12-27)
 
 Status: active (2026-12-28)
-Lead: Track plan lead, since 2026-12-27 23:40
+Lead: Track plan lead, since 2026-12-28 00:36
 Goal: Make AnyRail plan 5.6E the source of the schematic, the Layout Editor panels and the CATS desks in place of plan 5.3c. Build the lower level like any other level and keep its installed wiring unchanged.
 
 The proposed decision is [ADR-046](../decisions/ADR-046-anyrail-5-6e-master-plan.md). It replaces [ADR-026](../decisions/ADR-026-anyrail-5-3c-master-plan.md) when accepted.
@@ -26,6 +26,8 @@ Owner, 2026-12-27 unless dated.
 | D1227-3311 | Frozen means every wired row: turnouts, buttons, turnout feedback and block detectors keep their addresses and names. Only head 6LB is wired, so signal wiring is open work. Lower level masts should not need to change ("not a hard rule"). |
 | D1227-8be8 | The definition of done, above. |
 | D1227-f21e | The plywood cut sheets and the site's `/cuts/` pages are separate work. |
+| D1228-fb11, D1228-1ab2, D1228-87d9 | 2026-12-28: no new tests, no new factory and no change to the lower level. No guard test, pin file, parity test, new lock or second ADR. |
+| D1228-133a | 2026-12-28: the old staging-only modules are deleted when proven. |
 | D1228-4025 | 2026-12-28: the ADR is required. Work that does not depend on the new file name being locked into the ADR goes ahead now. The final `.any` file is pending, and the track will not change. |
 
 ## The plan
@@ -39,17 +41,20 @@ Owner, 2026-12-27 unless dated.
 
 | Lane | What | State | PR |
 |------|------|-------|----|
-| L0 | This page and ADR-046 (Proposed) | In review | |
-| P | Read-only plan of the lower level unification | Not started (running, no PR) | |
-| S1 | Guard and bean fixture | Not started | |
-| S2 | Read-back numbers into data | Not started | |
-| S3 | Rename the shared code | Not started | |
-| S4 | Switch rows through the general freeze | Not started | |
-| S5 | Block and occupancy rows through the general path | Not started | |
+| L0 | This page and ADR-046 (Proposed) | Merged | #3418 |
+| P | Read-only plan of the lower level unification | Done (no PR) | |
+| S3 | Rename the shared code: `strand_keys.py`, `strand_records.py`, the writer name and row type in `device_map_rows.py` | Merged | #3419 |
+| S2 | The lower level's part block numbers come from `block_numbering.csv`, not from the builder's last output | Running | |
+| S4 | Switch rows through the general path; delete `device_map_staging_switches.py` | Not started | |
+| S5 | Block, part, occupancy and spare rows through the general path; delete `device_map_staging.py` and `device_map_staging_beans.py` | Not started | |
+| S6 | Masts and heads through the general path | Not started | |
+| S7 | The Layout Editor, CATS and signal readers; delete `staging_device_map.py`, `staging_mast_rows.py` and `staging_records.py` | Not started | |
+| S8 | Station sets for any level (can run beside the others) | Not started | |
+| S9 | Labels renamed from staging to lower level | Later | |
 | R1 onward | Rebuild from the 5.6E `.any`: sheet, Layout Editor panels, CATS desks, names on panels | Not started (waits for the frozen file) | |
-| Debt | Move the `.any` reader into the schematic-maps plugin (model-railroad-skills#94 item 15) and add a plugin setting for a switch's row (model-railroad-skills#97) | Not started | |
+| Debt | Move the `.any` reader into the schematic-maps plugin (model-railroad-skills#94 item 15). A plugin setting for a switch's row (model-railroad-skills#97) is drafted as model-railroad-skills#98, to be tried on the 5.6E sheet | Not started | |
 
-S1 to S5 are the lead's proposed order. Lane P confirms the order and the split.
+The S lanes run one at a time, in the order shown. Each lane is proven by what exists: the generated files come out byte-identical after a regenerate, the current tests pass and the approval fingerprints do not move. A lane that cannot show that stops and reports.
 
 ## What the rebuild has to change
 
@@ -63,4 +68,4 @@ These are later lane work, found in the repo on 2026-12-28.
 
 - Decided: the source, the names, one build path, the frozen lower level wiring and the definition of done. The table above has each.
 - Waits on the owner: freezing the plan file, which sets ADR-046's open item. Approving the panels and desks when they are rebuilt.
-- Next: lane P's plan, then S1. None of P or S1 to S5 needs the new file.
+- Next: S2, then S4 to S8 in order. None of them needs the new file.
