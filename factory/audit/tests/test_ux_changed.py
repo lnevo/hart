@@ -108,6 +108,7 @@ class Ratchet(unittest.TestCase):
             ("www/admin/x.html", True),
             ("www/agents/index.html", True),
             ("www/option/index.html", True),
+            ("www/cuts/tool.html", True),
             ("www/library/x.html", False),
             ("www/remote/x.html", False),
         ):
