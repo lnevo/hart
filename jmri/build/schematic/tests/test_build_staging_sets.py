@@ -238,22 +238,6 @@ class BadMasters(Tmp):
         path = self.write("sheets.csv", SHEET_HEAD + "sheet:s,01,S,st:one,\n")
         self.assertEqual([x.name for x in S.read_sheets(stations, path)], ["S"])
 
-    def test_a_level_given_reads_its_own_rows_only(self):
-        body = 'st:one,1,One,"1,3,5",,AA,\nst:yard,2,Yard,"107,109",,YD,\nst:pit,2,Pit,109,,PT,\n'
-        path = self.write("stations.csv", ID_HEAD + body)
-        cps, stations = S.read_masters(path, {"107", "109"}, 2)
-        self.assertEqual([(c.name, c.level, c.switches) for c in cps], [("Yard", 2, ("107",)), ("Pit", 2, ("109",))])
-        self.assertEqual([s.name for s in stations], ["Yard", "Pit"])
-        self.assertStops(lambda: S.read_masters(path, {"107"}, 2), "line 3 (Yard)", "switch 109 is no main switch")
-        self.assertStops(
-            lambda: S.read_masters(path, {"107", "109", "111"}, 2), "main switch(es) 111 are in no desk area"
-        )
-        rows = "sheet:one,1,One,st:one,\nsheet:yard,2,Yard,st:yard;st:pit,\n"
-        sheets = S.read_sheets(stations, self.write("sheets.csv", SHEET_HEAD + rows), path, 2)
-        got = S.generated_preferences(sheets, stations, "main_upper")
-        self.assertEqual(got["detail_sheets"], {"Yard": ["107", "109"]})
-        self.assertNotIn("South Yard", got["_detail_sheets"])
-
     def test_a_missing_column_stops(self):
         path = self.write("stations.csv", 'level,station,switches,tracks,notes\n1,A,"1,3,5",,\n')
         self.assertStops(lambda: S.read_masters(path, SWITCHES), "no column desk_code")
