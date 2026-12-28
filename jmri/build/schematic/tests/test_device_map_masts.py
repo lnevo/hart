@@ -20,6 +20,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("jmri/build/schematic")
 
 import build_device_map as bdm  # noqa: E402
+import device_map_as_built_masts as dabm  # noqa: E402
 import device_map_masts as dmm  # noqa: E402
 import device_map_mast_place as dmp  # noqa: E402
 import device_map_mast_records as dmr  # noqa: E402
@@ -699,7 +700,34 @@ class CommittedData(unittest.TestCase):
         bands, joined, runs, _corners = bdm.solve()
         files = devices.Files.here()
         cls.master = [r.cells() for r in devices.load(files)]
-        cls.got = dmm.staging_masts(bands, joined, runs, cls.master, files)
+        with unittest.mock.patch.object(dmm, "plan", wraps=dmp.plan) as planned:
+            cls.got = dmm.staging_masts(bands, joined, runs, cls.master, files)
+        cls.sheet, *cls.today = planned.call_args.args
+
+    def test_the_general_path_gives_the_mast_plans_inputs(self):
+        def placed(layer, locks, no_train):
+            planned = dmp.plan(self.sheet, layer, locks, no_train)
+            cps = sdm.switch_areas(dmm.STATIONS)
+            return planned, dmp.generate(layer, planned), dmp.virtual_masts(layer.band, planned, cps, layer.stored)
+
+        made = dabm.staging_mast_inputs(self.sheet, self.master)
+        was, locks, no_train = self.today
+        self.assertEqual(made[1:], (sdm.switch_areas(dmm.STATIONS), locks, no_train))
+        for part in ("nodes", "strands", "mp"):
+            self.assertEqual(made.layer.band[part], was.band[part])
+        self.assertEqual(made.layer.names, {k: was.names[k] for k in ("os", "blocks")})
+        self.assertEqual(made.layer[2:], was[2:])
+        self.assertEqual(placed(made.layer, made.locks, made.no_train), placed(*self.today))
+
+    def test_the_general_path_stops_on_rows_that_are_not_the_drawings(self):
+        for cells, msg in (
+            (dict(cp="Nowhere"), "Track Barn .*cp names Nowhere"),
+            (dict(trial_name="Track 9A-9B"), "Track 7A-13C is block:7A-13C on the staging drawing and no row here"),
+            (dict(id="block:7A-15A"), "block:7A-13C on the staging drawing and block:7A-15A here"),
+        ):
+            rows = [{**r, **cells} if (r["level"], r["id"]) == ("1", "block:7A-13C") else r for r in self.master]
+            with self.subTest(msg=msg), self.assertRaisesRegex(dmr.RuleError, msg):
+                dabm.staging_mast_inputs(self.sheet, rows)
 
     def test_the_builder_wrote_these_rows(self):
         """The master's staging mast and head rows are the ones the rule makes now (build_device_map.py wrote them)."""

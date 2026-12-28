@@ -473,7 +473,13 @@ class TheSplit(TempFiles):
         self.assertIs(as_built.builder, schematic.builder)
 
     def test_no_module_loads_the_builder_at_import(self):
-        for mod in ("device_map_inputs", "device_map_as_built", "device_map_schematic", "device_map_nodes"):
+        for mod in (
+            "device_map_inputs",
+            "device_map_as_built",
+            "device_map_as_built_masts",
+            "device_map_schematic",
+            "device_map_nodes",
+        ):
             with self.subTest(mod=mod):
                 code = f"import sys; import {mod}; sys.exit('build_device_map' in sys.modules)"
                 got = subprocess.run([sys.executable, "-c", code], cwd=HERE.parent, capture_output=True, text=True)
