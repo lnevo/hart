@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import io
 import re
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -212,12 +215,14 @@ class Reachable(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.files = tracked()
+        cls.first_under: dict[str, str | None] = {}
 
     def a_file_under(self, reads: tuple[str, ...]) -> str | None:
         for pattern in reads:
-            found = next((f for f in self.files if sc.manifest.covers(pattern, f)), None)
-            if found:
-                return found
+            if pattern not in self.first_under:
+                self.first_under[pattern] = next((f for f in self.files if sc.manifest.covers(pattern, f)), None)
+            if self.first_under[pattern]:
+                return self.first_under[pattern]
         return None
 
     def test_every_manifest_step_is_selected_by_a_path_of_its_own_declaration(self) -> None:
@@ -254,12 +259,16 @@ class Cli(unittest.TestCase):
         self.assertEqual(0, run.returncode, run.stderr)
         self.assertIn("crew-json", run.stdout.splitlines())
         self.assertIn("unit-hart-ops", run.stdout.splitlines())
-        self.assertEqual(0, self.run_cli("www/data/crew.json\0", "-z", "--ci").returncode)
+        run = self.run_cli("www/data/crew.json\0", "-z", "--ci")
+        self.assertEqual(0, run.returncode, run.stderr)
+        self.assertIn("crew-json", run.stdout.splitlines())
+        self.assertNotIn("unit-cats", run.stdout.splitlines())
 
     def names(self, text: str) -> list[str]:
-        run = self.run_cli(text, "-z", "--name-status", "--ci")
-        self.assertEqual(0, run.returncode, run.stderr)
-        return run.stdout.splitlines()
+        out = io.StringIO()
+        with mock.patch("sys.stdin", io.StringIO(text)), redirect_stdout(out):
+            self.assertEqual(0, sc.main(["-z", "--name-status", "--ci"]))
+        return out.getvalue().splitlines()
 
     def test_only_edited_files_narrow_and_any_other_status_runs_everything(self) -> None:
         narrow = self.names("M\0www/css/ai.css\0M\0www/index.html\0")
@@ -279,8 +288,16 @@ class Cli(unittest.TestCase):
 
     def test_a_status_list_that_does_not_parse_is_exit_2(self) -> None:
         for text in ("M\0", "M\0www/a.css\0A\0", "R100\0a.css\0", "X\0www/a.css\0"):
-            with self.subTest(text=text):
-                self.assertEqual(2, self.run_cli(text, "-z", "--name-status", "--ci").returncode)
+            with (
+                self.subTest(text=text),
+                mock.patch("sys.stdin", io.StringIO(text)),
+                redirect_stdout(io.StringIO()),
+                redirect_stderr(io.StringIO()),
+            ):
+                self.assertEqual(2, sc.main(["-z", "--name-status", "--ci"]))
+        self.assertEqual(
+            2, self.run_cli("M\0", "-z", "--name-status", "--ci").returncode, "the process's own exit code"
+        )
 
     def test_a_bad_call_is_exit_2(self) -> None:
         self.assertEqual(2, self.run_cli("", "--bad").returncode)
