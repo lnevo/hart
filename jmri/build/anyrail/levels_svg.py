@@ -19,9 +19,9 @@ Coordinates are plan centimetres, y down, so the three drawings line up. What a 
   passes under itself or under the other helix track, and on staging below that. A staging climb of less than one
   turn is split at HELIX_CUT_CM, the cut the schematic parts the levels at (also each track's share in
   levels_meta.json); a climb that starts higher is drawn on the level it climbs from.
-- A turnout is labelled with the owner's switch number from the relabel map of the staging or main_upper section of
-  plan_overrides.json (the plan's T number is the part's place in the file); one the maps do not name carries its T
-  number.
+- A turnout is labelled with the owner's switch number from the relabel edit of the staging or main_upper section of
+  plan_overrides.json, by its position in the committed plan graph, whose T numbers are the plan's; one the edits do
+  not name carries its T number.
 """
 
 from __future__ import annotations
@@ -87,7 +87,7 @@ OVERRIDES: dict[Level, str] = {
 }  # plan_overrides.json section
 VERSION = re.compile(r"Version (\d+(?:\.\d+)*[a-z]?)\b")
 VERSION_OF = {"HART-56I-Track.any": "5.6I"}  # the plan files whose name does not spell the version out
-THREEWAY_KEY = re.compile(r"TO_3W\w+-\d+")  # the relabel keys of the three-way's halves: no T number
+THREEWAY_KEY = re.compile(r"(?!T\d+$).+")  # the relabel keys of the three-way's halves: no T number
 
 
 class LevelsError(ValueError):
@@ -502,7 +502,7 @@ def label_of(p: Part, names: Mapping[str, str]) -> str:
     if p["kind"] == "threeway":
         if sum(1 for k in names if THREEWAY_KEY.fullmatch(k)) > 2:
             raise LevelsError(
-                "the relabel map names more than one three-way on a level; label_of cannot tell them apart"
+                "the relabel places name more than one three-way on a level; label_of cannot tell them apart"
             )
         halves = sorted(v for k, v in names.items() if THREEWAY_KEY.fullmatch(k))
         return "/".join(halves) if halves else t
@@ -645,7 +645,7 @@ def draw(
 
 
 def _switch_name(p: Part, heights: Heights) -> str:
-    """The owner's number of a switch, from the relabel map of the level it sits at."""
+    """The owner's number of a switch, from the relabel places of the level it sits at."""
     return label_of(p, labels(nearest_level(p["ends"][0]["z"], heights, f"T{p['index']}")))
 
 

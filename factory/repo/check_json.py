@@ -363,14 +363,24 @@ def problems(value: object, node: Schema, path: str = "", root: Path = ROOT) -> 
 # ---------------------------------------------------------------- plan_overrides.json
 
 
-def _relabel_map(edit: dict) -> str | None:
-    if edit.get("op") == "relabel" and not isinstance(edit.get("map"), dict):
-        return "a relabel edit needs a map, an object of plan label to switch label"
+def _relabel_places(edit: dict) -> str | None:
+    if edit.get("op") == "relabel" and ("places" not in edit or {"map", "within", "px_per_cm"} & set(edit)):
+        return "a relabel edit needs places, each switch's plan position and label, and no map, within or px_per_cm"
     return None
 
 
+RELABEL_PLACE = obj(
+    {
+        "cm": arr(number(), min=2, max=2),
+        "z": number(),
+        "label": text(nonempty=True),
+        "alias": text(nonempty=True),
+    },
+    required=("cm", "z", "label"),
+    closed=True,
+)
 PLAN_EDIT = with_rule(
-    obj({"op": text(nonempty=True), "map": obj(other=text())}, required=("op",), other=ANY), _relabel_map
+    obj({"op": text(nonempty=True), "places": arr(RELABEL_PLACE, min=1)}, required=("op",), other=ANY), _relabel_places
 )
 BAND = obj(
     {"name": text(nonempty=True), "level": whole(1, 3), "below": number(above=0)}, required=("name", "level"), other=ANY

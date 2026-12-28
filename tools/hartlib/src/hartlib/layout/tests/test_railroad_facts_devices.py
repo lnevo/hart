@@ -132,24 +132,27 @@ class OsLabel(unittest.TestCase):
 
 class PlanOverrides(Tmp):
     def path(self, main_upper: dict) -> Path:
+        node = {"kind": "switch", "label": "T7", "xy": [12.0, 24.0], "z": 0.0}
+        self.write("inputs/main.json", json.dumps({"nodes": {"N7": node}, "edges": []}))
         return self.write(
             "plan_overrides.json", json.dumps({"_sections": True, "staging": {}, "main_upper": main_upper})
         )
 
     def test_the_section_and_its_relabel_map(self) -> None:
-        edits = [{"op": "relabel", "map": {"T7": "107"}}, {"op": "end", "ends": []}]
+        place = {"cm": [2.5, 5.1], "z": 0.0, "label": "107"}
+        edits = [{"op": "relabel", "places": [place]}, {"op": "end", "ends": []}]
         got = rf.read_plan_overrides(self.path({"edits": edits, "other": 1}))
         self.assertEqual(
             (got.relabel, got.edits, got.data["other"], got.sheet, got.name),
             ({"T7": "107"}, tuple(edits), 1, "main_upper", "plan_overrides.json[main_upper]"),
         )
 
-    def test_edits_need_one_relabel_with_a_map(self) -> None:
+    def test_edits_need_one_relabel_with_places(self) -> None:
         cases = (
             ({"edits": {}}, "`edits` is a list of objects with an `op`"),
             ({"edits": [{"op": 3}]}, "`edits` is a list of objects with an `op`"),
-            ({"edits": [{"op": "end"}]}, r"0 relabel edits; it needs exactly one, with a `map`"),
-            ({"edits": [{"op": "relabel", "map": []}]}, r"1 relabel edits; it needs exactly one, with a `map`"),
+            ({"edits": [{"op": "end"}]}, r"0 relabel edits; it needs exactly one"),
+            ({"edits": [{"op": "relabel", "map": {"T7": "107"}}]}, r"a relabel edit needs `places`"),
         )
         for section, pattern in cases:
             with self.subTest(section):

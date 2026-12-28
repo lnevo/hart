@@ -154,32 +154,38 @@ class PlanAndOwnerRows(unittest.TestCase):
 class Refusals(unittest.TestCase):
     """Edits or graph values it cannot vouch for stop the build instead of writing a quietly wrong file."""
 
-    def build_with(self, change):
+    def build_with(self, change, message):
         import json
         import tempfile
-        from hartlib.layout import layer_files
+        from hartlib.layout import layer_files, track_names
 
         whole = layer_files.read_file("plan_overrides", BH.OVERRIDES.parent)
         change(whole["main_upper"])
         with tempfile.TemporaryDirectory() as tmp:
-            copy = layer_files.path("plan_overrides", Path(tmp))
+            data = track_names.repo_inputs(Path(tmp) / "schematic")
+            copy = layer_files.path("plan_overrides", data)
             copy.write_text(json.dumps(whole))
             saved, BH.OVERRIDES = BH.OVERRIDES, copy
             try:
-                with self.assertRaises(BH.HandsError):
+                with self.assertRaisesRegex(BH.HandsError, message):
                     BH.build()
             finally:
                 BH.OVERRIDES = saved
 
     def test_an_edit_it_does_not_read(self):
-        self.build_with(lambda d: d["edits"].append({"op": "remove", "switches": ["T1"]}))
+        self.build_with(lambda d: d["edits"].append({"op": "remove", "switches": ["T1"]}), "does not read .'remove'.")
 
-    def test_a_relabel_key_with_no_plan_switch(self):
-        self.build_with(lambda d: d["edits"][0]["map"].update({"T99999": "999"}))
+    def test_a_relabel_place_with_no_plan_switch(self):
+        self.build_with(
+            lambda d: d["edits"][0]["places"].append({"cm": [999.0, 999.0], "z": 0.0, "label": "999"}),
+            "relabel to 999: 0 plan switches",
+        )
 
     def test_a_move_edit_is_not_read(self):
         # the plan 5.3c holds every hand, so the 5.3b `move` hand override is gone and an edit like it fails loudly
-        self.build_with(lambda d: d["edits"].append({"op": "move", "switch": "T300", "hand": "R"}))
+        self.build_with(
+            lambda d: d["edits"].append({"op": "move", "switch": "T300", "hand": "R"}), "does not read .'move'."
+        )
 
 
 class GraphRead(unittest.TestCase):

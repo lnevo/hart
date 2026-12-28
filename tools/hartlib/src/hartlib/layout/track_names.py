@@ -52,7 +52,8 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 from . import paths
-from ..core.errors import FactsError, HartlibError
+from .relabel_places import TrackNameError as TrackNameError, relabel_map
+from ..core.errors import FactsError
 
 # A plan override section and the plan graph are JSON read as is: Any is their values' type (json.loads).
 End = tuple[str, str, str]  # a plan run end: (junction, leg, end key)
@@ -67,10 +68,6 @@ _STRAND = re.compile(r"(?P<run>[^#:+]+)(?:#(?P<piece>\d+))?(?::(?P<k>\d+)/(?P<n>
 _END = re.compile(r"(\d+)([A-Z]?)([A-D])")
 
 
-class TrackNameError(HartlibError, ValueError):
-    """A plan graph, plan override section or name store that does not give a track its name."""
-
-
 def end_order(key: str) -> tuple[int, int, str, str]:
     """The sort key of a track end key: a switch leg by its number, half letter and leg ("103AB" before "103BA"
     before "105B"), any other end ("end", "helix") after every switch leg, by its text."""
@@ -78,13 +75,15 @@ def end_order(key: str) -> tuple[int, int, str, str]:
     return (0, int(m.group(1)), m.group(2), m.group(3)) if m else (1, 0, "", key)
 
 
-def relabel_map(section: Mapping[str, Any]) -> dict[str, str]:
-    """{plan label: drawing label} of a plan override section's `relabel` edits, later edits over earlier ones."""
-    out: dict[str, str] = {}
-    for e in section.get("edits", ()):
-        if e.get("op") == "relabel":
-            out.update(e["map"])
-    return out
+def plan_graph(sheet: str, data: Path = SCHEMATIC) -> dict[str, Any]:
+    path = _beside(data, PLAN_GRAPHS[sheet], "the plan graph")
+    try:
+        graph = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise TrackNameError(f"the plan graph {path} cannot be read ({exc})") from exc
+    if not isinstance(graph, dict) or not isinstance(graph.get("nodes"), dict):
+        raise TrackNameError(f"the plan graph {path} has no `nodes` object")
+    return graph
 
 
 def run_of(a: str, b: str) -> str:
@@ -177,7 +176,7 @@ def section_levels(section: Mapping[str, Any]) -> set[str]:
 
 
 def _helix_ends(
-    graph: Mapping[str, Any], section: Mapping[str, Any], relabel: Mapping[str, str], by_label: Mapping[str, list[str]]
+    sheet: str, graph: Mapping[str, Any], section: Mapping[str, Any], by_label: Mapping[str, list[str]]
 ) -> set[str | None]:
     nodes = graph["nodes"]
     helix_ends: set[str | None] = set()
@@ -189,7 +188,9 @@ def _helix_ends(
                     for n in by_label.get(str(ref), ()):
                         helix_ends |= {_far(graph, n, port)}
     for ref in section.get("helix", {}):
-        for n in by_label.get(relabel.get(ref, ref), ()):
+        if ref not in by_label:
+            raise TrackNameError(f"plan_overrides.json[{sheet}]: helix {ref} is no switch of the plan graph")
+        for n in by_label[ref]:
             ends = [(ed, ed["v"] if ed["u"] == n else ed["u"]) for ed in graph["edges"] if n in (ed["u"], ed["v"])]
             ends = [(ed, m) for ed, m in ends if nodes[m]["kind"] == "end"]
             if ends:
@@ -201,14 +202,14 @@ def plan_runs(sheet: str, section: Mapping[str, Any], data: Path = SCHEMATIC) ->
     """{run key: [((junction, leg, end key), (junction, leg, end key)), lower end first]} of every track of the
     sheet's plan graph, its switches labelled by the section's `relabel` edit and its ends by the section's `end`
     edit (a helix end: "helix") and `helix` map. A run two tracks share lists both."""
-    graph = json.loads(_beside(data, PLAN_GRAPHS[sheet], "the plan graph").read_text(encoding="utf-8"))
-    relabel = relabel_map(section)
+    graph = plan_graph(sheet, data)
     nodes = graph["nodes"]
+    relabel = relabel_map(section, nodes)
     label = {n: relabel.get(d.get("label") or n, d.get("label") or n) for n, d in nodes.items() if d["kind"] != "end"}
     by_label: dict[str, list[str]] = {}
     for n, lb in label.items():
         by_label.setdefault(lb.rstrip("*"), []).append(n)
-    helix_ends = _helix_ends(graph, section, relabel, by_label)
+    helix_ends = _helix_ends(sheet, graph, section, by_label)
 
     def key(n: str, port: str) -> str:
         return end_key({**nodes[n], "label": label.get(n)}, port, n, helix=n in helix_ends)
@@ -226,8 +227,8 @@ def plan_switches(sheet: str, section: Mapping[str, Any], data: Path = SCHEMATIC
     `relabel` edit (a crossover's halves share a number: "7", "7"; a moved switch keeps its star, "223*", in its
     label, not its number): the switches the plan has, with no drawing (staging's turnouts from
     the plan, not from the owner's rows). TrackNameError on a switch the relabel edit gives no number."""
-    graph = json.loads(_beside(data, PLAN_GRAPHS[sheet], "the plan graph").read_text(encoding="utf-8"))
-    relabel = relabel_map(section)
+    graph = plan_graph(sheet, data)
+    relabel = relabel_map(section, graph["nodes"])
     out: dict[str, list[str]] = {}
     for n, d in graph["nodes"].items():
         if d["kind"] == "end":
@@ -319,13 +320,16 @@ HELIX_END = "-helix"
 
 
 def _helix_names(section: Mapping[str, Any], any_level: Mapping[str, str], bad: list[str]) -> dict[str, str]:
-    relabel = relabel_map(section)
     helix = {}
+    relabels = [e for e in section.get("edits", ()) if e.get("op") == "relabel"]
+    numbers = {p["label"].rstrip("*") for e in relabels for p in e["places"]}
     for ref, bid in section.get("helix", {}).items():
-        if bid not in any_level:
+        if ref not in numbers:
+            bad.append(f"plan_overrides.json helix {ref} is no switch of the section's relabel edit")
+        elif bid not in any_level:
             bad.append(f"helix {ref}: {bid} has no named block row in {FIELD_FILE}")
         else:
-            helix[str(relabel.get(ref, ref)).rstrip("*")] = any_level[bid]
+            helix[str(ref).rstrip("*")] = any_level[bid]
     return helix
 
 

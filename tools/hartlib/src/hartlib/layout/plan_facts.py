@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from . import layer_files, track_names
+from . import layer_files, relabel_places, track_names
 from ..core.errors import FactsError
 
 
@@ -159,6 +159,10 @@ def read_plan_overrides(path: Path, sheet: str = PlanOverrides.SHEET) -> PlanOve
     if not isinstance(edits, list) or not all(isinstance(e, dict) and isinstance(e.get("op"), str) for e in edits):
         raise FactsError(f"{where}: `edits` is a list of objects with an `op`")
     relabels = [e for e in edits if e["op"] == "relabel"]
-    if len(relabels) != 1 or not isinstance(relabels[0].get("map"), dict):
-        raise FactsError(f"{where}: {len(relabels)} relabel edits; it needs exactly one, with a `map`")
-    return PlanOverrides(path, data, tuple(edits), dict(relabels[0]["map"]), sheet)
+    if len(relabels) != 1:
+        raise FactsError(f"{where}: {len(relabels)} relabel edits; it needs exactly one")
+    try:
+        relabel = relabel_places.relabel_map(data, track_names.plan_graph(sheet, path.parent)["nodes"])
+    except track_names.TrackNameError as exc:
+        raise FactsError(f"{where}: {exc}") from exc
+    return PlanOverrides(path, data, tuple(edits), relabel, sheet)

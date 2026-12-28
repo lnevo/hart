@@ -22,6 +22,7 @@ from hartlib.layout import (  # noqa: E402
     parked,
     railroad,
     railroad_facts,
+    relabel_places,
     track_names,
 )
 from hartlib.layout import store_split, tables, tables_build, tables_sections  # noqa: E402
@@ -133,15 +134,20 @@ class EndOrder(unittest.TestCase):
 
 class Relabel(unittest.TestCase):
     def test_later_edits_win_and_other_edits_are_skipped(self) -> None:
+        nodes = {n: {"kind": "switch", "label": n, "xy": [x, 0.0]} for n, x in (("a", 0.0), ("b", 120.0))}
+
+        def at(x: float, label: str) -> dict[str, object]:
+            return {"cm": [x, 0.0], "z": 0.0, "label": label}
+
         section = {
             "edits": [
-                {"op": "relabel", "map": {"a": "1", "b": "2"}},
+                {"op": "relabel", "places": [at(0.0, "1"), at(25.4, "2")]},
                 {"op": "end", "ends": []},
-                {"op": "relabel", "map": {"a": "3"}},
+                {"op": "relabel", "places": [at(0.1, "3")]},
             ]
         }
-        self.assertEqual(track_names.relabel_map(section), {"a": "3", "b": "2"})
-        self.assertEqual(track_names.relabel_map({}), {})
+        self.assertEqual(relabel_places.relabel_map(section, nodes), {"a": "3", "b": "2"})
+        self.assertEqual(relabel_places.relabel_map({}, nodes), {})
 
 
 class ItemKeys(unittest.TestCase):

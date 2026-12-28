@@ -13,31 +13,199 @@
   "edits": [
    {
     "op": "relabel",
-    "map": {
-     "T45": "3",
-     "T124": "1",
-     "T114": "5",
-     "T49": "15",
-     "T71": "17",
-     "T96": "19",
-     "T73": "21",
-     "T65": "25",
-     "T109": "27",
-     "T84": "29",
-     "T40": "31",
-     "T106": "33",
-     "T57": "23",
-     "T126": "23",
-     "T54": "35",
-     "T95": "35",
-     "T55": "39",
-     "T78": "37",
-     "T33": "7",
-     "T139": "7",
-     "T135": "13",
-     "T137": "11",
-     "T136": "9"
-    }
+    "places": [
+     {
+      "cm": [
+       17.8,
+       501.8
+      ],
+      "z": -38.1,
+      "label": "3"
+     },
+     {
+      "cm": [
+       17.8,
+       453.0
+      ],
+      "z": -38.1,
+      "label": "1"
+     },
+     {
+      "cm": [
+       83.2,
+       646.3
+      ],
+      "z": -38.1,
+      "label": "5"
+     },
+     {
+      "cm": [
+       24.3,
+       431.1
+      ],
+      "z": -38.1,
+      "label": "15"
+     },
+     {
+      "cm": [
+       31.2,
+       393.3
+      ],
+      "z": -38.1,
+      "label": "17"
+     },
+     {
+      "cm": [
+       37.5,
+       355.6
+      ],
+      "z": -38.1,
+      "label": "19"
+     },
+     {
+      "cm": [
+       43.8,
+       317.9
+      ],
+      "z": -38.1,
+      "label": "21"
+     },
+     {
+      "cm": [
+       302.9,
+       153.3
+      ],
+      "z": -38.1,
+      "label": "25"
+     },
+     {
+      "cm": [
+       340.6,
+       147.0
+      ],
+      "z": -38.1,
+      "label": "27"
+     },
+     {
+      "cm": [
+       378.2,
+       140.7
+      ],
+      "z": -38.1,
+      "label": "29"
+     },
+     {
+      "cm": [
+       416.1,
+       133.7
+      ],
+      "z": -38.1,
+      "label": "31"
+     },
+     {
+      "cm": [
+       452.7,
+       133.8
+      ],
+      "z": -38.1,
+      "label": "33"
+     },
+     {
+      "cm": [
+       346.9,
+       127.4
+      ],
+      "z": -38.1,
+      "label": "23",
+      "alias": "T57"
+     },
+     {
+      "cm": [
+       377.9,
+       133.7
+      ],
+      "z": -38.1,
+      "label": "23",
+      "alias": "T126"
+     },
+     {
+      "cm": [
+       419.8,
+       328.5
+      ],
+      "z": -38.1,
+      "label": "35",
+      "alias": "T54"
+     },
+     {
+      "cm": [
+       449.7,
+       322.3
+      ],
+      "z": -38.1,
+      "label": "35",
+      "alias": "T95"
+     },
+     {
+      "cm": [
+       396.5,
+       328.5
+      ],
+      "z": -38.1,
+      "label": "39"
+     },
+     {
+      "cm": [
+       407.2,
+       322.3
+      ],
+      "z": -38.1,
+      "label": "37"
+     },
+     {
+      "cm": [
+       149.1,
+       515.1
+      ],
+      "z": -38.1,
+      "label": "7",
+      "alias": "T33"
+     },
+     {
+      "cm": [
+       117.6,
+       521.5
+      ],
+      "z": -38.1,
+      "label": "7",
+      "alias": "T139"
+     },
+     {
+      "cm": [
+       31.0,
+       475.5
+      ],
+      "z": -38.1,
+      "label": "13"
+     },
+     {
+      "cm": [
+       61.4,
+       521.6
+      ],
+      "z": -38.1,
+      "label": "11"
+     },
+     {
+      "cm": [
+       109.5,
+       539.0
+      ],
+      "z": -38.1,
+      "label": "9"
+     }
+    ],
+    "_note": "Each switch by its position in the plan: `cm` is [x, y] from the top left, y down, midway between the points and the straight end; `z` its height in cm. The plan's T numbers change on every save. The halves of 7, 23 and 35 share a number, so each has an `alias` (HART_CTC.bindings.json names a half 7/T33): a fixed name, today the 5.3c part number."
    },
    {
     "op": "end",
@@ -114,61 +282,418 @@
   "edits": [
    {
     "op": "relabel",
-    "map": {
-     "TO_3W33789-1": "101A",
-     "T202": "101B",
-     "TO_3W33789-2": "103A",
-     "T196": "103B",
-     "T169": "105",
-     "T204": "107",
-     "T166": "109",
-     "T178": "111",
-     "T157": "113",
-     "T159": "115",
-     "T181": "117",
-     "T165": "119A",
-     "T12": "119B",
-     "T5": "121A",
-     "T10": "121B",
-     "T200": "123",
-     "T194": "125A",
-     "T20": "125B",
-     "T215": "127A",
-     "T311": "127B",
-     "T6": "129",
-     "T210": "131A",
-     "T281": "131B",
-     "T261": "201",
-     "T283": "203",
-     "T375": "205",
-     "T259": "207",
-     "T366": "209",
-     "T292": "211A",
-     "T310": "211B",
-     "T374": "213",
-     "T359": "215",
-     "T316": "217A",
-     "T299": "217B",
-     "T307": "219",
-     "T289": "221A",
-     "T294": "221B",
-     "T331": "223",
-     "T322": "225",
-     "T270": "227",
-     "T266": "229",
-     "T234": "231",
-     "T225": "233",
-     "T239": "235",
-     "T227": "237",
-     "T242": "239",
-     "T268": "241",
-     "T243": "243A",
-     "T226": "243B",
-     "T233": "245A",
-     "T241": "245B"
-    },
+    "places": [
+     {
+      "cm": [
+       26.8,
+       741.0
+      ],
+      "z": 0.0,
+      "label": "101A"
+     },
+     {
+      "cm": [
+       20.2,
+       702.7
+      ],
+      "z": 0.0,
+      "label": "101B"
+     },
+     {
+      "cm": [
+       26.9,
+       730.8
+      ],
+      "z": 0.0,
+      "label": "103A"
+     },
+     {
+      "cm": [
+       34.9,
+       691.1
+      ],
+      "z": 0.0,
+      "label": "103B"
+     },
+     {
+      "cm": [
+       32.4,
+       361.3
+      ],
+      "z": 0.0,
+      "label": "105"
+     },
+     {
+      "cm": [
+       39.3,
+       440.9
+      ],
+      "z": 0.0,
+      "label": "107"
+     },
+     {
+      "cm": [
+       39.2,
+       329.9
+      ],
+      "z": 0.0,
+      "label": "109"
+     },
+     {
+      "cm": [
+       39.2,
+       295.2
+      ],
+      "z": 0.0,
+      "label": "111"
+     },
+     {
+      "cm": [
+       45.6,
+       362.6
+      ],
+      "z": 0.0,
+      "label": "113"
+     },
+     {
+      "cm": [
+       46.0,
+       307.7
+      ],
+      "z": 0.0,
+      "label": "115"
+     },
+     {
+      "cm": [
+       39.2,
+       273.0
+      ],
+      "z": 0.0,
+      "label": "117"
+     },
+     {
+      "cm": [
+       39.2,
+       250.9
+      ],
+      "z": 0.0,
+      "label": "119A"
+     },
+     {
+      "cm": [
+       45.6,
+       223.5
+      ],
+      "z": 0.0,
+      "label": "119B"
+     },
+     {
+      "cm": [
+       156.1,
+       152.2
+      ],
+      "z": 0.0,
+      "label": "121A"
+     },
+     {
+      "cm": [
+       177.0,
+       147.6
+      ],
+      "z": 0.0,
+      "label": "121B"
+     },
+     {
+      "cm": [
+       212.0,
+       140.2
+      ],
+      "z": 0.0,
+      "label": "123"
+     },
+     {
+      "cm": [
+       233.0,
+       140.2
+      ],
+      "z": 0.0,
+      "label": "125A"
+     },
+     {
+      "cm": [
+       253.8,
+       144.9
+      ],
+      "z": 0.0,
+      "label": "125B"
+     },
+     {
+      "cm": [
+       330.9,
+       140.6
+      ],
+      "z": 0.0,
+      "label": "127A"
+     },
+     {
+      "cm": [
+       361.9,
+       134.2
+      ],
+      "z": 0.0,
+      "label": "127B"
+     },
+     {
+      "cm": [
+       274.3,
+       149.1
+      ],
+      "z": 0.0,
+      "label": "129"
+     },
+     {
+      "cm": [
+       416.2,
+       140.6
+      ],
+      "z": 0.0,
+      "label": "131A"
+     },
+     {
+      "cm": [
+       385.3,
+       134.3
+      ],
+      "z": 0.0,
+      "label": "131B"
+     },
+     {
+      "cm": [
+       20.3,
+       464.0
+      ],
+      "z": 10.8,
+      "label": "201"
+     },
+     {
+      "cm": [
+       20.3,
+       487.4
+      ],
+      "z": 10.8,
+      "label": "203"
+     },
+     {
+      "cm": [
+       29.2,
+       496.8
+      ],
+      "z": 10.8,
+      "label": "205"
+     },
+     {
+      "cm": [
+       56.1,
+       636.0
+      ],
+      "z": 10.8,
+      "label": "207"
+     },
+     {
+      "cm": [
+       40.5,
+       514.8
+      ],
+      "z": 10.8,
+      "label": "209"
+     },
+     {
+      "cm": [
+       146.4,
+       665.4
+      ],
+      "z": 10.8,
+      "label": "211A"
+     },
+     {
+      "cm": [
+       177.3,
+       671.8
+      ],
+      "z": 10.8,
+      "label": "211B"
+     },
+     {
+      "cm": [
+       138.7,
+       652.7
+      ],
+      "z": 10.8,
+      "label": "213"
+     },
+     {
+      "cm": [
+       165.5,
+       643.9
+      ],
+      "z": 10.8,
+      "label": "215"
+     },
+     {
+      "cm": [
+       177.3,
+       514.3
+      ],
+      "z": 10.8,
+      "label": "217A"
+     },
+     {
+      "cm": [
+       146.4,
+       520.7
+      ],
+      "z": 10.8,
+      "label": "217B"
+     },
+     {
+      "cm": [
+       20.3,
+       429.2
+      ],
+      "z": 10.8,
+      "label": "219"
+     },
+     {
+      "cm": [
+       20.3,
+       405.9
+      ],
+      "z": 10.8,
+      "label": "221A"
+     },
+     {
+      "cm": [
+       26.7,
+       374.9
+      ],
+      "z": 10.8,
+      "label": "221B"
+     },
+     {
+      "cm": [
+       439.5,
+       127.7
+      ],
+      "z": 10.8,
+      "label": "223"
+     },
+     {
+      "cm": [
+       437.5,
+       322.5
+      ],
+      "z": 10.8,
+      "label": "225"
+     },
+     {
+      "cm": [
+       402.0,
+       320.0
+      ],
+      "z": 10.8,
+      "label": "227"
+     },
+     {
+      "cm": [
+       402.0,
+       325.1
+      ],
+      "z": 10.8,
+      "label": "229"
+     },
+     {
+      "cm": [
+       370.4,
+       318.5
+      ],
+      "z": 10.8,
+      "label": "231"
+     },
+     {
+      "cm": [
+       344.6,
+       336.9
+      ],
+      "z": 10.8,
+      "label": "233"
+     },
+     {
+      "cm": [
+       263.5,
+       366.3
+      ],
+      "z": 10.8,
+      "label": "235"
+     },
+     {
+      "cm": [
+       322.6,
+       303.3
+      ],
+      "z": 10.8,
+      "label": "237"
+     },
+     {
+      "cm": [
+       298.0,
+       295.7
+      ],
+      "z": 10.8,
+      "label": "239"
+     },
+     {
+      "cm": [
+       325.6,
+       367.4
+      ],
+      "z": 10.8,
+      "label": "241"
+     },
+     {
+      "cm": [
+       244.2,
+       374.6
+      ],
+      "z": 10.8,
+      "label": "243A"
+     },
+     {
+      "cm": [
+       226.9,
+       387.6
+      ],
+      "z": 10.8,
+      "label": "243B"
+     },
+     {
+      "cm": [
+       241.8,
+       290.4
+      ],
+      "z": 10.8,
+      "label": "245A"
+     },
+     {
+      "cm": [
+       220.4,
+       293.4
+      ],
+      "z": 10.8,
+      "label": "245B"
+     }
+    ],
     "source": "owner",
-    "_note": "Owner's switch numbers (2026-11-14, renumbered 2026-11-19): main level 101+, upper level 201+, odd only, left to right as drawn on the approved sheet, main line first at the same position, then top to bottom. A crossover takes one number with A and B (A the left half), numbered where its A half stands; the three-way's halves pair with T183 and T194 as crossovers 101 and 103; the helix-top crossovers are main level (127, 131). T15 and T1 (121) and T184 and T14 (125) are one crossover each on the ground (owner, 2026-11-19), so the main level from 121 east was renumbered: 121 and 123 became 121A and 121B, 125 became 123, 127 and 131 became 125A and 125B, 129 became 127, 133 became 129, 135 became 131. The upper level was renumbered by the same rule on the same day: 207 and 209 swapped, the 213 crossover became 211 and 211 became 213, 231 and 233 swapped, 239 became 241, the 241 crossover 243, and 243 became 239. The double crossover is one part (225). Keys are the plan 5.3c part numbers (re-keyed from 5.3b by position, 2026-11-19); the three-way's halves have no part number in the plan, so they are named by their part ids (TO_3W33789-1 and -2)."
+    "_note": "Owner's switch numbers (2026-11-14, renumbered 2026-11-19): main level 101+, upper level 201+, odd only, left to right as drawn on the approved sheet, main line first at the same position, then top to bottom. A crossover takes one number with A and B (A the left half), numbered where its A half stands; the three-way's halves pair with T183 and T194 as crossovers 101 and 103; the helix-top crossovers are main level (127, 131). T15 and T1 (121) and T184 and T14 (125) are one crossover each on the ground (owner, 2026-11-19), so the main level from 121 east was renumbered: 121 and 123 became 121A and 121B, 125 became 123, 127 and 131 became 125A and 125B, 129 became 127, 133 became 129, 135 became 131. The upper level was renumbered by the same rule on the same day: 207 and 209 swapped, the 213 crossover became 211 and 211 became 213, 231 and 233 swapped, 239 became 241, the 241 crossover 243, and 243 became 239. The double crossover is one part (225). Each switch is given by its position in the plan, as staging's are."
    }
   ],
   "levels": {

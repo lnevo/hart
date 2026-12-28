@@ -80,7 +80,7 @@ class Pure(unittest.TestCase):
             )
         ]
         cps, drawing = [cp("CP 105", 2, "105")], BD.Drawing(bands, {}, lambda b: [], {})
-        over = {"edits": [{"op": "relabel", "map": {}}]}
+        over = {"edits": []}
         with self.assertRaisesRegex(BD.MapError, "switch 101 is in no control point"):
             BD.build(drawing, BD.MapInputs(over, cps, []))
         with self.assertRaisesRegex(BD.MapError, "switch 105 is in a control point and in"):
