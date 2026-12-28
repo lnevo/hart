@@ -215,12 +215,14 @@ class Reachable(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.files = tracked()
+        cls.first_under: dict[str, str | None] = {}
 
     def a_file_under(self, reads: tuple[str, ...]) -> str | None:
         for pattern in reads:
-            found = next((f for f in self.files if sc.manifest.covers(pattern, f)), None)
-            if found:
-                return found
+            if pattern not in self.first_under:
+                self.first_under[pattern] = next((f for f in self.files if sc.manifest.covers(pattern, f)), None)
+            if self.first_under[pattern]:
+                return self.first_under[pattern]
         return None
 
     def test_every_manifest_step_is_selected_by_a_path_of_its_own_declaration(self) -> None:
