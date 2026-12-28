@@ -77,6 +77,12 @@ class WinRunRefuses(unittest.TestCase):
 FLOCK = shutil.which("flock")
 
 
+def kill_group(p: subprocess.Popen) -> None:
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        os.killpg(p.pid, signal.SIGKILL)
+    p.wait()
+
+
 @unittest.skipUnless(FLOCK, "flock is a Linux tool (CI and the Windows box have it)")
 class WinRunSlots(unittest.TestCase):
     """The block that runs on Windows before the command: at most WIN_RUN_SLOTS runs at once, each with
@@ -90,9 +96,6 @@ class WinRunSlots(unittest.TestCase):
         (self.bin / "nproc").write_text("#!/bin/sh\necho 8\n")
         (self.bin / "nproc").chmod(0o755)
         self.held: dict[int, subprocess.Popen] = {}
-        self.render()
-
-    def render(self) -> None:
         env = dict(os.environ, WIN_RUN_SLOTS="2", HART_WIN_SSH="nobody@example.invalid")
         script = subprocess.run(
             ["bash", str(WIN_RUN), "--print-script", "--", "true"],
@@ -138,15 +141,9 @@ class WinRunSlots(unittest.TestCase):
         p = subprocess.Popen(
             [FLOCK, str(self.tmp / f"main/.git/win_run.slot{slot}"), "sleep", "30"], start_new_session=True
         )
-        self.addCleanup(self.kill_group, p)
+        self.addCleanup(kill_group, p)
         self.held[slot] = p
         return p
-
-    @staticmethod
-    def kill_group(p: subprocess.Popen) -> None:
-        with contextlib.suppress(ProcessLookupError):
-            os.killpg(p.pid, signal.SIGKILL)
-        p.wait()
 
     def wait_held(self, slot: int) -> None:
         lock = self.tmp / f"main/.git/win_run.slot{slot}"
@@ -576,13 +573,16 @@ class WinRunMacLock(unittest.TestCase):
         )
 
     def start(self, **env: str) -> subprocess.Popen:
-        return subprocess.Popen(
+        p = subprocess.Popen(
             ["/bin/bash", str(self.block)],
             env={**self.env, **env},
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
+            start_new_session=True,
         )
+        self.addCleanup(kill_group, p)
+        return p
 
     def hold(self, n: int, pid: int, since: int) -> None:
         self.slot(n).mkdir()
@@ -603,7 +603,7 @@ class WinRunMacLock(unittest.TestCase):
 
     def stop_at_sleep(self) -> tuple[str, Path]:
         seen = self.tmp / "slept"
-        return self.stand_in("sleep", f'echo "$1" >>"{seen}"\nkill -TERM $PPID'), seen
+        return self.stand_in("sleep", f'echo "$1" >>"{seen}"\n[ "$(wc -l <"{seen}")" -lt 2 ] || kill -TERM $PPID'), seen
 
     def wait_for(self, path: Path) -> None:
         deadline = time.monotonic() + 10
@@ -640,8 +640,8 @@ class WinRunMacLock(unittest.TestCase):
             self.hold(n, os.getpid(), int(time.time()) - 4000)
         path, seen = self.stop_at_sleep()
         done = self.bash(PATH=path)
-        self.assertEqual(-signal.SIGTERM, done.returncode, "the block ended only when it reached its sleep")
-        self.assertEqual(["1"], seen.read_text().split())
+        self.assertEqual(-signal.SIGTERM, done.returncode, "the block ended only at its second sleep")
+        self.assertEqual(["1", "1"], seen.read_text().split())
         out, err = done.stdout, done.stderr
         self.assertNotIn("TAKEN", out)
         self.assertIn("all 2 remote slots", err)
@@ -653,8 +653,8 @@ class WinRunMacLock(unittest.TestCase):
         self.hold(1, os.getpid(), int(time.time()))
         path, seen = self.stop_at_sleep()
         done = self.bash(WIN_RUN_SLOTS="1", PATH=path)
-        self.assertEqual(-signal.SIGTERM, done.returncode, "the block ended only when it reached its sleep")
-        self.assertEqual(["1"], seen.read_text().split())
+        self.assertEqual(-signal.SIGTERM, done.returncode, "the block ended only at its second sleep")
+        self.assertEqual(["1", "1"], seen.read_text().split())
         self.assertFalse(self.slot(2).exists())
 
     def test_a_stale_slot_is_reclaimed(self) -> None:
@@ -689,8 +689,8 @@ class WinRunMacLock(unittest.TestCase):
         self.slot(2).mkdir()
         path, seen = self.stop_at_sleep()
         done = self.bash(PATH=path)
-        self.assertEqual(-signal.SIGTERM, done.returncode, "the block ended only when it reached its sleep")
-        self.assertEqual(["1"], seen.read_text().split())
+        self.assertEqual(-signal.SIGTERM, done.returncode, "the block ended only at its second sleep")
+        self.assertEqual(["1", "1"], seen.read_text().split())
         self.assertTrue(self.slot(2).is_dir())
 
     def test_a_stale_slot_another_waiter_has_just_claimed_is_left_alone(self) -> None:
@@ -706,8 +706,9 @@ class WinRunMacLock(unittest.TestCase):
         )
         path, seen = self.stop_at_sleep()
         done = self.bash(PATH=path)
-        self.assertEqual(-signal.SIGTERM, done.returncode, "the block ended only when it reached its sleep")
-        self.assertEqual(["1"], seen.read_text().split())
+        self.assertEqual(-signal.SIGTERM, done.returncode, "the block ended only at its second sleep")
+        self.assertEqual(["1", "1"], seen.read_text().split())
+        self.assertTrue(self.slot(2).is_dir())
         self.assertEqual(fresh, (self.slot(2) / "owner").read_text().strip())
 
 
