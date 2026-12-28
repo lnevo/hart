@@ -226,7 +226,7 @@ class VirtualMemory(unittest.TestCase):
 
 
 class OwnerName(unittest.TestCase):
-    """owner_name: every level's rule for the owner's mast name (device_map_masts.owner_names uses it too)."""
+    """owner_name: every level's rule for the owner's mast name (device_map_as_built_masts.owner_names uses it too)."""
 
     def test_the_owners_name_wins_only_when_it_differs(self):
         self.assertEqual(lm.owner_name("mast:1:A:east", "Mast 2R", "Mast 300R"), "Mast 300R")
@@ -238,12 +238,12 @@ class OwnerName(unittest.TestCase):
             lm.owner_name("mast:1:A:east", "Mast 2R", "Signal 2")
 
     def test_staging_collects_the_same_message(self):
-        import device_map_masts as dmm
+        import device_map_as_built_masts as dabm
 
         placed = [{"mast": "Mast 2R"}]
-        with self.assertRaisesRegex(dmm.RuleError, r"mast mast:1:A:east named 'Signal 2', not Mast <number>"):
-            dmm.owner_names(placed, ["mast:1:A:east"], {"mast:1:A:east": {"user_name": "Signal 2"}})
-        dmm.owner_names(placed, ["mast:1:A:east"], {"mast:1:A:east": {"user_name": "Mast 300R"}})
+        with self.assertRaisesRegex(dabm.RuleError, r"mast mast:1:A:east named 'Signal 2', not Mast <number>"):
+            dabm.owner_names(placed, ["mast:1:A:east"], {"mast:1:A:east": {"user_name": "Signal 2"}})
+        dabm.owner_names(placed, ["mast:1:A:east"], {"mast:1:A:east": {"user_name": "Mast 300R"}})
         self.assertEqual(placed, [{"generated": "Mast 2R", "mast": "Mast 300R"}])
 
 

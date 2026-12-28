@@ -25,8 +25,8 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("jmri/build/schematic")
 import build_device_map as bdm  # noqa: E402
 import device_map_as_built  # noqa: E402
+import device_map_as_built_masts as dabm  # noqa: E402
 import device_map_master  # noqa: E402
-import device_map_masts as dmm  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
 
 GENERATED = os.path.realpath(devices.MASTER)
@@ -97,12 +97,12 @@ class TheStagingRows(unittest.TestCase):
 
 
 class TheMasts(unittest.TestCase):
-    """device_map_masts (build_device_map.py's staging masts) reads the owner's cells by ID from the field file."""
+    """device_map_as_built_masts (build_device_map.py's staging masts) reads the owner's cells by ID from the field file."""
 
     def test_the_owners_mast_and_head_cells_come_from_the_field_file(self):
         with opens() as got:
-            owned = dmm.field_by_id(devices.Files.here())
-            wired = dmm.wired_heads(owned)
+            owned = dabm.field_by_id(devices.Files.here())
+            wired = dabm.wired_heads(owned)
         self.assertEqual(set(got), {FIELD})  # the field file only (wiring.csv names staging by it too)
         self.assertIn("Mast 6LB", [r["user_name"] for r in owned.values() if r["layer"] == "mast"])
         self.assertEqual(wired["mast:5:B:west:single"]["notes"], "one high head (owner 2026-11-19); IH433 dropped")

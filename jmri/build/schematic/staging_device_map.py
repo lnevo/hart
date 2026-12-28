@@ -5,7 +5,7 @@ The turnout and feedback rows of level 1 of the device master are kept by hand b
 build_device_map.py writes from wiring.csv (stations.csv's desk areas are staging's control points,
 build_staging_sets.py). The block and occupancy rows are the one block builder's (build_device_map.py, block_layer),
 which carries each row's field facts over, writes its detector's wiring from wiring.csv (level 1 rows) and owns which
-blocks there are and what each holds; it writes the mast and head rows too (device_map_masts.py, from those block
+blocks there are and what each holds; it writes the mast and head rows too (device_map_as_built_masts.py, from those block
 rows), and build_masts.py writes masts.csv from them. Edit these files, not a panel. This module reads them (load;
 masts.csv's rows through staging_mast_rows: load_masts, load_signal_masts, mast_facts, re-exported here) and stops
 on a file not in its shape; check_device_master.py --check
@@ -518,7 +518,7 @@ def os_layer(names: StagingNames, parts: Mapping[str, str]) -> StagingNames:
     """A copy of load()'s names with each part's pieces given to the block it is part of (`parts`, staging_parts),
     as the one mast process reads a level's block layer on every level (main and upper: block_layer.Layer.bands): a
     mast's place and the blocks it protects follow the OS blocks, a part being inside its OS block (mast_plan,
-    device_map_masts). StagingMapError on a part whose block is itself a part."""
+    device_map_mast_place.plan). StagingMapError on a part whose block is itself a part."""
     bad = sorted(p for p, of in parts.items() if of in parts)
     if bad:
         raise StagingMapError(f"parts {bad} are part of another part")
