@@ -1,6 +1,6 @@
 /* Network timetable layout for the GM page's Signal supervisor box (www/admin/index.html).
    stops(data, clock) turns netdata.json (mesh.nodes, train_ap, train_clients, now) into the stop tree; layout(tree) orders
-   the rows and picks a lane for each, following the seven rules in the approved design (Railroad org/jobs/hq-mesh-branch/notes.md):
+   the rows and picks a lane for each, following the seven rules in the approved design:
    deepest path on the left rail, satellites in mesh order (a satellite's own satellites right after it), devices on their host's line, fewest lanes, then the smallest and most even row gaps.
    It is pure: same tree in, same rows out, whatever the input order or readings. Drawing stays in index.html.
    The search tries at most BUDGET row orders, in a fixed order, and keeps the best; a larger mesh gets the best of those, so the
