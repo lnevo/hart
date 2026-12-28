@@ -255,7 +255,7 @@ class WinPush(Base):
         self.assertEqual(r.returncode, 0, r.stderr)
         link = self.target / "secrets-config/net"
         self.assertTrue(link.is_symlink())
-        self.assertNotEqual(link.lstat().st_mode & 0o077, 0)  # the link's own mode does look open
+        # Linux (CI) shows every link as 777, so there this run fails without the skip; a Mac link need not.
         self.assertTrue((self.backups / "win-last-ok").exists())
 
     def test_an_open_file_or_folder_beside_a_link_still_fails_the_run(self) -> None:
