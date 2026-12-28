@@ -125,7 +125,7 @@ from .device_schema import (  # noqa: F401  re-exported
     row_role,
     row_text,
 )
-from .device_writes import (  # noqa: F401  re-exported (device_map_masts reads _NODE_TEXT)
+from .device_writes import (  # noqa: F401  re-exported (device_map_as_built_masts reads _NODE_TEXT)
     _NODE_TEXT,
     comment_of,
     device_map_row,

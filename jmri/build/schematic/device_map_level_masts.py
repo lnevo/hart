@@ -1,5 +1,5 @@
 """The main and upper mast and head rows of the device map: each mast's device ID and name, the virtual masts'
-system names, and the home, intermediate and virtual masts' rows with their heads' (staging's: device_map_masts).
+system names, and the home, intermediate and virtual masts' rows with their heads' (staging's: device_map_as_built_masts).
 
 build_device_map.build() calls plan_rows over the masts mast_plan.plan placed (a mast_plan.MastPlan) and one MapBuild
 (device_map_records), once every switch, OS block and track has its row (device_map_plant): heads take the 5V board
@@ -221,7 +221,7 @@ def name_masts(
     known: KnownNames,
 ) -> dict[str, str]:
     """Every mast's ID, then the owner's name by it (the field file): a mast and its heads take it, as on staging
-    (owner_name, as device_map_masts.owner_names); a virtual mast's needed_by follows the renames. Returns {virtual mast name: its
+    (owner_name, as device_map_as_built_masts.owner_names); a virtual mast's needed_by follows the renames. Returns {virtual mast name: its
     system name}, each level's ordinals from its own thousand (hartlib.layout.level_masts); `known.old_virtual`: the virtual masts
     that have a name already (master_virtual_names). MapError on an owner's name out of the grammar or two masts
     with one name."""

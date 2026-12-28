@@ -1,4 +1,4 @@
-"""device_map_masts.py: staging's masts by rule, which build_device_map.py writes as mast and head rows (naming-layers
+"""device_map_as_built_masts.py: staging's masts by rule, which build_device_map.py writes as mast and head rows (naming-layers
 step 12; build_masts.py part 1 until then). The rule functions on small hand-written inputs (names, numbers, control
 points, IDs, the owner's names, the rows they make), and, as data checks that write nothing, the repo's committed
 data. The wired heads have their own tests (jmri/build/schematic/tests/test_staging_wired_heads.py)."""
@@ -21,12 +21,13 @@ hartlib.root.use("jmri/build/schematic")
 
 import build_device_map as bdm  # noqa: E402
 import device_map_as_built_masts as dabm  # noqa: E402
-import device_map_masts as dmm  # noqa: E402
+import device_map_level_masts as dmlm  # noqa: E402
 import device_map_mast_place as dmp  # noqa: E402
 import device_map_mast_records as dmr  # noqa: E402
 import mast_plan  # noqa: E402
+from device_map_records import OldVirtual  # noqa: E402
 import staging_device_map as sdm  # noqa: E402
-from hartlib.layout import devices, level_masts  # noqa: E402
+from hartlib.layout import devices, level_masts, railroad  # noqa: E402
 
 
 def sw(label):
@@ -39,33 +40,22 @@ def strand(edge, name, cm=100.0):
 
 class Names(unittest.TestCase):
     def test_internal_head_names_take_the_levels_prefix(self):
-        self.assertEqual(dmm.internal_head("Head 2R"), "IH:HART:C1:2R")
-        self.assertEqual(dmm.internal_head("Head 24RA Top"), "IH:HART:C1:24RA_Top")
-        self.assertEqual(dmm.internal_head("Head 67"), "IH:HART:C1:67")
-        self.assertEqual(dmm.internal_head("Head 108LA", 2), "IH:HART:C3:108LA")  # the prefix is data, by level
+        self.assertEqual(dabm.internal_head("Head 2R"), "IH:HART:C1:2R")
+        self.assertEqual(dabm.internal_head("Head 24RA Top"), "IH:HART:C1:24RA_Top")
+        self.assertEqual(dabm.internal_head("Head 67"), "IH:HART:C1:67")
+        self.assertEqual(dabm.internal_head("Head 108LA", 2), "IH:HART:C3:108LA")  # the prefix is data, by level
         self.assertEqual(bdm.head_name("Head 108R Top", "3"), "IH:HART:C3:108R_Top")
         for bad in ("Mast 2R", "Head", "Head 2R Middle", "Head 2r", "head 2R", "Head 2R "):
-            with self.assertRaisesRegex(dmm.RuleError, r"is not named Head <mast key>"):
-                dmm.internal_head(bad)
+            with self.assertRaisesRegex(dabm.RuleError, r"is not named Head <mast key>"):
+                dabm.internal_head(bad)
 
     def test_one_head_takes_the_masts_key_two_take_top_and_bottom(self):
-        self.assertEqual(dmm.head_users("Mast 4RA", 1), ["Head 4RA"])
-        self.assertEqual(dmm.head_users("Mast 2L", 2), ["Head 2L Top", "Head 2L Bottom"])
-        self.assertEqual(dmm.head_users("Mast 67", 1), ["Head 67"])
+        self.assertEqual(dmlm.head_users("Mast 4RA", 1), ["Head 4RA"])
+        self.assertEqual(dmlm.head_users("Mast 2L", 2), ["Head 2L Top", "Head 2L Bottom"])
+        self.assertEqual(dmlm.head_users("Mast 67", 1), ["Head 67"])
 
 
-class ReExports(unittest.TestCase):
-    def test_the_mast_module_re_exports_its_records_and_placement_rule(self):
-        for module, names in (
-            (dmr, ("RuleError", "MissingLengths", "StagingMast", "WiredHead", "PlanFacts", "StagingMasts")),
-            (dmr, ("StagingLayer", "SolvedSheet", "Seqs", "BlockNames", "DeviceCells", "Role")),
-            (dmp, ("VIRTUAL_KIND", "levels", "plan", "generate", "home_entry", "intermediate_entry")),
-            (dmp, ("virtual_masts", "run_seqs", "run_strands", "plan_edge", "with_lengths")),
-        ):
-            for name in names:
-                with self.subTest(name=name):
-                    self.assertIs(getattr(dmm, name), getattr(module, name))
-
+class Lengths(unittest.TestCase):
     def test_a_missing_length_is_a_rule_error(self):
         self.assertTrue(issubclass(dmr.MissingLengths, dmr.RuleError))
         layer = dmr.StagingLayer({}, {}, {}, {}, {})
@@ -88,16 +78,16 @@ class PlanEdge(unittest.TestCase):
     STORED = {"a": "K-1", "b": "K-2", "d": "Main West", "e": "Other"}
 
     def test_one_edge_with_every_name_the_store_gives_it(self):
-        edge = lambda sids: dmm.plan_edge(self.BAND, sids, self.STORED)  # noqa: E731
+        edge = lambda sids: dmp.plan_edge(self.BAND, sids, self.STORED)  # noqa: E731
         self.assertEqual(edge(["a"]), ("e16", ["K-1", "K-2"]))  # the unnamed part left out
         self.assertEqual(edge(["b", "c"]), ("e16", ["K-1", "K-2"]))
         self.assertEqual(edge(["d"]), ("e9+e10", ["Main West"]))
         self.assertEqual(edge(["e"]), ("e160", ["Other"]))  # e160 is not e16
-        self.assertEqual(dmm.plan_edge(self.BAND, ["a"], {}), ("e16", []))  # a drawn name is no name
+        self.assertEqual(dmp.plan_edge(self.BAND, ["a"], {}), ("e16", []))  # a drawn name is no name
 
     def test_a_run_over_two_edges_stops(self):
-        with self.assertRaisesRegex(dmm.RuleError, r"spans plan edges \['e16', 'e9\+e10'\]"):
-            dmm.plan_edge(self.BAND, ["a", "d"], self.STORED)
+        with self.assertRaisesRegex(dabm.RuleError, r"spans plan edges \['e16', 'e9\+e10'\]"):
+            dmp.plan_edge(self.BAND, ["a", "d"], self.STORED)
 
 
 class Interlockings(unittest.TestCase):
@@ -110,14 +100,15 @@ class Interlockings(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "interlockings.csv"
             path.write_text(self.HEADER + text, encoding="utf-8")
-            return dmm.interlockings(set(switches), path)
+            mine = [i for i in railroad.read_interlockings(path) if i.level == dabm.STAGING]
+            return dabm.switch_locks(mine, dict.fromkeys(switches, "Brick"))
 
     def test_each_staging_switch_maps_to_its_interlocking(self):
         got = self.read('1,Brick,"1, 3,5",,\n1,Barn,7,,\n2,CP 107,107,West,\n', {"1", "3", "5", "7", "9"})
         self.assertEqual(got, {"1": "Brick", "3": "Brick", "5": "Brick", "7": "Barn"})  # 9 in none, 107 not staging
 
     def test_a_switch_that_is_no_staging_switch_stops(self):
-        with self.assertRaisesRegex(dmm.RuleError, r"interlockings.csv: Brick: switch 101 is no staging switch"):
+        with self.assertRaisesRegex(dabm.RuleError, r"interlockings.csv: Brick: switch 101 is no staging switch"):
             self.read('1,Brick,"1,101",,\n', {"1"})
 
     def test_the_file_is_checked_whole(self):
@@ -129,7 +120,7 @@ class Interlockings(unittest.TestCase):
             ("1,Brick,,,\n", "switches is a list of switch numbers"),
             ("1,Brick,1,,\n1,Brick,3,,\n", "named, once per level"),
         ):
-            with self.assertRaisesRegex(dmm.RuleError, msg):
+            with self.assertRaisesRegex(railroad.FactsError, msg):
                 self.read(text, {"1", "3"})
 
 
@@ -189,14 +180,14 @@ class Generate(unittest.TestCase):
             patch(mast_plan, "run_blocks", lambda band, names: list(self.RUNS if runs is None else runs)),
             patch(dmp, "run_strands", lambda band: dict(self.CHAINS)),
         ):
-            layer = dmm.StagingLayer(
+            layer = dmr.StagingLayer(
                 self.BAND,
                 self.NAMES,
                 dict(self.CM if cm is None else cm),
                 dict(parts or {}),
                 {sid: s["name"] for sid, s in self.BAND["strands"].items() if s["name"]},
             )
-            return dmm.generate(layer, {"home": [dict(m) for m in homes], "intermediates": [dict(m) for m in inter]})
+            return dmp.generate(layer, {"home": [dict(m) for m in homes], "intermediates": [dict(m) for m in inter]})
 
     def one(self, m, **kw):
         (got,) = self.generate([m], **kw)
@@ -275,7 +266,7 @@ class Generate(unittest.TestCase):
         )
 
     def test_no_block_to_face_stops(self):
-        with self.assertRaisesRegex(dmm.RuleError, "switch 5 leg B: no block to face"):
+        with self.assertRaisesRegex(dabm.RuleError, "switch 5 leg B: no block to face"):
             self.generate([home("6R", "N5", "B", switch="5")])
 
     def test_kind_and_heads_are_the_plans(self):
@@ -398,7 +389,7 @@ class Rows(unittest.TestCase):
     def test_plan_facts(self):
         """Each placed mast's plan facts, keyed by level and mast; its signal name, kind and heads are not facts of
         their own (level_masts.signal_name, signal_kind, head_count give them from the row)."""
-        got = dmm.plan_facts(GEN[:2])
+        got = dabm.plan_facts(GEN[:2])
         self.assertEqual(
             got,
             {
@@ -426,7 +417,7 @@ class Rows(unittest.TestCase):
 
     def test_device_rows_by_id(self):
         ms = placed()
-        got = dmm.device_rows(ms, IDS, {}, {}, VIRTUAL)
+        got = dabm.device_rows(ms, IDS, {}, {}, VIRTUAL)
         # the device-map columns, with the role and id (hartlib.layout.device_ids) the builder gives each row
         self.assertEqual([[c for c in r if c not in ("id", "role")] for r in got], [bdm.COLUMNS] * len(got))
         self.assertEqual(
@@ -463,7 +454,7 @@ class Rows(unittest.TestCase):
             ("IF$vsm:basic:one-low($1001)", "Brick | Switch 3", "facing Track W-1, buffer stop"),
         )
         self.assertEqual(
-            (by["Head 2L Top"]["jmri_name"], by["Head 2L Top"]["notes"]), ("IH:HART:C1:2L_Top", dmm.INTERNAL_HEAD_NOTE)
+            (by["Head 2L Top"]["jmri_name"], by["Head 2L Top"]["notes"]), ("IH:HART:C1:2L_Top", dabm.INTERNAL_HEAD_NOTE)
         )
         self.assertEqual([m["signal_kind"] for m in ms], ["planned", "planned", "virtual"])
 
@@ -478,7 +469,7 @@ class Rows(unittest.TestCase):
                 notes="wired (test)",
             )
         }
-        got = {r["user_name"]: r for r in dmm.device_rows(ms, IDS, wired, {}, VIRTUAL)}
+        got = {r["user_name"]: r for r in dabm.device_rows(ms, IDS, wired, {}, VIRTUAL)}
         self.assertEqual(
             (got["Head 67"]["jmri_name"], got["Head 67"]["node"], got["Head 67"]["comment"]),
             ("IH467", "4", "Node: 4 Signal: 3 | OU: 2 Ports: 1,2,3"),
@@ -492,16 +483,16 @@ class Rows(unittest.TestCase):
         """A head wired by an ID the rule's masts do not give (a mast gone, or the rule now gives it other heads)."""
         for ident in ("mast:1:A:west:single", "mast:97:A:west:single"):
             wired = {ident: dict(system_name="IH432", jmri_name="IH432", node="4", comment="Node: 4", notes="")}
-            with self.subTest(ident=ident), self.assertRaisesRegex(dmm.RuleError, f"{ident}, which the rule does not"):
-                dmm.device_rows(placed(), IDS, wired, {}, VIRTUAL)
+            with self.subTest(ident=ident), self.assertRaisesRegex(dabm.RuleError, f"{ident}, which the rule does not"):
+                dabm.device_rows(placed(), IDS, wired, {}, VIRTUAL)
 
     def test_mast_node(self):
         heads = [dict(node="4")]
-        self.assertEqual(dmm.mast_node("Mast 6LB", None, []), "")
-        self.assertEqual(dmm.mast_node("Mast 6LB", dict(node="7"), heads), "7")
-        self.assertEqual(dmm.mast_node("Mast 6LB", dict(node=""), heads), "4")
-        with self.assertRaisesRegex(dmm.RuleError, "set the mast's node"):
-            dmm.mast_node("Mast 6LB", None, [dict(node="4"), dict(node="5")])
+        self.assertEqual(dabm.mast_node("Mast 6LB", None, []), "")
+        self.assertEqual(dabm.mast_node("Mast 6LB", dict(node="7"), heads), "7")
+        self.assertEqual(dabm.mast_node("Mast 6LB", dict(node=""), heads), "4")
+        with self.assertRaisesRegex(dabm.RuleError, "set the mast's node"):
+            dabm.mast_node("Mast 6LB", None, [dict(node="4"), dict(node="5")])
 
     def test_mast_ids_from_the_plan_the_half_and_the_block_faced(self):
         """A home mast's ID is the switch label, leg and way it looks at its node, at a staging crossover's half with
@@ -516,29 +507,29 @@ class Rows(unittest.TestCase):
         ]
         keys = {"n7": ("OS 7 A-13C", "os:7:A-13C"), "n1": ("OS Switch 1", "os:1")}
         with unittest.mock.patch.object(dabm.strand_keys, "os_keys", lambda band: keys):
-            got = dmm.mast_ids(band, ms, {"Track K-2": "block:37C-39C#1", "Track W-1": "block:3B-end"})
+            got = dabm.mast_ids(band, ms, {"Track K-2": "block:37C-39C#1", "Track W-1": "block:3B-end"})
             self.assertEqual(
                 got, ["mast:7:A-13C:A:west", "mast:1:A:west", "mast:block:37C-39C#1:west", "mast:block:3B-end:west"]
             )
-            with self.assertRaisesRegex(dmm.RuleError, "Mast 67 faces Track K-2, which has no staging block row"):
-                dmm.mast_ids(band, ms[2:3], {})
-            with self.assertRaisesRegex(dmm.RuleError, "two masts have device ID mast:1:A:west"):
-                dmm.mast_ids(band, ms[1:2] * 2, {})
+            with self.assertRaisesRegex(dabm.RuleError, "Mast 67 faces Track K-2, which has no staging block row"):
+                dabm.mast_ids(band, ms[2:3], {})
+            with self.assertRaisesRegex(dabm.RuleError, "two masts have device ID mast:1:A:west"):
+                dabm.mast_ids(band, ms[1:2] * 2, {})
 
     def test_the_owners_name_wins_and_must_be_one(self):
         ms = placed()
-        dmm.owner_names(ms, [IDS[m["mast"]] for m in ms], {"mast:1:A:west": dict(user_name="Mast 2LX")})
+        dabm.owner_names(ms, [IDS[m["mast"]] for m in ms], {"mast:1:A:west": dict(user_name="Mast 2LX")})
         self.assertEqual([m["mast"] for m in ms], ["Mast 2LX", "Mast 67", "Mast 4LA"])
         self.assertEqual(ms[0]["generated"], "Mast 2L")
         for name, msg in (("Mast 67", "two masts are named Mast 67"), ("Signal 2", "not Mast <number>")):
-            with self.subTest(name=name), self.assertRaisesRegex(dmm.RuleError, msg):
-                dmm.owner_names(placed(), list(IDS.values()), {"mast:1:A:west": dict(user_name=name)})
+            with self.subTest(name=name), self.assertRaisesRegex(dabm.RuleError, msg):
+                dabm.owner_names(placed(), list(IDS.values()), {"mast:1:A:west": dict(user_name=name)})
 
     def test_heads_are_named_from_the_owners_name(self):
         ms = placed()
-        dmm.owner_names(ms, list(IDS.values()), {"mast:1:A:west": dict(user_name="Mast 2LX")})
+        dabm.owner_names(ms, list(IDS.values()), {"mast:1:A:west": dict(user_name="Mast 2LX")})
         ids = {m["mast"]: i for m, i in zip(ms, IDS.values())}
-        got = {r["user_name"]: r for r in dmm.device_rows(ms, ids, {}, {}, VIRTUAL)}
+        got = {r["user_name"]: r for r in dabm.device_rows(ms, ids, {}, {}, VIRTUAL)}
         self.assertEqual(got["Head 2LX Top"]["jmri_name"], "IH:HART:C1:2LX_Top")
         self.assertEqual(got["Mast 2LX"]["id"], "mast:1:A:west")
 
@@ -546,21 +537,11 @@ class Rows(unittest.TestCase):
         """A virtual mast keeps the system name its row had by its ID, so a letter that changes moves no ordinal."""
         vgen = [dict(mast="Mast 4LA"), dict(mast="Mast 4LB")]
         ids = {"Mast 4LA": "mast:block:3C-end:west", "Mast 4LB": "mast:block:3B-end:west"}
-        old = [
-            dict(
-                layer="mast",
-                id="mast:block:3B-end:west",
-                user_name="Mast 4LA",
-                system_name="IF$vsm:basic:one-low($1001)",
-            ),
-            dict(
-                layer="mast",
-                id="mast:block:3C-end:west",
-                user_name="Mast 4LB",
-                system_name="IF$vsm:basic:one-low($1002)",
-            ),
-        ]
-        got = dmm.virtual_names(vgen, ids, old)
+        old = {
+            "mast:block:3B-end:west": OldVirtual("Mast 4LA", "IF$vsm:basic:one-low($1001)"),
+            "mast:block:3C-end:west": OldVirtual("Mast 4LB", "IF$vsm:basic:one-low($1002)"),
+        }
+        got = dabm.virtual_names(vgen, ids, old)
         self.assertEqual(got, {"Mast 4LA": "IF$vsm:basic:one-low($1002)", "Mast 4LB": "IF$vsm:basic:one-low($1001)"})
 
 
@@ -568,41 +549,27 @@ class OneNameSource(unittest.TestCase):
     """Staging names its virtual masts and mast system names by the main and upper rules (device_map_level_masts)."""
 
     def test_an_old_virtual_name_out_of_every_levels_thousand_is_a_rule_error(self):
-        old = [
-            dict(
-                layer="mast",
-                id="mast:block:3B-end:west",
-                user_name="Mast 4LA",
-                system_name="IF$vsm:basic:one-low($5001)",
-            )
-        ]
-        with self.assertRaisesRegex(dmm.RuleError, r"\$5001\) \(id mast:block:3B-end:west"):
-            dmm.virtual_names([dict(mast="Mast 4LA")], {"Mast 4LA": "mast:block:3B-end:west"}, old)
+        old = {"mast:block:3B-end:west": OldVirtual("Mast 4LA", "IF$vsm:basic:one-low($5001)")}
+        with self.assertRaisesRegex(dabm.RuleError, r"\$5001\) \(id mast:block:3B-end:west"):
+            dabm.virtual_names([dict(mast="Mast 4LA")], {"Mast 4LA": "mast:block:3B-end:west"}, old)
 
     def test_an_old_staging_row_with_another_levels_virtual_name_is_a_rule_error(self):
-        old = [
-            dict(
-                layer="mast",
-                id="mast:block:3B-end:west",
-                user_name="Mast 4LA",
-                system_name="IF$vsm:basic:one-low($2001)",
-            )
-        ]
-        with self.assertRaisesRegex(dmm.RuleError, r"staging's old mast rows hold virtual system names of level 2"):
-            dmm.virtual_names([dict(mast="Mast 4LA")], {"Mast 4LA": "mast:block:3B-end:west"}, old)
+        old = {"mast:block:3B-end:west": OldVirtual("Mast 4LA", "IF$vsm:basic:one-low($2001)")}
+        with self.assertRaisesRegex(dabm.RuleError, r"staging's old mast rows hold virtual system names of level 2"):
+            dabm.virtual_names([dict(mast="Mast 4LA")], {"Mast 4LA": "mast:block:3B-end:west"}, old)
 
     def test_a_new_virtual_mast_takes_the_next_ordinal(self):
-        got = dmm.virtual_names([dict(mast="Mast 4LA")], {"Mast 4LA": "mast:block:3B-end:west"}, [])
+        got = dabm.virtual_names([dict(mast="Mast 4LA")], {"Mast 4LA": "mast:block:3B-end:west"}, {})
         self.assertEqual(list(got), ["Mast 4LA"])  # an ordinal of staging's thousand past the retired ones
         self.assertEqual(level_masts.virtual_level(got["Mast 4LA"]), 1)
 
     def test_mast_numbers_and_system_names(self):
-        self.assertEqual(dmm.mast_number("Mast 24RA"), 24)
-        with self.assertRaisesRegex(dmm.RuleError, "has no number"):
-            dmm.mast_number("Mast X")
-        self.assertEqual(dmm.mast_number("Bumper W-1"), 1)
-        self.assertEqual(dmm.mast_number("Bumper Brick Spur"), 0)  # a track with no number sorts by name
-        self.assertEqual(dmm.mast_system_name("one-low", ["IH:HART:C1:2R"]), "IF$shsm:basic:one-low(IH:HART:C1:2R)")
+        self.assertEqual(dabm.mast_number("Mast 24RA"), 24)
+        with self.assertRaisesRegex(dabm.RuleError, "has no number"):
+            dabm.mast_number("Mast X")
+        self.assertEqual(dabm.mast_number("Bumper W-1"), 1)
+        self.assertEqual(dabm.mast_number("Bumper Brick Spur"), 0)  # a track with no number sorts by name
+        self.assertEqual(dmlm.mast_system_name("one-low", ["IH:HART:C1:2R"]), "IF$shsm:basic:one-low(IH:HART:C1:2R)")
 
 
 class EdgeCases(unittest.TestCase):
@@ -613,19 +580,19 @@ class EdgeCases(unittest.TestCase):
     def test_a_mast_at_a_switch_with_no_control_point_stops(self):
         gen = [dict(mast="Mast 2R", toward="1"), dict(mast="Mast 34L", toward="33")]
         planned = dict(virtual=[dict(name="12L", switch="11")])
-        dmm.check_control_points(gen, planned, {"1": "Brick", "11": "Barn", "33": "East End"})
-        with self.assertRaisesRegex(dmm.RuleError, r"switch\(es\) 9, 33, which no staging station names"):
-            dmm.check_control_points(gen + [dict(mast="Mast 10L", toward="9")], planned, {"1": "Brick", "11": "Barn"})
-        with self.assertRaisesRegex(dmm.RuleError, r"switch\(es\) 11, which no staging station names"):
-            dmm.check_control_points(gen, planned, {"1": "Brick", "33": "East End"})
+        dabm.check_control_points(gen, planned, {"1": "Brick", "11": "Barn", "33": "East End"})
+        with self.assertRaisesRegex(dabm.RuleError, r"switch\(es\) 9, 33, which no staging station names"):
+            dabm.check_control_points(gen + [dict(mast="Mast 10L", toward="9")], planned, {"1": "Brick", "11": "Barn"})
+        with self.assertRaisesRegex(dabm.RuleError, r"switch\(es\) 11, which no staging station names"):
+            dabm.check_control_points(gen, planned, {"1": "Brick", "33": "East End"})
 
     def test_a_dropped_virtual_masts_name_taken_by_a_new_mast_stops(self):
         """A dropped mast's ordinal must not go silently to a new mast (a new ID) that takes its name."""
         vgen = [dict(mast="Mast 4LA")]
         ids = {"Mast 4LA": "mast:block:new-end:west"}
-        old = [dict(layer="mast", id="mast:block:3B-end:west", user_name="Mast 4LA", system_name=self.V.format(1001))]
-        with self.assertRaisesRegex(dmm.RuleError, "Mast 4LA: the virtual mast of id mast:block:3B-end:west"):
-            dmm.virtual_names(vgen, ids, old)
+        old = {"mast:block:3B-end:west": OldVirtual("Mast 4LA", self.V.format(1001))}
+        with self.assertRaisesRegex(dabm.RuleError, "Mast 4LA: the virtual mast of id mast:block:3B-end:west"):
+            dabm.virtual_names(vgen, ids, old)
         virtual = [dict(id="mast:block:new-end:west", name="210LA")]
         with self.assertRaisesRegex(bdm.MapError, "Mast 210LA: the virtual mast of id mast:block:209B-end:west"):
             bdm.virtual_memory(virtual, {"mast:block:209B-end:west": ("Mast 210LA", self.V.format(3003))})
@@ -641,13 +608,13 @@ class EdgeCases(unittest.TestCase):
         ms = [dict(mast="Mast 8LA", role="home", node="n7", leg="E", dir="west")]
         with (
             unittest.mock.patch.object(dabm.strand_keys, "os_keys", lambda band: {}),
-            self.assertRaisesRegex(dmm.RuleError, "Mast 8LA: no device ID for a home mast"),
+            self.assertRaisesRegex(dabm.RuleError, "Mast 8LA: no device ID for a home mast"),
         ):
-            dmm.mast_ids(band, ms, {})
+            dabm.mast_ids(band, ms, {})
 
     def test_the_levels_are_read_on_first_use(self):
-        self.assertFalse(hasattr(dmm, "LEVELS"))
-        self.assertEqual(dmm.levels(), {"Staging level": 1})
+        self.assertFalse(hasattr(dmp, "LEVELS"))
+        self.assertEqual(dmp.levels(), {"Staging level": 1})
 
 
 class MainUpperMemory(unittest.TestCase):
@@ -697,27 +664,10 @@ class CommittedData(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        bands, joined, runs, _corners = bdm.solve()
+        cls.sheet = dmr.SolvedSheet(*bdm.solve()[:3])
         files = devices.Files.here()
         cls.master = [r.cells() for r in devices.load(files)]
-        with unittest.mock.patch.object(dmm, "plan", wraps=dmp.plan) as planned:
-            cls.got = dmm.staging_masts(bands, joined, runs, cls.master, files)
-        cls.sheet, *cls.today = planned.call_args.args
-
-    def test_the_general_path_gives_the_mast_plans_inputs(self):
-        def placed(layer, locks, no_train):
-            planned = dmp.plan(self.sheet, layer, locks, no_train)
-            cps = sdm.switch_areas(dmm.STATIONS)
-            return planned, dmp.generate(layer, planned), dmp.virtual_masts(layer.band, planned, cps, layer.stored)
-
-        made = dabm.staging_mast_inputs(self.sheet, self.master)
-        was, locks, no_train = self.today
-        self.assertEqual(made[1:], (sdm.switch_areas(dmm.STATIONS), locks, no_train))
-        for part in ("nodes", "strands", "mp"):
-            self.assertEqual(made.layer.band[part], was.band[part])
-        self.assertEqual(made.layer.names, {k: was.names[k] for k in ("os", "blocks")})
-        self.assertEqual(made.layer[2:], was[2:])
-        self.assertEqual(placed(made.layer, made.locks, made.no_train), placed(*self.today))
+        cls.got = dabm.staging_masts(cls.sheet, cls.master, files)
 
     def test_the_general_path_stops_on_rows_that_are_not_the_drawings(self):
         barn = "block:7A-13C"
@@ -737,7 +687,7 @@ class CommittedData(unittest.TestCase):
         have = {
             r["id"]: (r["user_name"], r["system_name"], r["role"])
             for r in self.master
-            if r["level"] == "1" and r["layer"] in ("mast", "head") and r["written_by"] == dmm.WRITER
+            if r["level"] == "1" and r["layer"] in ("mast", "head") and r["written_by"] == bdm.WRITER
         }
         want = {r["id"]: (r["user_name"], r["system_name"], r["role"]) for r in self.got["rows"]}
         self.assertEqual(have, want)
@@ -749,14 +699,14 @@ class CommittedData(unittest.TestCase):
         self.assertEqual(set(self.got["facts"]), {(1, n) for n in names})
 
     def test_virtual_masts_are_hidden_one_low_and_in_a_control_point(self):
-        stations = sdm.switch_areas(dmm.STATIONS)
+        stations = sdm.switch_areas(dabm.STATIONS)
         for m in (m for m in self.got["placed"] if m["role"] == "hidden"):
             self.assertEqual((m["kind"], m["heads"], m["signal_kind"]), ("one-low", 1, "virtual"), m["mast"])
             self.assertIn(m["cp"], set(stations.values()), m["mast"])
 
     def test_home_masts_stand_only_at_switches_of_an_interlocking(self):
-        stations = sdm.switch_areas(dmm.STATIONS)
-        locks = dmm.interlockings(set(stations))
+        stations = sdm.switch_areas(dabm.STATIONS)
+        locks = dabm.staging_mast_inputs(self.sheet, self.master).locks
         self.assertLessEqual(set(locks), set(stations))
         for m in (m for m in self.got["placed"] if m["role"] == "home"):
             self.assertIn(m["toward"], locks, m["mast"])

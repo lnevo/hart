@@ -24,7 +24,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("jmri/build/schematic/tests", "jmri/build/schematic")  # repo_read_only.py
 
 import build_masts as bsm  # noqa: E402
-import device_map_masts as dmm  # noqa: E402
+import device_map_as_built_masts as dabm  # noqa: E402
 from hartlib.layout import level_masts  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
 from repo_read_only import RepoReadOnly, in_repo, repo_read_only  # noqa: E402
@@ -81,8 +81,8 @@ class CsvText(unittest.TestCase):
                 bsm.csv_text(row, ("cp",), level_masts.PATH), "cp\nst:barn;Roundhouse\n"
             )  # the repo has no Roundhouse
 
-    def test_the_rule_error_is_device_map_masts(self):
-        self.assertIs(bsm.RuleError, dmm.RuleError)
+    def test_the_rule_error_is_device_map_as_built_masts(self):
+        self.assertIs(bsm.RuleError, dabm.RuleError)
 
 
 class Cli(unittest.TestCase):
@@ -242,11 +242,11 @@ class CommittedData(RepoReadOnly, unittest.TestCase):
 
     def test_the_file_holds_every_level_in_level_number_and_name_order_the_placed_ones_with_plan_facts(self):
         rows = rows_of(self.want[bsm.MASTS])
-        key = lambda r: (int(r["level"]), dmm.mast_number(r["mast"]), r["mast"])  # noqa: E731
+        key = lambda r: (int(r["level"]), dabm.mast_number(r["mast"]), r["mast"])  # noqa: E731
         self.assertEqual(rows, sorted(rows, key=key))
         self.assertEqual({r["level"] for r in rows}, {"1", "2", "3"})
         placed = {m["mast"] for m in self.gen + self.virtual}
-        mine = [r for r in rows if r["level"] == str(dmm.LEVEL)]
+        mine = [r for r in rows if r["level"] == dabm.STAGING_LEVEL]
         self.assertEqual({r["mast"] for r in mine}, placed)
         virtual = {m["mast"] for m in self.virtual}
         for r in rows:

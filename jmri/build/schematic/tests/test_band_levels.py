@@ -60,12 +60,12 @@ class BandLevels(unittest.TestCase):
 
     def test_the_repo_files_give_staging_main_and_upper(self):
         import build_device_map as bdm
-        import device_map_masts as bsm
+        import device_map_mast_place as dmp
 
-        self.assertEqual(bsm.levels(), {"Staging level": 1})
+        self.assertEqual(dmp.levels(), {"Staging level": 1})
         self.assertEqual(sorted(bdm.LEVELS.values()), [2, 3])
-        self.assertFalse(set(bdm.LEVELS) & set(bsm.levels()), "a band title is in both overrides files")
-        self.assertEqual([lv for lv in (*bdm.LEVELS.values(), *bsm.levels().values()) if lv == 1], [1])
+        self.assertFalse(set(bdm.LEVELS) & set(dmp.levels()), "a band title is in both overrides files")
+        self.assertEqual([lv for lv in (*bdm.LEVELS.values(), *dmp.levels().values()) if lv == 1], [1])
 
 
 def band(nodes, strands):

@@ -125,7 +125,6 @@ ALLOWED: dict[str, dict[str, str]] = {
     "jmri/build/schematic/build_signals.py": {"main.json": PLAN, "staging.json": PLAN},
     "jmri/build/schematic/build_staging_sets.py": {"stations.csv": THROUGH, "switches.csv": THROUGH},
     "jmri/build/schematic/device_map_inputs.py": {"stations.csv": THROUGH},
-    "jmri/build/schematic/device_map_masts.py": {"interlockings.csv": THROUGH},
     "jmri/build/schematic/le_common.py": {"stations.csv": THROUGH},
     "jmri/build/schematic/panel_items.py": {"panel_items.json": TAG},
     # the steps' data files are named in factory/pipeline/panels.toml since ADR-037 stage 5; only these stay here

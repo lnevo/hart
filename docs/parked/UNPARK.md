@@ -141,7 +141,7 @@ way to rebuild it.
 | `archive/code/parked/polish_hart_layout_editor.py` | puts Stage 1's lamps and labels back after the Store; finds block sensors by the `BS ` prefix | gone once the lamps and labels are drawn by the build; any reader that stays takes the role from the device master |
 | `archive/code/parked/retarget_dispatcher_traininfo_transits.py`, `repair_dispatcher_traininfo.py`, `fix_traininfo_detection.py`, `run_panelpro_traininfo_repair.sh` | edit the 374 traininfo files, which name the 3bd3ac64 transits and masts; the retarget script defaults to the Pi's `tables.xml` path | traininfo generated from the transits the build writes, with HEAD_AND_TAIL detection set by the generator |
 | `archive/code/parked/occupancy_lamps_display_only.py` | the lamps' display-only check, out of `factory/check.sh` | back into `factory/check.sh` with the lamps |
-| The hidden yard throats | Stage 1 needs the 12 throat blocks and their 12 masts (the rows of `retired_virtual_masts.csv` marked "restore on unpark") | a rule in `mast_plan.py` (staging's rows: `device_map_masts.py`) and `block_overrides.csv` rows, as the parked README describes |
+| The hidden yard throats | Stage 1 needs the 12 throat blocks and their 12 masts (the rows of `retired_virtual_masts.csv` marked "restore on unpark") | a rule in `mast_plan.py` (staging's rows: `device_map_as_built_masts.py`) and `block_overrides.csv` rows, as the parked README describes |
 
 **The stations (parked 2026-11-22).** The stock Dispatcher System has no station table: a station is a block whose
 JMRI comment is "stop" or ends "; stop". Until 2026-11-22 the device master's `stop` column was `yes` on 12 staging

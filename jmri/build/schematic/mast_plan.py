@@ -25,9 +25,9 @@ the level's block layer:
    of their tracks (the switch leg each leaves: hartlib.layout.track_names.end_order).
 
 The block layer is each level's own: staging's from its device map's block rows and
-block_lengths.csv (device_map_masts.py), main and upper's generated one block per track, loop and split halves
+block_lengths.csv (device_map_as_built_masts.py), main and upper's generated one block per track, loop and split halves
 (device_map_schematic.main_upper_layer). One writer turns these masts into every level's device rows,
-build_device_map.py (staging's through device_map_masts.py, with their plan facts; main and upper's through
+build_device_map.py (staging's through device_map_as_built_masts.py, with their plan facts; main and upper's through
 device_map_level_masts.plan_rows); build_masts.py writes masts.csv, every level, from those rows.
 """
 

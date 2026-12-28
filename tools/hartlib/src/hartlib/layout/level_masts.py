@@ -13,7 +13,7 @@ Columns (FIELDS):
 - system_name, head_system_names: its JMRI name and its heads' (system=user pairs, ";" between), and
   device_system_name the device map's system_name: the same on staging, the planned physical mast on main and upper.
 - the plan facts (PLAN_FIELDS): where the drawing puts the mast, for the masts the mast rule places from a block
-  layer of its own (staging today: device_map_masts.py, read by build_masts.py): toward (the switch its run is toward), run (that switch and the
+  layer of its own (staging today: device_map_as_built_masts.py, read by build_masts.py): toward (the switch its run is toward), run (that switch and the
   far end, ";" between), names (the track names of its plan edge), edge_cm and cm_from_toward (the run's length and
   the mast's distance from its toward end), schematic_edge and schematic_toward_node (the plan graph's edge and node).
   A row has all of them or none: main and upper's are empty, since build_signals.py places those masts from the plan

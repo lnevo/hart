@@ -168,7 +168,7 @@ class Names:
         if ident and (self.wanted is None or r["level"] in self.wanted):
             try:
                 device = self(r["level"], ident[len("det:") :] if kind == "detector" else ident, f"{where} {at}")
-                if kind == "head" and row.level == wiring.FIELD:  # a wired head's mast: digicon_rows, device_map_masts
+                if kind == "head" and row.level == wiring.FIELD:  # a wired head's mast: digicon_rows, wired_heads
                     mast = self(r["level"], ident.rsplit(":", 1)[0], f"{where} {at}")
             except LoadFailed:
                 raise

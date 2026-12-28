@@ -10,9 +10,10 @@ import le_names as ln
 import mast_plan
 import plan_bands
 import plan_tracks
-import staging_device_map as sdm
+import publish_draft as pd
+from device_map_inputs import STAGING_SHEET
 from device_map_mast_records import BlockNames, RuleError, Seqs, SolvedSheet, StagingLayer, StagingMast
-from hartlib.layout import level_masts
+from hartlib.layout import layer_files, level_masts
 from mast_plan import Intermediate, MastPlan
 from mast_rule import HomeMast
 from plan_bands import Band
@@ -24,7 +25,7 @@ VIRTUAL_KIND = "one-low"
 def levels() -> dict[str, int]:
     """{band title: level} of staging's plan overrides, read on first use (not on import)."""
     if not _LEVELS:
-        _LEVELS.update(plan_bands.band_levels(sdm.overrides()))
+        _LEVELS.update(plan_bands.band_levels(layer_files.read("plan_overrides", STAGING_SHEET, pd.DATA)))
     return _LEVELS
 
 
@@ -42,7 +43,7 @@ def with_lengths(runs: list[mast_plan.Run], cm: Mapping[str, float]) -> list[mas
 
 def plan_edge(band: Band, sids: Iterable[str], stored: Mapping[str, str]) -> tuple[str, list[str]]:
     """(the plan graph edge a run's strands come from, every track name the name store gives a strand of that edge:
-    `stored`, {strand: name}, staging_device_map.staging_names), as build_signals.py checks a mast's schematic run:
+    `stored`, {strand: name}, strand_keys.staging_names), as build_signals.py checks a mast's schematic run:
     one edge, a strand's own suffix (".0", ".1") dropped."""
     strands = band["strands"]
     edges = sorted({re.sub(r"\.\d+$", "", strands[s]["edge"]) for s in sids})
@@ -155,13 +156,13 @@ def intermediate_entry(
 
 def generate(layer: StagingLayer, planned: MastPlan) -> list[StagingMast]:
     """The visible staging masts in the columns the files take, from mast_plan.plan's home masts and intermediates on
-    the staging band (`layer`: its block layer `names` and block lengths `cm`, block_cm): StagingMast entries in the plan's order; role
+    the staging band (`layer`: its block layer `names` and block lengths `cm`, plan_cm): StagingMast entries in the plan's order; role
     (hartlib.layout.devices.ROLES) is home or intermediate, as the plan places the mast. A home mast stands at its switch's
     leg when the block boundary is there (a turnout mast), else on the anchor where the switch's own OS block ends (an
     anchor mast, no switch); a part of the OS block (a JMRI block of its own, `parts`) is inside it, as mast_plan
-    reads the layer (staging_device_map.os_layer). It faces the JMRI block next to that boundary (Mast 32R: Track
+    reads the layer (plan). It faces the JMRI block next to that boundary (Mast 32R: Track
     29-31), and its lengths are the JMRI blocks' (block_lengths.csv), as build_signals.check_lengths reads them. A
-    mast's `names` are the name store's for its run's plan edge (`stored`: staging_device_map.staging_names of
+    mast's `names` are the name store's for its run's plan edge (`stored`: strand_keys.staging_names of
     `band`, plan_edge)."""
     seqs = run_seqs(layer.band, layer.names, layer.cm)
     chains = run_strands(layer.band)
@@ -211,14 +212,15 @@ def plan(
     no_train: frozenset[frozenset[str]] = frozenset(),
 ) -> MastPlan:
     """mast_plan.plan over the staging level: its tracks by mast_rule (a helix end tagged H, no helix blocks), its
-    interlockings (`locks`), `layer` (its parts inside their OS blocks: os_layer; its band the staging band of `sheet`)
+    interlockings (`locks`), `layer` (its parts inside their OS blocks; its band the staging band of `sheet`)
     and its block lengths, the owner's block splits and the tracks inside an interlocking that hold no train
-    (`no_train`, no_train_tracks). RuleError when the layer's band is not the staging band `sheet` holds."""
+    (`no_train`, railroad.no_train_pairs). RuleError when the layer's band is not the staging band `sheet` holds."""
     import device_map_schematic as dms
 
     bands, joined, runs = sheet
     band = layer.band
-    names = sdm.os_layer(layer.names, layer.parts)
+    inside = {sid: [layer.parts.get(b, b) for b in held] for sid, held in layer.names["blocks"].items()}
+    names = {"os": layer.names["os"], "blocks": inside}
     found = plan_tracks.tracks(bands, runs, joined, {1: "H"}, levels=levels())
     plan_tracks.track_names(found)
     bi = [i for i, (title, _b, _o) in enumerate(bands) if plan_bands.band_level(title, levels())]
