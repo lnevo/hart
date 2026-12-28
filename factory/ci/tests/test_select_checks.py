@@ -288,13 +288,13 @@ class Cli(unittest.TestCase):
 
     def test_a_status_list_that_does_not_parse_is_exit_2(self) -> None:
         for text in ("M\0", "M\0www/a.css\0A\0", "R100\0a.css\0", "X\0www/a.css\0"):
-            with self.subTest(text=text):
-                with (
-                    mock.patch("sys.stdin", io.StringIO(text)),
-                    redirect_stdout(io.StringIO()),
-                    redirect_stderr(io.StringIO()),
-                ):
-                    self.assertEqual(2, sc.main(["-z", "--name-status", "--ci"]))
+            with (
+                self.subTest(text=text),
+                mock.patch("sys.stdin", io.StringIO(text)),
+                redirect_stdout(io.StringIO()),
+                redirect_stderr(io.StringIO()),
+            ):
+                self.assertEqual(2, sc.main(["-z", "--name-status", "--ci"]))
         self.assertEqual(
             2, self.run_cli("M\0", "-z", "--name-status", "--ci").returncode, "the process's own exit code"
         )
