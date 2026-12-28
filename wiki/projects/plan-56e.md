@@ -45,15 +45,17 @@ Owner, 2026-12-27 unless dated.
 | P | Read-only plan of the lower level unification | Done (no PR) | |
 | S3 | Rename the shared code: `strand_keys.py`, `strand_records.py`, the writer name and row type in `device_map_rows.py` | Merged | #3419 |
 | S2 | The lower level's part block numbers come from `block_numbering.csv`, not from the builder's last output | Merged | #3420 |
-| S4a | The general switch rows can take the lower level's as-built wiring; no output changes | Running | |
-| S4b | The build uses that path for the lower level's switch rows; delete `device_map_staging_switches.py` | Not started | |
-| S5 | Block, part, occupancy and spare rows through the general path; delete `device_map_staging.py` and `device_map_staging_beans.py`. Settle the block with no number row (below) | Not started | |
+| S4a | The general switch rows can take the lower level's as-built wiring; no output changes | Merged | #3423 |
+| S4b | The build uses that path for the lower level's switch rows; `device_map_staging_switches.py` is deleted. A review found one stop the old module made and the new path did not (a turnout or feedback row bound by a name that is neither its wired address nor its user name); it is kept as `check_staging_bindings` | Merged | #3424 |
+| S5a | The general path can make the lower level's block and part rows; no output changes | Not started | |
+| S5b | The general path can make the lower level's occupancy and spare rows; no output changes | Not started | |
+| S5c | The build uses that path for those rows; delete `device_map_staging.py` and `device_map_staging_beans.py`. Settle the block with no number row (below) | Not started | |
 | S6 | Masts and heads through the general path | Not started | |
 | S7 | The Layout Editor, CATS and signal readers; delete `staging_device_map.py`, `staging_mast_rows.py` and `staging_records.py` | Not started | |
 | S8 | Station sets for any level (can run beside the others) | Not started | |
 | S9 | Labels renamed from staging to lower level | Later | |
 | R1 onward | Rebuild from the 5.6E `.any`: sheet, Layout Editor panels, CATS desks, names on panels | Not started (waits for the frozen file) | |
-| Debt | Move the `.any` reader into the schematic-maps plugin (model-railroad-skills#94 item 15). A plugin setting for a switch's row (model-railroad-skills#97) is drafted as model-railroad-skills#98: tried on the 5.6E sheet, a review found faults, a second round is with the cloud crew. The other means the sheet needs to state and override its look are asked for in model-railroad-skills#99 | Running | |
+| Debt | Move the `.any` reader into the schematic-maps plugin (model-railroad-skills#94 item 15). A plugin setting for a switch's row (model-railroad-skills#97) is drafted as model-railroad-skills#98: its third round draws the 5.6E sheet with no faults and one difference from the approved draft (the track from 20 to 19 is one column shorter); it is merged, and a follow-up on two low review points is with the Chief Engineer. Hart's pin of the plugin is not moved yet. The other means the sheet needs to state and override its look are asked for in model-railroad-skills#99 | Running | |
 
 The S lanes run one at a time, in the order shown. Each lane is proven by what exists: the generated files come out byte-identical after a regenerate, the current tests pass and the approval fingerprints do not move. A lane that cannot show that stops and reports.
 
@@ -71,4 +73,4 @@ These are later lane work, found in the repo on 2026-12-28.
 
 - Decided: the source, the names, one build path, the frozen lower level wiring and the definition of done. The table above has each.
 - Waits on the owner: freezing the plan file, which sets ADR-046's open item. Approving the panels and desks when they are rebuilt.
-- Next: S4a, S4b, then S5 to S8 in order. None of them needs the new file.
+- Next: S5a, S5b, S5c, then S6 to S8 in order. None of them needs the new file.
