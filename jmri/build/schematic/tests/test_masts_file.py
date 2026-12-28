@@ -9,6 +9,7 @@ from __future__ import annotations
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path[:0] = [
@@ -101,7 +102,7 @@ class Committed(RepoReadOnly, unittest.TestCase):
 
     def test_the_levels_and_counts(self):
         rows = level_masts.read()
-        self.assertEqual({lv: sum(r["level"] == lv for r in rows) for lv in level_masts.LEVELS}, {1: 30, 2: 27, 3: 41})
+        self.assertEqual({lv: sum(r["level"] == lv for r in rows) for lv in level_masts.LEVELS}, {1: 30, 2: 32, 3: 0})
         # staging's are placed from plan facts of its own; main and upper's by build_signals.py from the plan graph
         self.assertEqual({r["level"] for r in rows if level_masts.placed(r)}, {1})
 
@@ -194,12 +195,14 @@ class Rows(unittest.TestCase):
 
     def test_a_crossover_half_mast_protects_its_halfs_os_block(self):
         """A mast at a main or upper crossover half (its ID names the plan label, mast:119A:...) protects that
-        half's own OS block (block_overrides.csv crossover_half), by its ID os:119:A when the master has it."""
+        half's own OS block (block_overrides.csv crossover_half), by its ID os:119:A when the master has it. The
+        plan has no such crossover, so the half's block row is made up."""
         mast = home("Mast 120RA", "119", "Track 119-123", ident="mast:119A:B:east")
-        (r,) = run(mast)
-        self.assertEqual(r["protects"], "OS Switch 119a")
-        (r,) = run(mast + [block("OS Half", "os", level=2, ident="os:119:A")])
-        self.assertEqual(r["protects"], "OS Half")
+        with unittest.mock.patch.object(bmm.bdm, "half_blocks", return_value={(2, "119A"): "OS Switch 119a"}):
+            (r,) = run(mast)
+            self.assertEqual(r["protects"], "OS Switch 119a")
+            (r,) = run(mast + [block("OS Half", "os", level=2, ident="os:119:A")])
+            self.assertEqual(r["protects"], "OS Half")
 
     def test_an_anchor_mast_protects_its_os_block_at_no_switch(self):
         (r,) = run(
@@ -408,8 +411,8 @@ class Reader(unittest.TestCase):
 
     def test_levels_filter_and_lines(self):
         p = self.write(self.committed())
-        rows = level_masts.read(p, levels=(2, 3))
-        self.assertEqual({r["level"] for r in rows}, {2, 3})
+        rows = level_masts.read(p, levels=(2,))
+        self.assertEqual({r["level"] for r in rows}, {2})
         self.assertTrue(all(isinstance(r["line"], int) and r["line"] > 31 for r in rows))
         with self.assertRaisesRegex(railroad.FactsError, r"levels \[4\] are not"):
             level_masts.read(p, levels=(4,))
@@ -426,7 +429,7 @@ class Reader(unittest.TestCase):
 
     def test_a_name_twice_on_any_level(self):
         lines = self.committed().splitlines(keepends=True)
-        self.fails("".join(lines + [lines[1]]), "line 100: mast Bumper EH-1 is on line 2 already")
+        self.fails("".join(lines + [lines[1]]), "line 64: mast Bumper EH-1 is on line 2 already")
 
     def test_some_plan_facts_but_not_all(self):
         self.fails(

@@ -152,7 +152,7 @@ def check_wired(st: MapBuild, cps: Sequence[railroad.Interlocking], mainline: se
 
 
 def os_of(block: str) -> str | None:
-    """The switch number of an OS block's name ("OS Switch 205", a half or corner "OS Switch 225b"), else None."""
+    """The switch number of an OS block's name ("OS Switch 103", a half or corner "OS Switch 35b"), else None."""
     m = PART_OF_OS.fullmatch(block)
     return m.group(1) if m else None
 

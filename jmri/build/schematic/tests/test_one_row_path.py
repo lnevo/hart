@@ -193,38 +193,38 @@ class OneRowPath(RepoReadOnly, unittest.TestCase):
     def test_a_main_row_naming_a_staging_block_follows_its_rename(self):
         """Code review of step 7: renames are followed over every level at once. Today a main mast that faces a
         staging helix block faces main's own row of it (named from the same store), so a main row is made to name a
-        staging-only block here (Mast 132RA facing Track East Ext): the owner's rename of that block reaches it."""
+        staging-only block here (Mast 126LA facing Track East Ext): the owner's rename of that block reaches it."""
 
         def name(rows):
             next(r for r in rows if (r["level"], r["id"]) == ("1", "block:5B-7A"))["user_name"] = "Track East Spur"
             return rows
 
         files = self.copy(name)
-        main = [dict(r, facing="Track East Ext") if r["user_name"] == "Mast 132RA" else r for r in self.main_rows]
+        main = [dict(r, facing="Track East Ext") if r["user_name"] == "Mast 126LA" else r for r in self.main_rows]
         out = bdm.master_outputs(self.drawing, self.out._replace(rows=main), files, warn=lambda line: None)
         devices.write_all(files, out)
-        mast = next(r for r in devices.load(files) if r.level == 2 and r.user_name == "Mast 132RA")
+        mast = next(r for r in devices.load(files) if r.level == 2 and r.user_name == "Mast 126LA")
         self.assertEqual(mast.facing, "Track East Spur")
 
     def test_a_main_or_upper_device_takes_the_owners_name(self):
-        """A field row naming main's Track 103 Spur (block:103BB-end) "Track Coal Spur": the builder takes the name
+        """A field row naming main's Track 103 Spur (block:103B-end) "Track Coal Spur": the builder takes the name
         (before step 7 the write stopped: "does not take the owner's name"), the device master has it, and the
         cells that name the block follow it (its detector's blocks)."""
 
         def name(rows):
             row = dict.fromkeys(devices.COLUMNS, "")
-            row.update(level="2", layer="block", id="block:103BB-end", user_name="Track Coal Spur")
-            at = next(i for i, r in enumerate(rows) if r["level"] == "2")
+            row.update(level="2", layer="block", id="block:103B-end", user_name="Track Coal Spur")
+            at = next((i for i, r in enumerate(rows) if r["level"] == "2"), len(rows))
             return [*rows[:at], row, *rows[at:]]
 
         files = self.copy(name)
         rows = self.write(files)
-        got = rows[("2", "block:103BB-end")]
+        got = rows[("2", "block:103B-end")]
         self.assertEqual(
             (got["user_name"], got["role"], got["written_by"]), ("Track Coal Spur", "spur", "build_device_map.py")
         )
-        self.assertEqual(rows[("2", "det:block:103BB-end")]["blocks"], "Track Coal Spur")
-        self.assertEqual(self.generated(files, "2", "block:103BB-end")["user_name"], "Track Coal Spur")
+        self.assertEqual(rows[("2", "det:block:103B-end")]["blocks"], "Track Coal Spur")
+        self.assertEqual(self.generated(files, "2", "block:103B-end")["user_name"], "Track Coal Spur")
         self.assertTrue(
             any("Track 103 Spur" in line and "Track Coal Spur" in line for line in self.said), self.said
         )  # the rename is said (hartlib.layout.device_changes)
@@ -241,9 +241,9 @@ class OneRowPath(RepoReadOnly, unittest.TestCase):
 
     def test_a_block_rows_bean_names_come_from_block_numbering(self):
         """Step 8: build_device_map writes each main and upper block row's jmri_name and layout_block from
-        block_numbering.csv (hartlib.layout.block_numbering). In a copy of the file, Track 227-241 1 (block:227C-241B#1)
-        loses the loop's old sort place (numbered_as) and is appended after the eleven appended blocks instead: its row
-        takes the last number, the blocks after its old place move up one, and a helix block gets none."""
+        block_numbering.csv (hartlib.layout.block_numbering). In a copy of the file, Track 107-109 (block:107B-109A) is appended
+        after the sorted blocks: its row takes the last number, the blocks after its old place move up one, and a helix
+        block gets none."""
         bn = bdm.block_numbering
         rows = [devices.master_row(o, bdm.WRITER) for o in self.main_rows] + [dict(p) for p in self.parts]
         now = {
@@ -257,20 +257,18 @@ class OneRowPath(RepoReadOnly, unittest.TestCase):
             if r.level_cell in bn.LEVELS and r.layer == "block"
         }
         self.assertEqual(now, committed)
-        self.assertEqual(now[("2", "block:107B-107C#1")], ("IB:C3:0041", "ILB1041"))
-        self.assertEqual({v for k, v in now.items() if k[1] in ("block:131AA-helix", "block:131BB-helix")}, {("", "")})
+        self.assertEqual(now[("2", "block:107B-109A")], ("IB:C3:0049", "ILB1049"))
+        self.assertEqual({v for k, v in now.items() if k[1] in ("block:101A-helix", "block:125B-helix")}, {("", "")})
         d = Path(tempfile.mkdtemp())
         self.addCleanup(os.rmdir, d)
         path = d / bn.PATH.name
         text = bn.PATH.read_text(encoding="utf-8")
-        old = "block:227C-241B#1,Track 227-241,,,"
-        self.assertIn(old, text)
-        path.write_text(text.replace(old, "block:227C-241B#1,,12,,"), encoding="utf-8")
+        path.write_text(text + "block:107B-109A,,1,,,\n", encoding="utf-8")
         self.addCleanup(os.remove, path)  # by full path, as copy()'s
         moved = {(r["level"], r["id"]): r["jmri_name"] for r in bdm.block_beans(rows, path) if r["layer"] == "block"}
         last = max(v[0] for v in now.values())
-        self.assertEqual(moved[("3", "block:227C-241B#1")], last)
-        was = int(now[("3", "block:227C-241B#1")][0][-4:])
+        self.assertEqual(moved[("2", "block:107B-109A")], last)
+        was = int(now[("2", "block:107B-109A")][0][-4:])
         shifted = {k for k, v in now.items() if v[0] and was < int(v[0][-4:])}
         self.assertTrue(shifted)
         for k in shifted:

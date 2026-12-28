@@ -1,5 +1,5 @@
-"""The owner's AnyRail plan files (PLAN: 5.6I, the lower level; MAIN_PLAN: 5.3c, the levels above while
-inputs/main_parts.json is there, else PLAN) and the part of a plan that is the railroad, for every script that reads a .any file."""
+"""The owner's AnyRail plan file (PLAN: 5.6I, every level) and the part of a plan that is the railroad, for every script
+that reads a .any file."""
 
 from __future__ import annotations
 
@@ -17,11 +17,6 @@ LAYOUT = Path.home() / "Documents/Layout"
 INPUTS = paths.LAYOUT_DATA / "schematic/inputs"
 PLAN = Path(os.environ.get("ANYRAIL_PLAN") or LAYOUT / "Working Schematic/5.6I/plan/HART-56I-Track.any")
 PARTS = INPUTS / "parts.json"  # PLAN's parts list
-TWO_PLANS = (INPUTS / "main_parts.json").exists()  # deleted when every level is on PLAN
-MAIN_PARTS = INPUTS / "main_parts.json" if TWO_PLANS else PARTS
-MAIN_PLAN = (
-    Path(os.environ.get("ANYRAIL_MAIN_PLAN") or LAYOUT / "Lee Nevo Design Version 5.3c.any") if TWO_PLANS else PLAN
-)
 SPOT_CM = 0.5
 VERSION = re.compile(r"Version (\d+(?:\.\d+)*[a-z]?)\b")
 VERSION_OF = {"HART-56I-Track.any": "5.6I"}  # the plan files whose name does not spell the version out

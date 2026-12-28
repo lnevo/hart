@@ -183,13 +183,13 @@ class WiringCrosswalkTest(unittest.TestCase):
         heads masts.csv gives it, and its virtual heads are no reason to fail the read."""
         rows = wiring.digicon_rows()
         root = ET.parse(paths.TABLES_XML).getroot()
-        mast = next(m for m in root.iter("signalmast") if (m.findtext("userName") or "") == "Mast 108LA")
-        mast.find("systemName").text = "IF$shsm:basic:two-searchlight(IH:HART:C3:108LA_Top)(IH:HART:C3:108LB_Top)"
+        mast = next(m for m in root.iter("signalmast") if (m.findtext("userName") or "") == "Mast 106L")
+        mast.find("systemName").text = "IF$shsm:basic:two-searchlight(IH:HART:C3:106L_Top)(IH:HART:C3:106RA)"
         self.assertEqual(
             check.problems(rows, root),
             [
-                "Mast 108LA: internal heads IH:HART:C3:108LA_Top IH:HART:C3:108LB_Top, masts.csv "
-                "IH:HART:C3:108LA_Top IH:HART:C3:108LA_Bottom"
+                "Mast 106L: internal heads IH:HART:C3:106L_Top IH:HART:C3:106RA, masts.csv "
+                "IH:HART:C3:106L_Top IH:HART:C3:106L_Bottom"
             ],
         )
 

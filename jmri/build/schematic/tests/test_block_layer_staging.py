@@ -558,8 +558,8 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
             ),
             (
                 lambda t: t.replace(
-                    "2,detector,det:block:131AA-helix,,,,,,node:helix-upper-b,2,,,planned,",
-                    "2,detector,det:block:131AA-helix,,,,,,node:helix-upper-b,x,,,planned,",
+                    "2,detector,det:block:101A-helix,,,,,,node:helix-upper-b,2,,,planned,",
+                    "2,detector,det:block:101A-helix,,,,,,node:helix-upper-b,x,,,planned,",
                 ),
                 "index and ports are numbers",
             ),

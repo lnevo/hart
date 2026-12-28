@@ -21,14 +21,14 @@ class RepoData(unittest.TestCase):
         rr = R.Railroad()
         self.assertEqual(rr.switches[9].legs[0].closed, "Track EH-2")
         self.assertEqual(rr.switches[1].hardware, "M2T408")
-        self.assertEqual(rr.main_upper_switches["225"].cp, "CP 225")
-        self.assertEqual(rr.main_upper_switches["101"].cp, "")
+        self.assertEqual(rr.main_upper_switches["125"].cp, "CP 123")
+        self.assertEqual(rr.main_upper_switches["103"].cp, "")
         self.assertEqual(rr.device_map.occupancy["OS Switch 101"].jmri_name, "IS:HART:C3:B:OS101")
         self.assertEqual(rr.device_map.turnouts["107"].jmri_name, "IT:HART:C3:107")
-        self.assertEqual(rr.hands["223"].hand, "R")
-        # the 2026-11-19 plan, APB intermediates and Mast 242L (240L before), and 24 virtual destination masts (2026-11-20)
-        self.assertEqual(len([r for r in rr.masts if r["level"] in (2, 3)]), 68)
-        self.assertEqual(len(rr.masts), 98)  # with staging's 30, one file
+        self.assertEqual(rr.hands["123"].hand, "R")
+        # plan 5.6I: 18 home masts and 14 virtual destination masts on the main level
+        self.assertEqual(len([r for r in rr.masts if r["level"] in (2, 3)]), 32)
+        self.assertEqual(len(rr.masts), 62)  # with staging's 30, one file
         fails, known = R.run_check(rr)
         self.assertEqual(fails, [])
         self.assertEqual(known, [])
@@ -94,19 +94,20 @@ class Invariants(Copy):
 
     def test_switch_numbers(self) -> None:
         # switches.csv itself refuses a number on two levels (read_switch_rows); a control point can still list one
-        self.edit("interlockings", "3,CP 217,217,", '3,CP 217,"217,9",')
-        self.edit("interlockings", "3,CP 211,", "3,CP 212,")
+        self.edit("interlockings", '2,CP 115,"115,121",', '2,CP 115,"115,121,9",')
+        self.edit("interlockings", "2,CP 123,", "2,CP 124,")
         self.edit("interlockings", '1,Brick,"1,3"', '1,Brick,"1,3,99"')
         got = self.problems("switch-numbers")
-        self.assertIn("Switch 9 is a switch of levels 1 (switches.csv) and 3 (interlockings.csv)", got)
-        self.assertTrue(any("CP 212 is named CP 211 by its lowest switch" in p for p in got), got)
+        self.assertIn("Switch 9 is a switch of levels 1 (switches.csv) and 2 (interlockings.csv)", got)
+        self.assertTrue(any("CP 124 is named CP 123 by its lowest switch" in p for p in got), got)
         self.assertTrue(
             any("level 1 interlocking Brick lists Switch 99, which is no level 1 switch" in p for p in got), got
         )
-        self.edit("interlockings", '2,CP 107,"107,', '2,CP 107,"201,107,')
+        self.edit("interlockings", "2,CP 124,", "3,CP 124,")
+        self.edit("interlockings", '2,CP 107,"107,', '2,CP 107,"123,107,')
         self.assertTrue(
             any(
-                "level 2 interlocking CP 107 lists Switch 201, which is no level 2 switch" in p
+                "level 2 interlocking CP 107 lists Switch 123, which is no level 2 switch" in p
                 for p in self.problems("switch-numbers")
             ),
             self.problems("switch-numbers"),
@@ -116,19 +117,19 @@ class Invariants(Copy):
         """Every main and upper switch has rows in switches.csv, on its control point's level, and no row is for a
         number that is no main or upper switch."""
         self.edit("switches", "2,107,107,", "3,107,107,")
-        self.edit("switches", "3,225,225,,,,,,,,,,,double crossover: no hand,\n", "")
+        self.edit("switches", "2,123,123,,,,R,plan,,,,,,,\n", "")
         self.append("switches", "3,299,299,,,,,,,,,,,")
         got = self.problems("switch-numbers")
         self.assertTrue(any("Switch 107 is level 3, its control point CP 107 level 2" in p for p in got), got)
-        self.assertIn("Switch 225 (CP 225, level 3): no row in switches.csv", got)
+        self.assertIn("Switch 123 (CP 123, level 2): no row in switches.csv", got)
         self.assertTrue(any("Switch 299 is in no main or upper control point and gives no area" in p for p in got), got)
 
     def test_lcos_nodes(self) -> None:
-        self.edit("switches", "2,101,101A,,,,L,plan,Peninsula,", "2,101,101A,,,,L,plan,Attic,")
+        self.edit("switches", "2,103,103,,,,L,plan,North,", "2,103,103,,,,L,plan,Attic,")
         self.edit("lcos_nodes", "1,Peninsula,4,", "2,Peninsula,4,")  # a staging node given to the main level
         self.edit("lcos_nodes", "1,North,12,", "1,North,62,")  # and one that staging uses, left out
         got = self.problems("lcos-nodes")
-        self.assertIn("no main or upper node in lcos_nodes.csv for Attic (switches 101)", got)
+        self.assertIn("no main or upper node in lcos_nodes.csv for Attic (switches 103)", got)
         self.assertTrue(
             any("node 4 is level 2, but it is staging's (turnout Switch 1 (M2T408))" in p for p in got), got
         )
@@ -225,28 +226,35 @@ class Invariants(Copy):
         """The DCC addresses, system names and LCC aliases of every level are check_device_master.py's
         (jmri/build/schematic/tests/test_check_device_master.py)."""
         change(self.src.devices, self.key("turnout", "Switch 101"), node="99")
-        change(self.src.devices, self.key("head", "Head 108LA Top"), jmri_name="IH:HART:C3:108LX_Top")
+        change(self.src.devices, self.key("head", "Head 108R Top"), jmri_name="IH:HART:C3:108RX_Top")
         got = self.problems("device-map")
         self.assertTrue(any("turnout Switch 101 is on node 99, no level 2 node" in p for p in got), got)
-        self.assertTrue(any("head Head 108LA Top: jmri_name 'IH:HART:C3:108LX_Top'" in p for p in got), got)
+        self.assertTrue(any("head Head 108R Top: jmri_name 'IH:HART:C3:108RX_Top'" in p for p in got), got)
 
     def test_a_head_may_be_on_the_other_levels_node_of_its_zone_only(self) -> None:
-        """Main and upper nodes are not kept apart within a zone (docs/wiring/README.md): Head 108LA Top (level 2, CP 107,
-        West) may go on upper West node 23, never on upper North node 22."""
-        change(self.src.devices, self.key("head", "Head 108LA Top"), node="23")
+        """Main and upper nodes are not kept apart within a zone (docs/wiring/README.md): Head 108R Top (level 2, CP 107,
+        West) may go on upper West node 23, never on upper North node 22 (both given to level 3 in this copy)."""
+        self.upper_nodes()
+        change(self.src.devices, self.key("head", "Head 108R Top"), node="23")
         got = self.problems("device-map")
-        self.assertFalse(any("Head 108LA Top is on node 23" in p for p in got), got)
-        change(self.src.devices, self.key("head", "Head 108LA Top"), node="22")
+        self.assertFalse(any("Head 108R Top is on node 23" in p for p in got), got)
+        change(self.src.devices, self.key("head", "Head 108R Top"), node="22")
         got = self.problems("device-map")
-        self.assertTrue(any("head Head 108LA Top is on node 22, no level 2 node" in p for p in got), got)
+        self.assertTrue(any("head Head 108R Top is on node 22, no level 2 node" in p for p in got), got)
+
+    def upper_nodes(self) -> None:
+        """Nodes 22 and 23 of the copy on level 3: the committed plan has no upper level."""
+        self.edit("lcos_nodes", "node:north-upper-a,2,", "node:north-upper-a,3,")
+        self.edit("lcos_nodes", "node:west-upper-a,2,", "node:west-upper-a,3,")
 
     def test_a_detector_may_be_on_the_other_levels_node_of_its_zone_only(self) -> None:
-        change(self.src.devices, self.key("occupancy", "BS 107 Loop 2"), node="23")
+        self.upper_nodes()
+        change(self.src.devices, self.key("occupancy", "BS Switch 107"), node="23")
         got = self.problems("device-map")
-        self.assertFalse(any("BS 107 Loop 2 is on node 23" in p for p in got), got)
-        change(self.src.devices, self.key("occupancy", "BS 107 Loop 2"), node="22")
+        self.assertFalse(any("BS Switch 107 is on node 23" in p for p in got), got)
+        change(self.src.devices, self.key("occupancy", "BS Switch 107"), node="22")
         got = self.problems("device-map")
-        self.assertTrue(any("occupancy BS 107 Loop 2 is on node 22, no level 2 node" in p for p in got), got)
+        self.assertTrue(any("occupancy BS Switch 107 is on node 22, no level 2 node" in p for p in got), got)
 
     def test_a_helix_block_is_never_on_a_staging_node(self) -> None:
         """A helix block may sit on either main or upper node, never on one of staging's (as built)."""
@@ -302,13 +310,13 @@ class Invariants(Copy):
         )
 
     def test_level_masts(self) -> None:
-        self.edit("masts", "Mast 110L,cp:107,109,Track 105-109,", "Mast 110L,cp:107,125,Track Nowhere,")
+        self.edit("masts", "Mast 110LA,cp:107,109,Track 109-115,", "Mast 110LA,cp:107,125,Track Nowhere,")
         got = self.problems("masts")
-        self.assertIn("masts.csv: Mast 110L faces Track Nowhere, which is no device map block", got)
-        self.assertIn("masts.csv: Mast 110L protects Switch 125, which is not in CP 107", got)
+        self.assertIn("masts.csv: Mast 110LA faces Track Nowhere, which is no device map block", got)
+        self.assertIn("masts.csv: Mast 110LA protects Switch 125, which is not in CP 107", got)
         lines = self.src.masts.read_text(encoding="utf-8").splitlines(keepends=True)
-        self.src.masts.write_text("".join(l for l in lines if not l.startswith("2,Mast 108LA,")), encoding="utf-8")
-        self.assertIn("masts.csv: device map mast Mast 108LA has no row", self.problems("masts"))
+        self.src.masts.write_text("".join(l for l in lines if not l.startswith("2,Mast 108R,")), encoding="utf-8")
+        self.assertIn("masts.csv: device map mast Mast 108R has no row", self.problems("masts"))
 
     def test_tables(self) -> None:
         rr = R.Railroad(self.src)
@@ -323,13 +331,13 @@ class Invariants(Copy):
         rr = R.Railroad(self.src)
         t = rr.tables
         t.masts.pop("Mast 2L")
-        t.masts["Mast 110L"] = "IF$x"
+        t.masts["Mast 110LA"] = "IF$x"
         got = R.INVARIANTS[-1].run(rr)
         self.assertTrue(
             any(p.startswith("masts.csv: Mast 2L: tables.xml has no such mast, the file says IF$") for p in got), got
         )
         self.assertTrue(
-            any(p.startswith("masts.csv: Mast 110L: tables.xml has IF$x, the file says IF$") for p in got), got
+            any(p.startswith("masts.csv: Mast 110LA: tables.xml has IF$x, the file says IF$") for p in got), got
         )
 
     def test_tables_staging_switches(self) -> None:
@@ -526,7 +534,7 @@ class SmallHelpers(Copy):
         self.assertEqual([h.block for h in rr.helix_tracks.values()], ["Track Helix Outer", "Track Helix Inner"])
 
     def test_a_helix_track_named_twice_stops(self) -> None:
-        self.edit("plan_overrides", '"131B": "block:37B-helix"', '"131B": "block:39B-helix"')
+        self.edit("plan_overrides", '"125": "block:37B-helix"', '"125": "block:39B-helix"')
         with self.assertRaisesRegex(R.FactsError, "named 'Helix Outer'"):
             R.read_helix_tracks(self.src.plan_overrides)
 

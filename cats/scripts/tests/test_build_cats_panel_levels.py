@@ -398,8 +398,8 @@ class IntermediateMasts(unittest.TestCase):
         self.assertEqual((sig["A83"]["_edge"], sig["A83"]["_toward_node"]), ("e33~2", "turn:e33"))
 
     def test_a_facing_block_on_two_bands_stands_where_it_meets_the_protected_half(self):
-        # the facing block is drawn on the main band away from any turnback and on the upper band at the loop's
-        # turnback: the main band's piece does not stop the build before the upper band is read
+        # the facing block is drawn on the main band away from any turnback and on the Coke Works band at the loop's
+        # turnback: the main band's piece does not stop the build before the Coke Works band is read
         bands = intermediate_bands()
         main = {
             "nodes": {"S1": node("1", "T1", {}, {}), "END:z": node("", "", {}, {}, kind="end")},
@@ -408,7 +408,7 @@ class IntermediateMasts(unittest.TestCase):
         bands = [
             bands[0],
             ("Main level", main, {"mast_prefix": "Mast "}),
-            ("Upper level", bands[1][1], {"mast_prefix": "Mast "}),
+            ("Coke Works", bands[1][1], {"mast_prefix": "Mast "}),
         ]
         blocks = {
             "Track 107 Loop 1": block("Track 107B-107C #1"),
@@ -469,18 +469,14 @@ class CommittedMainAndUpper(unittest.TestCase):
         internal = {
             u.removeprefix("Switch ") for s, u in self.turnouts.items() if s.startswith(B.level_devices.TURNOUT_PREFIX)
         }
-        self.assertEqual(numbers, internal)  # double crossover 225 too
-        self.assertEqual(len(numbers), 39)  # 121 and 125: one crossover each
-        # closed on leg B, but for the crossover halves the plan joins by their leg B: closed on leg C
-        self.assertEqual({k for k, e in level.items() if e["normal"] != "B"}, {"121B", "125B"})
-        self.assertEqual({e["normal"] for e in level.values()}, {"B", "C"})
+        self.assertEqual(numbers, internal)
+        self.assertEqual(len(numbers), 23)  # 101 to 145
+        self.assertEqual({e["normal"] for e in level.values()}, {"B"})  # closed on leg B: no crossover half here
         names = {e["name"] for e in self.bound["masts"].values()}
         self.assertLessEqual(B.level_masts.visible_names(levels=(2, 3)), names)
-        self.assertEqual(
-            len(B.level_masts.visible_names(levels=(2, 3))), 44
-        )  # masts.csv main and upper rows, APB intermediates too
+        self.assertEqual(len(B.level_masts.visible_names(levels=(2, 3))), 18)  # masts.csv main level rows
         hidden = B.level_masts.names(levels=(2, 3)) - B.level_masts.visible_names(levels=(2, 3))
-        self.assertEqual(len(hidden), 24)  # buffer-stop destinations, never on a desk
+        self.assertEqual(len(hidden), 14)  # buffer-stop destinations, never on a desk
         self.assertFalse(hidden & names)
 
     def test_each_helix_track_is_one_block_on_the_desk(self):
@@ -489,13 +485,14 @@ class CommittedMainAndUpper(unittest.TestCase):
         helix track is one desk block, bound once, to the virtual sensor of its helix block, with its planned
         detector on helix node 41."""
         root = ET.parse(B.OUT).getroot()
-        self.assertEqual(len(list(root.iter("SHARED"))), 8)  # two helix tracks and two links, both ends
+        self.assertEqual(len(list(root.iter("SHARED"))), 6)  # two helix tracks and connector A, both ends
         at_join = [
             se.find("BLOCK").get("NAME")
             for se in root.iter("SEC_EDGE")
             if se.find("SHARED") is not None and se.find("BLOCK") is not None
         ]
-        self.assertEqual(at_join, [])  # no block boundary at the joins
+        # no block boundary at the helix joins; connector A joins two OS blocks (Track 127-129 is too short to draw)
+        self.assertEqual(at_join, ["OS Switch 127", "OS Switch 129"])
         for name, planned in (("Track Helix Outer", "3101"), ("Track Helix Inner", "3100")):
             with self.subTest(block=name):
                 bound = [e for k, e in self.bound["blocks"].items() if e.get("name", k) == name]

@@ -22,23 +22,23 @@ class Pure(unittest.TestCase):
         """block_overrides.csv splits tracks by level and end switches, which survive a new export; the plan edge
         each is drawn on is looked up when the map is built."""
         found = [
-            dict(t, level=3)
+            dict(t, level=2)
             for t in (
-                track("Track 227-241", "241", "227", trial=["Track e63"]),
-                track("Track 241 Spur", "241", trial=["Track e64"]),
+                track("Track 127-141", "141", "127", trial=["Track e63"]),
+                track("Track 141 Spur", "141", trial=["Track e64"]),
                 track("Track 1-2", "1", "2", trial=["Track e1", "Track e2"]),
             )
-        ]
+        ] + [dict(track("Track 227-241", "241", "227", trial=["Track e65"]), level=3)]  # a row's level is its own
         head = ",".join(BD.block_override_rows.OVERRIDE_COLUMNS) + "\n"
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp) / "split.csv"
             for text, want in (
-                (head + "3,split,227,241,,,,,,\n", {"e63": "Track 227-241"}),
-                (head + "3,split,9,10,,,,,,\n", "no track runs Switch 9 to Switch 10"),
-                (head + "3,split,1,2,,,,,,\n", "drawn on Track e1, Track e2"),
-                (head + "3,split,227,241,,,,,,\n3,split,227,241,,,,,,\n", "already split on line 2"),
+                (head + "2,split,127,141,,,,,,\n", {"e63": "Track 127-141"}),
+                (head + "2,split,9,10,,,,,,\n", "no track runs Switch 9 to Switch 10"),
+                (head + "2,split,1,2,,,,,,\n", "drawn on Track e1, Track e2"),
+                (head + "2,split,127,141,,,,,,\n2,split,127,141,,,,,,\n", "already split on line 2"),
                 (head + "2,split,227,241,,,,,,\n", "no track runs Switch 227 to Switch 241"),
-                ("edge,track\ne63,Track 227-241\n", "columns"),
+                ("edge,track\ne63,Track 127-141\n", "columns"),
             ):
                 p.write_text(text, encoding="utf-8")
                 with self.subTest(text=text):
@@ -165,9 +165,8 @@ class Output(unittest.TestCase):
         # a hand-thrown switch is a local one switches.csv does not mark wired; no control point switch is
         local = {row.switch: row for row in R.read_local_switches(BD.SWITCHES)}
         self.assertEqual(sorted(unwired - {s for s, r in local.items() if not r.wired}), [])
-        self.assertIn("205", unwired)  # an Industry 3 spur switch
-        self.assertEqual({"107", "121", "241"} & unwired, set())  # a control point, the exception, a local mainline
-        self.assertTrue(local["121"].wired)
+        self.assertIn("143", unwired)  # a coke works yard switch
+        self.assertEqual({s for c in BD.load_cps() for s in c.switches} & unwired, set())
         self.assertTrue(all(r["system_name"].startswith("M2T") for s, r in turnouts.items() if s not in unwired))
 
     def test_every_switch_has_a_turnout_two_feedbacks_and_an_os_block(self):
@@ -175,10 +174,9 @@ class Output(unittest.TestCase):
         cp_sw = [s for c in BD.load_cps() for s in c.switches]
         local = [row.switch for row in R.read_local_switches(BD.SWITCHES)]
         unwired = self.hand_thrown()
-        dx = {"225"}  # the double crossover: an OS block and a detector per corner
         halves = {label[:-1] for _level, label in BD.half_blocks()}  # a single crossover: an OS block per half
         for s in cp_sw + local:
-            os = [f"{s}{c}" for c in "abcd"] if s in dx else [f"{s}a", f"{s}b"] if s in halves else [s]
+            os = [f"{s}a", f"{s}b"] if s in halves else [s]
             kinds = sorted(
                 x["layer"]
                 for x in have
@@ -193,7 +191,7 @@ class Output(unittest.TestCase):
 
     def test_no_block_is_a_stop_while_the_stations_are_parked(self):
         """The Dispatcher stations are parked with the stations topic: the helix rows marked a
-        stop at Switch 131A and 131B until then (docs/parked/UNPARK.md)."""
+        stop until then (docs/parked/UNPARK.md)."""
         self.assertEqual([x["user_name"] for x in rows() if x["layer"] == "block" and x["stop"]], [])
         self.assertTrue(all(x["stop"] in ("", "yes") for x in rows()))
 
@@ -291,50 +289,6 @@ class Output(unittest.TestCase):
                     self.assertLessEqual(board, n12, x["user_name"])
             self.assertLessEqual(max(boards, default=0), BD.MAX_OU, node)
 
-    def test_a_loop_back_into_its_control_point_has_home_signals(self):
-        loop = {
-            x["user_name"]: x["notes"]
-            for x in rows()
-            if x["layer"] == "mast" and " Loop" in x["notes"] and x["notes"].startswith("home signal")
-        }
-        self.assertEqual(
-            loop,
-            {
-                "Mast 108LA": "home signal from Track 107 Loop 1",  # the balloon at CP 107
-                "Mast 108LB": "home signal from Track 107 Loop 2",
-            },
-        )
-
-    def test_the_balloon_loop_is_two_blocks_and_loop_1_keeps_its_detector(self):
-        """Two masts facing one loop block into one OS block would be one mast to JMRI (LayoutBlockManager.
-        getFacingBean returns one per block pair), so the loop is two blocks, parted halfway.
-        Loop 1 keeps the loop's detector (node 33 block 5); Loop 2's is the owner's pin, node 53 block 1."""
-        have = {(x["layer"], x["user_name"]): x for x in rows()}
-        self.assertNotIn(("block", "Track 107 Loop"), have)
-        for half, leg in ((1, "B"), (2, "C")):
-            block = have[("block", f"Track 107 Loop {half}")]
-            self.assertEqual(block["trial_name"], f"Track 107B-107C #{half}")  # piece 1 from leg B
-            self.assertTrue(block["notes"].startswith(f"388.1 cm, half of the balloon loop from leg {leg}"))
-        self.assertEqual(have[("occupancy", "BS 107 Loop 1")]["system_name"], "M2S3302")
-        loop2 = have[("occupancy", "BS 107 Loop 2")]
-        self.assertEqual((loop2["system_name"], loop2["node"], loop2["detector"]), ("M2S5300", "53", "planned"))
-        self.assertEqual(loop2["jmri_name"], "IS:HART:C3:B:107_Loop_2")
-
-    def test_a_double_crossover_is_a_block_per_corner(self):
-        """With one OS block, or two, JMRI 5.16 records a through path between the two legs on one side of a
-        double crossover (LayoutBlock.addThroughPath) and discovery paired 226RA with 224LB across it. Each corner
-        is its own block, corner a keeps the detector, b to d take the owner's pins, and each mast protects its own corner (226RA at A, 226RB at
-        D: the two legs on the west side, in different blocks)."""
-        have = {(x["layer"], x["user_name"]): x for x in rows()}
-        self.assertNotIn(("block", "OS Switch 225"), have)
-        self.assertEqual(have[("occupancy", "BS Switch 225a")]["system_name"], "M2S3107")
-        for c, packed in zip("bcd", ("M2S3104", "M2S3105", "M2S3106")):
-            corner = have[("occupancy", f"BS Switch 225{c}")]
-            self.assertEqual((corner["system_name"], corner["detector"]), (packed, "planned"))
-            self.assertEqual(corner["jmri_name"], f"IS:HART:C3:B:OS225{c}")
-        self.assertEqual(have[("mast", "Mast 226RA")]["notes"], "home signal from Track 223-225 1 into OS Switch 225a")
-        self.assertEqual(have[("mast", "Mast 226RB")]["notes"], "home signal from Track 223-225 2 into OS Switch 225d")
-
     def test_every_device_has_a_virtual_name_from_its_own_name(self):
         """jmri_name (the JMRI device the panels use) of every turnout, occupancy, head and mast row comes from the
         row's user name alone, never from its draft physical name or the order rows are drawn or numbered in: moving or
@@ -376,38 +330,10 @@ class Output(unittest.TestCase):
                     self.assertTrue(x["jmri_name"])
         self.assertEqual(len(set(occ.values())), len(occ))
 
-    def test_apb_intermediates_are_named_from_the_milepost(self):
-        """A pair at the turnback of the 107 balloon loop (line A) and of the split Track 227-241 (line B), named from
-        the sheets' milepost count: odd westbound, even eastbound, one head each."""
-        got = {
-            x["user_name"]: (x["cp"], x["notes"])
-            for x in rows()
-            if x["layer"] == "mast" and x["comment"].endswith(" | intermediate")
-        }
-        self.assertEqual(
-            got,
-            {
-                "Mast A83": ("CP 107", "intermediate signal from Track 107 Loop 2 into Track 107 Loop 1 at MP A 8.44"),
-                "Mast A84": ("CP 107", "intermediate signal from Track 107 Loop 1 into Track 107 Loop 2 at MP A 8.44"),
-                "Mast B92": ("CP 225", "intermediate signal from Track 227-241 2 into Track 227-241 1 at MP B 9.31"),
-                "Mast B93": ("CP 225", "intermediate signal from Track 227-241 1 into Track 227-241 2 at MP B 9.31"),
-            },
-        )
-        self.assertEqual(
-            {
-                x["user_name"]: x["dir"]
-                for x in rows()
-                if x["layer"] == "mast" and x["comment"].endswith(" | intermediate")
-            },
-            {"Mast A83": "west", "Mast A84": "east", "Mast B92": "east", "Mast B93": "west"},
-        )
-        for name in got:
-            self.assertTrue(
-                next(x for x in rows() if x["user_name"] == name)["jmri_name"].startswith(
-                    "IF$shsm:basic:one-searchlight("
-                ),
-                name,
-            )
+    def test_apb_intermediates_are_numbered_from_the_milepost(self):
+        """An intermediate signal takes the milepost's number, odd westbound and even eastbound; the main level has
+        no line block split at a turnback, so none of its masts is one."""
+        self.assertEqual([x["user_name"] for x in rows() if x["comment"].endswith(" | intermediate")], [])
         self.assertEqual([BD.mast_plan.signal_number(8.49, w, "A") for w in (True, False)], [85, 84])
         self.assertEqual([BD.mast_plan.signal_number(9.19, w, "B") for w in (True, False)], [91, 92])
         self.assertEqual([BD.mast_plan.signal_number(9.2, w, "B") for w in (True, False)], [93, 92])
@@ -476,13 +402,11 @@ class Output(unittest.TestCase):
 
     def test_generated_keys_match_the_control_point_file(self):
         over = BD.layer_files.read("plan_generated", "main_upper", BD.OVERRIDES.parent)
-        names = [c.name for c in BD.load_cps()]
-        self.assertEqual(list(over["control_points"]), names)
-        self.assertEqual(
-            {k: v["switches"] for k, v in over["stations"].items()},
-            {k: v["switches"] for k, v in over["control_points"].items()},
-        )
-        self.assertTrue(all(v["tracks"] == [] for v in over["stations"].values()))
+        # the sheet groups the switches by station (stations.csv), every control point's switches in one of them
+        stations = {s: name for name, v in over["control_points"].items() for s in v["switches"]}
+        for c in BD.load_cps():
+            self.assertEqual(len({stations[s] for s in c.switches}), 1, c.name)
+        self.assertEqual(over["stations"], {k: v["switches"] for k, v in over["control_points"].items()})
 
 
 class FacingOnRoute(unittest.TestCase):

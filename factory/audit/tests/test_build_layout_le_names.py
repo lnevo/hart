@@ -57,7 +57,8 @@ class FactsReaders(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             bad = Path(tmp) / "switches.csv"
             text = (paths.LAYOUT_DATA / "switches.csv").read_text(encoding="utf-8")
-            bad.write_text(text + text.splitlines()[-1] + "\n", encoding="utf-8")  # the last switch twice
+            row = next(ln for ln in text.splitlines(True) if ln.startswith("2,125,"))
+            bad.write_text(text.replace(row, row * 2), encoding="utf-8")  # the switch twice
 
             def patched(sources=None, upto=rr.LAYERS[-1]):
                 return real((sources or rr.Sources.under()).but(switches=bad), upto=upto)
@@ -151,19 +152,17 @@ class DeviceNames(unittest.TestCase):
             rows = list(csv.DictReader(io.StringIO(field.read_text(encoding="utf-8"))))
             row = dict.fromkeys(rows[0], "")
             row.update(level="2", layer="turnout", id="switch:101", user_name="Switch Coal")
-            at = next(i for i, r in enumerate(rows) if r["level"] == "2")
+            at = next((i for i, r in enumerate(rows) if r["level"] == "2"), len(rows))
             field.write_text(devices.master_text([*rows[:at], row, *rows[at:]]), encoding="utf-8")
             got = B.device_names(devices.master_path(data))
-        self.assertEqual((got["Switch 101A"], got["Switch 101B"]), ("Switch Coal", "Switch Coal"))
+        self.assertEqual(got["Switch 101"], "Switch Coal")
 
     def test_the_committed_map(self) -> None:
         got = B.device_names()
-        self.assertEqual(got["Switch 101A"], "Switch 101")
-        self.assertEqual(got["Switch 101B"], "Switch 101")
-        self.assertEqual(got["Switch 223"], "Switch 223")
-        self.assertEqual(got["Track 131BB-helix"], "Track Helix Inner")  # one block with staging's Helix Inner track
-        self.assertEqual(got["Track 115A-117C"], "Track 115-117")  # a part: a block of its own (step 5 part 2)
-        self.assertEqual(len(got), 51 + LEVEL_SENSORS + 26)  # the 25 parts: 26 trial names (201-219 has two pieces)
+        self.assertEqual(got["Switch 101"], "Switch 101")
+        self.assertEqual(got["Track 125B-helix"], "Track Helix Inner")  # one block with staging's Helix Inner track
+        self.assertEqual(got["Track 113A-117C"], "Track 113-117")  # a part: a block of its own (step 5 part 2)
+        self.assertEqual(len(got), 23 + LEVEL_SENSORS + 10)  # the turnouts, the block rows and the parts
 
     def test_rows_read_and_bad_rows_stop(self) -> None:
         got = self.read(
@@ -204,8 +203,8 @@ class DeviceNames(unittest.TestCase):
         _sheet, le_mod, _core = B.plugin()
         bands = B.schematic()[0]
         device = B.device_names()
-        with self.assertRaisesRegex(B.BuildError, "names nowhere: \\['Track 101BA-111C'\\]"):
-            B.level_names(bands, le_mod, {k: v for k, v in device.items() if k != "Track 101BA-111C"})
+        with self.assertRaisesRegex(B.BuildError, "names nowhere: \\['Track 101C-103C'\\]"):
+            B.level_names(bands, le_mod, {k: v for k, v in device.items() if k != "Track 101C-103C"})
         with self.assertRaisesRegex(B.BuildError, "does not have: \\['Track 998A-999B'\\]"):
             B.level_names(bands, le_mod, dict(device, **{"Track 998A-999B": "Track 9-9"}))
         names, lengths = B.placeholder_names(bands, le_mod)  # a length with no device-map row: named, no KeyError
@@ -219,15 +218,15 @@ class DeviceNames(unittest.TestCase):
         ):
             B.level_names(bands, le_mod, device)
 
-    def test_hidden_names_keeps_the_label_off_track_101_103_on_main_only(self) -> None:
-        # Main's le_band_labels hidden_names ["101-103"] (the real preferences) marks that track so the plugin draws
-        # no Layout Editor name for it; the fast form of the cut-over test's check, with no built tables needed
+    def test_hidden_names_keeps_a_label_off_its_own_band_only(self) -> None:
+        # a level's le_band_labels hidden_names marks that track so the plugin draws no Layout Editor name for it
+        # (the main level's preferences hide none: set here in a copy)
         _sheet, le_mod, _core = B.plugin()
-        bands, page = B.schematic()
+        bands, page = copy.deepcopy(B.schematic())
         names, _lengths = B.level_names(bands, le_mod)
+        for prefs in [page] + [o for t, _b, o in bands if B.band_key(t) in ("Main", "Coke")]:
+            prefs["le_band_labels"]["Main"]["hidden_names"] = ["101-103"]
         drawn = B.named_bands(bands, names)
-        main_opts = next(o for t, _b, o in drawn if B.band_key(t) == "Main")  # hide_names reads the band's own
-        self.assertEqual(main_opts["le_band_labels"]["Main"]["hidden_names"], ["101-103"])
 
         def hidden(marked) -> dict:
             return {
@@ -236,7 +235,7 @@ class DeviceNames(unittest.TestCase):
             }
 
         self.assertEqual(
-            hidden(le_mod.le_labels.hide_names(drawn, page)), {"Staging": [], "Main": ["101-103"], "Upper": []}
+            hidden(le_mod.le_labels.hide_names(drawn, page)), {"Staging": [], "Main": ["101-103"], "Coke": []}
         )
 
     def test_named_bands_join_a_crossovers_halves_and_name_one_track_per_block(self) -> None:
@@ -244,31 +243,37 @@ class DeviceNames(unittest.TestCase):
         bands = B.schematic()[0]
         names, _lengths = B.level_names(bands, le_mod)
         B.shared_turnouts(names, B.base_keys(bands))
-        # the helix-top crossovers stand on two levels; 121 and 125 (joined B to C) are the plugin's own crossovers
-        self.assertEqual(names["Main"]["shared_turnouts"], ["Switch 127", "Switch 131"])
-        self.assertEqual(names["Upper"]["shared_turnouts"], ["Switch 127", "Switch 131"])
+        self.assertEqual((names["Main"]["shared_turnouts"], names["Coke"]["shared_turnouts"]), ([], []))
         self.assertNotIn("normal", names["Main"])  # the plugin closes each half on its through leg
         drawn = B.named_bands(bands, names)
         self.assertIs(drawn[0][1], bands[0][1])  # staging as it is
         main = drawn[1][1]
-        labels = {d.get("label") for d in main["nodes"].values()}
-        self.assertIn("101", labels)
-        self.assertNotIn("101A", labels)
-        self.assertIn("127A", labels)  # its B half is on the upper level
-        self.assertLessEqual({"121A", "121B", "125A", "125B"}, labels)  # joined C to B: the plugin pairs them by letter
+        self.assertIn("101", {d.get("label") for d in main["nodes"].values()})
         for (_t, _b, o), (_t2, _b2, given) in zip(drawn, bands):
             self.assertIs(o, given)  # the preferences reach the plugin as they are
         named = [s["name"] for s in main["strands"].values() if s["name"]]
         self.assertEqual(len(named), len(set(named)))  # one track per block
         self.assertIn("Helix Outer", named)  # the helix track keeps its plan name
-        self.assertIn("101-103", named)  # named here; the plugin leaves it off (hidden_names)
         # a part (a link inside an OS block, step 5 part 2) keeps its track name as a label, so no track moves
-        self.assertLessEqual({"109-111", "115-117", "125-129"}, set(named))
-        bad = copy.deepcopy(names)
-        n = next(k for k, d in bands[1][1]["nodes"].items() if d.get("label") == "101B")
-        bad["Main"]["turnouts"][n] = "Switch 999"
+        self.assertLessEqual({"103-105", "113-117", "117-119"}, set(named))
+        # the main level has no crossover: 101 and 103, joined C to C, labelled in a copy as one crossover's halves
+        halved = copy.deepcopy(bands)
+        nodes = halved[1][1]["nodes"]
+        halves = {d["label"]: k for k, d in nodes.items() if d.get("label") in ("101", "103")}
+        nodes[halves["101"]]["label"], nodes[halves["103"]]["label"] = "101A", "101B"
+        one = copy.deepcopy(names)
+        one["Main"]["turnouts"][halves["103"]] = "Switch 101"
+        joined = B.named_bands(halved, one)[1][1]["nodes"]
+        self.assertEqual({joined[k]["label"] for k in halves.values()}, {"101"})
         with self.assertRaisesRegex(B.BuildError, "joined as a crossover but the device map gives them two"):
-            B.named_bands(bands, bad)
+            B.named_bands(halved, names)
+        # a crossover with a half on each band is one turnout both bands share
+        split = copy.deepcopy(names)
+        split["Coke"]["turnouts"][next(iter(split["Coke"]["turnouts"]))] = "Switch 101"
+        B.shared_turnouts(split, B.base_keys(bands))
+        self.assertEqual(
+            (split["Main"]["shared_turnouts"], split["Coke"]["shared_turnouts"]), (["Switch 101"], ["Switch 101"])
+        )
 
 
 class Pieces(unittest.TestCase):

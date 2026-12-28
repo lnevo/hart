@@ -37,7 +37,7 @@ PANEL_LAYERS = (
     _Layer("uss-poster.jpg", (0, 62, 1200, 712), 1.0, 1.0),
 )
 PANEL_CUTS = ((470, 330), (870, 730))  # (x at top, x at bottom) of each diagonal between the layers
-TRACK_PLAN_LEVELS = ("Staging", "Main level", "Upper level")  # the order of the plan figures on the page
+TRACK_PLAN_LEVELS = ("Staging", "Main level")  # the order of the plan figures on the page
 
 
 # ---- Shared steps ------------------------------------------------------------------------------
@@ -141,7 +141,7 @@ def link_play_title() -> Image.Image:
 
 
 def _plan_figures(text: str) -> str:
-    """The three level drawings of the track plan page TEXT as figures 440 px tall, captioned, the scale bar dropped."""
+    """The level drawings of the track plan page TEXT as figures 440 px tall, captioned, the scale bar dropped."""
     figs = re.findall(
         r'<div class="plan"><svg viewBox="([^"]+)" role="img" aria-label="([^"]+)">(.*?)</svg></div>', text, re.S
     )
@@ -163,7 +163,7 @@ def _plan_figures(text: str) -> str:
 
 
 def build_track_plan() -> Image.Image:
-    """build-track-plan: the three level drawings of the track plan article side by side, the helix ramps dotted in orange."""
+    """build-track-plan: the level drawings of the track plan article side by side, the helix ramps dotted in orange."""
     page = "build/track-plan.html"
     text = (PORTAL / page).read_text(encoding="utf-8")
     if "</style>" not in text:  # the drawings take their track colours from the page's own style

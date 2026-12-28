@@ -27,7 +27,14 @@ LOOP_START = "OS Switch 5"  # the page runs the test loop from here
 LEVEL_NAMES = {"staging": "Staging", "main": "Main", "upper": "Upper"}
 HELIX_PLAN_TOLERANCE_IN = 0.06  # block_lengths.csv holds one decimal
 META_KEYS = ("plan", "levels", "helix", "ramps", "max_grade_pct", "cut_cm")
-LEVEL_KEYS = ("bbox", "crossovers", "threeways", "flex_m", "ramp_m", "height_cm", "switches", "labels")
+LEVEL_KEYS = ("bbox", "crossovers", "threeways", "flex_m", "ramp_m", "height_cm", "heights", "switches", "labels")
+
+
+class HeightCount(TypedDict):
+    """The switches at one of a level's heights in levels_meta.json."""
+
+    cm: float
+    switches: int
 
 
 class LevelMeta(TypedDict):
@@ -39,15 +46,18 @@ class LevelMeta(TypedDict):
     flex_m: float
     ramp_m: float
     height_cm: NotRequired[float]  # an empty upper level has none
+    heights: list[HeightCount]  # lowest first; main has two, the low line and the high line
     switches: int
     labels: list[str]
 
 
 class HelixRun(TypedDict):
-    """A helix track's run in levels_meta.json: its end switches, length and the length below the cut."""
+    """A helix track's run in levels_meta.json: its end switches, the height of the top one, its length and
+    the length below the cut."""
 
     foot: str
     top: str
+    top_cm: float
     cm: float
     below_cut_cm: float
 
@@ -80,11 +90,12 @@ class TimedRow(NamedTuple):
 
 
 class HelixRow(NamedTuple):
-    """A helix track by the name shown for it, its end switches, its run and the run's share either side of the cut."""
+    """A helix track by the name shown for it, its end switches, the height of the top one, its run and the run's share either side of the cut."""
 
     shown: str
     foot: str
     top: str
+    top_cm: float
     run_in: float
     below_in: float
     above_in: float
@@ -106,10 +117,18 @@ LEVEL_TYPES: dict[str, type | tuple[type, ...]] = {
     "flex_m": NUMBER,
     "ramp_m": NUMBER,
     "height_cm": NUMBER,
+    "heights": list,
     "switches": int,
     "labels": list,
 }
-HELIX_TYPES: dict[str, type | tuple[type, ...]] = {"foot": str, "top": str, "cm": NUMBER, "below_cut_cm": NUMBER}
+HEIGHT_TYPES: dict[str, type | tuple[type, ...]] = {"cm": NUMBER, "switches": int}
+HELIX_TYPES: dict[str, type | tuple[type, ...]] = {
+    "foot": str,
+    "top": str,
+    "top_cm": NUMBER,
+    "cm": NUMBER,
+    "below_cut_cm": NUMBER,
+}
 RAMP_TYPES: dict[str, type | tuple[type, ...]] = {"foot": str, "top": str, "flex_m": NUMBER}
 
 
@@ -177,6 +196,7 @@ def _check_level(path: Path, level: str, lv: object) -> None:
             "(x0, y0, x1, y1); rerun levels_svg.py"
         )
     _expect_all(path, f"{level} level 'labels'", lv["labels"], str)
+    _check_rows(path, f"{level} level heights", lv["heights"], HEIGHT_TYPES)
 
 
 def _check_rows(path: Path, key: str, value: object, rows: Mapping[str, type | tuple[type, ...]]) -> None:
@@ -290,7 +310,7 @@ def helix_rows(meta: Meta, blocks: Mapping[str, block_lengths.Block]) -> list[He
                 f"block_lengths.csv has {blocks[h.block].plan_in} in for {h.block}"
             )
         below = inches(t["below_cut_cm"])
-        rows.append(HelixRow(h.shown, t["foot"], t["top"], run, below, run - below))
+        rows.append(HelixRow(h.shown, t["foot"], t["top"], t["top_cm"], run, below, run - below))
     return rows
 
 
@@ -302,8 +322,7 @@ def drawn_levels(meta: Meta) -> list[str]:
 def climb(meta: Meta) -> Ramp | None:
     """The one ramp from main to upper, once the plan's ramps are checked to be the two helix tracks and it."""
     if "upper" not in drawn_levels(meta):
-        within = [r for r in meta["ramps"] if r["foot"] == r["top"] == "main"]
-        if len(meta["helix"]) != 2 or len(within) != len(meta["ramps"]) - 2:
+        if len(meta["helix"]) != 2 or len(line_climbs(meta)) != len(meta["ramps"]) - 2:
             raise LevelsPageError(
                 "the plan's ramps are not two helix tracks and climbs within main; the helix text needs a rewrite"
             )
@@ -314,6 +333,11 @@ def climb(meta: Meta) -> Ramp | None:
             "the plan's ramps are not two helix tracks and one climb from main to upper; the helix text needs a rewrite"
         )
     return climbs[0]
+
+
+def line_climbs(meta: Meta) -> list[Ramp]:
+    """The ramps that stay on the main level, from its low line up to its high line, shortest first."""
+    return [r for r in meta["ramps"] if r["foot"] == r["top"] == "main"]
 
 
 def timed_groups(

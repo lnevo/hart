@@ -387,16 +387,10 @@ class CrossoverHalves(unittest.TestCase):
             self.assertEqual([b for b, _i in upper["211"]], ["OS Switch 211a", "OS Switch 211b"])
             self.assertEqual([b for b, _i in plant.crossover_halves("2")["119"]], ["OS Switch 119a", "OS Switch 119b"])
 
-    def test_the_committed_rows_give_the_six_main_and_upper_crossovers_two_halves(self):
+    def test_the_committed_rows_hold_no_crossover_half(self):
         from device_map_schematic import half_blocks
 
-        got = half_blocks()
-        by_switch: dict[str, set[str]] = {}
-        for (lv, label), block in got.items():
-            self.assertIn(lv, (2, 3))
-            self.assertEqual(block, f"OS Switch {label[:-1]}{label[-1].lower()}")
-            by_switch.setdefault(label[:-1], set()).add(label[-1])
-        self.assertEqual(by_switch, {n: {"A", "B"} for n in ("119", "211", "217", "221", "243", "245")})
+        self.assertEqual(half_blocks(), {})  # the main level has no crossover
 
     def test_half_blocks_reads_the_file_once_per_version(self):
         import device_map_schematic as dms

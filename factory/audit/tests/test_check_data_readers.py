@@ -196,7 +196,7 @@ class Problems(unittest.TestCase):
         """plan_source.py names the parts lists and plan_lengths.py the graphs: neither has a stale or missing row."""
         names = CDR.data_names()
         for script, files in (
-            ("jmri/build/schematic/plan_source.py", {"main_parts.json", "parts.json"}),
+            ("jmri/build/schematic/plan_source.py", {"parts.json"}),
             ("jmri/build/schematic/plan_lengths.py", {"main.json", "staging.json"}),
         ):
             with self.subTest(script=script):

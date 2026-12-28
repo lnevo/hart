@@ -145,7 +145,7 @@ class Copy(unittest.TestCase):
     def test_a_helix_rename_is_one_field_row(self) -> None:
         self.edit_field(lambda rows: self.by_name(rows, "Track Helix Outer").update(user_name="Track Helix Big"))
         whole = L.merged(self.data)
-        self.assertEqual(whole["main_upper"]["helix"]["131A"], "Helix Big")
+        self.assertEqual(whole["main_upper"]["helix"]["101"], "Helix Big")
         ends = next(e for e in whole["staging"]["edits"] if e["op"] == "end")["ends"]
         self.assertIn("Helix Big", [e[2] for e in ends])
 
@@ -197,16 +197,16 @@ class Copy(unittest.TestCase):
         L.path("preferences", self.data).write_text(L.dumps(whole), encoding="utf-8")
         got = L.merged(self.data, "preferences")["main_upper"]["le_band_labels"]["Main"]["optional_block_contents"]
         self.assertEqual(got[-1], "block:199A-199B")
-        self.assertIn("Track 101-103", got)
+        self.assertIn("Track 103-105", got)
         bad = L.unnamed_preferences(self.data)
         self.assertEqual(len(bad), 1)
-        self.assertRegex(bad[0], r"preferences.json\[main_upper\].*block:199A-199B is no block on level 2/3")
+        self.assertRegex(bad[0], r"preferences.json\[main_upper\].*block:199A-199B is no block on level 2")
 
     def test_a_staging_id_in_a_main_upper_track_key_is_no_block_there(self) -> None:
         whole = L.read_file("preferences", self.data)
         whole["main_upper"]["le_band_labels"]["Main"]["hidden_names"] = ["block:3B-end"]
         L.path("preferences", self.data).write_text(L.dumps(whole), encoding="utf-8")
-        self.assertRegex(L.unnamed_preferences(self.data)[0], "block:3B-end is no block on level 2/3")
+        self.assertRegex(L.unnamed_preferences(self.data)[0], "block:3B-end is no block on level 2")
 
 
 class PrefSection(unittest.TestCase):

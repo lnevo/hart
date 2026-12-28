@@ -426,7 +426,7 @@ HOST_SCREEN = with_rule(
     _taskbar_below_height,
 )
 # build_staging_sets.py writes these sections' detail_sheets to preferences_generated.json: a hand one would win
-GENERATED_DETAIL_SHEETS = ("staging",)
+GENERATED_DETAIL_SHEETS = ("staging", "main_upper")
 
 
 def _detail_sheets(section: str) -> Schema:

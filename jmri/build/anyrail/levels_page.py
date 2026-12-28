@@ -1,9 +1,9 @@
 #!/usr/bin/env hart-python
-"""Build the track plan article (www/build/track-plan.html): the staging, main and upper level of the plan, drawn to scale.
+"""Build the track plan article (www/build/track-plan.html): each level of the plan, drawn to scale.
 
     python3 jmri/build/anyrail/levels_page.py [--levels DIR] [--site HTML] [--artifact HTML [--panel PNG]] [--check]
 
-DIR (default `jmri/build/anyrail/levels/`) holds what levels_svg.py wrote from the plan: staging.svg, main.svg, upper.svg and
+DIR (default `jmri/build/anyrail/levels/`) holds what levels_svg.py wrote from the plan: a drawing per level (staging.svg, main.svg, and upper.svg if the plan has one) and
 levels_meta.json, which names the plan version printed on the page. The site copy is written by www/scripts/site_views.py --tracked, not here; --site HTML writes one elsewhere, and --check
 compares the site copy with what this builds. It is the Build section article; never edit it by hand. Every number on the page comes from levels_meta.json, from
 block_lengths.csv and block_lengths_measured.csv (plan and timed block lengths, hartlib.layout.block_lengths) or from the helix tracks (hartlib.layout.railroad.read_helix_tracks:
@@ -48,6 +48,7 @@ from levels_facts import climb as climb
 from levels_facts import drawn_levels as drawn_levels
 from levels_facts import helix_rows as helix_rows
 from levels_facts import inches as inches
+from levels_facts import line_climbs as line_climbs
 from levels_facts import loop_fit_plan as loop_fit_plan
 from levels_facts import loop_names as loop_names
 from levels_facts import read_meta as read_meta
@@ -153,11 +154,27 @@ def summary_table(meta: Meta) -> str:
         flex = lv["flex_m"] + lv["ramp_m"]
         h += '<tr><td>%s</td><td class="n">%s</td><td class="n">%d</td><td class="n">%.1f m</td></tr>' % (
             LEVEL_NAMES[level],
-            ("%+.1f cm" % lv["height_cm"]) if lv["height_cm"] else "0 cm",
+            _and(["%+.1f" % h["cm"] if h["cm"] else "0" for h in lv["heights"]]) + " cm",
             lv["switches"],
             flex,
         )
     return h + "</tbody></table></div>"
+
+
+def lines_text(meta: Meta) -> str:
+    """The main level's low line and high line, and the climbs between them; "" when all its switches sit at one height."""
+    heights, climbs = meta["levels"]["main"]["heights"], line_climbs(meta)
+    if len(heights) < 2:
+        return ""
+    if len(heights) > 2 or not climbs:
+        raise LevelsPageError("the main level is not a low line, a high line and climbs between them; rewrite the text")
+    low, high = heights
+    lengths = _and(["%.1f" % r["flex_m"] for r in climbs])
+    return (
+        " The main level is one level at two track heights: the low line, with %d switch parts, and the high line "
+        "%s above it, with %d. Climbs with %s m of flex join the two."
+        % (low["switches"], height_text(high["cm"] - low["cm"]), high["switches"], lengths)
+    )
 
 
 def switch_note(lv: LevelMeta) -> str:
@@ -203,10 +220,10 @@ def intro_text(meta: Meta) -> str:
     up = ", and a ramp of %.1f m of flex climbs from the main level to the upper level" % ramp["flex_m"] if ramp else ""
     return (
         "<p>Track plans of the %s levels, drawn to scale in centimetres from layout plan version %s. "
-        "Staging lies %s below the main level%s. Two helix tracks join staging to the main level%s. "
+        "Staging lies %s below the main level%s. Two helix tracks join staging to the main level%s.%s "
         "The drawings show track only and are generated from the plan file by script; "
         "each turnout carries its switch number on the railroad.</p>"
-        % (_and(drawn_levels(meta)), meta["plan"], height_text(lv["staging"]["height_cm"]), above, up)
+        % (_and(drawn_levels(meta)), meta["plan"], height_text(lv["staging"]["height_cm"]), above, up, lines_text(meta))
         + summary_table(meta)
         + '<p class="muted">Switch parts are the plan&rsquo;s turnouts. Flex track is the total length of the flex pieces on the level, ramps included.</p>'
     )
@@ -254,7 +271,7 @@ def lengths_text(plan: str, loop: list[TimedRow], run: list[TimedRow], notes: Ma
 def main_text(mid: LevelMeta, fig: str, upper: bool = True) -> str:
     return (
         '<div class="key"><span class="k-trk">track</span><span class="k-ramp">the helix&rsquo;s top layer, and the %s</span></div>'
-        % ("climb to the upper level" if upper else "climbs on the level")
+        % ("climb to the upper level" if upper else "climbs from the low line to the high line")
         + fig
         + "<p>%d switch parts and %.1f m of flex, with %.1f m of ramp drawn dotted.%s</p>"
         % (mid["switches"], mid["flex_m"], mid["ramp_m"], switch_note(mid))
@@ -273,6 +290,8 @@ def upper_text(high: LevelMeta, fig: str) -> str:
 def helix_text(meta: Meta, helix: list[HelixRow]) -> str:
     cut = meta["cut_cm"]
     low, mid = meta["levels"]["staging"], meta["levels"]["main"]
+    higher = sorted((r.top for r in helix if r.top_cm > mid["height_cm"]), key=switch_key)
+    on = " to the low line, and the track to Switch %s climbs on to the high line" % _and(higher) if higher else ""
     h = (
         '<div class="tw"><table><thead><tr><th>Helix track</th><th class="n">From staging</th><th class="n">To main</th>'
         '<th class="n">Run, in</th><th class="n">Below %g cm, in</th><th class="n">Above, in</th></tr></thead><tbody>'
@@ -284,7 +303,7 @@ def helix_text(meta: Meta, helix: list[HelixRow]) -> str:
             '<td class="n">%.1f</td><td class="n">%.1f</td></tr>'
         ) % (r.shown, r.foot, r.top, r.run_in, r.below_in, r.above_in)
     return (
-        "<p>The two helix tracks run from Switches %s on staging up to Switches %s on the main level, a rise of %s. "
+        "<p>The two helix tracks run from Switches %s on staging up to Switches %s on the main level, a rise of %s%s. "
         "The steepest piece of flex in any ramp is %.2f%%. The run is the plan&rsquo;s length from switch to switch, flex and straight track together; "
         "the schematic draws staging&rsquo;s share, up to the %g cm cut, and the main level&rsquo;s share above it. "
         'More on the <a href="../helix/index.html">helix page</a>.</p>'
@@ -292,6 +311,7 @@ def helix_text(meta: Meta, helix: list[HelixRow]) -> str:
             _and(sorted({r.foot for r in helix}, key=switch_key)),
             _and(sorted({r.top for r in helix}, key=switch_key)),
             height_text(mid["height_cm"] - low["height_cm"]),
+            on,
             meta["max_grade_pct"],
             cut,
         )
@@ -447,7 +467,7 @@ def render(levels: Path) -> tuple[str, str]:
     meta = read_meta(levels)
     plan = meta["plan"]
     if not isinstance(plan, str) or not PLAN_VERSION.fullmatch(plan):
-        raise LevelsPageError(f"the plan version is a number like 5.3c, not {plan!r}")
+        raise LevelsPageError(f"the plan version is a number like 5.6I, not {plan!r}")
     t = sections(levels, meta)
     names = _and(drawn_levels(meta))
     fills = {

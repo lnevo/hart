@@ -395,7 +395,7 @@ class OtherKeys(unittest.TestCase):
             with self.assertRaisesRegex(devices.DevicesError, "the master is broken"):
                 mod.numbering()
         importlib.reload(le_tables)
-        self.assertIn("Track 107 Loop 2", le_tables.numbering().appended)
+        self.assertIn("Track 131-H1", le_tables.numbering().retired)
         self.assertIs(le_tables.numbering(), le_tables.numbering())  # read once, then cached
         for gone in ("BLOCK_NUMBERED_AS", "APPENDED_BLOCKS", "RETIRED_BLOCKS"):  # no module-level lookups
             with self.assertRaises(AttributeError, msg=gone):

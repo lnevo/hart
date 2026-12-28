@@ -53,10 +53,17 @@ class TheRepo(Files):
                 ("South Yard", "SY", ("15", "17", "19", "21")),
                 ("East End", "EE", ("25", "27", "29", "31", "23", "33")),
                 ("Princess", "PR", ("35", "37", "39")),
+                ("Kosmos Cement", "KC", ("101", "103", "105")),
+                ("Calgon Carbon", "CC", ("107", "109")),
+                ("Aristech Chemical", "AC", ("113", "115", "117", "119", "121")),
+                ("A. Stucki Co. + Ferrell Gas", "SF", ("123", "125", "127")),
+                ("Shenango Coke Works", "CW", ("129", "131", "133", "139", "141", "145")),
+                ("North Yard", "NY", ("135", "137", "143")),
+                ("McKees Rocks", "MR", ("111",)),
             ],
         )
         self.assertEqual(areas[0].stations, ("Brick", "West Yard"))
-        self.assertEqual({a.level for a in areas}, {1})
+        self.assertEqual({a.level for a in areas}, {1, 2})
 
     def test_the_desk_plates_are_the_hand_built_desks(self):
         # the control point plates the hand-built CATS desk had, now from stations.csv; Brick and
@@ -80,7 +87,7 @@ class TheRepo(Files):
         self.assertIn("23a", rows["East End"]["switches"].split(","))
         self.assertEqual(rows["Barn"]["switches"], "7,7b")
         self.assertEqual(rows["Engine House"]["cp_key"], "engine_house")
-        self.assertEqual({r["level"] for r in rows.values()}, {"1"})
+        self.assertEqual({r["level"] for r in rows.values()}, {"1", "2"})
 
 
 class StationTracks(Files):

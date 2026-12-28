@@ -83,7 +83,7 @@ def planned_note(planned: str) -> str:
 
 def block_key(block: str) -> str:
     """The stable key of a main or upper block, from its user name alone: "Track " dropped, "OS Switch " shortened to
-    "OS", spaces to "_" ("Track 107 Loop 2" -> 107_Loop_2, "OS Switch 225b" -> OS225b). ValueError on a name that
+    "OS", spaces to "_" ("Track 111 Spur 2" -> 111_Spur_2, "OS Switch 101" -> OS101). ValueError on a name that
     would give a key with anything but letters, digits, "-" and "_"."""
     key = (
         "OS" + block.removeprefix("OS Switch ") if block.startswith("OS Switch ") else block.removeprefix("Track ")
@@ -110,8 +110,8 @@ def is_block_sensor(system_name: str) -> bool:
 
 # Every main and upper name, by rule, for references to a device that is no longer in the tables. System names: the
 # prefixes above, the build's blocks (BLOCK_PREFIX) and a mast over virtual heads (its system name holds the head's).
-# User names: the main and upper switch numbers, 101 to 245, after the device kind, as the device
-# map writes them ("Switch 107", "Track 107-109", "OS Switch 225b", "BS 107-109", "Mast <n><L|R>", "Head 108R Top"),
+# User names: the main and upper switch numbers, 101 to 145, after the device kind, as the device
+# map writes them ("Switch 107", "Track 107-109", "OS Switch 101", "BS 107-109", "Mast <n><L|R>", "Head 108R Top"),
 # and intermediates by line code and milepost ("Mast A87", "Head B88"), and the helix blocks' virtual occupancy sensors
 # ("BS Helix Outer"; the blocks themselves, "Track Helix Outer", are staging's beans).
 # Staging numbers stop at 40, and its masts 2035 and 2036 have four digits.

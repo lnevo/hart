@@ -27,8 +27,7 @@ What it makes, for each level drawn on a band:
   is its row's cm and the rest of the track is its own block.
 
 LINK_CM is 50 cm on every level: staging's wiring folds every track between two switches up to
-42 cm (11-13) by the rule, and its next is Barn at 92 cm; on main and upper it folds 25 links, the longest 229-233
-(48.2 cm).
+42 cm (11-13) by the rule, and its next is Barn at 92 cm; on the main level it folds 10 links.
 
 block_overrides.csv (block_override_rows.OVERRIDE_COLUMNS, read and checked for shape by block_override_rows.read_block_overrides, the
 one reader of the file), every row the owner's fact, keyed by switch numbers so a new export moves rows with their
@@ -39,7 +38,7 @@ tracks, a row of any level (1 staging, 2 main, 3 upper). Its kind split rows are
   switches for the piece at that end; `block` the OS block it is part of, which must be the OS block at that end (at
   either end for a whole track); `cm` the piece's length, given only for a piece at one end whose track keeps the
   rest (and then needed, under the track's length); `inside` yes keeps the piece inside its OS block with no JMRI or
-  layout block of its own (Layer.inside; the owner's: the halves of 35-39, for Mast 36RB's route to Mast 68),
+  layout block of its own (Layer.inside; the owner's: the halves of 35-39, for Mast 36RB's route to Mast 81),
   empty for the rule, a part that is a JMRI block of its own.
 - kind crossover_half: switch_a the crossover's number, switch_b the switch its half's leg A track runs to, `block`
   the half's own OS block's ID (os:7:A-13C) and `parallel` its letter, 1 a or 2 b (hartlib.layout.hand_lists). Both halves

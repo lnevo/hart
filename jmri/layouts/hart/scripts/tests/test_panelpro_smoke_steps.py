@@ -62,7 +62,7 @@ def steps(parked: str = "") -> dict:
         STEPS,
         {
             "PARKED": set(parked.split()),
-            "os": types.SimpleNamespace(environ={"HART_BAND_PANELS": "Staging Level;Main Level;Upper Level;"}),
+            "os": types.SimpleNamespace(environ={"HART_BAND_PANELS": "Staging Level;Main Level;Coke Works;"}),
             "unicode": type("unicode", (), {}),
             "json": json,
             "numbers": numbers,
@@ -120,7 +120,7 @@ class SmokeSteps(unittest.TestCase):
                 "ok\n98 masts; LEVEL; 24 station sensors; 197 sections; 187 transits; 374 ordered TrainInfo routes; "
             )
         )
-        self.assertTrue(ok.endswith("band panels Staging Level, Main Level, Upper Level loaded and hidden\n"))
+        self.assertTrue(ok.endswith("band panels Staging Level, Main Level, Coke Works loaded and hidden\n"))
         parked = steps("nx dispatcher")["marker_text"]([], "LEVEL", want)
         self.assertIn("; parked dispatcher nx: no section, transit, Dispatcher sensor or parked window; ", parked)
 

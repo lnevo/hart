@@ -69,7 +69,7 @@ def is_new(el) -> bool:
 
 
 def is_new_name(name) -> bool:
-    """A main or upper level turnout name (Switch 101 to 245)."""
+    """A main or upper level turnout name (Switch 101 to 145)."""
     return bool(re.fullmatch(r"Switch [12]\d\d", name or ""))
 
 
@@ -160,51 +160,25 @@ class Built(unittest.TestCase):
     def test_main_and_upper_device_map_names(self) -> None:
         device = B.device_names()
         new_t = [tables.user_name(t) for t in tables.turnouts(self.root) if is_new(t)]
-        self.assertEqual(len(new_t), 39)  # one turnout per crossover (101A and 101B are Switch 101)
+        self.assertEqual(len(new_t), 23)
         self.assertEqual([n for n in new_t if not is_new_name(n)], [])
         self.assertTrue(
             all(tables.system_name(t).startswith("IT:HART:C3:") for t in tables.turnouts(self.root) if is_new(t))
         )
         self.assertEqual(set(new_t), {v for k, v in device.items() if k.startswith("Switch ")})
-        self.assertIn("Switch 223", new_t)  # its trial name's mark dropped
-        self.assertIn("Switch 225", new_t)  # the double crossover
         new_lb = {tables.user_name(b) for b in tables.layout_blocks(self.root) if is_new(b)}
-        self.assertEqual(len(new_lb), LEVEL_BLOCKS)  # the 107 Loop's two halves and 225's four corners
+        self.assertEqual(len(new_lb), LEVEL_BLOCKS)
         self.assertEqual(new_lb, {v for k, v in device.items() if not k.startswith("Switch ")} - HELIX_BLOCKS)
-        self.assertIn("OS Switch 131", new_lb)  # connector A joins 131A and 131B: their OS block
-        self.assertNotIn(
-            "Track Helix Inner", new_lb
-        )  # the placeholder Track 131BB-helix: staging's block, not a new one
+        self.assertIn("Track 127-129", new_lb)  # connector A joins its piece on each band: one block
+        self.assertNotIn("Track Helix Inner", new_lb)  # the placeholder Track 125B-helix: staging's block
         self.assertFalse({b for b in new_lb if re.search(r"\be\d+", b)})
-        dx = [t for t in self.le.findall("layoutturnout") if t.get("type") == "DOUBLE_XOVER"]
-        self.assertEqual([t.get("turnoutname") for t in dx], ["Switch 225"])
-        # a crossover's halves on one level are one single crossover; the helix-top 127 and 131 stand on two
-        # levels, so each is two Layout Editor turnouts on one turnout, 101 and 103 (one three-way part in the
-        # plan, drawn tight and split by the plugin's rule) are each two plain turnouts on one turnout, and so are
-        # 121 and 125, whose halves the plan joins leg C to leg B (2026-11-19)
-        xo = Counter(
-            t.get("turnoutname")
-            for t in self.le.findall("layoutturnout")
-            if t.get("type") in ("RH_XOVER", "LH_XOVER") and is_new_name(t.get("turnoutname"))
-        )
-        self.assertEqual(set(xo), {f"Switch {n}" for n in (119, 211, 217, 221, 243, 245)})
-        twice = Counter(t.get("turnoutname") for t in self.le.findall("layoutturnout"))
+        # the main level has no crossover: each of its turnouts is drawn once
         self.assertEqual(
-            {n for n, c in twice.items() if c > 1},
-            {"Switch 101", "Switch 103", "Switch 121", "Switch 125", "Switch 127", "Switch 131"},
+            Counter(
+                t.get("turnoutname") for t in self.le.findall("layoutturnout") if is_new_name(t.get("turnoutname"))
+            ),
+            Counter(new_t),
         )
-        # 121 and 125: the half the plan joins by its leg B is closed on its leg C, so the one turnout closed puts
-        # both halves on their through tracks and thrown on the diagonal between them
-        for name in ("Switch 121", "Switch 125"):
-            with self.subTest(turnout=name):
-                halves = [t for t in self.le.findall("layoutturnout") if t.get("turnoutname") == name]
-                self.assertEqual(len(halves), 2)
-                legs = [{t.get(f"connect{p}name"): p for p in "bc"} for t in halves]
-                diagonal = set(legs[0]) & set(legs[1])
-                self.assertEqual(len(diagonal), 1)
-                for t, by_track in zip(halves, legs):
-                    thrown = "c" if t.get("continuing") == "2" else "b"
-                    self.assertEqual(by_track[next(iter(diagonal))], thrown, t.get("ident"))
 
     def test_every_main_and_upper_block_reports_its_virtual_sensor(self) -> None:
         """Each main and upper block, and its layout block, is bound by user name to its virtual occupancy sensor
@@ -218,7 +192,7 @@ class Built(unittest.TestCase):
         from hartlib.layout import devices
 
         part_of = {r["user_name"]: r["part_of"] for _n, r in devices.part_lines(("2", "3"), B.DEVICE_MAP)}
-        self.assertEqual(len(part_of), 25)  # the links: blocks of their own on their OS block's sensor
+        self.assertEqual(len(part_of), 10)  # the links: blocks of their own on their OS block's sensor
         for b in [b for b in tables.blocks(self.root) if is_new(b)]:
             name = part_of.get(tables.user_name(b), tables.user_name(b))
             with self.subTest(block=tables.user_name(b)):
@@ -230,9 +204,8 @@ class Built(unittest.TestCase):
             name = part_of.get(tables.user_name(lb), tables.user_name(lb))
             self.assertEqual(lb.get("occupancysensor"), bd.occupancy_user(name))
             self.assertEqual(list(lb.attrib)[:2], ["systemName", "occupancysensor"])  # as staging's
-        self.assertEqual(sensors["BS Switch 225b"], "IS:HART:C3:B:OS225b")
-        self.assertEqual(sensors["BS 107 Loop 2"], "IS:HART:C3:B:107_Loop_2")
-        self.assertNotIn("BS Switch 225", sensors)  # the middle of 225's X is a CATS desk block only
+        self.assertEqual(sensors["BS Switch 125"], "IS:HART:C3:B:OS125")
+        self.assertEqual(sensors["BS 113 Spur 2"], "IS:HART:C3:B:113_Spur_2")
 
     def test_the_virtual_sensors_start_clear_and_only_they(self) -> None:
         """A LogixNG in the tables sets every main and upper virtual block sensor INACTIVE when they load, and no
@@ -301,13 +274,15 @@ class Built(unittest.TestCase):
         arcs = [s for s in self.le.findall("tracksegment") if s.get("arc") == "yes"]
         self.assertGreater(len(arcs), 30)
         self.assertTrue(all(s.get("circle") == "yes" and float(s.get("angle")) > 0 for s in arcs))
-        # the two main-upper connector joins (Switches 127 and 131); and the two helix joins
-        self.assertEqual(sum(1 for s in self.le.findall("tracksegment") if s.get("hidden") == "yes"), 4)
+        # the connector join of the Main Level and the Coke Works (Track 127-129); and the two helix joins
+        self.assertEqual(sum(1 for s in self.le.findall("tracksegment") if s.get("hidden") == "yes"), 3)
         self.assertEqual({s.get("mainline") for s in self.le.findall("tracksegment")}, {"yes", "no"})
         texts = {lb.get("text") for lb in self.le.findall("positionablelabel")}
         prefix = B.schematic()[1]["le_labels"]["switch_prefix"]  # the page's: as the label layer writes them
-        self.assertTrue({"STAGING LEVEL", "MAIN LEVEL", "Main West", prefix + "39", prefix + "131A"} <= texts, texts)
-        self.assertEqual(len(self.le.findall("layoutShape")), 8)  # four helix ends, four connector ends
+        self.assertTrue(
+            {"STAGING LEVEL", "MAIN LEVEL", "Main West", "COKE WORKS", prefix + "39", prefix + "131"} <= texts, texts
+        )
+        self.assertEqual(len(self.le.findall("layoutShape")), 6)  # four helix ends, two connector ends
 
     def test_no_track_sensors_and_every_mast_placed(self) -> None:
         # no Entry/Exit sensor (parked) and no track sensor icon: the only sensor icons are the status cluster's
@@ -410,7 +385,7 @@ class Built(unittest.TestCase):
         doc = tables.loads(self.data)
         # turnouts, blocks (2 passes) and layout blocks, their sensors, the startup LogixNG (LogixNG, ConditionalNG,
         # DigitalMany, an ActionSensor per block, an ActionTurnout per turnout), heads and masts
-        objects = 39 + 3 * LEVEL_BLOCKS + LEVEL_SENSORS + 3 + LEVEL_SENSORS + 39 + LEVEL_HEADS + LEVEL_MASTS
+        objects = 23 + 3 * LEVEL_BLOCKS + LEVEL_SENSORS + 3 + LEVEL_SENSORS + 23 + LEVEL_HEADS + LEVEL_MASTS
         self.assertEqual(
             objects, sum(1 for sec in tables.elements(doc.root) for el in tables.elements(sec) if is_new(el))
         )
@@ -441,13 +416,13 @@ class Built(unittest.TestCase):
             path = Path(tmp) / "t.xml"
             path.write_bytes(self.data)
             _pp, _legs, turnouts, segs, signals, _st = RENDER.load_geometry(path, LIVE_PANEL, curves=True)
-            self.assertEqual(len(turnouts), 65)  # 101 and 103 drawn as two plain turnouts each
+            self.assertEqual(len(turnouts), 43)
             self.assertEqual(len(signals), len(self.P.masts))
             self.assertEqual({s["hidden"] for s in signals}, {True, False})
             shown = [s for s in self.le.findall("tracksegment") if s.get("hidden") != "yes"]
             self.assertGreater(len(segs), len(shown))  # arcs drawn as pieces
             labels, shapes = RENDER.load_decor(path, LIVE_PANEL)
-            self.assertEqual(len(shapes), 8)
+            self.assertEqual(len(shapes), 6)
             self.assertIn("MAIN LEVEL", {lb[0] for lb in labels})
 
 
@@ -457,26 +432,28 @@ class ReviewFixes(unittest.TestCase):
         bdm = sys.modules.get("build_device_map") or load_module(
             "build_device_map", ROOT / "jmri/build/schematic/build_device_map.py"
         )
-        upper = next(b for t, b, _ in bands if t.startswith("Upper"))
-        halves = bdm.loop_halves(upper, B.runs, {"e63": "Track 227-241"})
+        # the Princess balloon's edge, folded at its turnback, and an edge that ends at a buffer stop
+        band = bands[B.base_band(bands)][1]
+        halves = bdm.loop_halves(band, B.runs, {"e15": "Track 37-39"})
         self.assertEqual(sorted(halves.values()), [1, 2])
-        with self.assertRaisesRegex(bdm.MapError, "Track 227-241"):  # e64 is 241's spur since 5.3c
-            bdm.loop_halves(upper, B.runs, {"e64": "Track 227-241"})
+        nodes = band["nodes"]
+        spur = next(
+            s["edge"]
+            for s in band["strands"].values()
+            if "end" in {nodes[s["src"][0]]["kind"], nodes[s["dst"][0]]["kind"]}
+        )
+        with self.assertRaisesRegex(bdm.MapError, "Track 37-39"):
+            bdm.loop_halves(band, B.runs, {spur: "Track 37-39"})
 
     def test_split_connector_track_counts_both_pieces(self) -> None:
         bands = built()[3]
         _sheet, le_mod, _core = B.plugin()
         _names, lengths = B.placeholder_names(bands, le_mod)
         cm = {k: s["cm"] for _, b, _ in bands for k, s in b["strands"].items()}
-        self.assertGreater(cm["e35x"], 0)
-        # e35 (19.7 cm) is cut at connector A into a piece on each level: both count (the plugin rounds each piece)
-        self.assertAlmostEqual(lengths["OS Switch 131"], (cm["e35x"] + cm["e35y"]) * 10)
-        self.assertAlmostEqual(lengths["OS Switch 127"], (cm["e36x"] + cm["e36y"]) * 10)
-        self.assertGreater(lengths["OS Switch 131"], 190)
-        # the balloon loop's turnback tracks each carry the whole edge: each half block takes half of it once
-        half = next(s["cm"] for _, b, _ in bands for k, s in b["strands"].items() if k == "e33.0") * 10 / 2
-        self.assertAlmostEqual(lengths["Track 107B-107C #1"], half)
-        self.assertAlmostEqual(lengths["Track 107B-107C #2"], half)
+        self.assertGreater(cm["e24x"], 0)
+        # e24 (109 cm) is cut at connector A into a piece on each band: both count (the plugin rounds each piece)
+        self.assertAlmostEqual(lengths["Track 127A-129A"], (cm["e24x"] + cm["e24y"]) * 10)
+        self.assertGreater(lengths["Track 127A-129A"], 1080)
 
     def test_runs_stop_on_a_broken_or_closed_turnback(self) -> None:
         lone = {

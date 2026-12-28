@@ -80,9 +80,9 @@ class NativeSmlQaTest(unittest.TestCase):
         self.assertEqual(self.qa.MAST_HEADS["Mast 40LA"], ("IH:HART:C1:40LA_Top", "IH:HART:C1:40LA_Bottom"))
 
     def test_live_masts_are_staging_visible_masts(self) -> None:
-        self.assertIn("Mast 67", self.qa.LIVE_MASTS)
+        self.assertIn("Mast 82", self.qa.LIVE_MASTS)
         self.assertNotIn("Bumper W-1", self.qa.LIVE_MASTS)  # hidden virtual mast
-        self.assertNotIn("Mast 108LA", self.qa.LIVE_MASTS)  # main level
+        self.assertNotIn("Mast 108R", self.qa.LIVE_MASTS)  # main level
 
     def test_unreadable_head_mast_fails_loudly(self) -> None:
         import tempfile

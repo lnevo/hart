@@ -193,7 +193,7 @@ def device_name(bands: Bands, cats: ModuleType, keys: Iterable[BlockKey], F: Fac
 
 def _half_key(bands: Bands, cats: ModuleType, keys: Iterable[BlockKey]) -> str | None:
     """The drawing key of the OS block of a crossover half with one of its own (device_map_schematic.half_blocks:
-    119A, OS Switch 119a), when every switch of desk block keys `keys` is such a half and all name one block; else
+    <n>A, OS Switch <n>a), when every switch of desk block keys `keys` is such a half and all name one block; else
     None (the switch's OS Switch <n>)."""
     own = bdm.half_blocks()
     found = {
