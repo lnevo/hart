@@ -4,6 +4,8 @@
 const cutBook = {
   files: {},
   sources: {
+    "Pivots": "patterns/pivots.js",
+    "detail-S2": "patterns/pivots.js",
     "Full-Size-Cuts": "patterns/plans.js",
     "Plywood-Cuts": "patterns/plans.js",
     "sheet-A": "patterns/sheets.js",
@@ -3153,4 +3155,103 @@ const cutBook = {
         [87.441785,6.606173],[87.444307,6.532254],[87.446694,6.458205],[87.448946,6.384025],[87.451063,6.309713],[87.452652,6.25],
         [89.953444,6.25]
       ]
+};
+
+// Pivots and limits in sheet inches, before rotation. Guides are local fits to the
+// designated spans. The patterns and the edge offsets retain the original paths.
+cutBook.pivots = {
+  W3: [
+    {"name":"Corner","pin":[30.0,44.0],"radius":6,"start":[30.0,38.0],"end":[36.0,44.0]}
+  ],
+  W1: [
+    {"name":"Corner","pin":[33.875,10.0],"radius":10,"start":[33.875,0.0],"end":[23.875,10.0],"note":"Mark the remnant before removing the offcut."}
+  ],
+  B2: [
+    {"name":"Corner","pin":[35.875,8.25],"radius":23,"start":[12.875,8.25],"end":[35.875,31.25],"note":"Mark the back face before you flip B2."},
+    {"name":"Lift · lower bend","pin":[41.992,-6.014],"radius":46.311,"start":[42.580471,40.292833],"end":[30.61221,38.876587],"kind":"guide","note":"Trace the shallow approach with offsets. Leave the strip attached at the dots."},
+    {"name":"Lift · upper bend","pin":[41.939,-5.709],"radius":43.503,"start":[31.269487,36.464535],"end":[42.370029,37.791226],"kind":"guide","note":"Trace the shallow approach with offsets. Leave the strip attached at the dots."}
+  ],
+  B3: [
+    {"name":"Corner","pin":[60.125,41.5],"radius":23,"start":[60.125,18.5],"end":[83.125,41.5],"note":"Put the pin in the offcut before you cut."}
+  ],
+  L2: [
+    {"name":"Inside edge","pin":[56.696235,36.475427],"radius":31,"start":[62.375,6.0],"end":[87.625,34.375],"note":"Pin on H1 before you cut Sheet E."}
+  ],
+  FN1: [
+    {"name":"Wall corner","pin":[10.0,34.0],"radius":10,"start":[10.0,24.0],"end":[0.0,34.0],"note":"Mark once on foam board 1. Save the corner for F."}
+  ],
+  FF: [
+    {"name":"Wall corner","pin":[10.0,34.0],"radius":10,"start":[10.0,24.0],"end":[0.0,34.0],"note":"Mark once on foam board 1. Save the corner for F."}
+  ],
+  S2: [
+    {"name":"Left shoulder","pin":[30.2,-6.223843],"radius":18,"start":[13.310336,0.0],"end":[29.353301,11.756157],"note":"Clamp a scrap flush above the top edge. Keep the W2 notch."},
+    {"name":"Nose · first half","pin":[61.645,46.832],"radius":35.076,"start":[61.54,11.756157],"end":[85.9069,21.500715],"kind":"guide","note":"Start at the straight edge. Change pins where the two sweeps meet."},
+    {"name":"Nose · second half","pin":[63.375,45.082],"radius":32.609,"start":[85.9069,21.500715],"end":[95.986098,44.576157],"kind":"guide","note":"Finish at the S4 seam. Blend the pencil lines at the middle mark."},
+    {"name":"Nose · string method","pin":[52.562322,45.026157],"radius":68.92,"start":[61.54,11.756157],"end":[95.986098,44.576157],"kind":"string","note":"Tie one end to each pin. Set the taut length around the pencil at the first mark. Sweep to the seam mark. Use this instead of the two nose arcs.","second":[70.517678,45.026157]},
+    {"name":"Cut A · W2 end","pin":[37.85,-14.574],"radius":33.5,"start":[12.2,6.975991],"end":[37.854537,18.926152],"kind":"guide","note":"Continue K from W2. Use offsets through the changing middle section of A."},
+    {"name":"Cut A · middle 1","pin":[37.32,-54.757],"radius":73.685,"start":[37.854537,18.926152],"end":[50.290344,17.777525],"kind":"guide","note":"Long reach. For a shorter setup, use the offsets and bend a thin strip through the marks."},
+    {"name":"Cut A · middle 2","pin":[63.217,88.526],"radius":71.92,"start":[50.290344,17.777525],"end":[62.532445,16.609498],"kind":"guide","note":"Long reach. For a shorter setup, use the offsets and bend a thin strip through the marks."},
+    {"name":"Cut A · S4 end","pin":[62.534,44.61],"radius":28,"start":[62.532445,16.609498],"end":[90.53453,44.576157],"kind":"guide","note":"End at the S4 joint. The pin is just beyond the blank. Mark before trimming."}
+  ],
+  S4: [
+    {"name":"Nose · first half","pin":[61.694,-2.244],"radius":35.424,"start":[61.61,33.18],"end":[85.927402,23.593605],"kind":"guide","note":"Start at the long straight edge."},
+    {"name":"Nose · second half","pin":[63.852,0.222],"radius":32.148,"start":[85.927402,23.593605],"end":[96.0,0.45],"kind":"guide","note":"Finish at the seam mark at 95.986″ right, 0″ down."},
+    {"name":"Nose · string method","pin":[51.054471,0.45],"radius":68.78,"start":[61.61,33.18],"end":[95.986098,0.0],"kind":"string","note":"Tie one end to each pin. Set the taut length around the pencil at the first mark. Sweep to the seam mark. Use this instead of the two nose arcs.","second":[72.165529,0.45]},
+    {"name":"Cut B","pin":[62.534,0.034],"radius":28,"start":[90.53453,0.0],"end":[68.359255,27.421482],"kind":"guide","note":"Continue A from S2. Stop at the red dot."}
+  ],
+  W2: [
+    {"name":"Cut J · S2 end","pin":[32.35,49.525],"radius":29.5,"start":[17.776157,23.875],"end":[24.715953,21.029896],"kind":"guide","note":"Mark both cuts in plywood from the same pin. Use offsets from the end of this arc to the stop dot."},
+    {"name":"Cut K · S2 end","pin":[32.35,49.525],"radius":33.5,"start":[10.800167,23.875],"end":[23.673294,17.168175],"kind":"guide","note":"Mark both cuts in plywood from the same pin. Use offsets from the end of this arc to the stop dot."},
+    {"name":"J · second bend","pin":[35.042,61.752],"radius":42.011,"start":[24.715953,21.029896],"end":[34.529889,19.744316],"kind":"guide","note":"Use the offsets to finish the shallow stretch. Stop at the red dot."},
+    {"name":"K · second bend","pin":[34.222,57.049],"radius":41.252,"start":[23.673294,17.168175],"end":[32.482462,15.833386],"kind":"guide","note":"Use the offsets to finish the shallow stretch. Stop at the red dot."}
+  ],
+  H1: [
+    {"name":"Nose · 1 of 6","pin":[40.605,35.899],"radius":31.401,"start":[70.96418,43.920514],"end":[72.0,36.51],"kind":"guide","note":"Follow the nose from right to left through all six marks."},
+    {"name":"Nose · 2 of 6","pin":[34.607,36.452],"radius":37.393,"start":[72.0,36.51],"end":[61.502262,10.47332],"kind":"guide","note":"Follow the nose from right to left through all six marks."},
+    {"name":"Nose · 3 of 6","pin":[36.69,34.619],"radius":34.622,"start":[61.502262,10.47332],"end":[36.29,0.0],"kind":"guide","note":"Follow the nose from right to left through all six marks."},
+    {"name":"Nose · 4 of 6","pin":[35.728,35.394],"radius":35.399,"start":[36.29,0.0],"end":[10.642948,10.418187],"kind":"guide","note":"Follow the nose from right to left through all six marks."},
+    {"name":"Nose · 5 of 6","pin":[36.525,36.19],"radius":36.525,"start":[10.642948,10.418187],"end":[0.0,36.31],"kind":"guide","note":"Follow the nose from right to left through all six marks."},
+    {"name":"Nose · 6 of 6","pin":[23.775,35.53],"radius":23.788,"start":[0.0,36.31],"end":[1.527251,43.95],"kind":"guide","note":"Follow the nose from right to left through all six marks."}
+  ],
+  H2: [
+    {"name":"Upper bend","pin":[40.549,-9.345],"radius":25.597,"start":[40.0,16.246616],"end":[28.02,12.976616],"kind":"guide","note":"Use offsets for the rest of the edge."},
+    {"name":"Lower bend 1","pin":[50.053,54.309],"radius":16.575,"start":[38.59,42.336616],"end":[43.45064,39.105431],"kind":"guide","note":"Use offsets for the rest of the edge."},
+    {"name":"Lower bend 2","pin":[47.787,49.105],"radius":10.899,"start":[43.45064,39.105431],"end":[47.64,38.206616],"kind":"guide","note":"Use offsets for the rest of the edge."},
+    {"name":"Left shoulder","pin":[-18.074,69.28],"radius":71.599,"start":[10.97,3.836616],"end":[0.0,0.0],"kind":"guide","note":"Long reach. For a shorter setup, use the offsets and bend a thin strip through the marks."}
+  ],
+  N2: [
+    {"name":"Front bend 1","pin":[28.045,-16.764],"radius":64.768,"start":[27.265,48.0],"end":[36.762619,47.415315],"kind":"guide","note":"For a long reach you can use the edge offsets instead."},
+    {"name":"Front bend 2","pin":[31.56,9.039],"radius":38.727,"start":[36.762619,47.415315],"end":[43.375,45.92],"kind":"guide","note":"For a long reach you can use the edge offsets instead."}
+  ],
+  L5N: [
+    {"name":"Outer bend","pin":[56.38,39.711],"radius":30.906,"start":[66.125,10.38108],"end":[87.164843,36.975122],"kind":"guide","note":"Use offsets for the last shallow stretch."},
+    {"name":"DN · first bend","pin":[52.606,40.576],"radius":37.37,"start":[89.953447,41.875],"end":[88.416186,29.891448],"kind":"guide","note":"Use offsets for the last shallow stretch."},
+    {"name":"DN · second bend","pin":[56.52,39.541],"radius":33.324,"start":[88.416186,29.891448],"end":[66.125,7.631816],"kind":"guide","note":"Use offsets for the last shallow stretch."},
+    {"name":"Shallow end","pin":[10.752,43.533],"radius":76.694,"start":[87.164843,36.975122],"end":[87.427825,41.875],"kind":"guide","note":"Long reach. For a shorter setup, use the offsets and bend a thin strip through the marks."}
+  ],
+  L5S: [
+    {"name":"Strip edge 1","pin":[55.4,5.97],"radius":32.054,"start":[87.45265,6.25],"end":[73.25415,32.589776],"kind":"guide","note":"Use the same pin for the matching T2 cut. Keep the strip 2½″ wide."},
+    {"name":"Strip edge 2","pin":[57.293,8.792],"radius":28.655,"start":[73.25415,32.589776],"end":[64.730516,36.464535],"kind":"guide","note":"Use the same pin for the matching T2 cut. Keep the strip 2½″ wide."},
+    {"name":"T2 · first bend","pin":[55.4,5.97],"radius":34.554,"start":[89.953444,6.25],"end":[74.648587,34.664764],"kind":"guide","note":"Use the same pin for the matching T2 cut. Keep the strip 2½″ wide."},
+    {"name":"T2 · second bend","pin":[57.293,8.792],"radius":31.155,"start":[74.648587,34.664764],"end":[65.38779,38.876587],"kind":"guide","note":"Use the same pin for the matching T2 cut. Keep the strip 2½″ wide."},
+    {"name":"Return to B2","pin":[54.034,-5.855],"radius":46.15,"start":[65.38779,38.876587],"end":[53.517402,40.292196],"kind":"guide","note":"Use the offsets and a flexible strip for the rest of this curve."}
+  ],
+  Cap: [
+    {"name":"Edge · lower","pin":[31.324,69.117],"radius":60.698,"start":[87.850985,47.006551],"end":[83.448283,38.016598],"kind":"guide","note":"Long reach. Use offsets if space is tight. Join the lower end to the bottom corner."},
+    {"name":"Edge · middle","pin":[-20.631,99.928],"radius":121.102,"start":[83.448283,38.016598],"end":[74.903744,25.505989],"kind":"guide","note":"Long reach. Use offsets if space is tight. Join the lower end to the bottom corner."},
+    {"name":"Edge · upper","pin":[-87.795,151.364],"radius":205.697,"start":[74.903744,25.505989],"end":[64.0,12.549732],"kind":"guide","note":"Long reach. Use offsets if space is tight. Join the lower end to the bottom corner."}
+  ],
+  L4: [
+    {"name":"Lower edge 1","pin":[36.953,83.571],"radius":56.415,"start":[29.257709,27.683727],"end":[43.738849,27.56612],"kind":"guide","note":"Use offsets on the long shallow section at the left."},
+    {"name":"Lower edge 2","pin":[39.52,66.479],"radius":39.14,"start":[43.738849,27.56612],"end":[52.0,29.38108],"kind":"guide","note":"Use offsets on the long shallow section at the left."},
+    {"name":"Cut C · right","pin":[37.171,80.957],"radius":56.313,"start":[52.0,26.631816],"end":[38.764934,24.666865],"kind":"guide","note":"Use offsets on the long shallow section at the left."},
+    {"name":"Cut C · middle","pin":[37.636,96.977],"radius":72.319,"start":[38.764934,24.666865],"end":[26.772615,25.478668],"kind":"guide","note":"Use offsets on the long shallow section at the left."}
+  ],
+  L3: [
+    {"name":"Cut C3","pin":[95.118,-145.028],"radius":190.378,"start":[96.0,45.348597],"end":[78.25,44.601876],"kind":"guide","note":"Long reach. For a shorter setup, use the offsets and bend a thin strip through the marks."}
+  ],
+  FN2: [
+    {"name":"Front bend 1","pin":[52.045,-41.389],"radius":64.768,"start":[51.265,23.375],"end":[60.762619,22.790315],"kind":"guide","note":"For a long reach you can use the edge offsets instead."},
+    {"name":"Front bend 2","pin":[55.56,-15.586],"radius":38.727,"start":[60.762619,22.790315],"end":[67.375,21.295],"kind":"guide","note":"For a long reach you can use the edge offsets instead."}
+  ],
 };

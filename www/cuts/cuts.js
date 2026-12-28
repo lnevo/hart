@@ -2,28 +2,46 @@
 (function startCutBook(data) {
 'use strict';
 const $=sel=>document.querySelector(sel), $$=sel=>Array.from(document.querySelectorAll(sel));
-const { parts, notes, files: pdfs, sources } = data;
-const letter=[...'ABCDEFGHI'], ids=Object.keys(parts),parent={T1:'W2',Lift:'B2',L7:'H2',T2:'L5S'}, real=id=>parent[id]||id,part=id=>parts[real(id)],sheetOf=id=>part(id).sheet;
+const { files: pdfs, sources, foam, tracks } = data;
+const parts={...data.parts,...foam.parts};
+const foamIds=Object.keys(foam.parts), foamBoards=['F1','F2'];
+const isFoam=id=>id==='foam'||foamBoards.includes(id)||foamIds.includes(id);
+const notes={...data.notes,
+  FW1:{name:'West shelf · foam',marks:[['Length','96″'],['Width','23⅞″']],steps:['Rip a full strip. Turn it right a quarter turn to run down the west wall.','Butt the north end against N1. Keep ⅛″ clear of the wall.']},
+  FN1:{name:'North shelf · foam',marks:[['Depth','23⅜″'],['Radius','10″'],['Pin right / down','10″ / 10″']],steps:['Mark the top-left arc from the two straight edges. Keep the corner that comes off for F.','Fit the round corner under the backdrop. The opposite end meets N2.']},
+  FF:{name:'Inside corner · foam',marks:[['Straight edges','10″ each'],['Inside radius','10″']],steps:['Save the curved corner from N1. It is already cut.','Slide it into the inside corner between N1 and W1 without turning it.']},
+  FW3:{name:'South end · foam',marks:[['Width','23⅞″'],['Length','48″']],steps:['Crosscut this piece first so you have the full 48″.','Butt it against W2. Stop at the peninsula edge and leave the last 36″ bare.']},
+  FN2:{name:'North end · foam',marks:[['Rough length','57⅞″'],['Depth','23⅜″'],['Front bend starts','27.265″ right'],['Right edge','17.355″']],steps:['Leave the blank at 57⅞″ until you fit the end to the wall. The drawn outline ends at 57.855″.','Use the edge offsets to ease the front right corner. Match it to the plywood before gluing.']},
+  FW2:{name:'West middle · foam',marks:[['Length','51½″'],['Width','23⅞″']],steps:['Turn the strip right a quarter turn. The left end in the drawing meets W1.','The south end meets W3 at the peninsula’s north girder. Check T1 before gluing.']}
+};
+const paths={...tracks.guides,...foam.guides};
+let trackMode=false,showTongues=true;
+const tongueKey='hart-cuts-show-tongues';
+try{showTongues=localStorage.getItem(tongueKey)!=='off'}catch{}
+const letter=[...'ABCDEFGHI',...foamBoards], ids=Object.keys(parts),parent={T1:'W2',Lift:'B2',L7:'H2',T2:'L5S'}, real=id=>parent[id]||id,part=id=>parts[real(id)],sheetOf=id=>part(id).sheet;
 const inSheet=s=>ids.filter(i=>parts[i].sheet===s), blanks=s=>inSheet(s).filter(n=>n!=='B1'),extra=id=>Object.keys(parent).find(k=>parent[k]===id);
-const names={A:'North wall',B:'West wall & T1',C:'B1 remnant',D:'Closet bases',E:'Yard & northwest corner',F:'South peninsula & north shelf',G:'South peninsula nose',H:'Yard & closet opening',I:'South closet & T2'};
+const names={F1:'North & west shelves',F2:'Shelf ends & west middle',A:'North wall',B:'West wall & T1',C:'B1 remnant',D:'Closet bases',E:'Yard & northwest corner',F:'South peninsula & north shelf',G:'South peninsula nose',H:'Yard & closet opening',I:'South closet & T2'};
 const actions={
+ F1:'Rip W1 at 23⅞″. Cut N1 to 23⅜″ deep and round its wall corner with a 10″ radius. Save the offcut for F.',
+ F2:'Crosscut W3 at 23⅞″ first. Split the rest into two strips for N2 and W2. Fit N2 to the front edge of the deck.',
  A:'Leave the 13⅞″ × 4½″ tongue on N2. Check the gap behind the plywood before you mark it.',
- B:'Check the rip first. W2, W3 and a ⅛″ kerf use all 48″. Stop J and K at the dots.',
+ B:'Check the rip first. W2, W3 and a ⅛″ kerf use all 48″. Cut J and K in the W2 plywood. Stop at the dots.',
  C:'Cut W1 from the clear corner of the remnant. B1 is already installed. Its dashed shape is approximate.',
  D:'Mark both 23″ arcs first. Lay B2 back up and B3 face up. Leave an extra ½″ on the B2 tab until it fits B1.',
  E:'Mark L2 before cutting H1. Set the trammel pin 56.696″ right and 36.475″ down from the sheet’s top left. Swing a 31″ arc.',
  F:'Start B at the top and C3 at the right. Stop at the dots and leave both ends attached.',
- G:'Keep the 52.4″ × 1½″ recess for the scenic divider. Cut A all the way through and keep both pieces.',
+ G:'Mark the pivots before trimming Sheet G. Keep the 52.4″ × 1½″ divider recess. Cut A through and keep both pieces.',
  H:'Leave L7 attached to H2. Cut DN through L5N and keep both pieces. Fit the wharf before opening the cap.',
  I:'Cut L5S and T2 as one blank. Cut their shared curve last, keeping the blade on the L5S side. Cut C through L4 and save both pieces.'
 };
 const sheetShort={...names,E:'Yard & NW corner',F:'Peninsula & shelf',H:'Yard & closet',I:'L5S & T2'};
-const sizes=s=>s<'E'?'¾″':'½″', mat=s=>sizes(s)+(s==='C'?' remnant':' plywood');
-const title=id=>id==='Lift'?'B2 lift':id==='L5S'?'L5S + T2':id;
+const sizes=s=>s<'E'?'¾″':'½″', mat=s=>isFoam(s)?'1″ XPS foam':sizes(s)+(s==='C'?' remnant':' plywood');
+const title=id=>foamIds.includes(id)?id.slice(1):id==='Lift'?'B2 lift':id==='L5S'?'L5S + T2':id;
 const all=letter.flatMap(s=>inSheet(s).flatMap(n=>extra(n)?[n,extra(n)]:[n]));
 const colors=[['#b5e3d6','#195e55','#084a41'],['#f6dfaf','#996429','#75481a'],['#c5dff2','#366989','#1f4d6a'],['#dad4ee','#685f89','#51436f']];
 const color=id=>id==='B1'?['#eaedea','#7c8786','#526160']:colors[part(id).ci];
 const art={
+ foam:'<path d="M3 5h18v5H9v9H3zM14 5v5M3 13h6"/>',
  sheets:'<path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/>',
  parts:'<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>',
  map:'<path d="m2 5 6-2 8 3 6-2v15l-6 2-8-3-6 2zM8 3v15M16 6v15"/>',
@@ -49,12 +67,13 @@ const esc=x=>String(x).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g
 const frac=['','⅛','¼','⅜','½','⅝','¾','⅞'];
 const fmt=x=>{let t=Math.abs(x),v=Math.round(t*8),k=Math.floor(v/8),f=frac[v%8];return (x<-.0005?'−':'')+(Math.abs(t-v/8)<.00003?((k||!f?String(k):'')+f):String(+t.toFixed(3)))};
 const inch=x=>fmt(x)+'″', overall=p=>inch(p.w)+' × '+inch(p.h);
-const dimText=n=>n==='B2'?'58⅜″ × 41¾″':n==='B1'?'Installed':overall(parts[n]);
-const turn=n=>({W2:'Left 90°',W3:'Left 90°',L1:'Left 90°',S1:'Left 90°',L9:'Left 90°',H1:'Left 90°',L2:'Left 90°',Cap:'Right 90°',B2:'Flip over'})[n]||'As shown';
-const route=id=>'#'+(letter.includes(id)?'sheet/':id==='layout'?'':'part/')+id;
+const dimText=n=>n==='FN2'?'57⅞″ × 23⅜″ rough':n==='B2'?'58⅜″ × 41¾″':n==='B1'?'Installed':overall(parts[n]);
+const turn=n=>({FW1:'Right 90°',FW2:'Right 90°',W2:'Left 90°',W3:'Left 90°',L1:'Left 90°',S1:'Left 90°',L9:'Left 90°',H1:'Left 90°',L2:'Left 90°',Cap:'Right 90°',B2:'Flip over'})[n]||'As shown';
+const route=(id,track=trackMode)=>'#'+(letter.includes(id)?'sheet/':['layout','foam'].includes(id)?'':'part/')+id+(track?'/track':'');
 function getRoute() {
   const [view, id] = location.hash.slice(1).split('/');
-  if (view === 'layout') return 'layout';
+  trackMode=location.hash.endsWith('/track');
+  if (view === 'layout'||view === 'foam') return view;
   if (view === 'part' && all.includes(id)) return id;
   if (view === 'sheet' && letter.includes(id)) return id;
   return 'E';
@@ -66,9 +85,9 @@ try{const v=JSON.parse(localStorage.getItem(key));if(Array.isArray(v))completed=
 const finished=s=>blanks(s).every(n=>completed.has(n));
 function renderHeader(){
  const brand='<svg class="rails" viewBox="0 0 43 40" fill="none" stroke="currentColor" stroke-width="3.2"><path d="M16 4 5 36M27 4l11 32M11 8h21M8.5 15h26M5 23h33M1 33h41"/></svg>';
- $('#top').innerHTML=`<div class="branding"><a href="#sheet/E" aria-label="HART Railroad cut book">${brand}<span>HART<small>RAILROAD</small></span></a><span class="bookname">Cut book</span></div>
- <nav aria-label="Main">${[['sheets','Cut sheets',focusSheet],['parts','Parts',focusPart],['map','Layout','layout']].map(([m,l,id])=>`<a href="${route(id)}" ${mode===m?'aria-current="page"':''} data-tab="${m}">${icon(m,19)}${l}</a>`).join('')}</nav>
- <div class="tools"><span>5.6 E &nbsp; / &nbsp; Rev 4</span><button class="files" data-do="files" aria-label="Downloads">${icon('download')}<span>Downloads</span></button></div>`;
+ $('#top').innerHTML=`<div class="branding"><a href="${route('E')}" aria-label="HART Railroad cut book">${brand}<span>HART<small>RAILROAD</small></span></a><span class="bookname">Cut book</span></div>
+ <nav aria-label="Main">${[['sheets','Cut sheets',focusSheet],['parts','Parts',focusPart],['foam','Foam','F1'],['map','Layout','layout']].map(([m,l,id])=>`<a href="${route(id)}" ${(isFoam(selected)?m==='foam':mode===m)?'aria-current="page"':''} data-tab="${m}">${icon(m,19)}${l}</a>`).join('')}</nav>
+ <div class="tools"><span>5.6I track · Rev 4 cuts</span><button class="files" data-do="files" aria-label="Downloads">${icon('download')}<span>Downloads</span></button></div>`;
 }
 const flag=done=>done?`<span class="flag" aria-label="Cut" title="Cut">${icon('tick',14)}</span>`:'';
 function searchPanel(){
@@ -79,7 +98,7 @@ function sheetRow(s){
 }
 function partRow(id){
  const n=real(id),c=color(id);
- return `<a href="${route(id)}" class="sideitem pitem ${id===selected?'current':''}" ${selected===id?'aria-current="page"':''}><b class="code" style="background:${c[0]};color:${c[2]}">${id==='Lift'?'Lift':id}</b><span>${notes[id].name}<small>Sheet ${sheetOf(id)}${parent[id]?' · on '+n:id==='L5S'?' · with T2':''}</small></span>${parent[id]?'':flag(completed.has(n))}</a>`
+ return `<a href="${route(id)}" class="sideitem pitem ${id===selected?'current':''}" ${selected===id?'aria-current="page"':''}><b class="code" style="background:${c[0]};color:${c[2]}">${foamIds.includes(id)?title(id):id}</b><span>${notes[id].name}<small>Sheet ${sheetOf(id)}${parent[id]?' · on '+n:id==='L5S'?' · with T2':''}</small></span>${parent[id]?'':flag(completed.has(n))}</a>`
 }
 function refreshList(){
  const list=$('#library'),word=q.trim().toLowerCase(),group=(name,items,f,ct='')=>items.length?`<section><h3>${name}<span>${ct}</span></h3>${items.map(f).join('')}</section>`:'';
@@ -89,9 +108,9 @@ function refreshList(){
   str=group('Sheets',letter.filter(s=>filter('Sheet '+s+' '+names[s]+' '+mat(s))),sheetRow)+group('Parts & features',all.filter(n=>filter(n+' '+title(n)+' '+notes[n].name+' Sheet '+sheetOf(n)+' '+(parent[n]||'')+' '+({Lift:'ramp',T1:'J K bridge',T2:'grade',S2:'A scenic divider',L3:'C3',L5N:'DN',B2:'tongue',L4:'notch',L2:'arc',Cap:'wharf'}[n]||''))),partRow);
   if(!str)str='<p class="none">No matches. Try a part code like L5S or a place like closet.</p>';
  } else if(mode==='parts'){
-  for(let [label,ng] of [['¾″ · Base',['N1','N2','W1','W2','W3','B1','B2','B3']],['½″ · Upper deck',['H1','H2','Cap','L1','L2','L3','L4','L5N','L5S','L9','S1','S2','S4']],['Tongues & ramps',['T1','Lift','T2','L7']]])str+=group(label,ng,partRow)
+  for(let [label,ng] of [['¾″ · Base',['N1','N2','W1','W2','W3','B1','B2','B3']],['½″ · Upper deck',['H1','H2','Cap','L1','L2','L3','L4','L5N','L5S','L9','S1','S2','S4']],['Tongues & ramps',['T1','Lift','T2','L7']],['1″ · Foam',foamIds]])str+=group(label,ng,partRow)
  } else {
-  for(let [label,ng] of [['¾″ · Base',letter.slice(0,4)],['½″ · Upper deck',letter.slice(4)]]){
+  for(let [label,ng] of [['¾″ · Base',letter.slice(0,4)],['½″ · Upper deck',letter.slice(4,9)],['1″ · Foam',foamBoards]]){
    str+=group(label,ng,sheetRow,ng.filter(finished).length+' / '+ng.length+' cut')
   }
  }
@@ -99,13 +118,37 @@ function refreshList(){
 }
 function btn(f,label,image,extra='',attrs=''){return `<button type="button" class="btn ${extra}" data-do="${f}" ${attrs}>${image?icon(image):''}${label}</button>`}
 function icbtn(f,description,img,attr=''){return `<button type="button" class="icbtn" data-do="${f}" title="${description}" aria-label="${description}" ${attr}>${icon(img,19)}</button>`}
+function tongueControl(){
+ if(!trackMode)return '';
+ const set=selected==='layout'?Object.keys(data.parts):selected==='foam'?foamIds:
+  letter.includes(selected)?inSheet(selected):[real(selected)];
+ const cuts=set.flatMap(n=>tongues[n]||[]);
+ if(!cuts.length)return '';
+ const foamView=isFoam(selected);
+ const note=foamView?'T1 in the plywood below':cuts.some(c=>c.stop)?'Stop at the dots':'';
+ return `<div class="tongue-option">
+   <label><input type="checkbox" id="show-tongues" ${showTongues?'checked':''}>Show tongue cuts</label>
+   <span class="tongue-key ${foamView?'below':''}">${note||'Tongue cuts'}</span>
+  </div>`
+}
+function measurementBar(){
+ const f=isFoam(selected),face=f?'Foam':'Wood';
+ const toggle=(on,label)=>`<a href="${route(selected,on)}" ${trackMode===on?'aria-current="true"':''}>${label}</a>`;
+ const tabs=f?`<div class="foam-tabs">${[['F1','Board 1'],['F2','Board 2'],['foam','Installed']].map(([id,label])=>
+  `<a href="${route(id)}" ${(id===selected||foamIds.includes(selected)&&sheetOf(selected)===id)?'aria-current="page"':''}>${label}</a>`).join('')}</div>`:'';
+ const control=tongueControl();
+ const hint=mode==='map'?'Choose a part to measure.':trackMode?'Drag the red line or tap a track.':mode==='sheets'?'Select a piece for its measurements.':'';
+ return `<div class="measure-bar"><div class="measurement" role="group" aria-label="Measure"><b>Measure</b><div>${toggle(false,face)}${toggle(true,'Track')}</div></div>${control}${tabs||(!control?`<span>${hint}</span>`:'')}</div>`
+}
+
 function head(label,titleText,done){
  let mark=done==null?'':btn('mark',done?'Cut':'Mark as cut',done?'done':'tick',done?'positive':'primary',`aria-pressed="${done}" title="${done?'Undo cut status':'Mark this '+(mode==='sheets'?'sheet':'part')+' as cut'}"`);
- return `<div class="headline"><div class="heading"><div class="kicker">${label}</div><h1>${titleText}</h1></div><div class="head-actions">${btn('print','<span>Print</span>','print','print','aria-label="Print this view"')}${mark}</div></div>`;
+ return `<div class="headline"><div class="heading"><div class="kicker">${label}</div><h1>${titleText}</h1></div><div class="head-actions">${btn('print','<span>Print</span>','print','print','aria-label="Print this view"')}${mark}</div></div>`+measurementBar();
 }
-function oneFile(key,text){return `<button class="filelink" data-pdf="${key}">${icon('download',17)}${text}</button>`}
+function oneFile(key,text){if(!sources[key])return '';return `<button class="filelink" data-pdf="${key}">${icon('download',17)}${text}</button>`}
 function chip(n){let [bg,,tx]=color(n);return `<span class="code" style="background:${bg};color:${tx}">${title(n)}</span>`}
 function sheetPage(s){
+ if(trackMode)return trackPage(s);
  const rows=inSheet(s).map(n=>{const p=part(n);return `<tr data-part="${n}"><td><a href="${route(n)}">${chip(n)}<span>${notes[n].name}</span></a></td>${n==='B1'?'<td colspan="4">Installed · approximate outline only</td>':`<td>${dimText(n)}${n==='B2'?'<small>58⅞″ before fitting</small>':''}</td><td>${inch(p.x)}</td><td>${inch(p.y)}</td><td>${turn(n)}</td>`}<td>${flag(completed.has(n))}</td></tr>`}).join('');
  let perks=blanks(s).map(extra).filter(Boolean).map(n=>`<a class="textlink" href="${route(n)}">${title(n)} measurements</a>`).join('');
  return head(`<b>Sheet ${s}</b><i></i>${mat(s)}<i></i>96″ × 48″`,names[s],finished(s))+
@@ -114,6 +157,7 @@ function sheetPage(s){
  <div class="links">${oneFile('sheet-'+s,'Sheet '+s+' PDF')}${oneFile('pattern-'+s,'Full-size pattern')}${perks}</div>`;
 }
 function partPage(id){
+ if(trackMode)return trackPage(id);
  const n=real(id),p=part(id),s=p.sheet,j=notes[id],i=extra(n),isB1=n==='B1';
  const desc=isB1?'Installed · reference only':(n==='B2'?'Back up · flip left to right':turn(n)==='As shown'?'Face up · install as shown':'Turn '+turn(n).toLowerCase()+' to install');
  const related=parent[id]||i;
@@ -125,17 +169,20 @@ function partPage(id){
  <section class="instructions"><h2>${isB1?'Fit to B1':'Marking notes'}</h2><ol>${j.steps.map(x=>'<li>'+x+'</li>').join('')}</ol></section>${!isB1?offsetPanel(n):''}`;
 }
 function render(){
+ curveIndex=0;drag=null;moved=false;
  document.body.classList.remove('wide','drawer');zoom=1;reading=false;selected=getRoute();q='';
- mode=selected==='layout'?'map':letter.includes(selected)?'sheets':'parts';
- if(mode==='sheets'){focusSheet=selected;focusPart=blanks(selected)[0]}
- if(mode==='parts'){focusPart=selected;focusSheet=sheetOf(selected)}
- renderHeader();searchPanel();document.title='HART · '+(mode==='map'?'Layout':mode==='sheets'?'Sheet '+selected+' · '+names[selected]:title(selected)+' · '+notes[selected].name);
+ mode=selected==='foam'?'foam':selected==='layout'?'map':letter.includes(selected)?'sheets':'parts';
+ if(!isFoam(selected)&&mode==='sheets'){focusSheet=selected;focusPart=blanks(selected)[0]}
+ if(!isFoam(selected)&&mode==='parts'){focusPart=selected;focusSheet=sheetOf(selected)}
+ document.body.classList.toggle('tracking',trackMode);
+ document.body.classList.toggle('hide-tongues',!showTongues);
+ renderHeader();searchPanel();document.title='HART · '+(trackMode?'Track · ':'')+(mode==='foam'?'Foam layout':mode==='map'?'Layout':mode==='sheets'?'Sheet '+selected+' · '+names[selected]:title(selected)+' · '+notes[selected].name);
  const chooser=btn('browse',mode==='parts'?'Browse parts':'Browse sheets','menu','choose');
- $('#main').innerHTML=chooser+(mode==='map'?layout():mode==='sheets'?sheetPage(selected):partPage(selected))+
- '<footer><span>HART Railroad &nbsp; / &nbsp; Neville Island &nbsp; · &nbsp; 5.6 E &nbsp; / &nbsp; Rev 4</span><span>Inches · ⅛″ kerf · Drawings reduced</span></footer>';
+ $('#main').innerHTML=chooser+(mode==='foam'?foamLayout():mode==='map'?layout():mode==='sheets'?sheetPage(selected):partPage(selected))+
+ '<footer><span>HART Railroad &nbsp; / &nbsp; Neville Island &nbsp; · &nbsp; 5.6I track · Rev 4 cuts</span><span>Inches · Drawings reduced</span></footer>';
  $('#main').focus({preventScroll:true});window.scrollTo(0,0);
  if($('.current')){let m=$('.current'),l=$('#library');if(m.offsetTop+m.offsetHeight>l.offsetHeight)l.scrollTop=m.offsetTop-l.offsetHeight/2;}
- if($('#station'))setupOffsets(real(selected));
+ if($('#station'))(trackMode?setupTracks:setupOffsets)(real(selected));
 }
 
 // Stock coordinates are in inches. Part drawings keep the orientation on the sheet.
@@ -158,58 +205,132 @@ function ticks(){
   const l=i%12===0?1.02:i%6===0?.76:i%3===0?.5:.26;
   a+=ln(i,-l,i,0,'#486263',.095);
   if(i<=48)a+=ln(-l,i,0,i,'#486263',.095);
-  if(i%12===0){a+=text(i,-2.52,i+'',1.64,400,'#42595b');if(i<=48)a+=text(-1.7,i,i+'',1.64,400,'#42595b','end')}
+  if(i%12===0){
+   a+=text(i,-2.52,i+'',1.64,400,'#42595b','middle','data-right="'+i+'"');
+   if(i<=48)a+=text(-1.7,i,i+'',1.64,400,'#42595b','end','data-down="'+i+'"');
+  }
  }
  return a;
 }
 const green='#00684f',red='#b4442c',ink='#284846',dgray='#446365';
-const pos={N1:[48,11.4],N2:[27,35],W2:[50,8.5],W3:[64,35.8],W1:[12,20],B1:[73,21],B2:[13,32.5],B3:[81,9.5],H1:[31,24],L2:[84,9.25],S4:[39,15.5],L3:[42,41.2],S2:[46,30],H2:[27,28.6],L5N:[86,7.8],Cap:[70.5,38.4],L9:[38,3.25],L5S:[86,41.65],L1:[39.5,3.25],S1:[33,12.8],L4:[19,22.9]};
+const pos={FW1:[48,12],FN1:[48,35.8],FF:[2.2,26],FW3:[12,24],FN2:[52,11],FW2:[50,36],N1:[48,11.4],N2:[27,35],W2:[50,8.5],W3:[64,35.8],W1:[12,20],B1:[73,21],B2:[13,32.5],B3:[81,9.5],H1:[31,24],L2:[84,9.25],S4:[39,15.5],L3:[42,41.2],S2:[46,30],H2:[27,28.6],L5N:[86,7.8],Cap:[70.5,38.4],L9:[38,3.25],L5S:[86,41.65],L1:[39.5,3.25],S1:[33,12.8],L4:[19,22.9]};
 function linkShape(n,content,active=true){
  return active?`<a class="region" href="${route(n)}" aria-label="${title(n)} · ${esc(notes[n].name)}"><title>${title(n)} · ${esc(notes[n].name)}</title>${content}</a>`:content
 }
+const trackLabels={
+ N1:[40,17],N2:[24,30],W2:[41,6],W1:[17,19],L1:[15,1.9],S1:[8,12],
+ L4:[12,21.7],L9:[52,2.0],L3:[27,39],FN1:[39,42],FW1:[36,19],FN2:[50,6]
+};
 function shape(n,onSheet,unit=1){
  const p=part(n),[bg,outline,tint]=color(n),[x,y]=pos[n];
  let art=poly(p.edges,bg,outline,.205*unit,n==='B1'?'stroke-dasharray=".6 .5"':'');
  if(n==='B2')art+=ln(58.375,34,58.375,47,'#714211',.15*unit,'.5 .4');
- if(n==='L5S')art+=poly(data.t2,'#fae2ac','#986226',.11*unit);
- if(onSheet){
-  const small=['L4','S1','L9','L1','Cap','L3'].includes(n),code=n==='L5S'?'L5S':n;
+ if(n==='L5S')art+=poly(data.t2,'#fae2ac','#986226',.11*unit,trackMode?'class="tongue-lines"':'');
+ if(onSheet&&trackMode){
+  const code=n==='L5S'?'L5S':title(n);
+  const [tx,ty]=trackLabels[n]||[x,y];
+  art+=text(tx,ty,code,n==='FF'?1.8:2.36,700,tint,'middle','class="contrast"');
+ }else if(onSheet){
+  const small=['L4','S1','L9','L1','Cap','L3','FF'].includes(n),code=n==='L5S'?'L5S':title(n);
   const sub= n==='B1'?'Installed · approx.':n==='B2'?'Back up':n==='B3'?'Face up':dimText(n);
   art+=text(x,y-(small?0:1.18),code,small?2.65:3.65,700,tint);
   if(!small)art+=text(x,y+1.91,sub,1.88,400,tint);
  }
  return linkShape(n,art,onSheet)
 }
-function guide(n,board,U){
- let p=part(n);
- if(!p.arc)return '';
- let [m,a,b,r]=p.arc,[x,y]=m,label='R'+r+'″',t='',k='#136856';
- for(const v of [a,b])t+=ln(...m,...v,k,.18*U,'.75 .48')+dot(...v,.32*U,green,'white',.1*U);
- const d=U*.92;
- t+=ln(x-d,y,x+d,y,k,.19*U)+ln(x,y-d,x,y+d,k,.19*U)+dot(x,y,.39*U,'#fff',k,.18*U);
- const locations={B2:[24,6.4],B3:[72,39.5],W1:[29,13],W3:[24.5,44],L2:[78.5,32.1]};
- let [xx,yy]=locations[n];
- if(!board){
-  if(n==='W1'){xx=29;yy=12.3}
-  if(n==='L2'){xx=71;yy=33}
- }
- t+=text(xx,yy,label,2.08*U,700,k,'middle','class="contrast"');
- if(board&&n==='L2')t+=text(x-1.5,y+2,'Pivot',1.72,700,k,'end');
- if(!board&&['B2','B3','L2'].includes(n)){
-  let str=n==='L2'?'Pin on E': 'Pivot';
-  let x1=x+(n==='B3'?-1.6:1.6)*U,y1=y+(n==='B3'?-1.5:1.95)*U;
-  t+=text(x1,y1,str,1.85*U,700,k,n==='B3'?'end':'start','class="contrast"')
- }
- return '<g pointer-events="none">'+t+'</g>'
+// Every mark is stored in sheet coordinates, including pins beyond the board.
+// A part uses the same drawing and shifts only the tape readings to its own origin.
+let curveIndex=0;
+function curvesFor(id){
+ if(trackMode)return [];
+ if(id==='Lift')return data.pivots.B2.slice(1).map(mark=>({...mark,n:'B2'}));
+ const set=letter.includes(id)?inSheet(id):[real(id)];
+ if(id==='E'||id==='B')set.reverse();
+ return set.flatMap(n=>{
+  if(n==='FF'&&set.includes('FN1'))return [];
+  return (data.pivots[n]||[]).map(mark=>({...mark,n}))
+ });
 }
+function curveArt(mark,u,box){
+ const {pin:[x,y],start:a,end:b,radius:r,second,kind}=mark;
+ const k='#075776',size=.19*u,d=1.35*u;
+ const pin=([x,y])=>dot(x,y,d*.68,'white',k,size)+ln(x-d,y,x+d,y,k,size)+ln(x,y-d,x,y+d,k,size);
+ const ray=(p,q)=>ln(...p,...q,k,.18*u,.7*u+' '+.46*u);
+ const first=mark.pin;
+ let art=pin(first);
+ if(second){
+  // Show the pencil at the start of the ellipse, with one string end on each pin.
+  art+=pin(second)+ray(first,a)+ray(second,a);
+ }else{
+  art+=ray(first,a)+ray(first,b);
+  const sweep=(a[0]-x)*(b[1]-y)-(a[1]-y)*(b[0]-x)>0?1:0;
+  art+='<path d="M'+a+' A'+r+' '+r+' 0 0 '+sweep+' '+b+'" fill="none" stroke="'+k+'" stroke-width="'+(.42*u)+'" opacity=".85"/>';
+ }
+ for(const pt of [a,b])art+=dot(...pt,.46*u,k,'white',.14*u);
+ const side=x>box[0]+box[2]/2?-1:1;
+ const dy=mark.n==='S2'&&y>44?-3*u:mark.n==='S4'&&y<1?3.8*u:
+  mark.n==='H1'||mark.n==='H2'||mark.n==='L5N'||mark.n==='L5S'?-2.3*u:0;
+ const label=second?'Cord '+inch(r):(kind==='guide'?'≈ R':'R')+inch(r);
+ art+=text(x+side*1.85*u,y+dy,label,2.04*u,700,k,side<0?'end':'start','class="contrast"');
+ return '<g pointer-events="none" class="trammel-mark">'+art+'</g>'
+}
+function pinBounds(box,mark,u){
+ const [left,top,w,h]=box,margin=4.2*u;
+ const pins=mark.second?[mark.pin,mark.second]:[mark.pin];
+ let x=left,y=top,r=x+w,b=y+h;
+ for(const [px,py] of pins){
+  x=Math.min(x,px-margin); y=Math.min(y,py-margin);
+  r=Math.max(r,px+margin); b=Math.max(b,py+margin);
+ }
+ return [x,y,r-x,b-y];
+}
+function markValues(id,mark){
+ const board=letter.includes(id),p=board?{x:0,y:0,w:96,h:48}:part(id);
+ const from=board?'Sheet '+id:title(real(id));
+ const coordinate=(v,axis)=>inch(Math.abs(v))+' '+(axis?(v<0?'above':'down'):(v<0?'left':'right'));
+ const location=([x,y])=>coordinate(x-p.x,0)+' · '+coordinate(y-p.y,1);
+ const off=([x,y])=>x<p.x||x>p.x+p.w||y<p.y||y>p.y+p.h;
+ const {second,pin,radius,start,end,note,kind}=mark;
+ const setup=second?'Cord via pencil':kind==='guide'?'Approx. radius':'Radius';
+ const fields=[[setup,inch(radius)],[second?'Pin 1':'Pivot',location(pin)]];
+ if(second)fields.push(['Pin 2',location(second)]);
+ fields.push(['Start',location(start)],['Finish',location(end)]);
+ const tip=(off(pin)||second&&off(second))&&!(mark.n==='L2'||mark.name==='Left shoulder'||mark.name==='Cut A · S4 end')?
+  ' Use the uncut sheet or a flush extension for the pin.':'';
+ const fit=kind==='guide'?' Check the sweep against the pattern.':'';
+ return '<dl class="curve-values">'+fields.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+value+'</dd></div>').join('')+
+  '</dl><p>From the top left of <b>'+from+'</b> as drawn.'+tip+(note?' '+note:'')+fit+'</p>'
+}
+function curvePanel(id){
+ const rows=curvesFor(id);
+ if(!rows.length)return '';
+ return '<section class="curves"><div class="curve-top"><label for="curve-select">'+icon('pin',18)+' Radii &amp; pivots</label>'+
+  '<select id="curve-select">'+rows.map(({name,n},i)=>'<option value="'+i+'">'+(i+1)+' / '+rows.length+' · '+(n==='L5S'?'L5S':title(n))+' · '+name+'</option>').join('')+
+  '<option value="-1">Hide pivot marks</option></select>'+oneFile('Pivots','All pivots PDF')+'</div>'+
+  '<div id="curve-readings" aria-live="polite">'+markValues(id,rows[0])+'</div></section>'
+}
+document.addEventListener('change',event=>{
+ if(event.target.id!=='curve-select')return;
+ curveIndex=+event.target.value;
+ const mark=curvesFor(selected)[curveIndex];
+ clearpoint();
+ $('#space').innerHTML=renderSVG(selected);
+ $('#curve-readings').innerHTML=mark?markValues(selected,mark):'';
+ zoomTo(1);
+});
 const cutTags={J:[33,21.6],K:[24,13.45],B:[80,24.8],C3:[85,42.65],A:[50,15],DN:[75.8,8.1],C:[12,25.1],Lift:[43.8,34.35],T2:[76,24.3]};
+function sawPath(q,stop,u,reference=false){
+ const dash=reference?`stroke-dasharray="${.66*u} ${.45*u}"`:'';
+ let line=`<polyline points="${pts(q)}" fill="none" stroke="${red}" stroke-width="${.32*u}" stroke-linecap="round" stroke-linejoin="round" ${dash}/>`;
+ if(stop)line+=dot(...q.at(-1),.51*u,red,'#fff',.14*u);
+ if(stop===2)line+=dot(...q[0],.51*u,red,'#fff',.14*u);
+ return line
+}
 function saws(n,board,U=1){
  let t='',p=part(n);
  for(const c of p.cuts){
   const q=c.points,l=c.label;
-  let line=`<polyline points="${pts(q)}" fill="none" stroke="${red}" stroke-width="${.32*U}" stroke-linecap="round" stroke-linejoin="round"/>`;
-  if(c.stop)line+=dot(...q.at(-1),.51*U,red,'#fff',.14*U);
-  if(c.stop===2)line+=dot(...q[0],.51*U,red,'#fff',.14*U);
+  let line=sawPath(q,c.stop,U);
   const [x,y]=cutTags[l];
   line+=text(x,y,l==='Lift'?'B2 lift':l,(l==='C'?1.72:1.92)*U,700,red,'middle','class="contrast"');
   if(l==='T2')line+=ln(x+2*U,y,83.5,25.6,red,.12*U)
@@ -255,6 +376,8 @@ function details(n,u){
  if(n==='S4')z+=at(61.61,33.18,'61.61″',true);
  if(n==='L5N')z+=at(66.125,10.381,'10.381″')+at(87.428,41.875,'21.303″',true);
  if(n==='L5S')z+=span(87.45265,89.95344,10.7,'2½″')+label(55,37.5,'B2 lift joint')+ln(61.8,37.5,64.95,37.5,ink,.11)+label(83,42,'L5S · +4¼″');
+
+ if(n==='FN2')z+=point(51.265,23.375)+label(43,20,'27.265″ to bend');
  if(n==='Cap')z+=label(71.5,41.5,'Keep solid');
  return z
 }
@@ -272,9 +395,21 @@ function renderSVG(id){
  }
  b+=set.map(id=>shape(id,board,u)).join('');
  if(board||single)b+=board?mesh(0,0,96,48):mesh(p.x,p.y,p.w,p.h,12,6);
- b+=set.map(id=>guide(id,board,u)+saws(id,board,u)).join('');
- if(single)b+=details(n,u);
- for(const k of set){
+ if(trackMode){
+  b+=trackArt(set,u);
+  if(board||single)b+=`<g id="ruler-origin" pointer-events="none">${dot(0,0,.44*u,green,'white',.12*u)}</g>`;
+ }else{
+  b+=set.map(id=>saws(id,board,u)).join('');
+  if(single)b+=details(n,u);
+  const curve=curvesFor(id)[curveIndex];
+  if(curve){
+   const reach=pinBounds(V,curve,u);
+   const scale=Math.max(u,reach[2]/104,reach[3]/72);
+   V=pinBounds(V,curve,scale);
+   b+=curveArt(curve,scale,V);
+  }
+ }
+ if(!trackMode)for(const k of set){
   const feature=extra(k);
   if(!feature||id===feature)continue;
   const [x,y,w,h]=({T2:[72,21,9,7],Lift:[39,32.3,10,4],T1:[41,15.3,7,3],L7:[58.5,19.477,4.5,13]})[feature];
@@ -283,13 +418,25 @@ function renderSVG(id){
   if(k==='B2')hit+=poly(parts[k].cuts[0].points,'transparent','none',0);
   b+=linkShape(feature,hit)
  }
- if(board)b+=dot(0,0,.39,ink,'white',.12);
- return `<svg id="drawing" viewBox="${V.join(' ')}" data-unit="${u}" aria-label="${board?'Sheet '+id+' cut layout. Select an outline to see dimensions.':esc(notes[id].name)+' in sheet orientation'}">${b}<g id="locator" pointer-events="none"></g></svg>`;
+ if(board&&!trackMode)b+=dot(0,0,.39,ink,'white',.12);
+ return `<svg id="drawing" viewBox="${V.join(' ')}" data-unit="${u}" aria-label="${trackMode?'Track centers · '+title(id):board?'Sheet '+id+' cut layout. Select an outline to see dimensions.':esc(notes[id].name)+' in sheet orientation'}">${b}<g id="locator" pointer-events="none"></g></svg>`;
+}
+function rulerControl(){
+ return `<div class="ruler-control">
+  <label for="ruler">Slide <span id="ruler-axis"></span></label>
+  <input type="range" id="ruler" min="0" step="any" aria-label="Track measurement line">
+  <span id="ruler-value"></span>
+ </div><div class="ruler-options">
+  <button type="button" id="swap-axis" title="Switch between a vertical and horizontal line">Swap axis</button>
+  <button type="button" id="flip-ruler" aria-pressed="false" title="Count the slider distance from the other end">Invert ruler</button>
+  <button type="button" id="flip-offsets" aria-pressed="false" title="Measure track crossings from the opposite edge">Invert offsets</button>
+  <span id="from-corner"></span>
+ </div>`
 }
 function view(id){
- const s=letter.includes(id),n=real(id),items=s?inSheet(id):[n],has=items.some(k=>part(k).cuts.length),arc=items.some(k=>part(k).arc),dots=items.some(k=>part(k).cuts.some(c=>c.stop));
- return `<div class="visual ${s?'board':'single'}"><div id="pan"><div id="space">${renderSVG(id)}</div></div><div class="bar"><div class="legend"><span><i></i>${n==='B1'?'Reference':'Part edge'}</span>${arc?'<span><i class="dash"></i>Radius guide</span>':''}${has?'<span><i class="saw '+(dots?'stop':'')+'"></i>'+(dots?'Cut to dot':'Through cut')+'</span>':''}</div>
- <div class="vtools">${n!=='B1'?btn('read','<span>Measure</span>','ruler','measure','aria-label="Measure on drawing" aria-pressed="false"'):''}${icbtn('minus','Zoom out','minus','disabled')}<button data-do="reset" id="pct" aria-label="Reset zoom">100%</button>${icbtn('plus','Zoom in','plus')}${icbtn('wide','Expand drawing','expand')}</div></div><div id="readout" hidden></div></div>`
+ const s=letter.includes(id),n=real(id),items=s?inSheet(id):[n],has=items.some(k=>part(k).cuts.length),arc=!!curvesFor(id)[curveIndex],dots=items.some(k=>part(k).cuts.some(c=>c.stop));
+ return `<div class="visual ${s?'board':'single'}"><div id="pan"><div id="space">${renderSVG(id)}</div></div>${trackMode&&items.some(k=>paths[k]?.length)?rulerControl():''}<div class="bar"><div class="legend">${trackMode?trackLegend(items):`<span><i></i>${n==='B1'?'Reference':'Part edge'}</span>${arc?'<span><i class="dash"></i>Radius guide</span>':''}${has?'<span><i class="saw '+(dots?'stop':'')+'"></i>'+(dots?'Cut to dot':'Through cut')+'</span>':''}`}</div>
+ <div class="vtools">${!trackMode&&n!=='B1'?btn('read','<span>Measure</span>','ruler','measure','aria-label="Measure on drawing" aria-pressed="false"'):''}${icbtn('minus','Zoom out','minus','disabled')}<button data-do="reset" id="pct" aria-label="Reset zoom">100%</button>${icbtn('plus','Zoom in','plus')}${icbtn('wide','Expand drawing','expand')}</div></div><div id="readout" role="status" hidden></div>${curvePanel(id)}</div>`
 }
 
 // Intersect the perimeter and the saw lines at each requested station.
@@ -307,9 +454,12 @@ function intersections(points,where){
 }
 function offsetPanel(n){
  return `<section class="card offsets"><div class="rowtitle"><h2>${icon('ruler',21)} Edge offsets</h2><button class="textlink" data-do="csv">${icon('download',16)} CSV</button></div>
- <p>Measure from the top left of ${title(n)} in the drawing. Pick a distance to locate the edges and cuts. The CSV uses decimal inches. Use the full-size pattern between marks.</p>
- <div class="controls"><label>Measure<select id="axis"><option value="0">Right, then down</option><option value="1">Down, then right</option></select></label><label>Spacing<select id="step">${[1,2,3,4,6,12].map(k=>'<option value="'+k+'" '+(k===4?'selected':'')+'>'+k+'″</option>').join('')}</select></label><label>Readout<select id="units"><option value="in">Decimal</option><option value="frac">Nearest 1/16″</option></select></label><label>Distance (in)<input type="number" id="station" min="0" step="any" inputmode="decimal"></label>${btn('locate','Show mark','target','secondary')}</div>
- <div id="previewmark" aria-live="polite"></div><details id="tablemore"><summary>All offsets</summary><div class="tablebox" id="offsettable"></div></details></section>`
+ <p>Measure from the top left of ${title(n)} in the drawing. Pick a distance to locate the edges and cuts. The CSV uses decimal inches. ${isFoam(n)?'Fit the foam against the deck before gluing.':'Use the full-size pattern between marks.'}</p>
+ ${offsetControls()}</section>`
+}
+function offsetControls(){
+ return `<div class="controls"><label>Measure<select id="axis"><option value="0">Right, then down</option><option value="1">Down, then right</option></select></label><label>Spacing<select id="step">${[1,2,3,4,6,12].map(k=>'<option value="'+k+'" '+(k===4?'selected':'')+'>'+k+'″</option>').join('')}</select></label><label>Readout<select id="units"><option value="in">Decimal</option><option value="frac">Nearest 1/16″</option></select></label><label>Distance (in)<input type="number" id="station" min="0" step="any" inputmode="decimal"></label>${btn('locate','Show mark','target','secondary')}</div>
+ <div id="previewmark" aria-live="polite"></div><details id="tablemore"><summary>All offsets</summary><div class="tablebox" id="offsettable"></div></details>`
 }
 let report;
 function setupOffsets(n){
@@ -355,9 +505,407 @@ function showMark(go){
  const rd=$('#readout');rd.hidden=false;rd.innerHTML=dest.innerHTML+icbtn('clearpoint','Clear mark','x');$('.measure').setAttribute('aria-pressed','false');
  $('.visual').scrollIntoView({block:'center'});
 }
+// All drawings and marks start in stock space. Use room space only to
+// assemble the overviews and to register a plywood turnout on its foam.
+function installed(n,[x,y]){
+ const p=parts[n],[a,b]=p.installed,u=x-p.x,v=y-p.y;
+ const [r,d]=p.turn.startsWith('Turn left')?[v,p.w-u]:
+  p.turn.startsWith('Turn right')?[p.h-v,u]:n==='B2'?[58.375-u,v]:[u,v];
+ return [a+r,b+d]
+}
+// Map room coordinates back to the orientation of a foam blank.
+function foamLocal(p,x,y){
+ const u=x-p.installed[0],v=y-p.installed[1];
+ return p.turn.startsWith('Turn right')?[v,p.h-u]:[u,v]
+}
+const toes={...tracks.toes};
+for(const wood of ['N1','N2','W1','W2','W3']){
+ for(const t of toes[wood]||[]){
+  const [x,y]=installed(wood,[t.x,t.y]);
+  for(const id of foamIds){
+   const p=parts[id],[dx,dy]=foamLocal(p,x,y);
+   if(dx<0||dy<0||dx>p.w||dy>p.h)continue;
+   (toes[id]??=[]).push({name:t.name,x:dx+p.x,y:dy+p.y});
+   break
+  }
+ }
+}
+
+// Reference layer only. Keep saw lines out of centerline snapping and offsets.
+const tongues=Object.fromEntries(Object.entries(data.parts).map(([id,p])=>[id,[...p.cuts]]));
+// N2 and L7 have three exposed edges. Never draw a cut across the attached side.
+for(const id of ['N2','H2']){
+ const {edges,x,w}=parts[id];
+ for(let i=1;i<edges.length;i++){
+  const a=edges[i-1],b=edges[i];
+  if(Math.max(a[0],b[0])===x+w)tongues[id].push({points:[a,b],stop:0})
+ }
+}
+// Split both T1 saw paths at the foam seam. The stop dots lie on FW1.
+const seam=parts.FW2.installed[1];
+for(const cut of parts.W2.cuts){
+ const path=cut.points.map(pt=>installed('W2',pt));
+ const i=path.findIndex(pt=>pt[1]<=seam);
+ const [ax,ay]=path[i-1],[bx,by]=path[i];
+ const joint=[ax+(bx-ax)*(seam-ay)/(by-ay),seam];
+ for(const [id,segment] of [['FW2',[...path.slice(0,i),joint]],['FW1',[joint,...path.slice(i)]]]){
+  const p=parts[id];
+  const points=segment.map(pt=>{
+   const [x,y]=foamLocal(p,...pt);
+   return [p.x+x,p.y+y]
+  });
+  (tongues[id]??=[]).push({points,stop:id==='FW1'?cut.stop:0});
+ }
+}
+function tongueArt(set,u,transform){
+ let art='';
+ for(const id of set)for(const {points,stop} of tongues[id]||[]){
+  art+=sawPath(points.map(point=>transform(id,point)),stop,u*.86,isFoam(id))
+ }
+ return art?`<g class="tongue-lines" pointer-events="none">${art}</g>`:''
+}
+
+const linesOf=set=>set.flatMap(n=>(paths[n]||[]).map(line=>({...line,n})));
+const toesOf=set=>set.flatMap(n=>(toes[n]||[]).map(t=>({...t,n}))).sort((a,b)=>a.name.localeCompare(b.name));
+const category=line=>line.type==='covered'?'Covered':line.grade?'T1 climb':'Track';
+const inks={'Track':'#075ea1','T1 climb':'#a94b05','Covered':'#79418c'};
+function trackLegend(set){
+ const kinds=new Set(linesOf(set).map(category));
+ const legend=Object.keys(inks).filter(key=>kinds.has(key)).map(key=>
+  `<span><i style="border-color:${inks[key]};border-top-style:${key==='Covered'?'dashed':'solid'}"></i>${key==='Track'?'Centerline':key}</span>`);
+ if(toesOf(set).length)legend.push('<span><i class="toe-dot"></i>Turnout</span>');
+ return legend.join('')
+}
+function trackArt(set,u,transform=(_,p)=>p){
+ const lines=linesOf(set).sort((a,b)=>Number(b.type==='covered')-Number(a.type==='covered'));
+ let art='',halo='';
+ for(const line of lines){
+  const points=pts(line.points.map(p=>transform(line.n,p)));
+  const dash=line.type==='covered'?`stroke-dasharray="${.78*u} ${.54*u}"`:'';
+  halo+=`<polyline points="${points}" stroke="white" stroke-width="${.58*u}" ${dash}/>`;
+  art+=`<polyline points="${points}" stroke="${inks[category(line)]}" stroke-width="${.31*u}" ${dash}/>`;
+ }
+ for(const t of toesOf(set))art+=dot(...transform(t.n,[t.x,t.y]),.49*u,'#132f39','#fff',.18*u);
+ return tongueArt(set,u,transform)+`<g pointer-events="none" fill="none" stroke-linecap="round" stroke-linejoin="round">${halo+art}</g>`
+}
+function foamLayout(){
+ const coords={FN1:[53,17],FN2:[121,5.4],FW1:[5.5,66],FW2:[17,155],FW3:[16,194],FF:[36,32]};
+ const shapes=foamIds.map(n=>{
+  const [x,y]=coords[n],points=parts[n].edges.map(pt=>installed(n,pt));
+  return linkShape(n,poly(points,color(n)[0],color(n)[1],.45)+(n==='FF'?ln(26,25,33,30):'')+
+   text(x,y,title(n),5.3,700,color(n)[2],'middle','class="contrast"'));
+ }).join('');
+ const boardLinks=foamBoards.map((s,i)=>`<h2><a href="${route(s)}">Board ${i+1}</a></h2>${inSheet(s).map(partRow).join('')}`).join('');
+ return head('1″ XPS foam <i></i> North up','Installed foam',null)+
+  `<div class="mapgrid"><div class="card mapcard">
+    <svg viewBox="-3 -4 162 228" aria-label="North and west foam pieces">${shapes}${trackMode?trackArt(foamIds,1.55,installed):''}</svg>
+    <div class="legend">${trackMode?trackLegend(foamIds):''}</div></div>
+    <div class="card foam-index">${boardLinks}</div></div>
+    <p class="note">Select a piece for measurements in cutting position. Leave ⅛″ along the walls. Stop W3 at the peninsula edge, leaving the closet strip bare.</p>`
+}
+
+const stock=id=>letter.includes(id)?{x:0,y:0,w:96,h:48}:part(id);
+const origin=id=>letter.includes(id)?'sheet '+id:(isFoam(id)?'foam ':'')+title(real(id))+' blank';
+function trackPage(id){
+ const board=letter.includes(id),n=real(id),s=board?id:sheetOf(id);
+ const set=board?inSheet(s):[n],lines=linesOf(set),switches=toesOf(set);
+ const caption=board?`<b>Sheet ${s}</b>`:`<a href="${route(s)}">Sheet ${s}</a>`;
+ const heading=board?names[s]:`<span class="partid">${title(id)}</span> ${notes[id].name}`;
+ const links=board?set.flatMap(k=>extra(k)?[k,extra(k)]:[k]):[s,...inSheet(s).filter(k=>k!==n)];
+ const jump=links.map(k=>`<a class="textlink" href="${route(k)}">${k===s?'View sheet '+s:chip(k)+' '+notes[k].name}</a>`).join('');
+ const header=head(`${caption}<i></i>${mat(s)}<i></i>Track centers`,heading,null);
+ if(!lines.length){
+  const msg=n==='B1'?'B1 is already installed. The outline is approximate. Mark the track on site from the adjoining rails.':'The corner offcut carries no track.';
+  return header+`<div class="card">${view(id)}<div class="note">${msg}</div></div><div class="links">${jump}</div>`
+ }
+ const instructions=[
+  `Use the marked corner of ${origin(id)}. Drag the red line or its number to see every crossing. Tap a track for a single point.`,
+  parent[id]?`${title(id)} is shown on the whole ${title(n)} blank.`:'',
+  set.includes('B2')?'Mark B2 on the back before flipping it left to right.':'',
+  set.includes('B1')?'B1 is an approximate outline only.':'',
+  lines.some(p=>p.grade)?'Orange shows where T1 rises above the flat foam. Check the lift before trimming.':'',
+  lines.some(p=>p.type==='covered')?'Dashed lines show hidden track for reference.':'',
+  !board&&parts[n].turn.startsWith('Turn')?parts[n].turn+' after marking.':''
+ ].filter(Boolean).join(' ');
+ const buttons=switches.map((t,i)=>`<button data-toe="${i}">${t.name}</button>`).join('');
+ const toeBox=buttons?`<div class="switches"><b>Turnouts</b>${buttons}<small>Marks the center at the single end. Check the actual switch before drilling.</small></div>`:'';
+ return header+`<div class="card center-view">${view(id)}${toeBox}<div class="note">${icon('info',19)}<span>${instructions}</span></div></div>
+ <section class="card offsets track-offsets"><div class="rowtitle"><h2>${icon('ruler',21)} Track offsets</h2><button class="textlink" data-do="csv">${icon('download',16)} CSV</button></div>
+ ${offsetControls()}<p>Invert ruler changes where the slider starts. Invert offsets measures the crossings from the opposite edge. The CSV uses the selected directions in decimal inches. Check the marks against the track before fastening it.</p></section>
+ <div class="links">${jump}</div>`
+}
+
+// Intersect paths independently, including both legs of a turnout. Collapse
+// duplicate hits at shared ends within one piece and one type of track.
+// Reflection works in either direction. Store measurements from the chosen
+// edges and convert them back to physical coordinates only for drawing.
+const reflect=(value,length,flip)=>flip?length-value:value;
+function trackGroups(set,p,axis,flips){
+ const groups=new Map();
+ for(const line of linesOf(set)){
+  const kind=category(line),name=title(line.n)+(kind==='Track'?'':' · '+kind);
+  if(!groups.has(name))groups.set(name,{name,kind,sections:[]});
+  const pts=line.points.map(([x,y])=>{
+   const right=reflect(x-p.x,p.w,flips[0]),down=reflect(y-p.y,p.h,flips[1]);
+   return axis?[down,right]:[right,down]
+  });
+  groups.get(name).sections.push(pts);
+ }
+ return [...groups.values()];
+}
+function crossings(group,x){
+ return group.sections.flatMap(points=>intersections(points,x)).sort((a,b)=>a-b)
+  .filter((y,i,r)=>!i||y-r[i-1]>.0005)
+}
+function readingOf(t){
+ if($('#units').value!=='frac')return fmt3(t)+'″';
+ const v=Math.round(t*16),a=Math.floor(v/16),b=v%16;
+ return b%2?(a?a+' ':'')+b+'/16″':inch(v/16)
+}
+function setupTracks(id){
+ const set=letter.includes(id)?inSheet(id):[id],p=stock(id),axisInput=$('#axis'),inp=$('#station');
+ const ruler=$('#ruler'),flips=[false,false];
+ ruler.oninput=()=>slideTo(ruler.valueAsNumber,true);
+ ruler.onkeydown=e=>{
+  const right=report.reverse?-1/16:1/16;
+  const steps={ArrowLeft:-right,ArrowDown:-1/16,ArrowRight:right,ArrowUp:1/16,PageUp:1,PageDown:-1};
+  if(!Object.hasOwn(steps,e.key))return;
+  e.preventDefault();
+  slideTo(ruler.valueAsNumber+steps[e.key],true);
+ };
+ axisInput.value=p.h>p.w?'1':'0';
+ function calc(reset){
+  const axis=+axisInput.value,len=axis?p.h:p.w,groups=trackGroups(set,p,axis,flips);
+  const reverse=flips[axis],opposite=flips[1-axis];
+  const directions=[flips[0]?'Left':'Right',flips[1]?'Up':'Down'];
+  const along=directions[axis],across=directions[1-axis];
+  const corner=(flips[1]?'bottom':'top')+(flips[0]?' right':' left');
+  const zero=[p.x+(flips[0]?p.w:0),p.y+(flips[1]?p.h:0)];
+  $('#ruler-origin').setAttribute('transform',`translate(${zero.join(' ')})`);
+  $('#from-corner').textContent='From '+corner;
+  $('#flip-ruler').setAttribute('aria-pressed',String(reverse));
+  $('#flip-offsets').setAttribute('aria-pressed',String(opposite));
+  ruler.dir=reverse?'rtl':'ltr';
+  axisInput.innerHTML=directions.map((dir,i)=>`<option value="${i}">${dir}, then ${directions[1-i].toLowerCase()}</option>`).join('');
+  axisInput.value=String(axis);
+  for(const tick of $$('#drawing [data-right],#drawing [data-down]')){
+   const horizontal=tick.dataset.right!==undefined;
+   tick.textContent=horizontal?reflect(+tick.dataset.right,p.w,flips[0]):reflect(+tick.dataset.down,p.h,flips[1]);
+  }
+  const headers=[along,...groups.map(g=>across+' · '+g.name)];
+  const row=(x,dec=false)=>[dec?fmt3(x):readingOf(x),...groups.map(g=>
+    crossings(g,x).map(dec?fmt3:readingOf).join(' / ')||'—')];
+  const marks=new Set([0,len]);
+  for(let x=+$('#step').value;x<len;x+=+$('#step').value)marks.add(x);
+  for(const g of groups)for(const points of g.sections){
+   const xs=points.map(v=>v[0]);
+   for(const x of [xs[0],xs.at(-1),Math.min(...xs),Math.max(...xs)])marks.add(Math.max(0,Math.min(len,x)));
+  }
+  const rows=[...marks].sort((a,b)=>a-b).filter((v,i,r)=>!i||v-r[i-1]>.0005)
+   .map(x=>[x,row(x)]).filter(([,r])=>r.slice(1).some(v=>v!=='—'));
+  report={n:id,axis,len,row,rows,headers,groups,p,set,along,across,reverse,opposite,corner,zero,directions};
+  inp.max=len;
+  ruler.max=len;
+  $('#ruler-axis').textContent=along.toLowerCase();
+  if(reset){
+   const preferred={T1:40,T2:35,Lift:41,L7:60};
+   const center=axis===(p.h>p.w?1:0)&&selected in preferred?preferred[selected]:Math.round(len/2);
+   inp.value=groups.some(g=>crossings(g,center).length)?center:rows[Math.floor(rows.length/2)]?.[0]??0;
+  }
+  $('#offsettable').innerHTML='<table><thead><tr>'+headers.map(s=>'<th>'+s+'</th>').join('')+'</tr></thead><tbody>'+
+    rows.map(([x,r])=>`<tr><td><button data-station="${x}">${r[0]}</button></td>${r.slice(1).map(m=>'<td>'+m+'</td>').join('')}</tr>`).join('')+'</tbody></table>';
+  $('#tablemore summary').textContent='All offsets ('+rows.length+' marks)';
+  showTrack(false);
+ }
+ function changeView(axis,flip){
+  // Pivot about the selected point or the crossing nearest the middle.
+  // Keep that point for a second swap so the ruler returns to the same mark.
+  const {point,anchor}=report;
+  if(flip!=null)flips[flip]=!flips[flip];
+  axisInput.value=String(axis);
+  if(!anchor){calc(true);return}
+  const distance=axis?anchor[1]-p.y:anchor[0]-p.x;
+  inp.value=+reflect(distance,axis?p.h:p.w,flips[axis]).toFixed(6);
+  calc(false);
+  report.anchor=anchor;
+  if(point&&flip!=null)pinTrack(point)
+ }
+ axisInput.onchange=()=>changeView(+axisInput.value);
+ $('#swap-axis').onclick=()=>changeView(1-report.axis);
+ $('#flip-ruler').onclick=()=>changeView(report.axis,report.axis);
+ $('#flip-offsets').onclick=()=>changeView(report.axis,1-report.axis);
+ $('#step').onchange=$('#units').onchange=()=>{
+  const {point,anchor}=report;
+  calc(false);report.anchor=anchor;
+  if(point)pinTrack(point)
+ };
+ inp.oninput=()=>showTrack(false);
+ inp.onkeydown=e=>{if(e.key==='Enter')showTrack(true)};
+ calc(true)
+}
+
+// Share one position between the drawing, the touch slider and the exact input.
+// Keep full precision at the two edges, including nonstandard blank sizes.
+function slideTo(value,follow=false){
+ const step=$('#units').value==='frac'?16:1000000;
+ const rounded=Math.round(value*step)/step;
+ const distance=value>=report.len?report.len:Math.max(0,Math.min(report.len,rounded));
+ const inp=$('#station');
+ if(distance!==inp.valueAsNumber||report.point){
+  inp.value=distance;
+  showTrack(false)
+ }
+ // When using the slider at high zoom, keep the line in the viewport.
+ if(follow&&zoom>1){
+  const {axis,p}=report,pan=$('#pan'),bounds=pan.getBoundingClientRect();
+  const m=$('#drawing').getScreenCTM();
+  const position=reflect(distance,report.len,report.reverse);
+  const pos=axis?m.d*(p.y+position)+m.f-bounds.top:m.a*(p.x+position)+m.e-bounds.left;
+  const size=axis?pan.clientHeight:pan.clientWidth,margin=Math.min(65,size/3);
+  const delta=pos-Math.min(size-margin,Math.max(margin,pos));
+  if(axis)pan.scrollTop+=delta;
+  else pan.scrollLeft+=delta;
+ }
+}
+function displayTrack(art,message,go){
+ // Hide ruler numbers behind the current mark, including partially covered digits.
+ const {point,axis}=report,distance=$('#station').valueAsNumber;
+ const ruler=$('#ruler');
+ if(art)ruler.value=distance;
+ const label=art?readingOf(distance):'—';
+ $('#ruler-value').textContent=label;
+ ruler.setAttribute('aria-valuetext',report.along+' '+label);
+ const position=reflect(distance,report.len,report.reverse);
+ const x=point?point.x:axis?NaN:position,y=point?point.y:axis?position:NaN;
+ for(const tick of $$('#drawing [data-right],#drawing [data-down]')){
+  const delta=tick.dataset.right===undefined?tick.dataset.down-y:tick.dataset.right-x;
+  tick.style.visibility=art&&Math.abs(delta)<6.5?'hidden':'visible';
+ }
+ $('#locator').innerHTML=art;
+ $('#readout').hidden=false;
+ $('#readout').innerHTML=message;
+ $('#previewmark').innerHTML=message;
+ if(go){zoomTo(1);$('.visual').scrollIntoView({block:'center'})}
+}
+// Keep the number next to its crossing. When several tracks are close,
+// fan the labels out and draw a short leader back to each dot.
+function measureLabels(axis,fix,hits,p,u){
+ if(!hits.length)return '';
+ const space=2.55*u;
+ const lower=(axis?p.x:p.y)+space/2,upper=lower+(axis?p.w:p.h)-space;
+ const sorted=hits.sort((a,b)=>a.at-b.at);
+ if(upper-lower<(hits.length-1)*space)return '';
+ let next=lower;
+ for(const hit of sorted){
+  hit.label=Math.max(next,hit.at);
+  next=hit.label+space
+ }
+ next=upper;
+ for(const hit of [...sorted].reverse()){
+  hit.label=Math.min(next,hit.label);
+  next=hit.label-space
+ }
+ // Keep the labels on one side through the middle of the drawing.
+ const span=axis?p.h:p.w;
+ const sign=fix-(axis?p.y:p.x)<Math.min(12*u,span/2)?1:-1;
+ const xy=(a,b)=>axis?[b,a]:[a,b];
+ return sorted.map(hit=>{
+  const value=readingOf(hit.offset);
+  const w=Math.max(5.8,value.length*1.02+.85)*u;
+  const [x,y]=xy(fix+sign*(2.2*u+w/2),hit.label);
+  const leader=ln(...xy(fix,hit.at),...xy(fix+sign*2.2*u,hit.label),hit.color,.13*u);
+  const angle=axis?`transform="rotate(-90 ${x} ${y})"`:'';
+  return leader+`<g ${angle}><rect x="${x-w/2}" y="${y-1.13*u}" rx="${.43*u}" width="${w}" height="${2.26*u}" fill="white" stroke="${hit.color}" stroke-width="${.1*u}"/>${text(x,y,value,1.55*u,700,hit.color)}</g>`
+ }).join('')
+}
+function axisMark(x,y,distance,vertical,p,u){
+ const value=readingOf(distance),w=(value.length*1.08+1)*u;
+ if(vertical)y=Math.max(p.y+w/2,Math.min(y,p.y+p.h-w/2));
+ else x=Math.max(p.x+w/2,Math.min(x,p.x+p.w-w/2));
+ const angle=vertical?`transform="rotate(-90 ${x} ${y})"`:'';
+ const grip=report.point?'':`class="ruler-hit ${vertical?'slide-y':'slide-x'}"`;
+ return `<g ${angle} ${grip}><rect x="${x-w/2}" y="${y-1.28*u}" width="${w}" height="${2.56*u}" rx="${.45*u}" fill="#8d341d"/>${text(x,y,value,1.64*u,700,'white')}</g>`
+}
+
+function showTrack(go){
+ const {axis,p,groups,along,across,len,n}=report,inp=$('#station');
+ let x=inp.valueAsNumber;
+ report.point=null;report.anchor=null;
+ // A displayed end such as 43.950 can be a hair beyond the recorded 43.949999.
+ if(x>len&&x-len<=.0005){x=len;inp.value=len}
+ if(!Number.isFinite(x)||x<0||x>len){
+  displayTrack('','Enter a distance from 0 to '+fmt3(len)+' inches.',false);
+  return
+ }
+ const position=reflect(x,len,report.reverse);
+ const u=+$('#drawing').dataset.unit,fix=(axis?p.y:p.x)+position;
+ const rule=axis?[p.x,fix,p.x+p.w,fix]:[fix,p.y,fix,p.y+p.h];
+ let art=ln(...rule,'#ad3f1d',.17*u,`${.52*u} ${.32*u}`),marks='';
+ // Extend the invisible grab area across the gaps in the dash pattern.
+ art+=`<line class="ruler-hit ${axis?'slide-y':'slide-x'}" x1="${rule[0]}" y1="${rule[1]}" x2="${rule[2]}" y2="${rule[3]}" stroke="transparent" vector-effect="non-scaling-stroke" stroke-width="24"/>`;
+ const hits=[];
+ art+=axis?axisMark(p.x-2.6*u,fix,x,true,p,u):axisMark(fix,p.y-2.5*u,x,false,p,u);
+ const start=`<span>From ${report.corner} of ${origin(n)} · ${along} <b>${readingOf(x)}</b></span>`;
+ for(const group of groups){
+  const values=crossings(group,x);
+  if(!values.length)continue;
+  for(const y of values){
+   const at=(axis?p.x:p.y)+reflect(y,axis?p.w:p.h,report.opposite);
+   hits.push({at,offset:y,color:inks[group.kind]});
+  }
+  marks+=`<span style="color:${inks[group.kind]}">${group.name} · ${across} <b>${values.map(readingOf).join(' / ')}</b></span>`
+ }
+ const middle=axis?p.x+p.w/2:p.y+p.h/2;
+ const nearest=hits.reduce((a,b)=>Math.abs(b.at-middle)<Math.abs(a.at-middle)?b:a,{at:Infinity});
+ const cross=hits.length?nearest.at:middle;
+ report.anchor=axis?[cross,fix]:[fix,cross];
+ art+=measureLabels(axis,fix,hits,p,u);
+ for(const hit of hits)art+=dot(...(axis?[hit.at,fix]:[fix,hit.at]),.53*u,hit.color,'#fff',.18*u);
+ displayTrack(art,start+(marks||'<span>No track at this mark.</span>'),go)
+}
+function pinTrack(point,go=false){
+ const {x,y,name}=point,{p,n,axis}=report;
+ const u=+$('#drawing').dataset.unit,k='#ad3f1d';
+ report.point=point;report.anchor=[x,y];
+ const {zero,directions,corner}=report,dx=Math.abs(x-zero[0]),dy=Math.abs(y-zero[1]);
+ $('#station').value=+(axis?dy:dx).toFixed(6);
+ const art=ln(x,zero[1],x,y,k,.2*u)+ln(zero[0],y,x,y,k,.2*u)+dot(x,y,.62*u,k,'white',.16*u)+
+  axisMark(x,p.y-2.5*u,dx,false,p,u)+axisMark(p.x-2.6*u,y,dy,true,p,u);
+ const message=`<span><b>${name}</b> · From ${corner} of ${origin(n)}</span><span>${directions[0]} <b>${readingOf(dx)}</b></span><span>${directions[1]} <b>${readingOf(dy)}</b></span>`;
+ displayTrack(art,message,go)
+}
+function markToe(index){
+ const t=toesOf(report.set)[index];
+ pinTrack({...t,name:title(t.n)+' · '+t.name},true)
+}
+function snapTrack(e){
+ if(!$('#station'))return false;
+ const svg=$('#drawing'),matrix=svg.getScreenCTM();
+ const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse());
+ const set=report.set;
+ let best=12/matrix.a,hit;
+ const consider=(x,y,name)=>{
+  const distance=Math.hypot(q.x-x,q.y-y);
+  if(distance<best){hit={x,y,name};best=distance}
+ };
+ for(const t of toesOf(set))consider(t.x,t.y,title(t.n)+' · '+t.name);
+ if(!hit||best*matrix.a>5){
+  for(const line of linesOf(set)){
+   const a=line.points;
+   for(let i=1;i<a.length;i++){
+    const [x,y]=a[i-1],dx=a[i][0]-x,dy=a[i][1]-y;
+    const t=Math.max(0,Math.min(1,((q.x-x)*dx+(q.y-y)*dy)/(dx*dx+dy*dy||1)));
+    consider(x+t*dx,y+t*dy,title(line.n)+' · '+category(line));
+   }
+  }
+ }
+ if(hit)pinTrack(hit);
+ return Boolean(hit)
+}
+
 function csvFile(){
  const {n,headers,rows,row}=report;let values=[headers,...rows.map(r=>row(r[0],true))].map(a=>a.map(s=>'"'+s.replace(/—/g,'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
- saveAs(new Blob([values],{type:'text/csv'}),'HART-56E-'+n+'-offsets-inches.csv')
+ saveAs(new Blob([values],{type:'text/csv'}),(trackMode?'HART-56I-track-':'HART-56E-')+n+'-offsets-inches.csv')
 }
 function cutReadout(e){
  const board=mode==='sheets',s=$('#drawing'),q=new DOMPoint(e.clientX,e.clientY).matrixTransform(s.getScreenCTM().inverse());
@@ -368,32 +916,27 @@ function cutReadout(e){
  $('#readout').innerHTML='<span>From '+(board?'sheet '+selected:title(real(selected)))+' top left</span><span>Right <b>'+x.toFixed(2)+'″</b></span><span>Down <b>'+y.toFixed(2)+'″</b></span><span>Approx.</span>';
 }
 function layoutMap(base){
- const list=ids.filter(n=>n!=='B1' && (sheetOf(n)<'E')===base);
+ const list=Object.keys(data.parts).filter(n=>n!=='B1' && (sheetOf(n)<'E')===base);
  let elems='',labs='';
  const xy={N1:[47,12],N2:[123,11],B3:[191,11],W1:[12,44],W2:[12,110],W3:[12,200],B2:[193,73],H1:[74,85],H2:[125,80],L2:[12,12],L3:[84,5.6],L4:[154,5.2],L5N:[200,12],L5S:[201,76],Cap:[107,102],L1:[3.5,72],L9:[3.5,133],S1:[5.9,184],S2:[57,170],S4:[54,199]};
  for(let n of list){
-  let p=parts[n],[a,b]=p.installed;
-  let map=([x,y])=>{
-   let u=x-p.x,v=y-p.y;
-   let [r,d]=p.turn.startsWith('Turn left')?[v,p.w-u]:p.turn.startsWith('Turn right')?[p.h-v,u]:n==='B2'?[58.375-u,v]:[u,v];
-   return [a+r,b+d]
-  };
+  const p=parts[n],map=point=>installed(n,point);
   let outline=p.edges.map(map);
   if(n==='B2')outline=outline.map(([x,y])=>[Math.max(154,x),y]);
   let body=poly(outline,color(n)[0],color(n)[1],.72);
-  if(n==='L5S')labs+=linkShape('T2',poly(data.t2.map(map),'#ffe0a2','#9a582d',.6));
-  if(n==='B2')labs+=linkShape('Lift',poly(p.cuts[0].points.map(map),'#fcdd9b',red,.46));
+  if(n==='L5S')labs+=linkShape('T2',poly(data.t2.map(map),'#ffe0a2','#9a582d',.6,trackMode?'class="tongue-lines"':''));
+  if(n==='B2')labs+=linkShape('Lift',poly(p.cuts[0].points.map(map),'#fcdd9b',trackMode?'none':red,.46,trackMode?'class="tongue-lines"':''));
   const [x,y]=xy[n],sm=['L1','L9','S1','Cap'].includes(n);
   const label=text(x,y,n,sm?6.4:7.5,700,color(n)[2],'middle',sm&&n!=='Cap'?`transform="rotate(-90 ${x} ${y})"`:'');
   elems+=linkShape(n,body+label);
  }
  if(base)labs+=linkShape('B1',ln(125,79,154,79,dgray,.6)+text(122,79,'B1 · installed',6.6,700,ink,'end'))+linkShape('Lift',ln(175,81,175,95,dgray,.6)+text(175,100,'B2 lift',6.6,700,ink));
  else labs+=linkShape('T2',ln(180,27,202,41,dgray,.6)+text(178,27,'T2',6.6,700,ink,'end'))+linkShape('L7',ln(143,49,156,74,dgray,.6)+text(142,45,'L7',6.6,700,ink));
- return `<div class="card mapcard"><h2>${base?'¾″ · Base':'½″ · Upper deck & ramps'}</h2><svg viewBox="-6 -7 224 269" aria-label="Select a part in the ${base?'base':'upper deck'}">${elems+labs}</svg></div>`
+ return `<div class="card mapcard"><h2>${base?'¾″ · Base':'½″ · Upper deck & ramps'}</h2><svg viewBox="-6 -7 224 269" aria-label="Select a part in the ${base?'base':'upper deck'}">${elems+labs}${trackMode?trackArt(list,2.15,installed):''}</svg></div>`
 }
 function layout(){return head('Neville Island <i></i> North up','Main-level layout',null)+'<div class="mapgrid">'+layoutMap(true)+layoutMap(false)+'</div><div class="links">'+oneFile('Plywood-Cuts','Complete cut plan')+oneFile('Full-Size-Cuts','All full-size sheets')+'</div>'}
 
-// Keep the 43 PDF assets out of the initial page request. Each pack is a
+// Keep the PDF assets out of the initial page request. Each pack is a
 // local script so the folder also works when opened directly from disk.
 const pending = new Map();
 
@@ -436,7 +979,7 @@ async function offlineBook() {
     if (!response.ok) throw new Error('Styles not available');
     return response.text();
   }));
-  const html = document.implementation.createHTMLDocument('HART Railroad · Plywood cut book');
+  const html = document.implementation.createHTMLDocument('HART Railroad · Cut book');
   html.documentElement.lang = 'en';
   for (const meta of $$('meta[charset],meta[name="viewport"],meta[name="robots"],meta[name="theme-color"]')) {
     html.head.append(meta.cloneNode(true));
@@ -452,7 +995,7 @@ async function offlineBook() {
   script.textContent = '(' + startCutBook.toString() + ')(' + payload + ');';
   html.body.append(script);
   saveAs(new Blob(['<!doctype html>\n', html.documentElement.outerHTML], {type:'text/html;charset=utf-8'}),
-    'HART-56E-Cut-Book.html');
+    'HART-56I-Cut-Book.html');
 }
 
 async function downloadFile(button) {
@@ -479,14 +1022,14 @@ function saveAs(blob,filename){
  const url=URL.createObjectURL(blob),el=document.createElement('a');el.href=url;el.download=filename;document.body.appendChild(el);el.click();el.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
 }
 function downloads(){
- let items=[['Plywood-Cuts','Complete cut plan','Overview and sheets A–I · 10 pages'],['Full-Size-Cuts','All full-size patterns','One drawing per sheet · 9 pages']];
- if(mode==='sheets')items.unshift(['sheet-'+selected,'Sheet '+selected,'Letter · dimensions and cutting notes'],['pattern-'+selected,'Sheet '+selected+' at full size','Pattern at 1:1']);
- if(mode==='parts'&&selected!=='B1'){
+ let items=[['Pivots','Radii and pivot points','Plywood and foam · printable marking guides'],['Plywood-Cuts','Complete cut plan','Overview and sheets A–I · 10 pages'],['Full-Size-Cuts','All full-size patterns','One drawing per sheet · 9 pages']];
+ if(mode==='sheets'&&!isFoam(selected))items.unshift(['sheet-'+selected,'Sheet '+selected,'Letter · dimensions and cutting notes'],['pattern-'+selected,'Sheet '+selected+' at full size','Pattern at 1:1']);
+ if(mode==='parts'&&!isFoam(selected)&&selected!=='B1'){
   const n=real(selected);items.unshift(['part-'+n,title(n)+' at full size','Individual blank · 1:1 pattern']);
   if(sources['detail-'+n])items.unshift(['detail-'+n,n+' dimension sheet','Detailed marking guide · letter']);
  }
  $('#files').innerHTML=`<div class="rowtitle"><h2 id="fileTitle">Downloads</h2>${icbtn('dismiss','Close','x')}</div>
- <p>Print full-size patterns at 100%. Check both scale bars before marking the wood.</p>
+ <p>The pivot guide covers plywood and foam. Use Print for the current view. Check both scale bars on full-size patterns at 100%.</p>
  ${items.map(([k,h,s])=>`<button data-pdf="${k}" class="dl">${icon('file',22)}<span>${h}<small>${s}</small></span>${icon('download')}</button>`).join('')}
  <button class="dl" data-do="offline">${icon('save',22)}<span>Offline cut book<small>All sheets, parts and PDFs · HTML</small></span>${icon('download')}</button><p>Cut status is saved in this browser. The offline copy starts with the ¾″ sheets marked cut.</p><div id="download-status" role="status" class="download-status"></div>`;
  $('#files').showModal();
@@ -510,7 +1053,7 @@ function zoomTo(k){
  $('[data-do=plus]').disabled=zoom>=5;$('[data-do=minus]').disabled=zoom===1;
 }
 function clearpoint(){reading=false;$('#locator').innerHTML='';$('#readout').hidden=true;$('.measure')?.setAttribute('aria-pressed','false');$('#pan').classList.remove('reading')}
-function showDrawer(v){document.body.classList.toggle('drawer',v);if(v)$('#search').focus()}
+function showDrawer(v){document.body.classList.toggle('drawer',v);if(v&&!matchMedia('(pointer: coarse)').matches)$('#search').focus()}
 function zoomRoom(){
  const wide=document.body.classList.toggle('wide');
  $('[data-do=wide]').innerHTML=icon(wide?'x':'expand',19);
@@ -520,33 +1063,73 @@ function zoomRoom(){
 const commands={mark:toggleDone,files:downloads,dismiss:()=>$('#files').close(),clear:()=>{q='';$('#search').value='';filter();$('#search').focus()},browse:()=>showDrawer(true),print:()=>{if(document.body.classList.contains('wide'))zoomRoom();zoomTo(1);window.print()},minus:()=>zoomTo(zoom-.5),plus:()=>zoomTo(zoom+.5),reset:()=>zoomTo(1),wide:zoomRoom,read:()=>{
  if(reading){clearpoint();return}
  reading=true;$('#locator').innerHTML='';$('.measure').setAttribute('aria-pressed','true');$('#readout').hidden=false;$('#readout').textContent='Tap the drawing for approximate distances from its top left.';$('#pan').classList.add('reading')
-},csv:csvFile,locate:()=>showMark(true),clearpoint};
+},csv:csvFile,locate:()=>trackMode?showTrack(true):showMark(true),clearpoint};
 function filter(){
  q=$('#search').value;refreshList();$('#library').scrollTop=0;
  $('.searchbar kbd').hidden=Boolean(q);$('.searchbar button').hidden=!q;
 }
 document.addEventListener('input',e=>{if(e.target.id==='search')filter()});
+document.addEventListener('change',e=>{
+ if(e.target.id!=='show-tongues')return;
+ showTongues=e.target.checked;
+ document.body.classList.toggle('hide-tongues',!showTongues);
+ try{localStorage.setItem(tongueKey,showTongues?'on':'off')}catch{}
+});
 let drag=null,moved=false;
 document.addEventListener('pointerdown',e=>{
- moved=false;let p=e.target.closest('#pan.zoomed');
- if(p&&e.button===0&&e.pointerType==='mouse'){drag={x:e.clientX,y:e.clientY,a:p.scrollLeft,b:p.scrollTop,p};e.preventDefault()}
+ if(drag||e.button!==0||e.isPrimary===false)return;
+ moved=false;
+ const start={id:e.pointerId,x:e.clientX,y:e.clientY};
+ if(e.target.closest('.ruler-hit')){
+  // The labels are replaced every frame. Capture on the stable SVG instead.
+  const svg=$('#drawing');
+  const inverse=svg.getScreenCTM().inverse();
+  drag={...start,svg,inverse,initial:$('#station').valueAsNumber,axis:report.axis};
+  svg.setPointerCapture(e.pointerId);
+  svg.classList.add(drag.axis?'slide-y':'slide-x');
+  e.preventDefault();
+  return
+ }
+ const p=e.target.closest('#pan.zoomed');
+ if(p&&e.pointerType==='mouse'){
+  drag={...start,a:p.scrollLeft,b:p.scrollTop,p};
+  e.preventDefault()
+ }
 });
-document.addEventListener('pointermove',e=>{
- if(!drag)return;
- let {x,y,a,b,p}=drag;if(Math.abs(x-e.clientX)+Math.abs(y-e.clientY)>4)moved=true;
- if(moved){p.scrollLeft=a+x-e.clientX;p.scrollTop=b+y-e.clientY}
-});
-window.addEventListener('pointerup',()=>drag=null);window.addEventListener('pointercancel',()=>drag=null);
+function dragMove(e){
+ if(!drag||drag.id!==e.pointerId)return;
+ const {x,y,svg,inverse,axis,p}=drag,dx=e.clientX-x,dy=e.clientY-y;
+ if(!moved&&Math.abs(dx)+Math.abs(dy)<3)return;
+ moved=true;
+ if(svg){
+  // A delta keeps the handle under the pointer when grabbed off center.
+  const delta=axis?inverse.b*dx+inverse.d*dy:inverse.a*dx+inverse.c*dy;
+  slideTo(drag.initial+(report.reverse?-delta:delta))
+ }else{
+  p.scrollLeft=drag.a-dx;p.scrollTop=drag.b-dy
+ }
+}
+function finishDrag(e){
+ if(!drag||(e.pointerId!=null&&drag.id!==e.pointerId))return;
+ if(e.type==='pointerup'&&drag.svg)dragMove(e);
+ drag.svg?.classList.remove('slide-x','slide-y');
+ drag=null
+}
+document.addEventListener('pointermove',dragMove);
+for(const event of ['pointerup','pointercancel','lostpointercapture','blur'])window.addEventListener(event,finishDrag);
 document.addEventListener('click',e=>{
  const t=e.target;
  if($('#files').open&&t===$('#files')){let r=t.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)t.close();return}
  if(document.body.classList.contains('drawer')&&!t.closest('#side')){showDrawer(false);e.preventDefault();return}
  if(t.closest('#pan')&&(moved||reading)){e.preventDefault();if(!moved&&reading)cutReadout(e);return}
+ if(trackMode&&t.closest('#drawing')&&snapTrack(e)){e.preventDefault();return}
+ const toe=t.closest('[data-toe]');
+ if(toe){markToe(+toe.dataset.toe);return}
  let b=t.closest('[data-do],[data-pdf],[data-station]');
  if(b){
   if(b.dataset.pdf || b.dataset.do === 'offline') downloadFile(b);
   else if(b.dataset.do)commands[b.dataset.do]();
-  else {$('#station').value=b.dataset.station;showMark(true)}
+  else {$('#station').value=b.dataset.station;commands.locate()}
   return
  }
  let a=t.closest('a[href]');
@@ -569,4 +1152,4 @@ window.addEventListener('hashchange',render);
 window.addEventListener('beforeprint',()=>{if($('#pan'))zoomTo(1)});
 render();
 
-})(cutBook);
+})({...cutBook,tracks:trackCuts,foam:foamCuts});
