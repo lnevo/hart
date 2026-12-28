@@ -463,3 +463,48 @@ button[aria-busy=true] { cursor: progress; opacity: .6; }
   .wide #ruler {height:34px}
 }
 @media print {.ruler-control {display:none}}
+
+/* Cut references never take the ruler's pointer or change the track marks. */
+.tongue-option,.tongue-option label,.tongue-key,.ruler-options {
+  display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+}
+.tongue-option label {font-weight:700;color:var(--ink);min-height:42px;cursor:pointer}
+#show-tongues {width:19px;height:19px;accent-color:var(--green);margin:0}
+.tongue-key {gap:7px;font-size:14px}
+.tongue-key::before {content:'';width:23px;border-top:3px solid #b4442c}
+.tongue-key.below::before {border-top-style:dashed}
+.hide-tongues :is(.tongue-lines,.tongue-key) {display:none}
+.ruler-options {
+  gap:8px; padding:2px 20px 10px; color:var(--sub);font-size:14px;
+}
+.ruler-options button {
+  min-height:36px; border:1px solid #bdcfca; border-radius:7px;
+  font-weight:700; color:var(--green); padding:5px 12px;
+}
+.ruler-options button:hover {background:#edf6f1}
+.ruler-options button[aria-pressed="true"] {color:white;background:var(--green);border-color:var(--green)}
+#from-corner {margin-left:auto}
+@media screen and (pointer:coarse) {
+  .ruler-options button {min-height:44px}
+}
+@media screen and (max-width:720px) {
+  .ruler-options {justify-content:center;gap:5px;padding:2px 6px 8px}
+  .ruler-options button {min-height:42px;flex:auto;padding:5px;font-size:14px}
+  #from-corner {width:100%;text-align:center}
+  .tongue-option {gap:0 10px}
+  .tongue-option label {gap:6px;font-size:14px}
+}
+@media screen and (max-width:380px) {
+  .ruler-options button {font-size:13px;padding:4px 3px}
+}
+@media screen and (max-height:500px) {
+  .wide .ruler-options {padding:0 10px 5px}
+  .wide .ruler-options button {min-height:32px}
+  .wide #from-corner {width:auto}
+}
+@media print {
+  .ruler-options,.tongue-option label {display:none}
+  .tracking .measure-bar:has(.tongue-key) {display:block;margin-bottom:5px}
+  .tracking .measure-bar :is(.measurement,.foam-tabs) {display:none}
+  .tracking .tongue-key {font-size:12px}
+}

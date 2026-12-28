@@ -15,7 +15,9 @@ const notes={...data.notes,
   FW2:{name:'West middle · foam',marks:[['Length','51½″'],['Width','23⅞″']],steps:['Turn the strip right a quarter turn. The left end in the drawing meets W1.','The south end meets W3 at the peninsula’s north girder. Check T1 before gluing.']}
 };
 const paths={...tracks.guides,...foam.guides};
-let trackMode=false;
+let trackMode=false,showTongues=true;
+const tongueKey='hart-cuts-show-tongues';
+try{showTongues=localStorage.getItem(tongueKey)!=='off'}catch{}
 const letter=[...'ABCDEFGHI',...foamBoards], ids=Object.keys(parts),parent={T1:'W2',Lift:'B2',L7:'H2',T2:'L5S'}, real=id=>parent[id]||id,part=id=>parts[real(id)],sheetOf=id=>part(id).sheet;
 const inSheet=s=>ids.filter(i=>parts[i].sheet===s), blanks=s=>inSheet(s).filter(n=>n!=='B1'),extra=id=>Object.keys(parent).find(k=>parent[k]===id);
 const names={F1:'North & west shelves',F2:'Shelf ends & west middle',A:'North wall',B:'West wall & T1',C:'B1 remnant',D:'Closet bases',E:'Yard & northwest corner',F:'South peninsula & north shelf',G:'South peninsula nose',H:'Yard & closet opening',I:'South closet & T2'};
@@ -116,13 +118,27 @@ function refreshList(){
 }
 function btn(f,label,image,extra='',attrs=''){return `<button type="button" class="btn ${extra}" data-do="${f}" ${attrs}>${image?icon(image):''}${label}</button>`}
 function icbtn(f,description,img,attr=''){return `<button type="button" class="icbtn" data-do="${f}" title="${description}" aria-label="${description}" ${attr}>${icon(img,19)}</button>`}
+function tongueControl(){
+ if(!trackMode)return '';
+ const set=selected==='layout'?Object.keys(data.parts):selected==='foam'?foamIds:
+  letter.includes(selected)?inSheet(selected):[real(selected)];
+ const cuts=set.flatMap(n=>tongues[n]||[]);
+ if(!cuts.length)return '';
+ const foamView=isFoam(selected);
+ const note=foamView?'T1 in the plywood below':cuts.some(c=>c.stop)?'Stop at the dots':'';
+ return `<div class="tongue-option">
+   <label><input type="checkbox" id="show-tongues" ${showTongues?'checked':''}>Show tongue cuts</label>
+   <span class="tongue-key ${foamView?'below':''}">${note||'Tongue cuts'}</span>
+  </div>`
+}
 function measurementBar(){
  const f=isFoam(selected),face=f?'Foam':'Wood';
  const toggle=(on,label)=>`<a href="${route(selected,on)}" ${trackMode===on?'aria-current="true"':''}>${label}</a>`;
  const tabs=f?`<div class="foam-tabs">${[['F1','Board 1'],['F2','Board 2'],['foam','Installed']].map(([id,label])=>
   `<a href="${route(id)}" ${(id===selected||foamIds.includes(selected)&&sheetOf(selected)===id)?'aria-current="page"':''}>${label}</a>`).join('')}</div>`:'';
+ const control=tongueControl();
  const hint=mode==='map'?'Choose a part to measure.':trackMode?'Drag the red line or tap a track.':mode==='sheets'?'Select a piece for its measurements.':'';
- return `<div class="measure-bar"><div class="measurement" role="group" aria-label="Measure"><b>Measure</b><div>${toggle(false,face)}${toggle(true,'Track')}</div></div>${tabs||`<span>${hint}</span>`}</div>`
+ return `<div class="measure-bar"><div class="measurement" role="group" aria-label="Measure"><b>Measure</b><div>${toggle(false,face)}${toggle(true,'Track')}</div></div>${control}${tabs||(!control?`<span>${hint}</span>`:'')}</div>`
 }
 
 function head(label,titleText,done){
@@ -159,6 +175,7 @@ function render(){
  if(!isFoam(selected)&&mode==='sheets'){focusSheet=selected;focusPart=blanks(selected)[0]}
  if(!isFoam(selected)&&mode==='parts'){focusPart=selected;focusSheet=sheetOf(selected)}
  document.body.classList.toggle('tracking',trackMode);
+ document.body.classList.toggle('hide-tongues',!showTongues);
  renderHeader();searchPanel();document.title='HART · '+(trackMode?'Track · ':'')+(mode==='foam'?'Foam layout':mode==='map'?'Layout':mode==='sheets'?'Sheet '+selected+' · '+names[selected]:title(selected)+' · '+notes[selected].name);
  const chooser=btn('browse',mode==='parts'?'Browse parts':'Browse sheets','menu','choose');
  $('#main').innerHTML=chooser+(mode==='foam'?foamLayout():mode==='map'?layout():mode==='sheets'?sheetPage(selected):partPage(selected))+
@@ -208,7 +225,7 @@ function shape(n,onSheet,unit=1){
  const p=part(n),[bg,outline,tint]=color(n),[x,y]=pos[n];
  let art=poly(p.edges,bg,outline,.205*unit,n==='B1'?'stroke-dasharray=".6 .5"':'');
  if(n==='B2')art+=ln(58.375,34,58.375,47,'#714211',.15*unit,'.5 .4');
- if(n==='L5S')art+=poly(data.t2,'#fae2ac','#986226',.11*unit);
+ if(n==='L5S')art+=poly(data.t2,'#fae2ac','#986226',.11*unit,trackMode?'class="tongue-lines"':'');
  if(onSheet&&trackMode){
   const code=n==='L5S'?'L5S':title(n);
   const [tx,ty]=trackLabels[n]||[x,y];
@@ -244,13 +261,18 @@ function guide(n,board,U){
  return '<g pointer-events="none">'+t+'</g>'
 }
 const cutTags={J:[33,21.6],K:[24,13.45],B:[80,24.8],C3:[85,42.65],A:[50,15],DN:[75.8,8.1],C:[12,25.1],Lift:[43.8,34.35],T2:[76,24.3]};
+function sawPath(q,stop,u,reference=false){
+ const dash=reference?`stroke-dasharray="${.66*u} ${.45*u}"`:'';
+ let line=`<polyline points="${pts(q)}" fill="none" stroke="${red}" stroke-width="${.32*u}" stroke-linecap="round" stroke-linejoin="round" ${dash}/>`;
+ if(stop)line+=dot(...q.at(-1),.51*u,red,'#fff',.14*u);
+ if(stop===2)line+=dot(...q[0],.51*u,red,'#fff',.14*u);
+ return line
+}
 function saws(n,board,U=1){
  let t='',p=part(n);
  for(const c of p.cuts){
   const q=c.points,l=c.label;
-  let line=`<polyline points="${pts(q)}" fill="none" stroke="${red}" stroke-width="${.32*U}" stroke-linecap="round" stroke-linejoin="round"/>`;
-  if(c.stop)line+=dot(...q.at(-1),.51*U,red,'#fff',.14*U);
-  if(c.stop===2)line+=dot(...q[0],.51*U,red,'#fff',.14*U);
+  let line=sawPath(q,c.stop,U);
   const [x,y]=cutTags[l];
   line+=text(x,y,l==='Lift'?'B2 lift':l,(l==='C'?1.72:1.92)*U,700,red,'middle','class="contrast"');
   if(l==='T2')line+=ln(x+2*U,y,83.5,25.6,red,.12*U)
@@ -317,7 +339,7 @@ function renderSVG(id){
  if(board||single)b+=board?mesh(0,0,96,48):mesh(p.x,p.y,p.w,p.h,12,6);
  if(trackMode){
   b+=trackArt(set,u);
-  if(single)b+=dot(p.x,p.y,.44*u,green,'white',.12*u);
+  if(board||single)b+=`<g id="ruler-origin" pointer-events="none">${dot(0,0,.44*u,green,'white',.12*u)}</g>`;
  }else{
   b+=set.map(id=>guide(id,board,u)+saws(id,board,u)).join('');
   if(single)b+=details(n,u);
@@ -331,7 +353,7 @@ function renderSVG(id){
   if(k==='B2')hit+=poly(parts[k].cuts[0].points,'transparent','none',0);
   b+=linkShape(feature,hit)
  }
- if(board)b+=dot(0,0,.39,ink,'white',.12);
+ if(board&&!trackMode)b+=dot(0,0,.39,ink,'white',.12);
  return `<svg id="drawing" viewBox="${V.join(' ')}" data-unit="${u}" aria-label="${trackMode?'Track centers · '+title(id):board?'Sheet '+id+' cut layout. Select an outline to see dimensions.':esc(notes[id].name)+' in sheet orientation'}">${b}<g id="locator" pointer-events="none"></g></svg>`;
 }
 function rulerControl(){
@@ -339,6 +361,11 @@ function rulerControl(){
   <label for="ruler">Slide <span id="ruler-axis"></span></label>
   <input type="range" id="ruler" min="0" step="any" aria-label="Track measurement line">
   <span id="ruler-value"></span>
+ </div><div class="ruler-options">
+  <button type="button" id="swap-axis" title="Switch between a vertical and horizontal line">Swap axis</button>
+  <button type="button" id="flip-ruler" aria-pressed="false" title="Count the slider distance from the other end">Invert ruler</button>
+  <button type="button" id="flip-offsets" aria-pressed="false" title="Measure track crossings from the opposite edge">Invert offsets</button>
+  <span id="from-corner"></span>
  </div>`
 }
 function view(id){
@@ -421,18 +448,56 @@ function installed(n,[x,y]){
   p.turn.startsWith('Turn right')?[p.h-v,u]:n==='B2'?[58.375-u,v]:[u,v];
  return [a+r,b+d]
 }
+// Map room coordinates back to the orientation of a foam blank.
+function foamLocal(p,x,y){
+ const u=x-p.installed[0],v=y-p.installed[1];
+ return p.turn.startsWith('Turn right')?[v,p.h-u]:[u,v]
+}
 const toes={...tracks.toes};
 for(const wood of ['N1','N2','W1','W2','W3']){
  for(const t of toes[wood]||[]){
   const [x,y]=installed(wood,[t.x,t.y]);
   for(const id of foamIds){
-   const p=parts[id],u=x-p.installed[0],v=y-p.installed[1];
-   const [dx,dy]=p.turn.startsWith('Turn right')?[v,p.h-u]:[u,v];
+   const p=parts[id],[dx,dy]=foamLocal(p,x,y);
    if(dx<0||dy<0||dx>p.w||dy>p.h)continue;
    (toes[id]??=[]).push({name:t.name,x:dx+p.x,y:dy+p.y});
    break
   }
  }
+}
+
+// Reference layer only. Keep saw lines out of centerline snapping and offsets.
+const tongues=Object.fromEntries(Object.entries(data.parts).map(([id,p])=>[id,[...p.cuts]]));
+// N2 and L7 have three exposed edges. Never draw a cut across the attached side.
+for(const id of ['N2','H2']){
+ const {edges,x,w}=parts[id];
+ for(let i=1;i<edges.length;i++){
+  const a=edges[i-1],b=edges[i];
+  if(Math.max(a[0],b[0])===x+w)tongues[id].push({points:[a,b],stop:0})
+ }
+}
+// Split both T1 saw paths at the foam seam. The stop dots lie on FW1.
+const seam=parts.FW2.installed[1];
+for(const cut of parts.W2.cuts){
+ const path=cut.points.map(pt=>installed('W2',pt));
+ const i=path.findIndex(pt=>pt[1]<=seam);
+ const [ax,ay]=path[i-1],[bx,by]=path[i];
+ const joint=[ax+(bx-ax)*(seam-ay)/(by-ay),seam];
+ for(const [id,segment] of [['FW2',[...path.slice(0,i),joint]],['FW1',[joint,...path.slice(i)]]]){
+  const p=parts[id];
+  const points=segment.map(pt=>{
+   const [x,y]=foamLocal(p,...pt);
+   return [p.x+x,p.y+y]
+  });
+  (tongues[id]??=[]).push({points,stop:id==='FW1'?cut.stop:0});
+ }
+}
+function tongueArt(set,u,transform){
+ let art='';
+ for(const id of set)for(const {points,stop} of tongues[id]||[]){
+  art+=sawPath(points.map(point=>transform(id,point)),stop,u*.86,isFoam(id))
+ }
+ return art?`<g class="tongue-lines" pointer-events="none">${art}</g>`:''
 }
 
 const linesOf=set=>set.flatMap(n=>(paths[n]||[]).map(line=>({...line,n})));
@@ -456,7 +521,7 @@ function trackArt(set,u,transform=(_,p)=>p){
   art+=`<polyline points="${points}" stroke="${inks[category(line)]}" stroke-width="${.31*u}" ${dash}/>`;
  }
  for(const t of toesOf(set))art+=dot(...transform(t.n,[t.x,t.y]),.49*u,'#132f39','#fff',.18*u);
- return `<g pointer-events="none" fill="none" stroke-linecap="round" stroke-linejoin="round">${halo+art}</g>`
+ return tongueArt(set,u,transform)+`<g pointer-events="none" fill="none" stroke-linecap="round" stroke-linejoin="round">${halo+art}</g>`
 }
 function foamLayout(){
  const coords={FN1:[53,17],FN2:[121,5.4],FW1:[5.5,66],FW2:[17,155],FW3:[16,194],FF:[36,32]};
@@ -489,7 +554,7 @@ function trackPage(id){
   return header+`<div class="card">${view(id)}<div class="note">${msg}</div></div><div class="links">${jump}</div>`
  }
  const instructions=[
-  `Start at the top left of ${origin(id)} as drawn. Drag the red line or its number to see every crossing. Tap a track for a single point.`,
+  `Use the marked corner of ${origin(id)}. Drag the red line or its number to see every crossing. Tap a track for a single point.`,
   parent[id]?`${title(id)} is shown on the whole ${title(n)} blank.`:'',
   set.includes('B2')?'Mark B2 on the back before flipping it left to right.':'',
   set.includes('B1')?'B1 is an approximate outline only.':'',
@@ -501,18 +566,24 @@ function trackPage(id){
  const toeBox=buttons?`<div class="switches"><b>Turnouts</b>${buttons}<small>Marks the center at the single end. Check the actual switch before drilling.</small></div>`:'';
  return header+`<div class="card center-view">${view(id)}${toeBox}<div class="note">${icon('info',19)}<span>${instructions}</span></div></div>
  <section class="card offsets track-offsets"><div class="rowtitle"><h2>${icon('ruler',21)} Track offsets</h2><button class="textlink" data-do="csv">${icon('download',16)} CSV</button></div>
- ${offsetControls()}<p>All offsets start at the same corner. The CSV uses decimal inches. Check the marks against the track before fastening it.</p></section>
+ ${offsetControls()}<p>Invert ruler changes where the slider starts. Invert offsets measures the crossings from the opposite edge. The CSV uses the selected directions in decimal inches. Check the marks against the track before fastening it.</p></section>
  <div class="links">${jump}</div>`
 }
 
 // Intersect paths independently, including both legs of a turnout. Collapse
 // duplicate hits at shared ends within one piece and one type of track.
-function trackGroups(set,p,axis){
+// Reflection works in either direction. Store measurements from the chosen
+// edges and convert them back to physical coordinates only for drawing.
+const reflect=(value,length,flip)=>flip?length-value:value;
+function trackGroups(set,p,axis,flips){
  const groups=new Map();
  for(const line of linesOf(set)){
   const kind=category(line),name=title(line.n)+(kind==='Track'?'':' · '+kind);
   if(!groups.has(name))groups.set(name,{name,kind,sections:[]});
-  const pts=line.points.map(([x,y])=>axis?[y-p.y,x-p.x]:[x-p.x,y-p.y]);
+  const pts=line.points.map(([x,y])=>{
+   const right=reflect(x-p.x,p.w,flips[0]),down=reflect(y-p.y,p.h,flips[1]);
+   return axis?[down,right]:[right,down]
+  });
   groups.get(name).sections.push(pts);
  }
  return [...groups.values()];
@@ -528,18 +599,34 @@ function readingOf(t){
 }
 function setupTracks(id){
  const set=letter.includes(id)?inSheet(id):[id],p=stock(id),axisInput=$('#axis'),inp=$('#station');
- const ruler=$('#ruler');
+ const ruler=$('#ruler'),flips=[false,false];
  ruler.oninput=()=>slideTo(ruler.valueAsNumber,true);
  ruler.onkeydown=e=>{
-  const steps={ArrowLeft:-1/16,ArrowDown:-1/16,ArrowRight:1/16,ArrowUp:1/16,PageUp:1,PageDown:-1};
+  const right=report.reverse?-1/16:1/16;
+  const steps={ArrowLeft:-right,ArrowDown:-1/16,ArrowRight:right,ArrowUp:1/16,PageUp:1,PageDown:-1};
   if(!Object.hasOwn(steps,e.key))return;
   e.preventDefault();
   slideTo(ruler.valueAsNumber+steps[e.key],true);
  };
  axisInput.value=p.h>p.w?'1':'0';
  function calc(reset){
-  const axis=+axisInput.value,len=axis?p.h:p.w,groups=trackGroups(set,p,axis);
-  const [along,across]=axis?['Down','Right']:['Right','Down'];
+  const axis=+axisInput.value,len=axis?p.h:p.w,groups=trackGroups(set,p,axis,flips);
+  const reverse=flips[axis],opposite=flips[1-axis];
+  const directions=[flips[0]?'Left':'Right',flips[1]?'Up':'Down'];
+  const along=directions[axis],across=directions[1-axis];
+  const corner=(flips[1]?'bottom':'top')+(flips[0]?' right':' left');
+  const zero=[p.x+(flips[0]?p.w:0),p.y+(flips[1]?p.h:0)];
+  $('#ruler-origin').setAttribute('transform',`translate(${zero.join(' ')})`);
+  $('#from-corner').textContent='From '+corner;
+  $('#flip-ruler').setAttribute('aria-pressed',String(reverse));
+  $('#flip-offsets').setAttribute('aria-pressed',String(opposite));
+  ruler.dir=reverse?'rtl':'ltr';
+  axisInput.innerHTML=directions.map((dir,i)=>`<option value="${i}">${dir}, then ${directions[1-i].toLowerCase()}</option>`).join('');
+  axisInput.value=String(axis);
+  for(const tick of $$('#drawing [data-right],#drawing [data-down]')){
+   const horizontal=tick.dataset.right!==undefined;
+   tick.textContent=horizontal?reflect(+tick.dataset.right,p.w,flips[0]):reflect(+tick.dataset.down,p.h,flips[1]);
+  }
   const headers=[along,...groups.map(g=>across+' · '+g.name)];
   const row=(x,dec=false)=>[dec?fmt3(x):readingOf(x),...groups.map(g=>
     crossings(g,x).map(dec?fmt3:readingOf).join(' / ')||'—')];
@@ -551,7 +638,7 @@ function setupTracks(id){
   }
   const rows=[...marks].sort((a,b)=>a-b).filter((v,i,r)=>!i||v-r[i-1]>.0005)
    .map(x=>[x,row(x)]).filter(([,r])=>r.slice(1).some(v=>v!=='—'));
-  report={n:id,axis,len,row,rows,headers,groups,p,set,along,across};
+  report={n:id,axis,len,row,rows,headers,groups,p,set,along,across,reverse,opposite,corner,zero,directions};
   inp.max=len;
   ruler.max=len;
   $('#ruler-axis').textContent=along.toLowerCase();
@@ -565,8 +652,28 @@ function setupTracks(id){
   $('#tablemore summary').textContent='All offsets ('+rows.length+' marks)';
   showTrack(false);
  }
- axisInput.onchange=()=>calc(true);
- $('#step').onchange=$('#units').onchange=()=>{const last=report.point;calc(false);if(last)pinTrack(last)};
+ function changeView(axis,flip){
+  // Pivot about the selected point or the crossing nearest the middle.
+  // Keep that point for a second swap so the ruler returns to the same mark.
+  const {point,anchor}=report;
+  if(flip!=null)flips[flip]=!flips[flip];
+  axisInput.value=String(axis);
+  if(!anchor){calc(true);return}
+  const distance=axis?anchor[1]-p.y:anchor[0]-p.x;
+  inp.value=+reflect(distance,axis?p.h:p.w,flips[axis]).toFixed(6);
+  calc(false);
+  report.anchor=anchor;
+  if(point&&flip!=null)pinTrack(point)
+ }
+ axisInput.onchange=()=>changeView(+axisInput.value);
+ $('#swap-axis').onclick=()=>changeView(1-report.axis);
+ $('#flip-ruler').onclick=()=>changeView(report.axis,report.axis);
+ $('#flip-offsets').onclick=()=>changeView(report.axis,1-report.axis);
+ $('#step').onchange=$('#units').onchange=()=>{
+  const {point,anchor}=report;
+  calc(false);report.anchor=anchor;
+  if(point)pinTrack(point)
+ };
  inp.oninput=()=>showTrack(false);
  inp.onkeydown=e=>{if(e.key==='Enter')showTrack(true)};
  calc(true)
@@ -587,7 +694,8 @@ function slideTo(value,follow=false){
  if(follow&&zoom>1){
   const {axis,p}=report,pan=$('#pan'),bounds=pan.getBoundingClientRect();
   const m=$('#drawing').getScreenCTM();
-  const pos=axis?m.d*(p.y+distance)+m.f-bounds.top:m.a*(p.x+distance)+m.e-bounds.left;
+  const position=reflect(distance,report.len,report.reverse);
+  const pos=axis?m.d*(p.y+position)+m.f-bounds.top:m.a*(p.x+position)+m.e-bounds.left;
   const size=axis?pan.clientHeight:pan.clientWidth,margin=Math.min(65,size/3);
   const delta=pos-Math.min(size-margin,Math.max(margin,pos));
   if(axis)pan.scrollTop+=delta;
@@ -602,7 +710,8 @@ function displayTrack(art,message,go){
  const label=art?readingOf(distance):'—';
  $('#ruler-value').textContent=label;
  ruler.setAttribute('aria-valuetext',report.along+' '+label);
- const x=point?point.x:axis?NaN:distance,y=point?point.y:axis?distance:NaN;
+ const position=reflect(distance,report.len,report.reverse);
+ const x=point?point.x:axis?NaN:position,y=point?point.y:axis?position:NaN;
  for(const tick of $$('#drawing [data-right],#drawing [data-down]')){
   const delta=tick.dataset.right===undefined?tick.dataset.down-y:tick.dataset.right-x;
   tick.style.visibility=art&&Math.abs(delta)<6.5?'hidden':'visible';
@@ -636,7 +745,7 @@ function measureLabels(axis,fix,hits,p,u){
  const sign=fix-(axis?p.y:p.x)<Math.min(12*u,span/2)?1:-1;
  const xy=(a,b)=>axis?[b,a]:[a,b];
  return sorted.map(hit=>{
-  const value=readingOf(hit.at-(axis?p.x:p.y));
+  const value=readingOf(hit.offset);
   const w=Math.max(5.8,value.length*1.02+.85)*u;
   const [x,y]=xy(fix+sign*(2.2*u+w/2),hit.label);
   const leader=ln(...xy(fix,hit.at),...xy(fix+sign*2.2*u,hit.label),hit.color,.13*u);
@@ -656,30 +765,35 @@ function axisMark(x,y,distance,vertical,p,u){
 function showTrack(go){
  const {axis,p,groups,along,across,len,n}=report,inp=$('#station');
  let x=inp.valueAsNumber;
- report.point=null;
+ report.point=null;report.anchor=null;
  // A displayed end such as 43.950 can be a hair beyond the recorded 43.949999.
  if(x>len&&x-len<=.0005){x=len;inp.value=len}
  if(!Number.isFinite(x)||x<0||x>len){
   displayTrack('','Enter a distance from 0 to '+fmt3(len)+' inches.',false);
   return
  }
- const u=+$('#drawing').dataset.unit,fix=axis?p.y+x:p.x+x;
+ const position=reflect(x,len,report.reverse);
+ const u=+$('#drawing').dataset.unit,fix=(axis?p.y:p.x)+position;
  const rule=axis?[p.x,fix,p.x+p.w,fix]:[fix,p.y,fix,p.y+p.h];
  let art=ln(...rule,'#ad3f1d',.17*u,`${.52*u} ${.32*u}`),marks='';
  // Extend the invisible grab area across the gaps in the dash pattern.
  art+=`<line class="ruler-hit ${axis?'slide-y':'slide-x'}" x1="${rule[0]}" y1="${rule[1]}" x2="${rule[2]}" y2="${rule[3]}" stroke="transparent" vector-effect="non-scaling-stroke" stroke-width="24"/>`;
  const hits=[];
  art+=axis?axisMark(p.x-2.6*u,fix,x,true,p,u):axisMark(fix,p.y-2.5*u,x,false,p,u);
- const start=`<span>From ${origin(n)} · ${along} <b>${readingOf(x)}</b></span>`;
+ const start=`<span>From ${report.corner} of ${origin(n)} · ${along} <b>${readingOf(x)}</b></span>`;
  for(const group of groups){
   const values=crossings(group,x);
   if(!values.length)continue;
   for(const y of values){
-   const pt=axis?[p.x+y,fix]:[fix,p.y+y];
-   hits.push({at:pt[1-axis],color:inks[group.kind]});
+   const at=(axis?p.x:p.y)+reflect(y,axis?p.w:p.h,report.opposite);
+   hits.push({at,offset:y,color:inks[group.kind]});
   }
   marks+=`<span style="color:${inks[group.kind]}">${group.name} · ${across} <b>${values.map(readingOf).join(' / ')}</b></span>`
  }
+ const middle=axis?p.x+p.w/2:p.y+p.h/2;
+ const nearest=hits.reduce((a,b)=>Math.abs(b.at-middle)<Math.abs(a.at-middle)?b:a,{at:Infinity});
+ const cross=hits.length?nearest.at:middle;
+ report.anchor=axis?[cross,fix]:[fix,cross];
  art+=measureLabels(axis,fix,hits,p,u);
  for(const hit of hits)art+=dot(...(axis?[hit.at,fix]:[fix,hit.at]),.53*u,hit.color,'#fff',.18*u);
  displayTrack(art,start+(marks||'<span>No track at this mark.</span>'),go)
@@ -687,11 +801,12 @@ function showTrack(go){
 function pinTrack(point,go=false){
  const {x,y,name}=point,{p,n,axis}=report;
  const u=+$('#drawing').dataset.unit,k='#ad3f1d';
- report.point=point;
- $('#station').value=+(axis?y-p.y:x-p.x).toFixed(6);
- const art=ln(x,p.y,x,y,k,.2*u)+ln(p.x,y,x,y,k,.2*u)+dot(x,y,.62*u,k,'white',.16*u)+
-  axisMark(x,p.y-2.5*u,x-p.x,false,p,u)+axisMark(p.x-2.6*u,y,y-p.y,true,p,u);
- const message=`<span><b>${name}</b> · From ${origin(n)}</span><span>Right <b>${readingOf(x-p.x)}</b></span><span>Down <b>${readingOf(y-p.y)}</b></span>`;
+ report.point=point;report.anchor=[x,y];
+ const {zero,directions,corner}=report,dx=Math.abs(x-zero[0]),dy=Math.abs(y-zero[1]);
+ $('#station').value=+(axis?dy:dx).toFixed(6);
+ const art=ln(x,zero[1],x,y,k,.2*u)+ln(zero[0],y,x,y,k,.2*u)+dot(x,y,.62*u,k,'white',.16*u)+
+  axisMark(x,p.y-2.5*u,dx,false,p,u)+axisMark(p.x-2.6*u,y,dy,true,p,u);
+ const message=`<span><b>${name}</b> · From ${corner} of ${origin(n)}</span><span>${directions[0]} <b>${readingOf(dx)}</b></span><span>${directions[1]} <b>${readingOf(dy)}</b></span>`;
  displayTrack(art,message,go)
 }
 function markToe(index){
@@ -744,8 +859,8 @@ function layoutMap(base){
   let outline=p.edges.map(map);
   if(n==='B2')outline=outline.map(([x,y])=>[Math.max(154,x),y]);
   let body=poly(outline,color(n)[0],color(n)[1],.72);
-  if(n==='L5S')labs+=linkShape('T2',poly(data.t2.map(map),'#ffe0a2','#9a582d',.6));
-  if(n==='B2')labs+=linkShape('Lift',poly(p.cuts[0].points.map(map),'#fcdd9b',red,.46));
+  if(n==='L5S')labs+=linkShape('T2',poly(data.t2.map(map),'#ffe0a2','#9a582d',.6,trackMode?'class="tongue-lines"':''));
+  if(n==='B2')labs+=linkShape('Lift',poly(p.cuts[0].points.map(map),'#fcdd9b',trackMode?'none':red,.46,trackMode?'class="tongue-lines"':''));
   const [x,y]=xy[n],sm=['L1','L9','S1','Cap'].includes(n);
   const label=text(x,y,n,sm?6.4:7.5,700,color(n)[2],'middle',sm&&n!=='Cap'?`transform="rotate(-90 ${x} ${y})"`:'');
   elems+=linkShape(n,body+label);
@@ -889,6 +1004,12 @@ function filter(){
  $('.searchbar kbd').hidden=Boolean(q);$('.searchbar button').hidden=!q;
 }
 document.addEventListener('input',e=>{if(e.target.id==='search')filter()});
+document.addEventListener('change',e=>{
+ if(e.target.id!=='show-tongues')return;
+ showTongues=e.target.checked;
+ document.body.classList.toggle('hide-tongues',!showTongues);
+ try{localStorage.setItem(tongueKey,showTongues?'on':'off')}catch{}
+});
 let drag=null,moved=false;
 document.addEventListener('pointerdown',e=>{
  if(drag||e.button!==0||e.isPrimary===false)return;
@@ -918,7 +1039,7 @@ function dragMove(e){
  if(svg){
   // A delta keeps the handle under the pointer when grabbed off center.
   const delta=axis?inverse.b*dx+inverse.d*dy:inverse.a*dx+inverse.c*dy;
-  slideTo(drag.initial+delta)
+  slideTo(drag.initial+(report.reverse?-delta:delta))
  }else{
   p.scrollLeft=drag.a-dx;p.scrollTop=drag.b-dy
  }
