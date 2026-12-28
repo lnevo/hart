@@ -151,7 +151,8 @@ class DeviceNames(unittest.TestCase):
             rows = list(csv.DictReader(io.StringIO(field.read_text(encoding="utf-8"))))
             row = dict.fromkeys(rows[0], "")
             row.update(level="2", layer="turnout", id="switch:101", user_name="Switch Coal")
-            field.write_text(devices.master_text(rows + [row]), encoding="utf-8")
+            at = next(i for i, r in enumerate(rows) if r["level"] == "2")
+            field.write_text(devices.master_text([*rows[:at], row, *rows[at:]]), encoding="utf-8")
             got = B.device_names(devices.master_path(data))
         self.assertEqual((got["Switch 101A"], got["Switch 101B"]), ("Switch Coal", "Switch Coal"))
 

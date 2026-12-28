@@ -11,6 +11,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -388,11 +389,12 @@ class RunsAndLocate(unittest.TestCase):
         lengths, _ = planted()
         result = {s: (v, 5.0, 4) for s, v in lengths.items()}
         owned = set(ibl.SENSOR_ROWS)
-        _, mm = ibl.measured_rows(result, "loop2", set(result) - owned, "2026-11-13")
+        with mock.patch.object(ibl.plan_routes, "plan_version", return_value="5.6I"):
+            _, mm = ibl.measured_rows(result, "loop2", set(result) - owned, "2026-11-13")
+            _, mm2 = ibl.measured_rows(result, "loop2", date="2026-11-13")
         self.assertEqual(set(mm), {ibl.route_rows("loop2")[s] for s in set(result) - owned})
         self.assertIn("Track S-R", mm)
         self.assertNotIn("Track East Lead", mm)
-        _, mm2 = ibl.measured_rows(result, "loop2", date="2026-11-13")
         self.assertIn("Track East Lead", mm2)
 
 

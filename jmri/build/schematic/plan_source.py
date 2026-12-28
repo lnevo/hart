@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import math
 import os
+import re
 from collections.abc import Sequence
 from pathlib import Path
 from types import ModuleType
@@ -14,8 +15,21 @@ LAYOUT = Path.home() / "Documents/Layout"
 PLAN = Path(os.environ.get("ANYRAIL_PLAN") or LAYOUT / "Working Schematic/5.6I/plan/HART-56I-Track.any")
 MAIN_PLAN = Path(os.environ.get("ANYRAIL_MAIN_PLAN") or LAYOUT / "Lee Nevo Design Version 5.3c.any")
 SPOT_CM = 0.5
+VERSION = re.compile(r"Version (\d+(?:\.\d+)*[a-z]?)\b")
+VERSION_OF = {"HART-56I-Track.any": "5.6I"}  # the plan files whose name does not spell the version out
 
 Spot = tuple[float, float, float]
+
+
+def plan_version(path: str | Path) -> str:
+    """The plan's version, from its file name; ValueError when the name does not give one."""
+    name = Path(path).name
+    if name in VERSION_OF:
+        return VERSION_OF[name]
+    m = VERSION.search(name)
+    if not m:
+        raise ValueError(f"{name}: no 'Version 5.3c' style plan version in the file name, and not in VERSION_OF")
+    return m.group(1)
 
 
 def railroad_parts(reader: ModuleType, parts: Sequence[Any], loose: Sequence[Spot] = ()) -> list[Any]:

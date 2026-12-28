@@ -84,8 +84,6 @@ OVERRIDES: dict[Level, str] = {
     "main": "main_upper",
     "upper": "main_upper",
 }  # plan_overrides.json section
-VERSION = re.compile(r"Version (\d+(?:\.\d+)*[a-z]?)\b")
-VERSION_OF = {"HART-56I-Track.any": "5.6I"}  # the plan files whose name does not spell the version out
 
 
 class LevelsError(ValueError):
@@ -211,13 +209,10 @@ def poly(pts: Iterable[Sequence[float]]) -> str:
 
 
 def plan_version(path: str | Path) -> str:
-    name = Path(path).name
-    if name in VERSION_OF:
-        return VERSION_OF[name]
-    m = VERSION.search(name)
-    if not m:
-        raise LevelsError(f"{name}: no 'Version 5.3c' style plan version in the file name, and not in VERSION_OF")
-    return m.group(1)
+    try:
+        return plan_source.plan_version(path)
+    except ValueError as exc:
+        raise LevelsError(str(exc)) from exc
 
 
 def _by_index(parts: Iterable[Part]) -> dict[int, Part]:

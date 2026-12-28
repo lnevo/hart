@@ -1,7 +1,7 @@
 #!/usr/bin/env hart-python
 """Infer the lengths of the test-loop blocks from timed laps and the AnyRail plan.
 
-Part A of docs/jmri/speedmatching/RERUN_PLAN.md. The AnyRail plan 5.3c (ADR-026, staging
+Part A of docs/jmri/speedmatching/RERUN_PLAN.md. The AnyRail plan (plan_source.PLAN, the lower
 level) gives the length of the whole test loop along the route the locos ran (plan_routes.py
 reads it from the plan file, so this runs only on a machine that has the plan and the schematic
 plugin: the owner's Mac). It does not say where the block gaps are. The
@@ -289,6 +289,7 @@ def measured_rows(
     """The measured file's rows with the new lengths, not yet written: each of the route's blocks (only: the sensors
     to write, default all of the route's) gets its measured length, the run (RUN) and `date`; every other row
     is kept. Returns (rows, mm by block name)."""
+    version = plan_routes.plan_version()
     have = block_lengths.read_measured(plan=plan)
     sensor_rows = {s: n for s, n in route_rows(route).items() if only is None or s in only}
     mm = {}
@@ -296,7 +297,7 @@ def measured_rows(
         length, spread, n = result[sensor]
         ident = analyze.BLOCK_IDS[name]
         note = (
-            f"timed share of the AnyRail 5.3c {route} loop, pinned to the plan turnouts either side; "
+            f"timed share of the AnyRail {version} {route} loop, pinned to the plan turnouts either side; "
             f"+-{spread / MM_PER_IN:.1f} in over {n} laps"
         )
         have[ident] = block_lengths.Measured(0, ident, round(length / MM_PER_IN, 1), RUN[route], date, note)
@@ -433,7 +434,10 @@ def main() -> None:
                 f"{before:.0f} mm before OS Switch 15's centre"
             )
     if a.apply:
-        rows, mm = measured_rows(result, route, only, a.date)
+        try:
+            rows, mm = measured_rows(result, route, only, a.date)
+        except plan_routes.PlanRouteError as exc:
+            raise SystemExit(f"infer_block_lengths: {exc}") from exc
         out = block_lengths.write_measured(rows)
         print(
             f"updated {len(mm)} rows in {out.relative_to(REPO)}; now run python3 jmri/build/schematic/build_tables.py "
