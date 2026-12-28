@@ -118,14 +118,20 @@ def check_numbers_kept(rows: Iterable[Mapping[str, str]], names: NameMemory) -> 
     a level 1 row names no block numbered here (a part, or a block the owner gives no bean names: a virtual row)."""
     file = block_numbering.PATH.name
     numbered = {r["id"]: r for r in rows if r["layer"] == "block" and r["assignment"] == "virtual"}
+    orphaned = sorted(names.mine.keys() - numbered.keys(), key=natural)
     bad = [
-        f"{i} has no number in {file}; add its row: id {i}, number {numbered[i]['layout_block'].removeprefix('ILB')}"
+        f"{i} has no number in {file}; "
+        + (
+            "if its id changed, move its old row's id to the new id"
+            if orphaned
+            else f"add its row: id {i}, number {numbered[i]['layout_block'].removeprefix('ILB')}"
+        )
         for i in sorted(numbered.keys() - names.mine.keys(), key=natural)
         if numbered[i]["part_of"]
     ]
     bad += [
         f"{file} numbers {i}, which is no staging block the builder numbers; take the row out or give its new id"
-        for i in sorted(names.mine.keys() - numbered.keys(), key=natural)
+        for i in orphaned
     ]
     if bad:
         raise MapError("staging parts: " + "; ".join(bad))

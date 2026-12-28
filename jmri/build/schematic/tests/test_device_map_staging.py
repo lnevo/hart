@@ -65,6 +65,12 @@ class BeanNumbers(unittest.TestCase):
             beans.check_numbers_kept(rows, beans.NameMemory({}, set()))
         with self.assertRaisesRegex(MapError, "numbers block:gone, which is no staging block"):
             beans.check_numbers_kept(rows, beans.NameMemory({"block:a": kept, "block:gone": kept}, set()))
+        with self.assertRaises(MapError) as renamed:
+            beans.check_numbers_kept(rows, beans.NameMemory({"block:gone": kept}, set()))
+        self.assertIn("block:a has no number in", str(renamed.exception))
+        self.assertIn("move its old row's id to the new id", str(renamed.exception))
+        self.assertIn("numbers block:gone,", str(renamed.exception))
+        self.assertNotIn("number 52", str(renamed.exception))
 
 
 class ReExports(unittest.TestCase):
