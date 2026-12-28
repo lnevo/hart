@@ -52,7 +52,7 @@ def name_loop_halves(bands: Bands, device: DeviceMap | None = None) -> Bands:
     partners do not pair). Each balloon loop is two desk blocks: each half's strand is named by its device map
     block less "Track " (the plugin parts a turnback between two differently named tracks in the middle of its run,
     and labels each half) and marked with its half (`loop_half`). The plugin prints a track's track_labels label
-    (the helix tracks' McKees Rocks and McKeesport) in place of its name."""
+    (none today) in place of its name."""
     import build_layout_le as bl
 
     keys = drawn_keys(device)

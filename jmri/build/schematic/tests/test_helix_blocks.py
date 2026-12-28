@@ -58,6 +58,11 @@ def copied(edit=None) -> Path:
     return tmp / "plan_overrides.json"
 
 
+def labelled(entry):
+    """The edit that gives the committed preferences a `track_labels` of one `entry`."""
+    return '  "helix_tags": [', '  "track_labels": {' + entry + '},\n  "helix_tags": [', "preferences.json"
+
+
 class HelixTracks(unittest.TestCase):
     """The helix tracks come from the plan overrides: each a staging helix end and a main_upper
     `helix` entry of one plan name, its block "Track <plan name>" by the ordinary rule, and the label drawn for it
@@ -73,14 +78,12 @@ class HelixTracks(unittest.TestCase):
         self.assertEqual((got["Helix Outer"]["staging_switch"], got["Helix Outer"]["level_switch"]), ("39", "131A"))
         self.assertEqual((got["Helix Inner"]["staging_switch"], got["Helix Inner"]["level_switch"]), ("37", "131B"))
         self.assertEqual(
-            {k: v["shown"] for k, v in got.items()}, {"Helix Outer": "McKees Rocks", "Helix Inner": "McKeesport"}
+            {k: v["shown"] for k, v in got.items()}, {"Helix Outer": "Helix Outer", "Helix Inner": "Helix Inner"}
         )
 
-    def test_a_track_with_no_label_shows_its_plan_name(self):
-        got = plan_bands.read_helix_tracks(
-            copied([('"block:37B-helix": "McKeesport"', '"block:9B-end": "McKeesport"', "preferences.json")])
-        )
-        self.assertEqual(got["Helix Inner"]["shown"], "Helix Inner")
+    def test_a_label_is_shown_in_place_of_the_plan_name(self):
+        got = plan_bands.read_helix_tracks(copied([labelled('"block:39B-helix": "Outer line"')]))
+        self.assertEqual((got["Helix Outer"]["shown"], got["Helix Inner"]["shown"]), ("Outer line", "Helix Inner"))
 
     def test_bad_plans_stop(self):
         for edit, msg in (
@@ -93,9 +96,9 @@ class HelixTracks(unittest.TestCase):
                 "helix entry 131B is named 'Helix Outer'",
             ),
             ([("block:39B-helix", "", FIELD)], "the helix at Switch 39 leg B has no named block row block:39B-helix"),
-            ([('"block:39B-helix": "McKees Rocks"', '"block:39B-helix": ""', "preferences.json")], "track_labels"),
+            ([labelled('"block:39B-helix": ""')], "track_labels"),
             (
-                [('"block:39B-helix": "McKees Rocks"', '"Helix Outer": "McKees Rocks"', "preferences.json")],
+                [labelled('"Helix Outer": "Outer line"')],
                 "track_labels key 'Helix Outer' is 'Helix Outer', not a block ID",
             ),
         ):

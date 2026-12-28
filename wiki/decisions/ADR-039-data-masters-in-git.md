@@ -34,6 +34,7 @@ The gaps are about kinds of record, not files. A review on 2026-11-25 found:
    - **block references** use the block `id`, not the public name, starting with `occupancy_bindings.csv`.
 
    Values that are lists of words, not records (commodity, car type, flow), get an allowed-values list in their sidecar. They do not get a key.
+   - 2026-12-28 (owner): a key is given once and not reused, except that a retired key comes back into use when the naming convention gives that name again.
 5. **Inputs come off the spreadsheets.**
    - `build_wiring_json.py` and `create_wiring_schematic_ppt.py` read the wiring model (`hartlib.wiring`, the one `write_inventory.py` uses), not v86.
    - Retired on 2026-11-25 (owner) and moved to `archive/`: `signals_split_v8.xlsx` with the v85 inventory and the last `signal-splits.json` (the signals and their rules are generated for the whole layout), and `HART_Industry_Routing_Matrix.xlsx` with its scripts (legacy, nothing used it).

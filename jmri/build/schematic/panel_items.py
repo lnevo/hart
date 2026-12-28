@@ -4,7 +4,7 @@ The input file is jmri/layouts/hart/data/schematic/panel_items.json, which is ke
 switch-over (2026-11-17) it replaces the hand-placed overlay the build used to carry, with a short list of items
 placed by rule (build_layout_le.py). It holds the status cluster panel_status.py drives (the sensor icons
 Bridge HBLOOP, SML Mode and Track Power, the signal head icon IH9990 and their captions), the frame captions, the
-helix destination labels and the backdrop image. More panel customisations go in the same file.
+West Yard name beside its tracks and the backdrop image. More panel customisations go in the same file.
 
     {"_note": "...",
      "items": [{"id": "status", "anchor": {"to": "drawing", "at": "bottom-right", "dx": -78, "dy": 10},

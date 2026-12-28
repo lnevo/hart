@@ -157,34 +157,19 @@
    "xml": "<positionablelabel level=\"3\" forcecontroloff=\"false\" hidden=\"no\" positionable=\"true\" showtooltip=\"true\" editable=\"false\" text=\"Industries\" fontFamily=\"Dialog\" fontname=\"Dialog\" size=\"16\" style=\"0\" red=\"0\" green=\"0\" blue=\"0\" hasBackground=\"no\" justification=\"centre\" class=\"jmri.jmrit.display.configurexml.PositionableLabelXml\" />"
   },
   {
-   "id": "helix-mckees-rocks",
+   "id": "west-yard",
    "anchor": {
     "to": "block",
     "at": "top-right",
-    "block": "Track K-1",
-    "dx": -279,
-    "dy": -40
+    "block": "Track W-2",
+    "dx": 20,
+    "dy": 12
    },
    "size": [
-    187.0,
-    22.0
+    93.0,
+    17.0
    ],
-   "xml": "<positionablelabel level=\"3\" forcecontroloff=\"false\" hidden=\"no\" positionable=\"true\" showtooltip=\"true\" editable=\"false\" text=\"McKees Rocks, PA →\" fontFamily=\"Dialog\" fontname=\"Dialog\" size=\"18\" style=\"0\" red=\"0\" green=\"0\" blue=\"0\" hasBackground=\"no\" justification=\"left\" class=\"jmri.jmrit.display.configurexml.PositionableLabelXml\" />"
-  },
-  {
-   "id": "helix-mckeesport",
-   "anchor": {
-    "to": "block",
-    "at": "bottom-right",
-    "block": "Track K-2",
-    "dx": -299,
-    "dy": 38
-   },
-   "size": [
-    165.0,
-    22.0
-   ],
-   "xml": "<positionablelabel level=\"3\" forcecontroloff=\"false\" hidden=\"no\" positionable=\"true\" showtooltip=\"true\" editable=\"false\" text=\"McKeesport, PA →\" fontFamily=\"Dialog\" fontname=\"Dialog\" size=\"18\" style=\"0\" red=\"0\" green=\"0\" blue=\"0\" hasBackground=\"no\" justification=\"left\" class=\"jmri.jmrit.display.configurexml.PositionableLabelXml\" />"
+   "xml": "<positionablelabel level=\"3\" forcecontroloff=\"false\" hidden=\"no\" positionable=\"true\" showtooltip=\"true\" editable=\"false\" text=\"WEST YARD\" fontFamily=\"Dialog\" fontname=\"Dialog\" size=\"14\" style=\"1\" red=\"0\" green=\"0\" blue=\"0\" hasBackground=\"no\" justification=\"centre\" class=\"jmri.jmrit.display.configurexml.PositionableLabelXml\" />"
   },
   {
    "id": "backdrop",

@@ -27,7 +27,7 @@ A turnout row of the device pair has no `cp` cell: the switch lists of the two f
 place for the switch-to-place link, and `switch_place` gives a switch's place from them. On staging (level 1) it is
 the desk area that holds the switch (railroad_facts.read_desk_areas), written as the id of the station that names the
 area: Switches 1 and 3 are st:brick (Switch 3 also lies in West Yard, a station of the Brick desk area), 5 is
-st:plane-2, 9 is st:engine-house. Staging's interlockings (1 and 3 as Brick) are the
+st:plane, 9 is st:engine-house. Staging's interlockings (1 and 3 as Brick) are the
 signal rule's and give no turnout's place. On main and upper it is the interlocking that holds
 the switch (cp:107); a local switch of a yard or spur is in none and has no place.
 

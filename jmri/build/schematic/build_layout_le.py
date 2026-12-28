@@ -112,6 +112,7 @@ from le_common import (  # noqa: E402,F401  re-exported: callers and tests read 
     find_band,
     le_band_align,
     le_station_labels,
+    le_stations_by_hand,
 )
 from le_names import (  # noqa: E402,F401  re-exported: callers and tests read them here
     crossover_strands,
@@ -268,12 +269,13 @@ def _drawn(bands: list[Any], page: Mapping[str, Any], le_mod: Any, core: Any) ->
     """The bands as the Layout Editor draws them (the preferences' le_shift, le_longer_straights), so the names are
     read off the bands drawn, before named_bands relabels a crossover's halves; then the station names the labeller
     prints: each sheet's le_nested_station_labels (preferences.json[staging]: false, so a desk area nested in
-    another station, none today, is named on the drawings but not on the panel)."""
+    another station, none today, is named on the drawings but not on the panel), less those panel_items.json names
+    (le_stations_by_hand)."""
     try:
         drawn = le_mod.drawn_bands(bands, page)
     except core.SchematicError as exc:
         raise BuildError(f"schematic le: {exc}") from exc
-    return le_station_labels(drawn)
+    return le_stations_by_hand(le_station_labels(drawn))
 
 
 def _staging_band(bands: list[Any]) -> tuple[str, list[Any]]:

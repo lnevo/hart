@@ -575,7 +575,7 @@ class ThreeLevels(unittest.TestCase):
         names = {lb["text"] for lb in self.P.labels if lb.get("kind") == "name" and lb["band"]}
         tracks = {v.removeprefix("Track ") for v in self.device.values() if v.startswith("Track ")}
         self.assertTrue(names)
-        self.assertLessEqual(names - {"McKees Rocks", "McKeesport"}, tracks)  # the helix tracks keep their names
+        self.assertLessEqual(names, tracks)
         self.assertEqual(len(self.P.names_skipped), len([x for x in self.P.log if "names_last: left out" in x]))
 
     def test_audit_and_facts_on_the_candidate(self) -> None:

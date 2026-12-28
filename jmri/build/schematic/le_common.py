@@ -294,6 +294,20 @@ def le_station_labels(bands: Sequence[Band], data: Path | None = None) -> list[B
     return out
 
 
+def le_stations_by_hand(bands: Sequence[Band], data: Path | None = None) -> list[Band]:
+    """`bands` without the stations a sheet's section of preferences.json lists in `le_stations_by_hand`: the panel
+    has their names from panel_items.json, where a name stands by its tracks and not under the band. BuildError
+    naming a listed station no band has."""
+    prefs = layer_files.read_file("preferences", Path(pd.DATA if data is None else data))
+    hand = {n for k, sheet in prefs.items() if not k.startswith("_") for n in sheet.get("le_stations_by_hand", ())}
+    if lost := hand - {n for _t, _b, opts in bands for n in opts.get("stations") or {}}:
+        raise BuildError(f"preferences.json: le_stations_by_hand names {', '.join(sorted(lost))}, no station drawn")
+    return [
+        (t, b, dict(o, stations={n: e for n, e in o["stations"].items() if n not in hand}) if o.get("stations") else o)
+        for t, b, o in bands
+    ]
+
+
 ALIGN_SIDES = ("left", "centre", "right")
 
 

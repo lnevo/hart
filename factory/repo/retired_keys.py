@@ -1,4 +1,4 @@
-"""Retired keys are never given again (ADR-039 decision 4; factory/data/README.md, Retiring a key)."""
+"""A retired key is given again only when its name comes back into use and its row goes (ADR-039 decision 4; factory/data/README.md, Retiring a key)."""
 
 from __future__ import annotations
 
@@ -139,18 +139,16 @@ def register_problems(
     rows = _by_key(now)
     problems = []
     for (kind, old), row in _by_key(was).items():
-        new = row["new_key"]
         if (kind, old) in rows:
-            if rows[(kind, old)]["new_key"] != new:
+            if rows[(kind, old)]["new_key"] != (new := row["new_key"]):
                 problems.append(
                     f"{RETIRED}: {kind} {old!r} had new_key {new!r} at {base[:12]}; a row's new_key does not change"
                 )
             continue
-        keys = held.get(kind, set())
-        if not (new and old in keys and new not in keys and (kind, new) in rows):
+        if old not in held.get(kind, set()):
             problems.append(
                 f"{RETIRED}: the {kind} row for {old!r} was there at {base[:12]} and is gone; a row goes only when "
-                f"the key comes back to its record (new_key {new!r}) and a row retires that new_key"
+                "the naming convention gives the key again and the master holds it"
             )
     return problems
 

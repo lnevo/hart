@@ -5,21 +5,21 @@
     "inputs/staging.json": "7ee0d745489befc7a74ee464bd4d1a550207592f6243716045e26dc95e88263d",
     "plan_overrides.json": "e5a8d0b8f701bf0fee5c19f97d2caca029cfe6feb5e0e5d8f133fe51a09e2067",
     "plugin": "dfb8de1f2e73139adc5df9beecab25eed5618fed",
-    "preferences.json": "9ba9edcaf9fa0e080146cc74f8345067723c735551b50ba0a82451f485bc4e1b",
+    "preferences.json": "8671364b4efd5bc4af51e2e5a8cdd27f937d26673d76bd0bae9be8ac53e7a6ce",
     "script": "d22521945bcaa77c5992b3e716cfed7f8262103876115ac4a8621697fa81e288",
     "signals.json": "e651d513d38e6728eb580c7c2092d796878d70d9553584966a68edb958ca7479"
   },
   "sheets": {
-    "schematic-system-draft.svg": "2af368bbbd32ac096fa43c3c72170e2864e9a8bb12c3275a0d855d93389c92cf",
+    "schematic-system-draft.svg": "bfdfb709664998462496cf27b7660b53a2f67d2320c10ca4ee40b08037045ef7",
     "stations/barn.svg": "bc84bc7f95c77b7d8e0528e371f7855a7d5e318cc8a8433d020e82bb0ba11b0c",
     "stations/brick-and-plane.svg": "c0af46f081bb7169288ffce1118a38b20277e43b5f219f435a188cdd176352cf",
     "stations/east-end.svg": "d56416fcba34c33a74d38754e8e6647021cc463d51c76016bc1e0409296603cb",
-    "stations/main-level.svg": "894a13eb73b8b3f1efcee90ac040e0ca439e0239606cb8fea40e1992f001a7b7",
-    "stations/princess.svg": "015c630f2449f70d473fbd0b17aa2677bf4b9feb6fe46b00bfe8437fd12c3967",
+    "stations/main-level.svg": "463738ee823e41594e806946ccf1cc53e82633c74a01ccb19b3bd0a2c43ac1c5",
+    "stations/princess.svg": "0367fc47f2996adf48f840dbb4df3bdbac8de3d1e822862f2a3b53cc796083c9",
     "stations/south-yard-and-east-end.svg": "13f8df61c5c7f6998968327f54920e0403edc426d6a141d0922322382183de56",
     "stations/south-yard.svg": "fb8aa86805c157814e91b47a11b98814fd4aafd75cc5bdbd327d312923b4980c",
-    "stations/staging-level.svg": "5c78dd6616f3ccbd7eef43565278c963f4a3ea9ec6b0715c8e974c7c34d34563",
-    "stations/upper-level.svg": "feb1c7cfe2b279926115af9ae77d0b6f8d1ae7e1d60c724fa9c96ee38ff6ac45"
+    "stations/staging-level.svg": "92ff9715dac3af6b505212ccade4c71afd291120e3ae3243ba01135ae97f62c1",
+    "stations/upper-level.svg": "868634f3646bebe06ac372c853094b34f0be26a35108212673fec7a1b521cd65"
   },
   "version": 1
 }

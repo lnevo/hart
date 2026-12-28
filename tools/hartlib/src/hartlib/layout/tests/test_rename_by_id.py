@@ -200,9 +200,7 @@ class RenameInPreferencesAndStations(unittest.TestCase):
         labels = got["staging"]["le_labels"]
         self.assertEqual(labels["name_columns"], [["S-R", "South 1", "S-2", "S-3", "S-4"]])
         self.assertEqual(labels["extra_follow"], [["Track Brick 1", "Track W-2"]])
-        self.assertEqual(
-            got["main_upper"]["track_labels"], {"Helix Outer": "McKees Rocks", "Helix Inner": "McKeesport"}
-        )
+        self.assertEqual(got["main_upper"]["helix_tags"], ["Helix Outer", "Helix Inner"])
         self.assertEqual(layer_files.merged(self.schematic)["staging"]["left_end"], "Brick 1")
 
     def test_the_station_tracks_take_the_new_names(self) -> None:

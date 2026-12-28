@@ -76,7 +76,7 @@ SWITCH_TIPS = {
 # two groups infer_plant gives that are no station. Empty map `cp` falls through to infer_plant.
 PLANT_STATIONS = (
     "st:brick",
-    "st:plane-2",
+    "st:plane",
     "st:barn",
     "st:engine-house",
     "st:south-yard",

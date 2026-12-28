@@ -228,7 +228,7 @@ class OneErrorTypeTest(unittest.TestCase):
 BEFORE = {
     "1": {
         "st:brick": "1 3",
-        "st:plane-2": "5",
+        "st:plane": "5",
         "st:barn": "7",
         "st:engine-house": "9 11 13",
         "st:south-yard": "15 17 19 21",
@@ -259,7 +259,7 @@ class SwitchPlaceTest(unittest.TestCase):
     def test_a_switch_in_two_stations_takes_its_desk_area(self):
         self.assertEqual(places.switch_place(1, 3), "st:brick")  # also in West Yard, of the Brick area
         self.assertEqual(places.switch_place("1", "9"), "st:engine-house")
-        self.assertEqual(places.switch_place("1", "5"), "st:plane-2")
+        self.assertEqual(places.switch_place("1", "5"), "st:plane")
         self.assertEqual(places.switch_place("2", "101"), "")  # a local switch
 
     def test_a_copy_of_the_lists_names_its_own_turnouts(self):

@@ -137,12 +137,12 @@
 <path d="M1415.0,29.0 L1420.0,29.0 L1420.0,115.0 L1415.0,115.0" stroke-width="1.4"/>
 <path d="M476.0,226.0 L476.0,220.0" stroke-width="1"/>
 <path d="M476.0,213.6 L479.2,216.8 L476.0,220.0 L472.8,216.8 Z" stroke-width="1" fill="#fff"/>
-<path d="M1477.2,86.0 L1477.2,92.0" stroke-width="1"/>
-<path d="M1477.2,92.0 L1480.4,95.2 L1477.2,98.4 L1474.0,95.2 Z" stroke-width="1" fill="#fff"/>
 <path d="M1461.0,58.0 L1461.0,52.0" stroke-width="1"/>
 <path d="M1461.0,45.6 L1464.2,48.8 L1461.0,52.0 L1457.8,48.8 Z" stroke-width="1" fill="#fff"/>
-<path d="M1532.0,58.0 L1532.0,52.0" stroke-width="1"/>
-<path d="M1532.0,45.6 L1535.2,48.8 L1532.0,52.0 L1528.8,48.8 Z" stroke-width="1" fill="#fff"/>
+<path d="M1477.2,86.0 L1477.2,92.0" stroke-width="1"/>
+<path d="M1477.2,92.0 L1480.4,95.2 L1477.2,98.4 L1474.0,95.2 Z" stroke-width="1" fill="#fff"/>
+<path d="M1532.0,58.0 L1532.0,64.0" stroke-width="1"/>
+<path d="M1532.0,64.0 L1535.2,67.2 L1532.0,70.4 L1528.8,67.2 Z" stroke-width="1" fill="#fff"/>
 <path d="M1246.3,86.0 L1246.3,92.0" stroke-width="1"/>
 <path d="M1246.3,92.0 L1249.5,95.2 L1246.3,98.4 L1243.1,95.2 Z" stroke-width="1" fill="#fff"/>
 <text x="0.0" y="4.0" font-size="12" text-anchor="start" font-weight="bold" fill="#000" stroke="none" letter-spacing="1.5">STAGING LEVEL</text>
@@ -163,7 +163,6 @@
 <text x="1050.0" y="274.0" font-size="12" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" letter-spacing="1">EAST END</text>
 <text x="1372.0" y="274.0" font-size="12" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" letter-spacing="1">PRINCESS</text>
 <text x="1372.0" y="285.0" font-size="8" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.5">32 CARS</text>
-<text x="1470.0" y="70.1" font-size="8.5" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.4">MCKEES ROCKS</text>
 <text x="92.1" y="221.7" font-size="8" text-anchor="start" font-weight="normal" fill="#000" stroke="none" >2L</text>
 <text x="148.1" y="194.6" font-size="8" text-anchor="start" font-weight="normal" fill="#000" stroke="none" >4LA</text>
 <text x="400.1" y="221.7" font-size="8" text-anchor="start" font-weight="normal" fill="#000" stroke="none" >6LB</text>
@@ -184,13 +183,12 @@
 <text x="1110.4" y="111.6" font-size="8" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" >32R</text>
 <text x="1422.1" y="81.7" font-size="8" text-anchor="start" font-weight="normal" fill="#000" stroke="none" >38LA</text>
 <text x="1450.1" y="110.6" font-size="8" text-anchor="start" font-weight="normal" fill="#000" stroke="none" >38LB</text>
-<text x="1477.2" y="105.1" font-size="6.5" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" >7</text>
-<text x="1505.0" y="81.0" font-size="8.5" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.4">MCKEESPORT</text>
 <text x="525.0" y="191.0" font-size="8" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" >7</text>
 <text x="554.1" y="194.6" font-size="8" text-anchor="start" font-weight="normal" fill="#000" stroke="none" >8LA</text>
 <text x="63.0" y="239.0" font-size="8" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" >1</text>
 <text x="33.9" y="236.1" font-size="8" text-anchor="end" font-weight="normal" fill="#000" stroke="none" >2R</text>
 <text x="497.0" y="193.0" font-size="8.5" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.4">SCALE (20)</text>
+<text x="1505.0" y="53.0" font-size="8.5" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.4">HELIX OUTER</text>
 <text x="162.1" y="166.6" font-size="8" text-anchor="start" font-weight="normal" fill="#000" stroke="none" >4LB</text>
 <text x="414.1" y="194.6" font-size="8" text-anchor="start" font-weight="normal" fill="#000" stroke="none" >6LA</text>
 <text x="1170.1" y="81.7" font-size="8" text-anchor="start" font-weight="normal" fill="#000" stroke="none" >34L</text>
@@ -204,19 +202,21 @@
 <text x="133.0" y="221.0" font-size="8.5" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.4">BRICK-PLANE</text>
 <text x="630.0" y="109.0" font-size="8.5" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.4">EH-2 (4)</text>
 <text x="686.0" y="81.0" font-size="8.5" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.4">EH-1 (7)</text>
-<text x="154.0" y="210.1" font-size="8.5" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.4">W-1 (14)</text>
+<text x="1470.0" y="81.0" font-size="8.5" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.4">HELIX INNER</text>
 <text x="1461.0" y="43.6" font-size="6.5" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" >7</text>
-<text x="1532.0" y="43.6" font-size="6.5" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" >7.5</text>
+<text x="1477.2" y="105.1" font-size="6.5" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" >7</text>
+<text x="154.0" y="210.1" font-size="8.5" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.4">W-1 (14)</text>
+<text x="1532.0" y="77.1" font-size="6.5" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" >7.5</text>
 <text x="1029.0" y="163.0" font-size="8" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" >25</text>
 <text x="1057.0" y="135.0" font-size="8" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" >27</text>
 <text x="714.0" y="209.5" font-size="8.5" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" letter-spacing="0.4">"ENGINE HOUSE" [EH]</text>
 <text x="855.5" y="74.0" font-size="8.5" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" letter-spacing="0.4">"SOUTH YARD" [SY]</text>
 <text x="882.0" y="98.1" font-size="8.5" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.4">S-R (30)</text>
 <text x="756.0" y="221.0" font-size="8.5" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.4">MAIN EAST</text>
-<text x="1540.0" y="25.0" font-size="8.5" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.4">K-1 (16)</text>
 <text x="910.0" y="165.0" font-size="8.5" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.4">S-3 (19)</text>
 <text x="616.0" y="193.0" font-size="8.5" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.4">BARN (4)</text>
 <text x="1162.0" y="53.0" font-size="8.5" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.4">WEST EXT</text>
+<text x="1540.0" y="25.0" font-size="8.5" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.4">K-1 (16)</text>
 <text x="1101.7" y="149.6" font-size="8" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" >34R</text>
 <text x="105.0" y="211.0" font-size="8" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" >3</text>
 <text x="1393.0" y="71.0" font-size="8" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" >39</text>

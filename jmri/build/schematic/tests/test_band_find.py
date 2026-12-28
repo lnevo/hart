@@ -543,13 +543,18 @@ class LeNestedStationLabels(unittest.TestCase):
             ):
                 le_common.le_station_labels(self.bands())
 
-    def test_the_committed_preferences_leave_engine_house_off_staging(self):
+    def test_the_committed_preferences_name_west_yard_by_hand(self):
         bands, _page = le_common.schematic()
-        got = le_common.le_station_labels(bands)
-        self.assertIn("Engine House", bands[0][2]["stations"])
-        self.assertNotIn("Engine House", got[0][2]["stations"])
-        self.assertIn("Barn", got[0][2]["stations"])
-        self.assertIn("West Yard", got[0][2]["stations"])
+        got = le_common.le_stations_by_hand(le_common.le_station_labels(bands))
+        self.assertEqual(set(bands[0][2]["stations"]) - set(got[0][2]["stations"]), {"West Yard"})
+        self.assertIn("Engine House", got[0][2]["stations"])
+
+    def test_a_hand_placed_station_no_band_has_stops(self):
+        with (
+            Folder(overrides(), self.prefs({"le_stations_by_hand": ["Nowhere"]})),
+            self.assertRaisesRegex(BuildError, "le_stations_by_hand names Nowhere, no station drawn"),
+        ):
+            le_common.le_stations_by_hand(self.bands())
 
 
 if __name__ == "__main__":

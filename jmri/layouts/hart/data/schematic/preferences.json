@@ -120,6 +120,10 @@
   "_le_band_align": "Layout Editor only (owner, 2026-11-16; moved here from build_layout_le.py, 2026-11-20): on the three-level panel, staging (level 1) stands against the left edge, where it stands drawn alone, however wide the other levels are. Keyed by level, found by the band's level in plan_overrides.json, never by its title; build_layout_le.py gives it to the plugin as the page's band_align, which the published sheet does not read.",
   "le_nested_station_labels": false,
   "_le_nested_station_labels": "Layout Editor only (owner, 2026-11-20): false leaves out of the Layout Editor panel's station names each station of this section's level that is a desk area nested in a station of another (stations.csv, hartlib.layout.railroad.nested_own_areas). None is since 2026-12-28, when Barn became Switch 7 only and Engine House a place beside it (owner); West Yard, inside Brick's own BK area, keeps its name. True, or not set, names every station.",
+  "le_stations_by_hand": [
+   "West Yard"
+  ],
+  "_le_stations_by_hand": "Layout Editor only (owner, 2026-12-28): West Yard's name stands beside its tracks W-1 and W-2, placed by panel_items.json (west-yard), not under the band.",
   "le_crossover_angle": {
    "Staging": 45
   },
@@ -398,10 +402,10 @@
    }
   },
   "_le_band_labels": "Each level's own label options (owner, 2026-11-16). Main and upper at staging's grid (the three-level candidate) are denser than staging, so every block's contents icon comes first and a track name with no room is left out (logged; names_last), and the icons are 12 px, the short reserve still tried before none: at 13 px three have no clean spot at any reserve (staging keeps 13). numbers_below: SW-101 on its crossover's bottom track side, clear of 103 drawn tight above it. hidden_names: track 101-103, the short track inside the 101/103 three-way, has no name on the Layout Editor panel; it keeps it everywhere else. names_first: Tracks 101 Spur 1, 101 Spur 2 and 103 Spur keep their names beside their tracks, placed before the block contents icons, which take the next clean spots (owner, 2026-11-27: under names_last the icons took the spots by the tracks and pushed the names away). With them there, Track 101-103's icon has no clean spot and is left out (logged; it is in optional_block_contents); the owner does not need it shown (2026-11-27). optional_block_contents: Track 227-231 (227-233 before the upper renumber) is 16 px between switches 227 and 231, and with Masts 228RA and 228RB beside it no clean spot is left for its icon, which may be left out (logged; 2026-11-16). crowded_block_contents (OS Switch 235, 2026-11-20) went on 2026-11-21 (row 10 of the source-data hand-off): its icon finds a clean spot again (with the short reserve, room made by moving Track 235 Spur's name and icon), so the entry changed nothing; give it back if the icon is dropped again. Every part's block contents icon is optional (optional_block_contents: the level's parts in devices.csv; owner, 2026-11-20).",
-  "track_labels": {
-   "block:39B-helix": "McKees Rocks",
-   "block:37B-helix": "McKeesport"
-  },
-  "_track_labels": "The label drawn for a track in place of its plan name, keyed by the staging helix block's ID (owner, 2026-11-21), on every output: the schematic and station sheets (the plugin's track_labels, sheet-wide, so this one section gives it for staging too), the Layout Editor labels, the CATS desks and the track-plan article (HART's builders read this same key). The helix tracks' plan names, Helix Outer and Helix Inner, name their blocks by the ordinary rule (Track <plan name>); the labels are the places each runs toward. Temporary: a moving target until the layout expands, when these labels change or go."
+  "helix_tags": [
+   "Helix Outer",
+   "Helix Inner"
+  ],
+  "_helix_tags": "Helix Outer is H1 and Helix Inner H2 on every sheet. The tracks print their plan names: their McKees Rocks and McKeesport labels (track_labels) were placeholders and went on 2026-12-28 (owner)."
  }
 }
