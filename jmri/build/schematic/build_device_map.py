@@ -581,17 +581,14 @@ def master_outputs(
     names = staging_part_names(f)
     staging, drawn = staging_rows(bands, joined, runs, f, StagingSources(part_names=names))
     check_numbers_kept(staging, names)
-    wired = staging_wired_rows(f)
-    check_switch_ids(staging + wired)
-    main, made = owned_rows(out.rows, out.parts, f)
+    main, made = owned_rows([*out.rows, *staging_switch_rows(f)], out.parts, f)
+    check_switch_ids([*staging, *(r for r in main if r["level"] == str(STAGING_LEVEL))])
     # every block as generated (its drawn name), for follow_renames to see which ones the owner renamed
     generated = [
         *made,
         *(dict(r, user_name=drawn[r["id"]]) if r["layer"] == "block" and r["id"] in drawn else r for r in staging),
     ]
-    every: list[Mapping[str, str]] = [
-        dict(r) for r in device_merge.follow_renames([*main, *staging, *wired], generated)
-    ]
+    every: list[Mapping[str, str]] = [dict(r) for r in device_merge.follow_renames([*main, *staging], generated)]
     # staging's masts and heads, from the block rows above (device_map_masts: one writer of every level's mast and
     # head rows)
     try:
