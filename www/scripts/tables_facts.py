@@ -42,7 +42,7 @@ GROUPS = {
     "turnouts": (
         "objects",
         "Turnouts",
-        "The switches, their DCC twins, and internal turnouts for the main and upper levels.",
+        "The switches, their DCC twins, and internal turnouts for the main level.",
     ),
     "memories": (
         "objects",
@@ -67,7 +67,7 @@ GROUPS = {
     "LogixNGs": (
         "objects",
         "LogixNG",
-        'Newer logic that <a href="#logixng">hides windows and clears the main and upper block sensors at startup</a>: the LogixNGs, their ConditionalNGs and their actions.',
+        'Newer logic that <a href="#logixng">hides windows and clears the main level block sensors at startup</a>: the LogixNGs, their ConditionalNGs and their actions.',
     ),
     "LogixNGConditionalNGs": ("objects", "LogixNG", None),
     "LogixNGDigitalActions": ("objects", "LogixNG", None),

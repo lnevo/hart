@@ -102,8 +102,7 @@
         <li>"Main and upper block sensors clear on start" sets the block sensors of the main and upper
           levels to clear. (A block is a stretch of track, and its sensor says if a train is there.) A
           signal does not clear into a block whose state is unknown. It also sets those levels' turnouts
-          to normal. Switches 227 and 229 start thrown instead, so the main runs round the peninsula
-          loop. These sensors and turnouts are internal, because those levels have no field
+          to normal. These sensors and turnouts are internal, because those levels have no field
           detectors or switch machines in JMRI yet.</li>
       </ul>
 
@@ -135,14 +134,14 @@
 
       <h2 id="two-brains">Who drives the mast lamps</h2>
       <p>
-        The device master, the list of planned field devices, plans <!--ja:planned-masts-->98<!--/ja--> signal masts: <!--ja:planned-mu-->68<!--/ja--> on the main and upper levels and <!--ja:planned-staging-->30<!--/ja--> in staging.
-        <!--ja:planned-lit-->69<!--/ja--> of them get lamps. The other <!--ja:planned-hidden-->29<!--/ja--> are hidden staging masts that only JMRI sees. Small field
+        The device master, the list of planned field devices, plans <!--ja:planned-masts-->62<!--/ja--> signal masts: <!--ja:planned-mu-->32<!--/ja--> on the main and upper levels and <!--ja:planned-staging-->30<!--/ja--> in staging.
+        <!--ja:planned-lit-->43<!--/ja--> of them get lamps. The other <!--ja:planned-hidden-->19<!--/ja--> are hidden staging masts that only JMRI sees. Small field
         electronics drive the lamps (the nodes on <a href="bridge.html">LCOS and the Arduino bridge</a> and
         in the <a href="../roster/index.html">device viewer</a>). The nodes have signal logic of their own, and JMRI has SML. If both drove one lamp, they could disagree. If a JMRI session crashed while it drove the lamps, the lamps could freeze on their last color.
       </p>
       <p>
         So one switch decides whether JMRI's logic or the field logic is in charge. In SML, each pair of a source mast and a destination mast has a stock Enabled checkbox. The switch ticks or unticks it. Today <!--ja:wired-masts-->one<!--/ja--> <!--ja:wired-masts-noun-->mast<!--/ja--> in the tables is wired to field heads, with <!--ja:wired-dests-->one<!--/ja--> destination, all moved
-        together. The other <!--ja:other-sources-->68<!--/ja--> sources, with <!--ja:other-dests-->167<!--/ja--> destinations, have no field heads yet. They stay enabled. The script finds the field masts in the tables, as the masts whose heads are LCOS heads, so each mast joins once its node is wired.
+        together. The other <!--ja:other-sources-->42<!--/ja--> sources, with <!--ja:other-dests-->80<!--/ja--> destinations, have no field heads yet. They stay enabled. The script finds the field masts in the tables, as the masts whose heads are LCOS heads, so each mast joins once its node is wired.
       </p>
       <p>
         JMRI's virtual signal heads link the two. A head is one signal light unit on a mast. SML sets the

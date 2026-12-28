@@ -449,7 +449,7 @@
     <sensor inverted="false">
       <systemName>IS:HART:C3:B:101-105</systemName>
       <userName>BS 101-105</userName>
-      <comment>internal, not wired | planned M2S4204 (draft)</comment>
+      <comment>internal, not wired | planned M2S4202 (draft)</comment>
     </sensor>
     <sensor inverted="false">
       <systemName>IS:HART:C3:B:103_Spur</systemName>
@@ -459,7 +459,7 @@
     <sensor inverted="false">
       <systemName>IS:HART:C3:B:105-107</systemName>
       <userName>BS 105-107</userName>
-      <comment>internal, not wired | planned M2S4205 (draft)</comment>
+      <comment>internal, not wired | planned M2S4203 (draft)</comment>
     </sensor>
     <sensor inverted="false">
       <systemName>IS:HART:C3:B:107-109</systemName>
@@ -524,7 +524,7 @@
     <sensor inverted="false">
       <systemName>IS:HART:C3:B:123-125</systemName>
       <userName>BS 123-125</userName>
-      <comment>internal, not wired | planned M2S4206 (draft)</comment>
+      <comment>internal, not wired | planned M2S3202 (draft)</comment>
     </sensor>
     <sensor inverted="false">
       <systemName>IS:HART:C3:B:123_Spur</systemName>
@@ -669,12 +669,12 @@
     <sensor inverted="false">
       <systemName>IS:HART:C3:B:OS123</systemName>
       <userName>BS Switch 123</userName>
-      <comment>internal, not wired | planned M2S4202 (draft)</comment>
+      <comment>internal, not wired | planned M2S3200 (draft)</comment>
     </sensor>
     <sensor inverted="false">
       <systemName>IS:HART:C3:B:OS125</systemName>
       <userName>BS Switch 125</userName>
-      <comment>internal, not wired | planned M2S4203 (draft)</comment>
+      <comment>internal, not wired | planned M2S3201 (draft)</comment>
     </sensor>
     <sensor inverted="false">
       <systemName>IS:HART:C3:B:OS127</systemName>
@@ -917,12 +917,12 @@
     <turnout feedback="DIRECT" inverted="false" automate="Off">
       <systemName>IT:HART:C3:123</systemName>
       <userName>Switch 123</userName>
-      <comment>CP 123 | Switch 123 | internal, not wired | planned M2T4210 (draft)</comment>
+      <comment>CP 123 | Switch 123 | internal, not wired | planned M2T3208 (draft)</comment>
     </turnout>
     <turnout feedback="DIRECT" inverted="false" automate="Off">
       <systemName>IT:HART:C3:125</systemName>
       <userName>Switch 125</userName>
-      <comment>CP 123 | Switch 125 | internal, not wired | planned M2T4211 (draft)</comment>
+      <comment>CP 123 | Switch 125 | internal, not wired | planned M2T3209 (draft)</comment>
     </turnout>
     <turnout feedback="DIRECT" inverted="false" automate="Off">
       <systemName>IT:HART:C3:127</systemName>
@@ -1300,12 +1300,12 @@
     <signalhead class="jmri.implementation.configurexml.VirtualSignalHeadXml">
       <systemName>IH:HART:C3:102LA</systemName>
       <userName>Head 102LA</userName>
-      <comment>CP 101 | Switch 101 | internal, not wired | planned IH3234 (draft)</comment>
+      <comment>CP 101 | Switch 101 | internal, not wired | planned IH4236 (draft)</comment>
     </signalhead>
     <signalhead class="jmri.implementation.configurexml.VirtualSignalHeadXml">
       <systemName>IH:HART:C3:102LB</systemName>
       <userName>Head 102LB</userName>
-      <comment>CP 101 | Switch 101 | internal, not wired | planned IH3235 (draft)</comment>
+      <comment>CP 101 | Switch 101 | internal, not wired | planned IH4237 (draft)</comment>
     </signalhead>
     <signalhead class="jmri.implementation.configurexml.VirtualSignalHeadXml">
       <systemName>IH:HART:C3:102R_Bottom</systemName>
@@ -1330,12 +1330,12 @@
     <signalhead class="jmri.implementation.configurexml.VirtualSignalHeadXml">
       <systemName>IH:HART:C3:106RA</systemName>
       <userName>Head 106RA</userName>
-      <comment>CP 101 | Switch 105 | internal, not wired | planned IH3236 (draft)</comment>
+      <comment>CP 101 | Switch 105 | internal, not wired | planned IH4238 (draft)</comment>
     </signalhead>
     <signalhead class="jmri.implementation.configurexml.VirtualSignalHeadXml">
       <systemName>IH:HART:C3:106RB</systemName>
       <userName>Head 106RB</userName>
-      <comment>CP 101 | Switch 105 | internal, not wired | planned IH3237 (draft)</comment>
+      <comment>CP 101 | Switch 105 | internal, not wired | planned IH4239 (draft)</comment>
     </signalhead>
     <signalhead class="jmri.implementation.configurexml.VirtualSignalHeadXml">
       <systemName>IH:HART:C3:108R_Bottom</systemName>
@@ -1400,32 +1400,32 @@
     <signalhead class="jmri.implementation.configurexml.VirtualSignalHeadXml">
       <systemName>IH:HART:C3:124R_Bottom</systemName>
       <userName>Head 124R Bottom</userName>
-      <comment>CP 123 | Switch 123 | internal, not wired | planned IH4237 (draft)</comment>
+      <comment>CP 123 | Switch 123 | internal, not wired | planned IH3233 (draft)</comment>
     </signalhead>
     <signalhead class="jmri.implementation.configurexml.VirtualSignalHeadXml">
       <systemName>IH:HART:C3:124R_Top</systemName>
       <userName>Head 124R Top</userName>
-      <comment>CP 123 | Switch 123 | internal, not wired | planned IH4236 (draft)</comment>
+      <comment>CP 123 | Switch 123 | internal, not wired | planned IH3232 (draft)</comment>
     </signalhead>
     <signalhead class="jmri.implementation.configurexml.VirtualSignalHeadXml">
       <systemName>IH:HART:C3:126LA_Bottom</systemName>
       <userName>Head 126LA Bottom</userName>
-      <comment>CP 123 | Switch 125 | internal, not wired | planned IH4239 (draft)</comment>
+      <comment>CP 123 | Switch 125 | internal, not wired | planned IH3235 (draft)</comment>
     </signalhead>
     <signalhead class="jmri.implementation.configurexml.VirtualSignalHeadXml">
       <systemName>IH:HART:C3:126LA_Top</systemName>
       <userName>Head 126LA Top</userName>
-      <comment>CP 123 | Switch 125 | internal, not wired | planned IH4238 (draft)</comment>
+      <comment>CP 123 | Switch 125 | internal, not wired | planned IH3234 (draft)</comment>
     </signalhead>
     <signalhead class="jmri.implementation.configurexml.VirtualSignalHeadXml">
       <systemName>IH:HART:C3:126LB_Bottom</systemName>
       <userName>Head 126LB Bottom</userName>
-      <comment>CP 123 | Switch 125 | internal, not wired | planned IH3233 (draft)</comment>
+      <comment>CP 123 | Switch 125 | internal, not wired | planned IH3237 (draft)</comment>
     </signalhead>
     <signalhead class="jmri.implementation.configurexml.VirtualSignalHeadXml">
       <systemName>IH:HART:C3:126LB_Top</systemName>
       <userName>Head 126LB Top</userName>
-      <comment>CP 123 | Switch 125 | internal, not wired | planned IH3232 (draft)</comment>
+      <comment>CP 123 | Switch 125 | internal, not wired | planned IH3236 (draft)</comment>
     </signalhead>
   </signalheads>
   <signalmasts class="jmri.managers.configurexml.DefaultSignalMastManagerXml">
@@ -1456,13 +1456,13 @@
     <signalmast class="jmri.implementation.configurexml.SignalHeadSignalMastXml">
       <systemName>IF$shsm:basic:one-low(IH:HART:C3:102LB)</systemName>
       <userName>Mast 102LB</userName>
-      <comment>CP 101 | Switch 101 | West | planned IF$shsm:basic:one-low(IH3235) (draft)</comment>
+      <comment>CP 101 | Switch 101 | West | planned IF$shsm:basic:one-low(IH4237) (draft)</comment>
       <unlit allowed="no" />
     </signalmast>
     <signalmast class="jmri.implementation.configurexml.SignalHeadSignalMastXml">
       <systemName>IF$shsm:basic:one-low(IH:HART:C3:106RB)</systemName>
       <userName>Mast 106RB</userName>
-      <comment>CP 101 | Switch 105 | East | planned IF$shsm:basic:one-low(IH3237) (draft)</comment>
+      <comment>CP 101 | Switch 105 | East | planned IF$shsm:basic:one-low(IH4239) (draft)</comment>
       <unlit allowed="no" />
     </signalmast>
     <signalmast class="jmri.implementation.configurexml.SignalHeadSignalMastXml">
@@ -1564,13 +1564,13 @@
     <signalmast class="jmri.implementation.configurexml.SignalHeadSignalMastXml">
       <systemName>IF$shsm:basic:one-searchlight(IH:HART:C3:102LA)</systemName>
       <userName>Mast 102LA</userName>
-      <comment>CP 101 | Switch 101 | West | planned IF$shsm:basic:one-searchlight(IH3234) (draft)</comment>
+      <comment>CP 101 | Switch 101 | West | planned IF$shsm:basic:one-searchlight(IH4236) (draft)</comment>
       <unlit allowed="no" />
     </signalmast>
     <signalmast class="jmri.implementation.configurexml.SignalHeadSignalMastXml">
       <systemName>IF$shsm:basic:one-searchlight(IH:HART:C3:106RA)</systemName>
       <userName>Mast 106RA</userName>
-      <comment>CP 101 | Switch 105 | East | planned IF$shsm:basic:one-searchlight(IH3236) (draft)</comment>
+      <comment>CP 101 | Switch 105 | East | planned IF$shsm:basic:one-searchlight(IH4238) (draft)</comment>
       <unlit allowed="no" />
     </signalmast>
     <signalmast class="jmri.implementation.configurexml.SignalHeadSignalMastXml">
@@ -1600,7 +1600,7 @@
     <signalmast class="jmri.implementation.configurexml.SignalHeadSignalMastXml">
       <systemName>IF$shsm:basic:two-low(IH:HART:C3:126LB_Top)(IH:HART:C3:126LB_Bottom)</systemName>
       <userName>Mast 126LB</userName>
-      <comment>CP 123 | Switch 125 | West | planned IF$shsm:basic:two-low(IH3232)(IH3233) (draft)</comment>
+      <comment>CP 123 | Switch 125 | West | planned IF$shsm:basic:two-low(IH3236)(IH3237) (draft)</comment>
       <unlit allowed="no" />
     </signalmast>
     <signalmast class="jmri.implementation.configurexml.SignalHeadSignalMastXml">
@@ -1690,13 +1690,13 @@
     <signalmast class="jmri.implementation.configurexml.SignalHeadSignalMastXml">
       <systemName>IF$shsm:basic:two-searchlight(IH:HART:C3:124R_Top)(IH:HART:C3:124R_Bottom)</systemName>
       <userName>Mast 124R</userName>
-      <comment>CP 123 | Switch 123 | East | planned IF$shsm:basic:two-searchlight(IH4236)(IH4237) (draft)</comment>
+      <comment>CP 123 | Switch 123 | East | planned IF$shsm:basic:two-searchlight(IH3232)(IH3233) (draft)</comment>
       <unlit allowed="no" />
     </signalmast>
     <signalmast class="jmri.implementation.configurexml.SignalHeadSignalMastXml">
       <systemName>IF$shsm:basic:two-searchlight(IH:HART:C3:126LA_Top)(IH:HART:C3:126LA_Bottom)</systemName>
       <userName>Mast 126LA</userName>
-      <comment>CP 123 | Switch 125 | West | planned IF$shsm:basic:two-searchlight(IH4238)(IH4239) (draft)</comment>
+      <comment>CP 123 | Switch 125 | West | planned IF$shsm:basic:two-searchlight(IH3234)(IH3235) (draft)</comment>
       <unlit allowed="no" />
     </signalmast>
     <virtualsignalmast class="jmri.implementation.configurexml.VirtualSignalMastXml">

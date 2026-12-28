@@ -133,12 +133,10 @@ class CheckLevelBlocks(unittest.TestCase):
         self.addCleanup(os.rmdir, d)
         path = d / le_tables.NUMBERING.name
         text = le_tables.NUMBERING.read_text(encoding="utf-8")
-        old = "block:227C-241B#1,Track 227-241,,,"
-        self.assertIn(old, text)
-        path.write_text(text.replace(old, "block:227C-241B#1,,12,,"), encoding="utf-8")
+        path.write_text(text + "block:107B-109A,,1,,,\n", encoding="utf-8")  # Track 107-109 appended at the end
         self.addCleanup(os.remove, path)
         stale = le_tables.stale_block_beans(numbering_path=path)
-        self.assertIn("Track 227-241 1 (IB:C3:0108, not IB:C3:0128)", stale)
+        self.assertIn("Track 107-109 (IB:C3:0049, not IB:C3:0067)", stale)
 
 
 class CheckBound(unittest.TestCase):
@@ -319,9 +317,9 @@ class BandLevels(unittest.TestCase):
 
     def test_the_committed_bands(self):
         levels = plan_levels()
-        self.assertEqual(sorted(levels.values()), [1, 2, 3])
+        self.assertEqual(sorted(levels.values()), [1, 2, 2])
         bands = sorted(((t, {}, {}) for t in levels), key=lambda b: levels[b[0]])
-        self.assertEqual(le_common.band_levels(bands), [1, 2, 3])
+        self.assertEqual(le_common.band_levels(bands), [1, 2, 2])
         self.assertEqual(le_common.base_bands(bands), [0])
         self.assertEqual(le_common.STAGING_LEVELS, {1})
 

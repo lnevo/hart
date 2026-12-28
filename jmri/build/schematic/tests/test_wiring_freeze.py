@@ -66,7 +66,7 @@ class TheNodes(unittest.TestCase):
     def test_a_head_goes_round_frozen_pins(self):
         nodes = self.nodes()
         nodes.taken[(42, "turnout")] = {0, 1}  # one 12V board: OU1
-        nodes.freeze(wires('2,head,mast:123:B:west:top,,,,,,node:north-main-a,0,OU2,"1,2,3",wired,\n'))
+        nodes.freeze(wires('2,head,mast:123:B:east:top,,,,,,node:north-main-a,0,OU2,"1,2,3",wired,\n'))
         place = lambda pins: nodes.place_mast(2, "North", pins, prefer=[42])  # noqa: E731
         self.assertEqual(place((3,)), (42, [(1, 4233, ((2, 4), (2, 5), (2, 6)))]))  # OU2-4..6, not on 1..3
         self.assertEqual(place((3,)), (42, [(2, 4234, ((3, 1), (3, 2), (3, 3)))]))  # OU2-7, 8 too few: OU3
@@ -364,8 +364,8 @@ class TheBuild(unittest.TestCase):
             raise unittest.SkipTest(str(exc))
         cls.rr = bdm.railroad.Railroad(bdm.sources(), upto="inputs")
 
-    def build(self, frozen, pins=None):
-        _cp, rows, _parts = bdm.build(self.solved, bdm.MapInputs.of(self.rr), bdm.Supplied(frozen=frozen, pins=pins))
+    def build(self, frozen, pins=None, masts=None):
+        _cp, rows, _parts = bdm.build(self.solved, bdm.MapInputs.of(self.rr), bdm.Supplied(frozen=frozen, pins=pins, masts=masts))
         return {(r["layer"], r["user_name"]): r for r in rows}
 
     def freeze(self, cp, today="2026-11-21"):
@@ -379,14 +379,17 @@ class TheBuild(unittest.TestCase):
         return p, bdm.frozen_wires(p), pins
 
     def test_frozen_where_the_rule_would_not_put_it(self):
-        """Switch 123 frozen on node 22's Turnout 7 (OU2-7, 8) and Mast 124LA on OU4: the build keeps both, and no
+        """Switch 123 frozen on node 22's Turnout 7 (OU2-7, 8) and Mast 124R on OU4: the build keeps both, and no
         other device takes those numbers or pins."""
+        listed = bdm.read_mast_nodes()
+        listed["mast:123:B:east"] = listed["mast:123:B:east"]._replace(node=22)  # its listed node, Switch 123's here
         got = self.build(
             wires(
                 '2,turnout,switch:123,,,,,,node:north-upper-a,7,OU2,"7,8",wired,\n'
-                '2,head,mast:123:B:west:top,,,,,,node:north-upper-a,8,OU4,"1,2,3",wired,\n'
-                '2,head,mast:123:B:west:bottom,,,,,,node:north-upper-a,9,OU4,"4,5,6",wired,\n'
-            )
+                '2,head,mast:123:B:east:top,,,,,,node:north-upper-a,8,OU4,"1,2,3",wired,\n'
+                '2,head,mast:123:B:east:bottom,,,,,,node:north-upper-a,9,OU4,"4,5,6",wired,\n'
+            ),
+            masts=listed,
         )
         t = got[("turnout", "Switch 123")]
         self.assertEqual(
@@ -394,14 +397,14 @@ class TheBuild(unittest.TestCase):
             ("M2T2215", "22", "Node: 22 Turnout: 7 | OU: 2 Ports: 7,8"),
         )
         self.assertEqual(got[("turnout", "DCC Switch 123")]["comment"], t["comment"])
-        top = got[("head", "Head 124LA Top")]
+        top = got[("head", "Head 124R Top")]
         self.assertEqual((top["system_name"], top["comment"]), ("IH2240", "Node: 22 Signal: 8 | OU: 4 Ports: 1,2,3"))
-        self.assertIn("(IH2240)(IH2241)", got[("mast", "Mast 124LA")]["system_name"])
+        self.assertIn("(IH2240)(IH2241)", got[("mast", "Mast 124R")]["system_name"])
         on22 = [
             r
             for r in got.values()
             if str(r["node"]) == "22"
-            and r["user_name"] not in ("Switch 123", "DCC Switch 123", "Head 124LA Top", "Head 124LA Bottom")
+            and r["user_name"] not in ("Switch 123", "DCC Switch 123", "Head 124R Top", "Head 124R Bottom")
         ]
         self.assertNotIn("Node: 22 Turnout: 7", " ".join(r["comment"] for r in on22))
         self.assertFalse([r for r in on22 if "OU: 4 Ports: 1," in r["comment"]], "another head on OU4-1")
@@ -414,22 +417,22 @@ class TheBuild(unittest.TestCase):
         """Ports as wired, not three in a row: the comment gives them, and the rule's heads keep off them."""
         got = self.build(
             wires(
-                '2,head,mast:123:B:west:top,,,,,,node:north-main-a,8,OU4,"2,4,6",wired,\n'
-                '2,head,mast:123:B:west:bottom,,,,,,node:north-main-a,9,OU4,"1,3,5",wired,\n'
+                '2,head,mast:123:B:east:top,,,,,,node:north-main-a,8,OU4,"2,4,6",wired,\n'
+                '2,head,mast:123:B:east:bottom,,,,,,node:north-main-a,9,OU4,"1,3,5",wired,\n'
             )
         )
-        self.assertEqual(got[("head", "Head 124LA Top")]["comment"], "Node: 42 Signal: 8 | OU: 4 Ports: 2,4,6")
+        self.assertEqual(got[("head", "Head 124R Top")]["comment"], "Node: 42 Signal: 8 | OU: 4 Ports: 2,4,6")
 
     def test_freezing_a_mast_by_halves_stops(self):
-        with self.assertRaisesRegex(bdm.MapError, "Mast 124LA: wiring.csv freezes 1 of its 2 head"):
-            self.build(wires('2,head,mast:123:B:west:top,,,,,,node:north-main-a,8,OU4,"1,2,3",wired,\n'))
+        with self.assertRaisesRegex(bdm.MapError, "Mast 124R: wiring.csv freezes 1 of its 2 head"):
+            self.build(wires('2,head,mast:123:B:east:top,,,,,,node:north-main-a,8,OU4,"1,2,3",wired,\n'))
 
     def test_the_freeze_gives_the_same_map(self):
         """Freezing a control point as the rule has it changes no device row."""
         before = self.build([])
         p, frozen, pins = self.freeze("CP 123")
         self.assertEqual(wiring.digicon_rows(p), [])  # main and upper heads stay virtual: no Digicon head
-        self.assertEqual(len([w for w in frozen if w.kind == "head"]), 8)
+        self.assertEqual(len([w for w in frozen if w.kind == "head"]), 6)
         self.assertEqual(self.build(frozen, pins), before)
         self.assertEqual(wiring.audit(p), [])  # what the freeze wrote passes the audit
 
@@ -596,13 +599,13 @@ class TheCommand(unittest.TestCase):
                 node="31",
                 comment="Node: 31 Block: 2",
                 blocks="Track Helix Outer",
-                id="det:block:131AA-helix",
+                id="det:block:101A-helix",
             )
         ]
         got = fw.freeze_rows("CP 127", rows, {}, {"Track Helix Outer"}, "2026-11-21")
         self.assertEqual(
             [(r["kind"], r["id"], r["node"], r["index"]) for r in got],
-            [("detector", "det:block:131AA-helix", "node:helix-upper-b", "2")],
+            [("detector", "det:block:101A-helix", "node:helix-upper-b", "2")],
         )
         with self.assertRaisesRegex(fw.FreezeError, "no main or upper control point 'Princess'"):
             fw.freeze_rows("Princess", rows, {}, {"Track Helix Outer"}, "2026-11-21")

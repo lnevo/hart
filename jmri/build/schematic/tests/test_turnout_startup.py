@@ -95,7 +95,7 @@ class StartupActions(unittest.TestCase):
 
 
 class StartupThrown(unittest.TestCase):
-    def test_227_and_229_line_the_peninsula_loop(self):
+    def test_no_switch_of_the_plan_starts_thrown(self):
         import build_device_map as bdm
         import build_layout_le as ble
 
@@ -104,7 +104,7 @@ class StartupThrown(unittest.TestCase):
         except ble.BuildError as exc:  # the schematic-maps plugin is not checked out here, or not at its pin
             self.skipTest(f"no schematic: {exc}")
         bands, _joined, _runs, _corners = bdm.solve()
-        self.assertEqual(bdm.startup_thrown(bands), {"227", "229"})
+        self.assertEqual(bdm.startup_thrown(bands), set())  # no loop on the main level to line up
 
 
 if __name__ == "__main__":

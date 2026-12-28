@@ -13,7 +13,7 @@ The rules the pins hold (ADR-024):
   a home mast stands at its switch where the switch's OS block ends there (staging 8RA at Switch 7). Main and
   upper's links are parts of OS blocks but JMRI blocks of their own, so the masts facing them face the links;
   two masts of one number and direction are lettered A and B in the plan order of the tracks they face
-  (plan_tracks.letter_order), not by drawn row: Mast 210LA faces Track 209 Spur 1. Staging's 6L and 8R pairs keep
+  (plan_tracks.letter_order), not by drawn row. Staging's 6L and 8R pairs keep
   their letters as owner names in the field file.
 archive/history/wiki/STATUS_LOG.md and git log record when each of these changed.
 """
@@ -67,8 +67,8 @@ STAGING_VISIBLE = (
     ("38LB", "one-searchlight", 1, "37", "Track K-2", "OS Switch 37", "west"),
     ("40LA", "two-searchlight", 2, "39", "Track K-1", "OS Switch 39", "west"),
     ("40LB", "two-searchlight", 2, "39", "Track Helix Outer", "OS Switch 39", "west"),
-    ("67", "one-searchlight", 1, "", "Track K-2", "Track K-1", "west"),
-    ("68", "one-searchlight", 1, "", "Track K-1", "Track K-2", "east"),
+    ("82", "one-searchlight", 1, "", "Track K-2", "Track K-1", "east"),
+    ("81", "one-searchlight", 1, "", "Track K-1", "Track K-2", "west"),
 )
 # (mast, switch, facing, protects, dir) of the virtual masts (IF$vsm, one-low, no heads)
 STAGING_VIRTUAL = (
@@ -79,83 +79,42 @@ STAGING_VIRTUAL = (
     ("Bumper EH-1", "", "Track EH-1", "", "west"),
 )
 MAIN_UPPER_VISIBLE = (
-    ("A83", "one-searchlight", 1, "", "Track 107 Loop 2", "Track 107 Loop 1", "west"),
-    ("A84", "one-searchlight", 1, "", "Track 107 Loop 1", "Track 107 Loop 2", "east"),
-    ("108LA", "two-searchlight", 2, "107", "Track 107 Loop 1", "OS Switch 107", "west"),
-    ("108LB", "two-searchlight", 2, "107", "Track 107 Loop 2", "OS Switch 107", "west"),
-    ("110L", "two-low", 2, "109", "Track 105-109", "OS Switch 109", "west"),
-    ("112L", "two-low", 2, "111", "Track 101-111", "OS Switch 111", "west"),
-    ("118L", "two-low", 2, "117", "Track 115-117", "OS Switch 117", "west"),
-    ("120RA", "two-searchlight", 2, "119", "Track 119-123", "OS Switch 119a", "east"),
-    ("120RB", "two-searchlight", 2, "119", "Track 119-121", "OS Switch 119b", "east"),
-    ("124LA", "two-searchlight", 2, "123", "Track 119-123", "OS Switch 123", "west"),
-    ("124LB", "two-searchlight", 2, "123", "Track 121-123", "OS Switch 123", "west"),
-    ("126RA", "two-searchlight", 2, "125", "Track 125-127", "OS Switch 125", "east"),
-    ("126RB", "two-low", 2, "125", "Track 125-129", "OS Switch 125", "east"),
-    ("128LA", "two-searchlight", 2, "127", "Track 125-127", "OS Switch 127", "west"),
-    ("128LB", "two-searchlight", 2, "127", "Track 127-221", "OS Switch 127", "west"),
-    ("132RA", "two-searchlight", 2, "131", "Track Helix Outer", "OS Switch 131", "east"),
-    ("132RB", "two-searchlight", 2, "131", "Track Helix Inner", "OS Switch 131", "east"),
-    ("B92", "one-searchlight", 1, "", "Track 227-241 2", "Track 227-241 1", "east"),
-    ("B93", "one-searchlight", 1, "", "Track 227-241 1", "Track 227-241 2", "west"),
-    ("202R", "two-low", 2, "201", "Track 201-205", "OS Switch 201", "east"),
-    ("204RA", "two-searchlight", 2, "203", "Track 203-211", "OS Switch 203", "east"),
-    ("204RB", "two-low", 2, "203", "Track 203-207", "OS Switch 203", "east"),
-    ("212LA", "one-searchlight", 1, "211", "Track 203-211", "OS Switch 211b", "west"),
-    ("212LB", "two-low", 2, "211", "Track 207-211", "OS Switch 211a", "west"),
-    ("212RA", "one-searchlight", 1, "211", "Track 211-217 1", "OS Switch 211a", "east"),
-    ("212RB", "two-searchlight", 2, "211", "Track 211-217 2", "OS Switch 211b", "east"),
-    ("218LA", "one-searchlight", 1, "217", "Track 211-217 1", "OS Switch 217b", "west"),
-    ("218LB", "two-searchlight", 2, "217", "Track 211-217 2", "OS Switch 217a", "west"),
-    ("218RA", "one-searchlight", 1, "217", "Track 217-221", "OS Switch 217a", "east"),
-    ("218RB", "two-searchlight", 2, "217", "Track 217-219", "OS Switch 217b", "east"),
-    ("220R", "two-searchlight", 2, "219", "Track 217-219", "OS Switch 219", "east"),
-    ("222LA", "one-searchlight", 1, "221", "Track 217-221", "OS Switch 221b", "west"),
-    ("222LB", "two-searchlight", 2, "221", "Track 221-223", "OS Switch 221a", "west"),
-    ("222R", "two-searchlight", 2, "221", "Track 127-221", "OS Switch 221b", "east"),
-    ("224LA", "one-searchlight", 1, "223", "Track 223-225 1", "OS Switch 223", "west"),
-    ("224LB", "one-searchlight", 1, "223", "Track 223-225 2", "OS Switch 223", "west"),
-    ("224R", "two-searchlight", 2, "223", "Track 221-223", "OS Switch 223", "east"),
-    ("226RA", "two-searchlight", 2, "225", "Track 223-225 1", "OS Switch 225a", "east"),
-    ("226RB", "two-searchlight", 2, "225", "Track 223-225 2", "OS Switch 225d", "east"),
-    ("228RA", "two-low", 2, "227", "Track 227-231", "OS Switch 227", "east"),
-    ("228RB", "two-searchlight", 2, "227", "Track 227-241 1", "OS Switch 227", "east"),
-    ("230LA", "two-low", 2, "229", "Track 229-233", "OS Switch 229", "west"),
-    ("230LB", "two-searchlight", 2, "229", "Track 229-241", "OS Switch 229", "west"),
-    ("242L", "one-low", 1, "241", "Track 241 Spur", "OS Switch 241", "west"),
+    ("102LA", "one-searchlight", 1, "101", "Track 101-105", "OS Switch 101", "west"),
+    ("102LB", "one-low", 1, "101", "Track 101-103", "OS Switch 101", "west"),
+    ("102R", "two-searchlight", 2, "101", "Track Helix Outer", "OS Switch 101", "east"),
+    ("106L", "two-searchlight", 2, "105", "Track 105-107", "OS Switch 105", "west"),
+    ("106RA", "one-searchlight", 1, "105", "Track 101-105", "OS Switch 105", "east"),
+    ("106RB", "one-low", 1, "105", "Track 103-105", "OS Switch 105", "east"),
+    ("108R", "two-searchlight", 2, "107", "Track 105-107", "OS Switch 107", "east"),
+    ("110LA", "one-searchlight", 1, "109", "Track 109-115", "OS Switch 109", "west"),
+    ("110LB", "one-low", 1, "109", "Track 109-111", "OS Switch 109", "west"),
+    ("116LA", "one-searchlight", 1, "115", "Track 115-121", "OS Switch 115", "west"),
+    ("116LB", "one-low", 1, "115", "Track 115-119", "OS Switch 115", "west"),
+    ("116R", "two-searchlight", 2, "115", "Track 109-115", "OS Switch 115", "east"),
+    ("122L", "two-searchlight", 2, "121", "Track 121-123", "OS Switch 121", "west"),
+    ("122RA", "one-searchlight", 1, "121", "Track 115-121", "OS Switch 121", "east"),
+    ("122RB", "one-low", 1, "121", "Track 119-121", "OS Switch 121", "east"),
+    ("124R", "two-searchlight", 2, "123", "Track 121-123", "OS Switch 123", "east"),
+    ("126LA", "two-searchlight", 2, "125", "Track Helix Inner", "OS Switch 125", "west"),
+    ("126LB", "two-low", 2, "125", "Track 125-127", "OS Switch 125", "west"),
 )
 MAIN_UPPER_VIRTUAL = (
-    # main (10)
-    ("Bumper 101 Spur 1", "", "Track 101 Spur 1", "", "east"),
-    ("Bumper 101 Spur 2", "", "Track 101 Spur 2", "", "east"),
-    ("Bumper 103 Spur", "", "Track 103 Spur", "", "east"),
-    ("Bumper 113 Spur 1", "", "Track 113 Spur 1", "", "east"),
-    ("Bumper 113 Spur 2", "", "Track 113 Spur 2", "", "east"),
-    ("Bumper 115 Spur", "", "Track 115 Spur", "", "east"),
-    ("Bumper 119 Spur", "", "Track 119 Spur", "", "east"),
-    ("Bumper 121 Spur", "", "Track 121 Spur", "", "east"),
-    ("Bumper 129 Spur 1", "", "Track 129 Spur 1", "", "west"),
-    ("Bumper 129 Spur 2", "", "Track 129 Spur 2", "", "west"),
-    # upper (14)
-    ("Bumper 205 Spur", "", "Track 205 Spur", "", "west"),
-    ("Bumper 209 Spur 1", "", "Track 209 Spur 1", "", "west"),
-    ("Bumper 209 Spur 2", "", "Track 209 Spur 2", "", "west"),
-    ("Bumper 213 Spur", "", "Track 213 Spur", "", "west"),
-    ("Bumper 215 Spur 1", "", "Track 215 Spur 1", "", "west"),
-    ("Bumper 215 Spur 2", "", "Track 215 Spur 2", "", "west"),
-    ("Bumper 231 Spur", "", "Track 231 Spur", "", "west"),
-    ("Bumper 235 Spur", "", "Track 235 Spur", "", "east"),
-    ("Bumper 239 Spur", "", "Track 239 Spur", "", "west"),
-    ("Bumper 241 Spur", "", "Track 241 Spur", "", "east"),
-    ("Bumper 243 Spur 1", "", "Track 243 Spur 1", "", "east"),
-    ("Bumper 243 Spur 2", "", "Track 243 Spur 2", "", "east"),
-    ("Bumper 245 Spur 1", "", "Track 245 Spur 1", "", "west"),
-    ("Bumper 245 Spur 2", "", "Track 245 Spur 2", "", "west"),
+    ("Bumper 103 Spur", "", "Track 103 Spur", "", "west"),
+    ("Bumper 107 Spur", "", "Track 107 Spur", "", "east"),
+    ("Bumper 111 Spur 1", "", "Track 111 Spur 1", "", "east"),
+    ("Bumper 111 Spur 2", "", "Track 111 Spur 2", "", "east"),
+    ("Bumper 113 Spur 1", "", "Track 113 Spur 1", "", "west"),
+    ("Bumper 113 Spur 2", "", "Track 113 Spur 2", "", "west"),
+    ("Bumper 117 Spur", "", "Track 117 Spur", "", "west"),
+    ("Bumper 123 Spur", "", "Track 123 Spur", "", "west"),
+    ("Bumper 137 Spur 1", "", "Track 137 Spur 1", "", "east"),
+    ("Bumper 137 Spur 2", "", "Track 137 Spur 2", "", "east"),
+    ("Bumper 143 Spur 1", "", "Track 143 Spur 1", "", "east"),
+    ("Bumper 143 Spur 2", "", "Track 143 Spur 2", "", "east"),
+    ("Bumper 145 Spur 1", "", "Track 145 Spur 1", "", "east"),
+    ("Bumper 145 Spur 2", "", "Track 145 Spur 2", "", "east"),
 )
-INTERMEDIATES = {"67", "68", "A83", "A84", "B92", "B93"}
-# masts the rule must not place: 126L faces Track 121-125 into Switch 125, and every route it would clear ends at
-# Switch 129's spur bumpers (mast_routes.reaches_signal)
-DROPPED = {"126L"}
+INTERMEDIATES = {"81", "82"}
 
 SYSTEM = re.compile(r"IF\$(shsm|vsm):basic:([\w-]+)\(")
 
@@ -212,7 +171,7 @@ class CommittedMastFiles(unittest.TestCase):
             for r in level_masts.read(levels=(2, 3))
             if r["system_name"].startswith("IF$vsm:")
         ]
-        self.assertEqual((levels.count(2), levels.count(3)), (10, 14))  # by each level's ordinal thousand
+        self.assertEqual((levels.count(2), levels.count(3)), (14, 0))  # by each level's ordinal thousand
 
     def test_the_intermediates_stand_at_no_switch_and_show_high(self):
         for table in (STAGING_VISIBLE, MAIN_UPPER_VISIBLE):
@@ -222,9 +181,6 @@ class CommittedMastFiles(unittest.TestCase):
         got = {r[0] for t in (STAGING_VISIBLE, MAIN_UPPER_VISIBLE) for r in t if r[0] in INTERMEDIATES}
         self.assertEqual(got, INTERMEDIATES)
 
-    def test_dropped_masts_are_in_no_file(self):
-        names = {r[0] for part in file_masts(level_masts.PATH, STAGING | MAIN_UPPER) for r in part}
-        self.assertFalse(names & DROPPED)
 
 
 def main_upper_rule(no_pruning: bool = False) -> dict:
@@ -314,12 +270,8 @@ class RuleOutput(RepoReadOnly, unittest.TestCase):
             )
             for m in self.planned["home"]
         ]
-        held = {
-            "A85": "A83",
-            "B94": "B92",
-        }  # the rule's milepost names whose devices keep an older one (devices_field.csv)
         got += [
-            (held.get(m["name"], m["name"]), "one-searchlight", 1, "", m["facing"], m["protects"], m["dir"])
+            (m["name"], "one-searchlight", 1, "", m["facing"], m["protects"], m["dir"])
             for m in self.planned["intermediates"]
         ]
         # the rule names a crossover half's switch; build_masts finds the half's own OS block from the mast's ID
@@ -344,11 +296,10 @@ class RuleOutput(RepoReadOnly, unittest.TestCase):
         ):
             self.assertEqual(len(names), len(set(names)), "a mast name is given twice")
 
-    def test_126L_is_left_out_only_by_the_reaches_signal_pruning(self):
-        self.assertNotIn("126L", {m["name"] for m in self.mu})
-        unpruned = {m["name"]: m for m in main_upper_rule(no_pruning=True)["home"]}
-        self.assertIn("126L", unpruned)
-        self.assertEqual(unpruned["126L"]["track"], "Track 121-125")
+    def test_the_reaches_signal_pruning_drops_no_mast_of_this_plan(self):
+        """Every main level home mast reaches a signal or a bumper, so the rule without the pruning gives the same."""
+        unpruned = {m["name"] for m in main_upper_rule(no_pruning=True)["home"]}
+        self.assertEqual({m["name"] for m in self.planned["home"]}, unpruned)
 
 
 if __name__ == "__main__":

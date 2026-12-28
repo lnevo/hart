@@ -461,7 +461,7 @@ class MainUpperOs(unittest.TestCase):
         nodes = {"n4": {"kind": "switch", "label": "209"}}
         with self.assertRaisesRegex(
             PL.LengthError,
-            r"switch 209 \(n4\): graph label 'X' names no part in main_parts.json; "
+            r"switch 209 \(n4\): graph label 'X' names no part in parts.json; "
             r"0 three-way\(s\) drawn on main and upper, 1 in ",
         ):
             self.os(nodes)

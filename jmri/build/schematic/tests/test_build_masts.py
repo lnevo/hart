@@ -244,7 +244,7 @@ class CommittedData(RepoReadOnly, unittest.TestCase):
         rows = rows_of(self.want[bsm.MASTS])
         key = lambda r: (int(r["level"]), dabm.mast_number(r["mast"]), r["mast"])  # noqa: E731
         self.assertEqual(rows, sorted(rows, key=key))
-        self.assertEqual({r["level"] for r in rows}, {"1", "2", "3"})
+        self.assertEqual({r["level"] for r in rows}, {"1", "2"})
         placed = {m["mast"] for m in self.gen + self.virtual}
         mine = [r for r in rows if r["level"] == dabm.STAGING_LEVEL]
         self.assertEqual({r["mast"] for r in mine}, placed)

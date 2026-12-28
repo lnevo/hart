@@ -2,7 +2,7 @@
 follow-up after step 14), as test_swap_by_row.py does for a turnout and a detector.
 
 A copy of the device master gets two field rows, as the owner would add them, and nothing else changes: main's Mast
-108LA's heads, Head 108LA Top (mast:107:B:west:top) and Head 108LA Bottom (mast:107:B:west:bottom), each with
+108R's heads, Head 108R Top (mast:107:A:east:top) and Head 108R Bottom (mast:107:A:east:bottom), each with
 assignment field and jmri_name and system_name its planned head (IH3332, IH3333). Then, over the copy: the device map
 (build_device_map.master_outputs), masts.csv (build_masts.build, to a temporary file), the beans
 (hartlib.layout.tables_build.base, to a temporary tables file), the railroad check, the device-master check, the Digicon
@@ -38,7 +38,7 @@ from hartlib.layout import railroad  # noqa: E402
 from hartlib.layout import tables, tables_build, tables_sml  # noqa: E402
 from hartlib.layout import wiring  # noqa: E402
 
-TOP, BOTTOM, MAST = ("2", "mast:107:B:west:top"), ("2", "mast:107:B:west:bottom"), ("2", "mast:107:B:west")
+TOP, BOTTOM, MAST = ("2", "mast:107:A:east:top"), ("2", "mast:107:A:east:bottom"), ("2", "mast:107:A:east")
 SWAP = {TOP: "IH3332", BOTTOM: "IH3333"}
 WIRED_MAST = "IF$shsm:basic:two-searchlight(IH3332)(IH3333)"
 
@@ -115,12 +115,12 @@ class HeadSwapByRow(RepoReadOnly, unittest.TestCase):
         self.assertEqual(len(old), len(new))
         diff = [b for a, b in zip(old, new) if a != b]
         self.assertEqual(len(diff), 1)
-        self.assertIn("Mast 108LA", diff[0])
-        [row] = [r for r in level_masts.read(self.masts_path) if r["mast"] == "Mast 108LA"]
-        self.assertEqual(row["heads"], [("IH3332", "Head 108LA Top"), ("IH3333", "Head 108LA Bottom")])
+        self.assertIn("Mast 108R", diff[0])
+        [row] = [r for r in level_masts.read(self.masts_path) if r["mast"] == "Mast 108R"]
+        self.assertEqual(row["heads"], [("IH3332", "Head 108R Top"), ("IH3333", "Head 108R Bottom")])
         import le_names  # the Layout Editor build's reader takes the swapped mast for the field
 
-        [le_row] = [r for r in le_names.read_level_masts(self.masts_path) if r["mast"] == "Mast 108LA"]
+        [le_row] = [r for r in le_names.read_level_masts(self.masts_path) if r["mast"] == "Mast 108R"]
         self.assertEqual(le_row["system_name"], WIRED_MAST)
 
     def test_the_railroad_check_passes(self):
@@ -141,14 +141,14 @@ class HeadSwapByRow(RepoReadOnly, unittest.TestCase):
         self.assertEqual(
             {n for _t, n in gone},
             {
-                "IH:HART:C3:108LA_Top",
-                "IH:HART:C3:108LA_Bottom",
-                "IF$shsm:basic:two-searchlight(IH:HART:C3:108LA_Top)(IH:HART:C3:108LA_Bottom)",
+                "IH:HART:C3:108R_Top",
+                "IH:HART:C3:108R_Bottom",
+                "IF$shsm:basic:two-searchlight(IH:HART:C3:108R_Top)(IH:HART:C3:108R_Bottom)",
             },
         )
         self.assertEqual(
             {n: got[(t, n)] for t, n in new},
-            {"IH3332": "Head 108LA Top", "IH3333": "Head 108LA Bottom", WIRED_MAST: "Mast 108LA"},
+            {"IH3332": "Head 108R Top", "IH3333": "Head 108R Bottom", WIRED_MAST: "Mast 108R"},
         )
 
     # ---- the Digicon heads: signal_coordinator.py drives them
@@ -157,14 +157,14 @@ class HeadSwapByRow(RepoReadOnly, unittest.TestCase):
         got = wiring.digicon_rows(self.wiring_path)
         self.assertEqual(
             sorted({(r["system_name"], r["mast_user_name"]) for r in got}),
-            [("IH3332", "Mast 108LA"), ("IH3333", "Mast 108LA"), ("IH432", "Mast 6LB")],
+            [("IH3332", "Mast 108R"), ("IH3333", "Mast 108R"), ("IH432", "Mast 6LB")],
         )
         self.assertEqual(
             [r["port_id"] for r in got if r["system_name"] == "IH3332"], ["C33-OU2-1", "C33-OU2-2", "C33-OU2-3"]
         )
         self.assertEqual({r["system_name"] for r in wiring.digicon_rows()}, {"IH432"})  # the committed rows
         root = tables.read(self.tables_path)
-        self.assertEqual(tables_sml.digicon_masts(root, self.wiring_path), {"Mast 108LA", "Mast 6LB"})
+        self.assertEqual(tables_sml.digicon_masts(root, self.wiring_path), {"Mast 108R", "Mast 6LB"})
 
     # ---- the desks
 
@@ -188,13 +188,13 @@ class HeadSwapByRow(RepoReadOnly, unittest.TestCase):
         }
         self.assertTrue(all(part == "masts" for part, _k in changed), changed)
         text = json.dumps({f"{p}/{k}": got[p][k] for p, k in changed})
-        self.assertNotIn("HART:C3:108LA", text)
+        self.assertNotIn("HART:C3:108R", text)
         for key, path in (("ctc", bcp.OUT), ("abs", bcp.OUT_ABS)):
             old = path.read_text(encoding="utf-8").splitlines()
             new = paths_[key].read_text(encoding="utf-8").splitlines()
             self.assertEqual(len(old), len(new))
             diff = [(a, b) for a, b in zip(old, new) if a != b]
-            self.assertTrue(all("108LA" in a for a, _b in diff), diff[:3])
+            self.assertTrue(all("108R" in a for a, _b in diff), diff[:3])
 
 
 if __name__ == "__main__":

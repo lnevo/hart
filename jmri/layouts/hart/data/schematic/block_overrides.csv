@@ -12,4 +12,4 @@ level,kind,switch_a,switch_b,parallel,end,block,cm,inside,notes
 1,crossover_half,23,31,2,,os:23:A-31B,,,East End: the crossover half whose leg A runs to Switch 31 has its own detector (Block 12-6)
 1,crossover_half,35,33,1,,os:35:A-33A,,,Princess: the crossover half whose leg A runs to Switch 33 has its own detector (Block 1-6)
 1,crossover_half,35,39,2,,os:35:A-39A,,,Princess: the crossover half whose leg A runs to Switch 39 has its own detector (Block 1-5)
-1,split,37,39,,,,,,"OWNER'S CHOICE, not a rule (owner, 2026-11-20): the Princess balloon is two blocks parted at its turnback, Track K-2 at Switch 37 (half 1, the lower number) and Track K-1 at Switch 39, each with its own detector (Blocks 1-2 and 1-1) and Masts 67 and 68 between them. Keyed by its end switches; each half is named by its plan name"
+1,split,37,39,,,,,,"OWNER'S CHOICE, not a rule (owner, 2026-11-20): the Princess balloon is two blocks parted at its turnback, Track K-2 at Switch 37 (half 1, the lower number) and Track K-1 at Switch 39, each with its own detector (Blocks 1-2 and 1-1) and Masts 82 and 81 between them. Keyed by its end switches; each half is named by its plan name"

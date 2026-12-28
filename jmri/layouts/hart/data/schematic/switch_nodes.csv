@@ -1,1 +1,3 @@
 level,switch,node,notes
+2,123,node:north-main-b,"CP 123 whole on C32 and CP 101 on C42, so each switch's masts fit on its own node (ADR-024, LCOS node rules)"
+2,125,node:north-main-b,"CP 123 whole on C32 and CP 101 on C42, so each switch's masts fit on its own node (ADR-024, LCOS node rules)"

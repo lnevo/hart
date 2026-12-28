@@ -266,7 +266,7 @@ class RowCellsAreTheGoldenBeans(unittest.TestCase):
             key = (layer[el.tag], tables.user_name(el))
             seen.add(key)
             got[key] = el.findtext("comment")
-        self.assertEqual(len(got), 39 + 126 + 103 + 76 + 68)  # blocks and sensors: six crossover halves (b) added
+        self.assertEqual(len(got), 23 + 65 + 57 + 26 + 32)  # turnouts, blocks, sensors, heads, masts
         bad = [f"{k}: tables.xml {got[k]!r}, row {cells.get(k)!r}" for k in sorted(got) if cells.get(k) != got[k]]
         self.assertEqual([], bad[:10], f"{len(bad)} beans")
         self.assertEqual(sorted(set(cells) - seen), [], "rows with a bean_comment and no bean")
@@ -294,9 +294,9 @@ class RowCellsAreTheGoldenBeans(unittest.TestCase):
         actions = [el for sec, el in self.beans if el.tag in ("ActionTurnout", "ActionSensor")]
         got = {a.findtext("namedBean/name"): a.findtext("state/enum") for a in actions}
         want = {r["jmri_name"]: level_devices.START_ENUM[r["start"]] for r in self.rows if r["start"]}
-        self.assertEqual(len(want), 39 + 103)
+        self.assertEqual(len(want), 23 + 57)
         self.assertEqual(want, got)
-        self.assertEqual({r["user_name"] for r in self.rows if r["start"] == "thrown"}, {"Switch 227", "Switch 229"})
+        self.assertEqual({r["user_name"] for r in self.rows if r["start"] == "thrown"}, set())  # no loop to line up
 
     def test_bean_cells_on_the_rows_as_generated_are_the_committed_cells(self) -> None:
         """device_map_rows.bean_cells, given the committed rows with the two cells emptied and the committed thrown

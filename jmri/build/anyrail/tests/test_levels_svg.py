@@ -59,6 +59,14 @@ def left_turnout(index, z):
 
 
 class Levels(unittest.TestCase):
+    """Three made-up bands of one height each, whatever bands the committed plan_overrides.json has."""
+
+    def setUp(self) -> None:
+        bands = [L.LevelBand(L.HELIX_CUT_CM, "staging", 1), L.LevelBand(8.0, "main", 1), L.LevelBand(99, "upper", 1)]
+        patch = mock.patch.object(L, "level_bands", return_value=bands)
+        patch.start()
+        self.addCleanup(patch.stop)
+
     def test_levels_come_from_the_heights_the_turnouts_sit_at(self) -> None:
         parts = [left_turnout(i, z) for i, z in enumerate((-38.1, 0.0, 10.79, 0.0))]
         self.assertEqual(L.level_heights(parts), HEIGHTS)

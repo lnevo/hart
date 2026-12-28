@@ -70,24 +70,20 @@ class LiveDeskLevels(unittest.TestCase):
 
     def test_main_and_upper_take_the_desk_discipline_and_their_virtual_sensors(self) -> None:
         # CTC on the CTC desk, as staging is: CATS holds their signals and releases them;
-        # ABS on the ABS twin. Each reports its virtual occupancy sensor; only the middle of 225's X has none.
+        # ABS on the ABS twin. Each reports its virtual occupancy sensor.
         bound = json.loads(BINDINGS.read_text(encoding="utf-8"))["blocks"]
         level = {
             e.get("name", k): e
             for k, e in bound.items()
             if "_planned_occupied" in e
             or e.get("occupied", {}).get("DECADDR", "").startswith(LEVEL_SENSOR)
-            or k == "OS Switch 225"
         }
-        self.assertGreater(len(level), 100)
-        self.assertEqual(sorted(n for n, e in level.items() if "occupied" not in e), ["OS Switch 225"])
+        self.assertGreater(len(level), 50)
+        self.assertEqual(sorted(n for n, e in level.items() if "occupied" not in e), [])
         found = blocks(self.desk)
         for name, e in sorted(level.items()):
             with self.subTest(block=name):
                 self.assertEqual({d[1] for d in found[name]}, {self.DISCIPLINE})
-                if name == "OS Switch 225":
-                    self.assertEqual({d[2] for d in found[name]}, {()}, "the middle of 225's X stays dark")
-                    continue
                 (spec,) = {d[2] for d in found[name]}
                 self.assertEqual([t for t, _ in spec], ["OCCUPIEDSPEC", "UNOCCUPIEDSPEC"])
                 for _tag, specs in spec:

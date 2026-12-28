@@ -93,10 +93,9 @@ class SignalTest(unittest.TestCase):
         self.assertEqual(it["comment"], "Digicon SECSIGNAL @ cell (0,0) UPLEFT")
 
     def test_the_desks_leftcent_masts_sit_at_their_leftcent_place(self) -> None:
-        # Mast 68 and Mast B92 are the desk's LEFTCENT masts: 0.18 of a cell from its left edge, at its middle height
+        # Mast 81 is the desk's LEFTCENT mast: 0.18 of a cell from its left edge, at its middle height
         items = {it["publicName"]: it for it in cats_index.build()["items"] if it["kind"] == "signal"}
-        self.assertEqual((items["Mast 68"]["x"], items["Mast 68"]["y"]), (3730.8, 300.0))
-        self.assertEqual((items["Mast B92"]["x"], items["Mast B92"]["y"]), (3670.8, 1500.0))
+        self.assertEqual((items["Mast 81"]["x"], items["Mast 81"]["y"]), (3730.8, 300.0))
 
     def test_a_mast_the_layout_index_lacks_stops(self) -> None:
         # no bare-number guess: "12L" alone is not looked up as Mast 12L
