@@ -439,3 +439,27 @@ button[aria-busy=true] { cursor: progress; opacity: .6; }
   .wide.tracking #readout {max-height:26vh;overflow:auto;padding:6px 14px}
   .wide.tracking #readout span:first-child {width:auto}
 }
+
+/* Only the moving line and its badge take over a drag on a touch screen. */
+#drawing .ruler-hit {pointer-events:all;touch-action:none;-webkit-touch-callout:none}
+#drawing line.ruler-hit {pointer-events:stroke}
+.tracking #pan #drawing .slide-x,.tracking #pan #drawing.slide-x {cursor:ew-resize}
+.tracking #pan #drawing .slide-y,.tracking #pan #drawing.slide-y {cursor:ns-resize}
+.ruler-control {
+  display:flex; align-items:center; gap:14px; padding:0 20px;
+  border-top:1px solid #e7edeb; font-size:15px; color:#743018;
+}
+.ruler-control label {font-weight:700;white-space:nowrap}
+#ruler {
+  accent-color:#963a1f; cursor:ew-resize; min-width:0; flex:1;
+  height:44px; margin:0; touch-action:pan-y;
+}
+#ruler-value {font-weight:700;min-width:4.8em;text-align:right}
+@media (max-width:660px) {
+  .ruler-control {padding:0 12px;gap:9px;font-size:14px}
+  #drawing line.ruler-hit {stroke-width:32}
+}
+@media (max-height:500px) {
+  .wide #ruler {height:34px}
+}
+@media print {.ruler-control {display:none}}

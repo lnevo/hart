@@ -121,7 +121,7 @@ function measurementBar(){
  const toggle=(on,label)=>`<a href="${route(selected,on)}" ${trackMode===on?'aria-current="true"':''}>${label}</a>`;
  const tabs=f?`<div class="foam-tabs">${[['F1','Board 1'],['F2','Board 2'],['foam','Installed']].map(([id,label])=>
   `<a href="${route(id)}" ${(id===selected||foamIds.includes(selected)&&sheetOf(selected)===id)?'aria-current="page"':''}>${label}</a>`).join('')}</div>`:'';
- const hint=mode==='map'?'Choose a part to measure.':trackMode?'Tap a track to find its center.':mode==='sheets'?'Select a piece for its measurements.':'';
+ const hint=mode==='map'?'Choose a part to measure.':trackMode?'Drag the red line or tap a track.':mode==='sheets'?'Select a piece for its measurements.':'';
  return `<div class="measure-bar"><div class="measurement" role="group" aria-label="Measure"><b>Measure</b><div>${toggle(false,face)}${toggle(true,'Track')}</div></div>${tabs||`<span>${hint}</span>`}</div>`
 }
 
@@ -153,6 +153,7 @@ function partPage(id){
  <section class="instructions"><h2>${isB1?'Fit to B1':'Marking notes'}</h2><ol>${j.steps.map(x=>'<li>'+x+'</li>').join('')}</ol></section>${!isB1?offsetPanel(n):''}`;
 }
 function render(){
+ drag=null;moved=false;
  document.body.classList.remove('wide','drawer');zoom=1;reading=false;selected=getRoute();q='';
  mode=selected==='foam'?'foam':selected==='layout'?'map':letter.includes(selected)?'sheets':'parts';
  if(!isFoam(selected)&&mode==='sheets'){focusSheet=selected;focusPart=blanks(selected)[0]}
@@ -333,9 +334,16 @@ function renderSVG(id){
  if(board)b+=dot(0,0,.39,ink,'white',.12);
  return `<svg id="drawing" viewBox="${V.join(' ')}" data-unit="${u}" aria-label="${trackMode?'Track centers · '+title(id):board?'Sheet '+id+' cut layout. Select an outline to see dimensions.':esc(notes[id].name)+' in sheet orientation'}">${b}<g id="locator" pointer-events="none"></g></svg>`;
 }
+function rulerControl(){
+ return `<div class="ruler-control">
+  <label for="ruler">Slide <span id="ruler-axis"></span></label>
+  <input type="range" id="ruler" min="0" step="any" aria-label="Track measurement line">
+  <span id="ruler-value"></span>
+ </div>`
+}
 function view(id){
  const s=letter.includes(id),n=real(id),items=s?inSheet(id):[n],has=items.some(k=>part(k).cuts.length),arc=items.some(k=>part(k).arc),dots=items.some(k=>part(k).cuts.some(c=>c.stop));
- return `<div class="visual ${s?'board':'single'}"><div id="pan"><div id="space">${renderSVG(id)}</div></div><div class="bar"><div class="legend">${trackMode?trackLegend(items):`<span><i></i>${n==='B1'?'Reference':'Part edge'}</span>${arc?'<span><i class="dash"></i>Radius guide</span>':''}${has?'<span><i class="saw '+(dots?'stop':'')+'"></i>'+(dots?'Cut to dot':'Through cut')+'</span>':''}`}</div>
+ return `<div class="visual ${s?'board':'single'}"><div id="pan"><div id="space">${renderSVG(id)}</div></div>${trackMode&&items.some(k=>paths[k]?.length)?rulerControl():''}<div class="bar"><div class="legend">${trackMode?trackLegend(items):`<span><i></i>${n==='B1'?'Reference':'Part edge'}</span>${arc?'<span><i class="dash"></i>Radius guide</span>':''}${has?'<span><i class="saw '+(dots?'stop':'')+'"></i>'+(dots?'Cut to dot':'Through cut')+'</span>':''}`}</div>
  <div class="vtools">${!trackMode&&n!=='B1'?btn('read','<span>Measure</span>','ruler','measure','aria-label="Measure on drawing" aria-pressed="false"'):''}${icbtn('minus','Zoom out','minus','disabled')}<button data-do="reset" id="pct" aria-label="Reset zoom">100%</button>${icbtn('plus','Zoom in','plus')}${icbtn('wide','Expand drawing','expand')}</div></div><div id="readout" role="status" hidden></div></div>`
 }
 
@@ -481,7 +489,7 @@ function trackPage(id){
   return header+`<div class="card">${view(id)}<div class="note">${msg}</div></div><div class="links">${jump}</div>`
  }
  const instructions=[
-  `Start at the top left of ${origin(id)} as drawn. Tap a line or enter a distance for all track centers at that mark.`,
+  `Start at the top left of ${origin(id)} as drawn. Drag the red line or its number to see every crossing. Tap a track for a single point.`,
   parent[id]?`${title(id)} is shown on the whole ${title(n)} blank.`:'',
   set.includes('B2')?'Mark B2 on the back before flipping it left to right.':'',
   set.includes('B1')?'B1 is an approximate outline only.':'',
@@ -520,6 +528,14 @@ function readingOf(t){
 }
 function setupTracks(id){
  const set=letter.includes(id)?inSheet(id):[id],p=stock(id),axisInput=$('#axis'),inp=$('#station');
+ const ruler=$('#ruler');
+ ruler.oninput=()=>slideTo(ruler.valueAsNumber,true);
+ ruler.onkeydown=e=>{
+  const steps={ArrowLeft:-1/16,ArrowDown:-1/16,ArrowRight:1/16,ArrowUp:1/16,PageUp:1,PageDown:-1};
+  if(!Object.hasOwn(steps,e.key))return;
+  e.preventDefault();
+  slideTo(ruler.valueAsNumber+steps[e.key],true);
+ };
  axisInput.value=p.h>p.w?'1':'0';
  function calc(reset){
   const axis=+axisInput.value,len=axis?p.h:p.w,groups=trackGroups(set,p,axis);
@@ -537,6 +553,8 @@ function setupTracks(id){
    .map(x=>[x,row(x)]).filter(([,r])=>r.slice(1).some(v=>v!=='—'));
   report={n:id,axis,len,row,rows,headers,groups,p,set,along,across};
   inp.max=len;
+  ruler.max=len;
+  $('#ruler-axis').textContent=along.toLowerCase();
   if(reset){
    const preferred={T1:40,T2:35,Lift:41,L7:60};
    const center=axis===(p.h>p.w?1:0)&&selected in preferred?preferred[selected]:Math.round(len/2);
@@ -554,9 +572,36 @@ function setupTracks(id){
  calc(true)
 }
 
+// Share one position between the drawing, the touch slider and the exact input.
+// Keep full precision at the two edges, including nonstandard blank sizes.
+function slideTo(value,follow=false){
+ const step=$('#units').value==='frac'?16:1000000;
+ const rounded=Math.round(value*step)/step;
+ const distance=value>=report.len?report.len:Math.max(0,Math.min(report.len,rounded));
+ const inp=$('#station');
+ if(distance!==inp.valueAsNumber||report.point){
+  inp.value=distance;
+  showTrack(false)
+ }
+ // When using the slider at high zoom, keep the line in the viewport.
+ if(follow&&zoom>1){
+  const {axis,p}=report,pan=$('#pan'),bounds=pan.getBoundingClientRect();
+  const m=$('#drawing').getScreenCTM();
+  const pos=axis?m.d*(p.y+distance)+m.f-bounds.top:m.a*(p.x+distance)+m.e-bounds.left;
+  const size=axis?pan.clientHeight:pan.clientWidth,margin=Math.min(65,size/3);
+  const delta=pos-Math.min(size-margin,Math.max(margin,pos));
+  if(axis)pan.scrollTop+=delta;
+  else pan.scrollLeft+=delta;
+ }
+}
 function displayTrack(art,message,go){
  // Hide ruler numbers behind the current mark, including partially covered digits.
  const {point,axis}=report,distance=$('#station').valueAsNumber;
+ const ruler=$('#ruler');
+ if(art)ruler.value=distance;
+ const label=art?readingOf(distance):'—';
+ $('#ruler-value').textContent=label;
+ ruler.setAttribute('aria-valuetext',report.along+' '+label);
  const x=point?point.x:axis?NaN:distance,y=point?point.y:axis?distance:NaN;
  for(const tick of $$('#drawing [data-right],#drawing [data-down]')){
   const delta=tick.dataset.right===undefined?tick.dataset.down-y:tick.dataset.right-x;
@@ -586,7 +631,9 @@ function measureLabels(axis,fix,hits,p,u){
   hit.label=Math.min(next,hit.label);
   next=hit.label-space
  }
- const sign=fix<(axis?p.y+p.h/2:p.x+p.w/2)?1:-1;
+ // Keep the labels on one side through the middle of the drawing.
+ const span=axis?p.h:p.w;
+ const sign=fix-(axis?p.y:p.x)<Math.min(12*u,span/2)?1:-1;
  const xy=(a,b)=>axis?[b,a]:[a,b];
  return sorted.map(hit=>{
   const value=readingOf(hit.at-(axis?p.x:p.y));
@@ -602,19 +649,25 @@ function axisMark(x,y,distance,vertical,p,u){
  if(vertical)y=Math.max(p.y+w/2,Math.min(y,p.y+p.h-w/2));
  else x=Math.max(p.x+w/2,Math.min(x,p.x+p.w-w/2));
  const angle=vertical?`transform="rotate(-90 ${x} ${y})"`:'';
- return `<g ${angle}><rect x="${x-w/2}" y="${y-1.28*u}" width="${w}" height="${2.56*u}" rx="${.45*u}" fill="#8d341d"/>${text(x,y,value,1.64*u,700,'white')}</g>`
+ const grip=report.point?'':`class="ruler-hit ${vertical?'slide-y':'slide-x'}"`;
+ return `<g ${angle} ${grip}><rect x="${x-w/2}" y="${y-1.28*u}" width="${w}" height="${2.56*u}" rx="${.45*u}" fill="#8d341d"/>${text(x,y,value,1.64*u,700,'white')}</g>`
 }
 
 function showTrack(go){
- const {axis,p,groups,along,across,len,n}=report,x=$('#station').valueAsNumber;
+ const {axis,p,groups,along,across,len,n}=report,inp=$('#station');
+ let x=inp.valueAsNumber;
  report.point=null;
- if(!Number.isFinite(x)||x<0||x>len+.000001){
+ // A displayed end such as 43.950 can be a hair beyond the recorded 43.949999.
+ if(x>len&&x-len<=.0005){x=len;inp.value=len}
+ if(!Number.isFinite(x)||x<0||x>len){
   displayTrack('','Enter a distance from 0 to '+fmt3(len)+' inches.',false);
   return
  }
  const u=+$('#drawing').dataset.unit,fix=axis?p.y+x:p.x+x;
  const rule=axis?[p.x,fix,p.x+p.w,fix]:[fix,p.y,fix,p.y+p.h];
  let art=ln(...rule,'#ad3f1d',.17*u,`${.52*u} ${.32*u}`),marks='';
+ // Extend the invisible grab area across the gaps in the dash pattern.
+ art+=`<line class="ruler-hit ${axis?'slide-y':'slide-x'}" x1="${rule[0]}" y1="${rule[1]}" x2="${rule[2]}" y2="${rule[3]}" stroke="transparent" vector-effect="non-scaling-stroke" stroke-width="24"/>`;
  const hits=[];
  art+=axis?axisMark(p.x-2.6*u,fix,x,true,p,u):axisMark(fix,p.y-2.5*u,x,false,p,u);
  const start=`<span>From ${origin(n)} · ${along} <b>${readingOf(x)}</b></span>`;
@@ -838,15 +891,46 @@ function filter(){
 document.addEventListener('input',e=>{if(e.target.id==='search')filter()});
 let drag=null,moved=false;
 document.addEventListener('pointerdown',e=>{
- moved=false;let p=e.target.closest('#pan.zoomed');
- if(p&&e.button===0&&e.pointerType==='mouse'){drag={x:e.clientX,y:e.clientY,a:p.scrollLeft,b:p.scrollTop,p};e.preventDefault()}
+ if(drag||e.button!==0||e.isPrimary===false)return;
+ moved=false;
+ const start={id:e.pointerId,x:e.clientX,y:e.clientY};
+ if(e.target.closest('.ruler-hit')){
+  // The labels are replaced every frame. Capture on the stable SVG instead.
+  const svg=$('#drawing');
+  const inverse=svg.getScreenCTM().inverse();
+  drag={...start,svg,inverse,initial:$('#station').valueAsNumber,axis:report.axis};
+  svg.setPointerCapture(e.pointerId);
+  svg.classList.add(drag.axis?'slide-y':'slide-x');
+  e.preventDefault();
+  return
+ }
+ const p=e.target.closest('#pan.zoomed');
+ if(p&&e.pointerType==='mouse'){
+  drag={...start,a:p.scrollLeft,b:p.scrollTop,p};
+  e.preventDefault()
+ }
 });
-document.addEventListener('pointermove',e=>{
- if(!drag)return;
- let {x,y,a,b,p}=drag;if(Math.abs(x-e.clientX)+Math.abs(y-e.clientY)>4)moved=true;
- if(moved){p.scrollLeft=a+x-e.clientX;p.scrollTop=b+y-e.clientY}
-});
-window.addEventListener('pointerup',()=>drag=null);window.addEventListener('pointercancel',()=>drag=null);
+function dragMove(e){
+ if(!drag||drag.id!==e.pointerId)return;
+ const {x,y,svg,inverse,axis,p}=drag,dx=e.clientX-x,dy=e.clientY-y;
+ if(!moved&&Math.abs(dx)+Math.abs(dy)<3)return;
+ moved=true;
+ if(svg){
+  // A delta keeps the handle under the pointer when grabbed off center.
+  const delta=axis?inverse.b*dx+inverse.d*dy:inverse.a*dx+inverse.c*dy;
+  slideTo(drag.initial+delta)
+ }else{
+  p.scrollLeft=drag.a-dx;p.scrollTop=drag.b-dy
+ }
+}
+function finishDrag(e){
+ if(!drag||(e.pointerId!=null&&drag.id!==e.pointerId))return;
+ if(e.type==='pointerup'&&drag.svg)dragMove(e);
+ drag.svg?.classList.remove('slide-x','slide-y');
+ drag=null
+}
+document.addEventListener('pointermove',dragMove);
+for(const event of ['pointerup','pointercancel','lostpointercapture','blur'])window.addEventListener(event,finishDrag);
 document.addEventListener('click',e=>{
  const t=e.target;
  if($('#files').open&&t===$('#files')){let r=t.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)t.close();return}
