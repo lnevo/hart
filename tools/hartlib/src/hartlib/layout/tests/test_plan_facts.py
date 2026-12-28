@@ -13,7 +13,7 @@ PATH = Path("plan_overrides.json")
 
 
 def ends(*found: object) -> dict:
-    return {"edits": [{"op": "relabel", "map": {}}, {"op": "end", "ends": list(found)}]}
+    return {"edits": [{"op": "relabel", "places": []}, {"op": "end", "ends": list(found)}]}
 
 
 class HelixTracks(unittest.TestCase):

@@ -1,5 +1,5 @@
 """build_main_route.py: the main route worked out from the main_upper rows of main_lines.csv and the plan graph marks
-the same track as the 21 hops written by hand against plan part numbers, and stops where it would have to guess."""
+the same track as the 21 hops written by hand by switch label, and stops where it would have to guess."""
 
 import copy
 import csv
@@ -17,30 +17,30 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("jmri/build/schematic")
 import build_main_route as M  # noqa: E402
 
-# The main route as 21 hops written by hand against plan 5.3c part numbers, its helix tracks by their plan names.
+# The main route as 21 hops written by hand on plan 5.3c, by switch label, its helix tracks by their plan names.
 # The route derived from main_lines.csv must mark the same track.
 HAND_ROUTE = [
-    ["Helix Inner", "T281"],
-    ["T281", "T311", "direct"],
-    ["T311", "T294", "direct"],
-    ["T294", "T316", "direct"],
-    ["T316", "T310", "direct"],
-    ["T310", "T283", "direct"],
-    ["T283", "T261"],
-    ["T261", "T307"],
-    ["T307", "T289"],
-    ["T289", "T331"],
-    ["T331", "T322", "direct"],
-    ["T322", "T268"],
-    ["T268", "T270", "direct"],
-    ["T270", "T322"],
-    ["Helix Outer", "T210"],
-    ["T210", "T215", "direct"],
-    ["T215", "T194"],
-    ["T194", "T200"],
-    ["T200", "T165", "direct"],
-    ["T165", "T204"],
-    ["T204", "T204", "direct"],
+    ["Helix Inner", "131B"],
+    ["131B", "127B", "direct"],
+    ["127B", "221B", "direct"],
+    ["221B", "217A", "direct"],
+    ["217A", "211B", "direct"],
+    ["211B", "203", "direct"],
+    ["203", "201"],
+    ["201", "219"],
+    ["219", "221A"],
+    ["221A", "223"],
+    ["223", "225", "direct"],
+    ["225", "241"],
+    ["241", "227", "direct"],
+    ["227", "225"],
+    ["Helix Outer", "131A"],
+    ["131A", "127A", "direct"],
+    ["127A", "125A"],
+    ["125A", "123"],
+    ["123", "119A", "direct"],
+    ["119A", "107"],
+    ["107", "107", "direct"],
 ]
 
 

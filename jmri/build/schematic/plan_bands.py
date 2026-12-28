@@ -72,15 +72,10 @@ def band_level(title: str, levels: Levels) -> int | None:
 
 
 def helix_tags(bands: Bands, overrides: Overrides) -> dict[int, str]:
-    """{level: "H1"|"H2"}: the helix tracks in the overrides' order, each on the band holding its switch. MapError
-    when the overrides have no relabel edit (its map gives each helix switch its drawn label)."""
-    relabel = next((e["map"] for e in overrides["edits"] if e["op"] == "relabel"), None)
-    if relabel is None:
-        raise MapError("the plan overrides have no relabel edit, so the helix switches have no drawn label")
+    """{level: "H1"|"H2"}: the helix tracks in the overrides' order, each on the band holding its switch."""
     levels: dict[str, int] = band_levels(overrides)
     out: dict[int, str] = {}
-    for i, sw in enumerate(overrides.get("helix", {})):
-        label = relabel.get(sw, sw)
+    for i, label in enumerate(overrides.get("helix", {})):
         for title, band, _ in bands:
             if any(d.get("label", "").rstrip("*") == label for d in band["nodes"].values()):
                 lv = band_level(title, levels)

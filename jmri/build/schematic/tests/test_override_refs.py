@@ -16,7 +16,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
 import publish_draft as pd  # noqa: E402
-from hartlib.layout import layer_files  # noqa: E402
+from hartlib.layout import layer_files, relabel_places, track_names  # noqa: E402
 
 STAGING = layer_files.merged_section("staging", pd.DATA)
 MAIN_UPPER = layer_files.merged_section("main_upper", pd.DATA)
@@ -40,12 +40,8 @@ def strings(node):
 
 
 def outside_relabel(overrides):
-    """The overrides without the relabel edit, the one place that keys by plan part number."""
+    """The overrides without the relabel edit, the one place that may hold a plan part number (an alias)."""
     return [e for e in overrides["edits"] if e["op"] != "relabel"] + [v for k, v in overrides.items() if k != "edits"]
-
-
-def relabel(overrides):
-    return next(e["map"] for e in overrides["edits"] if e["op"] == "relabel")
 
 
 class Refs(unittest.TestCase):
@@ -54,18 +50,16 @@ class Refs(unittest.TestCase):
         self.assertEqual([n for n in names if PART.fullmatch(n)], [])
         self.assertIn("35@East Lead", names)
 
-    def test_a_relabel_key_is_a_part_number_or_a_part_id_the_graph_has(self):
-        graph = json.loads((pd.GRAPHS / "main.json").read_text())["nodes"]
-        odd = [k for k in relabel(MAIN_UPPER) if not PART.fullmatch(k)]
-        self.assertEqual(sorted(odd), ["TO_3W33789-1", "TO_3W33789-2"])
-        for key in odd:
-            self.assertIn(key, graph)
-            self.assertEqual(graph[key]["kind"], "switch")
+    def test_the_relabel_places_are_the_switches_the_graph_has(self):
+        for name, overrides in (("staging", STAGING), ("main_upper", MAIN_UPPER)):
+            nodes = track_names.plan_graph(name, pd.DATA)["nodes"]
+            switches = {d["label"] for d in nodes.values() if d["kind"] != "end"}
+            self.assertEqual(set(relabel_places.relabel_map(overrides, nodes)), switches, name)
 
     def test_the_preferences_use_the_same_names_for_the_three_way(self):
         self.assertNotRegex(PREFS, r'^\s*"5[01]",?$')
 
-    def test_only_the_relabel_edit_keys_by_part_number(self):
+    def test_only_the_relabel_edit_holds_a_part_number(self):
         found = {
             s
             for doc in (outside_relabel(STAGING), outside_relabel(MAIN_UPPER))

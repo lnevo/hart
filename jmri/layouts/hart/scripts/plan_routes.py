@@ -10,8 +10,8 @@ joins decide which turnout comes next. The length adds each turnout's route thro
 between its points end and the leg the route uses) and the flex track between turnouts (the reader's runs). A
 pinned turnout sits at the centre of its route through it, in mm from Switch 5's points, rounded to the mm.
 
-A plan turnout's switch number comes from the staging relabel map of plan_overrides.json (the plan's T number is the
-part's place in the file). The walk stops with PlanRouteError when a turnout is not the switch ROUTE_STEPS expects,
+A plan turnout's switch number comes from the staging relabel edit of plan_overrides.json, by its position in the
+committed plan graph, whose T numbers (a part's place in the file) are the plan file's. The walk stops with PlanRouteError when a turnout is not the switch ROUTE_STEPS expects,
 when a leg it names is the one the route came in on, when the route reaches a track end, or when it does not close
 at Switch 5's points.
 
@@ -32,7 +32,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
-from hartlib.layout import layer_files, track_names  # noqa: E402
+from hartlib.layout import railroad_facts  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 
 SCHEMATIC_TOOLS = paths.REPO_ROOT / "jmri/build/schematic"
@@ -115,8 +115,8 @@ def _plan_lengths() -> Any:
 
 
 def switch_labels(relabel: Mapping[str, str]) -> dict[int, str]:
-    """{plan part index: switch number} from a relabel map {"T114": "5", ...}; PlanRouteError for a key that is no
-    T number."""
+    """{plan part index: switch number} from PlanOverrides.relabel {"T114": "5", ...}; PlanRouteError for a key that is
+    no T number."""
     out: dict[int, str] = {}
     for key, switch in relabel.items():
         if not key.startswith("T") or not key[1:].isdigit():
@@ -205,7 +205,11 @@ def read_plan(plan: Path) -> dict[str, RoutePlan]:
         raise PlanRouteError(f"{plan}: the plan reader failed: {exc}") from exc
     links, _free = reader.joins(parts)
     runs = reader.runs(parts, links)
-    labels = switch_labels(track_names.relabel_map(layer_files.read("plan_overrides", "staging")))
+    try:
+        overrides = railroad_facts.read_plan_overrides(railroad_facts.Sources.under().plan_overrides, "staging")
+    except railroad_facts.FactsError as exc:
+        raise PlanRouteError(str(exc)) from exc
+    labels = switch_labels(overrides.relabel)
     return {route: walk(parts, runs, labels, steps, route) for route, steps in ROUTE_STEPS.items()}
 
 

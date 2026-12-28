@@ -187,9 +187,9 @@ class Invariants(Copy):
 
     def test_plan_overrides(self) -> None:
         data = layer_files.read("plan_overrides", "main_upper", self.src.plan_overrides.parent)
-        relabel = next(e for e in data["edits"] if e["op"] == "relabel")["map"]
-        old = next(k for k, v in relabel.items() if v == "107")
-        relabel[old] = "999"
+        old = next(k for k, v in R.read_plan_overrides(self.src.plan_overrides).relabel.items() if v == "107")
+        places = next(e for e in data["edits"] if e["op"] == "relabel")["places"]
+        next(p for p in places if p["label"] == "107")["label"] = "999"
         data["edits"].append({"op": "move", "switch": "T0"})
         layer_files.write({("plan_overrides", "main_upper"): data}, self.src.plan_overrides.parent)
         got = self.problems("plan-overrides")

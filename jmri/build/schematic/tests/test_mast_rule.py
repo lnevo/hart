@@ -172,17 +172,10 @@ class HelixTracks(unittest.TestCase):
             plan_bands.helix_blocks({"helix": {"131": "H-2"}}, helix)
         self.assertEqual(plan_bands.helix_blocks({"helix": {"131": "H-1"}}, helix), {"H1": "Track H-1"})
 
-    def test_helix_tags_need_the_relabel_edit(self):
+    def test_helix_tags_find_the_switch_by_its_number(self):
         band = {"nodes": {"S": {"label": "131A"}}}
-        over = {"levels": {"bands": [{"name": "Upper", "level": 3, "below": 5}]}, "helix": {"T131": "H-1"}}
-        self.assertEqual(
-            plan_bands.helix_tags(
-                [("Upper", band, {})], {**over, "edits": [{"op": "relabel", "map": {"T131": "131A"}}]}
-            ),
-            {3: "H1"},
-        )
-        with self.assertRaisesRegex(MapError, "no relabel edit"):
-            plan_bands.helix_tags([("Upper", band, {})], {**over, "edits": []})
+        over = {"levels": {"bands": [{"name": "Upper", "level": 3, "below": 5}]}, "helix": {"131A": "H-1"}}
+        self.assertEqual(plan_bands.helix_tags([("Upper", band, {})], over), {3: "H1"})
 
 
 class PlanTracks(unittest.TestCase):
