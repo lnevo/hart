@@ -93,7 +93,9 @@ class Table:
             if item not in self.by_id:
                 raise _error(
                     f"{where + ': ' if where else ''}{item} is no station_id of {STATIONS.name} or cp_id "
-                    f"of {INTERLOCKINGS.name}"
+                    f"of {INTERLOCKINGS.name}; if that place went on purpose, take it out of the generated rows that "
+                    "still name it (devices_generated.csv, masts.csv; delete a row whose device went too), then run "
+                    "build_device_map.py"
                 )
             return self.by_id[item]
 

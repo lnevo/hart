@@ -1,4 +1,4 @@
-"""The three band panels of tables.xml: "Staging Level", "Main Level" and "Upper Level".
+"""The band panels of tables.xml, one per band of plan_overrides.json, named by it (hartlib.layout.bands).
 
 build_tables.py calls add() after build_layout_le.build(): each band panel is a copy of the built "HART Railroad"
 panel trimmed to one band, the way JMRI's own advice makes a panel from another (copy the panel's XML, keep what the
@@ -45,12 +45,11 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
-from le_common import BuildError, band_levels  # noqa: E402  (and hartlib on the path)
+from le_common import BuildError, band_places  # noqa: E402  (and hartlib on the path)
+from hartlib.layout import bands as band_facts  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 
 FULL_PANEL = "HART Railroad"
-# The band panels by the level of their band (plan_overrides.json), in the order they follow the full panel
-PANELS = tables.BAND_PANEL_NAMES
 EDGE = "EDGE_CONNECTOR"
 EVERY_PANEL = ("layoutTrackDrawingOptions",)  # and the generated-panel marker label
 AREA_TAGS = ("positionablelabel", "sensoricon", "signalheadicon", "memoryicon", "MemoryIcon", "LocoIcon")
@@ -81,12 +80,12 @@ class BandPanelError(BuildError):
 
 
 def add(root: ET.Element, P, bands, chrome: tuple[int, int]) -> list[dict]:
-    """Add the band panels (PANELS) to the tables `root` after the full panel, from the build's Panel `P` and its
+    """Add the band panels (panel_names) to the tables `root` after the full panel, from the build's Panel `P` and its
     `bands` (build_layout_le.build). `chrome`: the frame Layout Editor draws round a panel (the plugin's le.CHROME).
     Returns one entry per band panel: name, band index, translation (dx, dy) and its edge connectors
     [(point, linked panel, link point)]. BandPanelError on anything that stops it (module text)."""
-    full = _full_panel(root)
     names = panel_names(bands)
+    full = _full_panel(root, set(names.values()))
     areas = band_areas(P, full)
     of = membership(full, P, areas)
     joins = band_joins(full, P, of)
@@ -113,28 +112,27 @@ def add(root: ET.Element, P, bands, chrome: tuple[int, int]) -> list[dict]:
     return out
 
 
-def _full_panel(root: ET.Element) -> ET.Element:
+def _full_panel(root: ET.Element, names: set[str]) -> ET.Element:
     panels = [p for p in tables.layout_editors(root) if p.get("name") == FULL_PANEL]
     if len(panels) != 1:
         raise BandPanelError(
             f"the tables hold {len(panels)} {FULL_PANEL!r} panels, expected one to copy the band panels from"
         )
-    taken = sorted({p.get("name") for p in tables.layout_editors(root)} & set(PANELS.values()))
+    taken = sorted({p.get("name") for p in tables.layout_editors(root)} & names)
     if taken:
         raise BandPanelError(f"the tables already hold a panel named {', '.join(taken)}")
     return panels[0]
 
 
 def panel_names(bands) -> dict[int, str]:
-    """{band index: band panel name}, by each band's level. BandPanelError when the bands' levels are not one band of
-    each level PANELS names."""
-    levels = band_levels(bands)
-    if sorted(levels) != sorted(PANELS):
-        raise BandPanelError(
-            f"the band panels need one band at each level {', '.join(map(str, sorted(PANELS)))}; "
-            f"the bands are at {', '.join(map(str, levels))}"
-        )
-    return {bi: PANELS[lv] for bi, lv in sorted(enumerate(levels), key=lambda x: x[1])}
+    """{band index: band panel name} of every band, from the lowest up (hartlib.layout.bands). BandPanelError when two
+    bands' titles give one panel name."""
+    places = band_places(bands)
+    order = sorted(range(len(bands)), key=lambda bi: band_facts.panel_order(places[bi]))
+    names = {bi: band_facts.panel_name(bands[bi][0]) for bi in order}
+    if len(set(names.values())) != len(names):
+        raise BandPanelError(f"two bands give one panel name: {', '.join(sorted(names.values()))}")
+    return names
 
 
 def band_areas(P, full: ET.Element) -> list[tuple[float, float]]:

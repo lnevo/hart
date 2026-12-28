@@ -24,7 +24,7 @@ hartlib.root.use("jmri/build/schematic/tests", "jmri/build/schematic")  # repo_r
 
 import build_tables as bt  # noqa: E402
 import publish_draft as pd  # noqa: E402
-from hartlib.layout import paths  # noqa: E402
+from hartlib.layout import bands, paths  # noqa: E402
 from hartlib.layout import tables, tables_sml  # noqa: E402
 from hartlib.layout import tables_build as tb  # noqa: E402
 from repo_read_only import repo_read_only  # noqa: E402
@@ -77,9 +77,7 @@ class Generated(unittest.TestCase):
         root = tables.loads(generated()[0]).root
         bt.check(root)  # the invariants hold on the committed output
         # the full panel and its three band panels (band_panels.py, 2026-11-22)
-        self.assertEqual(
-            ["HART Railroad", *tables.BAND_PANEL_NAMES.values()], [p.get("name") for p in root.findall("LayoutEditor")]
-        )
+        self.assertEqual(["HART Railroad", *bands.panel_names()], [p.get("name") for p in root.findall("LayoutEditor")])
         self.assertEqual("LayoutEditor", list(tables.elements(root))[-1].tag)
         dup = tables.loads(generated()[0]).root
         dup.find("memories").append(tables.section(dup, "memories", "memory")[0].__copy__())

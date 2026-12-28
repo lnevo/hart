@@ -332,8 +332,9 @@ def _os_labels(stations: Path, switches: Path) -> dict[str, list[str]]:
 
     halves: dict[str, list[str]] = {}
     for r in read_switch_rows(switches):
-        if r.os_block:
-            halves.setdefault(str(r.switch), []).append(os_label(r, switches, half_letters))
+        if r.os_block or r.half:
+            label = os_label(r, switches, half_letters) if r.os_block else r.half
+            halves.setdefault(str(r.switch), []).append(label)
     return halves
 
 
@@ -343,9 +344,9 @@ def station_group_rows(stations: Path, switches: Path) -> list[dict[str, str]]:
     data/control_points.csv had: cp_key the name in lower case with
     underscores (a key, not a place id: cp_id is interlockings.csv's cp:<name>, hartlib.layout.places), level, code and
     notes the area's, and switches the OS block of each switch (a crossover by its halves, 7 as 7,7b and 23 as 23a,23b, from the os_block of its switches.csv rows, os_label: a renamed half by
-    its number and its letter in block_overrides.csv beside `stations`), "," between. Stops with
-    FactsError, naming the file, line and station, on what read_desk_areas or read_switch_rows stops on or a switch
-    with no OS block."""
+    its number and its letter in block_overrides.csv beside `stations`; a main or upper row by its half cell: 105,
+    119A), "," between. Stops with FactsError, naming the file, line and station, on what read_desk_areas or
+    read_switch_rows stops on or a switch with no row."""
     halves = _os_labels(stations, switches)
     rows = read_stations(stations)
     inner = _innermost(rows, stations)

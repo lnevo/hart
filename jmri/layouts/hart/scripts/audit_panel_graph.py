@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from audit_panel_base import Audit, Problem, attr_or_child, first_items, text, SHOWN
+from hartlib.layout import bands as band_facts
 from hartlib.layout import level_devices
 from hartlib.layout import parked
 from hartlib.layout import paths
@@ -291,12 +292,12 @@ def audit_sml(
 
 def expected_bundle(parked_features=None, band_panels: bool = True) -> tuple[int, int, int]:
     """(ctcdata, Panel Editor panels, Layout Editor panels) the deployment tables hold: the USS CTC machine's data and
-    panel, the main panel, its band panels (tables.BAND_PANEL_NAMES; `band_panels` False for the Layout
+    panel, the main panel, its band panels (hartlib.layout.bands;`band_panels` False for the Layout
     Editor build alone, before build_tables.py adds them) and the Dispatcher System's, less those parked
     (hartlib.layout.parked)."""
     parked_features = parked.PARKED if parked_features is None else parked_features
     uss = 0 if "uss" in parked_features else 1
-    bands = len(tables.BAND_PANEL_NAMES) if band_panels else 0
+    bands = len(band_facts.panel_names()) if band_panels else 0
     return uss, uss, 1 + bands + (0 if "dispatcher" in parked_features else 1)
 
 
@@ -304,11 +305,11 @@ def band_panels_in(root: ET.Element) -> bool:
     """Whether the tables hold the band panels: all of them (True) or none (False, the Layout Editor build before
     build_tables.py adds them); ValueError on some but not all, naming the missing ones."""
     names = {(p.get("name") or "").strip() for p in tables.layout_editors(root)}
-    want = set(tables.BAND_PANEL_NAMES.values())
+    want = set(band_facts.panel_names())
     if not names & want:
         return False
     if want - names:
-        raise ValueError(f"band panels missing: {', '.join(sorted(want - names))} (build_tables.py adds all three)")
+        raise ValueError(f"band panels missing: {', '.join(sorted(want - names))} (build_tables.py adds them all)")
     return True
 
 
@@ -331,7 +332,7 @@ def audit_generated_dispatcher(
     if bands != band_panels:
         audit.error(
             "the band panels ("
-            + ", ".join(tables.BAND_PANEL_NAMES.values())
+            + ", ".join(band_facts.panel_names())
             + ") are "
             + ("missing: build_tables.py adds them" if band_panels else "in tables the Layout Editor build made alone")
         )

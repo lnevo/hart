@@ -164,6 +164,7 @@ HARTLIB_OTHER = {
     "level_masts": "their control-point masts",
     "map_revision": "the station maps' revision",
     "layer_files": "the schematic's layer files, a section per sheet",
+    "bands": "the schematic's bands and the Layout Editor panel named from each",
     "wiring": "the physical wiring source (wiring.csv)",
     "block_numbering": "the main and upper blocks' JMRI numbers, from block_numbering.csv",
     "head_lamps": "the lamps JMRI can show on each signal head, from the SML snapshot, and the pins each head takes",

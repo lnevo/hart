@@ -192,6 +192,17 @@ class Problems(unittest.TestCase):
             ],
         )
 
+    def test_the_plan_scripts_rows_are_the_files_each_names(self):
+        """plan_source.py names the parts lists and plan_lengths.py the graphs: neither has a stale or missing row."""
+        names = CDR.data_names()
+        for script, files in (
+            ("jmri/build/schematic/plan_source.py", {"main_parts.json", "parts.json"}),
+            ("jmri/build/schematic/plan_lengths.py", {"main.json", "staging.json"}),
+        ):
+            with self.subTest(script=script):
+                self.assertEqual(set(CDR.named(script, names)[0]), files)
+                self.assertEqual(set(CDR.ALLOWED[script]), files)
+
     def test_every_allowed_pair_has_a_reason(self):
         for path, files in (*CDR.ALLOWED.items(), *CDR.JYTHON_ALLOWED.items()):
             for name, why in files.items():

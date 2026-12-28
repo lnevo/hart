@@ -31,9 +31,14 @@ class RepoGuide(unittest.TestCase):
             rg.fill(cut, self.facts)
 
     def test_an_undescribed_name_stops(self):
-        for table, key in (("FOLDERS", "wiki"), ("SUBMODULES", "sts-helpers"), ("HARTLIB_OTHER", "parked")):
+        for table, key in (
+            ("FOLDERS", "wiki"),
+            ("SUBMODULES", "sts-helpers"),
+            ("HARTLIB_OTHER", "parked"),
+            ("HARTLIB_OTHER", "bands"),
+        ):
             less = {k: v for k, v in getattr(rg, table).items() if k != key}
-            with self.subTest(table), mock.patch.object(rg, table, less):
+            with self.subTest(table, key=key), mock.patch.object(rg, table, less):
                 with self.assertRaisesRegex(rg.PageError, rf"not described \['{key}'\]"):
                     rg.facts()
         with mock.patch.object(rg, "LAYOUT_TREE", {k: v for k, v in rg.LAYOUT_TREE.items() if k != ("output",)}):

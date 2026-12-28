@@ -171,6 +171,7 @@ from hartlib.layout import (  # noqa: E402,F401  facts, the master
     level_masts,
 )
 from hartlib.layout import head_lamps, wiring  # noqa: E402
+from hartlib.layout.levels import MAIN_UPPER  # noqa: E402
 from hartlib.core.errors import FactsError  # noqa: E402
 from device_map_inputs import (  # noqa: E402,F401  the readers; re-exported: callers read them from this module
     CPS,
@@ -614,7 +615,10 @@ def csv_text(rows: Iterable[Mapping[str, object]], columns: Sequence[str] = COLU
 
 def generated_text(cp_keys: Mapping[str, Mapping[str, object]]) -> str:
     """plan_generated.json's whole text with its main_upper section given these control points and stations (the
-    hand file is not read or written; nothing here comes from the section's own earlier keys)."""
+    hand file is not read or written; nothing here comes from the section's own earlier keys). As it stands once
+    stations.csv has a main or upper station: build_staging_sets.py writes those keys then."""
+    if any(st.level in MAIN_UPPER for st in railroad.read_stations(STATIONS)):
+        return GENERATED.read_text(encoding="utf-8")
     over: dict[str, object] = {}
     over["control_points"] = cp_keys
     over["stations"] = {name: {"switches": cp["switches"], "tracks": []} for name, cp in cp_keys.items()}

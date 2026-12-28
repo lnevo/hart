@@ -14,6 +14,7 @@ by what the railroad calls things, and this works the hops out:
   from    the helix end the line starts at (its helix track's block id: block:39B-helix), or a switch number;
   via     switch numbers the line must pass, in order, where the shortest way would leave it (";" between them); the
           half of a crossover is its number and the block id of a track that meets it there (35@block:33A-35A);
+          a block id alone is the track the line takes between the stops beside it (101;block:101A-105B;105);
   to      the switch the line ends at;
   loop    the switches of the turnback the line ends in, in order, ";" between them: the line runs from `to` round them
           and back to `to` (a balloon on one switch repeats `to`);
@@ -213,16 +214,28 @@ def loop_steps(plan: Plan, row: dict, end: str) -> list[tuple[str, dict, str]]:
     return steps
 
 
+def line_legs(row: dict) -> list[tuple[str, str, str]]:
+    """[(stop, next stop, the block id of the track `via` names between them, "" for none)] along one main line."""
+    stops: list[str] = [row["from"].strip()]
+    tracks: dict[int, str] = {}
+    for item in split(row["via"]):
+        if not hand_lists.is_via_track(item):
+            stops.append(item)
+        elif tracks.setdefault(len(stops), item) != item:
+            raise RouteError(f"{row['line']}: `via` names {tracks[len(stops)]} and {item} with no stop between them")
+    stops.append(row["to"].strip())
+    return [(a, b, tracks.get(n, "")) for n, (a, b) in enumerate(zip(stops, stops[1:]), 1)]
+
+
 def line_hops(plan: Plan, row: dict, exact: bool = False) -> list[tuple[str, str, list[dict]]]:
     """[(from node, to node, [edges marked between them])] for one main line, in running order. `exact`: the line
     names every junction it passes, each next to the one before (staging's loop has shorter ways round than the main
     track), so no way is worked out and a stop with no track to the next stops the build."""
-    stops = [row["from"].strip(), *split(row["via"]), row["to"].strip()]
     double = {frozenset(p.split("-")) for p in split(row["double"])}
     steps: list[tuple[str, dict, str]] = []
-    nodes = [plan.node(s) for s in stops]
-    for a, b in zip(nodes, nodes[1:]):
-        if not exact:
+    for from_stop, to_stop, track in line_legs(row):
+        a, b = plan.node(from_stop), plan.node(to_stop)
+        if not exact and not track:
             steps += plan.shortest(a, b, double)
             continue
         near = plan.between(a, b)
@@ -230,8 +243,15 @@ def line_hops(plan: Plan, row: dict, exact: bool = False) -> list[tuple[str, str
             raise RouteError(
                 f"{row['line']}: no track joins {plan.name(a)} and {plan.name(b)}; name the junctions between them"
             )
+        if track:
+            blocks = [f"block:{track_names.edge_run(plan.g['nodes'], e)}" for e in near]
+            if track not in blocks:
+                raise RouteError(
+                    f"{row['line']}: {track} does not join {plan.name(a)} and {plan.name(b)}; {', '.join(blocks)} does"
+                )
+            near = [e for e, block in zip(near, blocks) if block == track]
         steps += [(a, e, b) for e in near]  # two or more: the hops below stop unless `double` names the pair
-    steps += loop_steps(plan, row, nodes[-1])
+    steps += loop_steps(plan, row, plan.node(row["to"].strip()))
     hops, used = [], {}
     for a, e, b in steps:
         key = (a, b)
@@ -311,8 +331,7 @@ def milepost_route(plan: Plan, rows: list[dict]) -> list[list[str]]:
     for row in rows:
         if row["count"].strip() != "yes":
             continue
-        stops = [row["from"].strip(), *split(row["via"]), row["to"].strip()]
-        for a, b in zip(stops, stops[1:]):
+        for a, b, _track in line_legs(row):
             if len(plan.between(plan.node(a), plan.node(b))) > 1:
                 raise RouteError(
                     f"{row['line']}: the mileposts would count from {a} to {b} over a double track; "

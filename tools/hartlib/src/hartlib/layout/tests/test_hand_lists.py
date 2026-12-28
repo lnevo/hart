@@ -165,9 +165,15 @@ class MainLines(Temp):
         self.assertEqual((row["via"], row["to"]), ("35@Princess Lead", "Helix Outer"))
 
     def test_a_track_by_name_or_an_unknown_id_stops(self):
-        for stop, msg in (("35@East Lead", "names a track by its name"), ("block:9X-9Y", "no block of the device")):
+        for stop, msg in (("35@East Lead", "names a track by its name"), ("35@block:9X-9Y", "no block of the device")):
             with self.subTest(stop), self.assertRaisesRegex(hand_lists.HandListError, msg):
                 hand_lists.read_main_lines("staging", self.lines(f"staging,A,1,{stop},5,,,,"), self.NAMES)
+
+    def test_a_track_alone_in_via_stays_as_written(self):
+        """It is read against the plan graph, so a new plan's track needs no row in the device master first."""
+        path = self.lines("staging,A,1,7;block:9X-9Y,5,,,,")
+        (row,) = hand_lists.read_main_lines("staging", path, self.NAMES)
+        self.assertEqual("7;block:9X-9Y", row["via"])
 
     def test_a_line_not_in_its_shape_stops_naming_the_file_and_line(self):
         for rows, msg in (

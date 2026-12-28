@@ -83,7 +83,7 @@ class Tables:
                 self.turnouts[user] = Turnout(
                     (t.findtext("systemName") or "").strip(), (t.findtext("comment") or "").strip()
                 )
-        # the full panel only: the band panels (tables.BAND_PANEL_NAMES) copy its elements under the same idents,
+        # the full panel only: the band panels (band_panels.py) copy its elements under the same idents,
         # and a lookup over the whole file would take the copy
         panel = hart_tables.layout_editor(self.root)
         if panel is None:

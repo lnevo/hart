@@ -1,4 +1,4 @@
-"""audit_panel_contracts: the band panels (hartlib.layout.tables.BAND_PANEL_NAMES, 2026-11-22) are all in the deployment
+"""audit_panel_contracts: the band panels (hartlib.layout.bands.panel_names) are all in the deployment
 tables or none, and the Layout Editor count follows them."""
 
 import sys
@@ -13,9 +13,9 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/layouts/hart/scripts")
 import audit_panel_contracts as apc  # noqa: E402
+from hartlib.layout import bands  # noqa: E402
 
-tables = apc.tables
-BANDS = list(tables.BAND_PANEL_NAMES.values())
+BANDS = bands.panel_names()
 
 
 def root_with(*names):

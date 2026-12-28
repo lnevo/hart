@@ -20,9 +20,11 @@ VIRTUAL_STAGING_MAST = "IF$vsm:"  # the system name prefix of a staging mast the
 
 
 def listed_switches(data: Path) -> dict[int, str]:
-    """{switch number: control point} of the switches stations.csv lists under each desk area."""
+    """{switch number: control point} of the switches stations.csv lists under each staging desk area."""
     listed: dict[int, str] = {}
     for cp in facts.load_control_points(data):
+        if int(cp["level"]) not in STAGING_LEVELS:
+            continue
         for item in cp["switches"].split(","):
             num = re.match(r"\d+", item.strip())
             if num:

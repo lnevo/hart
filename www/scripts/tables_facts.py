@@ -15,7 +15,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import xml.etree.ElementTree as ET  # noqa: E402
 
-from hartlib.layout import level_devices  # noqa: E402
+from hartlib.layout import bands, level_devices  # noqa: E402
 from hartlib.layout import parked, railroad_facts  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
@@ -77,13 +77,16 @@ GROUPS = {
     "LayoutEditor": ("panels", None, None),
     "filehistory": ("end", "File history", "A short record of loads and stores."),
 }
+# What the page calls a band where its title is not the public name.
+BAND_WORDS = {"Staging level": "The lower level", "Main level": "The main level", "Upper level": "The upper level"}
 # What each panel is. A panel not listed here stops the build.
 PANELS = {
     "USS CTC": "The lever machine, a Panel Editor screen.",
     "HART Railroad": "The track diagram, a Layout Editor panel.",
-    "Staging Level": "The lower level alone, a copy of the track diagram; hidden when the file loads.",
-    "Main Level": "The main level alone, a copy of the track diagram; hidden when the file loads.",
-    "Upper Level": "The upper level alone, a copy of the track diagram; hidden when the file loads.",
+    **{
+        name: f"{BAND_WORDS.get(title, title)} alone, a copy of the track diagram; hidden when the file loads."
+        for name, title in bands.panel_titles().items()
+    },
     "Dispatcher System": "A Layout Editor panel drawn by the Dispatcher System package.",
 }
 
