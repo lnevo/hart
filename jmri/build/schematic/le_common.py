@@ -257,7 +257,7 @@ def le_station_labels(bands: Sequence[Band], data: Path | None = None) -> list[B
     """`bands` with the stations the plugin's Layout Editor labeller names (each band's `stations` option) as each
     sheet's section of preferences.json asks: its `le_nested_station_labels` false leaves out, on the bands of that
     section (plan_places of `data`), each station of the band's level in stations.csv that is a desk area nested in a
-    station of another (hartlib.layout.railroad.nested_own_areas: Engine House in Barn; West Yard, in Brick's own area,
+    station of another (hartlib.layout.railroad.nested_own_areas: none today; West Yard, in Brick's own area,
     stays); true, or not set, names every station. The drawings read the layer files, not these bands, so they keep
     every station. The bands given are not changed. BuildError naming the section for a value that is not true or
     false, or naming stations.csv's row for one that breaks its rules."""

@@ -68,7 +68,7 @@ Only `IH432` (Mast 6LB) is programmed and in the field. Every other head is inte
 | 6R | T | `IH439` | OU5-1 | OU5-2 | OU5-3 |
 | 6R | B | `IH440` | OU5-4 | OU5-5 | OU5-6 |
 
-Masts 2L and 6R are back (owner, 2026-12-01, ADR-024): Track Brick-Plane, inside the Brick Plane interlocking, is a signalled block between them that a train may stretch through. Their heads are internal; 2L takes OU3-3, OU3-7 and OU3-8 around 2R B, and 6R a new OU5 (owner, 2026-12-01). 2R T has three lamps (owner, 2026-12-03, ruling 15): red and yellow on OU3-1 and OU3-2, green on OU2-7, so OU3-3 is free for 2L. 6LA stays on OU2-4 to OU2-6 (owner, 2026-11-29); OU2-7 is 2R T's green.
+Masts 2L and 6R are back (owner, 2026-12-01, ADR-024): Track Brick-Plane, between the Brick and Plane interlockings, is a signalled block between them that a train may stretch through. Their heads are internal; 2L takes OU3-3, OU3-7 and OU3-8 around 2R B, and 6R a new OU5 (owner, 2026-12-01). 2R T has three lamps (owner, 2026-12-03, ruling 15): red and yellow on OU3-1 and OU3-2, green on OU2-7, so OU3-3 is free for 2L. 6LA stays on OU2-4 to OU2-6 (owner, 2026-11-29); OU2-7 is 2R T's green.
 
 ### C13 — Barn (radio 13)
 

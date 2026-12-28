@@ -44,13 +44,13 @@ class PlacesTest(unittest.TestCase):
         self.assertEqual(places.names("st:barn;st:engine-house"), "Barn;Engine House")
         self.assertEqual(places.names("st:princess;cp:127"), "Princess;CP 127")
         self.assertEqual(places.names(""), "")
-        self.assertEqual(places.ids("Brick Plane;West Yard"), "st:brick;st:west-yard")
+        self.assertEqual(places.ids("Brick;West Yard"), "st:brick;st:west-yard")
         self.assertEqual(places.ids("CP 225"), "cp:225")
 
     def test_a_staging_interlocking_keeps_its_id_and_name(self):
         t = places.table()
-        self.assertEqual(t.by_id["cp:brick"], "Brick Plane")
-        self.assertEqual(t.by_name["Brick Plane"], "st:brick")
+        self.assertEqual(t.by_id["cp:brick"], "Brick")
+        self.assertEqual(t.by_name["Brick"], "st:brick")
 
     def test_an_unknown_id_stops_and_a_plain_name_is_kept(self):
         with self.assertRaises(FactsError):
@@ -99,7 +99,7 @@ class NameOnceTest(unittest.TestCase):
     def test_the_repo_lists_pass(self):
         t = places.table()  # raises on a name given twice
         shared = sorted(n for n in t.by_name if sum(1 for v in t.by_id.values() if v == n) > 1)
-        self.assertEqual(shared, ["Barn", "Brick Plane", "East End", "Princess"])  # the four staging interlockings
+        self.assertEqual(shared, ["Barn", "Brick", "East End", "Plane", "Princess"])  # the five staging interlockings
         for name in shared:
             ids = sorted(i for i, v in t.by_id.items() if v == name)
             self.assertEqual([i.split(":")[0] for i in ids], ["cp", "st"], name)
@@ -223,11 +223,12 @@ class OneErrorTypeTest(unittest.TestCase):
 
 
 # The cp each turnout row held before the owner dropped it (2026-11-25): staging's desk area, main and upper's
-# interlocking, with Plane's Switch 5 since in Brick Plane. Every other turnout (a local switch of a yard or spur) had
+# interlocking, Switch 5 in the Plane of 2026-12-28. Every other turnout (a local switch of a yard or spur) had
 # none.
 BEFORE = {
     "1": {
-        "st:brick": "1 3 5",
+        "st:brick": "1 3",
+        "st:plane-2": "5",
         "st:barn": "7",
         "st:engine-house": "9 11 13",
         "st:south-yard": "15 17 19 21",
@@ -257,8 +258,8 @@ class SwitchPlaceTest(unittest.TestCase):
 
     def test_a_switch_in_two_stations_takes_its_desk_area(self):
         self.assertEqual(places.switch_place(1, 3), "st:brick")  # also in West Yard, of the Brick area
-        self.assertEqual(places.switch_place("1", "9"), "st:engine-house")  # also in Barn; a desk area of its own
-        self.assertEqual(places.switch_place("1", "5"), "st:brick")  # staging's interlocking Brick Plane has it
+        self.assertEqual(places.switch_place("1", "9"), "st:engine-house")
+        self.assertEqual(places.switch_place("1", "5"), "st:plane-2")
         self.assertEqual(places.switch_place("2", "101"), "")  # a local switch
 
     def test_a_copy_of_the_lists_names_its_own_turnouts(self):
@@ -329,7 +330,7 @@ class SwitchPlaceTest(unittest.TestCase):
 
     def test_a_cp_put_back_on_a_turnout_row_stops(self):
         rows = [r.cells() for r in devices.load()]
-        for ident, cp in (("switch:107", "CP 107"), ("dcc:1", "Brick Plane")):
+        for ident, cp in (("switch:107", "CP 107"), ("dcc:1", "Brick")):
             with self.subTest(ident):
                 changed = [dict(r, cp=cp) if r["id"] == ident else r for r in rows]
                 with self.assertRaisesRegex(devices.DevicesError, "a turnout row has no cp"):

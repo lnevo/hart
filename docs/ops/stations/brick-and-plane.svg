@@ -16,8 +16,9 @@
 <path d="M532.0,170.0 m-6,-5 l6,5 l-6,5" stroke-width="1.6"/>
 <path d="M196.0,165.0 L196.0,175.0" stroke-width="2.4"/>
 <path d="M224.0,137.0 L224.0,147.0" stroke-width="2.4"/>
-<path d="M46.0,226 L46.0,232 L374.0,232 L374.0,226" stroke-width="1.4"/>
+<path d="M46.0,226 L46.0,232 L122.0,232 L122.0,226" stroke-width="1.4"/>
 <path d="M102.0,266 L102.0,272 L234.0,272 L234.0,266" stroke-width="1.4"/>
+<path d="M354.0,226 L354.0,232 L374.0,232 L374.0,226" stroke-width="1.4"/>
 <path d="M89.6,186.8 L89.6,194.8 M89.6,190.8 L85.6,190.8" stroke-width="0.9"/>
 <circle cx="82.0" cy="190.8" r="3.6" stroke-width="0.9" fill="#fff" stroke-dasharray="1.6 1.2"/>
 <path d="M36.4,201.2 L36.4,209.2 M36.4,205.2 L40.4,205.2" stroke-width="0.9"/>
@@ -35,6 +36,8 @@
 <circle cx="352.0" cy="205.2" r="3.6" stroke-width="0.9" fill="#fff" stroke-dasharray="1.6 1.2"/>
 <circle cx="359.2" cy="205.2" r="3.6" stroke-width="0.9" fill="#fff" stroke-dasharray="1.6 1.2"/>
 <path d="M21.0,189.0 L16.0,189.0 L16.0,207.0 L21.0,207.0" stroke-width="1.4"/>
+<path d="M199.0,133.0 L204.0,133.0 L204.0,207.0 L199.0,207.0" stroke-width="1.4"/>
+<path d="M259.0,189.0 L254.0,189.0 L254.0,207.0 L259.0,207.0" stroke-width="1.4"/>
 <path d="M379.0,169.0 L384.0,169.0 L384.0,207.0 L379.0,207.0" stroke-width="1.4"/>
 <path d="M484.0,198.0 L484.0,204.0" stroke-width="1"/>
 <path d="M484.0,204.0 L487.2,207.2 L484.0,210.4 L480.8,207.2 Z" stroke-width="1" fill="#fff"/>
@@ -42,13 +45,15 @@
 <text x="512.0" y="201.0" font-size="8.5" text-anchor="start" font-weight="bold" fill="#000" stroke="none" >TO BARN</text>
 <text x="176.0" y="33.0" font-size="8.5" text-anchor="start" font-weight="bold" fill="#000" stroke="none" >TO EAST END</text>
 <text x="540.0" y="173.0" font-size="8.5" text-anchor="start" font-weight="bold" fill="#000" stroke="none" >TO BARN</text>
-<text x="210.0" y="246.0" font-size="12" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" letter-spacing="1">BRICK PLANE</text>
+<text x="84.0" y="246.0" font-size="12" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" letter-spacing="1">BRICK</text>
 <text x="168.0" y="286.0" font-size="12" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" letter-spacing="1">WEST YARD</text>
 <text x="168.0" y="297.0" font-size="8" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.5">28 CARS</text>
+<text x="364.0" y="246.0" font-size="12" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" letter-spacing="1">PLANE</text>
 <text x="92.1" y="193.7" font-size="8" text-anchor="start" font-weight="normal" fill="#000" stroke="none" >2L</text>
 <text x="148.1" y="166.6" font-size="8" text-anchor="start" font-weight="normal" fill="#000" stroke="none" >4LA</text>
 <text x="400.1" y="193.7" font-size="8" text-anchor="start" font-weight="normal" fill="#000" stroke="none" >6LB</text>
 <text x="371.0" y="211.0" font-size="8" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" >5</text>
+<text x="182.0" y="154.1" font-size="8.5" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.4">W-2 (14)</text>
 <text x="341.9" y="208.1" font-size="8" text-anchor="end" font-weight="normal" fill="#000" stroke="none" >6R</text>
 <text x="63.0" y="211.0" font-size="8" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" >1</text>
 <text x="33.9" y="208.1" font-size="8" text-anchor="end" font-weight="normal" fill="#000" stroke="none" >2R</text>
@@ -56,13 +61,13 @@
 <text x="484.0" y="217.1" font-size="6.5" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" >6</text>
 <text x="162.1" y="138.6" font-size="8" text-anchor="start" font-weight="normal" fill="#000" stroke="none" >4LB</text>
 <text x="414.1" y="166.6" font-size="8" text-anchor="start" font-weight="normal" fill="#000" stroke="none" >6LA</text>
+<text x="133.0" y="193.0" font-size="8.5" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.4">BRICK-PLANE</text>
 <text x="462.0" y="165.0" font-size="8.5" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.4">SCALE (20)</text>
 <text x="154.0" y="182.1" font-size="8.5" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.4">W-1 (14)</text>
-<text x="203.0" y="137.0" font-size="8.5" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.4">W-2 (14)</text>
 <text x="105.0" y="183.0" font-size="8" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" >3</text>
-<text x="292.0" y="166.0" font-size="8.5" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" letter-spacing="0.4">"BRICK PLANE" [BK]</text>
 <text x="84.0" y="25.0" font-size="8.5" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.4">MAIN WEST</text>
-<text x="210.0" y="193.0" font-size="8.5" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.4">BRICK-PLANE</text>
+<text x="110.0" y="130.0" font-size="8.5" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" letter-spacing="0.4">"BRICK" [BK]</text>
+<text x="319.0" y="166.0" font-size="8.5" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" letter-spacing="0.4">"PLANE" [PL]</text>
 </g>
 <text x="508.0" y="62" font-size="15" text-anchor="end" font-weight="bold" letter-spacing="2">&#8592; WEST</text>
 <text x="548.0" y="62" font-size="15" text-anchor="start" font-weight="bold" letter-spacing="2">EAST &#8594;</text>

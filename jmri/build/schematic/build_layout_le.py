@@ -267,8 +267,8 @@ def _window(page: Mapping[str, Any], le_mod: Any, core: Any) -> tuple[Any, Any]:
 def _drawn(bands: list[Any], page: Mapping[str, Any], le_mod: Any, core: Any) -> list[Any]:
     """The bands as the Layout Editor draws them (the preferences' le_shift, le_longer_straights), so the names are
     read off the bands drawn, before named_bands relabels a crossover's halves; then the station names the labeller
-    prints: each sheet's le_nested_station_labels (preferences.json[staging]: false, so Engine House, a desk area
-    nested in Barn, is named on the drawings but not on the panel)."""
+    prints: each sheet's le_nested_station_labels (preferences.json[staging]: false, so a desk area nested in
+    another station, none today, is named on the drawings but not on the panel)."""
     try:
         drawn = le_mod.drawn_bands(bands, page)
     except core.SchematicError as exc:

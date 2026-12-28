@@ -187,7 +187,7 @@ class Cutover(unittest.TestCase):
         self.assertIn("S-R", texts)
         self.assertNotIn("Track S-R", texts)
         lower = Counter(t.lower() for t in texts if t)
-        for caption in ("Brick Plane", "South Yard", "Princess"):
+        for caption in ("Brick", "Plane", "South Yard", "Princess"):
             with self.subTest(caption=caption):
                 self.assertGreaterEqual(lower[caption.lower()], 1)  # the plugin's station caption
 

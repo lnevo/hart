@@ -74,7 +74,7 @@ def station_tracks(stations: list[Station], path: Path) -> dict[str, tuple[str, 
 class DeskArea:
     """A desk area: the stations of one level that share a desk code, named by the first of them in
     the file. Its switches are its stations' own: a station's switches less those of the stations nested in it (a
-    station whose switches all lie in another's, as Engine House in Barn), in file order. These are the control
+    station whose switches all lie in another's), in file order. These are the control
     points the drawings bracket and the CATS desks name (plan_generated.json's control_points, build_staging_sets)."""
 
     line: int  # the naming station's line
@@ -149,7 +149,7 @@ def read_stations(path: Path) -> list[Station]:
 
 
 def nested_own_areas(stations: list[Station]) -> set[str]:
-    """The names of the stations nested in a station of another desk area (Engine House, EH, in Barn, BN): the
+    """The names of the stations nested in a station of another desk area (none today): the
     stations that make a desk area of their own inside another station. A station nested in one of its own desk area
     (West Yard in Brick, both BK) is not one: it is part of that area. The Layout Editor build may leave these out of
     its station names (preferences.json le_nested_station_labels)."""
@@ -245,7 +245,7 @@ def desk_areas(
     stations: list[Station], path: Path, switches: Iterable[str] | None = None, level: Level = STAGING
 ) -> list[DeskArea]:
     """The desk areas of `stations` (read from `path`, named in errors), each named by its first station: first the
-    areas nested in no other area's station, then those that are (nested_own_areas: Engine House), each in the order
+    areas nested in no other area's station, then those that are (nested_own_areas), each in the order
     its code first appears.
     `switches`, when given, are the switch numbers of `level` in switches.csv: each must be in one desk area of that
     level and every switch of its stations one of them. Stops on a code used on two levels, an area left with no

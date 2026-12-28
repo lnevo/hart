@@ -1430,7 +1430,7 @@
     <signalhead class="jmri.implementation.configurexml.VirtualSignalHeadXml">
       <systemName>IH432</systemName>
       <userName>Head 6LB</userName>
-      <comment>Brick Plane | Switch 5 | Node: 4 Signal: 0 | OU: 2 Ports: 1,2,3</comment>
+      <comment>Plane | Switch 5 | Node: 4 Signal: 0 | OU: 2 Ports: 1,2,3</comment>
     </signalhead>
     <signalhead class="jmri.implementation.configurexml.VirtualSignalHeadXml">
       <systemName>IH9990</systemName>
@@ -1440,42 +1440,42 @@
     <signalhead class="jmri.implementation.configurexml.VirtualSignalHeadXml">
       <systemName>IH:HART:C1:2L</systemName>
       <userName>Head 2L</userName>
-      <comment>Brick Plane | Switch 1 | internal, not wired</comment>
+      <comment>Brick | Switch 1 | internal, not wired</comment>
     </signalhead>
     <signalhead class="jmri.implementation.configurexml.VirtualSignalHeadXml">
       <systemName>IH:HART:C1:2R_Bottom</systemName>
       <userName>Head 2R Bottom</userName>
-      <comment>Brick Plane | Switch 1 | internal, not wired</comment>
+      <comment>Brick | Switch 1 | internal, not wired</comment>
     </signalhead>
     <signalhead class="jmri.implementation.configurexml.VirtualSignalHeadXml">
       <systemName>IH:HART:C1:2R_Top</systemName>
       <userName>Head 2R Top</userName>
-      <comment>Brick Plane | Switch 1 | internal, not wired</comment>
+      <comment>Brick | Switch 1 | internal, not wired</comment>
     </signalhead>
     <signalhead class="jmri.implementation.configurexml.VirtualSignalHeadXml">
       <systemName>IH:HART:C1:4LA</systemName>
       <userName>Head 4LA</userName>
-      <comment>Brick Plane | Switch 3 | internal, not wired</comment>
+      <comment>Brick | Switch 3 | internal, not wired</comment>
     </signalhead>
     <signalhead class="jmri.implementation.configurexml.VirtualSignalHeadXml">
       <systemName>IH:HART:C1:4LB</systemName>
       <userName>Head 4LB</userName>
-      <comment>Brick Plane | Switch 3 | internal, not wired</comment>
+      <comment>Brick | Switch 3 | internal, not wired</comment>
     </signalhead>
     <signalhead class="jmri.implementation.configurexml.VirtualSignalHeadXml">
       <systemName>IH:HART:C1:6LA</systemName>
       <userName>Head 6LA</userName>
-      <comment>Brick Plane | Switch 5 | internal, not wired</comment>
+      <comment>Plane | Switch 5 | internal, not wired</comment>
     </signalhead>
     <signalhead class="jmri.implementation.configurexml.VirtualSignalHeadXml">
       <systemName>IH:HART:C1:6R_Bottom</systemName>
       <userName>Head 6R Bottom</userName>
-      <comment>Brick Plane | Switch 5 | internal, not wired</comment>
+      <comment>Plane | Switch 5 | internal, not wired</comment>
     </signalhead>
     <signalhead class="jmri.implementation.configurexml.VirtualSignalHeadXml">
       <systemName>IH:HART:C1:6R_Top</systemName>
       <userName>Head 6R Top</userName>
-      <comment>Brick Plane | Switch 5 | internal, not wired</comment>
+      <comment>Plane | Switch 5 | internal, not wired</comment>
     </signalhead>
     <signalhead class="jmri.implementation.configurexml.VirtualSignalHeadXml">
       <systemName>IH:HART:C1:8LA_Bottom</systemName>
@@ -1992,13 +1992,13 @@
     <signalmast class="jmri.implementation.configurexml.SignalHeadSignalMastXml">
       <systemName>IF$shsm:basic:one-low(IH:HART:C1:4LA)</systemName>
       <userName>Mast 4LA</userName>
-      <comment>Brick Plane | Switch 3 | West</comment>
+      <comment>Brick | Switch 3 | West</comment>
       <unlit allowed="no" />
     </signalmast>
     <signalmast class="jmri.implementation.configurexml.SignalHeadSignalMastXml">
       <systemName>IF$shsm:basic:one-low(IH:HART:C1:4LB)</systemName>
       <userName>Mast 4LB</userName>
-      <comment>Brick Plane | Switch 3 | West</comment>
+      <comment>Brick | Switch 3 | West</comment>
       <unlit allowed="no" />
     </signalmast>
     <signalmast class="jmri.implementation.configurexml.SignalHeadSignalMastXml">
@@ -2022,19 +2022,19 @@
     <signalmast class="jmri.implementation.configurexml.SignalHeadSignalMastXml">
       <systemName>IF$shsm:basic:one-searchlight(IH432)</systemName>
       <userName>Mast 6LB</userName>
-      <comment>Brick Plane | Switch 5 | West</comment>
+      <comment>Plane | Switch 5 | West</comment>
       <unlit allowed="no" />
     </signalmast>
     <signalmast class="jmri.implementation.configurexml.SignalHeadSignalMastXml">
       <systemName>IF$shsm:basic:one-searchlight(IH:HART:C1:2L)</systemName>
       <userName>Mast 2L</userName>
-      <comment>Brick Plane | Switch 1 | West</comment>
+      <comment>Brick | Switch 1 | West</comment>
       <unlit allowed="no" />
     </signalmast>
     <signalmast class="jmri.implementation.configurexml.SignalHeadSignalMastXml">
       <systemName>IF$shsm:basic:one-searchlight(IH:HART:C1:6LA)</systemName>
       <userName>Mast 6LA</userName>
-      <comment>Brick Plane | Switch 5 | West</comment>
+      <comment>Plane | Switch 5 | West</comment>
       <unlit allowed="no" />
     </signalmast>
     <signalmast class="jmri.implementation.configurexml.SignalHeadSignalMastXml">
@@ -2244,13 +2244,13 @@
     <signalmast class="jmri.implementation.configurexml.SignalHeadSignalMastXml">
       <systemName>IF$shsm:basic:two-searchlight(IH:HART:C1:2R_Top)(IH:HART:C1:2R_Bottom)</systemName>
       <userName>Mast 2R</userName>
-      <comment>Brick Plane | Switch 1 | East</comment>
+      <comment>Brick | Switch 1 | East</comment>
       <unlit allowed="no" />
     </signalmast>
     <signalmast class="jmri.implementation.configurexml.SignalHeadSignalMastXml">
       <systemName>IF$shsm:basic:two-searchlight(IH:HART:C1:6R_Top)(IH:HART:C1:6R_Bottom)</systemName>
       <userName>Mast 6R</userName>
-      <comment>Brick Plane | Switch 5 | East</comment>
+      <comment>Plane | Switch 5 | East</comment>
       <unlit allowed="no" />
     </signalmast>
     <signalmast class="jmri.implementation.configurexml.SignalHeadSignalMastXml">
@@ -2436,13 +2436,13 @@
     <virtualsignalmast class="jmri.implementation.configurexml.VirtualSignalMastXml">
       <systemName>IF$vsm:basic:one-low($1001)</systemName>
       <userName>Bumper W-1</userName>
-      <comment>Brick Plane | Switch 3 | East</comment>
+      <comment>Brick | Switch 3 | East</comment>
       <unlit allowed="yes" />
     </virtualsignalmast>
     <virtualsignalmast class="jmri.implementation.configurexml.VirtualSignalMastXml">
       <systemName>IF$vsm:basic:one-low($1002)</systemName>
       <userName>Bumper W-2</userName>
-      <comment>Brick Plane | Switch 3 | East</comment>
+      <comment>Brick | Switch 3 | East</comment>
       <unlit allowed="yes" />
     </virtualsignalmast>
     <virtualsignalmast class="jmri.implementation.configurexml.VirtualSignalMastXml">
@@ -11398,10 +11398,12 @@
     <positionablelabel x="2072" y="178" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="McKeesport" size="10" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
     <positionablelabel x="407" y="338" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="W-1" size="10" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
     <positionablelabel x="386" y="298" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="W-2" size="10" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
-    <positionablelabel x="366" y="417" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="BRICK PLANE" size="14" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
+    <positionablelabel x="290" y="411" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="BRICK" size="14" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
     <positionablelabel x="104" y="411" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="WEST YARD" size="14" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
-    <positionablelabel x="916" y="411" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="BARN" size="14" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
-    <positionablelabel x="1100" y="411" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="SOUTH YARD" size="14" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
+    <positionablelabel x="468" y="411" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="PLANE" size="14" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
+    <positionablelabel x="793" y="411" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="BARN" size="14" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
+    <positionablelabel x="979" y="411" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="ENGINE HOUSE" size="14" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
+    <positionablelabel x="1276" y="411" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="SOUTH YARD" size="14" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
     <positionablelabel x="1446" y="411" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="EAST END" size="14" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
     <positionablelabel x="1924" y="411" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="PRINCESS" size="14" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
     <positionablelabel x="259" y="751" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="SW-101" size="12" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
@@ -11891,7 +11893,6 @@
     <positionablelabel level="3" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" text="HART RAILROAD" fontFamily="Lucida Grande" fontname="LucidaGrande-Bold" size="28" style="1" red="0" green="0" blue="0" hasBackground="no" justification="centre" class="jmri.jmrit.display.configurexml.PositionableLabelXml" x="1145" y="2" />
     <positionablelabel level="3" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" text="Industries" fontFamily="Dialog" fontname="Dialog" size="16" style="0" red="0" green="0" blue="0" hasBackground="no" justification="centre" class="jmri.jmrit.display.configurexml.PositionableLabelXml" x="1333" y="69" />
     <positionablelabel level="3" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" text="McKees Rocks, PA →" fontFamily="Dialog" fontname="Dialog" size="18" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" class="jmri.jmrit.display.configurexml.PositionableLabelXml" x="2113" y="75" />
-    <positionablelabel level="3" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" text="← Neville Island West" fontFamily="Dialog" fontname="Dialog" size="18" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" class="jmri.jmrit.display.configurexml.PositionableLabelXml" x="290" y="417" />
     <positionablelabel level="3" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" text="McKeesport, PA →" fontFamily="Dialog" fontname="Dialog" size="18" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" class="jmri.jmrit.display.configurexml.PositionableLabelXml" x="2093" y="273" />
     <positionablelabel level="1" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" icon="yes" class="jmri.jmrit.display.configurexml.PositionableLabelXml" x="9" y="0">
       <icon url="preference:resources/misc/hart_panel_bg_plain.jpg" degrees="0" scale="1.0">
@@ -12151,10 +12152,12 @@
     <positionablelabel x="2072" y="218" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="McKeesport" size="10" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
     <positionablelabel x="407" y="378" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="W-1" size="10" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
     <positionablelabel x="386" y="338" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="W-2" size="10" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
-    <positionablelabel x="366" y="457" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="BRICK PLANE" size="14" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
+    <positionablelabel x="290" y="451" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="BRICK" size="14" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
     <positionablelabel x="104" y="451" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="WEST YARD" size="14" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
-    <positionablelabel x="916" y="451" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="BARN" size="14" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
-    <positionablelabel x="1100" y="451" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="SOUTH YARD" size="14" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
+    <positionablelabel x="468" y="451" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="PLANE" size="14" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
+    <positionablelabel x="793" y="451" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="BARN" size="14" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
+    <positionablelabel x="979" y="451" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="ENGINE HOUSE" size="14" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
+    <positionablelabel x="1276" y="451" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="SOUTH YARD" size="14" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
     <positionablelabel x="1446" y="451" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="EAST END" size="14" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
     <positionablelabel x="1924" y="451" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" text="PRINCESS" size="14" style="1" red="0" green="0" blue="0" hasBackground="no" justification="left" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.PositionableLabelXml" />
     <BlockContentsIcon blockcontents="Track 11-13" x="1054" y="213" level="4" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="true" size="11" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" selectable="no" fontFamily="Dialog" fontname="Dialog" class="jmri.jmrit.display.configurexml.BlockContentsIconXml" />
@@ -12335,7 +12338,6 @@
     <positionablelabel level="3" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" text="HART RAILROAD" fontFamily="Lucida Grande" fontname="LucidaGrande-Bold" size="28" style="1" red="0" green="0" blue="0" hasBackground="no" justification="centre" class="jmri.jmrit.display.configurexml.PositionableLabelXml" x="1145" y="42" />
     <positionablelabel level="3" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" text="Industries" fontFamily="Dialog" fontname="Dialog" size="16" style="0" red="0" green="0" blue="0" hasBackground="no" justification="centre" class="jmri.jmrit.display.configurexml.PositionableLabelXml" x="1333" y="109" />
     <positionablelabel level="3" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" text="McKees Rocks, PA →" fontFamily="Dialog" fontname="Dialog" size="18" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" class="jmri.jmrit.display.configurexml.PositionableLabelXml" x="2113" y="115" />
-    <positionablelabel level="3" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" text="← Neville Island West" fontFamily="Dialog" fontname="Dialog" size="18" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" class="jmri.jmrit.display.configurexml.PositionableLabelXml" x="290" y="457" />
     <positionablelabel level="3" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" text="McKeesport, PA →" fontFamily="Dialog" fontname="Dialog" size="18" style="0" red="0" green="0" blue="0" hasBackground="no" justification="left" class="jmri.jmrit.display.configurexml.PositionableLabelXml" x="2093" y="313" />
     <positionablelabel level="1" forcecontroloff="false" hidden="no" positionable="true" showtooltip="false" editable="false" icon="yes" class="jmri.jmrit.display.configurexml.PositionableLabelXml" x="9" y="40">
       <icon url="preference:resources/misc/hart_panel_bg_plain.jpg" degrees="0" scale="1.0">

@@ -204,7 +204,7 @@ Source of track: AnyRail's JMRI export of plan 5.3c (5.3b until Phase 2, 2026-11
 | Track ends | W-1, W-2 and EH-1 to EH-3 bumpers | — |
 | Helix tracks | From Switch 39: McKees Rocks (H1). From Switch 37: McKeesport (H2) | From T210: McKees Rocks (H1). From T281: McKeesport (H2). Owner confirmed |
 | Main route | Main West, West Ext, Brick-Plane, East Ext, Main East, East Lead, the two throats from 35 to 37 and 39, both helix tracks | H2, T281, T311, the rise to T294, diverge to T316, round the west loop by T310, T283, T261 to T307 and T289, T331, both tracks to the double crossover, round the peninsula loop by T268 and T270. H1, T210, T215, T194, diverge at T200 on the long track to T165, T181, T178, T166, round the loop at T204. The T289–T294 crossover is not main |
-| Stations | Brick (1, 3), Plane (5), Barn (7), South Yard (15–21), East End (23–33), Princess (35–39), Engine House (9–13, nested in Barn), the desk areas of `stations.csv` | None yet |
+| Stations | Brick (1, 3), Plane (5), Barn (7), South Yard (15–21), East End (23–33), Princess (35–39), Engine House (9–13), the desk areas of `stations.csv` | None yet |
 | West end | W-1 | — |
 
 Also a reader rule, not an override: two track ends on the same spot in the export are one track and are joined (two pairs in 5.3b, one of them the main level's loop at T204).

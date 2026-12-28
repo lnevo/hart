@@ -14,8 +14,8 @@ edits (jmri/layouts/hart/data/schematic/):
 
 The control points (the limits the drawings bracket and the CATS desk names, plan_generated.json's control_points)
 are the desk areas: the stations that share a desk code, named by the first of them, each holding its stations' own
-switches. A station whose switches all lie in another's is nested in it and takes them for its own desk area (Engine
-House in Barn: BN is Switch 7, EH Switches 9, 11, 13). hartlib.layout.railroad_facts.read_desk_areas is the one reader;
+switches. A station whose switches all lie in another's is nested in it and takes them for its own desk area
+(none today; West Yard in Brick shares its code BK, so it is part of that area). hartlib.layout.railroad_facts.read_desk_areas is the one reader;
 stations that partly overlap, or a switch in two nested stations, stop it. The signal rule's own interlockings are
 another fact: interlockings.csv, every level.
 
