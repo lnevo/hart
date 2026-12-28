@@ -19,8 +19,9 @@ House in Barn: BN is Switch 7, EH Switches 9, 11, 13). hartlib.layout.railroad_f
 stations that partly overlap, or a switch in two nested stations, stop it. The signal rule's own interlockings are
 another fact: interlockings.csv, every level.
 
-Only staging (level 1) has stations so far; a row of another level stops the build until this builds that level too
-(the main and upper levels' two whole-level sheets stay in preferences.json's main_upper section meanwhile).
+BUILT names the sections written and each one's level. Only staging (level 1) has stations so far; a row of a level
+that is not there stops the build (the main and upper levels' two whole-level sheets stay in preferences.json's
+main_upper section meanwhile).
 
 What it writes, and nothing else of those files:
 
@@ -58,12 +59,13 @@ import publish_draft as pd  # noqa: E402  DATA
 from hartlib.layout import hand_lists, layer_files  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 from hartlib.layout import railroad_facts as rf  # noqa: E402
+from hartlib.layout.levels import NAMES, STAGING, Level  # noqa: E402
 from hartlib.layout.railroad_facts import DeskArea, FactsError, station_group_rows  # noqa: E402
 
-LEVEL = "1"
 STATIONS = pd.DATA / "stations.csv"
 SHEETS = hand_lists.SHEETS_FILE  # the station detail sheets (hartlib.layout.hand_lists.read_sheet_rows)
-SHEET = "staging"  # the sections of plan_generated.json and preferences_generated.json this writes
+# the sections of plan_generated.json and preferences_generated.json this writes, each with its level's rows
+BUILT: dict[str, Level] = {"staging": STAGING}
 SWITCHES = paths.LAYOUT_DATA / "switches.csv"
 
 
@@ -99,37 +101,36 @@ def _split(cell: str) -> tuple[str, ...]:
     return tuple(p.strip() for p in re.split(r"[;,]", cell) if p.strip())
 
 
-def _staging_row(where: str, name: str, level: str) -> None:
-    """Stop on a row of a level this builder does not build yet: the files hold every level, this writes staging's."""
+def _on_level(where: str, name: str, cell: str, level: Level) -> bool:
+    """Whether a row is `level`'s. Stops on a row of a level that is neither `level` nor in BUILT."""
     try:
-        number = int(level)
+        number = int(cell)
     except ValueError as exc:
-        raise SetsError(
-            f"{where} ({name}): level {level!r} is not a level number (1 staging, 2 main, 3 upper)"
-        ) from exc
-    if number != int(LEVEL):
-        raise SetsError(
-            f"{where} ({name}): level {level!r}; only staging (level {LEVEL}) stations and sheets are built so far"
-        )
+        raise SetsError(f"{where} ({name}): level {cell!r} is not a level number (1 staging, 2 main, 3 upper)") from exc
+    if number != level and number not in BUILT.values():
+        built = " and ".join(f"{NAMES[n]} (level {n})" for n in BUILT.values())
+        raise SetsError(f"{where} ({name}): level {cell!r}; only {built} stations and sheets are built so far")
+    return number == level
 
 
-def staging_switches(path: Path = SWITCHES) -> set[str]:
-    """The switch numbers of level 1 in switches.csv (rf.read_switch_rows, every row checked)."""
+def staging_switches(path: Path = SWITCHES, level: Level = STAGING) -> set[str]:
+    """The switch numbers of `level` in switches.csv (rf.read_switch_rows, every row checked)."""
     try:
-        return {str(r.switch) for r in rf.read_switch_rows(path) if r.level == int(LEVEL)}
+        return {str(r.switch) for r in rf.read_switch_rows(path) if r.level == level}
     except FactsError as exc:
         raise SetsError(str(exc)) from exc
 
 
-def read_masters(path: Path = STATIONS, switches: set[str] | None = None) -> tuple[list[DeskArea], list[Station]]:
-    """(the desk areas, the stations) of stations.csv, each in file order (rf.read_desk_areas' rules, `switches` the
-    staging switches, switches.csv's level 1 unless given). Stops, too, on a row of a level this does not build yet."""
-    known = staging_switches() if switches is None else switches
+def read_masters(
+    path: Path = STATIONS, switches: set[str] | None = None, level: Level = STAGING
+) -> tuple[list[DeskArea], list[Station]]:
+    """(the desk areas, the stations) of `level` in stations.csv, each in file order (rf.read_desk_areas' rules,
+    `switches` the level's switches, switches.csv's unless given). Stops, too, on a row _on_level stops on."""
+    known = staging_switches(level=level) if switches is None else switches
     try:
-        rows = rf.read_stations(path)
-        for st in rows:
-            _staging_row(_where(path, st.line), st.name, str(st.level))
-        areas = rf.desk_areas(rows, path, known)
+        every = rf.read_stations(path)
+        rows = [st for st in every if _on_level(_where(path, st.line), st.name, str(st.level), level)]
+        areas = [a for a in rf.desk_areas(every, path, known, level) if a.level == level]
         named = rf.station_tracks(rows, path)  # the tracks' names, by their block IDs, from the name store
         ids = {r["station"]: r["station_id"] for _line, r in rf.read_rows(path, ("station",), optional=("station_id",))}
     except FactsError as exc:
@@ -147,8 +148,10 @@ def read_masters(path: Path = STATIONS, switches: set[str] | None = None) -> tup
     return areas, stations
 
 
-def read_sheets(stations: list[Station], path: Path = SHEETS, stations_path: Path = STATIONS) -> list[Sheet]:
-    """The detail sheets in file order, each with its stations' names. Stops on a sheet_id that is not
+def read_sheets(
+    stations: list[Station], path: Path = SHEETS, stations_path: Path = STATIONS, level: Level = STAGING
+) -> list[Sheet]:
+    """The detail sheets of `level` in file order, each with its stations' names. Stops on a sheet_id that is not
     sheet:<lower-case words joined by ->, a sheet_id or name given twice, or a sheet naming no station or an item that
     is no station_id of the stations."""
     known = {s.station_id: s.name for s in stations if s.station_id}
@@ -161,7 +164,7 @@ def read_sheets(stations: list[Station], path: Path = SHEETS, stations_path: Pat
         raise SetsError(str(exc)) from exc
     for line, r in rows:
         where = _where(path, line)
-        _staging_row(where, r["sheet"], r["level"])
+        mine = _on_level(where, r["sheet"], r["level"], level)
         if not r["sheet"] or r["sheet"] in names:
             raise SetsError(f"{where}: sheet {r['sheet']!r} is empty or also on line {names.get(r['sheet'])}")
         names[r["sheet"]] = line
@@ -171,6 +174,8 @@ def read_sheets(stations: list[Station], path: Path = SHEETS, stations_path: Pat
                 f"by -> or is also on line {sheet_ids.get(r['sheet_id'])}"
             )
         sheet_ids[r["sheet_id"]] = line
+        if not mine:
+            continue
         st = _split(r["stations"])
         if not st:
             raise SetsError(f"{where} ({r['sheet']}): no stations")
@@ -187,7 +192,7 @@ def sheet_switches(sheet: Sheet, stations: list[Station]) -> list[str]:
 
 
 def generated_keys(cps, stations) -> dict:
-    """The keys of plan_generated.json's staging section this writes, from the desk areas (stations.csv) alone."""
+    """The keys of a plan_generated.json section this writes, from the desk areas (stations.csv) alone."""
     over = {}
     over["stations"] = {s.name: list(s.switches) for s in stations}
     over["control_points"] = {c.name: {"switches": list(c.switches), "code": c.code} for c in cps}
@@ -200,27 +205,31 @@ def generated_keys(cps, stations) -> dict:
     return over
 
 
-DETAIL_NOTE = (
-    "Layer 3: the station sheets `schematic detail` draws, name to switches. May overlap the stations (stations.csv). "
-    "South Yard covers the yard and the Barn (owner, 2026-11-14); West Yard pairs the hand map with Brick "
-    "and Plane; Princess is the hand map's Shenango. Written by jmri/build/schematic/build_staging_sets.py from "
-    "sheets.csv (each sheet the sorted union of its stations' switches); edit that file, not this key."
-)
+SECTION_NOTES = {
+    "staging": "South Yard covers the yard and the Barn (owner, 2026-11-14); West Yard pairs the hand map with Brick "
+    "and Plane; Princess is the hand map's Shenango. ",
+}
 
 
-def generated_preferences(sheets, stations) -> dict:
-    """The keys of preferences_generated.json's staging section this writes, from sheets.csv and stations.csv."""
-    return {"detail_sheets": {s.name: sheet_switches(s, stations) for s in sheets}, "_detail_sheets": DETAIL_NOTE}
+def generated_preferences(sheets, stations, section: str) -> dict:
+    """The keys of preferences_generated.json's `section` this writes, from sheets.csv and stations.csv."""
+    note = (
+        "Layer 3: the station sheets `schematic detail` draws, name to switches. May overlap the stations "
+        f"(stations.csv). {SECTION_NOTES.get(section, '')}Written by jmri/build/schematic/build_staging_sets.py from "
+        "sheets.csv (each sheet the sorted union of its stations' switches); edit that file, not this key."
+    )
+    return {"detail_sheets": {s.name: sheet_switches(s, stations) for s in sheets}, "_detail_sheets": note}
 
 
-def check_hand_preferences(data: Path) -> None:
-    """Stop when preferences.json's staging section holds a key this writes: the merge keeps a hand value over a
+def check_hand_preferences(data: Path, section: str) -> None:
+    """Stop when preferences.json's `section` holds a key this writes: the merge keeps a hand value over a
     generated one (hartlib.layout.layer_files.merge), so a hand copy would hide what sheets.csv says."""
-    hand = layer_files.read("preferences", SHEET, data)
-    clash = [k for k in generated_preferences([], []) if k in hand and not k.startswith("_")]  # a note hides nothing
+    hand = layer_files.read("preferences", section, data)
+    keys = generated_preferences([], [], section)
+    clash = [k for k in keys if k in hand and not k.startswith("_")]  # a note hides nothing
     if clash:
         raise SetsError(
-            f"preferences.json[{SHEET}] holds {', '.join(clash)}: build_staging_sets.py writes "
+            f"preferences.json[{section}] holds {', '.join(clash)}: build_staging_sets.py writes "
             f"{'it' if len(clash) == 1 else 'them'} to preferences_generated.json from sheets.csv; "
             "delete the hand copy"
         )
@@ -229,20 +238,22 @@ def check_hand_preferences(data: Path) -> None:
 def wanted(data: Path | None = None) -> dict[Path, str]:
     """{layer file: the whole text it should hold} (data: the layer folder, pd.DATA unless given)."""
     data = pd.DATA if data is None else data
-    cps, stations = read_masters()
-    sheets = read_sheets(stations)
+    plan, prefs = {}, {}
+    for section, level in BUILT.items():
+        cps, stations = read_masters(level=level)
+        plan[section] = generated_keys(cps, stations)
+        prefs[section] = generated_preferences(read_sheets(stations, level=level), stations, section)
     try:  # stop here, at the source, if a switch has no OS block: the website build and the layout checks read
         # these rows through station_group_rows and would stop later (step 8)
         station_group_rows(STATIONS, SWITCHES)
     except FactsError as exc:
         raise SetsError(str(exc)) from exc
     try:
-        check_hand_preferences(data)
+        for section in BUILT:
+            check_hand_preferences(data, section)
         return {
-            **layer_files.generated_texts({SHEET: generated_keys(cps, stations)}, data),
-            **layer_files.generated_texts(
-                {SHEET: generated_preferences(sheets, stations)}, data, layer_files.PREFS_GENERATED
-            ),
+            **layer_files.generated_texts(plan, data),
+            **layer_files.generated_texts(prefs, data, layer_files.PREFS_GENERATED),
         }
     except layer_files.LayerFileError as exc:
         raise SetsError(str(exc)) from exc
@@ -262,13 +273,13 @@ def main(argv=None) -> int:
         for p in stale:
             print(f"{p.name} is stale: run python3 jmri/build/schematic/build_staging_sets.py", file=sys.stderr)
         if not stale:
-            print("staging stations, control points and sheets are current")
+            print(f"{', '.join(BUILT)} stations, control points and sheets are current")
         return 1 if stale else 0
     for p in stale:
         p.write_text(want[p], encoding="utf-8")
         print(f"wrote {p.name}")
     if not stale:
-        print("staging stations, control points and sheets are current")
+        print(f"{', '.join(BUILT)} stations, control points and sheets are current")
     return 0
 
 
