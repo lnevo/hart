@@ -1,6 +1,6 @@
-"""The main and upper device-map rows in the device master's form: the owner's values over the generated ones, each
+"""Every level's device-map rows in the device master's form: the owner's values over the generated ones, each
 block's bean names, the turnouts that start Thrown, and the checks that hold the rows to the drawing and to the
-virtual name grammar. build_device_map.master_outputs joins these with staging's rows (device_map_staging) and
+virtual name grammar. build_device_map.master_outputs passes staging's rows (device_map_as_built) through these too and
 writes the master.
 """
 
@@ -35,9 +35,9 @@ def owned_rows(
     rows: Iterable[DeviceMapRow], parts: Iterable[Mapping[str, str]], files: devices.Files
 ) -> tuple[list[MasterCells], list[MasterCells]]:
     """(the rows with the owner's values over them, the same rows as generated): build()'s and staging_switch_rows'
-    `rows` (the device-map form) and `parts` (already master rows) in the master's form, each with the field row of its id
-    in the field file of `files` over it (device_map_rows.owner_over, hartlib.layout.devices.KEY), as staging's are: on
-    every level the owner's name and values go over the generated ones the same way. A virtual JMRI name stays the
+    `rows` (the device-map form) and `parts` (already master rows: parts, and staging's blocks and detectors) in the
+    master's form, each with the field row of its id in the field file of `files` over it (device_map_rows.owner_over,
+    hartlib.layout.devices.KEY), the same way on every level. A virtual JMRI name stays the
     generated one (hartlib.layout.level_devices) unless the owner's row gives a jmri_name (its assignment then the name's
     unless the row gives one: a device swapped in by its row, ADR-028). A row with no field row is as build() gave
     it. master_outputs follows renames over both. Every block row but a helix block's gets its bean names

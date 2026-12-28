@@ -2,7 +2,7 @@
 amendment, 2026-11-21).
 
 Under a Python audit hook, build_device_map's staging rows
-(staging_rows, staging_switch_rows) and build_masts' owner's cells (field_rows, wiring_heads) open the generated file
+(staging_generated_rows, staging_switch_rows) and build_masts' owner's cells (field_rows, wiring_heads) open the generated file
 for no read at all; the names taken elsewhere (staging_part_names) and the virtual masts' ordinals
 (devices.allocated_names) are read before the hook and passed in. Outside these, a builder reads the
 generated file only to keep the other writers' rows when it writes (devices.outputs_after_rows) and for its --check
@@ -72,10 +72,14 @@ class TheStagingRows(unittest.TestCase):
 
     def test_staging_rows_read_the_field_file_and_never_the_generated_one(self):
         names = bdm.staging_part_names()  # the names taken: the generated file, read before the watch
+        given = device_map_staging.StagingSources(part_names=names)
         with opens() as got:
-            rows, drawn = bdm.staging_rows(
-                self.bands, self.joined, self.runs, sources=device_map_staging.StagingSources(part_names=names)
-            )
+            made = bdm.staging_generated_rows(self.bands, self.joined, self.runs, devices.Files.here(), given)
+        self.assertNotIn(GENERATED, got)
+        self.assertIn(FIELD, got)
+        self.assertGreater(len(made), 100)
+        with opens() as got:
+            rows, drawn = bdm.staging_rows(self.bands, self.joined, self.runs, sources=given)
         self.assertNotIn(GENERATED, got)
         self.assertIn(FIELD, got)
         self.assertGreater(len(rows), 100)

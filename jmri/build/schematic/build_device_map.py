@@ -33,7 +33,7 @@ Outputs:
   on the control point's level. The bars make the page taller; at the smaller scale the plugin's label check counts 7 milepost labels against their
   markers (labels are placed before the page is scaled).
 - The device master (hartlib.layout.devices): the rows of levels 2 and 3 are this script's (written_by build_device_map.py), and
-  so are staging's block and occupancy rows (staging_rows, below). The main and upper rows are the one mapping from
+  so are staging's block and occupancy rows (staging_generated_rows). The main and upper rows are the one mapping from
   each main and upper JMRI device to its planned physical part. Per
   row: the user name under ADR-005; jmri_name, the virtual device tables.xml and the CATS desks use now; system_name,
   the planned physical device (LCOS, a DRAFT: the main and upper plant is not reviewed yet). Later
@@ -43,7 +43,7 @@ Outputs:
 Blocks: one block process for every level (block_layer.py): OS
 blocks, track blocks, halves (block_overrides.csv kind split, every level: 227-241 and staging's K-1 and K-2), helix blocks named
 through plan_overrides.json, and parts (the device master's part_of: a piece of track inside another block, by the rule or
-block_overrides.csv). Staging's rows, built on the owner's field rows: device_map_staging.py.
+block_overrides.csv). Staging's rows: device_map_as_built.py.
 
 Virtual names, from each device's stable identity:
 - Turnout "Switch <n>" (and its LCC alias "DCC Switch <n>"): IT:HART:C3:<n>.
@@ -196,7 +196,7 @@ from device_map_inputs import (  # noqa: E402,F401  the readers; re-exported: ca
     staging_switches,
     wiring_rows,
 )
-from device_map_staging_beans import check_numbers_kept  # noqa: E402
+from device_map_as_built import staging_generated_rows  # noqa: E402
 from device_map_staging import (  # noqa: E402,F401  staging's rows; re-exported: callers read them from this module
     BEAN_NAME,
     FIELD_LAYERS,
@@ -564,9 +564,9 @@ def master_outputs(
     held: list[str] | None = None,
 ) -> dict[Path, str]:
     """{path: text} of the device master once this script has written every level's rows: main and upper's
-    (build()'s `out`: its rows and parts) with staging's switch rows (staging_switch_rows), both through owned_rows,
-    and staging's blocks (staging_rows) and masts and heads (device_map_masts.staging_masts), all generated from the
-    plan with the owner's values over them, in `files` (default device_files()). The cells that name a block the
+    (build()'s `out`: its rows and parts) with staging's switch rows (staging_switch_rows) and its block and occupancy
+    rows (staging_generated_rows), all through owned_rows, and staging's masts and heads
+    (device_map_masts.staging_masts), in `files` (default device_files()). The cells that name a block the
     owner renamed (a part's part_of, a detector's blocks, a mast's facing and protects) follow the new name on every
     level at once (hartlib.layout.device_merge.follow_renames: a main mast facing a renamed staging helix block too). `warn`:
     hartlib.layout.device_writes.outputs_after's. `held` gets why staging's masts were not placed again (a block with
@@ -575,18 +575,11 @@ def master_outputs(
     held = [] if held is None else held
     bands, joined, runs, _corners = drawing
     f = files or device_files()
-    names = staging_part_names(f)
-    staging, drawn = staging_rows(bands, joined, runs, f, StagingSources(part_names=names))
-    check_numbers_kept(staging, names)
-    main, made = owned_rows([*out.rows, *staging_switch_rows(f)], out.parts, f)
-    check_staging_bindings(main, made)
-    check_switch_ids([*staging, *(r for r in main if r["level"] == str(STAGING_LEVEL))])
-    # every block as generated (its drawn name), for follow_renames to see which ones the owner renamed
-    generated = [
-        *made,
-        *(dict(r, user_name=drawn[r["id"]]) if r["layer"] == "block" and r["id"] in drawn else r for r in staging),
-    ]
-    every: list[Mapping[str, str]] = [dict(r) for r in device_merge.follow_renames([*main, *staging], generated)]
+    staging = staging_generated_rows(bands, joined, runs, f)
+    owned, made = owned_rows([*out.rows, *staging_switch_rows(f)], [*out.parts, *staging], f)
+    check_staging_bindings(owned, made)
+    check_switch_ids(r for r in owned if r["level"] == str(STAGING_LEVEL))
+    every: list[Mapping[str, str]] = [dict(r) for r in device_merge.follow_renames(owned, made)]
     # staging's masts and heads, from the block rows above (device_map_masts: one writer of every level's mast and
     # head rows)
     try:

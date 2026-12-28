@@ -1,4 +1,4 @@
-"""block_layer.py, the one block process of every level, and build_device_map.staging_rows, which writes staging's
+"""block_layer.py, the one block process of every level, and device_map_as_built, which makes staging's
 block and occupancy rows from it: the rule, block_overrides.csv's rows and stops, and the invariants. Runs over the committed drawing (needs the plugin; skipped without it,
 failing with SCHEMATIC_REQUIRED=1); every write goes to a temporary folder."""
 
@@ -473,7 +473,7 @@ class TheCommand(RepoReadOnly, unittest.TestCase):
         for exc in (sdm.StagingMapError("staging: bad"), bdm.railroad.FactsError("facts: bad")):
             with (
                 self.subTest(exc=type(exc).__name__),
-                unittest.mock.patch.object(bdm, "staging_rows", side_effect=exc),
+                unittest.mock.patch.object(bdm, "staging_generated_rows", side_effect=exc),
                 contextlib.redirect_stderr(io.StringIO()) as err,
             ):
                 self.assertEqual(bdm.main(["--check"]), 2)
