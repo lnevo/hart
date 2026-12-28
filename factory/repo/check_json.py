@@ -415,24 +415,25 @@ HOST_SCREEN = with_rule(
     obj({"size": arr(whole(1), min=2, max=2), "taskbar": whole(0)}, required=("size", "taskbar"), closed=True),
     _taskbar_below_height,
 )
+# build_staging_sets.py writes these sections' detail_sheets to preferences_generated.json: a hand one would win
+GENERATED_DETAIL_SHEETS = ("staging",)
+
+
+def _detail_sheets(section: str) -> Schema:
+    if section not in GENERATED_DETAIL_SHEETS:
+        return obj(other=arr(text(nonempty=True)))
+    return with_rule(
+        ANY,
+        lambda v: f"{section}'s detail_sheets is generated (preferences_generated.json); a hand value would hide it",
+    )
+
+
 PREFERENCES = obj(
     {
         "_sections": const(True),
         "_note": text(),
-        # build_staging_sets.py writes staging's detail_sheets to preferences_generated.json: a hand one would win
         "staging": with_rule(
-            obj(
-                {
-                    **PREF_SECTION_KEYS,
-                    "detail_sheets": with_rule(
-                        ANY,
-                        lambda v: (
-                            "staging's detail_sheets is generated (preferences_generated.json); a hand value would hide it"
-                        ),
-                    ),
-                },
-                other=ANY,
-            ),
+            obj({**PREF_SECTION_KEYS, "detail_sheets": _detail_sheets("staging")}, other=ANY),
             _no_window_keys,
         ),
         "main_upper": with_rule(
@@ -442,7 +443,7 @@ PREFERENCES = obj(
                     "revision": whole(0),  # map_revision.fields: the title block
                     "date": text(pattern=r"\d{4}-\d{2}-\d{2}"),
                     "host_screen": HOST_SCREEN,  # host_screen.window
-                    "detail_sheets": obj(other=arr(text(nonempty=True))),
+                    "detail_sheets": _detail_sheets("main_upper"),
                 },
                 required=("revision", "date", "host_screen"),
                 other=ANY,
