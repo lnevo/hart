@@ -374,7 +374,7 @@ SOLO=$'\n'"$(grep -v '^#' factory/ci/unit_solo.txt)"$'\n'
 unit_files() {   # unit_files KIND DIR FILE...
   local kind=$1 d=$2 t f c own=() tiny=(); shift 2
   for t in "$@"; do
-    f="$(basename "$t")"
+    f=${t##*/}
     [[ "$d" == factory/audit/tests && " $LE_TESTS " == *" ${f%.py} "* ]] && continue    # in the Layout Editor job above
     if [[ "$BY_CLASS$SLOW" == *" $f "* || "$SOLO" == *$'\n'"$kind ${f%.py}"$'\n'* ]]; then own+=("$f"); else tiny+=("${f%.py}"); fi
   done
@@ -404,7 +404,7 @@ if [[ -n "${CI:-}" ]]; then
   unit_folder unit-jmri "$JMRI_TESTS"
 else
   for t in $(slow_first "$JMRI_TESTS"/test*.py); do
-    f="$(basename "$t")"
+    f=${t##*/}
     unit "unit-jmri ${f%.py}" "$PY" -m unittest discover -b -q -s "$JMRI_TESTS" -p "$f"
   done
 fi
