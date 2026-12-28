@@ -1,19 +1,18 @@
-"""The main and upper blocks' JMRI numbers: block_numbering.csv's one reader and the rule that numbers them.
+"""The blocks' JMRI numbers: block_numbering.csv's one reader and the rule that numbers the main and upper blocks.
 
-    from hartlib.layout import block_numbering
-    numbering = block_numbering.read(names=names)      # block_numbering.csv, its ids named by `names`
+    numbering = block_numbering.read(names=names)      # the main and upper rows, their ids named by `names`
     block_numbering.bean_names(blocks, numbering)       # {block: (IB:C3:<nnnn>, ILB<1000 + n>)}
+    block_numbering.staging_numbers()                   # the level 1 rows: {device ID: n of IB:AUTO:<nnnn>, ILB<n>}
 
 Each main and upper block is a JMRI block IB:C3:<nnnn> (level_devices.BLOCK_PREFIX) and a layout block
 ILB<LAYOUT_BLOCK_FIRST - 1 + nnnn>, numbered once over both levels in block_sort order: OS blocks first, then the
 rest, each by the number at the end of its name. Blocks added after the cut-over take the next numbers at the end
-(append), so no main or upper system name shifts. block_numbering.csv holds them: a renamed block
-gets the sort place of the name it replaces (numbered_as), an appended one comes last in append_order, and a retired
-one (a block gone from the levels, such as the main and upper helix pieces joined into one staging block per helix
-track) keeps its number taken, unused, so no block after it is renumbered. A live block is given by its
-device ID, its name the name store's, so a rename changes no row; a retired block has no ID
-any more, so its row gives the name it had (retired), and numbered_as is the name whose sort place a block takes (a
-name no block has now).
+(append), so no main or upper system name shifts. A renamed block gets the sort place of the name it replaces
+(numbered_as, a name no block has now), an appended one comes last in append_order, and a retired one (a block gone
+from the levels, such as the main and upper helix pieces joined into one staging block per helix track) keeps its
+number taken, unused, so no block after it is renumbered. A live block is given by its device ID, its name the name
+store's, so a rename changes no row; a retired block has no ID any more, so its row gives the name it had (retired).
+A level 1 row gives a staging part's id and its number, nothing else but notes.
 
 The owner keeps today's numbers until those levels are wired for good: build_device_map.py copies
 them into the block rows' jmri_name and layout_block, hartlib.layout.tables_build.master_beans names the beans from them, and
@@ -32,7 +31,7 @@ from . import paths
 from ..core.errors import HartlibError
 
 PATH = paths.LAYOUT_DATA / "schematic" / "block_numbering.csv"
-COLUMNS = ["id", "numbered_as", "append_order", "retired", "notes"]
+COLUMNS = ["id", "numbered_as", "append_order", "retired", "number", "notes"]
 LEVELS = level_devices.LEVELS  # main and upper
 
 
@@ -51,13 +50,9 @@ class Numbering:
     source: Path = field(default=PATH, compare=False)
 
 
-def read(path: Path = PATH, names: Mapping[tuple[str, str], str] | None = None) -> Numbering:
-    """block_numbering.csv, by block name. A row gives a main or upper block's id and exactly one of numbered_as or
-    append_order, or no id and the retired block's name in retired; blocks are listed once, append_order counts 1, 2,
-    3 ... without a gap, and a name a block is numbered as is not itself a listed block. Each id is named by `names`
-    ({(level, id): user name}, default hartlib.layout.devices.user_names(), the repo's), on level 2 or 3. NumberingError on
-    any problem, an id neither level has included."""
-    path = Path(path)
+def _rows(path: Path) -> tuple[list[tuple[int, dict[str, str]]], dict[str, int]]:
+    """The file's main, upper and retired rows with their line numbers, and its level 1 rows (the ones with a number)
+    as {device ID: number}."""
     try:
         with open(path, newline="", encoding="utf-8") as fh:
             rows = list(csv.DictReader(fh))
@@ -65,16 +60,55 @@ def read(path: Path = PATH, names: Mapping[tuple[str, str], str] | None = None) 
         raise NumberingError(f"{path.name}: cannot read it ({exc.strerror})") from exc
     if not rows or list(rows[0]) != COLUMNS:
         raise NumberingError(f"{path.name}: expected the columns {', '.join(COLUMNS)}")
-    if names is None and any((r["id"] or "").strip() for r in rows):
+    others: list[tuple[int, dict[str, str]]] = []
+    numbers: dict[str, int] = {}
+    for n, raw in enumerate(rows, 2):
+        r = {c: (raw[c] or "").strip() for c in COLUMNS}
+        ident, number = r["id"], r["number"]
+        if not number:
+            others.append((n, r))
+            continue
+        if not ident or r["numbered_as"] or r["append_order"] or r["retired"]:
+            raise NumberingError(
+                f"{path.name} line {n}: a row with a number is a level 1 block's: give its id and no numbered_as, "
+                "append_order or retired"
+            )
+        if not (number.isascii() and number.isdigit() and int(number)):
+            raise NumberingError(f"{path.name} line {n} ({ident}): number {number!r} is not a whole number from 1 up")
+        if ident in numbers:
+            raise NumberingError(f"{path.name} line {n}: block {ident} is listed twice")
+        if int(number) in numbers.values():
+            raise NumberingError(f"{path.name} line {n} ({ident}): number {int(number)} is another block's")
+        numbers[ident] = int(number)
+    return others, numbers
+
+
+def staging_numbers(path: Path = PATH) -> dict[str, int]:
+    """{device ID: n} of the level 1 rows: the block is IB:AUTO:<nnnn> and ILB<n>. NumberingError on a bad row."""
+    return _rows(Path(path))[1]
+
+
+def read(path: Path = PATH, names: Mapping[tuple[str, str], str] | None = None) -> Numbering:
+    """The main and upper rows, by block name. A row gives a block's id and exactly one of numbered_as or
+    append_order, or no id and the retired block's name in retired; blocks are listed once, append_order counts 1, 2,
+    3 ... without a gap, and a name a block is numbered as is not itself a listed block. Each id is named by `names`
+    ({(level, id): user name}, default hartlib.layout.devices.user_names(), the repo's), on level 2 or 3. NumberingError on
+    any problem, an id neither level has included."""
+    path = Path(path)
+    rows, staging = _rows(path)
+    if names is None and (staging or any(r["id"] for _n, r in rows)):
         from . import devices  # the device master reads this module's callers' outputs: import on use
 
         names = devices.user_names()
+    lookup = names or {}
+    wrong = sorted(i for i in staging if any((lv, i) in lookup for lv in LEVELS))
+    if wrong:
+        raise NumberingError(f"{path.name}: {', '.join(wrong)}: a main or upper block gives no number")
     numbered, appended, retired, seen = {}, {}, [], set()
-    for n, r in enumerate(rows, 2):
-        ident, as_, order, gone = ((r[c] or "").strip() for c in ("id", "numbered_as", "append_order", "retired"))
+    for n, r in rows:
+        ident, as_, order, gone = r["id"], r["numbered_as"], r["append_order"], r["retired"]
         if bool(ident) == bool(gone):
             raise NumberingError(f"{path.name} line {n}: give a block's id, or a retired block's old name in retired")
-        lookup = names or {}
         name = gone or next((lookup[(lv, ident)] for lv in LEVELS if (lv, ident) in lookup), "")
         if not name:
             raise NumberingError(
