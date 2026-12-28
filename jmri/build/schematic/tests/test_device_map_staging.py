@@ -1,10 +1,12 @@
-"""device_map_staging.py and staging's switch rows: the bean numbering of staging's parts, the helix ends, the switch
-rows (device_map_plant.as_built_switch_rows) over fake wiring rows, and the one-row-per-device check
-(device_map_rows.check_unique). None needs the schematic plugin."""
+"""Staging's rows: the bean numbering of its parts (device_map_master.py), the helix ends, the switch rows over fake
+wiring rows (device_map_plant.as_built_switch_rows) and over wiring.csv, the block rows over a fake block layer
+(device_map_as_built.py) and the one-row-per-device check (device_map_rows.check_unique). None solves the drawing."""
 
 from __future__ import annotations
 
+import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,17 +16,20 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("jmri/build/schematic")
+hartlib.root.use("jmri/build/schematic/tests", "jmri/build/schematic")
 import build_device_map as bdm  # noqa: E402
 import device_map_as_built as as_built  # noqa: E402
 import device_map_inputs as inputs  # noqa: E402
 import device_map_level_keys as level_keys  # noqa: E402
+import device_map_master as beans  # noqa: E402
 import device_map_plant as plant  # noqa: E402
 import device_map_rows as rows_of  # noqa: E402
-import device_map_staging as staging  # noqa: E402
-import device_map_staging_beans as beans  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
 from map_error import MapError  # noqa: E402
+from repo_read_only import RepoReadOnly  # noqa: E402
+from block_layer_fixtures import owned_switch_rows, remove, temp_file  # noqa: E402
+
+B, P = "node:west-staging-b", "node:peninsula-staging-a"
 
 
 def wire(address: str, node: int = 4, text: str = "Node: 4 Turnout: 0") -> SimpleNamespace:
@@ -42,7 +47,7 @@ class BeanNumbers(unittest.TestCase):
     def test_a_named_part_keeps_its_names_and_a_new_one_takes_the_next_free_number(self):
         got = beans.part_bean_names(["P2", "P1"], {"P1": ("IB:AUTO:0052", "ILB52")}, {"IB:AUTO:0053", "ILB54"})
         self.assertEqual(got, {"P1": ("IB:AUTO:0052", "ILB52"), "P2": ("IB:AUTO:0055", "ILB55")})
-        self.assertIsInstance(got["P2"], staging.Beans)
+        self.assertIsInstance(got["P2"], beans.Beans)
         self.assertEqual(got["P2"].layout_block, "ILB55")
 
     def test_numbers_are_given_in_name_order(self):
@@ -73,19 +78,6 @@ class BeanNumbers(unittest.TestCase):
         self.assertIn("move its old row's id to the new id", str(renamed.exception))
         self.assertIn("numbers block:gone,", str(renamed.exception))
         self.assertNotIn("number 52", str(renamed.exception))
-
-
-class ReExports(unittest.TestCase):
-    def test_staging_re_exports_its_keys_and_bean_numbers(self):
-        for module, names in (
-            (level_keys, ("end_switches", "helix_ends", "level_keys", "line_cp", "part_row", "piece_keys")),
-            (level_keys, ("piece_trials", "staging_keys", "staging_trials", "level_trials", "BandRows", "BandRefs")),
-            (beans, ("BEAN_NAME", "PART_BLOCK_FIRST", "Beans", "NameMemory", "part_bean_names")),
-            (beans, ("staging_part_names", "taken_bean_names")),
-        ):
-            for name in names:
-                with self.subTest(name=name):
-                    self.assertIs(getattr(staging, name), getattr(module, name))
 
 
 class TrackEnds(unittest.TestCase):
@@ -181,6 +173,149 @@ class SwitchSteps(unittest.TestCase):
         self.bound(switch_5=field(user_name="Yard lead"))
 
 
+class StagingWiredRows(RepoReadOnly, unittest.TestCase):
+    """build_device_map.staging_switch_rows: staging's turnout, LCC alias and feedback rows take their wiring cells
+    from wiring.csv."""
+
+    def rows(self, edit=None):
+        text = bdm.WIRING.read_text(encoding="utf-8")
+        p = temp_file("wiring.csv", edit(text) if edit else text)
+        self.addCleanup(remove, p)
+        return owned_switch_rows(path=p)
+
+    def test_the_wiring_comes_from_wiring_csv(self):
+        """Switches 1 and 3 swap their LCOS numbers and ports: both turnouts and their aliases follow; the alias keeps
+        its MTT name and Switch 23 keeps the JMRI name the panel binds ("Switch 23")."""
+
+        def swap(t):
+            return (
+                t.replace(f'switch:1,,,,,,{P},0,OU1,"1,2"', f"switch:1,,,,,,{P},9,OU1,X")
+                .replace(f'switch:3,,,,,,{P},1,OU1,"3,4"', f'switch:3,,,,,,{P},0,OU1,"1,2"')
+                .replace(f"switch:1,,,,,,{P},9,OU1,X", f'switch:1,,,,,,{P},1,OU1,"3,4"')
+            )
+
+        by = {r["user_name"]: r for r in self.rows(swap)}
+        self.assertEqual(
+            (by["Switch 1"]["system_name"], by["Switch 1"]["jmri_name"], by["Switch 1"]["wiring"]),
+            ("M2T409", "M2T409", "Node: 4 Turnout: 1 | OU: 1 Ports: 3,4"),
+        )
+        self.assertEqual(
+            (by["DCC Switch 1"]["system_name"], by["DCC Switch 1"]["wiring"]),
+            ("MTT100", "Node: 4 Turnout: 1 | OU: 1 Ports: 3,4"),
+        )
+        self.assertEqual(by["Switch 3"]["system_name"], "M2T408")
+        self.assertEqual(by["Switch 23"]["jmri_name"], "Switch 23")
+        self.assertEqual(by["DCC Switch 1"]["dcc"], "100")  # the alias keeps its address
+        self.assertEqual(by["DCC Switch 1"]["notes"], "LCC alias of Switch 1 (M2T409)")  # and names its turnout's
+        self.assertEqual(by["DCC Switch 3"]["notes"], "LCC alias of Switch 3 (M2T408)")
+
+    def test_the_description_names_the_new_node(self):
+        got = {
+            r["user_name"]: r
+            for r in self.rows(
+                lambda t: t.replace(f'switch:13,,,,,,{P},3,OU1,"7,8"', f'switch:13,,,,,,{B},5,OU3,"1,2"')
+            )
+        }
+        self.assertEqual(got["Switch 13"]["system_name"], "M2T1313")
+        self.assertIn("LCOS node 13", got["Switch 13"]["description"])
+
+    def test_a_turnout_renamed_by_the_owner_keeps_its_wiring(self):
+        """A staging turnout renamed in its field row (id switch:1) keeps its wiring.csv row,
+        which knows it by its id."""
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(os.rmdir, d)
+        files = devices.pair_copy(d)
+        for p in (files.master, files.field, files.dictionary):
+            self.addCleanup(os.remove, p)
+        rows = [dict(r) for r in devices.field_rows(files)]
+        next(r for r in rows if r["id"] == "switch:1")["user_name"] = "Switch Brick West"
+        files.field.write_text(devices.master_text(rows), encoding="utf-8")
+        got = {r["id"]: r for r in owned_switch_rows(files)}
+        want = {r["id"]: r for r in self.rows()}
+        self.assertEqual(got["switch:1"]["user_name"], "Switch Brick West")
+        self.assertEqual(
+            {c for c in got["switch:1"] if got["switch:1"][c] != want["switch:1"][c]}, {"user_name", "description"}
+        )
+
+    def field_copy(self, edit) -> devices.Files:
+        """A copy of the master's two files with its field rows `edit`ed ({id: {column: value}})."""
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(os.rmdir, d)
+        files = devices.pair_copy(d)
+        for p in (files.master, files.field, files.dictionary):
+            self.addCleanup(os.remove, p)
+        rows = [dict(r) for r in devices.field_rows(files)]
+        for r in rows:
+            r.update(edit.get(r["id"], {}))
+        files.field.write_text(devices.master_text(rows), encoding="utf-8")
+        return files
+
+    def write(self, files):
+        """The device master's texts with the switch rows of `files` in place of the committed ones."""
+        kept = [
+            r
+            for r in (row.cells() for row in devices.load(bdm.device_files()))
+            if r["written_by"] == bdm.WRITER and not (r["level"] == "1" and r["layer"] in ("turnout", "fb"))
+        ]
+        rows = kept + owned_switch_rows(files)
+        return devices.outputs_after(bdm.WRITER, [], files, master_rows=rows, warn=lambda line: None)
+
+    def test_an_alias_note_names_its_turnout_as_readers_see_it(self):
+        """The alias's note follows its turnout's owner name, by the switch number."""
+        got = {r["id"]: r for r in owned_switch_rows(self.field_copy({"switch:1": {"user_name": "Switch Brick"}}))}
+        self.assertEqual(got["dcc:1"]["notes"], "LCC alias of Switch Brick (M2T408)")
+
+    def test_a_turnout_bound_by_its_name_is_renamed_with_its_binding(self):
+        """Switch 23's panels bind it by its user name (its field
+        jmri_name), so a rename of the user name alone stops, naming both cells; both together pass."""
+        with self.assertRaisesRegex(
+            devices.DevicesError,
+            r"Switch East \(level 1, turnout\): field, but system_name 'M2T\d+' is not jmri_name 'Switch 23'",
+        ):
+            self.write(self.field_copy({"switch:23": {"user_name": "Switch East"}}))
+        files = self.field_copy({"switch:23": {"user_name": "Switch East", "jmri_name": "Switch East"}})
+        self.write(files)
+        got = {r["id"]: r for r in owned_switch_rows(files)}
+        self.assertEqual((got["switch:23"]["user_name"], got["switch:23"]["jmri_name"]), ("Switch East", "Switch East"))
+
+    def test_a_feedback_bound_by_its_old_name_stops(self):
+        """The binding check holds a feedback row too, after the owner's values go over it."""
+        with self.assertRaisesRegex(
+            devices.DevicesError,
+            r"FB Switch 1 N \(level 1, fb\): field, but system_name 'M2S\d+' is not jmri_name 'FB Old'",
+        ):
+            self.write(self.field_copy({"fb:1:N": {"jmri_name": "FB Old"}}))
+
+    def test_an_alias_with_no_dcc_address_stops(self):
+        """An alias field row whose switch has no DCC address anywhere stops (it would be a
+        broken alias, system name MTT)."""
+        with self.assertRaisesRegex(
+            devices.DevicesError, r"id 'dcc:1' \(DCC Switch 1 \(level 1, turnout\)\) is gone from the plan"
+        ):
+            self.write(
+                self.field_copy({"dcc:1": {"dcc": "", "system_name": "", "jmri_name": ""}, "switch:1": {"dcc": ""}})
+            )
+
+    def test_rows_that_do_not_match_stop(self):
+        for edit, msg in (
+            (
+                lambda t: t.replace('1,turnout,switch:1,,,,,,node:peninsula-staging-a,0,OU1,"1,2",wired,\n', ""),
+                "Switch 1: no row in wiring.csv, and its level's nodes are as built",
+            ),
+            # wiring.csv keys a turnout by its id: one the device master lacks is refused as it is read
+            (
+                lambda t: t + '1,turnout,switch:999,,,,,,node:helix-staging-c,0,OU1,"1,2",wired,\n',
+                "switch:999 is no level 1 device of the device master",
+            ),
+            (
+                lambda t: t.replace(f"switch:13,,,,,,{P},3,", "switch:13,,,,,,node:helix-upper-b,3,"),
+                "Switch 13 is on node 31, which lcos_nodes.csv does not list for staging",
+            ),
+        ):
+            with self.subTest(msg=msg), self.assertRaisesRegex(bdm.MapError, msg):
+                self.rows(edit)
+
+
 class BlockSteps(unittest.TestCase):
     """as_built_level_rows over a fake block layer: the stops no committed drawing reaches."""
 
@@ -256,7 +391,7 @@ class CommittedRows(unittest.TestCase):
     def test_the_committed_switch_rows_are_one_per_device(self):
         rows = bdm.staging_switch_rows(devices.Files.here())
         rows_of.check_unique(rows, "staging's turnout and feedback rows")
-        order = [(devices.LAYERS.index(r["layer"]), staging.natural(r["user_name"])) for r in rows]
+        order = [(devices.LAYERS.index(r["layer"]), bdm.natural(r["user_name"])) for r in rows]
         self.assertEqual(order, sorted(order))
         self.assertEqual({r["layer"] for r in rows}, {"turnout", "fb"})
 

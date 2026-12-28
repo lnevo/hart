@@ -197,28 +197,12 @@ from device_map_inputs import (  # noqa: E402,F401  the readers; re-exported: ca
     wiring_rows,
 )
 from device_map_as_built import staging_generated_rows  # noqa: E402
-from device_map_staging import (  # noqa: E402,F401  staging's rows; re-exported: callers read them from this module
-    BEAN_NAME,
-    FIELD_LAYERS,
-    PART_BLOCK_FIRST,
-    StagingSources,
+from device_map_level_keys import (  # noqa: E402,F401  every level's keys; re-exported: callers read them here
     helix_ends,
     level_keys,
-    level_trials,
     line_cp,
-    new_spare,
-    part_bean_names,
     part_row,
     piece_trials,
-    staging_field,
-    staging_layer,
-    staging_keys,
-    staging_part_names,
-    staging_rows,
-    staging_trials,
-    taken_bean_names,
-    wire_block,
-    wire_occupancy,
 )
 from device_map_nodes import (  # noqa: E402,F401  the LCOS node allocator; re-exported for callers
     CAP,
@@ -255,6 +239,7 @@ from device_map_schematic import (  # noqa: E402,F401  the drawing's tracks; re-
     read_pins,
     split_edges,
     split_tracks,
+    staging_layer,
     xover_corners,
 )
 from device_map_records import (  # noqa: E402,F401  build()'s records; re-exported: callers read them here

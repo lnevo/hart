@@ -1,7 +1,7 @@
 """The device map's small readers and staging helpers that had no test of their own: helix_pins, read_places,
-loop_placeholder, helix_ends, line_cp, part_row, piece_trials, new_spare, wire_block, staging_field and
+loop_placeholder, helix_ends, line_cp, part_row, piece_trials, the steps of device_map_as_built.py and
 taken_bean_names. They pin the behaviour the split of build_device_map.py into device_map_inputs.py,
-device_map_schematic.py and device_map_staging.py keeps; none needs the schematic plugin."""
+device_map_schematic.py and the other device_map modules keeps; none needs the schematic plugin."""
 
 from __future__ import annotations
 
@@ -24,15 +24,41 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
 import build_device_map as bdm  # noqa: E402
+import device_map_as_built as as_built  # noqa: E402
 import device_map_inputs as inputs  # noqa: E402
+import device_map_level_keys as level_keys  # noqa: E402
+import device_map_master as master  # noqa: E402
 import device_map_schematic as schematic  # noqa: E402
-import device_map_staging as staging  # noqa: E402
 from hartlib.layout import railroad  # noqa: E402
 from hartlib.layout import devices, wiring  # noqa: E402
 
 WIRING_HEAD = ",".join(wiring.COLUMNS) + "\n"
 STATIONS_HEAD = "level,station,switches,tracks,desk_code,desk_plate,notes\n"
 INTERLOCKINGS_HEAD = "level,interlocking,switches,area,notes\n"
+
+
+def field_row(**cells: str) -> dict[str, str]:
+    return dict(dict.fromkeys(devices.COLUMNS, ""), **cells)
+
+
+def fake_blocks(*, blocks=(), ids=None, parts=None, tracks=None, **given) -> as_built.AsBuiltBlocks:
+    """Staging's drawn blocks with nothing in them but what a test gives."""
+    empty = dict(
+        level=1,
+        lay=SimpleNamespace(parts=parts or {}, tracks=tracks or {}),
+        blocks=set(blocks),
+        trials=dict.fromkeys(blocks, ""),
+        ids=ids or {},
+        cp_of={},
+        field={},
+        pins=[],
+        wired={},
+        places=inputs.Places({}, {}, {}, {}),
+        helix={},
+        numbers=master.NameMemory({}, set()),
+        bad=[],
+    )
+    return as_built.AsBuiltBlocks(**{**empty, **given})
 
 
 class TempFiles(unittest.TestCase):
@@ -182,8 +208,8 @@ class StagingHelpers(unittest.TestCase):
         with self.assertRaisesRegex(bdm.MapError, "strand s1 of band 0 has blocks"):
             bdm.piece_trials({0: {"s1": ["Track A"]}}, {0: {}}, {0: set()})
 
-    def test_new_spare_is_named_by_its_input(self):
-        row = bdm.new_spare(bdm.StagingPin(3, "", 13, 0))
+    def test_a_spare_is_named_by_its_input(self):
+        (row,) = as_built.as_built_spares(fake_blocks(pins=[inputs.StagingPin(3, "", 13, 0)]))
         self.assertEqual(
             (
                 row["level"],
@@ -200,20 +226,28 @@ class StagingHelpers(unittest.TestCase):
         )
         self.assertEqual(row["detector"], "none")  # a spare detector is none
 
-    def test_wire_block_fills_the_occupancy_mark(self):
-        row = {"user_name": "Track Barn", "jmri_comment": f"Barn track; {devices.OCCUPANCY_MARK}"}
-        got = bdm.wire_block(row, 13, 1)
+    @staticmethod
+    def barn(comment):
+        track = {"name": "Track Barn", "ends": [("sw", "7"), ("sw", "13")], "loop": False}
+        return fake_blocks(
+            blocks=("Track Barn",),
+            ids={"Track Barn": "block:7A-13C"},
+            tracks={"Track Barn": (track, None)},
+            field={("1", "block:7A-13C"): field_row(jmri_comment=comment)},
+            wired={"block:7A-13C": inputs.StagingPin(2, "Track Barn", 13, 1, "block:7A-13C")},
+        )
+
+    def test_a_blocks_detector_fills_the_occupancy_mark(self):
+        given = self.barn(f"Barn track; {devices.OCCUPANCY_MARK}")
+        got = as_built.as_built_block(given, "Track Barn", {})
         self.assertEqual((got["node"], got["jmri_comment"]), ("13", "Barn track; occupancy Block 13-2 / M2S1301"))
+        self.assertEqual(given.bad, [])
 
-    def test_wire_block_stops_on_a_comment_with_no_mark(self):
-        with self.assertRaisesRegex(bdm.MapError, "Track Barn: its jmri_comment 'Barn track' has no"):
-            bdm.wire_block({"user_name": "Track Barn", "jmri_comment": "Barn track"}, 13, 1)
-
-    def test_staging_field_is_full_rows_of_staging_block_and_occupancy(self):
-        got = bdm.staging_field()
-        self.assertTrue(got)
-        self.assertEqual({layer for layer, _n in got}, {"block", "occupancy"})
-        self.assertTrue(all(set(r) == set(devices.COLUMNS) and r["level"] == "1" for r in got.values()))
+    def test_a_comment_with_no_mark_for_the_detector_is_a_problem(self):
+        given = self.barn("Barn track")
+        as_built.as_built_block(given, "Track Barn", {})
+        self.assertEqual(len(given.bad), 1)
+        self.assertIn("Track Barn: its jmri_comment 'Barn track' has no", given.bad[0])
 
     def test_taken_bean_names_leave_out_the_staging_blocks_the_builder_numbers(self):
         """Naming-layers step 7: the builder numbers staging's parts and any block with no field row, so its own
@@ -230,7 +264,7 @@ class StagingHelpers(unittest.TestCase):
                 written_by=writer,
             )
 
-        got = bdm.taken_bean_names(
+        got = master.taken_bean_names(
             [
                 row("1", "part", "", "IB:AUTO:0060", "ILB60"),
                 row("1", "track", "", "IB:AUTO:0062", "ILB62"),
@@ -243,75 +277,81 @@ class StagingHelpers(unittest.TestCase):
 
 
 class StagingRowSteps(unittest.TestCase):
-    """staging_rows' steps over a fake block layer: what each takes out of the field rows and the problems it
+    """as_built_level_rows' steps over a fake block layer: what each reads of the field rows and the problems it
     finds."""
 
-    def blocks(self, *, blocks=(), ids=None, parts=None, tracks=None, helix=(), prior=None) -> staging.StagingBlocks:
-        lay = SimpleNamespace(parts=parts or {}, tracks=tracks or {})
-        return staging.StagingBlocks(lay, 0, {}, dict(ids or {}), set(blocks), {}, set(helix), dict(prior or {}), [])
-
-    @staticmethod
-    def field(**cells: str) -> dict:
-        return dict(dict.fromkeys(devices.COLUMNS, ""), **cells)
-
     def test_unnamed_blocks_are_those_the_owner_gives_no_bean_names(self):
-        s = self.blocks(
+        given = fake_blocks(
             blocks=("A", "B", "C", "D"),
             ids={"A": "block:a", "B": "block:b", "C": "block:c"},
-            prior={
-                ("block", "block:b"): self.field(jmri_name="IB:AUTO:0001", layout_block="ILB1"),
-                ("block", "block:c"): self.field(user_name="Track C", jmri_name="IB:AUTO:0002"),
+            field={
+                ("1", "block:b"): field_row(jmri_name="IB:AUTO:0001", layout_block="ILB1"),
+                ("1", "block:c"): field_row(user_name="Track C", jmri_name="IB:AUTO:0002"),
             },
         )
-        self.assertEqual(staging._unnamed_blocks(s), ["A"])
-        self.assertEqual(len(s.bad), 1)
-        self.assertIn("staging block Track C (id block:c): it gives jmri_name but not layout_block", s.bad[0])
+        self.assertEqual(list(as_built.as_built_beans(given)), ["A"])
+        self.assertEqual(len(given.bad), 1)
+        self.assertIn("staging block Track C (id block:c): it gives jmri_name but not layout_block", given.bad[0])
 
     def test_a_pin_on_a_helix_block_or_an_undrawn_block_is_a_problem(self):
-        s = self.blocks(blocks=("H", "T"), ids={"H": "block:h", "T": "block:t"}, helix=("H",))
-        staging._check_pins(
-            s,
-            [
+        given = fake_blocks(
+            blocks=("H", "T"),
+            ids={"H": "block:h", "T": "block:t"},
+            helix={"H": {"37", "131"}},
+            pins=[
                 inputs.StagingPin(2, "H", 13, 0, "block:h"),
                 inputs.StagingPin(3, "X", 13, 1, "block:x"),
                 inputs.StagingPin(4, "T", 13, 2, "block:t"),
                 inputs.StagingPin(5, "", 13, 3),
             ],
         )
-        self.assertEqual(len(s.bad), 2)
-        self.assertIn("line 2: H is a helix block", s.bad[0])
-        self.assertIn("line 3: staging has no block X (block:x)", s.bad[1])
+        as_built.check_pins(given)
+        self.assertEqual(len(given.bad), 2)
+        self.assertIn("line 2: H is a helix block", given.bad[0])
+        self.assertIn("line 3: staging has no block X (block:x)", given.bad[1])
 
     def test_block_role_by_id_then_by_track_ends(self):
-        lay = SimpleNamespace(tracks={"Track T": ({"ends": []}, None)})
-        self.assertEqual(staging._block_role(lay, "OS Switch 5", "os:5"), "os")
-        self.assertEqual(staging._block_role(lay, "OS Switch 5", "os:5:A-B"), "xover_corner")
-        with unittest.mock.patch.object(staging, "line_role", side_effect=bdm.MapError("no role")):
-            self.assertEqual(staging._block_role(lay, "Track T", "block:t"), "track")
-        with unittest.mock.patch.object(staging, "line_role", return_value="siding"):
-            self.assertEqual(staging._block_role(lay, "Track T", "block:t"), "siding")
+        def role(name, ident):
+            given = fake_blocks(blocks=(name,), ids={name: ident}, tracks={"Track T": ({"ends": []}, None)})
+            return as_built.as_built_block(given, name, {})["role"]
 
-    def test_drop_takes_field_rows_by_id_or_by_name(self):
-        prior = {
-            ("block", "block:a"): self.field(user_name="Owner A"),
-            ("block", "block:b"): self.field(user_name="B"),
-            ("occupancy", "det:block:a"): self.field(user_name="B"),
+        self.assertEqual(role("OS Switch 5", "os:5"), "os")
+        self.assertEqual(role("OS Switch 5", "os:5:A-B"), "xover_corner")
+        with unittest.mock.patch.object(as_built, "line_role", side_effect=bdm.MapError("no role")):
+            with self.assertRaisesRegex(bdm.MapError, "^no role$"):
+                role("Track T", "block:t")
+        with unittest.mock.patch.object(as_built, "line_role", return_value="spur"):
+            self.assertEqual(role("Track T", "block:t"), "spur")
+
+    def test_a_field_row_is_a_drawn_blocks_by_id_or_by_the_name_of_a_block_with_no_id(self):
+        field = {
+            ("1", "block:a"): field_row(layer="block", user_name="Owner A"),
+            ("1", "block:b"): field_row(layer="block", user_name="B"),
+            ("1", "det:block:a"): field_row(layer="occupancy", user_name="B"),
+            ("1", "switch:1"): field_row(layer="turnout", user_name="Switch 1"),
+            ("2", "block:c"): field_row(layer="block", user_name="C"),
         }
-        self.assertEqual(staging._drop(prior, "block", "A", "block:a"), ["A"])
-        self.assertEqual(staging._drop(prior, "block", "B"), ["B"])
-        self.assertEqual(list(prior), [("occupancy", "det:block:a")])
-        self.assertEqual(staging._drop(prior, "block", "Z"), [])
+        given = fake_blocks(blocks=("A", "B"), ids={"A": "block:a"}, field=field)
+        as_built.check_field_rows(given)
+        self.assertEqual(given.bad, [])
+        given = fake_blocks(blocks=("A", "Z"), ids={"A": "block:a"}, field=field)
+        as_built.check_field_rows(given)
+        self.assertEqual(len(given.bad), 1)
+        self.assertRegex(given.bad[0], r"the drawing has no block for: block B \(id block:b\)$")
 
     def test_spares_are_unblocked_pins_and_pins_on_a_part(self):
         spare_pin, part_pin = inputs.StagingPin(2, "", 13, 0), inputs.StagingPin(3, "P", 13, 1, "block:p")
-        s = self.blocks(
-            ids={"P": "block:p"}, parts={"P": {}}, prior={("occupancy", "x"): self.field(user_name="unused Block 13-1")}
+        given = fake_blocks(
+            ids={"P": "block:p"},
+            parts={"P": {}},
+            field={("1", "x"): field_row(layer="occupancy", user_name="unused Block 13-1")},
+            pins=[spare_pin, part_pin, inputs.StagingPin(4, "T", 13, 2, "block:t")],
         )
-        got = staging._spare_rows(s, [spare_pin, part_pin, inputs.StagingPin(4, "T", 13, 2, "block:t")])
+        got = as_built.as_built_spares(given)
         self.assertEqual([r["user_name"] for r in got], ["unused Block 13-1", "unused Block 13-2"])
-        self.assertEqual(s.prior, {})
-        self.assertEqual(len(s.bad), 1)
-        self.assertIn("occupancy unused Block 13-1 is a spare input", s.bad[0])
+        as_built.check_field_rows(given)
+        self.assertEqual(len(given.bad), 1)  # the row is not listed a second time, as one with no block
+        self.assertIn("occupancy unused Block 13-1 is a spare input", given.bad[0])
 
 
 class TheSplit(TempFiles):
@@ -322,6 +362,7 @@ class TheSplit(TempFiles):
         "NODES",
         "OS_BLOCK",
         "PINS",
+        "STAGING_SHEET",
         "STATIONS",
         "UID",
         "WIRING",
@@ -332,6 +373,7 @@ class TheSplit(TempFiles):
         "loop_placeholder",
         "read_places",
         "read_staging_pins",
+        "staging_cps",
         "staging_nodes",
         "staging_switches",
         "wiring_rows",
@@ -343,33 +385,12 @@ class TheSplit(TempFiles):
                 self.assertIs(getattr(bdm, name), getattr(inputs, name))
         self.assertIs(bdm.SOURCES, inputs.SOURCES)
 
-    STAGING = (
-        "BEAN_NAME",
-        "FIELD_LAYERS",
-        "PART_BLOCK_FIRST",
-        "STAGING_SHEET",
-        "helix_ends",
-        "level_trials",
-        "line_cp",
-        "new_spare",
-        "part_bean_names",
-        "part_row",
-        "piece_trials",
-        "staging_cps",
-        "staging_field",
-        "staging_layer",
-        "staging_part_names",
-        "staging_rows",
-        "staging_trials",
-        "taken_bean_names",
-        "wire_block",
-        "wire_occupancy",
-    )
+    LEVEL_KEYS = ("helix_ends", "level_keys", "line_cp", "part_row", "piece_trials")
 
-    def test_the_builder_re_exports_the_staging_layer(self):
-        for name in self.STAGING:
+    def test_the_builder_re_exports_the_level_keys(self):
+        for name in self.LEVEL_KEYS:
             with self.subTest(name=name):
-                self.assertIs(getattr(bdm, name), getattr(staging, name))
+                self.assertIs(getattr(bdm, name), getattr(level_keys, name))
 
     SCHEMATIC = (
         "block_overrides",
@@ -387,6 +408,7 @@ class TheSplit(TempFiles):
         "read_pins",
         "split_edges",
         "split_tracks",
+        "staging_layer",
         "xover_corners",
     )
 
@@ -448,10 +470,10 @@ class TheSplit(TempFiles):
         for name in self.SCHEMATIC:
             with self.subTest(name=name):
                 self.assertIs(getattr(bdm, name), getattr(schematic, name))
-        self.assertIs(staging.builder, schematic.builder)
+        self.assertIs(as_built.builder, schematic.builder)
 
     def test_no_module_loads_the_builder_at_import(self):
-        for mod in ("device_map_inputs", "device_map_staging", "device_map_schematic", "device_map_nodes"):
+        for mod in ("device_map_inputs", "device_map_as_built", "device_map_schematic", "device_map_nodes"):
             with self.subTest(mod=mod):
                 code = f"import sys; import {mod}; sys.exit('build_device_map' in sys.modules)"
                 got = subprocess.run([sys.executable, "-c", code], cwd=HERE.parent, capture_output=True, text=True)
@@ -482,11 +504,11 @@ class TheSplit(TempFiles):
         self.assertEqual(got.stdout.strip().splitlines()[-1], "__main__")
 
     def test_the_staging_layer_reads_the_builders_paths_when_called(self):
-        """builder() is the builder as it is then: a patched OUT reaches staging_field, as it did in one module."""
-        self.assertIs(staging.builder(), bdm)
+        """builder() is the builder as it is then: a patched OUT reaches staging_part_names, as it did in one module."""
+        self.assertIs(as_built.builder(), bdm)
         with tempfile.TemporaryDirectory() as d, unittest.mock.patch.object(bdm, "OUT", Path(d) / devices.MASTER_FILE):
-            with self.assertRaises(railroad.FactsError):  # no field file there: read from the patched folder
-                staging.staging_field()
+            with self.assertRaises(railroad.FactsError):  # no device files there: read from the patched folder
+                master.staging_part_names()
         with unittest.mock.patch.object(bdm, "OVERRIDES", Path("/nonexistent/plan_overrides.json")):
             self.assertEqual(schematic.block_overrides(), Path("/nonexistent") / "block_overrides.csv")
 

@@ -1,8 +1,8 @@
-"""The main and upper drawing as the device map reads it (build_device_map.py): its tracks with their names
-(named_tracks), the owner's block splits (split_tracks, split_edges), its balloon loop halves, its block layer and home
-masts (main_upper_layer, home_and_posts), its double crossovers' corners (dx_corners, xover_corners, corner_blocks_of),
-its helix blocks (helix_tracks, check_helix_ends), a line block's role (line_role) and the control points'
-plan_overrides.json keys (labels_by_level, overrides_keys).
+"""The drawing as the device map reads it (build_device_map.py): its tracks with their names (named_tracks), the
+owner's block splits (split_tracks, split_edges), its balloon loop halves, its block layers and home masts
+(main_upper_layer, staging_layer, home_and_posts), its double crossovers' corners (dx_corners, xover_corners,
+corner_blocks_of), its helix blocks (helix_tracks, check_helix_ends), a line block's role (line_role) and the control
+points' plan_overrides.json keys (labels_by_level, overrides_keys).
 
 The builder's paths and the levels they give (OVERRIDES, SHEET, LEVELS, band_level) and its solve() are read from
 build_device_map when a function runs (builder()), as they are then (a test may patch them): that module imports this
@@ -31,6 +31,7 @@ import le_common  # noqa: E402  band_key: the plugin's key for a band, which rot
 import mast_plan  # noqa: E402  the one mast process for every level
 import block_override_rows  # noqa: E402  read_block_splits
 import mast_rule  # noqa: E402  running_tracks
+from device_map_inputs import CPS, STAGING_SHEET  # noqa: E402
 from map_error import MapError  # noqa: E402
 from mast_rule import HomeMast  # noqa: E402
 from plan_bands import Band, Bands, band_levels, read_helix_tracks  # noqa: E402
@@ -231,6 +232,38 @@ def main_upper_layer(
         data=bdm.OVERRIDES.parent,
     )
     return block_layer.layer(bands, runs, found, bdm.LEVELS, given)
+
+
+def staging_layer(
+    bands: Bands, joined: Joined, runs: Runs, exceptions: Path | None = None
+) -> tuple[block_layer.Layer, int, list[Track]]:
+    """(block_layer.layer of the staging band, its band index, its tracks): the one block process over staging's
+    drawing and block_overrides.csv (`exceptions`, default block_overrides()), every kind of its rows from that one
+    file."""
+    bdm = builder()
+    exceptions = exceptions or block_overrides()
+    overrides = layer_files.read("plan_overrides", STAGING_SHEET, bdm.OVERRIDES.parent)
+    levels = band_levels(overrides)
+    found = named_tracks(bands, joined, runs, overrides)
+    try:
+        cps = railroad.read_interlockings(CPS, (1,))
+    except railroad.FactsError as exc:
+        raise MapError(str(exc)) from exc
+    cp_of = {s: r.name for r in cps for s in r.switches}
+    _home, posts = home_and_posts(
+        mast_plan.Drawn(bands, joined, found, levels),
+        mast_plan.HomeRules(
+            cp_of, None, block_override_rows.read_block_splits(exceptions, found, levels), railroad.no_train_pairs(cps)
+        ),
+    )
+    split = block_layer.split_edges(found, levels, exceptions, bdm.OVERRIDES.parent)
+    given = block_layer.Given(
+        split, block_layer.read_exceptions(found, bands, levels, exceptions), posts=posts, data=bdm.OVERRIDES.parent
+    )
+    lay = block_layer.layer(bands, runs, found, levels, given)
+    if len(lay.bands) != 1:
+        raise MapError(f"staging is drawn on {len(lay.bands)} bands; its trial names need one")
+    return lay, next(iter(lay.bands)), found
 
 
 def home_and_posts(drawn: mast_plan.Drawn, rules: mast_plan.HomeRules) -> tuple[list[HomeMast], Posts]:

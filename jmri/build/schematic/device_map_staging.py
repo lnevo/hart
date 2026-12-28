@@ -39,15 +39,12 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("jmri/build/schematic")
 import block_layer  # noqa: E402  the one block process for every level
 import block_override_rows  # noqa: E402
-import mast_plan  # noqa: E402
 from map_error import MapError  # noqa: E402
-from plan_bands import Bands, HelixEntry, band_levels  # noqa: E402
-from plan_tracks import Joined, Runs, Track  # noqa: E402
+from plan_bands import Bands, HelixEntry  # noqa: E402
+from plan_tracks import Joined, Runs  # noqa: E402
 from device_map_inputs import (  # noqa: E402  the readers
-    CPS,
     PINS,
     STAGING_LEVEL,
-    STAGING_SHEET,
     STATIONS,
     Places,
     StagingPin,
@@ -65,37 +62,10 @@ from device_map_rows import (  # noqa: E402  every level's
     device_row,
     owner_over,
 )
-from device_map_schematic import (  # noqa: E402
-    block_overrides,
-    builder,
-    helix_tracks,
-    home_and_posts,
-    line_role,
-    named_tracks,
-)
-from device_map_level_keys import (  # noqa: E402,F401  every level's trial keys, line cp and part row; re-exported
-    BandRefs,
-    BandRows,
-    end_switches,
-    helix_ends,
-    level_keys,
-    level_trials,
-    line_cp,
-    part_row,
-    piece_keys,
-    piece_trials,
-    staging_keys,
-    staging_trials,
-)
-from device_map_staging_beans import (  # noqa: E402,F401  staging's part bean numbers; re-exported
-    BEAN_NAME,
-    PART_BLOCK_FIRST,
-    Beans,
-    NameMemory,
-    part_bean_names,
-    staging_part_names,
-    taken_bean_names,
-)
+from device_map_as_built import StagingSources  # noqa: E402
+from device_map_schematic import builder, helix_tracks, line_role, staging_layer  # noqa: E402
+from device_map_level_keys import end_switches, helix_ends, line_cp, part_row, staging_keys  # noqa: E402
+from device_map_master import Beans, NameMemory, part_bean_names, staging_part_names  # noqa: E402
 from hartlib.layout import device_ids, devices, level_devices  # noqa: E402
 from hartlib.layout import layer_files, railroad  # noqa: E402
 
@@ -114,38 +84,6 @@ def staging_field(files: devices.Files | None = None) -> dict[FieldKey, MasterRo
         for f in devices.field_index(files or builder().device_files()).values()
         if f["level"] == STAGING_LEVEL and f["layer"] in FIELD_LAYERS
     }
-
-
-def staging_layer(
-    bands: Bands, joined: Joined, runs: Runs, exceptions: Path | None = None
-) -> tuple[block_layer.Layer, int, list[Track]]:
-    """(block_layer.layer of the staging band, its band index, its tracks): the one block process over staging's
-    drawing and block_overrides.csv (`exceptions`, default block_overrides()), every kind of its rows from that one
-    file."""
-    bdm = builder()
-    exceptions = exceptions or block_overrides()
-    overrides = layer_files.read("plan_overrides", STAGING_SHEET, bdm.OVERRIDES.parent)
-    levels = band_levels(overrides)
-    found = named_tracks(bands, joined, runs, overrides)
-    try:
-        cps = railroad.read_interlockings(CPS, (1,))
-    except railroad.FactsError as exc:
-        raise MapError(str(exc)) from exc
-    cp_of = {s: r.name for r in cps for s in r.switches}
-    _home, posts = home_and_posts(
-        mast_plan.Drawn(bands, joined, found, levels),
-        mast_plan.HomeRules(
-            cp_of, None, block_override_rows.read_block_splits(exceptions, found, levels), railroad.no_train_pairs(cps)
-        ),
-    )
-    split = block_layer.split_edges(found, levels, exceptions, bdm.OVERRIDES.parent)
-    given = block_layer.Given(
-        split, block_layer.read_exceptions(found, bands, levels, exceptions), posts=posts, data=bdm.OVERRIDES.parent
-    )
-    lay = block_layer.layer(bands, runs, found, levels, given)
-    if len(lay.bands) != 1:
-        raise MapError(f"staging is drawn on {len(lay.bands)} bands; its trial names need one")
-    return lay, next(iter(lay.bands)), found
 
 
 def wire_occupancy(row: Mapping[str, str], pin: StagingPin) -> MasterRow:
@@ -222,13 +160,6 @@ class StagingRows(NamedTuple):
 
     rows: list[MasterRow]
     drawn: dict[str, str]
-
-
-class StagingSources(NamedTuple):
-    exceptions: Path | None = None
-    pins: Path | None = None
-    places: Places | None = None
-    part_names: NameMemory | None = None
 
 
 class _RowSources(NamedTuple):
