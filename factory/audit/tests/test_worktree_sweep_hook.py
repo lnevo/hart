@@ -25,16 +25,17 @@ hartlib.root.use("factory/audit/tests")
 from repo_template import load_module  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-os.environ["HART_BLOCK_LOG"] = "/nonexistent/blocks.jsonl"  # why: a session start here must not trim the real log
 HOOK = load_module("worktree_sweep_hook_test", ROOT / ".claude/hooks/worktree_sweep.py")
 
 
 def run_start(case: unittest.TestCase, cwd: str, source: str, **said: list[str]) -> list[str]:
     event = {"hook_event_name": "SessionStart", "source": source, "cwd": cwd, "session_id": "s1"}
     names = ("main_checkout_line", "session_line", "clock_line", "memory_line")
+    # why: a session start trims the block log, and must not trim the real one
+    env = {"CLAUDE_PROJECT_DIR": cwd, "HART_BLOCK_LOG": "/nonexistent/blocks.jsonl"}
     out = io.StringIO()
     with (
-        mock.patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": cwd}),
+        mock.patch.dict(os.environ, env),
         mock.patch.object(HOOK, "sweep_lines", return_value=HOOK.Lines([], [])),
         mock.patch.object(HOOK, "start_orient", return_value=None),
         mock.patch.multiple(HOOK, **{n: mock.Mock(return_value=said.get(n, [])) for n in names}),
