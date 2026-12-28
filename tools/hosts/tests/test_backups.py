@@ -194,6 +194,11 @@ class WinPush(Base):
     def test_default_list_keeps_the_host_settings(self) -> None:
         self.assertIn('"secrets-hart-env|$MAIN/tools/env/hart.env"', PUSH.read_text())
 
+    def test_default_list_keeps_the_sts_access_tokens_as_secrets(self) -> None:
+        text = PUSH.read_text()
+        self.assertIn('"secrets-sts-mac|$MAIN/external/sts-docker-data/config"', text)
+        self.assertIn('"secrets-sts-sandbox|$MAIN/external/sts-docker-data/sandbox/config"', text)
+
     def test_secrets_are_owner_only_and_so_are_their_replaced_copies(self) -> None:
         keys = self.tmp / "mac/pi-os"
         write(keys / "wifi.txt", "psk")
@@ -224,6 +229,55 @@ class WinPush(Base):
                 break
             if "secrets-" in str(p.relative_to(self.target)):
                 self.assertEqual(mode(p) & 0o077, 0, p)
+
+    def push_secrets(self, reopen: Path | None = None, mode: str = "644") -> subprocess.CompletedProcess:
+        """Push one secrets folder that holds a file, a subfolder and a link. With reopen, a chmod stub on PATH does
+        the real chmod and then opens that path again after the script's own chmod -R, so the check meets it open."""
+        keys = self.tmp / "mac/config"
+        write(keys / "wifi.txt", "psk")
+        write(keys / "sub/key.txt", "key")
+        if not (keys / "net").is_symlink():
+            (keys / "net").symlink_to(self.a)
+        env = {}
+        if reopen:
+            stub = self.tmp / "bin/chmod"
+            real = shutil.which("chmod")
+            write(stub, f'#!/bin/sh\n"{real}" "$@" || exit\n[ "$1" != -R ] || "{real}" {mode} "{reopen}"\n')
+            stub.chmod(0o755)
+            env["PATH"] = f"{stub.parent}{os.pathsep}{os.environ['PATH']}"
+        lines = f"secrets-config|{keys}"
+        return self.run_script(
+            PUSH, BACKUP_WIN_HOST="", BACKUP_WIN_DIR=str(self.target), BACKUP_WIN_FOLDERS=lines, **env
+        )
+
+    def test_a_link_in_a_secrets_folder_is_not_an_open_secret(self) -> None:
+        r = self.push_secrets()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        link = self.target / "secrets-config/net"
+        self.assertTrue(link.is_symlink())
+        self.assertNotEqual(link.lstat().st_mode & 0o077, 0)  # the link's own mode does look open
+        self.assertTrue((self.backups / "win-last-ok").exists())
+
+    def test_an_open_file_or_folder_beside_a_link_still_fails_the_run(self) -> None:
+        for name, mode in (("wifi.txt", "644"), ("wifi.txt", "610"), ("sub", "755"), ("sub/key.txt", "604")):
+            with self.subTest(name=name, mode=mode):
+                opened = self.target / "secrets-config" / name
+                r = self.push_secrets(reopen=opened, mode=mode)
+                self.assertEqual(r.returncode, 1, r.stderr)
+                [line] = [l for l in r.stderr.splitlines() if "not owner-only" in l]
+                self.assertTrue(line.endswith(f"not owner-only: {opened}"), line)
+                self.assertNotIn("secrets-config/net", r.stderr)
+                self.assertFalse((self.backups / "win-last-ok").exists())
+
+    def test_an_open_file_in_a_secrets_folder_that_is_itself_a_link_still_fails_the_run(self) -> None:
+        real = self.tmp / "other-disk"
+        real.mkdir()
+        self.target.mkdir()
+        (self.target / "secrets-config").symlink_to(real)
+        r = self.push_secrets(reopen=real / "wifi.txt")
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn("secrets-config/wifi.txt", r.stderr)
+        self.assertFalse((self.backups / "win-last-ok").exists())
 
     def test_a_missing_secret_warns_but_the_rest_still_counts_as_done(self) -> None:
         lines = f"secrets-net|{self.tmp / 'mac/net-gone'}\nmedia|{self.a}"
