@@ -81,6 +81,10 @@ def drawn_rows(
         for key in sorted(drawn.keys() | held.keys(), key=railroad.natural)
         if drawn.get(key) != held.get(key)
     ]
+    for key, at in keys.ids.items():
+        layer, want = keys.rows[at]["layer"], "turnout" if at[1].startswith("switch:") else "block"
+        if layer != want:
+            bad.append(f"{key} is on a {layer} row ({at[1]}), not a {want} row")
     if bad:
         raise RuleError(f"{MASTER}: trial names: " + "; ".join(bad))
     return keys

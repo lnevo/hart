@@ -720,12 +720,15 @@ class CommittedData(unittest.TestCase):
         self.assertEqual(placed(made.layer, made.locks, made.no_train), placed(*self.today))
 
     def test_the_general_path_stops_on_rows_that_are_not_the_drawings(self):
-        for cells, msg in (
-            (dict(cp="Nowhere"), "Track Barn .*cp names Nowhere"),
-            (dict(trial_name="Track 9A-9B"), "Track 7A-13C is block:7A-13C on the staging drawing and no row here"),
-            (dict(id="block:7A-15A"), "block:7A-13C on the staging drawing and block:7A-15A here"),
+        barn = "block:7A-13C"
+        for ident, cells, msg in (
+            (barn, dict(cp="Nowhere"), "Track Barn .*cp names Nowhere"),
+            (barn, dict(trial_name="Track 9A-9B"), f"Track 7A-13C is {barn} on the staging drawing and no row here"),
+            (barn, dict(id="block:7A-15A"), f"{barn} on the staging drawing and block:7A-15A here"),
+            (barn, dict(layer="turnout"), rf"Track 7A-13C is on a turnout row \({barn}\), not a block row"),
+            ("switch:5", dict(layer="block"), r"Switch 5 is on a block row \(switch:5\), not a turnout row"),
         ):
-            rows = [{**r, **cells} if (r["level"], r["id"]) == ("1", "block:7A-13C") else r for r in self.master]
+            rows = [{**r, **cells} if (r["level"], r["id"]) == ("1", ident) else r for r in self.master]
             with self.subTest(msg=msg), self.assertRaisesRegex(dmr.RuleError, msg):
                 dabm.staging_mast_inputs(self.sheet, rows)
 
