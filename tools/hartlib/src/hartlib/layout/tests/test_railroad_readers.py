@@ -429,7 +429,7 @@ class Readers(Copy):
             json.dumps({"_sections": True, "staging": {}, "main_upper": data}), encoding="utf-8"
         )
         data = layer_files.read("plan_overrides", "main_upper", self.src.plan_overrides.parent)
-        data["edits"].append({"op": "relabel", "map": {}})
+        data["edits"].append({"op": "relabel", "places": []})
         section(data)
         self.fails(
             lambda: R.read_plan_overrides(self.src.plan_overrides),
@@ -437,7 +437,7 @@ class Readers(Copy):
         )
         self.src.plan_overrides.write_text("{", encoding="utf-8")
         self.fails(lambda: R.read_plan_overrides(self.src.plan_overrides), "not a readable layer section .*not JSON")
-        section({"edits": [{"map": {}}]})
+        section({"edits": [{"places": []}]})
         self.fails(lambda: R.read_plan_overrides(self.src.plan_overrides), "objects with an `op`")
         self.src.plan_overrides.write_text('{"_sections": true, "staging": {}}', encoding="utf-8")
         self.fails(lambda: R.read_plan_overrides(self.src.plan_overrides), "no section 'main_upper'")
@@ -447,10 +447,6 @@ class Readers(Copy):
         )
 
     def test_plan_overrides_are_named_by_the_sheet_read(self) -> None:
-        relabel = {"edits": [{"op": "relabel", "map": {}}]}
-        self.src.plan_overrides.write_text(
-            json.dumps({"_sections": True, "staging": relabel, "main_upper": relabel}), encoding="utf-8"
-        )
         self.assertEqual(R.read_plan_overrides(self.src.plan_overrides).name, "plan_overrides.json[main_upper]")
         self.assertEqual(R.read_plan_overrides(self.src.plan_overrides, "staging").name, "plan_overrides.json[staging]")
 

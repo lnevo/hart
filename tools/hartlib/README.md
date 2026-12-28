@@ -635,6 +635,7 @@ Each module's docstring gives its rules; these have no section above.
 | `hartlib.layout.device_changes` | what a write of the device master changes, by device ID (ADR-033) |
 | `hartlib.layout.block_lengths` | each block's plan length from the AnyRail plan and the length speed matching measured; `operating_lengths` gives the build its lengths |
 | `hartlib.layout.track_names` | the owner's track names, keyed by device ID, and how they reach the schematic plugin (ADR-033) |
+| `hartlib.layout.relabel_places` | which plan switch each place (a position in the plan) of a `relabel` edit is |
 | `hartlib.layout.layer_files` | the schematic's layer files: one file per kind, a section per sheet (`LayerFileError`) |
 | `hartlib.control.jmri_profile` | edits to a JMRI profile's own files: profile.xml's Start Up list and user-interface.xml's saved panel windows |
 | `hartlib.layout.store_items`, `hartlib.layout.store_keys`, `hartlib.layout.store_plan` | the parts of `hartlib.layout.store_split` (see its section) |

@@ -142,8 +142,8 @@ class Broken(unittest.TestCase):
             d["items"][0]["colour"] = "red"
             d["items"].append(copy.deepcopy(d["items"][1]))
 
-        def no_map(d):
-            next(e for e in d["staging"]["edits"] if e["op"] == "relabel").pop("map")
+        def no_places(d):
+            next(e for e in d["staging"]["edits"] if e["op"] == "relabel").pop("places")
 
         whole, index = "must be a whole number, not text", 'rules["index.html"]'
         last, page = len(load(ITEMS)["items"]), "roster/index.html"
@@ -154,7 +154,7 @@ class Broken(unittest.TestCase):
             (PLAN, lambda d: d["staging"].pop("scale_ratio"), "staging.scale_ratio", "is required"),
             (PLAN, lambda d: d["main_upper"]["levels"]["bands"][0].update(level="2"), bands, whole),
             (PLAN, lambda d: d.pop("_sections"), "_sections", "is required"),
-            (PLAN, no_map, "staging.edits[0]", "needs a map"),
+            (PLAN, no_places, "staging.edits[0]", "needs places"),
             (PREFS, lambda d: d["main_upper"].pop("revision"), "main_upper.revision", "is required"),
             (
                 PREFS,
