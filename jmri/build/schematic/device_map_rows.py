@@ -5,7 +5,8 @@ from the plan, then the owner's values in devices_field.csv go over it (owner_ov
   role and device ID its caller gives; no role is read off a name.
 - switch_device_rows: a switch's turnout, its LCC alias and its two feedback rows, given where each is wired (main
   and upper: the rule's proposal or wiring.csv's frozen row, build_device_map.build; staging: wiring.csv as built,
-  device_map_staging.staging_wired_rows).
+  build_device_map.staging_switch_rows).
+- check_unique: one row per device in a built set of rows.
 - owner_over: a generated master row with its field row's cells over it (hartlib.layout.devices.FIELD_COLUMNS), its
   description written again; a row with no field row is returned as it is.
 - bean_cells: a main or upper row's start and bean_comment, what hartlib.layout.tables_build.master_beans puts on the
@@ -18,6 +19,7 @@ to their LCOS addresses, main and upper's to the virtual names (hartlib.layout.l
 from __future__ import annotations
 
 import sys
+from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
@@ -149,6 +151,18 @@ def switch_device_rows(
             device_row(Device(sw.level, sw.cp, "fb", f"FB Switch {s} {nr}", "fb", device_ids.fb_id(s, nr), fb_jmri), w)
         )
     return rows
+
+
+def check_unique(rows: Iterable[Mapping[str, str]], what: str) -> None:
+    """One row per (layer, device ID) in `rows`, each with an ID. MapError naming `what` and the keys that break it."""
+    count = Counter((r["layer"], r["id"]) for r in rows)
+    bad = sorted(k for k, n in count.items() if n > 1 or not k[1])
+    if bad:
+        raise MapError(
+            f"{what}: "
+            + ", ".join(f"{layer} {did or '(no id)'}" for layer, did in bad)
+            + " given by no row or by more than one"
+        )
 
 
 def owner_over(row: Mapping[str, str], field: Mapping[str, str] | None) -> MasterCells:

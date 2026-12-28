@@ -177,6 +177,7 @@ from device_map_inputs import (  # noqa: E402,F401  the readers; re-exported: ca
     OS_BLOCK,
     PINS,
     SOURCES,
+    STAGING_SHEET,
     STATIONS,
     UID,
     WIRING,
@@ -190,7 +191,9 @@ from device_map_inputs import (  # noqa: E402,F401  the readers; re-exported: ca
     read_switch_nodes,
     read_places,
     read_staging_pins,
+    staging_cps,
     staging_nodes,
+    staging_switches,
     wiring_rows,
 )
 from device_map_staging_beans import check_numbers_kept  # noqa: E402
@@ -198,11 +201,7 @@ from device_map_staging import (  # noqa: E402,F401  staging's rows; re-exported
     BEAN_NAME,
     FIELD_LAYERS,
     PART_BLOCK_FIRST,
-    STAGING_SHEET,
-    WIRED_LAYERS,
     StagingSources,
-    alias_note,
-    field_row,
     helix_ends,
     level_keys,
     level_trials,
@@ -213,13 +212,10 @@ from device_map_staging import (  # noqa: E402,F401  staging's rows; re-exported
     piece_trials,
     staging_field,
     staging_layer,
-    staging_cps,
     staging_keys,
     staging_part_names,
     staging_rows,
-    staging_switches,
     staging_trials,
-    staging_wired_rows,
     taken_bean_names,
     wire_block,
     wire_occupancy,
@@ -567,9 +563,9 @@ def master_outputs(
     held: list[str] | None = None,
 ) -> dict[Path, str]:
     """{path: text} of the device master once this script has written every level's rows: main and upper's
-    (build()'s `out`: its rows and parts, owned_rows) and staging's (staging_rows, staging_wired_rows, and its masts
-    and heads from those rows, device_map_masts.staging_masts), all generated from the plan with the owner's values over
-    them, in `files` (default device_files()). The cells that name a block the
+    (build()'s `out`: its rows and parts) with staging's switch rows (staging_switch_rows), both through owned_rows,
+    and staging's blocks (staging_rows) and masts and heads (device_map_masts.staging_masts), all generated from the
+    plan with the owner's values over them, in `files` (default device_files()). The cells that name a block the
     owner renamed (a part's part_of, a detector's blocks, a mast's facing and protects) follow the new name on every
     level at once (hartlib.layout.device_merge.follow_renames: a main mast facing a renamed staging helix block too). `warn`:
     hartlib.layout.device_writes.outputs_after's. `held` gets why staging's masts were not placed again (a block with
@@ -611,7 +607,7 @@ def staging_switch_rows(files: device_schema.Files, path: Path | None = None) ->
     nodes = Nodes(railroad.read_lcos_nodes(NODES))
     nodes.freeze(as_built_wires(path, files))
     field = device_read.field_index(files)
-    rows = as_built_switch_rows(nodes, AsBuilt(STAGING_LEVEL, staging_switches(), staging_cps(), field))
+    rows = as_built_switch_rows(nodes, AsBuilt(STAGING_LEVEL, staging_switches(OVERRIDES.parent), staging_cps(), field))
     nodes.check_frozen()
     return sorted(rows, key=lambda r: (LAYER_ORDER[r["layer"]], natural(r["user_name"])))
 

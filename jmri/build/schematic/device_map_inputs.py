@@ -4,7 +4,9 @@
   detectors as wired (read_staging_pins), the helix blocks' detectors (helix_pins) and the frozen control points'
   devices (frozen_wires).
 - lcos_nodes.csv level 1: staging's nodes (staging_nodes).
-- stations.csv and interlockings.csv: the places a line block joins (read_places).
+- stations.csv and interlockings.csv: the places a line block joins (read_places) and staging's control points
+  (staging_cps).
+- staging's plan graph and plan_overrides.json: its switches (staging_switches).
 
 Each stops with a MapError naming the file and line. read_pins resolves a pin against the tracks it is given
 (build_device_map.read_pins gives the solved schematic's): nothing here solves the schematic or imports the builder.
@@ -33,7 +35,7 @@ from hartlib.layout.hand_lists import key_problem  # noqa: E402
 from map_error import MapError  # noqa: E402
 from plan_tracks import Track  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
-from hartlib.layout import hand_lists, layer_files, railroad  # noqa: E402
+from hartlib.layout import hand_lists, layer_files, railroad, track_names  # noqa: E402
 from hartlib.layout import wiring  # noqa: E402
 
 SOURCES = railroad.Sources.under()
@@ -42,7 +44,9 @@ NODES = SOURCES.lcos_nodes
 WIRING = wiring.PATH  # wiring.csv: the physical wiring source (hartlib.layout.wiring)
 PINS = WIRING
 STATIONS = pd.DATA / "stations.csv"
-STAGING = int(railroad.STAGING_LEVEL)  # staging's level, as wiring.csv and lcos_nodes.csv number it
+STAGING_LEVEL = railroad.STAGING_LEVEL  # staging's level, as the device master gives it
+STAGING = int(STAGING_LEVEL)  # and as wiring.csv, lcos_nodes.csv and interlockings.csv number it
+STAGING_SHEET = "staging"  # staging's section of plan_overrides.json
 UID = {"block": 0, "turnout": 8, "signal": 32, "sensor": 67}  # LCOS packed ID = node * 100 + UID + index
 Pin = tuple[int, int]  # a detector's (node, block input index from 0)
 
@@ -177,6 +181,24 @@ def staging_nodes() -> set[int]:
     """Staging's LCOS nodes: the level 1 rows of lcos_nodes.csv (as built)."""
     try:
         return {n.node for n in railroad.read_lcos_nodes(NODES) if n.level == STAGING}
+    except railroad.FactsError as exc:
+        raise MapError(str(exc)) from exc
+
+
+def staging_switches(data: Path) -> dict[str, list[str]]:
+    """{switch number: its plan labels} of staging's switches, from the plan graph and plan_overrides.json in the
+    folder `data` (hartlib.layout.track_names.plan_switches), not from the owner's rows."""
+    try:
+        return track_names.plan_switches(STAGING_SHEET, layer_files.read("plan_overrides", STAGING_SHEET, data), data)
+    except track_names.TrackNameError as exc:
+        raise MapError(str(exc)) from exc
+
+
+def staging_cps() -> dict[str, str]:
+    """{switch number: its control point} of staging's interlockings (interlockings.csv level 1): a staging device's
+    generated cp; the owner's cp (its field row) goes over it."""
+    try:
+        return {str(s): r.name for r in railroad.read_interlockings(CPS, (STAGING,)) for s in r.switches}
     except railroad.FactsError as exc:
         raise MapError(str(exc)) from exc
 

@@ -1,5 +1,5 @@
 """The device map's small readers and staging helpers that had no test of their own: helix_pins, read_places,
-loop_placeholder, helix_ends, line_cp, part_row, piece_trials, alias_note, new_spare, wire_block, staging_field and
+loop_placeholder, helix_ends, line_cp, part_row, piece_trials, new_spare, wire_block, staging_field and
 taken_bean_names. They pin the behaviour the split of build_device_map.py into device_map_inputs.py,
 device_map_schematic.py and device_map_staging.py keeps; none needs the schematic plugin."""
 
@@ -182,11 +182,6 @@ class StagingHelpers(unittest.TestCase):
         with self.assertRaisesRegex(bdm.MapError, "strand s1 of band 0 has blocks"):
             bdm.piece_trials({0: {"s1": ["Track A"]}}, {0: {}}, {0: set()})
 
-    def test_alias_note(self):
-        self.assertEqual(bdm.alias_note("Switch 1", "M2T408"), "LCC alias of Switch 1 (M2T408)")
-        with self.assertRaisesRegex(bdm.MapError, "LCC alias DCC Switch 1: Switch 1 has no turnout row"):
-            bdm.alias_note("Switch 1", "")
-
     def test_new_spare_is_named_by_its_input(self):
         row = bdm.new_spare(bdm.StagingPin(3, "", 13, 0))
         self.assertEqual(
@@ -338,6 +333,7 @@ class TheSplit(TempFiles):
         "read_places",
         "read_staging_pins",
         "staging_nodes",
+        "staging_switches",
         "wiring_rows",
     )
 
@@ -352,9 +348,6 @@ class TheSplit(TempFiles):
         "FIELD_LAYERS",
         "PART_BLOCK_FIRST",
         "STAGING_SHEET",
-        "WIRED_LAYERS",
-        "alias_note",
-        "field_row",
         "helix_ends",
         "level_trials",
         "line_cp",
@@ -367,9 +360,7 @@ class TheSplit(TempFiles):
         "staging_layer",
         "staging_part_names",
         "staging_rows",
-        "staging_switches",
         "staging_trials",
-        "staging_wired_rows",
         "taken_bean_names",
         "wire_block",
         "wire_occupancy",

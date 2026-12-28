@@ -1,5 +1,5 @@
-"""Staging's rows of the device master (build_device_map.py): its block layer, its block, occupancy and part rows
-(staging_rows) and its wired turnout, LCC alias and feedback rows (staging_wired_rows). The trial keys every level's
+"""Staging's rows of the device master (build_device_map.py): its block layer and its block, occupancy and part rows
+(staging_rows). Its switch rows are build_device_map.staging_switch_rows'. The trial keys every level's
 line blocks carry (piece_trials, level_trials), the cp of a line block (line_cp) and a part's row (part_row) are
 device_map_level_keys', re-exported here: the main and upper build uses them.
 
@@ -12,7 +12,7 @@ owner's). A staging device with no field row keeps the generated values: a block
 (trial_name in staging's switch-and-leg keys, part_of, blocks, description). A staging block change made in PanelPro
 is carried by hand into this script's data (block_overrides.csv, plan_overrides.json). A staging detector's wiring
 (node and input, so its sensor and wiring) is its level 1 row of wiring.csv (hartlib.layout.wiring, the physical wiring
-source), as are its turnouts' and feedback's (staging_wired_rows) and main and upper's pinned
+source), as are its turnouts' and feedback's (build_device_map.staging_switch_rows) and main and upper's pinned
 detectors: staging's nodes are as built, so the builder proposes none and a staging device with no wiring row stops.
 Any other field fact of a staging device (a block system name, its comment, a DCC address) is the owner's, in its row
 of devices_field.csv (ADR-029 amendment), which this script reads and never writes: it writes
@@ -46,14 +46,25 @@ from plan_tracks import Joined, Runs, Track  # noqa: E402
 from device_map_inputs import (  # noqa: E402  the readers
     CPS,
     PINS,
+    STAGING_LEVEL,
+    STAGING_SHEET,
     STATIONS,
     Places,
     StagingPin,
     helix_pins,
     read_places,
     read_staging_pins,
+    staging_cps,
 )
-from device_map_rows import WRITER, Device, MasterRow, Wired, device_row, owner_over  # noqa: E402  every level's
+from device_map_rows import (  # noqa: E402  every level's
+    WRITER,
+    Device,
+    MasterRow,
+    Wired,
+    check_unique,
+    device_row,
+    owner_over,
+)
 from device_map_schematic import (  # noqa: E402
     block_overrides,
     builder,
@@ -61,21 +72,6 @@ from device_map_schematic import (  # noqa: E402
     home_and_posts,
     line_role,
     named_tracks,
-)
-from device_map_staging_switches import (  # noqa: E402,F401  staging's switch rows and shared names; re-exported
-    FIELD_LAYERS,
-    STAGING,
-    STAGING_LEVEL,
-    STAGING_SHEET,
-    WIRED_LAYERS,
-    FieldKey,
-    alias_note,
-    check_unique,
-    field_row,
-    staging_cps,
-    staging_field,
-    staging_switches,
-    staging_wired_rows,
 )
 from device_map_level_keys import (  # noqa: E402,F401  every level's trial keys, line cp and part row; re-exported
     BandRefs,
@@ -105,6 +101,19 @@ from hartlib.layout import layer_files, railroad  # noqa: E402
 
 natural = railroad.natural
 occupancy_user = level_devices.occupancy_user
+FIELD_LAYERS = ("block", "occupancy")
+FieldKey = tuple[str, str]  # (layer, device ID): how the owner's field rows are found (hartlib.layout.devices.KEY)
+
+
+def staging_field(files: devices.Files | None = None) -> dict[FieldKey, MasterRow]:
+    """{(layer, device ID): full row} of the field file's staging rows of FIELD_LAYERS: the devices the owner says
+    staging has, this script's input for them, keyed by ID, so a row keeps its owner's user name when the generated
+    name changes. Read from devices_field.csv alone, never from this script's last output."""
+    return {
+        (f["layer"], f["id"]): {c: f[c] for c in devices.COLUMNS}
+        for f in devices.field_index(files or builder().device_files()).values()
+        if f["level"] == STAGING_LEVEL and f["layer"] in FIELD_LAYERS
+    }
 
 
 def staging_layer(

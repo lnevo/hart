@@ -26,6 +26,14 @@ from block_layer_fixtures import remove, temp_file  # noqa: E402
 B, N, P = "node:west-staging-b", "north-staging-a", "node:peninsula-staging-a"
 
 
+def owned_switch_rows(files=None, path=None):
+    """build_device_map.staging_switch_rows as master rows, the owner's values over them as owned_rows puts them."""
+    files = files or bdm.device_files()
+    field = devices.field_index(files)
+    made = bdm.master_rows(bdm.staging_switch_rows(files, path))
+    return [bdm.owner_over(r, field.get(devices.key_of(r))) for r in made]
+
+
 class StagingRows(RepoReadOnly, unittest.TestCase):
     """build_device_map.staging_rows over a copy of the two files: the owner's cells come from devices_field.csv, the
     rest is the builder's, and a block with no field row, or a field row with no block, stops."""
@@ -238,7 +246,7 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
             ("spare", "spare", "M2S106", ""),
         )
         # the master takes it and reads it back as written, and the next build over it gives the same rows
-        wired = bdm.staging_wired_rows(files)
+        wired = owned_switch_rows(files)
         # staging's masts and heads are the builder's too: kept as they are here
         field = devices.field_index(files)  # the owner's cells over them (the merged view is broken here)
         masts = [
@@ -400,14 +408,14 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
 
 
 class StagingWiredRows(RepoReadOnly, unittest.TestCase):
-    """build_device_map.staging_wired_rows: staging's turnout, LCC alias and feedback rows take their wiring cells
+    """build_device_map.staging_switch_rows: staging's turnout, LCC alias and feedback rows take their wiring cells
     from wiring.csv."""
 
     def rows(self, edit=None):
         text = bdm.WIRING.read_text(encoding="utf-8")
         p = temp_file("wiring.csv", edit(text) if edit else text)
         self.addCleanup(remove, p)
-        return bdm.staging_wired_rows(path=p)
+        return owned_switch_rows(path=p)
 
     def test_the_wiring_comes_from_wiring_csv(self):
         """Switches 1 and 3 swap their LCOS numbers and ports: both turnouts and their aliases follow; the alias keeps
@@ -456,7 +464,7 @@ class StagingWiredRows(RepoReadOnly, unittest.TestCase):
         rows = [dict(r) for r in devices.field_rows(files)]
         next(r for r in rows if r["id"] == "switch:1")["user_name"] = "Switch Brick West"
         files.field.write_text(devices.master_text(rows), encoding="utf-8")
-        got = {r["id"]: r for r in bdm.staging_wired_rows(files)}
+        got = {r["id"]: r for r in owned_switch_rows(files)}
         want = {r["id"]: r for r in self.rows()}
         self.assertEqual(got["switch:1"]["user_name"], "Switch Brick West")
         self.assertEqual(
@@ -476,43 +484,49 @@ class StagingWiredRows(RepoReadOnly, unittest.TestCase):
         files.field.write_text(devices.master_text(rows), encoding="utf-8")
         return files
 
+    def write(self, files):
+        """The device master's texts with the switch rows of `files` in place of the committed ones."""
+        kept = [
+            r
+            for r in (row.cells() for row in devices.load(bdm.device_files()))
+            if r["written_by"] == bdm.WRITER and not (r["level"] == "1" and r["layer"] in ("turnout", "fb"))
+        ]
+        rows = kept + owned_switch_rows(files)
+        return devices.outputs_after(bdm.WRITER, [], files, master_rows=rows, warn=lambda line: None)
+
     def test_an_alias_note_names_its_turnout_as_readers_see_it(self):
         """The alias's note follows its turnout's owner name, by the switch number."""
-        got = {r["id"]: r for r in bdm.staging_wired_rows(self.field_copy({"switch:1": {"user_name": "Switch Brick"}}))}
+        got = {r["id"]: r for r in owned_switch_rows(self.field_copy({"switch:1": {"user_name": "Switch Brick"}}))}
         self.assertEqual(got["dcc:1"]["notes"], "LCC alias of Switch Brick (M2T408)")
 
     def test_a_turnout_bound_by_its_name_is_renamed_with_its_binding(self):
         """Switch 23's panels bind it by its user name (its field
         jmri_name), so a rename of the user name alone stops, naming both cells; both together pass."""
         with self.assertRaisesRegex(
-            bdm.MapError,
-            r"staging turnout Switch East \(id switch:23\): its jmri_name "
-            r"'Switch 23' binds it by its old user name; change jmri_name and "
-            r"user_name together",
+            devices.DevicesError,
+            r"Switch East \(level 1, turnout\): field, but system_name 'M2T\d+' is not jmri_name 'Switch 23'",
         ):
-            bdm.staging_wired_rows(self.field_copy({"switch:23": {"user_name": "Switch East"}}))
-        got = {
-            r["id"]: r
-            for r in bdm.staging_wired_rows(
-                self.field_copy({"switch:23": {"user_name": "Switch East", "jmri_name": "Switch East"}})
-            )
-        }
+            self.write(self.field_copy({"switch:23": {"user_name": "Switch East"}}))
+        files = self.field_copy({"switch:23": {"user_name": "Switch East", "jmri_name": "Switch East"}})
+        self.write(files)
+        got = {r["id"]: r for r in owned_switch_rows(files)}
         self.assertEqual((got["switch:23"]["user_name"], got["switch:23"]["jmri_name"]), ("Switch East", "Switch East"))
 
     def test_a_feedback_bound_by_its_old_name_stops(self):
         """The binding check holds a feedback row too, after the owner's values go over it."""
         with self.assertRaisesRegex(
-            bdm.MapError,
-            r"staging fb FB Switch 1 N \(id fb:1:N\): its jmri_name 'FB Old' "
-            r"binds it by its old user name",
+            devices.DevicesError,
+            r"FB Switch 1 N \(level 1, fb\): field, but system_name 'M2S\d+' is not jmri_name 'FB Old'",
         ):
-            bdm.staging_wired_rows(self.field_copy({"fb:1:N": {"jmri_name": "FB Old"}}))
+            self.write(self.field_copy({"fb:1:N": {"jmri_name": "FB Old"}}))
 
     def test_an_alias_with_no_dcc_address_stops(self):
         """An alias field row whose switch has no DCC address anywhere stops (it would be a
         broken alias, system name MTT)."""
-        with self.assertRaisesRegex(bdm.MapError, r"\(id dcc:1\): an LCC alias needs a DCC address"):
-            bdm.staging_wired_rows(
+        with self.assertRaisesRegex(
+            devices.DevicesError, r"id 'dcc:1' \(DCC Switch 1 \(level 1, turnout\)\) is gone from the plan"
+        ):
+            self.write(
                 self.field_copy({"dcc:1": {"dcc": "", "system_name": "", "jmri_name": ""}, "switch:1": {"dcc": ""}})
             )
 
@@ -520,7 +534,7 @@ class StagingWiredRows(RepoReadOnly, unittest.TestCase):
         for edit, msg in (
             (
                 lambda t: t.replace('1,turnout,switch:1,,,,,,node:peninsula-staging-a,0,OU1,"1,2",wired,\n', ""),
-                "staging turnout Switch 1: no turnout row for switch:1 in wiring.csv",
+                "Switch 1: no row in wiring.csv, and its level's nodes are as built",
             ),
             # wiring.csv keys a turnout by its id: one the device master lacks is refused as it is read
             (
@@ -529,7 +543,7 @@ class StagingWiredRows(RepoReadOnly, unittest.TestCase):
             ),
             (
                 lambda t: t.replace(f"switch:13,,,,,,{P},3,", "switch:13,,,,,,node:helix-upper-b,3,"),
-                "turnout Switch 13 is on node 31, no staging node",
+                "Switch 13 is on node 31, which lcos_nodes.csv does not list for staging",
             ),
         ):
             with self.subTest(msg=msg), self.assertRaisesRegex(bdm.MapError, msg):
