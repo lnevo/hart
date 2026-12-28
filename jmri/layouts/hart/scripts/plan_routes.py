@@ -105,6 +105,14 @@ def plan_path() -> Path:
     return Path(_plan_lengths().PLAN)
 
 
+def plan_version() -> str:
+    """The version of the plan file (plan_source.plan_version of plan_path); PlanRouteError when its name gives none."""
+    try:
+        return _plan_lengths().plan_source.plan_version(plan_path())
+    except ValueError as exc:
+        raise PlanRouteError(str(exc)) from exc
+
+
 def _plan_lengths() -> Any:
     """jmri/build/schematic/plan_lengths.py, imported only when the plan is read. Any: a script module loaded by path."""
     if str(SCHEMATIC_TOOLS) not in sys.path:

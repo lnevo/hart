@@ -1,6 +1,6 @@
-"""The schematic-maps plugin's plan reader (`schematic anyplan`, its schematic.anyplan module) on the owner's plan
-5.3c, where it is on this machine (never in CI: the .any files stay private): the committed parts list is what it
-reads, the plan has the same runs as the graphs built from AnyRail's own export, and the checks the owner asked of
+"""The schematic-maps plugin's plan reader (`schematic anyplan`, its schematic.anyplan module) on the owner's plans
+5.6I and 5.3c, where they are on this machine (never in CI: the .any files stay private): each committed parts list is
+what it reads, each plan has the same runs as the graph built from it, and the checks the owner asked of
 5.3c still hold. The reader's tests on made-up bytes and ends are the plugin's (plugins/schematic-maps/tests)."""
 
 import collections
@@ -17,9 +17,9 @@ import hartlib.root  # noqa: E402
 REPO = hartlib.root.REPO_ROOT
 hartlib.root.use("jmri/build/schematic")
 import le_common  # noqa: E402  the pinned schematic-maps plugin
+import plan_source  # noqa: E402
 
-PLANS = Path.home() / "Documents/Layout"
-PLAN_C = PLANS / "Lee Nevo Design Version 5.3c.any"
+PLAN, PLAN_C = plan_source.PLAN, plan_source.MAIN_PLAN
 INPUTS = REPO / "jmri/layouts/hart/data/schematic/inputs"
 
 
@@ -28,52 +28,59 @@ def reader():
     return le_common.plugin_module("anyplan")
 
 
-@unittest.skipUnless(PLAN_C.exists(), "the owner's plan 5.3c is not on this machine")
-class Plan53cParts(unittest.TestCase):
-    """inputs/parts.json is the plugin's parts list of 5.3c (`schematic anyplan PLAN --parts`), unchanged."""
+@unittest.skipUnless(PLAN.exists() and PLAN_C.exists(), "the owner's plans 5.6I and 5.3c are not on this machine")
+class PlanParts(unittest.TestCase):
+    """inputs/parts.json is the plugin's parts list of 5.6I (`schematic anyplan PLAN --parts`), unchanged, and
+    inputs/main_parts.json that of 5.3c."""
 
     def test_the_committed_parts_list_is_the_plans(self):
         A = reader()
-        self.assertEqual(json.loads((INPUTS / "parts.json").read_text()), A.parts_list(A.read(PLAN_C)))
+        self.assertEqual(json.loads((INPUTS / "parts.json").read_text()), A.parts_list(A.read(PLAN)))
+        self.assertEqual(json.loads((INPUTS / "main_parts.json").read_text()), A.parts_list(A.read(PLAN_C)))
 
 
-@unittest.skipUnless(PLAN_C.exists(), "the owner's plan 5.3c is not on this machine")
-class Plan53cGraphs(unittest.TestCase):
-    """Read from the .any file, 5.3c has the same switch-to-switch runs as the graphs in inputs/, which the plugin
-    built from AnyRail's JMRI export with the reader's parts list; each run through the helix is the two stubs
-    up to the -5 cm cut (--cut -5 --stubs), and the export draws the three-way as two turnouts the parts cannot name."""
+@unittest.skipUnless(PLAN.exists() and PLAN_C.exists(), "the owner's plans 5.6I and 5.3c are not on this machine")
+class PlanGraphs(unittest.TestCase):
+    """Read from the .any file, each plan has the same switch-to-switch runs on its side of the -5 cm cut as the graph
+    in inputs/ made from it: 5.6I below it (staging.json), 5.3c above it (main.json, from AnyRail's JMRI export, which
+    draws the three-way as two turnouts the parts cannot name). Each run through the helix is a stub up to the cut."""
 
-    def test_same_runs_as_the_export(self):
+    def test_same_runs_as_the_plan(self):
+        for name, plan, side in (("staging.json", PLAN, "low"), ("main.json", PLAN_C, "high")):
+            with self.subTest(graph=name):
+                self.same_runs(json.loads((INPUTS / name).read_text()), plan, side)
+
+    def same_runs(self, g, plan, side):
         A = reader()
-        parts = A.read(PLAN_C)
+        parts = A.read(plan)
         links, _ = A.joins(parts)
         threeway = next(f"T{p['index']}" for p in parts if p["kind"] == "threeway")
-        cuts = {frozenset((f"T{c['low'][0]}", f"T{c['high'][0]}")) for c in A.level_cuts(parts, links, -5.0)}
+        level_cuts = A.level_cuts(parts, links, -5.0)
+        cuts = {frozenset((f"T{c['low'][0]}", f"T{c['high'][0]}")) for c in level_cuts}
+        here = {f"T{p['index']}" for p in parts if (min(e["z"] for e in p["ends"]) < -5.0) == (side == "low")}
 
-        def label(graph, n):
-            d = graph["nodes"][n]
+        def label(n):
+            d = g["nodes"][n]
             if d["kind"] == "end":
                 return "CUT" if "cut" in d else "END"
             return d["label"] if d["label"].startswith("T") else threeway
 
         want, stubs = collections.Counter(), collections.Counter()
-        for f in ("staging.json", "main.json"):
-            g = json.loads((INPUTS / f).read_text())
-            for e in g["edges"]:
-                u, v = label(g, e["u"]), label(g, e["v"])
-                if "CUT" in (u, v):
-                    stubs[u if v == "CUT" else v] += 1
-                elif u != v or u != threeway:
-                    want[tuple(sorted((u, v)))] += 1
+        for e in g["edges"]:
+            u, v = label(e["u"]), label(e["v"])
+            if "CUT" in (u, v):
+                stubs[u if v == "CUT" else v] += 1
+            elif u != v or u != threeway:
+                want[tuple(sorted((u, v)))] += 1
         got = collections.Counter()
         for a, _, b, _, _ in A.runs(parts, links):
             u, v = f"T{a}", (f"T{b}" if b is not None else "END")
-            if frozenset((u, v)) not in cuts:
+            if u in here and frozenset((u, v)) not in cuts:
                 got[tuple(sorted((u, v)))] += 1
         got = collections.Counter({k: (n if "END" in k else n // 2) for k, n in got.items()})
-        self.assertEqual(+(want - got), collections.Counter(), "runs in the export graphs the .any file lacks")
-        self.assertEqual(+(got - want), collections.Counter(), "runs in the .any file the export graphs lack")
-        self.assertEqual(stubs, collections.Counter({t: 1 for c in cuts for t in c}))  # one stub each side
+        self.assertEqual(+(want - got), collections.Counter(), "runs in the graph the .any file lacks")
+        self.assertEqual(+(got - want), collections.Counter(), "runs in the .any file the graph lacks")
+        self.assertEqual(stubs, collections.Counter(f"T{c[side][0]}" for c in level_cuts))
 
 
 @unittest.skipUnless(PLAN_C.exists(), "the owner's plan 5.3c is not on this machine")

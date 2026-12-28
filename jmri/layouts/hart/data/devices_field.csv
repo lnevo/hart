@@ -172,3 +172,5 @@ level,cp,layer,role,id,user_name,assignment,system_name,jmri_name,node,dcc,wirin
 1,,mast,,mast:7:A-13C:B:east,Mast 8RA,,,,,,,,,,,,,,,,,,,,,,,,
 1,,mast,,mast:7:A-5B:A:east,Mast 8RB,,,,,,,,,,,,,,,,,,,,,,,,
 1,,head,,mast:5:B:west:single,Head 6LB,,,,,,,,,one high head (owner 2026-11-19); IH433 dropped,,,,,,,,,,,,,,,
+2,,mast,,mast:block:107B-107C#2:west,Mast A83,,,,,,,,,,,,,,,,,,,,,,,,
+3,,mast,,mast:block:227C-241B#2:east,Mast B92,,,,,,,,,,,,,,,,,,,,,,,,

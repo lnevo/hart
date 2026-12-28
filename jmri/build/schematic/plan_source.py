@@ -1,19 +1,35 @@
-"""The owner's AnyRail plan file and the part of it that is the railroad, for every script that reads the .any file
-(plan_lengths.py, plan_routes.py, jmri/build/anyrail/levels_svg.py)."""
+"""The owner's AnyRail plan files (PLAN: 5.6I, the lower level; MAIN_PLAN: 5.3c, the levels above until lane R1-E of
+wiki/projects/plan-56e.md) and the part of a plan that is the railroad, for every script that reads a .any file."""
 
 from __future__ import annotations
 
 import math
 import os
+import re
 from collections.abc import Sequence
 from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-PLAN = Path(os.environ.get("ANYRAIL_PLAN") or Path.home() / "Documents/Layout/Lee Nevo Design Version 5.3c.any")
+LAYOUT = Path.home() / "Documents/Layout"
+PLAN = Path(os.environ.get("ANYRAIL_PLAN") or LAYOUT / "Working Schematic/5.6I/plan/HART-56I-Track.any")
+MAIN_PLAN = Path(os.environ.get("ANYRAIL_MAIN_PLAN") or LAYOUT / "Lee Nevo Design Version 5.3c.any")
 SPOT_CM = 0.5
+VERSION = re.compile(r"Version (\d+(?:\.\d+)*[a-z]?)\b")
+VERSION_OF = {"HART-56I-Track.any": "5.6I"}  # the plan files whose name does not spell the version out
 
 Spot = tuple[float, float, float]
+
+
+def plan_version(path: str | Path) -> str:
+    """The plan's version, from its file name; ValueError when the name does not give one."""
+    name = Path(path).name
+    if name in VERSION_OF:
+        return VERSION_OF[name]
+    m = VERSION.search(name)
+    if not m:
+        raise ValueError(f"{name}: no 'Version 5.3c' style plan version in the file name, and not in VERSION_OF")
+    return m.group(1)
 
 
 def railroad_parts(reader: ModuleType, parts: Sequence[Any], loose: Sequence[Spot] = ()) -> list[Any]:

@@ -3,7 +3,7 @@
  "_note": "Layer 1 for both sheets, one section per input name (publish_draft.INPUTS): facts about the railroad that the plan graph does not hold. Read with hartlib.layout.layer_files; the schematic-maps plugin reads a section as it read the old <sheet>.plan_overrides.json.",
  "staging": {
   "_layer": 1,
-  "_note": "Facts about the railroad that the AnyRail plan 5.3c does not hold or holds wrongly. Every output uses them. Since 5.3c (owner, 2026-11-19) the plan draws the Switch 7 crossover, Switches 13, 11 and 9 with EH-1 to EH-3, and no crossover T41/T43, all left-hand as built; the helix comes from the plan, cut at -5 cm (the schematic-maps plugin's schematic anyplan --cut -5 --stubs).",
+  "_note": "Facts about the railroad that the AnyRail plan 5.6I does not hold or holds wrongly. Every output uses them. Since 5.3c (owner, 2026-11-19) the plan draws the Switch 7 crossover, Switches 13, 11 and 9 with EH-1 to EH-3, and no crossover T41/T43, all left-hand as built; the helix comes from the plan, cut at -5 cm (the schematic-maps plugin's schematic anyplan --cut -5 --stubs).",
   "left_end": "block:9B-end",
   "direction_breaks": [
    "1A-23A",
@@ -117,7 +117,7 @@
       ],
       "z": -38.1,
       "label": "23",
-      "alias": "T57"
+      "alias": "23A"
      },
      {
       "cm": [
@@ -126,7 +126,7 @@
       ],
       "z": -38.1,
       "label": "23",
-      "alias": "T126"
+      "alias": "23B"
      },
      {
       "cm": [
@@ -135,7 +135,7 @@
       ],
       "z": -38.1,
       "label": "35",
-      "alias": "T54"
+      "alias": "35B"
      },
      {
       "cm": [
@@ -144,7 +144,7 @@
       ],
       "z": -38.1,
       "label": "35",
-      "alias": "T95"
+      "alias": "35A"
      },
      {
       "cm": [
@@ -169,7 +169,7 @@
       ],
       "z": -38.1,
       "label": "7",
-      "alias": "T33"
+      "alias": "7B"
      },
      {
       "cm": [
@@ -178,7 +178,7 @@
       ],
       "z": -38.1,
       "label": "7",
-      "alias": "T139"
+      "alias": "7A"
      },
      {
       "cm": [
@@ -205,7 +205,7 @@
       "label": "9"
      }
     ],
-    "_note": "Each switch by its position in the plan: `cm` is [x, y] from the top left, y down, midway between the points and the straight end; `z` its height in cm. The plan's T numbers change on every save. The halves of 7, 23 and 35 share a number, so each has an `alias` (HART_CTC.bindings.json names a half 7/T33): a fixed name, today the 5.3c part number."
+    "_note": "Each switch by its position in the plan: `cm` is [x, y] from the top left, y down, midway between the points and the straight end; `z` its height in cm. The plan's T numbers change on every save. The halves of 7, 23 and 35 share a number, so each has an `alias` (HART_CTC.bindings.json names a half 7/7B): the half's label on the CATS desk, which no save of the plan changes."
    },
    {
     "op": "end",

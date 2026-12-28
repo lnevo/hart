@@ -214,7 +214,8 @@ class OneRowPath(RepoReadOnly, unittest.TestCase):
         def name(rows):
             row = dict.fromkeys(devices.COLUMNS, "")
             row.update(level="2", layer="block", id="block:103BB-end", user_name="Track Coal Spur")
-            return rows + [row]
+            at = next(i for i, r in enumerate(rows) if r["level"] == "2")
+            return [*rows[:at], row, *rows[at:]]
 
         files = self.copy(name)
         rows = self.write(files)

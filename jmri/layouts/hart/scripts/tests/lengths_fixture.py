@@ -1,6 +1,6 @@
 """Test copies of the block length files the speed-match tools read (block_lengths.csv and
 block_lengths_measured.csv beside it), written for blocks named as routes.json names them, and the speed-match
-routes' values on the AnyRail plan 5.3c (LOOP1, LOOP2) for tests that run without the plan file (CI never has it);
+routes' values on the AnyRail plan 5.6I (LOOP1, LOOP2) for tests that run without the plan file (CI never has it);
 test_plan_routes.py holds those to what plan_routes.py reads from the plan where the plan is on the machine."""
 
 import sys
@@ -16,18 +16,18 @@ import analyze  # noqa: E402
 import plan_routes  # noqa: E402
 
 LOOP1 = plan_routes.RoutePlan(
-    35108.7,
+    35108.5,
     {
         "Switch 5": 142,
         "Switch 33": 12427,
         "Switch 35a": 15402,
         "Switch 35b": 22540,
-        "Switch 23a": 27071,
+        "Switch 23a": 27070,
         "Switch 1": 33172,
     },
 )
 LOOP2 = plan_routes.RoutePlan(
-    35434.2,
+    35434.0,
     {
         "Switch 5": 140,
         "Switch 15": 5913,

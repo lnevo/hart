@@ -76,7 +76,8 @@ class Apply(unittest.TestCase):
         shutil.copyfile(m.block_lengths.MEASURED, d / "block_lengths_measured.csv")
         before = (d / "block_lengths_measured.csv").read_text()
         result = dict.fromkeys(m.SENSOR_ROWS, (1000.0, 10.0, 5))
-        rows, mm = m.measured_rows(result, plan=plan)
+        with mock.patch.object(m.plan_routes, "plan_version", return_value="5.6I"):
+            rows, mm = m.measured_rows(result, plan=plan)
         self.assertAlmostEqual(mm["Track East Lead"], 1000.0, delta=3)
         self.assertAlmostEqual(mm["Track K-2"], 1000.0, delta=3)
         by_id = {r.id: r for r in rows}
@@ -86,6 +87,21 @@ class Apply(unittest.TestCase):
         self.assertEqual((d / "block_lengths_measured.csv").read_text(), before)
         m.block_lengths.write_measured(rows, plan)
         self.assertEqual(m.block_lengths.read_measured(plan=plan)["block:33A-35A"].measured_in, 39.4)
+
+    def test_the_note_names_the_plan_the_lengths_were_read_from(self):
+        result = dict.fromkeys(m.SENSOR_ROWS, (1000.0, 10.0, 5))
+        for name, version in (("HART-56I-Track.any", "5.6I"), ("Lee Nevo Design Version 5.3c.any", "5.3c")):
+            with self.subTest(name), mock.patch.object(m.plan_routes, "plan_path", return_value=Path("/x") / name):
+                note = next(r.note for r in m.measured_rows(result)[0] if r.id == "block:33A-35A")
+                self.assertTrue(note.startswith(f"timed share of the AnyRail {version} loop1 loop, "), note)
+
+    def test_a_plan_file_with_no_version_in_its_name_stops(self):
+        result = dict.fromkeys(m.SENSOR_ROWS, (1000.0, 10.0, 5))
+        with (
+            mock.patch.object(m.plan_routes, "plan_path", return_value=Path("/x/plan.any")),
+            self.assertRaisesRegex(m.plan_routes.PlanRouteError, "no 'Version"),
+        ):
+            m.measured_rows(result)
 
 
 class RecordedRuns(unittest.TestCase):

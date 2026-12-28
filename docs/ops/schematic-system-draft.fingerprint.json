@@ -2,24 +2,24 @@
   "_note": "written by publish_draft.py when it publishes; --check skips the drawing while it matches",
   "inputs": {
     "inputs/main.json": "34bebe10f6a573d5efb2b7b968b504b566dee93dff80a02d8098c6e39c4b63e6",
-    "inputs/staging.json": "7ee0d745489befc7a74ee464bd4d1a550207592f6243716045e26dc95e88263d",
-    "plan_overrides.json": "09bbbcd7a0a1e76963928846fd9e7ea9787cb5285fe4650e74afa8b8dd8b51fb",
+    "inputs/staging.json": "09d274077d2881c78c6cbb1ba2ba5769513c020909ca50732d08b0ef6b1ffd2c",
+    "plan_overrides.json": "86572c24357565655b6b4a601aa1b504bdeea121e59f0be896b5ce5156a8069a",
     "plugin": "dfb8de1f2e73139adc5df9beecab25eed5618fed",
-    "preferences.json": "8671364b4efd5bc4af51e2e5a8cdd27f937d26673d76bd0bae9be8ac53e7a6ce",
+    "preferences.json": "4ba2198f643fe09fd7adfa81e5e826b60be36472a1f808424bdecac57c5c97bf",
     "script": "d22521945bcaa77c5992b3e716cfed7f8262103876115ac4a8621697fa81e288",
     "signals.json": "e651d513d38e6728eb580c7c2092d796878d70d9553584966a68edb958ca7479"
   },
   "sheets": {
-    "schematic-system-draft.svg": "bfdfb709664998462496cf27b7660b53a2f67d2320c10ca4ee40b08037045ef7",
-    "stations/barn.svg": "bc84bc7f95c77b7d8e0528e371f7855a7d5e318cc8a8433d020e82bb0ba11b0c",
-    "stations/brick-and-plane.svg": "c0af46f081bb7169288ffce1118a38b20277e43b5f219f435a188cdd176352cf",
-    "stations/east-end.svg": "d56416fcba34c33a74d38754e8e6647021cc463d51c76016bc1e0409296603cb",
-    "stations/main-level.svg": "463738ee823e41594e806946ccf1cc53e82633c74a01ccb19b3bd0a2c43ac1c5",
-    "stations/princess.svg": "0367fc47f2996adf48f840dbb4df3bdbac8de3d1e822862f2a3b53cc796083c9",
-    "stations/south-yard-and-east-end.svg": "13f8df61c5c7f6998968327f54920e0403edc426d6a141d0922322382183de56",
-    "stations/south-yard.svg": "fb8aa86805c157814e91b47a11b98814fd4aafd75cc5bdbd327d312923b4980c",
-    "stations/staging-level.svg": "92ff9715dac3af6b505212ccade4c71afd291120e3ae3243ba01135ae97f62c1",
-    "stations/upper-level.svg": "868634f3646bebe06ac372c853094b34f0be26a35108212673fec7a1b521cd65"
+    "schematic-system-draft.svg": "dfe2937b25e4778d95971c30ee70083fd61d657398dc82d091f1bcbdc8232f98",
+    "stations/barn.svg": "4b06a4b8884c20aea72e474e7f4bada107808b325fb323b639e42032094909e0",
+    "stations/brick-and-plane.svg": "e43ec6179e90740f3d0e830cf26e55b861d91265829d38934666f24ed76180ec",
+    "stations/east-end.svg": "cb97291c50010d57126cd45c6fd9ab69430f7c6aa7e6b8e93010af8ef2617236",
+    "stations/main-level.svg": "9d910252e5e6d7024225be9ea1250cf056fe024814cc803467d44d4232e6b426",
+    "stations/princess.svg": "99ca81c7777e7cdb067475f568bbd333817209a6a4ff2693ffd017a88a5d4360",
+    "stations/south-yard-and-east-end.svg": "c6a9e93da40c86eb5065e03b57b25b74b4801b27c4394be4db3c25dd95c429cd",
+    "stations/south-yard.svg": "d90d9c8329bab9657abc5b39152736a274869f1e249459c211df86a2a8878db4",
+    "stations/staging-level.svg": "139b305273c24ec364397d6363069ff44eed7650e1b952a06220b9435c8d4bc3",
+    "stations/upper-level.svg": "7f9ba2cd25f6b6054abb682fad7e29fc12a3252042018da8b46d1f09e5ce87f8"
   },
   "version": 1
 }

@@ -270,7 +270,8 @@ class LoopHalvesByID(unittest.TestCase):
             rows = list(csv.DictReader(io.StringIO(field.read_text(encoding="utf-8"))))
             row = dict.fromkeys(rows[0], "")
             row.update(level="2", layer="block", id="block:107B-107C#1", user_name="Track Balloon East")
-            field.write_text(devices.master_text(rows + [row]), encoding="utf-8")
+            at = next(i for i, r in enumerate(rows) if r["level"] == "2")
+            field.write_text(devices.master_text([*rows[:at], row, *rows[at:]]), encoding="utf-8")
             device = SimpleNamespace(path=devices.master_path(data))
             bands = B.name_loop_halves(B.pd.solved_sheet(B.plugin_modules(B.pd.plugin())[1]).bands, device)
             named = {s["name"] for _t, band, _o in bands for s in band["strands"].values() if s.get("loop_half")}

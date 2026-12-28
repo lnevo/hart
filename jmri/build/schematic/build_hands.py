@@ -38,7 +38,7 @@ GRAPH = pd.GRAPHS / "main.json"
 OVERRIDES = railroad.Sources.under().plan_overrides
 OUT = railroad.Sources.under().switches
 
-KNOWN_EDITS = {"relabel"}  # switch-changing edits this script reads; any other fails loudly
+KNOWN_EDITS = {"hidden", "relabel"}  # edits this script reads (`hidden` changes no switch); any other fails loudly
 
 
 class HandsError(Exception):
