@@ -547,3 +547,19 @@ button[aria-busy=true] { cursor: progress; opacity: .6; }
  .wide .curve-values{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:5px}
  .wide .curve-top select{min-height:34px}
 }
+
+/* S2 joint detail */
+.lap{padding:20px;margin-top:22px;break-inside:avoid}
+.lap-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin-top:18px}
+.lap-grid h3{font-size:16px;margin:0;color:var(--green)}
+.lap-grid svg{display:block;width:100%;max-width:390px;margin:12px auto;background:#f6f9f8;border-radius:7px}
+.lap-grid p{line-height:1.45;font-size:15px}
+@media screen and (max-width:730px){
+ .lap{padding:16px}
+ .lap-grid{grid-template-columns:1fr}
+}
+@media print{
+ .lap{padding:10px}
+ .lap-grid svg{max-width:2.9in}
+ .lap-grid p{font-size:12px}
+}

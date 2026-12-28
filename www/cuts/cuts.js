@@ -12,7 +12,7 @@ const notes={...data.notes,
   FF:{name:'Inside corner · foam',marks:[['Straight edges','10″ each'],['Inside radius','10″']],steps:['Save the curved corner from N1. It is already cut.','Slide it into the inside corner between N1 and W1 without turning it.']},
   FW3:{name:'South end · foam',marks:[['Width','23⅞″'],['Length','48″']],steps:['Crosscut this piece first so you have the full 48″.','Butt it against W2. Stop at the peninsula edge and leave the last 36″ bare.']},
   FN2:{name:'North end · foam',marks:[['Rough length','57⅞″'],['Depth','23⅜″'],['Front bend starts','27.265″ right'],['Right edge','17.355″']],steps:['Leave the blank at 57⅞″ until you fit the end to the wall. The drawn outline ends at 57.855″.','Use the edge offsets to ease the front right corner. Match it to the plywood before gluing.']},
-  FW2:{name:'West middle · foam',marks:[['Length','51½″'],['Width','23⅞″']],steps:['Turn the strip right a quarter turn. The left end in the drawing meets W1.','The south end meets W3 at the peninsula’s north girder. Check T1 before gluing.']}
+  FW2:{name:'West middle · foam',marks:[['Length','51½″'],['Width','23⅞″'],['S2 pocket along top edge','About 21¾″ to 28 11/16″ from left'],['Pocket depth','Match the thickness of S2']],steps:['Turn the strip right a quarter turn. The left end in the drawing meets W1.','The south end meets W3 at the peninsula’s north girder. Dry-fit the foam on the W2 tongue before gluing.','Trace the S2 tab. Recess the top of the foam just enough to bring the tab flush. Leave foam beneath it.']}
 };
 const paths={...tracks.guides,...foam.guides};
 let trackMode=false,showTongues=true;
@@ -23,14 +23,14 @@ const inSheet=s=>ids.filter(i=>parts[i].sheet===s), blanks=s=>inSheet(s).filter(
 const names={F1:'North & west shelves',F2:'Shelf ends & west middle',A:'North wall',B:'West wall & T1',C:'B1 remnant',D:'Closet bases',E:'Yard & northwest corner',F:'South peninsula & north shelf',G:'South peninsula nose',H:'Yard & closet opening',I:'South closet & T2'};
 const actions={
  F1:'Rip W1 at 23⅞″. Cut N1 to 23⅜″ deep and round its wall corner with a 10″ radius. Save the offcut for F.',
- F2:'Crosscut W3 at 23⅞″ first. Split the rest into two strips for N2 and W2. Fit N2 to the front edge of the deck.',
+ F2:'Crosscut W3 at 23⅞″ first. Split the rest into two strips for N2 and W2. Fit N2 to the front edge. Trace the tab on W2 foam and recess it only to the thickness of S2.',
  A:'Leave the 13⅞″ × 4½″ tongue on N2. Check the gap behind the plywood before you mark it.',
- B:'Check the rip first. W2, W3 and a ⅛″ kerf use all 48″. Cut J and K in the W2 plywood. Stop at the dots.',
+ B:'Check the rip first. W2, W3 and a ⅛″ kerf use all 48″. Cut J and K in W2 to the dots. Gold shows where S2 sits above the plywood.',
  C:'Cut W1 from the clear corner of the remnant. B1 is already installed. Its dashed shape is approximate.',
  D:'Mark both 23″ arcs first. Lay B2 back up and B3 face up. Leave an extra ½″ on the B2 tab until it fits B1.',
  E:'Mark L2 before cutting H1. Set the trammel pin 56.696″ right and 36.475″ down from the sheet’s top left. Swing a 31″ arc.',
  F:'Start B at the top and C3 at the right. Stop at the dots and leave both ends attached.',
- G:'Mark the pivots before trimming Sheet G. Keep the 52.4″ × 1½″ divider recess. Cut A through and keep both pieces.',
+ G:'Keep the gold tab on the strip. Mark the pivots before trimming. Follow the tab curve into A and keep both pieces. Leave the divider recess clear.',
  H:'Leave L7 attached to H2. Cut DN through L5N and keep both pieces. Fit the wharf before opening the cap.',
  I:'Cut L5S and T2 as one blank. Cut their shared curve last, keeping the blade on the L5S side. Cut C through L4 and save both pieces.'
 };
@@ -87,7 +87,7 @@ function renderHeader(){
  const brand='<svg class="rails" viewBox="0 0 43 40" fill="none" stroke="currentColor" stroke-width="3.2"><path d="M16 4 5 36M27 4l11 32M11 8h21M8.5 15h26M5 23h33M1 33h41"/></svg>';
  $('#top').innerHTML=`<div class="branding"><a href="${route('E')}" aria-label="HART Railroad cut book">${brand}<span>HART<small>RAILROAD</small></span></a><span class="bookname">Cut book</span></div>
  <nav aria-label="Main">${[['sheets','Cut sheets',focusSheet],['parts','Parts',focusPart],['foam','Foam','F1'],['map','Layout','layout']].map(([m,l,id])=>`<a href="${route(id)}" ${(isFoam(selected)?m==='foam':mode===m)?'aria-current="page"':''} data-tab="${m}">${icon(m,19)}${l}</a>`).join('')}</nav>
- <div class="tools"><span>5.6I track · Rev 4 cuts</span><button class="files" data-do="files" aria-label="Downloads">${icon('download')}<span>Downloads</span></button></div>`;
+ <div class="tools"><span>5.6I track · Rev 5 cuts</span><button class="files" data-do="files" aria-label="Downloads">${icon('download')}<span>Downloads</span></button></div>`;
 }
 const flag=done=>done?`<span class="flag" aria-label="Cut" title="Cut">${icon('tick',14)}</span>`:'';
 function searchPanel(){
@@ -105,7 +105,7 @@ function refreshList(){
  let str='';
  if(word){
   const filter=s=>s.toLowerCase().includes(word);
-  str=group('Sheets',letter.filter(s=>filter('Sheet '+s+' '+names[s]+' '+mat(s))),sheetRow)+group('Parts & features',all.filter(n=>filter(n+' '+title(n)+' '+notes[n].name+' Sheet '+sheetOf(n)+' '+(parent[n]||'')+' '+({Lift:'ramp',T1:'J K bridge',T2:'grade',S2:'A scenic divider',L3:'C3',L5N:'DN',B2:'tongue',L4:'notch',L2:'arc',Cap:'wharf'}[n]||''))),partRow);
+  str=group('Sheets',letter.filter(s=>filter('Sheet '+s+' '+names[s]+' '+mat(s))),sheetRow)+group('Parts & features',all.filter(n=>filter(n+' '+title(n)+' '+notes[n].name+' Sheet '+sheetOf(n)+' '+(parent[n]||'')+' '+({Lift:'ramp',T1:'J K bridge',T2:'grade',S2:'A scenic divider W2 tab overlap',FW2:'S2 tab pocket overlap',L3:'C3',L5N:'DN',B2:'tongue',L4:'notch',L2:'arc',Cap:'wharf'}[n]||''))),partRow);
   if(!str)str='<p class="none">No matches. Try a part code like L5S or a place like closet.</p>';
  } else if(mode==='parts'){
   for(let [label,ng] of [['¾″ · Base',['N1','N2','W1','W2','W3','B1','B2','B3']],['½″ · Upper deck',['H1','H2','Cap','L1','L2','L3','L4','L5N','L5S','L9','S1','S2','S4']],['Tongues & ramps',['T1','Lift','T2','L7']],['1″ · Foam',foamIds]])str+=group(label,ng,partRow)
@@ -147,6 +147,44 @@ function head(label,titleText,done){
 }
 function oneFile(key,text){if(!sources[key])return '';return `<button class="filelink" data-pdf="${key}">${icon('download',17)}${text}</button>`}
 function chip(n){let [bg,,tx]=color(n);return `<span class="code" style="background:${bg};color:${tx}">${title(n)}</span>`}
+// The plan view uses the actual perimeter of S2. The section shows the layers
+// along the track, with vertical dimensions enlarged for clarity.
+function jointDetail(id){
+ if(!['S2','W2','T1','FW2'].includes(id))return '';
+ const s=parts.S2,tip=s.tab[0][0],heel=s.tab.at(-1);
+ const links=[['S2','Sheet G · S2'],['W2','Sheet B · W2'],['FW2','Board F2 · W2 foam']];
+ return `<section class="card lap">
+  <h2>How S2 fits over W2</h2>
+  <div class="lap-grid">
+   <div><h3>Sheet G · top left</h3>
+    <svg viewBox="-0.65 -2.7 21.6 12.6" role="img" aria-label="The gold tab stays attached to S2. Its curved edge runs into cut A.">
+     ${poly(s.edges,'#c6eadf','#195e55',.09)}${tabArt('S2')}
+     <polyline points="${pts(s.cuts[0].points)}" stroke="${red}" stroke-width=".14" fill="none"/>
+     ${ln(0,0,tip,0,dgray,.055,'.2 .16')+ln(0,0,0,10,dgray,.055,'.2 .16')}
+     ${ln(0,-1.02,tip,-1.02,dgray,.052)+ln(0,-1.32,0,-.25,dgray,.06)+ln(tip,-1.32,tip,-.25,dgray,.06)}
+     ${text(3.84,-1.94,'≈ 7 11/16″',.88,700)+text(12.3,-1.7,'S2',1,700,green)}
+     ${text(3.75,3.02,'Keep tab',.96,700,'#805000')+ln(6.4,3.0,10.8,1.6,'#805000',.075)+dot(10.8,1.6,.145,'#805000','none',0)}
+     ${text(4.8,7,'Into cut A',.92,700,red)+ln(7.6,heel[1],...heel,dgray,.065,'.18 .12')+dot(...heel,.15,red,'none',0)}
+    </svg>
+    <p>Keep about 4½″ of extra wood along the top. Follow the 33½″ sweep into A. Leave the tab attached.</p></div>
+   <div><h3>Side view · along the grade</h3>
+    <svg viewBox="0 0 340 198" role="img" aria-label="The top of the S2 tab sits flush with the foam above the raised W2 plywood. Cork runs across both.">
+     <g transform="rotate(-4 170 95)" stroke-width="1.2" stroke-linejoin="round">
+      <path d="M10 112 H236 V151 H10 Z" fill="#c6eadf" stroke="#195e55"/>
+      <path d="M10 60 H114 V86 H236 V112 H10 Z" fill="#c7e0f7" stroke="#376592"/>
+      <path d="M114 60 H330 V86 H114 Z" fill="#ffd477" stroke="#885715"/>
+      <path d="M10 51 H330 V60 H10 Z" fill="#bf9169" stroke="#7e5c42"/>
+      ${text(48,33,'Cork',14,700)+ln(48,43,48,55,ink,1.1)}
+      ${text(215,73,'½″ S2',15,700,'#60400d')+text(64,88,'1″ foam',15,700,'#204c73')}
+      ${text(119,132,'¾″ W2 tongue',15,700)}
+      ${ln(114,45,236,45,ink,1)+ln(114,40,114,49,ink,1)+ln(236,40,236,49,ink,1)+text(175,31,'≈ 4⅜″ overlap',14,700)}
+     </g>
+    </svg>
+    <p>Trace the tab on the foam over T1. Recess only the thickness of S2. Keep J and K in the plywood and match the slope before gluing.</p></div>
+  </div>
+  <div class="links">${id==='S2'?'':oneFile('detail-S2','S2 tab template · page 3')}${links.filter(([key])=>id!==key).map(([key,label])=>`<a class="textlink" href="${route(key)}">${label}</a>`).join('')}</div>
+ </section>`
+}
 function sheetPage(s){
  if(trackMode)return trackPage(s);
  const rows=inSheet(s).map(n=>{const p=part(n);return `<tr data-part="${n}"><td><a href="${route(n)}">${chip(n)}<span>${notes[n].name}</span></a></td>${n==='B1'?'<td colspan="4">Installed · approximate outline only</td>':`<td>${dimText(n)}${n==='B2'?'<small>58⅞″ before fitting</small>':''}</td><td>${inch(p.x)}</td><td>${inch(p.y)}</td><td>${turn(n)}</td>`}<td>${flag(completed.has(n))}</td></tr>`}).join('');
@@ -154,7 +192,7 @@ function sheetPage(s){
  return head(`<b>Sheet ${s}</b><i></i>${mat(s)}<i></i>96″ × 48″`,names[s],finished(s))+
  `<div class="card sheetcard">${view(s)}<div class="note">${icon(['B','C','D','E'].includes(s)?'pin':'info',21)}<span>${actions[s]}</span></div></div>
  <div class="partgroup"><div class="rowtitle"><h2>Parts on sheet ${s}</h2><span>Right and down from the sheet’s top left</span></div><div class="card tablebox"><table class="stocktable"><thead><tr><th>Part</th><th>Width × depth</th><th>Right</th><th>Down</th><th>Install</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>
- <div class="links">${oneFile('sheet-'+s,'Sheet '+s+' PDF')}${oneFile('pattern-'+s,'Full-size pattern')}${perks}</div>`;
+ <div class="links">${oneFile('sheet-'+s,'Sheet '+s+' PDF')}${oneFile('pattern-'+s,'Full-size pattern')}${s==='G'?oneFile('detail-S2','S2 tab template · page 3'):''}${perks}</div>`;
 }
 function partPage(id){
  if(trackMode)return trackPage(id);
@@ -165,8 +203,8 @@ function partPage(id){
  return head(`<a href="${route(s)}">Sheet ${s}</a><i></i>${mat(s)}<i></i>${parent[id]?'On '+title(n):isB1?'Reference':dimText(n)}`,`<span class="partid">${title(id)}</span> ${j.name}`,isB1||parent[id]?null:completed.has(n))+
  `<div class="partbody"><div class="card figure">${view(id)}<div class="note">${icon('info',19)}<span>${desc}${isB1?'':'. Start '+title(n)+' '+inch(p.x)+' right and '+inch(p.y)+' down on Sheet '+s+'.'}</span></div></div>
  <div class="card keymarks"><h2>${isB1?'As built':'Key measurements'}</h2><p>${isB1?'Approximate dimensions only.':'From the top left of '+title(n)+', unless noted.'}</p><dl>${j.marks.map(k=>`<div><dt>${k[0]}</dt><dd>${k[1]}</dd></div>`).join('')}</dl>${jumps}</div></div>
- <div class="links">${isB1?'':oneFile('part-'+n,'Full-size '+title(n)+' pattern')}${sources['detail-'+n]?oneFile('detail-'+n,n+' dimension sheet'):''}<a class="textlink" href="${route(s)}">${icon('sheets',17)} View sheet ${s}</a></div>
- <section class="instructions"><h2>${isB1?'Fit to B1':'Marking notes'}</h2><ol>${j.steps.map(x=>'<li>'+x+'</li>').join('')}</ol></section>${!isB1?offsetPanel(n):''}`;
+ <div class="links">${isB1?'':oneFile('part-'+n,'Full-size '+title(n)+' pattern')}${sources['detail-'+n]?oneFile('detail-'+n,n+' dimension sheet'+(n==='S2'?' · tab template on page 3':'')):''}<a class="textlink" href="${route(s)}">${icon('sheets',17)} View sheet ${s}</a></div>
+ ${jointDetail(id)}<section class="instructions"><h2>${isB1?'Fit to B1':'Marking notes'}</h2><ol>${j.steps.map(x=>'<li>'+x+'</li>').join('')}</ol></section>${!isB1?offsetPanel(n):''}`;
 }
 function render(){
  curveIndex=0;drag=null;moved=false;
@@ -179,7 +217,7 @@ function render(){
  renderHeader();searchPanel();document.title='HART · '+(trackMode?'Track · ':'')+(mode==='foam'?'Foam layout':mode==='map'?'Layout':mode==='sheets'?'Sheet '+selected+' · '+names[selected]:title(selected)+' · '+notes[selected].name);
  const chooser=btn('browse',mode==='parts'?'Browse parts':'Browse sheets','menu','choose');
  $('#main').innerHTML=chooser+(mode==='foam'?foamLayout():mode==='map'?layout():mode==='sheets'?sheetPage(selected):partPage(selected))+
- '<footer><span>HART Railroad &nbsp; / &nbsp; Neville Island &nbsp; · &nbsp; 5.6I track · Rev 4 cuts</span><span>Inches · Drawings reduced</span></footer>';
+ '<footer><span>HART Railroad &nbsp; / &nbsp; Neville Island &nbsp; · &nbsp; 5.6I track · Rev 5 cuts</span><span>Inches · Drawings reduced</span></footer>';
  $('#main').focus({preventScroll:true});window.scrollTo(0,0);
  if($('.current')){let m=$('.current'),l=$('#library');if(m.offsetTop+m.offsetHeight>l.offsetHeight)l.scrollTop=m.offsetTop-l.offsetHeight/2;}
  if($('#station'))(trackMode?setupTracks:setupOffsets)(real(selected));
@@ -226,6 +264,7 @@ function shape(n,onSheet,unit=1){
  let art=poly(p.edges,bg,outline,.205*unit,n==='B1'?'stroke-dasharray=".6 .5"':'');
  if(n==='B2')art+=ln(58.375,34,58.375,47,'#714211',.15*unit,'.5 .4');
  if(n==='L5S')art+=poly(data.t2,'#fae2ac','#986226',.11*unit,trackMode?'class="tongue-lines"':'');
+ art+=tabArt(n);
  if(onSheet&&trackMode){
   const code=n==='L5S'?'L5S':title(n);
   const [tx,ty]=trackLabels[n]||[x,y];
@@ -338,6 +377,10 @@ function saws(n,board,U=1){
  }
  if(n==='H2')t+=text(60.7,26,'L7',1.85*U,700,green)
  if(n==='W2')t+=text(44.7,16.7,'T1',1.74*U,700,green);
+ if(n==='S2')t+=ln(5.9,5.2,10.85,1.6,'#784700',.12*U)+dot(10.85,1.6,.24*U,'#784700','none',0)+
+  text(4.65,6.6,'Keep tab',1.68*U,700,'#784700','middle','class="contrast"');
+ if(n==='FW2')t+=ln(48.8,25.1,54,28,'#784700',.12*U)+
+  text(54.4,28.25,'S2 recess',1.76*U,700,'#784700','start','class="contrast"');
  if(n==='S2')t+=text(26,45.43,'52.4″ × 1½″ divider recess',1.76*U,700,ink,'middle','class="contrast"');
  return '<g pointer-events="none">'+t+'</g>'
 }
@@ -518,6 +561,28 @@ function foamLocal(p,x,y){
  const u=x-p.installed[0],v=y-p.installed[1];
  return p.turn.startsWith('Turn right')?[v,p.h-u]:[u,v]
 }
+// One footprint in three cutting orientations. This is a surface recess on
+// the foam, so it must never become a through cut or a ruler crossing.
+const tab=parts.S2.tab;
+const footprint=[...tab,[tab.at(-1)[0],tab[0][1]]];
+const onDeck=footprint.map(pt=>installed('S2',pt));
+const base=parts.W2, topper=parts.FW2;
+const tabShapes={
+ S2:footprint,
+ W2:onDeck.map(([x,y])=>[base.x+base.w-(y-base.installed[1]),base.y+x-base.installed[0]]),
+ FW2:onDeck.map(pt=>{
+  const [x,y]=foamLocal(topper,...pt);
+  return [topper.x+x,topper.y+y]
+ })
+};
+function tabArt(id,transform=(_,pt)=>pt){
+ if(!tabShapes[id])return '';
+ const q=tabShapes[id].map(pt=>transform(id,pt));
+ // No line across the base of the tab. It stays on S2.
+ return '<g class="lap-mark'+(trackMode?' tongue-lines':'')+'" pointer-events="none">'+
+  poly(q,'#ffc650','none',0)+
+  (id==='FW2'?poly(q,'none','#8a5600',.15,'stroke-dasharray=".38 .22"'):'')+'</g>'
+}
 const toes={...tracks.toes};
 for(const wood of ['N1','N2','W1','W2','W3']){
  for(const t of toes[wood]||[]){
@@ -592,7 +657,7 @@ function foamLayout(){
  const coords={FN1:[53,17],FN2:[121,5.4],FW1:[5.5,66],FW2:[17,155],FW3:[16,194],FF:[36,32]};
  const shapes=foamIds.map(n=>{
   const [x,y]=coords[n],points=parts[n].edges.map(pt=>installed(n,pt));
-  return linkShape(n,poly(points,color(n)[0],color(n)[1],.45)+(n==='FF'?ln(26,25,33,30):'')+
+  return linkShape(n,poly(points,color(n)[0],color(n)[1],.45)+tabArt(n,installed)+(n==='FF'?ln(26,25,33,30):'')+
    text(x,y,title(n),5.3,700,color(n)[2],'middle','class="contrast"'));
  }).join('');
  const boardLinks=foamBoards.map((s,i)=>`<h2><a href="${route(s)}">Board ${i+1}</a></h2>${inSheet(s).map(partRow).join('')}`).join('');
@@ -601,7 +666,7 @@ function foamLayout(){
     <svg viewBox="-3 -4 162 228" aria-label="North and west foam pieces">${shapes}${trackMode?trackArt(foamIds,1.55,installed):''}</svg>
     <div class="legend">${trackMode?trackLegend(foamIds):''}</div></div>
     <div class="card foam-index">${boardLinks}</div></div>
-    <p class="note">Select a piece for measurements in cutting position. Leave ⅛″ along the walls. Stop W3 at the peninsula edge, leaving the closet strip bare.</p>`
+    <p class="note">Gold marks the shallow S2 pocket on W2. Select a piece for measurements in cutting position. Leave ⅛″ along the walls. Stop W3 at the peninsula edge, leaving the closet strip bare.</p>`
 }
 
 const stock=id=>letter.includes(id)?{x:0,y:0,w:96,h:48}:part(id);
@@ -623,6 +688,7 @@ function trackPage(id){
   parent[id]?`${title(id)} is shown on the whole ${title(n)} blank.`:'',
   set.includes('B2')?'Mark B2 on the back before flipping it left to right.':'',
   set.includes('B1')?'B1 is an approximate outline only.':'',
+  set.includes('S2')?'The gold tab carries about 4⅜″ of track over W2.':set.includes('FW2')?'Gold marks the shallow pocket for S2.':set.includes('W2')?'Gold shows the S2 tab above the W2 tongue.':'',
   lines.some(p=>p.grade)?'Orange shows where T1 rises above the flat foam. Check the lift before trimming.':'',
   lines.some(p=>p.type==='covered')?'Dashed lines show hidden track for reference.':'',
   !board&&parts[n].turn.startsWith('Turn')?parts[n].turn+' after marking.':''
@@ -905,7 +971,7 @@ function snapTrack(e){
 
 function csvFile(){
  const {n,headers,rows,row}=report;let values=[headers,...rows.map(r=>row(r[0],true))].map(a=>a.map(s=>'"'+s.replace(/—/g,'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
- saveAs(new Blob([values],{type:'text/csv'}),(trackMode?'HART-56I-track-':'HART-56E-')+n+'-offsets-inches.csv')
+ saveAs(new Blob([values],{type:'text/csv'}),(trackMode?'HART-56I-track-':'HART-56I-')+n+'-offsets-inches.csv')
 }
 function cutReadout(e){
  const board=mode==='sheets',s=$('#drawing'),q=new DOMPoint(e.clientX,e.clientY).matrixTransform(s.getScreenCTM().inverse());
@@ -923,7 +989,7 @@ function layoutMap(base){
   const p=parts[n],map=point=>installed(n,point);
   let outline=p.edges.map(map);
   if(n==='B2')outline=outline.map(([x,y])=>[Math.max(154,x),y]);
-  let body=poly(outline,color(n)[0],color(n)[1],.72);
+  let body=poly(outline,color(n)[0],color(n)[1],.72)+tabArt(n,installed);
   if(n==='L5S')labs+=linkShape('T2',poly(data.t2.map(map),'#ffe0a2','#9a582d',.6,trackMode?'class="tongue-lines"':''));
   if(n==='B2')labs+=linkShape('Lift',poly(p.cuts[0].points.map(map),'#fcdd9b',trackMode?'none':red,.46,trackMode?'class="tongue-lines"':''));
   const [x,y]=xy[n],sm=['L1','L9','S1','Cap'].includes(n);
@@ -963,7 +1029,7 @@ async function getPDF(name) {
   if (!pdfs[name]) await loadPack(sources[name]);
   if (!pdfs[name]) throw new Error('Pattern not found');
   const bytes = Uint8Array.from(atob(pdfs[name]), ch => ch.charCodeAt(0));
-  saveAs(new Blob([bytes], {type:'application/pdf'}), 'HART-56E-' + name + '.pdf');
+  saveAs(new Blob([bytes], {type:'application/pdf'}), 'HART-56I-' + name + '.pdf');
 }
 
 // Export a fresh page, not a snapshot of the current form, route or progress.
@@ -1026,7 +1092,7 @@ function downloads(){
  if(mode==='sheets'&&!isFoam(selected))items.unshift(['sheet-'+selected,'Sheet '+selected,'Letter · dimensions and cutting notes'],['pattern-'+selected,'Sheet '+selected+' at full size','Pattern at 1:1']);
  if(mode==='parts'&&!isFoam(selected)&&selected!=='B1'){
   const n=real(selected);items.unshift(['part-'+n,title(n)+' at full size','Individual blank · 1:1 pattern']);
-  if(sources['detail-'+n])items.unshift(['detail-'+n,n+' dimension sheet','Detailed marking guide · letter']);
+  if(sources['detail-'+n])items.unshift(['detail-'+n,n+' dimension sheet',n==='S2'?'Tab template on page 3 · print at 100%':'Detailed marking guide · letter']);
  }
  $('#files').innerHTML=`<div class="rowtitle"><h2 id="fileTitle">Downloads</h2>${icbtn('dismiss','Close','x')}</div>
  <p>The pivot guide covers plywood and foam. Use Print for the current view. Check both scale bars on full-size patterns at 100%.</p>

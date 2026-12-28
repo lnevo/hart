@@ -1,6 +1,27 @@
 // Sheet coordinates are inches right and down from the upper left, before installation.
 // B2 includes its fitting allowance. T2 follows the shared cut on the L5S blank.
 // Each stop count tells the drawing whether neither, the last or both ends stay attached.
+// The edge of the S2 tab follows W2 cut K, turned into Sheet G coordinates.
+// Its last point is the start of cut A. The tab stays on the grade strip.
+const s2Tab = [
+  [7.68514,0],[7.769583,0.173644],[7.77526,0.185223],[7.865164,0.367105],[7.870915,0.378645],
+  [7.96197,0.559905],[7.967794,0.571407],[8.059998,0.75204],[8.065895,0.763502],[8.159243,0.943504],
+  [8.165214,0.954926],[8.259703,1.134291],[8.265746,1.145673],[8.361374,1.324396],[8.367489,1.335737],
+  [8.464251,1.513813],[8.470439,1.525113],[8.568332,1.702536],[8.574592,1.713796],[8.673613,1.890561],
+  [8.679945,1.901779],[8.78009,2.077882],[8.786493,2.089058],[8.88776,2.264493],[8.894234,2.275627],
+  [8.996618,2.450389],[9.003164,2.46148],[9.106662,2.635564],[9.113278,2.646612],[9.217887,2.820013],
+  [9.224574,2.831017],[9.330291,3.00373],[9.337048,3.014691],[9.443869,3.18671],[9.450696,3.197626],
+  [9.558617,3.368947],[9.565515,3.379819],[9.674533,3.550435],[9.681501,3.561263],[9.791613,3.731171],
+  [9.79865,3.741953],[9.909852,3.911146],[9.916958,3.921883],[10.029248,4.090358],[10.036423,4.101048],
+  [10.149796,4.268799],[10.15704,4.279443],[10.271493,4.446464],[10.278806,4.457062],[10.394336,4.623348],
+  [10.401717,4.633899],[10.518321,4.799445],[10.52577,4.809949],[10.643444,4.974751],[10.65096,4.985207],
+  [10.769701,5.149258],[10.777285,5.159666],[10.897089,5.322963],[10.904741,5.333322],[11.025605,5.495859],
+  [11.033323,5.506169],[11.155244,5.667941],[11.163029,5.678202],[11.286003,5.839203],[11.293855,5.849415],
+  [11.417878,6.00964],[11.425797,6.019802],[11.550866,6.179246],[11.558851,6.189358],[11.684964,6.348017],
+  [11.693014,6.358078],[11.820166,6.515945],[11.828283,6.525956],[11.956471,6.683027],[11.964653,6.692987],
+  [12.093874,6.849256],[12.10212,6.859164],[12.2,6.975991]
+];
+
 const cutBook = {
   files: {},
   sources: {
@@ -167,7 +188,8 @@ const cutBook = {
       "steps": [
         "Check the sheet width. W2, W3 and a ⅛″ saw cut use the full 48″.",
         "Follow J and K to their stop dots. Leave the tongue attached and keep the bridge route level.",
-        "Turn W2 left 90° so its right end meets W1."
+        "Turn W2 left 90° so its right end meets W1.",
+        "The gold area shows where S2 overlaps. Recess the foam on top of T1. Leave the plywood under the tab intact."
       ]
     },
     "W3": {
@@ -314,14 +336,14 @@ const cutBook = {
           "7¼″ past the exit of 07"
         ],
         [
-          "W2 to S2 joint",
+          "At the W2 edge under S2",
           "+0.973″ at 47.92″ past 07"
         ]
       ],
       "steps": [
         "Use the top left of W2 for the cut marks. Trace both curves from the pattern and stop at the dots. Leave the wood between the dots intact.",
         "Measure the run along the track from the exit of 07 toward 10. Keep the bridge route flat.",
-        "Raise the free end to meet S2. Match the top surfaces and the slope."
+        "Lift T1 with its foam. Seat the S2 tab in the foam and match the slope across the joint. Keep the cork continuous."
       ]
     },
     "Lift": {
@@ -481,6 +503,14 @@ const cutBook = {
       "name": "South peninsula nose",
       "marks": [
         [
+          "Keep the top left tab",
+          "About 4½″ over W2 at the top edge"
+        ],
+        [
+          "Tab tip on top edge",
+          "7 11/16″ from left (approx.)"
+        ],
+        [
           "Divider recess at lower left",
           "52.4″ long × 1½″ deep"
         ],
@@ -489,7 +519,7 @@ const cutBook = {
           "43.076″ down"
         ],
         [
-          "Cut A starts at W2",
+          "Where the tab meets cut A",
           "12.2″ right, 6.976″ down"
         ],
         [
@@ -497,14 +527,15 @@ const cutBook = {
           "90.535″ right, 44.576″ down"
         ],
         [
-          "Grade from W2 to S4",
+          "Grade from W2 edge to S4",
           "+0.973″ to +3.348″"
         ]
       ],
       "steps": [
-        "Keep the scenic divider support in its recess, clear of the moving strip.",
-        "Support both sides. Follow A from the W2 edge all the way through to S4.",
-        "Keep both pieces. Join the loose strip to the W2 and S4 tongues and match their slopes."
+        "Start at the tab tip on the top edge. Follow the 33½″ curve into A. Leave the gold tab on the grade strip.",
+        "Cut A through to S4. Keep both pieces and leave the scenic divider recess clear.",
+        "Trace the tab on the 1″ foam over W2. Recess the top by the actual thickness of S2. Leave foam under the tab.",
+        "Dry-fit the strip between T1 and S4. Match the slope through both joints before laying cork."
       ]
     },
     "H2": {
@@ -1653,6 +1684,7 @@ const cutBook = {
     },
     S2: {
       sheet: "G",
+      tab: s2Tab,
       x: 0.0,
       y: 0.0,
       w: 95.986098,
@@ -1691,7 +1723,8 @@ const cutBook = {
         [14.222487,2.065854],[14.171923,1.967662],[14.121963,1.869161],[14.072608,1.770356],[14.02386,1.67125],[13.975721,1.571846],
         [13.928193,1.472149],[13.881277,1.372162],[13.834976,1.271889],[13.789291,1.171334],[13.744224,1.070501],[13.699777,0.969393],
         [13.655951,0.868014],[13.612747,0.766368],[13.570168,0.664459],[13.528216,0.562291],[13.486891,0.459867],[13.446195,0.357191],
-        [13.40613,0.254268],[13.366697,0.151101],[13.327898,0.047693],[13.310336,0.0],[12.2,0.0],[12.2,11.756157],
+        [13.40613,0.254268],[13.366697,0.151101],[13.327898,0.047693],[13.310336,0.0],
+        ...s2Tab,[12.2,11.756157],
         [11.98,11.756157],[11.98,11.776157],[0.0,11.776157],[0.0,43.076157],[52.4,43.076157],[52.4,44.576157],
         [95.986098,44.576157],[95.938741,43.043247],[95.749484,41.021764],[95.424703,38.972246],[94.958002,36.90654],[94.344385,34.837666],
         [93.580505,32.779646],[92.664885,30.747255],[91.598094,28.755741],[90.382865,26.820489],[89.024149,24.95667],[87.529085,23.178868],
@@ -3184,11 +3217,11 @@ cutBook.pivots = {
     {"name":"Wall corner","pin":[10.0,34.0],"radius":10,"start":[10.0,24.0],"end":[0.0,34.0],"note":"Mark once on foam board 1. Save the corner for F."}
   ],
   S2: [
-    {"name":"Left shoulder","pin":[30.2,-6.223843],"radius":18,"start":[13.310336,0.0],"end":[29.353301,11.756157],"note":"Clamp a scrap flush above the top edge. Keep the W2 notch."},
+    {"name":"Left shoulder","pin":[30.2,-6.223843],"radius":18,"start":[13.310336,0.0],"end":[29.353301,11.756157],"note":"Clamp a scrap flush above the top edge. Keep the short tab beside the shoulder."},
     {"name":"Nose · first half","pin":[61.645,46.832],"radius":35.076,"start":[61.54,11.756157],"end":[85.9069,21.500715],"kind":"guide","note":"Start at the straight edge. Change pins where the two sweeps meet."},
     {"name":"Nose · second half","pin":[63.375,45.082],"radius":32.609,"start":[85.9069,21.500715],"end":[95.986098,44.576157],"kind":"guide","note":"Finish at the S4 seam. Blend the pencil lines at the middle mark."},
     {"name":"Nose · string method","pin":[52.562322,45.026157],"radius":68.92,"start":[61.54,11.756157],"end":[95.986098,44.576157],"kind":"string","note":"Tie one end to each pin. Set the taut length around the pencil at the first mark. Sweep to the seam mark. Use this instead of the two nose arcs.","second":[70.517678,45.026157]},
-    {"name":"Cut A · W2 end","pin":[37.85,-14.574],"radius":33.5,"start":[12.2,6.975991],"end":[37.854537,18.926152],"kind":"guide","note":"Continue K from W2. Use offsets through the changing middle section of A."},
+    {"name":"Tab into cut A","pin":[37.85,-14.574],"radius":33.5,"start":s2Tab[0],"end":[37.854537,18.926152],"kind":"guide","note":"Start at the top edge of the tab. Follow the curve into A at 12.2″ right, 6.976″ down. Do not cut across the tab."},
     {"name":"Cut A · middle 1","pin":[37.32,-54.757],"radius":73.685,"start":[37.854537,18.926152],"end":[50.290344,17.777525],"kind":"guide","note":"Long reach. For a shorter setup, use the offsets and bend a thin strip through the marks."},
     {"name":"Cut A · middle 2","pin":[63.217,88.526],"radius":71.92,"start":[50.290344,17.777525],"end":[62.532445,16.609498],"kind":"guide","note":"Long reach. For a shorter setup, use the offsets and bend a thin strip through the marks."},
     {"name":"Cut A · S4 end","pin":[62.534,44.61],"radius":28,"start":[62.532445,16.609498],"end":[90.53453,44.576157],"kind":"guide","note":"End at the S4 joint. The pin is just beyond the blank. Mark before trimming."}
