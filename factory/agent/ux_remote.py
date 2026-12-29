@@ -5,6 +5,7 @@ import argparse
 import base64
 import gzip
 import json
+import os
 import re
 import subprocess
 import sys
@@ -17,13 +18,14 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent", "www/scripts")
+hartlib.root.use("factory/agent")
 import capacity  # noqa: E402
-import ux_measure  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 SCRIPT = "factory/agent/ux_remote.py"
-MEASURE = Path(ux_measure.__file__).resolve().relative_to(ROOT).as_posix()
+MEASURE = "www/scripts/ux_measure.py"
+# why: the folder ux_measure.py keeps its results in (CACHE in www/scripts/ux_page.py)
+CACHE = Path(os.environ.get("HART_UX_CACHE") or Path.home() / ".cache" / "hart" / "ux-measure")
 MARK = "ux_remote: result "
 # why: ux_measure ends "not cached: ..." when it declines to cache a run; exit 0 there is not a lost result
 NOT_CACHED = "ux_remote: not cached"
@@ -144,7 +146,7 @@ def route(
     probes: capacity.HeavyProbes = capacity.HeavyProbes(),
     run: Callable[[list[str]], int] | None = None,
     on_mac: Callable[[Sequence[str]], int] = run_measure,
-    cache: Path = ux_measure.CACHE,
+    cache: Path = CACHE,
 ) -> int:
     # why: a run on the Mac takes no heavy slot, as before this wrapper; only the choice of box is new
     if local or has_base(args):

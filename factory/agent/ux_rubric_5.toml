@@ -24,7 +24,7 @@ with text of its own, which names the link (WCAG H67)."""
 
 [facts]
 why = """The same ux-measure run reads every page the register names (factory/data/site_facts.csv, `pages`) from the
-measured base with one GET each (ux_page_cache.served, the measurer's visitor agent), as served, with no script run.
+measured base with one GET each (factory/agent/ux_facts.py served, the measurer's visitor agent), as served, with no script run.
 A page's text is its visible text: head, script, style, template and noscript left out, entities decoded, every
 typographic dash folded to "-", curly quotes to straight ones, soft hyphens and zero-width characters dropped and
 whitespace collapsed; the register's `text` is folded the same way. A page's citations are the links and text of
