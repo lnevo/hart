@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 import shutil
 import subprocess
@@ -25,7 +24,8 @@ PROGRAMS = (
     "ops/hart-ops/.venv/bin/python",
     "./factory/check.sh",
 )
-STUB = "import json, os, sys\nwith open(os.environ['STUB_LOG'], 'a') as f:\n    f.write(json.dumps(sys.argv[1:]) + '\\n')\n"
+# why: sh starts in a tenth of Python's time, about 70 times here; NUL ends each word, the one byte no argument holds
+STUB = '#!/bin/sh\nprintf \'%s\\0\' "$#" "$@" >> "$STUB_LOG"\n'
 
 ONE, WORDS = "one", "words"
 CASES = [
@@ -84,13 +84,17 @@ class Recipes(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.tmp = Path(tmp.name)
         self.stub = self.tmp / "stub"
-        self.stub.write_text(f"#!{sys.executable}\n{STUB}", encoding="utf-8")
+        self.stub.write_text(STUB, encoding="utf-8")
         self.stub.chmod(0o755)
         self.log = self.tmp / "argv.log"
         # why: a run under make test inherits its TESTS through MAKEFLAGS; the child make gets only what each case sets
         self.env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(self.tmp), "STUB_LOG": str(self.log)}
         marks = " ".join(f"{c}touch {self.tmp}/m{i}" for i, c in enumerate(";|&", 1))
         self.evil = f'a\'b "c" {marks} `touch {self.tmp}/m4` $(touch {self.tmp}/m5) $(shell touch {self.tmp}/m6) #h'
+
+    def calls(self) -> list[list[str]]:
+        words = iter(self.log.read_text(encoding="utf-8").split("\0")[:-1])
+        return [[next(words) for _ in range(int(count))] for count in words]
 
     def make_n(self, target: str, values: dict[str, str]) -> str:
         done = subprocess.run(
@@ -114,9 +118,7 @@ class Recipes(unittest.TestCase):
         here.mkdir(exist_ok=True)
         subprocess.run(["/bin/sh", "-c", script], cwd=here, env=self.env, capture_output=True, timeout=60)
         self.assertEqual(sorted(p.name for p in here.iterdir()), [])
-        if not self.log.exists():
-            return []
-        return [json.loads(line) for line in self.log.read_text(encoding="utf-8").splitlines()]
+        return self.calls() if self.log.exists() else []
 
     def assert_nothing_ran(self) -> None:
         self.assertEqual(sorted(p.name for p in self.tmp.glob("m*")), [])
@@ -168,7 +170,7 @@ class RealRun(Recipes):
             timeout=60,
         )
         self.assertEqual(done.returncode, 0, done.stderr)
-        return [json.loads(line) for line in self.log.read_text(encoding="utf-8").splitlines()]
+        return self.calls()
 
     def test_a_list_of_paths_stays_a_list(self) -> None:
         self.assertEqual(self.run_make("TESTS=a  b/c.py"), [["factory/agent/run_tests.py", "a", "b/c.py"]])
@@ -202,8 +204,8 @@ class RealRun(Recipes):
         check = ["factory/repo/repo_python.py", "check"]
         landing = ["-I", "factory/land/ship.py", "land", "--pr", "3"]
         self.assertEqual(self.run_make("PR=3", target="land"), [check, landing])
-        refuse = "if 'check' in sys.argv:\n    sys.exit('repo python is old')\n"
-        self.stub.write_text(f"#!{sys.executable}\n{STUB}{refuse}", encoding="utf-8")
+        refuse = "case \" $* \" in *' check '*) echo 'repo python is old' >&2; exit 1 ;; esac\n"
+        self.stub.write_text(STUB + refuse, encoding="utf-8")
         self.log.unlink()
         done = subprocess.run(
             ["make", "--no-print-directory", "land", f"PY={self.stub}", "PR=3"],
@@ -215,7 +217,7 @@ class RealRun(Recipes):
         )
         self.assertEqual((done.returncode, done.stdout), (2, ""))
         self.assertTrue(done.stderr.startswith("repo python is old\n"), done.stderr)
-        self.assertEqual([json.loads(line) for line in self.log.read_text(encoding="utf-8").splitlines()], [check])
+        self.assertEqual(self.calls(), [check])
 
     def test_no_tests_says_how_to_call_it(self) -> None:
         done = subprocess.run(
