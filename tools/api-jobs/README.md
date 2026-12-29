@@ -11,6 +11,18 @@ Options: `--model M`, `--max-turns N` (default 80), `--budget USD` (default 5), 
 
 Before any job folder is made, the launcher checks the cap with `factory/agent/api_pace.py`. Today's real API spend comes from the launch log's end lines for the local calendar day. A launch is refused when that spend plus `--budget` would pass `--total-cap`, or pass today's budget, or take the balance under the $15 reserve before Wednesday 2027-01-20 12:00. Today's budget is $25 (`DAILY_CEILING` in `factory/agent/budget_forecast.py`), or the balance left less the reserve until Wednesday 2027-01-20 12:00 when that is smaller, and $0 from Wednesday 2027-01-20 19:00; the spend may come early in the month. The balance left is the reading in `~/.config/hart/api-balance.toml` less what the launcher spent since; a job with no known spend counts at its full cap. It is also refused when there is no reading, when the reading is not valid or is dated ahead of now, when the balance left is at or under the reserve, and when the launch log cannot be read. A reading over 7 days old blocks nothing: the lines say so and name `make api-pace BALANCE=<dollars>`, and the owner gets one reminder per old reading. Each refusal is one line on stderr and one `pace` line in the launch log. `--dry-run` shows the verdict in the plan and refuses nothing.
 
+## Codex and Grok: `crew-job`
+
+Use `crew-job` for a one-shot question or review of more than about a minute that suits the Codex or Grok (Cursor) subscription. It runs in the foreground, so start it as a background command and the calling window is told when it exits.
+
+```sh
+tools/api-jobs/crew-job --name review-x --crew codex --brief /path/to/brief.txt
+```
+
+`--crew` is `codex` or `grok`; `--model` replaces the default model. The job runs read-only in `~/Documents/Railroad org/jobs/<name>/`, which holds `brief.txt`, `result.md` and `run.log`; copy any files the brief needs into that folder first. A name that already ran is refused. The last lines printed are the result's path, `done` or `FAILED` with the reason, and the exit status (0 only for a result that is not empty). The start goes in the launch log under `codex` or `grok`.
+
+The brief is sent to an outside service: no secrets, private hosts or addresses. Read-only stops writes, not reads, so the brief's first line says what the crew may read ([`brief-reference.md`](../../.claude/skills/coordinate/brief-reference.md), "Outside crew").
+
 ## Moved from private/
 
 This launcher was `private/api-jobs/claude-api-job` (gitignored). It now lives here with the same name and options: change `$H/private/api-jobs/claude-api-job` to `$H/tools/api-jobs/claude-api-job` in any script that calls it. Nothing in this folder holds a key.

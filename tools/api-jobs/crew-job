@@ -1,0 +1,3 @@
+#!/bin/sh
+# One Codex or Grok one-shot job, run in the foreground; tools/api-jobs/README.md.
+exec python3 "$(dirname "$0")/crew_job.py" "$@"
