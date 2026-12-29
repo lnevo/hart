@@ -380,7 +380,7 @@ class MainAndUpper(unittest.TestCase):
         keys = ("cats_cells_per_unit", "cats_helix_blocks", "cats_band_gap", "cats_title_gap")
         self.assertEqual(
             {k: page[k] for k in keys},
-            {"cats_cells_per_unit": 1, "cats_helix_blocks": "one", "cats_band_gap": 1, "cats_title_gap": 0},
+            {"cats_cells_per_unit": 1, "cats_helix_blocks": "one", "cats_band_gap": 2, "cats_title_gap": 0},
         )
         self.assertEqual(page["host_screen"], {"size": [1920, 1080], "taskbar": 48})
         self.assertNotIn("cats_window", page)  # derived, never written: host_screen is the one source

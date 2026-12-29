@@ -337,15 +337,33 @@ class PreferencesGenerated(unittest.TestCase):
     def test_the_desk_runs_are_in_the_desks_folder_only(self) -> None:
         path = self.data / "preferences.json"
         whole = json.loads(path.read_text(encoding="utf-8"))
-        whole["staging"].update(min_cells=[["1", "3", 4]], desk_min_cells=[["5", "7", 2]])
+        whole["staging"].update(
+            min_cells=[["1", "3", 4], ["1", "5", 9], ["1", "bumper", 6, {"leg": "B"}]],
+            desk_min_cells=[["5", "7", 2], ["1", "5", 7]],
+            column_offset={"1": 2, "3": 1},
+            desk_column_offset={"1": None, "5": -1},
+            desk_row_offset={"7": 1},
+            desk_band_shift={"Staging": 3},
+            station_side={"Brick": "top", "Plane": "top"},
+            desk_station_side={"Brick": "bottom"},
+            desk_helix_run=1,
+        )
         path.write_text(json.dumps(whole), encoding="utf-8")
         with tempfile.TemporaryDirectory() as cache, unittest.mock.patch.dict("os.environ", {"HART_CACHE_DIR": cache}):
             folders = L.view(self.data), L.view(self.data, desk=True)
             self.assertNotEqual(*folders)
             sheet, desk = (json.loads((f / "preferences.json").read_text())["staging"] for f in folders)
-        self.assertEqual(sheet["min_cells"], [["1", "3", 4]])
-        self.assertEqual(desk["min_cells"], [["1", "3", 4], ["5", "7", 2]])
-        self.assertFalse({"desk_min_cells"} & (sheet.keys() | desk.keys()))
+        self.assertEqual([h[:3] for h in sheet["min_cells"]], [["1", "3", 4], ["1", "5", 9], ["1", "bumper", 6]])
+        # a desk entry stands in place of the sheet's for the same run, and no other
+        self.assertEqual(
+            [h[:3] for h in desk["min_cells"]], [["1", "3", 4], ["1", "bumper", 6], ["5", "7", 2], ["1", "5", 7]]
+        )
+        self.assertEqual(sheet["station_side"], {"Brick": "top", "Plane": "top"})
+        self.assertEqual(desk["station_side"], {"Brick": "bottom", "Plane": "top"})
+        self.assertEqual(sheet["column_offset"], {"1": 2, "3": 1})
+        self.assertEqual(desk["column_offset"], {"3": 1, "5": -1})
+        self.assertEqual((sheet.get("row_offset"), desk["row_offset"]), (None, {"7": 1}))
+        self.assertFalse(set(L.DESK_KEYS) & (sheet.keys() | desk.keys()))
 
     def test_an_older_view_with_a_linked_preferences_file_gets_the_merged_one(self) -> None:
         with tempfile.TemporaryDirectory() as cache, unittest.mock.patch.dict("os.environ", {"HART_CACHE_DIR": cache}):

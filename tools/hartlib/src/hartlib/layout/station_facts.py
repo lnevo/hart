@@ -14,7 +14,7 @@ from .levels import NAMES, STAGING, Level, parse_level
 from .switch_rows import HALF_OS_ID, OS_BLOCK, SwitchRow, read_switch_rows
 
 STATION_COLUMNS = ("level", "station", "switches", "tracks", "desk_code")
-STATION_OPTIONAL = ("desk_plate", "notes")  # an absent desk_plate column puts no plate on the desks
+STATION_OPTIONAL = ("notes",)
 DESK_CODE = re.compile(r"[A-Z]+")
 
 
@@ -23,8 +23,7 @@ class Station:
     """A station of stations.csv (every level; one row each). `tracks` is the cell as written: blank counts the
     tracks from the switches, `none` none, else the block IDs of its tracks, `;` between them (block:3B-end;
     block:3C-end), whose names station_tracks gives from the name store; `desk_code` names its
-    desk area; `desk_plate` (yes) puts a control point plate with its name on the CATS desks
-    (cats_panel_dress.station_plates)."""
+    desk area."""
 
     line: int
     level: Level
@@ -33,7 +32,6 @@ class Station:
     tracks: str
     desk_code: str
     notes: str = ""
-    desk_plate: bool = False
 
     @property
     def track_ids(self) -> tuple[str, ...] | None:
@@ -126,7 +124,7 @@ def _check_tracks(cell: str, at: str) -> None:
 def read_stations(path: Path) -> list[Station]:
     """The stations in file order. Stops, naming the file, line and station, on a level that is not 1, 2 or 3, a name
     that is empty or given twice, no switches, a switch that is not a number or is listed twice, and a desk code that
-    is missing, not capital letters, or more than one, and a desk_plate that is not yes or empty."""
+    is missing, not capital letters, or more than one."""
     out: list[Station] = []
     names: dict[str, int] = {}  # station -> its line
     for line, r in read_rows(path, STATION_COLUMNS, optional=STATION_OPTIONAL):
@@ -141,10 +139,8 @@ def read_stations(path: Path) -> list[Station]:
         level = parse_level(r["level"], at)
         sw = _station_switches(r["switches"], at)
         _check_desk_code(r["desk_code"], at)
-        if r["desk_plate"] not in ("", "yes"):
-            raise FactsError(f"{at}: desk_plate is yes or empty, not {r['desk_plate']!r}")
         _check_tracks(r["tracks"], at)
-        out.append(Station(line, level, name, sw, r["tracks"], r["desk_code"], r["notes"], r["desk_plate"] == "yes"))
+        out.append(Station(line, level, name, sw, r["tracks"], r["desk_code"], r["notes"]))
     return out
 
 

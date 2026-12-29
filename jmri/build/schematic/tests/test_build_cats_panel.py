@@ -104,7 +104,7 @@ class DeskSteps(unittest.TestCase):
     def test_the_panel_is_built_in_the_fit_columns_and_held_to_the_window(self):
         cats = self.cats()
         with contextlib.redirect_stdout(io.StringIO()):
-            self.assertIs(b.desk_panel(cats, [], OPTIONS, {"switches": {}}), cats.made)
+            self.assertEqual(b.desk_panel(cats, [], OPTIONS, {"switches": {}}), (cats.made, ()))
         (_, kw), fit = cats.calls
         self.assertEqual(
             (kw["max_cols"], kw["scale"], kw["helix_blocks"], kw["bindings"]), (90, 2, "one", {"switches": {}})
@@ -208,9 +208,8 @@ class DeskSteps(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory() as tmp,
             unittest.mock.patch.object(
-                b, "dress", side_effect=lambda grid, xml, frozen, desk, plates: f"{desk} {xml} {grid.fit}\n"
+                b, "dress", side_effect=lambda grid, xml, frozen, desk, marks: f"{desk} {xml} {grid.fit}\n"
             ),
-            unittest.mock.patch.object(b, "desk_plates", return_value=[]),
         ):
             ctc = Path(tmp) / "ctc.xml"
             cats = SimpleNamespace(to_xml=lambda P, desk, header, window: f"xml {desk} {window}")
