@@ -54,12 +54,12 @@ class TheRepo(Files):
                 ("East End", "EE", ("25", "27", "29", "31", "23", "33")),
                 ("Princess", "PR", ("35", "37", "39")),
                 ("Kosmos Cement", "KC", ("101", "103", "105")),
-                ("Calgon Carbon", "CC", ("107", "109")),
+                ("Calgon Carbon", "CC", ("107",)),
                 ("Aristech Chemical", "AC", ("113", "115", "117", "119", "121")),
                 ("A. Stucki Co. + Ferrell Gas", "SF", ("123", "125", "127")),
                 ("Shenango Coke Works", "CW", ("129", "131", "133", "139", "141", "145")),
                 ("North Yard", "NY", ("135", "137", "143")),
-                ("McKees Rocks", "MR", ("111",)),
+                ("McKees Rocks", "MR", ("109", "111")),  # 109 by the owner, 2026-12-28
             ],
         )
         self.assertEqual(areas[0].stations, ("Brick", "West Yard"))

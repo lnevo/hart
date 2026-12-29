@@ -3,19 +3,19 @@
   "inputs": {
     "inputs/main.json": "6734aa5052cc00e4249f381f9af05f2b27dee26d8a6fc0e39293e9fa6d10bb49",
     "inputs/staging.json": "09d274077d2881c78c6cbb1ba2ba5769513c020909ca50732d08b0ef6b1ffd2c",
-    "plan_overrides.json": "4f4660a80b999c705f8c1ae067e2967960b53e0537395d84815a1e905d745945",
+    "plan_overrides.json": "27f355980132effb1a9faaf4def66623b533e10a08b76806a1575dd66a3f01b1",
     "plugin": "9f8fa7bf47fb831a8b56aab19e2436a63fb607d8",
     "preferences.json": "77ef9502cf34b74d67584f8ccf8f988154ed3673196276896efba54ab8d1c355",
     "script": "d22521945bcaa77c5992b3e716cfed7f8262103876115ac4a8621697fa81e288",
     "signals.json": "cb671468b9f0877b5cf504c3675333babdcd62d6e703da335a7ff36e5ca8f7d5"
   },
   "sheets": {
-    "schematic-system-draft.svg": "70c90d69f1bc7fb683d03b707df5a6330404e5b15c9f25bd1efb27184b429094",
+    "schematic-system-draft.svg": "2ad0c66a879c83ef98fed774f5c746222eb57addbc742a4f88656e8a60b72983",
     "stations/barn.svg": "991d45ed2d31751116b98b4ca747e3e71b2ae4982eae1649209d0e107eada913",
     "stations/brick-and-plane.svg": "c09f18361c1e89cbc6f01194be6a281fb357decfce5598082cdc61feb7324457",
     "stations/coke-works.svg": "0e6432ec26b9a934ad55fc13a1782011a2a1354894a0d4f4ff0934fa4ca945fe",
     "stations/east-end.svg": "92fde90cbd225e9bfdf49849907fb2e7d52db60a85e58c00a503050345520013",
-    "stations/main-level.svg": "a0c857e0905a761027f35d033ab5383301c9dc3996dfb2a4cf399103474e2fe6",
+    "stations/main-level.svg": "471395e12b49545e8de377657eb602e0fe696fd8b8e81428a5a5cf44a8d9515e",
     "stations/princess.svg": "c9ce455d4f09040d490deae3cb56220adb76c9f4f955e0c06c984d81841acf2c",
     "stations/south-yard-and-east-end.svg": "9750be9c4e9e7247ec23083f5a61d9485d31df139afdc2871bf64a78b3e76354",
     "stations/south-yard.svg": "2ce9aa207c1a779613f0d66c390da19b074faa85c0bc4f97bb553f39feb3e182",

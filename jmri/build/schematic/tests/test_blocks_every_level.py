@@ -318,7 +318,7 @@ STAGING_LAYER = {
 # detector none
 DIGESTS = {
     "1": (90, "e9abe1ef92d6607329aea4efe20ad218f89a859acc8d47ed20ad2e1c425654ef"),
-    "2": (114, "daacc4e0c94d86649d51906e5b63a1e43d8cf1bb8719d9cece65db13bfc1f9a8"),
+    "2": (114, "43c2b94454d0876da17f31437472be0fa673aa1d426d81f89c82226a8cff2646"),
     "3": (0, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
 }
 # cats_discipline: the owner's CATS cell on 45 staging blocks; the pins hold what the builders make

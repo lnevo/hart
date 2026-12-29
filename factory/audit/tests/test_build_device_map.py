@@ -402,10 +402,15 @@ class Output(unittest.TestCase):
 
     def test_generated_keys_match_the_control_point_file(self):
         over = BD.layer_files.read("plan_generated", "main_upper", BD.OVERRIDES.parent)
-        # the sheet groups the switches by station (stations.csv), every control point's switches in one of them
+        # the sheet groups the switches by station (stations.csv), every control point's switches in one of them but
+        # CP 107's: Switch 109 is part of McKees Rocks (owner, 2026-12-28), one interlocking with Calgon Carbon's 107
         stations = {s: name for name, v in over["control_points"].items() for s in v["switches"]}
-        for c in BD.load_cps():
-            self.assertEqual(len({stations[s] for s in c.switches}), 1, c.name)
+        split = {
+            c.name: [stations[s] for s in c.switches]
+            for c in BD.load_cps()
+            if len({stations[s] for s in c.switches}) > 1
+        }
+        self.assertEqual(split, {"CP 107": ["Calgon Carbon", "McKees Rocks"]})
         self.assertEqual(over["stations"], {k: v["switches"] for k, v in over["control_points"].items()})
 
 
