@@ -1,4 +1,5 @@
-Context: 68% at 2026-12-29 00:11 EST, Windows Engineer, model claude-sonnet-5-6
+Context: 12% at 2026-12-29 00:12 EST, Windows Engineer, model claude-sonnet-5-6
+Cleared: 2026-12-29 00:11 EST, proven
 Goal: repo work ordered on PR #2780 by the Dispatcher or Chief Engineer; crew reports, not owner approval.
 Open jobs: none
 Next step: hold for a new brief. At 50%+ the Chief Engineer clears with make clear-engineer (self-clear fails here: no terminal tty).
