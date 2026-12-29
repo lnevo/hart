@@ -1,6 +1,6 @@
 # docs/benchwork
 
-Construction records for the layout benchwork: helix, main level, staging level and the 3D-printed station maps.
+Construction records for the layout benchwork: helix, main level, lower level and the 3D-printed station maps.
 
 Build state: the helix is complete; the main level framing is under construction.
 
@@ -9,7 +9,7 @@ Build state: the helix is complete; the main level framing is under construction
 | `helix/` | Neville Island helix: fabrication plan PDF, half-lap screw template, `stl/` fixtures, the design handoff and `HART_Neville_Helix_BUILD_STATUS.md` (the living status file, which wins on conflict) | Current; design handoff is rationale only |
 | `main_level/` | Main level framing drawings, plywood cut plan, lumber cut list, foam cut sheet, marking sheets and `HART_main_level_BOM.md` (shopping list, prices of 2026-10-21) | Current build records |
 | `roadbed/` | `cork_roadbed_plan_2025-08.pdf`, a supplier's cork roadbed plan worked out from the AnyRail plan: cork thickness per track type, where sheets, rolls and bevelled strips go on each level and the helix, and the material list (names, contact details and prices taken out) | Reference |
-| `staging_level/` | `staging_level_framing.pdf`, the staging level framing drawing | Reference |
+| `staging_level/` | `staging_level_framing.pdf`, the lower level framing drawing | Reference |
 | `lighting/` | `HART_Lower_Level_LED_Lighting_Plan.md`: the lower level LED lighting plan, Rev. 3 of 21 Dec 2026 (two WLED controllers, four fused runs, parts list, wiring, MQTT topics, commissioning); the site page `www/build/lighting-plan.html` is rendered from it by `www/scripts/build_lighting_page.py` | Plan; not yet built |
 | `coke_guide_car/` | OpenSCAD source and `build.sh` for the HO coke guide car and pushing hood (filament, rolling on N-gauge track); see its `README.md` for parts, sizes and the prototype source | First draft; not yet printed |
 | `station_maps_3d/` | OpenSCAD sources and `build.sh` for the multi-colour fascia plates that hold Touch Toggles (Barn and SW13 so far); see its `README.md` for print settings | In progress, first prints under test |
