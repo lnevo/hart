@@ -188,7 +188,7 @@ class Pins(unittest.TestCase):
         self.assertEqual(self.read(self.PINS), {"Track Helix Inner": (31, 0), "Track 227-241 2": (31, 3)})
         # staging's rows (level 1) are read_staging_pins': this reader passes them by
         self.assertEqual(
-            self.read(self.PINS + "1,detector,det:block:7A-13C,,,,,,node:west-staging-b,1,,,wired,\n"),
+            self.read(self.PINS + "1,detector,det:block:7A-13C,,,,,,node:west-lower-b,1,,,wired,\n"),
             self.read(self.PINS),
         )
         self.assertEqual(bdm.read_pins()["Track Helix Outer"], (31, 1))  # the committed file

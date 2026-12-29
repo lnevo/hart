@@ -40,10 +40,10 @@ class PlanParts(unittest.TestCase):
 @unittest.skipUnless(PLAN.exists(), "the owner's plan 5.6I is not on this machine")
 class PlanGraphs(unittest.TestCase):
     """Read from the .any file, the plan has the same switch-to-switch runs on each side of the -5 cm cut as the graph in
-    inputs/ made from it: staging.json below, main.json above. Each run through the helix is a stub up to the cut."""
+    inputs/ made from it: lower.json below, main.json above. Each run through the helix is a stub up to the cut."""
 
     def test_same_runs_as_the_plan(self):
-        for name, plan, side in (("staging.json", PLAN, "low"), ("main.json", PLAN, "high")):
+        for name, plan, side in (("lower.json", PLAN, "low"), ("main.json", PLAN, "high")):
             with self.subTest(graph=name):
                 self.same_runs(json.loads((INPUTS / name).read_text()), plan, side)
 

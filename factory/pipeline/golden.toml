@@ -134,13 +134,14 @@ counted = [
 # counts: the search index holds the text of every built page, so it may differ when the diff touches any www page
 # (site/X follows www/X) or the tables file. With a file the agents page counts from (its kind above), only the counts in
 # that page's record may differ. One kind, since the first kind whose glob matches a path wins. data/gallery.json is
-# listed too: its titles and captions are in the index.
+# listed too: its titles and captions are in the index, and data/publications.json for the blurbs of the Documents
+# page's shelf. So a PR that edits publications.json and no page, tables, gallery or lineage file frees the whole index.
 [[kind]]
 name = "counts"
 paths = ["site/search-index.json"]
 source = [
   "www/**/*.html", "www/data/gallery.json", "www/data/chartiers-lineage.json", "www/data/plants-lineage.json",
-  "jmri/layouts/hart/output/tables.xml",
+  "www/data/publications.json", "jmri/layouts/hart/output/tables.xml",
 ]
 counted = [
   "wiki/rulings.toml",
@@ -229,9 +230,51 @@ script = ["jmri/build/schematic/publish_draft.py"]
   "tools/hartlib/src/hartlib/layout/layer_files.py", "tools/hartlib/src/hartlib/layout/track_names.py",
 ]
 
+# source: the Documents page shows the schematic's revision, as the drawings kind below says, and its no-JS shelf is built
+# from data/publications.json, so it may differ when the PR's diff touches the tables file, a plan graph or that file.
+# Ahead of the drawings kind, which frees the same path for the first three alone.
+[[kind]]
+name = "source"
+paths = ["site/docs/index.html"]
+source = [
+  "jmri/layouts/hart/output/tables.xml", "jmri/layouts/hart/data/schematic/inputs/lower.json",
+  "jmri/layouts/hart/data/schematic/inputs/main.json", "www/data/publications.json",
+]
+
+# source: the track plan page's share picture and its description are filled from share-cards.json, so the page may
+# differ when the PR's diff touches that file. This page only: any other page a card changes is compared by its own kind.
+# An edit of any share card frees this page's whole body: only the page's own entry fills its og:image tags, and a source
+# names a file, not one entry in it.
+[[kind]]
+name = "source"
+paths = ["site/build/track-plan.html"]
+source = ["www/scripts/share-cards.json"]
+
+# source: the schematic's note is copied from docs/ops as committed, so it may differ when the PR's diff touches it. The
+# tables file stays a source, as the tables file's kind below has it, which this kind is ahead of.
+[[kind]]
+name = "source"
+paths = ["outputs/docs/ops/schematic-system-draft.md"]
+source = ["docs/ops/schematic-system-draft.md", "jmri/layouts/hart/output/tables.xml"]
+
+# source: the schematic's specification is copied from docs/ops as committed, so it may differ when the PR's diff touches
+# it. One kind for each note: a source glob over the folder would let an edit of one note free all of them.
+[[kind]]
+name = "source"
+paths = ["outputs/docs/ops/SCHEMATIC_SPEC.md"]
+source = ["docs/ops/SCHEMATIC_SPEC.md"]
+
+# source: the session 4 folder is one unit, its scripts and the sheets they draw, copied from docs/ops/session4 as
+# committed (no build step writes it). Its files may differ, be added or be removed when the PR's diff touches a file in
+# that folder: an edit of any one of them frees the others.
+[[kind]]
+name = "source"
+paths = ["outputs/docs/ops/session4/**"]
+source = ["docs/ops/session4/**"]
+
 # source: the schematic, its station sheets, their copies in the site, and the two pages that show the schematic's revision
 # may differ when the PR's diff touches the tables file or a plan graph publish_draft.py draws from: the lower level's
-# (inputs/staging.json) or the main and upper levels' (inputs/main.json). It raises the revision when a drawing changes,
+# (inputs/lower.json) or the main and upper levels' (inputs/main.json). It raises the revision when a drawing changes,
 # so every sheet and both pages follow either graph. The sheets also read plan_overrides.json, preferences.json (the
 # revision is in it) and the devices CSVs, which are not listed: a PR that changes one of those and no source is
 # compared byte for byte.
@@ -244,7 +287,7 @@ paths = [
   "site/crew/maps/schematic/system-schematic.svg", "site/crew/maps/index.html", "site/docs/index.html",
 ]
 source = [
-  "jmri/layouts/hart/output/tables.xml", "jmri/layouts/hart/data/schematic/inputs/staging.json",
+  "jmri/layouts/hart/output/tables.xml", "jmri/layouts/hart/data/schematic/inputs/lower.json",
   "jmri/layouts/hart/data/schematic/inputs/main.json",
 ]
 

@@ -60,7 +60,7 @@ End = tuple[str, str, str]  # a plan run end: (junction, leg, end key)
 TrackFn = Callable[[Any, str, str], Any]  # _map_pref_tracks' fn(value, form, where): the value to keep
 
 SCHEMATIC = paths.LAYOUT_DATA / "schematic"
-PLAN_GRAPHS = {"staging": "inputs/staging.json", "main_upper": "inputs/main.json"}  # sheet -> its plan graph
+PLAN_GRAPHS = {"staging": "inputs/lower.json", "main_upper": "inputs/main.json"}  # sheet -> its plan graph
 FIELD_FILE = "devices_field.csv"  # beside the schematic folder (hartlib.layout.devices.FIELD_FILE)
 NAME_MAIN = "name_main"  # plan_generated.json: the runs of the staging main lines
 TRACK_PREFIX = "Track "

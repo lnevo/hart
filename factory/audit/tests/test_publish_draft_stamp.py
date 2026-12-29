@@ -41,7 +41,7 @@ class CommittedFingerprint(unittest.TestCase):
         (data / "masts.csv").write_text("a\n")
         (out / "schematic-system-draft.svg").write_text("<svg/>")
         (out / "stations/barn.svg").write_text("<svg>barn</svg>")
-        (tmp / "publish_draft.py").write_text('INPUTS = [("staging.json", "staging"), ("main.json", "main_upper")]\n')
+        (tmp / "publish_draft.py").write_text('INPUTS = [("lower.json", "staging"), ("main.json", "main_upper")]\n')
         self.data, self.out, self.script = data, out, tmp / "publish_draft.py"
         self.commit: list[str | None] = ["abc123"]
         self.drawn = 0
@@ -97,7 +97,7 @@ class CommittedFingerprint(unittest.TestCase):
         for change in (
             lambda: self.commit.__setitem__(0, "def456"),
             lambda: (self.data / "inputs/main.json").write_text('{"x": 1}\n'),
-            lambda: (self.data / "inputs/staging.json").write_text('{"x": 1}\n'),
+            lambda: (self.data / "inputs/lower.json").write_text('{"x": 1}\n'),
             lambda: (self.data / "plan_overrides.json").write_text('{"x": 1}\n'),
             lambda: (self.data / "preferences.json").write_text('{"x": 1}\n'),
             lambda: (self.data / "signals.json").write_text('{"x": 1}\n'),
@@ -116,7 +116,7 @@ class CommittedFingerprint(unittest.TestCase):
 
     def test_a_change_to_the_script_draws_again(self) -> None:
         self.publish()
-        self.script.write_text('INPUTS = [("main.json", "main_upper"), ("staging.json", "staging")]\n')
+        self.script.write_text('INPUTS = [("main.json", "main_upper"), ("lower.json", "staging")]\n')
         self.check()
         self.assertEqual(self.drawn, 1)
 

@@ -26,7 +26,7 @@ from hartlib.layout import devices  # noqa: E402
 from repo_read_only import RepoReadOnly  # noqa: E402
 from block_layer_fixtures import owned_switch_rows, remove, temp_file  # noqa: E402
 
-B, N = "node:west-staging-b", "north-staging-a"
+B, N = "node:west-lower-b", "north-lower-a"
 
 
 class StagingRows(RepoReadOnly, unittest.TestCase):
@@ -153,8 +153,8 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
             return [r for r in rows if r["id"] != "det:os:9"]
 
         def to_spare(text):
-            return text.replace("det:block:7A-13C,", "det:spare:west-staging-b-1,").replace(
-                "det:spare:north-staging-a-2,", "det:block:7A-13C,"
+            return text.replace("det:block:7A-13C,", "det:spare:west-lower-b-1,").replace(
+                "det:spare:north-lower-a-2,", "det:block:7A-13C,"
             )
 
         names = master.staging_part_names()
@@ -242,8 +242,8 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
             return rows
 
         def swap(text):
-            return text.replace("os:9,,,,,,node:west-staging-b,8,", "os:9,,,,,,node:west-staging-b,2,").replace(
-                "os:11,,,,,,node:west-staging-b,2,", "os:11,,,,,,node:west-staging-b,8,"
+            return text.replace("os:9,,,,,,node:west-lower-b,8,", "os:9,,,,,,node:west-lower-b,2,").replace(
+                "os:11,,,,,,node:west-lower-b,2,", "os:11,,,,,,node:west-lower-b,8,"
             )
 
         def unnamed(rows):
@@ -326,9 +326,9 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
             return lambda rows: [r for r in rows if r["user_name"] not in names]
 
         lead = "1,track,33,35,,,os:33,,,\n"
-        barn_pin = "1,detector,det:block:7A-13C,,,,,,node:west-staging-b,1,,,wired,\n"
+        barn_pin = "1,detector,det:block:7A-13C,,,,,,node:west-lower-b,1,,,wired,\n"
         helix_pin = barn_pin.replace("7A-13C", "37B-helix")
-        mast_pin = "1,detector,det:mast:5:B:west,,,,,,node:helix-staging-c,1,,,wired,\n"
+        mast_pin = "1,detector,det:mast:5:B:west,,,,,,node:helix-lower-c,1,,,wired,\n"
         nowhere = bdm.read_places()._replace(tracks={"Track Nowhere": ["Princess"]})
         for edit, changed, msg in (
             (cells("Track Barn", layout_block=""), {}, "it gives jmri_name but not layout_block"),
@@ -453,8 +453,8 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         blocks' node and comment, follow; nothing else changes, and no hand file is edited."""
 
         def swap(text):
-            return text.replace("7A-13C,,,,,,node:west-staging-b,1,", "7A-13C,,,,,,node:west-staging-b,7,").replace(
-                "11B-end,,,,,,node:west-staging-b,7,", "11B-end,,,,,,node:west-staging-b,1,"
+            return text.replace("7A-13C,,,,,,node:west-lower-b,1,", "7A-13C,,,,,,node:west-lower-b,7,").replace(
+                "11B-end,,,,,,node:west-lower-b,7,", "11B-end,,,,,,node:west-lower-b,1,"
             )
 
         got = self.by(self.rows(pins=swap))
@@ -481,8 +481,8 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         rewired block's detector (the occupancy part of its comment) on the same build."""
 
         def swap(text):
-            return text.replace("os:9,,,,,,node:west-staging-b,8,", "os:9,,,,,,node:west-staging-b,2,").replace(
-                "os:11,,,,,,node:west-staging-b,2,", "os:11,,,,,,node:west-staging-b,8,"
+            return text.replace("os:9,,,,,,node:west-lower-b,8,", "os:9,,,,,,node:west-lower-b,2,").replace(
+                "os:11,,,,,,node:west-lower-b,2,", "os:11,,,,,,node:west-lower-b,8,"
             )
 
         got, want = self.by(self.rows(pins=swap)), self.by(self.rows())
@@ -546,22 +546,22 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
     def test_pins_that_do_not_fit_stop(self):
         for pins, msg in (
             (
-                lambda t: t.replace("1,detector,det:block:7A-13C,,,,,,node:west-staging-b,1,,,wired,\n", ""),
+                lambda t: t.replace("1,detector,det:block:7A-13C,,,,,,node:west-lower-b,1,,,wired,\n", ""),
                 "staging block Track Barn: its detector BS Barn has no level 1 row",
             ),
             # wiring.csv keys a pin by its block's id: an id staging draws no block for, and one the master lacks
             (
-                lambda t: t + "1,detector,det:mast:5:B:west,,,,,,node:helix-staging-c,1,,,wired,\n",
+                lambda t: t + "1,detector,det:mast:5:B:west,,,,,,node:helix-lower-c,1,,,wired,\n",
                 r"staging has no block Mast 6LB \(mast:5:B:west\)",
             ),
             (
-                lambda t: t + "1,detector,det:block:99Z-end,,,,,,node:helix-staging-c,1,,,wired,\n",
+                lambda t: t + "1,detector,det:block:99Z-end,,,,,,node:helix-lower-c,1,,,wired,\n",
                 "block:99Z-end is no level 1 device of the device master",
             ),
             (
                 lambda t: t.replace(
-                    "1,detector,det:block:7A-13C,,,,,,node:west-staging-b,1,,,wired,",
-                    "1,detector,det:block:37B-helix,,,,,,node:west-staging-b,1,,,wired,",
+                    "1,detector,det:block:7A-13C,,,,,,node:west-lower-b,1,,,wired,",
+                    "1,detector,det:block:37B-helix,,,,,,node:west-lower-b,1,,,wired,",
                 ),
                 "Track Helix Inner is a helix block",
             ),
@@ -580,8 +580,8 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         """Track Barn moves to the spare input 2-2 in wiring.csv alone: BS Barn follows, 13-1 becomes a new
         spare row and the old spare row of 2-2 goes: a spare is wiring.csv's alone, so nothing stops."""
         got = self.rows(
-            pins=lambda t: t.replace("det:block:7A-13C,", "det:spare:west-staging-b-1,").replace(
-                "det:spare:north-staging-a-2,", "det:block:7A-13C,"
+            pins=lambda t: t.replace("det:block:7A-13C,", "det:spare:west-lower-b-1,").replace(
+                "det:spare:north-lower-a-2,", "det:block:7A-13C,"
             )
         )
         by = self.by(got)

@@ -267,7 +267,7 @@ class KindsTest(ContractCase):
         self.contract = S.read_contract(ROOT / S.GOLDEN_TOML)
         layout = "jmri/layouts/hart/"
         tables = layout + "output/tables.xml"
-        graphs = (layout + "data/schematic/inputs/staging.json", layout + "data/schematic/inputs/main.json")
+        graphs = (layout + "data/schematic/inputs/lower.json", layout + "data/schematic/inputs/main.json")
         drawings = (
             "outputs/docs/ops/schematic-system-draft.pdf",
             "outputs/docs/ops/schematic-system-draft.svg",
@@ -318,13 +318,20 @@ class KindsTest(ContractCase):
         readme = "docs/wiring/README.md"
         tied = {
             tables: (
+                "outputs/docs/ops/schematic-system-draft.md",
                 "outputs/www/data/tables-browser.json",
                 "outputs/www/data/wiring-inventory.json",
                 "site/behind/wiring.html",
                 "site/data/tables-browser.json",
                 "site/data/wiring-inventory.json",
+                "site/docs/index.html",
                 "site/roster/index.html",
             ),
+            "www/data/publications.json": ("site/docs/index.html",),
+            "www/scripts/share-cards.json": ("site/build/track-plan.html",),
+            "docs/ops/SCHEMATIC_SPEC.md": ("outputs/docs/ops/SCHEMATIC_SPEC.md",),
+            "docs/ops/schematic-system-draft.md": ("outputs/docs/ops/schematic-system-draft.md",),
+            "docs/ops/session4/facts.py": ("outputs/docs/ops/session4/out/cp-signs-A-plate.svg",),
             snapshot: (
                 "outputs/www/data/lcos-sheets.json",
                 "site/data/lcos-sheets.json",
@@ -356,6 +363,10 @@ class KindsTest(ContractCase):
             layout + "data/wiring.csv",
             layout + "output/signal_head_plan.csv",
             "docs/wiring/lcos-staging-plan.json",
+            "docs/ops/README.md",
+            "docs/ops/schematic-system-draft.svg",
+            "www/data/gallery.json",
+            "www/scripts/share_cards.py",
         )
         outputs = sorted({p for paths in tied.values() for p in paths})
         old, new = ({p: text for p in outputs} for text in (b"1", b"2"))

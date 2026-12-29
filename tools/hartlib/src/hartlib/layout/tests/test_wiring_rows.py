@@ -12,13 +12,13 @@ from hartlib.layout.railroad_facts import FactsError  # noqa: E402
 from hartlib.layout.wiring import COLUMNS, named_by_switches, own_id, read  # noqa: E402
 from hartlib.layout.wiring_rows import BadRow, Claims, Names, Reading, Row, read_rows  # noqa: E402
 
-NODES = {"node:north-staging-a": 2, "node:helix-upper-b": 31}
+NODES = {"node:north-lower-a": 2, "node:helix-upper-b": 31}
 NAMES = {("1", "switch:1"): "Switch 1", ("1", "mast:5:B:west:single"): "Head 6LB", ("1", "mast:5:B:west"): "Mast 6LB"}
 
 
 def cells(**given: str) -> dict[str, str]:
     row = dict.fromkeys(COLUMNS, "")
-    row.update(level="1", kind="turnout", node="node:north-staging-a", status="wired")
+    row.update(level="1", kind="turnout", node="node:north-lower-a", status="wired")
     row.update(given)
     return row
 
@@ -37,8 +37,8 @@ class OwnId(unittest.TestCase):
             (TURNOUT, 0, "switch:1"),
             (cells(kind="detector", id="det:block:7A-13C"), 1, "det:block:7A-13C"),
             (cells(kind="button", id="button:35"), None, ""),
-            (cells(kind="calibration", id="calibration:north-staging-a"), None, ""),
-            (cells(kind="detector", id="det:spare:north-staging-a-2"), 2, ""),
+            (cells(kind="calibration", id="calibration:north-lower-a"), None, ""),
+            (cells(kind="detector", id="det:spare:north-lower-a-2"), 2, ""),
             (
                 cells(level="3", kind="detector", id="det:track:227-241#2", switch_a="227", switch_b="241", half="2"),
                 4,
@@ -53,13 +53,13 @@ class OwnId(unittest.TestCase):
         for row, index, msg in (
             (cells(id=""), 0, "line 2: every row has an id"),
             (cells(kind="relay", id="relay:Two Words"), None, "a relay's id is relay:<lower-case words joined by ->"),
-            (cells(kind="calibration", id="calibration:other"), None, "id is calibration:north-staging-a, not"),
+            (cells(kind="calibration", id="calibration:other"), None, "id is calibration:north-lower-a, not"),
             (cells(kind="detector", id="det:track:227-241", **keyed), 1, "a staging detector is named by its block"),
             (cells(level="3", kind="detector", id="det:block:x", **keyed), 1, r"not both \(its id is then det:track:"),
             (cells(level="3", kind="detector", id="det:track:1-2", **keyed), 1, "has the id det:track:227-241, not"),
             (cells(level="3", kind="detector", id="det:track:227-241"), 1, "give its switch_a and switch_b"),
-            (cells(kind="detector", id="det:spare:north-staging-a-3"), 2, "with the id det:spare:north-staging-a-2"),
-            (cells(level="2", kind="detector", id="det:spare:north-staging-a-2"), 2, "a spare input is a staging"),
+            (cells(kind="detector", id="det:spare:north-lower-a-3"), 2, "with the id det:spare:north-lower-a-2"),
+            (cells(level="2", kind="detector", id="det:spare:north-lower-a-2"), 2, "a spare input is a staging"),
             (cells(kind="detector", id="det:spare:x-1"), None, "the id det:spare:<node slug>-<index>, not"),
         ):
             with self.subTest(row["id"]), self.assertRaisesRegex(ValueError, msg):
@@ -157,7 +157,7 @@ class File(unittest.TestCase):
 
     def test_read_collects_every_bad_row_of_the_file(self):
         head = ",".join(COLUMNS) + "\n"
-        bad = '4,turnout,switch:1,,,,,,node:north-staging-a,0,OU1,"1,2",wired,\n'
+        bad = '4,turnout,switch:1,,,,,,node:north-lower-a,0,OU1,"1,2",wired,\n'
         with self.assertRaisesRegex(FactsError, r"wiring.csv: line 2: level is 1, 2 or 3, not '4'; line 3: level"):
             read(self.write(head + bad + bad), NAMES, nodes=NODES)
 

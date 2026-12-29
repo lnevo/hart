@@ -488,7 +488,7 @@ class Inputs(unittest.TestCase):
             data.mkdir()
             with self.assertRaisesRegex(T.TrackNameError, "the owner's rows .*devices_field.csv is missing"):
                 T.owner_names(data)
-            with self.assertRaisesRegex(T.TrackNameError, "the plan graph .*staging.json is missing"):
+            with self.assertRaisesRegex(T.TrackNameError, "the plan graph .*lower.json is missing"):
                 T.plan_runs("staging", {}, data)
             self.assertEqual(T.repo_inputs(data), data)
             self.assertEqual(T.owner_names(data), T.owner_names())
