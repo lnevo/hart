@@ -22,10 +22,10 @@ from hartlib.layout import devices, level_masts  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 from hartlib.layout import railroad  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
-from as_built_records import MastFact, MastKind, Row, SignalMast, StagingMast  # noqa: E402
-from strand_records import StagingMapError  # noqa: E402
+from as_built_records import MastFact, MastKind, Row, SignalMast, LowerLevelMast  # noqa: E402
+from strand_records import LowerLevelMapError  # noqa: E402
 
-LEVEL = int(railroad.STAGING_LEVEL)  # the lower level's number, as masts.csv and the device master number it
+LEVEL = int(railroad.LOWER_LEVEL)  # the lower level's number, as masts.csv and the device master number it
 DEVICE_MAP = devices.MASTER  # the master: its level 1 rows are the lower level's device map
 MASTS = level_masts.PATH  # masts.csv, every level's masts: the lower level's are its level 1 rows
 LIST = level_masts.LIST  # between the items of a cell (a run, a plan edge's names)
@@ -39,14 +39,14 @@ def items(cell: str) -> list[str]:
 
 def read_device_rows(path: Path = DEVICE_MAP) -> list[Row]:
     """The lower level's device-map rows: the level 1 rows of the master at `path`
-    (hartlib.layout.devices.device_map_lines), each a dict of the device-map columns and `role`. StagingMapError when
+    (hartlib.layout.devices.device_map_lines), each a dict of the device-map columns and `role`. LowerLevelMapError when
     the master cannot be read or has none."""
     try:
         rows = [r for _, r in devices.device_map_lines((str(LEVEL),), path)]
     except railroad.FactsError as exc:
-        raise StagingMapError(str(exc)) from exc
+        raise LowerLevelMapError(str(exc)) from exc
     if not rows:
-        raise StagingMapError(f"{paths.rel(path)}: no lower level rows")
+        raise LowerLevelMapError(f"{paths.rel(path)}: no lower level rows")
     return rows
 
 
@@ -58,26 +58,26 @@ def mast_kind(r: Mapping[str, Any]) -> MastKind:
     return "end bumper" if not r["protects"] else "anchor"
 
 
-def staging_masts(path: Path = MASTS) -> list[tuple[int, dict[str, Any]]]:
+def lower_level_masts(path: Path = MASTS) -> list[tuple[int, dict[str, Any]]]:
     """(line, row) of masts.csv's lower level rows (hartlib.layout.level_masts.read checks the whole file);
-    StagingMapError on a file that breaks its rules or has no lower level row."""
+    LowerLevelMapError on a file that breaks its rules or has no lower level row."""
     try:
         rows = level_masts.read(path, levels=(LEVEL,))
     except railroad.FactsError as exc:
-        raise StagingMapError(str(exc)) from exc
+        raise LowerLevelMapError(str(exc)) from exc
     if not rows:
-        raise StagingMapError(f"{paths.rel(path)}: no level {LEVEL} rows")
+        raise LowerLevelMapError(f"{paths.rel(path)}: no level {LEVEL} rows")
     return [(r["line"], r) for r in rows]
 
 
 def load_masts(
     path: Path, cp_names: set[str], device_rows: Sequence[Mapping[str, str]], device_map: Path = DEVICE_MAP
-) -> list[StagingMast]:
+) -> list[LowerLevelMast]:
     """The plugin's lower level masts from masts.csv's lower level rows: each with its facing and protected blocks, its
     kind of slot (mast_kind), hidden for a virtual mast and its icon size (hartlib.layout.tables.mast_icon_size). Stops
     on a row whose mast, heads or system name the device map does not hold as the same mast, or whose switch no turnout
     row is."""
-    lines = staging_masts(path)
+    lines = lower_level_masts(path)
     dev = {(r["layer"], r["user_name"]): r for r in device_rows}
     where = devices.index(device_map).where  # a row's line in the master, for a message
     heads = {r["system_name"]: r["user_name"] for r in device_rows if r["layer"] == "head"}
@@ -86,7 +86,7 @@ def load_masts(
         for r in device_rows  # a turnout, not its LCC alias
         if r["layer"] == "turnout" and devices.row_role(r, where(r)) == "turnout"
     }
-    out: list[StagingMast] = []
+    out: list[LowerLevelMast] = []
     bad: list[str] = []
     seen: set[str] = set()
     for i, r in lines:
@@ -101,9 +101,9 @@ def load_masts(
         size, known = tables.mast_icon_size(r["system_name"])
         problems = _mast_problems(r, d, cp_names, heads) + ([] if known else [f": no icon size for {r['system_name']}"])
         bad += [f"line {i}: {name}{p}" for p in problems]
-        out.append(_staging_mast(r, size))
+        out.append(_lower_level_mast(r, size))
     if bad:
-        raise StagingMapError(f"{paths.rel(path)}: " + "; ".join(bad))
+        raise LowerLevelMapError(f"{paths.rel(path)}: " + "; ".join(bad))
     return sorted(out, key=lambda m: m["mast"])
 
 
@@ -130,11 +130,11 @@ def _mast_problems(
     return bad
 
 
-def _staging_mast(r: Mapping[str, Any], icon: Sequence[int]) -> StagingMast:
+def _lower_level_mast(r: Mapping[str, Any], icon: Sequence[int]) -> LowerLevelMast:
     """The plugin's mast of a lower level masts.csv row: its blocks, slot kind, hidden and icon size (`icon`); a turnout
     mast's leg when the row gives one, and an end bumper mast may stand at a helix join instead (the three-level
     panel)."""
-    entry = StagingMast(
+    entry = LowerLevelMast(
         mast=r["mast"],
         facing=r["facing"],
         protects=items(r["protects"]),
@@ -158,7 +158,7 @@ def load_signal_masts(masts_path: Path | None = None) -> list[SignalMast]:
     masts_path = masts_path or MASTS
     out: list[SignalMast] = []
     bad: list[str] = []
-    for i, r in staging_masts(masts_path):
+    for i, r in lower_level_masts(masts_path):
         if not level_masts.placed(r):
             bad.append(f"line {i} ({r['mast']}): no plan facts ({', '.join(level_masts.PLAN_FIELDS)})")
             continue
@@ -182,7 +182,7 @@ def load_signal_masts(masts_path: Path | None = None) -> list[SignalMast]:
             )
         )
     if bad:
-        raise StagingMapError(f"{paths.rel(masts_path)}: " + "; ".join(bad))
+        raise LowerLevelMapError(f"{paths.rel(masts_path)}: " + "; ".join(bad))
     return out
 
 
@@ -196,10 +196,10 @@ def mast_facts(device_map: Path = DEVICE_MAP, masts_path: Path = MASTS) -> dict[
         if r["layer"] == "turnout" and r["trial_name"]
     }
     out: dict[str, MastFact] = {}
-    for _line, r in staging_masts(masts_path):
+    for _line, r in lower_level_masts(masts_path):
         kind = mast_kind(r)
         if kind == "turnout" and r["switch"] not in turnout_of:
-            raise StagingMapError(
+            raise LowerLevelMapError(
                 f"{paths.rel(masts_path)}: {r['mast']} is on switch {r['switch']}, which the "
                 "device map has no turnout for"
             )

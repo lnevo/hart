@@ -49,7 +49,7 @@ MEASURED = paths.LAYOUT_DATA / MEASURED_NAME
 PLAN_COLUMNS = ("level", "id", "plan_in", "note")
 MEASURED_COLUMNS = ("id", "measured_in", "run", "date", "note")
 LEVELS = ("1", "2", "3")
-STAGING = "1"
+LOWER = "1"
 MM_PER_INCH = 25.4
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 DETECTOR_INPUT = re.compile(r"Node: (\d+) Block: (\d+)")
@@ -178,7 +178,7 @@ def occupancy_sensor(level: str, name: str, part_of: str, detectors: Mapping[tup
         row = detectors.get((level, part_of))
     if row is None:
         return level_devices.occupancy_user(name)
-    m = DETECTOR_INPUT.search(row.wiring) if level == STAGING else None
+    m = DETECTOR_INPUT.search(row.wiring) if level == LOWER else None
     return f"Block {m.group(1)}-{m.group(2)}" if m else row.user_name
 
 

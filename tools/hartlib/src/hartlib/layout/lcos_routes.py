@@ -6,7 +6,7 @@ from .lcos_nodes import LcosNode
 
 LCOS_MASTER = 0
 LCOS_ROUTE_DIGITS = 4
-STAGING = 1
+LOWER = 1
 
 
 def lcos_parent(node: int) -> int:
@@ -47,4 +47,4 @@ def lcos_area_warnings(nodes: list[LcosNode], name: str = "lcos_nodes.csv") -> l
 
 
 def main_upper_areas(nodes: Iterable[LcosNode]) -> set[str]:
-    return {n.area for n in nodes if n.level != STAGING}
+    return {n.area for n in nodes if n.level != LOWER}

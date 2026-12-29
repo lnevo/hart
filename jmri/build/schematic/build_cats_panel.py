@@ -19,7 +19,7 @@ hand:
   signals.json[lower] + signal_head_plan.csv the masts drawn on the lower level (field and planned) and their templates
   The device master (level 1)   the block of a short unnamed track between two switches that has no JMRI block of its own:
                          the one block the lower level device map's track between them holds
-                         (device_map_as_built_reader.staging_chains)
+                         (device_map_as_built_reader.lower_level_chains)
 Main and upper blocks are CTC on the CTC desk, as the lower level's are (CATS holds their signals and
 releases them, so a route set from the lower level up the helix stops at the first main or upper signal); the ABS twin
 turns them ABS with the rest. They take their names from the block rows of
@@ -88,11 +88,11 @@ from cats_panel_facts import (  # noqa: E402,F401
     CatsPanelError,
     DeviceMap,
     Facts,
-    StagingTracks,
+    LowerLevelTracks,
     load_device_map,
     load_facts,
     mast_type,
-    staging_tracks,
+    lower_level_tracks,
     template_by_type,
 )
 from cats_panel import (  # noqa: E402,F401
@@ -107,7 +107,7 @@ from cats_panel import (  # noqa: E402,F401
     mast_bindings,
     os_blocks,
     os_plates,
-    staging_names,
+    lower_level_names,
     switch_bindings,
     switch_of,
     track_block,
@@ -217,21 +217,21 @@ def block_names(blocks: Mapping[str, BlockBinding]) -> set[str]:
     return {e.get("name", k) for k, e in blocks.items()}
 
 
-def check_apart(staging: Mapping[str, BlockBinding], dark: Mapping[str, BlockBinding]) -> None:
+def check_apart(lower_level: Mapping[str, BlockBinding], dark: Mapping[str, BlockBinding]) -> None:
     """Stop when a lower level and a main or upper block binding share a panel name or the block name they take (which
     would make them one CATS block)."""
-    clash = sorted(set(staging) & set(dark))
+    clash = sorted(set(lower_level) & set(dark))
     if clash:
         raise CatsPanelError(f"lower and main/upper blocks share panel names {', '.join(clash)}")
-    clash = sorted(block_names(staging) & block_names(dark))
+    clash = sorted(block_names(lower_level) & block_names(dark))
     if clash:
         raise CatsPanelError(f"lower and main/upper desk blocks would both be {', '.join(clash)}")
 
 
-def check_keys_apart(what: str, staging: Mapping[str, object], level: Mapping[str, object]) -> None:
+def check_keys_apart(what: str, lower_level: Mapping[str, object], level: Mapping[str, object]) -> None:
     """Stop when the lower level's and main/upper's `what` bindings share a key (one would hide the other in the
     file)."""
-    shared = sorted(set(staging) & set(level))
+    shared = sorted(set(lower_level) & set(level))
     if shared:
         raise CatsPanelError(f"lower and main/upper share {what} keys {', '.join(shared)}")
 
@@ -251,7 +251,7 @@ def bindings(bands: Bands, cats: ModuleType, F: Facts, o: DeskOptions, page: Map
     (desk_options), `page` the schematic's page preferences (the solved sheet's opts: the plugin's JSON)."""
     bi = bound_index(bands)
     _, band, opts = bands[bi]
-    stored = staging_names(band, pd.DATA)  # the lower level names, from the store of the folder solved from
+    stored = lower_level_names(band, pd.DATA)  # the lower level names, from the store of the folder solved from
     os_of = os_blocks(band, F, stored)
     out_sw = switch_bindings(band, F, os_of, stored)
     le_mod = cats_le(cats)

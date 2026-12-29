@@ -97,12 +97,12 @@ class ReadTest(unittest.TestCase):
         import csv
 
         with L.PATH.open(encoding="utf-8", newline="") as fh:
-            staging = [r for r in csv.DictReader(fh) if r["level"] == "1"]
-        self.assertTrue(staging)
+            lower_level = [r for r in csv.DictReader(fh) if r["level"] == "1"]
+        self.assertTrue(lower_level)
         self.assertEqual(
             [
                 r["mast"]
-                for r in staging
+                for r in lower_level
                 if r["device_system_name"] != r["system_name"]
                 or L.mast_heads(r["device_system_name"]) != L.mast_heads(r["system_name"])
             ],
@@ -118,13 +118,13 @@ class ReadTest(unittest.TestCase):
             L.read(self.path, (2, 3))  # levels is keyword-only
 
     def test_the_rows_of_the_levels_asked_for_with_level_and_line(self):
-        staging = line(
+        lower_level = line(
             "Mast 2R,Brick,1,Track Brick-Plane,OS Switch 1,east,,IF$shsm:basic:one-searchlight(IH:HART:C1:2R),"
             "IH:HART:C1:2R=Head 2R,IF$shsm:basic:one-searchlight(IH:HART:C1:2R)",
             1,
             "1,1;5,Brick-Plane,181.9,0.0,e28,TOL34067",
         )
-        self.path.write_text(HEADER + staging + MAST, encoding="utf-8")
+        self.path.write_text(HEADER + lower_level + MAST, encoding="utf-8")
         self.assertEqual(
             [(r["mast"], r["level"], r["line"]) for r in L.read(self.path)], [("Mast 2R", 1, 2), ("Mast 108LA", 2, 3)]
         )

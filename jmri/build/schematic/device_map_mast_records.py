@@ -19,7 +19,7 @@ BlockNames = Mapping[str, Any]  # device_map_as_built_reader.load's names of the
 DeviceCells = dict[str, str]  # a mast or head row of the device map, its cells by column
 
 
-class StagingMast(TypedDict):
+class LowerLevelMast(TypedDict):
     """One lower level mast as generate and virtual_masts place it, in the columns the files take: `run` is
     "<toward>;<far switch>", `edge` and `node` the plan graph's edge and the node it is measured from. A home mast
     has its leg, strand and running; an intermediate its milepost; device_rows sets signal_kind and owner_names
@@ -72,11 +72,11 @@ class PlanFacts(TypedDict):
     schematic_toward_node: str
 
 
-class StagingMasts(TypedDict):
-    """staging_masts' result: the masts placed (final names, number then name order), their mast and head rows and
+class LowerLevelMasts(TypedDict):
+    """lower_level_masts' result: the masts placed (final names, number then name order), their mast and head rows and
     their plan facts by (level, mast)."""
 
-    placed: list[StagingMast]
+    placed: list[LowerLevelMast]
     rows: list[DeviceCells]
     facts: dict[tuple[int, str], PlanFacts]
 
@@ -87,7 +87,7 @@ class MissingLengths(RuleError):
     plan_lengths.py can add the lengths of a new block."""
 
 
-class StagingLayer(NamedTuple):
+class LowerLevelLayer(NamedTuple):
     band: Band
     names: BlockNames
     cm: Mapping[str, float]

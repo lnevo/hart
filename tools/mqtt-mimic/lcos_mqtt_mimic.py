@@ -42,7 +42,7 @@ from hartlib.layout import paths  # noqa: E402
 from hartlib.core import paths as core_paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 from hartlib.core.errors import FactsError  # noqa: E402
-from hartlib.layout.levels import STAGING as STAGING_LEVEL  # noqa: E402
+from hartlib.layout.levels import LOWER as LOWER_LEVEL  # noqa: E402
 from hartlib.control.hosts import default as host_default, mqtt_broker, mqtt_port  # noqa: E402
 
 # the mimic's parts beside it: the page's records, the MQTT clients, the web server
@@ -87,7 +87,7 @@ OTHER_PLANTS = ("Main", "Other")
 
 # Tabs on the page. The lower level runs on LCOS MQTT devices (M2T/M2S), set through MQTT feedback; the main and upper
 # levels run on virtual JMRI devices (hartlib.layout.level_devices) named in the device map, set in JMRI directly.
-STAGING = "staging"
+LOWER = "staging"
 LEVELS = {2: "main", 3: "upper"}
 
 
@@ -142,7 +142,7 @@ def _addr(sysname: str, prefix: str) -> str | None:
     return None
 
 
-class StagingSensor(NamedTuple):
+class LowerLevelSensor(NamedTuple):
     """An M2S sensor in tables.xml."""
 
     addr: str
@@ -157,13 +157,13 @@ def load_layout(levels: bool = True) -> Layout:
         raise MimicError(f"missing {TABLES}")
     root = tables.read(TABLES)
     cps = load_cps()
-    sensors = _staging_sensors(root)
+    sensors = _lower_level_sensors(root)
     by_user = {s.user_name: s.addr for s in sensors.values() if s.user_name}
     # a device's kind is its device-master row's (layer, role), never its name
     index = devices.index(DEVICES)
-    blocks = _staging_blocks(sensors, index, cps)
-    turnouts = _staging_turnouts(root, index, by_user, cps)
-    heads = _staging_heads(cps)
+    blocks = _lower_level_blocks(sensors, index, cps)
+    turnouts = _lower_level_turnouts(root, index, by_user, cps)
+    heads = _lower_level_heads(cps)
     if not levels:
         return {"blocks": blocks, "turnouts": turnouts, "heads": heads}
     level = load_levels(root)
@@ -174,14 +174,14 @@ def load_layout(levels: bool = True) -> Layout:
     }
 
 
-def _staging_sensors(root: ET.Element) -> dict[str, StagingSensor]:
+def _lower_level_sensors(root: ET.Element) -> dict[str, LowerLevelSensor]:
     """{address: sensor} for the LCOS MQTT sensors (M2S) in tables.xml."""
-    sensors: dict[str, StagingSensor] = {}
+    sensors: dict[str, LowerLevelSensor] = {}
     for el in root.findall(".//sensor"):
         sn = _txt(el, "systemName")
         addr = _addr(sn, "M2S")
         if addr:
-            sensors[addr] = StagingSensor(addr, _txt(el, "userName"), _txt(el, "comment"), sn)
+            sensors[addr] = LowerLevelSensor(addr, _txt(el, "userName"), _txt(el, "comment"), sn)
     return sensors
 
 
@@ -196,8 +196,8 @@ def _occupancy_names() -> dict[str, list[str]]:
     return occ_names
 
 
-def _staging_blocks(
-    sensors: Mapping[str, StagingSensor], index: devices.Index, cps: Mapping[str, Mapping[str, str]]
+def _lower_level_blocks(
+    sensors: Mapping[str, LowerLevelSensor], index: devices.Index, cps: Mapping[str, Mapping[str, str]]
 ) -> list[Block]:
     """The lower level occupancy detectors, by plant then user name; a sensor with no device-master row is left out."""
     detectors = set(index.names("occupancy", roles=set(devices.ROLES) - {"spare"}))
@@ -224,7 +224,7 @@ def _staging_blocks(
                 "userName": un,
                 "comment": rec.comment,
                 "plant": _plant_for_block(label, rec.comment, un, cps),
-                "level": STAGING,
+                "level": LOWER,
                 "name": rec.system_name,
             }
         )
@@ -232,7 +232,7 @@ def _staging_blocks(
     return blocks
 
 
-def _staging_turnouts(
+def _lower_level_turnouts(
     root: ET.Element, index: devices.Index, by_user: Mapping[str, str], cps: Mapping[str, Mapping[str, str]]
 ) -> list[Turnout]:
     """The lower level switches (M2T), by plant then number; one with no device-master row is left out."""
@@ -268,7 +268,7 @@ def _staging_turnouts(
                 "n_addr": by_user.get(el.get("sensor2") or ""),
                 "r_addr": by_user.get(el.get("sensor1") or ""),
                 "tip": SWITCH_TIPS.get(num, ""),
-                "level": STAGING,
+                "level": LOWER,
                 "name": sn,
             }
         )
@@ -276,7 +276,7 @@ def _staging_turnouts(
     return turnouts
 
 
-def _staging_heads(cps: Mapping[str, Mapping[str, str]]) -> list[Head]:
+def _lower_level_heads(cps: Mapping[str, Mapping[str, str]]) -> list[Head]:
     """The lower level signal heads from the signal head plan, by plant, mast and topic leaf."""
     heads: list[Head] = []
     mast_cp = cps.get("mast") or {}
@@ -286,7 +286,7 @@ def _staging_heads(cps: Mapping[str, Mapping[str, str]]) -> list[Head]:
                 mast = (row.get("mast_user_name") or "").strip()
                 plant = mast_cp.get(mast) or infer_plant(mast)
                 for h in (row.get("head_system_names") or "").split():
-                    heads.append({"id": head_leaf(h), "systemName": h, "mast": mast, "plant": plant, "level": STAGING})
+                    heads.append({"id": head_leaf(h), "systemName": h, "mast": mast, "plant": plant, "level": LOWER})
     heads.sort(key=lambda h: (plant_rank(h["plant"]), h["mast"], h["id"]))
     return heads
 
@@ -431,7 +431,7 @@ def load_cps() -> dict[str, dict[str, str]]:
     if not DEVICES.is_file():
         return {"turnout": turnout, "occupancy": occupancy, "block": block, "mast": mast}
     for row in devices.load(DEVICES):
-        if row.level != STAGING_LEVEL:  # a Store's level-less row (level None) is not the lower level's either
+        if row.level != LOWER_LEVEL:  # a Store's level-less row (level None) is not the lower level's either
             continue
         layer, name = row.layer, row.user_name
         plant = infer_plant(name, "" if row.role == "lcc_alias" else devices.place(row))

@@ -69,13 +69,14 @@ class HelixEntry(TypedDict):
     """One helix track as read_helix_tracks gives it: its JMRI block, the switches at its two ends and its shown name."""
 
     block: str
-    staging_switch: str
+    lower_level_switch: str
     level_switch: str
     shown: str
 
 
 def read_helix_tracks(path: Path | None = None) -> dict[str, HelixEntry]:
-    """{plan helix track name: {block, staging_switch, level_switch, shown}} from the plan overrides (hartlib.layout.railroad
+    """{plan helix track name: {block, lower_level_switch, level_switch, shown}} from the plan overrides
+    (hartlib.layout.railroad
     .read_helix_tracks, which checks them): each helix track is one JMRI block, "Track <plan name>" by the ordinary
     rule, from its lower level switch to its main or upper switch; `shown` is the name a reader
     sees (preferences.json track_labels). Its FactsError as a MapError."""
@@ -84,7 +85,9 @@ def read_helix_tracks(path: Path | None = None) -> dict[str, HelixEntry]:
     except railroad.FactsError as exc:
         raise MapError(str(exc)) from exc
     return {
-        h.helix: HelixEntry(block=h.block, staging_switch=h.staging_switch, level_switch=h.level_switch, shown=h.shown)
+        h.helix: HelixEntry(
+            block=h.block, lower_level_switch=h.lower_level_switch, level_switch=h.level_switch, shown=h.shown
+        )
         for h in got.values()
     }
 

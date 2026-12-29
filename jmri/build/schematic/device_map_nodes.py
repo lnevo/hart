@@ -62,7 +62,7 @@ FROZEN_INPUT: dict[wiring.Kind, Input] = {"turnout": "turnout", "fb": "sensor", 
 # DNOU8 boards per node: v85's most was 4; an OU5 goes where a zone needs a board and its nodes have four
 MAX_OU = 5
 FitMode = Literal["one", "span", "new"]  # one board in use, the node's boards in use together, a new board
-STAGING_LEVEL = 1  # the lower level: its nodes are as built (lcos_nodes.csv)
+LOWER_LEVEL = 1  # the lower level: its nodes are as built (lcos_nodes.csv)
 
 
 class NoBoardRoom(MapError):
@@ -79,7 +79,7 @@ class Nodes:
         self.area: dict[int, str] = {}
         self.as_built: set[int] = set()
         for r in rows:
-            if r.level == STAGING_LEVEL:
+            if r.level == LOWER_LEVEL:
                 self.as_built.add(r.node)
             else:
                 self.pool[(r.level, r.area)].append(r.node)
@@ -134,11 +134,11 @@ class Nodes:
         MapError on a node lcos_nodes.csv does not list for the row's level, or a row with no LCOS number."""
         known = {n for nodes in self.pool.values() for n in nodes}
         for w in wires:
-            staging = w.level == STAGING_LEVEL
-            if w.node not in (self.as_built if staging else known):
+            on_lower_level = w.level == LOWER_LEVEL
+            if w.node not in (self.as_built if on_lower_level else known):
                 raise MapError(
                     f"{PINS.name} line {w.line}: {w.device} is on node {w.node}, which {NODES.name} does "
-                    f"not list for {'the lower level' if staging else 'main or upper'}"
+                    f"not list for {'the lower level' if on_lower_level else 'main or upper'}"
                 )
             if w.index is None:
                 raise MapError(f"{PINS.name} line {w.line}: {w.device} has no LCOS number to freeze")
@@ -170,9 +170,9 @@ class Nodes:
         """Whether `node` has `n` more inputs of `what` to give."""
         return self.used[node][what] + n <= CAP[what]
 
-    def staging(self, level: int) -> None:
+    def lower_level(self, level: int) -> None:
         """MapError when `level` is the lower level's, whose nodes are never handed out."""
-        if level == STAGING_LEVEL:
+        if level == LOWER_LEVEL:
             raise MapError(
                 f"level {level} is the lower level: its nodes in {NODES.name} are as built, and the rule hands none out"
             )
@@ -180,7 +180,7 @@ class Nodes:
     def pick(self, level: int, area: str, what: Input, n: int = 1, prefer: Sequence[int] = ()) -> int:
         """The first node with room for `n` of `what`: those of `prefer`, then the zone's (zone()) in their order.
         MapError when none has room, or on the lower level."""
-        self.staging(level)
+        self.lower_level(level)
         for node in list(prefer) + self.zone(level, area):
             if self.room(node, what, n):
                 return node
@@ -282,7 +282,7 @@ class Nodes:
 
     def zone(self, level: int, area: str) -> list[int]:
         """The nodes a head of `level` and `area` may go on: the area's nodes, the level's first, its zone (ruling 19)."""
-        self.staging(level)
+        self.lower_level(level)
         others = [n for (lv, a), ns in sorted(self.pool.items()) if a == area and lv != level for n in ns]
         return list(self.pool[(level, area)]) + others
 
@@ -361,7 +361,7 @@ class Nodes:
         of them first (a board is added only where the zone needs it), then one new board, and only when no node has
         OU room left a node's boards in use together: a mast stays on one board where it fits, otherwise spans boards
         of one node, never two nodes. NoBoardRoom when no node of the zone has room; MapError on the lower level."""
-        self.staging(level)
+        self.lower_level(level)
         listed = self.masts.get(mast)
         if listed and listed.twelve:
             ports = self._twelve_fit(listed.node, sum(pins)) if self.room(listed.node, "signal", len(pins)) else None

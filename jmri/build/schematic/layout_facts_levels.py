@@ -11,19 +11,19 @@ from pathlib import Path
 from hartlib.layout import devices, level_masts
 from hartlib.layout import parked, railroad
 from hartlib.layout import tables as hart_tables
-from layout_facts_base import ADDED_LEVELS, MASTS, STAGING_LEVELS, Report, facts
+from layout_facts_base import ADDED_LEVELS, MASTS, LOWER_LEVELS, Report, facts
 from layout_facts_desks import desk_mast_blocks
 from layout_facts_tables import Tables
 from layout_facts_xml import LayoutFactsError
 
-VIRTUAL_STAGING_MAST = "IF$vsm:"  # the system name prefix of a lower level mast the desks do not draw
+VIRTUAL_LOWER_LEVEL_MAST = "IF$vsm:"  # the system name prefix of a lower level mast the desks do not draw
 
 
 def listed_switches(data: Path) -> dict[int, str]:
     """{switch number: control point} of the switches stations.csv lists under each lower level desk area."""
     listed: dict[int, str] = {}
     for cp in facts.load_control_points(data):
-        if int(cp["level"]) not in STAGING_LEVELS:
+        if int(cp["level"]) not in LOWER_LEVELS:
             continue
         for item in cp["switches"].split(","):
             num = re.match(r"\d+", item.strip())
@@ -48,19 +48,19 @@ def check_data(switches: dict[int, facts.Switch], data: Path, r: Report) -> None
 def protected_blocks(path: Path = MASTS) -> dict[str, str]:
     """Mast -> the block it protects (";" between several), from the lower level masts (schematic/masts.csv's base level
     rows, hartlib.layout.railroad.read_masts)."""
-    return {m.mast: ";".join(m.protects) for m in railroad.read_masts(path, levels=STAGING_LEVELS) if m.protects}
+    return {m.mast: ";".join(m.protects) for m in railroad.read_masts(path, levels=LOWER_LEVELS) if m.protects}
 
 
-def staging_mast_rows(path: Path = MASTS) -> list[dict]:
+def lower_level_mast_rows(path: Path = MASTS) -> list[dict]:
     """masts.csv's base level (the lower level) rows (hartlib.layout.level_masts.read, which checks the file)."""
-    return level_masts.read(path, levels=STAGING_LEVELS)
+    return level_masts.read(path, levels=LOWER_LEVELS)
 
 
 def _check_desk_masts(desks: Sequence[Path], r: Report) -> None:
     """Each desk draws each visible lower level mast once, its lamp on the edge of the block it protects, and no mast
     masts.csv does not have (main and upper masts: check_level_desk)."""
     # the desks draw the lower level's visible masts, as the rule places them (masts.csv, ADR-024)
-    want = {m["mast"] for m in staging_mast_rows() if not m["system_name"].startswith(VIRTUAL_STAGING_MAST)}
+    want = {m["mast"] for m in lower_level_mast_rows() if not m["system_name"].startswith(VIRTUAL_LOWER_LEVEL_MAST)}
     protects = protected_blocks()
     level = level_masts.names(MASTS, levels=ADDED_LEVELS)
     for desk in desks:
@@ -164,7 +164,7 @@ def check_levels(
             f"{cp}: a cp of a lower level row of the device master with no desk area (and no level) in stations.csv",
         )
     _check_block_levels(switches, by_cp, rows, t, r)
-    levels = facts.staging_levels(data, switches, rows, t.track_name)
+    levels = facts.lower_level_row_levels(data, switches, rows, t.track_name)
     for row in rows:
         key = (row["layer"], row["user_name"])
         if row["layer"] not in ("mast", "block") or key in levels:

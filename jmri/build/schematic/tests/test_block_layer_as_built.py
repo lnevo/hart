@@ -30,8 +30,8 @@ B, N = "node:west-lower-b", "north-lower-a"
 
 
 class StagingRows(RepoReadOnly, unittest.TestCase):
-    """device_map_as_built.staging_generated_rows over a copy of the two files: the owner's cells come from devices_field.csv, the
-    rest is the builder's, and a block with no field row, or a field row with no block, stops."""
+    """device_map_as_built.lower_level_generated_rows over a copy of the two files: the owner's cells come from
+    devices_field.csv, the rest is the builder's, and a block with no field row, or a field row with no block, stops."""
 
     @classmethod
     def setUpClass(cls):
@@ -76,11 +76,11 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         text = bdm.WIRING.read_text(encoding="utf-8")
         pf = temp_file("wiring.csv", pins(text) if pins else text)
         self.addCleanup(remove, pf)
-        return AB.StagingSources(ex, pf, places, names)
+        return AB.LowerLevelSources(ex, pf, places, names)
 
     def general(self, files, **changed):
-        """staging_generated_rows' rows as master_outputs finishes them."""
-        made = AB.staging_generated_rows(self.bands, self.joined, self.runs, files, self.sources(**changed))
+        """lower_level_generated_rows' rows as master_outputs finishes them."""
+        made = AB.lower_level_generated_rows(self.bands, self.joined, self.runs, files, self.sources(**changed))
         rows, generated = bdm.owned_rows([], [*self.main_blocks(), *made], files)
         final = bdm.device_merge.follow_renames(rows, generated)
         return [dict(r) for r in final if r["level"] == "1"]
@@ -157,7 +157,7 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
                 "det:spare:north-lower-a-2,", "det:block:7A-13C,"
             )
 
-        names = master.staging_part_names()
+        names = master.lower_level_part_names()
         number = {"block:33A-35A": master.Beans("IB:AUTO:0999", "ILB999")}
         part = {"extra_exception": "1,track,33,35,,,os:33,,,\n", "names": names._replace(mine=names.mine | number)}
         barn = "det:block:7A-13C"
@@ -428,13 +428,13 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
             self.field(rows, "Track Barn")["assignment"] = "virtual"
             return rows
 
-        names = master.staging_part_names()
+        names = master.lower_level_part_names()
         own = self.field(devices.field_rows(), "Track Barn")
         held = {own["id"]: master.Beans(own["jmri_name"], own["layout_block"])}
         sources = self.sources()._replace(part_names=names._replace(mine=names.mine | held))
-        AB.staging_generated_rows(self.bands, self.joined, self.runs, self.pair(edit), sources)
+        AB.lower_level_generated_rows(self.bands, self.joined, self.runs, self.pair(edit), sources)
         with self.assertRaisesRegex(bdm.MapError, "numbers block:7A-13C, which is no lower level block"):
-            AB.staging_generated_rows(self.bands, self.joined, self.runs, self.pair(), sources)
+            AB.lower_level_generated_rows(self.bands, self.joined, self.runs, self.pair(), sources)
 
     @staticmethod
     def unpin(ident):
@@ -617,7 +617,7 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         number = int(str(cm.exception).rsplit(" ", 1)[1])
 
         def numbered():
-            names = master.staging_part_names(files)
+            names = master.lower_level_part_names(files)
             beans = master.Beans(f"IB:AUTO:{number:04d}", f"ILB{number}")
             return names._replace(mine=names.mine | {"block:33A-35A": beans})
 
@@ -800,14 +800,14 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
 
 
 class StagingPins(unittest.TestCase):
-    """read_staging_pins: the lower level's detectors as wired, the level 1 rows of wiring.csv."""
+    """read_lower_level_pins: the lower level's detectors as wired, the level 1 rows of wiring.csv."""
 
     HEAD = ",".join(bdm.wiring.COLUMNS) + "\n"
 
     def read(self, text):
         p = temp_file("wiring.csv", self.HEAD + text)
         self.addCleanup(remove, p)
-        return bdm.read_staging_pins(p, {1, 2, 13})
+        return bdm.read_lower_level_pins(p, {1, 2, 13})
 
     def test_read(self):
         got = self.read(
@@ -821,7 +821,7 @@ class StagingPins(unittest.TestCase):
                 ("", "", "M2S201", "Node: 2 Block: 2", "Block 2-2"),
             ],
         )
-        self.assertEqual(len(bdm.read_staging_pins()), 45)  # the committed file: 43 and 2 spares
+        self.assertEqual(len(bdm.read_lower_level_pins()), 45)  # the committed file: 43 and 2 spares
 
     def test_bad_rows_stop(self):
         barn, eh1 = "1,detector,det:block:7A-13C,", "1,detector,det:block:11B-end,"

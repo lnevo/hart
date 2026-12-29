@@ -162,8 +162,8 @@ def capture_baseline(topics: Sequence[str]) -> dict:
 
 def load_live_masts(path: Path = level_masts.PATH) -> set[str]:
     """The live level's visible masts (head masts, IF$shsm): masts.csv's lower level rows
-    (hartlib.layout.railroad STAGING_LEVEL, the level the QA runs on); the hidden virtual masts are left out."""
-    live = (int(railroad.STAGING_LEVEL),)
+    (hartlib.layout.railroad LOWER_LEVEL, the level the QA runs on); the hidden virtual masts are left out."""
+    live = (int(railroad.LOWER_LEVEL),)
     return {r["mast"] for r in level_masts.read(path, levels=live) if r["system_name"].startswith("IF$shsm:")}
 
 

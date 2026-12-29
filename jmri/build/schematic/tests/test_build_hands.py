@@ -47,7 +47,7 @@ class BuildHands(unittest.TestCase):
 HEADER = ",".join(BH.railroad.SWITCH_COLUMNS) + "\n"
 # a lower level row gives its OS block and legs by device ID only (os_id, closed_id, thrown_id); their names are the
 # name store's, which the reader looks up (railroad.read_switch_rows)
-STAGING = "1,1,,os:1,os:3,block:1C-5A,L,owner,,TO1,no,3,yes,\n"
+LOWER = "1,1,,os:1,os:3,block:1C-5A,L,owner,,TO1,no,3,yes,\n"
 
 
 class PlanAndOwnerRows(unittest.TestCase):
@@ -59,7 +59,7 @@ class PlanAndOwnerRows(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp) / "switches.csv"
-            p.write_text(HEADER + STAGING + body, encoding="utf-8")
+            p.write_text(HEADER + LOWER + body, encoding="utf-8")
             return BH.apply(p, plan)
 
     def test_a_plan_row_takes_the_plan_hand_and_an_owner_row_keeps_its_own(self):
@@ -71,26 +71,26 @@ class PlanAndOwnerRows(unittest.TestCase):
         got = self.apply(body, {"101A": "R", "101B": "R", "105": "R"})
         self.assertEqual(
             got,
-            HEADER + STAGING + "2,101,101A,,,,R,plan,Peninsula,,,,,Yard throat crossover\n"
+            HEADER + LOWER + "2,101,101A,,,,R,plan,Peninsula,,,,,Yard throat crossover\n"
             "2,101,101B,,,,L,owner,,,,,,\n"
             '2,105,105,,,,R,plan,West,,,,,"Yard ladder, west"\n',
         )
 
     def test_a_file_already_current_comes_back_byte_for_byte(self):
         body = '2,105,105,,,,R,plan,West,,,,,"Yard ladder"\n'  # quoting the writer would not use is kept
-        self.assertEqual(self.apply(body, {"105": "R"}), HEADER + STAGING + body)
+        self.assertEqual(self.apply(body, {"105": "R"}), HEADER + LOWER + body)
 
     def test_a_new_plan_row_with_no_hand_is_filled(self):
         """The way to add a plan switch, as the no-row message says: a row with hand_source plan and the hand blank."""
         body = "2,105,105,,,,R,plan,West,,,,,\n3,247,247,,,,,plan,Helix,,,,,\n"
         self.assertEqual(
             self.apply(body, {"105": "R", "247": "L"}),
-            HEADER + STAGING + "2,105,105,,,,R,plan,West,,,,,\n3,247,247,,,,L,plan,Helix,,,,,\n",
+            HEADER + LOWER + "2,105,105,,,,R,plan,West,,,,,\n3,247,247,,,,L,plan,Helix,,,,,\n",
         )
 
     def test_cells_are_compared_as_the_reader_strips_them(self):
         body = "2,105,105 ,,,, L ,plan,West,,,,,\n"
-        self.assertEqual(self.apply(body, {"105": "R"}), HEADER + STAGING + "2,105,105 ,,,,R,plan,West,,,,,\n")
+        self.assertEqual(self.apply(body, {"105": "R"}), HEADER + LOWER + "2,105,105 ,,,,R,plan,West,,,,,\n")
 
     def test_a_plan_label_with_no_row_stops(self):
         with self.assertRaisesRegex(BH.HandsError, "plan switch 107 has no row; add one"):
@@ -113,14 +113,14 @@ class PlanAndOwnerRows(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp) / "switches.csv"
-            p.write_text(HEADER + STAGING, encoding="utf-8")
-            self.assertEqual(BH.apply(p, {}), HEADER + STAGING)  # the repo's name store
+            p.write_text(HEADER + LOWER, encoding="utf-8")
+            self.assertEqual(BH.apply(p, {}), HEADER + LOWER)  # the repo's name store
             names = {
                 ("1", "os:1"): "OS Switch 1",
                 ("1", "os:3"): "OS Brick West",
                 ("1", "block:1C-5A"): "Track Brick",
             }
-            self.assertEqual(BH.apply(p, {}, names), HEADER + STAGING)
+            self.assertEqual(BH.apply(p, {}, names), HEADER + LOWER)
 
     def test_a_staging_id_the_device_master_does_not_have_stops(self):
         with self.assertRaisesRegex(BH.HandsError, r"line 2 \(Switch 1\): thrown_id block:9Z-end is no level 1 device"):
@@ -128,7 +128,7 @@ class PlanAndOwnerRows(unittest.TestCase):
 
             with tempfile.TemporaryDirectory() as tmp:
                 p = Path(tmp) / "switches.csv"
-                p.write_text(HEADER + STAGING.replace("block:1C-5A", "block:9Z-end"), encoding="utf-8")
+                p.write_text(HEADER + LOWER.replace("block:1C-5A", "block:9Z-end"), encoding="utf-8")
                 BH.apply(p, {})
 
     def test_a_row_the_reader_refuses_stops_with_its_line(self):

@@ -52,7 +52,7 @@ from . import lcos_nodes
 from . import paths
 from .device_ids import HEAD_PLACES
 from .levels import Level, parse_level
-from .railroad_facts import STAGING_LEVEL, FactsError
+from .railroad_facts import LOWER_LEVEL, FactsError
 
 if TYPE_CHECKING:
     from . import devices as devices_mod
@@ -360,7 +360,7 @@ def field_heads(files: devices_mod.Files | None = None) -> list[Wire]:
     masts = {(r.level_cell, r.id): r.user_name for r in rows if r.layer == "mast"}
     out, bad = [], []
     for r in rows:
-        if r.layer != "head" or r.level_cell == STAGING_LEVEL or r.assignment != "field":
+        if r.layer != "head" or r.level_cell == LOWER_LEVEL or r.assignment != "field":
             continue
         h = head_text(r.wiring)
         if not h:
@@ -418,9 +418,9 @@ def digicon_rows(path: Path | None = None, files: devices_mod.Files | None = Non
     if files is None:
         data = Path(path or PATH).parent
         files = devices.Files.under(data) if (data / devices.GENERATED_FILE).is_file() else None
-    staging = [w for w in read(path) if w.kind == "head" and w.status == "wired" and w.level == FIELD]
+    lower_level = [w for w in read(path) if w.kind == "head" and w.status == "wired" and w.level == FIELD]
     out, bad = [], []
-    for w in staging + field_heads(files):
+    for w in lower_level + field_heads(files):
         # the mast and the place come from the head's id, not its name, so a renamed head keeps its lamps
         key = w.mast.removeprefix("Mast ")
         if not w.mast.startswith("Mast ") or not w.place:

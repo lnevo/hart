@@ -23,7 +23,7 @@ class MastCellsTest(unittest.TestCase):
     def test_each_live_desk_has_each_mast_once_on_the_block_it_protects(self) -> None:
         # the lower level's visible masts (virtual ones have no lamp); the main and upper masts (masts.csv) are
         # check_layout_facts' check_level_desk
-        want = {m["mast"] for m in facts_check.staging_mast_rows() if not m["system_name"].startswith("IF$vsm:")}
+        want = {m["mast"] for m in facts_check.lower_level_mast_rows() if not m["system_name"].startswith("IF$vsm:")}
         protects = facts_check.protected_blocks()
         level = facts_check.level_masts.names(levels=(2, 3))
         self.assertFalse(want & level)

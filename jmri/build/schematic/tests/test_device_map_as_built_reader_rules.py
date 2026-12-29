@@ -37,7 +37,7 @@ class KeyGrammar(unittest.TestCase):
     def test_piece_of_reads_a_track_key(self):
         self.assertEqual(sdm.piece_of("Track 37C-39C #2 1/2"), ("37C-39C #2", 1, 2))
         self.assertEqual(sdm.piece_of("Track 5C-7B"), ("5C-7B", 1, 1))
-        with self.assertRaisesRegex(sdm.StagingMapError, "'OS Switch 5' is no track trial key"):
+        with self.assertRaisesRegex(sdm.LowerLevelMapError, "'OS Switch 5' is no track trial key"):
             sdm.piece_of("OS Switch 5")
 
     def test_a_strand_run_against_its_piece_counts_from_the_piece_end(self):
@@ -74,7 +74,7 @@ class DrawnNames(unittest.TestCase):
         k = keys(
             {"Track 1B-3A 2/2": block("Track B"), "Track 9B-end": block("Track X"), "OS Switch 7": block("OS Switch 7")}
         )
-        with self.assertRaises(sdm.StagingMapError) as caught:
+        with self.assertRaises(sdm.LowerLevelMapError) as caught:
             sdm._drawn_names(k, {}, {"n1": "OS Switch 5"}, {"s1": ("1B-3A", False)}, "master")
         text = str(caught.exception)
         self.assertTrue(text.startswith("master: no block row has trial_name OS Switch 5; "), text)
@@ -93,9 +93,9 @@ class DrawnNames(unittest.TestCase):
         )
 
     def test_os_layer_gives_a_parts_pieces_to_its_block(self):
-        names = as_built_records.StagingNames(turnouts={}, os={}, blocks={"s1": ["P", "T"]})
+        names = as_built_records.LowerLevelNames(turnouts={}, os={}, blocks={"s1": ["P", "T"]})
         self.assertEqual(sdm.os_layer(names, {"P": "OS Switch 5"})["blocks"], {"s1": ["OS Switch 5", "T"]})
-        with self.assertRaisesRegex(sdm.StagingMapError, r"parts \['P'\] are part of another part"):
+        with self.assertRaisesRegex(sdm.LowerLevelMapError, r"parts \['P'\] are part of another part"):
             sdm.os_layer(names, {"P": "Q", "Q": "OS Switch 5"})
 
 
@@ -148,10 +148,10 @@ class MastRows(unittest.TestCase):
         )
 
     def test_the_plugins_mast_carries_its_leg_and_an_end_bumpers_join(self):
-        got = smr._staging_mast(mast_row(leg="normal", system_name="IF$vsm:5RA"), (12, 40))
+        got = smr._lower_level_mast(mast_row(leg="normal", system_name="IF$vsm:5RA"), (12, 40))
         self.assertEqual((got["kind"], got["hidden"], got["icon"], got["leg"]), ("turnout", True, [12, 40], "normal"))
         self.assertNotIn("or_join", got)
-        bumper = smr._staging_mast(mast_row(switch="", protects=""), (12, 17))
+        bumper = smr._lower_level_mast(mast_row(switch="", protects=""), (12, 17))
         self.assertTrue(bumper["or_join"])
         self.assertEqual(bumper["protects"], [])
 
@@ -192,7 +192,7 @@ class TheSplit(unittest.TestCase):
         ):
             with self.subTest(name=name):
                 self.assertIs(getattr(sdm, name), getattr(smr, name))
-        self.assertIs(sdm.StagingMapError, strand_records.StagingMapError)
+        self.assertIs(sdm.LowerLevelMapError, strand_records.LowerLevelMapError)
         self.assertEqual(sdm.LEVEL, 1)
 
 

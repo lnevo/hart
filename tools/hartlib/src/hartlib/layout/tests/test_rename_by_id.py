@@ -309,8 +309,8 @@ class RenameCrossoverHalf(unittest.TestCase):
         from hartlib.layout import hand_lists, railroad_facts
 
         path = self.relabelled_switches()
-        sw = railroad_facts.staging_switches(
-            railroad.read_switch_rows(path), path, self.files.master, railroad_facts.read_staging_rows(self.files)
+        sw = railroad_facts.lower_level_switches(
+            railroad.read_switch_rows(path), path, self.files.master, railroad_facts.read_lower_level_rows(self.files)
         )[23]
         letters = hand_lists.half_letters(self.schematic / hand_lists.OVERRIDES_NAME)
         self.assertEqual([cats_panel.half_label(sw, leg, letters) for leg in sw.legs], ["23A", "23B"])

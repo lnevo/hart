@@ -79,7 +79,7 @@ class Rule(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / bn.PATH.name
             path.write_text(HEADER + main + "block:9A-11C,,,,56,\n", encoding="utf-8")
-            self.assertEqual(bn.staging_numbers(path), {"block:9A-11C": 56})
+            self.assertEqual(bn.lower_level_numbers(path), {"block:9A-11C": 56})
             self.assertEqual(bn.read(path, NAMES), numbering(main))
 
     def test_a_message_names_the_file_read(self):

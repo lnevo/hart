@@ -39,7 +39,7 @@ from le_build_fixtures import (  # noqa: E402
 from repo_template import load_module  # noqa: E402
 
 
-def staging_key(bands) -> str:
+def lower_level_key(bands) -> str:
     """The plugin's key of the lower level band, found by its level (build_layout_le.base_band), as build() keys its
     names."""
     return B.band_key(bands[B.base_band(bands)][0])
@@ -106,13 +106,13 @@ def built():
     ):
         CACHE_FOLDERS.append(cache.folder())
         out = B.build(as_live=True, base_data=_stripped_bytes())
-    STAGING_MAP_LOADS.append(load.call_count)
+    LOWER_LEVEL_MAP_LOADS.append(load.call_count)
     PANEL_DRAWS.append([(c.kwargs.get("gap"), c.kwargs.get("band_bottoms")) for c in panel.call_args_list])
     PANEL_KEYS.extend(c.args for c in memo.call_args_list if c.args[0] == "le-panel")
     return out
 
 
-STAGING_MAP_LOADS: list = []  # sdm.load calls in the one cached build above
+LOWER_LEVEL_MAP_LOADS: list = []  # sdm.load calls in the one cached build above
 PANEL_DRAWS: list = []
 CACHE_FOLDERS: list = []
 PANEL_KEYS: list = []
@@ -144,7 +144,7 @@ class Built(unittest.TestCase):
         self.assertEqual((out.data, out.names, out.bands), (data, names, bands))
 
     def test_the_staging_device_map_is_read_once_and_staging_is_not_drawn_alone(self) -> None:
-        self.assertEqual(STAGING_MAP_LOADS, [1])
+        self.assertEqual(LOWER_LEVEL_MAP_LOADS, [1])
         self.assertFalse(hasattr(self.P, "staging_fit"))
 
     def test_the_panel_is_drawn_once_at_the_pinned_gaps(self) -> None:
@@ -245,10 +245,10 @@ class Built(unittest.TestCase):
         new_b = {tables.user_name(b) for b in tables.blocks(self.root, full=False) if is_new(b)}
         full_b = {tables.user_name(b) for b in tables.blocks(self.root) if is_new(b)}
         self.assertTrue(all(tables.system_name(b).startswith("IB:C3:") for b in tables.blocks(self.root) if is_new(b)))
-        staging_lb = {tables.user_name(b) for b in tables.layout_blocks(self.live) if not is_new(b)}
+        lower_level_lb = {tables.user_name(b) for b in tables.layout_blocks(self.live) if not is_new(b)}
         self.assertEqual(new_b, new_lb)
         self.assertEqual(full_b, new_lb)
-        self.assertEqual(used_blocks(self.le) - staging_lb, new_lb)
+        self.assertEqual(used_blocks(self.le) - lower_level_lb, new_lb)
 
     # ---- the panel
     def test_no_dangling_connection_names(self) -> None:
@@ -476,7 +476,7 @@ class BaseNames(unittest.TestCase):
 
     def test_one_build_without_a_staging_turnout_block_and_mast_names_each(self) -> None:
         _data, _P, all_names, bands = built()
-        names = all_names[staging_key(bands)]
+        names = all_names[lower_level_key(bands)]
         lacking = {
             "turnouts": ("turnouts", sorted(names["turnouts"].values())[0]),
             "blocks": ("layoutblocks", sorted(names["os"].values())[0]),
@@ -612,10 +612,10 @@ class Throats(unittest.TestCase):
         return out
 
     def measured(self):
-        lengths = self.names[staging_key(self.bands)]["lengths"]
+        lengths = self.names[lower_level_key(self.bands)]["lengths"]
         return {
             sid: bl
-            for sid, bl in self.names[staging_key(self.bands)]["blocks"].items()
+            for sid, bl in self.names[lower_level_key(self.bands)]["blocks"].items()
             if len(bl) > 1 and all(b in lengths for b in bl)
         }
 
@@ -627,20 +627,20 @@ class Throats(unittest.TestCase):
         self.assertEqual(tracks, {""})
 
     def test_staging_lengths_are_the_plan_lengths_of_every_drawn_block(self) -> None:
-        from le_names import staging_lengths
+        from le_names import lower_level_lengths
 
         names = {"blocks": {"a": ["Track Scale", "OS Switch 7"], "b": ["OS Switch 3", "OS Switch 1"]}}
         plan = {"Track Scale": 158.0, "OS Switch 7": 9.2, "OS Switch 3": 9.2, "OS Switch 1": 9.2, "Track X": 5.0}
         self.assertEqual(
-            staging_lengths(names, plan),
+            lower_level_lengths(names, plan),
             {"Track Scale": 158.0, "OS Switch 7": 9.2, "OS Switch 3": 9.2, "OS Switch 1": 9.2},
         )
         del plan["OS Switch 1"]
         with self.assertRaisesRegex(B.BuildError, r"no plan length for drawn lower level blocks \['OS Switch 1'\]"):
-            staging_lengths(names, plan)
+            lower_level_lengths(names, plan)
 
     def test_throats_sit_at_their_own_ends_in_block_order(self) -> None:
-        lengths = self.names[staging_key(self.bands)]["lengths"]
+        lengths = self.names[lower_level_key(self.bands)]["lengths"]
         moved = {}
         for _mast, ident, px in self.P.anchors_moved:
             moved[ident] = max(moved.get(ident, 0.0), px)
@@ -661,7 +661,9 @@ class Throats(unittest.TestCase):
                         # more), plus what the gantry moved its boundary and the arcs and slopes it takes in (a
                         # boundary stands on straight track)
                         room = [
-                            8 + m["icon"][1] for m in self.names[staging_key(self.bands)]["masts"] if m["facing"] == b
+                            8 + m["icon"][1]
+                            for m in self.names[lower_level_key(self.bands)]["masts"]
+                            if m["facing"] == b
                         ]
                         least = max([self.le_mod.MIN_BLOCK] + room)
                         self.assertLessEqual(L, max(share, least) + stretch + bent[b] + 0.5)

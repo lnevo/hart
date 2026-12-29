@@ -69,7 +69,7 @@ import plan_bands  # noqa: E402
 import publish_draft as pd  # noqa: E402  the plugin cache
 import device_map_as_built_reader as sdm  # noqa: E402  the lower level's rows, band and mast files
 import strand_keys  # noqa: E402
-from strand_records import StagingMapError  # noqa: E402
+from strand_records import LowerLevelMapError  # noqa: E402
 from hartlib.layout import devices, level_devices, level_masts  # noqa: E402
 from hartlib.layout import layer_files, railroad, railroad_invariants  # noqa: E402
 from hartlib.core import paths  # noqa: E402
@@ -103,7 +103,7 @@ def master_lines(path: Path = DEVICE_MAP) -> list[tuple[int, dict[str, str]]]:
 def _desk_areas(stations_path: Path) -> list[railroad.DeskArea]:
     try:
         return sdm.desk_areas(stations_path)
-    except StagingMapError as exc:
+    except LowerLevelMapError as exc:
         raise DeviceMasterError(str(exc)) from exc
 
 
@@ -164,10 +164,10 @@ def block_end_switches(lines: list[tuple[int, dict]], drawing=None) -> dict[str,
                 continue  # an OS block's placeholder: its switch, not a track's ends
             try:  # by its piece (strand_keys.piece_of: a k/n key is the k-th block of its strand)
                 got = ends.get(strand_keys.piece_of(ph)[0])
-            except StagingMapError as exc:
+            except LowerLevelMapError as exc:
                 raise DeviceMasterError(f"block {r['user_name']}: {exc}") from exc
             out[r["user_name"]] |= set(got or ())
-    for name, sws in _staging_end_switches(lines, (bands, joined, runs)).items():
+    for name, sws in _lower_level_end_switches(lines, (bands, joined, runs)).items():
         out[name] |= sws
     return dict(out)
 
@@ -181,21 +181,21 @@ def _strand_end_switches(bands, joined, found) -> dict[str, set[str]]:
                 refs[t["band"]] = strand_keys.band_refs(bands, joined, t["band"])
             for sid in t["strands"]:
                 ends[refs[t["band"]][sid][0]] = {v for k, v in t["ends"] if k == "sw"}
-    except StagingMapError as exc:
+    except LowerLevelMapError as exc:
         raise DeviceMasterError(str(exc)) from exc
     return ends
 
 
-def _staging_end_switches(lines: list[tuple[int, dict]], drawing) -> dict[str, set[str]]:
+def _lower_level_end_switches(lines: list[tuple[int, dict]], drawing) -> dict[str, set[str]]:
     import build_device_map as bdm
 
     try:
-        lay, _bi, _found = bdm.staging_layer(*drawing)
+        lay, _bi, _found = bdm.lower_level_layer(*drawing)
     except bdm.MapError as exc:
         raise DeviceMasterError(f"the lower level's blocks: {exc}") from exc
-    staging = {r["user_name"] for _n, r in lines if r["level"] == railroad.STAGING_LEVEL and r["layer"] == "block"}
+    lower_level = {r["user_name"] for _n, r in lines if r["level"] == railroad.LOWER_LEVEL and r["layer"] == "block"}
     tracks = {name: t for name, (t, _h) in lay.tracks.items()} | {name: p["track"] for name, p in lay.parts.items()}
-    return {name: {v for k, v in tracks[name]["ends"] if k == "sw"} for name in staging & set(tracks)}
+    return {name: {v for k, v in tracks[name]["ends"] if k == "sw"} for name in lower_level & set(tracks)}
 
 
 def block_end_cps(
@@ -502,10 +502,10 @@ def check_drawing(band, lines: list[tuple[int, dict]], data: Path) -> list[str]:
     """The lower level's rows against the drawing (the module text): the helix tracks drawn from their lower level
     switches, each found by the name store's names in the schematic folder `data`. Every row with a level has a writer
     (hartlib.layout.devices.check_generated), whose --check reads it."""
-    return sdm.check_helix(band, sdm.load(band), strand_keys.staging_names(band, data))
+    return sdm.check_helix(band, sdm.load(band), strand_keys.lower_level_names(band, data))
 
 
-ERRORS = (DeviceMasterError, StagingMapError, railroad.FactsError, MapError, lc.BuildError)
+ERRORS = (DeviceMasterError, LowerLevelMapError, railroad.FactsError, MapError, lc.BuildError)
 
 
 def _part(bad: list[str], fn) -> None:
@@ -518,7 +518,7 @@ def _part(bad: list[str], fn) -> None:
 
 
 def read_mast_files() -> list[str]:
-    """masts.csv's lower level rows read in their shape (StagingMapError on one that is not)."""
+    """masts.csv's lower level rows read in their shape (LowerLevelMapError on one that is not)."""
     sdm.load_signal_masts()
     sdm.mast_facts()
     return []
@@ -548,13 +548,13 @@ def check(band=None) -> list[str]:
     by_level = defaultdict(list)
     for n, r in lines:
         by_level[r["level"]].append((n, r))
-    staging_bad = False
+    lower_level_bad = False
     for level, mine in sorted(by_level.items()):
         got = row_problems(mine, cps, rules=CpRules(ends, places, line_places))
-        staging_bad = staging_bad or (level == railroad.STAGING_LEVEL and bool(got))
+        lower_level_bad = lower_level_bad or (level == railroad.LOWER_LEVEL and bool(got))
         bad += got
     _part(bad, lambda: check_rows(lines, {h.block for h in rr.helix_tracks.values()}))
-    if band is not None and not staging_bad:
+    if band is not None and not lower_level_bad:
         _part(bad, lambda: check_drawing(band, lines, rr.sources.plan_overrides.parent))
     _part(bad, read_mast_files)
     _part(bad, lambda: check_tables([r for _n, r in lines], rr))
@@ -578,8 +578,8 @@ def main(argv=None) -> int:
     if skipped is None:
         try:
             with pd.cache_on():
-                band, _opts, _core = sdm.staging_band()
-        except (StagingMapError, lc.BuildError) as exc:
+                band, _opts, _core = sdm.lower_level_band()
+        except (LowerLevelMapError, lc.BuildError) as exc:
             print(f"ERROR: {exc}", file=sys.stderr)
             return 2
     with pd.cache_on():

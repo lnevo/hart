@@ -69,7 +69,7 @@ LINES = pd.DATA / hand_lists.MAIN_LINES_NAME
 GRAPH = pd.GRAPHS / "main.json"
 COLUMNS = hand_lists.MAIN_LINE_COLUMNS
 SHEETS = hand_lists.SHEETS
-STAGING_GRAPH = pd.GRAPHS / "lower.json"
+LOWER_LEVEL_GRAPH = pd.GRAPHS / "lower.json"
 TIE = 1e-6  # centimetres: two ways this close are a tie
 
 
@@ -343,7 +343,7 @@ def milepost_route(plan: Plan, rows: list[dict]) -> list[list[str]]:
     return hops
 
 
-def staging_keys(overrides: dict, plan: Plan, rows: list[dict]) -> dict:
+def lower_level_keys(overrides: dict, plan: Plan, rows: list[dict]) -> dict:
     """The keys of plan_generated.json's lower section this writes: name_main (the runs of the tracks on a main
     line, hartlib.layout.track_names.edge_run: "1A-23A", which the name store's `name` edit flags main) and milepost_route,
     from the lines. A crossover's link between its halves and a helix track are left out: the plugin marks those
@@ -381,10 +381,10 @@ def main(argv=None) -> int:
         plan, lines = Plan(g, by_label), read_lines("main_upper")
         hops = route(plan, lines)
         st = layer_files.read("plan_overrides", "lower", pd.DATA)
-        sg, sby = prepared(st, "lower", STAGING_GRAPH)
+        sg, sby = prepared(st, "lower", LOWER_LEVEL_GRAPH)
         updates = {
             "main_upper": generated_main_upper(hops, milepost_route(plan, lines)),
-            "lower": staging_keys(st, Plan(sg, sby), read_lines("lower")),
+            "lower": lower_level_keys(st, Plan(sg, sby), read_lines("lower")),
         }
         want = layer_files.generated_texts(updates, pd.DATA)
     except bl.BuildError as exc:  # the plugin is not checked out

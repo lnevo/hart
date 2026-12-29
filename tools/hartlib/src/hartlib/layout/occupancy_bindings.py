@@ -22,7 +22,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from . import devices, level_devices
-from .levels import STAGING
+from .levels import LOWER
 from .railroad_facts import FactsError, MasterRow, device_list
 
 COLUMNS = ("level", "block_id", "block_user_name", "occupancy_sensor_user_name", "cats_discipline")
@@ -49,7 +49,7 @@ def rows(files: devices.Files | Path | str | None = None) -> list[dict[str, str]
         if not (r.level is not None and r.layer == "block" and r.cats_discipline):
             continue
         level = r.level_cell
-        if r.level != STAGING:  # the desks bind the lower level's blocks; a name is unique within a level only
+        if r.level != LOWER:  # the desks bind the lower level's blocks; a name is unique within a level only
             raise FactsError(f"{r.id}: cats_discipline is for lower level (level 1) blocks, not level {level}")
         name = r.user_name
         sensor = by_sensor.get((level, name)) or (by_sensor.get((level, r.part_of)) if r.part_of else None)

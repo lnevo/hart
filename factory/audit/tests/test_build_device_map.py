@@ -229,8 +229,8 @@ class Output(unittest.TestCase):
             self.assertIn(uid, band[x["layer"]], x["user_name"])
 
     def test_no_staging_node_reused(self):
-        staging = {1, 2, 3, 4, 5, 11, 12, 13}
-        self.assertFalse({int(x["node"]) for x in rows() if x["node"]} & staging)
+        lower_level = {1, 2, 3, 4, 5, 11, 12, 13}
+        self.assertFalse({int(x["node"]) for x in rows() if x["node"]} & lower_level)
 
     def test_mast_names_follow_adr005(self):
         import re

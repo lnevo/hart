@@ -56,7 +56,7 @@ Status = Literal["ruled", "proposed"]
 Kind = Literal["pick", "every_route", "not_every_route", "yard", "change_of_line", "track_pick"]
 BlockSet = Literal["Stop", "Approach"]
 BlockClass = Literal["S", "A-own", "A-next", "O"]
-STAGING = 1
+LOWER = 1
 OS_RE = re.compile(r"^OS Switch (\d+)([a-d]?)$")
 SPLIT_RE = re.compile(r"^det:(block:.*)#([12])$")
 REASON: Mapping[Kind, str] = {
@@ -210,7 +210,7 @@ def picking(routes: Sequence[Route]) -> str | None:
 
 
 def _status(level: int, kind: Kind) -> Status:
-    return "ruled" if level == STAGING or kind == "pick" else "proposed"
+    return "ruled" if level == LOWER or kind == "pick" else "proposed"
 
 
 @dataclass(frozen=True)

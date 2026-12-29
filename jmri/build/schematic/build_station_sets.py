@@ -61,13 +61,13 @@ import publish_draft as pd  # noqa: E402  DATA
 from hartlib.layout import hand_lists, layer_files  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 from hartlib.layout import railroad_facts as rf  # noqa: E402
-from hartlib.layout.levels import MAIN_UPPER, STAGING, Level, parse_level  # noqa: E402
+from hartlib.layout.levels import MAIN_UPPER, LOWER, Level, parse_level  # noqa: E402
 from hartlib.layout.railroad_facts import DeskArea, FactsError, station_group_rows  # noqa: E402
 
 STATIONS = pd.DATA / "stations.csv"
 SHEETS = hand_lists.SHEETS_FILE  # the station detail sheets (hartlib.layout.hand_lists.read_sheet_rows)
 # the sections of plan_generated.json and preferences_generated.json this writes, each with its levels' rows
-BUILT: dict[str, tuple[Level, ...]] = {"lower": (STAGING,), "main_upper": MAIN_UPPER}
+BUILT: dict[str, tuple[Level, ...]] = {"lower": (LOWER,), "main_upper": MAIN_UPPER}
 SWITCHES = paths.LAYOUT_DATA / "switches.csv"
 Labels = Mapping[str, tuple[str, ...]]  # {switch number: its labels on the drawings} (switch_labels)
 
@@ -104,7 +104,7 @@ def _split(cell: str) -> tuple[str, ...]:
     return tuple(p.strip() for p in re.split(r"[;,]", cell) if p.strip())
 
 
-def switch_labels(path: Path = SWITCHES, level: Level = STAGING) -> Labels:
+def switch_labels(path: Path = SWITCHES, level: Level = LOWER) -> Labels:
     """{switch number: its labels on the drawings} of `level` in switches.csv (rf.read_switch_rows, every row checked):
     each half cell of a row keyed by its half (119A, 119B), else the number."""
     out: dict[str, tuple[str, ...]] = {}
@@ -122,7 +122,7 @@ def _labelled(switches: tuple[str, ...], labels: Labels) -> tuple[str, ...]:
 
 
 def read_masters(
-    path: Path = STATIONS, switches: Labels | None = None, level: Level = STAGING
+    path: Path = STATIONS, switches: Labels | None = None, level: Level = LOWER
 ) -> tuple[list[DeskArea], list[Station]]:
     """(the desk areas, the stations) of `level` in stations.csv, each in file order (rf.read_desk_areas' rules), their
     switches by the labels in `switches`, the level's switches (switch_labels unless given)."""
@@ -166,11 +166,11 @@ def built_sections(stations: Path = STATIONS, sheets: Path = SHEETS) -> list[str
         used |= {_sheet_level(_where(sheets, line), r) for line, r in hand_lists.read_sheet_rows(sheets)}
     except FactsError as exc:
         raise SetsError(str(exc)) from exc
-    return [section for section, levels in BUILT.items() if STAGING in levels or used & set(levels)]
+    return [section for section, levels in BUILT.items() if LOWER in levels or used & set(levels)]
 
 
 def read_sheets(
-    stations: list[Station], path: Path = SHEETS, stations_path: Path = STATIONS, level: Level = STAGING
+    stations: list[Station], path: Path = SHEETS, stations_path: Path = STATIONS, level: Level = LOWER
 ) -> list[Sheet]:
     """The detail sheets of `level` in file order, each with its stations' names. Stops on a sheet_id that is not
     sheet:<lower-case words joined by ->, a sheet_id or name given twice, or a sheet naming no station or an item that

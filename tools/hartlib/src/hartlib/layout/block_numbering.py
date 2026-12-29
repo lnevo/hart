@@ -2,7 +2,7 @@
 
     numbering = block_numbering.read(names=names)      # the main and upper rows, their ids named by `names`
     block_numbering.bean_names(blocks, numbering)       # {block: (IB:C3:<nnnn>, ILB<1000 + n>)}
-    block_numbering.staging_numbers()                   # the level 1 rows: {device ID: n of IB:AUTO:<nnnn>, ILB<n>}
+    block_numbering.lower_level_numbers()                   # the level 1 rows: {device ID: n of IB:AUTO:<nnnn>, ILB<n>}
 
 Each main and upper block is a JMRI block IB:C3:<nnnn> (level_devices.BLOCK_PREFIX) and a layout block
 ILB<LAYOUT_BLOCK_FIRST - 1 + nnnn>, numbered once over both levels in block_sort order: OS blocks first, then the
@@ -83,7 +83,7 @@ def _rows(path: Path) -> tuple[list[tuple[int, dict[str, str]]], dict[str, int]]
     return others, numbers
 
 
-def staging_numbers(path: Path = PATH) -> dict[str, int]:
+def lower_level_numbers(path: Path = PATH) -> dict[str, int]:
     """{device ID: n} of the level 1 rows: the block is IB:AUTO:<nnnn> and ILB<n>. NumberingError on a bad row."""
     return _rows(Path(path))[1]
 
@@ -95,13 +95,13 @@ def read(path: Path = PATH, names: Mapping[tuple[str, str], str] | None = None) 
     ({(level, id): user name}, default hartlib.layout.devices.user_names(), the repo's), on level 2 or 3. NumberingError on
     any problem, an id neither level has included."""
     path = Path(path)
-    rows, staging = _rows(path)
-    if names is None and (staging or any(r["id"] for _n, r in rows)):
+    rows, lower_level = _rows(path)
+    if names is None and (lower_level or any(r["id"] for _n, r in rows)):
         from . import devices  # the device master reads this module's callers' outputs: import on use
 
         names = devices.user_names()
     lookup = names or {}
-    wrong = sorted(i for i in staging if any((lv, i) in lookup for lv in LEVELS))
+    wrong = sorted(i for i in lower_level if any((lv, i) in lookup for lv in LEVELS))
     if wrong:
         raise NumberingError(f"{path.name}: {', '.join(wrong)}: a main or upper block gives no number")
     numbered, appended, retired, seen = {}, {}, [], set()

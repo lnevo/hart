@@ -95,7 +95,7 @@ from hartlib.layout import tables, tables_build  # noqa: E402
 
 # The build's parts: their names are re-exported below, so callers and tests read them here. Patch a name in the module that calls it (le_names.placeholder_names).
 from le_common import (  # noqa: E402,F401  re-exported: callers and tests read them here
-    staging_switches,
+    lower_level_switches,
     DEVICE_MAP,
     BLOCK_SYS,
     LAYOUT_BLOCK_FIRST,
@@ -106,7 +106,7 @@ from le_common import (  # noqa: E402,F401  re-exported: callers and tests read 
     band_key,
     bare,
     read_csv,
-    STAGING_LEVELS,
+    LOWER_LEVELS,
     band_levels,
     base_bands,
     base_band,
@@ -120,7 +120,7 @@ from le_common import (  # noqa: E402,F401  re-exported: callers and tests read 
 from le_names import (  # noqa: E402,F401  re-exported: callers and tests read them here
     crossover_strands,
     runs,
-    staging_lengths,
+    lower_level_lengths,
     MASTS,
     read_level_masts,
     lcos_rule,
@@ -216,22 +216,22 @@ def build(
     items = _load_items()
     _sheet, le_mod, core = plugin()
     bands, page = _sheet_inputs(bands, page)
-    fit, staging_row = _window(page, le_mod, core)
+    fit, lower_level_row = _window(page, le_mod, core)
     bands = _drawn(bands, page, le_mod, core)
     # The build reads no panel and no live tables: it draws on the generator's base (module text)
     if base_data is None:
         base_data = base_tables()
-    staging, levels_of = _staging_band(bands)
+    lower_level, levels_of = _lower_level_band(bands)
     # whether the drawing holds a level other than the lower level, whose names and masts come from the device master
-    adds = any(lv not in STAGING_LEVELS for lv in levels_of)
+    adds = any(lv not in LOWER_LEVELS for lv in levels_of)
     doc = tables.loads(base_data)
     root = doc.root
     if root.find("LayoutEditor") is not None:
         raise BuildError(f"{BASE_NAME} holds a Layout Editor panel; the build adds the one panel")
-    d = _Drawing(le_mod, core, page, fit, staging_row)
-    named = _names(bands, staging, adds, d)
-    base_ix = {i for i, lv in enumerate(levels_of) if lv in STAGING_LEVELS}  # a hidden join has band None: in none
-    P = _draw_three_levels(bands, named.names, staging, d, _Items(items, base_ix))
+    d = _Drawing(le_mod, core, page, fit, lower_level_row)
+    named = _names(bands, lower_level, adds, d)
+    base_ix = {i for i, lv in enumerate(levels_of) if lv in LOWER_LEVELS}  # a hidden join has band None: in none
+    P = _draw_three_levels(bands, named.names, lower_level, d, _Items(items, base_ix))
     try:
         helix_labels.panel(le_mod, P, bands, pd.DATA)
     except helix_labels.HelixLabelError as exc:
@@ -286,15 +286,15 @@ def _drawn(bands: list[Any], page: Mapping[str, Any], le_mod: Any, core: Any) ->
     return le_station_side(le_stations_by_hand(le_station_labels(drawn)))
 
 
-def _staging_band(bands: list[Any]) -> tuple[str, list[Any]]:
-    """(the lower level band's key, each band's level). One band of the lower level (STAGING_LEVELS), drawn first: the
+def _lower_level_band(bands: list[Any]) -> tuple[str, list[Any]]:
+    """(the lower level band's key, each band's level). One band of the lower level (LOWER_LEVELS), drawn first: the
     lower level band, which the lower level device map names (device_map_as_built_reader.load reads that band, found by
     its level) and every other level is drawn under; its key is the plugin's key for the names and options given for
     it."""
     levels_of = band_levels(bands)
     if base_bands(bands) != [0]:
         raise BuildError(
-            f"the schematic must draw one band of level {', '.join(map(str, sorted(STAGING_LEVELS)))} "
+            f"the schematic must draw one band of level {', '.join(map(str, sorted(LOWER_LEVELS)))} "
             f"(the lower level), first; its bands are "
             + ", ".join(f"{t!r} (level {lv})" for (t, _b, _o), lv in zip(bands, levels_of))
         )
@@ -306,7 +306,7 @@ class _Drawing(NamedTuple):
     core: Any
     page: dict[str, Any]
     fit: Any
-    staging_row: Any
+    lower_level_row: Any
 
 
 class _Names(NamedTuple):
@@ -321,7 +321,7 @@ class _Items(NamedTuple):
     base_ix: set[int]
 
 
-def _names(bands: list[Any], staging: str, adds: bool, d: _Drawing) -> _Names:
+def _names(bands: list[Any], lower_level: str, adds: bool, d: _Drawing) -> _Names:
     """(names by band key, masts.csv's main and upper rows, the lower level band's keys). Main and upper from the device
     master and masts.csv; the lower level from the lower level device map (device_map_as_built_reader.load of the lower
     level band)."""
@@ -330,13 +330,15 @@ def _names(bands: list[Any], staging: str, adds: bool, d: _Drawing) -> _Names:
     skip = base_keys(bands)  # the lower level band's: its names are the lower level device map's
     shared_turnouts(names, skip)
     try:
-        names[staging] = sdm.load(bands[0][1])
-    except sdm.StagingMapError as exc:
+        names[lower_level] = sdm.load(bands[0][1])
+    except sdm.LowerLevelMapError as exc:
         raise BuildError(f"lower level device map: {exc}") from exc
     if adds:  # after the lower level's names: a helix intermediate protects a lower level track
         level_masts(names, level_rows, skip)
-        names[staging]["joins"] = "other"  # the lower level's helix ends join the next level: no block boundary there
-    names[staging]["lengths"] = staging_lengths(names[staging])
+        names[lower_level]["joins"] = (
+            "other"  # the lower level's helix ends join the next level: no block boundary there
+        )
+    names[lower_level]["lengths"] = lower_level_lengths(names[lower_level])
     return _Names(names, level_rows, skip, adds)
 
 
@@ -346,13 +348,13 @@ def grid(page: Mapping[str, Any], le_mod: Any) -> tuple[tuple[float, float], flo
 
 
 def _draw_three_levels(
-    bands: list[Any], names: dict[str, dict[str, Any]], staging: str, d: _Drawing, items: _Items
+    bands: list[Any], names: dict[str, dict[str, Any]], lower_level: str, d: _Drawing, items: _Items
 ) -> Any:
     """Every band at the three-level grid (grid()), no fitting. Each band against the edge its sheet's le_band_align
     gives (preferences.json[lower]: the lower level against the left edge); its labels placed in rounds of their own,
     top band first (labels_by_band); and the gaps between the levels the page's le_gaps (module text). Every crossover
     at its level's le_crossover_angle."""
-    le_mod, core, page, _fit, staging_row = d
+    le_mod, core, page, _fit, lower_level_row = d
     if page.get("band_align"):
         raise BuildError(
             "the schematic's page options hold band_align, which the published sheet would "
@@ -373,7 +375,7 @@ def _draw_three_levels(
                 drawn,
                 names,
                 cell=le_mod.CELL * scale[0],
-                row=staging_row * scale[1],
+                row=lower_level_row * scale[1],
                 page=dict(plain, band_align=le_band_align(bands)),
                 labels_by_band=True,
                 gap=list(gaps),
@@ -385,7 +387,7 @@ def _draw_three_levels(
             # why: the gaps that put each title le_title_clear px under all the band above holds, the lower level's
             # items included
             low = le_mod.band_lows(P, len(drawn) - 1)
-            below = {staging: _items_below(P, items, d)}
+            below = {lower_level: _items_below(P, items, d)}
             for bi, px in room.items():  # the band above bi ends px lower: bi's title moves down by px
                 above = band_key(drawn[bi - 1][0])
                 below[above] = max(low[bi - 1], below.get(above, low[bi - 1])) + px

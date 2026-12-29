@@ -5,7 +5,7 @@ from the plan, then the owner's values in devices_field.csv go over it (owner_ov
   role and device ID its caller gives; no role is read off a name.
 - switch_device_rows: a switch's turnout, its LCC alias and its two feedback rows, given where each is wired (main
   and upper: the rule's proposal or wiring.csv's frozen row, build_device_map.build; the lower level: wiring.csv as
-  built, build_device_map.staging_switch_rows).
+  built, build_device_map.lower_level_switch_rows).
 - check_unique: one row per device in a built set of rows.
 - owner_over: a generated master row with its field row's cells over it (hartlib.layout.devices.FIELD_COLUMNS), its
   description written again; a row with no field row is returned as it is.

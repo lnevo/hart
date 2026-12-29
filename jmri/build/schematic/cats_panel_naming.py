@@ -75,7 +75,7 @@ def _key_strands(out: Bands, bl: ModuleType) -> None:
             continue
         try:
             refs = strand_keys.band_refs(out, joined, bi)
-        except strand_keys.StagingMapError as exc:
+        except strand_keys.LowerLevelMapError as exc:
             raise CatsPanelError(f"{title}: {exc}") from exc
         for sid, ref in refs.items():  # one desk block per strand on main and upper
             band["strands"][sid]["trial"] = strand_keys.strand_placeholders(ref)[0]

@@ -387,7 +387,7 @@ class TheParts(unittest.TestCase):
                 D.describe(part(level=level)),
                 "Piece Track 9-11 of block OS Switch 9: a JMRI block of its own on OS Switch 9's occupancy sensor.",
             )
-        self.assertFalse(hasattr(D, "STAGING_LEVELS"))
+        self.assertFalse(hasattr(D, "LOWER_LEVELS"))
 
     def test_the_block_it_names_is_on_the_parts_own_level(self):
         other = block(level="2", assignment="none", system_name="", jmri_name="", layout_block="")

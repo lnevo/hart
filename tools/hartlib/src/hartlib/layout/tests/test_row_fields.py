@@ -124,7 +124,7 @@ class TheReadersTakeFields(unittest.TestCase):
         self.assertTrue(block_lengths.plan_blocks())
         self.assertTrue(drawing_keys.read(("1", "2", "3")).ids)
         wiring.field_heads()
-        self.assertTrue(railroad_facts.read_staging_rows(devices.MASTER))
+        self.assertTrue(railroad_facts.read_lower_level_rows(devices.MASTER))
         self.assertTrue(railroad_facts.read_device_map(devices.MASTER).rows)
         self.assertTrue(railroad_invariants.master_rows(railroad.Railroad(upto="inputs")))
 

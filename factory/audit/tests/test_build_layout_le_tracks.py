@@ -305,7 +305,7 @@ class LevelMasts(unittest.TestCase):
             le.append(copy.deepcopy(tables.generated_marker_label()))
             le.append(copy.deepcopy(tables.generated_marker_label()))
             path.write_bytes(ET.tostring(root))
-            audit = AUDIT.audit_source("t", path, AUDIT.load_staging_masts())
+            audit = AUDIT.audit_source("t", path, AUDIT.load_lower_level_masts())
         self.assertTrue(any("generated-panel markers" in e for e in audit.errors), audit.errors)
 
 

@@ -11,8 +11,8 @@ import mast_plan
 import plan_bands
 import plan_tracks
 import publish_draft as pd
-from device_map_inputs import STAGING_SHEET
-from device_map_mast_records import BlockNames, RuleError, Seqs, SolvedSheet, StagingLayer, StagingMast
+from device_map_inputs import LOWER_LEVEL_SHEET
+from device_map_mast_records import BlockNames, RuleError, Seqs, SolvedSheet, LowerLevelLayer, LowerLevelMast
 from hartlib.layout import layer_files, level_masts
 from mast_plan import Intermediate, MastPlan
 from mast_rule import HomeMast
@@ -25,7 +25,7 @@ VIRTUAL_KIND = "one-low"
 def levels() -> dict[str, int]:
     """{band title: level} of the lower level's plan overrides, read on first use (not on import)."""
     if not _LEVELS:
-        _LEVELS.update(plan_bands.band_levels(layer_files.read("plan_overrides", STAGING_SHEET, pd.DATA)))
+        _LEVELS.update(plan_bands.band_levels(layer_files.read("plan_overrides", LOWER_LEVEL_SHEET, pd.DATA)))
     return _LEVELS
 
 
@@ -43,7 +43,7 @@ def with_lengths(runs: list[mast_plan.Run], cm: Mapping[str, float]) -> list[mas
 
 def plan_edge(band: Band, sids: Iterable[str], stored: Mapping[str, str]) -> tuple[str, list[str]]:
     """(the plan graph edge a run's strands come from, every track name the name store gives a strand of that edge:
-    `stored`, {strand: name}, strand_keys.staging_names), as build_signals.py checks a mast's schematic run:
+    `stored`, {strand: name}, strand_keys.lower_level_names), as build_signals.py checks a mast's schematic run:
     one edge, a strand's own suffix (".0", ".1") dropped."""
     strands = band["strands"]
     edges = sorted({re.sub(r"\.\d+$", "", strands[s]["edge"]) for s in sids})
@@ -74,7 +74,7 @@ def run_seqs(band: Band, names: BlockNames, cm: Mapping[str, float]) -> Seqs:
     return seqs
 
 
-def home_entry(layer: StagingLayer, m: HomeMast, seqs: Seqs, chains: Mapping[Leg, list[str]]) -> StagingMast:
+def home_entry(layer: LowerLevelLayer, m: HomeMast, seqs: Seqs, chains: Mapping[Leg, list[str]]) -> LowerLevelMast:
     """One home mast of the plan (`m`) in generate's columns: at its switch's leg when the block boundary is there,
     else at the anchor where its OS block ends; RuleError when it has no block to face."""
     band, names, cm, parts = layer.band, layer.names, layer.cm, layer.parts
@@ -105,7 +105,7 @@ def home_entry(layer: StagingLayer, m: HomeMast, seqs: Seqs, chains: Mapping[Leg
         if back > drawn:
             back = track_cm - back
     far_label = nodes[far[0]].get("label") if nodes[far[0]]["kind"] == "switch" else ""
-    return StagingMast(
+    return LowerLevelMast(
         mast=f"Mast {m['name']}",
         cp=m["cp"],
         switch=m["switch"] if at_turnout else "",
@@ -130,10 +130,10 @@ def home_entry(layer: StagingLayer, m: HomeMast, seqs: Seqs, chains: Mapping[Leg
 
 def intermediate_entry(
     band: Band, x: Intermediate, chains: Mapping[Leg, list[str]], stored: Mapping[str, str]
-) -> StagingMast:
+) -> LowerLevelMast:
     """One intermediate of the plan (`x`) in generate's columns: one searchlight head, at no switch."""
     edge, track_names = plan_edge(band, chains[(x["start"][0], x["start"][1])], stored)
-    return StagingMast(
+    return LowerLevelMast(
         mast=f"Mast {x['name']}",
         cp=x["cp"],
         switch="",
@@ -154,15 +154,15 @@ def intermediate_entry(
     )
 
 
-def generate(layer: StagingLayer, planned: MastPlan) -> list[StagingMast]:
+def generate(layer: LowerLevelLayer, planned: MastPlan) -> list[LowerLevelMast]:
     """The visible lower level masts in the columns the files take, from mast_plan.plan's home masts and intermediates
-    on the lower level band (`layer`: its block layer `names` and block lengths `cm`, plan_cm): StagingMast entries in
-    the plan's order; role (hartlib.layout.devices.ROLES) is home or intermediate, as the plan places the mast. A home
-    mast stands at its switch's leg when the block boundary is there (a turnout mast), else on the anchor where the
+    on the lower level band (`layer`: its block layer `names` and block lengths `cm`, plan_cm): LowerLevelMast entries
+    in the plan's order; role (hartlib.layout.devices.ROLES) is home or intermediate, as the plan places the mast. A
+    home mast stands at its switch's leg when the block boundary is there (a turnout mast), else on the anchor where the
     switch's own OS block ends (an anchor mast, no switch); a part of the OS block (a JMRI block of its own, `parts`) is
     inside it, as mast_plan reads the layer (plan). It faces the JMRI block next to that boundary (Mast 32R: Track
     29-31), and its lengths are the JMRI blocks' (block_lengths.csv), as build_signals.check_lengths reads them. A
-    mast's `names` are the name store's for its run's plan edge (`stored`: strand_keys.staging_names of
+    mast's `names` are the name store's for its run's plan edge (`stored`: strand_keys.lower_level_names of
     `band`, plan_edge)."""
     seqs = run_seqs(layer.band, layer.names, layer.cm)
     chains = run_strands(layer.band)
@@ -173,7 +173,7 @@ def generate(layer: StagingLayer, planned: MastPlan) -> list[StagingMast]:
 
 def virtual_masts(
     band: Band, planned: MastPlan, cps: Mapping[str, str], stored: Mapping[str, str]
-) -> list[StagingMast]:
+) -> list[LowerLevelMast]:
     """The lower level's hidden routing masts in the columns generate() gives, from mast_plan.plan's virtual masts (only
     where a visible mast's route reaches a buffer stop first: 4LA, 4LB, 10LA, 10LB, 12L), `cps` naming
     each switch's control point (the drawings'), `stored` the name store's strand names (generate)."""
@@ -182,7 +182,7 @@ def virtual_masts(
     for m in planned["virtual"]:
         edge, track_names = plan_edge(band, chains[(m["node"], m["leg"])], stored)
         out.append(
-            StagingMast(
+            LowerLevelMast(
                 mast=level_masts.user_name(m["name"]),
                 cp=cps[m["switch"]],
                 kind=VIRTUAL_KIND,
@@ -207,7 +207,7 @@ def virtual_masts(
 
 def plan(
     sheet: SolvedSheet,
-    layer: StagingLayer,
+    layer: LowerLevelLayer,
     locks: Mapping[str, str],
     no_train: frozenset[frozenset[str]] = frozenset(),
 ) -> MastPlan:

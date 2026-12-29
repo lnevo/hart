@@ -19,7 +19,7 @@ import audit_panel_contracts as apc  # noqa: E402
 devices = apc.devices
 
 
-def row(name, comment, *, level=apc.levels.STAGING, layer="block", stop="yes"):
+def row(name, comment, *, level=apc.levels.LOWER, layer="block", stop="yes"):
     return apc.railroad_facts.DeviceRow(
         level=level, layer=layer, user_name=name, role="track", jmri_comment=comment, stop=stop
     )

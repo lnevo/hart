@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple, cast
 from . import lcos_nodes, wiring
 from .device_ids import HEAD_PLACES
 from .levels import Level
-from .railroad_facts import STAGING_LEVEL, FactsError
+from .railroad_facts import LOWER_LEVEL, FactsError
 from .wiring import LOCAL, Kind, Wire
 
 if TYPE_CHECKING:
@@ -113,7 +113,7 @@ class Names:
                 return form.format(*m.groups())
         return ""
 
-    def _staging_name(self, level: str, ident: str, where: str) -> str:
+    def _lower_level_name(self, level: str, ident: str, where: str) -> str:
         from . import devices
 
         name = self._field_names().get((level, ident))
@@ -135,7 +135,7 @@ class Names:
                     devices.user_names(self.files) if self.files is not None else wiring.names_beside(self.path)
                 )
             except FactsError as exc:
-                if level != STAGING_LEVEL:
+                if level != LOWER_LEVEL:
                     raise LoadFailed(str(exc)) from exc
                 self.merged = {}
                 self.unloaded = str(exc)
@@ -146,15 +146,15 @@ class Names:
 
         if self.given is not None:
             return devices.name_of(self.given, level, ident, where)
-        if level == STAGING_LEVEL:
-            name = self._staging_name(level, ident, where)
+        if level == LOWER_LEVEL:
+            name = self._lower_level_name(level, ident, where)
             if name:
                 return name
             # no field row (a lower level head or mast the mast rule names, a detector): the merged view; when that does
             # not load either (a field row taken out or moved to another id), the row stays unnamed and the lower level
             # builder, which finds it by id, says what is missing
         merged = self._merged_names(level)
-        if level == STAGING_LEVEL and self.unloaded:
+        if level == LOWER_LEVEL and self.unloaded:
             return ""
         return devices.name_of(merged or {}, level, ident, where)
 

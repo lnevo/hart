@@ -89,7 +89,7 @@ class LoaderTest(unittest.TestCase):
             facts.load_switches(self.data)
 
     def test_levels_come_from_switches_and_control_points(self) -> None:
-        levels = facts.staging_levels()
+        levels = facts.lower_level_row_levels()
         self.assertEqual(levels[("turnout", "Switch 9")], "1")  # switches.csv
         self.assertEqual(levels[("fb", "FB Switch 9 N")], "1")  # its switch
         self.assertEqual(levels[("block", "Track Main East")], "1")  # a leg of Switch 7 and 33
@@ -100,10 +100,10 @@ class LoaderTest(unittest.TestCase):
         def row(cp):
             return dict(layer="block", user_name="Track X", role="track", cp=cp)
 
-        self.assertEqual(facts.staging_levels(rows=[row("Brick;West Yard")]), {("block", "Track X"): "1"})
-        self.assertEqual(facts.staging_levels(rows=[row("Brick;Nowhere")]), {})  # a place with no level
-        self.assertEqual(facts.staging_levels(rows=[row("Princess;CP 127")]), {})  # places on two levels
-        self.assertEqual(facts.staging_levels(rows=[row("")]), {})
+        self.assertEqual(facts.lower_level_row_levels(rows=[row("Brick;West Yard")]), {("block", "Track X"): "1"})
+        self.assertEqual(facts.lower_level_row_levels(rows=[row("Brick;Nowhere")]), {})  # a place with no level
+        self.assertEqual(facts.lower_level_row_levels(rows=[row("Princess;CP 127")]), {})  # places on two levels
+        self.assertEqual(facts.lower_level_row_levels(rows=[row("")]), {})
 
     def test_a_control_point_without_a_level_is_refused(self) -> None:
         self.move_princess("")
@@ -112,7 +112,7 @@ class LoaderTest(unittest.TestCase):
 
     def test_a_mast_follows_its_control_point_to_a_new_level(self) -> None:
         self.move_princess("2")
-        levels = facts.staging_levels(self.data)
+        levels = facts.lower_level_row_levels(self.data)
         self.assertEqual(levels[("mast", "Mast 38LA")], "2")
         self.assertEqual(levels[("turnout", "Switch 37")], "1")  # switches.csv still says 1
 

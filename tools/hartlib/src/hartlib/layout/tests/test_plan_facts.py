@@ -30,13 +30,13 @@ class HelixTracks(unittest.TestCase):
             self.assertIs(getattr(rf, name), getattr(plan_facts, name), name)
 
     def test_the_staging_helix_ends(self) -> None:
-        staging = ends(
+        lower_level = ends(
             [7, "thrown", "Up", "helix", "x"],
             [9, "closed", "Yard", "track"],
             "text",
             [11, "closed", "Down", "helix", "y"],
         )
-        self.assertEqual(plan_facts._helix_feet(staging, PATH), {"Up": "7", "Down": "11"})
+        self.assertEqual(plan_facts._helix_feet(lower_level, PATH), {"Up": "7", "Down": "11"})
         self.assertEqual(plan_facts._helix_feet({}, PATH), {})
 
     def test_what_stops_the_staging_helix_ends(self) -> None:
@@ -47,10 +47,10 @@ class HelixTracks(unittest.TestCase):
                 [7, "thrown", "Up", "helix", "x"], [9, "closed", "Up", "helix", "y"]
             ),
         }
-        for message, staging in cases.items():
+        for message, lower_level in cases.items():
             with self.subTest(message=message):
                 with self.assertRaises(FactsError) as ctx:
-                    plan_facts._helix_feet(staging, PATH)
+                    plan_facts._helix_feet(lower_level, PATH)
                 self.assertIn("plan_overrides.json[lower]:", str(ctx.exception))
                 self.assertIn(message, str(ctx.exception))
 

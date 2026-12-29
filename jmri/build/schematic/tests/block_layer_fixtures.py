@@ -21,10 +21,10 @@ HEAD = ",".join(BL.block_override_rows.OVERRIDE_COLUMNS) + "\n"
 
 
 def owned_switch_rows(files: devices.Files | None = None, path: Path | None = None) -> list[bdm.MasterCells]:
-    """build_device_map.staging_switch_rows as master rows, the owner's values over them as owned_rows puts them."""
+    """build_device_map.lower_level_switch_rows as master rows, the owner's values over them as owned_rows puts them."""
     files = files or bdm.device_files()
     field = devices.field_index(files)
-    made = bdm.master_rows(bdm.staging_switch_rows(files, path))
+    made = bdm.master_rows(bdm.lower_level_switch_rows(files, path))
     return [bdm.owner_over(r, field.get(devices.key_of(r))) for r in made]
 
 

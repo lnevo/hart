@@ -61,8 +61,8 @@ def numbered(rows):
 
 
 class SwitchFacts(unittest.TestCase):
-    """The lower level switches come from hartlib.layout.railroad (le_common.staging_switches); a file it cannot read
-    stops with StagingMapError, as every other lower level map problem does."""
+    """The lower level switches come from hartlib.layout.railroad (le_common.lower_level_switches); a file it cannot
+    read stops with LowerLevelMapError, as every other lower level map problem does."""
 
     def test_closed_legs_are_the_staging_rows_of_switches_csv(self):
         # the file gives IDs; their names are the name store's
@@ -78,8 +78,8 @@ class SwitchFacts(unittest.TestCase):
             raise sdm.lc.BuildError("lower level switches: switches.csv line 3: hand is L, R or blank, got 'X'")
 
         with (
-            unittest.mock.patch.object(sdm.lc, "staging_switches", bad),
-            self.assertRaisesRegex(sdm.StagingMapError, "switches.csv line 3"),
+            unittest.mock.patch.object(sdm.lc, "lower_level_switches", bad),
+            self.assertRaisesRegex(sdm.LowerLevelMapError, "switches.csv line 3"),
         ):
             sdm.closed_legs()
 
@@ -207,9 +207,9 @@ class Pure(unittest.TestCase):
         got = {k: v[0] for k, v in sk.band_refs(bands, joined, 0).items()}
         self.assertEqual(got, {"e1": "121AB-125BC", "e2": "225D-229A", "e3": "121AC-127BA"})
         self.assertEqual({k: v[0] for k, v in sk.band_refs(bands, joined, 1).items()}, {"e9": "121AC-127BA"})
-        with self.assertRaisesRegex(sdm.StagingMapError, "connector L: a run ends at it"):
+        with self.assertRaisesRegex(sdm.LowerLevelMapError, "connector L: a run ends at it"):
             sk.piece_refs(b)
-        with self.assertRaisesRegex(sdm.StagingMapError, "connector L is joined to no other band"):
+        with self.assertRaisesRegex(sdm.LowerLevelMapError, "connector L is joined to no other band"):
             sk.band_refs(bands, {}, 0)
 
     def test_a_strands_keys_count_from_its_pieces_first_end(self):
@@ -221,7 +221,7 @@ class Pure(unittest.TestCase):
             sk.strand_placeholders(("5C-7B", False), 0)
         self.assertEqual(sdm.piece_of("Track 37C-39C #2 1/2"), ("37C-39C #2", 1, 2))
         self.assertEqual(sdm.piece_of("Track 107B-107C #1"), ("107B-107C #1", 1, 1))
-        with self.assertRaisesRegex(sdm.StagingMapError, "'OS Switch 9' is no track trial key"):
+        with self.assertRaisesRegex(sdm.LowerLevelMapError, "'OS Switch 9' is no track trial key"):
             sdm.piece_of("OS Switch 9")
 
     def test_the_os_layer_gives_each_part_to_its_block(self):
@@ -235,7 +235,7 @@ class Pure(unittest.TestCase):
         got = sdm.os_layer(names, parts)
         self.assertEqual(got["blocks"], {"e1": ["OS Switch 1", "OS Switch 3"], "e2": ["Track W-1"]})
         self.assertEqual(names["blocks"]["e1"], ["Track 1-3 at 1", "Track 1-3 at 3"])  # a copy
-        with self.assertRaisesRegex(sdm.StagingMapError, "part of another part"):
+        with self.assertRaisesRegex(sdm.LowerLevelMapError, "part of another part"):
             sdm.os_layer(names, {"Track 1-3 at 1": "Track 1-3 at 3", "Track 1-3 at 3": "OS Switch 3"})
 
     def test_two_runs_with_the_same_ends_stop(self):
@@ -243,11 +243,11 @@ class Pure(unittest.TestCase):
             {"a": sw("1"), "b": sw("3")},
             {"e1": dict(src=("a", "B"), dst=("b", "A")), "e2": dict(src=("b", "A"), dst=("a", "B"))},
         )
-        with self.assertRaisesRegex(sdm.StagingMapError, "both run 1B-3A"):
+        with self.assertRaisesRegex(sdm.LowerLevelMapError, "both run 1B-3A"):
             sk.piece_refs(b)
 
     def test_a_switch_label_that_is_no_number_stops(self):
-        with self.assertRaisesRegex(sdm.StagingMapError, "no switch number"):
+        with self.assertRaisesRegex(sdm.LowerLevelMapError, "no switch number"):
             sdm.placeholders(band({"a": sw("7x")}, {}))
 
     def test_a_block_with_no_occupancy_row_stops(self):
@@ -346,7 +346,7 @@ class Files(unittest.TestCase):
         import build_layout_le as blb
 
         try:
-            cls.band, _opts, _core = sdm.staging_band()
+            cls.band, _opts, _core = sdm.lower_level_band()
         except (blb.BuildError, SystemExit) as exc:
             raise unittest.SkipTest(f"schematic-maps plugin not available: {exc}")
         cls.names = sdm.load(cls.band)
@@ -358,20 +358,20 @@ class Files(unittest.TestCase):
         self.assertEqual(self.names["idents"]["turnouts"]["TOL34511"], "TO1")  # switches.csv le_ident
 
     def test_the_helix_tracks_are_found_by_the_name_stores_names_not_the_drawings(self):
-        """check_helix finds each helix track by the name store's name of its strand (staging_names, by the strand's
+        """check_helix finds each helix track by the name store's name of its strand (lower_level_names, by the strand's
         ID): the drawn names are not read (naming-layers step 3b)."""
         import copy
 
-        stored = sk.staging_names(self.band, sdm.pd.DATA)
+        stored = sk.lower_level_names(self.band, sdm.pd.DATA)
         self.assertEqual({stored[s] for s in stored if stored[s].startswith("Helix")}, {"Helix Outer", "Helix Inner"})
         drawn = copy.deepcopy(self.band)
         for s in drawn["strands"].values():
             s["name"] = ""
-        self.assertEqual(sdm.check_helix(drawn, self.names, sk.staging_names(drawn, sdm.pd.DATA)), [])
+        self.assertEqual(sdm.check_helix(drawn, self.names, sk.lower_level_names(drawn, sdm.pd.DATA)), [])
         self.assertEqual(len(sdm.check_helix(self.band, self.names, {})), 2)  # no stored name: not found
 
     def test_the_names_come_from_the_folder_given(self):
-        """staging_names reads the store of the schematic folder it is given, not publish_draft.DATA."""
+        """lower_level_names reads the store of the schematic folder it is given, not publish_draft.DATA."""
         with tempfile.TemporaryDirectory() as root:
             data = Path(root) / "schematic"
             shutil.copytree(sdm.pd.DATA, data, symlinks=True)
@@ -379,10 +379,10 @@ class Files(unittest.TestCase):
             text = devices.field_path(sdm.pd.DATA.parent).read_text(encoding="utf-8")
             self.assertIn(",Track S-1,", text)
             field.write_text(text.replace(",Track S-1,", ",Track S-9,", 1), encoding="utf-8")
-            got = sk.staging_names(self.band, data)
+            got = sk.lower_level_names(self.band, data)
         self.assertIn("S-9", got.values())
         self.assertNotIn("S-1", got.values())
-        self.assertIn("S-1", sk.staging_names(self.band, sdm.pd.DATA).values())
+        self.assertIn("S-1", sk.lower_level_names(self.band, sdm.pd.DATA).values())
 
     def _copy(self, edit):
         tmp = Path(tempfile.mkdtemp())
@@ -402,14 +402,14 @@ class Files(unittest.TestCase):
 
     def test_a_missing_block_of_a_split_track_stops(self):
         # a row left with no key stops the one reader (hartlib.layout.drawing_keys); a k/n key moved off its row stops load
-        with self.assertRaisesRegex(sdm.StagingMapError, r"Track 1-3 at 1 \(level 1, block\) has no trial_name"):
+        with self.assertRaisesRegex(sdm.LowerLevelMapError, r"Track 1-3 at 1 \(level 1, block\) has no trial_name"):
             sdm.load(self.band, sdm.LoadOptions(device_map=self._without("Track 1B-3A 1/2")))
 
         def edit(rows):
             hit = next(r for r in rows if r["user_name"] == "Track 1-3 at 1" and r["layer"] == "block")
             hit["trial_name"] = "Track 1B-3A 3/3"
 
-        with self.assertRaisesRegex(sdm.StagingMapError, "track 1B-3A: blocks .* are not 1/n to n/n"):
+        with self.assertRaisesRegex(sdm.LowerLevelMapError, "track 1B-3A: blocks .* are not 1/n to n/n"):
             sdm.load(self.band, sdm.LoadOptions(device_map=self._copy(edit)[0]))
 
     def test_a_part_is_a_block_of_its_own_inside_the_block_it_names(self):
@@ -419,7 +419,7 @@ class Files(unittest.TestCase):
         self.assertEqual(self.names["blocks"][sid], ["Track 35-37"])
         both = next(s for s, (p, _r) in sk.piece_refs(self.band).items() if p == "1B-3A")
         self.assertEqual(self.names["blocks"][both], ["Track 1-3 at 1", "Track 1-3 at 3"])
-        parts = sdm.staging_parts()
+        parts = sdm.lower_level_parts()
         self.assertEqual(len(parts), 14)  # the halves of 35-39 stay inside their OS blocks (inside yes)
         layer = sdm.os_layer(self.names, parts)
         self.assertEqual(
@@ -430,7 +430,7 @@ class Files(unittest.TestCase):
         def edit(rows):  # the part row of 35B-37A gone
             rows[:] = [r for r in rows if not (r["user_name"] == "Track 35-37" and r["layer"] == "block")]
 
-        with self.assertRaisesRegex(sdm.StagingMapError, r"track 35B-37A \(e\d+\) is on no block row"):
+        with self.assertRaisesRegex(sdm.LowerLevelMapError, r"track 35B-37A \(e\d+\) is on no block row"):
             sdm.load(self.band, sdm.LoadOptions(device_map=self._copy(edit)[0]))
 
     def test_a_piece_on_two_rows_stops(self):
@@ -439,14 +439,14 @@ class Files(unittest.TestCase):
             hit["trial_name"] += ", Track 35B-37A"
 
         with self.assertRaisesRegex(
-            sdm.StagingMapError,
+            sdm.LowerLevelMapError,
             r"trial_name Track 35B-37A is given to OS Switch 37 \(level 1, block\) and "
             r"Track 35-37 \(level 1, block\)",
         ):
             sdm.load(self.band, sdm.LoadOptions(device_map=self._copy(edit)[0]))
 
     def test_a_missing_turnout_placeholder_stops(self):
-        with self.assertRaisesRegex(sdm.StagingMapError, r"Switch 1 \(level 1, turnout\) has no trial_name"):
+        with self.assertRaisesRegex(sdm.LowerLevelMapError, r"Switch 1 \(level 1, turnout\) has no trial_name"):
             sdm.load(self.band, sdm.LoadOptions(device_map=self._without("Switch 1")))
 
         def edit(rows):  # Switch 1's key on its LCC alias, which holds no piece
@@ -454,7 +454,7 @@ class Files(unittest.TestCase):
                 if r["level"] == "1" and r["layer"] == "turnout" and r["user_name"] == "Switch 1":
                     r["trial_name"] = "Switch 999"
 
-        with self.assertRaisesRegex(sdm.StagingMapError, "no turnout row has trial_name Switch 1"):
+        with self.assertRaisesRegex(sdm.LowerLevelMapError, "no turnout row has trial_name Switch 1"):
             sdm.load(self.band, sdm.LoadOptions(device_map=self._copy(edit)[0]))
 
     def test_a_device_not_in_tables_stops(self):
@@ -476,7 +476,7 @@ class Files(unittest.TestCase):
             sdm.MASTS.read_text(encoding="utf-8").replace("Mast 2L,st:brick,1,", "Mast 2L,st:brick,99,"),
             encoding="utf-8",
         )
-        with self.assertRaisesRegex(sdm.StagingMapError, "Mast 2L is on switch '99', which no turnout row"):
+        with self.assertRaisesRegex(sdm.LowerLevelMapError, "Mast 2L is on switch '99', which no turnout row"):
             sdm.load(self.band, sdm.LoadOptions(masts_path=bad))
 
     def test_the_run_walk_counts_a_block_through_a_turnback_once(self):
@@ -484,7 +484,7 @@ class Files(unittest.TestCase):
         for _start, seq, _end in runs:
             self.assertFalse([b for a, b in zip(seq, seq[1:]) if a == b], seq)
         self.assertIn(["Track Brick-Plane"], [seq for _s, seq, _e in runs])
-        chains = sdm.staging_chains(self.band, self.names)
+        chains = sdm.lower_level_chains(self.band, self.names)
         self.assertEqual(len(chains), len(runs))
         # the track from Switch 35 to Switch 37 is the part Track 35-37 (inside OS Switch 35a): its gap is at
         # Switch 37's points
@@ -529,9 +529,9 @@ class DeviceMapBuild(unittest.TestCase):
         cls.panel = tables.layout_editor(tables.loads(cls.data).root, blb.TEMPLATE_PANEL)
 
     def test_every_staging_mast_is_placed_once_with_no_entry_exit_sensor(self):
-        staging = set(sdm.mast_facts())
-        placed = [m["mast"] for m in self.B.slots_module().Index(self.panel).masts() if m["mast"] in staging]
-        self.assertEqual(sorted(placed), sorted(staging))
+        lower_level = set(sdm.mast_facts())
+        placed = [m["mast"] for m in self.B.slots_module().Index(self.panel).masts() if m["mast"] in lower_level]
+        self.assertEqual(sorted(placed), sorted(lower_level))
         self.assertFalse([el for el in self.panel.iter() if any(k.endswith("boundsensor") for k in el.attrib)])
 
     def test_the_status_cluster_is_on_the_panel_by_name(self):
@@ -544,7 +544,7 @@ class DeviceMapBuild(unittest.TestCase):
         import le_checks
         from unittest import mock
 
-        with mock.patch.object(sdm, "mast_facts", side_effect=sdm.StagingMapError("x is on switch 99")):
+        with mock.patch.object(sdm, "mast_facts", side_effect=sdm.LowerLevelMapError("x is on switch 99")):
             with self.assertRaisesRegex(self.B.BuildError, "lower level device map: x is on switch 99"):
                 le_checks.mast_turnouts([])
 

@@ -41,7 +41,7 @@ class StrandNames(unittest.TestCase):
         with (
             mock.patch.object(sk, "band_refs", return_value=REFS),
             mock.patch.object(sk.track_names, "piece_names", side_effect=sk.track_names.TrackNameError("bad")),
-            self.assertRaisesRegex(sk.StagingMapError, "^Main level: bad$"),
+            self.assertRaisesRegex(sk.LowerLevelMapError, "^Main level: bad$"),
         ):
             sk.strand_names([("Main level", {}, {})], {}, 0, sk.NameStore({}))
 
@@ -55,7 +55,7 @@ class Keys(unittest.TestCase):
     def test_a_track_key_reads_back_to_its_piece(self) -> None:
         self.assertEqual(sk.piece_of("Track 37C-39C #2 1/2"), ("37C-39C #2", 1, 2))
         self.assertEqual(sk.piece_of(sk.track_placeholder("5C-7B", 1, 1)), ("5C-7B", 1, 1))
-        with self.assertRaisesRegex(sk.StagingMapError, "is no track trial key"):
+        with self.assertRaisesRegex(sk.LowerLevelMapError, "is no track trial key"):
             sk.piece_of("OS Switch 5")
 
     def test_a_strand_carries_at_least_one_block(self) -> None:

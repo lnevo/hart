@@ -32,7 +32,7 @@ __all__ = [
     "MASTS",
     "PLAIN_TURNOUTS",
     "ROOT",
-    "STAGING_LEVELS",
+    "LOWER_LEVELS",
     "TABLES",
     "THROWN",
     "Cells",
@@ -48,8 +48,8 @@ GUI = parked.FOLDER / "ctc/GUIObjects.xml"
 DESKS = (ROOT / "cats/panels/HART_CTC.xml", ROOT / "cats/panels/HART_ABS.xml")
 MASTS = railroad.Sources.under().masts  # masts.csv: each mast's level, facing and protected blocks
 # the lower level (its field masts and turnouts), and the main and upper levels (on virtual heads and turnouts)
-STAGING_LEVELS = (int(railroad.STAGING_LEVEL),)
-ADDED_LEVELS = tuple(lv for lv in level_masts.LEVELS if lv not in STAGING_LEVELS)
+LOWER_LEVELS = (int(railroad.LOWER_LEVEL),)
+ADDED_LEVELS = tuple(lv for lv in level_masts.LEVELS if lv not in LOWER_LEVELS)
 DEVICE_MAP = railroad.Sources.under().devices  # the device master: the main and upper block names
 
 CLOSED, THROWN = "2", "4"

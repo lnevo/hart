@@ -69,7 +69,7 @@ class Sections(NamedTuple):
     """The article's parts, in page order."""
 
     intro: str
-    staging: str
+    lower_level: str
     lengths: str
     main: str
     upper: str  # "" for an empty upper level: the page leaves it out
@@ -237,7 +237,7 @@ def intro_text(meta: Meta) -> str:
     )
 
 
-def staging_text(low: LevelMeta, fig: str) -> str:
+def lower_level_text(low: LevelMeta, fig: str) -> str:
     if not set(low["labels"]) >= TERMINAL_SWITCHES:
         raise LevelsPageError(
             "the lower level drawing has no Switch 7, 9, 11 and 13; the engine terminal text needs them"
@@ -336,13 +336,13 @@ def sections(levels: Path, meta: Meta) -> Sections:
     lv = meta["levels"]
     fig = figures(levels, meta)
     helix = helix_rows(meta, blocks)
-    staging = staging_text(lv["lower"], fig["lower"])
+    lower_level = lower_level_text(lv["lower"], fig["lower"])
     intro = intro_text(meta)
     loop, run = timed_groups(blocks, measured)
     notes = {name: m.note for name, m in measured.items()}
     return Sections(
         intro=intro,
-        staging=staging,
+        lower_level=lower_level,
         lengths=lengths_text(meta["plan"], loop, run, notes),
         main=main_text(lv["main"], fig["main"], "upper" in fig),
         upper=upper_text(lv["upper"], fig["upper"]) if "upper" in fig else "",
@@ -386,7 +386,7 @@ def body(t: Sections) -> str:
     return (
         t.intro
         + '<section id="staging"><h2><span class="num">01</span>Lower level</h2>'
-        + t.staging
+        + t.lower_level
         + t.lengths
         + "</section>"
         '<section id="main"><h2><span class="num">02</span>Main level</h2>'

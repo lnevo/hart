@@ -80,7 +80,7 @@ class Layers(unittest.TestCase):
     def test_each_file_is_read_once(self) -> None:
         rr = R.Railroad(upto="device_map")
         self.assertIs(rr.device_map, rr.device_map)
-        self.assertIs(rr.staging_devices, rr.staging_devices)
+        self.assertIs(rr.lower_level_devices, rr.lower_level_devices)
 
 
 class Invariants(Copy):
@@ -153,7 +153,7 @@ class Invariants(Copy):
         self.assertTrue(any("mast Mast 6LB is on node 12, but its address IH432 is node 4's" in p for p in got), got)
 
     def test_staging_devices(self) -> None:
-        self.add_staging_row(
+        self.add_lower_level_row(
             layer="turnout",
             role="turnout",
             user_name="Switch 997",
@@ -295,7 +295,7 @@ class Invariants(Copy):
         named like a main level turnout would rename it in a rename pass."""
         self.assertEqual(self.problems("name-clash", upto="device_map"), [])
         # a lower level row named like a main turnout is the clash
-        self.add_staging_row(
+        self.add_lower_level_row(
             layer="turnout",
             role="turnout",
             user_name="Switch 107",
@@ -352,14 +352,14 @@ class Invariants(Copy):
 
 
 class Known(unittest.TestCase):
-    def broken_rows(self) -> R.StagingDevices:
+    def broken_rows(self) -> R.LowerLevelDevices:
         """The repo's lower level rows with one more turnout on Switch 1's DCC address."""
         path = R.Sources.under().devices
-        rows = R.read_staging_rows(path) + [
+        rows = R.read_lower_level_rows(path) + [
             (
                 999,
                 {
-                    **dict.fromkeys(R.STAGING_COLUMNS, ""),
+                    **dict.fromkeys(R.LOWER_LEVEL_COLUMNS, ""),
                     "layer": "turnout",
                     "role": "turnout",
                     "user_name": "Switch 999",
@@ -367,11 +367,11 @@ class Known(unittest.TestCase):
                 },
             )
         ]
-        return R.read_staging_devices(path, rows)
+        return R.read_lower_level_devices(path, rows)
 
     def test_unknown_problems_fail_and_stale_known_entries_fail(self) -> None:
         rr = R.Railroad(upto="device_map")
-        rr.__dict__["staging_devices"] = self.broken_rows()
+        rr.__dict__["lower_level_devices"] = self.broken_rows()
         problem = (
             "staging-devices: devices_generated.csv: Switch 1 and Switch 999 (level 1, turnout): DCC 100 is "
             "Switch 1 and Switch 999"
@@ -554,16 +554,16 @@ class SmallHelpers(Copy):
             R.Railroad(self.src, upto="nope")
 
     def test_the_staging_rows_are_read_once(self) -> None:
-        """staging_devices and switches both start from one read of the lower level's rows of devices.csv."""
+        """lower_level_devices and switches both start from one read of the lower level's rows of devices.csv."""
         reads = []
-        real = R.read_staging_rows
-        self.addCleanup(setattr, R, "read_staging_rows", real)
-        R.read_staging_rows = lambda path: reads.append(path) or real(path)
+        real = R.read_lower_level_rows
+        self.addCleanup(setattr, R, "read_lower_level_rows", real)
+        R.read_lower_level_rows = lambda path: reads.append(path) or real(path)
         rr = R.Railroad(self.src, upto="inputs")
-        self.assertTrue(rr.staging_devices)
+        self.assertTrue(rr.lower_level_devices)
         self.assertTrue(rr.switches)
         self.assertEqual(reads, [self.src.devices])
-        self.assertTrue(R.switch_turnouts(self.src.devices, rr.staging_rows, [next(iter(rr.switches))]))
+        self.assertTrue(R.switch_turnouts(self.src.devices, rr.lower_level_rows, [next(iter(rr.switches))]))
         self.assertEqual(len(reads), 1)
 
 

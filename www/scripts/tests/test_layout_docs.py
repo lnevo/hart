@@ -28,7 +28,7 @@ import build_layout_docs as ld  # noqa: E402
 devices = ld.devices
 
 
-def staging_row(layer: str, user_name: str, role: str, **cells: str) -> ld.DeviceRow:
+def lower_level_row(layer: str, user_name: str, role: str, **cells: str) -> ld.DeviceRow:
     """A lower level row of the device master, as master_rows holds it."""
     return ld.DeviceRow(level=1, layer=layer, user_name=user_name, role=role, **cells)
 
@@ -137,10 +137,10 @@ class Labels(unittest.TestCase):
             length("block:109-111", "BS Switch 109", 5.4),
         ]
         master = {
-            ("1", "os:1"): staging_row("block", "OS Switch 1", "os"),
-            ("1", "block:1B-3A:1/2"): staging_row("block", "Track 1-3 at 1", "part", part_of="OS Switch 1"),
-            ("1", "os:9"): staging_row("block", "OS Switch 9", "os"),
-            ("1", "block:9A-11C"): staging_row("block", "Track 9-11", "part", part_of="OS Switch 9"),
+            ("1", "os:1"): lower_level_row("block", "OS Switch 1", "os"),
+            ("1", "block:1B-3A:1/2"): lower_level_row("block", "Track 1-3 at 1", "part", part_of="OS Switch 1"),
+            ("1", "os:9"): lower_level_row("block", "OS Switch 9", "os"),
+            ("1", "block:9A-11C"): lower_level_row("block", "Track 9-11", "part", part_of="OS Switch 9"),
         }
         got = ld.detected_sections({r.id: r for r in lengths}, master, {"OS Switch 1": timed["os:1"]})
         self.assertEqual(
@@ -204,8 +204,8 @@ class Labels(unittest.TestCase):
 
         lengths = {b.id: b for b in (length("block:1A-3A", "Block 4-2"), length("block:3A-5A", "Block 4-2"))}
         master = {
-            ("1", "block:1A-3A"): staging_row("block", "Track 1-3", "track"),
-            ("1", "block:3A-5A"): staging_row("block", "Track 3-5", "track"),
+            ("1", "block:1A-3A"): lower_level_row("block", "Track 1-3", "track"),
+            ("1", "block:3A-5A"): lower_level_row("block", "Track 3-5", "track"),
         }
         with self.assertRaisesRegex(ld.LayoutDocsError, "Block 4-2 has two sections, Track 1-3 and Track 3-5"):
             ld.detected_sections(lengths, master, {})
@@ -263,7 +263,7 @@ class Labels(unittest.TestCase):
 
     def test_crossovers_are_in_switch_number_order(self):
         master = {
-            (ld.LEVEL, f"switch:{n}"): staging_row("turnout", f"Switch {u}", "turnout")
+            (ld.LEVEL, f"switch:{n}"): lower_level_row("turnout", f"Switch {u}", "turnout")
             for n, u in ((7, 107), (23, 9), (35, 35))
         }
         rows = [{"id": i, "inches": 100.0, "estimate": False} for i in (ld.RS1, ld.SIDING, *ld.YARD)]

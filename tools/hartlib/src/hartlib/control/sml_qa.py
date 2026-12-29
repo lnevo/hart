@@ -29,7 +29,7 @@ from ..layout import devices
 from ..layout import paths
 from ..layout.device_rows import MasterRow
 from ..core.errors import HartlibError
-from ..layout.levels import STAGING
+from ..layout.levels import LOWER
 from ..layout.railroad_facts import FactsError, read_rows
 
 PATH = paths.LAYOUT_DATA / "native_sml_qa.csv"
@@ -114,7 +114,7 @@ def read(path: Path = PATH, masters: Iterable[MasterRow] | None = None) -> tuple
         masts = {
             r.id: r.user_name
             for r in (devices.load() if masters is None else masters)
-            if r.level == STAGING and r.layer == "mast" and r.id
+            if r.level == LOWER and r.layer == "mast" and r.id
         }
     by_tag: dict[str, list[tuple[int, int, dict[str, str]]]] = {}
     numbers: dict[int, str] = {}
@@ -174,7 +174,7 @@ def drives(steps: Iterable[Step], rows: Iterable[MasterRow] | None = None, path:
     of the device master (`rows`, default hartlib.layout.devices.load()). QAError on an ID with no lower level row, a
     state its row's layer or role does not take, a system name that is not an LCOS MQTT one, and a turnout with one of
     its two fb rows."""
-    by_id = {r.id: r for r in (devices.load() if rows is None else rows) if r.level == STAGING and r.id}
+    by_id = {r.id: r for r in (devices.load() if rows is None else rows) if r.level == LOWER and r.id}
     out: dict[str, Drive] = {}
     for step in steps:
         for change in (*step.before, *step.after):

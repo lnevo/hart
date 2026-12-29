@@ -11,7 +11,7 @@ Level = Literal[1, 2, 3]
 # A level as text: the device master's level column, and Switch.level, which callers compare with "1".
 LevelText = Literal["1", "2", "3"]
 
-STAGING: Level = 1
+LOWER: Level = 1
 ALL_LEVELS: tuple[Level, ...] = (1, 2, 3)
 MAIN_UPPER: tuple[Level, ...] = (2, 3)
 NAMES: dict[int, str] = {1: "lower level", 2: "main", 3: "upper"}
