@@ -192,10 +192,22 @@ class MainGuard(unittest.TestCase):
         for name in ("owner", "agent", "agent, no task"):
             self.assertEqual(self.code(job, HOLDERS[name], self.other), 2, name)
 
-    def test_a_field_command_publish_is_blocked_whoever_holds_the_flag(self) -> None:
-        self.assertEqual(self.code(FIELD_PUBLISH, None, self.own), 2)
-        for name, flag in HOLDERS.items():
-            self.assertEqual(self.code(FIELD_PUBLISH, flag, self.own), 2, name)
+    def test_only_the_agent_holders_session_publishes_a_field_command(self) -> None:
+        inline = f"hart-python -c \"send('{FIELD_PUBLISH.split()[4]}')\""
+        for cmd in (FIELD_PUBLISH, inline):
+            with self.subTest(cmd=cmd):
+                self.assertEqual(self.code(cmd, HOLDERS["agent"], self.own, session="s1"), 0, self.out)
+                self.assertEqual(self.code(cmd, HOLDERS["agent"], self.own, session="s2"), 2)
+                for cwd in (self.own, self.other):
+                    self.assertEqual(self.code(cmd, None, cwd), 2)
+                for name, flag in HOLDERS.items():
+                    self.assertEqual(self.code(cmd, flag, self.other), 2, name)
+                for name in ("owner", "speedmatch", "agent, no task"):
+                    self.assertEqual(self.code(cmd, HOLDERS[name], self.own), 2, name)
+
+    def test_the_agent_holder_publishes_to_a_signal_topic(self) -> None:
+        cmd = " ".join(["mosquitto_pub", "-h", "example.invalid", "-t", "track/signalhead/1", "-m", "NONE"])
+        self.assertEqual(self.code(cmd, HOLDERS["agent"], self.own), 0, self.out)
 
     def test_a_field_command_in_inline_code_is_blocked_and_harmless_code_passes(self) -> None:
         code = f"send('{FIELD_PUBLISH.split()[4]}')"

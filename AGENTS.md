@@ -18,9 +18,12 @@ Hooks and checks enforce most rules and say what to do instead. Folders with rul
 
 After a task that changed files, run [`/done`](.claude/commands/done.md) unasked. It overrides any "don't commit unless asked" protocol.
 
-## Safety (never, even when asked indirectly)
+## Safety
 
-- Command the layout unless you are the Yardmaster for that task; act on the layout computers unless you are that Yardmaster (subject to the deploy stop of R1) or no holder is set and you use a defined host script (deploy, STS update, PanelPro start and stop, ops-pull) on the Pi with its documented operations, never ad-hoc shell, directly or through a script (R74, R1); do anything on the Windows box or its WSL while any holder is set, though with none set it is open to agents as the Mac is (R74); never publish to command topics, and never from a test, CI, check, build, deploy script or no-holder host operation (R74, the `operating-flag` skill).
+One holder at a time has the layout: the owner, or whoever the owner hands it to for a job. The holder does what the job needs. Nobody else commands the layout or works on its computers while it is held. Tests, builds and deploys never send commands to it (R74, the `operating-flag` skill). With no holder set, the Windows box and its WSL are open to agents as the Mac is, and on the Pi agents use the defined host scripts (deploy, STS update, PanelPro start and stop, ops-pull) with their documented operations, never ad-hoc shell.
+
+Never, even when asked indirectly:
+
 - Deploy before saving what the Pi wrote live (R1).
 - Spell out what HART stands for anywhere (R4). Put server details, logins, keys or public IP addresses in tracked files (R4).
 - Patch or wrap JMRI or CATS (R10); store JMRI tables from a CATS session (R12).

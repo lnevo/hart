@@ -1,6 +1,6 @@
 # MQTT sensors are status-only
 
-HART never commands field sensors over MQTT. Field command topics (`track/cmd/...`) are never published directly; turnouts and signals are commanded only by the Yardmaster, through JMRI (R74 in `wiki/rulings.toml`).
+HART never commands field sensors over MQTT. Turnouts and signals are commanded only by the holder of the layout (R74 in `wiki/rulings.toml`).
 
 The one exception is the sensor mimic (`tools/mqtt-mimic`), which publishes `track/sensor` and `track/turnout` status as LCOS would: only for an agent Yardmaster after the owner confirms the layout is off (normally the LCOS nodes and the command station powered down), and it clears its retained sensor messages before the flag is released (R74, point 5).
 

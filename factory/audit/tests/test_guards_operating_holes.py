@@ -116,6 +116,58 @@ LISTED = (
     "git diff SCRIPT",
     "git diff --stat origin/main...HEAD -- SCRIPT",
 )
+READS = (
+    "cat SCRIPT | head -20",
+    "cat SCRIPT 2>/dev/null | grep -n 'by=' | wc -l",
+    "grep -nE 'on|off' SCRIPT; ls -l SCRIPT",
+    'grep -n "status\\|guard" SCRIPT || echo "none; > here"',
+    "sed -n '1,40p' SCRIPT",
+    "git show HEAD:tools/hosts/operating.sh",
+    "git show origin/main:tools/hosts/operating.sh | sed -n 1,25p",
+    "cd /tmp && git -C /x --no-pager log -3 -- SCRIPT 2>&1 | head",
+    "git blame SCRIPT | grep -v x",
+    "git grep -n holder -- SCRIPT",
+    "diff SCRIPT /tmp/other.sh",
+    "find . -name operating.sh",
+    "rg -n holder SCRIPT",
+    "cat SCRIPT\ngrep -n x SCRIPT",
+)
+# why: a read with one part that writes, runs or hides something
+NOT_READS = (
+    "cat SCRIPT | sh",
+    "cat SCRIPT | tee /tmp/x",
+    "cat SCRIPT >/tmp/x",
+    "cat /dev/null>SCRIPT",
+    "cat SCRIPT | head; SCRIPT on",
+    "cat SCRIPT & SCRIPT on",
+    "cat SCRIPT\nSCRIPT on",
+    "cat SCRIPT # it's\nSCRIPT on # '",
+    "cat SCRIPT | xargs -I{} sh -c {}",
+    "cat $(SCRIPT on)",
+    'echo "$(SCRIPT on)"',
+    "echo `SCRIPT on`",
+    "cat <(SCRIPT on)",
+    "cat() { SCRIPT on; }; cat x",
+    "PATH=/tmp cat SCRIPT",
+    "/tmp/cat SCRIPT",
+    "sed -i '' SCRIPT",
+    "sed -n 'w SCRIPT' x",
+    "sed -n 1p -i SCRIPT",
+    "sort -o SCRIPT x",
+    "find . -name operating.sh -exec {} on ';'",
+    "find . -name operating.sh -delete",
+    "rg --pre SCRIPT on",
+    "git show --output=SCRIPT HEAD",
+    "git log --outpu=SCRIPT",
+    "git grep -nO./SCRIPT on",
+    "git grep '--open-files-in-pager=SCRIPT' on",
+    "git -c core.pager=SCRIPT show HEAD",
+    "git show HEAD:tools/hosts/operating.sh | bash -s on",
+    "git show HEAD:tools/hosts/operating.sh > /tmp/o.sh",
+    "git checkout HEAD -- SCRIPT",
+    "cat SCRIPT | grep x FLAG",
+    "cat SCRIPT 'x",
+)
 # why: one thing more than a listed form
 NOT_LISTED = (
     "SCRIPT",
@@ -242,6 +294,20 @@ class Holes(unittest.TestCase):
         # why: the Mac's file system ignores case
         self.assertIsNotNone(self.problem("SCRIPT on", "tools/hosts/Operating.SH"))
         self.assertIsNotNone(yardmaster.grant_problem("rm ~/.HART_operating", str(self.own)))
+
+    def test_a_line_that_only_reads_the_script_passes(self) -> None:
+        for form in READS:
+            with self.subTest(form=form):
+                self.assertIsNone(self.problem(form))
+        for hook in (MAIN_GUARD, SUBAGENT_GUARD):
+            for form in READS[:7]:
+                with self.subTest(hook=hook.name, form=form):
+                    self.assertEqual(run(hook, self.line(form), str(self.own)).returncode, 0)
+
+    def test_a_read_with_a_part_that_acts_is_blocked(self) -> None:
+        for form in NOT_READS:
+            with self.subTest(form=form):
+                self.assertIsNotNone(self.problem(form))
 
     def test_a_session_outside_the_tasks_worktree_clears_nothing(self) -> None:
         for cwd in (str(self.tmp), "/tmp", ""):
