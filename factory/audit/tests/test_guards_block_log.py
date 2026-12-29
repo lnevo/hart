@@ -210,12 +210,26 @@ for i in range(60):
     assert block_log.log_block({"session_id": f"{sys.argv[2]}-{i}"}, "h", lambda: "r", "x" * 900)
 """
 PRUNER = """
-import datetime, sys, time
+import datetime, os, sys
 sys.path.insert(0, sys.argv[1])
 import block_log
-until = time.monotonic() + 1.5
-while time.monotonic() < until:
+block_log.prune(datetime.datetime.now().astimezone())
+print("pruned", flush=True)
+while not os.path.exists(sys.argv[2]):
     block_log.prune(datetime.datetime.now().astimezone())
+"""
+# why: a fork per module shares the standard library's import and nothing of the repo's, so no module sees another's log
+EACH_ALONE = """
+import argparse, importlib, json, os, runpy, subprocess, sys, tempfile, unittest.mock
+sys.path.insert(0, sys.argv[1])
+for name in sys.argv[3:]:
+    child = os.fork()
+    if not child:
+        importlib.import_module(name)
+        print(json.dumps([name, os.environ.get(sys.argv[2], "")]), flush=True)
+        sys.exit()
+    if os.waitpid(child, 0)[1]:
+        sys.exit(f"{name} did not import")
 """
 
 
@@ -274,9 +288,22 @@ class OneFileADay(LogCase):
 
     def test_no_row_is_lost_or_torn_while_many_sessions_write_and_prune(self) -> None:
         self.day(40).write_text("row\n", "utf-8")
-        jobs = [(WRITER, f"w{n}") for n in range(6)] + [(PRUNER, "")] * 2
-        started = [subprocess.Popen([sys.executable, "-c", code, str(HOOKS), arg]) for code, arg in jobs]
-        self.assertEqual([p.wait(timeout=60) for p in started], [0] * len(jobs))
+        written = Path(self.tmp.name) / "written"
+
+        def begin(code: str, arg: str) -> subprocess.Popen[str]:
+            argv = [sys.executable, "-c", code, str(HOOKS), arg]
+            return self.enterContext(subprocess.Popen(argv, stdout=subprocess.PIPE, text=True))
+
+        pruners = [begin(PRUNER, str(written)) for _ in range(2)]
+        self.addCleanup(written.touch)  # why: runs before the contexts above wait, so a failure below ends the pruners
+        for p in pruners:
+            assert p.stdout is not None
+            self.assertEqual(p.stdout.readline(), "pruned\n")
+        writers = [begin(WRITER, f"w{n}") for n in range(6)]
+        self.assertEqual([p.wait(timeout=60) for p in writers], [0] * 6)
+        self.assertEqual([p.poll() for p in pruners], [None] * 2, "both prune until the last row is written")
+        written.touch()
+        self.assertEqual([p.wait(timeout=60) for p in pruners], [0] * 2)
         self.assertNotIn(self.day(40).name, self.names())
         # why: midnight may fall inside the run
         rows = [json.loads(line) for p in self.log.parent.iterdir() for line in p.read_text("utf-8").splitlines()]
@@ -307,16 +334,16 @@ class TestsKeepTheRealLog(unittest.TestCase):
         tests = Path(__file__).parent
         real = os.path.dirname(os.path.realpath(os.path.expanduser(BLOCK_LOG.DEFAULT_LOG)))
         env = {k: v for k, v in os.environ.items() if k != BLOCK_LOG.LOG_ENV}
-        for path in sorted(tests.glob("test_guards*.py")):
-            with self.subTest(path.name):
-                code = (
-                    f"import os, sys; sys.path[:0] = [{str(tests)!r}]; import {path.stem}; "
-                    f"print(os.environ.get({BLOCK_LOG.LOG_ENV!r}, ''))"
-                )
-                done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env, cwd=tests)
-                self.assertEqual(done.returncode, 0, done.stderr)
-                self.assertTrue(done.stdout.strip(), "the module leaves the block log at its default")
-                got = os.path.realpath(done.stdout.strip())
+        names = sorted(path.stem for path in tests.glob("test_guards*.py"))
+        argv = [sys.executable, "-c", EACH_ALONE, str(tests), BLOCK_LOG.LOG_ENV, *names]
+        done = subprocess.run(argv, capture_output=True, text=True, env=env, cwd=tests)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        logs = [json.loads(line) for line in done.stdout.splitlines()]
+        self.assertEqual([name for name, _ in logs], names)
+        for name, log in logs:
+            with self.subTest(name):
+                self.assertTrue(log, "the module leaves the block log at its default")
+                got = os.path.realpath(log)
                 self.assertNotEqual(os.path.dirname(got), real)
                 self.assertTrue(got.startswith(os.path.realpath(tempfile.gettempdir())), got)
 

@@ -96,7 +96,13 @@ class HeavyLocks(unittest.TestCase):
         self.enterContext(mock.patch.dict(os.environ, env))
 
     def test_a_held_slot_shows_busy_to_another_process(self) -> None:
-        with capacity.heavy_slot(self.dir, 1, say=lambda _: None):
+        # why: with ps failing the probe skips the 2 s window that counts Claude's CPU, which no heavy go or hold uses
+        ps = self.dir / "bin/ps"
+        ps.parent.mkdir()
+        ps.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+        ps.chmod(0o755)
+        path = mock.patch.dict(os.environ, {"PATH": f"{ps.parent}{os.pathsep}{os.environ['PATH']}"})
+        with path, capacity.heavy_slot(self.dir, 1, say=lambda _: None):
             probe = subprocess.run(
                 [sys.executable, str(SCRIPT), "--can", "heavy"],
                 capture_output=True,
