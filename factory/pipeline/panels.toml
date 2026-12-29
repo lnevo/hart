@@ -131,6 +131,7 @@ mode = "guard"
 cmd = ["python3", "jmri/build/schematic/plan_lengths.py", "--check"]
 check_args = []
 inputs = [
+  "jmri/layouts/hart/data/schematic/plan.json",
   "jmri/layouts/hart/data/schematic/block_overrides.csv",
   "jmri/layouts/hart/data/schematic/inputs/main.json",
   "jmri/layouts/hart/data/schematic/inputs/parts.json",

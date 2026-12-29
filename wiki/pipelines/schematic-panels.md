@@ -185,7 +185,7 @@ Detail: [`docs/ops/schematic-system-draft.md`](../../docs/ops/schematic-system-d
 
 The steps for a new AnyRail plan, in order, from the root of a worktree with the plugin submodule checked out (`git submodule update --init external/model-railroad-skills`).
 
-1. **The plan file.** It stays outside the repo. The build reads `ANYRAIL_PLAN`, else `PLAN` in `jmri/build/schematic/plan_source.py`. The version printed on the track plan page comes from `VERSION_OF` there, else from `Version 5.3c` style text in the file name; a name with neither stops. For the new plan to stay, change `PLAN` (and `VERSION_OF`) in a code change.
+1. **The plan file.** It stays outside the repo. The build reads `ANYRAIL_PLAN`, else the `file` of `jmri/layouts/hart/data/schematic/plan.json`. The version printed on the track plan page is `version` there, or for another file the `Version 5.3c` style text in its name; a name without it stops. For the new plan to stay, change `file` and `version` in `plan.json`, and the `levels` rows (each level's name and about how high it lies, in cm) if the decks moved. The decks, grades and helixes themselves are found in the plan (`jmri/build/anyrail/plan_shape.py`).
 2. **Plan graphs.** `A` is the `.any` file; no XML export is needed. `--like` keeps the node and edge ids of the graph already there; `plan` prints what is new and what is gone. The last command drops the plugin's two lists.
 
         P=external/model-railroad-skills/plugins/schematic-maps/bin/schematic
@@ -196,7 +196,7 @@ The steps for a new AnyRail plan, in order, from the root of a worktree with the
         $P anyplan "$A" --cut -5 --stubs $I/lower.json $I/main.json
         python3 -c 'import json,sys; ds={f: json.load(open(f)) for f in sys.argv[1:]}; [open(f,"w").write(json.dumps({k: v for k, v in d.items() if k not in ("notes", "cuts")}, indent=1)) for f, d in ds.items()]' $I/lower.json $I/main.json
 
-   The two levels part at -5 cm (also `HELIX_CUT_CM` in `hartlib/layout/block_lengths.py` and `levels_svg.py`).
+   The two levels part at -5 cm: a helix is cut 5 cm under the level it reaches (`Shape.cut_cm` in `plan_shape.py`; `levels_svg.py` writes the height found to `levels_meta.json` as `cut_cm`).
 3. **Hand data.** Change what the plan moved. Files are in `jmri/layouts/hart/data/schematic/` unless a path is given.
 
 | File | What a plan moves |
