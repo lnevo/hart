@@ -69,7 +69,7 @@ class Readers(Copy):
         self.assertEqual(block_lengths.read_plan(self.src.block_lengths)["block:3B-end"].plan_in, 105.2)
 
     def test_switches_read_only_their_own_rows(self) -> None:
-        """A bad staging row elsewhere is the facts check's to report; it does not stop switch loading
+        """A bad lower level row elsewhere is the facts check's to report; it does not stop switch loading
         (cats_turnout_io.py loads switches)."""
         rr = R.Railroad(self.src)
         rows = rr.staging_rows + [(999, self.staging_row(layer="turnout", user_name="Lamp 1", dcc="1x"))]
@@ -226,14 +226,14 @@ class Readers(Copy):
         self.edit("switches", "TO999,maybe,99,no,", ",,,,")
         self.fails(
             lambda: R.Railroad(self.src).switches,
-            r"\(Switch 99\): a staging switch's first row gives le_ident, cats_inverted, ctc_is, ctc_signals",
+            r"\(Switch 99\): a lower level switch's first row gives le_ident, cats_inverted, ctc_is, ctc_signals",
         )
 
     def test_switches_csv_rows_by_level(self) -> None:
         """Each row is held to its level's shape and names its file and line (read_switch_rows)."""
         text = self.src.switches.read_text(encoding="utf-8")
         cases = (
-            # a staging row's OS block is its os_id; its name is the name store's (naming-layers step 5)
+            # a lower level row's OS block is its os_id; its name is the name store's (naming-layers step 5)
             (
                 "1,9,,os:9,",
                 "1,9,,os:11,",
@@ -253,11 +253,11 @@ class Readers(Copy):
                 "2,107,107,os:107,,,",
                 "a main or upper row is keyed by its half until its switches are bound",
             ),
-            # a staging row with its IDs blanked is told it needs them, not a half-keyed row's rules (code review)
+            # a lower level row with its IDs blanked is told it needs them, not a half-keyed row's rules (code review)
             (
                 "os:9,block:9B-end,block:9C-end,",
                 ",,,",
-                r"line 7 \(Switch 9\): a staging row is keyed by its OS "
+                r"line 7 \(Switch 9\): a lower level row is keyed by its OS "
                 r"block and gives the device IDs of it \(os_id os:9",
             ),
             ("1,9,,os:9,", "1,9,9,os:9,", "a row keyed by its OS block has no half"),
@@ -285,7 +285,7 @@ class Readers(Copy):
                 self.src.switches.write_text(text.replace(old, new, 1), encoding="utf-8")
                 self.fails(lambda: R.read_switch_rows(self.src.switches), msg)
         more = (
-            # a crossover's later staging row gives no hand: staging's hand is the switch's (Switch.hand)
+            # a crossover's later lower level row gives no hand: the lower level's hand is the switch's (Switch.hand)
             (
                 "1,7,,os:7:A-5B,block:7B-33C,os:7:A-13C,,,",
                 "1,7,,os:7:A-5B,block:7B-33C,os:7:A-13C,R,owner,",
@@ -310,9 +310,9 @@ class Readers(Copy):
         # a new plan row may leave its hand blank for build_hands.py; it is no hand until then
         self.src.switches.write_text(text.replace("2,107,107,,,,L,plan,", "2,107,107,,,,,plan,", 1), encoding="utf-8")
         self.assertNotIn("107", R.read_hands(self.src.switches))
-        # a row's shape is its key's (naming-layers step 14), but only staging's switches are bound to the live
+        # a row's shape is its key's (naming-layers step 14), but only the lower level's switches are bound to the live
         # panels so far: a main row keyed by its OS block stops (code review: staging_switches and build_hands read
-        # OS-keyed rows as staging's)
+        # OS-keyed rows as the lower level's)
         self.src.switches.write_text(
             text.replace("2,107,107,,,,L,plan,", "2,107,,os:107,block:107B,block:107C,L,owner,", 1), encoding="utf-8"
         )
@@ -341,8 +341,9 @@ class Readers(Copy):
         self.assertTrue(all(len(r) == len(rows[0]) and r[1].strip() for r in rows[1:]), rows)
 
     def test_the_views_of_switches_csv(self) -> None:
-        """Staging switches (level 1, legs in row order, the first row's whole-switch columns), local switches (main and
-        upper switches whose first row gives an area) and hands (main and upper rows with a hand) are views of one file."""
+        """Lower level switches (level 1, legs in row order, the first row's whole-switch columns), local switches (main
+        and upper switches whose first row gives an area) and hands (main and upper rows with a hand) are views of one
+        file."""
         rr = R.Railroad(self.src)
         self.assertEqual(rr.switches[7].os_blocks, ("OS Switch 7", "OS Switch 7b"))
         self.assertEqual(rr.switches[35].os_blocks, ("OS Switch 35b", "OS Switch 35a"))
@@ -373,7 +374,7 @@ class Readers(Copy):
         self.fails(read, r"\(CP 115\): no area")
         self.edit("interlockings", "2,CP 115,115,", "2,CP 115,115,Peninsula")
         self.edit("interlockings", "1,Barn,7,,", "1,Barn,7,Barn,")
-        self.fails(read, "a staging interlocking has no area")
+        self.fails(read, "a lower level interlocking has no area")
         self.edit("interlockings", "1,Barn,7,Barn,", "1,Barn,x,,")
         self.fails(read, "switches is a list of switch numbers")
 
@@ -397,7 +398,7 @@ class Readers(Copy):
         self.edit("interlockings", ',"23,31,33",,23-23,', ',"23,31,33",,23-33;31-33,')
         self.assertEqual(R.no_train_pairs(read()), frozenset({frozenset({"23", "33"}), frozenset({"31", "33"})}))
         self.edit("interlockings", '"107,109",West,', '"107,109",West,107-109')
-        self.fails(read, "no_train is for staging")
+        self.fails(read, "no_train is for the lower level")
 
     def test_join_main_upper_refuses_a_staging_interlocking(self) -> None:
         rr = R.Railroad(self.src, upto="inputs")

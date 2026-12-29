@@ -280,7 +280,7 @@ class TheWriters(unittest.TestCase):
             D.outputs_after_rows(self.WRITER, moved, pair, warn=lambda line: None)
 
     def test_a_rule_mast_and_a_panel_status_bean_may_go_without_saying_so(self):
-        """Rows the rule makes (a virtual staging mast) or panel_items.json writes carry no field facts, so their
+        """Rows the rule makes (a virtual lower level mast) or panel_items.json writes carry no field facts, so their
         writers drop them freely (build_device_map.py and panel_items.py pass no drops)."""
         mine = [r for r in self.mine(self.files) if r["user_name"] != "Mast 4LA"]
         out = D.outputs_after_rows(self.WRITER, mine, self.files, warn=lambda line: None)
@@ -290,9 +290,10 @@ class TheWriters(unittest.TestCase):
         self.assertNotIn(",SML Mode,", out[self.files.master])
 
     def test_the_guarded_rows_are_the_field_files(self):
-        """The rows a writer may not drop are the ones devices_field.csv names: staging's field devices (less its
-        spares, which wiring.csv makes), the wired mast and head, and the masts whose names the owner keeps (staging's
-        6L and 8R pairs, whose letters the plan's order would swap: naming-layers step 12), which hold a name only."""
+        """The rows a writer may not drop are the ones devices_field.csv names: the lower level's field devices
+        (less its spares, which wiring.csv makes), the wired mast and head, and the masts whose names the owner keeps
+        (its 6L and 8R pairs, whose letters the plan's order would swap: naming-layers step 12), which hold a name
+        only."""
         keys = D.field_index()
         self.assertTrue(keys)
         rows = {D.key_of(r): r for r in D.load()}

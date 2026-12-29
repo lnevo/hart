@@ -40,7 +40,7 @@ class Tmp(unittest.TestCase):
         return p
 
     def master(self) -> Path:
-        """A two-file device master holding one staging turnout, Switch 9, with the owner's cells."""
+        """A two-file device master holding one lower level turnout, Switch 9, with the owner's cells."""
         key = dict(level="1", layer="turnout", user_name="Switch 9", id="switch:9")
         blank = dict.fromkeys(devices.COLUMNS, "")
         (self.tmp / devices.GENERATED_FILE).write_text(

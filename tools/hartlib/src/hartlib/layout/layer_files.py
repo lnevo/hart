@@ -24,8 +24,8 @@ the `end` edit and `left_end`), which plan_overrides.json does not hold. `view` 
 `--data`. A generated write goes through `generated_texts` / `write_generated`, which replace only the keys given
 and never touch the hand file.
 
-preferences.json is split the same way: build_station_sets.py writes staging's `detail_sheets` (from sheets.csv) to
-preferences_generated.json (GENERATED_OF), merged under preferences.json by the same rule. preferences.json names
+preferences.json is split the same way: build_station_sets.py writes the lower level's `detail_sheets` (from sheets.csv)
+to preferences_generated.json (GENERATED_OF), merged under preferences.json by the same rule. preferences.json names
 tracks by block ID; `merged(data, "preferences")` gives that view with each track key's
 names (prefs_named: hartlib.layout.track_names.pref_section), and stops on a hand section that names a track
 (track_names.pref_problems). `view` puts both merged files in the plugin's folder.
@@ -53,7 +53,7 @@ KINDS = ("plan_overrides", "preferences", "signals")
 GENERATED = "plan_generated"  # the generated half of plan_overrides: same sections, written by three builders
 PREFS_GENERATED = "preferences_generated"  # the generated half of preferences: written by build_station_sets.py
 GENERATED_OF = {"plan_overrides": GENERATED, "preferences": PREFS_GENERATED}  # hand kind -> its generated kind
-NAME_MAIN = track_names.NAME_MAIN  # staging's generated key: the runs of its main lines (build_main_route.py)
+NAME_MAIN = track_names.NAME_MAIN  # the lower level's generated key: the runs of its main lines (build_main_route.py)
 SECTIONS = "_sections"  # the key a combined file holds, true (the plugin's layers.SECTIONS)
 DESK_MIN_CELLS = (
     "desk_min_cells"  # preferences: the CATS desks' min_cells entries, each in place of the sheet's for its run

@@ -1,4 +1,4 @@
-"""The native SML QA's steps (jmri/layouts/hart/data/native_sml_qa.csv), read, and the staging devices they drive,
+"""The native SML QA's steps (jmri/layouts/hart/data/native_sml_qa.csv), read, and the lower level devices they drive,
 by device ID from the device master (hartlib.layout.devices).
 
     from hartlib.control import sml_qa
@@ -7,10 +7,10 @@ by device ID from the device master (hartlib.layout.devices).
 
 tools/mqtt-mimic/qa/run_native_sml_qa.py is the one reader. The file has one row per part of a step (`part`): the
 step's `about` row holds its description (`text`); a `before` or `after` row drives one device (`device`, a device ID
-of staging) to a `state`; an `expect` row names a mast by its device ID of staging (`mast`, mast:1:A:west) and the
-aspect it must show (`want`: stop, nonstop or an aspect name). read() gives the mast by the user name the device master
-holds for that ID, so a renamed mast changes no `mast` cell (a note in `text` may still name it). `tag` (qaNN_words)
-and `n` key a row: the steps run in the order of their NN, and a step's rows in the order of `n`.
+of the lower level) to a `state`; an `expect` row names a mast by its device ID of the lower level (`mast`,
+mast:1:A:west) and the aspect it must show (`want`: stop, nonstop or an aspect name). read() gives the mast by the user
+name the device master holds for that ID, so a renamed mast changes no `mast` cell (a note in `text` may still name it).
+`tag` (qaNN_words) and `n` key a row: the steps run in the order of their NN, and a step's rows in the order of `n`.
 native_sml_qa.columns.csv beside it gives the column rules check_data.py checks.
 
 A turnout state (CLOSED, THROWN) drives a turnout row (role turnout) and an occupancy state (ACTIVE, INACTIVE) an
@@ -54,7 +54,7 @@ class QAError(HartlibError, ValueError):
 
 
 class Change(NamedTuple):
-    """One retained state a step drives: a device ID of staging and its state."""
+    """One retained state a step drives: a device ID of the lower level and its state."""
 
     device: str
     state: str
@@ -100,10 +100,11 @@ def _row_problem(row: Mapping[str, str]) -> str:
 
 
 def read(path: Path = PATH, masters: Iterable[MasterRow] | None = None) -> tuple[Step, ...]:
-    """The steps of the file, in run order, each expect's mast by the user name of its staging mast row in the device
-    master (`masters`, default hartlib.layout.devices.load()). QAError naming the file and line on a missing file or column, a
-    bad tag, n, part or state, a cell its part does not take, a tag and n given twice, two steps with one number, a
-    step with no about row or two, a mast ID with no staging mast row, and a mast expected twice in one step."""
+    """The steps of the file, in run order, each expect's mast by the user name of its lower level mast row in the
+    device master (`masters`, default hartlib.layout.devices.load()). QAError naming the file and line on a missing file
+    or column, a bad tag, n, part or state, a cell its part does not take, a tag and n given twice, two steps with one
+    number, a step with no about row or two, a mast ID with no lower level mast row, and a mast expected twice in one
+    step."""
     try:
         rows = read_rows(path, COLUMNS)
     except FactsError as exc:
@@ -134,7 +135,7 @@ def read(path: Path = PATH, masters: Iterable[MasterRow] | None = None) -> tuple
         if any(k == n for k, _, _ in held):
             raise QAError(f"{where}: {row['tag']} n {n} is given twice")
         if row["mast"] and row["mast"] not in masts:
-            raise QAError(f"{where}: {row['mast']} is no staging mast ID of the device master")
+            raise QAError(f"{where}: {row['mast']} is no lower level mast ID of the device master")
         held.append((n, line, row))
     steps = [_step(path, tag, sorted(held), masts) for tag, held in by_tag.items()]
     return tuple(sorted(steps, key=lambda s: s.tag))
@@ -169,10 +170,10 @@ def _address(row: MasterRow, ident: str) -> str:
 
 
 def drives(steps: Iterable[Step], rows: Iterable[MasterRow] | None = None, path: Path = PATH) -> dict[str, Drive]:
-    """{device id: Drive} of every device the steps drive, in the order they first name it, from the staging rows of
-    the device master (`rows`, default hartlib.layout.devices.load()). QAError on an ID with no staging row, a state its
-    row's layer or role does not take, a system name that is not an LCOS MQTT one, and a turnout with one of its two
-    fb rows."""
+    """{device id: Drive} of every device the steps drive, in the order they first name it, from the lower level rows
+    of the device master (`rows`, default hartlib.layout.devices.load()). QAError on an ID with no lower level row, a
+    state its row's layer or role does not take, a system name that is not an LCOS MQTT one, and a turnout with one of
+    its two fb rows."""
     by_id = {r.id: r for r in (devices.load() if rows is None else rows) if r.level == STAGING and r.id}
     out: dict[str, Drive] = {}
     for step in steps:
@@ -180,7 +181,7 @@ def drives(steps: Iterable[Step], rows: Iterable[MasterRow] | None = None, path:
             where = f"{path}:{change.line}"
             row = by_id.get(change.device)
             if row is None:
-                raise QAError(f"{where}: {change.device} is no staging device ID of the device master")
+                raise QAError(f"{where}: {change.device} is no lower level device ID of the device master")
             layer = STATE_LAYER[change.state]
             if row.layer != layer or (layer == "turnout" and row.role != "turnout"):
                 raise QAError(

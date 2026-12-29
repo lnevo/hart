@@ -114,7 +114,7 @@ class Interlockings(unittest.TestCase):
     def test_the_file_is_checked_whole(self):
         for text, msg in (
             ('1,Brick,"1,3",,\n1,Plane,3,,\n', "switch 3 is in Brick and Plane"),
-            ("1,Brick,1,Brick,\n", "a staging interlocking has no area"),
+            ("1,Brick,1,Brick,\n", "a lower level interlocking has no area"),
             ("2,CP 107,107,,\n", "no area"),
             ("4,X,1,,\n", "level is 1, 2 or 3"),
             ("1,Brick,,,\n", "switches is a list of switch numbers"),

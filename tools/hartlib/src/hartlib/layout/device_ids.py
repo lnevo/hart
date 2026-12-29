@@ -13,7 +13,7 @@ The grammar, one function per kind below:
                       strand_keys.strand_placeholders): "1B-3A:1/2" for the first of two blocks on the piece
                       1B-3A, "107B-107C#1" for the first piece of a run, several strands joined by "+"
 - os:<n>              the OS block of switch n
-- os:<n>:A-<end>      a staging single crossover's half (7, 23, 35), told apart by where its leg A runs, as
+- os:<n>:A-<end>      a lower level single crossover's half (7, 23, 35), told apart by where its leg A runs, as
                       block_overrides.csv's crossover_half rows do: os:7:A-13C. The a and b are the owner's, kept by ID
                       in those rows (their `parallel`), not in the name
 - os:<n>:<leg>        a double crossover's corner block by the schematic leg it serves (A to D, the letters the track
@@ -22,8 +22,8 @@ The grammar, one function per kind below:
 - det:<block id>      a block's detector (occupancy row)
 - spare:<system name> a spare detector (no block)
 - mast:<switch>:<leg>:<dir>   a home mast, by the switch label it stands at (a crossover half's label: 101A), the leg
-                      and the way it looks (east, west); at a staging single crossover's half, whose two halves share
-                      one label, the label and the half as its OS block has them: mast:7:A-13C:B:east
+                      and the way it looks (east, west); at a lower level single crossover's half, whose two halves
+                      share one label, the label and the half as its OS block has them: mast:7:A-13C:B:east
 - mast:<block id>:<dir>       an intermediate or a hidden (buffer stop) mast, by the block it faces
 - <mast id>:<top|bottom|single>   a head, by its place on its mast
 - panel:<item key>:<system name>  a panel lamp of panel_items.json, by its item and the system name of the bean its
@@ -39,7 +39,7 @@ HEAD_PLACES = ("top", "bottom", "single")
 DIRS = ("east", "west")
 _LABEL = re.compile(r"\d+[A-Z]?")  # a switch label as the plan prints it: 101, 101A
 _NUMBER = re.compile(r"\d+")
-# a staging crossover half: where its leg A runs, as strand_keys.end_key gives it (A-13C, A-5B, A-121AB, and
+# a lower level crossover half: where its leg A runs, as strand_keys.end_key gives it (A-13C, A-5B, A-121AB, and
 # A-helix or A-end at a helix or a bumper)
 _HALF = re.compile(r"A-(\d+[A-Z]?[A-D]|helix|end)")
 
@@ -99,7 +99,7 @@ def spare_id(system_name: str) -> str:
 
 
 def home_mast_id(label: str, leg: str, direction: str, half: str = "") -> str:
-    """mast:<label>:<leg>:<dir>; with `half` (a staging crossover half's A-<end>, as os_id takes it)
+    """mast:<label>:<leg>:<dir>; with `half` (a lower level crossover half's A-<end>, as os_id takes it)
     mast:<label>:<half>:<leg>:<dir>, so the masts of the two halves of one label differ by more than direction."""
     _need(
         bool(_LABEL.fullmatch(label or ""))

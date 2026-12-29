@@ -1,7 +1,7 @@
-"""hartlib.layout.railroad_facts on small fixtures: the strict CSV reader, switches.csv and its staging and main/upper views,
-interlockings, stations, OS labels, plan overrides, block lengths, the device map's rows and helpers and
-the main/upper join. test_railroad.py holds the same readers to the committed data through hartlib.layout.railroad;
-test_station_groups.py covers the desk areas."""
+"""hartlib.layout.railroad_facts on small fixtures: the strict CSV reader, switches.csv and its lower level and
+main/upper views, interlockings, stations, OS labels, plan overrides, block lengths, the device map's rows and helpers
+and the main/upper join. test_railroad.py holds the same readers to the committed data through
+hartlib.layout.railroad; test_station_groups.py covers the desk areas."""
 
 from __future__ import annotations
 
@@ -135,7 +135,7 @@ def sw(**cells) -> dict:
     return dict.fromkeys(rf.SWITCH_COLUMNS + rf.SWITCH_OPTIONAL, "") | {k: str(v) for k, v in cells.items()}
 
 
-# The fixture's name store: the staging blocks its rows give by ID (a one-file master beside the fixture, SwitchFiles)
+# The fixture's name store: the lower level blocks its rows give by ID (a one-file master beside it, SwitchFiles)
 NAMES = {
     "os:1": "OS Switch 1",
     "block:1B-end": "Track A",
@@ -154,7 +154,7 @@ def write_names(path: Path, names: dict[str, str] = NAMES) -> Path:
 
 
 def switch_rows() -> list[dict]:
-    """Staging Switch 1 (one OS block) and the Switch 7 crossover (two), main 101 (halves A and B) and the local
+    """Lower level Switch 1 (one OS block) and the Switch 7 crossover (two), main 101 (halves A and B) and the local
     switch 107, and upper 201. The rows sit on lines 2 to 8."""
     return [
         sw(
@@ -192,7 +192,7 @@ def switch_rows() -> list[dict]:
 
 
 def staging_rows() -> list[tuple[int, dict[str, str]]]:
-    """Staging rows of the master in read_staging_rows' form: Switch 1's turnout, and a block that is no turnout."""
+    """Lower level rows of the master in read_staging_rows' form: Switch 1's turnout, and a block that is no turnout."""
     blank = dict.fromkeys(rf.STAGING_COLUMNS, "")
     return [
         (2, blank | dict(layer="turnout", user_name="Switch 1", system_name="M2T1", dcc="100", cp="Brick")),
@@ -284,7 +284,7 @@ class SwitchRows(SwitchFiles):
             ((8, dict(le_ident="TO1")), r"line 8 \(Switch 201\): le_ident bind"),
             (
                 (8, dict(os_id="os:201")),
-                r"line 8 \(Switch 201\): a staging row is keyed by its OS block.*not os_id 'os:201'",
+                r"line 8 \(Switch 201\): a lower level row is keyed by its OS block.*not os_id 'os:201'",
             ),
             ((8, dict(closed_id="block:x")), r"line 8 \(Switch 201\): closed_id and thrown_id go with an os_id"),
             ((8, dict(hand="X", hand_source="owner")), r"line 8 \(Switch 201\): hand is L, R or blank, got 'X'"),
@@ -312,7 +312,7 @@ class SwitchRows(SwitchFiles):
                 r"device master",
             ),
             ((4, dict(os_id="os:7:A-9")), r"line 4 \(Switch 7\): os_id os:7:A-9 is no level 1 device"),
-            ((2, dict(os_id="")), r"line 2 \(Switch 1\): a staging row is keyed by its OS block"),
+            ((2, dict(os_id="")), r"line 2 \(Switch 1\): a lower level row is keyed by its OS block"),
             ((7, dict(wired="no")), r"line 7 \(Switch 107\): wired is yes or blank, not 'no'"),
             ((8, dict(wired="yes")), r"line 8 \(Switch 201\): wired yes is for a local switch.*wired already$"),
             ((2, dict(wired="yes")), r"line 2 \(Switch 1\): wired is for main and upper switches"),
@@ -417,7 +417,7 @@ class StagingSwitches(SwitchFiles):
         cases = (
             (
                 (2, dict(le_ident="", ctc_signals="")),
-                r"line 2 \(Switch 1\): a staging switch's first row gives "
+                r"line 2 \(Switch 1\): a lower level switch's first row gives "
                 r"le_ident, ctc_signals$",
             ),
             ((3, dict(ctc_is=1)), r"switches.csv lines 2 \(Switch 1\) and 3 \(Switch 7\) both use USS lever IS1$"),
@@ -508,7 +508,7 @@ class Interlockings(Tmp):
             ),
             (
                 dict(level=1, interlocking="Plane", switches="5", area="A"),
-                r"line 5 \(Plane\): a staging interlocking has no area",
+                r"line 5 \(Plane\): a lower level interlocking has no area",
             ),
             (dict(level=3, interlocking="CP 203", switches="203"), r"line 5 \(CP 203\): no area"),
         )

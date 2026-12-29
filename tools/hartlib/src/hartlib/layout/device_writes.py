@@ -260,11 +260,10 @@ def outputs_after(
     warn: Callable[[str], None] | None = None,
 ) -> dict[Path, str]:
     """outputs_after_rows for `old_rows`, old-form device-map rows each with the role its writer gives it (master_row
-    gives each its master form), and
-    `master_rows`, rows already in the master's form (a builder's staging rows, built on the owner's field rows, or
-    rows the device maps leave out). What a reader of the master sees for these rows is what the writer gave; DevicesError
-    when it is not. `warn`: where the write's ID changes and renames go, once it has read back
-    (outputs_after_rows)."""
+    gives each its master form), and `master_rows`, rows already in the master's form (a builder's lower level rows,
+    built on the owner's field rows, or rows the device maps leave out). What a reader of the master sees for these rows
+    is what the writer gave; DevicesError when it is not. `warn`: where the write's ID changes and renames go, once it
+    has read back (outputs_after_rows)."""
     from . import device_changes  # it reads hartlib.layout.devices
 
     f = files or Files.here()

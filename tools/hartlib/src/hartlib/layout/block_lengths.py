@@ -169,10 +169,10 @@ def _files_beside(path: Path) -> devices_mod.Files | None:
 
 
 def occupancy_sensor(level: str, name: str, part_of: str, detectors: Mapping[tuple[str, str], MasterRow]) -> str:
-    """A block's occupancy sensor as the documentation names it: on staging, its detector's node input ("Block 4-4",
-    from the occupancy row's wiring text); on main and upper, the occupancy row's user name; with no occupancy row
-    (the helix blocks' virtual sensors), level_devices.occupancy_user. A part (part_of) reports on its block's
-    detector. `detectors`: {(level, block name): occupancy row}."""
+    """A block's occupancy sensor as the documentation names it: on the lower level, its detector's node input
+    ("Block 4-4", from the occupancy row's wiring text); on main and upper, the occupancy row's user name; with no
+    occupancy row (the helix blocks' virtual sensors), level_devices.occupancy_user. A part (part_of) reports on its
+    block's detector. `detectors`: {(level, block name): occupancy row}."""
     row = detectors.get((level, name))
     if row is None and part_of:
         row = detectors.get((level, part_of))

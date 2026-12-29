@@ -67,9 +67,9 @@ class Stations(unittest.TestCase):
     def test_staging_switches_are_each_in_one_desk_area(self) -> None:
         path = self.file("1,A,1,,AA,\n2,B,101,,BB,\n")
         self.assertEqual(len(station_facts.read_desk_areas(path, ["1"])), 2)
-        with self.assertRaisesRegex(FactsError, r"line 2 \(A\): switch 1 is no staging switch"):
+        with self.assertRaisesRegex(FactsError, r"line 2 \(A\): switch 1 is no lower switch"):
             station_facts.read_desk_areas(path, ["3"])
-        with self.assertRaisesRegex(FactsError, r"stations.csv: staging switch\(es\) 3, 11 are in no desk area"):
+        with self.assertRaisesRegex(FactsError, r"stations.csv: lower switch\(es\) 3, 11 are in no desk area"):
             station_facts.read_desk_areas(path, ["11", "1", "3"])
 
 

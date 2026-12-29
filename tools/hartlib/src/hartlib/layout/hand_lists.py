@@ -102,7 +102,7 @@ def read_block_overrides(
     its `line` and its `cm` a number (None when blank); a short row's missing trailing fields are empty. Every row of
     every kind is checked for its shape, whichever kinds are asked for, so a bad row stops every reader of the file;
     resolving a row against the drawing is the reader's (block_override_rows.read_block_splits,
-    block_layer.read_exceptions). A row of any level (1 staging, 2 main, 3 upper), keyed by switch numbers so a new
+    block_layer.read_exceptions). A row of any level (1 lower, 2 main, 3 upper), keyed by switch numbers so a new
     export moves it with its track:
     - split: the track switch_a to switch_b (lower first; parallel where two tracks run between them,
       block_override_rows.resolve_track) is two blocks parted at its turnback. The OWNER'S CHOICE, not a rule (a rule
@@ -332,9 +332,9 @@ def resolve_stop(token: str, names: Mapping[tuple[str, str], str] | None, where:
     """A stop as main_lines.csv gives it, with each track in it by its block id, as the plan
     graph names it: the track's name in the name store (`names`, hartlib.layout.devices.user_names) less "Track ", so
     "35@block:33A-35A" is "35@East Lead" and "block:39B-helix" "Helix Outer". A switch number is itself. The ids are
-    looked up on every level (a helix track's is staging's: its main or upper end carries the same name), so a rename
-    in devices_field.csv reaches the route with no row here changed. HandListError on a track given by name, or an id
-    the device master does not have."""
+    looked up on every level (a helix track's is the lower level's: its main or upper end carries the same name), so a
+    rename in devices_field.csv reaches the route with no row here changed. HandListError on a track given by name, or
+    an id the device master does not have."""
     label, at, track = token.rpartition("@") if "@" in token else ("", "", token)
     if not track.startswith("block:"):
         if at or " " in token:
@@ -414,7 +414,8 @@ def _check_main_line(r: dict[Any, Any], where: str, seen: set[tuple[str, str]]) 
         raise HandListError(f"{where}: count is yes or blank, not {r['count']!r}")
     if r["sheet"] == "lower" and (r["loop"].strip() or r["double"].strip()):
         raise HandListError(
-            f"{where}: loop and double are only read on the main_upper sheet; a staging line names its junctions in via"
+            f"{where}: loop and double are only read on the main_upper sheet; a lower level line names its junctions "
+            "in via"
         )
 
 

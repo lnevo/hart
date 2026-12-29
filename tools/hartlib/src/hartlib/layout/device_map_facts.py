@@ -49,7 +49,7 @@ DEVICE_COLUMNS = (
 DEVICE_FACTS = DEVICE_COLUMNS[11:]
 MAST_DIRS = ("east", "west")
 DETECTORS = ("wired", "planned", "not_wired", "none")
-DEVICE_LAYERS = NAME_LAYERS  # the device map's layers are staging's
+DEVICE_LAYERS = NAME_LAYERS  # the device map's layers are the lower level's
 
 
 @dataclass

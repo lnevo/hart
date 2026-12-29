@@ -49,8 +49,8 @@ def rows(files: devices.Files | Path | str | None = None) -> list[dict[str, str]
         if not (r.level is not None and r.layer == "block" and r.cats_discipline):
             continue
         level = r.level_cell
-        if r.level != STAGING:  # the desks bind staging's blocks; a name is unique within a level only
-            raise FactsError(f"{r.id}: cats_discipline is for staging (level 1) blocks, not level {level}")
+        if r.level != STAGING:  # the desks bind the lower level's blocks; a name is unique within a level only
+            raise FactsError(f"{r.id}: cats_discipline is for lower level (level 1) blocks, not level {level}")
         name = r.user_name
         sensor = by_sensor.get((level, name)) or (by_sensor.get((level, r.part_of)) if r.part_of else None)
         if sensor is None:
