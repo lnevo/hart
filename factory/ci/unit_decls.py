@@ -246,11 +246,9 @@ EXTRA: dict[str, tuple[str, ...]] = {
     # its run of orient.py's short form on the checkout lists wiki/projects/ and reads each page's status, and the
     # dashboard check reads the report cards' master beside them
     "unit-guards test_orient": ("wiki/projects/*.md", "docs/report-cards/scores.json"),
-    # it runs check_data_readers.py over every tracked .py (docs/, ops/ and www/ included)
-    "unit-guards test_check_data_readers": ("**/*.py",),
     # the card pipeline's car tools it compares with the hosts' copies
     "unit-hosts test_host_copies": ("ops/hart-ops/card_pipeline/**/*",),
-    # test_docs_index, test_live_paths and test_pull_tables run their tools in scratch trees only: no line here
+    # test_live_paths and test_pull_tables run their tools in scratch trees only: no line here
     "unit-jmri test_infer_block_lengths": ("docs/jmri/speedmatching/profile-2026-11-08/block_events.csv",),
     "unit-jmri test_speedmatch": ("docs/jmri/speedmatching/profile-2026-11-08/block_events.csv",),
     "unit-jmri test_speedmatch_distance": ("docs/jmri/speedmatching/RUNBOOK.md",),

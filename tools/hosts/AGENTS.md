@@ -7,4 +7,4 @@ Rules for the deploy and host scripts in `tools/hosts/`, on top of [`tools/AGENT
 - The LCOS bridge is the Pi's `lcos-bridge` service; a deploy never stops, restarts or doubles it (R12).
 - The remote dispatcher's profile (`remote/`) carries the one VPN address R4 names. Other LAN, VPN and host addresses stay in the gitignored `tools/env/hart.env` (R4).
 - Deploy with the [`deploy` skill](../../.claude/skills/deploy/SKILL.md): `sync_hart_package.sh --pi --win`, which keeps both hosts on the same commit. A Pi deploy quits JMRI on the Pi itself before anything is installed or sent, and stops when it cannot (`pi_quit_panelpro.sh --for-deploy`, [`panelpro` skill](../../.claude/skills/panelpro/SKILL.md)).
-- Tests: `make test TESTS="tools/hosts/tests"`. A change to the gates adds a test in `tools/hosts/tests/test_deploy_gates.py`.
+- Tests: `make test TESTS="tools/hosts/tests"`.

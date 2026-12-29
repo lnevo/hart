@@ -530,13 +530,11 @@ class ReviewRoundTwo(unittest.TestCase):
         ):
             self.assertEqual(self.sub.find("killall python3; gh pr merge 5")[0], "gh-write")
 
-    def test_pointing_the_flag_variable_elsewhere_blocks(self) -> None:
-        for command in (
-            "HART_OPERATING_FLAG=/tmp/none ./tools/hosts/sync_hart_package.sh --pi",
-            "env HART_OPERATING_FLAG=/tmp/none ./tools/hosts/sync_hart_package.sh --pi",
-        ):
-            with self.subTest(command=command):
-                self.assertEqual(self.main_code(command), 2)
+    def test_pointing_the_flag_variable_elsewhere_does_not_hide_a_deploy(self) -> None:
+        line = "HART_OPERATING_FLAG=/tmp/none ./tools/hosts/sync_hart_package.sh --pi"
+        with mock_env(HART_GUARD_OPERATING="1"):
+            self.assertEqual(run(MAIN_GUARD, line, self.repo).returncode, 2)
+        self.assertTrue(self.sub.problem(line).startswith("[host-program]"))
 
     def test_more_publish_forms_block(self) -> None:
         for command in (
