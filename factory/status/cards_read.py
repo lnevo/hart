@@ -32,7 +32,7 @@ LEAN = {
     "median_hours_to_merge": "Median hours to merge",
     "factory_only_merge_share": "Factory-only merge share",
 }
-# why: Agent experience has no score yet; these rows show its nightly numbers, a missing one as not measured
+# why: the names of Agent experience's nightly numbers, scored or not; a missing one shows as not measured
 AX = {
     "helpers_finished_share": "Helpers that finish",
     "named_agent_launch_share": "Launches with a named agent, review forks left out",
@@ -54,8 +54,10 @@ AX = {
 AX_TITLE = "Agent experience, last 7 days, Mac sessions only"
 AX_WHAT = (
     "Nightly numbers from the Mac's own agent sessions, last 7 days: how well agents are managed and how easy their "
-    "work is. Scoring starts after the first week."
+    "work is. Scored by script on a night when all six scored measures were read."
 )
+COUNTS_HEAD = "Counts, not scored"
+COUNTS_SCORED_HEAD = "Numbers behind the score, and others"
 Reader = Callable[[str], str]
 Lines = Sequence[Mapping[str, Any]]
 
@@ -207,7 +209,7 @@ def breakdown(day: str, got: Mapping[str, Any]) -> dict[str, Any] | None:
                 "score": score,
                 "grade": letter(score, 10) if number(score) else None,
                 "measures": [
-                    {"name": words(k), "shown": shown(k, got["measures"].get(k)), "points": parts.get(k)}
+                    {"name": AX.get(k) or words(k), "shown": shown(k, got["measures"].get(k)), "points": parts.get(k)}
                     for k in [*parts, *missing]
                 ],
             }
@@ -248,7 +250,14 @@ def counts(lines: Lines, today: date) -> list[dict[str, Any]]:
     found = [("lean", "Lean factory", LEAN, lean[-1])] if lean else []
     found += [("ax-counts", AX_TITLE, ax_names(ax[-1][1]), ax[-1])] if ax else []
     return [
-        {"id": i, "title": title, "date": d, "late": late(d, today), "rows": count_rows(names, card["measures"])}
+        {
+            "id": i,
+            "title": title,
+            "head": COUNTS_HEAD if card["value"] is None else COUNTS_SCORED_HEAD,
+            "date": d,
+            "late": late(d, today),
+            "rows": count_rows(names, card["measures"]),
+        }
         for i, title, names, (d, card) in found
     ]
 

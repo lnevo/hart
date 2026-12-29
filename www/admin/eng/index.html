@@ -1357,6 +1357,16 @@ window.HARTHqFrame.clock();
     <div class="inspector-body" id="ci-steps-body"></div>
   </section>
 
+  <section class="pane" id="shards-pane" aria-label="Test shards">
+    <div class="pane-bar">
+      <div>
+        <h2 class="pane-title">Test shards · one run, job by job</h2>
+        <p class="pane-sub" id="shards-window"></p>
+      </div>
+    </div>
+    <div class="inspector-body" id="shards-body"></div>
+  </section>
+
   <!-- Band 3: Lower Backshop Deck -->
   <section class="deck" aria-label="Sources and what is not recorded">
     <div class="deck-tabs" role="tablist">
@@ -1614,7 +1624,7 @@ function stationDefs() {
       srow("push", "Pushing the branch.", null), srow("PR open", "Opening the pull request.", null)] },
     { id: "gh", mp: "Stop 5", name: "Checks on the request", lines: [prFull || !coldGap() ? timed("PR full", prFull) : "PR full: " + coldGap(), timed("CodeQL", codeql)], title: "MP 5 · GitHub PR checks", what: "GitHub · wall time of each PR run, full path · since " + BT.CLEAN_LABEL, rows: [
       srow("PR checks, full path", "Whole run, start to finish.", prFull), srow("guards job", "The guards job of the run.", guards),
-      srow("slowest shard", "The slowest of the three test shards in each run.", shard),
+      srow("slowest shard", "The slowest of the three test shards in each run. Its jobs are under Test shards, below.", shard),
       srow("CodeQL", "The CodeQL scan, which runs beside the other jobs.", codeql), srow("queue wait", "Time before the first job starts, all paths.", queue)] },
     { id: "review", mp: "Stop 6", name: reviewName(), lines: [timed("review", review)], title: "MP 6 · Review or lane", what: "From the PR opened to the order to land · since " + BT.CLEAN_LABEL, rows: [srow("review or lane", "Time between the last make ready and make land.", review)] },
     { id: "land", mp: "Stop 7", name: "Merge", lines: [land ? `${mss(land.median)} · ${landingRuns(land.n)}` : "no landings yet"], title: "MP 7 · Merge", what: "GitHub · pull request opened to merged · last 7 days", note: LANDING_IS, rows: land ? [
@@ -2418,6 +2428,36 @@ function renderCiSteps() {
   body.innerHTML = `<div class="tbl-scroll" tabindex="0" role="region" aria-label="CI step times"><table class="ledger"><thead><tr><th>Job</th><th>Step</th><th class="num">Median</th><th class="num">Runs</th></tr></thead><tbody>${c.rows.slice(0, 15).map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td class="num"><strong>${fmt(r[2])}</strong></td><td class="num">${esc(r[3])}</td></tr>`).join("")}</tbody></table></div>`;
 }
 
+/* The feed's test_shards (build_times_shards.py): one run's three shards, each job's, test file's and slowest test's seconds from the job logs. */
+const SHARD_ROWS = 8;
+function shardTable(label, heads, rows) {
+  return `<div class="tbl-scroll" tabindex="0" role="region" aria-label="${esc(label)}"><table class="ledger shards"><thead><tr>${heads.map((h, i) => `<th${i ? ' class="num"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td${i ? ' class="num"' : ""}>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+function renderShards() {
+  const feed = BT.feed(), t = feed && feed.test_shards;
+  const win = document.getElementById("shards-window"), body = document.getElementById("shards-body");
+  if (!t || !Array.isArray(t.shards) || !t.shards.length) {
+    win.textContent = "";
+    body.innerHTML = `<p class="inst-sub">Not recorded yet: the feed has no shard jobs. They come from the logs of a run with all three shards, from the first feed build after they were added.</p>`;
+    return;
+  }
+  const slow = t.shards.reduce((a, b) => b.wall_s > a.wall_s ? b : a);
+  const secs1 = n => (n < 10 ? n.toFixed(1) : Math.round(n)) + " s";
+  const fileRow = f => [`<span class="step-title">${esc(f[1])}</span><span class="step-desc">in ${esc(f[0].split(" (")[0])} · ${esc(f[2])} ${f[2] === 1 ? "test" : "tests"}</span>`, `<strong>${secs1(f[3])}</strong>`];
+  const testRow = r => { const at = r[1].lastIndexOf("."); return [`<span class="step-title">${esc(r[1].slice(at + 1))}</span><span class="step-desc">${esc(r[1].slice(0, at))}, in ${esc(r[0].split(" (")[0])}</span>`, `<strong>${secs1(r[2])}</strong>`]; };
+  win.textContent = `${t.pr ? "PR #" + t.pr : "A " + (t.event === "push" ? "push to " : "run of ") + t.branch}, ${String(t.t).replace("T", " ").replace("Z", " UTC")}: the newest run read with all three shards. The range selector does not change it. The jobs of a shard run at the same time, so their seconds do not add up to the shard's wall time.`;
+  const top = slow.files[0], job = slow.jobs[0];
+  const lead = `<p><strong>Slowest shard: ${slow.shard} of ${t.shards.length}, ${mss(slow.wall_s)} wall.</strong> Slowest job: ${esc(job[0].split(" (")[0])}, ${job[1]} s.${top ? ` Slowest test file: ${esc(top[1])}, ${secs1(top[3])}.` : ""}</p>`;
+  body.innerHTML = lead + t.shards.map(s => {
+    const jobs = s.jobs.map(j => [esc(j[0].split(" (")[0]), `<strong>${j[1]} s</strong>`]);
+    return `<h3 class="cmp-head">Shard ${s.shard}${s === slow ? " · slowest" : ""}</h3><p class="cmp-what">Wall time ${mss(s.wall_s)}${s.check_s == null ? "" : `, of which check.sh ${mss(s.check_s)}`} · ${s.jobs.length} jobs</p>`
+      + shardTable(`Shard ${s.shard} jobs`, ["Job", "Seconds"], jobs.slice(0, SHARD_ROWS))
+      + (s.files.length ? shardTable(`Shard ${s.shard} test files`, ["Slowest test files", "Seconds"], s.files.slice(0, 5).map(fileRow)) : `<p class="inst-sub">No test file is timed on this shard.</p>`)
+      + (s.tests && s.tests.length ? shardTable(`Shard ${s.shard} tests`, ["Slowest tests", "Seconds"], s.tests.slice(0, 5).map(testRow)) : `<p class="inst-sub">No single test is timed in this run's shard.</p>`)
+      + (jobs.length > SHARD_ROWS ? `<details><summary>All ${jobs.length} jobs of shard ${s.shard}</summary>${shardTable(`Shard ${s.shard} all jobs`, ["Job", "Seconds"], jobs)}</details>` : "");
+  }).join("") + `<p class="inst-sub">Each test run prints its five slowest tests; a single test's seconds leave out its class and module setup. A job over a whole folder, such as unit-jmri, prints one file time for all its files.</p>`;
+}
+
 function renderRange() {
   const feed = BT.feed();
   document.getElementById("range-select").value = state.range;
@@ -2432,6 +2472,7 @@ function renderRange() {
   renderCompare();
   renderOutcomes();
   renderCiSteps();
+  renderShards();
 }
 
 document.getElementById("platform-select").addEventListener("change", e => {
@@ -2644,6 +2685,10 @@ html[data-theme=dark] .ec-row.parallel{background:transparent;box-shadow:inset 4
 .cmp-head{font:700 15px var(--font-display);letter-spacing:.04em;margin:18px 0 2px}
 .cmp-head:first-child{margin-top:0}
 .cmp-what{font-size:13px;color:var(--text-muted);margin:0 0 8px}
+/* Test shards: the names wrap so the seconds stay on screen on a phone. */
+table.ledger.shards{width:100%}
+table.ledger.shards td:first-child{min-width:0;max-width:none;overflow-wrap:anywhere}
+@media(max-width:600px){table.ledger.shards :is(th,td){padding:9px 8px}}
 </style>
 <script src="/admin/alert-bell.js"></script><script>HARTAlerts.mount();</script>
 </body>

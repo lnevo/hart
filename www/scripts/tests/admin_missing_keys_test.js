@@ -25,7 +25,7 @@ const one = name => {
   const line = home.slice(home.indexOf("function " + name + "(")).split("\n")[0];
   return line.endsWith("}") ? line + "\n" : grab(home, name);
 };
-vm.runInContext(["hartUpNextRows", "hqHeadquarters", "hqAge", "hqPaintPools"].map(one).join(""), ctx);
+vm.runInContext(["hartUpNextRows", "hqHeadquarters", "hqAge", "hqApiInfo"].map(one).join(""), ctx);
 vm.runInContext(["hartOverdue", "hartSoonest", "hartProjectDue", "hartBlockRow", "hartOptString", "hartPaintBlocks"].map(n => grab(sup, n)).join(""), ctx);
 
 // work.json: the state word, the ETA, the project's ETA and the Hook blocks box are what they were.
@@ -40,12 +40,16 @@ const slot = el("div");
 ctx.hartPaintBlocks({ blocks: [] }, slot);
 assert.ok(!all(slot).includes("By rule"));
 
-// headquarters.json: no pool row.
-ctx.hqPaintPools({ ok: true, data: {} });
-assert.strictEqual(boxes["pl-state"].kids.length, 0);
-ctx.hqPaintPools({ ok: true, data: { pools: [{ name: "Mac", state: "blocked", why: "a heavy job", age_min: 3 }] } });
-assert.ok(all(boxes["pl-state"]).includes("Mac · a heavy job · read 3 minutes ago"));
-assert.ok(!all(boxes["pl-state"]).includes("undefined"));
+// headquarters.json: the API pool is used-of-grant from a balance reading taken since the 21st, and resets on the next 21st.
+const api = (a, day = "2026-12-28") => ctx.hqApiInfo({ ok: true, data: { api_spend: a } }, Date.parse(day + "T12:00:00-05:00"));
+const read = day => Date.parse(day + "T12:00:00-05:00") / 1000;
+assert.deepStrictEqual({ ...api({ cap: 200, left: 180, read_at: read("2026-12-25"), resets_at: read("2026-12-31") }) }, { pct: 10, reset: "Jan 21" });
+assert.strictEqual(api({ cap: 200, left: 250, read_at: read("2026-12-25") }).pct, 0);
+assert.strictEqual(api({ cap: 200, left: 180, read_at: read("2026-12-20") }).pct, null);
+assert.strictEqual(api({ cap: 200, spent: 5 }).pct, null);
+assert.strictEqual(api(null).pct, null);
+assert.strictEqual(api(null, "2027-01-20").reset, "Jan 21");
+assert.strictEqual(api(null, "2027-01-21").reset, "Feb 21");
 
 // Lane state and who: the state word wins over the status; a value that is not text shows nothing.
 assert.strictEqual(ctx.hartState({ state: "waiting on you", status: "queued" }), "waiting on you");
@@ -67,15 +71,13 @@ assert.strictEqual(ctx.hartDueLabel("09:00", Date.parse(tomorrow), now), "DUE 28
 const late = { due_at: tomorrow, lanes: [{ status: "running", eta_at: "2026-12-27T11:15:00" }, { status: "running", eta_at: tomorrow }] };
 assert.strictEqual(ctx.hartProjectDue(late, now, "Overdue"), "11:15 · Overdue");
 
-// The pools: the home painter calls them, and a state or name that is not text adds no row and throws nothing.
-ctx.hqPaintPools({ ok: true, data: { pools: [{ name: "Mac", state: 5 }, { name: {}, state: "ok" }, { name: "Win", state: "ok", why: {}, age_min: 1 }] } });
-assert.strictEqual(boxes["pl-state"].kids.length, 1);
-assert.ok(all(boxes["pl-state"]).includes("Win · read 1 minute ago"));
-Object.assign(ctx, { hqPoolRow() {}, hqApiInfo: () => null, hqSet() {}, hqFlag() {}, hqBackupAge: () => null });
+// The pools: the home painter paints the four rows and no other.
+const rows = [];
+Object.assign(ctx, { hqPoolRow: (hq, key) => rows.push(key), hqSet() {}, hqFlag() {}, hqBackupAge: () => null });
 vm.runInContext(grab(home, "hqPaintHome"), ctx);
-boxes["pl-state"].kids = [];
 ctx.hqPaintHome({ ok: true, data: { pools: [{ name: "Mac", state: "ok" }] } });
-assert.strictEqual(boxes["pl-state"].kids.length, 1);
+assert.deepStrictEqual(rows, ["claude", "grok", "codex", "api"]);
+assert.ok(!boxes["pl-state"]);
 
 // Hook counts: the heading and each rule's count.
 ctx.hartPaintBlocks({ blocks: [], block_days: 14, block_counts: [{ rule: "made-up rule", count: 3 }] }, slot);
@@ -129,17 +131,19 @@ drawn.forEach(html => assert.ok(html.includes(">day 28 09:00<") && !html.include
   const html = f({ lanes: [{ id: "A", status: "running", eta: "09:23", eta_at: 5, prs: [] }] }, "2026-12-27T12:00:00");
   assert.ok(!html.includes("09:23") && !html.includes("day "), html);
 });
-// The wire's "Over 70% context" line counts the sessions over 70, with no running project; 70 does not count, 71 does, no reading does not.
+// The wire's "Highest context" line names the highest reading of the last 2 h, with the count over 70 beside it.
 Object.assign(ctx, { hartPaintRunning() {}, hartPaintDeploys() {} });
-vm.runInContext(grab(home, "hartPaintWork"), ctx);
+vm.runInContext(["hartPaintWork", "hartPaintContext"].map(n => grab(home, n)).join(""), ctx);
 const wire = sessions => {
+  Object.assign(boxes["wire-handoff"] || {}, { textContent: "", kids: [] });
   ctx.hartPaintWork({ ok: true, data: { built: "2026-12-27T12:00:00Z", projects: [], ...(sessions === undefined ? {} : { sessions }) } }, now);
-  return boxes["wire-handoff"].textContent;
+  return all(boxes["wire-handoff"]).trim();
 };
-assert.strictEqual(wire([{ name: "Cloud Engineer 3", context: 81, at: "2026-12-27T04:57:00Z" }]), "1 session ↗");
-assert.strictEqual(wire([{ context: 70 }]), "0 sessions ↗");
-assert.strictEqual(wire([{ context: 71 }, { context: 94 }, { context: 70 }]), "2 sessions ↗");
-assert.strictEqual(wire([{ context: null }, {}, { context: "95" }, null, { context: NaN }]), "0 sessions ↗");
+const at = "2026-12-27T11:00:00Z";
+assert.strictEqual(wire([{ name: "A", context: 46, at }, { name: "B", context: 70, at }]), "B · 70% ↗ none over 70% · last 2 h");
+assert.strictEqual(wire([{ name: "A", context: 71, at }, { name: "B", context: 94, at }]), "B · 94% ↗ 2 over 70% · last 2 h");
+assert.strictEqual(wire([{ name: "Old", context: 81, at: "2026-12-27T04:57:00Z" }, { context: 12, at }]), "untitled · 12% ↗ none over 70% · last 2 h");
+assert.strictEqual(wire([{ context: null }, {}, { context: "95" }, null, { context: NaN }]), "no current reading ↗");
 assert.strictEqual(wire(undefined), "Missing sessions");
 assert.strictEqual(wire({ context: 90 }), "Missing sessions");
 assert.strictEqual(boxes["handoff-running"].textContent, "0 hand-offs due");
