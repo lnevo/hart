@@ -54,6 +54,36 @@ SITE_TOOLS = (
 )
 # The schematic PNG's renderer: render_le_layout.py and the parts it imports from beside it (render_le_layout.SOURCES)
 RENDERER = "jmri/layouts/hart/scripts/render_le_"
+DEPLOY_READS = (
+    "www/",
+    "jmri/layouts/hart/data/",
+    "jmri/layouts/hart/output/",
+    "jmri/layouts/hart/parked/",
+    "jmri/layouts/hart/scripts/hide_",
+    "jmri/layouts/hart/scripts/panel_status",
+    "jmri/layouts/hart/scripts/speedmatch/dashboard/static/",
+    "jmri/resources/",
+    "jmri/scripts/",
+    "jmri/build/anyrail/levels_page.py",
+    "cats/panels/",
+    "cats/scripts/render_cats_panel.py",
+    "ops/crew-call/",
+    "external/crew-call",
+    "ops/hart-ops/operator_logos/",
+    "ops/hart-ops/data/industries.csv",
+    "ops/hart-ops/data/HART_Spot_Waybills.csv",
+    "ops/hart-ops/publications/crew_master.py",
+    "ops/hart-ops/card_pipeline/private_name.py",
+    "docs/wiring/scripts/",
+    "docs/wiring/lcos-lower-plan.json",
+    "docs/wiring/README.md",
+    "tools/hartlib/src/hartlib/layout/",
+    "tools/hosts/remote/",
+    "tools/hosts/pi/jython_scripts.txt",
+    "wiki/rulings.toml",
+    "archive/rulings-withdrawn.toml",
+    RENDERER,
+)
 NO_CHANGE = 3
 
 
@@ -124,6 +154,14 @@ def site_inputs(paths: list[str], sources: set[str]) -> list[str]:
         or p in sources
         or (p.startswith(RENDERER) and p.endswith(".py"))
     ]
+
+
+def deploy_inputs(root: Path, paths: list[str]) -> list[str]:
+    try:
+        sources = manifest_sources(root)
+    except (OSError, ValueError, AttributeError, TypeError):
+        return paths
+    return [p for p in paths if "/tests/" not in p and (p.startswith(DEPLOY_READS) or p in sources)]
 
 
 def main() -> int:

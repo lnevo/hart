@@ -14,10 +14,11 @@ from typing import TextIO
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in HERE.parents if (p / "tools/hartlib/src").is_dir()][:1]
-sys.path[:0] = [str(HERE), str(HERE / "repo")]
+sys.path[:0] = [str(HERE), str(HERE / "repo"), str(HERE / "audit")]
 from hartlib.core.paths import main_checkout  # noqa: E402
 from ship_base import PY, ShipError, events_run, gh, git, paths, run, say  # noqa: E402
 import job_record  # noqa: E402
+import portal_inputs  # noqa: E402
 import ship_locks  # noqa: E402
 import ship_rows  # noqa: E402
 import ship_tidy  # noqa: E402
@@ -441,8 +442,8 @@ def fast_forward(main: Path) -> str:
         return f"main checkout: not fast-forwarded ({str(exc).splitlines()[0]})"
 
 
-def on_site(files: list[str]) -> bool:
-    return any(f.startswith("www/") and "/tests/" not in f for f in files)
+def on_site(repo: Path, files: list[str]) -> bool:
+    return bool(portal_inputs.deploy_inputs(repo, files))
 
 
 def deploy_state() -> Path:
@@ -458,14 +459,14 @@ def hold_site(sha: str, why: str) -> str:
 
 def leave_site(repo: Path, number: int, sha: str) -> None:
     try:
-        why = "main's run did not end green" if on_site(pr_files(repo, number)) else ""
+        why = "main's run did not end green" if on_site(repo, pr_files(repo, number)) else ""
     except (ShipError, OSError, ValueError, AttributeError, TypeError):
         why = "the PR's changed files could not be read"
     try:
         if why:
             note(number, hold_site(sha, why))
     except OSError as exc:
-        note(number, f"site deploy: not kept for the next merge ({exc}); deploy www/ by hand if it changed")
+        note(number, f"site deploy: not kept for the next merge ({exc}); run make deploy-site if the site is due")
 
 
 def deploy_site(main: Path, number: int, sha: str, files: list[str] | None) -> str:
@@ -475,8 +476,8 @@ def deploy_site(main: Path, number: int, sha: str, files: list[str] | None) -> s
 
     if files is None:
         return hold("the PR's changed files could not be read")
-    if not on_site(files) and not pending.exists():
-        return "site deploy: nothing under www/ changed"
+    if not on_site(main, files) and not pending.exists():
+        return "site deploy: nothing the site build reads changed"
 
     head = git(main, "rev-parse", "HEAD")
     if head != sha or git(main, "rev-parse", "origin/main") != sha:
@@ -596,7 +597,7 @@ def after_green(repo: Path, number: int, sha: str, branch: str = "") -> None:
     try:
         note(number, deploy_site(main, number, sha, files))
     except (ShipError, OSError) as exc:
-        note(number, f"site deploy: not run ({str(exc).splitlines()[0]}); deploy www/ by hand if it changed")
+        note(number, f"site deploy: not run ({str(exc).splitlines()[0]}); run make deploy-site if the site is due")
 
 
 def land_wait(repo: Path, number: int) -> int:

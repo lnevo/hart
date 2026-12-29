@@ -59,34 +59,26 @@ def left_turnout(index, z):
 
 
 class Levels(unittest.TestCase):
-    """Three made-up bands of one height each, whatever bands the committed plan_overrides.json has."""
+    """Three made-up levels, whatever names the committed plan.json has."""
 
     def setUp(self) -> None:
-        bands = [L.LevelBand(L.HELIX_CUT_CM, "lower", 1), L.LevelBand(8.0, "main", 1), L.LevelBand(99, "upper", 1)]
-        patch = mock.patch.object(L, "level_bands", return_value=bands)
+        named = [L.NAMED[0]._replace(name=name, cm=cm) for cm, name in HEIGHTS.items()]
+        patch = mock.patch.object(L, "NAMED", named)
         patch.start()
         self.addCleanup(patch.stop)
 
-    def test_levels_come_from_the_heights_the_turnouts_sit_at(self) -> None:
-        parts = [left_turnout(i, z) for i, z in enumerate((-38.1, 0.0, 10.79, 0.0))]
-        self.assertEqual(L.level_heights(parts), HEIGHTS)
+    def assigned(self, parts):
+        return L.assign(parts, L.find(parts))
 
-    def test_a_plan_with_other_heights_stops(self) -> None:
-        with self.assertRaisesRegex(L.LevelsError, "expected three heights"):
-            L.level_heights([left_turnout(i, z) for i, z in enumerate((-38.1, 5.0, 10.79))])
-        with self.assertRaisesRegex(L.LevelsError, "expected three heights"):
-            L.level_heights([left_turnout(i, z) for i, z in enumerate((0.0, 10.79))])
+    def test_levels_come_from_the_heights_the_turnouts_sit_at(self) -> None:
+        found = L.find([left_turnout(i, z) for i, z in enumerate((-38.1, 0.0, 10.79, 0.0))])
+        self.assertEqual(dict(zip([d.cm for d in found.shape.decks], found.names)), HEIGHTS)
 
     def test_a_tilted_turnout_stops(self) -> None:
         tilted = part(3, [(0, 0, 0, 180), (100, 0, 1.0, 0), (100, 10, 0, 10)])
         parts = [left_turnout(0, -38.1), left_turnout(1, 0.0), left_turnout(2, 10.79), tilted]
         with self.assertRaisesRegex(L.LevelsError, "T3 is a turnout that is not level"):
-            L.level_heights(parts)
-
-    def test_flat_track_off_every_level_stops(self) -> None:
-        with self.assertRaisesRegex(L.LevelsError, "not at a level"):
-            L.nearest_level(5.0, HEIGHTS, "T9")
-        self.assertEqual(L.nearest_level(10.7, HEIGHTS, "T9"), "upper")
+            L.find(parts)
 
     def plan(self, step=100):
         """A helix track of five pieces on one circle from the lower level to main, each turning `step` degrees, a climb
@@ -100,7 +92,7 @@ class Levels(unittest.TestCase):
         ]
 
     def test_a_helix_is_drawn_on_the_level_it_reaches_down_to_where_it_would_pass_under_itself(self) -> None:
-        where, ramp, _, partial = L.assign(self.plan(), HEIGHTS)
+        where, ramp, partial = self.assigned(self.plan())
         # walking down from 500 degrees, the track is over its own top at 140 degrees, inside piece 1
         self.assertEqual([where[i] for i in (2, 3, 4)], ["main"] * 3)
         self.assertEqual(where[0], "lower")
@@ -112,17 +104,10 @@ class Levels(unittest.TestCase):
         self.assertAlmostEqual(angle, 140, delta=8)
         self.assertEqual(ramp, set(range(6)))
 
-    def test_a_staging_climb_of_less_than_one_turn_is_split_at_the_cut(self) -> None:
-        where, _, _, partial = L.assign(self.plan(step=60), HEIGHTS)  # 300 degrees in all
-        # the pieces' mid heights are -34.3, -26.7, -19.1, -11.4 and -3.8 against the cut at -5
-        self.assertEqual([where[i] for i in range(5)], ["lower"] * 4 + ["main"])
-        self.assertEqual(partial, {})
-
     def test_a_one_piece_climb_from_staging_is_drawn(self) -> None:
-        where, _, _, _ = L.assign(
-            [flex(0, 0, -38.1, 0.0), flex(1, 2000, -38.1), flex(2, 3000, 0.0), flex(3, 4000, 10.79)], HEIGHTS
-        )
-        self.assertEqual(where[0], "lower")  # its middle, at -19 cm, is below the cut
+        climb = dict(flex(0, 0, -38.1, 0.0), cm=1000.0)
+        where, _, _ = self.assigned([climb, flex(1, 2000, -38.1), flex(2, 3000, 0.0), flex(3, 4000, 10.79)])
+        self.assertEqual(where[0], "lower")  # it is no helix, so it is drawn on the level it climbs from
 
     def test_a_track_crossing_under_a_higher_one_is_cut_there_and_not_under_a_lower_one(self) -> None:
         walk = [(0, [(0.0, 0.0, 0.0), (10.0, 0.0, -1.0), (20.0, 0.0, -2.0)])]
@@ -133,22 +118,17 @@ class Levels(unittest.TestCase):
         self.assertIsNone(L.top_layer(walk, lower))
 
     def test_a_climb_that_starts_above_staging_is_drawn_on_the_level_it_climbs_from(self) -> None:
-        where, _, _, _ = L.assign(self.plan(), HEIGHTS)
+        where, _, _ = self.assigned(self.plan())
         self.assertEqual(where[5], "main")
 
     def test_every_part_gets_a_level_and_flat_ones_their_own(self) -> None:
-        where, _, _, _ = L.assign(self.plan(), HEIGHTS)
+        where, _, _ = self.assigned(self.plan())
         self.assertEqual(sorted(where), list(range(9)))
         self.assertEqual([where[i] for i in (6, 7, 8)], ["lower", "main", "upper"])
 
-    def test_a_ramp_that_does_not_climb_to_a_higher_level_stops(self) -> None:
-        with self.assertRaisesRegex(L.LevelsError, "not at a level"):
-            L.assign([flex(0, 0, 0.0, 3.0)], HEIGHTS)  # ends at 3 cm: no level there
-
     def test_ramps_are_listed_by_foot_and_top(self) -> None:
         parts = self.plan()
-        links, _ = L.anyplan().joins(parts)
-        got = L.ramps(parts, links, HEIGHTS)
+        got = L.ramps(parts, L.find(parts))
         self.assertEqual(
             [(r["foot"], r["top"], r["flex_m"]) for r in got], [("lower", "main", 5.0), ("main", "upper", 1.0)]
         )

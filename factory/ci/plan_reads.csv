@@ -3,6 +3,7 @@ panels-plan-lengths,code,jmri/build/schematic/
 panels-plan-lengths,code,tools/hartlib/src/hartlib/
 panels-plan-lengths,code,ops/lib/hartops/
 panels-plan-lengths,data,external/model-railroad-skills/plugins/schematic-maps/
+panels-plan-lengths,data,jmri/layouts/hart/data/schematic/plan.json
 panels-plan-lengths,data,jmri/layouts/hart/data/schematic/block_overrides.csv
 panels-plan-lengths,data,jmri/layouts/hart/data/schematic/inputs/main.json
 panels-plan-lengths,data,jmri/layouts/hart/data/schematic/inputs/parts.json
@@ -14,6 +15,7 @@ levels-page,code,tools/hartlib/src/hartlib/
 levels-page,code,ops/lib/hartops/
 levels-page,code,jmri/build/anyrail/
 levels-page,data,jmri/build/anyrail/levels/
+levels-page,data,jmri/layouts/hart/data/schematic/plan.json
 levels-page,data,jmri/layouts/hart/data/schematic/plan_overrides.json
 levels-page,data,jmri/layouts/hart/data/schematic/preferences.json
 levels-page,data,jmri/layouts/hart/data/schematic/interlockings.csv

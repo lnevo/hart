@@ -8,6 +8,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
+import hartlib.root
+
+hartlib.root.use("factory/audit")
+import portal_inputs  # noqa: E402
+
 BASE = "origin/main"
 GIT_TIMEOUT = 20
 SSH_DOWN = 255  # why: ssh's own status when the host did not answer (or refused the key)
@@ -57,7 +62,7 @@ def summarize_deploy(out: str, code: int, err: str) -> list[str]:
 
 
 def site_deploy_lines(run: Run, root_main: Path, where: Callable[[str], str]) -> list[str]:
-    # why: ADR-040's .deploy-manifest.json gives the site's commit; origin/main may have www/ commits it lacks
+    # why: ADR-040's .deploy-manifest.json gives the site's commit; origin/main may have site changes it lacks
     path = root_main / ".deploy-manifest.json"
     try:
         record = json.loads(path.read_text(encoding="utf-8")).get("deploy")
@@ -71,11 +76,11 @@ def site_deploy_lines(run: Run, root_main: Path, where: Callable[[str], str]) ->
     dirty = ", uncommitted changes" if record.get("dirty") else ""
     head = f"{commit[:8]} at {record.get('finished', '?')} ({record.get('branch', '?')}, "
     lines = [f"website: {head}{where(str(record.get('worktree', '?')))}{dirty})"]
-    code, out, err = run(["git", "rev-list", "--count", f"{commit}..{BASE}", "--", "www"], GIT_TIMEOUT)
+    code, out, err = run(["git", "diff", "--name-only", "--no-renames", "-z", f"{commit}...{BASE}"], GIT_TIMEOUT)
     if code != 0:
         return lines + [f"  cannot compare the deployed commit with {BASE} ({first_line(err)})"]
-    if out.strip() not in ("", "0"):
-        lines.append(f"  {BASE} has {out.strip()} commit(s) under www/ that the site lacks")
+    if due := portal_inputs.deploy_inputs(root_main, [p for p in out.split("\0") if p]):
+        lines.append(f"  {BASE} has {len(due)} changed file(s) the site build reads that the site lacks")
     code, _, err = run(["git", "merge-base", "--is-ancestor", commit, BASE], GIT_TIMEOUT)
     if code == 1:
         lines.append(f"  NOTE: the deployed commit is not on {BASE}")

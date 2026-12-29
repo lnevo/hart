@@ -351,7 +351,14 @@ class LandCase(unittest.TestCase):
         ship_stage(self.root, "real-code", self.push_the_real_code)
 
     def push_the_real_code(self) -> None:
-        for part in ("factory/repo", "factory/agent", "factory/pipeline", "factory/land", "tools/hartlib"):
+        for part in (
+            "factory/repo",
+            "factory/agent",
+            "factory/audit",
+            "factory/pipeline",
+            "factory/land",
+            "tools/hartlib",
+        ):
             skip = shutil.ignore_patterns("tests", "__pycache__")
             shutil.copytree(hartlib.root.REPO_ROOT / part, self.main / part, ignore=skip, dirs_exist_ok=True)
         for part in (hartlib.root.REPO_ROOT / "factory").glob("ship*.py"):

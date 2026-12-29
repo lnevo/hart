@@ -23,7 +23,7 @@ import base64
 import collections
 import re
 import sys
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import NamedTuple
 
@@ -37,18 +37,20 @@ from hartlib.layout import railroad as railroad
 hartlib.root.use("jmri/build/anyrail")
 import levels_svg  # noqa: E402
 from levels_facts import HELIX_SOURCE as HELIX_SOURCE
-from levels_facts import LEVEL_NAMES as LEVEL_NAMES
 from levels_facts import LOOP_START as LOOP_START
+from levels_facts import NAMED as NAMED
 from levels_facts import HelixRow as HelixRow
 from levels_facts import LevelMeta as LevelMeta
 from levels_facts import LevelsPageError as LevelsPageError
 from levels_facts import Meta as Meta
 from levels_facts import TimedRow as TimedRow
+from levels_facts import base_level as base_level
 from levels_facts import block_rows as block_rows
-from levels_facts import climb as climb
 from levels_facts import drawn_levels as drawn_levels
+from levels_facts import helix_pairs as helix_pairs
 from levels_facts import helix_rows as helix_rows
 from levels_facts import inches as inches
+from levels_facts import level_climbs as level_climbs
 from levels_facts import line_climbs as line_climbs
 from levels_facts import loop_fit_plan as loop_fit_plan
 from levels_facts import loop_names as loop_names
@@ -56,24 +58,22 @@ from levels_facts import read_meta as read_meta
 from levels_facts import run_passes as run_passes
 from levels_facts import timed_groups as timed_groups
 from levels_facts import timed_rows as timed_rows
+from levels_facts import title as title
 from level_labels import label_box  # noqa: E402
 from levels_svg import switch_key  # noqa: E402
 
 TURNOUT_LABEL = re.compile(r'<text class="tl" x="([\d.-]+)" y="([\d.-]+)">([^<]*)</text>')
 PLAN_VERSION = re.compile(r"\d+(\.\d+)*[A-Za-z]?")
 SCALE_BAR_CM = 10  # the room under the drawing that keeps the scale bar off the track
-TERMINAL_SWITCHES = {"7", "9", "11", "13"}  # the lower level text names these
+NUMBERS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
 
 
 class Sections(NamedTuple):
     """The article's parts, in page order."""
 
     intro: str
-    lower_level: str
-    lengths: str
-    main: str
-    upper: str  # "" for an empty upper level: the page leaves it out
-    helix: str
+    levels: dict[str, str]  # {level: its text}, lowest first; the timed lengths follow the lowest
+    helix: str  # "" for a plan with no helix: the page leaves it out
 
 
 def height_text(cm: float) -> str:
@@ -148,52 +148,78 @@ def figure(svg: str, bbox: list[float], label: str) -> str:
     )
 
 
+def signed(cm: float) -> str:
+    return "%+.1f" % cm if cm else "0"
+
+
+def count(n: int, thing: str) -> str:
+    """ "one helix track", "two helix tracks"."""
+    return "%s %s%s" % (NUMBERS[n] if n < len(NUMBERS) else n, thing, "" if n == 1 else "s")
+
+
+def sentence(text: str) -> str:
+    return text[:1].upper() + text[1:] + "." if text else ""
+
+
+def switches(labels: Iterable[str]) -> str:
+    """ "Switch 37", or "Switches 37 and 39" in number order."""
+    found = sorted(set(labels), key=switch_key)
+    return "Switch%s %s" % ("" if len(found) == 1 else "es", _and(found))
+
+
 def summary_table(meta: Meta) -> str:
+    base = base_level(meta)
+    zero = any(h["cm"] == 0 for h in meta["levels"][base]["heights"])
     h = (
-        '<div class="tw"><table><thead><tr><th>Level</th><th class="n">Height above main</th>'
+        '<div class="tw"><table><thead><tr><th>Level</th><th class="n">Height %s</th>'
         '<th class="n">Switch parts</th><th class="n">Flex track</th></tr></thead><tbody>'
-    )
+    ) % ("above " + title(base).lower() if zero else "on the plan")
     for level in drawn_levels(meta):
         lv = meta["levels"][level]
         flex = lv["flex_m"] + lv["ramp_m"]
         h += '<tr><td>%s</td><td class="n">%s</td><td class="n">%d</td><td class="n">%.1f m</td></tr>' % (
-            LEVEL_NAMES[level],
-            _and(["%+.1f" % h["cm"] if h["cm"] else "0" for h in lv["heights"]]) + " cm",
+            title(level),
+            _and([signed(h["cm"]) for h in lv["heights"]]) + " cm",
             lv["switches"],
             flex,
         )
     return h + "</tbody></table></div>"
 
 
-def lines_text(meta: Meta) -> str:
-    """The main level's low line and high line, and the climbs between them; "" when all its switches sit at one height."""
-    heights, climbs = meta["levels"]["main"]["heights"], line_climbs(meta)
+def lines_text(meta: Meta, level: str) -> str:
+    """The heights of a level's switches and the climbs between them: a low line and a high line when there are two; ""
+    when all sit at one height."""
+    heights, climbs = meta["levels"][level]["heights"], line_climbs(meta, level)
     if len(heights) < 2:
         return ""
-    if len(heights) > 2 or not climbs:
-        raise LevelsPageError("the main level is not a low line, a high line and climbs between them; rewrite the text")
-    low, high = heights
-    lengths = _and(["%.1f" % r["flex_m"] for r in climbs])
-    return (
-        " The main level is one level at two track heights: the low line, with %d switch parts, and the high line "
-        "%s above it, with %d. Climbs with %s m of flex join the two."
-        % (low["switches"], height_text(high["cm"] - low["cm"]), high["switches"], lengths)
-    )
+    if len(heights) == 2:
+        low, high = heights
+        lines = "the low line, with %d switch parts, and the high line %s above it, with %d" % (
+            low["switches"],
+            height_text(high["cm"] - low["cm"]),
+            high["switches"],
+        )
+    else:
+        lines = _and(["%s cm, with %d switch parts" % (signed(h["cm"]), h["switches"]) for h in heights])
+    text = "The %s level is one level at %s: %s." % (title(level).lower(), count(len(heights), "track height"), lines)
+    if climbs:
+        text += " %s with %s m of flex join%s %s." % (
+            "Climbs" if len(climbs) > 1 else "A climb",
+            _and(["%.1f" % r["flex_m"] for r in climbs]),
+            "" if len(climbs) > 1 else "s",
+            "the two" if len(heights) == 2 else "them",
+        )
+    return text
 
 
 def switch_note(lv: LevelMeta) -> str:
-    """What the level's switch parts are: the double crossover and three-way, and the numbers two parts share."""
-    if lv["threeways"] > 1 or lv["crossovers"] > 1:
-        raise LevelsPageError("the level has more than one three-way or double crossover; switch_note needs a rewrite")
-    bits = [name for name, n in (("a three-way", lv["threeways"]), ("a double crossover", lv["crossovers"])) if n]
+    """What the level's switch parts are: the double crossovers and three-ways, and the numbers two parts share."""
+    kinds = [(n, name) for name, n in (("three-way", lv["threeways"]), ("double crossover", lv["crossovers"])) if n]
     twice = sorted((s for s, n in collections.Counter(lv["labels"]).items() if n > 1), key=switch_key)
     note = ""
-    if bits:
-        note += (
-            " %s counts as one part." % " and ".join(bits).capitalize()
-            if len(bits) == 1
-            else " %s each count as one part." % " and ".join(bits).capitalize()
-        )
+    if kinds:
+        bits = " and ".join("a " + name if n == 1 else count(n, name) for n, name in kinds).capitalize()
+        note += " %s %s as one part." % (bits, "counts" if sum(n for n, _ in kinds) == 1 else "each count")
     if twice:
         note += " Switches %s each have two turnouts that carry the one number." % _and(twice)
     return note
@@ -204,7 +230,11 @@ def _and(items: list[str]) -> str:
 
 
 def level_words(meta: Meta) -> str:
-    return _and([LEVEL_NAMES[level].lower() for level in drawn_levels(meta)])
+    return _and([title(level).lower() for level in drawn_levels(meta)])
+
+
+def plural(meta: Meta) -> str:
+    return "s" if len(drawn_levels(meta)) > 1 else ""
 
 
 def figures(levels: Path, meta: Meta) -> dict[str, str]:
@@ -217,37 +247,81 @@ def figures(levels: Path, meta: Meta) -> dict[str, str]:
             svg = path.read_text()
         except OSError as exc:
             raise LevelsPageError(f"cannot read {path} ({exc.strerror}); run levels_svg.py") from exc
-        out[k] = figure(svg, lv["bbox"], "%s level of plan %s" % (LEVEL_NAMES[k], meta["plan"]))
+        out[k] = figure(svg, lv["bbox"], "%s level of plan %s" % (title(k), meta["plan"]))
     return out
 
 
+def height_from(meta: Meta, level: str, base: str) -> str:
+    """ "15 in (38.1 cm) below": how a level lies to the base level, lowest height to lowest height."""
+    gap = meta["levels"][level]["height_cm"] - meta["levels"][base]["height_cm"]
+    return "%s %s" % (height_text(gap), "below" if gap < 0 else "above")
+
+
+def heights_text(meta: Meta) -> str:
+    """How the levels lie to the base level, and the helix tracks and ramps that join them."""
+    base = base_level(meta)
+    others = [k for k in drawn_levels(meta) if k != base]
+    lies = ["the %s level %s it" % (title(k).lower(), height_from(meta, k, base)) for k in others]
+    if others:
+        first, main = others[0], title(base).lower()
+        lies[0] = "the %s level lies %s the %s level" % (title(first).lower(), height_from(meta, first, base), main)
+    joins = [
+        "%s join%s %s to the %s level"
+        % (
+            count(n, "helix track"),
+            "s" if n == 1 else "",
+            "it" if foot == others[0] else "the %s level" % title(foot).lower(),
+            title(top).lower(),
+        )
+        for (foot, top), n in helix_pairs(meta).items()
+    ] + [
+        "a ramp of %.1f m of flex climbs from the %s level to the %s level"
+        % (r["flex_m"], title(r["foot"]).lower(), title(r["top"]).lower())
+        for r in level_climbs(meta)
+    ]
+    return " ".join(filter(None, [sentence(_and(lies)) if lies else "", sentence(", and ".join(joins))]))
+
+
 def intro_text(meta: Meta) -> str:
-    lv = meta["levels"]
-    ramp = climb(meta)
-    above = " and the upper level %s above it" % height_text(lv["upper"]["height_cm"]) if ramp else ""
-    up = ", and a ramp of %.1f m of flex climbs from the main level to the upper level" % ramp["flex_m"] if ramp else ""
+    about = [heights_text(meta), *(lines_text(meta, level) for level in drawn_levels(meta))]
     return (
-        "<p>Track plans of the %s levels, drawn to scale in centimetres from layout plan version %s. "
-        "The lower level lies %s below the main level%s. Two helix tracks join it to the main level%s.%s "
+        "<p>Track plan%s of the %s level%s, drawn to scale in centimetres from layout plan version %s. %s"
         "The drawings show track only and are generated from the plan file by script; "
         "each turnout carries its switch number on the railroad.</p>"
-        % (level_words(meta), meta["plan"], height_text(lv["lower"]["height_cm"]), above, up, lines_text(meta))
+        % (plural(meta), level_words(meta), plural(meta), meta["plan"], "".join(t + " " for t in about if t))
         + summary_table(meta)
         + '<p class="muted">Switch parts are the plan&rsquo;s turnouts. Flex track is the total length of the flex pieces on the level, ramps included.</p>'
     )
 
 
-def lower_level_text(low: LevelMeta, fig: str) -> str:
-    if not set(low["labels"]) >= TERMINAL_SWITCHES:
-        raise LevelsPageError(
-            "the lower level drawing has no Switch 7, 9, 11 and 13; the engine terminal text needs them"
-        )
+def dotted(meta: Meta, level: str) -> list[str]:
+    """What a level draws dotted: its share of the helix tracks, and the climbs that start on it."""
+    pairs, own = helix_pairs(meta), line_climbs(meta, level)
+    two = len(meta["levels"][level]["heights"]) == 2
+    return [
+        *(["helix&rsquo;s top layer"] if any(top == level for _, top in pairs) else []),
+        *(["helix below its top layer"] if any(foot == level for foot, _ in pairs) else []),
+        *([("climbs from the low line to the high line" if two else "climbs on the level")] if own else []),
+        *("climb to the %s level" % title(r["top"]).lower() for r in level_climbs(meta) if r["foot"] == level),
+    ]
+
+
+def level_text(meta: Meta, level: str, fig: str) -> str:
+    """A level's key, drawing and counts."""
+    lv, base, dots = meta["levels"][level], base_level(meta), dotted(meta, level)
+    below = dots == ["helix below its top layer"]
+    key = "helix, below its top layer" if below else "the " + ", and the ".join(dots)
+    if dots:
+        more = ", with %.1f m of %s drawn dotted" % (lv["ramp_m"], dots[0] if below else "ramp")
+    else:
+        more = "" if level == base else " at %s the %s level" % (height_from(meta, level, base), title(base).lower())
+    note = NAMED[level].note if level in NAMED else ""
     return (
-        '<div class="key"><span class="k-trk">track</span><span class="k-ramp">helix, below its top layer</span></div>'
+        '<div class="key"><span class="k-trk">track</span>%s</div>'
+        % ('<span class="k-ramp">%s</span>' % key if dots else "")
         + fig
-        + "<p>%d switch parts and %.1f m of flex, with %.1f m of helix below its top layer drawn dotted. "
-        "The plan includes the Switch 7 crossover, Switches 9, 11 and 13, and the engine terminal tracks EH-1 to EH-3.%s</p>"
-        % (low["switches"], low["flex_m"], low["ramp_m"], switch_note(low))
+        + "<p>%d switch parts and %.1f m of flex%s.%s%s</p>"
+        % (lv["switches"], lv["flex_m"], more, " " + note if note else "", switch_note(lv))
     )
 
 
@@ -278,76 +352,72 @@ def lengths_text(plan: str, loop: list[TimedRow], run: list[TimedRow], notes: Ma
     )
 
 
-def main_text(mid: LevelMeta, fig: str, upper: bool = True) -> str:
-    return (
-        '<div class="key"><span class="k-trk">track</span><span class="k-ramp">the helix&rsquo;s top layer, and the %s</span></div>'
-        % ("climb to the upper level" if upper else "climbs from the low line to the high line")
-        + fig
-        + "<p>%d switch parts and %.1f m of flex, with %.1f m of ramp drawn dotted.%s</p>"
-        % (mid["switches"], mid["flex_m"], mid["ramp_m"], switch_note(mid))
+def helix_rise(meta: Meta, joins: tuple[str, str], rows: list[HelixRow]) -> str:
+    """Which switches the helix tracks between two levels join, and how far they rise."""
+    low, top = (meta["levels"][k] for k in joins)
+    higher = [r.top for r in rows if r.top_cm > top["height_cm"]]
+    on = ""
+    if higher and len(top["heights"]) == 2:
+        on = " to the low line, and the track%s to %s climb%s on to the high line" % (
+            ("s", switches(higher), "") if len(higher) > 1 else ("", switches(higher), "s")
+        )
+    return "The %s run%s from %s on the %s level up to %s on the %s level, a rise of %s%s. " % (
+        "helix track" if len(rows) == 1 else count(len(rows), "helix track"),
+        "s" if len(rows) == 1 else "",
+        switches(r.foot for r in rows),
+        title(joins[0]).lower(),
+        switches(r.top for r in rows),
+        title(joins[1]).lower(),
+        height_text(top["height_cm"] - low["height_cm"]),
+        on,
     )
 
 
-def upper_text(high: LevelMeta, fig: str) -> str:
-    return (
-        '<div class="key"><span class="k-trk">track</span></div>'
-        + fig
-        + "<p>%d switch parts and %.1f m of flex at %s above the main level.%s</p>"
-        % (high["switches"], high["flex_m"], height_text(high["height_cm"]), switch_note(high))
-    )
-
-
-def helix_text(meta: Meta, helix: list[HelixRow]) -> str:
-    cut = meta["cut_cm"]
-    low, mid = meta["levels"]["lower"], meta["levels"]["main"]
-    higher = sorted((r.top for r in helix if r.top_cm > mid["height_cm"]), key=switch_key)
-    on = " to the low line, and the track to Switch %s climbs on to the high line" % _and(higher) if higher else ""
+def helix_table(joins: tuple[str, str], rows: list[HelixRow]) -> str:
     h = (
-        '<div class="tw"><table><thead><tr><th>Helix track</th><th class="n">From lower</th><th class="n">To main</th>'
+        '<div class="tw"><table><thead><tr><th>Helix track</th><th class="n">From %s</th><th class="n">To %s</th>'
         '<th class="n">Run, in</th><th class="n">Below %g cm, in</th><th class="n">Above, in</th></tr></thead><tbody>'
-        % cut
+        % (title(joins[0]).lower(), title(joins[1]).lower(), rows[0].cut_cm)
     )
-    for r in helix:
+    for r in rows:
         h += (
             '<tr><td>%s</td><td class="n">Switch %s</td><td class="n">Switch %s</td><td class="n">%.1f</td>'
             '<td class="n">%.1f</td><td class="n">%.1f</td></tr>'
         ) % (r.shown, r.foot, r.top, r.run_in, r.below_in, r.above_in)
+    return h + "</tbody></table></div>"
+
+
+def helix_text(meta: Meta, helix: list[HelixRow]) -> str:
+    if not helix:
+        return ""
+    groups = {joins: [r for r in helix if r.levels == joins] for joins in helix_pairs(meta)}
+    cuts = sorted({r.cut_cm for r in helix})
+    one = [title(k).lower() + " level" for k in helix[0].levels] if len(groups) == 1 else ["level below", "level above"]
     return (
-        "<p>The two helix tracks run from Switches %s on the lower level up to Switches %s on the main level, a rise of %s%s. "
-        "The steepest piece of flex in any ramp is %.2f%%. The run is the plan&rsquo;s length from switch to switch, flex and straight track together; "
-        "the schematic draws the lower level&rsquo;s share, up to the %g cm cut, and the main level&rsquo;s share above it. "
+        "<p>%sThe steepest piece of flex in any ramp is %.2f%%. The run is the plan&rsquo;s length from switch to switch, flex and straight track together; "
+        "the schematic draws the %s&rsquo;s share, up to the %s cm cut%s, and the %s&rsquo;s share above it. "
         'More on the <a href="../helix/index.html">helix page</a>.</p>'
         % (
-            _and(sorted({r.foot for r in helix}, key=switch_key)),
-            _and(sorted({r.top for r in helix}, key=switch_key)),
-            height_text(mid["height_cm"] - low["height_cm"]),
-            on,
+            "".join(helix_rise(meta, joins, rows) for joins, rows in groups.items()),
             meta["max_grade_pct"],
-            cut,
+            one[0],
+            _and(["%g" % z for z in cuts]),
+            "" if len(cuts) == 1 else "s",
+            one[1],
         )
-        + h
-        + "</tbody></table></div>"
+        + "".join(helix_table(joins, rows) for joins, rows in groups.items())
     )
 
 
 def sections(levels: Path, meta: Meta) -> Sections:
     """The article's parts from the drawings in `levels`, `meta` and the block tables."""
     blocks, measured = block_rows()
-    lv = meta["levels"]
-    fig = figures(levels, meta)
     helix = helix_rows(meta, blocks)
-    lower_level = lower_level_text(lv["lower"], fig["lower"])
-    intro = intro_text(meta)
+    text = {level: level_text(meta, level, fig) for level, fig in figures(levels, meta).items()}
     loop, run = timed_groups(blocks, measured)
     notes = {name: m.note for name, m in measured.items()}
-    return Sections(
-        intro=intro,
-        lower_level=lower_level,
-        lengths=lengths_text(meta["plan"], loop, run, notes),
-        main=main_text(lv["main"], fig["main"], "upper" in fig),
-        upper=upper_text(lv["upper"], fig["upper"]) if "upper" in fig else "",
-        helix=helix_text(meta, helix),
-    )
+    text[drawn_levels(meta)[0]] += lengths_text(meta["plan"], loop, run, notes)
+    return Sections(intro=intro_text(meta), levels=text, helix=helix_text(meta, helix))
 
 
 CSS = """
@@ -381,21 +451,16 @@ polyline,line,circle{fill:none;stroke-linecap:round}
 """
 
 
+def parts(t: Sections) -> list[tuple[str, str, str]]:
+    """(anchor, heading, text) of each numbered section."""
+    out = [(NAMED[k].anchor if k in NAMED else k, title(k) + " level", text) for k, text in t.levels.items()]
+    return out + ([("helix", "Helix", t.helix)] if t.helix else [])
+
+
 def body(t: Sections) -> str:
-    upper = '<section id="upper"><h2><span class="num">03</span>Upper level</h2>' + t.upper + "</section>"
-    return (
-        t.intro
-        + '<section id="staging"><h2><span class="num">01</span>Lower level</h2>'
-        + t.lower_level
-        + t.lengths
-        + "</section>"
-        '<section id="main"><h2><span class="num">02</span>Main level</h2>'
-        + t.main
-        + "</section>"
-        + (upper if t.upper else "")
-        + '<section id="helix"><h2><span class="num">%s</span>Helix</h2>' % ("04" if t.upper else "03")
-        + t.helix
-        + "</section>"
+    return t.intro + "".join(
+        '<section id="%s"><h2><span class="num">%02d</span>%s</h2>%s</section>' % (anchor, n, heading, text)
+        for n, (anchor, heading, text) in enumerate(parts(t), 1)
     )
 
 
@@ -405,7 +470,7 @@ SITE = """<!DOCTYPE html>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Track plan — HART</title>
-  <meta name="description" content="Track plans of the @LEVELS@ levels drawn to scale from plan @PLAN@, with the helix and the plan and timed block lengths.">
+  <meta name="description" content="Track plan@S@ of the @LEVELS@ level@S@ drawn to scale from plan @PLAN@, with @HELIX@the plan and timed block lengths.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
   <link rel="stylesheet" href="../css/article.css">
@@ -424,15 +489,13 @@ SITE = """<!DOCTYPE html>
     <article class="feature">
       <header class="feature-head">
         <h1>Track plan</h1>
-        <p class="standfirst">@CAPITAL_LEVELS@ level drawn to scale from plan @PLAN@, with the helix and the plan and timed block lengths.</p>
+        <p class="standfirst">@CAPITAL_LEVELS@ level drawn to scale from plan @PLAN@, with @HELIX@the plan and timed block lengths.</p>
         <p class="byline">The Build · November 2026</p>
       </header>
       <nav class="feature-toc" aria-label="On this page">
         <h2>On this page</h2>
         <ol>
-          <li><a href="#staging">Lower level</a></li>
-          <li><a href="#main">Main level</a></li>@UPPER_LINK@
-          <li><a href="#helix">Helix</a></li>
+@LINKS@
         </ol>
       </nav>
       <div class="feature-body lv">
@@ -485,7 +548,9 @@ def render(levels: Path) -> tuple[str, str]:
         "@PLAN@": plan,
         "@LEVELS@": names,
         "@CAPITAL_LEVELS@": names.capitalize(),
-        "@UPPER_LINK@": '\n          <li><a href="#upper">Upper level</a></li>' if t.upper else "",
+        "@S@": plural(meta),
+        "@HELIX@": "the helix and " if t.helix else "",
+        "@LINKS@": "\n".join('          <li><a href="#%s">%s</a></li>' % part[:2] for part in parts(t)),
     }
     site, art = (page % (CSS, body(t)) for page in (SITE, ART))
     for token, text in fills.items():

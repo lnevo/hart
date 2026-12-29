@@ -1,0 +1,28 @@
+{
+ "_note": "The AnyRail plan the railroad is built from, and the names its levels go by. The levels themselves are found in the plan (jmri/build/anyrail/plan_shape.py). Read with hartlib.layout.plan_file.",
+ "file": "Working Schematic/5.6I/plan/HART-56I-Track.any",
+ "_file": "Under ~/Documents/Layout. The plan is private and never committed.",
+ "version": "5.6I",
+ "levels": [
+  {
+   "name": "lower",
+   "title": "Lower",
+   "cm": -38.1,
+   "section": "lower",
+   "anchor": "staging",
+   "note": "The plan includes the Switch 7 crossover, Switches 9, 11 and 13, and the engine terminal tracks EH-1 to EH-3."
+  },
+  {
+   "name": "main",
+   "title": "Main",
+   "cm": 0,
+   "section": "main_upper"
+  },
+  {
+   "name": "upper",
+   "title": "Upper",
+   "section": "main_upper"
+  }
+ ],
+ "_levels": "name: the drawing's file name; title: the word on the page; cm: about how high its lowest deck lies, which matches the name to the nearest deck found (a level with no cm has no track in this plan); section: the plan_overrides.json section with its switch numbers; anchor: its link on the track plan page, when that is not the name; note: a sentence for the page."
+}

@@ -305,13 +305,46 @@ class SiteDeployTest(unittest.TestCase):
             }
         }
         self.assertEqual(
-            self.lines(record, ((0, "2\n", ""), (1, "", ""))),
+            self.lines(record, ((0, "www/a.html\0README.md\0wiki/rulings.toml\0", ""), (1, "", ""))),
             [
                 "website: 01234567 at t (agent/x, /w, uncommitted changes)",
-                "  origin/main has 2 commit(s) under www/ that the site lacks",
+                "  origin/main has 2 changed file(s) the site build reads that the site lacks",
                 "  NOTE: the deployed commit is not on origin/main",
             ],
         )
+
+    def test_only_changes_on_main_count_as_lacking(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            def run(cmd: list[str], timeout: int) -> tuple[int, str, str]:
+                done = subprocess.run(cmd, cwd=root, capture_output=True, text=True, timeout=timeout)
+                return done.returncode, done.stdout, done.stderr
+
+            def git(*args: str) -> str:
+                code, out, err = run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], 20)
+                self.assertEqual(code, 0, err)
+                return out.strip()
+
+            def commit(name: str) -> str:
+                (root / "www").mkdir(exist_ok=True)
+                (root / "www" / name).write_text(name, encoding="utf-8")
+                git("add", "www")
+                git("commit", "-qm", name)
+                return git("rev-parse", "HEAD")
+
+            git("init", "-q", "-b", "main")
+            base = commit("base.html")
+            git("update-ref", "refs/remotes/origin/main", base)
+            git("checkout", "-qb", "agent/x")
+            record = {"deploy": {"commit": commit("branch.html"), "branch": "agent/x", "worktree": "/w"}}
+            (root / ".deploy-manifest.json").write_text(json.dumps(record), encoding="utf-8")
+            note = "  NOTE: the deployed commit is not on origin/main"
+            self.assertEqual(OD.site_deploy_lines(run, root, str)[1:], [note])
+            git("checkout", "-q", "main")
+            git("update-ref", "refs/remotes/origin/main", commit("main.html"))
+            lacks = "  origin/main has 1 changed file(s) the site build reads that the site lacks"
+            self.assertEqual(OD.site_deploy_lines(run, root, str)[1:], [lacks, note])
 
     def test_unknown_commit_is_named(self):
         record = {"deploy": {"commit": "0123456789abcdef", "branch": "main", "worktree": "/w", "finished": "t"}}

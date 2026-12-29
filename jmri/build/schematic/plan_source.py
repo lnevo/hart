@@ -1,5 +1,5 @@
-"""The owner's AnyRail plan file (PLAN: 5.6I, every level) and the part of a plan that is the railroad, for every script
-that reads a .any file."""
+"""The owner's AnyRail plan file (PLAN, named in plan.json) and the part of a plan that is the railroad, for every
+script that reads a .any file."""
 
 from __future__ import annotations
 
@@ -11,27 +11,29 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-from hartlib.layout import paths
+from hartlib.layout import paths, plan_file
 
 LAYOUT = Path.home() / "Documents/Layout"
 INPUTS = paths.LAYOUT_DATA / "schematic/inputs"
-PLAN = Path(os.environ.get("ANYRAIL_PLAN") or LAYOUT / "Working Schematic/5.6I/plan/HART-56I-Track.any")
+FACTS = plan_file.read()
+PLAN = Path(os.environ.get("ANYRAIL_PLAN") or LAYOUT / FACTS.file)
 PARTS = INPUTS / "parts.json"  # PLAN's parts list
 SPOT_CM = 0.5
 VERSION = re.compile(r"Version (\d+(?:\.\d+)*[a-z]?)\b")
-VERSION_OF = {"HART-56I-Track.any": "5.6I"}  # the plan files whose name does not spell the version out
 
 Spot = tuple[float, float, float]
 
 
 def plan_version(path: str | Path) -> str:
-    """The plan's version, from its file name; ValueError when the name does not give one."""
+    """The plan's version: plan.json's for the file it names, else from the file name; ValueError when neither gives one."""
     name = Path(path).name
-    if name in VERSION_OF:
-        return VERSION_OF[name]
+    if name == Path(FACTS.file).name:
+        return FACTS.version
     m = VERSION.search(name)
     if not m:
-        raise ValueError(f"{name}: no 'Version 5.3c' style plan version in the file name, and not in VERSION_OF")
+        raise ValueError(
+            f"{name}: no 'Version 5.3c' style plan version in the file name, and not the file of plan.json"
+        )
     return m.group(1)
 
 
