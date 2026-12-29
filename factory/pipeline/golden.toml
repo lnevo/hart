@@ -248,6 +248,14 @@ source = [
   "jmri/layouts/hart/data/schematic/inputs/main.json",
 ]
 
+# source: the CATS layout index and the layout page that shows it are built from the CTC desk
+# (www/scripts/build_cats_layout_index.py) as well as from the tables file, so they may differ when the PR's diff
+# touches either. Before the next kind, which frees the same paths for the tables file alone.
+[[kind]]
+name = "source"
+paths = ["outputs/www/data/layout-index-cats.json", "site/data/layout-index-cats.json", "site/layout/index.html"]
+source = ["cats/panels/HART_CTC.xml", "jmri/layouts/hart/output/tables.xml"]
+
 # source: the other crew maps, layout indexes and pages built from the tables file may differ when the PR's diff
 # touches it. tables-browser.json is read from it alone; roster/index.html is the no-JS table of layout-index.json,
 # and behind/wiring.html the no-JS table of wiring-inventory.json (portal_nojs_wiring.py).
