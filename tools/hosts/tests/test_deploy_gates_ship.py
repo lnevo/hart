@@ -1,11 +1,13 @@
 from __future__ import annotations
 
-import json
+import contextlib
+import io
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 from deploy_gates_harness import (
@@ -21,6 +23,9 @@ from deploy_gates_harness import (
 )
 from deploy_harness import SYNC, shared_run
 from stage_harness import stage_env
+
+sys.path.insert(0, str(HOOK.parent))
+import main_guard  # noqa: E402  (the hook, called here: a process per case cost 0.3 s)
 
 
 def dry_run_pi_and_win(h: GateHarness) -> subprocess.CompletedProcess:
@@ -110,7 +115,7 @@ class WhatShipsWhere(GateHarness):
         self.assertTrue(self.mac_installed())
         self.assertIn("deploy stamp ->", done.stdout)
 
-    def test_dry_run_installs_and_sends_nothing(self) -> None:
+    def test_dry_run_installs_sends_and_quits_nothing(self) -> None:
         done = self.adopt(shared_run(dry_run_pi_and_win, GateHarness))
         self.assertEqual(0, done.returncode, done.stderr[-2000:])
         self.assertFalse(self.mac_installed())
@@ -121,6 +126,7 @@ class WhatShipsWhere(GateHarness):
         self.assertEqual([], self.scps())
         self.assertEqual([], self.pi_applies() + self.win_applies())
         self.assertEqual([], [c for c in self.calls() if c.startswith("ssh ")])
+        self.assertEqual([], self.autopull_log(), "a dry run makes no quit call")
 
     def test_a_jmri_the_quit_cannot_reach_stops_before_the_mac_and_every_host(self) -> None:
         (self.tmp / "fail_quit").write_text("2", encoding="utf-8")
@@ -136,11 +142,6 @@ class WhatShipsWhere(GateHarness):
         self.assertEqual(["quit --for-deploy"], self.autopull_log())
         self.assertEqual([], self.shipped(), self.calls())
         self.assertFalse(self.mac_installed(), "the Mac install ran")
-
-    def test_a_dry_run_makes_no_quit_call(self) -> None:
-        done = self.adopt(shared_run(dry_run_pi_and_win, GateHarness))
-        self.assertEqual(0, done.returncode, done.stderr[-2000:])
-        self.assertEqual([], self.autopull_log())
 
     def test_a_quit_jmri_goes_on_quit_by_the_entry_point_before_the_mac_and_again_by_ship_pi(self) -> None:
         done = self.adopt(shared_run(pi_and_win_logging_each_quit, GateHarness))
@@ -505,10 +506,13 @@ class OperatingFlagRefusal(unittest.TestCase):
         subprocess.run(["bash", str(OPERATING), *args], env=self.env, check=True, capture_output=True)
 
     def hook(self, command: str) -> subprocess.CompletedProcess:
-        payload = json.dumps({"tool_input": {"command": command}, "cwd": str(ROOT)})
-        return subprocess.run(
-            [sys.executable, str(HOOK)], input=payload, env=self.env, capture_output=True, text=True, timeout=60
-        )
+        with (
+            unittest.mock.patch.dict(os.environ, self.env, clear=True),
+            unittest.mock.patch.object(main_guard, "OPERATING_FLAG", str(self.flag)),  # read once, at import
+            contextlib.redirect_stderr(io.StringIO()) as err,
+        ):
+            code = main_guard.decide({"tool_input": {"command": command}, "cwd": str(ROOT)})
+        return subprocess.CompletedProcess([], code, "", err.getvalue())
 
     def deploy(self, script: Path, *args: str, **extra: str) -> subprocess.CompletedProcess:
         """Run a deploy script as the staging tests do (stage_env: hosts that cannot resolve, ssh and scp stubs that log
