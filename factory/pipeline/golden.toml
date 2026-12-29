@@ -250,12 +250,11 @@ name = "source"
 paths = ["site/build/track-plan.html"]
 source = ["www/scripts/share-cards.json"]
 
-# source: the schematic's note is copied from docs/ops as committed, so it may differ when the PR's diff touches it. The
-# tables file stays a source, as the tables file's kind below has it, which this kind is ahead of.
+# source: the schematic's note is copied from docs/ops as committed, so it may differ when the PR's diff touches it.
 [[kind]]
 name = "source"
 paths = ["outputs/docs/ops/schematic-system-draft.md"]
-source = ["docs/ops/schematic-system-draft.md", "jmri/layouts/hart/output/tables.xml"]
+source = ["docs/ops/schematic-system-draft.md"]
 
 # source: the schematic's specification is copied from docs/ops as committed, so it may differ when the PR's diff touches
 # it. One kind for each note: a source glob over the folder would let an edit of one note free all of them.
@@ -335,7 +334,7 @@ source = ["jmri/layouts/hart/output/tables.xml", "docs/wiring/scripts/write_inve
 [[kind]]
 name = "source"
 paths = [
-  "outputs/docs/ops/schematic-system-draft.md", "outputs/www/data/layout-index*.json",
+  "outputs/www/data/layout-index*.json",
   "outputs/www/data/wiring-inventory.json", "site/crew/maps/**", "site/behind/tables-file.html",
   "site/layout/index.html", "site/data/crew.json", "site/data/layout-index*.json", "site/data/publications.json",
   "site/data/wiring-inventory.json", "outputs/www/data/tables-browser.json", "site/data/tables-browser.json",
