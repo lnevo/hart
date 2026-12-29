@@ -237,6 +237,8 @@ class MacSessions(unittest.TestCase):
         assert lead.result
         self.assertEqual((lead.result.text, lead.result.prs), ("landed", [6]))
         self.assertEqual([(r.name, r.state) for r in rest], [("untitled", "waiting"), ("untitled", "not sure")])
+        running = [{"pid": 4, "session": "v", "status": "shell", "since": NOW}]
+        self.assertEqual(doing.mac(running, [], read, [], NOW, lambda _t: False)[0].state, "busy")
 
     def test_a_helper_with_an_open_pr_shows_where_the_pr_stands_and_is_never_late(self) -> None:
         def check(status: str, conclusion: str) -> list[dict[str, Any]]:

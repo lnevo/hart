@@ -344,8 +344,8 @@ def mac(
         name = next((jobs.names[i] for i in (e["session"], *sorted(ids)) if i in jobs.names), "")
         row = Row(plain(name, hides) or sessions.UNTITLED, "mac", projects=got.get("projects", []))
         row.context, row.at = got.get("context"), got.get("at", "")
-        if e["status"] in ("busy", "idle"):
-            row.state, row.since = e["status"], shown(e["since"])
+        if e["status"] in ("busy", "idle", "shell"):  # why: shell is a turn over with a command still running
+            row.state, row.since = "idle" if e["status"] == "idle" else "busy", shown(e["since"])
         elif e["status"] == "waiting":
             row.state, row.since, row.why = "waiting", shown(e["since"]), "for an answer in its window"
         else:
