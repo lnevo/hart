@@ -264,6 +264,17 @@ case "$*" in
   *) cat "$RUNNER_TEMP/run" ;;
 esac
 """
+# why: select_checks.py takes 0.3 s and the pushes ask it the same thing; the same arguments and paths get the first answer
+PYTHON3 = f"""#!/bin/bash
+[ "$1" = factory/ci/select_checks.py ] || exec "{sys.executable}" "$@"
+cat > "$RUNNER_TEMP/paths"
+kept="$RUNNER_TEMP/kept $({{ echo "$*"; cat "$RUNNER_TEMP/paths"; }} | cksum)"
+if [ ! -f "$kept" ]; then
+  "{sys.executable}" "$@" < "$RUNNER_TEMP/paths" || exit
+  cp "${{@: -1}}" "$kept"
+fi
+cp "$kept" "${{@: -1}}"
+"""
 
 
 class WorkflowSteps(unittest.TestCase):
@@ -273,7 +284,7 @@ class WorkflowSteps(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.tmp = Path(tmp.name)
-        for name, text in {"git": GIT, "gh": GH, "python3": f'#!/bin/bash\nexec "{sys.executable}" "$@"\n'}.items():
+        for name, text in {"git": GIT, "gh": GH, "python3": PYTHON3}.items():
             (self.tmp / name).write_text(text, encoding="utf-8")
             (self.tmp / name).chmod(0o755)
         for name, data in {

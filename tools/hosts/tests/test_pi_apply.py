@@ -14,7 +14,7 @@ from hartlib import root  # noqa: E402
 
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
     root.use("tools/hosts/tests")
-    from pi_drop import PiHost, applied, profile_scripts, start_up
+    from pi_drop import PiHost, applied, profile_scripts, start_up, window_size_scripts
 
 SCRIPT = root.REPO_ROOT / "tools/hosts/pi/apply_hart_package_local.sh"
 WIN_SRC = root.REPO_ROOT / "tools/hosts/windows"
@@ -137,8 +137,9 @@ class PiPanelWindowSizes(unittest.TestCase):
     """After it installs tables.xml, the apply step sets the profile's saved panel window sizes to the installed
     tables' (panel_window_sizes.py from the package, over the hartlib modules the package carries)."""
 
-    def apply(self, saved: str = "1018.0", ui: str = UI, **kw):
-        package = {**profile_scripts(), "tables.xml": TABLES.format(main="1032"), "cats/deploy_stamp.txt": "x\n"}
+    def apply(self, saved: str = "1018.0", ui: str = UI, whole: bool = False, **kw):
+        scripts = profile_scripts() if whole else window_size_scripts()
+        package = {**scripts, "tables.xml": TABLES.format(main="1032"), "cats/deploy_stamp.txt": "x\n"}
         installed = {"JMRI_UserFiles/tables.xml": TABLES.format(main="900")}  # the last deploy's tables
         if ui:
             installed[ui] = WINDOWS.format(saved=saved)
@@ -149,8 +150,9 @@ class PiPanelWindowSizes(unittest.TestCase):
         return sorted(pi.home.glob(".jmri/*/profile/*/user-interface.xml.hart-*.bak"))
 
     def test_saved_sizes_take_the_tables_just_installed_and_the_old_file_is_kept(self) -> None:
-        with self.apply() as pi:
+        with self.apply(whole=True) as pi:
             self.assertEqual(pi.code, 0, pi.out)
+            self.assertIn("Start Up updated", pi.out)
             self.assertIn('LayoutEditor:HART Railroad" height="1032.0"', (pi.home / UI).read_text(encoding="utf-8"))
             self.assertIn("HART Railroad: 1920.0x1018.0 -> 1920.0x1032.0", pi.out)
             self.assertIn("Main Level: no saved window (JMRI opens it at the tables' size)", pi.out)
@@ -238,7 +240,7 @@ class PiPanelWindowSizes(unittest.TestCase):
             self.assertIn("JMRI runs on the profile Rehearsal.0badf00d", pi.out)
 
     def test_a_file_it_cannot_read_warns_and_the_deploy_goes_on(self) -> None:
-        package = {**profile_scripts(), "tables.xml": TABLES.format(main="1032"), "cats/deploy_stamp.txt": "x\n"}
+        package = {**window_size_scripts(), "tables.xml": TABLES.format(main="1032"), "cats/deploy_stamp.txt": "x\n"}
         with applied(package, installed={UI: "<other/>"}, profile=PROFILE) as pi:
             self.assertEqual(pi.code, 0, pi.out)
             self.assertIn("no <windowDetails>", pi.out)
