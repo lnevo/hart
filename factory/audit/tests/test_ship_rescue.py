@@ -279,6 +279,21 @@ class MoveCase(HoldBase):
         self.assertIn("agent/claude/topic", git(self.main, "branch", "--list", "agent/claude/topic"))
 
 
+class LastWalkCase(HoldBase):
+    def test_the_walk_before_a_move_ends_before_head_and_the_lock_are_read(self) -> None:
+        self.dirty()
+        calls: list[str] = []
+
+        def noted(name: str):
+            real = getattr(TIDY, name)
+            return unittest.mock.patch.object(TIDY, name, lambda *a, **kw: (calls.append(name), real(*a, **kw))[1])
+
+        with noted("unsettled"), noted("head_of"), noted("lock_in"):
+            self.assertIn("moved topic whole", TIDY.sweep(self.main)[0])
+        last = len(calls) - 1 - calls[::-1].index("unsettled")
+        self.assertEqual(calls[last + 1 : last + 3], ["head_of", "lock_in"])
+
+
 class KeepCase(HoldBase):
     def test_the_merge_the_git_activity_and_the_newest_file_must_all_be_a_day_old(self) -> None:
         self.dirty()

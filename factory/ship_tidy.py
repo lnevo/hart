@@ -15,9 +15,9 @@ from pathlib import Path
 from hartlib.core.paths import main_checkout
 import job_record
 import ship_locks
-from ship_base import PY, ShipError, git, run, say
+from ship_base import PY, ShipError, cause, git, run, say
 from ship_decide import ASK_AGAIN, GRACE, HELD_LOCK, UNREAD, Facts, Was, age_of, decide, first_change, known
-from ship_decide import moved_on, waiting
+from ship_decide import READ_FILES, READ_QUIET, Verdict, moved_on, waiting
 from ship_locks import git_in, linked, stray
 from ship_prs import GH_TIMEOUT, Tree, ask, by_branch, left, merged_at, open_pr
 from ship_report import HOLD_AFTER, NO_PR, PARTLY, QUIET, WAITING, doubt, DOUBTS, verdict
@@ -83,6 +83,7 @@ class Look:
         inside = [self.tree.path / rel for rel in self.links if entries(self.tree.path / rel)]
         return (*self.changes, *(line for path in inside for line in status_lines(self.tree._replace(path=path))))
 
+    @cached_property
     def files(self) -> str:
         """Why files that git status does not show keep the worktree: a submodule's, gitignored ones, a repository."""
         try:
@@ -91,7 +92,16 @@ class Look:
             return f"submodule its submodules is deinitialized or cannot be read ({exc})"
         return why or inner_repository(self.tree, self.links)
 
-    def facts(self, hold: bool = False, last: bool = False) -> Facts:
+    def weigh(self, facts: Facts, hold: bool = False, any_lock: bool = False) -> tuple[Facts, Verdict]:
+        """What decide() says; a slow walk of the files runs only once decide() has come to it."""
+        while (verdict := decide(facts, hold, any_lock)).why in (READ_FILES, READ_QUIET):
+            if verdict.why == READ_FILES:
+                facts = facts._replace(files=told(lambda: self.files))
+            else:
+                facts = facts._replace(quiet=told(unsettled, self.tree, self.gitdir))
+        return facts, verdict
+
+    def facts(self, hold: bool = False, last: bool = False, quiet: str | None = None) -> Facts:
         """The record decide() judges, but for GitHub's answer. The `last` look before a removal or a move runs the
         slow checks first, so that git status, HEAD and the lock are read right before the act."""
         tree, here = self.tree, Path.cwd().resolve()
@@ -109,17 +119,10 @@ class Look:
         if isinstance(gitdir, ShipError):
             return found._replace(stopped=gitdir)
         touched = ship_locks.touched(gitdir)  # why: git status below may refresh the index time this reads
-        lines = files = UNREAD
-        if last and not hold:
-            files = told(self.files)
-            lines = told(self.every_change)
-        elif not hold:
-            lines = told(lambda: self.changes)
-            files = UNREAD if isinstance(lines, ShipError) or first_change(lines) else told(self.files)
         found = found._replace(
-            changes=lines,
-            files=files,
-            quiet=told(unsettled, tree, gitdir) if hold else UNREAD,
+            files=told(lambda: self.files) if last and not hold else None,
+            quiet=told(unsettled, tree, gitdir) if last and hold and quiet is None else quiet,
+            changes=UNREAD if hold else told(self.every_change if last else lambda: self.changes),
             stopped=stopped_in(gitdir),
             head=head_of(tree) if last else UNREAD,
             last=touched,
@@ -321,8 +324,8 @@ def stopped_in(gitdir: Path) -> str:
 def why_kept(look: Look, quiet: bool = True) -> str:
     """Why the last look keeps the worktree; `quiet` says whether a tree to be moved must be a day without a change."""
     numbers, held = told(open_pr, look.main, look.tree), bool(look.tree.hold)
-    facts = look.facts(held, last=True)._replace(open=numbers)
-    return decide(facts if quiet else facts._replace(quiet=""), held).why
+    facts = look.facts(held, last=True, quiet=None if quiet else "")
+    return decide(facts._replace(open=numbers), held).why
 
 
 def git_dir(tree: Tree) -> Path:
@@ -365,10 +368,6 @@ def inner_repository(tree: Tree, links: dict[str, str] | None = None) -> str:
     except (OSError, subprocess.SubprocessError) as exc:
         return doubt(f"cannot tell if it holds a repository ({cause(exc)})")
     return f"changes: {found} holds a repository of its own" if found else ""
-
-
-def cause(exc: Exception) -> str:
-    return " ".join(str(exc).splitlines()[1:]) or str(exc)
 
 
 def rescue(main: Path, tree: Tree) -> str:
@@ -526,11 +525,11 @@ def mend(main: Path, listed: list[Tree], dry: bool = False) -> list[str]:
 def take_down(main: Path, tree: Tree, seen: Facts) -> None:
     """Remove the worktree if a new look at every fact but GitHub's answer, which was asked just before, lets it go."""
     look, lock = Look(main, tree), known(seen.lock)
-    try:
+    try:  # why: git itself refuses a submodule that comes after this line, and the look below sees one that is here
+        submodule = (look.gitdir / "modules").is_dir() or any((tree.path / r / ".git").exists() for r in SUBMODULES)
         facts = look.facts(last=True)._replace(open=seen.open)
         if why := decide(facts, was=Was(tree.head, tree.branch, lock)).why:
             raise ShipError(why)
-        submodule = (look.gitdir / "modules").is_dir() or any((tree.path / r / ".git").exists() for r in SUBMODULES)
         if late := ship_locks.save_progress(tree.path, main, ()):
             raise ShipError(f"its notes changed after the check: {late[0].name}")
         if lock_in(look.gitdir) != lock:
@@ -597,10 +596,10 @@ def remove(main: Path, tree: Tree, seen: Facts, rule: str = "") -> str:
         notes = ship_locks.save_progress(tree.path, main, drafts)
         on_remote = ship_locks.read_git(main, "branch", "-r", "--contains", tree.head) if tree.head else ""
         saved = f"; unpushed commits saved as {rescue(main, tree)}" if tree.head and not on_remote else ""
-        ship_locks.drop_leftovers(drafts)
+        with ship_locks.without_leftovers(tree.path, drafts):
+            take_down(main, tree, seen)
     except (OSError, subprocess.SubprocessError) as exc:
         raise ShipError(f"{tree.path.name} is kept: its notes or commits were not saved ({exc})") from exc
-    take_down(main, tree, seen)
     job_record.end(tree.branch, tree.path.name)
     git(main, "worktree", "prune")
     branch = drop_branch(main, tree)
@@ -619,8 +618,8 @@ def rm(repo: Path, target: str) -> str:
     try:
         with ship_locks.gate(main):
             look, numbers = Look(main, tree), open_pr(main, tree)
-            facts = look.facts()._replace(open=numbers, process=process_in(tree.path))
-            if why := decide(facts, any_lock=True).why:  # why: make wt-rm refuses any lock
+            facts, (why, _) = look.weigh(look.facts()._replace(open=numbers), any_lock=True)  # why: it refuses any lock
+            if why := process_in(tree.path) if why == ASK_AGAIN else why:
                 raise ShipError(f"{tree.path.name} is kept: {why}")
             return remove(main, tree, facts)
     except ship_locks.GateShut as exc:
@@ -712,9 +711,9 @@ def judge(main: Path, tree: Tree, look: Look, only: str, fetch: bool, stamps: li
     if why := waiting(stamp, time.time()):
         return f"waiting {tree.path.name}: {why}"
     with contextlib.nullcontext() if gitdir else ship_locks.gate(main, dry):  # why: hold() takes the gate itself
-        look.seen = look.seen or look.facts(bool(change))
-        facts = look.seen._replace(open=told(open_pr, main, tree))
-        why, rule = decide(facts, bool(change))
+        facts = (look.seen or look.facts(bool(change)))._replace(open=told(open_pr, main, tree))
+        facts, (why, rule) = look.weigh(facts, bool(change))
+        look.seen = facts
         if why == ASK_AGAIN and tree.prs is None:  # why: lsof is the slow check, so it runs once nothing else keeps it
             facts = facts._replace(process=process_in(tree.path, left(tree, 10)))
             why, rule = decide(facts, bool(change))
@@ -765,6 +764,7 @@ def sweep(
             line = judge(main, listing, look, only, fetch, stamps, dry) if tree in mine else ""
             if line == ASK_AGAIN:  # why: the one list call only spares calls; no tree goes on its answer
                 stamps.clear()
+                vars(look).pop("on_main", None)  # why: the idle rule rests on it, and GitHub took its time
                 line = judge(main, tree, look, only, fetch, stamps, dry)
         except (ShipError, ship_locks.GateShut) as exc:
             text = str(exc).splitlines()[0]

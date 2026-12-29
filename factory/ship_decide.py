@@ -9,7 +9,7 @@ import ship_locks
 from ship_base import ShipError
 
 HELD_LOCK = "held by the sweep:"  # why: with no pid in it, the other lock readers take it as a lock that binds
-ASK_AGAIN = "ask GitHub again"
+ASK_AGAIN, READ_FILES, READ_QUIET = "ask GitHub again", "its files were not looked at", "its age was not looked at"
 GRACE = 30 * 60  # why: the session that merged may still read the worktree
 UNREAD = ShipError("a check of it did not run")  # why: a fact nobody read keeps the worktree
 
@@ -33,13 +33,13 @@ class Facts(NamedTuple):
     open: str | ShipError = UNREAD
     stopped: str | ShipError = UNREAD
     changes: tuple[str, ...] | ShipError = UNREAD
-    files: str | ShipError = UNREAD
+    files: str | None | ShipError = UNREAD
     head: tuple[str, ...] | ShipError = UNREAD
     last: datetime | None | ShipError = UNREAD
     lock: str | None | ShipError = UNREAD
     session: tuple[int, bool] | None | ShipError = UNREAD
     process: str | None | ShipError = None
-    quiet: str | ShipError = UNREAD
+    quiet: str | None | ShipError = UNREAD
     now: datetime = datetime.min.replace(tzinfo=UTC)
 
 
@@ -82,8 +82,9 @@ def moved_on(head: tuple[str, ...], lock: str | None, was: Was) -> str:
 
 def decide(facts: Facts, hold: bool = False, any_lock: bool = False, was: Was | None = None) -> Verdict:
     """Why the worktree stays, or an empty string and the rule that released its lock. ASK_AGAIN: nothing keeps it so
-    far, but no process check ran. With `hold` it is to be moved, and a move takes its changes and files along. With
-    `was` its drafts are gone already, so any change keeps it. ShipError when a fact it needs could not be read."""
+    far, but no process check ran. READ_FILES, READ_QUIET: the same, but that fact is None, not looked at. With `hold`
+    it is to be moved, and a move takes its changes and files along. With `was` its drafts are gone already, so any
+    change keeps it. ShipError when a fact it needs could not be read."""
     if known(facts.here):
         return Verdict("it is the current folder")
     if known(facts.link):
@@ -106,6 +107,8 @@ def decide(facts: Facts, hold: bool = False, any_lock: bool = False, was: Was | 
             return Verdict(str(facts.changes))
         if why := first_change(known(facts.changes), was is not None) or known(facts.files):
             return Verdict(why)
+        if facts.files is None:
+            return Verdict(READ_FILES)
     if was is not None and (why := moved_on(known(facts.head), lock, was)):
         return Verdict(why)
     if hold and (lock or "").startswith(HELD_LOCK):  # why: a stopped sweep's; hold() lets one sweep in at a time
@@ -118,4 +121,6 @@ def decide(facts: Facts, hold: bool = False, any_lock: bool = False, was: Was | 
             return Verdict(why)
     if why := known(facts.process) or (known(facts.quiet) if hold else ""):
         return Verdict(why)
+    if hold and facts.quiet is None:
+        return Verdict(READ_QUIET)
     return Verdict("" if facts.process is not None else ASK_AGAIN, rule)

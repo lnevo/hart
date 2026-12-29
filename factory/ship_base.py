@@ -29,6 +29,10 @@ class ShipError(Exception):
     pass
 
 
+def cause(exc: Exception) -> str:
+    return " ".join(str(exc).splitlines()[1:]) or str(exc)
+
+
 def say(text: str) -> None:
     print(text, flush=True)
 

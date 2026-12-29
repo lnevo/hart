@@ -105,6 +105,14 @@ class Table(unittest.TestCase):
             self.assertEqual(why(CLEAN._replace(process=None), **how), D.ASK_AGAIN)
         self.assertEqual(why(CLEAN._replace(process=None, changes=("?? x",))), "changes: ?? x")
 
+    def test_a_slow_walk_is_asked_for_only_when_nothing_before_it_keeps_the_tree(self) -> None:
+        later = {"files": None, "quiet": None, "process": None}
+        self.assertEqual(why(CLEAN._replace(**later)), D.READ_FILES)
+        self.assertEqual(why(CLEAN._replace(**later), hold=True), D.READ_QUIET)
+        for fact, words in KEEPS[:8]:
+            self.assertEqual(why(CLEAN._replace(**{**later, **fact})), words)
+        self.assertEqual(why(CLEAN._replace(**later, lock="live"), hold=True), "locked (live)")
+
     def test_an_earlier_reason_is_given_before_a_later_check_that_failed(self) -> None:
         shut = ShipError("shut")
         self.assertEqual(why(CLEAN._replace(open="#4", stopped=shut, changes=shut, lock=shut)), "open PR #4")

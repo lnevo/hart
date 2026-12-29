@@ -301,6 +301,29 @@ class LastLookCase(SubmoduleBase):
     def hang(self, argv):
         raise subprocess.TimeoutExpired(argv, 10)
 
+    def test_a_submodule_that_is_filled_during_the_last_look_is_never_removed_by_force(self) -> None:
+        sub = self.module(TIDY.SUBMODULES[0])
+        home, away = self.repo(sub), self.main.parent / "away"
+        away.mkdir()
+        home.rename(away / "repo")
+        shutil.rmtree(home.parents[1])
+        sub.rename(away / "work")
+        sub.mkdir()
+        real = TIDY.Look.every_change
+
+        def fill(look):
+            found = real(look)
+            home.parent.mkdir(parents=True)
+            (away / "repo").rename(home)
+            sub.rmdir()
+            (away / "work").rename(sub)
+            (sub / "a.txt").write_text("mine\n")
+            return found
+
+        with unittest.mock.patch.object(TIDY.Look, "every_change", fill):
+            self.kept("submodules cannot be moved or removed")
+        self.assertEqual((sub / "a.txt").read_text(), "mine\n")
+
     def edit_after_the_last_status(self, name: str, words: str) -> None:
         sub, file = self.module(), self.tree / name
         git(self.tree, "config", f"submodule.{REL}.ignore", "dirty")
@@ -597,7 +620,7 @@ class OneListCallCase(TidyBase):
                 look.assert_called_once()
         self.assertTrue(self.tree.exists())
 
-    def test_a_process_that_comes_after_the_first_check_keeps_the_tree_and_its_draft_is_saved(self) -> None:
+    def test_a_process_that_comes_after_the_first_check_keeps_the_tree_and_its_draft(self) -> None:
         self.gh({"merged": [{"number": 4, "mergedAt": self.MERGED}]})
         (self.tree / "pr-body.md").write_text("mine\n")
         with (
@@ -605,8 +628,37 @@ class OneListCallCase(TidyBase):
             unittest.mock.patch.object(TIDY, "process_in", side_effect=["", "process 9 uses it"]),
         ):
             self.assertEqual(TIDY.sweep(self.main), ["waiting topic: topic is kept: process 9 uses it"])
+        for folder in (self.tree, self.main / ".claude/progress"):
+            self.assertEqual((folder / "pr-body.md").read_text(), "mine\n")
+
+    def test_a_cheap_reason_starts_no_slow_walk_of_a_clean_or_a_dirty_tree(self) -> None:
+        pr = {"number": 4, "mergedAt": self.MERGED}
+        self.gh({"merged": [pr], "open": [{"number": 5}]})
+        for dirty in (False, True):
+            (self.tree / "work.txt").write_text("mine\n") if dirty else None
+            for list_call in (self.listing(self.pr("MERGED"), self.pr("OPEN", number=5)), self.listing(code=1)):
+                with (
+                    self.subTest(dirty=dirty),
+                    list_call,
+                    unittest.mock.patch.object(TIDY, "submodule_risk", side_effect=AssertionError("walked")),
+                    unittest.mock.patch.object(TIDY, "unsettled", side_effect=AssertionError("walked")),
+                ):
+                    self.assertEqual(TIDY.sweep(self.main), ["waiting topic: open PR #5"])
+
+    def test_the_idle_rule_asks_again_if_the_tree_is_on_main_after_the_live_answer(self) -> None:
+        self.idle()
+        real, asked = subprocess.run, []
+
+        def run(argv, *a, **kw):
+            if tuple(argv[:3]) != ("git", "merge-base", "--is-ancestor"):
+                return real(argv, *a, **kw)
+            asked.append(argv)
+            return subprocess.CompletedProcess(argv, len(asked) - 1, b"", b"")
+
+        with self.listing(), unittest.mock.patch.object(subprocess, "run", run):
+            self.assertEqual(TIDY.sweep(self.main), ["worktree sweep: nothing merged to remove"])
+        self.assertEqual(len(asked), 2)
         self.assertTrue(self.tree.exists())
-        self.assertEqual((self.main / ".claude/progress/pr-body.md").read_text(), "mine\n")
 
     def test_a_removal_reads_the_tree_twice_and_no_more(self) -> None:
         self.gh({"merged": [{"number": 4, "mergedAt": self.MERGED}]})

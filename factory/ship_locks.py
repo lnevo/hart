@@ -316,6 +316,19 @@ def drop_leftovers(files: dict[Path, bytes]) -> None:
             file.unlink()
 
 
+@contextlib.contextmanager
+def without_leftovers(path: Path, files: dict[Path, bytes]) -> Iterator[None]:
+    """The drafts are gone in the block, and back in the worktree when the block fails to remove it."""
+    try:
+        drop_leftovers(files)
+        yield
+    except BaseException:
+        for file, text in files.items() if (path / ".git").exists() else ():
+            with contextlib.suppress(FileExistsError), file.open("xb") as f:
+                f.write(text)
+        raise
+
+
 def unsaved(rel: str, full: str) -> list[str]:
     """The gitignored paths under `rel` that a removal would delete for good (mirror links, caches, tool output and
     saved progress notes are not counted)."""
