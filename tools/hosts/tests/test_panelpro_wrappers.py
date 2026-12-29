@@ -106,10 +106,15 @@ TABLES = """\
 # FAKE_MODE=marker then quits cleanly as JMRI does after the script's System.exit.
 FAKE_STARTJMRI = """\
 #!/bin/bash
-cp "$FAKE_PROFILE_XML" "$FAKE_STATE/profile_at_launch.xml"
+profile="$FAKE_PROFILE_XML"
+if [[ -d "$2" ]]; then                      # a run on a folder: the smoke test's throwaway copy
+  profile="$2/profile/profile.xml"
+  cp -R "$2" "$FAKE_STATE/launched_profile"
+fi
+cp "$profile" "$FAKE_STATE/profile_at_launch.xml"
 env > "$FAKE_STATE/env"
 echo "$2" > "$FAKE_STATE/launch_arg"
-tables="$(sed -n 's/.*PerformFileModelXml.*name="\\([^"]*tables\\.xml\\)".*/\\1/p' "$FAKE_PROFILE_XML")"
+tables="$(sed -n 's/.*PerformFileModelXml.*name="\\([^"]*tables\\.xml\\)".*/\\1/p' "$profile")"
 [[ ! -f "$tables" ]] || cp "$tables" "$FAKE_STATE/tables_at_launch.xml"
 if [[ -n "${FAKE_MARKER_FROM:-}" ]]; then
   printf 'ok\nfake detail\n' > "${!FAKE_MARKER_FROM}"
@@ -147,6 +152,7 @@ class Sandbox:
             "tools/env/repo_python.sh",
             "tools/hosts/pi/jmri_profile_match.sh",
             "tools/hosts/panelpro_profile.py",
+            "tools/hosts/panelpro_sandbox.py",
             "tools/hosts/pi/jython_scripts.txt",
             f"{SCRIPTS}/hide_band_panels.py",
             "cats/scripts/patch_jmri_startup.py",
@@ -306,7 +312,7 @@ class StartupScriptsOff(WrapperCase):
         for wrapper in WRAPPERS:
             with self.subTest(wrapper=wrapper):
                 for f in self.box.state.iterdir():
-                    f.unlink()
+                    shutil.rmtree(f) if f.is_dir() else f.unlink()
                 done = self.box.run(wrapper, self.box.env())
                 self.assertEqual(1, done.returncode, done.stderr)
                 self.assertIn("did not produce a marker" if "discover" not in wrapper else "exited before", done.stderr)
@@ -324,9 +330,9 @@ class StartupScriptsOff(WrapperCase):
                 ]
                 self.assertEqual(1, len(runs), runs)
                 self.assertEqual(1, runs[0].count(f"{self.box.root}/{SCRIPTS}/"), runs[0])
-                if wrapper == "run_sml_discover.sh":  # the smoke test loads a copy (SmokeRunsCheckoutScripts)
+                if wrapper == "run_sml_discover.sh":  # the smoke test runs on copies (the offline and script tests)
                     self.assertIn(f'name="{self.box.root}/jmri/layouts/hart/output/tables.xml"', launched)
-                self.assertEqual(LIVE_ID, (self.box.state / "launch_arg").read_text().strip())
+                    self.assertEqual(LIVE_ID, (self.box.state / "launch_arg").read_text().strip())
                 self.assert_restored()
 
     def test_a_locked_profile_stops_the_run_before_anything_is_created(self) -> None:
@@ -445,7 +451,7 @@ class Rehearsal(WrapperCase):
         env = self.box.env(profile=self.reh, JMRI_PROFILE_XML=str(self.reh))
         done = self.box.run("run_panelpro_smoke_test.sh", env)
         self.assertEqual(1, done.returncode, done.stderr)
-        self.assertEqual(str(self.reh.parent.parent), (self.box.state / "launch_arg").read_text().strip())
+        self.assertIn("/Smoke.jmri", (self.box.state / "launch_arg").read_text())
         self.assertIn('enabled="no"', (self.box.state / "profile_at_launch.xml").read_text(encoding="utf-8"))
         self.assertFalse((self.box.home / "JMRI_UserFiles").exists())
         self.assertEqual(live_mtime, self.box.profile.stat().st_mtime_ns)

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Load the deployment bundle in PanelPro, verify core beans, and exit.
-# The run lifecycle (profile backup and restore, Start Up items that run code off, stopping
+# The run lifecycle (throwaway profile, profile backup and restore, Start Up items that run code off, stopping
 # PanelPro on timeout or a signal) is tools/hosts/panelpro_session.sh.
 set -euo pipefail
 
@@ -15,8 +15,11 @@ LOG="${HART_PANELPRO_SMOKE_LOG:-/tmp/hart_panelpro_smoke.log}"
 
 pp_refuse_running "SKIPPED: quit CATS and PanelPro, then run the smoke test again" 0
 
+# A test publishes nothing (R74): the run is on a throwaway copy of the profile that can reach no broker.
+pp_sandbox
 pp_checkout_scripts
 pp_begin "$SCRIPT"
+pp_offline_check
 rm -f "$MARKER"
 export HART_PANELPRO_SMOKE_MARKER="$MARKER"
 # The parked features (hartlib.layout.parked.PARKED): the smoke test expects them absent.

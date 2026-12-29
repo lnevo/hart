@@ -81,7 +81,8 @@ its row's planned one (`level_masts.read`), and it is a Digicon head by its row'
 108R's heads). The PanelPro smoke test holds a block on a field sensor to the one its tables bind
 (`level_devices.field_detected`, passed by `run_panelpro_smoke_test.sh`). It loads a temporary copy of
 `tables.xml` whose `preference:jython/` scripts are this checkout's own (`panelpro_profile.py checkout-scripts`), not the
-copies the last deploy installed.
+copies the last deploy installed. The run is on a throwaway copy of the profile and user files whose MQTT connections
+name a closed local port, and it refuses to start PanelPro otherwise (R74; `tools/hosts/panelpro_sandbox.py`).
 
 Main and upper wiring goes one way: the device map's rule proposes it in `devices_generated.csv` on every build, `make wiring-freeze` is the only writer into `wiring.csv` (a control point's proposal copied in as wired rows), and for a frozen control point `build_device_map.py` reads `wiring.csv` (`hartlib.layout.wiring.held`) and proposes nothing. `check_wiring_frozen.py` (in `check.sh`) fails on any other change to `wiring.csv`. `wiring.csv` is an input of the device map because it reads it, and the freeze is no step.
 

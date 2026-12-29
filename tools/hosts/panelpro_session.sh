@@ -11,6 +11,10 @@
 #                         it back on any exit (also timeout, Ctrl-C, SIGTERM, SIGHUP); points Start Up
 #                         at this checkout's tables, switches off every Start Up item that runs code
 #                         except panelpro_profile.py's allowlist, adds SCRIPT, and seals the result
+#   pp_sandbox            after pp_refuse_running, before pp_begin: the run takes a throwaway copy of the profile
+#                         and its user files, its MQTT connection at a closed local port (PROFILE_XML, PROFILE_ID
+#                         and PP_USER_FILES name the copy); the profile copied from is only read
+#   pp_offline_check      after pp_begin: exits unless that profile can reach no broker
 #   pp_checkout_scripts   before pp_begin: PanelPro loads a temporary copy of tables.xml that runs this
 #                         checkout's jython, not the copies in preference:jython (PP_TABLES_FILE names it)
 #   pp_guard_dir DIR      after pp_begin: DIR is put back as it was if the run fails
@@ -35,9 +39,9 @@
 # outside the waits (pp_begin, a wrapper's own commands, a pp_stop_jmri it calls) still run in the
 # foreground.
 #
-# PanelPro still connects to MQTT during a run. With the Start Up scripts off nothing HART-written
-# publishes, but JMRI's own listeners (Logix, LogixNG, SML, Dispatcher) still react to sensor and
-# turnout changes. A rehearsal should run with the broker unreachable.
+# The smoke test reaches no broker (pp_sandbox, pp_offline_check; R74). Another wrapper's PanelPro still
+# connects to MQTT: with the Start Up scripts off nothing HART-written publishes, but JMRI's own listeners
+# (Logix, LogixNG, SML, Dispatcher) still react to sensor and turnout changes.
 #
 # Rehearsal on a copy of the live profile, never touching it or ~/JMRI_UserFiles:
 #   1. cp -R ~/Library/Preferences/JMRI/My_JMRI_Railroad.jmri <scratch>/Rehearsal.jmri
@@ -59,6 +63,7 @@ PP_LIVE_PROFILE_ID="My_JMRI_Railroad.3ef75bfd"
 source "$(dirname "${BASH_SOURCE[0]}")/../env/repo_python.sh"   # why: sets PY, the Python repo scripts run on (python3 on PATH can be another)
 PP_PATCH="$ROOT/cats/scripts/patch_jmri_startup.py"
 PP_PROFILE_PY="$ROOT/tools/hosts/panelpro_profile.py"
+PP_SANDBOX_PY="$ROOT/tools/hosts/panelpro_sandbox.py"
 # jmri_cmd_names_profile: whether a command line names PROFILE_ID as a whole word (My_JMRI_Railroad, not
 # My_JMRI_Railroad_test), the same test the Pi scripts use.
 source "$ROOT/tools/hosts/pi/jmri_profile_match.sh"
@@ -104,10 +109,29 @@ pp_profile() {
   esac
 }
 
+# The run's temporary folder, removed on exit (here until pp_begin's pp_cleanup takes the trap over).
+_pp_tmp_dir() {
+  [[ -z "$PP_TMP_DIR" ]] || return 0
+  local base="${TMPDIR:-/tmp}"
+  PP_TMP_DIR="$(mktemp -d "${base%/}/hart_panelpro.XXXXXX")" || exit 1
+  trap 'rm -rf "$PP_TMP_DIR"' EXIT
+}
+
+pp_sandbox() {
+  _pp_tmp_dir
+  PROFILE_XML="$("$PY" "$PP_SANDBOX_PY" copy --profile "$PROFILE_XML" --out "$PP_TMP_DIR")" || exit 1
+  PROFILE_ID="${PROFILE_XML%/profile/profile.xml}"
+  # the same checks as any profile: StartJMRI will start this one, and it has its own user files
+  PP_USER_FILES="$("$PY" "$PP_PROFILE_PY" check-profile --profile "$PROFILE_XML" --launch "$PROFILE_ID")" || exit 1
+}
+
+pp_offline_check() {
+  "$PY" "$PP_SANDBOX_PY" offline-check --profile "$PROFILE_XML" || exit 1
+}
+
 pp_checkout_scripts() {
-  PP_TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/hart_panelpro_tables.XXXXXX")" || exit 1
-  "$PY" "$PP_PROFILE_PY" checkout-scripts --tables "$PP_TABLES_FILE" --out "$PP_TMP_DIR/tables.xml" \
-    || { rm -rf "$PP_TMP_DIR"; exit 1; }
+  _pp_tmp_dir
+  "$PY" "$PP_PROFILE_PY" checkout-scripts --tables "$PP_TABLES_FILE" --out "$PP_TMP_DIR/tables.xml" || exit 1
   PP_TABLES_FILE="$PP_TMP_DIR/tables.xml"
   TABLES_URI="$PP_TABLES_FILE"
 }
