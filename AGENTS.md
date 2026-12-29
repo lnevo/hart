@@ -31,18 +31,18 @@ Never, even when asked indirectly:
 
 ## Working with the owner
 
-- Do what was asked and stop. A possible risk is something to mention in a sentence, not a reason to add a rule, guard, test, approval or review round nobody asked for; put this in every brief too. Do not cut existing tests or controls unless the owner asks (owner, 2026-12-29).
-- Agents decide process and carry out reviewed plans without asking. Questions go to the advisor first: a confident answer is acted on and listed for the owner's review, an unsure one goes to the owner with context, a pick and a confidence. Safety, live writes, new looks and deletions always go to the owner, except Pi, Windows and website deploys by the defined process (R21, R1). Several decisions at once, as multiple choice with the recommended option first.
+- Do what was asked and stop. A possible risk is something to mention in a sentence, not a reason to add a rule, guard, test, approval or review round nobody asked for; put this in every brief too.
+- Agents decide process and carry out reviewed plans without asking. Questions go to the advisor first: a confident answer is acted on and listed for the owner's review, an unsure one goes to the owner with context, a pick and a confidence. Safety, live writes, new looks and the removal of data or a built feature always go to the owner, except Pi, Windows and website deploys by the defined process (R21, R1). Tests and controls may be removed without asking, except the owner's report cards and build times (owner, 2026-12-29). Several decisions at once, as multiple choice with the recommended option first.
 - Running the railroad (moving a car, setting a train, a session) is done live in its own tools; only building the railroad or the factory goes through the repo (R71).
 - A correction fixes the work, not the rules; a new rule follows the procedure in the header of `wiki/rulings.toml`. Memory holds private facts only.
-- When the owner asks to reword a rule seen on any page that lists rules, change the source: the row in `wiki/rulings.toml` and every file that repeats it, through a PR (`rulings.toml` is a risky path: `/code-review high` and a `Reviewed:` line); the page follows.
+- When the owner asks to reword a rule seen on any page that lists rules, change the source: the row in `wiki/rulings.toml` and every file that repeats it, through a PR; the page follows.
 - A second request of the same nature: ask the owner "Are we working on <topic> as a project?" ([`one-off.md`](.claude/skills/coordinate/one-off.md)).
 - Show visible changes on the real host or page (R21). Say the plan and an ETA at the start, a line per milestone, and in the final report what was skipped, failed or not checked.
 - Post a one-line `Brief:` or `Decision:` at the start of a PR body or comment; the portal's News feed copies it (D1214-1e1e).
 
 ## Agents
 
-- Pick the named agent whose description fits; editing agents run in a worktree. A project's lead launches its lanes on `make capacity` and a go from Dispatch when one runs, and lands its PRs with `make land`.
+- Pick the named agent whose description fits; editing agents run in a worktree. A project's lead launches its lanes on `make capacity`, and lands its PRs with `make land`.
 - A lead plans with the owner, answers questions, launches background workers and lands their PRs; workers build, review and measure; the lead keeps its project page's hand-off current.
 - A `/code-review` finding goes through `finding-verifier` before it is fixed.
 - Code rules are in [`tools/AGENTS.md`](tools/AGENTS.md).
