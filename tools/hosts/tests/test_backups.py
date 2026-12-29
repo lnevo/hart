@@ -20,6 +20,7 @@ from hartlib import root  # noqa: E402
 ROOT = root.REPO_ROOT
 PULL = ROOT / "tools/hosts/backup_pi_pull.sh"
 PUSH = ROOT / "tools/hosts/backup_win_push.sh"
+FIRST_PULL: list[tuple[Path, subprocess.CompletedProcess]] = []
 
 
 def write(path: Path, text: str) -> None:
@@ -54,11 +55,22 @@ class PiPull(Base):
             PULL, BACKUP_PI_HOST="", BACKUP_PI_SKIP_STS="1", HART_PI_USERFILES=str(self.home / "JMRI_UserFiles"), **env
         )
 
+    def first_pull(self) -> subprocess.CompletedProcess:
+        # why: rsync takes 45 ms a folder, seven folders a run; the first pull is the same in every test that starts with one
+        if not FIRST_PULL:
+            kept = Path(tempfile.mkdtemp())
+            unittest.addModuleCleanup(shutil.rmtree, kept, True)
+            FIRST_PULL.append((kept / "after", self.pull()))
+            shutil.copytree(self.tmp, kept / "after")
+        else:
+            shutil.copytree(FIRST_PULL[0][0], self.tmp, dirs_exist_ok=True)
+        return FIRST_PULL[0][1]
+
     def snapshots(self) -> list[Path]:
         return sorted(p for p in (self.backups / "pi").iterdir() if p.is_dir())
 
     def test_a_snapshot_holds_all_three_folders_and_stamps_last_ok(self) -> None:
-        r = self.pull()
+        r = self.first_pull()
         self.assertEqual(r.returncode, 0, r.stderr)
         [snap] = self.snapshots()
         self.assertEqual((snap / "jmri/profile/prefs.xml").read_text(), "prefs")
@@ -69,7 +81,7 @@ class PiPull(Base):
         self.assertTrue((self.backups / "pi/last-ok").exists())
 
     def test_an_unchanged_file_is_a_hard_link_to_the_last_snapshot(self) -> None:
-        self.assertEqual(self.pull().returncode, 0)
+        self.assertEqual(self.first_pull().returncode, 0)
         write(self.home / "speedmatch/ledger.csv", "ledger 2")
         os.utime(self.home / "speedmatch/ledger.csv", (1, 1))  # a different time as well as content
         r = self.pull()
@@ -82,7 +94,8 @@ class PiPull(Base):
         self.assertEqual((second / "speedmatch/ledger.csv").read_text(), "ledger 2")
 
     def test_only_the_newest_keep_snapshots_stay(self) -> None:
-        for _ in range(3):  # within one second too: each run gets its own name
+        self.assertEqual(self.first_pull().returncode, 0)
+        for _ in range(2):  # within one second too: each run gets its own name
             self.assertEqual(self.pull(BACKUP_PI_KEEP="2").returncode, 0)
         self.assertEqual(len(self.snapshots()), 2)
 
