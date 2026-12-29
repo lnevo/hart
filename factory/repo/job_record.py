@@ -40,8 +40,10 @@ BLANK: Job = {
     **dict.fromkeys(("branch", "kind"), ""),
     "size": 0,
     "updated": "",
+    **dict.fromkeys(("queued", "next", "to"), ""),
+    **dict.fromkeys(("order", "remote"), 0),
 }
-OPEN, ENDED = ("running", "review"), ("merged", "closed", "ended")
+WAITING, OPEN, ENDED = "queued", ("running", "review"), ("merged", "closed", "ended")
 BLOCKS = ("owner", "ci", "review", "other")
 REMOTE = ("cloud", "windows")
 REMOTE_LOST = timedelta(hours=12)
@@ -153,7 +155,7 @@ def kind_of(paths: Iterable[str]) -> str:
 
 def read(path: Path) -> Job:
     job = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(job, dict) or job.get("id") != path.stem or job.get("state") not in OPEN + ENDED:
+    if not isinstance(job, dict) or job.get("id") != path.stem or job.get("state") not in (WAITING, *OPEN, *ENDED):
         raise ValueError("not a job record")
     if wrong := [k for k, v in BLANK.items() if k in job and type(job[k]) is not type(v)]:
         raise ValueError(f"not a job record: bad {', '.join(wrong)}")
@@ -161,12 +163,20 @@ def read(path: Path) -> Job:
         raise ValueError("not a job record: bad blocked_on")
     if job.get("kind", "") not in PR_OPEN_TO_MERGE_MINUTES or type(job.get("who", {}).get("session", "")) is not str:
         raise ValueError("not a job record: bad kind or session")
-    for key in ("started", "due", "updated", *(["ended"] if job.get("ended") else [])):
+    unstarted = bool(job.get("queued")) and not job.get("started") and job["state"] in (WAITING, "ended")
+    needed = ("queued", "updated") if unstarted else ("started", "due", "updated")
+    for key in (*needed, *(["ended"] if job.get("ended") else [])):
         local(job.get(key, ""))
     return BLANK | job
 
 
 def read_all() -> tuple[list[Job], list[str]]:
+    """The jobs that were started; one that waits, or was closed while it waited, is only in records()."""
+    jobs, bad = records()
+    return [j for j in jobs if j["started"]], bad
+
+
+def records() -> tuple[list[Job], list[str]]:
     jobs, bad = [], []
     for path in sorted(p for p in folder().glob("*.json") if p.is_file()):
         try:
@@ -218,22 +228,18 @@ def save(job: Job) -> None:
         write(job | {"updated": now().isoformat()})
 
 
-def fresh(ident: str) -> Job:
-    """The open record `ident` to change, or a new one. An ended record, or one that holds a PR, is kept beside it."""
-    old = load(ident)
-    if old and old["state"] in OPEN and not old["pr"]:
-        return old
-    if old:
-        ended = re.sub(r"\D", "", old["ended"] or old["updated"])[:14]
-        name = f"{ident}.{ended}" if old["state"] in ENDED else f"{ident}.pr{old['pr']}"
-        kept, n = old | {"id": name}, 1
-        while load(kept["id"]) not in (None, kept):
-            n += 1
-            kept["id"] = f"{name}-{n}"
-        write(kept)
-    began = now()
-    due = (began + BEFORE_PR).isoformat()
-    return BLANK | {"id": ident, "state": "running", "started": began.isoformat(), "due": due}
+def fresh(base: str) -> Job:
+    """A new record, under an id no other record has: each keeps the id it was given."""
+    ident, n = base, 1
+    while load(ident):
+        n += 1
+        ident = f"{base}.{n}"
+    return BLANK | {"id": ident} | begun()
+
+
+def begun() -> Job:
+    at = now()
+    return {"state": "running", "started": at.isoformat(), "due": (at + BEFORE_PR).isoformat(), "order": 0}
 
 
 def lane_key(job: Job) -> tuple[str, str]:
@@ -243,12 +249,22 @@ def lane_key(job: Job) -> tuple[str, str]:
 def matching(
     jobs: list[Job], *, pr: int = 0, branches: Iterable[str] = (), lane: tuple[str, str] = ("", "")
 ) -> list[Job]:
-    """The open job of this PR, then those without a PR: of this project and lane, then of these branches or folders."""
+    """The open job of this PR, then those without a PR: of this lane here, of these branches or folders with no lane,
+    of this lane elsewhere, of these branches with another lane."""
     links, key = {link(b) for b in branches if b}, tuple(x.lower() for x in lane)
+
+    def on_lane(j: Job) -> bool:
+        return not j["pr"] and all(key) and lane_key(j) == key
+
+    def on_branch(j: Job) -> bool:
+        return not j["pr"] and bool(j["branch"]) and link(j["branch"]) in links
+
     tests: tuple[Callable[[Job], bool], ...] = (
         lambda j: bool(pr) and j["pr"] == pr,
-        lambda j: not j["pr"] and all(key) and lane_key(j) == key,
-        lambda j: not j["pr"] and bool(j["branch"]) and link(j["branch"]) in links,
+        lambda j: on_lane(j) and (on_branch(j) or not (j["branch"] or j["who"].get("agent") in REMOTE)),
+        lambda j: on_branch(j) and not any(lane_key(j)),
+        on_lane,
+        on_branch,
     )
     found: list[Job] = []
     for test in tests:
@@ -275,19 +291,99 @@ def start(
     title: str = "",
     who: dict[str, str] | None = None,
     restart: bool = True,
+    job_named: str = "",
+    new_tree: bool = False,
 ) -> None:
-    """A job is launched, or launched again. restart=False: the news is late, so an ended job stays ended."""
+    """A job is launched, or launched again. restart=False: the news is late, so an ended job stays ended.
+    new_tree=True: the worktree was just made, so an open job of the same branch name is an older attempt."""
     who_now = own_who() if who is None else who
     with locked():
         jobs = read_all()[0]
         same = [j for j in jobs if branch and link(j["branch"]) == link(branch)]
         if not restart and any(j["pr"] or j["state"] in ENDED for j in same):
             return
-        hits = matching(jobs, branches=[branch], lane=lane)
-        job = hits[0] if hits else fresh(job_id(*lane, branch))
+        if new_tree:
+            for old in matching(same, branches=[branch]):
+                save(finish(old, "ended", now()))
+            jobs = read_all()[0]
+        if job_named:
+            job = named(job_named, jobs, branch)
+            double = [j for j in matching(jobs, branches=[branch]) if j["id"] != job["id"]]
+            if not all(lane) and not all(lane_key(job)):
+                lane = next(((j["project"], j["lane"]) for j in double if all(lane_key(j))), lane)
+        else:
+            hits, double = matching(jobs, branches=[branch], lane=lane), []
+            job = hits[0] if hits else fresh(job_id(*lane, branch))
         job = filled(job, project=lane[0], lane=lane[1], title=" ".join(title.split()))
         new = {"who": job["who"] | who_now, "branch": branch or job["branch"], "state": "running", "blocked_on": {}}
         save(job | new)
+        for other in double:
+            drop(other)
+
+
+def drop(job: Job) -> None:
+    """Another record has this job's worktree. One that came from the queue keeps its record, ended."""
+    if job["queued"]:
+        save(finish(job, "ended", now()))
+    else:
+        (folder() / f"{job['id']}.json").unlink()
+
+
+def named(ident: str, jobs: list[Job], branch: str) -> Job:
+    """The record to start for the job someone named: its own, or a new one when that attempt ended, has a PR or runs
+    on another branch."""
+    old = known(ident)
+    if old["state"] == WAITING:
+        return old | begun()
+    if old["state"] in OPEN and not old["pr"] and link(old["branch"]) in ("", link(branch)):
+        return old
+    base = re.sub(r"\.\d+$", "", ident)
+    again = [j for j in matching(jobs, branches=[branch]) if re.sub(r"\.\d+$", "", j["id"]) == base]
+    kept = ("project", "lane", "title", "queued", "next", "to")
+    return again[0] if again else fresh(base) | {k: old[k] for k in kept}
+
+
+def known(ident: str) -> Job:
+    job = load(ident) if re.fullmatch(r"[a-z0-9._-]+", ident) else None
+    if not job:
+        raise JobError(f"no job {ident!r}; make jobs lists them")
+    return job
+
+
+def waiting() -> list[Job]:
+    return sorted((j for j in records()[0] if j["state"] == WAITING), key=lambda j: (j["order"], j["queued"], j["id"]))
+
+
+def place(job: Job, at: int) -> int:
+    """Put a waiting job at this place among them, 0 for the end."""
+    line = [j for j in waiting() if j["id"] != job["id"]]
+    line.insert(at - 1 if at else len(line), job)
+    for n, j in enumerate(line, 1):
+        save(j | {"order": n})
+    return [j["id"] for j in line].index(job["id"]) + 1
+
+
+def add(what: str, lane: tuple[str, str], more: Job, at: int) -> str:
+    title = " ".join(what.split())
+    words = "-".join(re.findall(r"[a-z0-9]+", title.lower())[:6])
+    if not words:
+        raise JobError("WHAT says what the job is, in one line")
+    with locked():
+        times = {"state": WAITING, "queued": now().isoformat(), "started": "", "due": ""}
+        job = fresh(job_id(*lane, words)) | times | {"project": lane[0], "lane": lane[1], "title": title} | more
+        return f"{job['id']} waits at place {place(job, at)}"
+
+
+def change(ident: str, at: int | None) -> str:
+    """Move a waiting job to a place, or close it (None)."""
+    with locked():
+        job = known(ident)
+        if job["state"] != WAITING:
+            raise JobError(f"{ident} is not waiting: {job['state']}")
+        if at is not None:
+            return f"{ident} waits at place {place(job, at)}"
+        save(finish(job, "ended", now()) | {"order": 0})
+        return f"{ident} closed"
 
 
 @quiet
@@ -311,7 +407,7 @@ def ready(repo: Path, pr: Shipped) -> None:
         new = {"pr": number, "branch": branch, "state": "review", "kind": kind, "size": size, "due": due}
         save(job | new | {"who": who | job["who"], "started": began, "blocked_on": {}})
         for other in double:
-            (folder() / f"{other['id']}.json").unlink()
+            drop(other)
 
 
 @quiet
@@ -406,7 +502,7 @@ def sync() -> None:
 
 def condition(job: Job, live: Collection[str] | None, trees: Collection[str], at: datetime) -> str:
     """ "lost", "no lander" or "", from the running sessions (None: not known) and the worktree folders and branches."""
-    if job["state"] in ENDED:
+    if job["state"] not in OPEN:
         return ""
     if job["who"].get("agent") in REMOTE:
         return "lost" if not job["pr"] and at - local(job["updated"]) > REMOTE_LOST else ""
@@ -500,27 +596,55 @@ def block(why: str, kind: str) -> None:
 
 def show() -> None:
     jobs, bad = read_all()
+    line = waiting()
     live, trees, at = session_registry.running_sessions(), worktrees(main_checkout()), now()
     still = [j for j in jobs if j["state"] in OPEN]
     for j in sorted(still, key=lambda j: j["due"]):
         state = condition(j, live, trees, at) or (f"blocked: {j['blocked_on']['kind']}" if j["blocked_on"] else "")
         pr = f" (PR {j['pr']})" if j["pr"] else ""
         print(f"{j['id']:<28} {state or j['state']:<16} due {local(j['due']):%H:%M}  {j['title']}{pr}")
-    print(f"{len(still)} open, {len(jobs) - len(still)} ended")
+    for n, j in enumerate(line, 1):
+        more = [f"to {j['to']}"] * bool(j["to"]) + [f"JOB {j['remote']}"] * bool(j["remote"])
+        more += [f"next: {j['next']}"] * bool(j["next"])
+        print(f"{j['id']:<28} {f'waiting {n}':<16} {'; '.join([j['title'], *more])}")
+    print(f"{len(still)} open, {len(line)} waiting, {len(jobs) - len(still)} ended")
     for name in bad:
         print(f"bad record skipped: {name}")
+
+
+def count(text: str) -> int:
+    if not (text.isascii() and text.isdigit() and int(text)):
+        raise argparse.ArgumentTypeError(f"{text!r} is not a number from 1")
+    return int(text)
 
 
 def main(argv: list[str] | None = None) -> int:
     top = argparse.ArgumentParser(description=__doc__)
     sub = top.add_subparsers(dest="cmd", required=True)
-    begin = sub.add_parser("start", usage='make job-start PROJECT=<slug> LANE=<id> WHAT="..." [WHERE=cloud|windows]')
+    begin = sub.add_parser(
+        "start", usage='make job-start PROJECT=<slug> LANE=<id> WHAT="..." [JOB=<id>] [WHERE=cloud|windows]'
+    )
     for name in ("project", "lane", "what"):
         begin.add_argument(f"--{name}", required=True)
+    begin.add_argument("--job", default="")
     begin.add_argument("--where", choices=REMOTE)
     stuck = sub.add_parser("blocked", usage='make blocked WHY="..." KIND=owner|ci|review|other (WHY="" clears it)')
     stuck.add_argument("--why", required=True)
     stuck.add_argument("--kind", choices=BLOCKS, default="other")
+    new = sub.add_parser(
+        "add",
+        usage='make job-add WHAT="..." [PROJECT= LANE=] [NEXT="..."] [TO=<role or person>] [REMOTE=<n>] [AT=<place>]',
+    )
+    new.add_argument("--what", required=True)
+    for name in ("project", "lane", "next", "to"):
+        new.add_argument(f"--{name}", default="")
+    new.add_argument("--remote", type=count, default=0)
+    new.add_argument("--at", type=count, default=0)
+    move = sub.add_parser("move", usage="make job-move JOB=<id> AT=<place>")
+    move.add_argument("--at", type=count, required=True)
+    shut = sub.add_parser("close", usage="make job-close JOB=<id>")
+    for one in (move, shut):
+        one.add_argument("--job", required=True)
     sub.add_parser("sync")
     sub.add_parser("show")
     args = top.parse_args(argv)
@@ -529,12 +653,17 @@ def main(argv: list[str] | None = None) -> int:
             lane = plain_lane(args.project, args.lane)
             branch = "" if args.where else here()[0]
             who = {"agent": args.where} if args.where else None
-            start(branch, lane, args.what, who)
+            start(branch, lane, args.what, who, job_named=args.job)
+        elif args.cmd == "add":
+            more = {k: " ".join(getattr(args, k).split()) for k in ("next", "to")} | {"remote": args.remote}
+            print(add(args.what, plain_lane(args.project, args.lane), more, args.at))
+        elif args.cmd in ("move", "close"):
+            print(change(args.job, args.at if args.cmd == "move" else None))
         elif args.cmd == "blocked":
             block(args.why, args.kind)
         else:
             {"sync": sync, "show": show}[args.cmd]()
-    except JobError as exc:
+    except (JobError, TimeoutError) as exc:
         print(f"job record: {exc}", file=sys.stderr)
         return 2
     return 0

@@ -210,6 +210,9 @@ class Housekeeping(unittest.TestCase):
             self.job(at, "stuck", -90, who={"session": "s"}, blocked_on={"kind": "owner", "why": "x"})
             self.job(at, "waits", -90, who={"session": "gone"}, state="review", pr=9)
             self.job(at, "old", -90, state="ended", ended=NOW.isoformat())
+            unstarted = {"started": "", "queued": NOW.isoformat(), "branch": ""}
+            self.job(at, "queued", -90, state="queued", order=1, **unstarted)
+            self.job(at, "dropped", -90, state="ended", ended=NOW.isoformat(), **unstarted)
             here = mock.patch.object(project.job_record, "worktrees", return_value={"agent/claude/late"})
             live = mock.patch.object(project.session_registry, "running_sessions", return_value={"s": 1})
             with here, live, mock.patch.object(project, "run", return_value=json.dumps([ended])):
