@@ -5,4 +5,4 @@ Open jobs: none
 Next step: hold for a new brief. At 50%+ the Chief Engineer clears with make clear-engineer (self-clear fails here: no terminal tty).
 Latest result: JOB 107 done (comment 8176600265), draft PR #3521 (agent/cloud/speed-107) head cf49dc21e, checks green. #3513 merged. Context comment: 8115893827.
 Note: owner order 00:14 (2026-12-29), relayed by the Dispatcher from the Superintendent: the tables.xml on the Windows box was saved by mistake. Pull nothing from it (no Store, split or merge); the next normal Windows deploy overwrites it. Nothing to do on the box.
-STOP (Dispatcher, 2026-12-29 07:45, safety): no make panelpro-test or its script until #3539 has landed (it publishes to the live broker); publish nothing to any MQTT topic, track/state included.
+STOP lifted (Dispatcher, 2026-12-29 08:46): #3539 merged; make panelpro-test only from a checkout that contains dbcc866d6 (older ones publish to the live broker).
