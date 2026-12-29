@@ -55,11 +55,23 @@ PREFS_GENERATED = "preferences_generated"  # the generated half of preferences: 
 GENERATED_OF = {"plan_overrides": GENERATED, "preferences": PREFS_GENERATED}  # hand kind -> its generated kind
 NAME_MAIN = track_names.NAME_MAIN  # staging's generated key: the runs of its main lines (build_main_route.py)
 SECTIONS = "_sections"  # the key a combined file holds, true (the plugin's layers.SECTIONS)
-DESK_MIN_CELLS = "desk_min_cells"  # preferences: min_cells entries only the CATS desks are solved with
+DESK_MIN_CELLS = (
+    "desk_min_cells"  # preferences: the CATS desks' min_cells entries, each in place of the sheet's for its run
+)
+DESK_OFFSETS = {  # preferences: entries laid over the sheet's for the CATS desks; null takes one out
+    "desk_column_offset": "column_offset",
+    "desk_row_offset": "row_offset",
+    "desk_station_side": "station_side",
+}
+DESK_BAND_SHIFT = "desk_band_shift"  # preferences: {band: cells} a band stands right of its place on the CATS desks
+DESK_HELIX_TO_LABELS = "desk_helix_to_labels"  # preferences: false leaves a section's "HELIX TO" labels off the desks
+DESK_HELIX_RUN = "desk_helix_run"  # preferences: cells a section's helix tracks run on past the sheet's end
+DESK_LINK_RUN = "desk_link_run"  # preferences: the same for the tracks that end at a connector to another band
+DESK_KEYS = (DESK_MIN_CELLS, *DESK_OFFSETS, DESK_BAND_SHIFT, DESK_HELIX_TO_LABELS, DESK_HELIX_RUN, DESK_LINK_RUN)
 # why: hart's own keys, out of the plugin's view so a change never re-solves the sheet
 HART_ONLY = {
     "plan_overrides": ("direction_breaks", "_direction_breaks"),
-    "preferences": (DESK_MIN_CELLS, "_desk_min_cells"),
+    "preferences": (*DESK_KEYS, "_desk_look"),
 }
 
 
@@ -68,15 +80,28 @@ def plugin_view(kind: str, whole: dict) -> dict:
     return {k: {x: v for x, v in s.items() if x not in drop} if isinstance(s, dict) else s for k, s in whole.items()}
 
 
+def _run(hint: list) -> str:
+    """The run a min_cells entry [end, end, cells, more...] is for: everything but its cells."""
+    ends, more = hint[:2], hint[3:]
+    return json.dumps([ends, more], sort_keys=True)
+
+
 def with_desk_runs(whole: dict) -> dict:
-    """The preferences `whole` with each section's desk_min_cells added to its min_cells: the runs the CATS desks
-    draw longer than the sheet does."""
-    return {
-        k: {**s, "min_cells": [*s.get("min_cells", []), *s[DESK_MIN_CELLS]]}
-        if isinstance(s, dict) and DESK_MIN_CELLS in s
-        else s
-        for k, s in whole.items()
-    }
+    """The preferences `whole` as the CATS desks are solved with them: each section's desk_min_cells added to its
+    min_cells, in place of an entry for the same run (so a run can be shorter than the sheet's), its DESK_OFFSETS laid over the sheet's."""
+    out = {}
+    for k, section in whole.items():
+        s = out[k] = dict(section) if isinstance(section, dict) else section
+        if not isinstance(s, dict):
+            continue
+        if DESK_MIN_CELLS in s:
+            own = {_run(hint) for hint in s[DESK_MIN_CELLS]}
+            s["min_cells"] = [*(h for h in s.get("min_cells", []) if _run(h) not in own), *s[DESK_MIN_CELLS]]
+        for desk, key in DESK_OFFSETS.items():
+            if desk in s:
+                laid = {**s.get(key, {}), **s[desk]}
+                s[key] = {switch: by for switch, by in laid.items() if by is not None}
+    return out
 
 
 class LayerFileError(HartlibError, ValueError):

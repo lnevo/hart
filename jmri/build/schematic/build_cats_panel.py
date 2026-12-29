@@ -132,6 +132,7 @@ from cats_panel_dark import (  # noqa: E402,F401
     virtual_sensor,
 )
 from cats_panel_signals import intermediate_signal, level_mast_bindings, level_signals  # noqa: E402,F401
+from cats_panel_look import NO_LOOK, Look, Marks, arrange, read_look, station_spots  # noqa: E402
 from cats_panel_dress import (  # noqa: E402,F401
     ABS_PLATE,
     HEADER,
@@ -204,6 +205,11 @@ def plugin_modules(plugin: Path) -> tuple[ModuleType, ModuleType]:
 def cats_le(cats: ModuleType) -> ModuleType:
     """The plugin's le module, beside its cats module."""
     return importlib.import_module(cats.__name__.rpartition(".")[0] + ".le")
+
+
+def cats_stations(cats: ModuleType) -> ModuleType:
+    """The plugin's stations module, beside its cats module."""
+    return importlib.import_module(cats.__name__.rpartition(".")[0] + ".stations")
 
 
 def block_names(blocks: Mapping[str, BlockBinding]) -> set[str]:
@@ -315,19 +321,6 @@ def check_desk_faults(cats: ModuleType, P: object, fit: Cells) -> None:
         raise CatsPanelError(f"error: the desk has {len(found)} fault(s), listed above")
 
 
-def desk_plates() -> list[tuple[str, tuple[str, ...]]]:
-    """[(station, its switches)] of stations.csv's desk_plate rows (hartlib.layout.railroad_facts.read_stations): the control
-    point plates both desks carry (Brick, Plane, Barn, East End, Princess, as the hand-built desk)."""
-    from hartlib.layout import railroad_facts
-    from hartlib.core import errors
-
-    try:
-        rows = railroad_facts.read_stations(pd.DATA / "stations.csv")
-    except errors.FactsError as exc:
-        raise CatsPanelError(f"error: {exc}") from exc
-    return [(st.name, st.switches) for st in rows if st.desk_plate]
-
-
 class Solved(NamedTuple):
     """The solved sheet the desks are drawn from: its bands, each loop half named, and its page preferences (the
     plugin's JSON)."""
@@ -346,10 +339,12 @@ def solved(sheet: ModuleType, F: Facts) -> Solved:
     return Solved(name_loop_halves(s.bands, F.device), s.opts)
 
 
-def desk_panel(cats: ModuleType, bands: Bands, o: DeskOptions, bound: Mapping[str, Any]) -> Any:
-    """The plugin's panel of `bands` under the bindings `bound` (the bindings file's JSON), held to its window:
-    check_desk_faults stops on a fault, and cats.check_fit is the backstop behind it. Returns the plugin's panel
-    object (untyped). cats.SchematicError as the plugin stops; CatsPanelError on a fault."""
+def desk_panel(
+    cats: ModuleType, bands: Bands, o: DeskOptions, bound: Mapping[str, Any], look: Look = NO_LOOK
+) -> tuple[Any, tuple[tuple[int, int], ...]]:
+    """(the plugin's panel, untyped, of `bands` under the bindings `bound` with the desk `look` on it; its helix
+    coils' cells), held to its window: check_desk_faults stops on a fault, and cats.check_fit is the backstop behind
+    it. cats.SchematicError as the plugin stops; CatsPanelError on a fault."""
     fit = o["fit"]
     P = cats.panel(
         bands,
@@ -360,9 +355,10 @@ def desk_panel(cats: ModuleType, bands: Bands, o: DeskOptions, bound: Mapping[st
         band_gap=o["band_gap"],
         title_gap=o["title_gap"],
     )
+    coils = arrange(cats, P, bands, look)
     check_desk_faults(cats, P, fit)
     cats.check_fit(P, *fit)
-    return P
+    return P, coils
 
 
 def write_desks(
@@ -371,13 +367,14 @@ def write_desks(
     o: DeskOptions,
     frozen: Frozen,
     desks: Mapping[str, Path | None],
+    marks: Marks = Marks(),
 ) -> None:
     """Write panel P (the plugin's) as each desk of `desks` ({"CTC" or "ABS": its path, None to leave it out}),
-    dressed with the frozen header and plate (`frozen`: frozen_header) and the station plates."""
+    dressed with the frozen header and plate (`frozen`: frozen_header) and `marks`."""
     for desk, path in desks.items():
         if path is not None:
             xml = cats.to_xml(P, "CTC", frozen.header, o["window"])
-            path.write_text(dress(Grid(cats, o["fit"]), xml, frozen, desk, desk_plates()), encoding="utf-8")
+            path.write_text(dress(Grid(cats, o["fit"]), xml, frozen, desk, marks), encoding="utf-8")
 
 
 def report(cats: ModuleType, P: Any, bands: Bands, o: DeskOptions) -> None:
@@ -416,8 +413,10 @@ def generate(plugin: Path, out: Path, bindings_out: Path, out_abs: Path | None =
         text = json.dumps(bindings(bands, cats, F, o, page), indent=1, sort_keys=True) + "\n"
         bindings_out.write_text(text, encoding="utf-8")
         frozen = frozen_header()
-        P = desk_panel(cats, bands, o, json.loads(text))
-        write_desks(cats, P, o, frozen, {"CTC": out, "ABS": out_abs})
+        look = read_look(pd.DATA, bands, bound_index(bands))
+        P, coils = desk_panel(cats, bands, o, json.loads(text), look)
+        marks = Marks(station_spots(cats, cats_stations(cats), P, bands), coils)
+        write_desks(cats, P, o, frozen, {"CTC": out, "ABS": out_abs}, marks)
     except cats.SchematicError as e:
         raise CatsPanelError(f"error: {e}") from e
     report(cats, P, bands, o)

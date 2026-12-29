@@ -33,7 +33,7 @@ from hartlib.layout import railroad  # noqa: E402
 from hartlib.layout import devices, wiring  # noqa: E402
 
 WIRING_HEAD = ",".join(wiring.COLUMNS) + "\n"
-STATIONS_HEAD = "level,station,switches,tracks,desk_code,desk_plate,notes\n"
+STATIONS_HEAD = "level,station,switches,tracks,desk_code,notes\n"
 INTERLOCKINGS_HEAD = "level,interlocking,switches,area,notes\n"
 
 
@@ -115,7 +115,7 @@ class Readers(TempFiles):
 
     def test_read_places(self):
         got = self.places(
-            '1,West Yard,"3,5",block:3B-end;block:3C-end,WY,,\n2,Princess,131,none,PR,,\n',
+            '1,West Yard,"3,5",block:3B-end;block:3C-end,WY,\n2,Princess,131,none,PR,\n',
             '1,Brick,"1,3",,\n2,CP 127,"127,129",West,\n',
         )
         self.assertEqual(
@@ -135,11 +135,11 @@ class Readers(TempFiles):
 
     def test_a_place_on_two_levels_stops(self):
         with self.assertRaisesRegex(bdm.MapError, "Brick is a station or control point of levels 1 and 2"):
-            self.places("1,Brick,3,none,BK,,\n", "2,Brick,127,West,\n")
+            self.places("1,Brick,3,none,BK,\n", "2,Brick,127,West,\n")
 
     def test_an_unreadable_places_file_is_a_map_error(self):
         with self.assertRaisesRegex(bdm.MapError, "stations.csv"):
-            self.places("1,,3,none,BK,,\n", "")
+            self.places("1,,3,none,BK,\n", "")
 
     def test_loop_placeholder(self):
         self.assertEqual(bdm.loop_placeholder("Track 107 Loop", 2), "Track 107 Loop 2")

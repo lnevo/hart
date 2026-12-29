@@ -118,7 +118,6 @@ ALLOWED: dict[str, dict[str, str]] = {
         ),
         WRITES + "; --check compares the drawing against it",
     ),
-    "jmri/build/schematic/build_cats_panel.py": {"stations.csv": THROUGH},
     "jmri/build/schematic/build_hands.py": {"main.json": PLAN},
     "jmri/build/schematic/build_main_route.py": {"main.json": PLAN, "staging.json": PLAN},
     "jmri/build/schematic/build_signals.py": {"main.json": PLAN, "staging.json": PLAN},

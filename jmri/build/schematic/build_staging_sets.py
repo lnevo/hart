@@ -3,7 +3,7 @@
 Write every level's station and control-point membership, in every place the build reads it, from the two files the owner
 edits (jmri/layouts/hart/data/schematic/):
 
-  stations.csv   level,station,switches,tracks,desk_code,desk_plate,notes   the stations of every level (one file, a level
+  stations.csv   level,station,switches,tracks,desk_code,notes   the stations of every level (one file, a level
                  column); `tracks` blank counts the tracks that run from the switches, `none` counts none, else the
                  block IDs of its tracks, ";" between (block:3B-end), written to station_tracks by the name store's
                  names (hartlib.layout.railroad_facts.station_tracks); `desk_code` names the

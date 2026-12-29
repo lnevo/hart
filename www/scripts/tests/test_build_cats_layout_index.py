@@ -118,10 +118,21 @@ class DeskTest(unittest.TestCase):
         with self.assertRaisesRegex(cats_index.CatsIndexError, "OS Switch 9 and OS Switch 8 as often"):
             cats_index.surrounding_block((5, 3), near)
 
-    def test_an_override_for_a_mast_the_desk_does_not_draw_stops(self) -> None:
-        sections = [ET.fromstring('<SECTION X="0" Y="0"><SEC_EDGE /></SECTION>')]
-        with self.assertRaisesRegex(cats_index.CatsIndexError, "HOTSPOT_OVERRIDE moves mast 32r"):
-            cats_index.section_items(sections, {})
+    def test_every_mast_stands_in_the_cell_it_is_drawn_in(self) -> None:
+        # Mast 32R had a fixed place in the image, wrong once the desk's cells moved
+        sections = cats_index.read_sections()
+        minx, miny = (min(c[i] for c in map(cats_index.cell_of, sections)) for i in (0, 1))
+        cells = {
+            cats_index.mast_name(sig): cats_index.cell_origin(*cats_index.cell_of(s), minx, miny)
+            for s in sections
+            for sig in s.iter("SECSIGNAL")
+        }
+        self.assertIn("Mast 32R", cells)
+        for it in cats_index.build()["items"]:
+            if it["kind"] == "signal":
+                x, y = cells[it["publicName"]]
+                with self.subTest(mast=it["publicName"]):
+                    self.assertTrue(x < it["x"] < x + cats_index.CELL and y < it["y"] < y + cats_index.CELL)
 
     def test_a_section_coordinate_that_is_not_a_plain_whole_number_stops(self) -> None:
         for x in ("\u0663", "+1", "1_0", "1 "):
