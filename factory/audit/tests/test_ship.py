@@ -135,6 +135,18 @@ class ShipCase(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("private name", err)
 
+    def test_body_file_in_the_hart_cache_accepted(self) -> None:
+        # why: the links lead to the real repo, which is outside the temp folders that are accepted anyway
+        home = self.main.parent / "cache-home"
+        (home / ".cache").mkdir(parents=True)
+        (home / ".cache/hart").symlink_to(hartlib.root.REPO_ROOT / "tools")
+        (home / ".cache/other").symlink_to(hartlib.root.REPO_ROOT / "factory")
+        with unittest.mock.patch.dict(os.environ, {"HOME": str(home)}):
+            self.assertTrue(SHIP.read_text_file(self.tree, "~/.cache/hart/AGENTS.md", "BODY_FILE"))
+            for name in ("~/.cache/other/AGENTS.md", "~/.cache/hart/hartlib/src/hartlib/root.py"):
+                with self.subTest(name), self.assertRaisesRegex(SHIP.ShipError, "never a private one"):
+                    SHIP.read_text_file(self.tree, name, "BODY_FILE")
+
     def test_credential_like_file_refused(self) -> None:
         (self.tree / "b.md").write_text("body\n")
         (self.tree / "api_token.txt").write_text("x\n")

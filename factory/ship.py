@@ -151,14 +151,15 @@ def read_text_file(repo: Path, name: str, what: str) -> str:
     if found is None:
         raise ShipError(f"{what} {name}: no such file; write it first")
     temps = {Path(t).resolve() for t in (tempfile.gettempdir(), "/tmp", "/private/tmp")}
-    roots = [repo.resolve(), (main_checkout(repo) / ".claude/progress").resolve(), *temps]
+    cache = (Path.home() / ".cache/hart").resolve()
+    roots = [repo.resolve(), (main_checkout(repo) / ".claude/progress").resolve(), cache, *temps]
     if (
         found.suffix not in BODY_SUFFIXES
         or found.name in FORBIDDEN_NAMES
         or not any(found.is_relative_to(r) for r in roots)
     ):
         raise ShipError(
-            f"{what} {name}: a .md or .txt file in the worktree, .claude/progress/ or a temp folder, never a private one"
+            f"{what} {name}: a .md or .txt file in the worktree, .claude/progress/, ~/.cache/hart/ or a temp folder, never a private one"
         )
     return found.read_text(encoding="utf-8")
 
