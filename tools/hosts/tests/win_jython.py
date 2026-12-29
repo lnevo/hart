@@ -7,20 +7,28 @@ $JythonWindowsRoles, so the Windows set still follows the one list and the roles
 
 from __future__ import annotations
 
-import os
+import atexit
+import functools
+import json
 import re
 import shutil
 import subprocess
+import threading
 from pathlib import Path
 
 from pi_drop import JYTHON_LIST, ROOT, jython_rows
 
 READER = ROOT / "tools/hosts/windows/jython_list.ps1"
-PWSH = shutil.which("pwsh")
+PWSH = shutil.which("pwsh") or shutil.which("powershell")
+# Runs each line of stdin in its own scope and answers with one line of JSON: what it printed, or what it threw.
+SERVE = (
+    "$ErrorActionPreference = 'Stop'; while ($line = [Console]::In.ReadLine()) { $r = try { "
+    '@{ out = @(& ([scriptblock]::Create($line)) 6>&1 | % { "$_" }) } } catch { @{ error = "$_" } }; ConvertTo-Json $r -Compress }'
+)
 
 
 class PwshError(Exception):
-    """Get-JythonSources threw; the message is what it said."""
+    """The command threw; the message is what it said."""
 
 
 def declared_roles(name: str) -> tuple[str, ...]:
@@ -31,35 +39,39 @@ def declared_roles(name: str) -> tuple[str, ...]:
     return tuple(re.findall(r"'([a-z]+)'", found[0]))
 
 
+@functools.cache
+def _shell() -> subprocess.Popen[str]:
+    """The one pwsh of this test process; it ends when its stdin closes, at exit."""
+    assert PWSH, "pwsh is not installed"
+    args = [PWSH, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", SERVE]
+    shell = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    atexit.register(shell.communicate)
+    return shell
+
+
+def pwsh(command: str, *paths: Path) -> list[str]:
+    """The lines `command` prints in the shared pwsh; each {} in it takes the next of `paths`, quoted."""
+    shell = _shell()
+    assert shell.stdin and shell.stdout
+    print(command.format(*("'" + str(p).replace("'", "''") + "'" for p in paths)), file=shell.stdin, flush=True)
+    timer = threading.Timer(120, shell.kill)
+    timer.start()
+    answer = shell.stdout.readline()
+    timer.cancel()
+    if not answer:
+        shell.kill()
+        _shell.cache_clear()
+        raise AssertionError(f"pwsh ended or gave no answer in 120 s: {command}")
+    result = json.loads(answer)
+    if "error" in result:
+        raise PwshError(result["error"])
+    return result["out"]
+
+
 def run_reader(listing: Path, package: Path) -> list[str]:
     """Get-JythonSources on `listing` and `package` in pwsh: each source path, relative to `package`, as posix."""
-    if PWSH is None:
-        raise RuntimeError("pwsh is not installed")
-    # pwsh -Command appends extra arguments to the command text and leaves $args empty, so the paths go in the env.
-    script = (
-        "$ErrorActionPreference = 'Stop'; . $env:HART_JYTHON_READER; "
-        "try { Get-JythonSources -List $env:HART_JYTHON_LIST -Package $env:HART_JYTHON_PACKAGE } "
-        "catch { [Console]::Error.WriteLine($_); exit 3 }"
-    )
-    env = {
-        **os.environ,
-        "HART_JYTHON_READER": str(READER),
-        "HART_JYTHON_LIST": str(listing),
-        "HART_JYTHON_PACKAGE": str(package),
-    }
-    done = subprocess.run(
-        [PWSH, "-NoProfile", "-NonInteractive", "-Command", script],
-        capture_output=True,
-        text=True,
-        timeout=120,
-        check=False,
-        env=env,
-    )
-    if done.returncode == 3:
-        raise PwshError(done.stderr.strip())
-    if done.returncode != 0:
-        raise AssertionError(f"pwsh failed ({done.returncode}): {done.stderr.strip()}")
-    return [Path(line).relative_to(package).as_posix() for line in done.stdout.splitlines() if line.strip()]
+    lines = pwsh(". {}; (Get-JythonSources -List {} -Package {})", READER, listing, package)
+    return [Path(line).relative_to(package).as_posix() for line in lines]
 
 
 def windows_jython(listing: Path = JYTHON_LIST, package: Path = ROOT) -> list[str]:
