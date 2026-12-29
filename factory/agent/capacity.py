@@ -596,6 +596,13 @@ def print_slots(out: TextIO) -> int:
     return EXIT_GO
 
 
+def print_advice(kind: str, out: TextIO) -> int:
+    import pool_lines
+
+    print(*pool_lines.advice(kind, snapshot, remote_snapshot), sep="\n", file=out)
+    return EXIT_GO
+
+
 def main(argv: list[str] | None = None, out: TextIO = sys.stdout) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if args[:1] == ["heavy"]:
@@ -607,13 +614,23 @@ def main(argv: list[str] | None = None, out: TextIO = sys.stdout) -> int:
     parser.add_argument(
         "--host", choices=("mac",), help="with --can heavy: the job only runs on the Mac; ignore Windows"
     )
+    parser.add_argument(
+        "--for",
+        dest="job",
+        choices=("edit", "review", "heavy", "measure"),
+        help="which pool should take this kind of job, and the next best; advice only, exits 0 (goes without --can)",
+    )
     opts = parser.parse_args(args)
+    if opts.job and opts.can:
+        parser.error("--for goes without --can")
     if opts.host and opts.can != "heavy":
         parser.error("--host needs --can heavy")
     if (opts.wait or opts.timeout is not None) and not opts.can:
         parser.error("--wait and --timeout need --can")
     if opts.timeout is not None and not opts.wait:
         parser.error("--timeout needs --wait")
+    if opts.job:
+        return print_advice(opts.job, out)
     return main_can(opts, out) if opts.can else print_slots(out)
 
 
