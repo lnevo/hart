@@ -130,7 +130,7 @@ class PanelCounts(NamedTuple):
     is Jython: run_panelpro_smoke_test.sh passes it the path)."""
 
     masts: int  # the signal masts the tables hold; only the smoke test checks this one
-    hand_drawn: StoredCounts  # the hand-drawn staging panel
+    hand_drawn: StoredCounts  # the hand-drawn lower level panel
     generated: StoredCounts  # the generated three-level panel (build_layout_le.build written by build_tables.py)
     traininfo: int  # the traininfo files in TRAININFO
 
@@ -186,13 +186,14 @@ def panel_counts() -> PanelCounts:
 
 
 def expected_sml(generated: bool) -> int:
-    """The SML destinations a panel holds after stock discovery: the hand-drawn staging panel's (100), or the generated
-    three-level panel's (PANEL_COUNTS's generated count, from stock discovery from an empty list; the virtual masts,
-    destinations only, are staging 5, main level 14, and the Scale running track's). jmri/build/schematic/check_sml_invariants.py reads the
-    generated one. A generated panel before stock discovery carries the Signal Mast Logic of the live tables.xml it was
-    built on, less every logic and destination that names a main or upper object: exactly the live tables'
-    destinations between staging masts (carried_destinations), allowed with a warning that discovery is still to
-    run. The audit reads that set from the live tables, so a later discovery moves it too."""
+    """The SML destinations a panel holds after stock discovery: the hand-drawn lower level panel's (100), or the
+    generated three-level panel's (PANEL_COUNTS's generated count, from stock discovery from an empty list; the virtual
+    masts, destinations only, are lower level 5, main level 14, and the Scale running track's).
+    jmri/build/schematic/check_sml_invariants.py reads the generated one. A generated panel before stock discovery
+    carries the Signal Mast Logic of the live tables.xml it was built on, less every logic and destination that names a
+    main or upper object: exactly the live tables' destinations between lower level masts (carried_destinations),
+    allowed with a warning that discovery is still to run. The audit reads that set from the live tables, so a later
+    discovery moves it too."""
     counts = panel_counts()
     return (counts.generated if generated else counts.hand_drawn).sml
 
@@ -239,7 +240,7 @@ def sml_destinations(root: ET.Element) -> list[SmlDestination]:
 
 
 def carried_destinations(destinations: list[SmlDestination]) -> list[SmlPair]:
-    """The destinations (sml_destinations) a cut-over build keeps: from a staging mast, naming no main or upper
+    """The destinations (sml_destinations) a cut-over build keeps: from a lower level mast, naming no main or upper
     object (hartlib.layout.level_devices.is_level_name, by the fields JMRI keeps bean references in)."""
     return [
         d.pair
@@ -276,7 +277,7 @@ def audit_sml(
         )
     elif before and sorted(destinations) == sorted(carried) and (auto, manual, unknown) == (len(carried), 0, 0):
         audit.warn(
-            f"stored SML destinations are the {len(carried)} between staging masts the build carried from "
+            f"stored SML destinations are the {len(carried)} between lower level masts the build carried from "
             f"{core_paths.rel(paths.TABLES_XML)}: run Stage 1 or stock discovery on this generated panel "
             f"(expect {want})"
         )

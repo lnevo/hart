@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""Check the staging signal heads' wiring comments in the device master against wiring.csv; writes nothing.
+"""Check the lower level signal heads' wiring comments in the device master against wiring.csv; writes nothing.
 
 main exits 1 naming each head whose device-master wiring (build_device_map.py writes it) is not wiring.csv's.
 tables.xml is generated (build_tables.py, ADR-029), so nothing here edits it. The rest of the module is the naming
@@ -107,7 +107,7 @@ def load_wiring_head_comments(path: Path | None = None, head_plan: Path | None =
     """JMRI head userName → LCOS port comment from wiring.csv's wired heads.
 
     Match by public head name, not packed IH. The wiring plan lists wired heads
-    only (ADR-024); staging's other heads are internal names and get no port comment.
+    only (ADR-024); the lower level's other heads are internal names and get no port comment.
     """
     from hartlib.layout import wiring
 
@@ -137,7 +137,7 @@ def load_wiring_head_comments(path: Path | None = None, head_plan: Path | None =
 
 
 def stale_head_comments(files: devices.Files | None = None, path: Path | None = None) -> list[str]:
-    """The staging head rows of the device master whose wiring is not the comment wiring.csv gives them
+    """The lower level head rows of the device master whose wiring is not the comment wiring.csv gives them
     (load_wiring_head_comments of `path`), one line each; [] when they agree. build_device_map.py writes the head
     rows' wiring from wiring.csv, so a line here means it has not been run since wiring.csv changed. DevicesError
     when the master cannot be read; FactsError when wiring.csv or signal_head_plan.csv is missing (with no
@@ -145,7 +145,7 @@ def stale_head_comments(files: devices.Files | None = None, path: Path | None = 
     wiring_path = path or WIRING
     for need in (wiring_path, SIGNAL_HEAD_PLAN):
         if not need.is_file():
-            raise FactsError(f"{core_paths.rel(need)} is missing: the staging head check reads it")
+            raise FactsError(f"{core_paths.rel(need)} is missing: the lower level head check reads it")
     comments = load_wiring_head_comments(wiring_path)
     heads = {r.user_name: r for r in devices.load(files) if r.level == levels.STAGING and r.layer == "head"}
     out = [
@@ -154,7 +154,7 @@ def stale_head_comments(files: devices.Files | None = None, path: Path | None = 
         if name in heads and heads[name].wiring != want
     ]
     out += [
-        f"{name}: in wiring.csv but no staging head row of the device master"
+        f"{name}: in wiring.csv but no lower level head row of the device master"
         for name in sorted(set(comments) - set(heads))
     ]
     return out
@@ -457,8 +457,8 @@ def user_name_for(kind: str, system_name: str) -> str | None:
 
 
 def load_device_map_comments() -> tuple[dict[str, str], dict[tuple[str, str], str]]:
-    """The JMRI comments of staging's rows of the device master (hartlib.layout.devices.comment_of), by the LCOS or LCC system names
-    in their system_name and by (bean kind, user name)."""
+    """The JMRI comments of the lower level's rows of the device master (hartlib.layout.devices.comment_of), by the LCOS
+    or LCC system names in their system_name and by (bean kind, user name)."""
     path = DEVICES
     by_sys: dict[str, str] = {}
     by_user: dict[tuple[str, str], str] = {}
@@ -618,7 +618,7 @@ def refresh_comments(text: str) -> tuple[str, int]:
 
 
 def main() -> int:
-    """Check the wiring comments of the staging signal heads in the device master against wiring.csv
+    """Check the wiring comments of the lower level signal heads in the device master against wiring.csv
     (stale_head_comments): 0 when they agree, 1 naming each head that differs (run
     jmri/build/schematic/build_device_map.py), 2 when the master, wiring.csv or signal_head_plan.csv cannot be read."""
     paths.exit_if_overridden(Path(__file__).name)

@@ -127,8 +127,9 @@ LEVEL_NAME = {1: "Lower", 2: "Main", 3: "Upper"}
 NODE_RE = re.compile(r"^C(\d+)$")
 CONDITION = {"next_clear": "the next signal clear", "next_stop": "the next signal at Stop"}
 RULE_SOURCE = "rule (old Legend), vendor mapping not documented"
-# Staging heads exempt from having a node, while a head is restored before its board plan places it (Masts 2L and 6R
-# were, until C4's board plan in docs/wiring/README.md placed them on OU3 and OU5). Empty: every staging head has a node.
+# Lower level heads exempt from having a node, while a head is restored before its board plan places it (Masts 2L and
+# 6R were, until C4's board plan in docs/wiring/README.md placed them on OU3 and OU5). Empty: every lower level head has
+# a node.
 NOT_ON_A_BOARD_YET: frozenset[str] = frozenset()
 # Motion only (safe alignment ANY, an aspect only while the turnout moves) for a turnout the kept routes need either
 # way. Off until the owner confirms the field turnouts report motion (the vendor pages do not say how it is detected);
@@ -592,7 +593,7 @@ def build(inp: Inputs) -> dict[str, Any]:
 
 def check(doc: Mapping[str, Any]) -> list[str]:
     """Problems with built sheets: a head id twice, a mast in no picker entry or two, a head with a route but no
-    block, a staging head with no node (but those in NOT_ON_A_BOARD_YET)."""
+    block, a lower level head with no node (but those in NOT_ON_A_BOARD_YET)."""
     out = []
     ids = [h["id"] for h in doc["heads"]]
     out += [f"head {i} is listed twice" for i in sorted({i for i in ids if ids.count(i) > 1})]
@@ -608,7 +609,7 @@ def check(doc: Mapping[str, Any]) -> list[str]:
         if any(r["kept"] for r in h["routes"]) and not h["lcos"]["blocks"]
     ]
     out += [
-        f"{h['id']}: a staging head with no LCOS node"
+        f"{h['id']}: a lower level head with no LCOS node"
         for h in doc["heads"]
         if h["level"] == 1 and not h["node"] and h["id"] not in NOT_ON_A_BOARD_YET
     ]

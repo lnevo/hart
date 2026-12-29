@@ -17,7 +17,10 @@ import unittest
 from pathlib import Path
 
 # its folder is on sys.path under discover
-from test_panelpro_wrappers import ROOT, WrapperCase, _default_signals
+from test_panelpro_wrappers import WrapperCase, _default_signals, root
+
+root.use("tools/hosts")
+import panelpro_sandbox as sandbox  # noqa: E402
 
 MOSQUITTO = shutil.which("mosquitto", path=f"{os.environ.get('PATH', '')}{os.pathsep}/usr/sbin")
 SMOKE = "run_panelpro_smoke_test.sh"
@@ -178,14 +181,70 @@ class SmokeReachesNoBroker(WrapperCase):
         self.assertIn("node.invalid:1883", done.stderr)
 
 
+class AllowedTopics(unittest.TestCase):
+    """What a load and quit may publish, as JMRI builds each topic: MqttAdapter puts the channel before every one,
+    the last will's included, and MqttSensorManager adds {0} to a send setting that has none."""
+
+    def judge(self, topic: str, **options: str) -> bool:
+        """Whether a run on a connection with these options may publish `topic`."""
+        names = {"channel": "0 MQTTchannel", "send": "11.3", "will": "LastWillTopic"}
+        rows = "".join(f"<option><name>{names[k]}</name><value>{v}</value></option>" for k, v in options.items())
+        text = connections("127.0.0.1").replace("/>", f"><options>{rows}</options></connection>")
+        with tempfile.TemporaryDirectory() as td:
+            profile, log = Path(td) / "profile.xml", Path(td) / "mosquitto.log"
+            profile.write_text(text, encoding="utf-8")
+            log.write_text(
+                "".join(
+                    f"1: Received PUBLISH from x (d0, q2, r1, m1, '{t}', ... (0 bytes))\n"
+                    for t in (sandbox.PROBE_TOPIC, topic)
+                ),
+                encoding="utf-8",
+            )
+            try:
+                self.assertEqual([topic], sandbox.published(profile, log))
+            except sandbox.pp.ProfileError as exc:
+                self.assertIn(f"published topics a test may not: {topic}", str(exc))
+                return False
+            return True
+
+    def test_an_empty_channel_allows_the_plain_topics(self) -> None:
+        live = {"channel": "", "send": "track/sensor/{0}", "will": "track/state"}
+        for options in (live, {**live, "channel": " "}, {}):
+            with self.subTest(options=options):
+                self.assertTrue(self.judge("track/state", **options))
+                self.assertTrue(self.judge("track/sensor/405", **options))
+                self.assertFalse(self.judge("track/sensor/", **options))
+                self.assertFalse(self.judge("yard.1/track/state", **options))
+
+    def test_a_channel_is_before_every_topic(self) -> None:
+        for will in ({}, {"will": "track/state"}, {"will": "host/state"}):
+            with self.subTest(will=will):
+                options = {"channel": "yard.1/", "send": "track/sensor/{0}", **will}
+                topic = will.get("will", "track/state")
+                self.assertTrue(self.judge(f"yard.1/{topic}", **options))
+                self.assertTrue(self.judge("yard.1/track/sensor/405", **options))
+                self.assertFalse(self.judge(topic, **options))
+                self.assertFalse(self.judge("track/sensor/405", **options))
+                self.assertFalse(self.judge(f"yardx1/{topic}", **options))
+
+    def test_only_the_last_will_the_connection_names_is_allowed(self) -> None:
+        self.assertFalse(self.judge("track/state", will="host/state"))
+        self.assertFalse(self.judge("track/state", will=""))
+
+    def test_a_send_setting_without_a_place_for_the_sensor_gets_one_at_its_end(self) -> None:
+        for channel in ("", "yard.1/"):
+            with self.subTest(channel=channel):
+                options = {"channel": channel, "send": "track/sensor/"}
+                self.assertTrue(self.judge(f"{channel}track/sensor/405", **options))
+                self.assertFalse(self.judge(f"{channel}track/sensor/", **options))
+                self.assertFalse(self.judge(f"{channel}track/sensor/405/x", **options))
+
+
 @unittest.skipUnless(MOSQUITTO, "no mosquitto on this computer")
 class RealMosquittoLog(unittest.TestCase):
     """The config the run writes and the publish lines it reads, against a real mosquitto."""
 
     def test_the_broker_records_what_is_published(self) -> None:
-        sys.path.insert(0, str(ROOT / "tools/hosts"))
-        import panelpro_sandbox as sandbox
-
         with tempfile.TemporaryDirectory() as td:
             conf, log = Path(td) / "mosquitto.conf", Path(td) / "mosquitto.log"
             port = sandbox.free_port()

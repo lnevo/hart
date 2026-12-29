@@ -1,5 +1,5 @@
 key,depth,form,notes
-extra_steps,2,whole,Staging's caller items that step along one slope (le_labels)
+extra_steps,2,whole,The lower level's caller items that step along one slope (le_labels)
 extra_follow,2,whole,Pairs of caller items where the second follows the first (le_labels)
 name_columns,2,bare,Groups of track names on one centre x (le_labels)
 name_steps,2,bare,Groups of track names that step with their tracks' west ends (le_labels)

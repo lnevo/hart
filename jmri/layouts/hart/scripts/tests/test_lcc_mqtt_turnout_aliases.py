@@ -100,8 +100,8 @@ class LccMqttTurnoutAliasContractTest(unittest.TestCase):
         self.assertEqual(self.violations(MQTT + TWIN, [TURNOUT, ALIAS]), [])
 
     def test_a_renamed_turnout_keeps_its_alias_by_id(self) -> None:
-        """naming-layers step 4: the owner renames a staging turnout in its field row; it still pairs with its alias by
-        the switch number of their ids (switch:1, dcc:1), not by name."""
+        """naming-layers step 4: the owner renames a lower level turnout in its field row; it still pairs with its alias
+        by the switch number of their ids (switch:1, dcc:1), not by name."""
         plants, refused, bad = contract.field_plants(
             master([dict(TURNOUT, user_name="Switch Brick West"), ALIAS], self.tmp / devices.ONE_FILE)
         )

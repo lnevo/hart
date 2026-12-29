@@ -1,4 +1,4 @@
-"""audit_panel_contracts.audit_bindings holds every staging mast (masts.csv) to one slot that resolves to its
+"""audit_panel_contracts.audit_bindings holds every lower level mast (masts.csv) to one slot that resolves to its
 facing and protected blocks, by the plugin's slot index, the rule the LE build places masts by. It replaces the
 recorded idents and slots of le_signal_boundaries.csv (retired)."""
 
@@ -119,7 +119,7 @@ class AuditBindings(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "masts.csv"
             lines = self.apc.MASTS.read_text(encoding="utf-8").splitlines(keepends=True)
-            path.write_text("".join(lines[:1] + lines[5:7]), encoding="utf-8")  # the header and two staging rows
+            path.write_text("".join(lines[:1] + lines[5:7]), encoding="utf-8")  # the header and two lower level rows
             with mock.patch.object(self.apc, "MASTS", path):
                 rows = self.apc.load_staging_masts()
         self.assertEqual(
@@ -181,11 +181,13 @@ class AuditSettings(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             copy_path = Path(tmp) / source.name
             copy_path.write_text("".join(out), encoding="utf-8")
-            with self.assertRaisesRegex(self.apc.railroad_facts.FactsError, "no staging le_ident for Switch 39"):
+            with self.assertRaisesRegex(self.apc.railroad_facts.FactsError, "no lower level le_ident for Switch 39"):
                 self.apc.continuing_closed_idents(copy_path)
             audit = self.apc.Audit("t", Path("t"))
             self.apc.audit_generated_settings(self.root, audit, switches=copy_path)
-        self.assertEqual(audit.errors, ["continuing turnouts: switches.csv gives no staging le_ident for Switch 39"])
+        self.assertEqual(
+            audit.errors, ["continuing turnouts: switches.csv gives no lower level le_ident for Switch 39"]
+        )
 
     def test_blockrouting_off_is_an_error(self) -> None:
         root = copy.deepcopy(self.root)

@@ -5,7 +5,7 @@
     python3 jmri/layouts/hart/scripts/speedmatch/build_routes.py --check  # exit 1 if it is stale
 
 The running order of each route is typed once, as ROUTE_BLOCKS and ROUTE_MID_BLOCK in
-analyze.py (read here with ast, so analyze.py is not imported), each block by its staging device
+analyze.py (read here with ast, so analyze.py is not imported), each block by its lower level device
 ID (naming-layers step 6). Each block's name is the name store's (hartlib.layout.devices.user_names, the
 owner's name in devices_field.csv else the generated one), and its sensor the <occupancysensor>
 tables.xml gives that name. routes.json keeps the IDs beside the pairs (`ids`), so analyze.py can
@@ -66,19 +66,19 @@ def block_sensors(root) -> dict[str, str]:
     return out
 
 
-LEVEL = "1"  # the speed-match routes run on staging
+LEVEL = "1"  # the speed-match routes run on the lower level
 
 
 def build(root, order: dict[str, list[str]], mid: dict[str, str], names=None) -> dict:
     """routes.json's data: each route's [sensor, block name] pairs and its block IDs, and each mid block's sensor.
-    `order` and `mid` give blocks by staging device ID; `names` is {(level, id): user name} (default the name
+    `order` and `mid` give blocks by lower level device ID; `names` is {(level, id): user name} (default the name
     store's, hartlib.layout.devices.user_names). Stops on an ID the device master does not have, a block with no occupancy
     sensor in tables.xml (`root`), or a mid block that is not on its route."""
     names = devices.user_names() if names is None else names
     gone = sorted({b for blocks in order.values() for b in blocks} - {i for lv, i in names if lv == LEVEL})
     if gone:
         raise BuildError(
-            "speed-match route block ID(s) the device master does not have on staging: %s (a new "
+            "speed-match route block ID(s) the device master does not have on the lower level: %s (a new "
             "export dropped them: give each block's new ID in analyze.py ROUTE_BLOCKS)" % ", ".join(gone)
         )
     for route, block in mid.items():

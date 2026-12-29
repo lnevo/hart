@@ -62,7 +62,7 @@ from audit_panel_tables import (  # noqa: E402,F401 (continuing_closed_idents: t
 REPO_ROOT = paths.REPO_ROOT
 DEFAULT_SOURCES = (("deployment", paths.TABLES_XML),)
 MASTS = level_masts.PATH  # masts.csv, every level's masts (build_masts.py)
-# the staging level (its field masts), and the main and upper levels (on virtual heads)
+# the lower level (its field masts), and the main and upper levels (on virtual heads)
 STAGING_LEVELS = (int(railroad_facts.STAGING_LEVEL),)
 ADDED_LEVELS = tuple(lv for lv in level_masts.LEVELS if lv not in STAGING_LEVELS)
 DISPATCHER_START_SCRIPT = "program:jython/DispatcherSystem/Startup.py"
@@ -70,7 +70,7 @@ PANEL_NAMES = {"HART", "HART Railroad"}
 
 
 def station_comments(rows: Iterable[railroad_facts.MasterRow] | None = None) -> dict[str, str]:
-    """{block: its JMRI comment} of the Dispatcher stations: the device master's staging block rows marked `stop`.
+    """{block: its JMRI comment} of the Dispatcher stations: the device master's lower level block rows marked `stop`.
     The master is the one copy of the station list and the comments. While the Dispatcher stations are parked the
     master marks none, so the audit holds tables.xml to no block comment marking a stop (the former stations and
     the parked scripts' own copies are listed in docs/parked/UNPARK.md)."""
@@ -101,7 +101,7 @@ class SetupError(Exception):
 
 
 def load_staging_masts(path: Path | None = None) -> list[railroad_facts.Mast]:
-    """The masts of the base levels (masts.csv's staging rows) the mast rule writes: the audit's expected set."""
+    """The masts of the base levels (masts.csv's lower level rows) the mast rule writes: the audit's expected set."""
     # stops on a file that breaks its rules (hartlib.layout.level_masts.read)
     return railroad_facts.read_masts(MASTS if path is None else path, levels=STAGING_LEVELS)
 
@@ -155,7 +155,8 @@ def select_panel(root: ET.Element, audit: Audit) -> ET.Element | None:
 
 def dispatcher_virtuals(expected: set[str], devices_csv: Path = devices.MASTER) -> set[str]:
     """The expected masts that are hidden virtual masts for Dispatcher Stage 1, not field
-    masts: staging's hidden masts in the device master (role hidden, a virtual signal mast IF$vsm:...($10nn))."""
+    masts: the lower level's hidden masts in the device master (role hidden, a virtual signal mast
+    IF$vsm:...($10nn))."""
     virtual = {
         row.user_name
         for row in devices.load(devices_csv)
@@ -165,7 +166,7 @@ def dispatcher_virtuals(expected: set[str], devices_csv: Path = devices.MASTER) 
 
 
 # The main and upper levels' masts, on virtual heads named from their user names (IH:HART:C3:108R_Top)
-# (hartlib.layout.level_masts; jmri/build/schematic/build_masts.py): counted apart from the staging field masts.
+# (hartlib.layout.level_masts; jmri/build/schematic/build_masts.py): counted apart from the lower level's field masts.
 
 
 def split_protects(value: str) -> list[str]:
@@ -196,9 +197,9 @@ def audit_masts(
     levels: bool = False,
     devices_csv: Path = devices.MASTER,
 ) -> None:
-    """The signal mast table: the staging field masts exactly (masts.csv's staging rows, those not virtual), the Dispatcher virtuals, no CATS runtime virtuals;
-    and the main and upper masts on virtual heads, every main and upper row of masts.csv when the panel draws those
-    levels (`levels`), else none but its own."""
+    """The signal mast table: the lower level's field masts exactly (masts.csv's lower level rows, those not virtual),
+    the Dispatcher virtuals, no CATS runtime virtuals; and the main and upper masts on virtual heads, every main and
+    upper row of masts.csv when the panel draws those levels (`levels`), else none but its own."""
     masts = root.find("signalmasts")
     names: set[str] = set()
     level: set[str] = set()
@@ -236,7 +237,7 @@ def audit_masts(
     in_devices = dispatcher_virtuals(expected, devices_csv)
     if in_devices != virtuals:
         audit.error(
-            f"virtual staging masts differ between {MASTS.name} and the device master: only in "
+            f"virtual lower level masts differ between {MASTS.name} and the device master: only in "
             f"{MASTS.name}={sorted(virtuals - in_devices) or 'none'}, only in "
             f"the device master={sorted(in_devices - virtuals) or 'none'}"
         )
@@ -260,7 +261,7 @@ def audit_masts(
 def audit_bindings(
     panel: ET.Element | None, staging: list[railroad_facts.Mast], audit: Audit, *, levels: bool = False
 ) -> None:
-    """Every staging mast (masts.csv), and every main and upper mast (the file's other rows) when the panel
+    """Every lower level mast (masts.csv), and every main and upper mast (the file's other rows) when the panel
     draws those levels, is bound in exactly one slot, and that slot resolves (the plugin's slot index, the rule the LE
     build places masts by) to the mast's facing block and protected blocks. A mast bound twice, or in a slot facing
     another block, is an error; so is a bound mast no file names, or a turnout or anchor ident used twice (the
@@ -567,7 +568,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         staging = load_staging_masts()
     except (OSError, KeyError, ValueError, railroad_facts.FactsError) as exc:
-        print(f"ERROR: cannot load the staging masts: {exc}")
+        print(f"ERROR: cannot load the lower level masts: {exc}")
         return 1
     try:
         panel_counts()

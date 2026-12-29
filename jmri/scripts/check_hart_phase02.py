@@ -25,8 +25,9 @@ SWITCHES = railroad.Sources.under().switches
 
 
 def staging_rows(path: Path = SWITCHES) -> list[railroad.SwitchRow]:
-    """The staging (level 1) rows of switches.csv, one per OS block, in file order (hartlib.layout.railroad.read_switch_rows,
-    which checks every row's shape). FactsError, its message prefixed with the path, on a file it refuses."""
+    """The lower level (level 1) rows of switches.csv, one per OS block, in file order
+    (hartlib.layout.railroad.read_switch_rows, which checks every row's shape). FactsError, its message prefixed with
+    the path, on a file it refuses."""
     try:
         rows = railroad.read_switch_rows(path)
     except railroad.FactsError as exc:
@@ -112,7 +113,7 @@ def _check() -> int:
         errors.append("duplicate block userNames: " + ", ".join(dups[:8]))
 
     # Expected OS public names present on layout turnouts
-    # the staging (level 1) OS blocks of the device master: role os, or xover_corner for a crossover's
+    # the lower level (level 1) OS blocks of the device master: role os, or xover_corner for a crossover's
     expected_os = {
         row.user_name
         for row in devices.load(DEVICES)

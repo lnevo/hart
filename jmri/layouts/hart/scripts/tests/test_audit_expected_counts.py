@@ -1,6 +1,6 @@
 """audit_sml and audit_generated_dispatcher expect the hand-drawn panel's counts on a hand-drawn panel and the
-rehearsed three-level counts on a generated one; a generated panel before discovery may hold the staging logic the
-build carries from the live tables (carried_destinations)."""
+rehearsed three-level counts on a generated one; a generated panel before discovery may hold the lower level logic
+the build carries from the live tables (carried_destinations)."""
 
 import sys
 import unittest
@@ -56,8 +56,8 @@ class ExpectedCounts(unittest.TestCase):
         self.assertTrue(errors(apc.audit_sml, sml_root(gen), required=True))
 
     def test_a_generated_panel_before_discovery_holds_the_live_staging_pairs(self):
-        """The cut-over candidate as built holds the live tables' destinations between staging masts and none on
-        main or upper: a warning; any other set of staging pairs is an error."""
+        """The cut-over candidate as built holds the live tables' destinations between lower level masts and none on
+        main or upper: a warning; any other set of lower level pairs is an error."""
         staging = [("Mast 10RA", "Mast 16L"), ("Mast 38RA", "Mast 36L"), ("Mast 2", "Mast 2035")]
         live = pairs_root(staging + [("Mast 108LA", "Mast 110LA"), ("Mast 40RA", "Mast 136RA")])
         self.assertEqual(apc.carried_destinations(apc.sml_destinations(live)), [s + ("yes",) for s in staging])

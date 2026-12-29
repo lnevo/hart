@@ -3,13 +3,14 @@
 switches.csv, the device master, stations.csv and interlockings.csv; hartlib.layout.hand_lists for mast_cells.csv and the
 USS board's grid): this module opens no data file itself (factory/audit/check_data_readers.py).
 
-    switches.csv     every level's switches, one row per OS block (staging)
-                     or half (main and upper); a staging switch's rows give
-                     the block each leg leads to when the switch is closed and
-                     when it is thrown, and its first row its level, Layout
-                     Editor turnout, CATS inversion, USS CTC lever and hand
-                     (L or R, blank where nobody has recorded it). This module
-                     reads staging's (switches.columns.csv has every column)
+    switches.csv     every level's switches, one row per OS block (lower
+                     level) or half (main and upper); a lower level switch's
+                     rows give the block each leg leads to when the switch is
+                     closed and when it is thrown, and its first row its level,
+                     Layout Editor turnout, CATS inversion, USS CTC lever and
+                     hand (L or R, blank where nobody has recorded it). This
+                     module reads the lower level's (switches.columns.csv has
+                     every column)
     mast_cells.csv   one row per mast on the USS CTC board: its cell on the
                      board's grid (x, y) and how the board draws it (uss_*),
                      (the generator that read it is archived); and, for the hand-wired
@@ -25,7 +26,7 @@ USS board's grid): this module opens no data file itself (factory/audit/check_da
                      and the checks that read it are archived)
 
 Hardware (``system_name``), DCC address (its own ``dcc`` column) and control point come from
-staging's turnout row of the device master; the desk areas of schematic/stations.csv list which
+the lower level's turnout row of the device master; the desk areas of schematic/stations.csv list which
 switches each control point holds and its level. Nothing here is copied from
 those files.
 
@@ -69,7 +70,8 @@ MastCell = hand_lists.MastCell  # one definition, in hartlib.layout.hand_lists
 
 
 def staging_rows(data: Path = DATA) -> list[dict[str, str]]:
-    """Staging's rows of the device master (hartlib.layout.railroad's read_staging_rows, so the master is read by one loader)."""
+    """The lower level's rows of the device master (hartlib.layout.railroad's read_staging_rows, so the master is read
+    by one loader)."""
     return [row for _line, row in railroad.read_staging_rows(railroad.Sources.under(data).devices)]
 
 
@@ -110,15 +112,16 @@ def legs_by_os(switches: dict[int, Switch]) -> dict[str, tuple[Switch, Leg]]:
 
 
 def load_control_points(data: Path = DATA) -> list[dict[str, str]]:
-    """The control points of every level that has desk areas in schematic/stations.csv (staging's only so far; each
-    row carries its ``level``), with switches.csv, in the older control_points.csv shape
+    """The control points of every level that has desk areas in schematic/stations.csv (the lower level's only so far;
+    each row carries its ``level``), with switches.csv, in the older control_points.csv shape
     (hartlib.layout.railroad_facts.station_group_rows); ``switches`` is the OS-block list, e.g. "23a,23b,33"."""
     s = railroad.Sources.under(data)
     return railroad_facts.station_group_rows(s.stations, s.switches)
 
 
 def station_names(data: Path = DATA) -> set[str]:
-    """Control point names as the desks print them, e.g. EAST END (every level's desk areas: staging's so far)."""
+    """Control point names as the desks print them, e.g. EAST END (every level's desk areas: the lower level's so
+    far)."""
     return {row["cp_name"].upper() for row in load_control_points(data)}
 
 
@@ -156,7 +159,7 @@ def staging_levels(
     rows: list[dict[str, str]] | None = None,
     track_name: Callable[[str], str] | None = None,
 ) -> dict[tuple[str, str], str]:
-    """(layer, user name) -> level for staging's rows of the device master (staging_rows).
+    """(layer, user name) -> level for the lower level's rows of the device master (staging_rows).
 
     A turnout or feedback sensor of Switch N (``Switch N``, ``DCC Switch N``,
     ``FB Switch N R``) takes switches.csv; an OS block or a block a switch leg

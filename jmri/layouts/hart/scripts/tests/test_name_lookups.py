@@ -1,10 +1,10 @@
 """Names that scripts used to type by hand and now look up from the data.
 
-- speedmatch/analyze.py: each route is a running order of blocks by staging device ID; build_routes.py
+- speedmatch/analyze.py: each route is a running order of blocks by lower level device ID; build_routes.py
   writes the blocks' names from the name store and their occupancy sensors from tables.xml into
   routes.json, which analyze.py reads.
 - infer_block_lengths.py: the lap reference is loop1's first block.
-- audit_panel_contracts.py: the Dispatcher virtual masts are staging's hidden masts
+- audit_panel_contracts.py: the Dispatcher virtual masts are the lower level's hidden masts
   (role hidden) in devices.csv.
 """
 
@@ -80,7 +80,7 @@ class RouteLookupTest(unittest.TestCase):
         with self.assertRaises(build_routes.BuildError) as cm:
             build_routes.build(ET.fromstring(MINI), {"r": ["block:A", "block:X"]}, {"r": "block:A"}, NAMES)
         self.assertIn("block:X", str(cm.exception))
-        with self.assertRaises(build_routes.BuildError) as cm:  # a main level block of the same id is not staging's
+        with self.assertRaises(build_routes.BuildError) as cm:  # a main level block with that id is no lower level one
             build_routes.build(ET.fromstring(MINI), {"r": ["block:A"]}, {"r": "block:A"}, {("2", "block:A"): "A"})
         self.assertIn("block:A", str(cm.exception))
 
@@ -161,7 +161,7 @@ class DispatcherVirtualsTest(unittest.TestCase):
     def test_virtual_masts_are_the_dispatcher_ones(self):
         audit = load("audit_panel_contracts")
         with tempfile.TemporaryDirectory() as tmp:
-            nm = Path(tmp) / devices.ONE_FILE  # a master of four masts, two of them staging's hidden ones
+            nm = Path(tmp) / devices.ONE_FILE  # a master of four masts, two of them the lower level's hidden ones
             blank = dict.fromkeys(audit.devices.COLUMNS, "")
 
             def mast(user, role, n, level="1"):
@@ -185,7 +185,7 @@ class DispatcherVirtualsTest(unittest.TestCase):
                 mast("Mast 1B", "home", 100),
                 mast("Mast 1C", "hidden", 1002),
                 mast("Mast 9Z", "hidden", 2001, level="2"),
-            ]  # a main level mast is no staging one
+            ]  # a main level mast is no lower level one
             nm.write_text(audit.devices.master_text(rows), encoding="utf-8")
             self.assertEqual(
                 {"Mast 1A", "Mast 1C"}, audit.dispatcher_virtuals({"Mast 1A", "Mast 1B", "Mast 1C", "Mast 9Z"}, nm)
@@ -194,8 +194,8 @@ class DispatcherVirtualsTest(unittest.TestCase):
                 audit.dispatcher_virtuals({"Mast 1A"}, Path(tmp) / "missing.csv")
 
     def test_repo_dispatcher_virtuals_are_the_staging_buffer_stop_masts(self):
-        # Pinned on purpose: a mast or hardware change shows up here instead of moving silently. The virtual staging
-        # masts (hidden, IF$vsm:) stand at buffer stops only; masts.csv's staging rows name them.
+        # Pinned on purpose: a mast or hardware change shows up here instead of moving silently. The virtual lower
+        # level masts (hidden, IF$vsm:) stand at buffer stops only; masts.csv's lower level rows name them.
         audit = load("audit_panel_contracts")
         with (DATA / "schematic" / "masts.csv").open(newline="", encoding="utf-8") as f:
             rows = [r for r in csv.DictReader(f) if r["level"] == "1"]

@@ -95,10 +95,10 @@ def desk_plants(
     cells: dict[tuple[int, int], ET.Element], bound: bool = False, level_turnouts: Collection[str] = ()
 ) -> dict[str, tuple[int, int]]:
     """OS block -> its plant cell, for every wired plant (SWITCHPOINTS with ROUTEINFO); with `bound`, only the plants
-    whose routes command a staging turnout: not one of `level_turnouts` (the main and upper turnouts' user names, from
-    the device master's rows: hartlib.layout.tables_build.level_turnouts). On the generated desks the main and upper plants
-    (level_plants) command those turnouts, whatever bean their rows give, or nothing, and a crossover's halves there
-    share one OS block."""
+    whose routes command a lower level turnout: not one of `level_turnouts` (the main and upper turnouts' user names,
+    from the device master's rows: hartlib.layout.tables_build.level_turnouts). On the generated desks the main and
+    upper plants (level_plants) command those turnouts, whatever bean their rows give, or nothing, and a crossover's
+    halves there share one OS block."""
     out: dict[str, tuple[int, int]] = {}
     level = set(level_turnouts)
     for xy, sec in cells.items():

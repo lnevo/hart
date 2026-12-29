@@ -74,7 +74,7 @@ class LoaderTest(unittest.TestCase):
             facts.load_switches(self.data)
 
     def test_an_os_block_of_another_switch_is_refused(self) -> None:
-        # a staging row's OS block is its os_id (os_block is the name store's name of it, naming-layers step 5)
+        # a lower level row's OS block is its os_id (os_block is the name store's name of it, naming-layers step 5)
         text = (self.data / "switches.csv").read_text().replace("1,11,,os:11,", "1,11,,os:9,")
         (self.data / "switches.csv").write_text(text)
         with self.assertRaisesRegex(

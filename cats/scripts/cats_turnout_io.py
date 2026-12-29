@@ -40,7 +40,7 @@ _tracks = section_tracks
 
 
 def load_turnouts(root: ET.Element | None = None, switches: dict | None = None) -> dict[str, tuple[str, str]]:
-    """layout_ident → (DECADDR, USER_NAME) for M2T, one per staging switch in switches.csv.
+    """layout_ident → (DECADDR, USER_NAME) for M2T, one per lower level switch in switches.csv.
 
     The address is the switch's M2T hardware (its turnout row's system_name in the device master); the user name is
     its public name, Switch N. A switch whose hardware is not an M2T turnout in
