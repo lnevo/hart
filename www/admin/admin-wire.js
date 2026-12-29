@@ -140,9 +140,14 @@ function hartHandoffs(projects, built) {
   return n;
 }
 
+// The highest context reading of the last 2 h before the build (sessions.py STALE; crew rows can be a day old) and how many are over 70%.
+const HART_LIVE_MS = 2 * 3600 * 1000;
 function hartOverContext(work) {
   if (!work || typeof work !== "object" || !Array.isArray(work.sessions)) return null;
-  return work.sessions.filter(s => hartNum(s, "context") > 70).length;
+  const built = Date.parse(work.built);
+  const live = work.sessions.filter(s => s && Number.isInteger(s.context) && !(built - Date.parse(s.at) > HART_LIVE_MS));
+  const top = live.reduce((a, s) => (!a || s.context > a.context ? s : a), null);
+  return { name: top ? String(top.name || "untitled") : "", pct: top ? top.context : null, over: live.filter(s => s.context > 70).length };
 }
 
 function hartLetter(card) {

@@ -281,6 +281,14 @@ def api_spend(path: Path, now: datetime) -> dict[str, Any] | None:
     return out
 
 
+# why: the API grant is given on the 21st (New York time) and ends a month later, so a balance reading holds until the next one
+def grant_open(now: datetime) -> datetime:
+    opened = as_ny(now).replace(day=21, hour=0, minute=0, second=0, microsecond=0)
+    if opened > as_ny(now):
+        opened = (opened.replace(day=1) - timedelta(days=1)).replace(day=21)
+    return opened
+
+
 # why: the owner's console reading (balance, at) is the anchor; ledger spend since it is subtracted, so the figure is an estimate
 def api_left(ledger: Path, now: datetime) -> dict[str, Any] | None:
     named = os.environ.get("HART_API_BALANCE")
@@ -295,7 +303,7 @@ def api_left(ledger: Path, now: datetime) -> dict[str, Any] | None:
         return None
     local = as_ny(now)
     at = as_ny(at)
-    if at > local or at < week_open(now):
+    if at > local or at < grant_open(now):
         return None
     since = api_spend_rows.summarize(ledger, at, local)
     rec = session_spend.summarize(session_spend.sessions_path(ledger), at, local)
