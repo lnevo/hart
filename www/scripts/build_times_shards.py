@@ -1,4 +1,4 @@
-"""What one run's three test shards held: each shard's wall time, its check.sh jobs and its test files, from the job logs."""
+"""What one run's three test shards held: each shard's wall time, its check.sh jobs, test files and slowest tests, from the job logs."""
 
 from __future__ import annotations
 
@@ -12,19 +12,23 @@ from typing import Any
 from build_times_util import SHARD, parse
 
 SHARDS = 3
+TESTS_KEPT = 10  # the slowest single tests of a shard that the feed holds
 TRIES = 3  # why: GitHub drops old logs; a run whose logs cannot be read gives way to the next, not to every run
 STAMP = re.compile(r"^\d{4}-\d\d-\d\dT[\d:.]+Z ?")
 GROUP = re.compile(r"##\[group\](.+) \((\d+)s, passed\)$")  # check.sh's fold title of a passed job
 STOP = re.compile(r"^::stop-commands::(.+)$")  # why: a job's own output sits between this and ::<token>::
 BATCH = re.compile(r"^unit batch: (test_\w+)$")  # unit_batch.py, as each file of a bundle starts
 RAN = re.compile(r"^Ran (\d+) tests? in ([\d.]+)s$")  # unittest's own line
+ONE = re.compile(r"^(\d+\.\d+)s +(\w+) \((test\w*(?:\.\w+)+)\)$")  # a line of unittest's --durations list
 SINGLE = re.compile(r"^unit-[\w-]+ (test_\w+(?:\.\w+)?)$")  # a job of one test file, or of one class of it
 
 
-def parse_log(text: str) -> tuple[list[list], list[list]]:
-    # why: jobs [name, seconds]; files [job, test file, tests, seconds]. A job over a whole folder names no file
+def parse_log(text: str) -> tuple[list[list], list[list], list[list]]:
+    # why: jobs [name, seconds]; files [job, test file, tests, seconds]. A job over a whole folder names no file.
+    # tests [job, module.Class.method, seconds], of the runs that printed their durations
     jobs: list[list] = []
     files: list[list] = []
+    tests: list[list] = []
     job = name = token = None
     for raw in text.splitlines():
         line = STAMP.sub("", raw.lstrip("\ufeff"))
@@ -45,7 +49,13 @@ def parse_log(text: str) -> tuple[list[list], list[list]]:
             if file:
                 files.append([job, file, int(ran.group(1)), float(ran.group(2))])
             name = None
-    return sorted(jobs, key=lambda j: (-j[1], j[0])), sorted(files, key=lambda f: (-f[3], f[1]))
+        elif job and (one := ONE.match(line)):
+            tests.append([job, one.group(3), float(one.group(1))])
+    return (
+        sorted(jobs, key=lambda j: (-j[1], j[0])),
+        sorted(files, key=lambda f: (-f[3], f[1])),
+        sorted(tests, key=lambda t: (-t[2], t[1]))[:TESTS_KEPT],
+    )
 
 
 def job_log(repo: str, job_id: int) -> str:
@@ -78,7 +88,7 @@ def read_run(run: dict, repo: str, gh: Callable, log: Callable) -> dict[str, Any
         match = SHARD.match(job["name"])
         if not match or job.get("conclusion") != "success":
             continue
-        jobs, files = parse_log(log(repo, job["id"]))
+        jobs, files, tests = parse_log(log(repo, job["id"]))
         if not jobs:
             return None  # why: no fold titles read, so the run tells nothing about its jobs
         check = [
@@ -93,6 +103,7 @@ def read_run(run: dict, repo: str, gh: Callable, log: Callable) -> dict[str, Any
                 "check_s": check[0] if check else None,
                 "jobs": jobs,
                 "files": files,
+                "tests": tests,
             }
         )
     if len(shards) != SHARDS:

@@ -27,6 +27,9 @@ LOG = "\n".join(
         "::***::",
         "##[endgroup]",
         "##[group]unit-hosts test_c (5s, passed)",
+        "Slowest test durations",
+        "3.100s     test_slow (test_c.CTest.test_slow)",
+        "0.200s     test_quick (test_c.CTest.test_quick)",
         "Ran 4 tests in 4.000s",
         "##[endgroup]",
         "##[group]unit-jmri (25s, passed)",
@@ -42,7 +45,7 @@ def job(name: str, conclusion: str = "success") -> list:
 
 class ParseTest(unittest.TestCase):
     def test_jobs_and_test_files(self) -> None:
-        jobs, files = shards.parse_log(LOG)
+        jobs, files, tests = shards.parse_log(LOG)
         self.assertEqual(jobs, [["unit-guards tiny", 32], ["unit-jmri", 25], ["unit-hosts test_c", 5]])
         self.assertEqual(
             files,
@@ -50,6 +53,13 @@ class ParseTest(unittest.TestCase):
                 ["unit-hosts test_c", "test_c", 4, 4.0],
                 ["unit-guards tiny", "test_b", 1, 3.25],
                 ["unit-guards tiny", "test_a", 2, 0.5],
+            ],
+        )
+        self.assertEqual(
+            tests,
+            [
+                ["unit-hosts test_c", "test_c.CTest.test_slow", 3.1],
+                ["unit-hosts test_c", "test_c.CTest.test_quick", 0.2],
             ],
         )
 
