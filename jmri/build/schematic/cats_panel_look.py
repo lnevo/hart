@@ -26,9 +26,7 @@ LINK_TO = ": TO "  # how the plugin words a connector's end label (cats.panel's 
 
 class Look(NamedTuple):
     """preferences.json's desk look: cells right by band (its title's first word), the bands with no HELIX TO, the
-    cells each band's helix tracks (by tag) and connector tracks run on, the empty columns at the left, the cells a
-    helix track's name (by tag) moves toward its coil, and the LOC_NAME a band's connector labels take in the cell past
-    the track end (else the nearest clear spot)."""
+    cells each band's helix tracks (by tag) and connector tracks run on, and the empty columns at the left."""
 
     shift: Mapping[str, int]
     no_helix_to: frozenset[int]
@@ -155,8 +153,7 @@ def label_beside(cats: ModuleType, P: Any, cell: Cell, edge: str, text: str, fon
 
 
 def link_ends(cats: ModuleType, P: Any, bi: int, band: Band, run: int = 0, loc: str = "") -> None:
-    """Draw the tracks of band `bi` that end at a connector `run` cells longer, each with its label past its end: at
-    `loc` of the next cell when given (CatsPanelError when that is not clear), else in the nearest clear spot."""
+    """Draw the tracks of band `bi` that end at a connector `run` cells longer, each with its label past its end."""
     cells, helix = band_cells(cats, P, bi), helix_ends(bi, band)
     for cell, edge in sorted(P.shared):
         if cell not in cells or helix.keys() & set(P.cells[cell].values()):
@@ -190,8 +187,7 @@ def run_on(cats: ModuleType, P: Any, cell: Cell, edge: str) -> Cell:
 
 
 def name_toward_end(cats: ModuleType, P: Any, end: Cell, edge: str, key: Any, by: int) -> None:
-    """Move the name on helix track `key`, the label on its row nearest its `end`, `by` cells toward that end.
-    CatsPanelError when the track has no name or the new spot is not clear on the track."""
+    """Move the label on helix track `key` nearest its `end` `by` cells toward it; CatsPanelError when it cannot."""
     mine = [c for c in P.labels if c[1] == end[1] and key in P.cells.get(c, {}).values()]
     if not mine:
         raise CatsPanelError(f"the helix track that ends at {end} has no name to move")
@@ -240,8 +236,7 @@ def helix_coils(
     name: Mapping[str, int] = MappingProxyType({}),
 ) -> list[Cell]:
     """The free cell past each helix track's end on band `bi`, the track first drawn as many cells longer as `run`
-    gives its tag, its name moved as many cells toward that end as `name` gives it, an end label there moved one cell
-    on, and the sheet's tag for the track (H1) past the coil.
+    gives its tag, an end label there moved one cell on, and the sheet's tag for the track (H1) past the coil.
     CatsPanelError when track fills the cell or the tag has no clear spot."""
     ends = helix_ends(bi, band)
     out = []

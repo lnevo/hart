@@ -70,7 +70,7 @@ DESK_HELIX_RUN = (
 )
 DESK_HELIX_NAME = "desk_helix_name"  # preferences: {helix tag: cells} a helix track's name stands nearer its coil
 DESK_LINK_RUN = "desk_link_run"  # preferences: {band: cells} its tracks that end at a connector to another band run on
-DESK_LINK_LABEL = "desk_link_label"  # preferences: {band: LOC_NAME} its connector labels' place in the cell past the end
+DESK_LINK_LABEL = "desk_link_label"  # preferences: {band: LOC_NAME} of its connector labels, in the cell past the end
 DESK_LEFT_COLUMNS = "desk_left_columns"  # preferences: empty columns put in at the left edge of the CATS desks
 DESK_KEYS = (
     DESK_MIN_CELLS,
