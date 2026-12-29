@@ -159,7 +159,7 @@ class ClearEngineer(unittest.TestCase):
             with self.subTest(line=line):
                 self.refused("JOB 94 has a brief", [late, said(line, 30)])
         first = said("JOB 94 RESULT (Cloud Engineer 2)", 5)
-        for jobs in ("94 and 95", "94, 95", "93, 94, and 95", "94 & 95", "94-95", "93 to 95"):
+        for jobs in ("94 and 95", "94, 95", "93, 94, and 95", "94 & 95", "94-95", "93 to 95", "94/95", "94+95"):
             with self.subTest(jobs=jobs):
                 self.refused("JOB 95 has a brief", [first, said(f"ORDER, JOBS {jobs}, to CLOUD ENGINEER 2", 30)])
         self.assertEqual(self.clear([first, said("ORDER, JOBS 93 and 94, to CLOUD ENGINEER 2", 30)])[0], 0)

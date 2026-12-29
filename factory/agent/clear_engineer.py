@@ -33,7 +33,7 @@ ANY_NAME = re.compile(r"\bengineer \d+\b|\bwindows engineer\b", re.I)
 EVERYONE = re.compile(r"\ball engineers\b", re.I)
 EVERY_CLOUD = re.compile(r"\bcloud engineers\b|\bcloud engineer\b(?! \d)", re.I)
 AN_ORDER = re.compile(r"\b(?:BRIEF|ORDERS?)\b", re.I)
-JOB = re.compile(r"\bJOBS? \d+(?:(?:\s*(?:,|&|-|–|and\b|to\b))+\s*\d+)*", re.I)
+JOB = re.compile(r"\bJOBS? \d+(?:(?:\s*(?:,|&|/|\+|-|–|and\b|to\b))+\s*\d+)*", re.I)
 # why: the route of tools/hosts/win_run.sh
 ROUTE = (
     'source tools/env/load_env.sh && exec ssh -o ConnectTimeout=8 -o LogLevel=ERROR -p "${HART_WIN_SSH_PORT:-2222}"'
