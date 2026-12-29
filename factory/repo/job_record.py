@@ -40,7 +40,7 @@ BLANK: Job = {
     **dict.fromkeys(("branch", "kind"), ""),
     "size": 0,
     "updated": "",
-    **dict.fromkeys(("queued", "next", "to"), ""),
+    **dict.fromkeys(("queued", "next", "to", "retries"), ""),
     **dict.fromkeys(("order", "remote"), 0),
 }
 WAITING, OPEN, ENDED = "queued", ("running", "review"), ("merged", "closed", "ended")
@@ -308,17 +308,31 @@ def start(
             jobs = read_all()[0]
         if job_named:
             job = named(job_named, jobs, branch)
-            double = [j for j in matching(jobs, branches=[branch]) if j["id"] != job["id"]]
+            double = matching(jobs, branches=[branch])
             if not all(lane) and not all(lane_key(job)):
                 lane = next(((j["project"], j["lane"]) for j in double if all(lane_key(j))), lane)
         else:
-            hits, double = matching(jobs, branches=[branch], lane=lane), []
+            hits, double = not_elsewhere(matching(jobs, branches=[branch], lane=lane), branch), []
             job = hits[0] if hits else fresh(job_id(*lane, branch))
         job = filled(job, project=lane[0], lane=lane[1], title=" ".join(title.split()))
         new = {"who": job["who"] | who_now, "branch": branch or job["branch"], "state": "running", "blocked_on": {}}
         save(job | new)
-        for other in double:
+        for other in same_job(double, job, {link(branch)}):
             drop(other)
+
+
+def not_elsewhere(jobs: list[Job], branch: str) -> list[Job]:
+    """Without the jobs of other worktrees that still exist: a launch by lane takes over only one whose worktree is
+    gone."""
+    away = [j for j in jobs if j["branch"] and link(j["branch"]) != link(branch)]
+    live = {link(t) for t in worktrees(main_checkout())} if away else set()
+    return [j for j in jobs if j not in away or link(j["branch"]) not in live]
+
+
+def same_job(jobs: list[Job], job: Job, links: Collection[str]) -> list[Job]:
+    """The other records of this job's worktree, but none that names another lane."""
+    own = [("", ""), lane_key(job)]
+    return [j for j in jobs if j["id"] != job["id"] and link(j["branch"]) in links and lane_key(j) in own]
 
 
 def drop(job: Job) -> None:
@@ -337,10 +351,11 @@ def named(ident: str, jobs: list[Job], branch: str) -> Job:
         return old | begun()
     if old["state"] in OPEN and not old["pr"] and link(old["branch"]) in ("", link(branch)):
         return old
-    base = re.sub(r"\.\d+$", "", ident)
-    again = [j for j in matching(jobs, branches=[branch]) if re.sub(r"\.\d+$", "", j["id"]) == base]
+    for j in jobs:
+        if j["retries"] == ident and j["state"] in OPEN and not j["pr"] and link(j["branch"]) == link(branch):
+            return j
     kept = ("project", "lane", "title", "queued", "next", "to")
-    return again[0] if again else fresh(base) | {k: old[k] for k in kept}
+    return fresh(re.sub(r"\.\d+$", "", ident)) | {k: old[k] for k in kept} | {"retries": ident}
 
 
 def known(ident: str) -> Job:
@@ -350,13 +365,13 @@ def known(ident: str) -> Job:
     return job
 
 
-def waiting() -> list[Job]:
-    return sorted((j for j in records()[0] if j["state"] == WAITING), key=lambda j: (j["order"], j["queued"], j["id"]))
+def waiting(jobs: list[Job]) -> list[Job]:
+    return sorted((j for j in jobs if j["state"] == WAITING), key=lambda j: (j["order"], j["queued"], j["id"]))
 
 
 def place(job: Job, at: int) -> int:
     """Put a waiting job at this place among them, 0 for the end."""
-    line = [j for j in waiting() if j["id"] != job["id"]]
+    line = [j for j in waiting(records()[0]) if j["id"] != job["id"]]
     line.insert(at - 1 if at else len(line), job)
     for n, j in enumerate(line, 1):
         save(j | {"order": n})
@@ -399,9 +414,7 @@ def ready(repo: Path, pr: Shipped) -> None:
             return  # why: a late repeat must not hand a merged PR to the next job of its lane
         hits = matching(jobs, pr=number, branches=links, lane=lane)
         job = filled(hits[0] if hits else fresh(job_id(*lane, branch)), project=lane[0], lane=lane[1], title=title)
-        # why: a second record of this worktree is the same job, unless it names another lane
-        own = [("", ""), lane_key(job)]
-        double = [j for j in hits[1:] if link(j["branch"]) in links and lane_key(j) in own]
+        double = same_job(hits, job, links)
         due = job["due"] if job["pr"] else (now() + usual(kind, size)).isoformat()
         began = min([job["started"], *(j["started"] for j in double)], key=local)
         new = {"pr": number, "branch": branch, "state": "review", "kind": kind, "size": size, "due": due}
@@ -459,8 +472,15 @@ def with_prs(jobs: list[Job], prs: list[Job]) -> list[Job]:
     """The jobs with each open one's PR, and its merged or closed end, from GitHub's facts. A fork's PR is no job's."""
     held, out = {j["pr"] for j in jobs}, []
     ours = [p for p in prs if not p.get("isCrossRepository")]
+
+    def others(p: Job) -> bool:
+        """The PR is of the branch of an open job, so it is not matched by its lane."""
+        same = (j for j in jobs if j["state"] in OPEN and j["branch"] and link(j["branch"]) == link(p["headRefName"]))
+        return any(not names_other(p, j) for j in same)
+
     for job in jobs:
-        if job["state"] not in OPEN or not (pr := pr_of(job, ours, held)):
+        mine = ours if job["branch"] or job["pr"] else [p for p in ours if not others(p)]
+        if job["state"] not in OPEN or not (pr := pr_of(job, mine, held)):
             out.append(job)
             continue
         held.add(pr["number"])
@@ -595,8 +615,8 @@ def block(why: str, kind: str) -> None:
 
 
 def show() -> None:
-    jobs, bad = read_all()
-    line = waiting()
+    every, bad = records()  # why: one read, so a job that starts meanwhile is in one of the two lists
+    jobs, line = [j for j in every if j["started"]], waiting(every)
     live, trees, at = session_registry.running_sessions(), worktrees(main_checkout()), now()
     still = [j for j in jobs if j["state"] in OPEN]
     for j in sorted(still, key=lambda j: j["due"]):

@@ -558,7 +558,7 @@ class Queue(JobCase):
         return self.run_it("add", "--what", what, *more).split()[0]
 
     def line(self) -> list[str]:
-        return [j["id"] for j in jr.waiting()]
+        return [j["id"] for j in jr.waiting(jr.records()[0])]
 
     def all(self) -> dict[str, str]:
         jobs, bad = jr.records()
@@ -633,10 +633,64 @@ class Queue(JobCase):
         self.ready(tree, 9, "Lane: W3a of rerail", "agent/claude/two")
         self.assertEqual({j["id"]: j["pr"] for j in jr.read_all()[0]}, {first: 0, second: 9})
 
+    def test_a_launch_by_lane_leaves_the_job_of_a_live_worktree_alone(self) -> None:
+        first, second = (self.add(w, "--project", "rerail", "--lane", "W3a") for w in ("One", "Two"))
+        jr.start("agent/claude/one", job_named=first)
+        with mock.patch.object(jr, "worktrees", return_value={"one", "agent/claude/one", "two", "agent/claude/two"}):
+            jr.start("agent/claude/two", LANE, new_tree=True)
+            jr.start("agent/claude/two", job_named=second)
+        self.assertEqual(self.all(), {first: "running", second: "running"})
+        self.assertEqual(jr.load(first)["branch"], "agent/claude/one")
+
+    def test_a_retry_is_not_another_job_with_a_numbered_id(self) -> None:
+        first, second = self.add("Fix it"), self.add("Fix it")
+        self.run_it("close", "--job", first)
+        jr.start("agent/claude/topic", job_named=second)
+        jr.start("agent/claude/topic", job_named=first)
+        self.assertEqual(jr.load(f"{first}.3")["retries"], first)
+        self.assertEqual(self.all(), {first: "ended", second: "ended", f"{first}.3": "running"})
+
+    def test_a_remote_retry_started_twice_is_one_job(self) -> None:
+        ident = self.add("Fix it")
+        self.run_it("close", "--job", ident)
+        for _ in range(2):
+            self.run_it("start", "--project=", "--lane=", "--what=", "--job", ident, "--where", "cloud")
+        self.assertEqual(self.all(), {ident: "ended", f"{ident}.2": "running"})
+
+    def test_a_named_job_leaves_the_record_of_another_lane(self) -> None:
+        ident = self.add("Fix it", "--project", "rerail", "--lane", "W5")
+        jr.start("agent/claude/topic", LANE)
+        jr.start("agent/claude/topic", job_named=ident)
+        self.assertEqual(self.all(), {"rerail--w3a": "running", ident: "running"})
+
+    def test_github_gives_a_pr_to_the_job_of_its_branch_before_one_of_its_lane(self) -> None:
+        jr.start("", LANE, who={"agent": "cloud"})
+        self.put("z", self.one() | {"id": "z", "branch": "agent/claude/topic", "who": {}})
+        late = (jr.now() + timedelta(hours=1)).isoformat()
+        pr = {"number": 7, "state": "OPEN", "headRefName": "agent/claude/topic", "createdAt": late}
+        jr.from_github([pr | {"body": "Lane: W3a of rerail"}])
+        self.assertEqual({j["id"]: j["pr"] for j in jr.read_all()[0]}, {"rerail--w3a": 0, "z": 7})
+
+    def test_show_counts_a_job_that_starts_while_it_reads(self) -> None:
+        ident, real = self.add("Fix it"), jr.records
+
+        def then_start() -> tuple[list, list]:
+            found = real()
+            with mock.patch.object(jr, "records", real):
+                jr.start("agent/claude/topic", job_named=ident)
+            return found
+
+        with (
+            mock.patch.object(jr, "records", then_start),
+            mock.patch.object(jr, "worktrees", return_value=set()),
+            mock.patch.object(jr.session_registry, "running_sessions", return_value={}),
+        ):
+            self.assertIn("0 open, 1 waiting, 0 ended", self.run_it("show"))
+
     def test_a_record_without_the_new_fields_reads_as_before(self) -> None:
         jr.start("agent/claude/topic", LANE)
         job = self.one()
-        new = ("queued", "next", "to", "order", "remote")
+        new = ("queued", "next", "to", "retries", "order", "remote")
         (self.jobs / f"{job['id']}.json").write_text(json.dumps({k: v for k, v in job.items() if k not in new}))
         self.assertEqual(self.one(), job)
 
