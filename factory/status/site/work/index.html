@@ -80,7 +80,7 @@ ul.decide pre.block{font-family:var(--f-mono);font-size:.8rem;white-space:pre-wr
         <dl class="exec" id="execrows"><dd class="note">Loading…</dd></dl>
       </section>
       <section class="panel" id="sessions" hidden>
-        <div class="head"><h2>Sessions</h2><span class="note">One row per Claude session that reported its context in the last 2 hours. Hand off near 70%.</span></div>
+        <div class="head"><h2>Who is doing what</h2><span class="note">Engineers first, idle on top, then the sessions on the Mac with the helpers they launched. Hand off near 70% context.</span></div>
         <div class="tablewrap"><table id="sesstable"></table></div>
       </section>
       <section class="panel" id="lanes">
@@ -360,13 +360,23 @@ function prs(D){
   const head=p=>p.unowned&&p===rows.find(r=>r.unowned)?'<tr><th colspan="4">Other open PRs: no lane takes these</th></tr>':'';
   $('#prtable').innerHTML='<tbody>'+rows.map(p=>`${head(p)}<tr><td class="mono">${prLink(p.number)}</td><td>${pill(p.state==='open'?(p.draft?'draft':'review'):'merged')}</td><td>${esc(p.title)}${p.checks==='fail'?' <span class="mute" title="an agent is on it; not a decision for the owner">(check failed)</span>':''}${p.warned&&p.warned.length?` <span class="mute" title="warn-only; the required check is not affected">(${esc(p.warned.join(', '))} failed)</span>`:''}</td><td class="mono">${esc(short(p.at.slice(0,10)))} ${esc(hm(p.at))}</td></tr>`).join('')+'</tbody>';
 }
-/** The Sessions table: name, the projects the session leads (blank for none), its context gauge, when it was read. */
-function sessionsTable(D){
-  const R=D.sessions||[], byId=Object.fromEntries(D.projects.map(p=>[p.id,p]));
+/** Who is doing what (factory/status/doing.py): a row per session, and one line per job inside it. */
+const DOING={idle:'',busy:'run',late:'bad',waiting:'warn',ordered:'warn','not sure':'warn'};
+function doingTable(D){
+  const R=D.doing||[], byId=Object.fromEntries(D.projects.map(p=>[p.id,p]));
   $('#sessions').hidden=!R.length; if(!R.length) return;
+  const at=t=>esc(when(t.slice(0,16))), links=n=>n.map(prLink).join(' '), join=(...x)=>x.filter(Boolean).join(' ');
+  const label=t=>t.job?`<span class="mono">${esc(t.job)}</span>`:'', text=t=>t.text?esc(t.text):'<span class="note">no title to show</span>';
   const proj=r=>r.projects.map(id=>byId[id]?`<a href="${esc(projectLink(byId[id]))}">${esc(byId[id].title)}</a>`:esc(id)).join(', ');
-  $('#sesstable').innerHTML='<thead><tr><th>Session</th><th>Project</th><th>Context</th><th>Read</th></tr></thead><tbody>'+R.map(r=>
-    `<tr><td class="mono">${esc(r.name)}</td><td>${proj(r)}</td><td>${Work.contextGauge({lead_context:r.context,lead_context_at:r.at},D.built,"The session's context reading")}</td><td class="mono">${esc(when(r.at.slice(0,16)))}</td></tr>`).join('')+'</tbody>';
+  const state=r=>join(`<span class="pill ${DOING[r.state]??'warn'}">${esc(r.state)}</span>`,r.since&&`<span class="note">since ${at(r.since)}</span>`,r.why&&`<span class="note">${esc(r.why)}</span>`);
+  const job=t=>`<td>${join(label(t),text(t),links(t.prs))}</td><td class="mono">${t.eta?at(t.eta):'–'}${t.late?' <span class="pill bad">late</span>':''}</td>`;
+  const none=r=>`<td>${proj(r)||'–'}</td><td class="mono">–</td>`;
+  const result=x=>!x?'–':join(x.url?`<a href="${esc(x.url)}"${Portal.out(x.url)}>${label(x)}</a>`:label(x),x.text&&esc(x.text),links(x.prs),x.at&&`<span class="note">${at(x.at)}</span>`,x.why&&`<span class="note">${esc(x.why)}</span>`);
+  const context=r=>r.context==null?'–':Work.contextGauge({lead_context:r.context,lead_context_at:r.at},D.built,"The session's context reading")||`<span class="mono">${esc(r.context)}%</span> <span class="note">${at(r.at)}</span>`;
+  $('#sesstable').innerHTML='<thead><tr><th>Who</th><th>Now</th><th>Job</th><th>ETA</th><th>Last result</th><th>Context</th></tr></thead><tbody>'+R.map(r=>{
+    const n=Math.max(1,r.jobs.length), td=x=>`<td rowspan="${n}">${x}</td>`;
+    return `<tr>${td(`<b>${esc(r.name)}</b>`)}${td(state(r))}${r.jobs.length?job(r.jobs[0]):none(r)}${td(result(r.result))}${td(context(r))}</tr>`+r.jobs.slice(1).map(t=>`<tr>${job(t)}</tr>`).join('');
+  }).join('')+'</tbody>';
 }
 function deploys(D){
   $('#deptable').innerHTML=D.deploys.length?'<tbody>'+D.deploys.slice(0,FEED_SHOWN).map(d=>
@@ -391,7 +401,7 @@ Gantt.bind($('#gantt'),()=>S.work&&Gantt.draw($('#gantt'),$('#runkey'),S.work));
 function drawWork(){const D=S.work; if(!D) return;
   Portal.freshness($('#fresh'),D.built,'Built');
   if(!D.github) $('#fresh').insertAdjacentHTML('beforeend',' <b>GitHub was not read this time</b>: PR states may be behind.');
-  run('tiles',()=>tiles(D)); run('projects',()=>projects(D)); run('prs',()=>prs(D)); run('sessions',()=>sessionsTable(D)); run('deploys',()=>deploys(D)); run('feed',()=>feed(D)); run('load',()=>load(D));
+  run('tiles',()=>tiles(D)); run('projects',()=>projects(D)); run('prs',()=>prs(D)); run('doing',()=>doingTable(D)); run('deploys',()=>deploys(D)); run('feed',()=>feed(D)); run('load',()=>load(D));
 }
 function drawRuns(){run('runs',()=>S.work&&Gantt.draw($('#gantt'),$('#runkey'),S.work)); run('milestones',milestones);}
 Portal.bar($('#portal'),'work');

@@ -46,7 +46,7 @@ th,td{text-align:left;vertical-align:top;padding:6px 8px;border-bottom:1px solid
 th{font-family:var(--f-mono);font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);font-weight:500}
 td.mono,td.num{font-family:var(--f-mono);font-size:.82rem;white-space:nowrap}
 details summary{cursor:pointer;color:var(--mute);font-size:.86rem}
-@media (max-width:620px){#sesstable td:nth-child(2){min-width:7.5rem}}  /* a phone scrolls the table rather than breaking a project name per word */
+@media (max-width:620px){#sesstable{min-width:60rem}}  /* a phone scrolls the table rather than breaking a project name per word */
 
 .feed{list-style:none;margin:0;padding:0;max-height:460px;overflow-y:auto}
 .feed li{display:grid;grid-template-columns:7.6rem 5.4rem 1fr;gap:10px;padding:5px 0;border-bottom:1px solid var(--line);font-size:.86rem}
