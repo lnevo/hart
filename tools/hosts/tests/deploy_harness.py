@@ -145,6 +145,7 @@ class DeployHarness(unittest.TestCase):
         self.env["HART_AUTOPULL_QUIT"] = str(quit_stub)
         self.down()
         if self.small:
+            (self.tmp / "ci_quick").touch()
             small_tree.check_unchanged(self, self.tree)
         else:
             # No test may change the checkout: the tables bytes and git's view of it stay as they were.

@@ -67,6 +67,7 @@ sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
 
 
 def stale_tables(h: GateHarness) -> subprocess.CompletedProcess:
+    (h.tmp / "ci_quick").unlink()
     (h.tmp / "tables_stale").touch()
     return h.deploy("--pi", "--win")
 

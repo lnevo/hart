@@ -32,8 +32,8 @@ class OffHostRunsDoNotAskForG4(GateHarness):
 
     def test_dry_staging_and_mac_only_runs_do_not_ask_ci(self) -> None:
         """None of them asks for G4's CI pass. A dry run to a host asks only G0c's one question (is main red)."""
-        for marker in ("ci_pass_skip", "tables_stale"):
-            (self.tmp / marker).touch()
+        (self.tmp / "ci_quick").rename(self.tmp / "ci_pass_skip")
+        (self.tmp / "tables_stale").touch()
         for flags in (("--pi", "--win", "--dry-run"), ("--pi", "--win", "--stage-only", str(self.tmp / "stage")), ()):
             with self.subTest(flags=flags):
                 (self.tmp / "gh.log").unlink(missing_ok=True)
@@ -61,6 +61,7 @@ class MainRedStopsTheDeploy(GateHarness):
 
     def setUp(self) -> None:
         super().setUp()
+        (self.tmp / "ci_quick").unlink()
         self.sha = subprocess.run(
             ["git", "-C", str(self.tree), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
         ).stdout.strip()

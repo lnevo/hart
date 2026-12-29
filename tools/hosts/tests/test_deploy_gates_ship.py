@@ -10,6 +10,7 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
+import small_tree
 from deploy_gates_harness import (
     HOOK,
     OPERATING,
@@ -45,12 +46,20 @@ def pi_and_win_logging_each_quit(h: GateHarness) -> subprocess.CompletedProcess:
     stamp = h.tmp / "home/JMRI_UserFiles/cats/deploy_stamp.txt"
     stub.write_text(f'[ -e "{stamp}" ] && m=after || m=before; echo "quit mac-$m $*" >>"{h.tmp}/quit.log"\n')
     h.env["HART_AUTOPULL_QUIT"] = str(stub)
-    return h.deploy("--pi", "--win")
+    return h.deploy("--all")
 
 
 def gated_ship_pi(h: StepsRunAlone) -> subprocess.CompletedProcess:
     h.hosts_ok()
     return h.step("ship_pi.sh", h.staged("pi"), HART_GATED="1")
+
+
+def mac_store(h: GateHarness) -> Path:
+    uf = h.tmp / "home/JMRI_UserFiles"
+    uf.mkdir(parents=True)
+    (uf / "tables.xml").write_text("<!-- a Store the owner saved -->\n", encoding="utf-8")
+    (uf / ".tables_deployed.sha256").write_text("0" * 64 + "\n", encoding="utf-8")
+    return uf
 
 
 class WhatShipsWhere(GateHarness):
@@ -79,7 +88,7 @@ class WhatShipsWhere(GateHarness):
         return log.read_text().splitlines() if log.exists() else []
 
     def test_all_is_pi_and_win(self) -> None:
-        done = self.deploy("--all")
+        done = self.adopt(shared_run(pi_and_win_logging_each_quit, GateHarness))
         self.assertEqual(0, done.returncode, done.stderr[-2000:])
         self.assertIn("Pi deploy done.", done.stdout)
         self.assertIn("Windows deploy done.", done.stdout)
@@ -186,8 +195,13 @@ class LiveCheckoutRuns(GateHarness):
 
     def test_pi_and_win_ship_both_pi_first_after_the_mac(self) -> None:
         self.env.pop("HART_STAGE_REUSE")
+        uf = mac_store(self)  # why: the one place the real ship_mac.sh is shown to keep a Store it replaces
+        self.env["HART_OVERWRITE_PROFILE_TABLES"] = "1"
         done = self.deploy("--pi", "--win")
         self.assertEqual(0, done.returncode, done.stderr[-2000:])
+        self.assertNotIn("a Store the owner saved", (uf / "tables.xml").read_text(encoding="utf-8"))
+        [kept] = (uf / "backups/tables").glob("pre_deploy_*.xml")
+        self.assertEqual("<!-- a Store the owner saved -->\n", kept.read_text(encoding="utf-8"))
         builds = (self.tmp / "builds.log").read_text().splitlines()
         self.assertEqual(1, len(builds), "the package was built more than once")
         self.assertEqual(1, len(self.pi_pushes()), self.calls())
@@ -221,37 +235,6 @@ class LiveCheckoutRuns(GateHarness):
         self.assertEqual([], sorted(p.name for p in self.scratch.iterdir()))
 
 
-class RealMacInstall(GateHarness):
-    """The Mac install by the real ship_mac.sh (the live checkout, HOME and JMRI_HOME in the test's folder): the one
-    place a replaced Store is shown to be kept first. It is the Mac-only run; the two host runs are LiveCheckoutRuns."""
-
-    small = False
-
-    def setUp(self) -> None:
-        super().setUp()
-        self.hosts_ok()
-
-    def mac_store(self) -> Path:
-        uf = self.tmp / "home/JMRI_UserFiles"
-        uf.mkdir(parents=True)
-        (uf / "tables.xml").write_text("<!-- a Store the owner saved -->\n", encoding="utf-8")
-        (uf / ".tables_deployed.sha256").write_text("0" * 64 + "\n", encoding="utf-8")
-        return uf
-
-    def mac_files(self) -> list[str]:
-        home = self.tmp / "home"
-        return sorted(str(p.relative_to(home)) for p in home.rglob("*")) if home.exists() else []
-
-    def test_an_overridden_mac_store_is_kept_before_it_is_replaced(self) -> None:
-        uf = self.mac_store()
-        self.env["HART_OVERWRITE_PROFILE_TABLES"] = "1"
-        done = self.deploy()
-        self.assertEqual(0, done.returncode, done.stderr[-2000:])
-        self.assertNotIn("a Store the owner saved", (uf / "tables.xml").read_text(encoding="utf-8"))
-        [kept] = (uf / "backups/tables").glob("pre_deploy_*.xml")
-        self.assertEqual("<!-- a Store the owner saved -->\n", kept.read_text(encoding="utf-8"))
-
-
 class EveryCheckRunsBeforeAnythingShips(GateHarness):
     """The four gates that used to run after shipping had started (the Mac Store check, staging, Windows' scp, tar
     and temp folder, the operating flag) now run in the gate step: a failure leaves the Mac, the Pi and Windows as
@@ -259,19 +242,12 @@ class EveryCheckRunsBeforeAnythingShips(GateHarness):
 
     small = True
 
-    def mac_store(self) -> Path:
-        uf = self.tmp / "home/JMRI_UserFiles"
-        uf.mkdir(parents=True)
-        (uf / "tables.xml").write_text("<!-- a Store the owner saved -->\n", encoding="utf-8")
-        (uf / ".tables_deployed.sha256").write_text("0" * 64 + "\n", encoding="utf-8")
-        return uf
-
     def mac_files(self) -> list[str]:
         home = self.tmp / "home"
         return sorted(str(p.relative_to(home)) for p in home.rglob("*")) if home.exists() else []
 
     def test_a_mac_store_stops_before_the_mac_install_begins(self) -> None:
-        uf = self.mac_store()
+        uf = mac_store(self)
         done = self.deploy("--pi", "--win")
         self.assertIn(f"STOP: {uf}/tables.xml changed since the last deploy (a PanelPro Store)", done.stderr)
         self.assert_nothing_shipped(done)
@@ -285,7 +261,7 @@ class EveryCheckRunsBeforeAnythingShips(GateHarness):
         self.assertTrue(any(" bash -s -- '" in c for c in self.calls()), self.calls())
 
     def test_the_mac_store_gate_stops_a_mac_only_run_too(self) -> None:
-        self.mac_store()
+        mac_store(self)
         done = self.deploy()
         self.assertEqual(1, done.returncode)
         self.assertIn("a PanelPro Store", done.stderr)
@@ -516,13 +492,12 @@ class OperatingFlagRefusal(unittest.TestCase):
 
     def deploy(self, script: Path, *args: str, **extra: str) -> subprocess.CompletedProcess:
         """Run a deploy script as the staging tests do (stage_env: hosts that cannot resolve, ssh and scp stubs that log
-        to network.log and fail, no autopull), with a temporary HOME and this test's flag file. Nothing reaches a host."""
-        tmp = Path(tempfile.mkdtemp(dir=self.flag.parent))
-        env = dict(stage_env(tmp), HOME=str(tmp), HART_OPERATING_FLAG=str(self.flag), HART_EVENTS_DIR="off", **extra)
+        to network.log and fail, no autopull), from the small tree, with a temporary HOME and this test's flag file. Nothing reaches a host."""
+        tmp, tree = Path(tempfile.mkdtemp(dir=self.flag.parent)), small_tree.get()
+        env = dict(stage_env(tmp), HOME=str(tmp), HART_OPERATING_FLAG=str(self.flag), HART_TEST_TMP=str(tmp), **extra)
         self.network_log = tmp / "network.log"
-        return subprocess.run(
-            ["bash", str(script), *args], cwd=ROOT, env=env, capture_output=True, text=True, timeout=300
-        )
+        argv = ["bash", str(tree / script.relative_to(ROOT)), *args]
+        return subprocess.run(argv, cwd=tree, env=env, capture_output=True, text=True, timeout=300)
 
     def test_the_deploy_scripts_refuse_a_host_while_the_flag_is_set(self) -> None:
         self.operating("on", "ops session")
