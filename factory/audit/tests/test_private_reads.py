@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import functools
 import subprocess
 import sys
 import tempfile
@@ -60,19 +61,20 @@ GROUPS = {
 }
 
 
-def used_folders(rel: str) -> set[str]:
+@functools.cache
+def used_folders(rel: str) -> frozenset[str]:
     """The constant folders a file passes to hartlib.root.use (its sys.path entries)."""
     try:
         tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"))
     except (OSError, SyntaxError, UnicodeDecodeError):
-        return set()
-    return {
+        return frozenset()
+    return frozenset(
         a.value
         for node in ast.walk(tree)
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "use"
         for a in node.args
         if isinstance(a, ast.Constant) and isinstance(a.value, str)
-    }
+    )
 
 
 def wide_closure(script: str) -> set[str]:
