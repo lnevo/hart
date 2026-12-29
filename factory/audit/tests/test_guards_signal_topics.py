@@ -44,6 +44,13 @@ SENDERS = (
 )
 RAW += tuple(s.format(topic="track/signalhead/432") for s in SENDERS)
 RAW += ("curl -d Red mqtt://broker.invalid/track%2Fsignalhead%2F432",)
+RAW += (
+    "mosquitto_sub -h example.invalid -t 'track/#' --remove-retained",
+    "mosquitto_sub --remove-retained -h example.invalid -t '#' -W 1",
+    "mosquitto_rr -h example.invalid -t x -e track/signalhead/432 -m y --remove-retained",
+    "ssh fakepi.test mosquitto_sub -t '#' --remove-retained",
+    "hart-python -c \"import subprocess as s; s.run(['mosquitto_sub', '-t', '#', '--remove-retained'])\"",
+)
 FIELD = tuple(s.format(topic="track/cmd/turnout/7") for s in SENDERS)
 WRAPPED = (
     f"bash -c '{RAW[0]}'",
@@ -54,6 +61,8 @@ WRAPPED = (
     "hart-python - <<'X'\nimport mosquitto_cli as m\nm.set_retained('h', 'track/signalhead/432', 'Red')\nX",
 )
 READS = (
+    "mosquitto_sub -h example.invalid -t 'track/#' -v --retained-only -W 2",
+    "python3 tools/mqtt/clear_mqtt_cmd_sensor_retain.py --clear",
     "curl -s mqtt://broker.invalid/track/signalhead/432",
     "curl mqtt://broker.invalid/track/cmd/turnout/7",
     "npx mqtt sub -t track/signalhead/432 -h broker.invalid",

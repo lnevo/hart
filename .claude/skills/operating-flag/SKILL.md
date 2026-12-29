@@ -25,6 +25,7 @@ The owner grants it by name: `! tools/hosts/operating.sh on --by agent <worktree
 - One head for each run and one run at a time. It sends to `track/signalhead/<packed>` and to no other topic. The aspect ignores occupancy and switches, so no train moves on it.
 - It runs only while JMRI drives the head: `sml_mode` is `enabled`, JMRI and the bridge are not reported offline, and JMRI's last word for the head is an aspect, not `Unheld`. In any other mode LCOS drives the head, and it cannot go back to JMRI.
 - JMRI and CATS do not see the test: they keep showing JMRI's own aspect. If JMRI changes the aspect during the test, the head follows JMRI.
+- It reads the flag every second. When the owner takes the layout over, the flag is cleared or it cannot be read, the test ends and the head is still given back to JMRI (exit 1).
 - At the end, or when stopped, it sends JMRI's current aspect again. If `sml_mode` is changing it first waits up to 15 seconds, because the bridge drops head messages then. Test messages are never retained, so JMRI's own retained message stays as it was.
 - Every message is written to `~/Library/Logs/hart-signal-debug.log` before it is sent.
 - Exit 1 means the head may not be back under JMRI: tell the owner. A test killed outright leaves its aspect on the head; run the script again, or have JMRI change the aspect.

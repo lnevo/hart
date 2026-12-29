@@ -771,7 +771,10 @@ def findings(command: str, cwd: str, project: str, session: str, agent: str = ""
     if field_publish(command):
         yield "field-command", f"This publishes to {FIELD_TOPIC}, which commands field turnouts."
     if yardmaster.signal_publish(command):
-        yield "field-command", "This publishes to a signal topic; only tools/mqtt/signal_debug.py sends one (R74)."
+        yield (
+            "field-command",
+            "This sends to or clears a signal topic; only tools/mqtt/signal_debug.py sends one (R74).",
+        )
     if grant := yardmaster.grant_problem(command, cwd):
         yield "yardmaster-grant", grant
     # why: an unnamed subagent runs this guard alone and shares the holder's session and worktree

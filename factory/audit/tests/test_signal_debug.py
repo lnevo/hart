@@ -90,7 +90,7 @@ class SignalDebug(unittest.TestCase):
             contextlib.redirect_stdout(out),
             contextlib.redirect_stderr(err),
         ):
-            code = sd.main(list(args or ("IH432", "Red")), run=broker)
+            code = sd.main(list(args or ("IH432", "Red", "--seconds", "1")), run=broker)
         self.out, self.err = out.getvalue(), err.getvalue()
         return code
 
@@ -105,7 +105,7 @@ class SignalDebug(unittest.TestCase):
         broker.after_send = lambda count: logged.append(len(self.log.read_text(encoding="utf-8").splitlines()))
         self.assertEqual(self.go(broker, "IH432", "Red", "--seconds", "7"), 0, self.err)
         self.assertEqual(broker.sent, [(HEAD, "Red"), *BACK])
-        self.assertEqual((logged, self.slept), ([1, 2, 3], [7, 1]))
+        self.assertEqual((logged, len(self.slept)), ([1, 2, 3], 7 + 1))
         self.assertEqual(broker.kept, OWNED)
         lines = self.log.read_text(encoding="utf-8").splitlines()
         self.assertIn(f"task=sig topic={HEAD} payload=Red test 7s", lines[0])
@@ -282,6 +282,47 @@ class SignalDebug(unittest.TestCase):
         self.assertEqual(self.go(broker), 1)
         self.assertEqual(broker.sent, [(HEAD, "Red"), (HEAD, "Flashing Yellow")])
         self.assertIn("may still show the test aspect", self.err)
+
+    def lose_the_flag(self, how: str) -> None:
+        said = {"takeover": "echo 'operating: by=owner since=y layout_off=no reason=ops'", "cleared": "exit 1"}
+        if how == "gone":
+            self.flag_script.unlink()
+            return
+        first = "exec sleep 30" if how == "hangs" else f"case $1 in status) {said[how]} ;; esac"
+        self.flag_script.write_text(f"#!/bin/sh\n{first}\necho lost >&2\nexit 3\n", encoding="utf-8")
+
+    def test_losing_the_flag_ends_the_test_within_a_second_and_still_gives_the_head_back(self) -> None:
+        for how in ("takeover", "cleared", "gone", "hangs"):
+            with self.subTest(how=how), unittest.mock.patch.object(sd, "FLAG_TIMEOUT", 1):
+                self.grant(sd.GRANT)
+                broker, slept = FakeBroker(OWNED), []
+
+                def lose(seconds: float, how: str = how, slept: list[float] = slept) -> None:
+                    slept.append(seconds)
+                    if len(slept) == 2:
+                        self.lose_the_flag(how)
+
+                self.sleep = lose
+                self.assertEqual(self.go(broker, "IH432", "Green", "--seconds", "60"), 1)
+                self.assertEqual(broker.sent, [(HEAD, "Green"), *BACK])
+                self.assertEqual(len(slept), 2 + 1)
+                self.assertIn("test ended early", self.err)
+                self.assertNotIn("nothing sent", self.err)
+                self.assertIn("given back to JMRI", self.out)
+                self.assertIn("ended early: ", self.log.read_text(encoding="utf-8"))
+
+    def test_a_flag_lost_just_before_the_first_send_sends_nothing(self) -> None:
+        broker = FakeBroker(OWNED)
+        with unittest.mock.patch.object(sd, "check_ready", lambda head: self.lose_the_flag("takeover")):
+            self.refused(broker, "REFUSED, nothing sent: lost")
+
+    def test_another_tasks_grant_ends_the_test(self) -> None:
+        broker = FakeBroker(OWNED)
+        other = self.flag_script.read_text(encoding="utf-8").replace("task=sig", "task=other")
+        self.sleep = lambda s: self.flag_script.write_text(other, encoding="utf-8") and None
+        self.assertEqual(self.go(broker), 1)
+        self.assertEqual(broker.sent, [(HEAD, "Red"), *BACK])
+        self.assertIn("task other holds the layout now", self.err)
 
     def test_jmris_newer_aspect_wins_over_the_one_it_had_at_the_start(self) -> None:
         broker = FakeBroker(OWNED)

@@ -42,6 +42,7 @@ FIELD = "Unheld"
 MAX_SECONDS = 60
 TRIES = 4
 SETTLE_SECONDS = 15
+FLAG_TIMEOUT = 3
 UNSURE = "{} may still show the test aspect: tell the owner now"
 MODE_TOPIC = "track/bridge/sml_mode"
 BRIDGE_TOPIC = "track/bridge/status"
@@ -60,9 +61,20 @@ class NotGivenBack(Exception):
     pass
 
 
+class Ended(Exception):
+    pass
+
+
+def ask_flag(*words: str) -> subprocess.CompletedProcess[str]:
+    cmd = [str(FLAG_SCRIPT), *words]
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, errors="replace", check=False, timeout=FLAG_TIMEOUT)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise Refused(f"the operating flag could not be read ({exc})") from exc
+
+
 def granted_task() -> str:
-    shown = subprocess.run([str(FLAG_SCRIPT), "status"], capture_output=True, text=True, check=False)
-    held = subprocess.run([str(FLAG_SCRIPT), "holder", "a signal test"], capture_output=True, text=True, check=False)
+    shown, held = ask_flag("status"), ask_flag("holder", "a signal test")
     if held.returncode != 0:
         raise Refused(held.stderr.strip() or "the operating flag could not be read")
     fields, _, reason = shown.stdout.strip().partition(" reason=")
@@ -171,14 +183,36 @@ def send_due(head: Head) -> str | None:
     return aspect if due(head) == aspect else None
 
 
+def lost_grant(head: Head) -> str:
+    try:
+        task = granted_task()
+    except Refused as exc:
+        return " ".join(str(exc).split())
+    return "" if task == head.task else f"task {task} holds the layout now"
+
+
+def hold(head: Head, aspect: str, seconds: int) -> None:
+    start = time.monotonic()
+    for second in range(1, seconds + 1):
+        time.sleep(max(0.0, start + second - time.monotonic()))
+        if why := lost_grant(head):
+            with suppress(OSError):
+                head.note(aspect, f"ended early: {why}")
+            with suppress(OSError):
+                print(f"{head.name}: test ended early, giving the head back: {why}", file=sys.stderr, flush=True)
+            raise Ended(why)
+
+
 def show(head: Head, aspect: str, seconds: int) -> str:
     global closing
+    if why := lost_grant(head):
+        raise Refused(why)
     head.note(aspect, f"test {seconds}s")
     # why: two finallys: a stop signal that lands before the inner one sets closing still meets the outer one
     try:
         try:
             head.send(aspect)
-            time.sleep(seconds)
+            hold(head, aspect, seconds)
             print(f"{head.name}: sent {aspect}; LCOS reports {head.retained(head.report_topic) or 'nothing'}")
         finally:
             closing = True
@@ -235,6 +269,8 @@ def main(argv: list[str] | None = None, run: Runner = mosquitto_cli.run_command)
     except Refused as exc:
         print(f"REFUSED, nothing sent: {exc}", file=sys.stderr)
         return 2
+    except Ended:
+        return 1
     except (MosquittoError, NotGivenBack, OSError) as exc:
         print(f"signal test failed: {exc}", file=sys.stderr)
         return 1

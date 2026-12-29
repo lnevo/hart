@@ -148,7 +148,10 @@ MQTT_JS = {"mqtt", "mqtt_pub", "npx"}
 MQTT_JS_SEND = re.compile(r"(?<![\w-])mqtt(@\S+)?\s+pu|mqtt_pub")
 CURL_URL = re.compile(r"mqtts?://", re.I)
 CURL_DATA = re.compile(r"(?:^|\s)(-[A-Za-z]*[dT]|--(da|js|up))")
-PUBLISH_WORD = re.compile(r"mosquitto_(pub|rr)|publish|set_retained|mosquitto_cli")
+PUBLISH_WORD = re.compile(r"mosquitto_(pub|rr)|publish|set_retained|mosquitto_cli|--remove-retained")
+# why: it clears every retained topic its filter matches, and a filter such as track/# names no signal topic
+CLEARERS = {"mosquitto_sub", "mosquitto_rr"}
+CLEARS = re.compile(r"mosquitto_(sub|rr)\b.*--remove-retained", re.S)
 
 
 def names_a_send(text: str) -> bool:
@@ -193,6 +196,12 @@ def signal_publish(command: str) -> bool:
         text, direct = mqtt_send(found, cmd)
         if SIGNAL_TOPIC.search(text) and (direct or names_a_send(text)):
             return True
+        if acts.program(cmd) in CLEARERS:
+            text = acts.with_input(found, cmd, " ".join(cmd.words))
+        if CLEARS.search(text):
+            return True
+    if CLEARS.search(command) and acts.unresolved(command):
+        return True
     return bool(SIGNAL_TOPIC.search(command)) and names_a_send(command) and acts.unresolved(command)
 
 
