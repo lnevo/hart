@@ -173,7 +173,7 @@ class Engineers(unittest.TestCase):
         for title in (
             "fix /Users/x/y",
             "see ~/notes",
-            "box 10.0.0.7",
+            "box 192.0.2.7",
             "mail a@b.c",
             "C:\\Users",
             "a secret name",
