@@ -14,13 +14,14 @@ from hartlib.layout import layer_files
 
 from cats_panel_bound import Band, Bands
 from cats_panel_facts import CatsPanelError
+from helix_labels import HELIX_TO
 
 Cell = tuple[int, int]  # a desk cell: (column, row)
 
 NAME_REACH = 3  # cells a name may move along its track to clear a helix coil
 END_GAP_PX, END_REACH = 5, 4  # the least clear space between a track end or coil and its label; cells it may stand off
 END_FONT = "FONT_LABEL"  # a helix tag's type, the switch numbers'
-HELIX_TO, LINK_TO = "HELIX TO ", ": TO "  # how the plugin words an end label (cats.panel's end_labels)
+LINK_TO = ": TO "  # how the plugin words a connector's end label (cats.panel's end_labels)
 
 
 class Look(NamedTuple):
@@ -32,6 +33,8 @@ class Look(NamedTuple):
     helix_run: Mapping[int, Mapping[str, int]] = MappingProxyType({})
     link_run: Mapping[str, int] = MappingProxyType({})
     left_columns: int = 0
+    helix_name: Mapping[int, Mapping[str, int]] = MappingProxyType({})
+    link_label: Mapping[str, str] = MappingProxyType({})
 
 
 class Spot(NamedTuple):
@@ -57,26 +60,28 @@ def read_look(data: Path, bands: Bands, bound_bi: int) -> Look:
     is not drawn."""
     whole = layer_files.read_file("preferences", data)
     page = whole["main_upper"]
-    shift, link_run = (page.get(key, {}) for key in (layer_files.DESK_BAND_SHIFT, layer_files.DESK_LINK_RUN))
-    for key, by_band in ((layer_files.DESK_BAND_SHIFT, shift), (layer_files.DESK_LINK_RUN, link_run)):
-        unknown = sorted(set(by_band) - {title.split()[0] for title, _, _ in bands})
+    band_keys = (layer_files.DESK_BAND_SHIFT, layer_files.DESK_LINK_RUN, layer_files.DESK_LINK_LABEL)
+    shift, link_run, link_label = (page.get(key, {}) for key in band_keys)
+    for key in band_keys:
+        unknown = sorted(set(page.get(key, {})) - {title.split()[0] for title, _, _ in bands})
         if unknown:
             raise CatsPanelError(f"preferences.json: {key} names no band {', '.join(unknown)}")
     name = {bi: "staging" if bi == bound_bi else "main_upper" for bi in range(len(bands))}
     section = {bi: whole[n] for bi, n in name.items()}
     for n in sorted(set(name.values())):
         drawn = {tag for bi, (_, band, _) in enumerate(bands) if name[bi] == n for tag in helix_ends(bi, band).values()}
-        unknown = sorted(set(whole[n].get(layer_files.DESK_HELIX_RUN, {})) - drawn)
-        if unknown:
-            raise CatsPanelError(
-                f"preferences.json: {n} {layer_files.DESK_HELIX_RUN} names no tag {', '.join(unknown)}"
-            )
+        for key in (layer_files.DESK_HELIX_RUN, layer_files.DESK_HELIX_NAME):
+            unknown = sorted(set(whole[n].get(key, {})) - drawn)
+            if unknown:
+                raise CatsPanelError(f"preferences.json: {n} {key} names no tag {', '.join(unknown)}")
     return Look(
         shift,
         frozenset(bi for bi, s in section.items() if s.get(layer_files.DESK_HELIX_TO_LABELS) is False),
         {bi: s.get(layer_files.DESK_HELIX_RUN, {}) for bi, s in section.items()},
         link_run,
         page.get(layer_files.DESK_LEFT_COLUMNS, 0),
+        {bi: s.get(layer_files.DESK_HELIX_NAME, {}) for bi, s in section.items()},
+        link_label,
     )
 
 
@@ -147,7 +152,7 @@ def label_beside(cats: ModuleType, P: Any, cell: Cell, edge: str, text: str, fon
     raise CatsPanelError(f"no clear spot on the desk for the label {text!r} beside {cell}")
 
 
-def link_ends(cats: ModuleType, P: Any, bi: int, band: Band, run: int = 0) -> None:
+def link_ends(cats: ModuleType, P: Any, bi: int, band: Band, run: int = 0, loc: str = "") -> None:
     """Draw the tracks of band `bi` that end at a connector `run` cells longer, each with its label past its end."""
     cells, helix = band_cells(cats, P, bi), helix_ends(bi, band)
     for cell, edge in sorted(P.shared):
@@ -159,7 +164,13 @@ def link_ends(cats: ModuleType, P: Any, bi: int, band: Band, run: int = 0) -> No
         text, _, font = P.labels.pop(min(named, key=lambda c: (abs(c[0] - cell[0]) + abs(c[1] - cell[1]), c)))
         for _ in range(run):
             cell = run_on(cats, P, cell, edge)
-        label_beside(cats, P, cell, edge, text, font)
+        if not loc:
+            label_beside(cats, P, cell, edge, text, font)
+            continue
+        past, _ = cats.neighbour(cell, edge)
+        if past in P.cells or not clear(cats, P, past, loc, text, font):
+            raise CatsPanelError(f"the label {text!r} has no clear spot at {loc} of {past}, past its track end")
+        P.labels[past] = (text, loc, font)
 
 
 def run_on(cats: ModuleType, P: Any, cell: Cell, edge: str) -> Cell:
@@ -173,6 +184,19 @@ def run_on(cats: ModuleType, P: Any, cell: Cell, edge: str) -> Cell:
     moved = lambda k: (past, edge) if k == (cell, edge) else k
     P.shared = {moved(k): moved(v) for k, v in P.shared.items()}
     return past
+
+
+def name_toward_end(cats: ModuleType, P: Any, end: Cell, edge: str, key: Any, by: int) -> None:
+    """Move the label on helix track `key` nearest its `end` `by` cells toward it; CatsPanelError when it cannot."""
+    mine = [c for c in P.labels if c[1] == end[1] and key in P.cells.get(c, {}).values()]
+    if not mine:
+        raise CatsPanelError(f"the helix track that ends at {end} has no name to move")
+    at = min(mine, key=lambda c: abs(c[0] - end[0]))
+    to = (at[0] + (by if edge == "RIGHT" else -by), at[1])
+    text, loc, font = P.labels[at]
+    if key not in P.cells.get(to, {}).values() or not clear(cats, P, to, loc, text, font):
+        raise CatsPanelError(f"the name {text!r} has no clear spot on its track at {to}")
+    P.labels[to] = P.labels.pop(at)
 
 
 def names_off_coil(cats: ModuleType, P: Any, coil: Cell, edge: str) -> None:
@@ -204,7 +228,12 @@ def helix_ends(bi: int, band: Band) -> dict[Any, str]:
 
 
 def helix_coils(
-    cats: ModuleType, P: Any, bi: int, band: Band, run: Mapping[str, int] = MappingProxyType({})
+    cats: ModuleType,
+    P: Any,
+    bi: int,
+    band: Band,
+    run: Mapping[str, int] = MappingProxyType({}),
+    name: Mapping[str, int] = MappingProxyType({}),
 ) -> list[Cell]:
     """The free cell past each helix track's end on band `bi`, the track first drawn as many cells longer as `run`
     gives its tag, an end label there moved one cell on, and the sheet's tag for the track (H1) past the coil.
@@ -212,19 +241,22 @@ def helix_coils(
     ends = helix_ends(bi, band)
     out = []
     for cell, edge in sorted(P.shared):
-        tags = [ends[key] for key in P.cells[cell].values() if key in ends]
-        if not tags:
+        keys = [key for key in P.cells[cell].values() if key in ends]
+        if not keys:
             continue
-        for _ in range(run.get(tags[0], 0)):
+        tag = ends[keys[0]]
+        for _ in range(run.get(tag, 0)):
             cell = run_on(cats, P, cell, edge)
+        if name.get(tag):
+            name_toward_end(cats, P, cell, edge, keys[0], name[tag])
         past, _ = cats.neighbour(cell, edge)
         if past in P.cells:
             raise CatsPanelError(f"the helix end at {cell} has track in the next cell {past}: no room for its coil")
         if past in P.labels:
             P.labels[(2 * past[0] - cell[0], past[1])] = P.labels.pop(past)
         names_off_coil(cats, P, past, edge)
-        if tags[0]:
-            label_beside(cats, P, past, edge, tags[0], END_FONT)
+        if tag:
+            label_beside(cats, P, past, edge, tag, END_FONT)
         out.append(past)
     return out
 
@@ -238,11 +270,12 @@ def arrange(cats: ModuleType, P: Any, bands: Bands, look: Look) -> tuple[Cell, .
             for c in band_labels(P, cells):
                 if P.labels[c][0].startswith(HELIX_TO):
                     del P.labels[c]
-        by = look.shift.get(title.split()[0], 0)
+        word = title.split()[0]
+        by = look.shift.get(word, 0)
         if by:
             shift_band(P, cells, by)
-        link_ends(cats, P, bi, band, look.link_run.get(title.split()[0], 0))
-        coils += helix_coils(cats, P, bi, band, look.helix_run.get(bi, {}))
+        link_ends(cats, P, bi, band, look.link_run.get(word, 0), look.link_label.get(word, ""))
+        coils += helix_coils(cats, P, bi, band, look.helix_run.get(bi, {}), look.helix_name.get(bi, {}))
     if look.left_columns:
         _move(P, set(P.cells), list(P.labels), look.left_columns)
     return tuple((x + look.left_columns, y) for x, y in coils)

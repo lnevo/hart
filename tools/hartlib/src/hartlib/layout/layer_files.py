@@ -68,7 +68,9 @@ DESK_HELIX_TO_LABELS = "desk_helix_to_labels"  # preferences: false leaves a sec
 DESK_HELIX_RUN = (
     "desk_helix_run"  # preferences: {helix tag: cells} a section's helix tracks run on past the sheet's end
 )
+DESK_HELIX_NAME = "desk_helix_name"  # preferences: {helix tag: cells} a helix track's name stands nearer its coil
 DESK_LINK_RUN = "desk_link_run"  # preferences: {band: cells} its tracks that end at a connector to another band run on
+DESK_LINK_LABEL = "desk_link_label"  # preferences: {band: LOC_NAME} of its connector labels, in the cell past the end
 DESK_LEFT_COLUMNS = "desk_left_columns"  # preferences: empty columns put in at the left edge of the CATS desks
 DESK_KEYS = (
     DESK_MIN_CELLS,
@@ -76,13 +78,16 @@ DESK_KEYS = (
     DESK_BAND_SHIFT,
     DESK_HELIX_TO_LABELS,
     DESK_HELIX_RUN,
+    DESK_HELIX_NAME,
     DESK_LINK_RUN,
+    DESK_LINK_LABEL,
     DESK_LEFT_COLUMNS,
 )
+HELIX_TO_LABELS = "helix_to_labels"  # preferences: false prints the helix tag alone on the sheets and the LE panels
 # why: hart's own keys, out of the plugin's view so a change never re-solves the sheet
 HART_ONLY = {
     "plan_overrides": ("direction_breaks", "_direction_breaks"),
-    "preferences": (*DESK_KEYS, "_desk_look"),
+    "preferences": (*DESK_KEYS, "_desk_look", HELIX_TO_LABELS, "_helix_to_labels"),
 }
 
 

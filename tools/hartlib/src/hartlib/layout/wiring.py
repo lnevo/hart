@@ -409,10 +409,10 @@ def digicon_rows(path: Path | None = None, files: devices_mod.Files | None = Non
     until its row swaps the physical one in. Each head is one LCOS signal object, its three ports R (Stop), Y
     (Approach) and G (Clear) in that order. A head named "Head <mast> Top" or "Bottom" is its mast's top (T) or bottom
     (B) disc; a head with neither is the mast's one disc (S), its lamps "Head <mast> R". board_location is the node's
-    place in lcos_nodes.csv ("West - Staging"). FactsError on a head whose name is not "Head <mast>[ Top| Bottom]"."""
+    place in lcos_nodes.csv ("West - Lower"). FactsError on a head whose name is not "Head <mast>[ Top| Bottom]"."""
     from . import devices
 
-    level_name = {1: "Staging", 2: "Main", 3: "Upper"}
+    level_name = {1: "Lower", 2: "Main", 3: "Upper"}
     place = {n.node: f"{n.area} - {level_name[n.level]}" for n in lcos_nodes.read_lcos_nodes(lcos_nodes.PATH)}
     if files is None:
         data = Path(path or PATH).parent

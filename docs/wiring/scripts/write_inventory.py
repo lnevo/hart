@@ -41,7 +41,7 @@ SOURCES = railroad.Sources.under()
 DEVICE_MAP = devices.MASTER
 NODES = SOURCES.lcos_nodes
 
-LEVEL_NAME = {"1": "Staging", "2": "Main", "3": "Upper"}
+LEVEL_NAME = {"1": "Lower", "2": "Main", "3": "Upper"}
 SHADE = PatternFill("solid", fgColor="DDEBF7")
 PORT = re.compile(r"(OU|IN): (\d+) Ports: ([\d,]+)$")
 GROUPS = re.compile(r"(OU|IN): (\d+) Ports: ([\d,]+)")  # every board's pins of a wiring text (a head may span two)

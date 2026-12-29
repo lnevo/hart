@@ -262,7 +262,7 @@ class Digicon(unittest.TestCase):
             [(r["uid"], r["head_role"], r["user_name"]) for r in single],
             [("32", "S", "Head 6LB R"), ("32", "S", "Head 6LB Y"), ("32", "S", "Head 6LB G")],
         )
-        self.assertEqual({r["board_location"] for r in rows}, {"North - Staging", "Peninsula - Staging"})
+        self.assertEqual({r["board_location"] for r in rows}, {"North - Lower", "Peninsula - Lower"})
         self.assertEqual(W.calibration_ports(p), {"C4-OU2-8"})
 
     def test_a_planned_head_is_no_digicon_head(self):

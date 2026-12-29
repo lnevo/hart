@@ -9,7 +9,7 @@ from portal_nojs_pages import _read
 WIRING_REL = Path("behind/wiring.html")
 DATA_REL = "data/wiring-inventory.json"
 MARKER = "<!--wiring-zones-->"
-LEVEL_ORDER = ["Staging", "Main", "Upper"]
+LEVEL_ORDER = ["Lower", "Main", "Upper"]
 COLUMNS = ("Zone", "Level", "Node", "Switches", "Signals", "Blocks")
 
 

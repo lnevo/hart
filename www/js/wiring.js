@@ -101,13 +101,13 @@
     return ss.indexOf("wired") !== -1 ? "wired" : "";
   }
 
-  // A node's zone and level from its location ("West - Staging").
+  // A node's zone and level from its location ("West - Lower").
   function placeOf(n) {
     var parts = String((n && n.location) || "").split(" - ");
     return { zone: parts[0] || "", level: parts[1] || "" };
   }
 
-  var LEVEL_ORDER = ["Staging", "Main", "Upper"];
+  var LEVEL_ORDER = ["Lower", "Main", "Upper"];
   // The zones and levels the nodes are in, for the filter lists.
   function places(nodes) {
     var zones = [], levels = [];

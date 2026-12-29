@@ -5,7 +5,7 @@
   "_layer": 3,
   "_note": "The owner's look for this sheet. Optional; never needed for a correct drawing.",
   "title": [
-   "Staging level",
+   "Lower level",
    "Schematic diagram",
    "From the AnyRail plan, as built"
   ],
@@ -56,7 +56,7 @@
    "car_in": 7.4
   },
   "le_shift": {
-   "Staging": [
+   "Lower": [
     {
      "from": "5",
      "to": "33",
@@ -129,7 +129,7 @@
   },
   "_le_station_side": "Layout Editor only: the side a station's name stands on where the panel differs from station_side. Engine House's stays under the band, where the approved panel has it; over the top line it would push the whole lower level 23 px down the panel (2026-12-28).",
   "le_crossover_angle": {
-   "Staging": 45
+   "Lower": 45
   },
   "_le_crossover_angle": "The angle each level's crossovers (single and double) cross at on the Layout Editor cut-over candidates (owner, 2026-11-16): staging at the schematic's own diverging angle, one grid column across per row, so 45 degrees; main and upper at 45 too, double crossover included (after a round at 30). A crossover with no room for its angle is drawn as steep as it must be (the plugin logs which). The fitted viewing trials draw them as they fall.",
   "edits": [
@@ -182,16 +182,16 @@
   ],
   "system_title": [
    "System schematic",
-   "Staging, main level and Coke Works",
+   "Lower level, main level and Coke Works",
    "Stage 0 proof, as built"
   ],
-  "date": "2026-12-28",
-  "revision": 24,
+  "date": "2026-12-29",
+  "revision": 25,
   "sheet": "1 of 1",
   "num_px": 6.5,
   "helix_style": "coil",
   "band_order": [
-   "Staging",
+   "Lower",
    "Main",
    "Coke"
   ],
@@ -366,7 +366,7 @@
    }
   },
   "desk_band_shift": {
-   "Staging": -1,
+   "Lower": -1,
    "Main": 1,
    "Coke": 26
   },
@@ -380,12 +380,18 @@
    "Main": 1,
    "Coke": 2
   },
+  "desk_link_label": {
+   "Main": "LEFTCENT"
+  },
   "desk_helix_run": {
    "H2": 4
   },
+  "desk_helix_name": {
+   "H2": 3
+  },
   "desk_left_columns": 1,
   "desk_helix_to_labels": false,
-  "_desk_look": "The CATS desks only (owner, 2026-12-28 21:14): hart's own keys, never seen by the sheet (hartlib.layout.layer_files.HART_ONLY). desk_min_cells is added to min_cells, in place of an entry for the same run, and desk_column_offset, desk_row_offset and desk_station_side are laid over column_offset, row_offset and station_side (null takes the sheet's entry out), when build_cats_panel.py solves the sheet for the desks. Together they draw Main about as wide as the lower level, with a cell of track to spare between 107 and 109 and between 123 and 125 for a block of their own. 119 to 121 is stretched, not 115 to 121, which would lift 113 and 117 a row. 141 stands two rows above 133, not three, so the band is a row shorter and North Yard's name stands a row higher; the leg from 133 rises straight, then runs level for two cells into 141, which gives the track between them a block of its own (owner, 2026-12-29): desk_column_offset 141 makes that level piece. 133 to 135 is three cells for the block between them; the lengths given 135 to 143 and 139's west spur keep 143 and the spur's end in the columns they had. 135 to 137 is three cells for the block between those two sets of points of the three-way, one column apart on the sheet. desk_band_shift: the Coke Works stands this many cells right of the left margin, about two thirds of the way across; its title stays at the margin, as on the sheet; the lower level stands one cell left, in the column its loop left empty, and Main one cell right, which leaves the column west of its coil to the tag H1. desk_link_run draws the track that ends at a connector (127 to 129) this many cells longer on each band, with its label past the end: one on Main, east of 127, two at the Coke Works (owner, 2026-12-28 23:28); desk_helix_run draws the helix track with this tag (helix_tags) this many cells longer: Helix Inner, H2, runs four cells further east, so its coil stands in the column of the lower level's coils, and Helix Outer, H1, stays (owner, 2026-12-28 23:43); desk_left_columns puts this many empty columns in at the left edge, so every level, title and plate stands that much further right than the shifts here say (owner, 2026-12-28 23:28); 109 to 115 and 121 to 123 are a cell shorter than they could be, so that label ends inside the desk. desk_station_side: every Main station's name stands under the level. desk_helix_to_labels: no HELIX TO STAGING labels, as on the lower level; each coil has the sheet's tag, H1 or H2 (helix_tags), past it.",
+  "_desk_look": "The CATS desks only (owner, 2026-12-28 21:14): hart's own keys, never seen by the sheet (hartlib.layout.layer_files.HART_ONLY). desk_min_cells is added to min_cells, in place of an entry for the same run, and desk_column_offset, desk_row_offset and desk_station_side are laid over column_offset, row_offset and station_side (null takes the sheet's entry out), when build_cats_panel.py solves the sheet for the desks. Together they draw Main about as wide as the lower level, with a cell of track to spare between 107 and 109 and between 123 and 125 for a block of their own. 119 to 121 is stretched, not 115 to 121, which would lift 113 and 117 a row. 141 stands two rows above 133, not three, so the band is a row shorter and North Yard's name stands a row higher; the leg from 133 rises straight, then runs level for two cells into 141, which gives the track between them a block of its own (owner, 2026-12-29): desk_column_offset 141 makes that level piece. 133 to 135 is three cells for the block between them; the lengths given 135 to 143 and 139's west spur keep 143 and the spur's end in the columns they had. 135 to 137 is three cells for the block between those two sets of points of the three-way, one column apart on the sheet. desk_band_shift: the Coke Works stands this many cells right of the left margin, about two thirds of the way across; its title stays at the margin, as on the sheet; the lower level stands one cell left, in the column its loop left empty, and Main one cell right, which leaves the column west of its coil to the tag H1. desk_link_run draws the track that ends at a connector (127 to 129) this many cells longer on each band, with its label past the end: one on Main, east of 127, two at the Coke Works (owner, 2026-12-28 23:28); desk_helix_run draws the helix track with this tag (helix_tags) this many cells longer: Helix Inner, H2, runs four cells further east, so its coil stands in the column of the lower level's coils, and Helix Outer, H1, stays (owner, 2026-12-28 23:43); desk_link_label writes the label past that end at this LOC_NAME of the very next cell, so A: TO COKE WORKS reads right from the end of its track, and desk_helix_name moves the name of the helix track with this tag this many cells toward its coil, where HELIX INNER ends before that label starts (owner, 2026-12-29 00:54); desk_left_columns puts this many empty columns in at the left edge, so every level, title and plate stands that much further right than the shifts here say (owner, 2026-12-28 23:28); 109 to 115 and 121 to 123 are a cell shorter than they could be, so that label ends inside the desk. desk_station_side: every Main station's name stands under the level. desk_helix_to_labels: no HELIX TO STAGING labels, as on the lower level; each coil has the sheet's tag, H1 or H2 (helix_tags), past it.",
   "le_row": 40,
   "_le_row": "Staging's rows on the Layout Editor panels, in px (build_layout_le.py: staging's fit to le_window and the cut-over candidates' grid). Staging alone fills the window's width long before its height, so its rows may be as far apart as the live panel's yard tracks (about 47 px), leaving room between them for the live panel's icons and labels. It is the page's (this file sets the page) though it is staging's rows. Candidate C1 of the 1:1 sizing sweep (owner, 2026-11-21): le_row 40, le_stretch 1.3, switch numbers 12 px bold with the SW- prefix kept, block contents icons 11 px on every level, station and control point names 14 px, so the three-level panel zooms to fit the hosts' window larger than before (0.683). Before it: le_row 48, factor 1.437, SW- at 13 px, icons 12 (main, upper) and 13 (staging).",
   "le_mast_room": {
@@ -432,6 +438,8 @@
    "Helix Outer",
    "Helix Inner"
   ],
+  "helix_to_labels": false,
+  "_helix_to_labels": "The sheets and the Layout Editor panels print a helix track's tag alone, H1 or H2, with no HELIX TO words (owner, 2026-12-29, D1229-fc48). hart's own key, never seen by the plugin: helix_labels.py takes the words off after the drawing is laid out, so no track moves. The CATS desks have desk_helix_to_labels.",
   "_helix_tags": "Helix Outer is H1 and Helix Inner H2 on every sheet. The tracks print their plan names: their McKees Rocks and McKeesport labels (track_labels) were placeholders and went on 2026-12-28 (owner).",
   "mirror": {
    "141": "A"

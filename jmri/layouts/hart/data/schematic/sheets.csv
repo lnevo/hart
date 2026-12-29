@@ -5,6 +5,6 @@ sheet:south-yard,1,South Yard,st:barn;st:engine-house;st:south-yard,South Yard c
 sheet:south-yard-and-east-end,1,South Yard and East End,st:south-yard;st:east-end,
 sheet:east-end,1,East End,st:east-end,
 sheet:princess,1,Princess,st:princess,
-sheet:staging-level,1,Staging level,st:brick;st:plane;st:barn;st:engine-house;st:south-yard;st:east-end;st:princess,
+sheet:lower-level,1,Lower level,st:brick;st:plane;st:barn;st:engine-house;st:south-yard;st:east-end;st:princess,
 sheet:main-level,2,Main level,st:kosmos-cement;st:calgon-carbon;st:aristech-chemical;st:stucki-ferrell;st:mckees-rocks,
 sheet:coke-works,2,Coke Works,st:coke-works;st:north-yard,

@@ -123,7 +123,7 @@ from lcos_route_rules import (  # noqa: E402,F401
 )
 
 OUT_REL = "data/lcos-sheets.json"  # its path in the site (site_views.VIEWS writes it)
-LEVEL_NAME = {1: "Staging", 2: "Main", 3: "Upper"}
+LEVEL_NAME = {1: "Lower", 2: "Main", 3: "Upper"}
 NODE_RE = re.compile(r"^C(\d+)$")
 CONDITION = {"next_clear": "the next signal clear", "next_stop": "the next signal at Stop"}
 RULE_SOURCE = "rule (old Legend), vendor mapping not documented"

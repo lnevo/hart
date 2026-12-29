@@ -136,3 +136,4 @@ main line,staging/Main level,staging/Main line,2026-12-28,,"one line in one dire
 main line,staging/West loop,staging/Main line,2026-12-28,,"one line in one direction, east first (owner, 2026-12-28)"
 main line,main_upper/Main level,,2026-12-28,,"gone with the main level of plan 5.3c, never built (wiki/projects/plan-56e.md)"
 main line,main_upper/Upper level,,2026-12-28,,"gone with the upper level of plan 5.3c, never built (wiki/projects/plan-56e.md)"
+level and sheet,sheet:staging-level,sheet:lower-level,2026-12-28,,"renamed: the -15 in level is the lower level (owner, 2026-12-28, D1227-17d6 and D1228-6c9d); same sheet, its file is lower-level.svg"
