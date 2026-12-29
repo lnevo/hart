@@ -1,77 +1,58 @@
-# Written by `factory/ci/shards.py weights` from runs 52174043169, 52171237713, 52126687609: each job's middle seconds, 4 s or more (others count 1). <job name><TAB><seconds>
-mypy	21
-panels-cats	5
-public-text	12
-unit-cats	6
-unit-guards ci	29
-unit-guards test_check_sh_guards	7
-unit-guards test_check_sh_tables	4
-unit-guards test_ci_shards	11
+# Written by `factory/ci/shards.py weights` from runs 52465520529, 52465185539, 52464722030: each job's middle seconds, 4 s or more (others count 1). <job name><TAB><seconds>
+mypy	25
+public-text	13
+unit-anyrail	4
+unit-cats	10
+unit-guards ci	15
+unit-guards test_check_sh_guards	5
+unit-guards test_ci_shards	7
 unit-guards test_golden_warm	5
-unit-guards test_guards	5
-unit-guards test_guards_block_log	5
-unit-guards test_guards_land	23
-unit-guards test_guards_main_checkout	11
-unit-guards test_guards_rules	9
-unit-guards test_job_summary	7
-unit-guards test_pipeline_manifest_check_sh	7
-unit-guards test_private_hosts	4
-unit-guards test_private_reads	21
-unit-guards test_ship	8
-unit-guards test_ship_land	24
-unit-guards test_ship_report	29
-unit-guards test_ship_rescue	11
-unit-guards test_ship_rows	19
-unit-guards test_ship_tidy	17
-unit-guards test_snapshot_golden	4
+unit-guards test_guards_block_log	6
+unit-guards test_guards_main_checkout	5
+unit-guards test_housekeeping_submodule	4
+unit-guards test_job_summary	4
+unit-guards test_pipeline_manifest_check_sh	4
+unit-guards test_ship	6
+unit-guards test_ship_land	16
+unit-guards test_ship_report	8
+unit-guards test_ship_rescue	5
+unit-guards test_ship_rows	4
+unit-guards test_ship_tidy	14
+unit-guards test_snapshot_golden	6
+unit-guards test_status_portal	4
 unit-guards test_triage	4
-unit-guards test_unit_imports	11
-unit-guards test_worktree_sweep_hook	4
-unit-guards tiny	34
-unit-hart-ops	13
-unit-hartlib layout	20
-unit-hosts test_backups	5
-unit-hosts test_coordinator_shipping	7
-unit-hosts test_deploy_gates.EveryGateStopsBeforeAnythingShips	7
-unit-hosts test_deploy_gates.PiChangedSinceLastDeploy	5
+unit-guards test_unit_imports	4
+unit-guards tiny	47
+unit-hart-ops	12
+unit-hartlib layout	12
+unit-hosts test_backups	6
+unit-hosts test_coordinator_shipping	6
 unit-hosts test_deploy_gates.PiChangesAreSavedByTheGate	4
-unit-hosts test_deploy_gates_ship.EveryCheckRunsBeforeAnythingShips	5
-unit-hosts test_deploy_gates_ship.LiveCheckoutRuns	7
-unit-hosts test_deploy_gates_ship.OperatingFlagRefusal	8
-unit-hosts test_deploy_gates_ship.RealMacInstall	4
-unit-hosts test_deploy_gates_ship.WhatShipsWhere	8
-unit-hosts test_deploy_main_red	4
-unit-hosts test_deploy_preflight.PreflightTest	8
-unit-hosts test_deploy_preflight.SshReuseTest	9
-unit-hosts test_deploy_stage	18
-unit-hosts test_deploy_timing	6
-unit-hosts test_jython_list	10
+unit-hosts test_deploy_gates_ship.LiveCheckoutRuns	5
+unit-hosts test_deploy_gates_ship.WhatShipsWhere	4
+unit-hosts test_deploy_preflight.SshReuseTest	5
+unit-hosts test_deploy_stage	10
+unit-hosts test_jython_list	8
 unit-hosts test_mac_launch	5
-unit-hosts test_panelpro_wrappers	6
-unit-hosts test_panelpro_wrappers_cleanup	19
-unit-hosts test_patch_windows_mqtt	6
-unit-hosts test_pi_apply	10
+unit-hosts test_panelpro_wrappers	10
+unit-hosts test_panelpro_wrappers_cleanup	20
 unit-hosts test_pi_unpulled_changes	4
-unit-hosts test_pull_tables	4
-unit-hosts test_redeploy_commit	8
-unit-hosts test_roster_master	9
-unit-hosts test_win_run	28
-unit-hosts test_win_run_log	5
-unit-hosts tiny	18
+unit-hosts test_redeploy_commit	10
+unit-hosts test_roster_master	7
+unit-hosts tiny	16
 unit-jmri	25
-unit-mimic	4
-unit-mimic signal_twin	4
 unit-portal test_deploy_script	14
-unit-portal test_inline_scripts	5
-unit-portal test_play_through	8
-unit-portal test_prepare_pages_photo_skip	17
+unit-portal test_play_through	4
+unit-portal test_prepare_pages_photo_skip	10
 unit-portal test_prepare_pages_stages	6
-unit-portal test_site_probe	6
+unit-portal test_site_probe	7
 unit-portal test_tables_page	4
-unit-portal test_webp_pictures_kept	6
+unit-portal test_webp_companions	4
+unit-portal test_webp_pictures_kept	4
 unit-portal tiny	55
-unit-schematic test_build_tables	7
-unit-schematic test_cats_panel	4
+unit-schematic test_block_layer_staging	4
+unit-schematic test_build_panels	4
+unit-schematic test_build_tables	5
+unit-schematic test_layout_facts	5
 unit-schematic test_swap_by_row	4
-unit-schematic test_swap_head_by_row	4
-unit-schematic tiny	6
+unit-schematic tiny	7
