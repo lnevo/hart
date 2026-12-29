@@ -2,7 +2,6 @@
 words, and the desk's label clashes."""
 
 import copy
-import re
 import xml.etree.ElementTree as ET
 from collections.abc import Iterable, Mapping, MutableMapping, Sequence
 from pathlib import Path
@@ -10,6 +9,7 @@ from types import ModuleType
 from typing import NamedTuple
 
 from cats_panel_facts import CatsPanelError
+from cats_panel_look import Marks, Spot
 from hartlib.layout import paths
 
 HEADER = paths.CATS_DIR / "data/generated_desk_header.xml"  # frozen from the live desk
@@ -34,7 +34,8 @@ ORDER = (
 )
 PLATE_PX = {"FONT_SUBTITLE": (9, 15)}  # pixels per character, line height, for plate fonts the plugin does not size
 LABEL_GAP_PX = 6  # the clear space a plate keeps from every other label
-OS_SWITCH = re.compile(r"OS Switch (\d+)[a-d]?")  # a staging plant's OS block, its switch number in group 1
+HELIX_IMAGE = "jmri/resources/misc/cats_helix.png"  # the deploy points it at the host's user files
+SPOT_ROWS, ROW_COST, SPOT_REACH = 2, 5, 8  # how far from its spot a station's name may stand: rows, columns
 
 Cell = tuple[int, int]  # a desk cell: (column, row)
 Fit = tuple[int, int]  # the desk window in cells: (columns, rows)
@@ -123,40 +124,22 @@ PLATE_FONT, PLATE_LOC = "FONT_CP", "LOWCENT"  # a control point plate, as the ha
 
 def station_plates(
     grid: Grid,
-    root: ET.Element,
-    stations: Iterable[tuple[str, Sequence[str]]],
+    stations: Iterable[Spot],
     used: MutableMapping[Cell, ET.Element | None],
     boxes: list[Label],
 ) -> list[tuple[str, Cell]]:
-    """[(text, cell)] of the control point plates (`stations`: [(name, switch numbers)] of stations.csv's desk_plate
-    rows, read_stations), each the station's name in capitals in the free cell nearest the plant cells of its
-    switches (digicon_trace.desk_plants: the bound staging plants), ties to the cell above, then to the left. A cell
-    is free when no section uses it, nor any cell the plate's label spans, and the label is clear of every other label
-    (`boxes`) by 6 px and inside the window (`grid`'s fit rows, right_edge): the desk never grows. CatsPanelError naming the station when one has
-    no plant on the desk or no free cell. `used`: {cell: section} of the desk, `boxes`: [(cell, box)] of its labels,
-    both added to."""
-    import digicon_trace as trace  # cats/scripts, on build_cats_panel's path
-
-    cells = trace.track_cells(root.find("TRACKPLAN"))
-    from hartlib.layout import devices
-    from hartlib.layout import tables_build
-
-    plants = trace.desk_plants(
-        cells, bound=True, level_turnouts=tables_build.level_turnouts(r.cells() for r in devices.load())
-    )
+    """[(text, cell)] of the station names (`stations`: cats_panel_look.station_spots), each in capitals in the free
+    cell nearest its spot. A cell is free when no section uses it, nor any cell the name spans, and the name is clear
+    of every other label (`boxes`) by 6 px and inside the window (`grid`'s fit rows, right_edge): the desk never
+    grows. CatsPanelError naming a station with no free cell. `used`: {cell: section} of the desk, `boxes`: its
+    labels, both added to."""
     out = []
-    for name, switches in stations:
-        mine = [xy for os_name, xy in plants.items() if (m := OS_SWITCH.fullmatch(os_name)) and m.group(1) in switches]
-        if not mine:
-            raise CatsPanelError(
-                f"stations.csv: {name}'s plate: none of its switches ({', '.join(switches)}) has a plant on the desk"
-            )
-        centre = sum(x for x, _ in mine) / len(mine), sum(y for _, y in mine) / len(mine)
-        text = name.upper()
-        found = _free_cell(grid, text, centre, used, boxes)
+    for spot in stations:
+        text = spot.name.upper()
+        found = _free_cell(grid, text, spot, used, boxes)
         if found is None:
             raise CatsPanelError(
-                f"stations.csv: no free cell on the desk for {name}'s plate {text!r} (the desk keeps "
+                f"stations.csv: no free cell on the desk for {spot.name}'s plate {text!r} (the desk keeps "
                 f"its {grid.fit[0]} x {grid.fit[1]} cells)"
             )
         used[found.cell] = None
@@ -166,17 +149,20 @@ def station_plates(
 
 
 def _free_cell(
-    grid: Grid, text: str, centre: tuple[float, float], used: Mapping[Cell, ET.Element | None], boxes: Sequence[Label]
+    grid: Grid, text: str, spot: Spot, used: Mapping[Cell, ET.Element | None], boxes: Sequence[Label]
 ) -> Label | None:
-    """The plate label `text` in the free cell of the `grid` window nearest `centre` (ties to the cell above, then
-    to the left; free as station_plates says), or None when no cell is free."""
+    """The plate label `text` in the free cell of the `grid` window nearest `spot`: along its row first, a row further
+    out counting as ROW_COST columns, ties to the left; None when none is free within SPOT_REACH."""
     cats = grid.cats
-    cx, cy = centre
     cols, rows = grid.fit
     taken = set(used)
+    near = {
+        (x, spot.row + k * spot.away): abs(x - spot.centre) + ROW_COST * k
+        for x in range(cols)
+        for k in range(SPOT_ROWS)
+    }
     for cell in sorted(
-        ((x, y) for x in range(cols) for y in range(rows)),
-        key=lambda c: ((c[0] - cx) ** 2 + (c[1] - cy) ** 2, c[1], c[0]),
+        (c for c, far in near.items() if far <= SPOT_REACH and 0 <= c[1] <= rows), key=lambda c: (near[c], c[0])
     ):
         box = plate_box(cats, cell, PLATE_LOC, text, PLATE_FONT)
         spans = {(x, cell[1]) for x in range(box.left // cats.GRID_PX, (box.right - 1) // cats.GRID_PX + 1)}
@@ -193,12 +179,12 @@ def dress(
     root: ET.Element,
     frozen: Frozen,
     desk: str,
-    stations: Iterable[tuple[str, Sequence[str]]] | None = None,
+    marks: Marks = Marks(),
 ) -> str:
     """The generated document `root` with the frozen header and the plate (`frozen`): the template's fonts the plugin does
     not write (its own keep their values), the template's other elements in place of the plugin's copies, every
     element in the live desk's order, and the plate's labels on free cells of their row, clear of each other and of
-    the labels there, within the `grid` window's columns; then each control point plate of `stations` (station_plates).
+    the labels there, within the `grid` window's columns; then the helix coils and station names of `marks`.
     desk "ABS": every CTC block ABS and the plate's ABS words."""
     _merge_header(root, frozen.header)
     tp = root.find("TRACKPLAN")
@@ -213,7 +199,9 @@ def dress(
             boxes.append(Label(cell, _name_box(grid.cats, cell, n)))
     for sec in frozen.plate:
         _place_plate(grid, copy.deepcopy(sec), desk, where, boxes)
-    for text, cell in station_plates(grid, root, stations or [], where, boxes):
+    for cell in marks.coils:
+        _place_coil(grid, cell, where, boxes)
+    for text, cell in station_plates(grid, marks.stations, where, boxes):
         sec = ET.Element("SECTION", X=str(cell[0]), Y=str(cell[1]))
         ET.SubElement(sec, "SEC_NAME", LOC_NAME=PLATE_LOC, NAME=text, FONT_NAME=PLATE_FONT)
         where[cell] = sec
@@ -224,6 +212,17 @@ def dress(
                 b.set("DISCIPLINE", "ABS")
     ET.indent(root, "  ")
     return "<?xml version='1.0' encoding='UTF-8'?>\n" + ET.tostring(root, encoding="unicode") + "\n"
+
+
+def _place_coil(grid: Grid, cell: Cell, where: MutableMapping[Cell, ET.Element | None], boxes: list[Label]) -> None:
+    """Put the helix coil, a CATS IMAGE one cell big, in `cell`. CatsPanelError when the desk uses the cell."""
+    if cell in where:
+        raise CatsPanelError(f"helix coil: cell {cell} is a cell the desk uses")
+    sec = ET.Element("SECTION", X=str(cell[0]), Y=str(cell[1]))
+    ET.SubElement(sec, "IMAGE").text = HELIX_IMAGE
+    where[cell] = sec
+    g = grid.cats.GRID_PX
+    boxes.append(Label(cell, Box(cell[0] * g, cell[1] * g, (cell[0] + 1) * g, (cell[1] + 1) * g)))
 
 
 def _merge_header(root: ET.Element, header: Sequence[ET.Element]) -> None:

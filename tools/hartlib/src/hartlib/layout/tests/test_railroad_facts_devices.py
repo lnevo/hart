@@ -17,7 +17,7 @@ from railroad_facts_tmp import Tmp  # noqa: E402
 class Stations(Tmp):
     COLUMNS = rf.STATION_COLUMNS + rf.STATION_OPTIONAL
     ROWS = [
-        dict(level=1, station="Brick", switches="1;3", desk_code="BK", desk_plate="yes"),
+        dict(level=1, station="Brick", switches="1;3", desk_code="BK"),
         dict(level=1, station="West Yard", switches="3", tracks="block:3B-end; block:3C-end", desk_code="BK"),
         dict(level=1, station="Plane", switches="5, 7", tracks="none", desk_code="PL", notes="n"),
     ]
@@ -30,17 +30,17 @@ class Stations(Tmp):
     def test_stations_and_their_tracks_cells(self) -> None:
         brick, west, plane = rf.read_stations(self.path())
         self.assertEqual(
-            (brick.line, brick.level, brick.name, brick.switches, brick.desk_code, brick.desk_plate),
-            (2, 1, "Brick", ("1", "3"), "BK", True),
+            (brick.line, brick.level, brick.name, brick.switches, brick.desk_code),
+            (2, 1, "Brick", ("1", "3"), "BK"),
         )
         self.assertEqual(
             (brick.track_ids, west.track_ids, plane.track_ids), (None, ("block:3B-end", "block:3C-end"), ())
         )
-        self.assertEqual((plane.switches, plane.notes, west.desk_plate), (("5", "7"), "n", False))
+        self.assertEqual((plane.switches, plane.notes), (("5", "7"), "n"))
 
-    def test_no_desk_plate_column_puts_no_plate(self) -> None:
+    def test_the_notes_column_may_be_absent(self) -> None:
         p = self.path(columns=rf.STATION_COLUMNS)
-        self.assertEqual([s.desk_plate for s in rf.read_stations(p)], [False] * 3)
+        self.assertEqual([s.notes for s in rf.read_stations(p)], [""] * 3)
 
     def test_a_bad_row_stops(self) -> None:
         ok = dict(level=1, switches="9", desk_code="BN")
@@ -54,7 +54,6 @@ class Stations(Tmp):
             (ok | dict(station="X", desk_code=""), r"no desk code"),
             (ok | dict(station="X", desk_code="BN EH"), r"two desk codes in 'BN EH'"),
             (ok | dict(station="X", desk_code="Bn"), r"desk code 'Bn' is not capital letters"),
-            (ok | dict(station="X", desk_plate="no"), r"desk_plate is yes or empty, not 'no'"),
             (ok | dict(station="X", tracks="block:a;"), r"has an empty entry"),
             (ok | dict(station="X", tracks="Track W-1"), r"not 'Track W-1'"),
             (ok | dict(station="X", tracks="block:a;block:a"), r"tracks lists a block twice"),

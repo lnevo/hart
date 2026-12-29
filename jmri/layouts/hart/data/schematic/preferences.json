@@ -154,6 +154,8 @@
     "gap": 16
    }
   },
+  "desk_helix_to_labels": false,
+  "_desk_helix_to_labels": "The CATS desks only: no HELIX TO MAIN LEVEL labels on the lower level (owner, 2026-12-28 21:15: redundant). The tracks keep their names, Helix Outer and Helix Inner.",
   "_station_side": "The approved draft v9 (owner, 2026-12-28): West Yard's bar inside the loop, above its tracks; Engine House's close above the top line."
  },
  "main_upper": {
@@ -216,8 +218,8 @@
    "taskbar": 48
   },
   "_host_screen": "The layout hosts' screen (owner, 2026-11-21): the Pi and the Windows box both drive the same \"HDMI Matrix\" monitor at 1920 x 1080, 100% scale (measured on the Pi with xrandr and wlr-randr, its bottom wf-panel holding 32 px icons; on Windows the AMD Radeon output, 1920 x 1080 at 96 DPI; its 1920 x 960 adapter is the RDP session, not the monitor). Less a 48 px taskbar that leaves a 1920 x 1032 window, which both the Layout Editor panel (le_window) and the CATS desks (cats_window) open in: jmri/build/schematic/host_screen.py derives the two from this, and each tool keeps its own frame allowance inside it (Layout Editor 18 x 60 px, CATS its frame, title, menu and status lines). The panels fit the layout hosts, not the Mac; the earlier 1900 x 1200 (Mac) and 2040 x 1075 (Windows) sizes were wrong.",
-  "cats_band_gap": 1,
-  "_cats_band_gap": "One empty row between a band's lowest track and the next band's title, not two, so the three levels fit the Windows box's screen (owner, 2026-11-18).",
+  "cats_band_gap": 2,
+  "_cats_band_gap": "Two empty rows between a band's lowest track and the next band's title: the station names under a band stand in the first (2026-12-28). It was one from 2026-11-18, when the levels had more rows and two did not fit the Windows box's screen.",
   "cats_title_gap": 0,
   "_cats_title_gap": "Each band's track starts on the row under its title, with no empty row between (owner, 2026-11-18): with cats_band_gap the desk is 28 rows, not 33.",
   "cats_cells_per_unit": 1,
@@ -226,12 +228,119 @@
   "_cats_helix_blocks": "A helix track drawn on staging and on main is one desk block over both bands, as it is one JMRI block from its staging switch up the helix (owner, 2026-11-20; it was a block on each band from 2026-11-17).",
   "desk_min_cells": [
    [
+    "101",
+    "105",
+    9
+   ],
+   [
+    "101",
+    "103",
+    5
+   ],
+   [
+    "105",
+    "107",
+    5
+   ],
+   [
+    "107",
+    "109",
+    3
+   ],
+   [
+    "109",
+    "115",
+    11
+   ],
+   [
+    "109",
+    "111",
+    4
+   ],
+   [
+    "119",
+    "121",
+    6
+   ],
+   [
+    "121",
+    "123",
+    6
+   ],
+   [
+    "123",
+    "125",
+    3
+   ],
+   [
+    "125",
+    "127",
+    4
+   ],
+   [
+    "131",
+    "133",
+    3
+   ],
+   [
+    "133",
+    "135",
+    2
+   ],
+   [
     "135",
     "137",
-    2
+    3
+   ],
+   [
+    "141",
+    "145",
+    10
+   ],
+   [
+    "137",
+    "bumper",
+    3,
+    {
+     "leg": "B"
+    }
+   ],
+   [
+    "143",
+    "bumper",
+    3,
+    {
+     "leg": "B"
+    }
+   ],
+   [
+    "145",
+    "bumper",
+    3,
+    {
+     "leg": "B"
+    }
    ]
   ],
-  "_desk_min_cells": "min_cells entries for the CATS desks only: hart's own key (hartlib.layout.layer_files.with_desk_runs), added to min_cells when build_cats_panel.py solves the sheet and never seen by the sheet. 135 and 137 are the two sets of points of the three-way, one column apart on the sheet as approved draft v9 draws them (owner, 2026-12-28 19:23); the desk needs a cell of track between them to hold the two OS blocks the device map has.",
+  "desk_column_offset": {
+   "101": null,
+   "103": null,
+   "105": null,
+   "109": null,
+   "131": 2,
+   "135": null,
+   "145": null
+  },
+  "desk_row_offset": {
+   "141": {
+    "rows": 2,
+    "from": "133"
+   }
+  },
+  "desk_band_shift": {
+   "Coke": 26
+  },
+  "_desk_look": "The CATS desks only (owner, 2026-12-28 21:14): hart's own keys, never seen by the sheet (hartlib.layout.layer_files.HART_ONLY). desk_min_cells is added to min_cells, and desk_column_offset and desk_row_offset are laid over column_offset and row_offset (null takes the sheet's entry out), when build_cats_panel.py solves the sheet for the desks. Together they draw Main about as wide as the lower level, with a cell of track to spare between 107 and 109 and between 123 and 125 for a block of their own. 119 to 121 is stretched, not 115 to 121, which would lift 113 and 117 a row. 133 to 135 is two cells, so 133 to 141 is one straight diagonal: at one cell the desk widens the column and the diagonal takes a jog. 141 stands three rows above 133, so that diagonal has room for the block of the track between them. 135 to 137 is three cells for the block between those two sets of points of the three-way, one column apart on the sheet. desk_band_shift: the Coke Works stands this many cells right of the left margin, about two thirds of the way across; its title stays at the margin, as on the sheet.",
   "le_row": 40,
   "_le_row": "Staging's rows on the Layout Editor panels, in px (build_layout_le.py: staging's fit to le_window and the cut-over candidates' grid). Staging alone fills the window's width long before its height, so its rows may be as far apart as the live panel's yard tracks (about 47 px), leaving room between them for the live panel's icons and labels. It is the page's (this file sets the page) though it is staging's rows. Candidate C1 of the 1:1 sizing sweep (owner, 2026-11-21): le_row 40, le_stretch 1.3, switch numbers 12 px bold with the SW- prefix kept, block contents icons 11 px on every level, station and control point names 14 px, so the three-level panel zooms to fit the hosts' window larger than before (0.683). Before it: le_row 48, factor 1.437, SW- at 13 px, icons 12 (main, upper) and 13 (staging).",
   "le_mast_room": {

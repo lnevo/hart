@@ -5,5 +5,4 @@ station,"The station's name as the drawings and the CATS desks show it (ADR-005)
 switches,"The station's switch numbers, separated by a comma.",str,yes,,,
 tracks,"Blank: its tracks are counted from its switches; none: it counts no track; else the block ids of its tracks, separated by a semicolon (block:3B-end;block:3C-end), named by the name store.",str,,,,
 desk_code,"The code of its desk area (capital letters): the stations that share a code form one desk area.",str,yes,,,
-desk_plate,"yes puts a plate with its name on the CATS desks.",enum,,,,yes
 notes,Text for people.,str,,,,

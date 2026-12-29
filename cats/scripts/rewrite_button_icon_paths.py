@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Point Digicon BUTTON PRIMARY/ALTERNATE at JMRI user-files.
+"""Point Digicon BUTTON PRIMARY/ALTERNATE and IMAGE files at JMRI user-files.
 
-CATS opens those attributes with java.io.File (not FileUtil). A
+CATS opens them with java.io.File (not FileUtil). A
 preference: prefix will not resolve. Deploy therefore writes a real
 directory under the host user-files tree:
 
-  <user-files>/resources/buttons/<file>
+  <user-files>/resources/buttons/<file>, <user-files>/resources/misc/<file>
 
 Git Masters keep the Mac repo paths. Pi/Windows copies are rewritten
 here so CATS does not look in the hart clone.
@@ -21,22 +21,24 @@ import argparse
 import re
 from pathlib import Path
 
-_BTN_RE = re.compile(r'(PRIMARY|ALTERNATE)="[^"]*?[/\\](?:cats[/\\])?resources[/\\]buttons[/\\]([^"]+)"')
+_FILE_RE = re.compile(
+    r'((?:PRIMARY|ALTERNATE)="|<IMAGE>)[^"<]*?(?<![^/\\"<>])(?:cats[/\\])?resources[/\\](buttons|misc)[/\\]([^"<]+)'
+)
 
 
-def buttons_dir(user_files: str) -> str:
+def resources_dir(user_files: str) -> str:
     root = user_files.rstrip("/\\").replace("\\", "/")
-    return f"{root}/resources/buttons"
+    return f"{root}/resources"
 
 
 def rewrite(text: str, user_files: str) -> str:
-    dest = buttons_dir(user_files)
+    dest = resources_dir(user_files)
 
     def repl(m: re.Match[str]) -> str:
-        name = m.group(2).replace("\\", "/").rsplit("/", 1)[-1]
-        return f'{m.group(1)}="{dest}/{name}"'
+        name = m.group(3).replace("\\", "/").rsplit("/", 1)[-1]
+        return f"{m.group(1)}{dest}/{m.group(2)}/{name}"
 
-    return _BTN_RE.sub(repl, text)
+    return _FILE_RE.sub(repl, text)
 
 
 def main() -> None:
@@ -62,9 +64,9 @@ def main() -> None:
     new = rewrite(text, user_files)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(new, encoding="utf-8")
-    dest = buttons_dir(user_files)
+    dest = resources_dir(user_files)
     n = new.count(f"{dest}/")
-    print(f"rewrote button icon paths → {dest} ({n} refs) → {out}")
+    print(f"rewrote button and image paths → {dest} ({n} refs) → {out}")
 
 
 if __name__ == "__main__":
