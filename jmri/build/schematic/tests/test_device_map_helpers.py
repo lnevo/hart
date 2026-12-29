@@ -72,30 +72,30 @@ class TempFiles(unittest.TestCase):
 
 class Readers(TempFiles):
     def test_helix_pins_are_the_main_and_upper_helix_detectors_by_staging_block_id(self):
-        """naming-layers step 5: {staging helix block id: pin}, the main or upper helix track's switch label (131A of
-        det:block:131AA-helix) found in the helix map, so a renamed helix track keeps its detector."""
+        """naming-layers step 5: {staging helix block id: pin}, the main or upper helix track's switch label (101 of
+        det:block:101A-helix) found in the helix map, so a renamed helix track keeps its detector."""
         p = self.file(
             "wiring.csv",
-            WIRING_HEAD + "2,detector,det:block:131AA-helix,,,,,,node:helix-upper-b,2,,,planned,\n"
+            WIRING_HEAD + "2,detector,det:block:101A-helix,,,,,,node:helix-upper-b,2,,,planned,\n"
             "2,detector,det:track:107-109,,107,109,,,node:north-main-a,1,,,planned,\n"
             "2,detector,det:os:107,,,,,,node:north-main-a,2,,,planned,\n"
             "1,detector,det:block:7A-13C,,,,,,node:west-staging-b,1,,,wired,\n",
         )
         self.assertEqual(bdm.helix_pins(p), {"block:39B-helix": (31, 1)})
-        self.assertEqual(bdm.helix_pins(p, {"131A": "block:37B-helix"}), {"block:37B-helix": (31, 1)})
+        self.assertEqual(bdm.helix_pins(p, {"101": "block:37B-helix"}), {"block:37B-helix": (31, 1)})
         with self.assertRaisesRegex(
             bdm.MapError,
-            r"line 2: det:block:131AA-helix is on helix switch 131A, which the "
-            r"helix map \(131B\) does not have",
+            r"line 2: det:block:101A-helix is on helix switch 101, which the "
+            r"helix map \(125\) does not have",
         ):
-            bdm.helix_pins(p, {"131B": "block:37B-helix"})
+            bdm.helix_pins(p, {"125": "block:37B-helix"})
 
     def test_helix_pins_of_the_committed_file(self):
         self.assertEqual(bdm.helix_pins(), {"block:39B-helix": (31, 1), "block:37B-helix": (31, 0)})
 
     def test_a_bad_wiring_file_is_a_map_error(self):
         p = self.file(
-            "wiring.csv", WIRING_HEAD + "2,detector,det:block:131AA-helix,,,,,,node:helix-upper-b,9,,,planned,\n"
+            "wiring.csv", WIRING_HEAD + "2,detector,det:block:101A-helix,,,,,,node:helix-upper-b,9,,,planned,\n"
         )
         with self.assertRaisesRegex(bdm.MapError, "index is 1 to 8"):
             bdm.helix_pins(p)
@@ -488,7 +488,7 @@ class TheSplit(TempFiles):
     def test_a_patched_reader_path_reaches_the_builders_readers(self):
         """The readers' default paths are device_map_inputs' (its docstring): patched there, the builder reads it."""
         p = self.file(
-            "wiring.csv", WIRING_HEAD + "2,detector,det:block:131AA-helix,,,,,,node:helix-upper-b,3,,,planned,\n"
+            "wiring.csv", WIRING_HEAD + "2,detector,det:block:101A-helix,,,,,,node:helix-upper-b,3,,,planned,\n"
         )
         with unittest.mock.patch.object(inputs, "WIRING", p):
             self.assertEqual(bdm.helix_pins(), {"block:39B-helix": (31, 2)})
@@ -613,10 +613,10 @@ class TheRun(TempFiles):
 
     def test_the_control_points_are_the_stations_once_a_main_level_has_one(self):
         cps = {"CP 9": {"switches": ["9"]}}
-        self.assertIn('"CP 9"', bdm.generated_text(cps))
-        station = unittest.mock.Mock(level=2)
+        station = unittest.mock.Mock(level=1)
         with unittest.mock.patch.object(bdm.railroad, "read_stations", return_value=[station]):
-            self.assertEqual(bdm.generated_text(cps), bdm.GENERATED.read_text(encoding="utf-8"))
+            self.assertIn('"CP 9"', bdm.generated_text(cps))
+        self.assertEqual(bdm.generated_text(cps), bdm.GENERATED.read_text(encoding="utf-8"))
 
     def test_held_wiring_reads_the_given_pins_and_frozen_wires(self):
         held = bdm._held([], bdm.Supplied(pins={}, frozen=[]), [], set(), {})

@@ -253,7 +253,10 @@ class FindBand(unittest.TestCase):
 
     def test_the_committed_bands_are_found_by_level(self):
         bands, _page = le_common.schematic()
-        self.assertEqual([le_common.find_band(bands, lv) for lv in (1, 2, 3)], [0, 1, 2])
+        self.assertEqual(le_common.find_band(bands, 1), 0)
+        self.assertEqual([le_common.find_band(bands, 2, height) for height in (15, 99)], [1, 2])
+        with self.assertRaisesRegex(BuildError, "2 bands are at level 2 .*: give the height"):
+            le_common.find_band(bands, 2)
         self.assertEqual(le_common.base_band(bands), 0)
 
 
@@ -474,7 +477,7 @@ class ReviewFixes(unittest.TestCase):
         bands, page = le_common.schematic()
         drawn = le_common.plugin()[1].drawn_bands(bands, page)
         self.assertEqual([t for t, _b, _o in drawn], [t for t, _b, _o in bands])
-        self.assertEqual(le_common.band_levels(drawn), [1, 2, 3])
+        self.assertEqual(le_common.band_levels(drawn), [1, 2, 2])
 
 
 STATIONS = {
@@ -555,6 +558,16 @@ class LeNestedStationLabels(unittest.TestCase):
             self.assertRaisesRegex(BuildError, "le_stations_by_hand names Nowhere, no station drawn"),
         ):
             le_common.le_stations_by_hand(self.bands())
+
+    def test_a_panel_side_wins_over_the_sheets(self):
+        bands, _page = le_common.schematic()
+        self.assertEqual(bands[0][2]["station_side"]["Engine House"]["side"], "top")
+        self.assertEqual(le_common.le_station_side(bands)[0][2]["station_side"]["Engine House"], "bottom")
+        with (
+            Folder(overrides(), self.prefs({"le_station_side": {"Nowhere": "bottom"}})),
+            self.assertRaisesRegex(BuildError, "le_station_side names Nowhere, no station named there"),
+        ):
+            le_common.le_station_side(self.bands())
 
 
 if __name__ == "__main__":

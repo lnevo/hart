@@ -402,7 +402,7 @@ class CommittedPlan(RepoReadOnly, unittest.TestCase):
     def test_running_track_on_main_and_upper_is_the_old_hand_list(self):
         self.assertEqual(
             mr.running_tracks(self.bands, self.found, self.cp_of),
-            {"Track 119-121", "Track 121-123", "Track 211-217 1", "Track 217-219"},
+            set(),
         )
 
     def test_running_track_on_staging_is_scale(self):
@@ -411,11 +411,11 @@ class CommittedPlan(RepoReadOnly, unittest.TestCase):
         self.assertEqual(mr.running_tracks(self.bands, self.staging, self.staging_cp), {"Track 5-7 2"})
 
     def test_exit_dwarfs_are_the_old_hand_list(self):
-        self.assertEqual(mr.signalled_spurs(self.found, self.cp_of), {"Track 241 Spur"})
+        self.assertEqual(mr.signalled_spurs(self.found, self.cp_of), set())
         self.assertEqual(mr.signalled_spurs(self.staging, self.staging_cp), set())
 
     def test_the_owners_block_splits(self):
-        self.assertEqual(block_override_rows.read_block_splits(self.splits, self.found, self.levels), {"Track 227-241"})
+        self.assertEqual(block_override_rows.read_block_splits(self.splits, self.found, self.levels), set())
         # staging's: the Princess balloon, K-2 and K-1 (a level 1 row since step 5 part 1)
         self.assertEqual(
             block_override_rows.read_block_splits(self.splits, self.staging, {"Staging level": 1}), {"Track 37-39"}

@@ -253,8 +253,8 @@ class RepoHeads(unittest.TestCase):
     def test_red_only_and_red_yellow_counts(self):
         self.assertEqual(self.heads(["red"], 1), [])
         self.assertEqual(self.heads(["red", "yellow"], 1), [])
-        self.assertEqual(len(self.heads(["red"])), 10)
-        self.assertEqual(len(self.heads(["red", "yellow"])), 5)
+        self.assertEqual(len(self.heads(["red"])), 1)
+        self.assertEqual(len(self.heads(["red", "yellow"])), 3)
 
     def test_34l_b_stays_red_toward_8la_and_yellow_to_the_bumpers(self):
         # Ruling 13: Switch 13 checked, Stop when Normal (toward 8LA); Switch 23 clear Reverse, so the EH bumper

@@ -308,6 +308,17 @@ def le_stations_by_hand(bands: Sequence[Band], data: Path | None = None) -> list
     ]
 
 
+def le_station_side(bands: Sequence[Band], data: Path | None = None) -> list[Band]:
+    prefs = layer_files.read_file("preferences", Path(pd.DATA if data is None else data))
+    sides = {n: s for k, v in prefs.items() if not k.startswith("_") for n, s in v.get("le_station_side", {}).items()}
+    if lost := sides.keys() - {n for _t, _b, opts in bands for n in opts.get("stations") or {}}:
+        raise BuildError(f"preferences.json: le_station_side names {', '.join(sorted(lost))}, no station named there")
+    return [
+        (t, b, dict(o, station_side={**(o.get("station_side") or {}), **sides}) if o.get("stations") else o)
+        for t, b, o in bands
+    ]
+
+
 ALIGN_SIDES = ("left", "centre", "right")
 
 

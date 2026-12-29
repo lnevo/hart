@@ -189,16 +189,15 @@ class TrackPlanFigures(unittest.TestCase):
     FIG = '<div class="plan"><svg viewBox="0 0 200 100" role="img" aria-label="L">{}</svg></div>'
 
     def test_each_level_is_captioned_and_the_scale_bar_dropped(self) -> None:
-        text = "".join(self.FIG.format(f'<path d="M{i}"/><line class="scale" x1="0"/>') for i in range(3))
+        text = "".join(self.FIG.format(f'<path d="M{i}"/><line class="scale" x1="0"/>') for i in range(2))
         out = composites._plan_figures(text)
-        self.assertEqual(out.count('style="width:880px"'), 3)
+        self.assertEqual(out.count('style="width:880px"'), 2)
         self.assertNotIn("scale", out)
         self.assertLess(out.index("Staging"), out.index("Main level"))
-        self.assertLess(out.index("Main level"), out.index("Upper level"))
 
     def test_a_missing_level_is_a_card_error(self) -> None:
-        with self.assertRaisesRegex(CardError, "has 2 plan drawings"):
-            composites._plan_figures(self.FIG.format("") * 2)
+        with self.assertRaisesRegex(CardError, "has 1 plan drawings"):
+            composites._plan_figures(self.FIG.format(""))
 
 
 class SlideSwap(unittest.TestCase):

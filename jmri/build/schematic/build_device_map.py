@@ -27,9 +27,9 @@ Inputs (jmri/layouts/hart/data/schematic/):
 
 Outputs:
 - plan_generated.json's main_upper section (hartlib.layout.layer_files), keys `control_points` and `stations`: the detail
-  sheets (the "Main level" and "Upper level" sheets of preferences.json's main_upper section) draw each control
+  sheets (the "main-level" and "coke-works" sheets of sheets.csv) draw each control
   point's interlocking limits and name, and the overall sheet a bar per control point (no car count). A control
-  point may list only switches on one band, so a crossover whose halves sit on two bands (127, 131) lists the half
+  point may list only switches on one band, so a crossover whose halves sit on two bands lists the half
   on the control point's level. The bars make the page taller; at the smaller scale the plugin's label check counts 7 milepost labels against their
   markers (labels are placed before the page is scaled).
 - The device master (hartlib.layout.devices): the rows of levels 2 and 3 are this script's (written_by build_device_map.py), and
@@ -41,7 +41,7 @@ Outputs:
   drawing order. Placeholder user names change when the owner names the levels.
 
 Blocks: one block process for every level (block_layer.py): OS
-blocks, track blocks, halves (block_overrides.csv kind split, every level: 227-241 and staging's K-1 and K-2), helix blocks named
+blocks, track blocks, halves (block_overrides.csv kind split, every level: staging's K-1 and K-2), helix blocks named
 through plan_overrides.json, and parts (the device master's part_of: a piece of track inside another block, by the rule or
 block_overrides.csv). Staging's rows: device_map_as_built.py.
 
@@ -76,7 +76,7 @@ Naming rules (ADR-005 grammar, LCOS conventions):
   protects its own leg's corner block ("home signal from Track X into OS Switch <n><corner>").
 - Track "Track <a>-<b>" from its end switches, "Track <n> Spur" to a bumper, "Track <n> Loop" back to the same
   switch; parallel tracks between the same ends take " 1", " 2" in plan order (plan_tracks.plan_order: by their ends' plan legs). A track up the helix is its helix
-  block (plan_overrides.json: Track Helix Outer from 131A, Track Helix Inner from 131B), one JMRI block with the staging
+  block (plan_overrides.json: Track Helix Outer from 101, Track Helix Inner from 125), one JMRI block with the staging
   track below it: the staging device map names its staging piece, and the Layout Editor build
   binds this map's occupancy row to the one staging block. Its level_switch must be the switch the drawing gives, and
   its `stop` stays empty: the Dispatcher stations are parked with the stations topic

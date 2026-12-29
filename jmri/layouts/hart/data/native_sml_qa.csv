@@ -26,8 +26,8 @@ qa00_rest,24,before,det:os:31,INACTIVE,,,
 qa00_rest,25,before,det:os:23:A-1A,INACTIVE,,,
 qa00_rest,26,before,det:os:23:A-31B,INACTIVE,,,
 qa00_rest,27,before,det:os:33,INACTIVE,,,
-qa00_rest,28,expect,,,mast:block:37C-39C#2:east,nonstop,
-qa00_rest,29,expect,,,mast:block:37C-39C#1:west,nonstop,
+qa00_rest,28,expect,,,mast:block:37C-39C#2:west,nonstop,
+qa00_rest,29,expect,,,mast:block:37C-39C#1:east,nonstop,
 qa00_rest,30,expect,,,mast:39:B:west,nonstop,dest Mast 24L: Switches 39 and 23 closed
 qa00_rest,31,expect,,,mast:37:B:west,nonstop,dest Mast 34L: Switches 35 and 37 closed
 qa00_rest,32,expect,,,mast:39:C:west,stop,needs Switch 39 thrown
@@ -38,8 +38,8 @@ qa01_115_thrown,1,about,,,,,115 THROWN: main runs via K-1 balloon; McKees Rocks 
 qa01_115_thrown,2,before,switch:39,THROWN,,,
 qa01_115_thrown,3,expect,,,mast:39:B:west,stop,
 qa01_115_thrown,4,expect,,,mast:39:C:west,Diverging Clear,"diverging route (Switch 39 thrown), dest Mast 24L not Stop: bottom head green"
-qa01_115_thrown,5,expect,,,mast:block:37C-39C#1:west,nonstop,dest Mast 40LA after discovery
-qa01_115_thrown,6,expect,,,mast:35:A-39A:B:east,nonstop,dest Mast 67 via Switch 35 closed and Switch 39 thrown
+qa01_115_thrown,5,expect,,,mast:block:37C-39C#1:east,nonstop,dest Mast 40LA after discovery
+qa01_115_thrown,6,expect,,,mast:35:A-39A:B:east,nonstop,dest Mast 82 via Switch 35 closed and Switch 39 thrown
 qa02_115T_wme_occ,1,about,,,,,115 THROWN + West Ext occupied: Rocks-main path fouled.
 qa02_115T_wme_occ,2,before,det:block:23B-35B,ACTIVE,,,
 qa02_115T_wme_occ,3,expect,,,mast:39:C:west,stop,
@@ -48,10 +48,10 @@ qa02_115T_wme_occ,5,after,switch:39,CLOSED,,,
 qa03_114_thrown,1,about,,,,,114 THROWN: main runs via K-2 balloon; McKeesport cut off.
 qa03_114_thrown,2,before,switch:37,THROWN,,,
 qa03_114_thrown,3,expect,,,mast:37:C:west,nonstop,
-qa03_114_thrown,4,expect,,,mast:35:A-33A:A:east,nonstop,dest Mast 68 via Switch 35 closed and Switch 37 thrown
+qa03_114_thrown,4,expect,,,mast:35:A-33A:A:east,nonstop,dest Mast 81 via Switch 35 closed and Switch 37 thrown
 qa04_114T_mckeesport_occ,1,about,,,,,114 THROWN + K-2 balloon occupied (A48 boundary test).
 qa04_114T_mckeesport_occ,2,before,det:block:37C-39C#1,ACTIVE,,,
-qa04_114T_mckeesport_occ,3,expect,,,mast:block:37C-39C#2:east,stop,
+qa04_114T_mckeesport_occ,3,expect,,,mast:block:37C-39C#2:west,stop,
 qa04_114T_mckeesport_occ,4,expect,,,mast:35:A-33A:A:east,stop,
 qa04_114T_mckeesport_occ,5,after,det:block:37C-39C#1,INACTIVE,,,
 qa04_114T_mckeesport_occ,6,after,switch:37,CLOSED,,,

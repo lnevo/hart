@@ -411,11 +411,18 @@ PLAN_OVERRIDES = obj(
 # ---------------------------------------------------------------- preferences.json
 
 
-MIN_CELLS = arr(prefix=(text(nonempty=True), text(nonempty=True), whole(1)), items=text(pattern=r"block:.+"), min=3)
+def _track_or_leg(v: object) -> str | None:
+    if (isinstance(v, str) and v.startswith("block:") and len(v) > 6) or v in [{"leg": leg} for leg in "ABCD"]:
+        return None
+    return f'must be a block ID (block:...) or a switch leg as {{"leg": "C"}}, not {v!r}'
+
+
+MIN_CELLS = arr(prefix=(text(nonempty=True), text(nonempty=True), whole(1)), items=with_rule(ANY, _track_or_leg), min=3)
 PREF_SECTION_KEYS: dict[str, Schema] = {
     "_layer": whole(),
     "title": arr(text()),
-    "min_cells": arr(MIN_CELLS),  # [from, to, cells, track ID ...] (track_names._map_pref_tracks)
+    "min_cells": arr(MIN_CELLS),  # [from, to or bumper, cells, track ID or leg ...] (track_names)
+    "desk_min_cells": arr(MIN_CELLS),
     "turnbacks": arr(text(pattern=r"block:.+")),
     "track_labels": obj(other=text(), key=text(pattern=r"block:.+")),
     "le_labels": obj(other=ANY),
@@ -426,7 +433,7 @@ HOST_SCREEN = with_rule(
     _taskbar_below_height,
 )
 # build_staging_sets.py writes these sections' detail_sheets to preferences_generated.json: a hand one would win
-GENERATED_DETAIL_SHEETS = ("staging",)
+GENERATED_DETAIL_SHEETS = ("staging", "main_upper")
 
 
 def _detail_sheets(section: str) -> Schema:

@@ -235,7 +235,7 @@ def helix_pins(path: Path | None = None, helix_map: Mapping[str, str] | None = N
     """{staging helix block id: (node, input index from 0)} of wiring.csv's main and upper detector rows on a helix
     track (det:block:<switch label><leg>-helix): a helix block's staging row names the detector its main or upper row
     has. The main or upper switch label finds the staging block in `helix_map` (plan_overrides.json main_upper's
-    `helix`: {"131A": "block:39B-helix"}; default the one beside `path`'s data folder, else the committed one), by
+    `helix`: {"101": "block:39B-helix"}; default the one beside `path`'s data folder, else the committed one), by
     ID, so a renamed helix track keeps its
     detector. Stops on a helix row whose switch the map does not have."""
     if helix_map is None:

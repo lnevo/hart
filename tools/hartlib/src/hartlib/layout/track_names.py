@@ -597,10 +597,13 @@ class _PrefTracks(NamedTuple):
             return values
         return [self.fn(v, form, f"{where}[{i}]") for i, v in enumerate(values)]
 
-    def min_cells(self, cells: Any) -> None:
+    def min_cells(self, cells: Any, where: str) -> None:
         for i, entry in enumerate(cells if isinstance(cells, list) else ()):
             if isinstance(entry, list) and len(entry) > 3:
-                entry[3:] = [self.fn(v, BARE, f"min_cells[{i}][{3 + j}]") for j, v in enumerate(entry[3:])]
+                entry[3:] = [  # {"leg": "C"} picks a track to a bumper by its switch's leg: no track name
+                    v if isinstance(v, dict) else self.fn(v, BARE, f"{where}[{i}][{3 + j}]")
+                    for j, v in enumerate(entry[3:])
+                ]
 
     def track_labels(self, out: dict[str, Any]) -> None:
         labels = out.get("track_labels")
@@ -639,13 +642,14 @@ class _PrefTracks(NamedTuple):
 
 def _map_pref_tracks(section: Mapping[str, Any], fn: TrackFn, shapes: list[str] | None = None) -> dict[str, Any]:
     """A copy of the preferences section `section` with each track it names put through fn(value, form, where):
-    min_cells' track names (an entry's items after [from, to, cells]), turnbacks, track_labels' keys, and the
-    label_track_keys() of le_labels and of each band of le_band_labels. A track key of the wrong shape (a list where a
+    min_cells' track names (an entry's items after [from, to, cells], but a {"leg": ...}), turnbacks, track_labels' keys,
+    and the label_track_keys() of le_labels and of each band of le_band_labels. A track key of the wrong shape (a list where a
     list of lists goes, a string where a list goes) is left as it is and named in `shapes` when given. TrackNameError
     on two track_labels keys that come out as one."""
     out: dict[str, Any] = json.loads(json.dumps(section))
     tracks = _PrefTracks(fn, [] if shapes is None else shapes)
-    tracks.min_cells(out.get("min_cells"))
+    for key in ("min_cells", "desk_min_cells"):
+        tracks.min_cells(out.get(key), key)
     if "turnbacks" in out:
         out["turnbacks"] = tracks.each(out["turnbacks"], BARE, "turnbacks")
     tracks.track_labels(out)

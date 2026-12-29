@@ -98,7 +98,7 @@ class Refs(unittest.TestCase):
         g = sheet.prepare(graph, opts, set())
         refs = list(opts["level_leg"]) + list(opts["levels"]["assign"]) + list(opts["helix"])
         refs += [r for e in opts["edits"] if e["op"] == "flip" for r in e["switches"]]
-        refs += [r for h in opts["min_cells"] + opts["shorten"] for r in h[:2]]
+        refs += [r for h in opts["min_cells"] + opts["shorten"] for r in h[:2] if r != "bumper"]
         self.assertTrue(refs)
         for ref in refs:
             self.assertEqual(g["nodes"][edits.by_label(g, ref)]["label"], ref)
@@ -106,7 +106,7 @@ class Refs(unittest.TestCase):
     def test_hands_are_written_for_the_three_way_halves(self):
         with open(pd.DATA.parent / "switches.csv", newline="") as fh:
             labels = {r["half"] for r in csv.DictReader(fh) if r["hand"] and r["level"] != "1"}
-        self.assertLessEqual({"101A", "103A"}, labels)
+        self.assertLessEqual({"135", "137"}, labels)
 
     def test_both_names_resolve_in_the_plugin(self):
         import build_layout_le as bl
@@ -119,7 +119,8 @@ class Refs(unittest.TestCase):
 
         graph = json.loads((pd.GRAPHS / "main.json").read_text())
         g = sheet.prepare(graph, dict(sheet.options("main_upper", pd.DATA)), set())
-        self.assertEqual(g["nodes"][edits.by_label(g, "TO_3W33789-1")]["label"], "101A")
+        three_way = next(n for n in graph["nodes"] if n.startswith("TO_3W") and n.endswith("-1"))
+        self.assertEqual(g["nodes"][edits.by_label(g, three_way)]["label"], "135")
         try:
             sg = sheet.prepare(
                 json.loads((pd.GRAPHS / "staging.json").read_text()), dict(sheet.options("staging", pd.DATA)), set()

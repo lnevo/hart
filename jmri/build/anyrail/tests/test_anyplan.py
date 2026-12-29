@@ -19,7 +19,7 @@ hartlib.root.use("jmri/build/schematic")
 import le_common  # noqa: E402  the pinned schematic-maps plugin
 import plan_source  # noqa: E402
 
-PLAN, PLAN_C = plan_source.PLAN, plan_source.MAIN_PLAN
+PLAN = plan_source.PLAN
 INPUTS = REPO / "jmri/layouts/hart/data/schematic/inputs"
 
 
@@ -28,25 +28,22 @@ def reader():
     return le_common.plugin_module("anyplan")
 
 
-@unittest.skipUnless(PLAN.exists() and PLAN_C.exists(), "the owner's plans 5.6I and 5.3c are not on this machine")
+@unittest.skipUnless(PLAN.exists(), "the owner's plan 5.6I is not on this machine")
 class PlanParts(unittest.TestCase):
-    """inputs/parts.json is the plugin's parts list of 5.6I (`schematic anyplan PLAN --parts`), unchanged, and
-    inputs/main_parts.json that of 5.3c."""
+    """inputs/parts.json is the plugin's parts list of 5.6I (`schematic anyplan PLAN --parts`), unchanged."""
 
     def test_the_committed_parts_list_is_the_plans(self):
         A = reader()
         self.assertEqual(json.loads((INPUTS / "parts.json").read_text()), A.parts_list(A.read(PLAN)))
-        self.assertEqual(json.loads((INPUTS / "main_parts.json").read_text()), A.parts_list(A.read(PLAN_C)))
 
 
-@unittest.skipUnless(PLAN.exists() and PLAN_C.exists(), "the owner's plans 5.6I and 5.3c are not on this machine")
+@unittest.skipUnless(PLAN.exists(), "the owner's plan 5.6I is not on this machine")
 class PlanGraphs(unittest.TestCase):
-    """Read from the .any file, each plan has the same switch-to-switch runs on its side of the -5 cm cut as the graph
-    in inputs/ made from it: 5.6I below it (staging.json), 5.3c above it (main.json, from AnyRail's JMRI export, which
-    draws the three-way as two turnouts the parts cannot name). Each run through the helix is a stub up to the cut."""
+    """Read from the .any file, the plan has the same switch-to-switch runs on each side of the -5 cm cut as the graph in
+    inputs/ made from it: staging.json below, main.json above. Each run through the helix is a stub up to the cut."""
 
     def test_same_runs_as_the_plan(self):
-        for name, plan, side in (("staging.json", PLAN, "low"), ("main.json", PLAN_C, "high")):
+        for name, plan, side in (("staging.json", PLAN, "low"), ("main.json", PLAN, "high")):
             with self.subTest(graph=name):
                 self.same_runs(json.loads((INPUTS / name).read_text()), plan, side)
 
@@ -63,7 +60,8 @@ class PlanGraphs(unittest.TestCase):
             d = g["nodes"][n]
             if d["kind"] == "end":
                 return "CUT" if "cut" in d else "END"
-            return d["label"] if d["label"].startswith("T") else threeway
+            # the graph draws the three-way as two turnouts, T285 and T285b
+            return d["label"].removesuffix("b") if d["label"].startswith("T") else threeway
 
         want, stubs = collections.Counter(), collections.Counter()
         for e in g["edges"]:
@@ -83,15 +81,15 @@ class PlanGraphs(unittest.TestCase):
         self.assertEqual(stubs, collections.Counter(f"T{c[side][0]}" for c in level_cuts))
 
 
-@unittest.skipUnless(PLAN_C.exists(), "the owner's plan 5.3c is not on this machine")
-class Plan53c(unittest.TestCase):
-    """What the owner fixed in 5.3c (2026-11-19) stays fixed: one connected railroad through the helix, every switch
-    level, no track end that nearly meets another, and no flat track left between the main and upper levels."""
+@unittest.skipUnless(PLAN.exists(), "the owner's plan 5.6I is not on this machine")
+class Plan56I(unittest.TestCase):
+    """What the owner fixed in 5.3c (2026-11-19) holds in 5.6I: one connected railroad through the helix, every switch
+    level, no track end that nearly meets another, and no flat track left between the low line and the high line."""
 
     @classmethod
     def setUpClass(cls):
         cls.A = A = reader()
-        cls.parts = A.read(PLAN_C)
+        cls.parts = A.read(PLAN)
         cls.links, cls.free = A.joins(cls.parts)
 
     def test_one_connected_piece(self):

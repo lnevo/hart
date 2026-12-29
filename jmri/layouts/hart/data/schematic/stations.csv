@@ -7,3 +7,10 @@ st:engine-house,1,Engine House,"9,11,13",,EH,,"The engine terminal lead and EH-1
 st:south-yard,1,South Yard,"15,17,19,21",,SY,,South Yard ladder
 st:east-end,1,East End,"25,27,29,31,23,33",,EE,yes,Includes 23 crossover legs
 st:princess,1,Princess,"35,37,39",,PR,yes,East plant toward McKees Rocks / McKeesport
+st:kosmos-cement,2,Kosmos Cement,"101,103,105",,KC,,"Switches 101 and 105 are its siding ends on the main (owner, 2026-12-28)"
+st:calgon-carbon,2,Calgon Carbon,107,,CC,,"The spur off Switch 107, 7 cars (owner, 2026-12-28)"
+st:aristech-chemical,2,Aristech Chemical,"113,115,117,119,121",,AC,,"115, 119 and 121 by the owner, 2026-12-28"
+st:stucki-ferrell,2,A. Stucki Co. + Ferrell Gas,"123,125,127",,SF,,"Stucki is the spur off 123 and Ferrell Gas the spur off 127 (owner, 2026-12-28)"
+st:coke-works,2,Shenango Coke Works,"129,131,133,139,141,145",,CW,,"Starts after 127 (owner, 2026-12-28)"
+st:north-yard,2,North Yard,"135,137,143",,NY,,
+st:mckees-rocks,2,McKees Rocks,"109,111",,MR,,"Off-island staging: Switch 109 on the island main, Switch 111 and the two tracks beyond it, 46 and 24 cars (owner, 2026-12-28)"

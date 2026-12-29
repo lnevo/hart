@@ -224,22 +224,15 @@ class PlanGenerated(unittest.TestCase):
             data = Path(tmp) / "schematic"
             data.mkdir()
             T.repo_inputs(data)  # the name store's plan graphs and owner rows: the repo's, by opt-in
-            hand, gen = split_one_file(json.loads(self.ONE_FILE.read_text(encoding="utf-8")))
-            (data / "plan_overrides.json").write_text(L.dumps(hand), encoding="utf-8")
-            (data / "plan_generated.json").write_text(L.dumps(gen), encoding="utf-8")
+            # today's own files: the track names are the name store's (hartlib.layout.track_names)
+            for kind in ("plan_overrides", "plan_generated"):
+                (data / f"{kind}.json").write_text(L.dumps(L.read_file(kind)), encoding="utf-8")
             (data / "preferences.json").write_text("{}", encoding="utf-8")
-            # the form of today's hand file: the track names are the name store's (hartlib.layout.track_names)
-            hand["staging"]["left_end"] = "block:3B-end"
-            hand["main_upper"]["helix"] = {"131A": "block:39B-helix", "131B": "block:37B-helix"}
-            hand["staging"]["edits"] = [e for e in hand["staging"]["edits"] if e["op"] != "name"]
-            for e in hand["staging"]["edits"]:
-                if e["op"] == "end":
-                    e["ends"] = [[r, p, k, t] for r, p, _n, k, t in e["ends"]]
-            (data / "plan_overrides.json").write_text(L.dumps(hand), encoding="utf-8")
             with unittest.mock.patch.dict("os.environ", {"HART_CACHE_DIR": cache}):
                 folder = L.view(data)
                 self.assertEqual(
-                    json.loads((folder / "plan_overrides.json").read_text(encoding="utf-8")), L.merged(data)
+                    json.loads((folder / "plan_overrides.json").read_text(encoding="utf-8")),
+                    L.plugin_view("plan_overrides", L.merged(data)),
                 )
                 self.assertTrue((folder / "preferences.json").is_symlink())
                 self.assertFalse((folder / "plan_generated.json").exists())
@@ -340,6 +333,19 @@ class PreferencesGenerated(unittest.TestCase):
             self.assertNotEqual(folder, Path(data).resolve())
             got = json.loads((folder / "plan_overrides.json").read_text(encoding="utf-8"))
             self.assertEqual(got, {"_sections": True, "staging": {"a": 1}})
+
+    def test_the_desk_runs_are_in_the_desks_folder_only(self) -> None:
+        path = self.data / "preferences.json"
+        whole = json.loads(path.read_text(encoding="utf-8"))
+        whole["staging"].update(min_cells=[["1", "3", 4]], desk_min_cells=[["5", "7", 2]])
+        path.write_text(json.dumps(whole), encoding="utf-8")
+        with tempfile.TemporaryDirectory() as cache, unittest.mock.patch.dict("os.environ", {"HART_CACHE_DIR": cache}):
+            folders = L.view(self.data), L.view(self.data, desk=True)
+            self.assertNotEqual(*folders)
+            sheet, desk = (json.loads((f / "preferences.json").read_text())["staging"] for f in folders)
+        self.assertEqual(sheet["min_cells"], [["1", "3", 4]])
+        self.assertEqual(desk["min_cells"], [["1", "3", 4], ["5", "7", 2]])
+        self.assertFalse({"desk_min_cells"} & (sheet.keys() | desk.keys()))
 
     def test_an_older_view_with_a_linked_preferences_file_gets_the_merged_one(self) -> None:
         with tempfile.TemporaryDirectory() as cache, unittest.mock.patch.dict("os.environ", {"HART_CACHE_DIR": cache}):

@@ -42,7 +42,7 @@ def built():
         raise AssertionError(f"schematic plugin: {e}") from e
     cats, sheet = B.plugin_modules(plugin)
     F = B.load_facts()
-    s = B.pd.solved_sheet(sheet)
+    s = B.pd.solved_sheet(sheet, desk=True)
     bands = B.name_loop_halves(s.bands, F.device)
     o = B.desk_options(cats, s.opts, bands)
     bi = B.bound_index(bands)
@@ -223,35 +223,25 @@ class Blocks(unittest.TestCase):
 
 
 class Masts(unittest.TestCase):
-    def test_intermediates_stand_on_their_own_loop_half(self):
-        """The APB intermediates (rows with no switch) stand at a turnback, on an edge of their loop half's own."""
+    def test_the_block_split_masts_stand_across_it(self):
+        """The Princess intermediates (Mast 81 and 82, no switch) stand on the desk at the K-1 and K-2 split, back to
+        back; the main level has none."""
         k = built()
-        rows = {
-            r["mast"]: r
-            for r in k["F"].level_masts
-            if not r["switch"] and not B.level_masts.is_level_virtual(r["system_name"])
-        }
-        placed = {}
-        for _bi, _band, opts in B.level_bands(k["bands"], k["bi"]):
-            for sg in opts.get("signals") or ():
-                name = opts.get("mast_prefix", "") + sg["mast"]
-                if name in rows:
-                    placed[name] = sg
-        self.assertEqual(set(placed), set(rows))
-        self.assertTrue(rows)
-        for name, sg in placed.items():
-            with self.subTest(mast=name):
-                self.assertEqual(sg["toward"], "")
-                self.assertEqual(sg["dir"], rows[name]["dir"])
-                self.assertEqual(sg["heads"], len(rows[name]["heads"]))
+        rows = [r["mast"] for r in k["F"].level_masts if not r["switch"]]
+        self.assertTrue(rows and all(m.startswith("Bumper ") for m in rows), rows)
+        signals = {sg["mast"]: sg for sg in k["bands"][0][2]["signals"] if sg["mast"] in ("81", "82")}
+        self.assertEqual(
+            {m: (sg["dir"], sg["heads"]) for m, sg in signals.items()}, {"81": ("west", 1), "82": ("east", 1)}
+        )
+        self.assertEqual({m: sg["names"] for m, sg in signals.items()}, dict.fromkeys(("81", "82"), ["K-1", "K-2"]))
 
 
 class LoopHalvesByID(unittest.TestCase):
-    """Naming-layers step 13: a balloon loop half on the desk takes its block's name by ID through the one reader
+    """Naming-layers step 13: the desk takes a main level block's name by ID through the one reader
     (hartlib.layout.drawing_keys over the master its Facts.device was read from), so an owner's name in the field file
     reaches it; a master whose keys do not read stops naming the file."""
 
-    def test_an_owners_name_reaches_the_loop_half(self):
+    def test_an_owners_name_reaches_the_desk(self):
         import csv
         import shutil
         import tempfile
@@ -259,8 +249,6 @@ class LoopHalvesByID(unittest.TestCase):
         from hartlib.layout import devices
 
         k = built()
-        halves = {s["name"] for _t, band, _o in k["bands"] for s in band["strands"].values() if s.get("loop_half")}
-        self.assertIn("107 Loop 1", halves)
         with tempfile.TemporaryDirectory() as tmp:
             data = Path(tmp)
             here = devices.Files.here()
@@ -269,16 +257,15 @@ class LoopHalvesByID(unittest.TestCase):
             field = devices.field_path(data)
             rows = list(csv.DictReader(io.StringIO(field.read_text(encoding="utf-8"))))
             row = dict.fromkeys(rows[0], "")
-            row.update(level="2", layer="block", id="block:107B-107C#1", user_name="Track Balloon East")
-            at = next(i for i, r in enumerate(rows) if r["level"] == "2")
+            row.update(level="2", layer="block", id="block:103B-end", user_name="Track Coal Spur")
+            at = next((i for i, r in enumerate(rows) if r["level"] == "2"), len(rows))
             field.write_text(devices.master_text([*rows[:at], row, *rows[at:]]), encoding="utf-8")
             device = SimpleNamespace(path=devices.master_path(data))
-            bands = B.name_loop_halves(B.pd.solved_sheet(B.plugin_modules(B.pd.plugin())[1]).bands, device)
-            named = {s["name"] for _t, band, _o in bands for s in band["strands"].values() if s.get("loop_half")}
-            self.assertIn("Balloon East", named)
-            self.assertNotIn("107 Loop 1", named)
             import cats_panel_naming as cp
 
+            self.assertIn("Track Coal Spur", cp.block_names(device).values())
+            self.assertNotIn("Track 103 Spur", cp.block_names(device).values())
+            self.assertIn("Track 103 Spur", cp.block_names(None).values())
             self.assertEqual(cp.part_blocks(device), cp.part_blocks())
             self.assertEqual(cp.part_blocks(B.DeviceMap()), {})  # a map made in memory holds no part
             with self.assertRaisesRegex(B.CatsPanelError, "made in memory"):

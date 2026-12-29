@@ -181,7 +181,7 @@ class LayoutFactsTest(unittest.TestCase):
         master = self.tmp / devices.ONE_FILE
         master.write_text(check.devices.master_text(rows), encoding="utf-8")
         self.assertEqual(check.part_map(master), {})
-        self.assertEqual(len(check.part_map(check.DEVICE_MAP)), 39)  # 14 staging, 11 main, 14 upper
+        self.assertEqual(len(check.part_map(check.DEVICE_MAP)), 24)  # 14 staging, 10 main
 
     def test_a_level_desk_leg_is_read_as_the_le_reads_it(self) -> None:
         """check_level_desk compares a main or upper plant's close and throw legs with the Layout Editor's, which
@@ -202,8 +202,8 @@ class LayoutFactsTest(unittest.TestCase):
                 )
             return out
 
-        self.assertEqual(legs("OS Switch 109")["throw"], "OS Switch 105")  # Track 105-109, part of OS 105
-        self.assertEqual(legs("OS Switch 213")["close"], "OS Switch 215")  # past its own part Track 213-215
+        self.assertEqual(legs("OS Switch 105")["throw"], "OS Switch 103")  # Track 103-105, part of OS 103
+        self.assertEqual(legs("OS Switch 133")["close"], "OS Switch 135")  # past its own part Track 133-135
 
     def test_joined_blocks_come_from_the_panel_when_no_paths_are_stored(self) -> None:
         t = check.Tables(check.TABLES)
@@ -437,16 +437,16 @@ class LayoutFactsTest(unittest.TestCase):
         tables = self.copy(
             check.TABLES,
             lambda t: t.replace(
-                "<systemName>IS:HART:C3:B:101-111</systemName>", "<systemName>IS:HART:C3:B:X</systemName>"
+                "<systemName>IS:HART:C3:B:101-105</systemName>", "<systemName>IS:HART:C3:B:X</systemName>"
             ),
         )
         out = self.failures(tables=tables)
         want = (
-            "block Track 101-111 reports OCCUPIEDSPEC IS:HART:C3:B:101-111 close; UNOCCUPIEDSPEC "
-            "IS:HART:C3:B:101-111 throw (user name BS 101-111); tables.xml binds it to BS 101-111 "
+            "block Track 101-105 reports OCCUPIEDSPEC IS:HART:C3:B:101-105 close; UNOCCUPIEDSPEC "
+            "IS:HART:C3:B:101-105 throw (user name BS 101-105); tables.xml binds it to BS 101-105 "
             "(IS:HART:C3:B:X)"
         )
-        self.assertEqual([m for m in out if "101-111" in m], [f"{d}: {want}" for d in ("HART_CTC.xml", "HART_ABS.xml")])
+        self.assertEqual([m for m in out if "101-105" in m], [f"{d}: {want}" for d in ("HART_CTC.xml", "HART_ABS.xml")])
 
     def test_a_detector_swapped_in_by_its_row_reports_its_field_sensor(self) -> None:
         """Naming-layers step 14: a main or upper block's sensor may be the field sensor of a detector the owner
@@ -456,18 +456,18 @@ class LayoutFactsTest(unittest.TestCase):
 
         tables = self.copy(
             check.TABLES,
-            lambda t: t.replace("<systemName>IS:HART:C3:B:101-111</systemName>", "<systemName>M2S3399</systemName>"),
+            lambda t: t.replace("<systemName>IS:HART:C3:B:101-105</systemName>", "<systemName>M2S3399</systemName>"),
         )
         tree = ET.parse(check.DESKS[0])
         for b in tree.getroot().iter("BLOCK"):
-            if b.get("NAME") == "Track 101-111":
+            if b.get("NAME") == "Track 101-105":
                 for io in b.findall("OCCUPIEDSPEC/IOSPEC") + b.findall("UNOCCUPIEDSPEC/IOSPEC"):
                     io.set("JMRIPREFIX", "M2S")
                     io.set("DECADDR", "3399")
         desk = self.write(tree)
-        self.assertTrue([m for m in self.failures(tables=tables, desks=(desk,)) if "101-111" in m])
+        self.assertTrue([m for m in self.failures(tables=tables, desks=(desk,)) if "101-105" in m])
         with unittest.mock.patch.object(desks, "field_sensors", lambda: frozenset({"M2S3399"})):
-            self.assertEqual([m for m in self.failures(tables=tables, desks=(desk,)) if "101-111" in m], [])
+            self.assertEqual([m for m in self.failures(tables=tables, desks=(desk,)) if "101-105" in m], [])
 
     def desk_block(self, name: str, change) -> list[str]:
         """The failures with every BLOCK named `name` on a copy of the CTC desk changed by `change(block)`."""
@@ -481,7 +481,7 @@ class LayoutFactsTest(unittest.TestCase):
         return [m for m in self.failures(desks=(self.write(tree),)) if name in m]
 
     def test_an_unbound_main_upper_desk_block_fails(self) -> None:
-        """Only the desk-only middle of 225's X may be unbound; any other main or upper block must report its sensor."""
+        """Every main level block on the desk must report its sensor."""
 
         def unbind(b):
             for tag in ("OCCUPIEDSPEC", "UNOCCUPIEDSPEC"):
@@ -489,20 +489,19 @@ class LayoutFactsTest(unittest.TestCase):
                     b.remove(spec)
 
         self.assertEqual(
-            self.desk_block("Track 101-111", unbind),
+            self.desk_block("Track 101-105", unbind),
             [
-                "HART_CTC.xml: block Track 101-111 reports OCCUPIEDSPEC none; UNOCCUPIEDSPEC none (user name "
-                "None); tables.xml binds it to BS 101-111 (IS:HART:C3:B:101-111)"
+                "HART_CTC.xml: block Track 101-105 reports OCCUPIEDSPEC none; UNOCCUPIEDSPEC none (user name "
+                "None); tables.xml binds it to BS 101-105 (IS:HART:C3:B:101-105)"
             ],
         )
-        self.assertEqual(self.desk_block("OS Switch 225", lambda b: None), [])  # desk-only, dark: fine
 
     def test_a_wrong_unoccupied_spec_fails(self) -> None:
         def wrong(b):
             for io in b.findall("UNOCCUPIEDSPEC/IOSPEC"):
                 io.set("DECADDR", ":HART:C3:B:OS101")
 
-        out = self.desk_block("Track 101-111", wrong)
+        out = self.desk_block("Track 101-105", wrong)
         self.assertEqual(len(out), 1, out)
         self.assertIn("UNOCCUPIEDSPEC IS:HART:C3:B:OS101 throw", out[0])
 
@@ -510,27 +509,27 @@ class LayoutFactsTest(unittest.TestCase):
             for io in b.findall("UNOCCUPIEDSPEC/IOSPEC"):
                 io.text = "close"
 
-        self.assertIn("UNOCCUPIEDSPEC IS:HART:C3:B:101-111 close", self.desk_block("Track 101-111", wrong_command)[0])
+        self.assertIn("UNOCCUPIEDSPEC IS:HART:C3:B:101-105 close", self.desk_block("Track 101-105", wrong_command)[0])
 
     def test_a_bound_desk_only_block_fails(self) -> None:
-        import xml.etree.ElementTree as ET
+        """A desk-only block (the middle of a double crossover's X) reports no sensor. The plan has no double crossover,
+        so a bound block whose row is taken out stands in for one."""
+        import unittest.mock
 
-        def bind(b):
-            spec = ET.SubElement(b, "OCCUPIEDSPEC")
-            ET.SubElement(spec, "IOSPEC", {"DECADDR": ":HART:C3:B:OS225", "JMRIPREFIX": "IS"}).text = "close"
-
-        self.assertEqual(
-            self.desk_block("OS Switch 225", bind),
-            ["HART_CTC.xml: desk-only block OS Switch 225 reports a sensor; it has none"],
-        )
+        rows = frozenset(desks.device_map_rows() - {"OS Switch 101"})
+        with unittest.mock.patch.object(desks, "device_map_rows", lambda: rows):
+            self.assertEqual(
+                self.desk_block("OS Switch 101", lambda b: None),
+                ["HART_CTC.xml: desk-only block OS Switch 101 reports a sensor; it has none"],
+            )
 
     def test_a_main_upper_block_missing_from_tables_that_hold_the_levels_fails(self) -> None:
         tables = self.copy(
             check.TABLES,
-            lambda t: t.replace("<userName>Track 101-111</userName>", "<userName>Track 101-111 Gone</userName>"),
+            lambda t: t.replace("<userName>Track 101-105</userName>", "<userName>Track 101-105 Gone</userName>"),
         )
         out = self.failures(tables=tables)
-        self.assertIn("HART_CTC.xml: block Track 101-111 is not a Layout Editor block in tables.xml", out)
+        self.assertIn("HART_CTC.xml: block Track 101-105 is not a Layout Editor block in tables.xml", out)
 
     def test_main_upper_tables_with_other_turnout_names_fail(self) -> None:
         """The main and upper turnouts are the device master's rows (not a name prefix): tables.xml giving them other
@@ -563,7 +562,7 @@ class LayoutFactsTest(unittest.TestCase):
         self.assertNotIn("OS Switch 111", check.trace.desk_plants(cells, bound=True, level_turnouts=level))
 
     def test_a_main_upper_turnout_with_no_plant_fails(self) -> None:
-        for user in ("Switch 117", "Switch 225"):  # 225: a double crossover, four points on one turnout
+        for user in ("Switch 117", "Switch 135"):  # 135: half of the three-way
             with self.subTest(turnout=user):
                 import xml.etree.ElementTree as ET
 
@@ -576,38 +575,23 @@ class LayoutFactsTest(unittest.TestCase):
                     self.failures(desks=(self.write(tree),)),
                 )
 
-    def test_the_double_crossover_commands_its_turnout_from_all_four_points(self) -> None:
-        cells = check.trace.track_cells(check.parse(check.DESKS[0]).getroot().find("TRACKPLAN"))
-        points = [
-            (os_name, xy, edge)
-            for os_name, xy, edge in check.trace.level_plants(cells, check.level_turnouts())
-            if os_name.startswith("OS Switch 225")
-        ]
-        self.assertEqual(sorted(p[0] for p in points), [f"OS Switch 225{c}" for c in "abcd"])  # a point per corner
-        for _os, xy, edge in points:
-            ios = cells[xy].findall(f"SEC_EDGE[@EDGE='{edge}']/SWITCHPOINTS/ROUTEINFO/ROUTECOMMAND/IOSPEC")
-            self.assertEqual(
-                sorted((i.get("USER_NAME"), i.text.strip()) for i in ios),
-                [("Switch 225", "close"), ("Switch 225", "throw")],
-            )
-
     def test_a_main_upper_mast_missing_or_off_its_block_fails(self) -> None:
-        out = self.failures(desks=(self.copy(check.DESKS[0], lambda t: t.replace(">Mast 108LB<", ">Mast 108LX<", 1)),))
-        self.assertIn("Mast 108LB: HART_CTC.xml has 0 lamps for it, not one", out)
+        out = self.failures(desks=(self.copy(check.DESKS[0], lambda t: t.replace(">Mast 106RB<", ">Mast 106RX<", 1)),))
+        self.assertIn("Mast 106RB: HART_CTC.xml has 0 lamps for it, not one", out)
 
         def move(text: str) -> str:
-            sig = text.index(">Mast 226RA<")
+            sig = text.index(">Mast 102LA<")
             start = text.rindex("<SEC_EDGE", 0, sig)
             end = text.index("</SEC_EDGE>", sig)
             edge = text[start:end]
             name = re.search(r'<BLOCK[^>]* NAME="([^"]+)"', edge).group(1)
-            self.assertEqual(name, "OS Switch 225a")  # the desk's corner block, as the Layout Editor's
-            return text[:start] + edge.replace(f'NAME="{name}"', 'NAME="Track 225-229"', 1) + text[end:]
+            self.assertEqual(name, "OS Switch 101")
+            return text[:start] + edge.replace(f'NAME="{name}"', 'NAME="Track 101-103"', 1) + text[end:]
 
         out = self.failures(desks=(self.copy(check.DESKS[0], move),))
         self.assertIn(
-            "Mast 226RA: HART_CTC.xml has its lamp on the edge of Track 225-229, but it protects "
-            "OS Switch 225a (masts.csv)",
+            "Mast 102LA: HART_CTC.xml has its lamp on the edge of Track 101-103, but it protects "
+            "OS Switch 101 (masts.csv)",
             out,
         )
 

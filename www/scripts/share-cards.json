@@ -137,8 +137,8 @@
     },
     "build/track-plan.html": {
       "image": "assets/share/build-track-plan.jpg",
-      "alt": "The staging, main and upper level track plans side by side, drawn to scale, with the helix ramps dotted in orange.",
-      "from": "make_share_cards.py build-track-plan (the three drawings of build/track-plan.html)"
+      "alt": "The staging and main level track plans side by side, drawn to scale, with the helix ramps dotted in orange.",
+      "from": "make_share_cards.py build-track-plan (the drawings of build/track-plan.html)"
     },
     "build/index.html": {
       "image": "assets/share/build-index.jpg",

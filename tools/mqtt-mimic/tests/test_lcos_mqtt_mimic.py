@@ -32,11 +32,12 @@ class LcosMimicNamingTest(unittest.TestCase):
         cls.m = load_module()
         cls.layout = cls.m.load_layout()
 
-    def test_a_crossover_half_with_no_cp_takes_its_switchs_area(self) -> None:
-        # Switch 243 has no control point; its halves' blocks are grouped by the switch's area, not stopped on.
+    def test_a_switch_with_no_cp_takes_its_switchs_area(self) -> None:
+        # Switch 143 has no control point: its block is grouped by the switch's area, not stopped on. A crossover
+        # half's block takes its switch's group.
         plant = {b["userName"]: b["plant"] for b in self.layout["blocks"]}
-        self.assertEqual((plant["BS Switch 243a"], plant["BS Switch 243b"]), ("Helix", "Helix"))
-        self.assertEqual(plant["BS Switch 119b"], "CP 107")
+        self.assertEqual((plant["BS Switch 143"], plant["BS Switch 103"]), ("Helix", "North"))
+        self.assertEqual((plant["BS Switch 35a"], plant["BS Switch 107"]), ("Princess", "CP 107"))
 
     def test_turnouts_use_ctc_numbers_and_cps(self) -> None:
         by_label = {t["label"]: t for t in self.layout["turnouts"]}
@@ -53,8 +54,8 @@ class LcosMimicNamingTest(unittest.TestCase):
         # layout still loads and every head belongs to a visible mast
         masts = {h["mast"] for h in self.layout["heads"] if h.get("level") in ("main", "upper", 2, 3)}
         self.assertTrue(masts)
-        self.assertNotIn("Mast 102RA", masts)
-        self.assertIn("Mast 120RA", masts)
+        self.assertNotIn("Bumper 103 Spur", masts)
+        self.assertIn("Mast 102R", masts)
 
     def test_occupancy_uses_os_labels(self) -> None:
         labels = {b["label"] for b in self.layout["blocks"]}

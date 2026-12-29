@@ -150,6 +150,11 @@ class CommittedPage(unittest.TestCase):
     def test_committed_page_is_current_and_the_data_builds(self):
         self.assertEqual(btb.stale(), [], "run python3 www/scripts/build_tables_browser.py")
 
+    def test_a_start_with_no_turnout_thrown_explains_none(self):
+        page = (btb.WWW / btb.PAGE_REL).read_text(encoding="utf-8")
+        thrown = re.search(r"<!--tf:clear-thrown-->(.*?)<!--/tf-->", page).group(1)
+        self.assertEqual(thrown != "none", "start thrown so" in page)
+
     def test_fill_is_idempotent(self):
         raw, root = btb.load()
         f = tables_facts.facts(raw, root)

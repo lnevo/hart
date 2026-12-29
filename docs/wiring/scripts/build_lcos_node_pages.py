@@ -128,7 +128,7 @@ def head_routes(head: Head, mtype: str, all_routes: list[Route]) -> list[Route]:
 
 
 def or_aspect(mast: dict[str, str]) -> str:
-    """The OR aspect of a head with no logic row: Approach on an intermediate (a mast at no plant, Masts 67 and 68 on
+    """The OR aspect of a head with no logic row: Approach on an intermediate (a mast at no plant, Masts 81 and 82 on
     the K-1/K-2 balloon), Stop on every other head (README.md's Signal Manager table)."""
     return "Approach" if not mast["switch"] else "Stop"
 

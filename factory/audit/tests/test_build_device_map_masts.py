@@ -124,9 +124,8 @@ class NoBoardRoomOnly(unittest.TestCase):
     def test_the_committed_map_places_every_main_and_upper_head(self):
         # every head has a place in its zone once the pins a head does not light are free
         heads = {r["user_name"]: r for r in rows() if r["layer"] == "head" and r["level"] != "1"}
-        self.assertNotIn("Head 126L", heads)  # no route past it reaches a signal (reaches_signal)
         self.assertEqual([h for h, r in heads.items() if r["notes"] == BD.HEAD_NOT_WIRED], [])
-        self.assertTrue(heads["Head 132RA Top"]["system_name"] and heads["Head 132RB Bottom"]["system_name"])
+        self.assertTrue(heads["Head 102R Top"]["system_name"] and heads["Head 126LB Bottom"]["system_name"])
 
     def test_each_committed_head_has_the_pins_it_lights(self):
         from hartlib.layout import level_masts
@@ -221,9 +220,8 @@ class SwitchPairLists(unittest.TestCase):
         found = [track("Track 107 Loop", "107", "107", loop=True)]
         self.assertEqual(self.names("107,107,,\n", found), {"Track 107 Loop"})
 
-    def test_the_committed_splits_resolve_in_the_plan(self):
-        found = BD.named_tracks()
-        self.assertEqual(BD.split_tracks(found=found), {"Track 227-241"})
+    def test_the_committed_rows_split_no_main_level_track(self):
+        self.assertEqual(BD.split_tracks(found=BD.named_tracks()), set())
 
 
 if __name__ == "__main__":

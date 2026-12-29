@@ -124,6 +124,10 @@
    "West Yard"
   ],
   "_le_stations_by_hand": "Layout Editor only (owner, 2026-12-28): West Yard's name stands beside its tracks W-1 and W-2, placed by panel_items.json (west-yard), not under the band.",
+  "le_station_side": {
+   "Engine House": "bottom"
+  },
+  "_le_station_side": "Layout Editor only: the side a station's name stands on where the panel differs from station_side. Engine House's stays under the band, where the approved panel has it; over the top line it would push the whole lower level 23 px down the panel (2026-12-28).",
   "le_crossover_angle": {
    "Staging": 45
   },
@@ -138,7 +142,19 @@
   ],
   "column_offset": {
    "1": -2
-  }
+  },
+  "station_side": {
+   "West Yard": {
+    "side": "top",
+    "at": "tracks"
+   },
+   "Engine House": {
+    "side": "top",
+    "at": "span",
+    "gap": 16
+   }
+  },
+  "_station_side": "The approved draft v9 (owner, 2026-12-28): West Yard's bar inside the loop, above its tracks; Engine House's close above the top line."
  },
  "main_upper": {
   "_layer": 3,
@@ -150,162 +166,37 @@
   ],
   "system_title": [
    "System schematic",
-   "Staging, main and upper level",
+   "Staging, main level and Coke Works",
    "Stage 0 proof, as built"
   ],
   "date": "2026-12-28",
-  "revision": 23,
+  "revision": 24,
   "sheet": "1 of 1",
   "num_px": 6.5,
   "helix_style": "coil",
   "band_order": [
    "Staging",
    "Main",
-   "Upper"
+   "Coke"
   ],
   "rotate_bands": [],
   "equal_width": true,
-  "band_width": {
-   "Main": 0.95
-  },
-  "band_align": {},
-  "band_shift": {
-   "Main": -40,
-   "Upper": 10
-  },
-  "edits": [
-   {
-    "op": "flip",
-    "switches": [
-     "107",
-     "109",
-     "111",
-     "105",
-     "101B",
-     "103B",
-     "103A",
-     "101A"
-    ]
-   }
-  ],
-  "shorten": [
-   [
-    "221A",
-    "223"
-   ]
-  ],
-  "min_cells": [
-   [
-    "105",
-    "103B",
-    6
-   ],
-   [
-    "107",
-    "107",
-    7
-   ],
-   [
-    "121B",
-    "119B",
-    9
-   ],
-   [
-    "221A",
-    "223",
-    9
-   ]
-  ],
-  "level_leg": {
-   "115": "C",
-   "235": "C",
-   "239": "C"
-  },
-  "_level_leg": "Exceptions to the plugin's straight-level rule (R8), each drawn with its diverging leg level (owner, 2026-11-18). 115: straight-level put Track 101B-111's climb in the same CATS desk cell as the west end of Track 113's siding, and CATS would drop the points. 235 and 239 (243 before the upper renumber, 2026-11-19): straight-level widened the upper level from 38 to 43 columns, so Track 225-227 came out shorter than its switches' legs on the Layout Editor panel and the CATS desk ran past its 62 columns. The plugin reports both CATS causes (schematic-maps 0.1.48, cats.faults; build_cats_panel.py prints 'CATS desk faults: N' and stops on one): without 115 the desk has two blocks in one cell, and without 235 and 239 the desk is wider than its window. 233 and 237 went on 2026-11-21 (row 10 of the source-data hand-off): without them every output, the drawings, the Layout Editor panels, tables.xml and the desks, came out byte for byte the same. 235 is also read by le_longer_straights (its leg B is the straight that entry lengthens), so plan_lengths.py stops without it.",
   "facing_letters": false,
   "direction_arrows": true,
   "capacity": {
    "car_in": 7.4
   },
-  "mileposts": true,
-  "_min_cells_upper": "Owner, 2026-11-14: Switch 221A to 223 at least 9 cells, so the upper level stretches to about the width of the other levels on the sheet and the generated CATS and Layout Editor panels (11 or more put the H2 helix end under 223's slope).",
-  "detail_sheets": {
-   "Main level": [
-    "101A",
-    "101B",
-    "103A",
-    "103B",
-    "105",
-    "107",
-    "109",
-    "111",
-    "113",
-    "115",
-    "117",
-    "119A",
-    "119B",
-    "121A",
-    "121B",
-    "123",
-    "125A",
-    "125B",
-    "127A",
-    "129",
-    "131A"
-   ],
-   "Upper level": [
-    "127B",
-    "131B",
-    "201",
-    "203",
-    "205",
-    "207",
-    "209",
-    "211A",
-    "211B",
-    "213",
-    "215",
-    "217A",
-    "217B",
-    "219",
-    "221A",
-    "221B",
-    "223",
-    "225",
-    "227",
-    "229",
-    "231",
-    "233",
-    "235",
-    "237",
-    "239",
-    "241",
-    "243A",
-    "243B",
-    "245A",
-    "245B"
-   ]
+  "mileposts": {
+   "band_step": {
+    "Coke": 0.1
+   }
   },
-  "le_longer_straights": {
-   "Upper": [
-    {
-     "from": "235",
-     "to": "243A",
-     "columns": 0.18
-    }
-   ]
-  },
-  "_le_longer_straights": "Layout Editor only (owner, 2026-11-16): Track 235-243 (switch 235's leg B up to 243's half A; 241 before the upper renumber) had one column (40.4 px) of straight at 243; the crossover needed about 7 px more for its 45 degrees. Only the bend moves: 235 and 243 stay, the climb from 235 is a little steeper.",
   "le_title_clear": 8,
   "le_gaps": [
-   133,
-   67
+   178,
+   117
   ],
-  "_le_gaps": "Layout Editor three-level panel only (2026-12-22): the px between staging and main and between main and upper, which le_title_clear and le_title_room give. The panel is drawn once at them; the build stops when they no longer hold and names the gaps to set here (build_layout_le.settle). A new value changes the panel's look, so it goes to panel approval.",
-  "le_title_room": {
-   "Upper": 20
-  },
-  "_le_title_room": "Layout Editor three-level panel only (owner, 2026-11-29): the upper level's title 20 px lower than le_title_clear puts it, so it stands clear of the main level's CP names; build_layout_le.title_room. Keyed by band, as band_shift.",
+  "_le_gaps": "Layout Editor three-level panel only (2026-12-22): the px between staging and main and between main and the Coke Works, which le_title_clear and le_title_room give. The panel is drawn once at them; the build stops when they no longer hold and names the gaps to set here (build_layout_le.settle). A new value changes the panel's look, so it goes to panel approval.",
   "_le_title_clear": "The cut-over candidate (owner, 2026-11-16): each level's title 8 px below the lowest thing of the level above (for staging, everything its candidate holds: the status cluster stands in the gap), so the gaps between the levels are as small as is clean.",
   "le_stretch": {
    "factor": 1.013,
@@ -314,9 +205,9 @@
   "_le_stretch": "le_stretch.factor 1.013 since the lower level folds on Main West (2026-12-28): the wider level still fits the window's shape and SW-231 keeps a clean spot. Before it: 1.06767578125, the old factor 1.3 times staging's own fit, 0.8212890625 across. The three-level Layout Editor panel's grid across, as a share of the plugin's cell; its rows are le_row (build_layout_le.py, lane SA-0, 2026-12-12). 1.06767578125 is the grid the panel had when it was drawn at staging's own fit (0.8212890625 across) widened by 1.3, so the panel kept its place when staging stopped being drawn alone first. The build stops when the panel's shape drifts more than the tolerance from the window's panel area, naming the factor that would fit. History: the cut-over candidate's grid (owner, 2026-11-16): staging's own fit to the window (host_screen: 1920 x 1032) widened by the factor, so the three-level panel has the shape of the window's panel area (1902 x 972, about 1.96 wide to 1 high) and fills it when zoomed to fit. 1.3 since candidate C1 (below); 1.437 from when the window became the layout hosts' screen (2026-11-21; it was 1.307 for a 1900 x 1140 window, about 1.74 to 1). The build stops when the panel's shape drifts more than the tolerance from it, naming the factor that would fit. Candidate C1 of the 1:1 sizing sweep (owner, 2026-11-21): le_row 40, le_stretch 1.3, switch numbers 12 px bold with the SW- prefix kept, block contents icons 11 px on every level, station and control point names 14 px, so the three-level panel zooms to fit the hosts' window larger than before (0.683). Before it: le_row 48, factor 1.437, SW- at 13 px, icons 12 (main, upper) and 13 (staging).",
   "le_crossover_angle": {
    "Main": 45,
-   "Upper": 45
+   "Coke": 45
   },
-  "_le_crossover_angle": "The angle each level's crossovers (single and double) cross at on the Layout Editor cut-over candidates (owner, 2026-11-16): staging at the schematic's own diverging angle, one grid column across per row, so 45 degrees; main and upper at 45 too, double crossover included (after a round at 30). A crossover with no room for its angle is drawn as steep as it must be (the plugin logs which). The fitted viewing trials draw them as they fall.",
+  "_le_crossover_angle": "The angle each level's crossovers (single and double) cross at on the Layout Editor cut-over candidates (owner, 2026-11-16): staging at the schematic's own diverging angle, one grid column across per row, so 45 degrees; main and the Coke Works at 45 too. A crossover with no room for its angle is drawn as steep as it must be (the plugin logs which). The fitted viewing trials draw them as they fall.",
   "host_screen": {
    "size": [
     1920,
@@ -332,18 +223,25 @@
   "cats_cells_per_unit": 1,
   "_cats_cells_per_unit": "One CATS cell per schematic grid unit is what fits all three levels in cats_window.",
   "cats_helix_blocks": "one",
-  "_cats_helix_blocks": "A helix track drawn on staging and on main or upper is one desk block over both bands, as it is one JMRI block from its staging switch up the helix (owner, 2026-11-20; it was a block on each band from 2026-11-17).",
+  "_cats_helix_blocks": "A helix track drawn on staging and on main is one desk block over both bands, as it is one JMRI block from its staging switch up the helix (owner, 2026-11-20; it was a block on each band from 2026-11-17).",
+  "desk_min_cells": [
+   [
+    "135",
+    "137",
+    2
+   ]
+  ],
+  "_desk_min_cells": "min_cells entries for the CATS desks only: hart's own key (hartlib.layout.layer_files.with_desk_runs), added to min_cells when build_cats_panel.py solves the sheet and never seen by the sheet. 135 and 137 are the two sets of points of the three-way, one column apart on the sheet as approved draft v9 draws them (owner, 2026-12-28 19:23); the desk needs a cell of track between them to hold the two OS blocks the device map has.",
   "le_row": 40,
   "_le_row": "Staging's rows on the Layout Editor panels, in px (build_layout_le.py: staging's fit to le_window and the cut-over candidates' grid). Staging alone fills the window's width long before its height, so its rows may be as far apart as the live panel's yard tracks (about 47 px), leaving room between them for the live panel's icons and labels. It is the page's (this file sets the page) though it is staging's rows. Candidate C1 of the 1:1 sizing sweep (owner, 2026-11-21): le_row 40, le_stretch 1.3, switch numbers 12 px bold with the SW- prefix kept, block contents icons 11 px on every level, station and control point names 14 px, so the three-level panel zooms to fit the hosts' window larger than before (0.683). Before it: le_row 48, factor 1.437, SW- at 13 px, icons 12 (main, upper) and 13 (staging).",
   "le_mast_room": {
-   "Main": true,
-   "Upper": true
+   "Main": true
   },
-  "_le_mast_room": "Levels whose drawing lets in room for a mast icon: a mast whose straight track before its boundary is shorter than its icon, or whose icon still has no clean spot there, has its level let out along its rows at that track (Masts 108R and 110LA on track 107-109, 128RB and 130LA on 127-129 (now 126RA and 128LA on 125-127), 228RA on 227-233 (now 227-231) stood on 16 to 19 px of straight; 2026-11-17). Main and upper only: staging is drawn as the owner approved it.",
+  "_le_mast_room": "Levels whose drawing lets in room for a mast icon: a mast whose straight track before its boundary is shorter than its icon, or whose icon still has no clean spot there, has its level let out along its rows at that track (2026-11-17). Main only: the Coke Works has no masts, and staging is drawn as the owner approved it.",
   "le_name_room": {
    "Main": true
   },
-  "_le_name_room": "Levels whose drawing, in the same pass, lets a named track's straight out to its name's width, while the level stays no wider than the widest: main uses its spare width so Tracks 107-109 and 125-127 (now 123-125) get their names beside 109-111 and 127-129 (now 125-127) (owner, 2026-11-17: \"Use main's spare width\"); upper is the widest, so its short tracks keep their length, and its entry, which changed nothing, went on 2026-11-21 (row 10 of the source-data hand-off). Not staging.",
+  "_le_name_room": "Levels whose drawing, in the same pass, lets a named track's straight out to its name's width, while the level stays no wider than the widest (owner, 2026-11-17: \"Use main's spare width\"). Not staging.",
   "le_labels": {
    "switch_prefix": "SW-",
    "switch_size": 12,
@@ -355,57 +253,159 @@
    "Main": {
     "names_last": true,
     "block_contents_size": 11,
-    "numbers_below": [
-     "101"
-    ],
-    "hidden_names": [
-     "block:101AB-103AA"
-    ],
-    "names_first": [
-     "block:101AA-end",
-     "block:101BB-end",
-     "block:103BB-end"
-    ],
     "optional_block_contents": [
-     "block:101AB-103AA",
-     "block:105A-109C",
-     "block:109A-111B",
-     "block:111A-117B",
-     "block:113A-115C",
-     "block:115A-117C",
-     "block:117A-119AA",
-     "block:121BA-123C",
-     "block:123A-125AA",
-     "block:125BA-129A",
-     "block:127BA-131BA"
+     "block:103A-105C",
+     "block:113A-117C",
+     "block:115C-119B",
+     "block:117A-119C"
     ]
    },
-   "Upper": {
+   "Coke": {
     "names_last": true,
     "block_contents_size": 11,
     "optional_block_contents": [
-     "block:201B-203A",
-     "block:201C-205A",
-     "block:201A-219B#1+201A-219B#2",
-     "block:205C-209A",
-     "block:213B-215A",
-     "block:219A-221AA",
-     "block:225A-227A",
-     "block:225D-229A",
-     "block:227B-231A",
-     "block:229B-233A",
-     "block:231C-237A",
-     "block:235B-243AA",
-     "block:237B-239A",
-     "block:239C-245AA"
+     "block:133B-135A",
+     "block:133C-141B",
+     "block:135B-137A",
+     "block:135C-143A",
+     "block:139B-141C",
+     "block:141A-145A"
     ]
    }
   },
-  "_le_band_labels": "Each level's own label options (owner, 2026-11-16). Main and upper at staging's grid (the three-level candidate) are denser than staging, so every block's contents icon comes first and a track name with no room is left out (logged; names_last), and the icons are 12 px, the short reserve still tried before none: at 13 px three have no clean spot at any reserve (staging keeps 13). numbers_below: SW-101 on its crossover's bottom track side, clear of 103 drawn tight above it. hidden_names: track 101-103, the short track inside the 101/103 three-way, has no name on the Layout Editor panel; it keeps it everywhere else. names_first: Tracks 101 Spur 1, 101 Spur 2 and 103 Spur keep their names beside their tracks, placed before the block contents icons, which take the next clean spots (owner, 2026-11-27: under names_last the icons took the spots by the tracks and pushed the names away). With them there, Track 101-103's icon has no clean spot and is left out (logged; it is in optional_block_contents); the owner does not need it shown (2026-11-27). optional_block_contents: Track 227-231 (227-233 before the upper renumber) is 16 px between switches 227 and 231, and with Masts 228RA and 228RB beside it no clean spot is left for its icon, which may be left out (logged; 2026-11-16). crowded_block_contents (OS Switch 235, 2026-11-20) went on 2026-11-21 (row 10 of the source-data hand-off): its icon finds a clean spot again (with the short reserve, room made by moving Track 235 Spur's name and icon), so the entry changed nothing; give it back if the icon is dropped again. Every part's block contents icon is optional (optional_block_contents: the level's parts in devices.csv; owner, 2026-11-20).",
+  "_le_band_labels": "Each level's own label options (owner, 2026-11-16). Main and the Coke Works at staging's grid are denser than staging, so every block's contents icon comes first and a track name with no room is left out (logged; names_last), and the icons are 11 px, the short reserve still tried before none (staging keeps 13). optional_block_contents: the short links between two switches, whose icon may be left out where no clean spot is left (logged); every OS block part's icon is optional too (the level's parts in devices.csv; owner, 2026-11-20).",
   "helix_tags": [
    "Helix Outer",
    "Helix Inner"
   ],
-  "_helix_tags": "Helix Outer is H1 and Helix Inner H2 on every sheet. The tracks print their plan names: their McKees Rocks and McKeesport labels (track_labels) were placeholders and went on 2026-12-28 (owner)."
+  "_helix_tags": "Helix Outer is H1 and Helix Inner H2 on every sheet. The tracks print their plan names: their McKees Rocks and McKeesport labels (track_labels) were placeholders and went on 2026-12-28 (owner).",
+  "mirror": {
+   "141": "A"
+  },
+  "switch_side": {
+   "145": "above",
+   "129": "above",
+   "131": "above"
+  },
+  "column_offset": {
+   "101": -1,
+   "105": -1,
+   "103": -1,
+   "109": -3,
+   "135": "left",
+   "145": 2
+  },
+  "edits": [
+   {
+    "op": "flip",
+    "switches": [
+     "115",
+     "117",
+     "113",
+     "119"
+    ]
+   }
+  ],
+  "shorten": [
+   [
+    "109",
+    "111"
+   ],
+   [
+    "111",
+    "bumper",
+    {
+     "leg": "B"
+    }
+   ],
+   [
+    "111",
+    "bumper",
+    {
+     "leg": "C"
+    }
+   ],
+   [
+    "145",
+    "bumper",
+    {
+     "leg": "B"
+    }
+   ],
+   [
+    "137",
+    "bumper",
+    {
+     "leg": "B"
+    }
+   ]
+  ],
+  "min_cells": [
+   [
+    "109",
+    "115",
+    5
+   ],
+   [
+    "125",
+    "127",
+    2
+   ],
+   [
+    "117",
+    "119",
+    2
+   ],
+   [
+    "109",
+    "111",
+    2
+   ],
+   [
+    "139",
+    "bumper",
+    5,
+    {
+     "leg": "C"
+    }
+   ]
+  ],
+  "level_leg": {
+   "103": "C",
+   "111": "C"
+  },
+  "station_side": {
+   "Kosmos Cement": "top",
+   "Calgon Carbon": "top",
+   "Aristech Chemical": "top",
+   "A. Stucki Co. + Ferrell Gas": "top",
+   "Shenango Coke Works": "top"
+  },
+  "helix_tag_side": {
+   "Main": "below"
+  },
+  "band_width": {
+   "Coke": 0.5
+  },
+  "band_shift": {
+   "Coke": 335
+  },
+  "_look": "The approved draft v9 (owner, 2026-12-28, wiki/projects/plan-56e.md, Main level look), as settings. band_width and band_shift stand the Coke Works between the title block and the frame, with columns as wide as Main's; title_align puts its title at the left margin; band_gap spreads the three bands down the page (more than 112 makes the whole sheet smaller). column_offset 101, 103, 105: the Kosmos runaround one column west; 109, with min_cells 109 to 115: 109 next to 107, and Main no wider; mirror 141, switch_side 129, 131 and 145, column_offset 135, 141 and 145: the Coke Works tracks as drawn there; min_cells 139 to its bumper on leg C: the quench track, long on the right of 139 only (owner, 2026-12-28 18:36); edits flip and level_leg 103 and 111: the spurs' sides; shorten: McKees Rocks and the 137 and 145 stubs as short spurs; helix_tag_side: the H tags under Main's coils; connector_side: TO COKE WORKS and TO MAIN beside circle A; switch_number_side: 127 above its track; station_side: the industries' bars above the band. mileposts band_step: the Coke Works counts on from 125 (plan_overrides.json milepost_branches) and is too short for a tick of the sheet's half mile.",
+  "le_title_room": {
+   "Main": 45,
+   "Coke": 70
+  },
+  "_le_title_room": "Layout Editor three-level panel only: the main level's title 45 px and the Coke Works' 70 px lower than le_title_clear puts them (2026-12-28). The two bands of plan 5.6I are lower than the levels they replace; without the room the panel is too wide for the window, and le_stretch would narrow the lower level's approved grid. Keyed by band, as band_shift.",
+  "title_align": {
+   "Coke": "margin"
+  },
+  "connector_side": {
+   "Main": "beside",
+   "Coke": "beside"
+  },
+  "switch_number_side": {
+   "127": "above"
+  },
+  "band_gap": 112
  }
 }
