@@ -24,13 +24,14 @@ HELIX_TO, LINK_TO = "HELIX TO ", ": TO "  # how the plugin words an end label (c
 
 
 class Look(NamedTuple):
-    """preferences.json's desk look: cells right by band (its title's first word), the bands with no HELIX TO, and
-    the cells each band's helix tracks and connector tracks run on."""
+    """preferences.json's desk look: cells right by band (its title's first word), the bands with no HELIX TO, the
+    cells each band's helix tracks and connector tracks run on, and the empty columns at the left."""
 
     shift: Mapping[str, int]
     no_helix_to: frozenset[int]
     helix_run: Mapping[int, int] = MappingProxyType({})
-    link_run: Mapping[int, int] = MappingProxyType({})
+    link_run: Mapping[str, int] = MappingProxyType({})
+    left_columns: int = 0
 
 
 class Spot(NamedTuple):
@@ -45,25 +46,28 @@ class Spot(NamedTuple):
 class Marks(NamedTuple):
     stations: tuple[Spot, ...] = ()
     coils: tuple[Cell, ...] = ()
+    left_columns: int = 0
 
 
 NO_LOOK = Look({}, frozenset())
 
 
 def read_look(data: Path, bands: Bands, bound_bi: int) -> Look:
-    """The look `data`'s preferences.json asks for; CatsPanelError on a shift for a band that is not drawn."""
+    """The look `data`'s preferences.json asks for; CatsPanelError on a shift or run for a band that is not drawn."""
     whole = layer_files.read_file("preferences", data)
     page = whole["main_upper"]
-    shift = page.get(layer_files.DESK_BAND_SHIFT, {})
-    unknown = sorted(set(shift) - {title.split()[0] for title, _, _ in bands})
-    if unknown:
-        raise CatsPanelError(f"preferences.json: {layer_files.DESK_BAND_SHIFT} names no band {', '.join(unknown)}")
+    shift, link_run = (page.get(key, {}) for key in (layer_files.DESK_BAND_SHIFT, layer_files.DESK_LINK_RUN))
+    for key, by_band in ((layer_files.DESK_BAND_SHIFT, shift), (layer_files.DESK_LINK_RUN, link_run)):
+        unknown = sorted(set(by_band) - {title.split()[0] for title, _, _ in bands})
+        if unknown:
+            raise CatsPanelError(f"preferences.json: {key} names no band {', '.join(unknown)}")
     section = {bi: whole["staging" if bi == bound_bi else "main_upper"] for bi in range(len(bands))}
     return Look(
         shift,
         frozenset(bi for bi, s in section.items() if s.get(layer_files.DESK_HELIX_TO_LABELS) is False),
         {bi: s.get(layer_files.DESK_HELIX_RUN, 0) for bi, s in section.items()},
-        {bi: s.get(layer_files.DESK_LINK_RUN, 0) for bi, s in section.items()},
+        link_run,
+        page.get(layer_files.DESK_LEFT_COLUMNS, 0),
     )
 
 
@@ -85,9 +89,14 @@ def shift_band(P: Any, cells: Collection[Cell], by: int) -> None:
     mine = set(cells)
     if min(x for x, _ in mine) + by < 1:
         raise CatsPanelError(f"preferences.json: {layer_files.DESK_BAND_SHIFT} {by} puts track past the left margin")
+    _move(P, mine, band_labels(P, mine), by)
+
+
+def _move(P: Any, mine: Collection[Cell], labels: Iterable[Cell], by: int) -> None:
+    """Move the cells `mine` and the `labels` in those cells `by` columns right on panel `P`."""
     cell = lambda c: (c[0] + by, c[1]) if c in mine else c
     edge = lambda k: (cell(k[0]), k[1])
-    moving = {c: (c[0] + by, c[1]) for c in band_labels(P, mine)}
+    moving = {c: (c[0] + by, c[1]) for c in labels}
     P.labels = {moving.get(c, c): label for c, label in P.labels.items()}
     P.cells = defaultdict(dict, {cell(c): tracks for c, tracks in P.cells.items()})
     P.crossings = {edge(k) for k in P.crossings}
@@ -221,9 +230,11 @@ def arrange(cats: ModuleType, P: Any, bands: Bands, look: Look) -> tuple[Cell, .
         by = look.shift.get(title.split()[0], 0)
         if by:
             shift_band(P, cells, by)
-        link_ends(cats, P, bi, band, look.link_run.get(bi, 0))
+        link_ends(cats, P, bi, band, look.link_run.get(title.split()[0], 0))
         coils += helix_coils(cats, P, bi, band, look.helix_run.get(bi, 0))
-    return tuple(coils)
+    if look.left_columns:
+        _move(P, set(P.cells), list(P.labels), look.left_columns)
+    return tuple((x + look.left_columns, y) for x, y in coils)
 
 
 def _strand_cells(P: Any, bi: int, sids: Iterable[str]) -> set[Cell]:

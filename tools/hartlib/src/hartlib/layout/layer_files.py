@@ -66,8 +66,17 @@ DESK_OFFSETS = {  # preferences: entries laid over the sheet's for the CATS desk
 DESK_BAND_SHIFT = "desk_band_shift"  # preferences: {band: cells} a band stands right of its place on the CATS desks
 DESK_HELIX_TO_LABELS = "desk_helix_to_labels"  # preferences: false leaves a section's "HELIX TO" labels off the desks
 DESK_HELIX_RUN = "desk_helix_run"  # preferences: cells a section's helix tracks run on past the sheet's end
-DESK_LINK_RUN = "desk_link_run"  # preferences: the same for the tracks that end at a connector to another band
-DESK_KEYS = (DESK_MIN_CELLS, *DESK_OFFSETS, DESK_BAND_SHIFT, DESK_HELIX_TO_LABELS, DESK_HELIX_RUN, DESK_LINK_RUN)
+DESK_LINK_RUN = "desk_link_run"  # preferences: {band: cells} its tracks that end at a connector to another band run on
+DESK_LEFT_COLUMNS = "desk_left_columns"  # preferences: empty columns put in at the left edge of the CATS desks
+DESK_KEYS = (
+    DESK_MIN_CELLS,
+    *DESK_OFFSETS,
+    DESK_BAND_SHIFT,
+    DESK_HELIX_TO_LABELS,
+    DESK_HELIX_RUN,
+    DESK_LINK_RUN,
+    DESK_LEFT_COLUMNS,
+)
 # why: hart's own keys, out of the plugin's view so a change never re-solves the sheet
 HART_ONLY = {
     "plan_overrides": ("direction_breaks", "_direction_breaks"),

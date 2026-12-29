@@ -415,7 +415,7 @@ def generate(plugin: Path, out: Path, bindings_out: Path, out_abs: Path | None =
         frozen = frozen_header()
         look = read_look(pd.DATA, bands, bound_index(bands))
         P, coils = desk_panel(cats, bands, o, json.loads(text), look)
-        marks = Marks(station_spots(cats, cats_stations(cats), P, bands), coils)
+        marks = Marks(station_spots(cats, cats_stations(cats), P, bands), coils, look.left_columns)
         write_desks(cats, P, o, frozen, {"CTC": out, "ABS": out_abs}, marks)
     except cats.SchematicError as e:
         raise CatsPanelError(f"error: {e}") from e
