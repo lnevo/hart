@@ -25,7 +25,7 @@ import portal_webp  # noqa: E402
 import prepare_site as pgp  # noqa: E402
 
 
-def noisy(path: Path, size=(900, 600), seed=1) -> None:
+def noisy(path: Path, size: tuple[int, int], seed: int) -> None:
     Image.frombytes("RGB", size, bytes((i * seed) % 251 for i in range(size[0] * size[1] * 3))).save(
         path, "JPEG", quality=95
     )
@@ -48,11 +48,11 @@ class PicturesKept(unittest.TestCase):
         self.addCleanup(photos._jpeg_cache_at.cache_clear)
         self.src = self.tmp / "src"
         (self.src / "a").mkdir(parents=True)
-        noisy(self.src / "w.jpg", (1200, 800), 3)
-        noisy(self.src / "p.jpg", (900, 600), 5)
-        noisy(self.src / "author.jpg", (900, 600), 7)
+        noisy(self.src / "w.jpg", (600, 400), 3)
+        noisy(self.src / "p.jpg", (400, 300), 5)
+        noisy(self.src / "author.jpg", (400, 300), 7)
         (self.src / "author.webp").write_bytes(b"the author's own")
-        Image.frombytes("RGBA", (700, 500), os.urandom(700 * 500 * 4)).save(self.src / "t.png")
+        Image.frombytes("RGBA", (100, 70), os.urandom(100 * 70 * 4)).save(self.src / "t.png")
         (self.src / "index.html").write_text(
             '<img src="w.jpg" alt=""><img src="p.jpg" alt=""><img src="t.png" alt=""><img src="author.jpg" alt="">'
             '<video poster="p.jpg"></video>',
@@ -99,7 +99,7 @@ class PicturesKept(unittest.TestCase):
 
     def test_a_picture_whose_bytes_change_is_decoded_again_and_its_webp_changes(self):
         first = self.build()
-        noisy(self.src / "p.jpg", (900, 600), 11)
+        noisy(self.src / "p.jpg", (400, 300), 11)
         second, opened = self.decodes(self.build)
         self.assertGreater(opened, 0)
         self.assertNotEqual(first["p.webp"], second["p.webp"])
