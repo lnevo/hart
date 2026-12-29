@@ -369,7 +369,7 @@ function doingTable(D){
   const label=t=>t.job?`<span class="mono">${esc(t.job)}</span>`:'', text=t=>t.text?esc(t.text):'<span class="note">no title to show</span>';
   const proj=r=>r.projects.map(id=>byId[id]?`<a href="${esc(projectLink(byId[id]))}">${esc(byId[id].title)}</a>`:esc(id)).join(', ');
   const state=r=>join(`<span class="pill ${DOING[r.state]??'warn'}">${esc(r.state)}</span>`,r.since&&`<span class="note">since ${at(r.since)}</span>`,r.why&&`<span class="note">${esc(r.why)}</span>`);
-  const job=t=>`<td>${join(label(t),text(t),links(t.prs))}</td><td class="mono">${t.eta?at(t.eta):'–'}${t.late?' <span class="pill bad">late</span>':''}${t.blocked?` <span class="pill warn">blocked: ${esc(t.blocked)}</span>`:''}${t.stage?` <span class="pill ${t.stage==='checks failed'?'bad':'run'}">${esc(t.stage)}</span>`:''}</td>`;
+  const job=t=>`<td>${join(label(t),text(t),links(t.prs))}</td><td class="mono">${t.eta?at(t.eta):'–'}${t.late?' <span class="pill bad">late</span>':''}${t.blocked?` <span class="pill warn">blocked: ${esc(t.blocked)}</span>`:''}${t.stage?` <span class="pill ${{'checks failed':'bad','conflicts with main':'bad','on hold':'warn'}[t.stage]||'run'}">${esc(t.stage)}</span>`:''}</td>`;
   const none='<td>–</td><td class="mono">–</td>';
   const result=x=>!x?'–':join(x.url?`<a href="${esc(x.url)}"${Portal.out(x.url)}>${label(x)}</a>`:label(x),x.text&&esc(x.text),links(x.prs),x.at&&`<span class="note">${at(x.at)}</span>`,x.why&&`<span class="note">${esc(x.why)}</span>`);
   const context=r=>r.context==null?'–':Work.contextGauge({lead_context:r.context,lead_context_at:r.at},D.built,"The session's context reading")||`<span class="mono">${esc(r.context)}%</span> <span class="note">${at(r.at)}</span>`;

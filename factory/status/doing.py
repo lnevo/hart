@@ -45,7 +45,8 @@ PRIVATE = re.compile(
     r"|\b\d{1,3}(?:\.\d{1,3}){3}\b|(?:[0-9a-f]{0,4}:){4,}[0-9a-f]{0,4}|\b[0-9a-f]{1,4}::",
     re.I,
 )
-REVIEWED = re.compile(r"^ {0,3}Reviewed:[ \t]*\S", re.I | re.M)
+REVIEWED = re.compile(r"^ {0,3}Reviewed:(?![ \t]*(?:pending|not)\b).*\bfindings?\b(?!-)", re.I | re.M)
+HIDDEN = re.compile(r"<!--.*?(?:-->|\Z)|<pre\b.*?(?:</pre>|\Z)|^ *```.*?(?:^ *```|\Z)", re.I | re.M | re.S)
 CHECKS = {"": "checks not started", "pending": "checks running", "fail": "checks failed"}
 COMMENT_URL = re.compile(rf"https://github\.com/{re.escape(github_prs.REPO_SLUG)}/pull/{ORDERS_PR}#issuecomment-\d+")
 
@@ -304,11 +305,16 @@ def registry(folder: Path | None = None) -> list[dict[str, Any]]:
 
 
 def stage(pr: dict[str, Any] | None) -> str:
-    """Where an open PR stands: its checks, then whether its description records a review."""
+    """Where an open PR stands: held or in conflict, its checks, then whether its description records a review."""
     if pr is None:
         return "PR not read"
+    if any(label.get("name") == "hold" for label in pr.get("labels") or []):
+        return "on hold"
+    if pr.get("mergeable") == "CONFLICTING":
+        return "conflicts with main"
     checks = CHECKS.get(summary.checks_state(pr.get("statusCheckRollup")))
-    return checks or ("waiting to land" if REVIEWED.search(str(pr.get("body") or "")) else "in review")
+    reviewed = REVIEWED.search(HIDDEN.sub("", str(pr.get("body") or "")))
+    return checks or ("waiting to land" if reviewed else "checks passed")
 
 
 def helper(job: dict[str, Any], prs: dict[int, dict[str, Any]], now: datetime, hides: Hides) -> Task:

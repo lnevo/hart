@@ -247,7 +247,12 @@ class MacSessions(unittest.TestCase):
             ({"statusCheckRollup": check("IN_PROGRESS", ""), "body": reviewed}, "checks running"),
             ({"statusCheckRollup": check("COMPLETED", "FAILURE"), "body": reviewed}, "checks failed"),
             ({"statusCheckRollup": [], "body": reviewed}, "checks not started"),
-            ({"statusCheckRollup": passed, "body": "Not Reviewed: yet"}, "in review"),
+            ({"statusCheckRollup": passed, "body": "Not Reviewed: yet"}, "checks passed"),
+            ({"statusCheckRollup": passed, "body": "Reviewed: pending, findings to come"}, "checks passed"),
+            ({"statusCheckRollup": passed, "body": f"```\n{reviewed}\n```\n<!-- {reviewed} -->"}, "checks passed"),
+            ({"statusCheckRollup": passed, "body": reviewed, "labels": [{"name": "hold"}]}, "on hold"),
+            ({"statusCheckRollup": passed, "body": reviewed, "mergeable": "CONFLICTING"}, "conflicts with main"),
+            ({"statusCheckRollup": passed, "body": reviewed, "mergeable": "UNKNOWN"}, "waiting to land"),
             ({"statusCheckRollup": passed, "body": reviewed}, "waiting to land"),
         ]
         job = self.job("shipped", pr=7, state="review")
