@@ -1,9 +1,9 @@
 """build_layout_le.build: the three-level "HART Railroad" panel build_tables.py writes into tables.xml, built from
 the device maps and panel_items.json (the device-map switch-over), at the grid of the page's preferences.
 
-Staging on it: every staging turnout as the live panel in tables.xml has it (ident, name, type, continuing route and
-leg blocks), every staging mast resolving to the blocks and kind of slot masts.csv gives it, the panel's own items
-(panel_items.json) each once, no Entry/Exit sensor (parked), and the audits passing on it.
+The lower level on it: every lower level turnout as the live panel in tables.xml has it (ident, name, type, continuing
+route and leg blocks), every lower level mast resolving to the blocks and kind of slot masts.csv gives it, the panel's
+own items (panel_items.json) each once, no Entry/Exit sensor (parked), and the audits passing on it.
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ def page_prefs() -> dict:
 
 
 def optional_staging() -> set:
-    """Staging's optional block contents icons (preferences.json's lower section, le_labels): its parts, named
+    """The lower level's optional block contents icons (preferences.json's lower section, le_labels): its parts, named
     as the plugin reads them (the hand file gives their block IDs; hartlib.layout.layer_files.merged names them)."""
     from hartlib.layout import layer_files
 
@@ -109,9 +109,9 @@ class Cutover(unittest.TestCase):
 
     def test_staging_binds_only_the_staging_device_maps_blocks(self) -> None:
         staging_le = {b for b in T.used_blocks(self.le) if b in self.staging}
-        self.assertEqual(staging_le, self.staging)  # the staging device map's blocks, all drawn
+        self.assertEqual(staging_le, self.staging)  # the lower level device map's blocks, all drawn
 
-    # ---- turnouts and masts as the live panel and the staging facts have them
+    # ---- turnouts and masts as the live panel and the lower level facts have them
     def test_turnouts_keep_their_live_facts(self) -> None:
         idents = {sw.le_ident for sw in B.staging_switches().values()}
         self.assertLessEqual(idents, {t.get("ident") for t in self.le.findall("layoutturnout")})
@@ -172,9 +172,9 @@ class Cutover(unittest.TestCase):
         self.assertNotIn("Neville Island", texts)
         bcis = Counter(i.get("blockcontents") for i in self.le.findall("BlockContentsIcon"))
         self.assertEqual(set(bcis.values()), {1})  # one block contents icon per block
-        # but the optional ones with no clean spot (logged): staging's Track 31-33 with the fold on Main West (2026-12-28;
-        # Track 29-31 at candidate C1's grid, 2026-11-21; Track 27-29 and 31-33 at the 1920 x 1032 window's grid
-        # before it, 11-13 and 13-15 at 1900 x 1140)
+        # but the optional ones with no clean spot (logged): the lower level's Track 31-33 with the fold on Main West
+        # (2026-12-28; Track 29-31 at candidate C1's grid, 2026-11-21; Track 27-29 and 31-33 at the 1920 x 1032
+        # window's grid before it, 11-13 and 13-15 at 1900 x 1140)
         self.assertEqual(self.staging - set(bcis), {"Track 31-33"})
         self.assertLessEqual(self.staging - set(bcis), optional_staging())
         # the lamps and station clusters are parked: only the status cluster's sensor icons are on the panel
@@ -203,7 +203,7 @@ class Cutover(unittest.TestCase):
 
     def test_the_viewing_trials_are_retired(self) -> None:
         """build() without as_live (the retired viewing trials) stops; the trial cut-over copies, their options, the
-        staging guard and staging drawn alone (LEVELS, --levels) are retired too."""
+        staging guard and the lower level drawn alone (LEVELS, --levels) are retired too."""
         with self.assertRaisesRegex(B.BuildError, "retired.*as_live"):
             B.build()
         for name in (
@@ -241,8 +241,8 @@ def three_levels():
 
 
 class ThreeLevels(unittest.TestCase):
-    """Staging at the page's grid, with main and upper drawn below it, on internal turnouts and blocks under the
-    device map's names."""
+    """The lower level at the page's grid, with main and upper drawn below it, on internal turnouts and blocks under
+    the device map's names."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -253,7 +253,7 @@ class ThreeLevels(unittest.TestCase):
 
     def test_staging_is_joined_at_the_helix(self) -> None:
         # The helix-join release: the helix bumpers become anchors, their tracks run on
-        self.assertTrue([j for (b, j) in self.P.join_ends if b == 0])  # the helix joins reach staging
+        self.assertTrue([j for (b, j) in self.P.join_ends if b == 0])  # the helix joins reach the lower level
         self.assertEqual(self.names[staging_key(self.bands)]["joins"], "other")  # the build joins the helix
         self.assertEqual(sum(1 for s in self.le.findall("tracksegment") if s.get("hidden") == "yes"), 3)
         self.assertEqual(self.P.scale, B.grid(page_prefs(), B.plugin()[1])[0])
@@ -305,7 +305,7 @@ class ThreeLevels(unittest.TestCase):
         self.assertTrue(all(c.get("justification") == "right" for c in captions))
         self.assertEqual(len({box(l)[0] for l in lamps}), 1)  # ... lamps in a column beside them
         self.assertEqual(min(box(l)[0] for l in lamps) - rights.pop(), 4)
-        right = max(box(l)[0] + 21 for l in lamps)  # the lamps' right edge: by staging's drawn right edge
+        right = max(box(l)[0] + 21 for l in lamps)  # the lamps' right edge: by the lower level's drawn right edge
         frame = {self.P.name(o["ident"]) for o in self.P.segments + self.P.turnouts if o["band"] == 0}
         whole, _blocks = B.panel_items.drawn_boxes(self.le, B.plugin()[1], B.slots_module(), frame_idents=frame)
         self.assertGreater(right, whole[2])
@@ -369,9 +369,9 @@ class ThreeLevels(unittest.TestCase):
         centres = {round(int(el.get("x")) + jt.width(el.get("text"), int(el.get("size")), False) / 2) for el in yard}
         self.assertLessEqual(max(centres) - min(centres), 1, centres)
         # the engine house's buttons step alike; West Yard opens the other way since the fold on Main West
-        # (2026-12-28), so W-2's button stands east of W-1's: read from the parked station clusters (staging's
-        # le_labels extra_steps and extra_follow place them again when the Dispatcher System is unparked and its
-        # clusters go back to the plugin as extras)
+        # (2026-12-28), so W-2's button stands east of W-1's: read from the parked station clusters (the
+        # lower level's le_labels extra_steps and extra_follow place them again when the Dispatcher System is
+        # unparked and its clusters go back to the plugin as extras)
         parked_items = B.panel_items.load(PARKED_LAMPS)
         frame = {self.P.name(o["ident"]) for o in self.P.segments + self.P.turnouts if o["band"] == 0}
         whole, blocks = B.panel_items.drawn_boxes(self.le, B.plugin()[1], B.slots_module(), frame_idents=frame)
@@ -407,7 +407,7 @@ class ThreeLevels(unittest.TestCase):
         for name in ("Switch 7", "Switch 23", "Switch 35"):
             t = xo[name]
             self.assertLessEqual({t.get("blockname"), t.get("blockcname")}, lamps, name)
-        # staging from Plane to East End drawn two columns west (staging's le_shift): on the Layout Editor bands only,
+        # the lower level from Plane to East End drawn two columns west (its le_shift): on the Layout Editor bands only,
         # applied by the plugin; every other track keeps its length
         raw = B.schematic()[0]
         drawn = B.plugin()[1].drawn_bands(raw, page_prefs())
@@ -469,8 +469,8 @@ class ThreeLevels(unittest.TestCase):
         self.assertEqual({m.findtext("userName") for m in masts}, set(rows))
 
     def test_each_helix_track_is_one_block_through_its_join(self) -> None:
-        # one block from staging up the helix: the join anchor is no block boundary, no mast stands
-        # there, and the staging block is bound to the device map's virtual sensor
+        # one block from the lower level up the helix: the join anchor is no block boundary, no mast stands
+        # there, and the lower level block is bound to the device map's virtual sensor
         ix = B.slots_module().Index(self.le)
         for anchor, block in (("AGE1", "Track Helix Outer"), ("AGE2", "Track Helix Inner")):
             with self.subTest(anchor=anchor):
@@ -512,7 +512,7 @@ class ThreeLevels(unittest.TestCase):
             self.assertTrue(per_level[key], key)
             self.assertEqual({size[b] for b in per_level[key]}, {str(entry["block_contents_size"])}, key)
         self.assertEqual(set(per_level) - set(wanted), {"Lower"})
-        self.assertEqual(per_level["Lower"], staging)  # no block's icon moved between staging and a level
+        self.assertEqual(per_level["Lower"], staging)  # no block's icon moved between the levels
         self.assertEqual(set().union(*per_level.values()) - staging, set(size) - staging)
 
     def test_switch_numbers_and_track_names(self) -> None:
@@ -545,7 +545,7 @@ class ThreeLevels(unittest.TestCase):
 
 
 class Rebuilt(unittest.TestCase):
-    """The build is on the generator's base (hartlib.layout.tables_build.base: the template and the staging beans of
+    """The build is on the generator's base (hartlib.layout.tables_build.base: the template and the lower level beans of
     devices.csv, ADR-029), never on tables.xml, which is an output: the same base gives the same tables byte for
     byte, whose panel is the owner-approved one (le-panel)."""
 

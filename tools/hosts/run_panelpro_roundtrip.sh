@@ -3,7 +3,7 @@
 # derives the block paths from the panel, the configuration and panels are stored to a temporary file as the
 # PanelPro menu "Store Configuration and Panels" does, PanelPro quits, and the Store and the generated file
 # must be the same bytes once both are normalised (hartlib.layout.tables_normal.normalise_store: the envelope and the
-# derived block paths out, the panel past what a Store rewrites). Every staging block must have a derived path.
+# derived block paths out, the panel past what a Store rewrites). Every lower level block must have a derived path.
 # It prints PASS or FAIL, then runs jmri/build/schematic/check_layout_facts.py --tables on the Store, the one place the
 # stored-path leg check runs since tables.xml stores no paths; the run fails if either fails.
 #

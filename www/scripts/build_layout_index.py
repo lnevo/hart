@@ -64,7 +64,7 @@ class LayoutIndexError(Exception):
 
 
 class NameRecord(TypedDict, total=False):
-    """A staging row of the device master, as the index joins it ({} when a device has none)."""
+    """A lower level row of the device master, as the index joins it ({} when a device has none)."""
 
     current: str
     proposed: str
@@ -108,8 +108,9 @@ def load_render_mod() -> ModuleType:
 
 
 def load_names(path: Path) -> tuple[dict[str, NameRecord], dict[str, NameRecord]]:
-    """({system name: record}, {user name: record}) of staging's rows of the device master: its user name (current and
-    proposed, as the page keys them), cp, system name (hardware) and JMRI comment (hartlib.layout.devices.comment_of)."""
+    """({system name: record}, {user name: record}) of the lower level's rows of the device master: its user name
+    (current and proposed, as the page keys them), cp, system name (hardware) and JMRI comment
+    (hartlib.layout.devices.comment_of)."""
     by_hw: dict[str, NameRecord] = {}
     by_name: dict[str, NameRecord] = {}
     for row in device_master.load(path):
@@ -228,7 +229,7 @@ def load_devices(path: Path = PANEL, master_files: device_master.Files | None = 
 
 def load_cps(path: Path, switches: Path = paths.LAYOUT_DATA / "switches.csv") -> list[tuple[str, str]]:
     """(OS block number, control point) pairs, e.g. ("23a", "East End"), from the desk areas of stations.csv, every
-    level's (staging's only so far; a switch number is unique railroad-wide, so the levels cannot mix)."""
+    level's (the lower level's only so far; a switch number is unique railroad-wide, so the levels cannot mix)."""
     pairs = []
     for row in railroad_facts.station_group_rows(path, switches):
         for part in row["switches"].split(","):
