@@ -186,7 +186,7 @@ HARTLIB_OTHER = {
     "device_row_checks": "the device master's row checks",
     "switch_rows": "the switch list's rows, read and checked",
     "wiring_rows": "the wiring source's rows, read and checked",
-    "sml_qa": "the native SML QA's steps and the staging devices they drive",
+    "sml_qa": "the native SML QA's steps and the lower level devices they drive",
     "waybill_inventory": "the CC waybill label pairs on hand per STS shipment",
     "spot_waybills": "the waybill cards by card id",
     "sts_car_codes": "the STS car codes and the car type each stands for",
