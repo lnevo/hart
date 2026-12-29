@@ -1,6 +1,6 @@
 """device_map_as_built_reader.py's key grammar and load()'s drawn names, and as_built_mast_rows.py's checks of masts.csv's
 staging rows, over small fakes. None needs the schematic plugin; the band-level tests are in
-jmri/build/schematic/tests/test_staging_device_map.py."""
+jmri/build/schematic/tests/test_device_map_as_built_reader.py."""
 
 from __future__ import annotations
 

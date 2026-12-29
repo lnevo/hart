@@ -50,7 +50,7 @@ unit-portal test_tables_page	4
 unit-portal test_webp_companions	4
 unit-portal test_webp_pictures_kept	4
 unit-portal tiny	55
-unit-schematic test_block_layer_staging	4
+unit-schematic test_block_layer_as_built	4
 unit-schematic test_build_panels	4
 unit-schematic test_build_tables	5
 unit-schematic test_layout_facts	5

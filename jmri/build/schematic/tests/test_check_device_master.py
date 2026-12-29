@@ -18,7 +18,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("jmri/build/schematic")
 import check_device_master as cdm  # noqa: E402
 import device_map_as_built_reader as sdm  # noqa: E402
-import test_staging_device_map as tsdm  # noqa: E402  the staging band and an edited copy of the master
+import test_device_map_as_built_reader as tsdm  # noqa: E402  the staging band and an edited copy of the master
 
 
 class Master(unittest.TestCase):
