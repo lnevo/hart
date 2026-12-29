@@ -6,7 +6,7 @@ Status: owner's picks made, drafts for printing. Nothing here is published. From
 ## The picks
 
 - **Item 4, control point signs:** option A, the plate (owner, 2026-11-26). `out/cp-signs-A-plate.pdf` (and `.svg`):
-  thirteen plates, 62 x 42 mm, one page on US Letter at 100 percent. Each has a level colour band, the name and its
+  nine plates, 62 x 42 mm, one page on US Letter at 100 percent. Each has a level colour band, the name and its
   switches, and a dashed strip below it that marks where the stick is glued on the back.
 - **Item 5, crew board:** option B, the columns (owner, 2026-11-26). `out/crew-board-B-columns.pdf` (and `.svg`):
   tabloid (11 x 17 in) landscape, six tall cards left to right with the order number on top, destination colour
@@ -16,8 +16,8 @@ Status: owner's picks made, drafts for printing. Nothing here is published. From
 ## Where the facts come from
 
 - Control points, names, levels and switches: the interlockings of every level, read through hartlib
-  (`railroad_facts.read_interlockings`). Thirteen signs: Brick, Plane, Barn, East End, Princess (staging); CP 107, CP 123,
-  CP 127 (main); CP 201, CP 211, CP 217, CP 223, CP 225 (upper). Staging, Main and Upper are levels 1, 2 and 3.
+  (`railroad_facts.read_interlockings`). Nine signs: Brick, Plane, Barn, East End, Princess (lower); CP 101, CP 107,
+  CP 115, CP 123 (main). Lower, Main and Upper are levels 1, 2 and 3; the file has no upper interlockings.
 - Jobs and their order: "Jobs on the Board" in `www/data/briefing.json`: D749, NVL, CK1, Yardmaster, Dispatcher,
   Route 23.
 - Job colours and the colours' hex values: `ops/hart-ops/data/crew.json`.

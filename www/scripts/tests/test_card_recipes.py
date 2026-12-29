@@ -193,7 +193,7 @@ class TrackPlanFigures(unittest.TestCase):
         out = composites._plan_figures(text)
         self.assertEqual(out.count('style="width:880px"'), 2)
         self.assertNotIn("scale", out)
-        self.assertLess(out.index("Staging"), out.index("Main level"))
+        self.assertLess(out.index("Lower level"), out.index("Main level"))
 
     def test_a_missing_level_is_a_card_error(self) -> None:
         with self.assertRaisesRegex(CardError, "has 1 plan drawings"):
