@@ -133,6 +133,19 @@ def start_lands(call: ast.Call, judge: Judge, around: str) -> bool:
     return judge(f"echo {UNSEEN} | {text}" if {"stdin", "input", "**"} & given.keys() else text, around)
 
 
+def starts(code: str, judge: Callable[[str], bool]) -> bool:
+    # why: the commands the code plainly starts, and no guess about a word it does not show
+    nodes = parsed(code) or []
+    names = dict(imported(nodes))
+    for call in (n for n in nodes if isinstance(n, ast.Call)):
+        name = dotted(call.func, names)
+        if STARTS.fullmatch(name) or re.match(r"os\.(exec|spawn|posix_spawn)", name):
+            given = [*call.args, *(k.value for k in call.keywords if k.arg in ("args", "cmd", "input"))]
+            if any(judge(t) for v in given if not (t := command(v)).startswith(UNSEEN)):
+                return True
+    return False
+
+
 def helper_texts(nodes: Sequence[ast.AST]) -> Iterator[str]:
     # why: a repo helper may run what it is given, from any argument on: sh("make land"), gh(r, "pr", "merge", "5")
     for node in nodes:

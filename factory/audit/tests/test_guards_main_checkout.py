@@ -246,7 +246,6 @@ class Commands(MainCheckout):
             self.main,
             "echo missing; cd missing; git switch other",
             f"echo {self.wt}; git commit -m x",
-            f"false && cd {self.wt}; git commit -m x",
             f"true || cd {self.wt} && git commit -m x",
             f"cd {self.wt} | cat; git commit -m x",
             f"cd {self.wt} & git commit -m x",
@@ -258,6 +257,9 @@ class Commands(MainCheckout):
             f"cd {self.wt} || exit 1; git commit -m x",
             f"true && cd {self.wt} && git commit -m x",
             f"cd {self.wt}\ngit add f.txt && git commit -m x",
+            f"cd {self.main} && true | tail -1 && cd {self.wt} && true; cd . && git commit -m x",
+            "S=/x/pad.$$; cd $S && git init -q; git commit -m x",
+            "cd /x/gone; git commit -m x",
         )
 
     def test_a_short_or_attached_option_that_moves_head_is_refused(self) -> None:

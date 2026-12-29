@@ -26,14 +26,16 @@ def load() -> Any:
 
 def respond(data: dict[str, Any], now: datetime, mod: Any) -> dict[str, Any] | None:
     event, session = data.get("hook_event_name"), str(data.get("session_id") or "")
+    # why: a subagent's payload carries agent_id; it cannot clear, and the reading and ready marker are its parent's
+    if data.get("agent_id") and event in ("PreToolUse", "PostToolUse"):
+        return None
     if event == "PreToolUse":
         return spend_ready(data)
     if event == "SessionStart":
         # why: after a /clear or compact the old reading is stale; the line says so when none is fresh
         line = mod.gauge_line(mod.reading(session, now))
         return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": line}}
-    # why: a subagent's payload carries agent_id; it cannot clear, and the reading is its parent's
-    if event == "PostToolUse" and not data.get("agent_id"):
+    if event == "PostToolUse":
         text = mod.check_forecast(session, now)
         return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": text}} if text else None
     return None

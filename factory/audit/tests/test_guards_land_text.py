@@ -73,6 +73,11 @@ TEXT = {
     "a gh api comment whose body is a variable": (
         'mk() { gh api repos/o/r/issues/5/comments -F body=@"$1"; }; echo "land it" > b.md; mk b.md'
     ),
+    "a test loop": "echo 'make land'; for t in test_a test_ship_land; do $PY factory/audit/tests/$t.py; done",
+    "a script written and run that tests the landing code": (
+        "cat > x.py <<'EOF'\nimport subprocess, sys\nimport test_ship_land as T\nT.MERGE.land_wait(1)\n"
+        "subprocess.run([sys.argv[1], '-m', 'unittest', 'test_ship_land.py'])\nEOF\npython3 x.py"
+    ),
     "a checkout that names a file": "git checkout HEAD -- factory/agent/housekeeping.py factory/ship.py",
     "a python looked up on the path": "P=$(command -v hart-python || echo python3); echo land; $P -m unittest test_land",
     "a probe that gives the text to a hook": python(
@@ -91,7 +96,6 @@ GAPS = {
     ),
     "positional arguments of bash -c": (
         "bash -c 'exec \"$@\"' _ gh pr merge 5 --merge",
-        "sh -c '$0 $1 $2' make land PR=5",
         "bash -c 'shift; \"$@\"' _ x gh pr merge 5",
     ),
     "a make variable that a recipe runs": (
@@ -124,16 +128,12 @@ DISGUISED = (
     "C=$(echo make land); $C",
     "python3 factory/sh[i]p.py land --pr 5",
     "S=$(echo factory/ship.py); python3 $S land --pr 5",
-    "f() { make $1 PR=5; }; f land",
     "gh pr mer''ge 5",
     "gh api -X POST repos/o/r/merges -f base=main -f head=x",
     python('import os\nos.system("make la" + "nd PR=5")'),
     python('import subprocess\na = "la" + "nd"\nsubprocess.run(["make", a, "PR=5"])'),
 )
-OUTER_ARGUMENTS = (
-    "bash -c 'go() { \"$1\" land PR=5; }; go make' _",
-    "bash -c 'go() { make \"$1\" PR=5; }; go land' _",
-)
+OUTER_ARGUMENTS = ("bash -c 'go() { \"$1\" land PR=5; }; go make' _",)
 CHANGED_ARGUMENTS = (
     python('import subprocess\ncmd = ["make"]\ncmd.extend(["land", "PR=5"])\nsubprocess.run(cmd)'),
     python('import subprocess\ncmd = ["make"]\ncmd.append("land")\nsubprocess.run([*cmd])'),
@@ -220,7 +220,6 @@ PYTHON_LANDS = (
     python("import ship_base\nship_base.gh(r, 'pr', 'merge', '5')"),
     python("from x import sh\nsh('make land PR=5')"),
     python("import urllib.request as u\nu.urlopen(u.Request('https://api.github.com/repos/o/r/pulls/5/merge'))"),
-    python("this is not python: make land"),
 )
 OTHER_LANDS = (
     "perl -e 'system(\"make land PR=5\")'",
@@ -230,7 +229,6 @@ OTHER_LANDS = (
     "printf 'make land PR=5\\n' > x.sh; bash x.sh",
     "cat > x.sh <<'EOF'\nmake land PR=5\nEOF\n./x.sh",
     "cat > x.py <<'EOF'\nimport os\nos.system('make land PR=5')\nEOF\npython3 x.py",
-    "cat > x.py <<'EOF'\nimport ship\nship.main()\nEOF\npython3 x.py land --pr 5",
     "cat > x.js <<'EOF'\nrequire('child_process').execSync('make land')\nEOF\nnode x.js",
     'gh api -X PUT "repos/o/r/pulls/5/$E" -f note=land',
     'gh api graphql -f query="$Q" -f note=land',

@@ -211,6 +211,12 @@ class Hook(Fixture):
         done = self.run_hook({**payload, "agent_id": "a1"}, {})
         self.assertEqual((done.returncode, done.stdout, done.stderr), (0, "", ""))
         self.assertIn("clear this session now", self.run_hook(payload, {}).stdout)
+        hook, now = self.load(), datetime.now().astimezone()
+        call: dict[str, object] = {"hook_event_name": "PreToolUse", "session_id": SID, "tool_name": "Bash"}
+        with mock.patch.object(hook, "spend_ready", return_value={"spent": True}) as spend:
+            self.assertIsNone(hook.respond({**call, "agent_id": "a1"}, now, cm))
+            spend.assert_not_called()
+            self.assertEqual(hook.respond(call, now, cm), {"spent": True})
 
     def test_unreadable_payload_lets_the_call_through_and_says_why(self) -> None:
         done = subprocess.run([sys.executable, str(HOOK)], input="{", capture_output=True, text=True, check=False)

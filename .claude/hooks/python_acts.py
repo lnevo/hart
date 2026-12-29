@@ -54,6 +54,11 @@ def code_acts(
     return named(code + fed) if done is None else done
 
 
+def starts(cmd: SimpleCommand, does: Callable[[str], bool]) -> bool:
+    code = subagent_land.python_code(cmd, shell_parse.operands(list(cmd.words[1:]))[0])[0]
+    return land_python.starts(code, does)
+
+
 def imports_broker(cmd: SimpleCommand) -> bool:
     code = subagent_land.python_code(cmd, shell_parse.operands(list(cmd.words[1:]))[0])[0]
     return any(BROKER.fullmatch(full) for _, full in land_python.imported(land_python.parsed(code) or []))
