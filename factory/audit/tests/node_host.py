@@ -14,9 +14,15 @@ readline.createInterface({ input: process.stdin }).on('line', async (line) => {
   const { code, argv } = JSON.parse(line)
   let stdout = '', stderr = '', status = 0
   console.log = (...a) => { stdout += util.format(...a) + '\n' }
+  console.info = console.debug = console.log
   console.error = console.warn = (...a) => { stderr += util.format(...a) + '\n' }
+  const fail = (e) => { stderr += String((e && e.stack) || e); status = 1 }
+  process.on('unhandledRejection', fail)
   try { await vm.runInNewContext(code, { require, console, process: { argv: ['node', ...argv] } }) }
-  catch (e) { stderr += String((e && e.stack) || e); status = 1 }
+  catch (e) { fail(e) }
+  // node reports a rejection nobody handled only after the microtasks drain
+  await new Promise(setImmediate)
+  process.off('unhandledRejection', fail)
   for (const key of Object.keys(require.cache)) delete require.cache[key]
   process.stdout.write(JSON.stringify({ status, stdout, stderr }) + '\n')
 })
@@ -36,6 +42,8 @@ atexit.register(stop)
 
 def run(code: str, *argv: str, timeout: float = 60) -> subprocess.CompletedProcess[str]:
     """What `node -e code argv...` answers: its console output, and returncode 1 when it throws."""
+    if _HOSTS and _HOSTS[0].poll() is not None:
+        stop()
     if not _HOSTS:
         pipe = subprocess.PIPE
         _HOSTS.append(subprocess.Popen(["node", "-e", HOST], stdin=pipe, stdout=pipe, text=True, encoding="utf-8"))
@@ -47,5 +55,10 @@ def run(code: str, *argv: str, timeout: float = 60) -> subprocess.CompletedProce
     if not line:
         stop()
         raise AssertionError(f"node gave no answer in {timeout:g} s or ended")
-    done = json.loads(line)
-    return subprocess.CompletedProcess(["node"], done["status"], done["stdout"], done["stderr"])
+    try:
+        done = json.loads(line)
+        return subprocess.CompletedProcess(["node"], done["status"], done["stdout"], done["stderr"])
+    except (ValueError, KeyError, TypeError) as err:
+        # why: something else wrote to node's stdout, so every later reply would be one line late
+        stop()
+        raise AssertionError(f"node gave a reply that does not parse: {line!r}") from err

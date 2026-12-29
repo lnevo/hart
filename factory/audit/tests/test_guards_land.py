@@ -10,7 +10,7 @@ import tempfile
 import unittest
 import unittest.mock
 
-from guards_case import GIT_ONLY_PATH, ROOT, load, mock_env, run
+from guards_case import GIT_ONLY_PATH, ROOT, load, mock_env, run, start
 
 MAIN_GUARD = ROOT / ".claude/hooks/main_guard.py"
 sys.path.insert(0, str(ROOT / ".claude/hooks"))
@@ -267,7 +267,8 @@ class SubagentLand(unittest.TestCase):
             (0, HARMLESS_STDIN[0], AGENT, ""),
         ):  # fmt: skip
             with self.subTest(command=command, agent_id=agent_id), mock_env(HART_GUARD_OPERATING="0"):
-                done, here = run(MAIN_GUARD, command, self.repo, agent, agent_id), self.guard(command, agent_id, agent)
+                done = run(MAIN_GUARD, command, self.repo, agent, agent_id, by=start)
+                here = self.guard(command, agent_id, agent)
                 self.assertEqual((done.returncode, done.stderr), (here.returncode, here.stderr))
                 self.assertEqual(done.returncode, want)
 

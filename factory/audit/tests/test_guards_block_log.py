@@ -291,7 +291,8 @@ class OneFileADay(LogCase):
             ("worktree_sweep.py", "PostToolUse", 0, True),
             ("worktree_sweep.py", "SessionStart", 0, False),
         ):
-            done = call(HOOKS / hook, {**payload, "hook_event_name": event}, CLAUDE_PROJECT_DIR=self.tmp.name)
+            by = start if event == "SessionStart" else call  # why: one case starts the sweep as Claude Code does
+            done = by(HOOKS / hook, {**payload, "hook_event_name": event}, CLAUDE_PROJECT_DIR=self.tmp.name)
             self.assertEqual((done.returncode, old.exists()), (code, left), done.stderr)
 
 

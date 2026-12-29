@@ -20,7 +20,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests", ".claude/hooks")
 
-from guards_case import GIT_ONLY_PATH, ROOT, load, mock_env, run  # noqa: E402
+from guards_case import GIT_ONLY_PATH, ROOT, load, mock_env, run, start  # noqa: E402
 
 MAIN_GUARD = ROOT / ".claude/hooks/main_guard.py"
 SUBAGENT_GUARD = ROOT / ".claude/hooks/subagent_guard.py"
@@ -442,7 +442,7 @@ class SubagentGuard(unittest.TestCase):
             flag = Path(tmp) / "operating"
             flag.write_text(HOLDERS["agent"], encoding="utf-8")
             with mock_env(HART_OPERATING_FLAG=str(flag), **HOSTS):
-                done = run(SUBAGENT_GUARD, HOST_ACTIONS[0], str(own), agent="process-engineer", agent_id="a1")
+                done = run(SUBAGENT_GUARD, HOST_ACTIONS[0], str(own), agent="process-engineer", agent_id="a1", by=start)
             self.assertEqual(done.returncode, 2)
             self.assertIn("BLOCKED", done.stderr)
 
