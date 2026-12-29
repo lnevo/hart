@@ -1,6 +1,6 @@
 {
  "_sections": true,
- "_note": "Written by build_staging_sets.py (lower: stations, control_points, station_tracks), build_main_route.py (lower: name_main, milepost_route; main_upper: main_route) and build_device_map.py (main_upper: control_points, stations). Not edited by hand; hartlib.layout.layer_files merges it under plan_overrides.json (hand values win).",
+ "_note": "Written by build_station_sets.py (lower: stations, control_points, station_tracks), build_main_route.py (lower: name_main, milepost_route; main_upper: main_route) and build_device_map.py (main_upper: control_points, stations). Not edited by hand; hartlib.layout.layer_files merges it under plan_overrides.json (hand values win).",
  "lower": {
   "stations": {
    "Brick": [
@@ -106,7 +106,7 @@
    ],
    "Plane": []
   },
-  "_control_points": "Written by jmri/build/schematic/build_staging_sets.py from stations.csv (stations, station_tracks, and control_points: the desk areas, by desk_code); edit that file, not these keys.",
+  "_control_points": "Written by jmri/build/schematic/build_station_sets.py from stations.csv (stations, station_tracks, and control_points: the desk areas, by desk_code); edit that file, not these keys.",
   "milepost_route": [
    [
     "Helix Inner",
@@ -309,7 +309,7 @@
    }
   },
   "station_tracks": {},
-  "_control_points": "Written by jmri/build/schematic/build_staging_sets.py from stations.csv (stations, station_tracks, and control_points: the desk areas, by desk_code); edit that file, not these keys.",
+  "_control_points": "Written by jmri/build/schematic/build_station_sets.py from stations.csv (stations, station_tracks, and control_points: the desk areas, by desk_code); edit that file, not these keys.",
   "milepost_route": [
    [
     "Helix Outer",

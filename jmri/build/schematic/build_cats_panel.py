@@ -19,7 +19,7 @@ hand:
   signals.json[lower] + signal_head_plan.csv the masts drawn on staging (field and planned) and their templates
   The device master (level 1)   the block of a short unnamed track between two switches that has no JMRI block of its own:
                          the one block the staging device map's track between them holds
-                         (staging_device_map.staging_chains)
+                         (device_map_as_built_reader.staging_chains)
 Main and upper blocks are CTC on the CTC desk, as staging's are (CATS holds their signals and
 releases them, so a route set from staging up the helix stops at the first main or upper signal); the ABS twin
 turns them ABS with the rest. They take their names from the block rows of

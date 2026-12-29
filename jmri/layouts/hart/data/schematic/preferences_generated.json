@@ -1,6 +1,6 @@
 {
  "_sections": true,
- "_note": "Written by build_staging_sets.py (lower: detail_sheets, from sheets.csv). Not edited by hand; hartlib.layout.layer_files merges it under preferences.json (hand values win).",
+ "_note": "Written by build_station_sets.py (lower: detail_sheets, from sheets.csv). Not edited by hand; hartlib.layout.layer_files merges it under preferences.json (hand values win).",
  "lower": {
   "detail_sheets": {
    "Brick and Plane": [
@@ -72,7 +72,7 @@
     "39"
    ]
   },
-  "_detail_sheets": "Layer 3: the station sheets `schematic detail` draws, name to switches. May overlap the stations (stations.csv). South Yard covers the yard and the Barn (owner, 2026-11-14); West Yard pairs the hand map with Brick and Plane; Princess is the hand map's Shenango. Written by jmri/build/schematic/build_staging_sets.py from sheets.csv (each sheet the sorted union of its stations' switches); edit that file, not this key."
+  "_detail_sheets": "Layer 3: the station sheets `schematic detail` draws, name to switches. May overlap the stations (stations.csv). South Yard covers the yard and the Barn (owner, 2026-11-14); West Yard pairs the hand map with Brick and Plane; Princess is the hand map's Shenango. Written by jmri/build/schematic/build_station_sets.py from sheets.csv (each sheet the sorted union of its stations' switches); edit that file, not this key."
  },
  "main_upper": {
   "detail_sheets": {
@@ -104,6 +104,6 @@
     "145"
    ]
   },
-  "_detail_sheets": "Layer 3: the station sheets `schematic detail` draws, name to switches. May overlap the stations (stations.csv). Written by jmri/build/schematic/build_staging_sets.py from sheets.csv (each sheet the sorted union of its stations' switches); edit that file, not this key."
+  "_detail_sheets": "Layer 3: the station sheets `schematic detail` draws, name to switches. May overlap the stations (stations.csv). Written by jmri/build/schematic/build_station_sets.py from sheets.csv (each sheet the sorted union of its stations' switches); edit that file, not this key."
  }
 }

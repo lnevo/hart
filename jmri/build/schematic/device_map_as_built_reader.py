@@ -3,11 +3,11 @@
 
 The turnout and feedback rows of level 1 of the device master are kept by hand but for their wiring cells, which
 build_device_map.py writes from wiring.csv (stations.csv's desk areas are staging's control points,
-build_staging_sets.py). The block and occupancy rows are the one block builder's (build_device_map.py, block_layer),
+build_station_sets.py). The block and occupancy rows are the one block builder's (build_device_map.py, block_layer),
 which carries each row's field facts over, writes its detector's wiring from wiring.csv (level 1 rows) and owns which
 blocks there are and what each holds; it writes the mast and head rows too (device_map_as_built_masts.py, from those block
 rows), and build_masts.py writes masts.csv from them. Edit these files, not a panel. This module reads them (load;
-masts.csv's rows through staging_mast_rows: load_masts, load_signal_masts, mast_facts, re-exported here) and stops
+masts.csv's rows through as_built_mast_rows: load_masts, load_signal_masts, mast_facts, re-exported here) and stops
 on a file not in its shape; check_device_master.py --check
 (`make panels`, factory/check.sh) holds them, and every device row, to tables.xml and the schematic.
 
@@ -34,7 +34,7 @@ Files (jmri/layouts/hart/data/, schematic/ for the rest):
   masts do. The device maps leave parts out (hartlib.layout.devices.OUT_OF_MAPS), so load() reads them from the master.
 - stations.csv (level, station, switches, tracks, desk_code, notes): the stations, and through their desk codes
   staging's control points, the desk areas (hartlib.layout.railroad_facts.read_desk_areas, the one reader; desk_areas()
-  here). build_staging_sets.py writes plan_generated.json's lower section (control_points, stations and
+  here). build_station_sets.py writes plan_generated.json's lower section (control_points, stations and
   station_tracks) and the `detail_sheets` preference from it and sheets.csv (other readers take the areas' rows
   through hartlib.layout.railroad_facts.station_group_rows).
 - masts.csv (hartlib.layout.level_masts, every level's masts), its level 1 rows. A mast's kind of slot follows from its
@@ -67,7 +67,7 @@ Every piece of the drawing is on exactly one row.
 
 The panel's own icons and labels are not device facts and are not here: the status cluster, captions and backdrop
 are in panel_items.json (panel_items.py); the occupancy lamps and station clusters are parked with the Dispatcher
-System (jmri/layouts/hart/parked/staging_panel_lamps.json).
+System (jmri/layouts/hart/parked/lower_panel_lamps.json).
 """
 
 from __future__ import annotations
@@ -92,9 +92,9 @@ from hartlib.layout import drawing_keys, railroad  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 from plan_bands import Band  # noqa: E402  the plugin's solved band shapes
 from plan_tracks import Leg  # noqa: E402
-from staging_records import Idents, Row, StagingNames, TrackRuns  # noqa: E402  the records
+from as_built_records import Idents, Row, StagingNames, TrackRuns  # noqa: E402  the records
 from strand_records import Ref, StagingMapError  # noqa: E402
-from staging_mast_rows import (  # noqa: E402,F401  masts.csv's staging rows; re-exported: callers read them here
+from as_built_mast_rows import (  # noqa: E402,F401  masts.csv's staging rows; re-exported: callers read them here
     DEVICE_MAP,
     LEVEL,
     MASTS,

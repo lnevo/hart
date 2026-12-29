@@ -57,7 +57,7 @@ def band():
     return {"nodes": nodes, "strands": strands}
 
 
-# the staging tracks (staging_device_map.staging_chains): TO1 leg B to TO2 leg A holds
+# the staging tracks (device_map_as_built_reader.staging_chains): TO1 leg B to TO2 leg A holds
 # OS Switch 1 then OS Switch 2a
 CHAINS = [
     {"ends": [("TO1", "B"), ("TO2", "A")], "blocks": ["OS Switch 1", "OS Switch 2a"]},

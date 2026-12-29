@@ -1,4 +1,4 @@
-"""staging_device_map.py: staging's facts in the device map's form, their rules, and what reads them."""
+"""device_map_as_built_reader.py: staging's facts in the device map's form, their rules, and what reads them."""
 
 from __future__ import annotations
 
@@ -19,8 +19,8 @@ import hartlib.root  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("jmri/build/schematic")
 import check_device_master as cdm  # noqa: E402
-import staging_device_map as sdm  # noqa: E402
-import staging_mast_rows as smr  # noqa: E402
+import device_map_as_built_reader as sdm  # noqa: E402
+import as_built_mast_rows as smr  # noqa: E402
 import strand_keys as sk  # noqa: E402
 from hartlib.layout import devices, drawing_keys, layer_files  # noqa: E402
 

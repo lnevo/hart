@@ -8,7 +8,7 @@ reader still makes its own deeper checks (an XML snippet that parses, a track ID
     jmri/layouts/hart/data/schematic/plan_overrides.json   hartlib.layout.layer_files, plan_bands.band_places, track_names,
                                                            build_layout_docs.py (staging scale_ratio)
     jmri/layouts/hart/data/schematic/preferences.json      hartlib.layout.layer_files, map_revision (revision, date),
-                                                           host_screen.py, track_names.pref_section, build_staging_sets
+                                                           host_screen.py, track_names.pref_section, build_station_sets
     jmri/layouts/hart/data/schematic/panel_items.json      hartlib.layout.hand_lists.read_panel_items, panel_items.load
     www/scripts/published-files.json                       portal_common, make_share_cards, serve_portal,
                                                            prepare_site, factory/audit/portal_inputs
@@ -432,7 +432,7 @@ HOST_SCREEN = with_rule(
     obj({"size": arr(whole(1), min=2, max=2), "taskbar": whole(0)}, required=("size", "taskbar"), closed=True),
     _taskbar_below_height,
 )
-# build_staging_sets.py writes these sections' detail_sheets to preferences_generated.json: a hand one would win
+# build_station_sets.py writes these sections' detail_sheets to preferences_generated.json: a hand one would win
 GENERATED_DETAIL_SHEETS = ("lower", "main_upper")
 
 

@@ -72,7 +72,7 @@ PORTAL_VENDORED = ("ops/hart-ops/operator_logos/**", "external/sts-docker-data/R
 # docs/wiring/scripts/lcos_head_rules.py, read masts.csv, the SML snapshot and the staging plan)
 PORTAL_VIEWS = tuple(
     p.relative_to(paths.REPO_ROOT).as_posix()
-    for p in (level_masts.PATH, level_masts.SML_SNAPSHOT, paths.REPO_ROOT / "docs/wiring/lcos-staging-plan.json")
+    for p in (level_masts.PATH, level_masts.SML_SNAPSHOT, paths.REPO_ROOT / "docs/wiring/lcos-lower-plan.json")
 ) + (
     # why: the rule page's data (site_views) and the counts on behind/agents.html (agents_page)
     "wiki/rulings.toml",

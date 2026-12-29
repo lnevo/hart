@@ -40,7 +40,7 @@ those levels:
   blocks.
 
 Track lengths need the plan file (plan_source.PLAN: private, never committed), its railroad only. Without it, --check
-checks the OS rows only and says so; a write stops. OS lengths need only the plan's parts list, parts.json. Which block is on which track comes from the staging device map (staging_device_map.load) on the staging
+checks the OS rows only and says so; a write stops. OS lengths need only the plan's parts list, parts.json. Which block is on which track comes from the staging device map (device_map_as_built_reader.load) on the staging
 band, and from the device master on main and upper.
 """
 
@@ -69,7 +69,7 @@ hartlib.root.use("jmri/build/schematic")
 import le_common as lc  # noqa: E402
 import plan_source  # noqa: E402
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, hartlib paths and the pinned plugin
-import staging_device_map as sdm  # noqa: E402  the staging band and its blocks
+import device_map_as_built_reader as sdm  # noqa: E402  the staging band and its blocks
 import strand_keys  # noqa: E402
 from strand_records import StagingMapError  # noqa: E402
 from hartlib.layout import block_lengths, railroad  # noqa: E402

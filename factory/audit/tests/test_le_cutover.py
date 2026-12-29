@@ -57,7 +57,7 @@ tables, paths = T.tables, T.paths
 LIVE = "HART Railroad"
 SIZE_ATTRS = {"panelwidth", "panelheight", "windowwidth", "windowheight", "x", "y"}
 STATUS = {"sensoricon": {"Bridge HBLOOP", "SML Mode", "Track Power"}, "signalheadicon": {"IH9990"}}
-PARKED_LAMPS = B.parked.FOLDER / "staging_panel_lamps.json"
+PARKED_LAMPS = B.parked.FOLDER / "lower_panel_lamps.json"
 
 
 def item_elements(data: dict) -> list[ET.Element]:

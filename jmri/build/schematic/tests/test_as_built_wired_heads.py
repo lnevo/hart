@@ -18,7 +18,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("jmri/build/schematic")
 import build_device_map as bdm  # noqa: E402
 import device_map_as_built_masts as dabm  # noqa: E402
-import staging_mast_rows as smr  # noqa: E402
+import as_built_mast_rows as smr  # noqa: E402
 from hartlib.layout import devices, wiring  # noqa: E402
 
 SIX_LB = "mast:5:B:west:single"  # Head 6LB's device ID: wiring.csv keys a head by it (naming-layers step 5)

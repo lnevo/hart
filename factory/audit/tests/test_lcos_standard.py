@@ -1,5 +1,5 @@
 """lcos_standard.py and lcos_remote_slots.py: the LCOS standard (ruling 15) reproduces the reviewed staging plan
-(docs/wiring/lcos-staging-plan.json) head by head, its switch classes and statuses on small synthetic masts, and the
+(docs/wiring/lcos-lower-plan.json) head by head, its switch classes and statuses on small synthetic masts, and the
 per-node remote slots (ruling 16): the reviewed staging heads' fill, numbering and order, and overflow."""
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-PLAN = ROOT / "docs/wiring/lcos-staging-plan.json"
+PLAN = ROOT / "docs/wiring/lcos-lower-plan.json"
 WIRING = ROOT / "docs/wiring/scripts"
 STD = load_module("lcos_standard", WIRING / "lcos_standard.py")
 SLOTS = load_module("lcos_remote_slots", WIRING / "lcos_remote_slots.py")

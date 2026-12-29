@@ -1,6 +1,6 @@
 """Mast parity between the hand-drawn "HART Railroad" panel, as its masts are frozen in
 jmri/layouts/hart/data/schematic/staging_le/masts.csv (retired) and now kept in the staging device map's form
-(schematic/masts.csv, staging_device_map.mast_facts), and the generated panel of the three-level cut-over
+(schematic/masts.csv, device_map_as_built_reader.mast_facts), and the generated panel of the three-level cut-over
 candidate (staging), whose name is "HART Railroad".
 
 Signal Mast Logic discovery, the Dispatcher System and Entry/Exit never read a mast icon: they read the slot a mast
@@ -138,7 +138,7 @@ class MastParity(unittest.TestCase):
             self.assertNotIn(icon.get("signalmast"), icons, "two icons for one mast")
             icons[icon.get("signalmast")] = icon
         self.assertEqual(set(icons), set(self.gen))
-        # hidden for a virtual mast (staging_device_map.mast_facts), as every icon of it was on the hand-drawn panel
+        # hidden for a virtual mast (device_map_as_built_reader.mast_facts), as every icon of it was on the hand-drawn panel
         live_hidden = {n: "yes" if m["hidden"] else "no" for n, m in self.frozen.items()}
         # and for a main or upper virtual mast, a destination at a buffer stop (mast_plan)
         from hartlib.layout import level_masts

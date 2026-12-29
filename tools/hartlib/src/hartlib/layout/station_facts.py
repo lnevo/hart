@@ -73,7 +73,7 @@ class DeskArea:
     """A desk area: the stations of one level that share a desk code, named by the first of them in
     the file. Its switches are its stations' own: a station's switches less those of the stations nested in it (a
     station whose switches all lie in another's), in file order. These are the control
-    points the drawings bracket and the CATS desks name (plan_generated.json's control_points, build_staging_sets)."""
+    points the drawings bracket and the CATS desks name (plan_generated.json's control_points, build_station_sets)."""
 
     line: int  # the naming station's line
     level: int

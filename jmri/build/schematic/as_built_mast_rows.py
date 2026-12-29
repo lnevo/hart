@@ -1,7 +1,7 @@
-"""masts.csv's staging rows (hartlib.layout.level_masts, its level 1 rows) as staging_device_map's readers take them: the
-plugin's drawn masts (load_masts, which staging_device_map.load runs), build_signals.py's masts and signals.json rows
+"""masts.csv's staging rows (hartlib.layout.level_masts, its level 1 rows) as device_map_as_built_reader's readers take them: the
+plugin's drawn masts (load_masts, which device_map_as_built_reader.load runs), build_signals.py's masts and signals.json rows
 (load_signal_masts, signal_rows) and test_le_mast_parity.py's facts (mast_facts). A mast's kind of slot follows from
-its row (mast_kind). staging_device_map re-exports load_signal_masts, mast_facts and signal_rows.
+its row (mast_kind). device_map_as_built_reader re-exports load_signal_masts, mast_facts and signal_rows.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from hartlib.layout import devices, level_masts  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 from hartlib.layout import railroad  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
-from staging_records import MastFact, MastKind, Row, SignalMast, StagingMast  # noqa: E402
+from as_built_records import MastFact, MastKind, Row, SignalMast, StagingMast  # noqa: E402
 from strand_records import StagingMapError  # noqa: E402
 
 LEVEL = int(railroad.STAGING_LEVEL)  # staging's level, as masts.csv and the device master number it

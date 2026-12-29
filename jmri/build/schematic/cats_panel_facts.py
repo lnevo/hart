@@ -17,7 +17,7 @@ hartlib.root.use("jmri/build/schematic")
 import publish_draft as pd  # noqa: E402  the pinned plugin and the sheet cache
 from map_error import MapError  # noqa: E402
 import plan_bands  # noqa: E402
-import staging_device_map as sdm  # noqa: E402  the staging tracks and their blocks (the staging rows of the device master)
+import device_map_as_built_reader as sdm  # noqa: E402  the staging tracks and their blocks (the staging rows of the device master)
 from hartlib.layout import hand_lists, railroad  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 from hartlib.core import paths as core_paths  # noqa: E402
@@ -40,7 +40,7 @@ StagingChain = dict[str, Any]  # {ends: [(le_ident or "END", band port), ...], b
 
 
 class StagingTracks:
-    """The staging tracks between switches and ends, each with its blocks in order: staging_device_map.staging_chains
+    """The staging tracks between switches and ends, each with its blocks in order: device_map_as_built_reader.staging_chains
     (ends by switches.csv le_ident)."""
 
     def __init__(self, chains: list[StagingChain]) -> None:
@@ -109,7 +109,7 @@ class Facts:
 
 
 def staging_tracks() -> list[StagingChain]:
-    """The staging tracks (staging_device_map.staging_chains) of the staging band as the Layout Editor draws it."""
+    """The staging tracks (device_map_as_built_reader.staging_chains) of the staging band as the Layout Editor draws it."""
     try:
         with pd.cache_on():
             band, _opts, _core = sdm.staging_band()

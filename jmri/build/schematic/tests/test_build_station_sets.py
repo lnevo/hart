@@ -1,4 +1,4 @@
-"""build_staging_sets.py: stations.csv and sheets.csv give staging's control points (desk areas), stations and sheets in every place they are
+"""build_station_sets.py: stations.csv and sheets.csv give staging's control points (desk areas), stations and sheets in every place they are
 read, drift is caught by --check, and a bad master row stops with the file and line."""
 
 import contextlib
@@ -17,8 +17,8 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
-import build_staging_sets as S  # noqa: E402
-from hartlib.layout import devices  # noqa: E402  (build_staging_sets put hartlib on the path)
+import build_station_sets as S  # noqa: E402
+from hartlib.layout import devices  # noqa: E402  (build_station_sets put hartlib on the path)
 
 HEAD = "level,station,switches,tracks,desk_code,notes\n"
 ID_HEAD = "station_id," + HEAD  # a stations.csv a sheet can name its stations from

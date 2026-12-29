@@ -16,7 +16,7 @@ ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("docs/wiring/scripts")
 import lcos_head_rules as RULES  # noqa: E402
 
-DOC = json.loads((ROOT / "docs/wiring/lcos-staging-plan.json").read_text(encoding="utf-8"))
+DOC = json.loads((ROOT / "docs/wiring/lcos-lower-plan.json").read_text(encoding="utf-8"))
 PLAN = DOC["heads"]
 LEFT_OUT = {h for r in DOC["left_out"] for h in r["heads"]}
 

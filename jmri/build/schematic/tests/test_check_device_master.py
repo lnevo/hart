@@ -17,8 +17,8 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
 import check_device_master as cdm  # noqa: E402
-import staging_device_map as sdm  # noqa: E402
-import test_staging_device_map as tsdm  # noqa: E402  the staging band and an edited copy of the master
+import device_map_as_built_reader as sdm  # noqa: E402
+import test_device_map_as_built_reader as tsdm  # noqa: E402  the staging band and an edited copy of the master
 
 
 class Master(unittest.TestCase):
@@ -140,7 +140,7 @@ class RowRules(Master):
         self.assertEqual(len(got), 2, got)
 
     def test_a_k_of_n_key_reads_its_strands_ends(self):
-        """block_end_cps reads a trial name by its piece (staging_device_map.piece_of), so the k-th of a strand's n
+        """block_end_cps reads a trial name by its piece (device_map_as_built_reader.piece_of), so the k-th of a strand's n
         blocks has the strand's end switches, as a whole strand's key does; a key that is no track key stops."""
         rows = [
             (2, dict(level="2", layer="block", user_name="Track A", trial_name="Track 121A-123B 1/2")),
@@ -518,7 +518,7 @@ class CheckParts(Master):
 
 
 class StagingLoad(unittest.TestCase):
-    """staging_device_map.load holds its rows to the same rules, naming the line."""
+    """device_map_as_built_reader.load holds its rows to the same rules, naming the line."""
 
     _copy = tsdm.Files._copy
 

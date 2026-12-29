@@ -93,7 +93,7 @@ class Tables:
         self.points = {p.get("ident"): p for p in panel.iter("positionablepoint")}
         self.paths_stored = bool(self.paths)
         # a part (the device master's part_of) is a JMRI block of its own inside another block; the
-        # legs in switches.csv name the blocks a part is inside, as the masts read them (staging_device_map.os_layer)
+        # legs in switches.csv name the blocks a part is inside, as the masts read them (device_map_as_built_reader.os_layer)
         self.part_of: dict[str, str] = dict(parts or {})
         self.sensor_system = {
             (s.findtext("userName") or "").strip(): (s.findtext("systemName") or "").strip()

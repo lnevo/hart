@@ -21,11 +21,11 @@ from hartlib.layout import level_masts as level_masts_lib  # noqa: E402  masts.c
 def mast_turnouts(rows: list[dict], facts: dict | None = None) -> dict[str, tuple[str, str | None, str]]:
     """{mast: (the mast file that lists it, the turnout name the panel binds its switch by or None, its kind of slot
     there)} of every mast of masts.csv, the turnout from its `switch`: a base level's (staging) through the device
-    map's turnout row (`facts`, default staging_device_map.mast_facts: its jmri_name), an added level's (`rows`,
+    map's turnout row (`facts`, default device_map_as_built_reader.mast_facts: its jmri_name), an added level's (`rows`,
     read_level_masts) as the device map's turnout user name, "Switch <switch>" (le_names.level_names names those
     turnouts by it). Only a turnout mast has a switch; a virtual mast is an end bumper one. Stops on a mast given in
     both."""
-    import staging_device_map as sdm
+    import device_map_as_built_reader as sdm
 
     if facts is None:
         try:

@@ -7,7 +7,7 @@
   14 and the main level's 10, with no block or occupancy rows of their own; Track Scale is one block, none of it in
   OS Switch 7. Every level's trial names are switch-and-leg keys, so a new export's edge ids leave every row as it
   is (Readers' renumber test);
-- the block layer the readers build from those rows: staging_device_map.load's {strand: blocks} over the staging
+- the block layer the readers build from those rows: device_map_as_built_reader.load's {strand: blocks} over the staging
   drawing, by the drawing's own keys (OS placeholders and track pieces, from the first end of each piece), and the
   main and upper rows build_device_map.build() writes.
 
@@ -31,7 +31,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("jmri/build/schematic/tests", "jmri/build/schematic")  # repo_read_only.py
 
 import build_device_map as bdm  # noqa: E402
-import staging_device_map as sdm  # noqa: E402
+import device_map_as_built_reader as sdm  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
 from plugin_needed import skip_or_fail  # noqa: E402
 from repo_read_only import RepoReadOnly  # noqa: E402

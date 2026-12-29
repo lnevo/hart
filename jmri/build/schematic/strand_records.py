@@ -12,5 +12,5 @@ Joined = Mapping[tuple[int, str], tuple[int, str]]  # the plugin's connector par
 
 
 class StagingMapError(RuntimeError):
-    """Staging's device-map rows, masts.csv's staging rows or the staging drawing break a rule staging_device_map reads
+    """Staging's device-map rows, masts.csv's staging rows or the staging drawing break a rule device_map_as_built_reader reads
     them by; the message names the file and row, or the switch or track."""

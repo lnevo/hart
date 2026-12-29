@@ -362,7 +362,7 @@ class KindsTest(ContractCase):
             layout + "data/devices_generated.csv",
             layout + "data/wiring.csv",
             layout + "output/signal_head_plan.csv",
-            "docs/wiring/lcos-staging-plan.json",
+            "docs/wiring/lcos-lower-plan.json",
             "docs/ops/README.md",
             "docs/ops/schematic-system-draft.svg",
             "www/data/gallery.json",

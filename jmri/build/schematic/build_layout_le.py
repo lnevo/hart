@@ -11,13 +11,13 @@ retired: the live panel is approved, and approval.py's `le-panel` fingerprint of
 tables_layout_staging.xml) are retired; build() without as_live stops and says so.
 
 One input path. Every level is drawn from its device map: staging
-from the level 1 rows of the device master, stations.csv (its desk areas) and masts.csv (staging_device_map.load: each switch's
+from the level 1 rows of the device master, stations.csv (its desk areas) and masts.csv (device_map_as_built_reader.load: each switch's
 turnout and OS block, each track's blocks in order by the drawing's keys, each switch's normal leg from
 switches.csv, its turnout ident from the same file), main and upper from the rest of the device master and
 masts.csv's other rows (level_names, level_masts). The panel's own icons and labels, and its attributes, are
 panel_items.json (panel_items.py): the status cluster panel_status.py drives, the frame captions, the helix
 destination labels and the backdrop, each tied to the staging track. The occupancy lamps and station clusters are
-parked with the Dispatcher System (jmri/layouts/hart/parked/staging_panel_lamps.json); Entry/Exit sensors are not
+parked with the Dispatcher System (jmri/layouts/hart/parked/lower_panel_lamps.json); Entry/Exit sensors are not
 bound (parked). The build reads no panel in the tables: only the schematic, those files and the tables' beans.
 
 Three levels. All three bands are drawn at one grid from the page's preferences: across, the plugin's cell times
@@ -86,7 +86,7 @@ hartlib.root.use("jmri/build/schematic")
 import helix_labels  # noqa: E402
 import panel_items  # noqa: E402  the panel's fixed items and attributes (panel_items.json)
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, INPUTS, hartlib paths and the pinned plugin
-import staging_device_map as sdm  # noqa: E402  the staging device map
+import device_map_as_built_reader as sdm  # noqa: E402  the staging device map
 from hartlib.layout import parked  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 from hartlib.core import paths as core_paths  # noqa: E402
@@ -206,7 +206,7 @@ def build(
     base_data: bytes | None = None,
 ) -> LeBuild:
     """The panel added to the base tables: every band, staging under the staging device map's names
-    (staging_device_map.load), main and upper under the device master's (level_names), drawn at the three-level grid
+    (device_map_as_built_reader.load), main and upper under the device master's (level_names), drawn at the three-level grid
     (module text). `as_live`: the base (base_tables; module text) with the panel added, under panel_items.json's name
     and attributes; it must be given: without it (the viewing trials, retired) the build stops. Nothing is read from
     a panel in the tables. `base_data`: base_tables() already built."""
@@ -286,7 +286,7 @@ def _drawn(bands: list[Any], page: Mapping[str, Any], le_mod: Any, core: Any) ->
 
 def _staging_band(bands: list[Any]) -> tuple[str, list[Any]]:
     """(the staging band's key, each band's level). One band of the staging level (STAGING_LEVELS), drawn first: the
-    staging band, which the staging device map names (staging_device_map.load reads that band, found by its level)
+    staging band, which the staging device map names (device_map_as_built_reader.load reads that band, found by its level)
     and every other level is drawn under; its key is the plugin's key for the names and options given for it."""
     levels_of = band_levels(bands)
     if base_bands(bands) != [0]:
@@ -320,7 +320,7 @@ class _Items(NamedTuple):
 
 def _names(bands: list[Any], staging: str, adds: bool, d: _Drawing) -> _Names:
     """(names by band key, masts.csv's main and upper rows, the staging band's keys). Main and upper from the device
-    master and masts.csv; staging from the staging device map (staging_device_map.load of the staging band)."""
+    master and masts.csv; staging from the staging device map (device_map_as_built_reader.load of the staging band)."""
     names, _lengths = level_names(bands, d.le_mod, page=d.page) if adds else ({}, {})
     level_rows = read_level_masts() if adds else []
     skip = base_keys(bands)  # the staging band's: its names are the staging device map's

@@ -23,7 +23,7 @@ HandListError naming the file and line (every read of layout data goes through h
   machine is unparked.
 - retired_virtual_masts.csv (schematic/): read_retired_masts, {mast: system name} with each row checked, so a dropped
   mast's ordinal stays taken. jmri/build/schematic/mast_plan.py (read_retired) reads it here.
-- sheets.csv (schematic/): read_sheet_rows, the rows with their lines; jmri/build/schematic/build_staging_sets.py
+- sheets.csv (schematic/): read_sheet_rows, the rows with their lines; jmri/build/schematic/build_station_sets.py
   (read_sheets) checks them against the stations.
 - panel_items.json (schematic/): read_panel_items, the parsed file; jmri/build/schematic/panel_items.py (load) checks its
   items, for build_layout_le.py.
@@ -517,7 +517,7 @@ def read_sheet_rows(path: Path = SHEETS_FILE) -> list[tuple[int, dict[str, str]]
     """(line, row) of each station detail sheet (SHEET_COLUMNS and notes, values stripped; railroad_facts.read_rows):
     its sheet_id (sheet:<name in lower-case words joined by ->), level, name and its stations as station_ids of
     stations.csv, ';' between them. Stops (FactsError) on a missing column or a row of the wrong length; what the
-    cells may hold is the reader's (build_staging_sets.read_sheets)."""
+    cells may hold is the reader's (build_station_sets.read_sheets)."""
     return read_rows(path, SHEET_COLUMNS, optional=("notes",))
 
 

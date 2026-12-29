@@ -300,19 +300,19 @@ class SheetRows(Temp):
         rows = hand_lists.read_sheet_rows()
         self.assertTrue(rows)
         self.assertTrue(all(set(hand_lists.SHEET_COLUMNS) <= set(r) for _line, r in rows))
-        import build_staging_sets
+        import build_station_sets
 
-        _areas, stations = build_staging_sets.read_masters()
+        _areas, stations = build_station_sets.read_masters()
         named = []
         for level in (1, 2):
-            mine = build_staging_sets.read_masters(level=level)[1]
-            named += [s.name for s in build_staging_sets.read_sheets(mine, level=level)]
+            mine = build_station_sets.read_masters(level=level)[1]
+            named += [s.name for s in build_station_sets.read_sheets(mine, level=level)]
         self.assertEqual(named, [r["sheet"] for _l, r in rows])
         path = self.copy(hand_lists.SHEETS_FILE, lambda t: t.replace("stations", "stops", 1))
         with self.assertRaisesRegex(railroad.FactsError, "no column stations"):
             hand_lists.read_sheet_rows(path)
-        with self.assertRaisesRegex(build_staging_sets.SetsError, "no column stations"):
-            build_staging_sets.read_sheets(stations, path)
+        with self.assertRaisesRegex(build_station_sets.SetsError, "no column stations"):
+            build_station_sets.read_sheets(stations, path)
 
 
 class PanelItems(Temp):
