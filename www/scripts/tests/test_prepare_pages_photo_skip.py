@@ -10,6 +10,7 @@ import io
 import json
 import os
 import random
+import shutil
 import sys
 import unittest
 from pathlib import Path
@@ -178,33 +179,58 @@ class PhotoSkip(base.FullBuild):
         self.edit_page("docs/grid.html", '<h1>Grid</h1><div data-card-thumbs><a href="photo.html">Photo</a></div>')
         self.track("data/crew.json", json.dumps({"crew": [{"name": "a", "img": "assets/gallery/night/p1.jpg"}]}))
         self.track("assets/media/shot.png", "x")
-        shot = base._png(self.portal / "assets/media/shot.png", size=(300, 200))
+        base._png(self.portal / "assets/media/shot.png", size=(300, 200))
         cards = Path(self._tmp.name) / "share-cards.json"
         cards.write_text("{}", encoding="utf-8")
-        crew = json.dumps({"crew": [{"name": "b", "img": "assets/gallery/night/p1.jpg"}]})
+
+        def change(root, rel, old, new):
+            text = (root / rel).read_text(encoding="utf-8")
+            self.assertIn(old, text)
+            (root / rel).write_text(text.replace(old, new), encoding="utf-8")
+
+        # Each edit changes the source (root = www/) or the tree the late stage saw, in the same way.
         edits = {
-            "page with a picture": lambda: self.edit_page(
-                "docs/photo.html", f'<h1>Photo</h1><img src="{img}" alt="b">'
+            "page with a picture": lambda root: change(root, "docs/photo.html", 'alt="p1"', 'alt="c"'),
+            "page with a video": lambda root: change(root, "docs/clip.html", "Clip</h1>", "2</h1>"),
+            "card grid": lambda root: change(root, "docs/grid.html", 'href="photo.html"', 'href="page.html"'),
+            "new page with a picture": lambda root: base._write(
+                root, "docs/new.html", base._page("Page — HART", f'<h1>N</h1><img src="{img}" alt="n">')
             ),
-            "page with a video": lambda: self.edit_page("docs/clip.html", f'<h1>2</h1><video poster="{img}"></video>'),
-            "card grid": lambda: self.edit_page(
-                "docs/grid.html", '<h1>Grid</h1><div data-card-thumbs><a href="page.html">Page</a></div>'
+            "picture in the tree": lambda root: base._png(
+                root / "assets/media/shot.png", colour=(9, 9, 9), size=(310, 200)
             ),
-            "new page with a picture": lambda: self.edit_page("docs/new.html", f'<h1>N</h1><img src="{img}" alt="n">'),
-            "picture in the tree": lambda: base._png(shot, colour=(9, 9, 9), size=(310, 200)),
-            "crew data": lambda: (self.portal / "data/crew.json").write_text(crew, encoding="utf-8"),
-            "share cards": lambda: cards.write_text('{"x": 1}', encoding="utf-8"),
+            "crew data": lambda root: change(root, "data/crew.json", '"name": "a"', '"name": "b"'),
+            "share cards": lambda root: cards.write_text('{"x": 1}', encoding="utf-8"),
         }
+        seen, late, real = Path(self._tmp.name) / "seen", [], photos._late_stamp
+
+        def keep(dest, early_stamp, early_files):
+            if not late:
+                shutil.copytree(dest, seen)
+                late.extend((early_stamp, early_files))
+            return real(dest, early_stamp, early_files)
+
+        def saved():
+            return json.loads((self.store() / "late/stamp.json").read_text(encoding="utf-8"))["stamp"]
+
         with mock.patch.object(build.share_cards, "CARDS", cards):
-            self.build()
-            self.assertNotIn("card thumbs and WebP: full run", self.build())
+            with mock.patch.object(photos, "_late_stamp", keep):
+                self.build()
+            self.assertEqual(saved(), real(seen, *late), "the build must save the stamp compared below")
+            early = photos._early_stamp(self.portal)
+            stamp = real(seen, *late)
+            for name, edit in edits.items():
+                with self.subTest(name):
+                    edit(self.portal)
+                    edit(seen)
+                    self.assertEqual(photos._early_stamp(self.portal), early, "the photo stages must be reused")
+                    before, stamp = stamp, real(seen, *late)
+                    self.assertNotEqual(stamp, before, "card thumbs and WebP must run again")
+            # One build over the edited sources: the wiring from a changed stamp to a rerun of that stage alone.
             with mock.patch.object(photos, "_render_jpeg", side_effect=AssertionError("rendered")):
-                for name, edit in edits.items():
-                    with self.subTest(name):
-                        edit()
-                        out = self.build()
-                        self.assertIn("photo stages: reused", out)
-                        self.assertIn("card thumbs and WebP: full run (inputs changed)", out)
+                out = self.build()
+                self.assertIn("photo stages: reused", out)
+                self.assertIn("card thumbs and WebP: full run (inputs changed)", out)
             self.assertNotIn("card thumbs and WebP: full run", self.build())
         self.assertIn("<picture>", (self.out / "docs/photo.html").read_text(encoding="utf-8"))
 
