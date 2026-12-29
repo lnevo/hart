@@ -155,10 +155,14 @@ class ClearEngineer(unittest.TestCase):
             "JOB 94 BRIEF (read-only)",
             "JOB 94 (read-only) BRIEF: Cloud Engineer 2",
             "Brief: JOB 94 for Engineer 2",
-            "ORDER, JOBS 94 and 95, to CLOUD ENGINEER 2",
         ):
             with self.subTest(line=line):
                 self.refused("JOB 94 has a brief", [late, said(line, 30)])
+        first = said("JOB 94 RESULT (Cloud Engineer 2)", 5)
+        for jobs in ("94 and 95", "94, 95", "93, 94, and 95", "94 & 95", "94-95", "93 to 95"):
+            with self.subTest(jobs=jobs):
+                self.refused("JOB 95 has a brief", [first, said(f"ORDER, JOBS {jobs}, to CLOUD ENGINEER 2", 30)])
+        self.assertEqual(self.clear([first, said("ORDER, JOBS 93 and 94, to CLOUD ENGINEER 2", 30)])[0], 0)
         self.assertEqual(self.clear([late, said("JOB 94 BRIEF: Cloud Engineer 1", 30)])[0], 0)
 
     def test_every_page_is_read_and_a_page_not_read_refuses(self) -> None:

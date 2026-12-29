@@ -33,7 +33,7 @@ ANY_NAME = re.compile(r"\bengineer \d+\b|\bwindows engineer\b", re.I)
 EVERYONE = re.compile(r"\ball engineers\b", re.I)
 EVERY_CLOUD = re.compile(r"\bcloud engineers\b|\bcloud engineer\b(?! \d)", re.I)
 AN_ORDER = re.compile(r"\b(?:BRIEF|ORDERS?)\b", re.I)
-JOB = re.compile(r"\bJOBS? (\d+)", re.I)
+JOB = re.compile(r"\bJOBS? \d+(?:(?:\s*(?:,|&|-|–|and\b|to\b))+\s*\d+)*", re.I)
 # why: the route of tools/hosts/win_run.sh
 ROUTE = (
     'source tools/env/load_env.sh && exec ssh -o ConnectTimeout=8 -o LogLevel=ERROR -p "${HART_WIN_SSH_PORT:-2222}"'
@@ -96,7 +96,8 @@ def result_job(name: str, comment: Any) -> int | None:
 
 def ordered_jobs(name: str, comments: list[Any]) -> list[int]:
     lines = [first_line(c) for c in comments if concerns(name, c)]
-    return [int(job) for line in lines if AN_ORDER.search(line) for job in JOB.findall(line)]
+    groups = [group for line in lines if AN_ORDER.search(line) for group in JOB.findall(line)]
+    return [int(job) for group in groups for job in re.findall(r"\d+", group)]
 
 
 def check_notes(name: str, now: datetime, run: Run) -> tuple[int, int]:
