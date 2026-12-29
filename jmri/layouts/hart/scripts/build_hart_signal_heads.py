@@ -52,7 +52,7 @@ class HeadPlanError(ValueError):
 Disc = Literal["T", "B", "S"]
 Lamp = Literal["R", "Y", "G"]
 
-# Wired heads only (ADR-024): every other staging mast stands on internal heads (IH:HART:C1:<mast>, masts.csv)
+# Wired heads only (ADR-024): every other lower level mast stands on internal heads (IH:HART:C1:<mast>, masts.csv)
 # until it is wired. The wired heads, their nodes and ports, are jmri/layouts/hart/data/wiring.csv's head rows
 # (hartlib.layout.wiring, the physical wiring source); add a head's row there when it is wired. A mast with fewer
 # wired heads than its mast rule gives it uses only the wired ones here; the planned heads stay the mast rule's.

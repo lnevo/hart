@@ -80,7 +80,7 @@ DEFAULT_LENGTHS = HERE.parents[1] / "data" / "block_lengths.csv"
 DEFAULT_TRUSTED = ("timed",)  # "plan" counts only when passed explicitly
 MM_PER_INCH = 25.4
 
-# The test routes: the staging blocks in running order, each by its device ID (devices_generated.csv's id column,
+# The test routes: the lower level blocks in running order, each by its device ID (devices_generated.csv's id column,
 # hartlib.layout.device_ids), so a rename in devices_field.csv changes no line here. Only the order is
 # typed here. build_routes.py (--check in factory/check.sh) gives each block its name from the name store
 # (hartlib.layout.devices.user_names) and its sensor from tables.xml, and writes both into routes.json, so this file needs

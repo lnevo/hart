@@ -1,5 +1,5 @@
-"""check_hart_phase02.py takes a crossover's secondary OS blocks from the staging rows of switches.csv, read through
-hartlib.layout.railroad (naming-layers step 6)."""
+"""check_hart_phase02.py takes a crossover's secondary OS blocks from the lower level rows of switches.csv, read
+through hartlib.layout.railroad (naming-layers step 6)."""
 from __future__ import annotations
 
 import importlib.util
@@ -39,7 +39,7 @@ class SecondaryOsBlocksTest(unittest.TestCase):
                              [r.os_block for r in phase02.staging_rows(p)])
 
     def test_repo_crossovers_are_exactly_these(self):
-        # Pinned on purpose: a reordered or dropped staging row of switches.csv changes this set.
+        # Pinned on purpose: a reordered or dropped lower level row of switches.csv changes this set.
         self.assertEqual({"OS Switch 7b", "OS Switch 23b", "OS Switch 35a"}, phase02.secondary_os_blocks())
         self.assertEqual(0, phase02.main())
 
@@ -66,7 +66,8 @@ class SecondaryOsBlocksTest(unittest.TestCase):
                 phase02.secondary_os_blocks(p)
 
     def test_a_row_hartlib_refuses_stops_with_its_line(self):
-        """The rows are read by hartlib.layout.railroad.read_switch_rows, so a staging row with no OS block ID stops."""
+        """The rows are read by hartlib.layout.railroad.read_switch_rows, so a lower level row with no OS block ID
+        stops."""
         with tempfile.TemporaryDirectory() as tmp:
             p = switches_file(tmp, {("1", "9")}, lambda line: line.replace(",os:9,", ",,"))
             with self.assertRaisesRegex(phase02.railroad.FactsError, r"switches.csv line 2 \(Switch 9\): a lower level row is keyed by "

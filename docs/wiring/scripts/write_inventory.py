@@ -125,7 +125,7 @@ def gather(rows: list[dict], node_rows: list[dict], lamps: dict[str, str]) -> di
             n.feedback.append((r["user_name"], f"{n.id}-IN{board}-{pin}"))
         elif layer == "head" and m:
             spread = [(int(b), int(p)) for _k, b, ps in GROUPS.findall(r["comment"]) for p in ps.split(",")]
-            kind = "Signal LED" if n.design else "Searchlight Signal Head"  # staging's are Digicon searchlights
+            kind = "Signal LED" if n.design else "Searchlight Signal Head"  # the lower level's are Digicon searchlights
             for (board, pin), lamp in zip(spread, "RYG"):
                 name = None if n.design else lamps.get(f"{n.id}-OU{board}-{pin}")
                 note = f"{r['system_name']}; STOP/APPROACH/CLEAR; lamp {lamp}"
@@ -219,7 +219,8 @@ def add_planned(nodes: dict[int, Node], wired: list[dict]) -> list[dict]:
 
 
 def rail(n: Node, board: int) -> str:
-    """An empty pin's rail: 12V on a turnout board; else 5V on main and upper, on staging what the board carries."""
+    """An empty pin's rail: 12V on a turnout board; else 5V on main and upper, on the lower level what the board
+    carries."""
     if board in n.twelve:
         return "12V"
     if n.design:
@@ -316,12 +317,12 @@ def port_sheets(wb: Workbook, nodes: dict[int, Node]) -> None:
 
 
 def turnout_sheet(wb: Workbook, nodes: dict[int, Node], by_name: dict) -> None:
-    """One row per turnout, but a staging crossover (one turnout, two OS blocks) has one row per half, each with its
-    own entry and exit slots; the turnout, DCC and button facts repeat."""
+    """One row per turnout, but a lower level crossover (one turnout, two OS blocks) has one row per half, each with
+    its own entry and exit slots; the turnout, DCC and button facts repeat."""
     ws = sheet(wb, "TurnoutSummary", TURNOUT_COLUMNS)
     fb = {name: port for n in nodes.values() for name, port in n.feedback}
     button = {name.removesuffix(" (planned)").removesuffix(" BTN"): p for n in nodes.values() for name, p in n.buttons}
-    legs: dict[str, list] = {}  # staging's switches.csv rows by switch: a crossover has one per OS block
+    legs: dict[str, list] = {}  # the lower level's switches.csv rows by switch: a crossover has one per OS block
     for r in railroad.read_switch_rows(SOURCES.switches):
         if r.level == 1:
             legs.setdefault(str(r.switch), []).append(r)
@@ -357,7 +358,7 @@ def mast_places(nodes: dict[int, Node], by_name: dict, legs: dict[str, list]) ->
             key = re.sub(r" (Top|Bottom)$", "", head.removeprefix("Head "))
             mast = by_name.get(f"Mast {key}", {})
             sw = mast.get("switch", "")
-            if not n.design and sw in legs:  # staging: the leg it stands on (switches.csv)
+            if not n.design and sw in legs:  # the lower level: the leg it stands on (switches.csv)
                 half = mast["protects"] if len(legs[sw]) > 1 else None  # a crossover mast's half: the one it faces
                 mine = [r for r in legs[sw] if half in (None, r.os_block)]
                 role = "Normal Exit" if any(mast["facing"] == r.closed_leg for r in mine) else "Entry"
@@ -407,7 +408,7 @@ def workbook() -> Workbook:
     rows = read_device_rows()
     by_name = {r["user_name"]: r for r in rows}
     wired = wiring.digicon_rows()
-    spares = [  # staging's spare detector inputs: a sensor in JMRI but no block, so not in the device-map form
+    spares = [  # the lower level's spare detector inputs: a sensor in JMRI but no block, so not in the device-map form
         dict(
             layer="occupancy",
             role="spare",

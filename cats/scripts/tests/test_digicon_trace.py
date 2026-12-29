@@ -108,7 +108,7 @@ class DeskTest(unittest.TestCase):
     def test_every_bound_plant_has_its_own_os(self) -> None:
         for desk in desks.LIVE:
             with self.subTest(desk=desk.name):
-                self.assertEqual(len(desks.plants(desk)[1]), 23)  # staging's; main and upper are dark
+                self.assertEqual(len(desks.plants(desk)[1]), 23)  # the lower level's; main and upper are dark
 
 
 if __name__ == "__main__":

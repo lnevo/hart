@@ -1,5 +1,5 @@
-"""Staging's rows of devices.csv (level 1) against tables.xml: the public names and hardware ADR-005 fixes. The name
-map that once held them (public_name_map.csv, then the pnm_ columns) is gone (R9e, ADR-029)."""
+"""The lower level's rows of devices.csv (level 1) against tables.xml: the public names and hardware ADR-005 fixes. The
+name map that once held them (public_name_map.csv, then the pnm_ columns) is gone (R9e, ADR-029)."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from hartlib.layout import railroad  # noqa: E402
 CSV_PATH = HART_ROOT / "data" / devices.MASTER_FILE
 TABLES_PATH = HART_ROOT / "output" / "tables.xml"
 
-# ADR-024 adds milepost intermediates (Mast 67, Mast A84): a bare number, lettered by level off staging.
+# ADR-024 adds milepost intermediates (Mast 67, Mast A84): a bare number, lettered by level off the lower level.
 MAST_PROPOSED_RE = re.compile(r"^(?:Mast (?:\d{1,3}[LR][ABC]?|\d{4}|[A-Z]?\d{2,3})|Bumper [A-Z0-9][\w -]*)$")
 HEAD_PROPOSED_RE = re.compile(r"^Head (?:\d{1,3}[LR][AB]?|\d{4}|[A-Z]?\d{2,3})(?:\s+(Top|Bottom))?$")
 
@@ -31,7 +31,8 @@ HARDWARE_RE = re.compile(r"^(?:M2T\d+|M2S\d+|IH\d+|MTT\d+)$")
 
 
 def load_csv_rows() -> list[dict[str, str]]:
-    """Staging's rows of devices.csv in the device layers, each with its JMRI comment (hartlib.layout.devices.comment_of)."""
+    """The lower level's rows of devices.csv in the device layers, each with its JMRI comment
+    (hartlib.layout.devices.comment_of)."""
     return [
         {**row.cells(), "comment": devices.comment_of(row)}
         for row in devices.load(CSV_PATH)
@@ -110,7 +111,7 @@ class StagingDeviceNamesTest(unittest.TestCase):
         self.assertEqual(violations, [])
 
     def test_live_tables_usernames_are_staging_rows(self) -> None:
-        """Every live public userName of a staging bean is a staging row's user name. The main and upper levels'
+        """Every live public userName of a lower level bean is a lower level row's user name. The main and upper levels'
         objects stand on internal system names (blocks IB:C3:, masts and heads on IH:HART:C3: heads;
         build_layout_le.py, hartlib.layout.level_masts): their rows are their level's."""
         from hartlib.layout import level_masts
@@ -161,8 +162,8 @@ class StagingDeviceNamesTest(unittest.TestCase):
         self.assertEqual(missing, [])
 
     def test_field_hardware_is_in_tables(self) -> None:
-        """Each staging device the master has in the field (assignment field) under an M2T, M2S, IH or MTT system name
-        is a system name in tables.xml."""
+        """Each lower level device the master has in the field (assignment field) under an M2T, M2S, IH or MTT system
+        name is a system name in tables.xml."""
         names = [
             row["system_name"]
             for row in self.rows
@@ -177,7 +178,7 @@ class StagingDeviceNamesTest(unittest.TestCase):
             f"{row['layer']} {row['user_name']!r}"
             for row in self.rows
             if row["layer"] in {"occupancy", "fb", "head", "turnout"}
-            # staging's internal heads (IH:HART:C1:*; ADR-024) are not wired, so they carry no port comment
+            # the lower level's internal heads (IH:HART:C1:*; ADR-024) are not wired, so they carry no port comment
             and re.match(r"^(?:M2T|M2S|IH|MTT)\d", row["system_name"])
             and not row["comment"].strip()
         ]

@@ -1,4 +1,4 @@
-"""jmri/build/schematic/build_cats_panel.py: how the staging bindings come from the facts, on a tiny made-up band.
+"""jmri/build/schematic/build_cats_panel.py: how the lower level bindings come from the facts, on a tiny made-up band.
 
 The band: Switch 1 (one OS) leads by an unnamed short track to Switch 2's half 2a; Switch 2 is a crossover of two
 nodes (2a and 2b, its halves told apart by the named tracks they touch or by elimination); 2b leads through a
@@ -160,7 +160,7 @@ class StagingTracks(unittest.TestCase):
     def test_the_35_37_track_is_its_own_part_block_on_the_staging_track(self):
         # the gap is at Switch 37's points: the whole track is Track 35-37, a part of OS Switch
         # 35a and a JMRI block of its own
-        try:  # the staging tracks need the plugin's solve: skipped without it, as the --check scripts
+        try:  # the lower level tracks need the plugin's solve: skipped without it, as the --check scripts
             B.pd.plugin()
         except B.pd.PluginMissing as exc:
             if os.environ.get("SCHEMATIC_REQUIRED") == "1":
@@ -175,7 +175,7 @@ class Blocks(unittest.TestCase):
         b = band()
         names = {("os", "b0:N1"): "OS Switch 1", ("track", "b0:w"): "West", ("track", "b0:s12"): "1-2"}
         with self.assertRaisesRegex(B.CatsPanelError, "block 1-2: .* holds blocks OS Switch 1, OS Switch 2a"):
-            B.block_bindings(b, facts(), names, named(b))  # the staging track holds two blocks
+            B.block_bindings(b, facts(), names, named(b))  # the lower level track holds two blocks
         F = facts()
         F.layout = B.StagingTracks([{"ends": [("TO1", "C"), ("TO2", "A")], "blocks": ["OS Switch 1"]}])
         out = B.block_bindings(b, F, names, named(b))
@@ -185,7 +185,7 @@ class Blocks(unittest.TestCase):
         self.assertEqual(out["1-2"], {"name": "OS Switch 1"})
 
     def test_a_jmri_block_with_no_detector_stops(self):
-        """No staging block is bound by name alone any more (the helix tracks have their detectors): a
+        """No lower level block is bound by name alone any more (the helix tracks have their detectors): a
         block JMRI holds with no sensor stops the build rather than draw a block that never shows occupied."""
         F = facts()
         F.occupancy.pop("Track West")
