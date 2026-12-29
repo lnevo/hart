@@ -4,13 +4,8 @@ from dataclasses import dataclass, field
 SEPARATORS = ";&|()\n"
 # why: private-use characters mark a quoted, escaped or ANSI-C `$` or backtick for `marked=True` (shell_parse.py)
 LITERAL_DOLLAR, LITERAL_TICK, QUOTED_DOLLAR, ANSI_C = "\ue000", "\ue001", "\ue002", "\ue003"
-LITERAL_OUT, LITERAL_IN = "\ue004", "\ue005"
-UNMARK = str.maketrans(
-    {LITERAL_DOLLAR: "$", LITERAL_TICK: "`", QUOTED_DOLLAR: "$", ANSI_C: "$", LITERAL_OUT: ">", LITERAL_IN: "<"}
-)
-LITERAL = str.maketrans({"$": LITERAL_DOLLAR, "`": LITERAL_TICK, ">": LITERAL_OUT, "<": LITERAL_IN})
-IN_DOUBLE = str.maketrans({"$": QUOTED_DOLLAR, ">": LITERAL_OUT, "<": LITERAL_IN})
-DESCRIPTOR = re.compile(r"&|\d+|\{[A-Za-z_]\w*\}")
+UNMARK = str.maketrans({LITERAL_DOLLAR: "$", LITERAL_TICK: "`", QUOTED_DOLLAR: "$", ANSI_C: "$"})
+LITERAL = str.maketrans({"$": LITERAL_DOLLAR, "`": LITERAL_TICK})
 
 
 # why: an unbalanced quote, `$(` or backtick leaves a line the guards cannot split
@@ -170,23 +165,6 @@ class _Scanner:
         self.word: list[str] | None = None
         self.pending: list[_Heredoc] = []
         self.seps = ""
-        self.arrow = -2  # why: where the last unquoted `<` or `>` operator character stands
-
-    def on_descriptor(self, i: int) -> bool:
-        # why: `2>f` and `{fd}>f` redirect a descriptor; `x2>f`, `"2">f` and `\2>f` pass the word on
-        word = "".join(self.word or [])
-        start = i - len(word)
-        return bool(
-            DESCRIPTOR.fullmatch(word)
-            and self.text[start:i] == word
-            and (word == "&" or self.text[max(start - 1, 0) : start] not in ("\\", "'", '"'))
-        )
-
-    def operator(self, i: int) -> None:
-        if self.arrow != i - 1 and not self.on_descriptor(i):
-            self.end_word()
-        self.add(self.text[i])
-        self.arrow = i
 
     def end_word(self) -> None:
         if self.word is not None:
@@ -235,7 +213,7 @@ class _Scanner:
                 chars.append(self.text[j:end])
                 j = end
             else:
-                chars.append(c.translate(IN_DOUBLE))
+                chars.append(QUOTED_DOLLAR if c == "$" else c)
                 j += 1
 
     def newline(self, i: int) -> int:
@@ -273,14 +251,9 @@ class _Scanner:
             return end
         if text.startswith(("$(", "<(", ">("), i):
             return self.substitution(i, i + 1)
-        descriptor = self.on_descriptor(i)
         if text.startswith("<<<", i):
-            if not descriptor:
-                self.end_word()
             self.add("<<<")  # why: a herestring's last `<` starts no heredoc
             return i + 3
-        if descriptor:
-            self.word = None  # why: `sh 0<<EOF` reads the body; 0 is no script
         self.end_word()
         delimiter, strip, expands, i = _heredoc_op(text, i)
         self.pending.append(_Heredoc(delimiter, strip, expands, self.parts[-1]))
@@ -296,15 +269,8 @@ class _Scanner:
                 i = self.inserted(i)
             elif c == "\n":
                 i = self.newline(i)
-            elif c in "&|" and self.arrow == i - 1 and (c == "&" or text[i - 1] != "<"):
-                self.operator(i)  # why: 2>&1, >&2 and >| redirect; they do not end a command, but '>'| and '>'& do
-                i += 1
-            elif c == "&" and text[i + 1 : i + 2] == ">":
-                self.end_word()
-                self.add(c)
-                i += 1
-            elif c in "<>":
-                self.operator(i)
+            elif c == "&" and ((self.word and self.word[-1].endswith((">", "<"))) or text[i + 1 : i + 2] == ">"):
+                self.add(c)  # why: 2>&1, >&2 and &> redirect; they do not end a command
                 i += 1
             elif c in SEPARATORS:
                 self.separator(c)

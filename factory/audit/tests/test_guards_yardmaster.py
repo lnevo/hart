@@ -99,11 +99,9 @@ GRANTS = (
 )
 OWN_CLEARS = (
     "tools/hosts/operating.sh status",
-    "tools/hosts/operating.sh guard 'a deploy'",
+    "tools/hosts/operating.sh guard deploy",
     "tools/hosts/operating.sh off --by agent fix-l5",
     "cat tools/hosts/operating.sh",
-    'grep -n "operating.sh on" docs/x.md 2>&1',
-    "cat ~/.hart_operating",
 )
 SPEEDMATCH_CLEARS = ("tools/hosts/operating.sh off --by speedmatch", "tools/hosts/operating.sh off")
 MIMIC_STARTS = (

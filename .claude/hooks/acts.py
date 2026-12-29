@@ -9,8 +9,7 @@ from subagent_interp import script_index
 
 HTTP_CLIENTS = {"curl", "wget", "http", "https", "xh"}
 INTERPRETER = re.compile(r"(hart-)?python[\d.]*|node|perl|ruby")
-REDIRECT_OUT = re.compile(r"(?:\d*|&|\{[A-Za-z_]\w*\})(?:<>|>>?)&?[|!]?")
-DESCRIPTORS = re.compile(r"\d+-?|-")
+REDIRECT_OUT = re.compile(r"(?:\d*|&)>>?\|?")
 QUIET_TARGETS = {"/dev/null", "/dev/stdout", "/dev/stderr"}
 
 
@@ -51,23 +50,10 @@ def inline_code(cmd: SimpleCommand) -> str:
     name = program(cmd)
     if not INTERPRETER.fullmatch(name):
         return ""
-    words, here, _redirected = shell_parse.operands(list(cmd.words[1:]))
-    script = script_index(name, words)
+    script = script_index(name, shell_parse.operands(list(cmd.words[1:]))[0])
     if script is None:
-        return "\n".join(t for t in (cmd.stdin, *here) if t)
+        return cmd.stdin
     return " ".join(cmd.words[1:]) if script < 0 else ""
-
-
-def unseen_code(cmd: SimpleCommand) -> bool:
-    name, words = program(cmd), list(cmd.words[1:])
-    if name in shell_parse.SHELLS:
-        return not words and (cmd.input_unseen or not cmd.stdin)
-    if not INTERPRETER.fullmatch(name):
-        return False
-    kept, _here, redirected = shell_parse.operands(words)
-    if next((w for w in words if not w.startswith("-")), "").startswith("<("):
-        return True
-    return script_index(name, kept) is None and (cmd.input_unseen or redirected or not inline_code(cmd))
 
 
 def own_text(cmd: SimpleCommand) -> str:
@@ -124,7 +110,6 @@ def written_files(words: Sequence[str]) -> list[str]:
         if not found:
             continue
         target = word[found.end() :] or (words[i + 1] if i + 1 < len(words) else "")
-        copies = "&" in found.group()[1:] and DESCRIPTORS.fullmatch(target)  # why: 2>&1 names no file, >&F does
-        if target and not copies and target not in QUIET_TARGETS:
+        if target and not target.startswith("&") and target not in QUIET_TARGETS:
             out.append(target)
     return out

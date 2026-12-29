@@ -38,7 +38,7 @@ ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=.*", re.S)
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "fish"}
 KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{"}
 CLOSERS = {"fi", "done", "esac", "}", "]]"}
-LOOP_HEADS = {"for", "select", "case", "function", "coproc", "repeat"}  # _keyword reads a body in the same part
+LOOP_HEADS = {"for", "select", "case", "function"}  # their own part runs nothing; the body is its own part
 SETTERS = {"export", "declare", "typeset", "local", "readonly"}  # builtins whose NAME=value words set variables
 # Wrappers that run the rest of their words as a command, and their options that take the next word as a value.
 WRAPPERS: dict[str, frozenset[str]] = {
@@ -152,7 +152,7 @@ STDIN_PATHS = {"-", "/dev/stdin", "/dev/fd/0", "/proc/self/fd/0"}  # a shell giv
 FIND_EXEC = {"-exec", "-execdir", "-ok", "-okdir"}
 FLOCK_VALUE = frozenset({"-w", "--timeout", "-E", "--conflict-exit-code"})
 # A redirection word: its operator, then its target joined (2>/dev/null, 2>&1, <f) or in the next word (> f).
-REDIRECT = re.compile(r"(?:\d*|\{[A-Za-z_]\w*\})(&>>?[|!]?|>>?&?[|!]?|<&|<>|<<<|<)(.*)", re.S)
+REDIRECT = re.compile(r"\d*(&>>?|>&|<&|>>|>\||<>|<<<|>|<)(.*)", re.S)
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
@@ -197,10 +197,6 @@ class SimpleCommand:
     part: int = -1
     # why: a launcher may run its command in another checkout, so main_guard never counts a new branch made there
     elsewhere: bool = False
-    # why: a group's `} > F`, `> F cmd` and `bash -c TEXT > F` redirect where no command's words show it
-    redirects: tuple[str, ...] = ()
-    # why: `bash -c 'cat > "$0"' F` hands its text words that text does not show
-    arguments: tuple[str, ...] = ()
 
 
 def apart(cmd: SimpleCommand) -> bool:
@@ -222,28 +218,15 @@ def _option_words(words: list[str]) -> list[str]:
     return found
 
 
-def _redirect_size(words: Sequence[str]) -> int:
-    # why: `<(cmd)` is a word, the name of a file; only a bare operator redirects
-    found = None if not words or words[0].startswith(("<(", ">(")) else REDIRECT.fullmatch(words[0])
-    return 0 if found is None else 1 if found.group(2) else 2
-
-
-def _skip(words: list[str]) -> list[str]:
-    # why: `nice >f -n 5 cmd` runs `nice -n 5 cmd`: a redirection may stand among a wrapper's options
-    while size := _redirect_size(words):
-        del words[:size]
-    return words
-
-
 def _options(words: list[str], takes_value: frozenset[str]) -> list[str]:
     """`words` after a wrapper's options: a value option also drops its value; `--` ends the options."""
-    while _skip(words) and words[0].startswith("-") and words[0] != "-":
+    while words and words[0].startswith("-") and words[0] != "-":
         opt = words.pop(0)
         if opt == "--":
             break
-        if opt in takes_value and _skip(words):
+        if opt in takes_value and words:
             words.pop(0)
-    return _skip(words)
+    return words
 
 
 class _Reading(NamedTuple):
@@ -268,27 +251,6 @@ def _drop_lead(words: list[str], assigned: dict[str, str]) -> list[str]:
     return words
 
 
-def _redirections(words: Sequence[str]) -> tuple[list[str], list[str]]:
-    kept: list[str] = []
-    moved: list[str] = []
-    i = 0
-    while i < len(words):
-        size = _redirect_size(words[i : i + 1])
-        (moved if size else kept).extend(words[i : i + max(size, 1)])
-        i += max(size, 1)
-    return kept, moved
-
-
-def _holding(
-    found: list[SimpleCommand], redirects: Sequence[str] = (), arguments: Sequence[str] = ()
-) -> list[SimpleCommand]:
-    if not redirects and not arguments:
-        return found
-    first = found[0] if found else SimpleCommand(())
-    held = replace(first, redirects=(*redirects, *first.redirects), arguments=(*arguments, *first.arguments))
-    return [held, *found[1:]]
-
-
 def _unwrap(
     words: list[str], assigned: dict[str, str], from_input: bool, stdin: str, reading: _Reading
 ) -> list[SimpleCommand]:
@@ -301,8 +263,7 @@ def _unwrap(
     head = base(words[0])
     if head in KEYWORDS or head in CLOSERS or head in LOOP_HEADS:
         return _keyword(words, assigned, from_input, stdin, reading)
-    plain = _redirections(words[1:])[0]
-    inline = _env_text(plain) if head == "env" else _su_text(plain) if head == "su" else None
+    inline = _env_text(words[1:]) if head == "env" else _su_text(words[1:]) if head == "su" else None
     if inline is not None:
         return _again(inline, reading, from_input, assigned)
     if head == "command" and any(w in ("-v", "-V") for w in _option_words(words[1:])):
@@ -326,10 +287,6 @@ def _keyword(
         return _unwrap(words[1:], assigned, from_input, stdin, reading)
     if head in CLOSERS:
         return _unwrap(words[1:], assigned, from_input, stdin, reading) if len(words) > 1 else []
-    if head in ("function", "coproc", "repeat"):
-        # why: `function f { cmd; }` and `coproc NAME { cmd; }` hold the body's first command in this part
-        body = words[words.index("{") :] if "{" in words else words[1 if head == "coproc" else 2 :]
-        return _unwrap(body, assigned, from_input, stdin, reading.deeper()) if body else []
     name = words[1] if head in ("for", "select") and len(words) > 1 and NAME.fullmatch(words[1]) else ""
     return [SimpleCommand((), {}, "", from_input, loop_name=name)] if name else []
 
@@ -342,17 +299,13 @@ def _wrapper(
         rest = _options(words[1:], WRAPPERS[head])
         if head == "timeout" and rest:
             rest = rest[1:]  # the duration
-        if from_input and head != "xargs" and not _redirections(rest)[0]:
-            return [SimpleCommand((words[0],), assigned, stdin, True)]  # why: `xargs env` runs the words it reads
         return _unwrap(rest, assigned, from_input or head == "xargs", stdin, reading.deeper())
     if head == "flock":
         return _flock(words[1:], assigned, from_input, stdin, reading)
     if head in LINE_WRAPPERS:
         rest = _options(words[1:], LINE_WRAPPERS[head])
         rest = rest[: next((i for i, w in enumerate(rest) if w in (":::", "::::")), len(rest))]
-        if not _redirections(rest)[0]:  # why: parallel with no command runs the lines of its input or of its ::: words
-            return [SimpleCommand(tuple(words), assigned, stdin, True)] if head == "parallel" else []
-        return _again(" ".join(rest), reading, from_input or head == "parallel", assigned)
+        return _again(" ".join(rest), reading, from_input or head == "parallel", assigned) if rest else []
     if head in RUNNERS and len(words) > 1:
         more = UV_MORE if head == "uv" else frozenset()
         _differ.update({"apart", "follow"} if more & set(words) else {"apart"})
@@ -371,23 +324,19 @@ def _shell(
 ) -> list[SimpleCommand]:
     rest = words[1:]
     reads_stdin = exits = False
-    while _skip(rest) and rest[0].startswith(("-", "+")) and rest[0] not in ("-", "--"):
+    while rest and rest[0].startswith(("-", "+")) and rest[0] not in ("-", "--"):
         opt = rest.pop(0)
-        if opt in ("-o", "+o", "-O", "+O") and _skip(rest):
+        if opt in ("-o", "+o", "-O", "+O") and rest:
             rest.pop(0)
         elif opt.startswith("-") and not opt.startswith("--") and "c" in opt[1:]:
-            kept = _redirections(rest)[0]
-            at = next((i for i, w in enumerate(kept) if not w.startswith("-") and w), None)
-            if at is None:  # xargs bash -c: the text comes from its input
+            inline = next((w for w in rest if not w.startswith("-")), "")
+            if not inline:  # xargs bash -c: the text comes from its input
                 return [SimpleCommand((words[0],), assigned, "", from_input, input_unseen=True)]
-            return _holding(_again(kept[at], reading, from_input, assigned), arguments=kept[at + 1 :])
+            return _again(inline, reading, from_input, assigned)
         reads_stdin = reads_stdin or (opt.startswith("-") and not opt.startswith("--") and "s" in opt[1:])
         exits = exits or opt in ("--version", "--help")
     rest = rest[1:] if rest[:1] == ["--"] else rest
-    script = operands(rest)[0]
-    _words, here, redirected = operands(words[1:])
-    if "".join(_redirections(rest)[0][:1]).startswith("<("):  # why: `bash <(cmd) on` runs what cmd prints
-        return [SimpleCommand((words[0],), assigned, "", from_input, input_unseen=True)]
+    script, here, redirected = operands(rest)
     if script and script[0] not in STDIN_PATHS and not reads_stdin:
         return _unwrap(rest, assigned, from_input, stdin, reading.deeper())
     if exits and not script:
@@ -462,13 +411,13 @@ def _flock(
     args: list[str], assigned: dict[str, str], from_input: bool, stdin: str, reading: _Reading
 ) -> list[SimpleCommand]:
     """flock's command: `flock [opts] FILE CMD...`, or the text of -c/--command, which a shell runs."""
-    while _skip(args) and args[0].startswith("-") and args[0] != "--":
+    while args and args[0].startswith("-") and args[0] != "--":
         opt = args.pop(0)
-        if opt in ("-c", "--command") and _skip(args):
+        if opt in ("-c", "--command") and args:
             return _again(args[0], reading, from_input, assigned)
-        if opt in FLOCK_VALUE and _skip(args):
+        if opt in FLOCK_VALUE and args:
             args.pop(0)
-    args = _skip(args[1:]) if args[:1] == ["--"] else args
+    args = args[1:] if args[:1] == ["--"] else args
     return _unwrap(args[1:], assigned, from_input, stdin, reading.deeper()) if len(args) > 1 else []
 
 
@@ -512,7 +461,6 @@ def _expand(
         scope = tuple(groups)
         held = inner([sub for p, sub in subs if p is part], scope)
         cmds = _unwrap(part.words, dict(assigned or {}), from_input, "\n".join(part.stdin), reading)
-        cmds = _holding(cmds, redirects=_redirections(part.words)[1])
         piped = reading.rough or "|" in part.before.replace("||", "")
         cmds = [replace(c, input_unseen=c.input_unseen or piped, scope=(*scope, *c.scope)) for c in cmds]
         top = index if reading.depth == 0 and not reading.rough else -1
@@ -525,9 +473,6 @@ def _unmarked(cmd: SimpleCommand) -> SimpleCommand:
         cmd,
         words=tuple(w.translate(UNMARK) for w in cmd.words),
         assigned={k: v.translate(UNMARK) for k, v in cmd.assigned.items()},
-        stdin=cmd.stdin.translate(UNMARK),
-        redirects=tuple(w.translate(UNMARK) for w in cmd.redirects),
-        arguments=tuple(w.translate(UNMARK) for w in cmd.arguments),
     )
 
 
@@ -643,12 +588,7 @@ def spelled_commands(text: str) -> list[SimpleCommand]:
     return [
         c
         if any(m.startswith("-") for m in c.scope)
-        else replace(
-            c,
-            words=tuple(_spell(w, sp, splits) for w in c.words),
-            redirects=tuple(_spell(w, sp, splits) for w in c.redirects),
-            arguments=tuple(_spell(w, sp, splits) for w in c.arguments),
-        )
+        else replace(c, words=tuple(_spell(w, sp, splits) for w in c.words))
         for c in found
         for sp in (
             {**values, **(mid[c.part] if c.part >= 0 else {}), **one}
