@@ -152,13 +152,17 @@ class PiHostRun:
         panelpro.write_text(
             "#!/bin/bash\n"
             f'echo "$*" >>"{self.starts}"\n'
-            "sleep 1.2    # the start line is newer than the marker the script made before it\n"
             'mkdir -p "$HOME/.jmri/log"\n'
             'echo "PanelPro version 5.16.0 starts" >"$HOME/.jmri/log/session.log"\n'
+            # newer than the marker the script made before it, whatever the clock's grain
+            'touch -t 203701010000 "$HOME/.jmri/log/session.log"\n'
             f'echo "java -Dorg.jmri.profile=$2 -cp .:jmri.jar apps.PanelPro.PanelPro" >>"{self.procs}"\n',
             encoding="utf-8",
         )
         panelpro.chmod(0o755)
+        # why: the script waits 1 s between looks for the start line
+        (stub / "sleep").write_text("#!/bin/sh\nexec /bin/sleep 0.05\n", encoding="utf-8")
+        (stub / "sleep").chmod(0o755)
         self.marker = self.home / ".hart_panelpro_quit_for_deploy"
         self.marker.write_text("quit", encoding="utf-8")
         self.path = f"{stub}:/usr/bin:/bin"
