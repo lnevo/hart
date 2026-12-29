@@ -26,7 +26,8 @@ Owner, 2026-12-27 unless dated.
 | D1227-3311 | Frozen means every wired row: turnouts, buttons, turnout feedback and block detectors keep their addresses and names. Only head 6LB is wired, so signal wiring is open work. Lower level masts should not need to change ("not a hard rule"). |
 | D1227-8be8 | The definition of done, above. |
 | D1227-f21e | The plywood cut sheets and the site's `/cuts/` pages are separate work. |
-| D1228-fb11, D1228-1ab2, D1228-87d9 | 2026-12-28: no new tests, no new factory and no change to the lower level. No guard test, pin file, parity test, new lock or second ADR. The owner's later D1228-764e changed the lower level look; D1228-1ab2 and D1228-fb11 stand without an exception. |
+| D1228-fb11, D1228-87d9 | 2026-12-28: no new tests and no change to the lower level. No guard test, pin file, parity test or second ADR. The owner's later D1228-764e changed the lower level look. |
+| owner, 2026-12-28 23:46 | The limit on factory changes in this project (it was read from D1228-1ab2, "no need to add more factory") is taken out: "freeze ended a while ago". Factory and check changes this project needs are allowed, by the usual process. |
 | D1228-133a | 2026-12-28: the old staging-only modules are deleted when proven. |
 | D1228-4025 | 2026-12-28: the ADR is required. Work that does not depend on the new file name being locked into the ADR goes ahead now. The final `.any` file is pending, and the track will not change. |
 | D1228-959b | 2026-12-28: plan 5.6I is final and frozen. It replaces 5.6E as the source named in D1227-4791. |
@@ -53,6 +54,9 @@ Owner, 2026-12-27 unless dated.
 | owner, 2026-12-28 19:23 | Switches 135 and 137 keep the draft's one-column spacing on the sheet; only the CTC desk draws them further apart. Switch 1 stays as approved in #3464 (the main level through it, the yard one row up), not as on draft v9. Car counts: Calgon Carbon counts its spur (7) and McKees Rocks its two staging tracks (46 and 24, so 70); "my guess". The Coke Works mileposts at a 0.1 step (6.8 and 6.9) may stay ("idc"). |
 | owner, 2026-12-28 20:55 to 21:51 | After the deploy of #3474 ("just deploy it", 20:58). Track plan drawings: the switch labels must not cover the tracks (done, #3478). CATS desks, seen live: station labels as on the schematic, and the Main Level gets them; the Main Level stretched in width; the Coke Works about two thirds to the right with better spacing; the jog in the 133 to 141 leg gone; the two "Helix to Main Level" labels under West Ext and East Lead removed; an icon for the helix if CATS has one. Then: Brick-Plane shortened to give one or two columns to the loop around the helix tracks, a column each side of the coil, a margin column on the right and the spare left column out; the Engine House label at the bottom; all Main Level station labels at the bottom (a desk rule; the sheet keeps them above). |
 | owner, 2026-12-28 22:08 | CATS desks: no "Helix to Staging" or "Helix to Main Level" wording; each coil carries its tag, H1 to the left of the Helix Outer coil and H2 to the right of the Helix Inner coil on the Main Level. The spur at 127 is extended and "A: TO COKE WORKS" gets room at full size. The lead applied the same to the lower level's coils and to "A: TO MAIN" at 129. |
+| owner, 2026-12-28 23:28 | CATS desks, seen live: the spur east of 127 one column shorter, "A: TO COKE WORKS" one column over with it, one column inserted at the left; "otherwise everything looks great". Done in #3504. |
+| owner, 2026-12-28 23:39 to 23:43 | CATS desks: the Main Level's Helix Inner (H2) end runs further east, its coil in line with the lower level's coils (lane R1-H3). |
+| owner, 2026-12-28 23:31 to 23:39 | The word staging. Visible text changes to "Lower Level": the Layout Editor panel's name and labels, the sheet and desk titles, the site's text (R1-I). File names a visitor sees in a link stay. Internal names change (lane R1-M): LCOS node ids and data keys say lower, and no code file names a level. The owner allows the `wiring.csv` id change and the `golden.toml` path edit this needs. |
 | owner, 2026-12-28 | The Coke Works gets its own Layout Editor panel. No main level switch is wired ("nothing even close to wiring"), so every main level row goes in as planned. |
 | owner, 2026-12-28 | The old main and upper level keys (692, never built) go without retired rows. The check's exemption is in #3470. |
 
@@ -166,7 +170,10 @@ Also lead's calls of 2026-12-28: take the plugin's new track lengths, which are 
 | R1-F | The schematic sheet, built to the three-band look, with the draft's label moves as plugin settings or sheet data | Not started; waits on R1-E and the owner's approval of the sheet | |
 | R1-G | Layout Editor panels, `tables.xml` and Signal Mast Logic | Not started; waits on R1-F, the owner's approval and a clear operating flag | |
 | R1-H | CATS desks | Not started; waits on R1-G and the owner's approval | |
-| R1-I | Labels to "Lower Level" (S9) | Not started; waits on the owner's approval, with R1-F to R1-H | |
+| R1-H2 | CATS desks, the owner's verdict of 23:28: a shorter A spur on Main (`desk_link_run` by band), one empty column at the left (`desk_left_columns`). High review: nothing found | Merged 23:45 on 2026-12-28; approvals recorded on the owner's direction | #3504 |
+| R1-H3 | CATS desks: Main's Helix Inner coil in line with the lower level's coils | Running since 23:44 on 2026-12-28 | |
+| R1-I | Visible text to "Lower Level": the Layout Editor panel's name and labels in `tables.xml`, the level title (`level_title`) on sheets and desks, the site's text | Next, after R1-H3 | |
+| R1-M | Internal names (was S9's names): LCOS node ids and data keys to lower, code files named by what they do | Read-only plan running since 23:42 on 2026-12-28; lanes follow R1-I | |
 | R1-J | Track plan page and the other site pages that show the plan | Not started; waits on R1-C and R1-F | |
 | R1-K | ADR-026 superseded, the schematic recipe and pipeline pages | Pipeline page, unpark page and track lengths page merged (2026-12-28). Left: ADR-026's status, which waits on the owner accepting ADR-046, and the recipe page, which the golden compare refused (see Open follow-ups) | #3498, #3499 |
 | R1-L | Pull the tables, then deploy the hosts and the site | Not started; waits on all the lanes above | |
@@ -180,7 +187,7 @@ Left open after S5 (lead's call after the advisor's check on #3420, for the owne
 
 ## Open follow-ups
 
-- [`SCHEMATIC_SPEC.md`](../../docs/ops/SCHEMATIC_SPEC.md) and [`schematic-system-draft.md`](../../docs/ops/schematic-system-draft.md) still describe `map`. The golden compare holds them byte for byte, so they need a process PR first. Lane R1-K wrote the recipe's change for plan 5.6I and the check refused it (`changed outputs/docs/ops/schematic-system-draft.md (source)`); the patch is kept at `~/.cache/hart/plan-56e/recipe.patch`, and its new commands gave `parts.json`, `staging.json` and `main.json` byte for byte. `SCHEMATIC_SPEC.md` still names plan 5.3b. The process PR is outside this project (D1228-fb11).
+- [`SCHEMATIC_SPEC.md`](../../docs/ops/SCHEMATIC_SPEC.md) and [`schematic-system-draft.md`](../../docs/ops/schematic-system-draft.md) still describe `map`. The golden compare holds them byte for byte, so they need a process PR first. Lane R1-K wrote the recipe's change for plan 5.6I and the check refused it (`changed outputs/docs/ops/schematic-system-draft.md (source)`); the patch is kept at `~/.cache/hart/plan-56e/recipe.patch`, and its new commands gave `parts.json`, `staging.json` and `main.json` byte for byte. `SCHEMATIC_SPEC.md` still names plan 5.3b. The process PR can be done in this project since the owner took out the limit on factory changes (23:46 on 2026-12-28).
 - The `repo-guide` check runs only in `make static`, not in `make ready`.
 
 ## What the rebuild has to change
