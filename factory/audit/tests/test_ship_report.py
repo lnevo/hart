@@ -283,12 +283,13 @@ class GateCase(HoldBase):
                 pass
             shut.append(1)
 
-        real = TIDY.why_kept
-        check = lambda *a, **kw: (look(), real(*a, **kw))[1]  # noqa: E731
-        with unittest.mock.patch.object(TIDY, "why_kept", check):
-            with self.before_git("worktree", "remove", act=look):
-                self.removed()
-        self.assertEqual(len(shut), 2)
+        with self.each_look(look), self.before_git("worktree", "remove", act=look):
+            self.removed()
+        self.assertEqual(len(shut), 3)
+
+    def each_look(self, act):
+        real = TIDY.Look.facts
+        return unittest.mock.patch.object(TIDY.Look, "facts", lambda *a, **kw: (act(), real(*a, **kw))[1])
 
     def test_wt_rm_checks_and_removes_inside_the_gate_and_takes_it_once(self) -> None:
         shut = []
@@ -298,12 +299,9 @@ class GateCase(HoldBase):
                 pass
             shut.append(1)
 
-        real = TIDY.why_kept
-        check = lambda *a, **kw: (look(), real(*a, **kw))[1]  # noqa: E731
-        with unittest.mock.patch.object(TIDY, "why_kept", check):
-            with self.before_git("worktree", "remove", act=look):
-                self.assertRegex(self.rm(), "^removed topic")
-        self.assertEqual(len(shut), 2)
+        with self.each_look(look), self.before_git("worktree", "remove", act=look):
+            self.assertRegex(self.rm(), "^removed topic")
+        self.assertEqual(len(shut), 3)
         self.assertFalse(self.tree.exists())
 
     def test_wt_rm_stops_with_one_line_while_a_sweep_holds_the_gate_and_removes_nothing(self) -> None:
@@ -425,7 +423,7 @@ class ReportCase(HoldBase):
         self.assertEqual(self.entry("--dry-run"), ("would remove", "no-pr"))
         self.assertEqual(self.entry(), ("removed", "no-pr"))
         tree = TIDY.Tree(self.tree.with_name("re"), "b", "")
-        found = TIDY.entry(self.main, tree, "would remove re", ago(2))
+        found = TIDY.entry(self.main, tree, "would remove re", ago(2), True, TIDY.Look(self.main, tree))
         self.assertEqual((found["action"], found["reason"]), ("would remove", "merged"))
 
     def test_an_idle_tree_with_changes_and_no_merged_pr_is_live_work_and_no_leftover(self) -> None:

@@ -7,13 +7,17 @@ import shlex
 import shutil
 import subprocess
 import time
+from collections.abc import Callable
 from datetime import datetime, UTC
+from functools import cached_property
 from pathlib import Path
 
 from hartlib.core.paths import main_checkout
 import job_record
 import ship_locks
 from ship_base import PY, ShipError, git, run, say
+from ship_decide import ASK_AGAIN, GRACE, HELD_LOCK, UNREAD, Facts, Was, age_of, decide, first_change, known
+from ship_decide import moved_on, waiting
 from ship_locks import git_in, linked, stray
 from ship_prs import GH_TIMEOUT, Tree, ask, by_branch, left, merged_at, open_pr
 from ship_report import HOLD_AFTER, NO_PR, PARTLY, QUIET, WAITING, doubt, DOUBTS, verdict
@@ -22,19 +26,110 @@ RESCUE = "refs/rescue/"
 SUBMODULES = ("external/model-railroad-skills",)
 FETCH = "remote.origin.fetch +refs/heads/*:refs/remotes/origin/*"
 PLAIN_REFS = ("refs/heads/", "refs/tags/", "refs/remotes/origin/")
-GRACE = 30 * 60  # why: the session that merged may still read the worktree
 HELD, NOTE = ship_locks.HELD, "how-to-put-it-back.txt"
-HELD_LOCK = "held by the sweep:"  # why: with no pid in it, the other lock readers take it as a lock that binds
 LSOF_PATH = "/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/bin:/opt/homebrew/bin"  # why: cron's PATH has no /usr/sbin
 STOPPED = frozenset(
     "CHERRY_PICK_HEAD MERGE_HEAD REVERT_HEAD BISECT_START BISECT_LOG rebase-merge rebase-apply sequencer".split()
 ) | {"index.lock"}
-ASK_AGAIN = "ask GitHub again"
 BUDGET = 20  # why:the session-start hook stops the sweep at 45 s, and one removal can take 10 s
 
 
 class OutOfTime(ShipError):
     pass
+
+
+def told[T](read: Callable[..., T], *args: object) -> T | ShipError:
+    """What `read` gives, or the error that says why it could not; decide() raises it if no earlier reason holds."""
+    try:
+        return read(*args)
+    except ShipError as exc:
+        return exc
+
+
+class Look:
+    """One reading of a worktree: nothing is read twice in it, and to read a thing again takes a new Look."""
+
+    def __init__(self, main: Path, tree: Tree) -> None:
+        self.main, self.tree = main, tree
+        self.seen: Facts | None = None
+
+    @cached_property
+    def gitdir(self) -> Path:
+        return git_dir(self.tree)
+
+    @cached_property
+    def on_main(self) -> bool:
+        ancestor = ("git", "merge-base", "--is-ancestor", self.tree.head, "origin/main")
+        done = subprocess.run(ancestor, cwd=self.main, capture_output=True, timeout=left(self.tree))
+        return done.returncode == 0
+
+    @cached_property
+    def trees(self) -> list[Tree]:
+        return registered(self.main, left(self.tree))
+
+    @cached_property
+    def links(self) -> dict[str, str]:
+        try:
+            return gitlinks(self.tree.path, self.tree.deadline)
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise ShipError(cause(exc)) from exc
+
+    @cached_property
+    def changes(self) -> tuple[str, ...]:
+        return status_lines(self.tree)
+
+    def every_change(self) -> tuple[str, ...]:
+        # why: a forced removal looks at no submodule, and a setting can hide its changes from the tree's own status
+        inside = [self.tree.path / rel for rel in self.links if entries(self.tree.path / rel)]
+        return (*self.changes, *(line for path in inside for line in status_lines(self.tree._replace(path=path))))
+
+    def files(self) -> str:
+        """Why files that git status does not show keep the worktree: a submodule's, gitignored ones, a repository."""
+        try:
+            why = submodule_risk(self.tree, self.gitdir, self.links) or ship_locks.ignored_why(self.tree.path)
+        except ShipError as exc:
+            return f"submodule its submodules is deinitialized or cannot be read ({exc})"
+        return why or inner_repository(self.tree, self.links)
+
+    def facts(self, hold: bool = False, last: bool = False) -> Facts:
+        """The record decide() judges, but for GitHub's answer. The `last` look before a removal or a move runs the
+        slow checks first, so that git status, HEAD and the lock are read right before the act."""
+        tree, here = self.tree, Path.cwd().resolve()
+        process = told(process_in, tree.path, left(tree, 10)) if last else None
+        inner = told(lambda: tuple(str(t.path) for t in self.trees if tree.path in t.path.parents))
+        found = Facts(
+            here=here == tree.path or here.is_relative_to(tree.path),
+            link=tree.path.is_symlink(),
+            place=linked(tree.path.parent),
+            branch=tree.branch,
+            inner=inner,
+            process=process,
+        )
+        gitdir = told(lambda: self.gitdir)
+        if isinstance(gitdir, ShipError):
+            return found._replace(stopped=gitdir)
+        touched = ship_locks.touched(gitdir)  # why: git status below may refresh the index time this reads
+        lines = files = UNREAD
+        if last and not hold:
+            files = told(self.files)
+            lines = told(self.every_change)
+        elif not hold:
+            lines = told(lambda: self.changes)
+            files = UNREAD if isinstance(lines, ShipError) or first_change(lines) else told(self.files)
+        found = found._replace(
+            changes=lines,
+            files=files,
+            quiet=told(unsettled, tree, gitdir) if hold else UNREAD,
+            stopped=stopped_in(gitdir),
+            head=head_of(tree) if last else UNREAD,
+            last=touched,
+        )
+        lock = told(lock_in, gitdir)
+        return found._replace(
+            lock=lock,
+            session=ship_locks.session(ship_locks.owner_part(lock)) if isinstance(lock, str) else None,
+            now=datetime.now(UTC),
+        )
 
 
 def registered(main: Path, most: float = 120) -> list[Tree]:
@@ -56,10 +151,14 @@ def in_place(main: Path, tree: Tree) -> bool:
     return tree.path.parent == main / ".claude/worktrees"
 
 
-def idle_on_main(main: Path, tree: Tree) -> str:
+def idle_on_main(look: Look) -> str:
     """When a worktree with nothing of its own (HEAD on origin/main, no merged PR) was last touched, once idle."""
-    ancestor = ["git", "merge-base", "--is-ancestor", tree.head, "origin/main"]
-    if not tree.head or subprocess.run(ancestor, cwd=main, capture_output=True).returncode != 0:
+    tree = look.tree
+    try:
+        if not tree.head or not look.on_main:
+            return ""
+    except (OSError, subprocess.SubprocessError) as exc:
+        doubt(f"cannot tell if {tree.path.name} is on origin/main ({exc})")
         return ""
     gitdir = tree.path / ".git"
     try:
@@ -68,19 +167,6 @@ def idle_on_main(main: Path, tree: Tree) -> str:
     except (OSError, ValueError, IndexError):
         return ""
     return ship_locks.idle_stamp(tree.path, gitdir)
-
-
-def age_of(stamp: str) -> float | None:
-    try:
-        return time.time() - datetime.fromisoformat(stamp.replace("Z", "+00:00")).astimezone(UTC).timestamp()
-    except ValueError:
-        return None
-
-
-def waiting(stamp: str) -> str:
-    if (age := age_of(stamp)) is None:
-        return ""
-    return f"merged {int(age // 60)} minutes ago, the {GRACE // 60}-minute grace has not passed" if age < GRACE else ""
 
 
 def entries(folder: Path) -> list[str]:
@@ -154,13 +240,14 @@ def own_work(sub: Path, repo: Path, pin: str) -> str:
     return f"has commit {loose[:12]} that its remote does not hold" if loose else ""
 
 
-def submodule_risk(tree: Tree) -> str:
+def submodule_risk(tree: Tree, gitdir: Path | None = None, links: dict[str, str] | None = None) -> str:
     # why: a forced removal deletes each submodule's git dir, with its branches and stash
     top, name = tree.path.resolve(), "its submodules"
     try:
-        home = git_dir(tree) / "modules"
+        gitdir = git_dir(tree) if gitdir is None else gitdir
+        home = gitdir / "modules"
         stored = stored_repos(home)
-        links = gitlinks(top)
+        links = gitlinks(top) if links is None else links
         if plain := [rel for rel in SUBMODULES if rel not in links and entries(top / rel)]:
             return f"{plain[0]} has files but is not a submodule"
         for name, pin in links.items():
@@ -182,7 +269,7 @@ def submodule_risk(tree: Tree) -> str:
                 return f"{name} {risk}"
             if head != pin or not published(top, name, pin):
                 return f"{name} is at {head[:12]}, not at a pin that origin/main recorded"
-            if not backed_up(sub, git_dir(tree).parents[2] / name, pin):
+            if not backed_up(sub, gitdir.parents[2] / name, pin):
                 lacks = "which no remote branch of it holds and the main checkout's clone lacks"
                 return f"{name} is at its pin {pin[:12]}, {lacks}"
         if stored:
@@ -223,91 +310,61 @@ def file_watcher(pid: str) -> bool:
     return done.returncode == 0 and ours and done.stdout.rstrip("\n").endswith(" fsmonitor--daemon run")
 
 
-def stopped_in(tree: Tree) -> str:
+def stopped_in(gitdir: Path) -> str:
     try:
-        found = STOPPED.intersection(os.listdir(git_dir(tree)))
+        found = STOPPED.intersection(os.listdir(gitdir))
     except OSError as exc:
         return doubt(f"cannot tell if a git operation is stopped in it ({exc})")
     return f"a git operation is under way or stopped part way in it ({min(found)})" if found else ""
 
 
-def why_kept(main: Path, tree: Tree, here: Path | None, rules: list[str] | None = None, any_lock: bool = False) -> str:
-    if here is not None and (here == tree.path or here.is_relative_to(tree.path)):
-        return "it is the current folder"
-    if tree.path.is_symlink():
-        return "its path is a symbolic link"
-    if why := linked(tree.path.parent):
-        return why
-    if not tree.branch:
-        return "detached HEAD; remove it by hand"
-    if inner := [t.path for t in registered(main, left(tree)) if tree.path in t.path.parents]:
-        return f"another worktree is inside it ({inner[0]})"
-    if numbers := open_pr(main, tree):
-        return f"open PR {numbers}"
-    if why := stopped_in(tree):
-        return why
-    last = ship_locks.touched(git_dir(tree))  # why: git status below may refresh the index time this reads
-    lock = lock_now(tree)
-    if tree.hold and (lock or "").startswith(HELD_LOCK):  # why: a stopped sweep's; hold() lets one sweep in at a time
-        lock = None
-    if (why := content_why(tree) or lock_why(lock, last, rules, any_lock)) or tree.prs is not None:
-        return why  # why: a tree judged from the list call is judged again without it, and lsof is the slow check
-    return process_in(tree.path, left(tree, 10))
+def why_kept(look: Look, quiet: bool = True) -> str:
+    """Why the last look keeps the worktree; `quiet` says whether a tree to be moved must be a day without a change."""
+    numbers, held = told(open_pr, look.main, look.tree), bool(look.tree.hold)
+    facts = look.facts(held, last=True)._replace(open=numbers)
+    return decide(facts if quiet else facts._replace(quiet=""), held).why
 
 
 def git_dir(tree: Tree) -> Path:
     return Path(run(tree.path, "git", "rev-parse", "--absolute-git-dir", timeout=left(tree)))
 
 
-def lock_now(tree: Tree) -> str | None:
+def head_of(tree: Tree) -> tuple[str, ...]:
+    words = ("rev-parse", "HEAD", "--symbolic-full-name", "HEAD")
+    return tuple(git_in(tree.path, *words, most=left(tree, 10)).split())
+
+
+def lock_in(gitdir: Path) -> str | None:
     """The worktree's lock text (it may be empty), or None when it has no lock."""
     try:
-        return (git_dir(tree) / "locked").read_text().strip()
+        return (gitdir / "locked").read_text().strip()
     except FileNotFoundError:
         return None
     except (OSError, ValueError) as exc:
         raise ShipError(f"lock unreadable ({exc})") from exc
 
 
-def changed(tree: Tree, late: bool = False) -> str:
-    """The first change git status shows (a draft counts only once `late`), or an empty string."""
+def lock_now(tree: Tree) -> str | None:
+    return lock_in(git_dir(tree))
+
+
+def status_lines(tree: Tree) -> tuple[str, ...]:
     try:
-        changes = ship_locks.changes(tree.path, tree.deadline)
+        return tuple(ship_locks.changes(tree.path, tree.deadline))
     except (OSError, subprocess.SubprocessError) as exc:
         how = "did not finish" if isinstance(exc, subprocess.SubprocessError) else "failed"
         raise ShipError(f"git status {how} ({cause(exc)})") from exc
-    return next((f"changes: {line}" for line in changes if late or not ship_locks.LEFTOVER.fullmatch(line)), "")
 
 
-def content_why(tree: Tree, late: bool = False) -> str:
-    """Why the worktree's files keep it: changes, a submodule's work, or gitignored files. A move takes them all along."""
-    if tree.hold:
-        return ""
+def inner_repository(tree: Tree, links: dict[str, str] | None = None) -> str:
     try:
-        why = changed(tree, late) or submodule_risk(tree) or ship_locks.ignored_why(tree.path)
-    except ShipError as exc:
-        return str(exc)
-    return why or inner_repository(tree)
-
-
-def inner_repository(tree: Tree) -> str:
-    try:
-        own = {str(tree.path / rel / ".git") for rel in ("", *gitlinks(tree.path))}
+        own = {str(tree.path / rel / ".git") for rel in ("", *(gitlinks(tree.path) if links is None else links))}
         found = ship_locks.inner_repository(tree.path, own, tree.deadline)
     except TimeoutError as exc:
         raise OutOfTime(f"{tree.path.name} is kept: {exc}") from exc
     except (OSError, subprocess.SubprocessError) as exc:
         return doubt(f"cannot tell if it holds a repository ({cause(exc)})")
     return f"changes: {found} holds a repository of its own" if found else ""
-
-
-def lock_why(lock: str | None, last: datetime | None, rules: list[str] | None, any_lock: bool) -> str:
-    if lock is None:
-        return ""
-    kept, rule = (f"locked ({lock[:80]})", "") if any_lock else ship_locks.lock_check(lock, last)
-    if rule and rules is not None:
-        rules.append(rule)
-    return kept
 
 
 def cause(exc: Exception) -> str:
@@ -331,15 +388,9 @@ def rescue(main: Path, tree: Tree) -> str:
 
 
 def late_why(tree: Tree, lock: str | None) -> str:
-    """Why the worktree is no longer the one the checks passed: new work, another HEAD or branch, or another lock."""
-    if why := content_why(tree, late=True) or stopped_in(tree):
-        return why
-    now = git_in(tree.path, "rev-parse", "HEAD", "--symbolic-full-name", "HEAD").split()
-    if now == ["?"]:
-        return "cannot tell if its HEAD moved after the check"
-    if now != [tree.head, f"refs/heads/{tree.branch}"]:
-        return "its HEAD moved after the check"
-    return "" if lock_now(tree) == lock else "its lock changed after the check"
+    """Why a held worktree is no longer the one the checks passed: a git operation, another HEAD or another lock."""
+    gitdir = git_dir(tree)
+    return stopped_in(gitdir) or moved_on(head_of(tree), lock_in(gitdir), Was(tree.head, tree.branch, lock))
 
 
 def unsettled(tree: Tree, gitdir: Path) -> str:
@@ -386,10 +437,11 @@ def relock(main: Path, tree: Tree, old: str | None, new: str | None) -> None:
 
 
 def checked_again(main: Path, tree: Tree, gitdir: Path) -> str:
-    now = next((t for t in registered(main, left(tree)) if t.path == tree.path), None)
+    look = Look(main, tree)
+    now = next((t for t in look.trees if t.path == tree.path), None)
     if now is None or now[:3] != tree[:3] or not owns(tree.path, gitdir):
         return f"it is no longer the worktree that was checked, or its .git file does not name {gitdir}"
-    return why_kept(main, tree, Path.cwd().resolve()) or unsettled(tree, gitdir)
+    return why_kept(look)
 
 
 def how_back(main: Path, tree: Tree, spot: Path) -> str:
@@ -471,21 +523,23 @@ def mend(main: Path, listed: list[Tree], dry: bool = False) -> list[str]:
     return lines + [f"held worktree {path}: not found under the hold folder" for path in lost.values()]
 
 
-def take_down(main: Path, tree: Tree, lock: str | None, deadline: float) -> None:
-    submodule = (git_dir(tree) / "modules").is_dir() or any((tree.path / rel / ".git").exists() for rel in SUBMODULES)
-    if why := late_why(tree, lock):
-        raise ShipError(f"{tree.path.name} is kept: {why}")
+def take_down(main: Path, tree: Tree, seen: Facts) -> None:
+    """Remove the worktree if a new look at every fact but GitHub's answer, which was asked just before, lets it go."""
+    look, lock = Look(main, tree), known(seen.lock)
     try:
-        for path in (tree.path, *map(tree.path.joinpath, gitlinks(tree.path, deadline))) if submodule else ():
-            if time.monotonic() <= deadline and entries(path) and (why := changed(tree._replace(path=path), late=True)):
-                raise ShipError(why)
+        facts = look.facts(last=True)._replace(open=seen.open)
+        if why := decide(facts, was=Was(tree.head, tree.branch, lock)).why:
+            raise ShipError(why)
+        submodule = (look.gitdir / "modules").is_dir() or any((tree.path / r / ".git").exists() for r in SUBMODULES)
         if late := ship_locks.save_progress(tree.path, main, ()):
             raise ShipError(f"its notes changed after the check: {late[0].name}")
-        if lock_now(tree) != lock:
+        if lock_in(look.gitdir) != lock:
             raise ShipError("its lock changed after the check")
+    except OutOfTime:
+        raise
     except (OSError, subprocess.SubprocessError, ShipError) as exc:
-        raise ShipError(f"{tree.path.name} is kept: {cause(exc)}") from exc
-    if time.monotonic() > deadline:
+        raise ShipError(f"{tree.path.name} is kept: {' '.join(str(exc).splitlines())}") from exc
+    if time.monotonic() > tree.deadline:
         raise OutOfTime(f"{tree.path.name} is kept: out of time")
     if lock is not None:
         git(main, "worktree", "unlock", str(tree.path))
@@ -537,16 +591,16 @@ def drop_branch(main: Path, tree: Tree) -> str:
     return ""
 
 
-def remove(main: Path, tree: Tree, rule: str = "", lock: str | None = None, deadline: float = math.inf) -> str:
+def remove(main: Path, tree: Tree, seen: Facts, rule: str = "") -> str:
     try:
-        drafts = ship_locks.drafts(tree.path)
+        drafts = ship_locks.drafts(tree.path) if known(seen.changes) else {}
         notes = ship_locks.save_progress(tree.path, main, drafts)
         on_remote = ship_locks.read_git(main, "branch", "-r", "--contains", tree.head) if tree.head else ""
         saved = f"; unpushed commits saved as {rescue(main, tree)}" if tree.head and not on_remote else ""
         ship_locks.drop_leftovers(drafts)
     except (OSError, subprocess.SubprocessError) as exc:
         raise ShipError(f"{tree.path.name} is kept: its notes or commits were not saved ({exc})") from exc
-    take_down(main, tree, lock, deadline)
+    take_down(main, tree, seen)
     job_record.end(tree.branch, tree.path.name)
     git(main, "worktree", "prune")
     branch = drop_branch(main, tree)
@@ -564,42 +618,42 @@ def rm(repo: Path, target: str) -> str:
         raise ShipError(f"{target} is not a worktree under .claude/worktrees (the main checkout is never removed)")
     try:
         with ship_locks.gate(main):
-            if why := why_kept(main, tree, Path.cwd().resolve(), any_lock=True):  # why: make wt-rm refuses any lock
+            look, numbers = Look(main, tree), open_pr(main, tree)
+            facts = look.facts()._replace(open=numbers, process=process_in(tree.path))
+            if why := decide(facts, any_lock=True).why:  # why: make wt-rm refuses any lock
                 raise ShipError(f"{tree.path.name} is kept: {why}")
-            return remove(main, tree)
+            return remove(main, tree, facts)
     except ship_locks.GateShut as exc:
         raise ShipError(f"{tree.path.name} is kept: {exc}") from exc
 
 
-def standing(main: Path, tree: Tree) -> str:
+def standing(main: Path, tree: Tree, look: Look) -> str:
     """The reason code of a worktree the sweep prints no line for: detached, elsewhere, or with no merged PR."""
     try:
-        if stopped_in(tree):
+        if stopped_in(look.gitdir):
             return "stopped"
-        ancestor = ("git", "merge-base", "--is-ancestor", tree.head, "origin/main")
-        on_main = subprocess.run(ancestor, cwd=main, capture_output=True, timeout=left(tree)).returncode == 0
         if not tree.branch:
-            remote = on_main or ship_locks.read_git(main, "branch", "-r", "--contains", tree.head)
+            remote = look.on_main or ship_locks.read_git(main, "branch", "-r", "--contains", tree.head)
             return "idle" if remote else "unpushed"
         states = [pr["state"] for pr in ask(main, tree, "all", "state")]
         if "OPEN" in states:
             return "open-pr"
-        own = "no-pr-ahead" if not on_main else "no-pr-dirty" if changed(tree) else ""
+        own = "no-pr-ahead" if not look.on_main else "no-pr-dirty" if first_change(look.changes) else ""
         return ("reused" if own else "idle") if states else own or "fresh"
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError, ShipError):
         return "unknown"
 
 
-def entry(main: Path, tree: Tree, line: str, stamp: str, merged: bool = True) -> dict[str, str | None]:
+def entry(main: Path, tree: Tree, line: str, stamp: str, merged: bool, look: Look) -> dict[str, str | None]:
     """What the sweep did with a worktree, for the hourly job, the owner alarms and the report card."""
     action, code = verdict(tree.path.name, line) if line else ("", "")
     if not line or (code == "dirty" and not merged):  # why: changes in a tree with no merged PR are live work
-        code = standing(main, tree)
+        code = standing(main, tree, look)
         action = "waiting" if code in WAITING else "kept"
     if not stamp:
         with contextlib.suppress(OSError, ShipError):
-            stamp = last.isoformat() if (last := ship_locks.touched(git_dir(tree))) else ""
-    since = stamp.replace("Z", "+00:00") if age_of(stamp) is not None else None
+            stamp = last.isoformat() if (last := ship_locks.touched(look.gitdir)) else ""
+    since = stamp.replace("Z", "+00:00") if age_of(stamp, time.time()) is not None else None
     label = tree.branch or tree.head[:8]
     return {"action": action, "path": str(tree.path), "branch": label, "reason": code, "since": since}
 
@@ -643,34 +697,39 @@ def would(main: Path, tree: Tree, gitdir: Path | None, rule: str) -> str:
     return f"kept {name}: {why}" if why else f"would move {name} whole to {root}"
 
 
-def judge(main: Path, tree: Tree, only: str, fetch: bool, deadline: float, stamps: list[str], dry: bool = False) -> str:
-    """The sweep's line for one worktree: empty when it is not merged or idle; OutOfTime when no removal may start."""
+def judge(main: Path, tree: Tree, look: Look, only: str, fetch: bool, stamps: list[str], dry: bool = False) -> str:
+    """The sweep's line for one worktree: empty when it is not merged or idle; OutOfTime when no removal may start.
+    `tree` holds GitHub's answer; the facts `look` has read are kept for the second call, with the live answer."""
     stamp, rules = merged_at(main, tree, fetch), []
-    change = changed(tree) if (age_of(stamp) or 0) >= HOLD_AFTER else ""
-    tree, gitdir = tree._replace(hold=stamp if change else ""), git_dir(tree) if change else None
+    change = first_change(look.changes) if (age_of(stamp, time.time()) or 0) >= HOLD_AFTER else ""
+    tree, gitdir = tree._replace(hold=stamp if change else ""), look.gitdir if change else None
     if not stamp and not only:
-        stamp = idle_on_main(main, tree)
+        stamp = idle_on_main(look)
         rules = [f"{NO_PR} for {ship_locks.idle_limit(tree.path)}"] if stamp else []
     if not stamp:
         return ""
     stamps += [stamp, NO_PR] if rules else [stamp]
-    if why := waiting(stamp):
+    if why := waiting(stamp, time.time()):
         return f"waiting {tree.path.name}: {why}"
     with contextlib.nullcontext() if gitdir else ship_locks.gate(main, dry):  # why: hold() takes the gate itself
-        lock = lock_now(tree)
-        if why := why_kept(main, tree, Path.cwd().resolve(), rules):
-            return f"kept {tree.path.name}: {why}"
-        if gitdir and (why := unsettled(tree, gitdir)):
-            return f"kept {tree.path.name}: {change}; {why}"
-        if time.monotonic() > deadline:
+        look.seen = look.seen or look.facts(bool(change))
+        facts = look.seen._replace(open=told(open_pr, main, tree))
+        why, rule = decide(facts, bool(change))
+        if why == ASK_AGAIN and tree.prs is None:  # why: lsof is the slow check, so it runs once nothing else keeps it
+            facts = facts._replace(process=process_in(tree.path, left(tree, 10)))
+            why, rule = decide(facts, bool(change))
+        if why and why != ASK_AGAIN:
+            return f"kept {tree.path.name}: {f'{change}; ' if change and why == facts.quiet else ''}{why}"
+        if time.monotonic() > tree.deadline:
             raise OutOfTime(f"{tree.path.name} is kept: out of time")
-        if tree.prs is not None:
-            return ASK_AGAIN
+        if why:
+            return why
+        rule = "; ".join([*rules, *([rule] if rule else [])])
         if dry:
-            return would(main, tree, gitdir, "; ".join(rules))
+            return would(main, tree, gitdir, rule)
         if gitdir:
-            return hold(main, tree, lock, gitdir)
-        return remove(main, tree, "; ".join(rules), lock, deadline)
+            return hold(main, tree, known(facts.lock), gitdir)
+        return remove(main, tree, facts, rule)
 
 
 def sweep(
@@ -697,16 +756,16 @@ def sweep(
     asked = [] if only or time.monotonic() > end else [t.branch for t in todo if t.branch]
     prs = by_branch(main, asked, max(1.0, min(GH_TIMEOUT, end - time.monotonic())))
     for i, tree in enumerate(todo):
-        known, stamps = tree._replace(prs=prs.get(tree.branch)), []
+        listing, look, stamps = tree._replace(prs=prs.get(tree.branch)), Look(main, tree), []
         if time.monotonic() - started > budget:
             lines.append(doubt(f"left {len(todo) - i}: out of time, the next sweep goes on"))
             break
         try:
             fetch = online and time.monotonic() - started < budget
-            line = judge(main, known, only, fetch, started + budget, stamps, dry) if tree in mine else ""
-            if line == ASK_AGAIN:  # why: the one list call only spares calls; every check runs again on live answers
+            line = judge(main, listing, look, only, fetch, stamps, dry) if tree in mine else ""
+            if line == ASK_AGAIN:  # why: the one list call only spares calls; no tree goes on its answer
                 stamps.clear()
-                line = judge(main, tree, only, fetch, started + budget, stamps, dry)
+                line = judge(main, tree, look, only, fetch, stamps, dry)
         except (ShipError, ship_locks.GateShut) as exc:
             text = str(exc).splitlines()[0]
             late = isinstance(exc, OutOfTime) or time.monotonic() - started > budget
@@ -715,7 +774,7 @@ def sweep(
                 break
             line = text if text.startswith(PARTLY) else f"kept {tree.path.name}: {text}"
         if report is not None:
-            report.append(entry(main, known, line, stamps[0] if stamps else "", NO_PR not in stamps))
+            report.append(entry(main, listing, line, stamps[0] if stamps else "", NO_PR not in stamps, look))
         if line.startswith("kept ") and verdict(tree.path.name, line)[0] == "waiting":
             line = line.replace("kept", "waiting", 1)
         if line:

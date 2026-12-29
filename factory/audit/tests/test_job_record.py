@@ -408,7 +408,8 @@ class Life(JobCase):
         self.put("shipped", {"pr": 4})
         os.chdir(main)
         fakes: dict = {
-            "why_kept": lambda main, tree, *args, **kw: "a process uses it" if tree.path.name == "kept" else "",
+            "open_pr": lambda *args: "",
+            "process_in": lambda path, *args: "a process uses it" if path.name == "kept" else "",
             "merged_at": lambda main, tree, fetch: "2026-12-01T00:00:00Z",
         }
         with mock.patch.multiple(SHIP.ship_tidy, **fakes):
@@ -564,7 +565,8 @@ class NothingStops(JobCase):
             self.tree(main, name, f"agent/claude/{name}")
         os.chdir(main)
         pr = {"number": 5, "state": "MERGED", "headRefName": "x", "body": "", "isCrossRepository": False}
-        fakes: dict = {"why_kept": lambda *args, **kw: "", "merged_at": lambda *args: "2026-12-01T00:00:00Z"}
+        fakes: dict = {name: lambda *args: "" for name in ("open_pr", "process_in")}
+        fakes["merged_at"] = lambda *args: "2026-12-01T00:00:00Z"
         merge: dict = {
             "await_merge": mock.Mock(return_value=(pr, 0, "")),
             "watch_main": mock.Mock(return_value=(5, {})),

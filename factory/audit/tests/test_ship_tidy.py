@@ -323,30 +323,24 @@ class LastLookCase(SubmoduleBase):
         self.lock(self.LANE)
         failed = subprocess.CompletedProcess([], 128, b"", b"fatal: shut")
         cases = (
-            (("status", "--untracked-files=normal"), self.hang, "git status did not finish", 1),
-            (("status", "--untracked-files=normal"), lambda _: failed, "git status failed .*fatal: shut", 0),
-            (("ls-files", "-s"), self.hang, "ls-files.* timed out", 1),
-            (("ls-files", "-s"), lambda _: failed, "git ls-files: fatal: shut", 0),
+            (("status", "--untracked-files=normal"), self.hang, "git status did not finish", True),
+            (("status", "--untracked-files=normal"), lambda _: failed, "git status failed .*fatal: shut", False),
+            (("ls-files", "-s"), self.hang, "ls-files.* timed out", True),
+            (("ls-files", "-s"), lambda _: failed, "git ls-files: fatal: shut", False),
         )
         for words, answer, said, doubts in cases:
             with self.subTest(said), self.last_look() as begun, self.cut(words, answer, begun):
                 self.kept(said)
-                self.assertEqual(len(TIDY.DOUBTS), doubts)
+                self.assertIs(bool(TIDY.DOUBTS), doubts)
                 self.assertEqual(self.lock_text(), self.LANE)
         self.removed()
 
     @contextlib.contextmanager
     def last_look(self):
-        """A list that fills when the late checks end, with the lock never taken off inside the block."""
-        real, begun, unlocked = TIDY.late_why, [], []
-
-        def late_why(*args):
-            why = real(*args)
-            begun.append(True)
-            return why
-
+        """A list that fills when the last look begins, with the lock never taken off inside the block."""
+        begun, unlocked = [], []
         with (
-            unittest.mock.patch.object(TIDY, "late_why", late_why),
+            self.after_the_check(lambda: begun.append(True)),
             self.before_git("worktree", "unlock", act=lambda: unlocked.append(True)),
         ):
             yield begun
@@ -396,7 +390,7 @@ class LastLookCase(SubmoduleBase):
         clock, limits, real = [0.0], [], subprocess.run
 
         def run(argv, *a, **kw):
-            if begun and set(words) <= set(argv):
+            if begun and set(words) <= set(argv) and "--ignored=matching" not in argv:
                 clock[0] = TIDY.BUDGET + 1
                 limits.append(kw["timeout"])
             return real(argv, *a, **kw)
@@ -408,7 +402,7 @@ class LastLookCase(SubmoduleBase):
         ):
             self.assertEqual(TIDY.sweep(self.main), ["left 1: out of time, the next sweep goes on"])
         self.assertEqual(self.lock_text(), self.LANE)
-        self.assertEqual(limits, [TIDY.BUDGET])
+        self.assertEqual(limits[0], TIDY.BUDGET)
 
     def test_time_that_runs_out_in_the_last_list_of_submodules_keeps_the_tree(self) -> None:
         self.out_of_time_in("ls-files", "-s")
@@ -519,15 +513,10 @@ class DraftLockAndDeadlineCase(TidyBase):
 
     def test_time_that_runs_out_in_the_last_scan_leaves_the_lock_and_the_tree(self) -> None:
         self.lock("hart: lane branch agent/claude/topic")
-        clock, real, calls = [0.0], TIDY.late_why, []
-
-        def slow(*args):
-            clock[0] = TIDY.BUDGET + 1
-            return real(*args)
-
+        clock, calls = [0.0], []
         with (
             unittest.mock.patch.object(TIDY.time, "monotonic", lambda: clock[0]),
-            unittest.mock.patch.object(TIDY, "late_why", slow),
+            self.after_the_check(lambda: clock.__setitem__(0, TIDY.BUDGET + 1)),
             self.before_git("worktree", "unlock", act=lambda: calls.append("unlock")),
         ):
             self.assertEqual(TIDY.sweep(self.main), ["left 1: out of time, the next sweep goes on"])
