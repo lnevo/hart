@@ -119,6 +119,11 @@ class ClearEngineer(unittest.TestCase):
             "## JOB 95 ACK: Cloud Engineer 2",
             "JOB 94 BRIEF: Cloud Engineer 2: post the RESULT here",
             "JOB 9 (Cloud Engineer 2): RESULT follows",
+            "JOB 94 BRIEF — send RESULT to Cloud Engineer 2",
+            "Job 94 brief",
+            "JOB 9 RESULT: Cloud Engineer 2",
+            "JOB 9 RESULT (Engineer 2)",
+            "CHECK TIME PART 1 RESULT (Cloud Engineer 2; crew report)",
         ):
             with self.subTest(line=line):
                 self.refused("not its result", [said(line, 30), said("JOB 9 RESULT (Cloud Engineer 2)")])
@@ -129,7 +134,7 @@ class ClearEngineer(unittest.TestCase):
             "## JOB 94 BRIEF: Cloud Engineer 1: speed",
             "**ORDER ship tests, to WINDOWS ENGINEER** (Dispatcher)",
             "Context: 47% at 2026-12-28 22:46 EST, Cloud Engineer 2",
-            "ACK the addition, one helper takes the BRIEF",
+            "ACK the addition, one helper takes the brief",
             "A note of the Chief Engineer",
         ):
             with self.subTest(line=line):
@@ -137,11 +142,23 @@ class ClearEngineer(unittest.TestCase):
         self.assertEqual(self.clear([said("JOB 94 BRIEF: Cloud Engineer 2", 30, "someone"), mine])[0], 0)
         for line in (
             "## JOB 88 RESULT (Cloud Engineer 2): deploy tests speed",
-            "JOB 87 RESULT, corrected (Engineer 2; crew report, not owner approval)",
-            "CHECK TIME PART 1, CHANGE BEFORE REVIEW, RESULT (Cloud Engineer 2; crew report)",
+            "JOB 87 RESULT, corrected (Cloud Engineer 2; crew report, not owner approval)",
         ):
             with self.subTest(line=line):
                 self.assertEqual(self.clear([said(line)])[0], 0)
+
+    def test_a_delayed_result_does_not_hide_the_brief_of_a_later_job(self) -> None:
+        late = said("JOB 93 RESULT (Cloud Engineer 2)", 5)
+        for line in ("JOB 94 BRIEF: Cloud Engineer 2", "Job 94 brief for engineer 2", "JOB 94 BRIEF (read-only)"):
+            with self.subTest(line=line):
+                self.refused("JOB 94 has a brief", [late, said(line, 30)])
+        self.assertEqual(self.clear([late, said("JOB 94 BRIEF: Cloud Engineer 1", 30)])[0], 0)
+        # why: that brief may be days old, so pages are read back to the brief of the result's own job
+        day = 24 * 60
+        page = [late, said("other", 2 * day)]
+        old = [said("JOB 94 BRIEF: Cloud Engineer 2", 3 * day), said("JOB 93 BRIEF: Cloud Engineer 2", 4 * day)]
+        self.refused("JOB 94 has a brief", page, old)
+        self.assertEqual(self.clear(page, old[1:])[0], 0)
 
     def test_a_result_newer_than_the_notes_passes_and_an_older_brief_changed_later_does_not_hide_it(self) -> None:
         self.assertEqual(self.clear([said("JOB 9 RESULT (Cloud Engineer 2)", 1)])[0], 0)
@@ -177,6 +194,8 @@ class ClearEngineer(unittest.TestCase):
         self.assertNotIn("send-keys", look)
         self.assertIn(f"-ge {int(self.pushed.timestamp())} ]", look)
         self.assertLess(typed.index(f'"$hash" != {SEEN}'), typed.index("send-keys"))
+        sent = typed.index("-l /clear"), typed.index("$ours = no"), typed.index("Enter")
+        self.assertEqual(sent, tuple(sorted(sent)))  # why: the pane is looked at once more before Enter
         self.assertEqual(
             [s.split("$pane ")[1] for s in typed.splitlines() if "send-keys" in s][1], "-l /clear; sleep 1"
         )

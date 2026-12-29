@@ -37,7 +37,7 @@ Latest result: JOB n, its draft PR or branch and head, in full below or in the P
 1. An order goes by `SendMessage` and starts: "You are <name>. Read the cloud-engineer skill, then your NOTES.md." Then the job and the time the ACK is due.
 2. No ACK by then: send it once more. Still none: give the job to someone else and tell the Superintendent.
 3. The full result is in the notes or a draft PR. A message back is a courtesy and may not arrive; the desk reads the branch at the due time.
-4. Draft PR #2780 ("DO NOT MERGE") keeps the record the clear command reads, and is the fallback when messages fail. Every job ends with one comment there from its Engineer, a cancelled job too, whose line 1 starts `JOB n RESULT (<name>)`, for example `JOB 92 RESULT (Cloud Engineer 2)`. Line 1 of a brief there is `JOB n BRIEF: <name>`.
+4. Draft PR #2780 ("DO NOT MERGE") keeps the record the clear command reads, and is the fallback when messages fail. Every job ends with one comment there from its Engineer, a cancelled job too, whose line 1 starts `JOB n RESULT (<name>)`, for example `JOB 92 RESULT (Cloud Engineer 2)`. No other form counts, but `, corrected` may follow RESULT and `; more words` the name. Line 1 of a brief there is `JOB n BRIEF: <name>`.
 
 ## Clear, prove, replace (the desk or a project lead)
 
@@ -45,7 +45,7 @@ Between jobs, at 50% or more, an agent clears the Engineer; nobody else is asked
 
 1. `make clear-engineer NAME="Cloud Engineer 2" IDLE=yes`, or `make clear-engineer NAME="Windows Engineer"`. It prints the reading from before the clear. An Engineer is idle when three things hold:
    - its notes have one `Open jobs:` line and it says none (the command checks);
-   - the newest comment for it on #2780 is its own result, not a brief or an ACK (the command checks);
+   - the newest comment for it on #2780 is its own result, not a brief or an ACK, and no job with a higher number has a brief for it there (the command checks);
    - no order was sent to it since that result. For a cloud Engineer nothing records a message, so IDLE=yes is your word for it: ask the desk when you are not sure. For the Windows Engineer its pane decides: the command refuses when it is busy, has text or a question on its input line, or changes between the look and the typing.
 
    For the Windows Engineer it also refuses on a handover file older than the notes and on a set operating flag. The cloud session ids are in `~/.cache/hart/engineers.json` (`{"Cloud Engineer 1": "session_..."}`).
