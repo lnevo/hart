@@ -16,6 +16,7 @@ import job_lanes
 import job_record
 import session_registry
 import sessions
+import summary
 import unowned
 
 Told = tuple[list[Any], dict[str, dict[str, Any]]]
@@ -44,6 +45,9 @@ PRIVATE = re.compile(
     r"|\b\d{1,3}(?:\.\d{1,3}){3}\b|(?:[0-9a-f]{0,4}:){4,}[0-9a-f]{0,4}|\b[0-9a-f]{1,4}::",
     re.I,
 )
+REVIEWED = re.compile(r"^ {0,3}Reviewed:(?![ \t]*(?:pending|not)\b).*\bfindings?\b(?!-)", re.I | re.M)
+HIDDEN = re.compile(r"<!--.*?(?:-->|\Z)|<pre\b.*?(?:</pre>|\Z)|^ *```.*?(?:^ *```|\Z)", re.I | re.M | re.S)
+CHECKS = {"": "checks not started", "pending": "checks running", "fail": "checks failed"}
 COMMENT_URL = re.compile(rf"https://github\.com/{re.escape(github_prs.REPO_SLUG)}/pull/{ORDERS_PR}#issuecomment-\d+")
 
 
@@ -54,6 +58,7 @@ class Task:
     eta: str = ""
     late: bool = False
     blocked: str = ""
+    stage: str = ""
     prs: list[int] = field(default_factory=list)
 
 
@@ -299,13 +304,27 @@ def registry(folder: Path | None = None) -> list[dict[str, Any]]:
     return out
 
 
-def helper(job: dict[str, Any], titles: dict[int, str], now: datetime, hides: Hides) -> Task:
+def stage(pr: dict[str, Any] | None) -> str:
+    """Where an open PR stands: held or in conflict, its checks, then whether its description records a review."""
+    if pr is None:
+        return "PR not read"
+    if any(label.get("name") == "hold" for label in pr.get("labels") or []):
+        return "on hold"
+    if pr.get("mergeable") == "CONFLICTING":
+        return "conflicts with main"
+    checks = CHECKS.get(summary.checks_state(pr.get("statusCheckRollup")))
+    reviewed = REVIEWED.search(HIDDEN.sub("", str(pr.get("body") or "")))
+    return checks or ("waiting to land" if reviewed else "checks passed")
+
+
+def helper(job: dict[str, Any], prs: dict[int, dict[str, Any]], now: datetime, hides: Hides) -> Task:
     lane = "" if job["project"] == unowned.ID else f"{job['project']} {job['lane']}"
     due = job_record.local(job["due"])
-    text = plain(titles.get(job["pr"], "") or job["title"], hides)
+    text = plain(str(prs.get(job["pr"], {}).get("title") or job["title"]), hides)
     blocked = str(job["blocked_on"].get("kind") or "")
-    late = due < now and not blocked
-    return Task(plain(lane, hides), text, shown(due), late, blocked, [job["pr"]] if job["pr"] else [])
+    at = stage(prs.get(job["pr"])) if job["pr"] and not blocked else ""
+    late = due < now and not blocked and not job["pr"]
+    return Task(plain(lane, hides), text, shown(due), late, blocked, at, [job["pr"]] if job["pr"] else [])
 
 
 def mac(
@@ -317,7 +336,7 @@ def mac(
     hides: Hides,
 ) -> list[Row]:
     pids = jobs.live if isinstance(jobs.live, dict) else {}
-    titles = {p["number"]: str(p.get("title") or "") for p in prs}
+    by_number = {p["number"]: p for p in prs}
     records, rows = job_record.with_prs(jobs.rows, prs), []
     for e in entries:
         ids = {e["session"], *(i for i, pid in pids.items() if pid == e["pid"])}
@@ -333,7 +352,7 @@ def mac(
             row.why = "the session gives no busy or idle status"
         its = [j for j in records if j["who"].get("session") in ids]
         row.jobs = [
-            helper(j, titles, now, hides)
+            helper(j, by_number, now, hides)
             for j in its
             if j["state"] in job_record.OPEN
             and job_record.condition(j, (), jobs.places, now) != "lost"
@@ -342,7 +361,7 @@ def mac(
         merged = [(job_record.local(j["ended"]), j) for j in its if j["state"] == "merged" and j["pr"] and j["ended"]]
         if merged:
             at, last = max(merged, key=lambda m: m[0])
-            done = helper(last, titles, now, hides)
+            done = helper(last, by_number, now, hides)
             row.result = Result(done.job, done.text, done.prs, at=shown(at))
         rows.append(row)
     return sorted(rows, key=lambda r: r.name.casefold())
