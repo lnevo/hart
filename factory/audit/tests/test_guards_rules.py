@@ -52,10 +52,6 @@ STARTED = {"field-command", "operating-flag", "subagent-land", "gh-write", "edit
 # why: the block log, 12-18 to 12-20: text matches that blocked commands taking no guarded act
 MAIN_FALSE_BLOCKS = (
     "cat >> ~/.cache/hart/desk-state.md <<'EOF'\n- proposals: gh pr view; private/web-server stays out\nEOF",
-    'grep -n "operating" x.py | head; grep -rn "HART_OPERATING_FLAG" --include=*.py . 2>/dev/null | head',
-    'make note TEXT=x; make rules FILE="jmri/a.py tools/hosts/operating.sh"',
-    'gh api "repos/o/r/contents/tools/hosts/operating.sh?ref=abc" -H x | cat -n',
-    'echo "- 15:50 operating.sh holder needs the agent" >> ~/.cache/hart/desk-state.md',
     "cat > notes.md <<'EOF'\ngit push origin main\ngit push -f\nEOF",
     "cat > a.py <<'EOF'\nrequests.post('http://h.invalid:12080/json/turnout/IT1', data=1)\nEOF",
     'echo "curl -X POST http://h.invalid/json/turnout/IT1"',

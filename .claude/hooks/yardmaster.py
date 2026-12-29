@@ -13,11 +13,16 @@ OWNER_RUNS = (
     "only the owner grants, hands over or takes the Yardmaster flag. Ask the owner to run it in this session "
     "themselves: `! tools/hosts/operating.sh {args}`"
 )
-FLAG_NAMES = re.compile(r"\.hart_operating|HART_OPERATING_FLAG")
-READERS = {"cat", "ls", "stat", "head", "tail", "grep", "rg", "test", "[", "wc", "file"}
-COPIERS = {"cp", "mv", "ln", "install", "rsync", "ditto", "tee", "dd", "scp"}
-SOURCES = {"source", "."}
-CONTENT = {"sed", "awk", "tr", "cut", "git", "base64", "xxd"}  # why: with a redirect to a file, a copy
+# why: the raw text, no parsing: a command that names one of these is refused unless all of it is a listed form.
+# why: known limit: a name built from pieces, a glob, an escape or a variable is not matched. The Mac's file system
+# why: ignores case, so the names do too
+FLAG_NAMES = re.compile(r"\.hart_operating|HART_OPERATING_FLAG", re.I)
+SCRIPT_NAME = re.compile(r"operating\.sh", re.I)
+ALONE = (
+    "a command that names operating.sh or the flag file runs only alone and in a listed form: operating.sh status, "
+    "guard <word> or off --by agent <this session's task>, or a cat, git grep -n, git log or git diff of operating.sh "
+    "with no quotes, redirect, pipe or second command (the operating-flag skill); "
+)
 LAYOUT_PATH = re.compile(r"/json/(turnouts?|signal\w*|routes?|lights?)\b", re.I)
 # why: httpie and xh items (state:=4) make the request a POST
 WRITE_MARK = re.compile(
@@ -104,16 +109,6 @@ def holds_layout(flag: object, cwd: str, session_id: str, flag_path: str) -> boo
     return session_task(cwd) == task and session_holds(flag_path, getattr(flag, "since", ""), session_id)
 
 
-def _allowed(args: list[str], own_task: str) -> bool:
-    if not args or args[0] in ("status", "guard", "-h", "--help"):
-        return True
-    if args[0] != "off":
-        return False
-    rest = args[1:]
-    # why: a speedmatch holder is cleared by drop_job.sh itself or by the owner (--owner), never by an agent
-    return len(rest) == 3 and rest[:2] == ["--by", "agent"] and bool(own_task) and rest[2] == own_task
-
-
 MIMIC = re.compile(r"(lcos_mqtt_mimic|mimic_bus|mimic_http)(\.py)?")
 LAUNCHERS = re.compile(r"(hart-)?python[0-9.]*|uv|pipx|env|exec|nohup|caffeinate")
 
@@ -136,50 +131,29 @@ def mimic_start(command: str) -> bool:
     return False
 
 
-def _script_args(cmd: shell_parse.SimpleCommand) -> list[str] | None:
-    # why: operating.sh run as the program, a shell's script or sourced (bash or . tools/hosts/operating.sh on)
-    words = list(cmd.words)
-    if acts.program(cmd) == "operating.sh":
-        return words[1:]
-    if acts.program(cmd) in shell_parse.SHELLS | SOURCES:
-        ops = shell_parse.operands(words[1:])[0]
-        if ops and base(ops[0]) == "operating.sh":
-            return ops[1:]
-    return None
+def _script() -> str:
+    root = os.path.realpath(found) if (found := ROOT if ROOT is not None else repo_root()) else ""
+    tree = rf"(?:{re.escape(root)}/(?:\.claude/worktrees/{TASK.pattern}/)?)?" if root else ""
+    return rf"{tree}tools/hosts/operating\.sh"
 
 
-def _grant_act(cmd: shell_parse.SimpleCommand, own: str) -> str | None:
-    words, name = list(cmd.words), acts.program(cmd)
-    names = {base(w) for w in words[1:]}
-    if any(FLAG_NAMES.search(f"{k}={v}") for k, v in cmd.assigned.items()):
-        return "this points the Yardmaster flag at another file; " + OWNER_RUNS.format(args="...")
-    flag_named = any(FLAG_NAMES.search(w) for w in words[1:])
-    written = acts.written_files(words)
-    if any(FLAG_NAMES.search(t) or base(t) == "operating.sh" for t in written) or (name not in READERS and flag_named):
-        return "this writes the Yardmaster flag file or operating.sh; " + OWNER_RUNS.format(args="...")
-    copies = name in COPIERS or (name in READERS | CONTENT and written)
-    if "operating.sh" in names and copies:
-        return "this copies or renames operating.sh; " + OWNER_RUNS.format(args="...")
-    code = acts.inline_code(cmd)
-    if code and ("operating.sh" in code or FLAG_NAMES.search(code)):
-        return "this code runs operating.sh or writes the flag file; " + OWNER_RUNS.format(args="...")
-    args = _script_args(cmd)
-    if args is None:
-        return None
-    if cmd.from_input:
-        return "this feeds operating.sh words the guard cannot see; " + OWNER_RUNS.format(args="...")
-    if not _allowed(args, own):
-        return f"`operating.sh {' '.join(args)}` is not this session's to run; " + OWNER_RUNS.format(
-            args=" ".join(args)
-        )
-    return None
+def _listed(command: str, script: str, own_task: str) -> bool:
+    # why: a speedmatch holder is cleared by drop_job.sh itself or by the owner (--owner), never by an agent
+    clear = rf"|off --by agent {re.escape(own_task)}" if own_task else ""
+    word = r"[A-Za-z0-9_][\w./-]*"
+    acts_on = rf"{script} (?:status|guard {word}{clear})"
+    reads = (
+        rf"cat {script}|git grep -n (?:{word} )?{script}|git grep -n operating\.sh"
+        rf"|git log(?: --oneline)?(?: -\d+)?(?: --)? {script}|git diff(?: --stat)?(?: {word})?(?: --)? {script}"
+    )
+    return bool(re.fullmatch(rf"{acts_on}|{reads}", command, re.ASCII)) and not FLAG_NAMES.search(command)
 
 
 def grant_problem(command: str, cwd: str) -> str | None:
-    if "operating.sh" not in command and not FLAG_NAMES.search(command):
+    if not SCRIPT_NAME.search(command) and not FLAG_NAMES.search(command):
         return None
-    own = session_task(cwd)
-    found = next((found for cmd in acts.commands(command) if (found := _grant_act(cmd, own))), None)
-    if not found and acts.unresolved(command):
-        return "a command the guard cannot read names operating.sh or the flag file; " + OWNER_RUNS.format(args="...")
-    return found
+    script = _script()
+    if _listed(command, script, session_task(cwd)):
+        return None
+    run = re.fullmatch(rf"{script}((?: [\w./-]+)*)", command, re.ASCII)
+    return ALONE + OWNER_RUNS.format(args=run[1].strip() if run and run[1] else "...")
