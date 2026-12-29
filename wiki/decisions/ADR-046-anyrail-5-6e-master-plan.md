@@ -1,9 +1,9 @@
 # ADR-046 — AnyRail plan 5.6I is the schematic source
 
-- **Status:** Proposed
+- **Status:** Accepted (owner, 2026-12-29)
 - **Date:** 2026-12-28
 - **Deciders:** lnevo
-- **Replaces when accepted:** [ADR-026](ADR-026-anyrail-5-3c-master-plan.md) (AnyRail plan 5.3c is the master plan), which stands until then
+- **Supersedes:** [ADR-026](../../archive/history/wiki/decisions/ADR-026-anyrail-5-3c-master-plan.md) (AnyRail plan 5.3c is the master plan)
 - **Builds on:** [ADR-030](ADR-030-level-is-a-column.md) (the level is a column), [ADR-033](ADR-033-generated-then-owner.md) (generated values, then the owner's, then frozen wiring)
 - **Project:** [plan 5.6I](../projects/plan-56e.md)
 
@@ -39,6 +39,6 @@ The plywood cut sheets and the site's `/cuts/` pages are separate work (D1227-f2
 
 ## Consequences
 
-- ADR-026 keeps its text and its Accepted status until this ADR is accepted.
+- ADR-026 keeps its text; its status says it is superseded by this ADR.
 - The approved fingerprints (`check_approved.py`) stop a changed panel or desk until the owner approves it.
 - The raw `.any` file stays outside the repo.
