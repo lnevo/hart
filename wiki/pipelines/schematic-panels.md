@@ -210,14 +210,13 @@ The steps for a new AnyRail plan, in order, from the root of a worktree with the
 | `../wiring.csv` | the node and pins of each device; a lower level device with no row stops the build |
 | `factory/data/retired_keys.csv` | a row for each key that went ([Retiring a key](../../factory/data/README.md#retiring-a-key)) |
 
-4. **`make panels`.** With a plan file on the machine, run it once. It rebuilds everything drawn from the schematic. A new lower level link piece (a part of an OS block) gets its length and its masts in the same run.
+4. **`make panels`.** With a plan file on the machine, run it once. It rebuilds everything drawn from the schematic. A new lower level block gets its length and its masts in the same run.
 5. **Where it still stops.** Do the hand step, then run `make panels` again.
 
 | Stop | Hand step |
 |------|-----------|
 | A place id is gone from `stations.csv` or `interlockings.csv` | Take it out of the rows of `devices_generated.csv` and `masts.csv` that name it (delete a row whose device went too), then run `python3 jmri/build/schematic/build_device_map.py` |
 | `plan-lengths` says `plan_in` is stale | `python3 jmri/build/schematic/plan_lengths.py` |
-| `plan_lengths.py` says `only drawn` (a new lower level track or OS block) | Add its row to `jmri/layouts/hart/data/block_lengths.csv` (level 1, its device ID, `plan_in` 0), then run `plan_lengths.py`. It adds a row itself for a part of an existing block, and for a new main or upper block |
 | `plan_lengths.py` says rows of no drawn block | Delete those rows from `block_lengths.csv` |
 | Discovery says the Layout Editor panel is not the approved one | `HART_TABLES_REVIEW=1 make panels` |
 | `approved-desks` or `approved-live` | The owner's approval (step 8), then run again |
