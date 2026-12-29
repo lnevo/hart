@@ -4,13 +4,14 @@
 const VOID = new Set(["br", "hr", "img", "input", "line", "path", "circle", "rect", "meta", "link", "use"]);
 class El {
   constructor(tag, attrs = {}) {
-    this.tag = tag; this.attrs = attrs; this.id = attrs.id || ""; this.children = []; this.parent = null; this.hidden = false; this.disabled = false;
+    this.tag = tag; this.attrs = attrs; this.id = attrs.id || ""; this._children = []; this._parsed = true; this.parent = null; this.hidden = false; this.disabled = false;
     this.cls = new Set((attrs.class || "").split(/\s+/).filter(Boolean)); this._inner = ""; this.textContent = ""; this.dataset = {}; this.onclick = null;
     for (const [k, v] of Object.entries(attrs)) if (k.startsWith("data-")) this.dataset[k.slice(5).replace(/-(\w)/g, (_, c) => c.toUpperCase())] = v;
     this.classList = { add: (...c) => c.forEach((x) => this.cls.add(x)), remove: (...c) => c.forEach((x) => this.cls.delete(x)), contains: (c) => this.cls.has(c) };
     this.style = {}; this.offsetWidth = 0; this.clientWidth = 0;
   }
-  set innerHTML(h) { this._inner = String(h); this.children = []; parse(this, this._inner); }
+  set innerHTML(h) { this._inner = String(h); this._children = []; this._parsed = false; }
+  get children() { if (!this._parsed) { this._parsed = true; parse(this, this._inner); } return this._children; } // parsed when first read
   get innerHTML() { return this._inner; }
   appendChild(c) { c.parent = this; this.children.push(c); return c; }
   hasAttribute(a) { return a in this.attrs; }
@@ -20,7 +21,8 @@ class El {
   getBoundingClientRect() { return (this.cls.has("result") ? rects.result : this.id === "xwGo" ? rects.go : null) || { top: 0, bottom: 0 }; }
   insertBefore(c) { return this.appendChild(c); }
   all() { const out = []; const walk = (e) => e.children.forEach((c) => { out.push(c); walk(c); }); walk(this); return out; }
-  querySelectorAll(sel) { return select(this.all(), sel); }
+  lacks(sel) { return !this._parsed && SEL.test(sel) && (sel.match(/[#.[][\w-]+/g) || []).some((w) => !this._inner.includes(w.slice(1))); } // no need to parse
+  querySelectorAll(sel) { return this.lacks(sel) ? [] : this.all().filter((e) => matches(e, sel)); }
   querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
 }
 function parse(root, html) {
@@ -37,8 +39,9 @@ function parse(root, html) {
   }
 }
 /* one compound selector at a time: tag, #id, .class, [attr] */
+const SEL = /^([a-z0-9]*)(#[\w-]+)?((?:\.[\w-]+)*)(\[[\w-]+\])?$/;
 function matches(e, sel) {
-  const m = sel.match(/^([a-z0-9]*)(#[\w-]+)?((?:\.[\w-]+)*)(\[[\w-]+\])?$/);
+  const m = sel.match(SEL);
   if (!m) throw new Error("fake DOM does not support the selector " + sel);
   if (m[1] && e.tag !== m[1]) return false;
   if (m[2] && e.id !== m[2].slice(1)) return false;
@@ -46,13 +49,12 @@ function matches(e, sel) {
   if (m[4] && !(m[4].slice(1, -1) in e.attrs)) return false;
   return true;
 }
-const select = (els, sel) => els.filter((e) => matches(e, sel));
 
 const rects = {}; // the boxes a phone check gives to the result and the Continue button
 const roots = [];
 const mk = (id, attrs = {}) => { const e = new El("div", Object.assign({ id }, attrs)); roots.push(e); return e; };
 const doc = {
-  getElementById(id) { for (const r of roots) { if (r.id === id) return r; const f = r.all().find((e) => e.id === id); if (f) return f; } return null; },
+  getElementById(id) { const root = roots.find((r) => r.id === id); if (root) return root; for (const r of roots) { if (r.lacks("#" + id)) continue; const f = r.all().find((e) => e.id === id); if (f) return f; } return null; },
   createElement(tag) { return new El(tag); },
   querySelectorAll(sel) { return roots.flatMap((r) => [r, ...r.all()]).filter((e) => matches(e, sel)); },
   addEventListener() {},

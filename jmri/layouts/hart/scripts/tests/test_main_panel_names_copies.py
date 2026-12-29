@@ -29,7 +29,7 @@ def scripts():
                 yield path
 
 
-LITERAL = re.compile(r"[(\[{]\s*((?:(?:\"[^\"\n]*\"|'[^'\n]*')\s*,?\s*)+)[)\]}]")
+LITERAL = re.compile(r"[(\[{]\s*((?:(?:\"[^\"\n]*\"|'[^'\n]*')\s*+(?:,\s*+)?+)++)[)\]}]")  # ++ never backtracks
 STRING = re.compile(r"\"([^\"\n]*)\"|'([^'\n]*)'")
 
 
