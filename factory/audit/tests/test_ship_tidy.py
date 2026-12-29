@@ -591,6 +591,18 @@ class OneListCallCase(TidyBase):
             self.assertEqual(TIDY.sweep(self.main), ["removed topic"])
         self.assertEqual(alone, ["merged", "open"])
 
+    def test_the_process_check_runs_once_and_still_keeps_a_tree_in_use(self) -> None:
+        self.gh({"merged": [{"number": 4, "mergedAt": self.MERGED}]})
+        for dry in (True, False):
+            with (
+                self.subTest(dry=dry),
+                self.listing(self.pr("MERGED")),
+                unittest.mock.patch.object(TIDY, "process_in", return_value="process 9 uses it") as look,
+            ):
+                self.assertEqual(TIDY.sweep(self.main, dry=dry), ["waiting topic: process 9 uses it"])
+                look.assert_called_once()
+        self.assertTrue(self.tree.exists())
+
     def test_a_pr_opened_after_the_list_call_keeps_the_tree(self) -> None:
         self.gh({"merged": [{"number": 4, "mergedAt": self.MERGED}], "open": [{"number": 5}]})
         with self.listing(self.pr("MERGED")):

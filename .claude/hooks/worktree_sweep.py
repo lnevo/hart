@@ -305,7 +305,11 @@ class Lines(NamedTuple):
 def start_sweep(project: str, cwd: str) -> list[str]:
     if not Path(project, WORKTREES_SCRIPT).exists():
         return []
+    main = main_folder(project)
     try:
+        (main / LOG).parent.mkdir(parents=True, exist_ok=True)
+        for name in (RUNNING, f"{LAST}.part"):  # why: the detached run could tell nobody that it cannot write them
+            os.close(os.open(main / name, os.O_RDWR | os.O_CREAT, 0o600))
         subprocess.Popen(
             [sys.executable, os.path.abspath(__file__), "sweep", project, cwd],
             cwd=project,  # why: the sweep keeps a worktree that a process uses, so the project stays

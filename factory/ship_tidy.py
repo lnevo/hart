@@ -250,7 +250,9 @@ def why_kept(main: Path, tree: Tree, here: Path | None, rules: list[str] | None 
     lock = lock_now(tree)
     if tree.hold and (lock or "").startswith(HELD_LOCK):  # why: a stopped sweep's; hold() lets one sweep in at a time
         lock = None
-    return content_why(tree) or lock_why(lock, last, rules, any_lock) or process_in(tree.path, left(tree, 10))
+    if (why := content_why(tree) or lock_why(lock, last, rules, any_lock)) or tree.prs is not None:
+        return why  # why: a tree judged from the list call is judged again without it, and lsof is the slow check
+    return process_in(tree.path, left(tree, 10))
 
 
 def git_dir(tree: Tree) -> Path:
@@ -662,10 +664,10 @@ def judge(main: Path, tree: Tree, only: str, fetch: bool, deadline: float, stamp
             return f"kept {tree.path.name}: {change}; {why}"
         if time.monotonic() > deadline:
             raise OutOfTime(f"{tree.path.name} is kept: out of time")
-        if dry:
-            return would(main, tree, gitdir, "; ".join(rules))
         if tree.prs is not None:
             return ASK_AGAIN
+        if dry:
+            return would(main, tree, gitdir, "; ".join(rules))
         if gitdir:
             return hold(main, tree, lock, gitdir)
         return remove(main, tree, "; ".join(rules), lock, deadline)

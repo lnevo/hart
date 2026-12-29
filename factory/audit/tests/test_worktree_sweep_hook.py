@@ -4,6 +4,7 @@ the memory folder check gives at most one warning line. A fake factory/ship.py s
 
 from __future__ import annotations
 
+import contextlib
 import io
 import json
 import os
@@ -132,6 +133,15 @@ class DetachedSweep(unittest.TestCase):
             self.assertLess(time.monotonic(), end, "the detached sweep did not get there")
             time.sleep(0.05)
 
+    @contextlib.contextmanager
+    def popen(self, **kw):
+        # why: the hook's git call goes through Popen too
+        with (
+            mock.patch.object(HOOK, "main_folder", return_value=self.project),
+            mock.patch.object(HOOK.subprocess, "Popen", **kw) as popen,
+        ):
+            yield popen
+
     def locked(self) -> bool:
         with HOOK.one_sweep(self.project / HOOK.RUNNING) as held:
             return held is None
@@ -154,7 +164,7 @@ class DetachedSweep(unittest.TestCase):
 
     def test_the_detached_run_sits_in_the_project_so_the_sweep_finds_it_in_use(self) -> None:
         self.ship("")
-        with mock.patch.object(HOOK.subprocess, "Popen") as popen:
+        with self.popen() as popen:
             self.assertEqual(HOOK.start_sweep(str(self.project), str(self.cwd)), [])
         (argv,), kw = popen.call_args
         self.assertEqual(argv[2:], ["sweep", str(self.project), str(self.cwd)])
@@ -207,10 +217,20 @@ class DetachedSweep(unittest.TestCase):
         self.assertEqual(HOOK.last_sweep(tree), HOOK.last_sweep(str(self.project)))
         self.assertEqual(len(HOOK.last_sweep(tree)), 1)
 
+    def test_files_the_detached_run_cannot_write_are_one_line_at_session_start(self) -> None:
+        self.ship("")
+        for name in (HOOK.RUNNING, f"{HOOK.LAST}.part"):
+            with self.subTest(name), self.popen() as popen:
+                (self.project / name).mkdir(parents=True)
+                (line,) = HOOK.start_sweep(str(self.project), str(self.cwd))
+                self.assertRegex(line, r"^Worktree sweep did not start \(.*\); run make housekeeping$")
+                popen.assert_not_called()
+                (self.project / name).rmdir()
+
     def test_a_checkout_without_the_script_or_a_failed_start_is_no_error(self) -> None:
         self.assertEqual(HOOK.start_sweep(str(self.project), str(self.cwd)), [])
         self.ship("")
-        with mock.patch.object(HOOK.subprocess, "Popen", side_effect=OSError("no python")):
+        with self.popen(side_effect=OSError("no python")):
             (line,) = HOOK.start_sweep(str(self.project), str(self.cwd))
         self.assertEqual(line, "Worktree sweep did not start (no python); run make housekeeping")
 
