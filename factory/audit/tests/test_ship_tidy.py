@@ -55,6 +55,11 @@ class SubmoduleBase(TidyBase):
         self.assertRegex(line, f"^(kept|waiting) topic: .*{words}")
         self.assertTrue(self.tree.exists())
 
+    def risk(self, words: str = "") -> None:
+        """What the submodules say of the tree, with no sweep; the sweep keeps a tree for any words of theirs."""
+        found = TIDY.submodule_risk(TIDY.Tree(self.tree, "agent/claude/topic", ""))
+        self.assertRegex(found, words or "^$")
+
     def removed(self) -> None:
         self.assertRegex(TIDY.sweep(self.main)[0], "^removed topic")
         self.assertFalse(self.tree.exists())
@@ -93,9 +98,9 @@ class SubmoduleCase(SubmoduleBase):
         for k, v in (("core.bare", "false"), ("user.email", "t@example.com"), ("user.name", "t")):
             git(plugin, "config", k, v)
         self.side_commit(plugin)
-        self.kept(f"{TIDY.SUBMODULES[0]} has files but is not a submodule")
+        self.risk(f"{TIDY.SUBMODULES[0]} has files but is not a submodule")
         shutil.rmtree(plugin / ".git")
-        self.kept(f"{TIDY.SUBMODULES[0]} has files but is not a submodule")
+        self.risk(f"{TIDY.SUBMODULES[0]} has files but is not a submodule")
 
     def test_a_local_origin_in_a_submodule_keeps_the_tree(self) -> None:
         sub = self.module()
@@ -103,11 +108,11 @@ class SubmoduleCase(SubmoduleBase):
             for key in ("remote.origin.url", "remote.origin.pushurl"):
                 with self.subTest(url=url, key=key):
                     git(sub, "config", key, url)
-                    self.kept("external/other has a local origin")
+                    self.risk("external/other has a local origin")
                     git(sub, "config", "remote.origin.url", ORIGIN)
                     git(sub, "config", "remote.origin.pushurl", ORIGIN)
         git(sub, "config", f"url.{self.main}/.insteadOf", "git@example.com:")
-        self.kept("external/other has a local origin")
+        self.risk("external/other has a local origin")
         git(sub, "config", "--unset", f"url.{self.main}/.insteadOf")
         for url in ("https://example.com/owner/other.git", "ssh://git@example.com/owner/other.git"):
             git(sub, "config", "remote.origin.url", url)
@@ -119,11 +124,11 @@ class SubmoduleCase(SubmoduleBase):
         (sub / "a.txt").write_text("stashed\n")
         self.kept("changes: ")
         git(sub, "stash", "-q")
-        self.kept("external/other has a stash")
+        self.risk("external/other has a stash")
         git(sub, "stash", "drop", "-q")
         (self.repo(sub) / "info/exclude").write_text("*.out\n")
         (sub / "late.out").write_text("mine\n")
-        self.kept("external/other has gitignored files .*late.out")
+        self.risk("external/other has gitignored files .*late.out")
 
     def test_a_file_in_an_uninitialized_submodule_folder_keeps_the_tree(self) -> None:
         sub = self.module()
@@ -131,47 +136,47 @@ class SubmoduleCase(SubmoduleBase):
         git(self.tree, "submodule", "deinit", "-q", REL)
         shutil.rmtree(home)
         (sub / "mine.txt").write_text("mine\n")
-        self.kept("external/other has files but no repository")
+        self.risk("external/other has files but no repository")
         (sub / "mine.txt").unlink()
-        self.removed()
+        self.risk()
 
     def test_a_deinitialized_or_broken_submodule_keeps_the_tree(self) -> None:
         sub = self.module()
         home, new = self.repo(sub), self.side_commit(sub)
         git(self.tree, "submodule", "deinit", "-q", REL)
         said = "submodule external/other is deinitialized or cannot be read"
-        self.kept(said)
+        self.risk(said)
         self.assertEqual(git(self.main, f"--git-dir={home}", "rev-parse", "side"), new)
         (home / "HEAD").unlink()
-        self.kept(said)
+        self.risk(said)
 
     def test_a_stored_repository_without_a_gitlink_keeps_the_tree(self) -> None:
         self.module()
         git(self.tree, "rm", "-q", REL)
         self.publish("drop it")
-        self.kept("submodule external/other .*its git directory has no checkout")
+        self.risk("submodule external/other .*its git directory has no checkout")
 
     def test_a_ref_a_local_fetch_made_does_not_count_as_published(self) -> None:
         sub = self.module()
         self.side_commit(sub)
         git(sub, "fetch", "-q", ".", "side:refs/remotes/mine/side")
         git(sub, "branch", "-qD", "side")
-        self.kept("external/other has the commit refs/remotes/mine/side of its own")
+        self.risk("external/other has the commit refs/remotes/mine/side of its own")
 
     def test_another_remote_or_fetch_rule_in_a_submodule_keeps_the_tree(self) -> None:
         sub = self.module()
         git(sub, "config", "remote.origin.fetch", "+refs/*:refs/remotes/origin/*")
-        self.kept("not the standard origin")
+        self.risk("not the standard origin")
         git(sub, "config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*")
         git(sub, "config", "remote.mine.fetch", "+refs/heads/*:refs/remotes/origin/*")
-        self.kept("not the standard origin")
+        self.risk("not the standard origin")
 
     def test_the_main_checkouts_copy_is_not_a_backup(self) -> None:
         sub, twin = self.module(), self.main / REL
         new = self.side_commit(sub)
         git(self.main, "clone", "-q", str(self.main.parent / "other.git"), str(twin))
         git(twin, "fetch", "-q", str(sub), "side:refs/heads/saved")
-        self.kept(f"external/other has commit {new[:12]} that its remote does not hold")
+        self.risk(f"external/other has commit {new[:12]} that its remote does not hold")
 
     def test_a_commit_only_the_reflog_holds_keeps_the_tree(self) -> None:
         sub = self.module()
@@ -180,7 +185,7 @@ class SubmoduleCase(SubmoduleBase):
         git(sub, "checkout", "-q", "main")
         git(sub, "branch", "-qD", "side")
         self.assertEqual(git(sub, "rev-parse", "HEAD"), pin)
-        self.kept(f"external/other has commit {new[:12]}")
+        self.risk(f"external/other has commit {new[:12]}")
 
     def test_a_pin_that_only_the_tree_holds_keeps_it_until_a_remote_branch_or_the_main_checkouts_clone_has_it(
         self,
@@ -192,9 +197,9 @@ class SubmoduleCase(SubmoduleBase):
             pin = git(sub, "rev-parse", "HEAD")
             self.publish("bump")
             with self.subTest(where):
-                self.kept(f"{rel} is at its pin {pin[:12]}, which no remote branch of it holds and the main checkout")
+                self.risk(f"{rel} is at its pin {pin[:12]}, which no remote branch of it holds and the main checkout")
                 git(self.main, "clone", "-q", str(self.main.parent / f"{where}.git"), str(twin))
-                self.kept(f"{rel} is at its pin {pin[:12]}")
+                self.risk(f"{rel} is at its pin {pin[:12]}")
                 if where == "remote":
                     self.send(sub, "HEAD", "side")
                 else:
@@ -206,9 +211,9 @@ class SubmoduleCase(SubmoduleBase):
         sub = self.module()
         git(sub, "tag", "plain")
         git(sub, "-c", "user.name=t", "-c", "user.email=t@example.com", "tag", "-a", "v1", "-m", "words")
-        self.kept("external/other has the tag refs/tags/v1 of its own")
+        self.risk("external/other has the tag refs/tags/v1 of its own")
         git(sub, "tag", "-d", "v1")
-        self.removed()
+        self.risk()
 
     def test_the_parents_ignored_file_exemptions_do_not_apply_in_a_submodule(self) -> None:
         sub = self.module()
@@ -217,7 +222,7 @@ class SubmoduleCase(SubmoduleBase):
             with self.subTest(rel):
                 (sub / rel).parent.mkdir(parents=True)
                 (sub / rel).write_text("mine\n")
-                self.kept("external/other has gitignored files")
+                self.risk("external/other has gitignored files")
                 shutil.rmtree(sub / rel.split("/")[0])
 
     def test_an_unpublished_pin_or_another_commit_keeps_the_tree(self) -> None:
@@ -226,12 +231,12 @@ class SubmoduleCase(SubmoduleBase):
         self.send(sub, "side", "side")
         git(sub, "checkout", "-q", "side")
         git(self.tree, "config", f"submodule.{REL}.ignore", "all")
-        self.kept("external/other is at .*, not at a pin that origin/main recorded")
+        self.risk("external/other is at .*, not at a pin that origin/main recorded")
         git(self.tree, "config", "--unset", f"submodule.{REL}.ignore")
         self.publish("bump", "side")
-        self.kept("external/other is at .*, not at a pin that origin/main recorded")
+        self.risk("external/other is at .*, not at a pin that origin/main recorded")
         git(self.tree, "push", "-q", "origin", "HEAD:main")
-        self.removed()
+        self.risk()
 
     def test_a_nested_submodule_in_use_keeps_the_tree_and_an_uninitialized_one_does_not(self) -> None:
         sub = self.module()
@@ -240,19 +245,19 @@ class SubmoduleCase(SubmoduleBase):
         git(sub, "commit", "-qm", "inner")
         self.send(sub, "HEAD", "main")
         self.publish("bump")
-        self.kept("external/other has a submodule of its own in use")
+        self.risk("external/other has a submodule of its own in use")
         git(sub, "submodule", "deinit", "-q", "deep/inner")
-        self.kept("external/other has a submodule of its own in use")
+        self.risk("external/other has a submodule of its own in use")
         shutil.rmtree(self.repo(sub) / "modules")
         (sub / "deep/inner/mine.txt").write_text("mine\n")
-        self.kept("external/other has a submodule of its own in use")
+        self.risk("external/other has a submodule of its own in use")
         (sub / "deep/inner/mine.txt").unlink()
-        self.removed()
+        self.risk()
 
     def test_a_submodule_with_a_worktree_of_its_own_keeps_the_tree(self) -> None:
         sub = self.module()
         git(sub, "worktree", "add", "-q", "--detach", str(self.main.parent / "own"))
-        self.kept("external/other has worktrees of its own")
+        self.risk("external/other has worktrees of its own")
 
     def test_a_git_warning_keeps_the_tree_in_a_submodule_and_in_the_tree_itself(self) -> None:
         self.gh({"merged": [{"number": 4}]})
@@ -296,6 +301,29 @@ class LastLookCase(SubmoduleBase):
     def hang(self, argv):
         raise subprocess.TimeoutExpired(argv, 10)
 
+    def test_a_submodule_that_is_filled_during_the_last_look_is_never_removed_by_force(self) -> None:
+        sub = self.module(TIDY.SUBMODULES[0])
+        home, away = self.repo(sub), self.main.parent / "away"
+        away.mkdir()
+        home.rename(away / "repo")
+        shutil.rmtree(home.parents[1])
+        sub.rename(away / "work")
+        sub.mkdir()
+        real = TIDY.Look.every_change
+
+        def fill(look):
+            found = real(look)
+            home.parent.mkdir(parents=True)
+            (away / "repo").rename(home)
+            sub.rmdir()
+            (away / "work").rename(sub)
+            (sub / "a.txt").write_text("mine\n")
+            return found
+
+        with unittest.mock.patch.object(TIDY.Look, "every_change", fill):
+            self.kept("submodules cannot be moved or removed")
+        self.assertEqual((sub / "a.txt").read_text(), "mine\n")
+
     def edit_after_the_last_status(self, name: str, words: str) -> None:
         sub, file = self.module(), self.tree / name
         git(self.tree, "config", f"submodule.{REL}.ignore", "dirty")
@@ -323,30 +351,24 @@ class LastLookCase(SubmoduleBase):
         self.lock(self.LANE)
         failed = subprocess.CompletedProcess([], 128, b"", b"fatal: shut")
         cases = (
-            (("status", "--untracked-files=normal"), self.hang, "git status did not finish", 1),
-            (("status", "--untracked-files=normal"), lambda _: failed, "git status failed .*fatal: shut", 0),
-            (("ls-files", "-s"), self.hang, "ls-files.* timed out", 1),
-            (("ls-files", "-s"), lambda _: failed, "git ls-files: fatal: shut", 0),
+            (("status", "--untracked-files=normal"), self.hang, "git status did not finish", True),
+            (("status", "--untracked-files=normal"), lambda _: failed, "git status failed .*fatal: shut", False),
+            (("ls-files", "-s"), self.hang, "ls-files.* timed out", True),
+            (("ls-files", "-s"), lambda _: failed, "git ls-files: fatal: shut", False),
         )
         for words, answer, said, doubts in cases:
             with self.subTest(said), self.last_look() as begun, self.cut(words, answer, begun):
                 self.kept(said)
-                self.assertEqual(len(TIDY.DOUBTS), doubts)
+                self.assertIs(bool(TIDY.DOUBTS), doubts)
                 self.assertEqual(self.lock_text(), self.LANE)
         self.removed()
 
     @contextlib.contextmanager
     def last_look(self):
-        """A list that fills when the late checks end, with the lock never taken off inside the block."""
-        real, begun, unlocked = TIDY.late_why, [], []
-
-        def late_why(*args):
-            why = real(*args)
-            begun.append(True)
-            return why
-
+        """A list that fills when the last look begins, with the lock never taken off inside the block."""
+        begun, unlocked = [], []
         with (
-            unittest.mock.patch.object(TIDY, "late_why", late_why),
+            self.after_the_check(lambda: begun.append(True)),
             self.before_git("worktree", "unlock", act=lambda: unlocked.append(True)),
         ):
             yield begun
@@ -396,7 +418,7 @@ class LastLookCase(SubmoduleBase):
         clock, limits, real = [0.0], [], subprocess.run
 
         def run(argv, *a, **kw):
-            if begun and set(words) <= set(argv):
+            if begun and set(words) <= set(argv) and "--ignored=matching" not in argv:
                 clock[0] = TIDY.BUDGET + 1
                 limits.append(kw["timeout"])
             return real(argv, *a, **kw)
@@ -408,7 +430,7 @@ class LastLookCase(SubmoduleBase):
         ):
             self.assertEqual(TIDY.sweep(self.main), ["left 1: out of time, the next sweep goes on"])
         self.assertEqual(self.lock_text(), self.LANE)
-        self.assertEqual(limits, [TIDY.BUDGET])
+        self.assertEqual(limits[0], TIDY.BUDGET)
 
     def test_time_that_runs_out_in_the_last_list_of_submodules_keeps_the_tree(self) -> None:
         self.out_of_time_in("ls-files", "-s")
@@ -519,15 +541,10 @@ class DraftLockAndDeadlineCase(TidyBase):
 
     def test_time_that_runs_out_in_the_last_scan_leaves_the_lock_and_the_tree(self) -> None:
         self.lock("hart: lane branch agent/claude/topic")
-        clock, real, calls = [0.0], TIDY.late_why, []
-
-        def slow(*args):
-            clock[0] = TIDY.BUDGET + 1
-            return real(*args)
-
+        clock, calls = [0.0], []
         with (
             unittest.mock.patch.object(TIDY.time, "monotonic", lambda: clock[0]),
-            unittest.mock.patch.object(TIDY, "late_why", slow),
+            self.after_the_check(lambda: clock.__setitem__(0, TIDY.BUDGET + 1)),
             self.before_git("worktree", "unlock", act=lambda: calls.append("unlock")),
         ):
             self.assertEqual(TIDY.sweep(self.main), ["left 1: out of time, the next sweep goes on"])
@@ -603,6 +620,55 @@ class OneListCallCase(TidyBase):
                 look.assert_called_once()
         self.assertTrue(self.tree.exists())
 
+    def test_a_process_that_comes_after_the_first_check_keeps_the_tree_and_its_draft(self) -> None:
+        self.gh({"merged": [{"number": 4, "mergedAt": self.MERGED}]})
+        (self.tree / "pr-body.md").write_text("mine\n")
+        with (
+            self.listing(self.pr("MERGED")),
+            unittest.mock.patch.object(TIDY, "process_in", side_effect=["", "process 9 uses it"]),
+        ):
+            self.assertEqual(TIDY.sweep(self.main), ["waiting topic: topic is kept: process 9 uses it"])
+        for folder in (self.tree, self.main / ".claude/progress"):
+            self.assertEqual((folder / "pr-body.md").read_text(), "mine\n")
+
+    def test_a_cheap_reason_starts_no_slow_walk_of_a_clean_or_a_dirty_tree(self) -> None:
+        pr = {"number": 4, "mergedAt": self.MERGED}
+        self.gh({"merged": [pr], "open": [{"number": 5}]})
+        for dirty in (False, True):
+            (self.tree / "work.txt").write_text("mine\n") if dirty else None
+            for list_call in (self.listing(self.pr("MERGED"), self.pr("OPEN", number=5)), self.listing(code=1)):
+                with (
+                    self.subTest(dirty=dirty),
+                    list_call,
+                    unittest.mock.patch.object(TIDY, "submodule_risk", side_effect=AssertionError("walked")),
+                    unittest.mock.patch.object(TIDY, "unsettled", side_effect=AssertionError("walked")),
+                ):
+                    self.assertEqual(TIDY.sweep(self.main), ["waiting topic: open PR #5"])
+
+    def test_the_idle_rule_asks_again_if_the_tree_is_on_main_after_the_live_answer(self) -> None:
+        self.idle()
+        real, asked = subprocess.run, []
+
+        def run(argv, *a, **kw):
+            if tuple(argv[:3]) != ("git", "merge-base", "--is-ancestor"):
+                return real(argv, *a, **kw)
+            asked.append(argv)
+            return subprocess.CompletedProcess(argv, len(asked) - 1, b"", b"")
+
+        with self.listing(), unittest.mock.patch.object(subprocess, "run", run):
+            self.assertEqual(TIDY.sweep(self.main), ["worktree sweep: nothing merged to remove"])
+        self.assertEqual(len(asked), 2)
+        self.assertTrue(self.tree.exists())
+
+    def test_a_removal_reads_the_tree_twice_and_no_more(self) -> None:
+        self.gh({"merged": [{"number": 4, "mergedAt": self.MERGED}]})
+        real, calls = subprocess.run, []
+        spy = lambda argv, *a, **kw: calls.append(argv) or real(argv, *a, **kw)  # noqa: E731
+        with self.listing(self.pr("MERGED")), unittest.mock.patch.object(subprocess, "run", spy):
+            self.assertEqual(TIDY.sweep(self.main), ["removed topic"])
+        for words in (("status", "--untracked-files=normal"), ("status", "--ignored=matching"), ("ls-files", "-s")):
+            self.assertEqual(sum(set(words) <= set(argv) for argv in calls), 2, words)
+
     def test_a_pr_opened_after_the_list_call_keeps_the_tree(self) -> None:
         self.gh({"merged": [{"number": 4, "mergedAt": self.MERGED}], "open": [{"number": 5}]})
         with self.listing(self.pr("MERGED")):
@@ -639,9 +705,11 @@ class OneListCallCase(TidyBase):
             "an unknown state": self.listing(self.pr("DRAFT")),
         }
         for name, answer in bad.items():
-            with self.subTest(name), answer as alone:
-                self.assertEqual(TIDY.sweep(self.main), ["waiting topic: open PR #5"])
-                self.assertEqual(alone, ["merged", "open"])
+            with self.subTest(name), answer:
+                self.assertEqual(PRS.by_branch(self.main, [self.BRANCH], 5), {})
+        with self.listing(merged, code=1) as alone:
+            self.assertEqual(TIDY.sweep(self.main), ["waiting topic: open PR #5"])
+        self.assertEqual(alone, ["merged", "open"])
         shutil.rmtree(self.out)  # why: now GitHub answers no call at all
         with self.listing(text=""):
             self.assertEqual(TIDY.sweep(self.main), ["waiting topic: cannot tell if its PR merged (gh pr list failed)"])

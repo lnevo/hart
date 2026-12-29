@@ -81,7 +81,7 @@ def look(main: Path, spot: Path) -> tuple[ship_tidy.Tree, Path]:
     if lock != f"{ship_tidy.HELD_LOCK} was {main / '.claude/worktrees' / STAMP.sub(r'\1', spot.name)}":
         raise ShipError(f"locked ({(lock or '')[:80]})")
     held = tree._replace(hold=spot.name)
-    why = ship_tidy.why_kept(main, held, Path.cwd().resolve()) or ship_tidy.process_in(gitdir, mine="HEAD")
+    why = ship_tidy.why_kept(ship_tidy.Look(main, held), quiet=False) or ship_tidy.process_in(gitdir, mine="HEAD")
     if why := why or inside(held, gitdir):
         raise ShipError(why)
     if why := "it changed after the check" if record(main, spot) != found else ship_tidy.late_why(held, lock):

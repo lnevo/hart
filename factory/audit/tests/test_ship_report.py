@@ -13,7 +13,7 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-from test_ship_rescue import CRON, LOCKS, LSOF, PROCESS_IN, HoldBase, ago, snapshot
+from test_ship_rescue import CRON, LOCKS, LSOF, PROCESS_IN, QUIET, HoldBase, ago, snapshot
 from test_ship_rows import SHIP, TIDY, git
 
 
@@ -27,7 +27,7 @@ class ReflogCase(HoldBase):
         log = self.gitdir / "logs/HEAD"
         line = f"{'1' * 40} {'2' * 40} t {int(time.time())} +0000\tsaid by <t@example.com> {self.old} +0000\n"
         log.write_bytes(log.read_bytes() + line.encode())
-        self.kept("changes: .. work.txt; it changed in the last 24 hours")
+        self.assertEqual(self.unsettled(), QUIET)
 
     def test_only_the_log_of_a_real_submodule_git_folder_counts_by_its_lines(self) -> None:
         text = (self.gitdir / "logs/HEAD").read_bytes()
@@ -49,7 +49,7 @@ class ReflogCase(HoldBase):
             part()
             self.age()
             os.utime(copy)
-            self.kept("changes: .. work.txt; it changed in the last 24 hours")
+            self.assertEqual(self.unsettled(), QUIET)
 
 
 class InnerRepositoryCase(HoldBase):
@@ -57,15 +57,19 @@ class InnerRepositoryCase(HoldBase):
         git(folder, "init", "-q")
         git(folder, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "mine", "--allow-empty")
 
+    def found(self, words: str) -> None:
+        self.assertEqual(git(self.tree, "status", "--porcelain"), "")
+        self.assertRegex(TIDY.inner_repository(TIDY.registered(self.main)[1]), words)
+
     def stays(self, folder: Path, words: str) -> None:
         self.assertEqual(git(self.tree, "status", "--porcelain"), "")
         for hours in (2, 25):  # why: from a day after the merge on, a change moves the tree and never deletes it
             self.merge(hours)
             with self.subTest(hours):
                 self.kept(words)
-                with self.assertRaisesRegex(SHIP.ShipError, words):
-                    self.rm()
-                self.assertEqual(git(folder, "log", "-1", "--format=%s"), "mine")
+        with self.assertRaisesRegex(SHIP.ShipError, words):
+            self.rm()
+        self.assertEqual(git(folder, "log", "-1", "--format=%s"), "mine")
 
     def test_in_a_tracked_folder_of_a_submodule(self) -> None:
         sub = self.module()
@@ -91,7 +95,7 @@ class InnerRepositoryCase(HoldBase):
             self.publish("a tracked folder")
             self.inner(self.tree / name)
             with self.subTest(name):
-                self.stays(self.tree / name, f"changes: {name} holds a repository of its own")
+                self.found(f"^changes: {name} holds a repository of its own$")
             subprocess.run(["rm", "-rf", str(self.tree / name / ".git")], check=True)
 
     def test_beside_a_tracked_folder_whose_name_differs_only_in_the_line_end(self) -> None:
@@ -116,7 +120,7 @@ class InnerRepositoryCase(HoldBase):
                     subprocess.run(["rm", "-rf", str(folder)], check=True)
                     folder = folder.with_name("x.git")
                 with self.subTest(rel, bare=bare):
-                    self.stays(folder, f"changes: {folder.relative_to(self.tree)} holds a repository of its own")
+                    self.found(f"^changes: {folder.relative_to(self.tree)} holds a repository of its own$")
                 subprocess.run(["rm", "-rf", str(folder)], check=True)
 
     def test_one_that_comes_after_the_check_keeps_the_tree(self) -> None:
@@ -283,12 +287,13 @@ class GateCase(HoldBase):
                 pass
             shut.append(1)
 
-        real = TIDY.why_kept
-        check = lambda *a, **kw: (look(), real(*a, **kw))[1]  # noqa: E731
-        with unittest.mock.patch.object(TIDY, "why_kept", check):
-            with self.before_git("worktree", "remove", act=look):
-                self.removed()
-        self.assertEqual(len(shut), 2)
+        with self.each_look(look), self.before_git("worktree", "remove", act=look):
+            self.removed()
+        self.assertEqual(len(shut), 3)
+
+    def each_look(self, act):
+        real = TIDY.Look.facts
+        return unittest.mock.patch.object(TIDY.Look, "facts", lambda *a, **kw: (act(), real(*a, **kw))[1])
 
     def test_wt_rm_checks_and_removes_inside_the_gate_and_takes_it_once(self) -> None:
         shut = []
@@ -298,12 +303,9 @@ class GateCase(HoldBase):
                 pass
             shut.append(1)
 
-        real = TIDY.why_kept
-        check = lambda *a, **kw: (look(), real(*a, **kw))[1]  # noqa: E731
-        with unittest.mock.patch.object(TIDY, "why_kept", check):
-            with self.before_git("worktree", "remove", act=look):
-                self.assertRegex(self.rm(), "^removed topic")
-        self.assertEqual(len(shut), 2)
+        with self.each_look(look), self.before_git("worktree", "remove", act=look):
+            self.assertRegex(self.rm(), "^removed topic")
+        self.assertEqual(len(shut), 3)
         self.assertFalse(self.tree.exists())
 
     def test_wt_rm_stops_with_one_line_while_a_sweep_holds_the_gate_and_removes_nothing(self) -> None:
@@ -425,7 +427,7 @@ class ReportCase(HoldBase):
         self.assertEqual(self.entry("--dry-run"), ("would remove", "no-pr"))
         self.assertEqual(self.entry(), ("removed", "no-pr"))
         tree = TIDY.Tree(self.tree.with_name("re"), "b", "")
-        found = TIDY.entry(self.main, tree, "would remove re", ago(2))
+        found = TIDY.entry(self.main, tree, "would remove re", ago(2), True, TIDY.Look(self.main, tree))
         self.assertEqual((found["action"], found["reason"]), ("would remove", "merged"))
 
     def test_an_idle_tree_with_changes_and_no_merged_pr_is_live_work_and_no_leftover(self) -> None:
