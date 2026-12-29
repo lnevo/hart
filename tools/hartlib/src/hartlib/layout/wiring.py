@@ -17,8 +17,8 @@ Columns (COLUMNS):
   (hartlib.layout.device_ids): switch:<n>, fb:<n>:N|R, a head's <mast id>:top|bottom|single, a detector's det:<block id>
   (det:block:17C-29C, det:os:19). A row with no device of the master holds an id of its own (own_id), which is no
   device's: a button's button:<switch n> (button:35), a relay's relay:<words>, a calibration relay's
-  calibration:<node slug> (calibration:north-staging-b), a main or upper track detector's its key (track_detector_id:
-  det:track:227-241#1), and a staging spare input's det:spare:<node slug>-<index> (det:spare:north-staging-a-2).
+  calibration:<node slug> (calibration:north-lower-b), a main or upper track detector's its key (track_detector_id:
+  det:track:227-241#1), and a staging spare input's det:spare:<node slug>-<index> (det:spare:north-lower-a-2).
   Wire.id is the device's ID and is empty on such a row; Wire.row_id is the cell. The row holds no
   name: `read` gives each Wire the device's user name from the name store (hartlib.layout.devices.user_names; a detector's
   is its block's), so a rename in devices_field.csv changes no row here and the frozen pins stay as they are. A main
@@ -197,7 +197,7 @@ def track_detector_id(switch_a: str, switch_b: str, parallel: str = "", half: st
 
 
 def spare_detector_id(node_id: str, index: int) -> str:
-    """The own id of a staging input with no block: det:spare:<node slug>-<index> (det:spare:west-staging-a-8)."""
+    """The own id of a staging input with no block: det:spare:<node slug>-<index> (det:spare:west-lower-a-8)."""
     return f"{SPARE_DETECTOR}{lcos_nodes.slug(node_id)}-{index}"
 
 

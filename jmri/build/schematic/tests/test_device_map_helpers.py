@@ -80,7 +80,7 @@ class Readers(TempFiles):
             WIRING_HEAD + "2,detector,det:block:101A-helix,,,,,,node:helix-upper-b,2,,,planned,\n"
             "2,detector,det:track:107-109,,107,109,,,node:north-main-a,1,,,planned,\n"
             "2,detector,det:os:107,,,,,,node:north-main-a,2,,,planned,\n"
-            "1,detector,det:block:7A-13C,,,,,,node:west-staging-b,1,,,wired,\n",
+            "1,detector,det:block:7A-13C,,,,,,node:west-lower-b,1,,,wired,\n",
         )
         self.assertEqual(bdm.helix_pins(p), {"block:39B-helix": (31, 1)})
         self.assertEqual(bdm.helix_pins(p, {"101": "block:37B-helix"}), {"block:37B-helix": (31, 1)})

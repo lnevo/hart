@@ -29,7 +29,7 @@ from map_error import MapError  # noqa: E402
 from repo_read_only import RepoReadOnly  # noqa: E402
 from block_layer_fixtures import owned_switch_rows, remove, temp_file  # noqa: E402
 
-B, P = "node:west-staging-b", "node:peninsula-staging-a"
+B, P = "node:west-lower-b", "node:peninsula-lower-a"
 
 
 def wire(address: str, node: int = 4, text: str = "Node: 4 Turnout: 0") -> SimpleNamespace:
@@ -299,12 +299,12 @@ class StagingWiredRows(RepoReadOnly, unittest.TestCase):
     def test_rows_that_do_not_match_stop(self):
         for edit, msg in (
             (
-                lambda t: t.replace('1,turnout,switch:1,,,,,,node:peninsula-staging-a,0,OU1,"1,2",wired,\n', ""),
+                lambda t: t.replace('1,turnout,switch:1,,,,,,node:peninsula-lower-a,0,OU1,"1,2",wired,\n', ""),
                 "Switch 1: no row in wiring.csv, and its level's nodes are as built",
             ),
             # wiring.csv keys a turnout by its id: one the device master lacks is refused as it is read
             (
-                lambda t: t + '1,turnout,switch:999,,,,,,node:helix-staging-c,0,OU1,"1,2",wired,\n',
+                lambda t: t + '1,turnout,switch:999,,,,,,node:helix-lower-c,0,OU1,"1,2",wired,\n',
                 "switch:999 is no level 1 device of the device master",
             ),
             (

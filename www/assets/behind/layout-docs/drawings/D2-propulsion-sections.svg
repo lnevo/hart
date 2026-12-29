@@ -48,5 +48,5 @@
 <text x="20" y="300" font-size="9.5" fill="#121a22" text-anchor="start" font-weight="normal">The DNCT2B senses the current</text>
 <text x="20" y="313" font-size="9.5" fill="#121a22" text-anchor="start" font-weight="normal">on each output, so a train in</text>
 <text x="20" y="326" font-size="9.5" fill="#121a22" text-anchor="start" font-weight="normal">a section shows as occupied.</text>
-<text x="20" y="360" font-size="10" fill="#121a22" text-anchor="start" font-weight="bold">All 43 detected sections on the staging level and helix are wired this way.</text>
+<text x="20" y="360" font-size="10" fill="#121a22" text-anchor="start" font-weight="bold">All 43 detected sections on the lower level and helix are wired this way.</text>
 </svg>
