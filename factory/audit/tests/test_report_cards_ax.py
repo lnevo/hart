@@ -142,10 +142,14 @@ class AxTest(unittest.TestCase):
         huge = reply("m5")
         huge["message"]["usage"]["input_tokens"] = 9010
         write(self.main / "s3.jsonl", huge)
+        small = reply("m6") | {"entrypoint": "sdk-cli"}
+        small["message"]["usage"]["input_tokens"] = 0
+        write(self.main / "s4.jsonl", hook("SessionStart:startup"), small)
         got = self.transcripts()
         self.assertFalse([key for key in got if "private-name" in key])
-        self.assertEqual((got["context_tokens_fresh_start"], got["context_tokens_after_clear"]), (1000, 2000))
-        self.assertEqual(got["session_start_hook_seconds"], 3.0)  # why: the median of 4.5 and 1.5
+        kinds = ("fresh_start_interactive", "fresh_start_sdk_cli", "after_clear")
+        self.assertEqual([got[f"context_tokens_{kind}"] for kind in kinds], [1000, 990, 2000])
+        self.assertEqual(got["session_start_hook_seconds"], 1.5)  # why: the median of 4.5, 1.5 and 1.5
         self.assertEqual((got["skills_used_7_days"], got["skill_idle_uses_30_days"]), (1, 0))
         self.assertEqual(got["skill_used_uses_7_days"], 2)
 
