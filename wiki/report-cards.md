@@ -6,12 +6,12 @@ The status portal (www.hartrailroad.com/status/work/) and the admin pages show t
 
 | Card | Label now | In the nightly run |
 |---|---|---|
-| Project overall | `v5` | yes |
+| Project overall | `v6` | yes |
 | Code quality | `v2` | yes |
 | Data | `v2-repo` | yes |
 | Website UX | `v2-nightly` | yes, from 2026-12-27 |
-| Agent experience | `v3` | yes, scored since D1228-3300 |
-| Lean factory (counts) | `counts` | yes |
+| Agent experience | `v4` | yes, scored since D1228-3300 |
+| Lean factory (counts) | `counts-v2` | yes |
 
 ## The nightly run
 
@@ -28,6 +28,7 @@ The status portal (www.hartrailroad.com/status/work/) and the admin pages show t
 - A card with a measure that could not be read gets no score that night.
 - Every score shows as a letter with + or -, the number beside it (owner, 2026-11-28).
 - Cutoffs: A+ 9.6, A 9.3, A- 9.0, B+ 8.7, B 8.3, B- 8.0, C+ 7.7, C 7.3, C- 7.0, D+ 6.7, D 6.3, D- 6.0, F below. The portal takes them from `factory/status/cards_read.py`.
+- Every card that counts over time counts the last 24 hours (owner, 2026-12-29); before that it was 7 days.
 - A label names one comparable line of points. A change is worked out only inside one line. An old point's line is its scoring method.
 - The portal marks a score "old" when the card has no nightly score, and "late" when the nightly score is more than two days old.
 
@@ -35,7 +36,7 @@ The status portal (www.hartrailroad.com/status/work/) and the admin pages show t
 
 | Area | Measures |
 |---|---|
-| Workflow | CI fail share of pull request runs, median minutes of a green run, reverts per 100 merges (last 7 days) |
+| Workflow | CI fail share of pull request runs, median minutes of a green run, reverts per 100 merges (last 24 hours) |
 | CI feedback, pull request runs only | Median minutes of a green pull request run |
 | Privacy and security | Open Dependabot, secret scanning and CodeQL alerts; unpinned actions; the public text and private host checks |
 | Housekeeping | Worktree leftovers, lost jobs, running jobs past their due time, owner questions over an hour old and never shown |
@@ -78,13 +79,13 @@ Plain counts with no score and no letter:
 
 - Factory lines, railroad lines, and factory lines per railroad line.
 - Factory test lines, and test lines per factory code line.
-- CI minutes, median hours from a pull request to its merge, and the share of merges that changed only factory files (last 7 days).
+- CI minutes, median hours from a pull request to its merge, and the share of merges that changed only factory files (last 24 hours).
 
 ## Agent experience
 
 Back from 2026-12-27 (owner, D1227-26c0) to show how well agents are managed and how easy their work is. For this card only the owner allowed again the Subagents and Shipping and merging areas (D1226-bd60) and Session start (D1213-2469). Housekeeping and CI feedback stay on the project card.
 
-- `factory/agent/report_cards_ax.py` reads this Mac's own logs of the last 7 days, so it covers Mac sessions only. Only numbers, model names, skill names and guard rule ids leave the Mac.
+- `factory/agent/report_cards_ax.py` reads this Mac's own logs of the last 24 hours, so it covers Mac sessions only. Only numbers, model names, skill names and guard rule ids leave the Mac.
 - Scored without a first week of numbers only, on targets that need no owner approval (owner, D1228-3300; it replaces that part of D1227-26c0). The pages say "no score yet" until the first scored night. The last old score, A 9.556 of 2026-12-24, stays only as an old point in the history; label `v3` starts a new line.
 - Two areas of three measures, so each measure weighs the same. The targets say what good looks like and were not fitted to the first readings. Points between two targets are worked out in a straight line; the full tables are in the rubric.
 - A source that cannot be read, or with over 1% of its rows in an unknown shape, shows as not measured.
@@ -98,7 +99,7 @@ Back from 2026-12-27 (owner, D1227-26c0) to show how well agents are managed and
 | Work made easy | Session start hooks | Median seconds per session, all hooks added up | 2 s | 5 s | Every session pays this before any work, so it should be hardly noticed |
 | Work made easy | Failed calls we could fix | Permission, bad arguments and timeouts, as a share of calls; not exit codes, guard refusals or cancels | 0% | 1% | Each one is a wasted turn; 1 in 100 calls is the most that is still good |
 
-Shown and never scored: context at a fresh start (interactive sessions and sdk-cli runs apart) and after a clear, how often each of our skills was used in 7 days and which were not used in 30 (the Skill tool or a typed command), the three guard rules that refuse most, jobs that ended, helper models, and the most agents at once.
+Shown and never scored: context at a fresh start (interactive sessions and sdk-cli runs apart) and after a clear, how often each of our skills was used in 24 hours and which were not used in 30 (the Skill tool or a typed command), the three guard rules that refuse most, jobs that ended, helper models, and the most agents at once.
 
 ## Taken out, and history
 

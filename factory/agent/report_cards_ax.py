@@ -1,4 +1,4 @@
-"""The Agent experience card, from this Mac's own logs of the last 7 days: wiki/report-cards.md"""
+"""The Agent experience card, from this Mac's own logs of the last 24 hours: wiki/report-cards.md"""
 
 from __future__ import annotations
 
@@ -123,7 +123,7 @@ def add_record(got: Transcript, rec: Mapping[str, Any], named: set[str], since: 
         got.entrypoint = got.entrypoint or str(rec.get("entrypoint") or "")
         add_reply(got, message, blocks, at)
     if before:
-        got.calls.clear()  # why: a call before the window is not one of this week's
+        got.calls.clear()  # why: a call before the window is not one of the window's
         got.skills.clear()
         return
     if rec.get("type") == "user" and isinstance(content, str):
@@ -225,7 +225,7 @@ def transcript_measures(root: Path, now: datetime) -> Measures:
     failed = set().union(*(t.failed for t in read.values()))
     skills_here = {p.parent.name for p in root.glob(".claude/skills/*/SKILL.md")}
     by_id = {i: name for t in read.values() for i, name in t.skills.items() if name in skills_here}
-    this_week = Counter(by_id.values())
+    used_now = Counter(by_id.values())
     for path, age in ages.items():
         if path not in read and age < SKILL_WINDOW.total_seconds():
             with suppress(OSError):
@@ -236,9 +236,9 @@ def transcript_measures(root: Path, now: datetime) -> Measures:
         **helper_measures([p for p in read if p.parent.name == "subagents"], read, own, ages),
         **session_measures([t for p, t in read.items() if p.parent.parent == base], since),
         "fixable_failed_call_share": len(failed & calls) / len(calls),
-        "skills_used_7_days": len(this_week),
+        "skills_used_1_day": len(used_now),
         "skills_unused_30_days": len(unused),
-        **{f"skill_{name}_uses_7_days": n for name, n in this_week.most_common()},
+        **{f"skill_{name}_uses_1_day": n for name, n in used_now.most_common()},
         **{f"skill_{name}_uses_30_days": 0 for name in unused},
     }
 

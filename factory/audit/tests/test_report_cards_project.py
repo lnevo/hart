@@ -77,7 +77,7 @@ class Ci(unittest.TestCase):
         runs = [check("cancelled", 0, 2), check("", 1, 9), check("success", 0, 4, branch="b")]
         self.assertEqual(project.fail_share(runs), {"ci_runs_decided": 1, "ci_fail_share": 0})
         with mock.patch.object(project, "check_runs", return_value=runs):
-            self.assertEqual(project.ci_minutes(ROOT, NOW), {"ci_minutes_7_days": 6})
+            self.assertEqual(project.ci_minutes(ROOT, NOW), {"ci_minutes_1_day": 6})
 
     def test_a_run_that_went_green_on_a_second_try_counts_as_failed(self) -> None:
         runs = [check("success", 0, 3, attempt=2), check("success", 9, 3)]
@@ -94,7 +94,7 @@ class Ci(unittest.TestCase):
         runs = [project.check_run(r) for r in rows]
         with mock.patch.object(project, "check_runs", return_value=runs):
             self.assertEqual(project.ci_measures(ROOT, NOW)["ci_median_green_minutes"], 6)
-            self.assertEqual(project.ci_minutes(ROOT, NOW), {"ci_minutes_7_days": 6})
+            self.assertEqual(project.ci_minutes(ROOT, NOW), {"ci_minutes_1_day": 6})
 
     def test_a_run_in_progress_that_carries_a_conclusion_has_not_failed(self) -> None:
         rows = [raw("completed", "success", 6), raw("in_progress", "failure", 9)]
@@ -300,7 +300,7 @@ class Cards(unittest.TestCase):
 
     def test_the_project_card_has_a_new_label_and_the_four_areas(self) -> None:
         got = self.score("project", lambda t, r: (FULL, {}))
-        self.assertEqual((got["value"], got["label"], len(got["breakdown"]["areas"])), (10.0, "v5", 4))
+        self.assertEqual((got["value"], got["label"], len(got["breakdown"]["areas"])), (10.0, "v6", 4))
         parts = {"worktree_leftovers", "lost_jobs", "late_jobs", "questions_unprompted"}
         self.assertEqual(set(RUBRIC["project"]["Housekeeping"]), parts)
 
@@ -317,9 +317,9 @@ class Cards(unittest.TestCase):
         self.assertNotIn("403", json.dumps(got))
 
     def test_the_lean_counts_are_shown_and_not_scored(self) -> None:
-        got = self.score("lean", lambda t, r: ({"ci_minutes_7_days": 12.0}, {}))
+        got = self.score("lean", lambda t, r: ({"ci_minutes_1_day": 12.0}, {}))
         self.assertEqual((got["value"], got["breakdown"]["areas"]), (None, []))
-        self.assertEqual(nightly.shown("lean", got), "ci_minutes_7_days 12.0")
+        self.assertEqual(nightly.shown("lean", got), "ci_minutes_1_day 12.0")
         self.assertTrue(nightly.complete("lean", got))
 
 

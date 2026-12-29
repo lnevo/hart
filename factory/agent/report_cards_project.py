@@ -27,7 +27,7 @@ import worktree_list  # noqa: E402
 from owner_notify import LIVE_WORK  # noqa: E402
 from report_cards_code import MeasureError, Measures, Tree, gather, run  # noqa: E402
 
-WINDOW = timedelta(days=7)
+WINDOW = timedelta(days=1)  # why: a fix shows in the next night's score (owner, 2026-12-29)
 LEFTOVER_AFTER = timedelta(hours=24)
 SWEEP_BUDGET = "480"  # why: seconds; run() stops a command at 600
 UNPROMPTED_AFTER = timedelta(hours=1)
@@ -265,7 +265,7 @@ def ci_minutes(repo: Path, now: datetime) -> Measures:
     runs = [r for r in check_runs(repo, now) if r.conclusion]
     if not runs:
         raise MeasureError("no check run in the window")
-    return {"ci_minutes_7_days": sum(r.minutes for r in runs)}
+    return {"ci_minutes_1_day": sum(r.minutes for r in runs)}
 
 
 def hours_to_merge(repo: Path, now: datetime) -> Measures:
@@ -296,7 +296,7 @@ def lean_counts(tree: Tree, _rubric: Mapping[str, Any]) -> tuple[Measures, dict[
     return gather(
         {
             "line_shares": lambda: line_shares(tree),
-            "ci_minutes_7_days": lambda: ci_minutes(tree.repo, now),
+            "ci_minutes_1_day": lambda: ci_minutes(tree.repo, now),
             "median_hours_to_merge": lambda: hours_to_merge(tree.repo, now),
             "factory_only_merge_share": lambda: factory_only_share(tree, now),
         }

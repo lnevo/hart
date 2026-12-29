@@ -65,7 +65,7 @@ class Scoring(unittest.TestCase):
         best = {k: table[0][0] for tables in RUBRIC["ax"].values() for k, table in tables.items()}
         self.assertEqual(len(best), 6)
         got = self.score("ax", lambda t, r: ({**best, "jobs_merged": 4}, {"errors": {"guards": "OSError"}}))
-        self.assertEqual((got["value"], got["label"]), (10.0, "v3"))
+        self.assertEqual((got["value"], got["label"]), (10.0, "v4"))
         for name in best:
             short = {k: v for k, v in best.items() if k != name}
             with self.subTest(name):

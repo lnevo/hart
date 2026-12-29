@@ -28,7 +28,7 @@ LEAN = {
     "railroad_lines": "Railroad lines",
     "test_lines_per_code_line": "Test lines per code line",
     "factory_test_lines": "Factory test lines",
-    "ci_minutes_7_days": "CI minutes, last 7 days",
+    "ci_minutes_1_day": "CI minutes, last 24 hours",
     "median_hours_to_merge": "Median hours to merge",
     "factory_only_merge_share": "Factory-only merge share",
 }
@@ -47,15 +47,15 @@ AX = {
     "context_tokens_fresh_start_interactive": "Context at a fresh start, interactive sessions, median tokens",
     "context_tokens_fresh_start_sdk_cli": "Context at a fresh start, sdk-cli runs, median tokens",
     "context_tokens_after_clear": "Context after a clear, median tokens",
-    "skills_used_7_days": "Our skills used in 7 days",
+    "skills_used_1_day": "Our skills used in 24 hours",
     "skills_unused_30_days": "Our skills unused in 30 days",
     "jobs_merged": "Jobs merged",
     "jobs_closed_or_ended": "Jobs closed or ended without a merge",
     "agents_at_once_peak": "Most agents at once",
 }
-AX_TITLE = "Agent experience, last 7 days, Mac sessions only"
+AX_TITLE = "Agent experience, last 24 hours, Mac sessions only"
 AX_WHAT = (
-    "Nightly numbers from the Mac's own agent sessions, last 7 days: how well agents are managed and how easy their "
+    "Nightly numbers from the Mac's own agent sessions, last 24 hours: how well agents are managed and how easy their "
     "work is. Scored by script on a night when all six scored measures were read."
 )
 COUNTS_HEAD = "Counts, not scored"
