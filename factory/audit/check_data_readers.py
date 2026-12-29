@@ -99,6 +99,7 @@ ALLOWED: dict[str, dict[str, str]] = {
         lcos_signal_plan_notes loco_queue locos repo_guide_submodules roads spot_assignments spot_usages sts_car_codes sts_jobs
         sts_locations sts_shipments sts_stations trains""".split()
     },
+    "factory/audit/portal_inputs.py": {"HART_Spot_Waybills.csv": LISTS, "industries.csv": LISTS},
     "factory/audit/check_name_copies.py": dict.fromkeys(
         (
             "discovered_sml.xml",
