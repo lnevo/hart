@@ -693,12 +693,14 @@ def main(argv: list[str] | None = None) -> int:
     top = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     sub = top.add_subparsers(dest="cmd", required=True)
     wt = sub.add_parser(
-        "wt", aliases=["wt2"], usage="make wt TOPIC=<topic> [AGENT=claude] [PROJECT=<slug> LANE=<id> WHAT=...]"
+        "wt",
+        aliases=["wt2"],
+        usage="make wt TOPIC=<topic> [AGENT=claude] [PROJECT=<slug> LANE=<id> WHAT=...] [JOB=<id>]",
     )
     wt.set_defaults(cmd="wt")  # why: tools/hosts/deploy/autopull.sh still calls wt2
     wt.add_argument("topic")
     wt.add_argument("--agent", default="claude")
-    for name in ("project", "lane", "what"):
+    for name in ("project", "lane", "what", "job"):
         wt.add_argument(f"--{name}", default="")
     sub.add_parser("rm", usage="make wt-rm WT=<path or folder>").add_argument("target")
     sw = sub.add_parser("sweep", usage="make wt-sweep")
@@ -724,9 +726,12 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.cmd == "wt":
             lane = job_record.plain_lane(args.project, args.lane)
+            if args.job:
+                job_record.known(args.job)
             with ship_rows.wt_row(args.topic):
                 path = make_worktree(args.topic, args.agent)
-            job_record.start(f"agent/{args.agent}/{args.topic}", lane, args.what or args.topic)
+            branch = f"agent/{args.agent}/{args.topic}"
+            job_record.start(branch, lane, args.what or args.topic, job_named=args.job, new_tree=True)
             say(str(path))
         elif args.cmd in ("rm", "sweep", "submodules"):
             tidy(args)

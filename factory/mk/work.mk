@@ -2,13 +2,22 @@
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
 .PHONY: wt tab takeover close-project home-projects ask ask-context answer answer-status wt-rm wt-submodules ready sync-main
 
-wt:  ## Start a task in its own worktree with factory/ship.py: make wt TOPIC=short-topic [AGENT=claude] [PROJECT=<slug> LANE=<id> WHAT="<one line>"]; writes the job record (make jobs) and prints the path; refuses inside a subagent's own worktree; PATHS is ignored
+wt:  ## Start a task in its own worktree with factory/ship.py: make wt TOPIC=short-topic [AGENT=claude] [PROJECT=<slug> LANE=<id> WHAT="<one line>"] [JOB=<id of a waiting job>]; writes the job record (make jobs), or starts the one JOB names, and prints the path; refuses inside a subagent's own worktree; PATHS is ignored
 	@$(if $(value PATHS),echo 'make wt: PATHS is ignored' >&2;)
-	@$(PY) factory/ship.py wt $(call sh_arg,TOPIC) --agent $(if $(value AGENT),$(call sh_arg,AGENT),claude) --project=$(call sh_arg,PROJECT) --lane=$(call sh_arg,LANE) --what=$(call sh_arg,WHAT)
+	@$(PY) factory/ship.py wt $(call sh_arg,TOPIC) --agent $(if $(value AGENT),$(call sh_arg,AGENT),claude) --project=$(call sh_arg,PROJECT) --lane=$(call sh_arg,LANE) --what=$(call sh_arg,WHAT) --job=$(call sh_arg,JOB)
 
-.PHONY: job-start blocked
-job-start:  ## Write a job's record: make job-start PROJECT=<slug> LANE=<id> WHAT="<one line>" in the job's worktree, or with WHERE=cloud|windows by the lead at dispatch (GitHub then fills the PR and its end); make wt and an agent launch with a Lane line write it themselves
-	@$(PY) factory/repo/job_record.py start --project=$(call sh_arg,PROJECT) --lane=$(call sh_arg,LANE) --what=$(call sh_arg,WHAT) $(if $(value WHERE),--where=$(call sh_arg,WHERE))
+.PHONY: job-start job-add job-move job-close blocked
+job-start:  ## Write a job's record: make job-start PROJECT=<slug> LANE=<id> WHAT="<one line>" in the job's worktree, or with WHERE=cloud|windows by the lead at dispatch (GitHub then fills the PR and its end); make wt and an agent launch with a Lane line write it themselves; JOB=<id> starts that waiting job's own record, and one that ended or has a PR gets a new record and id
+	@$(PY) factory/repo/job_record.py start --project=$(call sh_arg,PROJECT) --lane=$(call sh_arg,LANE) --what=$(call sh_arg,WHAT) --job=$(call sh_arg,JOB) $(if $(value WHERE),--where=$(call sh_arg,WHERE))
+
+job-add:  ## Put a job in the queue before its work starts, and print its id: make job-add WHAT="<one line>" [PROJECT=<slug> LANE=<id>] [NEXT="<next action>"] [TO=<role or person>] [REMOTE=<n of JOB n>] [AT=<place, default last>]
+	@$(PY) factory/repo/job_record.py add --what=$(call sh_arg,WHAT) --project=$(call sh_arg,PROJECT) --lane=$(call sh_arg,LANE) --next=$(call sh_arg,NEXT) --to=$(call sh_arg,TO) $(if $(value REMOTE),--remote=$(call sh_arg,REMOTE)) $(if $(value AT),--at=$(call sh_arg,AT))
+
+job-move:  ## Move a waiting job to another place in the queue: make job-move JOB=<id> AT=<place>
+	@$(PY) factory/repo/job_record.py move --job=$(call sh_arg,JOB) --at=$(call sh_arg,AT)
+
+job-close:  ## Take a waiting job out of the queue: make job-close JOB=<id>; its record stays, ended
+	@$(PY) factory/repo/job_record.py close --job=$(call sh_arg,JOB)
 
 blocked:  ## Say what a stuck job waits on, in its worktree: make blocked WHY="..." KIND=owner|ci|review|other; WHY= (empty) clears it, and so does make ready
 	@$(PY) factory/repo/job_record.py blocked --why=$(call sh_arg,WHY) $(if $(value KIND),--kind=$(call sh_arg,KIND))
