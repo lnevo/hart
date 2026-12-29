@@ -27,7 +27,13 @@ Run = Callable[..., Any]
 ROOT = hartlib.root.REPO_ROOT
 IDS = Path.home() / ".cache/hart/engineers.json"
 SESSION = re.compile(r"session_[A-Za-z0-9]+")
-NO_JOB = re.compile(r"(?:- )?Open jobs: none\.?")
+JOBS = re.compile(r"(?:- )?Open jobs:(.*)", re.I)
+WINDOWS = "Windows Engineer"
+ANY_NAME = re.compile(r"\bengineer \d+\b|\bwindows engineer\b", re.I)
+EVERYONE = re.compile(r"\ball engineers\b", re.I)
+EVERY_CLOUD = re.compile(r"\bcloud engineers\b|\bcloud engineer\b(?! \d)", re.I)
+AN_ORDER = re.compile(r"\b(?:BRIEF|ORDERS?)\b")
+RESULT = re.compile(r'[^(:."]*?\bRESULT\b')
 # why: the route of tools/hosts/win_run.sh
 ROUTE = (
     'source tools/env/load_env.sh && exec ssh -o ConnectTimeout=8 -o LogLevel=ERROR -p "${HART_WIN_SSH_PORT:-2222}"'
@@ -37,60 +43,103 @@ SAID_NO = 4  # why: the remote script's own exit code; ssh's is 255
 LOOK = """set -eu
 pane=winengineer:0.0 notes="$HOME/windows-engineer-handover.md"
 if [ -s "$notes" ] && [ "$(stat -c %Y "$notes")" -ge SINCE ]; then :; else exit 4; fi
+look=$(tmux capture-pane -e -p -t $pane)
+hash=$(printf '%s' "$look" | sha256sum | cut -c1-64)
 """
-TYPE = """if tmux capture-pane -p -t $pane | grep -q 'esc to interrupt'; then exit 4; fi
+TYPE = """if [ "$hash" != SEEN ]; then exit 4; fi
 tmux send-keys -t $pane C-u; sleep 1
 tmux send-keys -t $pane -l /clear; sleep 1
 tmux send-keys -t $pane Enter; sleep 12
+look=$(tmux capture-pane -e -p -t $pane)
 """
-SHOW = "tmux capture-pane -e -p -t $pane\n"
+SHOW = """printf '%s\\n' "$hash" "$look"
+"""
 DIM = re.compile(r"\x1b\[(?:0;)?2m(?:\x1b\[[34]8;[\d;]*m)*[^\x1b]*")  # why: a dim suggestion is not typed text
 STYLE = re.compile(r"\x1b\[[\d;]*m")
 
 
-def check_notes(name: str, now: datetime, run: Run) -> int:
-    # why: returns the notes' time, which the Windows handover may not be older than
-    if (got := engineer.ask(run)) is None or not (note := got[1].get(name)):
-        raise Refused(f"the notes of {name} could not be read")
+class Untouched(Refused):
+    """Refused before anything was typed."""
+
+
+def first_line(comment: Any) -> str:
+    return comment["body"].split("\n", 1)[0].lstrip("#* ")
+
+
+def names(name: str, line: str) -> bool:
+    return bool(re.search(rf"\b{name.removeprefix('Cloud ')}\b", line, re.I))
+
+
+def concerns(name: str, comment: Any) -> bool:
+    line = first_line(comment)
+    if (comment["author"] or {}).get("login") != engineer.OWNER or line.startswith("Context:"):
+        return False
+    if names(name, line) or EVERYONE.search(line):
+        return True
+    if EVERY_CLOUD.search(line):
+        return name != WINDOWS
+    return not ANY_NAME.search(line) and bool(AN_ORDER.search(line)) and not line.startswith("ACK")
+
+
+def newest(name: str, comments: list[Any]) -> Any:
+    return max((c for c in comments if concerns(name, c)), key=lambda c: c["createdAt"], default=None)
+
+
+def check_notes(name: str, now: datetime, run: Run) -> tuple[int, int]:
+    # why: returns the notes' time, which the Windows handover may not be older than, and the context reading
+    def enough(comments: list[Any]) -> bool:
+        # why: the pages go by time of change, so an unread comment is no newer than the last one read
+        last = newest(name, comments)
+        return last is not None and comments[-1]["updatedAt"] <= last["createdAt"]
+
+    if (got := engineer.ask(now, run, enough)) is None or not (note := got[1].get(name)):
+        raise Refused(f"the notes of {name} or the comments of PR #2780 could not be read")
     line = engineer.reading(note, now)
     if line is None or line[1]["name"] != name:
         raise Refused("line 1 of its NOTES.md is not its Context line of the last 24 hours")
-    if not any(NO_JOB.fullmatch(s.strip()) for s in note["body"].splitlines()):
-        raise Refused('its NOTES.md has no line "Open jobs: none"')
-    for c in got[0]:
-        if (c["author"] or {}).get("login") != engineer.OWNER or c["updatedAt"] <= note["updatedAt"]:
-            continue
-        first = c["body"].split("\n", 1)[0]
-        if name in first and not first.startswith("Context:"):
-            raise Refused(f"PR #2780 has a newer brief or result than its notes: {first[:80]!r}")
-    return int(datetime.fromisoformat(note["updatedAt"]).timestamp())
+    jobs = [m[1].strip().rstrip(".").lower() for s in note["body"].splitlines() if (m := JOBS.match(s.strip()))]
+    if jobs != ["none"]:
+        raise Refused('its NOTES.md must have one "Open jobs:" line, and it must say none')
+    if (last := newest(name, got[0])) is None:
+        raise Refused("PR #2780 has no brief or result of it")
+    said = first_line(last)
+    if not RESULT.match(said) or said.startswith("ACK") or not names(name, said):
+        raise Refused(f"the newest comment on PR #2780 for it is not its result: {said[:80]!r}")
+    return int(datetime.fromisoformat(note["updatedAt"]).timestamp()), line[1]["context"]
 
 
 def windows(script: str, run: Run) -> str:
     flag = run([str(ROOT / "tools/hosts/operating.sh"), "status"], capture_output=True, text=True)
     if flag.returncode != 1:  # why: 1 is clear; anything else counts as set (R74)
-        raise Refused("the operating flag is set or unreadable; wait until the holder is done (R74)")
+        raise Untouched("the operating flag is set or unreadable; wait until the holder is done (R74)")
     try:
         done = run(["bash", "-c", ROUTE], input=script, capture_output=True, text=True, timeout=60, cwd=ROOT)
     except (OSError, subprocess.SubprocessError) as err:
         raise Refused(f"no answer from the Windows box ({type(err).__name__})") from err
     if done.returncode == SAID_NO:
-        raise Refused("it is busy, or its handover file is missing, empty or older than its notes")
+        raise Untouched("its pane changed, or its handover file is missing, empty or older than its notes")
     if done.returncode != 0:
         raise Refused(f"the Windows box or its tmux session was not reached (exit {done.returncode})")
-    return STYLE.sub("", DIM.sub("", done.stdout))
+    return done.stdout
+
+
+def at_rest(screen: str) -> bool:
+    return "esc to interrupt" not in STYLE.sub("", screen) and input_empty(STYLE.sub("", DIM.sub("", screen)))
 
 
 def clear_windows(since: int, run: Run) -> None:
     look = LOOK.replace("SINCE", str(since))
-    screen = windows(look + SHOW, run)
-    if "esc to interrupt" in screen or not input_empty(screen):
-        raise Refused("it is busy, asks a question, or has text on its input line")
+    seen, _, screen = windows(look + SHOW, run).partition("\n")
+    if not re.fullmatch(r"[0-9a-f]{64}", seen) or not at_rest(screen):
+        raise Untouched("it is busy, asks a question, or has text on its input line")
     try:
-        after = windows(look + TYPE + SHOW, run)
+        after = windows(look + TYPE.replace("SEEN", seen) + SHOW, run)
+    except Untouched:
+        raise
     except Refused as err:
         raise Refused(f"/clear may have been typed; look at the pane before any order ({err})") from err
-    if "Claude Code" not in after or re.search(r"ctx \d+%", after) or not input_empty(after):
+    text = STYLE.sub("", after)
+    if "Claude Code" not in text or re.search(r"ctx \d+%", text) or not at_rest(after):
         raise Refused("/clear was typed, but the pane does not show a cleared session; look at it before any order")
 
 
@@ -115,13 +164,13 @@ def clear_cloud(name: str, run: Run) -> None:
 def main(argv: list[str] | None = None, run: Run = subprocess.run) -> int:
     ap = argparse.ArgumentParser(description="clear a cloud or Windows Engineer (make clear-engineer)")
     ap.add_argument("--name", required=True, choices=engineer.NAMES)
-    ap.add_argument("--idle", default="", help="'yes': the caller's word that it gave no order since the notes")
+    ap.add_argument("--idle", default="", help="cloud only, 'yes': the caller's word that no order was sent since")
     args = ap.parse_args(argv)
     try:
-        if args.idle != "yes":
-            raise Refused("IDLE=yes is your word that no order was sent to it since its notes; nothing records that")
-        since = check_notes(args.name, datetime.now(UTC), run)
-        if args.name == "Windows Engineer":
+        if args.name != WINDOWS and args.idle != "yes":
+            raise Refused("IDLE=yes is your word that no order was sent to it since its last result")
+        since, context = check_notes(args.name, datetime.now(UTC), run)
+        if args.name == WINDOWS:
             clear_windows(since, run)
         else:
             clear_cloud(args.name, run)
@@ -129,7 +178,8 @@ def main(argv: list[str] | None = None, run: Run = subprocess.run) -> int:
         print(f"clear-engineer: refused, {args.name}: {err}", file=sys.stderr)
         return 1
     print(
-        f"/clear sent to {args.name}; NOT PROVEN. Now the two proof orders in the cloud-engineer skill, then new work."
+        f"/clear sent to {args.name}; NOT PROVEN. Its reading before was {context}%. Now the two proof orders in the"
+        " cloud-engineer skill; no new work before both are answered."
     )
     return 0
 

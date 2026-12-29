@@ -30,14 +30,16 @@ SECRET = "made-up-secret"
 
 
 def comment(body: Any, login: str = "lnevo") -> dict[str, Any]:
-    return {"author": {"login": login}, "body": body, "updatedAt": "2026-12-19T17:00:00Z"}
+    at = "2026-12-19T17:00:00Z"
+    return {"author": {"login": login}, "body": body, "createdAt": at, "updatedAt": at}
 
 
-def github(*comments: Any, notes: str = "", at: str = "2026-12-19T17:30:00Z") -> str:
+def github(*comments: Any, notes: str = "", at: str = "2026-12-19T17:30:00Z", more: str = "") -> str:
     # why: the notes are Cloud Engineer 2's; the others have no branch
-    ref = {"target": {"committedDate": at, "file": {"object": {"text": notes}}}} if notes else None
-    repo = {"pullRequest": {"comments": {"nodes": comments}}, "n0": None, "n1": ref, "n2": None, "n3": None}
-    return json.dumps({"data": {"repository": repo}})
+    target = {"history": {"nodes": [{"committedDate": at}]}, "file": {"object": {"text": notes}}}
+    page = {"pageInfo": {"hasNextPage": bool(more), "endCursor": more}, "nodes": comments}
+    refs = {"n0": None, "n1": {"target": target} if notes else None, "n2": None, "n3": None}
+    return json.dumps({"data": {"repository": {"pullRequest": {"comments": page}, **refs}}})
 
 
 def line(pct: str = "52", at: str = "2026-12-19 12:40 EST", name: str = "Cloud Engineer 2", tail: str = "") -> str:
@@ -155,6 +157,18 @@ class CrewCall(unittest.TestCase):
         self.assertEqual((cmd[:4], kw["timeout"]), (["gh", "api", "graphql", "-f"], 20))
         for name in ("cloud-engineer-1", "cloud-engineer-2", "cloud-engineer-3", "windows-engineer"):
             self.assertIn(f'"refs/heads/agent/cloud/notes-{name}"', cmd[4])
+
+    def test_pages_are_read_until_one_ends_before_the_window(self) -> None:
+        old = {**comment("old"), "updatedAt": "2026-12-18T17:49:59Z"}
+        asked: list[list[str]] = []
+
+        def real(cmd: list[str], **_kw: Any) -> subprocess.CompletedProcess[str]:
+            asked.append(cmd[5:])
+            pages = [github(comment("a report"), more="c1"), github(comment(GOOD), old, more="c2")]
+            return subprocess.CompletedProcess(cmd, 0, pages[len(asked) - 1], "")
+
+        self.assertEqual([r["context"] for r in engineer.read(NOW, real)], [52])
+        self.assertEqual(asked, [[], ["-f", "after=c1"]])
 
     def test_the_newer_of_the_notes_and_the_comment_wins_and_loose_notes_give_no_reading(self) -> None:
         for notes, want in (

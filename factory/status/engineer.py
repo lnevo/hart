@@ -4,6 +4,7 @@ import json
 import re
 import subprocess
 import sys
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -25,13 +26,16 @@ LINE = re.compile(
 )
 MODEL_ID = re.compile(r"claude-([a-z]+)-(\d+)[-.](\d{1,2})(?!\d)")
 # why: each Engineer's notes on its own branch, and its comment on PR #2780 until the notes have done a full round
-NOTES = 'object{... on Commit{committedDate file(path:"NOTES.md"){object{... on Blob{text}}}}}'
+NOTES = (
+    '{target{... on Commit{history(first:1,path:"NOTES.md"){nodes{committedDate}}'
+    'file(path:"NOTES.md"){object{... on Blob{text}}}}}}'
+)
 QUERY = (
-    f'query={{repository(owner:"{OWNER}",name:"{REPO}"){{pullRequest(number:2780){{comments(first:100,'
-    "orderBy:{field:UPDATED_AT,direction:DESC}){nodes{author{login} body updatedAt}}}"
+    f'query=query($after:String){{repository(owner:"{OWNER}",name:"{REPO}"){{pullRequest(number:2780){{'
+    "comments(first:100,after:$after,orderBy:{field:UPDATED_AT,direction:DESC})"
+    "{pageInfo{hasNextPage endCursor} nodes{author{login} body createdAt updatedAt}}}"
     + "".join(
-        f' n{i}:ref(qualifiedName:"refs/heads/agent/cloud/notes-{name.lower().replace(" ", "-")}")'
-        f"{{{NOTES.replace('object', 'target', 1)}}}"
+        f' n{i}:ref(qualifiedName:"refs/heads/agent/cloud/notes-{name.lower().replace(" ", "-")}"){NOTES}'
         for i, name in enumerate(NAMES)
     )
     + "}}"
@@ -73,8 +77,11 @@ def rows(comments: list[Any], now: datetime) -> list[dict[str, Any]]:
     return [newest[name][1] for name in NAMES if name in newest]
 
 
-def ask(real: Run | None = None) -> tuple[list[Any], dict[str, dict[str, Any]]] | None:
-    # why: the PR's last 100 changed comments and, by name, each notes file in a comment's shape; None when not read
+def ask(
+    now: datetime, real: Run | None = None, enough: Callable[[list[Any]], bool] = lambda _comments: True
+) -> tuple[list[Any], dict[str, dict[str, Any]]] | None:
+    # why: the PR's comments changed in the window, and older ones until enough, then by name each notes file in a
+    # comment's shape; None when any part was not read
     def alone(cmd: list[str], **kw: Any) -> subprocess.CompletedProcess[str]:
         # why: these rows are extra; their late or offline answer must not mark GitHub down for the build's other reads
         try:
@@ -83,24 +90,33 @@ def ask(real: Run | None = None) -> tuple[list[Any], dict[str, dict[str, Any]]] 
             return subprocess.CompletedProcess(cmd, 1, "", "")
         return subprocess.CompletedProcess(cmd, done.returncode, done.stdout, "")
 
+    comments: list[Any] = []
+    after: list[str] = []
+    oldest = github_prs.stamp(now - WINDOW)
     try:
-        cmd = ["gh", "api", "graphql", "-f", QUERY]
-        done = gh_gate.run(cmd, real=alone, capture_output=True, text=True, check=False, timeout=TIMEOUT)
-        if done.returncode != 0:
-            return None
-        repo = json.loads(done.stdout)["data"]["repository"]
+        while True:
+            cmd = ["gh", "api", "graphql", "-f", QUERY, *after]
+            done = gh_gate.run(cmd, real=alone, capture_output=True, text=True, check=False, timeout=TIMEOUT)
+            if done.returncode != 0:
+                return None
+            repo = json.loads(done.stdout)["data"]["repository"]
+            page = repo["pullRequest"]["comments"]
+            comments += page["nodes"]
+            if not page["pageInfo"]["hasNextPage"] or (comments[-1]["updatedAt"] < oldest and enough(comments)):
+                break
+            after = ["-f", f"after={page['pageInfo']['endCursor']}"]
         notes = {}
         for i, name in enumerate(NAMES):
             if (ref := repo.get(f"n{i}")) and (file := ref["target"]["file"]):
-                at, text = ref["target"]["committedDate"], file["object"]["text"]
+                at, text = ref["target"]["history"]["nodes"][0]["committedDate"], file["object"]["text"]
                 notes[name] = {"author": {"login": OWNER}, "body": text, "updatedAt": at}
-        return list(repo["pullRequest"]["comments"]["nodes"]), notes
+        return comments, notes
     except (OSError, subprocess.SubprocessError, ValueError, RecursionError, LookupError, TypeError, AttributeError):
         return None
 
 
 def read(now: datetime, real: Run | None = None) -> list[dict[str, Any]]:
-    if (got := ask(real)) is None:
+    if (got := ask(now, real)) is None:
         # why: fixed words only; the answer and gh's error may hold text from a public PR
         print("work: crew notes not read", file=sys.stderr)
         return []

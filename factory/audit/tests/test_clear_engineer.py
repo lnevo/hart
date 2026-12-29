@@ -15,28 +15,36 @@ import test_status_engineer as crew
 import clear_engineer
 
 BORDER = "\x1b[38;2;136;136;136m" + "─" * 40 + "\x1b[39m"
-IDLE = f"done\n{BORDER}\n❯ \x1b[2mrun the next one\x1b[0m\n{BORDER}\n  Opus  ctx 81%\n"
+IDLE = f"done\n{BORDER}\n❯ \x1b[2mrun the next one\x1b[0m\n{BORDER}\n  Opus  \x1b[2mctx 81%\x1b[0m\n"
 CLEARED = f"Claude Code v2\n{BORDER}\n❯ \n{BORDER}\n  Opus\n"
+SEEN = "ab" * 32
+CLOUD, WINDOWS = "Cloud Engineer 2", "Windows Engineer"
+NOW = datetime.now(UTC)
+
+
+def said(line: str, minutes: int = 60, login: str = "lnevo", changed: int | None = None) -> dict[str, Any]:
+    at, last = (f"{NOW - timedelta(minutes=m):%Y-%m-%dT%H:%M:%SZ}" for m in (minutes, changed or minutes))
+    return {"author": {"login": login}, "body": f"{line}\nmore", "createdAt": at, "updatedAt": last}
 
 
 class Fake:
     def __init__(self) -> None:
-        self.flag, self.ssh, self.claude = 1, 0, 0
-        self.answer = ""
+        self.flag, self.ssh, self.claude = 1, [0, 0], 0
+        self.pages: list[str] = []
         self.panes = [IDLE, CLEARED]
         self.ran: list[Any] = []
 
     def __call__(self, cmd: list[str], **kw: Any) -> subprocess.CompletedProcess[str]:
         code, out = 0, ""
         if cmd[0] == "gh":
-            out = self.answer
+            out = self.pages.pop(0)
         elif cmd[-1] == "status":
             code = self.flag
         elif cmd[0] == "claude":
             code = self.claude
             self.ran.append(cmd)
         else:
-            code, out = self.ssh, self.panes[sum(isinstance(r, str) for r in self.ran)]
+            code, out = self.ssh[len(self.ran)], f"{SEEN}\n{self.panes[len(self.ran)]}"
             self.ran.append(kw["input"])
         return subprocess.CompletedProcess(cmd, code, out, "")
 
@@ -44,13 +52,12 @@ class Fake:
 class ClearEngineer(unittest.TestCase):
     def setUp(self) -> None:
         self.fake = Fake()
-        now = datetime.now(UTC)
-        self.pushed = now - timedelta(minutes=5)
-        self.context = f"Context: 81% at {now - timedelta(minutes=6):%Y-%m-%d %H:%M} UTC"
+        self.pushed = NOW - timedelta(minutes=5)
+        self.context = f"Context: 81% at {NOW - timedelta(minutes=6):%Y-%m-%d %H:%M} UTC"
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         ids = Path(tmp.name) / "engineers.json"
-        ids.write_text(json.dumps({"Cloud Engineer 2": "session_abc", "Cloud Engineer 3": "--help"}), encoding="utf-8")
+        ids.write_text(json.dumps({CLOUD: "session_abc", "Cloud Engineer 3": "--help"}), encoding="utf-8")
         for patch in (
             mock.patch.object(clear_engineer, "IDS", ids),
             mock.patch.object(clear_engineer.engineer.gh_gate, "run", lambda cmd, real, **kw: real(cmd, **kw)),
@@ -58,37 +65,98 @@ class ClearEngineer(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
 
-    def clear(self, name: str = "Cloud Engineer 2", jobs: str = "none", idle: str = "yes", **comment: Any):
-        notes = f"{self.context}, {name}\nGoal: x\nOpen jobs: {jobs}\n"
-        body = json.loads(crew.github(*([comment] if comment else []), notes=notes, at=self.pushed.isoformat()))
-        repo = body["data"]["repository"]
-        repo[f"n{clear_engineer.engineer.NAMES.index(name)}"] = repo["n1"]
-        self.fake.answer = json.dumps(body)
-        said = io.StringIO()
-        with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+    def clear(self, *pages: list[dict[str, Any]], name: str = CLOUD, jobs: str = "Open jobs: none", idle: str = "yes"):
+        notes = f"{self.context}, {name}\nGoal: x\n{jobs}\n"
+        self.fake.ran, self.fake.pages = [], []
+        for i, page in enumerate(pages or ([said(f"JOB 9 RESULT ({name})")],), 1):
+            more = "next" if i < len(pages) else ""
+            body = json.loads(crew.github(*page, notes=notes, at=self.pushed.isoformat(), more=more))
+            repo = body["data"]["repository"]
+            repo[f"n{clear_engineer.engineer.NAMES.index(name)}"] = repo["n1"]
+            self.fake.pages.append(json.dumps(body))
+        text = io.StringIO()
+        with contextlib.redirect_stdout(text), contextlib.redirect_stderr(text):
             code = clear_engineer.main(["--name", name, "--idle", idle], self.fake)
-        return code, said.getvalue()
+        return code, text.getvalue()
 
-    def refused(self, want: str, typed: int = 0, **kw: Any) -> None:
-        code, said = self.clear(**kw)
-        self.assertEqual((code, len(self.fake.ran)), (1, typed), said)
-        self.assertIn(want, said)
+    def refused(self, want: str, *pages: list[dict[str, Any]], typed: int = 0, **kw: Any) -> None:
+        code, text = self.clear(*pages, **kw)
+        self.assertEqual((code, len(self.fake.ran)), (1, typed), text)
+        self.assertIn(want, text)
 
     def test_a_cloud_engineer_is_cleared_and_not_called_proven(self) -> None:
-        code, said = self.clear()
-        self.assertEqual((code, self.fake.ran), (0, [["claude", "-p", "/clear", "--cloud", "session_abc"]]), said)
-        self.assertIn("NOT PROVEN", said)
+        code, text = self.clear()
+        self.assertEqual((code, self.fake.ran), (0, [["claude", "-p", "/clear", "--cloud", "session_abc"]]), text)
+        self.assertIn("NOT PROVEN. Its reading before was 81%", text)
 
-    def test_an_open_job_or_no_word_that_it_is_idle_refuses(self) -> None:
-        self.refused("Open jobs", jobs="JOB 92")
-        self.refused("Open jobs", jobs="none. A draft waits")
+    def test_one_open_jobs_line_must_say_none(self) -> None:
+        self.assertEqual(self.clear(jobs="- Open jobs: None.")[0], 0)
+        for jobs in (
+            "Open jobs: JOB 92",
+            "Open jobs: none. A draft waits",
+            "Open jobs: JOB 92\nOpen jobs: none",
+            "Open jobs: none\nOpen jobs: none",
+            "",
+        ):
+            with self.subTest(jobs=jobs):
+                self.refused('one "Open jobs:" line', jobs=jobs)
+
+    def test_a_cloud_engineer_needs_the_word_that_no_order_was_sent(self) -> None:
         self.refused("IDLE=yes", idle="")
 
-    def test_a_brief_or_result_newer_than_the_notes_refuses(self) -> None:
-        new = {"author": {"login": "lnevo"}, "updatedAt": datetime.now(UTC).isoformat()}
-        self.refused("newer", **new, body="## JOB 9 BRIEF: Cloud Engineer 2\n")
-        for body in ("## JOB 9 BRIEF: Cloud Engineer 3", "Context: 5% at x, Cloud Engineer 2"):
-            self.assertEqual(self.clear(**new, body=body)[0], 0)
+    def test_a_newer_comment_for_it_that_is_not_its_result_refuses(self) -> None:
+        for line in (
+            "## JOB 94 BRIEF: Cloud Engineer 2: speed",
+            "JOB 65 BRIEF, FOR ENGINEER 2 (read-only)",
+            "**ORDER check time, to CLOUD ENGINEER 2** (Dispatcher)",
+            "**Job brief for Cloud Engineer 2** (Dispatcher)",
+            "## Change to JOB 92 (Cloud Engineer 2) and JOB 93 (Windows Engineer)",
+            "JOB 72 BRIEF (THIRD READ, read-only)",
+            "ORDERS for tonight",
+            "ALL ENGINEERS: stop",
+            "CLOUD ENGINEERS: stop",
+            "ACK JOB 92 (817), Cloud Engineer 2, 22:35 EST. RESULT later",
+            "## JOB 95 ACK: Cloud Engineer 2",
+            "JOB 94 BRIEF: Cloud Engineer 2: post the RESULT here",
+            "JOB 9 (Cloud Engineer 2): RESULT follows",
+        ):
+            with self.subTest(line=line):
+                self.refused("not its result", [said(line, 30), said("JOB 9 RESULT (Cloud Engineer 2)")])
+
+    def test_comments_for_others_do_not_stop_it_nor_do_its_result_forms(self) -> None:
+        mine = said("JOB 9 RESULT (Cloud Engineer 2)")
+        for line in (
+            "## JOB 94 BRIEF: Cloud Engineer 1: speed",
+            "**ORDER ship tests, to WINDOWS ENGINEER** (Dispatcher)",
+            "Context: 47% at 2026-12-28 22:46 EST, Cloud Engineer 2",
+            "ACK the addition, one helper takes the BRIEF",
+            "A note of the Chief Engineer",
+        ):
+            with self.subTest(line=line):
+                self.assertEqual(self.clear([said(line, 30), mine])[0], 0)
+        self.assertEqual(self.clear([said("JOB 94 BRIEF: Cloud Engineer 2", 30, "someone"), mine])[0], 0)
+        for line in (
+            "## JOB 88 RESULT (Cloud Engineer 2): deploy tests speed",
+            "JOB 87 RESULT, corrected (Engineer 2; crew report, not owner approval)",
+            "CHECK TIME PART 1, CHANGE BEFORE REVIEW, RESULT (Cloud Engineer 2; crew report)",
+        ):
+            with self.subTest(line=line):
+                self.assertEqual(self.clear([said(line)])[0], 0)
+
+    def test_a_result_newer_than_the_notes_passes_and_an_older_brief_changed_later_does_not_hide_it(self) -> None:
+        self.assertEqual(self.clear([said("JOB 9 RESULT (Cloud Engineer 2)", 1)])[0], 0)
+        brief = said("JOB 9 BRIEF: Cloud Engineer 2", 90, changed=2)
+        self.assertEqual(self.clear([brief, said("JOB 9 RESULT (Cloud Engineer 2)")])[0], 0)
+
+    def test_older_pages_are_read_until_its_newest_comment_is_known(self) -> None:
+        day = 24 * 60
+        page = [said("other", 30), said("other", 2 * day)]
+        self.refused("not its result", page, [said("JOB 9 BRIEF: Cloud Engineer 2", 3 * day)])
+        self.assertEqual(self.clear(page, [said("JOB 9 RESULT (Cloud Engineer 2)", 3 * day)])[0], 0)
+        self.refused("no brief or result", page)
+        # why: an old result edited lately comes first; a newer brief may be on the next page
+        edited = said("JOB 8 RESULT (Cloud Engineer 2)", 5 * day, changed=1)
+        self.refused("not its result", [edited, *page], [said("JOB 9 BRIEF: Cloud Engineer 2", 3 * day)])
 
     def test_old_or_missing_notes_refuse(self) -> None:
         self.context = "Context: about 35%"
@@ -103,11 +171,12 @@ class ClearEngineer(unittest.TestCase):
         self.refused("tell the Superintendent", typed=1)
 
     def test_the_windows_engineer_is_typed_into_once_its_pane_is_idle(self) -> None:
-        code, said = self.clear("Windows Engineer")
-        self.assertEqual(code, 0, said)
+        code, text = self.clear(name=WINDOWS, idle="")
+        self.assertEqual(code, 0, text)
         look, typed = self.fake.ran
         self.assertNotIn("send-keys", look)
         self.assertIn(f"-ge {int(self.pushed.timestamp())} ]", look)
+        self.assertLess(typed.index(f'"$hash" != {SEEN}'), typed.index("send-keys"))
         self.assertEqual(
             [s.split("$pane ")[1] for s in typed.splitlines() if "send-keys" in s][1], "-l /clear; sleep 1"
         )
@@ -115,27 +184,34 @@ class ClearEngineer(unittest.TestCase):
     def test_a_busy_pane_a_question_or_typed_text_is_left_alone(self) -> None:
         for pane in (
             IDLE.replace("done", "Working (esc to interrupt)"),
+            IDLE.replace("done", "Working \x1b[2m(esc to \x1b[1minterrupt)\x1b[0m"),
             IDLE.replace("\x1b[2mrun the next one", "1. Yes\n  2. No"),
-            IDLE.replace("\x1b[2m", ""),
+            IDLE.replace("\x1b[2mrun", "run"),
             "",
         ):
             with self.subTest(pane=pane):
-                self.fake.ran, self.fake.panes = [], [pane]
-                self.refused("it is busy", typed=1, name="Windows Engineer")
+                self.fake.panes = [pane]
+                self.refused("it is busy", typed=1, name=WINDOWS)
                 self.assertNotIn("send-keys", self.fake.ran[0])
 
     def test_a_pane_that_does_not_show_a_cleared_session_is_said(self) -> None:
-        self.fake.panes = [IDLE, IDLE]
-        self.refused("does not show a cleared session", typed=2, name="Windows Engineer")
+        for pane in (IDLE, "Claude Code\n" + IDLE):
+            self.fake.panes = [IDLE, pane]
+            self.refused("does not show a cleared session", typed=2, name=WINDOWS)
 
     def test_a_set_or_unreadable_flag_keeps_off_the_box(self) -> None:
         for self.fake.flag in (0, 2, 127):
-            self.refused("R74", name="Windows Engineer")
+            self.refused("R74", name=WINDOWS)
 
-    def test_an_old_handover_or_a_box_not_reached_refuses(self) -> None:
-        for self.fake.ssh, want in ((4, "handover"), (255, "not reached")):
-            self.fake.ran = []
-            self.refused(want, typed=1, name="Windows Engineer")
+    def test_an_old_handover_a_changed_pane_or_a_box_not_reached_refuses(self) -> None:
+        for self.fake.ssh, typed, want in (
+            ([4], 1, "Engineer: its pane changed, or its handover"),
+            ([0, 4], 2, "Engineer: its pane changed, or its handover"),
+            ([255], 1, "not reached"),
+            ([0, 255], 2, "may have been typed"),
+        ):
+            with self.subTest(ssh=self.fake.ssh):
+                self.refused(want, typed=typed, name=WINDOWS)
 
 
 if __name__ == "__main__":
