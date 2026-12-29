@@ -39,6 +39,13 @@ Only the owner runs the `on` lines, `--layout-off` and `off --owner`, typing the
 - any ssh, scp or rsync with the Windows box (`HART_WIN_SSH`); `win_run.sh` and `make remote` exit 3 on their own
 - new speed-matching jobs, unless speed matching holds the flag
 
+Whoever holds the flag, and with none set: any command line that names `operating.sh` or the flag file, unless the whole line is one of these. Run them alone, with no quotes, redirect, pipe, `cd` or second command, by the repo path or the absolute path:
+
+- `tools/hosts/operating.sh status`, `tools/hosts/operating.sh guard <word>`, `tools/hosts/operating.sh off --by agent <its own task>`
+- `cat`, `git grep -n [<word>]`, `git log [--oneline] [-<n>]` or `git diff [--stat] [<ref>]` of `tools/hosts/operating.sh`, and `git grep -n operating.sh`
+
+Use the Read tool for other looks at the script. A commit message or PR body that names them goes in a file (`make ready BODY_FILE=... MSG_FILE=...`).
+
 Whoever holds the flag: a publish to `track/cmd`. A curl write to JMRI's JSON turnout, signal or route API passes only for the agent holder's task. `subagent_guard.py` blocks all of these for subagents under every holder. With the flag clear it lets a subagent's ssh, scp or rsync reach the Windows box, unless the remote command names the broker, a field topic, a JMRI JSON write or another host. `tools/mqtt-mimic` publishes only for an agent holder with `--layout-off` recorded, and clears its retained topics when it stops.
 
 Mac-only work stays open: tables pull, Mac install, the Mac's PanelPro, `make panelpro-test`.

@@ -25,7 +25,7 @@
     },
     {
       "id": "yardmaster-grant",
-      "decision": "grants, hands over or takes the Yardmaster flag, or writes or copies the flag file or operating.sh",
+      "decision": "names operating.sh or the Yardmaster flag file in a command line that is not one of the few listed forms (status, guard, an agent's own off, plain reads)",
       "ruling": ["R74"],
       "runs": "hook",
       "programs": ["operating.sh", "cp", "mv", "ln", "install", "rsync", "ditto", "tee", "dd", "scp", "rm", "touch", "truncate", "cat"]
