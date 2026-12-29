@@ -16,7 +16,7 @@ GUIDE_MD = Path("library/opspro-showcase-guide.md")
 DATA_REL = "data/lcos-sheets.json"
 
 RANK = {"Clear": 0, "Approach": 1, "Stop": 2}
-LEVEL = {1: "Staging", 2: "Main", 3: "Upper"}
+LEVEL = {1: "Lower", 2: "Main", 3: "Upper"}
 TYPE_TEXT = {
     "two-searchlight": "Two searchlight heads, high.",
     "one-searchlight": "One searchlight head, high.",
@@ -134,7 +134,7 @@ def render_differences(text: str, data: dict) -> str | None:
     if less:
         names = ", ".join(re.sub(r"^Mast ", "", h["id"]) for h in less)
         note = f"{names}: a less restrictive lamp than JMRI shows, in the rows on orange." + (
-            "" if any(h.get("level") == 1 for h in less) else " Staging has none."
+            "" if any(h.get("level") == 1 for h in less) else " The lower level has none."
         )
     else:
         note = "No head shows a less restrictive lamp than JMRI."

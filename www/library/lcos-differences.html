@@ -73,7 +73,7 @@
       "use strict";
       var esc = HARTOps.esc;
       var RANK = { Clear: 0, Approach: 1, Stop: 2 };
-      var LEVEL = { 1: "Staging", 2: "Main", 3: "Upper" };
+      var LEVEL = { 1: "Lower", 2: "Main", 3: "Upper" };
 
       // The cases of one head where the LCOS lamp is not JMRI's (both as the LCOS aspect that lights the lamp).
       function differing(h) {
@@ -143,7 +143,7 @@
           var staging = less.some(function (h) { return h.level === 1; });
           document.getElementById("lcd-lessnote").textContent = less.length
             ? less.map(function (h) { return h.id.replace(/^Mast /, ""); }).join(", ") + ": a less restrictive lamp than JMRI shows, in the rows on orange."
-              + (staging ? "" : " Staging has none.")
+              + (staging ? "" : " The lower level has none.")
             : "No head shows a less restrictive lamp than JMRI.";
           document.getElementById("lcd-less").innerHTML = byLevel(less);
           document.getElementById("lcd-more").innerHTML = byLevel(more);
