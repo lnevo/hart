@@ -1,0 +1,275 @@
+file,lines,group,why,removable,cover,sure,note,how
+factory/audit/tests/device_map_fixtures.py,41,1,"Helper for device map tests (LCOS names, masts)",,,,"importers: test_build_device_map, _masts",helper read
+factory/audit/tests/fake_clock.py,16,5,Fake clock helper for capacity and triage tests.,no,"imported by test_capacity.py, test_triage.py, test_triage_gate.py",high,"helper, no tests; goes only with all three importers",helper read
+factory/audit/tests/guards_case.py,103,2,Helper for the guard hook tests,,,,26 test_guards_*/cursor files import it,helper read
+factory/audit/tests/host_case.py,83,2,"Helper keeping tests off host processes, sockets, worktrees; fixes clock.",,,high,"helper, no tests; group from importers test_orient.py, test_decisions.py; new_york() serves ETA tests",helper read
+factory/audit/tests/lcos_head_fixtures.py,154,1,Helper for LCOS head rule tests,,,,"importers: test_lcos_head_rules, _repo",helper read
+factory/audit/tests/le_build_fixtures.py,63,1,Helper for Layout Editor panel build tests,,,,"importers: test_build_layout_le*, test_le_cutover",helper read
+factory/audit/tests/node_host.py,71,4,Shared node helper behind the lane workflow tests (review gate).,,,medium,Not a test. Imported by test_workflows.py and test_node_host.py; cannot go while they stay.,helper read
+factory/audit/tests/orient_case.py,37,2,Loader helper for orient tests.,,,high,"helper, no tests; group from importer test_orient.py (test_orient_report.py also imports)",helper read
+factory/audit/tests/publish_draft_case.py,50,1,Helper for schematic drawing publish tests,,,,"importers: test_publish_draft, _stamp",helper read
+factory/audit/tests/repo_template.py,156,2,Shared repo/module helper; importers include guards_case,,,,importers span groups 1-5; highest is guard tests,helper read
+factory/audit/tests/test_age_prune.py,258,3,Housekeeping deletes old logs; land logs wait until build-times feed read them.,,,high,"higher part: test_land_logs_wait_for_a_feed_that_has_read_them, test_a_fresh_feed_that_holds_no_series_keeps_the_land_logs; rest group 5",helper read
+factory/audit/tests/test_age_prune_edges.py,393,3,Edges has_series and NaN/deep-feed tests keep build-time timings from being pruned,,,,Also group 4 cases: rescue patches and held worktrees survive; notes and codex jobs protected,helper read
+factory/audit/tests/test_ai_css_print.py,46,1,Printed public pages keep readable ink (DarkInkIsScreenOnly),,,,,helper read
+factory/audit/tests/test_ai_speak.py,259,1,Wording lint for visitor article and study pages,,,,checks.toml step runs it on the real pages; fault cases only here,helper read
+factory/audit/tests/test_api_hold.py,217,5,API balance refusals and owner reminder,partly,test_api_pace.py (group 5 only),medium,"Lost: reading age note, unknown-spend counting, damaged-row refusals, once-per-reading reminder",helper read
+factory/audit/tests/test_api_job_launcher.py,236,2,KeyFile mode/link refusal and WholeJob key scrub protect the API key,,,,,helper read
+factory/audit/tests/test_api_pace.py,705,5,"API job launch/hold, budget caps, queue.",no,"factory/audit/tests/test_api_spend.py, test_api_hold.py cover sums and reminder only",high,"Protects API money, which no group 1-4 names.",helper read
+factory/audit/tests/test_api_spend.py,98,5,Spend total and API-left figure on the headquarters panel,partly,test_session_spend.py::test_panel_subtracts_api_sessions_only; test_status_headquarters.py::test_open_week_spend_and_pool_readings (group 2),high,Lost: future or invalid reading hides left; reading lapses at the next grant,helper read
+factory/audit/tests/test_build_device_map.py,517,1,"Committed main/upper device map: LCOS names, pins, masts",,,,,helper read
+factory/audit/tests/test_build_device_map_masts.py,228,1,"Mast placement, board pins and track overrides in the device map",,,,,helper read
+factory/audit/tests/test_build_layout_le.py,674,1,,,,,,first sort only
+factory/audit/tests/test_build_layout_le_names.py,294,1,Layout Editor panel device names and page preferences,,,,,helper read
+factory/audit/tests/test_build_layout_le_tracks.py,313,1,Panel block numbering and level masts in tables,,,,,helper read
+factory/audit/tests/test_build_lcos_node_pages.py,280,1,LCOS node wiring reference pages (test_rebuild_gives_the_committed_pages),,,,,helper read
+factory/audit/tests/test_capacity.py,629,2,,,,,,first sort only
+factory/audit/tests/test_capacity_busy.py,154,5,Busy-load threshold and heavy-job go/hold answer,partly,test_capacity.py (set busy load with slot shortage or Windows route),medium,"Lost: HART_BUSY_LOAD parsing, HOST=mac hold, golden_busy case",helper read
+factory/audit/tests/test_check_action_pins.py,87,5,Action-pin checker catches unpinned actions.,partly,factory/pipeline/checks.toml step action-pins,high,Step covers real repo; lose proof it catches tag/branch/short/upper SHA. Supply chain: caller may count as 2.,helper read
+factory/audit/tests/test_check_card_plugin_sync.py,319,5,Ledger keeping card pipeline code and plugin copies in step,partly,checks.toml step card-plugin-sync (clean run on real repo only),high,"Loses fault cases: constants, aliases, signatures, ledger columns",helper read
+factory/audit/tests/test_check_data.py,394,1,"Checker for layout, roster and ops data files",,,,TheRepo class also holds data-schemas inputs complete,helper read
+factory/audit/tests/test_check_data_readers.py,281,5,One-path code rule: only hartlib reads layout data files,partly,checks.toml step data-readers (clean run on real repo only),high,"Loses scan fault cases, allow-list reason and moved-reader tests",helper read
+factory/audit/tests/test_check_devices_one_path.py,90,5,One-path code rule for the device master,partly,checks.toml step data-readers (runs it via check_data_readers.main); test_check_data_readers.TheJobAlsoRunsDevicesOnePathOnTests (group 5),high,"Loses bad-open, Python 2, untracked and test-file cases",helper read
+factory/audit/tests/test_check_docs_only.py,529,4,,,,,,first sort only
+factory/audit/tests/test_check_fleet_gallery.py,226,2,Public rolling-stock gallery; private-name rows not demanded,,,,"group 2 rests on one test, test_a_row_with_the_private_name_is_not_expected; rest is group 1",helper read
+factory/audit/tests/test_check_hartlib_not_installed.py,149,5,Checker rejects hartlib being installed as a package.,partly,factory/pipeline/checks.toml step hartlib-not-installed,high,"Lose fault cases (workspace, glob, poetry, lock, bad toml).",helper read
+factory/audit/tests/test_check_json.py,278,1,"Schemas for gallery, invites, plan and preference JSON",,,,,helper read
+factory/audit/tests/test_check_locos.py,106,1,Loco master and JMRI import list,,,,,helper read
+factory/audit/tests/test_check_mypy.py,388,5,Error paths and ratchet of the mypy check,partly,checks.toml step mypy (runs it on the clean repo),high,"Lost: proof of file selection, strict failure, compare and exit codes",helper read
+factory/audit/tests/test_check_operations_settings.py,71,1,Shipped JMRI Operations.xml settings,,,,,helper read
+factory/audit/tests/test_check_retired_paths.py,158,5,Checker rejects retired paths coming back.,partly,factory/pipeline/checks.toml step retired-paths,high,Lose fault cases and RepoListTest (new paths exist); problems() does not check that.,helper read
+factory/audit/tests/test_check_roster.py,175,1,DecoderPro roster addresses against locos.csv,,,,,helper read
+factory/audit/tests/test_check_ruff.py,441,2,Guard hooks must load on Python 3.9; rest is lint gate.,,,low,"Group 2 only via test_what_the_hooks_run_or_load_targets_python_39... and test_no_factory_file_for_python_39...; rest group 5, partly covered by step ruff.",helper read
+factory/audit/tests/test_check_rulings.py,368,2,Marks and History: a safety ruling cannot lose its enforcer or wording unnoticed,,,,"Judgment call: protection is indirect (register, not a command). Audit table says tooling. rulings step does not prove the checker catches faults",helper read
+factory/audit/tests/test_check_rulings_scope.py,108,5,"Ruling scope syntax, unknown keys, scope drift warning",partly,checks.toml step rulings (clean repo only),high,Lost: fault cases. Imports test_check_rulings.py,helper read
+factory/audit/tests/test_check_sh_early_failure.py,112,4,,,,,,first sort only
+factory/audit/tests/test_check_sh_guards.py,261,4,,,,,,first sort only
+factory/audit/tests/test_check_sh_job_status.py,99,4,,,,,,first sort only
+factory/audit/tests/test_check_sh_paths.py,97,4,check.sh chooses docs-only or full checks,,,,,helper read
+factory/audit/tests/test_check_sh_tables.py,398,4,,,,,,first sort only
+factory/audit/tests/test_check_token_contrast.py,77,1,Public site colour contrast (ops.css),,,,,helper read
+factory/audit/tests/test_ci_shards.py,436,4,,,,,,first sort only
+factory/audit/tests/test_claude_busy.py,138,5,Busy Claude process parsing for the capacity gate.,partly,"factory/audit/tests/test_capacity.py, test_capacity_busy.py (group 5; stub the count)",medium,Lose ps parsing and busy threshold (claude_busy.parse/count/sample called only here).,helper read
+factory/audit/tests/test_clear_engineer.py,269,2,Typing into Windows box and cloud session; operating flag refusal.,,,high,test_a_set_or_unreadable_flag_keeps_off_the_box (R74).,helper read
+factory/audit/tests/test_clear_mqtt_retain.py,132,2,Clearing retained command topics on the layout broker,,,,,helper read
+factory/audit/tests/test_clear_self.py,324,5,Self /clear waiter types only when session idle.,no,test_guards_clear_self.py covers only subagent block and marker spend,high,imports Base from test_clear_session.py,helper read
+factory/audit/tests/test_clear_session.py,694,5,"/clear run: ready checks, lock, screen read, recap.",no,none; test_clear_self.py covers the waiter only,high,Base and Fake are imported by test_clear_self.py,helper read
+factory/audit/tests/test_codex_review.py,228,5,"Codex review wrapper: diff, refusals, quota, kill children.",no,none,high,,helper read
+factory/audit/tests/test_context_monitor.py,232,5,Context gauge and clear-order hook.,no,,high,,helper read
+factory/audit/tests/test_cost_report.py,97,3,Step timing and CI job time report,,,,,helper read
+factory/audit/tests/test_decisions.py,634,2,Owner decisions; private text and LAN addresses kept off public portal.,,,high,"higher part: Ask.test_text_the_public_portal_may_not_show_is_refused..., Portal ask-fails-public-checks and feed tests, answer file 0600; rest group 5",helper read
+factory/audit/tests/test_decisions_card.py,282,2,"Decision card fields; filter refuses emails, addresses, paths, keys.",,,high,higher part: CardFields.test_the_filter_refuses_personal_info_addresses_paths_and_keys; rest group 5,helper read
+factory/audit/tests/test_decisions_pick.py,183,2,test_the_dialog_text_stays_off_the_public_event_log_and_the_news_feed,,,,,helper read
+factory/audit/tests/test_dependabot_config.py,68,2,"Only Dependabot minor/patch auto-merges; workflow pinned, minimal permissions, no checkout.",,,medium,AutomergeWorkflow (2 tests); config tests are group 4/5; group 4 if a bot merge counts as shipping only,helper read
+factory/audit/tests/test_docs_index.py,276,5,Docs summary rule and check arguments,partly,checks.toml step docs-index; test_manifest_scans.py::test_docs_index_reads_its_declared_folder,high,"Lost: summarize() rules, argument refusal, --strict failure, doc_files()",helper read
+factory/audit/tests/test_events_project.py,87,5,"Portal event project slugs, retired kind, lane id validation",no,,medium,Grep found no other test of project_slug or the retired land kind,helper read
+factory/audit/tests/test_factory_paths.py,38,5,Moved-path smoke test: manifest path and lanes import,yes,check runner reads factory/pipeline/checks.toml through manifest_base; test_lanes.py imports lanes and orient_pages (group 5),high,"Audit table says keep, covered_by none",helper read
+factory/audit/tests/test_film_common.py,205,1,History films on the public site: ffmpeg and frames,,,,,helper read
+factory/audit/tests/test_film_compose.py,104,1,Film frame layout and caption,,,,,helper read
+factory/audit/tests/test_films_cli.py,71,1,Film command picks the right builder,,,,,helper read
+factory/audit/tests/test_flow_rows.py,149,3,Deploy and golden-warm timing rows,,,,,helper read
+factory/audit/tests/test_gh_cache_reads.py,72,5,"Portal and lanes read PRs from cache, fall back to full read",no,,medium,github_prs.cached/latest used by lanes.py and lead_takeover.py; no other test found calling them,helper read
+factory/audit/tests/test_git_cmd.py,143,5,Shared git helper's error and exit handling.,partly,callers' tests run the success path only; golden.toml lists git_cmd.py as an input,medium,"lose error naming, hang/missing git, check=False, raised() cases",helper read
+factory/audit/tests/test_gm_answers.py,592,2,"Admin answer API signature, groups and refusals",,,,,helper read
+factory/audit/tests/test_golden_engine.py,82,4,Golden cache rebuilds when any engine file changes,,,,,helper read
+factory/audit/tests/test_golden_fingerprint.py,201,1,,,,,,first sort only
+factory/audit/tests/test_golden_main_reuse.py,135,1,,,,,,first sort only
+factory/audit/tests/test_golden_renames.py,376,1,,,,,,first sort only
+factory/audit/tests/test_golden_warm.py,300,4,,,,,,first sort only
+factory/audit/tests/test_guards.py,383,2,,,,,,first sort only
+factory/audit/tests/test_guards_block_log.py,431,2,,,,,,first sort only
+factory/audit/tests/test_guards_clear_self.py,94,2,,,,,,first sort only
+factory/audit/tests/test_guards_edit_progress.py,45,5,"Edit guard (main checkout, vendor source) fails closed",no,,medium,"Only test seen for ""names no file path""; group 2 if vendor-source guard counts as layout safety",helper read
+factory/audit/tests/test_guards_hook_git.py,40,5,hook_git returns empty on git failure; guard time limit,no,,medium,hook_git also feeds main_guard push rule; arguably group 2,helper read
+factory/audit/tests/test_guards_inflight.py,177,5,Edit guard warns of files another PR changes,no,,high,rulings.toml enforcer R-row names ::Warns; deleting breaks the rulings step. test_a_blocked_edit_is_still_blocked also in test_guards_rules.py,helper read
+factory/audit/tests/test_guards_kept_paths.py,83,2,"Subagent gh merge, mimic start and publish parsing",,,,,helper read
+factory/audit/tests/test_guards_land.py,347,2,,,,,,first sort only
+factory/audit/tests/test_guards_land_text.py,355,2,,,,,,first sort only
+factory/audit/tests/test_guards_main_checkout.py,278,2,,,,,,first sort only
+factory/audit/tests/test_guards_main_marker.py,43,5,Old and new main-checkout marker spellings,no,test_guards_main_checkout has no marker-spelling case,medium,,helper read
+factory/audit/tests/test_guards_names.py,149,2,Private name kept out of publishing commands,,,,,helper read
+factory/audit/tests/test_guards_operating_env.py,86,2,Operating flag ssh block without hart.env,,,,,helper read
+factory/audit/tests/test_guards_operating_holes.py,361,2,Operating flag cannot be written or cleared by shell tricks,,,,,helper read
+factory/audit/tests/test_guards_private.py,125,2,,,,,,first sort only
+factory/audit/tests/test_guards_rules.py,584,2,,,,,,first sort only
+factory/audit/tests/test_guards_run_hook.py,180,2,Guards block when they cannot load,,,,,helper read
+factory/audit/tests/test_guards_shell_parse.py,338,2,,,,,,first sort only
+factory/audit/tests/test_guards_shell_scan.py,64,2,Line scanner every command guard depends on,,,,,helper read
+factory/audit/tests/test_guards_subagent.py,386,2,,,,,,first sort only
+factory/audit/tests/test_guards_takeover.py,43,2,,,,,,first sort only
+factory/audit/tests/test_guards_yardmaster.py,468,2,,,,,,first sort only
+factory/audit/tests/test_hart_hosts.py,36,2,"MQTT scripts use configured broker, no literal Pi address",,,,,helper read
+factory/audit/tests/test_hart_tables_writers.py,84,1,,,,,,first sort only
+factory/audit/tests/test_held_prune.py,221,4,Deletes swept-aside worktrees after 30 days; keeps anything odd.,,,high,can delete unlanded work,helper read
+factory/audit/tests/test_helix_stl_index.py,39,1,Public helix page lists every STL,,,,,helper read
+factory/audit/tests/test_holds.py,181,2,Deploy lock stops two deploys at once,,,,,helper read
+factory/audit/tests/test_home_projects.py,137,5,Writes the Active projects line in wiki/home.md,partly,test_project_close.py (line rewrite on close),medium,"origin/main checks.toml has no home-projects step. Lost: order, --check drift, takeover rewrite",helper read
+factory/audit/tests/test_hook_parts.py,46,2,gh api and interpreter parsing for write guards,,,,,helper read
+factory/audit/tests/test_host_case.py,63,5,Test helper that blocks host reads and fixes clock.,partly,"factory/audit/tests/users of host_case (test_inflight, test_orient, test_decisions, portal tests)",high,Lose proof no_host() raises and new_york() restores; users exercise only the happy path.,helper read
+factory/audit/tests/test_housekeeping.py,410,4,Branch prune and worktree sweep that can delete unlanded work.,,,high,"Branches, Tidy classes.",helper read
+factory/audit/tests/test_housekeeping_feed.py,78,3,Build-times feed survives fast-forward and is refreshed.,,,high,,helper read
+factory/audit/tests/test_housekeeping_steps.py,222,4,Dry run deletes nothing; sweep/held-worktree step failures recorded.,,,medium,"test_a_dry_run_changes_nothing..., test_held_worktrees...; step table and orient lines are group 5.",helper read
+factory/audit/tests/test_housekeeping_submodule.py,239,4,Post-merge submodule pin move never overwrites a submodule's own work.,,,high,run by make land (ship_merge.py),helper read
+factory/audit/tests/test_housekeeping_warm.py,73,4,Post-merge golden warm start never raises.,,,medium,runs inside make land's housekeeping; could be read as group 5 (speed only),helper read
+factory/audit/tests/test_inflight.py,249,5,"In-flight file list, session hook, briefs",no,,high,rulings.toml names MakeTargets and Briefs tests as enforcers,helper read
+factory/audit/tests/test_jmri_process_patterns.py,58,1,Scripts see JMRI open before touching tables.xml,,,,,helper read
+factory/audit/tests/test_job_record.py,687,4,NothingStops and wt rm/sweep tests: job records never stop or misdirect shipping and sweep,,,,,helper read
+factory/audit/tests/test_job_summary.py,271,4,,,,,,first sort only
+factory/audit/tests/test_lanes.py,473,5,"Lane lines, warnings, session-start lane report without gh.",no,"partial group 5: test_session_registry.py, test_proposed.py, test_lanes_eta_word.py",high,"ETAs shown come from job records, not timings",helper read
+factory/audit/tests/test_lanes_eta_word.py,61,5,Merged lane shows no ETA,partly,test_lanes.py report tests (merged lane printed without ETA; group 5 cover),high,Lost: PortalLaneTable (projects.js lanesTable),helper read
+factory/audit/tests/test_lanes_takeover.py,155,5,make takeover moves the Lead line.,partly,"factory/audit/tests/test_tab_names.py, test_home_projects.py (group 5; happy path only)",medium,"Lose main-checkout refusal, inactive page, bad name, blocked-lane list.",helper read
+factory/audit/tests/test_launch_log.py,231,5,Agent launch and spend log format and totals,partly,"test_api_hold.py, test_pool_lines.py, test_api_job_launcher.py use append/end",medium,"Lost: validation, totals, overrun flag, double-end",helper read
+factory/audit/tests/test_layout_callers_static.py,60,1,"Panel, wiring, guide and dispatcher scripts use real hartlib names",,,,arguably group 5 (static code check); dispatcher.py and opspro guide have no other cover seen,helper read
+factory/audit/tests/test_lcos_head_rules.py,460,1,Per-head LCOS signal settings rules,,,,,helper read
+factory/audit/tests/test_lcos_head_rules_repo.py,325,1,LCOS head rules on real layout data,,,,,helper read
+factory/audit/tests/test_lcos_signal_manager_plan.py,172,1,LCOS Signal Manager plan workbook,,,,,helper read
+factory/audit/tests/test_lcos_standard.py,536,1,Reviewed LCOS staging plan and remote slots,,,,,helper read
+factory/audit/tests/test_le_build_steps.py,56,1,Panel build stops before drawing on bad input,,,,,helper read
+factory/audit/tests/test_le_cutover.py,634,1,,,,,,first sort only
+factory/audit/tests/test_le_mast_parity.py,171,1,Generated panel masts match frozen masts,,,,,helper read
+factory/audit/tests/test_lint_ratchet.py,139,3,Lint counts that feed the code report card.,,,high,"CountsTests, GradedTests; lint_ratchet imported only by report_cards_code.py. WholeRepoRunTests are lint gate.",helper read
+factory/audit/tests/test_makefile_domains.py,67,5,Makefile includes each domain file once; help complete.,no,none,high,,helper read
+factory/audit/tests/test_makefile_quoting.py,245,4,make land/ready/test values run no shell code; land checks python first.,,,high,test_land_checks_its_python_first...; cases also include remote CMD and redeploy.,helper read
+factory/audit/tests/test_manifest_scans.py,265,4,,,,,,first sort only
+factory/audit/tests/test_manifest_writers.py,92,5,One writer per generated file across both manifests,partly,none for the real-repo run (only manifest.py check calls load_both; no step or check.sh call found),medium,Loses RepoManifests real-repo check and double-writer fault cases,helper read
+factory/audit/tests/test_mosquitto_cli.py,121,2,MQTT read/write failures reported as errors on the layout broker,,,,,helper read
+factory/audit/tests/test_move_path.py,189,5,Repo file-move tool.,no,,high,,helper read
+factory/audit/tests/test_name_copies.py,239,1,,,,,,first sort only
+factory/audit/tests/test_no_real_remote.py,321,2,,,,,,first sort only
+factory/audit/tests/test_node_host.py,39,5,Self-test of shared node test harness.,partly,"test_workflows.py and www/scripts/tests/test_exam_answers.py use it, normal path only",high,"lose unhandled rejection, dead host, stray line cases; a group 1 test depends on this harness",helper read
+factory/audit/tests/test_orient.py,380,2,"Orient report parts, including operating flag and read-only ingest checks.",,,high,"higher part: NetworkPartsTest.test_operating_flag, IngestTest.test_the_checks_are_the_reused_read_only_ones; rest group 5",helper read
+factory/audit/tests/test_orient_desk.py,81,5,Desk queue lines in orient.,no,none; test_orient_report.py only patches HART_DESK_QUEUE away,high,,helper read
+factory/audit/tests/test_orient_overlap.py,314,5,Orient overlap line across worktrees and PRs,no,,high,rulings.toml names OrientWiringTest short-report test as enforcer,helper read
+factory/audit/tests/test_orient_progress.py,54,5,Orient names progress notes per worktree,no,,medium,,helper read
+factory/audit/tests/test_orient_report.py,420,5,"Orient report: leads, main red, locks, deploys",no,,high,One test (short report ends with overlap line) is covered by test_orient_overlap.py; agree with audit delete of that test,helper read
+factory/audit/tests/test_owed.py,96,5,Owner tickets shown at session start,no,,medium,,helper read
+factory/audit/tests/test_owner_notify.py,478,2,Alarms for red main and kept worktrees; notice text hides local paths.,,,medium,higher part is one assert (no /Users) in test_a_worktree_kept_over_a_day_is_one_notice_named_by_its_folder_only; notices reach work.json events; rest group 4,helper read
+factory/audit/tests/test_owner_questions_hook.py,75,5,"Prompt hook reports answered questions, never blocks",no,,medium,,helper read
+factory/audit/tests/test_panels_job.py,123,5,make panels background start and wait,no,,medium,"panels check step runs build_panels.sh directly, not panels_job.py",helper read
+factory/audit/tests/test_panels_jobs.py,76,4,,,,,,first sort only
+factory/audit/tests/test_passkey_sign_out.py,34,2,,,,,,first sort only
+factory/audit/tests/test_pipeline_manifest.py,469,4,,,,,,first sort only
+factory/audit/tests/test_pipeline_manifest_check_sh.py,140,4,,,,,,first sort only
+factory/audit/tests/test_pipeline_manifest_refusals.py,176,4,,,,,,first sort only
+factory/audit/tests/test_plan_usage.py,141,5,Plan usage saved and printed with pace,no,,medium,,helper read
+factory/audit/tests/test_pool_lines.py,287,2,Public rows name no host or path; nothing probes Windows while operating flag set,,,,,helper read
+factory/audit/tests/test_portal_inputs.py,235,4,,,,,,first sort only
+factory/audit/tests/test_portal_skip.py,157,5,Minute portal build skipped only when inputs unchanged.,no,none,high,portal,helper read
+factory/audit/tests/test_pr_owner.py,267,4,,,,,,first sort only
+factory/audit/tests/test_private_hosts.py,149,2,,,,,,first sort only
+factory/audit/tests/test_private_reads.py,315,4,,,,,,first sort only
+factory/audit/tests/test_project_close.py,233,5,make close-project and retro rules.,no,,high,,helper read
+factory/audit/tests/test_proposed.py,181,5,Unowned PRs grouped by topic on portal and orient.,no,test_lanes.py LaneLine covers part of the lane-line parsing,high,portal,helper read
+factory/audit/tests/test_public_text.py,107,2,,,,,,first sort only
+factory/audit/tests/test_publish_draft.py,624,1,,,,,,first sort only
+factory/audit/tests/test_publish_draft_stamp.py,511,1,,,,,,first sort only
+factory/audit/tests/test_quiet_log.py,115,5,Short orient output keeps deploy warnings.,no,,medium,test_deploy_warnings_notes_and_failures_stay_in_view guards a rollback warning; raise to 2 if warnings count as safety.,helper read
+factory/audit/tests/test_ratchet_base.py,99,5,Base commit and count-rise rule for ratchet checks.,partly,"checks.toml mypy and rulings steps (clean repo only); test_check_rulings.py, test_retired_keys.py use it",medium,"lose rises(), CHECK_BASE precedence, rename pairing, git-cannot-run cases",helper read
+factory/audit/tests/test_remote_portal.py,319,2,,,,,,first sort only
+factory/audit/tests/test_repo_python.py,412,5,"Repo Python check, make venv, launcher, shebangs.",no,none,medium,Workflows and Shebangs classes guard CI and script start; no checks.toml step found for them,helper read
+factory/audit/tests/test_report_cards_ax.py,179,3,,,,,,first sort only
+factory/audit/tests/test_report_cards_nightly.py,283,3,,,,,,first sort only
+factory/audit/tests/test_report_cards_project.py,327,3,,,,,,first sort only
+factory/audit/tests/test_retired_keys.py,323,1,,,,,,first sort only
+factory/audit/tests/test_run_progress.py,29,5,make test prints progress once per tenth.,partly,"factory/audit/tests/test_run_tests.py (first and last progress line, ETA unknown text)",high,Lose once-per-tenth throttle (11 lines).,helper read
+factory/audit/tests/test_run_tests.py,171,4,,,,,,first sort only
+factory/audit/tests/test_schematic_required_default.py,56,4,,,,,,first sort only
+factory/audit/tests/test_session_end.py,75,5,"SessionEnd hook logs a row, never fails.",no,,high,,helper read
+factory/audit/tests/test_session_lineage.py,194,5,Lead keeps its project after /clear.,no,,high,,helper read
+factory/audit/tests/test_session_registry.py,314,5,Lead liveness and session registry reads.,no,test_lanes.py and test_lanes_takeover.py cover neighbours only,medium,,helper read
+factory/audit/tests/test_session_spend.py,170,5,API session cost rows feeding the balance panel,partly,test_api_spend.py; test_status_headquarters.py,medium,"Audit 'no key written' is hollow: assertNotIn('k') after upsert, which never receives a key",helper read
+factory/audit/tests/test_session_watch.py,319,5,"Context alerts, inbox, typing into idle tabs.",no,none,high,,helper read
+factory/audit/tests/test_ship.py,342,4,,,,,,first sort only
+factory/audit/tests/test_ship_decide.py,223,4,Rules that keep the sweep from removing unlanded worktrees,,,,,helper read
+factory/audit/tests/test_ship_fix_forward.py,194,4,,,,,,first sort only
+factory/audit/tests/test_ship_land.py,798,4,,,,,,first sort only
+factory/audit/tests/test_ship_names.py,102,4,,,,,,first sort only
+factory/audit/tests/test_ship_plan.py,82,4,,,,,,first sort only
+factory/audit/tests/test_ship_report.py,766,4,,,,,,first sort only
+factory/audit/tests/test_ship_rescue.py,671,4,,,,,,first sort only
+factory/audit/tests/test_ship_rows.py,703,4,,,,,,first sort only
+factory/audit/tests/test_ship_tidy.py,738,4,,,,,,first sort only
+factory/audit/tests/test_site_device_names.py,102,1,,,,,,first sort only
+factory/audit/tests/test_site_wait_builders.py,54,1,,,,,,first sort only
+factory/audit/tests/test_snapshot_golden.py,817,1,,,,,,first sort only
+factory/audit/tests/test_snapshot_outputs.py,524,1,,,,,,first sort only
+factory/audit/tests/test_static_page_share_image.py,31,1,,,,,,first sort only
+factory/audit/tests/test_status_cards.py,54,3,,,,,,first sort only
+factory/audit/tests/test_status_cards_read.py,351,3,,,,,,first sort only
+factory/audit/tests/test_status_close_rules.py,372,5,"portal: closing rules, waves, stale-build notice.",no,"factory/audit/tests/test_status_waves.py, test_owner_notify.py overlap a little (group 5)",medium,sub-tag portal,helper read
+factory/audit/tests/test_status_closed_lanes.py,85,5,Done project's lanes show closed on portal.,partly,test_status_close_rules.py test_a_done_page_drops_coordinator_and_eta...,high,"portal; lose archived page, closed lane's cleared ETA/blocker, closed pill on page",helper read
+factory/audit/tests/test_status_cron_speed.py,134,5,Portal build stops calling GitHub when down; step log lines.,no,test_status_engineer.py only resets and marks gh_gate,medium,"portal; Steps test is cron log timing of the status build, not the build-times page",helper read
+factory/audit/tests/test_status_cs_cache.py,51,2,,,,,,first sort only
+factory/audit/tests/test_status_doing.py,323,2,Portal hides private text and reads only owner comments.,,,medium,"portal. test_a_private_title_or_a_strange_link_is_left_out, test_only_the_owners_comments_are_read; rest group 5. Page is owner-only.",helper read
+factory/audit/tests/test_status_engineer.py,280,2,,,,,,first sort only
+factory/audit/tests/test_status_github_prs.py,164,5,Portal reads PRs by date with cache,no,,medium,,helper read
+factory/audit/tests/test_status_headquarters.py,474,2,Late pool step and public-safe words; operating flag word; test_a_late_or_broken_pool_step,,,,,helper read
+factory/audit/tests/test_status_job_lanes.py,461,2,Public class: hook blocks publish id and count only; session names not published,,,,"Other status tests import its helpers (projects, job)",helper read
+factory/audit/tests/test_status_lane_flow.py,172,5,portal: lane.js run shows right state at each step.,no,,high,sub-tag portal; also pins lane.js prompt contract.,helper read
+factory/audit/tests/test_status_lane_gantt.py,246,5,"Portal Gantt planned starts, window, words",no,,high,GanttFile class alone is removable (same file loads gantt.js),helper read
+factory/audit/tests/test_status_lane_table.py,29,5,Lanes table reader,partly,test_status_summary.py LaneWhatTest; test_status_lane_gantt.py StartsAfterColumn,high,Lost: Id-headed table case,helper read
+factory/audit/tests/test_status_lead_context.py,92,5,portal: lead context gauge.,no,,high,sub-tag portal,helper read
+factory/audit/tests/test_status_load_chart.py,83,5,Portal load chart scaling,no,,high,,helper read
+factory/audit/tests/test_status_main_ci_cache.py,46,5,portal: main CI answer cached.,no,,high,sub-tag portal,helper read
+factory/audit/tests/test_status_merge_flow.py,147,5,Merged-PR cache and work.json merge list.,no,test_status_speed_c.py covers local merges only,high,portal,helper read
+factory/audit/tests/test_status_net_tiles.py,24,5,portal: two source strings on Home and Network pages.,no,,high,"sub-tag portal; string match only, low value, deletion is a judgement call not a cover.",helper read
+factory/audit/tests/test_status_news.py,208,2,,,,,,first sort only
+factory/audit/tests/test_status_open_now.py,193,5,What each open lane waits on; order; panel table.,no,none,high,portal,helper read
+factory/audit/tests/test_status_owner_ask_lanes.py,44,5,Owner ask or answer opens no lane.,no,test_status_job_lanes.py test_an_old_event_adds_no_lane is kind lane only,high,portal,helper read
+factory/audit/tests/test_status_owners.py,144,5,Which project owns a PR with no job,partly,test_status_close_rules.py and test_status_merge_flow.py use owners (group 5),low,Lost: per-rule cases,helper read
+factory/audit/tests/test_status_portal.py,605,5,"portal: events, work data, page rendering, code copy.",no,,medium,"sub-tag portal. Injection guards (non-integer pr refused, PR link escaping) are not in the brief group 2 list; move to 2 if they count.",helper read
+factory/audit/tests/test_status_portal_pages.py,134,2,Status page source names no private network; layout ssh only reads.,,,high,"LayoutTest.test_ssh_failure_is_unknown_and_the_script_only_reads, PagesTest.test_no_private_network_details_in_the_page_source",helper read
+factory/audit/tests/test_status_pr_pages.py,117,5,Portal reads a project page only an open PR adds,no,,medium,"test_a_bad_head_or_path_makes_no_call guards a gh api path (minor, not access control as I read it)",helper read
+factory/audit/tests/test_status_preview.py,108,5,"portal preview merges locally, pushes nothing.",no,,high,sub-tag portal,helper read
+factory/audit/tests/test_status_project_status.py,128,5,portal: project progress counts.,no,,high,sub-tag portal,helper read
+factory/audit/tests/test_status_samples.py,81,5,portal: load sample thinning and spans.,no,,high,"sub-tag portal; machine load, not build times.",helper read
+factory/audit/tests/test_status_sessions.py,84,2,Sessions table never shows the automatic session summary.,,,low,portal. Only test_name_order_title_then_short_name_never_the_summary is privacy; rest group 5.,helper read
+factory/audit/tests/test_status_shared_numbers.py,284,5,portal and admin pages show the same numbers.,no,,high,sub-tag portal; golden builds admin pages but runs no page JS.,helper read
+factory/audit/tests/test_status_speed_c.py,325,5,portal: git/PR/tag caches.,no,,high,sub-tag portal,helper read
+factory/audit/tests/test_status_summary.py,473,3,Home summary includes report card grades and trends.,,,high,portal. CardGradesTest (also covered partly by test_status_cards_read.py); most of the rest group 5.,helper read
+factory/audit/tests/test_status_up_next.py,98,5,portal: Up next order.,no,,high,sub-tag portal,helper read
+factory/audit/tests/test_status_waves.py,182,5,portal: Dependabot waves.,partly,factory/audit/tests/test_status_close_rules.py ItemFourDependabotAndUnowned (group 5 only),medium,"Lose numbering per day, listed/gantt hiding, merge counts, closed-PR cases.",helper read
+factory/audit/tests/test_statusline_context.py,215,5,Status line text and lead context readings,partly,test_plan_usage.py; test_status_headquarters.py::WeeklyPool; test_session_spend.py,medium,"Lost: line text, lead throttle and takeover cases",helper read
+factory/audit/tests/test_step_timings.py,361,3,,,,,,first sort only
+factory/audit/tests/test_tab_names.py,164,5,Session titles in start and Lead lines,partly,"test_tab_title.py (label, claims); test_session_registry.py (session_line)",medium,Lost: takeover numbering and Lead line title,helper read
+factory/audit/tests/test_tab_title.py,167,5,Tab title escape and records; duplicate titles refused.,partly,"test_tab_names.py (claims, takeover numbering)",medium,"lose tty write, control-character escape, dead-record removal, done reminder",helper read
+factory/audit/tests/test_test_classes.py,110,4,,,,,,first sort only
+factory/audit/tests/test_timed_run.py,119,3,,,,,,first sort only
+factory/audit/tests/test_timing_rows.py,179,3,,,,,,first sort only
+factory/audit/tests/test_tracked_policy.py,139,2,,,,,,first sort only
+factory/audit/tests/test_triage.py,692,5,Finding verifier runner,no,,high,Note: two tests limit verifier tools (no Bash) and Makefile quoting against shell injection; could be argued group 2,helper read
+factory/audit/tests/test_triage_gate.py,97,5,Verifier start cap wait and lock.,partly,test_triage.py Concurrency,medium,lose lock held during launch and gave_up messages,helper read
+factory/audit/tests/test_unit_declarations.py,170,4,,,,,,first sort only
+factory/audit/tests/test_unit_imports.py,157,4,,,,,,first sort only
+factory/audit/tests/test_ux_changed.py,203,1,,,,,,first sort only
+factory/audit/tests/test_ux_facts.py,303,1,,,,,,first sort only
+factory/audit/tests/test_ux_remote.py,240,3,make ux-measure routing; box result copied back for UX scores.,,,high,also starts work on the Windows box; the operating-flag refusal lives in capacity.py and win_run.sh,helper read
+factory/audit/tests/test_watch_discard.py,64,2,,,,,,first sort only
+factory/audit/tests/test_waves_group.py,74,5,"Waves by day, cleared ETA, unknown project",partly,test_lanes.py require_project covers Known,high,Lost: waves.group and cleared-ETA cases,helper read
+factory/audit/tests/test_work_check.py,193,5,"work.json data check: lanes missing description, ETA, status.",no,test_status_close_rules.py covers two skip cases only,high,portal,helper read
+factory/audit/tests/test_work_load.py,103,5,Minute load sample for portal load chart.,no,"test_status_engineer.py calls sample for timing, not figures",medium,portal,helper read
+factory/audit/tests/test_workflows.py,447,2,Lane workflow reviews before ready; never merge; read-only agents cannot edit.,,,medium,"higher part: assert ""Never merge."" in test_a_build_works_in_the_harness_worktree..., and test_the_read_only_agents_have_no_edit_or_write_tool; rest group 4",helper read
+factory/audit/tests/test_workflows_lane_apply.py,169,4,Applied lane is ready only if pushed; Reviewed: high line.,,,low,"test_the_apply_rounds_second_review_is_high..., test_an_apply_round_that_leaves_the_head...; else group 5.",helper read
+factory/audit/tests/test_workflows_lane_depth.py,74,4,Risky paths get deep review; make land reads the Reviewed line.,,,medium,factory/ship_merge.py REVIEWED; test_a_guard_path_is_deep... covers safety hooks.,helper read
+factory/audit/tests/test_workflows_lane_findings.py,294,4,No Reviewed line for a review that did not run.,,,medium,Line is what make land accepts on risky PRs.,helper read
+factory/audit/tests/test_workflows_lane_rounds.py,24,5,Third fix round stops for owner,no,,medium,,helper read
+factory/audit/tests/test_workflows_lane_route.py,172,4,Lane workflow fixes only this Mac's branches; check-only spends no apply.,,,medium,,helper read
+factory/audit/tests/test_workflows_lane_rules.py,44,5,Rulings text reaches build and fix briefs.,no,,high,,helper read
+factory/audit/tests/test_workflows_lane_title.py,80,5,Lane workflow with no title builds a sane prompt,partly,test_workflows_lane_apply.py and test_workflows.py (head could not be read),medium,Lost: untitled lane prompt and title sanitising,helper read
+factory/audit/tests/test_worktree_list.py,112,4,Held and locked worktrees judged right so live work is not swept.,,,high,"LoadsWithoutTheOldCode blocks land, ready, land_wait, land_main_red, absent at 417e5a365",helper read
+factory/audit/tests/test_worktree_mirrors.py,156,1,Removing a worktree never removes original photos and car images.,,,medium,higher part: Removal.test_a_forced_remove_deletes_the_links_not_the_originals; rest group 4/5,helper read
+factory/audit/tests/test_worktree_sweep_hook.py,510,4,Session-start sweep that can delete worktrees.,,,high,"DetachedSweep: one sweep at a time, run where it sees the tree in use; rest session-start lines.",helper read
+factory/audit/tests/test_write_inventory.py,41,1,,,,,,first sort only
+factory/ci/tests/test_changed_kind_website.py,28,4,,,,,,first sort only
+factory/ci/tests/test_check_plan.py,414,4,,,,,,first sort only
+factory/ci/tests/test_check_yml_caches.py,250,4,,,,,,first sort only
+factory/ci/tests/test_check_yml_plan.py,63,4,,,,,,first sort only
+factory/ci/tests/test_check_yml_trim.py,45,4,,,,,,first sort only
+factory/ci/tests/test_docs_guards_once.py,58,4,,,,,,first sort only
+factory/ci/tests/test_green_tree.py,342,4,,,,,,first sort only
+factory/ci/tests/test_green_tree_narrowed.py,356,4,,,,,,first sort only
+factory/ci/tests/test_path_kinds.py,156,4,,,,,,first sort only
+factory/ci/tests/test_select_checks.py,307,4,,,,,,first sort only
+factory/ci/tests/test_unit_batch.py,178,4,,,,,,first sort only
+factory/ci/tests/test_unit_env.py,318,4,,,,,,first sort only
+factory/ci/tests/test_unit_order.py,89,4,,,,,,first sort only
