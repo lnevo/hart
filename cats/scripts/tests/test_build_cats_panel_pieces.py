@@ -7,6 +7,7 @@ move of the code into sibling modules is held to the same behaviour.
 from __future__ import annotations
 
 import sys
+import types
 import unittest
 from pathlib import Path
 
@@ -20,6 +21,7 @@ root.use("cats/scripts/tests", "jmri/build/schematic")
 
 import build_cats_panel as B  # noqa: E402
 from cats_panel_dress import Label  # noqa: E402
+from cats_panel_look import Spot  # noqa: E402
 from cats_bindings_fixture import block, device, facts, node  # noqa: E402
 
 
@@ -251,9 +253,9 @@ class FrozenPlate(unittest.TestCase):
             D._restack(tp, {(2, 0): None})
 
 
-class ControlPointPlates(unittest.TestCase):
-    """The control point plates: stations.csv's desk_plate stations, each its name in capitals in FONT_CP, in the
-    free cell nearest its switches' plants, on both desks; the desk never grows."""
+class StationPlates(unittest.TestCase):
+    """The station names, the sheet's own (cats_panel_look.station_spots), each in capitals in FONT_CP in the free
+    cell nearest its spot, on both desks; the desk never grows."""
 
     def setUp(self):
         from cats_bindings_fixture import fit, plugin_cats
@@ -265,17 +267,25 @@ class ControlPointPlates(unittest.TestCase):
 
         return ET.parse(ROOT / "cats/panels" / desk).getroot()
 
-    def test_both_desks_carry_the_five_plates_in_the_window(self):
-        for desk in ("HART_CTC.xml", "HART_ABS.xml"):
-            plates = {n.get("NAME"): n for n in self.root(desk).iter("SEC_NAME") if n.get("FONT_NAME") == "FONT_CP"}
-            self.assertEqual(sorted(plates), ["BARN", "BRICK", "EAST END", "PLANE", "PRINCESS"], desk)
-            self.assertEqual({n.get("LOC_NAME") for n in plates.values()}, {"LOWCENT"})
+    def test_both_desks_carry_every_station_of_the_sheet(self):
+        from hartlib.layout import railroad_facts
 
-    def test_a_plate_with_no_plant_or_no_free_cell_stops(self):
-        with self.assertRaisesRegex(B.CatsPanelError, "Nowhere's plate: none of its switches .* has a plant"):
-            B.station_plates(B.Grid(self.cats, self.fit), self.root(), [("Nowhere", ("999",))], {}, [])
+        want = sorted(s.name.upper() for s in railroad_facts.read_stations(B.pd.DATA / "stations.csv"))
+        for desk in ("HART_CTC.xml", "HART_ABS.xml"):
+            plates = [n for n in self.root(desk).iter("SEC_NAME") if n.get("FONT_NAME") == "FONT_CP"]
+            self.assertEqual(sorted(n.get("NAME") for n in plates), want, desk)
+            self.assertEqual({n.get("LOC_NAME") for n in plates}, {"LOWCENT"})
+
+    def test_a_name_with_no_free_cell_stops(self):
         with self.assertRaisesRegex(B.CatsPanelError, "no free cell on the desk for Brick's plate 'BRICK'"):
-            B.station_plates(B.Grid(self.cats, (0, 0)), self.root(), [("Brick", ("1", "3"))], {}, [])
+            B.station_plates(B.Grid(self.cats, (0, 0)), [Spot("Brick", 5, 9, 1)], {}, [])
+
+    def test_a_station_with_no_switch_on_the_desk_stops(self):
+        entry = {"switches": ["999"], "tracks": [], "side": "top", "at": "band"}
+        plugin = types.SimpleNamespace(entries=lambda opts: {"Nowhere": entry})
+        panel = types.SimpleNamespace(points={}, cells={})
+        with self.assertRaisesRegex(B.CatsPanelError, "none of the switches of Nowhere is on the desk"):
+            B.station_spots(self.cats, plugin, panel, [("Main", {"nodes": {}}, {})])
 
     def test_a_plate_may_reach_as_far_right_as_the_frozen_plate_may(self):
         """station_plates keeps a plate inside the same right edge as dress keeps the frozen plate,
@@ -301,17 +311,19 @@ class ControlPointPlates(unittest.TestCase):
             if n is not None
         ]
         got = B.station_plates(
-            B.Grid(self.cats, (53, self.fit[1])), root, [("Princess", ("35", "37", "39"))], dict(used), list(boxes)
+            B.Grid(self.cats, (53, self.fit[1])), [Spot("Princess", 55, 2, -1)], dict(used), list(boxes)
         )
         self.assertEqual(got, [("PRINCESS", (52, 2))])
         self.assertEqual(B.right_edge(B.Grid(self.cats, (53, 30))), 54 * self.cats.GRID_PX)
 
-    def test_a_plate_takes_the_free_cell_nearest_its_plants(self):
-        root = self.root()
-        used = {(int(s.get("X")), int(s.get("Y"))): s for s in root.iter("SECTION")}
-        got = B.station_plates(B.Grid(self.cats, self.fit), root, [("Brick", ("1", "3"))], dict(used), [])
-        self.assertEqual([t for t, _c in got], ["BRICK"])
-        self.assertNotIn(got[0][1], used)
+    def test_a_plate_takes_the_free_cell_nearest_its_spot(self):
+        grid = B.Grid(self.cats, self.fit)
+        self.assertEqual(B.station_plates(grid, [Spot("Brick", 5, 9, 1)], {}, []), [("BRICK", (5, 9))])
+        beside = {(4, 9): None, (5, 9): None, (6, 9): None}
+        [(_, (_x, y))] = B.station_plates(grid, [Spot("Brick", 5, 9, 1)], dict(beside), [])
+        self.assertEqual(y, 9)  # along the row before a row further out
+        row = {(x, 9): None for x in range(self.fit[0])}
+        self.assertEqual(B.station_plates(grid, [Spot("Brick", 5, 9, 1)], row, []), [("BRICK", (5, 10))])
 
 
 class DeskSchema(unittest.TestCase):

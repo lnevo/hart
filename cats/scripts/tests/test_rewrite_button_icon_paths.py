@@ -53,6 +53,18 @@ class RewriteButtonIconPaths(unittest.TestCase):
         self.assertNotIn("preference:", out)
         self.assertNotIn("/hart/cats/resources/buttons", out)
 
+    def test_the_helix_image_of_the_committed_desks(self) -> None:
+        mod = _load()
+        image = "jmri/resources/misc/cats_helix.png"
+        self.assertTrue((root.REPO_ROOT / image).is_file())
+        for desk in ("HART_CTC.xml", "HART_ABS.xml"):
+            text = (root.REPO_ROOT / "cats/panels" / desk).read_text(encoding="utf-8")
+            count = text.count(f"<IMAGE>{image}</IMAGE>")
+            self.assertEqual(count, 4)  # two ends on the lower level, two on Main
+            for user_files in ("/home/pi/JMRI_UserFiles", "C:/Users/owner/JMRI_UserFiles"):
+                out = mod.rewrite(text, user_files)
+                self.assertEqual(out.count(f"<IMAGE>{user_files}/resources/misc/cats_helix.png</IMAGE>"), count)
+
 
 if __name__ == "__main__":
     unittest.main()
