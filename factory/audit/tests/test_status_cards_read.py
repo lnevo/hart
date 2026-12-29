@@ -143,6 +143,7 @@ class NightlyTest(unittest.TestCase):
         joined = cards_read.join(scores("ax"), lines, TODAY)
         self.assertEqual([p["value"] for p in joined["categories"][0]["scores"]], [8.0])
         self.assertEqual((joined["counts"][0]["id"], joined["counts"][0]["date"]), ("ax-counts", "2026-12-26"))
+        self.assertEqual(joined["counts"][0]["head"], cards_read.COUNTS_HEAD)
         got = cards_read.detail(joined, lines, reader({"ax": {"areas": [], "value": 8.0}}))["cards"]["ax"]["breakdown"]
         area = got["areas"][0]
         self.assertEqual((got["date"], area["score"], area["grade"]), ("2026-12-26", None, None))
@@ -154,8 +155,11 @@ class NightlyTest(unittest.TestCase):
     def test_a_scored_ax_night_keeps_the_counts_and_drops_the_old_notes(self):
         lines = [line("2026-12-27", ax=(9.0, "v3"))]
         lines[0]["cards"]["ax"] |= {
-            "measures": {"jobs_merged": 4},
-            "breakdown": {"areas": [area("A", 9.0)], "errors": {"guards": "OSError"}},
+            "measures": {"jobs_merged": 4, "session_start_hook_seconds": 3.5},
+            "breakdown": {
+                "areas": [area("A", 9.0) | {"parts": {"session_start_hook_seconds": 9.0}}],
+                "errors": {"guards": "OSError"},
+            },
         }
         old = scores("ax")
         old["categories"][0]["notes"] = ["of the old scoring"]
@@ -163,6 +167,10 @@ class NightlyTest(unittest.TestCase):
         self.assertNotIn("notes", joined["categories"][0])
         rows = {r["name"]: r["shown"] for r in joined["counts"][0]["rows"]}
         self.assertEqual((rows["Jobs merged"], rows["Guard rules"]), ("4", None))
+        self.assertEqual(rows["Session start hooks, median seconds"], "3.5")
+        self.assertEqual(joined["counts"][0]["head"], cards_read.COUNTS_SCORED_HEAD)
+        got = cards_read.detail(joined, lines, reader({}))["cards"]["ax"]["breakdown"]["areas"][0]["measures"]
+        self.assertEqual(got, [{"name": "Session start hooks, median seconds", "shown": "3.5", "points": 9.0}])
 
     def test_a_measure_without_a_value_is_not_measured_never_zero(self):
         one = json.loads(REAL)

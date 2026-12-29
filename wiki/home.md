@@ -12,7 +12,7 @@ Chat is a scratchpad. Decisions that count live here.
 | All documents | [`../docs/`](../docs/) |
 | Website | [`../www/README.md`](../www/README.md) |
 | Pipelines | [`pipelines/README.md`](pipelines/README.md) |
-| Report cards (project, code, data, website UX) and the Lean factory counts, scored by script; the status portal shows them | [`report-cards.md`](report-cards.md) |
+| Report cards (project, code, data, website UX, Agent experience) and the Lean factory counts, scored by script; the status portal shows them | [`report-cards.md`](report-cards.md) |
 
 **Active projects:** [Plan 5.6I](projects/plan-56e.md)
 **Open work** (one line each; history is in `git log` and the PRs; the owner's items first):

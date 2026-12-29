@@ -41,7 +41,7 @@ UX_LIMIT_S = 90 * 60
 # why: the project card holds other areas than before; lean is shown and gets no score
 # why: the ux points scored by hand are v2
 LABELS = {"code": "v2", "data": "v2-repo", "project": "v5", "lean": "counts", "ux": "v2-nightly", "ax": "v3"}
-UNSCORED = ("lean", "ax")
+UNSCORED = ("lean",)
 READERS = re.compile(r"load_workbook|read_excel")
 
 

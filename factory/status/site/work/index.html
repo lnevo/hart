@@ -307,7 +307,7 @@ function cards(C){
       ${t?`<div class="tablewrap"><table><thead><tr>${t.columns.map((h,i)=>`<th${isNum(i)?' class="num"':''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map(r=>`<tr>${r.map((v,i)=>`<td${typeof v==='number'?' class="num"':''}>${i?esc(v):'<b>'+esc(v)+'</b>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:''}
       ${(c.notes||[]).map(n=>`<p class="note">${esc(n)}</p>`).join('')}
       <p class="note"><a href="${REPO}/blob/main/${esc(c.wiki)}"${Portal.out(REPO)}>Wiki</a>${c.link?` · <a href="${esc(c.link)}"${Portal.out(c.link)}>Full card</a>`:''}</p></section>`}).join('');
-  $('#catpanels').insertAdjacentHTML('beforeend',(C.counts||[]).map(k=>`<section class="panel catpanel" id="card-${esc(k.id)}"><div class="cardhead"><div><div class="eyebrow">Counts, not scored · ${esc(short(k.date))}${k.late?' · late':''}</div><h2>${esc(k.title)}</h2></div></div>
+  $('#catpanels').insertAdjacentHTML('beforeend',(C.counts||[]).map(k=>`<section class="panel catpanel" id="card-${esc(k.id)}"><div class="cardhead"><div><div class="eyebrow">${esc(k.head||'Counts, not scored')} ·${esc(short(k.date))}${k.late?' · late':''}</div><h2>${esc(k.title)}</h2></div></div>
     <div class="tablewrap"><table><thead><tr><th>Count</th><th class="num">Value</th></tr></thead><tbody>${k.rows.map(r=>`<tr><td>${esc(r.name)}</td><td class="num">${esc(r.shown??'not measured')}</td></tr>`).join('')}</tbody></table></div></section>`).join(''));
   const un=(C.unscored||[]).filter(u=>u.link);
   $('#unscored').hidden=!un.length;

@@ -1241,10 +1241,10 @@ function hqCardAreas(c, d, G) {
   });
   return out;
 }
-// Cards that are counts with no score (Lean factory).
+// The Lean factory counts, with no score, and the Agent experience numbers.
 function hqCardCounts(C) {
   return (C.counts || []).map(k => hqH("section", { class: "box full" }, hqH("h2", null, k.title),
-    hqH("p", { class: "sub" }, "Counts, not scored · " + hqDay(k.date + "T12:00:00-05:00") + (k.late ? " · late" : "")),
+    hqH("p", { class: "sub" }, (k.head || "Counts, not scored") + " · " + hqDay(k.date + "T12:00:00-05:00") + (k.late ? " · late" : "")),
     hqTable(["Count", "Value"], k.rows.map(r => [r.name, r.shown == null ? "not measured" : r.shown]))));
 }
 function hqCardUnscored(C) {
