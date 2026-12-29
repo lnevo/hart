@@ -15,6 +15,7 @@ LOG="${HART_PANELPRO_SMOKE_LOG:-/tmp/hart_panelpro_smoke.log}"
 
 pp_refuse_running "SKIPPED: quit CATS and PanelPro, then run the smoke test again" 0
 
+pp_checkout_scripts
 pp_begin "$SCRIPT"
 rm -f "$MARKER"
 export HART_PANELPRO_SMOKE_MARKER="$MARKER"

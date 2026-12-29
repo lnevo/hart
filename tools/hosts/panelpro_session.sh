@@ -11,6 +11,8 @@
 #                         it back on any exit (also timeout, Ctrl-C, SIGTERM, SIGHUP); points Start Up
 #                         at this checkout's tables, switches off every Start Up item that runs code
 #                         except panelpro_profile.py's allowlist, adds SCRIPT, and seals the result
+#   pp_checkout_scripts   before pp_begin: PanelPro loads a temporary copy of tables.xml that runs this
+#                         checkout's jython, not the copies in preference:jython (PP_TABLES_FILE names it)
 #   pp_guard_dir DIR      after pp_begin: DIR is put back as it was if the run fails
 #   pp_launch LOG         starts PanelPro on the profile in the background
 #   pp_wait_marker MARKER SECONDS INTERVAL   0 marker written, 1 PanelPro quit first, 2 timed out
@@ -66,6 +68,7 @@ PP_WAITER=""
 PP_JPID=""
 PP_BACKED_UP=0
 PP_TMP_FILES=()
+PP_TMP_DIR=""
 PP_GUARD_DIR=""
 PP_GUARD_SNAP=""
 PP_FAIL_NOTE=""
@@ -92,13 +95,21 @@ pp_profile() {
   PP_USER_FILES="$("$PY" "$PP_PROFILE_PY" check-profile --profile "$PROFILE_XML" --launch "$PROFILE_ID" \
     ${JMRI_USER_FILES:+--user-files "$JMRI_USER_FILES"})" || exit 1
   # PanelPro loads the tables of the checkout the wrapper lives in (main or a worktree), in place (load-tables names
-  # this file in the profile; nothing is copied into JMRI_UserFiles). PP_TABLES_FILE is that file, for a wrapper
-  # that reads what PanelPro loads (run_panelpro_smoke_test.sh).
+  # this file in the profile; nothing is copied into JMRI_UserFiles; pp_checkout_scripts swaps in a temporary copy).
+  # PP_TABLES_FILE is that file, for a wrapper that reads what PanelPro loads (run_panelpro_smoke_test.sh).
   PP_TABLES_FILE="$ROOT/jmri/layouts/hart/output/tables.xml"
   case "$ROOT" in
     "$HOME"/*) TABLES_URI="home:${PP_TABLES_FILE#"$HOME"/}" ;;
     *) TABLES_URI="$PP_TABLES_FILE" ;;
   esac
+}
+
+pp_checkout_scripts() {
+  PP_TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/hart_panelpro_tables.XXXXXX")" || exit 1
+  "$PY" "$PP_PROFILE_PY" checkout-scripts --tables "$PP_TABLES_FILE" --out "$PP_TMP_DIR/tables.xml" \
+    || { rm -rf "$PP_TMP_DIR"; exit 1; }
+  PP_TABLES_FILE="$PP_TMP_DIR/tables.xml"
+  TABLES_URI="$PP_TABLES_FILE"
 }
 
 # true while JMRI runs, and when the check cannot say (exit 2): a caller then refuses as if JMRI ran
@@ -372,5 +383,6 @@ pp_cleanup() {
     fi
   fi
   rm -f ${PP_TMP_FILES[@]+"${PP_TMP_FILES[@]}"}
+  [[ -z "$PP_TMP_DIR" ]] || rm -rf "$PP_TMP_DIR"
   exit "$rc"
 }
