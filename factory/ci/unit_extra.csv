@@ -13,7 +13,6 @@ unit-guards test_static_page_share_image,www/option/index.html
 unit-guards test_static_page_share_image,www/assets/share/behind-agents.jpg
 unit-guards test_static_page_share_image,www/option/assets/images/peninsula-plan.jpg
 unit-guards test_golden_renames,www/library/repository-guide.html
-unit-guards test_status_close_rules,wiki/projects/remote-dispatch.md
 unit-guards test_build_lcos_node_pages,docs/wiring/lcos/nodes/*.md
 unit-guards test_build_lcos_node_pages,docs/wiring/README.md
 unit-guards test_check_fleet_gallery,ops/hart-ops/data/roads.csv

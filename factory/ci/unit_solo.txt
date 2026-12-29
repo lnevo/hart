@@ -3,19 +3,15 @@
 # declared reads and the docs-only path go by that name; the Chrome files of www/scripts/tests stay off: one Chrome). Every other test file of those four folders runs in the folder's one
 # "tiny" job, which names each of its files that took over 5 s. One line: <unit kind> <test file, no .py>.
 unit-guards test_ai_speak
-unit-guards test_api_pace
 unit-guards test_build_layout_le_names
 unit-guards test_capacity
 unit-guards test_check_data
-unit-guards test_check_data_readers
 unit-guards test_check_docs_only
 unit-guards test_check_fleet_gallery
 unit-guards test_check_json
 unit-guards test_check_locos
-unit-guards test_check_mypy
 unit-guards test_check_roster
 unit-guards test_check_ruff
-unit-guards test_check_rulings_scope
 unit-guards test_check_sh_early_failure
 unit-guards test_check_sh_guards
 unit-guards test_check_sh_tables
@@ -43,11 +39,9 @@ unit-guards test_jmri_process_patterns
 unit-guards test_job_summary
 unit-guards test_makefile_quoting
 unit-guards test_manifest_scans
-unit-guards test_move_path
 unit-guards test_no_real_remote
 unit-guards test_orient
 unit-guards test_orient_overlap
-unit-guards test_orient_report
 unit-guards test_pipeline_manifest
 unit-guards test_pipeline_manifest_check_sh
 unit-guards test_portal_inputs
@@ -55,7 +49,6 @@ unit-guards test_private_hosts
 unit-guards test_private_reads
 unit-guards test_public_text
 unit-guards test_publish_draft
-unit-guards test_repo_python
 unit-guards test_ship
 unit-guards test_ship_land
 unit-guards test_ship_report
@@ -65,9 +58,7 @@ unit-guards test_ship_tidy
 unit-guards test_site_device_names
 unit-guards test_snapshot_golden
 unit-guards test_snapshot_outputs
-unit-guards test_status_portal
 unit-guards test_timed_run
-unit-guards test_triage
 unit-guards test_unit_declarations
 unit-guards test_unit_imports
 unit-guards test_workflows

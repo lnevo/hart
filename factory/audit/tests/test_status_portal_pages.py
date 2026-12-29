@@ -3,7 +3,7 @@ import re
 import subprocess
 import sys
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path[:0] = [
@@ -15,7 +15,9 @@ hartlib.root.use("factory/status", "factory/agent")
 import layout  # noqa: E402
 import work  # noqa: E402
 from test_private_hosts import tracked_files  # noqa: E402
-from test_status_portal import ROOT, TZ  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
+TZ = timezone(timedelta(hours=-5))
 
 
 class MainCiTest(unittest.TestCase):

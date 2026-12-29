@@ -49,7 +49,7 @@ class SubagentsCannotClearTheirParent(unittest.TestCase):
         for command in (
             "grep -n clear-self factory/mk/work.mk",
             'make note TEXT="clear-self tested"',
-            "python3 -m unittest factory/audit/tests/test_clear_self.py",
+            "python3 -m unittest factory/audit/tests/test_clear_session.py",
             "sed -n 1,40p factory/agent/clear_session.py",
         ):
             with self.subTest(command=command):

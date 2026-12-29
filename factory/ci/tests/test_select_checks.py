@@ -72,7 +72,6 @@ class Selects(unittest.TestCase):
             ("www/briefing/index.html", f"{GUARDS}/test_ux_facts.py"),
             ("www/option/index.html", f"{GUARDS}/test_static_page_share_image.py"),
             ("www/library/repository-guide.html", f"{GUARDS}/test_golden_renames.py"),
-            ("wiki/projects/remote-dispatch.md", f"{GUARDS}/test_status_close_rules.py"),
             ("docs/wiring/lcos/nodes/node-1.md", f"{GUARDS}/test_build_lcos_node_pages.py"),
         ):
             with self.subTest(path=path):
