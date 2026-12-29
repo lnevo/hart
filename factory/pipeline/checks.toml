@@ -383,6 +383,8 @@ inputs = [
   "www/scripts/layout_docs_labels.csv",
   "www/scripts/repo_guide_submodules.csv",
   "jmri/layouts/hart/data/schematic/block_overrides.csv",
+  "jmri/layouts/hart/data/schematic/permanent_numbers.csv",
+  "jmri/layouts/hart/data/schematic/switch_pieces.csv",
   "jmri/layouts/hart/data/schematic/block_numbering.csv",
   "jmri/layouts/hart/data/schematic/main_lines.csv",
   "jmri/layouts/hart/data/schematic/label_track_keys.csv",

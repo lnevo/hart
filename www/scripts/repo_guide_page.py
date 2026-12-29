@@ -155,6 +155,7 @@ HARTLIB_OTHER = {
     "device_changes": "what a build changes in the device master: new, gone and renamed devices",
     "track_names": "the owner's track names, kept by ID, and how they reach the schematic drawing",
     "relabel_places": "each plan switch's number, found by the switch's position in the track plan",
+    "permanent_numbers": "the permanent number of every switch, mast and block, which no rename changes",
     "tables_build": "the template and the other parts the generated tables.xml is built from",
     "store_split": "the split of a pulled PanelPro Store back into the template and the device master",
     "cats": "the CATS desk conventions",
