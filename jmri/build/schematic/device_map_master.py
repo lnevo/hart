@@ -6,6 +6,7 @@ writes the master.
 
 from __future__ import annotations
 
+import functools
 import re
 import sys
 from collections.abc import Iterable, Mapping
@@ -150,6 +151,12 @@ def part_bean_names(
     return out
 
 
+@functools.lru_cache(maxsize=4)
+def _bean_names_in(text: str) -> frozenset[str]:
+    """The block and layout block names in `text`. Cached on the text itself, so a rewritten file is scanned again."""
+    return frozenset(BEAN_NAME.findall(text))
+
+
 def taken_bean_names(master: Iterable[Mapping[str, str]]) -> set[str]:
     """Every name a bean has but the ones this script numbers (staging's generated block rows: its parts', and a
     block's with no field row): the master's other rows (system_name, jmri_name, layout_block; a field row's are the
@@ -166,7 +173,7 @@ def taken_bean_names(master: Iterable[Mapping[str, str]]) -> set[str]:
         if r[c]
     }
     for path in (tables_build.TEMPLATE, parked.PARKED_XML):
-        out |= set(BEAN_NAME.findall(path.read_text(encoding="utf-8")))
+        out |= _bean_names_in(path.read_text(encoding="utf-8"))
     return out
 
 

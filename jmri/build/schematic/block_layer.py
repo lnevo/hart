@@ -321,10 +321,10 @@ def _halves_running_to(
     r: block_override_rows.OverrideRow, level: int, found: Sequence[Track], bands: Bands
 ) -> list[tuple[int, str]]:
     hits = []
-    for t in found:
-        if t["level"] != level:
-            continue
-        pairs = crossover_pairs(bands[t["band"]][1])
+    tracks_here = [t for t in found if t["level"] == level]
+    pairs_of = {bi: crossover_pairs(bands[bi][1]) for bi in {t["band"] for t in tracks_here}}
+    for t in tracks_here:
+        pairs = pairs_of[t["band"]]
         for j, (node, port) in enumerate(t["legs"]):
             if (
                 port == "A"

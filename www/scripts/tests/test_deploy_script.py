@@ -21,6 +21,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 SCRIPT = hartlib.root.REPO_ROOT / "www/scripts/deploy_hartrailroad.sh"
+LOGIN_CHECK = SCRIPT.with_name("deploy_need_login.sh")
 CI_PASS = hartlib.root.REPO_ROOT / "tools/hosts/deploy/ci_pass.py"
 LOCK_PY = hartlib.root.REPO_ROOT / "tools/hosts/deploy/deploy_lock.py"
 SKIP = hartlib.root.REPO_ROOT / "factory/agent/portal_skip.py"
@@ -48,7 +49,8 @@ class DeployScriptTest(unittest.TestCase):
             _git(repo, "config", key, value)
         scripts = repo / "www" / "scripts"
         scripts.mkdir(parents=True)
-        shutil.copy(SCRIPT, scripts / SCRIPT.name)
+        for script in (SCRIPT, LOGIN_CHECK):
+            shutil.copy(script, scripts / script.name)
         # why: committed, so each test's tree is clean as in a real deploy; it marks <test tmp>/built (repo's parent)
         (scripts / "prepare_site.py").write_text(
             "import pathlib, sys\n(pathlib.Path(__file__).resolve().parents[3] / 'built').touch()\nsys.exit(7)\n"
@@ -414,30 +416,45 @@ exit 1
         self.assertEqual(self.network(), [])
 
     def test_portal_copies_nothing_without_the_login(self):
-        for name, (status, start) in self.NO_LOGIN.items():
-            with self.subTest(name):
-                self.portal_stubs(status=status, start=start)
-                done = self.portal_run()
-                self.assertEqual(done.returncode, 1)
-                self.assertIn("not 401 or a redirect to the passkey login", done.stderr)
-                self.assertEqual([], self.rsyncs())
+        # why: NeedLoginTest has every answer that is no login; this run shows the portal stops on one
+        self.portal_stubs(status="200")
+        done = self.portal_run()
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("not 401 or a redirect to the passkey login", done.stderr)
+        self.assertEqual([], self.rsyncs())
 
     PASSKEY = "'302 https://www.hartrailroad.com/oauth2/start?rd=https://www.hartrailroad.com/status/'"
-    # why: the answers of status/ and of the passkey start that are no login; the portal holds LAN addresses
-    NO_LOGIN = {
-        "open": ("200", "401"),
-        "forbidden": ("403", "401"),
-        "the retired device login": ("'302 https://www.hartrailroad.com/device-login/?next=/status/'", "401"),
-        "a start on another site": (
-            "'302 https://evil.test/oauth2/start?rd=x'",
-            "'302 https://auth.hartrailroad.com/authorize?client_id=a'",
-        ),
-        "a start that does not hand over": (PASSKEY, "200"),
-        "another provider": (PASSKEY, "'302 https://evil.test/authorize?client_id=a'"),
-        "no client": (PASSKEY, "'302 https://auth.hartrailroad.com/authorize?x=1'"),
-        "another path": (PASSKEY, "'302 https://auth.hartrailroad.com/other?client_id=a'"),
-        "plain http": (PASSKEY, "'302 http://auth.hartrailroad.com/authorize?client_id=a'"),
-    }
+
+    def test_a_missing_login_check_file_stops_the_site_and_the_portal(self):
+        self.portal_stubs()
+        self.build_passes()
+        (self.repo / "www" / "scripts" / LOGIN_CHECK.name).unlink()
+        for args in ((), ("--portal",), ("--portal-pages",)):
+            with self.subTest(args):
+                done = self.deploy(*args)
+                self.assertEqual(done.returncode, 1, done.stderr)
+                self.assertIn(f"/www/scripts/{LOGIN_CHECK.name} is missing; it holds the login check", done.stderr)
+                self.assertEqual([], self.network())
+                self.assertFalse(self.lock.exists())
+
+    def test_an_empty_login_check_file_stops_though_a_need_login_is_inherited(self):
+        self.portal_stubs()
+        self.build_passes()
+        (self.repo / "www" / "scripts" / LOGIN_CHECK.name).write_text("")
+        # why: BASH_ENV gives the script's bash the function an `export -f` would, under any bash version
+        inherited = self.tmp / "inherited.sh"
+        inherited.write_text("need_login() { :; }\nexport -f need_login\n")
+        program = self.bin / "need_login"
+        program.write_text("#!/bin/sh\nexit 0\n")
+        program.chmod(0o755)
+        with unittest.mock.patch.dict(os.environ, {"BASH_ENV": str(inherited)}):
+            for args in ((), ("--portal",), ("--portal-pages",)):
+                with self.subTest(args):
+                    done = self.deploy(*args)
+                    self.assertEqual(done.returncode, 1, done.stderr)
+                    self.assertIn(f"/www/scripts/{LOGIN_CHECK.name} does not define need_login", done.stderr)
+                    self.assertEqual([], self.network())
+                    self.assertFalse(self.lock.exists())
 
     def test_portal_copies_behind_the_passkey_login(self):
         self.portal_stubs(
@@ -645,25 +662,16 @@ exit 1
         self.addCleanup(os.environ.pop, "HART_RSYNC", None)
 
     def test_the_site_deploy_copies_nothing_without_the_admin_login(self):
+        # why: NeedLoginTest has every answer that is no login; this run shows the site copy stops on one
         self.build_passes()
-        passkey = self.PASSKEY.replace("/status/", "/admin/")
-        cases = {
-            "open": ("200", "401"),
-            "no answer": ("''", "401"),
-            "curl failed": ("'000 '; exit 7", "401"),
-            "a start that does not hand over": (passkey, "200"),
-            "another provider": (passkey, "'302 https://evil.test/authorize?client_id=a'"),
-        }
         before = self.manifest.read_text()
-        for name, (status, start) in cases.items():
-            with self.subTest(name):
-                self.curl_answers(status, start)
-                done = self.deploy()
-                self.assertEqual(done.returncode, 1, done.stderr)
-                self.assertIn(f"Refusing to deploy: {self.ADMIN} answered ", done.stderr)
-                self.assertEqual([], self.rsyncs())
-                self.assertEqual(before, self.manifest.read_text())
-                self.assertFalse(self.lock.exists())
+        self.curl_answers("200")
+        done = self.deploy()
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertIn(f"Refusing to deploy: {self.ADMIN} answered 200", done.stderr)
+        self.assertEqual([], self.rsyncs())
+        self.assertEqual(before, self.manifest.read_text())
+        self.assertFalse(self.lock.exists())
 
     def test_the_site_deploy_copies_behind_the_admin_login(self):
         self.build_passes()
@@ -683,6 +691,90 @@ exit 1
             done = self.deploy()
         self.assertEqual(done.returncode, 1, done.stderr)
         self.assertIn("Refusing to deploy: https://site.invalid/admin/ answered 200", done.stderr)
+
+
+SITE = "https://www.hartrailroad.com"
+STATUS, ADMIN_PAGE = f"{SITE}/status/", f"{SITE}/admin/"
+TO_START = f"302 {SITE}/oauth2/start?rd={STATUS}"
+TO_START_ADMIN = f"302 {SITE}/oauth2/start?rd={ADMIN_PAGE}"
+HAND_OVER = "302 https://auth.hartrailroad.com/authorize?client_id=abc&redirect_uri=x"
+
+
+class NeedLoginTest(unittest.TestCase):
+    """need_login (deploy_need_login.sh) against a table of answers: one bash process, curl a shell function."""
+
+    # why: (case, address, its answer, curl's exit for it, the passkey start's answer, the code the refusal names,
+    # why: None where the login is asked for). The portal and /admin/ hold LAN addresses.
+    TABLE = (
+        ("status 401", STATUS, "401 ", 0, "", None),
+        ("admin 401", ADMIN_PAGE, "401 ", 0, "", None),
+        ("status behind the passkey", STATUS, TO_START, 0, HAND_OVER, None),
+        ("admin behind the passkey", ADMIN_PAGE, TO_START_ADMIN, 0, HAND_OVER, None),
+        ("a start that answers 401", STATUS, TO_START, 0, "401 ", None),
+        ("open", STATUS, "200 ", 0, "401 ", "200"),
+        ("admin open", ADMIN_PAGE, "200 ", 0, "401 ", "200"),
+        ("forbidden", STATUS, "403 ", 0, "401 ", "403"),
+        ("the retired device login", STATUS, f"302 {SITE}/device-login/?next=/status/", 0, "401 ", "302"),
+        ("a start on another site", STATUS, "302 https://evil.test/oauth2/start?rd=x", 0, HAND_OVER, "302"),
+        ("a start that does not hand over", STATUS, TO_START, 0, "200 ", "200"),
+        ("admin start does not hand over", ADMIN_PAGE, TO_START_ADMIN, 0, "200 ", "200"),
+        ("another provider", STATUS, TO_START, 0, "302 https://evil.test/authorize?client_id=a", "302"),
+        ("admin another provider", ADMIN_PAGE, TO_START_ADMIN, 0, "302 https://evil.test/authorize?client_id=a", "302"),
+        ("no client", STATUS, TO_START, 0, "302 https://auth.hartrailroad.com/authorize?x=1", "302"),
+        ("another path", STATUS, TO_START, 0, "302 https://auth.hartrailroad.com/other?client_id=a", "302"),
+        ("plain http", STATUS, TO_START, 0, "302 http://auth.hartrailroad.com/authorize?client_id=a", "302"),
+        ("no answer", ADMIN_PAGE, "", 0, "401 ", ""),
+        ("curl failed", ADMIN_PAGE, "000 ", 7, "401 ", "000"),
+    )
+
+    # why: each case runs in a subshell under the deploy's own set -euo pipefail, since need_login exits
+    DRIVER = r"""
+source "$1"
+curl() {
+  local url; for url; do :; done
+  echo "$*" >>"$CALLS"
+  if [[ "$url" == */oauth2/start* ]]; then printf '%s' "$ROW_START"; return 0; fi
+  printf '%s' "$ROW_ANSWER"; return "$ROW_RC"
+}
+# why: the ROW_ names, since a function sees its caller's locals and need_login has answer and start
+n=0
+while IFS=$'\x1f' read -r ROW_URL ROW_WHAT ROW_ANSWER ROW_RC ROW_START; do
+  CALLS="$2/$n.calls"
+  (set -euo pipefail; need_login "$ROW_URL" "$ROW_WHAT"; echo "went on") >"$2/$n.out" 2>"$2/$n.err"
+  echo "$?" >"$2/$n.exit"
+  n=$((n + 1))
+done
+"""
+
+    def test_the_table_of_answers(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        what = {STATUS: "copy the portal", ADMIN_PAGE: "deploy"}
+        rows = "".join(
+            "\x1f".join((url, what[url], answer, str(rc), start)) + "\n" for _, url, answer, rc, start, _ in self.TABLE
+        )
+        done = subprocess.run(
+            ["bash", "-c", self.DRIVER, "need_login", str(LOGIN_CHECK), str(tmp)],
+            input=rows,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual((0, ""), (done.returncode, done.stderr))
+        flags = "-s -o /dev/null -m 15 -w %{http_code} %{redirect_url} "
+        for n, (name, url, answer, _, _, code) in enumerate(self.TABLE):
+            with self.subTest(name):
+                got = [(tmp / f"{n}.{kind}").read_text() for kind in ("exit", "out", "err")]
+                if code is None:
+                    self.assertEqual(["0\n", "went on\n", ""], got)
+                else:
+                    refusal = (
+                        f"Refusing to {what[url]}: {url} answered {code}, not 401 or a redirect to the passkey login "
+                        "(its login is missing).\n"
+                    )
+                    self.assertEqual(["1\n", "", refusal], got)
+                # why: only a redirect to the site's own passkey start is followed, once
+                followed = [answer.removeprefix("302 ")] if answer.startswith(f"302 {SITE}/oauth2/start?") else []
+                self.assertEqual([flags + u for u in (url, *followed)], (tmp / f"{n}.calls").read_text().splitlines())
 
 
 if __name__ == "__main__":

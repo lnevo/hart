@@ -126,6 +126,13 @@ def profile_scripts() -> dict[str, str]:
     }
 
 
+def window_size_scripts() -> dict[str, str]:
+    # why: without the Start Up patch and with one jython script listed, an apply starts Python once and few processes
+    scripts = profile_scripts()
+    del scripts["cats/scripts/patch_jmri_startup.py"]
+    return {**scripts, "cats/scripts/pi/jython_scripts.txt": f"{JYTHON[0].role} {JYTHON[0].path}\n"}
+
+
 def start_up(*names: str) -> str:
     """A profile.xml whose Start Up list runs the scripts `names`, in order."""
     return START_UP.format(entries="\n".join(PERFORM.format(name=n) for n in names))

@@ -3,13 +3,12 @@ from __future__ import annotations
 import json
 import os
 import subprocess
-import sys
 import tempfile
 import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from guards_case import ROOT, git_repo, run
+from guards_case import ROOT, call, git_repo, run, start
 
 SUBAGENT_GUARD = ROOT / ".claude/hooks/subagent_guard.py"
 MAIN_GUARD = ROOT / ".claude/hooks/main_guard.py"
@@ -59,17 +58,17 @@ class SubagentsCannotClearTheirParent(unittest.TestCase):
 
 
 class AToolCallAfterClearSelfSpendsTheMarker(unittest.TestCase):
-    def hook(self, clear: Path, tool: str = "Read") -> subprocess.CompletedProcess[str]:
+    def hook(self, clear: Path, tool: str = "Read", by=call) -> subprocess.CompletedProcess[str]:
         env = dict(os.environ, CLAUDE_PROJECT_DIR=str(ROOT), CLAUDE_PID="4242", HART_CLEAR_DIR=str(clear))
-        payload = json.dumps({"hook_event_name": "PreToolUse", "tool_name": tool, "session_id": "s1"})
-        return subprocess.run([sys.executable, str(GAUGE)], input=payload, capture_output=True, text=True, env=env)
+        payload = {"hook_event_name": "PreToolUse", "tool_name": tool, "session_id": "s1"}
+        return by(GAUGE, payload, **env)
 
     def test_the_hook_spends_a_ready_marker_once_and_says_why(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             marker = Path(tmp) / "4242.json"
             at = datetime.now().astimezone().isoformat(timespec="seconds")
             marker.write_text(json.dumps({"pid": 4242, "session": "s1", "tasks": "closed", "at": at}), encoding="utf-8")
-            done = self.hook(Path(tmp))
+            done = self.hook(Path(tmp), by=start)  # why: one run as Claude Code starts it
             self.assertEqual(done.returncode, 0, done.stderr)
             text = json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"]
             self.assertIn("ready marker spent (Read ran after it)", text)

@@ -370,7 +370,7 @@ class Life(JobCase):
         jr.start("b")
         with mock.patch.object(jr.subprocess, "run", return_value=mock.Mock(stdout="[]")) as run:
             self.assertEqual(self.warnings(jr.sync), [])
-        self.assertIn("sort:updated-desc", run.call_args.args[0])
+        self.assertIn("sort:updated-desc", run.call_args_list[0].args[0])
 
     def test_wt_refuses_a_project_or_lane_that_is_no_plain_id(self) -> None:
         main = self.repo()
@@ -417,6 +417,58 @@ class Life(JobCase):
         self.assertEqual([p.name for p in (main / ".claude/worktrees").iterdir()], ["kept"])
         states = {j["id"]: j["state"] for j in jr.read_all()[0]}
         self.assertEqual(states, {"topic": "ended", "idle": "ended", "kept": "running", "shipped": "running"})
+
+    def test_the_sync_ends_past_due_jobs_whose_worktree_is_gone_or_idle(self) -> None:
+        main, cloud = self.repo(), {"agent": "cloud"}
+        for name in ("review", "busy", "early", "asked", "shipped"):
+            git(self.tree(main, name, f"agent/claude/{name}"), "checkout", "-q", "--detach")
+        for name in ("review", "busy", "early", "asked", "shipped", "gone", "new", "lane"):
+            jr.start(f"agent/claude/{name}", ("plan", "L1") if name == "lane" else ("", ""))
+        jr.start("", LANE, who=cloud)
+        long_ago = (jr.now() - timedelta(hours=5)).isoformat()
+        for name in ("review", "busy", "asked", "shipped", "gone", "rerail--w3a", "plan--l1"):
+            self.put(name, {"due": long_ago})
+        self.put("early", {"due": (jr.now() - timedelta(hours=1)).isoformat()})
+        self.put("asked", {"blocked_on": {"why": "colour", "kind": "owner"}})
+        self.put("shipped", {"pr": 4, "state": "review"})
+        for job in jr.read_all()[0]:
+            jr.write(job | {"updated": long_ago})
+        old = jr.now().timestamp() - 4 * 3600
+
+        def newest(path: Path, _gitdir: Path, _deadline: float) -> float:
+            return old if path.name != "busy" else jr.now().timestamp()
+
+        with mock.patch.object(ship_locks, "newest", side_effect=newest):
+            jr.end_stale(main)
+        ended = {j["id"] for j in jr.read_all()[0] if j["state"] == "ended"}
+        self.assertEqual(ended, {"review", "gone"})
+
+    def test_a_job_just_unblocked_or_live_in_another_folder_is_not_ended(self) -> None:
+        main, at = self.repo(), jr.now()
+        jr.start("agent/claude/topic")
+        job = self.one() | {"due": (at - timedelta(hours=5)).isoformat()}
+        with mock.patch.object(jr, "idle", side_effect=lambda place, _at: place.name == "topic"):
+            places = {"agent/claude/topic": main / "live", "topic": main / "topic"}
+            stale = job | {"updated": (at - timedelta(hours=5)).isoformat()}
+            self.assertFalse(jr.over(job, {}, at))
+            self.assertTrue(jr.over(stale, {}, at))
+            self.assertFalse(jr.over(stale, places, at))
+            self.assertTrue(jr.over(stale, {"topic": main / "topic"}, at))
+
+    def test_the_sync_ends_nothing_when_the_worktrees_or_their_times_are_unknown(self) -> None:
+        main = self.repo()
+        self.tree(main, "topic", "agent/claude/topic")
+        jr.start("agent/claude/topic")
+        long_ago = (jr.now() - timedelta(hours=5)).isoformat()
+        jr.write(self.one() | {"due": long_ago, "updated": long_ago})
+        with mock.patch.object(ship_locks, "newest", side_effect=TimeoutError("out of time")):
+            jr.end_stale(main)
+        with mock.patch.object(jr, "git", return_value=""):
+            jr.end_stale(main)
+        self.assertEqual(
+            self.warnings(lambda: jr.end_stale(self.root / "none"))[0][:36], "warning: the job record was not writ"
+        )
+        self.assertEqual(self.one()["state"], "running")
 
     def test_a_new_run_of_an_ended_job_keeps_the_old_times(self) -> None:
         jr.start("agent/claude/topic", LANE)

@@ -185,7 +185,7 @@ function contextReading(p, built){
   return {pct,at,cls:pct>70?'bad':pct>=50?'warn':'good',old:age>GAUGE_FADE,
     ago:mins<60?`${mins}m`:`${Math.floor(mins/60)}h${mins%60?String(mins%60).padStart(2,'0'):''}`};
 }
-/** The gauge for a project's lead (or, with `what`, a session: Sessions table) as HTML, or '' when there is no estimate or it is older than 3 hours. */
+/** The gauge for a project's lead (or, with `what`, a session: the Who is doing what table) as HTML, or '' when there is no estimate or it is older than 3 hours. */
 function contextGauge(p, built, what="Lead's own context estimate"){
   const r=contextReading(p,built); if(!r) return '';
   const {pct,at,cls,ago}=r;

@@ -31,6 +31,7 @@ class PomWriteScript(GuardCase):
         consists_broken=True,
         roster_old_ok=True,
         ledger_dir=None,
+        consist_timeout=2.0,
     ):
         roster_dir = make_roster(os.path.join(self.dir, "u"))
         prop = os.path.join(self.dir, "proposal.json")
@@ -57,7 +58,7 @@ class PomWriteScript(GuardCase):
             "LEDGER_DIR": ledger_dir or os.path.join(self.dir, "ledger"),
             "RUN_INLINE": True,
             "OP_TIMEOUT": 0.05,
-            "CONSIST_TIMEOUT": 2.0,
+            "CONSIST_TIMEOUT": consist_timeout,
             "ACTIVE_FILE": os.path.join(self.dir, "speedrun.active"),
             "execfile": lambda path, e: exec(Path(path).read_text(), e),
         }
@@ -160,7 +161,7 @@ class PomWriteScript(GuardCase):
         self.assertEqual(self.ledger()["cvs"]["67"]["state"], "unknown")
 
     def test_consist_query_without_end_refuses(self):
-        lines, calls, _ = self.run_writer(apply=True, consist_log=CLEAR.replace("END", "ENDX"))
+        lines, calls, _ = self.run_writer(apply=True, consist_log=CLEAR.replace("END", "ENDX"), consist_timeout=0.1)
         self.assertEqual(calls, [])
         self.assertTrue(any("consist query did not finish" in l and "thread may still be running" in l for l in lines))
 

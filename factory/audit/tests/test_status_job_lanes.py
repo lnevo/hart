@@ -50,7 +50,7 @@ Lead: Chief Engineer, since 2026-12-26 06:00
 KEYS = [
     set(names.split())
     for names in (
-        "block_counts block_days blocks built decisions deploys events github last_deploy main merged merged_today"
+        "block_counts block_days blocks built decisions deploys doing events github last_deploy main merged merged_today"
         " merged_today_lanes open_prs project_samples projects samples schema sessions unowned up_next",
         "coordinator due_at ended eta eta_at finished goal id lanes lead_context lead_context_at merged_span"
         " merged_today page page_done"

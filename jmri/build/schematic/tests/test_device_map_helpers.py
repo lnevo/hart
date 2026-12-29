@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import os
 import subprocess
 import sys
 import tempfile
@@ -30,7 +31,7 @@ import device_map_level_keys as level_keys  # noqa: E402
 import device_map_master as master  # noqa: E402
 import device_map_schematic as schematic  # noqa: E402
 from hartlib.layout import railroad  # noqa: E402
-from hartlib.layout import devices, wiring  # noqa: E402
+from hartlib.layout import devices, parked, tables_build, wiring  # noqa: E402
 
 WIRING_HEAD = ",".join(wiring.COLUMNS) + "\n"
 STATIONS_HEAD = "level,station,switches,tracks,desk_code,notes\n"
@@ -174,7 +175,7 @@ class Places(unittest.TestCase):
         self.assertEqual(bdm.line_cp("Track 9-11", 1, {"ends": [("sw", "9"), ("sw", "11")]}, self.PLACES), "")
 
 
-class StagingHelpers(unittest.TestCase):
+class StagingHelpers(TempFiles):
     def test_part_row(self):
         part = {"track": {"cm": 30, "ends": [("sw", "5"), ("sw", "3")]}, "part_of": "OS Switch 3", "why": "a link"}
         row = bdm.part_row("1", "Track 3-5", part, "Track 3B")
@@ -274,6 +275,19 @@ class StagingHelpers(unittest.TestCase):
         )
         self.assertFalse({"IB:AUTO:0060", "ILB60", "IB:AUTO:0062", "ILB62"} & got)
         self.assertLessEqual({"IB:AUTO:0061", "ILB61", "IB:AUTO:0010", "ILB10"}, got)
+
+    def test_taken_bean_names_read_a_rewritten_file_again(self):
+        """The scan of the two files is cached on their text: a rewrite of the same size and mtime is seen."""
+        p = self.file("template.xml", "<b>IB:AUTO:0901</b>")
+        when = p.stat()
+        with (
+            unittest.mock.patch.object(tables_build, "TEMPLATE", p),
+            unittest.mock.patch.object(parked, "PARKED_XML", p),
+        ):
+            self.assertEqual(master.taken_bean_names([]), {"IB:AUTO:0901"})
+            p.write_text("<b>IB:AUTO:0902</b>", encoding="utf-8")
+            os.utime(p, ns=(when.st_atime_ns, when.st_mtime_ns))
+            self.assertEqual(master.taken_bean_names([]), {"IB:AUTO:0902"})
 
 
 class StagingRowSteps(unittest.TestCase):
