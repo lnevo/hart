@@ -20,6 +20,7 @@ The table on the Projects page (`factory/status/doing.py`, `doing` in `work.json
 
 - **Engineers:** the "Open jobs" and "Latest result" lines of their notes, checked against the newest `JOB n BRIEF`, `ACK` and `RESULT` comments on #2780. A comment newer than the notes wins. Where the two differ the row says "not sure". A brief with no ACK is "ordered", and an ACK past its ETA with no result is "late".
 - **Mac sessions:** busy, idle or waiting from Claude Code's own session files. Their helpers come from the job records, so a helper launched without a `Lane:` line shows only once `make ready` opens its PR.
+- A helper with an open PR is never "late". Its row says what GitHub shows: "checks running", "checks failed", "checks not started", "in review" (checks passed, no `Reviewed:` line in the description) or "waiting to land" (checks passed and a `Reviewed:` line).
 - A title that holds a path, an address or the private name is left out.
 
 ## Merges

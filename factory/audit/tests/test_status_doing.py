@@ -238,6 +238,29 @@ class MacSessions(unittest.TestCase):
         self.assertEqual((lead.result.text, lead.result.prs), ("landed", [6]))
         self.assertEqual([(r.name, r.state) for r in rest], [("untitled", "waiting"), ("untitled", "not sure")])
 
+    def test_a_helper_with_an_open_pr_shows_where_the_pr_stands_and_is_never_late(self) -> None:
+        def check(status: str, conclusion: str) -> list[dict[str, Any]]:
+            return [{"name": "check", "status": status, "conclusion": conclusion}]
+
+        passed, reviewed = check("COMPLETED", "SUCCESS"), "Text.\n\nReviewed: high, 3 findings, all fixed"
+        cases: list[tuple[dict[str, Any], str]] = [
+            ({"statusCheckRollup": check("IN_PROGRESS", ""), "body": reviewed}, "checks running"),
+            ({"statusCheckRollup": check("COMPLETED", "FAILURE"), "body": reviewed}, "checks failed"),
+            ({"statusCheckRollup": [], "body": reviewed}, "checks not started"),
+            ({"statusCheckRollup": passed, "body": "Not Reviewed: yet"}, "in review"),
+            ({"statusCheckRollup": passed, "body": reviewed}, "waiting to land"),
+        ]
+        job = self.job("shipped", pr=7, state="review")
+        for facts, want in cases:
+            got = doing.helper(job, {7: {"number": 7, "title": "T"} | facts}, NOW, lambda _t: False)
+            self.assertEqual((got.stage, got.late), (want, False))
+        unread = doing.helper(job, {}, NOW, lambda _t: False)
+        self.assertEqual((unread.stage, unread.late), ("PR not read", False))
+        asked = doing.helper(job | {"blocked_on": {"kind": "owner"}}, {}, NOW, lambda _t: False)
+        self.assertEqual((asked.stage, asked.blocked, asked.late), ("", "owner", False))
+        working = doing.helper(self.job("here"), {}, NOW, lambda _t: False)
+        self.assertEqual((working.stage, working.late), ("", True))
+
     def test_the_registry_gives_only_live_sessions_and_skips_bad_files(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             good = {"pid": os.getpid(), "sessionId": "s", "status": "idle", "statusUpdatedAt": 1798520000000}
@@ -276,7 +299,7 @@ class Page(unittest.TestCase):
 
     def test_every_text_is_escaped_and_a_second_job_gets_its_own_line(self) -> None:
         bad = "<img src=x onerror=1>"
-        task = doing.Task(bad, bad, z("05:00"), True, bad, [7])
+        task = doing.Task(bad, bad, z("05:00"), True, bad, bad, [7])
         filled = doing.Row(bad, "engineer", bad, z("05:00"), bad, [task, task], context=9, at=z("05:00"))
         filled.result, filled.projects = doing.Result(bad, bad, [8], URL, z("05:00"), bad), [bad, "plan"]
         hidden, table = self.draw(doing.as_json([filled, doing.Row("Lead", "mac", projects=[bad, "plan"])]))
