@@ -15,6 +15,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
+from small_tree import NOOP_PY  # noqa: E402
 
 ROOT = root.REPO_ROOT
 FAKE_BROKER = "192.0.2.10"
@@ -26,10 +27,10 @@ def python_stub(tmp: Path, digicon_dry: bool = False) -> None:
     passes, or fails as a stale file does while `tmp`/tables_stale exists (as a missing plugin does, exit 3, while
     `tmp`/tables_no_plugin exists, and a source error, exit 2, while `tmp`/tables_source_error exists); the Digicon check fails while
     `tmp`/digicon_enabled exists. The gate's CI pass check (ci_pass.py) is logged in ci_pass.log and says CI covers
-    the commit while `tmp`/ci_pass_skip exists, and otherwise runs for real against the gh stand-in (fake_bin), which fails. Its --main-red call (G0c) always runs for real
-    against the gh stand-in, and is not logged. With `digicon_dry` (keep_repo_tables) a
-    writing call of the Digicon SML script runs as a dry run and is logged in gates.log. Every other python3 call
-    goes to the real one unchanged."""
+    the commit while `tmp`/ci_pass_skip exists. Both CI questions (G0c's is not logged) otherwise run for real against
+    the gh stand-in (fake_bin), which fails, or get that same answer here while `tmp`/ci_quick exists. With `digicon_dry` (keep_repo_tables) a
+    writing call of the Digicon SML script runs as a dry run and is logged in gates.log. A script that is only the small
+    tree's NOOP_PY ends here with its exit 0, and every other python3 call goes to the real one unchanged."""
     real = shutil.which("python3")
     dry = (
         f"""  if [[ "$a" == */disable_digicon_sml_in_tables.py && " $* " != *" --dry-run "* && " $* " != *" --check "* ]]; then
@@ -55,6 +56,11 @@ for a in "$@"; do
       exit 0
     fi
   fi
+  if [[ "$a" == */tools/hosts/deploy/ci_*.py && -f "{tmp}/ci_quick" ]]; then
+    [[ "$a" == */ci_wait.py || " $* " == *" --main-red "* ]] || {{ echo "ran G4: no CI pass (stand-in)"; exit 1; }}
+    echo "main red check: could not ask GitHub (stand-in); not blocking"
+    exit 0
+  fi
   if [[ "$a" == */jmri/build/schematic/build_tables.py ]]; then
     echo "python3 $*" >>"{tmp}/tables_check.log"
     if [[ -f "{tmp}/tables_stale" ]]; then
@@ -72,6 +78,7 @@ for a in "$@"; do
     exit 0
   fi
 done
+[[ ! -f "$1" || "$(<"$1")" != "{NOOP_PY.strip()}" ]] || exit 0
 exec "{real}" "$@"
 """,
         encoding="utf-8",
@@ -89,6 +96,9 @@ def fake_bin(tmp: Path) -> Path:
         tool = bin_dir / name
         tool.write_text(f'#!/bin/sh\necho "{name} $*" >>"{tmp}/network.log"\nexit 99\n', encoding="utf-8")
         tool.chmod(0o755)
+    if shutil.which("sha256sum"):  # why: shasum is a Perl script, 25 ms a start for the same digest
+        (bin_dir / "shasum").write_text('#!/bin/sh\n[ "$1 $2" = "-a 256" ] && shift 2 && exec sha256sum "$@"\nexit 2\n')
+        (bin_dir / "shasum").chmod(0o755)
     gh = bin_dir / "gh"
     gh.write_text(
         f'#!/bin/sh\necho "gh $*" >>"{tmp}/gh.log"\necho "stand-in: no GitHub in the tests" >&2\nexit 4\n',
@@ -134,10 +144,11 @@ def stage_env(tmp: Path) -> dict[str, str]:
         # the gate's origin/main check (check_on_main) against HEAD itself: passes on any branch, and no fetch
         HART_MAIN_REF="HEAD",
         PY="python3",  # why: the deploy steps run $PY; python3 is the fake bin's stand-in (python_stub)
-        # the stage's python3 calls import modules of the tree they run from: their bytecode goes under tmp, not
-        # into __pycache__ folders of the live checkout
-        PYTHONPYCACHEPREFIX=str(tmp / "pycache"),
+        # why: no bytecode in the live checkout; a cache prefix of its own made each python3 compile the stdlib again
+        PYTHONDONTWRITEBYTECODE="1",
     )
+    # why: the steps start dirname 30 times a run; this exported bash function answers for a plain path
+    env["BASH_FUNC_dirname%%"] = '() { [[ $# = 1 && $1 == /*/*[!/] ]] && echo "${1%/*}" || command dirname "$@"; }'
     return env
 
 

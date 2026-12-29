@@ -317,6 +317,9 @@ class SshReuseTest(DeployHarness):
 
     def test_an_opened_master_is_closed_and_its_folder_removed(self) -> None:
         (self.tmp / "mksock").touch()
+        spaced = self.tmp / "a b"
+        spaced.mkdir()
+        self.env["TMPDIR"] = str(spaced)
         done = self.deploy("--pi", "--win")
         self.assertIn("Pi deploy done.", done.stdout)
         exits = [c for c in self.calls() if "-O exit" in c]
@@ -327,6 +330,8 @@ class SshReuseTest(DeployHarness):
             exits[1].endswith(f"-p 1 -O exit nobody@{WIN}") and f"ControlPath={sockets['win']}" in exits[1], exits
         )
         self.assertFalse(sockets["pi"].parent.exists())
+        self.assertEqual({"pi", "win"}, set(sockets), self.calls())
+        self.assertTrue(str(sockets["pi"]).startswith("/tmp/hart-ssh."), self.calls())
 
     def test_a_stopped_run_removes_the_folder_too(self) -> None:
         done = self.adopt(shared_run(windows_down_pi_and_win, DeployHarness))
@@ -395,16 +400,6 @@ class SshReuseTest(DeployHarness):
         self.assertIn("WARNING: could not remove C:\\Temp\\hart-deploy-fake on Windows", done.stderr)
         self.assertIn("Windows deploy done.", done.stdout)
         self.assertNotIn("The Pi has this deploy", done.stderr)
-
-    def test_a_tmpdir_with_whitespace_puts_the_socket_folder_in_tmp(self) -> None:
-        spaced = self.tmp / "a b"
-        spaced.mkdir()
-        self.env["TMPDIR"] = str(spaced)
-        done = self.deploy("--pi", "--win")
-        self.assertIn("Pi deploy done.", done.stdout)
-        sockets = self.sockets()
-        self.assertEqual({"pi", "win"}, set(sockets), self.calls())
-        self.assertTrue(str(sockets["pi"]).startswith("/tmp/hart-ssh."), self.calls())
 
     def test_windows_alone_failing_does_not_mention_the_pi(self) -> None:
         done = self.adopt(shared_run(pi_down_windows_alone, DeployHarness))

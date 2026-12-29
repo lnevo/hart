@@ -189,6 +189,18 @@ class GateHarness(DeployHarness):
         ]
         return sent + self.ship_log()
 
+    def pi_pushes(self) -> list[str]:
+        return [c for c in self.calls() if c.startswith("rsync ")]
+
+    def pi_applies(self) -> list[str]:
+        return [c for c in self.calls() if "apply_hart_package_local.sh" in c]
+
+    def win_applies(self) -> list[str]:
+        return [c for c in self.calls() if "apply_hart_package_local.ps1" in c]
+
+    def scps(self) -> list[str]:
+        return [c for c in self.calls() if c.startswith("scp ")]
+
     def host_calls_after_mac(self) -> list[str]:
         """One word per rsync or scp that sends files to a host (not rsync -n): whether the Mac install had run."""
         log = self.tmp / "order.log"
