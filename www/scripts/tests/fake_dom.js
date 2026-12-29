@@ -7,9 +7,11 @@ class El {
     this.tag = tag; this.attrs = attrs; this.id = attrs.id || ""; this._children = []; this._parsed = true; this.parent = null; this.hidden = false; this.disabled = false;
     this.cls = new Set((attrs.class || "").split(/\s+/).filter(Boolean)); this._inner = ""; this.textContent = ""; this.dataset = {}; this.onclick = null;
     for (const [k, v] of Object.entries(attrs)) if (k.startsWith("data-")) this.dataset[k.slice(5).replace(/-(\w)/g, (_, c) => c.toUpperCase())] = v;
-    this.classList = { add: (...c) => c.forEach((x) => this.cls.add(x)), remove: (...c) => c.forEach((x) => this.cls.delete(x)), contains: (c) => this.cls.has(c) };
-    this.style = {}; this.offsetWidth = 0; this.clientWidth = 0;
+    this._classList = null; this._style = null; this.offsetWidth = 0; this.clientWidth = 0;
   }
+  // classList and style are made when first read: most elements never have either read
+  get classList() { return this._classList || (this._classList = { add: (...c) => c.forEach((x) => this.cls.add(x)), remove: (...c) => c.forEach((x) => this.cls.delete(x)), contains: (c) => this.cls.has(c) }); }
+  get style() { return this._style || (this._style = {}); }
   set innerHTML(h) { this._inner = String(h); this._children = []; this._parsed = false; }
   get children() { if (!this._parsed) { this._parsed = true; parse(this, this._inner); } return this._children; } // parsed when first read
   get innerHTML() { return this._inner; }
@@ -31,22 +33,37 @@ function parse(root, html) {
   while ((m = re.exec(html))) {
     const [, close, tag, attrText, selfClose] = m, t = tag.toLowerCase();
     if (close) { for (let e = cur; e && e !== root; e = e.parent) if (e.tag === t) { e._inner = html.slice(e._start, m.index); cur = e.parent; break; } continue; }
-    const attrs = {};
-    attrText.replace(/([a-zA-Z-]+)(?:="([^"]*)"|='([^']*)')?/g, (_, k, v, v1) => { attrs[k] = v ?? v1 ?? ""; });
+    const attrs = attrsOf(attrText);
     const el = new El(t, attrs); if ("disabled" in attrs) el.disabled = true;
     cur.appendChild(el); el._start = m.index + m[0].length;
     if (!selfClose && !VOID.has(t)) cur = el;
   }
 }
+const ATTRS = new Map(); // a tag's attribute text to its attributes; no element changes them
+function attrsOf(text) {
+  let attrs = ATTRS.get(text);
+  if (!attrs) { attrs = {}; text.replace(/([a-zA-Z-]+)(?:="([^"]*)"|='([^']*)')?/g, (_, k, v, v1) => { attrs[k] = v ?? v1 ?? ""; }); ATTRS.set(text, attrs); }
+  return attrs;
+}
 /* one compound selector at a time: tag, #id, .class, [attr] */
 const SEL = /^([a-z0-9]*)(#[\w-]+)?((?:\.[\w-]+)*)(\[[\w-]+\])?$/;
+const SELECTORS = new Map(); // a selector's parts, read once
+function parts(sel) {
+  let p = SELECTORS.get(sel);
+  if (!p) {
+    const m = sel.match(SEL);
+    if (!m) throw new Error("fake DOM does not support the selector " + sel);
+    p = { tag: m[1], id: m[2] && m[2].slice(1), cls: m[3] ? m[3].slice(1).split(".") : [], attr: m[4] && m[4].slice(1, -1) };
+    SELECTORS.set(sel, p);
+  }
+  return p;
+}
 function matches(e, sel) {
-  const m = sel.match(SEL);
-  if (!m) throw new Error("fake DOM does not support the selector " + sel);
-  if (m[1] && e.tag !== m[1]) return false;
-  if (m[2] && e.id !== m[2].slice(1)) return false;
-  if (m[3] && !m[3].slice(1).split(".").every((c) => e.cls.has(c))) return false;
-  if (m[4] && !(m[4].slice(1, -1) in e.attrs)) return false;
+  const p = parts(sel);
+  if (p.tag && e.tag !== p.tag) return false;
+  if (p.id && e.id !== p.id) return false;
+  if (!p.cls.every((c) => e.cls.has(c))) return false;
+  if (p.attr && !(p.attr in e.attrs)) return false;
   return true;
 }
 

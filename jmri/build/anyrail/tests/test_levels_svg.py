@@ -237,7 +237,12 @@ class Symbols(unittest.TestCase):
             yard, (-40, -32, -24, -16, -8, 0, 10, 18, 26, 34, 42, 50)
         ):  # no gap between two tracks holds a box
             p["curve"] = [(5 * x - 200, y) for x, _ in p["curve"]]
-        svg, _ = L.draw([left_turnout(1, 0.0), *yard], dict.fromkeys(range(1, 14), "main"), set(), "main")
+        # why: a label tries every spot out to FARTHEST_CM; the clear one here is near, so a shorter reach finds it
+        labels = sys.modules["level_labels"]
+        self.addCleanup(labels._spots.cache_clear)
+        labels._spots.cache_clear()
+        with mock.patch.object(labels, "FARTHEST_CM", 80):
+            svg, _ = L.draw([left_turnout(1, 0.0), *yard], dict.fromkeys(range(1, 14), "main"), set(), "main")
         self.assertEqual(svg.count('class="tk"'), 1)
 
 
