@@ -31,6 +31,9 @@ import ast
 import csv
 import functools
 import sys
+import unicodedata
+from collections import deque
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, NamedTuple
@@ -147,11 +150,21 @@ def _under(path: str, box: str) -> bool:
     return path == box or path.startswith(box.rstrip("/") + "/")
 
 
-def _imported_names(tree: ast.AST) -> list[tuple[int, str]]:
+def _statements(tree: ast.Module) -> Iterator[ast.AST]:
+    """The module's statements at any depth, in ast.walk's order, without their expressions."""
+    todo: deque[ast.AST] = deque([tree])
+    while todo:
+        node = todo.popleft()
+        yield node
+        for field in ("body", "cases", "handlers", "orelse", "finalbody"):
+            todo.extend(getattr(node, field, ()))
+
+
+def _imported_names(nodes: Iterable[ast.AST]) -> list[tuple[int, str]]:
     """(relative level, dotted name) of each import in a module: import a.b, from a import b (as a.b and a),
     from . import b, and importlib.import_module("a") with a constant name."""
     names: list[tuple[int, str]] = []
-    for node in ast.walk(tree):
+    for node in nodes:
         if isinstance(node, ast.Import):
             names += [(0, a.name) for a in node.names]
         elif isinstance(node, ast.ImportFrom):
@@ -170,57 +183,92 @@ def _imported_names(tree: ast.AST) -> list[tuple[int, str]]:
     return [(level, name) for level, name in names if name or level]
 
 
-def _module_file(folder: Path, dotted: str) -> Path | None:
-    stem = folder.joinpath(*dotted.split(".")) if dotted else folder
-    for found in (stem.with_name(stem.name + ".py"), stem / "__init__.py"):
-        if found.is_file():
-            return found
-    return None
-
-
 def import_closure(script: str, root: Path = ROOT, roots: tuple[str, ...] = IMPORT_ROOTS) -> set[str]:
     """The repo files `script` imports, directly or through the files it imports, by parsing each with ast. A name is
     looked up in the importing file's folder, then `roots`; one found in none (the standard library, a package
     from pip) is left out."""
-    seen: set[str] = set()
-    todo = [root / script]
-    while todo:
-        path = todo.pop()
+    return import_closures([script], root, roots)[script]
+
+
+def import_closures(
+    scripts: Iterable[str], root: Path = ROOT, roots: tuple[str, ...] = IMPORT_ROOTS
+) -> dict[str, set[str]]:
+    """Each script's import_closure, from one ImportGraph: a file that several of them reach is read once."""
+    graph = ImportGraph(root, roots)
+    return {script: graph.closure(script) for script in scripts}
+
+
+class ImportGraph:
+    """The imports between a repo's files as they are on disk now. Each path is resolved, read and looked up once, so
+    a graph is for one call and is not kept while files change."""
+
+    def __init__(self, root: Path, roots: tuple[str, ...]) -> None:
+        self.root = root
+        self.real_root = root.resolve()
+        self.folders = [root / r for r in roots]
+        self.rel = functools.cache(self._rel)
+        self.imports = functools.cache(self._imports)
+        self.module_file = functools.cache(self._module_file)
+        self.is_dir = functools.cache(Path.is_dir)
+
+    def closure(self, script: str) -> set[str]:
+        seen: set[str] = set()
+        todo = [self.root / script]
+        while todo:
+            path = todo.pop()
+            rel = self.rel(path)
+            if rel is None or rel in seen:
+                continue
+            seen.add(rel)
+            todo += self.imports(path)
+        seen.discard(script)
+        return seen
+
+    def _rel(self, path: Path) -> str | None:
         try:
-            rel = path.resolve().relative_to(root.resolve()).as_posix()
+            return path.resolve().relative_to(self.real_root).as_posix()
         except ValueError:
-            continue
-        if rel in seen:
-            continue
-        seen.add(rel)
+            return None
+
+    def _imports(self, path: Path) -> list[Path]:
         try:
-            mtime = path.stat().st_mtime_ns
+            stat = path.stat()
         except OSError:
-            continue
-        todo += _direct_imports(path, root, mtime, roots)
-    seen.discard(script)
-    return seen
+            return []
+        found = []
+        for level, name in _file_imports(path, stat.st_mtime_ns, stat.st_size):
+            if level:
+                folder = path.parent
+                for _ in range(level - 1):
+                    folder = folder.parent
+                folders = [folder]
+            else:
+                folders = [path.parent, *self.folders]
+            hit = next((f for f in (self.module_file(d, name) for d in folders) if f is not None), None)
+            if hit is not None:
+                found.append(hit)
+        return found
+
+    def _module_file(self, folder: Path, dotted: str) -> Path | None:
+        stem = folder.joinpath(*dotted.split(".")) if dotted else folder
+        if not self.is_dir(stem.parent):
+            return None
+        for found in (stem.with_name(stem.name + ".py"), stem / "__init__.py"):
+            if found.is_file():
+                return found
+        return None
 
 
 @functools.cache
-def _direct_imports(path: Path, root: Path, mtime_ns: int, roots: tuple[str, ...]) -> list[Path]:
+def _file_imports(path: Path, mtime_ns: int, size: int) -> list[tuple[int, str]]:
+    """_imported_names of the file at `path`; its time and size make a changed file a new entry."""
     try:
-        tree = ast.parse(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
+        tree = ast.parse(text)
     except (OSError, UnicodeDecodeError, SyntaxError, ValueError):
         return []
-    found = []
-    for level, name in _imported_names(tree):
-        if level:
-            folder = path.parent
-            for _ in range(level - 1):
-                folder = folder.parent
-            folders = [folder]
-        else:
-            folders = [path.parent, *(root / r for r in roots)]
-        hit = next((f for f in (_module_file(d, name) for d in folders) if f is not None), None)
-        if hit is not None:
-            found.append(hit)
-    return found
+    names = text if text.isascii() else unicodedata.normalize("NFKC", text)
+    return _imported_names(ast.walk(tree) if "import_module" in names else _statements(tree))
 
 
 def _names(p: str, box: str) -> bool:

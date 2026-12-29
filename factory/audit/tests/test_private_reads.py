@@ -246,6 +246,41 @@ class ImportClosure(unittest.TestCase):
                 changed_kind.import_closure("tools/plan.py", root),
             )
 
+    def test_a_file_written_after_a_call_is_seen_by_the_next(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "a.py").write_text("import b\nimport pkg.c\n")
+            self.assertEqual(set(), changed_kind.import_closure("a.py", root))
+            (root / "b.py").write_text("")
+            self.assertEqual({"b.py"}, changed_kind.import_closure("a.py", root))
+            (root / "pkg").mkdir()
+            (root / "pkg/c.py").write_text("")
+            (root / "d.py").write_text("")
+            (root / "b.py").write_text("import d\n")
+            self.assertEqual({"b.py", "d.py", "pkg/c.py"}, changed_kind.import_closure("a.py", root))
+            (root / "d.py").unlink()
+            self.assertEqual({"b.py", "pkg/c.py"}, changed_kind.import_closure("a.py", root))
+
+    def test_an_import_in_any_block_is_followed(self) -> None:
+        blocks = (
+            "def f():\n    import m\n",
+            "class A:\n    async def f(self):\n        import m\n",
+            "try:\n    pass\nexcept OSError:\n    import m\n",
+            "try:\n    pass\nexcept* OSError:\n    import m\n",
+            "try:\n    pass\nfinally:\n    import m\n",
+            "for x in ():\n    pass\nelse:\n    import m\n",
+            "match 1:\n    case 1:\n        with open('x'):\n            import m\n",
+            "import importlib\nf = lambda: importlib.import_module('m')\n",
+            "import importlib\nimportlib.import_\N{FULLWIDTH LATIN SMALL LETTER M}odule('m')\n",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "m.py").write_text("")
+            for n, text in enumerate(blocks):
+                with self.subTest(text):
+                    (root / f"t{n}.py").write_text(text)
+                    self.assertEqual({"m.py"}, changed_kind.import_closure(f"t{n}.py", root))
+
 
 class NulSeparatedStdin(unittest.TestCase):
     SCRIPT = ROOT / "factory" / "ci" / "changed_kind.py"
