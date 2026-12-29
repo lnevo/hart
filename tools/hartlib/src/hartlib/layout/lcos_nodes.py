@@ -25,7 +25,7 @@ class LcosNode:
         return self.node
 
 
-NODE_ID = re.compile(r"node:[a-z]+-(staging|main|upper)-[a-z]+")
+NODE_ID = re.compile(r"node:[a-z]+-(lower|main|upper)-[a-z]+")
 FILE = "lcos_nodes.csv"
 PATH = paths.LAYOUT_DATA / "schematic" / FILE
 
@@ -38,7 +38,7 @@ def read_lcos_nodes(path: Path) -> list[LcosNode]:
         where = _where(path, line)
         node_id = r["node_id"]
         if not NODE_ID.fullmatch(node_id):
-            raise FactsError(f"{where}: node_id {node_id!r} is not node:<area>-<staging|main|upper>-<letter>")
+            raise FactsError(f"{where}: node_id {node_id!r} is not node:<area>-<lower|main|upper>-<letter>")
         if node_id in ids:
             raise FactsError(f"{path.name} lines {ids[node_id]} and {line}: both are {node_id}")
         ids[node_id] = line
@@ -67,7 +67,7 @@ def address_of(table: Mapping[str, int], node_id: str, where: str) -> int:
         return table[node_id]
     except KeyError:
         raise FactsError(
-            f"{where}: node {node_id!r} is no node_id of {FILE} (node:<area>-<staging|main|upper>-<letter>)"
+            f"{where}: node {node_id!r} is no node_id of {FILE} (node:<area>-<lower|main|upper>-<letter>)"
         ) from None
 
 
