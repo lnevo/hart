@@ -20,6 +20,7 @@ ROOT = root.REPO_ROOT
 root.use("cats/scripts/tests", "jmri/build/schematic")
 
 import build_cats_panel as B  # noqa: E402
+import cats_panel_look as LOOK  # noqa: E402
 from cats_panel_dress import Label  # noqa: E402
 from cats_panel_look import Spot  # noqa: E402
 from cats_bindings_fixture import block, device, facts, node  # noqa: E402
@@ -276,6 +277,23 @@ class StationPlates(unittest.TestCase):
             self.assertEqual(sorted(n.get("NAME") for n in plates), want, desk)
             self.assertEqual({n.get("LOC_NAME") for n in plates}, {"LOWCENT"})
 
+    def test_the_names_stand_in_the_row_under_their_level(self):
+        """The lower level's and Main's names in one row each, but West Yard's inside the loop; no HELIX TO label."""
+        for desk in ("HART_CTC.xml", "HART_ABS.xml"):
+            cells = {n.get("NAME"): s for s in self.root(desk).iter("SECTION") for n in s.findall("SEC_NAME")}
+            row = {name: int(s.get("Y")) for name, s in cells.items()}
+            lower = {"BRICK", "PLANE", "BARN", "ENGINE HOUSE", "SOUTH YARD", "EAST END", "PRINCESS"}
+            main = {
+                "KOSMOS CEMENT",
+                "CALGON CARBON",
+                "MCKEES ROCKS",
+                "ARISTECH CHEMICAL",
+                "A. STUCKI CO. + FERRELL GAS",
+            }
+            self.assertEqual([len({row[n] for n in names}) for names in (lower, main)], [1, 1], desk)
+            self.assertLess(row["WEST YARD"], row["BRICK"])
+            self.assertEqual([n for n in cells if n.startswith("HELIX TO")], [])
+
     def test_a_name_with_no_free_cell_stops(self):
         with self.assertRaisesRegex(B.CatsPanelError, "no free cell on the desk for Brick's plate 'BRICK'"):
             B.station_plates(B.Grid(self.cats, (0, 0)), [Spot("Brick", 5, 9, 1)], {}, [])
@@ -324,6 +342,50 @@ class StationPlates(unittest.TestCase):
         self.assertEqual(y, 9)  # along the row before a row further out
         row = {(x, 9): None for x in range(self.fit[0])}
         self.assertEqual(B.station_plates(grid, [Spot("Brick", 5, 9, 1)], row, []), [("BRICK", (5, 10))])
+
+
+class HelixCoils(unittest.TestCase):
+    """cats_panel_look: a helix track run on, its name kept off the coil, and a band stood left."""
+
+    BAND = {"nodes": {"H": {"sub": "helix"}, "S": {}}, "strands": {"e1": {"src": ("S", "B"), "dst": ("H", "A")}}}
+
+    def setUp(self):
+        from cats_bindings_fixture import plugin_cats
+
+        self.cats = plugin_cats()
+        self.key = ("track", "b0:e1")
+
+    def panel(self, end=9):
+        P = self.cats.Panel()
+        for x in range(3, end + 1):
+            P.cells[(x, 4)] = {"HORIZONTAL": self.key}
+        P.shared = {((end, 4), "RIGHT"): ((2, 16), "LEFT"), ((2, 16), "LEFT"): ((end, 4), "RIGHT")}
+        return P
+
+    def test_a_helix_track_runs_on_and_its_name_moves_off_the_coil(self):
+        P = self.panel()
+        P.labels[(8, 4)] = ("HELIX OUTER", "UPLEFT", "FONT_LABEL")
+        self.assertEqual(LOOK.helix_coils(self.cats, P, 0, self.BAND, 1), [(11, 4)])
+        self.assertEqual(P.cells[(10, 4)], {"HORIZONTAL": self.key})
+        self.assertEqual(P.shared, {((10, 4), "RIGHT"): ((2, 16), "LEFT"), ((2, 16), "LEFT"): ((10, 4), "RIGHT")})
+        self.assertEqual(P.labels, {(7, 4): ("HELIX OUTER", "UPLEFT", "FONT_LABEL")})
+
+    def test_no_room_to_run_on_or_for_the_name_stops(self):
+        P = self.panel()
+        P.cells[(10, 4)] = {"VERTICAL": self.key}
+        with self.assertRaisesRegex(B.CatsPanelError, "cannot run on"):
+            LOOK.helix_coils(self.cats, P, 0, self.BAND, 1)
+        P = self.panel()
+        P.labels = {(9, 4): ("HELIX OUTER", "UPLEFT", "FONT_LABEL"), (6, 4): ("K-1 AND K-2", "UPLEFT", "FONT_LABEL")}
+        with self.assertRaisesRegex(B.CatsPanelError, "runs into the helix coil"):
+            LOOK.helix_coils(self.cats, P, 0, self.BAND)
+
+    def test_a_band_stands_left_as_far_as_the_margin(self):
+        P = self.panel()
+        LOOK.shift_band(P, set(P.cells), -2)
+        self.assertEqual((min(P.cells), max(P.cells)), ((1, 4), (7, 4)))
+        with self.assertRaisesRegex(B.CatsPanelError, "past the left margin"):
+            LOOK.shift_band(P, set(P.cells), -1)
 
 
 class DeskSchema(unittest.TestCase):

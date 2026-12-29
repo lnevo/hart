@@ -76,14 +76,6 @@ SIG_LOC = {
 }
 
 
-# Portal-only pixel nudges when Digicon cell slots still sit on top of the plant.
-# Values are absolute image coords (same space as CELL/PAD in render_cats_panel).
-HOTSPOT_OVERRIDE = {
-    # Down + right of OS Switch 31 plant (2550, 480) — clear of points & lower slash.
-    "mast 32r": (2610.0, 525.0),
-}
-
-
 class CatsIndexError(Exception):
     """The CATS layout index cannot be built, or what was built fails a check; the message says why."""
 
@@ -248,14 +240,13 @@ def signal_location(sig: ET.Element, name: str) -> tuple[str, tuple[float, float
 def signal_item(sig: ET.Element, name: str, cell: Cell, origin: tuple[float, float], by: Mapping[str, Item]) -> Item:
     """The hotspot of one SECSIGNAL, joined to the layout index by its mast name; CatsIndexError when the layout
     index has no device of that name."""
-    key = name.lower()
-    m = by.get(key)
+    m = by.get(name.lower())
     if m is None:
         raise CatsIndexError(
             f"{paths.rel(PANEL)}: {name} at cell {cell[0]},{cell[1]} is not a device of the layout index"
         )
     loc, (fx, fy) = signal_location(sig, name)
-    px, py = HOTSPOT_OVERRIDE.get(key) or (origin[0] + fx * CELL, origin[1] + fy * CELL)
+    px, py = origin[0] + fx * CELL, origin[1] + fy * CELL
     return build_layout_index.item(
         f"cats-sig-{re.sub(r'[^a-zA-Z0-9]+', '-', name).strip('-')}",
         "signal",
@@ -320,9 +311,6 @@ def section_items(sections: Sequence[ET.Element], by: Mapping[str, Item]) -> lis
                     items.append(signal_item(sig, name, cell, origin, by))
         if has_points:
             items.append(plant_item(cell, origin, set(block_names(s)), near_blocks, by))
-    stale = sorted(set(HOTSPOT_OVERRIDE) - seen_masts)
-    if stale:
-        raise CatsIndexError(f"HOTSPOT_OVERRIDE moves {', '.join(stale)}, which {paths.rel(PANEL)} does not draw")
     return items
 
 
