@@ -317,7 +317,14 @@ class KindsTest(ContractCase):
         tables, snapshot = layout + "output/tables.xml", layout + "data/schematic/sml_resolved.json"
         readme = "docs/wiring/README.md"
         tied = {
-            tables: ("outputs/www/data/tables-browser.json", "site/data/tables-browser.json", "site/roster/index.html"),
+            tables: (
+                "outputs/www/data/tables-browser.json",
+                "outputs/www/data/wiring-inventory.json",
+                "site/behind/wiring.html",
+                "site/data/tables-browser.json",
+                "site/data/wiring-inventory.json",
+                "site/roster/index.html",
+            ),
             snapshot: (
                 "outputs/www/data/lcos-sheets.json",
                 "site/data/lcos-sheets.json",
@@ -325,6 +332,22 @@ class KindsTest(ContractCase):
                 "site/library/lcos-sheets.html",
             ),
             readme: ("outputs/docs/wiring/Wiring_Schematic.pptx",),
+            "docs/wiring/scripts/lcos_head_rules.py": (
+                "outputs/www/data/lcos-sheets.json",
+                "site/data/lcos-sheets.json",
+                "site/library/lcos-sheets.html",
+            ),
+            "docs/wiring/scripts/write_inventory.py": (
+                "outputs/docs/wiring/Wiring_Schematic.pptx",
+                "outputs/www/data/wiring-inventory.json",
+                "site/behind/wiring.html",
+                "site/data/wiring-inventory.json",
+            ),
+            "tools/hartlib/src/hartlib/layout/wiring.py": (
+                "outputs/docs/wiring/lcos/lcos_signal_manager_config_plan.xlsx",
+                "outputs/www/data/wiring-inventory.json",
+                "site/data/wiring-inventory.json",
+            ),
         }
         # why: files the builders also read, or that sit beside the sources, and do not free any of the outputs
         guarded = (
@@ -333,15 +356,14 @@ class KindsTest(ContractCase):
             layout + "data/wiring.csv",
             layout + "output/signal_head_plan.csv",
             "docs/wiring/lcos-staging-plan.json",
-            "docs/wiring/scripts/lcos_head_rules.py",
         )
-        for source, paths in tied.items():
-            old, new = ({p: text for p in paths} for text in (b"1", b"2"))
-            lines, notes = self.diffed(old, new, (source,))
-            self.assertEqual(([], [f"the PR changes {source}: {p} (source)" for p in paths]), (lines, notes))
-            for other in (*(tied.keys() - {source}), *guarded):
-                lines, _ = self.diffed(old, new, (other,))
-                self.assertEqual([f"changed {p} (source)" for p in paths], lines, other)
+        outputs = sorted({p for paths in tied.values() for p in paths})
+        old, new = ({p: text for p in outputs} for text in (b"1", b"2"))
+        for source in (*tied, *guarded):
+            freed = tied.get(source, ())
+            held = [f"changed {p} (source)" for p in outputs if p not in freed]
+            notes = [f"the PR changes {source}: {p} (source)" for p in freed]
+            self.assertEqual((held, notes), self.diffed(old, new, (source,)), source)
 
     def test_the_hart_contract_lets_the_rule_data_differ_only_with_the_rulings_files(self) -> None:
         self.contract = S.read_contract(ROOT / S.GOLDEN_TOML)
