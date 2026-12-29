@@ -210,7 +210,7 @@ The steps for a new AnyRail plan, in order, from the root of a worktree with the
 | `../wiring.csv` | the node and pins of each device; a lower level device with no row stops the build |
 | `factory/data/retired_keys.csv` | a row for each key that went ([Retiring a key](../../factory/data/README.md#retiring-a-key)) |
 
-4. **`make panels`.** With a plan file on the machine, run it once. It rebuilds everything drawn from the schematic. A new lower level block gets its length and its masts in the same run (a link piece only when its OS block already has a row).
+4. **`make panels`.** With a plan file on the machine, run it once. It rebuilds everything drawn from the schematic. A new lower level block gets its length and its masts in the same run.
 5. **Where it still stops.** Do the hand step, then run `make panels` again.
 
 | Stop | Hand step |

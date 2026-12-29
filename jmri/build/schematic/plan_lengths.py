@@ -580,7 +580,8 @@ def csv_with(
     level and device ID (`ids`: block_ids, default the device master's). A row keeps its note; only plan_in is set. A
     drawn block with no row gets one: the lower level's after its other rows in name order, a part's (`parts`: {part: its
     block}) with a note naming its block; main and upper's rows come after the lower level's in level and name order.
-    LengthError when a part's block has no row, a row is a block of no level, or a block has no device ID."""
+    LengthError when a part's block is no drawn lower level block, a row is a block of no level, or a block has no
+    device ID."""
     ids = block_ids() if ids is None else ids
     rows = _read_rows(path)
     parts = parts or {}
@@ -600,7 +601,7 @@ def csv_with(
     for b in new:
         note = "lower level, the plan's length"
         if b in parts:  # a JMRI block of its own since 2026-11-20, on its block's detector
-            if parts[b] not in have:
+            if parts[b] not in lengths:  # every block in `lengths` has a row or gets one here
                 raise LengthError(f"{b} is part of {parts[b]}, which has no row in {paths.rel(path)}")
             note = f"staging, the plan's length; a part of {parts[b]}, on its detector"
         lower_level.append(dict(level="1", id=key_of[b][1], note=note))
