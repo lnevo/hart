@@ -18,6 +18,9 @@ READERS = {"cat", "ls", "stat", "head", "tail", "grep", "rg", "test", "[", "wc",
 COPIERS = {"cp", "mv", "ln", "install", "rsync", "ditto", "tee", "dd", "scp"}
 SOURCES = {"source", "."}
 CONTENT = {"sed", "awk", "tr", "cut", "git", "base64", "xxd"}  # why: with a redirect to a file, a copy
+PRINTERS = {"echo", "printf", "basename", "dirname", "sort", "uniq"}
+CODE_READERS = {"at", "batch", "crontab"}
+PLAIN_TAIL = re.compile(r"/[\w.,+%@:=~-]+$")
 LAYOUT_PATH = re.compile(r"/json/(turnouts?|signal\w*|routes?|lights?)\b", re.I)
 # why: httpie and xh items (state:=4) make the request a POST
 WRITE_MARK = re.compile(
@@ -148,21 +151,60 @@ def _script_args(cmd: shell_parse.SimpleCommand) -> list[str] | None:
     return None
 
 
-def _grant_act(cmd: shell_parse.SimpleCommand, own: str) -> str | None:
+def _names(text: str) -> bool:
+    return "operating.sh" in text or bool(FLAG_NAMES.search(text))
+
+
+def _unseen_act(cmd: shell_parse.SimpleCommand, written: list[str], own: str) -> str:
     words, name = list(cmd.words), acts.program(cmd)
-    names = {base(w) for w in words[1:]}
+    if acts.unseen_code(cmd) or name in CODE_READERS:
+        return f"{name} runs code from its input, which the guard cannot see"
+    if cmd.from_input and words and name not in READERS | PRINTERS:
+        return f"{words[0]} gets words from xargs, find or parallel, which the guard cannot see"
+    if any(re.search(r"[$`]", t) and not PLAIN_TAIL.search(t) for t in written):
+        return "this writes to a file the guard cannot name"
+    if any(_names(a) for a in cmd.arguments):
+        return "this hands the flag file or operating.sh to a shell's text as an argument"
+    if name in ("alias", "hash") and any("operating.sh" in w for w in words[1:]):
+        return "this gives operating.sh another name"
+    for i, word in enumerate(words[1:], 1):
+        if base(word) == "operating.sh" and words[i + 1 : i + 2] and words[i + 1] in ("on", "off"):
+            if name not in READERS | PRINTERS and not _allowed(words[i + 1 :], own):
+                return f"{name} may run operating.sh"
+    return ""
+
+
+def _copied(found: list[shell_parse.SimpleCommand], cmd: shell_parse.SimpleCommand, written: list[str]) -> bool:
+    # why: `{ cat operating.sh; } > f` and `cat operating.sh | cat > f` copy it as `cat operating.sh > f` does
+    name = acts.program(cmd)
+    if not (written and (not cmd.words or name in READERS | CONTENT) or name in ("tee", "dd")):
+        return False
+    shown = acts.feeders(found, cmd) if cmd.words else found
+    return any(
+        base(w.lstrip("0123456789<")) == "operating.sh"
+        for c in shown
+        if acts.program(c) in READERS | CONTENT
+        for w in (*c.words[1:], *c.redirects)
+    )
+
+
+def _grant_act(found: list[shell_parse.SimpleCommand], cmd: shell_parse.SimpleCommand, own: str) -> str | None:
+    words, name = list(cmd.words), acts.program(cmd)
+    names = {base(w.lstrip("0123456789<")) for w in (*words[1:], *cmd.redirects)}
     if any(FLAG_NAMES.search(f"{k}={v}") for k, v in cmd.assigned.items()):
         return "this points the Yardmaster flag at another file; " + OWNER_RUNS.format(args="...")
     flag_named = any(FLAG_NAMES.search(w) for w in words[1:])
-    written = acts.written_files(words)
+    written = [*acts.written_files(words), *acts.written_files(cmd.redirects)]
     if any(FLAG_NAMES.search(t) or base(t) == "operating.sh" for t in written) or (name not in READERS and flag_named):
         return "this writes the Yardmaster flag file or operating.sh; " + OWNER_RUNS.format(args="...")
     copies = name in COPIERS or (name in READERS | CONTENT and written)
-    if "operating.sh" in names and copies:
+    if ("operating.sh" in names and copies) or _copied(found, cmd, written):
         return "this copies or renames operating.sh; " + OWNER_RUNS.format(args="...")
     code = acts.inline_code(cmd)
-    if code and ("operating.sh" in code or FLAG_NAMES.search(code)):
+    if code and _names(code):
         return "this code runs operating.sh or writes the flag file; " + OWNER_RUNS.format(args="...")
+    if unseen := _unseen_act(cmd, written, own):
+        return f"{unseen}, in a line that names operating.sh or the flag file; " + OWNER_RUNS.format(args="...")
     args = _script_args(cmd)
     if args is None:
         return None
@@ -176,10 +218,11 @@ def _grant_act(cmd: shell_parse.SimpleCommand, own: str) -> str | None:
 
 
 def grant_problem(command: str, cwd: str) -> str | None:
-    if "operating.sh" not in command and not FLAG_NAMES.search(command):
+    # why: the shell joins operating''.sh and a name split over two lines into the plain name
+    if not _names(command) and not _names(re.sub(r"\\\n|['\"\\]", "", command)):
         return None
-    own = session_task(cwd)
-    found = next((found for cmd in acts.commands(command) if (found := _grant_act(cmd, own))), None)
+    own, cmds = session_task(cwd), acts.commands(command)
+    found = next((found for cmd in cmds if (found := _grant_act(cmds, cmd, own))), None)
     if not found and acts.unresolved(command):
         return "a command the guard cannot read names operating.sh or the flag file; " + OWNER_RUNS.format(args="...")
     return found
