@@ -72,8 +72,8 @@ SWITCH_TIPS = {
     39: "THROWN = Track K-1 (TOP); CLOSED = Track Helix Outer (RIGHT)",
 }
 
-# West → east along the modeled line: staging's stations by station_id (schematic/stations.csv names them), then the
-# two groups infer_plant gives that are no station. Empty map `cp` falls through to infer_plant.
+# West → east along the modeled line: the lower level's stations by station_id (schematic/stations.csv names them), then
+# the two groups infer_plant gives that are no station. Empty map `cp` falls through to infer_plant.
 PLANT_STATIONS = (
     "st:brick",
     "st:plane",
@@ -85,7 +85,7 @@ PLANT_STATIONS = (
 )
 OTHER_PLANTS = ("Main", "Other")
 
-# Tabs on the page. Staging runs on LCOS MQTT devices (M2T/M2S), set through MQTT feedback; the main and upper
+# Tabs on the page. The lower level runs on LCOS MQTT devices (M2T/M2S), set through MQTT feedback; the main and upper
 # levels run on virtual JMRI devices (hartlib.layout.level_devices) named in the device map, set in JMRI directly.
 STAGING = "staging"
 LEVELS = {2: "main", 3: "upper"}
@@ -152,7 +152,7 @@ class StagingSensor(NamedTuple):
 
 
 def load_layout(levels: bool = True) -> Layout:
-    """Staging from tables.xml and the repo CSVs; with `levels`, also the main and upper levels (load_levels)."""
+    """The lower level from tables.xml and repo CSVs; with `levels`, also the main and upper levels (load_levels)."""
     if not TABLES.is_file():
         raise MimicError(f"missing {TABLES}")
     root = tables.read(TABLES)
@@ -199,7 +199,7 @@ def _occupancy_names() -> dict[str, list[str]]:
 def _staging_blocks(
     sensors: Mapping[str, StagingSensor], index: devices.Index, cps: Mapping[str, Mapping[str, str]]
 ) -> list[Block]:
-    """The staging occupancy detectors, by plant then user name; a sensor with no device-master row is left out."""
+    """The lower level occupancy detectors, by plant then user name; a sensor with no device-master row is left out."""
     detectors = set(index.names("occupancy", roles=set(devices.ROLES) - {"spare"}))
     occ_names = _occupancy_names()
     blocks: list[Block] = []
@@ -235,7 +235,7 @@ def _staging_blocks(
 def _staging_turnouts(
     root: ET.Element, index: devices.Index, by_user: Mapping[str, str], cps: Mapping[str, Mapping[str, str]]
 ) -> list[Turnout]:
-    """The staging switches (M2T), by plant then number; one with no device-master row is left out."""
+    """The lower level switches (M2T), by plant then number; one with no device-master row is left out."""
     switches = set(index.names("turnout", roles=("turnout",)))
     turnout_cp = cps.get("turnout") or {}
     turnouts: list[Turnout] = []
@@ -277,7 +277,7 @@ def _staging_turnouts(
 
 
 def _staging_heads(cps: Mapping[str, Mapping[str, str]]) -> list[Head]:
-    """The staging signal heads from the signal head plan, by plant, mast and topic leaf."""
+    """The lower level signal heads from the signal head plan, by plant, mast and topic leaf."""
     heads: list[Head] = []
     mast_cp = cps.get("mast") or {}
     if HEAD_CSV.is_file():
@@ -421,8 +421,9 @@ def infer_plant(name: str, cp: str = "") -> str:
 
 
 def load_cps() -> dict[str, dict[str, str]]:
-    """Staging's rows of the device master: user name (and an occupancy sensor's system name) -> its cp, by layer. An LCC
-    alias (DCC Switch N) is grouped by its name alone (infer_plant), as the name map, which gave it no cp, had it."""
+    """The lower level's rows of the device master: user name (and an occupancy sensor's system name) -> its cp, by
+    layer. An LCC alias (DCC Switch N) is grouped by its name alone (infer_plant), as the name map, which gave it no
+    cp, had it."""
     turnout: dict[str, str] = {}
     occupancy: dict[str, str] = {}
     block: dict[str, str] = {}
@@ -430,7 +431,7 @@ def load_cps() -> dict[str, dict[str, str]]:
     if not DEVICES.is_file():
         return {"turnout": turnout, "occupancy": occupancy, "block": block, "mast": mast}
     for row in devices.load(DEVICES):
-        if row.level != STAGING_LEVEL:  # a Store's level-less row (level None) is not staging's either
+        if row.level != STAGING_LEVEL:  # a Store's level-less row (level None) is not the lower level's either
             continue
         layer, name = row.layer, row.user_name
         plant = infer_plant(name, "" if row.role == "lcc_alias" else devices.place(row))

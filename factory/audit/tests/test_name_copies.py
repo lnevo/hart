@@ -96,7 +96,7 @@ class NameCopiesTest(unittest.TestCase):
             "jmri/layouts/hart/data/block_lengths.csv": f"mast\n{mast}\n",
             "tools/y.py": f'T = "{track}"\n',
         }
-        # masts.csv held the staging masts' copies as staging_masts.csv did; it is generated now (build_masts.py
+        # masts.csv held the lower level masts' copies as staging_masts.csv did; it is generated now (build_masts.py
         # --check names a stale one), as are signals.json and www/data/
         not_read = {
             sch + "masts.csv": f"mast\n{mast}\n",

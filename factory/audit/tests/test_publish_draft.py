@@ -255,8 +255,9 @@ class SignalsCheck(unittest.TestCase):
         self.assertEqual(self.without_plugin(), 1)
 
     def run_with(self, committed, masts=None):
-        """main(["--check"]) against `committed` as signals.json's lower section, from the staging device map's masts (or `masts`
-        rows, in device_map_as_built_reader.load_signal_masts' shape, with the device map's tracks)."""
+        """main(["--check"]) against `committed` as signals.json's lower section, from the lower level device map's
+        masts (or `masts` rows, in device_map_as_built_reader.load_signal_masts' shape, with the device map's
+        tracks)."""
         with tempfile.TemporaryDirectory() as root:
             tmp = Path(root) / "schematic"
             tmp.mkdir()
@@ -299,7 +300,7 @@ class SignalsCheck(unittest.TestCase):
         self.assertEqual(run.returncode, 0, run.stderr[-1500:])
 
     def test_a_solve_that_cannot_read_its_own_output_stops_clearly(self) -> None:
-        # the staging band is solved, and the solve reads signals.json, which build_signals writes
+        # the lower level band is solved, and the solve reads signals.json, which build_signals writes
         with mock.patch.object(self.bs.sdm, "staging_band", side_effect=ValueError("Expecting value: line 1")):
             with self.assertRaises(self.bs.SignalsError) as e:
                 self.bs.staging_facts()

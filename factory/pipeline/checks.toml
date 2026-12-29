@@ -611,7 +611,7 @@ inputs = [
 # the rolling stock photos: portal_photos._vendor_logo and portal_common.MIRROR_PREFIXES); and what the six steps whose pages and data it builds read (tables-browser,
 # repo-guide, jmri-additions, layout-index, layout-index-cats, wiring-json: their inputs and quiet_inputs, in that order);
 # then what the LCOS mast sheets view reads that no such step declares (site_views: docs/wiring/scripts/lcos_head_rules.py
-# reads masts.csv, the SML snapshot sml_resolved.json and the staging plan lcos-lower-plan.json). factory/audit/tests/test_manifest_scans.py
+# reads masts.csv, the SML snapshot sml_resolved.json and the lower level plan lcos-lower-plan.json). factory/audit/tests/test_manifest_scans.py
 # keeps this list equal to those.
 quiet_inputs = ["www/**", "docs/benchwork/helix/*.md", "docs/benchwork/helix/*.pdf",
                 "docs/benchwork/helix/stl/*.3mf", "docs/benchwork/helix/stl/*.stl",

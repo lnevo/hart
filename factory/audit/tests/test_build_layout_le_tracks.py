@@ -33,8 +33,9 @@ class FinalReview(unittest.TestCase):
         self.assertNotIn("lamp_columns", own)  # the lamps are parked and off every panel (2026-11-21)
 
     def test_level_le_labels_from_main_upper_preferences(self) -> None:
-        # preferences.json[main_upper] sets the page and both levels: its flat le_labels reach every band (staging
-        # through the page), and each level's own keys are band-keyed (le_band_labels), as the plugin combines them
+        # preferences.json[main_upper] sets the page and both levels: its flat le_labels reach every band (the
+        # lower level through the page), and each level's own keys are band-keyed (le_band_labels), as the plugin
+        # combines them
         bands, page = B.schematic()
         _sheet, le_mod, _core = B.plugin()
         self.assertEqual(

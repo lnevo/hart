@@ -105,7 +105,7 @@ class Pure(unittest.TestCase):
         )
 
     def test_a_staging_part_keeps_its_bean_names_and_a_new_one_takes_the_next_free(self):
-        """A part of a level whose beans the generator writes (staging) is a JMRI block of its own (owner,
+        """A part of a level whose beans the generator writes (the lower level) is a JMRI block of its own (owner,
         2026-11-20): its block and layout block names stay as its row has them, and a new part takes the next number
         free for both (IB:AUTO:<n>, ILB<n>), in name order, so no name shifts."""
         taken = {"IB:AUTO:0051", "ILB51", "ILB53", "IB:AUTO:0054"}
@@ -321,7 +321,7 @@ class Output(unittest.TestCase):
                         for h in level_masts.mast_heads(x["jmri_name"]):
                             self.assertEqual(unwired.get(h), BD.HEAD_NOT_WIRED, h)
                 elif x["layer"] == "fb" or (x["layer"] == "block" and x["role"] == "helix"):
-                    self.assertEqual(x["jmri_name"], "")  # DIRECT feedback; a helix block's beans are staging's
+                    self.assertEqual(x["jmri_name"], "")  # DIRECT feedback; a helix block's beans are the lower level's
                 elif x["layer"] == "block":
                     # a block's: today's number, block_numbering.csv's (naming-layers step 8,
                     # hartlib.layout.block_numbering, whose tests pin the order and the layout block beside it)

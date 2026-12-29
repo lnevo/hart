@@ -7,8 +7,9 @@ Never publishes track/cmd/*. Captures retained baseline and restores it.
     python3 tools/mqtt-mimic/qa/run_native_sml_qa.py                          print the steps and their messages; publish nothing
     python3 tools/mqtt-mimic/qa/run_native_sml_qa.py --run --broker HOST      run the steps on the isolated broker HOST
 
-The steps are jmri/layouts/hart/data/native_sml_qa.csv, read through hartlib.control.sml_qa: each names the staging devices
-it drives by device ID, and their LCOS MQTT addresses and feedback sensors come from the device master.
+The steps are jmri/layouts/hart/data/native_sml_qa.csv, read through hartlib.control.sml_qa: each names the
+lower level devices it drives by device ID, and their LCOS MQTT addresses and feedback sensors come from the device
+master.
 
 Live CATS ABS is HOLD_ONLY on the same JMRI masts (ADR-005 names).
 CATS-prefixed twin masts are gone, so this compares SML aspect vs MQTT head
@@ -160,8 +161,8 @@ def capture_baseline(topics: Sequence[str]) -> dict:
 
 
 def load_live_masts(path: Path = level_masts.PATH) -> set[str]:
-    """The live level's visible masts (head masts, IF$shsm): masts.csv's staging rows (hartlib.layout.railroad
-    STAGING_LEVEL, the level the QA runs on); the hidden virtual masts are left out."""
+    """The live level's visible masts (head masts, IF$shsm): masts.csv's lower level rows
+    (hartlib.layout.railroad STAGING_LEVEL, the level the QA runs on); the hidden virtual masts are left out."""
     live = (int(railroad.STAGING_LEVEL),)
     return {r["mast"] for r in level_masts.read(path, levels=live) if r["system_name"].startswith("IF$shsm:")}
 

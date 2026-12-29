@@ -8,7 +8,7 @@ railroad's data with a region:
 fill() replaces each region's contents with the value read from the checkout:
 
 - the masts the device master plans (the device master, all levels), split into those with
-  lamps and the hidden staging masts (virtual, IF$vsm);
+  lamps and the hidden lower level masts (virtual, IF$vsm);
 - the masts signal_coordinator.py hands over (those whose heads are LCOS heads, IH plus node and signal number, by
   the rule its _collect_beans enrols them with: sml_lcos.py, imported through hartlib.layout.coordinator.lcos_rule) and
   their Signal Mast Logic destinations in tables.xml, against the rest;

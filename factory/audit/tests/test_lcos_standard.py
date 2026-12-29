@@ -1,6 +1,6 @@
-"""lcos_standard.py and lcos_remote_slots.py: the LCOS standard (ruling 15) reproduces the reviewed staging plan
-(docs/wiring/lcos-lower-plan.json) head by head, its switch classes and statuses on small synthetic masts, and the
-per-node remote slots (ruling 16): the reviewed staging heads' fill, numbering and order, and overflow."""
+"""lcos_standard.py and lcos_remote_slots.py: the LCOS standard (ruling 15) reproduces the reviewed lower level
+plan (docs/wiring/lcos-lower-plan.json) head by head, its switch classes and statuses on small synthetic masts, and the
+per-node remote slots (ruling 16): the reviewed lower level heads' fill, numbering and order, and overflow."""
 
 from __future__ import annotations
 
@@ -156,7 +156,7 @@ class SyntheticTest(unittest.TestCase):
 
 
 class StagingPlanTest(unittest.TestCase):
-    """The repo's snapshot and masters give the reviewed staging plan for all 11 heads."""
+    """The repo's snapshot and masters give the reviewed lower level plan for all 11 heads."""
 
     @classmethod
     def setUpClass(cls):

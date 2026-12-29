@@ -32,7 +32,7 @@ Row = dict[str, str]
 # from the repo root, as git names them: the owner's device file, then the generated one
 DEVICE_FILES = tuple(p.relative_to(ROOT).as_posix() for p in (device_master.FIELD, device_master.MASTER))
 WIRING = wiring.PATH.relative_to(ROOT).as_posix()
-PLANNED_LEVELS = frozenset({"2", "3"})  # main and upper, planned only (owner, 2026-12-28); staging is never one
+PLANNED_LEVELS = frozenset({"2", "3"})  # main and upper, planned only (owner, 2026-12-28); the lower level never is
 
 
 @dataclass(frozen=True)

@@ -65,8 +65,8 @@ class LcosMimicNamingTest(unittest.TestCase):
         self.assertNotIn("West Yard", {b["plant"] for b in self.layout["blocks"]})
 
     def test_heads_use_mast_prefix_and_cps(self) -> None:
-        # Staging heads come from the wiring plan, which lists wired heads only (ADR-024: Mast 6LB on IH432);
-        # staging's internal heads (IH:HART:C1:*) publish nothing, so the mimic shows none of them.
+        # Lower level heads come from the wiring plan, which lists wired heads only (ADR-024: Mast 6LB on IH432);
+        # the lower level's internal heads (IH:HART:C1:*) publish nothing, so the mimic shows none of them.
         masts = {h["mast"] for h in self.layout["heads"]}
         self.assertIn("Mast 6LB", masts)
         self.assertNotIn("Mast 2L", masts)
@@ -85,7 +85,7 @@ class LcosMimicNamingTest(unittest.TestCase):
 
 
 class LcosMimicNameMapTest(unittest.TestCase):
-    """load_cps reads staging's rows of the device master (hartlib.layout.devices.load), cp per user name."""
+    """load_cps reads the lower level's rows of the device master (hartlib.layout.devices.load), cp per user name."""
 
     m: ClassVar[ModuleType]
 
@@ -308,7 +308,7 @@ class Errors(unittest.TestCase):
 
 
 class StagingStepsTest(unittest.TestCase):
-    """load_layout's staging steps on a small tables root and a fake device index (no files, no broker)."""
+    """load_layout's lower level steps on a small tables root and a fake device index (no files, no broker)."""
 
     class FakeIndex:
         def __init__(self, rows: dict[str, set[str]]) -> None:
