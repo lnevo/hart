@@ -106,9 +106,30 @@ TABLES = """\
 # FAKE_MODE=marker then quits cleanly as JMRI does after the script's System.exit.
 FAKE_STARTJMRI = """\
 #!/bin/bash
-cp "$FAKE_PROFILE_XML" "$FAKE_STATE/profile_at_launch.xml"
+profile="$FAKE_PROFILE_XML"
+if [[ -d "$2" ]]; then                      # a run on a folder: the smoke test's throwaway copy
+  profile="$2/profile/profile.xml"
+  cp -R "$2" "$FAKE_STATE/launched_profile"
+fi
+cp "$profile" "$FAKE_STATE/profile_at_launch.xml"
 env > "$FAKE_STATE/env"
 echo "$2" > "$FAKE_STATE/launch_arg"
+tables="$(sed -n 's/.*PerformFileModelXml.*name="\\([^"]*tables\\.xml\\)".*/\\1/p' "$profile")"
+[[ ! -f "$tables" ]] || cp "$tables" "$FAKE_STATE/tables_at_launch.xml"
+if [[ -n "${FAKE_PUBLISH:-}" ]]; then       # PanelPro publishing to the broker its profile names
+  port="$(sed -n 's/.*mqtt.* port="\\([0-9]*\\)".*/\\1/p' "$profile" | head -1)"
+  python3 -c '
+import socket, sys
+t = sys.argv[2].encode()
+body = len(t).to_bytes(2, "big") + t + b"x"
+with socket.create_connection(("127.0.0.1", int(sys.argv[1]))) as s:
+    s.sendall(bytes([0x10, 12]) + b"\\0\\x04MQTT\\x04\\x02\\0\\x1e\\0\\0")
+    s.recv(4)
+    s.sendall(bytes([0x30, len(body)]) + body + bytes([0xE0, 0]))
+    s.shutdown(socket.SHUT_WR)
+    s.recv(1)
+' "$port" "$FAKE_PUBLISH"
+fi
 if [[ -n "${FAKE_MARKER_FROM:-}" ]]; then
   printf 'ok\nfake detail\n' > "${!FAKE_MARKER_FROM}"
 fi
@@ -133,6 +154,36 @@ exit 3
 """
 
 
+# Stands in for mosquitto: listens where its -c config says, accepts MQTT clients and logs each publish as mosquitto
+# does. It writes its pid to FAKE_STATE/broker.pid.
+FAKE_MOSQUITTO = """\
+import os, socketserver, sys
+
+conf = open(sys.argv[sys.argv.index("-c") + 1]).read().split()
+port = int(conf[conf.index("listener") + 1])
+open(os.path.join(os.environ["FAKE_STATE"], "broker.pid"), "w").write(str(os.getpid()))
+
+
+class Client(socketserver.StreamRequestHandler):
+    def handle(self):
+        while True:
+            head = self.rfile.read(2)
+            if len(head) < 2:
+                return
+            body = self.rfile.read(head[1])
+            if head[0] >> 4 == 1:
+                self.wfile.write(bytes([0x20, 2, 0, 0]))
+            elif head[0] >> 4 == 3:
+                topic = body[2 : 2 + int.from_bytes(body[:2], "big")].decode()
+                sys.stderr.write("1: Received PUBLISH from c (d0, q0, r0, m0, '%s', ... (1 bytes))\\n" % topic)
+                sys.stderr.flush()
+
+
+socketserver.ThreadingTCPServer.daemon_threads = True
+socketserver.ThreadingTCPServer(("127.0.0.1", port), Client).serve_forever()
+"""
+
+
 class Sandbox:
     """A checkout copy, HOME, fake JMRI install and PATH for one test."""
 
@@ -145,6 +196,9 @@ class Sandbox:
             "tools/env/repo_python.sh",
             "tools/hosts/pi/jmri_profile_match.sh",
             "tools/hosts/panelpro_profile.py",
+            "tools/hosts/panelpro_sandbox.py",
+            "tools/hosts/pi/jython_scripts.txt",
+            f"{SCRIPTS}/hide_band_panels.py",
             "cats/scripts/patch_jmri_startup.py",
         ]:
             dest = self.root / rel
@@ -199,6 +253,9 @@ class Sandbox:
         (self.bin / "python3").symlink_to(sys.executable)
         self.state = tmp / "state"
         self.state.mkdir()
+        self.mosquitto = tmp / "mosquitto"
+        self.mosquitto.write_text(f"#!{sys.executable}\n{FAKE_MOSQUITTO}", encoding="utf-8")
+        self.mosquitto.chmod(0o755)
 
     @staticmethod
     def make_profile(base: Path, name: str, pid: str, user_files: str) -> Path:
@@ -228,6 +285,7 @@ class Sandbox:
             HART_PANELPRO_KILL_WAIT="3",
             HART_PANELPRO_POLL="0.1",
             HART_GUARD_JMRI_RUNNING="0",
+            HART_PANELPRO_MOSQUITTO=str(self.mosquitto),
             PY="python3",  # why: panelpro_session.sh runs $PY; PATH holds only the fake bin's python3
         )
         for name, marker in (
@@ -302,7 +360,7 @@ class StartupScriptsOff(WrapperCase):
         for wrapper in WRAPPERS:
             with self.subTest(wrapper=wrapper):
                 for f in self.box.state.iterdir():
-                    f.unlink()
+                    shutil.rmtree(f) if f.is_dir() else f.unlink()
                 done = self.box.run(wrapper, self.box.env())
                 self.assertEqual(1, done.returncode, done.stderr)
                 self.assertIn("did not produce a marker" if "discover" not in wrapper else "exited before", done.stderr)
@@ -320,8 +378,9 @@ class StartupScriptsOff(WrapperCase):
                 ]
                 self.assertEqual(1, len(runs), runs)
                 self.assertEqual(1, runs[0].count(f"{self.box.root}/{SCRIPTS}/"), runs[0])
-                self.assertIn(f'name="{self.box.root}/jmri/layouts/hart/output/tables.xml"', launched)
-                self.assertEqual(LIVE_ID, (self.box.state / "launch_arg").read_text().strip())
+                if wrapper == "run_sml_discover.sh":  # the smoke test runs on copies (the offline and script tests)
+                    self.assertIn(f'name="{self.box.root}/jmri/layouts/hart/output/tables.xml"', launched)
+                    self.assertEqual(LIVE_ID, (self.box.state / "launch_arg").read_text().strip())
                 self.assert_restored()
 
     def test_a_locked_profile_stops_the_run_before_anything_is_created(self) -> None:
@@ -396,6 +455,38 @@ class StartupScriptsOff(WrapperCase):
         self.assert_restored()
 
 
+class SmokeRunsCheckoutScripts(WrapperCase):
+    def smoke(self, script: str) -> subprocess.CompletedProcess[str]:
+        """The smoke test on tables that run preference:jython/`script`, with an older copy installed."""
+        self.tables = self.box.root / "jmri/layouts/hart/output/tables.xml"
+        self.text = TABLES.replace("</layout-config>", f"<script>preference:jython/{script}</script></layout-config>")
+        self.tables.write_text(self.text, encoding="utf-8")
+        installed = self.box.home / "JMRI_UserFiles/jython"
+        installed.mkdir(parents=True, exist_ok=True)
+        (installed / script).write_text("# the last deploy's\n", encoding="utf-8")
+        tmp = self.box.tmp / "tmp"
+        tmp.mkdir(exist_ok=True)
+        done = self.box.run("run_panelpro_smoke_test.sh", self.box.env(TMPDIR=str(tmp)))
+        self.assertEqual([], list(tmp.iterdir()), "the temporary tables are removed")
+        self.assertEqual("# the last deploy's\n", (installed / script).read_text(encoding="utf-8"))
+        self.assertEqual(self.text, self.tables.read_text(encoding="utf-8"))
+        self.assert_restored()
+        return done
+
+    def test_panelpro_loads_tables_that_run_the_checkouts_script(self) -> None:
+        done = self.smoke("hide_band_panels.py")
+        self.assertIn("did not produce a marker", done.stderr)
+        loaded = (self.box.state / "tables_at_launch.xml").read_text(encoding="utf-8")
+        self.assertIn(f"<script>{self.box.root}/{SCRIPTS}/hide_band_panels.py</script>", loaded)
+        self.assertNotIn("preference:jython", loaded)
+
+    def test_a_script_no_deploy_installs_stops_the_run_before_panelpro(self) -> None:
+        done = self.smoke("not_shipped.py")
+        self.assertEqual(1, done.returncode, done.stderr)
+        self.assertIn("preference:jython/not_shipped.py", done.stderr)
+        self.assertFalse((self.box.state / "launch_arg").exists())
+
+
 class Rehearsal(WrapperCase):
     def setUp(self) -> None:
         super().setUp()
@@ -408,7 +499,7 @@ class Rehearsal(WrapperCase):
         env = self.box.env(profile=self.reh, JMRI_PROFILE_XML=str(self.reh))
         done = self.box.run("run_panelpro_smoke_test.sh", env)
         self.assertEqual(1, done.returncode, done.stderr)
-        self.assertEqual(str(self.reh.parent.parent), (self.box.state / "launch_arg").read_text().strip())
+        self.assertIn("/Smoke.jmri", (self.box.state / "launch_arg").read_text())
         self.assertIn('enabled="no"', (self.box.state / "profile_at_launch.xml").read_text(encoding="utf-8"))
         self.assertFalse((self.box.home / "JMRI_UserFiles").exists())
         self.assertEqual(live_mtime, self.box.profile.stat().st_mtime_ns)

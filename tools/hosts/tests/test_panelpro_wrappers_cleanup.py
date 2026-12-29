@@ -268,7 +268,7 @@ echo "rc=$rc"
     def test_after_sigkill_the_next_run_refuses_and_restore_recovers(self) -> None:
         env = self.box.env(FAKE_MODE="hang", HART_PANELPRO_TIMEOUT="60")
         proc = subprocess.Popen(
-            self.box.cmd("run_panelpro_smoke_test.sh"),
+            self.box.cmd("run_sml_discover.sh"),
             env=env,
             cwd=self.box.tmp,
             stdout=subprocess.DEVNULL,
