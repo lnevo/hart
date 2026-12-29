@@ -1,0 +1,35 @@
+{
+  "_about": "Hand-edited text for the site's industries that ops/hart-ops/data/industries.csv does not hold; build_industries_json.py joins the two. stripes: destination color ids (crew.json colors), by industry_id.",
+  "title": "Industries on Neville Island",
+  "lede": "The customers and commodities that make the railroad work.",
+  "stripes": {
+    "aristech": [
+      "yellow"
+    ],
+    "stucki": [
+      "green"
+    ],
+    "calgon": [
+      "purple"
+    ],
+    "ferrellgas": [
+      "red"
+    ],
+    "kosmos": [
+      "pink"
+    ],
+    "shenango": [
+      "black"
+    ]
+  },
+  "interchange": {
+    "name": "Interchange",
+    "blurb": "Off-island shippers and receivers that feed the CSX and POHC connections — the reason cars keep arriving at South Yard.",
+    "logo": "../ops/hart-ops/operator_logos/hart.png",
+    "spot": "interchange",
+    "stripes": [
+      "orange",
+      "blue"
+    ]
+  }
+}

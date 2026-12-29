@@ -1,13 +1,10 @@
 """The copies of ops/hart-ops/data/industries.csv agree with it (ADR-039).
 
 check_data.py checks each industry_id exists. This checks what a single-column ref cannot: that a row's name
-is its id's name (the accurate name, which STS prints; R34), that a waybill's spots are spots of its industry, and that the site's industries.json
-carries each industry once, under its public name, slug and blurb, with the waybill count and commodities the waybill
-list gives.
+is its id's name (the accurate name, which STS prints; R34) and that a waybill's spots are spots of its industry.
 """
 
 import csv
-import json
 import re
 import sys
 import unittest
@@ -46,7 +43,6 @@ class IndustryCopies(unittest.TestCase):
         cls.master = {r["industry_id"]: r for r in _rows(DATA / "industries.csv")}
         cls.spots = _rows(DATA / "spot_assignments.csv")
         cls.waybills = _rows(DATA / "HART_Spot_Waybills.csv")
-        cls.site = json.loads((ROOT / "www" / "data" / "industries.json").read_text(encoding="utf-8"))["industries"]
 
     def test_ids_and_slugs_are_lower_case_and_slugs_unique(self):
         for iid, row in self.master.items():
@@ -90,28 +86,6 @@ class IndustryCopies(unittest.TestCase):
             if (r["industry_id"], n) not in have
         ]
         self.assertEqual(bad, [])
-
-    def test_site_lists_each_industry_once_under_its_public_name_and_slug(self):
-        """Every entry is an industry of the master, or the one interchange entry, which has no id."""
-        industries = [e for e in self.site if e.get("category") != "interchange"]
-        self.assertEqual(sorted(e.get("industry_id") for e in industries), sorted(self.master))
-        self.assertEqual([e.get("industry_id") for e in self.site if e.get("category") == "interchange"], [None])
-        for e in industries:
-            row = self.master[e["industry_id"]]
-            self.assertEqual(
-                (e["name"], e["spot"], e["blurb"]), (row["public_name"], row["slug"], row["blurb"]), e["industry_id"]
-            )
-
-    def test_site_counts_and_commodities_follow_the_waybills(self):
-        for e in self.site:
-            if e.get("category") == "interchange":
-                cards = [r for r in self.waybills if r["traffic"] == "interchange"]
-            else:
-                cards = [r for r in self.waybills if r["industry_id"] == e["industry_id"]]
-            self.assertEqual(e["waybill_count"], len(cards), e["name"])
-            if cards:  # an industry with no waybills (Shenango) lists its commodities by hand
-                loads = sorted({r["commodity"] for r in cards if r["commodity"] != "EMPTY"})
-                self.assertEqual(e["commodities"], loads, e["name"])
 
 
 if __name__ == "__main__":

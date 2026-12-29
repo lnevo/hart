@@ -74,6 +74,9 @@ PORTAL_VIEWS = tuple(
     p.relative_to(paths.REPO_ROOT).as_posix()
     for p in (level_masts.PATH, level_masts.SML_SNAPSHOT, paths.REPO_ROOT / "docs/wiring/lcos-lower-plan.json")
 ) + (
+    # why: the site's industries (www/scripts/build_industries_json.py)
+    "ops/hart-ops/data/industries.csv",
+    "ops/hart-ops/data/HART_Spot_Waybills.csv",
     # why: the rule page's data (site_views) and the counts on behind/agents.html (agents_page)
     "wiki/rulings.toml",
     "archive/rulings-withdrawn.toml",
