@@ -33,6 +33,7 @@ hartlib.root.use("ops/lib", "factory/audit")
 HERE = Path(__file__).resolve().parent
 hartlib.root.use("www/scripts")
 import build_cats_layout_index  # noqa: E402
+import build_industries_json  # noqa: E402
 import build_layout_index  # noqa: E402
 import build_tables_browser  # noqa: E402
 import build_wiring_json  # noqa: E402  (puts docs/wiring/scripts on the path)
@@ -89,6 +90,7 @@ VIEWS = {
     build_layout_index.OUT_JSON.relative_to(PORTAL).as_posix(): _layout_index_text,
     build_cats_layout_index.OUT_JSON.relative_to(PORTAL).as_posix(): _cats_index_text,
     build_wiring_json.OUT_REL: build_wiring_json.view,
+    build_industries_json.OUT_REL: build_industries_json.view,
     lcos_sheets.OUT_REL: lcos_sheets.view,
 }
 
@@ -146,6 +148,7 @@ ERRORS = (
     build_layout_index.LayoutIndexError,
     build_cats_layout_index.CatsIndexError,
     build_wiring_json.WiringDataError,
+    build_industries_json.IndustriesError,
     lcos_sheets.LcosRulesError,
     png_stamp.PngError,
     OSError,
