@@ -3,14 +3,19 @@
 from __future__ import annotations
 
 import contextlib
+import json
+import os
 import shutil
 import subprocess
+import sys
+import time
 import unittest
 import unittest.mock
 from pathlib import Path
 
 from test_ship_rows import SHIP, TIDY, TidyBase, git
 
+PRS = sys.modules[TIDY.by_branch.__module__]
 REL = "external/other"
 ORIGIN = "git@example.com:owner/other.git"
 
@@ -534,6 +539,131 @@ class DraftLockAndDeadlineCase(TidyBase):
             self.assertRegex(self.rm(), "^removed topic")
         with self.assertRaisesRegex(SHIP.ShipError, "not a worktree under"):
             self.rm()
+
+
+class OneListCallCase(TidyBase):
+    """The sweep's one list call may only spare calls: it never makes a tree removable that GitHub, asked alone, keeps."""
+
+    BRANCH = "agent/claude/topic"
+    MERGED = "2026-01-01T00:00:00Z"
+
+    def pr(self, state: str, **changed: object) -> dict:
+        head = git(self.tree, "rev-parse", "HEAD")
+        merged = self.MERGED if state == "MERGED" else None
+        return {"number": 4, "state": state, "mergedAt": merged, "headRefOid": head, **changed}
+
+    @contextlib.contextmanager
+    def listing(self, *nodes: dict, more: bool = False, code: int = 0, text: str | None = None):
+        """GitHub's answer to the list call; yields the states that the sweep asked for by themselves."""
+        real, alone = PRS.gh, []
+
+        def gh(repo: Path, *args: str, **kw):
+            if args[:2] != ("api", "graphql"):
+                alone.append(args[args.index("--state") + 1])
+                return real(repo, *args, **kw)
+            answer = {"b0": {"nodes": list(nodes), "pageInfo": {"hasNextPage": more}}}
+            said = json.dumps({"data": {"repository": answer}}) if text is None else text
+            return subprocess.CompletedProcess(args, code, said, "")
+
+        with unittest.mock.patch.object(PRS, "gh", gh):
+            yield alone
+
+    def idle(self) -> None:
+        gitdir = Path(git(self.tree, "rev-parse", "--absolute-git-dir"))
+        for name in ("HEAD", "index"):
+            os.utime(gitdir / name, (time.time() - 9 * 3600,) * 2)
+
+    def test_a_tree_the_list_keeps_costs_no_call_of_its_own(self) -> None:
+        self.gh({"merged": [{"number": 4}]})
+        with self.listing(self.pr("MERGED"), self.pr("OPEN", number=5)) as alone:
+            self.assertEqual(TIDY.sweep(self.main), ["waiting topic: open PR #5"])
+        with self.listing() as also:
+            self.assertEqual(TIDY.sweep(self.main), ["worktree sweep: nothing merged to remove"])
+        self.assertEqual(alone + also, [])
+        report: list[dict] = []
+        with self.listing(self.pr("OPEN")) as alone:
+            TIDY.sweep(self.main, report=report)
+        self.assertEqual(([e["reason"] for e in report], alone), (["open-pr"], []))
+
+    def test_a_removal_asks_github_again_first(self) -> None:
+        self.gh({"merged": [{"number": 4, "mergedAt": self.MERGED}]})
+        with self.listing(self.pr("MERGED")) as alone:
+            self.assertEqual(TIDY.sweep(self.main), ["removed topic"])
+        self.assertEqual(alone, ["merged", "open"])
+
+    def test_the_process_check_runs_once_and_still_keeps_a_tree_in_use(self) -> None:
+        self.gh({"merged": [{"number": 4, "mergedAt": self.MERGED}]})
+        for dry in (True, False):
+            with (
+                self.subTest(dry=dry),
+                self.listing(self.pr("MERGED")),
+                unittest.mock.patch.object(TIDY, "process_in", return_value="process 9 uses it") as look,
+            ):
+                self.assertEqual(TIDY.sweep(self.main, dry=dry), ["waiting topic: process 9 uses it"])
+                look.assert_called_once()
+        self.assertTrue(self.tree.exists())
+
+    def test_a_pr_opened_after_the_list_call_keeps_the_tree(self) -> None:
+        self.gh({"merged": [{"number": 4, "mergedAt": self.MERGED}], "open": [{"number": 5}]})
+        with self.listing(self.pr("MERGED")):
+            self.assertEqual(TIDY.sweep(self.main), ["waiting topic: open PR #5"])
+        self.assertTrue(self.tree.exists())
+
+    def test_a_pr_merged_after_the_list_call_gets_its_grace_and_not_the_idle_rule(self) -> None:
+        self.idle()
+        now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        self.gh({"merged": [{"number": 4, "mergedAt": now}]})
+        report: list[dict] = []
+        with self.listing():
+            (line,) = TIDY.sweep(self.main, report=report)
+        self.assertRegex(line, "^waiting topic: merged 0 minutes ago")
+        self.assertEqual([(e["reason"], e["since"]) for e in report], [("grace", now.replace("Z", "+00:00"))])
+        self.assertTrue(self.tree.exists())
+
+    def test_a_list_that_is_cut_short_or_failed_is_not_believed(self) -> None:
+        self.idle()
+        self.gh({"open": [{"number": 5}]})
+        merged, other = self.pr("MERGED"), self.pr("CLOSED")
+        bad = {
+            "cut short": self.listing(other, more=True),
+            "failed": self.listing(merged, code=1),
+            "timed out": self.listing(code=124, text=""),
+            "no JSON": self.listing(text="<html>"),
+            "no data": self.listing(text='{"data": {"repository": null}}'),
+            "a list": self.listing(text="[]"),
+            "no such branch": self.listing(text='{"data": {"repository": {}}}'),
+            "no page info": self.listing(text='{"data": {"repository": {"b0": {"nodes": []}}}}'),
+            "a null PR": self.listing(None),
+            "a merge with no time": self.listing(self.pr("MERGED", mergedAt=None)),
+            "a PR with no head": self.listing(self.pr("OPEN", headRefOid=None)),
+            "an unknown state": self.listing(self.pr("DRAFT")),
+        }
+        for name, answer in bad.items():
+            with self.subTest(name), answer as alone:
+                self.assertEqual(TIDY.sweep(self.main), ["waiting topic: open PR #5"])
+                self.assertEqual(alone, ["merged", "open"])
+        shutil.rmtree(self.out)  # why: now GitHub answers no call at all
+        with self.listing(text=""):
+            self.assertEqual(TIDY.sweep(self.main), ["waiting topic: cannot tell if its PR merged (gh pr list failed)"])
+        self.assertTrue(self.tree.exists())
+
+    def test_one_branch_cut_short_leaves_the_others_read(self) -> None:
+        full = {"nodes": [], "pageInfo": {"hasNextPage": False}}
+        answer = {
+            "b0": full,
+            "b1": {**full, "pageInfo": {"hasNextPage": True}},
+            "b2": {**full, "nodes": [self.pr("OPEN")]},
+        }
+        with self.listing(text=json.dumps({"data": {"repository": answer}})):
+            read = PRS.by_branch(self.main, ["c", "a", "b", "a"], 5)
+        self.assertEqual({name: len(prs) for name, prs in read.items()}, {"a": 0, "c": 1})
+
+    def test_a_branch_name_is_quoted_and_one_the_gh_rule_refuses_falls_back(self) -> None:
+        with unittest.mock.patch.object(PRS, "gh", side_effect=SHIP.ShipError("no")) as gh:
+            self.assertEqual(PRS.by_branch(self.main, ['a"b'], 5), {})
+        self.assertIn('headRefName: "a\\"b"', gh.call_args.args[-1])
+        self.assertEqual(PRS.by_branch(self.main, ["agent/claude/mutation-test"], 5), {})
+        self.assertEqual(PRS.by_branch(self.main, [], 5), {})
 
 
 if __name__ == "__main__":
