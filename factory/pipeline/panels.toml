@@ -122,7 +122,7 @@ updates = [
   "jmri/layouts/hart/data/schematic/plan_generated.json",
 ]
 
-# block_lengths.csv's plan_in (the AnyRail plan lengths) is written by plan_lengths.py, run by hand (it reads the
+# block_lengths.csv's plan_in (the AnyRail plan lengths) is written by plan_lengths.py, by hand or on the device-map retry (it reads the
 # private plan files of plan_source.py): this only checks it, in both modes. After device-map, since it finds the OS blocks in the device
 # master that device-map writes.
 [[step]]
