@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from guards_case import ROOT, run
+from guards_case import ROOT, call, run
 
 SHELL = ROOT / ".claude/hooks/main_guard.py"
 EDIT = ROOT / ".claude/hooks/edit_guard.py"
@@ -48,7 +48,7 @@ class SecretFiles(unittest.TestCase):
         cwd = cwd or self.wt
         payload = json.dumps({"tool_name": name, "tool_input": tool_input, "cwd": cwd})
         env = dict(os.environ, CLAUDE_PROJECT_DIR=cwd)
-        return subprocess.run([sys.executable, str(EDIT)], input=payload, capture_output=True, text=True, env=env)
+        return call(EDIT, payload, **env)
 
     def test_a_command_that_sends_a_secret_out_is_refused(self) -> None:
         for command in (
