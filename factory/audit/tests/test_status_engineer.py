@@ -1,4 +1,4 @@
-# why: one Sessions row per crew session, read from that session's own comment on PR #2780; every comment here is made up
+# why: one Sessions row per crew session, from its NOTES.md or its comment on PR #2780; every text here is made up
 import contextlib
 import io
 import json
@@ -30,7 +30,16 @@ SECRET = "made-up-secret"
 
 
 def comment(body: Any, login: str = "lnevo") -> dict[str, Any]:
-    return {"id": 1, "user": {"login": login}, "body": body}
+    at = "2026-12-19T17:00:00Z"
+    return {"author": {"login": login}, "body": body, "createdAt": at, "updatedAt": at}
+
+
+def github(*comments: Any, notes: str = "", at: str = "2026-12-19T17:30:00Z", more: str = "") -> str:
+    # why: the notes are Cloud Engineer 2's; the others have no branch
+    target = {"history": {"nodes": [{"committedDate": at}]}, "file": {"object": {"text": notes}}}
+    page = {"pageInfo": {"hasNextPage": bool(more), "endCursor": more}, "nodes": comments}
+    refs = {"n0": None, "n1": {"target": target} if notes else None, "n2": None, "n3": None}
+    return json.dumps({"data": {"repository": {"pullRequest": {"comments": page}, **refs}}})
 
 
 def line(pct: str = "52", at: str = "2026-12-19 12:40 EST", name: str = "Cloud Engineer 2", tail: str = "") -> str:
@@ -119,10 +128,8 @@ class CrewRows(unittest.TestCase):
         self.assertEqual(engineer.rows([comment(line("100"))], NOW)[0]["context"], 100)
 
     def test_odd_comments_are_passed_over(self) -> None:
-        odd = [None, 7, "x", {}, {"user": None, "body": GOOD}, {"user": "lnevo", "body": GOOD}, comment(None)]
+        odd = [None, 7, "x", {}, {"author": None, "body": GOOD}, {"author": "lnevo", "body": GOOD}, comment(None)]
         self.assertEqual(len(engineer.rows([*odd, comment(GOOD)], NOW)), 1)
-        for answer in (None, {"message": GOOD}, GOOD, 7):
-            self.assertEqual(engineer.rows(answer, NOW), [])
 
 
 class CrewCall(unittest.TestCase):
@@ -143,28 +150,40 @@ class CrewCall(unittest.TestCase):
             got = engineer.read(NOW, real)
         return got, said.getvalue()
 
-    def test_every_page_of_the_comments_changed_in_the_last_day_is_asked_for(self) -> None:
-        got, said = self.read(json.dumps([comment("a report")] * engineer.PAGE + [comment(GOOD)]))
+    def test_one_call_asks_for_the_notes_and_the_last_changed_comments(self) -> None:
+        got, said = self.read(github(comment("a report"), comment(GOOD)))
         self.assertEqual(([r["context"] for r in got], said), ([52], ""))
         ((cmd, kw),) = self.calls
-        url = "repos/lnevo/hart/issues/2780/comments?since=2026-12-18T17:50:00Z&per_page=100"
-        self.assertEqual(cmd, ["gh", "api", "--paginate", url])
-        self.assertEqual(kw["timeout"], 20)
+        self.assertEqual((cmd[:4], kw["timeout"]), (["gh", "api", "graphql", "-f"], 20))
+        for name in ("cloud-engineer-1", "cloud-engineer-2", "cloud-engineer-3", "windows-engineer"):
+            self.assertIn(f'"refs/heads/agent/cloud/notes-{name}"', cmd[4])
 
-    def test_a_reading_seven_hours_old_is_asked_for_and_shows_its_number(self) -> None:
-        edited = datetime(2026, 12, 19, 10, 50, tzinfo=UTC)  # why: the line's own time; not edited since
+    def test_pages_are_read_until_one_ends_before_the_window(self) -> None:
+        old = {**comment("old"), "updatedAt": "2026-12-18T17:49:59Z"}
+        asked: list[list[str]] = []
 
         def real(cmd: list[str], **_kw: Any) -> subprocess.CompletedProcess[str]:
-            since = datetime.fromisoformat(cmd[-1].split("since=")[1].split("&")[0])
-            found = [comment(line(at="2026-12-19 10:50 UTC"))] if edited >= since else []
-            return subprocess.CompletedProcess(cmd, 0, json.dumps(found), "")
+            asked.append(cmd[5:])
+            pages = [github(comment("a report"), more="c1"), github(comment(GOOD), old, more="c2")]
+            return subprocess.CompletedProcess(cmd, 0, pages[len(asked) - 1], "")
 
         self.assertEqual([r["context"] for r in engineer.read(NOW, real)], [52])
+        self.assertEqual(asked, [[], ["-f", "after=c1"]])
+
+    def test_the_newer_of_the_notes_and_the_comment_wins_and_loose_notes_give_no_reading(self) -> None:
+        for notes, want in (
+            (line("7", "2026-12-19 12:45 EST"), [7]),
+            (line("7", "2026-12-19 12:35 EST"), [52]),
+            ("# Notes\n- Context: 7% at 2026-12-19 12:45 EST", [52]),
+        ):
+            with self.subTest(notes=notes):
+                got, _ = self.read(github(comment(GOOD), notes=notes + "\nOpen jobs: none"))
+                self.assertEqual([r["context"] for r in got], want)
 
     def test_a_failed_late_or_odd_answer_gives_no_rows_and_repeats_none_of_it(self) -> None:
         offline = f"error connecting to api.github.com {SECRET}"
         for case in (
-            {"code": 1, "out": json.dumps([comment(GOOD)]), "err": SECRET},
+            {"code": 1, "out": github(comment(GOOD)), "err": SECRET},
             {"code": 1, "err": offline},
             {"raises": subprocess.TimeoutExpired(["gh", SECRET], 20, SECRET)},
             {"raises": OSError(SECRET)},
@@ -174,14 +193,14 @@ class CrewCall(unittest.TestCase):
             {"out": json.dumps({"message": SECRET})},
         ):
             with self.subTest(case=case):
-                self.assertEqual(self.read(**case), ([], "work: crew comments not read\n"))
+                self.assertEqual(self.read(**case), ([], "work: crew notes not read\n"))
                 # why: the build's other GitHub reads still run after this one fails
                 self.assertEqual(gh_gate.down(), "")
 
     def test_an_answer_nested_too_deep_gives_no_rows(self) -> None:
         # why: the depth that makes the parser raise differs by python version, so the parser is stood in for
         with mock.patch.object(engineer.json, "loads", side_effect=RecursionError):
-            self.assertEqual(self.read(), ([], "work: crew comments not read\n"))
+            self.assertEqual(self.read(), ([], "work: crew notes not read\n"))
 
     def test_no_call_is_made_when_github_is_already_down(self) -> None:
         gh_gate.mark_down("test")
@@ -218,7 +237,7 @@ class CrewInTheBuild(unittest.TestCase):
         return data["sessions"], data["github"]
 
     def test_the_rows_are_in_work_json_and_nothing_else_of_the_comment(self) -> None:
-        answer = json.dumps([comment(f"{GOOD}\n{SECRET}")])
+        answer = github(comment(f"{GOOD}\n{SECRET}"))
         rows, _ = self.sessions(return_value=subprocess.CompletedProcess([], 0, answer, ""))
         self.assertEqual([(r["name"], r["context"]) for r in rows], [("Cloud Engineer 2", 52)])
 
@@ -235,7 +254,7 @@ class CrewInTheBuild(unittest.TestCase):
             rows, ok = self.sessions(
                 sample=True,
                 reads=meet,
-                side_effect=meet(subprocess.CompletedProcess([], 0, json.dumps([comment(GOOD)]), "")),
+                side_effect=meet(subprocess.CompletedProcess([], 0, github(comment(GOOD)), "")),
             )
         self.assertEqual((len(rows), ok), (1, True))
 
@@ -248,7 +267,7 @@ class CrewInTheBuild(unittest.TestCase):
             mock.patch.object(work_load, "sample", side_effect=lambda repo: real(repo, late)),
             mock.patch.object(work.events, "append") as append,
         ):
-            answer = subprocess.CompletedProcess([], 0, json.dumps([comment(GOOD)]), "")
+            answer = subprocess.CompletedProcess([], 0, github(comment(GOOD)), "")
             rows, ok = self.sessions(sample=True, return_value=answer)
         self.assertEqual((len(rows), ok), (1, True))
         append.assert_not_called()

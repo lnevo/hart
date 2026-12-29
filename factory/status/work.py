@@ -4,7 +4,7 @@
 Nothing here is typed by a coordinator. Sources:
   the event log         factory/agent/events.py (~/.cache/hart/events/*.jsonl)
   GitHub                one `gh pr list` call: open and recent PRs, their branches and merges
-  crew comments         one `gh api` call: each cloud or Windows crew session's own comment on PR #2780 (engineer.py)
+  crew notes            one `gh api` call: each cloud or Windows Engineer's NOTES.md, or its comment on #2780 (engineer.py)
   wiki/projects/*.md    on origin/main: each project's title, Status line and Lead line (or old Coordinator line)
   hook blocks           ~/.cache/hart/hooks/blocks*.jsonl
 

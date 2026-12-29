@@ -15,8 +15,9 @@ from typing import Any
 
 import hartlib.root
 
-hartlib.root.use("factory/agent", "factory/repo")
+hartlib.root.use("factory/agent", "factory/repo", "factory/status")
 
+import engineer  # noqa: E402
 import events  # noqa: E402
 import job_record  # noqa: E402
 import session_registry  # noqa: E402
@@ -261,6 +262,12 @@ def event_measures(now: datetime) -> Measures:
     return out
 
 
+def engineer_measures(now: datetime) -> Measures:
+    if not (rows := engineer.read(now)):
+        raise MeasureError("no context reading of an Engineer in the last 24 hours")
+    return {"engineers_context_full_share": sum(r["context"] >= CONTEXT_FULL for r in rows) / len(rows)}
+
+
 def job_measures(now: datetime) -> Measures:
     rows, bad = job_record.read_all()
     if bad or not rows:
@@ -293,6 +300,7 @@ def ax_measures(tree: Tree, _rubric: Mapping[str, Any]) -> tuple[Measures, dict[
         {
             "transcripts": lambda: transcript_measures(tree.checkout, now),
             "events": lambda: event_measures(now),
+            "engineers": lambda: engineer_measures(now),
             "jobs": lambda: job_measures(now),
             "guards": lambda: guard_measures(tree.checkout, now),
         }

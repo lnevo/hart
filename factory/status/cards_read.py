@@ -39,6 +39,7 @@ AX = {
     "helper_launches": "Helper launches, review forks left out",
     "review_fork_launches": "Code review forks",
     "sessions_context_full_share": "Sessions whose context reached 85%",
+    "engineers_context_full_share": "Cloud and Windows Engineers at 85% context or more, last reading",
     "ready_own_steps_pass_share": "make ready runs not stopped by the tool itself",
     "ready_pass_share": "make ready runs that pass",
     "session_start_hook_seconds": "Session start hooks, median seconds",

@@ -318,7 +318,9 @@ def tty_of(pid: int, w: World) -> str:
         raise Refused(f"the tty of process {pid} could not be read ({err})") from err
     tty = f"/dev/{out.strip()}"
     if not TTY.match(tty):
-        raise Refused(f"process {pid} has no terminal tty ({out.strip() or 'none'})")
+        raise Refused(
+            f"process {pid} has no iTerm2 tty ({out.strip() or 'none'}); an Engineer is cleared with make clear-engineer"
+        )
     return tty
 
 

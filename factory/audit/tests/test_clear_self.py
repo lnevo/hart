@@ -68,6 +68,10 @@ class Start(SelfBase):
 
     def test_start_refuses_without_tasks_closed_and_spawns_nothing(self) -> None:
         self.assertIn("TASKS=closed", self.refused(clear_self.start, self.handover(), False, False, self.world))
+        with mock.patch("test_clear_session.TTY", "/dev/pts/3"):  # why: in WSL no waiter starts only to give up
+            self.assertIn(
+                "make clear-engineer", self.refused(clear_self.start, self.handover(), True, False, self.world)
+            )
         self.assertEqual(self.spawned, [])
 
     def test_start_runs_in_a_main_session_whose_ai_agent_ends_in_agent(self) -> None:

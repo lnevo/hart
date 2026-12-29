@@ -57,6 +57,7 @@ BLOCKED_PROGRAMS |= {"mac_launch.sh"}  # why: make mac-launch's script, owner on
 BLOCKED_PROGRAMS |= {"ship.py land", "ship.py land-wait"}  # why: it merges a PR: the lead's, never a subagent's
 BLOCKED_PROGRAMS |= {"ship.py highball", "ship.py highball-wait"}  # why: a worktree from before the rename has these
 BLOCKED_PROGRAMS |= {"clear_self.py", "clear_session.py"}  # why: run in a subagent, they clear its parent
+BLOCKED_PROGRAMS |= {"clear_engineer.py"}  # why: it types on the Windows box; for the desk and the leads
 BLOCKED_PREFIXES = ("run_serial_mqtt", "pi_")  # pi_*.sh in tools/hosts act on the Pi
 COPIES_TO_HOST = {"scp", "rsync"}
 BLOCKED_MAKE = (
