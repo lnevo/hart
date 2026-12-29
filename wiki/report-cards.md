@@ -98,7 +98,7 @@ Back from 2026-12-27 (owner, D1227-26c0) to show how well agents are managed and
 | Work made easy | Session start hooks | Median seconds per session, all hooks added up | 2 s | 5 s | Every session pays this before any work, so it should be hardly noticed |
 | Work made easy | Failed calls we could fix | Permission, bad arguments and timeouts, as a share of calls; not exit codes, guard refusals or cancels | 0% | 1% | Each one is a wasted turn; 1 in 100 calls is the most that is still good |
 
-Shown and never scored: context at a fresh start and after a clear, how often each of our skills was used in 7 days and which were not used in 30 (the Skill tool or a typed command), the three guard rules that refuse most, jobs that ended, helper models, and the most agents at once.
+Shown and never scored: context at a fresh start (interactive sessions and sdk-cli runs apart) and after a clear, how often each of our skills was used in 7 days and which were not used in 30 (the Skill tool or a typed command), the three guard rules that refuse most, jobs that ended, helper models, and the most agents at once.
 
 ## Taken out, and history
 
