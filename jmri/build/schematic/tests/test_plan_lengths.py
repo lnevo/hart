@@ -240,8 +240,11 @@ class CsvWith(unittest.TestCase):
 
     def test_the_file_and_the_drawing_must_hold_the_same_blocks(self):
         p = self.write([row("1", "Track A", "1.0")])
-        with self.assertRaisesRegex(PL.LengthError, r"only drawn \['Track B'\]"):
-            csv_with({"Track A": 1.0, "Track B": 2.0}, {}, p)
+        got = named(csv_with({"Track A": 1.0, "Track B": 2.0}, {}, p))
+        self.assertEqual(
+            [(r["level"], r["name"], r["plan_in"], r["note"]) for r in got],
+            [("1", "Track A", "1.0", ""), ("1", "Track B", "2.0", "lower level, the plan's length")],
+        )
         p = self.write([row("1", "Track A", "1.0"), row("1", "Track Gone", "1.0")])
         with self.assertRaisesRegex(PL.LengthError, r"rows of no drawn block on any level: \['block:gone'\]"):
             csv_with({"Track A": 1.0}, {}, p)

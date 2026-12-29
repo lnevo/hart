@@ -7,8 +7,9 @@
 
 Each row is keyed by its block's level and device ID: a length worked out for a block by its
 name finds its row through the device master, and the file holds no name, so a rename in devices_field.csv changes no
-row. This is the plan file's one writer; the lengths speed matching measured sit in block_lengths_measured.csv beside
-it (infer_block_lengths.py, hartlib.layout.block_lengths; ADR-039 lane L8).
+row. A drawn block with no row gets one, on every level. This is the plan file's one writer; the lengths speed matching
+measured sit in block_lengths_measured.csv beside it (infer_block_lengths.py, hartlib.layout.block_lengths; ADR-039
+lane L8).
 
 The plan length serves the schematic, the Layout Editor panel and the signal rules on every level; JMRI's block length
 is the operating length, a measured one where speed matching found it, else this (hartlib.layout.block_lengths).
@@ -577,9 +578,9 @@ def csv_with(
     """block_lengths.csv's text with plan_in set from `lengths` (the lower level's blocks, rounded to 0.1 in) and from
     `main_upper` ({block: (level, inches, sensor block)}, main_upper_lengths). Each length finds its row by its block's
     level and device ID (`ids`: block_ids, default the device master's). A row keeps its note; only plan_in is set. A
-    new main or upper block gets a row; main and upper's rows come after the lower level's in level and name order. A
-    lower level part (`parts`: {part: its block}) with no row gets one. LengthError when another drawn lower level block
-    has no row, a row is a block of no level, or a block has no device ID."""
+    drawn block with no row gets one: the lower level's after its other rows in name order, a part's (`parts`: {part: its
+    block}) with a note naming its block; main and upper's rows come after the lower level's in level and name order.
+    LengthError when a part's block has no row, a row is a block of no level, or a block has no device ID."""
     ids = block_ids() if ids is None else ids
     rows = _read_rows(path)
     parts = parts or {}
@@ -596,15 +597,13 @@ def csv_with(
     rest = [r for r in rows if (r["level"], r["id"]) not in name_of]
     have = {name_of[(r["level"], r["id"])] for r in lower_level}
     new = sorted(set(lengths) - have, key=railroad.natural)
-    lost = [b for b in new if b not in parts]
-    if lost:
-        raise LengthError(f"{paths.rel(path)} and the lower level drawing hold different blocks: only drawn {lost}")
-    for b in new:  # a lower level part (a JMRI block of its own since 2026-11-20): on its block's detector
-        if parts[b] not in have:
-            raise LengthError(f"{b} is part of {parts[b]}, which has no row in {paths.rel(path)}")
-        lower_level.append(
-            dict(level="1", id=key_of[b][1], note=f"staging, the plan's length; a part of {parts[b]}, on its detector")
-        )
+    for b in new:
+        note = "lower level, the plan's length"
+        if b in parts:  # a JMRI block of its own since 2026-11-20, on its block's detector
+            if parts[b] not in have:
+                raise LengthError(f"{b} is part of {parts[b]}, which has no row in {paths.rel(path)}")
+            note = f"staging, the plan's length; a part of {parts[b]}, on its detector"
+        lower_level.append(dict(level="1", id=key_of[b][1], note=note))
     for r in lower_level:
         r["plan_in"] = f"{lengths[name_of[(r['level'], r['id'])]]:.1f}"
     want = {(lv, ids[(lv, n)]): n for n, (lv, _i, _s) in main_upper.items()}

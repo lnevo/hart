@@ -27,8 +27,8 @@
 #
 # New lower level block: when device-map says it wrote the rows but held the lower level's masts for want of a plan
 # length (exit 3, build_device_map.EXIT_MASTS_HELD) in a write, the run writes the lengths with plan_lengths.py and runs
-# device-map once more. Where plan_lengths.py stops (no plan file on this machine, or a block it adds no row for: it
-# adds a lower level part's row only), the run stops as at any failed step.
+# device-map once more. Where plan_lengths.py stops (no plan file on this machine, or a part whose block has no
+# row yet), the run stops as at any failed step.
 set -uo pipefail
 cd "$(git rev-parse --show-toplevel)" || exit 1
 # A step that cannot load the schematic-maps plugin fails rather than printing SKIPPED and passing, as in CI (owner,
