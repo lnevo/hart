@@ -25,6 +25,8 @@ ROOT = Path.home() / ".cache/hart/api-jobs"
 LEDGER = ROOT / "ledger.tsv"
 KEY_FILE = Path.home() / ".config/hart/anthropic-api-key"
 LAUNCH_LOG = REPO / "factory/agent/launch_log.py"
+JOB_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,40}")
+JOB_NAME_HELP = "[a-z0-9-], at most 41 characters"
 HELP = "Run one headless claude -p job billed to the Anthropic API key; see tools/api-jobs/README.md."
 
 
@@ -124,8 +126,8 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--brief", help="brief id for the launch log; default: --lane")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args(argv)
-    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,40}", a.name):
-        ap.error("--name must be [a-z0-9-], at most 41 characters")
+    if not JOB_NAME.fullmatch(a.name):
+        ap.error(f"--name must be {JOB_NAME_HELP}")
     return a
 
 
