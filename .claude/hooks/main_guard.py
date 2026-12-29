@@ -3,7 +3,7 @@
 
 Blocks a push to main, any force-push from this repo, a push of every branch, an admin merge (RULES: an id and a Do
 instead line each), killall or `pkill -f` on a name shared with other worktrees, `git add` of everything,
-a track/cmd publish, a JMRI JSON layout command outside the agent Yardmaster's session (R74) and a command that sends a secret file's name off the Mac (private_paths.py, R4). Submodules keep their own rules.
+a track/cmd publish or a JMRI JSON layout command outside the agent Yardmaster's session (R74) and a command that sends a secret file's name off the Mac (private_paths.py, R4). Submodules keep their own rules.
 It also blocks a commit, tag, PR, issue, comment, review or release whose text or body file holds the railroad's private
 name (checked by fingerprint, never spelled out); if that check cannot load, publishing is blocked. A running PanelPro
 or CATS on this machine blocks nothing: the Mac is expendable, and what matters lives on the Pi (AGENTS.md).
@@ -148,11 +148,12 @@ RULES = {
         "Only the owner grants or takes the Yardmaster flag (R74).", "the owner runs `! tools/hosts/operating.sh ...`"
     ),
     "field-command": Rule(
-        "Publishing to the field command topics commands turnouts directly; no one does that (the Yardmaster).",
-        "the agent Yardmaster commands through JMRI; tests use a fake broker",
+        "Publishing to the field command topics commands turnouts; only the session that holds the layout does (R74).",
+        "ask the owner to hand this task the flag: tools/hosts/operating.sh on --by agent <worktree folder>; "
+        "tests use a fake broker",
     ),
     "layout-command": Rule(
-        "Only the current Yardmaster commands turnouts, signals or routes, through JMRI (the Yardmaster).",
+        "Only the current Yardmaster commands turnouts, signals or routes (R74).",
         "ask the owner to hand this task the flag: tools/hosts/operating.sh on --by agent <worktree folder>",
     ),
     "nested-shells": Rule(
@@ -772,11 +773,11 @@ def findings(command: str, cwd: str, project: str, session: str, agent: str = ""
     yield from subagent_land.land_problems(command, agent)
     yield from repo_problems(command, cwd, project)
     yield from checkout_problems(command, cwd, project)
-    if field_publish(command):
+    flag = operating()
+    if field_publish(command) and not holds_layout(flag, cwd, session):
         yield "field-command", f"This publishes to {FIELD_TOPIC}, which commands field turnouts."
     if grant := yardmaster.grant_problem(command, cwd):
         yield "yardmaster-grant", grant
-    flag = operating()
     act = "sends a layout command through JMRI" if yardmaster.layout_write(command) else ""
     act = act or ("starts the sensor mimic" if yardmaster.mimic_start(command) else "")
     if act and not holds_layout(flag, cwd, session):

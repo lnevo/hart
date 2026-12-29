@@ -18,14 +18,14 @@
     },
     {
       "id": "field-command",
-      "decision": "publishes to the field command topics on the layout broker",
+      "decision": "publishes to the field command topics on the layout broker, outside the session that holds the layout",
       "ruling": ["R74"],
       "runs": "hook",
       "programs": ["mosquitto_pub", "python", "node", "perl", "ruby"]
     },
     {
       "id": "yardmaster-grant",
-      "decision": "names operating.sh or the Yardmaster flag file in a command line that is not one of the few listed forms (status, guard, an agent's own off, plain reads)",
+      "decision": "names operating.sh or the Yardmaster flag file in a command line that does more than read the script and is not a listed form (status, guard, an agent's own off)",
       "ruling": ["R74"],
       "runs": "hook",
       "programs": ["operating.sh", "cp", "mv", "ln", "install", "rsync", "ditto", "tee", "dd", "scp", "rm", "touch", "truncate", "cat"]
