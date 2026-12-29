@@ -49,7 +49,7 @@ def program(cmd: SimpleCommand) -> str:
 
 def hidden_text(found: Sequence[SimpleCommand], cmd: SimpleCommand, line: str) -> str:
     # why: what may name the act of a command the text does not show (ssh pi 'cmd', eval, $P ...): its own words, what
-    # why: feeds it and what the line sets its program to; the whole line when that value or a sourced file is unseen
+    # why: feeds it and what the line sets its program to; the whole line when it sources a file that the line writes
     if not cmd.words or (program(cmd) and program(cmd) not in REMOTE_RUNNERS):
         return ""
     fed = feeders(found, cmd) if cmd.input_unseen or cmd.from_input else []
@@ -61,10 +61,7 @@ def hidden_text(found: Sequence[SimpleCommand], cmd: SimpleCommand, line: str) -
         return line
     if not program(cmd):
         values = land_words.assigned(found)
-        read = land_words.readings(cmd.words[0], values)
-        if any((m[1] or m[2]) in values for r in read for m in land_words.VARIABLE.finditer(r)):
-            return line
-        texts += read
+        texts += land_words.readings(cmd.words[0], values)
     return "\n".join([" ".join(cmd.words), *texts])
 
 

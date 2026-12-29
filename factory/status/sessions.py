@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-import json
 import re
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import session_registry
-import tab_title
 
 STALE = timedelta(hours=2)  # why: an older reading is a dead or idle session
 SHORT_NAME = re.compile(r"\Ahart-[0-9a-z]+\Z")
@@ -19,22 +17,11 @@ LIVE = object()  # why: build's default reads the registry; None means no regist
 
 def names(sessions: Path | None = None, titles: Path | None = None) -> dict[str, str]:
     # why: the make tab title, else a hart-xx registry name; the registry's automatic summary is never shown publicly
-    out: dict[str, str] = {}
-    folder = sessions or session_registry.sessions_dir()
-    for f in sorted(folder.glob("*.json")) if folder.is_dir() else ():
-        try:
-            data = json.loads(f.read_text(encoding="utf-8"))
-            sid, name = str(data.get("sessionId") or ""), str(data.get("name") or "").strip()
-        except (OSError, ValueError, AttributeError):
-            continue
-        if sid and SHORT_NAME.match(name):
-            out[sid] = name
-    folder = titles or tab_title.titles_dir()
-    for f in sorted(folder.glob("*.json")) if folder.is_dir() else ():
-        rec = tab_title.read_record(f)
-        if rec is not None and rec.session and rec.title:
-            out[rec.session] = rec.title
-    return out
+    # why: under every id the session had, so a job or a reading from before a /clear still finds it
+    found = session_registry.sessions(sessions, titles) or ()
+    shown = ((s, s.title or (s.name if SHORT_NAME.match(s.name) else "")) for s in found)
+    out = {sid: name for s, name in shown if name for sid in s.ids()}
+    return out | {r.session: r.title for r in session_registry.title_records(titles) if r.session and r.title}
 
 
 def build(
@@ -60,10 +47,11 @@ def build(
         if old in latest and latest[old][0] < when
     }
     rows: list[dict[str, Any]] = []
-    seen: set[str] = set()
-    for sid, (when, ev) in latest.items():
+    seen: set[int] = set()  # why: by process, so a session that was cleared is listed once
+    for sid, (when, ev) in sorted(latest.items(), key=lambda e: e[1][0], reverse=True):
         ids = [sid, *(i for i in ev.get("lineage") or () if isinstance(i, str))]
-        if sid in cleared or now - when > STALE or (live is not None and not any(i in live for i in ids)):
+        pid = next((live[i] for i in ids if i in live), None) if live is not None else None
+        if sid in cleared or now - when > STALE or (live is not None and (pid is None or pid in seen)):
             continue  # why: a closed session's process is gone from the registry (desk, 14:05)
         name = next((known[i] for i in ids if i in known), UNTITLED)
         projects = [p for p in ev.get("projects") or () if isinstance(p, str) and p]
@@ -78,8 +66,10 @@ def build(
                 "at": ev["at"],
             }
         )
-        seen.update(ids)
+        if pid is not None:
+            seen.add(pid)
     for sid, name in known.items():  # why: a running session with no fresh reading is listed, with context null
-        if live is not None and live is not LIVE and sid in live and sid not in seen and name != UNTITLED:
+        if live is not None and sid in live and live[sid] not in seen and name != UNTITLED:
+            seen.add(live[sid])
             rows.append({"session": sid, "name": name, "model": "", "projects": [], "context": None, "at": ""})
     return sorted(rows, key=lambda r: (r["name"].casefold(), r["session"]))

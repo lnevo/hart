@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, field
@@ -291,16 +290,15 @@ def engineers(told: Told | None, crew: list[dict[str, Any]], now: datetime, hide
 
 
 def registry(folder: Path | None = None) -> list[dict[str, Any]]:
-    folder, out = folder or session_registry.sessions_dir(), []
-    for f in sorted(folder.glob("*.json")) if folder.is_dir() else ():
+    out = []
+    for s in session_registry.sessions(folder) or ():
+        stamp = s.entry.get("statusUpdatedAt")
         try:
-            data = json.loads(f.read_text(encoding="utf-8"))
-            pid, sid, stamp = int(data["pid"]), str(data["sessionId"]), data.get("statusUpdatedAt")
             since = datetime.fromtimestamp(stamp / 1000, UTC) if isinstance(stamp, int) else None
-        except (OSError, ValueError, LookupError, TypeError, OverflowError):
+        except (OSError, ValueError, OverflowError):
             continue
-        if session_registry.alive(pid):
-            out.append({"pid": pid, "session": sid, "status": data.get("status"), "since": since})
+        if s.id and session_registry.alive(s.pid):
+            out.append({"pid": s.pid, "session": s.id, "status": s.entry.get("status"), "since": since})
     return out
 
 

@@ -28,21 +28,6 @@ STATUS = re.compile(r"^Status: (\S+)", re.M)
 ADDRESS = "ListAgents lists the names the desk can address"
 
 
-def entry(session_id: str, env: dict[str, str] | None = None, folder: Path | None = None) -> dict[str, Any]:
-    env = dict(os.environ) if env is None else env
-    folder = folder or session_registry.sessions_dir()
-    pid = env.get("CLAUDE_PID", "")
-    # why: the name lives in the registry under the pid through a /clear; the session id there may still be the old one
-    found = read_dict(folder / f"{pid}.json") if pid.isdigit() else {}
-    if found or not session_id:
-        return found
-    for path in sorted(folder.glob("*.json")):
-        data = read_dict(path)
-        if data.get("sessionId") == session_id:
-            return data
-    return {}
-
-
 def lead_of(names: set[str], pages: Path, claimed: dict[str, str] | None = None) -> list[str]:
     out = []
     for page in sorted(pages.glob("*.md")):
@@ -82,26 +67,17 @@ def line(
     folder: Path | None = None,
     titles: Path | None = None,
 ) -> str:
-    data = entry(session_id, env, folder)
-    name = str(data.get("name") or "").strip()
-    sid = session_id or str(data.get("sessionId") or "")
+    pid, own_id, name, title, _ = session_registry.find(session_id, env, folder, titles)
+    sid = session_id or own_id
     ref = f" [{sid[:8]}]" if sid else ""
-    title = own_title(env, titles)
     if not name:
-        why = "no name in Claude Code's session registry" if data else "not found in Claude Code's session registry"
+        why = "no name in Claude Code's session registry" if pid else "not found in Claude Code's session registry"
         known = f"tab title {title}{ref}" if title else f"{why}{ref}"
         return f"This session: {known}, no project known; {ADDRESS}; {advice(title)}"
     leads = lead_of({name, title} - {""}, project / PAGES, claimed_titles(name, sid, env))
     role = f"lead of {', '.join(leads)}" if leads else "no project"
     shown = f"{title}{ref} (ListAgents name {name})" if title and title != name else f"{name}{ref}"
     return f"This session: {shown}, {role} (messages to {name} are for this session; {ADDRESS}); {advice(title)}"
-
-
-def own_title(env: dict[str, str] | None = None, folder: Path | None = None) -> str:
-    env = dict(os.environ) if env is None else env
-    pid = env.get("CLAUDE_PID", "")
-    found = tab_title.read_record((folder or tab_title.titles_dir(env)) / f"{pid}.json") if pid.isdigit() else None
-    return found.title if found else ""
 
 
 def advice(title: str) -> str:
@@ -122,9 +98,8 @@ def started(session_id: str, source: str, env: dict[str, str] | None = None, fol
         return
     tab_title.set_title(tab_title.NEW_TITLE, env)
     tab_title.forget(env)  # why: the tab no longer shows the old title, so its record goes too
-    data = entry(session_id, env, folder)
-    ref = str(data.get("sessionId") or session_id)[:8]
-    name = str(data.get("name") or "").strip() or "-"
+    found = session_registry.find(session_id, env, folder)
+    ref, name = (found.id or session_id)[:8], found.name or "-"
     log = events_log(env)
     try:
         log.parent.mkdir(parents=True, exist_ok=True)
@@ -147,10 +122,9 @@ def last_context(session_id: str, env: dict[str, str] | None = None) -> str:
 
 def ended(session_id: str, reason: str, env: dict[str, str] | None = None, folder: Path | None = None) -> None:
     # why: D1214-8f89 session lifetime and fill rate; a fifth and sixth field, so the four-field readers skip the row
-    data = entry(session_id, env, folder)
-    ref = str(data.get("sessionId") or session_id)[:8] or "-"  # why: as started(), so start and end rows pair by id
-    name = str(data.get("name") or "").strip() or "-"
-    row = [datetime.now().astimezone().isoformat(timespec="seconds"), ref, name, "ended"]
+    found = session_registry.find(session_id, env, folder)
+    ref = (found.id or session_id)[:8] or "-"  # why: as started(), so start and end rows pair by id
+    row = [datetime.now().astimezone().isoformat(timespec="seconds"), ref, found.name or "-", "ended"]
     row += [re.sub(r"\W", "", reason) or "other", last_context(session_id, env)]
     log = events_log(env)
     try:

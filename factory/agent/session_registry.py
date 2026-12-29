@@ -5,9 +5,11 @@ from __future__ import annotations
 import json
 import os
 import re
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
+TITLES_ENV = "HART_TITLES_DIR"  # why: the tests point the title records at a temporary folder
 PROJECTS_ENV = "HART_CLAUDE_PROJECTS"  # why: the tests point the transcript search at a temporary folder
 SESSION_ID = re.compile(r"\A[A-Za-z0-9_-]{1,128}\Z")
 CLEAR_DEPTH = 20  # why: a bound on the walk; a lead clears a few times a day
@@ -17,6 +19,28 @@ LINE_BYTES = 65536  # why: a file-history snapshot line can be large; a cut line
 
 class RegistryError(Exception):
     pass
+
+
+class Record(NamedTuple):
+    title: str
+    session: str
+    pid: int
+    name: str
+    at: str
+
+    def ref(self) -> str:
+        return self.session[:8]
+
+
+class Session(NamedTuple):
+    pid: int
+    id: str
+    name: str
+    title: str
+    entry: dict[str, Any]
+
+    def ids(self) -> list[str]:
+        return lineage(self.id)
 
 
 def projects_dir() -> Path:
@@ -72,6 +96,31 @@ def sessions_dir() -> Path:
     return Path(os.environ.get("HART_SESSIONS_DIR") or Path.home() / ".claude" / "sessions")
 
 
+def titles_dir(env: Mapping[str, str] | None = None) -> Path:
+    env = os.environ if env is None else env
+    return Path(env.get(TITLES_ENV) or Path.home() / ".cache" / "hart" / "titles")
+
+
+def read_record(path: Path) -> Record | None:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return Record(
+            str(data["title"]),
+            str(data.get("session") or ""),
+            int(data["pid"]),
+            str(data.get("name") or ""),
+            str(data.get("at") or ""),
+        )
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def title_records(folder: Path | None = None) -> list[Record]:
+    folder = folder or titles_dir()
+    found = [read_record(f) for f in sorted(folder.glob("*.json"))] if folder.is_dir() else []
+    return [r for r in found if r is not None]
+
+
 def alive(pid: int) -> bool:
     try:
         os.kill(pid, 0)
@@ -82,16 +131,17 @@ def alive(pid: int) -> bool:
     return True
 
 
-def running_sessions(folder: Path | None = None, strict: bool = False) -> dict[str, int] | None:
-    # why: keyed by name and by session id, so a lead renamed after its takeover is found by its event's id
+def sessions(folder: Path | None = None, titles: Path | None = None, strict: bool = False) -> list[Session] | None:
+    """Every session in the registry, running or not; None when the registry cannot be read."""
     folder = folder or sessions_dir()
     if not folder.is_dir():
         return None
     try:
-        listing = [f for f in folder.iterdir() if f.name.endswith(".json")]
+        listing = sorted(f for f in folder.iterdir() if f.name.endswith(".json"))
     except OSError:
-        return None if strict else {}
-    found = {}
+        return None if strict else []
+    named = {r.pid: r.title for r in title_records(titles)}  # why: the pid stays through a /clear, the session id not
+    found = []
     for f in listing:
         try:
             data = json.loads(f.read_text(encoding="utf-8"))
@@ -100,10 +150,30 @@ def running_sessions(folder: Path | None = None, strict: bool = False) -> dict[s
             if strict:
                 return None
             continue
-        if alive(pid):
-            # why: and by the ids it had before each /clear, so a takeover logged under one finds it (F40)
-            found.update({key: pid for key in (name, *lineage(sid)) if key})
+        found.append(Session(pid, sid, name.strip(), named.get(pid, ""), data))
     return found
+
+
+def running_sessions(folder: Path | None = None, strict: bool = False) -> dict[str, int] | None:
+    # why: keyed by name and by session id, so a lead renamed after its takeover is found by its event's id
+    found = sessions(folder, strict=strict)
+    if found is None:
+        return None
+    # why: and by the ids it had before each /clear, so a takeover logged under one finds it (F40)
+    return {key: s.pid for s in found if alive(s.pid) for key in (s.name, *s.ids()) if key}
+
+
+def find(
+    session_id: str, env: Mapping[str, str] | None = None, folder: Path | None = None, titles: Path | None = None
+) -> Session:
+    """The session a hook runs in, with pid 0 when the registry does not know it."""
+    env = os.environ if env is None else env
+    pid, titles = env.get("CLAUDE_PID", ""), titles or titles_dir(env)
+    found = sessions(folder, titles) or []
+    # why: the name lives in the registry under the pid through a /clear; the session id there may still be the old one
+    mine = [s for s in found if str(s.pid) == pid] or [s for s in found if session_id and s.id == session_id]
+    own = read_record(titles / f"{pid}.json") if pid.isdigit() and not mine else None
+    return mine[0] if mine else Session(0, "", "", own.title if own else "", {})
 
 
 def own_entry(folder: Path | None = None) -> dict[str, Any]:
