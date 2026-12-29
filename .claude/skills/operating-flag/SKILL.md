@@ -48,7 +48,7 @@ Whoever holds the flag, and with none set: any command line that names `operatin
 
 A commit message or PR body that names them goes in a file (`make ready BODY_FILE=... MSG_FILE=...`).
 
-A publish to `track/cmd` and a curl write to JMRI's JSON turnout, signal or route API pass only for the agent holder's session. `subagent_guard.py` blocks all of these for subagents under every holder. With the flag clear it lets a subagent's ssh, scp or rsync reach the Windows box, unless the remote command names the broker, a field topic, a JMRI JSON write or another host. `tools/mqtt-mimic` publishes only for an agent holder with `--layout-off` recorded, and clears its retained topics when it stops.
+A publish to `track/cmd` and a curl write to JMRI's JSON turnout, signal or route API pass only for the agent holder's session. `subagent_guard.py` blocks all of these for the named agents in `.claude/agents/` under every holder. With the flag clear it lets a subagent's ssh, scp or rsync reach the Windows box, unless the remote command names the broker, a field topic, a JMRI JSON write or another host. `tools/mqtt-mimic` publishes only for an agent holder with `--layout-off` recorded, and clears its retained topics when it stops.
 
 Mac-only work stays open: tables pull, Mac install, the Mac's PanelPro, `make panelpro-test`.
 
