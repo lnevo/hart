@@ -1,0 +1,6 @@
+column,description,type,required,key,refs,values
+number,"The permanent number: N and four digits, given once and never reused (ADR-033). It comes from no name, switch number, facing or place.",str,yes,yes,,
+kind,"switch: one set of points, so each half of a crossover and of a three-way has its own. crossover: the turnout that throws two halves together. block, mast.",enum,yes,,,switch;crossover;block;mast
+parts,"What the device is, in permanent numbers, a space between them. A crossover: its halves (N0012 N0022). A block: the switch legs round it (N0019.A; A the points, B straight, C diverging), end for a track end, helix for the cut to the next level, and N0011.C+1 for the first cut in the track from that leg. A home mast: the switch leg it stands on. An intermediate mast: its block and its order in it (N0096 1). A hidden mast: its block's track end (N0089 end). Empty for a switch: switch_pieces.csv says how it is recognised.",str,kind=crossover;block;mast,,,
+id,"The device's ID now (hartlib.layout.device_ids), an ordinary value that changes with the switch number or facing. A crossover half has its OS block's tail (switch:7:A-13C). On a retired row, the last one it had.",str,,,,
+retired,"The version of the first plan that no longer had the device. Empty while it is on the railroad.",str,,,,

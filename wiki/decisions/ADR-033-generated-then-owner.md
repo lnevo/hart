@@ -44,3 +44,14 @@ Every device on every level gets its values from three layers, always in this or
 - The first main or upper swap no longer needs a code change.
 - A device the plan no longer has cannot keep its owner values by accident.
 - Each step is a refactor with byte-identical layout outputs, except where its PR lists a diff (the bean comments the owner already chose to unify on 2026-11-23).
+
+## Amendment 2026-12-29: permanent numbers
+
+The ID above still holds a switch number and a mast's direction, so a renumbering or a turned switch changes it. Owner, 2026-12-29: names are not keys, and neither is location.
+
+- **Number.** Every switch, mast and block has a permanent number (`N0012`) in `permanent_numbers.csv`, given once and never reused. The ID stays beside it as an ordinary value until the files keyed on the ID move to the number.
+- **Switch.** One set of points. In a new plan it is recognised by the GUID AnyRail keeps on the track piece, and only when its type and hand agree and either its place or at least half its neighbours do. With no GUID match, the same place, type and every neighbour make it the same switch, rebuilt. `switch_pieces.csv` holds these facts from the last plan.
+- **Crossover.** The turnout that throws two halves together has a number of its own, and is its two halves.
+- **Block.** The switch legs, track ends and cuts round it. A cut is where one track is parted into two blocks.
+- **Mast.** A home mast is its switch and the leg it stands on, an intermediate mast its block and its order in it, a hidden mast its block's track end. Today no leg has two masts and no block two intermediate ones; the build stops if one does.
+- **Not recognised.** An unbuilt device is new and the old number is retired. A wired or owner-set one stops the build and is listed with what looks most like it, for the owner to say it is the same or gone.
