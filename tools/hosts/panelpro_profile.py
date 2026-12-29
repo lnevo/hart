@@ -3,6 +3,7 @@
 
   check-profile   stop unless the profile.xml to patch is the profile JMRI will start, and print its
                   user files folder. A profile other than the live one must have its own user files.
+  checkout-scripts  copy tables.xml with its preference:jython/ scripts pointed at this checkout's own
   quiet-startup   switch off every Start Up item that runs code, except the allowlist below
   backup / seal   copy profile.xml to <profile.xml>.hart-run.bak; after patching, record the patched
                   file's hash in <profile.xml>.hart-run.sha256
@@ -29,10 +30,12 @@ import shutil
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 from hartlib.control import jmri_profile  # noqa: E402
 
@@ -55,6 +58,8 @@ INERT_CLASSES = ("PerformFileModelXml", "ScriptButtonModelXml", "StartupPauseMod
 
 SAFE_PATH = re.compile(r"[A-Za-z0-9._/@+=,:-]+")
 _TAG = re.compile(r"<perform\b[^>]*>")
+JYTHON_LIST = "tools/hosts/pi/jython_scripts.txt"  # what a deploy installs into preference:jython
+_JYTHON_REF = re.compile(r'preference:jython/([^<>"]+)')
 
 
 class ProfileError(Exception):
@@ -149,6 +154,29 @@ def quiet_startup(profile: Path, run_script: str) -> list[str]:
         raise ProfileError(f"{profile}: {run_base} is not in Start Up exactly once, enabled")
     notes.append(f"run: {run_script}" + (" (replaced an earlier entry)" if removed else ""))
     return notes
+
+
+def checkout_scripts(source: Path, out: Path) -> list[str]:
+    """Write `source` (a tables.xml) to `out` with every preference:jython/ script named at its path in this
+    checkout: preference: holds the last deploy's copies, which need not match the tables being tested.
+
+    Refuses a script JYTHON_LIST does not install or the checkout does not hold: no deploy would put it there.
+    """
+    rows = (line.split() for line in (root.REPO_ROOT / JYTHON_LIST).read_text(encoding="utf-8").splitlines())
+    listed = {Path(r[1]).name: root.REPO_ROOT / r[1] for r in rows if len(r) == 2 and not r[0].startswith("#")}
+    used: set[str] = set()
+
+    def swap(m: re.Match[str]) -> str:
+        script = listed.get(m.group(1))
+        if script is None or not script.is_file():
+            raise ProfileError(
+                f"{source} runs preference:jython/{m.group(1)}, which {JYTHON_LIST} does not install from this checkout"
+            )
+        used.add(f"checkout script: {script}")
+        return escape(str(script))
+
+    out.write_bytes(_JYTHON_REF.sub(swap, source.read_bytes().decode("utf-8")).encode("utf-8"))
+    return sorted(used)
 
 
 def _sha(path: Path) -> str:
@@ -401,6 +429,11 @@ JMRI_UNKNOWN = 2  # jmri-running's exit when the check cannot say (pgrep missing
 
 def _dispatch(ap: argparse.ArgumentParser, args: argparse.Namespace) -> None:
     """Run one profile action; a refusal raises ProfileError."""
+    if args.action == "checkout-scripts":
+        if not (args.tables and args.out):
+            ap.error("checkout-scripts requires --tables and --out")
+        print("\n".join(checkout_scripts(args.tables, args.out)))
+        return
     if args.profile is None:
         ap.error(f"{args.action} requires --profile")
     if args.action == "check-profile":
@@ -426,12 +459,23 @@ def _dispatch(ap: argparse.ArgumentParser, args: argparse.Namespace) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    actions = ("check-profile", "quiet-startup", "backup", "seal", "restore", "jmri-running", "mqtt-brokers")
+    actions = (
+        "check-profile",
+        "quiet-startup",
+        "backup",
+        "seal",
+        "restore",
+        "jmri-running",
+        "mqtt-brokers",
+        "checkout-scripts",
+    )
     ap.add_argument("action", choices=actions)
     ap.add_argument("--profile", type=Path)
     ap.add_argument("--launch", help="check-profile: the JMRI -p value (profile id or folder)")
     ap.add_argument("--user-files", help="check-profile: the user files folder the run expects")
     ap.add_argument("--run", help="quiet-startup: the wrapper's own script, added enabled")
+    ap.add_argument("--tables", type=Path, help="checkout-scripts: the tables.xml to copy")
+    ap.add_argument("--out", type=Path, help="checkout-scripts: the copy to write")
     ap.add_argument("--force", action="store_true", help="restore: skip the running and changed checks")
     args = ap.parse_args()
     if args.action == "jmri-running":
