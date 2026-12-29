@@ -43,13 +43,13 @@ def cd_dest(words: Sequence[str]) -> str | None:
     return None if dest.startswith(("-", "+")) or UNSHOWN.search(dest) else os.path.expanduser(dest)
 
 
-# why: a cd surely moves a later part when `&&` alone leads from it there, or when it is no part of a pipe, a chain or
-# why: an `if` and its folder is there; any other cd may fail or not run, so the shell may still be where it was
+# why: a cd surely moves a later part when `&&` alone leads from it there, or when it is no part of a pipe or an `if`
+# why: and its folder is there; any other cd may fail or not run, so the shell may still be where it was
 def surely(parts: Sequence[tuple[str, str]], cd: int, at: int, there: bool) -> bool:
     if not 0 <= cd < at or parts[cd][0] not in ("", ";", "&&"):
         return False
     joins = {join for join, _ in parts[cd + 1 : at + 1]}
-    alone = parts[cd][0] != "&&" and parts[cd][1] in MOVES and parts[cd + 1][0] not in ("|", "|&", "&")
+    alone = parts[cd][1] in MOVES and parts[cd + 1][0] not in ("|", "|&", "&")
     # why: `cd x && for ...; do git ...; done`: the loop's body runs only after the cd did
     body = parts[cd + 1][0] == "&&" and parts[cd + 1][1] in COMPOUND
     body = body and not any(head in shell_parse.CLOSERS for _, head in parts[cd + 1 : at + 1])
@@ -74,7 +74,9 @@ def places(
                 for p in found
             }
         )
-        there = all(p is None or os.path.isdir(p) or under(p, made) for p in moved)
+        # why: a full path is where the line means to go, there or not
+        full = os.path.isabs(dest or "")
+        there = full or all(p is None or os.path.isdir(p) or under(p, made) for p in moved)
         before, found = found, moved if surely(parts, part, cmd.part, there) else found | moved
     return found
 
@@ -90,7 +92,7 @@ def shown(words: Sequence[str], values: Mapping[str, Sequence[str]], cloned: Col
     for word in words:
         read = land_words.readings(word, values)
         text = MKTEMP.sub(new_folder, read[0]) if len(read) == 1 else word
-        text = MKTEMP_AT.sub(lambda m: m[1], text)
+        text = MKTEMP_AT.sub(lambda m: m[1], text).replace("$$", "0")
         out.append(next((TEMP + text[len(c) :] for c in cloned if UNSHOWN.search(c) and under(text, [c])), text))
     return out
 
@@ -102,8 +104,10 @@ def new_folder(found: re.Match[str]) -> str:
 
 
 def makes(words: Sequence[str]) -> list[str]:
-    # why: the folders a command makes: mkdir x, git init x, git clone url x, git worktree add x
+    # why: the folders a command makes: mkdir x, git init x, git clone url x, git worktree add x, make wt TOPIC=x
     head, rest = shell_parse.base(words[0]), [w for w in words[1:] if not w.startswith("-")]
+    if head == "make" and "wt" in rest:
+        return [".claude/worktrees/" + w.removeprefix("TOPIC=") for w in rest if w.startswith("TOPIC=")]
     made = head == "mkdir" or (head == "git" and {"init", "clone", "worktree"} & set(rest))
     return rest if made else []
 

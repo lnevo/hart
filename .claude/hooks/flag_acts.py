@@ -1,12 +1,14 @@
 """Whether a command line takes, clears or hands over the Yardmaster flag (R74), for yardmaster.py.
 
 Each command of the line is read on its own. Reading the script or the flag file, and text that names them, passes.
-Running the script (but for `status` and `guard`), writing the flag file, and setting the variable that names it do not.
+So does setting the variable that names the flag file, as tests do. Running the script (but for `status` and `guard`)
+and writing the flag file do not.
 A command that names one of them and is not known here is refused, and so is a line that cannot be split.
 """
 
 from __future__ import annotations
 
+import ast
 import re
 from collections.abc import Sequence
 
@@ -19,7 +21,6 @@ import subagent_land
 from shell_parse import SimpleCommand, base
 
 NAMES = re.compile(r"operating\.sh|\.hart_operating|HART_OPERATING_FLAG", re.I)
-VARIABLE = "hart_operating_flag"
 SCRIPT = re.compile(r"operating\.sh", re.I)
 FLAG_FILE = re.compile(r"[^\s\\|]*(?:\.hart_operating|\$\{?HART_OPERATING_FLAG)[^\s\\|]*", re.I)
 SCRIPT_IN = re.compile(r"<\s*\S*operating\.sh|(?:\$\(|`)[^)`]*operating\.sh", re.I)
@@ -27,7 +28,7 @@ UNSEEN = re.compile(r"[$`]|\{\}")
 READERS = frozenset(
     "cat head tail grep egrep fgrep rg wc nl cut tr ls stat diff cmp shasum sha256sum md5 echo printf true false cd pwd"
     " sed git find test [ [[ less more comm paste column jq basename dirname realpath file read sort uniq awk"
-    " shellcheck ruff type which".split()
+    " shellcheck ruff type which tar".split()
 )
 FROM_INPUT = READERS - {"sort", "uniq", "awk", "git", "sed", "read", "find"}
 GIT_READS = frozenset("show log diff grep blame ls-files ls-tree cat-file rev-parse status merge-base".split())
@@ -42,11 +43,10 @@ ACTING = {
 }
 WRITERS = frozenset("rm mv cp ln install rsync ditto tee dd scp touch truncate sort uniq sed unlink".split())
 FLAG_WRITES = re.compile(
-    r"(?:.*\.)?(write|write_text|write_bytes|open|unlink|remove|rename|replace|touch|truncate|copy\w*|move|rmtree"
+    r"(?:builtins\.)?(write|write_text|write_bytes|open|unlink|remove|rename|replace|touch|truncate|copy\w*|move|rmtree"
     r"|\w*link\w*)"
 )
 RUN_TEXT = shell_parse.SHELLS | {"source", "."}
-NEVER = re.compile(r"(?!)")
 RECIPE = re.compile(r"[A-Z]\w*")
 
 
@@ -112,22 +112,20 @@ def python_takes(found: Sequence[SimpleCommand], cmd: SimpleCommand) -> bool:
     if letter == "m":
         return names(module) or script_args(argv)
     code = subagent_land.python_code(cmd, ops)[0]
-    if python_acts.code_acts(found, cmd, names, started_takes, NEVER):
+    if python_acts.starts(cmd, takes) or code_writes(code) or script_args(argv if letter else ()):
         return True
-    return code_writes(code) or script_args(argv if letter else ())
-
-
-def started_takes(text: str) -> bool:
-    if takes(text):
-        return True
-    return any(acts.program(c) in WRITERS and UNSEEN.search(" ".join(c.words)) for c in acts.commands(text))
+    return not code and names(fed_text(found, cmd))
 
 
 def code_writes(code: str) -> bool:
-    nodes = land_python.parsed(code) or []
-    if not any(FLAG_FILE.fullmatch(land_python.word(n)) for n in nodes):
-        return False
-    return any(FLAG_WRITES.fullmatch(land_python.dotted(n, {})) for n in nodes)
+    for call in (n for n in land_python.parsed(code) or [] if isinstance(n, ast.Call)):
+        name = call.func.attr if isinstance(call.func, ast.Attribute) else land_python.dotted(call.func, {})
+        texts = [land_python.word(n) for n in ast.walk(call)]
+        mode = next((t for t in texts if re.fullmatch(r"[rwaxbt+]{1,3}", t)), "r")
+        if FLAG_WRITES.fullmatch(name) and any(FLAG_FILE.fullmatch(t) for t in texts):
+            if not name.endswith("open") or re.search(r"[wax+]", mode):
+                return True
+    return False
 
 
 def targets(cmd: SimpleCommand) -> list[str]:
@@ -152,7 +150,8 @@ def written_and_run(found: Sequence[SimpleCommand], cmd: SimpleCommand) -> bool:
     files = {base(f) for f in targets(cmd)}
     held = "\n".join([*cmd.words, cmd.stdin, fed_text(found, cmd), *cmd.raw])
     if python_acts.is_python(cmd):
-        files = {base(c.words[0]) for c in found if c.words and "/" in c.words[0] and base(c.words[0]) in held}
+        files = {base(c.words[0]) for c in found if c.words and re.search(r"/[^/]*\.[^/]*$", c.words[0])}
+        files = {f for f in files if f in held}
     if not files:
         return False
     for run in (c for c in found if c is not cmd and c.words):
@@ -196,14 +195,15 @@ def writes_flag(found: Sequence[SimpleCommand], cmd: SimpleCommand) -> bool:
 
 def dropped(cmd: SimpleCommand) -> bool:
     # why: a wrapper's own option or a redirect before the program may name the flag file (time -o f, flock f)
-    return any(FLAG_FILE.fullmatch(w) and w not in cmd.words for w in cmd.raw)
+    return any(FLAG_FILE.fullmatch(w) and "=" not in w and w not in cmd.words for w in cmd.raw)
 
 
 def command_takes(found: Sequence[SimpleCommand], cmd: SimpleCommand, line: str) -> bool:
     words, name = cmd.words, acts.program(cmd)
-    sets = [*cmd.assigned, *(w.split("=", 1)[0] for w in words[1:] if name in shell_parse.SETTERS)]
-    if VARIABLE in {s.lower() for s in sets} or writes_flag(found, cmd) or dropped(cmd) or written_and_run(found, cmd):
+    if writes_flag(found, cmd) or dropped(cmd) or written_and_run(found, cmd):
         return True
+    if name in shell_parse.SETTERS:
+        return False
     fed = fed_text(found, cmd)
     if not words:
         here = shell_parse.operands(list(cmd.raw))[1]
