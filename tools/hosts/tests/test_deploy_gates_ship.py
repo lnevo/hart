@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import os
 import subprocess
 import sys
@@ -509,6 +510,14 @@ class OperatingFlagRefusal(unittest.TestCase):
                 self.assertNotEqual(
                     0, done.returncode, "a stub host cannot take a deploy: " + done.stdout + done.stderr
                 )
+
+    def test_the_hook_script_reads_the_flag_file_its_environment_names(self) -> None:
+        self.operating("on", "ops session")
+        payload = json.dumps({"tool_input": {"command": "make deploy-layout"}, "cwd": str(ROOT)})
+        done = subprocess.run(
+            [sys.executable, str(HOOK)], input=payload, env=self.env, capture_output=True, text=True, timeout=60
+        )
+        self.assertEqual(2, done.returncode, done.stdout + done.stderr)
 
     def test_deploys_to_a_host_are_refused_while_the_flag_is_set(self) -> None:
         self.operating("on", "ops session")
