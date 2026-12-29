@@ -109,6 +109,8 @@ FAKE_STARTJMRI = """\
 cp "$FAKE_PROFILE_XML" "$FAKE_STATE/profile_at_launch.xml"
 env > "$FAKE_STATE/env"
 echo "$2" > "$FAKE_STATE/launch_arg"
+tables="$(sed -n 's/.*PerformFileModelXml.*name="\\([^"]*tables\\.xml\\)".*/\\1/p' "$FAKE_PROFILE_XML")"
+[[ ! -f "$tables" ]] || cp "$tables" "$FAKE_STATE/tables_at_launch.xml"
 if [[ -n "${FAKE_MARKER_FROM:-}" ]]; then
   printf 'ok\nfake detail\n' > "${!FAKE_MARKER_FROM}"
 fi
@@ -145,6 +147,8 @@ class Sandbox:
             "tools/env/repo_python.sh",
             "tools/hosts/pi/jmri_profile_match.sh",
             "tools/hosts/panelpro_profile.py",
+            "tools/hosts/pi/jython_scripts.txt",
+            f"{SCRIPTS}/hide_band_panels.py",
             "cats/scripts/patch_jmri_startup.py",
         ]:
             dest = self.root / rel
@@ -320,7 +324,8 @@ class StartupScriptsOff(WrapperCase):
                 ]
                 self.assertEqual(1, len(runs), runs)
                 self.assertEqual(1, runs[0].count(f"{self.box.root}/{SCRIPTS}/"), runs[0])
-                self.assertIn(f'name="{self.box.root}/jmri/layouts/hart/output/tables.xml"', launched)
+                if wrapper == "run_sml_discover.sh":  # the smoke test loads a copy (SmokeRunsCheckoutScripts)
+                    self.assertIn(f'name="{self.box.root}/jmri/layouts/hart/output/tables.xml"', launched)
                 self.assertEqual(LIVE_ID, (self.box.state / "launch_arg").read_text().strip())
                 self.assert_restored()
 
@@ -394,6 +399,38 @@ class StartupScriptsOff(WrapperCase):
         self.assertIn("tables.xml is now the discovery base", done.stderr)
         self.assertIn("python3 jmri/build/schematic/build_tables.py", done.stderr)
         self.assert_restored()
+
+
+class SmokeRunsCheckoutScripts(WrapperCase):
+    def smoke(self, script: str) -> subprocess.CompletedProcess[str]:
+        """The smoke test on tables that run preference:jython/`script`, with an older copy installed."""
+        self.tables = self.box.root / "jmri/layouts/hart/output/tables.xml"
+        self.text = TABLES.replace("</layout-config>", f"<script>preference:jython/{script}</script></layout-config>")
+        self.tables.write_text(self.text, encoding="utf-8")
+        installed = self.box.home / "JMRI_UserFiles/jython"
+        installed.mkdir(parents=True, exist_ok=True)
+        (installed / script).write_text("# the last deploy's\n", encoding="utf-8")
+        tmp = self.box.tmp / "tmp"
+        tmp.mkdir(exist_ok=True)
+        done = self.box.run("run_panelpro_smoke_test.sh", self.box.env(TMPDIR=str(tmp)))
+        self.assertEqual([], list(tmp.iterdir()), "the temporary tables are removed")
+        self.assertEqual("# the last deploy's\n", (installed / script).read_text(encoding="utf-8"))
+        self.assertEqual(self.text, self.tables.read_text(encoding="utf-8"))
+        self.assert_restored()
+        return done
+
+    def test_panelpro_loads_tables_that_run_the_checkouts_script(self) -> None:
+        done = self.smoke("hide_band_panels.py")
+        self.assertIn("did not produce a marker", done.stderr)
+        loaded = (self.box.state / "tables_at_launch.xml").read_text(encoding="utf-8")
+        self.assertIn(f"<script>{self.box.root}/{SCRIPTS}/hide_band_panels.py</script>", loaded)
+        self.assertNotIn("preference:jython", loaded)
+
+    def test_a_script_no_deploy_installs_stops_the_run_before_panelpro(self) -> None:
+        done = self.smoke("not_shipped.py")
+        self.assertEqual(1, done.returncode, done.stderr)
+        self.assertIn("preference:jython/not_shipped.py", done.stderr)
+        self.assertFalse((self.box.state / "launch_arg").exists())
 
 
 class Rehearsal(WrapperCase):
