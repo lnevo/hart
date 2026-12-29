@@ -222,8 +222,7 @@ class Chrome(unittest.TestCase):
             rubric["run"].update(settle_s=0, desktop_settle_s=0)
             ctx = {"rubric": rubric, "probe": ux_measure.PROBE.read_text(encoding="utf-8"), "axe": axe}
             try:
-                with ux_cdp.Browser() as browser:
-                    got = ux_dark.measure_page(browser, f"http://127.0.0.1:{server.server_address[1]}/p.html", ctx)
+                got = ux_dark.measure_page(base.chrome(), f"http://127.0.0.1:{server.server_address[1]}/p.html", ctx)
             finally:
                 server.shutdown()
         self.assertEqual({"375": "dark", "1280": "dark"}, got["theme"])

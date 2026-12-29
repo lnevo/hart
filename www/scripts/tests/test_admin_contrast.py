@@ -16,7 +16,6 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("www/scripts")
 import admin_contrast as sweep  # noqa: E402
 import test_ux_measure as base  # noqa: E402
-import ux_cdp  # noqa: E402
 
 
 # why: no page has a palette picker now, so the quick set is each page's own palette; HART_CONTRAST_FULL=1 leaves the list empty (same sweep)
@@ -59,16 +58,9 @@ class Rendered(unittest.TestCase):
                 )
             return rows
 
-        with ux_cdp.Browser() as browser:
-            shared = mock.MagicMock()
-            shared.__enter__.return_value = browser
-            with (
-                mock.patch.object(sweep.ux_cdp, "Browser", return_value=shared),
-                mock.patch.object(sweep, "sweep_page", swept),
-                ThreadPoolExecutor(4) as pool,
-            ):
-                views = pool.map(lambda page: sweep.run([page], list(sweep.THEMES), palettes, None), sweep.PAGES)
-                cls.report = {page: themes for view in views for page, themes in view.items()}
+        with base.shared_chrome(), mock.patch.object(sweep, "sweep_page", swept), ThreadPoolExecutor(4) as pool:
+            views = pool.map(lambda page: sweep.run([page], list(sweep.THEMES), palettes, None), sweep.PAGES)
+            cls.report = {page: themes for view in views for page, themes in view.items()}
 
     def test_no_admin_page_falls_below_aa_in_any_palette(self) -> None:
         self.assertEqual(
