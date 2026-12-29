@@ -79,7 +79,7 @@ class Cleanup(WrapperCase):
 
     def test_timeout_stops_java_even_when_it_ignores_term(self) -> None:
         env = self.box.env(
-            FAKE_MODE="hang", FAKE_IGNORE_TERM="1", HART_PANELPRO_TIMEOUT="1", HART_PANELPRO_KILL_WAIT="1"
+            FAKE_MODE="hang", FAKE_IGNORE_TERM="1", HART_PANELPRO_TIMEOUT="2", HART_PANELPRO_KILL_WAIT="1"
         )
         started = time.monotonic()
         done = self.box.run("run_panelpro_smoke_test.sh", env)
@@ -194,11 +194,11 @@ class Cleanup(WrapperCase):
         self.assertFalse(java_left, err)
         self.assert_restored(box.profile, box.original)
 
-    def launch_slow_exec(self, exec_wait: str | None = None) -> subprocess.CompletedProcess[str]:
-        """pp_launch on a launcher that shows another command line for 0.6 s before it becomes StartJMRI (as
-        every launcher does for a moment after the fork), then a 2 s pp_wait_marker; prints rc=<its result>."""
+    def launch_slow_exec(self, exec_wait: str | None = None, delay: str = "0.6") -> subprocess.CompletedProcess[str]:
+        """pp_launch on a launcher that shows another command line for DELAY s (0.6 by default) before it becomes StartJMRI
+        (as every launcher does for a moment after the fork), then a 2 s pp_wait_marker; prints rc=<its result>."""
         slow = self.box.tmp / "slow_start"
-        slow.write_text("sleep 0.6\nexec -a StartJMRI sleep 30\n", encoding="utf-8")
+        slow.write_text(f"sleep {delay}\nexec -a StartJMRI sleep 30\n", encoding="utf-8")
         script = self.box.tmp / "slow_exec.sh"
         script.write_text(
             f"""set -euo pipefail
@@ -231,7 +231,7 @@ echo "rc=$rc"
 
     def test_a_launcher_that_never_shows_as_startjmri_is_named(self) -> None:
         # The exec wait is bounded: past it the run says so and the wait judges the launcher (here: not ours).
-        done = self.launch_slow_exec(exec_wait="0")
+        done = self.launch_slow_exec(exec_wait="0", delay="1.5")
         self.assertEqual(0, done.returncode, done.stderr)
         self.assertIn("The PanelPro launcher (pid", done.stderr)
         self.assertIn("still does not show as StartJMRI", done.stderr)
