@@ -461,6 +461,7 @@ class PublicPageSources(unittest.TestCase):
             "www/data/gallery.json",
             "www/data/chartiers-lineage.json",
             "www/data/plants-lineage.json",
+            "www/data/publications.json",
             "jmri/layouts/hart/output/tables.xml",
         }
         self.assertEqual((index.name, set(index.source), set(index.counted)), ("counts", index_source, counted))
