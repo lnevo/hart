@@ -83,6 +83,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
+import helix_labels  # noqa: E402
 import panel_items  # noqa: E402  the panel's fixed items and attributes (panel_items.json)
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, INPUTS, hartlib paths and the pinned plugin
 import staging_device_map as sdm  # noqa: E402  the staging device map
@@ -230,6 +231,10 @@ def build(
     named = _names(bands, staging, adds, d)
     base_ix = {i for i, lv in enumerate(levels_of) if lv in STAGING_LEVELS}  # a hidden join has band None: in none
     P = _draw_three_levels(bands, named.names, staging, d, _Items(items, base_ix))
+    try:
+        helix_labels.panel(le_mod, P, bands, pd.DATA)
+    except helix_labels.HelixLabelError as exc:
+        raise BuildError(f"helix labels: {exc}") from exc
     _check_drawn(root, P, named, base_ix, le_mod)
     _add_panel(root, P, items, base_ix, d)
     _finish_three_levels(root, P, d)

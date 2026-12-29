@@ -79,6 +79,7 @@ hartlib.root.use("www/scripts")  # screenshot.py is a script, not a package: imp
 from screenshot import ChromeMissing, find_chrome  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
+import helix_labels  # noqa: E402
 import host_screen  # noqa: E402
 
 # the plugin's title box (it grows for a long title line), drawn after the drawing itself
@@ -332,7 +333,8 @@ def fingerprint(commit: str | None) -> dict | None:
         return None
     try:
         view = layer_files.view(DATA)
-        inputs = {"plugin": commit, "script": _sha(SCRIPT)}
+        inputs = {"plugin": commit, "script": _sha(SCRIPT), "helix_labels.py": _sha(Path(helix_labels.__file__))}
+        inputs[layer_files.HELIX_TO_LABELS] = str(not helix_labels.words_off(DATA))
         inputs.update({f"inputs/{g}": _sha(GRAPHS / g) for g, _ in INPUTS})
         inputs.update({n: _sha(view / n) for n in view_files() if (view / n).is_file()})
         target = OUT / "schematic-system-draft.svg"
@@ -468,7 +470,7 @@ def draw() -> str:
         print(run.stdout + run.stderr, end="")
         if run.returncode:
             raise DrawFailed(run.returncode)
-        return svg.read_text()
+        return helix_labels.sheet(svg.read_text(), DATA)
 
 
 def draw_stations() -> dict[str, str]:
@@ -502,7 +504,8 @@ def draw_stations() -> dict[str, str]:
         for run in runs:
             if run.returncode:
                 raise DrawFailed(run.returncode)
-        return {f.name: f.read_text() for f in sorted(Path(tmp).glob("*/*.svg"), key=lambda f: f.name)}
+        drawn = sorted(Path(tmp).glob("*/*.svg"), key=lambda f: f.name)
+        return {f.name: helix_labels.sheet(f.read_text(), DATA) for f in drawn}
 
 
 # why: level sheets take most of the time (6.9, 6.0, 1.8 s; station cuts under 1 s), so each gets its own process

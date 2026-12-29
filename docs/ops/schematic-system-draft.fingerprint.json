@@ -1,23 +1,25 @@
 {
   "_note": "written by publish_draft.py when it publishes; --check skips the drawing while it matches",
   "inputs": {
+    "helix_labels.py": "918a625400a41c4c9969d74be19adbf572fc5ade725b1e209428ea72bd01e3db",
+    "helix_to_labels": "False",
     "inputs/main.json": "6734aa5052cc00e4249f381f9af05f2b27dee26d8a6fc0e39293e9fa6d10bb49",
     "inputs/staging.json": "09d274077d2881c78c6cbb1ba2ba5769513c020909ca50732d08b0ef6b1ffd2c",
-    "plan_overrides.json": "4881ac47962203baf32d4f0aaad37d4f3e7ae014debdad4988c8a4eac7ce58c1",
+    "plan_overrides.json": "7f79f35837d6053f6876af68a7d4294eb931b4260449d3b5d7a57b63e531c8fb",
     "plugin": "0e325b082648609bf451a9c820c88f69770b1b5a",
     "preferences.json": "e22324159315aadb523f09844c5bda9618b309ad6c412f1b2def99982fecbf4a",
-    "script": "7969992591aa7e5260d2f04ed152f6b4016b1452d17d021ac2f75d9a67790283",
+    "script": "4936374c4fb28a474d1810a21f9a645f36e7d3e343a67661a90c6ce6e77c985f",
     "signals.json": "cb671468b9f0877b5cf504c3675333babdcd62d6e703da335a7ff36e5ca8f7d5"
   },
   "sheets": {
-    "schematic-system-draft.svg": "eea2b8bd8c9272b8e40d41374c9a802d167df8e2f3377d35358de948b95c392c",
+    "schematic-system-draft.svg": "5145dd8487bf0c67f21d8350e8f79accff12f8b07ea3e44e0bb7cffe892461b4",
     "stations/barn.svg": "ebcc27a116da8a1d369fbc12b8ef70efa02c22f19676ce445c67b02497da6d51",
     "stations/brick-and-plane.svg": "2d5d98f9efc2491b4a87f30551b132b3017bcba889e532d20e72e081917517eb",
     "stations/coke-works.svg": "2a534b21db8530ebca45ee78fe160fc189a3745a2915c63ca637859003120220",
     "stations/east-end.svg": "ada38395f1c0405eb95e2e86c70db9d9fb94c663a9947c3c5cad6b12595a2672",
-    "stations/lower-level.svg": "194f25403cb2158020dac9d0eeee5f0f384e75393165ef85430e43b26a23b8e1",
-    "stations/main-level.svg": "96e95647de74a98e117c80082d74444e093046931589960393eff5e1eb40dc6f",
-    "stations/princess.svg": "75e35c0be2ec19e9514685f0ad80b58a83eeb4d4af7b3fc50a5969bd6101a68f",
+    "stations/lower-level.svg": "178f39bad05a0e7c2cd3fedf476ad12f420881c65f670b125ce94b9a86fca44e",
+    "stations/main-level.svg": "f9c6d6c276268786b58598a02a410dc7c93e7447318ca5c4611b88f93fe848b9",
+    "stations/princess.svg": "5f0c0b91171ea5b462711d44d273807cced13ab1a7b89fe04f1d820df8ed3a32",
     "stations/south-yard-and-east-end.svg": "3b5bcc92cc4420a9b443cf4ce9e84b48a0489bc6b9d4148b6b4781ea84ae05b3",
     "stations/south-yard.svg": "fcf034ebb8eca579e27f4f8e87b42b3901522c319fb6edb43b8d75427e4fd243"
   },

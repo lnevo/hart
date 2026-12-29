@@ -79,10 +79,11 @@ DESK_KEYS = (
     DESK_LINK_RUN,
     DESK_LEFT_COLUMNS,
 )
+HELIX_TO_LABELS = "helix_to_labels"  # preferences: false prints the helix tag alone on the sheets and the LE panels
 # why: hart's own keys, out of the plugin's view so a change never re-solves the sheet
 HART_ONLY = {
     "plan_overrides": ("direction_breaks", "_direction_breaks"),
-    "preferences": (*DESK_KEYS, "_desk_look"),
+    "preferences": (*DESK_KEYS, "_desk_look", HELIX_TO_LABELS, "_helix_to_labels"),
 }
 
 
