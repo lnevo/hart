@@ -16,7 +16,7 @@ Cross-cutting Digicon signal beans, CATS Digicon panels and LCOS firmware: LCOS 
 
 ## Levels
 
-The JMRI page has Staging, Main and Upper tabs. The lower level is the LCOS plant: clicks go through `mimic_relay.py` as MQTT feedback. Main and upper run on virtual JMRI devices (`hartlib.layout.level_devices`), listed from the main and upper rows of the device master and grouped by control point or region; their clicks post the turnout or sensor state to JMRI over the JSON WebSocket, only for names with the `IT:HART:C3:` or `IS:HART:C3:B:` prefix, and nothing reaches MQTT. The Mac mimic talks only MQTT, so it shows the lower level alone.
+The JMRI page has Lower, Main and Upper tabs. The lower level is the LCOS plant: clicks go through `mimic_relay.py` as MQTT feedback. Main and upper run on virtual JMRI devices (`hartlib.layout.level_devices`), listed from the main and upper rows of the device master and grouped by control point or region; their clicks post the turnout or sensor state to JMRI over the JSON WebSocket, only for names with the `IT:HART:C3:` or `IS:HART:C3:B:` prefix, and nothing reaches MQTT. The Mac mimic talks only MQTT, so it shows the lower level alone.
 
 ## Behavior
 
