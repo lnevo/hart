@@ -40,7 +40,7 @@ UX_LIMIT_S = 90 * 60
 # why: a label names one comparable line of points; data lost drift and reads the repo only, so it starts a new one
 # why: the project card holds other areas than before; lean is shown and gets no score
 # why: the ux points scored by hand are v2
-LABELS = {"code": "v2", "data": "v2-repo", "project": "v5", "lean": "counts", "ux": "v2-nightly", "ax": "v3"}
+LABELS = {"code": "v2", "data": "v2-repo", "project": "v6", "lean": "counts-v2", "ux": "v2-nightly", "ax": "v4"}
 UNSCORED = ("lean",)
 READERS = re.compile(r"load_workbook|read_excel")
 

@@ -112,7 +112,7 @@ class AxTest(unittest.TestCase):
             with self.assertRaisesRegex(MeasureError, "another shape"):
                 source()
 
-    def test_only_listed_guards_of_this_week_count(self):
+    def test_only_listed_guards_of_the_window_count(self):
         write(self.repo / ".claude/hooks/guards.json", {"guard": [{"id": "push"}]})
         rows = [{"at": AT, "rule": "push"}, {"at": AT, "rule": "free text"}, {"at": OLD, "rule": "push"}]
         write(ax.HOOKS_LOG / "blocks.jsonl", *rows)
@@ -150,8 +150,8 @@ class AxTest(unittest.TestCase):
         kinds = ("fresh_start_interactive", "fresh_start_sdk_cli", "after_clear")
         self.assertEqual([got[f"context_tokens_{kind}"] for kind in kinds], [1000, 990, 2000])
         self.assertEqual(got["session_start_hook_seconds"], 1.5)  # why: the median of 4.5, 1.5 and 1.5
-        self.assertEqual((got["skills_used_7_days"], got["skill_idle_uses_30_days"]), (1, 0))
-        self.assertEqual(got["skill_used_uses_7_days"], 2)
+        self.assertEqual((got["skills_used_1_day"], got["skill_idle_uses_30_days"]), (1, 0))
+        self.assertEqual(got["skill_used_uses_1_day"], 2)
 
     def test_a_red_test_is_not_a_fault_of_make_ready(self):
         ready = [{"exit": 0}, {"exit": 0}, {"exit": 1, "step": "tests"}, {"exit": 1, "step": "push"}]
