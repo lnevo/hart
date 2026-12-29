@@ -271,6 +271,7 @@ class ImportClosure(unittest.TestCase):
             "for x in ():\n    pass\nelse:\n    import m\n",
             "match 1:\n    case 1:\n        with open('x'):\n            import m\n",
             "import importlib\nf = lambda: importlib.import_module('m')\n",
+            "import importlib\nimportlib.import_\N{FULLWIDTH LATIN SMALL LETTER M}odule('m')\n",
         )
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

@@ -31,6 +31,7 @@ import ast
 import csv
 import functools
 import sys
+import unicodedata
 from collections import deque
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
@@ -266,7 +267,8 @@ def _file_imports(path: Path, mtime_ns: int, size: int) -> list[tuple[int, str]]
         tree = ast.parse(text)
     except (OSError, UnicodeDecodeError, SyntaxError, ValueError):
         return []
-    return _imported_names(ast.walk(tree) if "import_module" in text else _statements(tree))
+    names = text if text.isascii() else unicodedata.normalize("NFKC", text)
+    return _imported_names(ast.walk(tree) if "import_module" in names else _statements(tree))
 
 
 def _names(p: str, box: str) -> bool:
