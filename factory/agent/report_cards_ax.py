@@ -30,7 +30,7 @@ CONTEXT_FULL = 85
 OWN_STEPS = ("start", "commit", "merge", "push")  # why: a red check or test is the change's fault, not the tool's
 ODD = (ValueError, KeyError, TypeError, AttributeError)  # why: a record of another shape costs itself, not its source
 DROPPED_AT_MOST = 0.01
-STARTS = {"SessionStart:startup": "context_tokens_fresh_start", "SessionStart:clear": "context_tokens_after_clear"}
+SCRIPTED = "sdk-cli"  # why: Claude Code's entrypoint for a run without a person; every other one is interactive
 MODEL = re.compile(r"claude-[a-z0-9.-]+")
 NEEDED = re.compile(rb'"type":"assistant"|"is_error":true|"hookEvent":"SessionStart"')
 SKILL = re.compile(
@@ -62,6 +62,14 @@ class Transcript:
     model: str = ""
     hook_ms: float = 0.0
     source: str = ""
+    entrypoint: str = ""
+
+    def start_measure(self) -> str | None:
+        if self.source == "SessionStart:clear":
+            return "context_tokens_after_clear"
+        if self.source == "SessionStart:startup":
+            return f"context_tokens_fresh_start_{'sdk_cli' if self.entrypoint == SCRIPTED else 'interactive'}"
+        return None
 
 
 @dataclass
@@ -112,6 +120,7 @@ def add_record(got: Transcript, rec: Mapping[str, Any], named: set[str], since: 
     at = rec.get("timestamp") or ""
     before = "" < at < since
     if rec.get("type") == "assistant":
+        got.entrypoint = got.entrypoint or str(rec.get("entrypoint") or "")
         add_reply(got, message, blocks, at)
     if before:
         got.calls.clear()  # why: a call before the window is not one of this week's
@@ -187,11 +196,11 @@ def helper_measures(
 
 
 def session_measures(sessions: list[Transcript], since: str) -> Measures:
-    out: Measures = {}
-    for source, name in STARTS.items():
-        sizes = [t.first_context for t in sessions if t.source == source and t.first_context and t.began >= since]
-        if sizes:
-            out[name] = statistics.median(sizes)
+    sizes: dict[str, list[int]] = {}
+    for t in sessions:
+        if (name := t.start_measure()) and t.first_context and t.began >= since:
+            sizes.setdefault(name, []).append(t.first_context)
+    out: Measures = {name: statistics.median(got) for name, got in sizes.items()}
     if hooks := [t.hook_ms / 1000 for t in sessions if t.hook_ms and t.replies]:
         out["session_start_hook_seconds"] = statistics.median(hooks)
     return out
