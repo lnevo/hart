@@ -56,13 +56,13 @@ class ReadMeta(unittest.TestCase):
             self.read(meta)
 
     def test_a_bbox_of_other_than_four_numbers_stops(self) -> None:
-        meta = self.changed(lambda m: m["levels"]["staging"].update(bbox=[0, 0, 1]))
-        with self.assertRaisesRegex(LF.LevelsPageError, "staging level 'bbox' has 3 values, expected 4"):
+        meta = self.changed(lambda m: m["levels"]["lower"].update(bbox=[0, 0, 1]))
+        with self.assertRaisesRegex(LF.LevelsPageError, "lower level 'bbox' has 3 values, expected 4"):
             self.read(meta)
 
     def test_a_label_that_is_no_text_stops(self) -> None:
-        meta = self.changed(lambda m: m["levels"]["staging"].update(labels=["5", 7]))
-        with self.assertRaisesRegex(LF.LevelsPageError, r"staging level 'labels'\[1\] is int"):
+        meta = self.changed(lambda m: m["levels"]["lower"].update(labels=["5", 7]))
+        with self.assertRaisesRegex(LF.LevelsPageError, r"lower level 'labels'\[1\] is int"):
             self.read(meta)
 
     def test_a_helix_or_ramp_row_missing_a_key_or_not_a_list_stops(self) -> None:
