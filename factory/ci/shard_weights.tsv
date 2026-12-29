@@ -19,8 +19,6 @@ unit-guards test_ship_rescue	5
 unit-guards test_ship_rows	4
 unit-guards test_ship_tidy	14
 unit-guards test_snapshot_golden	6
-unit-guards test_status_portal	4
-unit-guards test_triage	4
 unit-guards test_unit_imports	4
 unit-guards tiny	47
 unit-hart-ops	12
