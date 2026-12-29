@@ -235,7 +235,7 @@ class DeviceNames(unittest.TestCase):
             }
 
         self.assertEqual(
-            hidden(le_mod.le_labels.hide_names(drawn, page)), {"Staging": [], "Main": ["101-103"], "Coke": []}
+            hidden(le_mod.le_labels.hide_names(drawn, page)), {"Lower": [], "Main": ["101-103"], "Coke": []}
         )
 
     def test_named_bands_join_a_crossovers_halves_and_name_one_track_per_block(self) -> None:

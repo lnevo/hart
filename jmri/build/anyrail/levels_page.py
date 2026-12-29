@@ -202,6 +202,10 @@ def _and(items: list[str]) -> str:
     return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
 
 
+def level_words(meta: Meta) -> str:
+    return _and([LEVEL_NAMES[level].lower() for level in drawn_levels(meta)])
+
+
 def figures(levels: Path, meta: Meta) -> dict[str, str]:
     """{level: its drawing}, from the level's svg in `levels`."""
     out = {}
@@ -223,10 +227,10 @@ def intro_text(meta: Meta) -> str:
     up = ", and a ramp of %.1f m of flex climbs from the main level to the upper level" % ramp["flex_m"] if ramp else ""
     return (
         "<p>Track plans of the %s levels, drawn to scale in centimetres from layout plan version %s. "
-        "Staging lies %s below the main level%s. Two helix tracks join staging to the main level%s.%s "
+        "The lower level lies %s below the main level%s. Two helix tracks join it to the main level%s.%s "
         "The drawings show track only and are generated from the plan file by script; "
         "each turnout carries its switch number on the railroad.</p>"
-        % (_and(drawn_levels(meta)), meta["plan"], height_text(lv["staging"]["height_cm"]), above, up, lines_text(meta))
+        % (level_words(meta), meta["plan"], height_text(lv["staging"]["height_cm"]), above, up, lines_text(meta))
         + summary_table(meta)
         + '<p class="muted">Switch parts are the plan&rsquo;s turnouts. Flex track is the total length of the flex pieces on the level, ramps included.</p>'
     )
@@ -250,7 +254,7 @@ def lengths_text(plan: str, loop: list[TimedRow], run: list[TimedRow], notes: Ma
     loco, slow, fast = run_passes((r.name for r in run), notes)
     return (
         "<h3>Plan lengths and timed lengths</h3>"
-        "<p>Staging is drawn and signalled on the plan&rsquo;s lengths. JMRI holds a timed length for the blocks a loco was timed over and the plan length for the rest. "
+        "<p>The lower level is drawn and signalled on the plan&rsquo;s lengths. JMRI holds a timed length for the blocks a loco was timed over and the plan length for the rest. "
         "The test loop was timed over %s with each block taken as its share of the loop, fitted to the turnout positions of plan %s. "
         "%s timed the Switch 5 to Switch 15 run on two passes at different speeds (steps %s and %s). "
         "The loop blocks add up to %s in timed against %s in on plan %s.</p>"
@@ -296,7 +300,7 @@ def helix_text(meta: Meta, helix: list[HelixRow]) -> str:
     higher = sorted((r.top for r in helix if r.top_cm > mid["height_cm"]), key=switch_key)
     on = " to the low line, and the track to Switch %s climbs on to the high line" % _and(higher) if higher else ""
     h = (
-        '<div class="tw"><table><thead><tr><th>Helix track</th><th class="n">From staging</th><th class="n">To main</th>'
+        '<div class="tw"><table><thead><tr><th>Helix track</th><th class="n">From lower</th><th class="n">To main</th>'
         '<th class="n">Run, in</th><th class="n">Below %g cm, in</th><th class="n">Above, in</th></tr></thead><tbody>'
         % cut
     )
@@ -306,9 +310,9 @@ def helix_text(meta: Meta, helix: list[HelixRow]) -> str:
             '<td class="n">%.1f</td><td class="n">%.1f</td></tr>'
         ) % (r.shown, r.foot, r.top, r.run_in, r.below_in, r.above_in)
     return (
-        "<p>The two helix tracks run from Switches %s on staging up to Switches %s on the main level, a rise of %s%s. "
+        "<p>The two helix tracks run from Switches %s on the lower level up to Switches %s on the main level, a rise of %s%s. "
         "The steepest piece of flex in any ramp is %.2f%%. The run is the plan&rsquo;s length from switch to switch, flex and straight track together; "
-        "the schematic draws staging&rsquo;s share, up to the %g cm cut, and the main level&rsquo;s share above it. "
+        "the schematic draws the lower level&rsquo;s share, up to the %g cm cut, and the main level&rsquo;s share above it. "
         'More on the <a href="../helix/index.html">helix page</a>.</p>'
         % (
             _and(sorted({r.foot for r in helix}, key=switch_key)),
@@ -378,7 +382,7 @@ def body(t: Sections) -> str:
     upper = '<section id="upper"><h2><span class="num">03</span>Upper level</h2>' + t.upper + "</section>"
     return (
         t.intro
-        + '<section id="staging"><h2><span class="num">01</span>Staging level</h2>'
+        + '<section id="staging"><h2><span class="num">01</span>Lower level</h2>'
         + t.staging
         + t.lengths
         + "</section>"
@@ -423,7 +427,7 @@ SITE = """<!DOCTYPE html>
       <nav class="feature-toc" aria-label="On this page">
         <h2>On this page</h2>
         <ol>
-          <li><a href="#staging">Staging level</a></li>
+          <li><a href="#staging">Lower level</a></li>
           <li><a href="#main">Main level</a></li>@UPPER_LINK@
           <li><a href="#helix">Helix</a></li>
         </ol>
@@ -473,7 +477,7 @@ def render(levels: Path) -> tuple[str, str]:
     if not isinstance(plan, str) or not PLAN_VERSION.fullmatch(plan):
         raise LevelsPageError(f"the plan version is a number like 5.6I, not {plan!r}")
     t = sections(levels, meta)
-    names = _and(drawn_levels(meta))
+    names = level_words(meta)
     fills = {
         "@PLAN@": plan,
         "@LEVELS@": names,
@@ -493,7 +497,7 @@ def panel_section(png: Path) -> str:
     except OSError as exc:
         raise LevelsPageError(f"cannot read the panel picture {png} ({exc.strerror})") from exc
     return (
-        '<section class="panel"><h3>The panel, for comparison</h3><p class="muted">Layout Editor view of the built staging level, not to scale.</p>'
+        '<section class="panel"><h3>The panel, for comparison</h3><p class="muted">Layout Editor view of the built lower level, not to scale.</p>'
         '<img alt="Layout Editor panel" src="data:image/png;base64,%s"></section>' % data
     )
 

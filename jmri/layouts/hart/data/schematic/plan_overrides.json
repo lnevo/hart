@@ -256,7 +256,7 @@
     "_note": "What each track end is: [switch, leg, kind, to], a bumper or the helix and the level it climbs to. A track's name is its block row's in devices_field.csv, by id (hartlib.layout.track_names); the name edit is made from those rows (naming-layers step 3, 2026-11-24)."
    }
   ],
-  "level_title": "Staging level",
+  "level_title": "Lower level",
   "level": 1,
   "mast_prefix": "Mast ",
   "helix_side": "east",
@@ -499,6 +499,7 @@
   },
   "_helix_side": "Fact, not a preference: Helix Outer comes up at the west end of the main level, at Switch 101, and Helix Inner goes down at its east end, at Switch 125.",
   "helix_to": "Staging",
+  "_helix_to": "Not printed anywhere: this word only holds the room of the old HELIX TO STAGING label, which the plugin lays the main level out around. The sheets and panels print the tag, H1 or H2 (preferences.json helix_to_labels; owner, D1229-fc48). A longer or shorter word here moves track.",
   "mast_prefix": "Mast ",
   "milepost_origin": {
    "switch": "109",

@@ -1239,8 +1239,8 @@
       "Princess",
       "Switches 35 to 39"
     ],
-    "staging-level": [
-      "Staging level",
+    "lower-level": [
+      "Lower level",
       "Switches 1 to 39"
     ],
     "main-level": [
@@ -1253,15 +1253,15 @@
     ]
   },
   "levels": [
-    "staging-level",
+    "lower-level",
     "main-level",
     "coke-works"
   ],
   "schematic": {
     "title": "System schematic",
-    "caption": "System schematic: staging, main level and Coke Works.",
+    "caption": "System schematic: lower level, main level and Coke Works.",
     "svg": "crew/maps/schematic/system-schematic.svg",
     "pdf": "crew/maps/schematic/system-schematic.pdf",
-    "alt": "System schematic of the whole layout: staging, main level and Coke Works, with switch numbers, track names and masts."
+    "alt": "System schematic of the whole layout: lower level, main level and Coke Works, with switch numbers, track names and masts."
   }
 }

@@ -105,7 +105,7 @@ class Checks(unittest.TestCase):
             return {"nodes": nodes, "strands": strands}
 
         bands = [
-            ("Staging level", band(switch("9", "C")), {"level": 1}),
+            ("Lower level", band(switch("9", "C")), {"level": 1}),
             ("Main level", band(switch("227A", "C"), switch("201", "B")), {"level": 2}),
         ]
         self.assertEqual(master.startup_thrown(bands), frozenset({"227"}))

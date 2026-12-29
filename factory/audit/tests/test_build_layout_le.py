@@ -280,7 +280,7 @@ class Built(unittest.TestCase):
         texts = {lb.get("text") for lb in self.le.findall("positionablelabel")}
         prefix = B.schematic()[1]["le_labels"]["switch_prefix"]  # the page's: as the label layer writes them
         self.assertTrue(
-            {"STAGING LEVEL", "MAIN LEVEL", "Main West", "COKE WORKS", prefix + "39", prefix + "131"} <= texts, texts
+            {"LOWER LEVEL", "MAIN LEVEL", "Main West", "COKE WORKS", prefix + "39", prefix + "131"} <= texts, texts
         )
         self.assertEqual(len(self.le.findall("layoutShape")), 6)  # four helix ends, two connector ends
 

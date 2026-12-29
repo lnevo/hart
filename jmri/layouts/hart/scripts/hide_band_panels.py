@@ -1,4 +1,4 @@
-# JMRI Jython: hide the band panels (Staging Level, Main Level, Coke Works) once PanelPro or CATS has opened them.
+# JMRI Jython: hide the band panels (Lower Level, Main Level, Coke Works) once PanelPro or CATS has opened them.
 #
 # LogixNG IQ:AUTO:0001 ("Hide windows on start") runs this at init as IQC:AUTO:0005. The band panels are reference
 # copies of HART Railroad, one per band (jmri/build/schematic/band_panels.py). A LogixNG Window
@@ -21,7 +21,7 @@ from jmri.util import JmriJFrame, ThreadingUtil
 
 
 class HartBandPanelHider(object):
-    BAND_PANELS = ("Staging Level", "Main Level", "Coke Works")
+    BAND_PANELS = ("Lower Level", "Main Level", "Coke Works")
     STABLE = 6
     MAX_TRIES = 120
     DELAY_MS = 500

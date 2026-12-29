@@ -14,13 +14,14 @@ from hartlib.layout import layer_files
 
 from cats_panel_bound import Band, Bands
 from cats_panel_facts import CatsPanelError
+from helix_labels import HELIX_TO
 
 Cell = tuple[int, int]  # a desk cell: (column, row)
 
 NAME_REACH = 3  # cells a name may move along its track to clear a helix coil
 END_GAP_PX, END_REACH = 5, 4  # the least clear space between a track end or coil and its label; cells it may stand off
 END_FONT = "FONT_LABEL"  # a helix tag's type, the switch numbers'
-HELIX_TO, LINK_TO = "HELIX TO ", ": TO "  # how the plugin words an end label (cats.panel's end_labels)
+LINK_TO = ": TO "  # how the plugin words a connector's end label (cats.panel's end_labels)
 
 
 class Look(NamedTuple):

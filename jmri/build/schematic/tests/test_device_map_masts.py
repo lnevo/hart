@@ -613,7 +613,7 @@ class EdgeCases(unittest.TestCase):
 
     def test_the_levels_are_read_on_first_use(self):
         self.assertFalse(hasattr(dmp, "LEVELS"))
-        self.assertEqual(dmp.levels(), {"Staging level": 1})
+        self.assertEqual(dmp.levels(), {"Lower level": 1})
 
 
 class MainUpperMemory(unittest.TestCase):
