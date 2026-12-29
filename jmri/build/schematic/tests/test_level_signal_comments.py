@@ -1,4 +1,4 @@
-"""Each main and upper bean's comment, in staging's form (naming-layers step 11): a head's and a
+"""Each main and upper bean's comment, in the lower level's form (naming-layers step 11): a head's and a
 mast's name its planned physical device, or nothing after the place when the draft plant has no board room for it
 (ADR-024), never "planned ?". build_device_map.py writes the text into each row's bean_comment
 (device_map_rows.bean_cells, naming-layers steps 9 and 11); hartlib.layout.tables_build.master_beans puts it on the bean."""
@@ -78,7 +78,8 @@ class Comments(unittest.TestCase):
         self.assertFalse([c for c in got.values() if "?" in c or c.endswith("planned ")])
 
     def test_the_place_is_the_rows_jmri_comment_when_it_has_one(self):
-        """As on staging's masts: the row's jmri_comment ("Peninsula | buffer stop" for a hidden mast with no cp)."""
+        """As on the lower level's masts: the row's jmri_comment ("Peninsula | buffer stop" for a hidden mast with no
+        cp)."""
         made = rows("120RA", ["120RA_Top"], "")
         made[0]["jmri_comment"] = "Peninsula | Switch 119"
         got = comments(made)
@@ -157,7 +158,7 @@ class Comments(unittest.TestCase):
 
     def test_only_rows_the_build_makes_a_bean_for_get_cells(self):
         """A spare detector, a helix block (even one given a jmri_name), an LCC alias, a feedback row, a row with
-        assignment none and a staging row get no cells (makes_bean); a main turnout and detector do."""
+        assignment none and a lower level row get no cells (makes_bean); a main turnout and detector do."""
         made = [
             master(
                 level="2",
@@ -249,7 +250,7 @@ class Comments(unittest.TestCase):
 
     def test_a_swapped_device_says_neither_unwired_nor_planned(self):
         """A row swapped to its physical device (assignment field, ADR-028) carries its wiring after its place, as
-        staging's do, and no start; a mast whose planned name is its own is not "not on a node yet"."""
+        the lower level's do, and no start; a mast whose planned name is its own is not "not on a node yet"."""
         turnout = master(
             level="2",
             layer="turnout",

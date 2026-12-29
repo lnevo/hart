@@ -1,6 +1,6 @@
 """build_cats_panel.py's facts: what the bindings are written from (load_facts reads them from the repo), the
-staging tracks, the main and upper device map and the mast templates; and CatsPanelError, the error every desk module
-raises."""
+lower level tracks, the main and upper device map and the mast templates; and CatsPanelError, the error every desk
+module raises."""
 
 import re
 import sys
@@ -17,7 +17,7 @@ hartlib.root.use("jmri/build/schematic")
 import publish_draft as pd  # noqa: E402  the pinned plugin and the sheet cache
 from map_error import MapError  # noqa: E402
 import plan_bands  # noqa: E402
-import device_map_as_built_reader as sdm  # noqa: E402  the staging tracks and their blocks (the staging rows of the device master)
+import device_map_as_built_reader as sdm  # noqa: E402  the lower level tracks and blocks (from the device master)
 from hartlib.layout import hand_lists, railroad  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 from hartlib.core import paths as core_paths  # noqa: E402
@@ -40,16 +40,16 @@ StagingChain = dict[str, Any]  # {ends: [(le_ident or "END", band port), ...], b
 
 
 class StagingTracks:
-    """The staging tracks between switches and ends, each with its blocks in order: device_map_as_built_reader.staging_chains
-    (ends by switches.csv le_ident)."""
+    """The lower level tracks between switches and ends, each with its blocks in order:
+    device_map_as_built_reader.staging_chains (ends by switches.csv le_ident)."""
 
     def __init__(self, chains: list[StagingChain]) -> None:
         self.chains = chains
 
     def block_between(self, a: str, b: str, what: str) -> str:
-        """The block of the one staging track from turnout `a` to `b`: its only block. Stops when there is no such
-        track, several, or a track of several blocks (one desk cell takes one block: the staging device map must give
-        the track to one of them, where its gap is)."""
+        """The block of the one lower level track from turnout `a` to `b`: its only block. Stops when there is no such
+        track, several, or a track of several blocks (one desk cell takes one block: the lower level device map must
+        give the track to one of them, where its gap is)."""
         found = [
             c
             for c in self.chains
@@ -57,13 +57,13 @@ class StagingTracks:
         ]
         if len(found) != 1:
             raise CatsPanelError(
-                f"{what}: {'no' if not found else len(found)} staging tracks join {a} and {b} "
-                "in the staging device map; cannot tell which block it is part of"
+                f"{what}: {'no' if not found else len(found)} lower level tracks join {a} and {b} "
+                "in the lower level device map; cannot tell which block it is part of"
             )
         blocks = found[0]["blocks"]
         if len(set(blocks)) != 1:
             raise CatsPanelError(
-                f"{what}: the staging track from {a} to {b} holds blocks "
+                f"{what}: the lower level track from {a} to {b} holds blocks "
                 f"{', '.join(sorted(set(blocks)))}; give it to the one its gap leaves it in "
                 "(a part row naming that block in the device master: block_overrides.csv, or the rule in "
                 "block_layer.py)"
@@ -90,7 +90,7 @@ class Facts:
     """What the bindings are written from (load_facts reads them from the repo). Keyword fields only: a test builds
     one from the few it needs, the rest empty."""
 
-    switches: dict[int, railroad.Switch]  # number -> its staging switch
+    switches: dict[int, railroad.Switch]  # number -> its lower level switch
     turnout_io: dict[str, tuple[str, str]]  # Layout Editor turnout -> (M2T address, user name)
     occupancy: dict[str, tuple[str, str]]  # block -> (M2S address, sensor user name)
     discipline: dict[str, str]  # block -> CATS discipline
@@ -109,20 +109,21 @@ class Facts:
 
 
 def staging_tracks() -> list[StagingChain]:
-    """The staging tracks (device_map_as_built_reader.staging_chains) of the staging band as the Layout Editor draws it."""
+    """The lower level tracks (device_map_as_built_reader.staging_chains) of the lower level band as the Layout Editor
+    draws it."""
     try:
         with pd.cache_on():
             band, _opts, _core = sdm.staging_band()
         return sdm.staging_chains(band, sdm.load(band))
     except (sdm.StagingMapError, sdm.lc.BuildError) as exc:  # the map, or the plugin and the drawing
-        raise CatsPanelError(f"build_cats_panel.py: staging device map: {exc}") from exc
+        raise CatsPanelError(f"build_cats_panel.py: lower level device map: {exc}") from exc
 
 
 def load_facts(rr: railroad.Railroad | None = None) -> Facts:
     """The facts from the repo (hartlib.layout.railroad, every layer: the desks are built after the device map and the
     main and upper masts): tables.xml (read once) for its turnouts, sensors, layout blocks and masts, never a Layout
-    Editor panel; the staging tracks from the staging device map. `rr`: a Railroad over other sources (a test's copy
-    of the device master and its tables); default the repo's."""
+    Editor panel; the lower level tracks from the lower level device map. `rr`: a Railroad over other sources (a test's
+    copy of the device master and its tables); default the repo's."""
     rr = railroad.Railroad() if rr is None else rr
     try:
         t = rr.tables

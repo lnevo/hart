@@ -1,7 +1,7 @@
-"""device_map_as_built_masts.py: staging's masts by rule, which build_device_map.py writes as mast and head rows (naming-layers
-step 12; build_masts.py part 1 until then). The rule functions on small hand-written inputs (names, numbers, control
-points, IDs, the owner's names, the rows they make), and, as data checks that write nothing, the repo's committed
-data. The wired heads have their own tests (jmri/build/schematic/tests/test_as_built_wired_heads.py)."""
+"""device_map_as_built_masts.py: the lower level's masts by rule, which build_device_map.py writes as mast and head rows
+(naming-layers step 12; build_masts.py part 1 until then). The rule functions on small hand-written inputs (names,
+numbers, control points, IDs, the owner's names, the rows they make), and, as data checks that write nothing, the repo's
+committed data. The wired heads have their own tests (jmri/build/schematic/tests/test_as_built_wired_heads.py)."""
 
 from __future__ import annotations
 
@@ -90,8 +90,8 @@ class PlanEdge(unittest.TestCase):
 
 
 class Interlockings(unittest.TestCase):
-    """interlockings.csv (every level; hartlib.layout.railroad.read_interlockings checks it): staging's are its level 1
-    rows, each switch a staging switch."""
+    """interlockings.csv (every level; hartlib.layout.railroad.read_interlockings checks it): the lower level's are its
+    level 1 rows, each switch a lower level switch."""
 
     HEADER = "level,interlocking,switches,area,notes\n"
 
@@ -104,10 +104,11 @@ class Interlockings(unittest.TestCase):
 
     def test_each_staging_switch_maps_to_its_interlocking(self):
         got = self.read('1,Brick,"1, 3,5",,\n1,Barn,7,,\n2,CP 107,107,West,\n', {"1", "3", "5", "7", "9"})
-        self.assertEqual(got, {"1": "Brick", "3": "Brick", "5": "Brick", "7": "Barn"})  # 9 in none, 107 not staging
+        # 9 in none, 107 not on the lower level
+        self.assertEqual(got, {"1": "Brick", "3": "Brick", "5": "Brick", "7": "Barn"})
 
     def test_a_switch_that_is_no_staging_switch_stops(self):
-        with self.assertRaisesRegex(dabm.RuleError, r"interlockings.csv: Brick: switch 101 is no staging switch"):
+        with self.assertRaisesRegex(dabm.RuleError, r"interlockings.csv: Brick: switch 101 is no lower level switch"):
             self.read('1,Brick,"1,101",,\n', {"1"})
 
     def test_the_file_is_checked_whole(self):
@@ -494,9 +495,9 @@ class Rows(unittest.TestCase):
             dabm.mast_node("Mast 6LB", None, [dict(node="4"), dict(node="5")])
 
     def test_mast_ids_from_the_plan_the_half_and_the_block_faced(self):
-        """A home mast's ID is the switch label, leg and way it looks at its node, at a staging crossover's half with
-        the half its OS block's ID has (both halves carry label 7); any other mast's the ID of the block it faces. A
-        facing block with no ID stops."""
+        """A home mast's ID is the switch label, leg and way it looks at its node, at a lower level crossover's half
+        with the half its OS block's ID has (both halves carry label 7); any other mast's the ID of the block it faces.
+        A facing block with no ID stops."""
         band = {"nodes": {"n7": {"label": "7*"}, "n1": {"label": "1"}}}
         ms = [
             dict(mast="Mast 8LA", role="home", node="n7", leg="A", dir="west"),
@@ -510,7 +511,7 @@ class Rows(unittest.TestCase):
             self.assertEqual(
                 got, ["mast:7:A-13C:A:west", "mast:1:A:west", "mast:block:37C-39C#1:west", "mast:block:3B-end:west"]
             )
-            with self.assertRaisesRegex(dabm.RuleError, "Mast 67 faces Track K-2, which has no staging block row"):
+            with self.assertRaisesRegex(dabm.RuleError, "Mast 67 faces Track K-2, which has no lower level block row"):
                 dabm.mast_ids(band, ms[2:3], {})
             with self.assertRaisesRegex(dabm.RuleError, "two masts have device ID mast:1:A:west"):
                 dabm.mast_ids(band, ms[1:2] * 2, {})
@@ -545,7 +546,8 @@ class Rows(unittest.TestCase):
 
 
 class OneNameSource(unittest.TestCase):
-    """Staging names its virtual masts and mast system names by the main and upper rules (device_map_level_masts)."""
+    """The lower level names its virtual masts and mast system names by the main and upper rules
+    (device_map_level_masts)."""
 
     def test_an_old_virtual_name_out_of_every_levels_thousand_is_a_rule_error(self):
         old = {"mast:block:3B-end:west": OldVirtual("Mast 4LA", "IF$vsm:basic:one-low($5001)")}
@@ -554,12 +556,14 @@ class OneNameSource(unittest.TestCase):
 
     def test_an_old_staging_row_with_another_levels_virtual_name_is_a_rule_error(self):
         old = {"mast:block:3B-end:west": OldVirtual("Mast 4LA", "IF$vsm:basic:one-low($2001)")}
-        with self.assertRaisesRegex(dabm.RuleError, r"staging's old mast rows hold virtual system names of level 2"):
+        with self.assertRaisesRegex(
+            dabm.RuleError, r"the lower level's old mast rows hold virtual system names of level 2"
+        ):
             dabm.virtual_names([dict(mast="Mast 4LA")], {"Mast 4LA": "mast:block:3B-end:west"}, old)
 
     def test_a_new_virtual_mast_takes_the_next_ordinal(self):
         got = dabm.virtual_names([dict(mast="Mast 4LA")], {"Mast 4LA": "mast:block:3B-end:west"}, {})
-        self.assertEqual(list(got), ["Mast 4LA"])  # an ordinal of staging's thousand past the retired ones
+        self.assertEqual(list(got), ["Mast 4LA"])  # an ordinal of the lower level's thousand past the retired ones
         self.assertEqual(level_masts.virtual_level(got["Mast 4LA"]), 1)
 
     def test_mast_numbers_and_system_names(self):
@@ -580,9 +584,9 @@ class EdgeCases(unittest.TestCase):
         gen = [dict(mast="Mast 2R", toward="1"), dict(mast="Mast 34L", toward="33")]
         planned = dict(virtual=[dict(name="12L", switch="11")])
         dabm.check_control_points(gen, planned, {"1": "Brick", "11": "Barn", "33": "East End"})
-        with self.assertRaisesRegex(dabm.RuleError, r"switch\(es\) 9, 33, which no staging station names"):
+        with self.assertRaisesRegex(dabm.RuleError, r"switch\(es\) 9, 33, which no lower level station names"):
             dabm.check_control_points(gen + [dict(mast="Mast 10L", toward="9")], planned, {"1": "Brick", "11": "Barn"})
-        with self.assertRaisesRegex(dabm.RuleError, r"switch\(es\) 11, which no staging station names"):
+        with self.assertRaisesRegex(dabm.RuleError, r"switch\(es\) 11, which no lower level station names"):
             dabm.check_control_points(gen, planned, {"1": "Brick", "33": "East End"})
 
     def test_a_dropped_virtual_masts_name_taken_by_a_new_mast_stops(self):
@@ -672,8 +676,12 @@ class CommittedData(unittest.TestCase):
         barn = "block:7A-13C"
         for ident, cells, msg in (
             (barn, dict(cp="Nowhere"), "Track Barn .*cp names Nowhere"),
-            (barn, dict(trial_name="Track 9A-9B"), f"Track 7A-13C is {barn} on the staging drawing and no row here"),
-            (barn, dict(id="block:7A-15A"), f"{barn} on the staging drawing and block:7A-15A here"),
+            (
+                barn,
+                dict(trial_name="Track 9A-9B"),
+                f"Track 7A-13C is {barn} on the lower level drawing and no row here",
+            ),
+            (barn, dict(id="block:7A-15A"), f"{barn} on the lower level drawing and block:7A-15A here"),
             (barn, dict(layer="turnout"), rf"Track 7A-13C is on a turnout row \({barn}\), not a block row"),
             ("switch:5", dict(layer="block"), r"Switch 5 is on a block row \(switch:5\), not a turnout row"),
         ):
@@ -682,7 +690,8 @@ class CommittedData(unittest.TestCase):
                 dabm.staging_mast_inputs(self.sheet, rows)
 
     def test_the_builder_wrote_these_rows(self):
-        """The master's staging mast and head rows are the ones the rule makes now (build_device_map.py wrote them)."""
+        """The master's lower level mast and head rows are the ones the rule makes now (build_device_map.py wrote
+        them)."""
         have = {
             r["id"]: (r["user_name"], r["system_name"], r["role"])
             for r in self.master
@@ -728,8 +737,8 @@ class CommittedData(unittest.TestCase):
             self.assertLess(number, 100)
 
     def test_the_owners_names_keep_staging_letters(self):
-        """The plan's letter order (plan_tracks.letter_order) would give staging's 6L and 8R pairs the other letters;
-        the owner's names in the field file keep them, and the generated ones are kept on
+        """The plan's letter order (plan_tracks.letter_order) would give the lower level's 6L and 8R pairs the other
+        letters; the owner's names in the field file keep them, and the generated ones are kept on
         the masts the rule places."""
         renamed = {m["mast"]: m["generated"] for m in self.got["placed"] if "generated" in m}
         self.assertEqual(

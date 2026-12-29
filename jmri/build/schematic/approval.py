@@ -3,7 +3,7 @@
 A fingerprint is one line per element: its sha256 (attributes sorted, layout whitespace dropped) and what it is. The
 first line is the root's own attributes, the last the whole document's hash.
 
-What is guarded (OUTPUTS): the three-level "HART Railroad" Layout Editor panel in the live tables.xml (staging, main
+What is guarded (OUTPUTS): the three-level "HART Railroad" Layout Editor panel in the live tables.xml (lower, main
 and upper in one panel) and the two CATS desks. The check reads the built files; it never builds. The Layout Editor
 window and view attributes (VIEW_ATTRS: position, window and panel size, zoom, edit-mode switches) are left out of
 the hash, since every PanelPro Store rewrites them; everything that draws or joins track is kept. The live panel is
@@ -194,7 +194,7 @@ class Output:
 OUTPUTS = (
     Output(
         "le-panel",
-        'the "HART Railroad" Layout Editor panel (staging, main and upper)',
+        'the "HART Railroad" Layout Editor panel (lower, main and upper)',
         paths.REPO_TABLES_XML,
         DATA / "approved_le_panel.sha256",
         "LayoutEditor",

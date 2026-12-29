@@ -1,4 +1,4 @@
-"""Staging's rows from block_layer: block rows, pins: wiki/pipelines/schematic-panels.md"""
+"""The lower level's rows from block_layer: block rows, pins: wiki/pipelines/schematic-panels.md"""
 
 from __future__ import annotations
 
@@ -339,9 +339,9 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
             (cells("Track Barn", node="4"), {}, "its node is the builder's, '13', not '4'"),
             (cells("OS Switch 9", jmri_comment=""), {"pins": self.unpin("os:9")}, "Track 9-11: its block OS Switch 9 "),
             (None, {"pins": self.unpin("block:7A-13C")}, r"Track Barn: its jmri_comment marks \{occupancy\}, but no"),
-            (None, {"pins": lambda t: t + mast_pin}, r"staging has no block Mast 6LB \(mast:5:B:west\)"),
+            (None, {"pins": lambda t: t + mast_pin}, r"the lower level has no block Mast 6LB \(mast:5:B:west\)"),
             (None, {"pins": lambda t: t.replace(barn_pin, helix_pin)}, "Track Helix Inner is a helix block"),
-            (None, {"places": nowhere}, "Princess lists Nowhere in its tracks, which is no staging block"),
+            (None, {"places": nowhere}, "Princess lists Nowhere in its tracks, which is no lower level block"),
             (None, {"extra_exception": lead}, "has its block row Track East Lead and occupancy row BS East Lead"),
             (
                 without("Track East Lead", "BS East Lead"),
@@ -370,7 +370,7 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
 
         no_barn_pin = {"pins": self.unpin("block:7A-13C")}
         spare = r"occupancy unused Block 2-2 is a spare input of wiring\.csv, which makes its row: remove the field row"
-        stray = r"staging rows of devices_field\.csv the drawing has no block for: "
+        stray = r"lower level rows of devices_field\.csv the drawing has no block for: "
         helix = {"id": "det:block:37B-helix", "user_name": "BS Inner"}
         for edit, changed, msg in (
             (None, no_barn_pin, r"Track Barn: its detector BS Barn has no level 1 row in wiring\.csv"),
@@ -398,7 +398,8 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
                 with self.assertRaisesRegex(devices.DevicesError, f"gives .*BS Barn.* {column} .* holds "):
                     devices.unmerge(self.general(self.pair()), devices.field_rows(files))
                 with self.assertRaisesRegex(
-                    bdm.MapError, rf"staging detector BS Barn \(id det:block:7A-13C\): its {column} is the builder's"
+                    bdm.MapError,
+                    rf"lower level detector BS Barn \(id det:block:7A-13C\): its {column} is the builder's",
                 ):
                     self.general(files)
 
@@ -432,7 +433,7 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         held = {own["id"]: master.Beans(own["jmri_name"], own["layout_block"])}
         sources = self.sources()._replace(part_names=names._replace(mine=names.mine | held))
         AB.staging_generated_rows(self.bands, self.joined, self.runs, self.pair(edit), sources)
-        with self.assertRaisesRegex(bdm.MapError, "numbers block:7A-13C, which is no staging block"):
+        with self.assertRaisesRegex(bdm.MapError, "numbers block:7A-13C, which is no lower level block"):
             AB.staging_generated_rows(self.bands, self.joined, self.runs, self.pair(), sources)
 
     @staticmethod
@@ -524,7 +525,9 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         places = bdm.read_places()
         more = places._replace(tracks={**places.tracks, "Track Barn": ["Princess"]})
         self.assertEqual(self.by(self.rows(places=more))[("block", "Track Barn")]["cp"], "Barn;Engine House;Princess")
-        with self.assertRaisesRegex(bdm.MapError, "Princess lists Nowhere in its tracks, which is no staging block"):
+        with self.assertRaisesRegex(
+            bdm.MapError, "Princess lists Nowhere in its tracks, which is no lower level block"
+        ):
             self.rows(places=places._replace(tracks={"Track Nowhere": ["Princess"]}))
 
     def test_wiring_cells_in_the_field_file_that_are_not_the_pins_stop(self):
@@ -547,12 +550,13 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         for pins, msg in (
             (
                 lambda t: t.replace("1,detector,det:block:7A-13C,,,,,,node:west-lower-b,1,,,wired,\n", ""),
-                "staging block Track Barn: its detector BS Barn has no level 1 row",
+                "lower level block Track Barn: its detector BS Barn has no level 1 row",
             ),
-            # wiring.csv keys a pin by its block's id: an id staging draws no block for, and one the master lacks
+            # wiring.csv keys a pin by its block's id: an id the lower level draws no block for, and one the master
+            # lacks
             (
                 lambda t: t + "1,detector,det:mast:5:B:west,,,,,,node:helix-lower-c,1,,,wired,\n",
-                r"staging has no block Mast 6LB \(mast:5:B:west\)",
+                r"the lower level has no block Mast 6LB \(mast:5:B:west\)",
             ),
             (
                 lambda t: t + "1,detector,det:block:99Z-end,,,,,,node:helix-lower-c,1,,,wired,\n",
@@ -601,7 +605,7 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         extra = "1,track,33,35,,,os:33,,,\n"
         with self.assertRaisesRegex(
             bdm.MapError,
-            r"staging block Track East Lead is now part of OS Switch 33 .* still "
+            r"lower level block Track East Lead is now part of OS Switch 33 .* still "
             r"has its block row Track East Lead and occupancy row BS East Lead: "
             r"remove them",
         ):
@@ -632,7 +636,8 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         )
         # the master takes it and reads it back as written, and the next build over it gives the same rows
         wired = owned_switch_rows(files)
-        # staging's masts and heads, and the masts above it with a field row, are the builder's too: kept as they are
+        # the lower level's masts and heads, and the masts above it with a field row, are the builder's too: kept as
+        # they are
         field = devices.field_index(files)  # the owner's cells over them (the merged view is broken here)
         masts = [
             {**r, **{c: v for c, v in field.get(devices.key_of(r), {}).items() if c in devices.FIELD_COLUMNS and v}}
@@ -694,7 +699,7 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
             self.rows(edit)
         self.assertEqual(
             str(cm.exception),
-            f"staging rows of {devices.FIELD_FILE} the drawing has no block for: block OS Switch 9 (id os:99)",
+            f"lower level rows of {devices.FIELD_FILE} the drawing has no block for: block OS Switch 9 (id os:99)",
         )
 
     def test_a_block_with_no_field_rows_is_generated(self):
@@ -795,7 +800,7 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
 
 
 class StagingPins(unittest.TestCase):
-    """read_staging_pins: staging's detectors as wired, the level 1 rows of wiring.csv."""
+    """read_staging_pins: the lower level's detectors as wired, the level 1 rows of wiring.csv."""
 
     HEAD = ",".join(bdm.wiring.COLUMNS) + "\n"
 
@@ -823,7 +828,7 @@ class StagingPins(unittest.TestCase):
         b1 = f",,,,,{B},1,,,wired,\n"
         for text, msg in (
             (barn + f",7,13,,,{B},1,,,wired,\n", "named by its block's id alone"),
-            (barn + ",,,,,node:helix-upper-b,1,,,wired,\n", "node 31 is no staging node"),
+            (barn + ",,,,,node:helix-upper-b,1,,,wired,\n", "node 31 is no lower level node"),
             (barn + f",,,,,{B},9,,,wired,\n", "a detector's index is 1 to 8, not 9"),
             (barn + f",,,,,{B},x,,,wired,\n", "index and ports are numbers"),
             (barn + b1 + eh1 + b1, "node 13 Block 1 is line 2's as well"),

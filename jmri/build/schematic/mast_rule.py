@@ -86,8 +86,8 @@ def running_tracks(bands: Bands, found: Sequence[Track], cp_of: Mapping[str, str
     the hand list running_tracks_main_upper.csv): a chain of non-main tracks joining two different interlockings
     (`cp_of`, {switch: interlocking}), where the chain may run on through the through route of a crossover half in no
     interlocking (through_leg: local crossover 121 on the long siding). A passing siding between two control points is
-    running track; a spur, a loop, a track up the helix or one ending in a yard is not. On staging it makes Scale
-    (5-7) running track."""
+    running track; a spur, a loop, a track up the helix or one ending in a yard is not. On the lower level it makes
+    Scale (5-7) running track."""
     legs = by_leg(found)
 
     def walk(t: Track, n: str, p: str, chain: dict[int, Track]) -> str | None:
@@ -170,9 +170,9 @@ class MastInputs(NamedTuple):
 
 def masts(bands: Bands, found: Sequence[Track], rule: MastInputs, *, joined: Joined, levels: Levels) -> list[HomeMast]:
     """Home masts where a track from outside a control point meets one of its switches, or where a track inside one
-    is long enough to hold a train (over LONG_CM: running track inside an interlocking, staging's K-1/K-2), or where a
-    track ending at a bumper that can hold a train leaves one (staging's W-1 and W-2); never at the ends of a track
-    inside one the owner says holds no train (`rule.no_train`, by its pair of switches: Brick-Plane).
+    is long enough to hold a train (over LONG_CM: running track inside an interlocking, the lower level's K-1/K-2), or
+    where a track ending at a bumper that can hold a train leaves one (the lower level's W-1 and W-2); never at the ends
+    of a track inside one the owner says holds no train (`rule.no_train`, by its pair of switches: Brick-Plane).
     `rule.running_extra`: track names that count as running track besides the main route (passing sidings);
     `rule.spurs`: spur names that get an exit dwarf at their switch even when it is in no control point (cp "" then).
     Each mast gives its switch `node` and `leg`, and `kind`, its JMRI basic appearance: two-searchlight facing the points (two
@@ -228,7 +228,7 @@ def leg_mast(
         )
     loop = kind == "sw" and far == num and t["loop"]  # comes back to this switch
     inside = kind == "sw" and far is not None and rule.cp_of.get(far) == cp and not loop
-    # a track ending at a bumper gets a mast only when it can hold a train (a staging track trains leave from, W-1
+    # a track ending at a bumper gets a mast only when it can hold a train (a lower level track trains leave from, W-1
     # and W-2), and then a dwarf, unless it is main route
     # a track inside the interlocking holds a train only when it is long and the owner has not said it holds none
     holds_none = t["cm"] <= LONG_CM or (inside and frozenset((num, far)) in rule.no_train)

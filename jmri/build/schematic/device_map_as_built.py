@@ -70,8 +70,8 @@ class AsBuiltBlocks(NamedTuple):
 def staging_generated_rows(
     bands: Bands, joined: Joined, runs: Runs, files: devices.Files, sources: StagingSources = StagingSources()
 ) -> list[MasterCells]:
-    """Staging's block, part, occupancy and spare rows as generated, for owned_rows: its drawn blocks on wiring.csv's
-    detectors."""
+    """The lower level's block, part, occupancy and spare rows as generated, for owned_rows: its drawn blocks on
+    wiring.csv's detectors."""
     lay, bi, _found = staging_layer(bands, joined, runs, sources.exceptions)
     trials, ids = staging_keys(bands[bi][1], lay, bi)
     helix = helix_tracks()
@@ -114,7 +114,7 @@ def as_built_level_rows(given: AsBuiltBlocks) -> list[MasterCells]:
         raise MapError("; ".join(given.bad))
     rows = [named[n] for n in sorted(named, key=natural)]
     rows += sorted(detectors, key=lambda r: natural(given.owned(r)["user_name"]))
-    check_unique(rows, "staging's block and occupancy rows")
+    check_unique(rows, "the lower level's block and occupancy rows")
     return rows
 
 
@@ -127,8 +127,8 @@ def as_built_beans(given: AsBuiltBlocks) -> dict[str, Beans]:
         if bool(jmri) != bool(layout):
             has, lacks = ("jmri_name", "layout_block") if jmri else ("layout_block", "jmri_name")
             given.bad.append(
-                f"{devices.FIELD_FILE}: staging block {given.owner_name(n)} (id {given.ids[n]}): it gives {has} but "
-                f"not {lacks}; give both, or neither for the builder's numbers"
+                f"{devices.FIELD_FILE}: lower level block {given.owner_name(n)} (id {given.ids[n]}): "
+                f"it gives {has} but not {lacks}; give both, or neither for the builder's numbers"
             )
         elif not jmri:
             numbered.append(n)
@@ -136,7 +136,7 @@ def as_built_beans(given: AsBuiltBlocks) -> dict[str, Beans]:
     try:
         return part_bean_names(numbered, {n: mine[given.ids[n]] for n in numbered if given.ids.get(n) in mine}, taken)
     except MapError as exc:
-        raise MapError(f"staging parts: {exc}") from exc
+        raise MapError(f"lower level parts: {exc}") from exc
 
 
 def as_built_block(given: AsBuiltBlocks, name: str, beans: Mapping[str, Beans]) -> MasterCells:
@@ -147,8 +147,8 @@ def as_built_block(given: AsBuiltBlocks, name: str, beans: Mapping[str, Beans]) 
         cp = given.cp_of.get(ident.split(":")[1], "")
         if held in devices.LINE_ROLES:
             given.bad.append(
-                f"{devices.FIELD_FILE}: staging block {given.owner_name(name)} (id {ident}): an OS block cannot take "
-                f"the line role {held!r}"
+                f"{devices.FIELD_FILE}: lower level block {given.owner_name(name)} (id {ident}): "
+                f"an OS block cannot take the line role {held!r}"
             )
     else:
         track, half = given.lay.tracks[name]
@@ -176,7 +176,7 @@ def block_comment(given: AsBuiltBlocks, name: str, pin: StagingPin | None) -> st
     """The owner's words, else the block's name, with its detector where devices.OCCUPANCY_MARK stands."""
     words = given.owner(given.ids[name]).get("jmri_comment", "")
     marked = devices.OCCUPANCY_MARK in words
-    said = f"{devices.FIELD_FILE}: staging block {given.owner_name(name)}: its jmri_comment"
+    said = f"{devices.FIELD_FILE}: lower level block {given.owner_name(name)}: its jmri_comment"
     if pin is None:
         if marked:
             given.bad.append(f"{said} marks {devices.OCCUPANCY_MARK}, but no {PINS.name} pin wires it")
@@ -195,11 +195,11 @@ def as_built_part(given: AsBuiltBlocks, name: str, beans: Beans, block: MasterCe
     row = dict(numbered_row(named, beans), part_of=part["part_of"])
     row["cp"] = line_cp(name, given.level, part["track"], given.places, given.helix)
     if block is None:
-        given.bad.append(f"staging part {name}: its block {part['part_of']} has no row to take its detector from")
+        given.bad.append(f"lower level part {name}: its block {part['part_of']} has no row to take its detector from")
         return row
     detector = OCCUPANCY.search(block["jmri_comment"])
     if detector is None:
-        given.bad.append(f"staging part {name}: its block {of} has no occupancy in its comment")
+        given.bad.append(f"lower level part {name}: its block {of} has no occupancy in its comment")
         return row
     ends = " to ".join(f"Switch {sw}" for sw in end_switches(part["track"]))
     row["jmri_comment"] = f"Part of {of}, the track from {ends}; {detector.group(0)}"
@@ -216,7 +216,7 @@ def as_built_detectors(given: AsBuiltBlocks, named: Mapping[str, MasterCells]) -
         pin = wired.get(given.ids[name])
         if pin is None:
             detector = given.owner(ident).get("user_name") or level_devices.occupancy_user(name)
-            given.bad.append(f"staging block {name}: its detector {detector} has no level 1 row in {PINS.name}")
+            given.bad.append(f"lower level block {name}: its detector {detector} has no level 1 row in {PINS.name}")
             continue
         block = given.owned(named[name])
         of = block["user_name"]
@@ -248,7 +248,7 @@ def check_ruled(given: AsBuiltBlocks, ident: str, what: str, **ruled: str) -> No
         held = given.owner(ident).get(column)
         if held and held != value:
             given.bad.append(
-                f"{devices.FIELD_FILE}: staging {what} (id {ident}): its {column} is the builder's, {value!r}, not "
+                f"{devices.FIELD_FILE}: lower level {what} (id {ident}): its {column} is the builder's, {value!r}, not "
                 f"{held!r}; clear the cell"
             )
 
@@ -281,7 +281,7 @@ def check_field_rows(given: AsBuiltBlocks) -> None:
             )
     if left:
         given.bad.append(
-            f"staging rows of {devices.FIELD_FILE} the drawing has no block for: "
+            f"lower level rows of {devices.FIELD_FILE} the drawing has no block for: "
             + ", ".join(
                 f"{layer} {r['user_name'] or '(no name)'} (id {ident})" for (layer, ident), r in sorted(left.items())
             )
@@ -293,21 +293,21 @@ def check_drawn(given: AsBuiltBlocks) -> None:
     drawn = given.blocks | set(given.lay.parts)
     no_id = {n for n in drawn if n not in given.ids}
     given.bad.extend(
-        f"staging block {n}: the plan gives it no ends, so no device ID" for n in sorted(no_id, key=natural)
+        f"lower level block {n}: the plan gives it no ends, so no device ID" for n in sorted(no_id, key=natural)
     )
     for name in sorted(given.lay.parts.keys() & given.ids.keys(), key=natural):
         ident = given.ids[name]
         held = [r for i in (ident, device_ids.det_id(ident)) if (r := given.owner(i))]
         if held:
             given.bad.append(
-                f"staging block {name} is now part of {given.lay.parts[name]['part_of']} ({OVERRIDES_NAME}), but "
+                f"lower level block {name} is now part of {given.lay.parts[name]['part_of']} ({OVERRIDES_NAME}), but "
                 f"{devices.FIELD_FILE} still has its "
                 + " and ".join(f"{r['layer']} row {r['user_name']}" for r in held)
                 + ": remove them (its detector's input becomes a spare)"
             )
     given.bad.extend(
         f"{STATIONS.name}: {', '.join(given.places.tracks[t])} lists {t.removeprefix('Track ')} in its tracks, "
-        "which is no staging block"
+        "which is no lower level block"
         for t in sorted(given.places.tracks)
         if t not in drawn
     )
@@ -323,4 +323,4 @@ def check_pins(given: AsBuiltBlocks) -> None:
                 f"{PINS.name} line {p.line}: {p.block} is a helix block; its detector is its main or upper row's"
             )
         elif p.id and p.id not in drawn:
-            given.bad.append(f"{PINS.name} line {p.line}: staging has no block {p.block} ({p.id})")
+            given.bad.append(f"{PINS.name} line {p.line}: the lower level has no block {p.block} ({p.id})")

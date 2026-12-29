@@ -1,4 +1,4 @@
-"""The device map's small readers and staging helpers that had no test of their own: helix_pins, read_places,
+"""The device map's small readers and lower level helpers that had no test of their own: helix_pins, read_places,
 loop_placeholder, helix_ends, line_cp, part_row, piece_trials, the steps of device_map_as_built.py and
 taken_bean_names. They pin the behaviour the split of build_device_map.py into device_map_inputs.py,
 device_map_schematic.py and the other device_map modules keeps; none needs the schematic plugin."""
@@ -43,7 +43,7 @@ def field_row(**cells: str) -> dict[str, str]:
 
 
 def fake_blocks(*, blocks=(), ids=None, parts=None, tracks=None, **given) -> as_built.AsBuiltBlocks:
-    """Staging's drawn blocks with nothing in them but what a test gives."""
+    """The lower level's drawn blocks with nothing in them but what a test gives."""
     empty = dict(
         level=1,
         lay=SimpleNamespace(parts=parts or {}, tracks=tracks or {}),
@@ -73,7 +73,7 @@ class TempFiles(unittest.TestCase):
 
 class Readers(TempFiles):
     def test_helix_pins_are_the_main_and_upper_helix_detectors_by_staging_block_id(self):
-        """naming-layers step 5: {staging helix block id: pin}, the main or upper helix track's switch label (101 of
+        """naming-layers step 5: {lower level helix block id: pin}, the main or upper helix track's switch label (101 of
         det:block:101A-helix) found in the helix map, so a renamed helix track keeps its detector."""
         p = self.file(
             "wiring.csv",
@@ -251,7 +251,7 @@ class StagingHelpers(TempFiles):
         self.assertIn("Track Barn: its jmri_comment 'Barn track' has no", given.bad[0])
 
     def test_taken_bean_names_leave_out_the_staging_blocks_the_builder_numbers(self):
-        """Naming-layers step 7: the builder numbers staging's parts and any block with no field row, so its own
+        """Naming-layers step 7: the builder numbers the lower level's parts and any block with no field row, so its own
         level 1 block rows' names are its memory, not taken; a field row's (no writer) and other levels' are."""
 
         def row(level, role, *names, writer="build_device_map.py"):
@@ -305,7 +305,7 @@ class StagingRowSteps(unittest.TestCase):
         )
         self.assertEqual(list(as_built.as_built_beans(given)), ["A"])
         self.assertEqual(len(given.bad), 1)
-        self.assertIn("staging block Track C (id block:c): it gives jmri_name but not layout_block", given.bad[0])
+        self.assertIn("lower level block Track C (id block:c): it gives jmri_name but not layout_block", given.bad[0])
 
     def test_a_pin_on_a_helix_block_or_an_undrawn_block_is_a_problem(self):
         given = fake_blocks(
@@ -322,7 +322,7 @@ class StagingRowSteps(unittest.TestCase):
         as_built.check_pins(given)
         self.assertEqual(len(given.bad), 2)
         self.assertIn("line 2: H is a helix block", given.bad[0])
-        self.assertIn("line 3: staging has no block X (block:x)", given.bad[1])
+        self.assertIn("line 3: the lower level has no block X (block:x)", given.bad[1])
 
     def test_block_role_by_id_then_by_track_ends(self):
         def role(name, ident):
@@ -568,7 +568,7 @@ class TheRun(TempFiles):
         status, out, err = self.run_step(bdm._write, want, [path])
         self.assertEqual((status, path.read_text(encoding="utf-8")), (2, "new\n"))
         self.assertNotIn("turnout", out)
-        self.assertIn("rows written, staging's masts kept as they were: Track 9-11 has no plan length", err)
+        self.assertIn("rows written, the lower level's masts kept as they were: Track 9-11 has no plan length", err)
 
     def test_a_check_is_1_on_a_stale_output_or_held_masts(self):
         self.assertEqual(self.run_step(bdm._report_stale, [], []), (0, "", ""))
@@ -576,7 +576,9 @@ class TheRun(TempFiles):
         self.assertEqual((status, out), (1, ""))
         self.assertIn(bdm.GENERATED.name, err)
         status, _out, err = self.run_step(bdm._report_stale, [], ["no plan length"])
-        self.assertEqual((status, err), (1, "build_device_map.py: staging's masts not placed again: no plan length\n"))
+        self.assertEqual(
+            (status, err), (1, "build_device_map.py: the lower level's masts not placed again: no plan length\n")
+        )
 
     def wanted_with(self, check: bool) -> tuple[list[tuple], list[str]]:
         drawing = bdm.Drawing([], {}, lambda band: [], {})

@@ -1,5 +1,5 @@
-"""Staging's rows: the bean numbering of its parts (device_map_master.py), the helix ends, the switch rows over fake
-wiring rows (device_map_plant.as_built_switch_rows) and over wiring.csv, the block rows over a fake block layer
+"""The lower level's rows: the bean numbering of its parts (device_map_master.py), the helix ends, the switch rows over
+fake wiring rows (device_map_plant.as_built_switch_rows) and over wiring.csv, the block rows over a fake block layer
 (device_map_as_built.py) and the one-row-per-device check (device_map_rows.check_unique). None solves the drawing."""
 
 from __future__ import annotations
@@ -70,7 +70,7 @@ class BeanNumbers(unittest.TestCase):
         beans.check_numbers_kept(rows, beans.NameMemory({"block:a": kept}, set()))
         with self.assertRaisesRegex(MapError, "block:a has no number in .*; add its row: id block:a, number 52$"):
             beans.check_numbers_kept(rows, beans.NameMemory({}, set()))
-        with self.assertRaisesRegex(MapError, "numbers block:gone, which is no staging block"):
+        with self.assertRaisesRegex(MapError, "numbers block:gone, which is no lower level block"):
             beans.check_numbers_kept(rows, beans.NameMemory({"block:a": kept, "block:gone": kept}, set()))
         with self.assertRaises(MapError) as renamed:
             beans.check_numbers_kept(rows, beans.NameMemory({"block:gone": kept}, set()))
@@ -165,7 +165,7 @@ class SwitchSteps(unittest.TestCase):
                 self.bound(switch_5=field(**cells))
 
     def test_every_wrong_binding_is_named_at_once(self):
-        with self.assertRaisesRegex(MapError, r"id switch:5\).*M2T408; .*staging fb FB Switch 5 N \(id fb:5:N\)"):
+        with self.assertRaisesRegex(MapError, r"id switch:5\).*M2T408; .*lower level fb FB Switch 5 N \(id fb:5:N\)"):
             self.bound(switch_5=field(jmri_name="Old"), fb_5_N=field(jmri_name="FB Old"))
 
     def test_a_name_changed_with_its_binding_or_a_cleared_binding_passes(self):
@@ -174,8 +174,8 @@ class SwitchSteps(unittest.TestCase):
 
 
 class StagingWiredRows(RepoReadOnly, unittest.TestCase):
-    """build_device_map.staging_switch_rows: staging's turnout, LCC alias and feedback rows take their wiring cells
-    from wiring.csv."""
+    """build_device_map.staging_switch_rows: the lower level's turnout, LCC alias and feedback rows take their wiring
+    cells from wiring.csv."""
 
     def rows(self, edit=None):
         text = bdm.WIRING.read_text(encoding="utf-8")
@@ -220,7 +220,7 @@ class StagingWiredRows(RepoReadOnly, unittest.TestCase):
         self.assertIn("LCOS node 13", got["Switch 13"]["description"])
 
     def test_a_turnout_renamed_by_the_owner_keeps_its_wiring(self):
-        """A staging turnout renamed in its field row (id switch:1) keeps its wiring.csv row,
+        """A lower level turnout renamed in its field row (id switch:1) keeps its wiring.csv row,
         which knows it by its id."""
         d = Path(tempfile.mkdtemp())
         self.addCleanup(os.rmdir, d)
@@ -309,7 +309,7 @@ class StagingWiredRows(RepoReadOnly, unittest.TestCase):
             ),
             (
                 lambda t: t.replace(f"switch:13,,,,,,{P},3,", "switch:13,,,,,,node:helix-upper-b,3,"),
-                "Switch 13 is on node 31, which lcos_nodes.csv does not list for staging",
+                "Switch 13 is on node 31, which lcos_nodes.csv does not list for the lower level",
             ),
         ):
             with self.subTest(msg=msg), self.assertRaisesRegex(bdm.MapError, msg):
@@ -352,8 +352,8 @@ class BlockSteps(unittest.TestCase):
     def test_a_block_with_no_id_and_its_part_with_no_detector_stop_together(self):
         with self.assertRaises(MapError) as cm:
             as_built.as_built_level_rows(self.given(ids={"Track 1-3": "block:1A-3A"}))
-        self.assertIn("staging block OS Switch 1: the plan gives it no ends, so no device ID", str(cm.exception))
-        self.assertIn("staging part Track 1-3: its block OS Switch 1 has no row", str(cm.exception))
+        self.assertIn("lower level block OS Switch 1: the plan gives it no ends, so no device ID", str(cm.exception))
+        self.assertIn("lower level part Track 1-3: its block OS Switch 1 has no row", str(cm.exception))
 
     def test_an_os_block_takes_any_role_of_the_owners_but_a_line_role(self):
         for role in ("os", "xover_corner", "home"):
@@ -378,10 +378,12 @@ class BlockSteps(unittest.TestCase):
         return field(level="1", layer="block", id="os:1", **cells)
 
     def test_two_blocks_with_one_id_or_a_taken_number_stop(self):
-        with self.assertRaisesRegex(MapError, "^staging's block and occupancy rows: block os:1 given by no row or by"):
+        with self.assertRaisesRegex(
+            MapError, "^the lower level's block and occupancy rows: block os:1 given by no row or by"
+        ):
             as_built.as_built_level_rows(self.given(ids={"OS Switch 1": "os:1", "Track 1-3": "os:1"}))
         held = beans.NameMemory({"block:1A-3A": beans.Beans("IB:AUTO:0052", "ILB52")}, {"ILB52"})
-        with self.assertRaisesRegex(MapError, "^staging parts: Track 1-3: its row has layout_block ILB52, which"):
+        with self.assertRaisesRegex(MapError, "^lower level parts: Track 1-3: its row has layout_block ILB52, which"):
             as_built.as_built_level_rows(self.given(numbers=held))
 
 
@@ -390,7 +392,7 @@ class CommittedRows(unittest.TestCase):
 
     def test_the_committed_switch_rows_are_one_per_device(self):
         rows = bdm.staging_switch_rows(devices.Files.here())
-        rows_of.check_unique(rows, "staging's turnout and feedback rows")
+        rows_of.check_unique(rows, "the lower level's turnout and feedback rows")
         order = [(devices.LAYERS.index(r["layer"]), bdm.natural(r["user_name"])) for r in rows]
         self.assertEqual(order, sorted(order))
         self.assertEqual({r["layer"] for r in rows}, {"turnout", "fb"})

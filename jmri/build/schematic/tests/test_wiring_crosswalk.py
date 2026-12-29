@@ -194,7 +194,7 @@ class WiringCrosswalkTest(unittest.TestCase):
         )
 
     def test_staging_masts_are_checked_against_masts_csv(self):
-        """A staging mast on internal heads (IH:HART:C1:...; ADR-024) must carry the heads masts.csv gives it, in
+        """A lower level mast on internal heads (IH:HART:C1:...; ADR-024) must carry the heads masts.csv gives it, in
         order."""
         rows = wiring.digicon_rows()
         want = {m: h for m, h in check.internal_heads().items() if h[0].startswith("IH:HART:C1:")}

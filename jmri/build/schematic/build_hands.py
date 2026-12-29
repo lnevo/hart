@@ -8,7 +8,7 @@ schematic's drawn hands: 101A/B, 103A/B, 105, 107, 109 and 111 are flipped on th
 Layout Editor import.
 
 switches.csv is hand-kept, one row per OS block or switch half (switches.columns.csv). This script changes only the
-`hand` cell of a main or upper row whose hand_source is `plan`. A staging row gives its OS block and legs by device
+`hand` cell of a main or upper row whose hand_source is `plan`. A lower level row gives its OS block and legs by device
 ID only; their names are the name store's, which hartlib.layout.railroad_facts.read_switch_rows looks up, so nothing here
 writes a name. A row whose hand_source is `owner` keeps its hand, and no row is added or removed. It stops, naming the
 row, on a plan label with no row (add the row with hand_source plan and the hand blank: this fills it), a plan row
@@ -92,8 +92,8 @@ def plan_hands() -> dict[str, str]:
 
 def apply(path: Path, hands: Mapping[str, str], names: Mapping[tuple[str, str], str] | None = None) -> str:
     """The text of switches.csv at `path` with the hand of each plan row set from `hands` ({label: hand}); every other
-    line as it was, byte for byte (a row already right too). `names`: the name store the read checks the staging rows'
-    IDs against (railroad.read_switch_rows; the device master beside `path`, else the repo's, by default).
+    line as it was, byte for byte (a row already right too). `names`: the name store the read checks the lower level
+    rows' IDs against (railroad.read_switch_rows; the device master beside `path`, else the repo's, by default).
     HandsError, naming the file and line, on what the module text says, or a row read_switch_rows refuses."""
     name = path.name
     try:

@@ -89,7 +89,7 @@ def level_signals(bands: Bands, F: Facts, bound_bi: int) -> None:
     added: defaultdict[int, list[DeskSignal]] = defaultdict(list)
     for r in F.level_masts:
         if level_masts.is_level_virtual(r["system_name"]):
-            continue  # a hidden destination mast: no desk signal, as on staging
+            continue  # a hidden destination mast: no desk signal, as on the lower level
         if not r["switch"]:  # an APB intermediate
             bi, sg = intermediate_signal(bands, F, bound_bi, r, by_trial)
         else:

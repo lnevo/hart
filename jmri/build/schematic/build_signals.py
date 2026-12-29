@@ -1,15 +1,15 @@
 """build_signals.py [--check]
 
 Generate the schematic's layer 1 masts, a section per sheet of jmri/layouts/hart/data/schematic/signals.json
-(hartlib.layout.layer_files), from the staging
-masts in the staging device map's form: masts.csv's staging rows (each mast's plan facts, blocks and slot kind), read
-by device_map_as_built_reader.load_signal_masts; kept by hand since the device-map switch-over
+(hartlib.layout.layer_files), from the lower level
+masts in the lower level device map's form: masts.csv's lower level rows (each mast's plan facts, blocks and slot kind),
+read by device_map_as_built_reader.load_signal_masts; kept by hand since the device-map switch-over
 (2026-11-17), first read from the hand-drawn panel by the schematic-maps plugin's signal reader. Main and upper are dark territory (no masts) until the owner's signal plan; add a level to LEVELS
 when it has masts.
 
 Each mast's schematic run (schematic_edge, schematic_toward_node) is checked against the plan graph in inputs/ with
 the plan overrides' edits: the edge must exist, run between the switches named in `run`, carry the track names in
-`names`, and end at the node it heads for, whose switch is `toward`. Its lengths are checked against the staging
+`names`, and end at the node it heads for, whose switch is `toward`. Its lengths are checked against the lower level
 tracks (device_map_as_built_reader.staging_chains) and block_lengths.csv's plan lengths: edge_cm is the length of the track holding the mast's facing block, and cm_from_toward
 is 0 at a turnout leg, the whole run at an end bumper, and at an anchor the length from one end of that track to the
 boundary between the facing and protected blocks (within TOLERANCE_CM). A mast that does not fit fails the run, with
@@ -42,7 +42,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, hartlib paths and the pinned plugin
-import device_map_as_built_reader as sdm  # noqa: E402  the staging masts' plan facts, tracks and signal rows
+import device_map_as_built_reader as sdm  # noqa: E402  the lower level masts' plan facts, tracks and signal rows
 import mast_rule  # noqa: E402  LOOP_HALF: a balloon loop's half by its leg
 from hartlib.layout import (  # noqa: E402  the signals file; masts.csv; plan lengths
     block_lengths,
@@ -65,7 +65,8 @@ TURNBACK_CM = 1.0  # a mast measured from a turnback stands just off it (not "at
 
 
 class SignalsError(Exception):
-    """A mast, a length or the staging map does not fit the plan; the message names it. main() prints it and exits 1."""
+    """A mast, a length or the lower level map does not fit the plan; the message names it. main() prints it and exits
+    1."""
 
 
 class SignalRow(TypedDict):
@@ -199,29 +200,29 @@ def check_runs(g: Graph, rows: Sequence[Mapping[str, Any]]) -> list[str]:
 
 
 def staging_facts() -> tuple[list[dict], list[dict]]:
-    """(the staging masts, the staging tracks with their blocks) from the staging device map's files
+    """(the lower level masts, the lower level tracks with their blocks) from the lower level device map's files
     (device_map_as_built_reader.load_signal_masts and staging_chains). The masts come from the files alone; the tracks need
-    the staging band, so the schematic is solved, and the solve reads signals.json (a layer file), the file this
+    the lower level band, so the schematic is solved, and the solve reads signals.json (a layer file), the file this
     script writes. Its masts do not change the band's tracks, so a stale file is harmless; one that does not
     load raises SignalsError, naming the file to restore (git checkout) before running this again."""
     try:
         masts = sdm.load_signal_masts()
     except sdm.StagingMapError as exc:
-        raise SignalsError(f"ERROR: staging device map: {exc}") from exc
+        raise SignalsError(f"ERROR: lower level device map: {exc}") from exc
     signals = layer_files.path("signals", pd.DATA)
     try:
         with pd.cache_on():
             band, _opts, _core = sdm.staging_band()
     except (sdm.StagingMapError, sdm.lc.BuildError, ValueError, KeyError, OSError) as exc:
         raise SignalsError(
-            f"ERROR: cannot solve the staging band for its tracks ({type(exc).__name__}: {exc}). The "
+            f"ERROR: cannot solve the lower level band for its tracks ({type(exc).__name__}: {exc}). The "
             f"solve reads {signals.name}, which this script writes: if that file is damaged, restore it "
             f"(git checkout -- {core_paths.rel(signals)}) and run this again"
         ) from exc
     try:
         return masts, sdm.staging_chains(band, sdm.load(band))
     except (sdm.StagingMapError, sdm.lc.BuildError) as exc:  # the map against the drawing
-        raise SignalsError(f"ERROR: staging device map: {exc}") from exc
+        raise SignalsError(f"ERROR: lower level device map: {exc}") from exc
 
 
 class Placed(NamedTuple):
@@ -290,7 +291,7 @@ def track_of(plan: MainUpperPlan, name: str, mast: str) -> dict:
 
 def virtual_row(plan: MainUpperPlan, r: Mapping[str, Any], name: str) -> Placed:
     """A hidden destination mast at the buffer stop of the track its switch leg leaves by, measured from the switch
-    (the whole track: an end bumper), as staging's virtual masts are."""
+    (the whole track: an end bumper), as the lower level's virtual masts are."""
     m = plan.destinations.get(name)
     if m is None:
         raise SignalsError(
@@ -352,10 +353,10 @@ def home_row(plan: MainUpperPlan, r: Mapping[str, Any], name: str) -> Placed:
 
 
 def apb_row(plan: MainUpperPlan, r: Mapping[str, Any], name: str) -> Placed:
-    """An APB mast at a turnback, drawn from the switch its move heads for (the protected half's end), as staging's
-    67 and 68 are, so the two of a pair stand apart. A balloon loop's halves both end at its switch, and the plugin
-    points a mast by the end it is measured from, so the loop's westbound mast is measured from the turnback itself:
-    that pair stands back to back at the boundary."""
+    """An APB mast at a turnback, drawn from the switch its move heads for (the protected half's end), as the lower
+    level's 67 and 68 are, so the two of a pair stand apart. A balloon loop's halves both end at its switch, and the
+    plugin points a mast by the end it is measured from, so the loop's westbound mast is measured from the turnback
+    itself: that pair stands back to back at the boundary."""
     track = re.sub(r" [12]$", "", r["facing"])
     t = plan.by_name.get(track)
     if t is None:
@@ -443,7 +444,7 @@ def loop_leg(facing: str) -> str:
 
 
 def generate(plugin: Path, graph: str, name: str) -> dict:
-    """The signals section of one sheet: staging from its masts.csv rows' plan facts, main and upper from theirs
+    """The signals section of one sheet: the lower level from its masts.csv rows' plan facts, main and upper from theirs
     placed by the plan graph (main_upper_rows); SignalsError on a mast whose run is not in the plan."""
     g = plan_graph(plugin, graph, name)
     if name == "main_upper":

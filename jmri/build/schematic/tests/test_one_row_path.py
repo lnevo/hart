@@ -1,5 +1,5 @@
 """Naming-layers step 7: one row path for every level. build_device_map.master_outputs makes every level's rows from
-the plan and puts the owner's values (devices_field.csv) over them the same way: a staging device with no field row
+the plan and puts the owner's values (devices_field.csv) over them the same way: a lower level device with no field row
 gets generated values instead of stopping the build, and a main or upper device takes the owner's name. Runs over the
 committed drawing (needs the plugin; skipped without it, failing with SCHEMATIC_REQUIRED=1); every write goes to a
 temporary copy of the device master's files."""
@@ -71,8 +71,9 @@ class OneRowPath(RepoReadOnly, unittest.TestCase):
         return next(dict(r) for r in devices.generated_rows(files) if (r["level"], r["id"]) == (level, ident))
 
     def test_a_block_with_no_plan_length_keeps_the_masts_and_writes_the_rows(self):
-        """A new staging block has no plan length until plan_lengths.py adds it, which needs the block's rows: the
-        device map writes them with staging's last mast rows and says why (code review of naming-layers step 12)."""
+        """A new lower level block has no plan length until plan_lengths.py adds it, which needs the block's rows: the
+        device map writes them with the lower level's last mast rows and says why (code review of naming-layers step
+        12)."""
         files = self.copy()
         real = bdm.device_map_as_built_masts.block_lengths.read_plan
         short = lambda path: {k: v for k, v in real(path).items() if v.id != "block:7A-13C"}  # noqa: E731
@@ -192,8 +193,8 @@ class OneRowPath(RepoReadOnly, unittest.TestCase):
 
     def test_a_main_row_naming_a_staging_block_follows_its_rename(self):
         """Code review of step 7: renames are followed over every level at once. Today a main mast that faces a
-        staging helix block faces main's own row of it (named from the same store), so a main row is made to name a
-        staging-only block here (Mast 126LA facing Track East Ext): the owner's rename of that block reaches it."""
+        lower level helix block faces main's own row of it (named from the same store), so a main row is made to name a
+        lower-level-only block here (Mast 126LA facing Track East Ext): the owner's rename of that block reaches it."""
 
         def name(rows):
             next(r for r in rows if (r["level"], r["id"]) == ("1", "block:5B-7A"))["user_name"] = "Track East Spur"

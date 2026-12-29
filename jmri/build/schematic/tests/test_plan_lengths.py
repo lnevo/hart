@@ -1,4 +1,4 @@
-"""plan_lengths.py: each staging block's AnyRail plan 5.3c length."""
+"""plan_lengths.py: each lower level block's AnyRail plan 5.3c length."""
 
 from __future__ import annotations
 
@@ -370,7 +370,7 @@ class Repo(unittest.TestCase):
     def test_the_os_rows_hold_their_turnout_lengths(self):
         rows = PL.block_lengths.plan_blocks(PL.LENGTHS)
         for name, b in rows.items():
-            if name.startswith("OS ") and b.occupancy_sensor.startswith("Block "):  # staging's
+            if name.startswith("OS ") and b.occupancy_sensor.startswith("Block "):  # the lower level's
                 self.assertIn(b.plan_in, (9.2, 11.1), name)
 
     def test_every_main_and_upper_block_has_a_plan_length(self):

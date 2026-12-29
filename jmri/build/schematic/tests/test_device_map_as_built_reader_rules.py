@@ -1,5 +1,5 @@
 """device_map_as_built_reader.py's key grammar and load()'s drawn names, and as_built_mast_rows.py's checks of masts.csv's
-staging rows, over small fakes. None needs the schematic plugin; the band-level tests are in
+lower level rows, over small fakes. None needs the schematic plugin; the band-level tests are in
 jmri/build/schematic/tests/test_device_map_as_built_reader.py."""
 
 from __future__ import annotations
@@ -79,8 +79,8 @@ class DrawnNames(unittest.TestCase):
         text = str(caught.exception)
         self.assertTrue(text.startswith("master: no block row has trial_name OS Switch 5; "), text)
         self.assertIn("track 1B-3A: blocks ['Track 1B-3A 2/2'] are not 1/n to n/n", text)
-        self.assertIn("trial names for track 9B-end, which the staging drawing does not have", text)
-        self.assertIn("trial names the staging drawing does not have: ['OS Switch 7', 'Track 1B-3A 2/2']", text)
+        self.assertIn("trial names for track 9B-end, which the lower level drawing does not have", text)
+        self.assertIn("trial names the lower level drawing does not have: ['OS Switch 7', 'Track 1B-3A 2/2']", text)
 
     def test_load_takes_one_options_record(self):
         with self.assertRaises(TypeError):
@@ -133,7 +133,7 @@ class MastRows(unittest.TestCase):
             got,
             [
                 " system name 'IF$vsm:5RA', the device map's 'IF$vsm:5RA'",
-                " needs a facing block, and its cp (if any) a staging control point",
+                " needs a facing block, and its cp (if any) a lower level control point",
                 " leg 'sideways'",
             ],
         )

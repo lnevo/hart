@@ -1,4 +1,4 @@
-"""block_layer.py, the one block process of every level, and device_map_as_built, which makes staging's
+"""block_layer.py, the one block process of every level, and device_map_as_built, which makes the lower level's
 block and occupancy rows from it: the rule, block_overrides.csv's rows and stops, and the invariants. Runs over the committed drawing (needs the plugin; skipped without it,
 failing with SCHEMATIC_REQUIRED=1); every write goes to a temporary folder."""
 
@@ -62,7 +62,7 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
         cls.committed = BL.overrides_path().read_text(encoding="utf-8")
 
     def layer(self, text: str | None = None) -> BL.Layer:
-        """The staging layer with block_overrides.csv's text `text` (default: the committed file)."""
+        """The lower level layer with block_overrides.csv's text `text` (default: the committed file)."""
         if text is None:
             return BL.layer(
                 self.bands,
@@ -323,7 +323,7 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
     # ---------------------------------------------------------------- halves
 
     def renamed(self, names: dict):
-        """(bands, found) with the name store's names of staging strands changed ({strand: name}): each strand's
+        """(bands, found) with the name store's names of lower level strands changed ({strand: name}): each strand's
         owner row, by its ID (strand_keys.band_refs), renamed; the drawing is left as it is."""
         import strand_keys
         from hartlib.layout import device_ids
@@ -377,8 +377,8 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
             BL.name_tracks([dict(t) for t in self.found], {})
 
     def test_a_track_cut_by_the_level_split_is_one_block_by_the_ordinary_rule(self):
-        """A helix track arrives as two pieces, staging's and main or upper's, cut at the level split; both carry its
-        one plan name, so the ordinary rule names them one block, "Track <plan name>"."""
+        """A helix track arrives as two pieces, the lower level's and main or upper's, cut at the level split; both
+        carry its one plan name, so the ordinary rule names them one block, "Track <plan name>"."""
         found = bdm.named_tracks(self.bands, self.joined, self.runs)
         by_name = {}
         for t in self.found + found:
@@ -445,7 +445,7 @@ class Drawings(RepoReadOnly, unittest.TestCase):
 
 
 class TheCommand(RepoReadOnly, unittest.TestCase):
-    """A data error from staging's rows ends main() with its one-line message and exit 2, as the others do."""
+    """A data error from the lower level's rows ends main() with its one-line message and exit 2, as the others do."""
 
     def test_data_errors_exit_2(self):
         import contextlib

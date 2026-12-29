@@ -1,6 +1,6 @@
-"""The records device_map_as_built_reader.py reads staging's rows into and gives its readers: the plugin's names for the
-staging band (StagingNames), its masts as the plugin and build_signals.py read them, and the type names of the shapes
-it passes on."""
+"""The records device_map_as_built_reader.py reads the lower level's rows into and gives its readers: the plugin's names
+for the lower level band (StagingNames), its masts as the plugin and build_signals.py read them, and the type names of
+the shapes it passes on."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ TrackRuns = dict[str, dict[int, tuple[int, str]]]  # {piece: {k: (n, trial key)}
 
 
 class Idents(TypedDict):
-    """The Layout Editor idents load() gives the staging band: each switch node's turnout ident (switches.csv's
+    """The Layout Editor idents load() gives the lower level band: each switch node's turnout ident (switches.csv's
     le_ident), and no boundary, end or segment idents."""
 
     turnouts: dict[str, str]
@@ -22,7 +22,7 @@ class Idents(TypedDict):
 
 
 class StagingMast(TypedDict):
-    """A staging mast as the plugin reads a drawn mast (load_masts)."""
+    """A lower level mast as the plugin reads a drawn mast (load_masts)."""
 
     mast: str
     facing: str
@@ -35,7 +35,7 @@ class StagingMast(TypedDict):
 
 
 class StagingNames(TypedDict):
-    """The plugin's names for the staging band (load): {switch node: turnout name}, {switch node: OS block}, {strand
+    """The plugin's names for the lower level band (load): {switch node: turnout name}, {switch node: OS block}, {strand
     id: its blocks from the strand's first end}, and as load() is asked, {plain switch node: normal leg}, the idents
     and the masts."""
 
@@ -48,7 +48,7 @@ class StagingNames(TypedDict):
 
 
 class SignalMast(TypedDict):
-    """A staging mast as build_signals.py reads it (load_signal_masts): masts.csv's row with its plan facts."""
+    """A lower level mast as build_signals.py reads it (load_signal_masts): masts.csv's row with its plan facts."""
 
     mast: str
     kind: MastKind
@@ -68,7 +68,7 @@ class SignalMast(TypedDict):
 
 
 class MastFact(TypedDict):
-    """A staging mast's slot, blocks and, for a turnout mast, its turnout's panel name (mast_facts)."""
+    """A lower level mast's slot, blocks and, for a turnout mast, its turnout's panel name (mast_facts)."""
 
     kind: MastKind
     facing: str

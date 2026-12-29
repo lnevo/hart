@@ -10,7 +10,7 @@ byte it changes:
   is in fixtures/main_upper_beans.txt, line for line, and base() makes exactly those lines;
 - every main and upper device row has the beans its layer and role give, and every main and upper bean has a row;
 - each main and upper bean's comment is its row's bean_comment, and the startup LogixNG sets each row's start;
-- staging's beans are the same made with or without the other levels, but for the helix blocks' sensor.
+- the lower level's beans are the same made with or without the other levels, but for the helix blocks' sensor.
 
 A change to a main or upper bean that a PR means to make (a listed tables.xml diff) rewrites the fixture with
     python3 jmri/build/schematic/tests/test_bean_goldens.py --write
@@ -47,7 +47,7 @@ WRITE = "python3 jmri/build/schematic/tests/test_bean_goldens.py --write"
 DERIVED = ("path", "properties")  # block paths (PanelPro) and mast properties (discovery): not a bean process's
 LOGIXNG = ("LogixNG", "ConditionalNG", "DigitalMany", "ActionSensor", "ActionTurnout")
 LEVELS = level_devices.LEVELS
-HELIX = ("Track Helix Inner", "Track Helix Outer")  # staging blocks with a row on every level they climb through
+HELIX = ("Track Helix Inner", "Track Helix Outer")  # lower level blocks with a row on every level they climb through
 # The sections a bean of the master lands in: the master's own and the template's that take master beans too
 BEAN_SECTIONS = tables_sections.MASTER_SECTIONS + (
     tables_sections.INTERNAL_SENSORS,
@@ -76,7 +76,7 @@ def section_of(sec: ET.Element) -> str:
 
 def golden_lines(root: ET.Element, names: set[str] | None = None) -> list[str]:
     """Every main and upper bean of tables `root` (le_tables.is_level_bean over `names`, default the device master's
-    level_bean_names), in the tables' order, as "<section> <manager class>\\t<bean>", then each staging block and
+    level_bean_names), in the tables' order, as "<section> <manager class>\\t<bean>", then each lower level block and
     layout block whose occupancy sensor is a main and upper one (a helix block), as "detector\\t<tag> <system
     name>\\t<sensor>"."""
     names = lt.level_bean_names() if names is None else names
@@ -183,7 +183,8 @@ class MainUpperBeans(unittest.TestCase):
     def test_every_main_and_upper_row_has_its_beans_and_every_bean_its_row(self) -> None:
         """The row-to-bean map: a switch one internal turnout, its LCC alias and feedback rows
         none (DIRECT feedback); a block (part or not) a names-only and a full block and a layout block, except a
-        helix block, which is staging's bean; a detector one internal sensor; a head and a mast one bean each."""
+        helix block, which is the lower level's bean; a detector one internal sensor; a head and a mast one bean
+        each."""
         rows = [r for r in devices.load() if r.level_cell in LEVELS]
         got = Counter()
         for sec in tables.elements(self.root):
@@ -221,7 +222,7 @@ class MainUpperBeans(unittest.TestCase):
 
     def test_a_main_or_upper_bean_is_found_by_its_row_not_its_name(self) -> None:
         """is_level_bean reads the rows: a turnout row bound to a physical name (a swap, ADR-028) is still a main or
-        upper bean, and a staging bean is not one."""
+        upper bean, and a lower level bean is not one."""
         rows = [
             dataclasses.replace(r, jmri_name="M2T3308", assignment="field", start="")
             if r.id == "switch:107" and r.level == 2
@@ -272,8 +273,8 @@ class RowCellsAreTheGoldenBeans(unittest.TestCase):
         self.assertEqual(sorted(set(cells) - seen), [], "rows with a bean_comment and no bean")
 
     def test_the_comments_are_in_stagings_form(self) -> None:
-        """Staging's words: no main and upper comment names a build script or the old
-        "virtual (device map)" note; a bean no field device drives says level_devices.VIRTUAL_NOTE, as a staging
+        """The lower level's words: no main and upper comment names a build script or the old
+        "virtual (device map)" note; a bean no field device drives says level_devices.VIRTUAL_NOTE, as a lower level
         head on an internal name does; a block names its detector first."""
         for r in self.rows:
             c = r["bean_comment"]
@@ -314,8 +315,8 @@ class RowCellsAreTheGoldenBeans(unittest.TestCase):
 
 
 class StagingAlone(unittest.TestCase):
-    """Staging's beans made with the other levels are the ones made alone, but for the helix blocks' sensor (the
-    main or upper helix detector binds staging's helix block)."""
+    """The lower level's beans made with the other levels are the ones made alone, but for the helix blocks' sensor (the
+    main or upper helix detector binds the lower level's helix block)."""
 
     def test_staging_beans_are_the_same_but_the_helix_blocks_sensor(self) -> None:
         rows = devices.load()

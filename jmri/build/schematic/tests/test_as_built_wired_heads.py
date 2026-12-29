@@ -1,6 +1,6 @@
-"""device_map_as_built_masts.py (build_device_map.py's staging masts): a wired staging head is wiring.csv's, found by its
-device ID, its notes the owner's (devices_field.csv, by ID), and it is kept on every rebuild; a wired head the rule
-cannot carry stops the build."""
+"""device_map_as_built_masts.py (build_device_map.py's lower level masts): a wired lower level head is wiring.csv's,
+found by its device ID, its notes the owner's (devices_field.csv, by ID), and it is kept on every rebuild; a wired head
+the rule cannot carry stops the build."""
 
 from __future__ import annotations
 
@@ -25,12 +25,12 @@ SIX_LB = "mast:5:B:west:single"  # Head 6LB's device ID: wiring.csv keys a head 
 
 
 def owned(ident=SIX_LB, notes="wired (owner, 2026-11-18)") -> dict:
-    """{id: field row} of a staging head: its key and the owner's notes (field_by_id's form)."""
+    """{id: field row} of a lower level head: its key and the owner's notes (field_by_id's form)."""
     return {ident: dict(dict.fromkeys(devices.COLUMNS, ""), level="1", layer="head", id=ident, notes=notes)}
 
 
 def head_id(user: str) -> str:
-    """The device ID of staging head `user` in the repo's name store."""
+    """The device ID of lower level head `user` in the repo's name store."""
     return next(i for (lv, i), name in devices.user_names().items() if lv == "1" and name == user)
 
 
@@ -90,7 +90,7 @@ class WiredHeads(unittest.TestCase):
             r"wiring.csv: add its wiring there, or remove the field row",
         ):
             dabm.wired_heads(owned(), wiring_file(self.HEAD))
-        with self.assertRaisesRegex(dabm.RuleError, "Head 6LB is on node 31, no staging node"):
+        with self.assertRaisesRegex(dabm.RuleError, "Head 6LB is on node 31, no lower level node"):
             dabm.wired_heads(
                 owned(), wiring_file(self.HEAD + f'1,head,{SIX_LB},,,,,,node:helix-upper-b,0,OU2,"1,2,3",wired,\n')
             )
@@ -124,10 +124,10 @@ class Rebuild(unittest.TestCase):
 
     def test_a_bad_wired_head_or_interlocking_stops_before_a_missing_length(self):
         lengths = unittest.mock.patch.object(dabm, "plan_cm", side_effect=dabm.MissingLengths("no plan length"))
-        locks = unittest.mock.patch.object(dabm, "switch_locks", side_effect=dabm.RuleError("no staging switch"))
+        locks = unittest.mock.patch.object(dabm, "switch_locks", side_effect=dabm.RuleError("no lower level switch"))
         with lengths, self.assertRaisesRegex(dabm.RuleError, "is no level 1 device"):
             self.build_with(self.wire("Head 98L", 13, 2, ident="mast:97:A:west:single"))
-        with lengths, locks, self.assertRaisesRegex(dabm.RuleError, "no staging switch"):
+        with lengths, locks, self.assertRaisesRegex(dabm.RuleError, "no lower level switch"):
             self.build_with()
 
     @staticmethod

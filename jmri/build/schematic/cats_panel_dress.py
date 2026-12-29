@@ -88,7 +88,7 @@ def frozen_header(path: Path = HEADER) -> Frozen:
     lacking = [t for t in ("SIGNALTEMPLATE", "JMRINAME") if not any(el.tag == t for el in els)]
     if lacking:
         raise CatsPanelError(
-            f"{path}: no {' or '.join(lacking)} elements; the staging bindings' masts and IOSPECs need them"
+            f"{path}: no {' or '.join(lacking)} elements; the lower level bindings' masts and IOSPECs need them"
         )
     plan = root.find("TRACKPLAN")
     return Frozen([el for el in els if el.tag != "TRACKPLAN"], list(plan) if plan is not None else [])

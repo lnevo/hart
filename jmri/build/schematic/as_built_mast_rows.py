@@ -1,8 +1,8 @@
-"""masts.csv's staging rows (hartlib.layout.level_masts, its level 1 rows) as device_map_as_built_reader's readers take them: the
-plugin's drawn masts (load_masts, which device_map_as_built_reader.load runs), build_signals.py's masts and signals.json rows
-(load_signal_masts, signal_rows) and test_le_mast_parity.py's facts (mast_facts). A mast's kind of slot follows from
-its row (mast_kind). device_map_as_built_reader re-exports load_signal_masts, mast_facts and signal_rows.
-"""
+"""masts.csv's lower level rows (hartlib.layout.level_masts, its level 1 rows) as device_map_as_built_reader's readers
+take them: the plugin's drawn masts (load_masts, which device_map_as_built_reader.load runs), build_signals.py's masts
+and signals.json rows (load_signal_masts, signal_rows) and test_le_mast_parity.py's facts (mast_facts). A mast's kind of
+slot follows from its row (mast_kind). device_map_as_built_reader re-exports load_signal_masts, mast_facts and
+signal_rows."""
 
 from __future__ import annotations
 
@@ -25,9 +25,9 @@ from hartlib.layout import tables  # noqa: E402
 from as_built_records import MastFact, MastKind, Row, SignalMast, StagingMast  # noqa: E402
 from strand_records import StagingMapError  # noqa: E402
 
-LEVEL = int(railroad.STAGING_LEVEL)  # staging's level, as masts.csv and the device master number it
-DEVICE_MAP = devices.MASTER  # the master: its level 1 rows are staging's device map
-MASTS = level_masts.PATH  # masts.csv, every level's masts: staging's are its level 1 rows
+LEVEL = int(railroad.STAGING_LEVEL)  # the lower level's number, as masts.csv and the device master number it
+DEVICE_MAP = devices.MASTER  # the master: its level 1 rows are the lower level's device map
+MASTS = level_masts.PATH  # masts.csv, every level's masts: the lower level's are its level 1 rows
 LIST = level_masts.LIST  # between the items of a cell (a run, a plan edge's names)
 VIRTUAL = "IF$vsm:"  # a virtual (hidden) mast's system name starts so
 
@@ -38,14 +38,15 @@ def items(cell: str) -> list[str]:
 
 
 def read_device_rows(path: Path = DEVICE_MAP) -> list[Row]:
-    """Staging's device-map rows: the level 1 rows of the master at `path` (hartlib.layout.devices.device_map_lines), each a
-    dict of the device-map columns and `role`. StagingMapError when the master cannot be read or has none."""
+    """The lower level's device-map rows: the level 1 rows of the master at `path`
+    (hartlib.layout.devices.device_map_lines), each a dict of the device-map columns and `role`. StagingMapError when
+    the master cannot be read or has none."""
     try:
         rows = [r for _, r in devices.device_map_lines((str(LEVEL),), path)]
     except railroad.FactsError as exc:
         raise StagingMapError(str(exc)) from exc
     if not rows:
-        raise StagingMapError(f"{paths.rel(path)}: no staging rows")
+        raise StagingMapError(f"{paths.rel(path)}: no lower level rows")
     return rows
 
 
@@ -58,8 +59,8 @@ def mast_kind(r: Mapping[str, Any]) -> MastKind:
 
 
 def staging_masts(path: Path = MASTS) -> list[tuple[int, dict[str, Any]]]:
-    """(line, row) of masts.csv's staging rows (hartlib.layout.level_masts.read checks the whole file); StagingMapError on a
-    file that breaks its rules or has no staging row."""
+    """(line, row) of masts.csv's lower level rows (hartlib.layout.level_masts.read checks the whole file);
+    StagingMapError on a file that breaks its rules or has no lower level row."""
     try:
         rows = level_masts.read(path, levels=(LEVEL,))
     except railroad.FactsError as exc:
@@ -72,10 +73,10 @@ def staging_masts(path: Path = MASTS) -> list[tuple[int, dict[str, Any]]]:
 def load_masts(
     path: Path, cp_names: set[str], device_rows: Sequence[Mapping[str, str]], device_map: Path = DEVICE_MAP
 ) -> list[StagingMast]:
-    """The plugin's staging masts from masts.csv's staging rows: each with its facing and protected blocks, its kind
-    of slot (mast_kind), hidden for a virtual mast and its icon size (hartlib.layout.tables.mast_icon_size). Stops on a row
-    whose mast, heads or system name the device map does not hold as the same mast, or whose switch no turnout row
-    is."""
+    """The plugin's lower level masts from masts.csv's lower level rows: each with its facing and protected blocks, its
+    kind of slot (mast_kind), hidden for a virtual mast and its icon size (hartlib.layout.tables.mast_icon_size). Stops
+    on a row whose mast, heads or system name the device map does not hold as the same mast, or whose switch no turnout
+    row is."""
     lines = staging_masts(path)
     dev = {(r["layer"], r["user_name"]): r for r in device_rows}
     where = devices.index(device_map).where  # a row's line in the master, for a message
@@ -109,14 +110,14 @@ def load_masts(
 def _mast_problems(
     r: Mapping[str, Any], d: Mapping[str, str], cp_names: set[str], heads: Mapping[str, str]
 ) -> list[str]:
-    """What a staging masts.csv row `r` breaks against its device map row `d`, each text to follow the mast's name:
+    """What a lower level masts.csv row `r` breaks against its device map row `d`, each text to follow the mast's name:
     its system name, its facing block and control point, its heads (`heads`: the device map's {head system name: user
     name}) and its leg."""
     bad: list[str] = []
     if r["system_name"] != d["system_name"] or r["device_system_name"] != d["system_name"]:
         bad.append(f" system name {r['system_name']!r}, the device map's {d['system_name']!r}")
     if (r["cp"] and r["cp"] not in cp_names) or not r["facing"]:
-        bad.append(" needs a facing block, and its cp (if any) a staging control point")
+        bad.append(" needs a facing block, and its cp (if any) a lower level control point")
     if not r["cp"] and not r["system_name"].startswith(VIRTUAL):
         bad.append(" is a visible mast in no control point")
     pairs = [tuple(h.split("=", 1)) for h in r["head_system_names"].split(LIST) if h]
@@ -130,7 +131,7 @@ def _mast_problems(
 
 
 def _staging_mast(r: Mapping[str, Any], icon: Sequence[int]) -> StagingMast:
-    """The plugin's mast of a staging masts.csv row: its blocks, slot kind, hidden and icon size (`icon`); a turnout
+    """The plugin's mast of a lower level masts.csv row: its blocks, slot kind, hidden and icon size (`icon`); a turnout
     mast's leg when the row gives one, and an end bumper mast may stand at a helix join instead (the three-level
     panel)."""
     entry = StagingMast(
@@ -149,11 +150,11 @@ def _staging_mast(r: Mapping[str, Any], icon: Sequence[int]) -> StagingMast:
 
 
 def load_signal_masts(masts_path: Path | None = None) -> list[SignalMast]:
-    """The staging masts as build_signals.py reads them: masts.csv's staging rows with their plan facts
+    """The lower level masts as build_signals.py reads them: masts.csv's lower level rows with their plan facts
     (level_masts.PLAN_FIELDS, which hartlib.layout.level_masts.read checks), blocks and slot kind (mast_kind), with the fields
     signal_rows and build_signals.check_lengths read; the signal's name, kind and heads follow from the row
-    (level_masts.signal_name, signal_kind, head_count). Stops on a staging row without plan facts: the drawing places
-    staging's masts from them."""
+    (level_masts.signal_name, signal_kind, head_count). Stops on a lower level row without plan facts: the drawing
+    places the lower level's masts from them."""
     masts_path = masts_path or MASTS
     out: list[SignalMast] = []
     bad: list[str] = []
@@ -186,7 +187,7 @@ def load_signal_masts(masts_path: Path | None = None) -> list[SignalMast]:
 
 
 def mast_facts(device_map: Path = DEVICE_MAP, masts_path: Path = MASTS) -> dict[str, MastFact]:
-    """{mast: {kind, facing, protects, hidden, turnout}} of every staging mast from masts.csv: its slot kind
+    """{mast: {kind, facing, protects, hidden, turnout}} of every lower level mast from masts.csv: its slot kind
     (mast_kind), blocks, hidden (a virtual mast) and, for a turnout mast, the turnout name the panels bind its switch
     by (the device map's jmri_name)."""
     turnout_of = {
@@ -212,7 +213,7 @@ def mast_facts(device_map: Path = DEVICE_MAP, masts_path: Path = MASTS) -> dict[
 
 
 def signal_rows(masts: Sequence[SignalMast]) -> list[dict[str, Any]]:
-    """signals.json[lower]'s signals from the staging masts (load_signal_masts), in the plugin's order (by number,
+    """signals.json[lower]'s signals from the lower level masts (load_signal_masts), in the plugin's order (by number,
     then name)."""
     rows = [
         dict(

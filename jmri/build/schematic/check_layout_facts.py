@@ -3,9 +3,9 @@
 
     python3 jmri/build/schematic/check_layout_facts.py
 
-The facts are the staging rows of jmri/layouts/hart/data/switches.csv (read by
+The facts are the lower level rows of jmri/layouts/hart/data/switches.csv (read by
 layout_facts.py), with hardware, DCC address and control point from
-staging's rows of the device master and the desk areas of stations.csv. For every switch this checks:
+the lower level's rows of the device master and the desk areas of stations.csv. For every switch this checks:
 
 Layout Editor (tables.xml)
   - the turnout's hardware and DCC address, and the layout turnout's name and OS block;
@@ -23,17 +23,17 @@ CATS desks (HART_CTC.xml, HART_ABS.xml: the live desks, generated from the schem
   - every block bound to a detector is a Layout Editor block (main and upper ones only where the tables hold those
     levels), and each main and upper desk block reports, occupied and unoccupied, the virtual sensor
     (IS:HART:C3:B:) its block has in tables.xml; only the desk-only middle of a double crossover's X reports none;
-  - the desk's staging masts are mast_cells.csv's, each once, its lamp on the edge of the block it
-    protects (schematic/masts.csv's staging rows, hartlib.layout.railroad); each is a staging mast row of the device master and in tables.xml, with one head
-    (the one named) for a d1 icon and two for h2;
+  - the desk's lower level masts are mast_cells.csv's, each once, its lamp on the edge of the block it
+    protects (schematic/masts.csv's lower level rows, hartlib.layout.railroad); each is a lower level mast row of the
+    device master and in tables.xml, with one head (the one named) for a d1 icon and two for h2;
   - main and upper (bound to their internal turnouts IT:HART:C3:<n>, their masts and their blocks' virtual
     sensors): each plant commands and reports one internal turnout of tables.xml, NORMAL on its close
     leg, and no plain turnout's close and throw legs are the Layout Editor's swapped; every internal
     turnout has a plant (a double crossover four points, one turnout); each mast of
     masts.csv's main and upper rows has one lamp, on the edge of the block it protects (a double crossover's
     corner is its one desk block), and is that mast in tables.xml.
-Levels (stations.csv desk areas, switches.csv, staging's rows of the device master)
-  - each control point's switches are on its level, and every cp of a staging row has a desk area;
+Levels (stations.csv desk areas, switches.csv, the lower level's rows of the device master)
+  - each control point's switches are on its level, and every cp of a lower level row has a desk area;
   - every mast and block has one level: its switch's, its control point's, or, for a
     main between control points, the one level of the blocks it joins (its stored paths, else the panel's track).
 The USS CTC checks (code buttons, the board's panel and its grid) are archived in archive/code/parked/layout_facts_uss.py.
@@ -132,7 +132,7 @@ def run(
     t = Tables(tables, parts=parts)
     r.paths_stored = t.paths_stored
     check_data(switches, data, r)
-    rows = facts.staging_rows(data)  # staging's rows of the device master, read once for the checks below
+    rows = facts.staging_rows(data)  # the lower level's rows of the device master, read once for the checks below
     check_levels(switches, data, rows, t, r)
     check_mast_cells(data, rows, desks, t, r)
     for sw in switches.values():

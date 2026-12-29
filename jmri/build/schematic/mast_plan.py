@@ -11,8 +11,8 @@ the level's block layer:
 2. Intermediates (APB pairs): at each block boundary inside a running track (main, running by rule, or a long track
    inside one interlocking) with at least one end in an interlocking, where both blocks hold a train (over
    mast_routes.LONG_CM). Named from the milepost in tenths, odd westbound and even eastbound, after the level's line
-   code (LINE_CODE: A main, B upper, none on staging, where a name stops at 98 so it never reads as a three-digit
-   home mast). A number another intermediate already holds moves on to the next free one of its parity
+   code (LINE_CODE: A main, B upper, none on the lower level, where a name stops at 98 so it never reads as a
+   three-digit home mast). A number another intermediate already holds moves on to the next free one of its parity
    (assign_numbers).
    West is toward the lower milepost; on a balloon loop, which starts and ends at one switch, the
    eastbound mast faces Loop 1 (the half from leg B).
@@ -24,11 +24,11 @@ the level's block layer:
    keep the order they had under the lever names: by the switch the track leaves, the direction, then the plan order
    of their tracks (the switch leg each leaves: hartlib.layout.track_names.end_order).
 
-The block layer is each level's own: staging's from its device map's block rows and
+The block layer is each level's own: the lower level's from its device map's block rows and
 block_lengths.csv (device_map_as_built_masts.py), main and upper's generated one block per track, loop and split halves
 (device_map_schematic.main_upper_layer). One writer turns these masts into every level's device rows,
-build_device_map.py (staging's through device_map_as_built_masts.py, with their plan facts; main and upper's through
-device_map_level_masts.plan_rows); build_masts.py writes masts.csv, every level, from those rows.
+build_device_map.py (the lower level's through device_map_as_built_masts.py, with their plan facts; main and upper's
+through device_map_level_masts.plan_rows); build_masts.py writes masts.csv, every level, from those rows.
 """
 
 from __future__ import annotations
@@ -55,7 +55,7 @@ from hartlib.layout.track_names import end_order
 
 RETIRED = hand_lists.RETIRED_MASTS  # the virtual masts dropped from a level (hartlib.layout.hand_lists)
 
-LINE_CODE = {1: "", 2: "A", 3: "B"}  # milepost line codes, after Furnace A and B; staging has none
+LINE_CODE = {1: "", 2: "A", 3: "B"}  # milepost line codes, after Furnace A and B; the lower level has none
 CM_PER_SCALE_MILE = 63360 * 2.54 / 87.1
 LOOP_FIRST = next(leg for leg, half in mr.LOOP_HALF.items() if half == 1)  # a loop's half 1 leaves from leg B
 SWITCHES = ("switch", "dx")
@@ -185,8 +185,8 @@ def node_mileposts(band: Band) -> dict[str, float]:
 
 def signal_number(mp: float, west: bool, code: str = "") -> int:
     """An intermediate signal's number from its milepost in tenths: odd westbound, even eastbound (prototype). With no
-    line code (staging) a number over 98 stops the build: 99 and up, and a three-digit name would read as a main or upper home mast
-    (hartlib.layout.level_devices.LEVEL_USER)."""
+    line code (the lower level) a number over 98 stops the build: 99 and up, and a three-digit name would read as a main
+    or upper home mast (hartlib.layout.level_devices.LEVEL_USER)."""
     n = int(mp * 10 + 1e-9)
     number = (n if n % 2 else n + 1) if west else (n if n % 2 == 0 else n + 1)
     if not code and number > 98:

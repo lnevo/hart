@@ -1,5 +1,5 @@
-"""build_station_sets.py: stations.csv and sheets.csv give staging's control points (desk areas), stations and sheets in every place they are
-read, drift is caught by --check, and a bad master row stops with the file and line."""
+"""build_station_sets.py: stations.csv and sheets.csv give the lower level's control points (desk areas), stations and
+sheets in every place they are read, drift is caught by --check, and a bad master row stops with the file and line."""
 
 import contextlib
 import io

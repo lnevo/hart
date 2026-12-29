@@ -1,4 +1,4 @@
-"""The CATS desk part of jmri/build/schematic/check_layout_facts.py: each desk's staging plants against switches.csv
+"""The CATS desk part of jmri/build/schematic/check_layout_facts.py: each desk's lower level plants against switches.csv
 (check_desk), its main and upper plants and masts against the internal turnouts, masts.csv and tables.xml
 (check_level_desk), and its main and upper blocks' sensors (check_level_sensors)."""
 
@@ -20,7 +20,7 @@ from layout_facts_xml import LayoutFactsError, desk_root, need, trackplan
 
 
 class DeskPlants(NamedTuple):
-    """A desk's cells and its staging plants: {OS block: plant cell}."""
+    """A desk's cells and its lower level plants: {OS block: plant cell}."""
 
     cells: Cells
     plants: dict[str, tuple[int, int]]
@@ -41,10 +41,10 @@ class BlockRow(NamedTuple):
 
 
 def desk_plants(path: Path, r: Report) -> DeskPlants:
-    """The desk's cells and staging plants; a desk whose plants cannot be read is reported and has none."""
+    """The desk's cells and lower level plants; a desk whose plants cannot be read is reported and has none."""
     cells = trace.track_cells(trackplan(path))
     try:
-        plants = trace.desk_plants(cells, bound=True, level_turnouts=level_turnouts())  # staging's plants
+        plants = trace.desk_plants(cells, bound=True, level_turnouts=level_turnouts())  # the lower level's plants
     except trace.PlantError as err:
         r.add(f"cats:{path.name}", f"{path.name}: {err}")
         plants = {}
@@ -163,7 +163,7 @@ def check_level_sensors(desk: str, root: ET.Element, t: Tables, r: Report) -> No
 
 
 def _check_plant_routes(chk: DeskCheck, sw: facts.Switch, leg: facts.Leg, plants: dict[str, tuple[int, int]]) -> None:
-    """The routes of the staging plant in `leg`'s OS block: each commands and reports the switch's turnout, leads to
+    """The routes of the lower level plant in `leg`'s OS block: each commands and reports the switch's turnout, leads to
     the leg switches.csv gives its command, and NORMAL is on the closed leg (thrown when CATS-inverted)."""
     desk, cells, t, r = chk
     n = f"Switch {sw.number}"
@@ -211,7 +211,7 @@ def _check_plant_routes(chk: DeskCheck, sw: facts.Switch, leg: facts.Leg, plants
 
 
 def check_desk(path: Path, switches: dict[int, facts.Switch], t: Tables, r: Report) -> None:
-    """A desk's staging plants and blocks against switches.csv and tables.xml."""
+    """A desk's lower level plants and blocks against switches.csv and tables.xml."""
     desk = path.name
     dp = desk_plants(path, r)
     by_os = facts.legs_by_os(switches)
@@ -220,7 +220,7 @@ def check_desk(path: Path, switches: dict[int, facts.Switch], t: Tables, r: Repo
             r.add(f"cats:{os_name}", f"{desk}: plant at {at} is in {os_name}, which switches.csv does not list")
     jmri_blocks = t.block_names()
     names = desk_block_names(path)
-    # the main and upper blocks are drawn from the device map, before the tables may hold them: a staging-only
+    # the main and upper blocks are drawn from the device map, before the tables may hold them: a lower-level-only
     # candidate has none, so all of them may be missing; tables with main and upper must hold every one but the
     # middle of a double crossover's X (named without the corner letter, a desk-only block with no sensor), and each
     # must report its virtual sensor (check_level_sensors)
@@ -360,7 +360,7 @@ def check_level_desk(path: Path, t: Tables, r: Report) -> None:
                 f"{desk}: tables.xml holds main/upper blocks but none of the device master's main "
                 "and upper turnouts for the desk's main and upper plants to command",
             )
-        return  # a staging-only candidate (test_le_cutover): tables with no main or upper level to check
+        return  # a lower-level-only candidate (test_le_cutover): tables with no main or upper level to check
     chk = DeskCheck(desk, cells, t, r)
     commanded = {
         user

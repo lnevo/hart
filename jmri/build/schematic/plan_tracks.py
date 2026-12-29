@@ -148,8 +148,8 @@ def tracks(bands: Bands, runs: Runs, joined: Joined, helix_tag: HelixTags, level
             a = end_ref(bands, joined, bi, start[0], helix_tag, levels)
             b = end_ref(bands, joined, bi, end[0], helix_tag, levels)
             # between a crossover's halves, its OS block: two nodes of one switch number (the A and B halves of a
-            # crossover, or staging's single crossovers 7, 23 and 35), however the plan labels them; a balloon loop
-            # starts and ends on the same node
+            # crossover, or the lower level's single crossovers 7, 23 and 35), however the plan labels them; a balloon
+            # loop starts and ends on the same node
             if a[0] == b[0] == "sw" and a[1] == b[1] and start[0] != end[0]:
                 continue
             edges = {edge_key(strands[sid]["edge"]): strands[sid]["cm"] for sid, _ in chain}
@@ -178,9 +178,9 @@ def tracks(bands: Bands, runs: Runs, joined: Joined, helix_tag: HelixTags, level
 
 def track_names(found: Sequence[Track], helix: Mapping[str, str] | None = None) -> None:
     """Fill `name` in each track entry (see the module text). `helix` ({helix tag: block}, plan_bands.helix_blocks)
-    names each track that reaches the helix by its helix block (main and upper: one block from staging up the
-    helix); without it (staging's own mast rule) such a track is "Track <switch>-<tag>". A track reaching a helix
-    tag that `helix` does not name stops."""
+    names each track that reaches the helix by its helix block (main and upper: one block from the lower level up the
+    helix); without it (the lower level's own mast rule) such a track is "Track <switch>-<tag>". A track reaching a
+    helix tag that `helix` does not name stops."""
     groups: defaultdict[str, list[Track]] = defaultdict(list)
     for t in found:
         sw = sorted([str(v) for k, v in t["ends"] if k == "sw"], key=natural)

@@ -1,4 +1,4 @@
-"""cats_panel.py's bound level (staging): switches.csv and the cats_discipline blocks bound into the desk's
+"""cats_panel.py's bound level (the lower level): switches.csv and the cats_discipline blocks bound into the desk's
 switches, OS blocks, blocks and masts, with the shapes of cats_panel_shapes.py; cats_panel.py re-exports every
 name."""
 
@@ -56,7 +56,7 @@ Routes = dict[str, dict[str, IoSpec]]  # {leg: {"SELECTEDREPORT" | "ROUTECOMMAND
 
 
 class SwitchBinding(TypedDict):
-    """A desk switch's binding, as the bindings file holds it: its OS block (staging), half label (a staging
+    """A desk switch's binding, as the bindings file holds it: its OS block (the lower level), half label (a lower level
     crossover drawn as halves), NORMAL leg, routes and a double crossover's corners ({leg or "X": block})."""
 
     block: NotRequired[str]
@@ -86,25 +86,25 @@ class MastBinding(TypedDict):
     template: str
 
 
-# --- the bound level (staging): switches.csv, the cats_discipline blocks --------------------------------------
+# --- the bound level (the lower level): switches.csv, the cats_discipline blocks ------------------------------
 
 
 def switch_of(F: Facts, d: Mapping[str, Any]) -> Switch:
-    """The switches.csv switch of staging switch node `d` (its label is the switch number)."""
+    """The switches.csv switch of lower level switch node `d` (its label is the switch number)."""
     try:
         return F.switches[int(d["label"])]
     except (KeyError, ValueError) as exc:
-        raise CatsPanelError(f"switch {d.get('label')!r} on the staging band is not in switches.csv") from exc
+        raise CatsPanelError(f"switch {d.get('label')!r} on the lower level band is not in switches.csv") from exc
 
 
 def staging_names(band: Band, data: Path) -> dict[str, str]:
-    """{strand: track name} of the staging band, from the name store of the schematic folder `data` the band was
+    """{strand: track name} of the lower level band, from the name store of the schematic folder `data` the band was
     solved from, by each strand's ID (strand_keys.staging_names), never read off the drawing: what os_blocks,
     dest, block_bindings and helix_block take as `stored`."""
     try:
         return strand_keys.staging_names(band, data)
     except StagingMapError as exc:
-        raise CatsPanelError(f"the staging track names: {exc}") from exc
+        raise CatsPanelError(f"the lower level track names: {exc}") from exc
 
 
 def os_blocks(band: Band, F: Facts, stored: Mapping[str, str]) -> dict[str, str]:
@@ -142,7 +142,7 @@ def os_blocks(band: Band, F: Facts, stored: Mapping[str, str]) -> dict[str, str]
 
 
 def track_block(name: str, helix: Mapping[str, str]) -> str:
-    """The block of a staging track the plan names `name`: a helix track's helix block (`helix`, {plan name: block},
+    """The block of a lower level track the plan names `name`: a helix track's helix block (`helix`, {plan name: block},
     Facts.helix: one block up the helix), any other "Track <name>"."""
     return helix.get(name) or "Track " + name
 
@@ -187,7 +187,7 @@ def half_label(sw: Switch, leg: Leg, letters: Mapping[tuple[str, str], str]) -> 
 
 
 def os_plates(F: Facts) -> dict[str, str]:
-    """{staging OS block name: its desk station plate}. A switch with one OS block: the name less "OS Switch " while
+    """{lower level OS block name: its desk station plate}. A switch with one OS block: the name less "OS Switch " while
     the name keeps that form (19), else its number, so a renamed OS block keeps its plate rather than the first word
     of its name. A crossover half: its number and the letter of its ID (half_label; railroad_facts.half_text, so
     OS Switch 7 is 7), never a letter read off its name, so plate and label agree."""
@@ -207,7 +207,7 @@ def os_plates(F: Facts) -> dict[str, str]:
 def switch_bindings(
     band: Band, F: Facts, os_of: Mapping[str, str], stored: Mapping[str, str]
 ) -> dict[str, SwitchBinding]:
-    """{switch key: binding} for the staging switches: each node's OS block (os_of), its M2T turnout, closed on the
+    """{switch key: binding} for the lower level switches: each node's OS block (os_of), its M2T turnout, closed on the
     leg that leads to its switches.csv closed block (dest, by the `stored` names), NORMAL the thrown leg when CATS
     normal is JMRI thrown (cats_inverted); a switch drawn as halves is keyed label/alias and labelled by half
     (half_label)."""
@@ -244,10 +244,10 @@ def switch_bindings(
 def block_bindings(
     band: Band, F: Facts, names: Mapping[BlockKey, str], stored: Mapping[str, str]
 ) -> dict[str, BlockBinding]:
-    """names: {block key: panel block name} of the staging band's blocks (a helix block, bound with the main and
+    """names: {block key: panel block name} of the lower level band's blocks (a helix block, bound with the main and
     upper ones, left out: dark_bindings). A block is its JMRI block (by name, or Track + name), bound to its detector;
     a short track joining two switches that the name store does not name (`stored`, staging_names), with no JMRI
-    block of its own, joins the one block the staging device map gives it. Anything else stops."""
+    block of its own, joins the one block the lower level device map gives it. Anything else stops."""
     nodes, strands = band["nodes"], band["strands"]
     out: dict[str, BlockBinding] = {}
     plates = os_plates(F)
@@ -275,7 +275,7 @@ def block_bindings(
 
 def mast_bindings(opts: Mapping[str, Any], F: Facts) -> dict[str, MastBinding]:
     """Every drawn mast (field and planned) by its JMRI user name and template: its own row in signal_head_plan.csv
-    (a wired mast), else the template staging's masts of its appearance type take (mast_template), as main and
+    (a wired mast), else the template the lower level's masts of its appearance type take (mast_template), as main and
     upper masts get theirs. A name drawn twice stops."""
     out: dict[str, MastBinding] = {}
     by_type = template_by_type()
@@ -283,7 +283,7 @@ def mast_bindings(opts: Mapping[str, Any], F: Facts) -> dict[str, MastBinding]:
         if sg["kind"] == "virtual":
             continue
         if sg["mast"] in out:
-            raise CatsPanelError(f"mast {sg['mast']} is listed twice in the staging signals")
+            raise CatsPanelError(f"mast {sg['mast']} is listed twice in the lower level signals")
         name = level_masts.with_prefix(sg["mast"], opts.get("mast_prefix", ""))
         template = mast_template(name, F, by_type)
         if name not in F.masts or template is None:

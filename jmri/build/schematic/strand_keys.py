@@ -20,7 +20,7 @@ from plan_bands import Band, Bands
 from plan_tracks import Leg
 from strand_records import Beyond, Joined, Ref, StagingMapError
 
-SHEET = "lower"  # staging's section of the layer files (plan_overrides.json, signals.json)
+SHEET = "lower"  # the lower level's section of the layer files (plan_overrides.json, signals.json)
 TRACK_RE = re.compile(r"Track (\S+?(?: #\d+)?)(?: (\d+)/(\d+))?")  # a track by its piece (piece_refs), k-th of n blocks
 
 
@@ -89,15 +89,15 @@ def strand_names(bands: Bands, joined: Joined, bi: int, store: NameStore) -> dic
 def staging_names(
     band: Band, data: Path, section: Mapping[str, Any] | None = None, owner: Mapping[tuple[str, str], str] | None = None
 ) -> dict[str, str]:
-    """strand_names of the staging band alone (`band`, no connector: piece_refs), from the schematic folder `data` the
-    band was solved from: staging's hand section there (`section`, default) and the owner rows beside it (`owner`,
-    default)."""
+    """strand_names of the lower level band alone (`band`, no connector: piece_refs), from the schematic folder `data`
+    the band was solved from: the lower level's hand section there (`section`, default) and the owner rows beside it
+    (`owner`, default)."""
     if section is None:
         try:
             section = layer_files.read("plan_overrides", SHEET, data)
         except layer_files.LayerFileError as exc:
             raise StagingMapError(str(exc)) from exc
-    return _names_by_ref(piece_refs(band), NameStore(section, owner, data), "staging")
+    return _names_by_ref(piece_refs(band), NameStore(section, owner, data), "lower level")
 
 
 def _names_by_ref(refs: Mapping[str, Ref], store: NameStore, where: str) -> dict[str, str]:
@@ -115,7 +115,7 @@ def _names_by_ref(refs: Mapping[str, Ref], store: NameStore, where: str) -> dict
 
 def piece_refs(band: Band, beyond: Beyond | None = None) -> dict[str, Ref]:
     """{strand id: (its piece reference, whether the strand runs against it)} of every strand of `band` outside a
-    staging-style single crossover (two switches of one label joined C to C; their insides carry no blocks):
+    lower-level-style single crossover (two switches of one label joined C to C; their insides carry no blocks):
     "<end>-<end>" of its run (end_key, the lower first; `beyond` keys a connector end, band_refs) and " #<i>" when the
     run has several pieces. Stops when two runs share ends, which could not be told apart."""
     out: dict[str, Ref] = {}
@@ -135,7 +135,7 @@ def piece_refs(band: Band, beyond: Beyond | None = None) -> dict[str, Ref]:
 
 def placeholders(band: Band) -> tuple[dict[str, str], dict[str, str], dict[str, Ref]]:
     """({switch node: turnout placeholder}, {switch node: OS placeholder}, {strand id: (piece reference, reversed)})
-    of the staging band (piece_refs). Inner crossover strands carry none (the plugin draws them inside the
+    of the lower level band (piece_refs). Inner crossover strands carry none (the plugin draws them inside the
     crossover). A crossover half is told apart by where the run from its leg A goes."""
     refs = piece_refs(band)
     turnouts = {n: f"Switch {label}" for n, (label, _half) in _switch_halves(band).items()}
@@ -144,9 +144,9 @@ def placeholders(band: Band) -> tuple[dict[str, str], dict[str, str], dict[str, 
 
 
 def os_keys(band: Band) -> dict[str, tuple[str, str]]:
-    """{switch node: (its OS placeholder, its OS block's device ID)} of the staging band: "OS Switch <n>" and
+    """{switch node: (its OS placeholder, its OS block's device ID)} of the lower level band: "OS Switch <n>" and
     os:<n> of a plain switch; "OS <n> A-<end>" and os:<n>:A-<end> of a crossover half, by where the run from its leg
-    A goes (hartlib.layout.device_ids: the plan has no corner letter for a staging half)."""
+    A goes (hartlib.layout.device_ids: the plan has no corner letter for a lower level half)."""
     out: dict[str, tuple[str, str]] = {}
     for n, (label, half) in _switch_halves(band).items():
         out[n] = (
@@ -168,12 +168,14 @@ def _switch_halves(band: Band) -> dict[str, tuple[str, str]]:
     out: dict[str, tuple[str, str]] = {}
     for n, d in sorted(band["nodes"].items()):
         if d["kind"] == "dx":
-            raise StagingMapError(f"staging switch {d.get('label')}: a double crossover, which staging has none of")
+            raise StagingMapError(
+                f"lower level switch {d.get('label')}: a double crossover, which the lower level has none of"
+            )
         if d["kind"] != "switch":
             continue
         label = lc.bare(d.get("label"))
         if not re.fullmatch(r"\d+", label or ""):
-            raise StagingMapError(f"staging switch node {n}: label {d.get('label')!r} is no switch number")
+            raise StagingMapError(f"lower level switch node {n}: label {d.get('label')!r} is no switch number")
         if n in halves and (n, "A") not in leg_a:
             raise StagingMapError(f"crossover half {label} at {n}: no run leaves its leg A to tell it apart by")
         out[n] = (label, leg_a[(n, "A")] if n in halves else "")

@@ -5,15 +5,15 @@ bands.
 One builder for all three levels. A band's level says where its facts come from, never how a binding is made:
 
   level      band                         switches and OS blocks              blocks                    masts
-  bound (1)  bound_bi (staging)           switches.csv,                       cats_discipline blocks,     signals.json
-                                          M2T turnouts (Facts.turnout_io)     M2S detectors             [staging]
+  bound (1)  bound_bi (lower level)       switches.csv,                       cats_discipline blocks,     signals.json
+                                          M2T turnouts (Facts.turnout_io)     M2S detectors             [lower]
   2 and 3    level_band (bdm.band_level)  the rows' turnouts (tables.xml),    the device master block rows,   main_upper_
                                           the drawing's crossover halves      virtual sensors           masts.csv
 
 Every binding is made by the same helpers whatever its level: turnout_routes (a switch's NORMAL leg and its close
 and throw IOSPECs), occupancy_spec (a block's OCCUPIEDSPEC / UNOCCUPIEDSPEC), block_entry (a block's name, station
 plate and discipline) and mast_template (a mast's CATS template). The two sources stay apart until the device
-master holds staging's switch legs and detectors as it holds main and upper's; reading them is the only level
+master holds the lower level's switch legs and detectors as it holds main and upper's; reading them is the only level
 difference left here.
 """
 
@@ -38,7 +38,7 @@ from le_common import BuildError, plugin as schematic_plugin  # noqa: E402  the 
 
 from cats_panel_facts import CatsPanelError  # noqa: E402
 
-# The shapes every level shares and the bound level (staging), re-exported: build_cats_panel.py and the tests
+# The shapes every level shares and the bound level (the lower level), re-exported: build_cats_panel.py and the tests
 # take them from here.
 from cats_panel_shapes import (  # noqa: E402,F401
     LEVEL_SENSOR_PREFIX,
@@ -92,7 +92,8 @@ def level_switch_bindings(
     `dx_corners` ({switch number: {leg: Layout Editor corner}}, build_device_map.dx_corners) gives a double crossover
     a desk block per corner, named as the Layout Editor's (OS Switch <n>a to d, by the corner each leg reaches), and
     the middle of its X OS Switch <n>. A crossover half block_overrides.csv gives an OS block of its own
-    (device_map_schematic.half_blocks: <n>A, OS Switch <n>a) is bound to it (`block`), as staging's halves are."""
+    (device_map_schematic.half_blocks: <n>A, OS Switch <n>a) is bound to it (`block`), as the lower level's halves
+    are."""
     try:
         core = schematic_plugin()[2]
     except BuildError as exc:  # the plugin not found, or not at its pinned commit
@@ -122,7 +123,7 @@ def level_switch_bindings(
             prefix, addr = split_system_name(system)
             out[label] = SwitchBinding(normal=closed, routes=turnout_routes(prefix, addr, user, closed, thrown))
             block = own.get((level, label.rstrip("*")))
-            if block:  # a half with an OS block of its own, as staging's halves (os_blocks)
+            if block:  # a half with an OS block of its own, as the lower level's halves (os_blocks)
                 out[label]["block"] = block
             if d["kind"] == "dx" and dx_corners is not None:
                 out[label]["corners"] = _dx_corner_blocks(label, num, dx_corners)

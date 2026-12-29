@@ -1,4 +1,4 @@
-"""Staging's mast records; never import build_device_map at load (wiki/pipelines/schematic-panels.md)."""
+"""The lower level's mast records; never import build_device_map at load (wiki/pipelines/schematic-panels.md)."""
 
 from __future__ import annotations
 
@@ -11,16 +11,16 @@ from plan_tracks import Joined, Leg, Runs
 
 
 class RuleError(MapError):
-    """A staging mast or head the rule cannot place or name; the message names it."""
+    """A lower level mast or head the rule cannot place or name; the message names it."""
 
 
 Role = Literal["home", "intermediate", "hidden"]
-BlockNames = Mapping[str, Any]  # device_map_as_built_reader.load's names of the staging band: os, blocks, ...
+BlockNames = Mapping[str, Any]  # device_map_as_built_reader.load's names of the lower level band: os, blocks, ...
 DeviceCells = dict[str, str]  # a mast or head row of the device map, its cells by column
 
 
 class StagingMast(TypedDict):
-    """One staging mast as generate and virtual_masts place it, in the columns the files take: `run` is
+    """One lower level mast as generate and virtual_masts place it, in the columns the files take: `run` is
     "<toward>;<far switch>", `edge` and `node` the plan graph's edge and the node it is measured from. A home mast
     has its leg, strand and running; an intermediate its milepost; device_rows sets signal_kind and owner_names
     `generated` (the rule's name when the owner's differs)."""
@@ -61,7 +61,7 @@ class WiredHead(TypedDict):
 
 
 class PlanFacts(TypedDict):
-    """A staging mast's plan facts as masts.csv writes them (level_masts.PLAN_FIELDS), each cell text."""
+    """A lower level mast's plan facts as masts.csv writes them (level_masts.PLAN_FIELDS), each cell text."""
 
     toward: str
     run: str
@@ -82,7 +82,7 @@ class StagingMasts(TypedDict):
 
 
 class MissingLengths(RuleError):
-    """Staging blocks with no plan length in block_lengths.csv: no mast can be placed on their runs. The device map
+    """Lower level blocks with no plan length in block_lengths.csv: no mast can be placed on their runs. The device map
     still writes its rows (build_device_map.master_outputs keeps the last mast rows and stops after the write), so
     plan_lengths.py can add the lengths of a new block."""
 

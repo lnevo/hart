@@ -237,9 +237,9 @@ def main_upper_layer(
 def staging_layer(
     bands: Bands, joined: Joined, runs: Runs, exceptions: Path | None = None
 ) -> tuple[block_layer.Layer, int, list[Track]]:
-    """(block_layer.layer of the staging band, its band index, its tracks): the one block process over staging's
-    drawing and block_overrides.csv (`exceptions`, default block_overrides()), every kind of its rows from that one
-    file."""
+    """(block_layer.layer of the lower level band, its band index, its tracks): the one block process over the lower
+    level's drawing and block_overrides.csv (`exceptions`, default block_overrides()), every kind of its rows from that
+    one file."""
     bdm = builder()
     exceptions = exceptions or block_overrides()
     overrides = layer_files.read("plan_overrides", STAGING_SHEET, bdm.OVERRIDES.parent)
@@ -262,7 +262,7 @@ def staging_layer(
     )
     lay = block_layer.layer(bands, runs, found, levels, given)
     if len(lay.bands) != 1:
-        raise MapError(f"staging is drawn on {len(lay.bands)} bands; its trial names need one")
+        raise MapError(f"the lower level is drawn on {len(lay.bands)} bands; its trial names need one")
     return lay, next(iter(lay.bands)), found
 
 

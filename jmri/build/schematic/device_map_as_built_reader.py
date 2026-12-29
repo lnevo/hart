@@ -1,8 +1,9 @@
 #!/usr/bin/env hart-python
-"""Staging's facts in the device map's form: the source the Layout Editor build, the signals and the CATS desks read.
+"""The lower level's facts in the device map's form: the source the Layout Editor build, the signals and the CATS desks
+read.
 
 The turnout and feedback rows of level 1 of the device master are kept by hand but for their wiring cells, which
-build_device_map.py writes from wiring.csv (stations.csv's desk areas are staging's control points,
+build_device_map.py writes from wiring.csv (stations.csv's desk areas are the lower level's control points,
 build_station_sets.py). The block and occupancy rows are the one block builder's (build_device_map.py, block_layer),
 which carries each row's field facts over, writes its detector's wiring from wiring.csv (level 1 rows) and owns which
 blocks there are and what each holds; it writes the mast and head rows too (device_map_as_built_masts.py, from those block
@@ -11,21 +12,21 @@ masts.csv's rows through as_built_mast_rows: load_masts, load_signal_masts, mast
 on a file not in its shape; check_device_master.py --check
 (`make panels`, factory/check.sh) holds them, and every device row, to tables.xml and the schematic.
 
-Staging's objects are field devices: every system name, user name and binding here is the railroad's own.
+The lower level's objects are field devices: every system name, user name and binding here is the railroad's own.
 
 Files (jmri/layouts/hart/data/, schematic/ for the rest):
 - the level 1 rows of the device master (hartlib.layout.devices.device_map_lines). Layers as main and upper: turnout (and its LCC alias
-  "DCC Switch <n>"), fb, block, occupancy, mast, head. Staging is the field, so system_name is the live device;
+  "DCC Switch <n>"), fb, block, occupancy, mast, head. The lower level is the field, so system_name is the live device;
   jmri_name is the name tables.xml and the panels bind it by: a turnout's is the Layout Editor's turnoutname (some
   bind "M2T408", some "Switch 23"), every other row's its system name. trial_name is the link to the drawing, as for
   main and upper (placeholders(), below). The facts are in columns (hartlib.layout.railroad.DEVICE_FACTS, checked by
   device_facts; the comment and notes stay text for people): one occupancy row per detector, its `blocks` the blocks
-  it serves (a detector that serves several blocks lists each) and its `detector` wired, all of staging's being in
-  the field; a block's `stop` "yes" for a Dispatcher System station, as its tables.xml comment marks it ("; stop",
+  it serves (a detector that serves several blocks lists each) and its `detector` wired, all of the lower level's being
+  in the field; a block's `stop` "yes" for a Dispatcher System station, as its tables.xml comment marks it ("; stop",
   checked); a mast's `switch`, `facing` and `protects` as masts.csv has them. The rules every level's rows
   keep are check_device_master.row_problems', which load() runs on these rows.
-  A helix block (plan_overrides.json: Track Helix Outer, Track Helix Inner) is one JMRI block from its staging switch
-  up the helix: its staging piece is a block row here, and its detector is the occupancy row of
+  A helix block (plan_overrides.json: Track Helix Outer, Track Helix Inner) is one JMRI block from its lower level
+  switch up the helix: its lower level piece is a block row here, and its detector is the occupancy row of
   levels 2 and 3 of the device master, which name the same block for the piece on its level (check_device_master.check_rows).
 - parts (the device master's part_of, role part): a short piece of track between two switches has a block
   row of its own that names the block it is part of (the lower-numbered switch's OS block by rule, or the one
@@ -33,14 +34,14 @@ Files (jmri/layouts/hart/data/, schematic/ for the rest):
   sensor: load() draws its pieces as the part, and os_layer reads them inside its block, as the
   masts do. The device maps leave parts out (hartlib.layout.devices.OUT_OF_MAPS), so load() reads them from the master.
 - stations.csv (level, station, switches, tracks, desk_code, notes): the stations, and through their desk codes
-  staging's control points, the desk areas (hartlib.layout.railroad_facts.read_desk_areas, the one reader; desk_areas()
-  here). build_station_sets.py writes plan_generated.json's lower section (control_points, stations and
+  the lower level's control points, the desk areas (hartlib.layout.railroad_facts.read_desk_areas, the one reader;
+  desk_areas() here). build_station_sets.py writes plan_generated.json's lower section (control_points, stations and
   station_tracks) and the `detail_sheets` preference from it and sheets.csv (other readers take the areas' rows
   through hartlib.layout.railroad_facts.station_group_rows).
 - masts.csv (hartlib.layout.level_masts, every level's masts), its level 1 rows. A mast's kind of slot follows from its
   row: a switch number means a turnout mast, no protected block an end bumper (buffer stop) mast, else an
-  anchor mast. Hidden is a virtual mast (IF$vsm), its icon size hartlib.layout.tables.mast_icon_size. Each staging row
-  carries its plan facts (its schematic run and lengths: level_masts.PLAN_FIELDS); build_signals.py writes
+  anchor mast. Hidden is a virtual mast (IF$vsm), its icon size hartlib.layout.tables.mast_icon_size. Each lower level
+  row carries its plan facts (its schematic run and lengths: level_masts.PLAN_FIELDS); build_signals.py writes
   signals.json's lower section from them (load_signal_masts, signal_rows).
 
 Readers: build_layout_le.py (load), build_signals.py (load_signal_masts, staging_chains), build_cats_panel.py
@@ -52,8 +53,8 @@ new AnyRail export, whose edge and node ids change every time. Each is resolved 
 ids when the files are read, and one that matches nothing, or more than one thing, stops.
 - turnout: "Switch <n>" (both halves of a single crossover: one turnout).
 - OS block: "OS Switch <n>" of a plain switch; "OS <n> A-<end>" of a crossover half, by where the run from its leg A
-  goes (staging's crossovers 7, 23 and 35 have an OS block per half: OS Switch 7 and 7b, 23a and 23b, 35a and 35b;
-  the half's key is not written as a block name, so check_name_copies.py does not take it for one).
+  goes (the lower level's crossovers 7, 23 and 35 have an OS block per half: OS Switch 7 and 7b, 23a and 23b, 35a and
+  35b; the half's key is not written as a block name, so check_name_copies.py does not take it for one).
 - track block: "Track <end>-<end>" for the run between two ends, each a switch label and the leg the run leaves
   it by ("17C"; a lettered crossover half on main and upper "121AB", Switch 121A's leg B; a double crossover's leg
   "225D"), "end" for a bumper or "helix", the lower switch first; a run that ends at a connector is keyed
@@ -94,7 +95,7 @@ from plan_bands import Band  # noqa: E402  the plugin's solved band shapes
 from plan_tracks import Leg  # noqa: E402
 from as_built_records import Idents, Row, StagingNames, TrackRuns  # noqa: E402  the records
 from strand_records import Ref, StagingMapError  # noqa: E402
-from as_built_mast_rows import (  # noqa: E402,F401  masts.csv's staging rows; re-exported: callers read them here
+from as_built_mast_rows import (  # noqa: E402,F401  masts.csv's lower level rows; re-exported: callers read them here
     DEVICE_MAP,
     LEVEL,
     MASTS,
@@ -108,7 +109,7 @@ from strand_keys import crossover_halves as crossover_halves
 from strand_keys import piece_of as piece_of
 from strand_keys import placeholders as placeholders
 
-STATIONS = pd.DATA / "stations.csv"  # the stations; their desk areas are staging's control points
+STATIONS = pd.DATA / "stations.csv"  # the stations; their desk areas are the lower level's control points
 INTERLOCKINGS = railroad.Sources.under().interlockings  # every level's (the control points a row's cp may name)
 # what signals.json's lower section names as its source: the file the masts were first read from (the hand-drawn panel's)
 SIGNALS_SOURCE = "tables.xml"
@@ -124,7 +125,7 @@ def split_names(cell: str) -> list[str]:
 
 
 def staging_band() -> tuple[Band, dict[str, Any], Any]:
-    """The staging band as build_layout_le.py draws it (the plugin's drawn_bands: the preferences' le_shift and
+    """The lower level band as build_layout_le.py draws it (the plugin's drawn_bands: the preferences' le_shift and
     le_longer_straights): (band, its options, the plugin's core)."""
     _sheet, le_mod, core = lc.plugin()
     bands, page = lc.schematic()
@@ -135,7 +136,7 @@ def staging_band() -> tuple[Band, dict[str, Any], Any]:
     try:
         _t, band, opts = bands[lc.base_band(bands)]  # the band of the level the base holds, by its level
     except lc.BuildError as exc:
-        raise StagingMapError(f"the staging band: {exc}") from exc
+        raise StagingMapError(f"the lower level band: {exc}") from exc
     return band, opts, core
 
 
@@ -147,15 +148,15 @@ def occupancy_blocks(r: Mapping[str, str]) -> list[str]:
 def check_helix(
     band: Band, names: StagingNames, stored: Mapping[str, str], helix: Mapping[str, Mapping[str, str]] | None = None
 ) -> list[str]:
-    """Each helix track of plan_overrides.json is drawn on the staging band from its staging_switch, and its staging
-    piece is that file's block (load()'s names). A strand is the helix track the name store names it by its ID
+    """Each helix track of plan_overrides.json is drawn on the lower level band from its staging_switch, and its lower
+    level piece is that file's block (load()'s names). A strand is the helix track the name store names it by its ID
     (`stored`: staging_names of the band, from the caller's data folder). The problems, one per track."""
     helix = plan_bands.read_helix_tracks() if helix is None else helix
     bad: list[str] = []
     for plan, h in sorted(helix.items()):
         sids = [sid for sid in band["strands"] if stored.get(sid) == plan]
         if len(sids) != 1:
-            bad.append(f"helix track {plan}: drawn {len(sids)} times on the staging band")
+            bad.append(f"helix track {plan}: drawn {len(sids)} times on the lower level band")
             continue
         s = band["strands"][sids[0]]
         labels = [
@@ -185,7 +186,7 @@ def desk_areas(path: Path = STATIONS) -> list[railroad.DeskArea]:
 
 
 def switch_facts(read: Callable[[], T]) -> T:
-    """`read()` (a le_common reader of the staging switches, hartlib.layout.railroad: switches.csv,
+    """`read()` (a le_common reader of the lower level switches, hartlib.layout.railroad: switches.csv,
     ADR-021, read once per run), with its BuildError as a StagingMapError naming the file and row."""
     try:
         return read()
@@ -194,7 +195,7 @@ def switch_facts(read: Callable[[], T]) -> T:
 
 
 def closed_legs() -> dict[str, str]:
-    """{OS block: closed leg block} of every staging switch (switches.csv, ADR-021)."""
+    """{OS block: closed leg block} of every lower level switch (switches.csv, ADR-021)."""
     return {leg.os_block: leg.closed for sw in switch_facts(lc.staging_switches).values() for leg in sw.legs}
 
 
@@ -254,14 +255,14 @@ def normal_legs(band: Band, names: StagingNames) -> dict[str, str]:
             continue
         out[n] = legs[0]
     if bad:
-        raise StagingMapError("staging normal legs: " + "; ".join(bad))
+        raise StagingMapError("lower level normal legs: " + "; ".join(bad))
     return out
 
 
 def part_lines(device_map: Path = DEVICE_MAP, rows: Sequence[Mapping[str, str]] | None = None) -> list[tuple[int, Row]]:
-    """(line, row) of staging's parts (role part: a piece of track inside another block, part_of naming it), which
-    the device maps leave out (hartlib.layout.devices.OUT_OF_MAPS): of the master at `device_map`, or of `rows` (master rows
-    a builder is writing, numbered from 2 as a file's lines)."""
+    """(line, row) of the lower level's parts (role part: a piece of track inside another block, part_of naming it),
+    which the device maps leave out (hartlib.layout.devices.OUT_OF_MAPS): of the master at `device_map`, or of `rows`
+    (master rows a builder is writing, numbered from 2 as a file's lines)."""
     if rows is not None:
         return [(n, dict(r)) for n, r in enumerate(rows, 2) if r["level"] == str(LEVEL) and r["role"] == "part"]
     try:
@@ -306,15 +307,15 @@ def _staging_lines(device_map: Path, master_rows: Sequence[Mapping[str, str]] | 
     except cdm.DeviceMasterError as exc:
         raise StagingMapError(str(exc)) from exc
     if not lines:
-        raise StagingMapError(f"{paths.rel(device_map)}: no staging rows")
+        raise StagingMapError(f"{paths.rel(device_map)}: no lower level rows")
     return lines
 
 
 def _row_problems(
     lines: list[tuple[int, Row]], device_map: Path, stations_path: Path, interlockings_path: Path
 ) -> tuple[list[str], set[str]]:
-    """(the problems of `lines` under the rules every level's rows keep (check_device_master.row_problems), staging's
-    control point names). StagingMapError when interlockings.csv or stations.csv does not read."""
+    """(the problems of `lines` under the rules every level's rows keep (check_device_master.row_problems), the lower
+    level's control point names). StagingMapError when interlockings.csv or stations.csv does not read."""
     import check_device_master as cdm
 
     try:
@@ -323,7 +324,7 @@ def _row_problems(
         places = cdm.known_places(interlockings, stations_path)
     except (cdm.DeviceMasterError, railroad.FactsError) as exc:
         raise StagingMapError(str(exc)) from exc
-    # staging's rows cross no level but a helix block's, whose cp lists the places it joins
+    # the lower level's rows cross no level but a helix block's, whose cp lists the places it joins
     return cdm.row_problems(lines, cps, paths.rel(device_map), cdm.CpRules({}, places)), cps.get(str(LEVEL), set())
 
 
@@ -394,14 +395,14 @@ DEFAULT_LOAD = LoadOptions()  # the repo's files; idents, masts and closed legs 
 
 
 def load(band: Band, options: LoadOptions = DEFAULT_LOAD) -> StagingNames:
-    """The plugin's names for the staging band from the three files alone (`options`, a LoadOptions): turnouts, os,
+    """The plugin's names for the lower level band from the three files alone (`options`, a LoadOptions): turnouts, os,
     blocks, normal (from switches.csv), masts, and with `turnout_idents` each turnout's Layout Editor ident from
     switches.csv (le_ident, ADR-021); with_masts False leaves the masts out. Stops on a row that breaks the rules
     every row of the device master keeps (check_device_master.row_problems), any placeholder no row names, any row the drawing
     does not use, a piece of the drawing on no row or on two, a broken k/n run, or a mast row that is not well formed.
     A part (part_lines) is a JMRI block of its own on every level: its pieces are its own block, and
     staging_parts gives {part: the block it is part of} (os_layer reads the blocks as the masts do). `master_rows`: the
-    master's rows as a builder writes them (build_device_map.py's staging masts, from the block rows it makes in the
+    master's rows as a builder writes them (build_device_map.py's lower level masts, from the block rows it makes in the
     same run), read in place of the file at `device_map` (which then only names it in messages). with_normal False
     leaves out `normal` (switches.csv's closed legs, by block name: the masts do not read it, and in a build the
     hands step writes those names only after the device map). TypeError when `options` is not a LoadOptions."""
@@ -422,7 +423,7 @@ def load(band: Band, options: LoadOptions = DEFAULT_LOAD) -> StagingNames:
         names["normal"] = normal_legs(band, os_layer(names, keys.parts()))  # a part's pieces are its own JMRI block
     if options.turnout_idents:
         names["idents"] = Idents(turnouts=le_idents(turnout_ph, bad), boundaries=[], ends={}, segments={})
-    if options.with_masts:  # masts.csv's staging rows, for the readers of the drawn masts
+    if options.with_masts:  # masts.csv's lower level rows, for the readers of the drawn masts
         names["masts"] = load_masts(options.masts_path, cp_names, [r for _n, r in lines], device_map)
     if bad:
         raise StagingMapError("; ".join(bad))
@@ -449,20 +450,20 @@ def _drawn_names(
     left = {piece: got for piece, got in runs.items() if piece not in drawn}
     for piece, got in left.items():
         bad.append(
-            f"trial names for track {piece}, which the staging drawing does not have: "
+            f"trial names for track {piece}, which the lower level drawing does not have: "
             f"{sorted(ph for _c, ph in got.values())}"
         )
     unused = sorted(set(keys.ids) - trials.used - {ph for got in left.values() for _c, ph in got.values()})
     if unused:
-        bad.append(f"trial names the staging drawing does not have: {unused}")
+        bad.append(f"trial names the lower level drawing does not have: {unused}")
     if bad:
         raise StagingMapError(f"{where}: " + "; ".join(bad))
     return names
 
 
 def staging_parts(device_map: Path = DEVICE_MAP, rows: Sequence[Mapping[str, str]] | None = None) -> dict[str, str]:
-    """{part: the block it is part of} of staging's parts (part_lines, of the file or of `rows`): each a JMRI block of
-    its own that the masts read inside its block (os_layer)."""
+    """{part: the block it is part of} of the lower level's parts (part_lines, of the file or of `rows`): each a JMRI
+    block of its own that the masts read inside its block (os_layer)."""
     return {r["user_name"]: r["part_of"] for _n, r in part_lines(device_map, rows)}
 
 
@@ -480,7 +481,7 @@ def os_layer(names: StagingNames, parts: Mapping[str, str]) -> StagingNames:
 
 
 def staging_chains(band: Band, names: StagingNames) -> list[dict[str, Any]]:
-    """The staging tracks between switches and ends, as the hand-drawn panel's tracks were read once:
+    """The lower level tracks between switches and ends, as the hand-drawn panel's tracks were read once:
     [{ends: [(Layout Editor ident or "END", band port), ...], blocks: [...]}], each a run of the band (through
     turnbacks) with its blocks from the device map (load()) in order. A switch's ident is switches.csv's le_ident
     (names["idents"]); the port is the band's, not a Layout Editor leg letter."""

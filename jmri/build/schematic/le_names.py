@@ -1,6 +1,6 @@
-"""Names and bindings of the Layout Editor build: the main and upper levels' device-map names and masts, staging's
-plan lengths and columns (its names are the staging device map's: device_map_as_built_reader.load), and the bands as
-named for the plugin's label layer."""
+"""Names and bindings of the Layout Editor build: the main and upper levels' device-map names and masts, the lower
+level's plan lengths and columns (its names are the lower level device map's: device_map_as_built_reader.load), and the
+bands as named for the plugin's label layer."""
 
 from __future__ import annotations
 
@@ -100,15 +100,15 @@ def runs(band: Mapping[str, Any], skip: Iterable[str] = ()) -> list[Run]:
 
 
 def staging_lengths(names: Mapping[str, Any], plan_inches: Mapping[str, float] | None = None) -> dict[str, float]:
-    """{block: inches} of every staging block the schematic draws, from block_lengths.csv's plan_in (the AnyRail plan
-    5.6I, jmri/build/schematic/plan_lengths.py): the plugin cuts a track of several blocks at their
+    """{block: inches} of every lower level block the schematic draws, from block_lengths.csv's plan_in (the AnyRail
+    plan 5.6I, jmri/build/schematic/plan_lengths.py): the plugin cuts a track of several blocks at their
     plan shares (the Scale track ends in OS Switch 7, which is drawn its turnout's length). BuildError on a drawn
     block with no plan length."""
     plan_inches = plan_lengths() if plan_inches is None else plan_inches
     drawn = sorted({b for v in names["blocks"].values() for b in v})
     missing = [b for b in drawn if b not in plan_inches]
     if missing:
-        raise BuildError(f"block_lengths.csv has no plan length for drawn staging blocks {missing}")
+        raise BuildError(f"block_lengths.csv has no plan length for drawn lower level blocks {missing}")
     return {b: float(plan_inches[b]) for b in drawn}
 
 
@@ -188,7 +188,7 @@ def level_masts(names: dict[str, dict[str, Any]], rows: Sequence[Mapping[str, An
     band whose drawing has its facing track and its protected OS block (127-221 and Helix Inner meet Switches 127 and 131
     on the upper band), as a turnout mast with its icon's size (hartlib.layout.tables.mast_icon_size) and `leg` where two
     masts share one facing and protected block; a virtual mast (a destination, no switch) hidden in the end bumper
-    slot of the track it faces, as staging's are. Stops on a mast no band, or two, draws."""
+    slot of the track it faces, as the lower level's are. Stops on a mast no band, or two, draws."""
     bad = []
     for r in rows:
         where = _mast_bands(r, names, skip)
@@ -315,10 +315,10 @@ def inside_crossover(a: str, b: str) -> bool:
 
 
 def placeholder_names(bands: Sequence[Any], le_mod: Any, page: Mapping[str, Any] | None = None) -> Placeholders:
-    """({band key: names}, {block: length mm}) for every band but staging's (not STAGING_LEVELS: the
-    staging band, whose names are the staging device map's, by its level). `bands` are the solved sheet's, titles
-    unchanged (build_layout_le passes the plugin's drawn_bands, which keep them): each band's level is found by its
-    title in plan_overrides.json (le_common.band_levels), so a band the plan does not title stops with BuildError.
+    """({band key: names}, {block: length mm}) for every band but the lower level's (not STAGING_LEVELS: the
+    lower level band, whose names are the lower level device map's, by its level). `bands` are the solved sheet's,
+    titles unchanged (build_layout_le passes the plugin's drawn_bands, which keep them): each band's level is found by
+    its title in plan_overrides.json (le_common.band_levels), so a band the plan does not title stops with BuildError.
     A balloon loop is two blocks (the device map's loop_halves) and a double crossover four, one per corner
     (`xover_blocks`, named by the corner each leg reaches as the plugin draws it: the device map's xover_corners;
     `page`: the sheet's options, for rotate_bands). A track's placeholder is its switch-and-leg key
@@ -483,7 +483,7 @@ def named_bands(
     them; an OS block or crossover corner is not) in `roles` (block_roles: default the main and upper rows of
     DEVICE_MAP, the map level_names reads by default; give block_roles(path) for names made from another map): a
     block it does not hold stops with BuildError. A band of
-    the staging level (STAGING_LEVELS, by its level) is left as it is. `bands` are the solved sheet's,
+    the lower level (STAGING_LEVELS, by its level) is left as it is. `bands` are the solved sheet's,
     titles unchanged, as for placeholder_names: a band plan_overrides.json does not title stops with BuildError.
     The label options (preferences.json[main_upper]'s le_labels and le_band_labels, a name left off the panel among
     them: hidden_names) reach the plugin through each band's own preferences, unchanged here."""
@@ -517,7 +517,7 @@ def named_bands(
 
 def _label_crossovers(title: str, band: dict[str, Any], turnouts: Mapping[str, str]) -> None:
     # a crossover's two halves on this band ("101A", "101B" joined C to C), one device-map turnout: labelled by
-    # its number, so the plugin draws them as one single crossover, as staging's 7, 23 and 35
+    # its number, so the plugin draws them as one single crossover, as the lower level's 7, 23 and 35
     nodes = band["nodes"]
     for s in band["strands"].values():
         (u, pu), (v, pv) = s["src"], s["dst"]

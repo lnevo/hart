@@ -1,4 +1,4 @@
-"""device_map_as_built_reader.py: staging's facts in the device map's form, their rules, and what reads them."""
+"""device_map_as_built_reader.py: the lower level's facts in the device map's form, their rules, and what reads them."""
 
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ def sw(label, **legs):
 
 def row(layer, user, system, jmri, notes="", level="1", role="track", **facts):
     """A device map row (build_device_map.COLUMNS, and its role: a track block's or its sensor's unless given) of
-    staging, kept by hand, a field device."""
+    the lower level, kept by hand, a field device."""
     return dict(
         level=level,
         cp="",
@@ -61,8 +61,8 @@ def numbered(rows):
 
 
 class SwitchFacts(unittest.TestCase):
-    """The staging switches come from hartlib.layout.railroad (le_common.staging_switches); a file it cannot read stops with
-    StagingMapError, as every other staging map problem does."""
+    """The lower level switches come from hartlib.layout.railroad (le_common.staging_switches); a file it cannot read
+    stops with StagingMapError, as every other lower level map problem does."""
 
     def test_closed_legs_are_the_staging_rows_of_switches_csv(self):
         # the file gives IDs; their names are the name store's
@@ -75,7 +75,7 @@ class SwitchFacts(unittest.TestCase):
 
     def test_a_facts_error_is_a_staging_map_error(self):
         def bad():
-            raise sdm.lc.BuildError("staging switches: switches.csv line 3: hand is L, R or blank, got 'X'")
+            raise sdm.lc.BuildError("lower level switches: switches.csv line 3: hand is L, R or blank, got 'X'")
 
         with (
             unittest.mock.patch.object(sdm.lc, "staging_switches", bad),
@@ -509,7 +509,7 @@ class Files(unittest.TestCase):
 
 
 class DeviceMapBuild(unittest.TestCase):
-    """build_layout_le.py draws staging from these files."""
+    """build_layout_le.py draws the lower level from these files."""
 
     @classmethod
     def setUpClass(cls):
@@ -545,7 +545,7 @@ class DeviceMapBuild(unittest.TestCase):
         from unittest import mock
 
         with mock.patch.object(sdm, "mast_facts", side_effect=sdm.StagingMapError("x is on switch 99")):
-            with self.assertRaisesRegex(self.B.BuildError, "staging device map: x is on switch 99"):
+            with self.assertRaisesRegex(self.B.BuildError, "lower level device map: x is on switch 99"):
                 le_checks.mast_turnouts([])
 
     def test_the_panel_attributes_are_the_items_files(self):

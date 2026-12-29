@@ -2,18 +2,18 @@
 
 - the committed mast file (masts.csv, every level with its `level` column: hartlib.layout.level_masts.FIELDS), read as plain CSV,
   so the pins do not depend on how the device maps are laid out;
-- the one mast process's own output over the committed plan, under RepoReadOnly: build_masts.build() (staging's
-  masts by device_map_as_built_masts, with the owner's names) for staging and build_device_map.plan_masts (mast_plan.plan, the
-  function build() calls) for main and upper.
+- the one mast process's own output over the committed plan, under RepoReadOnly: build_masts.build() (the lower level's
+  masts by device_map_as_built_masts, with the owner's names) for the lower level and build_device_map.plan_masts
+  (mast_plan.plan, the function build() calls) for main and upper.
 
 A change here is a change to where masts stand or what they show, which needs the owner's approval of the panel.
 The rules the pins hold (ADR-024):
-  running track is by rule, so staging 6LA and 8RA on Scale are searchlights;
-  virtual masts stand only as destinations (on staging 4LA, 4LB, 10LA, 10LB and 12L);
-  a home mast stands at its switch where the switch's OS block ends there (staging 8RA at Switch 7). Main and
+  running track is by rule, so the lower level's 6LA and 8RA on Scale are searchlights;
+  virtual masts stand only as destinations (on the lower level 4LA, 4LB, 10LA, 10LB and 12L);
+  a home mast stands at its switch where the switch's OS block ends there (the lower level's 8RA at Switch 7). Main and
   upper's links are parts of OS blocks but JMRI blocks of their own, so the masts facing them face the links;
   two masts of one number and direction are lettered A and B in the plan order of the tracks they face
-  (plan_tracks.letter_order), not by drawn row. Staging's 6L and 8R pairs keep
+  (plan_tracks.letter_order), not by drawn row. The lower level's 6L and 8R pairs keep
   their letters as owner names in the field file.
 archive/history/wiki/STATUS_LOG.md and git log record when each of these changed.
 """

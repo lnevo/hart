@@ -68,7 +68,7 @@ class Apart(unittest.TestCase):
 
     def test_shared_binding_keys_stop(self):
         b.check_keys_apart("mast", {"2L": 1}, {"202L": 1})
-        with self.assertRaisesRegex(b.CatsPanelError, "staging and main/upper share mast keys 2L"):
+        with self.assertRaisesRegex(b.CatsPanelError, "lower and main/upper share mast keys 2L"):
             b.check_keys_apart("mast", {"2L": 1}, {"2L": 1})
 
 

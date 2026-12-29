@@ -65,7 +65,9 @@ class FactsReaders(unittest.TestCase):
 
             with (
                 mock.patch.object(rr, "Railroad", patched),
-                self.assertRaisesRegex(B.BuildError, r"^staging switches: switches.csv lines \d+ and \d+: both are"),
+                self.assertRaisesRegex(
+                    B.BuildError, r"^lower level switches: switches.csv lines \d+ and \d+: both are"
+                ),
             ):
                 self.lc.switch_idents()
 
