@@ -10,10 +10,10 @@ import sys
 from collections.abc import Mapping
 from datetime import datetime
 from pathlib import Path
-from typing import NamedTuple
 
 import session_registry
 from context_monitor import read_dict, write_text_atomic
+from session_registry import Record, read_record, titles_dir
 
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 DONE_TITLE = "done - clear me"
@@ -24,22 +24,10 @@ RESTART_NOTE = (
     "A session started before CLAUDE_CODE_DISABLE_TERMINAL_TITLE was set loses its tab title to Claude Code's own: "
     "it needs /exit and a restart (/clear is not enough)."
 )
-TITLES_ENV = "HART_TITLES_DIR"  # why: the tests point the records at a temporary folder
 
 
 class TitleTaken(Exception):
     pass
-
-
-class Record(NamedTuple):
-    title: str
-    session: str
-    pid: int
-    name: str
-    at: str
-
-    def ref(self) -> str:
-        return self.session[:8]
 
 
 def session_tty(env: Mapping[str, str] | None = None) -> str:
@@ -72,25 +60,6 @@ def set_title(title: str, env: Mapping[str, str] | None = None) -> bool:
     except OSError:
         return False
     return True
-
-
-def titles_dir(env: Mapping[str, str] | None = None) -> Path:
-    env = os.environ if env is None else env
-    return Path(env.get(TITLES_ENV) or Path.home() / ".cache" / "hart" / "titles")
-
-
-def read_record(path: Path) -> Record | None:
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        return Record(
-            str(data["title"]),
-            str(data.get("session") or ""),
-            int(data["pid"]),
-            str(data.get("name") or ""),
-            str(data.get("at") or ""),
-        )
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return None
 
 
 def registry_name(pid: int, registry: Path | None = None) -> str:
