@@ -20,8 +20,8 @@ from le_build_fixtures import B, LEVEL_SENSORS  # noqa: E402
 
 
 class PagePreferences(unittest.TestCase):
-    """The window and staging's rows are the page's preferences (le_window, le_row): without them, or with a bad
-    one, the build stops naming it, before drawing."""
+    """The window and the lower level's rows are the page's preferences (le_window, le_row): without them, or with a
+    bad one, the build stops naming it, before drawing."""
 
     def test_a_missing_or_bad_window_or_row_stops(self) -> None:
         page = dict(B.schematic()[1])
@@ -135,7 +135,7 @@ class DeviceNames(unittest.TestCase):
             roles={"OS Switch 1": "os"},
             reader=sys.modules["le_names"].block_roles,
         )
-        self.assertEqual(got, {"Track 1-2": "track", "OS Switch 1": "os"})  # staging's Track Barn left out
+        self.assertEqual(got, {"Track 1-2": "track", "OS Switch 1": "os"})  # the lower level's Track Barn left out
         self.assertNotIn("Track 101-103", got)
 
     def test_an_owners_name_is_free_of_the_generated_form(self) -> None:
@@ -162,7 +162,7 @@ class DeviceNames(unittest.TestCase):
     def test_the_committed_map(self) -> None:
         got = B.device_names()
         self.assertEqual(got["Switch 101"], "Switch 101")
-        self.assertEqual(got["Track 125B-helix"], "Track Helix Inner")  # one block with staging's Helix Inner track
+        self.assertEqual(got["Track 125B-helix"], "Track Helix Inner")  # one block with the lower level's track
         self.assertEqual(got["Track 113A-117C"], "Track 113-117")  # a part: a block of its own (step 5 part 2)
         self.assertEqual(len(got), 23 + LEVEL_SENSORS + 10)  # the turnouts, the block rows and the parts
 
@@ -248,7 +248,7 @@ class DeviceNames(unittest.TestCase):
         self.assertEqual((names["Main"]["shared_turnouts"], names["Coke"]["shared_turnouts"]), ([], []))
         self.assertNotIn("normal", names["Main"])  # the plugin closes each half on its through leg
         drawn = B.named_bands(bands, names)
-        self.assertIs(drawn[0][1], bands[0][1])  # staging as it is
+        self.assertIs(drawn[0][1], bands[0][1])  # the lower level as it is
         main = drawn[1][1]
         self.assertIn("101", {d.get("label") for d in main["nodes"].values()})
         for (_t, _b, o), (_t2, _b2, given) in zip(drawn, bands):

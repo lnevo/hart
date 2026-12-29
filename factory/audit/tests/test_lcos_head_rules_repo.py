@@ -279,7 +279,7 @@ class RepoHeads(unittest.TestCase):
 
 
 class UnplacedStagingHeads(unittest.TestCase):
-    """check() refuses a staging head with no node, but the restored 2L and 6R heads until C4's board plan."""
+    """check() refuses a lower level head with no node, but the restored 2L and 6R heads until C4's board plan."""
 
     @staticmethod
     def doc(head_id: str) -> dict:
@@ -290,7 +290,7 @@ class UnplacedStagingHeads(unittest.TestCase):
         self.assertEqual(RULES.check(self.doc("Mast 8RA S")), ["Mast 8RA S: a staging head with no LCOS node"])
 
     def test_every_staging_head_has_a_node(self):
-        """C4's board plan placed Masts 2L and 6R (docs/wiring/README.md), so no staging head is exempt."""
+        """C4's board plan placed Masts 2L and 6R (docs/wiring/README.md), so no lower level head is exempt."""
         self.assertEqual(RULES.NOT_ON_A_BOARD_YET, frozenset())
         self.assertEqual(RULES.check(self.doc("Mast 2L S")), ["Mast 2L S: a staging head with no LCOS node"])
 

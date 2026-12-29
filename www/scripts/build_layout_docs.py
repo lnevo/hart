@@ -65,7 +65,7 @@ SOQ_WORDS = (
     "Requirement",
     "claim",
 )
-LEVEL = "1"  # the template's {{name:...}} blocks are on the staging level
+LEVEL = "1"  # the template's {{name:...}} blocks are on the lower level
 Master = dict[tuple[str, str], DeviceRow]  # master_rows: {(level cell, id): row}
 
 # The page's labels for the layout's sections, by block ID (naming-layers step 5: a rename in devices_field.csv keeps
@@ -77,7 +77,7 @@ LABEL_COLUMNS = ["id", "label"]
 # The sections whose lengths the page's text states (facts)
 YARD = ("block:15B-23B", "block:17C-29C", "block:19C-27C", "block:21C-25C", "block:21B-25B")  # Y1 to Y5
 RS1, SIDING = "block:1A-23A#1+1A-23A#2", "block:5C-7B"
-PLANS = sorted(DRAWINGS.glob("P*.svg"))  # the plans, each labelled with every staging switch number
+PLANS = sorted(DRAWINGS.glob("P*.svg"))  # the plans, each labelled with every lower level switch number
 # A switch label on the plans: "Sw <n>" on P0; on P1 to P5 a number in the labels' bold grey, which no other number has
 P0_LABEL = re.compile(r"Sw (\d+)")
 LABEL_FILL = "#5f6e7a"
@@ -90,12 +90,12 @@ TSPAN = re.compile(r"<tspan\b[^>]*>(.*?)</tspan>", re.S)  # a line of a <text>, 
 DATA_STATION = re.compile(r'\bdata-station="([^"]*)"')
 # The siding's "about n 50 ft cars". A 50 ft car is 50 scale ft over the body, about 6.9 in at
 # 1:87.1; with 5 scale ft added for the couplers and the gap between cars (about 55 ft coupler face to coupler face),
-# each car takes about 7.6 in of track. The scale is the plan's (plan_overrides.json, staging scale_ratio).
+# each car takes about 7.6 in of track. The scale is the plan's (plan_overrides.json, lower level scale_ratio).
 CAR_FT, COUPLER_FT = 50, 5
-NAME = re.compile(r"\{\{name:([^}]+)\}\}")  # {{name:<block id>}}: the store's name of a staging block, "S-1"
+NAME = re.compile(r"\{\{name:([^}]+)\}\}")  # {{name:<block id>}}: the store's name of a lower level block, "S-1"
 OS = re.compile(r"os:(\d+)(:.+)?")  # an OS block's ID: its switch number, and a leg on a crossover half
 # {{turnout:<id>}} a turnout's name ("Switch 3"), {{turnouts:<id>,<id>}} several ("Switches 9 and 11"), {{dcc:<id>}} its
-# DCC address, {{station:<switch id>}} the station at that switch; each ID a staging turnout's (switch:<n>)
+# DCC address, {{station:<switch id>}} the station at that switch; each ID a lower level turnout's (switch:<n>)
 SWITCHES = re.compile(r"\{\{(turnouts?|dcc|station):([^}]+)\}\}")
 SWITCH_NAME = re.compile(r"Switch (\d+)")  # a turnout's name, whose number the plans print
 # What plans P3 and P4 (hand-edited files) must say: the page's figures.
@@ -112,7 +112,7 @@ def car_inches(scale_ratio: float | None = None) -> float:
             scale_ratio = float(layer_files.merged_section("lower")["scale_ratio"])
         except (KeyError, TypeError, ValueError) as exc:
             raise LayoutDocsError(
-                "build_layout_docs: plan_overrides.json has no staging scale_ratio to count the siding's "
+                "build_layout_docs: plan_overrides.json has no lower level scale_ratio to count the siding's "
                 f"cars by ({exc!r})"
             ) from exc
     return (CAR_FT + COUPLER_FT) * 12 / scale_ratio
@@ -124,7 +124,7 @@ def bare(name: str) -> str:
 
 
 def turnout(master: Master, did: str) -> DeviceRow:
-    """The device master's row of the staging turnout `did` (switch:<n>)."""
+    """The device master's row of the lower level turnout `did` (switch:<n>)."""
     row = master.get((LEVEL, did))
     if row is None or row.layer != "turnout" or row.role != "turnout":
         raise LayoutDocsError(
@@ -362,7 +362,7 @@ def facts(rows: list[Section], master: Master | None = None) -> dict[str, str]:
 
 
 def fill_names(text: str, master: Master) -> str:
-    """Each {{name:<block id>}} in `text` replaced by the store's name of that staging block."""
+    """Each {{name:<block id>}} in `text` replaced by the store's name of that lower level block."""
 
     def one(m: re.Match) -> str:
         row = master.get((LEVEL, m.group(1)))
@@ -432,7 +432,7 @@ def drawn_switches(svg: str) -> list[str]:
 
 
 def check_switch_labels(master: Master, plans=PLANS) -> None:
-    """The plans (hand-edited files) label every staging switch by its number ("Sw 3" on plan P0, "3" on the others);
+    """The plans (hand-edited files) label every lower level switch by its number ("Sw 3" on P0, "3" on the others);
     they must label the live turnouts' numbers, so a switch renumbered or renamed stops here until they are edited."""
     live = sorted(
         {

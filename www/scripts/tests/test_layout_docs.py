@@ -29,7 +29,7 @@ devices = ld.devices
 
 
 def staging_row(layer: str, user_name: str, role: str, **cells: str) -> ld.DeviceRow:
-    """A staging row of the device master, as master_rows holds it."""
+    """A lower level row of the device master, as master_rows holds it."""
     return ld.DeviceRow(level=1, layer=layer, user_name=user_name, role=role, **cells)
 
 
@@ -194,7 +194,7 @@ class Labels(unittest.TestCase):
 
     def test_a_missing_scale_stops_by_name(self):
         with mock.patch.object(ld.layer_files, "merged_section", return_value={}):
-            with self.assertRaisesRegex(ld.LayoutDocsError, "staging scale_ratio") as cm:
+            with self.assertRaisesRegex(ld.LayoutDocsError, "lower level scale_ratio") as cm:
                 ld.car_inches()
         self.assertIsInstance(cm.exception.__cause__, KeyError)
 
@@ -283,7 +283,7 @@ class Labels(unittest.TestCase):
 
 
 class RenameReachesThePage(unittest.TestCase):
-    """A copy of the device master whose field file renames a staging track and an OS block, as the owner would;
+    """A copy of the device master whose field file renames a lower level track and an OS block, as the owner would;
     nothing else changes (block_lengths.csv keeps its labels, as before the length-labels step runs)."""
 
     RENAMES = {

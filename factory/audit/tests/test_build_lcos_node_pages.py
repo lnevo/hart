@@ -241,8 +241,8 @@ class Pages(unittest.TestCase):
         self.assertIn("| Port A (Stop) | plan: 16 (C4-OU3-1) | plan: README.md |", section)
 
     def test_readme_heads_match_masts_csv(self):
-        """Every head masts.csv gives a staging mast has a signal on its page (C4's board plan placed Masts 2L and
-        6R, docs/wiring/README.md)."""
+        """Every head masts.csv gives a lower level mast has a signal on its page (C4's board plan placed Masts 2L
+        and 6R, docs/wiring/README.md)."""
         unplaced = set()
         for page, text in self.pages.items():
             for section in text.split("\n### ")[1:]:

@@ -57,7 +57,7 @@ class JmriAdditions(unittest.TestCase):
         self.assertEqual(
             ja.lcos_heads("IF$shsm:basic:one-searchlight(IH932)", rule), []
         )  # node 9 is not an octal number
-        self.assertEqual(ja.lcos_heads("IF$vsm:basic:one-low($1001)", rule), [])  # a staging mast has no heads
+        self.assertEqual(ja.lcos_heads("IF$vsm:basic:one-low($1001)", rule), [])  # a lower level mast has no heads
         self.assertEqual(ja.lcos_heads("IF$shsm:basic:one-low(IH:HART:C1:4RA)", rule), [])  # an internal head
 
     def test_every_listed_script_reaches_a_host(self):

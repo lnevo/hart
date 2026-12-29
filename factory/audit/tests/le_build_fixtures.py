@@ -24,9 +24,9 @@ RENDER = load_module("render_le_layout", paths.LAYOUT_SCRIPTS / "render_le_layou
 def _level_counts() -> tuple[int, int, int, int]:
     """(blocks, sensors, masts, heads) of the main and upper levels in the committed data: the blocks the build adds,
     the device map's block rows (the 107 Loop's halves, 225's corners and Track 227-241's halves among them) less the
-    helix blocks, which are staging's beans (Track <plan name>, 2026-11-20/21), and the parts (links inside an OS block,
-    each a block of its own, step 5 part 2); a virtual sensor for every block row, the helix blocks' too, which the
-    parts share with their OS blocks; and masts.csv."""
+    helix blocks, which are the lower level's beans (Track <plan name>, 2026-11-20/21), and the parts (links inside an
+    OS block, each a block of its own, step 5 part 2); a virtual sensor for every block row, the helix blocks' too,
+    which the parts share with their OS blocks; and masts.csv."""
     from hartlib.layout import devices
 
     helix = {h["block"] for h in sys.modules["plan_bands"].read_helix_tracks().values()}

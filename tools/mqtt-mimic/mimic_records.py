@@ -26,7 +26,7 @@ class Turnout(TypedDict):
 
     addr: str
     label: str
-    num: NotRequired[int]  # staging only: the number in its user name
+    num: NotRequired[int]  # lower level only: the number in its user name
     plant: str
     feedback: str
     n_addr: str | None

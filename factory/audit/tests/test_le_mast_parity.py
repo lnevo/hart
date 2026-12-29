@@ -1,12 +1,12 @@
 """Mast parity between the hand-drawn "HART Railroad" panel, as its masts are frozen in
-jmri/layouts/hart/data/schematic/staging_le/masts.csv (retired) and now kept in the staging device map's form
-(schematic/masts.csv, device_map_as_built_reader.mast_facts), and the generated panel of the three-level cut-over
-candidate (staging), whose name is "HART Railroad".
+jmri/layouts/hart/data/schematic/staging_le/masts.csv (retired) and now kept in the lower level device map's
+form (schematic/masts.csv, device_map_as_built_reader.mast_facts), and the generated panel of the three-level cut-over
+candidate (the lower level), whose name is "HART Railroad".
 
 Signal Mast Logic discovery, the Dispatcher System and Entry/Exit never read a mast icon: they read the slot a mast
 is bound in and resolve its facing block (where the train stands when it reads the mast) and protected blocks (what
-it guards). The generated panel replaces the hand-drawn one, so every staging mast must resolve to the same blocks,
-from the same kind of slot, on both panels.
+it guards). The generated panel replaces the hand-drawn one, so every lower level mast must resolve to the same
+blocks, from the same kind of slot, on both panels.
 
 The rule, as JMRI 5.16 applies it (LayoutBlockManager.getFacingBlockByBeanByPanel and
 getProtectingBlocksByBeanByPanel, LayoutEditorTools.isAtWestEndOfAnchor, LayoutTurnout.getProtectedBlocks; the
@@ -19,8 +19,9 @@ once in the schematic-maps plugin's slots.py and read here from the XML of each 
 - turnout leg X: faces the block of the track on X and protects the turnout's (leg) block, or, when that track is
   in the turnout's own block, the blocks beyond (crossovers pair A with C and B with D by type).
 
-These checks read the three-level build (the all-levels viewing trial they also read
-is retired). The staging-only drawing (levels staging) ends both helix tracks at end bumpers as live, so there every mast matches exactly, with no exception (test_le_cutover.py).
+These checks read the three-level build (the all-levels viewing trial they also read is retired). The drawing of the
+lower level alone (levels staging) ends both helix tracks at end bumpers as live, so there every mast matches exactly,
+with no exception (test_le_cutover.py).
 
 HELIX_ENTRANCE listed the helix-foot masts 38RA and 40RA as exceptions from the helix-join release (2026-11-17)
 until each helix track became one block and they went: it is empty now.
@@ -69,7 +70,7 @@ class MastParity(unittest.TestCase):
         cls.slots = B.slots_module()
         cls.root = tables.loads(cls.data).root
         cls.gen_le = tables.layout_editor(cls.root, cls.PANEL)
-        # the staging masts' facts in the device map's form (masts.csv's staging rows): slot kind, blocks,
+        # the lower level masts' facts in the device map's form (masts.csv's lower level rows): slot kind, blocks,
         # hidden, and a turnout mast's turnout
         cls.frozen = B.sdm.mast_facts()
         cls.live = {
@@ -111,7 +112,7 @@ class MastParity(unittest.TestCase):
                     self.assertEqual(gen["turnout"], live["turnout"], name)
 
     def test_every_mast_is_placed_once(self) -> None:
-        # staging's live masts and the main and upper control-point masts (masts.csv)
+        # the lower level's live masts and the main and upper control-point masts (masts.csv)
         level = {r["mast"] for r in B.read_level_masts()}
         self.assertEqual(set(self.gen), set(self.live) | level)
         self.assertFalse(set(self.live) & level)

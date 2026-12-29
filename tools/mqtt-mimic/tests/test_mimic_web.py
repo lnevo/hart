@@ -114,7 +114,7 @@ class BuildLayout(unittest.TestCase):
 
 
 class Levels(unittest.TestCase):
-    """Staging is LCOS over MQTT; main and upper are virtual JMRI devices, each on its own tab."""
+    """The lower level is LCOS over MQTT; main and upper are virtual JMRI devices, each on its own tab."""
 
     @classmethod
     def setUpClass(cls):

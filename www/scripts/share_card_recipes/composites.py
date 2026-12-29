@@ -281,7 +281,7 @@ def station_map_east_end() -> Image.Image:
 
     src = REPO / "docs/ops/stations/east-end.svg"
     im = kit.shot(src.as_uri(), (1056, 816))  # the sheet's own size (its viewBox), at 2x
-    # The track drawing only: below the STAGING LEVEL heading, above the EAST END bracket and the title block,
+    # The track drawing only: below the LOWER LEVEL heading, above the EAST END bracket and the title block,
     # inside the border (sheet units 1056 x 816, rendered at 2x).
     im = _crop_drawing(im, (60, 2 * 215, im.width - 60, 2 * 580), src)
     scale = min((W - 48) / im.width, (H - 48) / im.height)

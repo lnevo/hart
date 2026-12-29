@@ -4,7 +4,7 @@
     python3 factory/audit/check_name_copies.py          # the checkout's tracked files
     python3 factory/audit/check_name_copies.py --list   # also print every file that holds a name
 
-A name is current when it is the user name of a staging block or mast row of the device master,
+A name is current when it is the user name of a lower level block or mast row of the device master,
 or, for a block, when tables.xml holds a block with that user name (a block JMRI holds that the master has no row for
 yet; the hidden South Yard throat blocks were such blocks until 2026-11-17). A rename changes the row's user name
 (ADR-005), so after a rename the old name is no longer current, and every hand-kept copy of it fails here with its
@@ -116,8 +116,8 @@ ALLOW: dict[str, tuple[frozenset[str] | None, str]] = {
     "jmri/layouts/hart/scripts/nx_contract.py": (None, "Entry/Exit, parked (2026-11-17); updated on unpark"),
     "jmri/layouts/hart/data/schematic/retired_virtual_masts.csv": (
         None,
-        "the hidden staging masts dropped on 2026-11-20 with the system names they held, so no new mast reuses one "
-        "and a Dispatcher unpark can restore them; a dated record of names that are gone",
+        "the hidden lower level masts dropped on 2026-11-20 with the system names they held, so no new mast reuses "
+        "one and a Dispatcher unpark can restore them; a dated record of names that are gone",
     ),
 }
 
@@ -133,8 +133,8 @@ class Hit:
 
 
 def load_names(devices_csv: Path) -> tuple[set[str], set[str]]:
-    """(current names, every name the master holds: the same set, as it keeps no alias rows) of staging's blocks and
-    masts, the user names of their rows in the device master. DevicesError when it cannot be read."""
+    """(current names, every name the master holds: the same set, as it keeps no alias rows) of the lower level's
+    blocks and masts, the user names of their rows in the device master. DevicesError when it cannot be read."""
     names = {
         row.user_name.strip()
         for row in devices.load(devices_csv)

@@ -40,13 +40,13 @@ from repo_template import load_module  # noqa: E402
 
 
 def staging_key(bands) -> str:
-    """The plugin's key of the staging band, found by its level (build_layout_le.base_band), as build() keys its
+    """The plugin's key of the lower level band, found by its level (build_layout_le.base_band), as build() keys its
     names."""
     return B.band_key(bands[B.base_band(bands)][0])
 
 
 LIVE_PANEL = "HART Railroad"
-HELIX_BLOCKS = {"Track Helix Outer", "Track Helix Inner"}  # the helix tracks: staging's beans, bound by the build
+HELIX_BLOCKS = {"Track Helix Outer", "Track Helix Inner"}  # the helix tracks: lower level beans, bound by the build
 
 
 @functools.cache
@@ -170,7 +170,7 @@ class Built(unittest.TestCase):
         self.assertEqual(len(new_lb), LEVEL_BLOCKS)
         self.assertEqual(new_lb, {v for k, v in device.items() if not k.startswith("Switch ")} - HELIX_BLOCKS)
         self.assertIn("Track 127-129", new_lb)  # connector A joins its piece on each band: one block
-        self.assertNotIn("Track Helix Inner", new_lb)  # the placeholder Track 125B-helix: staging's block
+        self.assertNotIn("Track Helix Inner", new_lb)  # the placeholder Track 125B-helix: the lower level's block
         self.assertFalse({b for b in new_lb if re.search(r"\be\d+", b)})
         # the main level has no crossover: each of its turnouts is drawn once
         self.assertEqual(
@@ -182,8 +182,8 @@ class Built(unittest.TestCase):
 
     def test_every_main_and_upper_block_reports_its_virtual_sensor(self) -> None:
         """Each main and upper block, and its layout block, is bound by user name to its virtual occupancy sensor
-        IS:HART:C3:B:<block key> (the device map's jmri_name), stored in the internal sensor section as staging's
-        internal sensors are."""
+        IS:HART:C3:B:<block key> (the device map's jmri_name), stored in the internal sensor section as the
+        lower level's internal sensors are."""
         internal = next(s for s in self.root.findall("sensors") if "InternalSensorManager" in s.get("class"))
         sensors = {tables.user_name(s): tables.system_name(s) for s in internal.findall("sensor") if is_new(s)}
         self.assertEqual(len(sensors), LEVEL_SENSORS)  # the helix blocks' sensors too
@@ -203,7 +203,7 @@ class Built(unittest.TestCase):
         for lb in [b for b in tables.layout_blocks(self.root) if is_new(b)]:
             name = part_of.get(tables.user_name(lb), tables.user_name(lb))
             self.assertEqual(lb.get("occupancysensor"), bd.occupancy_user(name))
-            self.assertEqual(list(lb.attrib)[:2], ["systemName", "occupancysensor"])  # as staging's
+            self.assertEqual(list(lb.attrib)[:2], ["systemName", "occupancysensor"])  # as the lower level's
         self.assertEqual(sensors["BS Switch 125"], "IS:HART:C3:B:OS125")
         self.assertEqual(sensors["BS 113 Spur 2"], "IS:HART:C3:B:113_Spur_2")
 
@@ -301,7 +301,7 @@ class Built(unittest.TestCase):
         self.assertTrue(status)
         self.assertFalse([s for s in status if (s or "").startswith("NX ")])  # nor in the list itself
         self.assertEqual({el.get("sensor") for el in self.le.iter("sensoricon")}, status)
-        self.assertEqual(B.base_band(self.bands), 0)  # staging, found by its level, is drawn first
+        self.assertEqual(B.base_band(self.bands), 0)  # the lower level, found by its level, is drawn first
         self.assertTrue(self.P.masts)
         # main and upper: their control-point masts (masts.csv), every one placed
         level = {m["mast"] for m in self.P.masts if m["band"] != 0}
@@ -471,8 +471,8 @@ class ReviewFixes(unittest.TestCase):
 
 
 class BaseNames(unittest.TestCase):
-    """The build binds staging's turnouts, blocks and masts to the base's beans and adds none: one the base lacks
-    stops the build, naming it (the bean count is test_the_build_adds_no_bean)."""
+    """The build binds the lower level's turnouts, blocks and masts to the base's beans and adds none: one the base
+    lacks stops the build, naming it (the bean count is test_the_build_adds_no_bean)."""
 
     def test_one_build_without_a_staging_turnout_block_and_mast_names_each(self) -> None:
         _data, _P, all_names, bands = built()
@@ -577,8 +577,8 @@ class SecondReview(unittest.TestCase):
 
 
 class Throats(unittest.TestCase):
-    """A staging track of several blocks is drawn in block order at their plan shares, a short block (OS Switch 7 on
-    Scale) at its own end, not cut into equal parts. The hidden yard throats are gone."""
+    """A lower level track of several blocks is drawn in block order at their plan shares, a short block (OS Switch 7
+    on Scale) at its own end, not cut into equal parts. The hidden yard throats are gone."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -592,8 +592,8 @@ class Throats(unittest.TestCase):
         return tuple(self.P.points[ident]["xy"]) if typ == "POS_POINT" else tuple(self.turnouts[ident]["pts"][typ[-1]])
 
     def drawn(self, sid, bent=False):
-        """[(block, px)] along a staging track from its first end, runs of one block folded; with `bent`, only the
-        px of its arcs and slopes."""
+        """[(block, px)] along a lower level track from its first end, runs of one block folded; with `bent`, only
+        the px of its arcs and slopes."""
         out = []
         for ident in self.P.strand_segments[(0, sid)]:
             s = self.segs[ident]
