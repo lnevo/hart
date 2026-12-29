@@ -287,12 +287,12 @@ class UnplacedStagingHeads(unittest.TestCase):
         return {"heads": [head], "nodes": [], "masts": []}
 
     def test_a_staging_head_with_no_node_fails(self):
-        self.assertEqual(RULES.check(self.doc("Mast 8RA S")), ["Mast 8RA S: a staging head with no LCOS node"])
+        self.assertEqual(RULES.check(self.doc("Mast 8RA S")), ["Mast 8RA S: a lower level head with no LCOS node"])
 
     def test_every_staging_head_has_a_node(self):
         """C4's board plan placed Masts 2L and 6R (docs/wiring/README.md), so no lower level head is exempt."""
         self.assertEqual(RULES.NOT_ON_A_BOARD_YET, frozenset())
-        self.assertEqual(RULES.check(self.doc("Mast 2L S")), ["Mast 2L S: a staging head with no LCOS node"])
+        self.assertEqual(RULES.check(self.doc("Mast 2L S")), ["Mast 2L S: a lower level head with no LCOS node"])
 
     def test_an_exempt_head_is_let_off_and_must_leave_the_set_once_placed(self):
         with mock.patch.object(RULES, "NOT_ON_A_BOARD_YET", frozenset({"Mast 2L S"})):
