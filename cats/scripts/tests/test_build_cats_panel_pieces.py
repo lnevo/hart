@@ -377,7 +377,7 @@ class HelixCoils(unittest.TestCase):
     def test_a_helix_track_runs_on_and_its_name_moves_off_the_coil(self):
         P = self.panel()
         P.labels[(8, 4)] = ("HELIX OUTER", "UPLEFT", "FONT_LABEL")
-        self.assertEqual(LOOK.helix_coils(self.cats, P, 0, self.BAND, 1), [(11, 4)])
+        self.assertEqual(LOOK.helix_coils(self.cats, P, 0, self.BAND, {"": 1}), [(11, 4)])
         self.assertEqual(P.cells[(10, 4)], {"HORIZONTAL": self.key})
         self.assertEqual(P.shared, {((10, 4), "RIGHT"): ((2, 16), "LEFT"), ((2, 16), "LEFT"): ((10, 4), "RIGHT")})
         self.assertEqual(P.labels, {(7, 4): ("HELIX OUTER", "UPLEFT", "FONT_LABEL")})
@@ -386,7 +386,7 @@ class HelixCoils(unittest.TestCase):
         P = self.panel()
         P.cells[(10, 4)] = {"VERTICAL": self.key}
         with self.assertRaisesRegex(B.CatsPanelError, "cannot run on"):
-            LOOK.helix_coils(self.cats, P, 0, self.BAND, 1)
+            LOOK.helix_coils(self.cats, P, 0, self.BAND, {"": 1})
         P = self.panel()
         P.labels = {(9, 4): ("HELIX OUTER", "UPLEFT", "FONT_LABEL"), (6, 4): ("K-1 AND K-2", "UPLEFT", "FONT_LABEL")}
         with self.assertRaisesRegex(B.CatsPanelError, "runs into the helix coil"):

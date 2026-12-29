@@ -1601,7 +1601,7 @@
       </TRACKGROUP>
       <SEC_EDGE EDGE="LEFT" />
       <SEC_EDGE EDGE="RIGHT">
-        <SHARED X="56" Y="16">RIGHT</SHARED>
+        <SHARED X="60" Y="16">RIGHT</SHARED>
       </SEC_EDGE>
     </SECTION>
     <SECTION X="61" Y="4">
@@ -5118,14 +5118,42 @@
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
       <SEC_EDGE EDGE="LEFT" />
+      <SEC_EDGE EDGE="RIGHT" />
+    </SECTION>
+    <SECTION X="57" Y="16">
+      <TRACKGROUP>
+        <TRACK>HORIZONTAL</TRACK>
+      </TRACKGROUP>
+      <SEC_EDGE EDGE="LEFT" />
+      <SEC_EDGE EDGE="RIGHT" />
+    </SECTION>
+    <SECTION X="58" Y="16">
+      <TRACKGROUP>
+        <TRACK>HORIZONTAL</TRACK>
+      </TRACKGROUP>
+      <SEC_EDGE EDGE="LEFT" />
+      <SEC_EDGE EDGE="RIGHT" />
+    </SECTION>
+    <SECTION X="59" Y="16">
+      <TRACKGROUP>
+        <TRACK>HORIZONTAL</TRACK>
+      </TRACKGROUP>
+      <SEC_EDGE EDGE="LEFT" />
+      <SEC_EDGE EDGE="RIGHT" />
+    </SECTION>
+    <SECTION X="60" Y="16">
+      <TRACKGROUP>
+        <TRACK>HORIZONTAL</TRACK>
+      </TRACKGROUP>
+      <SEC_EDGE EDGE="LEFT" />
       <SEC_EDGE EDGE="RIGHT">
         <SHARED X="60" Y="4">RIGHT</SHARED>
       </SEC_EDGE>
     </SECTION>
-    <SECTION X="57" Y="16">
+    <SECTION X="61" Y="16">
       <IMAGE>jmri/resources/misc/cats_helix.png</IMAGE>
     </SECTION>
-    <SECTION X="58" Y="16">
+    <SECTION X="62" Y="16">
       <SEC_NAME LOC_NAME="CENT" NAME="H2" FONT_NAME="FONT_LABEL" />
     </SECTION>
     <SECTION X="26" Y="17">

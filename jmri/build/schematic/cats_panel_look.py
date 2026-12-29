@@ -25,11 +25,11 @@ HELIX_TO, LINK_TO = "HELIX TO ", ": TO "  # how the plugin words an end label (c
 
 class Look(NamedTuple):
     """preferences.json's desk look: cells right by band (its title's first word), the bands with no HELIX TO, the
-    cells each band's helix tracks and connector tracks run on, and the empty columns at the left."""
+    cells each band's helix tracks (by tag) and connector tracks run on, and the empty columns at the left."""
 
     shift: Mapping[str, int]
     no_helix_to: frozenset[int]
-    helix_run: Mapping[int, int] = MappingProxyType({})
+    helix_run: Mapping[int, Mapping[str, int]] = MappingProxyType({})
     link_run: Mapping[str, int] = MappingProxyType({})
     left_columns: int = 0
 
@@ -53,7 +53,8 @@ NO_LOOK = Look({}, frozenset())
 
 
 def read_look(data: Path, bands: Bands, bound_bi: int) -> Look:
-    """The look `data`'s preferences.json asks for; CatsPanelError on a shift or run for a band that is not drawn."""
+    """The look `data`'s preferences.json asks for; CatsPanelError on a shift or run for a band or a helix tag that
+    is not drawn."""
     whole = layer_files.read_file("preferences", data)
     page = whole["main_upper"]
     shift, link_run = (page.get(key, {}) for key in (layer_files.DESK_BAND_SHIFT, layer_files.DESK_LINK_RUN))
@@ -61,11 +62,19 @@ def read_look(data: Path, bands: Bands, bound_bi: int) -> Look:
         unknown = sorted(set(by_band) - {title.split()[0] for title, _, _ in bands})
         if unknown:
             raise CatsPanelError(f"preferences.json: {key} names no band {', '.join(unknown)}")
-    section = {bi: whole["staging" if bi == bound_bi else "main_upper"] for bi in range(len(bands))}
+    name = {bi: "staging" if bi == bound_bi else "main_upper" for bi in range(len(bands))}
+    section = {bi: whole[n] for bi, n in name.items()}
+    for n in sorted(set(name.values())):
+        drawn = {tag for bi, (_, band, _) in enumerate(bands) if name[bi] == n for tag in helix_ends(bi, band).values()}
+        unknown = sorted(set(whole[n].get(layer_files.DESK_HELIX_RUN, {})) - drawn)
+        if unknown:
+            raise CatsPanelError(
+                f"preferences.json: {n} {layer_files.DESK_HELIX_RUN} names no tag {', '.join(unknown)}"
+            )
     return Look(
         shift,
         frozenset(bi for bi, s in section.items() if s.get(layer_files.DESK_HELIX_TO_LABELS) is False),
-        {bi: s.get(layer_files.DESK_HELIX_RUN, 0) for bi, s in section.items()},
+        {bi: s.get(layer_files.DESK_HELIX_RUN, {}) for bi, s in section.items()},
         link_run,
         page.get(layer_files.DESK_LEFT_COLUMNS, 0),
     )
@@ -194,17 +203,19 @@ def helix_ends(bi: int, band: Band) -> dict[Any, str]:
     }
 
 
-def helix_coils(cats: ModuleType, P: Any, bi: int, band: Band, run: int = 0) -> list[Cell]:
-    """The free cell past each helix track's end on band `bi`, the track first drawn `run` cells longer, an end
-    label there moved one cell on, and the sheet's tag for the track (H1) past the coil. CatsPanelError when track
-    fills the cell or the tag has no clear spot."""
+def helix_coils(
+    cats: ModuleType, P: Any, bi: int, band: Band, run: Mapping[str, int] = MappingProxyType({})
+) -> list[Cell]:
+    """The free cell past each helix track's end on band `bi`, the track first drawn as many cells longer as `run`
+    gives its tag, an end label there moved one cell on, and the sheet's tag for the track (H1) past the coil.
+    CatsPanelError when track fills the cell or the tag has no clear spot."""
     ends = helix_ends(bi, band)
     out = []
     for cell, edge in sorted(P.shared):
         tags = [ends[key] for key in P.cells[cell].values() if key in ends]
         if not tags:
             continue
-        for _ in range(run):
+        for _ in range(run.get(tags[0], 0)):
             cell = run_on(cats, P, cell, edge)
         past, _ = cats.neighbour(cell, edge)
         if past in P.cells:
@@ -231,7 +242,7 @@ def arrange(cats: ModuleType, P: Any, bands: Bands, look: Look) -> tuple[Cell, .
         if by:
             shift_band(P, cells, by)
         link_ends(cats, P, bi, band, look.link_run.get(title.split()[0], 0))
-        coils += helix_coils(cats, P, bi, band, look.helix_run.get(bi, 0))
+        coils += helix_coils(cats, P, bi, band, look.helix_run.get(bi, {}))
     if look.left_columns:
         _move(P, set(P.cells), list(P.labels), look.left_columns)
     return tuple((x + look.left_columns, y) for x, y in coils)
