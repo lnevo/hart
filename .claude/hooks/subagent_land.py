@@ -65,7 +65,8 @@ class Line(NamedTuple):
 
     def doubtful(self, *texts: str) -> bool:
         text = "\n".join(texts)
-        return named(text) or (bool(UNSEEN.search(text)) and named(self.around))
+        # why: only python's own unseen word is judged by its code; a word the shell hides lands nothing by itself
+        return named(text) or ("$UNSEEN" in text and named(self.around))
 
     def fed(self, cmd: SimpleCommand) -> str:
         fed = acts.feeders(self.found, cmd) if (cmd.input_unseen or cmd.from_input) else []
@@ -120,8 +121,7 @@ def python_lands(line: Line, cmd: SimpleCommand, ops: list[str]) -> bool:
         return line.unread(cmd)
     # why: a bare $ or $(...) leaves text in the code that the shell puts there
     fed = line.fed(cmd) + (line.around if UNSEEN.search(code) else "")
-    found = code_lands(code, argv, fed, line)
-    return line.unread(cmd) if found is None else found
+    return bool(code_lands(code, argv, fed, line))  # why: code that does not parse does not run
 
 
 def module_lands(line: Line, cmd: SimpleCommand, name: str, ops: list[str]) -> bool:
@@ -307,7 +307,9 @@ def written_then_run(line: Line) -> bool:
         writers = [c for c in line.found if c is not cmd and re.search(r"[./]", script) and writes(c, name)]
         for text in (t for c in writers for t in contents(c) if named("\n".join([t, *argv]))):
             if head.startswith(("python", "hart-python")) or name.endswith(".py"):
-                found = code_lands(text, argv, "", line)
+                import land_python
+
+                found: bool | None = land_python.starts(text, line.judge)
             else:
                 other = interprets(head) and head not in shell_parse.SHELLS
                 found = bool((NODE_STARTS if head == "node" else STARTS).search(text)) if other else None

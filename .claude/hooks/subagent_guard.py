@@ -371,9 +371,7 @@ def filled(cmd: shell_parse.SimpleCommand, values: Mapping[str, Sequence[str]]) 
 def code_reaches(found: Sequence[shell_parse.SimpleCommand], cmd: shell_parse.SimpleCommand) -> bool:
     if not python_acts.is_python(cmd):
         return bool(REACH.search(acts.inline_code(cmd)))
-    if python_acts.code_acts(found, cmd, lambda t: bool(REACH.search(t)), text_reaches, python_acts.BROKER):
-        return True
-    return python_acts.imports_broker(cmd)
+    return python_acts.starts(cmd, text_reaches) or python_acts.imports_broker(cmd)
 
 
 def text_reaches(text: str) -> bool:

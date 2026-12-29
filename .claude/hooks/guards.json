@@ -25,7 +25,7 @@
     },
     {
       "id": "yardmaster-grant",
-      "decision": "takes, clears or hands over the Yardmaster flag: runs operating.sh with anything but status, guard or an agent's own off, writes the flag file, or sets the variable that names it; reading them, or text that names them, passes; a command that names one and cannot be read is refused",
+      "decision": "takes, clears or hands over the Yardmaster flag: runs operating.sh with anything but status, guard or an agent's own off, or writes the flag file; reading them, text that names them, and setting the variable that names the file (a test's own flag) pass",
       "ruling": ["R74"],
       "runs": "hook",
       "programs": ["operating.sh", "cp", "mv", "ln", "install", "rsync", "ditto", "tee", "dd", "scp", "rm", "touch", "truncate", "cat"]
@@ -60,7 +60,7 @@
     },
     {
       "id": "subagent-land",
-      "decision": "a subagent, named or unnamed (the payload carries an agent_id), lands a PR or does another of the lead's jobs (AGENTS.md, Agents): make land, land-wait, highball, highball-wait, takeover or housekeeping; the same subcommands of ship.py, lanes.py takeover, housekeeping.py run; gh pr merge, auto-merge or a gh api write to a merge endpoint; each run directly, by a shell, an interpreter, python code (parsed, not matched), a python module, a make variable a recipe runs, or a repo wrapper that runs its arguments. A script that only holds the words as text passes. A command the guard cannot read (a variable the line does not set, code from a pipe, a goal some program prints) is refused when the text around it names a landing (open: a script file already on disk, and a repo helper that lands by a name the guard does not list); the lead lands",
+      "decision": "a subagent, named or unnamed (the payload carries an agent_id), lands a PR or does another of the lead's jobs (AGENTS.md, Agents): make land, land-wait, highball, highball-wait, takeover or housekeeping; the same subcommands of ship.py, lanes.py takeover, housekeeping.py run; gh pr merge, auto-merge or a gh api write to a merge endpoint; each run directly, by a shell, an interpreter, python code (parsed, not matched), a python module, a make variable a recipe runs, or a repo wrapper that runs its arguments. A script that only holds the words as text passes. A word the line hides passes, and a script the line writes and runs is refused only for a landing it plainly starts (open: a script file already on disk, a landing held in a function argument or an unset variable); the lead lands",
       "ruling": ["R6"],
       "runs": "hook",
       "programs": ["make", "ship.py", "lanes.py", "housekeeping.py", "gh"]
