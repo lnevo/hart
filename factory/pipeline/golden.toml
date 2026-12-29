@@ -256,6 +256,25 @@ name = "source"
 paths = ["outputs/www/data/layout-index-cats.json", "site/data/layout-index-cats.json", "site/layout/index.html"]
 source = ["cats/panels/HART_CTC.xml", "jmri/layouts/hart/output/tables.xml"]
 
+# source: the wiring inventory may also differ when the PR's diff touches write_inventory.py or hartlib's wiring.py.
+# Before the kind below that frees the same paths for the tables file alone.
+# why: write_inventory.py words each node's location, and wiring.py each wired head's place
+[[kind]]
+name = "source"
+paths = ["outputs/www/data/wiring-inventory.json", "site/data/wiring-inventory.json"]
+source = [
+  "jmri/layouts/hart/output/tables.xml", "docs/wiring/scripts/write_inventory.py",
+  "tools/hartlib/src/hartlib/layout/wiring.py",
+]
+
+# source: the wiring page may also differ when the PR's diff touches write_inventory.py. Before the next kind, which
+# frees the same path for the tables file alone.
+# why: its no-JS table prints the level from each node's location; it prints no head's place, so wiring.py is not listed
+[[kind]]
+name = "source"
+paths = ["site/behind/wiring.html"]
+source = ["jmri/layouts/hart/output/tables.xml", "docs/wiring/scripts/write_inventory.py"]
+
 # source: the other crew maps, layout indexes and pages built from the tables file may differ when the PR's diff
 # touches it. tables-browser.json is read from it alone; roster/index.html is the no-JS table of layout-index.json,
 # and behind/wiring.html the no-JS table of wiring-inventory.json (portal_nojs_wiring.py).

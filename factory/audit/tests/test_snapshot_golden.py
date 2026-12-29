@@ -317,7 +317,14 @@ class KindsTest(ContractCase):
         tables, snapshot = layout + "output/tables.xml", layout + "data/schematic/sml_resolved.json"
         readme = "docs/wiring/README.md"
         tied = {
-            tables: ("outputs/www/data/tables-browser.json", "site/data/tables-browser.json", "site/roster/index.html"),
+            tables: (
+                "outputs/www/data/tables-browser.json",
+                "outputs/www/data/wiring-inventory.json",
+                "site/behind/wiring.html",
+                "site/data/tables-browser.json",
+                "site/data/wiring-inventory.json",
+                "site/roster/index.html",
+            ),
             snapshot: (
                 "outputs/www/data/lcos-sheets.json",
                 "site/data/lcos-sheets.json",
@@ -330,9 +337,16 @@ class KindsTest(ContractCase):
                 "site/data/lcos-sheets.json",
                 "site/library/lcos-sheets.html",
             ),
-            "docs/wiring/scripts/write_inventory.py": ("outputs/docs/wiring/Wiring_Schematic.pptx",),
+            "docs/wiring/scripts/write_inventory.py": (
+                "outputs/docs/wiring/Wiring_Schematic.pptx",
+                "outputs/www/data/wiring-inventory.json",
+                "site/behind/wiring.html",
+                "site/data/wiring-inventory.json",
+            ),
             "tools/hartlib/src/hartlib/layout/wiring.py": (
                 "outputs/docs/wiring/lcos/lcos_signal_manager_config_plan.xlsx",
+                "outputs/www/data/wiring-inventory.json",
+                "site/data/wiring-inventory.json",
             ),
         }
         # why: files the builders also read, or that sit beside the sources, and do not free any of the outputs
