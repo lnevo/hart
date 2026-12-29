@@ -567,7 +567,7 @@ class TheRun(TempFiles):
     def test_a_write_with_staging_masts_held_writes_and_exits_2(self):
         path, want = self.wanted(held=["Track 9-11 has no plan length"])
         status, out, err = self.run_step(bdm._write, want, [path])
-        self.assertEqual((status, path.read_text(encoding="utf-8")), (2, "new\n"))
+        self.assertEqual((status, path.read_text(encoding="utf-8")), (3, "new\n"))
         self.assertNotIn("turnout", out)
         self.assertIn("rows written, the lower level's masts kept as they were: Track 9-11 has no plan length", err)
 

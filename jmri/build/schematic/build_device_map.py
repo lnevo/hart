@@ -685,9 +685,13 @@ def _report_stale(stale: Sequence[Path], held: Sequence[str]) -> int:
     return 1 if stale or held else 0
 
 
+# rows written, the lower level's masts held until plan_lengths.py writes the lengths; build_panels.sh acts on it
+EXIT_MASTS_HELD = 3
+
+
 def _write(want: Wanted, stale: Sequence[Path]) -> int:
-    """Write the stale outputs and print each (from the repo root when it is under it); 2 when the lower level's masts
-    were held (the rows are written), else 0 after the layers' row counts."""
+    """Write the stale outputs and print each (from the repo root when it is under it); EXIT_MASTS_HELD when the lower
+    level's masts were held (the rows are written), else 0 after the layers' row counts."""
     for p in stale:
         p.write_text(want.texts[p], encoding="utf-8")
         print(f"wrote {p.relative_to(pd.REPO) if p.is_relative_to(pd.REPO) else p}")
@@ -695,14 +699,14 @@ def _write(want: Wanted, stale: Sequence[Path]) -> int:
         print(
             f"{NAME}: rows written, the lower level's masts kept as they were: {'; '.join(want.held)}", file=sys.stderr
         )
-        return 2
+        return EXIT_MASTS_HELD
     print(", ".join(f"{v} {k}" for k, v in want.counts.items()))
     return 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Exit status: 0 current or written, 1 stale under --check (or SKIPPED with SCHEMATIC_REQUIRED=1), 2 a fact
-    that stops the build (its message on stderr), or rows written with the lower level's masts held."""
+    that stops the build (its message on stderr), EXIT_MASTS_HELD rows written with the lower level's masts held."""
     ap = argparse.ArgumentParser(description=(__doc__ or NAME).split("\n")[0])
     ap.add_argument("--check", action="store_true", help="exit 1 if an output is stale")
     args = ap.parse_args(argv)

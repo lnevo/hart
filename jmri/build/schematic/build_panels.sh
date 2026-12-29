@@ -24,6 +24,11 @@
 # time (a lock in /tmp). Anywhere else it stops as before and names the command. run_sml_discover.sh keeps its
 # own refusals: PanelPro or CATS running, HART_TABLES set, a Layout Editor panel the owner has not approved
 # (HART_TABLES_REVIEW=1 discovers on one under review). A failed discovery stops the run with its message.
+#
+# New lower level block: when device-map says it wrote the rows but held the lower level's masts for want of a plan
+# length (exit 3, build_device_map.EXIT_MASTS_HELD) in a write, the run writes the lengths with plan_lengths.py and runs
+# device-map once more. Where plan_lengths.py stops (no plan file on this machine, or a block it adds no row for: it
+# adds a lower level part's row only), the run stops as at any failed step.
 set -uo pipefail
 cd "$(git rev-parse --show-toplevel)" || exit 1
 # A step that cannot load the schematic-maps plugin fails rather than printing SKIPPED and passing, as in CI (owner,
@@ -93,10 +98,23 @@ run_step() {
       run_step "$stop" "$kind" "$name" "$@"     # once: discovered=1 now, so a second stale verdict stops the run
       return                                    # (the retry logs the step's one timing line)
     fi
+    if [ "$name" = device-map ] && [ "$rc" -eq 3 ] && [ "$lengths_written" -eq 0 ] && write_lengths; then
+      run_step "$stop" "$kind" "$name" "$@"     # once: lengths_written=1 now, so masts held again stop the run
+      return
+    fi
     step_timing panels "$name" $((SECONDS - start)) failed "$timing_mode"
     failed+=("$name")
     [ ${#check[@]} -eq 0 ] && { echo "stopped: $stop"; exit 1; }
   fi
+}
+# write_lengths: in a write, write block_lengths.csv after device-map held the masts (header, "New lower level block").
+# Returns 1 in a check and when plan_lengths.py stops, which says why.
+lengths_written=0
+write_lengths() {
+  [ ${#check[@]} -eq 0 ] || return 1
+  lengths_written=1
+  echo "== plan-lengths write"
+  python3 jmri/build/schematic/plan_lengths.py
 }
 # discover_sml: in a write on the Mac, run SML discovery after sml-current said stale (header, "SML discovery").
 # Returns 1 when discovery is not for this run (and says why); exits when discovery itself fails.
