@@ -14,7 +14,7 @@ import subprocess
 import sys
 import time
 from collections import Counter
-from collections.abc import Callable, Collection, Iterable, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -45,6 +45,7 @@ OPEN, ENDED = ("running", "review"), ("merged", "closed", "ended")
 BLOCKS = ("owner", "ci", "review", "other")
 REMOTE = ("cloud", "windows")
 REMOTE_LOST = timedelta(hours=12)
+IDLE_END, LOOK_MOST = timedelta(hours=3), 20.0
 BEFORE_PR = timedelta(minutes=60)  # why: a guess for the build before the PR; set it from a week of records
 LOCK_WAIT, SYNC_EVERY, GH_TIMEOUT = 5.0, 300, 30
 # why: medians of the 200 PRs merged 12-22 to 12-26, from PR open to merge only; the build before the PR is not in them
@@ -400,6 +401,7 @@ def sync() -> None:
         [*GH_LIST, GH_FIELDS], cwd=root, capture_output=True, text=True, timeout=GH_TIMEOUT, check=True
     )
     from_github(json.loads(listed.stdout))
+    end_stale(main_checkout())
 
 
 def condition(job: Job, live: Collection[str] | None, trees: Collection[str], at: datetime) -> str:
@@ -416,19 +418,58 @@ def condition(job: Job, live: Collection[str] | None, trees: Collection[str], at
     return "" if link(job["branch"]) in {link(t) for t in trees} else "lost"
 
 
+def over(job: Job, places: Mapping[str, Path], at: datetime) -> bool:
+    """A job of this Mac with no lane and no PR, IDLE_END past due, whose worktree is gone or as long untouched."""
+    if job["state"] != "running" or job["pr"] or job["blocked_on"] or job["lane"] or not job["branch"]:
+        return False
+    if job["who"].get("agent") in REMOTE or at - max(local(job["due"]), local(job["updated"])) <= IDLE_END:
+        return False
+    place = places.get(job["branch"]) or {link(n): p for n, p in places.items()}.get(link(job["branch"]))
+    return place is None or idle(place, at)
+
+
+def idle(place: Path, at: datetime) -> bool:
+    import ship_locks  # noqa: PLC0415
+
+    try:
+        gitdir = Path(git(place, "rev-parse", "--absolute-git-dir"))
+        last: float = ship_locks.newest(place, gitdir, time.monotonic() + LOOK_MOST)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return False
+    return at.timestamp() - last > IDLE_END.total_seconds()
+
+
+@quiet
+def end_stale(main: Path) -> None:
+    """End the jobs that no PR and no removal by the sweep will end: a review's worktree has no branch, so it stays."""
+    jobs = [j for j in read_all()[0] if j["state"] in OPEN]
+    if not (places := worktree_places(main)):
+        return
+    done = [j for j in jobs if over(j, places, now())]
+    with locked():
+        for job in done:
+            if load(job["id"]) == job:
+                save(finish(job, "ended", now()))
+
+
 def git(cwd: Path, *args: str) -> str:
     done = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, timeout=30, check=True)
     return done.stdout.strip()
 
 
 def worktrees(main: Path) -> set[str]:
+    return set(worktree_places(main))
+
+
+def worktree_places(main: Path) -> dict[str, Path]:
+    """Each live worktree's path, by its folder name and by its branch."""
     import ship_locks  # noqa: PLC0415  # why: a code copy that an older portal build made does not hold it
 
     listed = git(main, "worktree", "list", "--porcelain").split("\n\n")
     trees = [dict(line.partition(" ")[::2] for line in tree.splitlines()) for tree in listed]
     trees = [t for t in trees if "worktree" in t and "prunable" not in t and not ship_locks.held(t["worktree"])]
-    branches = {t["branch"].removeprefix("refs/heads/") for t in trees if "branch" in t}
-    return branches | {Path(t["worktree"]).name for t in trees}
+    branches = {t["branch"].removeprefix("refs/heads/"): Path(t["worktree"]) for t in trees if "branch" in t}
+    return branches | {Path(t["worktree"]).name: Path(t["worktree"]) for t in trees}
 
 
 def here() -> tuple[str, str]:

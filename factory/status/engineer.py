@@ -32,7 +32,7 @@ NOTES = (
 QUERY = (
     f'query=query($after:String){{repository(owner:"{OWNER}",name:"{REPO}"){{pullRequest(number:2780){{'
     "comments(first:100,after:$after,orderBy:{field:UPDATED_AT,direction:DESC})"
-    "{pageInfo{hasNextPage endCursor} nodes{author{login} body createdAt updatedAt}}}"
+    "{pageInfo{hasNextPage endCursor} nodes{author{login} body createdAt updatedAt url}}}"
     + "".join(
         f' n{i}:ref(qualifiedName:"refs/heads/agent/cloud/notes-{name.lower().replace(" ", "-")}"){NOTES}'
         for i, name in enumerate(NAMES)
@@ -114,9 +114,16 @@ def ask(
         return None
 
 
-def read(now: datetime, real: Run | None = None) -> list[dict[str, Any]]:
+def tell(now: datetime, real: Run | None = None) -> tuple[list[Any], dict[str, dict[str, Any]]] | None:
     if (got := ask(now, real)) is None:
         # why: fixed words only; the answer and gh's error may hold text from a public PR
         print("work: crew notes not read", file=sys.stderr)
-        return []
-    return rows([*got[0], *got[1].values()], now)
+    return got
+
+
+def read(now: datetime, real: Run | None = None) -> list[dict[str, Any]]:
+    return crew(tell(now, real), now)
+
+
+def crew(got: tuple[list[Any], dict[str, dict[str, Any]]] | None, now: datetime) -> list[dict[str, Any]]:
+    return rows([*got[0], *got[1].values()], now) if got else []
