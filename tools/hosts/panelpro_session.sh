@@ -13,7 +13,7 @@
 #                         except panelpro_profile.py's allowlist, adds SCRIPT, and seals the result
 #   pp_start_broker       after pp_refuse_running: starts a private, empty mosquitto on a free local port, with
 #                         its own config and no bridge; only that process is ever stopped (pp_stop_broker)
-#   pp_published          after PanelPro quit: fails if it published a command topic to that broker
+#   pp_published          after PanelPro quit: fails if it published a topic a test may not to that broker
 #   pp_sandbox            after pp_start_broker, before pp_begin: the run takes a throwaway copy of the profile
 #                         and its user files, its MQTT connection at that port (PROFILE_XML, PROFILE_ID
 #                         and PP_USER_FILES name the copy); the profile copied from is only read

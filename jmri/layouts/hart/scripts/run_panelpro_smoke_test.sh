@@ -10,8 +10,9 @@ source "$ROOT/tools/hosts/panelpro_session.sh"
 refuse_hart_tables "run PanelPro on tables.xml"
 pp_profile
 SCRIPT="$ROOT/jmri/layouts/hart/scripts/panelpro_smoke_test.py"
-MARKER="${HART_PANELPRO_SMOKE_MARKER:-/tmp/hart_panelpro_smoke.done}"
-LOG="${HART_PANELPRO_SMOKE_LOG:-/tmp/hart_panelpro_smoke.log}"
+# per run ($$), so two direct runs cannot read each other's result
+MARKER="${HART_PANELPRO_SMOKE_MARKER:-/tmp/hart_panelpro_smoke.$$.done}"
+LOG="${HART_PANELPRO_SMOKE_LOG:-/tmp/hart_panelpro_smoke.$$.log}"
 
 pp_refuse_running "SKIPPED: quit CATS and PanelPro, then run the smoke test again" 0
 

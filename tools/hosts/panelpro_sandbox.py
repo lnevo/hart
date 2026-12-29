@@ -8,7 +8,7 @@
                  files and every MQTT connection in it at --port on this computer, and print the copy's
                  profile.xml. The profile copied from is only read.
   offline-check  refuse unless every MQTT connection in the profile.xml, shared and node, names exactly that
-  published      list what the broker's --log records as published; fail on any command topic
+  published      list what the broker's --log records as published; fail on any topic a load and quit may not publish
 
 A test never publishes to the layout (R74): PanelPro talks only to a mosquitto the run starts, empty, on this
 computer, with no bridge (tools/hosts/panelpro_session.sh, pp_start_broker).
@@ -30,9 +30,10 @@ import panelpro_profile as pp  # its folder is this script's own; it puts hartli
 
 BROKER_HOST = "127.0.0.1"
 PROBE_TOPIC = "hart/smoke/probe"  # the run's own publish: it shows the broker is ours and its log records publishes
-# JMRI's MQTT send settings that command something: turnout, light, throttle, direction, function, consist, power
-COMMAND_OPTIONS = ("10.3", "12.3", "16.3", "17.3", "18.3", "19.3", "20.3")
-COMMAND_PREFIXES = ("track/cmd/", "cab/", "track/power")
+# All a load and quit may publish, under a connection's channel prefix: the last will's topic (JMRI clears it on
+# connect) and, by the connection's send setting for sensors (11.3), sensor state. Anything else fails the test.
+STATE_TOPIC = "track/state"
+SENSOR_SEND, SENSOR_TOPIC = "11.3", "track/sensor/{0}"
 _PUBLISH = re.compile(r"Received PUBLISH from \S+ \(d\d, q\d, r\d, m\d+, '(.*)', \.\.\. ")
 _CONNECTION = re.compile(r"<(?:[\w-]+:)?connection\b[^<>]*>")
 
@@ -130,8 +131,8 @@ def _mqtt_connections(profile: Path):
                 yield path, conn
 
 
-def command_patterns(profile: Path) -> list[re.Pattern[str]]:
-    """The topics that command something, under each connection's channel prefix and send settings."""
+def allowed_patterns(profile: Path) -> list[re.Pattern[str]]:
+    """The topics a load and quit may publish, under each connection's channel prefix and settings."""
     found = set()
     for _path, conn in _mqtt_connections(profile):
         options = {
@@ -140,24 +141,24 @@ def command_patterns(profile: Path) -> list[re.Pattern[str]]:
             if o.tag.rsplit("}", 1)[-1] == "option"
         }
         channel = options.get("0 MQTTchannel", "")
-        found.update(re.escape(channel + p) + ".*" for p in COMMAND_PREFIXES)
-        for name in COMMAND_OPTIONS:
-            if options.get(name):
-                found.add(re.sub(r"\\\{\d+\\\}", "[^/]+", re.escape(channel + options[name])) + ".*")
-    found.update(re.escape(p) + ".*" for p in COMMAND_PREFIXES)
+        sensor = re.escape(channel + (options.get(SENSOR_SEND) or SENSOR_TOPIC))
+        found.add(re.sub(r"\\\{\d+\\\}", "[^/]+", sensor))
+        found.add(re.escape(channel + STATE_TOPIC))
+        if options.get("LastWillTopic"):
+            found.add(re.escape(options["LastWillTopic"]))
     return [re.compile(p) for p in sorted(found)]
 
 
 def published(profile: Path, log: Path) -> list[str]:
-    """The topics PanelPro published, from the broker's log; raises on a command topic or a log that records none."""
+    """The topics PanelPro published, from the broker's log; raises on one not allowed or a log that records none."""
     topics = _topics(log)
     if PROBE_TOPIC not in topics:
         raise pp.ProfileError(f"{log} does not record the run's own publish: what PanelPro published is unknown")
     seen = sorted(set(topics) - {PROBE_TOPIC})
-    patterns = command_patterns(profile)
-    commands = [t for t in seen if any(p.fullmatch(t) for p in patterns)]
-    if commands:
-        raise pp.ProfileError("PanelPro published command topics during the test: " + ", ".join(commands))
+    patterns = allowed_patterns(profile)
+    refused = [t for t in seen if not any(p.fullmatch(t) for p in patterns)]
+    if refused:
+        raise pp.ProfileError("PanelPro published topics a test may not: " + ", ".join(refused))
     return seen
 
 
@@ -238,7 +239,7 @@ def _run(args: argparse.Namespace) -> None:
         offline_check(args.profile, args.port)
     else:
         seen = published(args.profile, args.log)
-        print(f"PanelPro published {len(seen)} topics to the private broker, no command: {', '.join(seen) or 'none'}")
+        print(f"PanelPro published {len(seen)} topics to the private broker, all allowed: {', '.join(seen) or 'none'}")
 
 
 # what each action needs besides its name
