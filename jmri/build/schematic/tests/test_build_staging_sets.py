@@ -74,7 +74,9 @@ class RealFiles(unittest.TestCase):
         self.assertNotIn("detail_sheets", S.layer_files.read("preferences", "staging"))
         merged = S.layer_files.merged(kind="preferences")["staging"]["detail_sheets"]
         self.assertEqual(merged["South Yard"], ["7", "9", "11", "13", "15", "17", "19", "21"])
-        self.assertIn("Main level", S.layer_files.read("preferences", "main_upper")["detail_sheets"])
+        self.assertNotIn("detail_sheets", S.layer_files.read("preferences", "main_upper"))
+        upper = S.layer_files.merged(kind="preferences")["main_upper"]["detail_sheets"]
+        self.assertEqual(sorted(upper), ["Coke Works", "Main level"])
 
     def test_a_hand_detail_sheets_in_staging_stops(self):
         tmp = Path(tempfile.mkdtemp())
@@ -242,12 +244,15 @@ class BadMasters(Tmp):
             "main switch(es) 111 are in no desk area",
         )
 
-    def test_the_real_main_switches_are_labelled_by_their_halves(self):
-        labels = S.switch_labels(level=2)
-        self.assertEqual((labels["107"], labels["119"]), (("107",), ("119A", "119B")))
+    def test_the_real_main_switches_are_labelled_by_their_numbers(self):
+        """The main level has no crossover: each switch is its own one label."""
+        self.assertEqual(S.switch_labels(level=2), {str(n): (str(n),) for n in range(101, 146, 2)})
 
     def test_a_section_with_no_row_is_not_built(self):
-        self.assertEqual(S.built_sections(), ["staging"])
+        stations = self.write("stations.csv", ID_HEAD + 'st:one,1,One,"1,3,5",,AA,\n')
+        sheets = self.write("sheets.csv", SHEET_HEAD + "sheet:one,1,One,st:one,\n")
+        self.assertEqual(S.built_sections(stations, sheets), ["staging"])
+        self.assertEqual(S.built_sections(), ["staging", "main_upper"])  # the committed files name both levels
 
     def test_a_sheet_of_another_level_or_none_stops(self):
         _cps, stations = self.id_masters('st:one,1,One,"1,3,5",,AA,\n')

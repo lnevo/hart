@@ -19,7 +19,7 @@ class TrackPlanCounts(unittest.TestCase):
         table = re.search(r"<thead><tr><th>Level</th>.*?</tbody>", html, re.S).group(0)
         rows = re.findall(r'<tr><td>(\w+)</td><td class="n">[^<]*</td><td class="n">(\d+)</td>', table)
         stated = {name: int(count) for name, count in rows}
-        self.assertEqual(sorted(stated), ["Main", "Staging", "Upper"])
+        self.assertEqual(sorted(stated), ["Main", "Staging"])
         for level, count in stated.items():
             sec = re.search(r'<section id="%s">(.*?)</section>' % level.lower(), html, re.S).group(1)
             drawn = len(re.findall(r'<text class="tl"', sec))  # one label per switch part

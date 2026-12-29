@@ -38,7 +38,7 @@ def old_form(rows, levels=("1",)) -> list[dict]:
 class TheCommittedMaster(unittest.TestCase):
     def test_it_loads_and_every_row_has_a_description_and_a_known_writer(self):
         rows = D.load()
-        self.assertGreater(len(rows), 700)
+        self.assertGreater(len(rows), 450)
         self.assertTrue(all(r.description.strip() for r in rows))
         self.assertLessEqual({r.written_by for r in rows}, {""} | set(D.WRITERS))
 
@@ -50,7 +50,7 @@ class TheCommittedMaster(unittest.TestCase):
 
     def test_levels_are_one_structure_and_hold_spares_and_status_beans(self):
         rows = D.load()
-        self.assertEqual({r.level_cell for r in rows if not D.is_unplaced(r)}, {"1", "2", "3"})
+        self.assertEqual({r.level_cell for r in rows if not D.is_unplaced(r)}, {"1", "2"})
         self.assertEqual({r.user_name for r in rows if r.role == "spare"}, {"unused Block 2-2", "unused Block 3-8"})
         self.assertEqual(
             {r.user_name for r in rows if r.role == "panel_status"},
@@ -132,7 +132,7 @@ class TheMasterAgainstTables(unittest.TestCase):
     def test_mast_comments_name_the_protected_switch(self):
         masts = {r.user_name: r for r in self.rows if r.layer == "mast" and r.level == 1}
         self.assertEqual(masts["Mast 2L"].jmri_comment, "Brick | Switch 1")
-        self.assertEqual(masts["Mast 67"].jmri_comment, "Princess")
+        self.assertEqual(masts["Mast 82"].jmri_comment, "Princess")
 
 
 class TheDictionary(unittest.TestCase):
@@ -467,13 +467,12 @@ class TheStagingFacts(unittest.TestCase):
         self.assertEqual(cp("block", "Track W-1"), "Brick;West Yard")  # West Yard lists W-1 too
         self.assertEqual(cp("occupancy", "BS EH-1"), "Engine House")  # was empty
         # one block across the levels: each row lists its own level's place first
-        self.assertEqual(cp("block", "Track Helix Inner"), "Princess;CP 127")
-        self.assertEqual(cp("block", "Track Helix Outer"), "Princess;CP 127")
-        self.assertEqual(cp("block", "Track Helix Inner", "3"), "CP 127;Princess")
-        self.assertEqual(cp("occupancy", "BS Helix Inner", "3"), "CP 127;Princess")
-        self.assertEqual(cp("block", "Track Helix Outer", "2"), "CP 127;Princess")
-        self.assertEqual(cp("block", "Track 127-221", "3"), "CP 201;CP 127")  # upper's CP first
-        self.assertEqual(cp("block", "Track 119-123", "2"), "CP 107;CP 123")
+        self.assertEqual(cp("block", "Track Helix Inner"), "Princess;A. Stucki Co. + Ferrell Gas")
+        self.assertEqual(cp("block", "Track Helix Outer"), "Princess;Kosmos Cement")
+        self.assertEqual(cp("block", "Track Helix Inner", "2"), "A. Stucki Co. + Ferrell Gas;Princess")
+        self.assertEqual(cp("occupancy", "BS Helix Inner", "2"), "A. Stucki Co. + Ferrell Gas;Princess")
+        self.assertEqual(cp("block", "Track Helix Outer", "2"), "Kosmos Cement;Princess")
+        self.assertEqual(cp("block", "Track 121-123", "2"), "Aristech Chemical;A. Stucki Co. + Ferrell Gas")
 
     def test_every_sensor_has_its_blocks_cp_and_only_a_line_block_a_list(self):
         blocks = {(r["level"], r["user_name"]): r["cp"] for r in self.rows.values() if r["layer"] == "block"}

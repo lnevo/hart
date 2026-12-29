@@ -157,7 +157,8 @@ class MainLines(Temp):
             with self.subTest(sheet):
                 rows = hand_lists.read_main_lines(sheet)
                 self.assertTrue(rows)
-                self.assertFalse([r for r in rows for c in hand_lists.STOP_CELLS if "block:" in r[c]])
+                stops = [s for r in rows for c in hand_lists.STOP_CELLS for s in r[c].split(";")]
+                self.assertFalse([s for s in stops if "@block:" in s])  # a track alone stays as written
 
     def test_stops_come_back_by_the_name_stores_names(self):
         path = self.lines("staging,A,1,35@block:33A-35A,block:39B-helix,,,yes,")
@@ -184,7 +185,6 @@ class MainLines(Temp):
             (["staging,A,1,,5,,,,", "staging,A,1,,5,,,,"], "line 3: line name 'A' is empty or repeated"),
             (["staging,A,,,5,,,,"], r"main_lines.csv line 2 \(A\): from and to are both needed"),
             (["staging,A,1,,5,,,no,"], r"line 2 \(A\): count is yes or blank, not 'no'"),
-            (["staging,A,1,,5,,,,", "main_upper,B,1,,5,,,yes,"], r"line 3 \(B\): count is only read on the staging"),
             (["staging,A,1,,5,7,,,"], r"line 2 \(A\): loop and double are only read on the main_upper sheet"),
             (["staging,A,1,,5,,yes,,"], r"line 2 \(A\): loop and double are only read on the main_upper sheet"),
             (["main_upper,A,1,,5,,,,"], "main_lines.csv has no main line on sheet staging"),
@@ -303,7 +303,11 @@ class SheetRows(Temp):
         import build_staging_sets
 
         _areas, stations = build_staging_sets.read_masters()
-        self.assertEqual([s.name for s in build_staging_sets.read_sheets(stations)], [r["sheet"] for _l, r in rows])
+        named = []
+        for level in (1, 2):
+            mine = build_staging_sets.read_masters(level=level)[1]
+            named += [s.name for s in build_staging_sets.read_sheets(mine, level=level)]
+        self.assertEqual(named, [r["sheet"] for _l, r in rows])
         path = self.copy(hand_lists.SHEETS_FILE, lambda t: t.replace("stations", "stops", 1))
         with self.assertRaisesRegex(railroad.FactsError, "no column stations"):
             hand_lists.read_sheet_rows(path)

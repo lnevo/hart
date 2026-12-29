@@ -61,17 +61,17 @@ class Master(unittest.TestCase):
 
 class RowRules(Master):
     def test_the_committed_rows_hold_on_every_level(self):
-        self.assertEqual({r["level"] for _n, r in self.lines}, {"1", "2", "3"})
+        self.assertEqual({r["level"] for _n, r in self.lines}, {"1", "2"})
         self.assertEqual(cdm.row_problems(self.lines, self.cps, rules=cdm.CpRules(places=self.places)), [])
         self.assertEqual(cdm.check_rows(self.lines, self.helix), [])
 
     def test_a_cp_is_one_of_its_levels(self):
         got = cdm.row_problems(
-            self.edited({("2", "Switch 107"): dict(cp="CP 201"), ("1", "OS Switch 9"): dict(cp="CP 107")}),
+            self.edited({("2", "Switch 107"): dict(cp="CP 999"), ("1", "OS Switch 9"): dict(cp="CP 107")}),
             self.cps,
             rules=cdm.CpRules(ends_cps={}, places=self.places),
         )
-        self.assertProblem(r"Switch 107 \(level 2, turnout\): cp 'CP 201' is no level 2 control point", got)
+        self.assertProblem(r"Switch 107 \(level 2, turnout\): cp 'CP 999' is no level 2 control point", got)
         self.assertProblem(r"OS Switch 9 \(level 1, block\): cp 'CP 107' is no level 1 control point", got)
 
     def test_a_line_blocks_cp_lists_known_places(self):
@@ -89,7 +89,7 @@ class RowRules(Master):
         )
         self.assertEqual(
             cdm.row_problems(
-                self.edited({("1", "Track Barn"): dict(cp="West Yard;CP 127")}),
+                self.edited({("1", "Track Barn"): dict(cp="West Yard;CP 107")}),
                 self.cps,
                 rules=cdm.CpRules(places=self.places),
             ),
@@ -97,10 +97,12 @@ class RowRules(Master):
         )
 
     def test_a_cp_of_another_level_is_one_of_its_blocks_end_switches(self):
-        """A row's level is the band its track is drawn on: Track 127-221 is drawn on the upper band from main level
-        CP 127, so it and its detector are in CP 127."""
+        """A track is in the control points of its end switches: Track 121-123 joins CP 115 and CP 123, and the
+        stations those switches stand in."""
         ends = self.ends()
-        self.assertEqual(ends["Track 127-221"], {"CP 127", "CP 201"})
+        self.assertEqual(
+            ends["Track 121-123"], {"CP 115", "Aristech Chemical", "CP 123", "A. Stucki Co. + Ferrell Gas"}
+        )
         self.assertFalse(hasattr(cdm, "KNOWN_CP"))
         self.assertEqual(
             cdm.row_problems(self.lines, self.cps, rules=cdm.CpRules(ends_cps=ends, places=self.places)), []
@@ -116,22 +118,24 @@ class RowRules(Master):
         with cdm.pd.cache_on():
             line_places = cdm.line_block_places(cdm.block_end_switches(cdm.master_lines()))
         self.assertEqual(line_places["Track W-1"], {"Brick", "West Yard"})
-        self.assertEqual(line_places["Track Helix Inner"], {"Princess", "CP 127"})
+        self.assertEqual(line_places["Track Helix Inner"], {"Princess", "A. Stucki Co. + Ferrell Gas"})
         self.assertEqual(
             cdm.row_problems(self.lines, self.cps, rules=cdm.CpRules(places=self.places, line_places=line_places)), []
         )
         got = cdm.row_problems(
-            self.edited({("1", "Track Barn"): dict(cp="CP 201"), ("3", "BS 127-221"): dict(cp="CP 201;CP 107")}),
+            self.edited(
+                {("1", "Track Barn"): dict(cp="CP 101"), ("2", "BS 121-123"): dict(cp="Aristech Chemical;CP 107")}
+            ),
             self.cps,
             rules=cdm.CpRules(places=self.places, line_places=line_places),
         )
         self.assertProblem(
-            r"Track Barn \(level 1, block\): cp names CP 201, at no end switch of Track Barn and named "
+            r"Track Barn \(level 1, block\): cp names CP 101, at no end switch of Track Barn and named "
             r"by no station's tracks",
             got,
         )
         self.assertProblem(
-            r"BS 127-221 \(level 3, occupancy\): cp names CP 107, at no end switch of Track 127-221", got
+            r"BS 121-123 \(level 2, occupancy\): cp names CP 107, at no end switch of Track 121-123", got
         )
         self.assertEqual(len(got), 2, got)
 
@@ -139,13 +143,14 @@ class RowRules(Master):
         """block_end_cps reads a trial name by its piece (staging_device_map.piece_of), so the k-th of a strand's n
         blocks has the strand's end switches, as a whole strand's key does; a key that is no track key stops."""
         rows = [
-            (2, dict(level="2", layer="block", user_name="Track A", trial_name="Track 127BB-221BA 1/2")),
-            (3, dict(level="2", layer="block", user_name="Track B", trial_name="Track 127BB-221BA 2/2, OS Switch 9")),
+            (2, dict(level="2", layer="block", user_name="Track A", trial_name="Track 121A-123B 1/2")),
+            (3, dict(level="2", layer="block", user_name="Track B", trial_name="Track 121A-123B 2/2, OS Switch 9")),
         ]
         tsdm.Files.setUpClass()
         with cdm.pd.cache_on():
+            places = {"CP 115", "Aristech Chemical", "CP 123", "A. Stucki Co. + Ferrell Gas"}
             got = cdm.block_end_cps(rows, cdm.railroad.Railroad().interlockings)
-            self.assertEqual(got, {"Track A": {"CP 127", "CP 201"}, "Track B": {"CP 127", "CP 201"}})
+            self.assertEqual(got, {"Track A": places, "Track B": places})
             with self.assertRaisesRegex(cdm.DeviceMasterError, "block Track C: 'Track e73 1' is no track trial key"):
                 cdm.block_end_cps(
                     [(2, dict(level="2", layer="block", user_name="Track C", trial_name="Track e73 1"))],
@@ -167,13 +172,13 @@ class RowRules(Master):
             self.edited(
                 {
                     ("1", "Switch 3"): dict(jmri_name="M2T408"),
-                    ("3", "Head 202R Top"): dict(jmri_name="IH:HART:C3:202R_Bottom"),
+                    ("2", "Head 102R Top"): dict(jmri_name="IH:HART:C3:102R_Bottom"),
                 }
             ),
             self.helix,
         )
         self.assertProblem(r"Switch 3 \(level 1, turnout\): jmri_name 'M2T408' is .*'s as well", got)
-        self.assertProblem(r"Head 202R Top \(level 3, head\): jmri_name 'IH:HART:C3:202R_Bottom' is .*'s", got)
+        self.assertProblem(r"Head 102R Top \(level 2, head\): jmri_name 'IH:HART:C3:102R_Bottom' is .*'s", got)
 
     def test_every_turnout_has_one_lcc_alias(self):
         for level, alias, turnout in (("2", "DCC Switch 101", "Switch 101"), ("1", "DCC Switch 1", "Switch 1")):
@@ -199,20 +204,20 @@ class RowRules(Master):
             self.edited(
                 {
                     ("1", "FB Switch 1 N"): dict(trial_name="Track Nowhere"),
-                    ("3", "Switch 203"): dict(trial_name="Switch 201"),
+                    ("2", "Switch 103"): dict(trial_name="Switch 101"),
                 }
             ),
             self.cps,
         )
         self.assertProblem(r"FB Switch 1 N \(level 1, fb\): a fb row has a trial_name", got)
-        self.assertProblem(r"Switch 203 \(level 3, turnout\): trial_name Switch 201 is .*'s as well", got)
+        self.assertProblem(r"Switch 103 \(level 2, turnout\): trial_name Switch 101 is .*'s as well", got)
 
     def test_a_fact_column_out_of_place(self):
-        got = cdm.row_problems(self.edited({("3", "Switch 203"): dict(facing="Track X")}), self.cps)
-        self.assertProblem(r"Switch 203 \(level 3, turnout\): a turnout row has facing", got)
+        got = cdm.row_problems(self.edited({("2", "Switch 103"): dict(facing="Track X")}), self.cps)
+        self.assertProblem(r"Switch 103 \(level 2, turnout\): a turnout row has facing", got)
 
     def test_only_the_helix_blocks_are_on_two_levels(self):
-        lines = self.edited({("2", "Track 101-111"): dict(user_name="Track K-1")})
+        lines = self.edited({("2", "Track 101-105"): dict(user_name="Track K-1")})
         self.assertProblem(
             r"blocks named on more than one level: \['Track Helix Inner', 'Track Helix Outer', "
             r"'Track K-1'\]",
@@ -224,20 +229,20 @@ class RowRules(Master):
         )
 
     def test_a_block_has_one_occupancy_row_on_any_level(self):
-        got = cdm.check_rows(self.edited(drop={("3", "BS Helix Inner")}), self.helix)
+        got = cdm.check_rows(self.edited(drop={("2", "BS Helix Inner")}), self.helix)
         self.assertProblem(r"block Track Helix Inner has 0 occupancy rows naming it", got)
-        got = cdm.check_rows(self.edited({("2", "BS 101-111"): dict(blocks="Track Barn")}), self.helix)
+        got = cdm.check_rows(self.edited({("2", "BS 101-105"): dict(blocks="Track Barn")}), self.helix)
         self.assertProblem(r"block Track Barn has 2 occupancy rows naming it", got)
-        self.assertProblem(r"block Track 101-111 has 0 occupancy rows", got)
+        self.assertProblem(r"block Track 101-105 has 0 occupancy rows", got)
 
     def test_names_given_twice(self):
         got = cdm.check_rows(
             self.edited(
-                {("3", "FB Switch 201 N"): dict(system_name="M2S470"), ("1", "Switch 3"): dict(user_name="Switch 1")}
+                {("2", "FB Switch 101 N"): dict(system_name="M2S470"), ("1", "Switch 3"): dict(user_name="Switch 1")}
             ),
             self.helix,
         )
-        self.assertProblem(r"FB Switch 201 N \(level 3, fb\): system_name 'M2S470' is .*'s as well", got)
+        self.assertProblem(r"FB Switch 101 N \(level 2, fb\): system_name 'M2S470' is .*'s as well", got)
         self.assertProblem(r"Switch 1 \(level 1, turnout\): user_name 'Switch 1' is .*'s as well", got)
 
     def test_a_dcc_address_or_device_on_two_levels(self):
@@ -255,9 +260,9 @@ class RowRules(Master):
         self.assertProblem(r"Switch 101 \(level 2, turnout\): dcc '100' is .*'s as well", got)
         self.assertProblem(r"DCC Switch 101 \(level 2, turnout\): system_name 'MTT100' is .*'s as well", got)
         # one device is one row whatever its layer: a head planned on a feedback sensor's name
-        got = cdm.check_rows(self.edited({("3", "Head 202R Top"): dict(system_name="M2S470")}), self.helix)
+        got = cdm.check_rows(self.edited({("2", "Head 102R Top"): dict(system_name="M2S470")}), self.helix)
         self.line("1", "FB Switch 1 N")
-        self.assertProblem(r"Head 202R Top \(level 3, head\): system_name 'M2S470' is .*'s as well", got)
+        self.assertProblem(r"Head 102R Top \(level 2, head\): system_name 'M2S470' is .*'s as well", got)
 
     def test_an_lcc_alias_on_every_level(self):
         got = cdm.check_rows(
@@ -279,8 +284,8 @@ class RowRules(Master):
             r"MTT100 \(a field device\)",
             got,
         )
-        got = cdm.check_rows(self.edited({("3", "DCC Switch 201"): dict(dcc="999")}), self.helix)
-        self.assertProblem(r"DCC Switch 201 \(level 3, turnout\): no level 3 turnout has its DCC address 999", got)
+        got = cdm.check_rows(self.edited({("2", "DCC Switch 103"): dict(dcc="999")}), self.helix)
+        self.assertProblem(r"DCC Switch 103 \(level 2, turnout\): no level 2 turnout has its DCC address 999", got)
 
 
 class TablesCheck(Master):
@@ -298,8 +303,8 @@ class TablesCheck(Master):
             self.problems({("1", "Head 24L"): dict(user_name="Head 24X")}),
         )
         self.assertIn(
-            "head IH:HART:C3:108LA_Top: tables.xml names it 'Head 108LA Top', not 'Head 108LA Up'",
-            self.problems({("2", "Head 108LA Top"): dict(user_name="Head 108LA Up")}),
+            "head IH:HART:C3:106L_Top: tables.xml names it 'Head 106L Top', not 'Head 106L Up'",
+            self.problems({("2", "Head 106L Top"): dict(user_name="Head 106L Up")}),
         )
 
     def test_a_block_of_another_system_name_or_none(self):
@@ -308,8 +313,8 @@ class TablesCheck(Master):
             self.problems({("1", "Track Barn"): dict(system_name="IB99")}),
         )
         self.assertIn(
-            "block Track Nowhere: tables.xml has none, not IB:C3:0076",
-            self.problems({("2", "Track 101-111"): dict(user_name="Track Nowhere")}),
+            "block Track Nowhere: tables.xml has none, not IB:C3:0046",
+            self.problems({("2", "Track 101-105"): dict(user_name="Track Nowhere")}),
         )
         self.assertIn(
             "block Track Nowhere: tables.xml has none, not a block of that name",
@@ -339,8 +344,8 @@ class TablesCheck(Master):
             self.problems({("1", "Track East Ext"): dict(stop="yes")}),
         )
         self.assertIn(
-            "block Track 101-111: stop is yes, but its comment in tables.xml does not mark a station",
-            self.problems({("2", "Track 101-111"): dict(stop="yes")}),
+            "block Track 101-105: stop is yes, but its comment in tables.xml does not mark a station",
+            self.problems({("2", "Track 101-105"): dict(stop="yes")}),
         )
 
     def test_a_stop_comment_in_tables_with_an_empty_stop_is_a_problem(self):
@@ -360,7 +365,7 @@ class TablesCheck(Master):
     def test_the_rows_of_a_helix_block_agree_on_its_stop(self):
         """A helix block's rows (staging and main or upper) agree on its stop, with no list of known exceptions."""
         self.assertFalse(hasattr(cdm, "KNOWN_STOP"))
-        got = self.problems({("3", "Track Helix Inner"): dict(stop="yes")})
+        got = self.problems({("2", "Track Helix Inner"): dict(stop="yes")})
         self.assertIn("block Track Helix Inner: its rows disagree on stop (empty, yes)", got)
         got = self.problems({("1", "Track Helix Outer"): dict(stop="yes")})
         self.assertIn("block Track Helix Outer: its rows disagree on stop (empty, yes)", got)
@@ -374,7 +379,7 @@ class TablesCheck(Master):
         )
 
     def test_a_helix_blocks_detector_is_its_main_or_upper_occupancy_row(self):
-        got = self.problems({("3", "BS Helix Inner"): dict(user_name="BS Other", jmri_name="IS:X")})
+        got = self.problems({("2", "BS Helix Inner"): dict(user_name="BS Other", jmri_name="IS:X")})
         self.assertProblem(
             r"^block Track Helix Inner: its detector in tables.xml is '.+', the device map's "
             r"BS Other$",
@@ -393,8 +398,8 @@ class TablesCheck(Master):
             self.problems({("2", "Switch 107"): dict(jmri_name="IT107")}),
         )
         self.assertIn(
-            "occupancy BS Switch 201: tables.xml has 'IS:HART:C3:B:OS201', not IS:X",
-            self.problems({("3", "BS Switch 201"): dict(jmri_name="IS:X")}),
+            "occupancy BS Switch 103: tables.xml has 'IS:HART:C3:B:OS103', not IS:X",
+            self.problems({("2", "BS Switch 103"): dict(jmri_name="IS:X")}),
         )
 
     def test_a_feedback_sensor_with_no_fb_row(self):
@@ -418,8 +423,8 @@ class TablesCheck(Master):
             "mast Mast 24L: heads ['IH:HART:C1:24L'] have no head rows", self.problems(drop={("1", "Head 24L")})
         )
         self.assertIn(
-            "mast Mast 108LA: planned heads ['IH3332'] are no head row's system name",
-            self.problems({("2", "Head 108LA Top"): dict(system_name="IH3399")}),
+            "mast Mast 106L: planned heads ['IH4234'] are no head row's system name",
+            self.problems({("2", "Head 106L Top"): dict(system_name="IH3399")}),
         )
 
 
@@ -434,12 +439,12 @@ class BeanCellsCheck(Master):
 
     def test_a_comment_or_start_of_another_text(self):
         self.assertProblem(
-            r"^mast Mast 108LA: tables.xml's comment is '.*', not its bean_comment 'x'$",
-            self.problems({("2", "Mast 108LA"): dict(bean_comment="x")}),
+            r"^mast Mast 106L: tables.xml's comment is '.*', not its bean_comment 'x'$",
+            self.problems({("2", "Mast 106L"): dict(bean_comment="x")}),
         )
         self.assertIn(
-            "IT:HART:C3:227: tables.xml starts it Thrown, its row Closed",
-            self.problems({("3", "Switch 227"): dict(start="closed")}),
+            "IT:HART:C3:127: tables.xml starts it Closed, its row Thrown",
+            self.problems({("2", "Switch 127"): dict(start="thrown")}),
         )
         self.assertIn(
             "IS:HART:C3:B:107-109: tables.xml starts it Inactive, its row unset",
@@ -449,16 +454,16 @@ class BeanCellsCheck(Master):
     def test_a_bean_missing_or_given_twice(self):
         self.assertIn(
             "mast Mast 999: tables.xml has no bean of that name with a comment, for its bean_comment 'x'",
-            self.problems({("2", "Mast 108LA"): dict(user_name="Mast 999", bean_comment="x")}),
+            self.problems({("2", "Mast 106L"): dict(user_name="Mast 999", bean_comment="x")}),
         )
         root = copy.deepcopy(self.rr.tables.root)
         masts = root.find("signalmasts")
-        twin = copy.deepcopy(next(m for m in masts if cdm.tables.user_name(m) == "Mast 108LA"))
+        twin = copy.deepcopy(next(m for m in masts if cdm.tables.user_name(m) == "Mast 106L"))
         twin.tag = "virtualsignalmast"
         masts.append(twin)
         got = cdm.check_bean_cells([r for _n, r in self.lines], root)
         self.assertIn(
-            "mast Mast 108LA: tables.xml has 2 beans of that name with a comment (signalmast, "
+            "mast Mast 106L: tables.xml has 2 beans of that name with a comment (signalmast, "
             "virtualsignalmast), not one",
             got,
         )

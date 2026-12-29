@@ -73,7 +73,7 @@ class RealBuild(unittest.TestCase):
 
     def test_four_panels_full_first_then_the_bands(self) -> None:
         self.assertEqual(
-            [bp.FULL_PANEL, "Staging Level", "Main Level", "Upper Level"],
+            [bp.FULL_PANEL, "Staging Level", "Main Level", "Coke Works"],
             [p.get("name") for p in tables.layout_editors(self.after)],
         )
 
@@ -134,8 +134,8 @@ class RealBuild(unittest.TestCase):
                     continue
                 kept[text(el)] += 1
         dropped = collections.Counter(text(el) for el in self.full.findall("tracksegment") if el.get("ident") in joins)
-        self.assertEqual(4, len(joins))
-        self.assertEqual(8, edges)
+        self.assertEqual(3, len(joins))  # the two helix tracks and 127-129
+        self.assertEqual(6, edges)
         self.assertEqual(source - dropped, kept)
 
     def test_every_edge_connector_links_both_ways(self) -> None:
@@ -159,7 +159,7 @@ class RealBuild(unittest.TestCase):
         MARGIN below."""
         moves = {r["name"]: r["translation"] for r in self.report}
         self.assertLess(moves["Main Level"][1], 0)
-        self.assertLess(moves["Upper Level"][1], 0)
+        self.assertLess(moves["Coke Works"][1], 0)
         for name in self.bands:
             p = self.bands[name]
             band = [el for el in p if el.tag not in bp.EVERY_PANEL and not marker(el)]  # the band's own

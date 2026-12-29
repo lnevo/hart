@@ -259,8 +259,8 @@ class BumperNameTest(unittest.TestCase):
 
 class CommittedTest(unittest.TestCase):
     def test_the_committed_file(self):
-        """One row per visible main or upper mast in the released tables (44 since the 2026-11-19 plan), by system
-        name, and the virtual masts (24 since 2026-11-20); staging's 30 in the same file."""
+        """One row per visible main or upper mast in the released tables (18 on plan 5.6I), by system
+        name, and the virtual masts (14); staging's 30 in the same file."""
         from hartlib.layout import tables
 
         rows = L.read(levels=(2, 3))
@@ -268,8 +268,8 @@ class CommittedTest(unittest.TestCase):
         self.assertTrue(all(L.is_level_mast(r["system_name"]) for r in visible))
         released = {tables.system_name(m) for m in tables.read().iter("signalmast")}
         self.assertEqual(sorted(r["system_name"] for r in visible), sorted(m for m in released if L.is_level_mast(m)))
-        self.assertGreater(len(visible), 40)
-        self.assertEqual(len(rows) - len(visible), 24)
+        self.assertEqual(len(visible), 18)
+        self.assertEqual(len(rows) - len(visible), 14)
         self.assertEqual(len(L.read(levels=(1,))), 30)
 
     def test_virtual_ordinals_are_by_level(self):

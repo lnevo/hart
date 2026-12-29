@@ -5,7 +5,6 @@ panels-plan-lengths,code,ops/lib/hartops/
 panels-plan-lengths,data,external/model-railroad-skills/plugins/schematic-maps/
 panels-plan-lengths,data,jmri/layouts/hart/data/schematic/block_overrides.csv
 panels-plan-lengths,data,jmri/layouts/hart/data/schematic/inputs/main.json
-panels-plan-lengths,data,jmri/layouts/hart/data/schematic/inputs/main_parts.json
 panels-plan-lengths,data,jmri/layouts/hart/data/schematic/inputs/parts.json
 panels-plan-lengths,data,jmri/layouts/hart/data/schematic/inputs/staging.json
 panels-plan-lengths,data,jmri/layouts/hart/data/devices_generated.csv

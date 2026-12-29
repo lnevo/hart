@@ -25,36 +25,20 @@ from block_layer_fixtures import HEAD, remove, temp_file  # noqa: E402
 # a piece of track at one end inside an OS block, its length given (a row OS Switch 7 no longer has); the OS block
 # by its device ID
 SCALE_AT_7 = "1,track,5,7,2,7,os:7:A-13C,23,,a test row\n"
-# the 25 main and upper links (tracks between two switches under LINK_CM), each in the lower-numbered switch's OS
-# block (LINK_CM 50 on every level; at a double crossover the corner block of its leg), but where a
-# home mast stands at a switch's points facing the link: then in the OS block at its other end (125-129, 201-205,
-# 227-231, 229-233 for Masts 126RB, 202R, 228RA and 230LB: the block boundary is at the mast)
+# the 10 main level links (tracks between two switches under LINK_CM), each in the lower-numbered switch's OS block
+# (LINK_CM 50 on every level), but where a home mast stands at a switch's points facing the link: then in the OS block
+# at its other end (115-119, for Mast 116LB: the block boundary is at the mast)
 MAIN_UPPER_LINKS = {
-    "Track 101-103": "OS Switch 101",
-    "Track 105-109": "OS Switch 105",
-    "Track 109-111": "OS Switch 109",
-    "Track 111-117": "OS Switch 111",
-    "Track 113-115": "OS Switch 113",
-    "Track 115-117": "OS Switch 115",
+    "Track 103-105": "OS Switch 103",
+    "Track 113-117": "OS Switch 113",
+    "Track 115-119": "OS Switch 119",
     "Track 117-119": "OS Switch 117",
-    "Track 121-123": "OS Switch 121",
-    "Track 123-125": "OS Switch 123",
-    "Track 125-129": "OS Switch 129",
-    "Track 127-131 2": "OS Switch 127",
-    "Track 201-203": "OS Switch 201",
-    "Track 201-205": "OS Switch 205",
-    "Track 201-219": "OS Switch 201",
-    "Track 205-209": "OS Switch 205",
-    "Track 213-215": "OS Switch 213",
-    "Track 219-221": "OS Switch 219",
-    "Track 225-227": "OS Switch 225c",
-    "Track 225-229": "OS Switch 225b",
-    "Track 227-231": "OS Switch 231",
-    "Track 229-233": "OS Switch 233",
-    "Track 231-237": "OS Switch 231",
-    "Track 235-243": "OS Switch 235",
-    "Track 237-239": "OS Switch 237",
-    "Track 239-245": "OS Switch 239",
+    "Track 133-135": "OS Switch 133",
+    "Track 133-141": "OS Switch 133",
+    "Track 135-137": "OS Switch 135",
+    "Track 135-143": "OS Switch 135",
+    "Track 139-141": "OS Switch 139",
+    "Track 141-145": "OS Switch 141",
 }
 
 
@@ -147,7 +131,7 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
 
     def test_a_piece_marked_inside_stays_in_its_os_block_with_no_block_of_its_own(self):
         """block_overrides.csv's `inside`: the two halves of 35-39 stay inside OS Switch 35b and
-        OS Switch 39, with no JMRI or layout block, so Mast 36RB's route to Mast 68 is 3 blocks, not 5; every other
+        OS Switch 39, with no JMRI or layout block, so Mast 36RB's route to Mast 81 is 3 blocks, not 5; every other
         part follows the rule (a JMRI block of its own)."""
         lay = self.layer()
         self.assertEqual(lay.inside, {"Track 35-39 at 35": "OS Switch 35b", "Track 35-39 at 39": "OS Switch 39"})
@@ -185,7 +169,7 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
         self.assertEqual({k: v["part_of"] for k, v in lay.parts.items()}, MAIN_UPPER_LINKS)
         for name in MAIN_UPPER_LINKS:
             self.assertNotIn(name, lay.tracks)
-        self.assertIn("Track 127-131 1", lay.tracks)  # 73.6 cm: over LINK_CM, a block of its own
+        self.assertIn("Track 119-121", lay.tracks)  # over LINK_CM, a block of its own
 
     def test_a_mast_at_a_links_end_puts_the_boundary_at_the_mast(self):
         ends = {"125": "OS Switch 125", "129": "OS Switch 129"}
@@ -209,22 +193,22 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
         self.assertEqual(got, (None, None))
         self.assertEqual(len(bad), 1)
         self.assertIn("Mast 126RB at Switch 125, Mast 130L at Switch 129", bad[0])
-        # and through the layer: a mast placed at Switch 129's points facing 125-129 too
+        # and through the layer: a mast placed at Switch 119 facing 115-119 too
         lay = self.main_upper()
         self.posts = dict(self.last_posts)
-        t = next(t for t in self.mu_found if t["name"] == "Track 125-129")
-        far = next((n, p) for (n, p), (k, v) in zip(t["legs"], t["ends"]) if v == "129")
-        self.posts[(t["band"], *far)] = "130X"
+        t = next(t for t in self.mu_found if t["name"] == "Track 115-119")
+        far = next((n, p) for (n, p), (k, v) in zip(t["legs"], t["ends"]) if v == "119")
+        self.posts[(t["band"], *far)] = "120X"
         try:
             with self.assertRaisesRegex(
                 BL.BlockError,
-                "Track 125-129 has a home mast facing it at both ends "
-                r"\(Mast 126RB at Switch 125, Mast 130X at Switch 129\)",
+                "Track 115-119 has a home mast facing it at both ends "
+                r"\(Mast 116LB at Switch 115, Mast 120X at Switch 119\)",
             ):
                 self.main_upper()
         finally:
             self.posts = None
-        self.assertIn("Track 125-129", lay.parts)
+        self.assertIn("Track 115-119", lay.parts)
 
     def test_a_link_drawn_to_a_connector_takes_the_os_block_at_its_end_on_the_band(self):
         # {end switch: its OS block on the link's band, None for a switch across a connector}
@@ -303,17 +287,19 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
             remove(p)
 
     def test_a_split_comes_from_the_same_file_as_the_other_rows_on_main_and_upper(self):
-        self.assertIn("Track 227-241 1", self.main_upper().tracks)
-        lay = self.main_upper(self.without("3,split,227,241,"))
-        self.assertIn("Track 227-241", lay.tracks)
-        self.assertNotIn("Track 227-241 1", lay.tracks)
+        """No committed row splits a main level track. A split row of the file given is read there too: 107-109 is not
+        drawn folded, so halving it stops."""
+        self.assertIn("Track 107-109", self.main_upper().tracks)
+        with self.assertRaisesRegex(bdm.MapError, "Track 107-109 is drawn as 1 track"):
+            self.main_upper(self.committed + "2,split,107,109,,,,,,\n")
 
     def test_a_main_or_upper_row_applies_on_its_level(self):
-        lay = self.main_upper(self.committed + "2,track,113,115,,,os:115,,,\n")
-        self.assertEqual(lay.parts["Track 113-115"]["part_of"], "OS Switch 115")
-        self.assertIn("block_overrides.csv line", lay.parts["Track 113-115"]["why"])
-        with self.assertRaisesRegex(BL.BlockError, r"\(level 3\): no track runs Switch 113 to Switch 115"):
-            self.main_upper(self.committed + "3,track,113,115,,,os:115,,,\n")
+        lay = self.main_upper(self.committed + "2,track,117,119,,,os:119,,,\n")
+        self.assertEqual(lay.parts["Track 117-119"]["part_of"], "OS Switch 119")
+        self.assertIn("block_overrides.csv line", lay.parts["Track 117-119"]["why"])
+        self.assertEqual(self.main_upper().parts["Track 117-119"]["part_of"], "OS Switch 117")  # the rule
+        lay = self.main_upper(self.committed + "3,track,117,119,,,os:119,,,\n")
+        self.assertEqual(lay.parts["Track 117-119"]["part_of"], "OS Switch 117")  # a row of another level
 
     # ---------------------------------------------------------------- lengths
 
@@ -398,7 +384,7 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
         for t in self.found + found:
             if any(k == "helix" for k, _v in t["ends"]):
                 by_name.setdefault(t["name"], set()).add(t["level"])
-        self.assertEqual(by_name, {"Track Helix Outer": {1, 2}, "Track Helix Inner": {1, 3}})
+        self.assertEqual(by_name, {"Track Helix Outer": {1, 2}, "Track Helix Inner": {1, 2}})
 
     def test_a_track_with_two_plan_names_must_be_split(self):
         with self.assertRaisesRegex(
@@ -420,7 +406,7 @@ class Drawings(RepoReadOnly, unittest.TestCase):
     not a level number written in the code."""
 
     def test_each_level_is_on_the_section_that_holds_it(self):
-        self.assertEqual(BL.drawings(), {1: "staging", 2: "main_upper", 3: "main_upper"})
+        self.assertEqual(BL.drawings(), {1: "staging", 2: "main_upper"})
 
     def test_a_level_no_section_holds_stops(self):
         with self.assertRaisesRegex(BL.BlockError, "no band level 4"):

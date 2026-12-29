@@ -109,31 +109,35 @@
   "_control_points": "Written by jmri/build/schematic/build_staging_sets.py from stations.csv (stations, station_tracks, and control_points: the desk areas, by desk_code); edit that file, not these keys.",
   "milepost_route": [
    [
-    "1",
-    "5"
-   ],
-   [
-    "5",
-    "7@East Ext"
-   ],
-   [
-    "7@East Ext",
-    "33"
-   ],
-   [
-    "33",
-    "35@East Lead"
-   ],
-   [
-    "35@East Lead",
+    "Helix Inner",
     "37"
    ],
    [
     "37",
-    "Helix Inner"
+    "35@East Lead"
    ],
    [
     "35@East Lead",
+    "33"
+   ],
+   [
+    "33",
+    "7@East Ext"
+   ],
+   [
+    "7@East Ext",
+    "5"
+   ],
+   [
+    "5",
+    "1"
+   ],
+   [
+    "1",
+    "23@Main West"
+   ],
+   [
+    "23@Main West",
     "35@West Ext"
    ],
    [
@@ -158,256 +162,189 @@
   ]
  },
  "main_upper": {
-  "control_points": {
-   "CP 107": {
-    "switches": [
-     "107",
-     "109",
-     "111",
-     "117",
-     "119A",
-     "119B"
-    ]
-   },
-   "CP 123": {
-    "switches": [
-     "123",
-     "125A",
-     "125B"
-    ]
-   },
-   "CP 127": {
-    "switches": [
-     "127A",
-     "131A"
-    ]
-   },
-   "CP 201": {
-    "switches": [
-     "201",
-     "203",
-     "219",
-     "221A",
-     "221B"
-    ]
-   },
-   "CP 211": {
-    "switches": [
-     "211A",
-     "211B"
-    ]
-   },
-   "CP 217": {
-    "switches": [
-     "217A",
-     "217B"
-    ]
-   },
-   "CP 223": {
-    "switches": [
-     "223"
-    ]
-   },
-   "CP 225": {
-    "switches": [
-     "225",
-     "227",
-     "229"
-    ]
-   }
-  },
-  "stations": {
-   "CP 107": {
-    "switches": [
-     "107",
-     "109",
-     "111",
-     "117",
-     "119A",
-     "119B"
-    ],
-    "tracks": []
-   },
-   "CP 123": {
-    "switches": [
-     "123",
-     "125A",
-     "125B"
-    ],
-    "tracks": []
-   },
-   "CP 127": {
-    "switches": [
-     "127A",
-     "131A"
-    ],
-    "tracks": []
-   },
-   "CP 201": {
-    "switches": [
-     "201",
-     "203",
-     "219",
-     "221A",
-     "221B"
-    ],
-    "tracks": []
-   },
-   "CP 211": {
-    "switches": [
-     "211A",
-     "211B"
-    ],
-    "tracks": []
-   },
-   "CP 217": {
-    "switches": [
-     "217A",
-     "217B"
-    ],
-    "tracks": []
-   },
-   "CP 223": {
-    "switches": [
-     "223"
-    ],
-    "tracks": []
-   },
-   "CP 225": {
-    "switches": [
-     "225",
-     "227",
-     "229"
-    ],
-    "tracks": []
-   }
-  },
-  "_control_points": "Placeholder control points 'CP <lowest switch>', written by jmri/build/schematic/build_device_map.py from interlockings.csv; edit that file, not this key.",
   "main_route": [
    [
     "Helix Outer",
-    "131A",
+    "101",
     "direct"
    ],
    [
-    "131A",
-    "127A",
+    "101",
+    "105",
     "direct"
    ],
    [
-    "127A",
-    "125A",
+    "105",
+    "107",
     "direct"
    ],
    [
-    "125A",
-    "123",
-    "direct"
-   ],
-   [
-    "123",
-    "119A",
-    "direct"
-   ],
-   [
-    "119A",
-    "117",
-    "direct"
-   ],
-   [
-    "117",
-    "111",
-    "direct"
-   ],
-   [
-    "111",
+    "107",
     "109",
     "direct"
    ],
    [
     "109",
-    "107",
+    "115",
     "direct"
    ],
    [
-    "107",
-    "107",
+    "115",
+    "121",
     "direct"
    ],
    [
+    "121",
+    "123",
+    "direct"
+   ],
+   [
+    "123",
+    "125",
+    "direct"
+   ],
+   [
+    "125",
     "Helix Inner",
-    "131B",
     "direct"
+   ]
+  ],
+  "stations": {
+   "Kosmos Cement": [
+    "101",
+    "103",
+    "105"
+   ],
+   "Calgon Carbon": [
+    "107"
+   ],
+   "Aristech Chemical": [
+    "113",
+    "115",
+    "117",
+    "119",
+    "121"
+   ],
+   "A. Stucki Co. + Ferrell Gas": [
+    "123",
+    "125",
+    "127"
+   ],
+   "Shenango Coke Works": [
+    "129",
+    "131",
+    "133",
+    "139",
+    "141",
+    "145"
+   ],
+   "North Yard": [
+    "135",
+    "137",
+    "143"
+   ],
+   "McKees Rocks": [
+    "109",
+    "111"
+   ]
+  },
+  "control_points": {
+   "Kosmos Cement": {
+    "switches": [
+     "101",
+     "103",
+     "105"
+    ],
+    "code": "KC"
+   },
+   "Calgon Carbon": {
+    "switches": [
+     "107"
+    ],
+    "code": "CC"
+   },
+   "Aristech Chemical": {
+    "switches": [
+     "113",
+     "115",
+     "117",
+     "119",
+     "121"
+    ],
+    "code": "AC"
+   },
+   "A. Stucki Co. + Ferrell Gas": {
+    "switches": [
+     "123",
+     "125",
+     "127"
+    ],
+    "code": "SF"
+   },
+   "Shenango Coke Works": {
+    "switches": [
+     "129",
+     "131",
+     "133",
+     "139",
+     "141",
+     "145"
+    ],
+    "code": "CW"
+   },
+   "North Yard": {
+    "switches": [
+     "135",
+     "137",
+     "143"
+    ],
+    "code": "NY"
+   },
+   "McKees Rocks": {
+    "switches": [
+     "109",
+     "111"
+    ],
+    "code": "MR"
+   }
+  },
+  "station_tracks": {
+   "Calgon Carbon": [],
+   "McKees Rocks": []
+  },
+  "_control_points": "Written by jmri/build/schematic/build_staging_sets.py from stations.csv (stations, station_tracks, and control_points: the desk areas, by desk_code); edit that file, not these keys.",
+  "milepost_route": [
+   [
+    "Helix Outer",
+    "101"
    ],
    [
-    "131B",
-    "127B",
-    "direct"
+    "101",
+    "105"
    ],
    [
-    "127B",
-    "221B",
-    "direct"
+    "105",
+    "107"
    ],
    [
-    "221B",
-    "217A",
-    "direct"
+    "109",
+    "115"
    ],
    [
-    "217A",
-    "211B",
-    "direct"
+    "115",
+    "121"
    ],
    [
-    "211B",
-    "203",
-    "direct"
+    "121",
+    "123"
    ],
    [
-    "203",
-    "201",
-    "direct"
+    "123",
+    "125"
    ],
    [
-    "201",
-    "219",
-    "direct"
-   ],
-   [
-    "219",
-    "221A",
-    "direct"
-   ],
-   [
-    "221A",
-    "223",
-    "direct"
-   ],
-   [
-    "223",
-    "225",
-    "direct"
-   ],
-   [
-    "225",
-    "229",
-    "direct"
-   ],
-   [
-    "229",
-    "241",
-    "direct"
-   ],
-   [
-    "241",
-    "227",
-    "direct"
-   ],
-   [
-    "227",
-    "225",
-    "direct"
+    "125",
+    "Helix Inner"
    ]
   ]
  }

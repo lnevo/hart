@@ -42,10 +42,10 @@ class PlacesTest(unittest.TestCase):
 
     def test_names(self):
         self.assertEqual(places.names("st:barn;st:engine-house"), "Barn;Engine House")
-        self.assertEqual(places.names("st:princess;cp:127"), "Princess;CP 127")
+        self.assertEqual(places.names("st:princess;cp:123"), "Princess;CP 123")
         self.assertEqual(places.names(""), "")
         self.assertEqual(places.ids("Brick;West Yard"), "st:brick;st:west-yard")
-        self.assertEqual(places.ids("CP 225"), "cp:225")
+        self.assertEqual(places.ids("CP 115"), "cp:115")
 
     def test_a_staging_interlocking_keeps_its_id_and_name(self):
         t = places.table()
@@ -235,8 +235,7 @@ BEFORE = {
         "st:east-end": "23 25 27 29 31 33",
         "st:princess": "35 37 39",
     },
-    "2": {"cp:107": "107 109 111 117 119", "cp:123": "123 125", "cp:127": "127 131"},
-    "3": {"cp:201": "201 203 219 221", "cp:211": "211", "cp:217": "217", "cp:223": "223", "cp:225": "225 227 229"},
+    "2": {"cp:101": "101 105", "cp:107": "107 109", "cp:115": "115 121", "cp:123": "123 125"},
 }
 
 
@@ -260,7 +259,7 @@ class SwitchPlaceTest(unittest.TestCase):
         self.assertEqual(places.switch_place(1, 3), "st:brick")  # also in West Yard, of the Brick area
         self.assertEqual(places.switch_place("1", "9"), "st:engine-house")
         self.assertEqual(places.switch_place("1", "5"), "st:plane")
-        self.assertEqual(places.switch_place("2", "101"), "")  # a local switch
+        self.assertEqual(places.switch_place("2", "103"), "")  # a local switch
 
     def test_a_copy_of_the_lists_names_its_own_turnouts(self):
         """A device master read from a copy takes the copy's switch lists (places.lists_beside), not the repo's."""
@@ -270,17 +269,19 @@ class SwitchPlaceTest(unittest.TestCase):
             for f in (places.STATIONS, places.INTERLOCKINGS):
                 (data / "schematic" / f.name).write_bytes(f.read_bytes())
             text = (data / "schematic" / places.INTERLOCKINGS.name).read_text(encoding="utf-8")
-            row = next(line for line in text.splitlines() if line.startswith("cp:217,"))
-            self.assertIn(",CP 217,217,", row)
-            moved = text.replace(row, row.replace(",CP 217,217,", ',CP 217,"217,219",'))  # 219 is CP 201's too
+            row = next(line for line in text.splitlines() if line.startswith("cp:107,"))
+            self.assertIn(',CP 107,"107,109",', row)
+            moved = text.replace(
+                row, row.replace(',CP 107,"107,109",', ',CP 107,"107,109,115",')
+            )  # 115 is CP 115's too
             (data / "schematic" / places.INTERLOCKINGS.name).write_text(moved, encoding="utf-8")
             folder = places.lists_beside(data)
             self.assertEqual(folder, data / "schematic")
             self.assertEqual(places.lists_beside(None), None)
-            with self.assertRaisesRegex(FactsError, "switch 219 .*is in"):  # the copy's lists are read
+            with self.assertRaisesRegex(FactsError, "switch 115 .*is in"):  # the copy's lists are read
                 places.switch_places(folder)
             (data / "schematic" / places.INTERLOCKINGS.name).write_text(text, encoding="utf-8")
-            self.assertEqual(places.switch_place(3, 217, folder), "cp:217")
+            self.assertEqual(places.switch_place(2, 107, folder), "cp:107")
 
     def test_a_switch_in_no_list_place_and_a_bad_name_stop_cleanly(self):
         self.assertEqual(places.of({"layer": "turnout", "id": "switch:999", "level": "2", "cp": ""}), "")

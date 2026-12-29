@@ -28,10 +28,11 @@ class Committed(unittest.TestCase):
         self.assertEqual(staging.id("OS 35 A-39A"), "os:35:A-39A")
         self.assertEqual(staging.id("Track 35A-39A 1/2"), "os:35:A-39A")  # an OS block holds a track piece
         self.assertEqual(staging.keys("block:1A-23A#1+1A-23A#2"), {"Track 1A-23A #1", "Track 1A-23A #2"})
-        self.assertEqual(main_upper.id("Switch 101A"), main_upper.id("Switch 101B"))  # one crossover turnout
-        self.assertEqual(main_upper.name("Track 107B-107C #1"), "Track 107 Loop 1")  # a loop half
-        self.assertEqual(main_upper.row("Track 101AB-103AA")["role"], "part")
-        self.assertIn("Track 101-103", main_upper.parts())
+        self.assertEqual(main_upper.id("Switch 101"), "switch:101")
+        self.assertEqual(staging.id("Switch 7A"), staging.id("Switch 7B"))  # one crossover turnout
+        self.assertEqual(main_upper.name("Track 107B-109A"), "Track 107-109")
+        self.assertEqual(main_upper.row("Track 103A-105C")["role"], "part")
+        self.assertIn("Track 103-105", main_upper.parts())
         self.assertFalse(any(r["role"] == "lcc_alias" for r in main_upper.rows.values()))
         # every turnout and block row of the master is read, by its id
         want = {
@@ -44,7 +45,7 @@ class Committed(unittest.TestCase):
 
     def test_of_selects_by_layer_role_and_part(self) -> None:
         k = drawing_keys.read(("2", "3"))
-        self.assertEqual(k.of("turnout")["Switch 101A"], "Switch 101")
+        self.assertEqual(k.of("turnout")["Switch 101"], "Switch 101")
         self.assertTrue(all(n.startswith("OS Switch") for n in k.of("block", role="os").values()))
         self.assertEqual(set(k.of("block", parts=True).values()), set(k.parts()))
         self.assertFalse(set(k.of("block", parts=False).values()) & set(k.parts()))
@@ -62,14 +63,14 @@ class Renamed(unittest.TestCase):
             field = devices.field_path(data)
             rows = list(csv.DictReader(io.StringIO(field.read_text(encoding="utf-8"))))
             row = dict.fromkeys(rows[0], "")
-            row.update(level="2", layer="block", id="block:103BB-end", user_name="Track Coal Spur")
-            at = next(i for i, r in enumerate(rows) if r["level"] == "2")
+            row.update(level="2", layer="block", id="block:103B-end", user_name="Track Coal Spur")
+            at = next((i for i, r in enumerate(rows) if r["level"] == "2"), len(rows))
             field.write_text(devices.master_text([*rows[:at], row, *rows[at:]]), encoding="utf-8")
             files = devices.Files.under(data)
             before, after = drawing_keys.read(("2", "3")), drawing_keys.read(("2", "3"), files)
         self.assertEqual(dict(before.ids), dict(after.ids))
-        self.assertEqual(after.name("Track 103BB-end"), "Track Coal Spur")
-        self.assertEqual(before.name("Track 103BB-end"), "Track 103 Spur")
+        self.assertEqual(after.name("Track 103B-end"), "Track Coal Spur")
+        self.assertEqual(before.name("Track 103B-end"), "Track 103 Spur")
 
 
 class Stops(unittest.TestCase):

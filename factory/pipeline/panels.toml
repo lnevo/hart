@@ -97,7 +97,6 @@ inputs = [
   "jmri/layouts/hart/data/schematic/block_numbering.csv",
   "jmri/layouts/hart/data/schematic/plan_overrides.json",
   "jmri/layouts/hart/data/schematic/inputs/main.json",
-  "jmri/layouts/hart/data/schematic/inputs/main_parts.json",
   "jmri/layouts/hart/data/schematic/inputs/parts.json",
   "jmri/layouts/hart/data/schematic/inputs/staging.json",
   "jmri/layouts/hart/data/schematic/interlockings.csv",
@@ -134,7 +133,6 @@ check_args = []
 inputs = [
   "jmri/layouts/hart/data/schematic/block_overrides.csv",
   "jmri/layouts/hart/data/schematic/inputs/main.json",
-  "jmri/layouts/hart/data/schematic/inputs/main_parts.json",
   "jmri/layouts/hart/data/schematic/inputs/parts.json",
   "jmri/layouts/hart/data/schematic/inputs/staging.json",
   { path = "jmri/layouts/hart/data/devices_generated.csv", written_later = ["panel-items"] },

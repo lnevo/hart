@@ -75,7 +75,7 @@ LEGS = {"A": "normal", "B": "diverging"}
 # level's builder names its heads by head_name
 HEAD_PREFIXES = {1: "IH:HART:C1:", 2: HEAD_PREFIX, 3: HEAD_PREFIX}
 # a mast's user name on any level: a home signal's (Mast 2L), a staging intermediate's by milepost
-# (Mast 67), a main or upper one's with its line code (Mast A83), or a hidden bumper mast's by the track it ends
+# (Mast 82), a main or upper one's with its line code (Mast A83), or a hidden bumper mast's by the track it ends
 # (Bumper W-1, level_devices.BUMPER_USER); a head's is its mast's key (group 1; a bumper mast has no heads)
 MAST_USER = re.compile(r"Mast (\d+[LR]?[A-Z]?|[AB]\d+)|" + BUMPER_PREFIX + BUMPER_TRACK)
 HEAD_USER = re.compile(r"Head (\d+[LR]?[A-Z]?|[AB]\d+)(?: (Top|Bottom))?")
@@ -345,7 +345,7 @@ def visible_names(path: Path = PATH, *, levels: tuple[int, ...] | None = None) -
 # - switch: a mast at Switch s is on lever s + 1 (the switch column, or the leading number of a mast:block: ID);
 # - direction: L faces west, R faces east;
 # - route letter: a lever that lists one mast has no letter; a lever with two or more letters them A, B, ... in turn.
-# An intermediate mast is outside the lever plan and is named by milepost (`Mast 67`, `Mast A83`, ADR-024).
+# An intermediate mast is outside the lever plan and is named by milepost (`Mast 82`, `Mast A83`, ADR-024).
 # A hidden mast (a virtual bumper mast) is outside the lever plan and is named Bumper and the track it faces, less
 # "Track " (`Bumper W-1`, owner ruling 47, ADR-024).
 # A retired mast (retired_virtual_masts.csv) has no direction, switch or lever siblings left, so only the name shape

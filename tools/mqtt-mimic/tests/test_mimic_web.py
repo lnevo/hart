@@ -123,7 +123,7 @@ class Levels(unittest.TestCase):
 
     def test_every_level_has_turnouts_blocks_and_heads(self):
         for kind in ("turnouts", "blocks", "heads"):
-            self.assertEqual({it["level"] for it in self.layout[kind]}, {"staging", "main", "upper"}, kind)
+            self.assertEqual({it["level"] for it in self.layout[kind]}, {"staging", "main"}, kind)
 
     def test_only_main_and_upper_are_virtual(self):
         for kind, prefix in (("turnouts", level_devices.TURNOUT_PREFIX), ("blocks", level_devices.SENSOR_PREFIX)):

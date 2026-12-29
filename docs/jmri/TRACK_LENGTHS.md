@@ -44,8 +44,8 @@ Speed matching and the Dispatcher take it.
 | Track EH-1 | Block 13-7 | 51.3 |  | plan | 1303.0 |  |
 | Track EH-2 | Block 13-6 | 30.3 |  | plan | 769.6 |  |
 | Track EH-3 | Block 13-5 | 30.1 |  | plan | 764.5 |  |
-| Track Helix Outer | BS Helix Outer | 947.2 |  | plan | 24058.9 | AnyRail 5.3c: the whole helix run, Switch 39 to Switch 131A; its detector covers all of it (owner, 2026-11-20). The schematic draws staging's share, 689.0 in up to the -5 cm cut; one block, detector Block 41-2 |
-| Track Helix Inner | BS Helix Inner | 916.5 |  | plan | 23279.1 | AnyRail 5.3c: the whole helix run, Switch 37 to Switch 131B; its detector covers all of it (owner, 2026-11-20). The schematic draws staging's share, 644.6 in up to the -5 cm cut; one block, detector Block 41-1 |
+| Track Helix Outer | BS Helix Outer | 956.7 |  | plan | 24300.2 | AnyRail 5.6I: the whole helix run, Switch 39 to Switch 101; its detector covers all of it (owner, 2026-11-20). The schematic draws staging's share, 689.0 in up to the -5 cm cut; one block, detector Block 41-2 |
+| Track Helix Inner | BS Helix Inner | 972.9 |  | plan | 24711.7 | AnyRail 5.6I: the whole helix run, Switch 37 to Switch 125; its detector covers all of it (owner, 2026-11-20). The schematic draws staging's share, 644.6 in up to the -5 cm cut; one block, detector Block 41-1 |
 | Track 1-3 at 1 | Block 4-2 | 5 |  | plan | 127.0 | staging, the plan's length; a part of OS Switch 1, on its detector |
 | Track 1-3 at 3 | Block 4-1 | 5 |  | plan | 127.0 | staging, the plan's length; a part of OS Switch 3, on its detector |
 | Track 9-11 | Block 13-8 | 10.3 |  | plan | 261.6 | staging, the plan's length; a part of OS Switch 9, on its detector |
@@ -60,84 +60,48 @@ Speed matching and the Dispatcher take it.
 | Track 29-31 | Block 12-5 | 5.8 |  | plan | 147.3 | staging, the plan's length; a part of OS Switch 29, on its detector |
 | Track 31-33 | Block 12-7 | 5.2 |  | plan | 132.1 | staging, the plan's length; a part of OS Switch 31, on its detector |
 | Track 35-37 | Block 1-6 | 7.5 |  | plan | 190.5 | staging, the plan's length; a part of OS Switch 35a, on its detector |
-| Track 101 Spur 1 | BS 101 Spur 1 | 23.5 |  | plan | 596.9 | main level, the plan's length |
-| Track 101 Spur 2 | BS 101 Spur 2 | 36.7 |  | plan | 932.2 | main level, the plan's length |
-| Track 101-103 | BS Switch 101 | 0 |  | plan | 0.0 | main level, the plan's length |
-| Track 101-111 | BS 101-111 | 152.3 |  | plan | 3868.4 | main level, the plan's length |
-| Track 103 Spur | BS 103 Spur | 41.4 |  | plan | 1051.6 | main level, the plan's length |
-| Track 103-105 1 | BS 103-105 1 | 134.8 |  | plan | 3423.9 | main level, the plan's length |
-| Track 103-105 2 | BS 103-105 2 | 121 |  | plan | 3073.4 | main level, the plan's length |
-| Track 105-109 | BS Switch 105 | 4.3 |  | plan | 109.2 | main level, the plan's length |
-| Track 107 Loop 1 | BS 107 Loop 1 | 154.5 |  | plan | 3924.3 | main level, the plan's length |
-| Track 107 Loop 2 | BS 107 Loop 2 | 154.5 |  | plan | 3924.3 | main level, the plan's length |
-| Track 107-109 | BS 107-109 | 35 |  | plan | 889.0 | main level, the plan's length |
-| Track 109-111 | BS Switch 109 | 5.4 |  | plan | 137.2 | main level, the plan's length |
-| Track 111-117 | BS Switch 111 | 0 |  | plan | 0.0 | main level, the plan's length |
-| Track 113 Spur 1 | BS 113 Spur 1 | 19.6 |  | plan | 497.8 | main level, the plan's length |
-| Track 113 Spur 2 | BS 113 Spur 2 | 40.4 |  | plan | 1026.2 | main level, the plan's length |
-| Track 113-115 | BS Switch 113 | 13.2 |  | plan | 335.3 | main level, the plan's length |
-| Track 115 Spur | BS 115 Spur | 28.1 |  | plan | 713.7 | main level, the plan's length |
-| Track 115-117 | BS Switch 115 | 5.1 |  | plan | 129.5 | main level, the plan's length |
-| Track 117-119 | BS Switch 117 | 0 |  | plan | 0.0 | main level, the plan's length |
-| Track 119 Spur | BS 119 Spur | 33 |  | plan | 838.2 | main level, the plan's length |
-| Track 119-121 | BS 119-121 | 62.3 |  | plan | 1582.4 | main level, the plan's length |
-| Track 119-123 | BS 119-123 | 90.9 |  | plan | 2308.9 | main level, the plan's length |
-| Track 121 Spur | BS 121 Spur | 49.8 |  | plan | 1264.9 | main level, the plan's length |
-| Track 121-123 | BS Switch 121 | 5.7 |  | plan | 144.8 | main level, the plan's length |
-| Track 121-125 | BS 121-125 | 30.3 |  | plan | 769.6 | main level, the plan's length |
-| Track 123-125 | BS Switch 123 | 0 |  | plan | 0.0 | main level, the plan's length |
-| Track 125-127 | BS 125-127 | 29.8 |  | plan | 756.9 | main level, the plan's length |
-| Track 125-129 | BS Switch 129 | 0 |  | plan | 0.0 | main level, the plan's length |
-| Track 127-131 1 | BS 127-131 1 | 24.4 |  | plan | 619.8 | main level, the plan's length |
-| Track 127-131 2 | BS Switch 127 | 0 |  | plan | 0.0 | main level, the plan's length |
-| Track 129 Spur 1 | BS 129 Spur 1 | 25.2 |  | plan | 640.1 | main level, the plan's length |
-| Track 129 Spur 2 | BS 129 Spur 2 | 25.6 |  | plan | 650.2 | main level, the plan's length |
-| Track 127-221 | BS 127-221 | 205.4 |  | plan | 5217.2 | upper level, the plan's length |
-| Track 201-203 | BS Switch 201 | 0 |  | plan | 0.0 | upper level, the plan's length |
-| Track 201-205 | BS Switch 205 | 4.5 |  | plan | 114.3 | upper level, the plan's length |
-| Track 201-219 | BS Switch 201 | 4.5 |  | plan | 114.3 | upper level, the plan's length |
-| Track 203-207 | BS 203-207 | 53 |  | plan | 1346.2 | upper level, the plan's length |
-| Track 203-211 | BS 203-211 | 108.1 |  | plan | 2745.7 | upper level, the plan's length |
-| Track 205 Spur | BS 205 Spur | 32.9 |  | plan | 835.7 | upper level, the plan's length |
-| Track 205-209 | BS Switch 205 | 0 |  | plan | 0.0 | upper level, the plan's length |
-| Track 207-211 | BS 207-211 | 29.9 |  | plan | 759.5 | upper level, the plan's length |
-| Track 207-213 | BS 207-213 | 24.3 |  | plan | 617.2 | upper level, the plan's length |
-| Track 209 Spur 1 | BS 209 Spur 1 | 69.1 |  | plan | 1755.1 | upper level, the plan's length |
-| Track 209 Spur 2 | BS 209 Spur 2 | 65.6 |  | plan | 1666.2 | upper level, the plan's length |
-| Track 211-217 1 | BS 211-217 1 | 113.9 |  | plan | 2893.1 | upper level, the plan's length |
-| Track 211-217 2 | BS 211-217 2 | 97.4 |  | plan | 2474.0 | upper level, the plan's length |
-| Track 213 Spur | BS 213 Spur | 52 |  | plan | 1320.8 | upper level, the plan's length |
-| Track 213-215 | BS Switch 213 | 0 |  | plan | 0.0 | upper level, the plan's length |
-| Track 215 Spur 1 | BS 215 Spur 1 | 33.2 |  | plan | 843.3 | upper level, the plan's length |
-| Track 215 Spur 2 | BS 215 Spur 2 | 35.8 |  | plan | 909.3 | upper level, the plan's length |
-| Track 217-219 | BS 217-219 | 59.9 |  | plan | 1521.5 | upper level, the plan's length |
-| Track 217-221 | BS 217-221 | 89.1 |  | plan | 2263.1 | upper level, the plan's length |
-| Track 219-221 | BS Switch 219 | 0 |  | plan | 0.0 | upper level, the plan's length |
-| Track 221-223 | BS 221-223 | 252 |  | plan | 6400.8 | upper level, the plan's length |
-| Track 223-225 1 | BS 223-225 1 | 121 |  | plan | 3073.4 | upper level, the plan's length |
-| Track 223-225 2 | BS 223-225 2 | 112 |  | plan | 2844.8 | upper level, the plan's length |
-| Track 225-227 | BS Switch 225c | 0 |  | plan | 0.0 | upper level, the plan's length |
-| Track 225-229 | BS Switch 225b | 0 |  | plan | 0.0 | upper level, the plan's length |
-| Track 227-231 | BS Switch 231 | 3.7 |  | plan | 94.0 | upper level, the plan's length |
-| Track 227-241 1 | BS 227-241 1 | 105.4 |  | plan | 2677.2 | upper level, the plan's length |
-| Track 227-241 2 | BS 227-241 2 | 105.4 |  | plan | 2677.2 | upper level, the plan's length |
-| Track 229-233 | BS Switch 233 | 14.6 |  | plan | 370.8 | upper level, the plan's length |
-| Track 229-241 | BS 229-241 | 25.9 |  | plan | 657.9 | upper level, the plan's length |
-| Track 231 Spur | BS 231 Spur | 59.8 |  | plan | 1518.9 | upper level, the plan's length |
-| Track 231-237 | BS Switch 231 | 11.4 |  | plan | 289.6 | upper level, the plan's length |
-| Track 233-235 | BS 233-235 | 25.7 |  | plan | 652.8 | upper level, the plan's length |
-| Track 233-243 | BS 233-243 | 42.2 |  | plan | 1071.9 | upper level, the plan's length |
-| Track 235 Spur | BS 235 Spur | 32.5 |  | plan | 825.5 | upper level, the plan's length |
-| Track 235-243 | BS Switch 235 | 0 |  | plan | 0.0 | upper level, the plan's length |
-| Track 237-239 | BS Switch 237 | 1.8 |  | plan | 45.7 | upper level, the plan's length |
-| Track 237-245 | BS 237-245 | 32 |  | plan | 812.8 | upper level, the plan's length |
-| Track 239 Spur | BS 239 Spur | 41.8 |  | plan | 1061.7 | upper level, the plan's length |
-| Track 239-245 | BS Switch 239 | 13.9 |  | plan | 353.1 | upper level, the plan's length |
-| Track 241 Spur | BS 241 Spur | 35.9 |  | plan | 911.9 | upper level, the plan's length |
-| Track 243 Spur 1 | BS 243 Spur 1 | 20.1 |  | plan | 510.5 | upper level, the plan's length |
-| Track 243 Spur 2 | BS 243 Spur 2 | 11.9 |  | plan | 302.3 | upper level, the plan's length |
-| Track 245 Spur 1 | BS 245 Spur 1 | 19.3 |  | plan | 490.2 | upper level, the plan's length |
-| Track 245 Spur 2 | BS 245 Spur 2 | 11 |  | plan | 279.4 | upper level, the plan's length |
+| Track 101-103 | BS 101-103 | 72.8 |  | plan | 1849.1 | main level, the plan's length |
+| Track 101-105 | BS 101-105 | 90.9 |  | plan | 2308.9 | main level, the plan's length |
+| Track 103 Spur | BS 103 Spur | 60 |  | plan | 1524.0 | main level, the plan's length |
+| Track 103-105 | BS Switch 103 | 9.5 |  | plan | 241.3 | main level, the plan's length |
+| Track 105-107 | BS 105-107 | 61 |  | plan | 1549.4 | main level, the plan's length |
+| Track 107 Spur | BS 107 Spur | 51.5 |  | plan | 1308.1 | main level, the plan's length |
+| Track 107-109 | BS 107-109 | 30.6 |  | plan | 777.2 | main level, the plan's length |
+| Track 109-111 | BS 109-111 | 163.7 |  | plan | 4158.0 | main level, the plan's length |
+| Track 109-115 | BS 109-115 | 197 |  | plan | 5003.8 | main level, the plan's length |
+| Track 111 Spur 1 | BS 111 Spur 1 | 176.9 |  | plan | 4493.3 | main level, the plan's length |
+| Track 111 Spur 2 | BS 111 Spur 2 | 173.1 |  | plan | 4396.7 | main level, the plan's length |
+| Track 113 Spur 1 | BS 113 Spur 1 | 24.8 |  | plan | 629.9 | main level, the plan's length |
+| Track 113 Spur 2 | BS 113 Spur 2 | 25.4 |  | plan | 645.2 | main level, the plan's length |
+| Track 113-117 | BS Switch 113 | 0 |  | plan | 0.0 | main level, the plan's length |
+| Track 115-119 | BS Switch 119 | 12.6 |  | plan | 320.0 | main level, the plan's length |
+| Track 115-121 | BS 115-121 | 94.6 |  | plan | 2402.8 | main level, the plan's length |
+| Track 117 Spur | BS 117 Spur | 29.2 |  | plan | 741.7 | main level, the plan's length |
+| Track 117-119 | BS Switch 117 | 3.3 |  | plan | 83.8 | main level, the plan's length |
+| Track 119-121 | BS 119-121 | 68.5 |  | plan | 1739.9 | main level, the plan's length |
+| Track 121-123 | BS 121-123 | 197 |  | plan | 5003.8 | main level, the plan's length |
+| Track 123 Spur | BS 123 Spur | 45.4 |  | plan | 1153.2 | main level, the plan's length |
+| Track 123-125 | BS 123-125 | 16.6 |  | plan | 421.6 | main level, the plan's length |
+| Track 125-127 | BS 125-127 | 22.6 |  | plan | 574.0 | main level, the plan's length |
+| Track 127 Spur | BS 127 Spur | 47.9 |  | plan | 1216.7 | main level, the plan's length |
+| Track 127-129 | BS 127-129 | 38.3 |  | plan | 972.8 | main level, the plan's length |
+| Track 129-131 1 | BS 129-131 1 | 109.3 |  | plan | 2776.2 | main level, the plan's length |
+| Track 129-131 2 | BS 129-131 2 | 101.3 |  | plan | 2573.0 | main level, the plan's length |
+| Track 131-133 | BS 131-133 | 23 |  | plan | 584.2 | main level, the plan's length |
+| Track 133-135 | BS Switch 133 | 2.4 |  | plan | 61.0 | main level, the plan's length |
+| Track 133-141 | BS Switch 133 | 8.6 |  | plan | 218.4 | main level, the plan's length |
+| Track 135-137 | BS Switch 135 | 0 |  | plan | 0.0 | main level, the plan's length |
+| Track 135-143 | BS Switch 135 | 2 |  | plan | 50.8 | main level, the plan's length |
+| Track 137 Spur 1 | BS 137 Spur 1 | 71.4 |  | plan | 1813.6 | main level, the plan's length |
+| Track 137 Spur 2 | BS 137 Spur 2 | 73.1 |  | plan | 1856.7 | main level, the plan's length |
+| Track 139 Spur 1 | BS 139 Spur 1 | 51.3 |  | plan | 1303.0 | main level, the plan's length |
+| Track 139 Spur 2 | BS 139 Spur 2 | 77.8 |  | plan | 1976.1 | main level, the plan's length |
+| Track 139-141 | BS Switch 139 | 8.6 |  | plan | 218.4 | main level, the plan's length |
+| Track 141-145 | BS Switch 141 | 5.7 |  | plan | 144.8 | main level, the plan's length |
+| Track 143 Spur 1 | BS 143 Spur 1 | 53.2 |  | plan | 1351.3 | main level, the plan's length |
+| Track 143 Spur 2 | BS 143 Spur 2 | 56.4 |  | plan | 1432.6 | main level, the plan's length |
+| Track 145 Spur 1 | BS 145 Spur 1 | 59.9 |  | plan | 1521.5 | main level, the plan's length |
+| Track 145 Spur 2 | BS 145 Spur 2 | 60.3 |  | plan | 1531.6 | main level, the plan's length |
 
 ## Switch (OS) blocks
 
@@ -166,51 +130,26 @@ Speed matching and the Dispatcher take it.
 | OS Switch 7b | Block 13-4 | 9.2 | 9.2 | timed | 233.7 | timed share of the AnyRail 5.3b loop, pinned to the plan turnouts either side; +-0.5 in over 33 laps |
 | OS Switch 11 | Block 13-2 | 11.1 |  | plan | 281.9 |  |
 | OS Switch 9 | Block 13-8 | 9.2 |  | plan | 233.7 |  |
-| OS Switch 101 | BS Switch 101 | 16 |  | plan | 406.4 | main level, the plan's length |
-| OS Switch 103 | BS Switch 103 | 16 |  | plan | 406.4 | main level, the plan's length |
-| OS Switch 105 | BS Switch 105 | 8.3 |  | plan | 210.8 | main level, the plan's length |
-| OS Switch 107 | BS Switch 107 | 9.2 |  | plan | 233.7 | main level, the plan's length |
-| OS Switch 109 | BS Switch 109 | 8.3 |  | plan | 210.8 | main level, the plan's length |
-| OS Switch 111 | BS Switch 111 | 8.3 |  | plan | 210.8 | main level, the plan's length |
-| OS Switch 113 | BS Switch 113 | 8.3 |  | plan | 210.8 | main level, the plan's length |
-| OS Switch 115 | BS Switch 115 | 8.3 |  | plan | 210.8 | main level, the plan's length |
-| OS Switch 117 | BS Switch 117 | 9.2 |  | plan | 233.7 | main level, the plan's length |
-| OS Switch 119a | BS Switch 119a | 8.3 |  | plan | 210.8 | main level, the plan's length |
-| OS Switch 119b | BS Switch 119b | 8.3 |  | plan | 210.8 | main level, the plan's length |
-| OS Switch 121 | BS Switch 121 | 16.6 |  | plan | 421.6 | main level, the plan's length |
-| OS Switch 123 | BS Switch 123 | 8.3 |  | plan | 210.8 | main level, the plan's length |
-| OS Switch 125 | BS Switch 125 | 16.6 |  | plan | 421.6 | main level, the plan's length |
-| OS Switch 127 | BS Switch 127 | 18.4 |  | plan | 467.4 | main level, the plan's length |
-| OS Switch 129 | BS Switch 129 | 8.3 |  | plan | 210.8 | main level, the plan's length |
-| OS Switch 131 | BS Switch 131 | 18.4 |  | plan | 467.4 | main level, the plan's length |
-| OS Switch 201 | BS Switch 201 | 9.2 |  | plan | 233.7 | upper level, the plan's length |
-| OS Switch 203 | BS Switch 203 | 9.2 |  | plan | 233.7 | upper level, the plan's length |
-| OS Switch 205 | BS Switch 205 | 8.3 |  | plan | 210.8 | upper level, the plan's length |
-| OS Switch 207 | BS Switch 207 | 9.2 |  | plan | 233.7 | upper level, the plan's length |
-| OS Switch 209 | BS Switch 209 | 8.3 |  | plan | 210.8 | upper level, the plan's length |
-| OS Switch 211a | BS Switch 211a | 9.2 |  | plan | 233.7 | upper level, the plan's length |
-| OS Switch 211b | BS Switch 211b | 9.2 |  | plan | 233.7 | upper level, the plan's length |
-| OS Switch 213 | BS Switch 213 | 11.1 |  | plan | 281.9 | upper level, the plan's length |
-| OS Switch 215 | BS Switch 215 | 11.1 |  | plan | 281.9 | upper level, the plan's length |
-| OS Switch 217a | BS Switch 217a | 9.2 |  | plan | 233.7 | upper level, the plan's length |
-| OS Switch 217b | BS Switch 217b | 9.2 |  | plan | 233.7 | upper level, the plan's length |
-| OS Switch 219 | BS Switch 219 | 9.2 |  | plan | 233.7 | upper level, the plan's length |
-| OS Switch 221a | BS Switch 221a | 9.2 |  | plan | 233.7 | upper level, the plan's length |
-| OS Switch 221b | BS Switch 221b | 9.2 |  | plan | 233.7 | upper level, the plan's length |
-| OS Switch 223 | BS Switch 223 | 9.2 |  | plan | 233.7 | upper level, the plan's length |
-| OS Switch 225a | BS Switch 225a | 4.7 |  | plan | 119.4 | upper level, the plan's length |
-| OS Switch 225b | BS Switch 225b | 4.7 |  | plan | 119.4 | upper level, the plan's length |
-| OS Switch 225c | BS Switch 225c | 4.7 |  | plan | 119.4 | upper level, the plan's length |
-| OS Switch 225d | BS Switch 225d | 4.7 |  | plan | 119.4 | upper level, the plan's length |
-| OS Switch 227 | BS Switch 227 | 9.2 |  | plan | 233.7 | upper level, the plan's length |
-| OS Switch 229 | BS Switch 229 | 9.2 |  | plan | 233.7 | upper level, the plan's length |
-| OS Switch 231 | BS Switch 231 | 8.3 |  | plan | 210.8 | upper level, the plan's length |
-| OS Switch 233 | BS Switch 233 | 8.3 |  | plan | 210.8 | upper level, the plan's length |
-| OS Switch 235 | BS Switch 235 | 8.3 |  | plan | 210.8 | upper level, the plan's length |
-| OS Switch 237 | BS Switch 237 | 8.3 |  | plan | 210.8 | upper level, the plan's length |
-| OS Switch 239 | BS Switch 239 | 8.3 |  | plan | 210.8 | upper level, the plan's length |
-| OS Switch 241 | BS Switch 241 | 9.2 |  | plan | 233.7 | upper level, the plan's length |
-| OS Switch 243a | BS Switch 243a | 8.3 |  | plan | 210.8 | upper level, the plan's length |
-| OS Switch 243b | BS Switch 243b | 8.3 |  | plan | 210.8 | upper level, the plan's length |
-| OS Switch 245a | BS Switch 245a | 8.3 |  | plan | 210.8 | upper level, the plan's length |
-| OS Switch 245b | BS Switch 245b | 8.3 |  | plan | 210.8 | upper level, the plan's length |
+| OS Switch 101 | BS Switch 101 | 9.2 |  | plan | 233.7 | main level, the plan's length |
+| OS Switch 103 | BS Switch 103 | 9.2 |  | plan | 233.7 | main level, the plan's length |
+| OS Switch 105 | BS Switch 105 | 9.2 |  | plan | 233.7 | main level, the plan's length |
+| OS Switch 107 | BS Switch 107 | 8.3 |  | plan | 210.8 | main level, the plan's length |
+| OS Switch 109 | BS Switch 109 | 9.2 |  | plan | 233.7 | main level, the plan's length |
+| OS Switch 111 | BS Switch 111 | 9.2 |  | plan | 233.7 | main level, the plan's length |
+| OS Switch 113 | BS Switch 113 | 11.1 |  | plan | 281.9 | main level, the plan's length |
+| OS Switch 115 | BS Switch 115 | 9.2 |  | plan | 233.7 | main level, the plan's length |
+| OS Switch 117 | BS Switch 117 | 11.1 |  | plan | 281.9 | main level, the plan's length |
+| OS Switch 119 | BS Switch 119 | 9.2 |  | plan | 233.7 | main level, the plan's length |
+| OS Switch 121 | BS Switch 121 | 9.2 |  | plan | 233.7 | main level, the plan's length |
+| OS Switch 123 | BS Switch 123 | 9.2 |  | plan | 233.7 | main level, the plan's length |
+| OS Switch 125 | BS Switch 125 | 9.2 |  | plan | 233.7 | main level, the plan's length |
+| OS Switch 127 | BS Switch 127 | 9.2 |  | plan | 233.7 | main level, the plan's length |
+| OS Switch 129 | BS Switch 129 | 9.2 |  | plan | 233.7 | main level, the plan's length |
+| OS Switch 131 | BS Switch 131 | 11.1 |  | plan | 281.9 | main level, the plan's length |
+| OS Switch 133 | BS Switch 133 | 8.3 |  | plan | 210.8 | main level, the plan's length |
+| OS Switch 135 | BS Switch 135 | 6.8 |  | plan | 172.7 | main level, the plan's length |
+| OS Switch 137 | BS Switch 137 | 6.8 |  | plan | 172.7 | main level, the plan's length |
+| OS Switch 139 | BS Switch 139 | 8.3 |  | plan | 210.8 | main level, the plan's length |
+| OS Switch 141 | BS Switch 141 | 8.3 |  | plan | 210.8 | main level, the plan's length |
+| OS Switch 143 | BS Switch 143 | 11.1 |  | plan | 281.9 | main level, the plan's length |
+| OS Switch 145 | BS Switch 145 | 8.3 |  | plan | 210.8 | main level, the plan's length |

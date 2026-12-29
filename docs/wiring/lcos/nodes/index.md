@@ -4,7 +4,7 @@ One page per LCOS node that drives a signal head, each head with its ports, alig
 
 | Node | Heads | Wired | Masts |
 |---|---|---|---|
-| [C1](node_C1.md) | 8 | 0 | 36RA, 36RB, 38LA, 38LB, 67, 68 |
+| [C1](node_C1.md) | 8 | 0 | 36RA, 36RB, 38LA, 38LB, 81, 82 |
 | [C2](node_C2.md) | 4 | 0 | 24L, 24RA, 24RB |
 | [C4](node_C4.md) | 9 | 1 | 2L, 2R, 4LA, 4LB, 6LA, 6LB, 6R |
 | [C11](node_C11.md) | 4 | 0 | 40LA, 40LB |

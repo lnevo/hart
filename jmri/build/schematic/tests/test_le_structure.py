@@ -168,10 +168,10 @@ class LivePanelTest(unittest.TestCase):
         slots = le_common.slots_module()
         live = S.read_panel(paths.REPO_TABLES_XML)
         other = copy.deepcopy(live)
-        t = next(t for t in other.findall("layoutturnout") if t.get("turnoutname") == "Switch 109")
-        t.set("blockname", "OS Switch 111")
+        t = next(t for t in other.findall("layoutturnout") if t.get("turnoutname") == "Switch 107")
+        t.set("blockname", "OS Switch 109")
         diff = S.differences(S.structure(live, slots), S.structure(other, slots))
-        self.assertIn("turnouts: - Switch 109 LH_TURNOUT", "\n".join(diff))
+        self.assertIn("turnouts: - Switch 107 LH_TURNOUT", "\n".join(diff))
 
 
 if __name__ == "__main__":

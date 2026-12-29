@@ -305,17 +305,16 @@ class MainAndUpper(unittest.TestCase):
         dm = B.load_device_map()
         occ = dm.occupancy
         self.assertEqual(set(occ), set(dm.blocks))  # one per block
-        self.assertEqual(
-            len(occ), 103
-        )  # Track 227-241 two blocks (APB B92/B93); six crossover halves b; the 25 links are parts
+        self.assertEqual(len(occ), 57)  # the links are parts, not blocks
         self.assertTrue(all(occ[b].user_name == B.bdm.occupancy_user(b) for b in dm.blocks))
         self.assertTrue(all(occ[b].jmri_name == B.bdm.block_sensor(b) for b in dm.blocks))
         planned = {r.user_name: r.system_name for r in occ.values() if r.system_name}
-        self.assertEqual(len(planned), 50)  # 227-241 2 on Block 41-4; 14 planned for LCOS slots
+        self.assertEqual(len(planned), 17)
         self.assertTrue(all(v.startswith("M2S") for v in planned.values()))
-        # Loop 2 and 225's corners b to d are planned detectors (lcos-standard-build)
-        self.assertLessEqual({"BS 107 Loop 2", "BS Switch 225b", "BS Switch 225c", "BS Switch 225d"}, set(planned))
-        self.assertEqual(dm.blocks["Track 107-109"].trial, {"Track 107A-109B"})
+        # the helix tracks keep their detectors; a block with no detector planned (127's OS) has none
+        self.assertLessEqual({"BS Helix Outer", "BS Helix Inner", "BS 107-109"}, set(planned))
+        self.assertNotIn("BS Switch 127", planned)
+        self.assertEqual(dm.blocks["Track 107-109"].trial, {"Track 107B-109A"})
 
     def test_a_block_missing_from_the_desk_is_checked_on_the_drawing(self):
         class FakeP:
@@ -359,37 +358,6 @@ class MainAndUpper(unittest.TestCase):
         with self.assertRaisesRegex(B.CatsPanelError, "would both be Track West"):
             B.check_apart({"West": {"name": "Track West"}}, {"1-2": {"name": "Track West"}})
 
-    def test_the_loop_halves_and_225s_corners_on_the_desk(self):
-        """The committed bindings: the 107 Loop is two dark desk blocks, each on a planned detector; double crossover
-        225 is a desk block per corner on its corner's detector, as in the Layout Editor, and the
-        middle of its X, OS Switch 225, has no detector."""
-        got = json.loads(B.BINDINGS.read_text(encoding="utf-8"))
-        loop = {e["name"]: e for e in got["blocks"].values() if "107 Loop" in e.get("name", "")}
-        self.assertEqual(
-            {
-                k: (
-                    v["occupied"]["JMRIPREFIX"] + v["occupied"]["DECADDR"],
-                    v["occupied"]["USER_NAME"],
-                    v.get("_planned_occupied", {}).get("JMRIPREFIX"),
-                )
-                for k, v in loop.items()
-            },
-            {
-                "Track 107 Loop 1": ("IS:HART:C3:B:107_Loop_1", "BS 107 Loop 1", "M2S"),
-                "Track 107 Loop 2": ("IS:HART:C3:B:107_Loop_2", "BS 107 Loop 2", "M2S"),
-            },
-        )
-        x225 = {e.get("name", k): e for k, e in got["blocks"].items() if e.get("name", k).startswith("OS Switch 225")}
-        self.assertEqual(
-            {k: e.get("occupied", {}).get("USER_NAME") for k, e in x225.items()},
-            {"OS Switch 225": None, **{f"OS Switch 225{c}": f"BS Switch 225{c}" for c in "abcd"}},
-        )
-        self.assertEqual(
-            {k: "_planned_occupied" in e for k, e in x225.items()},
-            {"OS Switch 225": False, **{f"OS Switch 225{c}": True for c in "abcd"}},
-        )
-        self.assertFalse([k for k in got["_main_upper_not_on_desk"] if k.startswith("OS Switch 225")])
-
     def test_main_and_upper_are_ctc(self):
         # CTC: CATS holds their signals and releases them
         self.assertEqual(B.MAIN_UPPER_DISCIPLINE, "CTC")
@@ -420,22 +388,15 @@ class MainAndUpper(unittest.TestCase):
         self.assertEqual((s.opts["cats_window"], s.opts["le_window"]), ([1920, 1032], [1920, 1032]))
 
     def test_every_main_and_upper_desk_block_reports_its_virtual_sensor(self):
-        """Every desk block of main and upper is bound to its block's virtual sensor, which tables.xml holds under
-        that name; only the middle of 225's X, a desk-only block, stays dark."""
+        """Every desk block of the main level is bound to its block's virtual sensor, which tables.xml holds under
+        that name."""
         got = json.loads(B.BINDINGS.read_text(encoding="utf-8"))
         dm = B.load_device_map()
         sensors = B.railroad.read_tables(B.paths.TABLES_XML).sensors
-        level = {
-            e.get("name", k): e
-            for k, e in got["blocks"].items()
-            if e.get("name", k) in dm.blocks or e.get("name", k) == "OS Switch 225"
-        }
-        self.assertGreater(len(level), 90)  # the links are parts since step 5 part 2: not device map blocks
+        level = {e.get("name", k): e for k, e in got["blocks"].items() if e.get("name", k) in dm.blocks}
+        self.assertGreater(len(level), 50)  # the links are parts since step 5 part 2: not device map blocks
         for name, e in sorted(level.items()):
             with self.subTest(block=name):
-                if name == "OS Switch 225":
-                    self.assertNotIn("occupied", e)
-                    continue
                 occ = e["occupied"]
                 self.assertEqual(occ["JMRIPREFIX"] + occ["DECADDR"], B.bdm.block_sensor(name))
                 self.assertEqual(sensors.get(occ["USER_NAME"]), B.bdm.block_sensor(name))

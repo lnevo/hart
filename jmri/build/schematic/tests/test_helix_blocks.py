@@ -75,8 +75,8 @@ class HelixTracks(unittest.TestCase):
             {k: v["block"] for k, v in got.items()},
             {"Helix Outer": "Track Helix Outer", "Helix Inner": "Track Helix Inner"},
         )
-        self.assertEqual((got["Helix Outer"]["staging_switch"], got["Helix Outer"]["level_switch"]), ("39", "131A"))
-        self.assertEqual((got["Helix Inner"]["staging_switch"], got["Helix Inner"]["level_switch"]), ("37", "131B"))
+        self.assertEqual((got["Helix Outer"]["staging_switch"], got["Helix Outer"]["level_switch"]), ("39", "101"))
+        self.assertEqual((got["Helix Inner"]["staging_switch"], got["Helix Inner"]["level_switch"]), ("37", "125"))
         self.assertEqual(
             {k: v["shown"] for k, v in got.items()}, {"Helix Outer": "Helix Outer", "Helix Inner": "Helix Inner"}
         )
@@ -88,12 +88,12 @@ class HelixTracks(unittest.TestCase):
     def test_bad_plans_stop(self):
         for edit, msg in (
             (
-                [('"131B": "block:37B-helix"', '"131B": "block:3B-end"', "plan_overrides.json")],
+                [('"125": "block:37B-helix"', '"125": "block:3B-end"', "plan_overrides.json")],
                 "each helix track is one track with one name on both",
             ),
             (
-                [('"131B": "block:37B-helix"', '"131B": "block:39B-helix"', "plan_overrides.json")],
-                "helix entry 131B is named 'Helix Outer'",
+                [('"125": "block:37B-helix"', '"125": "block:39B-helix"', "plan_overrides.json")],
+                "helix entry 125 is named 'Helix Outer'",
             ),
             ([("block:39B-helix", "", FIELD)], "the helix at Switch 39 leg B has no named block row block:39B-helix"),
             ([labelled('"block:39B-helix": ""')], "track_labels"),
@@ -158,7 +158,7 @@ class HelixTracks(unittest.TestCase):
         self.assertEqual(staging[0]["name"], "Track 37-H")
 
 
-def track(name, a, b=None, row=0, trial=None, loop=False, helix=False, level=3):
+def track(name, a, b=None, row=0, trial=None, loop=False, helix=False, level=2):
     """An in-memory track entry, as plan_tracks.tracks gives them: ends by switch, a bumper (b None) or the helix."""
     far = ("helix", "H1") if helix else ("sw", b) if b else ("bumper", None)
     return dict(
@@ -171,12 +171,12 @@ class Pins(unittest.TestCase):
     # a helix block's detector by its id (det:<block id>; the name store names it), a track by its switches
     PINS = (
         HEAD
-        + "3,detector,det:block:131BB-helix,,,,,,node:helix-upper-b,1,,,planned,\n3,detector,det:track:227-241#2,,227,241,,2,node:helix-upper-b,4,,,planned,\n"
+        + "2,detector,det:block:125B-helix,,,,,,node:helix-upper-b,1,,,planned,\n2,detector,det:track:227-241#2,,227,241,,2,node:helix-upper-b,4,,,planned,\n"
     )
     FOUND = [
         track("Track 227-241", "241", "227"),
-        track("Track Helix Inner", "131", helix=True),
-        track("Track Helix Outer", "131", helix=True, row=1, level=2),
+        track("Track Helix Inner", "125", helix=True),
+        track("Track Helix Outer", "101", helix=True, row=1),
         track("Track 241 Spur", "241"),
     ]
     SPLIT = {"Track 227-241"}
@@ -198,14 +198,14 @@ class Pins(unittest.TestCase):
         renamed is found under its new name before the device master is written again (naming-layers step 5)."""
         found = [
             track("Track 227-241", "241", "227"),
-            track("Track Helix Big", "131", helix=True),
-            track("Track Helix Outer", "131", helix=True, row=1, level=2),
+            track("Track Helix Big", "125", helix=True),
+            track("Track Helix Outer", "101", helix=True, row=1),
         ]
-        got = bdm.read_pins(write(self.PINS), found, self.SPLIT, ids={"block:131BB-helix": "Track Helix Big"})
+        got = bdm.read_pins(write(self.PINS), found, self.SPLIT, ids={"block:125B-helix": "Track Helix Big"})
         self.assertEqual(got, {"Track Helix Big": (31, 0), "Track 227-241 2": (31, 3)})
 
     def test_bad_pins_stop(self):
-        outer = "det:block:131AA-helix"  # Track Helix Outer, the main level's helix track
+        outer = "det:block:101A-helix"  # Track Helix Outer, the main level's helix track
         for text, msg in (
             (
                 self.PINS + f"2,detector,{outer},,,,,,node:helix-upper-b,1,,,planned,\n",
@@ -219,9 +219,9 @@ class Pins(unittest.TestCase):
                 self.PINS + f"2,detector,{outer},,,,,,node:helix-upper-b,9,,,planned,\n",
                 "a detector's index is 1 to 8, not 9",
             ),
-            (self.PINS + "3,detector,det:block:227B-231A,,,,,,node:helix-upper-b,2,,,planned,\n", "is no helix block"),
+            (self.PINS + "2,detector,det:block:121A-123B,,,,,,node:helix-upper-b,2,,,planned,\n", "is no helix block"),
             (
-                self.PINS + "3,detector,det:block:131BB-helix,,37,39,,,node:helix-upper-b,2,,,planned,\n",
+                self.PINS + "2,detector,det:block:125B-helix,,37,39,,,node:helix-upper-b,2,,,planned,\n",
                 "by its switches, not both",
             ),
             (
@@ -230,32 +230,32 @@ class Pins(unittest.TestCase):
             ),
             (self.PINS + f"2,detector,{outer},,,,,,node:helix-upper-b,two,,,planned,\n", "index and ports are numbers"),
             (
-                self.PINS + "3,detector,det:track:227-241,,227,241,,,node:helix-upper-b,2,,,planned,\n",
+                self.PINS + "2,detector,det:track:227-241,,227,241,,,node:helix-upper-b,2,,,planned,\n",
                 "in two halves",
             ),  # half missing
             (
-                self.PINS + "3,detector,det:track:241-#1,,241,,,1,node:helix-upper-b,2,,,planned,\n",
+                self.PINS + "2,detector,det:track:241-#1,,241,,,1,node:helix-upper-b,2,,,planned,\n",
                 "one block: no half",
             ),  # half on a plain track
-            (self.PINS + "3,detector,det:track:241-227#1,,241,227,,1,node:helix-upper-b,2,,,planned,\n", "lower first"),
+            (self.PINS + "2,detector,det:track:241-227#1,,241,227,,1,node:helix-upper-b,2,,,planned,\n", "lower first"),
             (
-                self.PINS + "3,detector,det:track:9-10,,9,10,,,node:helix-upper-b,2,,,planned,\n",
+                self.PINS + "2,detector,det:track:9-10,,9,10,,,node:helix-upper-b,2,,,planned,\n",
                 "no track runs Switch 9 to Switch 10",
             ),
             # the level: a track is looked for on its row's level only, a helix block is on one (its
             # id is the device master's on that level alone)
             (
-                self.PINS + "2,detector,det:track:241-,,241,,,,node:helix-upper-b,2,,,planned,\n",
+                self.PINS + "3,detector,det:track:241-,,241,,,,node:helix-upper-b,2,,,planned,\n",
                 "no track runs Switch 241 spur",
             ),
             (
                 self.PINS + f"3,detector,{outer},,,,,,node:helix-upper-b,2,,,planned,\n",
-                "block:131AA-helix is no level 3 device of the device master",
+                "block:101A-helix is no level 3 device of the device master",
             ),
             (self.PINS + f",detector,{outer},,,,,,31,2,,,planned,\n", "level is 1, 2 or 3, not ''"),
             # a device by name is refused: its id names it
             (
-                self.PINS + "2,detector,det:block:131AA-helix,Track Helix Outer,,,,,node:helix-upper-b,2,,,planned,\n",
+                self.PINS + "2,detector,det:block:101A-helix,Track Helix Outer,,,,,node:helix-upper-b,2,,,planned,\n",
                 "named by its id, not device",
             ),
             ("switch_a,switch_b,parallel,half,block,node,block_input,notes\n,,,,Track Helix Inner,31,1,\n", "columns"),
@@ -264,8 +264,8 @@ class Pins(unittest.TestCase):
                 self.read(text)
 
     def test_a_helix_block_on_two_levels_stops(self):
-        found = self.FOUND + [track("Track Helix Inner", "131", helix=True, row=2, level=2)]
-        with self.assertRaisesRegex(bdm.MapError, "Track Helix Inner is found on levels 3 and 2"):
+        found = self.FOUND + [track("Track Helix Inner", "125", helix=True, row=2, level=3)]
+        with self.assertRaisesRegex(bdm.MapError, "Track Helix Inner is found on levels 2 and 3"):
             bdm.read_pins(write(self.PINS), found, self.SPLIT)
 
     def test_the_rule_never_hands_out_a_pinned_input(self):
@@ -296,8 +296,6 @@ class Pins(unittest.TestCase):
         for user, packed in (
             ("BS Helix Inner", "M2S3100"),
             ("BS Helix Outer", "M2S3101"),
-            ("BS 227-241 1", "M2S3102"),
-            ("BS 227-241 2", "M2S3103"),
         ):
             with self.subTest(user=user):
                 self.assertEqual(occ[user]["system_name"], packed)

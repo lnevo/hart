@@ -221,7 +221,7 @@ class TheWriters(unittest.TestCase):
         staging = D.device_map_rows([r.cells() for r in D.load(self.files)], ("1",))
         both = D.device_map_rows([r.cells() for r in D.load(self.files)], ("2", "3"))
         self.assertEqual({r["level"] for r in staging}, {"1"})
-        self.assertEqual({r["level"] for r in both}, {"2", "3"})
+        self.assertEqual({r["level"] for r in both}, {"2"})
         names = {r["user_name"] for r in staging}
         self.assertFalse(names & {"unused Block 2-2", "SML Mode", "Turnout FB status"})
 
@@ -292,8 +292,7 @@ class TheWriters(unittest.TestCase):
     def test_the_guarded_rows_are_the_field_files(self):
         """The rows a writer may not drop are the ones devices_field.csv names: staging's field devices (less its
         spares, which wiring.csv makes), the wired mast and head, and the masts whose names the owner keeps (staging's
-        6L and 8R pairs, whose letters the plan's order would swap: naming-layers step 12; the intermediates A83 and
-        B92, whose mileposts moved), which hold a name only."""
+        6L and 8R pairs, whose letters the plan's order would swap: naming-layers step 12), which hold a name only."""
         keys = D.field_index()
         self.assertTrue(keys)
         rows = {D.key_of(r): r for r in D.load()}
@@ -304,9 +303,7 @@ class TheWriters(unittest.TestCase):
         }
         self.assertEqual({rows[k].assignment for k in set(keys) - named}, {"field"})
         self.assertEqual({k[0] for k in set(keys) - named}, {"1"})
-        self.assertEqual(
-            sorted(rows[k].user_name for k in named), ["Mast 6LA", "Mast 8RA", "Mast 8RB", "Mast A83", "Mast B92"]
-        )
+        self.assertEqual(sorted(rows[k].user_name for k in named), ["Mast 6LA", "Mast 8RA", "Mast 8RB"])
 
     def test_a_writer_may_drop_a_main_or_upper_row_without_saying_so(self):
         """A writer may drop a row the field file holds no cells for (here a main level spur): the row is the

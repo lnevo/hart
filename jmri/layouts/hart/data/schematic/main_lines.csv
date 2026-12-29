@@ -1,6 +1,5 @@
 sheet,line,from,via,to,loop,double,count,notes
-staging,Upper level,1,5;7@block:5B-7A;33;35@block:33A-35A;37,block:37B-helix,,,yes,Brick to the East Lead and up the helix by Switch 37; the mileposts run this way from Switch 1 (MP 5.7)
-staging,Main level,35@block:33A-35A,35@block:23B-35B;39,block:39B-helix,,,yes,Through the Switch 35 crossover and up the helix by Switch 39; the mileposts go on this way
-staging,West loop,1,23@block:1A-23A#1+1A-23A#2;35@block:23B-35B;39,block:39B-helix,,,,The west part of the loop: Main West and West Ext carry no mileposts
-main_upper,Main level,block:39B-helix,,107,107,,,from the helix top west to the balloon at 107
-main_upper,Upper level,block:37B-helix,,225,241;227,223-225,,"from the helix up to the peninsula; 225 is the double crossover, its two tracks to 223 are both main, and the peninsula loop runs 241 and 227 and back to 225"
+staging,Main line,block:37B-helix,37;35@block:33A-35A;33;7@block:5B-7A;5;1;23@block:1A-23A#1+1A-23A#2;35@block:23B-35B;39,block:39B-helix,,,yes,"Down Helix Inner to Princess, East Lead, Main East, East Ext and Brick-Plane to Brick, then Main West and West Ext back to Switch 39 and up Helix Outer; the mileposts run this way (owner, 2026-12-28)"
+main_upper,Kosmos main,block:39B-helix,101;block:101B-105B;105,107,,,yes,Helix Outer to Calgon on the low line; the mileposts end their count here
+main_upper,Calgon to the island,107,,109,,,,"The count closes on this track (11.07 at 109, where it began at 5.93), so it carries no mileposts"
+main_upper,Island main,109,115;block:115B-121B;121;123;125,block:37B-helix,,,yes,The island main to the top of Helix Inner on the high line; the mileposts start here

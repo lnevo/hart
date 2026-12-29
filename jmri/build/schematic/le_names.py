@@ -276,7 +276,7 @@ def _switch_names(
 ) -> dict[str, Any]:
     """One band's turnouts, OS blocks and double crossovers' corner blocks, by node; `blocks` left empty. `halves`:
     {switch label: OS block} of the crossover halves with blocks of their own (device_map_schematic.half_blocks:
-    "211A" -> OS Switch 211a)."""
+    "<n>A" -> OS Switch <n>a)."""
     title, key, band = at
     names: dict[str, Any] = dict(turnouts={}, os={}, blocks={}, xover_blocks={})
     for n, d in sorted(band["nodes"].items()):
@@ -447,9 +447,9 @@ def level_names(
 def shared_turnouts(names: Mapping[str, dict[str, Any]], skip: set[str]) -> None:
     """Give each main and upper band's names (every key of `names` but `skip`: the bands of a level the base holds,
     le_common.base_keys) the turnouts it shares with another band (`shared_turnouts`): a
-    crossover whose halves stand on two levels (the helix-top 127 and 131) is one device-map turnout drawn as two
+    crossover whose halves stand on two bands is one device-map turnout drawn as two
     Layout Editor turnouts, which JMRI throws together. A crossover whose halves stand on one level is the plugin's
-    own (schematic.core.crossover_halves pairs halves joined C to C or B to C, 121 and 125 among them)."""
+    own (schematic.core.crossover_halves pairs halves joined C to C or B to C)."""
     bands_of: defaultdict[str, set[str]] = defaultdict(set)
     for key, nm in names.items():
         if key not in skip:

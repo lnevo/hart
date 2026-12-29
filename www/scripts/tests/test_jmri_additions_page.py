@@ -14,6 +14,7 @@ import hartlib.root  # noqa: E402
 SCRIPTS = hartlib.root.REPO_ROOT / "www/scripts"
 hartlib.root.use("www/scripts")
 import jmri_additions_page as ja  # noqa: E402
+from hartlib.layout import bands  # noqa: E402
 
 
 class JmriAdditions(unittest.TestCase):
@@ -26,6 +27,10 @@ class JmriAdditions(unittest.TestCase):
         self.assertEqual(f["planned"], f["planned-mu"] + f["planned-staging"])
         self.assertEqual(f["planned"], f["lit"] + f["hidden"])
         self.assertLessEqual(f["wired"], f["lit"])
+
+    def test_the_band_panels_are_those_the_script_hides(self):
+        # test_hide_band_panels.py holds the script to the same list
+        self.assertIn("band panels (%s)" % ", ".join(bands.panel_names()), self.page)
 
     def test_a_tables_file_that_does_not_parse_is_a_page_error(self):
         with tempfile.TemporaryDirectory() as tmp:

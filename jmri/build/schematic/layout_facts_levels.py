@@ -119,15 +119,20 @@ def check_mast_cells(data: Path, rows: list[dict[str, str]], desks: Sequence[Pat
 def _check_block_levels(
     switches: dict[int, facts.Switch], by_cp: dict[str, str], rows: list[dict[str, str]], t: Tables, r: Report
 ) -> None:
-    """A block's level from its switches (throat blocks through their track) against its control point's."""
+    """A block's level from its switches (throat blocks through their track) against its control point's. A helix
+    track runs between two levels, so only one of its places has to be on its switches' level."""
     by_block = facts.switch_block_levels(switches)
+    helix = {h.block for h in railroad.Railroad().helix_tracks.values()}
     block_cp = {row["user_name"]: row["cp"] for row in rows if row["layer"] == "block"}
     for name, cps in block_cp.items():
         from_switch = by_block.get(t.track_name(name), set())
         if len(from_switch) > 1:
             r.add(f"level:{name}", f"{name}: its switches in switches.csv are on levels {sorted(from_switch)}")
             continue
-        for cp in (p for p in cps.split(";") if p in by_cp):
+        known = [p for p in cps.split(";") if p in by_cp]
+        if name in helix and any(by_cp[p] in from_switch for p in known):
+            continue
+        for cp in known:
             if from_switch and by_cp[cp] not in from_switch:
                 r.add(
                     f"level:{name}",

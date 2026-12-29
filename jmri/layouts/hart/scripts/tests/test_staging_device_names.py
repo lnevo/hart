@@ -192,7 +192,7 @@ class StagingDeviceNamesTest(unittest.TestCase):
     def test_mast_comments_name_the_protected_switch(self) -> None:
         by_name = {row["user_name"]: row for row in self.by_layer["mast"]}
         self.assertEqual(by_name["Mast 2L"]["comment"], "Brick | Switch 1")
-        self.assertEqual(by_name["Mast 67"]["comment"], "Princess")
+        self.assertEqual(by_name["Mast 82"]["comment"], "Princess")
 
 
 if __name__ == "__main__":

@@ -101,16 +101,13 @@ class Levels(unittest.TestCase):
         with self.assertRaisesRegex(B.CatsPanelError, "strand e34y has no trial key"):
             B.placeholder({"edge": "e34y"})
 
-    def test_name_loop_halves_keys_every_main_and_upper_strand(self):
+    def test_name_loop_halves_keys_every_main_level_strand(self):
         import build_layout_le as bl
 
         sheet, _le_mod, _core = bl.plugin()
         bands = B.name_loop_halves(B.pd.solved_sheet(sheet).bands)
         main = next(b for t, b, _o in bands if B.bdm.band_level(t) == 2)
-        self.assertEqual(
-            {s["trial"] for s in main["strands"].values() if s.get("loop_half")},
-            {"Track 107B-107C #1", "Track 107B-107C #2"},
-        )
+        self.assertLessEqual({"Track 107B-109A", "Track 103B-end"}, {s["trial"] for s in main["strands"].values()})
         self.assertFalse(
             [s for t, b, _o in bands if B.bdm.band_level(t) for s in b["strands"].values() if "trial" not in s]
         )
@@ -133,7 +130,7 @@ class Levels(unittest.TestCase):
             B.spec("LS5", "x")
 
     def test_level_bands_skips_the_bound_band(self):
-        bands = [("Staging level", {}, {"a": 1}), ("Main level", {}, {"b": 2}), ("Upper level", {}, {"c": 3})]
+        bands = [("Staging level", {}, {"a": 1}), ("Main level", {}, {"b": 2}), ("Coke Works", {}, {"c": 3})]
         self.assertEqual([bi for bi, _b, _o in B.level_bands(bands, 0)], [1, 2])
 
     def test_virtual_and_planned_sensors(self):

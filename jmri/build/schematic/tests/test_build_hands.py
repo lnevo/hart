@@ -16,13 +16,9 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("jmri/build/schematic")
 import build_hands as BH  # noqa: E402
 
-# Drawn hands on REV 5 (archive/history/wiki/projects/schematic-maps-handoff.md), in the numbers of 2026-11-19 (121 and 125 crossovers)
-DRAWN_R = "101A 101B 105 107 115 119A 119B 121B 125A 129 131A 131B 211A 211B 221A 221B 223 227 233 231 235 241".split()
-DRAWN_L = (
-    "103A 103B 109 111 113 117 121A 123 127A 125B 127B 201 203 205 209 207 213 215 217A 217B 219 229 237 "
-    "243A 243B 239 245A 245B"
-).split()
-FLIPPED = "101A 101B 103A 103B 105 107 109 111".split()
+# The hands of plan 5.6I's main level (inputs/main.json), by switch number
+RIGHT = "105 109 115 123 127 129 135 141".split()
+LEFT = "101 103 107 111 113 117 119 121 125 131 133 137 139 143 145".split()
 
 
 def hands():
@@ -41,19 +37,8 @@ class BuildHands(unittest.TestCase):
             self.assertEqual(BH.main(["--chek"]), 2)
         self.assertIn("build_hands.py [--check]", err.getvalue())
 
-    def test_flipped_are_opposite_drawn_rest_equal(self):
-        h = hands()
-        for s in DRAWN_R + DRAWN_L:
-            drawn = "R" if s in DRAWN_R else "L"
-            opposite = "L" if drawn == "R" else "R"
-            self.assertEqual(h[s], opposite if s in FLIPPED else drawn, s)
-
-    def test_t300_is_223_right(self):
-        self.assertEqual(hands()["223"], "R")
-
-    def test_double_crossover_has_no_hand(self):
-        self.assertNotIn("225", hands())
-        self.assertEqual(len(hands()), len(DRAWN_R) + len(DRAWN_L))
+    def test_the_main_levels_hands_are_the_plans(self):
+        self.assertEqual(hands(), {**dict.fromkeys(RIGHT, "R"), **dict.fromkeys(LEFT, "L")})
 
     def test_the_committed_file_is_current(self):
         self.assertEqual(BH.main(["--check"]), 0)

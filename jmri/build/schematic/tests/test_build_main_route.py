@@ -17,30 +17,18 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("jmri/build/schematic")
 import build_main_route as M  # noqa: E402
 
-# The main route as 21 hops written by hand on plan 5.3c, by switch label, its helix tracks by their plan names.
+# The main route written by hand on plan 5.6I, by switch label, its helix tracks by their plan names.
 # The route derived from main_lines.csv must mark the same track.
 HAND_ROUTE = [
-    ["Helix Inner", "131B"],
-    ["131B", "127B", "direct"],
-    ["127B", "221B", "direct"],
-    ["221B", "217A", "direct"],
-    ["217A", "211B", "direct"],
-    ["211B", "203", "direct"],
-    ["203", "201"],
-    ["201", "219"],
-    ["219", "221A"],
-    ["221A", "223"],
-    ["223", "225", "direct"],
-    ["225", "241"],
-    ["241", "227", "direct"],
-    ["227", "225"],
-    ["Helix Outer", "131A"],
-    ["131A", "127A", "direct"],
-    ["127A", "125A"],
-    ["125A", "123"],
-    ["123", "119A", "direct"],
-    ["119A", "107"],
-    ["107", "107", "direct"],
+    ["Helix Outer", "101"],
+    ["101", "105", "direct"],
+    ["105", "107"],
+    ["107", "109"],
+    ["109", "115"],
+    ["115", "121", "direct"],
+    ["121", "123"],
+    ["123", "125"],
+    ["125", "Helix Inner"],
 ]
 
 
@@ -83,7 +71,7 @@ class RealPlan(unittest.TestCase):
     def test_the_derived_route_marks_what_the_hand_written_one_marked(self):
         hops = M.route(self.plan, M.read_lines("main_upper"))
         want = self.marked(HAND_ROUTE)
-        self.assertEqual(len(want), 26)
+        self.assertEqual(len(want), 9)
         self.assertEqual(self.marked(hops), want)
 
     def test_the_file_holds_the_derived_route_and_names_no_part_number(self):
@@ -98,22 +86,26 @@ class RealPlan(unittest.TestCase):
         }
         self.assertEqual([n for n in names if n.startswith("T") and n[1:].isdigit()], [])
 
+    COKE_WORKS = ["main_upper", "Coke Works", "127", "", "133", ""]  # over the two tracks joining 129 and 131
+
     def test_parallel_tracks_nobody_declared_stop_the_build(self):
         with tempfile.TemporaryDirectory() as tmp:
-            rows = file_rows("main_upper")
-            path = lines_file(tmp, *[[r[c] for c in M.COLUMNS[:6]] + ["", "", r["notes"]] for r in rows])
-            with self.assertRaisesRegex(M.RouteError, "225 are joined by 2 tracks|223 and 225 are joined by 2 tracks"):
+            path = lines_file(tmp, [*self.COKE_WORKS, "", "", ""])
+            with self.assertRaisesRegex(M.RouteError, "2 equally short ways|joined by 2 tracks"):
                 M.route(self.plan, M.read_lines("main_upper", path))
+            path = lines_file(tmp, [*self.COKE_WORKS, "129-131", "", ""])
+            hops = M.route(self.plan, M.read_lines("main_upper", path))
+            self.assertEqual([h[:2] for h in hops].count(["129", "131"]), 1)
 
     def test_a_double_that_is_one_track_or_not_crossed_stops(self):
         with tempfile.TemporaryDirectory() as tmp:
-            rows = [[r[c] for c in M.COLUMNS] for r in file_rows("main_upper")]
-            rows[0][6] = "131A-127A"
-            with self.assertRaisesRegex(M.RouteError, "which has one track"):
-                M.route(self.plan, M.read_lines("main_upper", lines_file(tmp, *rows)))
-            rows[0][6] = "201-203"
-            with self.assertRaisesRegex(M.RouteError, "which the line does not cross"):
-                M.route(self.plan, M.read_lines("main_upper", lines_file(tmp, *rows)))
+            for double, message in (
+                ("129-131;127-129", "which has one track"),
+                ("129-131;101-105", "which the line does not cross"),
+            ):
+                path = lines_file(tmp, [*self.COKE_WORKS, double, "", ""])
+                with self.subTest(double=double), self.assertRaisesRegex(M.RouteError, message):
+                    M.route(self.plan, M.read_lines("main_upper", path))
 
     def test_a_stop_the_plan_does_not_have_names_it(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -125,10 +117,11 @@ class RealPlan(unittest.TestCase):
     def test_a_via_can_force_the_way_and_a_missing_track_is_named(self):
         with tempfile.TemporaryDirectory() as tmp:
             rows = [[r[c] for c in M.COLUMNS] for r in file_rows("main_upper")]
-            rows[0][3] = "119B"  # off the main line: 123 to 119B to 119A, the way round the crossover
+            rows[0][3] = "101;103;105"  # off the main line: round the Kosmos siding, not straight to 105
             hops = M.route(self.plan, M.read_lines("main_upper", lines_file(tmp, *rows)))
-            self.assertIn(["121B", "119B", "direct"], hops)
-            rows[0][5] = "201"  # a loop that does not come back by any one track
+            self.assertIn(["101", "103", "direct"], hops)
+            self.assertNotIn(["101", "105", "direct"], hops)
+            rows[0][5] = "133"  # a loop over the two tracks joining 129 and 131, not declared double
             with self.assertRaises(M.RouteError):
                 M.route(self.plan, M.read_lines("main_upper", lines_file(tmp, *rows)))
 
@@ -166,17 +159,18 @@ class FileShape(unittest.TestCase):
         with self.assertRaisesRegex(M.RouteError, "unknown sheet 'upper'"):
             M.read_lines("upper")
 
-    def test_count_is_read_on_staging_only(self):
+    def test_count_is_read_on_either_sheet(self):
+        """The mileposts run over both levels, so a line of either sheet may be counted."""
         with tempfile.TemporaryDirectory() as tmp:
-            with self.assertRaisesRegex(M.RouteError, "count is only read on the staging sheet"):
-                M.read_lines(
-                    "staging",
-                    lines_file(
-                        tmp,
-                        ["main_upper", "A", "x", "", "y", "", "", "yes", ""],
-                        ["staging", "B", "1", "", "5", "", "", "", ""],
-                    ),
-                )
+            path = lines_file(
+                tmp,
+                ["main_upper", "A", "x", "", "y", "", "", "yes", ""],
+                ["staging", "B", "1", "", "5", "", "", "yes", ""],
+            )
+            for sheet in ("main_upper", "staging"):
+                self.assertEqual([r["count"] for r in M.read_lines(sheet, path)], ["yes"])
+            with self.assertRaisesRegex(M.RouteError, "count"):
+                M.read_lines("staging", lines_file(tmp, ["staging", "B", "1", "", "5", "", "", "maybe", ""]))
 
     def test_loop_and_double_are_read_on_main_upper_only(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -312,14 +306,14 @@ class StagingLines(unittest.TestCase):
 
     def test_the_milepost_route_is_the_counted_lines_stops(self):
         hops = M.staging_keys(self.overrides, self.plan, self.rows)["milepost_route"]
-        self.assertEqual(hops[0], ["1", "5"])
+        self.assertEqual(hops[0], ["Helix Inner", "37"])
         self.assertEqual(hops[-2:], [["35@West Ext", "39"], ["39", "Helix Outer"]])
 
     def test_a_stop_with_no_track_to_the_next_stops_with_the_line(self):
         with tempfile.TemporaryDirectory() as tmp:
             rows = [[r[c] for c in STAGING_COLUMNS] for r in file_rows("staging")]
-            rows[0][2] = "33;37"  # no track from 1 to 33
-            with self.assertRaisesRegex(M.RouteError, "Upper level: no track joins"):
+            rows[0][2] = "33;37"  # no track from Helix Inner to 33
+            with self.assertRaisesRegex(M.RouteError, "Main line: no track joins Helix Inner and 33"):
                 M.staging_keys(self.overrides, self.plan, M.read_lines("staging", staging_file(tmp, *rows)))
 
     def test_an_unknown_switch_names_the_stop(self):
@@ -333,8 +327,10 @@ class StagingLines(unittest.TestCase):
         """naming-layers step 5: a stop gives a track by its block id and read_lines gives it back by the name
         store's name less "Track ", so a rename changes no row; a track by name, or an id the master lacks, stops."""
         raw = file_rows("staging")
-        self.assertEqual((raw[1]["from"], self.rows[1]["from"]), ("35@block:33A-35A", "35@East Lead"))
-        self.assertEqual((raw[1]["to"], self.rows[1]["to"]), ("block:39B-helix", "Helix Outer"))
+        self.assertEqual((raw[0]["from"], self.rows[0]["from"]), ("block:37B-helix", "Helix Inner"))
+        self.assertIn("35@block:33A-35A", raw[0]["via"])
+        self.assertIn("35@East Lead", self.rows[0]["via"])
+        self.assertEqual((raw[0]["to"], self.rows[0]["to"]), ("block:39B-helix", "Helix Outer"))
         with tempfile.TemporaryDirectory() as tmp:
             rows = [[r[c] for c in STAGING_COLUMNS] for r in raw]
             path = staging_file(tmp, *rows)
@@ -347,14 +343,15 @@ class StagingLines(unittest.TestCase):
                 ("1", "block:1A-23A#1+1A-23A#2"): "Track Main West",
             }
             got = M.read_lines("staging", path, names)
-            self.assertEqual((got[1]["from"], got[1]["to"]), ("35@Lead East", "Helix West"))
+            self.assertEqual((got[0]["from"], got[0]["to"]), ("Helix Inner", "Helix West"))
+            self.assertIn("35@Lead East", got[0]["via"])
             for stop, msg in (
                 ("35@East Lead", r"stop '35@East Lead' names a track by its name; give its block id"),
                 ("Helix Outer", r"stop 'Helix Outer' names a track by its name"),
                 ("block:99Z-helix", r"block:99Z-helix is no block of the device master"),
             ):
                 with self.subTest(stop=stop), self.assertRaisesRegex(M.RouteError, msg):
-                    rows[1][1] = stop
+                    rows[0][1] = stop
                     M.read_lines("staging", staging_file(tmp, *rows))
 
     def test_count_is_yes_or_blank(self):
