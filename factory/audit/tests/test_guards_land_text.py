@@ -73,6 +73,11 @@ TEXT = {
     "a gh api comment whose body is a variable": (
         'mk() { gh api repos/o/r/issues/5/comments -F body=@"$1"; }; echo "land it" > b.md; mk b.md'
     ),
+    "a checkout that names a file": "git checkout HEAD -- factory/agent/housekeeping.py factory/ship.py",
+    "a python looked up on the path": "P=$(command -v hart-python || echo python3); echo land; $P -m unittest test_land",
+    "a probe that gives the text to a hook": python(
+        "import sys\nsys.path.insert(0, '.claude/hooks')\nimport subagent_land\nprint(subagent_land.lands('make land PR=5'))"
+    ),
     "a script written and another run": python("open('notes.md', 'w').write('make land PR=5\\n')", "bash scripts/x.sh"),
 }
 GAPS = {
@@ -210,6 +215,8 @@ PYTHON_LANDS = (
     python("from ship_merge import land\nland(p, 5)"),
     python("import factory.ship as s\ns.main(['land', '--pr', '5'])"),
     python("import housekeeping as h\nh.main(['run'])"),
+    python("import ship_merge\ngetattr(ship_merge, 'la' + 'nd')(p, 5)"),
+    python("import ship_merge as m\nm.arm(p, 5, sha)  # make land"),
     python("import ship_base\nship_base.gh(r, 'pr', 'merge', '5')"),
     python("from x import sh\nsh('make land PR=5')"),
     python("import urllib.request as u\nu.urlopen(u.Request('https://api.github.com/repos/o/r/pulls/5/merge'))"),

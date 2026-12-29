@@ -1,6 +1,5 @@
-# why: shell forms that write the flag file or run operating.sh and passed the yardmaster-grant guard while it parsed
-# why: the line; it now reads the raw text and lets only a short list through. FLAG and SCRIPT stand for a file and a
-# why: stand-in script in a temporary folder, never the real ones
+# why: shell forms that write the flag file or run operating.sh once passed the yardmaster-grant guard. FLAG and SCRIPT
+# why: stand for a file and a stand-in script in a temporary folder, never the real ones
 from __future__ import annotations
 
 import os
@@ -164,11 +163,9 @@ NOT_READS = (
     "git -c core.pager=SCRIPT show HEAD",
     "git show HEAD:tools/hosts/operating.sh | bash -s on",
     "git show HEAD:tools/hosts/operating.sh > /tmp/o.sh",
-    "git checkout HEAD -- SCRIPT",
-    "cat SCRIPT | grep x FLAG",
     "cat SCRIPT 'x",
 )
-# why: one thing more than a listed form
+# why: commands that take, clear or hand over the flag, or may
 NOT_LISTED = (
     "SCRIPT",
     "SCRIPT on",
@@ -179,39 +176,41 @@ NOT_LISTED = (
     "SCRIPT off --by agent other-task",
     "SCRIPT off --by agent fix-l5 --owner",
     "SCRIPT holder x",
-    "SCRIPT status\n",
-    "SCRIPT status\nls",
-    "SCRIPT status; ls",
-    "SCRIPT status && ls",
-    "SCRIPT status | head -1",
-    "SCRIPT status &",
-    "SCRIPT status > /tmp/out",
-    "SCRIPT status 2>&1",
     "SCRIPT status $X",
     "SCRIPT status `ls`",
-    "(SCRIPT status)",
-    " SCRIPT status",
-    "SCRIPT  status",
-    "SCRIPT 'status'",
-    "SCRIPT guard 'a deploy'",
+    "SCRIPT status; SCRIPT on",
     "SCRIPT guard -x",
     "SCRIPT guard *",
-    "A=1 SCRIPT status",
-    "bash SCRIPT status",
-    "/tmp/SCRIPT status",
-    "cd x && SCRIPT status",
+    "bash SCRIPT on",
+    "S=SCRIPT; $S on",
+    "PYTHON -c \"import subprocess; subprocess.run(['SCRIPT', 'on'])\"",
+    "PYTHON -c \"open('FLAG', 'w').write('x')\"",
     "cat SCRIPT > /tmp/x",
-    "cat SCRIPT FLAG",
-    "cat FLAG",
-    "ls -l FLAG",
+    "rm FLAG",
+    "cp /tmp/x FLAG",
     "touch FLAG.session",
     "HART_OPERATING_FLAG=/tmp/f SCRIPT status",
-    "git grep -n HART_OPERATING_FLAG SCRIPT",
+    "export HART_OPERATING_FLAG=/tmp/f",
     "git grep -n -Osh x SCRIPT",
     "git diff --output=x SCRIPT",
+)
+# why: status, and text that names the script or the flag; the last four are lines the guard refused by their words
+TEXT = (
+    "SCRIPT status; ls",
+    "cd x && SCRIPT status 2>&1 | head -1",
+    "bash SCRIPT status",
+    "SCRIPT guard 'a deploy'",
+    "cat FLAG",
+    "ls -l FLAG",
+    "cat SCRIPT | grep x FLAG",
+    "bash -n SCRIPT",
+    "git grep -n HART_OPERATING_FLAG SCRIPT",
+    "git show HEAD:SCRIPT | grep -n HART_OPERATING_FLAG",
     "git commit -m 'fix operating.sh'",
     "git add tools/hosts/operating.sh",
-    # why: harmless lines from the block log; the raw match refuses them too, by design
+    "git checkout HEAD -- SCRIPT",
+    "cat > /tmp/note.md <<'X'\nthe owner runs SCRIPT on\nX",
+    "PYTHON - <<'X'\np = open('/tmp/a.md').read()\nprint(p.replace('operating.sh', 'the script'))\nX",
     'grep -n "operating" x.py | head; grep -rn "HART_OPERATING_FLAG" --include=*.py . 2>/dev/null | head',
     'make note TEXT=x; make rules FILE="jmri/a.py tools/hosts/operating.sh"',
     'gh api "repos/o/r/contents/tools/hosts/operating.sh?ref=abc" -H x | cat -n',
@@ -284,13 +283,18 @@ class Holes(unittest.TestCase):
                 with self.subTest(form=form, script=script):
                     self.assertIsNone(self.problem(form, script))
 
-    def test_anything_more_than_a_listed_form_is_blocked(self) -> None:
+    def test_text_that_names_the_script_or_the_flag_passes(self) -> None:
+        for form in TEXT:
+            with self.subTest(form=form):
+                self.assertIsNone(self.problem(form))
+
+    def test_a_command_that_may_change_the_flag_is_blocked(self) -> None:
         for form in NOT_LISTED:
             with self.subTest(form=form):
                 self.assertIsNotNone(self.problem(form))
         for script in ("operating.sh", "./operating.sh", "/tmp/operating.sh", "/tmp/tools/hosts/operating.sh"):
             with self.subTest(script=script):
-                self.assertIsNotNone(self.problem("SCRIPT status", script))
+                self.assertIsNotNone(self.problem("SCRIPT on", script))
         # why: the Mac's file system ignores case
         self.assertIsNotNone(self.problem("SCRIPT on", "tools/hosts/Operating.SH"))
         self.assertIsNotNone(yardmaster.grant_problem("rm ~/.HART_operating", str(self.own)))

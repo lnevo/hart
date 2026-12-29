@@ -25,7 +25,7 @@
     },
     {
       "id": "yardmaster-grant",
-      "decision": "names operating.sh or the Yardmaster flag file in a command line that does more than read the script and is not a listed form (status, guard, an agent's own off)",
+      "decision": "takes, clears or hands over the Yardmaster flag: runs operating.sh with anything but status, guard or an agent's own off, writes the flag file, or sets the variable that names it; reading them, or text that names them, passes; a command that names one and cannot be read is refused",
       "ruling": ["R74"],
       "runs": "hook",
       "programs": ["operating.sh", "cp", "mv", "ln", "install", "rsync", "ditto", "tee", "dd", "scp", "rm", "touch", "truncate", "cat"]
@@ -109,7 +109,7 @@
     },
     {
       "id": "main-checkout",
-      "decision": "commits in this repo's main checkout, or moves it off main (git checkout, git switch or gh pr checkout; restoring files passes); a cloud session's own clone is not one",
+      "decision": "commits in this repo's main checkout, or moves it off main (git checkout, git switch or gh pr checkout; restoring files passes); a cloud session's own clone, a worktree and a repo elsewhere are not one",
       "ruling": ["R6"],
       "runs": "hook",
       "programs": ["git", "gh"]
@@ -137,7 +137,7 @@
     },
     {
       "id": "stage-everything",
-      "decision": "stages everything: git add -A, --all, -u or --update with no path, or a path of . or :/",
+      "decision": "stages everything in this repo or a worktree of it: git add -A, --all, -u or --update with no path, or a path of . or :/; git add -N stages no content and passes",
       "ruling": [],
       "runs": "hook",
       "programs": ["git"]

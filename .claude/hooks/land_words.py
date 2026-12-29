@@ -8,7 +8,7 @@ from collections.abc import Iterable, Iterator, Mapping, Sequence
 from fnmatch import fnmatchcase
 from itertools import islice
 
-from shell_parse import ASSIGNMENT, SETTERS, SimpleCommand, apart
+from shell_parse import ASSIGNMENT, SETTERS, SimpleCommand, apart, base
 
 # why: highball is what a worktree from before the rename still calls make land
 GOALS = ("land", "takeover", "housekeeping", "highball")
@@ -20,6 +20,9 @@ WORD = re.compile(
 # why: "la"+"nd", l""and, l\and and l$@and all run as land
 JOINED = re.compile(r"['\"]\s*\+\s*['\"]|['\"\\]|\$[@*]")
 SIMPLE_ECHO = re.compile(r"(?:\$\(|`)\s*(?:echo|printf)\s+([\w\s./=:'\"-]*?)(?:\\n)?['\"]?\s*(?:\)|`)")
+FINDS = r"(?:command -v|which|echo) [\w./~-]+"
+LOOKUP = re.compile(rf"(?:\$\(|`)\s*((?:command -v|which) [\w./~-]+(?:\s*\|\|\s*{FINDS})*)\s*(?:\)|`)")
+DEFAULT = re.compile(r"\$\{(\w+):-([\w./~@+-]+)\}")
 READERS = {"read", "readarray", "mapfile", "getopts", "unset", "printf"}
 READ_NAME = re.compile(r"(?:-\w*v)?([A-Za-z_]\w*)")
 APPENDED = re.compile(r"([A-Za-z_]\w*)(?:\[.*?\])?\+=")
@@ -58,6 +61,12 @@ def assigned(found: Iterable[SimpleCommand]) -> dict[str, list[str]]:
     return {n: [f"${{{n}}}", *dict.fromkeys(v)] if n in unknown else [*dict.fromkeys(v)] for n, v in out.items()}
 
 
+def looked_up(found: re.Match[str]) -> str:
+    given = [w for w in found[1].split() if w not in ("command", "-v", "which", "echo", "||")]
+    kinds = {re.sub(r"^hart-|[\d.]+$", "", base(w)) for w in given}
+    return given[0] if len(kinds) == 1 else found[0]
+
+
 def readings(word: str, values: Mapping[str, Sequence[str]]) -> list[str]:
     # why: what the word may read as, with the variables the line sets filled in, each once (A=$B; B=$A has no end)
     def expand(text: str, used: frozenset[str]) -> Iterator[str]:
@@ -68,7 +77,10 @@ def readings(word: str, values: Mapping[str, Sequence[str]]) -> list[str]:
                     yield from expand(text[: m.start()] + value + text[m.end() :], used | {name})
                 return
         # why: $(echo test) and `printf land` print the words they show
-        yield SIMPLE_ECHO.sub(lambda m: re.sub(r"['\"]", "", m[1]).strip(), text)
+        text = SIMPLE_ECHO.sub(lambda m: re.sub(r"['\"]", "", m[1]).strip(), text)
+        # why: $(command -v python3 || echo python3) and ${PY:-python3} name the program they give
+        text = DEFAULT.sub(lambda m: m[0] if m[1] in values else m[2], text)
+        yield LOOKUP.sub(looked_up, text)
 
     return list(islice(expand(word, frozenset()), MAX_READINGS))
 

@@ -36,6 +36,7 @@ STARTS = re.compile(
     r"|import|do|load|open|use|shell)\b|%x|\|\s*(?:getline|&|\"|')",
     re.I,
 )
+NODE_STARTS = re.compile(r"child_process|\b(?:exec\w*|spawn\w*|fork|eval|Function|import)\s*\(|process\.binding")
 SAYS = {"echo", "printf", "grep", "rg"}
 TEXT_PROGRAMS = {"awk", "gawk", "mawk", "nawk", "osascript"}
 ASSIGNMENT = re.compile(r"([A-Za-z_]\w*)\s*[:+?!]*=(.*)", re.S)
@@ -255,10 +256,15 @@ def gh_merges(line: Line, ops: list[str]) -> bool:
 def hidden_lands(line: Line, cmd: SimpleCommand) -> bool:
     # why: a program word the text does not show: read it with the values the line sets, else judge the text around it
     rest = shlex.join(cmd.words[1:])
-    return any(
-        line.unread(cmd) if land_words.WILD.search(reading) else line.judge(f"{reading} {rest}")
-        for reading in land_words.readings(cmd.words[0], line.values)
-    )
+    # why: words the line shows say what they land whatever the program is; only a word it hides needs the whole line
+    shown = "$" in cmd.words[0] and "$UNSEEN" not in cmd.words[0]
+    clear = shown and not UNSEEN.search(rest) and not cmd.from_input
+    hidden = named(acts.hidden_text(line.found, cmd, line.around)) if clear else line.unread(cmd)
+    for reading in land_words.readings(cmd.words[0], line.values):
+        head = shell_parse.base(land_words.WILD.sub("$_", (reading.split() or [""])[0]))
+        if hidden if land_words.WILD.search(head) else line.judge(f"{reading} {rest}"):
+            return True
+    return False
 
 
 def program(cmd: SimpleCommand) -> str:
@@ -304,7 +310,7 @@ def written_then_run(line: Line) -> bool:
                 found = code_lands(text, argv, "", line)
             else:
                 other = interprets(head) and head not in shell_parse.SHELLS
-                found = bool(STARTS.search(text)) if other else None
+                found = bool((NODE_STARTS if head == "node" else STARTS).search(text)) if other else None
             if line.judge(text) if found is None else found:
                 return True
     return False
@@ -322,7 +328,7 @@ def contents(cmd: SimpleCommand) -> list[str]:
         import land_python
 
         code = python_code(cmd, shell_parse.operands(list(cmd.words[1:]))[0])[0]
-        return land_python.strings(code)
+        return land_python.written(code)
     return [cmd.stdin, *cmd.words[1:]]
 
 

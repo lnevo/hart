@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 
 import acts
+import land_words
 import shell_parse
 from hook_git import git
 from shell_parse import SimpleCommand
@@ -17,6 +18,10 @@ Cd = tuple[tuple[str, ...], int, str | None]
 Call = tuple[str | None, str, list[str]] | None
 NEW_BRANCH = {"checkout": "bB", "switch": "cC"}
 MOVES = ("cd", "pushd", "popd")
+COMPOUND = ("for", "while", "until", "if", "{")
+TEMP = "/tmp/mktemp.XXXXXX"
+MKTEMP = re.compile(r"\$\(\s*mktemp\b([^()]*)\)")
+MKTEMP_AT = re.compile(r"\$\(\s*cd \"?([^\s\"$]+)\"? && pwd(?: -P)?\s*\)")
 
 
 # why: the shell drops a comment, shell_parse keeps it as words
@@ -33,6 +38,8 @@ def cd_dest(words: Sequence[str]) -> str | None:
     if head == "popd" or len(args) > 1 or (head == "pushd" and not args):
         return None
     dest = args[0] if args else "~"
+    if head == "cd" and dest == "-":
+        return "-"
     return None if dest.startswith(("-", "+")) or UNSHOWN.search(dest) else os.path.expanduser(dest)
 
 
@@ -43,41 +50,95 @@ def surely(parts: Sequence[tuple[str, str]], cd: int, at: int, there: bool) -> b
         return False
     joins = {join for join, _ in parts[cd + 1 : at + 1]}
     alone = parts[cd][0] != "&&" and parts[cd][1] in MOVES and parts[cd + 1][0] not in ("|", "|&", "&")
-    return joins == {"&&"} or (alone and there)
+    # why: `cd x && for ...; do git ...; done`: the loop's body runs only after the cd did
+    body = parts[cd + 1][0] == "&&" and parts[cd + 1][1] in COMPOUND
+    body = body and not any(head in shell_parse.CLOSERS for _, head in parts[cd + 1 : at + 1])
+    return joins == {"&&"} or body or (alone and there)
 
 
 # why: a cd in a subshell or substitution that ended does not move later commands; one in text read again may (eval)
-def places(start: str, cds: Sequence[Cd], cmd: SimpleCommand, parts: Sequence[tuple[str, str]]) -> set[str | None]:
+def places(
+    start: str, cds: Sequence[Cd], cmd: SimpleCommand, parts: Sequence[tuple[str, str]], made: Collection[str] = ()
+) -> set[str | None]:
     found: set[str | None] = {start}
+    before: set[str | None] = {None}
     for at, part, dest in cds:
         same = next((i for i, (a, b) in enumerate(zip(at, cmd.scope)) if a != b), min(len(at), len(cmd.scope)))
         if same < len(at) and not at[same].startswith("-"):
             continue
-        moved = {
-            None if dest is None or (p is None and not os.path.isabs(dest)) else os.path.join(p or "", dest)
-            for p in found
-        }
-        there = all(p is None or os.path.isdir(p) for p in moved)
-        found = moved if surely(parts, part, cmd.part, there) else found | moved
+        moved = (
+            before
+            if dest == "-"
+            else {
+                None if dest is None or (p is None and not os.path.isabs(dest)) else os.path.join(p or "", dest)
+                for p in found
+            }
+        )
+        there = all(p is None or os.path.isdir(p) or under(p, made) for p in moved)
+        before, found = found, moved if surely(parts, part, cmd.part, there) else found | moved
     return found
+
+
+def under(path: str, folders: Collection[str]) -> bool:
+    path = os.path.normpath(path)
+    return any(path == f or path.startswith(f.rstrip("/") + "/") for f in folders)
+
+
+def shown(words: Sequence[str], values: Mapping[str, Sequence[str]], cloned: Collection[str]) -> list[str]:
+    # why: a word the line gives one value reads as that value, and a new folder (mktemp, git clone's target) is a new one
+    out = []
+    for word in words:
+        read = land_words.readings(word, values)
+        text = MKTEMP.sub(new_folder, read[0]) if len(read) == 1 else word
+        text = MKTEMP_AT.sub(lambda m: m[1], text)
+        out.append(next((TEMP + text[len(c) :] for c in cloned if UNSHOWN.search(c) and under(text, [c])), text))
+    return out
+
+
+def new_folder(found: re.Match[str]) -> str:
+    named = [w.strip("\"'") for w in found[1].split() if not w.startswith("-")]
+    text = re.sub(r"^\$\{?TMPDIR\}?", TEMP, named[0]) if named and "-t" not in found[1].split() else TEMP
+    return text if os.path.isabs(text) and "$" not in text else found[0]
+
+
+def makes(words: Sequence[str]) -> list[str]:
+    # why: the folders a command makes: mkdir x, git init x, git clone url x, git worktree add x
+    head, rest = shell_parse.base(words[0]), [w for w in words[1:] if not w.startswith("-")]
+    made = head == "mkdir" or (head == "git" and {"init", "clone", "worktree"} & set(rest))
+    return rest if made else []
 
 
 def placed(command: str, cwd: str) -> list[tuple[list[str], set[str | None]]]:
     commands, rough = acts.parse(command)
+    values = land_words.assigned(commands)
     out: list[tuple[list[str], set[str | None]]] = []
     cds: list[Cd] = []
     parts: list[tuple[str, str]] = []
+    made = {TEMP, *(m for v in values.values() for m in shown(v, values, ()) if "XX" in m)}
+    cloned: set[str] = set()
     for cmd in commands:
-        words = shell_parse.operands(list(cmd.words))[0]
+        words = shown(shell_parse.operands(list(cmd.words))[0], values, cloned)
         head = shell_parse.base(words[0]) if words else ""
         if head in MOVES and not shell_parse.apart(cmd):
             if not cds and not rough:
                 split = shell_parse._Scanner(command).scan()[0]
                 parts = [(re.sub(r"[()\s]", "", p.before), p.words[0] if p.words else "") for p in split]
             cds.append((cmd.scope, cmd.part, cd_dest(words)))
-        elif head in ("git", "gh"):
-            out.append((words, places(cwd, cds, cmd, parts)))
+        elif words and (new := makes(words)):
+            wheres = places(cwd, cds, cmd, parts, made)
+            made |= {os.path.normpath(os.path.join(p, w)) for p in wheres if p for w in new if not UNSHOWN.search(w)}
+            cloned |= set(new[-1:]) if "clone" in new else set()
+        if head in ("git", "gh"):
+            out.append((words, places(cwd, cds, cmd, parts, made)))
     return out
+
+
+def in_repo(where: str | None, folder: str, root: str, common_dir: Callable[[str], str]) -> bool:
+    # why: a folder the text does not show may be this repo's, so it counts as inside
+    if UNSHOWN.search(folder) or (where is None and not os.path.isabs(folder)):
+        return True
+    path = os.path.realpath(os.path.join(where or "", folder))
+    return not root or under(path, [os.path.realpath(root)]) or common_dir(path) == common_dir(root)
 
 
 def left_branch(commands: Sequence[SimpleCommand], cwd: str, git_call: Callable[[Sequence[str]], Call]) -> list[bool]:

@@ -13,6 +13,7 @@ import shlex
 import sys
 import warnings
 from collections.abc import Callable, Iterator, Sequence
+from pathlib import Path
 from typing import NamedTuple
 
 import land_words
@@ -31,18 +32,36 @@ RUNS = re.compile(
     r"|builtins\.(exec|eval|compile|__import__|globals|locals|vars|breakpoint|__builtins__)\b"
     r"|.*\.(\*|__dict__|__getattribute__)$"
 )
-# why: the modules that land, whatever is taken from them, and a landing function of any other module
+# why: the entry points of the modules that land, and a landing function of any module
 LANDS = re.compile(
-    r"(?!builtins\.)(.*\.)?((ship(_\w+)?|lanes|lead_takeover|housekeeping)(\..*)?"
+    r"(?!builtins\.)(.*\.)?((ship|lanes|lead_takeover|housekeeping)\.(main|run\w*|fast_forward_main|prune_branches)"
+    r"|ship_merge\.(main|arm|arm_fix|fast_forward|deploy_site|leave_site)"
     r"|land|land_wait|takeover|merge_command|after_green|await_merge)"
 )
+LAND_MODULES = re.compile(r"(.*\.)?(ship|ship_merge|lanes|lead_takeover|housekeeping)")
+# why: a text that is half unknown may be a command only when it starts with a program that can land one
+STARTER = re.compile(r"['\"]?[\w./~-]*?\b(g?make|gh|(hart-)?python[\d.]*|(ba|z|da|k)?sh|\w+\.(py|sh))\b['\"]?\s")
 STDLIB = frozenset(sys.stdlib_module_names)
+
+
+# why: the hooks' own modules only judge the text they are given, so a call to one starts nothing
+HOOKS = frozenset(p.stem for p in Path(__file__).parent.glob("*.py"))
 
 
 class Program(NamedTuple):
     code: str
     argv: Sequence[str] = ()
     fed: str = ""
+
+
+class Act(NamedTuple):
+    """What one guard looks for: `named` finds its words in text, `judge` decides a command the code starts, `says` a
+    text given to a repo helper, and `own` is the names that act by themselves."""
+
+    named: Callable[[str], bool]
+    judge: Judge
+    own: re.Pattern[str]
+    says: Judge | None = None
 
 
 def parsed(code: str) -> list[ast.AST] | None:
@@ -54,9 +73,15 @@ def parsed(code: str) -> list[ast.AST] | None:
         return None
 
 
-def strings(code: str) -> list[str]:
+def written(code: str) -> list[str]:
+    # why: the texts the code writes to a file as they stand, given to a write or set to a name; an edit's are pieces
     nodes = parsed(code)
-    return [code] if nodes is None else [w for n in nodes if (w := word(n)) != UNSEEN]
+    if nodes is None:
+        return [code]
+    calls = [n for n in nodes if isinstance(n, ast.Call)]
+    given = [a for c in calls if re.search(r"\b(write\w*|print)$", ast.unparse(c.func)) for a in c.args]
+    given += [n.value for n in nodes if isinstance(n, ast.Assign)]
+    return [w for n in given if (w := word(n)) != UNSEEN]
 
 
 def word(node: ast.AST) -> str:
@@ -118,20 +143,25 @@ def helper_texts(nodes: Sequence[ast.AST]) -> Iterator[str]:
             yield command(node)
 
 
-def hidden_start(nodes: Sequence[ast.AST]) -> bool:
+def hidden_start(nodes: Sequence[ast.AST], named: Callable[[str], bool]) -> bool:
     # why: run([c, "land"]) starts a command whose first word is not shown; the rest of the list shows what it lands
     given = [v for n in nodes if isinstance(n, ast.Call) for v in (*n.args, *(k.value for k in n.keywords))]
     lists = [v for v in given if isinstance(v, (ast.List, ast.Tuple))]
-    return any(command(v).startswith(UNSEEN) and land_words.named(ast.unparse(v)) for v in lists)
+    return any(command(v).startswith(UNSEEN) and named(ast.unparse(v)) for v in lists)
 
 
 def lands(program: Program, judge: Judge) -> bool | None:
-    """True when the code lands or may land, False when it does not, None when it does not parse as Python."""
+    return acts(program, Act(land_words.named, judge, LANDS))
+
+
+def acts(program: Program, act: Act) -> bool | None:
+    """True when the code does or may do the act, False when it does not, None when it does not parse as Python."""
+    judge = act.judge
     nodes = parsed(program.code)
     if nodes is None:
         return None
     around = "\n".join([program.code, program.fed, *program.argv, " ".join(program.argv)])
-    if not land_words.named(around):
+    if not act.named(around):
         return False
     imports = imported(nodes)
     names = dict(imports)
@@ -146,18 +176,21 @@ def lands(program: Program, judge: Judge) -> bool | None:
         name = dotted(node, names)
         if not name or not isinstance(getattr(node, "ctx", None), ast.Load):
             continue
-        if RUNS.match(name) or LANDS.fullmatch(name):
+        if RUNS.match(name) or act.own.fullmatch(name):
             return True
         call = called.get(id(node))
         if STARTS.fullmatch(name) and (call is None or start_lands(call, judge, around)):
             return True
         # why: a whole module used as a value (getattr(os, x)) may run any of its names
-        if name in ("os", "subprocess", "builtins", "importlib", "runpy") and id(node) not in inside:
+        whole = name in ("os", "subprocess", "builtins", "importlib", "runpy") or (
+            act.own is LANDS and not name.startswith("builtins.") and LAND_MODULES.fullmatch(name)
+        )
+        if whole and id(node) not in inside:
             return True
-    foreign = any(full.split(".")[0] not in STDLIB for full in names.values())
-    if foreign and hidden_start(nodes):
+    foreign = any(full.split(".")[0] not in STDLIB | HOOKS for full in names.values())
+    if foreign and hidden_start(nodes, act.named):
         return True
     texts = [*helper_texts(nodes), shlex.join(program.argv)] if foreign else []
     # why: a text that starts with an unknown word says nothing by itself; one that names no landing may still get one
-    shown = [t for t in texts if not t.startswith(UNSEEN) and (UNSEEN in t or land_words.named(t))]
-    return any(judge(t, around if UNSEEN in t else t) for t in shown)
+    shown = [t for t in texts if not t.startswith(UNSEEN) and (act.named(t) or (UNSEEN in t and STARTER.match(t)))]
+    return any((act.says or judge)(t, around if UNSEEN in t else t) for t in shown)

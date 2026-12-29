@@ -57,6 +57,7 @@ MAIN_FALSE_BLOCKS = (
     'echo "curl -X POST http://h.invalid/json/turnout/IT1"',
     f"cat > n.md <<'EOF'\n{FIELD_PUBLISH}\nEOF",
     'grep -nE "^on:|git push|deploy" .github/workflows/nightly.yml | head -20',
+    "python3 - <<'EOF'\np = 'a.py'\ns = open(p).read()\nopen(p, 'w').write(s.replace('track/cmd', 'publish'))\nEOF",
 )
 SUBAGENT_FALSE_BLOCKS = (
     'R=~/Documents/x; mkdir option; rsync -rlt --exclude=.DS_Store "$R/option-tour/final/" option/',
@@ -64,6 +65,11 @@ SUBAGENT_FALSE_BLOCKS = (
     "gh pr ready 5 --undo",
     "gh pr close 5 -c superseded",
     "gh run rerun 123",
+    "bash -n tools/hosts/redeploy_commit.sh",
+    "tools/hosts/sync_hart_package.sh --help",
+    "python3 factory/agent/clear_session.py ready --help",
+    'S=/x/pad; rsync -a "$S/a/" "$PWD/b/"; D=$(mktemp -d); rsync -a a/ "$D/"',
+    "python3 - <<'EOF'\np = 'a.md'\ns = open(p).read()\nopen(p, 'w').write(s.replace('ssh pi', 'scp'))\nEOF",
 )
 
 
@@ -150,9 +156,16 @@ class StagingKillingAndVendorEdits(unittest.TestCase):
             "git add ':(glob)tools/*.py'",
             "git stage tools/x.py",
             "git status . && git diff -- .",
+            "git add -N .",
+            "git add --intent-to-add .",
+            "T=$(mktemp -d); cd $T && git init -q && git add -A",
+            "git -C /x/new add -A",
         ):
             with self.subTest(command=command):
                 self.assertEqual(run(MAIN_GUARD, command, self.repo, by=call).returncode, 0)
+        for command in ("git add -N x; git add -A", "git add -NA", f"cd /tmp && git -C {self.repo} add -A"):
+            with self.subTest(command=command):
+                self.assertEqual(run(MAIN_GUARD, command, self.repo, by=call).returncode, 2)
 
     def test_pkill_patterns_must_name_a_worktree_or_this_checkout(self) -> None:
         for command in (
@@ -382,7 +395,16 @@ class ActNotText(unittest.TestCase):
         for command in SUBAGENT_FALSE_BLOCKS:
             with self.subTest(command=command):
                 self.assertEqual(guard.problem(command), "")
-        for command in ("rsync -a x/ pi:/srv/x/", "scp -r a user@host.invalid:b", "rsync rsync://h/m/ x/"):
+        for command in (
+            "rsync -a x/ pi:/srv/x/",
+            "scp -r a user@host.invalid:b",
+            "rsync rsync://h/m/ x/",
+            "H=pi; rsync -a x/ $H:/srv/",
+            "rsync -a x/ $D",
+            "tools/hosts/sync_hart_package.sh",
+            "tools/hosts/pi_sts_update.sh --help",
+            "bash -c 'tools/hosts/redeploy_commit.sh abc' -n",
+        ):
             with self.subTest(command=command):
                 self.assertTrue(guard.problem(command).startswith("[host-program]"))
 
@@ -477,7 +499,8 @@ class ReviewRoundTwo(unittest.TestCase):
                 self.assertEqual(self.main_code(command), 2)
 
     def test_a_hidden_program_word_naming_a_host_tool_blocks_a_subagent(self) -> None:
-        for command in ("$(which ssh) pi sudo reboot", "`echo scp` a pi:b", 'S=$(which scp); "$S" a pi:b'):
+        self.assertTrue(self.sub.problem("$(which ssh) pi sudo reboot").startswith("[ssh-not-read-only]"))
+        for command in ("$(cat x) a; $(cat y | grep scp) a pi:b", "`echo scp` a pi:b", 'S=$(which scp); "$S" a pi:b'):
             with self.subTest(command=command):
                 self.assertTrue(self.sub.problem(command).startswith("[host-program]"), command)
 

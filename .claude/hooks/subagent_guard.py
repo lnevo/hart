@@ -18,7 +18,8 @@ import json
 import re
 import shlex
 import sys
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 
 sys.path[:0] = [
@@ -29,6 +30,8 @@ import hartlib.root  # noqa: E402
 hartlib.root.use(".claude/hooks")  # loaded by path from the tests
 import acts  # noqa: E402
 import block_log  # noqa: E402
+import land_words  # noqa: E402
+import python_acts  # noqa: E402
 import shell_parse  # noqa: E402
 import yardmaster  # noqa: E402
 from subagent_git import asks_help, gh_problem  # noqa: E402
@@ -58,6 +61,8 @@ BLOCKED_PROGRAMS |= {"ship.py land", "ship.py land-wait"}  # why: it merges a PR
 BLOCKED_PROGRAMS |= {"ship.py highball", "ship.py highball-wait"}  # why: a worktree from before the rename has these
 BLOCKED_PROGRAMS |= {"clear_self.py", "clear_session.py"}  # why: run in a subagent, they clear its parent
 BLOCKED_PROGRAMS |= {"clear_engineer.py"}  # why: it types on the Windows box; for the desk and the leads
+# why: these print their usage and stop on a first word of --help; the other host scripts do not read it
+HELP_FIRST = {"deploy_hartrailroad.sh", "sync_hart_package.sh", "redeploy_commit.sh", "pull_ops.sh"}
 BLOCKED_PREFIXES = ("run_serial_mqtt", "pi_")  # pi_*.sh in tools/hosts act on the Pi
 COPIES_TO_HOST = {"scp", "rsync"}
 BLOCKED_MAKE = (
@@ -76,6 +81,7 @@ BLOCKED_MAKE = (
     "mac-launch",  # why: owner only; it starts the Mac's PanelPro, which connects to the live Pi broker
 )
 SHELLS = shell_parse.SHELLS
+LOCAL_DIR = re.compile(r"\$\(\s*(?:mktemp|pwd)\b[^()]*\)|\$\{?(?:PWD|HOME|TMPDIR)\b\}?")
 INTERPRETER = re.compile(r"(ba|z|da|k)?sh|fish|(hart-)?python[\d.]*|node|perl|ruby")
 HARMLESS_REDIRECT = re.compile(r"(?<=\s)\d?>&\d(?=\s|$|[;|&])|(?<=\s)\d?>\s*/dev/null(?=\s|$|[;|&])")
 REACH = re.compile(
@@ -187,7 +193,9 @@ GUARD = Guard("subagent_guard", RULES)
 
 def blocked_name(word: str, args: list[str]) -> bool:
     name, ops = base(word), shell_parse.operands(args)[0]
-    first = "" if name.endswith(".py") and asks_help(ops) else next((w for w in ops if not w.startswith("-")), "")
+    if (name.endswith(".py") and asks_help(ops)) or (name in HELP_FIRST and ops[:1] in (["-h"], ["--help"])):
+        return False
+    first = next((w for w in ops if not w.startswith("-")), "")
     return name in BLOCKED_PROGRAMS or f"{name} {first}" in BLOCKED_PROGRAMS or name.startswith(BLOCKED_PREFIXES)
 
 
@@ -338,14 +346,38 @@ def finds(command: str, cwd: str = "") -> Iterator[Found]:
     except shell_parse.TooDeep:
         yield "nested-shells", ""
         return
-    yield from (found for cmd in parsed if (found := check_command(cmd)))
+    values = land_words.assigned(parsed)
+    yield from (found for cmd in parsed if (found := check_command(filled(cmd, values))))
     if any(acts.program(c) in COPIES_TO_HOST and c.from_input for c in parsed):
         yield "host-program", "scp or rsync with operands from xargs' input, which may name a host."
-    if any(REACH.search(acts.inline_code(cmd)) for cmd in parsed):
-        yield "host-program", "Inline code that names a host or broker tool."
+    if any(code_reaches(parsed, cmd) for cmd in parsed):
+        yield "host-program", "Inline code that runs a host or broker tool."
     # why: R74: a program word the text does not show may be ssh, scp or a host script
-    if any(c.words and not acts.program(c) for c in parsed) and REACH.search(command):
-        yield "host-program", "An expanded program word in a line that names a host or broker tool."
+    hidden = [c for c in parsed if not acts.program(filled(c, values))]
+    if any(REACH.search(acts.hidden_text(parsed, c, command)) for c in hidden):
+        yield "host-program", "An expanded program word in a command that names a host or broker tool."
+
+
+def filled(cmd: shell_parse.SimpleCommand, values: Mapping[str, Sequence[str]]) -> shell_parse.SimpleCommand:
+    # why: "$S/mut/" is a local folder when the line sets S to one, and mktemp, pwd and $PWD never name a host
+    if acts.program(cmd) and acts.program(cmd) not in COPIES_TO_HOST:
+        return cmd
+    read = [land_words.readings(w, values) for w in cmd.words]
+    words = [LOCAL_DIR.sub("/tmp", r[0]) if len(r) == 1 else w for w, r in zip(cmd.words, read)]
+    # why: G="git -C /x" splits into a program and its words
+    return replace(cmd, words=(*words[0].split(), *words[1:])) if words else cmd
+
+
+def code_reaches(found: Sequence[shell_parse.SimpleCommand], cmd: shell_parse.SimpleCommand) -> bool:
+    if not python_acts.is_python(cmd):
+        return bool(REACH.search(acts.inline_code(cmd)))
+    if python_acts.code_acts(found, cmd, lambda t: bool(REACH.search(t)), text_reaches, python_acts.BROKER):
+        return True
+    return python_acts.imports_broker(cmd)
+
+
+def text_reaches(text: str) -> bool:
+    return any(check_command(c) or c.from_input for c in acts.commands(text)) and bool(REACH.search(text))
 
 
 def problem(command: str, cwd: str = "") -> str:

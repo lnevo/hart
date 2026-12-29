@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 
+import land_words
 import shell_parse
 from shell_parse import SimpleCommand, base
 from subagent_interp import script_index
@@ -44,6 +45,27 @@ def program(cmd: SimpleCommand) -> str:
     if not cmd.words or re.search(r"[$`]", cmd.words[0]):
         return ""
     return base(cmd.words[0])
+
+
+def hidden_text(found: Sequence[SimpleCommand], cmd: SimpleCommand, line: str) -> str:
+    # why: what may name the act of a command the text does not show (ssh pi 'cmd', eval, $P ...): its own words, what
+    # why: feeds it and what the line sets its program to; the whole line when that value or a sourced file is unseen
+    if not cmd.words or (program(cmd) and program(cmd) not in REMOTE_RUNNERS):
+        return ""
+    fed = feeders(found, cmd) if cmd.input_unseen or cmd.from_input else []
+    texts = [*cmd.words, cmd.stdin, *(" ".join(c.words) + "\n" + c.stdin for c in fed)]
+    if program(cmd) in ("source", "."):
+        made = {base(f) for c in found for f in written_files(c.raw)}
+        return line if made & {base(w) for w in cmd.words[1:]} else "\n".join(texts)
+    if re.match(r"\$(?:[@*\d]|\{[@*\d])", cmd.words[0]):  # why: a shell's or a function's own arguments
+        return line
+    if not program(cmd):
+        values = land_words.assigned(found)
+        read = land_words.readings(cmd.words[0], values)
+        if any((m[1] or m[2]) in values for r in read for m in land_words.VARIABLE.finditer(r)):
+            return line
+        texts += read
+    return "\n".join([" ".join(cmd.words), *texts])
 
 
 def inline_code(cmd: SimpleCommand) -> str:
