@@ -8,6 +8,7 @@ import sys
 import unittest
 from datetime import datetime, timedelta, UTC
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 sys.path[:0] = [
@@ -43,7 +44,7 @@ CLEAN = D.Facts(
     quiet="",
     now=NOW,
 )
-KEEPS = (  # why: in the order in which one reason hides the next
+KEEPS: tuple[tuple[dict[str, Any], str], ...] = (  # why: in the order in which one reason hides the next
     ({"here": True}, "it is the current folder"),
     ({"link": True}, "its path is a symbolic link"),
     ({"place": "/w has a symbolic link in it"}, "/w has a symbolic link in it"),
@@ -59,7 +60,7 @@ KEEPS = (  # why: in the order in which one reason hides the next
 MOVE_TAKES = ("changes", "files")
 
 
-def why(facts: D.Facts = CLEAN, **how: object) -> str:
+def why(facts: D.Facts = CLEAN, **how: Any) -> str:
     return D.decide(facts, **how).why
 
 
@@ -70,7 +71,8 @@ class Table(unittest.TestCase):
                 self.assertEqual(D.decide(CLEAN, **how), D.Verdict(""))
 
     def test_each_rule_keeps_the_tree_and_hides_the_rules_after_it(self) -> None:
-        for how in ({}, {"any_lock": True}, {"was": WAS}, {"hold": True}):
+        hows: tuple[dict[str, Any], ...] = ({}, {"any_lock": True}, {"was": WAS}, {"hold": True})
+        for how in hows:
             for n, (fact, words) in enumerate(KEEPS):
                 if how.get("hold") and set(fact) <= set(MOVE_TAKES):
                     continue
@@ -145,7 +147,7 @@ class Table(unittest.TestCase):
 
 
 class Locks(unittest.TestCase):
-    def lock(self, text: str, session: tuple[int, bool] | None, hours: float | None = 48, **how: object) -> D.Verdict:
+    def lock(self, text: str, session: tuple[int, bool] | None, hours: float | None = 48, **how: Any) -> D.Verdict:
         last = None if hours is None else NOW - timedelta(hours=hours)
         return D.decide(CLEAN._replace(lock=text, session=session, last=last), **how)
 

@@ -98,7 +98,9 @@ def decide(facts: Facts, hold: bool = False, any_lock: bool = False, was: Was | 
         return Verdict(f"open PR {numbers}")
     if why := known(facts.stopped):
         return Verdict(why)
-    last, lock, rule = known(facts.last), known(facts.lock), ""
+    last: datetime | None = known(facts.last)
+    lock: str | None = known(facts.lock)
+    rule = ""
     if not hold:
         if isinstance(facts.changes, ShipError) and facts.changes is not UNREAD:
             return Verdict(str(facts.changes))
