@@ -148,7 +148,7 @@ RULES = {
         "Only the owner grants or takes the Yardmaster flag (R74).", "the owner runs `! tools/hosts/operating.sh ...`"
     ),
     "field-command": Rule(
-        "Publishing to the field command topics commands turnouts directly; no one does that (the Yardmaster).",
+        "Publishing to a field command or signal topic goes around JMRI; no one does that (the Yardmaster).",
         "the agent Yardmaster commands through JMRI; tests use a fake broker",
     ),
     "layout-command": Rule(
@@ -774,11 +774,14 @@ def findings(command: str, cwd: str, project: str, session: str, agent: str = ""
     yield from checkout_problems(command, cwd, project)
     if field_publish(command):
         yield "field-command", f"This publishes to {FIELD_TOPIC}, which commands field turnouts."
+    if yardmaster.signal_publish(command):
+        yield "field-command", "This publishes to a signal topic; only tools/mqtt/signal_debug.py sends one (R74)."
     if grant := yardmaster.grant_problem(command, cwd):
         yield "yardmaster-grant", grant
     flag = operating()
     act = "sends a layout command through JMRI" if yardmaster.layout_write(command) else ""
     act = act or ("starts the sensor mimic" if yardmaster.mimic_start(command) else "")
+    act = act or ("sends a signal test" if yardmaster.signal_test(command) else "")
     if act and not holds_layout(flag, cwd, session):
         holder = f"the flag is held by {flag.by}" if flag else "no one holds the flag"
         yield "layout-command", f"This {act}; {holder}."

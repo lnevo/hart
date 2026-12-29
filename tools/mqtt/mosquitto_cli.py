@@ -79,6 +79,15 @@ def subscribe(
 def set_retained(host: str, topic: str, payload: str | None, *, run: Runner = run_command) -> None:
     """Retain `payload` on `topic` at `host`; None clears the topic's retained message. MosquittoError on a failure."""
     cmd = [PUB, "-h", host, "-t", topic] + (["-n"] if payload is None else ["-m", payload]) + ["-r"]
+    _publish(cmd, f"{PUB} {topic} on {host}", run)
+
+
+def send(host: str, topic: str, payload: str, *, run: Runner = run_command) -> None:
+    """Send `payload` once on `topic` at `host`, not retained, and wait until the broker has it. MosquittoError on a failure."""
+    _publish([PUB, "-h", host, "-t", topic, "-m", payload, "-q", "1"], f"{PUB} {topic} on {host}", run)
+
+
+def _publish(cmd: Sequence[str], what: str, run: Runner) -> None:
     proc = run(cmd)
     if proc.returncode != 0:
-        raise _failure(proc, f"{PUB} {topic} on {host}")
+        raise _failure(proc, what)

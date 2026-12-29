@@ -12,9 +12,23 @@ The flag says who holds the layout. `tools/hosts/operating.sh` keeps it in `~/.h
 1. One Yardmaster at a time. The flag names the holder: owner (operating or working on the layout), speedmatch (set when a job starts), or agent (one agent, one named task the owner ordered). No holder = idle.
 2. The owner sets and clears owner and hands agent to one named task; the agent clears it when done; speed-match sets and clears its own. A flag left set stays set: only whoever set it, or the owner, clears it.
 3. Layout computers (Pi, Windows: deploys, PanelPro, STS, shell): agents act only when idle or holding it for that task; never under owner unless the owner says so. Idle, the Windows box and its WSL are open to agents as the Mac is (sessions, ad-hoc shell, builds, tests); under any holder, agents do nothing there but an agent holder for its own task.
-4. Layout commands (turnouts, signals): only the current Yardmaster, only through JMRI, never by publishing to command topics directly, never onto an occupied block, every command logged.
+4. Layout commands (turnouts, signals): only the current Yardmaster, only through JMRI, never by publishing to command topics directly, never onto an occupied block, every command logged. The one exception is a signal test (below).
 5. Sensor mimic: only an agent Yardmaster, after the owner confirms the layout is off (normally LCOS nodes and the command station powered down); clear its retained sensor messages before releasing.
 6. Tests, CI, checks, builds, deploy scripts and all no-holder host operations never publish to the layout broker or command the layout, directly or indirectly, whoever holds the flag; they use a fake broker. With no holder, agents use only the defined host scripts (deploy, STS update, PanelPro start and stop, ops-pull) on the Pi with their documented operations, never ad-hoc shell, directly or through a script. On the Windows box, as everywhere, only the Yardmaster commands the layout, and no agent publishes to the broker or writes to JMRI.
+
+## A signal test (R74's one exception)
+
+The owner grants it by name: `! tools/hosts/operating.sh on --by agent <worktree folder> signal debugging, no trains, owner watching`. The script refuses any other reason. Then the holder's main session, never a subagent, runs from that worktree:
+
+`tools/mqtt/signal_debug.py IH432 Red --seconds 10` (Red, Yellow, Green or Dark; 1 to 60 seconds)
+
+- One head for each run and one run at a time. It sends to `track/signalhead/<packed>` and to no other topic. The aspect ignores occupancy and switches, so no train moves on it.
+- It runs only while JMRI drives the head: `sml_mode` is `enabled`, JMRI and the bridge are not reported offline, and JMRI's last word for the head is an aspect, not `Unheld`. In any other mode LCOS drives the head, and it cannot go back to JMRI.
+- JMRI and CATS do not see the test: they keep showing JMRI's own aspect. If JMRI changes the aspect during the test, the head follows JMRI.
+- At the end, or when stopped, it sends JMRI's current aspect again. Test messages are never retained, so JMRI's own retained message stays as it was.
+- Every message is written to `~/Library/Logs/hart-signal-debug.log` before it is sent.
+- Exit 1 means the head may not be back under JMRI: tell the owner. A test killed outright leaves its aspect on the head; run the script again, or have JMRI change the aspect.
+- It never starts or stops the LCOS bridge (R12).
 
 ## Commands
 
@@ -46,7 +60,7 @@ Whoever holds the flag, and with none set: any command line that names `operatin
 
 Use the Read tool for other looks at the script. A commit message or PR body that names them goes in a file (`make ready BODY_FILE=... MSG_FILE=...`).
 
-Whoever holds the flag: a publish to `track/cmd`. A curl write to JMRI's JSON turnout, signal or route API passes only for the agent holder's task. `subagent_guard.py` blocks all of these for subagents under every holder. With the flag clear it lets a subagent's ssh, scp or rsync reach the Windows box, unless the remote command names the broker, a field topic, a JMRI JSON write or another host. `tools/mqtt-mimic` publishes only for an agent holder with `--layout-off` recorded, and clears its retained topics when it stops.
+Whoever holds the flag: a publish to `track/cmd`, `track/signalhead`, `track/signalmast` or `track/bridge/sml_*`. `tools/mqtt/signal_debug.py` passes only for the agent holder's task. A curl write to JMRI's JSON turnout, signal or route API passes only for the agent holder's task. `subagent_guard.py` blocks all of these for subagents under every holder. With the flag clear it lets a subagent's ssh, scp or rsync reach the Windows box, unless the remote command names the broker, a field topic, a JMRI JSON write or another host. `tools/mqtt-mimic` publishes only for an agent holder with `--layout-off` recorded, and clears its retained topics when it stops.
 
 Mac-only work stays open: tables pull, Mac install, the Mac's PanelPro, `make panelpro-test`.
 

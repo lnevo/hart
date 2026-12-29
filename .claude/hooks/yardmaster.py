@@ -114,8 +114,10 @@ LAUNCHERS = re.compile(r"(hart-)?python[0-9.]*|uv|pipx|env|exec|nohup|caffeinate
 
 
 def mimic_start(command: str) -> bool:
-    if "mimic" not in command:
-        return False
+    return "mimic" in command and _starts(command, MIMIC)
+
+
+def _starts(command: str, script: re.Pattern[str]) -> bool:
     try:
         commands = shell_parse.spelled_commands(command)
     except shell_parse.ParseError:
@@ -124,11 +126,37 @@ def mimic_start(command: str) -> bool:
         names = [base(w) for w in cmd.words]
         if not names:
             continue
-        if MIMIC.fullmatch(names[0]):
+        if script.fullmatch(names[0]):
             return True
-        if LAUNCHERS.fullmatch(names[0]) and any(MIMIC.fullmatch(n) for n in names[1:]):
+        if LAUNCHERS.fullmatch(names[0]) and any(script.fullmatch(n) for n in names[1:]):
             return True
     return False
+
+
+# why: R74's one exception: tools/mqtt/signal_debug.py alone sends to a signal topic, for the layout's agent holder
+SIGNAL_DEBUG = re.compile(r"signal_debug(\.py)?")
+SIGNAL_TOPIC = re.compile(r"track/(signal|bridge/sml_)")
+SIGNAL_PUBLISHERS = {"mosquitto_pub", "mosquitto_rr"}
+PUBLISH_WORD = re.compile(r"mosquitto_(pub|rr)|publish|set_retained|mosquitto_cli")
+
+
+def signal_test(command: str) -> bool:
+    if "signal_debug" not in command:
+        return False
+    return _starts(command, SIGNAL_DEBUG) or any(
+        SIGNAL_DEBUG.search(acts.inline_code(cmd)) for cmd in acts.commands(command)
+    )
+
+
+def signal_publish(command: str) -> bool:
+    found = acts.commands(command)
+    for cmd in found:
+        direct = acts.program(cmd) in SIGNAL_PUBLISHERS
+        text = acts.with_input(found, cmd, " ".join(cmd.words) if direct else acts.inline_code(cmd))
+        if SIGNAL_TOPIC.search(text) and (direct or PUBLISH_WORD.search(text)):
+            return True
+    named = SIGNAL_TOPIC.search(command) and PUBLISH_WORD.search(command)
+    return bool(named) and acts.unresolved(command)
 
 
 def _script() -> str:

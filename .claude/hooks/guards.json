@@ -11,17 +11,17 @@
   "guard": [
     {
       "id": "layout-command",
-      "decision": "commands a turnout, signal, route or light through JMRI's JSON API, or starts the sensor mimic, outside the Yardmaster's session",
+      "decision": "commands a turnout, signal, route or light through JMRI's JSON API, or starts the sensor mimic or a signal test, outside the Yardmaster's session",
       "ruling": ["R74"],
       "runs": "hook",
-      "programs": ["curl", "wget", "http", "https", "xh", "python", "node", "perl", "ruby", "lcos_mqtt_mimic.py", "mimic_bus.py", "mimic_http.py"]
+      "programs": ["curl", "wget", "http", "https", "xh", "python", "node", "perl", "ruby", "lcos_mqtt_mimic.py", "mimic_bus.py", "mimic_http.py", "signal_debug.py"]
     },
     {
       "id": "field-command",
-      "decision": "publishes to the field command topics on the layout broker",
+      "decision": "publishes to the field command topics or a signal topic on the layout broker, by any command but tools/mqtt/signal_debug.py",
       "ruling": ["R74"],
       "runs": "hook",
-      "programs": ["mosquitto_pub", "python", "node", "perl", "ruby"]
+      "programs": ["mosquitto_pub", "mosquitto_rr","python", "node", "perl", "ruby"]
     },
     {
       "id": "yardmaster-grant",
