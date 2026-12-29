@@ -377,7 +377,7 @@ class NamedErrors(unittest.TestCase):
         self.assertIn("bad sheet", out.getvalue())
 
     def test_no_chrome_is_a_publish_error(self) -> None:
-        screenshot = sys.modules["screenshot"]
+        screenshot = sys.modules["hartlib.screenshot"]
         with mock.patch.object(screenshot.shutil, "which", return_value=None):
             with self.assertRaises(screenshot.ChromeMissing):
                 screenshot.find_chrome()

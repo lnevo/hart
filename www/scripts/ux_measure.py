@@ -504,7 +504,10 @@ def add_facts(result: dict[str, Any], args: argparse.Namespace, rubric: Mapping[
     if "facts" not in rubric or args.pages:
         return
     with ux_timing.phase("facts register"):
-        got = ux_facts.measure(args.base, commit, weights=ux_facts.tier_weights(rubric["facts"]))
+        try:
+            got = ux_facts.measure(args.base, commit, weights=ux_facts.tier_weights(rubric["facts"]))
+        except ux_facts.FactsError as err:
+            raise UxError(str(err)) from err
     result["facts"] = got
     result["areas"] = [*result["areas"], *ux_facts.card_areas(got)]
     result["errors"].update({p: e for p, e in got["errors"].items() if p not in result["errors"]})
@@ -585,6 +588,16 @@ def main_dark(a: argparse.Namespace) -> int:
     return 2 if result["errors"] else 0
 
 
+def main_rubric(version: str) -> int:
+    # why: factory/agent/ux_facts.py and factory/audit/ux_changed.py read the rubric through this
+    try:
+        print(json.dumps(rubric_for(version)))
+    except UxError as err:
+        print(f"ux_measure: {err}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="website UX areas scored by fixed rules (factory/agent/ux_rubric_6.toml)")
     ap.add_argument("--commit", default="HEAD", help="read the slice lists from this commit (default HEAD)")
@@ -601,7 +614,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--dark", action="store_true", help="contrast only with the dark theme set, written to uxdark-*.json"
     )
+    ap.add_argument("--print-rubric", action="store_true", help="print the rubric as JSON and measure nothing")
     a = ap.parse_args(argv)
+    if a.print_rubric:
+        return main_rubric(a.rubric)
     if a.dark:
         return main_dark(a)
     try:
