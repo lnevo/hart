@@ -34,6 +34,9 @@ clear-ready:  ## The checks of make clear-self without the waiter, for the fallb
 clear-session:  ## Fallback for a stuck session, run from another session: make clear-session NAME=<tab title> [DRY=1] types /clear and Return into that idle, ready session's iTerm2 tab and waits for its cleared line and recap, then types /rename <tab title> and a one-line continue prompt; DRY=1 runs every check and types nothing
 	@$(PY) factory/agent/clear_session.py clear --name "$$NAME" --dry="$$DRY"
 
+clear-engineer:  ## Clear a cloud or Windows Engineer between jobs, for the Dispatcher and project leads: make clear-engineer NAME="Cloud Engineer 2" IDLE=yes; IDLE=yes is your word that it got no order since its notes. Refuses on an open job, notes older than its last brief or result, a busy pane or a set operating flag; the proof after it is in the cloud-engineer skill
+	@$(PY) factory/agent/clear_engineer.py --name "$$NAME" --idle "$$IDLE"
+
 decided:  ## Record a decision the owner made in chat, on this machine only, never published: make decided PROJECT=<slug> Q="..." D="..."
 	@$(PY) factory/agent/decisions_pick.py --project "$$PROJECT" --question "$$Q" --decision "$$D"
 

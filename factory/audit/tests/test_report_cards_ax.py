@@ -159,9 +159,16 @@ class AxTest(unittest.TestCase):
         self.assertEqual(got["sessions_context_full_share"], 0.5)
 
     def test_a_source_that_cannot_be_read_is_missing_never_zero(self):
-        with mock.patch.dict(os.environ, {"HART_JOBS_DIR": str(self.events / "none")}):
+        with (
+            mock.patch.dict(os.environ, {"HART_JOBS_DIR": str(self.events / "none")}),
+            mock.patch.object(ax.engineer, "read", return_value=[]),
+        ):
             got, extra = ax.ax_measures(Tree(self.repo, self.repo, "x"), {})
-        self.assertEqual((got, set(extra["errors"])), ({}, {"transcripts", "events", "jobs", "guards"}))
+        self.assertEqual((got, set(extra["errors"])), ({}, {"transcripts", "events", "jobs", "guards", "engineers"}))
+
+    def test_the_engineers_have_their_own_number(self):
+        with mock.patch.object(ax.engineer, "read", return_value=[{"context": 90}, {"context": 20}]):
+            self.assertEqual(ax.engineer_measures(NOW), {"engineers_context_full_share": 0.5})
 
 
 if __name__ == "__main__":

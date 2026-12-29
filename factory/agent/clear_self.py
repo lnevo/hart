@@ -32,6 +32,8 @@ def log_path(pid: int, w: World) -> Path:
 
 def start(handover: Path, tasks_closed: bool, dry: bool, w: World, spawn: Spawn = subprocess.Popen) -> str:
     # why: the checks make clear-ready runs; then a waiter outside this session's process tree does the typing
+    if (pid_text := w.env.get("CLAUDE_PID", "").strip()).isdigit():
+        clear_session.tty_of(int(pid_text), w)  # why: the waiter types into iTerm2 only; in WSL it would give up later
     clear_session.ready(handover, tasks_closed, w)
     pid, session = int(w.env["CLAUDE_PID"]), w.env["CLAUDE_CODE_SESSION_ID"].strip()
     if dry:
