@@ -609,7 +609,7 @@ def check(doc: Mapping[str, Any]) -> list[str]:
         if any(r["kept"] for r in h["routes"]) and not h["lcos"]["blocks"]
     ]
     out += [
-        f"{h['id']}: a staging head with no LCOS node"
+        f"{h['id']}: a lower level head with no LCOS node"
         for h in doc["heads"]
         if h["level"] == 1 and not h["node"] and h["id"] not in NOT_ON_A_BOARD_YET
     ]
