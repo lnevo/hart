@@ -36,7 +36,7 @@ def run_start(case: unittest.TestCase, cwd: str, source: str, **said: list[str])
     out = io.StringIO()
     with (
         mock.patch.dict(os.environ, env),
-        mock.patch.object(HOOK, "sweep_lines", return_value=HOOK.Lines([], [])),
+        mock.patch.object(HOOK, "start_sweep", return_value=[]),
         mock.patch.object(HOOK, "start_orient", return_value=None),
         mock.patch.multiple(HOOK, **{n: mock.Mock(return_value=said.get(n, [])) for n in names}),
         mock.patch.object(sys, "stdin", io.StringIO(json.dumps(event))),
@@ -54,7 +54,7 @@ class MainAfterABashCall(unittest.TestCase):
         event = {"hook_event_name": "PostToolUse", "tool_input": {"command": command}, "cwd": "/nowhere"}
         out = io.StringIO()
         with (
-            mock.patch.object(HOOK, "sweep_lines", return_value=HOOK.Lines([], [])) as sweep,
+            mock.patch.object(HOOK, "start_sweep", return_value=[]) as sweep,
             mock.patch.object(sys, "stdin", io.StringIO(json.dumps(event))),
             mock.patch.object(sys, "stdout", out),
         ):
@@ -109,6 +109,110 @@ class SweepLines(unittest.TestCase):
             gone = os.path.join(there, "gone")  # a session folder that no longer exists: the project's folder runs it
             (lines,) = HOOK.sweep_lines(project, gone).details
             self.assertTrue(lines.endswith(f" in {os.path.realpath(project)}"))
+
+
+class DetachedSweep(unittest.TestCase):
+    """Session start does not wait for the sweep: it shows the last finished one and starts the next, one at a time."""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.project, self.cwd = self.root / "project", self.root / "cwd"
+        (self.project / "factory").mkdir(parents=True)
+        self.cwd.mkdir()
+
+    def ship(self, body: str) -> None:
+        text = f"import os, sys, time\nfrom pathlib import Path\nroot = Path({str(self.root)!r})\n{body}\n"
+        (self.project / "factory/ship.py").write_text(text, encoding="utf-8")
+
+    def wait(self, ready) -> None:
+        end = time.monotonic() + 20
+        while not ready():
+            self.assertLess(time.monotonic(), end, "the detached sweep did not get there")
+            time.sleep(0.05)
+
+    def locked(self) -> bool:
+        with HOOK.one_sweep(self.project / HOOK.RUNNING) as held:
+            return held is None
+
+    def test_the_start_does_not_wait_and_the_next_one_shows_what_the_sweep_did(self) -> None:
+        self.ship(
+            "while not (root / 'go').exists(): time.sleep(0.05)\n"
+            "print('removed a; saved'); print('kept ' + os.getcwd() + ': changes')"
+        )
+        self.assertEqual(HOOK.last_sweep(str(self.project)), [])
+        self.assertEqual(HOOK.start_sweep(str(self.project), str(self.cwd)), [])
+        self.assertEqual(HOOK.last_sweep(str(self.project)), [])
+        (self.root / "go").touch()
+        self.wait((self.project / HOOK.LAST).exists)
+        (line,) = HOOK.last_sweep(str(self.project))
+        self.assertRegex(
+            line, r"^Last finished \d{4}-\d\d-\d\d \d\d:\d\d: Worktree sweep: removed 1, kept 1 \(1 need a"
+        )
+        self.assertIn(f"kept {self.cwd}: changes", (self.project / HOOK.LOG).read_text(encoding="utf-8"))
+
+    def test_the_detached_run_sits_in_the_project_so_the_sweep_finds_it_in_use(self) -> None:
+        self.ship("")
+        with mock.patch.object(HOOK.subprocess, "Popen") as popen:
+            self.assertEqual(HOOK.start_sweep(str(self.project), str(self.cwd)), [])
+        (argv,), kw = popen.call_args
+        self.assertEqual(argv[2:], ["sweep", str(self.project), str(self.cwd)])
+        self.assertEqual((kw["cwd"], kw["start_new_session"]), (str(self.project), True))
+        self.assertEqual({kw[k] for k in ("stdin", "stdout", "stderr")}, {subprocess.DEVNULL})
+
+    def test_a_second_sweep_does_not_run_beside_the_first(self) -> None:
+        self.ship("(root / 'ran').touch()")
+        with HOOK.one_sweep(self.project / HOOK.RUNNING):
+            self.assertEqual(HOOK.run_sweep(str(self.project), str(self.cwd)), 0)
+        self.assertFalse((self.root / "ran").exists() or (self.project / HOOK.LAST).exists())
+        HOOK.run_sweep(str(self.project), str(self.cwd))
+        self.assertTrue((self.root / "ran").exists() and (self.project / HOOK.LAST).exists())
+
+    def test_a_sweep_that_outlives_its_killed_run_still_shuts_the_next_one_out(self) -> None:
+        self.ship("(root / 'pid').write_text(str(os.getpid()) + '.'); time.sleep(60)")
+        argv = [sys.executable, HOOK.__file__, "sweep", str(self.project), str(self.cwd)]
+        with subprocess.Popen(argv) as run:
+            pid_file = self.root / "pid"
+            self.wait(lambda: pid_file.exists() and pid_file.read_text().endswith("."))
+            run.kill()
+        self.assertTrue(self.locked())
+        os.kill(int(pid_file.read_text()[:-1]), 9)
+        self.wait(lambda: not self.locked())
+
+    def test_a_quiet_sweep_clears_the_last_lines_and_a_failure_is_shown(self) -> None:
+        self.ship("sys.exit('disk full')")
+        HOOK.run_sweep(str(self.project), str(self.cwd))
+        self.assertRegex(HOOK.last_sweep(str(self.project))[0], "Worktree sweep failed: disk full; run make housekeep")
+        self.ship("print('removed a')")
+        HOOK.run_sweep(str(self.project), str(self.cwd))
+        self.assertEqual(HOOK.last_sweep(str(self.project)), [])
+        with mock.patch.object(HOOK, "sweep_lines", side_effect=RuntimeError("boom")):
+            HOOK.run_sweep(str(self.project), str(self.cwd))
+        self.assertRegex(HOOK.last_sweep(str(self.project))[0], "Worktree sweep failed: RuntimeError: boom")
+        for bad in (b"", b"\xff\n"):
+            (self.project / HOOK.LAST).write_bytes(bad)
+            self.assertRegex(HOOK.last_sweep(str(self.project))[0], "^Last worktree sweep: .* not read")
+
+    def test_a_worktree_reads_and_writes_the_main_checkouts_files(self) -> None:
+        self.ship("print('kept x: changes')")
+        git = ["git", "-C", str(self.project), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+        subprocess.run([*git, "init", "-q"], check=True)
+        subprocess.run([*git, "add", "factory"], check=True)
+        subprocess.run([*git, "commit", "-qm", "x"], check=True)
+        tree = str(self.root / "wt")
+        subprocess.run([*git, "worktree", "add", "-q", "-b", "x", tree], check=True)
+        HOOK.run_sweep(tree, tree)
+        self.assertTrue((self.project / HOOK.LAST).exists())
+        self.assertEqual(HOOK.last_sweep(tree), HOOK.last_sweep(str(self.project)))
+        self.assertEqual(len(HOOK.last_sweep(tree)), 1)
+
+    def test_a_checkout_without_the_script_or_a_failed_start_is_no_error(self) -> None:
+        self.assertEqual(HOOK.start_sweep(str(self.project), str(self.cwd)), [])
+        self.ship("")
+        with mock.patch.object(HOOK.subprocess, "Popen", side_effect=OSError("no python")):
+            (line,) = HOOK.start_sweep(str(self.project), str(self.cwd))
+        self.assertEqual(line, "Worktree sweep did not start (no python); run make housekeeping")
 
 
 class Report(unittest.TestCase):

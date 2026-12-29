@@ -2,22 +2,23 @@
 """Remove agent worktrees whose PR is merged, or that hold nothing beyond origin/main, at session start. At session
 start and after every Bash call it links the mirrors into a worktree (mirror_lines).
 
-Calls factory/ship.py sweep from the session's working directory, which the sweep keeps. A merge done
-on GitHub is caught at the next session start. The sweep runs under TIMEOUT (keep it below the hook's own 60 s in
-.claude/settings.json); no removal starts after BUDGET, which leaves each removal TIMEOUT - BUDGET seconds, so a long
-backlog waits for the next sweep, or `make housekeeping`, instead of being cut off mid-delete. At session start it
-starts factory/repo/orient.py --short (claims and worktrees in progress, no network) and factory/agent/lanes.py status
---short (lanes from the job records, lead and ETA warnings) beside the sweep. Their lines come first in the
-session context; it reads the worktrees while the sweep runs, so it may list one the sweep then removes. The sweep
-reaches the session context as one summary line (what was removed and kept, naming only the worktrees that need a
-look); its full lines go to LOG in the project, which the summary names. At session start it also checks the
-project's Claude Code auto-memory folder (memory_folder; file reads only) and adds at most one warning line
-(memory_line). Before the sweep it gives the session line and, after a /clear of a session that ran make clear-ready,
-its recap (clear_recap). A failure is one line; it never exits 2.
+Session start does not wait for the sweep: start_sweep starts this file again as `sweep <project> <cwd>`, detached, one
+at a time (one_sweep). That run calls factory/ship.py sweep from the session's working directory, which the sweep
+keeps; it runs in the project itself, so the sweep finds the project in use too. The sweep runs under TIMEOUT; no
+removal starts after BUDGET, which leaves each removal TIMEOUT - BUDGET seconds, so a long backlog waits for the next
+sweep, or `make housekeeping`, instead of being cut off mid-delete. At session start it starts factory/repo/orient.py
+--short (claims and worktrees in progress, no network) and factory/agent/lanes.py status --short (lanes from the job
+records, lead and ETA warnings). Their lines come first in the session context. The last finished sweep reaches it as
+one summary line with its time (LAST; what was removed and kept, naming only the worktrees that need a look); its full
+lines go to LOG in the main checkout, which the summary names. At session start it also checks the project's Claude
+Code auto-memory folder (memory_folder; file reads only) and adds at most one warning line (memory_line). After a
+/clear of a session that ran make clear-ready it gives its recap (clear_recap). A failure is one line; it never exits 2.
 """
 
 from __future__ import annotations
 
+import contextlib
+import fcntl
 import importlib.util
 import json
 import os
@@ -26,25 +27,28 @@ import signal
 import subprocess
 import sys
 import time
+from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
 from types import ModuleType
 from typing import NamedTuple
 
-TIMEOUT = 45  # seconds for the whole sweep, under the hook's 60 s
+TIMEOUT = 45  # seconds for the whole sweep
 BUDGET = TIMEOUT - 25  # no removal starts after this many seconds of removing
-ORIENT_TIMEOUT = 10  # seconds orient may take; it runs beside the sweep, so the hook's total stays under 60 s
+ORIENT_TIMEOUT = 10  # seconds orient may take, so the hook's total stays under 60 s
 LANES_TIMEOUT = 25
 LANES_SCRIPT = "factory/agent/lanes.py"
 INFLIGHT_SCRIPT = "factory/agent/inflight.py"
 UNLANDED_SCRIPT = "factory/agent/pr_unlanded.py"
-UNLANDED_TIMEOUT = 20  # why: it runs beside the sweep, so the hook's total stays under 60 s
+UNLANDED_TIMEOUT = 20  # why: the hook's total stays under 60 s
 UNLANDED_GH_TIMEOUT = 8
 MIRROR_SCRIPT = "factory/agent/worktree_mirrors.py"
 WORKTREES_SCRIPT = "factory/ship.py"
 SESSION_SCRIPT = "factory/agent/session_line.py"
 OWED_SCRIPT = "factory/agent/owed.py"
 LOG = ".claude/logs/worktree-sweep.log"  # the last sweep's full lines (gitignored), overwritten each run
+LAST = ".claude/logs/worktree-sweep-last.txt"  # when the last sweep finished, then its lines for the session context
+RUNNING = ".claude/logs/worktree-sweep.lock"
 MAIN_CHECKOUT = "The main checkout is read-only: start work with make wt TOPIC=<topic>"
 
 
@@ -61,22 +65,21 @@ def main() -> int:
         if linked:
             print(json.dumps({"hookSpecificOutput": {"hookEventName": event, "additionalContext": linked[0]}}))
         return 0
-    # why: first, so make clear-session sees the cleared line and the recap before a slow sweep (its wait is 30 s)
+    # why: first, so make clear-session sees the cleared line and the recap before a slow orient (its wait is 30 s)
     named = session_line(project, data)
     trim_block_log()
     context = linked
     orient = start_orient(project, cwd)
     lanes = start_lanes(project)
     unlanded = start_unlanded(project)
-    context += start_inflight(project)
-    swept = sweep_lines(project, cwd)
     if unlanded is not None:
         context = unlanded_lines(*unlanded) + context
     if lanes is not None:
         context = lanes_lines(*lanes) + context
     if orient is not None:
         context = orient_lines(*orient) + context
-    context += report(swept, Path(project) / LOG)
+    context += start_inflight(project) + last_sweep(project)
+    context += start_sweep(project, cwd)  # why: started last, so it does not slow what the hook waits for
     context = inbox_lines(project) + named + clock_line() + main_checkout_line(cwd) + context
     context += memory_line(memory_folder(project))
     if context:
@@ -299,7 +302,67 @@ class Lines(NamedTuple):
     problems: list[str]  # why it failed, did not run or was stopped: shown as they are
 
 
-def sweep_lines(project: str, cwd: str) -> Lines:
+def start_sweep(project: str, cwd: str) -> list[str]:
+    if not Path(project, WORKTREES_SCRIPT).exists():
+        return []
+    try:
+        subprocess.Popen(
+            [sys.executable, os.path.abspath(__file__), "sweep", project, cwd],
+            cwd=project,  # why: the sweep keeps a worktree that a process uses, so the project stays
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,  # why: the hook does not wait; the next session start shows what it did
+        )
+    except OSError as err:
+        return [f"Worktree sweep did not start ({err}); run make housekeeping"]
+    return []
+
+
+@contextlib.contextmanager
+def one_sweep(lock: Path) -> Iterator[int | None]:
+    """The held lock's file descriptor, or None while another session's sweep holds it."""
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(lock, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            yield None
+            return
+        yield fd
+    finally:
+        os.close(fd)
+
+
+def run_sweep(project: str, cwd: str) -> int:
+    """The detached sweep: LAST gets its time and its lines for the next session start."""
+    main = main_folder(project)
+    with one_sweep(main / RUNNING) as held:
+        if held is None:
+            return 0
+        try:
+            lines = report(sweep_lines(project, cwd, (held,)), main / LOG)
+        except Exception as err:  # noqa: BLE001  # why: nobody reads this run's stderr; the next session start says it
+            lines = [f"Worktree sweep failed: {type(err).__name__}: {err}; run make housekeeping"]
+        part = main / f"{LAST}.part"
+        part.write_text("".join(f"{l}\n" for l in [f"{datetime.now():%Y-%m-%d %H:%M}", *lines]), encoding="utf-8")
+        os.replace(part, main / LAST)
+    return 0
+
+
+def last_sweep(project: str) -> list[str]:
+    last = main_folder(project) / LAST
+    try:
+        at, *lines = last.read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        return []
+    except (OSError, ValueError) as err:
+        return [f"Last worktree sweep: {last} not read ({err})"]
+    return [f"Last finished {at}: {line}" for line in lines]
+
+
+def sweep_lines(project: str, cwd: str, keep_open: tuple[int, ...] = ()) -> Lines:
     """Run the sweep, keeping `cwd` and `project`: its SWEEP_WORDS lines, and one problem line when it
     failed or ran past TIMEOUT; nothing when the checkout predates it."""
     script = Path(project, WORKTREES_SCRIPT)
@@ -312,6 +375,7 @@ def sweep_lines(project: str, cwd: str) -> Lines:
             capture_output=True,
             text=True,
             timeout=TIMEOUT,
+            pass_fds=keep_open,  # why: a sweep that outlives this run still holds the lock
         )
     except subprocess.TimeoutExpired:
         return Lines([], [f"Worktree sweep took over {TIMEOUT} s and was stopped; run make housekeeping"])
@@ -371,12 +435,7 @@ INDEX_LINK = re.compile(r"\]\(([^)\s]+\.md)\)")
 SHOWN = 3  # names per problem in the warning, then "and N more"
 
 
-def memory_folder(project: str) -> Path:
-    """The auto-memory folder of the project's main checkout: ~/.claude/projects/<slug>/memory/, where the slug is
-    the checkout's absolute path with each character other than a letter or digit made "-" (/Users/x/hart is
-    -Users-x-hart). MEMORY_ENV, when set, names the folder instead."""
-    if os.environ.get(MEMORY_ENV):
-        return Path(os.environ[MEMORY_ENV])
+def main_folder(project: str) -> Path:
     main = Path(project).resolve()
     try:
         common = subprocess.run(
@@ -389,7 +448,17 @@ def memory_folder(project: str) -> Path:
             main = Path(common.stdout.strip()).parent  # the main checkout, also from inside a worktree
     except (OSError, subprocess.SubprocessError):
         pass
-    return Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(main)) / "memory"
+    return main
+
+
+def memory_folder(project: str) -> Path:
+    """The auto-memory folder of the project's main checkout: ~/.claude/projects/<slug>/memory/, where the slug is
+    the checkout's absolute path with each character other than a letter or digit made "-" (/Users/x/hart is
+    -Users-x-hart). MEMORY_ENV, when set, names the folder instead."""
+    if os.environ.get(MEMORY_ENV):
+        return Path(os.environ[MEMORY_ENV])
+    slug = re.sub(r"[^A-Za-z0-9]", "-", str(main_folder(project)))
+    return Path.home() / ".claude" / "projects" / slug / "memory"
 
 
 def shown(names: list[str]) -> str:
@@ -434,4 +503,4 @@ def memory_line(folder: Path) -> list[str]:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run_sweep(*sys.argv[2:]) if sys.argv[1:2] == ["sweep"] else main())

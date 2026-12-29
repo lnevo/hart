@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import contextlib
-import json
 import math
 import os
 import shlex
@@ -10,13 +9,13 @@ import subprocess
 import time
 from datetime import datetime, UTC
 from pathlib import Path
-from typing import NamedTuple
 
 from hartlib.core.paths import main_checkout
 import job_record
 import ship_locks
-from ship_base import PY, ShipError, gh, git, run, say
+from ship_base import PY, ShipError, git, run, say
 from ship_locks import git_in, linked, stray
+from ship_prs import GH_TIMEOUT, Tree, ask, by_branch, left, merged_at, open_pr
 from ship_report import HOLD_AFTER, NO_PR, PARTLY, QUIET, WAITING, doubt, DOUBTS, verdict
 
 RESCUE = "refs/rescue/"
@@ -30,25 +29,12 @@ LSOF_PATH = "/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/bin:/opt/homebrew/bin"  # 
 STOPPED = frozenset(
     "CHERRY_PICK_HEAD MERGE_HEAD REVERT_HEAD BISECT_START BISECT_LOG rebase-merge rebase-apply sequencer".split()
 ) | {"index.lock"}
-GH_TIMEOUT = 10  # why: each tree costs up to two gh calls, and the hook stops the sweep at 45 s
-BUDGET = 20  # why: the session-start hook stops the sweep at 45 s, and one removal can take 10 s
+ASK_AGAIN = "ask GitHub again"
+BUDGET = 20  # why:the session-start hook stops the sweep at 45 s, and one removal can take 10 s
 
 
 class OutOfTime(ShipError):
     pass
-
-
-class Tree(NamedTuple):
-    path: Path
-    branch: str
-    head: str
-    lock: str = ""
-    hold: str = ""  # why: the merge time of a tree with changes, which is moved aside and never deleted
-    deadline: float = math.inf
-
-
-def left(tree: Tree, most: float = 120) -> float:
-    return max(1.0, min(most, tree.deadline - time.monotonic()))
 
 
 def registered(main: Path, most: float = 120) -> list[Tree]:
@@ -68,57 +54,6 @@ def registered(main: Path, most: float = 120) -> list[Tree]:
 
 def in_place(main: Path, tree: Tree) -> bool:
     return tree.path.parent == main / ".claude/worktrees"
-
-
-def ask(main: Path, tree: Tree, state: str, fields: str) -> subprocess.CompletedProcess[str]:
-    how = ("--head", tree.branch, "--state", state, "--json", fields)
-    try:
-        return gh(main, "pr", "list", *how, check=False, timeout=left(tree, GH_TIMEOUT))
-    except OSError as exc:
-        raise ShipError(f"gh did not run ({exc})") from exc
-
-
-def open_pr(main: Path, tree: Tree) -> str:
-    done = ask(main, tree, "open", "number")
-    try:
-        return ", ".join(f"#{p['number']}" for p in json.loads(done.stdout)) if done.returncode == 0 else "unreadable"
-    except ValueError:
-        return "unreadable"
-
-
-def merged_at(main: Path, tree: Tree, fetch: bool = True) -> str:
-    done = ask(main, tree, "merged", "mergedAt,headRefOid")
-    try:
-        listed = json.loads(done.stdout if done.returncode == 0 else "")
-    except ValueError as exc:
-        raise ShipError("cannot tell if its PR merged (gh pr list failed)") from exc
-    # why: a new worktree that reuses an old topic is not merged; only a PR whose head is this HEAD or holds it is
-    verdicts = [holds(main, str(p.get("headRefOid") or ""), tree, fetch) if tree.head else False for p in listed]
-    own = [p for p, v in zip(listed, verdicts) if v]
-    if not own and None in verdicts:
-        raise ShipError("PR head not local")
-    return (max(str(p.get("mergedAt") or "") for p in own) or "unknown") if own else ""
-
-
-def holds(main: Path, pr_head: str, tree: Tree, fetch: bool = True) -> bool | None:
-    """Whether the PR head is the tree's or holds it; None when git cannot tell (even after a fetch of the PR head)."""
-    if not pr_head:
-        return False
-    if pr_head == tree.head:
-        return True
-
-    def ask_git(*args: str) -> int:
-        return subprocess.run(["git", *args], cwd=main, capture_output=True, timeout=left(tree, GH_TIMEOUT)).returncode
-
-    ancestor = ("merge-base", "--is-ancestor", tree.head, pr_head)
-    try:
-        code = ask_git(*ancestor)
-        if code == 128 and fetch:  # why: git cannot read the commit: this clone never fetched the PR's branch
-            ask_git("fetch", "-q", "origin", pr_head)
-            code = ask_git(*ancestor)
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise ShipError(f"cannot tell if its PR merged ({exc})") from exc
-    return None if code == 128 else code == 0
 
 
 def idle_on_main(main: Path, tree: Tree) -> str:
@@ -644,8 +579,7 @@ def standing(main: Path, tree: Tree) -> str:
         if not tree.branch:
             remote = on_main or ship_locks.read_git(main, "branch", "-r", "--contains", tree.head)
             return "idle" if remote else "unpushed"
-        done = ask(main, tree, "all", "state")
-        states = [pr["state"] for pr in json.loads(done.stdout if done.returncode == 0 else "")]
+        states = [pr["state"] for pr in ask(main, tree, "all", "state")]
         if "OPEN" in states:
             return "open-pr"
         own = "no-pr-ahead" if not on_main else "no-pr-dirty" if changed(tree) else ""
@@ -730,6 +664,8 @@ def judge(main: Path, tree: Tree, only: str, fetch: bool, deadline: float, stamp
             raise OutOfTime(f"{tree.path.name} is kept: out of time")
         if dry:
             return would(main, tree, gitdir, "; ".join(rules))
+        if tree.prs is not None:
+            return ASK_AGAIN
         if gitdir:
             return hold(main, tree, lock, gitdir)
         return remove(main, tree, "; ".join(rules), lock, deadline)
@@ -756,14 +692,19 @@ def sweep(
     mine = [t for t in mine if t.branch and (not only or t.branch == only)]
     rest = [t for t in listed[1:] if t not in mine and not ship_locks.held(t.path) and (t.path / ".git").exists()]
     todo = mine + (rest if report is not None else [])
+    asked = [] if only or time.monotonic() > end else [t.branch for t in todo if t.branch]
+    prs = by_branch(main, asked, max(1.0, min(GH_TIMEOUT, end - time.monotonic())))
     for i, tree in enumerate(todo):
-        stamps: list[str] = []
+        known, stamps = tree._replace(prs=prs.get(tree.branch)), []
         if time.monotonic() - started > budget:
             lines.append(doubt(f"left {len(todo) - i}: out of time, the next sweep goes on"))
             break
         try:
             fetch = online and time.monotonic() - started < budget
-            line = judge(main, tree, only, fetch, started + budget, stamps, dry) if tree in mine else ""
+            line = judge(main, known, only, fetch, started + budget, stamps, dry) if tree in mine else ""
+            if line == ASK_AGAIN:  # why: the one list call only spares calls; every check runs again on live answers
+                stamps.clear()
+                line = judge(main, tree, only, fetch, started + budget, stamps, dry)
         except (ShipError, ship_locks.GateShut) as exc:
             text = str(exc).splitlines()[0]
             late = isinstance(exc, OutOfTime) or time.monotonic() - started > budget
@@ -772,7 +713,7 @@ def sweep(
                 break
             line = text if text.startswith(PARTLY) else f"kept {tree.path.name}: {text}"
         if report is not None:
-            report.append(entry(main, tree, line, stamps[0] if stamps else "", NO_PR not in stamps))
+            report.append(entry(main, known, line, stamps[0] if stamps else "", NO_PR not in stamps))
         if line.startswith("kept ") and verdict(tree.path.name, line)[0] == "waiting":
             line = line.replace("kept", "waiting", 1)
         if line:
