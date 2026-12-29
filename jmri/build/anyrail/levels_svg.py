@@ -49,6 +49,10 @@ import plan_bands  # noqa: E402
 import plan_source  # noqa: E402
 from map_error import MapError  # noqa: E402
 
+hartlib.root.use("jmri/build/anyrail")
+import level_labels  # noqa: E402
+from level_labels import Line, Point, crossing, to_segment  # noqa: E402
+
 Level = Literal["staging", "main", "upper"]
 LEVELS: tuple[Level, Level, Level] = ("staging", "main", "upper")  # lowest to highest
 
@@ -128,10 +132,8 @@ class LevelCut(TypedDict):
     high_cm: float
 
 
-Point = tuple[float, float]
 Point3 = tuple[float, float, float]
 Segment3 = tuple[Point3, Point3]
-Line = tuple[float, float, float, float]  # (x1, y1, x2, y2)
 Heights = Mapping[float, Level]  # {height cm the turnouts sit at: its level}
 Names = Mapping[Level, Mapping[str, str]]  # labels(): {level: {plan label: owner's switch number}}
 
@@ -362,32 +364,9 @@ def helix_walk(parts: Sequence[Part], links: Iterable[Link], chain: set[int]) ->
     return out
 
 
-def _crossing(
-    p1: Sequence[float], p2: Sequence[float], q1: Sequence[float], q2: Sequence[float]
-) -> tuple[float, float] | None:
-    """(t, u) where segment p1-p2 crosses segment q1-q2 at p1 + t (p2 - p1) = q1 + u (q2 - q1), or None when they do
-    not cross (touching at an end, or running along each other, does not count)."""
-    rx, ry = p2[0] - p1[0], p2[1] - p1[1]
-    sx, sy = q2[0] - q1[0], q2[1] - q1[1]
-    den = rx * sy - ry * sx
-    if abs(den) < 1e-12:
-        return None
-    qx, qy = q1[0] - p1[0], q1[1] - p1[1]
-    t, u = (qx * sy - qy * sx) / den, (qx * ry - qy * rx) / den
-    return (t, u) if 0 < t < 1 and 0 < u < 1 else None
-
-
 def _crosses(p1: Sequence[float], p2: Sequence[float], q1: Sequence[float], q2: Sequence[float]) -> bool:
     """True when segment p1-p2 crosses segment q1-q2."""
-    return _crossing(p1, p2, q1, q2) is not None
-
-
-def _to_segment(q: Sequence[float], a: Sequence[float], b: Sequence[float]) -> float:
-    """Distance in plan from point q to segment a-b."""
-    dx, dy = b[0] - a[0], b[1] - a[1]
-    d2 = dx * dx + dy * dy
-    t = 0.0 if d2 == 0 else max(0.0, min(1.0, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / d2))
-    return math.dist(q[:2], (a[0] + t * dx, a[1] + t * dy))
+    return crossing(p1, p2, q1, q2) is not None
 
 
 def top_layer(walk: Sequence[tuple[int, Sequence[Point3]]], others: Sequence[Segment3] = ()) -> TopLayer | None:
@@ -407,7 +386,7 @@ def top_layer(walk: Sequence[tuple[int, Sequence[Point3]]], others: Sequence[Seg
             step = math.dist(a[:2], q[:2])
             s += step
             old = [o for o in segs if s - o[2] > SELF_GAP_CM]
-            under = any(_to_segment(q, o[0], o[1]) < OVERLAP_CM or _crosses(a, q, o[0], o[1]) for o in old) or any(
+            under = any(to_segment(q, o[0], o[1]) < OVERLAP_CM or _crosses(a, q, o[0], o[1]) for o in old) or any(
                 _higher(a, q, o) for o in others
             )
             if under:
@@ -421,7 +400,7 @@ def top_layer(walk: Sequence[tuple[int, Sequence[Point3]]], others: Sequence[Seg
 
 def _higher(a: Point3, q: Point3, other: Segment3) -> bool:
     """True when segment `other` ((x, y, z), (x, y, z)) crosses a-q and lies more than CLEAR_CM above it there."""
-    hit = _crossing(a, q, other[0], other[1])
+    hit = crossing(a, q, other[0], other[1])
     if hit is None:
         return False
     t, u = hit
@@ -575,7 +554,8 @@ class _Sheet:
         self.xs: list[float] = []
         self.ys: list[float] = []
         self.flex_cm, self.flex_n, self.ramp_cm = 0.0, 0, 0.0
-        self.switches: list[str] = []
+        self.track: list[Line] = []
+        self.switches: list[level_labels.Switch] = []
 
     def take(self, pts: Iterable[Sequence[float]]) -> None:
         for q in pts:
@@ -584,16 +564,23 @@ class _Sheet:
 
     def polyline(self, cls: str, pts: Sequence[Point]) -> None:
         self.take(pts)
+        self.track += [(*a, *b) for a, b in zip(pts, pts[1:])]
         self.out.append('<polyline class="%s" points="%s"/>' % (cls, poly(pts)))
 
     def turnout(self, p: Part, label: str) -> None:
-        for x1, y1, x2, y2 in turnout_lines(p):
+        lines = turnout_lines(p)
+        for x1, y1, x2, y2 in lines:
             self.out.append('<line class="to" x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f"/>' % (x1, y1, x2, y2))
         self.take([(a["x"], a["y"]) for a in p["ends"]])
         cx = sum(a["x"] for a in p["ends"]) / len(p["ends"])
         cy = sum(a["y"] for a in p["ends"]) / len(p["ends"])
-        self.out.append('<text class="tl" x="%.1f" y="%.1f">%s</text>' % (cx + 3, cy - 3, label))
-        self.switches.append(label)
+        self.switches.append(level_labels.Switch(label, (cx, cy), lines))
+
+    def label_switches(self) -> None:
+        for p in level_labels.place(self.switches, self.track):
+            if p.leader:
+                self.out.append('<line class="tk" x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f"/>' % p.leader)
+            self.out.append('<text class="tl" x="%.1f" y="%.1f">%s</text>' % (p.x, p.y, p.label))
 
     def bbox(self) -> list[float]:
         if not self.xs:
@@ -640,6 +627,7 @@ def draw(
     for p in parts:
         if where[p["index"]] == level and p["index"] not in partial:
             _draw_part(sheet, p, ramp, names or {})
+    sheet.label_switches()
     on_level = [p for p in parts if where[p["index"]] == level]
     counts = LevelCounts(
         switches=len(sheet.switches),
@@ -649,7 +637,7 @@ def draw(
         flex_m=round(sheet.flex_cm / 100, 2),
         ramp_m=round(sheet.ramp_cm / 100, 2),
         bbox=sheet.bbox(),
-        labels=sorted(sheet.switches, key=switch_key),
+        labels=sorted((s.label for s in sheet.switches), key=switch_key),
     )
     return "\n".join(sheet.out) + "\n", counts
 
@@ -763,7 +751,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     try:
         files = build(a.plan)
-    except (LevelsError, reader.PlanError, OSError) as e:
+    except (LevelsError, level_labels.LabelError, reader.PlanError, OSError) as e:
         print(f"levels_svg: {e}", file=sys.stderr)
         return 2
     except ValueError as e:  # an empty level or a plan with no ramps reaches max() or min()
