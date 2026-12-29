@@ -281,7 +281,7 @@ def api_spend(path: Path, now: datetime) -> dict[str, Any] | None:
     return out
 
 
-# why: the API grant is given on the 21st (Eastern) and ends a month later, so a balance reading holds until the next one
+# why: the API grant is given on the 21st (New York time) and ends a month later, so a balance reading holds until the next one
 def grant_open(now: datetime) -> datetime:
     opened = as_ny(now).replace(day=21, hour=0, minute=0, second=0, microsecond=0)
     if opened > as_ny(now):
