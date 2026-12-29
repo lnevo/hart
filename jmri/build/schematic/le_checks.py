@@ -30,7 +30,7 @@ def mast_turnouts(rows: list[dict], facts: dict | None = None) -> dict[str, tupl
     if facts is None:
         try:
             facts = sdm.mast_facts()
-        except sdm.StagingMapError as exc:
+        except sdm.LowerLevelMapError as exc:
             raise BuildError(f"lower level device map: {exc}") from exc
     name = level_masts_lib.PATH.name
     out = {mast: (name, f["turnout"] if f["kind"] == "turnout" else None, f["kind"]) for mast, f in facts.items()}

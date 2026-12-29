@@ -246,7 +246,7 @@ class CommittedData(RepoReadOnly, unittest.TestCase):
         self.assertEqual(rows, sorted(rows, key=key))
         self.assertEqual({r["level"] for r in rows}, {"1", "2"})
         placed = {m["mast"] for m in self.gen + self.virtual}
-        mine = [r for r in rows if r["level"] == dabm.STAGING_LEVEL]
+        mine = [r for r in rows if r["level"] == dabm.LOWER_LEVEL]
         self.assertEqual({r["mast"] for r in mine}, placed)
         virtual = {m["mast"] for m in self.virtual}
         for r in rows:

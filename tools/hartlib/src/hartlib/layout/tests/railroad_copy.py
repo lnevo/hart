@@ -58,13 +58,13 @@ class Copy(unittest.TestCase):
         self.assertEqual(len(hit), 1, f"{layer} {user}: {len(hit)} rows")
         return hit[0]
 
-    def add_staging_row(self, **columns: str) -> None:
+    def add_lower_level_row(self, **columns: str) -> None:
         """A lower level (level 1) row of the master copy."""
         add(self.src.devices, **{"level": "1", **columns})
 
-    def staging_row(self, **columns: str) -> dict[str, str]:
-        """A row in read_staging_rows' form (railroad_facts.STAGING_COLUMNS), blank but for `columns`."""
-        return {**dict.fromkeys(R.STAGING_COLUMNS, ""), **columns}
+    def lower_level_row(self, **columns: str) -> dict[str, str]:
+        """A row in read_lower_level_rows' form (railroad_facts.LOWER_LEVEL_COLUMNS), blank but for `columns`."""
+        return {**dict.fromkeys(R.LOWER_LEVEL_COLUMNS, ""), **columns}
 
     def problems(self, invariant: str, upto: str = "masts") -> list[str]:
         """The problems one invariant finds in the copy (the tables layer reads the checkout's tables.xml)."""

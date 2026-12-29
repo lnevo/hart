@@ -54,7 +54,7 @@ def built():
     return BUILT
 
 
-def staging_turnout(e):
+def lower_level_turnout(e):
     """True for a switch binding that commands a lower level M2T turnout (main and upper ones are internal, IT)."""
     return e["routes"]["B"]["ROUTECOMMAND"]["JMRIPREFIX"] == "M2T"
 
@@ -66,15 +66,15 @@ class Whole(unittest.TestCase):
         k = built()
         c, F = k["committed"], k["F"]
         self.assertEqual(
-            sum(staging_turnout(e) for e in c["switches"].values()), sum(len(sw.legs) for sw in F.switches.values())
+            sum(lower_level_turnout(e) for e in c["switches"].values()), sum(len(sw.legs) for sw in F.switches.values())
         )
-        level = {B.bdm.base(key) for key, e in c["switches"].items() if not staging_turnout(e)}
+        level = {B.bdm.base(key) for key, e in c["switches"].items() if not lower_level_turnout(e)}
         self.assertEqual(
             level,
             {u.removeprefix("Switch ") for u, sn in F.turnouts.items() if sn.startswith(level_devices.TURNOUT_PREFIX)},
         )
-        staging_masts = [sg for sg in k["bands"][k["bi"]][2].get("signals") or () if sg["kind"] != "virtual"]
-        self.assertEqual(len(c["masts"]), len(staging_masts) + len(B.level_masts.visible_names(levels=(2, 3))))
+        lower_level_masts = [sg for sg in k["bands"][k["bi"]][2].get("signals") or () if sg["kind"] != "virtual"]
+        self.assertEqual(len(c["masts"]), len(lower_level_masts) + len(B.level_masts.visible_names(levels=(2, 3))))
 
 
 class StagingSwitches(unittest.TestCase):
@@ -82,7 +82,7 @@ class StagingSwitches(unittest.TestCase):
         k = built()
         self.F, self.band, self.opts = k["F"], k["bands"][k["bi"]][1], k["bands"][k["bi"]][2]
         self.committed = k["committed"]
-        self.stored = B.staging_names(self.band, B.pd.DATA)
+        self.stored = B.lower_level_names(self.band, B.pd.DATA)
         self.os_of = B.os_blocks(self.band, self.F, self.stored)
 
     def test_os_blocks_one_per_switch_node(self):
@@ -143,7 +143,7 @@ class Helix(unittest.TestCase):
             self.assertEqual(B.track_block(plan, k["F"].helix), h["block"])
         self.assertEqual(B.track_block("K-2", k["F"].helix), "Track K-2")
         band = k["bands"][k["bi"]][1]
-        stored = B.staging_names(band, B.pd.DATA)
+        stored = B.lower_level_names(band, B.pd.DATA)
         found = {}
         for sid, s in band["strands"].items():
             got = B.helix_block(("track", f"b{k['bi']}:{sid}"), helix, stored)
@@ -177,7 +177,7 @@ class Blocks(unittest.TestCase):
         k = built()
         self.k = k
         band = k["bands"][k["bi"]][1]
-        self.stored = B.staging_names(band, B.pd.DATA)
+        self.stored = B.lower_level_names(band, B.pd.DATA)
         out_sw = B.switch_bindings(band, k["F"], B.os_blocks(band, k["F"], self.stored), self.stored)
         named = {key: {"block": v["block"]} for key, v in out_sw.items()}
         level_sw = self.level_switches()

@@ -120,8 +120,8 @@ class BeanCells(unittest.TestCase):
         self.assertEqual(got["Head 108L"], ("", f"CP 107 | Switch 107 | {NOTE} | planned IH3332 (draft)"))
 
     def test_a_row_that_makes_no_bean_has_its_cells_emptied(self) -> None:
-        staging = row(level="1", layer="block", user_name="Track 1", start="x", bean_comment="y")
-        self.assertEqual(self.cells(staging), {"Track 1": ("", "")})
+        lower_level = row(level="1", layer="block", user_name="Track 1", start="x", bean_comment="y")
+        self.assertEqual(self.cells(lower_level), {"Track 1": ("", "")})
 
     def test_a_field_detector_starts_as_it_reports_and_names_its_wiring(self) -> None:
         det = dict(self.det, assignment="field", wiring="Node: 4 Sensor: 3")

@@ -40,29 +40,29 @@ def load(name: str) -> ModuleType:
 
 class AuditBindings(unittest.TestCase):
     apc: ClassVar[ModuleType]
-    staging: ClassVar[Any]
+    lower_level: ClassVar[Any]
 
     @classmethod
     def setUpClass(cls) -> None:
         cls.apc = load("audit_panel_contracts")
-        cls.staging = cls.apc.load_staging_masts()
+        cls.lower_level = cls.apc.load_lower_level_masts()
 
     def panel(self):
         root = tables.read(paths.TABLES_XML)
         audit = self.apc.Audit("t", Path("t"))
         return self.apc.select_panel(root, audit)
 
-    def run_audit(self, panel, staging=None):
+    def run_audit(self, panel, lower_level=None):
         audit = self.apc.Audit("t", Path("t"))
         self.apc.audit_bindings(
-            panel, self.staging if staging is None else staging, audit, levels=self.apc.draws_levels(panel)
+            panel, self.lower_level if lower_level is None else lower_level, audit, levels=self.apc.draws_levels(panel)
         )
         return audit
 
     def test_the_repo_panel_binds_every_staging_mast_where_it_belongs(self) -> None:
         audit = self.run_audit(self.panel())
         self.assertEqual([], audit.errors)
-        self.assertLessEqual({m.mast for m in self.staging}, {b[3] for b in audit.facts["bindings"]})
+        self.assertLessEqual({m.mast for m in self.lower_level}, {b[3] for b in audit.facts["bindings"]})
 
     def test_a_mast_moved_to_a_slot_facing_another_block_is_an_error(self) -> None:
         panel = self.panel()
@@ -121,7 +121,7 @@ class AuditBindings(unittest.TestCase):
             lines = self.apc.MASTS.read_text(encoding="utf-8").splitlines(keepends=True)
             path.write_text("".join(lines[:1] + lines[5:7]), encoding="utf-8")  # the header and two lower level rows
             with mock.patch.object(self.apc, "MASTS", path):
-                rows = self.apc.load_staging_masts()
+                rows = self.apc.load_lower_level_masts()
         self.assertEqual(
             [("Mast 2L", 1, ("OS Switch 1",)), ("Mast 2R", 1, ("OS Switch 1",))],
             [(m.mast, m.level, m.protects) for m in rows],
@@ -137,8 +137,8 @@ class AuditBindings(unittest.TestCase):
         self.assertTrue(any(name in e and "found 0" in e for e in errors), errors)
 
     def test_a_bound_mast_no_file_names_is_an_error(self) -> None:
-        errors = self.run_audit(self.panel(), self.staging[1:]).errors
-        self.assertTrue(any("no mast file names" in e and self.staging[0].mast in e for e in errors), errors)
+        errors = self.run_audit(self.panel(), self.lower_level[1:]).errors
+        self.assertTrue(any("no mast file names" in e and self.lower_level[0].mast in e for e in errors), errors)
 
 
 class AuditSettings(unittest.TestCase):
@@ -204,9 +204,9 @@ class AuditSettings(unittest.TestCase):
 
     def test_virtual_masts_must_agree_with_devices_csv(self) -> None:
         root = tables.read(paths.TABLES_XML)
-        staging = self.apc.load_staging_masts()
+        lower_level = self.apc.load_lower_level_masts()
         flipped = [
-            dataclasses.replace(m, system_name="") if m.system_name.startswith("IF$vsm:") else m for m in staging
+            dataclasses.replace(m, system_name="") if m.system_name.startswith("IF$vsm:") else m for m in lower_level
         ]
         audit = self.apc.Audit("t", Path("t"))
         self.apc.audit_masts(root, flipped, audit)

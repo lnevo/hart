@@ -36,7 +36,7 @@ DEVICE_MAP = (
 # band is drawn under it; its candidate is the one the owner approves alone (the lower level candidate). Every level's
 # beans are the generator's base's (hartlib.layout.tables_build.base), so the level says only where a band's
 # names come from.
-STAGING_LEVELS = frozenset({int(railroad.STAGING_LEVEL)})
+LOWER_LEVELS = frozenset({int(railroad.LOWER_LEVEL)})
 
 BLOCK_SYS = level_devices.BLOCK_PREFIX
 LAYOUT_BLOCK_FIRST = level_devices.LAYOUT_BLOCK_FIRST
@@ -227,20 +227,20 @@ def find_band(bands: Sequence[Band], level: int, height: HeightAsked = ANY, data
 
 
 def base_bands(bands: Sequence[Band]) -> list[int]:
-    """The indexes of the lower level's bands (STAGING_LEVELS): the lower level candidate's bands."""
-    return [i for i, lv in enumerate(band_levels(bands)) if lv in STAGING_LEVELS]
+    """The indexes of the lower level's bands (LOWER_LEVELS): the lower level candidate's bands."""
+    return [i for i, lv in enumerate(band_levels(bands)) if lv in LOWER_LEVELS]
 
 
 def base_band(bands: Sequence[Band]) -> int:
-    """The index of the one band of the lower level (find_band at each of STAGING_LEVELS): the lower level
+    """The index of the one band of the lower level (find_band at each of LOWER_LEVELS): the lower level
     candidate's band. BuildError when there is none, or more than one."""
     places = band_places(bands)
-    found = sorted(i for lv in STAGING_LEVELS for i in _at(places, lv))
+    found = sorted(i for lv in LOWER_LEVELS for i in _at(places, lv))
     if len(found) != 1:
         if not found:
-            find_band(bands, min(STAGING_LEVELS))  # stops, naming every band's place
+            find_band(bands, min(LOWER_LEVELS))  # stops, naming every band's place
         raise BuildError(
-            f"the lower levels {sorted(STAGING_LEVELS)} have {len(found)} bands ("
+            f"the lower levels {sorted(LOWER_LEVELS)} have {len(found)} bands ("
             + ", ".join(repr(bands[i][0]) for i in found)
             + "); the build draws one"
         )
@@ -388,7 +388,7 @@ def bare(label: str) -> str:
 
 
 @functools.cache
-def staging_switches() -> dict[int, railroad.Switch]:
+def lower_level_switches() -> dict[int, railroad.Switch]:
     """The lower level switches, read once per run (hartlib.layout.railroad: the level 1 rows of switches.csv and each
     switch's turnout row of the device master). BuildError names the file and row that cannot be read."""
     try:
@@ -398,8 +398,8 @@ def staging_switches() -> dict[int, railroad.Switch]:
 
 
 def switch_idents() -> dict[str, str]:
-    """{switch number as text: its live Layout Editor ident} of every lower level switch (staging_switches)."""
-    return {str(n): sw.le_ident for n, sw in staging_switches().items()}
+    """{switch number as text: its live Layout Editor ident} of every lower level switch (lower_level_switches)."""
+    return {str(n): sw.le_ident for n, sw in lower_level_switches().items()}
 
 
 def main_upper_device_map(path: Path = DEVICE_MAP) -> railroad.DeviceMap:

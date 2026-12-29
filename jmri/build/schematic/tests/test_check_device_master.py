@@ -505,14 +505,14 @@ class CheckParts(Master):
 
     def test_a_bad_staging_row_skips_the_drawing_and_not_the_tables(self):
         lines = self.edited({("1", "OS Switch 9"): dict(cp="Nowhere"), ("2", "Switch 107"): dict(jmri_name="IT107")})
-        got, loaded = self.run_check(lines, cdm.sdm.StagingMapError("load ran"))
+        got, loaded = self.run_check(lines, cdm.sdm.LowerLevelMapError("load ran"))
         self.assertFalse(loaded.called)
         self.assertEqual(len([p for p in got if "cp 'Nowhere'" in p]), 1, got)
         self.assertIn("turnout Switch 107: tables.xml has 'IT:HART:C3:107', not IT107", got)
 
     def test_a_drawing_error_leaves_the_tables_check_running(self):
         lines = self.edited({("2", "Switch 107"): dict(jmri_name="IT107")})
-        got, _loaded = self.run_check(lines, cdm.sdm.StagingMapError("the drawing broke"))
+        got, _loaded = self.run_check(lines, cdm.sdm.LowerLevelMapError("the drawing broke"))
         self.assertIn("the drawing broke", got)
         self.assertIn("turnout Switch 107: tables.xml has 'IT:HART:C3:107', not IT107", got)
 
@@ -542,7 +542,7 @@ class StagingLoad(unittest.TestCase):
             ("FB Switch 1 N", dict(trial_name="Track Nowhere"), "a fb row has a trial_name"),
             ("Switch 3", dict(trial_name="Switch 1"), r"trial_name Switch 1 is .*'s as well"),
         ):
-            with self.subTest(msg=msg), self.assertRaisesRegex(sdm.StagingMapError, msg):
+            with self.subTest(msg=msg), self.assertRaisesRegex(sdm.LowerLevelMapError, msg):
                 self._load(user, **cols)
 
     def test_the_interlockings_are_the_ones_given(self):
@@ -559,7 +559,7 @@ class StagingLoad(unittest.TestCase):
             next(r for r in rows if r["level"] == "1" and r["user_name"] == "OS Switch 9")["cp"] = "Nowhere"
 
         dm = self._copy(edit)[0]
-        with self.assertRaisesRegex(sdm.StagingMapError, "cp 'Nowhere' is no level 1 control point"):
+        with self.assertRaisesRegex(sdm.LowerLevelMapError, "cp 'Nowhere' is no level 1 control point"):
             sdm.load(self.band, sdm.LoadOptions(device_map=dm))
         sdm.load(self.band, sdm.LoadOptions(device_map=dm, interlockings_path=il))
 

@@ -218,11 +218,11 @@ class TheWriters(unittest.TestCase):
         self.assertIn(row["user_name"], got[0])
 
     def test_the_device_maps_leave_out_spare_and_status_rows_and_split_levels(self):
-        staging = D.device_map_rows([r.cells() for r in D.load(self.files)], ("1",))
+        lower_level = D.device_map_rows([r.cells() for r in D.load(self.files)], ("1",))
         both = D.device_map_rows([r.cells() for r in D.load(self.files)], ("2", "3"))
-        self.assertEqual({r["level"] for r in staging}, {"1"})
+        self.assertEqual({r["level"] for r in lower_level}, {"1"})
         self.assertEqual({r["level"] for r in both}, {"2"})
-        names = {r["user_name"] for r in staging}
+        names = {r["user_name"] for r in lower_level}
         self.assertFalse(names & {"unused Block 2-2", "SML Mode", "Turnout FB status"})
 
     WRITER = "build_device_map.py"  # every level's rows, masts and heads too (naming-layers step 12)

@@ -96,7 +96,7 @@ def end_key(node: Mapping[str, Any], port: str, node_id: str = "", helix: bool |
     """A track end's key in a plan graph: at a junction (`node`, a graph node whose label is already relabelled) its
     label, else `node_id`, with a moved switch's star dropped, then the `port` the track leaves it by ("17C",
     "103AB"); at a track end "helix" (`helix`; default: the node's sub is helix) or "end". The one end key of
-    plan_runs and build_main_route.staging_keys (strand_keys.end_key gives the drawing's, the same keys)."""
+    plan_runs and build_main_route.lower_level_keys (strand_keys.end_key gives the drawing's, the same keys)."""
     if node["kind"] != "end":
         return f"{(node.get('label') or node_id).rstrip('*')}{port}"
     if helix is None:

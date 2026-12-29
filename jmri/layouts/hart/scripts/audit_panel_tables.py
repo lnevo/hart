@@ -73,7 +73,7 @@ def continuing_closed_idents(path: Path | None = None) -> tuple[str, ...]:
     ident = {
         r.switch: r.le_ident
         for r in rows
-        if r.level == levels.STAGING and r.switch in CONTINUING_CLOSED_SWITCHES and r.le_ident
+        if r.level == levels.LOWER and r.switch in CONTINUING_CLOSED_SWITCHES and r.le_ident
     }
     missing = [n for n in CONTINUING_CLOSED_SWITCHES if n not in ident]
     if missing:

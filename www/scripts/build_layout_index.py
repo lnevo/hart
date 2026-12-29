@@ -114,7 +114,7 @@ def load_names(path: Path) -> tuple[dict[str, NameRecord], dict[str, NameRecord]
     by_hw: dict[str, NameRecord] = {}
     by_name: dict[str, NameRecord] = {}
     for row in device_master.load(path):
-        if row.level_cell != railroad_facts.STAGING_LEVEL:
+        if row.level_cell != railroad_facts.LOWER_LEVEL:
             continue
         rec: NameRecord = {
             "current": row.user_name,

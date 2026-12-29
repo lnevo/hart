@@ -101,7 +101,7 @@ class WiredHeads(unittest.TestCase):
 
 
 class Rebuild(unittest.TestCase):
-    """staging_masts on the repo's data (built once), and on a copy of its device files and wiring.csv."""
+    """lower_level_masts on the repo's data (built once), and on a copy of its device files and wiring.csv."""
 
     @classmethod
     def setUpClass(cls):
@@ -110,14 +110,14 @@ class Rebuild(unittest.TestCase):
 
     @classmethod
     def build_with(cls, wiring_edit=None):
-        """staging_masts on a copy of the repo's two device files and of wiring.csv (`wiring_edit(text)`)."""
+        """lower_level_masts on a copy of the repo's two device files and of wiring.csv (`wiring_edit(text)`)."""
         with tempfile.TemporaryDirectory() as d:
             files = devices.pair_copy(Path(d))
             text = wiring.PATH.read_text(encoding="utf-8")
             wf = Path(d) / "wiring.csv"
             wf.write_text(wiring_edit(text) if wiring_edit else text, encoding="utf-8")
             with unittest.mock.patch.object(wiring, "PATH", wf):
-                return dabm.staging_masts(cls.sheet, [r.cells() for r in devices.load(files)], files)
+                return dabm.lower_level_masts(cls.sheet, [r.cells() for r in devices.load(files)], files)
 
     def test_the_rows_are_the_masts_then_their_heads(self):
         self.assertEqual([r["layer"] for r in self.got["rows"]], ["mast"] * 30 + ["head"] * 35)

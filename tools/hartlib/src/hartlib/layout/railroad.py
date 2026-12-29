@@ -64,7 +64,7 @@ from .railroad_facts import (  # noqa: F401  re-exported (railroad.read_switches
     LocalSwitch,
     MainUpperSwitch,
     PlanOverrides,
-    StagingDevices,
+    LowerLevelDevices,
     Sources,
     Mast,
     Switch,
@@ -74,14 +74,14 @@ from .railroad_facts import (  # noqa: F401  re-exported (railroad.read_switches
     join_main_upper,
     local_switches,
     read_switch_rows,
-    staging_switches,
+    lower_level_switches,
     read_device_map,
     read_hands,
     read_helix_tracks,
     read_interlockings,
     read_local_switches,
-    read_staging_devices,
-    read_staging_rows,
+    read_lower_level_devices,
+    read_lower_level_rows,
     no_train_pairs,
     read_plan_overrides,
     read_masts,
@@ -96,9 +96,9 @@ from .railroad_invariants import (  # noqa: F401
     _lcos_nodes,
     _masts,
     _name_clash,
-    _staging_devices,
+    _lower_level_devices,
     _plan_overrides,
-    _staging_blocks,
+    _lower_level_blocks,
     _switch_numbers,
     _tables,
 )
@@ -125,14 +125,14 @@ class Railroad:
 
     # inputs
     @cached_property
-    def staging_rows(self) -> list[tuple[int, dict[str, str]]]:
-        """The lower level's rows of the device master as read, once: staging_devices checks every row, switches look
-        only at theirs."""
-        return read_staging_rows(self.sources.devices)
+    def lower_level_rows(self) -> list[tuple[int, dict[str, str]]]:
+        """The lower level's rows of the device master as read, once: lower_level_devices checks every row, switches
+        look only at theirs."""
+        return read_lower_level_rows(self.sources.devices)
 
     @cached_property
-    def staging_devices(self) -> StagingDevices:
-        return read_staging_devices(self.sources.devices, self.staging_rows)
+    def lower_level_devices(self) -> LowerLevelDevices:
+        return read_lower_level_devices(self.sources.devices, self.lower_level_rows)
 
     @cached_property
     def switch_rows(self) -> list[SwitchRow]:
@@ -145,7 +145,9 @@ class Railroad:
     @cached_property
     def switches(self) -> dict[int, Switch]:
         """The lower level switches (level 1 of switches.csv)."""
-        return staging_switches(self.switch_rows, self.sources.switches, self.sources.devices, self.staging_rows)
+        return lower_level_switches(
+            self.switch_rows, self.sources.switches, self.sources.devices, self.lower_level_rows
+        )
 
     @cached_property
     def interlockings(self) -> list[Interlocking]:

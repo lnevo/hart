@@ -72,14 +72,14 @@ class Readers(Copy):
         """A bad lower level row elsewhere is the facts check's to report; it does not stop switch loading
         (cats_turnout_io.py loads switches)."""
         rr = R.Railroad(self.src)
-        rows = rr.staging_rows + [(999, self.staging_row(layer="turnout", user_name="Lamp 1", dcc="1x"))]
+        rows = rr.lower_level_rows + [(999, self.lower_level_row(layer="turnout", user_name="Lamp 1", dcc="1x"))]
         self.assertEqual(R.switch_turnouts(self.src.devices, rows, [1])[1]["system_name"], "M2T408")
         self.assertEqual(rr.switches[1].hardware, "M2T408")
         self.fails(
-            lambda: R.read_staging_devices(self.src.devices, rows),
+            lambda: R.read_lower_level_devices(self.src.devices, rows),
             "Lamp 1 \\(level 1, turnout\\): dcc is a number or blank",
         )
-        twice = rows + [(1000, self.staging_row(layer="turnout", user_name="Switch 1"))]
+        twice = rows + [(1000, self.lower_level_row(layer="turnout", user_name="Switch 1"))]
         self.fails(lambda: R.switch_turnouts(self.src.devices, twice, [1]), "two rows are both the turnout Switch 1")
 
     def test_a_switchs_hardware_and_dcc_are_its_turnout_rows_own_columns_its_cp_the_switch_lists(self) -> None:
@@ -190,30 +190,33 @@ class Readers(Copy):
         self.fails(lambda: R.read_masts(self.src.masts), "masts.csv line 7: mast Mast 2R: a visible mast faces a block")
 
     def test_read_masts_gives_the_rows_of_the_levels_asked_for(self) -> None:
-        staging = R.read_masts(self.src.masts, levels=(1,))
-        self.assertEqual((len(staging), staging[0].level, staging[0].mast, staging[0].line), (30, 1, "Bumper EH-1", 2))
+        lower_level = R.read_masts(self.src.masts, levels=(1,))
+        self.assertEqual(
+            (len(lower_level), lower_level[0].level, lower_level[0].mast, lower_level[0].line),
+            (30, 1, "Bumper EH-1", 2),
+        )
         self.assertEqual({m.level for m in R.read_masts(self.src.masts)}, {1, 2})
 
     def test_staging_devices_are_level_1_rows_of_the_device_layers(self) -> None:
-        sd = R.read_staging_devices(self.src.devices)
+        sd = R.read_lower_level_devices(self.src.devices)
         self.assertEqual(len(sd.rows), 250)
         self.assertEqual(sd.by_name[("turnout", "Switch 1")].system_name, "M2T408")
         self.assertNotIn(("sensor", "SML Mode"), sd.by_name)  # a panel status lamp is no device layer's
         self.assertIn("Track Barn", sd.names("block"))
 
     def test_staging_devices_name_and_dcc(self) -> None:
-        rows = R.read_staging_rows(self.src.devices)
+        rows = R.read_lower_level_rows(self.src.devices)
         self.fails(
-            lambda: R.read_staging_devices(self.src.devices, rows + [(999, self.staging_row(layer="turnout"))]),
+            lambda: R.read_lower_level_devices(self.src.devices, rows + [(999, self.lower_level_row(layer="turnout"))]),
             r"\(level 1, turnout\): user_name is empty",
         )
         change(self.src.devices, ("1", "turnout", "Switch 1"), dcc="1x")
-        self.fails(lambda: R.read_staging_devices(self.src.devices), "dcc is a number or blank, not '1x'")
+        self.fails(lambda: R.read_lower_level_devices(self.src.devices), "dcc is a number or blank, not '1x'")
 
     def test_switches_are_the_adr021_loader(self) -> None:
         self.append("switches", "2,9,9,,,,,,,,,,,")
         self.fails(lambda: R.Railroad(self.src).switches, r"lines 7 \(level 1\) and \d+ \(level 2\) both use Switch 9")
-        self.add_staging_row(
+        self.add_lower_level_row(
             layer="block",
             role="os",
             id="os:99",
@@ -311,7 +314,7 @@ class Readers(Copy):
         self.src.switches.write_text(text.replace("2,107,107,,,,L,plan,", "2,107,107,,,,,plan,", 1), encoding="utf-8")
         self.assertNotIn("107", R.read_hands(self.src.switches))
         # a row's shape is its key's (naming-layers step 14), but only the lower level's switches are bound to the live
-        # panels so far: a main row keyed by its OS block stops (code review: staging_switches and build_hands read
+        # panels so far: a main row keyed by its OS block stops (code review: lower_level_switches and build_hands read
         # OS-keyed rows as the lower level's)
         self.src.switches.write_text(
             text.replace("2,107,107,,,,L,plan,", "2,107,,os:107,block:107B,block:107C,L,owner,", 1), encoding="utf-8"
@@ -482,7 +485,7 @@ class Readers(Copy):
 
     def test_a_master_that_cannot_be_read(self) -> None:
         self.fails(lambda: R.read_device_map(self.tmp / "missing.csv"), "cannot read it")
-        self.fails(lambda: R.read_staging_rows(self.tmp / "missing.csv"), "cannot read it")
+        self.fails(lambda: R.read_lower_level_rows(self.tmp / "missing.csv"), "cannot read it")
         bad = self.tmp / "devices.csv"
         bad.write_text("level,layer\n2,mast\n", encoding="utf-8")
         self.fails(lambda: R.read_device_map(bad), "the header is not the master's columns")

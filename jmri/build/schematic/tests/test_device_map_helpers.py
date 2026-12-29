@@ -148,7 +148,7 @@ class Readers(TempFiles):
 
     def test_staging_nodes_are_lcos_nodes_level_1(self):
         want = {n.node for n in railroad.read_lcos_nodes(railroad.Sources.under().lcos_nodes) if n.level == 1}
-        self.assertEqual(bdm.staging_nodes(), want)
+        self.assertEqual(bdm.lower_level_nodes(), want)
         self.assertTrue(want)
 
 
@@ -161,7 +161,7 @@ class Places(unittest.TestCase):
     )
 
     def test_helix_ends_are_both_levels_switches(self):
-        helix = {"x": {"block": "Track Helix Outer", "staging_switch": "57", "level_switch": "131A"}}
+        helix = {"x": {"block": "Track Helix Outer", "lower_level_switch": "57", "level_switch": "131A"}}
         self.assertEqual(bdm.helix_ends(helix), {"Track Helix Outer": {"57", "131"}})
 
     def test_line_cp_puts_the_rows_own_level_first(self):
@@ -210,7 +210,7 @@ class StagingHelpers(TempFiles):
             bdm.piece_trials({0: {"s1": ["Track A"]}}, {0: {}}, {0: set()})
 
     def test_a_spare_is_named_by_its_input(self):
-        (row,) = as_built.as_built_spares(fake_blocks(pins=[inputs.StagingPin(3, "", 13, 0)]))
+        (row,) = as_built.as_built_spares(fake_blocks(pins=[inputs.LowerLevelPin(3, "", 13, 0)]))
         self.assertEqual(
             (
                 row["level"],
@@ -235,7 +235,7 @@ class StagingHelpers(TempFiles):
             ids={"Track Barn": "block:7A-13C"},
             tracks={"Track Barn": (track, None)},
             field={("1", "block:7A-13C"): field_row(jmri_comment=comment)},
-            wired={"block:7A-13C": inputs.StagingPin(2, "Track Barn", 13, 1, "block:7A-13C")},
+            wired={"block:7A-13C": inputs.LowerLevelPin(2, "Track Barn", 13, 1, "block:7A-13C")},
         )
 
     def test_a_blocks_detector_fills_the_occupancy_mark(self):
@@ -313,10 +313,10 @@ class StagingRowSteps(unittest.TestCase):
             ids={"H": "block:h", "T": "block:t"},
             helix={"H": {"37", "131"}},
             pins=[
-                inputs.StagingPin(2, "H", 13, 0, "block:h"),
-                inputs.StagingPin(3, "X", 13, 1, "block:x"),
-                inputs.StagingPin(4, "T", 13, 2, "block:t"),
-                inputs.StagingPin(5, "", 13, 3),
+                inputs.LowerLevelPin(2, "H", 13, 0, "block:h"),
+                inputs.LowerLevelPin(3, "X", 13, 1, "block:x"),
+                inputs.LowerLevelPin(4, "T", 13, 2, "block:t"),
+                inputs.LowerLevelPin(5, "", 13, 3),
             ],
         )
         as_built.check_pins(given)
@@ -354,12 +354,12 @@ class StagingRowSteps(unittest.TestCase):
         self.assertRegex(given.bad[0], r"the drawing has no block for: block B \(id block:b\)$")
 
     def test_spares_are_unblocked_pins_and_pins_on_a_part(self):
-        spare_pin, part_pin = inputs.StagingPin(2, "", 13, 0), inputs.StagingPin(3, "P", 13, 1, "block:p")
+        spare_pin, part_pin = inputs.LowerLevelPin(2, "", 13, 0), inputs.LowerLevelPin(3, "P", 13, 1, "block:p")
         given = fake_blocks(
             ids={"P": "block:p"},
             parts={"P": {}},
             field={("1", "x"): field_row(layer="occupancy", user_name="unused Block 13-1")},
-            pins=[spare_pin, part_pin, inputs.StagingPin(4, "T", 13, 2, "block:t")],
+            pins=[spare_pin, part_pin, inputs.LowerLevelPin(4, "T", 13, 2, "block:t")],
         )
         got = as_built.as_built_spares(given)
         self.assertEqual([r["user_name"] for r in got], ["unused Block 13-1", "unused Block 13-2"])
@@ -376,20 +376,20 @@ class TheSplit(TempFiles):
         "NODES",
         "OS_BLOCK",
         "PINS",
-        "STAGING_SHEET",
+        "LOWER_LEVEL_SHEET",
         "STATIONS",
         "UID",
         "WIRING",
         "Places",
-        "StagingPin",
+        "LowerLevelPin",
         "frozen_wires",
         "helix_pins",
         "loop_placeholder",
         "read_places",
-        "read_staging_pins",
-        "staging_cps",
-        "staging_nodes",
-        "staging_switches",
+        "read_lower_level_pins",
+        "lower_level_cps",
+        "lower_level_nodes",
+        "lower_level_switches",
         "wiring_rows",
     )
 
@@ -422,14 +422,14 @@ class TheSplit(TempFiles):
         "read_pins",
         "split_edges",
         "split_tracks",
-        "staging_layer",
+        "lower_level_layer",
         "xover_corners",
     )
 
     def test_the_builder_re_exports_the_node_allocator(self):
         import device_map_nodes as nodes
 
-        for name in ("CAP", "MAX_OU", "STAGING_LEVEL", "NoBoardRoom", "Nodes"):
+        for name in ("CAP", "MAX_OU", "LOWER_LEVEL", "NoBoardRoom", "Nodes"):
             with self.subTest(name=name):
                 self.assertIs(getattr(bdm, name), getattr(nodes, name))
 
@@ -524,11 +524,12 @@ class TheSplit(TempFiles):
         self.assertEqual(got.stdout.strip().splitlines()[-1], "__main__")
 
     def test_the_staging_layer_reads_the_builders_paths_when_called(self):
-        """builder() is the builder as it is then: a patched OUT reaches staging_part_names, as it did in one module."""
+        """builder() is the builder as it is then: a patched OUT reaches lower_level_part_names, as it did in one
+        module."""
         self.assertIs(as_built.builder(), bdm)
         with tempfile.TemporaryDirectory() as d, unittest.mock.patch.object(bdm, "OUT", Path(d) / devices.MASTER_FILE):
             with self.assertRaises(railroad.FactsError):  # no device files there: read from the patched folder
-                master.staging_part_names()
+                master.lower_level_part_names()
         with unittest.mock.patch.object(bdm, "OVERRIDES", Path("/nonexistent/plan_overrides.json")):
             self.assertEqual(schematic.block_overrides(), Path("/nonexistent") / "block_overrides.csv")
 

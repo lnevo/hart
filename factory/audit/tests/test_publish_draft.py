@@ -261,7 +261,7 @@ class SignalsCheck(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             tmp = Path(root) / "schematic"
             tmp.mkdir()
-            real_data, real_facts = self.bs.pd.DATA, self.bs.staging_facts
+            real_data, real_facts = self.bs.pd.DATA, self.bs.lower_level_facts
             for f in real_data.iterdir():  # both levels (lower, main_upper) solve from these
                 if f.is_file():
                     (tmp / f.name).write_bytes(f.read_bytes())
@@ -269,13 +269,13 @@ class SignalsCheck(unittest.TestCase):
             PD.layer_files.write({("signals", "lower"): committed}, tmp)
             if masts is not None:
                 chains = real_facts()[1]
-                self.bs.staging_facts = lambda: (masts, chains)
+                self.bs.lower_level_facts = lambda: (masts, chains)
             self.bs.pd.DATA = tmp
             try:
                 with contextlib.redirect_stdout(io.StringIO()):
                     return self.bs.main(["--check"])
             finally:
-                self.bs.pd.DATA, self.bs.staging_facts = real_data, real_facts
+                self.bs.pd.DATA, self.bs.lower_level_facts = real_data, real_facts
 
     def test_current_passes(self) -> None:
         committed = PD.layer_files.read("signals", "lower", self.bs.pd.DATA)
@@ -301,9 +301,9 @@ class SignalsCheck(unittest.TestCase):
 
     def test_a_solve_that_cannot_read_its_own_output_stops_clearly(self) -> None:
         # the lower level band is solved, and the solve reads signals.json, which build_signals writes
-        with mock.patch.object(self.bs.sdm, "staging_band", side_effect=ValueError("Expecting value: line 1")):
+        with mock.patch.object(self.bs.sdm, "lower_level_band", side_effect=ValueError("Expecting value: line 1")):
             with self.assertRaises(self.bs.SignalsError) as e:
-                self.bs.staging_facts()
+                self.bs.lower_level_facts()
         self.assertIn("signals.json, which this script writes", str(e.exception))
         self.assertIn("git checkout --", str(e.exception))
         self.assertIsInstance(e.exception.__cause__, ValueError)

@@ -140,22 +140,22 @@ class Switches(unittest.TestCase):
 
 class StagingTracks(unittest.TestCase):
     def test_a_track_of_one_block_is_that_block(self):
-        self.assertEqual(B.StagingTracks(CHAINS).block_between("TO3", "TO2", "t"), "Track Main")
+        self.assertEqual(B.LowerLevelTracks(CHAINS).block_between("TO3", "TO2", "t"), "Track Main")
 
     def test_no_track_two_tracks_or_a_bumper_stop(self):
-        tracks = B.StagingTracks(CHAINS)
+        tracks = B.LowerLevelTracks(CHAINS)
         with self.assertRaisesRegex(B.CatsPanelError, "no lower level tracks join TO2 and TO9"):
             tracks.block_between("TO2", "TO9", "t")
         with self.assertRaisesRegex(B.CatsPanelError, "no lower level tracks join"):
             tracks.block_between("TO1", "END", "t")  # a track to a bumper joins no two switches
-        twice = B.StagingTracks(CHAINS + [{"ends": [("TO2", "C"), ("TO1", "D")], "blocks": ["X"]}])
+        twice = B.LowerLevelTracks(CHAINS + [{"ends": [("TO2", "C"), ("TO1", "D")], "blocks": ["X"]}])
         with self.assertRaisesRegex(B.CatsPanelError, "2 lower level tracks join"):
             twice.block_between("TO1", "TO2", "t")
 
     def test_a_track_of_several_blocks_stops(self):
         # one desk cell takes one block: the device map must give the track to the block its gap leaves it in
         with self.assertRaisesRegex(B.CatsPanelError, "holds blocks OS Switch 1, OS Switch 2a; give it to the one"):
-            B.StagingTracks(CHAINS).block_between("TO1", "TO2", "t")
+            B.LowerLevelTracks(CHAINS).block_between("TO1", "TO2", "t")
 
     def test_the_35_37_track_is_its_own_part_block_on_the_staging_track(self):
         # the gap is at Switch 37's points: the whole track is Track 35-37, a part of OS Switch
@@ -166,7 +166,7 @@ class StagingTracks(unittest.TestCase):
             if os.environ.get("SCHEMATIC_REQUIRED") == "1":
                 raise
             self.skipTest(f"schematic-maps plugin not available: {exc}")
-        tracks = B.StagingTracks(B.staging_tracks())
+        tracks = B.LowerLevelTracks(B.lower_level_tracks())
         self.assertEqual(tracks.block_between("TOR36", "TO113", "t"), "Track 35-37")
 
 
@@ -177,7 +177,7 @@ class Blocks(unittest.TestCase):
         with self.assertRaisesRegex(B.CatsPanelError, "block 1-2: .* holds blocks OS Switch 1, OS Switch 2a"):
             B.block_bindings(b, facts(), names, named(b))  # the lower level track holds two blocks
         F = facts()
-        F.layout = B.StagingTracks([{"ends": [("TO1", "C"), ("TO2", "A")], "blocks": ["OS Switch 1"]}])
+        F.layout = B.LowerLevelTracks([{"ends": [("TO1", "C"), ("TO2", "A")], "blocks": ["OS Switch 1"]}])
         out = B.block_bindings(b, F, names, named(b))
         self.assertNotIn("name", out["OS Switch 1"])
         self.assertEqual(out["OS Switch 1"]["occupied"]["USER_NAME"], "BS OS Switch 1")

@@ -183,7 +183,7 @@ def store_names(
         try:
             store = strand_keys.NameStore(whole[name], source.owner, folder)
             named[bi] = strand_keys.strand_names(bands, joined, bi, store)
-        except strand_keys.StagingMapError as exc:
+        except strand_keys.LowerLevelMapError as exc:
             raise BlockError(f"the track names of {bands[bi][0]!r}: {exc}") from exc
     for t in found:
         edges = {edge_key(bands[t["band"]][1]["strands"][sid]["edge"]) for sid in t["strands"]}

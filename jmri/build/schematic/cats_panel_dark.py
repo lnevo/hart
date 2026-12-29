@@ -9,7 +9,7 @@ from cats_panel_facts import DEVICE_MAP, CatsPanelError, Facts
 from cats_panel_shapes import (
     LEVEL_SENSOR_PREFIX,
     MAIN_UPPER_DISCIPLINE,
-    STAGING_SENSOR_PREFIX,
+    LOWER_LEVEL_SENSOR_PREFIX,
     block_entry,
     level_band,
     level_bands,
@@ -77,9 +77,9 @@ class HelixNames(NamedTuple):
 def spec(system: str, user: str) -> dict[str, IoSpec]:
     """The IOSPECs a block bound to sensor `system` (user name `user`) takes, as the lower level's (occupancy_spec):
     JMRIPREFIX the system prefix (M2S, or IS for an internal sensor), DECADDR the rest of the system name."""
-    prefix = STAGING_SENSOR_PREFIX if system.startswith(STAGING_SENSOR_PREFIX) else LEVEL_SENSOR_PREFIX
+    prefix = LOWER_LEVEL_SENSOR_PREFIX if system.startswith(LOWER_LEVEL_SENSOR_PREFIX) else LEVEL_SENSOR_PREFIX
     if not system.startswith(prefix):
-        raise CatsPanelError(f"{user}: sensor {system} is neither {STAGING_SENSOR_PREFIX} nor internal")
+        raise CatsPanelError(f"{user}: sensor {system} is neither {LOWER_LEVEL_SENSOR_PREFIX} nor internal")
     return occupancy_spec(prefix, system[len(prefix) :], user)
 
 
@@ -227,7 +227,7 @@ def _unbound(desk: LevelDesk, seen: Collection[str], log: list[str]) -> dict[str
 
 def helix_block(key: BlockKey, helix: Mapping[str, Mapping[str, str]], stored: Mapping[str, str]) -> str | None:
     """The helix block of lower level desk key `key` (`helix`: {plan name: its read_helix_tracks entry}): the name
-    store's name of its strand (`stored`, staging_names) is a helix track's; else None.
+    store's name of its strand (`stored`, lower_level_names) is a helix track's; else None.
     device_map_as_built_reader.check_helix holds the lower level device map to the same block."""
     if key[0] != "track":
         return None

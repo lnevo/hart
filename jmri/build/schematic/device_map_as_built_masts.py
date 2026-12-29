@@ -11,8 +11,8 @@ import device_map_level_masts as dmlm
 import le_common
 import mast_plan
 import strand_keys
-from device_map_inputs import CPS, STAGING, STAGING_LEVEL, STATIONS, staging_nodes
-from device_map_level_keys import staging_keys
+from device_map_inputs import CPS, LOWER, LOWER_LEVEL, STATIONS, lower_level_nodes
+from device_map_level_keys import lower_level_keys
 from device_map_mast_place import generate, plan, virtual_masts
 from device_map_mast_records import (
     DeviceCells,
@@ -20,13 +20,13 @@ from device_map_mast_records import (
     PlanFacts,
     RuleError,
     SolvedSheet,
-    StagingLayer,
-    StagingMast,
-    StagingMasts,
+    LowerLevelLayer,
+    LowerLevelMast,
+    LowerLevelMasts,
     WiredHead,
 )
 from device_map_records import VirtualNames
-from device_map_schematic import builder, staging_layer
+from device_map_schematic import builder, lower_level_layer
 from hartlib.core import paths
 from hartlib.layout import block_lengths, device_ids, devices, drawing_keys, level_masts, railroad, wiring
 from map_error import MapError
@@ -41,7 +41,7 @@ LAYERS = ("mast", "head")
 
 
 class MastInputs(NamedTuple):
-    layer: StagingLayer
+    layer: LowerLevelLayer
     cp_of: Mapping[str, str]  # {switch: its desk area}
     locks: Mapping[str, str]  # {switch: its interlocking}
     no_train: frozenset[frozenset[str]]
@@ -52,20 +52,20 @@ class OwnerCells(NamedTuple):
     wired: Mapping[str, WiredHead]  # wired_heads
 
 
-def staging_masts(sheet: SolvedSheet, rows: Sequence[Mapping[str, str]], files: devices.Files) -> StagingMasts:
+def lower_level_masts(sheet: SolvedSheet, rows: Sequence[Mapping[str, str]], files: devices.Files) -> LowerLevelMasts:
     """The lower level's masts by the rule over `rows` (the master's rows as the builder writes them), with the owner's
     cells and the last virtual ordinals of `files`: made_masts of the general path's inputs."""
     field = field_by_id(files)
     owned = OwnerCells(field, wired_heads(field, files=files))
-    inputs = staging_mast_inputs(sheet, rows)
+    inputs = lower_level_mast_inputs(sheet, rows)
     planned = plan(sheet, inputs.layer, inputs.locks, inputs.no_train)
-    old = dmlm.master_virtual_names(files, (STAGING_LEVEL,), "system_name")
+    old = dmlm.master_virtual_names(files, (LOWER_LEVEL,), "system_name")
     return made_masts(inputs, planned, rows, owned, old)
 
 
 def made_masts(
     inputs: MastInputs, planned: MastPlan, rows: Sequence[Mapping[str, str]], owned: OwnerCells, old: VirtualNames
-) -> StagingMasts:
+) -> LowerLevelMasts:
     """The masts of `planned`: {"placed": generate's and virtual_masts' masts, final names, in number then name order,
     "rows": their mast and head rows (device_rows), "facts": plan_facts}. `old`: the virtual masts' last names."""
     layer, cp_of = inputs.layer, inputs.cp_of
@@ -75,7 +75,7 @@ def made_masts(
         m["cp"] = cp_of[m["toward"]]
     vgen = virtual_masts(layer.band, planned, cp_of, layer.stored)
     placed = gen + vgen
-    block_ids = {r["user_name"]: r["id"] for r in rows if r["level"] == STAGING_LEVEL and r["layer"] == "block"}
+    block_ids = {r["user_name"]: r["id"] for r in rows if r["level"] == LOWER_LEVEL and r["layer"] == "block"}
     idents = mast_ids(layer.band, placed, block_ids)
     owner_names(placed, idents, owned.field)
     ids = {m["mast"]: i for m, i in zip(placed, idents)}
@@ -84,31 +84,31 @@ def made_masts(
     if len(set(taken)) != len(taken):
         raise RuleError(f"two masts share a system name: {sorted({x for x in taken if taken.count(x) > 1})}")
     placed.sort(key=lambda m: (mast_number(m["mast"]), m["mast"]))
-    return StagingMasts(placed=placed, rows=made, facts=plan_facts(placed))
+    return LowerLevelMasts(placed=placed, rows=made, facts=plan_facts(placed))
 
 
-def staging_mast_inputs(sheet: SolvedSheet, rows: Sequence[Mapping[str, str]]) -> MastInputs:
+def lower_level_mast_inputs(sheet: SolvedSheet, rows: Sequence[Mapping[str, str]]) -> MastInputs:
     """What device_map_mast_place's plan, generate and virtual_masts read of the lower level: the solved drawing's
     blocks under the names `rows` (the master's rows as the builder writes them) give their IDs, and their plan
     lengths."""
     areas = railroad.read_desk_areas(STATIONS)
-    cp_of = {s: a.name for a in areas if a.level == STAGING for s in a.switches}
+    cp_of = {s: a.name for a in areas if a.level == LOWER for s in a.switches}
     interlockings = railroad.read_interlockings(CPS)
     check_level_rows(rows, interlockings)
-    mine = [i for i in interlockings if i.level == STAGING]
-    lay, bi, _found = staging_layer(*sheet)
+    mine = [i for i in interlockings if i.level == LOWER]
+    lay, bi, _found = lower_level_layer(*sheet)
     band = sheet.bands[bi][1]
-    trials, ids = staging_keys(band, lay, bi)
+    trials, ids = lower_level_keys(band, lay, bi)
     keys = drawn_rows(rows, band, trials, ids)
-    names = {name: keys.rows[(STAGING_LEVEL, ident)]["user_name"] for name, ident in ids.items()}
+    names = {name: keys.rows[(LOWER_LEVEL, ident)]["user_name"] for name, ident in ids.items()}
     blocks = {sid: [names[b] for b in held] for sid, held in lay.rows[bi].items()}
     locks = switch_locks(mine, cp_of)
-    layer = StagingLayer(
+    layer = LowerLevelLayer(
         band=band,
         names={"os": {n: names[b] for n, b in lay.bands[bi]["os"].items()}, "blocks": blocks},
         cm=plan_cm(keys, blocks),
         parts=keys.parts(),
-        stored=strand_keys.staging_names(band, builder().OVERRIDES.parent),
+        stored=strand_keys.lower_level_names(band, builder().OVERRIDES.parent),
     )
     return MastInputs(layer, cp_of, locks, railroad.no_train_pairs(mine))
 
@@ -120,7 +120,7 @@ def check_level_rows(rows: Sequence[Mapping[str, str]], interlockings: list[rail
     lines = [
         (n, dict(r))
         for n, r in enumerate(rows, 2)
-        if r["level"] == STAGING_LEVEL and r["role"] not in devices.OUT_OF_MAPS
+        if r["level"] == LOWER_LEVEL and r["role"] not in devices.OUT_OF_MAPS
     ]
     cps = check_device_master.control_points(interlockings, STATIONS)
     places = check_device_master.known_places(interlockings, STATIONS)
@@ -135,7 +135,7 @@ def drawn_rows(
     """The lower level's turnout and block rows by drawing key; RuleError unless they are the drawing's, each key on the
     row of its own device ID."""
     try:
-        keys = drawing_keys.read((STAGING_LEVEL,), rows=rows)
+        keys = drawing_keys.read((LOWER_LEVEL,), rows=rows)
     except drawing_keys.DrawingKeyError as exc:
         raise RuleError(f"{MASTER}: {exc}") from exc
     drawn = {key: ids[name] for name, cell in trials.items() for key in drawing_keys.keys_of({"trial_name": cell})}
@@ -159,7 +159,7 @@ def drawn_rows(
 def plan_cm(keys: drawing_keys.Keys, blocks: Mapping[str, Sequence[str]]) -> dict[str, float]:
     """{block: its plan length in cm}; MissingLengths when a block of `blocks` ({strand: its blocks}) has none."""
     lengths = {
-        p.id: p.plan_in * 2.54 for p in block_lengths.read_plan(block_lengths.PLAN).values() if p.level == STAGING_LEVEL
+        p.id: p.plan_in * 2.54 for p in block_lengths.read_plan(block_lengths.PLAN).values() if p.level == LOWER_LEVEL
     }
     cm = {r["user_name"]: lengths[r["id"]] for r in keys.rows.values() if r["layer"] == "block" and r["id"] in lengths}
     missing = sorted({b for held in blocks.values() for b in held} - set(cm))
@@ -181,7 +181,7 @@ def switch_locks(interlockings: Sequence[railroad.Interlocking], cp_of: Mapping[
     return {s: i.name for i in interlockings for s in i.switches}
 
 
-def internal_head(user: str, level: int = STAGING) -> str:
+def internal_head(user: str, level: int = LOWER) -> str:
     """The internal system name of a head from its user name and level (level_masts.head_name, the level's prefix
     from HEAD_PREFIXES): "Head 24RA Top" on the lower level -> IH:HART:C1:24RA_Top. RuleError on a user name that is not
     Head <key>[ Top| Bottom]."""
@@ -197,7 +197,7 @@ def field_by_id(files: devices.Files) -> dict[str, dict]:
     return {
         f["id"]: dict(f)
         for f in devices.field_index(files).values()
-        if f["level"] == STAGING_LEVEL and f["layer"] in LAYERS
+        if f["level"] == LOWER_LEVEL and f["layer"] in LAYERS
     }
 
 
@@ -210,10 +210,8 @@ def wired_heads(
     head on a node that is not the lower level's, a wiring.csv row that is no head of a lower level mast, or a field
     head row wiring.csv does not list."""
     try:
-        heads = [
-            w for w in wiring.read(path, levels=(STAGING,), files=files) if w.level == STAGING and w.kind == "head"
-        ]
-        nodes = staging_nodes()
+        heads = [w for w in wiring.read(path, levels=(LOWER,), files=files) if w.level == LOWER and w.kind == "head"]
+        nodes = lower_level_nodes()
     except (railroad.FactsError, MapError) as exc:
         raise RuleError(str(exc)) from exc
     bad = [
@@ -245,7 +243,7 @@ def wired_heads(
     return out
 
 
-def mast_ids(band: Band, placed: Sequence[StagingMast], block_ids: Mapping[str, str]) -> list[str]:
+def mast_ids(band: Band, placed: Sequence[LowerLevelMast], block_ids: Mapping[str, str]) -> list[str]:
     """The device ID of each mast of `placed` (generate's and virtual_masts', in order; hartlib.layout.device_ids): a home
     mast's by the label of the switch node it stands at, its leg and the way it looks (an anchor mast too: the plan
     puts it at that leg), at a single crossover's half with the half its OS block's ID gives (mast:7:A-13C:B:east:
@@ -279,7 +277,7 @@ def mast_ids(band: Band, placed: Sequence[StagingMast], block_ids: Mapping[str, 
     return out
 
 
-def owner_names(placed: Sequence[StagingMast], ids: Sequence[str], field: Mapping[str, Mapping[str, str]]) -> None:
+def owner_names(placed: Sequence[LowerLevelMast], ids: Sequence[str], field: Mapping[str, Mapping[str, str]]) -> None:
     """Give each mast of `placed` the owner's name, its field row's user_name by its ID (`field`, field_by_id), in
     place: the owner's name wins, and its heads are named from it. RuleError on a name out of
     the grammar (device_map_level_masts.owner_name, every level's rule) or one two masts would take."""
@@ -301,7 +299,7 @@ def owner_names(placed: Sequence[StagingMast], ids: Sequence[str], field: Mappin
         raise RuleError("; ".join(bad))
 
 
-def virtual_names(vgen: Sequence[StagingMast], ids: Mapping[str, str], old: VirtualNames) -> dict[str, str]:
+def virtual_names(vgen: Sequence[LowerLevelMast], ids: Mapping[str, str], old: VirtualNames) -> dict[str, str]:
     """{mast: system name} of the virtual masts: each keeps the system name its row had by its ID (a
     VirtualSignalMast's ordinal, $1001 ...; `old`: device_map_level_masts.master_virtual_names of the lower level), and
     a new one takes the next ordinal of the lower level's thousand (mast_plan.virtual_system_names), so no system name
@@ -311,16 +309,16 @@ def virtual_names(vgen: Sequence[StagingMast], ids: Mapping[str, str], old: Virt
     now = [dmlm.NamedMast(id=ids[m["mast"]], name=level_masts.mast_key(m["mast"])) for m in vgen]
     try:
         by_level = dmlm.virtual_memory(now, old)
-        others = sorted(set(by_level) - {STAGING})
+        others = sorted(set(by_level) - {LOWER})
         if others:
             raise RuleError(
                 f"the lower level's old mast rows hold virtual system names of level {others[0]}: "
                 f"{', '.join(sorted(by_level[others[0]].values()))}"
             )
-        memory = by_level.get(STAGING, {})
+        memory = by_level.get(LOWER, {})
         return {
             level_masts.user_name(k): v
-            for k, v in mast_plan.virtual_system_names([m["name"] for m in now], STAGING, memory).items()
+            for k, v in mast_plan.virtual_system_names([m["name"] for m in now], LOWER, memory).items()
         }
     except MapError as exc:
         raise RuleError(str(exc)) from exc
@@ -344,7 +342,7 @@ def mast_node(mast: str, field_row: Mapping[str, str] | None, heads: Sequence[Wi
 
 
 def head_rows(
-    m: StagingMast, mid: str, wired: Mapping[str, WiredHead], where: str
+    m: LowerLevelMast, mid: str, wired: Mapping[str, WiredHead], where: str
 ) -> tuple[list[DeviceCells], list[WiredHead]]:
     """The head rows of visible mast `m` (device ID `mid`), top first, and the wired heads among them: a head in
     `wired` takes its address, node, comment and notes from there, the rest are internal; `where` is the mast's
@@ -359,7 +357,7 @@ def head_rows(
         h = w["jmri_name"] if w else internal_head(user)
         rows.append(
             dict(
-                level=STAGING_LEVEL,
+                level=LOWER_LEVEL,
                 cp=m["cp"],
                 layer="head",
                 role="head",
@@ -379,7 +377,7 @@ def head_rows(
 
 
 def device_rows(
-    placed: list[StagingMast],
+    placed: list[LowerLevelMast],
     ids: Mapping[str, str],
     wired: Mapping[str, WiredHead],
     field: Mapping[str, Mapping[str, str]],
@@ -409,7 +407,7 @@ def device_rows(
             m["signal_kind"] = "field" if on else "planned"
         masts.append(
             dict(
-                level=STAGING_LEVEL,
+                level=LOWER_LEVEL,
                 cp=m["cp"],
                 layer="mast",
                 role=m["role"],
@@ -440,12 +438,12 @@ def device_rows(
     return sorted(masts, key=lambda r: r["user_name"]) + sorted(heads, key=lambda r: r["user_name"])
 
 
-def plan_facts(placed: Iterable[StagingMast]) -> dict[tuple[int, str], PlanFacts]:
+def plan_facts(placed: Iterable[LowerLevelMast]) -> dict[tuple[int, str], PlanFacts]:
     """{(level, mast): its plan facts (level_masts.PLAN_FIELDS)} of the masts placed: where the drawing puts each (its
     run, lengths and plan graph edge and node). The signal's name, kind and heads are not facts of their own: they
     follow from the row (level_masts.signal_name, signal_kind, head_count)."""
     return {
-        (STAGING, m["mast"]): PlanFacts(
+        (LOWER, m["mast"]): PlanFacts(
             toward=m["toward"],
             run=m["run"],
             names=level_masts.LIST.join(m["names"]),
@@ -458,7 +456,7 @@ def plan_facts(placed: Iterable[StagingMast]) -> dict[tuple[int, str], PlanFacts
     }
 
 
-def check_control_points(gen: Iterable[StagingMast], planned: MastPlan, cp_of: Mapping[str, str]) -> None:
+def check_control_points(gen: Iterable[LowerLevelMast], planned: MastPlan, cp_of: Mapping[str, str]) -> None:
     """RuleError naming the switches a visible mast (`gen`, toward) or a virtual mast of `planned` stands at that
     `cp_of` ({switch: its desk area}) gives no control point."""
     at = {m["toward"] for m in gen} | {m["switch"] for m in planned["virtual"]}

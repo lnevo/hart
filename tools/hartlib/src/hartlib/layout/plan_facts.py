@@ -19,7 +19,7 @@ class HelixTrack:
 
     helix: str
     block: str
-    staging_switch: str
+    lower_level_switch: str
     level_switch: str
     shown: str
 
@@ -32,7 +32,7 @@ def _helix_sections(path: Path) -> tuple[Mapping[str, Any], Mapping[str, Any], M
     folder = path.parent
     try:
         whole = layer_files.merged(folder)  # the names of the lower level's helix ends are the name store's
-        staging = layer_files.section_of(whole, "lower", path.name)
+        lower_level = layer_files.section_of(whole, "lower", path.name)
         upper = layer_files.section_of(whole, "main_upper", path.name)
         # track_labels keyed by block ID in the hand file, named by the name store as the merged view names them;
         # only that key, so the helix tracks' owner names are all that is read (no generated name is needed)
@@ -46,12 +46,12 @@ def _helix_sections(path: Path) -> tuple[Mapping[str, Any], Mapping[str, Any], M
         raise FactsError(f"helix tracks: {exc}") from exc
     except layer_files.LayerFileError as exc:
         raise FactsError(f"helix tracks: {exc}") from exc
-    return staging, upper, prefs
+    return lower_level, upper, prefs
 
 
-def _helix_feet(staging: Mapping[str, Any], path: Path) -> dict[str, str]:
+def _helix_feet(lower_level: Mapping[str, Any], path: Path) -> dict[str, str]:
     feet: dict[str, str] = {}
-    for e in staging.get("edits", []):
+    for e in lower_level.get("edits", []):
         if e.get("op") != "end":
             continue
         for end in e.get("ends", []):
@@ -92,8 +92,8 @@ def read_helix_tracks(path: Path) -> dict[str, HelixTrack]:
     schematic-maps plugin's sheet-wide preference, which every output honours), else the plan name. Stops (FactsError,
     naming the file and section) on a helix end edit not of five fields, an empty name, a name given twice in a section,
     the two sections naming different helix tracks, none at all, or track_labels not an object of non-empty strings."""
-    staging, upper, prefs = _helix_sections(path)
-    feet = _helix_feet(staging, path)
+    lower_level, upper, prefs = _helix_sections(path)
+    feet = _helix_feet(lower_level, path)
     tops = _helix_tops(upper, path)
     if not tops or set(feet) != set(tops):
         raise FactsError(

@@ -57,7 +57,7 @@ class Names(unittest.TestCase):
 class Lengths(unittest.TestCase):
     def test_a_missing_length_is_a_rule_error(self):
         self.assertTrue(issubclass(dmr.MissingLengths, dmr.RuleError))
-        layer = dmr.StagingLayer({}, {}, {}, {}, {})
+        layer = dmr.LowerLevelLayer({}, {}, {}, {}, {})
         self.assertEqual(layer.cm, {})
         with self.assertRaisesRegex(dmr.RuleError, r"no plan length for \['Track A'\]"):
             dmp.with_lengths([(("N1", "A"), ["Track A"], ("N2", "B"))], {})
@@ -99,7 +99,7 @@ class Interlockings(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "interlockings.csv"
             path.write_text(self.HEADER + text, encoding="utf-8")
-            mine = [i for i in railroad.read_interlockings(path) if i.level == dabm.STAGING]
+            mine = [i for i in railroad.read_interlockings(path) if i.level == dabm.LOWER]
             return dabm.switch_locks(mine, dict.fromkeys(switches, "Brick"))
 
     def test_each_staging_switch_maps_to_its_interlocking(self):
@@ -180,7 +180,7 @@ class Generate(unittest.TestCase):
             patch(mast_plan, "run_blocks", lambda band, names: list(self.RUNS if runs is None else runs)),
             patch(dmp, "run_strands", lambda band: dict(self.CHAINS)),
         ):
-            layer = dmr.StagingLayer(
+            layer = dmr.LowerLevelLayer(
                 self.BAND,
                 self.NAMES,
                 dict(self.CM if cm is None else cm),
@@ -662,7 +662,7 @@ class MainUpperMemory(unittest.TestCase):
 
 
 class CommittedData(unittest.TestCase):
-    """Data checks, not rule tests: staging_masts over the repo's committed plan and master (built once). A failure
+    """Data checks, not rule tests: lower_level_masts over the repo's committed plan and master (built once). A failure
     here can mean the data changed, not the code."""
 
     @classmethod
@@ -670,7 +670,7 @@ class CommittedData(unittest.TestCase):
         cls.sheet = dmr.SolvedSheet(*bdm.solve()[:3])
         files = devices.Files.here()
         cls.master = [r.cells() for r in devices.load(files)]
-        cls.got = dabm.staging_masts(cls.sheet, cls.master, files)
+        cls.got = dabm.lower_level_masts(cls.sheet, cls.master, files)
 
     def test_the_general_path_stops_on_rows_that_are_not_the_drawings(self):
         barn = "block:7A-13C"
@@ -687,7 +687,7 @@ class CommittedData(unittest.TestCase):
         ):
             rows = [{**r, **cells} if (r["level"], r["id"]) == ("1", ident) else r for r in self.master]
             with self.subTest(msg=msg), self.assertRaisesRegex(dmr.RuleError, msg):
-                dabm.staging_mast_inputs(self.sheet, rows)
+                dabm.lower_level_mast_inputs(self.sheet, rows)
 
     def test_the_builder_wrote_these_rows(self):
         """The master's lower level mast and head rows are the ones the rule makes now (build_device_map.py wrote
@@ -714,7 +714,7 @@ class CommittedData(unittest.TestCase):
 
     def test_home_masts_stand_only_at_switches_of_an_interlocking(self):
         stations = {s: a.name for a in railroad.read_desk_areas(dabm.STATIONS) if a.level == 1 for s in a.switches}
-        locks = dabm.staging_mast_inputs(self.sheet, self.master).locks
+        locks = dabm.lower_level_mast_inputs(self.sheet, self.master).locks
         self.assertLessEqual(set(locks), set(stations))
         for m in (m for m in self.got["placed"] if m["role"] == "home"):
             self.assertIn(m["toward"], locks, m["mast"])

@@ -11,21 +11,28 @@ import block_layer
 from block_override_rows import OVERRIDES_NAME
 from device_map_inputs import (
     PINS,
-    STAGING,
+    LOWER,
     STATIONS,
     Places,
-    StagingPin,
+    LowerLevelPin,
     helix_pins,
     read_places,
-    read_staging_pins,
-    staging_cps,
+    read_lower_level_pins,
+    lower_level_cps,
 )
-from device_map_level_keys import end_switches, helix_ends, line_cp, part_row, staging_keys
-from device_map_master import Beans, NameMemory, check_numbers_kept, master_rows, part_bean_names, staging_part_names
+from device_map_level_keys import end_switches, helix_ends, line_cp, part_row, lower_level_keys
+from device_map_master import (
+    Beans,
+    NameMemory,
+    check_numbers_kept,
+    master_rows,
+    part_bean_names,
+    lower_level_part_names,
+)
 from device_map_plant import CORNER
 from device_map_records import MasterCells
 from device_map_rows import Device, Wired, check_unique, device_row, owner_over
-from device_map_schematic import builder, helix_tracks, line_role, staging_layer
+from device_map_schematic import builder, helix_tracks, line_role, lower_level_layer
 from hartlib.layout import device_ids, devices, layer_files, level_devices, railroad
 from map_error import MapError
 from plan_bands import Bands
@@ -35,7 +42,7 @@ natural = railroad.natural
 OCCUPANCY = re.compile(r"occupancy .*$")
 
 
-class StagingSources(NamedTuple):
+class LowerLevelSources(NamedTuple):
     exceptions: Path | None = None
     pins: Path | None = None
     places: Places | None = None
@@ -50,8 +57,8 @@ class AsBuiltBlocks(NamedTuple):
     ids: Mapping[str, str]
     cp_of: Mapping[str, str]
     field: Mapping[tuple[str, ...], Mapping[str, str]]  # devices.field_index
-    pins: Sequence[StagingPin]  # the level's own detectors, the spare inputs too
-    wired: Mapping[str, StagingPin]  # {block ID: its detector}, a helix block's from its other level
+    pins: Sequence[LowerLevelPin]  # the level's own detectors, the spare inputs too
+    wired: Mapping[str, LowerLevelPin]  # {block ID: its detector}, a helix block's from its other level
     places: Places
     helix: Mapping[str, set[str]]  # helix_ends
     numbers: NameMemory
@@ -67,30 +74,31 @@ class AsBuiltBlocks(NamedTuple):
         return owner_over(row, self.owner(row["id"]) or None)
 
 
-def staging_generated_rows(
-    bands: Bands, joined: Joined, runs: Runs, files: devices.Files, sources: StagingSources = StagingSources()
+def lower_level_generated_rows(
+    bands: Bands, joined: Joined, runs: Runs, files: devices.Files, sources: LowerLevelSources = LowerLevelSources()
 ) -> list[MasterCells]:
     """The lower level's block, part, occupancy and spare rows as generated, for owned_rows: its drawn blocks on
     wiring.csv's detectors."""
-    lay, bi, _found = staging_layer(bands, joined, runs, sources.exceptions)
-    trials, ids = staging_keys(bands[bi][1], lay, bi)
+    lay, bi, _found = lower_level_layer(bands, joined, runs, sources.exceptions)
+    trials, ids = lower_level_keys(bands[bi][1], lay, bi)
     helix = helix_tracks()
     helix_map = layer_files.read("plan_overrides", "main_upper", builder().OVERRIDES.parent).get("helix", {})
-    pins = read_staging_pins(sources.pins, files=files)
+    pins = read_lower_level_pins(sources.pins, files=files)
     on_helix = helix_pins(sources.pins, helix_map)
     given = AsBuiltBlocks(
-        level=STAGING,
+        level=LOWER,
         lay=lay,
         blocks=set(lay.bands[bi]["os"].values()) | set(lay.tracks),
         trials=trials,
         ids=ids,
-        cp_of=staging_cps(),
+        cp_of=lower_level_cps(),
         field=devices.field_index(files),
         pins=pins,
-        wired={i: StagingPin(0, "", node, k, i) for i, (node, k) in on_helix.items()} | {p.id: p for p in pins if p.id},
+        wired={i: LowerLevelPin(0, "", node, k, i) for i, (node, k) in on_helix.items()}
+        | {p.id: p for p in pins if p.id},
         places=read_places() if sources.places is None else sources.places,
         helix=helix_ends(helix),
-        numbers=staging_part_names(files) if sources.part_names is None else sources.part_names,
+        numbers=lower_level_part_names(files) if sources.part_names is None else sources.part_names,
         bad=[],
     )
     rows = as_built_level_rows(given)
@@ -172,7 +180,7 @@ def numbered_row(row: MasterCells, beans: Beans | None) -> MasterCells:
     return out
 
 
-def block_comment(given: AsBuiltBlocks, name: str, pin: StagingPin | None) -> str:
+def block_comment(given: AsBuiltBlocks, name: str, pin: LowerLevelPin | None) -> str:
     """The owner's words, else the block's name, with its detector where devices.OCCUPANCY_MARK stands."""
     words = given.owner(given.ids[name]).get("jmri_comment", "")
     marked = devices.OCCUPANCY_MARK in words

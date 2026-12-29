@@ -130,7 +130,7 @@ class FirstUse(Files):
     def test_the_audit_stops_naming_the_file(self) -> None:
         path = self.broken()
         out = io.StringIO()
-        with mock.patch.object(apc, "load_staging_masts", return_value=[]), redirect_stdout(out):
+        with mock.patch.object(apc, "load_lower_level_masts", return_value=[]), redirect_stdout(out):
             code = apc.main([])
         self.assertEqual(code, 1)
         self.assertIn("ERROR: ", out.getvalue())

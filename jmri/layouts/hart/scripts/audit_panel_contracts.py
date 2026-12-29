@@ -63,8 +63,8 @@ REPO_ROOT = paths.REPO_ROOT
 DEFAULT_SOURCES = (("deployment", paths.TABLES_XML),)
 MASTS = level_masts.PATH  # masts.csv, every level's masts (build_masts.py)
 # the lower level (its field masts), and the main and upper levels (on virtual heads)
-STAGING_LEVELS = (int(railroad_facts.STAGING_LEVEL),)
-ADDED_LEVELS = tuple(lv for lv in level_masts.LEVELS if lv not in STAGING_LEVELS)
+LOWER_LEVELS = (int(railroad_facts.LOWER_LEVEL),)
+ADDED_LEVELS = tuple(lv for lv in level_masts.LEVELS if lv not in LOWER_LEVELS)
 DISPATCHER_START_SCRIPT = "program:jython/DispatcherSystem/Startup.py"
 PANEL_NAMES = {"HART", "HART Railroad"}
 
@@ -76,7 +76,7 @@ def station_comments(rows: Iterable[railroad_facts.MasterRow] | None = None) -> 
     the parked scripts' own copies are listed in docs/parked/UNPARK.md)."""
     out: dict[str, str] = {}
     for row in devices.load() if rows is None else rows:
-        if row.level != levels.STAGING or row.layer != "block" or row.stop != "yes":
+        if row.level != levels.LOWER or row.layer != "block" or row.stop != "yes":
             continue
         name, comment = row.user_name, row.jmri_comment
         if not (comment == "stop" or comment.endswith("; stop")):
@@ -100,10 +100,10 @@ class SetupError(Exception):
     """The audit cannot run (a tool it needs is missing): main() reports it as one line and exits 1."""
 
 
-def load_staging_masts(path: Path | None = None) -> list[railroad_facts.Mast]:
+def load_lower_level_masts(path: Path | None = None) -> list[railroad_facts.Mast]:
     """The masts of the base levels (masts.csv's lower level rows) the mast rule writes: the audit's expected set."""
     # stops on a file that breaks its rules (hartlib.layout.level_masts.read)
-    return railroad_facts.read_masts(MASTS if path is None else path, levels=STAGING_LEVELS)
+    return railroad_facts.read_masts(MASTS if path is None else path, levels=LOWER_LEVELS)
 
 
 class SlotMast(TypedDict):
@@ -160,7 +160,7 @@ def dispatcher_virtuals(expected: set[str], devices_csv: Path = devices.MASTER) 
     virtual = {
         row.user_name
         for row in devices.load(devices_csv)
-        if row.level == levels.STAGING and row.layer == "mast" and row.role == "hidden"
+        if row.level == levels.LOWER and row.layer == "mast" and row.role == "hidden"
     }
     return expected & virtual
 
@@ -191,7 +191,7 @@ def draws_levels(panel: ET.Element | None) -> bool:
 
 def audit_masts(
     root: ET.Element,
-    staging: list[railroad_facts.Mast],
+    lower_level: list[railroad_facts.Mast],
     audit: Audit,
     *,
     levels: bool = False,
@@ -232,8 +232,8 @@ def audit_masts(
                 f"{sorted(want - level) or 'none'}, extra={sorted(level - want) or 'none'}"
             )
     audit.facts["level_masts"] = len(level)
-    expected = {m.mast for m in staging}
-    virtuals = {m.mast for m in staging if m.system_name.startswith("IF$vsm:")}  # masts.csv's own word
+    expected = {m.mast for m in lower_level}
+    virtuals = {m.mast for m in lower_level if m.system_name.startswith("IF$vsm:")}  # masts.csv's own word
     in_devices = dispatcher_virtuals(expected, devices_csv)
     if in_devices != virtuals:
         audit.error(
@@ -259,7 +259,7 @@ def audit_masts(
 
 
 def audit_bindings(
-    panel: ET.Element | None, staging: list[railroad_facts.Mast], audit: Audit, *, levels: bool = False
+    panel: ET.Element | None, lower_level: list[railroad_facts.Mast], audit: Audit, *, levels: bool = False
 ) -> None:
     """Every lower level mast (masts.csv), and every main and upper mast (the file's other rows) when the panel
     draws those levels, is bound in exactly one slot, and that slot resolves (the plugin's slot index, the rule the LE
@@ -269,7 +269,7 @@ def audit_bindings(
     if panel is None:
         audit.facts["bindings"] = ()
         return
-    want = {m.mast: (m.facing, sorted(m.protects)) for m in staging}
+    want = {m.mast: (m.facing, sorted(m.protects)) for m in lower_level}
     if levels:
         want |= {r["mast"]: (r["facing"], split_protects(r["protects"])) for r in level_masts.read(levels=ADDED_LEVELS)}
     idents = Counter(
@@ -423,7 +423,7 @@ def audit_dispatcher_startup(root: ET.Element, audit: Audit) -> None:
 
 
 def audit_source(
-    label: str, path: Path, staging: list[railroad_facts.Mast], *, generated: bool = False, band_panels: bool = True
+    label: str, path: Path, lower_level: list[railroad_facts.Mast], *, generated: bool = False, band_panels: bool = True
 ) -> Audit:
     """`band_panels` False: the tables are the Layout Editor build alone (a test), before build_tables.py adds the
     band panels."""
@@ -442,8 +442,8 @@ def audit_source(
         audit.error(str(exc))
         is_generated = True
     levels = is_generated and draws_levels(panel)
-    audit_masts(root, staging, audit, levels=levels)
-    audit_bindings(panel, staging, audit, levels=levels)
+    audit_masts(root, lower_level, audit, levels=levels)
+    audit_bindings(panel, lower_level, audit, levels=levels)
     audit_generated_settings(root, audit)
     if full_config:
         audit_sml(root, audit, required=True, generated=is_generated)
@@ -566,7 +566,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 2
     try:
-        staging = load_staging_masts()
+        lower_level = load_lower_level_masts()
     except (OSError, KeyError, ValueError, railroad_facts.FactsError) as exc:
         print(f"ERROR: cannot load the lower level masts: {exc}")
         return 1
@@ -577,7 +577,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     sources = (("deployment", args.tables),) if args.tables else DEFAULT_SOURCES
     try:
-        audits = [audit_source(label, path, staging, generated=args.generated) for label, path in sources]
+        audits = [audit_source(label, path, lower_level, generated=args.generated) for label, path in sources]
     except SetupError as exc:
         print(f"ERROR: {exc}")
         return 1

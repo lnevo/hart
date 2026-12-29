@@ -36,14 +36,14 @@ class CatsPanelError(HartlibError):
     switch, block or mast. build_cats_panel.main turns it into an exit."""
 
 
-StagingChain = dict[str, Any]  # {ends: [(le_ident or "END", band port), ...], blocks: [...]}: staging_chains'
+LowerLevelChain = dict[str, Any]  # {ends: [(le_ident or "END", band port), ...], blocks: [...]}: lower_level_chains'
 
 
-class StagingTracks:
+class LowerLevelTracks:
     """The lower level tracks between switches and ends, each with its blocks in order:
-    device_map_as_built_reader.staging_chains (ends by switches.csv le_ident)."""
+    device_map_as_built_reader.lower_level_chains (ends by switches.csv le_ident)."""
 
-    def __init__(self, chains: list[StagingChain]) -> None:
+    def __init__(self, chains: list[LowerLevelChain]) -> None:
         self.chains = chains
 
     def block_between(self, a: str, b: str, what: str) -> str:
@@ -94,7 +94,7 @@ class Facts:
     turnout_io: dict[str, tuple[str, str]]  # Layout Editor turnout -> (M2T address, user name)
     occupancy: dict[str, tuple[str, str]]  # block -> (M2S address, sensor user name)
     discipline: dict[str, str]  # block -> CATS discipline
-    layout: StagingTracks
+    layout: LowerLevelTracks
     templates: dict[str, str]  # mast user name -> signal template
     masts: set[str]  # JMRI mast user names
     device: DeviceMap = field(default_factory=DeviceMap)  # main and upper
@@ -108,14 +108,14 @@ class Facts:
     half_letters: dict[tuple[str, str], str] = field(default_factory=dict)
 
 
-def staging_tracks() -> list[StagingChain]:
-    """The lower level tracks (device_map_as_built_reader.staging_chains) of the lower level band as the Layout Editor
-    draws it."""
+def lower_level_tracks() -> list[LowerLevelChain]:
+    """The lower level tracks (device_map_as_built_reader.lower_level_chains) of the lower level band as the Layout
+    Editor draws it."""
     try:
         with pd.cache_on():
-            band, _opts, _core = sdm.staging_band()
-        return sdm.staging_chains(band, sdm.load(band))
-    except (sdm.StagingMapError, sdm.lc.BuildError) as exc:  # the map, or the plugin and the drawing
+            band, _opts, _core = sdm.lower_level_band()
+        return sdm.lower_level_chains(band, sdm.load(band))
+    except (sdm.LowerLevelMapError, sdm.lc.BuildError) as exc:  # the map, or the plugin and the drawing
         raise CatsPanelError(f"build_cats_panel.py: lower level device map: {exc}") from exc
 
 
@@ -133,7 +133,7 @@ def load_facts(rr: railroad.Railroad | None = None) -> Facts:
             turnout_io=tio.load_turnouts(t.root, rr.switches),
             occupancy=le.load_occupancy(t.root, rr.sources.devices),
             discipline=le.load_disciplines(rr.sources.devices),
-            layout=StagingTracks(staging_tracks()),
+            layout=LowerLevelTracks(lower_level_tracks()),
             templates=mast_templates(systems=t.masts),
             masts=set(t.masts),
             device=rr.device_map,

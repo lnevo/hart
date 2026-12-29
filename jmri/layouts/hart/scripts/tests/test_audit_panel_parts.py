@@ -138,7 +138,7 @@ class DoubledMarker(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "tables.xml"
             ET.ElementTree(root).write(path, encoding="utf-8", xml_declaration=True)
-            result = apc.audit_source("deployment", path, apc.load_staging_masts())
+            result = apc.audit_source("deployment", path, apc.load_lower_level_masts())
         doubled = [e for e in result.errors if "generated-panel markers" in e]
         self.assertEqual(len(doubled), 1, result.errors)
         self.assertTrue(result.facts["generated_panel"])

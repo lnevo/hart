@@ -55,7 +55,7 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
                 raise AssertionError(f"needs the plugin (SCHEMATIC_REQUIRED=1): {exc}")
             raise unittest.SkipTest(str(exc))
         cls.runs = staticmethod(runs)
-        over = bdm.layer_files.read("plan_overrides", bdm.STAGING_SHEET, bdm.OVERRIDES.parent)
+        over = bdm.layer_files.read("plan_overrides", bdm.LOWER_LEVEL_SHEET, bdm.OVERRIDES.parent)
         cls.levels = bdm.band_levels(over)
         cls.found = bdm.named_tracks(cls.bands, cls.joined, cls.runs, over)
         cls.split = BL.split_edges(cls.found, cls.levels, bdm.block_overrides())
@@ -275,13 +275,13 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
         self.stops(self.committed + "1,track,37,39,,,os:37,,,\n", "split in halves and given to OS blocks")
 
     def test_a_split_comes_from_the_same_file_as_the_other_rows_on_staging(self):
-        """staging_layer reads every kind of block_overrides.csv from the one file it is given: without the Princess
+        """lower_level_layer reads every kind of block_overrides.csv from the one file it is given: without the Princess
         split, K-1 and K-2 are one track carrying two plan names, which stops."""
         p = temp_file("block_overrides.csv", self.without("1,split,37,39,"))
         try:
             with self.assertRaisesRegex(bdm.MapError, r"Track 37-39 carries plan names \['K-1', 'K-2'\]"):
-                bdm.staging_layer(self.bands, self.joined, self.runs, p)
-            lay, _bi, _found = bdm.staging_layer(self.bands, self.joined, self.runs, BL.overrides_path())
+                bdm.lower_level_layer(self.bands, self.joined, self.runs, p)
+            lay, _bi, _found = bdm.lower_level_layer(self.bands, self.joined, self.runs, BL.overrides_path())
             self.assertIn("Track K-1", lay.tracks)
         finally:
             remove(p)
@@ -334,7 +334,7 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
         owner = track_names.owner_names()
         for sid, name in names.items():
             owner[("1", device_ids.block_id([device_ids.strand_key(refs[sid][0])]))] = name
-        over = bdm.layer_files.read("plan_overrides", bdm.STAGING_SHEET, bdm.OVERRIDES.parent)
+        over = bdm.layer_files.read("plan_overrides", bdm.LOWER_LEVEL_SHEET, bdm.OVERRIDES.parent)
         return self.bands, bdm.named_tracks(self.bands, self.joined, self.runs, over, bdm.TrackNaming(owner=owner))
 
     def test_a_track_is_named_by_its_id_not_by_the_drawing(self):
@@ -346,7 +346,7 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
         bi = next(i for i, (t, _b, _o) in enumerate(bands) if self.levels.get(t) == 1)
         for s in bands[bi][1]["strands"].values():
             s["name"] = "Drawn"
-        over = bdm.layer_files.read("plan_overrides", bdm.STAGING_SHEET, bdm.OVERRIDES.parent)
+        over = bdm.layer_files.read("plan_overrides", bdm.LOWER_LEVEL_SHEET, bdm.OVERRIDES.parent)
         names = {t["name"] for t in bdm.named_tracks(bands, self.joined, self.runs, over)}
         self.assertEqual(names, {t["name"] for t in self.found})
         self.assertIn("Track S-1", names)
@@ -450,16 +450,16 @@ class TheCommand(RepoReadOnly, unittest.TestCase):
     def test_data_errors_exit_2(self):
         import contextlib
         import io
-        from strand_records import StagingMapError
+        from strand_records import LowerLevelMapError
 
         try:
             bdm.solve()
         except Exception as exc:  # noqa: BLE001  no plugin: nothing to run
             raise unittest.SkipTest(str(exc))
-        for exc in (StagingMapError("staging: bad"), bdm.railroad.FactsError("facts: bad")):
+        for exc in (LowerLevelMapError("staging: bad"), bdm.railroad.FactsError("facts: bad")):
             with (
                 self.subTest(exc=type(exc).__name__),
-                unittest.mock.patch.object(bdm, "staging_generated_rows", side_effect=exc),
+                unittest.mock.patch.object(bdm, "lower_level_generated_rows", side_effect=exc),
                 contextlib.redirect_stderr(io.StringIO()) as err,
             ):
                 self.assertEqual(bdm.main(["--check"]), 2)

@@ -461,9 +461,9 @@ def assign(parts: Sequence[Part], heights: Heights) -> Assignment:
     partial: dict[int, dict[Level, Split]] = {}
     chains = helix_chains(parts, links)
     span = _helix_spans(parts, chains, heights)
-    from_staging = [n for n, (t, b) in enumerate(span) if b == LEVELS[0] and t != b]
-    layers = top_layers(parts, links, [chains[n] for n in from_staging])
-    layer_of = {n: layers[k] for k, n in enumerate(from_staging)}
+    from_lower_level = [n for n, (t, b) in enumerate(span) if b == LEVELS[0] and t != b]
+    layers = top_layers(parts, links, [chains[n] for n in from_lower_level])
+    layer_of = {n: layers[k] for k, n in enumerate(from_lower_level)}
     for n, chain in enumerate(chains):
         top, bottom = span[n]
         layer = layer_of.get(n)

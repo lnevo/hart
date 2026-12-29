@@ -166,7 +166,7 @@ class HelixTracks(unittest.TestCase):
 
     def test_the_helix_map_must_match_the_helix_tracks(self):
         helix = {
-            "H-1": plan_bands.HelixEntry(block="Track H-1", staging_switch="9", level_switch="131A", shown="Helix")
+            "H-1": plan_bands.HelixEntry(block="Track H-1", lower_level_switch="9", level_switch="131A", shown="Helix")
         }
         with self.assertRaisesRegex(MapError, "the helix tracks are"):
             plan_bands.helix_blocks({"helix": {"131": "H-2"}}, helix)

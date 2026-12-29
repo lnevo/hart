@@ -39,7 +39,7 @@ class BuildSteps(unittest.TestCase):
 
     def test_a_drawing_with_no_staging_band_first_stops(self) -> None:
         with self.assertRaisesRegex(B.BuildError, "must draw one band of level .* first; its bands are $"):
-            B._staging_band([])
+            B._lower_level_band([])
 
     def test_a_page_wide_band_align_stops_the_three_level_drawing(self) -> None:
         with self.assertRaisesRegex(B.BuildError, "le_band_align"):

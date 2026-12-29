@@ -95,13 +95,13 @@ class Lengths(unittest.TestCase):
 
     def test_each_drawn_block_takes_its_plan_length(self):
         self.assertEqual(
-            le_names.staging_lengths(self.NAMES, {"Track A": 12, "Track B": 3.5, "Track C": 1}),
+            le_names.lower_level_lengths(self.NAMES, {"Track A": 12, "Track B": 3.5, "Track C": 1}),
             {"Track A": 12.0, "Track B": 3.5},
         )
 
     def test_a_drawn_block_with_no_plan_length_stops(self):
         with self.assertRaisesRegex(BuildError, r"no plan length for drawn lower level blocks \['Track B'\]"):
-            le_names.staging_lengths(self.NAMES, {"Track A": 12})
+            le_names.lower_level_lengths(self.NAMES, {"Track A": 12})
 
 
 class SharedTurnouts(unittest.TestCase):

@@ -19,8 +19,8 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
-import le_common  # noqa: E402  band_levels, STAGING_LEVELS
-from device_map_inputs import STAGING_LEVEL  # noqa: E402
+import le_common  # noqa: E402  band_levels, LOWER_LEVELS
+from device_map_inputs import LOWER_LEVEL  # noqa: E402
 from device_map_records import DeviceMapRow, MasterCells, cells  # noqa: E402
 from device_map_rows import WRITER, follow_swaps, owner_over  # noqa: E402
 from device_map_schematic import builder  # noqa: E402
@@ -41,7 +41,7 @@ class Beans(NamedTuple):
 
 
 class NameMemory(NamedTuple):
-    """What part_bean_names keeps its numbers by (staging_part_names): {device ID: the beans block_numbering.csv
+    """What part_bean_names keeps its numbers by (lower_level_part_names): {device ID: the beans block_numbering.csv
     gives it}, and every bean name taken elsewhere."""
 
     mine: dict[str, Beans]
@@ -61,7 +61,7 @@ def master_rows(rows: Iterable[DeviceMapRow]) -> list[MasterCells]:
 def owned_rows(
     rows: Iterable[DeviceMapRow], parts: Iterable[Mapping[str, str]], files: devices.Files
 ) -> tuple[list[MasterCells], list[MasterCells]]:
-    """(the rows with the owner's values over them, the same rows as generated): build()'s and staging_switch_rows'
+    """(the rows with the owner's values over them, the same rows as generated): build()'s and lower_level_switch_rows'
     `rows` (the device-map form) and `parts` (already master rows: parts, and the lower level's blocks and detectors) in
     the master's form, each with the field row of its id in the field file of `files` over it
     (device_map_rows.owner_over, hartlib.layout.devices.KEY), the same way on every level. A virtual JMRI name stays the
@@ -169,7 +169,7 @@ def taken_bean_names(master: Iterable[Mapping[str, str]]) -> set[str]:
     out = {
         r[c]
         for r in master
-        if not (r["level"] == STAGING_LEVEL and r["layer"] == "block" and r["written_by"] == WRITER)
+        if not (r["level"] == LOWER_LEVEL and r["layer"] == "block" and r["written_by"] == WRITER)
         for c in ("system_name", "jmri_name", "layout_block")
         if r[c]
     }
@@ -178,13 +178,13 @@ def taken_bean_names(master: Iterable[Mapping[str, str]]) -> set[str]:
     return out
 
 
-def staging_part_names(files: devices.Files | None = None) -> NameMemory:
-    """({block ID: Beans} of block_numbering.csv's level 1 rows (block_numbering.staging_numbers), every other bean's
-    names): what part_bean_names numbers by, every name taken (taken_bean_names) so a new number is free. MapError
-    on a bad row."""
+def lower_level_part_names(files: devices.Files | None = None) -> NameMemory:
+    """({block ID: Beans} of block_numbering.csv's level 1 rows (block_numbering.lower_level_numbers), every other
+    bean's names): what part_bean_names numbers by, every name taken (taken_bean_names) so a new number is free.
+    MapError on a bad row."""
     f = files or builder().device_files()
     try:
-        mine = {i: _beans(n) for i, n in block_numbering.staging_numbers().items()}
+        mine = {i: _beans(n) for i, n in block_numbering.lower_level_numbers().items()}
     except block_numbering.NumberingError as exc:
         raise MapError(str(exc)) from exc
     # both files as written, not their merge: a field row the owner just removed leaves a generated row that no
@@ -218,14 +218,14 @@ def check_numbers_kept(rows: Iterable[Mapping[str, str]], names: NameMemory) -> 
 
 
 def startup_thrown(bands: Bands) -> frozenset[str]:
-    """The switch numbers of the main and upper levels (not le_common.STAGING_LEVELS: the lower level's turnouts are the
+    """The switch numbers of the main and upper levels (not le_common.LOWER_LEVELS: the lower level's turnouts are the
     field's) whose virtual turnout starts Thrown: those whose main route runs through leg C and not leg B, so every
     virtual turnout lines the main line when the tables load (227 and 229 at the peninsula loop).
     A double crossover or a crossover half stays Closed (straight through). bean_cells writes it as the turnout
     row's start, which hartlib.layout.tables_build's startup LogixNG sets."""
     out: set[str] = set()
     for (_title, band, _opts), level in zip(bands, le_common.band_levels(bands)):
-        if level in le_common.STAGING_LEVELS:
+        if level in le_common.LOWER_LEVELS:
             continue
         for d in band["nodes"].values():
             if d["kind"] != "switch":
@@ -242,9 +242,9 @@ def startup_thrown(bands: Bands) -> frozenset[str]:
 
 def check_switch_ids(rows: Iterable[Mapping[str, str]]) -> None:
     """Every switch number in a lower level turnout, LCC alias or feedback ID is a switch the drawing has: it has an OS
-    block ID (os:<n>, or a crossover half's os:<n>:...) among `rows`. staging_switch_rows makes those rows for the
-    switches of the plan graph (staging_switches), the drawing's blocks come from the solved plan: this holds the two
-    to each other. MapError naming each that is not."""
+    block ID (os:<n>, or a crossover half's os:<n>:...) among `rows`. lower_level_switch_rows makes those rows for the
+    switches of the plan graph (lower_level_switches), the drawing's blocks come from the solved plan: this holds the
+    two to each other. MapError naming each that is not."""
     rows = list(rows)
     drawn = {r["id"].split(":")[1] for r in rows if r["layer"] == "block" and r["id"].startswith("os:")}
     stray = sorted(
@@ -255,14 +255,14 @@ def check_switch_ids(rows: Iterable[Mapping[str, str]]) -> None:
         raise MapError(f"lower level device IDs {', '.join(stray)} name a switch the plan does not draw")
 
 
-def check_staging_bindings(rows: Iterable[Mapping[str, str]], made: Iterable[Mapping[str, str]]) -> None:
+def check_lower_level_bindings(rows: Iterable[Mapping[str, str]], made: Iterable[Mapping[str, str]]) -> None:
     address = {devices.key_of(r): r["system_name"] for r in made}
     bad = [
         f"{devices.FIELD_FILE}: lower level {r['layer']} {r['user_name']} (id {r['id']}): its jmri_name "
         f"{r['jmri_name']!r} is neither its address nor its user name; change jmri_name and user_name together, or "
         f"clear jmri_name to bind it by its address {address[devices.key_of(r)]}"
         for r in rows
-        if r["level"] == railroad.STAGING_LEVEL
+        if r["level"] == railroad.LOWER_LEVEL
         and r["id"].startswith(("switch:", "fb:"))
         and r["jmri_name"] not in (address[devices.key_of(r)], r["user_name"])
     ]

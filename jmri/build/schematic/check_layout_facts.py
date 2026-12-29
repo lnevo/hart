@@ -98,7 +98,7 @@ from layout_facts_levels import (  # noqa: E402,F401
     check_levels,
     check_mast_cells,
     protected_blocks,
-    staging_mast_rows,
+    lower_level_mast_rows,
 )
 from layout_facts_tables import Tables, check_tables, desk_leg, part_map  # noqa: E402,F401
 from layout_facts_xml import LayoutFactsError, parse  # noqa: E402,F401
@@ -132,7 +132,7 @@ def run(
     t = Tables(tables, parts=parts)
     r.paths_stored = t.paths_stored
     check_data(switches, data, r)
-    rows = facts.staging_rows(data)  # the lower level's rows of the device master, read once for the checks below
+    rows = facts.lower_level_rows(data)  # the lower level's rows of the device master, read once for the checks below
     check_levels(switches, data, rows, t, r)
     check_mast_cells(data, rows, desks, t, r)
     for sw in switches.values():

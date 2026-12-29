@@ -293,7 +293,7 @@ def helix_rows(meta: Meta, blocks: Mapping[str, block_lengths.Block]) -> list[He
         helix = railroad.read_helix_tracks(HELIX_SOURCE)
     except railroad.FactsError as exc:
         raise LevelsPageError(str(exc)) from exc
-    named = {(h.staging_switch, h.level_switch): h for h in helix.values()}
+    named = {(h.lower_level_switch, h.level_switch): h for h in helix.values()}
     rows = []
     for t in meta["helix"]:
         h = named.get((t["foot"], t["top"]))
