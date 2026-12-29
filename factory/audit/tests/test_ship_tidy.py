@@ -13,6 +13,7 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
+from repo_template import ship_stage
 from test_ship_rows import SHIP, TIDY, TidyBase, git
 
 PRS = sys.modules[TIDY.by_branch.__module__]
@@ -22,6 +23,15 @@ ORIGIN = "git@example.com:owner/other.git"
 
 class SubmoduleBase(TidyBase):
     def module(self, rel: str = REL) -> Path:
+        here = os.getcwd()  # why: a stage copies the repo anew, the current folder with it
+        try:  # why: built once a run and copied, as ship_repo does
+            ship_stage(self.main.parent, f"module {rel}", lambda: self.build_module(rel))
+        except ValueError:  # why: the test changed files first, or has a module already
+            self.build_module(rel)
+        os.chdir(here)
+        return self.tree / rel
+
+    def build_module(self, rel: str) -> None:
         bare = self.main.parent / f"{Path(rel).name}.git"
         seed = git(self.main, "rev-parse", "HEAD")
         git(self.main, "init", "-q", "--bare", "-b", "main", str(bare))
@@ -31,7 +41,6 @@ class SubmoduleBase(TidyBase):
         sub = self.tree / rel
         for k, v in (("user.email", "t@example.com"), ("user.name", "t"), ("remote.origin.url", ORIGIN)):
             git(sub, "config", k, v)
-        return sub
 
     def send(self, sub: Path, source: str, branch: str) -> None:
         git(sub, "push", "-q", str(self.main.parent / f"{sub.name}.git"), f"{source}:refs/heads/{branch}")

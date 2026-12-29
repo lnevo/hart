@@ -41,6 +41,9 @@ class RepoTemplate:
         shutil.copytree(self.base / "template", self.work, symlinks=True, ignore=SKIP)
         return self.work
 
+    def copy_to(self, folder: Path) -> None:
+        shutil.copytree(self.base / "template", folder, symlinks=True, ignore=SKIP, dirs_exist_ok=True)
+
     def stage(self, name: str, build: Callable[[], None]) -> None:
         kept = self.base / name
         before = {str(p.relative_to(self.work)): p.read_bytes() for p in self.work.rglob("*") if p.is_file()}
@@ -112,7 +115,8 @@ def git_in(cwd: str | Path, *args: str) -> str:
 
 def ship_env(root: Path) -> dict[str, str]:
     path = f"{root / 'bin'}:{os.environ['PATH']}"
-    return {"HOME": str(root / "user"), "PATH": path, "GIT_CONFIG_GLOBAL": str(root / "gitconfig")}
+    kept = {"HOME": str(root / "user"), "PATH": path, "GIT_CONFIG_GLOBAL": str(root / "gitconfig")}
+    return {**kept, "GIT_TEMPLATE_DIR": str(root / "git-template")}  # why: no sample hooks to copy
 
 
 def ship_repo(test: unittest.TestCase, gh: str, files: dict[str, str]) -> tuple[Path, Path, Path]:
@@ -138,8 +142,9 @@ def ship_stage(root: Path, name: str, build: Callable[[], None]) -> None:
 @mock.patch.dict(os.environ)
 def ship_tree(root: Path, files: dict[str, str]) -> None:
     os.environ.update(ship_env(root))
-    for folder in ("user", "bin"):
-        (root / folder).mkdir()
+    for folder in ("user", "bin", "git-template/info"):
+        (root / folder).mkdir(parents=True)
+    (root / "git-template/info/exclude").write_text("", encoding="utf-8")
     (root / "gitconfig").write_text(QUIET_GIT, encoding="utf-8")
     cloned_repo(root)
     main = root / "repo"
@@ -151,6 +156,5 @@ def ship_tree(root: Path, files: dict[str, str]) -> None:
     git("push", "-q", "origin", "HEAD:main", cwd=main)
     tree = main / ".claude/worktrees/topic"
     git("worktree", "add", "-q", "-b", "agent/claude/topic", str(tree), "origin/main", cwd=main)
-    for repo in (root / "origin.git", main / ".git"):  # why: one pack and no sample hook make the copy small
+    for repo in (root / "origin.git", main / ".git"):  # why: one pack makes the copy small
         git("repack", "-adq", cwd=repo)
-        shutil.rmtree(repo / "hooks", ignore_errors=True)

@@ -26,6 +26,8 @@ ROOT = paths.REPO_ROOT
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
     root.use("tools/hosts")
     import live_paths
+    root.use("factory/audit/tests")
+    from repo_template import shared
 
 STEPS = ROOT / "tools/hosts/deploy"
 SYNC = (ROOT / "tools/hosts/sync_hart_package.sh").read_text(encoding="utf-8")  # the entry point
@@ -59,20 +61,26 @@ def commit_file(repo: Path, rel: str, text: str) -> str:
     return git(repo, "rev-parse", "HEAD")
 
 
+def three_commits(folder: Path) -> None:
+    repo = folder / "repo"
+    repo.mkdir()
+    git(repo, "init", "-q", "-b", "main")
+    commit_file(repo, "live/tables.xml", "v1\n")
+    commit_file(repo, "live/folder/a.txt", "a\n")
+    commit_file(repo, "docs/note.md", "n1\n")
+
+
 class TempRepo(unittest.TestCase):
     LIST = "# test list\nlive/tables.xml\nlive/folder\n"
 
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp)
+        shared(three_commits).copy_to(self.tmp)
         self.repo = self.tmp / "repo"
-        self.repo.mkdir()
-        git(self.repo, "init", "-q", "-b", "main")
         self.list_file = self.tmp / "live_paths.txt"
         self.list_file.write_text(self.LIST, encoding="utf-8")
-        self.base = commit_file(self.repo, "live/tables.xml", "v1\n")
-        commit_file(self.repo, "live/folder/a.txt", "a\n")
-        self.base = commit_file(self.repo, "docs/note.md", "n1\n")
+        self.base = git(self.repo, "rev-parse", "HEAD")
 
     def changed(self, commit: str, rev: str = "HEAD"):
         return live_paths.changed(commit, rev, root=self.repo, list_file=self.list_file)

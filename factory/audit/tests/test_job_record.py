@@ -23,8 +23,9 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("factory/repo", "factory")
+hartlib.root.use("factory/repo", "factory", "factory/audit/tests")
 import job_record as jr  # noqa: E402
+from repo_template import shared  # noqa: E402
 import ship_locks  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("hart_ship_for_jobs", ROOT / "factory/ship.py")
@@ -42,6 +43,16 @@ QUIET_GIT = ("-c", "user.email=t@example.com", "-c", "user.name=t")
 def git(cwd: Path, *args: str) -> str:
     done = subprocess.run(["git", *QUIET_GIT, *args], cwd=cwd, capture_output=True, text=True, check=True)
     return done.stdout.strip()
+
+
+def pushed_clone(folder: Path) -> None:
+    main, bare = folder / "main", folder / "origin.git"
+    git(folder, "init", "-q", "--bare", "-b", "main", str(bare))
+    git(folder, "clone", "-q", str(bare), str(main))
+    (main / "a.txt").write_text("one\n")
+    git(main, "add", "a.txt")
+    git(main, "commit", "-qm", "base")
+    git(main, "push", "-q", "origin", "HEAD:main")
 
 
 class JobCase(unittest.TestCase):
@@ -79,13 +90,9 @@ class JobCase(unittest.TestCase):
         return jobs[0]
 
     def repo(self) -> Path:
-        main, bare = self.root / "main", self.root / "origin.git"
-        git(self.root, "init", "-q", "--bare", "-b", "main", str(bare))
-        git(self.root, "clone", "-q", str(bare), str(main))
-        (main / "a.txt").write_text("one\n")
-        git(main, "add", "a.txt")
-        git(main, "commit", "-qm", "base")
-        git(main, "push", "-q", "origin", "HEAD:main")
+        shared(pushed_clone).copy_to(self.root)
+        main = self.root / "main"
+        git(main, "remote", "set-url", "origin", str(self.root / "origin.git"))
         return main
 
     def tree(self, main: Path, name: str, branch: str) -> Path:
