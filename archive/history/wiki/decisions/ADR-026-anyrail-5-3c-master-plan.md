@@ -1,12 +1,12 @@
 # ADR-026 — AnyRail plan 5.3c is the master plan
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-046](../../../../wiki/decisions/ADR-046-anyrail-5-6e-master-plan.md) (2026-12-29)
 - **Date:** 2026-11-19
 - **Deciders:** lnevo
 
 ## Context
 
-The schematic's track comes from the AnyRail plan. Plan 5.3b does not match the railroad as built, so the schematic reads it with a list of overrides ([`pipelines/schematic-panels.md`](../pipelines/schematic-panels.md), layer 1): T300 moved onto the 4.25 in track, the peninsula height, crossover T41/T43 not built, and staging Switches 7, 9, 11 and 13 with EH-1 to EH-3 added.
+The schematic's track comes from the AnyRail plan. Plan 5.3b does not match the railroad as built, so the schematic reads it with a list of overrides ([`pipelines/schematic-panels.md`](../../../../wiki/pipelines/schematic-panels.md), layer 1): T300 moved onto the 4.25 in track, the peninsula height, crossover T41/T43 not built, and staging Switches 7, 9, 11 and 13 with EH-1 to EH-3 added.
 
 Plan 5.3c draws these as track and joins staging to the main level through the helix.
 
@@ -20,7 +20,7 @@ Plan 5.3c draws these as track and joins staging to the main level through the h
 - Phase 2 (2026-11-19) took the rest: the inputs, the helix (each level's share up to the -5 cm cut, `anyplan.py --cut -5 --stubs`, replacing `helix_length_in` with the same totals, so the masts kept their names) and the drop of the overrides 5.3c draws as track.
 
 **The schematic**
-- The schematic inputs in `jmri/layouts/hart/data/schematic/inputs/` come from 5.3c, read by the schematic-maps plugin's `schematic anyplan` (hart's own `tools/anyrail/anyplan.py` until 2026-11-21), and the overrides 5.3c draws as track are dropped. The bring-in steps are in [`archive/history/wiki/projects/anyrail-5-3c-handoff.md`](../../archive/history/wiki/projects/anyrail-5-3c-handoff.md).
+- The schematic inputs in `jmri/layouts/hart/data/schematic/inputs/` come from 5.3c, read by the schematic-maps plugin's `schematic anyplan` (hart's own `tools/anyrail/anyplan.py` until 2026-11-21), and the overrides 5.3c draws as track are dropped. The bring-in steps are in [`archive/history/wiki/projects/anyrail-5-3c-handoff.md`](../projects/anyrail-5-3c-handoff.md).
 - `anyplan.py` reads a plan from the `.any` file itself, for any maker's track, and finds records by their shape instead of per-file tags or part names (PR #692). The same reader ships in the schematic-maps plugin since 0.1.51 (model-railroad-skills#84), and hart uses it there (2026-11-21).
 
 **Block lengths (owner, 2026-11-20)**
