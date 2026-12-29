@@ -4,6 +4,7 @@ import os
 import re
 
 import acts
+import flag_reads
 import hook_git
 import shell_parse
 from shell_parse import base
@@ -148,14 +149,15 @@ def _script_args(cmd: shell_parse.SimpleCommand) -> list[str] | None:
     return None
 
 
-def _grant_act(cmd: shell_parse.SimpleCommand, own: str) -> str | None:
+def _grant_act(cmd: shell_parse.SimpleCommand, own: str, reads: bool) -> str | None:
     words, name = list(cmd.words), acts.program(cmd)
     names = {base(w) for w in words[1:]}
     if any(FLAG_NAMES.search(f"{k}={v}") for k, v in cmd.assigned.items()):
         return "this points the Yardmaster flag at another file; " + OWNER_RUNS.format(args="...")
     flag_named = any(FLAG_NAMES.search(w) for w in words[1:])
     written = acts.written_files(words)
-    if any(FLAG_NAMES.search(t) or base(t) == "operating.sh" for t in written) or (name not in READERS and flag_named):
+    acts_on_flag = flag_named and name not in READERS and not reads
+    if any(FLAG_NAMES.search(t) or base(t) == "operating.sh" for t in written) or acts_on_flag:
         return "this writes the Yardmaster flag file or operating.sh; " + OWNER_RUNS.format(args="...")
     copies = name in COPIERS or (name in READERS | CONTENT and written)
     if "operating.sh" in names and copies:
@@ -179,7 +181,9 @@ def grant_problem(command: str, cwd: str) -> str | None:
     if "operating.sh" not in command and not FLAG_NAMES.search(command):
         return None
     own = session_task(cwd)
-    found = next((found for cmd in acts.commands(command) if (found := _grant_act(cmd, own))), None)
+    commands = acts.commands(command)
+    reads = flag_reads.line_reads(command, commands, FLAG_NAMES)
+    found = next((found for cmd in commands if (found := _grant_act(cmd, own, reads))), None)
     if not found and acts.unresolved(command):
         return "a command the guard cannot read names operating.sh or the flag file; " + OWNER_RUNS.format(args="...")
     return found
