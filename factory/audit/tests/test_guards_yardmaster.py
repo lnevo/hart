@@ -139,7 +139,7 @@ class MainGuard(unittest.TestCase):
             d.mkdir(parents=True)
         self.out = ""
 
-    def code(self, command: str, flag: str | None, cwd: Path | str, session: str = "s1") -> int:
+    def code(self, command: str, flag: str | None, cwd: Path | str, session: str = "s1", agent: str = "") -> int:
         self.flag.unlink(missing_ok=True)
         if flag is not None:
             self.flag.write_text(flag, encoding="utf-8")
@@ -150,7 +150,7 @@ class MainGuard(unittest.TestCase):
         guard.yardmaster.ROOT = str(self.tmp)
         self.addCleanup(setattr, guard.yardmaster, "ROOT", None)
         saved = sys.stdin
-        data = {"tool_input": {"command": command}, "cwd": str(cwd), "session_id": session}
+        data = {"tool_input": {"command": command}, "cwd": str(cwd), "session_id": session, "agent_id": agent}
         sys.stdin = io.StringIO(json.dumps(data))
         err = io.StringIO()
         try:

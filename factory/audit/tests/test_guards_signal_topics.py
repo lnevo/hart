@@ -30,6 +30,21 @@ RAW = tuple(
         ("track/bridge/sml_claim", "x"),
     )
 )
+SENDERS = (
+    "mosquitto_rr -h example.invalid -t {topic} -e x -m Red",
+    "curl -d Red mqtt://broker.invalid/{topic}",
+    "curl -sd Red MQTTS://broker.invalid/{topic}",
+    "curl --data-binary Red --url mqtt://broker.invalid/{topic}",
+    "curl -T red.txt mqtt://broker.invalid/{topic}",
+    "echo mqtt://broker.invalid/{topic} | xargs curl -d Red",
+    "npx mqtt pub -t {topic} -h broker.invalid -m Red",
+    "npx -y mqtt@5 publish -t {topic} -h broker.invalid -m Red",
+    "mqtt pub -t {topic} -h broker.invalid -m Red",
+    "ssh fakepi.test curl -d Red mqtt://broker.invalid/{topic}",
+)
+RAW += tuple(s.format(topic="track/signalhead/432") for s in SENDERS)
+RAW += ("curl -d Red mqtt://broker.invalid/track%2Fsignalhead%2F432",)
+FIELD = tuple(s.format(topic="track/cmd/turnout/7") for s in SENDERS)
 WRAPPED = (
     f"bash -c '{RAW[0]}'",
     f"T=track/signalhead/432; {PUB} -h example.invalid -t $T -m Red",
@@ -39,6 +54,11 @@ WRAPPED = (
     "hart-python - <<'X'\nimport mosquitto_cli as m\nm.set_retained('h', 'track/signalhead/432', 'Red')\nX",
 )
 READS = (
+    "curl -s mqtt://broker.invalid/track/signalhead/432",
+    "curl mqtt://broker.invalid/track/cmd/turnout/7",
+    "npx mqtt sub -t track/signalhead/432 -h broker.invalid",
+    "mosquitto_sub -h example.invalid -t track/cmd/# -v",
+    "curl -d x http://example.invalid/track/signalhead/432",
     "mosquitto_sub -h example.invalid -t track/signalhead/# -v",
     "git grep -n track/signalhead",
     "hart-python -c \"print('track/signalhead/432')\"",
@@ -79,6 +99,18 @@ class MainSession(unittest.TestCase):
                 with self.subTest(cmd=cmd, holder=name):
                     self.assertEqual(self.code(cmd, flag, self.own), 2)
                     self.assertIn("[field-command]", self.out)
+
+    def test_every_sender_is_blocked_on_a_field_command_topic_too(self) -> None:
+        for cmd in FIELD:
+            with self.subTest(cmd=cmd):
+                self.assertEqual(self.code(cmd, yard.HOLDERS["agent"], self.own), 2)
+                self.assertIn("[field-command]", self.out)
+
+    def test_an_unnamed_subagent_of_the_holder_session_never_runs_the_signal_test(self) -> None:
+        for cmd in STARTS:
+            with self.subTest(cmd=cmd):
+                self.assertEqual(self.code(cmd, yard.HOLDERS["agent"], self.own, agent="a1"), 2)
+                self.assertIn("a subagent never does (R74)", self.out)
 
     def test_reads_and_text_that_name_a_signal_topic_or_the_script_pass(self) -> None:
         for cmd in READS:

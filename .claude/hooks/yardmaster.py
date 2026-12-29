@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from urllib.parse import unquote
 
 import acts
 import hook_git
@@ -142,8 +143,32 @@ def _starts(
 # why: R74's one exception: tools/mqtt/signal_debug.py alone sends to a signal topic, for the layout's agent holder
 SIGNAL_DEBUG = re.compile(r"signal_debug(\.py)?")
 SIGNAL_TOPIC = re.compile(r"track/(signal|bridge/sml_)")
-SIGNAL_PUBLISHERS = {"mosquitto_pub", "mosquitto_rr"}
+PUBLISHERS = {"mosquitto_pub", "mosquitto_rr"}
+MQTT_JS = {"mqtt", "mqtt_pub", "npx"}
+MQTT_JS_SEND = re.compile(r"(?<![\w-])mqtt(@\S+)?\s+pu|mqtt_pub")
+CURL_URL = re.compile(r"mqtts?://", re.I)
+CURL_DATA = re.compile(r"(?:^|\s)(-[A-Za-z]*[dT]|--(da|js|up))")
 PUBLISH_WORD = re.compile(r"mosquitto_(pub|rr)|publish|set_retained|mosquitto_cli")
+
+
+def names_a_send(text: str) -> bool:
+    curl = CURL_URL.search(text) and CURL_DATA.search(text)
+    return bool(PUBLISH_WORD.search(text) or MQTT_JS_SEND.search(text) or curl)
+
+
+def mqtt_send(found: Sequence[shell_parse.SimpleCommand], cmd: shell_parse.SimpleCommand) -> tuple[str, bool]:
+    # why: a command's text and whether it is itself an MQTT sender; inline code is given back for its reader to judge
+    # why: the parser reads npx mqtt@5 as the program mqtt@5
+    name = acts.program(cmd).split("@")[0]
+    if name not in PUBLISHERS | MQTT_JS | {"curl"}:
+        return acts.with_input(found, cmd, acts.inline_code(cmd)), False
+    # why: curl decodes %2F in the topic
+    text = unquote(acts.with_input(found, cmd, " ".join(cmd.words)))
+    if name == "curl":
+        sends = bool(CURL_URL.search(text) and CURL_DATA.search(text))
+    else:
+        sends = name in PUBLISHERS or bool(MQTT_JS_SEND.search(text))
+    return (text, True) if sends else ("", False)
 
 
 # why: these modules read or import a file they are given and never run its main
@@ -165,12 +190,10 @@ def signal_test(command: str) -> bool:
 def signal_publish(command: str) -> bool:
     found = acts.commands(command)
     for cmd in found:
-        direct = acts.program(cmd) in SIGNAL_PUBLISHERS
-        text = acts.with_input(found, cmd, " ".join(cmd.words) if direct else acts.inline_code(cmd))
-        if SIGNAL_TOPIC.search(text) and (direct or PUBLISH_WORD.search(text)):
+        text, direct = mqtt_send(found, cmd)
+        if SIGNAL_TOPIC.search(text) and (direct or names_a_send(text)):
             return True
-    named = SIGNAL_TOPIC.search(command) and PUBLISH_WORD.search(command)
-    return bool(named) and acts.unresolved(command)
+    return bool(SIGNAL_TOPIC.search(command)) and names_a_send(command) and acts.unresolved(command)
 
 
 def _script() -> str:

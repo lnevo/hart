@@ -329,7 +329,13 @@ def find(command: str, cwd: str = "") -> Found | None:
 
 def finds(command: str, cwd: str = "") -> Iterator[Found]:
     command = strip_harmless_redirects(command)
-    if any(f(command) for f in (yardmaster.layout_write, yardmaster.mimic_start, yardmaster.signal_test)):
+    acts_on_layout = (
+        yardmaster.layout_write,
+        yardmaster.mimic_start,
+        yardmaster.signal_test,
+        yardmaster.signal_publish,
+    )
+    if any(f(command) for f in acts_on_layout):
         yield "layout-command", ""
     if yardmaster.grant_problem(command, cwd):
         yield "yardmaster-grant", ""

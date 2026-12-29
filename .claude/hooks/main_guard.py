@@ -59,7 +59,6 @@ from subagent_git import gh_api_writes, gh_words  # noqa: E402
 
 UNSHOWN = re.compile(r"[$`{}*?\[]")
 FIELD_TOPIC = "track/cmd"
-FIELD_PUBLISHERS = {"mosquitto_pub"}
 # Commands that publish text: commits, tags, notes, PRs, issues, comments, reviews and releases.
 GH_PUBLISHING = {("pr", v) for v in ("create", "edit", "comment", "review", "close", "merge", "reopen")} | {
     ("issue", v) for v in ("create", "edit", "comment", "close", "reopen")
@@ -725,12 +724,9 @@ def line_problems(command: str, cwd: str = "") -> Iterator[Found]:
 
 def field_publish(command: str) -> bool:
     found = acts.commands(command)
-    for cmd in found:
-        text = " ".join(cmd.words) if acts.program(cmd) in FIELD_PUBLISHERS else acts.inline_code(cmd)
-        if FIELD_TOPIC in acts.with_input(found, cmd, text):
-            return True
-    publisher = any(p in command for p in FIELD_PUBLISHERS) or "publish" in command
-    return FIELD_TOPIC in command and publisher and acts.unresolved(command)
+    if any(FIELD_TOPIC in yardmaster.mqtt_send(found, cmd)[0] for cmd in found):
+        return True
+    return FIELD_TOPIC in command and yardmaster.names_a_send(command) and acts.unresolved(command)
 
 
 def operating_message(what: str, flag: OperatingFlag) -> str:
@@ -778,6 +774,9 @@ def findings(command: str, cwd: str, project: str, session: str, agent: str = ""
         yield "field-command", "This publishes to a signal topic; only tools/mqtt/signal_debug.py sends one (R74)."
     if grant := yardmaster.grant_problem(command, cwd):
         yield "yardmaster-grant", grant
+    # why: an unnamed subagent runs this guard alone and shares the holder's session and worktree
+    if agent and yardmaster.signal_test(command):
+        yield "layout-command", "This sends a signal test; a subagent never does (R74)."
     flag = operating()
     act = "sends a layout command through JMRI" if yardmaster.layout_write(command) else ""
     act = act or ("starts the sensor mimic" if yardmaster.mimic_start(command) else "")
