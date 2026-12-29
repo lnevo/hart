@@ -90,6 +90,7 @@ class CheckShGuardsTest(unittest.TestCase):
             "STUB_STATIC": GUARD_LINES + POOL,
             "STUB_OWN": OWN,
             "FULL": "1",
+            "PORTAL_CHECK": "1",
             "CHECK_ONLY": ONLY,
             "GUARD_STAMPS": "0",
             # why: the sandbox is its own repo; an inherited CHECK_BASE (trim_coverage sets one) names no commit in it and turns the stamps off
