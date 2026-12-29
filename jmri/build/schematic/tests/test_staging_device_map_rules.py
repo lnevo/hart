@@ -1,4 +1,4 @@
-"""staging_device_map.py's key grammar and load()'s drawn names, and staging_mast_rows.py's checks of masts.csv's
+"""device_map_as_built_reader.py's key grammar and load()'s drawn names, and as_built_mast_rows.py's checks of masts.csv's
 staging rows, over small fakes. None needs the schematic plugin; the band-level tests are in
 jmri/build/schematic/tests/test_staging_device_map.py."""
 
@@ -14,9 +14,9 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
-import staging_device_map as sdm  # noqa: E402
-import staging_mast_rows as smr  # noqa: E402
-import staging_records  # noqa: E402
+import device_map_as_built_reader as sdm  # noqa: E402
+import as_built_mast_rows as smr  # noqa: E402
+import as_built_records  # noqa: E402
 import strand_keys as sk  # noqa: E402
 import strand_records  # noqa: E402
 from hartlib.layout import drawing_keys  # noqa: E402
@@ -93,7 +93,7 @@ class DrawnNames(unittest.TestCase):
         )
 
     def test_os_layer_gives_a_parts_pieces_to_its_block(self):
-        names = staging_records.StagingNames(turnouts={}, os={}, blocks={"s1": ["P", "T"]})
+        names = as_built_records.StagingNames(turnouts={}, os={}, blocks={"s1": ["P", "T"]})
         self.assertEqual(sdm.os_layer(names, {"P": "OS Switch 5"})["blocks"], {"s1": ["OS Switch 5", "T"]})
         with self.assertRaisesRegex(sdm.StagingMapError, r"parts \['P'\] are part of another part"):
             sdm.os_layer(names, {"P": "Q", "Q": "OS Switch 5"})
@@ -157,7 +157,7 @@ class MastRows(unittest.TestCase):
 
     def test_signals_are_in_number_then_name_order(self):
         masts = [
-            staging_records.SignalMast(
+            as_built_records.SignalMast(
                 mast=m,
                 kind="anchor",
                 facing="",

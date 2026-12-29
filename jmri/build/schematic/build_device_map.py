@@ -616,7 +616,7 @@ def csv_text(rows: Iterable[Mapping[str, object]], columns: Sequence[str] = COLU
 def generated_text(cp_keys: Mapping[str, Mapping[str, object]]) -> str:
     """plan_generated.json's whole text with its main_upper section given these control points and stations (the
     hand file is not read or written; nothing here comes from the section's own earlier keys). As it stands once
-    stations.csv has a main or upper station: build_staging_sets.py writes those keys then."""
+    stations.csv has a main or upper station: build_station_sets.py writes those keys then."""
     if any(st.level in MAIN_UPPER for st in railroad.read_stations(STATIONS)):
         return GENERATED.read_text(encoding="utf-8")
     over: dict[str, object] = {}

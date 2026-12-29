@@ -37,9 +37,9 @@ A main or upper row's bean_comment is its bean's comment and its start what the 
 (check_bean_cells).
 
 Against the drawing: the end switches of the main and upper tracks (build_device_map.named_tracks), for the cp rule
-above; staging's rows (the owner's, devices_field.csv) are read on their band (staging_device_map.load: staging's
+above; staging's rows (the owner's, devices_field.csv) are read on their band (device_map_as_built_reader.load: staging's
 trial names, short tracks, normal legs and masts), and the helix tracks drawn from their staging switches
-(staging_device_map.check_helix). A builder's rows are its own --check's (build_device_map.py regenerates the main
+(device_map_as_built_reader.check_helix). A builder's rows are its own --check's (build_device_map.py regenerates the main
 and upper rows from the drawing). masts.csv's staging rows are read in their shape (load_signal_masts,
 mast_facts). Each part runs on its own, so one that stops leaves the others running. Without
 the plugin submodule the drawing part prints SKIPPED and the rest runs, a cp of another level unchecked (exit 1
@@ -67,7 +67,7 @@ import le_common as lc  # noqa: E402  the plugin
 from map_error import MapError  # noqa: E402
 import plan_bands  # noqa: E402
 import publish_draft as pd  # noqa: E402  the plugin cache
-import staging_device_map as sdm  # noqa: E402  staging's rows, band and mast files
+import device_map_as_built_reader as sdm  # noqa: E402  staging's rows, band and mast files
 import strand_keys  # noqa: E402
 from strand_records import StagingMapError  # noqa: E402
 from hartlib.layout import devices, level_devices, level_masts  # noqa: E402
@@ -527,7 +527,7 @@ def read_mast_files() -> list[str]:
 def check(band=None) -> list[str]:
     """Every rule (the module text), as problems; [] when they hold. With `band` None the drawing part is left out,
     and a cp of another level goes unchecked. The drawing part reads the hand-kept staging rows again
-    (staging_device_map.load), so it runs only when those rows hold their own rules: a broken row is reported once."""
+    (device_map_as_built_reader.load), so it runs only when those rows hold their own rules: a broken row is reported once."""
     try:
         lines = master_lines()
         rr = railroad.Railroad()

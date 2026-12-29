@@ -103,7 +103,7 @@ def piece_keys(rows: BandRows, refs: BandRefs, inside: Mapping[int, set[str]]) -
                 continue
             if sid not in refs[bi]:
                 raise MapError(
-                    f"strand {sid} of band {bi} has blocks {names} but no piece key (staging_device_map.piece_refs)"
+                    f"strand {sid} of band {bi} has blocks {names} but no piece key (device_map_as_built_reader.piece_refs)"
                 )
             ref = refs[bi][sid]
             placeholders = strand_keys.strand_placeholders(ref, len(names))

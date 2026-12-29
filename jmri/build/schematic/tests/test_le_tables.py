@@ -540,7 +540,7 @@ class MastTurnouts(unittest.TestCase):
             le_checks.mast_turnouts([self.row("Mast 2L", "1")], {"Mast 2L": dict(kind="turnout", turnout="M")})
 
     def test_a_staging_map_error_names_it(self):
-        import staging_device_map as sdm
+        import device_map_as_built_reader as sdm
 
         with (
             mock.patch.object(sdm, "mast_facts", side_effect=sdm.StagingMapError("x is on switch 99")),

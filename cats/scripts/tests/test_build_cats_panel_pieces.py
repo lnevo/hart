@@ -96,7 +96,7 @@ class Levels(unittest.TestCase):
         self.assertEqual(B.plan_edge({"edge": "e5"}), "e5")
 
     def test_placeholder_is_the_strands_trial_key(self):
-        """name_loop_halves keys each main and upper strand by switch and leg (staging_device_map.band_refs, one grammar
+        """name_loop_halves keys each main and upper strand by switch and leg (device_map_as_built_reader.band_refs, one grammar
         for every level); placeholder reads that key and stops on a strand that has none."""
         self.assertEqual(
             B.placeholder({"edge": "e33", "loop_half": 1, "trial": "Track 107B-107C #1"}), "Track 107B-107C #1"

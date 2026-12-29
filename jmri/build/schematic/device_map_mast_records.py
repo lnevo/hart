@@ -15,7 +15,7 @@ class RuleError(MapError):
 
 
 Role = Literal["home", "intermediate", "hidden"]
-BlockNames = Mapping[str, Any]  # staging_device_map.load's names of the staging band: os, blocks, ...
+BlockNames = Mapping[str, Any]  # device_map_as_built_reader.load's names of the staging band: os, blocks, ...
 DeviceCells = dict[str, str]  # a mast or head row of the device map, its cells by column
 
 

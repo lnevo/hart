@@ -77,7 +77,7 @@ The speed-match routes (`speedmatch/analyze.py`) hold only the running order of 
 
 ## Changing a level or a control point
 
-- Move a control point to another level: staging's control points stay on level 1 (`build_staging_sets.py` refuses another); a main or upper interlocking's level is its row in `interlockings.csv`. Change it and the `level` of its switches in `switches.csv` together; the check fails if they differ.
+- Move a control point to another level: staging's control points stay on level 1 (`build_station_sets.py` refuses another); a main or upper interlocking's level is its row in `interlockings.csv`. Change it and the `level` of its switches in `switches.csv` together; the check fails if they differ.
 - A new `cp` value in the device master needs a desk area in `schematic/stations.csv` (a station row with that name and a `desk_code`) first, or the check fails.
 
 ## Adding a level

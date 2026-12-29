@@ -256,7 +256,7 @@ class SignalsCheck(unittest.TestCase):
 
     def run_with(self, committed, masts=None):
         """main(["--check"]) against `committed` as signals.json's lower section, from the staging device map's masts (or `masts`
-        rows, in staging_device_map.load_signal_masts' shape, with the device map's tracks)."""
+        rows, in device_map_as_built_reader.load_signal_masts' shape, with the device map's tracks)."""
         with tempfile.TemporaryDirectory() as root:
             tmp = Path(root) / "schematic"
             tmp.mkdir()

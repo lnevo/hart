@@ -93,7 +93,7 @@ def _check_assignment(r: Mapping[str, str], at: str, seen: _Seen, bad: list[str]
         if not r["system_name"] or not jn:
             bad.append(f"{at}: a field device needs a system_name and a jmri_name")
         elif r["system_name"] != jn and not (r["role"] == "turnout" and jn == r["user_name"]):
-            # a staging turnout the tables and panels bind by its user name (staging_device_map.py): the one exception
+            # a staging turnout the tables and panels bind by its user name (device_map_as_built_reader.py): the one exception
             bad.append(f"{at}: field, but system_name {r['system_name']!r} is not jmri_name {jn!r}")
         if r["system_name"]:
             if r["system_name"] in seen.field_systems.get(r["layer"], {}):

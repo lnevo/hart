@@ -219,7 +219,7 @@ path, names)`: `main_lines.csv`, each stop's block IDs named from the name store
 `layout_facts.py` re-exports them as `load_mast_cells` and the others. Step 13 added three: `read_retired_masts(path)`:
 `retired_virtual_masts.csv`, `{mast: system name}` of the dropped virtual masts, each ordinal once
 (`mast_plan.read_retired` wraps it, a `MapError`); `read_sheet_rows(path)`: `sheets.csv` (`sheet_id`, `level`, `sheet`, stations by `station_id`) as `(line, row)` pairs
-(`railroad_facts.read_rows`, a `FactsError` on a missing column; `build_staging_sets.read_sheets` checks the cells);
+(`railroad_facts.read_rows`, a `FactsError` on a missing column; `build_station_sets.read_sheets` checks the cells);
 `read_panel_items(path)`: `panel_items.json` parsed (`panel_items.load` checks the items, an `ItemsError`).
 `read_panel_lamps(path)`: `panel_lamps.csv`, one `PanelLamp` per status lamp keyed by system name, each value checked
 (`panel_items.status_rows` writes their device master rows). Their paths are `RETIRED_MASTS`, `SHEETS_FILE`,
@@ -243,7 +243,7 @@ reader of the device master's `trial_name` keys for every level. `read(levels, s
 turnout and block rows of `levels`, parts among them, no LCC alias; `id(key)`, `row(key)`, `name(key)` (the ID's name in the
 merged view: the owner's, else the generated), `keys(id)`, `of(layer, role, parts)`, `parts()`. `DrawingKeyError` (a
 `ValueError`) on a row with no key or no id, a key given twice or an id twice on one level, an LCC alias with a key, a part of no block row of its level, or a staging key with a plan "*". Its readers:
-`le_names.device_names` (the Layout Editor build's main and upper names), `staging_device_map.load` (staging's, the
+`le_names.device_names` (the Layout Editor build's main and upper names), `device_map_as_built_reader.load` (staging's, the
 device map's masts and the CATS desks' tracks), and `cats_panel.drawn_keys` (the desks' balloon-loop halves and
 parts).
 

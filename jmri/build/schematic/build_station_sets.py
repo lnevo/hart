@@ -1,4 +1,4 @@
-"""build_staging_sets.py [--check]
+"""build_station_sets.py [--check]
 
 Write every level's station and control-point membership, in every place the build reads it, from the two files the owner
 edits (jmri/layouts/hart/data/schematic/):
@@ -251,7 +251,7 @@ def check_hand_preferences(data: Path, section: str) -> None:
     clash = [k for k in keys if k in hand and not k.startswith("_")]  # a note hides nothing
     if clash:
         raise SetsError(
-            f"preferences.json[{section}] holds {', '.join(clash)}: build_staging_sets.py writes "
+            f"preferences.json[{section}] holds {', '.join(clash)}: build_station_sets.py writes "
             f"{'it' if len(clash) == 1 else 'them'} to preferences_generated.json from sheets.csv; "
             "delete the hand copy"
         )
@@ -294,12 +294,12 @@ def main(argv=None) -> int:
     try:
         want = wanted()
     except SetsError as exc:
-        print(f"build_staging_sets.py: {exc}", file=sys.stderr)
+        print(f"build_station_sets.py: {exc}", file=sys.stderr)
         return 2
     stale = [p for p, text in want.items() if p.read_text(encoding="utf-8") != text]
     if args.check:
         for p in stale:
-            print(f"{p.name} is stale: run python3 jmri/build/schematic/build_staging_sets.py", file=sys.stderr)
+            print(f"{p.name} is stale: run python3 jmri/build/schematic/build_station_sets.py", file=sys.stderr)
         if not stale:
             print(f"{', '.join(BUILT)} stations, control points and sheets are current")
         return 1 if stale else 0

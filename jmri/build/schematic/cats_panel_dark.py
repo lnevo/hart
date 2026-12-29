@@ -227,7 +227,7 @@ def _unbound(desk: LevelDesk, seen: Collection[str], log: list[str]) -> dict[str
 
 def helix_block(key: BlockKey, helix: Mapping[str, Mapping[str, str]], stored: Mapping[str, str]) -> str | None:
     """The helix block of staging desk key `key` (`helix`: {plan name: its read_helix_tracks entry}): the name store's
-    name of its strand (`stored`, staging_names) is a helix track's; else None. staging_device_map.check_helix holds
+    name of its strand (`stored`, staging_names) is a helix track's; else None. device_map_as_built_reader.check_helix holds
     the staging device map to the same block."""
     if key[0] != "track":
         return None

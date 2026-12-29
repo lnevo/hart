@@ -1,5 +1,5 @@
 """Names and bindings of the Layout Editor build: the main and upper levels' device-map names and masts, staging's
-plan lengths and columns (its names are the staging device map's: staging_device_map.load), and the bands as
+plan lengths and columns (its names are the staging device map's: device_map_as_built_reader.load), and the bands as
 named for the plugin's label layer."""
 
 from __future__ import annotations

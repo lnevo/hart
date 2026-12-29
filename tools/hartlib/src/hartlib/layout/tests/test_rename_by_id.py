@@ -9,7 +9,7 @@ Switch 19, os:19) in its field file, as the owner would, and nothing else; then:
 - main_lines.csv's stop 35@block:33A-35A reads 35@Princess Lead (build_main_route.read_lines).
 A second copy (step 5b, RenameInPreferencesAndStations) renames Track S-1 (block:17C-29C), a West Yard track,
 Track W-1 (block:3B-end), and the left end, Track EH-2 (block:9B-end), and checks that preferences.json and
-stations.csv, which name tracks by block ID, are left as they are while the merged preferences the plugin reads, the station's tracks (build_staging_sets, read_places)
+stations.csv, which name tracks by block ID, are left as they are while the merged preferences the plugin reads, the station's tracks (build_station_sets, read_places)
 and the left end take the new names.
 A third (RenameCrossoverHalf) renames a staging crossover half, OS Switch 23a (os:23:A-1A), whose letter is its
 crossover_half row's, by its ID, and not its name's.
@@ -208,7 +208,7 @@ class RenameInPreferencesAndStations(unittest.TestCase):
         self.assertEqual(layer_files.merged(self.schematic)["lower"]["left_end"], "House 2")
 
     def test_the_station_tracks_take_the_new_names(self) -> None:
-        import build_staging_sets
+        import build_station_sets
         import device_map_inputs
 
         stations = self.schematic / "stations.csv"
@@ -216,7 +216,7 @@ class RenameInPreferencesAndStations(unittest.TestCase):
             railroad.station_tracks(railroad.read_stations(stations), stations),
             {"West Yard": ("Track Brick 1", "Track W-2")},
         )
-        _areas, sets = build_staging_sets.read_masters(stations, build_staging_sets.switch_labels())
+        _areas, sets = build_station_sets.read_masters(stations, build_station_sets.switch_labels())
         self.assertEqual(next(s.tracks for s in sets if s.name == "West Yard"), ("Brick 1", "W-2"))
         places = device_map_inputs.read_places(stations)
         self.assertEqual(places.tracks, {"Track Brick 1": ["West Yard"], "Track W-2": ["West Yard"]})

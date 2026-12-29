@@ -41,9 +41,9 @@ outputs = [
 # preferences_generated.json, from stations.csv (the desk areas by its desk_code column) and sheets.csv (the layer
 # files hold a section per sheet: hartlib.layout.layer_files).
 [[step]]
-name = "staging-sets"
+name = "station-sets"
 mode = "step"
-cmd = ["python3", "jmri/build/schematic/build_staging_sets.py"]
+cmd = ["python3", "jmri/build/schematic/build_station_sets.py"]
 check_args = ["--check"]
 inputs = [
   "jmri/layouts/hart/data/schematic/sheets.csv",
@@ -52,7 +52,7 @@ inputs = [
   "jmri/layouts/hart/data/devices_field.csv",
   { path = "jmri/layouts/hart/data/devices_generated.csv", written_later = ["device-map", "panel-items"] },
 ]
-# plan_generated.json is an output of staging-sets, main-route and device-map (each replaces only its own keys, so it
+# plan_generated.json is an output of station-sets, main-route and device-map (each replaces only its own keys, so it
 # reads the file it writes to carry the others' keys over) and an input of every step that draws from the plan.
 outputs = [
   "jmri/layouts/hart/data/schematic/plan_generated.json",

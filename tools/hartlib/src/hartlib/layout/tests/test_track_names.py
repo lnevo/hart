@@ -471,7 +471,7 @@ class EndKeys(unittest.TestCase):
         self.assertEqual(T.edge_run(nodes, {"u": "c", "up": "", "v": "a", "vp": "C"}, helix_ends={"c"}), "23C-helix")
 
     def test_end_order_pins_stagings_run_flip_order(self) -> None:
-        """staging_device_map flips a run so its ends read in end_order: by switch number, then half letter, then
+        """device_map_as_built_reader flips a run so its ends read in end_order: by switch number, then half letter, then
         leg, and a switch leg before any other end."""
         self.assertLess(T.end_order("101BA"), T.end_order("111C"))
         self.assertLess(T.end_order("121AC"), T.end_order("121BA"))

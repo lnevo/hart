@@ -32,7 +32,7 @@ from hartlib.layout import level_devices  # noqa: E402  the main and upper namin
 DEVICE_MAP = (
     railroad.Sources.under().devices
 )  # the device master: main and upper names (trial_name: the drawing's placeholder)
-# The staging level: its band's names are the staging device map's (staging_device_map.load) and every other band is
+# The staging level: its band's names are the staging device map's (device_map_as_built_reader.load) and every other band is
 # drawn under it; its candidate is the one the owner approves alone (the staging candidate). Every level's beans are
 # the generator's base's (hartlib.layout.tables_build.base), so the level says only where a band's
 # names come from.

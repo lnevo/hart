@@ -121,7 +121,7 @@ ALLOWED: dict[str, dict[str, str]] = {
     "jmri/build/schematic/build_hands.py": {"main.json": PLAN},
     "jmri/build/schematic/build_main_route.py": {"main.json": PLAN, "lower.json": PLAN},
     "jmri/build/schematic/build_signals.py": {"main.json": PLAN, "lower.json": PLAN},
-    "jmri/build/schematic/build_staging_sets.py": {"stations.csv": THROUGH, "switches.csv": THROUGH},
+    "jmri/build/schematic/build_station_sets.py": {"stations.csv": THROUGH, "switches.csv": THROUGH},
     "jmri/build/schematic/device_map_inputs.py": {"stations.csv": THROUGH},
     "jmri/build/schematic/le_common.py": {"stations.csv": THROUGH},
     "jmri/build/schematic/panel_items.py": {"panel_items.json": TAG},
@@ -130,7 +130,7 @@ ALLOWED: dict[str, dict[str, str]] = {
     "jmri/build/schematic/plan_source.py": {"parts.json": PLAN},
     "jmri/build/schematic/publish_draft.py": {"main.json": PLAN, "lower.json": PLAN},
     "jmri/build/schematic/split_store.py": {"tables_template.xml": WRITES + " from a PanelPro Store"},
-    "jmri/build/schematic/staging_device_map.py": {"stations.csv": THROUGH},
+    "jmri/build/schematic/device_map_as_built_reader.py": {"stations.csv": THROUGH},
     "ops/hart-ops/bin/check_roster.py": {"locos.csv": RAW + " (--write: the addresses)"},
     "docs/wiring/scripts/build_lcos_signal_manager_plan.py": {
         f"lcos_signal_{n}.csv": OWN for n in ("logic", "plan_notes")
