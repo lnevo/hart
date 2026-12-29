@@ -42,4 +42,15 @@ assert.strictEqual(table.kids.length, 1 + doing.length);
 assert.strictEqual(table.kids[1].kids.length, 3);
 assert.ok(walk(box).every(n => n.tag !== "details"), "nothing is folded");
 assert.ok(walk(box).every(n => !String(n.attrs.href || "").startsWith("javascript:")));
+// The table sits in Sessions, and every work.sessions entry has a row there, none twice.
+assert.ok(page.indexOf('id="who-box"') > page.indexOf('id="sessions" class=spread'), "the table is in Sessions");
+const read = (name, more) => ({ name, context: 40, at: "D", projects: [], ...more });
+const merged = paint(ok({
+  doing: [who("Session A", { context: 40, at: "D" }), who("untitled"), who("Session B")],
+  sessions: [read("Session A"), read("Session B", { context: 55, at: "E" }), read("Session C", { at: "F" }), read("Session C", { context: null, at: "" })],
+})).kids[0];
+assert.strictEqual(merged.kids.length, 1 + 5);
+const rowsText = merged.kids.slice(1).map(b => text(b).replace(/\s+/g, " "));
+assert.ok(rowsText[2].includes("55%"), rowsText[2]);
+assert.ok(rowsText[3].includes("Session C") && rowsText[3].includes("40%"), rowsText[3]);
 console.log("super who-is-doing-what OK");
