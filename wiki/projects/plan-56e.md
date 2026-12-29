@@ -1,7 +1,7 @@
 # Plan 5.6I (2026-12-27)
 
 Status: active (2026-12-28)
-Lead: lees-mac-mini-4-local-fluttering-sun, since 2026-12-28 16:49
+Lead: plan-56e lead, since 2026-12-29 01:41
 Goal: Make AnyRail plan 5.6I the source of the schematic, the Layout Editor panels and the CATS desks in place of plan 5.3c. Build the lower level like any other level and keep its installed wiring unchanged.
 
 The proposed decision is [ADR-046](../decisions/ADR-046-anyrail-5-6e-master-plan.md). It replaces [ADR-026](../decisions/ADR-026-anyrail-5-3c-master-plan.md) when accepted.
