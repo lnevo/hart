@@ -58,7 +58,10 @@ def pwsh(command: str, *paths: Path) -> list[str]:
     timer.start()
     answer = shell.stdout.readline()
     timer.cancel()
-    assert answer, f"pwsh ended or gave no answer in 120 s: {command}"
+    if not answer:
+        shell.kill()
+        _shell.cache_clear()
+        raise AssertionError(f"pwsh ended or gave no answer in 120 s: {command}")
     result = json.loads(answer)
     if "error" in result:
         raise PwshError(result["error"])
