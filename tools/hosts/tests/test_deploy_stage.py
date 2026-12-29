@@ -314,7 +314,9 @@ def private_clone(tmp: Path) -> tuple[Path, dict[str, str]]:
     # the DecoderPro roster master the stage packs (stage.sh), as this checkout has it
     shutil.copytree(ROOT / "jmri/layouts/hart/roster", repo / "jmri/layouts/hart/roster", dirs_exist_ok=True)
     env = stage_env(tmp)
-    env["SCHEMATIC_PLUGIN"] = str(ROOT / "external/model-railroad-skills/plugins/schematic-maps")
+    env["SCHEMATIC_PLUGIN"] = os.environ.get("SCHEMATIC_PLUGIN") or str(
+        ROOT / "external/model-railroad-skills/plugins/schematic-maps"
+    )
     return repo, env
 
 
