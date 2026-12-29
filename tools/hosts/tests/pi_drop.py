@@ -57,6 +57,8 @@ PS = LOGGER + (
 )
 # The helper the apply step sources from the drop, as the deploy stages it (tools/hosts/pi -> cats/scripts/pi).
 PROFILE_MATCH = ROOT / "tools/hosts/pi/jmri_profile_match.sh"
+# The apply step's own step for the saved panel window sizes, which it runs from the drop.
+WINDOW_STEP = ROOT / "tools/hosts/pi/panel_window_sizes.sh"
 # The list of the jython the hosts install and its reader, which the apply step sources from the drop.
 JYTHON_LIST = ROOT / "tools/hosts/pi/jython_scripts.txt"
 JYTHON_READER = ROOT / "tools/hosts/pi/jython_list.sh"
@@ -88,6 +90,7 @@ JYTHON = jython_rows()
 # The drop's files the apply step reads on every run, whatever a test adds.
 REQUIRED: dict[str, str] = {
     "cats/scripts/pi/jmri_profile_match.sh": PROFILE_MATCH.read_text(encoding="utf-8"),
+    "cats/scripts/pi/panel_window_sizes.sh": WINDOW_STEP.read_text(encoding="utf-8"),
     "cats/scripts/pi/jython_scripts.txt": JYTHON_LIST.read_text(encoding="utf-8"),
     "cats/scripts/pi/jython_list.sh": JYTHON_READER.read_text(encoding="utf-8"),
     # each script the list names, as a one-line stand-in: the apply step stops on a package without one
@@ -184,11 +187,13 @@ def applied(
     env: Mapping[str, str] | None = None,
     omit: Collection[str] = (),
     mtime: int | None = None,
+    script: Path = APPLY,
 ) -> Iterator[PiHost]:
     """Run the apply step on a drop holding REQUIRED and `package` (paths inside the package). `installed` is what
     the Pi holds before, by path under its home; `profile`, when given, is its JMRI profile.xml. `processes`: the command
     lines of the processes running, which pgrep searches. `env`: more variables for the apply step (as ship_pi.sh passes HART_PI_PROFILE).
-    `omit`: paths of REQUIRED the drop leaves out (KeyError for a path REQUIRED does not hold)."""
+    `omit`: paths of REQUIRED the drop leaves out (KeyError for a path REQUIRED does not hold). `script`: what runs
+    on the drop, the whole apply step or one step of it (WINDOW_STEP)."""
     unknown = sorted(set(omit) - set(REQUIRED))
     if unknown:
         raise KeyError(f"not in REQUIRED, nothing to omit: {unknown}")
@@ -218,7 +223,7 @@ def applied(
             procs = tmp / "processes.txt"
             procs.write_text("".join(f"{line}\n" for line in processes), encoding="utf-8")
             done = subprocess.run(
-                ["bash", str(APPLY)],
+                ["bash", str(script)],
                 env={**_env(drop, home, user_files, bin_dir, log), **dict(env or {})},
                 capture_output=True,
                 text=True,

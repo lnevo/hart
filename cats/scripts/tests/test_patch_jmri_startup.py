@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -155,11 +158,6 @@ class Errors(unittest.TestCase):
             self.mod.load_tables_from(self.profile, "preference:tables.xml")
 
     def test_main_prints_the_error_and_exits_1(self) -> None:
-        import contextlib
-        import io
-        import sys
-        from unittest import mock
-
         argv = [
             "patch_jmri_startup.py",
             "insert",
@@ -175,6 +173,77 @@ class Errors(unittest.TestCase):
             self.assertEqual(self.mod.main(), 1)
         self.assertIn("no Start Up entry", err.getvalue())
         self.assertEqual(self.profile.read_text(encoding="utf-8"), self.SAMPLE)
+
+
+class SeveralEdits(unittest.TestCase):
+    """One call with its edits split by "+" leaves the profile.xml the same edits leave in calls of their own."""
+
+    RETARGET = ("retarget-jython", "--script", "panel_status.py", "--script", "signal_coordinator.py")
+    INSERT = ("insert", "--script", "preference:jython/a.py", "--after", "signal_coordinator.py")
+    SECOND = ("insert", "--script", "preference:jython/b.py", "--after", "a.py")
+    BROKEN = ("insert", "--script", "preference:jython/c.py", "--after", "nope.py")
+    REMOVE = ("remove", "--script", "hide_cats_desk_windows.py")
+
+    def setUp(self) -> None:
+        self.mod = _load()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.profile = Path(tmp.name) / "profile.xml"
+
+    def call(self, *edits: tuple[str, ...]) -> tuple[int | str | None, str, str]:
+        """(exit code, stdout, stderr) of one call making `edits`."""
+        argv = ["patch_jmri_startup.py"]
+        for i, (action, *rest) in enumerate(edits):
+            argv += ["+"] * (i > 0) + [action, "--profile", str(self.profile), *rest]
+        out, err = io.StringIO(), io.StringIO()
+        with (
+            mock.patch.object(sys, "argv", argv),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(err),
+        ):
+            try:
+                code = self.mod.main()
+            except SystemExit as stop:
+                code = stop.code
+        return code, out.getvalue(), err.getvalue()
+
+    def one_by_one(self, *edits: tuple[str, ...]) -> tuple[bytes, str]:
+        """(the profile.xml, the stdout) after each of `edits` in a call of its own on a fresh profile."""
+        self.profile.write_text(PROFILE, encoding="utf-8")
+        said = "".join(self.call(edit)[1] for edit in edits)
+        return self.profile.read_bytes(), said
+
+    def test_the_file_and_the_lines_match_separate_calls(self) -> None:
+        edits = (self.RETARGET, self.INSERT, self.SECOND, self.REMOVE)
+        want, said = self.one_by_one(*edits)
+        self.profile.write_text(PROFILE, encoding="utf-8")
+        self.assertEqual(self.call(*edits), (0, said, ""))
+        self.assertEqual(self.profile.read_bytes(), want)
+        self.assertEqual(self.call(*edits), (0, "already\nalready\nalready\nabsent\n", ""))
+        self.assertEqual(self.profile.read_bytes(), want)
+
+    def test_a_failed_edit_keeps_the_ones_before_it_and_runs_none_after(self) -> None:
+        want, said = self.one_by_one(self.RETARGET, self.INSERT)
+        self.profile.write_text(PROFILE, encoding="utf-8")
+        code, out, err = self.call(self.RETARGET, self.INSERT, self.BROKEN, self.REMOVE)
+        self.assertEqual((code, out), (1, said))
+        self.assertIn("no Start Up entry named 'nope.py'", err)
+        self.assertEqual(self.profile.read_bytes(), want)
+
+    def test_or_go_on_prints_the_failure_and_carries_on(self) -> None:
+        want, _ = self.one_by_one(self.RETARGET, self.REMOVE)
+        self.profile.write_text(PROFILE, encoding="utf-8")
+        code, _, err = self.call(self.RETARGET, (*self.BROKEN, "--or-go-on"), self.REMOVE)
+        self.assertEqual(code, 0)
+        self.assertIn("no Start Up entry named 'nope.py'", err)
+        self.assertEqual(self.profile.read_bytes(), want)
+
+    def test_a_bad_argument_in_a_later_edit_stops_the_call_before_the_first(self) -> None:
+        self.profile.write_text(PROFILE, encoding="utf-8")
+        for bad in (("insert", "--script", "x.py"), ("remove",), ("load-tables",), ("no-such-edit",)):
+            with self.subTest(bad=bad):
+                self.assertNotIn(self.call(self.RETARGET, bad)[0], (0, None))
+                self.assertEqual(self.profile.read_text(encoding="utf-8"), PROFILE)
 
 
 if __name__ == "__main__":
