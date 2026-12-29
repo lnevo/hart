@@ -2091,13 +2091,15 @@ function hqPoolInfo(hq, key) {
   if (!p || typeof p.used_percentage !== "number") return null;
   return { pct: p.used_percentage, reset: hqResetDay(p.resets_at) };
 }
-// The API pool's percent used: from the balance reading where there is one, else the week's spend of the cap.
-function hqApiInfo(hq) {
+// The API pool: a grant of `cap` on the 21st (Eastern), ending on the next 21st. Its percent used is cap less the balance
+// left, from a balance reading taken since the grant; the week's ledger spend is not a share of the grant.
+function hqApiInfo(hq, now) {
   const d = hqHeadquarters(hq), a = d ? d.api_spend : null;
-  if (!a || typeof a.cap !== "number" || !(a.cap > 0)) return null;
-  const used = typeof a.left === "number" ? a.cap - a.left : a.spent;
-  if (typeof used !== "number") return null;
-  return { pct: Math.max(0, Math.min(100, 100 * used / a.cap)), reset: hqResetDay(a.resets_at) };
+  const day = t => new Date(t).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  const [y, m, date] = day(now).split("-").map(Number);
+  const opened = new Date(Date.UTC(y, m - (date < 21 ? 2 : 1), 21)), ends = new Date(Date.UTC(opened.getUTCFullYear(), opened.getUTCMonth() + 1, 21));
+  const read = !!a && typeof a.cap === "number" && a.cap > 0 && typeof a.left === "number" && typeof a.read_at === "number" && day(a.read_at * 1000) >= opened.toISOString().slice(0, 10);
+  return { pct: read ? Math.max(0, Math.min(100, 100 * (a.cap - a.left) / a.cap)) : null, reset: ends.toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" }) };
 }
 function hqBackupAge(hq, key) {
   const d = hqHeadquarters(hq), b = d && d.backup_ages ? d.backup_ages[key] : null;
@@ -2128,12 +2130,13 @@ async function hqLoad(file) {
   }
 }
 function hqPoolRow(hq, key, id) {
-  const p = key === "api" ? hqApiInfo(hq) : hqPoolInfo(hq, key);
+  const p = key === "api" ? hqApiInfo(hq, Date.now()) : hqPoolInfo(hq, key);
   const label = document.getElementById(id + "-l");
   if (label && p && p.reset) label.textContent = label.textContent.replace(/ · resets .*$/, "") + " · resets " + p.reset;
-  hqSet(id, p ? Math.round(p.pct) + "%" : HQ_NR);
+  const known = p && p.pct != null;
+  hqSet(id, known ? Math.round(p.pct) + "%" : HQ_NR);
   const bar = document.getElementById(id + "-m");
-  if (bar) bar.style.width = p ? Math.max(0, Math.min(100, p.pct)) + "%" : "0";
+  if (bar) bar.style.width = known ? Math.max(0, Math.min(100, p.pct)) + "%" : "0";
 }
 function hqPaintHome(hq) {
   hqPoolRow(hq, "claude", "pl-claude");

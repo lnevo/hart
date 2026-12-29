@@ -25,7 +25,7 @@ const one = name => {
   const line = home.slice(home.indexOf("function " + name + "(")).split("\n")[0];
   return line.endsWith("}") ? line + "\n" : grab(home, name);
 };
-vm.runInContext(["hartUpNextRows", "hqHeadquarters", "hqAge", "hqResetDay", "hqApiInfo"].map(one).join(""), ctx);
+vm.runInContext(["hartUpNextRows", "hqHeadquarters", "hqAge", "hqApiInfo"].map(one).join(""), ctx);
 vm.runInContext(["hartOverdue", "hartSoonest", "hartProjectDue", "hartBlockRow", "hartOptString", "hartPaintBlocks"].map(n => grab(sup, n)).join(""), ctx);
 
 // work.json: the state word, the ETA, the project's ETA and the Hook blocks box are what they were.
@@ -40,13 +40,16 @@ const slot = el("div");
 ctx.hartPaintBlocks({ blocks: [] }, slot);
 assert.ok(!all(slot).includes("By rule"));
 
-// headquarters.json: the API pool's percent used comes from the balance reading, else the week's spend.
-const api = a => ctx.hqApiInfo({ ok: true, data: { api_spend: a } });
-assert.strictEqual(ctx.hqApiInfo({ ok: true, data: {} }), null);
-assert.strictEqual(api({ cap: 200, left: 180, spent: 5 }).pct, 10);
-assert.strictEqual(api({ cap: 200, spent: 5 }).pct, 2.5);
-assert.strictEqual(api({ cap: 200, left: 250 }).pct, 0);
-assert.strictEqual(api({ spent: 5 }), null);
+// headquarters.json: the API pool is used-of-grant from a balance reading taken since the 21st, and resets on the next 21st.
+const api = (a, day = "2026-12-28") => ctx.hqApiInfo({ ok: true, data: { api_spend: a } }, Date.parse(day + "T12:00:00-05:00"));
+const read = day => Date.parse(day + "T12:00:00-05:00") / 1000;
+assert.deepStrictEqual({ ...api({ cap: 200, left: 180, read_at: read("2026-12-25"), resets_at: read("2026-12-31") }) }, { pct: 10, reset: "Jan 21" });
+assert.strictEqual(api({ cap: 200, left: 250, read_at: read("2026-12-25") }).pct, 0);
+assert.strictEqual(api({ cap: 200, left: 180, read_at: read("2026-12-20") }).pct, null);
+assert.strictEqual(api({ cap: 200, spent: 5 }).pct, null);
+assert.strictEqual(api(null).pct, null);
+assert.strictEqual(api(null, "2027-01-20").reset, "Jan 21");
+assert.strictEqual(api(null, "2027-01-21").reset, "Feb 21");
 
 // Lane state and who: the state word wins over the status; a value that is not text shows nothing.
 assert.strictEqual(ctx.hartState({ state: "waiting on you", status: "queued" }), "waiting on you");
