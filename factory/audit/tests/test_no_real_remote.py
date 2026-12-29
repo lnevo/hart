@@ -141,9 +141,15 @@ def offenders(root: Path = ROOT, folders: tuple[str, ...] = ("factory", "tools")
             source = path.read_text(encoding="utf-8")
             rel = str(path.relative_to(root))
             tree = ast.parse(source)
-            parents = {child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
+            # why: one walk gives both the nodes, in ast.walk's order, and each node's parent
+            nodes: list[ast.AST] = [tree]
+            parents: dict[ast.AST, ast.AST] = {}
+            for parent in nodes:
+                for child in ast.iter_child_nodes(parent):
+                    parents[child] = parent
+                    nodes.append(child)
             stand_in: dict[ast.ClassDef, bool] = {}  # why: get_source_segment re-splits the file, so once per class
-            for node in ast.walk(tree):
+            for node in nodes:
                 if not isinstance(node, ast.Call):
                     continue
                 fn = node.func
