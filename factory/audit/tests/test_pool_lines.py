@@ -53,11 +53,19 @@ class Home(unittest.TestCase):
             pinned = mock.patch.object(budget_forecast, name, value)
             pinned.start()
             self.addCleanup(pinned.stop)
+        asked = mock.patch.object(pool_lines.engineer, "ask", return_value=None)
+        self.ask = asked.start()
+        self.addCleanup(asked.stop)
 
     def put(self, rel: str, text: str) -> None:
         path = self.home / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
+
+    def save(self, percent: float, hours: float, reset: int = RESET) -> None:
+        seen = int((NOW - timedelta(hours=hours)).timestamp())
+        window = {"percent": percent, "resets_at": reset, "observed_at": seen}
+        self.put(".cache/hart/statusline/plan-usage.json", json.dumps({"seven_day": window}))
 
     def lines(self, snapshot=mac, remote=box) -> dict[str, str]:
         return dict(line.split(": ", 1) for line in pool_lines.lines(snapshot, remote, NOW))
@@ -100,11 +108,6 @@ class Slots(Home):
 
 
 class Plan(Home):
-    def save(self, percent: float, hours: float, reset: int = RESET) -> None:
-        seen = int((NOW - timedelta(hours=hours)).timestamp())
-        window = {"percent": percent, "resets_at": reset, "observed_at": seen}
-        self.put(".cache/hart/statusline/plan-usage.json", json.dumps({"seven_day": window}))
-
     def test_missing_fresh_stale_full_and_past_its_reset(self) -> None:
         self.starts("claude plan", "no reading: no session has reported")
         self.save(20, 0.1)
@@ -129,7 +132,11 @@ class Api(Home):
     def test_missing_fresh_and_stale(self) -> None:
         self.starts("api", "no reading: no API balance set")
         self.balance(60, 3)
-        self.assertTrue(self.starts("api", "free: $0.00 today of $25.00 · $60.00 left").endswith("read 3 h ago"))
+        line = self.starts("api", "free: $0.00 today of $25.00 · $60.00 left")
+        self.assertIn("$60.00 typed by hand Sat 12-26 09:00 (3 h ago), less the $0.00 the launcher logged", line)
+        spent = launch_log.End(NOW - timedelta(hours=1), "api", 5.0, "L", "job", 4.5, 1, 1, "ok")
+        launch_log.append(launch_log.log_path(), spent)
+        self.assertIn("less the $4.50 the launcher logged since then", self.starts("api", "free: $4.50 today"))
         self.balance(60, 24 * 8)
         self.assertIn("8 days old, set a new one: make api-pace BALANCE=<dollars>", self.starts("api", "free: "))
         self.balance(60, -2)
@@ -205,8 +212,75 @@ class Meters(Home):
         self.assertEqual(grok.call_args.args[0], self.home / USAGE / "cursor.json")
         self.assertEqual(codex.call_args.args[2], self.home / USAGE / "codex.json")
 
-    def test_cloud_never_has_a_reading(self) -> None:
-        self.starts("cloud", "no reading: no source a script can read")
+
+def note(hours: float, jobs: str = "none") -> dict[str, object]:
+    return {"body": f"Context: 5%\nOpen jobs: {jobs}\n", "updatedAt": stamp(hours)}
+
+
+def said(hours: float, body: str) -> dict[str, object]:
+    return {"author": {"login": "lnevo"}, "body": body, "createdAt": stamp(hours), "updatedAt": stamp(hours)}
+
+
+class Cloud(Home):
+    ONE, TWO = "Cloud Engineer 1", "Cloud Engineer 2"
+
+    def test_an_idle_engineer_makes_it_free_and_each_ones_last_word_has_its_age(self) -> None:
+        self.starts("cloud", "no reading: GitHub was not read")
+        job = [said(2, f"JOB 9 BRIEF: {self.TWO}: x"), said(1, f"ACK JOB 9, {self.TWO}")]
+        self.ask.return_value = (job, {self.ONE: note(7), self.TWO: note(8), "Windows Engineer": note(1)})
+        line = self.starts("cloud", f"free: idle: {self.ONE} (last word 7 h ago); with a job: {self.TWO} (JOB 9, last ")
+        self.assertIn("word 60 min ago); not sure: Cloud Engineer 3 (its notes were not read); from their notes", line)
+        self.assertNotIn("Windows", line)
+
+    def test_no_idle_one_is_busy_and_unclear_notes_are_no_reading(self) -> None:
+        self.ask.return_value = ([said(2, f"JOB 9 BRIEF: {self.TWO}: x")], {self.TWO: note(8)})
+        self.starts("cloud", "busy: with a job: Cloud Engineer 2 (JOB 9")
+        self.ask.return_value = ([], {self.TWO: note(1, "JOB 9")})
+        self.starts("cloud", "no reading: not sure: ")
+
+
+class Advice(Home):
+    def advice(self, kind: str, snapshot=mac, remote=box) -> str:
+        return "\n".join(pool_lines.advice(kind, snapshot, remote, NOW))
+
+    def picks(self, kind: str, snapshot=mac, remote=box) -> list[str]:
+        first, second = self.advice(kind, snapshot, remote).splitlines()[:2]
+        return [first.split(": ")[1], second.split(": ")[1]]
+
+    def fill(self) -> None:
+        self.ask.return_value = ([], {"Cloud Engineer 1": note(1)})
+        budget_forecast.save_balance(
+            budget_forecast.balance_path(), budget_forecast.Reading(60, NOW - timedelta(hours=1))
+        )
+        limits = {"secondary": {"used_percent": 1, "resets_at": RESET}}
+        self.put(".codex/sessions/a.jsonl", json.dumps({"timestamp": stamp(1), "rate_limits": limits}) + "\n")
+        self.put(
+            f"{USAGE}/cursor.json",
+            json.dumps({"used_percent": 1, "checked_at": stamp(1), "resets_on": "2027-01-10"}),
+        )
+
+    def test_each_kind_has_its_pools_and_the_plan_line_moves_edits_to_the_api(self) -> None:
+        self.fill()
+        self.save(20, 0.1)
+        self.assertEqual(self.picks("edit"), ["cloud", "windows"])
+        self.assertEqual(self.picks("review"), ["codex", "grok"])
+        self.assertEqual(self.picks("measure"), ["grok", "codex"])
+        self.assertEqual(self.picks("heavy"), ["windows", "mac"])
+        self.save(70, 0.1)
+        self.assertEqual(self.picks("edit"), ["api", "cloud"])
+        self.assertIn("the Claude plan week is 22.0 points over its line", self.advice("edit"))
+        self.assertEqual(self.picks("heavy"), ["windows", "mac"])
+        self.save(100, 0.1)
+        self.assertEqual(self.picks("edit"), ["api", "none free now"])
+
+    def test_the_outside_crew_never_gets_an_edit_or_a_heavy_test(self) -> None:
+        for kind in ("edit", "heavy"):
+            self.assertFalse({"codex", "grok"} & set(pool_lines.SUITS[kind]))
+
+    def test_nothing_free_is_said_with_each_state(self) -> None:
+        got = self.advice("heavy", lambda: mac(9.0), lambda: box("operating"))
+        self.assertIn("heavy: none free now", got)
+        self.assertIn("passed over: windows blocked (the operating flag is set), mac busy (heavy slots free: 0)", got)
 
 
 class Public(Home):
