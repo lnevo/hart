@@ -61,7 +61,7 @@ class TheArticleIsWhatTheGeneratorBuilds(unittest.TestCase):
             boxes = [[float(r.get(k, 0)) for k in ("x", "y", "width", "height")] for r in svg.iter("rect")]
             lines: dict[str, list[list[tuple[float, float]]]] = {"track": [], "tk": [], "scale": []}
             for e in svg.iter("polyline"):
-                pts = [tuple(map(float, q.split(","))) for q in e.get("points", "").split()]
+                pts = [(float(a), float(b)) for a, b in (q.split(",") for q in e.get("points", "").split())]
                 lines["track"] += [[a, b] for a, b in zip(pts, pts[1:])]
             for e in svg.iter("line"):
                 ends = [(float(e.get("x" + n, 0)), float(e.get("y" + n, 0))) for n in "12"]
