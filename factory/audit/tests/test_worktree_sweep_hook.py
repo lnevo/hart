@@ -405,8 +405,8 @@ class LanesAtSessionStart(unittest.TestCase):
                 f"open({str(pid_file)!r}, 'w').write(str(child.pid))\n"
                 "time.sleep(30)"
             )
-            with mock.patch.object(HOOK, "LANES_TIMEOUT", 0.8):
-                self.assertEqual(self.lines(body), ["Lanes took over 0.8 s and were stopped; run make orient"])
+            with mock.patch.object(HOOK, "LANES_TIMEOUT", 1.5):
+                self.assertEqual(self.lines(body), ["Lanes took over 1.5 s and were stopped; run make orient"])
             pid = int(pid_file.read_text(encoding="utf-8"))
             deadline = time.monotonic() + 5
             while time.monotonic() < deadline and alive(pid):
