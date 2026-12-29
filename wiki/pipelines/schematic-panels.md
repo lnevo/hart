@@ -245,7 +245,7 @@ Already rules in the spike:
 
 - Turnbacks: staging's Brick-Plane is drawn as the turnback (`turnbacks` in `preferences.json`'s `staging` section, by its block ID, plugin 0.1.45), as approved; with the 5.3c lengths the cheapest drawing would turn Main West back instead.
 - Order from the top: staging, main, Coke Works. Helix Outer is at the west end of the main band and Helix Inner at its east end; Main is as wide as staging, and the Coke Works stands between the title block and the right edge.
-- The main level's look is the owner's draft v9 (2026-12-28, `wiki/projects/plan-56e.md`), as settings of `preferences.json`'s `main_upper` section; its `_look` note says what each is for.
+- The main level's look is the owner's draft v9 (2026-12-28, `wiki/projects/plan-56e.md`), as settings of `preferences.json`'s `main_upper` section; its `_look` note says what each is for. Two keys are hart's own, for one output each: `desk_min_cells` (as `min_cells`, added only when `build_cats_panel.py` solves the sheet, so the desks draw Switches 135 and 137 further apart than the sheet) and `le_station_side` (the side a station's name stands on in the Layout Editor panels, over `station_side`: Engine House's stays under the lower level, so nothing on that panel moves).
 - Helix marks: three-turn coil with H1 or H2 and "Helix to …", under the coil on Main. The connector between Main and the Coke Works: circled A.
 - Lengths, staging: Plane to the right of Brick, Switches 7 and 13 further east, Switch 13 to 15 one cell (owner, 2026-11-14), long yard tracks.
 - NYAMR drafting style, Letter landscape, title block, station brackets under staging.

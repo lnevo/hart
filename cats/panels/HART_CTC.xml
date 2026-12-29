@@ -1589,7 +1589,7 @@
       </TRACKGROUP>
       <SEC_EDGE EDGE="LEFT" />
       <SEC_EDGE EDGE="RIGHT">
-        <SHARED X="40" Y="15">RIGHT</SHARED>
+        <SHARED X="39" Y="15">RIGHT</SHARED>
       </SEC_EDGE>
     </SECTION>
     <SECTION X="63" Y="4">
@@ -3440,14 +3440,14 @@
     <SECTION X="2" Y="11">
       <SEC_NAME LOC_NAME="LOWLEFT" NAME="MAIN LEVEL   WEST &lt;-   -&gt; EAST" FONT_NAME="FONT_TITLE" />
     </SECTION>
-    <SECTION X="20" Y="12">
+    <SECTION X="19" Y="12">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
       <SEC_EDGE EDGE="LEFT" />
       <SEC_EDGE EDGE="RIGHT" />
     </SECTION>
-    <SECTION X="21" Y="12">
+    <SECTION X="20" Y="12">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -3463,7 +3463,7 @@
         </BLOCK>
       </SEC_EDGE>
     </SECTION>
-    <SECTION X="22" Y="12">
+    <SECTION X="21" Y="12">
       <TRACKGROUP>
         <TRACK>LOWERBACKSLASH</TRACK>
       </TRACKGROUP>
@@ -3518,7 +3518,7 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="BOTTOM" />
     </SECTION>
-    <SECTION X="21" Y="13">
+    <SECTION X="20" Y="13">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -3534,7 +3534,7 @@
         </BLOCK>
       </SEC_EDGE>
     </SECTION>
-    <SECTION X="22" Y="13">
+    <SECTION X="21" Y="13">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
         <TRACK>UPPERBACKSLASH</TRACK>
@@ -3571,7 +3571,7 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="TOP" />
     </SECTION>
-    <SECTION X="23" Y="13">
+    <SECTION X="22" Y="13">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -3588,7 +3588,7 @@
       </SEC_EDGE>
       <SEC_NAME LOC_NAME="LOWCENT" NAME="113" FONT_NAME="FONT_LABEL" />
     </SECTION>
-    <SECTION X="24" Y="13">
+    <SECTION X="23" Y="13">
       <TRACKGROUP>
         <TRACK>LOWERBACKSLASH</TRACK>
       </TRACKGROUP>
@@ -3604,14 +3604,14 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="BOTTOM" />
     </SECTION>
-    <SECTION X="36" Y="13">
+    <SECTION X="35" Y="13">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
       <SEC_EDGE EDGE="LEFT" />
       <SEC_EDGE EDGE="RIGHT" />
     </SECTION>
-    <SECTION X="37" Y="13">
+    <SECTION X="36" Y="13">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -3627,7 +3627,7 @@
         </BLOCK>
       </SEC_EDGE>
     </SECTION>
-    <SECTION X="38" Y="13">
+    <SECTION X="37" Y="13">
       <TRACKGROUP>
         <TRACK>LOWERBACKSLASH</TRACK>
       </TRACKGROUP>
@@ -3767,7 +3767,7 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="BOTTOM" />
     </SECTION>
-    <SECTION X="14" Y="14">
+    <SECTION X="15" Y="14">
       <TRACKGROUP>
         <TRACK>LOWERSLASH</TRACK>
       </TRACKGROUP>
@@ -3783,7 +3783,7 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="BOTTOM" />
     </SECTION>
-    <SECTION X="15" Y="14">
+    <SECTION X="16" Y="14">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -3799,14 +3799,21 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="RIGHT" />
     </SECTION>
-    <SECTION X="16" Y="14">
+    <SECTION X="17" Y="14">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
       <SEC_EDGE EDGE="LEFT" />
       <SEC_EDGE EDGE="RIGHT" />
     </SECTION>
-    <SECTION X="23" Y="14">
+    <SECTION X="18" Y="14">
+      <TRACKGROUP>
+        <TRACK>HORIZONTAL</TRACK>
+      </TRACKGROUP>
+      <SEC_EDGE EDGE="LEFT" />
+      <SEC_EDGE EDGE="RIGHT" />
+    </SECTION>
+    <SECTION X="22" Y="14">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -3822,7 +3829,7 @@
         </BLOCK>
       </SEC_EDGE>
     </SECTION>
-    <SECTION X="24" Y="14">
+    <SECTION X="23" Y="14">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
         <TRACK>UPPERBACKSLASH</TRACK>
@@ -3859,7 +3866,7 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="TOP" />
     </SECTION>
-    <SECTION X="25" Y="14">
+    <SECTION X="24" Y="14">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -3876,7 +3883,7 @@
       </SEC_EDGE>
       <SEC_NAME LOC_NAME="LOWCENT" NAME="117" FONT_NAME="FONT_LABEL" />
     </SECTION>
-    <SECTION X="26" Y="14">
+    <SECTION X="25" Y="14">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
         <TRACK>LOWERSLASH</TRACK>
@@ -3922,7 +3929,7 @@
         </BLOCK>
       </SEC_EDGE>
     </SECTION>
-    <SECTION X="27" Y="14">
+    <SECTION X="26" Y="14">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -3939,7 +3946,7 @@
       </SEC_EDGE>
       <SEC_NAME LOC_NAME="UPCENT" NAME="119" FONT_NAME="FONT_LABEL" />
     </SECTION>
-    <SECTION X="28" Y="14">
+    <SECTION X="27" Y="14">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -3964,7 +3971,7 @@
         </BLOCK>
       </SEC_EDGE>
     </SECTION>
-    <SECTION X="29" Y="14">
+    <SECTION X="28" Y="14">
       <TRACKGROUP>
         <TRACK>LOWERBACKSLASH</TRACK>
       </TRACKGROUP>
@@ -3983,14 +3990,14 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="BOTTOM" />
     </SECTION>
-    <SECTION X="31" Y="14">
+    <SECTION X="30" Y="14">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
       <SEC_EDGE EDGE="LEFT" />
       <SEC_EDGE EDGE="RIGHT" />
     </SECTION>
-    <SECTION X="32" Y="14">
+    <SECTION X="31" Y="14">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -4006,7 +4013,7 @@
         </BLOCK>
       </SEC_EDGE>
     </SECTION>
-    <SECTION X="33" Y="14">
+    <SECTION X="32" Y="14">
       <TRACKGROUP>
         <TRACK>LOWERBACKSLASH</TRACK>
       </TRACKGROUP>
@@ -4022,7 +4029,7 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="BOTTOM" />
     </SECTION>
-    <SECTION X="36" Y="14">
+    <SECTION X="35" Y="14">
       <TRACKGROUP>
         <TRACK>LOWERSLASH</TRACK>
       </TRACKGROUP>
@@ -4041,7 +4048,7 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="BOTTOM" />
     </SECTION>
-    <SECTION X="37" Y="14">
+    <SECTION X="36" Y="14">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -4066,7 +4073,7 @@
         </BLOCK>
       </SEC_EDGE>
     </SECTION>
-    <SECTION X="38" Y="14">
+    <SECTION X="37" Y="14">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
         <TRACK>UPPERBACKSLASH</TRACK>
@@ -4103,7 +4110,7 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="TOP" />
     </SECTION>
-    <SECTION X="39" Y="14">
+    <SECTION X="38" Y="14">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -4121,7 +4128,7 @@
       </SEC_EDGE>
       <SEC_NAME LOC_NAME="LOWCENT" NAME="127" FONT_NAME="FONT_LABEL" />
     </SECTION>
-    <SECTION X="40" Y="14">
+    <SECTION X="39" Y="14">
       <SEC_NAME LOC_NAME="LEFTCENT" NAME="A: TO COKE WORKS" FONT_NAME="FONT_LABEL" />
     </SECTION>
     <SECTION X="2" Y="15">
@@ -4329,6 +4336,31 @@
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
       <SEC_EDGE EDGE="LEFT">
+        <BLOCK NAME="Track 105-107" STATION="105-107" DISCIPLINE="CTC" VISIBLE="true">
+          <OCCUPIEDSPEC>
+            <IOSPEC DECADDR=":HART:C3:B:105-107" JMRIPREFIX="IS" USER_NAME="BS 105-107">close</IOSPEC>
+          </OCCUPIEDSPEC>
+          <UNOCCUPIEDSPEC>
+            <IOSPEC DECADDR=":HART:C3:B:105-107" JMRIPREFIX="IS">throw</IOSPEC>
+          </UNOCCUPIEDSPEC>
+        </BLOCK>
+      </SEC_EDGE>
+      <SEC_EDGE EDGE="RIGHT">
+        <BLOCK NAME="Track 105-107" STATION="105-107" DISCIPLINE="CTC" VISIBLE="true">
+          <OCCUPIEDSPEC>
+            <IOSPEC DECADDR=":HART:C3:B:105-107" JMRIPREFIX="IS" USER_NAME="BS 105-107">close</IOSPEC>
+          </OCCUPIEDSPEC>
+          <UNOCCUPIEDSPEC>
+            <IOSPEC DECADDR=":HART:C3:B:105-107" JMRIPREFIX="IS">throw</IOSPEC>
+          </UNOCCUPIEDSPEC>
+        </BLOCK>
+      </SEC_EDGE>
+    </SECTION>
+    <SECTION X="14" Y="15">
+      <TRACKGROUP>
+        <TRACK>HORIZONTAL</TRACK>
+      </TRACKGROUP>
+      <SEC_EDGE EDGE="LEFT">
         <SECSIGNAL>Mast 108R<PANELSIGNAL SIGLOCATION="LOWCENT" SIGORIENT="RIGHT" SIGPANTYPE="LAMP2" />
           <PHYSIGNAL>double</PHYSIGNAL>
         </SECSIGNAL>
@@ -4343,7 +4375,7 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="RIGHT" />
     </SECTION>
-    <SECTION X="14" Y="15">
+    <SECTION X="15" Y="15">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
         <TRACK>UPPERSLASH</TRACK>
@@ -4381,39 +4413,7 @@
       <SEC_EDGE EDGE="TOP" />
       <SEC_NAME LOC_NAME="LOWCENT" NAME="107" FONT_NAME="FONT_LABEL" />
     </SECTION>
-    <SECTION X="15" Y="15">
-      <TRACKGROUP>
-        <TRACK>HORIZONTAL</TRACK>
-      </TRACKGROUP>
-      <SEC_EDGE EDGE="LEFT">
-        <BLOCK NAME="Track 107-109" STATION="107-109" DISCIPLINE="CTC" VISIBLE="true">
-          <OCCUPIEDSPEC>
-            <IOSPEC DECADDR=":HART:C3:B:107-109" JMRIPREFIX="IS" USER_NAME="BS 107-109">close</IOSPEC>
-          </OCCUPIEDSPEC>
-          <UNOCCUPIEDSPEC>
-            <IOSPEC DECADDR=":HART:C3:B:107-109" JMRIPREFIX="IS">throw</IOSPEC>
-          </UNOCCUPIEDSPEC>
-        </BLOCK>
-      </SEC_EDGE>
-      <SEC_EDGE EDGE="RIGHT" />
-    </SECTION>
     <SECTION X="16" Y="15">
-      <TRACKGROUP>
-        <TRACK>HORIZONTAL</TRACK>
-      </TRACKGROUP>
-      <SEC_EDGE EDGE="LEFT" />
-      <SEC_EDGE EDGE="RIGHT">
-        <BLOCK NAME="Track 107-109" STATION="107-109" DISCIPLINE="CTC" VISIBLE="true">
-          <OCCUPIEDSPEC>
-            <IOSPEC DECADDR=":HART:C3:B:107-109" JMRIPREFIX="IS" USER_NAME="BS 107-109">close</IOSPEC>
-          </OCCUPIEDSPEC>
-          <UNOCCUPIEDSPEC>
-            <IOSPEC DECADDR=":HART:C3:B:107-109" JMRIPREFIX="IS">throw</IOSPEC>
-          </UNOCCUPIEDSPEC>
-        </BLOCK>
-      </SEC_EDGE>
-    </SECTION>
-    <SECTION X="17" Y="15">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -4430,7 +4430,7 @@
       <SEC_EDGE EDGE="RIGHT" />
       <SEC_NAME LOC_NAME="UPCENT" NAME="109" FONT_NAME="FONT_LABEL" />
     </SECTION>
-    <SECTION X="18" Y="15">
+    <SECTION X="17" Y="15">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
         <TRACK>LOWERBACKSLASH</TRACK>
@@ -4470,7 +4470,7 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="BOTTOM" />
     </SECTION>
-    <SECTION X="19" Y="15">
+    <SECTION X="18" Y="15">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -4484,6 +4484,13 @@
           </UNOCCUPIEDSPEC>
         </BLOCK>
       </SEC_EDGE>
+      <SEC_EDGE EDGE="RIGHT" />
+    </SECTION>
+    <SECTION X="19" Y="15">
+      <TRACKGROUP>
+        <TRACK>HORIZONTAL</TRACK>
+      </TRACKGROUP>
+      <SEC_EDGE EDGE="LEFT" />
       <SEC_EDGE EDGE="RIGHT" />
     </SECTION>
     <SECTION X="20" Y="15">
@@ -4512,13 +4519,6 @@
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
       <SEC_EDGE EDGE="LEFT" />
-      <SEC_EDGE EDGE="RIGHT" />
-    </SECTION>
-    <SECTION X="24" Y="15">
-      <TRACKGROUP>
-        <TRACK>HORIZONTAL</TRACK>
-      </TRACKGROUP>
-      <SEC_EDGE EDGE="LEFT" />
       <SEC_EDGE EDGE="RIGHT">
         <BLOCK NAME="Track 109-115" STATION="109-115" DISCIPLINE="CTC" VISIBLE="true">
           <OCCUPIEDSPEC>
@@ -4531,7 +4531,7 @@
       </SEC_EDGE>
       <SEC_NAME LOC_NAME="LOWCENT" NAME="115" FONT_NAME="FONT_LABEL" />
     </SECTION>
-    <SECTION X="25" Y="15">
+    <SECTION X="24" Y="15">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -4550,7 +4550,7 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="RIGHT" />
     </SECTION>
-    <SECTION X="26" Y="15">
+    <SECTION X="25" Y="15">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
         <TRACK>UPPERSLASH</TRACK>
@@ -4602,7 +4602,7 @@
         </BLOCK>
       </SEC_EDGE>
     </SECTION>
-    <SECTION X="27" Y="15">
+    <SECTION X="26" Y="15">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -4618,7 +4618,7 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="RIGHT" />
     </SECTION>
-    <SECTION X="28" Y="15">
+    <SECTION X="27" Y="15">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -4634,7 +4634,7 @@
         </BLOCK>
       </SEC_EDGE>
     </SECTION>
-    <SECTION X="29" Y="15">
+    <SECTION X="28" Y="15">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
         <TRACK>UPPERBACKSLASH</TRACK>
@@ -4674,7 +4674,7 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="TOP" />
     </SECTION>
-    <SECTION X="30" Y="15">
+    <SECTION X="29" Y="15">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -4694,7 +4694,7 @@
       </SEC_EDGE>
       <SEC_NAME LOC_NAME="LOWCENT" NAME="121" FONT_NAME="FONT_LABEL" />
     </SECTION>
-    <SECTION X="31" Y="15">
+    <SECTION X="30" Y="15">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -4719,7 +4719,7 @@
         </BLOCK>
       </SEC_EDGE>
     </SECTION>
-    <SECTION X="32" Y="15">
+    <SECTION X="31" Y="15">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -4738,7 +4738,7 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="RIGHT" />
     </SECTION>
-    <SECTION X="33" Y="15">
+    <SECTION X="32" Y="15">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
         <TRACK>UPPERBACKSLASH</TRACK>
@@ -4766,7 +4766,7 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="TOP" />
     </SECTION>
-    <SECTION X="34" Y="15">
+    <SECTION X="33" Y="15">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -4783,7 +4783,7 @@
       </SEC_EDGE>
       <SEC_NAME LOC_NAME="LOWCENT" NAME="123" FONT_NAME="FONT_LABEL" />
     </SECTION>
-    <SECTION X="35" Y="15">
+    <SECTION X="34" Y="15">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -4800,7 +4800,7 @@
       <SEC_EDGE EDGE="RIGHT" />
       <SEC_NAME LOC_NAME="LOWCENT" NAME="125" FONT_NAME="FONT_LABEL" />
     </SECTION>
-    <SECTION X="36" Y="15">
+    <SECTION X="35" Y="15">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
         <TRACK>UPPERSLASH</TRACK>
@@ -4840,7 +4840,7 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="TOP" />
     </SECTION>
-    <SECTION X="37" Y="15">
+    <SECTION X="36" Y="15">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -4856,7 +4856,7 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="RIGHT" />
     </SECTION>
-    <SECTION X="38" Y="15">
+    <SECTION X="37" Y="15">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -4864,14 +4864,14 @@
       <SEC_EDGE EDGE="RIGHT" />
       <SEC_NAME LOC_NAME="UPCENT" NAME="HELIX INNER" FONT_NAME="FONT_LABEL" />
     </SECTION>
-    <SECTION X="39" Y="15">
+    <SECTION X="38" Y="15">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
       <SEC_EDGE EDGE="LEFT" />
       <SEC_EDGE EDGE="RIGHT" />
     </SECTION>
-    <SECTION X="40" Y="15">
+    <SECTION X="39" Y="15">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -4880,10 +4880,10 @@
         <SHARED X="61" Y="4">RIGHT</SHARED>
       </SEC_EDGE>
     </SECTION>
-    <SECTION X="41" Y="15">
+    <SECTION X="40" Y="15">
       <SEC_NAME LOC_NAME="LEFTCENT" NAME="HELIX TO STAGING" FONT_NAME="FONT_LABEL" />
     </SECTION>
-    <SECTION X="18" Y="16">
+    <SECTION X="17" Y="16">
       <TRACKGROUP>
         <TRACK>UPPERBACKSLASH</TRACK>
       </TRACKGROUP>
@@ -4902,7 +4902,7 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="TOP" />
     </SECTION>
-    <SECTION X="19" Y="16">
+    <SECTION X="18" Y="16">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -4927,7 +4927,7 @@
         </BLOCK>
       </SEC_EDGE>
     </SECTION>
-    <SECTION X="20" Y="16">
+    <SECTION X="19" Y="16">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -4944,7 +4944,7 @@
       <SEC_EDGE EDGE="RIGHT" />
       <SEC_NAME LOC_NAME="UPCENT" NAME="111" FONT_NAME="FONT_LABEL" />
     </SECTION>
-    <SECTION X="21" Y="16">
+    <SECTION X="20" Y="16">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
         <TRACK>LOWERBACKSLASH</TRACK>
@@ -4981,7 +4981,7 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="BOTTOM" />
     </SECTION>
-    <SECTION X="22" Y="16">
+    <SECTION X="21" Y="16">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -4997,7 +4997,7 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="RIGHT" />
     </SECTION>
-    <SECTION X="21" Y="17">
+    <SECTION X="20" Y="17">
       <TRACKGROUP>
         <TRACK>UPPERBACKSLASH</TRACK>
       </TRACKGROUP>
@@ -5013,7 +5013,7 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="TOP" />
     </SECTION>
-    <SECTION X="22" Y="17">
+    <SECTION X="21" Y="17">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -5029,7 +5029,7 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="RIGHT" />
     </SECTION>
-    <SECTION X="23" Y="17">
+    <SECTION X="22" Y="17">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -5051,6 +5051,13 @@
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
       <SEC_EDGE EDGE="LEFT" />
+      <SEC_EDGE EDGE="RIGHT" />
+    </SECTION>
+    <SECTION X="9" Y="20">
+      <TRACKGROUP>
+        <TRACK>HORIZONTAL</TRACK>
+      </TRACKGROUP>
+      <SEC_EDGE EDGE="LEFT" />
       <SEC_EDGE EDGE="RIGHT">
         <BLOCK NAME="Track 139 Spur 1" STATION="139" DISCIPLINE="CTC" VISIBLE="true">
           <OCCUPIEDSPEC>
@@ -5062,7 +5069,7 @@
         </BLOCK>
       </SEC_EDGE>
     </SECTION>
-    <SECTION X="9" Y="20">
+    <SECTION X="10" Y="20">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -5079,7 +5086,7 @@
       <SEC_EDGE EDGE="RIGHT" />
       <SEC_NAME LOC_NAME="UPCENT" NAME="139" FONT_NAME="FONT_LABEL" />
     </SECTION>
-    <SECTION X="10" Y="20">
+    <SECTION X="11" Y="20">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
         <TRACK>LOWERBACKSLASH</TRACK>
@@ -5125,7 +5132,7 @@
         </BLOCK>
       </SEC_EDGE>
     </SECTION>
-    <SECTION X="11" Y="20">
+    <SECTION X="12" Y="20">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -5141,7 +5148,28 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="RIGHT" />
     </SECTION>
-    <SECTION X="17" Y="20">
+    <SECTION X="13" Y="20">
+      <TRACKGROUP>
+        <TRACK>HORIZONTAL</TRACK>
+      </TRACKGROUP>
+      <SEC_EDGE EDGE="LEFT" />
+      <SEC_EDGE EDGE="RIGHT" />
+    </SECTION>
+    <SECTION X="14" Y="20">
+      <TRACKGROUP>
+        <TRACK>HORIZONTAL</TRACK>
+      </TRACKGROUP>
+      <SEC_EDGE EDGE="LEFT" />
+      <SEC_EDGE EDGE="RIGHT" />
+    </SECTION>
+    <SECTION X="15" Y="20">
+      <TRACKGROUP>
+        <TRACK>HORIZONTAL</TRACK>
+      </TRACKGROUP>
+      <SEC_EDGE EDGE="LEFT" />
+      <SEC_EDGE EDGE="RIGHT" />
+    </SECTION>
+    <SECTION X="19" Y="20">
       <TRACKGROUP>
         <TRACK>LOWERSLASH</TRACK>
       </TRACKGROUP>
@@ -5157,7 +5185,7 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="BOTTOM" />
     </SECTION>
-    <SECTION X="18" Y="20">
+    <SECTION X="20" Y="20">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -5173,14 +5201,21 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="RIGHT" />
     </SECTION>
-    <SECTION X="19" Y="20">
+    <SECTION X="21" Y="20">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
       <SEC_EDGE EDGE="LEFT" />
       <SEC_EDGE EDGE="RIGHT" />
     </SECTION>
-    <SECTION X="10" Y="21">
+    <SECTION X="22" Y="20">
+      <TRACKGROUP>
+        <TRACK>HORIZONTAL</TRACK>
+      </TRACKGROUP>
+      <SEC_EDGE EDGE="LEFT" />
+      <SEC_EDGE EDGE="RIGHT" />
+    </SECTION>
+    <SECTION X="11" Y="21">
       <TRACKGROUP>
         <TRACK>LOWERSLASH</TRACK>
         <TRACK>UPPERBACKSLASH</TRACK>
@@ -5217,7 +5252,7 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="BOTTOM" />
     </SECTION>
-    <SECTION X="11" Y="21">
+    <SECTION X="12" Y="21">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -5234,7 +5269,7 @@
       </SEC_EDGE>
       <SEC_NAME LOC_NAME="UPCENT" NAME="141" FONT_NAME="FONT_LABEL" />
     </SECTION>
-    <SECTION X="12" Y="21">
+    <SECTION X="13" Y="21">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -5250,13 +5285,6 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="RIGHT" />
     </SECTION>
-    <SECTION X="13" Y="21">
-      <TRACKGROUP>
-        <TRACK>HORIZONTAL</TRACK>
-      </TRACKGROUP>
-      <SEC_EDGE EDGE="LEFT" />
-      <SEC_EDGE EDGE="RIGHT" />
-    </SECTION>
     <SECTION X="14" Y="21">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
@@ -5265,6 +5293,20 @@
       <SEC_EDGE EDGE="RIGHT" />
     </SECTION>
     <SECTION X="15" Y="21">
+      <TRACKGROUP>
+        <TRACK>HORIZONTAL</TRACK>
+      </TRACKGROUP>
+      <SEC_EDGE EDGE="LEFT" />
+      <SEC_EDGE EDGE="RIGHT" />
+    </SECTION>
+    <SECTION X="16" Y="21">
+      <TRACKGROUP>
+        <TRACK>HORIZONTAL</TRACK>
+      </TRACKGROUP>
+      <SEC_EDGE EDGE="LEFT" />
+      <SEC_EDGE EDGE="RIGHT" />
+    </SECTION>
+    <SECTION X="17" Y="21">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -5280,7 +5322,7 @@
         </BLOCK>
       </SEC_EDGE>
     </SECTION>
-    <SECTION X="16" Y="21">
+    <SECTION X="18" Y="21">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -5297,7 +5339,7 @@
       <SEC_EDGE EDGE="RIGHT" />
       <SEC_NAME LOC_NAME="LOWCENT" NAME="145" FONT_NAME="FONT_LABEL" />
     </SECTION>
-    <SECTION X="17" Y="21">
+    <SECTION X="19" Y="21">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
         <TRACK>UPPERSLASH</TRACK>
@@ -5334,7 +5376,7 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="TOP" />
     </SECTION>
-    <SECTION X="18" Y="21">
+    <SECTION X="20" Y="21">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -5432,6 +5474,31 @@
     </SECTION>
     <SECTION X="10" Y="22">
       <TRACKGROUP>
+        <TRACK>HORIZONTAL</TRACK>
+      </TRACKGROUP>
+      <SEC_EDGE EDGE="LEFT">
+        <BLOCK NAME="Track 133-141" STATION="133-141" DISCIPLINE="CTC" VISIBLE="true">
+          <OCCUPIEDSPEC>
+            <IOSPEC DECADDR=":HART:C3:B:OS133" JMRIPREFIX="IS" USER_NAME="BS Switch 133">close</IOSPEC>
+          </OCCUPIEDSPEC>
+          <UNOCCUPIEDSPEC>
+            <IOSPEC DECADDR=":HART:C3:B:OS133" JMRIPREFIX="IS">throw</IOSPEC>
+          </UNOCCUPIEDSPEC>
+        </BLOCK>
+      </SEC_EDGE>
+      <SEC_EDGE EDGE="RIGHT">
+        <BLOCK NAME="Track 133-141" STATION="133-141" DISCIPLINE="CTC" VISIBLE="true">
+          <OCCUPIEDSPEC>
+            <IOSPEC DECADDR=":HART:C3:B:OS133" JMRIPREFIX="IS" USER_NAME="BS Switch 133">close</IOSPEC>
+          </OCCUPIEDSPEC>
+          <UNOCCUPIEDSPEC>
+            <IOSPEC DECADDR=":HART:C3:B:OS133" JMRIPREFIX="IS">throw</IOSPEC>
+          </UNOCCUPIEDSPEC>
+        </BLOCK>
+      </SEC_EDGE>
+    </SECTION>
+    <SECTION X="11" Y="22">
+      <TRACKGROUP>
         <TRACK>UPPERSLASH</TRACK>
       </TRACKGROUP>
       <SEC_EDGE EDGE="LEFT">
@@ -5498,7 +5565,7 @@
             <IOSPEC DECADDR=":HART:C3:B:OS129" JMRIPREFIX="IS">throw</IOSPEC>
           </UNOCCUPIEDSPEC>
         </BLOCK>
-        <SHARED X="39" Y="14">RIGHT</SHARED>
+        <SHARED X="38" Y="14">RIGHT</SHARED>
       </SEC_EDGE>
       <SEC_EDGE EDGE="RIGHT" />
       <SEC_NAME LOC_NAME="LOWCENT" NAME="129" FONT_NAME="FONT_LABEL" />
@@ -5685,31 +5752,6 @@
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
       <SEC_EDGE EDGE="LEFT">
-        <BLOCK NAME="Track 133-135" STATION="133-135" DISCIPLINE="CTC" VISIBLE="true">
-          <OCCUPIEDSPEC>
-            <IOSPEC DECADDR=":HART:C3:B:OS133" JMRIPREFIX="IS" USER_NAME="BS Switch 133">close</IOSPEC>
-          </OCCUPIEDSPEC>
-          <UNOCCUPIEDSPEC>
-            <IOSPEC DECADDR=":HART:C3:B:OS133" JMRIPREFIX="IS">throw</IOSPEC>
-          </UNOCCUPIEDSPEC>
-        </BLOCK>
-      </SEC_EDGE>
-      <SEC_EDGE EDGE="RIGHT">
-        <BLOCK NAME="Track 133-135" STATION="133-135" DISCIPLINE="CTC" VISIBLE="true">
-          <OCCUPIEDSPEC>
-            <IOSPEC DECADDR=":HART:C3:B:OS133" JMRIPREFIX="IS" USER_NAME="BS Switch 133">close</IOSPEC>
-          </OCCUPIEDSPEC>
-          <UNOCCUPIEDSPEC>
-            <IOSPEC DECADDR=":HART:C3:B:OS133" JMRIPREFIX="IS">throw</IOSPEC>
-          </UNOCCUPIEDSPEC>
-        </BLOCK>
-      </SEC_EDGE>
-    </SECTION>
-    <SECTION X="11" Y="23">
-      <TRACKGROUP>
-        <TRACK>HORIZONTAL</TRACK>
-      </TRACKGROUP>
-      <SEC_EDGE EDGE="LEFT">
         <BLOCK NAME="OS Switch 135" STATION="135" DISCIPLINE="CTC" VISIBLE="true">
           <OCCUPIEDSPEC>
             <IOSPEC DECADDR=":HART:C3:B:OS135" JMRIPREFIX="IS" USER_NAME="BS Switch 135">close</IOSPEC>
@@ -5722,7 +5764,7 @@
       <SEC_EDGE EDGE="RIGHT" />
       <SEC_NAME LOC_NAME="UPCENT" NAME="135" FONT_NAME="FONT_LABEL" />
     </SECTION>
-    <SECTION X="12" Y="23">
+    <SECTION X="11" Y="23">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
         <TRACK>LOWERBACKSLASH</TRACK>
@@ -5758,6 +5800,32 @@
         </BLOCK>
       </SEC_EDGE>
       <SEC_EDGE EDGE="BOTTOM" />
+      <SEC_NAME LOC_NAME="UPLEFT" NAME="A: TO MAIN" FONT_NAME="FONT_LABEL" />
+    </SECTION>
+    <SECTION X="12" Y="23">
+      <TRACKGROUP>
+        <TRACK>HORIZONTAL</TRACK>
+      </TRACKGROUP>
+      <SEC_EDGE EDGE="LEFT">
+        <BLOCK NAME="Track 135-137" STATION="135-137" DISCIPLINE="CTC" VISIBLE="true">
+          <OCCUPIEDSPEC>
+            <IOSPEC DECADDR=":HART:C3:B:OS135" JMRIPREFIX="IS" USER_NAME="BS Switch 135">close</IOSPEC>
+          </OCCUPIEDSPEC>
+          <UNOCCUPIEDSPEC>
+            <IOSPEC DECADDR=":HART:C3:B:OS135" JMRIPREFIX="IS">throw</IOSPEC>
+          </UNOCCUPIEDSPEC>
+        </BLOCK>
+      </SEC_EDGE>
+      <SEC_EDGE EDGE="RIGHT">
+        <BLOCK NAME="Track 135-137" STATION="135-137" DISCIPLINE="CTC" VISIBLE="true">
+          <OCCUPIEDSPEC>
+            <IOSPEC DECADDR=":HART:C3:B:OS135" JMRIPREFIX="IS" USER_NAME="BS Switch 135">close</IOSPEC>
+          </OCCUPIEDSPEC>
+          <UNOCCUPIEDSPEC>
+            <IOSPEC DECADDR=":HART:C3:B:OS135" JMRIPREFIX="IS">throw</IOSPEC>
+          </UNOCCUPIEDSPEC>
+        </BLOCK>
+      </SEC_EDGE>
     </SECTION>
     <SECTION X="13" Y="23">
       <TRACKGROUP>
@@ -5828,9 +5896,8 @@
         </BLOCK>
       </SEC_EDGE>
       <SEC_EDGE EDGE="RIGHT" />
-      <SEC_NAME LOC_NAME="UPLEFT" NAME="A: TO MAIN LEVEL" FONT_NAME="FONT_LABEL" />
     </SECTION>
-    <SECTION X="16" Y="23">
+    <SECTION X="17" Y="23">
       <TRACKGROUP>
         <TRACK>LOWERSLASH</TRACK>
       </TRACKGROUP>
@@ -5846,7 +5913,7 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="BOTTOM" />
     </SECTION>
-    <SECTION X="17" Y="23">
+    <SECTION X="18" Y="23">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -5862,14 +5929,14 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="RIGHT" />
     </SECTION>
-    <SECTION X="18" Y="23">
+    <SECTION X="19" Y="23">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
       <SEC_EDGE EDGE="LEFT" />
       <SEC_EDGE EDGE="RIGHT" />
     </SECTION>
-    <SECTION X="12" Y="24">
+    <SECTION X="11" Y="24">
       <TRACKGROUP>
         <TRACK>UPPERBACKSLASH</TRACK>
       </TRACKGROUP>
@@ -5885,7 +5952,7 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="TOP" />
     </SECTION>
-    <SECTION X="13" Y="24">
+    <SECTION X="12" Y="24">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -5901,7 +5968,21 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="RIGHT" />
     </SECTION>
+    <SECTION X="13" Y="24">
+      <TRACKGROUP>
+        <TRACK>HORIZONTAL</TRACK>
+      </TRACKGROUP>
+      <SEC_EDGE EDGE="LEFT" />
+      <SEC_EDGE EDGE="RIGHT" />
+    </SECTION>
     <SECTION X="14" Y="24">
+      <TRACKGROUP>
+        <TRACK>HORIZONTAL</TRACK>
+      </TRACKGROUP>
+      <SEC_EDGE EDGE="LEFT" />
+      <SEC_EDGE EDGE="RIGHT" />
+    </SECTION>
+    <SECTION X="15" Y="24">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -5917,7 +5998,7 @@
         </BLOCK>
       </SEC_EDGE>
     </SECTION>
-    <SECTION X="15" Y="24">
+    <SECTION X="16" Y="24">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>
@@ -5934,7 +6015,7 @@
       <SEC_EDGE EDGE="RIGHT" />
       <SEC_NAME LOC_NAME="LOWCENT" NAME="143" FONT_NAME="FONT_LABEL" />
     </SECTION>
-    <SECTION X="16" Y="24">
+    <SECTION X="17" Y="24">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
         <TRACK>UPPERSLASH</TRACK>
@@ -5971,7 +6052,7 @@
       </SEC_EDGE>
       <SEC_EDGE EDGE="TOP" />
     </SECTION>
-    <SECTION X="17" Y="24">
+    <SECTION X="18" Y="24">
       <TRACKGROUP>
         <TRACK>HORIZONTAL</TRACK>
       </TRACKGROUP>

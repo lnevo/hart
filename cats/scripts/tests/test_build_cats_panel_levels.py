@@ -515,7 +515,7 @@ class LevelSensorsFromTheDeviceMap(unittest.TestCase):
         import io
 
         cats = plugin_cats()
-        sheet = B.pd.solved_sheet(B.plugin_modules(B.pd.plugin())[1])
+        sheet = B.pd.solved_sheet(B.plugin_modules(B.pd.plugin())[1], desk=True)
         bands = B.name_loop_halves(sheet.bands)
         F = B.load_facts()
         B.level_signals(bands, F, B.bound_index(bands))

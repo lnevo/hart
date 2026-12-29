@@ -1,8 +1,8 @@
 {
  "_main_upper_not_on_desk": {
-  "Track 105-107": {
-   "detector": "BS 105-107",
-   "why": "inside its switches' OS blocks on the desk (165.9 cm, too short at one cell per grid unit for a block)"
+  "Track 107-109": {
+   "detector": "BS 107-109",
+   "why": "inside its switches' OS blocks on the desk (88.9 cm, too short at one cell per grid unit for a block)"
   },
   "Track 123-125": {
    "detector": "BS 123-125",
@@ -60,29 +60,29 @@
     "command": "throw"
    }
   },
-  "107-109": {
+  "105-107": {
    "_planned_occupied": {
-    "DECADDR": "3302",
+    "DECADDR": "4203",
     "JMRIPREFIX": "M2S",
-    "USER_NAME": "BS 107-109",
+    "USER_NAME": "BS 105-107",
     "command": "close"
    },
    "_planned_unoccupied": {
-    "DECADDR": "3302",
+    "DECADDR": "4203",
     "JMRIPREFIX": "M2S",
     "command": "throw"
    },
    "discipline": "CTC",
-   "name": "Track 107-109",
+   "name": "Track 105-107",
    "occupied": {
-    "DECADDR": ":HART:C3:B:107-109",
+    "DECADDR": ":HART:C3:B:105-107",
     "JMRIPREFIX": "IS",
-    "USER_NAME": "BS 107-109",
+    "USER_NAME": "BS 105-107",
     "command": "close"
    },
-   "station": "107-109",
+   "station": "105-107",
    "unoccupied": {
-    "DECADDR": ":HART:C3:B:107-109",
+    "DECADDR": ":HART:C3:B:105-107",
     "JMRIPREFIX": "IS",
     "command": "throw"
    }
@@ -296,18 +296,34 @@
     "command": "throw"
    }
   },
-  "133-135": {
+  "133-141": {
    "discipline": "CTC",
-   "name": "Track 133-135",
+   "name": "Track 133-141",
    "occupied": {
     "DECADDR": ":HART:C3:B:OS133",
     "JMRIPREFIX": "IS",
     "USER_NAME": "BS Switch 133",
     "command": "close"
    },
-   "station": "133-135",
+   "station": "133-141",
    "unoccupied": {
     "DECADDR": ":HART:C3:B:OS133",
+    "JMRIPREFIX": "IS",
+    "command": "throw"
+   }
+  },
+  "135-137": {
+   "discipline": "CTC",
+   "name": "Track 135-137",
+   "occupied": {
+    "DECADDR": ":HART:C3:B:OS135",
+    "JMRIPREFIX": "IS",
+    "USER_NAME": "BS Switch 135",
+    "command": "close"
+   },
+   "station": "135-137",
+   "unoccupied": {
+    "DECADDR": ":HART:C3:B:OS135",
     "JMRIPREFIX": "IS",
     "command": "throw"
    }

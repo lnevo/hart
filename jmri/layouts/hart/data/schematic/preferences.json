@@ -124,6 +124,10 @@
    "West Yard"
   ],
   "_le_stations_by_hand": "Layout Editor only (owner, 2026-12-28): West Yard's name stands beside its tracks W-1 and W-2, placed by panel_items.json (west-yard), not under the band.",
+  "le_station_side": {
+   "Engine House": "bottom"
+  },
+  "_le_station_side": "Layout Editor only: the side a station's name stands on where the panel differs from station_side. Engine House's stays under the band, where the approved panel has it; over the top line it would push the whole lower level 23 px down the panel (2026-12-28).",
   "le_crossover_angle": {
    "Staging": 45
   },
@@ -138,7 +142,19 @@
   ],
   "column_offset": {
    "1": -2
-  }
+  },
+  "station_side": {
+   "West Yard": {
+    "side": "top",
+    "at": "tracks"
+   },
+   "Engine House": {
+    "side": "top",
+    "at": "span",
+    "gap": 16
+   }
+  },
+  "_station_side": "The approved draft v9 (owner, 2026-12-28): West Yard's bar inside the loop, above its tracks; Engine House's close above the top line."
  },
  "main_upper": {
   "_layer": 3,
@@ -170,7 +186,11 @@
   "capacity": {
    "car_in": 7.4
   },
-  "mileposts": true,
+  "mileposts": {
+   "band_step": {
+    "Coke": 0.1
+   }
+  },
   "le_title_clear": 8,
   "le_gaps": [
    178,
@@ -204,6 +224,14 @@
   "_cats_cells_per_unit": "One CATS cell per schematic grid unit is what fits all three levels in cats_window.",
   "cats_helix_blocks": "one",
   "_cats_helix_blocks": "A helix track drawn on staging and on main is one desk block over both bands, as it is one JMRI block from its staging switch up the helix (owner, 2026-11-20; it was a block on each band from 2026-11-17).",
+  "desk_min_cells": [
+   [
+    "135",
+    "137",
+    2
+   ]
+  ],
+  "_desk_min_cells": "min_cells entries for the CATS desks only: hart's own key (hartlib.layout.layer_files.with_desk_runs), added to min_cells when build_cats_panel.py solves the sheet and never seen by the sheet. 135 and 137 are the two sets of points of the three-way, one column apart on the sheet as approved draft v9 draws them (owner, 2026-12-28 19:23); the desk needs a cell of track between them to hold the two OS blocks the device map has.",
   "le_row": 40,
   "_le_row": "Staging's rows on the Layout Editor panels, in px (build_layout_le.py: staging's fit to le_window and the cut-over candidates' grid). Staging alone fills the window's width long before its height, so its rows may be as far apart as the live panel's yard tracks (about 47 px), leaving room between them for the live panel's icons and labels. It is the page's (this file sets the page) though it is staging's rows. Candidate C1 of the 1:1 sizing sweep (owner, 2026-11-21): le_row 40, le_stretch 1.3, switch numbers 12 px bold with the SW- prefix kept, block contents icons 11 px on every level, station and control point names 14 px, so the three-level panel zooms to fit the hosts' window larger than before (0.683). Before it: le_row 48, factor 1.437, SW- at 13 px, icons 12 (main, upper) and 13 (staging).",
   "le_mast_room": {
@@ -263,9 +291,9 @@
    "101": -1,
    "105": -1,
    "103": -1,
+   "109": -3,
    "135": "left",
-   "141": "left",
-   "145": 5
+   "145": 2
   },
   "edits": [
    {
@@ -303,13 +331,20 @@
     {
      "leg": "B"
     }
+   ],
+   [
+    "137",
+    "bumper",
+    {
+     "leg": "B"
+    }
    ]
   ],
   "min_cells": [
    [
     "109",
     "115",
-    8
+    5
    ],
    [
     "125",
@@ -325,6 +360,14 @@
     "109",
     "111",
     2
+   ],
+   [
+    "139",
+    "bumper",
+    5,
+    {
+     "leg": "C"
+    }
    ]
   ],
   "level_leg": {
@@ -342,22 +385,27 @@
    "Main": "below"
   },
   "band_width": {
-   "Coke": 0.53
-  },
-  "row_offset": {
-   "141": {
-    "rows": 1,
-    "from": "133"
-   }
+   "Coke": 0.5
   },
   "band_shift": {
-   "Coke": 315
+   "Coke": 335
   },
-  "_look": "The approved draft v9 (owner, 2026-12-28, wiki/projects/plan-56e.md, Main level look), as settings. band_width and band_shift stand the Coke Works between the title block and the frame, with columns about as wide as Main's; column_offset 101, 103, 105: the Kosmos runaround one column west; mirror 141, switch_side 129, 131 and 145, row_offset 141 and column_offset 135, 141 and 145: the Coke Works tracks as drawn there; edits flip and level_leg 103 and 111: the spurs' sides; shorten: McKees Rocks and the 145 stub as short spurs; helix_tag_side: the H tags under Main's coils; station_side: the industries' bars above the band.",
+  "_look": "The approved draft v9 (owner, 2026-12-28, wiki/projects/plan-56e.md, Main level look), as settings. band_width and band_shift stand the Coke Works between the title block and the frame, with columns as wide as Main's; title_align puts its title at the left margin; band_gap spreads the three bands down the page (more than 112 makes the whole sheet smaller). column_offset 101, 103, 105: the Kosmos runaround one column west; 109, with min_cells 109 to 115: 109 next to 107, and Main no wider; mirror 141, switch_side 129, 131 and 145, column_offset 135, 141 and 145: the Coke Works tracks as drawn there; min_cells 139 to its bumper on leg C: the quench track, long on the right of 139 only (owner, 2026-12-28 18:36); edits flip and level_leg 103 and 111: the spurs' sides; shorten: McKees Rocks and the 137 and 145 stubs as short spurs; helix_tag_side: the H tags under Main's coils; connector_side: TO COKE WORKS and TO MAIN beside circle A; switch_number_side: 127 above its track; station_side: the industries' bars above the band. mileposts band_step: the Coke Works counts on from 125 (plan_overrides.json milepost_branches) and is too short for a tick of the sheet's half mile.",
   "le_title_room": {
    "Main": 45,
    "Coke": 70
   },
-  "_le_title_room": "Layout Editor three-level panel only: the main level's title 45 px and the Coke Works' 70 px lower than le_title_clear puts them (2026-12-28). The two bands of plan 5.6I are lower than the levels they replace; without the room the panel is too wide for the window, and le_stretch would narrow the lower level's approved grid. Keyed by band, as band_shift."
+  "_le_title_room": "Layout Editor three-level panel only: the main level's title 45 px and the Coke Works' 70 px lower than le_title_clear puts them (2026-12-28). The two bands of plan 5.6I are lower than the levels they replace; without the room the panel is too wide for the window, and le_stretch would narrow the lower level's approved grid. Keyed by band, as band_shift.",
+  "title_align": {
+   "Coke": "margin"
+  },
+  "connector_side": {
+   "Main": "beside",
+   "Coke": "beside"
+  },
+  "switch_number_side": {
+   "127": "above"
+  },
+  "band_gap": 112
  }
 }

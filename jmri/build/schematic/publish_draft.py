@@ -263,14 +263,14 @@ def cache_on():
             os.environ["SCHEMATIC_CACHE"] = old
 
 
-def solved_sheet(sheet):
+def solved_sheet(sheet, desk=False):
     """The solved Sheet of the schematic (INPUTS from GRAPHS, layer files in DATA), from the plugin's `sheet` module,
-    through the cache. Every builder gets its bands here, so they share one cache key with publishing. Its page
+    through the cache. Every builder gets its bands here, on publishing's cache key (`desk`: with desk_min_cells). Its page
     options gain le_window and cats_window, both from the page's host_screen (apply_host_screen): the one place the
     Layout Editor panel's and the CATS desks' windows are derived. host_screen.HostScreenError when that stops; a
     caller turns it into its own error (le_common.schematic: BuildError)."""
     with cache_on():
-        built = sheet.build([(str(GRAPHS / g), n) for g, n in INPUTS], str(layer_files.view(DATA)))
+        built = sheet.build([(str(GRAPHS / g), n) for g, n in INPUTS], str(layer_files.view(DATA, desk)))
     apply_host_screen(built.opts)
     return built
 

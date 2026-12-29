@@ -334,6 +334,19 @@ class PreferencesGenerated(unittest.TestCase):
             got = json.loads((folder / "plan_overrides.json").read_text(encoding="utf-8"))
             self.assertEqual(got, {"_sections": True, "staging": {"a": 1}})
 
+    def test_the_desk_runs_are_in_the_desks_folder_only(self) -> None:
+        path = self.data / "preferences.json"
+        whole = json.loads(path.read_text(encoding="utf-8"))
+        whole["staging"].update(min_cells=[["1", "3", 4]], desk_min_cells=[["5", "7", 2]])
+        path.write_text(json.dumps(whole), encoding="utf-8")
+        with tempfile.TemporaryDirectory() as cache, unittest.mock.patch.dict("os.environ", {"HART_CACHE_DIR": cache}):
+            folders = L.view(self.data), L.view(self.data, desk=True)
+            self.assertNotEqual(*folders)
+            sheet, desk = (json.loads((f / "preferences.json").read_text())["staging"] for f in folders)
+        self.assertEqual(sheet["min_cells"], [["1", "3", 4]])
+        self.assertEqual(desk["min_cells"], [["1", "3", 4], ["5", "7", 2]])
+        self.assertFalse({"desk_min_cells"} & (sheet.keys() | desk.keys()))
+
     def test_an_older_view_with_a_linked_preferences_file_gets_the_merged_one(self) -> None:
         with tempfile.TemporaryDirectory() as cache, unittest.mock.patch.dict("os.environ", {"HART_CACHE_DIR": cache}):
             folder = L.view(self.data)

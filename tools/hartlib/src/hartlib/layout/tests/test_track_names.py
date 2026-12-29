@@ -221,7 +221,8 @@ class PrefSection(unittest.TestCase):
 
     def test_each_key_takes_its_form(self) -> None:
         sec = {
-            "min_cells": [["5", "7", 5, "block:5C-7B"], ["7", "13", 4]],
+            "min_cells": [["5", "7", 5, "block:5C-7B"], ["7", "13", 4], ["9", "bumper", 5, {"leg": "C"}]],
+            "desk_min_cells": [["5", "7", 6, "block:5C-7B"]],
             "turnbacks": ["block:5C-7B"],
             "track_labels": {"block:39B-helix": "McKees Rocks"},
             "title": ["Staging level"],
@@ -235,7 +236,8 @@ class PrefSection(unittest.TestCase):
             },
         }
         got = T.pref_section("staging", sec, self.NAMES)
-        self.assertEqual(got["min_cells"], [["5", "7", 5, "Scale"], ["7", "13", 4]])
+        self.assertEqual(got["min_cells"], [["5", "7", 5, "Scale"], ["7", "13", 4], ["9", "bumper", 5, {"leg": "C"}]])
+        self.assertEqual(got["desk_min_cells"], [["5", "7", 6, "Scale"]])
         self.assertEqual(got["turnbacks"], ["Scale"])
         self.assertEqual(got["track_labels"], {"Helix Outer": "McKees Rocks"})
         self.assertEqual(

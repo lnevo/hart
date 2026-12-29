@@ -42,7 +42,7 @@ def built():
         raise AssertionError(f"schematic plugin: {e}") from e
     cats, sheet = B.plugin_modules(plugin)
     F = B.load_facts()
-    s = B.pd.solved_sheet(sheet)
+    s = B.pd.solved_sheet(sheet, desk=True)
     bands = B.name_loop_halves(s.bands, F.device)
     o = B.desk_options(cats, s.opts, bands)
     bi = B.bound_index(bands)

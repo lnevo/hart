@@ -559,6 +559,16 @@ class LeNestedStationLabels(unittest.TestCase):
         ):
             le_common.le_stations_by_hand(self.bands())
 
+    def test_a_panel_side_wins_over_the_sheets(self):
+        bands, _page = le_common.schematic()
+        self.assertEqual(bands[0][2]["station_side"]["Engine House"]["side"], "top")
+        self.assertEqual(le_common.le_station_side(bands)[0][2]["station_side"]["Engine House"], "bottom")
+        with (
+            Folder(overrides(), self.prefs({"le_station_side": {"Nowhere": "bottom"}})),
+            self.assertRaisesRegex(BuildError, "le_station_side names Nowhere, no station named there"),
+        ):
+            le_common.le_station_side(self.bands())
+
 
 if __name__ == "__main__":
     unittest.main()

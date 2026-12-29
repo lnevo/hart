@@ -55,13 +55,28 @@ PREFS_GENERATED = "preferences_generated"  # the generated half of preferences: 
 GENERATED_OF = {"plan_overrides": GENERATED, "preferences": PREFS_GENERATED}  # hand kind -> its generated kind
 NAME_MAIN = track_names.NAME_MAIN  # staging's generated key: the runs of its main lines (build_main_route.py)
 SECTIONS = "_sections"  # the key a combined file holds, true (the plugin's layers.SECTIONS)
-# why: hart's own layer-1 keys (direction_breaks.py), out of the plugin's view so a change never re-solves the sheet
-HART_ONLY = {"plan_overrides": ("direction_breaks", "_direction_breaks")}
+DESK_MIN_CELLS = "desk_min_cells"  # preferences: min_cells entries only the CATS desks are solved with
+# why: hart's own keys, out of the plugin's view so a change never re-solves the sheet
+HART_ONLY = {
+    "plan_overrides": ("direction_breaks", "_direction_breaks"),
+    "preferences": (DESK_MIN_CELLS, "_desk_min_cells"),
+}
 
 
 def plugin_view(kind: str, whole: dict) -> dict:
     drop = HART_ONLY.get(kind, ())
     return {k: {x: v for x, v in s.items() if x not in drop} if isinstance(s, dict) else s for k, s in whole.items()}
+
+
+def with_desk_runs(whole: dict) -> dict:
+    """The preferences `whole` with each section's desk_min_cells added to its min_cells: the runs the CATS desks
+    draw longer than the sheet does."""
+    return {
+        k: {**s, "min_cells": [*s.get("min_cells", []), *s[DESK_MIN_CELLS]]}
+        if isinstance(s, dict) and DESK_MIN_CELLS in s
+        else s
+        for k, s in whole.items()
+    }
 
 
 class LayerFileError(HartlibError, ValueError):
@@ -316,7 +331,7 @@ def _names_tracks(kind: str, data: Path) -> bool:
     return plugin_view(kind, merged(data, kind)) != read_file(kind, data)
 
 
-def view(data: Path = SCHEMATIC) -> Path:
+def view(data: Path = SCHEMATIC, desk: bool = False) -> Path:
     """A folder the schematic plugin reads as its `--data`: `data` itself when nothing is generated or named there, else a
     stable folder under core_paths.cache_dir("plan-merged") holding the merged plan_overrides.json and preferences.json
     (each kind whose generated file is there) and links to the rest of `data`. A file is rewritten only when its
@@ -324,14 +339,17 @@ def view(data: Path = SCHEMATIC) -> Path:
     data = Path(data).resolve()
     # plan_overrides.json is merged whenever the name store adds to it (its track names), generated file or not, and
     # preferences.json whenever it names a track by ID (_names_tracks)
-    whole_texts = {
-        f"{kind}.json": dumps(plugin_view(kind, merged(data, kind)))
+    wholes = {
+        kind: merged(data, kind)
         for kind, gen in GENERATED_OF.items()
         if path(gen, data).exists() or _names_tracks(kind, data)
     }
-    if not whole_texts:
+    if not wholes:
         return data
-    root = core_paths.cache_dir("plan-merged") / fingerprint.key(str(data))[:12]
+    if desk and "preferences" in wholes:
+        wholes["preferences"] = with_desk_runs(wholes["preferences"])
+    whole_texts = {f"{kind}.json": dumps(plugin_view(kind, whole)) for kind, whole in wholes.items()}
+    root = core_paths.cache_dir("plan-merged") / fingerprint.key(f"{data}#desk" if desk else str(data))[:12]
     root.mkdir(parents=True, exist_ok=True)
     os.utime(root)  # why: a view's folder mtime is its last use, which _prune_views keeps by
     keep = set(whole_texts)

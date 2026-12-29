@@ -308,10 +308,7 @@
     "code": "MR"
    }
   },
-  "station_tracks": {
-   "Calgon Carbon": [],
-   "McKees Rocks": []
-  },
+  "station_tracks": {},
   "_control_points": "Written by jmri/build/schematic/build_staging_sets.py from stations.csv (stations, station_tracks, and control_points: the desk areas, by desk_code); edit that file, not these keys.",
   "milepost_route": [
    [

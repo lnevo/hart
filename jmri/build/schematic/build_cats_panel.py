@@ -340,7 +340,7 @@ def solved(sheet: ModuleType, F: Facts) -> Solved:
     """The sheet solved once (publish_draft.solved_sheet). CatsPanelError when the page's host_screen, which gives
     the desks' window, does not read."""
     try:
-        s = pd.solved_sheet(sheet)
+        s = pd.solved_sheet(sheet, desk=True)
     except pd.host_screen.HostScreenError as exc:
         raise CatsPanelError(f"error: {exc}") from exc
     return Solved(name_loop_halves(s.bands, F.device), s.opts)
