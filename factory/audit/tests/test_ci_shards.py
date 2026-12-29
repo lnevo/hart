@@ -274,13 +274,7 @@ class CheckShShardTest(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.tmp = tempfile.TemporaryDirectory()
         cls.s = scratch_check_sh(Path(cls.tmp.name))
-        for rel in (
-            "factory/ci/shards.py",
-            "factory/ci/shard_weights.tsv",
-            "factory/ci/unit_solo.txt",
-            "factory/ci/unit_batch.py",
-            "factory/ci/unit_order.py",
-        ):
+        for rel in ("factory/ci/shards.py", "factory/ci/shard_weights.tsv"):
             cls.s.write(rel, (ROOT / rel).read_text(encoding="utf-8"))
 
     @classmethod
@@ -289,7 +283,7 @@ class CheckShShardTest(unittest.TestCase):
 
     def run_check(self, **env: str) -> subprocess.CompletedProcess:
         base = {"STUB_PIN": "", "STUB_STATIC": STATIC, "STUB_OWN": OWN, "FULL": "1", "CHECK_ONLY": STATIC_ONLY}
-        return self.s.check_sh(**{**base, **env})
+        return self.s.check_sh(**{**base, "PORTAL_CHECK": "1", **env})
 
     @staticmethod
     def jobs(done: subprocess.CompletedProcess) -> list[str]:
@@ -300,9 +294,12 @@ class CheckShShardTest(unittest.TestCase):
         self.assertEqual(0, whole.returncode, whole.stdout + whole.stderr)
         self.assertNotIn("shard ", whole.stdout)
         every: list[str] = []
+        planned = self.s.repo / "planned.txt"
         for i in (1, 2):
-            done = self.run_check(CHECK_SHARD=f"{i}/2")
+            done = self.run_check(CHECK_SHARD=f"{i}/2", CHECK_PLANNED_TO=str(planned))
             self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+            self.assertEqual(self.jobs(done), planned.read_text(encoding="utf-8").splitlines())
+            self.assertTrue(self.jobs(done))
             self.assertIn(f"shard {i}/2: {len(self.jobs(done))} of {len(self.jobs(whole))} queued jobs", done.stdout)
             self.assertEqual("ALL PASSED", done.stdout.splitlines()[-1])
             if i == 1:
@@ -384,10 +381,6 @@ class CheckShShardTest(unittest.TestCase):
 
     def test_a_shard_writes_the_names_it_kept_and_a_job_never_sees_the_plan_variables(self) -> None:
         planned = self.s.repo / "planned.txt"
-        done = self.run_check(CHECK_SHARD="1/2", CHECK_PLANNED_TO=str(planned))
-        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
-        self.assertEqual(self.jobs(done), planned.read_text(encoding="utf-8").splitlines())
-        self.assertTrue(self.jobs(done))
         self.s.write("tools/e.py", "import os\nprint('sees', [k for k in os.environ if k.startswith('CHECK_P')])\n")
         envy = self.run_check(
             CHECK_ONLY="",

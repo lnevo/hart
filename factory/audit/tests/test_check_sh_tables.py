@@ -56,16 +56,12 @@ class CheckShTables(unittest.TestCase):
         text = CHECK.read_text(encoding="utf-8")
         line = next(x for x in text.splitlines() if x.startswith("LE_TESTS="))
         names = line.split('"')[1].split()
-        imports = {
-            p.stem: imported_modules(p.read_text(encoding="utf-8"))
-            for p in (ROOT / "factory/audit/tests").glob("test*.py")
-        }
-        users = {"test_build_layout_le"}
-        while True:
-            more = {stem for stem, mods in imports.items() if mods & users} - users
-            if not more:
-                break
+        texts = {p.stem: p.read_text(encoding="utf-8") for p in (ROOT / "factory/audit/tests").glob("test*.py")}
+        users, more = set(), {"test_build_layout_le"}
+        while more:
             users |= more
+            named = {stem: t for stem, t in texts.items() if stem not in users and any(u in t for u in users)}
+            more = {stem for stem, t in named.items() if imported_modules(t) & users}
         self.assertEqual(sorted(users), sorted(names))
         # that check.sh runs them in one process and leaves them out of the per-file jobs: ScratchCheckSh below
 
