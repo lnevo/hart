@@ -1,7 +1,7 @@
 # Cloud Engineer 1 notes
 Name: Cloud Engineer 1
-Goal: JOB 84 (PR #2780), read-only test audit, factory/audit/tests first half (123 files).
-Open jobs: none.
-Next step: wait for the owner pick; 78 skim rows remain a first pass.
-Context: JOB 84 done 2026-12-29 UTC (percentage not read)
-Latest result: JOB 84 RESULT updated after second pass (141 rows, read column). Crew report, not owner approval.
+Goal: JOB 88 (PR #2780): speed up the deploy tests. JOB 84 test audit is done (branch agent/cloud/test-audit-84).
+Open jobs: none. Draft PR #3494 (branch agent/cloud/deploy-tests-speed) awaits the Chief Engineer's review.
+Next step: after CI runs on #3494, read the check job's per-test times and add the CI before/after seconds if asked.
+Context: about 35% at 2026-12-28 23:10 EST
+Latest result: JOB 88 RESULT posted on #2780: about 4 s of 74 saved locally, net -1 line. Crew report, not owner approval.
