@@ -27,6 +27,7 @@ import build_times_steps as steps_ci  # noqa: E402
 import build_times_golden as golden_steps  # noqa: E402
 import build_times_landing as landing  # noqa: E402
 import build_times_last  # noqa: E402
+import build_times_shards  # noqa: E402
 
 
 REPO = "lnevo/hart"
@@ -909,6 +910,7 @@ def build(out: Path, days: int, github: bool, log: Path | None, land: Path | Non
         "panel_steps": steps,
         "station_steps": station_steps(rows) if rows else earlier(out, "station_steps"),
         "ci_steps": steps_ci.summary(step_runs, steps_ci.earlier(out)),
+        "test_shards": build_times_shards.latest(read, out, REPO, gh),
         "events": with_affects(events),
     }
 
