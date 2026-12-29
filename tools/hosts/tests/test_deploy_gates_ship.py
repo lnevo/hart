@@ -157,20 +157,11 @@ class WhatShipsWhere(GateHarness):
 
 
 class LiveCheckoutRuns(GateHarness):
-    # why: the two end-to-end runs on the live checkout; every other deploy test runs in the small tree
+    # why: the one end-to-end run on the live checkout; every other deploy test runs in the small tree
     small = False
 
-    def setUp(self) -> None:
-        super().setUp()
-        self.hosts_ok()
-
-    def test_a_stale_tables_run_is_refused_with_nothing_shipped(self) -> None:
-        (self.tmp / "tables_stale").touch()
-        done = self.deploy("--pi", "--win")
-        self.assertIn("STOP: tables.xml is not what jmri/build/schematic/build_tables.py writes", done.stderr)
-        self.assert_nothing_shipped(done)
-
     def test_pi_and_win_ship_both_pi_first_after_the_mac(self) -> None:
+        self.hosts_ok()
         self.env.pop("HART_STAGE_REUSE")
         uf = mac_store(self)  # why: the one place the real ship_mac.sh is shown to keep a Store it replaces
         self.env["HART_OVERWRITE_PROFILE_TABLES"] = "1"
@@ -222,6 +213,13 @@ class EveryCheckRunsBeforeAnythingShips(GateHarness):
     def mac_files(self) -> list[str]:
         home = self.tmp / "home"
         return sorted(str(p.relative_to(home)) for p in home.rglob("*")) if home.exists() else []
+
+    def test_a_stale_tables_run_is_refused_with_nothing_shipped(self) -> None:
+        self.hosts_ok()
+        (self.tmp / "tables_stale").touch()
+        done = self.deploy("--pi", "--win")
+        self.assertIn("STOP: tables.xml is not what jmri/build/schematic/build_tables.py writes", done.stderr)
+        self.assert_nothing_shipped(done)
 
     def test_a_mac_store_stops_before_the_mac_install_begins(self) -> None:
         uf = mac_store(self)
