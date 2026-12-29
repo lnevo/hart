@@ -1,11 +1,26 @@
 ---
 name: cloud-engineer
-description: Use when a session is a Cloud Engineer or the Windows Engineer (at its start, after a /clear or a compaction), and when the Dispatcher desk or a project lead orders work from an Engineer, clears one (make clear-engineer), proves the clear or replaces one.
+description: Use when a session is a Cloud Engineer or the Windows Engineer (at its start, after a /clear or a compaction), and when the Dispatcher desk or a project lead orders work from an Engineer, a one-job cloud session or a headless Windows job, clears an Engineer (make clear-engineer), proves the clear or replaces one.
 ---
 
 # The Engineers: rules, notes, orders, clearing
 
-Cloud Engineer 1, 2 and 3 are cloud Claude Code sessions (no Mac); the Windows Engineer runs in WSL on the Windows box. They do repo-only work for the Dispatcher desk and the project leads. This page is the one place that says how they are ordered and cleared.
+Cloud sessions (no Mac) and Claude in WSL on the Windows box do repo-only work for the Dispatcher desk and the project leads. This page is the one place that says how that work is ordered, and how an Engineer is cleared.
+
+## One session per job
+
+Decided by the owner, 2026-12-29. The standing rules below hold for every job. The sections after them are about the long-lived Engineers.
+
+- A small cloud job gets one fresh cloud session. Do not keep it alive for another.
+- Name the job in the first line of the order. That line becomes the session's title.
+- Start it with `claude --cloud "<order>"`. It needs an interactive terminal and returns the session id in about 2 seconds.
+- The repo is already cloned there. `uv python install 3.15` and `make venv` set up Python in under a minute.
+- The plugin comes with `git submodule update --init external/model-railroad-skills`. No `add_repo`.
+- The job ends in a draft PR from an `agent/cloud/<topic>` branch. It keeps no `NOTES.md` and posts nothing on #2780.
+- The owner archives the finished session in the app.
+- One long-lived Cloud Engineer stays, for work that goes back and forth.
+- A Windows job runs headless: one `claude -p` per job, in a fresh worktree, over ssh. The result is printed back.
+- The long-lived Windows Engineer window is kept only until the headless way is proven.
 
 ## Standing rules
 

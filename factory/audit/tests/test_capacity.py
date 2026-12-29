@@ -18,7 +18,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent")
+hartlib.root.use("factory/agent", "factory/status")
 import capacity  # noqa: E402
 from fake_clock import FakeClock  # noqa: E402
 
@@ -481,7 +481,11 @@ class Cli(unittest.TestCase):
             mock.patch.object(capacity, "worktrees_live", return_value=4),
             tempfile.TemporaryDirectory() as home,
             mock.patch.dict(os.environ, {"HOME": home}),
+            mock.patch("engineer.ask", return_value=None),
         ):
+            out = io.StringIO()
+            self.assertEqual(capacity.main(["--for", "heavy"], out), 0)
+            self.assertTrue(out.getvalue().startswith("heavy: windows: "), out.getvalue())
             out = io.StringIO()
             self.assertEqual(capacity.main([], out), 0)
             mac, windows, *others, trees = out.getvalue().splitlines()
@@ -578,7 +582,12 @@ class Wait(unittest.TestCase):
 
     def test_durations_and_misuse(self) -> None:
         self.assertEqual([capacity.duration(t) for t in ("45", "90s", "20m", "1h")], [45, 90, 1200, 3600])
-        for bad in (["--wait"], ["--can", "edit", "--timeout", "5m"], ["--can", "edit", "--wait", "--timeout", "soon"]):
+        for bad in (
+            ["--wait"],
+            ["--for", "edit", "--can", "edit"],
+            ["--can", "edit", "--timeout", "5m"],
+            ["--can", "edit", "--wait", "--timeout", "soon"],
+        ):
             with self.assertRaises(SystemExit) as raised, mock.patch("sys.stderr", io.StringIO()):
                 capacity.main(bad, io.StringIO())
             self.assertEqual(raised.exception.code, capacity.EXIT_USAGE, bad)

@@ -62,6 +62,13 @@ def pace(reset: int, now: datetime) -> float:
     return min(PER_DAY * max(days, 0.0), 100.0 - KEEP)
 
 
+def week_over(saved: dict[str, Any], now: datetime) -> float:
+    week = saved.get("seven_day")
+    if not isinstance(week, dict) or week["resets_at"] <= now.timestamp():
+        return 0.0
+    return max(0.0, float(week["percent"] - pace(week["resets_at"], now)))
+
+
 def ago(seconds: float) -> str:
     minutes = max(int(seconds // 60), 0)
     return f"{minutes} min" if minutes < 120 else f"{minutes // 60} h"
