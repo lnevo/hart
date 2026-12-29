@@ -6,8 +6,8 @@ Refresh LCOS inventory workbooks and the per-node PowerPoint from hart CSVs.
 
 ## Inputs
 
-- `jmri/layouts/hart/data/wiring.csv`: the physical wiring source (`hartlib.layout.wiring`; owner, 2026-11-20). Staging as JMRI has it wired, and the main and upper devices placed so far
-- The device master (`devices_field.csv` + `devices_generated.csv`, read by `hartlib.layout.devices`): every level's devices with their wiring text (`build_device_map.py` writes staging's from `wiring.csv`, main and upper's by its rule: a proposal in `devices_generated.csv`, worked out from the LCOS node rules on every build and never written to `wiring.csv`)
+- `jmri/layouts/hart/data/wiring.csv`: the physical wiring source (`hartlib.layout.wiring`; owner, 2026-11-20). The lower level as JMRI has it wired, and the main and upper devices placed so far
+- The device master (`devices_field.csv` + `devices_generated.csv`, read by `hartlib.layout.devices`): every level's devices with their wiring text (`build_device_map.py` writes the lower level's from `wiring.csv`, main and upper's by its rule: a proposal in `devices_generated.csv`, worked out from the LCOS node rules on every build and never written to `wiring.csv`)
 - `jmri/layouts/hart/data/schematic/lcos_nodes.csv`: every node
 - `jmri/layouts/hart/output/signal_head_plan.csv`: the Digicon masts, written by `build_hart_signal_heads.py --wiring-only` from `wiring.csv`'s heads (a `make panels` step, `head-plan`)
 - `docs/wiring/lcos/lcos_signal_logic.csv` → `docs/wiring/lcos/lcos_signal_manager_config_plan.xlsx` (Main/Diverged + OR)

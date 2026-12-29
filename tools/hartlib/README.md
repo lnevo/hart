@@ -194,7 +194,7 @@ Lookups (all take the root element unless noted):
 `jmri/layouts/hart/data/wiring.csv`, the physical wiring source (owner, 2026-11-20): one row per device on an LCOS
 node. `wiring.read()` gives checked `Wire` rows; `w.address` is the JMRI system name (M2T408, M2S470, IH432, M2S1300)
 and `w.wiring_text` the wiring text the device master and the JMRI comments carry ("Node: 4 Turnout: 0 | OU: 1 Ports: 1,2").
-Staging's rows are as wired in JMRI, plus the fascia buttons, relays and calibration relays, which have no JMRI
+The lower level's rows are as wired in JMRI, plus the fascia buttons, relays and calibration relays, which have no JMRI
 device (kinds `button`, `relay` and `calibration`, no index); main and upper's are the detectors the owner placed (planned), the rest of those levels being
 given out by `build_device_map.py`'s rule. A device row is keyed by its device ID (`id`: switch:35, fb:35:N, a head's
 mast:5:B:west:single, a detector's det:<block id>; naming-layers step 5) and holds no name: `read()` gives `w.device`
@@ -242,8 +242,8 @@ reader of the device master's `trial_name` keys for every level. `read(levels, s
 `ids` ({drawing key: (level, device ID)}, the master's key; "Switch 101A", "OS 7 A-13C", "Track 1B-3A 1/2") and `rows` ({(level, ID): merged row}) of the
 turnout and block rows of `levels`, parts among them, no LCC alias; `id(key)`, `row(key)`, `name(key)` (the ID's name in the
 merged view: the owner's, else the generated), `keys(id)`, `of(layer, role, parts)`, `parts()`. `DrawingKeyError` (a
-`ValueError`) on a row with no key or no id, a key given twice or an id twice on one level, an LCC alias with a key, a part of no block row of its level, or a staging key with a plan "*". Its readers:
-`le_names.device_names` (the Layout Editor build's main and upper names), `device_map_as_built_reader.load` (staging's, the
+`ValueError`) on a row with no key or no id, a key given twice or an id twice on one level, an LCC alias with a key, a part of no block row of its level, or a lower level key with a plan "*". Its readers:
+`le_names.device_names` (the Layout Editor build's main and upper names), `device_map_as_built_reader.load` (the lower level's, the
 device map's masts and the CATS desks' tracks), and `cats_panel.drawn_keys` (the desks' balloon-loop halves and
 parts).
 
@@ -273,21 +273,21 @@ checked together. `python3 -m hartlib.layout.railroad check` (in `factory/check.
 
 ```python
 rr = railroad.Railroad()                  # this checkout's files; Railroad(Sources.under(data_dir), upto=...)
-rr.switches[9].legs[0].closed             # staging switches (the level 1 rows of switches.csv + the device master)
+rr.switches[9].legs[0].closed             # lower level switches (the level 1 rows of switches.csv + the device master)
 rr.device_map.occupancy["OS Switch 101"].jmri_name    # IS:HART:C3:B:OS101
 rr.check()                                # [Problem(invariant, message)]
 ```
 
 The files come in **layers**, in the order `jmri/build/schematic/build_panels.sh` makes them: `inputs` (hand-kept:
-`switches.csv` (every level's switches, ADR-021), staging's rows of the device master, `interlockings.csv` (every level),
+`switches.csv` (every level's switches, ADR-021), the lower level's rows of the device master, `interlockings.csv` (every level),
 `lcos_nodes.csv`, `plan_overrides.json` (its `main_upper` section), `block_lengths.csv`), `hands` (the main and upper hands of `switches.csv`, which `build_hands.py` writes into its plan rows), `device_map`, `masts` (`schematic/masts.csv`, every level's masts) and `tables`
 (`tables.xml`). `Railroad(upto=layer)` raises `LayerError` when asked for a later layer, so a builder never reads a
 stale copy of its own output: `build_device_map.py` loads `upto="inputs"`, `build_cats_panel.py` everything.
 
 | Name | What |
 |------|------|
-| `Railroad.staging_devices` | `StagingDevices`: staging's (level 1) rows of the device master in the device layers, `rows` (`StagingDevice`: the master's own columns), `by_name` ((layer, user name) -> row), `names(layer)` |
-| `Railroad.switch_rows`, `switches` | `[SwitchRow]`: switches.csv as read (`read_switch_rows`, every row held to the shape of its key, not its level, naming-layers step 14: `by_os`, a row keyed by its OS block's ID, `os_id`, with its legs' `closed_id` and `thrown_id`, and `os_block`, `closed_leg` and `thrown_leg` the name store's names of those ids, looked up on the read (the file holds no names), as staging's are; else a row keyed by its half, as main and upper's are); `{number: Switch}` of its rows keyed by their OS block (staging's) (`Switch`, `Leg`; `layout_facts.py` re-exports them) |
+| `Railroad.staging_devices` | `StagingDevices`: the lower level's (level 1) rows of the device master in the device layers, `rows` (`StagingDevice`: the master's own columns), `by_name` ((layer, user name) -> row), `names(layer)` |
+| `Railroad.switch_rows`, `switches` | `[SwitchRow]`: switches.csv as read (`read_switch_rows`, every row held to the shape of its key, not its level, naming-layers step 14: `by_os`, a row keyed by its OS block's ID, `os_id`, with its legs' `closed_id` and `thrown_id`, and `os_block`, `closed_leg` and `thrown_leg` the name store's names of those ids, looked up on the read (the file holds no names), as the lower level's are; else a row keyed by its half, as main and upper's are); `{number: Switch}` of its rows keyed by their OS block (the lower level's) (`Switch`, `Leg`; `layout_facts.py` re-exports them) |
 | `Railroad.interlockings` (every level), `level_control_points` (its main and upper rows), `local_switches`, `lcos_nodes`, `main_upper_switches` | `Interlocking`, `LocalSwitch`, `LcosNode`, `{number: MainUpperSwitch}` |
 | `Railroad.plan_overrides` | `PlanOverrides`: `data` (the whole file), `edits`, `relabel`, `helix` |
 | `Railroad.block_lengths`, `hands` | `{name: Block}` of `block_lengths.csv` (`hartlib.layout.block_lengths.plan_blocks`: `level`, `id`, `plan_in`, `note`, and the name and `occupancy_sensor` from the device master), `{label: Hand}` |
@@ -338,7 +338,7 @@ view (`layer_files.merged(data, "preferences")`, through `track_names.pref_secti
 `track_names.names_by_id` answers both, matching each ID on its sheet's or station's level: the owner's name in
 `devices_field.csv`, else the generated one in `devices_generated.csv`. That file is the device-map step's output, so
 the view keeps an ID with no name yet as it is, and `layer_files.unnamed_preferences`, run by the device-master
-check after device-map, stops on one. Staging, main and upper are one structure, a level differs in
+check after device-map, stops on one. The lower level, main and upper are one structure, a level differs in
 column values only. Every reader gets its rows from here (R9b-2, 2026-11-20): `load()` (the master rows) and
 `device_map_lines` (the old device-map rows of some levels, plus `role`); `comment_of(row)` is a row's JMRI comment.
 The two device maps and `public_name_map.csv` are gone (R9e, 2026-11-20), and so are the six `pnm_` columns that kept
@@ -364,25 +364,25 @@ the name map's copy (2026-11-21): their facts are in `cp`, `system_name`, `dcc`,
   (decision 5; nothing rewrites them, STS is not checked); a mast rename warns that it needs a new SML discovery and the
   owner's panel approval (decision 6).
 - `user_names()` is the name store's `{(level, id): user name}` of the merged view, the one way a file keyed by ID
-  (wiring.csv, block_lengths.csv, switches.csv's staging legs, block_overrides.csv, block_numbering.csv,
+  (wiring.csv, block_lengths.csv, switches.csv's lower level legs, block_overrides.csv, block_numbering.csv,
   main_lines.csv; naming-layers step 5) gets its names; `name_of` stops on an ID the master does not have (decision 3).
   The merge follows a block's rename in the field file into the generated cells that name it (`BLOCK_REFS`: part_of,
   blocks, facing, protects; `follow_renames`), so the view stays whole between the owner's edit and the next build.
 - `python3 -m hartlib.layout.devices check`. Errors are `DevicesError` (a `FactsError`).
 - One row path for every level (naming-layers step 7; `FIELD_LEVEL` is gone): the builder makes each device's row
-  from the plan (staging's switches from the plan graph, `track_names.plan_switches`) and puts the device's field row
-  over it by id (`device_map_rows.owner_over` in `jmri/build/schematic/`), so the owner's name and values win on every
-  level and a device with no field row keeps the generated values (a staging block is numbered as a part is, a
-  staging turnout is bound to its address). A turnout, alias or feedback row's `wiring.csv` row is found by its id (an
-  alias by its turnout's), and `wiring.read` names a staging turnout or feedback with no owner's name by its id
-  (Switch <n>); a spare detector is `wiring.csv`'s alone. Staging's nodes are as built: a staging device with no
-  `wiring.csv` row stops. Staging's masts and heads are `build_device_map.py`'s too since step 12
+  from the plan (the lower level's switches from the plan graph, `track_names.plan_switches`) and puts the device's
+  field row over it by id (`device_map_rows.owner_over` in `jmri/build/schematic/`), so the owner's name and values win
+  on every level and a device with no field row keeps the generated values (a lower level block is numbered as a part
+  is, a lower level turnout is bound to its address). A turnout, alias or feedback row's `wiring.csv` row is found by
+  its id (an alias by its turnout's), and `wiring.read` names a lower level turnout or feedback with no owner's name by
+  its id (Switch <n>); a spare detector is `wiring.csv`'s alone. The lower level's nodes are as built: a lower level
+  device with no `wiring.csv` row stops. The lower level's masts and heads are `build_device_map.py`'s too since step 12
   (`device_map_as_built_masts.py`): every level's mast and head rows have one writer, their field rows and wired heads are
   found by ID, and a mast's field `user_name` (the owner's name) names its heads.
   A line block (`LINE_ROLES`) and its sensor list in `cp` the places it joins, `;` between (`build_device_map.line_cp`); any other row has one control point at most, and `check_rows` holds it.
   A turnout row (its LCC alias's too) has no `cp` (owner, 2026-11-25): the switch lists of `stations.csv` and
   `interlockings.csv` are the one place for the switch-to-place link. `places.switch_place(level, n)` gives a switch's
-  place id (staging's desk area as its naming station's id, main and upper's interlocking, "" for a local switch), and
+  place id (the lower level's desk area as its naming station's id, main and upper's interlocking, "" for a local switch), and
   `devices.place(row)` (`places.of`) a row's place by name: its `cp`, a turnout's from the lists. `device_map_lines`,
   `railroad_facts.read_staging_rows` and `describe` give a turnout that place; `check_rows` stops on a turnout `cp`.
 - A device's kind comes from its row, never from its name (hand-off row 8): `row_role(row, where)` is a row's `role`
@@ -401,19 +401,19 @@ the name map's copy (2026-11-21): their facts are in `cp`, `system_name`, `dcc`,
   found by its `blocks` column (`DeviceMap.occupancy`), not by building the sensor's name. Kept on purpose:
   `level_devices.block_key` and `occupancy_user`, the owner's naming rule that builds a virtual sensor's name from
   its block's name (2026-11-17), with the checks that hold the rows to it (`check_virtual_names`, `read_device_map`).
-- `layout_block` (block rows) is the block's JMRI layout block (`ILB...`): staging's, which JMRI numbered once; main
+- `layout_block` (block rows) is the block's JMRI layout block (`ILB...`): the lower level's, which JMRI numbered once; main
   and upper's, `ILB<1000 + n>` beside `jmri_name` `IB:C3:<n>`, which `build_device_map.py` copies from
   `block_numbering.csv` (`hartlib.layout.block_numbering`, naming-layers step 8) and `tables_build.master_beans` names the
   beans by (the Layout Editor build holds the drawn blocks to the numbering, `le_tables.check_level_blocks`). Those rows
   are `assignment` virtual (`IB:C3:` is in `SOURCE_PREFIXES`); a helix block's main or upper row has neither name,
-  its beans are staging's. A wired head's comment is its `wiring`.
+  its beans are the lower level's. A wired head's comment is its `wiring`.
 - `start` and `bean_comment` (naming-layers steps 9 and 11): what a main or upper bean takes from its row beyond its
   names. `start` is the state a virtual bean takes when the tables load (`devices.START` by layer: inactive on a
   detector, closed or thrown on a turnout; `level_devices.START_ENUM` gives the JMRI word for the startup LogixNG);
-  `bean_comment` is the bean's JMRI comment in staging's form (owner, 2026-11-23): the parts joined by " | ", the
+  `bean_comment` is the bean's JMRI comment in the lower level's form (owner, 2026-11-23): the parts joined by " | ", the
   place first, a block's detector first, `level_devices.VIRTUAL_NOTE` ("internal, not wired") on a bean no field
   device drives, then `level_devices.planned_note` (the planned device, a draft). `build_device_map.py` writes both
-  (`device_map_rows.bean_cells`); staging rows leave them empty, their comment is `tables_build.bean_comment`'s.
+  (`device_map_rows.bean_cells`); lower level rows leave them empty, their comment is `tables_build.bean_comment`'s.
   `tables_build.master_beans` reads both.
 
 ### `hartlib.layout.tables_build`
@@ -435,7 +435,7 @@ the name map's copy (2026-11-21): their facts are in `cp`, `system_name`, `dcc`,
   `turnout_feedback` TWOSENSOR on the turnout's two `fb:<n>:R|N` rows of its level when both give beans and DIRECT
   when neither does on a virtual turnout (a field turnout stops), `alias_is_turnout` no bean for an LCC alias that names its turnout's bean (no turnout row stops), and `start_actions`
   an ActionSensor or ActionTurnout (`start_action`) for each virtual row with a `start`, under `START_ACTIONS`. A
-  block takes the detector of its own level that names it; a helix detector binds staging's helix block
+  block takes the detector of its own level that names it; a helix detector binds the lower level's helix block
   (`HELIX_LEVEL`). `jmri/build/schematic/tests/test_bean_goldens.py` pins every main and upper bean.
 - `refuse_generated(target, script)`: `GeneratedTablesError` (a `TablesBuildError`) before a script that once
   edited tables.xml by hand writes the repo's generated file; the script's `main` prints the message and exits 1.
@@ -499,8 +499,8 @@ cell in `devices_field.csv`; `cats/data/occupancy_bindings.csv` until 2026-11-25
 Every level's masts, one file with a `level` column (owner, 2026-11-21: the level is a column): `PATH`
 (`schematic/masts.csv`, written by `jmri/build/schematic/build_masts.py` from the mast and head rows of the device master,
 which `build_device_map.py` writes for every level), `FIELDS` (`level`, the mast columns and `PLAN_FIELDS`, the plan
-facts the drawing places a mast by: filled for staging's masts, which `device_map_as_built_masts.py` places from staging's
-block rows, and empty on main and upper, whose
+facts the drawing places a mast by: filled for the lower level's masts, which `device_map_as_built_masts.py` places from
+the lower level's block rows, and empty on main and upper, whose
 `build_signals.py` places from the plan graph), `read(path, levels=...)` (the rows of `levels`, by keyword, every level when `None`,
 each with `level`, `line` and `heads` as system=user pairs), `names(levels=...)`, `visible_names(levels=...)`,
 `head_name(user, level)` (a head's internal name from its user name and level: "Head 2L Top" on level 1 ->
@@ -513,7 +513,7 @@ the file and the line, when the header is not `FIELDS`, a row is shorter or long
 1, 2 or 3, a mast name is out of the grammar or given twice (on any level), a dir or leg is not one of its values, a
 row has some plan facts and not all, or a row's heads are not system=user pairs of its system name's heads, each its
 level's internal name or a wired LCOS head that is the row's planned physical head at its place (its
-`device_system_name`'s: staging's masts are bound as built, and a main or upper head is wired only once its device row
+`device_system_name`'s: the lower level's masts are bound as built, and a main or upper head is wired only once its device row
 swaps it in, so nothing else of theirs reaches MQTT); a virtual mast is in its level's thousand and stands at a buffer
 stop.
 
@@ -573,9 +573,9 @@ the data review). Nothing reads them yet; the car pipeline still reads these fil
 ### `hartlib.control.sml_qa`
 
 The native SML QA's steps, `jmri/layouts/hart/data/native_sml_qa.csv` (sidecar beside it): `read(path, masters)` gives
-the `Step`s in run order (tag, description, `(mast, want)` checks, each mast keyed by its staging device ID in
+the `Step`s in run order (tag, description, `(mast, want)` checks, each mast keyed by its lower level device ID in
 the file and given by the user name the device master holds for it, `Change`s before and after), and `drives(steps, rows)`
-the staging devices they drive, by device ID from the device master: each one's user name, LCOS MQTT address and, for
+the lower level devices they drive, by device ID from the device master: each one's user name, LCOS MQTT address and, for
 a turnout, its feedback sensors' addresses from its `fb:<n>:N` and `fb:<n>:R` rows. `QAError` names the file and
 line, or the device. `tools/mqtt-mimic/qa/run_native_sml_qa.py` reads it; `--list` prints the steps and publishes
 nothing.
@@ -623,7 +623,7 @@ Each module's docstring gives its rules; these have no section above.
 | Module | What it holds |
 |--------|---------------|
 | `hartlib.core.errors` | `HartlibError`, the base of every error hartlib raises on purpose, and `FactsError` |
-| `hartlib.layout.levels` | the levels (1 staging, 2 main, 3 upper): `parse_level`, `level_text` |
+| `hartlib.layout.levels` | the levels (1 lower, 2 main, 3 upper): `parse_level`, `level_text` |
 | `hartlib.layout.level_devices` | the naming rule of the main and upper levels' virtual JMRI devices (`block_sensor`, `head_name`, `planned_note`, the startup actions' `turnout_states` and `clear_sensors`) |
 | `hartlib.layout.railroad_facts` | the fact files read strictly into typed objects (`read_switch_rows`, `read_switches`, `read_interlockings`, `read_stations`); `hartlib.layout.railroad` has the layers and rules |
 | `hartlib.layout.railroad_invariants` | the rules that join the fact files, each an `Invariant` that `Railroad.check` runs |

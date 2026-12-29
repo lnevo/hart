@@ -91,16 +91,16 @@ the build wrote them. So the repair has no mast or caption pass: the hand-drawn 
 
 ## Staging panel lamps
 
-`lower_panel_lamps.json` holds the occupancy lamps and Dispatcher station clusters of the staging "HART Railroad"
+`lower_panel_lamps.json` holds the occupancy lamps and Dispatcher station clusters of the lower level "HART Railroad"
 panel. The owner decided on 2026-11-17 that they belong with the Dispatcher System, so the build
-(`build_layout_le.py`, from the staging device map and `panel_items.json`) leaves them off. There are 79 elements:
+(`build_layout_le.py`, from the lower level device map and `panel_items.json`) leaves them off. There are 79 elements:
 
 - 20 track lamps
 - 21 OS lamps, plus one for each second crossover half (23b, 7b)
 - 12 stations, each with its MoveTo button, move-in-progress lamp and station occupancy lamp
 
 They are written in the `panel_items.json` form (`jmri/build/schematic/panel_items.py`). Each is anchored at its block's
-drawn centre, at the offset the approved staging candidate gave it; each lamp's sensor is in its own entry (`BS S-R`
+drawn centre, at the offset the approved lower level candidate gave it; each lamp's sensor is in its own entry (`BS S-R`
 and so on). Since 2026-11-21 (owner) the lamps are parked on every level with all their code and checks: the South
 Yard lamp column (`lamp_columns` in the `le_labels` of `preferences.json`'s `lower` section, which only kept room
 for them) is gone, the display-only check `occupancy_lamps_display_only.py` and its test are in this folder
@@ -186,6 +186,6 @@ Dispatcher must restore the throat blocks and their rear and yard-end masts**. T
   track: the track's path to the throat became the throat's path to its OS block (with the turnout setting), and
   the OS block's path to the throat now points at the track. Take them from `tables.xml` at 5a5bff0a.
 - Then `make panels`, `check_wiring_crosswalk.py`, stock discovery in a sandbox and the owner's approval, as for any
-  staging change (ADR-024).
+  lower level change (ADR-024).
 
 Exception to ADR-010 (owner, 2026-11-20): the notes for a parked feature live with its parked data, so `DISPATCHER_LAYOUT_HOOPS.md` is here and not in `docs/`.

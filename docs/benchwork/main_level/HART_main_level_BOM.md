@@ -100,4 +100,4 @@ the SW peninsula top, about 57 sq ft. The closet strip stays bare at -1 for the 
 | Lookouts (north) | 1x2 | 11 | to the front edge, up to 7 |
 | Riser blocks | 1x3 | 14 | 3, 1 x 1 chamfer on the bottom front corner (pattern sheet 6), peninsula only |
 | Seat block (G) | 1x3 | 1 | 4 |
-| Rods | 3/8-16 | 4 + 2 | ~14, staging deck to girder; 2 under B1 |
+| Rods | 3/8-16 | 4 + 2 | ~14, lower level deck to girder; 2 under B1 |
