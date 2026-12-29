@@ -10,7 +10,7 @@ This page fixes three things: the file format of each input layer, each generati
 
 | Step | Input | Output |
 |------|-------|--------|
-| Read | AnyRail JMRI export (track and switches), `.any` file (heights only) | Track graph JSON |
+| Read | AnyRail `.any` plan file (track, switches, heights) | Track graph JSON |
 | Override | Track graph + **layer 1** file | Railroad graph: the layout as built, with names |
 | Generate | Railroad graph + **layer 2** rules (code, with a few numbers in a settings block) | Grid: every switch and track in whole cells, per band |
 | Prefer | Grid + **layer 3** file (optional) | Adjusted grid |
@@ -27,7 +27,7 @@ Facts about the railroad. They override the plan, and every output uses them (sc
 ```json
 {
   "schema": "schematic.plan_overrides/1",
-  "plan": "5.3b",
+  "plan": "5.6I",
   "levels": {
     "heights": [{"from_cm": 1.5, "to_cm": 5, "set_cm": 10.8, "why": "peninsula top is 4.25 in"}],
     "bands": [{"key": "Main", "below_cm": 5}, {"key": "Upper", "below_cm": 99}]
@@ -44,7 +44,7 @@ Facts about the railroad. They override the plan, and every output uses them (sc
 
 | `op` | Meaning | Required fields |
 |------|---------|-----------------|
-| `relabel` | Plan part number to the railroad's switch number; two parts may share a number (a crossover) | `map` |
+| `relabel` | A plan switch, found by its position, to the railroad's switch number; two places may share a number (a crossover) | `places` |
 | `remove` | Not built; the straight route stays as track | `switches` |
 | `switch` | Built but not in the plan, with what hangs off its diverging leg | `label`, `hand`, `on`, `cm_from_first`, `points_toward`, `source` |
 | `crossover` | Two new switches joined by their diverging legs | `label`, `hand`, `sides`, `source` |
@@ -77,7 +77,7 @@ Each rule has an id used in code, tests and fault messages. "Replaces" names the
 |----|------|----------|------|
 | R1 Bands | One band per level from layer 1 `bands`. A run that joins two levels is cut and drawn as a pair of lettered connectors (A, B, … in the order met along the main route). | `levels.assign` (only for what layer 1 now says) | Every cut run has exactly two connector ends with the same letter |
 | R2 Facing and folds | Each switch faces left or right. Runs that must double back are folded; prefer folds that are U-turns on the layout; among the cheapest few choices keep the one that draws with the fewest faults. | — | The lower level and main draw with the spike's fold choices |
-| R3 Order | Tracks are ordered top to bottom from each switch's hand. A loop's two tracks are stacked by which way the loop bends. Two track ends on the same spot in the export are one track. | — | T196 loop drawn as a loop |
+| R3 Order | Tracks are ordered top to bottom from each switch's hand. A loop's two tracks are stacked by which way the loop bends. Two track ends on the same spot in the plan are one track. | — | T196 loop drawn as a loop |
 | R4 Double crossover | Its two tracks sit on neighbouring rows. | — | Double crossover at 23 on adjacent rows |
 | R5 Main level | Every switch on the main route keeps its main-route leg level. Where the route uses the diverging leg, that leg is level and the straight leg slopes. **Loop exception:** where the main uses both legs (a loop's entry switch, such as T196, T300 and the upper peninsula loop at T239, T241, T253), the leg the main enters the loop by is level and the return is drawn as a fold; the check does not count the return leg. | `level_leg` on the 18 main/upper switches and on the lower level's main | Chosen leg equals each removed `level_leg` entry; the seven loop-return cases in A2's `baseline_faults.md` (PR #430) pass under the exception |
 | R6 Ladder | A ladder is a chain of two or more switches, each joined to the next by a short link (shorter than `ladder_link_max_cm`, default 40; at 60, T143 and T226 would count as ladder switches and lose the approved look), whose other legs start tracks off the main. The yard track leg of each ladder switch is level; the link slopes. The lead into the first switch runs straight into it: that switch's lead-side leg is level. | `level_leg` on 13, 15, 17, 19 | Chosen leg equals the removed entries; S-1 to S-4 drawn level and stepped |

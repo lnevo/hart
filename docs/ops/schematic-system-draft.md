@@ -16,16 +16,8 @@ Solved-sheet cache: solving the sheet takes 30 to 60 s, so publishing and the LE
 
 ## Plan inputs
 
-`jmri/layouts/hart/data/schematic/inputs/` holds the track taken from the owner's AnyRail plan 5.3c (since Phase 2, 2026-11-19; 5.3b before): `lower.json` and `main.json` (track graphs) and `parts.json` (390 track parts; any maker's). Track exports of the plan may be public; its custom objects and buildings, the `.any` file and its JMRI XML export may not, so those stay in `~/Documents/Layout/` and are never committed.
+`jmri/layouts/hart/data/schematic/inputs/` holds the track taken from the owner's AnyRail plan 5.6I (since 2026-12-28; 5.3c before): `lower.json` and `main.json` (track graphs) and `parts.json` (329 track parts; any maker's). The build reads the `.any` file itself, with no XML export. Track exports of the plan may be public; its custom objects and buildings and the `.any` file may not, so the file stays outside the repo and is never committed.
 
-Regenerate after a new AnyRail export, from the worktree root with the plugin submodule checked out (`P=external/model-railroad-skills/plugins/schematic-maps/bin/schematic`, `A` the plan's `.any` file, `X` its XML export, `I=jmri/layouts/hart/data/schematic/inputs`):
-
-    $P anyplan "$A" --parts $I/parts.json
-    $P plan "$X" $I/lower.json --section +Staging --parts $I/parts.json --z-range -100 -5
-    $P plan "$X" $I/main.json --section Staging --parts $I/parts.json --z-range -5 100
-    python3 -c 'import json,sys; ds={f: json.load(open(f)) for f in sys.argv[1:]}; [open(f,"w").write(json.dumps({k: v for k, v in d.items() if k != "notes"}, indent=1)) for f, d in ds.items()]' $I/lower.json $I/main.json
-    $P anyplan "$A" --cut -5 --stubs $I/lower.json $I/main.json
-
-The plugin drops the notes list it adds (what it joined and matched). The section filters leave out each helix run, which joins a lower level switch to a main-level one; the last command gives each graph its share of every run that climbs through -5 cm, as a track to an end marked `cut` (lengths from the `.any` file, each flex piece's share by its grade), so the helix count needs no `helix_length_in` (schematic-maps 0.1.45). A rerun refuses a graph that already has its stubs. The T labels are part numbers in `parts.json` order, so a new plan renumbers them: re-key the layer files by position (see [`archive/history/wiki/projects/anyrail-5-3c-handoff.md`](../../archive/history/wiki/projects/anyrail-5-3c-handoff.md)). The three-way's halves (51, 50) are the only junctions no part names.
+The commands that make these three files from the `.any` file, and the other steps for a new plan, are in [A new plan](../../wiki/pipelines/schematic-panels.md#a-new-plan). The height ranges there leave out each helix run, which joins a lower level switch to a main-level one. The `--cut` command gives each graph its share of every run that climbs through -5 cm, as a track to an end marked `cut` (lengths from the `.any` file, each flex piece's share by its grade), so the helix count needs no `helix_length_in` (schematic-maps 0.1.45). The T labels are part numbers in `parts.json` order, which a new plan renumbers, so switches are numbered by their position (`relabel` `places`). The three-way's second set of points is labelled with its part number and `b` (T285b).
 
 The lower level masts, `signals.json`'s `lower` section, come from the lower level rows of `masts.csv` in `jmri/layouts/hart/data/schematic/` (every level's masts, written by `build_masts.py`; the generated Layout Editor panel places its masts from the same file): `python3 jmri/build/schematic/build_signals.py` regenerates them, checking each run against the plan graph, and `--check` (in `factory/check.sh`) fails when they are stale.
