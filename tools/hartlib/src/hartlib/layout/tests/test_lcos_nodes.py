@@ -14,7 +14,7 @@ from railroad_facts_tmp import Tmp  # noqa: E402
 class LcosNodes(Tmp):
     def path(self, *extra: dict) -> Path:
         rows = [
-            dict(node_id="node:brick-staging-a", level=1, area="Brick", address=4, source="v86"),
+            dict(node_id="node:brick-lower-a", level=1, area="Brick", address=4, source="v86"),
             dict(node_id="node:north-main-a", level=2, area="North", address=10),
         ]
         return self.write_rows("lcos_nodes.csv", ("node_id", "level", "area", "address", "source"), rows + list(extra))
@@ -23,7 +23,7 @@ class LcosNodes(Tmp):
         self.assertEqual(
             ln.read_lcos_nodes(self.path()),
             [
-                ln.LcosNode(2, 1, "Brick", 4, "v86", "node:brick-staging-a"),
+                ln.LcosNode(2, 1, "Brick", 4, "v86", "node:brick-lower-a"),
                 ln.LcosNode(3, 2, "North", 10, "", "node:north-main-a"),
             ],
         )
@@ -52,8 +52,8 @@ class LcosNodes(Tmp):
             (dict(node_id="", level=3, area="South", address=11), r"line 4: no node_id|node_id '' is not"),
             (dict(node_id="node:South-upper-a", level=3, area="South", address=11), r"line 4: node_id 'node:South"),
             (
-                dict(node_id="node:south-lower-a", level=3, area="South", address=11),
-                r"line 4: node_id 'node:south-lower",
+                dict(node_id="node:south-staging-a", level=3, area="South", address=11),
+                r"line 4: node_id 'node:south-staging",
             ),
         )
         for row, pattern in cases:

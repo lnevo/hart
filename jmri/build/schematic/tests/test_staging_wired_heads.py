@@ -68,18 +68,18 @@ class WiredHeads(unittest.TestCase):
         )
 
     def test_a_moved_head_follows_wiring_csv(self):
-        p = wiring_file(self.HEAD + f'1,head,{SIX_LB},,,,,,node:peninsula-staging-a,1,OU2,"4,5,6",wired,\n')
+        p = wiring_file(self.HEAD + f'1,head,{SIX_LB},,,,,,node:peninsula-lower-a,1,OU2,"4,5,6",wired,\n')
         h = dabm.wired_heads(owned(), p)[SIX_LB]
         self.assertEqual((h["system_name"], h["comment"]), ("IH433", "Node: 4 Signal: 1 | OU: 2 Ports: 4,5,6"))
 
     def test_a_wired_heads_notes_are_the_owners_else_wiring_csvs_else_wired(self):
-        p = wiring_file(self.HEAD + f'1,head,{SIX_LB},,,,,,node:peninsula-staging-a,0,OU2,"1,2,3",wired,\n')
+        p = wiring_file(self.HEAD + f'1,head,{SIX_LB},,,,,,node:peninsula-lower-a,0,OU2,"1,2,3",wired,\n')
         self.assertEqual(
             dabm.wired_heads(owned(notes="one high head (owner)"), p)[SIX_LB]["notes"], "one high head (owner)"
         )
         self.assertEqual(dabm.wired_heads({}, p)[SIX_LB]["notes"], "wired")
         noted = wiring_file(
-            self.HEAD + f'1,head,{SIX_LB},,,,,,node:peninsula-staging-a,0,OU2,"1,2,3",wired,from wiring\n'
+            self.HEAD + f'1,head,{SIX_LB},,,,,,node:peninsula-lower-a,0,OU2,"1,2,3",wired,from wiring\n'
         )
         self.assertEqual(dabm.wired_heads({}, noted)[SIX_LB]["notes"], "from wiring")
 
@@ -96,7 +96,7 @@ class WiredHeads(unittest.TestCase):
             )
         with self.assertRaisesRegex(dabm.RuleError, "a head.s id is its mast.s id and its place"):  # the mast's id
             dabm.wired_heads(
-                {}, wiring_file(self.HEAD + '1,head,mast:5:B:west,,,,,,node:peninsula-staging-a,0,OU2,"1,2,3",wired,\n')
+                {}, wiring_file(self.HEAD + '1,head,mast:5:B:west,,,,,,node:peninsula-lower-a,0,OU2,"1,2,3",wired,\n')
             )
 
 
@@ -134,7 +134,7 @@ class Rebuild(unittest.TestCase):
     def wire(user, node, index, notes="wired (test)", ident=None):
         """A wiring.csv edit that wires head `user` (by its device ID, `ident` or the name store's) on node address
         `node` (written as its node_id) as LCOS Signal `index` (IH<node><32 + index>)."""
-        node = {13: "node:west-staging-b"}[node]
+        node = {13: "node:west-lower-b"}[node]
         ident = ident or head_id(user)
         return lambda text: text + f'1,head,{ident},,,,,,{node},{index},OU4,"6,7,8",wired,{notes}\n'
 
