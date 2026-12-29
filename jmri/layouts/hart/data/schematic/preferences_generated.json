@@ -1,7 +1,7 @@
 {
  "_sections": true,
- "_note": "Written by build_staging_sets.py (staging: detail_sheets, from sheets.csv). Not edited by hand; hartlib.layout.layer_files merges it under preferences.json (hand values win).",
- "staging": {
+ "_note": "Written by build_staging_sets.py (lower: detail_sheets, from sheets.csv). Not edited by hand; hartlib.layout.layer_files merges it under preferences.json (hand values win).",
+ "lower": {
   "detail_sheets": {
    "Brick and Plane": [
     "1",

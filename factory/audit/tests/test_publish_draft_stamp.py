@@ -41,7 +41,7 @@ class CommittedFingerprint(unittest.TestCase):
         (data / "masts.csv").write_text("a\n")
         (out / "schematic-system-draft.svg").write_text("<svg/>")
         (out / "stations/barn.svg").write_text("<svg>barn</svg>")
-        (tmp / "publish_draft.py").write_text('INPUTS = [("lower.json", "staging"), ("main.json", "main_upper")]\n')
+        (tmp / "publish_draft.py").write_text('INPUTS = [("lower.json", "lower"), ("main.json", "main_upper")]\n')
         self.data, self.out, self.script = data, out, tmp / "publish_draft.py"
         self.commit: list[str | None] = ["abc123"]
         self.drawn = 0
@@ -102,7 +102,7 @@ class CommittedFingerprint(unittest.TestCase):
             lambda: (self.data / "preferences.json").write_text('{"x": 1}\n'),
             lambda: (self.data / "signals.json").write_text('{"x": 1}\n'),
             lambda: (self.data / "hints.json").write_text("{}\n"),
-            lambda: (self.data / "staging.preferences.json").write_text("{}\n"),
+            lambda: (self.data / "lower.preferences.json").write_text("{}\n"),
             lambda: (self.data / "sheet.preferences.json").write_text("{}\n"),
             lambda: (self.out / "stations/barn.svg").write_text("<svg>barn</svg>\n"),
             lambda: (self.out / "stations/new.svg").write_text("<svg/>"),
@@ -116,7 +116,7 @@ class CommittedFingerprint(unittest.TestCase):
 
     def test_a_change_to_the_script_draws_again(self) -> None:
         self.publish()
-        self.script.write_text('INPUTS = [("main.json", "main_upper"), ("lower.json", "staging")]\n')
+        self.script.write_text('INPUTS = [("main.json", "main_upper"), ("lower.json", "lower")]\n')
         self.check()
         self.assertEqual(self.drawn, 1)
 
@@ -251,7 +251,7 @@ class StationJobs(unittest.TestCase):
     def test_each_level_alone_the_rest_together(self) -> None:
         sections = {
             "_sections": True,
-            "staging": {"detail_sheets": {"Barn": [1], "Princess": [2], "Staging level": [3]}},
+            "lower": {"detail_sheets": {"Barn": [1], "Princess": [2], "Staging level": [3]}},
             "main_upper": {"detail_sheets": {"Main level": [4], "Upper level": [5]}},
         }
         self.assertEqual(
@@ -259,7 +259,7 @@ class StationJobs(unittest.TestCase):
         )
 
     def test_no_named_sheets_is_one_run_of_all(self) -> None:
-        self.assertEqual(self.jobs({"_sections": True, "staging": {}}), [[]])
+        self.assertEqual(self.jobs({"_sections": True, "lower": {}}), [[]])
         with mock.patch.object(PD.layer_files, "merged", side_effect=ValueError("bad")):
             self.assertEqual(PD.station_jobs(), [[]])
 

@@ -46,5 +46,5 @@ def sheet(track="M0,0", box_w=330, rev=1, col_w=104):
 
 def page_prefs(data, section):
     """A preferences.json in `data` whose main_upper section (the page's) is `section`, as PD.page_prefs names it."""
-    (data / "preferences.json").write_text(json.dumps({"_sections": True, "staging": {"s": 1}, "main_upper": section}))
+    (data / "preferences.json").write_text(json.dumps({"_sections": True, "lower": {"s": 1}, "main_upper": section}))
     return PD.layer_files.Section("preferences", PD.INPUTS[-1][1], data)

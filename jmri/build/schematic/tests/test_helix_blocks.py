@@ -112,7 +112,7 @@ class HelixTracks(unittest.TestCase):
 
         path = copied()
         whole = json.loads(path.read_text(encoding="utf-8"))
-        edit = next(e for e in whole["staging"]["edits"] if e["op"] == "end")
+        edit = next(e for e in whole["lower"]["edits"] if e["op"] == "end")
         change(edit["ends"])
         path.write_text(json.dumps(whole, indent=1), encoding="utf-8")
         return path

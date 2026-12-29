@@ -37,7 +37,7 @@ PANEL_LAYERS = (
     _Layer("uss-poster.jpg", (0, 62, 1200, 712), 1.0, 1.0),
 )
 PANEL_CUTS = ((470, 330), (870, 730))  # (x at top, x at bottom) of each diagonal between the layers
-TRACK_PLAN_LEVELS = ("Staging", "Main level")  # the order of the plan figures on the page
+TRACK_PLAN_LEVELS = ("Lower level", "Main level")  # the order of the plan figures on the page
 
 
 # ---- Shared steps ------------------------------------------------------------------------------

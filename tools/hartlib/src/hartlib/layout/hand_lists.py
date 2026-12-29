@@ -3,7 +3,7 @@ HandListError naming the file and line (every read of layout data goes through h
 
     from hartlib.layout import hand_lists
     hand_lists.read_block_overrides(path)          # block_overrides.csv: the owner's hand facts about blocks
-    hand_lists.read_main_lines("staging")          # main_lines.csv: the main lines of a schematic sheet
+    hand_lists.read_main_lines("lower")            # main_lines.csv: the main lines of a schematic sheet
     hand_lists.read_mast_cells()                   # mast_cells.csv: the masts on the parked USS CTC board
     hand_lists.read_uss_cells(), read_uss_plants() # uss_board_cells.csv, uss_board_plants.csv: that board's grid
     hand_lists.read_retired_masts()                # retired_virtual_masts.csv: the virtual masts dropped from a level
@@ -318,7 +318,7 @@ def _track_problem(r: dict) -> str:
 MAIN_LINES_NAME = "main_lines.csv"
 MAIN_LINES = SCHEMATIC / MAIN_LINES_NAME
 MAIN_LINE_COLUMNS = ["sheet", "line", "from", "via", "to", "loop", "double", "count", "notes"]
-SHEETS = ("staging", "main_upper")
+SHEETS = ("lower", "main_upper")
 STOP_CELLS = ("from", "via", "to", "loop")
 TRACK_PREFIX = "Track "
 
@@ -412,7 +412,7 @@ def _check_main_line(r: dict[Any, Any], where: str, seen: set[tuple[str, str]]) 
         raise HandListError(f"{where}: from and to are both needed")
     if r["count"].strip() not in ("", "yes"):
         raise HandListError(f"{where}: count is yes or blank, not {r['count']!r}")
-    if r["sheet"] == "staging" and (r["loop"].strip() or r["double"].strip()):
+    if r["sheet"] == "lower" and (r["loop"].strip() or r["double"].strip()):
         raise HandListError(
             f"{where}: loop and double are only read on the main_upper sheet; a staging line names its junctions in via"
         )

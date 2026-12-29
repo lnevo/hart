@@ -214,7 +214,7 @@ def read_plan(plan: Path) -> dict[str, RoutePlan]:
     links, _free = reader.joins(parts)
     runs = reader.runs(parts, links)
     try:
-        overrides = railroad_facts.read_plan_overrides(railroad_facts.Sources.under().plan_overrides, "staging")
+        overrides = railroad_facts.read_plan_overrides(railroad_facts.Sources.under().plan_overrides, "lower")
     except railroad_facts.FactsError as exc:
         raise PlanRouteError(str(exc)) from exc
     labels = switch_labels(overrides.relabel)

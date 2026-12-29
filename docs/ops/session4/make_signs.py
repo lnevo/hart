@@ -24,7 +24,7 @@ OUT = Path(__file__).parent / "out"
 LETTER = (215.9, 279.4)
 TABLOID_L = (431.8, 279.4)
 FONT = "Helvetica, Arial, sans-serif"
-LEVEL_FILL = {"Staging": "#6b7280", "Main": "#1d4ed8", "Upper": "#b45309"}
+LEVEL_FILL = {"Lower": "#6b7280", "Main": "#1d4ed8", "Upper": "#b45309"}
 
 
 def t(x: float, y: float, s: str, size: float, fill: str = "#000", **style: Any) -> str:

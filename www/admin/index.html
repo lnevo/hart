@@ -120,7 +120,12 @@ header>div:last-child .cap{color:var(--rust)}
 .tray .rec p{margin-bottom:2px}.tray output:not(:empty){margin-top:6px}
 .tray textarea.note,.tray input#ticket-text{display:block;margin:.35em .35em .35em 0;max-width:100%;width:28em;font:inherit;border:1px solid var(--edge);background:var(--cell);color:inherit;padding:.25em .4em}.tray button:disabled{opacity:.6}
 .running .row{padding-block:.2em;white-space:nowrap}.running .row>.mark.late{color:var(--rust);font-weight:800}
-/* a gap and a rule set Up next apart from Sessions */
+/* Who is doing what: one block per session, wrapping on a phone */
+.running .who{padding:.3em 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.running h3.blk+.who{border-top:0}
+.running .who-top{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .5em}.running .who-name{font-weight:700}.running .who-state{margin-left:auto;font-weight:600;font-size:.9em}
+.running .who-line{display:block;font-size:.82rem}.running .who-last{display:block;font-size:.78rem;color:var(--mute)}.running .who .late{color:var(--rust);font-weight:800}
+.running details.more{border:0;margin:0;padding:0}.running details.more>summary{cursor:pointer;border:0;padding:0}.running details.more>:not(summary){text-align:left}
+/* a gap and a rule set Up next apart from the list above it */
 .running .rblk{margin-bottom:.4em}.running .rblk+.rblk{margin-top:.9em;padding-top:.5em;border-top:2px solid var(--line)}.running h3.blk{font:700 .72rem system-ui;letter-spacing:.06em;text-transform:uppercase;opacity:.7;margin:.3em 0 .1em}
 .running .row>.ttl{min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis}.running .row>.mark{flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:.9em}
 /* Up next's mark is read whole: when it and the title do not fit on one line, the mark wraps under the title */
@@ -1659,20 +1664,85 @@ function hartPaintLetters(got) {
   });
 }
 
-// Running today: two blocks of fixed row counts. Sessions: the readings in work.sessions; Up next: work.up_next, ordered by the build.
-const HART_SESSION_ROWS = 4, HART_NEXT_ROWS = 5, HART_WARN_PCT = 70;
+// Running today: two blocks of fixed row counts. Who is doing what: work.doing (factory/status/doing.py, the status
+// page's table); Up next: work.up_next, ordered by the build. A row or job past its count is folded under "+N more".
+const HART_WHO_ROWS = 6, HART_WHO_JOBS = 2, HART_NEXT_ROWS = 5, HART_WARN_PCT = 70;
 
-function hartShortModel(name) {
-  return typeof name === "string" ? name.replace(/^Claude\s+/i, "") : "";
+function hartClock(at, now) {
+  const t = typeof at === "string" ? Date.parse(at) : NaN;
+  return Number.isNaN(t) ? "" : hartEtaLabel(t, now);
 }
 
-function hartSessionRows(sessions, now) {
-  const rows = (Array.isArray(sessions) ? sessions : []).filter(s => s && typeof s === "object").map(s => {
-    const pct = Number.isInteger(s.context) ? s.context : null;
-    const age = pct == null ? null : hartAges(s.at, now);
-    return { name: String(s.name || "untitled"), model: hartShortModel(s.model), pct, age: age ? age.short : "", warn: pct != null && pct >= HART_WARN_PCT };
+function hartWhoJob(t, now) {
+  const prs = (Array.isArray(t.prs) ? t.prs : []).filter(Number.isInteger).map(n => "#" + n).join(" ");
+  const eta = hartClock(t.eta, now), blocked = hartText(t.blocked), stage = hartText(t.stage);
+  return {
+    text: [hartText(t.job), hartText(t.text) || "no title to show", prs].filter(Boolean).join(" · "),
+    marks: [eta ? "ETA " + eta : "no ETA", t.late === true ? "late" : "", blocked ? "blocked: " + blocked : "", stage].filter(Boolean).join(" · "),
+    late: t.late === true,
+  };
+}
+
+function hartWhoResult(r, now) {
+  if (!r || typeof r !== "object") return { text: "", url: "" };
+  const prs = (Array.isArray(r.prs) ? r.prs : []).filter(Number.isInteger).map(n => "#" + n).join(" ");
+  const text = [hartText(r.job), hartText(r.text), prs, hartClock(r.at, now), hartText(r.why)].filter(Boolean).join(" · ");
+  const url = hartText(r.url);
+  return { text, url: url.startsWith("https://github.com/") ? url : "" };
+}
+
+// null when work.json has no list at all, so the page can say so
+function hartWhoRows(doing, projects, now) {
+  if (!Array.isArray(doing)) return null;
+  const titles = new Map((Array.isArray(projects) ? projects : []).filter(p => p && typeof p === "object").map(p => [p.id, hartText(p.title)]));
+  return doing.filter(r => r && typeof r === "object").map(r => {
+    const state = hartText(r.state) || "not sure", since = hartClock(r.since, now);
+    const pct = Number.isInteger(r.context) ? r.context : null;
+    const age = pct == null ? null : hartAges(r.at, now);
+    return {
+      name: hartText(r.name) || "untitled",
+      state: state + (since ? " since " + since : ""),
+      late: state === "late",
+      why: hartText(r.why),
+      projects: (Array.isArray(r.projects) ? r.projects : []).map(id => titles.get(id) || hartText(id)).filter(Boolean).join(", "),
+      context: pct == null ? "" : "context " + pct + "%" + (age ? " · " + age.short : ""),
+      warn: pct != null && pct >= HART_WARN_PCT,
+      jobs: (Array.isArray(r.jobs) ? r.jobs : []).filter(t => t && typeof t === "object").map(t => hartWhoJob(t, now)),
+      result: hartWhoResult(r.result, now),
+    };
   });
-  return rows.sort((a, b) => (b.pct == null ? -1 : b.pct) - (a.pct == null ? -1 : a.pct) || a.name.localeCompare(b.name));
+}
+
+// "+N more" opens in place; a key in `open` was open before this repaint
+function hartMore(nodes, label, key, open) {
+  const box = hartEl("details", null, { class: "more", "data-key": key });
+  if (open.has(key)) box.open = true;
+  box.append(hartEl("summary", label), ...nodes);
+  return box;
+}
+
+function hartWhoRow(r, open) {
+  const box = hartEl("div", null, { class: "who" });
+  const top = hartEl("div", null, { class: "who-top" });
+  const name = hartEl("a", r.name, { class: "who-name", href: "/admin/super/#sessions" });
+  name.setAttribute("data-local-only", "");
+  top.append(name, hartEl("span", r.state, { class: r.late ? "who-state late" : "who-state" }));
+  box.append(top);
+  const line = (text, cls) => { if (text) box.append(hartEl("span", text, { class: cls })); };
+  line(r.why, "who-last");
+  const jobs = r.jobs.map(j => {
+    const node = hartEl("span", null, { class: "who-line" });
+    node.append(hartEl("span", j.text + " — "), hartEl("span", j.marks, { class: j.late ? "late" : "who-marks" }));
+    return node;
+  });
+  box.append(...jobs.slice(0, HART_WHO_JOBS));
+  if (jobs.length > HART_WHO_JOBS) box.append(hartMore(jobs.slice(HART_WHO_JOBS), "+" + (jobs.length - HART_WHO_JOBS) + " more jobs", "jobs:" + r.name, open));
+  if (r.result.text) {
+    const last = r.result.url ? hartEl("a", "Last: " + r.result.text, { class: "who-last", href: r.result.url }) : hartEl("span", "Last: " + r.result.text, { class: "who-last" });
+    box.append(last);
+  }
+  line([r.projects, r.context].filter(Boolean).join(" · "), r.warn ? "who-last late" : "who-last");
+  return box;
 }
 
 function hartLine(parts, href, late) {
@@ -1701,24 +1771,26 @@ function hartUpNextRows(list, now, projects) {
 
 function hartPaintRunning(work, now) {
   const rows = document.getElementById("running-rows");
-  const sess = hartSessionRows(work.sessions, now);
+  const open = new Set(Array.from(rows.querySelectorAll ? rows.querySelectorAll("details[open]") : [], d => d.getAttribute("data-key")));
+  const who = hartWhoRows(work.doing, work.projects, now);
   const next = hartUpNextRows(work.up_next, now, work.projects);
   const head = text => hartEl("h3", text, { class: "blk" });
   const more = (n, href) => (n > 0 ? [hartEl("a", "+" + n + " more", { class: "more", href })] : []);
-  const sBox = hartEl("div", null, { class: "rblk" });
-  sBox.append(head("Sessions"));
-  if (!sess.length) sBox.append(hartEl("p", "no sessions", { class: "sub" }));
-  sess.slice(0, HART_SESSION_ROWS).forEach(r => {
-    const mark = r.pct == null ? "no reading" : r.pct + "% · " + r.age;
-    sBox.append(hartLine([r.name + (r.model ? " · " + r.model : ""), mark], "/admin/super/#sessions", r.warn));
-  });
-  sBox.append(...more(sess.length - HART_SESSION_ROWS, "/admin/super/#sessions"));
+  const wBox = hartEl("div", null, { class: "rblk" });
+  wBox.append(head("Who is doing what"));
+  if (!who) wBox.append(hartEl("p", "work.json has no list of who is doing what", { class: "sub" }));
+  else if (!who.length) wBox.append(hartEl("p", "nobody is listed", { class: "sub" }));
+  else {
+    const nodes = who.map(r => hartWhoRow(r, open));
+    wBox.append(...nodes.slice(0, HART_WHO_ROWS));
+    if (nodes.length > HART_WHO_ROWS) wBox.append(hartMore(nodes.slice(HART_WHO_ROWS), "+" + (nodes.length - HART_WHO_ROWS) + " more", "who", open));
+  }
   const nBox = hartEl("div", null, { class: "rblk" });
   nBox.append(head("Up next"));
   if (!next.length) nBox.append(hartEl("p", "nothing queued", { class: "sub" }));
   next.slice(0, HART_NEXT_ROWS).forEach(r => nBox.append(hartLine([r.title, r.mark], r.href, r.late)));
   nBox.append(...more(next.length - HART_NEXT_ROWS, "/admin/super/#upnext"));
-  rows.replaceChildren(sBox, nBox);
+  rows.replaceChildren(wBox, nBox);
 }
 
 function hartPaintWork(got, now) {

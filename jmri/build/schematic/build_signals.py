@@ -57,7 +57,7 @@ if TYPE_CHECKING:
     from mast_plan import VirtualMast
     from mast_rule import HomeMast
 
-LEVELS = [("lower.json", "staging"), ("main.json", "main_upper")]  # plan graph in inputs/, section of signals.json
+LEVELS = [("lower.json", "lower"), ("main.json", "main_upper")]  # plan graph in inputs/, section of signals.json
 SCHEMA = "schematic.signals/1"
 BLOCK_LENGTHS = block_lengths.PLAN
 TOLERANCE_CM = 0.2  # the reader rounds each length to 0.1 cm

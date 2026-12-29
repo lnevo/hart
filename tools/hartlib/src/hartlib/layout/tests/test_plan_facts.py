@@ -51,7 +51,7 @@ class HelixTracks(unittest.TestCase):
             with self.subTest(message=message):
                 with self.assertRaises(FactsError) as ctx:
                     plan_facts._helix_feet(staging, PATH)
-                self.assertIn("plan_overrides.json[staging]: ", str(ctx.exception))
+                self.assertIn("plan_overrides.json[lower]:", str(ctx.exception))
                 self.assertIn(message, str(ctx.exception))
 
     def test_the_main_upper_helix_map(self) -> None:

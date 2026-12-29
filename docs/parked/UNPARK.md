@@ -154,7 +154,7 @@ and 131B; `helix_stops`, removed the same day). To bring stations back, the owne
 
 Put back with it: `audit_panel_contracts.py` `EXPECTED_GRAPH`, the counts in `panelpro_smoke_test.py`, the two
 checks taken out of `factory/check.sh` (`reconcile_dispatcher_stations.py --check --no-sync` and
-`parked/polish_hart_layout_editor.py --check`), the South Yard `lamp_columns` in `preferences.json[staging]`
+`parked/polish_hart_layout_editor.py --check`), the South Yard `lamp_columns` in `preferences.json[lower]`
 `le_labels`, and the station clusters as plugin `extras`.
 
 ### USS CTC machine
@@ -201,8 +201,8 @@ second computer, which runs the longer checks). Normal runs print none of these 
 | 16 | `jmri/layouts/hart/parked/dispatcher/traininfo/` (374 files) | name the 3bd3ac64 transits and the masts of that day | Dispatcher | regenerate after Stage 1 on the rule-built masts |
 | 17 | `jmri/layouts/hart/parked/staging_panel_lamps.json` | one block is gone from the device master: `Track K-1 West` (a throat block, dropped 2026-11-20) | lamps, Dispatcher | restore the throat or move the lamp to Track K-1 |
 | 18 | `jmri/layouts/hart/data/schematic/retired_virtual_masts.csv` | the 19 hidden masts dropped 2026-11-20, with their system names; 12 are the Dispatcher's (yard-end and rear masts, marked "restore on unpark"), the other 7 went for reasons of their own (helix ends, anchor and stub-leaving masts) | Dispatcher | restore the 12 by a rule in `build_masts.py`, reusing their system names |
-| 19 | `jmri/layouts/hart/data/schematic/preferences.json` `staging.le_labels` `extra_steps`, `extra_follow` | the two label rules kept only for the parked station clusters (EH-1 to EH-3 step alike, W-2 follows W-1); `test_build_layout_le.py:961`, `test_le_cutover.py:493` hold them | lamps, Dispatcher | used again when the clusters return as plugin `extras` |
-| 20 | `preferences.json` `staging.le_labels` `lamp_columns` (removed); `test_le_cutover.py` lamp-offset check (retired) | the South Yard lamp column is gone | lamps | give `lamp_columns` back and the lamp-offset check with it |
+| 19 | `jmri/layouts/hart/data/schematic/preferences.json` `lower.le_labels` `extra_steps`, `extra_follow` | the two label rules kept only for the parked station clusters (EH-1 to EH-3 step alike, W-2 follows W-1); `test_build_layout_le.py:961`, `test_le_cutover.py:493` hold them | lamps, Dispatcher | used again when the clusters return as plugin `extras` |
+| 20 | `preferences.json` `lower.le_labels` `lamp_columns` (removed); `test_le_cutover.py` lamp-offset check (retired) | the South Yard lamp column is gone | lamps | give `lamp_columns` back and the lamp-offset check with it |
 | 21 | the station clusters as plugin `extras` (the retired `le_overlay.station_extras`) | without them 14 block contents icons sit elsewhere than they did with the clusters (OS Switch 7, OS Switch 9, Barn, EH-2, EH-3, East Lead, East Lead East, K-1, K-2, McKees Rocks, McKeesport, Scale, W-1, W-2) | lamps, Dispatcher | give the clusters to the plugin again |
 | 22 | `jmri/layouts/hart/scripts/render_le_layout.py:248`, `:344`, `:446` | finds MoveTo sensors and OS blocks by name prefix; kept on purpose (source-data hand-off row 8): it draws any panel file, including old and trial panels whose blocks the device master lacks | Dispatcher | keep the prefix test, or pass roles in when it draws only current panels |
 | 23 | `jmri/layouts/hart/scripts/check_bean_comments.py` | check-only since R9c; still a "repair" step in `run_panelpro_stage1.sh:83`, where it no longer restores comments | Dispatcher | drop the step (section 2) |

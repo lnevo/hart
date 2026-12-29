@@ -330,12 +330,12 @@ class BandLevels(unittest.TestCase):
         plan_levels()  # the committed folder, cached
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "plan_overrides.json").write_text(
-                json.dumps({"_sections": True, "staging": {"level_title": "Attic level", "level": 1}}), encoding="utf-8"
+                json.dumps({"_sections": True, "lower": {"level_title": "Attic level", "level": 1}}), encoding="utf-8"
             )
             with mock.patch.object(le_common.pd, "DATA", Path(tmp)):
                 self.assertEqual(plan_levels(), {"Attic level": 1})
                 (Path(tmp) / "plan_overrides.json").write_text(
-                    json.dumps({"_sections": True, "staging": {"level_title": "Cellar level", "level": 1}}),
+                    json.dumps({"_sections": True, "lower": {"level_title": "Cellar level", "level": 1}}),
                     encoding="utf-8",
                 )
                 self.assertEqual(plan_levels(), {"Cellar level": 1})  # a changed file is read again

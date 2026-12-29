@@ -48,7 +48,7 @@ MAIN = {"1A-23A", "1C-5A", "23B-35B", "33A-35A", "35A-39A", "35B-37A", "5B-7A", 
 
 
 def staging_view(data: Path = T.SCHEMATIC) -> dict:
-    return L.merged(data)["staging"]
+    return L.merged(data)["lower"]
 
 
 class Repo(unittest.TestCase):
@@ -60,7 +60,7 @@ class Repo(unittest.TestCase):
 
     def test_the_name_edit_names_each_owner_run_and_flags_the_main_lines(self) -> None:
         sec = staging_view()
-        runs = T.plan_runs("staging", sec)
+        runs = T.plan_runs("lower", sec)
         at = {(lo[0], lo[1], hi[0]): run for run, hits in runs.items() for lo, hi in hits}
         tracks = next(e for e in sec["edits"] if e["op"] == "name")["tracks"]
         got = {at[(a, leg, b)]: (name, "main" in rest) for a, b, name, leg, *rest in tracks}
@@ -115,9 +115,9 @@ class Copy(unittest.TestCase):
 
     def test_a_name_left_in_plan_overrides_stops(self) -> None:
         whole = L.read_file("plan_overrides", self.data)
-        whole["staging"]["edits"].append({"op": "name", "tracks": [["17", "29", "S-1"]]})
+        whole["lower"]["edits"].append({"op": "name", "tracks": [["17", "29", "S-1"]]})
         L.path("plan_overrides", self.data).write_text(L.dumps(whole), encoding="utf-8")
-        with self.assertRaisesRegex(L.LayerFileError, r"plan_overrides.json\[staging\]: a `name` edit"):
+        with self.assertRaisesRegex(L.LayerFileError, r"plan_overrides.json\[lower\]: a `name` edit"):
             L.merged(self.data)
 
     def test_an_id_no_plan_track_has_stops(self) -> None:
@@ -131,22 +131,22 @@ class Copy(unittest.TestCase):
             L.merged(self.data)
 
     def test_old_index_flags_ask_for_build_main_route(self) -> None:
-        L.write_generated({"staging": {L.NAME_MAIN: [0, 1]}}, self.data)
+        L.write_generated({"lower": {L.NAME_MAIN: [0, 1]}}, self.data)
         with self.assertRaisesRegex(L.LayerFileError, "run python3 jmri/build/schematic/build_main_route.py"):
             L.merged(self.data)
 
     def test_build_main_route_reads_the_plan_without_its_own_flags(self) -> None:
         """A stale name_main (a run the plan no longer has) stops every reader but the script that rewrites it."""
-        L.write_generated({"staging": {L.NAME_MAIN: ["17C-31C"]}}, self.data)
+        L.write_generated({"lower": {L.NAME_MAIN: ["17C-31C"]}}, self.data)
         with self.assertRaisesRegex(L.LayerFileError, "run 17C-31C"):
             L.merged(self.data)
-        self.assertTrue(any(e["op"] == "name" for e in L.merged(self.data, main=False)["staging"]["edits"]))
+        self.assertTrue(any(e["op"] == "name" for e in L.merged(self.data, main=False)["lower"]["edits"]))
 
     def test_a_helix_rename_is_one_field_row(self) -> None:
         self.edit_field(lambda rows: self.by_name(rows, "Track Helix Outer").update(user_name="Track Helix Big"))
         whole = L.merged(self.data)
         self.assertEqual(whole["main_upper"]["helix"]["101"], "Helix Big")
-        ends = next(e for e in whole["staging"]["edits"] if e["op"] == "end")["ends"]
+        ends = next(e for e in whole["lower"]["edits"] if e["op"] == "end")["ends"]
         self.assertIn("Helix Big", [e[2] for e in ends])
 
     def test_with_no_generated_file_the_plugin_still_gets_the_names(self) -> None:
@@ -156,7 +156,7 @@ class Copy(unittest.TestCase):
             folder = L.view(self.data)
             self.assertNotEqual(folder, self.data.resolve())
             got = L.parse((folder / "plan_overrides.json").read_text(encoding="utf-8"), "plan_overrides", "view")
-        self.assertEqual(got["staging"]["left_end"], "EH-2")
+        self.assertEqual(got["lower"]["left_end"], "EH-2")
 
     def test_a_rename_reaches_the_preferences_with_no_edit_there(self) -> None:
         """preferences.json names tracks by block ID (step 5b): renaming Track S-1 and Track W-1 in the field file
@@ -164,23 +164,23 @@ class Copy(unittest.TestCase):
         hand = L.path("preferences", self.data).read_bytes()
         self.edit_field(lambda rows: self.by_name(rows, "Track S-1").update(user_name="Track South 1"))
         self.edit_field(lambda rows: self.by_name(rows, "Track W-1").update(user_name="Track Brick 1"))
-        got = L.merged(self.data, "preferences")["staging"]
+        got = L.merged(self.data, "preferences")["lower"]
         self.assertEqual(got["le_labels"]["name_columns"], [["S-R", "South 1", "S-2", "S-3", "S-4"]])
         self.assertEqual(got["le_labels"]["extra_follow"], [["Track Brick 1", "Track W-2"]])
         self.assertEqual(L.path("preferences", self.data).read_bytes(), hand)
 
     def test_a_name_put_back_in_preferences_stops(self) -> None:
         whole = L.read_file("preferences", self.data)
-        whole["staging"]["turnbacks"] = ["Brick-Plane"]
+        whole["lower"]["turnbacks"] = ["Brick-Plane"]
         whole["main_upper"]["le_band_labels"]["Main"]["numbers_below"] = ["Track 101-103"]
         L.path("preferences", self.data).write_text(L.dumps(whole), encoding="utf-8")
         with self.assertRaisesRegex(
             L.LayerFileError,
-            r"preferences.json\[staging\]: turnbacks\[0\] is 'Brick-Plane', "
+            r"preferences.json\[lower\]: turnbacks\[0\] is 'Brick-Plane', "
             r"not a block ID",
         ):
             L.merged(self.data, "preferences")
-        whole["staging"]["turnbacks"] = ["block:1A-23A#1+1A-23A#2"]
+        whole["lower"]["turnbacks"] = ["block:1A-23A#1+1A-23A#2"]
         L.path("preferences", self.data).write_text(L.dumps(whole), encoding="utf-8")
         with self.assertRaisesRegex(
             L.LayerFileError,
@@ -235,7 +235,7 @@ class PrefSection(unittest.TestCase):
                 "Main": {"hidden_names": ["block:5C-7B"], "numbers_below": ["101"], "names_first": ["block:9B-end"]}
             },
         }
-        got = T.pref_section("staging", sec, self.NAMES)
+        got = T.pref_section("lower", sec, self.NAMES)
         self.assertEqual(got["min_cells"], [["5", "7", 5, "Scale"], ["7", "13", 4], ["9", "bumper", 5, {"leg": "C"}]])
         self.assertEqual(got["desk_min_cells"], [["5", "7", 6, "Scale"]])
         self.assertEqual(got["turnbacks"], ["Scale"])
@@ -489,14 +489,14 @@ class Inputs(unittest.TestCase):
             with self.assertRaisesRegex(T.TrackNameError, "the owner's rows .*devices_field.csv is missing"):
                 T.owner_names(data)
             with self.assertRaisesRegex(T.TrackNameError, "the plan graph .*lower.json is missing"):
-                T.plan_runs("staging", {}, data)
+                T.plan_runs("lower", {}, data)
             self.assertEqual(T.repo_inputs(data), data)
             self.assertEqual(T.owner_names(data), T.owner_names())
-            self.assertEqual(T.plan_runs("staging", {}, data), T.plan_runs("staging", {}))
+            self.assertEqual(T.plan_runs("lower", {}, data), T.plan_runs("lower", {}))
 
     def test_a_section_that_draws_no_level_and_names_nothing_needs_no_store(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertEqual(T.plugin_section("staging", {"a": 1}, data=Path(tmp)), {"a": 1})
+            self.assertEqual(T.plugin_section("lower", {"a": 1}, data=Path(tmp)), {"a": 1})
 
 
 class HandProblems(unittest.TestCase):
@@ -518,14 +518,14 @@ class PlanSwitches(unittest.TestCase):
     """plan_switches: the switches of a plan graph by number, labelled by the relabel edit (naming-layers step 7)."""
 
     def test_the_staging_plan_has_its_twenty_switches(self) -> None:
-        got = T.plan_switches("staging", L.read("plan_overrides", "staging", T.SCHEMATIC))
+        got = T.plan_switches("lower", L.read("plan_overrides", "lower", T.SCHEMATIC))
         self.assertEqual(list(got), [str(n) for n in range(1, 40, 2)])
         self.assertEqual((got["7"], got["35"], got["1"]), (["7", "7"], ["35", "35"], ["1"]))  # a crossover's halves
 
     def test_a_switch_the_relabel_edit_leaves_unnumbered_stops(self) -> None:
         section = {"edits": []}  # no relabel edit: the plan's own labels (T33) are no numbers
         with self.assertRaisesRegex(T.TrackNameError, r"has label 'T\d+', no switch number"):
-            T.plan_switches("staging", section)
+            T.plan_switches("lower", section)
 
 
 if __name__ == "__main__":

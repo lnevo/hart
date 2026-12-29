@@ -20,7 +20,7 @@ from plan_bands import Band, Bands
 from plan_tracks import Leg
 from strand_records import Beyond, Joined, Ref, StagingMapError
 
-SHEET = "staging"  # staging's section of the layer files (plan_overrides.json, signals.json)
+SHEET = "lower"  # staging's section of the layer files (plan_overrides.json, signals.json)
 TRACK_RE = re.compile(r"Track (\S+?(?: #\d+)?)(?: (\d+)/(\d+))?")  # a track by its piece (piece_refs), k-th of n blocks
 
 

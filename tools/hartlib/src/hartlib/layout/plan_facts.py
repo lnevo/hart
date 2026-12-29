@@ -32,7 +32,7 @@ def _helix_sections(path: Path) -> tuple[Mapping[str, Any], Mapping[str, Any], M
     folder = path.parent
     try:
         whole = layer_files.merged(folder)  # the names of the staging helix ends are the name store's
-        staging = layer_files.section_of(whole, "staging", path.name)
+        staging = layer_files.section_of(whole, "lower", path.name)
         upper = layer_files.section_of(whole, "main_upper", path.name)
         # track_labels keyed by block ID in the hand file, named by the name store as the merged view names them;
         # only that key, so the helix tracks' owner names are all that is read (no generated name is needed)
@@ -58,11 +58,11 @@ def _helix_feet(staging: Mapping[str, Any], path: Path) -> dict[str, str]:
             if not (isinstance(end, list) and len(end) > 3 and end[3] == "helix"):
                 continue  # not a helix end: the plugin checks the other kinds
             if len(end) != 5:
-                raise FactsError(f"{path.name}[staging]: helix end edit {end!r} is not [switch, leg, name, helix, to]")
+                raise FactsError(f"{path.name}[lower]: helix end edit {end!r} is not [switch, leg, name, helix, to]")
             ref, _leg, name, _sub, _to = end
             if not name or name in feet:
                 raise FactsError(
-                    f"{path.name}[staging]: helix end at Switch {ref} is named {name!r}: give each "
+                    f"{path.name}[lower]: helix end at Switch {ref} is named {name!r}: give each "
                     "helix track one name, once"
                 )
             feet[name] = str(ref)

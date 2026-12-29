@@ -19,7 +19,7 @@ import hartlib.root  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 BRIEFING = ROOT / "www/data/briefing.json"
 CREW = ROOT / "ops/hart-ops/data/crew.json"
-LEVEL_NAMES = {"1": "Staging", "2": "Main", "3": "Upper"}
+LEVEL_NAMES = {"1": "Lower", "2": "Main", "3": "Upper"}
 # The primer calls the yardmaster and dispatcher jobs by title; crew.json codes them by sheet.
 ALIAS = {"Yardmaster": "YM-01", "Dispatcher": "DS-01"}
 
