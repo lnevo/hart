@@ -163,6 +163,30 @@ outputs = [
   "jmri/layouts/hart/data/schematic/masts.csv",
 ]
 
+# The permanent number of every switch, mast and block, carried from the last plan (build_permanent_numbers.py, ADR-033).
+# It reads the private plan file, and leaves the numbers as they are where there is none.
+[[step]]
+name = "permanent-numbers"
+mode = "step"
+cmd = ["python3", "jmri/build/schematic/build_permanent_numbers.py"]
+check_args = ["--check"]
+inputs = [
+  "jmri/layouts/hart/data/schematic/plan.json",
+  "jmri/layouts/hart/data/schematic/plan_overrides.json",
+  "jmri/layouts/hart/data/schematic/lcos_nodes.csv",
+  "jmri/layouts/hart/data/wiring.csv",
+  "jmri/layouts/hart/data/devices_field.csv",
+  { path = "jmri/layouts/hart/data/devices_generated.csv", written_later = ["panel-items"] },
+]
+outputs = [
+  "jmri/layouts/hart/data/schematic/permanent_numbers.csv",
+  "jmri/layouts/hart/data/schematic/switch_pieces.csv",
+]
+updates = [
+  "jmri/layouts/hart/data/schematic/permanent_numbers.csv",
+  "jmri/layouts/hart/data/schematic/switch_pieces.csv",
+]
+
 # The status beans' rows of the device master (panel_items.py, written_by panel_items.json), from panel_lamps.csv and
 # panel_items.json; like device-map it writes the device master, so it runs before tables, which reads its rows.
 [[step]]

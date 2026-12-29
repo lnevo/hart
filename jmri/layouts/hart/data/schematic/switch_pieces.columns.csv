@@ -1,0 +1,17 @@
+column,description,type,required,key,refs,values
+number,"The switch's permanent number. One row per set of points in the plan of plan.json.",str,yes,yes,jmri/layouts/hart/data/schematic/permanent_numbers.csv:number,
+guid,"The GUID AnyRail keeps on the track piece. The two halves of a three-way share one.",str,,,,
+element,"AnyRail's own number of the piece (the 30400 of TOL30400 in its JMRI export), with a b after it for the second half of a three-way.",str,yes,,,
+kind,The kind of piece.,enum,yes,,,turnout;threeway;double_crossover
+hand,"The diverging side seen from the points, as the plan draws it.",enum,yes,,,L;R
+x,"The place in the plan in cm from the left, midway between the points and the straight end.",float,yes,,,
+y,"The place in the plan in cm from the top.",float,yes,,,
+z,"The height in cm.",float,yes,,,
+a_to,"What the track from leg A (the points) reaches: a switch's permanent number and leg (N0005.A), or end for a track end.",str,yes,,,
+a_cm,"How far it is, in cm of track.",float,yes,,,
+b_to,"The same for leg B, the straight one.",str,yes,,,
+b_cm,"How far it is, in cm of track.",float,yes,,,
+c_to,"The same for leg C, the diverging one.",str,yes,,,
+c_cm,"How far it is, in cm of track.",float,yes,,,
+d_to,"The same for leg D, which only a double crossover has.",str,,,,
+d_cm,"How far it is, in cm of track.",float,,,,

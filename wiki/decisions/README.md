@@ -34,7 +34,7 @@
 | [030](ADR-030-level-is-a-column.md) | The level is a column: one file per fact for every level | Accepted |
 | [031](../../archive/history/wiki/decisions/ADR-031-signal-rule.md) | Signals by rule, with prototype mileposts and line codes | Superseded by ADR-024 (2026-11-23) |
 | [032](ADR-032-pi-os-trixie-64-bit.md) | The layout Pi runs 64-bit trixie, built from the repo | Accepted |
-| [033](ADR-033-generated-then-owner.md) | Generated values, then the owner's, then frozen wiring | Accepted |
+| [033](ADR-033-generated-then-owner.md) | Generated values, then the owner's, then frozen wiring | Accepted, amended 2026-12-29 (permanent numbers) |
 | [034](ADR-034-jmri-mqtt-race-overlay.md) | JMRI's MQTT race fix as an overlay until JMRI ships it | Accepted, amended 2026-12-10 |
 | [035](ADR-035-backups.md) | What is backed up, where and how often | Accepted |
 | [036](ADR-036-generated-views-not-committed.md) | Generated views are built where they are used, not committed | Accepted |

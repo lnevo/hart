@@ -115,7 +115,7 @@ class Manifest(unittest.TestCase):
     def test_the_repo_manifest_loads_against_git_and_alone(self):
         full = M.load_panels()
         self.assertEqual(full, M.panel_steps())
-        self.assertEqual(len(full), 16)
+        self.assertEqual(len(full), 17)
         self.assertEqual(full[0].name, "hands")
         self.assertEqual(full[-1].name, "approved-live")
 
