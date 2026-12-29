@@ -30,7 +30,7 @@ ROOT = root.REPO_ROOT
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
     root.use("tools/hosts/tests")
     from pi_drop import LOGGER, applied, jython_rows
-    from small_tree import NOOP_PY
+    from small_tree import NOOP_PY, copy_env
     from stage_harness import FAKE_BROKER, git, read_stamp, stage_env, tree
     from win_jython import windows_jython
 
@@ -303,20 +303,28 @@ class StageOnly(unittest.TestCase):
         self.assertIn("cats/deploy_stamp.txt", differ)
 
 
+CLONE_NOOPS = (  # why: StageOnly stages this checkout with the real ones; no case reads the clone's
+    "jmri/layouts/hart/scripts/audit_panel_contracts.py",
+    "jmri/layouts/hart/scripts/disable_digicon_sml_in_tables.py",
+    "jmri/layouts/hart/scripts/speedmatch/dashboard/publish_live.py",
+    "jmri/build/schematic/check_approved.py",
+    "tools/hosts/live_paths.py",
+    "tools/mqtt-mimic/build_mimic_web.py",
+)
+
+
 def private_clone(tmp: Path) -> tuple[Path, dict[str, str]]:
     """A clone of HEAD at `tmp`/repo, only the folders a stage reads, with this checkout's own tools/hosts and roster master copied in (uncommitted
-    edits to the deploy scripts are what runs), and stage_env for it. The panel audit and the approval check pass here
-    (StageOnly runs them). A test that writes into the tree it stages from uses one, never the live checkout."""
+    edits to the deploy scripts are what runs), and stage_env for it. The checks and page builds of CLONE_NOOPS do nothing here. A test that writes into the tree it stages from uses one, never the live checkout."""
     repo = tmp / "repo"
     git("clone", "-q", "--shared", "--sparse", str(ROOT), str(repo))
     git("sparse-checkout", "set", "cats", "jmri", "tools", repo=repo)
     skip = shutil.ignore_patterns("__pycache__")
     shutil.copytree(ROOT / "tools/hosts", repo / "tools/hosts", ignore=skip, dirs_exist_ok=True)
-    for name in ("load_env.sh", "defaults.env", "repo_python.sh"):
-        shutil.copy2(ROOT / "tools/env" / name, repo / "tools/env" / name)
+    copy_env(repo)
     # the DecoderPro roster master the stage packs (stage.sh), as this checkout has it
     shutil.copytree(ROOT / "jmri/layouts/hart/roster", repo / "jmri/layouts/hart/roster", dirs_exist_ok=True)
-    for rel in ("jmri/layouts/hart/scripts/audit_panel_contracts.py", "jmri/build/schematic/check_approved.py"):
+    for rel in CLONE_NOOPS:
         (repo / rel).write_text(NOOP_PY, encoding="utf-8")
     env = stage_env(tmp)
     env["SCHEMATIC_PLUGIN"] = str(ROOT / "external/model-railroad-skills/plugins/schematic-maps")

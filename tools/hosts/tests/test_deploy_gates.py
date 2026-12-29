@@ -52,6 +52,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import small_tree
 from deploy_gates_harness import (
     ROOT,
     WIN,
@@ -530,7 +531,7 @@ class ReusableOpsPullWorktree(unittest.TestCase):
                 "-c",
                 'source "$1"; reusable_ops_pull_worktree "$2" "$3"',
                 "x",
-                str(ROOT / "tools/hosts/deploy/common.sh"),
+                str(small_tree.get() / "tools/hosts/deploy/common.sh"),
                 str(self.repo),
                 str(self.dir),
             ],

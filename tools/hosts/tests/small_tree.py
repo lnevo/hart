@@ -79,6 +79,19 @@ REAL_HOLDS_PY = (
     f"import runpy\nrunpy.run_path({str(REPO / 'tools/hosts/deploy/deploy_lock.py')!r}, run_name='__main__')\n"
 )
 
+# why: load_env.sh starts 18 subshells to pick nine settings, and each deploy step sources it; the same picks, in one shell
+PICK_AT = "_hart_export HART_MQTT_BROKER MQTT_HOST HART_MQTT_HOST\n"
+PICK = r"""_hart_export() {
+  local name="$1" n v="" d
+  for n in "$@"; do eval "v=\"\${v:-\${_hart_env_${n}:-}}\""; done
+  for n in "$@"; do eval "v=\"\${v:-\${${n}:-}}\""; done
+  eval "d=\"\${_hart_def_${name}:-}\""
+  [[ -n "$v" ]] || v="$d"
+  [[ -z "$d" || "$v" != "$d" ]] || HART_DEFAULTED="$HART_DEFAULTED $name"
+  export "$name=$v"
+}
+"""
+
 _TREES: dict[bool, Path] = {}
 
 
@@ -110,6 +123,17 @@ def write(tree: Path, rel: str, text: str, mode: int | None = None) -> None:
         path.chmod(mode)
 
 
+def copy_env(tree: Path) -> None:
+    """tools/env of a test's own tree: this checkout's files, load_env.sh with PICK (test_load_env.py tests the real one)."""
+    (tree / "tools/env").mkdir(parents=True, exist_ok=True)
+    for name in ("load_env.sh", "defaults.env", "repo_python.sh"):
+        shutil.copy2(REPO / "tools/env" / name, tree / "tools/env" / name)
+    text = (REPO / "tools/env/load_env.sh").read_text(encoding="utf-8")
+    if text.count(PICK_AT) != 1:
+        raise RuntimeError("tools/env/load_env.sh changed: update PICK_AT and PICK in small_tree.py")
+    (tree / "tools/env/load_env.sh").write_text(text.replace(PICK_AT, PICK + PICK_AT), encoding="utf-8")
+
+
 def build(tree: Path, holds: bool = False) -> Path:
     tree.mkdir(parents=True)
     shutil.copytree(
@@ -117,9 +141,7 @@ def build(tree: Path, holds: bool = False) -> Path:
         tree / "tools/hosts",
         ignore=shutil.ignore_patterns("tests", "__pycache__", "web", "sandbox", "remote"),
     )
-    (tree / "tools/env").mkdir(parents=True)
-    for name in ("load_env.sh", "defaults.env", "repo_python.sh"):
-        shutil.copy2(REPO / "tools/env" / name, tree / "tools/env" / name)
+    copy_env(tree)
     # why: the deploy's phase rows (tools/hosts/deploy/timing.sh) are written by this file's step_timing
     write(tree, "factory/pipeline/step_timings.sh", (REPO / "factory/pipeline/step_timings.sh").read_text("utf-8"))
     for rel in PLACEHOLDER_PY:

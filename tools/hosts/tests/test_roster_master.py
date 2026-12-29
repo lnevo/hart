@@ -28,6 +28,7 @@ from hartlib import root  # noqa: E402
 
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
     root.use("tools/hosts/tests", "factory/audit/tests")
+    import small_tree
     from deploy_gates_harness import GateHarness
     from deploy_harness import shared_run
     from repo_template import git, shared
@@ -37,7 +38,6 @@ ROOT = root.REPO_ROOT
 SHA = ROOT / "tools/hosts/pi/roster_sha.sh"
 INSTALL = ROOT / "tools/hosts/pi/install_roster.sh"
 CHECK = ROOT / "tools/hosts/pi/unpulled_changes.sh"
-SYNC = ROOT / "tools/hosts/sync_hart_package.sh"
 MASTER = ROOT / "jmri/layouts/hart/roster"
 
 INDEX = """<?xml version="1.0" encoding="UTF-8"?>
@@ -254,13 +254,14 @@ class DeployStopsOnAnUnpulledRoster(Temp):
             encoding="utf-8",
         )
         # the Pi as the last deploy left it: the repo's roster and its stamp
-        shutil.copytree(MASTER, self.uf, dirs_exist_ok=True)
+        self.tree = small_tree.get()
+        shutil.copytree(self.tree / "jmri/layouts/hart/roster", self.uf, dirs_exist_ok=True)
         (self.uf / ".roster_deployed.sha256").write_text(roster_sha(self.uf) + "\n")
 
     def deploy(self) -> subprocess.CompletedProcess:
         return subprocess.run(
-            ["bash", str(SYNC), "--pi", "--check-pi-only"],
-            cwd=ROOT,
+            ["bash", str(self.tree / "tools/hosts/sync_hart_package.sh"), "--pi", "--check-pi-only"],
+            cwd=self.tree,
             env=self.env,
             capture_output=True,
             text=True,
@@ -393,6 +394,7 @@ def pull_repo(folder: Path) -> None:
         if (ROOT / rel).is_file():
             (repo / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / rel, repo / rel)
+    small_tree.copy_env(repo)
     master = repo / "jmri/layouts/hart/roster"
     index = ET.parse(master / "roster.xml")
     locos = index.getroot()[0]
