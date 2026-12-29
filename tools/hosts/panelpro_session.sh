@@ -11,10 +11,13 @@
 #                         it back on any exit (also timeout, Ctrl-C, SIGTERM, SIGHUP); points Start Up
 #                         at this checkout's tables, switches off every Start Up item that runs code
 #                         except panelpro_profile.py's allowlist, adds SCRIPT, and seals the result
-#   pp_sandbox            after pp_refuse_running, before pp_begin: the run takes a throwaway copy of the profile
-#                         and its user files, its MQTT connection at a closed local port (PROFILE_XML, PROFILE_ID
+#   pp_start_broker       after pp_refuse_running: starts a private, empty mosquitto on a free local port, with
+#                         its own config and no bridge; only that process is ever stopped (pp_stop_broker)
+#   pp_published          after PanelPro quit: fails if it published a command topic to that broker
+#   pp_sandbox            after pp_start_broker, before pp_begin: the run takes a throwaway copy of the profile
+#                         and its user files, its MQTT connection at that port (PROFILE_XML, PROFILE_ID
 #                         and PP_USER_FILES name the copy); the profile copied from is only read
-#   pp_offline_check      after pp_begin: exits unless that profile can reach no broker
+#   pp_offline_check      after pp_begin: exits unless that profile names that broker only and it still runs
 #   pp_checkout_scripts   before pp_begin: PanelPro loads a temporary copy of tables.xml that runs this
 #                         checkout's jython, not the copies in preference:jython (PP_TABLES_FILE names it)
 #   pp_guard_dir DIR      after pp_begin: DIR is put back as it was if the run fails
@@ -39,7 +42,7 @@
 # outside the waits (pp_begin, a wrapper's own commands, a pp_stop_jmri it calls) still run in the
 # foreground.
 #
-# The smoke test reaches no broker (pp_sandbox, pp_offline_check; R74). Another wrapper's PanelPro still
+# The smoke test reaches only its own private broker (pp_start_broker, pp_offline_check; R74). Another wrapper's PanelPro still
 # connects to MQTT: with the Start Up scripts off nothing HART-written publishes, but JMRI's own listeners
 # (Logix, LogixNG, SML, Dispatcher) still react to sensor and turnout changes.
 #
@@ -74,6 +77,8 @@ PP_JPID=""
 PP_BACKED_UP=0
 PP_TMP_FILES=()
 PP_TMP_DIR=""
+PP_BROKER_PID=""
+PP_BROKER_PORT=""
 PP_GUARD_DIR=""
 PP_GUARD_SNAP=""
 PP_FAIL_NOTE=""
@@ -114,19 +119,80 @@ _pp_tmp_dir() {
   [[ -z "$PP_TMP_DIR" ]] || return 0
   local base="${TMPDIR:-/tmp}"
   PP_TMP_DIR="$(mktemp -d "${base%/}/hart_panelpro.XXXXXX")" || exit 1
-  trap 'rm -rf "$PP_TMP_DIR"' EXIT
+  trap _pp_drop_tmp EXIT
+}
+
+_pp_drop_tmp() {
+  pp_stop_broker
+  [[ -z "$PP_TMP_DIR" ]] || rm -rf "$PP_TMP_DIR"
+}
+
+# mosquitto: HART_PANELPRO_MOSQUITTO, else where MacPorts, Homebrew or Linux put it, else on PATH
+_pp_mosquitto() {
+  local f
+  if [[ -n "${HART_PANELPRO_MOSQUITTO:-}" ]]; then echo "$HART_PANELPRO_MOSQUITTO"; return; fi
+  for f in /opt/local/sbin/mosquitto /opt/homebrew/sbin/mosquitto /usr/local/sbin/mosquitto /usr/sbin/mosquitto; do
+    if [[ -x "$f" ]]; then echo "$f"; return; fi
+  done
+  command -v mosquitto || true
+}
+
+# true while the broker this run started is alive (a child of this shell, so never another's pid)
+_pp_broker_alive() {
+  local parent
+  [[ -n "$PP_BROKER_PID" ]] && _pp_alive "$PP_BROKER_PID" || return 1
+  parent="$(ps -o ppid= -p "$PP_BROKER_PID" 2>/dev/null)" || return 1
+  (( parent == $$ ))
+}
+
+pp_start_broker() {
+  local exe
+  exe="$(_pp_mosquitto)"
+  if [[ -z "$exe" || ! -x "$exe" ]]; then
+    echo "mosquitto not found (sudo port install mosquitto, or set HART_PANELPRO_MOSQUITTO); PanelPro not started" >&2
+    exit 1
+  fi
+  _pp_tmp_dir
+  PP_BROKER_PORT="$("$PY" "$PP_SANDBOX_PY" free-port ${HART_PANELPRO_BROKER_PORT:+--port "$HART_PANELPRO_BROKER_PORT"})" \
+    || exit 1
+  "$PY" "$PP_SANDBOX_PY" broker-config --port "$PP_BROKER_PORT" --out "$PP_TMP_DIR/mosquitto.conf" || exit 1
+  "$exe" -c "$PP_TMP_DIR/mosquitto.conf" >"$PP_TMP_DIR/mosquitto.log" 2>&1 &
+  PP_BROKER_PID=$!
+  "$PY" "$PP_SANDBOX_PY" broker-ready --port "$PP_BROKER_PORT" --log "$PP_TMP_DIR/mosquitto.log" || exit 1
+  _pp_broker_alive || { echo "the private broker quit at once; PanelPro not started" >&2; exit 1; }
+}
+
+pp_stop_broker() {
+  local deadline=$((SECONDS + 5))
+  _pp_broker_alive || return 0
+  kill -TERM "$PP_BROKER_PID" 2>/dev/null || true
+  while _pp_broker_alive && (( SECONDS < deadline )); do
+    sleep 0.1
+  done
+  ! _pp_broker_alive || kill -KILL "$PP_BROKER_PID" 2>/dev/null || true
+  PP_BROKER_PID=""
+}
+
+pp_published() {
+  if ! _pp_broker_alive; then
+    echo "the private broker quit during the run: what PanelPro published is unknown" >&2
+    return 1
+  fi
+  "$PY" "$PP_SANDBOX_PY" published --profile "$PROFILE_XML" --log "$PP_TMP_DIR/mosquitto.log"
 }
 
 pp_sandbox() {
   _pp_tmp_dir
-  PROFILE_XML="$("$PY" "$PP_SANDBOX_PY" copy --profile "$PROFILE_XML" --out "$PP_TMP_DIR")" || exit 1
+  PROFILE_XML="$("$PY" "$PP_SANDBOX_PY" copy --profile "$PROFILE_XML" --out "$PP_TMP_DIR" \
+    --port "$PP_BROKER_PORT")" || exit 1
   PROFILE_ID="${PROFILE_XML%/profile/profile.xml}"
   # the same checks as any profile: StartJMRI will start this one, and it has its own user files
   PP_USER_FILES="$("$PY" "$PP_PROFILE_PY" check-profile --profile "$PROFILE_XML" --launch "$PROFILE_ID")" || exit 1
 }
 
 pp_offline_check() {
-  "$PY" "$PP_SANDBOX_PY" offline-check --profile "$PROFILE_XML" || exit 1
+  "$PY" "$PP_SANDBOX_PY" offline-check --profile "$PROFILE_XML" --port "$PP_BROKER_PORT" || exit 1
+  _pp_broker_alive || { echo "the private broker is not running; PanelPro not started" >&2; exit 1; }
 }
 
 pp_checkout_scripts() {
@@ -387,6 +453,7 @@ pp_cleanup() {
   [[ "$rc" != 0 && -n "${PP_FAIL_NOTE:-}" ]] && echo "$PP_FAIL_NOTE" >&2
   if ! pp_stop_jmri; then
     # A PanelPro of this run still holds the profile: leave the backup for the owner.
+    pp_stop_broker
     echo "PROFILE NOT RESTORED: quit that PanelPro, then run: python3 $PP_PROFILE_PY restore --profile $PROFILE_XML" >&2
     exit 1
   fi
@@ -407,6 +474,6 @@ pp_cleanup() {
     fi
   fi
   rm -f ${PP_TMP_FILES[@]+"${PP_TMP_FILES[@]}"}
-  [[ -z "$PP_TMP_DIR" ]] || rm -rf "$PP_TMP_DIR"
+  _pp_drop_tmp
   exit "$rc"
 }

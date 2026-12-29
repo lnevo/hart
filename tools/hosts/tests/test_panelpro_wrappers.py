@@ -116,6 +116,20 @@ env > "$FAKE_STATE/env"
 echo "$2" > "$FAKE_STATE/launch_arg"
 tables="$(sed -n 's/.*PerformFileModelXml.*name="\\([^"]*tables\\.xml\\)".*/\\1/p' "$profile")"
 [[ ! -f "$tables" ]] || cp "$tables" "$FAKE_STATE/tables_at_launch.xml"
+if [[ -n "${FAKE_PUBLISH:-}" ]]; then       # PanelPro publishing to the broker its profile names
+  port="$(sed -n 's/.*mqtt.* port="\\([0-9]*\\)".*/\\1/p' "$profile" | head -1)"
+  python3 -c '
+import socket, sys
+t = sys.argv[2].encode()
+body = len(t).to_bytes(2, "big") + t + b"x"
+with socket.create_connection(("127.0.0.1", int(sys.argv[1]))) as s:
+    s.sendall(bytes([0x10, 12]) + b"\\0\\x04MQTT\\x04\\x02\\0\\x1e\\0\\0")
+    s.recv(4)
+    s.sendall(bytes([0x30, len(body)]) + body + bytes([0xE0, 0]))
+    s.shutdown(socket.SHUT_WR)
+    s.recv(1)
+' "$port" "$FAKE_PUBLISH"
+fi
 if [[ -n "${FAKE_MARKER_FROM:-}" ]]; then
   printf 'ok\nfake detail\n' > "${!FAKE_MARKER_FROM}"
 fi
@@ -137,6 +151,36 @@ time.sleep(600)
   wait
 fi
 exit 3
+"""
+
+
+# Stands in for mosquitto: listens where its -c config says, accepts MQTT clients and logs each publish as mosquitto
+# does. It writes its pid to FAKE_STATE/broker.pid.
+FAKE_MOSQUITTO = """\
+import os, socketserver, sys
+
+conf = open(sys.argv[sys.argv.index("-c") + 1]).read().split()
+port = int(conf[conf.index("listener") + 1])
+open(os.path.join(os.environ["FAKE_STATE"], "broker.pid"), "w").write(str(os.getpid()))
+
+
+class Client(socketserver.StreamRequestHandler):
+    def handle(self):
+        while True:
+            head = self.rfile.read(2)
+            if len(head) < 2:
+                return
+            body = self.rfile.read(head[1])
+            if head[0] >> 4 == 1:
+                self.wfile.write(bytes([0x20, 2, 0, 0]))
+            elif head[0] >> 4 == 3:
+                topic = body[2 : 2 + int.from_bytes(body[:2], "big")].decode()
+                sys.stderr.write("1: Received PUBLISH from c (d0, q0, r0, m0, '%s', ... (1 bytes))\\n" % topic)
+                sys.stderr.flush()
+
+
+socketserver.ThreadingTCPServer.daemon_threads = True
+socketserver.ThreadingTCPServer(("127.0.0.1", port), Client).serve_forever()
 """
 
 
@@ -209,6 +253,9 @@ class Sandbox:
         (self.bin / "python3").symlink_to(sys.executable)
         self.state = tmp / "state"
         self.state.mkdir()
+        self.mosquitto = tmp / "mosquitto"
+        self.mosquitto.write_text(f"#!{sys.executable}\n{FAKE_MOSQUITTO}", encoding="utf-8")
+        self.mosquitto.chmod(0o755)
 
     @staticmethod
     def make_profile(base: Path, name: str, pid: str, user_files: str) -> Path:
@@ -238,6 +285,7 @@ class Sandbox:
             HART_PANELPRO_KILL_WAIT="3",
             HART_PANELPRO_POLL="0.1",
             HART_GUARD_JMRI_RUNNING="0",
+            HART_PANELPRO_MOSQUITTO=str(self.mosquitto),
             PY="python3",  # why: panelpro_session.sh runs $PY; PATH holds only the fake bin's python3
         )
         for name, marker in (

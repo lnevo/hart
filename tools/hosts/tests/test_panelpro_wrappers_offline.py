@@ -1,20 +1,25 @@
 """The PanelPro smoke test publishes nothing (R74): it runs on a throwaway copy of the profile whose MQTT connections
-name a closed local port, the profile copied from is never written, and it refuses to start PanelPro otherwise.
+name a private, empty mosquitto the run starts, the profile copied from is never written, and it refuses to start PanelPro otherwise.
 
 The sandbox comes from test_panelpro_wrappers.py.
 """
 
 from __future__ import annotations
 
+import os
+import re
+import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 # its folder is on sys.path under discover
-from test_panelpro_wrappers import WrapperCase
+from test_panelpro_wrappers import ROOT, WrapperCase, _default_signals
 
+MOSQUITTO = shutil.which("mosquitto", path=f"{os.environ.get('PATH', '')}{os.pathsep}/usr/sbin")
 SMOKE = "run_panelpro_smoke_test.sh"
 NODE = "jmri-AAAA-1234"
 
@@ -59,45 +64,119 @@ class SmokeReachesNoBroker(WrapperCase):
         self.assertEqual([], list(self.tmpdir.iterdir()), "the copy is removed")
         return done
 
-    def test_panelpro_runs_on_a_copy_that_names_a_closed_local_port_only(self) -> None:
+    def broker_gone(self) -> bool:
+        pid = int((self.box.state / "broker.pid").read_text())
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return True
+        return False
+
+    def refused(self, done: subprocess.CompletedProcess[str], message: str) -> None:
+        self.assertEqual(1, done.returncode, done.stderr)
+        self.assertIn(message, done.stderr)
+        self.assertFalse((self.box.state / "launch_arg").exists(), "PanelPro must not start")
+
+    def test_panelpro_runs_on_a_copy_that_names_the_private_broker_only(self) -> None:
         done = self.smoke()
         self.assertIn("did not produce a marker", done.stderr)
+        self.assertTrue(self.broker_gone())
         self.assertIn(str(self.tmpdir), (self.box.state / "launch_arg").read_text())
         launched = self.box.state / "launched_profile/profile"
+        ports = set()
         for name in ("profile.xml", f"{NODE}/profile.xml"):
             text = (launched / name).read_text(encoding="utf-8")
             self.assertIn('address="127.0.0.1"', text, name)
-            self.assertIn('port="1"', text, name)
             self.assertIn('mdnsConfigure="false"', text, name)
             self.assertNotIn(".invalid", text, name)
+            ports.update(re.findall(r' port="(\d+)"', text))
+        self.assertEqual(1, len(ports), ports)
+        self.assertNotIn("1883", ports)
         properties = (launched / "profile.properties").read_text(encoding="utf-8")
         self.assertIn(str(self.tmpdir), properties)
         self.assertNotIn("JMRI_UserFiles", properties)
 
+    def test_a_state_publish_passes_and_the_broker_is_stopped(self) -> None:
+        done = self.smoke(
+            FAKE_MODE="marker", FAKE_MARKER_FROM="HART_PANELPRO_SMOKE_MARKER", FAKE_PUBLISH="track/sensor/405"
+        )
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertIn("no command: track/sensor/405", done.stdout)
+        self.assertTrue(self.broker_gone())
+
+    def test_a_command_publish_fails_the_test(self) -> None:
+        for topic in ("track/cmd/turnout/408", "track/power", "cab/3/throttle"):
+            with self.subTest(topic=topic):
+                done = self.smoke(FAKE_MODE="marker", FAKE_MARKER_FROM="HART_PANELPRO_SMOKE_MARKER", FAKE_PUBLISH=topic)
+                self.assertEqual(1, done.returncode, done.stderr)
+                self.assertIn(f"published command topics during the test: {topic}", done.stderr)
+                self.assertNotIn("PanelPro smoke: ok", done.stdout)
+                self.assertTrue(self.broker_gone())
+
+    def test_a_signal_stops_the_broker(self) -> None:
+        proc = subprocess.Popen(
+            self.box.cmd(SMOKE),
+            env=self.box.env(TMPDIR=str(self.tmpdir), FAKE_MODE="hang", HART_PANELPRO_TIMEOUT="60"),
+            cwd=self.box.tmp,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            preexec_fn=_default_signals,
+        )
+        self.box.java_pid()
+        proc.terminate()
+        self.assertEqual(143, proc.wait(timeout=30))
+        self.assertTrue(self.broker_gone())
+
     def test_a_copy_that_still_names_the_broker_stops_before_panelpro(self) -> None:
         self.write_brokers(first='comment="a>b" ')  # the rewrite does not read this tag; the check does
-        done = self.smoke()
-        self.assertEqual(1, done.returncode, done.stderr)
-        self.assertIn("still names the MQTT broker broker.invalid:1883", done.stderr)
-        self.assertFalse((self.box.state / "launch_arg").exists())
+        self.refused(self.smoke(), "still names the MQTT broker broker.invalid:1883")
+        self.assertTrue(self.broker_gone())
 
-    def test_something_answering_on_the_closed_port_stops_before_panelpro(self) -> None:
+    def test_something_answering_on_the_port_stops_before_panelpro(self) -> None:
         with socket.create_server(("127.0.0.1", 0)) as server:
             done = self.smoke(HART_PANELPRO_BROKER_PORT=str(server.getsockname()[1]))
-        self.assertEqual(1, done.returncode, done.stderr)
-        self.assertIn("which must be closed", done.stderr)
-        self.assertFalse((self.box.state / "launch_arg").exists())
+        self.refused(done, "something already answers")
+        self.assertFalse((self.box.state / "broker.pid").exists(), "no broker is started beside it")
+
+    def test_a_missing_or_dead_mosquitto_stops_before_panelpro(self) -> None:
+        self.refused(self.smoke(HART_PANELPRO_MOSQUITTO=str(self.box.tmp / "nowhere")), "mosquitto not found")
+        dead = self.box.tmp / "dead"
+        dead.write_text("#!/bin/bash\nexit 1\n", encoding="utf-8")
+        dead.chmod(0o755)
+        self.refused(self.smoke(HART_PANELPRO_MOSQUITTO=str(dead)), "did not answer and record")
 
     def test_the_check_reads_every_node_profile(self) -> None:
         self.box.profile.write_bytes(self.box.original)  # the shared file names no broker; the node's does
         check = Path(self.box.root) / "tools/hosts/panelpro_sandbox.py"
         done = subprocess.run(
-            [sys.executable, str(check), "offline-check", "--profile", str(self.box.profile)],
+            [sys.executable, str(check), "offline-check", "--profile", str(self.box.profile), "--port", "1"],
             capture_output=True,
             text=True,
         )
         self.assertEqual(1, done.returncode)
         self.assertIn("node.invalid:1883", done.stderr)
+
+
+@unittest.skipUnless(MOSQUITTO, "no mosquitto on this computer")
+class RealMosquittoLog(unittest.TestCase):
+    """The config the run writes and the publish lines it reads, against a real mosquitto."""
+
+    def test_the_broker_records_what_is_published(self) -> None:
+        sys.path.insert(0, str(ROOT / "tools/hosts"))
+        import panelpro_sandbox as sandbox
+
+        with tempfile.TemporaryDirectory() as td:
+            conf, log = Path(td) / "mosquitto.conf", Path(td) / "mosquitto.log"
+            port = sandbox.free_port()
+            sandbox.broker_config(port, conf)
+            with open(log, "w", encoding="utf-8") as out:
+                proc = subprocess.Popen([MOSQUITTO, "-c", str(conf)], stdout=out, stderr=out)
+            try:
+                sandbox.broker_ready(port, log)
+                self.assertEqual([sandbox.PROBE_TOPIC], sandbox._topics(log))
+            finally:
+                proc.terminate()
+                proc.wait(timeout=10)
 
 
 if __name__ == "__main__":

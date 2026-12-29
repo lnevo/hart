@@ -1,35 +1,40 @@
 #!/usr/bin/env python3
 """The throwaway profile the PanelPro smoke test runs on (tools/hosts/panelpro_session.sh, pp_sandbox).
 
+  free-port      print a random port on this computer that nothing answers on
+  broker-config  write the private mosquitto's own configuration: one listener on this computer, nothing else
+  broker-ready   exit 0 once the broker on --port answers and records a publish in its --log
   copy           copy the profile folder and its user files into --out, point the copy at the copied user
-                 files and every MQTT connection in it at a closed port on this computer, and print the
-                 copy's profile.xml. The profile copied from is only read.
-  offline-check  refuse unless every MQTT connection in the profile.xml, shared and node, names that
-                 closed port, and nothing answers there
+                 files and every MQTT connection in it at --port on this computer, and print the copy's
+                 profile.xml. The profile copied from is only read.
+  offline-check  refuse unless every MQTT connection in the profile.xml, shared and node, names exactly that
+  published      list what the broker's --log records as published; fail on any command topic
 
-A test never publishes to the layout (R74): PanelPro reaches no broker during the run.
+A test never publishes to the layout (R74): PanelPro talks only to a mosquitto the run starts, empty, on this
+computer, with no bridge (tools/hosts/panelpro_session.sh, pp_start_broker).
 """
 
 from __future__ import annotations
 
 import argparse
-import os
 import re
 import shutil
 import socket
+import struct
 import sys
+import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import panelpro_profile as pp  # its folder is this script's own; it puts hartlib on the path
 
 BROKER_HOST = "127.0.0.1"
-PORT_VAR = "HART_PANELPRO_BROKER_PORT"  # the closed port, for the tests; the host is always this computer
+PROBE_TOPIC = "hart/smoke/probe"  # the run's own publish: it shows the broker is ours and its log records publishes
+# JMRI's MQTT send settings that command something: turnout, light, throttle, direction, function, consist, power
+COMMAND_OPTIONS = ("10.3", "12.3", "16.3", "17.3", "18.3", "19.3", "20.3")
+COMMAND_PREFIXES = ("track/cmd/", "cab/", "track/power")
+_PUBLISH = re.compile(r"Received PUBLISH from \S+ \(d\d, q\d, r\d, m\d+, '(.*)', \.\.\. ")
 _CONNECTION = re.compile(r"<(?:[\w-]+:)?connection\b[^<>]*>")
-
-
-def broker_port() -> str:
-    return os.environ.get(PORT_VAR) or "1"
 
 
 def _profile_files(profile: Path, name: str) -> list[Path]:
@@ -42,13 +47,118 @@ def _set(tag: str, name: str, value: str) -> str:
     return new if count else re.sub(r"\s*(/?)>$", lambda m: f' {name}="{value}"{m.group(1)}>', tag)
 
 
-def _offline_tag(match: re.Match[str]) -> str:
-    tag = match.group(0)
+def _offline_tag(tag: str, port: int) -> str:
     if ".mqtt." not in tag:
         return tag
-    for name, value in (("address", BROKER_HOST), ("port", broker_port()), ("mdnsConfigure", "false")):
+    for name, value in (("address", BROKER_HOST), ("port", str(port)), ("mdnsConfigure", "false")):
         tag = _set(tag, name, value)
     return tag
+
+
+def _answers(port: int) -> bool:
+    try:
+        with socket.create_connection((BROKER_HOST, port), timeout=5):
+            return True
+    except ConnectionRefusedError:
+        return False
+    except OSError as exc:
+        raise pp.ProfileError(f"cannot tell whether {BROKER_HOST}:{port} is free ({exc}); PanelPro not started")
+
+
+def free_port(wanted: int | None = None) -> int:
+    """A port nothing answers on: `wanted` (the tests), else one the system picks."""
+    if wanted is None:
+        with socket.socket() as s:
+            s.bind((BROKER_HOST, 0))
+            wanted = s.getsockname()[1]
+    if _answers(wanted):
+        raise pp.ProfileError(f"something already answers on {BROKER_HOST}:{wanted}; PanelPro not started")
+    return wanted
+
+
+def broker_config(port: int, out: Path) -> None:
+    out.write_text(
+        f"listener {port} {BROKER_HOST}\nallow_anonymous true\npersistence false\nlog_dest stderr\nlog_type all\n",
+        encoding="utf-8",
+    )
+
+
+def _packet(kind: int, body: bytes) -> bytes:
+    return bytes([kind, len(body)]) + body  # both probe packets are under 128 bytes
+
+
+def _text(value: str) -> bytes:
+    return struct.pack("!H", len(value)) + value.encode()
+
+
+def _probe(port: int) -> bool:
+    """Connect as an MQTT 3.1.1 client and publish PROBE_TOPIC; True when the broker accepted the connection."""
+    with socket.create_connection((BROKER_HOST, port), timeout=5) as s:
+        s.sendall(_packet(0x10, _text("MQTT") + bytes([4, 2, 0, 30]) + _text("hart-smoke-probe")))
+        if s.recv(4)[:1] != b"\x20":
+            return False
+        s.sendall(_packet(0x30, _text(PROBE_TOPIC) + b"probe") + _packet(0xE0, b""))
+    return True
+
+
+def _topics(log: Path) -> list[str]:
+    return _PUBLISH.findall(log.read_text(encoding="utf-8", errors="replace"))
+
+
+def broker_ready(port: int, log: Path, seconds: float = 10) -> None:
+    end = time.monotonic() + seconds
+    sent = False
+    while time.monotonic() < end:
+        try:
+            sent = sent or _probe(port)
+        except OSError:
+            pass
+        if sent and PROBE_TOPIC in _topics(log):
+            return
+        time.sleep(0.1)
+    raise pp.ProfileError(f"the private broker on {BROKER_HOST}:{port} did not answer and record; PanelPro not started")
+
+
+def _mqtt_connections(profile: Path):
+    for path in _profile_files(profile, "profile.xml"):
+        try:
+            root = ET.parse(path).getroot()
+        except (OSError, ET.ParseError) as exc:
+            raise pp.ProfileError(f"cannot read the MQTT connection in {path}: {exc}") from exc
+        for conn in root.iter():
+            if conn.tag.rsplit("}", 1)[-1] == "connection" and ".mqtt." in conn.get("class", ""):
+                yield path, conn
+
+
+def command_patterns(profile: Path) -> list[re.Pattern[str]]:
+    """The topics that command something, under each connection's channel prefix and send settings."""
+    found = set()
+    for _path, conn in _mqtt_connections(profile):
+        options = {
+            o.findtext("{*}name", ""): o.findtext("{*}value", "") or ""
+            for o in conn.iter()
+            if o.tag.rsplit("}", 1)[-1] == "option"
+        }
+        channel = options.get("0 MQTTchannel", "")
+        found.update(re.escape(channel + p) + ".*" for p in COMMAND_PREFIXES)
+        for name in COMMAND_OPTIONS:
+            if options.get(name):
+                found.add(re.sub(r"\\\{\d+\\\}", "[^/]+", re.escape(channel + options[name])) + ".*")
+    found.update(re.escape(p) + ".*" for p in COMMAND_PREFIXES)
+    return [re.compile(p) for p in sorted(found)]
+
+
+def published(profile: Path, log: Path) -> list[str]:
+    """The topics PanelPro published, from the broker's log; raises on a command topic or a log that records none."""
+    topics = _topics(log)
+    if PROBE_TOPIC not in topics:
+        raise pp.ProfileError(f"{log} does not record the run's own publish: what PanelPro published is unknown")
+    seen = sorted(set(topics) - {PROBE_TOPIC})
+    patterns = command_patterns(profile)
+    commands = [t for t in seen if any(p.fullmatch(t) for p in patterns)]
+    if commands:
+        raise pp.ProfileError("PanelPro published command topics during the test: " + ", ".join(commands))
+    return seen
 
 
 def _rewrite(path: Path, edit) -> None:
@@ -82,7 +192,7 @@ def _use_user_files(profile: Path, user_files: Path) -> None:
             f.write(f"\n{line}\n")
 
 
-def make_copy(profile: Path, out: Path) -> Path:
+def make_copy(profile: Path, out: Path, port: int) -> Path:
     """Copy `profile`'s folder and user files under `out`, offline, and return the copy's profile.xml."""
     if pp.backup_path(profile).exists() or pp.seal_path(profile).exists():
         raise pp.ProfileError(
@@ -104,46 +214,57 @@ def make_copy(profile: Path, out: Path) -> Path:
     _repoint(folder, [(source_files, user_files), (source, folder)])
     _use_user_files(copy, user_files)
     for path in _profile_files(copy, "profile.xml"):
-        _rewrite(path, lambda text: _CONNECTION.sub(_offline_tag, text))
+        _rewrite(path, lambda text: _CONNECTION.sub(lambda m: _offline_tag(m.group(0), port), text))
     return copy
 
 
-def offline_check(profile: Path) -> None:
-    port = broker_port()
-    for path in _profile_files(profile, "profile.xml"):
-        try:
-            root = ET.parse(path).getroot()
-        except (OSError, ET.ParseError) as exc:
-            raise pp.ProfileError(f"cannot read the MQTT connection in {path}: {exc}") from exc
-        for conn in root.iter():
-            if conn.tag.rsplit("}", 1)[-1] != "connection" or ".mqtt." not in conn.get("class", ""):
-                continue
-            named = (conn.get("address"), conn.get("port"))
-            if named != (BROKER_HOST, port) or conn.get("mdnsConfigure") == "true":
-                raise pp.ProfileError(f"{path} still names the MQTT broker {named[0]}:{named[1]}; PanelPro not started")
-    try:
-        with socket.create_connection((BROKER_HOST, int(port)), timeout=5):
-            pass
-    except ConnectionRefusedError:
-        return
-    except (OSError, ValueError) as exc:
-        raise pp.ProfileError(f"cannot tell whether {BROKER_HOST}:{port} is closed ({exc}); PanelPro not started")
-    raise pp.ProfileError(f"something answers on {BROKER_HOST}:{port}, which must be closed; PanelPro not started")
+def offline_check(profile: Path, port: int) -> None:
+    for path, conn in _mqtt_connections(profile):
+        named = (conn.get("address"), conn.get("port"))
+        if named != (BROKER_HOST, str(port)) or conn.get("mdnsConfigure") == "true":
+            raise pp.ProfileError(f"{path} still names the MQTT broker {named[0]}:{named[1]}; PanelPro not started")
+
+
+def _run(args: argparse.Namespace) -> None:
+    if args.action == "free-port":
+        print(free_port(args.port))
+    elif args.action == "broker-config":
+        broker_config(args.port, args.out)
+    elif args.action == "broker-ready":
+        broker_ready(args.port, args.log)
+    elif args.action == "copy":
+        print(make_copy(args.profile, args.out, args.port))
+    elif args.action == "offline-check":
+        offline_check(args.profile, args.port)
+    else:
+        seen = published(args.profile, args.log)
+        print(f"PanelPro published {len(seen)} topics to the private broker, no command: {', '.join(seen) or 'none'}")
+
+
+# what each action needs besides its name
+NEEDS = {
+    "free-port": (),
+    "broker-config": ("port", "out"),
+    "broker-ready": ("port", "log"),
+    "copy": ("profile", "out", "port"),
+    "offline-check": ("profile", "port"),
+    "published": ("profile", "log"),
+}
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("action", choices=("copy", "offline-check"))
-    ap.add_argument("--profile", type=Path, required=True)
-    ap.add_argument("--out", type=Path, help="copy: the empty folder to copy into")
+    ap.add_argument("action", choices=NEEDS)
+    ap.add_argument("--profile", type=Path)
+    ap.add_argument("--out", type=Path, help="copy: the folder to copy into; broker-config: the file to write")
+    ap.add_argument("--port", type=int)
+    ap.add_argument("--log", type=Path, help="the private broker's log")
     args = ap.parse_args()
-    if args.action == "copy" and not args.out:
-        ap.error("copy requires --out")
+    missing = [n for n in NEEDS[args.action] if getattr(args, n) is None]
+    if missing:
+        ap.error(f"{args.action} requires --{' --'.join(missing)}")
     try:
-        if args.action == "copy":
-            print(make_copy(args.profile, args.out))
-        else:
-            offline_check(args.profile)
+        _run(args)
     except pp.ProfileError as exc:
         sys.exit(str(exc))
 
