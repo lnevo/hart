@@ -1,7 +1,7 @@
 {
  "_sections": true,
- "_note": "Written by build_staging_sets.py (staging: stations, control_points, station_tracks), build_main_route.py (staging: name_main, milepost_route; main_upper: main_route) and build_device_map.py (main_upper: control_points, stations). Not edited by hand; hartlib.layout.layer_files merges it under plan_overrides.json (hand values win).",
- "staging": {
+ "_note": "Written by build_staging_sets.py (lower: stations, control_points, station_tracks), build_main_route.py (lower: name_main, milepost_route; main_upper: main_route) and build_device_map.py (main_upper: control_points, stations). Not edited by hand; hartlib.layout.layer_files merges it under plan_overrides.json (hand values win).",
+ "lower": {
   "stations": {
    "Brick": [
     "1",

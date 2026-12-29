@@ -19,7 +19,7 @@ import publish_draft as pd  # noqa: E402
 from hartlib.layout import layer_files, relabel_places, track_names  # noqa: E402
 from plugin_needed import skip_or_fail  # noqa: E402
 
-STAGING = layer_files.merged_section("staging", pd.DATA)
+STAGING = layer_files.merged_section("lower", pd.DATA)
 MAIN_UPPER = layer_files.merged_section("main_upper", pd.DATA)
 PREFS = layer_files.dumps(layer_files.read("preferences", "main_upper", pd.DATA))
 PART = re.compile(r"T\d+")
@@ -52,7 +52,7 @@ class Refs(unittest.TestCase):
         self.assertIn("35@East Lead", names)
 
     def test_the_relabel_places_are_the_switches_the_graph_has(self):
-        for name, overrides in (("staging", STAGING), ("main_upper", MAIN_UPPER)):
+        for name, overrides in (("lower", STAGING), ("main_upper", MAIN_UPPER)):
             nodes = track_names.plan_graph(name, pd.DATA)["nodes"]
             switches = {d["label"] for d in nodes.values() if d["kind"] != "end"}
             self.assertEqual(set(relabel_places.relabel_map(overrides, nodes)), switches, name)
@@ -68,7 +68,7 @@ class Refs(unittest.TestCase):
             if PART_REF.fullmatch(s)
         }
         self.assertEqual(found, set())
-        for name in ("staging", "main_upper"):
+        for name in ("lower", "main_upper"):
             prefs = layer_files.read("preferences", name, pd.DATA)
             self.assertEqual([s for s in strings(prefs) if PART_REF.fullmatch(s)], [], name)
 
@@ -82,7 +82,7 @@ class Refs(unittest.TestCase):
         self.assertTrue(refs)
         self.assertLessEqual(refs, set(nodes))
         self.assertFalse(
-            [e for e in layer_files.read("plan_overrides", "staging", pd.DATA)["edits"] if e["op"] == "name"]
+            [e for e in layer_files.read("plan_overrides", "lower", pd.DATA)["edits"] if e["op"] == "name"]
         )
 
     def test_the_main_upper_refs_resolve_by_label(self):
@@ -123,7 +123,7 @@ class Refs(unittest.TestCase):
         g = sheet.prepare(graph, dict(sheet.options("main_upper", pd.DATA)), set())
         three_way = next(n for n in graph["nodes"] if n.startswith("TO_3W") and n.endswith("-1"))
         self.assertEqual(g["nodes"][edits.by_label(g, three_way)]["label"], "135")
-        sg = direction_breaks.prepared()["staging"][0]  # the merged layers: the hand file's ends hold no names
+        sg = direction_breaks.prepared()["lower"][0]  # the merged layers: the hand file's ends hold no names
         half = edits.by_label(sg, "35@East Lead")
         self.assertEqual(sg["nodes"][half]["alias"], "35A")
 

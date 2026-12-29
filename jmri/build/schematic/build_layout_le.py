@@ -274,7 +274,7 @@ def _window(page: Mapping[str, Any], le_mod: Any, core: Any) -> tuple[Any, Any]:
 def _drawn(bands: list[Any], page: Mapping[str, Any], le_mod: Any, core: Any) -> list[Any]:
     """The bands as the Layout Editor draws them (the preferences' le_shift, le_longer_straights), so the names are
     read off the bands drawn, before named_bands relabels a crossover's halves; then the station names the labeller
-    prints: each sheet's le_nested_station_labels (preferences.json[staging]: false, so a desk area nested in
+    prints: each sheet's le_nested_station_labels (preferences.json[lower]: false, so a desk area nested in
     another station, none today, is named on the drawings but not on the panel), less those panel_items.json names
     (le_stations_by_hand), each on its le_station_side."""
     try:
@@ -345,7 +345,7 @@ def _draw_three_levels(
     bands: list[Any], names: dict[str, dict[str, Any]], staging: str, d: _Drawing, items: _Items
 ) -> Any:
     """Every band at the three-level grid (grid()), no fitting. Each band against the edge its sheet's le_band_align
-    gives (preferences.json[staging]: staging against the left edge); its labels placed in rounds of their own, top
+    gives (preferences.json[lower]: staging against the left edge); its labels placed in rounds of their own, top
     band first (labels_by_band); and the gaps between the levels the page's le_gaps (module text). Every crossover at
     its level's le_crossover_angle."""
     le_mod, core, page, _fit, staging_row = d

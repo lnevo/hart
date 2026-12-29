@@ -133,9 +133,7 @@ class PlanOverrides(Tmp):
     def path(self, main_upper: dict) -> Path:
         node = {"kind": "switch", "label": "T7", "xy": [12.0, 24.0], "z": 0.0}
         self.write("inputs/main.json", json.dumps({"nodes": {"N7": node}, "edges": []}))
-        return self.write(
-            "plan_overrides.json", json.dumps({"_sections": True, "staging": {}, "main_upper": main_upper})
-        )
+        return self.write("plan_overrides.json", json.dumps({"_sections": True, "lower": {}, "main_upper": main_upper}))
 
     def test_the_section_and_its_relabel_map(self) -> None:
         place = {"cm": [2.5, 5.1], "z": 0.0, "label": "107"}

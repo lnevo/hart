@@ -400,10 +400,10 @@ PLAN_OVERRIDES = obj(
     {
         "_sections": const(True),
         "_note": text(),
-        "staging": obj(PLAN_SECTION_KEYS, required=("level", "level_title", "scale_ratio"), other=ANY),
+        "lower": obj(PLAN_SECTION_KEYS, required=("level", "level_title", "scale_ratio"), other=ANY),
         "main_upper": obj(PLAN_SECTION_KEYS, required=("levels",), other=ANY),
     },
-    required=("_sections", "staging", "main_upper"),
+    required=("_sections", "lower", "main_upper"),
     other=obj(other=ANY),
 )  # a further sheet is an object
 
@@ -433,7 +433,7 @@ HOST_SCREEN = with_rule(
     _taskbar_below_height,
 )
 # build_staging_sets.py writes these sections' detail_sheets to preferences_generated.json: a hand one would win
-GENERATED_DETAIL_SHEETS = ("staging", "main_upper")
+GENERATED_DETAIL_SHEETS = ("lower", "main_upper")
 
 
 def _detail_sheets(section: str) -> Schema:
@@ -449,8 +449,8 @@ PREFERENCES = obj(
     {
         "_sections": const(True),
         "_note": text(),
-        "staging": with_rule(
-            obj({**PREF_SECTION_KEYS, "detail_sheets": _detail_sheets("staging")}, other=ANY),
+        "lower": with_rule(
+            obj({**PREF_SECTION_KEYS, "detail_sheets": _detail_sheets("lower")}, other=ANY),
             _no_window_keys,
         ),
         "main_upper": with_rule(
@@ -468,7 +468,7 @@ PREFERENCES = obj(
             _no_window_keys,
         ),
     },
-    required=("_sections", "staging", "main_upper"),
+    required=("_sections", "lower", "main_upper"),
     other=with_rule(obj(other=ANY), _no_window_keys),
 )
 

@@ -69,7 +69,7 @@ class Fields(unittest.TestCase):
                 json.loads(p.path.read_text()),
                 {
                     "_sections": True,
-                    "staging": {"s": 1},
+                    "lower": {"s": 1},
                     "main_upper": {"title": ["x"], "date": "2026-12-01", "revision": 2},
                 },
             )
@@ -96,7 +96,7 @@ class Fields(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory() as tmp,
             mock.patch.object(PD, "REPO", Path(tmp)),
-            mock.patch.object(PD, "on_main", return_value='{"_sections": true, "staging": {}}'),
+            mock.patch.object(PD, "on_main", return_value='{"_sections": true, "lower": {}}'),
             self.assertRaisesRegex(PD.PublishError, "no section 'main_upper'.*nothing written"),
         ):
             PD.prefs_on_main(page_prefs(Path(tmp), {"revision": 1}))
@@ -255,17 +255,17 @@ class SignalsCheck(unittest.TestCase):
         self.assertEqual(self.without_plugin(), 1)
 
     def run_with(self, committed, masts=None):
-        """main(["--check"]) against `committed` as signals.json's staging section, from the staging device map's masts (or `masts`
+        """main(["--check"]) against `committed` as signals.json's lower section, from the staging device map's masts (or `masts`
         rows, in staging_device_map.load_signal_masts' shape, with the device map's tracks)."""
         with tempfile.TemporaryDirectory() as root:
             tmp = Path(root) / "schematic"
             tmp.mkdir()
             real_data, real_facts = self.bs.pd.DATA, self.bs.staging_facts
-            for f in real_data.iterdir():  # both levels (staging, main_upper) solve from these
+            for f in real_data.iterdir():  # both levels (lower, main_upper) solve from these
                 if f.is_file():
                     (tmp / f.name).write_bytes(f.read_bytes())
             track_names.repo_inputs(tmp)  # the name store's plan graphs and owner rows: the repo's, by opt-in
-            PD.layer_files.write({("signals", "staging"): committed}, tmp)
+            PD.layer_files.write({("signals", "lower"): committed}, tmp)
             if masts is not None:
                 chains = real_facts()[1]
                 self.bs.staging_facts = lambda: (masts, chains)
@@ -277,7 +277,7 @@ class SignalsCheck(unittest.TestCase):
                 self.bs.pd.DATA, self.bs.staging_facts = real_data, real_facts
 
     def test_current_passes(self) -> None:
-        committed = PD.layer_files.read("signals", "staging", self.bs.pd.DATA)
+        committed = PD.layer_files.read("signals", "lower", self.bs.pd.DATA)
         self.assertEqual(self.run_with(committed), 0)
 
     def test_stale_fails(self) -> None:
@@ -310,7 +310,7 @@ class SignalsCheck(unittest.TestCase):
     def test_written_from_the_staging_masts(self) -> None:
         masts = self.bs.sdm.load_signal_masts()
         self.assertEqual(len(masts), 30)
-        got = PD.layer_files.read("signals", "staging", self.bs.pd.DATA)
+        got = PD.layer_files.read("signals", "lower", self.bs.pd.DATA)
         self.assertEqual(got["signals"], self.bs.sdm.signal_rows(masts))
         self.assertEqual((got["source"], got["unplaced"]), (self.bs.sdm.SIGNALS_SOURCE, []))
 

@@ -9,7 +9,7 @@ by what the railroad calls things, and this works the hops out:
 
     sheet,line,from,via,to,loop,double,count,notes
 
-  sheet   the schematic sheet the line is on: staging or main_upper (one file for every level, a section per sheet);
+  sheet   the schematic sheet the line is on: lower or main_upper (one file for every level, a section per sheet);
   line    its name, once per sheet;
   from    the helix end the line starts at (its helix track's block id: block:39B-helix), or a switch number;
   via     switch numbers the line must pass, in order, where the shortest way would leave it (";" between them); the
@@ -32,8 +32,8 @@ line runs; switches are named by their number, so the hops do not depend on the 
 
 --check regenerates in memory and exits 1 if a file differs.
 
-Staging (the rows whose sheet is staging). Staging's drawings take no main_route (it
-would turn on the direction letters of a route), so its lines write two other things in plan_generated.json's staging
+Staging (the rows whose sheet is lower). Staging's drawings take no main_route (it
+would turn on the direction letters of a route), so its lines write two other things in plan_generated.json's lower
 section (name_main, the runs of the tracks on a main line: "1A-23A", hartlib.layout.track_names.run_of). The name store
 gives each of them an entry flagged "main" in the plugin's `name` edit, and no other track is flagged; a helix end and
 the short link between the halves of a crossover are left out, as the plugin marks them itself. A line with `count` yes, on either sheet, is the way the mileposts run: milepost_route is its stops, one hop from each
@@ -344,7 +344,7 @@ def milepost_route(plan: Plan, rows: list[dict]) -> list[list[str]]:
 
 
 def staging_keys(overrides: dict, plan: Plan, rows: list[dict]) -> dict:
-    """The keys of plan_generated.json's staging section this writes: name_main (the runs of the tracks on a main
+    """The keys of plan_generated.json's lower section this writes: name_main (the runs of the tracks on a main
     line, hartlib.layout.track_names.edge_run: "1A-23A", which the name store's `name` edit flags main) and milepost_route,
     from the lines. A crossover's link between its halves and a helix track are left out: the plugin marks those
     main itself. `overrides` (the hand section) is not read: the plan graph names every junction."""
@@ -380,11 +380,11 @@ def main(argv=None) -> int:
         g, by_label = prepared(overrides)
         plan, lines = Plan(g, by_label), read_lines("main_upper")
         hops = route(plan, lines)
-        st = layer_files.read("plan_overrides", "staging", pd.DATA)
-        sg, sby = prepared(st, "staging", STAGING_GRAPH)
+        st = layer_files.read("plan_overrides", "lower", pd.DATA)
+        sg, sby = prepared(st, "lower", STAGING_GRAPH)
         updates = {
             "main_upper": generated_main_upper(hops, milepost_route(plan, lines)),
-            "staging": staging_keys(st, Plan(sg, sby), read_lines("staging")),
+            "lower": staging_keys(st, Plan(sg, sby), read_lines("lower")),
         }
         want = layer_files.generated_texts(updates, pd.DATA)
     except bl.BuildError as exc:  # the plugin is not checked out
@@ -396,7 +396,7 @@ def main(argv=None) -> int:
         print(f"build_main_route.py: {exc}", file=sys.stderr)
         return 2
     # which section differs, to say what is stale: main_upper's main_route, staging's main flags and milepost_route
-    what = {"main_upper": f"main_route ({len(hops)} hops)", "staging": "main flags and milepost_route"}
+    what = {"main_upper": f"main_route ({len(hops)} hops)", "lower": "main flags and milepost_route"}
     stale = [
         what[sheet]
         for sheet, keys in updates.items()

@@ -145,7 +145,7 @@ class RenameById(unittest.TestCase):
     def test_main_lines_name_the_renamed_track(self) -> None:
         import build_main_route
 
-        rows = build_main_route.read_lines("staging", self.data / "schematic/main_lines.csv", self.names)
+        rows = build_main_route.read_lines("lower", self.data / "schematic/main_lines.csv", self.names)
         stops = [s for r in rows for c in build_main_route.STOP_CELLS for s in build_main_route.split(r[c])]
         self.assertIn("35@Princess Lead", stops)
         self.assertNotIn("35@East Lead", stops)
@@ -201,11 +201,11 @@ class RenameInPreferencesAndStations(unittest.TestCase):
         from hartlib.layout import layer_files
 
         got = layer_files.merged(self.schematic, "preferences")
-        labels = got["staging"]["le_labels"]
+        labels = got["lower"]["le_labels"]
         self.assertEqual(labels["name_columns"], [["S-R", "South 1", "S-2", "S-3", "S-4"]])
         self.assertEqual(labels["extra_follow"], [["Track Brick 1", "Track W-2"]])
         self.assertEqual(got["main_upper"]["helix_tags"], ["Helix Outer", "Helix Inner"])
-        self.assertEqual(layer_files.merged(self.schematic)["staging"]["left_end"], "House 2")
+        self.assertEqual(layer_files.merged(self.schematic)["lower"]["left_end"], "House 2")
 
     def test_the_station_tracks_take_the_new_names(self) -> None:
         import build_staging_sets

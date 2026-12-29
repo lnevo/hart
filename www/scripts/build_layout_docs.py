@@ -109,7 +109,7 @@ def car_inches(scale_ratio: float | None = None) -> float:
     """The track one 50 ft car takes, coupler allowance included, in inches at the plan's scale."""
     if scale_ratio is None:
         try:
-            scale_ratio = float(layer_files.merged_section("staging")["scale_ratio"])
+            scale_ratio = float(layer_files.merged_section("lower")["scale_ratio"])
         except (KeyError, TypeError, ValueError) as exc:
             raise LayoutDocsError(
                 "build_layout_docs: plan_overrides.json has no staging scale_ratio to count the siding's "

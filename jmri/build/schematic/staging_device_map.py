@@ -34,14 +34,14 @@ Files (jmri/layouts/hart/data/, schematic/ for the rest):
   masts do. The device maps leave parts out (hartlib.layout.devices.OUT_OF_MAPS), so load() reads them from the master.
 - stations.csv (level, station, switches, tracks, desk_code, notes): the stations, and through their desk codes
   staging's control points, the desk areas (hartlib.layout.railroad_facts.read_desk_areas, the one reader; desk_areas()
-  here). build_staging_sets.py writes plan_generated.json's staging section (control_points, stations and
+  here). build_staging_sets.py writes plan_generated.json's lower section (control_points, stations and
   station_tracks) and the `detail_sheets` preference from it and sheets.csv (other readers take the areas' rows
   through hartlib.layout.railroad_facts.station_group_rows).
 - masts.csv (hartlib.layout.level_masts, every level's masts), its level 1 rows. A mast's kind of slot follows from its
   row: a switch number means a turnout mast, no protected block an end bumper (buffer stop) mast, else an
   anchor mast. Hidden is a virtual mast (IF$vsm), its icon size hartlib.layout.tables.mast_icon_size. Each staging row
   carries its plan facts (its schematic run and lengths: level_masts.PLAN_FIELDS); build_signals.py writes
-  signals.json's staging section from them (load_signal_masts, signal_rows).
+  signals.json's lower section from them (load_signal_masts, signal_rows).
 
 Readers: build_layout_le.py (load), build_signals.py (load_signal_masts, staging_chains), build_cats_panel.py
 (staging_chains), hartlib.layout.railroad's masts and check_layout_facts.py (masts.csv),
@@ -110,7 +110,7 @@ from strand_keys import placeholders as placeholders
 
 STATIONS = pd.DATA / "stations.csv"  # the stations; their desk areas are staging's control points
 INTERLOCKINGS = railroad.Sources.under().interlockings  # every level's (the control points a row's cp may name)
-# what signals.json's staging section names as its source: the file the masts were first read from (the hand-drawn panel's)
+# what signals.json's lower section names as its source: the file the masts were first read from (the hand-drawn panel's)
 SIGNALS_SOURCE = "tables.xml"
 LAYERS = ("turnout", "fb", "block", "occupancy", "mast", "head")
 

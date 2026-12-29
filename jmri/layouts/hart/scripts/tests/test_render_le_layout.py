@@ -160,7 +160,7 @@ class MastKinds(unittest.TestCase):
             render_le_layout.mast_kinds(path, "main_upper")
 
     def test_a_sectioned_file_without_plan_overrides_beside_it_takes_mast(self):
-        path = self.write('{"_sections": true, "staging": {"signals": [{"mast": "2L", "kind": "field"}]}}')
+        path = self.write('{"_sections": true, "lower": {"signals": [{"mast": "2L", "kind": "field"}]}}')
         self.assertEqual(render_le_layout.mast_kinds(path), {"Mast 2L": "field"})
         with self.assertRaisesRegex(render_le_layout.MastKindsError, "no section 'main_upper'"):
             render_le_layout.mast_kinds(path, "main_upper")

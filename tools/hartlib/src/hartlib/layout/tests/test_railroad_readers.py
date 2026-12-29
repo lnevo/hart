@@ -422,7 +422,7 @@ class Readers(Copy):
 
     def test_plan_overrides(self) -> None:
         section = lambda data: self.src.plan_overrides.write_text(
-            json.dumps({"_sections": True, "staging": {}, "main_upper": data}), encoding="utf-8"
+            json.dumps({"_sections": True, "lower": {}, "main_upper": data}), encoding="utf-8"
         )
         data = layer_files.read("plan_overrides", "main_upper", self.src.plan_overrides.parent)
         data["edits"].append({"op": "relabel", "places": []})
@@ -435,7 +435,7 @@ class Readers(Copy):
         self.fails(lambda: R.read_plan_overrides(self.src.plan_overrides), "not a readable layer section .*not JSON")
         section({"edits": [{"places": []}]})
         self.fails(lambda: R.read_plan_overrides(self.src.plan_overrides), "objects with an `op`")
-        self.src.plan_overrides.write_text('{"_sections": true, "staging": {}}', encoding="utf-8")
+        self.src.plan_overrides.write_text('{"_sections": true, "lower": {}}', encoding="utf-8")
         self.fails(lambda: R.read_plan_overrides(self.src.plan_overrides), "no section 'main_upper'")
         self.fails(
             lambda: R.read_plan_overrides(self.src.plan_overrides.with_name("main_upper.plan_overrides.json")),
@@ -444,7 +444,7 @@ class Readers(Copy):
 
     def test_plan_overrides_are_named_by_the_sheet_read(self) -> None:
         self.assertEqual(R.read_plan_overrides(self.src.plan_overrides).name, "plan_overrides.json[main_upper]")
-        self.assertEqual(R.read_plan_overrides(self.src.plan_overrides, "staging").name, "plan_overrides.json[staging]")
+        self.assertEqual(R.read_plan_overrides(self.src.plan_overrides, "lower").name, "plan_overrides.json[lower]")
 
     def test_hands_read_strictly(self) -> None:
         self.edit("switches", "2,101,101,,,,L,", "2,101,101,,,,X,")

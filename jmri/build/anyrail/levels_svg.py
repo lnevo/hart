@@ -19,7 +19,7 @@ Coordinates are plan centimetres, y down, so the drawings line up. What a drawin
   passes under itself or under the other helix track, and on staging below that. A staging climb of less than one
   turn is split at HELIX_CUT_CM, the cut the schematic parts the levels at (also each track's share in
   levels_meta.json); a climb that starts higher is drawn on the level it climbs from.
-- A turnout is labelled with the owner's switch number from the relabel edit of the staging or main_upper section of
+- A turnout is labelled with the owner's switch number from the relabel edit of the lower or main_upper section of
   plan_overrides.json, by its position in the plan drawn; one the edits do not name carries its T number.
 """
 
@@ -89,7 +89,7 @@ SNAP_CM = 0.5  # a flat part this close to a level's height is on that level
 CM_PER_IN = 2.54
 DEFAULT_PLAN = plan_source.PLAN  # the page draws every level from one plan
 OVERRIDES: dict[Level, str] = {
-    "staging": "staging",
+    "staging": "lower",
     "main": "main_upper",
     "upper": "main_upper",
 }  # plan_overrides.json section
