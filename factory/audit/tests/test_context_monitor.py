@@ -205,6 +205,13 @@ class Hook(Fixture):
         done = self.run_hook({"hook_event_name": "PostToolUse", "session_id": SID}, {})
         self.assertEqual((done.returncode, done.stdout), (0, ""))
 
+    def test_a_subagent_gets_no_forecast_or_clear_order_and_leaves_them_for_the_main_session(self) -> None:
+        self.statusline(75, datetime.now().astimezone())
+        payload: dict[str, object] = {"hook_event_name": "PostToolUse", "session_id": SID}
+        done = self.run_hook({**payload, "agent_id": "a1"}, {})
+        self.assertEqual((done.returncode, done.stdout, done.stderr), (0, "", ""))
+        self.assertIn("clear this session now", self.run_hook(payload, {}).stdout)
+
     def test_unreadable_payload_lets_the_call_through_and_says_why(self) -> None:
         done = subprocess.run([sys.executable, str(HOOK)], input="{", capture_output=True, text=True, check=False)
         self.assertEqual(done.returncode, 0)

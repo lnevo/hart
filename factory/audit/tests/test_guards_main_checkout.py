@@ -201,7 +201,10 @@ class Commands(MainCheckout):
             f"git -C {self.wt} commit -m x",
             f"cd {self.main}; (cd {self.wt} && git switch other)",
             f"pushd {self.wt} && git checkout other",
+            "T=$(mktemp -d); cd $T && git init -q && git commit -m x --allow-empty",
+            'S=/x/pad; git init -q "$S/r" && git -C "$S/r" commit -m x && git -C "$S/r" checkout -b y',
         )
+        self.assert_commands(0, self.wt, "cd /tmp && cd - && git commit -m x")
 
     def test_a_cd_that_cannot_be_followed_counts_as_the_main_checkout(self) -> None:
         self.assert_commands(
@@ -213,6 +216,9 @@ class Commands(MainCheckout):
             'cd "$WT" && git checkout other',
             f"cd {self.wt} && popd && git checkout other",
             "git -C $HOME checkout other",
+            f"T=$(mktemp -d); cd $T; cd {self.main} && git commit -m x",
+            "T=$(mktemp -d); git init -q $T; git commit -m x",
+            f"M={self.main}; cd $M && git checkout other",
         )
 
     def test_a_folder_the_text_does_not_show_is_refused_from_a_worktree_too(self) -> None:

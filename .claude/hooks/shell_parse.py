@@ -197,6 +197,8 @@ class SimpleCommand:
     part: int = -1
     # why: a launcher may run its command in another checkout, so main_guard never counts a new branch made there
     elsewhere: bool = False
+    # why: every word of the part, with the redirects and wrapper options the other fields drop ({ ...; } > f, time -o f)
+    raw: tuple[str, ...] = ()
 
 
 def apart(cmd: SimpleCommand) -> bool:
@@ -323,9 +325,12 @@ def _shell(
     words: list[str], assigned: dict[str, str], from_input: bool, stdin: str, reading: _Reading
 ) -> list[SimpleCommand]:
     rest = words[1:]
-    reads_stdin = exits = False
+    reads_stdin = exits = checks = interactive = False
     while rest and rest[0].startswith(("-", "+")) and rest[0] not in ("-", "--"):
         opt = rest.pop(0)
+        short = opt[1:] if opt[1:2] != "-" else ""
+        checks = opt[0] == "-" if "n" in short or (opt[1:] == "o" and rest[:1] == ["noexec"]) else checks
+        interactive = interactive or "i" in short
         if opt in ("-o", "+o", "-O", "+O") and rest:
             rest.pop(0)
         elif opt.startswith("-") and not opt.startswith("--") and "c" in opt[1:]:
@@ -337,6 +342,8 @@ def _shell(
         exits = exits or opt in ("--version", "--help")
     rest = rest[1:] if rest[:1] == ["--"] else rest
     script, here, redirected = operands(rest)
+    if checks and script and not interactive:  # why: bash -n reads the script's syntax and runs nothing
+        return [SimpleCommand(tuple(words), assigned, "", from_input)]
     if script and script[0] not in STDIN_PATHS and not reads_stdin:
         return _unwrap(rest, assigned, from_input, stdin, reading.deeper())
     if exits and not script:
@@ -462,7 +469,10 @@ def _expand(
         held = inner([sub for p, sub in subs if p is part], scope)
         cmds = _unwrap(part.words, dict(assigned or {}), from_input, "\n".join(part.stdin), reading)
         piped = reading.rough or "|" in part.before.replace("||", "")
-        cmds = [replace(c, input_unseen=c.input_unseen or piped, scope=(*scope, *c.scope)) for c in cmds]
+        cmds = [
+            replace(c, input_unseen=c.input_unseen or piped, scope=(*scope, *c.scope), raw=(*c.raw, *part.words))
+            for c in cmds
+        ]
         top = index if reading.depth == 0 and not reading.rough else -1
         found += [replace(c, loops={**loops, **c.loops}, part=max(top, c.part)) for c in [*held, *cmds]]
     return found
@@ -472,6 +482,7 @@ def _unmarked(cmd: SimpleCommand) -> SimpleCommand:
     return replace(
         cmd,
         words=tuple(w.translate(UNMARK) for w in cmd.words),
+        raw=tuple(w.translate(UNMARK) for w in cmd.raw),
         assigned={k: v.translate(UNMARK) for k, v in cmd.assigned.items()},
     )
 

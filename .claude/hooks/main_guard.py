@@ -54,12 +54,11 @@ import shell_parse  # noqa: E402
 import subagent_land  # noqa: E402
 import yardmaster  # noqa: E402
 from block_log import Guard, Rule, refuse  # noqa: E402
+from python_acts import FIELD_TOPIC, field_publish  # noqa: E402
 from shell_parse import SimpleCommand  # noqa: E402
 from subagent_git import gh_api_writes, gh_words  # noqa: E402
 
 UNSHOWN = re.compile(r"[$`{}*?\[]")
-FIELD_TOPIC = "track/cmd"
-FIELD_PUBLISHERS = {"mosquitto_pub"}
 # Commands that publish text: commits, tags, notes, PRs, issues, comments, reviews and releases.
 GH_PUBLISHING = {("pr", v) for v in ("create", "edit", "comment", "review", "close", "merge", "reopen")} | {
     ("issue", v) for v in ("create", "edit", "comment", "close", "reopen")
@@ -182,8 +181,8 @@ RULES = {
     "subagent-land": Rule(
         "A subagent, named or not, never lands a PR: its lead lands it (AGENTS.md, Agents; R6).",
         "to land, report `ready #N <head>` to your lead, which runs make land; to change a file whose text names a "
-        "landing, use the Edit or Write tool. Do not reword a refused command to get past this guard; if neither "
-        "fits, stop and report the command to your lead",
+        "landing, use the Edit or Write tool, never to save the refused command and run it. Do not reword a refused "
+        "command to get past this guard; if neither fits, stop and report the command to your lead",
     ),
 }
 GUARD = Guard("main_guard", RULES | private_paths.RULES)
@@ -257,6 +256,9 @@ def staging_problem(cmd: SimpleCommand) -> "Found | None":
     every = any(
         ADD_ALL_CLUSTER.fullmatch(f) or any(n.startswith(f) and len(f) >= k for n, k in ADD_ALL_LONG) for f in flags
     )
+    # why: -N records the names and stages no content
+    if not every and any(f == "--intent-to-add" or re.fullmatch(r"-[nvfN]*N[nvfN]*", f) for f in flags):
+        return None
     only_excludes = specs and all("exclude" in path_magic(s)[0] for s in specs)
     if any(whole_tree(s) for s in specs) or only_excludes or (every and not specs and not from_file):
         return "stage-everything", ""
@@ -640,6 +642,17 @@ def main_of(cwd: str) -> str:
 MOVE_WORDS = {"commit", "checkout", "switch", "co"}
 
 
+def stage_problems(command: str, cwd: str, project: str) -> Iterator[Found]:
+    if not any(staging_problem(c) for c in acts.commands(command)):
+        return
+    import checkout_moves
+
+    for words, wheres in checkout_moves.placed(command, cwd):
+        found, folder = staging_problem(SimpleCommand(tuple(words))), (git_call(words) or [""])[0] or ""
+        if found and any(checkout_moves.in_repo(where, folder, main_of(project), common_dir) for where in wheres):
+            yield found
+
+
 def checkout_problems(command: str, cwd: str, project: str) -> Iterator[Found]:
     if not any(MOVE_WORDS & set(c.words) for c in acts.commands(command)):
         return
@@ -716,22 +729,11 @@ def line_problems(command: str, cwd: str = "") -> Iterator[Found]:
         return
     top = git(cwd, "rev-parse", "--show-toplevel") if cwd and any(c.words[:1] == ("pkill",) for c in commands) else ""
     yield from (found for cmd in commands if (found := kill_problem(cmd, top)))
-    yield from (found for cmd in commands if (found := staging_problem(cmd)))
     yield from (found for cmd in commands if (found := owner_only_problem(cmd)))
     if OWNER_ONLY_TEXT.search(command) and acts.unresolved(command):
         yield "owner-only", ""
     if found := private_paths.problem(command, commands):
         yield found
-
-
-def field_publish(command: str) -> bool:
-    found = acts.commands(command)
-    for cmd in found:
-        text = " ".join(cmd.words) if acts.program(cmd) in FIELD_PUBLISHERS else acts.inline_code(cmd)
-        if FIELD_TOPIC in acts.with_input(found, cmd, text):
-            return True
-    publisher = any(p in command for p in FIELD_PUBLISHERS) or "publish" in command
-    return FIELD_TOPIC in command and publisher and acts.unresolved(command)
 
 
 def operating_message(what: str, flag: OperatingFlag) -> str:
@@ -770,11 +772,12 @@ def decide(data: dict) -> int:
 
 def findings(command: str, cwd: str, project: str, session: str, agent: str = "") -> Iterator[Found]:
     yield from line_problems(command, cwd)
+    yield from stage_problems(command, cwd, project)
     yield from subagent_land.land_problems(command, agent)
     yield from repo_problems(command, cwd, project)
     yield from checkout_problems(command, cwd, project)
     flag = operating()
-    if field_publish(command) and not holds_layout(flag, cwd, session):
+    if FIELD_TOPIC in command and field_publish(command) and not holds_layout(flag, cwd, session):
         yield "field-command", f"This publishes to {FIELD_TOPIC}, which commands field turnouts."
     if grant := yardmaster.grant_problem(command, cwd):
         yield "yardmaster-grant", grant
