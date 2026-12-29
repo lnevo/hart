@@ -20,8 +20,13 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/repo", "factory/status")
 import events  # noqa: E402
+import doing  # noqa: E402
+import job_lanes  # noqa: E402
+import job_record  # noqa: E402
 import lanes  # noqa: E402
+import session_line  # noqa: E402
 import session_registry as sr  # noqa: E402
+import sessions  # noqa: E402
 import statusline_context as sl  # noqa: E402
 
 OLD, MID, NEW, OTHER = "sid-old", "sid-mid", "sid-new", "sid-other"
@@ -96,8 +101,8 @@ class Lineage(Case):
 
     def test_a_record_whose_sessions_is_no_list_is_skipped(self) -> None:
         (self.projects / "-repo").mkdir()
-        for sessions in (5, "x", {"id": OLD, "via": "clear"}, None):
-            rec = {"type": "derived-from", "sessionId": NEW, "sessions": sessions}
+        for srcs in (5, "x", {"id": OLD, "via": "clear"}, None):
+            rec = {"type": "derived-from", "sessionId": NEW, "sessions": srcs}
             (self.projects / "-repo" / f"{NEW}.jsonl").write_text(json.dumps(rec) + "\n")
             self.assertEqual(sr.lineage(NEW), [NEW])
 
@@ -140,6 +145,33 @@ class Orient(Case):
         coord = lanes.coordinator("process-followups", PAGE, [took("process-followups", OLD, 30)])
         assert coord is not None
         self.assertIn(coord.session, sr.lineage(NEW))
+
+    def test_a_cleared_session_shows_once_under_its_name_and_keeps_its_job(self) -> None:
+        transcript(self.projects, NEW, [(OLD, "clear")])
+        folder, titles, pid = self.registry(NEW), self.tmp / "titles", os.getpid()
+        titles.mkdir()
+        env = {"HART_SESSIONS_DIR": str(folder), "HART_TITLES_DIR": str(titles), "HART_JOBS_DIR": str(self.tmp)}
+        self.enterContext(mock.patch.dict(os.environ, env | {"CLAUDE_PID": str(pid)}))
+        at = {"started": NOW.isoformat(), "due": NOW.isoformat(), "updated": NOW.isoformat()}
+        job = job_record.BLANK | at | {"id": "x", "state": "running", "branch": "gone", "who": {"session": OLD}}
+        read = {"at": NOW.isoformat(), "kind": "context", "context": 40}
+        for title, sid in (("", ""), ("tools", OLD), ("tools", NEW)):  # why: a title may be set before or after a clear
+            if title:
+                (titles / f"{pid}.json").write_text(json.dumps({"title": title, "session": sid, "pid": pid}))
+            name = title or "hart-7"
+            for evs in (
+                [],
+                [read | {"session": OLD}],
+                [read | {"session": NEW}],
+                [read | {"session": s} for s in (OLD, NEW)],
+            ):
+                rows = sessions.build(evs, NOW)
+                self.assertEqual([r["name"] for r in rows], [name], evs)
+                jobs = job_lanes.Jobs([job], sr.running_sessions(), ("gone",), sessions.names())
+                (row,) = doing.mac(doing.registry(), rows, jobs, [], NOW, lambda _t: False)
+                self.assertEqual((row.name, len(row.jobs), row.context), (name, 1, 40 if evs else None))
+            self.assertEqual(job_record.condition(job, sr.running_sessions(), (), NOW), "")
+            self.assertTrue(session_line.line(NEW, self.tmp).startswith(f"This session: {name} [{NEW}]"))
 
     def test_a_later_takeover_by_another_session_wins(self) -> None:
         transcript(self.projects, NEW, [(OLD, "clear")])

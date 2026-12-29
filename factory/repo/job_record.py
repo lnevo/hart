@@ -322,8 +322,9 @@ def start(
 
 
 def not_elsewhere(jobs: list[Job], branch: str) -> list[Job]:
-    """Without the jobs of other worktrees that still exist: a launch by lane takes over only one whose worktree is
-    gone."""
+    """Without the jobs of other worktrees that still exist, nor for a worktree those that run on another machine: a
+    launch by lane takes over only one whose worktree is gone."""
+    jobs = [j for j in jobs if j["branch"] or not branch or j["who"].get("agent") not in REMOTE]
     away = [j for j in jobs if j["branch"] and link(j["branch"]) != link(branch)]
     live = {link(t) for t in worktrees(main_checkout())} if away else set()
     return [j for j in jobs if j not in away or link(j["branch"]) not in live]
@@ -405,7 +406,7 @@ def change(ident: str, at: int | None) -> str:
 def ready(repo: Path, pr: Shipped) -> None:
     """make ready pushed: the job has a PR and is in review."""
     number, branch, title, body, base, paths = pr
-    lane, links = lane_of(body), {link(branch), link(repo.name)}
+    lane, links = pr_lane({"body": body}), {link(branch), link(repo.name)}
     rows = [r.split("\t") for r in git(repo, "diff", "--numstat", base, "HEAD").splitlines()]
     size, kind, who = sum(int(n) for r in rows for n in r[:2] if n.isdigit()), kind_of(paths), own_who()
     with locked():

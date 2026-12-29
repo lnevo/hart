@@ -642,6 +642,32 @@ class Queue(JobCase):
         self.assertEqual(self.all(), {first: "running", second: "running"})
         self.assertEqual(jr.load(first)["branch"], "agent/claude/one")
 
+    def test_a_launch_by_lane_leaves_a_running_cloud_job_alone(self) -> None:
+        os.chdir(self.repo())
+        first, second = (self.add(w, "--project", "rerail", "--lane", "W3a") for w in ("One", "Two"))
+        self.run_it("start", "--project=", "--lane=", "--what=", "--job", first, "--where", "cloud")
+        self.warnings(lambda: self.assertEqual(SHIP.main(["wt", "topic", "--project", "rerail", "--lane", "W3a"]), 0))
+        self.assertEqual((jr.load(first)["who"], jr.load(first)["branch"]), ({"agent": "cloud"}, ""))
+        jr.start("agent/claude/topic", job_named=second)
+        self.assertEqual(self.all(), {first: "running", second: "running"})
+
+    def test_make_ready_gives_the_pr_to_the_lane_its_body_names_in_either_form(self) -> None:
+        tree = self.tree(self.repo(), "topic", "agent/claude/topic")
+        ident = self.add("Fix it", "--project", "rerail", "--lane", "W5")
+        jr.start("agent/claude/topic", LANE)
+        jr.start("agent/claude/topic", job_named=ident)
+        body = "Lane: rerail W5\n\nText"
+        text = SHIP.Text("t", "", False, [], False, lambda _: False)
+        fakes = {n: mock.Mock() for n in ("change_files", "format_python", "stage", "merge_up", "checks", "push")}
+        fakes |= {
+            "begin": mock.Mock(return_value=SHIP.Start("agent/claude/topic", {"body": body}, text, "m", [])),
+            "gate": mock.Mock(return_value=("full", True)),
+            "open_or_update": mock.Mock(return_value=(9, "url")),
+        }
+        with mock.patch.multiple(SHIP, **fakes):
+            self.assertEqual(self.warnings(lambda: SHIP.ship_steps(tree, mock.Mock(body_file=""))), [])
+        self.assertEqual({j["id"]: j["pr"] for j in jr.read_all()[0]}, {"rerail--w3a": 0, ident: 9})
+
     def test_a_retry_is_not_another_job_with_a_numbered_id(self) -> None:
         first, second = self.add("Fix it"), self.add("Fix it")
         self.run_it("close", "--job", first)

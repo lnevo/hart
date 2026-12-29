@@ -21,6 +21,7 @@ import events  # noqa: E402
 import lanes  # noqa: E402
 import lead_takeover  # noqa: E402
 import session_line  # noqa: E402
+import session_registry  # noqa: E402
 import tab_title  # noqa: E402
 
 NOW = datetime(2026, 12, 14, 4, 0).astimezone()
@@ -82,7 +83,7 @@ class StartLine(Base):
         log = {"HART_SESSION_EVENTS": str(self.root / "log")}
         with mock.patch.object(tab_title, "set_title"):
             session_line.started("new-id", "clear", {**os.environ, **log}, self.registry)
-        self.assertEqual("", session_line.own_title(None, self.titles))
+        self.assertEqual("", session_registry.find("").title)
 
 
 class LeadLine(Base):
@@ -142,7 +143,7 @@ class LeadLine(Base):
             took = self.takeover_main()
         self.assertEqual("naming lead 2", took.call_args.args[0].title)
         self.assertEqual(("naming lead 2",), self.titled.call_args.args)
-        self.assertEqual("naming lead 2", session_line.own_title(None, self.titles))
+        self.assertEqual("naming lead 2", session_registry.find("").title)
 
 
 class LeadsLine(Base):
