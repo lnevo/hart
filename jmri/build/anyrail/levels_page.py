@@ -3,7 +3,7 @@
 
     python3 jmri/build/anyrail/levels_page.py [--levels DIR] [--site HTML] [--artifact HTML [--panel PNG]] [--check]
 
-DIR (default `jmri/build/anyrail/levels/`) holds what levels_svg.py wrote from the plan: a drawing per level (staging.svg, main.svg, and upper.svg if the plan has one) and
+DIR (default `jmri/build/anyrail/levels/`) holds what levels_svg.py wrote from the plan: a drawing per level (lower.svg, main.svg, and upper.svg if the plan has one) and
 levels_meta.json, which names the plan version printed on the page. The site copy is written by www/scripts/site_views.py --tracked, not here; --site HTML writes one elsewhere, and --check
 compares the site copy with what this builds. It is the Build section article; never edit it by hand. Every number on the page comes from levels_meta.json, from
 block_lengths.csv and block_lengths_measured.csv (plan and timed block lengths, hartlib.layout.block_lengths) or from the helix tracks (hartlib.layout.railroad.read_helix_tracks:
@@ -230,7 +230,7 @@ def intro_text(meta: Meta) -> str:
         "The lower level lies %s below the main level%s. Two helix tracks join it to the main level%s.%s "
         "The drawings show track only and are generated from the plan file by script; "
         "each turnout carries its switch number on the railroad.</p>"
-        % (level_words(meta), meta["plan"], height_text(lv["staging"]["height_cm"]), above, up, lines_text(meta))
+        % (level_words(meta), meta["plan"], height_text(lv["lower"]["height_cm"]), above, up, lines_text(meta))
         + summary_table(meta)
         + '<p class="muted">Switch parts are the plan&rsquo;s turnouts. Flex track is the total length of the flex pieces on the level, ramps included.</p>'
     )
@@ -296,7 +296,7 @@ def upper_text(high: LevelMeta, fig: str) -> str:
 
 def helix_text(meta: Meta, helix: list[HelixRow]) -> str:
     cut = meta["cut_cm"]
-    low, mid = meta["levels"]["staging"], meta["levels"]["main"]
+    low, mid = meta["levels"]["lower"], meta["levels"]["main"]
     higher = sorted((r.top for r in helix if r.top_cm > mid["height_cm"]), key=switch_key)
     on = " to the low line, and the track to Switch %s climbs on to the high line" % _and(higher) if higher else ""
     h = (
@@ -333,7 +333,7 @@ def sections(levels: Path, meta: Meta) -> Sections:
     lv = meta["levels"]
     fig = figures(levels, meta)
     helix = helix_rows(meta, blocks)
-    staging = staging_text(lv["staging"], fig["staging"])
+    staging = staging_text(lv["lower"], fig["lower"])
     intro = intro_text(meta)
     loop, run = timed_groups(blocks, measured)
     notes = {name: m.note for name, m in measured.items()}
