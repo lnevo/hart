@@ -379,7 +379,8 @@ def read_interlockings(path: Path, levels: Iterable[int] = ALL_LEVELS) -> list[I
             seen[(level, s)] = name
         if level == 1 and r["area"]:
             raise FactsError(
-                f"{where} ({name}): a lower level interlocking has no area (stations.csv's desk codes give the level's)"
+                f"{where} ({name}): a lower level interlocking has no area (stations.csv's desk codes give the lower "
+                "level's)"
             )
         if level != 1 and not r["area"]:
             raise FactsError(f"{where} ({name}): no area (the LCOS node area of a main or upper interlocking)")

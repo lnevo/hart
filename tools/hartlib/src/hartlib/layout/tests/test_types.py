@@ -38,11 +38,13 @@ class Levels(unittest.TestCase):
         self.assertEqual(levels.parse_level(" 1 ", "x"), 1)
 
     def test_one_message_for_each_range(self) -> None:
-        with self.assertRaisesRegex(errors.FactsError, r"^f line 4: level is 1, 2 or 3 \(lower, main, upper\), not 4$"):
+        with self.assertRaisesRegex(
+            errors.FactsError, r"^f line 4: level is 1, 2 or 3 \(lower level, main, upper\), not 4$"
+        ):
             levels.parse_level("4", "f line 4")
         with self.assertRaisesRegex(errors.FactsError, r"^w: level is 2 or 3 \(main, upper\), not 1$"):
             levels.parse_level("1", "w", levels.MAIN_UPPER)
-        with self.assertRaisesRegex(errors.FactsError, r"^w: level is 1 \(lower\), not 2$"):
+        with self.assertRaisesRegex(errors.FactsError, r"^w: level is 1 \(lower level\), not 2$"):
             levels.parse_level("2", "w", (levels.STAGING,))
         with self.assertRaisesRegex(errors.FactsError, r"^w: level is a whole number, not 'two'$"):
             levels.parse_level("two", "w")

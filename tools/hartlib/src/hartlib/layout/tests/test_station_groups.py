@@ -181,8 +181,10 @@ class DeskAreas(Files):
             rf.read_desk_areas(path)
 
     def test_the_level_switches_given_are_each_in_one_area(self):
-        self.stops("1,A,1,,AA,\n", "stations.csv: lower switch(es) 3, 5 are in no desk area", switches={"1", "3", "5"})
-        self.stops("1,A,9,,AA,\n", "stations.csv line 2 (A)", "switch 9 is no lower switch", switches={"9x"})
+        self.stops(
+            "1,A,1,,AA,\n", "stations.csv: lower level switch(es) 3, 5 are in no desk area", switches={"1", "3", "5"}
+        )
+        self.stops("1,A,9,,AA,\n", "stations.csv line 2 (A)", "switch 9 is no lower level switch", switches={"9x"})
         self.assertEqual(len(self.areas("1,A,1,,AA,\n2,B,101,,BB,\n", switches={"1"})), 2)
 
 
