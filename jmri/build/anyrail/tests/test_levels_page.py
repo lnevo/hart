@@ -352,32 +352,6 @@ class TheInputsAreChecked(unittest.TestCase):
             with self.assertRaisesRegex(LP.LevelsPageError, "not 'x'"):
                 LP.render(Path(tmp))
 
-    def test_a_staging_drawing_without_the_terminal_switches_stops(self) -> None:
-        meta = LP.read_meta(LEVELS)
-        real = LP.read_meta
-
-        def without(levels):
-            m = real(levels)
-            m["levels"]["lower"]["labels"] = [s for s in m["levels"]["lower"]["labels"] if s != "13"]
-            return m
-
-        with mock.patch.object(LP, "read_meta", without):
-            with self.assertRaisesRegex(LP.LevelsPageError, "no Switch 7, 9, 11 and 13"):
-                LP.render(LEVELS)
-        self.assertIn("13", meta["levels"]["lower"]["labels"])
-
-    def test_a_plan_with_other_ramps_stops(self) -> None:
-        real = LP.read_meta
-
-        def one_ramp(levels):
-            m = real(levels)
-            m["ramps"] = m["ramps"][1:]
-            return m
-
-        with mock.patch.object(LP, "read_meta", one_ramp):
-            with self.assertRaisesRegex(LP.LevelsPageError, "two helix tracks and climbs within main"):
-                LP.render(LEVELS)
-
 
 if __name__ == "__main__":
     unittest.main()

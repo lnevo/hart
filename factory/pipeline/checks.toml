@@ -262,6 +262,7 @@ name = "levels-page"
 group = "static"
 cmd = ["python3", "jmri/build/anyrail/levels_page.py", "--check", "--site", "www/build/track-plan.html"]
 inputs = [
+  "jmri/layouts/hart/data/schematic/plan.json",
   "jmri/layouts/hart/data/schematic/plan_overrides.json",
   "jmri/build/anyrail/levels",
   "jmri/layouts/hart/data/block_lengths.csv",

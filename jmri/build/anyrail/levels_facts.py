@@ -11,7 +11,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root
-from hartlib.layout import block_lengths, railroad
+from hartlib.layout import block_lengths, plan_file, railroad
 from hartlib.layout import paths
 
 hartlib.root.use("speedmatch", root=paths.LAYOUT_SCRIPTS)
@@ -24,9 +24,9 @@ PASSES = re.compile(r"\(([^,()]+?), Switch 5 to Switch 15, steps (\d+) and (\d+)
 PASSES_ANY = re.compile(r"\([^()]*\bsteps\b[^()]*\)")  # a note that names passes in any wording
 SPREAD = re.compile(r"\+-(\d+(?:\.\d+)?) in over (\d+) laps")
 LOOP_START = "OS Switch 5"  # the page runs the test loop from here
-LEVEL_NAMES = {"lower": "Lower", "main": "Main", "upper": "Upper"}
+NAMED = {row.name: row for row in plan_file.read().levels}
 HELIX_PLAN_TOLERANCE_IN = 0.06  # block_lengths.csv holds one decimal
-META_KEYS = ("plan", "levels", "helix", "ramps", "max_grade_pct", "cut_cm")
+META_KEYS = ("plan", "levels", "helix", "ramps", "max_grade_pct")
 LEVEL_KEYS = ("bbox", "crossovers", "threeways", "flex_m", "ramp_m", "height_cm", "heights", "switches", "labels")
 
 
@@ -45,8 +45,8 @@ class LevelMeta(TypedDict):
     threeways: int
     flex_m: float
     ramp_m: float
-    height_cm: NotRequired[float]  # an empty upper level has none
-    heights: list[HeightCount]  # lowest first; main has two, the low line and the high line
+    height_cm: NotRequired[float]  # an empty level has none
+    heights: list[HeightCount]  # lowest first
     switches: int
     labels: list[str]
 
@@ -60,6 +60,7 @@ class HelixRun(TypedDict):
     top_cm: float
     cm: float
     below_cut_cm: float
+    cut_cm: NotRequired[float]
 
 
 class Ramp(TypedDict):
@@ -76,7 +77,7 @@ class Meta(TypedDict):
     helix: list[HelixRun]
     ramps: list[Ramp]
     max_grade_pct: float
-    cut_cm: float
+    cut_cm: NotRequired[float]  # a plan with no helix has none
 
 
 class TimedRow(NamedTuple):
@@ -90,7 +91,8 @@ class TimedRow(NamedTuple):
 
 
 class HelixRow(NamedTuple):
-    """A helix track by the name shown for it, its end switches, the height of the top one, its run and the run's share either side of the cut."""
+    """A helix track by the name shown for it, its end switches, the height of the top one, its run, the run's share either
+    side of the cut, the cut, and the levels it joins."""
 
     shown: str
     foot: str
@@ -99,6 +101,8 @@ class HelixRow(NamedTuple):
     run_in: float
     below_in: float
     above_in: float
+    cut_cm: float
+    levels: tuple[str, str]
 
 
 class LevelsPageError(Exception):
@@ -156,9 +160,10 @@ def read_meta(levels: Path) -> Meta:
             raise LevelsPageError(f"{path} has no {need!r}; rerun levels_svg.py")
     _expect(path, "plan", meta["plan"], str)
     _expect(path, "max_grade_pct", meta["max_grade_pct"], NUMBER)
-    _expect(path, "cut_cm", meta["cut_cm"], NUMBER)
+    if meta["helix"]:
+        _expect(path, "cut_cm", meta.get("cut_cm"), NUMBER)
     _expect(path, "levels", meta["levels"], dict)
-    for level in LEVEL_NAMES:
+    for level in {**NAMED, **meta["levels"]}:
         _check_level(path, level, meta["levels"].get(level))
     for key, rows in (("helix", HELIX_TYPES), ("ramps", RAMP_TYPES)):
         _check_rows(path, key, meta[key], rows)
@@ -182,7 +187,7 @@ def _check_level(path: Path, level: str, lv: object) -> None:
         raise LevelsPageError(f"{path} has no {level} level; rerun levels_svg.py")
     _expect(path, level + " level", lv, dict)
     lv = cast(dict, lv)
-    empty = level == "upper" and lv.get("switches") == 0
+    empty = lv.get("heights") == []
     missing = [k for k in LEVEL_KEYS if k not in lv and not (empty and k == "height_cm")]
     if missing:
         raise LevelsPageError(f"{path}: the {level} level has no {', '.join(missing)}; rerun levels_svg.py")
@@ -310,34 +315,59 @@ def helix_rows(meta: Meta, blocks: Mapping[str, block_lengths.Block]) -> list[He
                 f"block_lengths.csv has {blocks[h.block].plan_in} in for {h.block}"
             )
         below = inches(t["below_cut_cm"])
-        rows.append(HelixRow(h.shown, t["foot"], t["top"], t["top_cm"], run, below, run - below))
+        cut = t.get("cut_cm", meta["cut_cm"])
+        joins = (level_of(meta, t["foot"]), level_of(meta, t["top"]))
+        rows.append(HelixRow(h.shown, t["foot"], t["top"], t["top_cm"], run, below, run - below, cut, joins))
     return rows
 
 
 def drawn_levels(meta: Meta) -> list[str]:
-    """The levels that hold switches, lowest first."""
-    return [level for level in LEVEL_NAMES if meta["levels"][level]["switches"]]
+    """The levels that hold track, lowest first."""
+    return sorted(
+        (k for k, lv in meta["levels"].items() if lv["heights"]), key=lambda k: meta["levels"][k]["height_cm"]
+    )
 
 
-def climb(meta: Meta) -> Ramp | None:
-    """The one ramp from main to upper, once the plan's ramps are checked to be the two helix tracks and it."""
-    if "upper" not in drawn_levels(meta):
-        if len(meta["helix"]) != 2 or len(line_climbs(meta)) != len(meta["ramps"]) - 2:
-            raise LevelsPageError(
-                "the plan's ramps are not two helix tracks and climbs within main; the helix text needs a rewrite"
-            )
-        return None
-    climbs = [r for r in meta["ramps"] if r["foot"] == "main" and r["top"] == "upper"]
-    if len(meta["helix"]) != 2 or len(climbs) != 1 or len(meta["ramps"]) != 3:
-        raise LevelsPageError(
-            "the plan's ramps are not two helix tracks and one climb from main to upper; the helix text needs a rewrite"
-        )
-    return climbs[0]
+def title(level: str) -> str:
+    """The word for a level: plan.json's, or its own name for one plan.json does not name."""
+    return NAMED[level].title if level in NAMED else level.capitalize()
 
 
-def line_climbs(meta: Meta) -> list[Ramp]:
-    """The ramps that stay on the main level, from its low line up to its high line, shortest first."""
-    return [r for r in meta["ramps"] if r["foot"] == r["top"] == "main"]
+def base_level(meta: Meta) -> str:
+    """The level the others are measured from: the lowest with track at the plan's zero, else the lowest."""
+    drawn = drawn_levels(meta)
+    return next((k for k in drawn if any(h["cm"] == 0 for h in meta["levels"][k]["heights"])), drawn[0])
+
+
+def level_of(meta: Meta, switch: str) -> str:
+    """The level that draws a switch."""
+    for level in drawn_levels(meta):
+        if switch in meta["levels"][level]["labels"]:
+            return level
+    raise LevelsPageError(f"levels_meta.json: Switch {switch} of a helix track is on no level; rerun levels_svg.py")
+
+
+def helix_pairs(meta: Meta) -> dict[tuple[str, str], int]:
+    """{(lower level, upper level): how many helix tracks join them}, lowest first."""
+    drawn = drawn_levels(meta)
+    pairs = [(level_of(meta, t["foot"]), level_of(meta, t["top"])) for t in meta["helix"]]
+    return {p: pairs.count(p) for p in sorted(set(pairs), key=lambda p: (drawn.index(p[0]), drawn.index(p[1])))}
+
+
+def level_climbs(meta: Meta) -> list[Ramp]:
+    """The ramps from one level to another that are no helix: of those that join two levels, the longest are the helix
+    tracks."""
+    helixes = helix_pairs(meta)
+    out = []
+    for pair in dict.fromkeys((r["foot"], r["top"]) for r in meta["ramps"] if r["foot"] != r["top"]):
+        mine = sorted((r for r in meta["ramps"] if (r["foot"], r["top"]) == pair), key=lambda r: r["flex_m"])
+        out += mine[: len(mine) - helixes.get(pair, 0)]
+    return out
+
+
+def line_climbs(meta: Meta, level: str) -> list[Ramp]:
+    """The ramps that stay on a level, shortest first."""
+    return [r for r in meta["ramps"] if r["foot"] == r["top"] == level]
 
 
 def timed_groups(
