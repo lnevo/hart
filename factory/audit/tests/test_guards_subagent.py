@@ -4,12 +4,11 @@ from __future__ import annotations
 
 import json
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-from guards_case import GIT_ONLY_PATH, ROOT, load, mock_env, run
+from guards_case import GIT_ONLY_PATH, ROOT, call, load, mock_env, run
 
 SUBAGENT_GUARD = ROOT / ".claude/hooks/subagent_guard.py"
 GUARD = load(SUBAGENT_GUARD, "hart_subagent_guard_inproc")
@@ -378,9 +377,7 @@ class SubagentGuard(unittest.TestCase):
             }
             for changed in ({}, {"cwd": 5}, {"tool_input": None}):
                 text = json.dumps({**payload, **changed})
-                done = subprocess.run(
-                    [sys.executable, str(SUBAGENT_GUARD)], input=text, capture_output=True, text=True, timeout=60
-                )
+                done = call(SUBAGENT_GUARD, text)
                 self.assertEqual((done.returncode, done.stdout), (0, ""), text)
         self.assertEqual(start("make land PR=12"), 2)
 

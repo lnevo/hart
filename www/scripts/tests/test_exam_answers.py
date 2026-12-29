@@ -15,6 +15,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
+hartlib.root.use("factory/audit/tests")
+import node_host  # noqa: E402
+
 WWW = hartlib.root.REPO_ROOT / "www"
 SCRIPT = WWW / "scripts" / "build_exam_answers.js"
 RUN = WWW / "exam" / "run.js"  # the game's core; the runs and pools are in RUN_FILES
@@ -34,7 +37,7 @@ DATA = WWW / "exam" / "run-data.js"
 
 
 def node(code):
-    r = subprocess.run(["node", "-e", code], capture_output=True, text=True, timeout=60)
+    r = node_host.run(code)
     if r.returncode:
         raise AssertionError(r.stdout + r.stderr)
     return r.stdout
@@ -370,6 +373,7 @@ class ExamAnswers(unittest.TestCase):
         self.assertLess(first_ok, len(lists) * 0.6)
 
 
+@unittest.skipUnless(shutil.which("node"), "node not installed")
 class SectionNames(unittest.TestCase):
     def test_guide_game_and_cards_share_sections(self):
         index = INDEX.read_text()
