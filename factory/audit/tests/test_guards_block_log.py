@@ -214,8 +214,9 @@ import datetime, os, sys
 sys.path.insert(0, sys.argv[1])
 import block_log
 block_log.prune(datetime.datetime.now().astimezone())
+parent = os.getppid()
 print("pruned", flush=True)
-while not os.path.exists(sys.argv[2]):
+while not os.path.exists(sys.argv[2]) and os.getppid() == parent:
     block_log.prune(datetime.datetime.now().astimezone())
 """
 # why: a fork per module shares the standard library's import and nothing of the repo's, so no module sees another's log
