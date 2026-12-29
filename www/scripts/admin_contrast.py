@@ -49,9 +49,10 @@ SETTLE_S = 0.25
 READY_S = 15.0
 POLL_S = 0.1
 
-# why: goto ends at load, before the pages have drawn what they fetch; this counts fetches, body reads and DOM changes
+# why: goto ends at load, before the pages have drawn what they fetch; this counts fetches, body reads,
+# IndexedDB opens and transactions, and DOM changes
 READY_INIT = """(() => {
-  const seen = window.hartSweep = {pending: 0, changes: 0};
+  const seen = window.hartSweep = {pending: 0, db: 0, changes: 0};
   const count = (owner, name) => {
     const real = owner[name];
     owner[name] = function (...args) {
@@ -61,18 +62,31 @@ READY_INIT = """(() => {
   };
   count(window, "fetch");
   for (const name of ["json", "text", "blob", "arrayBuffer"]) count(Response.prototype, name);
+  // why: admin/vpn shows its key button only after IndexedDB answers
+  const track = (target, ends) => {
+    seen.db++;
+    let open = true;
+    const done = () => { if (open) { open = false; seen.db--; } };
+    for (const end of ends) target.addEventListener(end, done);
+    return target;
+  };
+  const open = IDBFactory.prototype.open;
+  IDBFactory.prototype.open = function (...args) { return track(open.apply(this, args), ["success", "error"]); };
+  const transaction = IDBDatabase.prototype.transaction;
+  IDBDatabase.prototype.transaction = function (...args) { return track(transaction.apply(this, args), ["complete", "abort"]); };
   new MutationObserver(() => { seen.changes++; }).observe(document, {subtree: true, childList: true, attributes: true, characterData: true});
 })()"""
 # why: an endless animation (a pulsing lamp) never finishes, so only those with an end are waited for
-READY = """(() => {
+READY = """(held => {
   const waiting = [];
-  if (document.readyState !== "complete") waiting.push("the load event");
+  if (!held && document.readyState !== "complete") waiting.push("the load event");
   if (window.hartSweep.pending) waiting.push(window.hartSweep.pending + " fetch(es)");
+  if (window.hartSweep.db) waiting.push(window.hartSweep.db + " IndexedDB call(s)");
   if (document.fonts.status !== "loaded") waiting.push("fonts");
   const moving = document.getAnimations().filter(a => (a.pending || a.playState === "running") && a.effect && a.effect.getComputedTiming().endTime !== Infinity);
   if (moving.length) waiting.push(moving.length + " transition(s) or animation(s)");
   return {waiting, changes: window.hartSweep.changes};
-})()"""
+})(%s)"""
 
 SET_PALETTE = """(id => {
   const s = document.getElementById("palette");
@@ -133,7 +147,8 @@ def wait_ready(tab: ux_cdp.Tab, path: str) -> None:
     end = time.monotonic() + READY_S
     last = None
     while True:
-        state = tab.eval(READY)
+        # why: goto holds a request that never ends and goes on without the load event, so none is coming
+        state = tab.eval(READY % json.dumps(bool(tab.held)))
         waiting = state["waiting"]
         opened = [url for url in tab.open_requests() if url not in tab.held]
         if opened:

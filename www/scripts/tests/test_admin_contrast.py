@@ -3,8 +3,10 @@
 import os
 import sys
 import tempfile
+import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from functools import partialmethod
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -86,6 +88,48 @@ class Rendered(unittest.TestCase):
                 sweep.ux_cdp.CdpError, r"/admin/rules/ never became ready in 1 s, waiting on 1 fetch"
             ):
                 sweep.run(["rules"], ["light"], ["default"], None, Path(site))
+
+    def test_a_page_that_holds_a_request_is_swept_without_its_load_event(self) -> None:
+        # why: the image never answers, so goto holds it and the load event never comes
+        release = threading.Event()
+
+        class Hanging(sweep.Quiet):
+            def do_GET(self) -> None:
+                if self.path == "/never.png":
+                    release.wait(30)
+                else:
+                    super().do_GET()
+
+        goto = partialmethod(sweep.ux_cdp.Tab.goto, timeout=1)
+        with tempfile.TemporaryDirectory() as site:
+            page = Path(site) / "admin/rules/index.html"
+            page.parent.mkdir(parents=True)
+            page.write_text('<!doctype html><p>x</p><img src="/never.png" alt="">')
+            with mock.patch.object(sweep, "Quiet", Hanging), mock.patch.object(sweep.ux_cdp.Tab, "goto", goto):
+                with mock.patch.object(sweep, "READY_S", 3), mock.patch.object(sweep.ux_cdp, "QUIET_S", 0.5):
+                    try:
+                        report = sweep.run(["rules"], ["light"], ["default"], None, Path(site))
+                    finally:
+                        release.set()
+        self.assertEqual(list(report), ["rules"])
+
+    def test_text_shown_after_an_indexeddb_call_is_measured(self) -> None:
+        # why: the transaction is kept alive for 1 s with the DOM still, then pale text appears, as vpn shows its button
+        script = """const open = indexedDB.open("t", 1);
+            open.onupgradeneeded = () => open.result.createObjectStore("k");
+            open.onsuccess = () => {
+              const tx = open.result.transaction("k"), end = Date.now() + 1000;
+              const again = () => { if (Date.now() < end) tx.objectStore("k").get(1).onsuccess = again; };
+              again();
+              tx.oncomplete = () => { document.body.innerHTML = "<p id='late' style='color:#eee'>late</p>"; };
+            };"""
+        with tempfile.TemporaryDirectory() as site:
+            page = Path(site) / "admin/rules/index.html"
+            page.parent.mkdir(parents=True)
+            page.write_text(f"<!doctype html><body style='background:#fff'><script>{script}</script>")
+            report = sweep.run(["rules"], ["light"], ["default"], None, Path(site))
+        rows = [r["el"] for pal in report["rules"]["light"].values() for r in pal["text"]]
+        self.assertTrue(any("late" in el for el in rows), rows)
 
     def test_a_status_lamp_takes_its_colour_from_its_state(self) -> None:
         # why: the lamp colours come from data-lamp alone; each state needs one colour, and no two states may share one
