@@ -57,10 +57,15 @@
 # A profile other than the live one that still uses ~/JMRI_UserFiles is refused. Paths must be
 # plain (no spaces or shell characters): StartJMRI splits them.
 #
-# SIGKILL cannot be trapped. Then the backup stays, and this run's wrappers, deploy and
-# launch_cats.sh refuse until it is gone. Recover: quit the PanelPro it left (its java runs with
-# -Dorg.jmri.profile=<profile>), then
-#   python3 tools/hosts/panelpro_profile.py restore --profile <profile.xml>
+# SIGKILL cannot be trapped, so nothing is stopped, restored or removed. First quit the PanelPro it left
+# (its java runs with -Dorg.jmri.profile=<profile>).
+#   A wrapper on a real profile (run_sml_discover.sh) leaves the backup beside it, and the wrappers, deploy
+#   and launch_cats.sh refuse until it is gone. Recover:
+#     python3 tools/hosts/panelpro_profile.py restore --profile <profile.xml>
+#   The smoke test changed only its copy, so there is no profile to restore. It leaves its private mosquitto
+#   running and its hart_panelpro.* folder in $TMPDIR (/tmp when unset; about 60 MB of copied profile and user
+#   files). Remove both by hand: kill the mosquitto whose command line names that folder's mosquitto.conf,
+#   never another one, then delete the folder.
 
 PP_LIVE_PROFILE_ID="My_JMRI_Railroad.3ef75bfd"
 source "$(dirname "${BASH_SOURCE[0]}")/../env/repo_python.sh"   # why: sets PY, the Python repo scripts run on (python3 on PATH can be another)

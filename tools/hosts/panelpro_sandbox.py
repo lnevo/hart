@@ -141,11 +141,13 @@ def allowed_patterns(profile: Path) -> list[re.Pattern[str]]:
             if o.tag.rsplit("}", 1)[-1] == "option"
         }
         channel = options.get("0 MQTTchannel", "")
-        sensor = re.escape(channel + (options.get(SENSOR_SEND) or SENSOR_TOPIC))
-        found.add(re.sub(r"\\\{\d+\\\}", "[^/]+", sensor))
-        found.add(re.escape(channel + STATE_TOPIC))
-        if options.get("LastWillTopic"):
-            found.add(re.escape(options["LastWillTopic"]))
+        channel = re.escape(channel if channel.strip() else "")
+        send = options.get(SENSOR_SEND, SENSOR_TOPIC)
+        send = send if "{0}" in send else send + "{0}"
+        found.add(channel + re.sub(r"\\\{\d+\\\}", "[^/]+", re.escape(send)))
+        will = options.get("LastWillTopic", STATE_TOPIC)
+        if will:
+            found.add(channel + re.escape(will))
     return [re.compile(p) for p in sorted(found)]
 
 
