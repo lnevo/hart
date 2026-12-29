@@ -57,14 +57,14 @@ def unknown_jobs(folders: dict[str, str], check_sh: str) -> list[str]:
 class UnitImportsTest(unittest.TestCase):
     def undeclared(self, root: Path) -> list[str]:
         missing = []
-        for name, files in jobs(root).items():
+        folder_jobs = jobs(root)
+        imports = changed_kind.import_closures((f for files in folder_jobs.values() for f in files), root)
+        for name, files in folder_jobs.items():
             pats = unit_decls.declared(name)
             assert pats is not None, f"{name}: unit_decls gives every unit_folders.csv kind CODE"
             for f in files:
                 missing += [
-                    f"{name}: {f} imports {mod}"
-                    for mod in sorted(changed_kind.import_closure(f, root))
-                    if not any(covers(p, mod) for p in pats)
+                    f"{name}: {f} imports {mod}" for mod in sorted(imports[f]) if not any(covers(p, mod) for p in pats)
                 ]
         return missing
 
