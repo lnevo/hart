@@ -1,4 +1,4 @@
-"""Each visible staging mast (schematic/masts.csv, placed by rule per ADR-024) is on the live CATS desks once,
+"""Each visible lower level mast (schematic/masts.csv, placed by rule per ADR-024) is on the live CATS desks once,
 its lamp on the edge of the block it protects."""
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ import desks  # noqa: E402  (cats/scripts/tests/desks.py: the live desks)
 
 class MastCellsTest(unittest.TestCase):
     def test_each_live_desk_has_each_mast_once_on_the_block_it_protects(self) -> None:
-        # staging's visible masts (virtual ones have no lamp); the main and upper masts (masts.csv) are
+        # the lower level's visible masts (virtual ones have no lamp); the main and upper masts (masts.csv) are
         # check_layout_facts' check_level_desk
         want = {m["mast"] for m in facts_check.staging_mast_rows() if not m["system_name"].startswith("IF$vsm:")}
         protects = facts_check.protected_blocks()

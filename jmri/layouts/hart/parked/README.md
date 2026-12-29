@@ -89,7 +89,7 @@ it puts on the "Dispatcher System" panel). It leaves the mast icons, the caption
 the build wrote them. So the repair has no mast or caption pass: the hand-drawn panel's polish `--overlap-cleanup`
 (which re-hid the virtual masts) and its caption styles are not needed after Stage 1.
 
-## Staging panel lamps
+## Lower level panel lamps
 
 `lower_panel_lamps.json` holds the occupancy lamps and Dispatcher station clusters of the lower level "HART Railroad"
 panel. The owner decided on 2026-11-17 that they belong with the Dispatcher System, so the build

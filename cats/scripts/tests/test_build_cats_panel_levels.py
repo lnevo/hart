@@ -480,8 +480,8 @@ class CommittedMainAndUpper(unittest.TestCase):
         self.assertFalse(hidden & names)
 
     def test_each_helix_track_is_one_block_on_the_desk(self):
-        """The plugin joins each helix track drawn on staging and on main or upper logically (SHARED), so a train runs
-        from staging to the main and upper levels on the desk, and the join parts no blocks: each
+        """The plugin joins each helix track drawn on the lower level and on main or upper logically (SHARED), so a
+        train runs from the lower level to the main and upper levels on the desk, and the join parts no blocks: each
         helix track is one desk block, bound once, to the virtual sensor of its helix block, with its planned
         detector on helix node 41."""
         root = ET.parse(B.OUT).getroot()

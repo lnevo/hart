@@ -11,8 +11,9 @@ plan_overrides.json, and preferences.json's track_labels for the names shown); n
 disagrees with another source, or a source that is missing, raises LevelsPageError, which main() prints as the exit
 message.
 
-Staging is drawn and signalled on the plan's lengths. block_lengths_measured.csv holds a timed length only for the blocks a loco
-was timed over (the test loop and the Switch 5 to Switch 15 run); the page sets those next to the plan's.
+The lower level is drawn and signalled on the plan's lengths. block_lengths_measured.csv holds a timed length only for
+the blocks a loco was timed over (the test loop and the Switch 5 to Switch 15 run); the page sets those next to the
+plan's.
 """
 
 from __future__ import annotations
@@ -61,7 +62,7 @@ from levels_svg import switch_key  # noqa: E402
 TURNOUT_LABEL = re.compile(r'<text class="tl" x="([\d.-]+)" y="([\d.-]+)">([^<]*)</text>')
 PLAN_VERSION = re.compile(r"\d+(\.\d+)*[A-Za-z]?")
 SCALE_BAR_CM = 10  # the room under the drawing that keeps the scale bar off the track
-TERMINAL_SWITCHES = {"7", "9", "11", "13"}  # the staging text names these
+TERMINAL_SWITCHES = {"7", "9", "11", "13"}  # the lower level text names these
 
 
 class Sections(NamedTuple):
@@ -238,7 +239,9 @@ def intro_text(meta: Meta) -> str:
 
 def staging_text(low: LevelMeta, fig: str) -> str:
     if not set(low["labels"]) >= TERMINAL_SWITCHES:
-        raise LevelsPageError("the staging drawing has no Switch 7, 9, 11 and 13; the engine terminal text needs them")
+        raise LevelsPageError(
+            "the lower level drawing has no Switch 7, 9, 11 and 13; the engine terminal text needs them"
+        )
     return (
         '<div class="key"><span class="k-trk">track</span><span class="k-ramp">helix, below its top layer</span></div>'
         + fig

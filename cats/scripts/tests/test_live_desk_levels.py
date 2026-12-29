@@ -69,7 +69,7 @@ class LiveDeskLevels(unittest.TestCase):
         self.assertEqual(drawn & LEVEL_MASTS, LEVEL_MASTS)
 
     def test_main_and_upper_take_the_desk_discipline_and_their_virtual_sensors(self) -> None:
-        # CTC on the CTC desk, as staging is: CATS holds their signals and releases them;
+        # CTC on the CTC desk, as the lower level is: CATS holds their signals and releases them;
         # ABS on the ABS twin. Each reports its virtual occupancy sensor.
         bound = json.loads(BINDINGS.read_text(encoding="utf-8"))["blocks"]
         level = {

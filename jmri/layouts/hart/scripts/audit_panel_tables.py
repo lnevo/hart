@@ -51,8 +51,8 @@ def audit_forbidden_mqtt_sensors(root: ET.Element, audit: Audit) -> None:
 
 # Layout Editor stores continuingSense as the JMRI constant (CLOSED=2, THROWN=4, UNKNOWN=1); "1" draws both legs and
 # ignores the table's Closed/Thrown. CLOSED is the continuing (through) leg of the Princess turnouts (Switch 37 and
-# 39, DCC 114 and 115) and of the crossovers of Switch 7, 23 and 35 (MQTT CLOSED = through mains). The staging
-# switch numbers; their Layout Editor idents are switches.csv's le_ident (continuing_closed_idents).
+# 39, DCC 114 and 115) and of the crossovers of Switch 7, 23 and 35 (MQTT CLOSED = through mains). The lower
+# level switch numbers; their Layout Editor idents are switches.csv's le_ident (continuing_closed_idents).
 CONTINUING_CLOSED_SWITCHES = (39, 37, 23, 35, 7)
 AAR_2_HEAD = "IF$shsm:AAR-1946:SL-2-high-abs"
 AAR_2_HEAD_DISABLED = (
@@ -67,8 +67,8 @@ AAR_2_HEAD_DISABLED = (
 
 
 def continuing_closed_idents(path: Path | None = None) -> tuple[str, ...]:
-    """The Layout Editor idents of CONTINUING_CLOSED_SWITCHES: their staging rows' le_ident in switches.csv (`path`,
-    default this checkout's). FactsError when one of them has no staging row with an le_ident."""
+    """The Layout Editor idents of CONTINUING_CLOSED_SWITCHES: their lower level rows' le_ident in switches.csv
+    (`path`, default this checkout's). FactsError when one of them has no lower level row with an le_ident."""
     rows = railroad_facts.read_switch_rows(railroad_facts.Sources.under().switches if path is None else path)
     ident = {
         r.switch: r.le_ident
@@ -78,7 +78,7 @@ def continuing_closed_idents(path: Path | None = None) -> tuple[str, ...]:
     missing = [n for n in CONTINUING_CLOSED_SWITCHES if n not in ident]
     if missing:
         raise railroad_facts.FactsError(
-            f"switches.csv gives no staging le_ident for Switch {', '.join(map(str, missing))}"
+            f"switches.csv gives no lower level le_ident for Switch {', '.join(map(str, missing))}"
         )
     return tuple(ident[n] for n in CONTINUING_CLOSED_SWITCHES)
 

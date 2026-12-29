@@ -89,8 +89,8 @@ class Levels(unittest.TestCase):
         self.assertEqual(L.nearest_level(10.7, HEIGHTS, "T9"), "upper")
 
     def plan(self, step=100):
-        """A helix track of five pieces on one circle from staging to main, each turning `step` degrees, a climb from
-        main to upper (piece 5), and a flat piece on each level (6 to 8)."""
+        """A helix track of five pieces on one circle from the lower level to main, each turning `step` degrees, a climb
+        from main to upper (piece 5), and a flat piece on each level (6 to 8)."""
         zs = [-38.1 + 38.1 * k / 5 for k in range(6)]
         return [arc(k, step * k, step * (k + 1), zs[k], zs[k + 1]) for k in range(5)] + [
             flex(5, 1000, 0.0, 10.79),
@@ -339,7 +339,7 @@ class Plan56I(unittest.TestCase):
             if len(p["ends"]) == 2 and abs(p["ends"][0]["z"] - p["ends"][1]["z"]) > L.anyplan().LEVEL_CM
         )
         self.assertEqual(flat + sloped, sum(1 for p in self.parts if len(p["ends"]) == 2))
-        # each helix track's top layer ends inside one piece, drawn in two parts (main level and staging)
+        # each helix track's top layer ends inside one piece, drawn in two parts (main level and lower level)
         drawings = [text for name, text in self.files.items() if name.endswith(".svg")]
         self.assertEqual(len(drawings), 2)
         self.assertEqual(sum(text.count('class="ramp"') for text in drawings), sloped + 2)

@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""Draw the staging, main and upper levels of an AnyRail plan to scale, as SVG fragments.
+"""Draw the lower, main and upper levels of an AnyRail plan to scale, as SVG fragments.
 
     python3 jmri/build/anyrail/levels_svg.py [PLAN.any] [OUT_DIR] [--check]
 
@@ -12,12 +12,12 @@ only the railroad's track is read (plan_source.railroad_parts), so no scenery or
 
 Coordinates are plan centimetres, y down, so the drawings line up. What a drawing holds:
 
-- A level is the heights its turnouts sit at: staging below HELIX_CUT_CM, main and upper by the bands of
+- A level is the heights its turnouts sit at: the lower level below HELIX_CUT_CM, main and upper by the bands of
   plan_overrides.json. Main has two, the low line and the high line, in one drawing. A flat flex piece goes to the level it lies at. An upper level with no band is empty.
 - A flex piece whose ends differ in height is a ramp (the helix, and a climb on the main level or to the upper level), drawn dotted. A
-  helix track that starts on staging is drawn on the level it reaches for its top layer, down to where it first
-  passes under itself or under the other helix track, and on staging below that. A staging climb of less than one
-  turn is split at HELIX_CUT_CM, the cut the schematic parts the levels at (also each track's share in
+  helix track that starts on the lower level is drawn on the level it reaches for its top layer, down to where it first
+  passes under itself or under the other helix track, and on the lower level below that. A lower level climb of less
+  than one turn is split at HELIX_CUT_CM, the cut the schematic parts the levels at (also each track's share in
   levels_meta.json); a climb that starts higher is drawn on the level it climbs from.
 - A turnout is labelled with the owner's switch number from the relabel edit of the lower or main_upper section of
   plan_overrides.json, by its position in the plan drawn; one the edits do not name carries its T number.
@@ -79,7 +79,7 @@ def switch_key(label: str) -> tuple[int, str]:
 OVERLAP_CM = 1.5  # a helix track lies this close in plan to where it ran one turn higher
 SELF_GAP_CM = 100.0  # ... and that far back along the track, so a piece's own next points never count
 CLEAR_CM = 1.0  # another helix track this much higher where they cross is over this one
-HELIX_CUT_CM = -5.0  # the height that parts staging's graph from the main and upper graph (anyplan --cut -5)
+HELIX_CUT_CM = -5.0  # the height that parts the lower level's graph from the main and upper graph (anyplan --cut -5)
 HEIGHTS_OF: dict[Level, int] = {
     "lower": 1,
     "main": 2,
@@ -252,9 +252,10 @@ class LevelBand(NamedTuple):
 
 
 def level_bands() -> list[LevelBand]:
-    """The bands, lowest first: staging's lies below HELIX_CUT_CM, the others are the levels of the levels.bands of
-    plan_overrides.json. Bands of one level are one band here, up to the highest: the Coke Works is a band of the main
-    level's schematic, split off by switch number, and no level of the plan. HEIGHTS_OF gives each level's heights."""
+    """The bands, lowest first: the lower level's lies below HELIX_CUT_CM, the others are the levels of the levels.bands
+    of plan_overrides.json. Bands of one level are one band here, up to the highest: the Coke Works is a band of the
+    main level's schematic, split off by switch number, and no level of the plan. HEIGHTS_OF gives each level's
+    heights."""
     overrides = railroad_facts.read_plan_overrides(railroad_facts.Sources.under().plan_overrides, OVERRIDES["main"])
     try:
         places = plan_bands.band_places(overrides.data)
@@ -408,7 +409,7 @@ def _higher(a: Point3, q: Point3, other: Segment3) -> bool:
 
 
 def top_layers(parts: Sequence[Part], links: Sequence[Link], chains: Sequence[set[int]]) -> dict[int, TopLayer | None]:
-    """{chain index: top layer or None} for the helix tracks from staging: each cut where it first passes under
+    """{chain index: top layer or None} for the helix tracks from the lower level: each cut where it first passes under
     itself or under a higher part of another track. Every other track is taken whole, so the result does not depend
     on the order the tracks are taken in."""
     walks = {n: helix_walk(parts, links, c) for n, c in enumerate(chains)}
@@ -440,9 +441,10 @@ def _helix_spans(parts: Sequence[Part], chains: Sequence[set[int]], heights: Hei
 
 
 def _helix_piece_level(p: Part, top: Level, bottom: Level, layer: TopLayer | None) -> Level:
-    """The level a helix piece is drawn on. A helix track from staging is drawn on the level it reaches for its top
-    layer and on staging below it (the piece the layer ends in is split, see Assignment.partial); a staging climb of
-    less than one turn is split at HELIX_CUT_CM; any other climb is drawn on the level it climbs from."""
+    """The level a helix piece is drawn on. A helix track from the lower level is drawn on the level it reaches for
+    its top layer and on the lower level below it (the piece the layer ends in is split, see Assignment.partial); a
+    lower level climb of less than one turn is split at HELIX_CUT_CM; any other climb is drawn on the level it climbs
+    from."""
     if layer:
         return top if p["index"] in layer.whole else bottom
     if bottom == LEVELS[0]:

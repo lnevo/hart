@@ -23,7 +23,7 @@ on the next block (at a route's end, the next mast's first block), the rest opti
 a route that leaves the clear path at an Approach check adds its blocks up to the yard switch as optional. An
 Approach block on one half of a split loop block (det:block:X#1 and #2) brings the other half.
 
-Staging heads (masts.csv level 1) are ruled; on a main or upper head every call past the picking switch is the
+Lower level heads (masts.csv level 1) are ruled; on a main or upper head every call past the picking switch is the
 advisor's proposal (status "proposed") until the owner rules it from the page's review table.
 """
 
