@@ -74,6 +74,17 @@ lost_jobs = [[0, 10], [1, 9], [3, 7], [6, 5]]
 late_jobs = [[0, 10], [1, 9], [3, 7], [6, 5]]
 questions_unprompted = [[0, 10], [1, 8], [3, 5]]
 
+# 10 is what good looks like, 8 is good enough; a new target is not fitted to the last reading
+[ax."Agents managed well"]
+helpers_finished_share = [[0.99, 10], [0.95, 8], [0.9, 6], [0.8, 3]]
+named_agent_launch_share = [[0.9, 10], [0.8, 8], [0.6, 5]]
+sessions_context_full_share = [[0, 10], [0.05, 8], [0.1, 6], [0.25, 3]]
+
+[ax."Work made easy"]
+ready_own_steps_pass_share = [[0.99, 10], [0.95, 8], [0.9, 6], [0.8, 3]]
+session_start_hook_seconds = [[2, 10], [5, 8], [10, 6], [20, 3]]
+fixable_failed_call_share = [[0, 10], [0.01, 8], [0.03, 5]]
+
 [ux."Navigation and wayfinding"]
 ux_navigation = [[0, 0], [10, 10]]
 

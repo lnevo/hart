@@ -61,6 +61,16 @@ class Scoring(unittest.TestCase):
         self.assertEqual((got["value"], got["label"]), (10.0, "v2-repo"))
         self.assertNotIn("4 Drift", [a["area"] for a in got["breakdown"]["areas"]])
 
+    def test_agent_experience_is_scored_only_on_all_six_measures(self) -> None:
+        best = {k: table[0][0] for tables in RUBRIC["ax"].values() for k, table in tables.items()}
+        self.assertEqual(len(best), 6)
+        got = self.score("ax", lambda t, r: ({**best, "jobs_merged": 4}, {"errors": {"guards": "OSError"}}))
+        self.assertEqual((got["value"], got["label"]), (10.0, "v3"))
+        for name in best:
+            short = {k: v for k, v in best.items() if k != name}
+            with self.subTest(name):
+                self.assertIsNone(self.score("ax", lambda t, r, short=short: (short, {}))["value"])
+
     def test_a_missing_measure_gives_no_value(self) -> None:
         short = {k: v for k, v in DATA.items() if k != "sidecars_pass_share"}
         got = self.score("data", lambda t, r: (short, {}))
