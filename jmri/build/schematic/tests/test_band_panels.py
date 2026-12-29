@@ -27,15 +27,8 @@ import band_panels as bp  # noqa: E402
 import build_layout_le as ble  # noqa: E402
 import publish_draft as pd  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
+from plugin_needed import skip_or_fail  # noqa: E402
 from repo_read_only import repo_read_only  # noqa: E402
-
-
-def plugin_here() -> bool:
-    try:
-        ble.plugin()
-    except ble.BuildError:
-        return False
-    return True
 
 
 @functools.cache
@@ -64,9 +57,12 @@ def marker(el) -> bool:
     return el.tag == "positionablelabel" and el.get("text") == tables.GENERATED_PANEL_MARKER
 
 
-@unittest.skipUnless(plugin_here(), "the schematic-maps plugin is not checked out")
 class RealBuild(unittest.TestCase):
     def setUp(self) -> None:
+        try:
+            ble.plugin()
+        except ble.BuildError as exc:
+            skip_or_fail(exc)
         self.before, self.after, self.report = built()
         self.full = panel(self.after, bp.FULL_PANEL)
         self.bands = {r["name"]: panel(self.after, r["name"]) for r in self.report}

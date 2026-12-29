@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 import sys
 import unittest
@@ -13,6 +14,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/status", "factory/agent")
 import layout  # noqa: E402
 import work  # noqa: E402
+from test_private_hosts import tracked_files  # noqa: E402
 from test_status_portal import ROOT, TZ  # noqa: E402
 
 
@@ -122,11 +124,11 @@ class PagesTest(unittest.TestCase):
     # why: The page source is public: it names no house network, ISP or LAN address (those come with the data).
 
     def test_no_private_network_details_in_the_page_source(self):
-        site = ROOT / "factory" / "status"
-        text = "\n".join(
-            p.read_text(encoding="utf-8")
-            for p in site.rglob("*")
-            if p.suffix in (".html", ".js", ".css", ".json", ".py")
-        )
+        text = {
+            rel: re.sub(r"\bEastern\b", "", (ROOT / rel).read_text(encoding="utf-8"))
+            for rel in tracked_files()
+            if rel.startswith(("factory/status/", "www/")) and not rel.startswith("www/scripts/tests/")
+            if rel.endswith((".html", ".js", ".css", ".json", ".jsonl", ".py", ".md", ".csv", ".php", ".svg", ".txt"))
+        }
         for word in ("Easte", "Fios", "Verizon", "10.0.0.", "192.168."):
-            self.assertNotIn(word, text)
+            self.assertEqual([], [rel for rel in text if word in text[rel]])

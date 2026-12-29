@@ -12,10 +12,11 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("jmri/build/schematic")
+hartlib.root.use("jmri/build/schematic/tests", "jmri/build/schematic")
 
 import le_common  # noqa: E402
 import le_structure as S  # noqa: E402
+from plugin_needed import skip_or_fail  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 
 PANEL = """<LayoutEditor name="HART Railroad">
@@ -149,16 +150,13 @@ class StructureTest(unittest.TestCase):
             S.read_panel(Path("/nope/nope.xml"))
 
 
-def plugin_here() -> bool:
-    try:
-        le_common.plugin()
-    except le_common.BuildError:
-        return False
-    return True
-
-
-@unittest.skipUnless(plugin_here(), "the schematic-maps plugin is not checked out")
 class LivePanelTest(unittest.TestCase):
+    def setUp(self) -> None:
+        try:
+            le_common.plugin()
+        except le_common.BuildError as exc:
+            skip_or_fail(exc)
+
     def test_the_live_panel_moved_keeps_its_structure(self):
         slots = le_common.slots_module()
         live = S.read_panel(paths.REPO_TABLES_XML)

@@ -13,9 +13,10 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("jmri/build/schematic")
+hartlib.root.use("jmri/build/schematic/tests", "jmri/build/schematic")
 
 from hartlib.layout import devices  # noqa: E402
+from plugin_needed import skip_or_fail  # noqa: E402
 
 REPO = hartlib.root.REPO_ROOT
 DATA = "jmri/layouts/hart/data"
@@ -88,7 +89,7 @@ class SmlCurrentTest(unittest.TestCase):
         try:
             ble.plugin()
         except Exception as exc:  # noqa: BLE001
-            self.skipTest(f"schematic-maps plugin: {exc}")
+            skip_or_fail(exc)
         import build_tables as bt
         import publish_draft as pd
 
@@ -126,7 +127,7 @@ class SmlCurrentTest(unittest.TestCase):
 
             ble.plugin()
         except Exception as exc:  # noqa: BLE001
-            self.skipTest(f"schematic-maps plugin: {exc}")
+            skip_or_fail(exc)
         self.assertIsNone(self.cs.verdict(self.cs.STAMP, self.cs.base_digest()))
 
 

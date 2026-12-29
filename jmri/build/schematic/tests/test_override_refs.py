@@ -1,6 +1,6 @@
 """The plan overrides name junctions the way the railroad does, not by the plan's part numbers where the plan has a
 better handle: the milepost route names crossover 35's half by its track (35@East Lead), and the three-way's halves are
-named by their part ids. Needs the schematic-maps plugin for the lookups (skipped without it)."""
+named by their part ids. Needs the schematic-maps plugin for the lookups (plugin_needed.py)."""
 
 import csv
 import json
@@ -14,9 +14,10 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("jmri/build/schematic")
+hartlib.root.use("jmri/build/schematic/tests", "jmri/build/schematic")
 import publish_draft as pd  # noqa: E402
 from hartlib.layout import layer_files, relabel_places, track_names  # noqa: E402
+from plugin_needed import skip_or_fail  # noqa: E402
 
 STAGING = layer_files.merged_section("staging", pd.DATA)
 MAIN_UPPER = layer_files.merged_section("main_upper", pd.DATA)
@@ -90,7 +91,7 @@ class Refs(unittest.TestCase):
         try:
             sheet, _le, _core = bl.plugin()
         except bl.BuildError as exc:
-            self.skipTest(str(exc))
+            skip_or_fail(exc)
         from schematic import edits
 
         graph = json.loads((pd.GRAPHS / "main.json").read_text())
@@ -110,24 +111,20 @@ class Refs(unittest.TestCase):
 
     def test_both_names_resolve_in_the_plugin(self):
         import build_layout_le as bl
+        import direction_breaks
 
         try:
             sheet, _le, _core = bl.plugin()
         except bl.BuildError as exc:
-            self.skipTest(str(exc))
+            skip_or_fail(exc)
         from schematic import edits
 
         graph = json.loads((pd.GRAPHS / "main.json").read_text())
         g = sheet.prepare(graph, dict(sheet.options("main_upper", pd.DATA)), set())
         three_way = next(n for n in graph["nodes"] if n.startswith("TO_3W") and n.endswith("-1"))
         self.assertEqual(g["nodes"][edits.by_label(g, three_way)]["label"], "135")
-        try:
-            sg = sheet.prepare(
-                json.loads((pd.GRAPHS / "staging.json").read_text()), dict(sheet.options("staging", pd.DATA)), set()
-            )
-            half = edits.by_label(sg, "35@East Lead")
-        except Exception as exc:  # a plugin older than label@track
-            self.skipTest(f"the plugin does not know label@track yet: {exc}")
+        sg = direction_breaks.prepared()["staging"][0]  # the merged layers: the hand file's ends hold no names
+        half = edits.by_label(sg, "35@East Lead")
         self.assertEqual(sg["nodes"][half]["alias"], "35A")
 
 

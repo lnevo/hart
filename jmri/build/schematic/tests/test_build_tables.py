@@ -27,15 +27,15 @@ import publish_draft as pd  # noqa: E402
 from hartlib.layout import bands, paths  # noqa: E402
 from hartlib.layout import tables, tables_sml  # noqa: E402
 from hartlib.layout import tables_build as tb  # noqa: E402
+from plugin_needed import skip_or_fail  # noqa: E402
 from repo_read_only import repo_read_only  # noqa: E402
 
 
-def plugin_here() -> bool:
+def need_plugin() -> None:
     try:
         bt.ble.plugin()
-    except bt.ble.BuildError:
-        return False
-    return True
+    except bt.ble.BuildError as exc:
+        skip_or_fail(exc)
 
 
 @functools.cache
@@ -51,9 +51,9 @@ def run(*argv) -> tuple[int, str, str]:
     return code, out.getvalue(), err.getvalue()
 
 
-@unittest.skipUnless(plugin_here(), "the schematic-maps plugin is not checked out")
 class Generated(unittest.TestCase):
     def setUp(self) -> None:
+        need_plugin()
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp)
 
@@ -231,12 +231,12 @@ if __name__ == "__main__":
     unittest.main()
 
 
-@unittest.skipUnless(plugin_here(), "the schematic-maps plugin is not checked out")
 class DiscoveryDigest(unittest.TestCase):
     """discovery_digest keeps what stock SML discovery reads and drops geometry."""
 
     @classmethod
     def setUpClass(cls) -> None:
+        need_plugin()
         with repo_read_only(), pd.cache_on(), contextlib.redirect_stdout(io.StringIO()):
             cls.base, _ = bt.generate(with_logic=False)
 

@@ -15,11 +15,12 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("jmri/build/schematic")
+hartlib.root.use("jmri/build/schematic/tests", "jmri/build/schematic")
 from hartlib.layout import devices  # noqa: E402
 from hartlib.layout import level_devices as L  # noqa: E402
 from hartlib.layout import startup_logixng  # noqa: E402
 from hartlib.layout import tables_sections, tables_build as tb  # noqa: E402
+from plugin_needed import skip_or_fail  # noqa: E402
 
 BLOCKS = ["107-109", "OS225a"]
 SENSORS = [L.SENSOR_PREFIX + b for b in BLOCKS]
@@ -102,7 +103,7 @@ class StartupThrown(unittest.TestCase):
         try:
             ble.plugin()
         except ble.BuildError as exc:  # the schematic-maps plugin is not checked out here, or not at its pin
-            self.skipTest(f"no schematic: {exc}")
+            skip_or_fail(exc)
         bands, _joined, _runs, _corners = bdm.solve()
         self.assertEqual(bdm.startup_thrown(bands), set())  # no loop on the main level to line up
 
