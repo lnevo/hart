@@ -277,7 +277,7 @@ class KindsTest(ContractCase):
             "site/crew/maps/schematic/system-schematic.svg",
             "site/docs/index.html",
         )
-        # why: outputs of the tables file that a graph does not free
+        # why: outputs that a graph does not free; the tables file frees all but the schematic's note
         others = (
             "outputs/docs/ops/schematic-system-draft.md",
             "outputs/www/data/layout-index.json",
@@ -302,7 +302,8 @@ class KindsTest(ContractCase):
             "jmri/build/schematic/publish_draft.py",
         )
         old, new = ({p: text for p in (*drawings, *others)} for text in (b"1", b"2"))
-        self.assertEqual([], self.diffed(old, new, (tables,))[0])
+        note = "changed outputs/docs/ops/schematic-system-draft.md (source)"
+        self.assertEqual([note], self.diffed(old, new, (tables,))[0])
         for graph in graphs:
             lines, notes = self.diffed(old, new, (graph,))
             self.assertEqual([f"changed {p} (source)" for p in others], lines, graph)
@@ -318,7 +319,6 @@ class KindsTest(ContractCase):
         readme = "docs/wiring/README.md"
         tied = {
             tables: (
-                "outputs/docs/ops/schematic-system-draft.md",
                 "outputs/www/data/tables-browser.json",
                 "outputs/www/data/wiring-inventory.json",
                 "site/behind/wiring.html",
