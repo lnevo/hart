@@ -28,7 +28,7 @@ class RepoData(unittest.TestCase):
         self.assertEqual(rr.hands["123"].hand, "R")
         # plan 5.6I: 18 home masts and 14 virtual destination masts on the main level
         self.assertEqual(len([r for r in rr.masts if r["level"] in (2, 3)]), 32)
-        self.assertEqual(len(rr.masts), 62)  # with staging's 30, one file
+        self.assertEqual(len(rr.masts), 62)  # with the lower level's 30, one file
         fails, known = R.run_check(rr)
         self.assertEqual(fails, [])
         self.assertEqual(known, [])
@@ -126,23 +126,25 @@ class Invariants(Copy):
 
     def test_lcos_nodes(self) -> None:
         self.edit("switches", "2,103,103,,,,L,plan,North,", "2,103,103,,,,L,plan,Attic,")
-        self.edit("lcos_nodes", "1,Peninsula,4,", "2,Peninsula,4,")  # a staging node given to the main level
-        self.edit("lcos_nodes", "1,North,12,", "1,North,62,")  # and one that staging uses, left out
+        self.edit("lcos_nodes", "1,Peninsula,4,", "2,Peninsula,4,")  # a lower level node given to the main level
+        self.edit("lcos_nodes", "1,North,12,", "1,North,62,")  # and one that the lower level uses, left out
         got = self.problems("lcos-nodes")
         self.assertIn("no main or upper node in lcos_nodes.csv for Attic (switches 103)", got)
         self.assertTrue(
-            any("node 4 is level 2, but it is staging's (turnout Switch 1 (M2T408))" in p for p in got), got
+            any("node 4 is level 2, but it is the lower level's (turnout Switch 1 (M2T408))" in p for p in got), got
         )
-        self.assertTrue(any(p.startswith("staging node 12 (") and "is not in lcos_nodes.csv" in p for p in got), got)
+        self.assertTrue(
+            any(p.startswith("lower level node 12 (") and "is not in lcos_nodes.csv" in p for p in got), got
+        )
 
     def test_the_committed_nodes_hold(self) -> None:
-        """lcos_nodes.csv lists every level's nodes: staging's as built, main and upper's to hand out."""
+        """lcos_nodes.csv lists every level's nodes: the lower level's as built, main and upper's to hand out."""
         self.assertEqual(self.problems("lcos-nodes"), [])
         nodes = R.Railroad(self.src, upto="inputs").lcos_nodes
         self.assertEqual({n.node for n in nodes if n.level == 1}, {0, 1, 2, 3, 4, 5, 11, 12, 13})
 
     def test_a_staging_rows_node_is_its_addresss(self) -> None:
-        """The node of a packed address in a staging system name (a head inside a mast's too) is the row's node."""
+        """The node of a packed address in a lower level system name (a head inside a mast's too) is the row's node."""
         self.assertEqual(self.problems("lcos-nodes"), [])
         change(self.src.devices, ("1", "turnout", "Switch 1"), node="3")
         change(self.src.devices, ("1", "mast", "Mast 6LB"), node="12")
@@ -167,7 +169,7 @@ class Invariants(Copy):
         drop(self.src.devices, ("1", "turnout", "Switch 997"))
         change(self.src.devices, ("1", "turnout", "Switch 1"), dcc="")
         self.assertIn(
-            "Switch 1 (switches.csv): devices.csv has no staging turnout row with a system_name and dcc",
+            "Switch 1 (switches.csv): devices.csv has no lower level turnout row with a system_name and dcc",
             self.problems("staging-devices"),
         )
 
@@ -182,7 +184,7 @@ class Invariants(Copy):
         # a leg's ID is a device of the master (read_switch_rows), but here an occupancy, not a block
         self.edit("switches", "1,1,,os:1,os:3,block:1C-5A,", "1,1,,os:1,os:3,det:os:3,")
         self.assertIn(
-            "Switch 1 (switches.csv): thrown leg BS Switch 3 is no staging block row of the device master",
+            "Switch 1 (switches.csv): thrown leg BS Switch 3 is no lower level block row of the device master",
             self.problems("staging-blocks"),
         )
 
@@ -257,7 +259,7 @@ class Invariants(Copy):
         self.assertTrue(any("occupancy BS Switch 107 is on node 22, no level 2 node" in p for p in got), got)
 
     def test_a_helix_block_is_never_on_a_staging_node(self) -> None:
-        """A helix block may sit on either main or upper node, never on one of staging's (as built)."""
+        """A helix block may sit on either main or upper node, never on one of the lower level's (as built)."""
         change(self.src.devices, self.key("occupancy", "BS Helix Outer"), node="11")
         got = self.problems("device-map")
         self.assertTrue(any("occupancy BS Helix Outer is on node 11, no level 2 node" in p for p in got), got)
@@ -289,10 +291,10 @@ class Invariants(Copy):
         )
 
     def test_name_clash(self) -> None:
-        """The staging switches' DCC addresses are aliases "DCC <n>", not "Switch <n>": an alias
+        """The lower level switches' DCC addresses are aliases "DCC <n>", not "Switch <n>": an alias
         named like a main level turnout would rename it in a rename pass."""
         self.assertEqual(self.problems("name-clash", upto="device_map"), [])
-        # a staging row named like a main turnout is the clash
+        # a lower level row named like a main turnout is the clash
         self.add_staging_row(
             layer="turnout",
             role="turnout",
@@ -305,7 +307,7 @@ class Invariants(Copy):
         self.assertEqual(len(got), 1, got)
         self.assertEqual(
             got[0],
-            "devices.csv: Switch 107 (level 1, turnout): staging turnout Switch 107 is "
+            "devices.csv: Switch 107 (level 1, turnout): lower level turnout Switch 107 is "
             "level 2 turnout Switch 107 as well",
         )
 
@@ -351,7 +353,7 @@ class Invariants(Copy):
 
 class Known(unittest.TestCase):
     def broken_rows(self) -> R.StagingDevices:
-        """The repo's staging rows with one more turnout on Switch 1's DCC address."""
+        """The repo's lower level rows with one more turnout on Switch 1's DCC address."""
         path = R.Sources.under().devices
         rows = R.read_staging_rows(path) + [
             (
@@ -552,7 +554,7 @@ class SmallHelpers(Copy):
             R.Railroad(self.src, upto="nope")
 
     def test_the_staging_rows_are_read_once(self) -> None:
-        """staging_devices and switches both start from one read of staging's rows of devices.csv."""
+        """staging_devices and switches both start from one read of the lower level's rows of devices.csv."""
         reads = []
         real = R.read_staging_rows
         self.addCleanup(setattr, R, "read_staging_rows", real)

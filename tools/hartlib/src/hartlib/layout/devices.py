@@ -8,13 +8,13 @@ the level-less devices a Store split takes in (full rows, keyed by layer and use
 (merge: a non-empty field cell wins; a field row whose ID no generated row has is an error), so readers see one
 master. A builder reads the owner's cells from field_index(), never back from its own last output; the one
 read-back it makes is its name memory (allocated_names). Before the split the master was one file, devices.csv.
-Staging, main and upper are one structure; a level differs only in column values. devices.columns.csv describes every
+Lower, main and upper are one structure; a level differs only in column values. devices.columns.csv describes every
 column, and a test holds the two files to each other both ways. Every reader gets its rows from the master (load,
 device_map_lines below); a cp cell holds place ids, which readers see as names (hartlib.layout.places). The two device maps,
 the public name map and its six pnm_ columns are gone (R9e, ADR-029): their facts are in the master's own columns.
 
 The master's values.
-- level 1 staging, 2 main, 3 upper. layer: turnout, fb, block, occupancy, mast, head, sensor.
+- level 1 lower, 2 main, 3 upper. layer: turnout, fb, block, occupancy, mast, head, sensor.
 - assignment: field (the physical device is in JMRI: jmri_name is system_name), virtual (an internal stand-in; the
   system_name, if any, is the planned device), none (no JMRI name from this row), spare (a detector with no block).
 - role: what the device is (ROLES). Readers test it, never a name prefix.
@@ -24,7 +24,7 @@ The master's values.
   row with a level and unique on its level; empty on a Store's level-less row. Every field row with a level is keyed
   by it (KEY), so a rename touches no key; the name store (hartlib.layout.track_names) reads a field block row's name by it.
 - user_name: the generated file names every row; a field row's user_name is the owner's name, which the merged view
-  shows. A builder gives it as the row's name (staging's builders take it from the field row), and a write that
+  shows. A builder gives it as the row's name (the lower level's builders take it from the field row), and a write that
   renames a device lists the Operations Pro copies of the old name and warns on a mast (hartlib.layout.device_changes).
 - written_by: the script that writes the row, one of WRITERS (the one place a later merge of builders changes);
   every row with a level has one, and only a Store's level-less device (the field file's) has none. A writer
@@ -215,7 +215,7 @@ class Index:
 
     def rows(self, layer: str, name: str) -> tuple[tuple[int, MasterRow], ...]:
         """(line, row) of every row of `layer` named `name`: one per level the device is on (a helix block is a row
-        on staging and one on its main or upper level). DevicesError when there is none."""
+        on the lower level and one on its main or upper level). DevicesError when there is none."""
         got = self.by_key.get((layer, name))
         if not got:
             raise DevicesError(f"{self.path.name}: no {layer} row {name!r}")

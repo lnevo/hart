@@ -20,7 +20,7 @@ from tables_build_fixtures import LENGTHS, STORE, blank, rows  # noqa: E402
 def main_rows() -> list[dict]:
     """A small main level as build_device_map.py writes it: a virtual switch with its planned LCC alias and two
     feedback rows with assignment none, an OS block and a part of it with their detector (start inactive), and a
-    helix block with assignment none whose detector binds staging's helix block."""
+    helix block with assignment none whose detector binds the lower level's helix block."""
     lvl = dict(level="2", assignment="virtual")
     return [
         blank(
@@ -135,7 +135,7 @@ ALL_LENGTHS = dict(LENGTHS, **dict.fromkeys(("OS Switch 101", "Track 101-103", "
 
 class ShapeByColumn(unittest.TestCase):
     """Each rule master_beans shapes a bean by (naming-layers step 10, builder merge step 4), on a small main level
-    run through it with staging (levels 1 and 2, as base() runs every level) and on staging alone."""
+    run through it with the lower level (levels 1 and 2, as base() runs every level) and on the lower level alone."""
 
     def beans(self, extra=(), levels=("1", "2")) -> dict:
         return tb.master_beans(rows() + [STAGING_HELIX] + main_rows() + list(extra), ALL_LENGTHS, levels)
@@ -176,7 +176,7 @@ class ShapeByColumn(unittest.TestCase):
             tb.master_beans(one, ALL_LENGTHS, ("2",))
 
     def test_a_field_turnout_with_no_feedback_beans_stops(self) -> None:
-        """Staging must match exactly: only a virtual turnout is DIRECT."""
+        """The lower level must match exactly: only a virtual turnout is DIRECT."""
         for gone in ("none", "drop"):
             with self.subTest(gone=gone):
                 bad = [
@@ -196,7 +196,7 @@ class ShapeByColumn(unittest.TestCase):
             tb.master_beans(none, ALL_LENGTHS, ("2",))
 
     def test_a_detector_binds_only_its_own_levels_block_but_a_helix_one(self) -> None:
-        """A main detector naming a block a staging block shares the name of does not bind it; a helix one does."""
+        """A main detector naming a block a lower level block shares the name of does not bind it; a helix one does."""
         twin = blank(
             level="2",
             layer="occupancy",
@@ -214,7 +214,7 @@ class ShapeByColumn(unittest.TestCase):
         self.assertEqual(("BS Switch 1", "BS Helix Outer"), (full["IB:AUTO:0033"], full["IB23"]))
 
     def test_feedback_rows_are_found_on_the_turnouts_own_level(self) -> None:
-        """A main switch numbered like a staging one would not take staging's feedback rows."""
+        """A main switch numbered like a lower level one would not take the lower level's feedback rows."""
         twin = [dict(r, id=r["id"].replace("101", "1")) if r["layer"] in ("turnout", "fb") else r for r in main_rows()]
         main = self.named(tb.master_beans(rows() + twin, ALL_LENGTHS, ("1", "2")), ts.INTERNAL_TURNOUTS)
         self.assertEqual("DIRECT", main["IT:HART:C3:101"].get("feedback"))
@@ -222,7 +222,7 @@ class ShapeByColumn(unittest.TestCase):
     def test_an_lcc_alias_naming_its_turnouts_bean_gives_none(self) -> None:
         beans = self.beans()
         self.assertEqual(1, sum(1 for e in beans[ts.INTERNAL_TURNOUTS] if tables.system_name(e) == "IT:HART:C3:101"))
-        self.assertIn("MTT100", self.named(beans, ts.LCC_TURNOUTS))  # staging's alias is a bean of its own
+        self.assertIn("MTT100", self.named(beans, ts.LCC_TURNOUTS))  # the lower level's alias is a bean of its own
         own = [dict(r, jmri_name="IT:HART:C3:DCC101") if r["id"] == "dcc:101" else r for r in main_rows()]
         self.assertIn("IT:HART:C3:DCC101", self.named(tb.master_beans(own, ALL_LENGTHS, ("2",)), ts.INTERNAL_TURNOUTS))
 
@@ -260,7 +260,7 @@ class ShapeByColumn(unittest.TestCase):
         self.assertEqual(
             [("IB23", "BS Helix Outer")], [(tables.system_name(b), b.findtext("occupancysensor")) for b in full]
         )
-        alone = tb.master_beans(rows() + [STAGING_HELIX] + main_rows(), ALL_LENGTHS, ("1",))  # staging alone
+        alone = tb.master_beans(rows() + [STAGING_HELIX] + main_rows(), ALL_LENGTHS, ("1",))  # lower level alone
         full = [b for b in alone[ts.BLOCKS] if tables.user_name(b) == "Track Helix Outer"]
         self.assertEqual([None], [b.find("occupancysensor") for b in full])
         self.assertNotIn(startup_logixng.START_ACTIONS, alone)
@@ -307,7 +307,7 @@ class ShapeByColumn(unittest.TestCase):
 
     def test_level_turnouts_are_the_rows_whatever_their_bean(self) -> None:
         """The main and upper turnouts by their rows (the desk checks pick plants by them): an LCC alias, a feedback
-        row and a staging turnout are not one; a turnout swapped to a field name still is."""
+        row and a lower level turnout are not one; a turnout swapped to a field name still is."""
         got = tb.level_turnouts(rows() + main_rows())
         self.assertEqual({"Switch 101": "IT:HART:C3:101"}, got)
         swapped = [

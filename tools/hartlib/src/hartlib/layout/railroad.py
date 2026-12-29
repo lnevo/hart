@@ -15,10 +15,10 @@ read a later one: build_device_map.py loads upto="inputs", because it writes the
 stale copy of its own output. Each file is read the first time it is asked for, once.
 
     inputs      hand-kept: switches.csv (every level's switches, one row per OS block or half, ADR-021; its main and
-                upper hands are the hands layer), staging's rows of the device master,
+                upper hands are the hands layer), the lower level's rows of the device master,
                 schematic/interlockings.csv (every level's), lcos_nodes.csv (every level),
                 the helix tracks (plan_overrides.json's helix ends and map, preferences.json's track_labels: each
-                helix track one block, Track <plan name>, from staging up the helix),
+                helix track one block, Track <plan name>, from the lower level up the helix),
                 plan_overrides.json's main_upper section (its edits; build_device_map.py rewrites only its
                 control_points and stations keys), block_lengths.csv
     hands       the hand of switches.csv's plan rows      build_hands.py
@@ -126,8 +126,8 @@ class Railroad:
     # inputs
     @cached_property
     def staging_rows(self) -> list[tuple[int, dict[str, str]]]:
-        """Staging's rows of the device master as read, once: staging_devices checks every row, switches look only at
-        theirs."""
+        """The lower level's rows of the device master as read, once: staging_devices checks every row, switches look
+        only at theirs."""
         return read_staging_rows(self.sources.devices)
 
     @cached_property
@@ -136,15 +136,15 @@ class Railroad:
 
     @cached_property
     def switch_rows(self) -> list[SwitchRow]:
-        """switches.csv as read, once: the staging switches, the local switches and the hands are views of it. Its
-        staging rows' names are the name store's of these sources' device master."""
+        """switches.csv as read, once: the lower level switches, the local switches and the hands are views of it. Its
+        lower level rows' names are the name store's of these sources' device master."""
         from . import devices
 
         return read_switch_rows(self.sources.switches, lambda: devices.user_names(self.sources.devices))
 
     @cached_property
     def switches(self) -> dict[int, Switch]:
-        """The staging switches (level 1 of switches.csv)."""
+        """The lower level switches (level 1 of switches.csv)."""
         return staging_switches(self.switch_rows, self.sources.switches, self.sources.devices, self.staging_rows)
 
     @cached_property

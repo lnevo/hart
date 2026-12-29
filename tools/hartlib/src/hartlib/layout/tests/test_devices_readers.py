@@ -82,7 +82,7 @@ class TheKindFromTheRow(unittest.TestCase):
         self.assertIs(ix, D.index())  # built once per file state
         self.assertEqual(ix.role("block", "Track 103 Spur"), "spur")
         self.assertTrue(ix.is_os("OS Switch 101"))
-        self.assertFalse(ix.is_os("Track Helix Inner"))  # a row on staging and one on the main level
+        self.assertFalse(ix.is_os("Track Helix Inner"))  # a row on the lower level and one on the main level
         self.assertEqual(len(ix.rows("block", "Track Helix Inner")), 2)
         self.assertIn("Switch 101", ix.names("turnout", roles=("turnout",)))
         self.assertNotIn("DCC Switch 101", ix.names("turnout", roles=("turnout",)))

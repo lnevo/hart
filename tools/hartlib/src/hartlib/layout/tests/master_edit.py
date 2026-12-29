@@ -98,7 +98,7 @@ def drop(path: Path, key: tuple[str, str, str]) -> None:
 
 def name_store(path: Path, names: dict[str, str]) -> Path:
     """Write a one-file master at `path` (devices.ONE_FILE beside a fixture's switches.csv) holding a level 1 block
-    for each {id: user name} of `names`: the name store a fixture's staging rows are read against."""
+    for each {id: user name} of `names`: the name store a fixture's lower level rows are read against."""
     blank = dict.fromkeys(devices.COLUMNS, "")
     rows = [
         blank

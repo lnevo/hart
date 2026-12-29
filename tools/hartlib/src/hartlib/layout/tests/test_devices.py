@@ -1,4 +1,5 @@
-"""hartlib.layout.devices: the device master, its dictionary, the checks, the parts, unplaced devices and staging facts."""
+"""hartlib.layout.devices: the device master, its dictionary, the checks, the parts, unplaced devices and
+the lower level's facts."""
 
 from __future__ import annotations
 
@@ -372,7 +373,7 @@ class TheParts(unittest.TestCase):
                     )
 
     def test_a_part_may_be_a_jmri_block_of_its_own_on_every_level(self):
-        # main and upper's links and staging's 16 pieces: a JMRI block and layout block whose
+        # main and upper's links and the lower level's 16 pieces: a JMRI block and layout block whose
         # sensor is its block's
         main = block(level="2", assignment="none", system_name="", jmri_name="", layout_block="")
         D.check_rows(

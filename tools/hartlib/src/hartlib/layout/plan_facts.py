@@ -13,8 +13,8 @@ from ..core.errors import FactsError
 
 @dataclass(frozen=True)
 class HelixTrack:
-    """A helix track: one JMRI block, `block` ("Track <plan name>", the ordinary rule), from its staging switch up the
-    helix to its main or upper switch (`level_switch`, the label the drawing prints: 131A), under the plan's name
+    """A helix track: one JMRI block, `block` ("Track <plan name>", the ordinary rule), from its lower level switch up
+    the helix to its main or upper switch (`level_switch`, the label the drawing prints: 131A), under the plan's name
     `helix`, and `shown`, the name drawn for it (track_labels)."""
 
     helix: str
@@ -25,13 +25,13 @@ class HelixTrack:
 
 
 TRACK_LABELS = "track_labels"  # preferences.json[main_upper]: {plan name: label drawn}, the schematic-maps preference
-#                                 (the hand file keys it by the staging helix block's ID; layer_files.merged names it)
+#                              (the hand file keys it by the lower level helix block's ID; layer_files.merged names it)
 
 
 def _helix_sections(path: Path) -> tuple[Mapping[str, Any], Mapping[str, Any], Mapping[str, Any]]:
     folder = path.parent
     try:
-        whole = layer_files.merged(folder)  # the names of the staging helix ends are the name store's
+        whole = layer_files.merged(folder)  # the names of the lower level's helix ends are the name store's
         staging = layer_files.section_of(whole, "lower", path.name)
         upper = layer_files.section_of(whole, "main_upper", path.name)
         # track_labels keyed by block ID in the hand file, named by the name store as the merged view names them;
@@ -86,18 +86,18 @@ def _helix_tops(upper: Mapping[str, Any], path: Path) -> dict[str, str]:
 def read_helix_tracks(path: Path) -> dict[str, HelixTrack]:
     """{plan helix track name: HelixTrack}, in the order of the main_upper `helix` map, from the plan overrides
     `path` (plan_overrides.json, as merged with its track names: layer_files.merged) and the preferences beside it. A
-    helix track is a staging `end` edit of kind helix (its staging switch, and its name from the name store) and an entry of main_upper's `helix` map (its main or upper switch, the same
-    plan name); its block is "Track <plan name>", as every named track's is; its `shown` name is its label in
-    preferences.json[main_upper] track_labels (the schematic-maps plugin's sheet-wide preference, which every output
-    honours), else the plan name. Stops (FactsError, naming the file and section) on a helix end edit not of five
-    fields, an empty name, a name given twice in a section, the two sections naming different helix tracks, none at
-    all, or track_labels not an object of non-empty strings."""
+    helix track is a lower level `end` edit of kind helix (its lower level switch, and its name from the name store) and
+    an entry of main_upper's `helix` map (its main or upper switch, the same plan name); its block is "Track <plan
+    name>", as every named track's is; its `shown` name is its label in preferences.json[main_upper] track_labels (the
+    schematic-maps plugin's sheet-wide preference, which every output honours), else the plan name. Stops (FactsError,
+    naming the file and section) on a helix end edit not of five fields, an empty name, a name given twice in a section,
+    the two sections naming different helix tracks, none at all, or track_labels not an object of non-empty strings."""
     staging, upper, prefs = _helix_sections(path)
     feet = _helix_feet(staging, path)
     tops = _helix_tops(upper, path)
     if not tops or set(feet) != set(tops):
         raise FactsError(
-            f"{path.name}: the staging helix ends name {sorted(feet)}, main_upper's helix map "
+            f"{path.name}: the lower level's helix ends name {sorted(feet)}, main_upper's helix map "
             f"{sorted(tops)}; each helix track is one track with one name on both"
         )
     labels = track_labels(prefs)

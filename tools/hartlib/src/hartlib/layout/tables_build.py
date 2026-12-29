@@ -77,9 +77,9 @@ MM_PER_INCH = 25.4
 HEAD_CLASS = "jmri.implementation.configurexml.VirtualSignalHeadXml"
 MAST_CLASS = "jmri.implementation.configurexml.SignalHeadSignalMastXml"
 VIRTUAL_MAST_CLASS = "jmri.implementation.configurexml.VirtualSignalMastXml"
-VIRTUAL_HEAD_NOTE = level_devices.VIRTUAL_NOTE  # a staging head on an internal name: no field head drives it
+VIRTUAL_HEAD_NOTE = level_devices.VIRTUAL_NOTE  # a lower level head on an internal name: no field head drives it
 LAYOUT_BLOCK_ATTRS = (("occupiedsense", "2"), ("trackcolor", "gray"), ("occupiedcolor", "red"), ("extracolor", "white"))
-HELIX_LEVEL = railroad.STAGING_LEVEL  # the helix blocks' beans are staging's; a main or upper helix detector binds them
+HELIX_LEVEL = railroad.STAGING_LEVEL  # the helix blocks' beans' level; a main or upper helix detector binds them
 
 
 GENERATED_NOTE = (
@@ -223,8 +223,8 @@ def mast_places(rows: Iterable[Mapping[str, str]]) -> dict[str, str]:
 
 def bean_comment(r: Mapping[str, str], places: Mapping[str, str] | None = None) -> str:
     """The JMRI comment of a master row, from its wiring columns: the device-map comment (jmri_comment, else the
-    wiring text with a field turnout's DCC group, hartlib.layout.devices.device_map_row), and for a staging head on an
-    internal name VIRTUAL_HEAD_NOTE after it. A wired head reads its mast's place first ("Plane | Switch 5 | Node:
+    wiring text with a field turnout's DCC group, hartlib.layout.devices.device_map_row), and for a lower level head
+    on an internal name VIRTUAL_HEAD_NOTE after it. A wired head reads its mast's place first ("Plane | Switch 5 | Node:
     4 ..."; `places`, mast_places), a mast its direction after its place (with_direction), a block its detector
     first (occupancy_first). TablesBuildError when the row gives no comment."""
     comment = devices.device_map_row(r)["comment"]
@@ -321,7 +321,7 @@ def turnout_feedback(r: Mapping[str, str], by_id: Mapping[str, Mapping[str, str]
     """A turnout's (or its LCC alias's) feedback attributes: TWOSENSOR on its two feedback rows (fb:<n>:R as sensor1,
     fb:<n>:N as sensor2, by user name) when both give beans (`by_id`: every row of its level, by id); DIRECT when
     neither does and the turnout is not a field row (a virtual stand-in). TablesBuildError when only one does, or a
-    field turnout has none (staging's are wired with both)."""
+    field turnout has none (the lower level's are wired with both)."""
     number = _switch_number(r, at)
     ids = [f"fb:{number}:{pos}" for pos in ("R", "N")]
     fb = [by_id.get(i) for i in ids]
@@ -427,8 +427,8 @@ def master_beans(
 ) -> dict[BeanKey, list[ET.Element]]:
     """{section: [bean, ...]} of the master rows of `levels` (default every level a row has: what build_tables.py
     writes; a level-less row's beans are its jmri_bean's, kept_beans), a block's names-only pass first under
-    ("blocks-names", ...) and the startup actions under START_ACTIONS (start_actions; staging has none, main and
-    upper one per virtual detector and turnout). A row with assignment none gives no bean; every other row gives
+    ("blocks-names", ...) and the startup actions under START_ACTIONS (start_actions; the lower level has none, main
+    and upper one per virtual detector and turnout). A row with assignment none gives no bean; every other row gives
     its layer's beans (LAYER_BEANS), shaped by its columns: bean_name, row_comment, turnout_feedback and
     alias_is_turnout. A block takes the sensor of the detector whose blocks column names it, on any of `levels` (a
     helix block: the main or upper detector's); a part (part_of) its block's. TablesBuildError on a row the module has
@@ -474,7 +474,7 @@ class _Where(NamedTuple):
 
 def _detectors(rows: Iterable[Mapping[str, str]]) -> dict[tuple[str, str], list[str]]:
     """{(level, block user name): [detector user name, ...]} of the occupancy rows' blocks columns. A helix detector
-    binds staging's helix block, the one block that climbs through the levels (HELIX_LEVEL)."""
+    binds the lower level's helix block, the one block that climbs through the levels (HELIX_LEVEL)."""
     out: dict[tuple[str, str], list[str]] = {}
     for r in rows:
         if r["layer"] == "occupancy":

@@ -70,7 +70,7 @@ class ReadTest(unittest.TestCase):
         )
         for h, level, refused in (
             ("IH:HART:C3:108LA", 2, None),
-            ("IH3332", 1, None),  # a wired head on staging
+            ("IH3332", 1, None),  # a wired head on the lower level
             ("IH:HART:C3:108LB", 2, "neither its internal name IH:HART:C3:108LA"),
             ("IH:HART:C1:108LA", 2, "neither its internal name IH:HART:C3:108LA"),
             # a head swapped in by its row: the planned physical head at its place
@@ -80,7 +80,7 @@ class ReadTest(unittest.TestCase):
             ("IH4240", 1, "is the wired LCOS head 'IH4240', but a level 1 head is internal"),
         ):
             text = line(row.format(h=h), level)
-            if level == 1:  # staging's internal prefix, so only the wired head is tried
+            if level == 1:  # the lower level's internal prefix, so only the wired head is tried
                 text = text.replace("CP 107", "Brick")
             self.path.write_text(HEADER + text, encoding="utf-8")
             with self.subTest(head=h, level=level):
@@ -91,8 +91,9 @@ class ReadTest(unittest.TestCase):
                         L.read(self.path)
 
     def test_every_committed_staging_row_is_bound_to_its_physical_mast(self):
-        """read() takes a wired head only as its row's planned one (WIRED_LEVELS is gone), which keeps staging's
-        wired heads only while every staging row's device_system_name is its system_name, with the same heads."""
+        """read() takes a wired head only as its row's planned one (WIRED_LEVELS is gone), which keeps the lower
+        level's wired heads only while every lower level row's device_system_name is its system_name, with the same
+        heads."""
         import csv
 
         with L.PATH.open(encoding="utf-8", newline="") as fh:
@@ -202,7 +203,7 @@ class ReadTest(unittest.TestCase):
         self.path.write_text(HEADER + ok, encoding="utf-8")
         self.assertEqual(L.read(self.path)[0]["heads"], [])
         for bad in (
-            ok.replace("$2001", "$1001"),  # staging's thousand
+            ok.replace("$2001", "$1001"),  # the lower level's thousand
             ok.replace(",,east", ",OS Switch 101,east"),  # protects a block
             ok.replace(",,,Track", ",,101,Track"),  # at a switch
             ok.replace("($2001),,", "($2001),IH:HART:C3:102RA=Head 102RA,", 1),  # with heads
@@ -260,7 +261,7 @@ class BumperNameTest(unittest.TestCase):
 class CommittedTest(unittest.TestCase):
     def test_the_committed_file(self):
         """One row per visible main or upper mast in the released tables (18 on plan 5.6I), by system
-        name, and the virtual masts (14); staging's 30 in the same file."""
+        name, and the virtual masts (14); the lower level's 30 in the same file."""
         from hartlib.layout import tables
 
         rows = L.read(levels=(2, 3))

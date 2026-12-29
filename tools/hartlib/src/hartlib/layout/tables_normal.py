@@ -136,7 +136,7 @@ def strip_envelope(root: ET.Element) -> None:
 def normalise_store(root: ET.Element) -> None:
     """Tables `root` as compared after a Store (edited in place; used on both sides of a round trip, and by the pull):
     the envelope out (strip_envelope), the block paths JMRI derives from the panel when it loads the file (ADR-029:
-    a Store rebuilds them on every staging block), and each Layout Editor panel normalised
+    a Store rebuilds them on every lower level block), and each Layout Editor panel normalised
     (normalise_panel). Idempotent: a generated file normalises to the same bytes as a Store of it."""
     strip_envelope(root)
     for block in tables.blocks(root):

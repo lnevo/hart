@@ -347,8 +347,8 @@ class DeviceItems(unittest.TestCase):
         self.assertEqual({("user_name", "Switch 1A"), ("jmri_name", "Switch 1A")}, {(e.column, e.new) for e in d.edits})
 
     def test_a_rename_of_a_wired_staging_turnout_says_where_to_rename_it(self) -> None:
-        """Staging's turnout rows are build_device_map.py's since wiring.csv (2026-11-20); a rename is the owner's,
-        by hand in its field row (keyed by id), not a rebuild's. By the row's layer and writer, not its level
+        """The lower level's turnout rows are build_device_map.py's since wiring.csv (2026-11-20); a rename is the
+        owner's, by hand in its field row (keyed by id), not a rebuild's. By the row's layer and writer, not its level
         (naming-layers step 14): a main turnout swapped in the same way is told the same."""
         turnouts = bean("turnout", "MTT100", "DCC Switch 1", "Node: 4 Turnout: 0") + bean(
             "turnout", "M2T408", "Switch 1A", "bound by its user name"

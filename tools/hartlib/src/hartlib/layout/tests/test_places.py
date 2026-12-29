@@ -34,8 +34,8 @@ class PlacesTest(unittest.TestCase):
             self.assertEqual(sorted(i for i in items if i not in known), [], path.name)
 
     def test_the_cells_read_back_as_they_are(self):
-        # ids -> names -> ids is the identity on every cell, so a rebuild writes the same bytes (staging's names that
-        # are also a staging interlocking's go to the station, as every cell has them)
+        # ids -> names -> ids is the identity on every cell, so a rebuild writes the same bytes (the lower level's names
+        # that are also a lower level interlocking's go to the station, as every cell has them)
         for path in CP_FILES:
             for cell in cp_cells(path):
                 self.assertEqual(places.ids(places.names(cell)), cell, path.name)
@@ -94,12 +94,12 @@ NO_CPS = b"cp_id,level,interlocking\n"
 
 class NameOnceTest(unittest.TestCase):
     """A station or control point name is given once on the railroad (ids() has no level to choose by), and the error
-    names both rows; a staging interlocking named as a station of its own level is the one exception."""
+    names both rows; a lower level interlocking named as a station of its own level is the one exception."""
 
     def test_the_repo_lists_pass(self):
         t = places.table()  # raises on a name given twice
         shared = sorted(n for n in t.by_name if sum(1 for v in t.by_id.values() if v == n) > 1)
-        self.assertEqual(shared, ["Barn", "Brick", "East End", "Plane", "Princess"])  # the five staging interlockings
+        self.assertEqual(shared, ["Barn", "Brick", "East End", "Plane", "Princess"])  # five lower level interlockings
         for name in shared:
             ids = sorted(i for i, v in t.by_id.items() if v == name)
             self.assertEqual([i.split(":")[0] for i in ids], ["cp", "st"], name)
@@ -222,7 +222,7 @@ class OneErrorTypeTest(unittest.TestCase):
             places.names("st:nowhere", "x line 2")
 
 
-# The cp each turnout row held before the owner dropped it (2026-11-25): staging's desk area, main and upper's
+# The cp each turnout row held before the owner dropped it (2026-11-25): the lower level's desk area, main and upper's
 # interlocking, Switch 5 in the Plane of 2026-12-28. Every other turnout (a local switch of a yard or spur) had
 # none.
 BEFORE = {

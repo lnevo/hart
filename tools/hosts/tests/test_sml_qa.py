@@ -97,7 +97,7 @@ class Read(unittest.TestCase):
             with self.subTest(ident=ident):
                 self.fails(
                     HEADER + about + f"qa00_x,2,expect,,,{ident},stop,\n",
-                    f":3: {ident} is no staging mast ID of the device master",
+                    f":3: {ident} is no lower level mast ID of the device master",
                 )
 
     def test_no_expect_row_reads_no_master(self) -> None:
@@ -160,7 +160,7 @@ class Drives(unittest.TestCase):
 
     def test_unknown_or_other_level_id(self) -> None:
         for ident in ("switch:99", "switch:101"):
-            with self.subTest(ident=ident), self.assertRaisesRegex(QAError, f"{ident} is no staging device ID"):
+            with self.subTest(ident=ident), self.assertRaisesRegex(QAError, f"{ident} is no lower level device ID"):
                 sml_qa.drives(self.steps((ident, "CLOSED")), rows())
 
     def test_a_state_its_row_does_not_take(self) -> None:

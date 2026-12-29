@@ -59,7 +59,7 @@ class Copy(unittest.TestCase):
         return hit[0]
 
     def add_staging_row(self, **columns: str) -> None:
-        """A staging (level 1) row of the master copy."""
+        """A lower level (level 1) row of the master copy."""
         add(self.src.devices, **{"level": "1", **columns})
 
     def staging_row(self, **columns: str) -> dict[str, str]:

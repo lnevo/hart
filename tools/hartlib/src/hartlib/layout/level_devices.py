@@ -56,9 +56,9 @@ CLEAR_PREFIX = re.compile(r"IQ(?:C|DA)?\$HART:C3:")
 START_ENUM = {"inactive": "Inactive", "closed": "Closed", "thrown": "Thrown"}
 
 # The words of the main and upper beans' comments, which build_device_map.py writes into each row's bean_comment
-# (device_map_rows.bean_cells) and hartlib.layout.tables_build.master_beans puts on the bean. Staging's form: the parts joined
-# by " | ", the place first; a bean no field device drives says
-# VIRTUAL_NOTE, as a staging head on an internal name does, then the planned physical device, a draft.
+# (device_map_rows.bean_cells) and hartlib.layout.tables_build.master_beans puts on the bean. The lower level's
+# form: the parts joined by " | ", the place first; a bean no field device drives says VIRTUAL_NOTE, as a lower level
+# head on an internal name does, then the planned physical device, a draft.
 VIRTUAL_NOTE = "internal, not wired"
 UNPLACED_NOTE = "not on a node yet"  # a head or mast with no board room on the draft plant (ADR-024, ADR-028)
 # A main or upper switch with no leg on the main route and no owner's exception: thrown by hand, so no turnout motor,
@@ -113,11 +113,11 @@ def is_block_sensor(system_name: str) -> bool:
 # User names: the main and upper switch numbers, 101 to 145, after the device kind, as the device
 # map writes them ("Switch 107", "Track 107-109", "OS Switch 101", "BS 107-109", "Mast <n><L|R>", "Head 108R Top"),
 # and intermediates by line code and milepost ("Mast A87", "Head B88"), and the helix blocks' virtual occupancy sensors
-# ("BS Helix Outer"; the blocks themselves, "Track Helix Outer", are staging's beans).
-# Staging numbers stop at 40, and its masts 2035 and 2036 have four digits.
+# ("BS Helix Outer"; the blocks themselves, "Track Helix Outer", are the lower level's beans).
+# The lower level's numbers stop at 40, and its masts 2035 and 2036 have four digits.
 BLOCK_PREFIX = "IB:C3:"
-# the main and upper layout blocks: ILB1001 up (hartlib.layout.block_numbering numbers them with the blocks); staging's stop
-# well below
+# the main and upper layout blocks: ILB1001 up (hartlib.layout.block_numbering numbers them with the blocks);
+# the lower level's stop well below
 LAYOUT_BLOCK_FIRST = 1001
 LEVEL_USER = re.compile(
     r"(?:Switch|OS Switch|Track|BS|BS Switch|Mast|Head|Bumper) [12]\d\d(?!\d).*|(?:Mast|Head) [AB]\d+(?: .*)?"

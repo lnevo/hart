@@ -18,7 +18,7 @@ def blank(**cells) -> dict:
 
 
 def rows() -> list[dict]:
-    """A small staging: one turnout with its alias and feedback, a block and its detector, a wired and a virtual
+    """A small lower level: one turnout with its alias and feedback, a block and its detector, a wired and a virtual
     head, a head mast and a hidden mast."""
     return [
         blank(

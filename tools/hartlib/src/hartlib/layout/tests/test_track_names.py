@@ -18,7 +18,7 @@ sys.path[:0] = [
 from hartlib.layout import layer_files as L  # noqa: E402
 from hartlib.layout import track_names as T  # noqa: E402
 
-# the owner's staging names as plan_overrides.json held them before step 3, by run (one name per plan track)
+# the owner's lower level names as plan_overrides.json held them before step 3, by run (one name per plan track)
 STAGING = {
     "1A-23A": "Main West",
     "23B-35B": "West Ext",

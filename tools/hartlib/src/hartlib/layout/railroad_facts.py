@@ -95,7 +95,7 @@ WRITERS = {
     "tables": "jmri/build/schematic/build_tables.py (or a PanelPro Store)",
 }
 LEVEL_NUMBERS = MAIN_UPPER  # main and upper: the levels of the schematic's main_upper files
-STAGING_LEVEL = "1"  # staging: the level of the staging rows (read_staging_rows) and their device views
+STAGING_LEVEL = "1"  # the lower level: the level of its rows (read_staging_rows) and their device views
 YES = {"yes": True, "no": False}
 UNIQUE_HARDWARE = ("turnout", "fb", "occupancy", "head")  # layers whose hardware is one device's alone
 
@@ -144,12 +144,12 @@ class Sources:
         return replace(self, **changes)
 
 
-# ---------------------------------------------------------------- inputs: staging's rows of the device master
+# ---------------------------------------------------------------- inputs: the lower level's rows of the device master
 
 
 @dataclass(frozen=True)
 class StagingDevice:
-    """A staging (level 1) row of the device master in one of NAME_LAYERS, in the master's own columns."""
+    """A lower level (level 1) row of the device master in one of NAME_LAYERS, in the master's own columns."""
 
     line: int
     layer: str
@@ -182,8 +182,9 @@ STAGING_COLUMNS = ("layer", "user_name", "role", "assignment", "system_name", "j
 
 
 def read_staging_rows(path: Path) -> list[tuple[int, dict[str, str]]]:
-    """(line, row) of staging's rows of the device master in NAME_LAYERS (STAGING_COLUMNS, values stripped), in master order,
-    unchecked beyond the master's own checks (read_staging_devices checks them); a turnout's cp is places.of's."""
+    """(line, row) of the lower level's rows of the device master in NAME_LAYERS (STAGING_COLUMNS, values stripped), in
+    master order, unchecked beyond the master's own checks (read_staging_devices checks them); a turnout's cp is
+    places.of's."""
     from . import devices
     from . import places
 
@@ -197,9 +198,9 @@ def read_staging_rows(path: Path) -> list[tuple[int, dict[str, str]]]:
 
 
 def read_staging_devices(path: Path, rows: list[tuple[int, dict[str, str]]] | None = None) -> StagingDevices:
-    """Staging's rows of the device master at `path` (or its `rows`, read_staging_rows, which keeps NAME_LAYERS only), every
-    row checked. Stops on an empty user name or a DCC address that is not a number (the master's own check holds the
-    keys unique)."""
+    """The lower level's rows of the device master at `path` (or its `rows`, read_staging_rows, which keeps NAME_LAYERS
+    only), every row checked. Stops on an empty user name or a DCC address that is not a number (the master's own check
+    holds the keys unique)."""
     out = []
     for line, r in read_staging_rows(path) if rows is None else rows:
         where = master_at(path, r["user_name"], STAGING_LEVEL, r["layer"])
@@ -224,9 +225,9 @@ class Leg:
 
 @dataclass(frozen=True)
 class Switch:
-    """A staging switch (its level 1 rows of switches.csv: the first row's whole-switch columns and hand, and every
-    row's legs) with, from its turnout row in the device master (staging's "Switch <n>"), its hardware (system_name), DCC
-    address and control point."""
+    """A lower level switch (its level 1 rows of switches.csv: the first row's whole-switch columns and hand, and every
+    row's legs) with, from its turnout row in the device master (the lower level's "Switch <n>"), its hardware
+    (system_name), DCC address and control point."""
 
     number: int
     level: Level
@@ -265,8 +266,8 @@ def _yes(value: str, where: str) -> bool:
 def switch_turnouts(
     devices_csv: Path, rows: list[tuple[int, dict[str, str]]] | None = None, numbers: Iterable[int] = ()
 ) -> dict[int, dict[str, str]]:
-    """Switch number -> staging's turnout row "Switch <n>" of the device master (read_staging_rows), for the switches
-    `numbers`. Only those rows are looked at; a fault of another row (an unknown layer, a bad DCC address:
+    """Switch number -> the lower level's turnout row "Switch <n>" of the device master (read_staging_rows), for the
+    switches `numbers`. Only those rows are looked at; a fault of another row (an unknown layer, a bad DCC address:
     read_staging_devices) is the railroad-facts check's to report. A bad row ANYWHERE in the master stops the load
     first (hartlib.layout.devices.load checks the whole file, naming its line and row). Stops on a switch with two rows."""
     want = {f"Switch {n}": n for n in numbers}
@@ -288,7 +289,7 @@ def staging_switches(
     rows: list[SwitchRow], path: Path, devices_csv: Path, staging_rows: list[tuple[int, dict[str, str]]] | None = None
 ) -> dict[int, Switch]:
     """Switch number -> Switch of the rows keyed by their OS block (SwitchRow.by_os, read_switch_rows of `path`;
-    staging's today: the switches bound to the live panels, desks and USS board), in file order; hardware
+    the lower level's today: the switches bound to the live panels, desks and USS board), in file order; hardware
     (system_name), DCC address and control point from each switch's turnout row of `devices_csv` (switch_turnouts;
     `staging_rows` when the caller read them already). Stops on a switch whose first row lacks a whole-switch column, or a USS lever given twice."""
     groups = {n: rs for n, rs in switch_groups(rows, ALL_LEVELS).items() if rs[0].by_os}
@@ -300,7 +301,7 @@ def staging_switches(
         where = f"{_where(path, first.line)} (Switch {n})"
         missing = [c for c in ("le_ident", "cats_inverted", "ctc_is", "ctc_signals") if not getattr(first, c)]
         if missing:
-            raise FactsError(f"{where}: a staging switch's first row gives {', '.join(missing)}")
+            raise FactsError(f"{where}: a lower level switch's first row gives {', '.join(missing)}")
         ctc_is = _int(first.ctc_is, where, "ctc_is")
         if ctc_is in lever:
             line, other = lever[ctc_is]
@@ -328,7 +329,7 @@ def staging_switches(
 def read_switches(
     path: Path, devices_csv: Path, staging_rows: list[tuple[int, dict[str, str]]] | None = None
 ) -> dict[int, Switch]:
-    """The staging switches of switches.csv (staging_switches of read_switch_rows). Line numbers in errors count the
+    """The lower level switches of switches.csv (staging_switches of read_switch_rows). Line numbers in errors count the
     header as 1."""
     return staging_switches(read_switch_rows(path), path, devices_csv, staging_rows)
 
@@ -339,12 +340,12 @@ def read_switches(
 @dataclass(frozen=True)
 class Interlocking:
     """An interlocking, the signal rule's control point (interlockings.csv): a group of switches
-    whose home signals govern the routes between them. Staging's are named by place (Brick, Barn); main and upper's are
-    "CP <lowest switch>", which are also their control points on the drawings and desks. `area`
-    is the LCOS node area of a main or upper interlocking; staging leaves it blank, since staging's areas and desk
-    groups are the desk areas of stations.csv (read_desk_areas). `no_train`: the tracks inside it, each by the pair
-    of its switches, that the owner says hold no train however long, so the mast rule puts no home mast at their
-    ends (no_train_pairs)."""
+    whose home signals govern the routes between them. The lower level's are named by place (Brick, Barn); main and
+    upper's are "CP <lowest switch>", which are also their control points on the drawings and desks. `area` is the LCOS
+    node area of a main or upper interlocking; the lower level leaves it blank, since its areas and desk groups are the
+    desk areas of stations.csv (read_desk_areas). `no_train`: the tracks inside it, each by the pair of its switches,
+    that the owner says hold no train however long, so the mast rule puts no home mast at their ends
+    (no_train_pairs)."""
 
     line: int
     level: Level
@@ -358,7 +359,7 @@ class Interlocking:
 def read_interlockings(path: Path, levels: Iterable[int] = ALL_LEVELS) -> list[Interlocking]:
     """The interlockings of `levels` in file order (the whole file is checked whatever `levels` asks for). Stops on a
     level that is not 1, 2 or 3, an interlocking with no switches, a name given twice on one level, a switch in two
-    interlockings of one level, a main or upper interlocking with no area or a staging one with an area."""
+    interlockings of one level, a main or upper interlocking with no area or a lower level one with an area."""
     out: list[Interlocking] = []
     seen: dict[tuple[int, str], str] = {}  # (level, switch) -> its interlocking
     names: set[tuple[int, str]] = set()
@@ -378,14 +379,15 @@ def read_interlockings(path: Path, levels: Iterable[int] = ALL_LEVELS) -> list[I
             seen[(level, s)] = name
         if level == 1 and r["area"]:
             raise FactsError(
-                f"{where} ({name}): a staging interlocking has no area (stations.csv's desk codes give staging's)"
+                f"{where} ({name}): a lower level interlocking has no area (stations.csv's desk codes give the lower "
+                "level's)"
             )
         if level != 1 and not r["area"]:
             raise FactsError(f"{where} ({name}): no area (the LCOS node area of a main or upper interlocking)")
         pairs = _no_train(r["no_train"], sw, f"{where} ({name})")
         if pairs and level != 1:
             raise FactsError(
-                f"{where} ({name}): no_train is for staging; the main and upper mast plan does not read it"
+                f"{where} ({name}): no_train is for the lower level; the main and upper mast plan does not read it"
             )
         if level in levels:
             out.append(Interlocking(line, level, name, sw, r["area"], r["notes"], pairs))
@@ -412,7 +414,7 @@ def no_train_pairs(interlockings: Iterable[Interlocking]) -> frozenset[frozenset
     return frozenset(p for i in interlockings for p in i.no_train)
 
 
-# ---------------------------------------------------------------- inputs: block lengths and staging masts
+# ---------------------------------------------------------------- inputs: block lengths and lower level masts
 
 # block_lengths.csv: each block's plan length, with block_lengths_measured.csv beside it (hartlib.layout.block_lengths
 # reads both: the plan length and the operating length).
@@ -540,7 +542,7 @@ def join_main_upper(
     cps: Iterable[Interlocking], local: Iterable[LocalSwitch], local_name: str = "switches.csv"
 ) -> dict[str, MainUpperSwitch]:
     """Switch number -> MainUpperSwitch, from the main and upper interlockings (their control points) and the local
-    switches. Stops on a staging interlocking among `cps` or a switch in both."""
+    switches. Stops on a lower level interlocking among `cps` or a switch in both."""
     cps = list(cps)
     staging = [cp.name for cp in cps if cp.level not in LEVEL_NUMBERS]
     if staging:

@@ -4,18 +4,19 @@ level's build_device_map.py writes) of
 The device master: its reader (read) and the naming rules the file keeps.
 
 Columns (FIELDS):
-- level: 1 staging, 2 main, 3 upper.
+- level: 1 lower, 2 main, 3 upper.
 - mast, cp, switch, facing, protects, dir, leg: the mast, the control point of its switch (its place id in the file,
   st:barn or cp:107, which read gives as the name: hartlib.layout.places), the switch it stands at (a
   turnout mast; none for an anchor mast, an intermediate or a virtual mast), the block it faces and the block it
   protects (the OS block of its switch unless the row names one), east or west, and the leg (LEGS) that tells apart
   two masts on one facing and protected block pair (none needs one today).
 - system_name, head_system_names: its JMRI name and its heads' (system=user pairs, ";" between), and
-  device_system_name the device map's system_name: the same on staging, the planned physical mast on main and upper.
-- the plan facts (PLAN_FIELDS): where the drawing puts the mast, for the masts the mast rule places from a block
-  layer of its own (staging today: device_map_as_built_masts.py, read by build_masts.py): toward (the switch its run is toward), run (that switch and the
-  far end, ";" between), names (the track names of its plan edge), edge_cm and cm_from_toward (the run's length and
-  the mast's distance from its toward end), schematic_edge and schematic_toward_node (the plan graph's edge and node).
+  device_system_name the device map's system_name: the same on the lower level, the planned physical mast on the others.
+- the plan facts (PLAN_FIELDS): where the drawing puts the mast, for the masts the mast rule places from a block layer
+  of its own (the lower level today: device_map_as_built_masts.py, read by build_masts.py): toward (the switch its run
+  is toward), run (that switch and the far end, ";" between), names (the track names of its plan edge), edge_cm and
+  cm_from_toward (the run's length and the mast's distance from its toward end), schematic_edge and
+  schematic_toward_node (the plan graph's edge and node).
   A row has all of them or none: main and upper's are empty, since build_signals.py places those masts from the plan
   graph and the device map's tracks. The signal's name, kind (field, planned, virtual) and head count follow from the
   other columns (signal_name, signal_kind, head_count).
@@ -29,7 +30,7 @@ internal head reaches MQTT or the field.
 A virtual mast (a hidden VirtualSignalMast, IF$vsm:basic:one-low($<n>)) stands where a visible
 mast's route reaches a buffer stop, as the destination of that route; it has no heads. It is named Bumper and the
 track it ends (Bumper W-1: bumper_name; user_name and mast_key turn mast_plan's keys into user names and back). Its ordinal is fixed once given
-and comes from its level's own thousand: staging $1001 up, main $2001 up and upper $3001 up, so no level's new mast
+and comes from its level's own thousand: lower $1001 up, main $2001 up and upper $3001 up, so no level's new mast
 can take another's number and a main or upper one is known by its name alone (is_level_virtual).
 """
 
@@ -53,7 +54,7 @@ PATH = paths.LAYOUT_DATA / "schematic" / "masts.csv"
 # the signal twin's resolved SML pairs between these masts, stored by docs/wiring/scripts/sml_snapshot.py (its one reader
 # and writer) for the LCOS mast sheets
 SML_SNAPSHOT = PATH.parent / "sml_resolved.json"
-LEVELS = (1, 2, 3)  # staging, main, upper
+LEVELS = (1, 2, 3)  # lower, main, upper
 MAST_FIELDS = [
     "mast",
     "cp",
@@ -71,10 +72,10 @@ FIELDS = ["level", *MAST_FIELDS, *PLAN_FIELDS]
 LIST = ";"  # between the items of a run, names or head_system_names cell
 # `leg` of two masts sharing one facing and protected block pair, by their names' last letter
 LEGS = {"A": "normal", "B": "diverging"}
-# a level's internal head prefix, data by level: staging's C1, main and upper's C3 (hartlib.layout.level_devices); every
-# level's builder names its heads by head_name
+# a level's internal head prefix, data by level: the lower level's C1, main and upper's C3
+# (hartlib.layout.level_devices); every level's builder names its heads by head_name
 HEAD_PREFIXES = {1: "IH:HART:C1:", 2: HEAD_PREFIX, 3: HEAD_PREFIX}
-# a mast's user name on any level: a home signal's (Mast 2L), a staging intermediate's by milepost
+# a mast's user name on any level: a home signal's (Mast 2L), a lower level intermediate's by milepost
 # (Mast 82), a main or upper one's with its line code (Mast A83), or a hidden bumper mast's by the track it ends
 # (Bumper W-1, level_devices.BUMPER_USER); a head's is its mast's key (group 1; a bumper mast has no heads)
 MAST_USER = re.compile(r"Mast (\d+[LR]?[A-Z]?|[AB]\d+)|" + BUMPER_PREFIX + BUMPER_TRACK)
@@ -82,9 +83,9 @@ HEAD_USER = re.compile(r"Head (\d+[LR]?[A-Z]?|[AB]\d+)(?: (Top|Bottom))?")
 WIRED_HEAD = re.compile(r"IH\d+")  # an LCOS head: signal_coordinator.py publishes IH and digits to MQTT
 # A masts.csv row may name a wired (LCOS) head only where it is the row's planned physical head at its place (its
 # device_system_name's): a head swapped in by its device row, its assignment field (build_masts.file_rows checks the
-# row). Staging's rows are bound to their physical masts (device_system_name the same), and main and upper's heads stay
-# internal until such a swap, so nothing else of theirs reaches MQTT: any other wired head stops
-# the read.
+# row). The lower level's rows are bound to their physical masts (device_system_name the same), and main and upper's
+# heads stay internal until such a swap, so nothing else of theirs reaches MQTT: any other wired head stops the
+# read.
 SHSM = re.compile(r"IF\$shsm:(\w+):([\w-]+)((?:\(IH[^()]+\))+)")  # a SignalHeadSignalMast over its heads
 
 VIRTUAL = re.compile(r"IF\$vsm:basic:one-low\(\$(\d+)\)")

@@ -129,7 +129,7 @@ def device_row_problems(
     """The rules between the rows of the device master, one for every level, as problems naming the rows. `lines` are
     (line, master row) of every level (outside devices.OUT_OF_MAPS); `helix_blocks` the helix tracks' blocks.
     - every block has exactly one occupancy row naming it, on any level; a block named on more than one level is a
-      helix block (one JMRI block from its staging switch up the helix), and every helix block is;
+      helix block (one JMRI block from its lower level switch up the helix), and every helix block is;
     - no two rows of one layer share a user name (but a helix block's rows), a system name (a turnout, sensor or head's
       is no other such row's, of any of those layers) or a jmri_name (but a virtual LCC alias, which stands on its
       turnout's); no two turnouts share a DCC address;
@@ -199,8 +199,8 @@ def invariant(name: str, layer: str) -> Callable[[Check], Check]:
 
 
 def switch_levels(rr: Railroad) -> dict[str, dict[int, str]]:
-    """{switch number: {level: the file that puts it there}} of every level's switches: staging's in switches.csv,
-    main and upper's in their interlockings and switches.csv (a local switch's area)."""
+    """{switch number: {level: the file that puts it there}} of every level's switches: the lower level's in
+    switches.csv, main and upper's in their interlockings and switches.csv (a local switch's area)."""
     out: dict[str, dict[int, str]] = {}
     for n, sw in rr.switches.items():
         out.setdefault(str(n), {})[sw.level] = rr.sources.switches.name
@@ -254,7 +254,7 @@ def _switch_numbers(rr: Railroad) -> list[str]:
     return bad
 
 
-# a packed LCOS address (node * 100 + port) in a staging system name: the whole name of a turnout, sensor or head
+# a packed LCOS address (node * 100 + port) in a lower level system name: the whole name of a turnout, sensor or head
 # (M2T408, M2S1301, IH432), or each head inside a mast's (IF$shsm:basic:one-searchlight(IH432))
 _PACKED = re.compile(r"(?:M2T|M2S|IH)(\d{3,})")
 _MAST_HEAD = re.compile(r"\((IH\d{3,})\)")
@@ -268,9 +268,10 @@ def _packed_addresses(r: StagingDevice) -> list[str]:
 
 @invariant("lcos-nodes", "inputs")
 def _lcos_nodes(rr: Railroad) -> list[str]:
-    """Every area a main or upper switch is in has a main or upper LCOS node to put it on; every staging node (the node
-    of a staging turnout's, sensor's, head's or mast head's packed address in its system_name, the device master) is a
-    staging row of the node file and is the row's own node column; and no main or upper row is a staging node."""
+    """Every area a main or upper switch is in has a main or upper LCOS node to put it on; every lower level node (the
+    node of a lower level turnout's, sensor's, head's or mast head's packed address in its system_name, the device
+    master) is a lower level row of the node file and is the row's own node column; and no main or upper row is a lower
+    level node."""
     pool = main_upper_areas(rr.lcos_nodes)
     bad = [
         f"no main or upper node in {rr.sources.lcos_nodes.name} for {area} (switches "
@@ -298,25 +299,25 @@ def _lcos_nodes(rr: Railroad) -> list[str]:
         n = level_of.get(node)
         if n is None:
             if node in wired:
-                bad.append(f"staging node {node} ({what}) is not in {rr.sources.lcos_nodes.name}")
+                bad.append(f"lower level node {node} ({what}) is not in {rr.sources.lcos_nodes.name}")
         elif n.level != 1:
             bad.append(
                 f"{rr.sources.lcos_nodes.name} line {n.line}: node {node} is level {n.level}, but it is "
-                f"staging's ({what})"
+                f"the lower level's ({what})"
             )
     return bad
 
 
 @invariant("staging-devices", "inputs")
 def _staging_devices(rr: Railroad) -> list[str]:
-    """Staging's rows of the device master resolve: every staging switch has a turnout row with a system name and a DCC
-    address; no two staging turnouts share a DCC address; and no two staging turnouts, feedback sensors, occupancy
-    sensors or heads share a system name."""
+    """The lower level's rows of the device master resolve: every lower level switch has a turnout row with a system
+    name and a DCC address; no two lower level turnouts share a DCC address; and no two lower level turnouts, feedback
+    sensors, occupancy sensors or heads share a system name."""
     sd, name = rr.staging_devices, rr.sources.devices.name
     bad = []
     for n, sw in rr.switches.items():
         if not sw.hardware or not sw.dcc:
-            bad.append(f"Switch {n} (switches.csv): {name} has no staging turnout row with a system_name and dcc")
+            bad.append(f"Switch {n} (switches.csv): {name} has no lower level turnout row with a system_name and dcc")
     dcc: dict[str, StagingDevice] = {}
     system: dict[tuple[str, str], StagingDevice] = {}
     for r in sd.rows:
@@ -340,7 +341,7 @@ def _staging_devices(rr: Railroad) -> list[str]:
 
 @invariant("staging-blocks", "inputs")
 def _staging_blocks(rr: Railroad) -> list[str]:
-    """Every block a staging switch leg (switches.csv) or a block length (block_lengths.csv, and the measured rows
+    """Every block a lower level switch leg (switches.csv) or a block length (block_lengths.csv, and the measured rows
     beside it) names is a block row of the device master (the masts' blocks are the masts invariant's: masts.csv is a later layer)."""
     blocks = rr.staging_devices.names("block")
     bad = []
@@ -349,9 +350,10 @@ def _staging_blocks(rr: Railroad) -> list[str]:
             for what, b in (("OS block", leg.os_block), ("closed leg", leg.closed), ("thrown leg", leg.thrown)):
                 if b not in blocks:
                     bad.append(
-                        f"Switch {sw.number} (switches.csv): {what} {b} is no staging block row of the device master"
+                        f"Switch {sw.number} (switches.csv): {what} {b} is no lower level block row of the device "
+                        "master"
                     )
-    # block_lengths.csv holds every level's JMRI blocks: staging's blocks and main and upper's
+    # block_lengths.csv holds every level's JMRI blocks: the lower level's blocks and main and upper's
     # block rows of the device master, their parts among them (a main or upper part is a JMRI block of its own on its OS
     # block's sensor). Each row is keyed by its block's level and id, and
     # each measured row names a row of it (ADR-039 lane L8)
@@ -443,8 +445,8 @@ def _device_map(rr: Railroad) -> list[str]:
                 f"{_obj_at(rr.sources.devices, r)}: Switch {s} is level {r.level} {r.cp or 'local'}, the control points "
                 f"say level {sw.level} {sw.cp or 'local'}"
             )
-    nodes = {n.node: n for n in rr.lcos_nodes if n.level != 1}  # staging's nodes are as built: none is the map's
-    # a helix block runs from staging up to main or upper: its detector may be on either main or upper level's node
+    nodes = {n.node: n for n in rr.lcos_nodes if n.level != 1}  # level 1's nodes are as built: none is the map's
+    # a helix block runs from the lower level up to main or upper: its detector may be on either of their nodes
     # (both helix tracks on helix node 31)
     helix = {b for h in rr.helix_tracks.values() for b in (h.block, level_devices.occupancy_user(h.block))}
     # a main or upper mast, head or detector may be on the other level's node of its zone (the owner's zone rule in
@@ -468,9 +470,9 @@ def _device_map(rr: Railroad) -> list[str]:
 
 @invariant("name-clash", "device_map")
 def _name_clash(rr: Railroad) -> list[str]:
-    """No staging row of the device master uses a name the device map gives a main or upper device of the same layer. A
-    helix block (Track <plan name>) is one block from staging up the helix, so its staging row names the device map's
-    block too."""
+    """No lower level row of the device master uses a name the device map gives a main or upper device of the same
+    layer. A helix block (Track <plan name>) is one block from the lower level up the helix, so its lower level row
+    names the device map's block too."""
     dm = {(r.layer, r.user_name): r for r in rr.device_map.rows}
     helix = {h.block for h in rr.helix_tracks.values()}
     out = []
@@ -478,7 +480,7 @@ def _name_clash(rr: Railroad) -> list[str]:
         hit = dm.get((r.layer, r.user_name))
         if hit is not None and not (r.layer == "block" and r.user_name in helix):
             out.append(
-                f"{_obj_at(rr.sources.devices, r)}: staging {r.layer} {r.user_name} is level {hit.level} "
+                f"{_obj_at(rr.sources.devices, r)}: lower level {r.layer} {r.user_name} is level {hit.level} "
                 f"{r.layer} {hit.user_name} as well"
             )
     return out
@@ -486,8 +488,8 @@ def _name_clash(rr: Railroad) -> list[str]:
 
 @invariant("masts", "masts")
 def _masts(rr: Railroad) -> list[str]:
-    """Every masts.csv row is a mast of the device rows of its level, its blocks theirs. The rows of the levels
-    the staging device rows hold (staging): a mast row of theirs, facing and protecting their block rows. The rows
+    """Every masts.csv row is a mast of the device rows of its level, its blocks theirs. The rows of the level
+    the lower level device rows hold: a mast row of theirs, facing and protecting their block rows. The rows
     of the levels the device map holds (main and upper): each a device map mast of the same control point, on its
     virtual and planned names; its switch is in that control point (an APB intermediate has no switch; a spur's exit
     dwarf at a local switch has no control point, ADR-024); its facing and protected blocks are device map blocks;
@@ -496,7 +498,7 @@ def _masts(rr: Railroad) -> list[str]:
     OS block, the device master part_of) is a JMRI block of its own, so a mast may face or protect it,
     as Signal Mast Logic discovery does."""
     name = rr.sources.masts.name
-    staging = {int(STAGING_LEVEL)}  # the level the staging rows (rr.staging_devices) are
+    staging = {int(STAGING_LEVEL)}  # the level the lower level rows (rr.staging_devices) are
     st_blocks, st_masts = rr.staging_devices.names("block"), rr.staging_devices.names("mast")
     bad = []
     for r in (r for r in rr.masts if r["level"] in staging):
@@ -578,7 +580,7 @@ def _mast_place_problems(rr: Railroad, r: dict, cps: Mapping[str, Interlocking])
 
 @invariant("tables", "tables")
 def _tables(rr: Railroad) -> list[str]:
-    """tables.xml holds the fact files' devices: every staging switch's turnout and the blocks of its legs
+    """tables.xml holds the fact files' devices: every lower level switch's turnout and the blocks of its legs
     (switches.csv), and every mast of masts.csv on the system name the file gives it. The rows of the device master, every level's, are held to their beans by
     jmri/build/schematic/check_device_master.py (check_tables)."""
     t, bad = rr.tables, []

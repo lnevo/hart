@@ -170,7 +170,10 @@ class RoundTrip(unittest.TestCase):
             ok, lines = tables_roundtrip.roundtrip_report(store, counts, paths.REPO_TABLES_XML)
             self.assertFalse(ok)
             self.assertTrue(
-                any(line.startswith("FAIL: staging blocks with no derived path: ") and "IB3" in line for line in lines),
+                any(
+                    line.startswith("FAIL: lower level blocks with no derived path: ") and "IB3" in line
+                    for line in lines
+                ),
                 lines,
             )
             self.assertTrue(

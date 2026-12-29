@@ -1,6 +1,6 @@
-"""hartlib.layout.railroad_facts: the stations of stations.csv, staging's desk areas built from their desk codes (the stations
-that share a code, a nested station's switches its own), and station_group_rows, the desk areas in the older
-control_points.csv shape (level-unification step 8)."""
+"""hartlib.layout.railroad_facts: the stations of stations.csv, the lower level's desk areas built from their desk codes
+(the stations that share a code, a nested station's switches its own), and station_group_rows, the desk areas in the
+older control_points.csv shape (level-unification step 8)."""
 
 import sys
 import tempfile
@@ -182,9 +182,9 @@ class DeskAreas(Files):
 
     def test_the_level_switches_given_are_each_in_one_area(self):
         self.stops(
-            "1,A,1,,AA,\n", "stations.csv: staging switch(es) 3, 5 are in no desk area", switches={"1", "3", "5"}
+            "1,A,1,,AA,\n", "stations.csv: lower level switch(es) 3, 5 are in no desk area", switches={"1", "3", "5"}
         )
-        self.stops("1,A,9,,AA,\n", "stations.csv line 2 (A)", "switch 9 is no staging switch", switches={"9x"})
+        self.stops("1,A,9,,AA,\n", "stations.csv line 2 (A)", "switch 9 is no lower level switch", switches={"9x"})
         self.assertEqual(len(self.areas("1,A,1,,AA,\n2,B,101,,BB,\n", switches={"1"})), 2)
 
 
@@ -197,7 +197,7 @@ class NestedStations(unittest.TestCase):
 class StationGroupRows(Files):
     def files(self, stations: str, os_blocks: str) -> tuple[Path, Path]:
         """stations.csv and a switches.csv whose rows are `os_blocks`: one "level,switch,os_block[,os_id]" per line,
-        each given legs. A staging row's os_id is os:<switch> unless given, and a name store beside the files names
+        each given legs. A lower level row's os_id is os:<switch> unless given, and a name store beside the files names
         it os_block; its legs' ids are placeholders the store names Track A and Track B. A main or upper row is keyed
         by its half and has no OS block (its os_block is left out)."""
         d = self.dir()
@@ -267,7 +267,7 @@ class StationGroupRows(Files):
             rf.station_group_rows(st, sw)
 
     def test_a_renamed_os_block_is_listed_by_its_switch(self):
-        """naming-layers step 5: a staging OS block is keyed by its id, so an owner's name for it (os_block, the
+        """naming-layers step 5: a lower level OS block is keyed by its id, so an owner's name for it (os_block, the
         name store's name of the id) still lists as its switch number, and a renamed crossover half as its number and the
         letter block_overrides.csv's crossover_half row gives its ID; with no such row it stops."""
         st, sw = self.files("1,X,5,,XX,\n", "1,5,OS Brick East\n")

@@ -1,7 +1,7 @@
 """hartlib.layout.drawing_keys: the one reader of the device master's drawing keys, keyed by device ID (naming-layers step 13).
 
-The committed master's keys, per level set as the Layout Editor build, the staging device map and the CATS desks read
-them; a rename in a copy's field file changes the name a key gives and nothing else; and the rows it stops on.
+The committed master's keys, per level set as the Layout Editor build, the lower level device map and the CATS desks
+read them; a rename in a copy's field file changes the name a key gives and nothing else; and the rows it stops on.
 """
 
 from __future__ import annotations
@@ -192,7 +192,7 @@ class Stops(unittest.TestCase):
                     trial_name="Track 3A-end*",
                     part_of="",
                 ),
-                r"staging keys are written exactly.*Track 3A-end\*",
+                r"lower level keys are written exactly.*Track 3A-end\*",
             ),
             (
                 dict(
