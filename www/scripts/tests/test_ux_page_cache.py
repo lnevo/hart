@@ -11,7 +11,6 @@ import shutil
 import sys
 import tempfile
 import threading
-import time
 import unittest
 from pathlib import Path
 from typing import Any
@@ -122,7 +121,7 @@ class Holding(http.server.BaseHTTPRequestHandler):
     # why: /held.png answers only after the test, so the page's load event waits on it
     def do_GET(self) -> None:
         if self.path == "/held.png":
-            time.sleep(8)
+            self.server.done.wait(30)  # type: ignore[attr-defined]
         body = b'<!doctype html><title>t</title><p>Text.</p><img src="/held.png">' if self.path == "/" else b""
         self.send_response(200)
         self.send_header("Content-Type", "text/html")
@@ -138,20 +137,20 @@ class Holding(http.server.BaseHTTPRequestHandler):
 class NoLoadEvent(unittest.TestCase):
     def test_a_page_held_by_one_request_is_measured_with_that_request_named(self) -> None:
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Holding)
+        server.done = threading.Event()  # type: ignore[attr-defined]
         threading.Thread(target=server.serve_forever, daemon=True).start()
         url = f"http://127.0.0.1:{server.server_address[1]}/"
+        tab = base.chrome().tab(375, True)
         try:
-            with ux_measure.ux_cdp.Browser() as browser:
-                tab = browser.tab(375, True)
-                try:
-                    tab.goto(url, timeout=2)
-                    self.assertEqual([url + "held.png"], tab.held)
-                    out: dict[str, Any] = {}
-                    ux_page.held(out, "375", tab)
-                    self.assertEqual({"375": [url + "held.png"]}, out["no_load_event"])
-                finally:
-                    tab.close()
+            with mock.patch.object(ux_measure.ux_cdp, "QUIET_S", 0.5):
+                tab.goto(url, timeout=2)
+            self.assertEqual([url + "held.png"], tab.held)
+            out: dict[str, Any] = {}
+            ux_page.held(out, "375", tab)
+            self.assertEqual({"375": [url + "held.png"]}, out["no_load_event"])
         finally:
+            server.done.set()  # type: ignore[attr-defined]
+            tab.close()
             server.shutdown()
             server.server_close()
 

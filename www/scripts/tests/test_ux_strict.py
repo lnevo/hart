@@ -519,11 +519,10 @@ class Chrome(unittest.TestCase):
         cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()
         cls.base = f"http://127.0.0.1:{cls.server.server_address[1]}/"
-        cls.browser = ux_cdp.Browser()
+        cls.browser = base.chrome()
 
     @classmethod
     def tearDownClass(cls) -> None:
-        cls.browser.close()
         cls.server.shutdown()
         cls.tmp.cleanup()
 

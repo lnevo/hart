@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import atexit
+import contextlib
 import copy
 import functools
 import http.server
@@ -137,6 +139,19 @@ FIXTURES = {
     ),
     "a11y.html": page('<main><h1>Pic</h1><img src="/none.png" width="40" height="40"></main>'),
 }
+
+
+@functools.cache
+def chrome() -> ux_cdp.Browser:
+    # why: one Chrome for every test file of the process (factory/check.sh's "unit-portal tiny" job)
+    browser = ux_cdp.Browser()
+    atexit.register(browser.close)
+    return browser
+
+
+def shared_chrome() -> Any:
+    # why: code under test that opens its own `with ux_cdp.Browser()` gets the one Chrome and leaves it running
+    return mock.patch.object(ux_cdp, "Browser", return_value=contextlib.nullcontext(chrome()))
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -613,11 +628,10 @@ class Chrome(unittest.TestCase):
         cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()
         cls.base = f"http://127.0.0.1:{cls.server.server_address[1]}/"
-        cls.browser = ux_cdp.Browser()
+        cls.browser = chrome()
 
     @classmethod
     def tearDownClass(cls) -> None:
-        cls.browser.close()
         cls.server.shutdown()
         cls.tmp.cleanup()
 

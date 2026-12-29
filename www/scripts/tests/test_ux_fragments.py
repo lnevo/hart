@@ -79,7 +79,8 @@ class Fragments(unittest.TestCase):
         for path, ids in (measured or {}).items():
             pages[path] = base.Rules().page_data(links={"links": [], "ids": ids})
         run_cfg = {**base.RUBRIC["run"], "settle_s": settle_s}
-        linked = ux_measure.check_links(pages, self.base, 2, run_cfg)
+        with base.shared_chrome():
+            linked = ux_measure.check_links(pages, self.base, 2, run_cfg)
         return ux_measure.faults("/src.html", pages["/src.html"], linked, base.RUBRIC)["navigation"], linked
 
     def test_an_id_a_script_adds_after_load_counts(self) -> None:
