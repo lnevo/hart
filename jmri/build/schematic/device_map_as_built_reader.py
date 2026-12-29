@@ -67,7 +67,7 @@ Every piece of the drawing is on exactly one row.
 
 The panel's own icons and labels are not device facts and are not here: the status cluster, captions and backdrop
 are in panel_items.json (panel_items.py); the occupancy lamps and station clusters are parked with the Dispatcher
-System (jmri/layouts/hart/parked/staging_panel_lamps.json).
+System (jmri/layouts/hart/parked/lower_panel_lamps.json).
 """
 
 from __future__ import annotations

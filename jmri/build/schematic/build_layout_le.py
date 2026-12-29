@@ -17,7 +17,7 @@ switches.csv, its turnout ident from the same file), main and upper from the res
 masts.csv's other rows (level_names, level_masts). The panel's own icons and labels, and its attributes, are
 panel_items.json (panel_items.py): the status cluster panel_status.py drives, the frame captions, the helix
 destination labels and the backdrop, each tied to the staging track. The occupancy lamps and station clusters are
-parked with the Dispatcher System (jmri/layouts/hart/parked/staging_panel_lamps.json); Entry/Exit sensors are not
+parked with the Dispatcher System (jmri/layouts/hart/parked/lower_panel_lamps.json); Entry/Exit sensors are not
 bound (parked). The build reads no panel in the tables: only the schematic, those files and the tables' beans.
 
 Three levels. All three bands are drawn at one grid from the page's preferences: across, the plugin's cell times

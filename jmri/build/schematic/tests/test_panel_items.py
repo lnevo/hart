@@ -170,7 +170,7 @@ class Committed(unittest.TestCase):
         self.assertEqual({m["right"] for m in captions}, {min(lamps) - 4})
 
     def test_the_parked_lamps_load(self):
-        data = pi.load(ROOT / "jmri/layouts/hart/parked/staging_panel_lamps.json")
+        data = pi.load(ROOT / "jmri/layouts/hart/parked/lower_panel_lamps.json")
         self.assertEqual(len(data["items"]), 79)
 
 

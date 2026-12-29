@@ -91,7 +91,7 @@ the build wrote them. So the repair has no mast or caption pass: the hand-drawn 
 
 ## Staging panel lamps
 
-`staging_panel_lamps.json` holds the occupancy lamps and Dispatcher station clusters of the staging "HART Railroad"
+`lower_panel_lamps.json` holds the occupancy lamps and Dispatcher station clusters of the staging "HART Railroad"
 panel. The owner decided on 2026-11-17 that they belong with the Dispatcher System, so the build
 (`build_layout_le.py`, from the staging device map and `panel_items.json`) leaves them off. There are 79 elements:
 
