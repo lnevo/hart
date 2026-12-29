@@ -80,6 +80,7 @@ class Engineers(unittest.TestCase):
         self.assertEqual([t.text for t in got.jobs], ["speed, the next habit (review fixes on draft #3513)"])
         assert got.result
         self.assertEqual((got.result.job, got.result.prs, got.result.url), ("JOB 98", [3513], URL))
+        self.assertEqual(got.result.text, "speed, the next habit")
 
     def test_past_the_eta_with_no_result_is_late(self) -> None:
         comments = [said("05:00", BRIEF), ack("05:01", "ETA 00:59 EST")]
@@ -148,6 +149,8 @@ class Engineers(unittest.TestCase):
             ("ETA 23:45. Crew report, posted 00:50", "2026-12-28T23:45:00-05:00"),
             ("22:20 EST. Holding. No ETA from me.", ""),
             ("started 22:30, back at 23:00", ""),
+            ("ETA 00:30. The nightly run at 08:29 comes after.", "2026-12-29T00:30:00-05:00"),
+            ("No ETA yet, the deploy at 23:00 is first.", ""),
             ("ETA 2026-13-45 01:30", ""),
         ]
         for text, want in cases:
@@ -206,12 +209,13 @@ class MacSessions(unittest.TestCase):
             self.job("here"),
             self.job("gone"),
             self.job("ancient", due="2026-12-28T20:00:00+00:00"),
+            self.job("asked", due="2026-12-28T20:00:00+00:00", blocked_on={"why": "colour", "kind": "owner"}),
             self.job("theirs", who={"session": "other"}),
             self.job("shipped", pr=7, state="review", project="plan", lane="L1", due="2026-12-29T07:00:00+00:00"),
             self.job("landed", pr=6, state="merged", ended=z("05:10")),
         ]
         live = {"s": 1, "old": 1, "t": 2, "u": 3}
-        read = job_lanes.Jobs(jobs, live, {"here", "ancient", "theirs"}, {"s": "Lead"})
+        read = job_lanes.Jobs(jobs, live, {"here", "ancient", "asked", "theirs"}, {"s": "Lead"})
         entries = [
             {"pid": 1, "session": "s", "status": "busy", "since": NOW - timedelta(minutes=5)},
             {"pid": 2, "session": "t", "status": "waiting", "since": NOW},
@@ -223,8 +227,12 @@ class MacSessions(unittest.TestCase):
         self.assertEqual((lead.name, lead.state, lead.since), ("Lead", "busy", "2026-12-29T00:55:00-05:00"))
         self.assertEqual((lead.context, lead.projects), (40, ["plan"]))
         self.assertEqual(
-            [(t.job, t.text, t.late, t.prs) for t in lead.jobs],
-            [("", "here", True, []), ("plan L1", "A <b>PR</b>", False, [7])],
+            [(t.job, t.text, t.late, t.blocked, t.prs) for t in lead.jobs],
+            [
+                ("", "here", True, "", []),
+                ("", "asked", False, "owner", []),
+                ("plan L1", "A <b>PR</b>", False, "", [7]),
+            ],
         )
         assert lead.result
         self.assertEqual((lead.result.text, lead.result.prs), ("landed", [6]))
@@ -257,7 +265,9 @@ class Page(unittest.TestCase):
         text = (ROOT / "factory/status/site/work/index.html").read_text(encoding="utf-8")
         found = re.search(r"const DOING=.*?\n}\n", text, re.S)
         assert found
-        data = {"projects": [], "built": z("06:00")} | ({} if rows is None else {"doing": rows})
+        data = {"projects": [{"id": "plan", "title": "Plan"}], "built": z("06:00")} | (
+            {} if rows is None else {"doing": rows}
+        )
         done = subprocess.run(
             ["node", "-e", HARNESS], input=json.dumps([found[0], data]), capture_output=True, text=True, check=True
         )
@@ -266,12 +276,13 @@ class Page(unittest.TestCase):
 
     def test_every_text_is_escaped_and_a_second_job_gets_its_own_line(self) -> None:
         bad = "<img src=x onerror=1>"
-        task = doing.Task(bad, bad, z("05:00"), True, [7])
+        task = doing.Task(bad, bad, z("05:00"), True, bad, [7])
         filled = doing.Row(bad, "engineer", bad, z("05:00"), bad, [task, task], context=9, at=z("05:00"))
-        filled.result, filled.projects = doing.Result(bad, bad, [8], URL, z("05:00"), bad), [bad]
-        hidden, table = self.draw(doing.as_json([filled, doing.Row("Lead", "mac", projects=[bad])]))
+        filled.result, filled.projects = doing.Result(bad, bad, [8], URL, z("05:00"), bad), [bad, "plan"]
+        hidden, table = self.draw(doing.as_json([filled, doing.Row("Lead", "mac", projects=[bad, "plan"])]))
         self.assertFalse(hidden)
         self.assertNotIn("<img", table)
+        self.assertEqual(table.count("p/plan"), 2, "a session with a job keeps its project link")
         self.assertEqual((table.count("<tr>"), table.count('rowspan="2"'), table.count("pr/7")), (4, 4, 2))
 
     def test_data_from_an_older_build_hides_the_table(self) -> None:

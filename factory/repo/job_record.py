@@ -422,9 +422,9 @@ def over(job: Job, places: Mapping[str, Path], at: datetime) -> bool:
     """A job of this Mac with no lane and no PR, IDLE_END past due, whose worktree is gone or as long untouched."""
     if job["state"] != "running" or job["pr"] or job["blocked_on"] or job["lane"] or not job["branch"]:
         return False
-    if job["who"].get("agent") in REMOTE or at - local(job["due"]) <= IDLE_END:
+    if job["who"].get("agent") in REMOTE or at - max(local(job["due"]), local(job["updated"])) <= IDLE_END:
         return False
-    place = {link(name): path for name, path in places.items()}.get(link(job["branch"]))
+    place = places.get(job["branch"]) or {link(n): p for n, p in places.items()}.get(link(job["branch"]))
     return place is None or idle(place, at)
 
 

@@ -431,6 +431,8 @@ class Life(JobCase):
         self.put("early", {"due": (jr.now() - timedelta(hours=1)).isoformat()})
         self.put("asked", {"blocked_on": {"why": "colour", "kind": "owner"}})
         self.put("shipped", {"pr": 4, "state": "review"})
+        for job in jr.read_all()[0]:
+            jr.write(job | {"updated": long_ago})
         old = jr.now().timestamp() - 4 * 3600
 
         def newest(path: Path, _gitdir: Path, _deadline: float) -> float:
@@ -441,11 +443,24 @@ class Life(JobCase):
         ended = {j["id"] for j in jr.read_all()[0] if j["state"] == "ended"}
         self.assertEqual(ended, {"review", "gone"})
 
+    def test_a_job_just_unblocked_or_live_in_another_folder_is_not_ended(self) -> None:
+        main, at = self.repo(), jr.now()
+        jr.start("agent/claude/topic")
+        job = self.one() | {"due": (at - timedelta(hours=5)).isoformat()}
+        with mock.patch.object(jr, "idle", side_effect=lambda place, _at: place.name == "topic"):
+            places = {"agent/claude/topic": main / "live", "topic": main / "topic"}
+            stale = job | {"updated": (at - timedelta(hours=5)).isoformat()}
+            self.assertFalse(jr.over(job, {}, at))
+            self.assertTrue(jr.over(stale, {}, at))
+            self.assertFalse(jr.over(stale, places, at))
+            self.assertTrue(jr.over(stale, {"topic": main / "topic"}, at))
+
     def test_the_sync_ends_nothing_when_the_worktrees_or_their_times_are_unknown(self) -> None:
         main = self.repo()
         self.tree(main, "topic", "agent/claude/topic")
         jr.start("agent/claude/topic")
-        self.put("topic", {"due": (jr.now() - timedelta(hours=5)).isoformat()})
+        long_ago = (jr.now() - timedelta(hours=5)).isoformat()
+        jr.write(self.one() | {"due": long_ago, "updated": long_ago})
         with mock.patch.object(ship_locks, "newest", side_effect=TimeoutError("out of time")):
             jr.end_stale(main)
         with mock.patch.object(jr, "git", return_value=""):

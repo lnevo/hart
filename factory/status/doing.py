@@ -35,8 +35,8 @@ JOBS = re.compile(rf"\bJOB{NUMBERS}")
 OWN_PR = re.compile(r"(?:^|[.;] )Draft(?: PRs?)? #(\d{2,6})\b", re.M)
 NOTED_PR = re.compile(r"#(\d{2,6})\b")
 SENTENCE_END = re.compile(r"\.\s|\bJOBS? (\d+)")
-ETA = re.compile(r"\bETAs?\b|\bpush by\b", re.I)
-ETA_END = re.compile(r"\n\s*\n|\bCrew report\b|\b(?:started|began)\b", re.I)
+ETA = re.compile(r"(?<!\bno )\bETAs?\b|\bpush by\b", re.I)
+ETA_END = re.compile(r"\n\s*\n|\.(?:\s|$)|\bCrew report\b|\b(?:started|began)\b", re.I)
 CLOCK = re.compile(r"(?:\b(20\d\d-\d\d-\d\d) )?\b([01]\d|2[0-3]):([0-5]\d)\b(?: (UTC)\b)?")
 LENGTH = re.compile(r"\b(?:(\d{1,3}(?:\.\d+)?) hours?\b(?:,? (?:and )?)?)?(?:\b(\d{1,3}(?:\.\d+)?) minutes?\b)?")
 PRIVATE = re.compile(
@@ -53,6 +53,7 @@ class Task:
     text: str = ""
     eta: str = ""
     late: bool = False
+    blocked: str = ""
     prs: list[int] = field(default_factory=list)
 
 
@@ -95,6 +96,7 @@ class Order:
     posted: datetime | None = None
     done: datetime | None = None
     result: dict[str, Any] = field(default_factory=dict)
+    result_of: tuple[str, str] = ("", "")
 
     @property
     def open(self) -> bool:
@@ -172,7 +174,7 @@ def orders(comments: Iterable[Any]) -> dict[int, Order]:
             job.done = job.posted
         elif m := RESULT.match(line):
             job = out.setdefault(int(m[1]), Order(int(m[1])))
-            job.posted, job.result = at, c
+            job.posted, job.result, job.result_of = at, c, (job.title, job.again)
             job.done = max(at, moment(c.get("updatedAt") or c["createdAt"]))
             own(job, line)
         elif m := ACK.match(line):
@@ -215,8 +217,8 @@ def latest_in_notes(notes: str) -> tuple[int, list[int]] | None:
     return number, pulls(NOTED_PR, rest[:end])
 
 
-def heading(job: Order, hides: Hides) -> str:
-    title, again = plain(job.title, hides), plain(job.again, hides)
+def heading(words: tuple[str, str], hides: Hides) -> str:
+    title, again = (plain(w, hides) for w in words)
     return f"{title} ({again})" if title and again else title or again
 
 
@@ -228,7 +230,7 @@ def last_result(mine: list[Order], notes: str, written: datetime, hides: Hides) 
     at, done = max(posted, key=lambda p: p[0])
     url = str(done.result.get("url") or "")
     prs = pulls(OWN_PR, done.result["body"])
-    out = Result(f"JOB {done.number}", heading(done, hides), prs, "", shown(at))
+    out = Result(f"JOB {done.number}", heading(done.result_of, hides), prs, "", shown(at))
     if COMMENT_URL.fullmatch(url):
         out.url = url
     if said and said[0] == done.number:
@@ -243,7 +245,9 @@ def engineer_row(name: str, note: dict[str, Any] | None, mine: list[Order], now:
     going = sorted((j for j in mine if j.open), key=lambda j: j.number)
     for j in going:
         due = eta(j.ack, j.acked) if j.working and j.acked else None
-        row.jobs.append(Task(f"JOB {j.number}", heading(j, hides), shown(due), bool(due and due < now)))
+        row.jobs.append(
+            Task(f"JOB {j.number}", heading((j.title, j.again), hides), shown(due), bool(due and due < now))
+        )
     if note is None or not isinstance(note["body"], str):
         row.why = "its notes were not read"
         return row
@@ -299,7 +303,9 @@ def helper(job: dict[str, Any], titles: dict[int, str], now: datetime, hides: Hi
     lane = "" if job["project"] == unowned.ID else f"{job['project']} {job['lane']}"
     due = job_record.local(job["due"])
     text = plain(titles.get(job["pr"], "") or job["title"], hides)
-    return Task(plain(lane, hides), text, shown(due), due < now, [job["pr"]] if job["pr"] else [])
+    blocked = str(job["blocked_on"].get("kind") or "")
+    late = due < now and not blocked
+    return Task(plain(lane, hides), text, shown(due), late, blocked, [job["pr"]] if job["pr"] else [])
 
 
 def mac(
@@ -331,7 +337,7 @@ def mac(
             for j in its
             if j["state"] in job_record.OPEN
             and job_record.condition(j, (), jobs.places, now) != "lost"
-            and (j["pr"] or now - job_record.local(j["due"]) < job_record.IDLE_END)
+            and (j["pr"] or j["blocked_on"] or now - job_record.local(j["due"]) < job_record.IDLE_END)
         ]
         merged = [(job_record.local(j["ended"]), j) for j in its if j["state"] == "merged" and j["pr"] and j["ended"]]
         if merged:
