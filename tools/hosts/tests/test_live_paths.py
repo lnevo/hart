@@ -26,6 +26,7 @@ ROOT = paths.REPO_ROOT
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
     root.use("tools/hosts")
     import live_paths
+
     root.use("factory/audit/tests")
     from repo_template import shared
 
