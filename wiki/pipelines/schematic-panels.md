@@ -183,7 +183,7 @@ Detail: [`docs/ops/schematic-system-draft.md`](../../docs/ops/schematic-system-d
 
 ## A new plan
 
-The steps for a new AnyRail plan, in order, from the root of a worktree with the plugin submodule checked out.
+The steps for a new AnyRail plan, in order, from the root of a worktree with the plugin submodule checked out (`git submodule update --init external/model-railroad-skills`).
 
 1. **The plan file.** It stays outside the repo. The build reads `ANYRAIL_PLAN`, else `PLAN` in `jmri/build/schematic/plan_source.py`. The version printed on the track plan page comes from `VERSION_OF` there, else from `Version 5.3c` style text in the file name; a name with neither stops. For the new plan to stay, change `PLAN` (and `VERSION_OF`) in a code change.
 2. **Plan graphs.** `A` is the `.any` file; no XML export is needed. `--like` keeps the node and edge ids of the graph already there; `plan` prints what is new and what is gone. The last command drops the plugin's two lists.
@@ -210,7 +210,7 @@ The steps for a new AnyRail plan, in order, from the root of a worktree with the
 | `../wiring.csv` | the node and pins of each device; a lower level device with no row stops the build |
 | `factory/data/retired_keys.csv` | a row for each key that went ([Retiring a key](../../factory/data/README.md#retiring-a-key)) |
 
-4. **`make panels`.** With a plan file on the machine, run it once. It rebuilds everything drawn from the schematic. A new lower level block gets its length and its masts in the same run.
+4. **`make panels`.** With a plan file on the machine, run it once. It rebuilds what its inputs changed; a drawing whose fingerprint still matches is left as it is. A new lower level block gets its length and its masts in the same run.
 5. **Where it still stops.** Do the hand step, then run `make panels` again.
 
 | Stop | Hand step |
