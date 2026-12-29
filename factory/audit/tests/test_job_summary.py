@@ -175,7 +175,7 @@ class CheckShTest(unittest.TestCase):
         env = {
             k: v
             for k, v in self.s.check_sh_env(
-                STUB_PIN="", STUB_STATIC=static, STUB_OWN=OWN, FULL="1", CHECK_ONLY=only
+                STUB_PIN="", STUB_STATIC=static, STUB_OWN=OWN, FULL="1", PORTAL_CHECK="1", CHECK_ONLY=only
             ).items()
             if k not in CI_VARS
         }

@@ -91,6 +91,7 @@ class Scratch:
             self.write("tools/hosts/profile_tables_guard.sh", GUARD_STUB)
             self.write("factory/ci/docs_checks.sh", DOCS_STUB)
             self.write("factory/ci/guards.sh", NO_GUARDS_STUB)
+            self.write("numpy.py", "raise SystemExit(1)\n")
         self.commit("base")
         git(self.repo, "update-ref", "refs/remotes/origin/main", "HEAD")
         git(self.repo, "checkout", "-q", "-b", "work")
@@ -110,7 +111,8 @@ class Scratch:
     def check_sh_env(self, **env: str) -> dict[str, str]:
         """The environment check_sh runs check.sh with: the caller's, less the variables that pick its path."""
         base = {k: v for k, v in os.environ.items() if k not in PATH_VARS}
-        return {**base, "SCHEMATIC_CACHE": "", "STUB_PIN": "stub: stopped before any job", **env}
+        quick = {"BASH_FUNC_sleep%%": "() { command sleep 0.02; }"}
+        return {**base, **quick, "SCHEMATIC_CACHE": "", "STUB_PIN": "stub: stopped before any job", **env}
 
     def check_sh(self, **env: str) -> subprocess.CompletedProcess:
         return subprocess.run(
