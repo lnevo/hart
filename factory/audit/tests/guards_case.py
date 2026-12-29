@@ -5,14 +5,17 @@ Each test file names the hooks it tests itself. Not a test file: it holds no tes
 from __future__ import annotations
 
 import contextlib
+import io
 import json
 import os
+import runpy
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from repo_template import load_module
 
@@ -57,11 +60,33 @@ def git_repo(test: unittest.TestCase, branch: str = "main") -> str:
     return repo
 
 
-def run(hook: Path, command: str, cwd: str, agent: str = "", agent_id: str = ""):
+def start(hook: Path, payload: dict, **env: str) -> subprocess.CompletedProcess[str]:
+    full = {**os.environ, "PATH": GIT_ONLY_PATH, **env}
+    argv = [sys.executable, str(hook)]
+    return subprocess.run(argv, input=json.dumps(payload), capture_output=True, text=True, env=full)
+
+
+def call(hook: Path, payload: dict, **env: str) -> subprocess.CompletedProcess[str]:
+    # why: start() without the cost of a process: the file runs afresh as __main__, so what it reads at load is read
+    code: object = 0
+    with (
+        mock.patch.dict(os.environ, {"PATH": GIT_ONLY_PATH, **env}),
+        mock.patch.object(sys, "path", sys.path[:]),
+        mock.patch.object(sys, "stdin", io.StringIO(json.dumps(payload))),
+        contextlib.redirect_stdout(io.StringIO()) as out,
+        contextlib.redirect_stderr(io.StringIO()) as err,
+    ):
+        try:
+            runpy.run_path(str(hook), run_name="__main__")
+        except SystemExit as done:
+            code = done.code
+    return subprocess.CompletedProcess([str(hook)], code, out.getvalue(), err.getvalue())
+
+
+def run(hook: Path, command: str, cwd: str, agent: str = "", agent_id: str = "", by=start):
     """Start a hook as Claude Code does, with no MQTT client reachable on PATH."""
-    env = dict(os.environ, CLAUDE_PROJECT_DIR=cwd, PATH=GIT_ONLY_PATH)
-    payload = json.dumps({"tool_input": {"command": command}, "cwd": cwd, "agent_type": agent, "agent_id": agent_id})
-    return subprocess.run([sys.executable, str(hook)], input=payload, capture_output=True, text=True, env=env)
+    payload = {"tool_input": {"command": command}, "cwd": cwd, "agent_type": agent, "agent_id": agent_id}
+    return by(hook, payload, CLAUDE_PROJECT_DIR=cwd)
 
 
 @contextlib.contextmanager

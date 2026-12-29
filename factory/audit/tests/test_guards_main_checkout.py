@@ -1,14 +1,12 @@
 from __future__ import annotations
 
-import json
 import os
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-from guards_case import GIT_ONLY_PATH, ROOT, mock_env, run
+from guards_case import ROOT, call, mock_env, run, start
 
 MAIN_GUARD = ROOT / ".claude/hooks/main_guard.py"
 EDIT_GUARD = ROOT / ".claude/hooks/edit_guard.py"
@@ -47,23 +45,20 @@ class MainCheckout(unittest.TestCase):
         cls.wt = cls.main + "/.claude/worktrees/x"
         git("worktree", "add", "-q", "-b", "agent/claude/x", cls.wt, cwd=cls.main)
 
-    def edit(self, path: str, tool: str = "Write", **env: str) -> subprocess.CompletedProcess[str]:
+    def edit(self, path: str, tool: str = "Write", by=start, **env: str) -> subprocess.CompletedProcess[str]:
         key = "notebook_path" if tool == "NotebookEdit" else "file_path"
-        payload = json.dumps({"tool_name": tool, "tool_input": {key: path}, "cwd": self.wt})
-        full = dict(os.environ, PATH=GIT_ONLY_PATH, CLAUDE_PROJECT_DIR=self.main, CLAUDE_CODE_REMOTE="") | env
-        return subprocess.run(
-            [sys.executable, str(EDIT_GUARD)], input=payload, capture_output=True, text=True, env=full
-        )
+        payload = {"tool_name": tool, "tool_input": {key: path}, "cwd": self.wt}
+        return by(EDIT_GUARD, payload, **({"CLAUDE_PROJECT_DIR": self.main, "CLAUDE_CODE_REMOTE": ""} | env))
 
     def assert_edits(self, code: int, *paths: str) -> None:
         for path in paths:
             with self.subTest(path=path):
-                self.assertEqual(self.edit(path).returncode, code)
+                self.assertEqual(self.edit(path, by=call).returncode, code)
 
     def assert_commands(self, code: int, cwd: str, *commands: str) -> None:
         for command in commands:
             with self.subTest(command=command, cwd=cwd), mock_env(CLAUDE_CODE_REMOTE=""):
-                done = run(MAIN_GUARD, command, cwd)
+                done = run(MAIN_GUARD, command, cwd, by=call)
                 self.assertEqual(done.returncode, code, done.stderr)
                 if code:
                     self.assertIn("BLOCKED [main-checkout]", done.stderr)
@@ -174,7 +169,7 @@ class Commands(MainCheckout):
         for option in options.split():
             for rule, act in acts.items():
                 with self.subTest(option=option, act=act), mock_env(CLAUDE_CODE_REMOTE=""):
-                    done = run(MAIN_GUARD, f"git {option} v {act}", self.main)
+                    done = run(MAIN_GUARD, f"git {option} v {act}", self.main, by=call)
                     self.assertIn(f"BLOCKED [{rule}]", done.stderr)
             self.assert_commands(0, self.main, f"git {option}", f"git {option} v status")
 

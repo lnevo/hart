@@ -17,7 +17,7 @@ from pathlib import Path
 from unittest import mock
 
 from guards_case import BLOCK_LOG as TEST_LOG
-from guards_case import GIT_ONLY_PATH, ROOT, load, mock_env
+from guards_case import ROOT, call, load, mock_env, start
 
 HOOKS = ROOT / ".claude/hooks"
 MAIN_GUARD = load(HOOKS / "main_guard.py", "hart_main_guard_block_log_test")
@@ -36,19 +36,16 @@ class LogCase(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.log = Path(self.tmp.name) / "hooks" / "blocks.jsonl"
 
-    def hook(self, name: str, tool_input: dict, cwd: str, session: str | None = "s1", **env: str) -> int:
-        return self.started(name, tool_input, cwd, session, **env).returncode
+    def hook(self, name: str, tool_input: dict, cwd: str, session: str | None = "s1", by=call, **env: str) -> int:
+        return self.started(name, tool_input, cwd, session, by, **env).returncode
 
     def started(
-        self, name: str, tool_input: dict, cwd: str, session: str | None = "s1", **env: str
+        self, name: str, tool_input: dict, cwd: str, session: str | None = "s1", by=start, **env: str
     ) -> subprocess.CompletedProcess[str]:
         payload: dict[str, object] = {"tool_input": tool_input, "cwd": cwd}
         if session:
             payload["session_id"] = session
-        run_env = dict(os.environ, CLAUDE_PROJECT_DIR=cwd, PATH=GIT_ONLY_PATH, HART_BLOCK_LOG=str(self.log), **env)
-        return subprocess.run(
-            [sys.executable, str(HOOKS / name)], input=json.dumps(payload), capture_output=True, text=True, env=run_env
-        )
+        return by(HOOKS / name, payload, CLAUDE_PROJECT_DIR=cwd, HART_BLOCK_LOG=str(self.log), **env)
 
     def lines(self) -> list[dict]:
         if not self.log.exists():
@@ -73,7 +70,7 @@ class Hooks(LogCase):
 
     def test_main_guard_logs_each_rule(self) -> None:
         top = self.repo()
-        self.assertEqual(self.hook("main_guard.py", {"command": "git push origin HEAD:main"}, top), 2)
+        self.assertEqual(self.hook("main_guard.py", {"command": "git push origin HEAD:main"}, top, by=start), 2)
         self.assertEqual(self.hook("main_guard.py", {"command": "git push --force origin x"}, top), 2)
         self.assertEqual(self.hook("main_guard.py", {"command": "gh pr merge 5 --admin"}, self.tmp.name), 2)
         self.assertEqual(
@@ -143,9 +140,9 @@ class Hooks(LogCase):
         self.assertRegex(
             again.stderr.splitlines()[0], r"^Second block on this rule in \d+ s\. Stop and run the Do instead line\.$"
         )
-        other_session = self.started("subagent_guard.py", {"command": "scp a host:b"}, self.tmp.name, session="s2")
+        other_session = self.started("subagent_guard.py", {"command": "scp a host:b"}, self.tmp.name, "s2", call)
         self.assertTrue(other_session.stderr.startswith("BLOCKED [host-program]"))
-        other_rule = self.started("subagent_guard.py", {"command": "gh pr merge 5"}, self.tmp.name)
+        other_rule = self.started("subagent_guard.py", {"command": "gh pr merge 5"}, self.tmp.name, by=call)
         self.assertTrue(other_rule.stderr.startswith("BLOCKED [gh-write]"))
 
     def test_an_old_block_does_not_count_as_a_repeat(self) -> None:
@@ -179,13 +176,13 @@ class Hooks(LogCase):
         self.assertEqual(BLOCK_LOG.redact("gh auth status; git log --oneline"), "gh auth status; git log --oneline")
 
     def test_a_passing_command_logs_nothing(self) -> None:
-        self.assertEqual(self.hook("main_guard.py", {"command": "git status"}, self.tmp.name), 0)
-        self.assertEqual(self.hook("subagent_guard.py", {"command": "ls"}, self.tmp.name), 0)
+        self.assertEqual(self.hook("main_guard.py", {"command": "git status"}, self.tmp.name, by=start), 0)
+        self.assertEqual(self.hook("subagent_guard.py", {"command": "ls"}, self.tmp.name, by=start), 0)
         self.assertEqual(self.lines(), [])
 
     def test_no_session_id_logs_nothing(self) -> None:
         """A test's payload has no session_id: the guard tests leave the log alone."""
-        self.assertEqual(self.hook("subagent_guard.py", {"command": "scp a host:b"}, self.tmp.name, session=None), 2)
+        self.assertEqual(self.hook("subagent_guard.py", {"command": "scp a host:b"}, self.tmp.name, None, start), 2)
         self.assertEqual(self.lines(), [])
 
     def test_a_log_that_cannot_be_written_keeps_the_block(self) -> None:
@@ -332,15 +329,8 @@ class TestsKeepTheRealLog(unittest.TestCase):
         self.assertFalse(TEST_LOG.startswith(os.path.dirname(os.path.expanduser(BLOCK_LOG.DEFAULT_LOG))))
         before = Path(TEST_LOG).read_text(encoding="utf-8") if Path(TEST_LOG).exists() else ""
         with tempfile.TemporaryDirectory() as cwd:
-            payload = json.dumps({"tool_input": {"command": "scp a host:b"}, "cwd": cwd, "session_id": "fixture"})
-            env = dict(os.environ, CLAUDE_PROJECT_DIR=cwd, PATH=GIT_ONLY_PATH)
-            done = subprocess.run(
-                [sys.executable, str(HOOKS / "subagent_guard.py")],
-                input=payload,
-                capture_output=True,
-                text=True,
-                env=env,
-            )
+            payload = {"tool_input": {"command": "scp a host:b"}, "cwd": cwd, "session_id": "fixture"}
+            done = start(HOOKS / "subagent_guard.py", payload, CLAUDE_PROJECT_DIR=cwd)
         self.assertEqual(done.returncode, 2)
         added = Path(TEST_LOG).read_text(encoding="utf-8")[len(before) :]
         self.assertEqual([json.loads(line)["session"] for line in added.splitlines()], ["fixture"])
