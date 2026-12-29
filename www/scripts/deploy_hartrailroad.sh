@@ -61,6 +61,20 @@ for arg in "$@"; do
   esac
 done
 
+# need_login, the check that status/ and admin/ ask for a login before anything is copied there.
+LOGIN_CHECK="$ROOT/scripts/deploy_need_login.sh"
+if [[ ! -f "$LOGIN_CHECK" ]]; then
+  echo "Refusing to deploy: $LOGIN_CHECK is missing; it holds the login check, so nothing is built or copied. Restore it from git." >&2
+  exit 1
+fi
+# why: an exported need_login, or a program of that name, must not stand in for a file that does not define it
+unset -f need_login
+source "$LOGIN_CHECK"
+if ! declare -F need_login >/dev/null; then
+  echo "Refusing to deploy: $LOGIN_CHECK does not define need_login, the login check, so nothing is built or copied. Restore it from git." >&2
+  exit 1
+fi
+
 # One deploy at a time across every worktree: rsync --delete from two builds would interleave.
 # The lock is a directory that holds the owner's PID from the moment it exists: it is built
 # under a private name and renamed into place (rename onto a non-empty directory fails, so
@@ -125,25 +139,6 @@ cleanup() {
     host=website "exit=$code" "commit=${COMMIT:-}" "branch=${BRANCH:-}" 2>/dev/null || true
 }
 trap cleanup EXIT
-
-# The portal and /admin/ show LAN addresses and device names: copy nothing unless the server asks for the login there.
-# The passkey login (ADR-045) sends a visitor without its cookie to /oauth2/start, which must hand over to the
-# identity provider's /authorize.
-need_login() {  # need_login <address of status/ or admin/> <what is refused>
-  local site="${1%/status/}" answer code start
-  site="${site%/admin/}"
-  answer="$(curl -s -o /dev/null -m 15 -w '%{http_code} %{redirect_url}' "$1" || true)"
-  code="${answer%% *}"
-  if [[ "$code" == 302 && "$answer" == "302 $site/oauth2/start?"* ]]; then
-    start="$(curl -s -o /dev/null -m 15 -w '%{http_code} %{redirect_url}' "${answer#302 }" || true)"
-    # why: 401 stands for "a login is asked for", so the copy goes on only when the hand-over is real
-    if [[ "$start" == "302 https://auth.hartrailroad.com/authorize?"*"client_id="* ]]; then code=401; else code="${start%% *}"; fi
-  fi
-  if [[ "$code" != 401 ]]; then
-    echo "Refusing to $2: $1 answered $code, not 401 or a redirect to the passkey login (its login is missing)." >&2
-    exit 1
-  fi
-}
 
 if [[ -n "$PORTAL" ]]; then
   # Report cards are not scored (D1224-86e7): the daily run no longer starts, and the portal shows the last recorded scores.
