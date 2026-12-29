@@ -252,6 +252,7 @@ class EveryCheckRunsBeforeAnythingShips(GateHarness):
         self.assertIn(f"STOP: {uf}/tables.xml changed since the last deploy (a PanelPro Store)", done.stderr)
         self.assert_nothing_shipped(done)
         self.assertEqual("<!-- a Store the owner saved -->\n", (uf / "tables.xml").read_text())
+        self.assertEqual([], self.autopull_log(), "the gate passed: JMRI on the Pi was quit")
         self.assertEqual(
             ["JMRI_UserFiles", "JMRI_UserFiles/.tables_deployed.sha256", "JMRI_UserFiles/tables.xml"],
             self.mac_files(),
@@ -514,6 +515,7 @@ class OperatingFlagRefusal(unittest.TestCase):
                 self.assertIn("the operating flag is set", done.stderr)
                 self.assertIn("ops session", done.stderr)
                 self.assertFalse(self.network_log.exists(), "the refusal comes before any host is asked")
+                self.assertEqual("", done.stdout, "the entry point went on to the gate")
 
     def test_the_owner_override_and_the_read_only_runs_pass_the_flag(self) -> None:
         """HART_DEPLOY_WHILE_OPERATING=1, --dry-run and --check-only get past the flag; they stop later, at the stub
