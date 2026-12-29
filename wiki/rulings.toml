@@ -23,8 +23,9 @@
 id = "R74"
 date = "2026-12-15"
 kind = "safety"
-text = "Layout: one holder at a time has the layout. Only the holder commands it, only through JMRI, and only the holder touches the layout computers while it is held. Nothing automated ever commands the layout. (detail: the operating-flag skill)"
+text = "Layout: one holder at a time has the layout: the owner, or whoever the owner hands it to for a job. The holder does what the job needs. Nobody else commands the layout or works on its computers while it is held. Tests, builds and deploys never send commands to it. (detail: the operating-flag skill)"
 scope = "all"
+mark = "D1229-77e3"
 enforcer = [
   "hook:.claude/hooks/main_guard.py:operating-flag",
   "hook:.claude/hooks/subagent_guard.py:operating-flag",
@@ -51,7 +52,7 @@ enforcer = [
   "test:jmri/layouts/hart/scripts/tests/test_jmri_cmd_watcher.py::CmdWatcher::test_a_job_with_no_stamp_is_set_aside_not_run",
 ]
 motive = "owner, D1215-2925"
-gap = "no script sees an occupied block or keeps the log of each layout command: the Yardmaster does both in JMRI. The guards read command text, so a script that rewrites the flag file some other way, or a JMRI write spelled across variables, is not seen. The flag is a file an agent could write. With no holder set the guards stop no Pi action, so keeping an idle Pi to the defined host scripts is a judgment; on the Windows box with no holder a JMRI file write, a piped script or a script that publishes is not seen. cs105.sh reboot --force is the owner's one-step override under any flag or none."
+gap = "The guards read command text, so a script that rewrites the flag file some other way, or a JMRI write spelled across variables, is not seen. The flag is a file an agent could write. With no holder set the guards stop no Pi action, so keeping an idle Pi to the defined host scripts is a judgment; on the Windows box with no holder a JMRI file write, a piped script or a script that publishes is not seen. cs105.sh reboot --force is the owner's one-step override under any flag or none."
 
 [[ruling]]
 id = "R1"
