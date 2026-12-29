@@ -62,7 +62,8 @@ class WinRunLog(unittest.TestCase):
 
     def test_a_stopped_run_still_ends_with_its_log_line(self) -> None:
         # why: TERM mid-run (a superseded run stopped) still prints the failed jobs and the path, as win_run.sh's trap does.
-        self.fake_ssh('cat >/dev/null; echo "--- unit-a FAILED (1s)"; sleep 4')
+        ready = self.tmp / "ssh_running"
+        self.fake_ssh(f'cat >/dev/null; echo "--- unit-a FAILED (1s)"; touch "{ready}"; sleep 1')
         log = self.tmp / "stopped.log"
         script = self.tmp / "stop.sh"
         script.write_text(
@@ -71,7 +72,9 @@ class WinRunLog(unittest.TestCase):
             f'run_logged "{log}" header "{self.ssh}"\n'
         )
         p = subprocess.Popen(["/bin/bash", str(script)], stdout=subprocess.PIPE, text=True)
-        time.sleep(1.5)
+        end = time.monotonic() + 10
+        while not ready.exists() and time.monotonic() < end:  # the stand-in ssh is running: the TERM lands mid-run
+            time.sleep(0.02)
         p.terminate()
         out, _ = p.communicate(timeout=30)
         self.assertEqual(p.returncode, 143)

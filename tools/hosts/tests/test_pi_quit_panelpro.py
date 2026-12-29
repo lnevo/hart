@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from typing import NamedTuple
@@ -152,7 +153,6 @@ class PiHostRun:
         panelpro.write_text(
             "#!/bin/bash\n"
             f'echo "$*" >>"{self.starts}"\n'
-            "sleep 1.2    # the start line is newer than the marker the script made before it\n"
             'mkdir -p "$HOME/.jmri/log"\n'
             'echo "PanelPro version 5.16.0 starts" >"$HOME/.jmri/log/session.log"\n'
             f'echo "java -Dorg.jmri.profile=$2 -cp .:jmri.jar apps.PanelPro.PanelPro" >>"{self.procs}"\n',
@@ -161,6 +161,7 @@ class PiHostRun:
         panelpro.chmod(0o755)
         self.marker = self.home / ".hart_panelpro_quit_for_deploy"
         self.marker.write_text("quit", encoding="utf-8")
+        os.utime(self.marker, (time.time() - 10, time.time() - 10))  # older than the start line the stand-in writes
         self.path = f"{stub}:/usr/bin:/bin"
 
     def run(self, name: str) -> subprocess.CompletedProcess[str]:

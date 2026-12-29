@@ -79,7 +79,7 @@ class Cleanup(WrapperCase):
 
     def test_timeout_stops_java_even_when_it_ignores_term(self) -> None:
         env = self.box.env(
-            FAKE_MODE="hang", FAKE_IGNORE_TERM="1", HART_PANELPRO_TIMEOUT="2", HART_PANELPRO_KILL_WAIT="1"
+            FAKE_MODE="hang", FAKE_IGNORE_TERM="1", HART_PANELPRO_TIMEOUT="1", HART_PANELPRO_KILL_WAIT="1"
         )
         started = time.monotonic()
         done = self.box.run("run_panelpro_smoke_test.sh", env)
@@ -195,10 +195,10 @@ class Cleanup(WrapperCase):
         self.assert_restored(box.profile, box.original)
 
     def launch_slow_exec(self, exec_wait: str | None = None) -> subprocess.CompletedProcess[str]:
-        """pp_launch on a launcher that shows another command line for 1.5 s before it becomes StartJMRI (as
-        every launcher does for a moment after the fork), then a 3 s pp_wait_marker; prints rc=<its result>."""
+        """pp_launch on a launcher that shows another command line for 0.6 s before it becomes StartJMRI (as
+        every launcher does for a moment after the fork), then a 2 s pp_wait_marker; prints rc=<its result>."""
         slow = self.box.tmp / "slow_start"
-        slow.write_text("sleep 1.5\nexec -a StartJMRI sleep 30\n", encoding="utf-8")
+        slow.write_text("sleep 0.6\nexec -a StartJMRI sleep 30\n", encoding="utf-8")
         script = self.box.tmp / "slow_exec.sh"
         script.write_text(
             f"""set -euo pipefail
@@ -208,7 +208,7 @@ PROFILE_ID=x
 STARTJMRI="{slow}"
 pp_launch "$FAKE_STATE/launch.log"
 rc=0
-pp_wait_marker "$FAKE_STATE/never" 3 0.1 || rc=$?
+pp_wait_marker "$FAKE_STATE/never" 2 0.1 || rc=$?
 kill "$PP_JPID"
 rm -f ${{PP_TMP_FILES[@]+"${{PP_TMP_FILES[@]}}"}}
 echo "rc=$rc"
