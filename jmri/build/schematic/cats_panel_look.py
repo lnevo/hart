@@ -66,7 +66,7 @@ def read_look(data: Path, bands: Bands, bound_bi: int) -> Look:
         unknown = sorted(set(page.get(key, {})) - {title.split()[0] for title, _, _ in bands})
         if unknown:
             raise CatsPanelError(f"preferences.json: {key} names no band {', '.join(unknown)}")
-    name = {bi: "staging" if bi == bound_bi else "main_upper" for bi in range(len(bands))}
+    name = {bi: "lower" if bi == bound_bi else "main_upper" for bi in range(len(bands))}
     section = {bi: whole[n] for bi, n in name.items()}
     for n in sorted(set(name.values())):
         drawn = {tag for bi, (_, band, _) in enumerate(bands) if name[bi] == n for tag in helix_ends(bi, band).values()}

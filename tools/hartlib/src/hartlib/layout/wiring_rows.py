@@ -76,10 +76,10 @@ class Names:
             from . import layer_files, track_names
 
             beside = Path(self.path).parent / "schematic"
-            folder = beside if (beside / track_names.PLAN_GRAPHS["staging"]).is_file() else track_names.SCHEMATIC
+            folder = beside if (beside / track_names.PLAN_GRAPHS["lower"]).is_file() else track_names.SCHEMATIC
             try:
                 self._plan = set(
-                    track_names.plan_switches("staging", layer_files.read("plan_overrides", "staging", folder), folder)
+                    track_names.plan_switches("lower", layer_files.read("plan_overrides", "lower", folder), folder)
                 )
             except (track_names.TrackNameError, layer_files.LayerFileError) as exc:
                 raise LoadFailed(str(exc)) from exc

@@ -212,7 +212,7 @@ def mast_facts(device_map: Path = DEVICE_MAP, masts_path: Path = MASTS) -> dict[
 
 
 def signal_rows(masts: Sequence[SignalMast]) -> list[dict[str, Any]]:
-    """signals.json[staging]'s signals from the staging masts (load_signal_masts), in the plugin's order (by number,
+    """signals.json[lower]'s signals from the staging masts (load_signal_masts), in the plugin's order (by number,
     then name)."""
     rows = [
         dict(

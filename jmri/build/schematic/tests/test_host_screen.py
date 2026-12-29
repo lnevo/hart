@@ -28,8 +28,8 @@ PAGE = "main_upper"
 
 
 def sections(page=None, **others):
-    """preferences.json as written: a staging section and the page's."""
-    return {"_sections": True, "_note": "x", "staging": others.get("staging", {}), PAGE: GOOD if page is None else page}
+    """preferences.json as written: a lower section and the page's."""
+    return {"_sections": True, "_note": "x", "lower": others.get("lower", {}), PAGE: GOOD if page is None else page}
 
 
 class WindowTest(unittest.TestCase):
@@ -66,10 +66,10 @@ class ApplyTest(unittest.TestCase):
 
     def test_a_window_set_by_hand_in_any_section_stops(self) -> None:
         for key in hs.DERIVED:
-            for where in (dict(page=dict(GOOD, **{key: [1900, 1140]})), dict(staging={key: [1900, 1140]})):
+            for where in (dict(page=dict(GOOD, **{key: [1900, 1140]})), dict(lower={key: [1900, 1140]})):
                 with (
                     self.subTest(key=key, where=where),
-                    self.assertRaisesRegex(hs.HostScreenError, rf"sets (main_upper|staging)\.{key}: "),
+                    self.assertRaisesRegex(hs.HostScreenError, rf"sets (main_upper|lower)\.{key}: "),
                 ):
                     hs.apply({}, sections(**where), PAGE)
 

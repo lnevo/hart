@@ -2,13 +2,13 @@
 
 jmri/layouts/hart/data/schematic/ holds plan_overrides.json, preferences.json and signals.json. Each is a JSON object
 with "_sections": true, a "_note", and one section per sheet, keyed by the sheet's
-input name (`staging`, `main_upper`: publish_draft.INPUTS).
+input name (`lower`, `main_upper`: publish_draft.INPUTS).
 The schematic-maps plugin (0.1.49 and later) reads the same files by itself; every hart script that reads or writes a
 section goes through this module, so the JSON formatting and the checks are in one place.
 
-    layer_files.read("plan_overrides", "staging")                  the staging section (LayerFileError if missing)
+    layer_files.read("plan_overrides", "lower")                    the lower section (LayerFileError if missing)
     layer_files.Section("preferences", "main_upper").read()        the same, as a value a caller can pass around
-    layer_files.texts({("plan_overrides", "staging"): {...}})      {file: the whole text with those sections replaced}
+    layer_files.texts({("plan_overrides", "lower"): {...}})        {file: the whole text with those sections replaced}
 
 Checks, each a LayerFileError naming the file: the file is a readable JSON object with "_sections": true; every key
 not starting with "_" holds an object; no old per-sheet file <sheet>.<kind>.json lies beside it (the plugin would

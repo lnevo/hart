@@ -143,7 +143,7 @@ class Broken(unittest.TestCase):
             d["items"].append(copy.deepcopy(d["items"][1]))
 
         def no_places(d):
-            next(e for e in d["staging"]["edits"] if e["op"] == "relabel").pop("places")
+            next(e for e in d["lower"]["edits"] if e["op"] == "relabel").pop("places")
 
         whole, index = "must be a whole number, not text", 'rules["index.html"]'
         last, page = len(load(ITEMS)["items"]), "roster/index.html"
@@ -151,10 +151,10 @@ class Broken(unittest.TestCase):
         size, bands = [1920, "1080"], "main_upper.levels.bands[0].level"
         logo = {"Nobody Co": "operator_logos/parties/no.png"}
         cases = (
-            (PLAN, lambda d: d["staging"].pop("scale_ratio"), "staging.scale_ratio", "is required"),
+            (PLAN, lambda d: d["lower"].pop("scale_ratio"), "lower.scale_ratio", "is required"),
             (PLAN, lambda d: d["main_upper"]["levels"]["bands"][0].update(level="2"), bands, whole),
             (PLAN, lambda d: d.pop("_sections"), "_sections", "is required"),
-            (PLAN, no_places, "staging.edits[0]", "needs places"),
+            (PLAN, no_places, "lower.edits[0]", "needs places"),
             (PREFS, lambda d: d["main_upper"].pop("revision"), "main_upper.revision", "is required"),
             (
                 PREFS,
@@ -163,8 +163,8 @@ class Broken(unittest.TestCase):
                 whole,
             ),
             (PREFS, lambda d: d["main_upper"].update(revision=True), "main_upper.revision", "not true or false"),
-            (PREFS, lambda d: d["staging"].update(detail_sheets={}), "staging.detail_sheets", "is generated"),
-            (PREFS, lambda d: d["staging"].update(le_window=[1, 1]), "staging", "le_window is set from host_screen"),
+            (PREFS, lambda d: d["lower"].update(detail_sheets={}), "lower.detail_sheets", "is generated"),
+            (PREFS, lambda d: d["lower"].update(le_window=[1, 1]), "lower", "le_window is set from host_screen"),
             (ITEMS, lambda d: d["items"][0].pop("anchor"), "items[0].anchor", "is required"),
             (
                 ITEMS,

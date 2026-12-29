@@ -25,7 +25,7 @@ class FinalReview(unittest.TestCase):
     """The 2026-11-16 code review's findings on the cut-over build."""
 
     def test_staging_le_labels_from_its_preferences(self) -> None:
-        own = B.schematic()[0][0][2]["le_labels"]  # preferences.json[staging]: buttons that step, yard columns
+        own = B.schematic()[0][0][2]["le_labels"]  # preferences.json[lower]: buttons that step, yard columns
         self.assertEqual(own["extra_steps"], [["Track EH-1", "Track EH-2", "Track EH-3"]])
         self.assertEqual(own["extra_follow"], [["Track W-1", "Track W-2"]])
         south = [["S-R", "S-1", "S-2", "S-3", "S-4"]]

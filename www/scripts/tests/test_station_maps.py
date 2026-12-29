@@ -39,7 +39,7 @@ FOLDER = "crew/maps/generated-sheets/"
 
 def page_prefs(data, section):
     """A preferences.json in `data` whose main_upper section, the page's, is `section`."""
-    (data / "preferences.json").write_text(json.dumps({"_sections": True, "staging": {}, "main_upper": section}))
+    (data / "preferences.json").write_text(json.dumps({"_sections": True, "lower": {}, "main_upper": section}))
     return layer_files.Section("preferences", map_revision.PAGE_SHEET, data)
 
 
@@ -111,7 +111,7 @@ class MapRevisionTest(unittest.TestCase):
             page_prefs(Path(tmp), {"date": "2026-12-01"})
             with self.assertRaisesRegex(ValueError, "no revision"):
                 map_revision.fields(prefs)
-            (Path(tmp) / "preferences.json").write_text(json.dumps({"_sections": True, "staging": {}}))
+            (Path(tmp) / "preferences.json").write_text(json.dumps({"_sections": True, "lower": {}}))
             with self.assertRaisesRegex(ValueError, "no section 'main_upper'"):
                 map_revision.fields(prefs)
             (Path(tmp) / "sheet.preferences.json").write_text("{}")

@@ -37,7 +37,7 @@ outputs = [
   "jmri/layouts/hart/data/switches.csv",
 ]
 
-# Staging's control points, stations and detail sheets in the staging sections of plan_generated.json and
+# Staging's control points, stations and detail sheets in the lower sections of plan_generated.json and
 # preferences_generated.json, from stations.csv (the desk areas by its desk_code column) and sheets.csv (the layer
 # files hold a section per sheet: hartlib.layout.layer_files).
 [[step]]

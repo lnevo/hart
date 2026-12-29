@@ -46,7 +46,7 @@ PINS = WIRING
 STATIONS = pd.DATA / "stations.csv"
 STAGING_LEVEL = railroad.STAGING_LEVEL  # staging's level, as the device master gives it
 STAGING = int(STAGING_LEVEL)  # and as wiring.csv, lcos_nodes.csv and interlockings.csv number it
-STAGING_SHEET = "staging"  # staging's section of plan_overrides.json
+STAGING_SHEET = "lower"  # staging's section of plan_overrides.json
 UID = {"block": 0, "turnout": 8, "signal": 32, "sensor": 67}  # LCOS packed ID = node * 100 + UID + index
 Pin = tuple[int, int]  # a detector's (node, block input index from 0)
 

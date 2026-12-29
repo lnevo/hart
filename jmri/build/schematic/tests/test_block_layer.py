@@ -406,7 +406,7 @@ class Drawings(RepoReadOnly, unittest.TestCase):
     not a level number written in the code."""
 
     def test_each_level_is_on_the_section_that_holds_it(self):
-        self.assertEqual(BL.drawings(), {1: "staging", 2: "main_upper"})
+        self.assertEqual(BL.drawings(), {1: "lower", 2: "main_upper"})
 
     def test_a_level_no_section_holds_stops(self):
         with self.assertRaisesRegex(BL.BlockError, "no band level 4"):

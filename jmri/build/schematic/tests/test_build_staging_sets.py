@@ -52,9 +52,9 @@ class RealFiles(unittest.TestCase):
         self.addCleanup(shutil.rmtree, tmp)
         for kind in KINDS:
             shutil.copyfile(S.layer_files.path(kind, S.pd.DATA), S.layer_files.path(kind, tmp))
-        over = S.layer_files.read("plan_generated", "staging", tmp)
+        over = S.layer_files.read("plan_generated", "lower", tmp)
         over["control_points"]["Brick"]["switches"] = ["1"]
-        S.layer_files.write_generated({"staging": over}, tmp)
+        S.layer_files.write_generated({"lower": over}, tmp)
         err = io.StringIO()
         with mock.patch.object(S.pd, "DATA", tmp), contextlib.redirect_stderr(err):
             self.assertEqual(S.main(["--check"]), 1)
@@ -71,8 +71,8 @@ class RealFiles(unittest.TestCase):
             )
 
     def test_detail_sheets_reach_the_merged_preferences_and_not_the_hand_file(self):
-        self.assertNotIn("detail_sheets", S.layer_files.read("preferences", "staging"))
-        merged = S.layer_files.merged(kind="preferences")["staging"]["detail_sheets"]
+        self.assertNotIn("detail_sheets", S.layer_files.read("preferences", "lower"))
+        merged = S.layer_files.merged(kind="preferences")["lower"]["detail_sheets"]
         self.assertEqual(merged["South Yard"], ["7", "9", "11", "13", "15", "17", "19", "21"])
         self.assertNotIn("detail_sheets", S.layer_files.read("preferences", "main_upper"))
         upper = S.layer_files.merged(kind="preferences")["main_upper"]["detail_sheets"]
@@ -83,10 +83,10 @@ class RealFiles(unittest.TestCase):
         self.addCleanup(shutil.rmtree, tmp)
         for kind in KINDS:
             shutil.copyfile(S.layer_files.path(kind, S.pd.DATA), S.layer_files.path(kind, tmp))
-        prefs = S.layer_files.read("preferences", "staging", tmp)
+        prefs = S.layer_files.read("preferences", "lower", tmp)
         prefs["detail_sheets"] = {"Barn": ["7"]}
-        S.layer_files.write({("preferences", "staging"): prefs}, tmp)
-        with self.assertRaisesRegex(S.SetsError, r"preferences.json\[staging\] holds detail_sheets: .*delete the hand"):
+        S.layer_files.write({("preferences", "lower"): prefs}, tmp)
+        with self.assertRaisesRegex(S.SetsError, r"preferences.json\[lower\] holds detail_sheets: .*delete the hand"):
             S.wanted(tmp)
 
     def test_a_hand_note_alone_does_not_stop(self):
@@ -94,9 +94,9 @@ class RealFiles(unittest.TestCase):
         self.addCleanup(shutil.rmtree, tmp)
         for kind in KINDS:
             shutil.copyfile(S.layer_files.path(kind, S.pd.DATA), S.layer_files.path(kind, tmp))
-        prefs = S.layer_files.read("preferences", "staging", tmp)
+        prefs = S.layer_files.read("preferences", "lower", tmp)
         prefs["_detail_sheets"] = "a hand note"
-        S.layer_files.write({("preferences", "staging"): prefs}, tmp)
+        S.layer_files.write({("preferences", "lower"): prefs}, tmp)
         S.wanted(tmp)  # no SetsError: a note hides no drawn value
 
     def test_a_missing_generated_preferences_file_stops_clearly(self):
@@ -112,9 +112,9 @@ class RealFiles(unittest.TestCase):
         self.addCleanup(shutil.rmtree, tmp)
         for kind in ("plan_generated", "preferences", "preferences_generated"):
             whole = S.layer_files.read_file(kind, S.pd.DATA)
-            del whole["staging"]
+            del whole["lower"]
             S.layer_files.path(kind, tmp).write_text(S.layer_files.dumps(whole), encoding="utf-8")
-        with self.assertRaisesRegex(S.SetsError, "no section 'staging'"):
+        with self.assertRaisesRegex(S.SetsError, "no section 'lower'"):
             S.wanted(tmp)
 
 
@@ -235,7 +235,7 @@ class BadMasters(Tmp):
         sheets = self.write("sheets.csv", SHEET_HEAD + "sheet:one,1,One,st:one,\nsheet:yard,2,Yard,st:yard,\n")
         [sheet] = S.read_sheets(stations, sheets, level=2)
         self.assertEqual(S.sheet_switches(sheet, stations), ["107", "119A", "119B"])
-        self.assertEqual(S.built_sections(path, sheets), ["staging", "main_upper"])
+        self.assertEqual(S.built_sections(path, sheets), ["lower", "main_upper"])
         self.assertStops(
             lambda: S.read_masters(path, {"107": ("107",)}, level=2), "line 3 (Yard): switch 119 is no main"
         )
@@ -251,8 +251,8 @@ class BadMasters(Tmp):
     def test_a_section_with_no_row_is_not_built(self):
         stations = self.write("stations.csv", ID_HEAD + 'st:one,1,One,"1,3,5",,AA,\n')
         sheets = self.write("sheets.csv", SHEET_HEAD + "sheet:one,1,One,st:one,\n")
-        self.assertEqual(S.built_sections(stations, sheets), ["staging"])
-        self.assertEqual(S.built_sections(), ["staging", "main_upper"])  # the committed files name both levels
+        self.assertEqual(S.built_sections(stations, sheets), ["lower"])
+        self.assertEqual(S.built_sections(), ["lower", "main_upper"])  # the committed files name both levels
 
     def test_a_sheet_of_another_level_or_none_stops(self):
         _cps, stations = self.id_masters('st:one,1,One,"1,3,5",,AA,\n')

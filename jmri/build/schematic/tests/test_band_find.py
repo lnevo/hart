@@ -34,7 +34,7 @@ def overrides(staging=None, levels=None) -> dict:
     """A plan_overrides.json of two sections: a one-band staging sheet and a sheet of `levels` bands."""
     return {
         "_sections": True,
-        "staging": staging if staging is not None else {"level_title": "Cellar deck", "level": 1},
+        "lower": staging if staging is not None else {"level_title": "Cellar deck", "level": 1},
         "main_upper": {
             "levels": {
                 "bands": levels
@@ -59,7 +59,7 @@ class Folder:
 
     def __init__(self, plan, prefs=None):
         self.plan = plan
-        self.prefs = prefs if prefs is not None else {"_sections": True, "staging": {}, "main_upper": {}}
+        self.prefs = prefs if prefs is not None else {"_sections": True, "lower": {}, "main_upper": {}}
 
     def __enter__(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -103,7 +103,7 @@ class BandPlaces(unittest.TestCase):
         self.assertEqual(
             plan_bands.band_places(overrides()["main_upper"]), {"Lower deck": (2, 5), "Top deck, 4 in": (3, 99)}
         )
-        self.assertEqual(plan_bands.band_places(overrides()["staging"]), {"Cellar deck": (1, None)})
+        self.assertEqual(plan_bands.band_places(overrides()["lower"]), {"Cellar deck": (1, None)})
 
     def test_band_levels_is_band_places_without_the_height(self):
         self.assertEqual(plan_bands.band_levels(overrides()["main_upper"]), {"Lower deck": 2, "Top deck, 4 in": 3})
@@ -147,7 +147,7 @@ class PlanPlaces(unittest.TestCase):
     def test_each_band_has_its_section_level_and_height(self):
         with Folder(overrides()) as folder:
             places = le_common.plan_places(folder)
-        self.assertEqual(places["Cellar deck"], le_common.BandPlace(section="staging", level=1, height=None))
+        self.assertEqual(places["Cellar deck"], le_common.BandPlace(section="lower", level=1, height=None))
         top = places["Top deck, 4 in"]
         self.assertEqual((top.section, top.level, top.height), ("main_upper", 3, 99))
 
@@ -204,7 +204,7 @@ class FindBand(unittest.TestCase):
             Folder(plan),
             self.assertRaisesRegex(
                 BuildError,
-                r"plan_overrides.json: bands 'Cellar deck' \(section staging\) and 'Lower deck' "
+                r"plan_overrides.json: bands 'Cellar deck' \(section lower\) and 'Lower deck' "
                 r"\(section main_upper\) are both at level 2, no height",
             ),
         ):
@@ -265,7 +265,7 @@ class LeBandAlign(unittest.TestCase):
     plugin's page band_align ({band key: side}) for the bands drawn."""
 
     def prefs(self, staging=None, main_upper=None):
-        return {"_sections": True, "staging": staging or {}, "main_upper": main_upper or {}}
+        return {"_sections": True, "lower": staging or {}, "main_upper": main_upper or {}}
 
     def test_each_section_names_its_bands_by_level(self):
         prefs = self.prefs({"le_band_align": {"1": "left"}}, {"le_band_align": {"3": "right"}})
@@ -285,7 +285,7 @@ class LeBandAlign(unittest.TestCase):
                 Folder(overrides(), prefs),
                 self.assertRaisesRegex(
                     BuildError,
-                    rf"preferences.json section staging: le_band_align names level {level}, which no "
+                    rf"preferences.json section lower: le_band_align names level {level}, which no "
                     r"band of the section is at \(its bands: 'Cellar deck' at level 1\)",
                 ),
             ):
@@ -301,7 +301,7 @@ class LeBandAlign(unittest.TestCase):
             with (
                 self.subTest(bad=bad),
                 Folder(overrides(), prefs),
-                self.assertRaisesRegex(BuildError, "preferences.json section staging: le_band_align" + ".*" + why),
+                self.assertRaisesRegex(BuildError, "preferences.json section lower: le_band_align" + ".*" + why),
             ):
                 le_common.le_band_align(BANDS)
 
@@ -341,7 +341,7 @@ class LabelRuleNamingNoBand(unittest.TestCase):
         from hartlib.layout import layer_files
 
         # as named in the merged view: the hand file gives the tracks' block IDs
-        own = layer_files.merged(le_common.pd.DATA, "preferences")["staging"]["le_labels"]
+        own = layer_files.merged(le_common.pd.DATA, "preferences")["lower"]["le_labels"]
         bands, page = le_common.schematic()
         labels = le_common.plugin_module("le_labels")
         opts = labels.options(bands, page)[le_common.base_band(bands)]
@@ -450,14 +450,14 @@ class ReviewFixes(unittest.TestCase):
     def test_le_band_align_finds_its_own_sections_band_by_height(self):
         prefs = {
             "_sections": True,
-            "staging": {"le_band_align": {"2": "left"}},
+            "lower": {"le_band_align": {"2": "left"}},
             "main_upper": {"le_band_align": {"2": "right"}},
         }
         with Folder(self.PLAN(), prefs):
             self.assertEqual(le_common.le_band_align(BANDS), {"Cellar": "left", "Lower": "right"})
 
     def test_le_band_align_reads_the_folder_it_is_given(self):
-        prefs = {"_sections": True, "staging": {"le_band_align": {"1": "right"}}, "main_upper": {}}
+        prefs = {"_sections": True, "lower": {"le_band_align": {"1": "right"}}, "main_upper": {}}
         with Folder(overrides(staging={"level_title": "Cellar deck", "level": 1}), prefs) as folder:
             pass_folder = folder
             with mock.patch.object(le_common.pd, "DATA", Path("/nonexistent/folder")):
@@ -506,7 +506,7 @@ class LeNestedStationLabels(unittest.TestCase):
         ]
 
     def prefs(self, staging=None, main_upper=None):
-        return {"_sections": True, "staging": staging or {}, "main_upper": main_upper or {}}
+        return {"_sections": True, "lower": staging or {}, "main_upper": main_upper or {}}
 
     def test_false_leaves_the_nested_stations_out_of_its_sections_bands(self):
         bands = self.bands()
@@ -540,7 +540,7 @@ class LeNestedStationLabels(unittest.TestCase):
                 Folder(overrides(), self.prefs({"le_nested_station_labels": bad})),
                 self.assertRaisesRegex(
                     BuildError,
-                    r"preferences.json section staging: le_nested_station_labels "
+                    r"preferences.json section lower: le_nested_station_labels "
                     r"is true or false, not ",
                 ),
             ):
