@@ -40,12 +40,12 @@ def page_prefs() -> dict:
 
 
 def optional_staging() -> set:
-    """Staging's optional block contents icons (preferences.json's staging section, le_labels): its parts, named
+    """Staging's optional block contents icons (preferences.json's lower section, le_labels): its parts, named
     as the plugin reads them (the hand file gives their block IDs; hartlib.layout.layer_files.merged names them)."""
     from hartlib.layout import layer_files
 
     prefs = layer_files.merged(B.pd.DATA, "preferences")
-    return set(prefs["staging"]["le_labels"].get("optional_block_contents", []))
+    return set(prefs["lower"]["le_labels"].get("optional_block_contents", []))
 
 
 def stretch() -> tuple:
@@ -65,7 +65,7 @@ def item_elements(data: dict) -> list[ET.Element]:
     return [ET.fromstring(m["xml"]) for it in data["items"] for m in (it.get("members") or [it])]
 
 
-# South Yard's tracks, whose names stand on one centre x (preferences.json[staging] le_labels name_columns)
+# South Yard's tracks, whose names stand on one centre x (preferences.json[lower] le_labels name_columns)
 SOUTH_YARD = ("S-R", "S-1", "S-2", "S-3", "S-4")
 
 

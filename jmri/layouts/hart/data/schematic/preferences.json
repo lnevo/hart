@@ -1,7 +1,7 @@
 {
  "_sections": true,
  "_note": "Layer 3 for both sheets, one section per input name (publish_draft.INPUTS): the owner's look for each sheet; main_upper's sets the page and its title block. Read with hartlib.layout.layer_files. A track is named by its block ID (block:17C-29C, the id of its row in devices_field.csv) in min_cells, turnbacks, track_labels and the label options' track lists; the merged view the plugin reads gives each its name from the name store (hartlib.layout.track_names.pref_section, naming-layers step 5b), so a rename touches no line here, and a track name put here stops the build.",
- "staging": {
+ "lower": {
   "_layer": 3,
   "_note": "The owner's look for this sheet. Optional; never needed for a correct drawing.",
   "title": [

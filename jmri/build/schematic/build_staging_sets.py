@@ -67,7 +67,7 @@ from hartlib.layout.railroad_facts import DeskArea, FactsError, station_group_ro
 STATIONS = pd.DATA / "stations.csv"
 SHEETS = hand_lists.SHEETS_FILE  # the station detail sheets (hartlib.layout.hand_lists.read_sheet_rows)
 # the sections of plan_generated.json and preferences_generated.json this writes, each with its levels' rows
-BUILT: dict[str, tuple[Level, ...]] = {"staging": (STAGING,), "main_upper": MAIN_UPPER}
+BUILT: dict[str, tuple[Level, ...]] = {"lower": (STAGING,), "main_upper": MAIN_UPPER}
 SWITCHES = paths.LAYOUT_DATA / "switches.csv"
 Labels = Mapping[str, tuple[str, ...]]  # {switch number: its labels on the drawings} (switch_labels)
 
@@ -228,7 +228,7 @@ def generated_keys(cps, stations) -> dict:
 
 
 SECTION_NOTES = {
-    "staging": "South Yard covers the yard and the Barn (owner, 2026-11-14); West Yard pairs the hand map with Brick "
+    "lower": "South Yard covers the yard and the Barn (owner, 2026-11-14); West Yard pairs the hand map with Brick "
     "and Plane; Princess is the hand map's Shenango. ",
 }
 

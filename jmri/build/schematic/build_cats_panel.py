@@ -16,7 +16,7 @@ hand:
   The device master + tables.xml          each switch's M2T turnout (cats_turnout_io.load_turnouts)
   cats_discipline blocks + tables.xml   each block's M2S sensor and discipline (digicon_lib.load_occupancy: the
                                   layout block table and the sensors, not a Layout Editor panel)
-  signals.json[staging] + signal_head_plan.csv the masts drawn on staging (field and planned) and their templates
+  signals.json[lower] + signal_head_plan.csv the masts drawn on staging (field and planned) and their templates
   The device master (level 1)   the block of a short unnamed track between two switches that has no JMRI block of its own:
                          the one block the staging device map's track between them holds
                          (staging_device_map.staging_chains)
@@ -152,7 +152,7 @@ from cats_panel_dress import (  # noqa: E402,F401
 OUT = pd.REPO / "cats/panels/HART_CTC.xml"
 OUT_ABS = OUT.with_name("HART_ABS.xml")
 BINDINGS = OUT.with_name("HART_CTC.bindings.json")
-BOUND_LEVEL = 1  # the level bound to JMRI: staging's band (its `level` in plan_overrides.json's staging section)
+BOUND_LEVEL = 1  # the level bound to JMRI: staging's band (its `level` in plan_overrides.json's lower section)
 # The desks' window, cells per grid unit, helix blocks and row gaps are page preferences (preferences.json[main_upper]:
 # cats_window, cats_cells_per_unit, cats_helix_blocks, cats_band_gap, cats_title_gap) the plugin reads (schematic/cats_prefs.py, cats.options),
 # which also gives the cells the desk must fit in that window. cats_window is not set there: publish_draft.solved_sheet

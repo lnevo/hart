@@ -102,7 +102,7 @@ panel. The owner decided on 2026-11-17 that they belong with the Dispatcher Syst
 They are written in the `panel_items.json` form (`jmri/build/schematic/panel_items.py`). Each is anchored at its block's
 drawn centre, at the offset the approved staging candidate gave it; each lamp's sensor is in its own entry (`BS S-R`
 and so on). Since 2026-11-21 (owner) the lamps are parked on every level with all their code and checks: the South
-Yard lamp column (`lamp_columns` in the `le_labels` of `preferences.json`'s `staging` section, which only kept room
+Yard lamp column (`lamp_columns` in the `le_labels` of `preferences.json`'s `lower` section, which only kept room
 for them) is gone, the display-only check `occupancy_lamps_display_only.py` and its test are in this folder
 (`parked/tests/`), out of `factory/check.sh`, and the lamp-offset check of `test_le_cutover.py` is retired. Their
 sensors stay in tables.xml: only the panel icons are parked. Bringing them back means giving `lamp_columns` back too.

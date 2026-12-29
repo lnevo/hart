@@ -384,7 +384,7 @@ class Committed(unittest.TestCase):
 
         prefs = json.loads((bdm.OVERRIDES.parent / "preferences.json").read_text(encoding="utf-8"))
         got = {
-            "1": prefs["staging"]["le_labels"]["optional_block_contents"],
+            "1": prefs["lower"]["le_labels"]["optional_block_contents"],
             "2": prefs["main_upper"]["le_band_labels"]["Main"]["optional_block_contents"],
         }
         # level 2 is two bands: the Coke Works' parts are in its band's own list

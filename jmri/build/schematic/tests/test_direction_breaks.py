@@ -34,7 +34,7 @@ def solved():
     with contextlib.redirect_stdout(io.StringIO()):
         bands, _opts = le_common.schematic()
     levels = {}
-    for sheet in ("staging", "main_upper"):
+    for sheet in ("lower", "main_upper"):
         levels.update(plan_bands.band_levels(layer_files.read("plan_overrides", sheet)))
     SOLVED.update(bands=bands, levels=levels)
     return SOLVED
@@ -51,11 +51,11 @@ class Seed(unittest.TestCase):
 
     def test_staging_breaks_are_the_runs_its_drawing_turns_back_on(self):
         s = solved()
-        g, _opts = db.prepared()["staging"]
+        g, _opts = db.prepared()["lower"]
         runs = {e["id"]: db.track_names.edge_run(g["nodes"], e) for e in db.switch_tracks(g)}
         bi = next(i for i, (t, _b, _o) in enumerate(s["bands"]) if s["levels"].get(t) == 1)
         turned = {runs[n[len("turn:") :]] for n in s["bands"][bi][1]["nodes"] if n.startswith("turn:")}
-        self.assertEqual(turned, set(db.read("staging")))
+        self.assertEqual(turned, set(db.read("lower")))
 
 
 class Rules(unittest.TestCase):
@@ -63,14 +63,14 @@ class Rules(unittest.TestCase):
         solved()
 
     def test_a_break_on_a_run_the_plan_has_no_track_for_stops(self):
-        g, opts = db.prepared()["staging"]
+        g, opts = db.prepared()["lower"]
         with self.assertRaisesRegex(MapError, r"\['1C-99A'\] name no track between two switches"):
-            db.solve("staging", g, opts, ["1C-5A", "1C-99A"])
+            db.solve("lower", g, opts, ["1C-5A", "1C-99A"])
 
     def test_breaks_that_leave_a_loop_with_no_direction_stop(self):
-        g, opts = db.prepared()["staging"]
+        g, opts = db.prepared()["lower"]
         with self.assertRaisesRegex(MapError, "has no direction with these breaks"):
-            db.solve("staging", g, opts, ["1C-5A"])
+            db.solve("lower", g, opts, ["1C-5A"])
 
     def test_a_turnback_drawn_elsewhere_leaves_the_directions_alone(self):
         g, opts = db.prepared()["main_upper"]
@@ -78,8 +78,8 @@ class Rules(unittest.TestCase):
         self.assertEqual(db.solve("main_upper", copy.deepcopy(g), moved, db.read("main_upper")), db.facts("main_upper"))
 
     def test_with_no_main_route_left_end_leaves_its_switch_westward(self):
-        g, opts = db.prepared()["staging"]
-        rail = db.solve("staging", g, opts, db.read("staging"))
+        g, opts = db.prepared()["lower"]
+        rail = db.solve("lower", g, opts, db.read("lower"))
         node, leg = db._west_leg(g, opts)
         self.assertEqual(rail[node] * db._plugin("core").TAU[leg], -1)
 
@@ -94,19 +94,19 @@ class Rules(unittest.TestCase):
             db.solve("main_upper", g, opts, db.read("main_upper"))
 
     def test_a_group_with_no_anchor_stops(self):
-        g, opts = db.prepared()["staging"]
+        g, opts = db.prepared()["lower"]
         with (
             mock.patch.object(db, "_west_leg", lambda g, o: None),
             self.assertRaisesRegex(MapError, "have no direction: no main route reaches them"),
         ):
-            db.solve("staging", g, opts, db.read("staging"))
+            db.solve("lower", g, opts, db.read("lower"))
 
     def test_a_list_that_is_not_runs_stops(self):
         with (
             mock.patch.object(layer_files, "read", lambda kind, sheet, data: {db.KEY: "1C-5A"}),
             self.assertRaisesRegex(MapError, "must be a list of runs"),
         ):
-            db.read("staging")
+            db.read("lower")
 
     def test_the_data_folder_is_the_one_set_when_called(self):
         seen = []
@@ -114,7 +114,7 @@ class Rules(unittest.TestCase):
             mock.patch.object(pd, "DATA", Path("/nowhere/schematic")),
             mock.patch.object(layer_files, "read", lambda kind, sheet, data: seen.append(data) or {db.KEY: ["1C-5A"]}),
         ):
-            db.read("staging")
+            db.read("lower")
             with self.assertRaises(MapError):
                 db.sheet_of("Track Nowhere")
         self.assertEqual(set(seen), {Path("/nowhere/schematic")})

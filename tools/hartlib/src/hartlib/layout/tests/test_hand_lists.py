@@ -161,44 +161,44 @@ class MainLines(Temp):
                 self.assertFalse([s for s in stops if "@block:" in s])  # a track alone stays as written
 
     def test_stops_come_back_by_the_name_stores_names(self):
-        path = self.lines("staging,A,1,35@block:33A-35A,block:39B-helix,,,yes,")
-        (row,) = hand_lists.read_main_lines("staging", path, self.NAMES)
+        path = self.lines("lower,A,1,35@block:33A-35A,block:39B-helix,,,yes,")
+        (row,) = hand_lists.read_main_lines("lower", path, self.NAMES)
         self.assertEqual((row["via"], row["to"]), ("35@Princess Lead", "Helix Outer"))
 
     def test_a_track_by_name_or_an_unknown_id_stops(self):
         for stop, msg in (("35@East Lead", "names a track by its name"), ("35@block:9X-9Y", "no block of the device")):
             with self.subTest(stop), self.assertRaisesRegex(hand_lists.HandListError, msg):
-                hand_lists.read_main_lines("staging", self.lines(f"staging,A,1,{stop},5,,,,"), self.NAMES)
+                hand_lists.read_main_lines("lower", self.lines(f"lower,A,1,{stop},5,,,,"), self.NAMES)
 
     def test_a_track_alone_in_via_stays_as_written(self):
         """It is read against the plan graph, so a new plan's track needs no row in the device master first."""
-        path = self.lines("staging,A,1,7;block:9X-9Y,5,,,,")
-        (row,) = hand_lists.read_main_lines("staging", path, self.NAMES)
+        path = self.lines("lower,A,1,7;block:9X-9Y,5,,,,")
+        (row,) = hand_lists.read_main_lines("lower", path, self.NAMES)
         self.assertEqual("7;block:9X-9Y", row["via"])
 
     def test_a_line_not_in_its_shape_stops_naming_the_file_and_line(self):
         for rows, msg in (
-            (["staging,A,1,,5,,,"], r"main_lines.csv line 2: expected 9 cells \(sheet, line, from"),
-            (["staging,A,1,,5,,,,,x"], "main_lines.csv line 2: expected 9 cells"),
-            (["yard,A,1,,5,,,,"], "main_lines.csv line 2: sheet 'yard' is not one of staging, main_upper"),
-            (["staging,,1,,5,,,,"], "main_lines.csv line 2: line name '' is empty or repeated on sheet staging"),
-            (["staging,A,1,,5,,,,", "staging,A,1,,5,,,,"], "line 3: line name 'A' is empty or repeated"),
-            (["staging,A,,,5,,,,"], r"main_lines.csv line 2 \(A\): from and to are both needed"),
-            (["staging,A,1,,5,,,no,"], r"line 2 \(A\): count is yes or blank, not 'no'"),
-            (["staging,A,1,,5,7,,,"], r"line 2 \(A\): loop and double are only read on the main_upper sheet"),
-            (["staging,A,1,,5,,yes,,"], r"line 2 \(A\): loop and double are only read on the main_upper sheet"),
-            (["main_upper,A,1,,5,,,,"], "main_lines.csv has no main line on sheet staging"),
+            (["lower,A,1,,5,,,"], r"main_lines.csv line 2: expected 9 cells \(sheet, line, from"),
+            (["lower,A,1,,5,,,,,x"], "main_lines.csv line 2: expected 9 cells"),
+            (["yard,A,1,,5,,,,"], "main_lines.csv line 2: sheet 'yard' is not one of lower, main_upper"),
+            (["lower,,1,,5,,,,"], "main_lines.csv line 2: line name '' is empty or repeated on sheet lower"),
+            (["lower,A,1,,5,,,,", "lower,A,1,,5,,,,"], "line 3: line name 'A' is empty or repeated"),
+            (["lower,A,,,5,,,,"], r"main_lines.csv line 2 \(A\): from and to are both needed"),
+            (["lower,A,1,,5,,,no,"], r"line 2 \(A\): count is yes or blank, not 'no'"),
+            (["lower,A,1,,5,7,,,"], r"line 2 \(A\): loop and double are only read on the main_upper sheet"),
+            (["lower,A,1,,5,,yes,,"], r"line 2 \(A\): loop and double are only read on the main_upper sheet"),
+            (["main_upper,A,1,,5,,,,"], "main_lines.csv has no main line on sheet lower"),
         ):
             with self.subTest(msg), self.assertRaisesRegex(hand_lists.HandListError, msg):
-                hand_lists.read_main_lines("staging", self.lines(*rows), self.NAMES)
+                hand_lists.read_main_lines("lower", self.lines(*rows), self.NAMES)
         with self.assertRaisesRegex(hand_lists.HandListError, "expected the columns sheet, line, .*, got"):
-            hand_lists.read_main_lines("staging", self.copy(OVERRIDES))
+            hand_lists.read_main_lines("lower", self.copy(OVERRIDES))
         with self.assertRaisesRegex(hand_lists.HandListError, "cannot read main_lines.csv"):
-            hand_lists.read_main_lines("staging", self.tmp / "none" / hand_lists.MAIN_LINES_NAME)
+            hand_lists.read_main_lines("lower", self.tmp / "none" / hand_lists.MAIN_LINES_NAME)
 
     def test_a_line_of_another_sheet_is_checked_and_left_as_written(self):
-        path = self.lines("staging,A,1,7;9,5,,,yes,", "main_upper,A,1,,block:9X-9Y,3;4,yes,,")
-        (row,) = hand_lists.read_main_lines("staging", path, self.NAMES)
+        path = self.lines("lower,A,1,7;9,5,,,yes,", "main_upper,A,1,,block:9X-9Y,3;4,yes,,")
+        (row,) = hand_lists.read_main_lines("lower", path, self.NAMES)
         self.assertEqual((row["from"], row["via"], row["to"]), ("1", "7;9", "5"))
         with self.assertRaisesRegex(hand_lists.HandListError, r"line 3 \(A\), to: stop 'block:9X-9Y'"):
             hand_lists.read_main_lines("main_upper", path, self.NAMES)
