@@ -7,6 +7,7 @@ move of the code into sibling modules is held to the same behaviour.
 from __future__ import annotations
 
 import sys
+import types
 import unittest
 from pathlib import Path
 
@@ -19,7 +20,9 @@ ROOT = root.REPO_ROOT
 root.use("cats/scripts/tests", "jmri/build/schematic")
 
 import build_cats_panel as B  # noqa: E402
+import cats_panel_look as LOOK  # noqa: E402
 from cats_panel_dress import Label  # noqa: E402
+from cats_panel_look import Spot  # noqa: E402
 from cats_bindings_fixture import block, device, facts, node  # noqa: E402
 
 
@@ -251,9 +254,9 @@ class FrozenPlate(unittest.TestCase):
             D._restack(tp, {(2, 0): None})
 
 
-class ControlPointPlates(unittest.TestCase):
-    """The control point plates: stations.csv's desk_plate stations, each its name in capitals in FONT_CP, in the
-    free cell nearest its switches' plants, on both desks; the desk never grows."""
+class StationPlates(unittest.TestCase):
+    """The station names, the sheet's own (cats_panel_look.station_spots), each in capitals in FONT_CP in the free
+    cell nearest its spot, on both desks; the desk never grows."""
 
     def setUp(self):
         from cats_bindings_fixture import fit, plugin_cats
@@ -265,17 +268,53 @@ class ControlPointPlates(unittest.TestCase):
 
         return ET.parse(ROOT / "cats/panels" / desk).getroot()
 
-    def test_both_desks_carry_the_five_plates_in_the_window(self):
-        for desk in ("HART_CTC.xml", "HART_ABS.xml"):
-            plates = {n.get("NAME"): n for n in self.root(desk).iter("SEC_NAME") if n.get("FONT_NAME") == "FONT_CP"}
-            self.assertEqual(sorted(plates), ["BARN", "BRICK", "EAST END", "PLANE", "PRINCESS"], desk)
-            self.assertEqual({n.get("LOC_NAME") for n in plates.values()}, {"LOWCENT"})
+    def test_both_desks_carry_every_station_of_the_sheet(self):
+        from hartlib.layout import railroad_facts
 
-    def test_a_plate_with_no_plant_or_no_free_cell_stops(self):
-        with self.assertRaisesRegex(B.CatsPanelError, "Nowhere's plate: none of its switches .* has a plant"):
-            B.station_plates(B.Grid(self.cats, self.fit), self.root(), [("Nowhere", ("999",))], {}, [])
+        want = sorted(s.name.upper() for s in railroad_facts.read_stations(B.pd.DATA / "stations.csv"))
+        for desk in ("HART_CTC.xml", "HART_ABS.xml"):
+            plates = [n for n in self.root(desk).iter("SEC_NAME") if n.get("FONT_NAME") == "FONT_CP"]
+            self.assertEqual(sorted(n.get("NAME") for n in plates), want, desk)
+            self.assertEqual({n.get("LOC_NAME") for n in plates}, {"LOWCENT"})
+
+    def test_the_names_stand_in_the_row_under_their_level(self):
+        """The lower level's and Main's names in one row each, but West Yard's inside the loop; no HELIX TO label."""
+        for desk in ("HART_CTC.xml", "HART_ABS.xml"):
+            cells = {n.get("NAME"): s for s in self.root(desk).iter("SECTION") for n in s.findall("SEC_NAME")}
+            row = {name: int(s.get("Y")) for name, s in cells.items()}
+            lower = {"BRICK", "PLANE", "BARN", "ENGINE HOUSE", "SOUTH YARD", "EAST END", "PRINCESS"}
+            main = {
+                "KOSMOS CEMENT",
+                "CALGON CARBON",
+                "MCKEES ROCKS",
+                "ARISTECH CHEMICAL",
+                "A. STUCKI CO. + FERRELL GAS",
+            }
+            self.assertEqual([len({row[n] for n in names}) for names in (lower, main)], [1, 1], desk)
+            self.assertLess(row["WEST YARD"], row["BRICK"])
+            self.assertEqual([n for n in cells if n.startswith("HELIX TO")], [])
+
+    def test_each_coil_has_its_tag_on_the_outside(self):
+        """H1 west of Main's west coil; the other tags east of theirs, in the next cell of the coil's row."""
+        for desk in ("HART_CTC.xml", "HART_ABS.xml"):
+            sections = list(self.root(desk).iter("SECTION"))
+            at = lambda s: (int(s.get("X")), int(s.get("Y")))
+            coils = sorted((at(s) for s in sections if s.find("IMAGE") is not None), key=lambda c: (c[1], c[0]))
+            tags = {at(s): n.get("NAME") for s in sections for n in s.findall("SEC_NAME")}
+            self.assertEqual(len(coils), 4, desk)
+            past = [(1, 0), (1, 0), (-1, 0), (1, 0)]
+            self.assertEqual([tags.get((x + dx, y)) for (x, y), (dx, _) in zip(coils, past)], ["H1", "H2", "H1", "H2"])
+
+    def test_a_name_with_no_free_cell_stops(self):
         with self.assertRaisesRegex(B.CatsPanelError, "no free cell on the desk for Brick's plate 'BRICK'"):
-            B.station_plates(B.Grid(self.cats, (0, 0)), self.root(), [("Brick", ("1", "3"))], {}, [])
+            B.station_plates(B.Grid(self.cats, (0, 0)), [Spot("Brick", 5, 9, 1)], {}, [])
+
+    def test_a_station_with_no_switch_on_the_desk_stops(self):
+        entry = {"switches": ["999"], "tracks": [], "side": "top", "at": "band"}
+        plugin = types.SimpleNamespace(entries=lambda opts: {"Nowhere": entry})
+        panel = types.SimpleNamespace(points={}, cells={})
+        with self.assertRaisesRegex(B.CatsPanelError, "none of the switches of Nowhere is on the desk"):
+            B.station_spots(self.cats, plugin, panel, [("Main", {"nodes": {}}, {})])
 
     def test_a_plate_may_reach_as_far_right_as_the_frozen_plate_may(self):
         """station_plates keeps a plate inside the same right edge as dress keeps the frozen plate,
@@ -301,17 +340,92 @@ class ControlPointPlates(unittest.TestCase):
             if n is not None
         ]
         got = B.station_plates(
-            B.Grid(self.cats, (53, self.fit[1])), root, [("Princess", ("35", "37", "39"))], dict(used), list(boxes)
+            B.Grid(self.cats, (53, self.fit[1])), [Spot("Princess", 55, 2, -1)], dict(used), list(boxes)
         )
         self.assertEqual(got, [("PRINCESS", (52, 2))])
         self.assertEqual(B.right_edge(B.Grid(self.cats, (53, 30))), 54 * self.cats.GRID_PX)
 
-    def test_a_plate_takes_the_free_cell_nearest_its_plants(self):
-        root = self.root()
-        used = {(int(s.get("X")), int(s.get("Y"))): s for s in root.iter("SECTION")}
-        got = B.station_plates(B.Grid(self.cats, self.fit), root, [("Brick", ("1", "3"))], dict(used), [])
-        self.assertEqual([t for t, _c in got], ["BRICK"])
-        self.assertNotIn(got[0][1], used)
+    def test_a_plate_takes_the_free_cell_nearest_its_spot(self):
+        grid = B.Grid(self.cats, self.fit)
+        self.assertEqual(B.station_plates(grid, [Spot("Brick", 5, 9, 1)], {}, []), [("BRICK", (5, 9))])
+        beside = {(4, 9): None, (5, 9): None, (6, 9): None}
+        [(_, (_x, y))] = B.station_plates(grid, [Spot("Brick", 5, 9, 1)], dict(beside), [])
+        self.assertEqual(y, 9)  # along the row before a row further out
+        row = {(x, 9): None for x in range(self.fit[0])}
+        self.assertEqual(B.station_plates(grid, [Spot("Brick", 5, 9, 1)], row, []), [("BRICK", (5, 10))])
+
+
+class HelixCoils(unittest.TestCase):
+    """cats_panel_look: a helix track run on, its name kept off the coil, the labels past track ends, and a band
+    stood left."""
+
+    BAND = {"nodes": {"H": {"sub": "helix"}, "S": {}}, "strands": {"e1": {"src": ("S", "B"), "dst": ("H", "A")}}}
+
+    def setUp(self):
+        from cats_bindings_fixture import plugin_cats
+
+        self.cats = plugin_cats()
+        self.key = ("track", "b0:e1")
+
+    def panel(self, end=9):
+        P = self.cats.Panel()
+        for x in range(3, end + 1):
+            P.cells[(x, 4)] = {"HORIZONTAL": self.key}
+        P.shared = {((end, 4), "RIGHT"): ((2, 16), "LEFT"), ((2, 16), "LEFT"): ((end, 4), "RIGHT")}
+        return P
+
+    def test_a_helix_track_runs_on_and_its_name_moves_off_the_coil(self):
+        P = self.panel()
+        P.labels[(8, 4)] = ("HELIX OUTER", "UPLEFT", "FONT_LABEL")
+        self.assertEqual(LOOK.helix_coils(self.cats, P, 0, self.BAND, 1), [(11, 4)])
+        self.assertEqual(P.cells[(10, 4)], {"HORIZONTAL": self.key})
+        self.assertEqual(P.shared, {((10, 4), "RIGHT"): ((2, 16), "LEFT"), ((2, 16), "LEFT"): ((10, 4), "RIGHT")})
+        self.assertEqual(P.labels, {(7, 4): ("HELIX OUTER", "UPLEFT", "FONT_LABEL")})
+
+    def test_no_room_to_run_on_or_for_the_name_stops(self):
+        P = self.panel()
+        P.cells[(10, 4)] = {"VERTICAL": self.key}
+        with self.assertRaisesRegex(B.CatsPanelError, "cannot run on"):
+            LOOK.helix_coils(self.cats, P, 0, self.BAND, 1)
+        P = self.panel()
+        P.labels = {(9, 4): ("HELIX OUTER", "UPLEFT", "FONT_LABEL"), (6, 4): ("K-1 AND K-2", "UPLEFT", "FONT_LABEL")}
+        with self.assertRaisesRegex(B.CatsPanelError, "runs into the helix coil"):
+            LOOK.helix_coils(self.cats, P, 0, self.BAND)
+
+    def test_the_sheets_tag_stands_past_the_coil_on_either_side(self):
+        band = {**self.BAND, "nodes": {"H": {"sub": "helix", "helix_tag": "H1"}, "S": {}}}
+        P = self.panel()
+        self.assertEqual(LOOK.helix_coils(self.cats, P, 0, band), [(10, 4)])
+        self.assertEqual(P.labels, {(11, 4): ("H1", "CENT", "FONT_LABEL")})
+        P = self.panel()
+        P.shared = {((3, 4), "LEFT"): ((40, 16), "RIGHT")}
+        self.assertEqual(LOOK.helix_coils(self.cats, P, 0, band), [(2, 4)])
+        self.assertEqual(P.labels, {(1, 4): ("H1", "CENT", "FONT_LABEL")})
+        P = self.panel()
+        LOOK.shift_band(P, set(P.cells), -2)
+        P.shared = {((1, 4), "LEFT"): ((40, 16), "RIGHT")}
+        with self.assertRaisesRegex(B.CatsPanelError, "no clear spot on the desk for the label 'H1'"):
+            LOOK.helix_coils(self.cats, P, 0, band)
+
+    def test_a_connector_track_runs_on_and_its_label_stands_clear_of_its_end(self):
+        band = {"nodes": {}, "strands": {}}
+        label = ("A: TO MAIN", "LEFTCENT", "FONT_LABEL")
+        P = self.panel()
+        P.titles = ["MAIN LEVEL"]
+        P.labels[(10, 4)] = label
+        LOOK.link_ends(self.cats, P, 0, band, 2)
+        self.assertEqual(P.cells[(11, 4)], {"HORIZONTAL": self.key})
+        self.assertIn(((11, 4), "RIGHT"), P.shared)
+        [(at, (text, loc, font))] = P.labels.items()
+        self.assertEqual((text, at[1], font), ("A: TO MAIN", 4, "FONT_LABEL"))
+        self.assertGreaterEqual(self.cats.text_box(at, loc, text, font)[0], 12 * self.cats.GRID_PX + LOOK.END_GAP_PX)
+
+    def test_a_band_stands_left_as_far_as_the_margin(self):
+        P = self.panel()
+        LOOK.shift_band(P, set(P.cells), -2)
+        self.assertEqual((min(P.cells), max(P.cells)), ((1, 4), (7, 4)))
+        with self.assertRaisesRegex(B.CatsPanelError, "past the left margin"):
+            LOOK.shift_band(P, set(P.cells), -1)
 
 
 class DeskSchema(unittest.TestCase):

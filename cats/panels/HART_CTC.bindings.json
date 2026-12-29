@@ -1,18 +1,7 @@
 {
  "_main_upper_not_on_desk": {
-  "Track 107-109": {
-   "detector": "BS 107-109",
-   "why": "inside its switches' OS blocks on the desk (88.9 cm, too short at one cell per grid unit for a block)"
-  },
-  "Track 123-125": {
-   "detector": "BS 123-125",
-   "why": "inside its switches' OS blocks on the desk (53.9 cm, too short at one cell per grid unit for a block)"
-  },
   "Track 127-129": {
    "why": "inside its switches' OS blocks on the desk (54.5 cm, too short at one cell per grid unit for a block)"
-  },
-  "Track 131-133": {
-   "why": "inside its switches' OS blocks on the desk (70.8 cm, too short at one cell per grid unit for a block)"
   }
  },
  "_note": "Written by jmri/build/schematic/build_cats_panel.py from the railroad's facts; do not edit. Main and upper switches command their internal turnouts, their masts are bound and their blocks report their virtual occupancy sensors (IS:HART:C3:B:); a block's planned detector, a draft, is kept as _planned_occupied / _planned_unoccupied.",
@@ -83,6 +72,33 @@
    "station": "105-107",
    "unoccupied": {
     "DECADDR": ":HART:C3:B:105-107",
+    "JMRIPREFIX": "IS",
+    "command": "throw"
+   }
+  },
+  "107-109": {
+   "_planned_occupied": {
+    "DECADDR": "3302",
+    "JMRIPREFIX": "M2S",
+    "USER_NAME": "BS 107-109",
+    "command": "close"
+   },
+   "_planned_unoccupied": {
+    "DECADDR": "3302",
+    "JMRIPREFIX": "M2S",
+    "command": "throw"
+   },
+   "discipline": "CTC",
+   "name": "Track 107-109",
+   "occupied": {
+    "DECADDR": ":HART:C3:B:107-109",
+    "JMRIPREFIX": "IS",
+    "USER_NAME": "BS 107-109",
+    "command": "close"
+   },
+   "station": "107-109",
+   "unoccupied": {
+    "DECADDR": ":HART:C3:B:107-109",
     "JMRIPREFIX": "IS",
     "command": "throw"
    }
@@ -248,6 +264,33 @@
     "command": "throw"
    }
   },
+  "123-125": {
+   "_planned_occupied": {
+    "DECADDR": "3202",
+    "JMRIPREFIX": "M2S",
+    "USER_NAME": "BS 123-125",
+    "command": "close"
+   },
+   "_planned_unoccupied": {
+    "DECADDR": "3202",
+    "JMRIPREFIX": "M2S",
+    "command": "throw"
+   },
+   "discipline": "CTC",
+   "name": "Track 123-125",
+   "occupied": {
+    "DECADDR": ":HART:C3:B:123-125",
+    "JMRIPREFIX": "IS",
+    "USER_NAME": "BS 123-125",
+    "command": "close"
+   },
+   "station": "123-125",
+   "unoccupied": {
+    "DECADDR": ":HART:C3:B:123-125",
+    "JMRIPREFIX": "IS",
+    "command": "throw"
+   }
+  },
   "125-127": {
    "discipline": "CTC",
    "name": "Track 125-127",
@@ -292,6 +335,38 @@
    "station": "129-131",
    "unoccupied": {
     "DECADDR": ":HART:C3:B:129-131_2",
+    "JMRIPREFIX": "IS",
+    "command": "throw"
+   }
+  },
+  "131-133": {
+   "discipline": "CTC",
+   "name": "Track 131-133",
+   "occupied": {
+    "DECADDR": ":HART:C3:B:131-133",
+    "JMRIPREFIX": "IS",
+    "USER_NAME": "BS 131-133",
+    "command": "close"
+   },
+   "station": "131-133",
+   "unoccupied": {
+    "DECADDR": ":HART:C3:B:131-133",
+    "JMRIPREFIX": "IS",
+    "command": "throw"
+   }
+  },
+  "133-135": {
+   "discipline": "CTC",
+   "name": "Track 133-135",
+   "occupied": {
+    "DECADDR": ":HART:C3:B:OS133",
+    "JMRIPREFIX": "IS",
+    "USER_NAME": "BS Switch 133",
+    "command": "close"
+   },
+   "station": "133-135",
+   "unoccupied": {
+    "DECADDR": ":HART:C3:B:OS133",
     "JMRIPREFIX": "IS",
     "command": "throw"
    }
