@@ -170,7 +170,7 @@ def build_track_plan() -> Image.Image:
         raise CardError(f"build-track-plan: {page} has no <style>; the drawings would lose their colours")
     style = (
         _page_style(page)
-        + "svg text{display:none}body{background:"
+        + "svg text,.tp,.tk{display:none}body{background:"
         + PAPER
         + ";display:flex;justify-content:center;gap:40px;"
         "align-items:center;box-sizing:border-box;padding:0 30px}figure{margin:0;text-align:center}"
