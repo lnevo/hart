@@ -70,6 +70,8 @@ DEPLOY_READS = (
     "ops/crew-call/",
     "external/crew-call",
     "ops/hart-ops/operator_logos/",
+    "ops/hart-ops/data/industries.csv",
+    "ops/hart-ops/data/HART_Spot_Waybills.csv",
     "ops/hart-ops/publications/crew_master.py",
     "ops/hart-ops/card_pipeline/private_name.py",
     "docs/wiring/scripts/",

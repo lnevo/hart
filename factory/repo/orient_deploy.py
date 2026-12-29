@@ -76,7 +76,7 @@ def site_deploy_lines(run: Run, root_main: Path, where: Callable[[str], str]) ->
     dirty = ", uncommitted changes" if record.get("dirty") else ""
     head = f"{commit[:8]} at {record.get('finished', '?')} ({record.get('branch', '?')}, "
     lines = [f"website: {head}{where(str(record.get('worktree', '?')))}{dirty})"]
-    code, out, err = run(["git", "diff", "--name-only", "--no-renames", "-z", commit, BASE], GIT_TIMEOUT)
+    code, out, err = run(["git", "diff", "--name-only", "--no-renames", "-z", f"{commit}...{BASE}"], GIT_TIMEOUT)
     if code != 0:
         return lines + [f"  cannot compare the deployed commit with {BASE} ({first_line(err)})"]
     if due := portal_inputs.deploy_inputs(root_main, [p for p in out.split("\0") if p]):

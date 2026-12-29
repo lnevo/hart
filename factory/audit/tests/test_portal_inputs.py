@@ -149,6 +149,14 @@ class SiteInputs(unittest.TestCase):
         merged = [*paths, "www/scripts/tests/test_x.py", "docs/benchwork/helix/notes.md"]
         self.assertEqual([paths[0]], portal_inputs.deploy_inputs(ROOT, merged))
 
+    def test_the_industry_master_and_waybill_list_deploy_the_site(self) -> None:
+        # the site's industries.json is built from them
+        paths = ["ops/hart-ops/data/industries.csv", "ops/hart-ops/data/HART_Spot_Waybills.csv"]
+        for path in paths:
+            self.assertTrue((ROOT / path).is_file(), path)
+        merged = [*paths, "ops/hart-ops/data/spot_assignments.csv"]
+        self.assertEqual(paths, portal_inputs.deploy_inputs(ROOT, merged))
+
 
 class ChangedFiles(unittest.TestCase):
     def git(self, repo: Path, *args: str) -> None:
