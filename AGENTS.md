@@ -28,6 +28,7 @@ After a task that changed files, run [`/done`](.claude/commands/done.md) unasked
 
 ## Working with the owner
 
+- Do what was asked and stop. A possible risk is something to mention in a sentence, not a reason to add a rule, guard, test, approval or review round nobody asked for; put this in every brief too. Do not cut existing tests or controls unless the owner asks (owner, 2026-12-29).
 - Agents decide process and carry out reviewed plans without asking. Questions go to the advisor first: a confident answer is acted on and listed for the owner's review, an unsure one goes to the owner with context, a pick and a confidence. Safety, live writes, new looks and deletions always go to the owner, except Pi, Windows and website deploys by the defined process (R21, R1). Several decisions at once, as multiple choice with the recommended option first.
 - Running the railroad (moving a car, setting a train, a session) is done live in its own tools; only building the railroad or the factory goes through the repo (R71).
 - A correction fixes the work, not the rules; a new rule follows the procedure in the header of `wiki/rulings.toml`. Memory holds private facts only.
