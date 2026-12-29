@@ -395,7 +395,7 @@ def pull_repo(folder: Path) -> None:
             shutil.copy2(ROOT / rel, repo / rel)
     master = repo / "jmri/layouts/hart/roster"
     index = ET.parse(master / "roster.xml")
-    locos = index.find("roster") or []
+    locos = index.getroot()[0]
     for loco in locos[2:]:  # why: the pull hashes every file six times over; two locos show the same
         locos.remove(loco)
         (master / "roster" / loco.attrib["fileName"]).unlink()

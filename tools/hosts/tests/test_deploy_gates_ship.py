@@ -71,18 +71,6 @@ class WhatShipsWhere(GateHarness):
         super().setUp()
         self.hosts_ok()
 
-    def pi_pushes(self) -> list[str]:
-        return [c for c in self.calls() if c.startswith("rsync ")]
-
-    def pi_applies(self) -> list[str]:
-        return [c for c in self.calls() if "apply_hart_package_local.sh" in c]
-
-    def win_applies(self) -> list[str]:
-        return [c for c in self.calls() if "apply_hart_package_local.ps1" in c]
-
-    def scps(self) -> list[str]:
-        return [c for c in self.calls() if c.startswith("scp ")]
-
     def stages(self) -> list[str]:
         log = self.tmp / "builds.log"
         return log.read_text().splitlines() if log.exists() else []
@@ -174,18 +162,6 @@ class LiveCheckoutRuns(GateHarness):
     def setUp(self) -> None:
         super().setUp()
         self.hosts_ok()
-
-    def pi_applies(self) -> list[str]:
-        return [c for c in self.calls() if "apply_hart_package_local.sh" in c]
-
-    def win_applies(self) -> list[str]:
-        return [c for c in self.calls() if "apply_hart_package_local.ps1" in c]
-
-    def scps(self) -> list[str]:
-        return [c for c in self.calls() if c.startswith("scp ")]
-
-    def pi_pushes(self) -> list[str]:
-        return [c for c in self.calls() if c.startswith("rsync ")]
 
     def test_a_stale_tables_run_is_refused_with_nothing_shipped(self) -> None:
         (self.tmp / "tables_stale").touch()
