@@ -87,7 +87,7 @@ def anyplan() -> ModuleType:
 
 LENGTHS = block_lengths.PLAN
 PARTS = plan_source.PARTS
-GRAPH = pd.GRAPHS / "staging.json"
+GRAPH = pd.GRAPHS / "lower.json"
 MAIN_GRAPH = pd.GRAPHS / "main.json"  # main and upper's plan graph
 MAIN_UPPER = ("2", "3")
 PLAN = plan_source.PLAN

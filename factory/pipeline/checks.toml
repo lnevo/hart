@@ -125,7 +125,7 @@ outputs = [
 # plan_overrides.json (seen in the 2026-11-25 traced run, ADR-037 stage 4c)
 quiet_inputs = ["jmri/layouts/hart/data/schematic/interlockings.csv",
                 "www/scripts/layout_docs_template.html", "jmri/layouts/hart/data/schematic/inputs/main.json",
-                "jmri/layouts/hart/data/schematic/inputs/staging.json",
+                "jmri/layouts/hart/data/schematic/inputs/lower.json",
                 "jmri/layouts/hart/data/schematic/plan_generated.json"]
 
 [[step]]
@@ -233,7 +233,7 @@ quiet_inputs = [
   "jmri/layouts/hart/data/block_lengths.csv",
   "jmri/layouts/hart/data/block_lengths_measured.csv",
   "jmri/layouts/hart/data/schematic/inputs/main.json",
-  "jmri/layouts/hart/data/schematic/inputs/staging.json",
+  "jmri/layouts/hart/data/schematic/inputs/lower.json",
   "jmri/layouts/hart/data/schematic/plan_generated.json",
   "jmri/layouts/hart/data/schematic/plan_overrides.json",
   "jmri/layouts/hart/data/schematic/preferences.json",
@@ -277,7 +277,7 @@ inputs = [
 quiet_inputs = ["jmri/layouts/hart/data/devices_field.csv", "jmri/layouts/hart/data/devices_generated.csv",
                 "jmri/layouts/hart/data/schematic/interlockings.csv", "jmri/layouts/hart/data/schematic/stations.csv",
                 "jmri/layouts/hart/data/schematic/inputs/main.json",
-                "jmri/layouts/hart/data/schematic/inputs/staging.json",
+                "jmri/layouts/hart/data/schematic/inputs/lower.json",
                 "jmri/layouts/hart/data/schematic/plan_generated.json"]
 
 [[step]]

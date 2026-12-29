@@ -124,7 +124,7 @@ class FingerprintTest(Case):
             ],
             lines,
         )
-        lines, _ = self.pair(fingerprint(), fingerprint(**{"inputs/main.json": "m2"}), (f"{DATA}/inputs/staging.json",))
+        lines, _ = self.pair(fingerprint(), fingerprint(**{"inputs/main.json": "m2"}), (f"{DATA}/inputs/lower.json",))
         self.assertEqual(1, len(lines))
         lines, _ = self.pair(fingerprint(), fingerprint(**{"preferences.json": "f2"}), None)
         self.assertEqual(1, len(lines))

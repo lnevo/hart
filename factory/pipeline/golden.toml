@@ -231,7 +231,7 @@ script = ["jmri/build/schematic/publish_draft.py"]
 
 # source: the schematic, its station sheets, their copies in the site, and the two pages that show the schematic's revision
 # may differ when the PR's diff touches the tables file or a plan graph publish_draft.py draws from: the lower level's
-# (inputs/staging.json) or the main and upper levels' (inputs/main.json). It raises the revision when a drawing changes,
+# (inputs/lower.json) or the main and upper levels' (inputs/main.json). It raises the revision when a drawing changes,
 # so every sheet and both pages follow either graph. The sheets also read plan_overrides.json, preferences.json (the
 # revision is in it) and the devices CSVs, which are not listed: a PR that changes one of those and no source is
 # compared byte for byte.
@@ -244,7 +244,7 @@ paths = [
   "site/crew/maps/schematic/system-schematic.svg", "site/crew/maps/index.html", "site/docs/index.html",
 ]
 source = [
-  "jmri/layouts/hart/output/tables.xml", "jmri/layouts/hart/data/schematic/inputs/staging.json",
+  "jmri/layouts/hart/output/tables.xml", "jmri/layouts/hart/data/schematic/inputs/lower.json",
   "jmri/layouts/hart/data/schematic/inputs/main.json",
 ]
 

@@ -72,7 +72,7 @@ cmd = ["python3", "jmri/build/schematic/build_main_route.py"]
 check_args = ["--check"]
 inputs = [
   "jmri/layouts/hart/data/schematic/inputs/main.json",
-  "jmri/layouts/hart/data/schematic/inputs/staging.json",
+  "jmri/layouts/hart/data/schematic/inputs/lower.json",
   "jmri/layouts/hart/data/schematic/main_lines.csv",
   "jmri/layouts/hart/data/schematic/plan_overrides.json",
   "jmri/layouts/hart/data/devices_field.csv",
@@ -98,7 +98,7 @@ inputs = [
   "jmri/layouts/hart/data/schematic/plan_overrides.json",
   "jmri/layouts/hart/data/schematic/inputs/main.json",
   "jmri/layouts/hart/data/schematic/inputs/parts.json",
-  "jmri/layouts/hart/data/schematic/inputs/staging.json",
+  "jmri/layouts/hart/data/schematic/inputs/lower.json",
   "jmri/layouts/hart/data/schematic/interlockings.csv",
   "jmri/layouts/hart/data/schematic/lcos_nodes.csv",
   "jmri/layouts/hart/data/schematic/mast_nodes.csv",
@@ -134,7 +134,7 @@ inputs = [
   "jmri/layouts/hart/data/schematic/block_overrides.csv",
   "jmri/layouts/hart/data/schematic/inputs/main.json",
   "jmri/layouts/hart/data/schematic/inputs/parts.json",
-  "jmri/layouts/hart/data/schematic/inputs/staging.json",
+  "jmri/layouts/hart/data/schematic/inputs/lower.json",
   { path = "jmri/layouts/hart/data/devices_generated.csv", written_later = ["panel-items"] },
 ]
 outputs = [
@@ -188,7 +188,7 @@ check_args = ["--check"]
 inputs = [
   "jmri/layouts/hart/data/block_lengths.csv",
   "jmri/layouts/hart/data/schematic/inputs/main.json",
-  "jmri/layouts/hart/data/schematic/inputs/staging.json",
+  "jmri/layouts/hart/data/schematic/inputs/lower.json",
   "jmri/layouts/hart/data/schematic/masts.csv",
   "jmri/layouts/hart/data/devices_field.csv",
   "jmri/layouts/hart/data/schematic/plan_generated.json",
@@ -223,7 +223,7 @@ programs = { chrom = [] }
 inputs = [
   "jmri/layouts/hart/data/block_lengths.csv",
   "jmri/layouts/hart/data/schematic/inputs/main.json",
-  "jmri/layouts/hart/data/schematic/inputs/staging.json",
+  "jmri/layouts/hart/data/schematic/inputs/lower.json",
   "jmri/layouts/hart/data/schematic/plan_overrides.json",
   "jmri/layouts/hart/data/schematic/preferences.json",
   "jmri/layouts/hart/data/schematic/sheets.csv",
