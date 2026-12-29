@@ -13,8 +13,8 @@ by its ID.
 A part (role part: a piece of track inside another block, its `part_of` naming that block) is read too: each is a JMRI
 block of its own. An LCC alias (role lcc_alias) holds no piece. `read` stops (DrawingKeyError,
 listing every problem) on a turnout or block row with no key or no id, a key two rows give, an id given twice on one
-level, an LCC alias with a key, a part whose `part_of` names no block row of its own level, or a staging key with
-the plan's trailing "*" (staging's keys are written exactly; only a main or upper plan label carries one, 223).
+level, an LCC alias with a key, a part whose `part_of` names no block row of its own level, or a lower level key
+with the plan's trailing "*" (the lower level's keys are written exactly; only a main or upper plan label has one, 223).
 """
 
 from __future__ import annotations
@@ -133,7 +133,7 @@ def read(
         if r["level"] == str(STAGING_LEVEL):
             starred = [k for k in written if k.endswith("*")]
             if starred:
-                bad.append(f"{what}: staging keys are written exactly, with no plan '*': {starred}")
+                bad.append(f"{what}: lower level keys are written exactly, with no plan '*': {starred}")
         for k in keys_of(r):
             if k in ids:
                 bad.append(f"trial_name {k} is given to {devices.row_text(by_id[ids[k]])} and {what}")

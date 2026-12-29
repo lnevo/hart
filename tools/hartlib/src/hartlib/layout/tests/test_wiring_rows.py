@@ -54,12 +54,16 @@ class OwnId(unittest.TestCase):
             (cells(id=""), 0, "line 2: every row has an id"),
             (cells(kind="relay", id="relay:Two Words"), None, "a relay's id is relay:<lower-case words joined by ->"),
             (cells(kind="calibration", id="calibration:other"), None, "id is calibration:north-lower-a, not"),
-            (cells(kind="detector", id="det:track:227-241", **keyed), 1, "a staging detector is named by its block"),
+            (
+                cells(kind="detector", id="det:track:227-241", **keyed),
+                1,
+                "a lower level detector is named by its block",
+            ),
             (cells(level="3", kind="detector", id="det:block:x", **keyed), 1, r"not both \(its id is then det:track:"),
             (cells(level="3", kind="detector", id="det:track:1-2", **keyed), 1, "has the id det:track:227-241, not"),
             (cells(level="3", kind="detector", id="det:track:227-241"), 1, "give its switch_a and switch_b"),
             (cells(kind="detector", id="det:spare:north-lower-a-3"), 2, "with the id det:spare:north-lower-a-2"),
-            (cells(level="2", kind="detector", id="det:spare:north-lower-a-2"), 2, "a spare input is a staging"),
+            (cells(level="2", kind="detector", id="det:spare:north-lower-a-2"), 2, "a spare input is a lower level"),
             (cells(kind="detector", id="det:spare:x-1"), None, "the id det:spare:<node slug>-<index>, not"),
         ):
             with self.subTest(row["id"]), self.assertRaisesRegex(ValueError, msg):

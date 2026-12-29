@@ -142,7 +142,7 @@ class BadMasters(Tmp):
         self.assertStops(
             lambda: self.masters('1,A,"1,3",,AA,\n1,B,"5,99",,BB,\n'),
             "stations.csv line 3 (B)",
-            "switch 99 is no staging switch",
+            "switch 99 is no lower level switch",
         )
 
     def test_overlapping_stations_name_both(self):

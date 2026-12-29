@@ -64,7 +64,7 @@ class CommandLine(unittest.TestCase):
         self.counts.write_text("IB1\tOS Switch 13\t3\n", encoding="utf-8")
         code, out, _err = self.run_main()
         self.assertEqual(1, code)
-        self.assertIn("FAIL: staging blocks with no derived path", out)
+        self.assertIn("FAIL: lower level blocks with no derived path", out)
 
     def test_a_bad_counts_file_stops_with_2_and_its_line(self) -> None:
         self.counts.write_text("IB1 broken\n", encoding="utf-8")

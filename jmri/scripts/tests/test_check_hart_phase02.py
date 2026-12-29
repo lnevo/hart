@@ -69,7 +69,7 @@ class SecondaryOsBlocksTest(unittest.TestCase):
         """The rows are read by hartlib.layout.railroad.read_switch_rows, so a staging row with no OS block ID stops."""
         with tempfile.TemporaryDirectory() as tmp:
             p = switches_file(tmp, {("1", "9")}, lambda line: line.replace(",os:9,", ",,"))
-            with self.assertRaisesRegex(phase02.railroad.FactsError, r"switches.csv line 2 \(Switch 9\): a staging row is keyed by "
+            with self.assertRaisesRegex(phase02.railroad.FactsError, r"switches.csv line 2 \(Switch 9\): a lower level row is keyed by "
                                                     r"its OS block"):
                 phase02.staging_rows(p)
 

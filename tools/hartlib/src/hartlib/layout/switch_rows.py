@@ -30,7 +30,7 @@ SWITCH_COLUMNS = (
     "ctc_signals",
     "notes",
 )
-# A staging row's OS block and legs are given by their device IDs only (os_id, closed_id, thrown_id). SwitchRow's
+# A lower level row's OS block and legs are given by their device IDs only (os_id, closed_id, thrown_id). SwitchRow's
 # os_block, closed_leg and thrown_leg are the name store's names of those IDs (devices.user_names), so a rename in
 # devices_field.csv reaches every reader; a LABEL_COLUMNS column (a copy of a name) in the header stops the read.
 LEG_IDS = {"os_block": "os_id", "closed_leg": "closed_id", "thrown_leg": "thrown_id"}
@@ -40,15 +40,15 @@ HAND_SOURCES = ("plan", "owner")  # plan: build_hands.py writes it from the plan
 # Read when the header has it (a short row or an older file reads it as blank): the owner's wired exception
 SWITCH_OPTIONAL = ("wired",)
 SWITCH_WIDE = ("area", "le_ident", "cats_inverted", "ctc_is", "ctc_signals", "notes", "wired")
-# Staging's bindings to its live Layout Editor, CATS desks and USS CTC board; main and upper leave them blank
+# The lower level's bindings to its live Layout Editor, CATS desks and USS CTC board; main and upper leave them blank
 STAGING_ONLY = ("le_ident", "cats_inverted", "ctc_is", "ctc_signals")
 OS_BLOCK = re.compile(r"OS Switch (\d+)([a-z]?)")
-HALF_OS_ID = re.compile(r"os:\d+:A-\w+")  # a staging crossover half's OS block ID (hartlib.layout.device_ids)
+HALF_OS_ID = re.compile(r"os:\d+:A-\w+")  # a lower level crossover half's OS block ID (hartlib.layout.device_ids)
 
 
 @dataclass(frozen=True)
 class SwitchRow:
-    """A row of switches.csv: one OS block of a staging switch (keyed by os_block), or one half of a main or upper
+    """A row of switches.csv: one OS block of a lower level switch (keyed by os_block), or one half of a main or upper
     switch (keyed by half, the label the drawings print: 107, or a crossover half 101A). switches.columns.csv says
     what each column holds. os_block, closed_leg and thrown_leg are no columns: on a row keyed by its OS block they
     are the name store's names of os_id, closed_id and thrown_id (read_switch_rows); a row keyed by its half has
@@ -69,15 +69,15 @@ class SwitchRow:
     ctc_is: str
     ctc_signals: str
     notes: str
-    os_id: str = ""  # the device IDs of the OS block and legs (LEG_IDS): staging's key
+    os_id: str = ""  # the device IDs of the OS block and legs (LEG_IDS): the lower level's key
     closed_id: str = ""
     thrown_id: str = ""
     wired: str = ""  # yes: a local main or upper switch the owner wires with no leg on the main route
 
     @property
     def by_os(self) -> bool:
-        """Whether the row is keyed by its OS block's device ID (os_id: staging's rows today), not by its half: its
-        shape follows this column, not its level."""
+        """Whether the row is keyed by its OS block's device ID (os_id: the lower level's rows today), not by its half:
+        its shape follows this column, not its level."""
         return bool(self.os_id)
 
     @property
@@ -117,8 +117,8 @@ SwitchNames = Mapping[tuple[str, str], str]
 
 
 def read_switch_rows(path: Path, names: SwitchNames | Callable[[], SwitchNames] | None = None) -> list[SwitchRow]:
-    """switches.csv's rows in file order, each held to the shape of its key, not its level:
-    a row keyed by its OS block (an os_id: staging's rows today, SwitchRow.by_os) or by its half (main and upper's).
+    """switches.csv's rows in file order, each held to the shape of its key, not its level: a row keyed by its OS block
+    (an os_id: the lower level's rows today, SwitchRow.by_os) or by its half (main and upper's).
     An OS-keyed row's os_block, closed_leg and thrown_leg are the names of its os_id, closed_id and thrown_id in
     `names` ({(level, id): user name}; switch_names of `path` by default, read when the first such row is met).
     Stops with FactsError naming the file and line on: a missing column, a name column (LABEL_COLUMNS: the file
@@ -221,7 +221,7 @@ def _check_key_cells(row: _Row) -> None:
     r, n, where = row.cells, row.n, row.where
     if row.by_os:
         if r["wired"]:
-            raise FactsError(f"{where}: wired is for main and upper switches; every staging switch is wired")
+            raise FactsError(f"{where}: wired is for main and upper switches; every lower level switch is wired")
         if r["half"]:
             raise FactsError(
                 f"{where}: a row keyed by its OS block has no half (its os_block is its key), not {r['half']!r}"
@@ -243,7 +243,7 @@ def _check_key_cells(row: _Row) -> None:
     given = [c for c in STAGING_ONLY if r[c]]
     if given:
         raise FactsError(
-            f"{where}: {', '.join(given)} bind a row keyed by its OS block (staging's) to the "
+            f"{where}: {', '.join(given)} bind a row keyed by its OS block (the lower level's) to the "
             "live panels; a row keyed by its half leaves them blank"
         )
 
@@ -308,10 +308,10 @@ def read(path: Path, names: SwitchNames | Callable[[], SwitchNames] | None = Non
         _check_together(at, first_of, path)
         first_of.setdefault(n, (level, line))
         if by_os != (level == 1):
-            # only staging's switches are bound to the live panels (staging_switches, switch_turnouts) so far: a main
-            # or upper row is keyed by its half until its switches are bound
+            # only the lower level's switches are bound to the live panels (staging_switches, switch_turnouts) so far: a
+            # main or upper row is keyed by its half until its switches are bound
             raise FactsError(
-                f"{where}: a staging row is keyed by its OS block and gives the device IDs of it (os_id "
+                f"{where}: a lower level row is keyed by its OS block and gives the device IDs of it (os_id "
                 f"os:{n}, or os:{n}:<half>) and of its legs (closed_id, thrown_id); a main or upper row "
                 f"is keyed by its half until its switches are bound; not os_id {r['os_id']!r}"
             )

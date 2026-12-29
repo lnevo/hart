@@ -13,7 +13,7 @@ from hartlib.layout import device_schema, devices as D  # noqa: E402
 from master_edit import fixture_id  # noqa: E402
 
 REAL = D.Files.here()
-# A second writer for the writer rules' fixtures: build_masts.py held the staging masts until naming-layers step 12,
+# A second writer for the writer rules' fixtures: build_masts.py held the lower level masts until naming-layers step 12,
 # and now build_device_map.py writes every mast, so these tests add one of their own to devices.WRITERS
 OTHER = "test_writer.py"
 _WRITERS = None

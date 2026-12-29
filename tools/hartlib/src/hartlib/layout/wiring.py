@@ -1,8 +1,8 @@
 """The physical wiring source: jmri/layouts/hart/data/wiring.csv, one row per device on an LCOS node: the repo keeps
 the wiring the inventory workbook holds, edited here.
 
-Staging's rows are what JMRI holds, as wired (status `wired`), and the ports assigned to devices not connected yet
-(status `planned`: a button or relay on its port with nothing connected, a reserved calibration relay port). Main
+The lower level's rows are what JMRI holds, as wired (status `wired`), and the ports assigned to devices not connected
+yet (status `planned`: a button or relay on its port with nothing connected, a reserved calibration relay port). Main
 and upper are still being designed: their devices are given nodes and ports by build_device_map.py's rule, except
 the rows here, which the rule then leaves alone (status `planned` for a device the owner placed, `wired` once a
 control point is wired and frozen).
@@ -18,12 +18,12 @@ Columns (COLUMNS):
   (det:block:17C-29C, det:os:19). A row with no device of the master holds an id of its own (own_id), which is no
   device's: a button's button:<switch n> (button:35), a relay's relay:<words>, a calibration relay's
   calibration:<node slug> (calibration:north-lower-b), a main or upper track detector's its key (track_detector_id:
-  det:track:227-241#1), and a staging spare input's det:spare:<node slug>-<index> (det:spare:north-lower-a-2).
+  det:track:227-241#1), and a lower level spare input's det:spare:<node slug>-<index> (det:spare:north-lower-a-2).
   Wire.id is the device's ID and is empty on such a row; Wire.row_id is the cell. The row holds no
   name: `read` gives each Wire the device's user name from the name store (hartlib.layout.devices.user_names; a detector's
   is its block's), so a rename in devices_field.csv changes no row here and the frozen pins stay as they are. A main
   or upper detector on a track is named by switch_a, switch_b, parallel and half instead (plan_tracks.track_key: lower
-  number first), a key from the plan as well. A staging detector with neither is a spare input.
+  number first), a key from the plan as well. A lower level detector with neither is a spare input.
 - device: a button's, relay's or calibration relay's label (Switch 1 BTN, C4 calibration relay): they have no JMRI
   device, so no ID. Empty on every other row.
 - node: a node_id of lcos_nodes.csv (Wire.node: its address). index: the LCOS number, "Turnout: <i>", "Sensor: <i>",
@@ -185,7 +185,7 @@ class Wire(NamedTuple):
 ID_PREFIX = {"turnout": "switch:", "fb": "fb:", "head": "mast:", "detector": "det:"}  # a row's id by its kind
 OWN_WORDS = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")  # the tail of a button's or relay's own id
 TRACK_DETECTOR = "det:track:"  # a main or upper track detector's own id (track_detector_id)
-SPARE_DETECTOR = "det:spare:"  # a staging spare input's own id (spare_detector_id)
+SPARE_DETECTOR = "det:spare:"  # a lower level spare input's own id (spare_detector_id)
 
 
 def track_detector_id(switch_a: str, switch_b: str, parallel: str = "", half: str = "") -> str:
@@ -197,7 +197,7 @@ def track_detector_id(switch_a: str, switch_b: str, parallel: str = "", half: st
 
 
 def spare_detector_id(node_id: str, index: int) -> str:
-    """The own id of a staging input with no block: det:spare:<node slug>-<index> (det:spare:west-lower-a-8)."""
+    """The own id of a lower level input with no block: det:spare:<node slug>-<index> (det:spare:west-lower-a-8)."""
     return f"{SPARE_DETECTOR}{lcos_nodes.slug(node_id)}-{index}"
 
 
@@ -229,7 +229,7 @@ def _check_track_detector_id(r: Mapping[str, str], at: str) -> None:
     ident = r["id"]
     want = track_detector_id(r["switch_a"], r["switch_b"], r["parallel"], r["half"])
     if r["level"] == "1":
-        raise ValueError(f"{at}: a staging detector is named by its block's id alone, not by switches")
+        raise ValueError(f"{at}: a lower level detector is named by its block's id alone, not by switches")
     if not ident.startswith(TRACK_DETECTOR):
         raise ValueError(
             f"{at}: a detector is named by its id or, on main and upper, by its switches, not both "
@@ -243,12 +243,12 @@ def _check_spare_id(r: Mapping[str, str], node_id: str, index: int | None, at: s
     ident = r["id"]
     want = spare_detector_id(node_id, index) if index is not None else "det:spare:<node slug>-<index>"
     if r["level"] != "1" or ident != want:
-        raise ValueError(f"{at}: a spare input is a staging detector's, with the id {want}, not {ident!r}")
+        raise ValueError(f"{at}: a spare input is a lower level detector's, with the id {want}, not {ident!r}")
 
 
 def own_id(r: Mapping[str, str], node_id: str, index: int | None, at: str = "") -> str:
     """The row's device ID: its id cell, or "" when the cell is the row's own id (a button's, relay's or calibration
-    relay's, a main or upper track detector's, a staging spare input's; the module text). ValueError naming `at` on
+    relay's, a main or upper track detector's, a lower level spare input's; the module text). ValueError naming `at` on
     an empty id or an own id not in its form."""
     kind, ident = r["kind"], r["id"]
     if not ident:
@@ -283,11 +283,12 @@ def read(
     unknown level, kind or status, a number that is not one, an index past its kind's range, a board or ports that do
     not fit the kind, a device given twice on its level, two devices on one LCOS number or on one port of a board, or an
     id the device master does not have. Each Wire's `device` is its id's user name in `names` ({(level, id): user name},
-    hartlib.layout.devices.user_names; default a staging device's field row, any other's the merged view: wiring_rows.Names), a
-    detector's its block's, so the wiring follows a rename with no row changed. `levels` (default every level): the
-    levels whose rows are named; a row of another level keeps its id and an empty `device`, so a staging builder reading
-    only staging's names never opens the generated file. `files` (a hartlib.layout.devices.Files): the device master a copy's
-    builder names its rows from. `nodes`: {node_id: address}, default lcos_nodes.addresses_in."""
+    hartlib.layout.devices.user_names; default a lower level device's field row, any other's the merged view:
+    wiring_rows.Names), a detector's its block's, so the wiring follows a rename with no row changed. `levels` (default
+    every level): the levels whose rows are named; a row of another level keeps its id and an empty `device`, so a lower
+    level builder reading only the lower level's names never opens the generated file. `files` (a
+    hartlib.layout.devices.Files): the device master a copy's builder names its rows from. `nodes`: {node_id:
+    address}, default lcos_nodes.addresses_in."""
     from . import wiring_rows
 
     path = path or PATH
@@ -403,7 +404,7 @@ def field_heads(files: devices_mod.Files | None = None) -> list[Wire]:
 
 def digicon_rows(path: Path | None = None, files: devices_mod.Files | None = None) -> list[dict[str, str]]:
     """The wired Digicon searchlight heads, one row per lamp pin, in the columns the old signal_wiring.csv had
-    (DIGICON_COLUMNS): staging's wiring.csv head rows of status wired (staging's heads are bound as built), and each
+    (DIGICON_COLUMNS): the lower level's wiring.csv head rows of status wired (its heads are bound as built), and each
     main or upper head whose device row's assignment is field (field_heads, from `files`, else the device master
     beside the wiring file, else the repo's): a main or upper head frozen in wiring.csv is still a virtual head in JMRI
     until its row swaps the physical one in. Each head is one LCOS signal object, its three ports R (Stop), Y
@@ -468,7 +469,7 @@ def calibration_ports(path: Path | None = None) -> set[str]:
 # names the control point; that note is how a frozen control point is told from one the rule still proposes for.
 
 FREEZE_NOTE = re.compile(r"frozen from the device map's rule \((?P<cp>[^,()]+), \d{4}-\d{2}-\d{2}\)")
-FIELD = 1  # staging's level: kept by hand as built, never frozen
+FIELD = 1  # the lower level: kept by hand as built, never frozen
 FROZEN_KINDS = ("turnout", "fb", "head")  # the devices whose node, number and pins the build holds
 
 
@@ -503,7 +504,7 @@ def held(path: Path | None = None, wires: list[Wire] | None = None) -> Held:
 
 
 def canonical(rows: list[dict]) -> str:
-    """wiring.csv's text as freeze_wiring.py writes it: staging, main, upper in file order, LF lines."""
+    """wiring.csv's text as freeze_wiring.py writes it: lower, main, upper in file order, LF lines."""
     order = {"1": 0, "2": 1, "3": 2}
     buf = io.StringIO()
     out = csv.DictWriter(buf, COLUMNS, lineterminator="\n")
@@ -515,13 +516,13 @@ def canonical(rows: list[dict]) -> str:
 def audit(path: Path | None = None) -> list[str]:
     """What shows wiring.csv was changed other than by freeze_wiring.py: a main or upper row wired with no freeze
     note, a frozen control point with a row not wired, or text that is not the form freeze_wiring.py writes.
-    (Staging's rows are kept by hand, as built; main and upper rows still planned are the owner's pins.)"""
+    (The lower level's rows are kept by hand, as built; main and upper rows still planned are the owner's pins.)"""
     path = path or PATH
     text = path.read_bytes().decode("utf-8")  # as written: line ends and all
     wires = read(path)
     problems = []
     for w in wires:
-        if w.level == FIELD or w.kind in LOCAL:  # staging's, and a node's own buttons and relays, are by hand
+        if w.level == FIELD or w.kind in LOCAL:  # the lower level's, and a node's own buttons and relays, are by hand
             continue
         who = w.device or "-".join(x for x in (w.switch_a, w.switch_b) if x)
         cp = frozen_cp(w)
@@ -537,6 +538,6 @@ def audit(path: Path | None = None) -> list[str]:
         same = False
     if not same:
         problems.append(
-            "the text is not the form freeze_wiring.py writes (columns, LF lines, staging then main then upper)"
+            "the text is not the form freeze_wiring.py writes (columns, LF lines, lower then main then upper)"
         )
     return problems

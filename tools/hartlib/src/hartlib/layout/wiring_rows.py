@@ -48,12 +48,12 @@ GENERATED_NAMES = ((re.compile(r"switch:(\d+)"), "Switch {}"), (re.compile(r"fb:
 
 
 class Names:
-    """How read() names a row's id: `given` ({(level, id): user name}) when the caller passes one; else a staging
+    """How read() names a row's id: `given` ({(level, id): user name}) when the caller passes one; else a lower level
     device by its field row's user name, or for a turnout or feedback row with none (or no field row) the name its id
     gives (Switch <n>, FB Switch <n> N), from the field file alone (any other device with no field row, a head the
     mast rule names, by the merged view) (`files`' field file, else the one beside the wiring file, else the
-    repo's: a staging builder reads the owner's cells there and never its own last output, ADR-029); any other level's
-    by the merged view (`files`, else names_beside). Each file is read once, and only when a row needs it."""
+    repo's: a lower level builder reads the owner's cells there and never its own last output, ADR-029); any other
+    level's by the merged view (`files`, else names_beside). Each file is read once, and only when a row needs it."""
 
     def __init__(
         self,
@@ -66,11 +66,11 @@ class Names:
         self.wanted = None if levels is None else {str(lv) for lv in levels}
         self.field: dict[tuple[str, str], str] | None = None
         self.merged: Mapping[tuple[str, str], str] | None = None
-        self.unloaded = ""  # why the merged view did not load, for a staging row
+        self.unloaded = ""  # why the merged view did not load, for a lower level row
         self._plan: set[str] | None = None
 
     def plan_switches(self) -> set[str]:
-        """The switch numbers of the staging plan graph (track_names.plan_switches): the schematic folder beside the
+        """The switch numbers of the lower level plan graph (track_names.plan_switches): the schematic folder beside the
         wiring file when it has the plan, else the repo's. Read once, only when a row needs it."""
         if self._plan is None:
             from . import layer_files, track_names
@@ -107,7 +107,7 @@ class Names:
                 if not named and m.group(1) not in self.plan_switches():
                     raise FactsError(
                         f"{where}: {ident} is no level {level} device of the device master (the "
-                        f"staging plan has no switch {m.group(1)}: the ID is mistyped, or a new "
+                        f"lower level plan has no switch {m.group(1)}: the ID is mistyped, or a new "
                         "export dropped it)"
                     )
                 return form.format(*m.groups())
@@ -120,7 +120,7 @@ class Names:
         if name:
             return name
         # a turnout or feedback with no owner's name (no field row, or one with no user_name): the name its id
-        # gives (a staging device needs no field row)
+        # gives (a lower level device needs no field row)
         generated = self._generated_name(level, ident, name is not None, where)
         if not generated and name is not None:
             raise FactsError(f"{where}: {ident}'s row in {devices.FIELD_FILE} has no user_name: give it its name")
@@ -150,8 +150,8 @@ class Names:
             name = self._staging_name(level, ident, where)
             if name:
                 return name
-            # no field row (a staging head or mast the mast rule names, a detector): the merged view; when that does
-            # not load either (a field row taken out or moved to another id), the row stays unnamed and the staging
+            # no field row (a lower level head or mast the mast rule names, a detector): the merged view; when that does
+            # not load either (a field row taken out or moved to another id), the row stays unnamed and the lower level
             # builder, which finds it by id, says what is missing
         merged = self._merged_names(level)
         if level == STAGING_LEVEL and self.unloaded:
@@ -159,7 +159,7 @@ class Names:
         return devices.name_of(merged or {}, level, ident, where)
 
     def of_row(self, row: Row) -> tuple[str, str]:
-        """(device, mast): the row's user name from the name store and, for a wired staging head, its mast's."""
+        """(device, mast): the row's user name from the name store and, for a wired lower level head, its mast's."""
         r, kind, at, where = row.cells, row.kind, row.at, self.path.name
         ident = r["id"]
         device, mast = r["device"], ""
@@ -257,7 +257,7 @@ def _check_detector(row: Row, nums: _Numbers) -> None:
     if r["board"] or nums.ports:
         raise BadRow(f"{at}: a detector has no board or ports (its input is its index)")
     if row.keyed and r["level"] == "1":
-        raise BadRow(f"{at}: a staging detector is named by its block's id alone, not by switches")
+        raise BadRow(f"{at}: a lower level detector is named by its block's id alone, not by switches")
     if row.keyed and r["id"]:
         raise BadRow(f"{at}: a detector is named by its id or, on main and upper, by its switches, not both")
 

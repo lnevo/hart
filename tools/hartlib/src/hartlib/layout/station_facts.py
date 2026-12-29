@@ -276,9 +276,9 @@ STATION_GROUP_COLUMNS = ("cp_key", "cp_name", "level", "switches", "notes", "cod
 
 def half_text(number: int | str, name: str, letter: str) -> str:
     """The lower-case label of a crossover half with `letter` (a or b, by its ID): its number and letter ("23a"), or
-    the bare number while the owner's name is "OS Switch <n>" and the half is a (staging's OS Switch 7, which has
-    always been labelled 7). The letter is never read off the name: a half named like the other one still gets its
-    own."""
+    the bare number while the owner's name is "OS Switch <n>" and the half is a (the lower level's OS Switch 7,
+    which has always been labelled 7). The letter is never read off the name: a half named like the other one still gets
+    its own."""
     return str(number) if letter == "a" and name == f"OS Switch {number}" else f"{number}{letter}"
 
 
@@ -335,8 +335,8 @@ def _os_labels(stations: Path, switches: Path) -> dict[str, list[str]]:
 
 
 def station_group_rows(stations: Path, switches: Path) -> list[dict[str, str]]:
-    """The desk areas of every level (staging's only so far: the drawings' brackets and the CATS desk names; each
-    row carries its level, so a caller that wants one level filters on it) in the shape the older
+    """The desk areas of every level (the lower level's only so far: the drawings' brackets and the CATS desk names;
+    each row carries its level, so a caller that wants one level filters on it) in the shape the older
     data/control_points.csv had: cp_key the name in lower case with
     underscores (a key, not a place id: cp_id is interlockings.csv's cp:<name>, hartlib.layout.places), level, code and
     notes the area's, and switches the OS block of each switch (a crossover by its halves, 7 as 7,7b and 23 as 23a,23b, from the os_block of its switches.csv rows, os_label: a renamed half by

@@ -55,8 +55,8 @@ class TheGrammar(unittest.TestCase):
                 bad()
 
     def test_a_staging_crossover_halfs_mast_is_keyed_like_its_os_block(self):
-        """Both halves of staging's single crossover 7 carry the label 7: a home mast at a half takes the half as
-        its OS block has it (os:7:A-13C), so the two halves' masts differ by more than direction (naming-layers
+        """Both halves of the lower level's single crossover 7 carry the label 7: a home mast at a half takes the half
+        as its OS block has it (os:7:A-13C), so the two halves' masts differ by more than direction (naming-layers
         step 12; step 2 left mast:7:A:west and mast:7:A:east)."""
         west = I.home_mast_id("7", "A", "west", "A-13C")
         east = I.home_mast_id("7", "A", "east", "A-5B")
@@ -172,7 +172,7 @@ class Committed(unittest.TestCase):
         self.assertEqual(bad, [])
 
     def test_a_staging_half_mast_names_its_half(self):
-        """Every home mast at a staging crossover half carries the half its protected OS block's ID gives."""
+        """Every home mast at a lower level crossover half carries the half its protected OS block's ID gives."""
         osid = {r.user_name: r.id for r in self.rows if r.level == 1 and r.layer == "block"}
         got = {}
         for r in self.rows:

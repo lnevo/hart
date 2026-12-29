@@ -9,10 +9,10 @@ ILB<LAYOUT_BLOCK_FIRST - 1 + nnnn>, numbered once over both levels in block_sort
 rest, each by the number at the end of its name. Blocks added after the cut-over take the next numbers at the end
 (append), so no main or upper system name shifts. A renamed block gets the sort place of the name it replaces
 (numbered_as, a name no block has now), an appended one comes last in append_order, and a retired one (a block gone
-from the levels, such as the main and upper helix pieces joined into one staging block per helix track) keeps its
+from the levels, such as the main and upper helix pieces joined into one lower level block per helix track) keeps its
 number taken, unused, so no block after it is renumbered. A live block is given by its device ID, its name the name
 store's, so a rename changes no row; a retired block has no ID any more, so its row gives the name it had (retired).
-A level 1 row gives a staging part's id and its number, nothing else but notes.
+A level 1 row gives a lower level part's id and its number, nothing else but notes.
 
 The owner keeps today's numbers until those levels are wired for good: build_device_map.py copies
 them into the block rows' jmri_name and layout_block, hartlib.layout.tables_build.master_beans names the beans from them, and

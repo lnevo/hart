@@ -37,7 +37,7 @@ PLAN, OPERATING, BOTH = "plan", "operating", "both"
 SIDES = {
     "jmri/build/schematic/build_signals.py": PLAN,  # mast distances on the drawn tracks
     "jmri/build/schematic/device_map_as_built_masts.py": PLAN,
-    "jmri/build/schematic/le_names.py": PLAN,  # the Layout Editor drawing's staging cuts and main lengths
+    "jmri/build/schematic/le_names.py": PLAN,  # the Layout Editor drawing's lower level cuts and main lengths
     "jmri/build/schematic/plan_lengths.py": PLAN,  # the plan file's writer
     "jmri/build/anyrail/levels_facts.py": PLAN,  # the track plan page
     "www/scripts/build_layout_docs.py": PLAN,  # the layout documentation page

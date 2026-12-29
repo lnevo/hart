@@ -120,9 +120,9 @@ class Read(unittest.TestCase):
         )
 
     def test_a_staging_turnout_with_no_field_row_is_named_by_its_id(self):
-        """Naming-layers step 7: the builder generates a staging turnout or feedback with no field row, so read names
-        it as the generator does (Switch <n>, FB Switch <n> N) when the staging plan has the switch (switch:2, which
-        it has not, stops: test_bad_rows)."""
+        """Naming-layers step 7: the builder generates a lower level turnout or feedback with no field row, so read
+        names it as the generator does (Switch <n>, FB Switch <n> N) when the lower level plan has the switch (switch:2,
+        which it has not, stops: test_bad_rows)."""
         from hartlib.layout import devices
 
         d = Path(tempfile.mkdtemp())
@@ -164,7 +164,7 @@ class Read(unittest.TestCase):
             ("3,detector,det:block:227B-231A,,227,241,,1,node:helix-upper-b,5,,,planned,", "not both"),
             (
                 "1,detector,det:track:13-15,,13,15,,,node:west-lower-a,1,,,wired,",
-                "a staging detector is named by its block's id alone",
+                "a lower level detector is named by its block's id alone",
             ),
             (
                 "1,button,button:1,Switch 1 BTN,,,,,node:peninsula-lower-a,0,IN2,1,wired,",
@@ -217,7 +217,10 @@ class Read(unittest.TestCase):
                 "1,detector,det:spare:north-lower-a-3,,,,,,node:north-lower-a,4,,,wired,",
                 "with the id det:spare:north-lower-a-4",
             ),
-            ("3,detector,det:spare:helix-upper-b-5,,,,,,node:helix-upper-b,5,,,planned,", "a spare input is a staging"),
+            (
+                "3,detector,det:spare:helix-upper-b-5,,,,,,node:helix-upper-b,5,,,planned,",
+                "a spare input is a lower level",
+            ),
             (
                 "1,button,button:1,Switch 1 BTN,,,,,node:peninsula-lower-a,,IN2,1,wired,\n"
                 "1,button,button:1,Switch 3 BTN,,,,,node:peninsula-lower-a,,IN2,2,wired,",

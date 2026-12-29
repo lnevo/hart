@@ -19,15 +19,16 @@ cell. `factory/repo/check_data.py` holds each id of those files to a `station_id
 An id is its prefix, a colon and lower-case words joined by '-' (st:west-yard, cp:107). It is given once and stays
 when the name changes. A main or upper control point "CP 107" is cp:107.
 
-Five staging interlockings (Brick, Plane, Barn, East End and Princess) have the name of a station. A staging `cp` cell
-names the desk area, which is a station, so such a name is written as the station's id (st:brick). No cp cell names one
-of those five interlockings today; tests/test_places.py fails when a file's cells stop reading back as they are.
+Five lower level interlockings (Brick, Plane, Barn, East End and Princess) have the name of a station. A lower level
+`cp` cell names the desk area, which is a station, so such a name is written as the station's id (st:brick). No cp cell
+names one of those five interlockings today; tests/test_places.py fails when a file's cells stop reading back as they
+are.
 
 A turnout row of the device pair has no `cp` cell: the switch lists of the two files are the one
-place for the switch-to-place link, and `switch_place` gives a switch's place from them. On staging (level 1) it is
+place for the switch-to-place link, and `switch_place` gives a switch's place from them. On the lower level (1) it is
 the desk area that holds the switch (railroad_facts.read_desk_areas), written as the id of the station that names the
 area: Switches 1 and 3 are st:brick (Switch 3 also lies in West Yard, a station of the Brick desk area), 5 is
-st:plane, 9 is st:engine-house. Staging's interlockings (1 and 3 as Brick) are the
+st:plane, 9 is st:engine-house. The lower level's interlockings (1 and 3 as Brick) are the
 signal rule's and give no turnout's place. On main and upper it is the interlocking that holds
 the switch (cp:107); a local switch of a yard or spur is in none and has no place.
 
@@ -37,7 +38,7 @@ interlockings.csv.
 
 An item that is no id (a test's own place name) is left as it is either way. FactsError names the file and line on an
 id that is malformed, given twice or under the wrong prefix, on an id of a cell that no row has, and on a station or
-control point name given twice (on any level, as ids() has no level to choose by; a staging interlocking named as
+control point name given twice (on any level, as ids() has no level to choose by; a lower level interlocking named as
 a station of its own level is the one exception), naming both rows.
 """
 
@@ -81,7 +82,7 @@ class Table:
     either file changes."""
 
     by_id: Mapping[str, str]  # id -> name
-    by_name: Mapping[str, str]  # name -> id (a station's before a staging interlocking's of the same name)
+    by_name: Mapping[str, str]  # name -> id (a station's before a lower level interlocking's of the same name)
 
     def names(self, cell: str, where: str = "") -> str:
         """The names of a cp cell's ids, ';' between them; an item that is no id is kept. FactsError on an id that
@@ -136,7 +137,7 @@ def _rows(name: str, data: bytes, id_col: str, name_col: str) -> list[tuple[int,
 @lru_cache(maxsize=4)
 def _table(stations: bytes, interlockings: bytes) -> Table:
     """The Table of the two files' bytes. A name is one place on the railroad, on every level: ids() turns a name
-    into an id with no level to choose by. The one exception is a staging interlocking named as a station of its own
+    into an id with no level to choose by. The one exception is a lower level interlocking named as a station of its own
     level (Brick, Plane, Barn, East End, Princess: the module text), whose name stays the station's. FactsError naming the
     file and line on a malformed id, an id or name given twice (both rows), or an empty name."""
     by_id: dict[str, str] = {}
@@ -162,7 +163,7 @@ def _table(stations: bytes, interlockings: bytes) -> Table:
                 continue
             held, held_level, held_where = first[name]
             if prefix == CP_PREFIX and held.startswith(STATION_PREFIX) and held_level == level and name not in shadow:
-                shadow[name] = where  # a staging interlocking named as its station
+                shadow[name] = where  # a lower level interlocking named as its station
                 continue
             raise _error(
                 f"{where}: {name_col} {name!r} is the name of {shadow.get(name, held_where)} as well (a "
@@ -252,8 +253,8 @@ def _switch_places(
 
 
 def switch_places(schematic: Path | None = None) -> Mapping[tuple[str, str], str]:
-    """{(level, switch number): place id}: staging's switches by desk area (as the naming station's id), main and
-    upper's by interlocking (the module text), from the lists in `schematic` (a folder holding stations.csv and
+    """{(level, switch number): place id}: the lower level's switches by desk area (as the naming station's id), main
+    and upper's by interlocking (the module text), from the lists in `schematic` (a folder holding stations.csv and
     interlockings.csv; default the repo's). Cached on both files' path, mtime and size; a switch given two places
     stops."""
     st, il = _files(schematic)

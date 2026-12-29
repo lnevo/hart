@@ -26,7 +26,7 @@ from test_devices import (  # noqa: E402,F401
 
 
 def generated(**cells) -> dict:
-    """A staging turnout as build_device_map.py writes it: its field cells (cp, dcc, role, assignment) left empty."""
+    """A lower level turnout as build_device_map.py writes it: its field cells (cp, dcc, role, assignment) empty."""
     return turnout(**{"role": "", "assignment": "", "dcc": "", "written_by": "build_device_map.py", **cells})
 
 
@@ -36,7 +36,7 @@ def owner(**cells) -> dict:
 
 
 def field(user="Switch 1", **cells) -> dict:
-    """The field row of the staging turnout `user`: its key (its test id, generated()'s) and the owner's cells."""
+    """The field row of the lower level turnout `user`: its key (its test id, generated()'s) and the owner's cells."""
     return blank(
         **{
             "level": "1",

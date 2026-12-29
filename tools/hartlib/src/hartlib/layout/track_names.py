@@ -15,16 +15,16 @@ The owner names a track in devices_field.csv: a block row with an `id` (hartlib.
 and its user name ("Track S-1"). That row is the only place the name is kept. plan_overrides.json holds no track
 name: its `end` edit says what each track end is ([switch, leg, kind, to]: a bumper, or the helix and the level it
 climbs to), `left_end` is the ID of the track drawn at the left end and main_upper's `helix` map gives each helix
-top switch the ID of its staging helix track (block:39B-helix); the plugin's `name` edit, the names in its `end` edit,
-its `left_end` and its `helix` names are made here from the store, when hartlib.layout.layer_files.view writes the folder the
-plugin reads. A renamed track is one edited user name; nothing in plan_overrides.json changes.
+top switch the ID of its lower level helix track (block:39B-helix); the plugin's `name` edit, the names in its `end`
+edit, its `left_end` and its `helix` names are made here from the store, when hartlib.layout.layer_files.view writes the
+folder the plugin reads. A renamed track is one edited user name; nothing in plan_overrides.json changes.
 
 A block ID comes from the plan: each end of its track is the switch label (after the `relabel` edit) and leg it ends
 at, or "end" (a bumper) or "helix" (strand_keys.end_key, plan_tracks.end_leg), so a track is found in the AnyRail
 plan graph (inputs/<graph>.json) with no drawing. The pieces of a run the drawing parts at a turnback ("#1", "#2",
 from the lower end) are named in order: one name for every piece is one plan name, different names a list (the
 owner's split, K-1 and K-2). The `main` flags of the `name` edit are build_main_route.py's (plan_generated.json
-`name_main`, the runs of the staging main lines): a run on a main line gets an entry even when it has no name.
+`name_main`, the runs of the lower level main lines): a run on a main line gets an entry even when it has no name.
 
 Generated names (the end-switch rule, "Track 17-19") are not drawn on the schematic, so they are not written here:
 block_layer.name_tracks makes them from the plan's track ends (plan_tracks.plan_order for parallel tracks).
@@ -62,7 +62,7 @@ TrackFn = Callable[[Any, str, str], Any]  # _map_pref_tracks' fn(value, form, wh
 SCHEMATIC = paths.LAYOUT_DATA / "schematic"
 PLAN_GRAPHS = {"lower": "inputs/lower.json", "main_upper": "inputs/main.json"}  # sheet -> its plan graph
 FIELD_FILE = "devices_field.csv"  # beside the schematic folder (hartlib.layout.devices.FIELD_FILE)
-NAME_MAIN = "name_main"  # plan_generated.json: the runs of the staging main lines
+NAME_MAIN = "name_main"  # plan_generated.json: the runs of the lower level main lines
 TRACK_PREFIX = "Track "
 _STRAND = re.compile(r"(?P<run>[^#:+]+)(?:#(?P<piece>\d+))?(?::(?P<k>\d+)/(?P<n>\d+))?")
 _END = re.compile(r"(\d+)([A-Z]?)([A-D])")
@@ -225,7 +225,7 @@ def plan_runs(sheet: str, section: Mapping[str, Any], data: Path = SCHEMATIC) ->
 def plan_switches(sheet: str, section: Mapping[str, Any], data: Path = SCHEMATIC) -> dict[str, list[str]]:
     """{switch number: its labels, sorted} of the switches of the sheet's plan graph, each labelled by the section's
     `relabel` edit (a crossover's halves share a number: "7", "7"; a moved switch keeps its star, "223*", in its
-    label, not its number): the switches the plan has, with no drawing (staging's turnouts from
+    label, not its number): the switches the plan has, with no drawing (the lower level's turnouts from
     the plan, not from the owner's rows). TrackNameError on a switch the relabel edit gives no number."""
     graph = plan_graph(sheet, data)
     relabel = relabel_map(section, graph["nodes"])
@@ -272,7 +272,7 @@ def hand_problems(section: Mapping[str, Any]) -> list[str]:
         bad.append(f"left_end {left!r} is not a block ID (block:...)")
     named = {k: v for k, v in section.get("helix", {}).items() if not str(v).startswith("block:")}
     if named:
-        bad.append(f"helix {named} gives names, not the block IDs of the staging helix tracks (block:39B-helix)")
+        bad.append(f"helix {named} gives names, not the block IDs of the lower level helix tracks (block:39B-helix)")
     return bad
 
 
@@ -343,14 +343,14 @@ def piece_names(
     references: "17C-29C", "37C-39C #2", the ID parts of a block ID) that the store names, for a hand plan_overrides
     section (its `helix` map holding block IDs): a run the owner names whole gives each of its pieces that name, a
     run named by piece its i-th piece the i-th name (owner_names on the section's levels; `owner` in its shape); a
-    track up the helix from a switch of the section's `helix` map ("131AA-helix") the name of the staging helix block
-    the map gives it. The readers by ID (block_layer, cats_panel, device_map_as_built_masts, device_map_as_built_reader) take a strand's
-    name from here, not from the drawing. TrackNameError on a helix entry with no named block row or with more than
-    one drawn track up the helix from its switch, or a drawn piece of a run named by piece that has no name of its
-    own (a name is never spread to a piece the owner did not name)."""
+    track up the helix from a switch of the section's `helix` map ("131AA-helix") the name of the lower level helix
+    block the map gives it. The readers by ID (block_layer, cats_panel, device_map_as_built_masts,
+    device_map_as_built_reader) take a strand's name from here, not from the drawing. TrackNameError on a helix
+    entry with no named block row or with more than one drawn track up the helix from its switch, or a drawn piece of a
+    run named by piece that has no name of its own (a name is never spread to a piece the owner did not name)."""
     owner = owner_names(data) if owner is None else owner
     named = _pieces_of_runs(owner, section_levels(section))
-    any_level = {bid: name for (_level, bid), name in owner.items()}  # a helix track is staging's block
+    any_level = {bid: name for (_level, bid), name in owner.items()}  # a helix track is the lower level's block
     bad: list[str] = []
     helix = _helix_names(section, any_level, bad)
     out: dict[str, str] = {}
@@ -468,7 +468,7 @@ def plugin_section(
     owner = owner_names(data) if owner is None else owner
     names = _names_of_runs(owner, levels)
     by_id = {bid: name for (level, bid), name in owner.items() if level in levels}
-    any_level = {bid: name for (_level, bid), name in owner.items()}  # a helix track is staging's block
+    any_level = {bid: name for (_level, bid), name in owner.items()}  # a helix track is the lower level's block
     if not names and not fills:
         return section
     runs = plan_runs(sheet, section, data)
@@ -732,7 +732,7 @@ def pref_section(
     """`section` (a merged preferences section) as the plugin reads it: each block ID of its track keys
     (_map_pref_tracks) put back as the track's name in the form the key takes ("Track S-1" or "S-1"), from `names`
     ({id: "Track <name>"}; else names_by_id of the folder `data` on the sheet's levels (pref_levels), but
-    track_labels on every level: the plugin reads it sheet-wide, and its keys are staging's helix blocks). With
+    track_labels on every level: the plugin reads it sheet-wide, and its keys are the lower level's helix blocks). With
     `missing` KEEP an ID with no name is left as it is (names_by_id). A section that names no ID is returned as it is,
     without reading the store. TrackNameError naming preferences.json[sheet] and the key."""
     ids = pref_ids(section)

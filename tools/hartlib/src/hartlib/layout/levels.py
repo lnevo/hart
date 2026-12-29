@@ -1,4 +1,4 @@
-"""The railroad's levels: 1 staging, 2 main, 3 upper. One type and one parser for every fact file."""
+"""The railroad's levels: 1 lower, 2 main, 3 upper. One type and one parser for every fact file."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ LevelText = Literal["1", "2", "3"]
 STAGING: Level = 1
 ALL_LEVELS: tuple[Level, ...] = (1, 2, 3)
 MAIN_UPPER: tuple[Level, ...] = (2, 3)
-NAMES: dict[int, str] = {1: "staging", 2: "main", 3: "upper"}
+NAMES: dict[int, str] = {1: "lower level", 2: "main", 3: "upper"}
 
 
 def parse_level(value: str | int, where: str, allowed: Collection[Level] = ALL_LEVELS) -> Level:

@@ -1,5 +1,5 @@
 """The PanelPro round trip (ADR-029 gate 2): a Store of the generated tables.xml and the generated file must be the
-same bytes once both are normalised (tables_normal.normalise_store), and every staging block must get a derived
+same bytes once both are normalised (tables_normal.normalise_store), and every lower level block must get a derived
 block path. tools/hosts/run_panelpro_roundtrip.sh runs it:
 
     python3 -m hartlib.layout.tables_roundtrip roundtrip --store S --paths P [--generated G]
@@ -67,7 +67,7 @@ def read_path_counts(path: Path) -> dict[str, tuple[str, int]]:
 
 def roundtrip_report(store: Path, counts: Path, generated: Path) -> tuple[bool, list[str]]:
     """(passed, lines) of a PanelPro round trip: the normalised Store against the generated file, and the block
-    paths JMRI derived for the blocks of the device master (every staging block must have at least one)."""
+    paths JMRI derived for the blocks of the device master (every lower level block must have at least one)."""
     lines, ok = [], True
     try:
         diff = roundtrip_differences(store.read_bytes(), generated.read_bytes())
@@ -83,11 +83,11 @@ def roundtrip_report(store: Path, counts: Path, generated: Path) -> tuple[bool, 
     total = sum(n for _u, n in paths_of.values())
     lines.append(
         f"block paths JMRI derived: {total} on {len(paths_of)} blocks "
-        f"({sum(paths_of.get(b, ('', 0))[1] for b in staging)} on the {len(staging)} staging blocks)"
+        f"({sum(paths_of.get(b, ('', 0))[1] for b in staging)} on the {len(staging)} lower level blocks)"
     )
     if none:
         ok = False
-        lines.append(f"FAIL: staging blocks with no derived path: {', '.join(none)}")
+        lines.append(f"FAIL: lower level blocks with no derived path: {', '.join(none)}")
     if diff:
         ok = False
         lines.append("FAIL: the normalised Store differs from the generated tables.xml:")

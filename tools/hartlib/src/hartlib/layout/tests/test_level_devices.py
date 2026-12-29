@@ -51,8 +51,8 @@ class NamesTest(unittest.TestCase):
     def test_the_naming_rule_holds_every_main_and_upper_name_and_no_other(self):
         """is_level_name: every name of a main or upper device in the released tables follows it (system and user
         names; a layout block by its user name, the block's, since JMRI may number one added in PanelPro anywhere; the
-        sensors-clear LogixNG by its system names), and no other device's name does, staging's Mast 81 and 82
-        included (2035 and 2036 before ADR-024)."""
+        sensors-clear LogixNG by its system names), and no other device's name does, the lower level's Mast 81
+        and 82 included (2035 and 2036 before ADR-024)."""
         root = tables.read()
         level = {
             "IT:HART:C3:",
@@ -138,7 +138,7 @@ class FieldDetected(unittest.TestCase):
         return ET.fromstring(text or self.TABLES)
 
     def test_a_swapped_detector_and_no_other(self):
-        # a virtual sensor, a block with none and a staging block are not here
+        # a virtual sensor, a block with none and a lower level block are not here
         self.assertEqual(D.field_detected(self.root()), {"IB:C3:0041": "M2S3305"})
 
     def test_the_committed_tables_have_none(self):
