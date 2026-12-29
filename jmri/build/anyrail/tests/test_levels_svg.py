@@ -227,10 +227,18 @@ class Symbols(unittest.TestCase):
         svg, counts = L.draw([flex(0, 0, 0.0), left_turnout(1, 0.0)], {0: "main", 1: "main"}, set(), "main")
         self.assertEqual(svg.count('<polyline class="trk"'), 1)
         self.assertEqual(svg.count('<line class="to"'), 3)
-        self.assertIn('<text class="tl" x="69.7" y="0.3">', svg)
+        self.assertIn('<text class="tl" x="67.7" y="-4.7">', svg)
         self.assertEqual(
             (counts["switches"], counts["flex"], counts["flex_m"], counts["bbox"]), (1, 1, 1.0, [0.0, 0.0, 100.0, 10.0])
         )
+        self.assertNotIn('class="tk"', svg)  # the label lies beside its switch
+        yard = [flex(n, 0, 0.0) for n in range(2, 14)]
+        for p, y in zip(
+            yard, (-40, -32, -24, -16, -8, 0, 10, 18, 26, 34, 42, 50)
+        ):  # no gap between two tracks holds a box
+            p["curve"] = [(5 * x - 200, y) for x, _ in p["curve"]]
+        svg, _ = L.draw([left_turnout(1, 0.0), *yard], dict.fromkeys(range(1, 14), "main"), set(), "main")
+        self.assertEqual(svg.count('class="tk"'), 1)
 
 
 class Cli(unittest.TestCase):

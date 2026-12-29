@@ -3,6 +3,7 @@ the helix tracks of the plan overrides): the article www/build/track-plan.html i
 files, and a figure that disagrees with its source stops the build. None of this needs the owner's plan."""
 
 import json
+import math
 import re
 import shutil
 import sys
@@ -10,6 +11,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
+from xml.etree import ElementTree
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [
@@ -50,6 +52,43 @@ class TheArticleIsWhatTheGeneratorBuilds(unittest.TestCase):
             sec = found.group(1)
             self.assertEqual(len(re.findall(r'<text class="tl"', sec)), meta["levels"][level]["switches"])
             self.assertIn("%d switch parts" % meta["levels"][level]["switches"], sec)
+
+    def test_no_switch_label_or_scale_bar_touches_a_track_or_another_label(self) -> None:
+        for level in ("staging", "main"):
+            found = re.search(r'<section id="%s">.*?(<svg.*?</svg>)' % level, PAGE, re.S)
+            assert found is not None, f"the article has no {level} drawing"
+            svg = ElementTree.fromstring(found.group(1))
+            boxes = [[float(r.get(k, 0)) for k in ("x", "y", "width", "height")] for r in svg.iter("rect")]
+            lines: dict[str, list[list[tuple[float, float]]]] = {"track": [], "tk": [], "scale": []}
+            for e in svg.iter("polyline"):
+                pts = [tuple(map(float, q.split(","))) for q in e.get("points", "").split()]
+                lines["track"] += [[a, b] for a, b in zip(pts, pts[1:])]
+            for e in svg.iter("line"):
+                ends = [(float(e.get("x" + n, 0)), float(e.get("y" + n, 0))) for n in "12"]
+                lines[{"to": "track"}.get(e.get("class", ""), e.get("class", ""))].append(ends)
+
+            def inside(box: list[float], line: list[tuple[float, float]], by: float) -> bool:
+                (x1, y1), (x2, y2) = line
+                n = int(math.dist(*line) / 0.25) + 1
+                return any(
+                    box[0] - by < x1 + (x2 - x1) * k / n < box[0] + box[2] + by
+                    and box[1] - by < y1 + (y2 - y1) * k / n < box[1] + box[3] + by
+                    for k in range(n + 1)
+                )
+
+            with self.subTest(level):
+                self.assertEqual(len(boxes), len(svg.findall("text")))
+                self.assertGreater(len(lines["track"]), 500)
+                self.assertEqual([b for b in boxes for s in lines["track"] if inside(b, s, 1.0)], [])
+                self.assertEqual([b for b in boxes for s in lines["tk"] if inside(b, s, -0.2)], [])
+                self.assertEqual([b for b in boxes[:-1] for s in lines["scale"] if inside(b, s, 1.0)], [])
+                clash = [
+                    (a, b)
+                    for n, a in enumerate(boxes)
+                    for b in boxes[:n]
+                    if a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
+                ]
+                self.assertEqual(clash, [])
 
     def test_the_article_does_not_describe_the_5_3b_corrections(self) -> None:
         text = text_of(PAGE)

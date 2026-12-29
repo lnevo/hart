@@ -55,10 +55,12 @@ from levels_facts import read_meta as read_meta
 from levels_facts import run_passes as run_passes
 from levels_facts import timed_groups as timed_groups
 from levels_facts import timed_rows as timed_rows
+from level_labels import label_box  # noqa: E402
 from levels_svg import switch_key  # noqa: E402
 
 TURNOUT_LABEL = re.compile(r'<text class="tl" x="([\d.-]+)" y="([\d.-]+)">([^<]*)</text>')
 PLAN_VERSION = re.compile(r"\d+(\.\d+)*[A-Za-z]?")
+SCALE_BAR_CM = 10  # the room under the drawing that keeps the scale bar off the track
 TERMINAL_SWITCHES = {"7", "9", "11", "13"}  # the staging text names these
 
 
@@ -120,15 +122,16 @@ def length_table(rows: list[TimedRow], total_label: str | None = None) -> str:
 def figure(svg: str, bbox: list[float], label: str) -> str:
     """The level's drawing, cropped to its bbox with a margin, and a 100 cm scale bar."""
     pad = 12
-    # why: a switch number sits where track lines run; it is drawn last, on a plate in the card colour covering the text's whole box, so no line crosses it
+    # why: a switch number is drawn last, on a plate in the card colour covering the text's whole box, so no line shows through it
     found = list(TURNOUT_LABEL.finditer(svg))
+    boxes = [label_box(float(m.group(1)), float(m.group(2)), m.group(3)) for m in found]
     plates = "".join(
-        '<rect class="tp" x="%.1f" y="%.1f" width="%.1f" height="10" rx="1.5"/>'
-        % (float(m.group(1)) - 0.8, float(m.group(2)) - 7.6, 4.4 * len(m.group(3)) + 1.6)
-        for m in found
+        '<rect class="tp" x="%.1f" y="%.1f" width="%.1f" height="%.0f" rx="1.5"/>' % (b.x, b.y, b.w, b.h) for b in boxes
     )
     svg = TURNOUT_LABEL.sub("", svg) + plates + "".join(m.group(0) for m in found)
-    x, y, w, hgt = bbox[0] - pad, bbox[1] - pad, bbox[2] - bbox[0] + 2 * pad, bbox[3] - bbox[1] + 2 * pad
+    x, y = min([bbox[0], *(b.x for b in boxes)]) - pad, min([bbox[1], *(b.y for b in boxes)]) - pad
+    foot = max([bbox[3], *(b.y + b.h for b in boxes)])
+    w, hgt = max([bbox[2], *(b.x + b.w for b in boxes)]) + pad - x, foot + SCALE_BAR_CM + pad - y
     bar = (
         '<rect class="tp" x="%.0f" y="%.0f" width="30" height="8" rx="1.5"/><line class="scale" x1="%.0f" y1="%.0f" x2="%.0f" y2="%.0f"/><text class="rl" x="%.0f" y="%.0f">100 cm</text>'
         % (x + 5, y + hgt - 19, x + 6, y + hgt - 8, x + 106, y + hgt - 8, x + 6, y + hgt - 13)
@@ -349,6 +352,7 @@ polyline,line,circle{fill:none;stroke-linecap:round}
 .to{stroke:var(--fg);stroke-width:2}
 .rl{font:5.5px var(--body);fill:var(--fg)}
 .tl{font:600 7px var(--display);fill:var(--fg)}
+.tk{stroke:var(--fg);stroke-width:.5}
 .tp{fill:var(--card);stroke:none}
 .scale{stroke:var(--fg);stroke-width:1.4}
 .key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.85rem;color:var(--muted);margin-bottom:8px}
