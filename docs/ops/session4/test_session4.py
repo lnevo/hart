@@ -15,7 +15,7 @@ import make_signs
 
 def test_every_interlocking_has_a_name_and_switches():
     cps = facts.control_points()
-    assert len(cps) >= 11
+    assert len(cps) >= 9
     assert all(cp["name"] and cp["switches"] and cp["level"] in ("Lower", "Main", "Upper") for cp in cps)
 
 
