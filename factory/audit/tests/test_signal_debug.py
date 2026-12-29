@@ -35,6 +35,7 @@ OWNED = {
     "track/signalmast/432": "Clear; Lit; Held",
     HEAD: "Flashing Yellow",
 }
+BACK = [(HEAD, "Flashing Yellow")] * 2
 STATUS = "operating: by=agent task=sig since=x layout_off=no reason="
 
 
@@ -103,8 +104,8 @@ class SignalDebug(unittest.TestCase):
         logged: list[int] = []
         broker.after_send = lambda count: logged.append(len(self.log.read_text(encoding="utf-8").splitlines()))
         self.assertEqual(self.go(broker, "IH432", "Red", "--seconds", "7"), 0, self.err)
-        self.assertEqual(broker.sent, [(HEAD, "Red"), (HEAD, "Flashing Yellow")])
-        self.assertEqual((logged, self.slept), ([1, 2], [7]))
+        self.assertEqual(broker.sent, [(HEAD, "Red"), *BACK])
+        self.assertEqual((logged, self.slept), ([1, 2, 3], [7, 1]))
         self.assertEqual(broker.kept, OWNED)
         lines = self.log.read_text(encoding="utf-8").splitlines()
         self.assertIn(f"task=sig topic={HEAD} payload=Red test 7s", lines[0])
@@ -163,7 +164,7 @@ class SignalDebug(unittest.TestCase):
         codes: list[int] = []
         self.sleep = lambda s: codes.append(self.go(second, "IH433", "Red"))
         self.assertEqual(self.go(first), 0)
-        self.assertEqual((codes, second.sent, len(first.sent)), ([2], [], 2))
+        self.assertEqual((codes, second.sent, len(first.sent)), ([2, 2], [], 3))
 
     def test_a_stop_signal_still_gives_the_head_back(self) -> None:
         for stop in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
@@ -188,7 +189,7 @@ class SignalDebug(unittest.TestCase):
 
                 self.sleep = both
                 self.assertEqual(self.go(broker), 1)
-                self.assertEqual(broker.sent, [(HEAD, "Red"), (HEAD, "Flashing Yellow")])
+                self.assertEqual(broker.sent, [(HEAD, "Red"), *BACK])
                 self.assertIn("was given back", self.out)
 
     def test_a_stop_signal_during_the_give_back_does_not_end_it(self) -> None:
@@ -212,9 +213,9 @@ class SignalDebug(unittest.TestCase):
                 with self.subTest(mode=mode, after=after):
                     broker = FakeBroker(OWNED)
                     steps = iter([mode, mode, after])
-                    self.sleep = lambda s, b=broker, st=steps: b.kept.update({MODE: next(st)})
+                    self.sleep = lambda s, b=broker, st=steps: b.kept.update({MODE: next(st, b.kept[MODE])})
                     self.assertEqual(self.go(broker), code)
-                    self.assertEqual(broker.sent, [(HEAD, "Red"), (HEAD, back)])
+                    self.assertEqual(broker.sent, [(HEAD, "Red"), (HEAD, back), (HEAD, back)])
                     self.assertEqual(list(steps), [])
 
     def test_a_give_back_sent_as_the_mode_changes_is_sent_again(self) -> None:
@@ -222,7 +223,7 @@ class SignalDebug(unittest.TestCase):
         broker.after_send = lambda count: broker.kept.update({MODE: "query"}) if count == 2 else None
         self.sleep = lambda s: broker.kept.update({MODE: "enabled"})
         self.assertEqual(self.go(broker), 0)
-        self.assertEqual([p for _, p in broker.sent], ["Red", "Flashing Yellow", "Flashing Yellow"])
+        self.assertEqual([p for _, p in broker.sent], ["Red", *["Flashing Yellow"] * 3])
 
     def test_a_mode_that_never_settles_is_reported_and_nothing_more_is_sent(self) -> None:
         broker = FakeBroker(OWNED)
@@ -242,9 +243,45 @@ class SignalDebug(unittest.TestCase):
                 self.assertIn("trying again (no answer from the broker", self.err)
                 broker = FakeBroker(OWNED)
                 steps = iter([lambda b=broker, t=topic: b.kept.pop(t), lambda b=broker: b.kept.update(OWNED)])
-                self.sleep = lambda s, st=steps: next(st)()
+                self.sleep = lambda s, st=steps: next(st, lambda: None)()
                 self.assertEqual(self.go(broker), 0)
                 self.assertEqual(broker.sent[-1], (HEAD, "Flashing Yellow"))
+
+    def test_a_bridge_that_goes_offline_during_the_test_is_named_and_the_head_is_not_called_given_back(self) -> None:
+        broker = FakeBroker(OWNED)
+        self.sleep = lambda s: broker.kept.update({"track/bridge/status": "offline"})
+        self.assertEqual(self.go(broker), 1)
+        self.assertEqual(len(broker.sent), 1 + sd.TRIES)
+        self.assertIn("tell the owner now (the LCOS bridge is offline)", self.err)
+        self.assertNotIn("given back", self.out)
+
+    def test_a_bridge_that_comes_back_gets_two_good_sends(self) -> None:
+        broker = FakeBroker(OWNED)
+        states = iter(["offline", "online"])
+        self.sleep = lambda s: broker.kept.update({"track/bridge/status": next(states, "online")})
+        self.assertEqual(self.go(broker), 0)
+        self.assertEqual(broker.sent, [(HEAD, "Red"), (HEAD, "Flashing Yellow"), *BACK])
+
+    def test_a_dead_terminal_does_not_stop_the_tries(self) -> None:
+        broker = FakeBroker(OWNED)
+        broker.failures = sd.TRIES - 1
+        head = sd.Head("IH432", "sig", "broker.invalid", self.log / "no-such-folder", broker)
+        broker.sent.append((HEAD, "Red"))
+        dead = unittest.mock.Mock(**{"write.side_effect": OSError(5, "Input/output error")})
+        with (
+            unittest.mock.patch.object(sd.time, "sleep", self.slept.append),
+            contextlib.redirect_stderr(dead),
+        ):
+            self.assertEqual(sd.give_back(head), "Flashing Yellow")
+        self.assertTrue(dead.write.called)
+        self.assertEqual(broker.sent, [(HEAD, "Red"), *BACK])
+
+    def test_one_good_send_is_not_enough(self) -> None:
+        broker = FakeBroker(OWNED)
+        broker.after_send = lambda count: setattr(broker, "failures", 99) if count == 2 else None
+        self.assertEqual(self.go(broker), 1)
+        self.assertEqual(broker.sent, [(HEAD, "Red"), (HEAD, "Flashing Yellow")])
+        self.assertIn("may still show the test aspect", self.err)
 
     def test_jmris_newer_aspect_wins_over_the_one_it_had_at_the_start(self) -> None:
         broker = FakeBroker(OWNED)
@@ -260,7 +297,7 @@ class SignalDebug(unittest.TestCase):
         self.sleep = lambda s: None
         broker.after_send = change_during_the_give_back
         self.assertEqual(self.go(broker), 0)
-        self.assertEqual([p for _, p in broker.sent], ["Red", "Flashing Yellow", "Green"])
+        self.assertEqual([p for _, p in broker.sent], ["Red", "Flashing Yellow", "Green", "Green"])
 
     def test_a_head_jmri_let_go_of_goes_to_lcos_and_the_run_says_so(self) -> None:
         broker = FakeBroker(OWNED)

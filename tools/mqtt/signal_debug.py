@@ -21,7 +21,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -136,24 +136,39 @@ def settled(head: Head) -> str:
 
 def give_back(head: Head) -> str:
     trouble: Exception | None = None
-    for attempt in range(TRIES):
-        if attempt:
+    good = bad = 0
+    # why: the bridge can still be releasing for an instant after sml_mode reads enabled, and drops the first send
+    while bad < TRIES:
+        if good or bad:
             time.sleep(1)
         try:
-            aspect = settled(head)
-            try:
-                head.note(aspect, "give back")
-            except OSError as exc:
-                print(f"not logged ({exc}): {head.topic} {aspect}", file=sys.stderr)
-            head.send(aspect)
-            # why: JMRI may have changed the aspect, or sml_mode, between the read and the send
-            if due(head) == aspect:
-                return aspect
+            aspect = send_due(head)
         except MosquittoError as exc:
             if trouble is None:
-                print(f"{UNSURE.format(head.name)}; trying again ({exc})", file=sys.stderr, flush=True)
-            trouble = exc
+                with suppress(OSError):
+                    print(f"{UNSURE.format(head.name)}; trying again ({exc})", file=sys.stderr, flush=True)
+            trouble, aspect = exc, None
+        if aspect is None:
+            good, bad = 0, bad + 1
+        elif good:
+            return aspect
+        else:
+            good = 1
     raise NotGivenBack(f"{UNSURE.format(head.name)} ({trouble or 'it kept changing'})")
+
+
+def send_due(head: Head) -> str | None:
+    aspect = settled(head)
+    try:
+        head.note(aspect, "give back")
+    except OSError as exc:
+        with suppress(OSError):
+            print(f"not logged ({exc}): {head.topic} {aspect}", file=sys.stderr, flush=True)
+    head.send(aspect)
+    if (bridge := head.retained(BRIDGE_TOPIC)) != "online":
+        raise MosquittoError(f"the LCOS bridge is {bridge or 'not reporting'}")
+    # why: JMRI may have changed the aspect, or sml_mode, between the read and the send
+    return aspect if due(head) == aspect else None
 
 
 def show(head: Head, aspect: str, seconds: int) -> str:
