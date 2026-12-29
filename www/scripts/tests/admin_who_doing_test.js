@@ -44,7 +44,8 @@ const all = text(box);
 for (const s of ["late since", "JOB 1 · made-up job 1 · #1", "on hold", "checks running", "blocked: owner", "idle since", "from its notes only", "Made-up project · context 72% · 30m", "<b>x</b>", "Engineer B", "Session 8"]) {
   assert.ok(all.includes(s), s + " in " + all);
 }
-assert.ok(!walk(box).some(n => String(n.attrs.href || "").startsWith("javascript:")));
+// the made-up result's url is not GitHub's, so only the page's own links are made
+assert.deepStrictEqual([...new Set(walk(box).map(n => n.attrs.href).filter(Boolean))], ["/admin/super/#sessions"]);
 // six rows and two jobs stand open; the rest are folded under a count, none dropped
 assert.strictEqual(box.kids.filter(n => n.attrs.class === "who").length, 6);
 const folds = walk(box).filter(n => n.tag === "details");
