@@ -124,6 +124,7 @@ def build(tree: Path, holds: bool = False) -> Path:
     write(tree, "factory/pipeline/step_timings.sh", (REPO / "factory/pipeline/step_timings.sh").read_text("utf-8"))
     for rel in PLACEHOLDER_PY:
         write(tree, rel, REAL_HOLDS_PY if holds and rel == "tools/hosts/deploy/deploy_lock.py" else NOOP_PY)
+    write(tree, "tools/hosts/pi/jython_scripts.txt", "startup a.py\n")  # why: read six times a run, installed never
     write(tree, "tools/hosts/deploy/stage.sh", STAGE_RECORDER, 0o755)
     write(tree, "tools/hosts/deploy/ship_mac.sh", SHIP_MAC_RECORDER, 0o755)
     write(tree, "jmri/layouts/hart/output/tables.xml", "<x/>\n")

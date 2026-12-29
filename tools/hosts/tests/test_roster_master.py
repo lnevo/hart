@@ -18,6 +18,7 @@ import sys
 import tempfile
 import unittest
 import unittest.mock
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 sys.path[:0] = [
@@ -392,6 +393,13 @@ def pull_repo(folder: Path) -> None:
         if (ROOT / rel).is_file():
             (repo / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / rel, repo / rel)
+    master = repo / "jmri/layouts/hart/roster"
+    index = ET.parse(master / "roster.xml")
+    locos = index.find("roster") or []
+    for loco in locos[2:]:  # why: the pull hashes every file six times over; two locos show the same
+        locos.remove(loco)
+        (master / "roster" / loco.attrib["fileName"]).unlink()
+    index.write(master / "roster.xml", encoding="utf-8")
     git("add", "-Af", ".", cwd=repo)
     git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "one", cwd=repo)
 
@@ -403,7 +411,7 @@ class Pull(Temp):
         super().setUp()
         self.repo = shared(pull_repo).fresh() / "repo"
         self.uf = self.tmp / "pi-uf"
-        shutil.copytree(MASTER, self.uf)
+        shutil.copytree(self.repo / "jmri/layouts/hart/roster", self.uf)
         bins = self.tmp / "bin"
         bins.mkdir()
         self.log = self.tmp / "ssh.log"

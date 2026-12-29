@@ -147,6 +147,8 @@ def stage_env(tmp: Path) -> dict[str, str]:
         # why: no bytecode in the live checkout; a cache prefix of its own made each python3 compile the stdlib again
         PYTHONDONTWRITEBYTECODE="1",
     )
+    # why: the steps start dirname 30 times a run; this exported bash function answers for a plain path
+    env["BASH_FUNC_dirname%%"] = '() { [[ $# = 1 && $1 == /*/*[!/] ]] && echo "${1%/*}" || command dirname "$@"; }'
     return env
 
 
