@@ -1,5 +1,5 @@
-# The checks a clean clone can run. Submodules stay out except the public schematic-maps plugin
-# (for the schematic signals check), and the portal build needs
+# The checks a clean clone can run. Submodules stay out except the public schematic-maps plugin (for the schematic
+# signals check) and, on the shards, the public sts-helpers (for test_cars_live_sts), and the portal build needs
 # the gitignored photo mirrors, so factory/check.sh skips it here (CI=true).
 name: check
 on:
@@ -408,7 +408,7 @@ jobs:
           GIT_HTTP_LOW_SPEED_TIME: 30
         with:
           fetch-depth: 2
-      - run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills'
+      - run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills external/sts-helpers'
       - id: python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
