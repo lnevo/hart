@@ -11,7 +11,9 @@ import subprocess
 import sys
 import tomllib
 import unicodedata
+import urllib.error
 import urllib.parse
+import urllib.request
 from collections.abc import Callable, Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -24,10 +26,6 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent", "www/scripts")
-import ux_page_cache  # noqa: E402
-from ux_page import UxError  # noqa: E402
-
 REPO = hartlib.root.REPO_ROOT
 FACTS = "factory/data/site_facts.csv"
 SOURCES = "factory/data/site_sources.csv"
@@ -35,6 +33,9 @@ CHECKLIST = "factory/agent/ux_content.toml"
 # why: source urls name the site by its public origin; a page measured on another base (a local server) maps to it
 SITE = "https://www.hartrailroad.com"
 WORKERS = 8
+AGENT = "hart-ux-measure"  # why: the visitor agent the page measuring sends (www/scripts/ux_page.py)
+# why: the page measuring is the site's own code; the factory runs it as a command and imports none of it
+MEASURE = "www/scripts/ux_measure.py"
 # why: a ux-measure result names an area by key; the v2 card scores it by its share's table (report_cards_v2.toml)
 AREAS = {"facts": ("Facts sourced", "content_answered_share"), "value": ("Value to readers", "audience_answered_share")}
 # why: one spelling for each dash, quote and space, on the page and in the register alike
@@ -50,6 +51,20 @@ INLINE = frozenset(
 UNSEEN = frozenset({"head", "title", "script", "style", "template", "noscript"})
 CHROME = frozenset({"nav", "header", "footer"})
 HEADING = re.compile(r"h([1-6])")
+
+
+class FactsError(Exception):
+    pass
+
+
+def rubric_for(version: str | None = None) -> dict[str, Any]:
+    # why: with no version, the rubric ux_measure.py scores by when none is named
+    argv = [sys.executable, MEASURE, "--print-rubric", *(["--rubric", version] if version else [])]
+    done = subprocess.run(argv, cwd=REPO, capture_output=True, text=True, check=False)
+    if done.returncode:
+        raise FactsError(f"{MEASURE}: {(done.stderr.strip().splitlines() or ['no output'])[-1]}")
+    rubric: dict[str, Any] = json.loads(done.stdout)
+    return rubric
 
 
 def norm(text: str) -> str:
@@ -175,10 +190,10 @@ def at(commit: str | None, rel: str) -> str:
         try:
             return (REPO / rel).read_text(encoding="utf-8")
         except OSError as err:
-            raise UxError(f"{rel}: {err}") from err
+            raise FactsError(f"{rel}: {err}") from err
     done = subprocess.run(["git", "-C", str(REPO), "show", f"{commit}:{rel}"], capture_output=True, check=False)
     if done.returncode:
-        raise UxError(f"{rel} at {commit}: {done.stderr.decode('utf-8', 'replace').strip()}")
+        raise FactsError(f"{rel} at {commit}: {done.stderr.decode('utf-8', 'replace').strip()}")
     return done.stdout.decode("utf-8")
 
 
@@ -191,9 +206,9 @@ def load(commit: str | None = None, read: Callable[[str | None, str], str] = at)
         sources = {r["id"]: r for r in csv.DictReader(io.StringIO(read(commit, SOURCES)))}
         listed = tomllib.loads(read(commit, CHECKLIST)).get("question", [])
     except (KeyError, TypeError, ValueError) as err:
-        raise UxError(f"facts register: {err}") from err
+        raise FactsError(f"facts register: {err}") from err
     if not facts:
-        raise UxError(f"{FACTS}: no facts")
+        raise FactsError(f"{FACTS}: no facts")
     return Register(facts, sources, tuple(q["id"] for q in listed))
 
 
@@ -209,17 +224,17 @@ def tier_weights(spec: Mapping[str, Any] | None) -> dict[str, float] | None:
     if tiers is None:
         return None
     if not isinstance(tiers, dict) or not tiers:
-        raise UxError(f"facts tiers {tiers!r}: not a table of tiers")
+        raise FactsError(f"facts tiers {tiers!r}: not a table of tiers")
     out: dict[str, float] = {}
     for name, tier in tiers.items():
         w, kinds = (tier.get("weight"), tier.get("kinds")) if isinstance(tier, dict) else (None, None)
         if isinstance(w, bool) or not isinstance(w, (int, float)) or not 0 <= w <= 1:
-            raise UxError(f"facts tier {name!r}: weight {w!r} is not a number from 0 to 1")
+            raise FactsError(f"facts tier {name!r}: weight {w!r} is not a number from 0 to 1")
         if not isinstance(kinds, list) or not kinds or not all(isinstance(k, str) and k for k in kinds):
-            raise UxError(f"facts tier {name!r}: kinds {kinds!r} is not a list of kind names")
+            raise FactsError(f"facts tier {name!r}: kinds {kinds!r} is not a list of kind names")
         for k in kinds:
             if k in out:
-                raise UxError(f"facts tier {name!r}: kind {k!r} is in two tiers")
+                raise FactsError(f"facts tier {name!r}: kind {k!r} is in two tiers")
             out[k] = float(w)
     return out
 
@@ -229,7 +244,7 @@ def source_weights(reg: Register, weights: Mapping[str, float]) -> dict[str, flo
     kind = {k: (s.get("kind") or "").strip() for k, s in reg.sources.items()}
     unrated = sorted(f"{k} ({v!r})" for k, v in kind.items() if v not in weights)
     if unrated:
-        raise UxError(f"{SOURCES}: no tier in the rubric for the kind of {', '.join(unrated)}")
+        raise FactsError(f"{SOURCES}: no tier in the rubric for the kind of {', '.join(unrated)}")
     return {k: weights[v] for k, v in kind.items()}
 
 
@@ -286,11 +301,22 @@ def judge(
     }
 
 
+def served(url: str) -> tuple[int, bytes] | None:
+    req = urllib.request.Request(url, headers={"User-Agent": AGENT})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return int(r.status), r.read()
+    except urllib.error.HTTPError as err:
+        return int(err.code), b""
+    except (OSError, urllib.error.URLError, ValueError):
+        return None
+
+
 def fetch(base: str, paths: Iterable[str], workers: int = WORKERS) -> tuple[dict[str, Page | None], dict[str, str]]:
     def one(path: str) -> tuple[Page | None, str]:
         got = None
         for _ in range(2):
-            got = ux_page_cache.served(base.rstrip("/") + path)
+            got = served(base.rstrip("/") + path)
             if got is not None and got[0] == 200:
                 return read_page(got[1].decode("utf-8", "replace"), path, base), ""
         return None, f"facts: GET answered {got[0] if got else 'nothing'}"
@@ -369,13 +395,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
     try:
-        import ux_measure  # noqa: PLC0415  # why: ux_measure imports this module
-
-        rubric = ux_measure.rubric_for(a.rubric or ux_measure.DEFAULT)
+        rubric = rubric_for(a.rubric)
         if "facts" not in rubric:
-            raise UxError(f"rubric {rubric['version']} has no facts pass")
+            raise FactsError(f"rubric {rubric['version']} has no facts pass")
         got = measure(a.base, a.commit, weights=tier_weights(rubric["facts"]))
-    except UxError as err:
+    except FactsError as err:
         print(f"ux_facts: {err}", file=sys.stderr)
         return 1
     print(json.dumps(got, indent=1) if a.json else "\n".join(report(got)))

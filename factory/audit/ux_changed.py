@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import functools
 import posixpath
 import re
 import subprocess
@@ -19,9 +20,8 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent", "www/scripts")
+hartlib.root.use("factory/agent")
 import ux_facts  # noqa: E402
-import ux_measure  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 WWW = "www/"
@@ -257,8 +257,14 @@ def pages_loading(assets: set[str], pages: Iterable[str], show: Callable[[str], 
     return out
 
 
+@functools.cache
+def card_rubric() -> dict[str, Any]:
+    rubric: dict[str, Any] = ux_facts.rubric_for()
+    return rubric
+
+
 def card_areas() -> dict[str, Any]:
-    areas: dict[str, Any] = ux_measure.rubric_for(ux_measure.DEFAULT)["areas"]
+    areas: dict[str, Any] = card_rubric()["areas"]
     return areas
 
 
@@ -278,7 +284,7 @@ def facts_check(reg: ux_facts.Register) -> Callable[[str, str], list[str]]:
 
 def card_facts() -> Callable[[str, str], list[str]] | None:
     # why: before the register lands a rubric with a facts pass has nothing to check here; ux_measure refuses to score
-    if "facts" not in ux_measure.rubric_for(ux_measure.DEFAULT) or not (ROOT / ux_facts.FACTS).is_file():
+    if "facts" not in card_rubric() or not (ROOT / ux_facts.FACTS).is_file():
         return None
     return facts_check(ux_facts.load())
 
@@ -370,18 +376,18 @@ def main(argv: list[str] | None = None) -> int:
             areas,
             renamed=renamed,
         )
-    except (GitError, OSError, ux_measure.UxError, KeyError, IndexError) as err:
+    except (GitError, OSError, ux_facts.FactsError, KeyError, IndexError) as err:
         print(f"ux-changed: {err}", file=sys.stderr)
         return 2
     for line in notes:
         print(f"ux-changed: {line}")
     if failures:
         print(
-            f"ux-changed: a changed page got worse on the {ux_measure.DEFAULT} rules that read HTML (factory/audit/ux_changed.py):"
+            f"ux-changed: a changed page got worse on the {card_rubric()['version']} rules that read HTML (factory/audit/ux_changed.py):"
         )
         print("\n".join(f"  {f}" for f in failures))
         return 1
-    print(f"ux-changed: changed pages no worse than {base[:12]} on the {ux_measure.DEFAULT} rules that read HTML")
+    print(f"ux-changed: changed pages no worse than {base[:12]} on the {card_rubric()['version']} rules that read HTML")
     return 0
 
 

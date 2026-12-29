@@ -173,6 +173,7 @@ HARTLIB_OTHER = {
     "hand_tables": "the railroad names in the data masters and the list of tables in code that hold railroad data",
     "drawing_keys": "which device each piece of the drawing is, keyed by device ID",
     "film_pace": "the pace of the panel and schematic films",
+    "screenshot": "a page's picture at desktop and phone width, and the Chrome it runs",
     "files": "an atomic file write and the list of tracked files",
     "fingerprint": "a sha256 key for any inputs, a deletable local cache and the committed sha256 list",
     "root": "the checkout a script sits in, and the repo folders it imports from",

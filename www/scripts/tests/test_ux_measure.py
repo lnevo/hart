@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import atexit
 import contextlib
 import copy
@@ -23,8 +24,10 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("www/scripts", "factory/agent")
 import ux_cdp  # noqa: E402
 import ux_contrast  # noqa: E402
+import ux_facts  # noqa: E402
 import ux_measure  # noqa: E402
 import ux_pages  # noqa: E402
+import ux_remote  # noqa: E402
 
 RUBRIC = ux_measure.load_rubric()
 HEAD = '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0;font:16px/1.5 sans-serif}</style>'
@@ -752,6 +755,42 @@ class Chrome(unittest.TestCase):
         self.assertTrue(any("image-alt" in f and "375 px" in f for f in got["accessibility"]), got["accessibility"])
         self.assertTrue(any("image-alt" in f and "1280 px" in f for f in got["accessibility"]), got["accessibility"])
         self.assertIn(f"404 {self.base}none.png", got["links"])
+
+
+FACTS = {
+    "content_answered_share": 0.5,
+    "audience_answered_share": 1.0,
+    "facts": 2,
+    "facts_passed": 1,
+    "questions": 2,
+    "questions_passed": 2,
+    "errors": {"/b/": "facts: GET answered 500"},
+}
+
+
+class FactsPass(unittest.TestCase):
+    def run_facts(self, pages: list[str] | None) -> dict[str, Any]:
+        result: dict[str, Any] = {"areas": [], "errors": {}}
+        args = argparse.Namespace(pages=pages, base="https://x.test")
+        with mock.patch.object(ux_facts, "measure", return_value=FACTS) as measure:
+            ux_measure.add_facts(result, args, ux_measure.rubric_for("ux-5"), "c" * 40)
+            ux_measure.add_facts({"areas": [], "errors": {}}, args, ux_measure.rubric_for("ux-4"), "c" * 40)
+        self.assertLessEqual(measure.call_count, 1)
+        return result
+
+    def test_a_ux_5_run_adds_both_areas_and_a_page_not_read_is_a_run_error(self) -> None:
+        got = self.run_facts(None)
+        self.assertEqual(["facts", "value"], [a["key"] for a in got["areas"]])
+        self.assertEqual({"/b/": "facts: GET answered 500"}, got["errors"])
+
+    def test_a_run_of_named_pages_reads_no_register(self) -> None:
+        self.assertEqual({"areas": [], "errors": {}}, self.run_facts(["/a/"]))
+
+
+class CacheNames(unittest.TestCase):
+    def test_each_rubric_prefix_is_a_cache_name(self) -> None:
+        for prefix in ux_measure.PREFIX.values():
+            self.assertRegex(f"{prefix}-0123456789ab-0123456789.json", ux_remote.NAME)
 
 
 class LanOnly(unittest.TestCase):
