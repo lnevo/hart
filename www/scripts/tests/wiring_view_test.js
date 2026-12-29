@@ -14,7 +14,7 @@ const INV = {
   source: { version: "v86" },
   nodes: [
     {
-      id: "C4", address: "4", location: "West - Staging", type: "Client", turnouts: ["Switch 3"], signals: ["6LB"], blockNames: ["Track 1"],
+      id: "C4", address: "4", location: "West - Lower", type: "Client", turnouts: ["Switch 3"], signals: ["6LB"], blockNames: ["Track 1"],
       outputs: [{ board: "OU1", rail: "12V", pins: [pin("C4-OU1-1", 1, "Switch 3 N", "motor"), pin("C4-OU1-2", 2, "6LB R", "lamp", { color: "R", head: "6LB" })] }],
       inputs: [{ board: "IN1", pins: [pin("C4-IN1-1", 1, "Switch 3 N FB", "feedback")] }],
       detectors: [{ detector: "C4-B1", channels: [{ channel: "1", port: "C4-B1-1", block: "Track 1" }] }],
@@ -57,7 +57,7 @@ async function main() {
   const ix = lib.indexInventory(INV);
   same(ix.masts.map((m) => m.key), ["6LB", "6LA", "6R"]);
   same(ix.masts.map((m) => m.status), ["wired", "planned", "not placed"]);
-  same(ix.places, { zones: ["East", "West"], levels: ["Staging", "Main"] });
+  same(ix.places, { zones: ["East", "West"], levels: ["Lower", "Main"] });
   assert.strictEqual(ix.pinByPort["C4-IN1-1"].device, "Switch 3 N FB");
   assert.throws(() => lib.indexInventory(Object.assign({}, INV, { blocks: undefined })), /has no blocks list/);
   assert.throws(() => lib.indexInventory(Object.assign({}, INV, { source: {} })), /no source version/);
@@ -98,8 +98,8 @@ async function main() {
   same(lib.matchInventory(ix, "", { at: "C35" }).turnouts.map((t) => t.half), ["35a", "35b"]);
   // Several at once: any chosen zone, any chosen level, any chosen node; an old single value is one choice.
   same(lib.matchInventory(ix, "", { zone: ["West", "East"] }).nodes.map((n) => n.id), ["C4", "C35", "C33"]);
-  same(lib.matchInventory(ix, "", { zone: ["West"], level: ["Staging", "Main"] }).nodes.map((n) => n.id), ["C4", "C33"]);
-  same(lib.matchInventory(ix, "", { level: ["Staging", "Main"] }).nodes.map((n) => n.id), ["C4", "C33"]);
+  same(lib.matchInventory(ix, "", { zone: ["West"], level: ["Lower", "Main"] }).nodes.map((n) => n.id), ["C4", "C33"]);
+  same(lib.matchInventory(ix, "", { level: ["Lower", "Main"] }).nodes.map((n) => n.id), ["C4", "C33"]);
   same(lib.matchInventory(ix, "", { zone: ["West"], at: ["C4", "C35"] }).nodes.map((n) => n.id), ["C4"]);
   same(lib.matchInventory(ix, "", { at: ["C4", "C35"] }).nodes.map((n) => n.id), ["C4", "C35"]);
   same(lib.matchInventory(ix, "switch", { at: ["C35", "C33"] }).turnouts.map((t) => t.half), ["35a", "35b"]);
@@ -129,7 +129,7 @@ async function main() {
 
   // URL state: ?signal= is a signals search, an unknown tab is Nodes, and the URL leaves out what is default.
   same(lib.stateFromUrl("?signal=6LB"), { tab: "signals", q: "6LB", node: "", pin: "", zone: [], level: [], at: [], open: "" });
-  same(lib.stateFromUrl("?zone=West&level=Staging&at=C4").at, ["C4"]);
+  same(lib.stateFromUrl("?zone=West&level=Lower&at=C4").at, ["C4"]);
   same(lib.stateFromUrl("?zone=West,North&level=Main&at=C4,C13").at, ["C4", "C13"]);
   same(lib.stateFromUrl("?zone=West&zone=North&level=Main").zone, ["West", "North"]);
   assert.strictEqual(lib.urlFor({ tab: "signals", q: "", node: "", pin: "", zone: ["West", "North"], level: ["Main"], at: [] }), "?tab=signals&zone=West%2CNorth&level=Main");
@@ -144,7 +144,7 @@ async function main() {
   assert.strictEqual(home.els["wr-view"].className, "wr-view view-nodes");
   const opened = await page("?node=C4&pin=C4-OU1-1");
   assert.strictEqual(opened.els["wr-dialog"].getAttribute("open"), "");
-  assert.match(opened.els["wr-dialog-title"].innerHTML, /^C4 <small class="muted">radio 4 · West - Staging<\/small>$/);
+  assert.match(opened.els["wr-dialog-title"].innerHTML, /^C4 <small class="muted">radio 4 · West - Lower<\/small>$/);
   assert.match(opened.els["wr-dialog-body"].innerHTML, /is-sel" data-port="C4-OU1-1"/);
   assert.strictEqual(opened.urls[opened.urls.length - 1], "/page/?node=C4&pin=C4-OU1-1");
 

@@ -43,11 +43,11 @@ class FinalReview(unittest.TestCase):
         # a copy of the page, as the build passes it (dict(page, band_align=...)): a band-only key in the flat
         # le_labels would stop there
         opts = dict(zip((B.band_key(t) for t, _b, _o in bands), le_mod.le_labels.options(bands, dict(page))))
-        for key in ("Staging", "Main", "Coke"):
+        for key in ("Lower", "Main", "Coke"):
             self.assertEqual((opts[key]["switch_prefix"], opts[key]["switch_size"]), ("SW-", 12), key)
             # station and CP names at 14, 10 px apart
             self.assertEqual((opts[key]["station_size"], opts[key]["station_gap"]), (14, 10), key)
-        self.assertEqual((opts["Staging"]["names_last"], opts["Staging"]["block_contents_size"]), (False, 11))
+        self.assertEqual((opts["Lower"]["names_last"], opts["Lower"]["block_contents_size"]), (False, 11))
         for key in ("Main", "Coke"):
             self.assertEqual((opts[key]["names_last"], opts[key]["block_contents_size"]), (True, 11), key)
         self.assertEqual((opts["Main"]["numbers_below"], opts["Coke"]["numbers_below"]), ([], []))
@@ -55,7 +55,7 @@ class FinalReview(unittest.TestCase):
         # every part's icon is optional on every level: the level's parts in devices.csv
         self.assertIn("Track 135-143", opts["Coke"]["optional_block_contents"])
         self.assertIn("Track 113-117", opts["Main"]["optional_block_contents"])
-        self.assertIn("Track 11-13", opts["Staging"]["optional_block_contents"])
+        self.assertIn("Track 11-13", opts["Lower"]["optional_block_contents"])
 
 
 class LoopAndCrossover(unittest.TestCase):

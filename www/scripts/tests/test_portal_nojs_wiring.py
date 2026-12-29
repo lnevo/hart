@@ -18,7 +18,7 @@ INV = {
     "nodes": [
         {
             "id": "C3",
-            "location": "West - Staging",
+            "location": "West - Lower",
             "turnouts": ["Switch 15", "Switch 17"],
             "signals": [],
             "blockNames": ["OS Switch 13"],
@@ -43,7 +43,7 @@ class WiringZonesTest(unittest.TestCase):
             got,
             [
                 ("Peninsula", "Upper", "C4"),
-                ("West", "Staging", "C3"),
+                ("West", "Lower", "C3"),
                 ("West", "Main", "C33"),
                 ("West", "Upper & <b>", "C2"),
             ],

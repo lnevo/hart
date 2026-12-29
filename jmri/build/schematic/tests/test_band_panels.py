@@ -1,4 +1,4 @@
-"""band_panels.py: the "Staging Level", "Main Level" and "Upper Level" panels, copies of the built "HART Railroad"
+"""band_panels.py: the "Lower Level", "Main Level" and "Coke Works" panels, copies of the built "HART Railroad"
 panel trimmed to one band each and joined by edge connectors. The real-build tests run the Layout Editor build over
 the repo's committed files under repo_read_only; the error tests use a small panel made here."""
 
@@ -69,7 +69,7 @@ class RealBuild(unittest.TestCase):
 
     def test_four_panels_full_first_then_the_bands(self) -> None:
         self.assertEqual(
-            [bp.FULL_PANEL, "Staging Level", "Main Level", "Coke Works"],
+            [bp.FULL_PANEL, "Lower Level", "Main Level", "Coke Works"],
             [p.get("name") for p in tables.layout_editors(self.after)],
         )
 

@@ -119,7 +119,7 @@ class HideBandPanels(unittest.TestCase):
         jvm.tick()
         self.assertTrue(all(not f.visible for f in frames))
         self.assertEqual(jvm.delayed, [])
-        self.assertEqual(jvm.printed(), ["HART: hid the band panels Staging Level, Main Level, Coke Works"])
+        self.assertEqual(jvm.printed(), ["HART: hid the band panels Lower Level, Main Level, Coke Works"])
 
     def test_windows_that_open_late_are_hidden_when_they_open(self):
         jvm = Jvm()
@@ -162,7 +162,7 @@ class HideBandPanels(unittest.TestCase):
 
     def test_it_gives_up_and_names_the_missing_windows(self):
         jvm = Jvm()
-        jvm.open("Staging Level")
+        jvm.open("Lower Level")
         jvm.load(self)
         jvm.tick()
         self.assertEqual(jvm.delayed, [])

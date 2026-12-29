@@ -394,7 +394,7 @@ class CommittedPlan(RepoReadOnly, unittest.TestCase):
         cls.bands = bands
         cls.found = bdm.named_tracks(bands, joined, runs, rr.plan_overrides.data)
         cls.cp_of = {s: i.name for i in rr.level_control_points for s in i.switches}
-        cls.staging = plan_tracks.tracks(bands, runs, joined, {1: "H"}, levels={"Staging level": 1})
+        cls.staging = plan_tracks.tracks(bands, runs, joined, {1: "H"}, levels={"Lower level": 1})
         plan_tracks.track_names(cls.staging)
         cls.staging_cp = {s: i.name for i in rr.interlockings if i.level == 1 for s in i.switches}
         cls.splits = bdm.block_overrides()
@@ -418,7 +418,7 @@ class CommittedPlan(RepoReadOnly, unittest.TestCase):
         self.assertEqual(block_override_rows.read_block_splits(self.splits, self.found, self.levels), set())
         # staging's: the Princess balloon, K-2 and K-1 (a level 1 row since step 5 part 1)
         self.assertEqual(
-            block_override_rows.read_block_splits(self.splits, self.staging, {"Staging level": 1}), {"Track 37-39"}
+            block_override_rows.read_block_splits(self.splits, self.staging, {"Lower level": 1}), {"Track 37-39"}
         )
 
 

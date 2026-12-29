@@ -84,7 +84,7 @@ def _block(seg: ET.Element) -> str:
     return seg.get("blockname") or seg.get("ident") or ""
 
 
-def read_panel(tables: Path, editor: str = "Staging Level") -> Panel:
+def read_panel(tables: Path, editor: str = "Lower Level") -> Panel:
     root = ET.parse(tables).getroot()
     names = {
         (t.findtext("systemName") or ""): (t.findtext("userName") or "")

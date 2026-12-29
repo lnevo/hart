@@ -5,7 +5,7 @@
   "_layer": 3,
   "_note": "The owner's look for this sheet. Optional; never needed for a correct drawing.",
   "title": [
-   "Staging level",
+   "Lower level",
    "Schematic diagram",
    "From the AnyRail plan, as built"
   ],
@@ -56,7 +56,7 @@
    "car_in": 7.4
   },
   "le_shift": {
-   "Staging": [
+   "Lower": [
     {
      "from": "5",
      "to": "33",
@@ -129,7 +129,7 @@
   },
   "_le_station_side": "Layout Editor only: the side a station's name stands on where the panel differs from station_side. Engine House's stays under the band, where the approved panel has it; over the top line it would push the whole lower level 23 px down the panel (2026-12-28).",
   "le_crossover_angle": {
-   "Staging": 45
+   "Lower": 45
   },
   "_le_crossover_angle": "The angle each level's crossovers (single and double) cross at on the Layout Editor cut-over candidates (owner, 2026-11-16): staging at the schematic's own diverging angle, one grid column across per row, so 45 degrees; main and upper at 45 too, double crossover included (after a round at 30). A crossover with no room for its angle is drawn as steep as it must be (the plugin logs which). The fitted viewing trials draw them as they fall.",
   "edits": [
@@ -182,16 +182,16 @@
   ],
   "system_title": [
    "System schematic",
-   "Staging, main level and Coke Works",
+   "Lower level, main level and Coke Works",
    "Stage 0 proof, as built"
   ],
-  "date": "2026-12-28",
-  "revision": 24,
+  "date": "2026-12-29",
+  "revision": 25,
   "sheet": "1 of 1",
   "num_px": 6.5,
   "helix_style": "coil",
   "band_order": [
-   "Staging",
+   "Lower",
    "Main",
    "Coke"
   ],
@@ -352,7 +352,7 @@
    }
   },
   "desk_band_shift": {
-   "Staging": -1,
+   "Lower": -1,
    "Main": 1,
    "Coke": 26
   },

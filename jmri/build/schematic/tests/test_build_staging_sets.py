@@ -43,7 +43,7 @@ class RealFiles(unittest.TestCase):
         _cps, stations = S.read_masters()
         by = {s.name: s for s in S.read_sheets(stations)}
         self.assertEqual(S.sheet_switches(by["South Yard"], stations), ["7", "9", "11", "13", "15", "17", "19", "21"])
-        self.assertEqual(len(S.sheet_switches(by["Staging level"], stations)), 20)
+        self.assertEqual(len(S.sheet_switches(by["Lower level"], stations)), 20)
 
     def test_check_is_quiet_when_current_and_names_a_stale_file(self):
         with contextlib.redirect_stdout(io.StringIO()):

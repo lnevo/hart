@@ -411,7 +411,7 @@ class ThreeLevels(unittest.TestCase):
         # applied by the plugin; every other track keeps its length
         raw = B.schematic()[0]
         drawn = B.plugin()[1].drawn_bands(raw, page_prefs())
-        shift = raw[0][2]["le_shift"]["Staging"]
+        shift = raw[0][2]["le_shift"]["Lower"]
         self.assertEqual([(e["from"], e["to"], e["columns"]) for e in shift], [("5", "33", -2)])
         moved = {n for n in raw[0][1]["x"] if drawn[0][1]["x"][n] != raw[0][1]["x"][n]}
         self.assertTrue(moved)
@@ -511,8 +511,8 @@ class ThreeLevels(unittest.TestCase):
         for key, entry in wanted.items():
             self.assertTrue(per_level[key], key)
             self.assertEqual({size[b] for b in per_level[key]}, {str(entry["block_contents_size"])}, key)
-        self.assertEqual(set(per_level) - set(wanted), {"Staging"})
-        self.assertEqual(per_level["Staging"], staging)  # no block's icon moved between staging and a level
+        self.assertEqual(set(per_level) - set(wanted), {"Lower"})
+        self.assertEqual(per_level["Lower"], staging)  # no block's icon moved between staging and a level
         self.assertEqual(set().union(*per_level.values()) - staging, set(size) - staging)
 
     def test_switch_numbers_and_track_names(self) -> None:
