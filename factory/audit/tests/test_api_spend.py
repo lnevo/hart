@@ -69,10 +69,29 @@ class ApiLeft(unittest.TestCase):
                 )
                 bal.write_text('balance = 60.29\nat = "2026-12-18T10:30"\n', encoding="utf-8")
                 self.assertNotIn("left", headquarters.api_spend(ledger, NOW))
-                bal.write_text('balance = 60.29\nat = "2026-12-09T10:30"\n', encoding="utf-8")
+                bal.write_text('balance = 60.29\nat = "2026-11-20T23:59"\n', encoding="utf-8")
                 self.assertNotIn("left", headquarters.api_spend(ledger, NOW))
                 bal.write_text('balance = "x"\nat = "2026-12-17T10:30"\n', encoding="utf-8")
                 self.assertNotIn("left", headquarters.api_spend(ledger, NOW))
+
+    def test_reading_holds_for_the_grant_month(self):
+        # why: the Thursday 19:00 week reset does not drop it; the next grant, on the 21st, does
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ledger = root / "ledger.tsv"
+            ledger.write_text(
+                "id\tagent\tstatus\tcost_usd\tturns\tseconds\n"
+                "20261226-100000-a\ta\tok\t2\t1\t1\n"
+                "20270108-100000-b\ta\tok\t3\t1\t1\n",
+                encoding="utf-8",
+            )
+            bal = root / "api-balance.toml"
+            bal.write_text('balance = 190\nat = "2026-12-25T21:26"\n', encoding="utf-8")
+            with patch.dict(os.environ, {"HART_API_BALANCE": str(bal), "HART_API_SESSIONS": str(root / "s.tsv")}):
+                last = datetime(2027, 1, 20, 23, 59, tzinfo=headquarters.NY)
+                self.assertEqual(headquarters.api_spend(ledger, last)["left"], 185.0)
+                new_grant = datetime(2027, 1, 21, 0, 0, tzinfo=headquarters.NY)
+                self.assertNotIn("left", headquarters.api_spend(ledger, new_grant))
 
 
 if __name__ == "__main__":
