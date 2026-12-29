@@ -45,6 +45,7 @@ work_model.REPO = REPO
 ARCHIVED = work_model.ARCHIVED = "archive/history/wiki/projects/"
 from work_model import DAYS as DAYS, REF as REF, Lane as Lane, Project as Project
 import decisions
+import doing
 import engineer
 import events
 import gh_gate
@@ -144,6 +145,8 @@ class Logs:
     late_bodies: Callable[[date], list[dict[str, Any]]] | None = None  # why: bodies of merges the PR read missed
     jobs: job_lanes.Jobs = field(default_factory=lambda: job_lanes.Jobs([]))
     crew: list[dict[str, Any]] = field(default_factory=list)  # why: engineer.read's session rows
+    told: doing.Told | None = None
+    registry: list[dict[str, Any]] = field(default_factory=list)
 
 
 def open_pr_rows(prs: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -239,12 +242,20 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
     for p in projects_json:
         p["finished"], p["total"] = summary.lane_counts(p)
         p["merged_today"] = summary.merged_today_lanes(p, merged_at, today)
+    mac_sessions = sessions.build(logs.evs, now)
+
+    def hides(text: str) -> bool:
+        return bool(decisions.public_problem(text, check))
+
+    who = doing.engineers(logs.told, logs.crew, now, hides)
+    who += doing.mac(logs.registry, mac_sessions, logs.jobs, prs, now, hides)
     return {
         "schema": SCHEMA,
         "built": now.isoformat(timespec="seconds"),
         "github": prs_ok,
         "projects": projects_json,
-        "sessions": sessions.build(logs.evs, now) + logs.crew,
+        "sessions": mac_sessions + logs.crew,
+        "doing": doing.as_json(who),
         "up_next": up_next.build(projects_json, open_pr_rows(prs), logs.pages, now),
         "open_prs": open_pr_rows(prs),
         "unowned": [pr["number"] for pr in prs if pr["state"] == "OPEN" and pr["number"] not in owned],
@@ -318,18 +329,19 @@ def main(argv: list[str] | None = None) -> int:
         f_prs = pool.submit(timed, "host.github.prs", pull_requests)
         f_ci = pool.submit(timed, "host.github.main_ci", lambda: main_ci(now=now))
         f_flow = pool.submit(timed, "host.github.merge_flow", lambda: read_flow(now))
-        f_crew = pool.submit(timed, "host.github.crew", lambda: engineer.read(now))
+        f_crew = pool.submit(timed, "host.github.crew", lambda: engineer.tell(now))
         f_jobs = pool.submit(timed, "work.jobs", lambda: job_lanes.read(REPO))
         evs, pages, archived, asked, coordinators = f_logs.result()
         prs, main, flow, jobs = f_prs.result(), f_ci.result(), f_flow.result(), f_jobs.result()
-        crew = f_crew.result()
+        told = f_crew.result()
     if flow is not None:
         flow = merge_local.adopt(flow, prs)
     with steps.step("work.pr_pages"):
         pages.update(unowned.pr_pages(prs or [], {**archived, **pages}, pr_lane, github_prs.page_reader(str(REPO))))
     logs = Logs(
         evs, prs, pages, hook_blocks(since=now - timedelta(days=BLOCK_DAYS)), main, archived,
-        asked=asked, coordinators=coordinators, flow=flow, jobs=jobs, crew=crew,
+        asked=asked, coordinators=coordinators, flow=flow, jobs=jobs, crew=engineer.crew(told, now),
+        told=told, registry=doing.registry(),
         files=owners.merged_files(REPO), late_bodies=late_bodies,
     )  # fmt: skip
     with steps.step("work.build"):

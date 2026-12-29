@@ -12,7 +12,15 @@ The minute portal build counts the lanes missing data (`factory/status/work_chec
 
 A lane's ETA is the due time of its job's record (`make jobs`), worked out from the usual times when the job starts and again when its PR opens.
 
-A merge or a close on GitHub ends the lane when it has no other open PR; a lane with another open PR keeps its ETA. A job with no PR ends when its worktree is removed (`make wt-rm`, or the sweep).
+A merge or a close on GitHub ends the lane when it has no other open PR; a lane with another open PR keeps its ETA. A job with no PR ends when its worktree is removed (`make wt-rm`, or the sweep). The five-minute sync ends the rest (`end_stale` in `factory/repo/job_record.py`): a job 3 hours past its due time whose worktree is gone or did not change for 3 hours. A job that names a project lane is never ended this way: its lane stays on the page as lost.
+
+## Who is doing what
+
+The table on the Projects page (`factory/status/doing.py`, `doing` in `work.json`) has a row for each Engineer and each Claude session on the Mac. Nobody writes anything for it.
+
+- **Engineers:** the "Open jobs" and "Latest result" lines of their notes, checked against the newest `JOB n BRIEF`, `ACK` and `RESULT` comments on #2780. A comment newer than the notes wins. Where the two differ the row says "not sure". A brief with no ACK is "ordered", and an ACK past its ETA with no result is "late".
+- **Mac sessions:** busy, idle or waiting from Claude Code's own session files. Their helpers come from the job records, so a helper launched without a `Lane:` line shows only once `make ready` opens its PR.
+- A title that holds a path, an address or the private name is left out.
 
 ## Merges
 
