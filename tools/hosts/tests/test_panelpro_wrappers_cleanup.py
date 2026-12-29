@@ -194,11 +194,11 @@ class Cleanup(WrapperCase):
         self.assertFalse(java_left, err)
         self.assert_restored(box.profile, box.original)
 
-    def launch_slow_exec(self, exec_wait: str | None = None) -> subprocess.CompletedProcess[str]:
-        """pp_launch on a launcher that shows another command line for 1.5 s before it becomes StartJMRI (as
-        every launcher does for a moment after the fork), then a 3 s pp_wait_marker; prints rc=<its result>."""
+    def launch_slow_exec(self, exec_wait: str | None = None, delay: str = "0.6") -> subprocess.CompletedProcess[str]:
+        """pp_launch on a launcher that shows another command line for DELAY s (0.6 by default) before it becomes StartJMRI
+        (as every launcher does for a moment after the fork), then a 2 s pp_wait_marker; prints rc=<its result>."""
         slow = self.box.tmp / "slow_start"
-        slow.write_text("sleep 1.5\nexec -a StartJMRI sleep 30\n", encoding="utf-8")
+        slow.write_text(f"sleep {delay}\nexec -a StartJMRI sleep 30\n", encoding="utf-8")
         script = self.box.tmp / "slow_exec.sh"
         script.write_text(
             f"""set -euo pipefail
@@ -208,7 +208,7 @@ PROFILE_ID=x
 STARTJMRI="{slow}"
 pp_launch "$FAKE_STATE/launch.log"
 rc=0
-pp_wait_marker "$FAKE_STATE/never" 3 0.1 || rc=$?
+pp_wait_marker "$FAKE_STATE/never" 2 0.1 || rc=$?
 kill "$PP_JPID"
 rm -f ${{PP_TMP_FILES[@]+"${{PP_TMP_FILES[@]}}"}}
 echo "rc=$rc"
@@ -231,7 +231,7 @@ echo "rc=$rc"
 
     def test_a_launcher_that_never_shows_as_startjmri_is_named(self) -> None:
         # The exec wait is bounded: past it the run says so and the wait judges the launcher (here: not ours).
-        done = self.launch_slow_exec(exec_wait="0")
+        done = self.launch_slow_exec(exec_wait="0", delay="1.5")
         self.assertEqual(0, done.returncode, done.stderr)
         self.assertIn("The PanelPro launcher (pid", done.stderr)
         self.assertIn("still does not show as StartJMRI", done.stderr)

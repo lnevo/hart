@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import shutil
-import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -13,6 +12,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
+import node_host  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 FLOWS = ROOT / ".claude/workflows"
@@ -59,12 +59,7 @@ run(agent, pipeline, parallel, (m) => logs.push(m), () => {}, JSON.parse(argsJso
 
 class LaneCase(unittest.TestCase):
     def run_flow(self, name: str, answers: dict, args: dict) -> dict:
-        done = subprocess.run(
-            ["node", "-e", HARNESS, str(FLOWS / f"{name}.js"), json.dumps(answers), json.dumps(args)],
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
+        done = node_host.run(HARNESS, str(FLOWS / f"{name}.js"), json.dumps(answers), json.dumps(args))
         self.assertEqual(0, done.returncode, done.stderr)
         return json.loads(done.stdout)
 

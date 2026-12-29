@@ -18,7 +18,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from guards_case import GIT_ONLY_PATH, ROOT, git_repo, load, mock_env, run
+from guards_case import GIT_ONLY_PATH, ROOT, call, git_repo, load, mock_env, run
 
 MAIN_GUARD = ROOT / ".claude/hooks/main_guard.py"
 
@@ -106,9 +106,7 @@ class MainGuard(unittest.TestCase):
         def code(command: str, cwd: str) -> int:
             env = dict(os.environ, CLAUDE_PROJECT_DIR=self.repo, PATH=GIT_ONLY_PATH)
             payload = json.dumps({"tool_input": {"command": command}, "cwd": cwd})
-            return subprocess.run(
-                [sys.executable, str(MAIN_GUARD)], input=payload, capture_output=True, text=True, env=env
-            ).returncode
+            return call(MAIN_GUARD, payload, **env).returncode
 
         self.assertEqual(code("git push origin HEAD:main", tree), 2)
         os.makedirs(os.path.join(tree, "sub"))

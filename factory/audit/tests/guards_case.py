@@ -66,13 +66,13 @@ def start(hook: Path, payload: dict, **env: str) -> subprocess.CompletedProcess[
     return subprocess.run(argv, input=json.dumps(payload), capture_output=True, text=True, env=full)
 
 
-def call(hook: Path, payload: dict, **env: str) -> subprocess.CompletedProcess[str]:
+def call(hook: Path, payload: dict | str, **env: str) -> subprocess.CompletedProcess[str]:
     # why: start() without the cost of a process: the file runs afresh as __main__, so what it reads at load is read
     code: object = 0
     with (
         mock.patch.dict(os.environ, {"PATH": GIT_ONLY_PATH, **env}),
         mock.patch.object(sys, "path", sys.path[:]),
-        mock.patch.object(sys, "stdin", io.StringIO(json.dumps(payload))),
+        mock.patch.object(sys, "stdin", io.StringIO(payload if isinstance(payload, str) else json.dumps(payload))),
         contextlib.redirect_stdout(io.StringIO()) as out,
         contextlib.redirect_stderr(io.StringIO()) as err,
     ):
@@ -83,8 +83,8 @@ def call(hook: Path, payload: dict, **env: str) -> subprocess.CompletedProcess[s
     return subprocess.CompletedProcess([str(hook)], code, out.getvalue(), err.getvalue())
 
 
-def run(hook: Path, command: str, cwd: str, agent: str = "", agent_id: str = "", by=start):
-    """Start a hook as Claude Code does, with no MQTT client reachable on PATH."""
+def run(hook: Path, command: str, cwd: str, agent: str = "", agent_id: str = "", by=call):
+    """Run a hook as Claude Code does, with no MQTT client reachable on PATH; by=start gives it a process of its own."""
     payload = {"tool_input": {"command": command}, "cwd": cwd, "agent_type": agent, "agent_id": agent_id}
     return by(hook, payload, CLAUDE_PROJECT_DIR=cwd)
 
