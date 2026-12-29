@@ -46,6 +46,33 @@ THEMES = ("light", "dark")
 KINDS = ("text", "ui", "focus")
 WIDTH = 1280
 SETTLE_S = 0.25
+READY_S = 15.0
+POLL_S = 0.1
+
+# why: goto ends at load, before the pages have drawn what they fetch; this counts fetches, body reads and DOM changes
+READY_INIT = """(() => {
+  const seen = window.hartSweep = {pending: 0, changes: 0};
+  const count = (owner, name) => {
+    const real = owner[name];
+    owner[name] = function (...args) {
+      seen.pending++;
+      return real.apply(this, args).finally(() => { seen.pending--; });
+    };
+  };
+  count(window, "fetch");
+  for (const name of ["json", "text", "blob", "arrayBuffer"]) count(Response.prototype, name);
+  new MutationObserver(() => { seen.changes++; }).observe(document, {subtree: true, childList: true, attributes: true, characterData: true});
+})()"""
+# why: an endless animation (a pulsing lamp) never finishes, so only those with an end are waited for
+READY = """(() => {
+  const waiting = [];
+  if (document.readyState !== "complete") waiting.push("the load event");
+  if (window.hartSweep.pending) waiting.push(window.hartSweep.pending + " fetch(es)");
+  if (document.fonts.status !== "loaded") waiting.push("fonts");
+  const moving = document.getAnimations().filter(a => (a.pending || a.playState === "running") && a.effect && a.effect.getComputedTiming().endTime !== Infinity);
+  if (moving.length) waiting.push(moving.length + " transition(s) or animation(s)");
+  return {waiting, changes: window.hartSweep.changes};
+})()"""
 
 SET_PALETTE = """(id => {
   const s = document.getElementById("palette");
@@ -101,12 +128,31 @@ def serve(directory: Path) -> tuple[http.server.ThreadingHTTPServer, int]:
     return server, server.server_address[1]
 
 
+def wait_ready(tab: ux_cdp.Tab, path: str) -> None:
+    # why: ready is nothing outstanding and no DOM change between two polls, which lets a zero-delay repaint land
+    end = time.monotonic() + READY_S
+    last = None
+    while True:
+        state = tab.eval(READY)
+        waiting = state["waiting"]
+        opened = [url for url in tab.open_requests() if url not in tab.held]
+        if opened:
+            waiting.append(f"request(s) {', '.join(opened[:3])}")
+        if not waiting and state["changes"] == last:
+            return
+        if time.monotonic() > end:
+            what = "; ".join(waiting) or "the page to stop changing"
+            raise ux_cdp.CdpError(f"admin_contrast: {path} never became ready in {READY_S:g} s, waiting on {what}")
+        last = None if waiting else state["changes"]
+        time.sleep(POLL_S)
+
+
 def sweep_page(
     tab: ux_cdp.Tab, page: tuple[str, str], theme: str, only: list[str], shot: tuple[Path, str] | None
 ) -> list[tuple[str, dict[str, Any]]]:
     base, path = page
     tab.goto(f"{base}{path}{'&' if '?' in path else '?'}theme={theme}")
-    time.sleep(0.6)
+    wait_ready(tab, path)
     paint = PAINT_LAMPS.get(path)
     if paint:
         tab.eval(f"(() => {{ try {{ {paint}; }} catch (e) {{}} }})()")
@@ -151,6 +197,7 @@ def run(
             for name in pages:
                 tab = browser.tab(WIDTH, False)
                 try:
+                    tab.send("Page.addScriptToEvaluateOnNewDocument", {"source": READY_INIT})
                     for theme in themes:
                         rows = sweep_page(tab, (base, PAGES[name]), theme, palettes, (shots, name) if shots else None)
                         for pid, result in rows:

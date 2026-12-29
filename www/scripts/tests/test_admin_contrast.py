@@ -2,6 +2,7 @@
 
 import os
 import sys
+import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -74,6 +75,17 @@ class Rendered(unittest.TestCase):
             if sweep.count(b)
         }
         self.assertEqual(bad, {})
+
+    def test_a_page_that_never_becomes_ready_is_named(self) -> None:
+        # why: the body of this Response never ends, so the page's read of it stays outstanding
+        with tempfile.TemporaryDirectory() as site, mock.patch.object(sweep, "READY_S", 1):
+            page = Path(site) / "admin/rules/index.html"
+            page.parent.mkdir(parents=True)
+            page.write_text("<!doctype html><p>x</p><script>new Response(new ReadableStream()).text()</script>")
+            with self.assertRaisesRegex(
+                sweep.ux_cdp.CdpError, r"/admin/rules/ never became ready in 1 s, waiting on 1 fetch"
+            ):
+                sweep.run(["rules"], ["light"], ["default"], None, Path(site))
 
     def test_a_status_lamp_takes_its_colour_from_its_state(self) -> None:
         # why: the lamp colours come from data-lamp alone; each state needs one colour, and no two states may share one
