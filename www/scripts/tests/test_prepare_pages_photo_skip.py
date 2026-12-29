@@ -5,6 +5,7 @@ A skipped build must give the same files and bytes as a full one, read no origin
 """
 
 import contextlib
+import functools
 import io
 import json
 import os
@@ -28,29 +29,20 @@ Image = base.Image
 real_open = Image.open if Image else None
 
 
-def _large_photo(seed: int):
-    """Blurred coloured dots: over 200 KB as a JPEG and more than 15% smaller as WebP, so the WebP stage has work."""
+@functools.cache
+def _large_photo(seed: int) -> bytes:
+    """Blurred coloured dots: wider than a 640 px thumb, over 20 KB as a JPEG and more than 15% smaller as WebP."""
     from PIL import ImageDraw, ImageFilter
 
     rng = random.Random(seed)
-    im = Image.new("RGB", (1400, 1400), (90, 120, 160))
+    im = Image.new("RGB", (720, 240), (90, 120, 160))
     draw = ImageDraw.Draw(im)
-    for _ in range(6000):
-        x, y, r = rng.randint(0, 1400), rng.randint(0, 1400), rng.randint(4, 40)
+    for _ in range(530):
+        x, y, r = rng.randint(0, 720), rng.randint(0, 240), rng.randint(4, 40)
         draw.ellipse((x, y, x + r, y + r), fill=tuple(rng.randint(0, 255) for _ in range(3)))
-    return im.filter(ImageFilter.GaussianBlur(1.2))
-
-
-_PHOTO_PNG: dict[int, bytes] = {}
-
-
-def _write_large_photo(seed: int, path: Path) -> None:
-    # why: drawing and saving the photo takes 0.2 s and every test wrote the same bytes; it is made once per seed
-    if seed not in _PHOTO_PNG:
-        buf = io.BytesIO()
-        _large_photo(seed).save(buf, format="PNG")
-        _PHOTO_PNG[seed] = buf.getvalue()
-    path.write_bytes(_PHOTO_PNG[seed])
+    buf = io.BytesIO()
+    im.filter(ImageFilter.GaussianBlur(1.2)).save(buf, format="PNG")
+    return buf.getvalue()
 
 
 @unittest.skipIf(Image is None, "Pillow is needed to build photos")
@@ -59,7 +51,7 @@ class PhotoSkip(base.FullBuild):
 
     def setUp(self):
         super().setUp()
-        _write_large_photo(1, self.repo / "media/p1.png")
+        (self.repo / "media/p1.png").write_bytes(_large_photo(1))
         self.track(
             "docs/photo.html",
             base._page(
@@ -119,7 +111,7 @@ class PhotoSkip(base.FullBuild):
     def test_a_skipped_build_in_another_folder_matches_a_full_build_in_files_and_bytes(self):
         self.build()
         full = self.snapshot()
-        self.assertTrue(any(name.endswith(".webp") for name in full), "the fixture must exercise the WebP stage")
+        self.assertIn("assets/gallery/night/p1.webp", full, "the fixture must exercise the WebP stage")
         self.out = Path(self._tmp.name) / "elsewhere"
         self.assertIn("photo stages: reused", self.build())
         self.assertEqual([], self.differ(self.snapshot(), full))
@@ -165,7 +157,7 @@ class PhotoSkip(base.FullBuild):
 
         edits = {
             "data file": lambda: self.edit_gallery(lambda items: items[0].update(title="renamed")),
-            "source photo": lambda: _write_large_photo(2, self.repo / "media/p1.png"),
+            "source photo": lambda: (self.repo / "media/p1.png").write_bytes(_large_photo(2)),
             "site-local image": lambda: base._png(local, colour=(1, 2, 3), size=(310, 200)),
             "photo code": edit_code,
         }

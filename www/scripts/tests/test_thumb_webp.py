@@ -1,3 +1,5 @@
+import functools
+import io
 import json
 import os
 import random
@@ -22,7 +24,8 @@ except ImportError:
     Image = None
 
 
-def photo_like(path: Path, size=(1200, 800), seed=1):
+@functools.cache
+def photo_like(size=(720, 240), seed=1) -> bytes:
     rnd = random.Random(seed)
     im = Image.new("RGB", size)
     px = im.load()
@@ -34,7 +37,9 @@ def photo_like(path: Path, size=(1200, 800), seed=1):
                 max(0, min(255, y * 255 // size[1] + n)),
                 max(0, min(255, (x + y) * 127 // (size[0] + size[1]) + 60 + n)),
             )
-    im.save(path, "JPEG", quality=92)
+    buf = io.BytesIO()
+    im.save(buf, "JPEG", quality=92)
+    return buf.getvalue()
 
 
 @unittest.skipIf(Image is None, "Pillow is not installed")
@@ -48,7 +53,7 @@ class ThumbWebp(unittest.TestCase):
         self.env.start()
         self.dest = self.tmp / "out"
         (self.dest / "assets/gallery/night").mkdir(parents=True)
-        photo_like(self.dest / "assets/gallery/night/p1.jpg")
+        (self.dest / "assets/gallery/night/p1.jpg").write_bytes(photo_like())
         Image.new("RGB", (900, 600), (10, 20, 30)).save(self.dest / "assets/gallery/night/flat.jpg", quality=82)
         self.path = self.dest / "gallery.json"
         self.path.write_text(
