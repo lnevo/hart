@@ -265,6 +265,17 @@ li{margin-bottom:.55em}code{overflow-wrap:anywhere}
 @media(max-width:920px){#lanes .scroll :is(th,td){overflow-wrap:normal}#lanes .scroll td:nth-child(-n+2){min-width:8.5em}:is(#next-rows,#upnext-rows) .row>b{overflow-wrap:normal}}
 @media(max-width:650px){:is(#next-rows,#upnext-rows) .row{flex-wrap:wrap}:is(#next-rows,#upnext-rows) .row>b{margin-left:auto}}
 #block-rows h3{margin-top:1em}
+/* Who is doing what: a table; on a phone each session is one block with its cells labelled, the jobs staying in order */
+#who-box table{overflow-wrap:break-word}#who-box td{vertical-align:top}#who-box td small{margin-top:.2em}#who-box .warn{color:var(--rust);font-weight:700}
+@media(max-width:760px){
+ #who-box table,#who-box td{display:block;width:100%}
+ #who-box thead{display:none}
+ #who-box tbody{display:flex;flex-direction:column;padding:.55em 0;border-bottom:1px solid var(--line)}
+ #who-box tr{display:contents}
+ #who-box td{order:3;border:0;padding:.12em 0}
+ #who-box td[data-label="Who"]{order:1}#who-box td[data-label="Now"]{order:2}#who-box td[data-label="Last result"]{order:4}#who-box td[data-label="Context"]{order:5}
+ #who-box td::before{content:attr(data-label);display:block;font:600 .68rem ui-monospace,monospace;letter-spacing:.04em;text-transform:uppercase;color:var(--rust)}
+}
 @media(max-width:760px){
  #projects .scroll table,#projects .scroll tbody,#projects .scroll tr{display:block;width:100%;min-width:0;max-width:100%}
  #projects .scroll thead{display:none}
@@ -358,8 +369,8 @@ window.HARTHqFrame.themeToggle()
 </script>
 
 <style id="hq-v3-fix">
-#projects>.ribbon.full:first-child{grid-column:1/-1;column-span:all;width:100%;inline-size:100%;max-width:none;box-sizing:border-box;align-self:stretch}
-#projects>.ribbon.full:first-child>b{white-space:nowrap;flex:none}
+#projects>.ribbon.full{grid-column:1/-1;column-span:all;width:100%;inline-size:100%;max-width:none;box-sizing:border-box;align-self:stretch}
+#projects>.ribbon.full>b{white-space:nowrap;flex:none}
 header:not(.mast){grid-template-columns:max-content minmax(0,2fr) minmax(max-content,1fr) auto}
 header:not(.mast)>div:first-child{background:linear-gradient(110deg,var(--hq-0a3d4a),var(--hq-146377));color:var(--hq-fff6df);align-self:stretch;width:max-content;max-width:100%;box-sizing:border-box}
 header:not(.mast)>div:first-child h1,header:not(.mast)>div:first-child .cap{color:var(--hq-fff6df)}
@@ -378,7 +389,8 @@ window.HARTHqFrame.clock();
 </script>
 <main><noscript><p class="noscript-lede">This is the Superintendent’s Office, the overview of the HART Railroad’s projects, lanes and news. It needs JavaScript to load the live status data into its boards: the up-next list, the lanes by project, the news strip and the clock. With scripts off you get the page’s frame and menu only. The same data is also built into the status portal under /status/, which you can open from the menu on a device that runs scripts.</p></noscript>
 <div class=switch role="navigation" aria-label="Office reports"><a href="#projects">Projects</a><a href="#cards">Report cards</a><a href="#news">News</a><a href="#activity">Activity</a><a href="#prs">Pull requests</a><a href="#sessions">Sessions</a><a href="#lanes">Lanes</a><a href="#hostload">Host load</a><a href="#deploys">Deploys</a><a href="#events">Events</a></div>
-<div hidden data-view data-parent="" id="projects" class=spread><div class="ribbon full"><b>Executive summary</b><span id="ribbon-main">…</span><span id="ribbon-active">…</span><a class="rtile" id="ribbon-merges" href="#activity">…</a><a id="ribbon-lanes" href="#lanes">…</a><a id="ribbon-prs" href="#prs">…</a><a id="ribbon-handoff" href="#sessions">…</a><strong class="count" id="ribbon-wait">…</strong></div>
+<div hidden data-view data-parent="" id="projects" class=spread><section class="full box" id="who-box"><h2>Who is doing what</h2><p class="note">Engineers first, idle on top, then the sessions on the Mac with the helpers they launched. Hand off near 70% context.</p><div id="who-rows"><p>…</p></div></section>
+<div class="ribbon full"><b>Executive summary</b><span id="ribbon-main">…</span><span id="ribbon-active">…</span><a class="rtile" id="ribbon-merges" href="#activity">…</a><a id="ribbon-lanes" href="#lanes">…</a><a id="ribbon-prs" href="#prs">…</a><a id="ribbon-handoff" href="#sessions">…</a><strong class="count" id="ribbon-wait">…</strong></div>
 <div class="band busy full" id="owner-wait" hidden></div>
 <div class="full cards" id="report-cards"><span class=cap>Report cards</span>
 <a href="#card-overall">Overall <b>…</b></a>
@@ -712,6 +724,67 @@ function hartPaintUpNext() {
     row.append(span, hartEl("b", [t == null ? "no ETA" : hartEtaLabel(t, st.now), stateOf(r), late].filter(Boolean).join(" · ")));
     rows.append(row);
   });
+}
+
+// Who is doing what: work.doing (factory/status/doing.py), the columns of the /status/ table; no row or job is folded.
+const HART_WHO_HEADS = ["Who", "Now", "Job", "ETA", "Last result", "Context"];
+function hartWhoPrs(list) {
+  return (Array.isArray(list) ? list : []).filter(n => Number.isInteger(n) && n > 0)
+    .map(n => hartEl("a", "#" + n, { href: "https://github.com/lnevo/hart/pull/" + n }));
+}
+// parts are text or nodes, a space between each
+function hartWhoCell(label, parts, attrs) {
+  const td = hartEl("td", null, { ...attrs, "data-label": label });
+  parts.filter(Boolean).forEach((p, i) => { if (i) td.append(" "); td.append(p); });
+  return td;
+}
+function hartWhoBlock(r, titles, now) {
+  const at = v => hartText(v) && hqWhen(v, now);
+  const note = v => v && hartEl("small", v);
+  const mark = (v, warn) => v && hartEl("span", v, warn ? { class: "warn" } : {});
+  const state = hartText(r.state) || "not sure", since = at(r.since);
+  const jobs = (Array.isArray(r.jobs) ? r.jobs : []).filter(t => t && typeof t === "object");
+  const rows = jobs.length || 1, span = { rowspan: String(rows) };
+  const projects = (Array.isArray(r.projects) ? r.projects : []).map(id =>
+    hartEl("a", titles.get(id) || hartText(id), { href: "/status/work/project.html?id=" + encodeURIComponent(id), "data-local-only": "" }));
+  const job = t => t ? [
+    hartWhoCell("Job", [hartText(t.job), hartText(t.text) || "no title to show", ...hartWhoPrs(t.prs)]),
+    hartWhoCell("ETA", [at(t.eta) || "–", mark(t.late === true && "late", true),
+      mark(hartText(t.blocked) && "blocked: " + hartText(t.blocked), true), mark(hartText(t.stage))])
+  ] : [hartWhoCell("Job", ["–"]), hartWhoCell("ETA", ["–"])];
+  const x = r.result && typeof r.result === "object" ? r.result : null;
+  const url = x ? hartText(x.url) : "";
+  const number = x && hartText(x.job);
+  const last = x ? [url.startsWith("https://github.com/") ? hartEl("a", number || "result", { href: url }) : number,
+    hartText(x.text), ...hartWhoPrs(x.prs), note([at(x.at), hartText(x.why)].filter(Boolean).join(" · "))] : ["–"];
+  const pct = Number.isInteger(r.context) ? r.context : null;
+  const context = pct == null ? ["–"] : [mark(pct + "%" + (pct > 70 ? " · Hand off" : ""), pct > 70), note(at(r.at))];
+  const first = hartEl("tr");
+  first.append(
+    hartWhoCell("Who", [hartEl("b", hartText(r.name) || "untitled"), ...projects], span),
+    hartWhoCell("Now", [mark(state, state !== "busy" && state !== "idle"), note([since && "since " + since, hartText(r.why)].filter(Boolean).join(" · "))], span),
+    ...job(jobs[0]),
+    hartWhoCell("Last result", last, span),
+    hartWhoCell("Context", context, span));
+  const body = hartEl("tbody");
+  body.append(first, ...jobs.slice(1).map(t => { const tr = hartEl("tr"); tr.append(...job(t)); return tr; }));
+  return body;
+}
+function hartPaintWho(got) {
+  const slot = document.getElementById("who-rows");
+  const say = text => slot.replaceChildren(hartEl("p", text));
+  if (!got.ok) return say(got.error);
+  const work = got.data;
+  if (!Array.isArray(work.doing)) return say("work.json has no list of who is doing what");
+  const list = work.doing.filter(r => r && typeof r === "object");
+  if (!list.length) return say("nobody is listed");
+  const titles = new Map((Array.isArray(work.projects) ? work.projects : []).filter(p => p && typeof p === "object").map(p => [p.id, hartText(p.title)]));
+  const now = Date.parse(work.built) || Date.now();
+  const head = hartEl("tr"), thead = hartEl("thead"), table = hartEl("table");
+  head.append(...HART_WHO_HEADS.map(t => hartEl("th", t)));
+  thead.append(head);
+  table.append(thead, ...list.map(r => hartWhoBlock(r, titles, now)));
+  slot.replaceChildren(table);
 }
 
 function hartPaintSuperWork(got, summary, now) {
@@ -1403,6 +1476,7 @@ function hartRefresh() {
       hartDrawn = stamp;
       hartPaintSuperLetters(summary);
       hartPaintSuperWork(work, summary, now);
+      hartPaintWho(work);
       hartPaintLedger(work);
       hartPaintOwner(summary);
       hartPaintFeed(news);
