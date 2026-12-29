@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import itertools
 import os
 import signal
 import subprocess
@@ -27,6 +28,7 @@ import mosquitto_cli as mc  # noqa: E402
 import signal_debug as sd  # noqa: E402
 
 HEAD = "track/signalhead/432"
+MODE = "track/bridge/sml_mode"
 OWNED = {
     "track/bridge/sml_mode": "enabled",
     "track/bridge/status": "online",
@@ -67,7 +69,7 @@ class SignalDebug(unittest.TestCase):
         self.flag_script = Path(tmp.name) / "flag"
         self.slept: list[float] = []
         self.sleep: Callable[[float], None] = self.slept.append
-        self.err = ""
+        self.out = self.err = ""
         self.grant(sd.GRANT)
 
     def grant(self, reason: str, holder: int = 0) -> None:
@@ -78,17 +80,17 @@ class SignalDebug(unittest.TestCase):
         self.flag_script.chmod(0o755)
 
     def go(self, broker: FakeBroker, *args: str) -> int:
-        err = io.StringIO()
+        out, err = io.StringIO(), io.StringIO()
         with (
             unittest.mock.patch.object(sd, "LOG", self.log),
             unittest.mock.patch.object(sd, "FLAG_SCRIPT", self.flag_script),
             unittest.mock.patch.object(sd, "mqtt_broker", lambda: "broker.invalid"),
             unittest.mock.patch.object(sd.time, "sleep", lambda s: self.sleep(s)),
-            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stdout(out),
             contextlib.redirect_stderr(err),
         ):
             code = sd.main(list(args or ("IH432", "Red")), run=broker)
-        self.err = err.getvalue()
+        self.out, self.err = out.getvalue(), err.getvalue()
         return code
 
     def refused(self, broker: FakeBroker, word: str) -> None:
@@ -172,6 +174,77 @@ class SignalDebug(unittest.TestCase):
                 self.assertEqual(self.go(broker), 1)
                 self.assertEqual(broker.sent[-1], (HEAD, "Flashing Yellow"))
                 self.assertEqual(signal.getsignal(stop), before)
+
+    def test_two_stop_signals_at_once_still_give_the_head_back(self) -> None:
+        for pair in itertools.permutations(sd.STOPS, 2):
+            with self.subTest(pair=pair):
+                broker = FakeBroker(OWNED)
+
+                def both(seconds: float, pair: tuple[signal.Signals, ...] = pair) -> None:
+                    signal.pthread_sigmask(signal.SIG_BLOCK, pair)
+                    for stop in pair:
+                        os.kill(os.getpid(), stop)
+                    signal.pthread_sigmask(signal.SIG_UNBLOCK, pair)
+
+                self.sleep = both
+                self.assertEqual(self.go(broker), 1)
+                self.assertEqual(broker.sent, [(HEAD, "Red"), (HEAD, "Flashing Yellow")])
+                self.assertIn("was given back", self.out)
+
+    def test_a_stop_signal_during_the_give_back_does_not_end_it(self) -> None:
+        for stop in sd.STOPS:
+            with self.subTest(stop=stop):
+                broker = FakeBroker(OWNED)
+                broker.after_send = lambda count, stop=stop: os.kill(os.getpid(), stop) if count == 2 else None
+                self.assertEqual(self.go(broker), 0)
+                self.assertEqual(broker.sent[-1], (HEAD, "Flashing Yellow"))
+
+    def test_a_stop_before_anything_is_sent_claims_no_give_back(self) -> None:
+        broker = FakeBroker(OWNED)
+        with unittest.mock.patch.object(sd, "check_ready", lambda head: os.kill(os.getpid(), signal.SIGTERM)):
+            self.assertEqual(self.go(broker), 1)
+        self.assertEqual(broker.sent, [])
+        self.assertNotIn("given back", self.out + self.err)
+
+    def test_the_give_back_waits_while_the_bridge_drops_head_messages(self) -> None:
+        for mode in ("query", "disabling", "enabling", "aborted"):
+            for after, back, code in (("enabled", "Flashing Yellow", 0), ("disabled", "Unheld", 1)):
+                with self.subTest(mode=mode, after=after):
+                    broker = FakeBroker(OWNED)
+                    steps = iter([mode, mode, after])
+                    self.sleep = lambda s, b=broker, st=steps: b.kept.update({MODE: next(st)})
+                    self.assertEqual(self.go(broker), code)
+                    self.assertEqual(broker.sent, [(HEAD, "Red"), (HEAD, back)])
+                    self.assertEqual(list(steps), [])
+
+    def test_a_give_back_sent_as_the_mode_changes_is_sent_again(self) -> None:
+        broker = FakeBroker(OWNED)
+        broker.after_send = lambda count: broker.kept.update({MODE: "query"}) if count == 2 else None
+        self.sleep = lambda s: broker.kept.update({MODE: "enabled"})
+        self.assertEqual(self.go(broker), 0)
+        self.assertEqual([p for _, p in broker.sent], ["Red", "Flashing Yellow", "Flashing Yellow"])
+
+    def test_a_mode_that_never_settles_is_reported_and_nothing_more_is_sent(self) -> None:
+        broker = FakeBroker(OWNED)
+        self.sleep = lambda s: broker.kept.update({MODE: "disabling"})
+        self.assertEqual(self.go(broker), 1)
+        self.assertEqual(broker.sent, [(HEAD, "Red")])
+        self.assertIn("may still show the test aspect", self.err)
+        self.assertNotIn("given back", self.out)
+
+    def test_a_read_that_timed_out_is_tried_again_and_never_taken_for_unheld(self) -> None:
+        for topic in (MODE, HEAD):
+            with self.subTest(topic=topic):
+                broker = FakeBroker(OWNED)
+                self.sleep = lambda s, b=broker, t=topic: b.kept.pop(t, None)
+                self.assertEqual(self.go(broker), 1)
+                self.assertEqual(broker.sent, [(HEAD, "Red")])
+                self.assertIn("trying again (no answer from the broker", self.err)
+                broker = FakeBroker(OWNED)
+                steps = iter([lambda b=broker, t=topic: b.kept.pop(t), lambda b=broker: b.kept.update(OWNED)])
+                self.sleep = lambda s, st=steps: next(st)()
+                self.assertEqual(self.go(broker), 0)
+                self.assertEqual(broker.sent[-1], (HEAD, "Flashing Yellow"))
 
     def test_jmris_newer_aspect_wins_over_the_one_it_had_at_the_start(self) -> None:
         broker = FakeBroker(OWNED)

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import re
+from collections.abc import Callable
 
 import acts
 import hook_git
@@ -110,21 +111,26 @@ def holds_layout(flag: object, cwd: str, session_id: str, flag_path: str) -> boo
 
 
 MIMIC = re.compile(r"(lcos_mqtt_mimic|mimic_bus|mimic_http)(\.py)?")
-LAUNCHERS = re.compile(r"(hart-)?python[0-9.]*|uv|pipx|env|exec|nohup|caffeinate")
+PYTHON = re.compile(r"(hart-)?python[0-9.]*")
+LAUNCHERS = re.compile(rf"{PYTHON.pattern}|uv|pipx|env|exec|nohup|caffeinate")
 
 
 def mimic_start(command: str) -> bool:
     return "mimic" in command and _starts(command, MIMIC)
 
 
-def _starts(command: str, script: re.Pattern[str]) -> bool:
+def _starts(
+    command: str,
+    script: re.Pattern[str],
+    harmless: Callable[[shell_parse.SimpleCommand], bool] = lambda cmd: False,
+) -> bool:
     try:
         commands = shell_parse.spelled_commands(command)
     except shell_parse.ParseError:
         return True
     for cmd in commands:
         names = [base(w) for w in cmd.words]
-        if not names:
+        if not names or harmless(cmd):
             continue
         if script.fullmatch(names[0]):
             return True
@@ -140,11 +146,19 @@ SIGNAL_PUBLISHERS = {"mosquitto_pub", "mosquitto_rr"}
 PUBLISH_WORD = re.compile(r"mosquitto_(pub|rr)|publish|set_retained|mosquitto_cli")
 
 
+# why: these modules read or import a file they are given and never run its main
+CHECKERS = {("-m", "ruff"), ("-m", "py_compile"), ("-m", "unittest")}
+
+
+def _checks(cmd: shell_parse.SimpleCommand) -> bool:
+    return bool(cmd.words) and bool(PYTHON.fullmatch(base(cmd.words[0]))) and tuple(cmd.words[1:3]) in CHECKERS
+
+
 def signal_test(command: str) -> bool:
     if "signal_debug" not in command:
         return False
-    return _starts(command, SIGNAL_DEBUG) or any(
-        SIGNAL_DEBUG.search(acts.inline_code(cmd)) for cmd in acts.commands(command)
+    return _starts(command, SIGNAL_DEBUG, _checks) or any(
+        SIGNAL_DEBUG.search(acts.inline_code(cmd)) for cmd in acts.commands(command) if not _checks(cmd)
     )
 
 

@@ -41,12 +41,15 @@ ASPECTS = ("Red", "Yellow", "Green", "Dark")
 FIELD = "Unheld"
 MAX_SECONDS = 60
 TRIES = 4
+SETTLE_SECONDS = 15
+UNSURE = "{} may still show the test aspect: tell the owner now"
 MODE_TOPIC = "track/bridge/sml_mode"
 BRIDGE_TOPIC = "track/bridge/status"
 JMRI_TOPIC = "track/state"
 FLAG_SCRIPT = hartlib.root.REPO_ROOT / "tools/hosts/operating.sh"
 LOG = Path.home() / "Library/Logs/hart-signal-debug.log"
 STOPS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+closing = False
 
 
 class Refused(Exception):
@@ -111,9 +114,24 @@ def check_ready(head: Head) -> None:
         raise Refused(f"JMRI does not drive {head.name} (its last word is {now or 'nothing'}); LCOS does")
 
 
-def due(head: Head) -> str:
-    # why: with SML off or changing hands JMRI's retained aspect is stale, so LCOS gets the head
-    return (head.retained(head.topic) or FIELD) if head.retained(MODE_TOPIC) == "enabled" else FIELD
+def due(head: Head) -> str | None:
+    # why: both topics were retained when the test began, so an empty read is a broker that did not answer in time
+    mode = head.retained(MODE_TOPIC)
+    if mode == "disabled":
+        return FIELD
+    aspect = head.retained(head.topic) if mode == "enabled" else ""
+    if not mode or (mode == "enabled" and not aspect):
+        raise MosquittoError(f"no answer from the broker for {head.topic if mode else MODE_TOPIC}")
+    return aspect or None
+
+
+def settled(head: Head) -> str:
+    # why: the bridge drops head messages while sml_mode is query or disabling, and JMRI does not send them again
+    for _ in range(SETTLE_SECONDS):
+        if (aspect := due(head)) is not None:
+            return aspect
+        time.sleep(1)
+    raise NotGivenBack(f"{UNSURE.format(head.name)} (sml_mode did not settle in {SETTLE_SECONDS} s)")
 
 
 def give_back(head: Head) -> str:
@@ -122,32 +140,41 @@ def give_back(head: Head) -> str:
         if attempt:
             time.sleep(1)
         try:
-            aspect = due(head)
+            aspect = settled(head)
             try:
                 head.note(aspect, "give back")
             except OSError as exc:
                 print(f"not logged ({exc}): {head.topic} {aspect}", file=sys.stderr)
             head.send(aspect)
-            # why: JMRI may have changed the aspect between the read and the send; its newer word wins
+            # why: JMRI may have changed the aspect, or sml_mode, between the read and the send
             if due(head) == aspect:
                 return aspect
         except MosquittoError as exc:
+            if trouble is None:
+                print(f"{UNSURE.format(head.name)}; trying again ({exc})", file=sys.stderr, flush=True)
             trouble = exc
-    raise NotGivenBack(
-        f"{head.name} may still show the test aspect: tell the owner now ({trouble or 'its owner kept changing'})"
-    )
+    raise NotGivenBack(f"{UNSURE.format(head.name)} ({trouble or 'it kept changing'})")
 
 
 def show(head: Head, aspect: str, seconds: int) -> str:
+    global closing
     head.note(aspect, f"test {seconds}s")
+    # why: two finallys: a stop signal that lands before the inner one sets closing still meets the outer one
     try:
-        head.send(aspect)
-        time.sleep(seconds)
-        print(f"{head.name}: sent {aspect}; LCOS reports {head.retained(head.report_topic)}")
+        try:
+            head.send(aspect)
+            time.sleep(seconds)
+            print(f"{head.name}: sent {aspect}; LCOS reports {head.retained(head.report_topic) or 'nothing'}")
+        finally:
+            closing = True
     finally:
         for stop in STOPS:
             signal.signal(stop, signal.SIG_IGN)
         back = give_back(head)
+        if back == FIELD:
+            print(f"{head.name} went to LCOS, not JMRI: JMRI stopped driving it. Tell the owner.", file=sys.stderr)
+        else:
+            print(f"{head.name} was given back to JMRI, sent {back}; no test message is retained")
     return back
 
 
@@ -163,6 +190,10 @@ def only_one(log: Path) -> Iterator[None]:
 
 
 def stopped(signum: int, _frame: object) -> None:
+    global closing
+    if closing:
+        return
+    closing = True
     raise KeyboardInterrupt(f"signal {signum}")
 
 
@@ -178,6 +209,8 @@ def main(argv: list[str] | None = None, run: Runner = mosquitto_cli.run_command)
     parser.add_argument("aspect", choices=ASPECTS)
     parser.add_argument("--seconds", type=int, default=10, choices=range(1, MAX_SECONDS + 1), metavar="1-60")
     args = parser.parse_args(argv)
+    global closing
+    closing = False
     before = [(stop, signal.signal(stop, stopped)) for stop in STOPS]
     try:
         with only_one(LOG):
@@ -191,16 +224,12 @@ def main(argv: list[str] | None = None, run: Runner = mosquitto_cli.run_command)
         print(f"signal test failed: {exc}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
-        print(f"stopped early; {args.head} was given back if a test aspect was sent", file=sys.stderr)
+        print("stopped early", file=sys.stderr)
         return 1
     finally:
         for stop, handler in before:
             signal.signal(stop, handler)
-    if back == FIELD:
-        print(f"{args.head} went to LCOS, not JMRI: JMRI stopped driving it. Tell the owner.", file=sys.stderr)
-        return 1
-    print(f"{args.head} is back under JMRI, sent {back}; no test message is retained")
-    return 0
+    return 1 if back == FIELD else 0
 
 
 if __name__ == "__main__":

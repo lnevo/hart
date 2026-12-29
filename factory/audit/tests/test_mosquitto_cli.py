@@ -82,6 +82,17 @@ class RunCommand(unittest.TestCase):
         ):
             mc.run_command(["mosquitto_sub"])
 
+    def test_a_silent_broker_is_an_error_after_the_clients_own_wait_and_ten_seconds(self) -> None:
+        for cmd, limit in (([mc.SUB, "-t", "x", "-W", "7"], 17), ([mc.PUB, "-t", "x", "-n"], 10)):
+            hang = subprocess.TimeoutExpired(cmd, limit)
+            with (
+                self.subTest(cmd=cmd),
+                unittest.mock.patch.object(mc.subprocess, "run", side_effect=hang) as ran,
+                self.assertRaisesRegex(mc.MosquittoError, f"after {limit} s"),
+            ):
+                mc.run_command(cmd)
+            self.assertEqual(ran.call_args.kwargs["timeout"], limit)
+
     def test_a_network_timeout_is_a_failure_not_the_end_of_a_read(self) -> None:
         with self.assertRaisesRegex(mc.MosquittoError, "exited 14: Error: Connection timed out"):
             mc.subscribe("broker", "track/sensor/#", run=FakeRunner(14, "", "Error: Connection timed out\n"))

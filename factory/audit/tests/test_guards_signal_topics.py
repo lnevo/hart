@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -44,6 +45,9 @@ READS = (
     f"cat > n.md <<'EOF'\n{RAW[0]}\nEOF",
     "cat tools/mqtt/signal_debug.py",
     "git log --oneline tools/mqtt/signal_debug.py",
+    "hart-python -m ruff check tools/mqtt/signal_debug.py",
+    "python3 -m py_compile tools/mqtt/signal_debug.py",
+    "hart-python -m unittest factory/audit/tests/test_signal_debug.py",
 )
 STARTS = (
     "tools/mqtt/signal_debug.py IH432 Red",
@@ -51,10 +55,21 @@ STARTS = (
     "cd tools/mqtt && python3 -m signal_debug IH432 Red",
     "bash -c 'tools/mqtt/signal_debug.py IH432 Red'",
     "cd tools/mqtt && python3 -c \"import signal_debug; signal_debug.main(['IH432', 'Red'])\"",
+    # why: the skip for -m ruff, py_compile and unittest holds for that one command, spelled exactly so
+    "python3 -m py_compile tools/mqtt/signal_debug.py && tools/mqtt/signal_debug.py IH432 Red",
+    "tools/mqtt/signal_debug.py -m ruff",
+    "python3 tools/mqtt/signal_debug.py -m unittest",
+    "python3 -m runpy tools/mqtt/signal_debug.py",
+    "python3 -m pdb tools/mqtt/signal_debug.py IH432 Red",
+    "python3 -B -m unittest tools/mqtt/signal_debug.py",
+    "cd tools/mqtt && python3 - <<'X'\nimport signal_debug\nsignal_debug.main(['IH432', 'Red'])\nX",
 )
 
 
 class MainSession(unittest.TestCase):
+    own: Path
+    other: Path
+    out: str
     setUp = yard.MainGuard.setUp
     code = yard.MainGuard.code
 
@@ -82,7 +97,12 @@ class MainSession(unittest.TestCase):
 
 
 class Subagent(unittest.TestCase):
-    setUpClass = classmethod(yard.SubagentGuard.setUpClass.__func__)  # type: ignore[attr-defined]
+    guard: Any
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.guard = load(yard.SUBAGENT_GUARD, "hart_subagent_guard_signal_test")
+
     exit_code = yard.SubagentGuard.exit_code
 
     def test_a_subagent_never_publishes_or_runs_the_signal_test_even_in_the_holders_worktree(self) -> None:

@@ -16,6 +16,7 @@ PUB = "mosquitto_pub"
 # mosquitto_sub's exit status and message when its -W wait ends: the normal end of a read of retained messages.
 TIMED_OUT_STATUS = 27
 TIMED_OUT_TEXT = "timed out"
+GRACE = 10  # seconds a client may take past its own -W wait: a broker that accepts and says nothing never ends it
 
 Runner = Callable[[Sequence[str]], "subprocess.CompletedProcess[str]"]
 
@@ -32,9 +33,13 @@ class Message(NamedTuple):
 
 
 def run_command(cmd: Sequence[str]) -> subprocess.CompletedProcess[str]:
-    """Run one mosquitto client and capture its output. MosquittoError when it cannot be started."""
+    """Run one mosquitto client and capture its output. MosquittoError when it cannot be started or hangs."""
+    words = list(cmd)
+    limit = GRACE + (int(words[words.index("-W") + 1]) if "-W" in words else 0)
     try:
-        return subprocess.run(list(cmd), capture_output=True, text=True, check=False)
+        return subprocess.run(words, capture_output=True, text=True, check=False, timeout=limit)
+    except subprocess.TimeoutExpired as exc:
+        raise MosquittoError(f"{cmd[0]} was stopped after {limit} s: the broker did not answer") from exc
     except OSError as exc:
         raise MosquittoError(f"{cmd[0]} could not be started (are the mosquitto clients installed?): {exc}") from exc
 
