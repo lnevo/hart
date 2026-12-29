@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import os
+import subprocess
 import sys
 import unittest
 from datetime import datetime, timedelta, UTC
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -165,6 +168,25 @@ class Locks(unittest.TestCase):
                 want = want.replace("locked", f"locked ({text[:80]})")
                 self.assertEqual(self.lock(text, session, hours), D.Verdict(want, rule))
                 self.assertEqual(self.lock(text, session, hours, any_lock=True).why, f"locked ({text[:80]})")
+
+    def test_a_process_id_that_another_process_has_now_is_a_gone_session(self) -> None:
+        pid, stamp, begun = os.getpid(), "%a %b %d %H:%M:%S %Y", datetime(2026, 11, 24, 23, 8, 5)
+        said = subprocess.CompletedProcess([], 0, f"{begun:{stamp}}\n", "")
+        with mock.patch.object(subprocess, "run", return_value=said):
+            for then, alive in (  # why: a lock has local time or UTC
+                (begun, True),
+                (begun.astimezone(UTC), True),
+                (begun - timedelta(hours=30), False),
+            ):
+                self.assertEqual(ship_locks.session(f"claude agent x (pid {pid} start {then:{stamp}})"), (pid, alive))
+
+    def test_an_idle_hour_is_enough_for_a_tree_one_job_made_and_six_for_another(self) -> None:
+        for name, limit in (("agent-1", 1), ("wf_1", 1), ("review-1", 1), ("other", 6), ("my-agent-1", 6)):
+            for hours in (limit - 0.1, limit + 0.1):
+                last = datetime.now(UTC) - timedelta(hours=hours)
+                with self.subTest(name, hours=hours), mock.patch.object(ship_locks, "touched", return_value=last):
+                    want = last.isoformat() if hours > limit else ""
+                    self.assertEqual(ship_locks.idle_stamp(Path("/w", name), Path("/g")), want)
 
     def test_the_part_of_a_lane_lock_that_names_its_owner(self) -> None:
         for text, part in (
