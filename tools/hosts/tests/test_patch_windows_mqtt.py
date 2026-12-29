@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import shutil
-import subprocess
 import sys
 import tempfile
-import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path[:0] = [
@@ -14,8 +13,11 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 
+with unittest.mock.patch.object(sys, "path", list(sys.path)):
+    root.use("tools/hosts/tests")
+    from win_jython import PWSH, pwsh
+
 SCRIPT = root.REPO_ROOT / "tools/hosts/windows/patch_windows_mqtt.ps1"
-SHELL = shutil.which("pwsh") or shutil.which("powershell")
 
 MQTT = 'class="jmri.jmrix.mqtt.configurexml.MqttConnectionConfigXml"'
 LCC = 'class="jmri.jmrix.openlcb.configurexml.ConnectionConfigXml"'
@@ -26,7 +28,7 @@ def _profile(*connections: str) -> str:
     return f'<?xml version="1.0" encoding="UTF-8"?>\n<profile>\n  <!-- café -->\n  <connections>\n{body}\n  </connections>\n</profile>\n'
 
 
-@unittest.skipUnless(SHELL, "no PowerShell on this host")
+@unittest.skipUnless(PWSH, "no PowerShell on this host")
 class PatchWindowsMqttTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
@@ -34,27 +36,16 @@ class PatchWindowsMqttTest(unittest.TestCase):
         self.profile = self.tmp / "My_JMRI_Railroad.jmri" / "profile"
         (self.profile / "node-a").mkdir(parents=True)
 
-    def _run(self) -> str:
-        out = subprocess.run(
-            [SHELL, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(SCRIPT), "-Root", str(self.tmp)]
-            + ["-Broker", "10.1.2.3"],
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        return out.stdout
+    def _run(self, options: str = " -Broker 10.1.2.3", code: int = 0) -> str:
+        *out, ended = pwsh("& {} -Root {}" + options + '; "exit $LASTEXITCODE"', SCRIPT, self.tmp)
+        self.assertEqual(ended, f"exit {code}")
+        return "\n".join(out)
 
     def test_unfilled_copy_stops_and_changes_nothing(self):
         node = self.profile / "node-a" / "profile.xml"
         before = _profile(f'<connection address="192.168.77.2" {MQTT}/>')
         node.write_text(before, encoding="utf-8")
-        done = subprocess.run(
-            [SHELL, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(SCRIPT), "-Root", str(self.tmp)],
-            capture_output=True,
-            text=True,
-        )
-        self.assertEqual(done.returncode, 1)
-        self.assertIn("no broker address", done.stdout)
+        self.assertIn("no broker address", self._run("", code=1))
         self.assertEqual(node.read_text(encoding="utf-8"), before)
 
     def test_patches_shared_and_node_profiles_mqtt_only(self):
