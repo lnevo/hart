@@ -271,6 +271,14 @@ paths = [
 ]
 source = ["jmri/layouts/hart/output/tables.xml"]
 
+# source: the LCOS mast sheets' data and the page that shows it may also differ when the PR's diff touches
+# lcos_head_rules.py. Before the next kind, which frees the same paths for the snapshot alone.
+# why: the script words the sheets itself (its level names, for one), so a change of wording has no data file in the diff
+[[kind]]
+name = "source"
+paths = ["outputs/www/data/lcos-sheets.json", "site/data/lcos-sheets.json", "site/library/lcos-sheets.html"]
+source = ["docs/wiring/scripts/lcos_head_rules.py", "jmri/layouts/hart/data/schematic/sml_resolved.json"]
+
 # source: the LCOS mast sheets' data and the two library pages filled from it may differ when the PR's diff touches the
 # signal twin's stored snapshot, which lcos_head_rules.py builds them from. It also reads masts.csv, the devices CSVs,
 # wiring.csv and docs/wiring/README.md; a PR that changes one of those and not the snapshot is compared byte for byte.
@@ -283,13 +291,22 @@ paths = [
 source = ["jmri/layouts/hart/data/schematic/sml_resolved.json"]
 
 # source: the wiring deck names the planned heads from the head tables of docs/wiring/README.md (write_inventory.py,
-# head_plan.py), so it may differ when the PR's diff touches that file; otherwise its zip members must match. It also
-# reads the devices CSVs and wiring.csv, which are not listed. Ahead of the zip kind, since the first kind whose glob
-# matches wins.
+# head_plan.py), so it may differ when the PR's diff touches that file or write_inventory.py; otherwise its zip members
+# must match. It also reads the devices CSVs and wiring.csv, which are not listed. Ahead of the zip kind, since the first
+# kind whose glob matches wins.
+# why: write_inventory.py words each node's place ("West - Main"), which the deck prints
 [[kind]]
 name = "source"
 paths = ["outputs/docs/wiring/Wiring_Schematic.pptx"]
-source = ["docs/wiring/README.md"]
+source = ["docs/wiring/README.md", "docs/wiring/scripts/write_inventory.py"]
+
+# source: the LCOS signal plan may differ when the PR's diff touches hartlib's wiring.py; otherwise its zip members must
+# match. Ahead of the zip kind, since the first kind whose glob matches wins.
+# why: its digicon_rows() words each head's board location, which the workbook prints
+[[kind]]
+name = "source"
+paths = ["outputs/docs/wiring/lcos/lcos_signal_manager_config_plan.xlsx"]
+source = ["tools/hartlib/src/hartlib/layout/wiring.py"]
 
 # source: the remote dispatcher's profile zip may differ when the PR's diff touches a file build_remote_profile.py packs
 # or reads, or the builder.
