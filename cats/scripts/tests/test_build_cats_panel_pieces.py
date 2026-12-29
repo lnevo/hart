@@ -294,6 +294,17 @@ class StationPlates(unittest.TestCase):
             self.assertLess(row["WEST YARD"], row["BRICK"])
             self.assertEqual([n for n in cells if n.startswith("HELIX TO")], [])
 
+    def test_each_coil_has_its_tag_on_the_outside(self):
+        """H1 west of Main's west coil; the other tags east of theirs, in the next cell of the coil's row."""
+        for desk in ("HART_CTC.xml", "HART_ABS.xml"):
+            sections = list(self.root(desk).iter("SECTION"))
+            at = lambda s: (int(s.get("X")), int(s.get("Y")))
+            coils = sorted((at(s) for s in sections if s.find("IMAGE") is not None), key=lambda c: (c[1], c[0]))
+            tags = {at(s): n.get("NAME") for s in sections for n in s.findall("SEC_NAME")}
+            self.assertEqual(len(coils), 4, desk)
+            past = [(1, 0), (1, 0), (-1, 0), (1, 0)]
+            self.assertEqual([tags.get((x + dx, y)) for (x, y), (dx, _) in zip(coils, past)], ["H1", "H2", "H1", "H2"])
+
     def test_a_name_with_no_free_cell_stops(self):
         with self.assertRaisesRegex(B.CatsPanelError, "no free cell on the desk for Brick's plate 'BRICK'"):
             B.station_plates(B.Grid(self.cats, (0, 0)), [Spot("Brick", 5, 9, 1)], {}, [])
@@ -345,7 +356,8 @@ class StationPlates(unittest.TestCase):
 
 
 class HelixCoils(unittest.TestCase):
-    """cats_panel_look: a helix track run on, its name kept off the coil, and a band stood left."""
+    """cats_panel_look: a helix track run on, its name kept off the coil, the labels past track ends, and a band
+    stood left."""
 
     BAND = {"nodes": {"H": {"sub": "helix"}, "S": {}}, "strands": {"e1": {"src": ("S", "B"), "dst": ("H", "A")}}}
 
@@ -379,6 +391,34 @@ class HelixCoils(unittest.TestCase):
         P.labels = {(9, 4): ("HELIX OUTER", "UPLEFT", "FONT_LABEL"), (6, 4): ("K-1 AND K-2", "UPLEFT", "FONT_LABEL")}
         with self.assertRaisesRegex(B.CatsPanelError, "runs into the helix coil"):
             LOOK.helix_coils(self.cats, P, 0, self.BAND)
+
+    def test_the_sheets_tag_stands_past_the_coil_on_either_side(self):
+        band = {**self.BAND, "nodes": {"H": {"sub": "helix", "helix_tag": "H1"}, "S": {}}}
+        P = self.panel()
+        self.assertEqual(LOOK.helix_coils(self.cats, P, 0, band), [(10, 4)])
+        self.assertEqual(P.labels, {(11, 4): ("H1", "CENT", "FONT_LABEL")})
+        P = self.panel()
+        P.shared = {((3, 4), "LEFT"): ((40, 16), "RIGHT")}
+        self.assertEqual(LOOK.helix_coils(self.cats, P, 0, band), [(2, 4)])
+        self.assertEqual(P.labels, {(1, 4): ("H1", "CENT", "FONT_LABEL")})
+        P = self.panel()
+        LOOK.shift_band(P, set(P.cells), -2)
+        P.shared = {((1, 4), "LEFT"): ((40, 16), "RIGHT")}
+        with self.assertRaisesRegex(B.CatsPanelError, "no clear spot on the desk for the label 'H1'"):
+            LOOK.helix_coils(self.cats, P, 0, band)
+
+    def test_a_connector_track_runs_on_and_its_label_stands_clear_of_its_end(self):
+        band = {"nodes": {}, "strands": {}}
+        label = ("A: TO MAIN", "LEFTCENT", "FONT_LABEL")
+        P = self.panel()
+        P.titles = ["MAIN LEVEL"]
+        P.labels[(10, 4)] = label
+        LOOK.link_ends(self.cats, P, 0, band, 2)
+        self.assertEqual(P.cells[(11, 4)], {"HORIZONTAL": self.key})
+        self.assertIn(((11, 4), "RIGHT"), P.shared)
+        [(at, (text, loc, font))] = P.labels.items()
+        self.assertEqual((text, at[1], font), ("A: TO MAIN", 4, "FONT_LABEL"))
+        self.assertGreaterEqual(self.cats.text_box(at, loc, text, font)[0], 12 * self.cats.GRID_PX + LOOK.END_GAP_PX)
 
     def test_a_band_stands_left_as_far_as_the_margin(self):
         P = self.panel()

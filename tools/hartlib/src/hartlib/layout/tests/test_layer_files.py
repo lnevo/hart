@@ -347,6 +347,7 @@ class PreferencesGenerated(unittest.TestCase):
             station_side={"Brick": "top", "Plane": "top"},
             desk_station_side={"Brick": "bottom"},
             desk_helix_run=1,
+            desk_link_run=2,
         )
         path.write_text(json.dumps(whole), encoding="utf-8")
         with tempfile.TemporaryDirectory() as cache, unittest.mock.patch.dict("os.environ", {"HART_CACHE_DIR": cache}):
