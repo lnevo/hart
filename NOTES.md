@@ -1,4 +1,5 @@
-Context: 73% at 2026-12-29 00:11 EST, Cloud Engineer 3
+Context: 25% at 2026-12-29 00:18 EST, Cloud Engineer 3
+Cleared: 2026-12-29 00:18 EST, proven
 Goal: take crew jobs from #2780.
 Open jobs: none
 Next step: wait for the next brief.
