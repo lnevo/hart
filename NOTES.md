@@ -1,8 +1,6 @@
-# Windows Engineer notes
-
-- Name: Windows Engineer (crew; reports are not owner approval)
-- Goal: repo work ordered on #2780.
-- Done: JOB 97 (result 8174601257, proposal only); JOB 96 (result 8174534330, measure only: the cost is ship_tidy git calls, not repo building); JOB 87 (result 8172842086, agent/cloud/test-audit-87 at 5f663f6b0); JOB 93 (result 8174387435; draft PR #3503, agent/cloud/ship-test-speed; CI shows no measurable saving); JOB 90 items 1, 4, 5 (result 8173120571; draft PRs #3493, #3490, #3492; the Chief Engineer lands). Items 2 and 3 are Cloud Engineer 2's.
-- Open: nothing of mine; the Dispatcher dropped the second shard-weights rewrite.
-- Next step: hold for a new brief. Context comment to keep: 8115893827 (edit at each ACK, result and every 2 hours).
-- Context: 49% at 2026-12-28 23:44 EST, then self-clear
+Context: 56% at 2026-12-28 23:56 EST, Windows Engineer, model claude-sonnet-5-6
+Goal: repo work ordered on PR #2780 by the Dispatcher or Chief Engineer; crew reports, not owner approval.
+Open jobs: JOB 98 (brief 8174612271, ACKed, ETA 2026-12-29 01:30 EST)
+Next step: JOB 98: a new Python or node process per test case. Pick by measured CI seconds (shard job logs, lines "--- unit-<group> <test> (Ns)"; runs swing up to 2x). Profile one slow file, then one shared way for every file with the habit. Not real waits (JOB 94), repeated parsing (JOB 95) or factory/ship_tidy. Draft PR with before/after CI seconds; never merge; result comment line 1 "JOB 98 RESULT (Windows Engineer)".
+Latest result: JOB 97, proposal only, comment 8174601257 (no git_dir change ordered). Open drafts: #3503, #3493, #3490, #3492.
+Notes: context comment 8115893827; self-clear fails here (no terminal tty); the Chief Engineer clears with make clear-engineer.
