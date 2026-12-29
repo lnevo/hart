@@ -422,11 +422,11 @@ class Life(JobCase):
         main, cloud = self.repo(), {"agent": "cloud"}
         for name in ("review", "busy", "early", "asked", "shipped"):
             git(self.tree(main, name, f"agent/claude/{name}"), "checkout", "-q", "--detach")
-        for name in ("review", "busy", "early", "asked", "shipped", "gone", "new"):
-            jr.start(f"agent/claude/{name}")
+        for name in ("review", "busy", "early", "asked", "shipped", "gone", "new", "lane"):
+            jr.start(f"agent/claude/{name}", ("plan", "L1") if name == "lane" else ("", ""))
         jr.start("", LANE, who=cloud)
         long_ago = (jr.now() - timedelta(hours=5)).isoformat()
-        for name in ("review", "busy", "asked", "shipped", "gone", "rerail--w3a"):
+        for name in ("review", "busy", "asked", "shipped", "gone", "rerail--w3a", "plan--l1"):
             self.put(name, {"due": long_ago})
         self.put("early", {"due": (jr.now() - timedelta(hours=1)).isoformat()})
         self.put("asked", {"blocked_on": {"why": "colour", "kind": "owner"}})
@@ -450,7 +450,9 @@ class Life(JobCase):
             jr.end_stale(main)
         with mock.patch.object(jr, "git", return_value=""):
             jr.end_stale(main)
-        self.assertEqual(self.warnings(lambda: jr.end_stale(self.root / "none"))[0][:36], "warning: the job record was not writ")
+        self.assertEqual(
+            self.warnings(lambda: jr.end_stale(self.root / "none"))[0][:36], "warning: the job record was not writ"
+        )
         self.assertEqual(self.one()["state"], "running")
 
     def test_a_new_run_of_an_ended_job_keeps_the_old_times(self) -> None:

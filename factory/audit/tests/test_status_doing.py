@@ -112,6 +112,23 @@ class Engineers(unittest.TestCase):
         self.assertEqual(row(comments, notes("05:02", "JOB 98")).state, "busy")
         self.assertEqual(row([*comments, said("05:30", "## JOB 98 RESULT: audit")], notes("05:31")).state, "idle")
 
+    def test_one_ack_may_name_two_jobs_and_talk_of_an_ack_is_none(self) -> None:
+        briefs = [said("05:00", BRIEF), said("05:00", f"JOB 99 BRIEF: {CE2}: more")]
+        both = said("05:01", f"{CE2}: ACK JOBS 98 and 99, ETA 01:30 EST")
+        got = row([*briefs, both], notes("05:02", "JOB 98, 3 draft PRs; JOB 99, 2 of 3 parts"))
+        self.assertEqual((got.state, [t.job for t in got.jobs], got.why), ("busy", ["JOB 98", "JOB 99"], ""))
+        talk = said("05:01", f"{CE2}: no ACK JOB 98 seen yet")
+        self.assertEqual(row([briefs[0], talk], notes("04:00")).state, "ordered")
+
+    def test_an_edit_of_an_old_result_ends_no_newer_round(self) -> None:
+        first = said("05:05", f"JOB 98 RESULT ({CE2})", edited="05:30")
+        again = said("05:10", f"JOB 98 BRIEF: {CE2} (review fixes)")
+        self.assertEqual(
+            row([said("05:00", BRIEF), first, again, ack("05:11")], notes("05:12", "JOB 98")).state, "busy"
+        )
+        second = [said("05:00", BRIEF), first, said("05:06", f"JOB 98 second pass ACK ({CE2})")]
+        self.assertEqual(row(second, notes("05:31")).state, "idle")
+
     def test_only_the_owners_comments_are_read(self) -> None:
         forged = [said("05:00", BRIEF, "someone"), {"author": None, "body": BRIEF, "createdAt": z("05:00")}, None]
         got = row(forged, notes("04:00"))
@@ -124,6 +141,8 @@ class Engineers(unittest.TestCase):
             ("ETA 2026-12-29 01:30 EST (I clear first).", "2026-12-29T01:30:00-05:00"),
             ("ETA per PR: 1 pictures 00:30; 2 guards 23:40 (all EST).", "2026-12-29T00:30:00-05:00"),
             ("review fixes, push by 01:15 EST. Crew report", "2026-12-29T01:15:00-05:00"),
+            ("ETA 01:30 EST; started 22:25 EST", "2026-12-29T01:30:00-05:00"),
+            ("ETA about 1 hour 30 minutes", "2026-12-29T00:00:00-05:00"),
             ("ETA 05:15 UTC", "2026-12-29T00:15:00-05:00"),
             ("ETAs: (1) list, about 40 minutes; (2) draft PR, about 2.5 hours.", "2026-12-29T01:00:00-05:00"),
             ("ETA 23:45. Crew report, posted 00:50", "2026-12-28T23:45:00-05:00"),
@@ -150,7 +169,16 @@ class Engineers(unittest.TestCase):
         self.assertEqual((alone.job, alone.prs, alone.why), ("JOB 98", [3509, 3511], "from its notes only"))
 
     def test_a_private_title_or_a_strange_link_is_left_out(self) -> None:
-        for title in ("fix /Users/x/y", "see ~/notes", "box 10.0.0.7", "mail a@b.c", "C:\\Users", "a secret name"):
+        more = ("see /Volumes/Data/x", "fix /srv/www/x", "path $HOME/x", "box fe80::1")
+        for title in (
+            "fix /Users/x/y",
+            "see ~/notes",
+            "box 10.0.0.7",
+            "mail a@b.c",
+            "C:\\Users",
+            "a secret name",
+            *more,
+        ):
             got = row([said("05:00", f"JOB 98 BRIEF: {CE2}: {title}")], notes("04:00"))
             self.assertEqual([(t.job, t.text) for t in got.jobs], [("JOB 98", "")], title)
         self.assertEqual(doing.plain("www/home/ and factory/audit, 12:30", lambda _t: False)[:9], "www/home/")

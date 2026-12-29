@@ -419,13 +419,13 @@ def condition(job: Job, live: Collection[str] | None, trees: Collection[str], at
 
 
 def over(job: Job, places: Mapping[str, Path], at: datetime) -> bool:
-    """A job of this Mac with no PR that is past due and whose worktree is gone, or was not touched for IDLE_END."""
-    if job["state"] != "running" or job["pr"] or job["blocked_on"] or not job["branch"]:
+    """A job of this Mac with no lane and no PR, IDLE_END past due, whose worktree is gone or as long untouched."""
+    if job["state"] != "running" or job["pr"] or job["blocked_on"] or job["lane"] or not job["branch"]:
         return False
-    if job["who"].get("agent") in REMOTE or (due := local(job["due"])) > at:
+    if job["who"].get("agent") in REMOTE or at - local(job["due"]) <= IDLE_END:
         return False
     place = {link(name): path for name, path in places.items()}.get(link(job["branch"]))
-    return place is None or (at - due > IDLE_END and idle(place, at))
+    return place is None or idle(place, at)
 
 
 def idle(place: Path, at: datetime) -> bool:
@@ -433,7 +433,7 @@ def idle(place: Path, at: datetime) -> bool:
 
     try:
         gitdir = Path(git(place, "rev-parse", "--absolute-git-dir"))
-        last = ship_locks.newest(place, gitdir, time.monotonic() + LOOK_MOST)
+        last: float = ship_locks.newest(place, gitdir, time.monotonic() + LOOK_MOST)
     except (OSError, ValueError, subprocess.SubprocessError):
         return False
     return at.timestamp() - last > IDLE_END.total_seconds()

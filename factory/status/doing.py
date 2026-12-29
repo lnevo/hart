@@ -26,21 +26,22 @@ ORDERS_PR = 2780
 NAMED = "|".join(map(re.escape, engineer.NAMES))
 BRIEF = re.compile(rf"JOB (\d+) BRIEF: ({NAMED})\s*(?::\s*(.+)|\((.+)\))?")
 RESULT = re.compile(r"JOB (\d+) RESULT\b")
-ACK = re.compile(r"\bACK JOB (\d+)\b|JOB (\d+)(?: [a-z ]{1,30})? ACK\b")
+NUMBERS = r"(?:S \d+(?:(?:\s*(?:,|&|and\b))+\s*\d+)*| \d+)\b"
+ACK = re.compile(rf"(?:(?:{NAMED}): )?(?:ACK (JOB{NUMBERS})|(JOB{NUMBERS})(?: [a-z ]{{1,30}})? ACK\b)")
 HEAD_SHA = re.compile(r",? head [0-9a-f]{7,40}\b")
 OPEN_JOBS = re.compile(r"(?:- )?Open jobs:(.*)", re.I)
 LATEST = re.compile(r"(?:- )?Latest result:(.*)", re.I)
-JOBS = re.compile(r"\bJOBS? (\d+(?:(?:\s*(?:,|&|and\b))+\s*\d+)*)")
+JOBS = re.compile(rf"\bJOB{NUMBERS}")
 OWN_PR = re.compile(r"(?:^|[.;] )Draft(?: PRs?)? #(\d{2,6})\b", re.M)
 NOTED_PR = re.compile(r"#(\d{2,6})\b")
 SENTENCE_END = re.compile(r"\.\s|\bJOBS? (\d+)")
 ETA = re.compile(r"\bETAs?\b|\bpush by\b", re.I)
-ETA_END = re.compile(r"\n\s*\n|\bCrew report\b", re.I)
+ETA_END = re.compile(r"\n\s*\n|\bCrew report\b|\b(?:started|began)\b", re.I)
 CLOCK = re.compile(r"(?:\b(20\d\d-\d\d-\d\d) )?\b([01]\d|2[0-3]):([0-5]\d)\b(?: (UTC)\b)?")
-LENGTH = re.compile(r"\b(\d{1,3}(?:\.\d+)?) (minute|hour)s?\b")
+LENGTH = re.compile(r"\b(?:(\d{1,3}(?:\.\d+)?) hours?\b(?:,? (?:and )?)?)?(?:\b(\d{1,3}(?:\.\d+)?) minutes?\b)?")
 PRIVATE = re.compile(
-    r"(?<![\w.])/(?:Users|home|private|var|tmp|etc|opt|root|mnt)\b|~/|\b[A-Z]:\\|\\\\|\S@\S"
-    r"|\b\d{1,3}(?:\.\d{1,3}){3}\b|(?:[0-9a-f]{0,4}:){4,}[0-9a-f]{0,4}",
+    r"(?<![\w.])/(?:Users|Volumes|home|private|srv|var|tmp|etc|opt|root|mnt)\b|~/|\$\{?HOME\b|\b[A-Z]:\\|\\\\|\S@\S"
+    r"|\b\d{1,3}(?:\.\d{1,3}){3}\b|(?:[0-9a-f]{0,4}:){4,}[0-9a-f]{0,4}|\b[0-9a-f]{1,4}::",
     re.I,
 )
 COMMENT_URL = re.compile(rf"https://github\.com/{re.escape(github_prs.REPO_SLUG)}/pull/{ORDERS_PR}#issuecomment-\d+")
@@ -142,8 +143,14 @@ def eta(ack: str, at: datetime) -> datetime | None:
             when += timedelta(days=1)
         found.append(when)
     if not found:
-        found = [at + timedelta(**{f"{unit}s": float(count)}) for count, unit in LENGTH.findall(said)]
+        lengths = [(float(h or 0), float(m or 0)) for h, m in LENGTH.findall(said) if h or m]
+        found = [at + timedelta(hours=h, minutes=m) for h, m in lengths]
     return max(found, default=None)
+
+
+def own(job: Order, line: str) -> None:
+    if not job.owner and (named := re.search(NAMED, line)):
+        job.owner = named[0]
 
 
 def orders(comments: Iterable[Any]) -> dict[int, Order]:
@@ -162,20 +169,19 @@ def orders(comments: Iterable[Any]) -> dict[int, Order]:
             job = out.setdefault(int(m[1]), Order(int(m[1])))
             job.owner, job.briefed = m[2], at
             job.title, job.again = m[3] or job.title, HEAD_SHA.sub("", m[4] or "")
+            job.done = job.posted
         elif m := RESULT.match(line):
             job = out.setdefault(int(m[1]), Order(int(m[1])))
             job.posted, job.result = at, c
             job.done = max(at, moment(c.get("updatedAt") or c["createdAt"]))
-        elif m := ACK.search(line):
-            number = int(m[1] or m[2])
-            job = out.setdefault(number, Order(number))
-            if not job.working:
-                job.began = at
-            job.acked, job.ack = at, c["body"]
-        else:
-            continue
-        if not job.owner and (named := re.search(NAMED, line)):
-            job.owner = named[0]
+            own(job, line)
+        elif m := ACK.match(line):
+            for number in numbers(m[0]):
+                job = out.setdefault(number, Order(number))
+                if not job.working:
+                    job.began = at
+                job.acked, job.ack = at, c["body"]
+                own(job, line)
     return out
 
 
@@ -185,7 +191,7 @@ def noted(notes: str, line: re.Pattern[str]) -> str | None:
 
 
 def numbers(text: str) -> list[int]:
-    return [int(n) for group in JOBS.findall(text) for n in re.findall(r"\d+", group)]
+    return [int(n) for m in JOBS.finditer(text) for n in re.findall(r"\d+", m[0])]
 
 
 def open_in_notes(notes: str) -> set[int] | None:

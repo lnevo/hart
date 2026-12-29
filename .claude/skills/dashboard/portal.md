@@ -12,7 +12,7 @@ The minute portal build counts the lanes missing data (`factory/status/work_chec
 
 A lane's ETA is the due time of its job's record (`make jobs`), worked out from the usual times when the job starts and again when its PR opens.
 
-A merge or a close on GitHub ends the lane when it has no other open PR; a lane with another open PR keeps its ETA. A job with no PR ends when its worktree is removed (`make wt-rm`, or the sweep). The five-minute sync ends the rest (`end_stale` in `factory/repo/job_record.py`): a job past its due time whose worktree is gone, or one 3 hours past it in a worktree where nothing changed for 3 hours.
+A merge or a close on GitHub ends the lane when it has no other open PR; a lane with another open PR keeps its ETA. A job with no PR ends when its worktree is removed (`make wt-rm`, or the sweep). The five-minute sync ends the rest (`end_stale` in `factory/repo/job_record.py`): a job 3 hours past its due time whose worktree is gone or did not change for 3 hours. A job that names a project lane is never ended this way: its lane stays on the page as lost.
 
 ## Who is doing what
 
