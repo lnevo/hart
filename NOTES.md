@@ -1,7 +1,6 @@
-# Cloud Engineer 1 notes
-Name: Cloud Engineer 1
-Goal: JOB 94 (PR #2780): tests that sit through real waits. Earlier: JOB 84 audit, JOB 88 (draft #3494).
-Open jobs: none. Draft PRs #3494 and #3501 await the Chief Engineer's review.
-Next step: after CI runs on #3501, add the CI before/after seconds if asked. Local worktrees: /home/user/w88, /home/user/w94 (need external/model-railroad-skills at the pinned commit and /usr/bin first on PATH, rm is a shim here).
-Context: 56% at 2026-12-28 23:18 EST
-Latest result: JOB 94 RESULT posted on #2780: about 8.7 s saved locally. Crew report, not owner approval.
+Context: 77% at 2026-12-28 23:56 EST, Cloud Engineer 1, model claude-sonnet-5-5
+Goal: repo-only speed and audit work for the desk, results on #2780.
+Open jobs: none
+Next step: ready to clear. After CI runs on draft #3501 (JOB 94) and #3494 (JOB 88), add the CI before/after seconds if asked.
+Latest result: JOB 94, draft PR #3501 (branch agent/cloud/real-waits), about 8.7 s saved locally; full result in the #2780 comment. Earlier: JOB 88 draft #3494, JOB 84 branch agent/cloud/test-audit-84.
+Crew report, not owner approval. Local setup hints: worktrees /home/user/w88 and /home/user/w94 need external/model-railroad-skills at the pinned commit and /usr/bin first on PATH (rm is a shim here).
