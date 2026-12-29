@@ -18,11 +18,15 @@ readline.createInterface({ input: process.stdin }).on('line', async (line) => {
   console.error = console.warn = (...a) => { stderr += util.format(...a) + '\n' }
   const fail = (e) => { stderr += String((e && e.stack) || e); status = 1 }
   process.on('unhandledRejection', fail)
-  try { await vm.runInNewContext(code, { require, console, process: { argv: ['node', ...argv] } }) }
+  const proc = { argv: ['node', ...argv] }
+  try { await vm.runInNewContext(code, { require, console, process: proc }) }
   catch (e) { fail(e) }
   // node reports a rejection nobody handled only after the microtasks drain
   await new Promise(setImmediate)
   process.off('unhandledRejection', fail)
+  // the job's own code sets exitCode on proc, a module it requires sets it on the host's process
+  status = status || Number(proc.exitCode || process.exitCode || 0)
+  process.exitCode = 0
   for (const key of Object.keys(require.cache)) delete require.cache[key]
   process.stdout.write(JSON.stringify({ status, stdout, stderr }) + '\n')
 })
@@ -41,7 +45,10 @@ atexit.register(stop)
 
 
 def run(code: str, *argv: str, timeout: float = 60) -> subprocess.CompletedProcess[str]:
-    """What `node -e code argv...` answers: its console output, and returncode 1 when it throws."""
+    """What `node -e code argv...` answers: its console output, and returncode 1 when it throws, else its exitCode.
+
+    Not node -e: no process.exit, and work pending after the reply (timers, I/O callbacks) is not seen; a test that
+    needs those runs `node -e` itself."""
     if _HOSTS and _HOSTS[0].poll() is not None:
         stop()
     if not _HOSTS:

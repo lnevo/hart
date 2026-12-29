@@ -373,6 +373,7 @@ class ExamAnswers(unittest.TestCase):
         self.assertLess(first_ok, len(lists) * 0.6)
 
 
+@unittest.skipUnless(shutil.which("node"), "node not installed")
 class SectionNames(unittest.TestCase):
     def test_guide_game_and_cards_share_sections(self):
         index = INDEX.read_text()
