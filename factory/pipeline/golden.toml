@@ -299,6 +299,16 @@ name = "source"
 paths = ["outputs/www/data/layout-index-cats.json", "site/data/layout-index-cats.json", "site/layout/index.html"]
 source = ["cats/panels/HART_CTC.xml", "jmri/layouts/hart/output/tables.xml"]
 
+# source: the layout index may also differ when the PR's diff touches the schematic picture. A PR that changes the picture
+# frees the whole index file, not only its hash line. Before the tables file's kind below, which frees the same paths for
+# the tables file alone.
+# why: build_layout_index.py computes one hash of the panel and the renderer's scripts, writes it into the index and the
+# why: picture's stamp, and fails when the two differ
+[[kind]]
+name = "source"
+paths = ["outputs/www/data/layout-index.json", "site/data/layout-index.json"]
+source = ["www/assets/layout/HART_le_schematic.png", "jmri/layouts/hart/output/tables.xml"]
+
 # source: the wiring inventory may also differ when the PR's diff touches write_inventory.py or hartlib's wiring.py.
 # Before the kind below that frees the same paths for the tables file alone.
 # why: write_inventory.py words each node's location, and wiring.py each wired head's place
