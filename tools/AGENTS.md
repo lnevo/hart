@@ -9,7 +9,6 @@ Rules for CPython code under `tools/`, on top of the root [`AGENTS.md`](../AGENT
 - CPython tools import `hartlib`; Jython scripts inside JMRI never do. The repo is not installed: find the root with `hartlib.root.REPO_ROOT` and other folders with `hartlib.root.use("factory/audit")`, never `Path(__file__).parents[N]` or `sys.path.insert`. `hartlib` and the packages `hartlayout` (jmri/lib) and `hartops` (ops/lib) are never installed in a virtual environment: every script loads the copy next to it (`check:hartlib-not-installed`).
 - `# why:` marks a comment that gives a reason the code cannot show. A change adds no comment lines to Python and grows no docstring: the why goes in a test, an ADR or the commit.
 - Avoid: copied helpers, `from None`, `sys.exit` in library code, dates in comments, tests that search source, bare dicts for records, `exec` or `globals()` parts. The background page lists the habits.
-- Fix the cause, not the symptom: a check that fails stays failing until the code or data it checks is right; never loosen a check or add an exclusion to make it pass unless the brief says so.
 - A file over its line limit may not grow against the base commit; new files go under it. The limits are 800 lines for `.py` and `.js` files and 500 for `.sh` files.
 
 ## Shared skills plugin
