@@ -6,7 +6,7 @@
 const state = { sensors: {}, turnouts: {}, heads: {}, layout: null, level: "" };
 
 // Level tabs, in this order; a layout record carries `level` (build: lcos_mqtt_mimic.load_layout).
-const LEVEL_TITLES = { staging: "Staging", main: "Main", upper: "Upper" };
+const LEVEL_TITLES = { staging: "Lower", main: "Main", upper: "Upper" };
 
 // The record lists a layout holds; each record has `level` and `plant`.
 const KINDS = ["turnouts", "blocks", "heads"];

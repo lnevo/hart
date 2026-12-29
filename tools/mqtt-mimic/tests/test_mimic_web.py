@@ -489,7 +489,7 @@ class Render(unittest.TestCase):
         self.assertEqual(
             [(_text(b), b["attrs"]) for b in _elements(tabs)],
             [
-                ("Staging", {"class": "tab", "data-level": "staging"}),
+                ("Lower", {"class": "tab", "data-level": "staging"}),
                 ("Main", {"class": "tab on", "data-level": "main"}),
                 ("Upper", {"class": "tab", "data-level": "upper"}),
             ],
