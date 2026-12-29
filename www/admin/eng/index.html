@@ -2428,7 +2428,7 @@ function renderCiSteps() {
   body.innerHTML = `<div class="tbl-scroll" tabindex="0" role="region" aria-label="CI step times"><table class="ledger"><thead><tr><th>Job</th><th>Step</th><th class="num">Median</th><th class="num">Runs</th></tr></thead><tbody>${c.rows.slice(0, 15).map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td class="num"><strong>${fmt(r[2])}</strong></td><td class="num">${esc(r[3])}</td></tr>`).join("")}</tbody></table></div>`;
 }
 
-/* The feed's test_shards (build_times_shards.py): one run's three shards, each job's and each test file's seconds from the job logs. */
+/* The feed's test_shards (build_times_shards.py): one run's three shards, each job's, test file's and slowest test's seconds from the job logs. */
 const SHARD_ROWS = 8;
 function shardTable(label, heads, rows) {
   return `<div class="tbl-scroll" tabindex="0" role="region" aria-label="${esc(label)}"><table class="ledger shards"><thead><tr>${heads.map((h, i) => `<th${i ? ' class="num"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td${i ? ' class="num"' : ""}>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
@@ -2444,6 +2444,7 @@ function renderShards() {
   const slow = t.shards.reduce((a, b) => b.wall_s > a.wall_s ? b : a);
   const secs1 = n => (n < 10 ? n.toFixed(1) : Math.round(n)) + " s";
   const fileRow = f => [`<span class="step-title">${esc(f[1])}</span><span class="step-desc">in ${esc(f[0].split(" (")[0])} · ${esc(f[2])} ${f[2] === 1 ? "test" : "tests"}</span>`, `<strong>${secs1(f[3])}</strong>`];
+  const testRow = r => { const at = r[1].lastIndexOf("."); return [`<span class="step-title">${esc(r[1].slice(at + 1))}</span><span class="step-desc">${esc(r[1].slice(0, at))}, in ${esc(r[0].split(" (")[0])}</span>`, `<strong>${secs1(r[2])}</strong>`]; };
   win.textContent = `${t.pr ? "PR #" + t.pr : "A " + (t.event === "push" ? "push to " : "run of ") + t.branch}, ${String(t.t).replace("T", " ").replace("Z", " UTC")}: the newest run read with all three shards. The range selector does not change it. The jobs of a shard run at the same time, so their seconds do not add up to the shard's wall time.`;
   const top = slow.files[0], job = slow.jobs[0];
   const lead = `<p><strong>Slowest shard: ${slow.shard} of ${t.shards.length}, ${mss(slow.wall_s)} wall.</strong> Slowest job: ${esc(job[0].split(" (")[0])}, ${job[1]} s.${top ? ` Slowest test file: ${esc(top[1])}, ${secs1(top[3])}.` : ""}</p>`;
@@ -2452,8 +2453,9 @@ function renderShards() {
     return `<h3 class="cmp-head">Shard ${s.shard}${s === slow ? " · slowest" : ""}</h3><p class="cmp-what">Wall time ${mss(s.wall_s)}${s.check_s == null ? "" : `, of which check.sh ${mss(s.check_s)}`} · ${s.jobs.length} jobs</p>`
       + shardTable(`Shard ${s.shard} jobs`, ["Job", "Seconds"], jobs.slice(0, SHARD_ROWS))
       + (s.files.length ? shardTable(`Shard ${s.shard} test files`, ["Slowest test files", "Seconds"], s.files.slice(0, 5).map(fileRow)) : `<p class="inst-sub">No test file is timed on this shard.</p>`)
+      + (s.tests && s.tests.length ? shardTable(`Shard ${s.shard} tests`, ["Slowest tests", "Seconds"], s.tests.slice(0, 5).map(testRow)) : `<p class="inst-sub">No single test is timed in this run's shard.</p>`)
       + (jobs.length > SHARD_ROWS ? `<details><summary>All ${jobs.length} jobs of shard ${s.shard}</summary>${shardTable(`Shard ${s.shard} all jobs`, ["Job", "Seconds"], jobs)}</details>` : "");
-  }).join("") + `<p class="inst-sub">Seconds for a single test are not recorded: the run prints one time for each test file. A job over a whole folder, such as unit-jmri, prints one time for all its files.</p>`;
+  }).join("") + `<p class="inst-sub">Each test run prints its five slowest tests; a single test's seconds leave out its class and module setup. A job over a whole folder, such as unit-jmri, prints one file time for all its files.</p>`;
 }
 
 function renderRange() {
