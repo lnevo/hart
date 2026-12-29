@@ -437,6 +437,25 @@ exit 1
                 self.assertEqual([], self.network())
                 self.assertFalse(self.lock.exists())
 
+    def test_an_empty_login_check_file_stops_though_a_need_login_is_inherited(self):
+        self.portal_stubs()
+        self.build_passes()
+        (self.repo / "www" / "scripts" / LOGIN_CHECK.name).write_text("")
+        # why: BASH_ENV gives the script's bash the function an `export -f` would, under any bash version
+        inherited = self.tmp / "inherited.sh"
+        inherited.write_text("need_login() { :; }\nexport -f need_login\n")
+        program = self.bin / "need_login"
+        program.write_text("#!/bin/sh\nexit 0\n")
+        program.chmod(0o755)
+        with unittest.mock.patch.dict(os.environ, {"BASH_ENV": str(inherited)}):
+            for args in ((), ("--portal",), ("--portal-pages",)):
+                with self.subTest(args):
+                    done = self.deploy(*args)
+                    self.assertEqual(done.returncode, 1, done.stderr)
+                    self.assertIn(f"/www/scripts/{LOGIN_CHECK.name} does not define need_login", done.stderr)
+                    self.assertEqual([], self.network())
+                    self.assertFalse(self.lock.exists())
+
     def test_portal_copies_behind_the_passkey_login(self):
         self.portal_stubs(
             status=self.PASSKEY,

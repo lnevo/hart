@@ -67,7 +67,13 @@ if [[ ! -f "$LOGIN_CHECK" ]]; then
   echo "Refusing to deploy: $LOGIN_CHECK is missing; it holds the login check, so nothing is built or copied. Restore it from git." >&2
   exit 1
 fi
+# why: an exported need_login, or a program of that name, must not stand in for a file that does not define it
+unset -f need_login
 source "$LOGIN_CHECK"
+if ! declare -F need_login >/dev/null; then
+  echo "Refusing to deploy: $LOGIN_CHECK does not define need_login, the login check, so nothing is built or copied. Restore it from git." >&2
+  exit 1
+fi
 
 # One deploy at a time across every worktree: rsync --delete from two builds would interleave.
 # The lock is a directory that holds the owner's PID from the moment it exists: it is built
