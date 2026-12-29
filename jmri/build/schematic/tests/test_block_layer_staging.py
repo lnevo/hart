@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import os
 import re
 import sys
@@ -20,6 +21,7 @@ import block_layer as BL  # noqa: E402
 import build_device_map as bdm  # noqa: E402
 import device_map_as_built as AB  # noqa: E402
 import device_map_master as master  # noqa: E402
+import device_map_schematic  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
 from repo_read_only import RepoReadOnly  # noqa: E402
 from block_layer_fixtures import owned_switch_rows, remove, temp_file  # noqa: E402
@@ -35,6 +37,13 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
     def setUpClass(cls):
         super().setUpClass()
         import build_layout_le as bl
+
+        # why: no case here writes the plan overrides, and one build of the rows reads their helix tracks twice
+        cls.enterClassContext(
+            unittest.mock.patch.object(
+                device_map_schematic, "read_helix_tracks", functools.cache(device_map_schematic.read_helix_tracks)
+            )
+        )
 
         try:
             cls.bands, cls.joined, runs, _corners = bdm.solve()

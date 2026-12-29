@@ -51,6 +51,11 @@ def run(*argv) -> tuple[int, str, str]:
     return code, out.getvalue(), err.getvalue()
 
 
+def unchanged_sources():
+    """bt.main builds nothing new: for a run over the committed sources, which `generated` has built."""
+    return mock.patch.object(bt, "generate", return_value=generated())
+
+
 class Generated(unittest.TestCase):
     def setUp(self) -> None:
         need_plugin()
@@ -61,14 +66,15 @@ class Generated(unittest.TestCase):
         data, counts = generated()
         self.assertEqual(paths.REPO_TABLES_XML.read_bytes(), data)
         self.assertEqual(1, counts["digicon masts"])  # Mast 6LB, on the wired head IH432
-        code, out, _err = run("--check")
+        with unchanged_sources():
+            code, out, _err = run("--check")
         self.assertEqual(0, code)
         self.assertIn("current", out)
 
     def test_a_stale_file_fails_the_check(self) -> None:
         stale = self.tmp / "tables.xml"
         stale.write_bytes(paths.REPO_TABLES_XML.read_bytes().replace(b"Clock running", b"Clock stopped"))
-        with mock.patch.object(bt, "OUT", stale):
+        with mock.patch.object(bt, "OUT", stale), unchanged_sources():
             code, _out, err = run("--check")
         self.assertEqual(1, code)
         self.assertIn("STALE", err)
@@ -155,7 +161,7 @@ class Generated(unittest.TestCase):
         root = tables.read(out)
         self.assertEqual([], tables.mast_logics(root))
         self.assertFalse([m for m in tables.masts(root) if m.find("properties") is not None])
-        with mock.patch.object(bt, "OUT", out):
+        with mock.patch.object(bt, "OUT", out), unchanged_sources():
             self.assertEqual(1, run("--check")[0])  # the base is stale until discovery has run
 
     def test_a_mast_with_no_discovered_logic_stops_the_build(self) -> None:
