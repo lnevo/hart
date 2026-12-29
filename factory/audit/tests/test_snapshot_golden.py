@@ -329,16 +329,9 @@ class KindsTest(ContractCase):
             ),
             "www/data/publications.json": ("site/docs/index.html",),
             "www/scripts/share-cards.json": ("site/build/track-plan.html",),
-            "docs/ops/README.md": ("outputs/docs/ops/README.md",),
-            # why: it is a note of docs/ops too, so it frees its neighbours there; none of them frees it
-            "docs/ops/schematic-system-draft.md": (
-                "outputs/docs/ops/README.md",
-                "outputs/docs/ops/schematic-system-draft.md",
-            ),
-            "docs/ops/session4/facts.py": (
-                "outputs/docs/ops/session4/README.md",
-                "outputs/docs/ops/session4/out/cp-signs-A-plate.svg",
-            ),
+            "docs/ops/SCHEMATIC_SPEC.md": ("outputs/docs/ops/SCHEMATIC_SPEC.md",),
+            "docs/ops/schematic-system-draft.md": ("outputs/docs/ops/schematic-system-draft.md",),
+            "docs/ops/session4/facts.py": ("outputs/docs/ops/session4/out/cp-signs-A-plate.svg",),
             snapshot: (
                 "outputs/www/data/lcos-sheets.json",
                 "site/data/lcos-sheets.json",
@@ -370,8 +363,8 @@ class KindsTest(ContractCase):
             layout + "data/wiring.csv",
             layout + "output/signal_head_plan.csv",
             "docs/wiring/lcos-staging-plan.json",
+            "docs/ops/README.md",
             "docs/ops/schematic-system-draft.svg",
-            "docs/ops/stations/README.md",
             "www/data/gallery.json",
             "www/scripts/share_cards.py",
         )
