@@ -76,7 +76,10 @@ def in_code_text(line: str, start: int) -> bool:
 
 def private_values(rel: str, text: str) -> list[tuple[int, str]]:
     code = Path(rel).suffix in CODE_SUFFIXES
-    found = []
+    found: list[tuple[int, str]] = []
+    # why: most files hold neither, and every match needs one of these two in the whole text
+    if not (PRIVATE_ADDRESS.search(text) or ".local" in text.lower()):
+        return found
     for n, line in enumerate(text.splitlines(), 1):
         found += [(n, a) for a in PRIVATE_ADDRESS.findall(line) if a not in PUBLISHED_ADDRESSES]
         for m in MDNS_NAME.finditer(line):
