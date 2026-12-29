@@ -4,7 +4,7 @@
     python3 jmri/build/anyrail/levels_svg.py [PLAN.any] [OUT_DIR] [--check]
 
 Reads the plan with the schematic-maps plugin's plan reader (`schematic anyplan`, its schematic.anyplan module, from
-the pinned submodule) and writes staging.svg, main.svg, upper.svg (none for an empty level) and levels_meta.json into OUT_DIR
+the pinned submodule) and writes lower.svg, main.svg, upper.svg (none for an empty level) and levels_meta.json into OUT_DIR
 (`jmri/build/anyrail/levels/`, committed, so the track plan page builds without the plan). `--check` writes nothing and
 stops when the committed files differ from what the plan gives, and prints SKIPPED, passing, when the default plan
 is not on this machine (never in CI). PLAN.any is plan_source.PLAN unless given. The plan is the owner's, private, and never committed;
@@ -53,8 +53,8 @@ hartlib.root.use("jmri/build/anyrail")
 import level_labels  # noqa: E402
 from level_labels import Line, Point, crossing, to_segment  # noqa: E402
 
-Level = Literal["staging", "main", "upper"]
-LEVELS: tuple[Level, Level, Level] = ("staging", "main", "upper")  # lowest to highest
+Level = Literal["lower", "main", "upper"]
+LEVELS: tuple[Level, Level, Level] = ("lower", "main", "upper")  # lowest to highest
 
 
 def le_common() -> types.ModuleType:
@@ -81,7 +81,7 @@ SELF_GAP_CM = 100.0  # ... and that far back along the track, so a piece's own n
 CLEAR_CM = 1.0  # another helix track this much higher where they cross is over this one
 HELIX_CUT_CM = -5.0  # the height that parts staging's graph from the main and upper graph (anyplan --cut -5)
 HEIGHTS_OF: dict[Level, int] = {
-    "staging": 1,
+    "lower": 1,
     "main": 2,
     "upper": 1,
 }  # main: the low line (0) and the high line (+4 1/4 in)
@@ -89,7 +89,7 @@ SNAP_CM = 0.5  # a flat part this close to a level's height is on that level
 CM_PER_IN = 2.54
 DEFAULT_PLAN = plan_source.PLAN  # the page draws every level from one plan
 OVERRIDES: dict[Level, str] = {
-    "staging": "lower",
+    "lower": "lower",
     "main": "main_upper",
     "upper": "main_upper",
 }  # plan_overrides.json section

@@ -24,7 +24,7 @@ import levels_svg as L  # noqa: E402
 
 PLAN = L.DEFAULT_PLAN
 LEVELS_DIR = HERE.parent / "levels"
-HEIGHTS = {-38.1: "staging", 0.0: "main", 10.79: "upper"}
+HEIGHTS = {-38.1: "lower", 0.0: "main", 10.79: "upper"}
 
 
 def part(index, ends, curve=None):
@@ -62,7 +62,7 @@ class Levels(unittest.TestCase):
     """Three made-up bands of one height each, whatever bands the committed plan_overrides.json has."""
 
     def setUp(self) -> None:
-        bands = [L.LevelBand(L.HELIX_CUT_CM, "staging", 1), L.LevelBand(8.0, "main", 1), L.LevelBand(99, "upper", 1)]
+        bands = [L.LevelBand(L.HELIX_CUT_CM, "lower", 1), L.LevelBand(8.0, "main", 1), L.LevelBand(99, "upper", 1)]
         patch = mock.patch.object(L, "level_bands", return_value=bands)
         patch.start()
         self.addCleanup(patch.stop)
@@ -103,9 +103,9 @@ class Levels(unittest.TestCase):
         where, ramp, _, partial = L.assign(self.plan(), HEIGHTS)
         # walking down from 500 degrees, the track is over its own top at 140 degrees, inside piece 1
         self.assertEqual([where[i] for i in (2, 3, 4)], ["main"] * 3)
-        self.assertEqual(where[0], "staging")
+        self.assertEqual(where[0], "lower")
         self.assertEqual(set(partial), {1})
-        (upper, up_cm), (lower, low_cm) = partial[1]["main"], partial[1]["staging"]
+        (upper, up_cm), (lower, low_cm) = partial[1]["main"], partial[1]["lower"]
         self.assertEqual(upper[-1], lower[0])  # split at one point, drawn on both levels
         self.assertAlmostEqual(up_cm + low_cm, 100.0)  # the piece's plan length, shared
         angle = math.degrees(math.atan2(upper[-1][1], upper[-1][0]))
@@ -115,14 +115,14 @@ class Levels(unittest.TestCase):
     def test_a_staging_climb_of_less_than_one_turn_is_split_at_the_cut(self) -> None:
         where, _, _, partial = L.assign(self.plan(step=60), HEIGHTS)  # 300 degrees in all
         # the pieces' mid heights are -34.3, -26.7, -19.1, -11.4 and -3.8 against the cut at -5
-        self.assertEqual([where[i] for i in range(5)], ["staging"] * 4 + ["main"])
+        self.assertEqual([where[i] for i in range(5)], ["lower"] * 4 + ["main"])
         self.assertEqual(partial, {})
 
     def test_a_one_piece_climb_from_staging_is_drawn(self) -> None:
         where, _, _, _ = L.assign(
             [flex(0, 0, -38.1, 0.0), flex(1, 2000, -38.1), flex(2, 3000, 0.0), flex(3, 4000, 10.79)], HEIGHTS
         )
-        self.assertEqual(where[0], "staging")  # its middle, at -19 cm, is below the cut
+        self.assertEqual(where[0], "lower")  # its middle, at -19 cm, is below the cut
 
     def test_a_track_crossing_under_a_higher_one_is_cut_there_and_not_under_a_lower_one(self) -> None:
         walk = [(0, [(0.0, 0.0, 0.0), (10.0, 0.0, -1.0), (20.0, 0.0, -2.0)])]
@@ -139,7 +139,7 @@ class Levels(unittest.TestCase):
     def test_every_part_gets_a_level_and_flat_ones_their_own(self) -> None:
         where, _, _, _ = L.assign(self.plan(), HEIGHTS)
         self.assertEqual(sorted(where), list(range(9)))
-        self.assertEqual([where[i] for i in (6, 7, 8)], ["staging", "main", "upper"])
+        self.assertEqual([where[i] for i in (6, 7, 8)], ["lower", "main", "upper"])
 
     def test_a_ramp_that_does_not_climb_to_a_higher_level_stops(self) -> None:
         with self.assertRaisesRegex(L.LevelsError, "not at a level"):
@@ -150,7 +150,7 @@ class Levels(unittest.TestCase):
         links, _ = L.anyplan().joins(parts)
         got = L.ramps(parts, links, HEIGHTS)
         self.assertEqual(
-            [(r["foot"], r["top"], r["flex_m"]) for r in got], [("staging", "main", 5.0), ("main", "upper", 1.0)]
+            [(r["foot"], r["top"], r["flex_m"]) for r in got], [("lower", "main", 5.0), ("main", "upper", 1.0)]
         )
 
 
@@ -328,10 +328,8 @@ class Plan56I(unittest.TestCase):
         self.assertEqual({h["cm"]: h["switches"] for lv in levels.values() for h in lv["heights"]}, by_height)
         for lv in levels.values():
             self.assertEqual(sum(h["switches"] for h in lv["heights"]), lv["switches"])
-        self.assertEqual(
-            {name: len(lv["heights"]) for name, lv in levels.items()}, {"staging": 1, "main": 2, "upper": 0}
-        )
-        self.assertEqual((levels["main"]["height_cm"], levels["staging"]["height_cm"]), (0.0, -38.1))
+        self.assertEqual({name: len(lv["heights"]) for name, lv in levels.items()}, {"lower": 1, "main": 2, "upper": 0})
+        self.assertEqual((levels["main"]["height_cm"], levels["lower"]["height_cm"]), (0.0, -38.1))
 
     def test_every_flex_piece_is_drawn_once_and_the_ramps_are_the_sloped_ones(self) -> None:
         flat = sum(lv["flex"] for lv in self.meta["levels"].values())
@@ -364,7 +362,7 @@ class Plan56I(unittest.TestCase):
         )
         self.assertEqual(
             [(r["foot"], r["top"]) for r in self.meta["ramps"]],
-            [("staging", "main"), ("staging", "main"), ("main", "main"), ("main", "main")],
+            [("lower", "main"), ("lower", "main"), ("main", "main"), ("main", "main")],
         )
 
     def test_every_turnout_has_the_owners_number(self) -> None:

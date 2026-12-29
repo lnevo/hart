@@ -44,10 +44,10 @@ class TheArticleIsWhatTheGeneratorBuilds(unittest.TestCase):
     def test_the_levels_counts_in_the_text_are_the_drawings(self) -> None:
         meta = json.loads((LEVELS / "levels_meta.json").read_text())
         html = PAGE
-        self.assertEqual(LP.drawn_levels(meta), ["staging", "main"])
+        self.assertEqual(LP.drawn_levels(meta), ["lower", "main"])
         self.assertNotIn('id="upper"', html)
-        for level in LP.drawn_levels(meta):
-            found = re.search(r'<section id="%s">(.*?)</section>' % level, html, re.S)
+        for anchor, level in (("staging", "lower"), ("main", "main")):
+            found = re.search(r'<section id="%s">(.*?)</section>' % anchor, html, re.S)
             assert found is not None, f"the article has no {level} section"
             sec = found.group(1)
             self.assertEqual(len(re.findall(r'<text class="tl"', sec)), meta["levels"][level]["switches"])
@@ -198,7 +198,7 @@ class TheTablesComeFromTheData(unittest.TestCase):
 
     def test_the_staging_helix_figure_is_what_staging_draws(self) -> None:
         meta = json.loads((LEVELS / "levels_meta.json").read_text())
-        self.assertIn("%.1f m of helix below its top layer" % meta["levels"]["staging"]["ramp_m"], text_of(PAGE))
+        self.assertIn("%.1f m of helix below its top layer" % meta["levels"]["lower"]["ramp_m"], text_of(PAGE))
 
     def test_switch_plates_are_all_drawn_before_any_switch_number(self) -> None:
         svg = '<text class="tl" x="10.0" y="20.0">1A</text><text class="tl" x="12.0" y="20.0">1B</text>'
@@ -274,7 +274,7 @@ class TheInputsAreChecked(unittest.TestCase):
             (Path(tmp) / "levels_meta.json").write_text(json.dumps(meta))
             with self.assertRaisesRegex(LP.LevelsPageError, "no main level"):
                 LP.read_meta(Path(tmp))
-            meta["levels"]["main"] = meta["levels"]["staging"]
+            meta["levels"]["main"] = meta["levels"]["lower"]
             (Path(tmp) / "levels_meta.json").write_text(json.dumps(meta))
             with self.assertRaisesRegex(LP.LevelsPageError, "the upper level has no ramp_m"):
                 LP.read_meta(Path(tmp))
@@ -358,13 +358,13 @@ class TheInputsAreChecked(unittest.TestCase):
 
         def without(levels):
             m = real(levels)
-            m["levels"]["staging"]["labels"] = [s for s in m["levels"]["staging"]["labels"] if s != "13"]
+            m["levels"]["lower"]["labels"] = [s for s in m["levels"]["lower"]["labels"] if s != "13"]
             return m
 
         with mock.patch.object(LP, "read_meta", without):
             with self.assertRaisesRegex(LP.LevelsPageError, "no Switch 7, 9, 11 and 13"):
                 LP.render(LEVELS)
-        self.assertIn("13", meta["levels"]["staging"]["labels"])
+        self.assertIn("13", meta["levels"]["lower"]["labels"])
 
     def test_a_plan_with_other_ramps_stops(self) -> None:
         real = LP.read_meta
