@@ -116,4 +116,8 @@ def held(path: Path | None, retry: Callable[[], bool] | None = None) -> Iterator
                     return
         else:
             fcntl.flock(handle, fcntl.LOCK_EX)
-        yield True
+        try:
+            yield True
+        finally:
+            # why: a child forked under the lock holds a copy of the file until exec, so closing it does not free it
+            fcntl.flock(handle, fcntl.LOCK_UN)

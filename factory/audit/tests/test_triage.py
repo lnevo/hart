@@ -194,6 +194,25 @@ class Concurrency(unittest.TestCase):
         self.assertEqual(peak[0], 3)
         self.assertEqual([r.finding.summary for r in results], [f"f{i}" for i in range(9)])
 
+    def test_the_start_lock_is_free_at_once_though_a_copy_of_its_file_is_still_open(self) -> None:
+        # why: a child forked while the lock is held has a copy of the file until exec; os.dup stands in for it
+        taken, flock = [], fcntl.flock
+
+        def seen(handle, operation: int) -> None:
+            flock(handle, operation)
+            taken.append(handle)
+
+        for retry in (None, lambda: False):
+            with self.subTest(retry=retry), tempfile.TemporaryDirectory() as tmp:
+                lock = Path(tmp) / "start.lock"
+                with mock.patch.object(gate.fcntl, "flock", seen), gate.held(lock, retry):
+                    copy = os.dup(taken[-1].fileno())
+                try:
+                    with gate.held(lock, lambda: False) as got:
+                        self.assertTrue(got)
+                finally:
+                    os.close(copy)
+
     def test_a_second_run_waits_for_the_shared_start_lock(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             lock = Path(tmp) / "start.lock"
