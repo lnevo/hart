@@ -212,7 +212,7 @@ class Skipped(unittest.TestCase):
 
 
 class ReviewFlagRetired(unittest.TestCase):
-    """--review skipped the lower level fingerprint, retired with the lower level guard."""
+    """--review skipped the staging fingerprint, retired with the staging guard."""
 
     def test_review_is_no_option(self):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as stop:

@@ -5,7 +5,7 @@
 
 The build is a library: jmri/build/schematic/build_tables.py calls build(as_live=True) and writes
 jmri/layouts/hart/output/tables.xml from it. This command writes no file. The trial copies beside the tables
-(output/trial/tables_cutover.xml and tables_cutover_staging.xml), their fingerprints and the lower level guard are
+(output/trial/tables_cutover.xml and tables_cutover_staging.xml), their fingerprints and the staging guard are
 retired: the live panel is approved, and approval.py's `le-panel` fingerprint of the
 "HART Railroad" panel in tables.xml is the one approval check. The viewing trials (tables_layout.xml,
 tables_layout_staging.xml) are retired; build() without as_live stops and says so.
