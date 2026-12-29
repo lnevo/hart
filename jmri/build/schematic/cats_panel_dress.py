@@ -197,8 +197,10 @@ def dress(
         if n is not None:
             cell = _cell(sec)
             boxes.append(Label(cell, _name_box(grid.cats, cell, n)))
-    for sec in frozen.plate:
-        _place_plate(grid, copy.deepcopy(sec), desk, where, boxes)
+    for frozen_sec in frozen.plate:
+        sec = copy.deepcopy(frozen_sec)
+        sec.set("X", str(_cell(sec)[0] + marks.left_columns))
+        _place_plate(grid, sec, desk, where, boxes)
     for cell in marks.coils:
         _place_coil(grid, cell, where, boxes)
     for text, cell in station_plates(grid, marks.stations, where, boxes):
