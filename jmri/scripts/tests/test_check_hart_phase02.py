@@ -36,7 +36,7 @@ class SecondaryOsBlocksTest(unittest.TestCase):
             p = switches_file(tmp, {("1", "1"), ("1", "7"), ("2", "101")})
             self.assertEqual({"OS Switch 7b"}, phase02.secondary_os_blocks(p))
             self.assertEqual(["OS Switch 1", "OS Switch 7", "OS Switch 7b"],
-                             [r.os_block for r in phase02.staging_rows(p)])
+                             [r.os_block for r in phase02.lower_level_rows(p)])
 
     def test_repo_crossovers_are_exactly_these(self):
         # Pinned on purpose: a reordered or dropped lower level row of switches.csv changes this set.
@@ -72,7 +72,7 @@ class SecondaryOsBlocksTest(unittest.TestCase):
             p = switches_file(tmp, {("1", "9")}, lambda line: line.replace(",os:9,", ",,"))
             with self.assertRaisesRegex(phase02.railroad.FactsError, r"switches.csv line 2 \(Switch 9\): a lower level row is keyed by "
                                                     r"its OS block"):
-                phase02.staging_rows(p)
+                phase02.lower_level_rows(p)
 
     def test_repo_crossovers_have_two_rows(self):
         self.assertEqual([], phase02.crossover_row_errors(ET.parse(phase02.PANEL).getroot()))
@@ -105,7 +105,7 @@ class RefusedSwitchesTest(unittest.TestCase):
         from unittest import mock
         out = io.StringIO()
         refused = phase02.railroad.FactsError("switches.csv line 2: bad row")
-        with mock.patch.object(phase02, "staging_rows", side_effect=refused), contextlib.redirect_stdout(out):
+        with mock.patch.object(phase02, "lower_level_rows", side_effect=refused), contextlib.redirect_stdout(out):
             self.assertEqual(phase02.main(), 1)
         self.assertEqual(out.getvalue(), "FAIL\n  - switches.csv line 2: bad row\n")
 

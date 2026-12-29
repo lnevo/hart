@@ -41,7 +41,7 @@ HAND_SOURCES = ("plan", "owner")  # plan: build_hands.py writes it from the plan
 SWITCH_OPTIONAL = ("wired",)
 SWITCH_WIDE = ("area", "le_ident", "cats_inverted", "ctc_is", "ctc_signals", "notes", "wired")
 # The lower level's bindings to its live Layout Editor, CATS desks and USS CTC board; main and upper leave them blank
-STAGING_ONLY = ("le_ident", "cats_inverted", "ctc_is", "ctc_signals")
+LOWER_LEVEL_ONLY = ("le_ident", "cats_inverted", "ctc_is", "ctc_signals")
 OS_BLOCK = re.compile(r"OS Switch (\d+)([a-z]?)")
 HALF_OS_ID = re.compile(r"os:\d+:A-\w+")  # a lower level crossover half's OS block ID (hartlib.layout.device_ids)
 
@@ -125,7 +125,7 @@ def read_switch_rows(path: Path, names: SwitchNames | Callable[[], SwitchNames] 
     holds IDs, not copies of names), a level that is not 1, 2 or 3, a switch number on two levels or on rows that are
     not together, a key (an os_block, or a half) given twice, an os_id that is not os:<n> or os:<n>:<half>, an
     OS-keyed row without its legs' IDs, an ID the name store has no device for, an OS-keyed row with a half or a plan
-    hand_source, a half-keyed row with a leg ID, a column of the live bindings (STAGING_ONLY) or a half that is not
+    hand_source, a half-keyed row with a leg ID, a column of the live bindings (LOWER_LEVEL_ONLY) or a half that is not
     its number (107) or its number and A or B (101A), a half-keyed switch whose rows are not either one half {n} or
     both {n}A and {n}B, a hand that is not L, R or blank, a hand with no hand_source (plan or owner) or an owner
     hand_source with no hand (a plan row's blank hand is build_hands.py's to fill), and a whole-switch column
@@ -217,7 +217,7 @@ def _leg_labels(row: _Row, names: _LegNames) -> dict[str, str]:
 
 def _check_key_cells(row: _Row) -> None:
     """An OS-keyed row has no half and an owner's hand; a half-keyed row's half is its number (or with A or B) and
-    it leaves the live bindings (STAGING_ONLY) blank."""
+    it leaves the live bindings (LOWER_LEVEL_ONLY) blank."""
     r, n, where = row.cells, row.n, row.where
     if row.by_os:
         if r["wired"]:
@@ -240,7 +240,7 @@ def _check_key_cells(row: _Row) -> None:
         raise FactsError(
             f"{where}: wired yes is for a local switch (one with an area); a control point switch is wired already"
         )
-    given = [c for c in STAGING_ONLY if r[c]]
+    given = [c for c in LOWER_LEVEL_ONLY if r[c]]
     if given:
         raise FactsError(
             f"{where}: {', '.join(given)} bind a row keyed by its OS block (the lower level's) to the "
@@ -308,7 +308,7 @@ def read(path: Path, names: SwitchNames | Callable[[], SwitchNames] | None = Non
         _check_together(at, first_of, path)
         first_of.setdefault(n, (level, line))
         if by_os != (level == 1):
-            # only the lower level's switches are bound to the live panels (staging_switches, switch_turnouts) so far: a
+            # only the lower level's switches are bound to the live panels (lower_level_switches, switch_turnouts) so far: a
             # main or upper row is keyed by its half until its switches are bound
             raise FactsError(
                 f"{where}: a lower level row is keyed by its OS block and gives the device IDs of it (os_id "

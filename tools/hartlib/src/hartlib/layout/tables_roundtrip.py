@@ -74,16 +74,16 @@ def roundtrip_report(store: Path, counts: Path, generated: Path) -> tuple[bool, 
         paths_of = read_path_counts(counts)
     except OSError as exc:
         return False, [f"cannot read {exc.filename}: {exc.strerror}"]
-    staging = [
+    lower_level = [
         r.jmri_name
         for r in devices.load()
-        if r.level_cell == railroad.STAGING_LEVEL and r.layer == "block" and r.assignment != "none" and not r.part_of
+        if r.level_cell == railroad.LOWER_LEVEL and r.layer == "block" and r.assignment != "none" and not r.part_of
     ]
-    none = [b for b in staging if paths_of.get(b, ("", 0))[1] == 0]
+    none = [b for b in lower_level if paths_of.get(b, ("", 0))[1] == 0]
     total = sum(n for _u, n in paths_of.values())
     lines.append(
         f"block paths JMRI derived: {total} on {len(paths_of)} blocks "
-        f"({sum(paths_of.get(b, ('', 0))[1] for b in staging)} on the {len(staging)} lower level blocks)"
+        f"({sum(paths_of.get(b, ('', 0))[1] for b in lower_level)} on the {len(lower_level)} lower level blocks)"
     )
     if none:
         ok = False

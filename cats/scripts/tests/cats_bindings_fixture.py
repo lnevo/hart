@@ -27,7 +27,7 @@ def strand(src, dst, name="", trial=None):
 
 
 def named(b) -> dict:
-    """The name store's names of a hand-built band's strands, as cats_panel.staging_names gives the real band's: the
+    """The name store's names of a hand-built band's strands, as cats_panel.lower_level_names gives the real band's: the
     test bands keep them in their strands' `name`, which the code under test no longer reads."""
     return {sid: st["name"] for sid, st in b["strands"].items() if st.get("name")}
 
@@ -57,7 +57,7 @@ def band():
     return {"nodes": nodes, "strands": strands}
 
 
-# the lower level tracks (device_map_as_built_reader.staging_chains): TO1 leg B to TO2 leg A holds
+# the lower level tracks (device_map_as_built_reader.lower_level_chains): TO1 leg B to TO2 leg A holds
 # OS Switch 1 then OS Switch 2a
 CHAINS = [
     {"ends": [("TO1", "B"), ("TO2", "A")], "blocks": ["OS Switch 1", "OS Switch 2a"]},
@@ -102,7 +102,7 @@ def facts(**kw):
         turnout_io={"TO1": ("11", "Switch 1"), "TO2": ("12", "Switch 2")},
         occupancy=occupancy,
         discipline={},
-        layout=B.StagingTracks(CHAINS),
+        layout=B.LowerLevelTracks(CHAINS),
         templates={"Mast 1L": "single"},
         masts={"Mast 1L"},
         half_letters={("1", "os:2:A-1B"): "a", ("1", "os:2:A-loop"): "b"},

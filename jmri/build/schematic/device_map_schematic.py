@@ -1,6 +1,6 @@
 """The drawing as the device map reads it (build_device_map.py): its tracks with their names (named_tracks), the
 owner's block splits (split_tracks, split_edges), its balloon loop halves, its block layers and home masts
-(main_upper_layer, staging_layer, home_and_posts), its double crossovers' corners (dx_corners, xover_corners,
+(main_upper_layer, lower_level_layer, home_and_posts), its double crossovers' corners (dx_corners, xover_corners,
 corner_blocks_of), its helix blocks (helix_tracks, check_helix_ends), a line block's role (line_role) and the control
 points' plan_overrides.json keys (labels_by_level, overrides_keys).
 
@@ -31,7 +31,7 @@ import le_common  # noqa: E402  band_key: the plugin's key for a band, which rot
 import mast_plan  # noqa: E402  the one mast process for every level
 import block_override_rows  # noqa: E402  read_block_splits
 import mast_rule  # noqa: E402  running_tracks
-from device_map_inputs import CPS, STAGING_SHEET  # noqa: E402
+from device_map_inputs import CPS, LOWER_LEVEL_SHEET  # noqa: E402
 from map_error import MapError  # noqa: E402
 from mast_rule import HomeMast  # noqa: E402
 from plan_bands import Band, Bands, band_levels, read_helix_tracks  # noqa: E402
@@ -234,7 +234,7 @@ def main_upper_layer(
     return block_layer.layer(bands, runs, found, bdm.LEVELS, given)
 
 
-def staging_layer(
+def lower_level_layer(
     bands: Bands, joined: Joined, runs: Runs, exceptions: Path | None = None
 ) -> tuple[block_layer.Layer, int, list[Track]]:
     """(block_layer.layer of the lower level band, its band index, its tracks): the one block process over the lower
@@ -242,7 +242,7 @@ def staging_layer(
     one file."""
     bdm = builder()
     exceptions = exceptions or block_overrides()
-    overrides = layer_files.read("plan_overrides", STAGING_SHEET, bdm.OVERRIDES.parent)
+    overrides = layer_files.read("plan_overrides", LOWER_LEVEL_SHEET, bdm.OVERRIDES.parent)
     levels = band_levels(overrides)
     found = named_tracks(bands, joined, runs, overrides)
     try:

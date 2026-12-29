@@ -251,7 +251,7 @@ parts).
 
 The blocks' JMRI numbers: the main and upper blocks' (naming-layers step 8, builder merge step 2) and the lower level's
 part blocks'. A lower level part's row gives its id and, in `number`, the n of `IB:AUTO:<nnnn>` and `ILB<n>`;
-`staging_numbers()` reads those rows as `{device ID: n}`. The rest is main and upper only. `read(path, names)`:
+`lower_level_numbers()` reads those rows as `{device ID: n}`. The rest is main and upper only. `read(path, names)`:
 `block_numbering.csv`, its ids named by `names` (default `devices.user_names()`), a `Numbering` of `numbered_as`,
 `appended` and `retired` by block name, `NumberingError` (a `ValueError`) naming the file and line. `order(blocks,
 numbering, require_listed)`: OS blocks first, then by the number at the end of the name (`block_sort`), a block in
@@ -286,7 +286,7 @@ stale copy of its own output: `build_device_map.py` loads `upto="inputs"`, `buil
 
 | Name | What |
 |------|------|
-| `Railroad.staging_devices` | `StagingDevices`: the lower level's (level 1) rows of the device master in the device layers, `rows` (`StagingDevice`: the master's own columns), `by_name` ((layer, user name) -> row), `names(layer)` |
+| `Railroad.lower_level_devices` | `LowerLevelDevices`: the lower level's (level 1) rows of the device master in the device layers, `rows` (`LowerLevelDevice`: the master's own columns), `by_name` ((layer, user name) -> row), `names(layer)` |
 | `Railroad.switch_rows`, `switches` | `[SwitchRow]`: switches.csv as read (`read_switch_rows`, every row held to the shape of its key, not its level, naming-layers step 14: `by_os`, a row keyed by its OS block's ID, `os_id`, with its legs' `closed_id` and `thrown_id`, and `os_block`, `closed_leg` and `thrown_leg` the name store's names of those ids, looked up on the read (the file holds no names), as the lower level's are; else a row keyed by its half, as main and upper's are); `{number: Switch}` of its rows keyed by their OS block (the lower level's) (`Switch`, `Leg`; `layout_facts.py` re-exports them) |
 | `Railroad.interlockings` (every level), `level_control_points` (its main and upper rows), `local_switches`, `lcos_nodes`, `main_upper_switches` | `Interlocking`, `LocalSwitch`, `LcosNode`, `{number: MainUpperSwitch}` |
 | `Railroad.plan_overrides` | `PlanOverrides`: `data` (the whole file), `edits`, `relabel`, `helix` |
@@ -384,7 +384,7 @@ the name map's copy (2026-11-21): their facts are in `cp`, `system_name`, `dcc`,
   `interlockings.csv` are the one place for the switch-to-place link. `places.switch_place(level, n)` gives a switch's
   place id (the lower level's desk area as its naming station's id, main and upper's interlocking, "" for a local switch), and
   `devices.place(row)` (`places.of`) a row's place by name: its `cp`, a turnout's from the lists. `device_map_lines`,
-  `railroad_facts.read_staging_rows` and `describe` give a turnout that place; `check_rows` stops on a turnout `cp`.
+  `railroad_facts.read_lower_level_rows` and `describe` give a turnout that place; `check_rows` stops on a turnout `cp`.
 - A device's kind comes from its row, never from its name (hand-off row 8): `row_role(row, where)` is a row's `role`
   and stops with a `DevicesError` naming `where` (file and key) when the row has none; `is_os(row)` says whether a block
   or occupancy row runs through a switch's points (`OS_ROLES`: `os`, `xover_corner`). A reader that holds only a name

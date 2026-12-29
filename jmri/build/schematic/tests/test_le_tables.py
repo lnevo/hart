@@ -28,13 +28,13 @@ from hartlib.layout import level_devices  # noqa: E402
 from hartlib.layout.railroad_facts import DeviceRow  # noqa: E402
 from le_common import BuildError  # noqa: E402
 
-STAGING = "Staging"  # the made-up lower level band's key in these tables (the build finds its own by level)
+LOWER = "Staging"  # the made-up lower level band's key in these tables (the build finds its own by level)
 
 INTERNAL_SENSORS = "jmri.jmrix.internal.configurexml.InternalSensorManagerXml"
 INTERNAL_TURNOUTS = "jmri.jmrix.internal.configurexml.InternalTurnoutManagerXml"
 
 NAMES = {
-    STAGING: dict(turnouts={"s1": "T1"}, os={"s1": "OS Switch 1"}, blocks={"e1": ["Track Helix Outer"]}),
+    LOWER: dict(turnouts={"s1": "T1"}, os={"s1": "OS Switch 1"}, blocks={"e1": ["Track Helix Outer"]}),
     "Main": dict(
         turnouts={"n1": "Switch 105", "n2": "Switch 103"}, os={"n1": "OS Switch 105"}, blocks={"e2": ["Track 105-109"]}
     ),
@@ -85,7 +85,7 @@ class CheckLevelBlocks(unittest.TestCase):
             mock.patch.object(le_tables, "numbering", return_value=made_up),
             mock.patch.object(le_tables, "level_block_beans", return_value=BEANS if beans is None else beans),
         ):
-            le_tables.check_level_blocks(base_root(unbound), P, {STAGING}, NAMES)
+            le_tables.check_level_blocks(base_root(unbound), P, {LOWER}, NAMES)
 
     def test_the_drawn_blocks_pass(self):
         self.run_it()
@@ -152,11 +152,11 @@ class CheckBound(unittest.TestCase):
         sm[0].text, sm[1].text = "IF$1", "Mast 2L"
         return root
 
-    def names(self, **staging):
+    def names(self, **lower_level):
         return {
-            STAGING: dict(
+            LOWER: dict(
                 dict(turnouts={"s1": "T1"}, os={}, blocks={"e1": ["Track Helix Outer"]}, masts=[dict(mast="Mast 2L")]),
-                **staging,
+                **lower_level,
             )
         }
 
@@ -169,7 +169,7 @@ class CheckBound(unittest.TestCase):
         )
 
     def check(self, root, P, names):
-        le_tables.check_bound(root, P, names, {STAGING}, {0}, "the base")
+        le_tables.check_bound(root, P, names, {LOWER}, {0}, "the base")
 
     def test_every_name_bound(self):
         self.check(self.root(), self.P(), self.names())
@@ -183,13 +183,13 @@ class CheckBound(unittest.TestCase):
             self.check(self.root(), self.P(), names)
 
     def test_a_missing_turnout_block_mast_or_drawn_block_is_named_by_band(self):
-        for staging, want in (
+        for lower_level, want in (
             (dict(turnouts={"s1": "T9"}), r"Staging: turnouts \['T9'\]"),
             (dict(os={"s1": "OS Switch 9"}), r"Staging: blocks \['OS Switch 9'\]"),
             (dict(masts=[dict(mast="Mast 9L")]), r"Staging: masts \['Mast 9L'\]"),
         ):
             with self.subTest(want=want), self.assertRaisesRegex(BuildError, "no bean of the base: .*" + want):
-                self.check(self.root(), self.P(), self.names(**staging))
+                self.check(self.root(), self.P(), self.names(**lower_level))
         with self.assertRaisesRegex(BuildError, r"the panel draws blocks \['Track X'\]"):
             self.check(self.root(), self.P(blocks={"Track X"}, base_drawn=()), self.names())
 
@@ -314,7 +314,7 @@ def plan_levels() -> dict[str, int]:
 
 class BandLevels(unittest.TestCase):
     """A band's level is its plan-overrides section's (every section read), and the lower level is the one whose
-    band's names are the lower level device map's (le_common.STAGING_LEVELS)."""
+    band's names are the lower level device map's (le_common.LOWER_LEVELS)."""
 
     def test_the_committed_bands(self):
         levels = plan_levels()
@@ -322,7 +322,7 @@ class BandLevels(unittest.TestCase):
         bands = sorted(((t, {}, {}) for t in levels), key=lambda b: levels[b[0]])
         self.assertEqual(le_common.band_levels(bands), [1, 2, 2])
         self.assertEqual(le_common.base_bands(bands), [0])
-        self.assertEqual(le_common.STAGING_LEVELS, {1})
+        self.assertEqual(le_common.LOWER_LEVELS, {1})
 
     def test_the_levels_follow_the_data_folder(self):
         import json
@@ -544,7 +544,7 @@ class MastTurnouts(unittest.TestCase):
         import device_map_as_built_reader as sdm
 
         with (
-            mock.patch.object(sdm, "mast_facts", side_effect=sdm.StagingMapError("x is on switch 99")),
+            mock.patch.object(sdm, "mast_facts", side_effect=sdm.LowerLevelMapError("x is on switch 99")),
             self.assertRaisesRegex(BuildError, "lower level device map: x is on switch 99"),
         ):
             le_checks.mast_turnouts([])

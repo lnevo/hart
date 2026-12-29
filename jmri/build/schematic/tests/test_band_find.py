@@ -30,11 +30,11 @@ import plan_bands  # noqa: E402
 from le_common import BuildError  # noqa: E402
 
 
-def overrides(staging=None, levels=None) -> dict:
+def overrides(lower_level=None, levels=None) -> dict:
     """A plan_overrides.json of two sections: a one-band lower level sheet and a sheet of `levels` bands."""
     return {
         "_sections": True,
-        "lower": staging if staging is not None else {"level_title": "Cellar deck", "level": 1},
+        "lower": lower_level if lower_level is not None else {"level_title": "Cellar deck", "level": 1},
         "main_upper": {
             "levels": {
                 "bands": levels
@@ -198,7 +198,7 @@ class FindBand(unittest.TestCase):
             le_common.find_band([*BANDS, ("Attic", {}, {})], 1)
 
     def test_two_bands_at_one_level_and_height_stop(self):
-        plan = overrides(staging={"level_title": "Cellar deck", "level": 2})
+        plan = overrides(lower_level={"level_title": "Cellar deck", "level": 2})
         plan["main_upper"]["levels"]["bands"][0].pop("below")
         with (
             Folder(plan),
@@ -220,7 +220,7 @@ class FindBand(unittest.TestCase):
             self.assertEqual(le_common.base_band(BANDS), 0)
         with Folder(
             overrides(
-                staging={"level_title": "Cellar deck", "level": 3},
+                lower_level={"level_title": "Cellar deck", "level": 3},
                 levels=[
                     {"name": "Lower deck", "level": 2, "below": 5},
                     {"name": "Top deck, 4 in", "level": 1, "below": 99},
@@ -234,7 +234,7 @@ class FindBand(unittest.TestCase):
         with (
             Folder(
                 overrides(
-                    staging={"level_title": "Cellar deck", "level": 3},
+                    lower_level={"level_title": "Cellar deck", "level": 3},
                     levels=[{"name": "Lower deck", "level": 2, "below": 5}],
                 )
             ),
@@ -264,8 +264,8 @@ class LeBandAlign(unittest.TestCase):
     """le_common.le_band_align: preferences.json's le_band_align ({level: side}) of each sheet's section, as the
     plugin's page band_align ({band key: side}) for the bands drawn."""
 
-    def prefs(self, staging=None, main_upper=None):
-        return {"_sections": True, "lower": staging or {}, "main_upper": main_upper or {}}
+    def prefs(self, lower_level=None, main_upper=None):
+        return {"_sections": True, "lower": lower_level or {}, "main_upper": main_upper or {}}
 
     def test_each_section_names_its_bands_by_level(self):
         prefs = self.prefs({"le_band_align": {"1": "left"}}, {"le_band_align": {"3": "right"}})
@@ -372,7 +372,7 @@ class NamesSkipTheBaseByLevel(unittest.TestCase):
 
     def test_named_bands_leaves_the_base_band_as_it_is(self):
         plan = overrides(
-            staging={"level_title": "Cellar deck", "level": 2},
+            lower_level={"level_title": "Cellar deck", "level": 2},
             levels=[
                 {"name": "Lower deck", "level": 1, "below": 5},
                 {"name": "Top deck, 4 in", "level": 3, "below": 99},
@@ -413,7 +413,9 @@ class ReviewFixes(unittest.TestCase):
     section's band by level and height, the data folder given, and le_names stopping on a band the plan does not
     title."""
 
-    PLAN = staticmethod(lambda: overrides(staging={"level_title": "Cellar deck", "level": 2}))  # 2 at no height and 5
+    PLAN = staticmethod(
+        lambda: overrides(lower_level={"level_title": "Cellar deck", "level": 2})
+    )  # 2 at no height and 5
 
     def test_a_band_with_no_height_beside_one_with_a_height_stops_with_a_build_error(self):
         with (
@@ -435,7 +437,7 @@ class ReviewFixes(unittest.TestCase):
         import build_cats_panel as bcp
 
         plan = overrides(
-            staging={"level_title": "Cellar deck", "level": 1},
+            lower_level={"level_title": "Cellar deck", "level": 1},
             levels=[
                 {"name": "Lower deck", "level": 1, "below": 5},
                 {"name": "Top deck, 4 in", "level": 3, "below": 99},
@@ -458,7 +460,7 @@ class ReviewFixes(unittest.TestCase):
 
     def test_le_band_align_reads_the_folder_it_is_given(self):
         prefs = {"_sections": True, "lower": {"le_band_align": {"1": "right"}}, "main_upper": {}}
-        with Folder(overrides(staging={"level_title": "Cellar deck", "level": 1}), prefs) as folder:
+        with Folder(overrides(lower_level={"level_title": "Cellar deck", "level": 1}), prefs) as folder:
             pass_folder = folder
             with mock.patch.object(le_common.pd, "DATA", Path("/nonexistent/folder")):
                 self.assertEqual(le_common.le_band_align(BANDS, pass_folder), {"Cellar": "right"})
@@ -505,8 +507,8 @@ class LeNestedStationLabels(unittest.TestCase):
             ("Top deck, 4 in", {}, {}),
         ]
 
-    def prefs(self, staging=None, main_upper=None):
-        return {"_sections": True, "lower": staging or {}, "main_upper": main_upper or {}}
+    def prefs(self, lower_level=None, main_upper=None):
+        return {"_sections": True, "lower": lower_level or {}, "main_upper": main_upper or {}}
 
     def test_false_leaves_the_nested_stations_out_of_its_sections_bands(self):
         bands = self.bands()

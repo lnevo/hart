@@ -75,8 +75,8 @@ class HelixTracks(unittest.TestCase):
             {k: v["block"] for k, v in got.items()},
             {"Helix Outer": "Track Helix Outer", "Helix Inner": "Track Helix Inner"},
         )
-        self.assertEqual((got["Helix Outer"]["staging_switch"], got["Helix Outer"]["level_switch"]), ("39", "101"))
-        self.assertEqual((got["Helix Inner"]["staging_switch"], got["Helix Inner"]["level_switch"]), ("37", "125"))
+        self.assertEqual((got["Helix Outer"]["lower_level_switch"], got["Helix Outer"]["level_switch"]), ("39", "101"))
+        self.assertEqual((got["Helix Inner"]["lower_level_switch"], got["Helix Inner"]["level_switch"]), ("37", "125"))
         self.assertEqual(
             {k: v["shown"] for k, v in got.items()}, {"Helix Outer": "Helix Outer", "Helix Inner": "Helix Inner"}
         )
@@ -105,7 +105,7 @@ class HelixTracks(unittest.TestCase):
             with self.subTest(msg=msg), self.assertRaisesRegex(MapError, msg):
                 plan_bands.read_helix_tracks(copied(edit))
 
-    def staging_ends(self, change) -> Path:
+    def lower_level_ends(self, change) -> Path:
         """A copy of the plan overrides whose lower level `end` edit's ends are changed by `change` (a function of the
         list of ends), written back as JSON."""
         import json
@@ -125,7 +125,7 @@ class HelixTracks(unittest.TestCase):
             ends[i] = ends[i][:2] + ["Helix Outer"] + ends[i][2:]
 
         with self.assertRaisesRegex(MapError, r"are not \[switch, leg, kind, to\]"):
-            plan_bands.read_helix_tracks(self.staging_ends(named))
+            plan_bands.read_helix_tracks(self.lower_level_ends(named))
 
     def test_the_device_map_reads_the_helix_tracks_of_its_overrides_when_called(self):
         """build_device_map.helix_tracks reads OVERRIDES as it is then, so a patched one is honoured."""
@@ -153,9 +153,9 @@ class HelixTracks(unittest.TestCase):
             plan_tracks.track_names(
                 [dict(ends=(("sw", "131"), ("helix", "H2")), trial=["Track e89"], row=0)], {"H1": "Track Helix Outer"}
             )
-        staging = [dict(ends=(("sw", "37"), ("helix", "H")), trial=["Track e37"], row=0)]
-        plan_tracks.track_names(staging)  # the lower level's own mast rule names by the stem
-        self.assertEqual(staging[0]["name"], "Track 37-H")
+        lower_level = [dict(ends=(("sw", "37"), ("helix", "H")), trial=["Track e37"], row=0)]
+        plan_tracks.track_names(lower_level)  # the lower level's own mast rule names by the stem
+        self.assertEqual(lower_level[0]["name"], "Track 37-H")
 
 
 def track(name, a, b=None, row=0, trial=None, loop=False, helix=False, level=2):
@@ -186,7 +186,7 @@ class Pins(unittest.TestCase):
 
     def test_read(self):
         self.assertEqual(self.read(self.PINS), {"Track Helix Inner": (31, 0), "Track 227-241 2": (31, 3)})
-        # the lower level's rows (level 1) are read_staging_pins': this reader passes them by
+        # the lower level's rows (level 1) are read_lower_level_pins': this reader passes them by
         self.assertEqual(
             self.read(self.PINS + "1,detector,det:block:7A-13C,,,,,,node:west-lower-b,1,,,wired,\n"),
             self.read(self.PINS),

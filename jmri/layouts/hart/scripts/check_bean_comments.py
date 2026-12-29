@@ -147,7 +147,7 @@ def stale_head_comments(files: devices.Files | None = None, path: Path | None = 
         if not need.is_file():
             raise FactsError(f"{core_paths.rel(need)} is missing: the lower level head check reads it")
     comments = load_wiring_head_comments(wiring_path)
-    heads = {r.user_name: r for r in devices.load(files) if r.level == levels.STAGING and r.layer == "head"}
+    heads = {r.user_name: r for r in devices.load(files) if r.level == levels.LOWER and r.layer == "head"}
     out = [
         f"{name}: wiring.csv gives {want!r}, the device master has {heads[name].wiring!r}"
         for name, want in sorted(comments.items())
@@ -475,7 +475,7 @@ def load_device_map_comments() -> tuple[dict[str, str], dict[tuple[str, str], st
     }
     for row in devices.load(path):
         layer, user = row.layer, row.user_name
-        if row.level != levels.STAGING or layer not in layer_kind:
+        if row.level != levels.LOWER or layer not in layer_kind:
             continue
         comment = public_comment(layer, user, devices.comment_of(row))
         if not comment:

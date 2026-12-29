@@ -34,7 +34,7 @@ Level is held once per switch (switches.csv) and once per control point
 (a station's, in stations.csv). A mast, head, block or occupancy sensor has no level of
 its own: it takes the level of its control point (the ``cp`` column of
 the device master), and an OS block or a switch leg takes its switch's.
-staging_levels() resolves them. No grouping above the control point exists
+lower_level_row_levels() resolves them. No grouping above the control point exists
 yet, so there is no district column; when the new levels need one, it goes beside ``level`` on the control-point
 files (stations.csv, interlockings.csv).
 
@@ -69,10 +69,10 @@ _SWITCH_NAME = re.compile(r"(?:DCC |FB )?Switch (\d+)(?: [NR])?")
 MastCell = hand_lists.MastCell  # one definition, in hartlib.layout.hand_lists
 
 
-def staging_rows(data: Path = DATA) -> list[dict[str, str]]:
-    """The lower level's rows of the device master (hartlib.layout.railroad's read_staging_rows, so the master is read
+def lower_level_rows(data: Path = DATA) -> list[dict[str, str]]:
+    """The lower level's rows of the device master (hartlib.layout.railroad's read_lower_level_rows, so the master is read
     by one loader)."""
-    return [row for _line, row in railroad.read_staging_rows(railroad.Sources.under(data).devices)]
+    return [row for _line, row in railroad.read_lower_level_rows(railroad.Sources.under(data).devices)]
 
 
 def load_switches(data: Path = DATA) -> dict[int, Switch]:
@@ -153,13 +153,13 @@ def switch_block_levels(switches: dict[int, Switch]) -> dict[str, set[str]]:
     return out
 
 
-def staging_levels(
+def lower_level_row_levels(
     data: Path = DATA,
     switches: dict[int, Switch] | None = None,
     rows: list[dict[str, str]] | None = None,
     track_name: Callable[[str], str] | None = None,
 ) -> dict[tuple[str, str], str]:
-    """(layer, user name) -> level for the lower level's rows of the device master (staging_rows).
+    """(layer, user name) -> level for the lower level's rows of the device master (lower_level_rows).
 
     A turnout or feedback sensor of Switch N (``Switch N``, ``DCC Switch N``,
     ``FB Switch N R``) takes switches.csv; an OS block or a block a switch leg
@@ -175,7 +175,7 @@ def staging_levels(
     and control point give different levels (here the switch wins).
     """
     switches = load_switches(data) if switches is None else switches
-    rows = staging_rows(data) if rows is None else rows
+    rows = lower_level_rows(data) if rows is None else rows
     by_cp = cp_levels(data)
     places = place_levels(data)
     by_block = switch_block_levels(switches)

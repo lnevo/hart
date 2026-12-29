@@ -71,7 +71,7 @@ import plan_source  # noqa: E402
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, hartlib paths and the pinned plugin
 import device_map_as_built_reader as sdm  # noqa: E402  the lower level band and its blocks
 import strand_keys  # noqa: E402
-from strand_records import StagingMapError  # noqa: E402
+from strand_records import LowerLevelMapError  # noqa: E402
 from hartlib.layout import block_lengths, railroad  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 
@@ -281,7 +281,7 @@ def strand_lengths(sid: str, tracks: list, parts: dict, share: float) -> list[tu
 def compute(plan: Path | None) -> tuple[dict, bool]:
     """({block: inches} of every lower level block, whether the track lengths are in it: False when `plan` is None)."""
     with pd.cache_on():
-        band, _opts, _core = sdm.staging_band()
+        band, _opts, _core = sdm.lower_level_band()
     names = sdm.load(band, sdm.LoadOptions(with_masts=False, turnout_idents=False))
     graph = json.loads(GRAPH.read_text(encoding="utf-8"))
     parts = json.loads(PARTS.read_text(encoding="utf-8"))
@@ -292,7 +292,7 @@ def compute(plan: Path | None) -> tuple[dict, bool]:
 
     with pd.cache_on():
         bands, joined, runs, _corners = bdm.solve()
-    lay, _bi, _found = bdm.staging_layer(bands, joined, runs)
+    lay, _bi, _found = bdm.lower_level_layer(bands, joined, runs)
     part_cm = {name: p["cm"] for name, p in lay.parts.items()}
     out.update(track_lengths(band, names, edge_runs(graph, plan_runs(plan)), set(out), part_cm))
     drawn = {b for v in names["blocks"].values() for b in v} | set(names["os"].values())
@@ -482,7 +482,7 @@ def track_inches(r: dict, pieces: dict, edge_in: dict, bad: list) -> float | Non
     for trial in trials:
         try:
             piece, _k, n = strand_keys.piece_of(trial)
-        except StagingMapError as exc:
+        except LowerLevelMapError as exc:
             bad.append(f"{where}: {exc}")
             return None
         if piece not in pieces:
@@ -517,12 +517,12 @@ def main_upper_lengths(plan: Path) -> dict:
     graph, plan_parts, edge_in = main_edges(plan)
     helix = {h["block"] for h in bdm.read_helix_tracks().values()}
     bands, joined, _runs, _corners = bdm.solve()
-    mine = [bi for bi, lv in enumerate(lc.band_levels(bands)) if lv not in lc.STAGING_LEVELS]  # main, upper
+    mine = [bi for bi, lv in enumerate(lc.band_levels(bands)) if lv not in lc.LOWER_LEVELS]  # main, upper
     try:
         pieces = piece_edges(
             {bi: bands[bi][1]["strands"] for bi in mine}, {bi: strand_keys.band_refs(bands, joined, bi) for bi in mine}
         )
-    except StagingMapError as exc:
+    except LowerLevelMapError as exc:
         raise LengthError(str(exc)) from exc
     os_in = main_upper_os(bands, graph, parts, threeway_parts(plan_parts))
     out, bad = {}, []
@@ -592,9 +592,9 @@ def csv_with(
         raise LengthError(f"blocks with no device ID in the device master: {no_id}")
     key_of = {n: ("1", ids[("1", n)]) for n in lengths}  # a helix block is the lower level's row
     name_of = {k: n for n, k in key_of.items()}
-    staging = [r for r in rows if (r["level"], r["id"]) in name_of]
+    lower_level = [r for r in rows if (r["level"], r["id"]) in name_of]
     rest = [r for r in rows if (r["level"], r["id"]) not in name_of]
-    have = {name_of[(r["level"], r["id"])] for r in staging}
+    have = {name_of[(r["level"], r["id"])] for r in lower_level}
     new = sorted(set(lengths) - have, key=railroad.natural)
     lost = [b for b in new if b not in parts]
     if lost:
@@ -602,10 +602,10 @@ def csv_with(
     for b in new:  # a lower level part (a JMRI block of its own since 2026-11-20): on its block's detector
         if parts[b] not in have:
             raise LengthError(f"{b} is part of {parts[b]}, which has no row in {paths.rel(path)}")
-        staging.append(
+        lower_level.append(
             dict(level="1", id=key_of[b][1], note=f"staging, the plan's length; a part of {parts[b]}, on its detector")
         )
-    for r in staging:
+    for r in lower_level:
         r["plan_in"] = f"{lengths[name_of[(r['level'], r['id'])]]:.1f}"
     want = {(lv, ids[(lv, n)]): n for n, (lv, _i, _s) in main_upper.items()}
     stray = sorted(r["id"] for r in rest if (r["level"], r["id"]) not in want)
@@ -621,7 +621,7 @@ def csv_with(
             level=level, id=key[1], note=f"{'main' if level == '2' else 'upper'} level, the plan's length"
         )
         rest.append(dict(row, plan_in=f"{inches:.1f}"))
-    return _text([{c: r.get(c, "") for c in block_lengths.PLAN_COLUMNS} for r in staging + rest])
+    return _text([{c: r.get(c, "") for c in block_lengths.PLAN_COLUMNS} for r in lower_level + rest])
 
 
 def show(lengths: dict, main_upper: dict | None) -> int:
@@ -676,7 +676,7 @@ def main(argv: list[str] | None = None) -> int:
         if main_upper is None:
             return check_os_rows(lengths)
         text = csv_with(lengths, main_upper, parts={r["user_name"]: r["part_of"] for _n, r in sdm.part_lines()})
-    except (LengthError, StagingMapError, lc.BuildError, reader.PlanError, railroad.FactsError) as exc:
+    except (LengthError, LowerLevelMapError, lc.BuildError, reader.PlanError, railroad.FactsError) as exc:
         print(f"plan_lengths.py: {exc}", file=sys.stderr)
         return 2
     stale = LENGTHS.read_text(encoding="utf-8") != text

@@ -36,7 +36,7 @@ def load_csv_rows() -> list[dict[str, str]]:
     return [
         {**row.cells(), "comment": devices.comment_of(row)}
         for row in devices.load(CSV_PATH)
-        if row.level_cell == railroad.STAGING_LEVEL and row.layer != "sensor"
+        if row.level_cell == railroad.LOWER_LEVEL and row.layer != "sensor"
     ]
 
 

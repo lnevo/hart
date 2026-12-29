@@ -10,7 +10,7 @@ from pathlib import Path
 from . import track_names
 from ..core.errors import FactsError
 from .fact_rows import _where, read_rows
-from .levels import NAMES, STAGING, Level, parse_level
+from .levels import NAMES, LOWER, Level, parse_level
 from .switch_rows import HALF_OS_ID, OS_BLOCK, SwitchRow, read_switch_rows
 
 STATION_COLUMNS = ("level", "station", "switches", "tracks", "desk_code")
@@ -238,7 +238,7 @@ def _check_level_switches(
 
 
 def desk_areas(
-    stations: list[Station], path: Path, switches: Iterable[str] | None = None, level: Level = STAGING
+    stations: list[Station], path: Path, switches: Iterable[str] | None = None, level: Level = LOWER
 ) -> list[DeskArea]:
     """The desk areas of `stations` (read from `path`, named in errors), each named by its first station: first the
     areas nested in no other area's station, then those that are (nested_own_areas), each in the order
@@ -266,7 +266,7 @@ def desk_areas(
     return out
 
 
-def read_desk_areas(path: Path, switches: Iterable[str] | None = None, level: Level = STAGING) -> list[DeskArea]:
+def read_desk_areas(path: Path, switches: Iterable[str] | None = None, level: Level = LOWER) -> list[DeskArea]:
     """desk_areas of the stations in `path` (stations.csv)."""
     return desk_areas(read_stations(path), path, switches, level)
 

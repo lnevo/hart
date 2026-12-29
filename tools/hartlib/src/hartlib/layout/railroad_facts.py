@@ -34,7 +34,7 @@ from .switch_rows import (
     LABEL_COLUMNS as LABEL_COLUMNS,
     LEG_IDS as LEG_IDS,
     OS_BLOCK as OS_BLOCK,
-    STAGING_ONLY as STAGING_ONLY,
+    LOWER_LEVEL_ONLY as LOWER_LEVEL_ONLY,
     SWITCH_COLUMNS as SWITCH_COLUMNS,
     SWITCH_OPTIONAL as SWITCH_OPTIONAL,
     SWITCH_WIDE as SWITCH_WIDE,
@@ -95,7 +95,7 @@ WRITERS = {
     "tables": "jmri/build/schematic/build_tables.py (or a PanelPro Store)",
 }
 LEVEL_NUMBERS = MAIN_UPPER  # main and upper: the levels of the schematic's main_upper files
-STAGING_LEVEL = "1"  # the lower level: the level of its rows (read_staging_rows) and their device views
+LOWER_LEVEL = "1"  # the lower level: the level of its rows (read_lower_level_rows) and their device views
 YES = {"yes": True, "no": False}
 UNIQUE_HARDWARE = ("turnout", "fb", "occupancy", "head")  # layers whose hardware is one device's alone
 
@@ -148,7 +148,7 @@ class Sources:
 
 
 @dataclass(frozen=True)
-class StagingDevice:
+class LowerLevelDevice:
     """A lower level (level 1) row of the device master in one of NAME_LAYERS, in the master's own columns."""
 
     line: int
@@ -165,12 +165,12 @@ class StagingDevice:
 
 
 @dataclass(frozen=True)
-class StagingDevices:
+class LowerLevelDevices:
     path: Path
-    rows: tuple[StagingDevice, ...]
+    rows: tuple[LowerLevelDevice, ...]
 
     @cached_property
-    def by_name(self) -> dict[tuple[str, str], StagingDevice]:
+    def by_name(self) -> dict[tuple[str, str], LowerLevelDevice]:
         """(layer, user name) -> its row."""
         return {(r.layer, r.user_name): r for r in self.rows}
 
@@ -178,12 +178,23 @@ class StagingDevices:
         return {name for lay, name in self.by_name if lay == layer}
 
 
-STAGING_COLUMNS = ("layer", "user_name", "role", "assignment", "system_name", "jmri_name", "node", "cp", "dcc", "notes")
+LOWER_LEVEL_COLUMNS = (
+    "layer",
+    "user_name",
+    "role",
+    "assignment",
+    "system_name",
+    "jmri_name",
+    "node",
+    "cp",
+    "dcc",
+    "notes",
+)
 
 
-def read_staging_rows(path: Path) -> list[tuple[int, dict[str, str]]]:
-    """(line, row) of the lower level's rows of the device master in NAME_LAYERS (STAGING_COLUMNS, values stripped), in
-    master order, unchecked beyond the master's own checks (read_staging_devices checks them); a turnout's cp is
+def read_lower_level_rows(path: Path) -> list[tuple[int, dict[str, str]]]:
+    """(line, row) of the lower level's rows of the device master in NAME_LAYERS (LOWER_LEVEL_COLUMNS, values stripped), in
+    master order, unchecked beyond the master's own checks (read_lower_level_devices checks them); a turnout's cp is
     places.of's."""
     from . import devices
     from . import places
@@ -192,24 +203,24 @@ def read_staging_rows(path: Path) -> list[tuple[int, dict[str, str]]]:
     rows = [
         (n, r.cells() | {"cp": devices.place(r, lists)})
         for n, r in enumerate(devices.load(path), 2)
-        if r.level_cell == STAGING_LEVEL and r.layer in NAME_LAYERS
+        if r.level_cell == LOWER_LEVEL and r.layer in NAME_LAYERS
     ]
-    return [(n, {c: cells[c].strip() for c in STAGING_COLUMNS}) for n, cells in rows]
+    return [(n, {c: cells[c].strip() for c in LOWER_LEVEL_COLUMNS}) for n, cells in rows]
 
 
-def read_staging_devices(path: Path, rows: list[tuple[int, dict[str, str]]] | None = None) -> StagingDevices:
-    """The lower level's rows of the device master at `path` (or its `rows`, read_staging_rows, which keeps NAME_LAYERS
+def read_lower_level_devices(path: Path, rows: list[tuple[int, dict[str, str]]] | None = None) -> LowerLevelDevices:
+    """The lower level's rows of the device master at `path` (or its `rows`, read_lower_level_rows, which keeps NAME_LAYERS
     only), every row checked. Stops on an empty user name or a DCC address that is not a number (the master's own check
     holds the keys unique)."""
     out = []
-    for line, r in read_staging_rows(path) if rows is None else rows:
-        where = master_at(path, r["user_name"], STAGING_LEVEL, r["layer"])
+    for line, r in read_lower_level_rows(path) if rows is None else rows:
+        where = master_at(path, r["user_name"], LOWER_LEVEL, r["layer"])
         if not r["user_name"]:
             raise FactsError(f"{where}: user_name is empty")
         if r["dcc"] and not r["dcc"].isdigit():
             raise FactsError(f"{where}: dcc is a number or blank, not {r['dcc']!r}")
-        out.append(StagingDevice(line=line, **r))
-    return StagingDevices(path, tuple(out))
+        out.append(LowerLevelDevice(line=line, **r))
+    return LowerLevelDevices(path, tuple(out))
 
 
 # ---------------------------------------------------------------- inputs: switches.csv, every level's switches (ADR-021)
@@ -266,34 +277,37 @@ def _yes(value: str, where: str) -> bool:
 def switch_turnouts(
     devices_csv: Path, rows: list[tuple[int, dict[str, str]]] | None = None, numbers: Iterable[int] = ()
 ) -> dict[int, dict[str, str]]:
-    """Switch number -> the lower level's turnout row "Switch <n>" of the device master (read_staging_rows), for the
+    """Switch number -> the lower level's turnout row "Switch <n>" of the device master (read_lower_level_rows), for the
     switches `numbers`. Only those rows are looked at; a fault of another row (an unknown layer, a bad DCC address:
-    read_staging_devices) is the railroad-facts check's to report. A bad row ANYWHERE in the master stops the load
+    read_lower_level_devices) is the railroad-facts check's to report. A bad row ANYWHERE in the master stops the load
     first (hartlib.layout.devices.load checks the whole file, naming its line and row). Stops on a switch with two rows."""
     want = {f"Switch {n}": n for n in numbers}
     out: dict[int, dict[str, str]] = {}
-    for _line, r in read_staging_rows(devices_csv) if rows is None else rows:
+    for _line, r in read_lower_level_rows(devices_csv) if rows is None else rows:
         n = want.get(r["user_name"])
         if n is None or r["layer"] != "turnout":
             continue
         if n in out:
             raise FactsError(
-                f"{master_at(devices_csv, r['user_name'], STAGING_LEVEL, 'turnout')}: two rows "
+                f"{master_at(devices_csv, r['user_name'], LOWER_LEVEL, 'turnout')}: two rows "
                 f"are both the turnout Switch {n}"
             )
         out[n] = r
     return out
 
 
-def staging_switches(
-    rows: list[SwitchRow], path: Path, devices_csv: Path, staging_rows: list[tuple[int, dict[str, str]]] | None = None
+def lower_level_switches(
+    rows: list[SwitchRow],
+    path: Path,
+    devices_csv: Path,
+    lower_level_rows: list[tuple[int, dict[str, str]]] | None = None,
 ) -> dict[int, Switch]:
     """Switch number -> Switch of the rows keyed by their OS block (SwitchRow.by_os, read_switch_rows of `path`;
     the lower level's today: the switches bound to the live panels, desks and USS board), in file order; hardware
     (system_name), DCC address and control point from each switch's turnout row of `devices_csv` (switch_turnouts;
-    `staging_rows` when the caller read them already). Stops on a switch whose first row lacks a whole-switch column, or a USS lever given twice."""
+    `lower_level_rows` when the caller read them already). Stops on a switch whose first row lacks a whole-switch column, or a USS lever given twice."""
     groups = {n: rs for n, rs in switch_groups(rows, ALL_LEVELS).items() if rs[0].by_os}
-    names = switch_turnouts(devices_csv, staging_rows, groups)
+    names = switch_turnouts(devices_csv, lower_level_rows, groups)
     out: dict[int, Switch] = {}
     lever: dict[int, tuple[int, int]] = {}
     for n, rs in groups.items():
@@ -327,11 +341,11 @@ def staging_switches(
 
 
 def read_switches(
-    path: Path, devices_csv: Path, staging_rows: list[tuple[int, dict[str, str]]] | None = None
+    path: Path, devices_csv: Path, lower_level_rows: list[tuple[int, dict[str, str]]] | None = None
 ) -> dict[int, Switch]:
-    """The lower level switches of switches.csv (staging_switches of read_switch_rows). Line numbers in errors count the
+    """The lower level switches of switches.csv (lower_level_switches of read_switch_rows). Line numbers in errors count the
     header as 1."""
-    return staging_switches(read_switch_rows(path), path, devices_csv, staging_rows)
+    return lower_level_switches(read_switch_rows(path), path, devices_csv, lower_level_rows)
 
 
 # ---------------------------------------------------------------- inputs: main and upper control points and nodes
@@ -544,9 +558,9 @@ def join_main_upper(
     """Switch number -> MainUpperSwitch, from the main and upper interlockings (their control points) and the local
     switches. Stops on a lower level interlocking among `cps` or a switch in both."""
     cps = list(cps)
-    staging = [cp.name for cp in cps if cp.level not in LEVEL_NUMBERS]
-    if staging:
-        raise FactsError(f"join_main_upper: {', '.join(staging)} are not main or upper interlockings")
+    lower_level = [cp.name for cp in cps if cp.level not in LEVEL_NUMBERS]
+    if lower_level:
+        raise FactsError(f"join_main_upper: {', '.join(lower_level)} are not main or upper interlockings")
     out = {s: MainUpperSwitch(s, cp.level, cp.area, cp.name) for cp in cps for s in cp.switches}
     for r in local:
         if r.switch in out:

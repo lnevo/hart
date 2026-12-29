@@ -232,8 +232,8 @@ class MainUpperBeans(unittest.TestCase):
         names = lt.level_bean_names(rows=rows)
         turnout = ET.fromstring("<turnout><systemName>M2T3308</systemName><userName>Switch 107</userName></turnout>")
         self.assertTrue(lt.is_level_bean(turnout, names))
-        staging = ET.fromstring("<turnout><systemName>M2T408</systemName><userName>Switch 1</userName></turnout>")
-        self.assertFalse(lt.is_level_bean(staging, names))
+        lower_level = ET.fromstring("<turnout><systemName>M2T408</systemName><userName>Switch 1</userName></turnout>")
+        self.assertFalse(lt.is_level_bean(lower_level, names))
 
 
 class RowCellsAreTheGoldenBeans(unittest.TestCase):
@@ -323,7 +323,7 @@ class StagingAlone(unittest.TestCase):
         cells = [r.cells() for r in rows]
         lengths = block_lengths.operating_lengths(tb.BLOCK_LENGTHS)
         every = tb.master_beans(cells, lengths)
-        alone = tb.master_beans(cells, lengths, (railroad.STAGING_LEVEL,))
+        alone = tb.master_beans(cells, lengths, (railroad.LOWER_LEVEL,))
         names = lt.level_bean_names(rows=rows)
         for key, els in alone.items():
             with self.subTest(section=key):

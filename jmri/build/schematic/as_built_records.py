@@ -1,5 +1,5 @@
 """The records device_map_as_built_reader.py reads the lower level's rows into and gives its readers: the plugin's names
-for the lower level band (StagingNames), its masts as the plugin and build_signals.py read them, and the type names of
+for the lower level band (LowerLevelNames), its masts as the plugin and build_signals.py read them, and the type names of
 the shapes it passes on."""
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ class Idents(TypedDict):
     segments: dict[str, Any]
 
 
-class StagingMast(TypedDict):
+class LowerLevelMast(TypedDict):
     """A lower level mast as the plugin reads a drawn mast (load_masts)."""
 
     mast: str
@@ -34,7 +34,7 @@ class StagingMast(TypedDict):
     or_join: NotRequired[bool]  # an end bumper mast, which may stand at a helix join instead
 
 
-class StagingNames(TypedDict):
+class LowerLevelNames(TypedDict):
     """The plugin's names for the lower level band (load): {switch node: turnout name}, {switch node: OS block}, {strand
     id: its blocks from the strand's first end}, and as load() is asked, {plain switch node: normal leg}, the idents
     and the masts."""
@@ -44,7 +44,7 @@ class StagingNames(TypedDict):
     blocks: dict[str, list[str]]
     normal: NotRequired[dict[str, str]]
     idents: NotRequired[Idents]
-    masts: NotRequired[list[StagingMast]]
+    masts: NotRequired[list[LowerLevelMast]]
 
 
 class SignalMast(TypedDict):

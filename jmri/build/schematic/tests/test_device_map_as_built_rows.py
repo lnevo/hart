@@ -92,12 +92,12 @@ class TrackEnds(unittest.TestCase):
             level_keys.end_switches({"ends": (("sw", None), ("sw", "5"))})
 
     def test_helix_ends_are_both_switch_numbers(self):
-        helix = {"Helix Outer": {"block": "Track Helix Outer", "staging_switch": "39", "level_switch": "131A"}}
+        helix = {"Helix Outer": {"block": "Track Helix Outer", "lower_level_switch": "39", "level_switch": "131A"}}
         self.assertEqual(level_keys.helix_ends(helix), {"Track Helix Outer": {"39", "131"}})
 
     def test_a_level_switch_with_no_number_stops(self):
         with self.assertRaisesRegex(MapError, "helix track Helix Inner: level_switch 'A1' is no switch number"):
-            level_keys.helix_ends({"Helix Inner": {"block": "B", "staging_switch": "40", "level_switch": "A1"}})
+            level_keys.helix_ends({"Helix Inner": {"block": "B", "lower_level_switch": "40", "level_switch": "A1"}})
 
 
 class OneRowPerDevice(unittest.TestCase):
@@ -145,10 +145,10 @@ class SwitchSteps(unittest.TestCase):
         self.assertEqual(alias[0]["notes"], "LCC alias of Switch 5 (M2T408)")
 
     def bound(self, **owned):
-        """check_staging_bindings over switch 5's rows with the owner's cells ({id: cells}) over them."""
+        """check_lower_level_bindings over switch 5's rows with the owner's cells ({id: cells}) over them."""
         made = self.rows(self.WIRED)
         rows = [bdm.owner_over(r, owned.get(r["id"].replace(":", "_"))) for r in made]
-        bdm.check_staging_bindings(rows, made)
+        bdm.check_lower_level_bindings(rows, made)
 
     def test_a_device_bound_by_neither_its_address_nor_its_name_stops(self):
         for cells in (
@@ -174,7 +174,7 @@ class SwitchSteps(unittest.TestCase):
 
 
 class StagingWiredRows(RepoReadOnly, unittest.TestCase):
-    """build_device_map.staging_switch_rows: the lower level's turnout, LCC alias and feedback rows take their wiring
+    """build_device_map.lower_level_switch_rows: the lower level's turnout, LCC alias and feedback rows take their wiring
     cells from wiring.csv."""
 
     def rows(self, edit=None):
@@ -323,7 +323,7 @@ class BlockSteps(unittest.TestCase):
     def given(**changed) -> as_built.AsBuiltBlocks:
         track = {"name": "Track 1-3", "ends": (("sw", "1"), ("sw", "3")), "cm": 20.0, "loop": False}
         part = {"part_of": "OS Switch 1", "level": 1, "track": track, "cm": 20.0, "why": "the rule"}
-        pin = inputs.StagingPin(2, "OS Switch 1", 4, 0, "os:1")
+        pin = inputs.LowerLevelPin(2, "OS Switch 1", 4, 0, "os:1")
         return as_built.AsBuiltBlocks(
             level=1,
             lay=SimpleNamespace(parts={"Track 1-3": part}, tracks={}),
@@ -388,10 +388,10 @@ class BlockSteps(unittest.TestCase):
 
 
 class CommittedRows(unittest.TestCase):
-    """staging_switch_rows over the committed files: one row per device, in layer then name order."""
+    """lower_level_switch_rows over the committed files: one row per device, in layer then name order."""
 
     def test_the_committed_switch_rows_are_one_per_device(self):
-        rows = bdm.staging_switch_rows(devices.Files.here())
+        rows = bdm.lower_level_switch_rows(devices.Files.here())
         rows_of.check_unique(rows, "the lower level's turnout and feedback rows")
         order = [(devices.LAYERS.index(r["layer"]), bdm.natural(r["user_name"])) for r in rows]
         self.assertEqual(order, sorted(order))

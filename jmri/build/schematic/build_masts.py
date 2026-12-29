@@ -14,7 +14,7 @@ the lower level's by the rule in device_map_as_built_masts.py, main and upper's 
 build_device_map.build, both through the one mast process (mast_plan.plan). This script writes masts.csv from those
 rows (file_rows, one transform; the file's rules are hartlib.layout.level_masts), with the plan facts
 (level_masts.PLAN_FIELDS: where the drawing puts each mast) of the lower level's masts, which it reads from the same
-plan (device_map_as_built_masts.staging_masts over the device master's rows). It stops when the master's lower level
+plan (device_map_as_built_masts.lower_level_masts over the device master's rows). It stops when the master's lower level
 masts are not the ones the rule places now (run build_device_map.py first). On the lower level each mast and head row's
 system_name and jmri_name are its JMRI name; on main and upper system_name is the planned physical part, so masts.csv's
 device_system_name keeps it.
@@ -41,11 +41,11 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("jmri/build/schematic")
 import build_device_map as bdm  # noqa: E402
 import device_map_as_built_masts as dabm  # noqa: E402  the lower level's masts by the rule
-from device_map_mast_records import PlanFacts, RuleError, SolvedSheet, StagingMast  # noqa: E402
+from device_map_mast_records import PlanFacts, RuleError, SolvedSheet, LowerLevelMast  # noqa: E402
 import le_common as lc  # noqa: E402
 from map_error import MapError  # noqa: E402
 import publish_draft as pd  # noqa: E402
-from strand_records import StagingMapError  # noqa: E402
+from strand_records import LowerLevelMapError  # noqa: E402
 from hartlib.layout import devices, level_masts  # noqa: E402
 from hartlib.layout import places, railroad  # noqa: E402
 
@@ -90,8 +90,8 @@ class Built(NamedTuple):
     """build()'s result: {masts.csv: its text}, the lower level's visible masts and its virtual masts by the rule."""
 
     files: dict[Path, str]
-    visible: list[StagingMast]
-    virtual: list[StagingMast]
+    visible: list[LowerLevelMast]
+    virtual: list[LowerLevelMast]
 
 
 def device_files() -> devices.Files:
@@ -335,7 +335,7 @@ def file_rows(master: Iterable[MasterCells], plan: Facts) -> list[MastsRow]:
 
 
 def current(master: Iterable[MasterCells], made: Iterable[MasterCells]) -> None:
-    """RuleError when the master's lower level mast and head rows are not the rule's (`made`: staging_masts' rows):
+    """RuleError when the master's lower level mast and head rows are not the rule's (`made`: lower_level_masts' rows):
     build_device_map.py writes them, and masts.csv must follow the rows it reads."""
 
     def key(r: MasterCells) -> tuple[str, str, str, str]:
@@ -344,7 +344,7 @@ def current(master: Iterable[MasterCells], made: Iterable[MasterCells]) -> None:
     have = sorted(
         key(r)
         for r in master
-        if r["level"] == str(bdm.STAGING_LEVEL) and r["layer"] in dabm.LAYERS and r["written_by"] == bdm.WRITER
+        if r["level"] == str(bdm.LOWER_LEVEL) and r["layer"] in dabm.LAYERS and r["written_by"] == bdm.WRITER
     )
     want = sorted(key(r) for r in made)
     if have != want:
@@ -365,7 +365,7 @@ def build(check: bool = False) -> Built:
     if problems:
         raise RuleError("; ".join(problems))
     master = [r.cells() for r in devices.load(files)]  # the rows as the master's text (MasterCells)
-    got = dabm.staging_masts(SolvedSheet(bands, joined, runs), master, files)
+    got = dabm.lower_level_masts(SolvedSheet(bands, joined, runs), master, files)
     current(master, got["rows"])
     rows = file_rows(master, got["facts"])
     placed = got["placed"]
@@ -395,7 +395,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     try:
         want, gen, vgen = build(check=args.check or args.show)
-    except (StagingMapError, lc.BuildError, MapError, railroad.FactsError) as exc:
+    except (LowerLevelMapError, lc.BuildError, MapError, railroad.FactsError) as exc:
         # a RuleError is a MapError, a DevicesError a FactsError
         print(f"{WRITER}: {exc}", file=sys.stderr)
         return 2

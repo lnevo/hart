@@ -25,7 +25,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 from . import devices
-from .railroad_facts import STAGING_LEVEL
+from .railroad_facts import LOWER_LEVEL
 from ..core.errors import HartlibError
 
 LAYERS = ("turnout", "block")  # the rows that hold pieces of the drawing
@@ -130,7 +130,7 @@ def read(
         written = raw_keys(r)
         if not written:
             bad.append(f"{what} has no trial_name")
-        if r["level"] == str(STAGING_LEVEL):
+        if r["level"] == str(LOWER_LEVEL):
             starred = [k for k in written if k.endswith("*")]
             if starred:
                 bad.append(f"{what}: lower level keys are written exactly, with no plan '*': {starred}")

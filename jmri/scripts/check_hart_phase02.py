@@ -24,7 +24,7 @@ DEVICES = devices.MASTER
 SWITCHES = railroad.Sources.under().switches
 
 
-def staging_rows(path: Path = SWITCHES) -> list[railroad.SwitchRow]:
+def lower_level_rows(path: Path = SWITCHES) -> list[railroad.SwitchRow]:
     """The lower level (level 1) rows of switches.csv, one per OS block, in file order
     (hartlib.layout.railroad.read_switch_rows, which checks every row's shape). FactsError, its message prefixed with
     the path, on a file it refuses."""
@@ -39,7 +39,7 @@ def secondary_os_blocks(path: Path = SWITCHES) -> set[str]:
     """A crossover's OS blocks after its first (main) row in switches.csv (7b, 23b, 35a)."""
     seen: set[int] = set()
     out: set[str] = set()
-    for row in staging_rows(path):
+    for row in lower_level_rows(path):
         if row.switch in seen:
             out.add(row.os_block)
         seen.add(row.switch)
@@ -53,7 +53,7 @@ def crossover_row_errors(root: ET.Element, switches: Path = SWITCHES) -> list[st
     xover = {t.get("ident") for t in root.iter("layoutturnout") if (t.get("type") or "").endswith("_XOVER")}
     rows: dict[int, int] = {}
     ident: dict[int, str] = {}
-    for row in staging_rows(switches):
+    for row in lower_level_rows(switches):
         rows[row.switch] = rows.get(row.switch, 0) + 1
         ident.setdefault(row.switch, row.le_ident)
     return [f"Switch {n} is a crossover ({ident[n]}) but {switches.name} has {count} row(s) for it, not 2"

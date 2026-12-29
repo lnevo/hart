@@ -33,7 +33,7 @@ Outputs:
   on the control point's level. The bars make the page taller; at the smaller scale the plugin's label check counts 7 milepost labels against their
   markers (labels are placed before the page is scaled).
 - The device master (hartlib.layout.devices): the rows of levels 2 and 3 are this script's (written_by build_device_map.py), and
-  so are the lower level's block and occupancy rows (staging_generated_rows). The main and upper rows are the one
+  so are the lower level's block and occupancy rows (lower_level_generated_rows). The main and upper rows are the one
   mapping from each main and upper JMRI device to its planned physical part. Per
   row: the user name under ADR-005; jmri_name, the virtual device tables.xml and the CATS desks use now; system_name,
   the planned physical device (LCOS, a DRAFT: the main and upper plant is not reviewed yet). Later
@@ -157,7 +157,7 @@ import plan_bands  # noqa: E402  band_level
 from map_error import MapError  # noqa: E402
 from plan_bands import Bands, band_levels, read_helix_tracks  # noqa: E402,F401  callers read them from this module too
 from plan_tracks import Track  # noqa: E402  a named track
-from strand_records import StagingMapError  # noqa: E402
+from strand_records import LowerLevelMapError  # noqa: E402
 from hartlib.layout import (  # noqa: E402,F401  facts, the master
     block_numbering,
     layer_files,
@@ -179,12 +179,12 @@ from device_map_inputs import (  # noqa: E402,F401  the readers; re-exported: ca
     OS_BLOCK,
     PINS,
     SOURCES,
-    STAGING_SHEET,
+    LOWER_LEVEL_SHEET,
     STATIONS,
     UID,
     WIRING,
     Places,
-    StagingPin,
+    LowerLevelPin,
     as_built_wires,
     frozen_wires,
     helix_pins,
@@ -192,13 +192,13 @@ from device_map_inputs import (  # noqa: E402,F401  the readers; re-exported: ca
     read_mast_nodes,
     read_switch_nodes,
     read_places,
-    read_staging_pins,
-    staging_cps,
-    staging_nodes,
-    staging_switches,
+    read_lower_level_pins,
+    lower_level_cps,
+    lower_level_nodes,
+    lower_level_switches,
     wiring_rows,
 )
-from device_map_as_built import staging_generated_rows  # noqa: E402
+from device_map_as_built import lower_level_generated_rows  # noqa: E402
 from device_map_mast_records import MissingLengths, SolvedSheet  # noqa: E402
 from device_map_level_keys import (  # noqa: E402,F401  every level's keys; re-exported: callers read them here
     helix_ends,
@@ -210,7 +210,7 @@ from device_map_level_keys import (  # noqa: E402,F401  every level's keys; re-e
 from device_map_nodes import (  # noqa: E402,F401  the LCOS node allocator; re-exported for callers
     CAP,
     MAX_OU,
-    STAGING_LEVEL,
+    LOWER_LEVEL,
     NoBoardRoom,
     Nodes,
 )
@@ -242,7 +242,7 @@ from device_map_schematic import (  # noqa: E402,F401  the drawing's tracks; re-
     read_pins,
     split_edges,
     split_tracks,
-    staging_layer,
+    lower_level_layer,
     xover_corners,
 )
 from device_map_records import (  # noqa: E402,F401  build()'s records; re-exported: callers read them here
@@ -291,7 +291,7 @@ from device_map_level_masts import (  # noqa: E402,F401  main and upper's mast a
 )
 from device_map_master import (  # noqa: E402,F401  the rows in the master's form; re-exported
     block_beans,
-    check_staging_bindings,
+    check_lower_level_bindings,
     check_switch_ids,
     check_virtual,
     master_rows,
@@ -553,9 +553,9 @@ def master_outputs(
     held: list[str] | None = None,
 ) -> dict[Path, str]:
     """{path: text} of the device master once this script has written every level's rows: main and upper's
-    (build()'s `out`: its rows and parts) with the lower level's switch rows (staging_switch_rows) and its block and
-    occupancy rows (staging_generated_rows), all through owned_rows, and the lower level's masts and heads
-    (device_map_as_built_masts.staging_masts), in `files` (default device_files()). The cells that name a block the
+    (build()'s `out`: its rows and parts) with the lower level's switch rows (lower_level_switch_rows) and its block and
+    occupancy rows (lower_level_generated_rows), all through owned_rows, and the lower level's masts and heads
+    (device_map_as_built_masts.lower_level_masts), in `files` (default device_files()). The cells that name a block the
     owner renamed (a part's part_of, a detector's blocks, a mast's facing and protects) follow the new name on every
     level at once (hartlib.layout.device_merge.follow_renames: a main mast facing a renamed lower level helix block
     too). `warn`: hartlib.layout.device_writes.outputs_after's. `held` gets why the lower level's masts were not placed
@@ -564,43 +564,45 @@ def master_outputs(
     held = [] if held is None else held
     bands, joined, runs, _corners = drawing
     f = files or device_files()
-    staging = staging_generated_rows(bands, joined, runs, f)
-    owned, made = owned_rows([*out.rows, *staging_switch_rows(f)], [*out.parts, *staging], f)
-    check_staging_bindings(owned, made)
-    check_switch_ids(r for r in owned if r["level"] == str(STAGING_LEVEL))
+    lower_level = lower_level_generated_rows(bands, joined, runs, f)
+    owned, made = owned_rows([*out.rows, *lower_level_switch_rows(f)], [*out.parts, *lower_level], f)
+    check_lower_level_bindings(owned, made)
+    check_switch_ids(r for r in owned if r["level"] == str(LOWER_LEVEL))
     every: list[Mapping[str, str]] = [dict(r) for r in device_merge.follow_renames(owned, made)]
     # the lower level's masts and heads, from the block rows above (one writer of every level's mast and head rows)
     try:
         every += [
             device_writes.master_row(o, WRITER)
-            for o in device_map_as_built_masts.staging_masts(SolvedSheet(bands, joined, runs), every, f)["rows"]
+            for o in device_map_as_built_masts.lower_level_masts(SolvedSheet(bands, joined, runs), every, f)["rows"]
         ]
     except MissingLengths as exc:
         # a new lower level block has no plan length yet: write the rows (plan_lengths.py needs them) with the lower
         # level's last mast and head rows, and stop after the write (main)
-        every += last_staging_masts(f)
+        every += last_lower_level_masts(f)
         held.append(str(exc))
     # what a main or upper bean takes from its row: its start and bean comment
     return device_writes.outputs_after(WRITER, [], f, master_rows=bean_cells(every, startup_thrown(bands)), warn=warn)
 
 
-def staging_switch_rows(files: device_schema.Files, path: Path | None = None) -> list[DeviceMapRow]:
+def lower_level_switch_rows(files: device_schema.Files, path: Path | None = None) -> list[DeviceMapRow]:
     """The lower level's turnout, LCC alias and feedback rows as generated, for owned_rows: every row of wiring.csv
     (`path`) is frozen."""
     nodes = Nodes(railroad.read_lcos_nodes(NODES))
     nodes.freeze(as_built_wires(path, files))
     field = device_read.field_index(files)
-    rows = as_built_switch_rows(nodes, AsBuilt(STAGING_LEVEL, staging_switches(OVERRIDES.parent), staging_cps(), field))
+    rows = as_built_switch_rows(
+        nodes, AsBuilt(LOWER_LEVEL, lower_level_switches(OVERRIDES.parent), lower_level_cps(), field)
+    )
     nodes.check_frozen()
     return sorted(rows, key=lambda r: (LAYER_ORDER[r["layer"]], natural(r["user_name"])))
 
 
-def last_staging_masts(files: device_schema.Files) -> list[MasterCells]:
+def last_lower_level_masts(files: device_schema.Files) -> list[MasterCells]:
     """The lower level's mast and head rows as this script last wrote them into the master of `files`."""
     return [
         r.cells()
         for r in device_read.load(files)
-        if r.level == STAGING_LEVEL and r.layer in device_map_as_built_masts.LAYERS and r.written_by == WRITER
+        if r.level == LOWER_LEVEL and r.layer in device_map_as_built_masts.LAYERS and r.written_by == WRITER
     ]
 
 
@@ -655,7 +657,7 @@ class Wanted(NamedTuple):
 def wanted(drawing: Drawing, inputs: MapInputs, check: bool = False) -> Wanted:
     """The outputs of `drawing` and `inputs`: plan_generated.json and the device master's files (`check`: each
     warning marked check-only, device_changes.check_only). MapError, a FactsError (a DevicesError is one), a
-    StagingMapError (the lower level's placeholder grammar) or a LayerFileError as build() and master_outputs stop."""
+    LowerLevelMapError (the lower level's placeholder grammar) or a LayerFileError as build() and master_outputs stop."""
     out = build(drawing, inputs)
     held: list[str] = []
     warn = device_changes.check_only() if check else None
@@ -719,7 +721,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1 if os.environ.get("SCHEMATIC_REQUIRED") == "1" else 0
     try:
         want = wanted(drawing, inputs, args.check)
-    except (MapError, StagingMapError, FactsError, layer_files.LayerFileError) as exc:
+    except (MapError, LowerLevelMapError, FactsError, layer_files.LayerFileError) as exc:
         return _stopped(exc)
     stale = [p for p, text in want.texts.items() if not p.exists() or p.read_text(encoding="utf-8") != text]
     return _report_stale(stale, want.held) if args.check else _write(want, stale)

@@ -138,7 +138,7 @@ def load_names(devices_csv: Path) -> tuple[set[str], set[str]]:
     names = {
         row.user_name.strip()
         for row in devices.load(devices_csv)
-        if row.level_cell == railroad.STAGING_LEVEL and row.layer in LAYERS
+        if row.level_cell == railroad.LOWER_LEVEL and row.layer in LAYERS
     }
     return names, set(names)
 

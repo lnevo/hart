@@ -38,7 +38,7 @@ from repo_read_only import RepoReadOnly  # noqa: E402
 
 DEVICES = bdm.OUT
 
-STAGING_BLOCKS = (
+LOWER_LEVEL_BLOCKS = (
     ("OS Switch 1", "os", "Brick", "OS Switch 1"),
     ("OS Switch 3", "os", "Brick", "OS Switch 3"),
     ("OS Switch 5", "os", "Plane", "OS Switch 5"),
@@ -86,7 +86,7 @@ STAGING_BLOCKS = (
     ("Track West Ext", "track", "East End;Princess", "Track 23B-35B"),
 )
 # (name, part_of, trial_name) of the lower level's parts: pieces of track inside another block
-STAGING_PARTS = (
+LOWER_LEVEL_PARTS = (
     ("Track 1-3 at 1", "OS Switch 1", "Track 1B-3A 1/2"),
     ("Track 1-3 at 3", "OS Switch 3", "Track 1B-3A 2/2"),
     ("Track 9-11", "OS Switch 9", "Track 9A-11C"),
@@ -102,7 +102,7 @@ STAGING_PARTS = (
     ("Track 31-33", "OS Switch 31", "Track 31A-33B"),
     ("Track 35-37", "OS Switch 35a", "Track 35B-37A"),
 )
-STAGING_OCCUPANCY = (
+LOWER_LEVEL_OCCUPANCY = (
     ("BS Barn", "track", "Track Barn", "M2S1300"),
     ("BS Brick-Plane", "track", "Track Brick-Plane", "M2S405"),
     ("BS EH-1", "track", "Track EH-1", "M2S1306"),
@@ -152,7 +152,7 @@ STAGING_OCCUPANCY = (
 
 # (name, jmri_name, layout_block, assignment) of the lower level's parts: each a JMRI block of its own on its block's
 # occupancy sensor, named IB:AUTO:<n> and ILB<n> by the next free number (part_bean_names)
-STAGING_PART_BEANS = (
+LOWER_LEVEL_PART_BEANS = (
     ("Track 1-3 at 1", "IB:AUTO:0052", "ILB52", "virtual"),
     ("Track 1-3 at 3", "IB:AUTO:0054", "ILB54", "virtual"),
     ("Track 9-11", "IB:AUTO:0056", "ILB56", "virtual"),
@@ -248,7 +248,7 @@ MAIN_UPPER_TRIALS = (
 )
 
 # the lower level layer: {drawing key: blocks from the key's first end}
-STAGING_LAYER = {
+LOWER_LEVEL_LAYER = {
     "OS 23 A-1A": ("OS Switch 23a",),
     "OS 23 A-31B": ("OS Switch 23b",),
     "OS 35 A-33A": ("OS Switch 35a",),
@@ -351,7 +351,7 @@ class Committed(unittest.TestCase):
             for r in self.rows
             if r["level"] == "1" and r["layer"] == "block" and r["role"] != "part"
         )
-        self.assertEqual(got, STAGING_BLOCKS)
+        self.assertEqual(got, LOWER_LEVEL_BLOCKS)
 
     def test_staging_parts(self):
         got = tuple(
@@ -359,13 +359,13 @@ class Committed(unittest.TestCase):
             for r in self.rows
             if r["level"] == "1" and r["role"] == "part"
         )
-        self.assertEqual(got, STAGING_PARTS)
+        self.assertEqual(got, LOWER_LEVEL_PARTS)
         beans = tuple(
             (r["user_name"], r["jmri_name"], r["layout_block"], r["assignment"])
             for r in self.rows
             if r["level"] == "1" and r["role"] == "part"
         )
-        self.assertEqual(beans, STAGING_PART_BEANS)
+        self.assertEqual(beans, LOWER_LEVEL_PART_BEANS)
 
     def test_main_and_upper_parts(self):
         got = tuple(
@@ -407,7 +407,7 @@ class Committed(unittest.TestCase):
             for r in self.rows
             if r["level"] == "1" and r["layer"] == "occupancy"
         )
-        self.assertEqual(got, STAGING_OCCUPANCY)
+        self.assertEqual(got, LOWER_LEVEL_OCCUPANCY)
 
     def test_every_levels_block_and_occupancy_cells(self):
         for level in "123":
@@ -422,7 +422,7 @@ class Readers(RepoReadOnly, unittest.TestCase):
     def setUpClass(cls):
         super().setUpClass()
         try:
-            band, _o, _c = sdm.staging_band()
+            band, _o, _c = sdm.lower_level_band()
         except sdm.lc.BuildError as exc:
             skip_or_fail(exc, "the block pins")
         cls.band = band
@@ -434,7 +434,7 @@ class Readers(RepoReadOnly, unittest.TestCase):
         for sid, (piece, against) in refs.items():
             blocks = self.names["blocks"][sid]
             got["Track " + piece] = tuple(blocks[::-1] if against else blocks)
-        self.assertEqual(got, STAGING_LAYER)
+        self.assertEqual(got, LOWER_LEVEL_LAYER)
 
     def test_main_and_upper_rows_are_the_builders(self):
         import build_layout_le as bl
@@ -462,8 +462,8 @@ class Readers(RepoReadOnly, unittest.TestCase):
         rr = bdm.railroad.Railroad(bdm.sources(), upto="inputs")
         _cp, rows, parts = bdm.build(bdm.Drawing(bands, joined, runs, corners), bdm.MapInputs.of(rr))
         files = bdm.device_files()
-        staging = bdm.staging_generated_rows(bands, joined, runs, files)
-        owned, _made = bdm.owned_rows(rows, [*parts, *staging], files)
+        lower_level = bdm.lower_level_generated_rows(bands, joined, runs, files)
+        owned, _made = bdm.owned_rows(rows, [*parts, *lower_level], files)
         return sorted((r["level"], r["user_name"], r["trial_name"]) for r in owned if r["layer"] == "block")
 
     def test_a_renumbered_edge_id_leaves_the_rows_unchanged(self):

@@ -79,7 +79,7 @@ MAST_CLASS = "jmri.implementation.configurexml.SignalHeadSignalMastXml"
 VIRTUAL_MAST_CLASS = "jmri.implementation.configurexml.VirtualSignalMastXml"
 VIRTUAL_HEAD_NOTE = level_devices.VIRTUAL_NOTE  # a lower level head on an internal name: no field head drives it
 LAYOUT_BLOCK_ATTRS = (("occupiedsense", "2"), ("trackcolor", "gray"), ("occupiedcolor", "red"), ("extracolor", "white"))
-HELIX_LEVEL = railroad.STAGING_LEVEL  # the helix blocks' beans' level; a main or upper helix detector binds them
+HELIX_LEVEL = railroad.LOWER_LEVEL  # the helix blocks' beans' level; a main or upper helix detector binds them
 
 
 GENERATED_NOTE = (

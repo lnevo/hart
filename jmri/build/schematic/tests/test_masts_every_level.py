@@ -43,7 +43,7 @@ from plugin_needed import skip_or_fail  # noqa: E402
 from repo_read_only import RepoReadOnly  # noqa: E402
 
 # (mast without "Mast ", kind, heads, switch, facing, protects, dir) of the visible masts; heads 2 means Top and Bottom
-STAGING_VISIBLE = (
+LOWER_LEVEL_VISIBLE = (
     ("2L", "one-searchlight", 1, "1", "Track Brick-Plane", "OS Switch 1", "west"),
     ("2R", "two-searchlight", 2, "1", "Track Main West", "OS Switch 1", "east"),
     ("4LA", "one-low", 1, "3", "Track W-1", "OS Switch 3", "west"),
@@ -71,7 +71,7 @@ STAGING_VISIBLE = (
     ("81", "one-searchlight", 1, "", "Track K-1", "Track K-2", "west"),
 )
 # (mast, switch, facing, protects, dir) of the virtual masts (IF$vsm, one-low, no heads)
-STAGING_VIRTUAL = (
+LOWER_LEVEL_VIRTUAL = (
     ("Bumper W-1", "", "Track W-1", "", "east"),
     ("Bumper W-2", "", "Track W-2", "", "east"),
     ("Bumper EH-2", "", "Track EH-2", "", "west"),
@@ -119,7 +119,7 @@ INTERMEDIATES = {"81", "82"}
 SYSTEM = re.compile(r"IF\$(shsm|vsm):basic:([\w-]+)\(")
 
 
-STAGING, MAIN_UPPER = {"1"}, {"2", "3"}
+LOWER, MAIN_UPPER = {"1"}, {"2", "3"}
 
 
 def file_masts(path: Path, levels: set) -> tuple[list, list]:
@@ -151,9 +151,9 @@ class CommittedMastFiles(unittest.TestCase):
     """The committed mast files hold exactly the pinned masts (no plugin needed)."""
 
     def test_staging(self):
-        visible, virtual = file_masts(level_masts.PATH, STAGING)
-        self.assertEqual(sorted(visible), sorted(STAGING_VISIBLE))
-        self.assertEqual(sorted(virtual), sorted(STAGING_VIRTUAL))
+        visible, virtual = file_masts(level_masts.PATH, LOWER)
+        self.assertEqual(sorted(visible), sorted(LOWER_LEVEL_VISIBLE))
+        self.assertEqual(sorted(virtual), sorted(LOWER_LEVEL_VIRTUAL))
 
     def test_main_and_upper(self):
         visible, virtual = file_masts(level_masts.PATH, MAIN_UPPER)
@@ -161,11 +161,11 @@ class CommittedMastFiles(unittest.TestCase):
         self.assertEqual(sorted(virtual), sorted(MAIN_UPPER_VIRTUAL))
 
     def test_mast_names_are_unique_on_every_level(self):
-        names = [r[0] for part in file_masts(level_masts.PATH, STAGING | MAIN_UPPER) for r in part]
+        names = [r[0] for part in file_masts(level_masts.PATH, LOWER | MAIN_UPPER) for r in part]
         self.assertEqual(len(names), len(set(names)), "masts.csv: a mast name is given twice")
 
     def test_virtual_mast_counts_per_level(self):
-        self.assertEqual(len(file_masts(level_masts.PATH, STAGING)[1]), 5)
+        self.assertEqual(len(file_masts(level_masts.PATH, LOWER)[1]), 5)
         levels = [
             level_masts.virtual_level(r["system_name"])
             for r in level_masts.read(levels=(2, 3))
@@ -174,11 +174,11 @@ class CommittedMastFiles(unittest.TestCase):
         self.assertEqual((levels.count(2), levels.count(3)), (14, 0))  # by each level's ordinal thousand
 
     def test_the_intermediates_stand_at_no_switch_and_show_high(self):
-        for table in (STAGING_VISIBLE, MAIN_UPPER_VISIBLE):
+        for table in (LOWER_LEVEL_VISIBLE, MAIN_UPPER_VISIBLE):
             for name, kind, heads, switch, *_ in table:
                 if name in INTERMEDIATES:
                     self.assertEqual((kind, heads, switch), ("one-searchlight", 1, ""), name)
-        got = {r[0] for t in (STAGING_VISIBLE, MAIN_UPPER_VISIBLE) for r in t if r[0] in INTERMEDIATES}
+        got = {r[0] for t in (LOWER_LEVEL_VISIBLE, MAIN_UPPER_VISIBLE) for r in t if r[0] in INTERMEDIATES}
         self.assertEqual(got, INTERMEDIATES)
 
 
@@ -246,13 +246,13 @@ class RuleOutput(RepoReadOnly, unittest.TestCase):
             (m["mast"].removeprefix("Mast "), m["kind"], m["heads"], m["switch"], m["facing"], m["protects"], m["dir"])
             for m in self.gen
         ]
-        self.assertEqual(sorted(got), sorted(STAGING_VISIBLE))
+        self.assertEqual(sorted(got), sorted(LOWER_LEVEL_VISIBLE))
 
     def test_staging_virtual(self):
         got = [
             (m["mast"].removeprefix("Mast "), m["switch"], m["facing"], m["protects"], m["dir"]) for m in self.virtual
         ]
-        self.assertEqual(sorted(got), sorted(STAGING_VIRTUAL))
+        self.assertEqual(sorted(got), sorted(LOWER_LEVEL_VIRTUAL))
 
     def test_main_and_upper_visible(self):
         # a home mast's facing is its track's block (half), its protects the switch's OS block or, at a double

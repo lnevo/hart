@@ -30,7 +30,7 @@ class Facts(unittest.TestCase):
     def test_load_facts_reads_the_repo(self):
         f = B.load_facts()
         self.assertIsInstance(f, B.Facts)
-        self.assertIsInstance(f.layout, B.StagingTracks)
+        self.assertIsInstance(f.layout, B.LowerLevelTracks)
         self.assertTrue(f.switches and f.occupancy and f.masts and f.level_masts and f.helix)
         self.assertTrue(f.masts <= set(f.mast_system))
 
@@ -43,13 +43,13 @@ class Facts(unittest.TestCase):
     def test_facts_take_keywords_only(self):
         """A Facts is built by field name: fourteen fields in a row would take a swapped pair silently."""
         with self.assertRaises(TypeError):
-            B.Facts({}, {}, {}, {}, B.StagingTracks([]), {}, set())  # type: ignore[misc]
+            B.Facts({}, {}, {}, {}, B.LowerLevelTracks([]), {}, set())  # type: ignore[misc]
         f = B.Facts(
             switches={},
             turnout_io={},
             occupancy={},
             discipline={},
-            layout=B.StagingTracks([]),
+            layout=B.LowerLevelTracks([]),
             templates={},
             masts=set(),
         )

@@ -24,7 +24,7 @@ def part_row(level: str, name: str, part: block_layer.Part, trial: str, device_i
     with no occupancy row or detector of its own (hartlib.layout.devices: role part). It is a JMRI block of its own on every
     level, its sensor its OS block's: main and upper's the Layout Editor build makes (assignment
     none here); device_map_as_built gives the lower level's their bean names (part_bean_names, assignment virtual).
-    `device_id`: its block ID from the plan ends its trial name has (staging_keys, level_keys)."""
+    `device_id`: its block ID from the plan ends its trial name has (lower_level_keys, level_keys)."""
     t = part["track"]
     row = dict.fromkeys(devices.COLUMNS, "")
     row.update(
@@ -53,7 +53,7 @@ def end_switches(track: Track) -> list[str]:
     return sorted((v for v in sws if v is not None), key=natural)
 
 
-def staging_keys(band: Band, lay: block_layer.Layer, bi: int) -> tuple[dict[str, str], dict[str, str]]:
+def lower_level_keys(band: Band, lay: block_layer.Layer, bi: int) -> tuple[dict[str, str], dict[str, str]]:
     """({row name: trial_name}, {row name: device ID}) of the lower level's block rows, both from the same plan ends
     (hartlib.layout.device_ids). A trial name is in the drawing's keys (strand_keys.placeholders: switch numbers and
     legs, which survive a new export): a row's OS placeholders, then its track pieces in strand order, each
@@ -119,7 +119,7 @@ def level_keys(bands: Bands, joined: Joined, lay: block_layer.Layer) -> tuple[di
     (hartlib.layout.device_ids). A strand inside a crossover is its OS block's ("OS Switch <n>", written by os_rows)."""
     try:
         refs = {bi: strand_keys.band_refs(bands, joined, bi) for bi in lay.rows}
-    except strand_keys.StagingMapError as exc:
+    except strand_keys.LowerLevelMapError as exc:
         raise MapError(str(exc)) from exc
     inside = {bi: set(b["os"].values()) for bi, b in lay.bands.items()}
     keys = piece_keys(lay.rows, refs, inside)
@@ -138,7 +138,7 @@ def helix_ends(helix: Mapping[str, HelixEntry]) -> dict[str, set[str]]:
         m = re.match(r"\d+", h["level_switch"])
         if m is None:
             raise MapError(f"helix track {plan}: level_switch {h['level_switch']!r} is no switch number")
-        out[h["block"]] = {h["staging_switch"], m.group(0)}
+        out[h["block"]] = {h["lower_level_switch"], m.group(0)}
     return out
 
 

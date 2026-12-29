@@ -260,12 +260,12 @@ class Ties(unittest.TestCase):
         self.assertEqual(M.milepost_route(plan, [dict(row, count="")]), [])
 
 
-def staging_file(tmp, *rows):
+def lower_level_file(tmp, *rows):
     """A main_lines.csv whose rows are lower level rows (given without the sheet column)."""
     return lines_file(tmp, *(["lower", *r] for r in rows))
 
 
-STAGING_COLUMNS = M.COLUMNS[1:]
+LOWER_LEVEL_COLUMNS = M.COLUMNS[1:]
 
 
 class StagingLines(unittest.TestCase):
@@ -278,7 +278,7 @@ class StagingLines(unittest.TestCase):
 
         try:
             cls.overrides = M.layer_files.read("plan_overrides", "lower", M.pd.DATA)
-            cls.g, cls.node_ref = M.prepared(cls.overrides, "lower", M.STAGING_GRAPH)
+            cls.g, cls.node_ref = M.prepared(cls.overrides, "lower", M.LOWER_LEVEL_GRAPH)
         except bl.BuildError as exc:
             raise unittest.SkipTest(str(exc))
         cls.plan = M.Plan(cls.g, cls.node_ref)
@@ -287,8 +287,8 @@ class StagingLines(unittest.TestCase):
     def test_the_file_holds_what_the_lines_give(self):
         have = M.layer_files.read(M.layer_files.GENERATED, "lower", M.pd.DATA)
         self.assertEqual(
-            {k: have[k] for k in M.staging_keys(self.overrides, self.plan, self.rows)},
-            M.staging_keys(self.overrides, self.plan, self.rows),
+            {k: have[k] for k in M.lower_level_keys(self.overrides, self.plan, self.rows)},
+            M.lower_level_keys(self.overrides, self.plan, self.rows),
         )
 
     def test_the_hand_file_holds_no_name_edit_and_no_milepost_route(self):
@@ -300,28 +300,28 @@ class StagingLines(unittest.TestCase):
         Main West, Brick-Plane, West Ext, East Lead, the two tracks inside Switch 35's crossover to 37 and 39, East Ext
         and Main East."""
         self.assertEqual(
-            M.staging_keys(self.overrides, self.plan, self.rows)["name_main"],
+            M.lower_level_keys(self.overrides, self.plan, self.rows)["name_main"],
             ["1A-23A", "1C-5A", "23B-35B", "33A-35A", "35A-39A", "35B-37A", "5B-7A", "7B-33C"],
         )
 
     def test_the_milepost_route_is_the_counted_lines_stops(self):
-        hops = M.staging_keys(self.overrides, self.plan, self.rows)["milepost_route"]
+        hops = M.lower_level_keys(self.overrides, self.plan, self.rows)["milepost_route"]
         self.assertEqual(hops[0], ["Helix Inner", "37"])
         self.assertEqual(hops[-2:], [["35@West Ext", "39"], ["39", "Helix Outer"]])
 
     def test_a_stop_with_no_track_to_the_next_stops_with_the_line(self):
         with tempfile.TemporaryDirectory() as tmp:
-            rows = [[r[c] for c in STAGING_COLUMNS] for r in file_rows("lower")]
+            rows = [[r[c] for c in LOWER_LEVEL_COLUMNS] for r in file_rows("lower")]
             rows[0][2] = "33;37"  # no track from Helix Inner to 33
             with self.assertRaisesRegex(M.RouteError, "Main line: no track joins Helix Inner and 33"):
-                M.staging_keys(self.overrides, self.plan, M.read_lines("lower", staging_file(tmp, *rows)))
+                M.lower_level_keys(self.overrides, self.plan, M.read_lines("lower", lower_level_file(tmp, *rows)))
 
     def test_an_unknown_switch_names_the_stop(self):
         with tempfile.TemporaryDirectory() as tmp:
-            rows = [[r[c] for c in STAGING_COLUMNS] for r in file_rows("lower")]
+            rows = [[r[c] for c in LOWER_LEVEL_COLUMNS] for r in file_rows("lower")]
             rows[0][2] = "99"
             with self.assertRaisesRegex(M.RouteError, "main line stop '99'"):
-                M.staging_keys(self.overrides, self.plan, M.read_lines("lower", staging_file(tmp, *rows)))
+                M.lower_level_keys(self.overrides, self.plan, M.read_lines("lower", lower_level_file(tmp, *rows)))
 
     def test_a_track_in_a_stop_is_its_block_id(self):
         """naming-layers step 5: a stop gives a track by its block id and read_lines gives it back by the name
@@ -332,8 +332,8 @@ class StagingLines(unittest.TestCase):
         self.assertIn("35@East Lead", self.rows[0]["via"])
         self.assertEqual((raw[0]["to"], self.rows[0]["to"]), ("block:39B-helix", "Helix Outer"))
         with tempfile.TemporaryDirectory() as tmp:
-            rows = [[r[c] for c in STAGING_COLUMNS] for r in raw]
-            path = staging_file(tmp, *rows)
+            rows = [[r[c] for c in LOWER_LEVEL_COLUMNS] for r in raw]
+            path = lower_level_file(tmp, *rows)
             names = {
                 ("1", "block:33A-35A"): "Track Lead East",
                 ("1", "block:39B-helix"): "Track Helix West",
@@ -352,12 +352,12 @@ class StagingLines(unittest.TestCase):
             ):
                 with self.subTest(stop=stop), self.assertRaisesRegex(M.RouteError, msg):
                     rows[0][1] = stop
-                    M.read_lines("lower", staging_file(tmp, *rows))
+                    M.read_lines("lower", lower_level_file(tmp, *rows))
 
     def test_count_is_yes_or_blank(self):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaisesRegex(M.RouteError, "line 2 .*count is yes or blank"):
-                M.read_lines("lower", staging_file(tmp, ["A", "1", "", "5", "", "", "maybe", ""]))
+                M.read_lines("lower", lower_level_file(tmp, ["A", "1", "", "5", "", "", "maybe", ""]))
 
 
 if __name__ == "__main__":

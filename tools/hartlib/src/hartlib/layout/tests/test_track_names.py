@@ -19,7 +19,7 @@ from hartlib.layout import layer_files as L  # noqa: E402
 from hartlib.layout import track_names as T  # noqa: E402
 
 # the owner's lower level names as plan_overrides.json held them before step 3, by run (one name per plan track)
-STAGING = {
+LOWER = {
     "1A-23A": "Main West",
     "23B-35B": "West Ext",
     "15B-23B": "S-R",
@@ -47,7 +47,7 @@ ENDS = {
 MAIN = {"1A-23A", "1C-5A", "23B-35B", "33A-35A", "35A-39A", "35B-37A", "5B-7A", "7B-33C"}
 
 
-def staging_view(data: Path = T.SCHEMATIC) -> dict:
+def lower_level_view(data: Path = T.SCHEMATIC) -> dict:
     return L.merged(data)["lower"]
 
 
@@ -59,18 +59,18 @@ class Repo(unittest.TestCase):
             self.assertEqual(T.hand_problems(L.read("plan_overrides", sheet)), [], sheet)
 
     def test_the_name_edit_names_each_owner_run_and_flags_the_main_lines(self) -> None:
-        sec = staging_view()
+        sec = lower_level_view()
         runs = T.plan_runs("lower", sec)
         at = {(lo[0], lo[1], hi[0]): run for run, hits in runs.items() for lo, hi in hits}
         tracks = next(e for e in sec["edits"] if e["op"] == "name")["tracks"]
         got = {at[(a, leg, b)]: (name, "main" in rest) for a, b, name, leg, *rest in tracks}
-        self.assertEqual({r: n for r, (n, _m) in got.items() if n}, STAGING)
+        self.assertEqual({r: n for r, (n, _m) in got.items() if n}, LOWER)
         self.assertEqual({r for r, (_n, m) in got.items() if m}, MAIN)
-        self.assertEqual(set(got), set(STAGING) | MAIN)
+        self.assertEqual(set(got), set(LOWER) | MAIN)
         self.assertEqual([e["op"] for e in sec["edits"]], ["relabel", "name", "end"])
 
     def test_each_track_end_and_the_left_end_take_their_block_rows_names(self) -> None:
-        sec = staging_view()
+        sec = lower_level_view()
         ends = next(e for e in sec["edits"] if e["op"] == "end")["ends"]
         self.assertEqual({(r, p): n for r, p, n, _k, _t in ends}, ENDS)
         self.assertEqual(sec["left_end"], "EH-2")
@@ -108,7 +108,7 @@ class Copy(unittest.TestCase):
 
     def test_a_rename_in_the_field_file_is_the_drawn_name(self) -> None:
         self.edit_field(lambda rows: self.by_name(rows, "Track S-1").update(user_name="Track Old Main"))
-        tracks = next(e for e in staging_view(self.data)["edits"] if e["op"] == "name")["tracks"]
+        tracks = next(e for e in lower_level_view(self.data)["edits"] if e["op"] == "name")["tracks"]
         self.assertIn("Old Main", [t[2] for t in tracks])
         self.assertNotIn("S-1", [t[2] for t in tracks])
         self.assertEqual(L.read_file("plan_overrides", self.data), L.read_file("plan_overrides"))

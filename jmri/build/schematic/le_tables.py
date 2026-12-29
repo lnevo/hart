@@ -271,15 +271,17 @@ def drawn_blocks(P: DrawnPanel, bands: set[int]) -> set[str]:
     }
 
 
-def check_level_blocks(root: ET.Element, P: DrawnPanel, staging_keys: set[str], names: Mapping[str, BandNames]) -> None:
+def check_level_blocks(
+    root: ET.Element, P: DrawnPanel, lower_level_keys: set[str], names: Mapping[str, BandNames]
+) -> None:
     """The numbering checks on the main and upper blocks the panel draws (every drawn block but the lower level bands'
-    names', `staging_keys`), now that the base holds their beans (hartlib.layout.tables_build.base): none is a retired block
+    names', `lower_level_keys`), now that the base holds their beans (hartlib.layout.tables_build.base): none is a retired block
     drawn again (block_numbering.csv's retired rows), no block_numbering.csv row names a block not drawn (a stale row:
     numbered_blocks), each has its device-master row's jmri_name and layout_block, current with the numbering
     (level_block_beans), and each block bean of tables `root` is bound to an occupancy sensor (its detector row's,
     or its OS block's for a part). BuildError names them."""
-    staging_blocks = {b for k in staging_keys for b in band_blocks(names[k])}
-    drawn = {b for b in P.blocks if b not in staging_blocks}
+    lower_level_blocks = {b for k in lower_level_keys for b in band_blocks(names[k])}
+    drawn = {b for b in P.blocks if b not in lower_level_blocks}
     retired = set(numbering().retired)
     if drawn & retired:
         raise BuildError(
@@ -305,18 +307,18 @@ def check_bound(
     root: ET.Element,
     P: DrawnPanel,
     names: Mapping[str, BandNames],
-    staging_keys: set[str],
-    staging_ix: set[int],
+    lower_level_keys: set[str],
+    lower_level_ix: set[int],
     base_name: str,
 ) -> None:
     """One check for every level, on the tables the panel is drawn on (`root`: the base, which holds every level's
     beans, base_name names it): each turnout, block and mast a band's names bind (`names`: {band key: names}) is a
-    bean of `root`; the lower level bands (`staging_keys`, band indexes `staging_ix`: their names are the lower level
+    bean of `root`; the lower level bands (`lower_level_keys`, band indexes `lower_level_ix`: their names are the lower level
     device map's) draw only blocks their names hold; and each block the panel draws (P.blocks) is a bean of `root`.
     BuildError names each by band."""
-    if staging_keys - set(names):
+    if lower_level_keys - set(names):
         raise BuildError(
-            f"the lower level bands {sorted(staging_keys - set(names))} are not among the bands named {sorted(names)}"
+            f"the lower level bands {sorted(lower_level_keys - set(names))} are not among the bands named {sorted(names)}"
         )
     have = bean_names(root)
     bad = []
@@ -329,10 +331,10 @@ def check_bound(
         lost = [x for x in lost if not x.endswith(" []")]
         if lost:
             bad.append(f"{key}: {', '.join(lost)}")
-    own = {b for k in staging_keys for b in band_blocks(names[k])}
-    stray = sorted(drawn_blocks(P, staging_ix) - own)
+    own = {b for k in lower_level_keys for b in band_blocks(names[k])}
+    stray = sorted(drawn_blocks(P, lower_level_ix) - own)
     if stray:
-        bad.append(f"{', '.join(sorted(staging_keys))} draws blocks its names do not hold: {stray}")
+        bad.append(f"{', '.join(sorted(lower_level_keys))} draws blocks its names do not hold: {stray}")
     drawn = sorted(set(P.blocks) - have["blocks"])
     if drawn:
         bad.append(f"the panel draws blocks {drawn}")

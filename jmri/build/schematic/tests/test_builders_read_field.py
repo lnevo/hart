@@ -2,8 +2,8 @@
 amendment, 2026-11-21).
 
 Under a Python audit hook, build_device_map's lower level rows
-(staging_generated_rows, staging_switch_rows) and build_masts' owner's cells (field_rows, wiring_heads) open the generated file
-for no read at all; the names taken elsewhere (staging_part_names) and the virtual masts' ordinals
+(lower_level_generated_rows, lower_level_switch_rows) and build_masts' owner's cells (field_rows, wiring_heads) open the generated file
+for no read at all; the names taken elsewhere (lower_level_part_names) and the virtual masts' ordinals
 (devices.allocated_names) are read before the hook and passed in. Outside these, a builder reads the
 generated file only to keep the other writers' rows when it writes (devices.outputs_after_rows) and for its --check
 compare, and the masts builder reads the lower level rows build_device_map wrote before it (an earlier step's output).
@@ -72,10 +72,10 @@ class TheStagingRows(unittest.TestCase):
             raise unittest.SkipTest(str(exc))
 
     def test_staging_rows_read_the_field_file_and_never_the_generated_one(self):
-        names = device_map_master.staging_part_names()  # the names taken: the generated file, read before the watch
-        given = device_map_as_built.StagingSources(part_names=names)
+        names = device_map_master.lower_level_part_names()  # the names taken: the generated file, read before the watch
+        given = device_map_as_built.LowerLevelSources(part_names=names)
         with opens() as got:
-            made = bdm.staging_generated_rows(self.bands, self.joined, self.runs, devices.Files.here(), given)
+            made = bdm.lower_level_generated_rows(self.bands, self.joined, self.runs, devices.Files.here(), given)
         self.assertNotIn(GENERATED, got)
         self.assertIn(FIELD, got)
         self.assertGreater(len(made), 100)
@@ -85,15 +85,15 @@ class TheStagingRows(unittest.TestCase):
 
     def test_staging_switch_rows_read_the_field_file_and_never_the_generated_one(self):
         with opens() as got:
-            rows = bdm.staging_switch_rows(devices.Files.here())
+            rows = bdm.lower_level_switch_rows(devices.Files.here())
         self.assertEqual(set(got), {FIELD})  # the field file only (wiring.csv names the lower level by it too)
         self.assertEqual(len(rows), 80)
 
     def test_a_blanked_generated_file_gives_the_same_staging_rows(self):
         """The builder's own last rows, blanked, change nothing it builds from the owner's cells: it does not read
         them."""
-        want = bdm.staging_switch_rows(devices.Files.here())
-        self.assertEqual(want, bdm.staging_switch_rows(devices.Files.here().but(master=Path("/nonexistent/x.csv"))))
+        want = bdm.lower_level_switch_rows(devices.Files.here())
+        self.assertEqual(want, bdm.lower_level_switch_rows(devices.Files.here().but(master=Path("/nonexistent/x.csv"))))
 
 
 class TheMasts(unittest.TestCase):

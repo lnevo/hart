@@ -119,7 +119,7 @@ def main_rows() -> list[dict]:
     ]
 
 
-STAGING_HELIX = blank(
+LOWER_LEVEL_HELIX = blank(
     layer="block",
     role="helix",
     id="block:39B-helix",
@@ -138,7 +138,7 @@ class ShapeByColumn(unittest.TestCase):
     run through it with the lower level (levels 1 and 2, as base() runs every level) and on the lower level alone."""
 
     def beans(self, extra=(), levels=("1", "2")) -> dict:
-        return tb.master_beans(rows() + [STAGING_HELIX] + main_rows() + list(extra), ALL_LENGTHS, levels)
+        return tb.master_beans(rows() + [LOWER_LEVEL_HELIX] + main_rows() + list(extra), ALL_LENGTHS, levels)
 
     def named(self, beans: dict, key: tuple) -> dict[str, ET.Element]:
         return {tables.system_name(e): e for e in beans.get(key, [])}
@@ -159,10 +159,10 @@ class ShapeByColumn(unittest.TestCase):
 
     def test_feedback_is_twosensor_on_two_fb_beans_and_direct_on_none(self) -> None:
         beans = self.beans()
-        staging = self.named(beans, ts.MQTT_TURNOUTS)["M2T408"]
+        lower_level = self.named(beans, ts.MQTT_TURNOUTS)["M2T408"]
         self.assertEqual(
             ("TWOSENSOR", "FB Switch 1 R", "FB Switch 1 N"),
-            (staging.get("feedback"), staging.get("sensor1"), staging.get("sensor2")),
+            (lower_level.get("feedback"), lower_level.get("sensor1"), lower_level.get("sensor2")),
         )
         main = self.named(beans, ts.INTERNAL_TURNOUTS)["IT:HART:C3:101"]
         self.assertEqual({"feedback": "DIRECT", "inverted": "false", "automate": "Off"}, dict(main.attrib))
@@ -260,7 +260,7 @@ class ShapeByColumn(unittest.TestCase):
         self.assertEqual(
             [("IB23", "BS Helix Outer")], [(tables.system_name(b), b.findtext("occupancysensor")) for b in full]
         )
-        alone = tb.master_beans(rows() + [STAGING_HELIX] + main_rows(), ALL_LENGTHS, ("1",))  # lower level alone
+        alone = tb.master_beans(rows() + [LOWER_LEVEL_HELIX] + main_rows(), ALL_LENGTHS, ("1",))  # lower level alone
         full = [b for b in alone[ts.BLOCKS] if tables.user_name(b) == "Track Helix Outer"]
         self.assertEqual([None], [b.find("occupancysensor") for b in full])
         self.assertNotIn(startup_logixng.START_ACTIONS, alone)
@@ -291,7 +291,7 @@ class ShapeByColumn(unittest.TestCase):
     def test_base_wraps_the_startup_actions_in_the_startup_logixng(self) -> None:
         """base() puts the startup LogixNG around master_beans' actions (start_logixng, naming-layers step 11): its
         DigitalMany's sockets A1, A2, ... name the actions in their order, and level_devices reads them back."""
-        root = tb.base(rows() + [STAGING_HELIX] + main_rows(), lengths=ALL_LENGTHS).root
+        root = tb.base(rows() + [LOWER_LEVEL_HELIX] + main_rows(), lengths=ALL_LENGTHS).root
         self.assertEqual(["IS:HART:C3:B:Helix_Outer", "IS:HART:C3:B:OS101"], level_devices.clear_sensors(root))
         self.assertEqual({"IT:HART:C3:101": "Closed"}, level_devices.turnout_states(root))
         many = next(e for e in root.find("LogixNGDigitalActions") if e.tag == "DigitalMany")

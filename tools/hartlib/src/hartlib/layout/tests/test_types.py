@@ -45,7 +45,7 @@ class Levels(unittest.TestCase):
         with self.assertRaisesRegex(errors.FactsError, r"^w: level is 2 or 3 \(main, upper\), not 1$"):
             levels.parse_level("1", "w", levels.MAIN_UPPER)
         with self.assertRaisesRegex(errors.FactsError, r"^w: level is 1 \(lower level\), not 2$"):
-            levels.parse_level("2", "w", (levels.STAGING,))
+            levels.parse_level("2", "w", (levels.LOWER,))
         with self.assertRaisesRegex(errors.FactsError, r"^w: level is a whole number, not 'two'$"):
             levels.parse_level("two", "w")
 

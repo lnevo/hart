@@ -19,7 +19,7 @@ import publish_draft as pd  # noqa: E402
 from hartlib.layout import layer_files, relabel_places, track_names  # noqa: E402
 from plugin_needed import skip_or_fail  # noqa: E402
 
-STAGING = layer_files.merged_section("lower", pd.DATA)
+LOWER = layer_files.merged_section("lower", pd.DATA)
 MAIN_UPPER = layer_files.merged_section("main_upper", pd.DATA)
 PREFS = layer_files.dumps(layer_files.read("preferences", "main_upper", pd.DATA))
 PART = re.compile(r"T\d+")
@@ -47,12 +47,12 @@ def outside_relabel(overrides):
 
 class Refs(unittest.TestCase):
     def test_the_milepost_route_names_no_part_number(self):
-        names = {n for hop in STAGING["milepost_route"] for n in hop}
+        names = {n for hop in LOWER["milepost_route"] for n in hop}
         self.assertEqual([n for n in names if PART.fullmatch(n)], [])
         self.assertIn("35@East Lead", names)
 
     def test_the_relabel_places_are_the_switches_the_graph_has(self):
-        for name, overrides in (("lower", STAGING), ("main_upper", MAIN_UPPER)):
+        for name, overrides in (("lower", LOWER), ("main_upper", MAIN_UPPER)):
             nodes = track_names.plan_graph(name, pd.DATA)["nodes"]
             switches = {d["label"] for d in nodes.values() if d["kind"] != "end"}
             self.assertEqual(set(relabel_places.relabel_map(overrides, nodes)), switches, name)
@@ -63,7 +63,7 @@ class Refs(unittest.TestCase):
     def test_only_the_relabel_edit_holds_a_part_number(self):
         found = {
             s
-            for doc in (outside_relabel(STAGING), outside_relabel(MAIN_UPPER))
+            for doc in (outside_relabel(LOWER), outside_relabel(MAIN_UPPER))
             for s in strings(doc)
             if PART_REF.fullmatch(s)
         }
@@ -77,7 +77,7 @@ class Refs(unittest.TestCase):
         the plan junctions at its ends, so a crossover's halves (23, 35, 7) need no number@neighbour ref, and a
         hand file never holds one."""
         nodes = json.loads((pd.GRAPHS / "lower.json").read_text())["nodes"]
-        name = next(e for e in STAGING["edits"] if e["op"] == "name")
+        name = next(e for e in LOWER["edits"] if e["op"] == "name")
         refs = {r for t in name["tracks"] for r in t[:2]}
         self.assertTrue(refs)
         self.assertLessEqual(refs, set(nodes))

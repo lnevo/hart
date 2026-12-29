@@ -145,12 +145,12 @@ class MastKinds(unittest.TestCase):
         self.assertTrue(set(kinds.values()) <= set(render_le_layout.KIND_COLOUR))
 
     def test_the_repo_sections_read_by_sheet(self):
-        staging = render_le_layout.mast_kinds(render_le_layout.KINDS_FILE)
+        lower_level = render_le_layout.mast_kinds(render_le_layout.KINDS_FILE)
         main_upper = render_le_layout.mast_kinds(render_le_layout.KINDS_FILE, "main_upper")
-        self.assertTrue(staging and main_upper)
-        self.assertNotEqual(staging, main_upper)
-        self.assertTrue(all(name.startswith(("Mast ", "Bumper ")) for name in [*staging, *main_upper]))
-        self.assertIn("Bumper W-1", staging)  # a bumper mast's name is whole, not "Mast Bumper W-1"
+        self.assertTrue(lower_level and main_upper)
+        self.assertNotEqual(lower_level, main_upper)
+        self.assertTrue(all(name.startswith(("Mast ", "Bumper ")) for name in [*lower_level, *main_upper]))
+        self.assertIn("Bumper W-1", lower_level)  # a bumper mast's name is whole, not "Mast Bumper W-1"
         with self.assertRaisesRegex(render_le_layout.MastKindsError, "no section 'upper'"):
             render_le_layout.mast_kinds(render_le_layout.KINDS_FILE, "upper")
 

@@ -31,7 +31,7 @@ import test_build_layout_le as T  # noqa: E402  loads the builder and the audit 
 from le_build_fixtures import AUDIT, B  # noqa: E402
 from repo_template import load_module  # noqa: E402
 
-staging_key = T.staging_key
+lower_level_key = T.lower_level_key
 
 
 def page_prefs() -> dict:
@@ -39,7 +39,7 @@ def page_prefs() -> dict:
     return B.schematic()[1]
 
 
-def optional_staging() -> set:
+def optional_lower_level() -> set:
     """The lower level's optional block contents icons (preferences.json's lower section, le_labels): its parts, named
     as the plugin reads them (the hand file gives their block IDs; hartlib.layout.layer_files.merged names them)."""
     from hartlib.layout import layer_files
@@ -78,8 +78,8 @@ class Cutover(unittest.TestCase):
         cls.le = tables.layout_editor(cls.root, LIVE)
         cls.live_le = tables.layout_editor(tables.read(paths.REPO_TABLES_XML), LIVE)  # the live generated panel
         cls.items = B.panel_items.load(B.PANEL_ITEMS)
-        cls.staging = set(cls.names[staging_key(cls.bands)]["os"].values()) | {
-            b for v in cls.names[staging_key(cls.bands)]["blocks"].values() for b in v
+        cls.lower_level = set(cls.names[lower_level_key(cls.bands)]["os"].values()) | {
+            b for v in cls.names[lower_level_key(cls.bands)]["blocks"].values() for b in v
         }
 
     # ---- the one panel, after the base's last section
@@ -108,12 +108,12 @@ class Cutover(unittest.TestCase):
         self.assertEqual(B.grid(page_prefs(), B.plugin()[1]), ((stretch()[0], 1.0), stretch()[0]))
 
     def test_staging_binds_only_the_staging_device_maps_blocks(self) -> None:
-        staging_le = {b for b in T.used_blocks(self.le) if b in self.staging}
-        self.assertEqual(staging_le, self.staging)  # the lower level device map's blocks, all drawn
+        lower_level_le = {b for b in T.used_blocks(self.le) if b in self.lower_level}
+        self.assertEqual(lower_level_le, self.lower_level)  # the lower level device map's blocks, all drawn
 
     # ---- turnouts and masts as the live panel and the lower level facts have them
     def test_turnouts_keep_their_live_facts(self) -> None:
-        idents = {sw.le_ident for sw in B.staging_switches().values()}
+        idents = {sw.le_ident for sw in B.lower_level_switches().values()}
         self.assertLessEqual(idents, {t.get("ident") for t in self.le.findall("layoutturnout")})
         live = {i: f for i, f in B.turnout_facts(self.live_le).items() if i in idents}
         self.assertEqual(len(live), 20)
@@ -121,11 +121,11 @@ class Cutover(unittest.TestCase):
         self.assertEqual(here, live)  # ident, name, type, continuing, leg blocks
 
     def test_audit_passes_strict_on_the_candidate(self) -> None:
-        staging = AUDIT.load_staging_masts()  # the mast rule's file
+        lower_level = AUDIT.load_lower_level_masts()  # the mast rule's file
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "tables_cutover.xml"
             path.write_bytes(self.data)
-            audit = AUDIT.audit_source("deployment", path, staging, generated=True, band_panels=False)
+            audit = AUDIT.audit_source("deployment", path, lower_level, generated=True, band_panels=False)
             drift = AUDIT.report_drift([audit])
             with contextlib.redirect_stdout(io.StringIO()):
                 cli = AUDIT.main(["--strict", "--tables", str(path), "--generated"])
@@ -175,15 +175,15 @@ class Cutover(unittest.TestCase):
         # but the optional ones with no clean spot (logged): the lower level's Track 31-33 with the fold on Main West
         # (2026-12-28; Track 29-31 at candidate C1's grid, 2026-11-21; Track 27-29 and 31-33 at the 1920 x 1032
         # window's grid before it, 11-13 and 13-15 at 1900 x 1140)
-        self.assertEqual(self.staging - set(bcis), {"Track 31-33"})
-        self.assertLessEqual(self.staging - set(bcis), optional_staging())
+        self.assertEqual(self.lower_level - set(bcis), {"Track 31-33"})
+        self.assertLessEqual(self.lower_level - set(bcis), optional_lower_level())
         # the lamps and station clusters are parked: only the status cluster's sensor icons are on the panel
         self.assertEqual({i.get("sensor") for i in self.le.findall("sensoricon")}, STATUS["sensoricon"])
 
     def test_generated_labels(self) -> None:
         texts = Counter(lb.get("text") for lb in self.le.findall("positionablelabel"))
         prefix = page_prefs()["le_labels"]["switch_prefix"]
-        for n in B.staging_switches():
+        for n in B.lower_level_switches():
             self.assertEqual(texts[f"{prefix}{n}"], 1, f"switch {n}: one number")
         self.assertIn("S-R", texts)
         self.assertNotIn("Track S-R", texts)
@@ -254,7 +254,7 @@ class ThreeLevels(unittest.TestCase):
     def test_staging_is_joined_at_the_helix(self) -> None:
         # The helix-join release: the helix bumpers become anchors, their tracks run on
         self.assertTrue([j for (b, j) in self.P.join_ends if b == 0])  # the helix joins reach the lower level
-        self.assertEqual(self.names[staging_key(self.bands)]["joins"], "other")  # the build joins the helix
+        self.assertEqual(self.names[lower_level_key(self.bands)]["joins"], "other")  # the build joins the helix
         self.assertEqual(sum(1 for s in self.le.findall("tracksegment") if s.get("hidden") == "yes"), 3)
         self.assertEqual(self.P.scale, B.grid(page_prefs(), B.plugin()[1])[0])
 
@@ -310,10 +310,10 @@ class ThreeLevels(unittest.TestCase):
         whole, _blocks = B.panel_items.drawn_boxes(self.le, B.plugin()[1], B.slots_module(), frame_idents=frame)
         self.assertGreater(right, whole[2])
         self.assertLessEqual(right, whole[2] + 80)
-        staging_low = self.P.band_boxes[0][3]
+        lower_level_low = self.P.band_boxes[0][3]
         main_title = next(lb for lb in self.P.labels if lb["text"] == "MAIN LEVEL")
         for el in captions + lamps:
-            self.assertGreater(box(el)[1], staging_low - 40)  # in the gap ...
+            self.assertGreater(box(el)[1], lower_level_low - 40)  # in the gap ...
             self.assertLess(box(el)[1] + 20, main_title["box"][1])  # ... above the main level
 
     def test_the_gaps_between_levels_are_as_small_as_is_clean(self) -> None:
@@ -492,17 +492,17 @@ class ThreeLevels(unittest.TestCase):
         icons = Counter(el.get("blockcontents") for el in self.le.iter("BlockContentsIcon"))
         # every block but those the levels' optional_block_contents let go when no clean spot is left (logged)
         optional = {b for v in page_prefs()["le_band_labels"].values() for b in v.get("optional_block_contents", [])}
-        optional |= optional_staging()
+        optional |= optional_lower_level()
         left_out = optional - set(icons)
         skipped = {re.search(r"block contents of (.+?): no clean spot", m).group(1) for m in self.P.bcis_skipped}
         self.assertEqual(skipped, left_out)
         self.assertEqual(len(skipped), len(self.P.bcis_skipped))
         self.assertEqual(set(icons) | left_out, T.used_blocks(self.le))
         self.assertEqual(set(icons.values()), {1})
-        staging = {b["block"] for b in self.P.bcis if b["band"] == 0}
-        self.assertEqual(len(staging), 58)  # 45 blocks and 14 parts, less 29-31 (C1)
+        lower_level = {b["block"] for b in self.P.bcis if b["band"] == 0}
+        self.assertEqual(len(lower_level), 58)  # 45 blocks and 14 parts, less 29-31 (C1)
         size = {el.get("blockcontents"): el.get("size") for el in self.le.iter("BlockContentsIcon")}
-        self.assertEqual({size[b] for b in staging}, {"11"})  # candidate C1
+        self.assertEqual({size[b] for b in lower_level}, {"11"})  # candidate C1
         # each level's icons at that level's own size (a level with the wrong size must not hide behind another's)
         per_level = defaultdict(set)
         for b in self.P.bcis:
@@ -512,8 +512,8 @@ class ThreeLevels(unittest.TestCase):
             self.assertTrue(per_level[key], key)
             self.assertEqual({size[b] for b in per_level[key]}, {str(entry["block_contents_size"])}, key)
         self.assertEqual(set(per_level) - set(wanted), {"Lower"})
-        self.assertEqual(per_level["Lower"], staging)  # no block's icon moved between the levels
-        self.assertEqual(set().union(*per_level.values()) - staging, set(size) - staging)
+        self.assertEqual(per_level["Lower"], lower_level)  # no block's icon moved between the levels
+        self.assertEqual(set().union(*per_level.values()) - lower_level, set(size) - lower_level)
 
     def test_switch_numbers_and_track_names(self) -> None:
         labels = [el for el in self.le.iter("positionablelabel") if el.get("text")]

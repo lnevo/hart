@@ -33,7 +33,7 @@ from le_common import (  # noqa: E402
     band_key,
     band_levels,
     bare,
-    STAGING_LEVELS,
+    LOWER_LEVELS,
     BuildError,
     DEVICE_MAP,
     main_upper_device_map,
@@ -99,7 +99,7 @@ def runs(band: Mapping[str, Any], skip: Iterable[str] = ()) -> list[Run]:
     return out
 
 
-def staging_lengths(names: Mapping[str, Any], plan_inches: Mapping[str, float] | None = None) -> dict[str, float]:
+def lower_level_lengths(names: Mapping[str, Any], plan_inches: Mapping[str, float] | None = None) -> dict[str, float]:
     """{block: inches} of every lower level block the schematic draws, from block_lengths.csv's plan_in (the AnyRail
     plan 5.6I, jmri/build/schematic/plan_lengths.py): the plugin cuts a track of several blocks at their
     plan shares (the Scale track ends in OS Switch 7, which is drawn its turnout's length). BuildError on a drawn
@@ -127,7 +127,7 @@ def plan_lengths() -> dict[str, float]:
 MM_PER_INCH = 25.4
 MASTS = level_masts_lib.PATH  # masts.csv, every level's (build_masts.py)
 # the levels the build adds (main and upper), whose masts it draws on internal heads: every level the base holds none of
-ADDED_LEVELS = tuple(lv for lv in level_masts_lib.LEVELS if lv not in STAGING_LEVELS)
+ADDED_LEVELS = tuple(lv for lv in level_masts_lib.LEVELS if lv not in LOWER_LEVELS)
 
 
 def read_level_masts(path: Path = MASTS) -> list[dict[str, Any]]:
@@ -315,7 +315,7 @@ def inside_crossover(a: str, b: str) -> bool:
 
 
 def placeholder_names(bands: Sequence[Any], le_mod: Any, page: Mapping[str, Any] | None = None) -> Placeholders:
-    """({band key: names}, {block: length mm}) for every band but the lower level's (not STAGING_LEVELS: the
+    """({band key: names}, {block: length mm}) for every band but the lower level's (not LOWER_LEVELS: the
     lower level band, whose names are the lower level device map's, by its level). `bands` are the solved sheet's,
     titles unchanged (build_layout_le passes the plugin's drawn_bands, which keep them): each band's level is found by
     its title in plan_overrides.json (le_common.band_levels), so a band the plan does not title stops with BuildError.
@@ -336,7 +336,7 @@ def placeholder_names(bands: Sequence[Any], le_mod: Any, page: Mapping[str, Any]
     for (lv, label), blk in bdm.half_blocks().items():
         halves[lv][label] = blk
     for bi, ((title, band, _), level) in enumerate(zip(bands, band_levels(bands))):
-        if level in STAGING_LEVELS:
+        if level in LOWER_LEVELS:
             continue
         key = band_key(title)
         try:
@@ -346,7 +346,7 @@ def placeholder_names(bands: Sequence[Any], le_mod: Any, page: Mapping[str, Any]
         names = _switch_names(_BandAt(title, key, band), le_mod, page, bdm, halves.get(level, {}))
         try:
             refs = strand_keys.band_refs(bands, joined, bi)
-        except strand_keys.StagingMapError as exc:
+        except strand_keys.LowerLevelMapError as exc:
             raise BuildError(f"{title}: {exc}") from exc
         for start, chain, end in runs(band):
             a, b = (_end_label(bands, joined, bi, n) for n, _ in (start, end))
@@ -483,7 +483,7 @@ def named_bands(
     them; an OS block or crossover corner is not) in `roles` (block_roles: default the main and upper rows of
     DEVICE_MAP, the map level_names reads by default; give block_roles(path) for names made from another map): a
     block it does not hold stops with BuildError. A band of
-    the lower level (STAGING_LEVELS, by its level) is left as it is. `bands` are the solved sheet's,
+    the lower level (LOWER_LEVELS, by its level) is left as it is. `bands` are the solved sheet's,
     titles unchanged, as for placeholder_names: a band plan_overrides.json does not title stops with BuildError.
     The label options (preferences.json[main_upper]'s le_labels and le_band_labels, a name left off the panel among
     them: hidden_names) reach the plugin through each band's own preferences, unchanged here."""
@@ -497,7 +497,7 @@ def named_bands(
         return roles[block] in devices.LINE_ROLES
 
     for (title, band, opts), level in zip(bands, band_levels(bands)):
-        if level in STAGING_LEVELS:
+        if level in LOWER_LEVELS:
             out.append((title, band, opts))
             continue
         key = band_key(title)

@@ -20,10 +20,10 @@ from cats_panel_facts import CatsPanelError, mast_type  # noqa: E402
 # Main and upper: CTC on the CTC desk, CATS holds their signals and releases them; ABS on the twin
 MAIN_UPPER_DISCIPLINE = "CTC"
 # The discipline of a lower level block with no cats_discipline in the device master (hartlib.layout.occupancy_bindings)
-STAGING_DISCIPLINE = "CTC"
+LOWER_LEVEL_DISCIPLINE = "CTC"
 # The lower level turnouts and detectors: LCOS over MQTT (M2T, M2S)
-STAGING_TURNOUT_PREFIX = "M2T"
-STAGING_SENSOR_PREFIX = "M2S"
+LOWER_LEVEL_TURNOUT_PREFIX = "M2T"
+LOWER_LEVEL_SENSOR_PREFIX = "M2S"
 # A main or upper switch is commanded and reported by the turnout tables.xml holds under its user name, Switch <n>:
 # its device-master row's bean (hartlib.layout.tables_build.bean_name, the row's jmri_name; internal until the plant is
 # wired, hartlib.layout.level_devices), so a swap to a physical turnout is one row edit (ADR-028) and the desk follows it.

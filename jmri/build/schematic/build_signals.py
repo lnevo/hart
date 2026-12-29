@@ -10,7 +10,7 @@ when it has masts.
 Each mast's schematic run (schematic_edge, schematic_toward_node) is checked against the plan graph in inputs/ with
 the plan overrides' edits: the edge must exist, run between the switches named in `run`, carry the track names in
 `names`, and end at the node it heads for, whose switch is `toward`. Its lengths are checked against the lower level
-tracks (device_map_as_built_reader.staging_chains) and block_lengths.csv's plan lengths: edge_cm is the length of the track holding the mast's facing block, and cm_from_toward
+tracks (device_map_as_built_reader.lower_level_chains) and block_lengths.csv's plan lengths: edge_cm is the length of the track holding the mast's facing block, and cm_from_toward
 is 0 at a turnout leg, the whole run at an end bumper, and at an anchor the length from one end of that track to the
 boundary between the facing and protected blocks (within TOLERANCE_CM). A mast that does not fit fails the run, with
 or without --check. A mast on a balloon loop (an edge with both ends at one switch, the 107 Loop) names the switch leg
@@ -199,29 +199,29 @@ def check_runs(g: Graph, rows: Sequence[Mapping[str, Any]]) -> list[str]:
     return bad
 
 
-def staging_facts() -> tuple[list[dict], list[dict]]:
+def lower_level_facts() -> tuple[list[dict], list[dict]]:
     """(the lower level masts, the lower level tracks with their blocks) from the lower level device map's files
-    (device_map_as_built_reader.load_signal_masts and staging_chains). The masts come from the files alone; the tracks need
+    (device_map_as_built_reader.load_signal_masts and lower_level_chains). The masts come from the files alone; the tracks need
     the lower level band, so the schematic is solved, and the solve reads signals.json (a layer file), the file this
     script writes. Its masts do not change the band's tracks, so a stale file is harmless; one that does not
     load raises SignalsError, naming the file to restore (git checkout) before running this again."""
     try:
         masts = sdm.load_signal_masts()
-    except sdm.StagingMapError as exc:
+    except sdm.LowerLevelMapError as exc:
         raise SignalsError(f"ERROR: lower level device map: {exc}") from exc
     signals = layer_files.path("signals", pd.DATA)
     try:
         with pd.cache_on():
-            band, _opts, _core = sdm.staging_band()
-    except (sdm.StagingMapError, sdm.lc.BuildError, ValueError, KeyError, OSError) as exc:
+            band, _opts, _core = sdm.lower_level_band()
+    except (sdm.LowerLevelMapError, sdm.lc.BuildError, ValueError, KeyError, OSError) as exc:
         raise SignalsError(
             f"ERROR: cannot solve the lower level band for its tracks ({type(exc).__name__}: {exc}). The "
             f"solve reads {signals.name}, which this script writes: if that file is damaged, restore it "
             f"(git checkout -- {core_paths.rel(signals)}) and run this again"
         ) from exc
     try:
-        return masts, sdm.staging_chains(band, sdm.load(band))
-    except (sdm.StagingMapError, sdm.lc.BuildError) as exc:  # the map against the drawing
+        return masts, sdm.lower_level_chains(band, sdm.load(band))
+    except (sdm.LowerLevelMapError, sdm.lc.BuildError) as exc:  # the map against the drawing
         raise SignalsError(f"ERROR: lower level device map: {exc}") from exc
 
 
@@ -466,7 +466,7 @@ def generate(plugin: Path, graph: str, name: str) -> dict:
         if bad:
             raise SignalsError(f"{name}: {len(bad)} masts do not fit the plan graph: " + "; ".join(bad))
         return dict(schema=SCHEMA, source=level_masts.PATH.name, signals=rows, unplaced=[])
-    masts, chains = staging_facts()
+    masts, chains = lower_level_facts()
     rows = sdm.signal_rows(masts)
     bad = check_runs(g, rows) + check_lengths(masts, chains, block_cm())
     if bad:

@@ -13,9 +13,9 @@ from . import level_devices
 from .lcos_routes import lcos_route_problems, main_upper_areas
 from .railroad_facts import (
     LEVEL_NUMBERS,
-    STAGING_LEVEL,
+    LOWER_LEVEL,
     DeviceRow,
-    StagingDevice,
+    LowerLevelDevice,
     UNIQUE_HARDWARE,
     check_virtual_names,
     device_list,
@@ -42,9 +42,9 @@ def _at(n: int, r: Mapping[str, str], where: str) -> str:
     return f"{where}: {_key(r)}"
 
 
-def _obj_at(path: Path, r: StagingDevice | DeviceRow) -> str:
-    """A StagingDevice or DeviceRow of the master at `path` as a message names it (railroad_facts.master_at)."""
-    return master_at(path, r.user_name, getattr(r, "level", STAGING_LEVEL), r.layer)
+def _obj_at(path: Path, r: LowerLevelDevice | DeviceRow) -> str:
+    """A LowerLevelDevice or DeviceRow of the master at `path` as a message names it (railroad_facts.master_at)."""
+    return master_at(path, r.user_name, getattr(r, "level", LOWER_LEVEL), r.layer)
 
 
 Lines = list[tuple[int, Mapping[str, str]]]
@@ -260,7 +260,7 @@ _PACKED = re.compile(r"(?:M2T|M2S|IH)(\d{3,})")
 _MAST_HEAD = re.compile(r"\((IH\d{3,})\)")
 
 
-def _packed_addresses(r: StagingDevice) -> list[str]:
+def _packed_addresses(r: LowerLevelDevice) -> list[str]:
     if r.layer == "mast":
         return _MAST_HEAD.findall(r.system_name)
     return [r.system_name] if _PACKED.fullmatch(r.system_name) else []
@@ -278,14 +278,14 @@ def _lcos_nodes(rr: Railroad) -> list[str]:
         f"{', '.join(sorted((s for s, sw in rr.main_upper_switches.items() if sw.area == area), key=natural))})"
         for area in sorted({sw.area for sw in rr.main_upper_switches.values()} - pool)
     ]
-    staging_nodes: dict[int, str] = {}
+    lower_level_nodes: dict[int, str] = {}
     wired: set[int] = set()  # LCOS turnouts and sensors; an IH number may be a panel lamp's (IH9990), on no node
-    for r in rr.staging_devices.rows:
+    for r in rr.lower_level_devices.rows:
         for address in _packed_addresses(r):
             m = _PACKED.fullmatch(address)
             assert m is not None, address  # _packed_addresses gives only addresses _PACKED matches
             node = int(m.group(1)) // 100
-            staging_nodes.setdefault(node, f"{r.layer} {r.user_name} ({address})")
+            lower_level_nodes.setdefault(node, f"{r.layer} {r.user_name} ({address})")
             if address.startswith("M2"):
                 wired.add(node)
             if r.node and r.node != str(node):
@@ -295,7 +295,7 @@ def _lcos_nodes(rr: Railroad) -> list[str]:
                 )
     bad += lcos_route_problems(rr.lcos_nodes, rr.sources.lcos_nodes.name)
     level_of = {n.node: n for n in rr.lcos_nodes}
-    for node, what in sorted(staging_nodes.items()):
+    for node, what in sorted(lower_level_nodes.items()):
         n = level_of.get(node)
         if n is None:
             if node in wired:
@@ -309,17 +309,17 @@ def _lcos_nodes(rr: Railroad) -> list[str]:
 
 
 @invariant("staging-devices", "inputs")
-def _staging_devices(rr: Railroad) -> list[str]:
+def _lower_level_devices(rr: Railroad) -> list[str]:
     """The lower level's rows of the device master resolve: every lower level switch has a turnout row with a system
     name and a DCC address; no two lower level turnouts share a DCC address; and no two lower level turnouts, feedback
     sensors, occupancy sensors or heads share a system name."""
-    sd, name = rr.staging_devices, rr.sources.devices.name
+    sd, name = rr.lower_level_devices, rr.sources.devices.name
     bad = []
     for n, sw in rr.switches.items():
         if not sw.hardware or not sw.dcc:
             bad.append(f"Switch {n} (switches.csv): {name} has no lower level turnout row with a system_name and dcc")
-    dcc: dict[str, StagingDevice] = {}
-    system: dict[tuple[str, str], StagingDevice] = {}
+    dcc: dict[str, LowerLevelDevice] = {}
+    system: dict[tuple[str, str], LowerLevelDevice] = {}
     for r in sd.rows:
         if r.layer == "turnout" and r.role == "turnout" and r.dcc:
             if r.dcc in dcc:
@@ -340,10 +340,10 @@ def _staging_devices(rr: Railroad) -> list[str]:
 
 
 @invariant("staging-blocks", "inputs")
-def _staging_blocks(rr: Railroad) -> list[str]:
+def _lower_level_blocks(rr: Railroad) -> list[str]:
     """Every block a lower level switch leg (switches.csv) or a block length (block_lengths.csv, and the measured rows
     beside it) names is a block row of the device master (the masts' blocks are the masts invariant's: masts.csv is a later layer)."""
-    blocks = rr.staging_devices.names("block")
+    blocks = rr.lower_level_devices.names("block")
     bad = []
     for sw in rr.switches.values():
         for leg in sw.legs:
@@ -476,7 +476,7 @@ def _name_clash(rr: Railroad) -> list[str]:
     dm = {(r.layer, r.user_name): r for r in rr.device_map.rows}
     helix = {h.block for h in rr.helix_tracks.values()}
     out = []
-    for r in rr.staging_devices.rows:
+    for r in rr.lower_level_devices.rows:
         hit = dm.get((r.layer, r.user_name))
         if hit is not None and not (r.layer == "block" and r.user_name in helix):
             out.append(
@@ -498,10 +498,10 @@ def _masts(rr: Railroad) -> list[str]:
     OS block, the device master part_of) is a JMRI block of its own, so a mast may face or protect it,
     as Signal Mast Logic discovery does."""
     name = rr.sources.masts.name
-    staging = {int(STAGING_LEVEL)}  # the level the lower level rows (rr.staging_devices) are
-    st_blocks, st_masts = rr.staging_devices.names("block"), rr.staging_devices.names("mast")
+    lower_level = {int(LOWER_LEVEL)}  # the level the lower level rows (rr.lower_level_devices) are
+    st_blocks, st_masts = rr.lower_level_devices.names("block"), rr.lower_level_devices.names("mast")
     bad = []
-    for r in (r for r in rr.masts if r["level"] in staging):
+    for r in (r for r in rr.masts if r["level"] in lower_level):
         where = f"{name}: {r['mast']}"
         if r["mast"] not in st_masts:
             bad.append(f"{where}: no level {r['level']} mast row {r['mast']} in the device master")

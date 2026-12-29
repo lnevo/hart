@@ -22,12 +22,12 @@ from hartlib.layout.levels import level_text  # noqa: E402
 from hartlib.layout import level_masts  # noqa: E402
 
 import strand_keys  # noqa: E402
-from strand_records import StagingMapError  # noqa: E402
+from strand_records import LowerLevelMapError  # noqa: E402
 from cats_panel_facts import CatsPanelError, Facts, template_by_type  # noqa: E402
 from cats_panel_shapes import (  # noqa: E402
-    STAGING_DISCIPLINE,
-    STAGING_SENSOR_PREFIX,
-    STAGING_TURNOUT_PREFIX,
+    LOWER_LEVEL_DISCIPLINE,
+    LOWER_LEVEL_SENSOR_PREFIX,
+    LOWER_LEVEL_TURNOUT_PREFIX,
     block_entry,
     legs_of,
     mast_template,
@@ -97,19 +97,19 @@ def switch_of(F: Facts, d: Mapping[str, Any]) -> Switch:
         raise CatsPanelError(f"switch {d.get('label')!r} on the lower level band is not in switches.csv") from exc
 
 
-def staging_names(band: Band, data: Path) -> dict[str, str]:
+def lower_level_names(band: Band, data: Path) -> dict[str, str]:
     """{strand: track name} of the lower level band, from the name store of the schematic folder `data` the band was
-    solved from, by each strand's ID (strand_keys.staging_names), never read off the drawing: what os_blocks,
+    solved from, by each strand's ID (strand_keys.lower_level_names), never read off the drawing: what os_blocks,
     dest, block_bindings and helix_block take as `stored`."""
     try:
-        return strand_keys.staging_names(band, data)
-    except StagingMapError as exc:
+        return strand_keys.lower_level_names(band, data)
+    except LowerLevelMapError as exc:
         raise CatsPanelError(f"the lower level track names: {exc}") from exc
 
 
 def os_blocks(band: Band, F: Facts, stored: Mapping[str, str]) -> dict[str, str]:
     """{switch node: its OS block}: the switch's only one, else the switches.csv row whose named tracks its legs
-    touch (`stored`: staging_names), else the one row left. Two nodes never get one row."""
+    touch (`stored`: lower_level_names), else the one row left. Two nodes never get one row."""
     nodes = band["nodes"]
     sw_nodes = {n: d for n, d in nodes.items() if d["kind"] == "switch"}
     os_of: dict[str, str] = {}
@@ -150,7 +150,7 @@ def track_block(name: str, helix: Mapping[str, str]) -> str:
 def dest(
     band: Band, os_of: Mapping[str, str], n: str, port: str, helix: Mapping[str, str] | None, stored: Mapping[str, str]
 ) -> str:
-    """The block leg `port` of switch node n leads to, beyond its own OS: a named track (`stored`, staging_names;
+    """The block leg `port` of switch node n leads to, beyond its own OS: a named track (`stored`, lower_level_names;
     track_block, with `helix`), the next switch's OS, or through a turnback to the named half beyond it."""
     nodes, strands = band["nodes"], band["strands"]
     sid, here, seen = legs_of(nodes[n])[port], n, set()
@@ -227,11 +227,11 @@ def switch_bindings(
         closed = next(p for p in "BC" if to[p] == leg.closed)
         thrown = "C" if closed == "B" else "B"
         if sw.le_ident not in F.turnout_io:
-            raise CatsPanelError(f"Switch {sw.number}: no {STAGING_TURNOUT_PREFIX} turnout for {sw.le_ident}")
+            raise CatsPanelError(f"Switch {sw.number}: no {LOWER_LEVEL_TURNOUT_PREFIX} turnout for {sw.le_ident}")
         addr, uname = F.turnout_io[sw.le_ident]
         key = d["label"] if labels[d["label"]] == 1 else f"{d['label']}/{d['alias']}"
         normal = thrown if sw.cats_inverted else closed
-        routes = turnout_routes(STAGING_TURNOUT_PREFIX, addr, uname, closed, thrown)
+        routes = turnout_routes(LOWER_LEVEL_TURNOUT_PREFIX, addr, uname, closed, thrown)
         if labels[d["label"]] > 1:  # drawn as halves
             out[key] = SwitchBinding(
                 block=leg.os_block, label=half_label(sw, leg, F.half_letters), normal=normal, routes=routes
@@ -246,7 +246,7 @@ def block_bindings(
 ) -> dict[str, BlockBinding]:
     """names: {block key: panel block name} of the lower level band's blocks (a helix block, bound with the main and
     upper ones, left out: dark_bindings). A block is its JMRI block (by name, or Track + name), bound to its detector;
-    a short track joining two switches that the name store does not name (`stored`, staging_names), with no JMRI
+    a short track joining two switches that the name store does not name (`stored`, lower_level_names), with no JMRI
     block of its own, joins the one block the lower level device map gives it. Anything else stops."""
     nodes, strands = band["nodes"], band["strands"]
     out: dict[str, BlockBinding] = {}
@@ -267,8 +267,8 @@ def block_bindings(
             continue
         addr, sensor = F.occupancy[layout]
         out[name] = BlockBinding(
-            **block_entry(name, layout, F.discipline.get(layout, STAGING_DISCIPLINE), plates.get(layout)),
-            **occupancy_spec(STAGING_SENSOR_PREFIX, addr, sensor),
+            **block_entry(name, layout, F.discipline.get(layout, LOWER_LEVEL_DISCIPLINE), plates.get(layout)),
+            **occupancy_spec(LOWER_LEVEL_SENSOR_PREFIX, addr, sensor),
         )
     return out
 

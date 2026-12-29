@@ -395,9 +395,9 @@ class CommittedPlan(RepoReadOnly, unittest.TestCase):
         cls.bands = bands
         cls.found = bdm.named_tracks(bands, joined, runs, rr.plan_overrides.data)
         cls.cp_of = {s: i.name for i in rr.level_control_points for s in i.switches}
-        cls.staging = plan_tracks.tracks(bands, runs, joined, {1: "H"}, levels={"Lower level": 1})
-        plan_tracks.track_names(cls.staging)
-        cls.staging_cp = {s: i.name for i in rr.interlockings if i.level == 1 for s in i.switches}
+        cls.lower_level = plan_tracks.tracks(bands, runs, joined, {1: "H"}, levels={"Lower level": 1})
+        plan_tracks.track_names(cls.lower_level)
+        cls.lower_level_cp = {s: i.name for i in rr.interlockings if i.level == 1 for s in i.switches}
         cls.splits = bdm.block_overrides()
 
     def test_running_track_on_main_and_upper_is_the_old_hand_list(self):
@@ -409,17 +409,17 @@ class CommittedPlan(RepoReadOnly, unittest.TestCase):
     def test_running_track_on_staging_is_scale(self):
         # the lower level's own rule names its two 5-7 tracks in plan order (plan_tracks.plan_order): East Ext (5B-7A)
         # is 1, Scale (5C-7B) is 2
-        self.assertEqual(mr.running_tracks(self.bands, self.staging, self.staging_cp), {"Track 5-7 2"})
+        self.assertEqual(mr.running_tracks(self.bands, self.lower_level, self.lower_level_cp), {"Track 5-7 2"})
 
     def test_exit_dwarfs_are_the_old_hand_list(self):
         self.assertEqual(mr.signalled_spurs(self.found, self.cp_of), set())
-        self.assertEqual(mr.signalled_spurs(self.staging, self.staging_cp), set())
+        self.assertEqual(mr.signalled_spurs(self.lower_level, self.lower_level_cp), set())
 
     def test_the_owners_block_splits(self):
         self.assertEqual(block_override_rows.read_block_splits(self.splits, self.found, self.levels), set())
         # the lower level's: the Princess balloon, K-2 and K-1 (a level 1 row since step 5 part 1)
         self.assertEqual(
-            block_override_rows.read_block_splits(self.splits, self.staging, {"Lower level": 1}), {"Track 37-39"}
+            block_override_rows.read_block_splits(self.splits, self.lower_level, {"Lower level": 1}), {"Track 37-39"}
         )
 
 

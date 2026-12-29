@@ -23,13 +23,13 @@ from hartlib.layout import drawing_keys  # noqa: E402
 
 class Committed(unittest.TestCase):
     def test_every_level_reads_one_device_per_key(self) -> None:
-        staging, main_upper = drawing_keys.read(("1",)), drawing_keys.read(("2", "3"))
-        self.assertEqual(staging.name("Switch 7"), "Switch 7")
-        self.assertEqual(staging.id("OS 35 A-39A"), "os:35:A-39A")
-        self.assertEqual(staging.id("Track 35A-39A 1/2"), "os:35:A-39A")  # an OS block holds a track piece
-        self.assertEqual(staging.keys("block:1A-23A#1+1A-23A#2"), {"Track 1A-23A #1", "Track 1A-23A #2"})
+        lower_level, main_upper = drawing_keys.read(("1",)), drawing_keys.read(("2", "3"))
+        self.assertEqual(lower_level.name("Switch 7"), "Switch 7")
+        self.assertEqual(lower_level.id("OS 35 A-39A"), "os:35:A-39A")
+        self.assertEqual(lower_level.id("Track 35A-39A 1/2"), "os:35:A-39A")  # an OS block holds a track piece
+        self.assertEqual(lower_level.keys("block:1A-23A#1+1A-23A#2"), {"Track 1A-23A #1", "Track 1A-23A #2"})
         self.assertEqual(main_upper.id("Switch 101"), "switch:101")
-        self.assertEqual(staging.id("Switch 7A"), staging.id("Switch 7B"))  # one crossover turnout
+        self.assertEqual(lower_level.id("Switch 7A"), lower_level.id("Switch 7B"))  # one crossover turnout
         self.assertEqual(main_upper.name("Track 107B-109A"), "Track 107-109")
         self.assertEqual(main_upper.row("Track 103A-105C")["role"], "part")
         self.assertIn("Track 103-105", main_upper.parts())
@@ -40,7 +40,7 @@ class Committed(unittest.TestCase):
             for r in devices.load()
             if r.level and r.layer in drawing_keys.LAYERS and r.role != "lcc_alias"
         }
-        got = {i for k in (staging, main_upper) for i in k.rows}
+        got = {i for k in (lower_level, main_upper) for i in k.rows}
         self.assertEqual(got, want)
 
     def test_of_selects_by_layer_role_and_part(self) -> None:

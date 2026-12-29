@@ -18,7 +18,7 @@ import publish_draft as pd
 from hartlib.layout import device_ids, layer_files, track_names
 from plan_bands import Band, Bands
 from plan_tracks import Leg
-from strand_records import Beyond, Joined, Ref, StagingMapError
+from strand_records import Beyond, Joined, Ref, LowerLevelMapError
 
 SHEET = "lower"  # the lower level's section of the layer files (plan_overrides.json, signals.json)
 TRACK_RE = re.compile(r"Track (\S+?(?: #\d+)?)(?: (\d+)/(\d+))?")  # a track by its piece (piece_refs), k-th of n blocks
@@ -43,7 +43,7 @@ def crossover_halves(band: Band) -> dict[str, str]:
 def end_key(band: Band, end: Leg, beyond: Beyond | None = None) -> str:
     """A run's end (node, port) by what survives a new export: a switch's label and leg ("17C", "121AB", a double
     crossover's "225D"), "helix" for a helix end, the far side's key for a connector (`beyond`: a function of the end,
-    band_refs), "end" for any other track end (a bumper). StagingMapError on a connector with no `beyond`."""
+    band_refs), "end" for any other track end (a bumper). LowerLevelMapError on a connector with no `beyond`."""
     d = band["nodes"][end[0]]
     if d["kind"] in ("switch", "dx"):
         return f"{lc.bare(d.get('label'))}{end[1]}"
@@ -51,7 +51,7 @@ def end_key(band: Band, end: Leg, beyond: Beyond | None = None) -> str:
         return "helix"
     if d.get("sub") == "link":
         if beyond is None:
-            raise StagingMapError(f"connector {end[0]}: a run ends at it, and nothing says what is beyond it")
+            raise LowerLevelMapError(f"connector {end[0]}: a run ends at it, and nothing says what is beyond it")
         return beyond(end)
     return "end"
 
@@ -59,21 +59,21 @@ def end_key(band: Band, end: Leg, beyond: Beyond | None = None) -> str:
 def band_refs(bands: Bands, joined: Joined, bi: int) -> dict[str, Ref]:
     """piece_refs of band `bi` of `bands` (the solved schematic), a run that ends at a connector keyed by the switch
     and leg where the run beyond it, on the band `joined` (the plugin's partners: {(band, node): (band, node)}) gives,
-    ends: one track cut by a connector has one key on both bands. StagingMapError on a connector `joined` does not
+    ends: one track cut by a connector has one key on both bands. LowerLevelMapError on a connector `joined` does not
     pair, or one whose run beyond ends at another connector."""
 
     def beyond(end: Leg) -> str:
         if (bi, end[0]) not in joined:
-            raise StagingMapError(f"{bands[bi][0]}: connector {end[0]} is joined to no other band")
+            raise LowerLevelMapError(f"{bands[bi][0]}: connector {end[0]} is joined to no other band")
         bj, m = joined[(bi, end[0])]
         other = bands[bj][1]
         for start, _chain, stop in ln.runs(other):
             far = stop if start[0] == m else start if stop[0] == m else None
             if far is not None:
                 if other["nodes"][far[0]].get("sub") == "link":
-                    raise StagingMapError(f"{bands[bj][0]}: the run from connector {m} ends at another connector")
+                    raise LowerLevelMapError(f"{bands[bj][0]}: the run from connector {m} ends at another connector")
                 return end_key(other, far)
-        raise StagingMapError(f"{bands[bj][0]}: no run reaches connector {m}")
+        raise LowerLevelMapError(f"{bands[bj][0]}: no run reaches connector {m}")
 
     return piece_refs(bands[bi][1], beyond)
 
@@ -86,7 +86,7 @@ def strand_names(bands: Bands, joined: Joined, bi: int, store: NameStore) -> dic
     return _names_by_ref(band_refs(bands, joined, bi), store, bands[bi][0])
 
 
-def staging_names(
+def lower_level_names(
     band: Band, data: Path, section: Mapping[str, Any] | None = None, owner: Mapping[tuple[str, str], str] | None = None
 ) -> dict[str, str]:
     """strand_names of the lower level band alone (`band`, no connector: piece_refs), from the schematic folder `data`
@@ -96,20 +96,20 @@ def staging_names(
         try:
             section = layer_files.read("plan_overrides", SHEET, data)
         except layer_files.LayerFileError as exc:
-            raise StagingMapError(str(exc)) from exc
+            raise LowerLevelMapError(str(exc)) from exc
     return _names_by_ref(piece_refs(band), NameStore(section, owner, data), "lower level")
 
 
 def _names_by_ref(refs: Mapping[str, Ref], store: NameStore, where: str) -> dict[str, str]:
     """{strand id: its track's name} of each strand of `refs` whose piece the name store names
-    (track_names.piece_names); StagingMapError naming `where` when the names do not read."""
+    (track_names.piece_names); LowerLevelMapError naming `where` when the names do not read."""
     section, owner, data = store
     try:
         got = track_names.piece_names(
             section, {piece for piece, _rev in refs.values()}, owner, pd.DATA if data is None else data
         )
     except track_names.TrackNameError as exc:
-        raise StagingMapError(f"{where}: {exc}") from exc
+        raise LowerLevelMapError(f"{where}: {exc}") from exc
     return {sid: got[piece] for sid, (piece, _rev) in refs.items() if piece in got}
 
 
@@ -125,7 +125,7 @@ def piece_refs(band: Band, beyond: Beyond | None = None) -> dict[str, Ref]:
         flip = track_names.end_order(b) < track_names.end_order(a)
         run = f"{b}-{a}" if flip else f"{a}-{b}"
         if run in seen:
-            raise StagingMapError(f"tracks {seen[run]} and {chain[0][0]} both run {run}: name them apart")
+            raise LowerLevelMapError(f"tracks {seen[run]} and {chain[0][0]} both run {run}: name them apart")
         seen[run] = chain[0][0]
         pieces = chain[::-1] if flip else chain
         for i, (sid, rev) in enumerate(pieces, 1):
@@ -155,7 +155,7 @@ def os_keys(band: Band) -> dict[str, tuple[str, str]]:
             else (f"OS Switch {label}", device_ids.os_id(label))
         )
     if len({ph for ph, _id in out.values()}) != len(out):
-        raise StagingMapError(f"two crossover halves have one key: {sorted(ph for ph, _id in out.values())}")
+        raise LowerLevelMapError(f"two crossover halves have one key: {sorted(ph for ph, _id in out.values())}")
     return out
 
 
@@ -168,16 +168,16 @@ def _switch_halves(band: Band) -> dict[str, tuple[str, str]]:
     out: dict[str, tuple[str, str]] = {}
     for n, d in sorted(band["nodes"].items()):
         if d["kind"] == "dx":
-            raise StagingMapError(
+            raise LowerLevelMapError(
                 f"lower level switch {d.get('label')}: a double crossover, which the lower level has none of"
             )
         if d["kind"] != "switch":
             continue
         label = lc.bare(d.get("label"))
         if not re.fullmatch(r"\d+", label or ""):
-            raise StagingMapError(f"lower level switch node {n}: label {d.get('label')!r} is no switch number")
+            raise LowerLevelMapError(f"lower level switch node {n}: label {d.get('label')!r} is no switch number")
         if n in halves and (n, "A") not in leg_a:
-            raise StagingMapError(f"crossover half {label} at {n}: no run leaves its leg A to tell it apart by")
+            raise LowerLevelMapError(f"crossover half {label} at {n}: no run leaves its leg A to tell it apart by")
         out[n] = (label, leg_a[(n, "A")] if n in halves else "")
     return out
 
@@ -211,8 +211,8 @@ def strand_ids(ref: Ref, count: int = 1) -> list[str]:
 
 def piece_of(key: str) -> tuple[str, int, int]:
     """(piece, k, n) of a track trial key ("Track 37C-39C #2 1/2" -> ("37C-39C #2", 1, 2); one block: k = n = 1).
-    StagingMapError on a key that is no track key."""
+    LowerLevelMapError on a key that is no track key."""
     m = TRACK_RE.fullmatch(key)
     if not m:
-        raise StagingMapError(f"{key!r} is no track trial key (Track <end>-<end>[ #i][ k/n])")
+        raise LowerLevelMapError(f"{key!r} is no track trial key (Track <end>-<end>[ #i][ k/n])")
     return (m.group(1), int(m.group(2)), int(m.group(3))) if m.group(2) else (m.group(1), 1, 1)

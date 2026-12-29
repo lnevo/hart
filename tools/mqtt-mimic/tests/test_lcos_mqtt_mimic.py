@@ -338,7 +338,7 @@ class StagingStepsTest(unittest.TestCase):
         self.root = ET.fromstring(self.ROOT_XML)
 
     def test_sensors_are_the_m2s_ones_by_address(self) -> None:
-        sensors = self.m._staging_sensors(self.root)
+        sensors = self.m._lower_level_sensors(self.root)
         self.assertEqual(sorted(sensors), ["100", "101"])
         self.assertEqual((sensors["100"].user_name, sensors["100"].system_name), ("FB 7 N", "M2S100"))
 
@@ -350,7 +350,7 @@ class StagingStepsTest(unittest.TestCase):
         by_user = {"FB 7 N": "100", "FB 7 R": "101"}
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
-            got = self.m._staging_turnouts(self.root, index, by_user, {"turnout": {"Switch 7": "Brick"}})
+            got = self.m._lower_level_turnouts(self.root, index, by_user, {"turnout": {"Switch 7": "Brick"}})
         self.assertEqual([t["num"] for t in got], [7, 3])  # Brick sorts before Other
         seven, three = got
         self.assertEqual(

@@ -58,16 +58,16 @@ class ExpectedCounts(unittest.TestCase):
     def test_a_generated_panel_before_discovery_holds_the_live_staging_pairs(self):
         """The cut-over candidate as built holds the live tables' destinations between lower level masts and none on
         main or upper: a warning; any other set of lower level pairs is an error."""
-        staging = [("Mast 10RA", "Mast 16L"), ("Mast 38RA", "Mast 36L"), ("Mast 2", "Mast 2035")]
-        live = pairs_root(staging + [("Mast 108LA", "Mast 110LA"), ("Mast 40RA", "Mast 136RA")])
-        self.assertEqual(apc.carried_destinations(apc.sml_destinations(live)), [s + ("yes",) for s in staging])
+        lower_level = [("Mast 10RA", "Mast 16L"), ("Mast 38RA", "Mast 36L"), ("Mast 2", "Mast 2035")]
+        live = pairs_root(lower_level + [("Mast 108LA", "Mast 110LA"), ("Mast 40RA", "Mast 136RA")])
+        self.assertEqual(apc.carried_destinations(apc.sml_destinations(live)), [s + ("yes",) for s in lower_level])
         audit = apc.Audit("test", Path("test.xml"))
-        apc.audit_sml(pairs_root(staging), audit, required=True, generated=True, live=live)
+        apc.audit_sml(pairs_root(lower_level), audit, required=True, generated=True, live=live)
         self.assertEqual(audit.errors, [])
         self.assertTrue(any("run Stage 1 or stock discovery" in w for w in audit.warnings), audit.warnings)
-        for other in (staging[:-1], staging + [("Mast 4", "Mast 6")]):
+        for other in (lower_level[:-1], lower_level + [("Mast 4", "Mast 6")]):
             self.assertTrue(errors(apc.audit_sml, pairs_root(other), required=True, generated=True, live=live))
-        self.assertTrue(errors(apc.audit_sml, pairs_root(staging), required=True, live=live))  # hand-drawn kind
+        self.assertTrue(errors(apc.audit_sml, pairs_root(lower_level), required=True, live=live))  # hand-drawn kind
 
     @mock.patch.object(apc.parked, "PARKED", frozenset())
     def test_dispatcher_graph_follows_the_panel_kind(self):

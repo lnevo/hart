@@ -1,4 +1,4 @@
-"""The type names strand_keys.py keys every level's strands with, and the error its functions raise (StagingMapError)."""
+"""The type names strand_keys.py keys every level's strands with, and the error its functions raise (LowerLevelMapError)."""
 
 from __future__ import annotations
 
@@ -11,6 +11,6 @@ Beyond = Callable[[Leg], str]  # the key of what is beyond a connector end (band
 Joined = Mapping[tuple[int, str], tuple[int, str]]  # the plugin's connector partners: (band, node) -> (band, node)
 
 
-class StagingMapError(RuntimeError):
+class LowerLevelMapError(RuntimeError):
     """The lower level's device-map rows, masts.csv's lower level rows or the lower level drawing break a rule
     device_map_as_built_reader reads them by; the message names the file and row, or the switch or track."""

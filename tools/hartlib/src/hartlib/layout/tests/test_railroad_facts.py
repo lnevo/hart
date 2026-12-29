@@ -191,9 +191,9 @@ def switch_rows() -> list[dict]:
     ]
 
 
-def staging_rows() -> list[tuple[int, dict[str, str]]]:
-    """Lower level rows of the master in read_staging_rows' form: Switch 1's turnout, and a block that is no turnout."""
-    blank = dict.fromkeys(rf.STAGING_COLUMNS, "")
+def lower_level_rows() -> list[tuple[int, dict[str, str]]]:
+    """Lower level rows of the master in read_lower_level_rows' form: Switch 1's turnout, and a block that is no turnout."""
+    blank = dict.fromkeys(rf.LOWER_LEVEL_COLUMNS, "")
     return [
         (2, blank | dict(layer="turnout", user_name="Switch 1", system_name="M2T1", dcc="100", cp="Brick")),
         (3, blank | dict(layer="block", user_name="Switch 7", system_name="IB7")),
@@ -377,7 +377,7 @@ class SwitchRows(SwitchFiles):
 
 class StagingSwitches(SwitchFiles):
     def test_a_switch_of_the_os_keyed_rows_with_its_turnout_row(self) -> None:
-        got = rf.read_switches(self.path(), self.tmp / "devices.csv", staging_rows())
+        got = rf.read_switches(self.path(), self.tmp / "devices.csv", lower_level_rows())
         self.assertEqual(list(got), [1, 7])
         self.assertEqual(
             got[1],
@@ -404,8 +404,8 @@ class StagingSwitches(SwitchFiles):
         self.assertEqual((s7.turnout, s7.uss_slot, got[1].uss_slot), ("Switch 7", 3, 0))
 
     def test_staging_switches_takes_rows_read_already(self) -> None:
-        got = rf.staging_switches(
-            rf.read_switch_rows(self.path()), self.path(), self.tmp / "devices.csv", staging_rows()
+        got = rf.lower_level_switches(
+            rf.read_switch_rows(self.path()), self.path(), self.tmp / "devices.csv", lower_level_rows()
         )
         self.assertEqual(list(got), [1, 7])
         self.assertEqual(
@@ -427,11 +427,12 @@ class StagingSwitches(SwitchFiles):
         for (line, cells), pattern in cases:
             with self.subTest(cells):
                 self.fails(
-                    lambda: rf.read_switches(self.changed(line, **cells), self.tmp / "d.csv", staging_rows()), pattern
+                    lambda: rf.read_switches(self.changed(line, **cells), self.tmp / "d.csv", lower_level_rows()),
+                    pattern,
                 )
 
     def test_switch_turnouts_looks_at_the_numbers_asked_for(self) -> None:
-        rows = staging_rows()
+        rows = lower_level_rows()
         self.assertEqual(rf.switch_turnouts(self.tmp / "d.csv", rows, [1, 7]), {1: rows[0][1]})
         self.assertEqual(rf.switch_turnouts(self.tmp / "d.csv", rows, []), {})
         twice = rows + [(4, rows[0][1] | {"system_name": "M2T2"})]
@@ -442,16 +443,16 @@ class StagingSwitches(SwitchFiles):
 
 
 class StagingDevicesRead(Tmp):
-    """read_staging_devices on rows given; a fixture master names a row in a message."""
+    """read_lower_level_devices on rows given; a fixture master names a row in a message."""
 
     def rows(self, **cells):
         return [
-            (2, dict.fromkeys(rf.STAGING_COLUMNS, "") | dict(layer="turnout", user_name="Switch 1", dcc="100")),
-            (3, dict.fromkeys(rf.STAGING_COLUMNS, "") | dict(layer="block", user_name="OS Switch 1") | cells),
+            (2, dict.fromkeys(rf.LOWER_LEVEL_COLUMNS, "") | dict(layer="turnout", user_name="Switch 1", dcc="100")),
+            (3, dict.fromkeys(rf.LOWER_LEVEL_COLUMNS, "") | dict(layer="block", user_name="OS Switch 1") | cells),
         ]
 
     def test_the_rows_by_layer_and_name(self) -> None:
-        got = rf.read_staging_devices(self.master(), self.rows())
+        got = rf.read_lower_level_devices(self.master(), self.rows())
         self.assertEqual(
             [(r.line, r.layer, r.user_name, r.dcc) for r in got.rows],
             [(2, "turnout", "Switch 1", "100"), (3, "block", "OS Switch 1", "")],
@@ -461,9 +462,9 @@ class StagingDevicesRead(Tmp):
 
     def test_an_empty_name_or_a_dcc_that_is_no_number_stops(self) -> None:
         with self.assertRaisesRegex(rf.FactsError, "user_name is empty"):
-            rf.read_staging_devices(self.master(), self.rows(user_name=""))
+            rf.read_lower_level_devices(self.master(), self.rows(user_name=""))
         with self.assertRaisesRegex(rf.FactsError, r"dcc is a number or blank, not 'x1'"):
-            rf.read_staging_devices(self.master(), self.rows(dcc="x1"))
+            rf.read_lower_level_devices(self.master(), self.rows(dcc="x1"))
 
 
 # ---------------------------------------------------------------- interlockings, stations, OS labels, nodes
