@@ -45,7 +45,7 @@ GROUPS = {
     "jmri/layouts/hart/data/schematic/block_overrides.csv": {LENGTHS},
     "jmri/layouts/hart/data/schematic/inputs/parts.json": {LENGTHS},
     "jmri/layouts/hart/data/schematic/inputs/main.json": BOTH,
-    "jmri/layouts/hart/data/schematic/inputs/staging.json": BOTH,
+    "jmri/layouts/hart/data/schematic/inputs/lower.json": BOTH,
     "jmri/layouts/hart/data/devices_generated.csv": BOTH,
     "jmri/layouts/hart/data/block_lengths.csv": BOTH,
     "jmri/layouts/hart/data/schematic/plan_overrides.json": {LEVELS},

@@ -197,7 +197,7 @@ class Problems(unittest.TestCase):
         names = CDR.data_names()
         for script, files in (
             ("jmri/build/schematic/plan_source.py", {"parts.json"}),
-            ("jmri/build/schematic/plan_lengths.py", {"main.json", "staging.json"}),
+            ("jmri/build/schematic/plan_lengths.py", {"main.json", "lower.json"}),
         ):
             with self.subTest(script=script):
                 self.assertEqual(set(CDR.named(script, names)[0]), files)
@@ -226,7 +226,7 @@ class Problems(unittest.TestCase):
             with self.subTest(path):
                 self.assertNotIn(path, CDR.ALLOWED)
         self.assertEqual(set(CDR.ALLOWED["jmri/layouts/hart/scripts/speedmatch/analyze.py"]), {"block_lengths.csv"})
-        self.assertEqual(set(CDR.ALLOWED["jmri/build/schematic/build_main_route.py"]), {"main.json", "staging.json"})
+        self.assertEqual(set(CDR.ALLOWED["jmri/build/schematic/build_main_route.py"]), {"main.json", "lower.json"})
 
 
 class TheJobAlsoRunsDevicesOnePathOnTests(unittest.TestCase):

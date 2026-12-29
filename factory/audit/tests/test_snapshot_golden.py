@@ -267,7 +267,7 @@ class KindsTest(ContractCase):
         self.contract = S.read_contract(ROOT / S.GOLDEN_TOML)
         layout = "jmri/layouts/hart/"
         tables = layout + "output/tables.xml"
-        graphs = (layout + "data/schematic/inputs/staging.json", layout + "data/schematic/inputs/main.json")
+        graphs = (layout + "data/schematic/inputs/lower.json", layout + "data/schematic/inputs/main.json")
         drawings = (
             "outputs/docs/ops/schematic-system-draft.pdf",
             "outputs/docs/ops/schematic-system-draft.svg",

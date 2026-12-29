@@ -69,7 +69,7 @@ LINES = pd.DATA / hand_lists.MAIN_LINES_NAME
 GRAPH = pd.GRAPHS / "main.json"
 COLUMNS = hand_lists.MAIN_LINE_COLUMNS
 SHEETS = hand_lists.SHEETS
-STAGING_GRAPH = pd.GRAPHS / "staging.json"
+STAGING_GRAPH = pd.GRAPHS / "lower.json"
 TIE = 1e-6  # centimetres: two ways this close are a tie
 
 

@@ -189,7 +189,7 @@ Test of the separation: with layer 3 switched off, layers 1 and 2 alone draw all
 
 ### Layer 1: plan overrides (fed over the AnyRail plan)
 
-Source of track, lower level (`inputs/staging.json`, parts list `inputs/parts.json`): plan 5.6I's `.any` file, read by the plugin's `schematic plan PLAN.any OUT --z-range LOW HIGH --like OLD_GRAPH`, which keeps the old graph's node and edge ids. Its T names are 5.6I part numbers.
+Source of track, lower level (`inputs/lower.json`, parts list `inputs/parts.json`): plan 5.6I's `.any` file, read by the plugin's `schematic plan PLAN.any OUT --z-range LOW HIGH --like OLD_GRAPH`, which keeps the old graph's node and edge ids. Its T names are 5.6I part numbers.
 
 Source of track, main level (`inputs/main.json`): plan 5.6I, the same `.any` file and parts list as staging (`wiki/projects/plan-56e.md`), read by the plugin's `schematic plan` command; each level's graph takes its share of a helix track up to the -5 cm cut (`anyplan --cut -5 --stubs`). T names are the plan's part numbers. Both decks (the low line at 0, the high line at 10.8 cm) are level 2; level 3 is empty. The bands are Main and Coke Works, split between 127 and 129 (`levels.bands` and `levels.assign` in `plan_overrides.json`).
 

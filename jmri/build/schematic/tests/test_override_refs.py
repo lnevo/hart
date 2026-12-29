@@ -76,7 +76,7 @@ class Refs(unittest.TestCase):
         """The `name` edit is the name store's (hartlib.layout.track_names), made when the view is: each track by the ids of
         the plan junctions at its ends, so a crossover's halves (23, 35, 7) need no number@neighbour ref, and a
         hand file never holds one."""
-        nodes = json.loads((pd.GRAPHS / "staging.json").read_text())["nodes"]
+        nodes = json.loads((pd.GRAPHS / "lower.json").read_text())["nodes"]
         name = next(e for e in STAGING["edits"] if e["op"] == "name")
         refs = {r for t in name["tracks"] for r in t[:2]}
         self.assertTrue(refs)
