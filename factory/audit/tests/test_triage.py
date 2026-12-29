@@ -610,7 +610,8 @@ class WholeRun(StubPath):
         )
         out_dir = Path(self.tmp, "out")
         printed = io.StringIO()
-        with contextlib.redirect_stdout(printed):
+        no_settle = lambda **kw: gate.CapWaits(settle=0, **kw)  # noqa: E731  # the 0.5 s a start waits for ps is not under test
+        with contextlib.redirect_stdout(printed), mock.patch.object(triage, "CapWaits", no_settle):
             code = triage.main(["12", "--findings", str(findings), "--out", str(out_dir), "--timeout", "20"])
         self.assertEqual(code, 1)  # one not verified
         self.assertEqual(

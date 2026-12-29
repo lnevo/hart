@@ -21,6 +21,7 @@ DEAD_HOST = re.compile(r"HART_WIN_SSH\W{1,6}[\w.@-]*\.invalid")
 WT_REFUSED = {"factory/audit/tests/test_lanes.py"}
 STAND_IN_SSH = re.compile(r"/\s*[\"']ssh[\"']")
 SEPARATORS = (";", "&&", "||", "|")
+REMOTE_WORDS = ("make", "ssh", "scp", "win_run")
 
 
 def words(node: ast.AST) -> list[str] | None:
@@ -139,6 +140,10 @@ def offenders(root: Path = ROOT, folders: tuple[str, ...] = ("factory", "tools")
             if path == Path(__file__).resolve():
                 continue
             source = path.read_text(encoding="utf-8")
+            # why: a call is flagged only by a word make, ssh, scp or win_run among its arguments, so a file whose text
+            # has none of them has nothing to flag and need not be parsed (about a third of the test files have one)
+            if not any(word in source.lower() for word in REMOTE_WORDS):
+                continue
             rel = str(path.relative_to(root))
             tree = ast.parse(source)
             # why: one walk gives both the nodes, in ast.walk's order, and each node's parent

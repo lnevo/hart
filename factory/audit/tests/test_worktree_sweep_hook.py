@@ -91,10 +91,10 @@ class SweepLines(unittest.TestCase):
 
     def test_a_timeout_is_one_line(self) -> None:
         project = self.project("time.sleep(5)")
-        with mock.patch.object(HOOK, "TIMEOUT", 0.5):
+        with mock.patch.object(HOOK, "TIMEOUT", 0.2):
             lines = HOOK.sweep_lines(project, project)
         self.assertEqual(
-            lines, HOOK.Lines([], ["Worktree sweep took over 0.5 s and was stopped; run make housekeeping"])
+            lines, HOOK.Lines([], ["Worktree sweep took over 0.2 s and was stopped; run make housekeeping"])
         )
 
     def test_a_checkout_without_the_script_has_nothing(self) -> None:
@@ -393,8 +393,8 @@ class LanesAtSessionStart(unittest.TestCase):
             self.lines('sys.stderr.write("lanes: boom\\n"); sys.exit(2)'),
             ["Lanes not read: lanes: boom; run make orient"],
         )
-        with mock.patch.object(HOOK, "LANES_TIMEOUT", 0.5):
-            self.assertEqual(self.lines("time.sleep(5)"), ["Lanes took over 0.5 s and were stopped; run make orient"])
+        with mock.patch.object(HOOK, "LANES_TIMEOUT", 0.2):
+            self.assertEqual(self.lines("time.sleep(5)"), ["Lanes took over 0.2 s and were stopped; run make orient"])
 
     def test_a_timeout_also_stops_the_child_lanes_started(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -405,8 +405,8 @@ class LanesAtSessionStart(unittest.TestCase):
                 f"open({str(pid_file)!r}, 'w').write(str(child.pid))\n"
                 "time.sleep(30)"
             )
-            with mock.patch.object(HOOK, "LANES_TIMEOUT", 1.5):
-                self.assertEqual(self.lines(body), ["Lanes took over 1.5 s and were stopped; run make orient"])
+            with mock.patch.object(HOOK, "LANES_TIMEOUT", 0.8):
+                self.assertEqual(self.lines(body), ["Lanes took over 0.8 s and were stopped; run make orient"])
             pid = int(pid_file.read_text(encoding="utf-8"))
             deadline = time.monotonic() + 5
             while time.monotonic() < deadline and alive(pid):
@@ -430,11 +430,11 @@ class LanesAtSessionStart(unittest.TestCase):
             assert started is not None
             self.assertEqual(["Unlanded PRs (x):", "  #7 a"], HOOK.unlanded_lines(*started))
             script.write_text("import time\ntime.sleep(5)\n")
-            with mock.patch.object(HOOK, "UNLANDED_TIMEOUT", 0.5):
+            with mock.patch.object(HOOK, "UNLANDED_TIMEOUT", 0.2):
                 started = HOOK.start_unlanded(tmp)
                 assert started is not None
                 self.assertEqual(
-                    ["Unlanded PRs took over 0.5 s and were stopped; run make orient"], HOOK.unlanded_lines(*started)
+                    ["Unlanded PRs took over 0.2 s and were stopped; run make orient"], HOOK.unlanded_lines(*started)
                 )
 
     def test_a_start_after_a_compaction_shows_the_lanes(self) -> None:
