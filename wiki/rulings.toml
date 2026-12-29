@@ -23,7 +23,7 @@
 id = "R74"
 date = "2026-12-15"
 kind = "safety"
-text = "Layout: one holder at a time has the layout. Only the holder commands it, only through JMRI, and only the holder touches the layout computers while it is held. Nothing automated ever commands the layout. One exception: for a task the owner named as signal debugging when granting it, the agent holder may send test aspects to one named signal head at a time with tools/mqtt/signal_debug.py, with no trains running and the owner watching, never to a turnout, track/cmd, power or a cab; every message is logged, and at the end the head is back under JMRI with no test message retained. (detail: the operating-flag skill)"
+text = "Layout: one holder at a time has the layout. Only the holder commands it, only through JMRI, and only the holder touches the layout computers while it is held. Nothing automated ever commands the layout. One exception: for a task the owner named as signal debugging when granting it, the agent holder may send test aspects to one named signal head at a time with tools/mqtt/signal_debug.py, with no trains running and the owner watching, never to a turnout, track/cmd, power or a cab; every message is logged, and the test ends by giving the head back to JMRI, with no test message retained. (detail: the operating-flag skill)"
 scope = "all"
 enforcer = [
   "hook:.claude/hooks/main_guard.py:operating-flag",
@@ -53,7 +53,7 @@ enforcer = [
   "test:tools/hosts/tests/test_operating.py::OperatingFlag::test_holder_passes_only_the_recorded_agent_holder_and_refuses_idle",
   "test:jmri/layouts/hart/scripts/tests/test_jmri_cmd_watcher.py::CmdWatcher::test_a_job_with_no_stamp_is_set_aside_not_run",
 ]
-mark = "D1229-5bfb"
+mark = "D1229-3d3e"
 motive = "owner, D1215-2925"
 gap = "no script sees an occupied block or keeps the log of each layout command: the Yardmaster does both in JMRI. The guards read command text, so a script that rewrites the flag file some other way, or a JMRI write spelled across variables, is not seen. The flag is a file an agent could write. With no holder set the guards stop no Pi action, so keeping an idle Pi to the defined host scripts is a judgment; on the Windows box with no holder a JMRI file write, a piped script or a script that publishes is not seen. cs105.sh reboot --force is the owner's one-step override under any flag or none. In a signal test no script sees a train or the owner watching: the owner's grant says both. A test killed outright (kill -9, a crash of the Mac) or cut off from the broker leaves its aspect on the head until JMRI next changes it or the test is run again. A script that sends to a signal topic is not seen."
 

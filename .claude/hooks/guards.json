@@ -21,7 +21,7 @@
       "decision": "publishes to the field command topics or a signal topic on the layout broker, by any command but tools/mqtt/signal_debug.py",
       "ruling": ["R74"],
       "runs": "hook",
-      "programs": ["mosquitto_pub", "mosquitto_rr","python", "node", "perl", "ruby"]
+      "programs": ["mosquitto_pub", "mosquitto_rr", "python", "node", "perl", "ruby"]
     },
     {
       "id": "yardmaster-grant",
