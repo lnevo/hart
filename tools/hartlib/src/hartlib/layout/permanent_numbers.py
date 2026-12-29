@@ -31,6 +31,7 @@ class Numbered(NamedTuple):
     kind: str  # switch, crossover, block, mast
     parts: str  # what it is, in permanent numbers; empty for a switch, which switch_pieces.csv recognises
     id: str  # its device ID now (hartlib.layout.device_ids); of a retired one, its last
+    held: str  # yes when that ID was wired or in the owner's file at the last build
     retired: str  # the plan version that no longer had it
 
 

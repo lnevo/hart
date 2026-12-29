@@ -10,8 +10,8 @@ amendment of 2026-12-29).
 Writes permanent_numbers.csv and switch_pieces.csv (hartlib.layout.permanent_numbers). A switch is recognised by
 plan_switches.match. The rest follow from the switches: a crossover is its halves, a block the switch legs and track
 ends round it, a home mast its switch and leg, an intermediate mast its block, a hidden mast its block's track end.
-A number that is not recognised is retired, unless its device is wired or in the owner's file: then nothing is written
-and each such number is listed with what looks most like it."""
+A number that is not recognised is retired, unless its device is, or was at the last build, wired or in the owner's
+file: then nothing is written and each such number is listed with what looks most like it."""
 
 from __future__ import annotations
 
@@ -97,7 +97,7 @@ class Register:
         questions = []
         for number in sorted(live - set(found.values())):
             row = self.numbers[number]
-            if device_of(row.id) in self.held and number not in self.answers.retire:
+            if (row.held or device_of(row.id) in self.held) and number not in self.answers.retire:
                 key, how = looks_like.get(number, ("", ""))
                 hint = f"{now[key][1]} ({key}) looks like it, {how}: --same {number}={key}, or " if key else ""
                 questions.append(
@@ -112,7 +112,8 @@ class Register:
             if key not in out:
                 serial += 1
                 out[key] = f"N{serial:04d}"
-            self.numbers[out[key]] = pn.Numbered(out[key], kind, *now[key], "")
+            held = "yes" if device_of(now[key][1]) in self.held else ""
+            self.numbers[out[key]] = pn.Numbered(out[key], kind, *now[key], held, "")
         return out
 
     def by_parts(self, kind: str, parts: Mapping[str, str]) -> dict[str, str]:
