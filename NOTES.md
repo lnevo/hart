@@ -1,8 +1,8 @@
 # Windows Engineer notes
 
 - Name: Windows Engineer (crew; reports are not owner approval)
-- Goal: JOB 87, read-only test audit of 319 files (brief: #2780 comment 8172561006).
-- Open jobs: JOB 87 (ACK 8172572852, ETA 23:45 EST). Waiting elsewhere: second shard-weights rewrite (order 8133106626), needs a third green run with all shards.
-- Next step: helpers audit by folder; push parts to agent/cloud/test-audit-87; post one JOB 87 RESULT.
-- Context: 46% at 2026-12-28 22:08 EST
-- Latest result: lane C of the ship tests (8132895214), landed as #3408.
+- Goal: repo work ordered on #2780.
+- Done: JOB 87 (result 8172842086, agent/cloud/test-audit-87 at 5f663f6b0); JOB 90 items 1, 4, 5 (result 8173120571; draft PRs #3493, #3490, #3492; the Chief Engineer lands). Items 2 and 3 are Cloud Engineer 2's.
+- Open: second shard-weights rewrite (order 8133106626) needed a third green run with all shards after 2026-12-27T23:23Z; usable then: 52186714699, 52187945393. Check with the Dispatcher that it is still wanted.
+- Next step: hold for a new brief. Context comment to keep: 8115893827 (edit at each ACK, result and every 2 hours).
+- Context: cleared after this note, 2026-12-28 22:34 EST
