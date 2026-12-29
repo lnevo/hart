@@ -607,6 +607,12 @@ class Makefile(unittest.TestCase):
 
 
 class WholeRun(StubPath):
+    def setUp(self) -> None:
+        super().setUp()
+        # why: a whole run takes start.lock under HOME, so two test runs, or a triage run beside one, waited 15 s
+        os.environ["HOME"] = self.tmp
+        self.enterContext(mock.patch.object(triage, "DEFAULT_OUT", Path(self.tmp, ".cache/hart/triage")))
+
     def test_main_writes_one_json_per_finding_the_summary_and_the_brief(self) -> None:
         os.environ["HART_SESSION_CAP"] = "100000"
         log = Path(self.tmp, "git.log")
