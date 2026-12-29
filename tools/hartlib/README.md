@@ -89,8 +89,8 @@ master. The second is the device master's modules (`devices`, `device_*`) and th
 `level_masts`). The third is `tables.xml`'s reader and builders (`tables`, `tables_*`) and the Store splitter
 (`store_*`). The fourth is the rest: the railroad's facts and readers (`railroad*`, `fact_rows`, `plan_facts`,
 `station_facts`, `switch_rows`, `track_names`, `places`, `block_*`), the layer files, the hand lists, the parked
-features, the CATS and coordinator conventions and the names. Core keeps `root`, `hand_tables` and `film_pace`,
-and `core/paths.py` (D12).
+features, the CATS and coordinator conventions and the names. Core keeps `root`, `hand_tables`, `film_pace`,
+`screenshot` and `core/paths.py` (D12).
 
 ### `hartlib.root`
 
@@ -117,6 +117,12 @@ message.
 ### `hartlib.film_pace`
 
 `STEP_S` (0.4) and `FINAL_HOLD_S` (2.0), the pace of the four films on `www/behind/panel-evolution.html`; `durations(n)` and `film_length(n)`. Used by `jmri/build/schematic/evolution.py` and `tools/ctc_history/films.py`.
+
+### `hartlib.screenshot`
+
+`find_chrome()` is the Chrome to run headless, or `ChromeMissing`; `jmri/build/schematic/publish_draft.py` uses it. Run as a script
+(`python3 tools/hartlib/src/hartlib/screenshot.py www/index.html`) it writes a page's picture at desktop and phone width; a `www/` page is
+built first with `www/scripts/prepare_site.py`.
 
 ### `hartlib.core.paths`, `hartlib.layout.paths`, `hartlib.control.paths`, `hartops.paths`
 
