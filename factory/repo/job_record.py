@@ -509,7 +509,9 @@ def pr_facts(read: bool = False) -> list[Job] | None:
     import github_prs  # noqa: PLC0415
     from work_model import DAYS  # noqa: PLC0415
 
-    return github_prs.latest(now(), DAYS, str(hartlib.root.REPO_ROOT)) if read else github_prs.cached(now())
+    root = str(hartlib.root.REPO_ROOT)
+    found: list[Job] | None = github_prs.latest(now(), DAYS, root) if read else github_prs.cached(now())
+    return found
 
 
 @quiet
