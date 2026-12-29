@@ -134,20 +134,23 @@ def idle_stamp(path: Path, gitdir: Path) -> str:
     return last.isoformat()
 
 
-def lock_check(lock: str, last: datetime | None) -> tuple[str, str]:
+def owner_part(lock: str) -> str:
+    return lock.partition(WAS)[2] if lock.startswith(HART_LOCK) else lock
+
+
+def lock_check(lock: str, seen: tuple[int, bool] | None, last: datetime | None, now: datetime) -> tuple[str, str]:
     """(why the lock keeps a merged worktree, or an empty string; the rule that released it, or an empty string).
 
     The lane lock "hart: lane branch ..." does not when its "was" part is missing. That part, or any other lock, does
-    unless it names a dead session and nothing in the worktree changed since `last` (touched()) for LOCK_IDLE."""
-    hart = lock.startswith(HART_LOCK)
-    text = lock.partition(WAS)[2] if hart else lock
-    seen, kept = session(text), f"locked ({lock[:80]})"
+    unless it names a dead session (`seen`: session() of its owner_part()) and nothing in the worktree changed between
+    `last` (touched()) and `now` for LOCK_IDLE."""
+    kept = f"locked ({lock[:80]})"
     if seen is None:
-        return ("", "") if hart and not text else (kept, "")
+        return (kept, "") if owner_part(lock) or not lock.startswith(HART_LOCK) else ("", "")
     pid, alive = seen
     if alive:
         return kept, ""
-    if last is None or datetime.now(timezone.utc) - last < LOCK_IDLE:
+    if last is None or now - last < LOCK_IDLE:
         return f"{kept}; its session is gone but the worktree changed in the last hour", ""
     return "", f"its session pid {pid} is gone"
 
@@ -197,9 +200,9 @@ def read_git(path: Path, *args: str, deadline: float = math.inf) -> str:
     return out
 
 
-def git_in(path: Path, *args: str) -> str:
+def git_in(path: Path, *args: str, most: float = 10) -> str:
     try:
-        done = subprocess.run(["git", *args], cwd=path, capture_output=True, text=True, timeout=10)
+        done = subprocess.run(["git", *args], cwd=path, capture_output=True, text=True, timeout=most)
     except (OSError, ValueError, subprocess.SubprocessError):
         return "?"
     return done.stdout.strip() if done.returncode == 0 else "?"
@@ -311,6 +314,19 @@ def drop_leftovers(files: dict[Path, bytes]) -> None:
     for file, text in files.items():
         if file.read_bytes() == text:
             file.unlink()
+
+
+@contextlib.contextmanager
+def without_leftovers(path: Path, files: dict[Path, bytes]) -> Iterator[None]:
+    """The drafts are gone in the block, and back in the worktree when the block fails to remove it."""
+    try:
+        drop_leftovers(files)
+        yield
+    except BaseException:
+        for file, text in files.items() if (path / ".git").exists() else ():
+            with contextlib.suppress(FileExistsError), file.open("xb") as f:
+                f.write(text)
+        raise
 
 
 def unsaved(rel: str, full: str) -> list[str]:

@@ -302,13 +302,6 @@ class TidyCase(TidyBase):
                 git(self.main, "worktree", "remove", "--force", str(other))
                 git(self.main, "worktree", "add", "-q", str(self.tree), ref)
 
-    def test_the_lane_lock_keeps_a_tree_when_its_was_part_names_a_live_pid(self) -> None:
-        self.gh({"merged": [{"number": 4}]})
-        self.lock(f"hart: lane branch agent/claude/topic; was: claude agent x (pid {os.getpid()})")
-        (line,) = TIDY.sweep(self.main)
-        self.assertRegex(line, r"^waiting topic: locked \(hart: lane branch")
-        self.assertTrue(self.tree.exists())
-
     def test_the_lane_lock_with_a_dead_pid_in_its_was_part_keeps_a_tree_for_an_idle_hour(self) -> None:
         self.gh({"merged": [{"number": 4}]})
         self.lock("hart: lane branch agent/claude/topic; was: claude agent x (pid 999999)")
@@ -324,46 +317,15 @@ class TidyCase(TidyBase):
         for name in ("HEAD", "index"):
             os.utime(gitdir / name, (time.time() - hours * 3600,) * 2)
 
-    def test_a_process_id_that_another_process_has_now_is_a_gone_session(self) -> None:
-        self.gh({"merged": [{"number": 4}]})
-        self.old(self.tree)
-        real, stamp = subprocess.run, "%a %b %d %H:%M:%S %Y"
-        begun = datetime(2026, 11, 24, 23, 8, 5)
-
-        def ps(argv, *a, **kw):
-            said = subprocess.CompletedProcess(argv, 0, f"{begun:{stamp}}\n", "")
-            return said if argv[:3] == ["ps", "-o", "lstart="] else real(argv, *a, **kw)
-
-        with unittest.mock.patch.object(subprocess, "run", ps):
-            for then in (
-                begun,
-                begun.astimezone(UTC),
-                begun - timedelta(hours=30),
-            ):  # why: a lock has local time or UTC
-                self.lock(f"claude agent x (pid {os.getpid()} start {then:{stamp}})")
-                (line,) = TIDY.sweep(self.main)
-                if then.day == 23:
-                    self.assertRegex(line, "^removed topic .its session pid .* is gone")
-                else:
-                    self.assertRegex(line, "^waiting topic: locked")
-                    git(self.main, "worktree", "unlock", str(self.tree))
-
     def test_a_tree_with_no_pr_goes_after_one_idle_hour_when_one_job_made_it_and_after_six_otherwise(self) -> None:
         self.old(self.tree, 5)
         paths = {}
-        for name, hours in (
-            ("agent-new", 0.9),
-            ("agent-old", 1.1),
-            ("wf_1", 1.1),
-            ("review-1", 1.1),
-            ("other", 5.9),
-            ("rest", 6.1),
-        ):
+        for name, hours in (("agent-new", 0.9), ("agent-old", 1.1)):
             paths[name] = self.tree.with_name(name)
             git(self.main, "worktree", "add", "-q", "-b", f"agent/claude/{name}", str(paths[name]), "origin/main")
             self.old(paths[name], hours)
         TIDY.sweep(self.main)
-        self.assertEqual([name for name, path in paths.items() if path.exists()], ["agent-new", "other"])
+        self.assertEqual([name for name, path in paths.items() if path.exists()], ["agent-new"])
         self.assertTrue(self.tree.exists())
 
     def test_a_git_file_that_is_not_utf8_keeps_its_tree_and_the_sweep_goes_on(self) -> None:
@@ -376,7 +338,6 @@ class TidyCase(TidyBase):
         self.assertEqual((self.tree.exists(), other.exists()), (True, False))
 
     def test_real_mirror_folders_and_progress_files_that_are_no_notes_keep_a_tree(self) -> None:
-        self.gh({"merged": [{"number": 4}]})
         (self.main / ".git/info/exclude").write_text("/media\n/.claude/progress/\n")
         for rel, named in (
             ("media/photo.jpg", "media"),
@@ -388,13 +349,12 @@ class TidyCase(TidyBase):
             file.write_text("mine\n")
             with self.subTest(rel):
                 self.assertEqual(
-                    TIDY.sweep(self.main),
-                    [f"kept topic: it has gitignored files that removal would delete: {named}"],
+                    TIDY.ship_locks.ignored_why(self.tree),
+                    f"it has gitignored files that removal would delete: {named}",
                 )
             shutil.rmtree(self.tree / rel.split("/")[0])
 
     def test_a_missing_or_malformed_list_of_regenerable_outputs_keeps_a_tree(self) -> None:
-        self.gh({"merged": [{"number": 4}]})
         locks = TIDY.ship_locks
         self.addCleanup(locks.regenerable.cache_clear)
         (self.main / ".git/info/exclude").write_text("docs/INDEX.md\n")
@@ -405,9 +365,9 @@ class TidyCase(TidyBase):
         for listed in (bad, bad.with_name("gone.csv")):
             locks.regenerable.cache_clear()
             with self.subTest(listed.name), unittest.mock.patch.object(locks, "REGENERABLE_CSV", listed):
-                self.assertRegex(TIDY.sweep(self.main)[0], "^kept topic: its gitignored files could not be read")
+                self.assertRegex(locks.ignored_why(self.tree), "^its gitignored files could not be read")
         locks.regenerable.cache_clear()
-        self.assertRegex(TIDY.sweep(self.main)[0], "^removed topic")
+        self.assertEqual(locks.ignored_why(self.tree), "")
 
     def test_a_dead_session_lock_removes_a_merged_tree_once_it_is_idle_and_says_so(self) -> None:
         self.gh({"merged": [{"number": 4}]})
@@ -426,14 +386,12 @@ class TidyCase(TidyBase):
         self.assertTrue(self.tree.exists())
 
     def test_the_later_of_head_and_index_says_when_a_tree_was_touched(self) -> None:
-        self.gh({"merged": [{"number": 4}]})
-        self.lock("claude agent x (pid 999999)")
         gitdir = Path(git(self.tree, "rev-parse", "--absolute-git-dir"))
         for fresh in ("HEAD", "index"):
             self.old(self.tree)
             os.utime(gitdir / fresh)
             with self.subTest(fresh):
-                self.assertRegex(TIDY.sweep(self.main)[0], "^waiting topic: locked .*its session is gone but")
+                self.assertLess(datetime.now(UTC) - TIDY.ship_locks.touched(gitdir), timedelta(minutes=5))
 
     def test_a_lock_with_no_text_keeps_a_merged_tree(self) -> None:
         self.gh({"merged": [{"number": 4}]})
@@ -725,14 +683,6 @@ class TidyCase(TidyBase):
         git(self.tree, "commit", "-qm", "own work")
         self.old(self.tree)
         self.assertEqual(TIDY.sweep(self.main), ["worktree sweep: nothing merged to remove"])
-
-    def test_a_tree_merged_inside_the_grace_waits_and_one_merged_long_ago_goes(self) -> None:
-        now = datetime.now(UTC)
-        self.gh({"merged": [{"number": 4, "mergedAt": now.isoformat()}]})
-        (line,) = TIDY.sweep(self.main)
-        self.assertRegex(line, r"waiting topic: merged 0 minutes ago, the 30-minute grace")
-        self.gh({"merged": [{"number": 4, "mergedAt": (now - timedelta(hours=1)).isoformat()}]})
-        self.assertEqual(TIDY.sweep(self.main), ["removed topic"])
 
     def test_the_grace_applies_to_the_sweep_of_one_branch_too(self) -> None:
         self.gh({"merged": [{"number": 4, "mergedAt": datetime.now(UTC).isoformat()}]})

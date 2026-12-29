@@ -166,7 +166,7 @@ class HeldPrune(R.HoldBase):
             busy = lambda path, *_, at=scanned, **__: "process 9 uses it" if path == at else ""  # noqa: E731
             with self.subTest(scanned), mock.patch.object(TIDY, "process_in", busy):
                 self.stays("process 9 uses it")
-        for file, words in ((self.lock_file, "it changed after the check"), (stop, "stopped part way")):
+        for file, words in ((self.lock_file, "locked .late."), (stop, "stopped part way")):
             with swapped(file, file.read_text() if file.exists() else None):
                 scan = lambda *_, at=file, **__: at.write_text("late") and ""  # noqa: E731
                 with self.subTest(late=file.name), mock.patch.object(TIDY, "process_in", scan):

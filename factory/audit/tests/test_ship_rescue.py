@@ -25,7 +25,7 @@ import age_prune
 import housekeeping
 import worktree_list
 
-LOCKS = TIDY.ship_locks
+LOCKS, QUIET = TIDY.ship_locks, TIDY.QUIET
 PROCESS_IN = TIDY.process_in  # why: TidyBase replaces it
 CRON = "/usr/bin:/bin"
 LSOF = shutil.which("lsof", path=f"{CRON}:/usr/sbin")
@@ -87,6 +87,9 @@ class HoldBase(SubmoduleBase):
     def dirty(self) -> None:
         self.put("work.txt", "mine\n")
         self.age()
+
+    def unsettled(self) -> str:
+        return TIDY.unsettled(TIDY.Tree(self.tree, "agent/claude/topic", ""), self.gitdir)
 
     def refuse(self) -> NoReturn:
         raise PermissionError(errno.EACCES, "no")
@@ -276,6 +279,21 @@ class MoveCase(HoldBase):
         self.assertIn("agent/claude/topic", git(self.main, "branch", "--list", "agent/claude/topic"))
 
 
+class LastWalkCase(HoldBase):
+    def test_the_walk_before_a_move_ends_before_head_and_the_lock_are_read(self) -> None:
+        self.dirty()
+        calls: list[str] = []
+
+        def noted(name: str):
+            real = getattr(TIDY, name)
+            return unittest.mock.patch.object(TIDY, name, lambda *a, **kw: (calls.append(name), real(*a, **kw))[1])
+
+        with noted("unsettled"), noted("head_of"), noted("lock_in"):
+            self.assertIn("moved topic whole", TIDY.sweep(self.main)[0])
+        last = len(calls) - 1 - calls[::-1].index("unsettled")
+        self.assertEqual(calls[last + 1 : last + 3], ["head_of", "lock_in"])
+
+
 class KeepCase(HoldBase):
     def test_the_merge_the_git_activity_and_the_newest_file_must_all_be_a_day_old(self) -> None:
         self.dirty()
@@ -316,7 +334,7 @@ class KeepCase(HoldBase):
             log.write_bytes(text)
             shut = lambda f, bad=name == "unreadable": self.refuse() if bad and f == log else real(f)  # noqa: E731
             with self.subTest(name), unittest.mock.patch.object(Path, "read_bytes", shut):
-                self.kept("changes: .. work.txt; it changed in the last 24 hours")
+                self.assertEqual(self.unsettled(), QUIET)
                 self.age(25, self.gitdir)
                 self.assertLess(LOCKS.newest(self.tree, self.gitdir, time.monotonic() + 60), time.time() - 24 * 3600)
 
@@ -335,7 +353,7 @@ class KeepCase(HoldBase):
             before = log.read_bytes()
             log.write_bytes(before + text.encode())
             with self.subTest(name):
-                self.kept("changes: .. work.txt; it changed in the last 24 hours")
+                self.assertEqual(self.unsettled(), QUIET)
             log.write_bytes(before)
             self.age()
         (sub,) = {f.parents[1] for f in self.gitdir.glob("modules/**/logs/HEAD")}
@@ -343,12 +361,12 @@ class KeepCase(HoldBase):
             file.parent.mkdir(exist_ok=True)
             file.write_bytes((self.gitdir / "logs/HEAD").read_bytes())
             with self.subTest(file):
-                self.kept("changes: .. work.txt; it changed in the last 24 hours")
+                self.assertEqual(self.unsettled(), QUIET)
             file.unlink()
         for index in (self.gitdir / "index", sub / "index"):
             os.utime(index)
             with self.subTest(index):
-                self.kept("changes: .. work.txt; it changed in the last 24 hours")
+                self.assertEqual(self.unsettled(), QUIET)
             self.age()
         self.assertRegex(self.sweep(), "^moved topic whole to ")
 
@@ -563,17 +581,20 @@ class FailedMoveCase(HoldBase):
 class StoppedCase(HoldBase):
     def test_a_git_operation_keeps_the_tree_in_the_sweep_and_in_wt_rm(self) -> None:
         # why: each of these can stop with no change that git status shows
-        names = "CHERRY_PICK_HEAD MERGE_HEAD REVERT_HEAD BISECT_START rebase-merge rebase-apply sequencer index.lock"
+        names = "CHERRY_PICK_HEAD REVERT_HEAD BISECT_START rebase-merge rebase-apply sequencer index.lock MERGE_HEAD"
+        words = "a git operation is under way or stopped part way in it"
         for name in names.split():
             with self.subTest(name):
+                self.assertEqual(TIDY.stopped_in(self.gitdir), "")
                 (self.gitdir / name).write_text("x\n")
-                self.kept(f"git operation is under way or stopped part way in it .{name}")
-                self.dirty()
-                self.kept(f"git operation is under way or stopped part way in it .{name}")
-                with self.assertRaisesRegex(SHIP.ShipError, "stopped part way"):
-                    self.rm()
+                self.assertEqual(TIDY.stopped_in(self.gitdir), f"{words} ({name})")
+            if name != "MERGE_HEAD":
                 (self.gitdir / name).unlink()
-                (self.tree / "work.txt").unlink()
+        self.kept(f"{words} .MERGE_HEAD")
+        self.dirty()
+        self.kept(f"{words} .MERGE_HEAD")
+        with self.assertRaisesRegex(SHIP.ShipError, "stopped part way"):
+            self.rm()
 
     def test_an_operation_that_stops_after_the_check_keeps_the_tree(self) -> None:
         with self.after_the_check(lambda: (self.gitdir / "MERGE_HEAD").write_text("x\n")):
@@ -611,7 +632,7 @@ class CronCase(HoldBase):
         ):
             with self.subTest(script):
                 self.fake_lsof(script)
-                self.kept("cannot tell if a process uses it")
+                self.assertRegex(TIDY.process_in(self.tree), "^cannot tell if a process uses it")
         shutil.rmtree(self.main.parent / "sbin")
         self.kept("cannot tell if a process uses it")
 
