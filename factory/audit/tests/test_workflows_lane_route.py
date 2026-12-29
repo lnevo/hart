@@ -57,7 +57,7 @@ class CheckOnly(LaneRun):
         out = self.run_lane({**found(), "fix": pr(NEW), "re-review": {"findings": [], "head": NEW}}, CHECK)
         self.assertEqual(["review", "verify", "fix"], self.labels(out))
         fix = out["calls"][2]["prompt"]
-        self.assertIn("then fix these verified findings, each with a test", fix)
+        self.assertIn("then fix these verified findings", fix)
         self.assertIn("given for context (it adds no work beyond these findings):\nReview the PR and fix", fix)
         self.assertNotIn("No verified finding remains", fix)
         got = out["result"][0]

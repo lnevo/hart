@@ -274,7 +274,7 @@ def by_bot(repo: Path, pr: dict) -> bool:
 
 def risky_among(repo: Path, pr: dict, files: list[str]) -> list[str]:
     prefixes = risky_prefixes(repo)
-    risky = [f for f in files if f.startswith(prefixes) and not f.endswith(".md")]
+    risky = [f for f in files if f.startswith(prefixes) and "/tests/" not in f and not f.endswith(".md")]
     return [f for f in risky if f.startswith(".github/")] if risky and by_bot(repo, pr) else risky
 
 

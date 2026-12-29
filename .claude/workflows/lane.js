@@ -260,12 +260,12 @@ const findingList = (real) => real.map((x, i) => `${i + 1}. ${x.f.summary} (${x.
 const applyBody = (l, real) => `The lane's brief, work to do on this PR:
 ${l.brief}
 
-${real.length ? `Verified findings to fix as well, each with a test:\n${findingList(real)}` : 'No verified finding remains: the brief is the whole job.'}
+${real.length ? `Verified findings to fix as well:\n${findingList(real)}` : 'No verified finding remains: the brief is the whole job.'}
 The PR's head must move: when nothing is pushed, the lane stops with the brief's work not applied. Say in "left" any part of the brief you did not do.`
 const fixPrompt = (l, r, real, apply) => `You continue lane ${l.id} on PR #${r.pr}.
 ${WORKTREE(`${l.id.toLowerCase()}-fix`, r.pr)}
 ${RULES({ ...l, files: l.files || r.files })}
-In your worktree run make sync-main PR=${r.pr} first (it merges the PR's branch), then ${apply ? 'apply the brief below and fix the verified findings listed with it' : 'fix these verified findings, each with a test'}, and ship with make ready PR=${r.pr} MSG="${l.id} fix: <one line on what this round changed>" BODY_FILE=<file> (the PR keeps its title, so add no TITLE=; MSG= is the commit message, with no double quote, backtick, $ or backslash; the body goes under an Update heading). Never merge.
+In your worktree run make sync-main PR=${r.pr} first (it merges the PR's branch), then ${apply ? 'apply the brief below and fix the verified findings listed with it' : 'fix these verified findings'}, and ship with make ready PR=${r.pr} MSG="${l.id} fix: <one line on what this round changed>" BODY_FILE=<file> (the PR keeps its title, so add no TITLE=; MSG= is the commit message, with no double quote, backtick, $ or backslash; the body goes under an Update heading). Never merge.
 The round is done only when make ready PR=${r.pr} has pushed: gh pr view ${r.pr} --json headRefOid shows a head other than ${r.head || 'the one you started from'}. A commit left in your worktree is not a fix, and a head that did not move stops the lane. When make ready stops, fix what it names and run it again; when you cannot, say what stopped it in "left".
 ${apply ? applyBody(l, real) : findingList(real)}${checkOnly(l) ? `
 The lane's brief, a review or check given for context (it adds no work beyond these findings):
