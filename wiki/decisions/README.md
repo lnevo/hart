@@ -27,7 +27,7 @@
 | [023](ADR-023-generated-outputs-side-by-side.md) | Generated panels and pages sit beside the ones they replace | Replaced by ruling R9 (2026-12-15), since merged into R21 |
 | [024](ADR-024-signals-by-rule.md) | Signal masts are placed by rule on every level | Accepted |
 | [025](ADR-025-operating-flag.md) | An operating flag guards the Pi and Windows while the layout is in use | Superseded by R74 (the Yardmaster) |
-| [026](ADR-026-anyrail-5-3c-master-plan.md) | AnyRail plan 5.3c is the master plan | Accepted |
+| [026](../../archive/history/wiki/decisions/ADR-026-anyrail-5-3c-master-plan.md) | AnyRail plan 5.3c is the master plan | Superseded by 046 (2026-12-29) |
 | [027](ADR-027-staging-from-its-device-map.md) | Staging is built from its device map | Replaced by 030 (2026-12-15): every panel, not only staging |
 | [028](ADR-028-main-upper-virtual-devices.md) | Main and upper levels run on virtual devices named by identity | Accepted |
 | [029](ADR-029-tables-xml-is-an-output.md) | `tables.xml` is an output of one device master and a template | Accepted |
@@ -47,6 +47,6 @@
 | [043](ADR-043-cursor-mirror.md) | Cursor's files are generated from the Claude Code files | Retired 2026-12-22: the Cursor mirror is gone |
 | [044](ADR-044-platform-domains.md) | The platform is seven domains, each with its own home | Accepted, amends 007 and 021, amended 2026-12-09, 2026-12-12 and 2026-12-22 |
 | [045](ADR-045-passkey-login.md) | The site's admin pages use a self-hosted passkey login (Pocket ID, oauth2-proxy) | Accepted |
-| [046](ADR-046-anyrail-5-6e-master-plan.md) | AnyRail plan 5.6I is the schematic source | Proposed; replaces 026 when accepted |
+| [046](ADR-046-anyrail-5-6e-master-plan.md) | AnyRail plan 5.6I is the schematic source | Accepted, supersedes 026 |
 
 Older consolidation decisions are in git history, and ADR-007 records what became of them.
