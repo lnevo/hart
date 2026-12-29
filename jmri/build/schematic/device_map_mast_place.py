@@ -1,4 +1,4 @@
-"""Staging's mast placement rule; never import build_device_map at load (wiki/pipelines/schematic-panels.md)."""
+"""The lower level's mast placement rule; never import build_device_map at load (wiki/pipelines/schematic-panels.md)."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ VIRTUAL_KIND = "one-low"
 
 
 def levels() -> dict[str, int]:
-    """{band title: level} of staging's plan overrides, read on first use (not on import)."""
+    """{band title: level} of the lower level's plan overrides, read on first use (not on import)."""
     if not _LEVELS:
         _LEVELS.update(plan_bands.band_levels(layer_files.read("plan_overrides", STAGING_SHEET, pd.DATA)))
     return _LEVELS
@@ -155,12 +155,12 @@ def intermediate_entry(
 
 
 def generate(layer: StagingLayer, planned: MastPlan) -> list[StagingMast]:
-    """The visible staging masts in the columns the files take, from mast_plan.plan's home masts and intermediates on
-    the staging band (`layer`: its block layer `names` and block lengths `cm`, plan_cm): StagingMast entries in the plan's order; role
-    (hartlib.layout.devices.ROLES) is home or intermediate, as the plan places the mast. A home mast stands at its switch's
-    leg when the block boundary is there (a turnout mast), else on the anchor where the switch's own OS block ends (an
-    anchor mast, no switch); a part of the OS block (a JMRI block of its own, `parts`) is inside it, as mast_plan
-    reads the layer (plan). It faces the JMRI block next to that boundary (Mast 32R: Track
+    """The visible lower level masts in the columns the files take, from mast_plan.plan's home masts and intermediates
+    on the lower level band (`layer`: its block layer `names` and block lengths `cm`, plan_cm): StagingMast entries in
+    the plan's order; role (hartlib.layout.devices.ROLES) is home or intermediate, as the plan places the mast. A home
+    mast stands at its switch's leg when the block boundary is there (a turnout mast), else on the anchor where the
+    switch's own OS block ends (an anchor mast, no switch); a part of the OS block (a JMRI block of its own, `parts`) is
+    inside it, as mast_plan reads the layer (plan). It faces the JMRI block next to that boundary (Mast 32R: Track
     29-31), and its lengths are the JMRI blocks' (block_lengths.csv), as build_signals.check_lengths reads them. A
     mast's `names` are the name store's for its run's plan edge (`stored`: strand_keys.staging_names of
     `band`, plan_edge)."""
@@ -174,8 +174,8 @@ def generate(layer: StagingLayer, planned: MastPlan) -> list[StagingMast]:
 def virtual_masts(
     band: Band, planned: MastPlan, cps: Mapping[str, str], stored: Mapping[str, str]
 ) -> list[StagingMast]:
-    """Staging's hidden routing masts in the columns generate() gives, from mast_plan.plan's virtual masts (only where
-    a visible mast's route reaches a buffer stop first: 4LA, 4LB, 10LA, 10LB, 12L), `cps` naming
+    """The lower level's hidden routing masts in the columns generate() gives, from mast_plan.plan's virtual masts (only
+    where a visible mast's route reaches a buffer stop first: 4LA, 4LB, 10LA, 10LB, 12L), `cps` naming
     each switch's control point (the drawings'), `stored` the name store's strand names (generate)."""
     chains = run_strands(band)
     out = []
@@ -211,10 +211,10 @@ def plan(
     locks: Mapping[str, str],
     no_train: frozenset[frozenset[str]] = frozenset(),
 ) -> MastPlan:
-    """mast_plan.plan over the staging level: its tracks by mast_rule (a helix end tagged H, no helix blocks), its
-    interlockings (`locks`), `layer` (its parts inside their OS blocks; its band the staging band of `sheet`)
+    """mast_plan.plan over the lower level: its tracks by mast_rule (a helix end tagged H, no helix blocks), its
+    interlockings (`locks`), `layer` (its parts inside their OS blocks; its band the lower level band of `sheet`)
     and its block lengths, the owner's block splits and the tracks inside an interlocking that hold no train
-    (`no_train`, railroad.no_train_pairs). RuleError when the layer's band is not the staging band `sheet` holds."""
+    (`no_train`, railroad.no_train_pairs). RuleError when the layer's band is not the lower level band `sheet` holds."""
     import device_map_schematic as dms
 
     bands, joined, runs = sheet
@@ -225,7 +225,9 @@ def plan(
     plan_tracks.track_names(found)
     bi = [i for i, (title, _b, _o) in enumerate(bands) if plan_bands.band_level(title, levels())]
     if len(bi) != 1 or set(bands[bi[0]][1]["strands"]) != set(band["strands"]):
-        raise RuleError(f"the solved sheet has {len(bi)} staging band(s), or its staging band is not the device map's")
+        raise RuleError(
+            f"the solved sheet has {len(bi)} lower level band(s), or its lower level band is not the device map's"
+        )
     return mast_plan.plan(
         mast_plan.Drawn(bands, joined, found, levels()),
         mast_plan.HomeRules(

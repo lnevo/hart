@@ -24,7 +24,7 @@ Hidden virtual masts (IF$vsm) carry no wiring and are not checked against wiring
 virtual heads named from their user names (IH:HART:C3:108R_Top; hartlib.layout.level_masts) while their plant is a draft:
 they are not in the wiring plan yet, so each must carry exactly the heads masts.csv gives it, and no wired
 head is theirs.
-Staging's masts stand on internal heads too (IH:HART:C1:24RA_Top; ADR-024), all but Mast 6LB, the one wired mast
+The lower level's masts stand on internal heads too (IH:HART:C1:24RA_Top; ADR-024), all but Mast 6LB, the one wired mast
 (IH432, one high head): each must carry the heads masts.csv gives it. The wiring plan lists wired heads only;
 the rest is planned when the owner wires them.
 """

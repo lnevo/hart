@@ -31,7 +31,7 @@ from le_common import BuildError  # noqa: E402
 
 
 def overrides(staging=None, levels=None) -> dict:
-    """A plan_overrides.json of two sections: a one-band staging sheet and a sheet of `levels` bands."""
+    """A plan_overrides.json of two sections: a one-band lower level sheet and a sheet of `levels` bands."""
     return {
         "_sections": True,
         "lower": staging if staging is not None else {"level_title": "Cellar deck", "level": 1},
@@ -383,7 +383,7 @@ class NamesSkipTheBaseByLevel(unittest.TestCase):
         with Folder(plan):
             out = le_names.named_bands(bands, names)
         self.assertIs(out[1][1], bands[1][1])  # level 1: the base's band, untouched
-        self.assertIsNot(out[0][1], bands[0][1])  # titled like staging, but level 2: named
+        self.assertIsNot(out[0][1], bands[0][1])  # titled like the lower level, but level 2: named
         self.assertIsNot(out[2][1], bands[2][1])
 
     def test_shared_turnouts_skip_the_keys_given(self):

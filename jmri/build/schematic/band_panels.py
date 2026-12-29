@@ -9,7 +9,7 @@ points and shapes by their written ident (P.name), mast icons by their mast, blo
 and the drawn labels by text and spot, each carrying the band it was drawn on. The panel's own items (panel_items.json:
 the title, the status cluster, the backdrop) and the level titles carry no band: each goes to the band whose area it
 stands in. A band's area runs across the panel, from the bottom of the band above it (the top of the panel for the
-first) to its own bottom: its box (P.band_boxes), and for the staging band also the panel items' bottom
+first) to its own bottom: its box (P.band_boxes), and for the lower level band also the panel items' bottom
 (P.items["bottom"]), the bottom the build kept the main level clear of. The layoutTrackDrawingOptions element and the
 generated-panel marker label are copied into every band panel, the options under the band panel's name. An element
 in no band, in two bands, or of a kind this module does not know stops the build (BandPanelError).

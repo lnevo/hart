@@ -144,12 +144,12 @@ class StagingTracks(unittest.TestCase):
 
     def test_no_track_two_tracks_or_a_bumper_stop(self):
         tracks = B.StagingTracks(CHAINS)
-        with self.assertRaisesRegex(B.CatsPanelError, "no staging tracks join TO2 and TO9"):
+        with self.assertRaisesRegex(B.CatsPanelError, "no lower level tracks join TO2 and TO9"):
             tracks.block_between("TO2", "TO9", "t")
-        with self.assertRaisesRegex(B.CatsPanelError, "no staging tracks join"):
+        with self.assertRaisesRegex(B.CatsPanelError, "no lower level tracks join"):
             tracks.block_between("TO1", "END", "t")  # a track to a bumper joins no two switches
         twice = B.StagingTracks(CHAINS + [{"ends": [("TO2", "C"), ("TO1", "D")], "blocks": ["X"]}])
-        with self.assertRaisesRegex(B.CatsPanelError, "2 staging tracks join"):
+        with self.assertRaisesRegex(B.CatsPanelError, "2 lower level tracks join"):
             twice.block_between("TO1", "TO2", "t")
 
     def test_a_track_of_several_blocks_stops(self):

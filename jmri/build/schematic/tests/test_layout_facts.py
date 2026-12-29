@@ -181,7 +181,7 @@ class LayoutFactsTest(unittest.TestCase):
         master = self.tmp / devices.ONE_FILE
         master.write_text(check.devices.master_text(rows), encoding="utf-8")
         self.assertEqual(check.part_map(master), {})
-        self.assertEqual(len(check.part_map(check.DEVICE_MAP)), 24)  # 14 staging, 10 main
+        self.assertEqual(len(check.part_map(check.DEVICE_MAP)), 24)  # 14 lower, 10 main
 
     def test_a_level_desk_leg_is_read_as_the_le_reads_it(self) -> None:
         """check_level_desk compares a main or upper plant's close and throw legs with the Layout Editor's, which
@@ -291,8 +291,8 @@ class LayoutFactsTest(unittest.TestCase):
             self.failures(data=data)
 
     def test_a_block_in_no_place_takes_the_level_of_the_blocks_it_joins(self) -> None:
-        # every staging line block lists the places it joins (cp), so Track Main West's is emptied
-        # in a copy; switches.csv keeps staging switches (the ones with legs) on level 1, so the switch is moved in
+        # every lower level line block lists the places it joins (cp), so Track Main West's is emptied
+        # in a copy; switches.csv keeps lower level switches (the ones with legs) on level 1, so the switch is moved in
         # memory
         import dataclasses
         from unittest import mock

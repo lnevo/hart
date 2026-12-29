@@ -32,9 +32,9 @@ from hartlib.layout import level_devices  # noqa: E402  the main and upper namin
 DEVICE_MAP = (
     railroad.Sources.under().devices
 )  # the device master: main and upper names (trial_name: the drawing's placeholder)
-# The staging level: its band's names are the staging device map's (device_map_as_built_reader.load) and every other band is
-# drawn under it; its candidate is the one the owner approves alone (the staging candidate). Every level's beans are
-# the generator's base's (hartlib.layout.tables_build.base), so the level says only where a band's
+# The lower level: its band's names are the lower level device map's (device_map_as_built_reader.load) and every other
+# band is drawn under it; its candidate is the one the owner approves alone (the lower level candidate). Every level's
+# beans are the generator's base's (hartlib.layout.tables_build.base), so the level says only where a band's
 # names come from.
 STAGING_LEVELS = frozenset({int(railroad.STAGING_LEVEL)})
 
@@ -227,12 +227,12 @@ def find_band(bands: Sequence[Band], level: int, height: HeightAsked = ANY, data
 
 
 def base_bands(bands: Sequence[Band]) -> list[int]:
-    """The indexes of the staging level's bands (STAGING_LEVELS): the staging candidate's bands."""
+    """The indexes of the lower level's bands (STAGING_LEVELS): the lower level candidate's bands."""
     return [i for i, lv in enumerate(band_levels(bands)) if lv in STAGING_LEVELS]
 
 
 def base_band(bands: Sequence[Band]) -> int:
-    """The index of the one band of the staging level (find_band at each of STAGING_LEVELS): the staging
+    """The index of the one band of the lower level (find_band at each of STAGING_LEVELS): the lower level
     candidate's band. BuildError when there is none, or more than one."""
     places = band_places(bands)
     found = sorted(i for lv in STAGING_LEVELS for i in _at(places, lv))
@@ -240,7 +240,7 @@ def base_band(bands: Sequence[Band]) -> int:
         if not found:
             find_band(bands, min(STAGING_LEVELS))  # stops, naming every band's place
         raise BuildError(
-            f"the staging levels {sorted(STAGING_LEVELS)} have {len(found)} bands ("
+            f"the lower levels {sorted(STAGING_LEVELS)} have {len(found)} bands ("
             + ", ".join(repr(bands[i][0]) for i in found)
             + "); the build draws one"
         )
@@ -248,8 +248,8 @@ def base_band(bands: Sequence[Band]) -> int:
 
 
 def base_keys(bands: Sequence[Band]) -> set[str]:
-    """The plugin's keys (band_key) of the staging level's bands (base_bands): the names le_names leaves
-    to the staging device map."""
+    """The plugin's keys (band_key) of the lower level's bands (base_bands): the names le_names leaves
+    to the lower level device map."""
     return {band_key(bands[i][0]) for i in base_bands(bands)}
 
 
@@ -389,16 +389,16 @@ def bare(label: str) -> str:
 
 @functools.cache
 def staging_switches() -> dict[int, railroad.Switch]:
-    """The staging switches, read once per run (hartlib.layout.railroad: the level 1 rows of switches.csv and each switch's
-    turnout row of the device master). BuildError names the file and row that cannot be read."""
+    """The lower level switches, read once per run (hartlib.layout.railroad: the level 1 rows of switches.csv and each
+    switch's turnout row of the device master). BuildError names the file and row that cannot be read."""
     try:
         return railroad.Railroad(upto="inputs").switches
     except railroad.FactsError as exc:
-        raise BuildError(f"staging switches: {exc}") from exc
+        raise BuildError(f"lower level switches: {exc}") from exc
 
 
 def switch_idents() -> dict[str, str]:
-    """{switch number as text: its live Layout Editor ident} of every staging switch (staging_switches)."""
+    """{switch number as text: its live Layout Editor ident} of every lower level switch (staging_switches)."""
     return {str(n): sw.le_ident for n, sw in staging_switches().items()}
 
 

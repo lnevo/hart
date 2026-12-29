@@ -4,21 +4,21 @@
     python3 jmri/build/schematic/check_device_master.py --check   # exit 1 unless the device master holds its rules
 
 `make panels` (its device-master step) and factory/check.sh run it. Every rule is one rule for every level of
-the device master (staging, main, upper: hartlib.layout.devices); where a rule reads a file only one level has, it is that file's
-rule, named for the file, not a level test.
+the device master (lower, main, upper: hartlib.layout.devices); where a rule reads a file only one level has, it is that
+file's rule, named for the file, not a level test.
 
 Every row (row_problems), each naming the file, line, level, layer and device:
 - its fact columns hold (hartlib.layout.railroad.device_facts);
 - its cp is a control point of its own level: stations.csv's desk areas or interlockings.csv's rows of that
   level; or, for a block or occupancy row, the control point of a switch at its block's ends on another level (a
-  row's level is the band its track is drawn on: a helix track is drawn from a staging control point to a main one);
+  row's level is the band its track is drawn on: a helix track is drawn from a lower level control point to a main one);
 - (a field device names its user, system and jmri names: hartlib.layout.devices.check_rows holds it on every load);
 - only a turnout or block row has a trial_name, and no two rows of one level share one;
 - an occupancy row is a field device exactly when its detector is wired.
 
 The rows together (check_rows):
 - every block has exactly one occupancy row naming it, on any level; a block named on more than one level is a
-  helix block (plan_overrides.json: one JMRI block from its staging switch up the helix), and every
+  helix block (plan_overrides.json: one JMRI block from its lower level switch up the helix), and every
   helix block is so named;
 - no two rows of one layer share a user name (but the helix blocks), a system name or a jmri_name (but a virtual LCC
   alias), and no two turnouts a DCC address, on any level;
@@ -37,11 +37,11 @@ A main or upper row's bean_comment is its bean's comment and its start what the 
 (check_bean_cells).
 
 Against the drawing: the end switches of the main and upper tracks (build_device_map.named_tracks), for the cp rule
-above; staging's rows (the owner's, devices_field.csv) are read on their band (device_map_as_built_reader.load: staging's
-trial names, short tracks, normal legs and masts), and the helix tracks drawn from their staging switches
-(device_map_as_built_reader.check_helix). A builder's rows are its own --check's (build_device_map.py regenerates the main
-and upper rows from the drawing). masts.csv's staging rows are read in their shape (load_signal_masts,
-mast_facts). Each part runs on its own, so one that stops leaves the others running. Without
+above; the lower level's rows (the owner's, devices_field.csv) are read on their band (device_map_as_built_reader.load:
+the lower level's trial names, short tracks, normal legs and masts), and the helix tracks drawn from their lower level
+switches (device_map_as_built_reader.check_helix). A builder's rows are its own --check's (build_device_map.py
+regenerates the main and upper rows from the drawing). masts.csv's lower level rows are read in their shape
+(load_signal_masts, mast_facts). Each part runs on its own, so one that stops leaves the others running. Without
 the plugin submodule the drawing part prints SKIPPED and the rest runs, a cp of another level unchecked (exit 1
 with SCHEMATIC_REQUIRED=1), as build_device_map.py does.
 """
@@ -62,12 +62,12 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
 import device_map_slots  # noqa: E402
-from device_map_inputs import STATIONS  # noqa: E402  staging's control points: the desk areas of its stations
+from device_map_inputs import STATIONS  # noqa: E402  the lower level's control points: the desk areas of its stations
 import le_common as lc  # noqa: E402  the plugin
 from map_error import MapError  # noqa: E402
 import plan_bands  # noqa: E402
 import publish_draft as pd  # noqa: E402  the plugin cache
-import device_map_as_built_reader as sdm  # noqa: E402  staging's rows, band and mast files
+import device_map_as_built_reader as sdm  # noqa: E402  the lower level's rows, band and mast files
 import strand_keys  # noqa: E402
 from strand_records import StagingMapError  # noqa: E402
 from hartlib.layout import devices, level_devices, level_masts  # noqa: E402
@@ -192,7 +192,7 @@ def _staging_end_switches(lines: list[tuple[int, dict]], drawing) -> dict[str, s
     try:
         lay, _bi, _found = bdm.staging_layer(*drawing)
     except bdm.MapError as exc:
-        raise DeviceMasterError(f"staging's blocks: {exc}") from exc
+        raise DeviceMasterError(f"the lower level's blocks: {exc}") from exc
     staging = {r["user_name"] for _n, r in lines if r["level"] == railroad.STAGING_LEVEL and r["layer"] == "block"}
     tracks = {name: t for name, (t, _h) in lay.tracks.items()} | {name: p["track"] for name, p in lay.parts.items()}
     return {name: {v for k, v in tracks[name]["ends"] if k == "sw"} for name in staging & set(tracks)}
@@ -499,8 +499,8 @@ def stop_token(comment: str | None) -> bool:
 
 
 def check_drawing(band, lines: list[tuple[int, dict]], data: Path) -> list[str]:
-    """Staging's rows against the drawing (the module text): the helix tracks drawn from their staging switches,
-    each found by the name store's names in the schematic folder `data`. Every row with a level has a writer
+    """The lower level's rows against the drawing (the module text): the helix tracks drawn from their lower level
+    switches, each found by the name store's names in the schematic folder `data`. Every row with a level has a writer
     (hartlib.layout.devices.check_generated), whose --check reads it."""
     return sdm.check_helix(band, sdm.load(band), strand_keys.staging_names(band, data))
 
@@ -518,7 +518,7 @@ def _part(bad: list[str], fn) -> None:
 
 
 def read_mast_files() -> list[str]:
-    """masts.csv's staging rows read in their shape (StagingMapError on one that is not)."""
+    """masts.csv's lower level rows read in their shape (StagingMapError on one that is not)."""
     sdm.load_signal_masts()
     sdm.mast_facts()
     return []
@@ -526,7 +526,7 @@ def read_mast_files() -> list[str]:
 
 def check(band=None) -> list[str]:
     """Every rule (the module text), as problems; [] when they hold. With `band` None the drawing part is left out,
-    and a cp of another level goes unchecked. The drawing part reads the hand-kept staging rows again
+    and a cp of another level goes unchecked. The drawing part reads the hand-kept lower level rows again
     (device_map_as_built_reader.load), so it runs only when those rows hold their own rules: a broken row is reported once."""
     try:
         lines = master_lines()

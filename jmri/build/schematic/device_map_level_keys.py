@@ -23,8 +23,8 @@ def part_row(level: str, name: str, part: block_layer.Part, trial: str, device_i
     """The master row of a part (block_layer.Layer.parts): a piece of track inside another block, part_of naming it,
     with no occupancy row or detector of its own (hartlib.layout.devices: role part). It is a JMRI block of its own on every
     level, its sensor its OS block's: main and upper's the Layout Editor build makes (assignment
-    none here); device_map_as_built gives staging's their bean names (part_bean_names, assignment virtual). `device_id`: its
-    block ID from the plan ends its trial name has (staging_keys, level_keys)."""
+    none here); device_map_as_built gives the lower level's their bean names (part_bean_names, assignment virtual).
+    `device_id`: its block ID from the plan ends its trial name has (staging_keys, level_keys)."""
     t = part["track"]
     row = dict.fromkeys(devices.COLUMNS, "")
     row.update(
@@ -54,7 +54,7 @@ def end_switches(track: Track) -> list[str]:
 
 
 def staging_keys(band: Band, lay: block_layer.Layer, bi: int) -> tuple[dict[str, str], dict[str, str]]:
-    """({row name: trial_name}, {row name: device ID}) of staging's block rows, both from the same plan ends
+    """({row name: trial_name}, {row name: device ID}) of the lower level's block rows, both from the same plan ends
     (hartlib.layout.device_ids). A trial name is in the drawing's keys (strand_keys.placeholders: switch numbers and
     legs, which survive a new export): a row's OS placeholders, then its track pieces in strand order, each
     "Track <piece>" or, for the k-th of a piece's n rows from the piece's first end, "Track <piece> k/n". An OS
@@ -74,7 +74,7 @@ def staging_keys(band: Band, lay: block_layer.Layer, bi: int) -> tuple[dict[str,
         got[row] += [ph for ph, _k in keys]
         ids.setdefault(row, device_ids.block_id(k for _ph, k in keys))
     if bad:
-        raise MapError("staging OS blocks: " + "; ".join(bad))
+        raise MapError("lower level OS blocks: " + "; ".join(bad))
     return {row: ", ".join(phs) for row, phs in got.items()}, ids
 
 
@@ -114,8 +114,8 @@ def piece_keys(rows: BandRows, refs: BandRefs, inside: Mapping[int, set[str]]) -
 
 def level_keys(bands: Bands, joined: Joined, lay: block_layer.Layer) -> tuple[dict[str, str], dict[str, str]]:
     """({row name: trial_name}, {row name: device ID}) of the main and upper track, half and part rows of `lay`
-    (main_upper_layer), both from the same plan ends: the trial name in the switch-and-leg keys staging's rows have
-    (strand_keys.band_refs), which survive a new export, the ID block: and the row's pieces' keys
+    (main_upper_layer), both from the same plan ends: the trial name in the switch-and-leg keys the lower level's rows
+    have (strand_keys.band_refs), which survive a new export, the ID block: and the row's pieces' keys
     (hartlib.layout.device_ids). A strand inside a crossover is its OS block's ("OS Switch <n>", written by os_rows)."""
     try:
         refs = {bi: strand_keys.band_refs(bands, joined, bi) for bi in lay.rows}
@@ -130,7 +130,7 @@ def level_keys(bands: Bands, joined: Joined, lay: block_layer.Layer) -> tuple[di
 
 
 def helix_ends(helix: Mapping[str, HelixEntry]) -> dict[str, set[str]]:
-    """{helix block: its two end switches, staging's and the main or upper one's number} (`helix`:
+    """{helix block: its two end switches, the lower level's and the main or upper one's number} (`helix`:
     read_helix_tracks): a helix block is one block across the levels, so each level's row of it has both ends.
     MapError on a level switch that does not start with its number."""
     out: dict[str, set[str]] = {}
@@ -149,8 +149,8 @@ def line_cp(
     `ends`; a helix block's ends from `helix_ends` too, which its drawing on one level does not reach): the places of
     the switches at its two ends and the stations whose `tracks` name it, each once, joined by railroad.DEVICE_LIST
     (a block in none: empty). The row's own level's places come first, then the nearer levels' (a helix block's main
-    and upper rows read "CP 127;Princess", its staging row "Princess;CP 127"), each level's in Places.order: a reader
-    that wants one place takes the first."""
+    and upper rows read "CP 127;Princess", its lower level row "Princess;CP 127"), each level's in Places.order: a
+    reader that wants one place takes the first."""
     sws = set(end_switches(track)) | (helix_ends or {}).get(block, set())
     got = {p for v in sws for p in places.of.get(v, ())} | set(places.tracks.get(block, ()))
     return railroad.DEVICE_LIST.join(sorted(got, key=lambda p: (abs(places.level[p] - int(level)), places.order[p])))

@@ -1,12 +1,12 @@
 """The device map's readers (build_device_map.py): the wiring, nodes and places it is built from.
 
-- wiring.csv (hartlib.layout.wiring, the physical wiring source): main and upper's pinned detectors (read_pins), staging's
-  detectors as wired (read_staging_pins), the helix blocks' detectors (helix_pins) and the frozen control points'
-  devices (frozen_wires).
-- lcos_nodes.csv level 1: staging's nodes (staging_nodes).
-- stations.csv and interlockings.csv: the places a line block joins (read_places) and staging's control points
+- wiring.csv (hartlib.layout.wiring, the physical wiring source): main and upper's pinned detectors (read_pins), the
+  lower level's detectors as wired (read_staging_pins), the helix blocks' detectors (helix_pins) and the frozen control
+  points' devices (frozen_wires).
+- lcos_nodes.csv level 1: the lower level's nodes (staging_nodes).
+- stations.csv and interlockings.csv: the places a line block joins (read_places) and the lower level's control points
   (staging_cps).
-- staging's plan graph and plan_overrides.json: its switches (staging_switches).
+- the lower level's plan graph and plan_overrides.json: its switches (staging_switches).
 
 Each stops with a MapError naming the file and line. read_pins resolves a pin against the tracks it is given
 (build_device_map.read_pins gives the solved schematic's): nothing here solves the schematic or imports the builder.
@@ -44,9 +44,9 @@ NODES = SOURCES.lcos_nodes
 WIRING = wiring.PATH  # wiring.csv: the physical wiring source (hartlib.layout.wiring)
 PINS = WIRING
 STATIONS = pd.DATA / "stations.csv"
-STAGING_LEVEL = railroad.STAGING_LEVEL  # staging's level, as the device master gives it
+STAGING_LEVEL = railroad.STAGING_LEVEL  # the lower level's number, as the device master gives it
 STAGING = int(STAGING_LEVEL)  # and as wiring.csv, lcos_nodes.csv and interlockings.csv number it
-STAGING_SHEET = "lower"  # staging's section of plan_overrides.json
+STAGING_SHEET = "lower"  # the lower level's section of plan_overrides.json
 UID = {"block": 0, "turnout": 8, "signal": 32, "sensor": 67}  # LCOS packed ID = node * 100 + UID + index
 Pin = tuple[int, int]  # a detector's (node, block input index from 0)
 
@@ -60,7 +60,7 @@ Pin = tuple[int, int]  # a detector's (node, block input index from 0)
 OS_BLOCK = re.compile(r"OS Switch \d+[a-d]?")  # a main or upper OS block, named by its switch
 
 
-STAGING_NAMES = (STAGING,)  # a staging reader names staging's rows only, from the field file (ADR-029)
+STAGING_NAMES = (STAGING,)  # a lower level reader names the lower level's rows only, from the field file (ADR-029)
 
 
 def wiring_rows(
@@ -94,9 +94,9 @@ def read_pins(
     """The low-level reader: callers that want the solved schematic's tracks by default use build_device_map.read_pins
     (device_map_schematic.read_pins). {block name: (node, input index from 0)} of wiring.csv's main and upper
     detector rows: detectors the owner put on a given input ("Block <k>" of a node, 1 to 8), which the rule then hands
-    to no other block (the helix node 41). A row's level (2 or 3; staging's rows, level 1, are read_staging_pins') is
-    the level its track is looked for on. A track's block is named by its end switches (switch_a, switch_b,
-    parallel), plus `half` for a balloon loop or a track in `split` (names, split_tracks): resolved in `found`
+    to no other block (the helix node 41). A row's level (2 or 3; the lower level's rows, level 1, are
+    read_staging_pins') is the level its track is looked for on. A track's block is named by its end switches (switch_a,
+    switch_b, parallel), plus `half` for a balloon loop or a track in `split` (names, split_tracks): resolved in `found`
     (tracks with names, build_device_map.named_tracks) to the generated block name. A helix or OS block is named by its
     id (det:<block id>): `ids` ({block id: block name} of this build's tracks) names a track by it, so a helix track
     the owner renamed is found under its new name before the device master is written again; without `ids`, the name
@@ -155,7 +155,7 @@ def read_pins(
 
 
 class StagingPin(NamedTuple):
-    """A staging detector as wired (a level 1 detector row of wiring.csv): its block's name (the name store's) and
+    """A lower level detector as wired (a level 1 detector row of wiring.csv): its block's name (the name store's) and
     device ID (both empty for a spare input, one with a sensor in JMRI but no block), node and input index from 0."""
 
     line: int
@@ -178,7 +178,7 @@ class StagingPin(NamedTuple):
 
 
 def staging_nodes() -> set[int]:
-    """Staging's LCOS nodes: the level 1 rows of lcos_nodes.csv (as built)."""
+    """The lower level's LCOS nodes: the level 1 rows of lcos_nodes.csv (as built)."""
     try:
         return {n.node for n in railroad.read_lcos_nodes(NODES) if n.level == STAGING}
     except railroad.FactsError as exc:
@@ -186,8 +186,8 @@ def staging_nodes() -> set[int]:
 
 
 def staging_switches(data: Path) -> dict[str, list[str]]:
-    """{switch number: its plan labels} of staging's switches, from the plan graph and plan_overrides.json in the
-    folder `data` (hartlib.layout.track_names.plan_switches), not from the owner's rows."""
+    """{switch number: its plan labels} of the lower level's switches, from the plan graph and plan_overrides.json in
+    the folder `data` (hartlib.layout.track_names.plan_switches), not from the owner's rows."""
     try:
         return track_names.plan_switches(STAGING_SHEET, layer_files.read("plan_overrides", STAGING_SHEET, data), data)
     except track_names.TrackNameError as exc:
@@ -195,8 +195,8 @@ def staging_switches(data: Path) -> dict[str, list[str]]:
 
 
 def staging_cps() -> dict[str, str]:
-    """{switch number: its control point} of staging's interlockings (interlockings.csv level 1): a staging device's
-    generated cp; the owner's cp (its field row) goes over it."""
+    """{switch number: its control point} of the lower level's interlockings (interlockings.csv level 1): a lower level
+    device's generated cp; the owner's cp (its field row) goes over it."""
     try:
         return {str(s): r.name for r in railroad.read_interlockings(CPS, (STAGING,)) for s in r.switches}
     except railroad.FactsError as exc:
@@ -206,9 +206,10 @@ def staging_cps() -> dict[str, str]:
 def read_staging_pins(
     path: Path | None = None, nodes: Set[int] | None = None, files: devices.Files | None = None
 ) -> list[StagingPin]:
-    """Staging's detectors as wired: the level 1 detector rows of wiring.csv, each a block by its name (staging's
-    names are the field's) or a spare input (no block), its node and input. `nodes`: staging's nodes (lcos_nodes.csv
-    level 1; default the committed file's). Stops on a node that is not staging's (wiring.read stops on the rest)."""
+    """The lower level's detectors as wired: the level 1 detector rows of wiring.csv, each a block by its name (the
+    lower level's names are the field's) or a spare input (no block), its node and input. `nodes`: the lower level's
+    nodes (lcos_nodes.csv level 1; default the committed file's). Stops on a node that is not the lower level's
+    (wiring.read stops on the rest)."""
     nodes = staging_nodes() if nodes is None else nodes
     path = path or WIRING
     out: list[StagingPin] = []
@@ -218,7 +219,7 @@ def read_staging_pins(
             continue
         if w.node not in nodes:
             bad.append(
-                f"line {w.line}: node {w.node} is no staging node of {NODES.name} "
+                f"line {w.line}: node {w.node} is no lower level node of {NODES.name} "
                 f"({', '.join(map(str, sorted(nodes)))})"
             )
             continue
@@ -232,9 +233,9 @@ HELIX_ID = re.compile(r"det:block:(?P<label>\d+[A-Z]?)[A-D]-helix")  # a main or
 
 
 def helix_pins(path: Path | None = None, helix_map: Mapping[str, str] | None = None) -> dict[str, Pin]:
-    """{staging helix block id: (node, input index from 0)} of wiring.csv's main and upper detector rows on a helix
-    track (det:block:<switch label><leg>-helix): a helix block's staging row names the detector its main or upper row
-    has. The main or upper switch label finds the staging block in `helix_map` (plan_overrides.json main_upper's
+    """{lower level helix block id: (node, input index from 0)} of wiring.csv's main and upper detector rows on a helix
+    track (det:block:<switch label><leg>-helix): a helix block's lower level row names the detector its main or upper
+    row has. The main or upper switch label finds the lower level block in `helix_map` (plan_overrides.json main_upper's
     `helix`: {"101": "block:39B-helix"}; default the one beside `path`'s data folder, else the committed one), by
     ID, so a renamed helix track keeps its
     detector. Stops on a helix row whose switch the map does not have."""

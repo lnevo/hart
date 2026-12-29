@@ -636,7 +636,7 @@ class Throats(unittest.TestCase):
             {"Track Scale": 158.0, "OS Switch 7": 9.2, "OS Switch 3": 9.2, "OS Switch 1": 9.2},
         )
         del plan["OS Switch 1"]
-        with self.assertRaisesRegex(B.BuildError, r"no plan length for drawn staging blocks \['OS Switch 1'\]"):
+        with self.assertRaisesRegex(B.BuildError, r"no plan length for drawn lower level blocks \['OS Switch 1'\]"):
             staging_lengths(names, plan)
 
     def test_throats_sit_at_their_own_ends_in_block_order(self) -> None:

@@ -17,8 +17,8 @@ Inputs (jmri/layouts/hart/data/schematic/):
   control point, no signals and no detection; one with a leg on the main route (device_map_plant.mainline_switches)
   or marked wired there (the owner's exception) gets a turnout and feedback, and the rest are hand-thrown, with no
   wiring (docs/wiring/README.md; device_map_plant.wired_switches).
-- lcos_nodes.csv: every level's LCOS radio addresses. Staging's are the nodes in service (inventory v86), which this
-  never hands out; main and upper's are the ones each level and area may use, in order (each row's source says
+- lcos_nodes.csv: every level's LCOS radio addresses. The lower level's are the nodes in service (inventory v86), which
+  this never hands out; main and upper's are the ones each level and area may use, in order (each row's source says
   where its address was first taken from: the upper level's from the old inventory v85, the rest from the owner's
   node grid
   media/hart-research/wiring-drafts/lcos-node-grid-2025-10-06c.xlsx, local), where an address 0XN is device X off
@@ -33,17 +33,17 @@ Outputs:
   on the control point's level. The bars make the page taller; at the smaller scale the plugin's label check counts 7 milepost labels against their
   markers (labels are placed before the page is scaled).
 - The device master (hartlib.layout.devices): the rows of levels 2 and 3 are this script's (written_by build_device_map.py), and
-  so are staging's block and occupancy rows (staging_generated_rows). The main and upper rows are the one mapping from
-  each main and upper JMRI device to its planned physical part. Per
+  so are the lower level's block and occupancy rows (staging_generated_rows). The main and upper rows are the one
+  mapping from each main and upper JMRI device to its planned physical part. Per
   row: the user name under ADR-005; jmri_name, the virtual device tables.xml and the CATS desks use now; system_name,
   the planned physical device (LCOS, a DRAFT: the main and upper plant is not reviewed yet). Later
   a physical device is swapped in by this mapping alone, so no JMRI name ever comes from a draft address or from
   drawing order. Placeholder user names change when the owner names the levels.
 
 Blocks: one block process for every level (block_layer.py): OS
-blocks, track blocks, halves (block_overrides.csv kind split, every level: staging's K-1 and K-2), helix blocks named
-through plan_overrides.json, and parts (the device master's part_of: a piece of track inside another block, by the rule or
-block_overrides.csv). Staging's rows: device_map_as_built.py.
+blocks, track blocks, halves (block_overrides.csv kind split, every level: the lower level's K-1 and K-2), helix blocks
+named through plan_overrides.json, and parts (the device master's part_of: a piece of track inside another block, by the
+rule or block_overrides.csv). The lower level's rows: device_map_as_built.py.
 
 Virtual names, from each device's stable identity:
 - Turnout "Switch <n>" (and its LCC alias "DCC Switch <n>"): IT:HART:C3:<n>.
@@ -58,12 +58,12 @@ Virtual names, from each device's stable identity:
   IF$shsm:basic:<type>(<head>)(<head>) over those heads.
 - Feedback rows have no JMRI device of their own (assignment none: a turnout's feedback is DIRECT until the plant is
   wired).
-- Block "<name>" (parts too, not a helix block, whose beans are staging's): jmri_name IB:C3:<nnnn> and layout_block
-  ILB<1000 + nnnn>, today's numbers copied from block_numbering.csv (hartlib.layout.block_numbering; kept until the
-  levels are wired for good); hartlib.layout.tables_build.master_beans names the beans from the rows.
+- Block "<name>" (parts too, not a helix block, whose beans are the lower level's): jmri_name IB:C3:<nnnn> and
+  layout_block ILB<1000 + nnnn>, today's numbers copied from block_numbering.csv (hartlib.layout.block_numbering; kept
+  until the levels are wired for good); hartlib.layout.tables_build.master_beans names the beans from the rows.
 - What a main and upper bean takes from its row beyond its names (device_map_rows.bean_cells): `start`, inactive for a detector and closed or thrown for a turnout (startup_thrown:
   thrown where the main route runs through leg C), which the startup LogixNG sets, and `bean_comment`, the bean's
-  JMRI comment in staging's form.
+  JMRI comment in the lower level's form.
 
 Naming rules (ADR-005 grammar, LCOS conventions):
 - Turnout "Switch <n>" (a crossover is one turnout), feedback "FB Switch <n> N|R", OS block "OS Switch <n>" (one per
@@ -76,10 +76,10 @@ Naming rules (ADR-005 grammar, LCOS conventions):
   protects its own leg's corner block ("home signal from Track X into OS Switch <n><corner>").
 - Track "Track <a>-<b>" from its end switches, "Track <n> Spur" to a bumper, "Track <n> Loop" back to the same
   switch; parallel tracks between the same ends take " 1", " 2" in plan order (plan_tracks.plan_order: by their ends' plan legs). A track up the helix is its helix
-  block (plan_overrides.json: Track Helix Outer from 101, Track Helix Inner from 125), one JMRI block with the staging
-  track below it: the staging device map names its staging piece, and the Layout Editor build
-  binds this map's occupancy row to the one staging block. Its level_switch must be the switch the drawing gives, and
-  its `stop` stays empty: the Dispatcher stations are parked with the stations topic
+  block (plan_overrides.json: Track Helix Outer from 101, Track Helix Inner from 125), one JMRI block with the lower
+  level track below it: the lower level device map names its lower level piece, and the Layout Editor build
+  binds this map's occupancy row to the one lower level block. Its level_switch must be the switch the drawing gives,
+  and its `stop` stays empty: the Dispatcher stations are parked with the stations topic
   (docs/parked/UNPARK.md has the helix stop rule for the day they return).
   A balloon loop is two blocks, "Track <n> Loop 1" from the switch's leg B and "Track <n> Loop 2" from leg C, parted
   at the turnback halfway round: JMRI keys a mast by its facing and protected blocks
@@ -126,8 +126,8 @@ Naming rules (ADR-005 grammar, LCOS conventions):
   generated track at build time (block_override_rows.resolve_track), so a renumber moves rows with their tracks; a pair that
   matches no track, or two tracks with no `parallel`, stops the build naming the file, line and candidates. A pin on a
   helix block gives the owner's block name instead (no switches).
-- DCC addresses continue from staging's last (119): 120 up in switch-number order, main level first. Each
-  turnout also gets its LCC alias "DCC Switch <n>" (MTT<dcc>, same node comment, as staging has).
+- DCC addresses continue from the lower level's last (119): 120 up in switch-number order, main level first. Each
+  turnout also gets its LCC alias "DCC Switch <n>" (MTT<dcc>, same node comment, as the lower level has).
 """
 
 from __future__ import annotations
@@ -151,7 +151,7 @@ hartlib.root.use("jmri/build/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, INPUTS and the pinned plugin
 import block_layer  # noqa: E402  the one block process for every level
 import block_override_rows  # noqa: E402  OVERRIDES_NAME
-import device_map_as_built_masts  # noqa: E402  staging's mast and head rows
+import device_map_as_built_masts  # noqa: E402  the lower level's mast and head rows
 import mast_plan  # noqa: E402  the one mast process for every level
 import plan_bands  # noqa: E402  band_level
 from map_error import MapError  # noqa: E402
@@ -310,7 +310,7 @@ LEVELS = band_levels(
     layer_files.read("plan_overrides", SHEET, OVERRIDES.parent)
 )  # {band title: level} of main and upper
 COLUMNS = list(railroad.DEVICE_COLUMNS)
-DCC_FIRST = 120  # staging uses 100-119 (MTT100-MTT119); the owner continues from 120
+DCC_FIRST = 120  # the lower level uses 100-119 (MTT100-MTT119); the owner continues from 120
 LAYER_ORDER = {"turnout": 0, "fb": 1, "block": 2, "occupancy": 3, "mast": 4, "head": 5}  # build()'s row order
 NAME = Path(__file__).name
 # The switch number of a schematic label ("129A" -> "129", "223*" -> "223") and the natural sort key, defined once in
@@ -332,7 +332,8 @@ def sources() -> railroad.Sources:
 
 
 def band_level(title: str) -> int | None:
-    """The level (2 or 3) of a main or upper band by its title, from the plan overrides' `level`s; None for staging."""
+    """The level (2 or 3) of a main or upper band by its title, from the plan overrides' `level`s; None for the lower
+    level."""
     return plan_bands.band_level(title, LEVELS)
 
 
@@ -552,14 +553,14 @@ def master_outputs(
     held: list[str] | None = None,
 ) -> dict[Path, str]:
     """{path: text} of the device master once this script has written every level's rows: main and upper's
-    (build()'s `out`: its rows and parts) with staging's switch rows (staging_switch_rows) and its block and occupancy
-    rows (staging_generated_rows), all through owned_rows, and staging's masts and heads
+    (build()'s `out`: its rows and parts) with the lower level's switch rows (staging_switch_rows) and its block and
+    occupancy rows (staging_generated_rows), all through owned_rows, and the lower level's masts and heads
     (device_map_as_built_masts.staging_masts), in `files` (default device_files()). The cells that name a block the
     owner renamed (a part's part_of, a detector's blocks, a mast's facing and protects) follow the new name on every
-    level at once (hartlib.layout.device_merge.follow_renames: a main mast facing a renamed staging helix block too). `warn`:
-    hartlib.layout.device_writes.outputs_after's. `held` gets why staging's masts were not placed again (a block with
-    no plan length: its last mast rows are kept, and main stops after the write). MapError, DevicesError (a
-    FactsError) as those stop."""
+    level at once (hartlib.layout.device_merge.follow_renames: a main mast facing a renamed lower level helix block
+    too). `warn`: hartlib.layout.device_writes.outputs_after's. `held` gets why the lower level's masts were not placed
+    again (a block with no plan length: its last mast rows are kept, and main stops after the write). MapError,
+    DevicesError (a FactsError) as those stop."""
     held = [] if held is None else held
     bands, joined, runs, _corners = drawing
     f = files or device_files()
@@ -568,15 +569,15 @@ def master_outputs(
     check_staging_bindings(owned, made)
     check_switch_ids(r for r in owned if r["level"] == str(STAGING_LEVEL))
     every: list[Mapping[str, str]] = [dict(r) for r in device_merge.follow_renames(owned, made)]
-    # staging's masts and heads, from the block rows above (one writer of every level's mast and head rows)
+    # the lower level's masts and heads, from the block rows above (one writer of every level's mast and head rows)
     try:
         every += [
             device_writes.master_row(o, WRITER)
             for o in device_map_as_built_masts.staging_masts(SolvedSheet(bands, joined, runs), every, f)["rows"]
         ]
     except MissingLengths as exc:
-        # a new staging block has no plan length yet: write the rows (plan_lengths.py needs them) with staging's
-        # last mast and head rows, and stop after the write (main)
+        # a new lower level block has no plan length yet: write the rows (plan_lengths.py needs them) with the lower
+        # level's last mast and head rows, and stop after the write (main)
         every += last_staging_masts(f)
         held.append(str(exc))
     # what a main or upper bean takes from its row: its start and bean comment
@@ -584,8 +585,8 @@ def master_outputs(
 
 
 def staging_switch_rows(files: device_schema.Files, path: Path | None = None) -> list[DeviceMapRow]:
-    """Staging's turnout, LCC alias and feedback rows as generated, for owned_rows: every row of wiring.csv (`path`)
-    is frozen."""
+    """The lower level's turnout, LCC alias and feedback rows as generated, for owned_rows: every row of wiring.csv
+    (`path`) is frozen."""
     nodes = Nodes(railroad.read_lcos_nodes(NODES))
     nodes.freeze(as_built_wires(path, files))
     field = device_read.field_index(files)
@@ -595,7 +596,7 @@ def staging_switch_rows(files: device_schema.Files, path: Path | None = None) ->
 
 
 def last_staging_masts(files: device_schema.Files) -> list[MasterCells]:
-    """Staging's mast and head rows as this script last wrote them into the master of `files`."""
+    """The lower level's mast and head rows as this script last wrote them into the master of `files`."""
     return [
         r.cells()
         for r in device_read.load(files)
@@ -644,7 +645,7 @@ def solve() -> Drawing:
 
 
 class Wanted(NamedTuple):
-    """What a run would write: each output's text, the layers' row counts, and why staging's masts were held."""
+    """What a run would write: each output's text, the layers' row counts, and why the lower level's masts were held."""
 
     texts: dict[Path, str]
     counts: Counter[str]
@@ -654,7 +655,7 @@ class Wanted(NamedTuple):
 def wanted(drawing: Drawing, inputs: MapInputs, check: bool = False) -> Wanted:
     """The outputs of `drawing` and `inputs`: plan_generated.json and the device master's files (`check`: each
     warning marked check-only, device_changes.check_only). MapError, a FactsError (a DevicesError is one), a
-    StagingMapError (staging's placeholder grammar) or a LayerFileError as build() and master_outputs stop."""
+    StagingMapError (the lower level's placeholder grammar) or a LayerFileError as build() and master_outputs stop."""
     out = build(drawing, inputs)
     held: list[str] = []
     warn = device_changes.check_only() if check else None
@@ -672,22 +673,25 @@ def _stopped(exc: Exception) -> int:
 
 
 def _report_stale(stale: Sequence[Path], held: Sequence[str]) -> int:
-    """--check: say which outputs are stale and why staging's masts were held; 1 when there is either, else 0."""
+    """--check: say which outputs are stale and why the lower level's masts were held; 1 when there is either, else
+    0."""
     for p in stale:
         print(device_writes.stale_message(p, device_files(), f"jmri/build/schematic/{NAME}"), file=sys.stderr)
     if held:
-        print(f"{NAME}: staging's masts not placed again: {'; '.join(held)}", file=sys.stderr)
+        print(f"{NAME}: the lower level's masts not placed again: {'; '.join(held)}", file=sys.stderr)
     return 1 if stale or held else 0
 
 
 def _write(want: Wanted, stale: Sequence[Path]) -> int:
-    """Write the stale outputs and print each (from the repo root when it is under it); 2 when staging's masts were
-    held (the rows are written), else 0 after the layers' row counts."""
+    """Write the stale outputs and print each (from the repo root when it is under it); 2 when the lower level's masts
+    were held (the rows are written), else 0 after the layers' row counts."""
     for p in stale:
         p.write_text(want.texts[p], encoding="utf-8")
         print(f"wrote {p.relative_to(pd.REPO) if p.is_relative_to(pd.REPO) else p}")
     if want.held:
-        print(f"{NAME}: rows written, staging's masts kept as they were: {'; '.join(want.held)}", file=sys.stderr)
+        print(
+            f"{NAME}: rows written, the lower level's masts kept as they were: {'; '.join(want.held)}", file=sys.stderr
+        )
         return 2
     print(", ".join(f"{v} {k}" for k, v in want.counts.items()))
     return 0
@@ -695,7 +699,7 @@ def _write(want: Wanted, stale: Sequence[Path]) -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Exit status: 0 current or written, 1 stale under --check (or SKIPPED with SCHEMATIC_REQUIRED=1), 2 a fact
-    that stops the build (its message on stderr), or rows written with staging's masts held."""
+    that stops the build (its message on stderr), or rows written with the lower level's masts held."""
     ap = argparse.ArgumentParser(description=(__doc__ or NAME).split("\n")[0])
     ap.add_argument("--check", action="store_true", help="exit 1 if an output is stale")
     args = ap.parse_args(argv)

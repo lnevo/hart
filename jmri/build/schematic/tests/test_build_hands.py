@@ -1,5 +1,5 @@
 """build_hands.py: switches.csv holds the current plan hands (not the drawn ones), and only plan rows are rewritten;
-staging rows, which give IDs only, are left as they are."""
+lower level rows, which give IDs only, are left as they are."""
 
 from __future__ import annotations
 
@@ -45,13 +45,13 @@ class BuildHands(unittest.TestCase):
 
 
 HEADER = ",".join(BH.railroad.SWITCH_COLUMNS) + "\n"
-# a staging row gives its OS block and legs by device ID only (os_id, closed_id, thrown_id); their names are the name
-# store's, which the reader looks up (railroad.read_switch_rows)
+# a lower level row gives its OS block and legs by device ID only (os_id, closed_id, thrown_id); their names are the
+# name store's, which the reader looks up (railroad.read_switch_rows)
 STAGING = "1,1,,os:1,os:3,block:1C-5A,L,owner,,TO1,no,3,yes,\n"
 
 
 class PlanAndOwnerRows(unittest.TestCase):
-    """build_hands.py rewrites the hand of a plan row only: an owner row, a staging row and every other cell stay as
+    """build_hands.py rewrites the hand of a plan row only: an owner row, a lower level row and every other cell stay as
     they are, byte for byte."""
 
     def apply(self, body, plan):
@@ -107,7 +107,7 @@ class PlanAndOwnerRows(unittest.TestCase):
             self.apply("2,105,105,,,,,,West,,,,,\n", {"105": "R"})
 
     def test_a_staging_row_is_left_as_it_is(self):
-        """naming-layers step 5: a staging row holds IDs only, so a renamed device changes no cell of it; the read
+        """naming-layers step 5: a lower level row holds IDs only, so a renamed device changes no cell of it; the read
         checks the IDs against the name store given (or the repo's)."""
         import tempfile
 

@@ -103,7 +103,8 @@ class Committed(RepoReadOnly, unittest.TestCase):
     def test_the_levels_and_counts(self):
         rows = level_masts.read()
         self.assertEqual({lv: sum(r["level"] == lv for r in rows) for lv in level_masts.LEVELS}, {1: 30, 2: 32, 3: 0})
-        # staging's are placed from plan facts of its own; main and upper's by build_signals.py from the plan graph
+        # the lower level's are placed from plan facts of its own; main and upper's by build_signals.py from the plan
+        # graph
         self.assertEqual({r["level"] for r in rows if level_masts.placed(r)}, {1})
 
 
@@ -128,7 +129,7 @@ class Rows(unittest.TestCase):
 
     def test_a_staging_mast_is_its_own_jmri_name_and_takes_its_plan_facts(self):
         rows = home("Mast 2L", "1", "Track Main West", level=1, protects="OS Switch 1", physical=False)
-        rows = [dict(r, system_name=r["jmri_name"]) for r in rows]  # staging: the live names in both
+        rows = [dict(r, system_name=r["jmri_name"]) for r in rows]  # the lower level: the live names in both
         plan = {
             (1, "Mast 2L"): dict(
                 toward="1",
@@ -297,8 +298,8 @@ class Stops(unittest.TestCase):
 
     def test_one_anchor_rule_on_every_level(self):
         """One anchor rule on every level: a main or upper home mast at no
-        switch is an anchor mast as a staging one is, and must protect an OS block of its level; an intermediate (its
-        role) protects a track block."""
+        switch is an anchor mast as a lower level one is, and must protect an OS block of its level; an intermediate
+        (its role) protects a track block."""
         for level in (2, 3):
             with self.subTest(level=level):
                 (r,) = run(

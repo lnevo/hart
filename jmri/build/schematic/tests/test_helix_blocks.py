@@ -1,5 +1,5 @@
-"""Each helix track one JMRI block from its staging switch up the helix: the plan overrides, the
-detector pins, the staging map's shared blocks and the Layout Editor build's handling of them."""
+"""Each helix track one JMRI block from its lower level switch up the helix: the plan overrides, the
+detector pins, the lower level map's shared blocks and the Layout Editor build's handling of them."""
 
 from __future__ import annotations
 
@@ -39,8 +39,8 @@ def write(text: str) -> Path:
 
 def copied(edit=None) -> Path:
     """plan_overrides.json in a temporary copy of the schematic data folder (with preferences.json, and
-    devices_field.csv beside it: the staging helix ends' names are its block rows', hartlib.layout.track_names), each
-    (old, new, file) of `edit` replaced once in its file."""
+    devices_field.csv beside it: the lower level helix ends' names are its block rows', hartlib.layout.track_names),
+    each (old, new, file) of `edit` replaced once in its file."""
     import shutil
 
     root = Path(tempfile.mkdtemp())
@@ -64,7 +64,7 @@ def labelled(entry):
 
 
 class HelixTracks(unittest.TestCase):
-    """The helix tracks come from the plan overrides: each a staging helix end and a main_upper
+    """The helix tracks come from the plan overrides: each a lower level helix end and a main_upper
     `helix` entry of one plan name, its block "Track <plan name>" by the ordinary rule, and the label drawn for it
     from the plugin's track_labels preference."""
 
@@ -106,7 +106,7 @@ class HelixTracks(unittest.TestCase):
                 plan_bands.read_helix_tracks(copied(edit))
 
     def staging_ends(self, change) -> Path:
-        """A copy of the plan overrides whose staging `end` edit's ends are changed by `change` (a function of the
+        """A copy of the plan overrides whose lower level `end` edit's ends are changed by `change` (a function of the
         list of ends), written back as JSON."""
         import json
 
@@ -154,7 +154,7 @@ class HelixTracks(unittest.TestCase):
                 [dict(ends=(("sw", "131"), ("helix", "H2")), trial=["Track e89"], row=0)], {"H1": "Track Helix Outer"}
             )
         staging = [dict(ends=(("sw", "37"), ("helix", "H")), trial=["Track e37"], row=0)]
-        plan_tracks.track_names(staging)  # staging's own mast rule names by the stem
+        plan_tracks.track_names(staging)  # the lower level's own mast rule names by the stem
         self.assertEqual(staging[0]["name"], "Track 37-H")
 
 
@@ -186,7 +186,7 @@ class Pins(unittest.TestCase):
 
     def test_read(self):
         self.assertEqual(self.read(self.PINS), {"Track Helix Inner": (31, 0), "Track 227-241 2": (31, 3)})
-        # staging's rows (level 1) are read_staging_pins': this reader passes them by
+        # the lower level's rows (level 1) are read_staging_pins': this reader passes them by
         self.assertEqual(
             self.read(self.PINS + "1,detector,det:block:7A-13C,,,,,,node:west-lower-b,1,,,wired,\n"),
             self.read(self.PINS),
@@ -280,11 +280,11 @@ class Pins(unittest.TestCase):
             bdm.Nodes([]).pin({"Track A": (31, 0)})
 
     def test_staging_nodes_are_never_handed_out_or_pinned(self):
-        """lcos_nodes.csv holds staging's nodes as built: the rule neither picks one nor lets a pin take it."""
+        """lcos_nodes.csv holds the lower level's nodes as built: the rule neither picks one nor lets a pin take it."""
         nodes = bdm.Nodes([railroad.LcosNode(2, 1, "Helix", 11), railroad.LcosNode(3, 3, "Helix", 31)])
         self.assertEqual(nodes.pick(3, "Helix", "block"), 31)
         for pick in (lambda: nodes.pick(1, "Helix", "block"), lambda: nodes.place_mast(1, "Helix", (3,))):
-            with self.assertRaisesRegex(bdm.MapError, "level 1 is staging: its nodes .* are as built"):
+            with self.assertRaisesRegex(bdm.MapError, "level 1 is the lower level: its nodes .* are as built"):
                 pick()
         with self.assertRaisesRegex(bdm.MapError, "does not list"):
             nodes.pin({"Track A": (11, 0)})
@@ -304,7 +304,7 @@ class Pins(unittest.TestCase):
 
 
 class StagingShares(unittest.TestCase):
-    """A helix block is one block on two levels (check_device_master.check_rows): its staging row and its main or
+    """A helix block is one block on two levels (check_device_master.check_rows): its lower level row and its main or
     upper row, and one occupancy row on either level."""
 
     @staticmethod
@@ -371,7 +371,7 @@ class LayoutEditor(unittest.TestCase):
         self.assertLess(order.index("Track 131-H2"), order.index("Track 201-203"))
 
     def test_a_helix_blocks_detector_is_the_main_or_upper_detectors(self):
-        """Staging's helix block bean is bound to the main or upper helix detector row's sensor (role helix:
+        """The lower level's helix block bean is bound to the main or upper helix detector row's sensor (role helix:
         hartlib.layout.tables_build.master_beans, naming-layers step 11), in the committed tables too."""
         root = tables.read(paths.TABLES_XML)
         full = {tables.user_name(b): b for b in tables.blocks(root)}

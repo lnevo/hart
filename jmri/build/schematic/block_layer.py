@@ -4,10 +4,11 @@
 
 What it makes, for each level drawn on a band:
 - an OS block per switch, "OS Switch <n>". A single crossover's halves are each an OS block of their own, given
-  in block_overrides.csv (kind crossover_half: staging 7, 23 and 35, by their own detectors; main and upper 119,
-  211, 217, 221, 243 and 245, virtual); a crossover with no rows is one OS block and named OS Switch <n><its letter> (the owner's name, by its ID, wins in the device master). A double
-  crossover's corners are device_map_schematic.xover_corners' (main and upper), not this module's; its node keeps
-  "OS Switch <n>" here, as mast_plan reads it.
+  in block_overrides.csv (kind crossover_half: the lower level's 7, 23 and 35, by their own detectors; main and upper
+  119, 211, 217, 221, 243 and 245, virtual); a crossover with no rows is one OS block and named OS Switch <n><its
+  letter> (the owner's name, by its ID, wins in the device master). A double crossover's corners are
+  device_map_schematic.xover_corners' (main and upper), not this module's; its node keeps "OS Switch <n>" here, as
+  mast_plan reads it.
 - a block per track, named by name_tracks: the name store's name when it gives its strands one ("Track <name>";
   hartlib.layout.track_names, looked up by each strand's ID, store_names, never read off the drawing; a helix track its
   "Track <plan name>" too, on every level, so each helix block is one block across levels), else
@@ -26,12 +27,12 @@ What it makes, for each level drawn on a band:
   1-3 at 1"). A track with pieces at both ends is all pieces, sharing its length evenly; with one, that piece's length
   is its row's cm and the rest of the track is its own block.
 
-LINK_CM is 50 cm on every level: staging's wiring folds every track between two switches up to
+LINK_CM is 50 cm on every level: the lower level's wiring folds every track between two switches up to
 42 cm (11-13) by the rule, and its next is Barn at 92 cm; on the main level it folds 10 links.
 
 block_overrides.csv (block_override_rows.OVERRIDE_COLUMNS, read and checked for shape by block_override_rows.read_block_overrides, the
 one reader of the file), every row the owner's fact, keyed by switch numbers so a new export moves rows with their
-tracks, a row of any level (1 staging, 2 main, 3 upper). Its kind split rows are split_edges' (mast_rule
+tracks, a row of any level (1 lower, 2 main, 3 upper). Its kind split rows are split_edges' (mast_rule
 .read_block_splits); this module resolves the other two:
 - kind track: level, switch_a and switch_b (the track's end switches, lower first) and parallel (1, 2 in plan_tracks.plan_order
   where two tracks run between them, block_override_rows.resolve_track); `end` empty for the whole track or one of its end
@@ -96,7 +97,7 @@ def plan_name(t: Track, bi: int, sid: str) -> str:
 
 
 def sheet_of(bands: Bands, levels: Levels, data: Path | None = None) -> dict[int, str]:
-    """{band index: its drawing} of the bands `levels` holds: the staging band is one drawing, the main and upper
+    """{band index: its drawing} of the bands `levels` holds: the lower level band is one drawing, the main and upper
     bands another (two plan inputs, whose edge ids repeat), told apart by the level a band's title has in `levels`
     and the plan-overrides section that holds that level (drawings of `data`)."""
     of = drawings(data)
@@ -572,7 +573,7 @@ def _os_blocks(b: _Build, bi: int, band: Band, level: int) -> dict[str, str]:
 
 
 def _crossover_inside(b: _Build, on: _OnBand, sid: str, st: Mapping[str, Any]) -> None:
-    """A strand on no track: inside a crossover (its halves lettered A and B, or staging's 7, 23 and 35), in its
+    """A strand on no track: inside a crossover (its halves lettered A and B, or the lower level's 7, 23 and 35), in its
     OS block, or drawn between two halves with blocks of their own (then in none); anything else is a problem."""
     nodes, os_ = on.nodes, on.os_
     ends = [x for x in (st["src"][0], st["dst"][0]) if nodes[x]["kind"] in ("switch", "dx")]

@@ -1,5 +1,5 @@
 """le_names on small made-up bands and rows (no plugin, no solve): the track runs through turnbacks, the crossover
-tracks, the staging and main lengths, the LCOS head rule from signal_coordinator.py's sml_lcos.py and its guard, and
+tracks, the lower level and main lengths, the LCOS head rule from signal_coordinator.py's sml_lcos.py and its guard, and
 the device-map names put in place of the placeholders."""
 
 import sys
@@ -70,7 +70,7 @@ class Runs(unittest.TestCase):
 
 class Crossovers(unittest.TestCase):
     def test_the_track_inside_a_crossover(self):
-        """Two switches of one label joined C to C, as the plugin draws a single crossover (staging's 7)."""
+        """Two switches of one label joined C to C, as the plugin draws a single crossover (the lower level's 7)."""
         band = {
             "nodes": {k: dict(v, label="7") if v["kind"] == "switch" else v for k, v in BAND["nodes"].items()},
             "strands": BAND["strands"],
@@ -100,7 +100,7 @@ class Lengths(unittest.TestCase):
         )
 
     def test_a_drawn_block_with_no_plan_length_stops(self):
-        with self.assertRaisesRegex(BuildError, r"no plan length for drawn staging blocks \['Track B'\]"):
+        with self.assertRaisesRegex(BuildError, r"no plan length for drawn lower level blocks \['Track B'\]"):
             le_names.staging_lengths(self.NAMES, {"Track A": 12})
 
 

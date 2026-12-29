@@ -85,7 +85,7 @@ class Checks(unittest.TestCase):
         ]
         master.check_switch_ids(rows)
         with self.assertRaisesRegex(
-            MapError, "staging device IDs fb:11:R, switch:11 name a switch the plan does not draw"
+            MapError, "lower level device IDs fb:11:R, switch:11 name a switch the plan does not draw"
         ):
             master.check_switch_ids(rows + [{"layer": "turnout", "id": "switch:11"}, {"layer": "fb", "id": "fb:11:R"}])
 

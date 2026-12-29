@@ -1,7 +1,7 @@
 """Every level's device-map rows in the device master's form: the owner's values over the generated ones, each
 block's bean names, the turnouts that start Thrown, and the checks that hold the rows to the drawing and to the
-virtual name grammar. build_device_map.master_outputs passes staging's rows (device_map_as_built) through these too and
-writes the master.
+virtual name grammar. build_device_map.master_outputs passes the lower level's rows (device_map_as_built) through these
+too and writes the master.
 """
 
 from __future__ import annotations
@@ -48,7 +48,8 @@ class NameMemory(NamedTuple):
     taken: set[str]
 
 
-PART_BLOCK_FIRST = 52  # a new staging part's number: the first above staging's last JMRI block (IB:AUTO:0051)
+# a new lower level part's number: the first above the lower level's last JMRI block (IB:AUTO:0051)
+PART_BLOCK_FIRST = 52
 BEAN_NAME = re.compile(r"\bIB:AUTO:\d{4}\b|\bILB\d+\b")
 
 
@@ -61,9 +62,9 @@ def owned_rows(
     rows: Iterable[DeviceMapRow], parts: Iterable[Mapping[str, str]], files: devices.Files
 ) -> tuple[list[MasterCells], list[MasterCells]]:
     """(the rows with the owner's values over them, the same rows as generated): build()'s and staging_switch_rows'
-    `rows` (the device-map form) and `parts` (already master rows: parts, and staging's blocks and detectors) in the
-    master's form, each with the field row of its id in the field file of `files` over it (device_map_rows.owner_over,
-    hartlib.layout.devices.KEY), the same way on every level. A virtual JMRI name stays the
+    `rows` (the device-map form) and `parts` (already master rows: parts, and the lower level's blocks and detectors) in
+    the master's form, each with the field row of its id in the field file of `files` over it
+    (device_map_rows.owner_over, hartlib.layout.devices.KEY), the same way on every level. A virtual JMRI name stays the
     generated one (hartlib.layout.level_devices) unless the owner's row gives a jmri_name (its assignment then the name's
     unless the row gives one: a device swapped in by its row, ADR-028). A row with no field row is as build() gave
     it. master_outputs follows renames over both. Every block row but a helix block's gets its bean names
@@ -84,12 +85,12 @@ def is_numbered(row: Mapping[str, str]) -> bool:
 
 def block_beans(rows: Iterable[MasterCells], numbering_path: Path | None = None) -> list[MasterCells]:
     """`rows` (main and upper master rows, as generated) with each block row's jmri_name and layout_block, a helix
-    block's left out (its beans are staging's): the numbers block_numbering.csv gives (hartlib.layout.block_numbering.read
-    and bean_names: today's numbers until the levels are wired for good). They are numbered over the generated
-    names, not the owner's, so an owner's rename in the field file keeps a block's numbers (sorting the owner's
-    names would shift every block after a rename with no numbered_as row). Its assignment becomes virtual (an
-    internal name) and its description is written again. `numbering_path`: block_numbering.csv (default the repo's).
-    MapError on a numbering problem."""
+    block's left out (its beans are the lower level's): the numbers block_numbering.csv gives
+    (hartlib.layout.block_numbering.read and bean_names: today's numbers until the levels are wired for good). They are
+    numbered over the generated names, not the owner's, so an owner's rename in the field file keeps a block's numbers
+    (sorting the owner's names would shift every block after a rename with no numbered_as row). Its assignment becomes
+    virtual (an internal name) and its description is written again. `numbering_path`: block_numbering.csv (default the
+    repo's). MapError on a numbering problem."""
     rows = list(rows)
     names = {(r["level"], r["id"]): r["user_name"] for r in rows if is_numbered(r)}
     try:
@@ -115,10 +116,10 @@ def _beans(n: int) -> Beans:
 def part_bean_names(
     parts: Iterable[str], prior: Mapping[str, tuple[str, str]], taken: Iterable[str]
 ) -> dict[str, Beans]:
-    """{part: (jmri_name, layout_block)} of staging's parts, each a JMRI block of its own on its block's occupancy sensor:
-    the names its row has (`prior`: {part: (jmri_name, layout_block)}), else, in name order, the next number n from
-    PART_BLOCK_FIRST up with neither IB:AUTO:<nnnn> nor ILB<n> in `taken` (every other bean's names), so a name never
-    shifts. MapError on a row with one of the two names only, or a name another bean has."""
+    """{part: (jmri_name, layout_block)} of the lower level's parts, each a JMRI block of its own on its block's
+    occupancy sensor: the names its row has (`prior`: {part: (jmri_name, layout_block)}), else, in name order, the next
+    number n from PART_BLOCK_FIRST up with neither IB:AUTO:<nnnn> nor ILB<n> in `taken` (every other bean's names), so a
+    name never shifts. MapError on a row with one of the two names only, or a name another bean has."""
     out: dict[str, Beans] = {}
     bad: list[str] = []
     used = set(taken)
@@ -158,7 +159,7 @@ def _bean_names_in(text: str) -> frozenset[str]:
 
 
 def taken_bean_names(master: Iterable[Mapping[str, str]]) -> set[str]:
-    """Every name a bean has but the ones this script numbers (staging's generated block rows: its parts', and a
+    """Every name a bean has but the ones this script numbers (the lower level's generated block rows: its parts', and a
     block's with no field row): the master's other rows (system_name, jmri_name, layout_block; a field row's are the
     owner's), and the template's and the parked snapshot's block and layout block names
     (hartlib.layout.tables_build.TEMPLATE, hartlib.layout.parked.PARKED_XML), so a new number is free everywhere."""
@@ -192,8 +193,9 @@ def staging_part_names(files: devices.Files | None = None) -> NameMemory:
 
 
 def check_numbers_kept(rows: Iterable[Mapping[str, str]], names: NameMemory) -> None:
-    """MapError when a part of staging's `rows` has no level 1 row in block_numbering.csv, naming the row to add, or
-    a level 1 row names no block numbered here (a part, or a block the owner gives no bean names: a virtual row)."""
+    """MapError when a part of the lower level's `rows` has no level 1 row in block_numbering.csv, naming the row to
+    add, or a level 1 row names no block numbered here (a part, or a block the owner gives no bean names: a virtual
+    row)."""
     file = block_numbering.PATH.name
     numbered = {r["id"]: r for r in rows if r["layer"] == "block" and r["assignment"] == "virtual"}
     orphaned = sorted(names.mine.keys() - numbered.keys(), key=natural)
@@ -208,15 +210,15 @@ def check_numbers_kept(rows: Iterable[Mapping[str, str]], names: NameMemory) -> 
         if numbered[i]["part_of"]
     ]
     bad += [
-        f"{file} numbers {i}, which is no staging block the builder numbers; take the row out or give its new id"
+        f"{file} numbers {i}, which is no lower level block the builder numbers; take the row out or give its new id"
         for i in orphaned
     ]
     if bad:
-        raise MapError("staging parts: " + "; ".join(bad))
+        raise MapError("lower level parts: " + "; ".join(bad))
 
 
 def startup_thrown(bands: Bands) -> frozenset[str]:
-    """The switch numbers of the main and upper levels (not le_common.STAGING_LEVELS: staging's turnouts are the
+    """The switch numbers of the main and upper levels (not le_common.STAGING_LEVELS: the lower level's turnouts are the
     field's) whose virtual turnout starts Thrown: those whose main route runs through leg C and not leg B, so every
     virtual turnout lines the main line when the tables load (227 and 229 at the peninsula loop).
     A double crossover or a crossover half stays Closed (straight through). bean_cells writes it as the turnout
@@ -239,7 +241,7 @@ def startup_thrown(bands: Bands) -> frozenset[str]:
 
 
 def check_switch_ids(rows: Iterable[Mapping[str, str]]) -> None:
-    """Every switch number in a staging turnout, LCC alias or feedback ID is a switch the drawing has: it has an OS
+    """Every switch number in a lower level turnout, LCC alias or feedback ID is a switch the drawing has: it has an OS
     block ID (os:<n>, or a crossover half's os:<n>:...) among `rows`. staging_switch_rows makes those rows for the
     switches of the plan graph (staging_switches), the drawing's blocks come from the solved plan: this holds the two
     to each other. MapError naming each that is not."""
@@ -250,13 +252,13 @@ def check_switch_ids(rows: Iterable[Mapping[str, str]]) -> None:
         key=railroad.natural,
     )
     if stray:
-        raise MapError(f"staging device IDs {', '.join(stray)} name a switch the plan does not draw")
+        raise MapError(f"lower level device IDs {', '.join(stray)} name a switch the plan does not draw")
 
 
 def check_staging_bindings(rows: Iterable[Mapping[str, str]], made: Iterable[Mapping[str, str]]) -> None:
     address = {devices.key_of(r): r["system_name"] for r in made}
     bad = [
-        f"{devices.FIELD_FILE}: staging {r['layer']} {r['user_name']} (id {r['id']}): its jmri_name "
+        f"{devices.FIELD_FILE}: lower level {r['layer']} {r['user_name']} (id {r['id']}): its jmri_name "
         f"{r['jmri_name']!r} is neither its address nor its user name; change jmri_name and user_name together, or "
         f"clear jmri_name to bind it by its address {address[devices.key_of(r)]}"
         for r in rows

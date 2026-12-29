@@ -28,7 +28,7 @@ from hartlib.layout import level_devices  # noqa: E402
 from hartlib.layout.railroad_facts import DeviceRow  # noqa: E402
 from le_common import BuildError  # noqa: E402
 
-STAGING = "Staging"  # the made-up staging band's key in these tables (the build finds its own by level)
+STAGING = "Staging"  # the made-up lower level band's key in these tables (the build finds its own by level)
 
 INTERNAL_SENSORS = "jmri.jmrix.internal.configurexml.InternalSensorManagerXml"
 INTERNAL_TURNOUTS = "jmri.jmrix.internal.configurexml.InternalTurnoutManagerXml"
@@ -47,9 +47,9 @@ BEANS = {b: (f"IB:C3:{i:04d}", f"ILB{1000 + i}") for i, b in enumerate(LEVEL_BLO
 
 
 def base_root(unbound=()) -> ET.Element:
-    """Tables as the base holds them (hartlib.layout.tables_build.base): one staging turnout and block (Track Helix Outer,
-    the helix: a staging bean the levels draw too), and the main and upper blocks of BEANS, each bound to its virtual
-    occupancy sensor but `unbound`."""
+    """Tables as the base holds them (hartlib.layout.tables_build.base): one lower level turnout and block (Track Helix
+    Outer, the helix: a lower level bean the levels draw too), and the main and upper blocks of BEANS, each bound to its
+    virtual occupancy sensor but `unbound`."""
     blocks = "".join(
         f'<block systemName="{s}" length="1.0" curve="0"><systemName>{s}</systemName><userName>{b}</userName>'
         f"<permissive>no</permissive>"
@@ -105,7 +105,7 @@ class CheckLevelBlocks(unittest.TestCase):
             self.run_it(unbound={"OS Switch 201"})
 
     def test_a_staging_block_is_not_a_main_or_upper_one(self):
-        """Track Helix Outer, drawn on staging's band too, is staging's: its row is never asked for."""
+        """Track Helix Outer, drawn on the lower level's band too, is the lower level's: its row is never asked for."""
         self.run_it(beans=BEANS)  # BEANS has no row for it, and nothing stops
 
     def test_the_rows_names_are_checked_against_the_numbering(self):
@@ -161,7 +161,7 @@ class CheckBound(unittest.TestCase):
         }
 
     def P(self, blocks=("Track Helix Outer",), base_drawn=("Track Helix Outer",)):
-        """A panel drawing `blocks`, of which `base_drawn` on band 0 (staging's)."""
+        """A panel drawing `blocks`, of which `base_drawn` on band 0 (the lower level's)."""
         return SimpleNamespace(
             blocks=set(blocks),
             turnouts=[],
@@ -194,7 +194,8 @@ class CheckBound(unittest.TestCase):
             self.check(self.root(), self.P(blocks={"Track X"}, base_drawn=()), self.names())
 
     def test_a_staging_band_drawing_a_block_its_names_do_not_hold_stops(self):
-        """The staging panel draws only staging's blocks, even one the tables hold under another name list."""
+        """The lower level panel draws only the lower level's blocks, even one the tables hold under another name
+        list."""
         root = self.root()
         blocks = root.find("layoutblocks")
         ET.SubElement(ET.SubElement(blocks, "layoutblock"), "userName").text = "Track W-9"
@@ -312,8 +313,8 @@ def plan_levels() -> dict[str, int]:
 
 
 class BandLevels(unittest.TestCase):
-    """A band's level is its plan-overrides section's (every section read), and the staging level is the one whose
-    band's names are the staging device map's (le_common.STAGING_LEVELS)."""
+    """A band's level is its plan-overrides section's (every section read), and the lower level is the one whose
+    band's names are the lower level device map's (le_common.STAGING_LEVELS)."""
 
     def test_the_committed_bands(self):
         levels = plan_levels()
@@ -387,7 +388,7 @@ def mast(name, kind="turnout", facing="Track W", protects=("OS Switch 1",), **kw
 
 
 class MastChecks(unittest.TestCase):
-    """check_masts, one check for every level's masts (it was check_device_masts for staging's and
+    """check_masts, one check for every level's masts (it was check_device_masts for the lower level's and
     check_level_slots for main and upper's): each placed once, in a slot of its kind JMRI resolves to its blocks, on
     its switch's turnout and its leg, in the one slot its blocks fit; a mast no band asks for stops it."""
 
@@ -544,7 +545,7 @@ class MastTurnouts(unittest.TestCase):
 
         with (
             mock.patch.object(sdm, "mast_facts", side_effect=sdm.StagingMapError("x is on switch 99")),
-            self.assertRaisesRegex(BuildError, "staging device map: x is on switch 99"),
+            self.assertRaisesRegex(BuildError, "lower level device map: x is on switch 99"),
         ):
             le_checks.mast_turnouts([])
 

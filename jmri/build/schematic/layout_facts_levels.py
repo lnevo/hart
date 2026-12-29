@@ -1,5 +1,5 @@
 """The data and levels part of jmri/build/schematic/check_layout_facts.py: switches.csv against stations.csv and the device
-master (check_data), the staging masts against mast_cells.csv, the desks and tables.xml (check_mast_cells), and one
+master (check_data), the lower level masts against mast_cells.csv, the desks and tables.xml (check_mast_cells), and one
 level for every control point, mast and block (check_levels)."""
 
 from __future__ import annotations
@@ -16,11 +16,11 @@ from layout_facts_desks import desk_mast_blocks
 from layout_facts_tables import Tables
 from layout_facts_xml import LayoutFactsError
 
-VIRTUAL_STAGING_MAST = "IF$vsm:"  # the system name prefix of a staging mast the desks do not draw
+VIRTUAL_STAGING_MAST = "IF$vsm:"  # the system name prefix of a lower level mast the desks do not draw
 
 
 def listed_switches(data: Path) -> dict[int, str]:
-    """{switch number: control point} of the switches stations.csv lists under each staging desk area."""
+    """{switch number: control point} of the switches stations.csv lists under each lower level desk area."""
     listed: dict[int, str] = {}
     for cp in facts.load_control_points(data):
         if int(cp["level"]) not in STAGING_LEVELS:
@@ -33,12 +33,12 @@ def listed_switches(data: Path) -> dict[int, str]:
 
 
 def check_data(switches: dict[int, facts.Switch], data: Path, r: Report) -> None:
-    """Each switch has a staging turnout row, and stations.csv puts it at the device master's control point."""
+    """Each switch has a lower level turnout row, and stations.csv puts it at the device master's control point."""
     listed = listed_switches(data)
     for sw in switches.values():
         n = f"Switch {sw.number}"
         if not sw.hardware:
-            r.add(f"data:{n}", f"{n}: no staging turnout row with a system_name in the device master")
+            r.add(f"data:{n}", f"{n}: no lower level turnout row with a system_name in the device master")
         if sw.number in listed and sw.cp != listed[sw.number]:
             r.add(f"data:{n}", f"{n}: stations.csv puts it at {listed[sw.number]}, the device master at {sw.cp or '-'}")
     for only in sorted(set(listed) - set(switches)):
@@ -46,20 +46,20 @@ def check_data(switches: dict[int, facts.Switch], data: Path, r: Report) -> None
 
 
 def protected_blocks(path: Path = MASTS) -> dict[str, str]:
-    """Mast -> the block it protects (";" between several), from the staging masts (schematic/masts.csv's base level
+    """Mast -> the block it protects (";" between several), from the lower level masts (schematic/masts.csv's base level
     rows, hartlib.layout.railroad.read_masts)."""
     return {m.mast: ";".join(m.protects) for m in railroad.read_masts(path, levels=STAGING_LEVELS) if m.protects}
 
 
 def staging_mast_rows(path: Path = MASTS) -> list[dict]:
-    """masts.csv's base level (staging) rows (hartlib.layout.level_masts.read, which checks the file)."""
+    """masts.csv's base level (the lower level) rows (hartlib.layout.level_masts.read, which checks the file)."""
     return level_masts.read(path, levels=STAGING_LEVELS)
 
 
 def _check_desk_masts(desks: Sequence[Path], r: Report) -> None:
-    """Each desk draws each visible staging mast once, its lamp on the edge of the block it protects, and no mast
+    """Each desk draws each visible lower level mast once, its lamp on the edge of the block it protects, and no mast
     masts.csv does not have (main and upper masts: check_level_desk)."""
-    # the desks draw staging's visible masts, as the rule places them (masts.csv, ADR-024)
+    # the desks draw the lower level's visible masts, as the rule places them (masts.csv, ADR-024)
     want = {m["mast"] for m in staging_mast_rows() if not m["system_name"].startswith(VIRTUAL_STAGING_MAST)}
     protects = protected_blocks()
     level = level_masts.names(MASTS, levels=ADDED_LEVELS)
@@ -82,7 +82,7 @@ def _check_desk_masts(desks: Sequence[Path], r: Report) -> None:
 
 def check_mast_cells(data: Path, rows: list[dict[str, str]], desks: Sequence[Path], t: Tables, r: Report) -> None:
     """mast_cells.csv against the USS board's grid, the CATS desks (each of its masts once, its lamp on the edge of
-    the block it protects, and no other mast), staging's mast rows of the device master and the masts' heads in
+    the block it protects, and no other mast), the lower level's mast rows of the device master and the masts' heads in
     tables.xml."""
     # mast_cells.csv is the USS board's, checked only while the board is in the tables (it is parked with it)
     uss_parked = "uss" in parked.parked_in(t.root)
@@ -103,7 +103,7 @@ def check_mast_cells(data: Path, rows: list[dict[str, str]], desks: Sequence[Pat
     }
     for c in cells:
         if c.mast not in named:
-            r.add(f"mast:{c.mast}", f"{c.mast}: in mast_cells.csv, not a staging mast row of the device master")
+            r.add(f"mast:{c.mast}", f"{c.mast}: in mast_cells.csv, not a lower level mast row of the device master")
         if c.mast not in heads:
             r.add(f"mast:{c.mast}", f"{c.mast}: in mast_cells.csv, not a mast in tables.xml")
             continue
@@ -161,7 +161,7 @@ def check_levels(
     for cp in sorted({row["cp"] for row in rows if row["cp"] and row["role"] not in devices.LINE_ROLES} - set(by_cp)):
         r.add(
             f"level:{cp}",
-            f"{cp}: a cp of a staging row of the device master with no desk area (and no level) in stations.csv",
+            f"{cp}: a cp of a lower level row of the device master with no desk area (and no level) in stations.csv",
         )
     _check_block_levels(switches, by_cp, rows, t, r)
     levels = facts.staging_levels(data, switches, rows, t.track_name)

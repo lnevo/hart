@@ -1,6 +1,6 @@
 """The CATS desk bindings each level's builder gives, on the committed railroad (the sheet, tables.xml, devices.csv,
 switches.csv, masts.csv), held to cats/panels/HART_CTC.bindings.json part by part: the
-staging switches, OS blocks, destinations, half labels, blocks and masts, and the main and upper switches, blocks,
+lower level switches, OS blocks, destinations, half labels, blocks and masts, and the main and upper switches, blocks,
 helix blocks and masts. These pin the builders' behaviour so they can be merged into one without a desk changing.
 They go through build_cats_panel (the names it exports), so they hold for any module layout behind it.
 
@@ -55,14 +55,14 @@ def built():
 
 
 def staging_turnout(e):
-    """True for a switch binding that commands a staging M2T turnout (main and upper ones are internal, IT)."""
+    """True for a switch binding that commands a lower level M2T turnout (main and upper ones are internal, IT)."""
     return e["routes"]["B"]["ROUTECOMMAND"]["JMRIPREFIX"] == "M2T"
 
 
 class Whole(unittest.TestCase):
     def test_the_counts_follow_the_sources(self):
-        """One staging switch binding per staging row of switches.csv, the main and upper ones the internal turnouts of
-        tables.xml, one mast per drawn staging mast and visible main or upper masts.csv row."""
+        """One lower level switch binding per lower level row of switches.csv, the main and upper ones the internal
+        turnouts of tables.xml, one mast per drawn lower level mast and visible main or upper masts.csv row."""
         k = built()
         c, F = k["committed"], k["F"]
         self.assertEqual(
@@ -90,11 +90,11 @@ class StagingSwitches(unittest.TestCase):
         self.assertEqual(set(self.os_of), nodes)
         self.assertEqual(len(set(self.os_of.values())), len(nodes))  # never two nodes on one OS block
         legs = {leg.os_block for sw in self.F.switches.values() for leg in sw.legs}
-        self.assertEqual(set(self.os_of.values()), legs)  # every staging row of switches.csv drawn once
+        self.assertEqual(set(self.os_of.values()), legs)  # every lower level row of switches.csv drawn once
 
     def test_half_labels(self):
-        """A switch with several staging rows of switches.csv is drawn as halves, labelled its number and A, B, ... one per
-        row; a switch with one row has no label."""
+        """A switch with several lower level rows of switches.csv is drawn as halves, labelled its number and A, B, ...
+        one per row; a switch with one row has no label."""
         got = B.switch_bindings(self.band, self.F, self.os_of, self.stored)
         by_number = {}
         for key, e in got.items():
@@ -110,7 +110,7 @@ class StagingSwitches(unittest.TestCase):
             self.assertEqual(labels, {f"{number}{c}" for c in "ABCD"[: len(self.F.switches[number].legs)]})
 
     def test_destinations_are_the_closed_and_thrown_legs(self):
-        """Each staging switch's legs B and C lead to its switches.csv closed and thrown blocks, the closed one
+        """Each lower level switch's legs B and C lead to its switches.csv closed and thrown blocks, the closed one
         on the leg its binding closes the turnout for."""
         got = B.switch_bindings(self.band, self.F, self.os_of, self.stored)
         by_block = {e["block"]: (k, e) for k, e in got.items()}
@@ -133,8 +133,8 @@ class StagingSwitches(unittest.TestCase):
 
 class Helix(unittest.TestCase):
     def test_the_helix_blocks(self):
-        """Each helix track is its block on staging: by track_block, and by helix_block on the
-        staging band's strands of that plan name; any other track is Track <name>."""
+        """Each helix track is its block on the lower level: by track_block, and by helix_block on the
+        lower level band's strands of that plan name; any other track is Track <name>."""
         k = built()
         helix = B.bdm.plan_bands.read_helix_tracks()  # by plan name, as dark_bindings reads them
         self.assertEqual(set(helix), {"Helix Outer", "Helix Inner"})
@@ -200,8 +200,8 @@ class Blocks(unittest.TestCase):
         )
 
     def test_a_main_or_upper_half_with_its_own_block_is_bound_to_it_and_drawn_as_it(self):
-        """A single crossover half block_overrides.csv gives an OS block of its own (crossover_half rows, as staging's
-        7, 23 and 35) is bound to that block, and the desk draws it as a block of its own under that name."""
+        """A single crossover half block_overrides.csv gives an OS block of its own (crossover_half rows, as the lower
+        level's 7, 23 and 35) is bound to that block, and the desk draws it as a block of its own under that name."""
         halves = B.bdm.half_blocks()
         level_sw = self.level_switches()
         bound = {label: e["block"] for label, e in level_sw.items() if "block" in e}

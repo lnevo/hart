@@ -1,14 +1,14 @@
 """build_cats_panel.py [--check]
 
-Generate the live CATS Designer desks for all three levels (staging, main, upper) from the schematic grid, with the
+Generate the live CATS Designer desks for all three levels (lower, main, upper) from the schematic grid, with the
 schematic-maps plugin's cats module (the code behind `schematic cats --bindings`): cats/panels/HART_CTC.xml (CTC)
 and its ABS twin HART_ABS.xml, the desks the deploy installs (sync_hart_package.sh LIVE_PANELS) and the launchers
 open (CATS cut-over; ADR-023). This script is their only writer; the hand-wired Designer panel HART_Digicon.xml is not
 read. factory/check.sh compares the desks byte for byte with --check, holds them to their approval fingerprints
 (check_approved.py) and checks them against the layout facts (jmri/build/schematic/check_layout_facts.py).
 
-Bands stack in the sheet's order (staging on top). Staging is bound to the live JMRI objects through the bindings
-file cats/panels/HART_CTC.bindings.json, which this script writes from the railroad's facts, never by
+Bands stack in the sheet's order (the lower level on top). The lower level is bound to the live JMRI objects through the
+bindings file cats/panels/HART_CTC.bindings.json, which this script writes from the railroad's facts, never by
 hand:
   switches.csv (level 1 rows)      which OS block each switch's points are in (and a crossover half's label, 23A
                                   or 23B, from its OS block's letter), which leg is closed and which thrown,
@@ -16,12 +16,12 @@ hand:
   The device master + tables.xml          each switch's M2T turnout (cats_turnout_io.load_turnouts)
   cats_discipline blocks + tables.xml   each block's M2S sensor and discipline (digicon_lib.load_occupancy: the
                                   layout block table and the sensors, not a Layout Editor panel)
-  signals.json[lower] + signal_head_plan.csv the masts drawn on staging (field and planned) and their templates
+  signals.json[lower] + signal_head_plan.csv the masts drawn on the lower level (field and planned) and their templates
   The device master (level 1)   the block of a short unnamed track between two switches that has no JMRI block of its own:
-                         the one block the staging device map's track between them holds
+                         the one block the lower level device map's track between them holds
                          (device_map_as_built_reader.staging_chains)
-Main and upper blocks are CTC on the CTC desk, as staging's are (CATS holds their signals and
-releases them, so a route set from staging up the helix stops at the first main or upper signal); the ABS twin
+Main and upper blocks are CTC on the CTC desk, as the lower level's are (CATS holds their signals and
+releases them, so a route set from the lower level up the helix stops at the first main or upper signal); the ABS twin
 turns them ABS with the rest. They take their names from the block rows of
 the main and upper rows of the device master (by the schematic tracks each holds). Their switches
 command and report the turnouts their device-master rows give (internal today, IT:HART:C3:<n>; cats_panel's
@@ -29,16 +29,16 @@ split_system_name), closed on the drawn leg B, which is
 NORMAL; a double crossover too, its one turnout moving all four points, and a desk block per corner as in the
 Layout Editor, OS Switch <n>a to d on their corners' detectors, with the middle of its X a block of its own and no
 detector: the plugin's `corners` binding, which opens a row between its tracks), and their
-control-point masts (masts.csv, on virtual heads) are drawn and bound as staging's are: each on the track
-it faces at the switch it protects (level_signals), its CATS template the one staging's masts of its appearance type
-take. Every main and upper desk block is bound to its virtual occupancy sensor (the device map's jmri_name,
+control-point masts (masts.csv, on virtual heads) are drawn and bound as the lower level's are: each on the track
+it faces at the switch it protects (level_signals), its CATS template the one the lower level's masts of its appearance
+type take. Every main and upper desk block is bound to its virtual occupancy sensor (the device map's jmri_name,
 IS:HART:C3:B:<block key>, hartlib.layout.level_devices), as OCCUPIEDSPEC / UNOCCUPIEDSPEC (the physical plant is a draft,
 swapped in later by the device map alone); the planned detector, when the
 map has one, is kept in the bindings as _planned_occupied / _planned_unoccupied for the record and is not on the
 panel. The middle of a double crossover's X, a desk-only block, has no sensor. Each helix track is one desk
-block over both bands it is drawn on (cats_helix_blocks "one": one JMRI block from its staging switch to its main
+block over both bands it is drawn on (cats_helix_blocks "one": one JMRI block from its lower level switch to its main
 or upper switch), named and bound as the main and upper device map gives it (Track Helix Outer,
-Track Helix Inner: its virtual sensor), the staging device map naming the same block for the staging piece.
+Track Helix Inner: its virtual sensor), the lower level device map naming the same block for the lower level piece.
 Anything else without a JMRI block, an ambiguous track, or a fact that disagrees with the drawing stops the run.
 The sheet is built once and tables.xml read once; bindings and panels come from the same plugin code.
 The IOSPEC, STATION and SECSIGNAL conventions are the hand-wired desks' (cats_turnout_io.py, digicon_lib.py,
@@ -152,7 +152,7 @@ from cats_panel_dress import (  # noqa: E402,F401
 OUT = pd.REPO / "cats/panels/HART_CTC.xml"
 OUT_ABS = OUT.with_name("HART_ABS.xml")
 BINDINGS = OUT.with_name("HART_CTC.bindings.json")
-BOUND_LEVEL = 1  # the level bound to JMRI: staging's band (its `level` in plan_overrides.json's lower section)
+BOUND_LEVEL = 1  # the level bound to JMRI: the lower level's band (its `level` in plan_overrides.json's lower section)
 # The desks' window, cells per grid unit, helix blocks and row gaps are page preferences (preferences.json[main_upper]:
 # cats_window, cats_cells_per_unit, cats_helix_blocks, cats_band_gap, cats_title_gap) the plugin reads (schematic/cats_prefs.py, cats.options),
 # which also gives the cells the desk must fit in that window. cats_window is not set there: publish_draft.solved_sheet
@@ -218,25 +218,26 @@ def block_names(blocks: Mapping[str, BlockBinding]) -> set[str]:
 
 
 def check_apart(staging: Mapping[str, BlockBinding], dark: Mapping[str, BlockBinding]) -> None:
-    """Stop when a staging and a main or upper block binding share a panel name or the block name they take (which
+    """Stop when a lower level and a main or upper block binding share a panel name or the block name they take (which
     would make them one CATS block)."""
     clash = sorted(set(staging) & set(dark))
     if clash:
-        raise CatsPanelError(f"staging and main/upper blocks share panel names {', '.join(clash)}")
+        raise CatsPanelError(f"lower and main/upper blocks share panel names {', '.join(clash)}")
     clash = sorted(block_names(staging) & block_names(dark))
     if clash:
-        raise CatsPanelError(f"staging and main/upper desk blocks would both be {', '.join(clash)}")
+        raise CatsPanelError(f"lower and main/upper desk blocks would both be {', '.join(clash)}")
 
 
 def check_keys_apart(what: str, staging: Mapping[str, object], level: Mapping[str, object]) -> None:
-    """Stop when staging's and main/upper's `what` bindings share a key (one would hide the other in the file)."""
+    """Stop when the lower level's and main/upper's `what` bindings share a key (one would hide the other in the
+    file)."""
     shared = sorted(set(staging) & set(level))
     if shared:
-        raise CatsPanelError(f"staging and main/upper share {what} keys {', '.join(shared)}")
+        raise CatsPanelError(f"lower and main/upper share {what} keys {', '.join(shared)}")
 
 
 def bound_index(bands: Bands) -> int:
-    """The index of the staging band, the one bound to the field: the band of level BOUND_LEVEL, found by its level
+    """The index of the lower level band, the one bound to the field: the band of level BOUND_LEVEL, found by its level
     (le_common.find_band), never by its title. Stops when no band, or several, are at that level."""
     try:
         found: int = lc.find_band(bands, BOUND_LEVEL)
@@ -250,7 +251,7 @@ def bindings(bands: Bands, cats: ModuleType, F: Facts, o: DeskOptions, page: Map
     (desk_options), `page` the schematic's page preferences (the solved sheet's opts: the plugin's JSON)."""
     bi = bound_index(bands)
     _, band, opts = bands[bi]
-    stored = staging_names(band, pd.DATA)  # the staging names, from the store of the folder solved from
+    stored = staging_names(band, pd.DATA)  # the lower level names, from the store of the folder solved from
     os_of = os_blocks(band, F, stored)
     out_sw = switch_bindings(band, F, os_of, stored)
     le_mod = cats_le(cats)

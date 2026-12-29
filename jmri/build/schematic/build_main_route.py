@@ -1,7 +1,7 @@
 """build_main_route.py [--check]
 
 Write the `main_route` key of plan_generated.json's main_upper section from the main_upper rows of main_lines.csv
-and the plan graph, and staging's main track and mileposts from its staging rows (see the end of this text).
+and the plan graph, and the lower level's main track and mileposts from its lower level rows (see the end of this text).
 
 The schematic marks as main track what lies on `main_route`, hop by hop. Written by hand, each hop named two plan part
 numbers (T281, T311 ...), which change whenever the plan is exported again. Here the owner gives the two main lines
@@ -32,7 +32,7 @@ line runs; switches are named by their number, so the hops do not depend on the 
 
 --check regenerates in memory and exits 1 if a file differs.
 
-Staging (the rows whose sheet is lower). Staging's drawings take no main_route (it
+The lower level (the rows whose sheet is lower). The lower level's drawings take no main_route (it
 would turn on the direction letters of a route), so its lines write two other things in plan_generated.json's lower
 section (name_main, the runs of the tracks on a main line: "1A-23A", hartlib.layout.track_names.run_of). The name store
 gives each of them an entry flagged "main" in the plugin's `name` edit, and no other track is flagged; a helix end and
@@ -230,8 +230,8 @@ def line_legs(row: dict) -> list[tuple[str, str, str]]:
 
 def line_hops(plan: Plan, row: dict, exact: bool = False) -> list[tuple[str, str, list[dict]]]:
     """[(from node, to node, [edges marked between them])] for one main line, in running order. `exact`: the line
-    names every junction it passes, each next to the one before (staging's loop has shorter ways round than the main
-    track), so no way is worked out and a stop with no track to the next stops the build."""
+    names every junction it passes, each next to the one before (the lower level's loop has shorter ways round than the
+    main track), so no way is worked out and a stop with no track to the next stops the build."""
     double = {frozenset(p.split("-")) for p in split(row["double"])}
     steps: list[tuple[str, dict, str]] = []
     for from_stop, to_stop, track in line_legs(row):
@@ -321,7 +321,7 @@ def generated_main_upper(hops: list, counted: list) -> dict:
 
 
 def line_edges(plan: Plan, rows: list[dict]) -> set[str]:
-    """The ids of every track on any of staging's lines (each names its junctions: line_hops exact)."""
+    """The ids of every track on any of the lower level's lines (each names its junctions: line_hops exact)."""
     return {e["id"] for row in rows for _a, _b, edges in line_hops(plan, row, exact=True) for e in edges}
 
 
@@ -395,7 +395,8 @@ def main(argv=None) -> int:
     except (RouteError, layer_files.LayerFileError) as exc:
         print(f"build_main_route.py: {exc}", file=sys.stderr)
         return 2
-    # which section differs, to say what is stale: main_upper's main_route, staging's main flags and milepost_route
+    # which section differs, to say what is stale: main_upper's main_route, the lower level's main flags and
+    # milepost_route
     what = {"main_upper": f"main_route ({len(hops)} hops)", "lower": "main flags and milepost_route"}
     stale = [
         what[sheet]
@@ -410,13 +411,13 @@ def main(argv=None) -> int:
                 file=sys.stderr,
             )
         if not stale_files:
-            print("main route and staging main lines are current")
+            print("main route and lower level main lines are current")
         return 1 if stale_files else 0
     for p in stale_files:
         p.write_text(want[p], encoding="utf-8")
         print(f"wrote {', '.join(stale) or 'its formatting'} to {p.name}")
     if not stale_files:
-        print("main route and staging main lines are current")
+        print("main route and lower level main lines are current")
     return 0
 
 

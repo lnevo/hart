@@ -18,7 +18,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("jmri/build/schematic")
 import check_device_master as cdm  # noqa: E402
 import device_map_as_built_reader as sdm  # noqa: E402
-import test_device_map_as_built_reader as tsdm  # noqa: E402  the staging band and an edited copy of the master
+import test_device_map_as_built_reader as tsdm  # noqa: E402  the lower level band and an edited copy of the master
 
 
 class Master(unittest.TestCase):
@@ -363,7 +363,7 @@ class TablesCheck(Master):
             comment.text = was
 
     def test_the_rows_of_a_helix_block_agree_on_its_stop(self):
-        """A helix block's rows (staging and main or upper) agree on its stop, with no list of known exceptions."""
+        """A helix block's rows (lower and main or upper) agree on its stop, with no list of known exceptions."""
         self.assertFalse(hasattr(cdm, "KNOWN_STOP"))
         got = self.problems({("2", "Track Helix Inner"): dict(stop="yes")})
         self.assertIn("block Track Helix Inner: its rows disagree on stop (empty, yes)", got)
@@ -491,12 +491,12 @@ class Command(unittest.TestCase):
 
 
 class CheckParts(Master):
-    """A broken staging row is reported once, and the tables part still runs."""
+    """A broken lower level row is reported once, and the tables part still runs."""
 
     def run_check(self, lines, load):
         from unittest import mock
 
-        tsdm.Files.setUpClass()  # the band (it loads the staging rows itself)
+        tsdm.Files.setUpClass()  # the band (it loads the lower level rows itself)
         with (
             mock.patch.object(cdm, "master_lines", return_value=lines),
             mock.patch.object(cdm.sdm, "load", side_effect=load) as loaded,

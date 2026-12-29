@@ -227,8 +227,8 @@ def feedback_wiring(st: MapBuild, group: Group, s: str, nr: str, turnout_node: o
 
 def switch_rows(st: MapBuild, group: Group, s: str, node: int | None, note: str = "") -> None:
     """A switch's turnout, LCC alias and feedback rows (device_map_rows.switch_device_rows, the one maker, as
-    staging's), wired by turnout_wiring and feedback_wiring. Main and upper bind the virtual turnout. Sets st.home
-    and st.area_of for the switch."""
+    the lower level's), wired by turnout_wiring and feedback_wiring. Main and upper bind the virtual turnout. Sets
+    st.home and st.area_of for the switch."""
     turnout = turnout_wiring(st, s, node)
     st.home[s], st.area_of[s] = cast(int, turnout.node), (group.level, group.area)
     fbs = {nr: feedback_wiring(st, group, s, nr, turnout.node) for nr in "NR"}

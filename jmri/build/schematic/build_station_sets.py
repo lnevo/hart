@@ -160,7 +160,7 @@ def _sheet_level(where: str, row: Mapping[str, str]) -> Level:
 
 
 def built_sections(stations: Path = STATIONS, sheets: Path = SHEETS) -> list[str]:
-    """The sections of BUILT with a row of one of their levels in either file, and staging's."""
+    """The sections of BUILT with a row of one of their levels in either file, and the lower level's."""
     try:
         used = {st.level for st in rf.read_stations(stations)}
         used |= {_sheet_level(_where(sheets, line), r) for line, r in hand_lists.read_sheet_rows(sheets)}

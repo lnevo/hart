@@ -5,18 +5,18 @@
 
 The build is a library: jmri/build/schematic/build_tables.py calls build(as_live=True) and writes
 jmri/layouts/hart/output/tables.xml from it. This command writes no file. The trial copies beside the tables
-(output/trial/tables_cutover.xml and tables_cutover_staging.xml), their fingerprints and the staging guard are
+(output/trial/tables_cutover.xml and tables_cutover_staging.xml), their fingerprints and the lower level guard are
 retired: the live panel is approved, and approval.py's `le-panel` fingerprint of the
 "HART Railroad" panel in tables.xml is the one approval check. The viewing trials (tables_layout.xml,
 tables_layout_staging.xml) are retired; build() without as_live stops and says so.
 
-One input path. Every level is drawn from its device map: staging
+One input path. Every level is drawn from its device map: the lower level
 from the level 1 rows of the device master, stations.csv (its desk areas) and masts.csv (device_map_as_built_reader.load: each switch's
 turnout and OS block, each track's blocks in order by the drawing's keys, each switch's normal leg from
 switches.csv, its turnout ident from the same file), main and upper from the rest of the device master and
 masts.csv's other rows (level_names, level_masts). The panel's own icons and labels, and its attributes, are
 panel_items.json (panel_items.py): the status cluster panel_status.py drives, the frame captions, the helix
-destination labels and the backdrop, each tied to the staging track. The occupancy lamps and station clusters are
+destination labels and the backdrop, each tied to the lower level track. The occupancy lamps and station clusters are
 parked with the Dispatcher System (jmri/layouts/hart/parked/lower_panel_lamps.json); Entry/Exit sensors are not
 bound (parked). The build reads no panel in the tables: only the schematic, those files and the tables' beans.
 
@@ -24,15 +24,15 @@ Three levels. All three bands are drawn at one grid from the page's preferences:
 le_stretch's factor; down, le_row (no fitting: the panel is larger than the window, the page's le_window, which
 stays as it is; zoom to fit). The plugin's check_stretch stops the build when the panel's shape drifts from the
 window's, naming the factor that would fit. Each band's labels are placed in rounds of their own (the plugin's
-labels_by_band), staging against the left edge (the plugin's band_align). The gaps between the levels are an
+labels_by_band), the lower level against the left edge (the plugin's band_align). The gaps between the levels are an
 input, preferences.json[main_upper]'s le_gaps, so the panel is drawn once and its drawing never depends on what the
 plugin's cache holds. The build checks them: each level's title must stand le_title_clear px below everything the
-level above holds (for staging, the panel items too: its status cluster stands in the gap; le_title_room more for a
-band it names; the plugin's band_lows and title_gap). When they do not, the build draws again at the gaps the last
+level above holds (for the lower level, the panel items too: its status cluster stands in the gap; le_title_room more
+for a band it names; the plugin's band_lows and title_gap). When they do not, the build draws again at the gaps the last
 drawing wants until they hold, then stops and names them: set le_gaps to them, and the new look goes to panel
 approval. The
-staging helix tracks run on to the main level, so their end bumpers become anchors, inside one block: each helix
-track is one block from staging up the helix, Track Helix Outer and Track Helix Inner, bound to
+lower level helix tracks run on to the main level, so their end bumpers become anchors, inside one block: each helix
+track is one block from the lower level up the helix, Track Helix Outer and Track Helix Inner, bound to
 the device map's sensor of that helix track (the base: hartlib.layout.tables_build.master_beans). Main
 and upper take the device map's names (device_names; a crossover's two halves are one turnout, drawn as one single
 crossover on one level, or as two Layout Editor turnouts on one turnout for 127 and 131, whose halves stand on two
@@ -40,7 +40,7 @@ levels, and for 121 and 125, whose halves the plan joins leg C to leg B; each ha
 other half), on the beans the device master's rows give them (each row's jmri_name: today internal, each block bound
 to its virtual occupancy sensor, which the startup LogixNG sets clear when the tables load); their track names are the device
 map's block names without "Track ", left out where there is no room (names_last); one block contents icon per block at
-12 px (staging keeps 13; preferences.json[main_upper]'s le_band_labels).
+12 px (the lower level keeps 13; preferences.json[main_upper]'s le_band_labels).
 
 Parked features (hartlib.layout.parked, PARKED). The three-level build's Entry/Exit, Dispatcher System
 and USS CTC elements are left out (parked.split); their live data is the snapshot in
@@ -54,15 +54,16 @@ Logic and the template). The base holds no panel and no Signal Mast Logic; the b
 the template's sections, once it has checked that every name the panel binds is a bean of the base (check_bound) and
 that the main and upper blocks drawn are numbered as block_numbering.csv says (check_level_blocks).
 
-Staging. The panel is the "HART Railroad" panel under panel_items.json's attributes, sized by the le_window and
-opening at 0, 0. Staging's turnouts keep their switches.csv idents; anchors, end bumpers and segments take generated idents, which
-masts.csv names them by block, not by ident. Every staging mast goes in the one slot whose facing and protected blocks and kind of
-slot are its own (masts.csv; the plugin's slots.py holds JMRI's rules), its icon on the right-hand side of the
-train it governs, hidden for a virtual mast; check_masts (one check for every level's masts) stops on a mast two slots
-would fit, one JMRI does not resolve to its blocks, or one on another turnout than its switch's. Staging's helix joins carry the next level's block ("joins": "other"), the same helix block,
-so the join is no block boundary and no mast stands there. The panel carries the
-hidden generated-panel label (hartlib.layout.tables.GENERATED_PANEL_MARKER): the build starts only from tables that hold
-it, and the Stage 1 repairs of the parked Dispatcher System run only on a panel that holds it.
+The lower level. The panel is the "HART Railroad" panel under panel_items.json's attributes, sized by the le_window and
+opening at 0, 0. The lower level's turnouts keep their switches.csv idents; anchors, end bumpers and segments take
+generated idents, which masts.csv names them by block, not by ident. Every lower level mast goes in the one slot whose
+facing and protected blocks and kind of slot are its own (masts.csv; the plugin's slots.py holds JMRI's rules), its icon
+on the right-hand side of the train it governs, hidden for a virtual mast; check_masts (one check for every level's
+masts) stops on a mast two slots would fit, one JMRI does not resolve to its blocks, or one on another turnout than its
+switch's. The lower level's helix joins carry the next level's block ("joins": "other"), the same helix block, so the
+join is no block boundary and no mast stands there. The panel carries the hidden generated-panel label
+(hartlib.layout.tables.GENERATED_PANEL_MARKER): the build starts only from tables that hold it, and the Stage 1 repairs
+of the parked Dispatcher System run only on a panel that holds it.
 
 The plugin is the pinned submodule, or SCHEMATIC_PLUGIN (as publish_draft.py).
 """
@@ -86,7 +87,7 @@ hartlib.root.use("jmri/build/schematic")
 import helix_labels  # noqa: E402
 import panel_items  # noqa: E402  the panel's fixed items and attributes (panel_items.json)
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, INPUTS, hartlib paths and the pinned plugin
-import device_map_as_built_reader as sdm  # noqa: E402  the staging device map
+import device_map_as_built_reader as sdm  # noqa: E402  the lower level device map
 from hartlib.layout import parked  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 from hartlib.core import paths as core_paths  # noqa: E402
@@ -162,13 +163,13 @@ TEMPLATE_PANEL = "HART Railroad"  # the panel's name
 RETIRED_TRIAL = "the viewing trials (tables_layout.xml, tables_layout_staging.xml) are retired: build with as_live=True"
 
 # The window the panel opens in at 100% zoom (the page's le_window, derived from preferences.json[main_upper]'s
-# host_screen by host_screen.py, as the CATS desks' window is) and the rows staging is drawn at (le_row, set there)
-# are read through the plugin (le.window, le.row); their notes there say why.
+# host_screen by host_screen.py, as the CATS desks' window is) and the rows the lower level is drawn at (le_row, set
+# there) are read through the plugin (le.window, le.row); their notes there say why.
 # The three-level panel's grid: preferences.json[main_upper]'s le_stretch factor across the plugin's cell, rows at
 # le_row (grid(); the plugin's stretched and check_stretch). The geometry knobs of the Layout Editor drawing (le_shift, le_longer_straights,
 # le_crossover_angle, le_mast_room, le_name_room, le_title_clear,
-# le_stretch, le_window, le_row, and the label options: staging's le_labels extra_steps, extra_follow and name_columns,
-# preferences.json[main_upper]'s page-wide le_labels and each level's le_band_labels) are layer 3
+# le_stretch, le_window, le_row, and the label options: the lower level's le_labels extra_steps, extra_follow and
+# name_columns, preferences.json[main_upper]'s page-wide le_labels and each level's le_band_labels) are layer 3
 # preferences the plugin reads (schematic/le_prefs.py, schematic/le_labels.py). Crossovers 101 and 103, one
 # three-way part in the plan, are drawn tight and split by the plugin's rule (schematic-maps 0.1.48), not a
 # preference.
@@ -205,7 +206,7 @@ def build(
     page: dict[str, Any] | None = None,
     base_data: bytes | None = None,
 ) -> LeBuild:
-    """The panel added to the base tables: every band, staging under the staging device map's names
+    """The panel added to the base tables: every band, the lower level under the lower level device map's names
     (device_map_as_built_reader.load), main and upper under the device master's (level_names), drawn at the three-level grid
     (module text). `as_live`: the base (base_tables; module text) with the panel added, under panel_items.json's name
     and attributes; it must be given: without it (the viewing trials, retired) the build stops. Nothing is read from
@@ -221,7 +222,7 @@ def build(
     if base_data is None:
         base_data = base_tables()
     staging, levels_of = _staging_band(bands)
-    # whether the drawing holds a level other than staging, whose names and masts come from the device master
+    # whether the drawing holds a level other than the lower level, whose names and masts come from the device master
     adds = any(lv not in STAGING_LEVELS for lv in levels_of)
     doc = tables.loads(base_data)
     root = doc.root
@@ -259,11 +260,12 @@ def _sheet_inputs(bands: list[Any] | None, page: dict[str, Any] | None) -> tuple
 
 
 def _window(page: Mapping[str, Any], le_mod: Any, core: Any) -> tuple[Any, Any]:
-    """(the le_window, staging's le_row) from the page's preferences, read through the plugin (le.window, le.row).
-    BuildError when the page holds no le_row or le_labels, or the plugin rejects them."""
-    if "le_row" not in page:  # le.row falls back to the plugin's rows: HART's staging rows are a preference
+    """(the le_window, the lower level's le_row) from the page's preferences, read through the plugin (le.window,
+    le.row). BuildError when the page holds no le_row or le_labels, or the plugin rejects them."""
+    if "le_row" not in page:  # le.row falls back to the plugin's rows: HART's lower level rows are a preference
         raise BuildError("the page's preferences (preferences.json[main_upper]) hold no le_row")
-    if "le_labels" not in page:  # the plugin's defaults would draw every switch number unprefixed, staging's too
+    # the plugin's defaults would draw every switch number unprefixed, the lower level's too
+    if "le_labels" not in page:
         raise BuildError("the page's preferences (preferences.json[main_upper]) hold no le_labels")
     try:
         return le_mod.window(page), le_mod.row(page)
@@ -285,14 +287,15 @@ def _drawn(bands: list[Any], page: Mapping[str, Any], le_mod: Any, core: Any) ->
 
 
 def _staging_band(bands: list[Any]) -> tuple[str, list[Any]]:
-    """(the staging band's key, each band's level). One band of the staging level (STAGING_LEVELS), drawn first: the
-    staging band, which the staging device map names (device_map_as_built_reader.load reads that band, found by its level)
-    and every other level is drawn under; its key is the plugin's key for the names and options given for it."""
+    """(the lower level band's key, each band's level). One band of the lower level (STAGING_LEVELS), drawn first: the
+    lower level band, which the lower level device map names (device_map_as_built_reader.load reads that band, found by
+    its level) and every other level is drawn under; its key is the plugin's key for the names and options given for
+    it."""
     levels_of = band_levels(bands)
     if base_bands(bands) != [0]:
         raise BuildError(
             f"the schematic must draw one band of level {', '.join(map(str, sorted(STAGING_LEVELS)))} "
-            f"(staging), first; its bands are "
+            f"(the lower level), first; its bands are "
             + ", ".join(f"{t!r} (level {lv})" for (t, _b, _o), lv in zip(bands, levels_of))
         )
     return band_key(bands[base_band(bands)][0]), levels_of
@@ -319,19 +322,20 @@ class _Items(NamedTuple):
 
 
 def _names(bands: list[Any], staging: str, adds: bool, d: _Drawing) -> _Names:
-    """(names by band key, masts.csv's main and upper rows, the staging band's keys). Main and upper from the device
-    master and masts.csv; staging from the staging device map (device_map_as_built_reader.load of the staging band)."""
+    """(names by band key, masts.csv's main and upper rows, the lower level band's keys). Main and upper from the device
+    master and masts.csv; the lower level from the lower level device map (device_map_as_built_reader.load of the lower
+    level band)."""
     names, _lengths = level_names(bands, d.le_mod, page=d.page) if adds else ({}, {})
     level_rows = read_level_masts() if adds else []
-    skip = base_keys(bands)  # the staging band's: its names are the staging device map's
+    skip = base_keys(bands)  # the lower level band's: its names are the lower level device map's
     shared_turnouts(names, skip)
     try:
         names[staging] = sdm.load(bands[0][1])
     except sdm.StagingMapError as exc:
-        raise BuildError(f"staging device map: {exc}") from exc
-    if adds:  # after staging's names: a helix intermediate protects a staging track
+        raise BuildError(f"lower level device map: {exc}") from exc
+    if adds:  # after the lower level's names: a helix intermediate protects a lower level track
         level_masts(names, level_rows, skip)
-        names[staging]["joins"] = "other"  # staging's helix ends join the next level: no block boundary there
+        names[staging]["joins"] = "other"  # the lower level's helix ends join the next level: no block boundary there
     names[staging]["lengths"] = staging_lengths(names[staging])
     return _Names(names, level_rows, skip, adds)
 
@@ -345,9 +349,9 @@ def _draw_three_levels(
     bands: list[Any], names: dict[str, dict[str, Any]], staging: str, d: _Drawing, items: _Items
 ) -> Any:
     """Every band at the three-level grid (grid()), no fitting. Each band against the edge its sheet's le_band_align
-    gives (preferences.json[lower]: staging against the left edge); its labels placed in rounds of their own, top
-    band first (labels_by_band); and the gaps between the levels the page's le_gaps (module text). Every crossover at
-    its level's le_crossover_angle."""
+    gives (preferences.json[lower]: the lower level against the left edge); its labels placed in rounds of their own,
+    top band first (labels_by_band); and the gaps between the levels the page's le_gaps (module text). Every crossover
+    at its level's le_crossover_angle."""
     le_mod, core, page, _fit, staging_row = d
     if page.get("band_align"):
         raise BuildError(
@@ -378,7 +382,8 @@ def _draw_three_levels(
         room = title_room(drawn, page)
 
         def wanted(P: Any) -> list[float]:
-            # why: the gaps that put each title le_title_clear px under all the band above holds, staging's items included
+            # why: the gaps that put each title le_title_clear px under all the band above holds, the lower level's
+            # items included
             low = le_mod.band_lows(P, len(drawn) - 1)
             below = {staging: _items_below(P, items, d)}
             for bi, px in room.items():  # the band above bi ends px lower: bi's title moves down by px
@@ -439,7 +444,8 @@ def settle(draw: Any, wanted: Any, pinned: list[float] | None, start: list[float
 
 
 def _items_below(P: Any, items: _Items, d: _Drawing) -> float:
-    # why: px from the staging band's box down to the lowest item's bottom, the items placed as _add_panel places them
+    # why: px from the lower level band's box down to the lowest item's bottom, the items placed as _add_panel places
+    # them
     placed = _place_items(_panel_element(P, items.data, d), P, items.data, items.base_ix, d)
     return placed["bottom"] - P.band_boxes[0][3]
 
@@ -497,9 +503,9 @@ def _check_drawn(root: ET.Element, P: Any, named: _Names, base_ix: set[int], le_
 
 
 def _add_panel(root: ET.Element, P: Any, items: Any, base_ix: set[int], d: _Drawing) -> None:
-    """The panel element, with the panel's own items by rule (panel_items.json) tied to the staging track (by the
-    staging band's own track: a helix block runs on up a level), so they stand where the staging drawing has them on
-    three levels too, and the generated-panel marker, placed after the template's last section. Sets P.items."""
+    """The panel element, with the panel's own items by rule (panel_items.json) tied to the lower level track (by the
+    lower level band's own track: a helix block runs on up a level), so they stand where the lower level drawing has
+    them on three levels too, and the generated-panel marker, placed after the template's last section. Sets P.items."""
     le_mod, fit = d.le_mod, d.fit
     panel_el = _panel_element(P, items, d)
     P.items = _place_items(panel_el, P, items, base_ix, d)

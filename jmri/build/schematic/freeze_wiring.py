@@ -19,7 +19,7 @@ status wired:
 jmri/build/schematic/build_device_map.py then gives those devices the same values on every build (Nodes.freeze,
 read_pins), and hands nothing else their node numbers or pins. Freezing changes no JMRI name: the devices stay
 virtual in JMRI until the device map swaps the physical ones in. A device frozen already is left as it is.
-Stops (exit 2, naming the cause) on an unknown control point, a staging one, a head not placed, or a wiring.csv
+Stops (exit 2, naming the cause) on an unknown control point, a lower level one, a head not placed, or a wiring.csv
 that cannot be read or written.
 """
 
@@ -258,7 +258,7 @@ def merge(text: str, new: list[WiringRow]) -> tuple[str, list[WiringRow], list[W
             "planned rows the device map does not follow (rebuild it: "
             "python3 jmri/build/schematic/build_device_map.py): " + "; ".join(moved)
         )
-    return wiring.canonical(rows), added, turned  # staging, then main, then upper: the one format
+    return wiring.canonical(rows), added, turned  # lower, then main, then upper: the one format
 
 
 def merged_text(cp: str, today: str) -> tuple[str, list[WiringRow], list[WiringRow], int]:

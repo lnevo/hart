@@ -29,20 +29,20 @@ those levels:
 - a track block takes its plan edges' runs in the plan file (main_edge_inches), its share of each: each row's trial
   names are switch-and-leg keys ("Track 101BA-111C", "Track 107B-107C #1" for half of a balloon loop), resolved on
   the solved drawing to the plan edges their strands are drawn on (piece_edges: a loop half is one of its edge's two
-  strands, so half the edge): flex track only, the turnouts left out, as staging's. The
+  strands, so half the edge): flex track only, the turnouts left out, as the lower level's. The
   plan graph's own edge lengths (main.json's cm, which the drawing, the link rule and the mast places use) count
   part of each turnout as well, so they are not block lengths. A helix
-  block is staging's row (one block across levels), not counted again here. A part (a link inside an OS block) adds
-  nothing, as on staging;
+  block is the lower level's row (one block across levels), not counted again here. A part (a link inside an OS block)
+  adds nothing, as on the lower level;
 - an OS block takes the turnouts its switch stands on: a turnout's product length (turnout_inches), both halves of a
   single crossover added (121, 125, 127, 131); the three-way (Switches 101 and 103) and the double crossover (225,
   corners a to d) share their part's span, its longest end-to-end distance (part_span_inches), evenly over their OS
   blocks.
 
 Track lengths need the plan file (plan_source.PLAN: private, never committed), its railroad only. Without it, --check
-checks the OS rows only and says so; a write stops. OS lengths need only the plan's parts list, parts.json. Which block is on which track comes from the staging device map (device_map_as_built_reader.load) on the staging
-band, and from the device master on main and upper.
-"""
+checks the OS rows only and says so; a write stops. OS lengths need only the plan's parts list, parts.json. Which block
+is on which track comes from the lower level device map (device_map_as_built_reader.load) on the lower level band, and
+from the device master on main and upper."""
 
 from __future__ import annotations
 
@@ -69,7 +69,7 @@ hartlib.root.use("jmri/build/schematic")
 import le_common as lc  # noqa: E402
 import plan_source  # noqa: E402
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS, hartlib paths and the pinned plugin
-import device_map_as_built_reader as sdm  # noqa: E402  the staging band and its blocks
+import device_map_as_built_reader as sdm  # noqa: E402  the lower level band and its blocks
 import strand_keys  # noqa: E402
 from strand_records import StagingMapError  # noqa: E402
 from hartlib.layout import block_lengths, railroad  # noqa: E402
@@ -189,7 +189,7 @@ def plan_runs(plan: Path) -> dict:
     out = {}
     for a, ka, b, kb, cm in anyplan().runs(parts, links):
         if a not in legs:
-            continue  # a three-way or crossing: staging has none
+            continue  # a three-way or crossing: the lower level has none
         far = (b, legs[b][kb]) if b is not None and b in legs else (None if b is None else (b, kb))
         out[(a, legs[a][ka])] = (cm / CM, far)
     return out
@@ -198,7 +198,8 @@ def plan_runs(plan: Path) -> dict:
 def edge_runs(graph: dict, runs: dict) -> dict:
     """{edge id: inches} of each plan graph edge from a switch: the run from its switch end. LengthError when the
     run does not reach the edge's other end (the other switch and leg, or a buffer stop), so the graph and the plan
-    file are the same plan; a helix end reaches the switch beyond the helix, which the staging graph does not hold."""
+    file are the same plan; a helix end reaches the switch beyond the helix, which the lower level graph does not
+    hold."""
     nodes = graph["nodes"]
     out, bad = {}, []
     for e in graph["edges"]:
@@ -278,7 +279,7 @@ def strand_lengths(sid: str, tracks: list, parts: dict, share: float) -> list[tu
 
 
 def compute(plan: Path | None) -> tuple[dict, bool]:
-    """({block: inches} of every staging block, whether the track lengths are in it: False when `plan` is None)."""
+    """({block: inches} of every lower level block, whether the track lengths are in it: False when `plan` is None)."""
     with pd.cache_on():
         band, _opts, _core = sdm.staging_band()
     names = sdm.load(band, sdm.LoadOptions(with_masts=False, turnout_idents=False))
@@ -315,8 +316,8 @@ def part_span_inches(part: dict) -> float:
 
 def main_edge_inches(graph: dict, runs: dict, bumpers: dict) -> dict:
     """{plan edge: inches} of main.json's edges, from the plan file (`runs`, plan_runs: flex track only, the turnouts
-    left out, as staging's tracks): each edge takes the run from a plain turnout at one of its ends (a "T" label, a
-    turnout in the plan); an edge from the three-way to a buffer stop takes its leg's run in `bumpers`
+    left out, as the lower level's tracks): each edge takes the run from a plain turnout at one of its ends (a "T"
+    label, a turnout in the plan); an edge from the three-way to a buffer stop takes its leg's run in `bumpers`
     (threeway_bumper_inches); the three-way's own inner edge (between its two switch nodes) takes nothing, as it is inside its
     OS blocks. LengthError on any other edge."""
     nodes = graph["nodes"]
@@ -507,7 +508,7 @@ def main_edges(plan: Path) -> tuple[dict, list, dict[str, float]]:
 def main_upper_lengths(plan: Path) -> dict:
     """{block: (level, inches, the block whose occupancy sensor it has)} of every main and upper block of the device master,
     its parts too (a JMRI block of their own whose sensor is their OS block's; a link whose turnouts touch in the plan
-    is 0 in long), but the helix blocks (staging's rows; module
+    is 0 in long), but the helix blocks (the lower level's rows; module
     text). LengthError on a row whose trial names give no plan edge, or a block left with no length."""
     import build_device_map as bdm
     from hartlib.layout import devices
@@ -573,12 +574,12 @@ def _text(rows: list[dict]) -> str:
 def csv_with(
     lengths: dict, main_upper: dict, path: Path = LENGTHS, parts: dict | None = None, ids: dict | None = None
 ) -> str:
-    """block_lengths.csv's text with plan_in set from `lengths` (staging's blocks, rounded to 0.1 in) and from
+    """block_lengths.csv's text with plan_in set from `lengths` (the lower level's blocks, rounded to 0.1 in) and from
     `main_upper` ({block: (level, inches, sensor block)}, main_upper_lengths). Each length finds its row by its block's
     level and device ID (`ids`: block_ids, default the device master's). A row keeps its note; only plan_in is set. A
-    new main or upper block gets a row; main and upper's rows come after staging's in level and name order. A staging
-    part (`parts`: {part: its block}) with no row gets one. LengthError when another drawn staging block has no row, a
-    row is a block of no level, or a block has no device ID."""
+    new main or upper block gets a row; main and upper's rows come after the lower level's in level and name order. A
+    lower level part (`parts`: {part: its block}) with no row gets one. LengthError when another drawn lower level block
+    has no row, a row is a block of no level, or a block has no device ID."""
     ids = block_ids() if ids is None else ids
     rows = _read_rows(path)
     parts = parts or {}
@@ -589,7 +590,7 @@ def csv_with(
     )
     if no_id:
         raise LengthError(f"blocks with no device ID in the device master: {no_id}")
-    key_of = {n: ("1", ids[("1", n)]) for n in lengths}  # a helix block is staging's row
+    key_of = {n: ("1", ids[("1", n)]) for n in lengths}  # a helix block is the lower level's row
     name_of = {k: n for n, k in key_of.items()}
     staging = [r for r in rows if (r["level"], r["id"]) in name_of]
     rest = [r for r in rows if (r["level"], r["id"]) not in name_of]
@@ -597,8 +598,8 @@ def csv_with(
     new = sorted(set(lengths) - have, key=railroad.natural)
     lost = [b for b in new if b not in parts]
     if lost:
-        raise LengthError(f"{paths.rel(path)} and the staging drawing hold different blocks: only drawn {lost}")
-    for b in new:  # a staging part (a JMRI block of its own since 2026-11-20): on its block's detector
+        raise LengthError(f"{paths.rel(path)} and the lower level drawing hold different blocks: only drawn {lost}")
+    for b in new:  # a lower level part (a JMRI block of its own since 2026-11-20): on its block's detector
         if parts[b] not in have:
             raise LengthError(f"{b} is part of {parts[b]}, which has no row in {paths.rel(path)}")
         staging.append(

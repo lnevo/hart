@@ -4,17 +4,17 @@ from the plan, then the owner's values in devices_field.csv go over it (owner_ov
 - device_row: one device-map row (the old form, its comment split later by hartlib.layout.devices.master_row) with the
   role and device ID its caller gives; no role is read off a name.
 - switch_device_rows: a switch's turnout, its LCC alias and its two feedback rows, given where each is wired (main
-  and upper: the rule's proposal or wiring.csv's frozen row, build_device_map.build; staging: wiring.csv as built,
-  build_device_map.staging_switch_rows).
+  and upper: the rule's proposal or wiring.csv's frozen row, build_device_map.build; the lower level: wiring.csv as
+  built, build_device_map.staging_switch_rows).
 - check_unique: one row per device in a built set of rows.
 - owner_over: a generated master row with its field row's cells over it (hartlib.layout.devices.FIELD_COLUMNS), its
   description written again; a row with no field row is returned as it is.
 - bean_cells: a main or upper row's start and bean_comment, what hartlib.layout.tables_build.master_beans puts on the
-  row's bean, in staging's form.
+  row's bean, in the lower level's form.
 
-What stays per level is where the wiring comes from and which JMRI name a device has: staging's devices are bound
-to their LCOS addresses, main and upper's to the virtual names (hartlib.layout.level_devices) until their plant is wired.
-"""
+What stays per level is where the wiring comes from and which JMRI name a device has: the lower level's devices are
+bound to their LCOS addresses, main and upper's to the virtual names (hartlib.layout.level_devices) until their plant is
+wired."""
 
 from __future__ import annotations
 
@@ -117,9 +117,9 @@ def switch_shape(jmri: str, dcc: int | str) -> tuple[str, bool]:
     """(the LCC alias's jmri_name, whether the feedback rows are JMRI sensors) of a switch whose turnout has JMRI name
     `jmri`, by that name's assignment (hartlib.layout.devices.assignment_of), not by its level: a
     field turnout's alias is a JMRI turnout of its own (MTT<dcc>, none without a DCC address) and its feedback rows
-    are sensors of their own system names (TWOSENSOR feedback), as staging's are; a virtual turnout's alias names the
-    turnout's bean (it gives none) and its feedback rows have no JMRI name (DIRECT feedback), as main and upper's are
-    until their plant is wired."""
+    are sensors of their own system names (TWOSENSOR feedback), as the lower level's are; a virtual turnout's alias
+    names the turnout's bean (it gives none) and its feedback rows have no JMRI name (DIRECT feedback), as main and
+    upper's are until their plant is wired."""
     if devices.assignment_of(jmri) == "field":
         return (f"MTT{dcc}" if dcc else ""), True
     return jmri, False
@@ -274,9 +274,9 @@ BEAN_LEVELS = level_devices.LEVELS  # the levels whose rows carry start and bean
 def makes_bean(r: Mapping[str, str]) -> bool:
     """Whether master row `r` is a main or upper row whose bean takes its comment and startup state from the row
     (start and bean_comment): a row with a JMRI name that is a turnout (not its LCC alias, which names the turnout's
-    bean), a block (not a helix block, whose beans are staging's, whatever jmri_name its row is given), a detector
-    (not a spare one: the device maps leave it out), a mast or a head. A feedback row gives none (DIRECT feedback), nor
-    a row with assignment none."""
+    bean), a block (not a helix block, whose beans are the lower level's, whatever jmri_name its row is given), a
+    detector (not a spare one: the device maps leave it out), a mast or a head. A feedback row gives none (DIRECT
+    feedback), nor a row with assignment none."""
     if r["level"] not in BEAN_LEVELS or r["assignment"] == "none" or r["role"] in ("lcc_alias", "spare"):
         return False
     if r["layer"] == "block":
@@ -287,16 +287,16 @@ def makes_bean(r: Mapping[str, str]) -> bool:
 def bean_cells(rows: Sequence[Mapping[str, str]], thrown: frozenset[str] = frozenset()) -> list[MasterCells]:
     """`rows` (master rows, the owner's values over them) with each main and upper row whose bean takes its comment
     from the row (makes_bean) given its start and bean_comment; every other row as it is, its two cells emptied.
-    hartlib.layout.tables_build.master_beans makes the bean from them. The comments are in staging's form: the parts joined
-    by " | ", the place first (the row's jmri_comment, as on staging's masts and blocks), a block's detector first,
-    and a bean no field device drives says so (level_devices.VIRTUAL_NOTE, as a staging head on an internal name
-    does), then the planned physical device, a draft (level_devices.planned_note):
+    hartlib.layout.tables_build.master_beans makes the bean from them. The comments are in the lower level's form: the
+    parts joined by " | ", the place first (the row's jmri_comment, as on the lower level's masts and blocks), a block's
+    detector first, and a bean no field device drives says so (level_devices.VIRTUAL_NOTE, as a lower level head on an
+    internal name does), then the planned physical device, a draft (level_devices.planned_note):
 
     - a turnout (not its LCC alias): start (a virtual one's only: a field device reports its own state) closed, or
       thrown when its switch number is in `thrown` (build_device_map.startup_thrown: the main route runs through
       leg C); comment its place (devices.place), "Switch <n>", the note and its planned turnout:
       "CP 107 | Switch 107 | internal, not wired | planned M2T3308 (draft)";
-    - a block (not a helix block, whose beans are staging's): its detector (a part: its block's) and the
+    - a block (not a helix block, whose beans are the lower level's): its detector (a part: its block's) and the
       detector's sensor, then its jmri_comment, or for a part with none the block it is part of: "BS 107-109 /
       IS:HART:C3:B:107-109; CP 107";
     - a detector: start inactive (a virtual one's, as a turnout's); comment the note, then its planned detector or why
@@ -309,8 +309,8 @@ def bean_cells(rows: Sequence[Mapping[str, str]], thrown: frozenset[str] = froze
     - a head: its jmri_comment or its mast's place, the note and its planned head (by its place in the mast's planned
       system name) or UNPLACED_NOTE: "CP 107 | Switch 107 | internal, not wired | planned IH3332 (draft)".
     A row that is not virtual (a device swapped in, ADR-028) has no note and no planned device: its wiring follows
-    its place, as on staging. Only the rows makes_bean names get cells. MapError on a head with no mast row of its
-    id, a block no detector row names, or a switch in `thrown` that is no main or upper turnout row's (the rule and
+    its place, as on the lower level. Only the rows makes_bean names get cells. MapError on a head with no mast row of
+    its id, a block no detector row names, or a switch in `thrown` that is no main or upper turnout row's (the rule and
     the rows disagree: nothing would start it Thrown)."""
     masts = {r["id"]: r for r in rows if r["level"] in BEAN_LEVELS and r["layer"] == "mast"}
     turnouts = {r["id"].removeprefix("switch:") for r in rows if makes_bean(r) and r["layer"] == "turnout"}
@@ -399,7 +399,7 @@ def drafted(r: Mapping[str, str], planned: str, placed: bool = False) -> tuple[s
     """The parts of row `r`'s bean comment after the place: a virtual row's VIRTUAL_NOTE and its planned device
     (`planned`, a draft; for a head or a mast that is not hidden, `placed`, UNPLACED_NOTE when it has none; nothing
     when the planned name is the bean's own); a swapped row's (ADR-028) wiring, the device that is wired, as
-    staging's."""
+    the lower level's."""
     if r["assignment"] != "virtual":
         return (r["wiring"],)
     if planned and planned == r["jmri_name"]:

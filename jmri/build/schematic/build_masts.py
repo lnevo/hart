@@ -4,19 +4,19 @@ mast and head rows.
 
     python3 jmri/build/schematic/build_masts.py           # write masts.csv
     python3 jmri/build/schematic/build_masts.py --check   # exit 1 if it is stale
-    python3 jmri/build/schematic/build_masts.py --show    # print staging's masts by the rule, write nothing
+    python3 jmri/build/schematic/build_masts.py --show    # print the lower level's masts by the rule, write nothing
 
 When the plugin submodule is not checked out or not at its pinned commit, --check prints SKIPPED and exits 0 (1 with
 SCHEMATIC_REQUIRED=1, set in CI), as the other schematic checks do; a write or --show names the fault and exits 2.
 
 Every level's mast and head rows are build_device_map.py's (one writer):
-staging's by the rule in device_map_as_built_masts.py, main and upper's in
+the lower level's by the rule in device_map_as_built_masts.py, main and upper's in
 build_device_map.build, both through the one mast process (mast_plan.plan). This script writes masts.csv from those
 rows (file_rows, one transform; the file's rules are hartlib.layout.level_masts), with the plan facts
-(level_masts.PLAN_FIELDS: where the drawing puts each mast) of staging's masts, which it reads from the same plan
-(device_map_as_built_masts.staging_masts over the device master's rows). It stops when the master's staging masts are
-not the ones the rule places now (run build_device_map.py first). On staging each mast and head row's system_name and
-jmri_name are its JMRI name; on main and upper system_name is the planned physical part, so masts.csv's
+(level_masts.PLAN_FIELDS: where the drawing puts each mast) of the lower level's masts, which it reads from the same
+plan (device_map_as_built_masts.staging_masts over the device master's rows). It stops when the master's lower level
+masts are not the ones the rule places now (run build_device_map.py first). On the lower level each mast and head row's
+system_name and jmri_name are its JMRI name; on main and upper system_name is the planned physical part, so masts.csv's
 device_system_name keeps it.
 
 Writes: jmri/layouts/hart/data/schematic/masts.csv.
@@ -40,7 +40,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
 import build_device_map as bdm  # noqa: E402
-import device_map_as_built_masts as dabm  # noqa: E402  staging's masts by the rule
+import device_map_as_built_masts as dabm  # noqa: E402  the lower level's masts by the rule
 from device_map_mast_records import PlanFacts, RuleError, SolvedSheet, StagingMast  # noqa: E402
 import le_common as lc  # noqa: E402
 from map_error import MapError  # noqa: E402
@@ -53,13 +53,13 @@ DATA = pd.DATA
 MASTS, DEVICE_MAP = level_masts.PATH, devices.MASTER  # masts.csv, every level; the device master
 WRITER = Path(__file__).name
 MasterCells = Mapping[str, str]  # a device master row (hartlib.layout.devices.load), its cells by column
-Facts = Mapping[tuple[int, str], PlanFacts]  # {(level, mast): its plan facts}, staging's (dabm.plan_facts)
+Facts = Mapping[tuple[int, str], PlanFacts]  # {(level, mast): its plan facts}, the lower level's (dabm.plan_facts)
 NO_FACTS = PlanFacts(**dict.fromkeys(level_masts.PLAN_FIELDS, ""))  # a mast the drawing does not place
 
 
 class MastsRow(TypedDict):
     """One row of masts.csv (level_masts.FIELDS), each cell text: the mast's device facts, its JMRI names and, on
-    staging, its plan facts (level_masts.PLAN_FIELDS; empty on main and upper)."""
+    the lower level, its plan facts (level_masts.PLAN_FIELDS; empty on main and upper)."""
 
     level: str
     mast: str
@@ -87,7 +87,7 @@ def cells(r: MastsRow) -> dict[str, str]:
 
 
 class Built(NamedTuple):
-    """build()'s result: {masts.csv: its text}, staging's visible masts and its virtual masts by the rule."""
+    """build()'s result: {masts.csv: its text}, the lower level's visible masts and its virtual masts by the rule."""
 
     files: dict[Path, str]
     visible: list[StagingMast]
@@ -306,10 +306,10 @@ def _naming_problems(out: list[MastsRow], plan: Facts) -> list[str]:
 
 def file_rows(master: Iterable[MasterCells], plan: Facts) -> list[MastsRow]:
     """masts.csv's rows, every level alike, from the mast and head rows of the device master (`master`, its rows as
-    they will be written) and `plan` ({(level, mast): its PLAN_FIELDS}, the plan facts of staging's masts; every
+    they will be written) and `plan` ({(level, mast): its PLAN_FIELDS}, the plan facts of the lower level's masts; every
     other row's are empty): one row per mast, in level, number and name order. system_name and head_system_names are
-    the JMRI names (the master's jmri_name), device_system_name the master's system_name (the same on staging, the
-    planned physical mast on main and upper). A mast protects the OS block of its switch unless its row names one
+    the JMRI names (the master's jmri_name), device_system_name the master's system_name (the same on the lower level,
+    the planned physical mast on main and upper). A mast protects the OS block of its switch unless its row names one
     (an anchor mast, an intermediate, a double crossover's corner). RuleError, naming the level and mast, on a virtual
     mast out of its level's thousand or at a switch or protecting a block; a visible mast protecting more than one
     block, or none at no switch; a home mast at no switch (an anchor mast, by one rule on every level) that does not
@@ -335,7 +335,7 @@ def file_rows(master: Iterable[MasterCells], plan: Facts) -> list[MastsRow]:
 
 
 def current(master: Iterable[MasterCells], made: Iterable[MasterCells]) -> None:
-    """RuleError when the master's staging mast and head rows are not the rule's (`made`: staging_masts' rows):
+    """RuleError when the master's lower level mast and head rows are not the rule's (`made`: staging_masts' rows):
     build_device_map.py writes them, and masts.csv must follow the rows it reads."""
 
     def key(r: MasterCells) -> tuple[str, str, str, str]:
@@ -350,13 +350,13 @@ def current(master: Iterable[MasterCells], made: Iterable[MasterCells]) -> None:
     if have != want:
         diff = sorted(set(have) ^ set(want))[:4]
         raise RuleError(
-            f"{DEVICE_MAP.name}'s staging masts are not the ones the rule places now ({diff}): run "
+            f"{DEVICE_MAP.name}'s lower level masts are not the ones the rule places now ({diff}): run "
             "jmri/build/schematic/build_device_map.py first"
         )
 
 
 def build(check: bool = False) -> Built:
-    """masts.csv's text with staging's visible and virtual masts by the rule (Built). `check`: a run that writes
+    """masts.csv's text with the lower level's visible and virtual masts by the rule (Built). `check`: a run that writes
     nothing."""
     with pd.cache_on():
         bands, joined, runs, _corners = bdm.solve()

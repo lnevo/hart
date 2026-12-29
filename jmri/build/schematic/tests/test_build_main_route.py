@@ -261,7 +261,7 @@ class Ties(unittest.TestCase):
 
 
 def staging_file(tmp, *rows):
-    """A main_lines.csv whose rows are staging rows (given without the sheet column)."""
+    """A main_lines.csv whose rows are lower level rows (given without the sheet column)."""
     return lines_file(tmp, *(["lower", *r] for r in rows))
 
 
@@ -269,8 +269,8 @@ STAGING_COLUMNS = M.COLUMNS[1:]
 
 
 class StagingLines(unittest.TestCase):
-    """main_lines.csv's staging rows write the main runs (the name store flags them in the `name` edit) and the milepost_route; both match what was
-    kept by hand (eight main tracks, seven milepost hops over the same track)."""
+    """main_lines.csv's lower level rows write the main runs (the name store flags them in the `name` edit) and the
+    milepost_route; both match what was kept by hand (eight main tracks, seven milepost hops over the same track)."""
 
     @classmethod
     def setUpClass(cls):

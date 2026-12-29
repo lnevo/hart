@@ -1,9 +1,9 @@
 """The LCOS node allocator of the main and upper device map (build_device_map.build): it hands out each node's
 turnout, sensor, block and signal inputs and its OU boards' pins, holds the pinned detectors and the frozen devices of
-wiring.csv first, and checks the boards once every device is placed. Staging's nodes are as built (lcos_nodes.csv
-level 1) and are never handed out here. A head takes only the pins it lights (hartlib.layout.head_lamps, from the SML
-snapshot build_device_map.py reads) and goes on a node of its zone (docs/wiring/README.md, "Digicon heads and OU
-boards")."""
+wiring.csv first, and checks the boards once every device is placed. The lower level's nodes are as built
+(lcos_nodes.csv level 1) and are never handed out here. A head takes only the pins it lights (hartlib.layout.head_lamps,
+from the SML snapshot build_device_map.py reads) and goes on a node of its zone (docs/wiring/README.md, "Digicon heads
+and OU boards")."""
 
 from __future__ import annotations
 
@@ -62,7 +62,7 @@ FROZEN_INPUT: dict[wiring.Kind, Input] = {"turnout": "turnout", "fb": "sensor", 
 # DNOU8 boards per node: v85's most was 4; an OU5 goes where a zone needs a board and its nodes have four
 MAX_OU = 5
 FitMode = Literal["one", "span", "new"]  # one board in use, the node's boards in use together, a new board
-STAGING_LEVEL = 1  # staging: its nodes are as built (lcos_nodes.csv)
+STAGING_LEVEL = 1  # the lower level: its nodes are as built (lcos_nodes.csv)
 
 
 class NoBoardRoom(MapError):
@@ -71,8 +71,8 @@ class NoBoardRoom(MapError):
 
 
 class Nodes:
-    """Hands out LCOS UIDs per node, in each area's node order, a device's own level's nodes first. Staging's rows of
-    lcos_nodes.csv are the nodes as built, never handed out or pinned here."""
+    """Hands out LCOS UIDs per node, in each area's node order, a device's own level's nodes first. The lower level's
+    rows of lcos_nodes.csv are the nodes as built, never handed out or pinned here."""
 
     def __init__(self, rows: Iterable[railroad.LcosNode]) -> None:
         self.pool: defaultdict[tuple[int, str], list[int]] = defaultdict(list)  # (level, area) -> its nodes
@@ -129,8 +129,8 @@ class Nodes:
 
     def freeze(self, wires: Iterable[wiring.Wire]) -> None:
         """Hold the node, LCOS number and pins of each frozen device (wiring.csv's turnout, fb and head rows of levels
-        2 and 3: a control point wired and frozen, freeze_wiring.py; staging's as built) before any other is given
-        out, so the rule hands them to nothing else and gives the device the same values again (take_frozen).
+        2 and 3: a control point wired and frozen, freeze_wiring.py; the lower level's as built) before any other is
+        given out, so the rule hands them to nothing else and gives the device the same values again (take_frozen).
         MapError on a node lcos_nodes.csv does not list for the row's level, or a row with no LCOS number."""
         known = {n for nodes in self.pool.values() for n in nodes}
         for w in wires:
@@ -138,7 +138,7 @@ class Nodes:
             if w.node not in (self.as_built if staging else known):
                 raise MapError(
                     f"{PINS.name} line {w.line}: {w.device} is on node {w.node}, which {NODES.name} does "
-                    f"not list for {'staging' if staging else 'main or upper'}"
+                    f"not list for {'the lower level' if staging else 'main or upper'}"
                 )
             if w.index is None:
                 raise MapError(f"{PINS.name} line {w.line}: {w.device} has no LCOS number to freeze")
@@ -171,15 +171,15 @@ class Nodes:
         return self.used[node][what] + n <= CAP[what]
 
     def staging(self, level: int) -> None:
-        """MapError when `level` is staging's, whose nodes are never handed out."""
+        """MapError when `level` is the lower level's, whose nodes are never handed out."""
         if level == STAGING_LEVEL:
             raise MapError(
-                f"level {level} is staging: its nodes in {NODES.name} are as built, and the rule hands none out"
+                f"level {level} is the lower level: its nodes in {NODES.name} are as built, and the rule hands none out"
             )
 
     def pick(self, level: int, area: str, what: Input, n: int = 1, prefer: Sequence[int] = ()) -> int:
         """The first node with room for `n` of `what`: those of `prefer`, then the zone's (zone()) in their order.
-        MapError when none has room, or on staging's level."""
+        MapError when none has room, or on the lower level."""
         self.staging(level)
         for node in list(prefer) + self.zone(level, area):
             if self.room(node, what, n):
@@ -360,7 +360,7 @@ class Nodes:
         those of `prefer`, then the zone's (zone()); each needs signal inputs for every head. One board in use on any
         of them first (a board is added only where the zone needs it), then one new board, and only when no node has
         OU room left a node's boards in use together: a mast stays on one board where it fits, otherwise spans boards
-        of one node, never two nodes. NoBoardRoom when no node of the zone has room; MapError on staging's level."""
+        of one node, never two nodes. NoBoardRoom when no node of the zone has room; MapError on the lower level."""
         self.staging(level)
         listed = self.masts.get(mast)
         if listed and listed.twelve:

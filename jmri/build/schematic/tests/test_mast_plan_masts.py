@@ -376,7 +376,8 @@ class Plan(unittest.TestCase):
 
 class CommittedPlan(RepoReadOnly, unittest.TestCase):
     """The rules over the committed plan give exactly what the hand lists they replaced held (running_tracks_,
-    signalled_spurs_ and split_tracks_main_upper.csv, deleted 2026-11-20), and on staging Scale is running track."""
+    signalled_spurs_ and split_tracks_main_upper.csv, deleted 2026-11-20), and on the lower level Scale is running
+    track."""
 
     @classmethod
     def setUpClass(cls):
@@ -406,8 +407,8 @@ class CommittedPlan(RepoReadOnly, unittest.TestCase):
         )
 
     def test_running_track_on_staging_is_scale(self):
-        # staging's own rule names its two 5-7 tracks in plan order (plan_tracks.plan_order): East Ext (5B-7A) is 1,
-        # Scale (5C-7B) is 2
+        # the lower level's own rule names its two 5-7 tracks in plan order (plan_tracks.plan_order): East Ext (5B-7A)
+        # is 1, Scale (5C-7B) is 2
         self.assertEqual(mr.running_tracks(self.bands, self.staging, self.staging_cp), {"Track 5-7 2"})
 
     def test_exit_dwarfs_are_the_old_hand_list(self):
@@ -416,7 +417,7 @@ class CommittedPlan(RepoReadOnly, unittest.TestCase):
 
     def test_the_owners_block_splits(self):
         self.assertEqual(block_override_rows.read_block_splits(self.splits, self.found, self.levels), set())
-        # staging's: the Princess balloon, K-2 and K-1 (a level 1 row since step 5 part 1)
+        # the lower level's: the Princess balloon, K-2 and K-1 (a level 1 row since step 5 part 1)
         self.assertEqual(
             block_override_rows.read_block_splits(self.splits, self.staging, {"Lower level": 1}), {"Track 37-39"}
         )

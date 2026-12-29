@@ -47,7 +47,7 @@ class Unbound(TypedDict):
 
 class DarkBindings(NamedTuple):
     """dark_bindings' result: the main and upper block bindings, the log lines, the report of blocks with no desk
-    block of their own, and the staging keys of the helix blocks bound here."""
+    block of their own, and the lower level keys of the helix blocks bound here."""
 
     bindings: dict[str, BlockBinding]
     log: list[str]
@@ -75,7 +75,7 @@ class HelixNames(NamedTuple):
 
 
 def spec(system: str, user: str) -> dict[str, IoSpec]:
-    """The IOSPECs a block bound to sensor `system` (user name `user`) takes, as staging's (occupancy_spec):
+    """The IOSPECs a block bound to sensor `system` (user name `user`) takes, as the lower level's (occupancy_spec):
     JMRIPREFIX the system prefix (M2S, or IS for an internal sensor), DECADDR the rest of the system name."""
     prefix = STAGING_SENSOR_PREFIX if system.startswith(STAGING_SENSOR_PREFIX) else LEVEL_SENSOR_PREFIX
     if not system.startswith(prefix):
@@ -135,7 +135,7 @@ def dark_bindings(desk: LevelDesk, stored: Mapping[str, str]) -> DarkBindings:
     """DarkBindings for the main and upper blocks: device map names, MAIN_UPPER_DISCIPLINE, the
     station plate, the virtual occupancy sensor bound (the device map's jmri_name) and the planned detector kept as
     _planned_*; the report names each device map block with no block of its own on the desk, why, and its sensor;
-    `joined` the staging keys of helix blocks, bound here (helix_block, by the `stored` staging names)."""
+    `joined` the lower level keys of helix blocks, bound here (helix_block, by the `stored` lower level names)."""
     bands, P, F = desk.bands, desk.P, desk.F
     groups: defaultdict[BlockKey, list[BlockKey]] = defaultdict(list)
     for key in P.blocks:
@@ -163,17 +163,17 @@ def dark_bindings(desk: LevelDesk, stored: Mapping[str, str]) -> DarkBindings:
 
 
 def _dark_name(desk: LevelDesk, block: DeskBlock, helix: HelixNames, log: list[str]) -> str:
-    """The device map block of desk block `block`: a helix track's block, which staging's keys must name too; a double
-    crossover's corner or middle, the plugin's name; else device_name. CatsPanelError when the device map has no such
-    block or staging names another."""
+    """The device map block of desk block `block`: a helix track's block, which the lower level's keys must name too; a
+    double crossover's corner or middle, the plugin's name; else device_name. CatsPanelError when the device map has no
+    such block or the lower level names another."""
     bands, cats, F = desk.bands, desk.cats, desk.F
     panel_name, keys, dark = block
-    if len(dark) < len(keys):  # a helix track: one block from staging up the helix
+    if len(dark) < len(keys):  # a helix track: one block from the lower level up the helix
         name = device_name(bands, cats, dark, F, log)
         staged = {helix_block(k, helix.tracks, helix.stored) for k in keys if k not in dark}
         if staged != {name}:
             raise CatsPanelError(
-                f"desk block {panel_name} holds track of staging ({', '.join(sorted(map(str, staged)))}"
+                f"desk block {panel_name} holds track of the lower level ({', '.join(sorted(map(str, staged)))}"
                 f") and of main or upper ({name}); only a helix block of "
                 f"{plan_bands.HELIX_SOURCE.name} may, and both device maps must name it"
             )
@@ -226,9 +226,9 @@ def _unbound(desk: LevelDesk, seen: Collection[str], log: list[str]) -> dict[str
 
 
 def helix_block(key: BlockKey, helix: Mapping[str, Mapping[str, str]], stored: Mapping[str, str]) -> str | None:
-    """The helix block of staging desk key `key` (`helix`: {plan name: its read_helix_tracks entry}): the name store's
-    name of its strand (`stored`, staging_names) is a helix track's; else None. device_map_as_built_reader.check_helix holds
-    the staging device map to the same block."""
+    """The helix block of lower level desk key `key` (`helix`: {plan name: its read_helix_tracks entry}): the name
+    store's name of its strand (`stored`, staging_names) is a helix track's; else None.
+    device_map_as_built_reader.check_helix holds the lower level device map to the same block."""
     if key[0] != "track":
         return None
     name = stored.get(key[1].split(":", 1)[1])

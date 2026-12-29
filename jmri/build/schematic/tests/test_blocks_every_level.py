@@ -1,14 +1,14 @@
 """The block layer of every level, pinned (archive/history/wiki/projects/level-unification-handoff.md, step 5). Two views:
 
-- the committed block and occupancy rows of devices.csv, read as plain CSV: staging's row by row (name, role, control
-  point, trial name; its parts: name, part_of, trial name; occupancy: blocks and detector), and every level's other
-  columns by a digest, so a change to any cell of those rows is seen. Every level's block and occupancy rows are
-  the one block builder's (written_by and part_of are left out of the digests). The links are part rows: staging's
-  14 and the main level's 10, with no block or occupancy rows of their own; Track Scale is one block, none of it in
-  OS Switch 7. Every level's trial names are switch-and-leg keys, so a new export's edge ids leave every row as it
+- the committed block and occupancy rows of devices.csv, read as plain CSV: the lower level's row by row (name, role,
+  control point, trial name; its parts: name, part_of, trial name; occupancy: blocks and detector), and every level's
+  other columns by a digest, so a change to any cell of those rows is seen. Every level's block and occupancy rows are
+  the one block builder's (written_by and part_of are left out of the digests). The links are part rows: the lower
+  level's 14 and the main level's 10, with no block or occupancy rows of their own; Track Scale is one block, none of it
+  in OS Switch 7. Every level's trial names are switch-and-leg keys, so a new export's edge ids leave every row as it
   is (Readers' renumber test);
-- the block layer the readers build from those rows: device_map_as_built_reader.load's {strand: blocks} over the staging
-  drawing, by the drawing's own keys (OS placeholders and track pieces, from the first end of each piece), and the
+- the block layer the readers build from those rows: device_map_as_built_reader.load's {strand: blocks} over the lower
+  level drawing, by the drawing's own keys (OS placeholders and track pieces, from the first end of each piece), and the
   main and upper rows build_device_map.build() writes.
 
 A change here is a change to where blocks are, which needs Signal Mast Logic discovery and the owner's approval of the
@@ -85,7 +85,7 @@ STAGING_BLOCKS = (
     ("Track W-2", "track", "Brick;West Yard", "Track 3C-end"),
     ("Track West Ext", "track", "East End;Princess", "Track 23B-35B"),
 )
-# (name, part_of, trial_name) of staging's parts: pieces of track inside another block
+# (name, part_of, trial_name) of the lower level's parts: pieces of track inside another block
 STAGING_PARTS = (
     ("Track 1-3 at 1", "OS Switch 1", "Track 1B-3A 1/2"),
     ("Track 1-3 at 3", "OS Switch 3", "Track 1B-3A 2/2"),
@@ -150,7 +150,7 @@ STAGING_OCCUPANCY = (
     ("unused Block 3-8", "spare", "", "M2S307"),
 )
 
-# (name, jmri_name, layout_block, assignment) of staging's parts: each a JMRI block of its own on its block's
+# (name, jmri_name, layout_block, assignment) of the lower level's parts: each a JMRI block of its own on its block's
 # occupancy sensor, named IB:AUTO:<n> and ILB<n> by the next free number (part_bean_names)
 STAGING_PART_BEANS = (
     ("Track 1-3 at 1", "IB:AUTO:0052", "ILB52", "virtual"),
@@ -185,8 +185,8 @@ MAIN_UPPER_PARTS = (
     ("2", "Track 141-145", "OS Switch 141", "Track 141A-145A"),
 )
 
-# (level, name, trial_name) of the main and upper block rows but the parts: switch-and-leg keys, as staging's (not
-# AnyRail plan edges such as "Track e33 1"), the OS blocks keyed by their own name
+# (level, name, trial_name) of the main and upper block rows but the parts: switch-and-leg keys, as the lower level's
+# (not AnyRail plan edges such as "Track e33 1"), the OS blocks keyed by their own name
 MAIN_UPPER_TRIALS = (
     ("2", "OS Switch 101", "OS Switch 101"),
     ("2", "OS Switch 103", "OS Switch 103"),
@@ -247,7 +247,7 @@ MAIN_UPPER_TRIALS = (
     ("2", "Track Helix Outer", "Track 101A-helix"),
 )
 
-# the staging layer: {drawing key: blocks from the key's first end}
+# the lower level layer: {drawing key: blocks from the key's first end}
 STAGING_LAYER = {
     "OS 23 A-1A": ("OS Switch 23a",),
     "OS 23 A-31B": ("OS Switch 23b",),
@@ -314,14 +314,14 @@ STAGING_LAYER = {
 # (rows, sha256) of each level's block and occupancy rows but the parts, every column but written_by, part_of,
 # jmri_bean (only ever set on a level-less row), id (test_device_ids pins it) and trial_name (pinned row by row
 # above, on every level), joined by commas, one row a line, in file order. Main and upper's block rows carry
-# their jmri_name and layout_block from block_numbering.csv, assignment virtual; staging's two spare detectors have
-# detector none
+# their jmri_name and layout_block from block_numbering.csv, assignment virtual; the lower level's two spare detectors
+# have detector none
 DIGESTS = {
     "1": (90, "e9abe1ef92d6607329aea4efe20ad218f89a859acc8d47ed20ad2e1c425654ef"),
     "2": (114, "43c2b94454d0876da17f31437472be0fa673aa1d426d81f89c82226a8cff2646"),
     "3": (0, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
 }
-# cats_discipline: the owner's CATS cell on 45 staging blocks; the pins hold what the builders make
+# cats_discipline: the owner's CATS cell on 45 lower level blocks; the pins hold what the builders make
 SKIP = dict.fromkeys(
     "123", ("written_by", "trial_name", "part_of", "jmri_bean", "id", "start", "bean_comment", "cats_discipline")
 )
@@ -377,9 +377,10 @@ class Committed(unittest.TestCase):
 
     def test_every_parts_label_is_optional_on_every_level(self):
         """A part's block contents icon may be left out on every level: preferences.json's
-        optional_block_contents (staging's le_labels, the main level's le_band_labels by band) lists exactly the level's
-        parts, by block ID (the plugin reads their names from the merged view, hartlib.layout.layer_files.merged). The
-        plugin reads the list from the preferences only, so it is kept there and held to the device master here."""
+        optional_block_contents (the lower level's le_labels, the main level's le_band_labels by band) lists exactly the
+        level's parts, by block ID (the plugin reads their names from the merged view,
+        hartlib.layout.layer_files.merged). The plugin reads the list from the preferences only, so it is kept there and
+        held to the device master here."""
         import json
 
         prefs = json.loads((bdm.OVERRIDES.parent / "preferences.json").read_text(encoding="utf-8"))

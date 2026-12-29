@@ -1,12 +1,12 @@
 """The builders take the owner's cells from devices_field.csv, never back from devices_generated.csv (ADR-029
 amendment, 2026-11-21).
 
-Under a Python audit hook, build_device_map's staging rows
+Under a Python audit hook, build_device_map's lower level rows
 (staging_generated_rows, staging_switch_rows) and build_masts' owner's cells (field_rows, wiring_heads) open the generated file
 for no read at all; the names taken elsewhere (staging_part_names) and the virtual masts' ordinals
 (devices.allocated_names) are read before the hook and passed in. Outside these, a builder reads the
 generated file only to keep the other writers' rows when it writes (devices.outputs_after_rows) and for its --check
-compare, and the masts builder reads the staging rows build_device_map wrote before it (an earlier step's output).
+compare, and the masts builder reads the lower level rows build_device_map wrote before it (an earlier step's output).
 """
 
 from __future__ import annotations
@@ -86,7 +86,7 @@ class TheStagingRows(unittest.TestCase):
     def test_staging_switch_rows_read_the_field_file_and_never_the_generated_one(self):
         with opens() as got:
             rows = bdm.staging_switch_rows(devices.Files.here())
-        self.assertEqual(set(got), {FIELD})  # the field file only (wiring.csv names staging by it too)
+        self.assertEqual(set(got), {FIELD})  # the field file only (wiring.csv names the lower level by it too)
         self.assertEqual(len(rows), 80)
 
     def test_a_blanked_generated_file_gives_the_same_staging_rows(self):
@@ -97,13 +97,14 @@ class TheStagingRows(unittest.TestCase):
 
 
 class TheMasts(unittest.TestCase):
-    """device_map_as_built_masts (build_device_map.py's staging masts) reads the owner's cells by ID from the field file."""
+    """device_map_as_built_masts (build_device_map.py's lower level masts) reads the owner's cells by ID from the field
+    file."""
 
     def test_the_owners_mast_and_head_cells_come_from_the_field_file(self):
         with opens() as got:
             owned = dabm.field_by_id(devices.Files.here())
             wired = dabm.wired_heads(owned)
-        self.assertEqual(set(got), {FIELD})  # the field file only (wiring.csv names staging by it too)
+        self.assertEqual(set(got), {FIELD})  # the field file only (wiring.csv names the lower level by it too)
         self.assertIn("Mast 6LB", [r["user_name"] for r in owned.values() if r["layer"] == "mast"])
         self.assertEqual(wired["mast:5:B:west:single"]["notes"], "one high head (owner 2026-11-19); IH433 dropped")
 

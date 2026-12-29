@@ -31,9 +31,9 @@ HELIX_SOURCE = railroad.Sources.under().plan_overrides  # plan_overrides.json: t
 def band_places(overrides: Overrides) -> dict[str, tuple[int, float | None]]:
     """{band title: (level, height)} of one plan-overrides file: each `levels.bands` entry's name with its `level`
     (main and upper: 2 and 3) and its height, `below` (the cm its track lies under: 5 and 99), or, for a one-band
-    input, `level_title` with the file's own `level` (staging: 1) and no height. MapError for a band with no level, a
-    level that is not 1, 2 or 3, a height that is not a number above 0, a title two bands share, two bands at one
-    level and height, or a file that names no band."""
+    input, `level_title` with the file's own `level` (the lower level: 1) and no height. MapError for a band with no
+    level, a level that is not 1, 2 or 3, a height that is not a number above 0, a title two bands share, two bands at
+    one level and height, or a file that names no band."""
     try:
         return facts.band_places(overrides)
     except FactsError as exc:
@@ -77,7 +77,7 @@ class HelixEntry(TypedDict):
 def read_helix_tracks(path: Path | None = None) -> dict[str, HelixEntry]:
     """{plan helix track name: {block, staging_switch, level_switch, shown}} from the plan overrides (hartlib.layout.railroad
     .read_helix_tracks, which checks them): each helix track is one JMRI block, "Track <plan name>" by the ordinary
-    rule, from its staging switch to its main or upper switch; `shown` is the name a reader
+    rule, from its lower level switch to its main or upper switch; `shown` is the name a reader
     sees (preferences.json track_labels). Its FactsError as a MapError."""
     try:
         got = railroad.read_helix_tracks(path or HELIX_SOURCE)
