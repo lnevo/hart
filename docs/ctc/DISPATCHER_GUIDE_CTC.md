@@ -31,8 +31,8 @@ At CATS start, LogixNG hides **WiThrottle** (IQC:AUTO:0001). IQC:AUTO:0004 then 
 Windows `CatsConfig.xml`), not merely from `cats.jar` on the classpath. PanelPro leaves
 **HART Railroad** visible so the geographic desk still works.
 
-The CTC desk covers all three levels. Staging, main and upper are all CTC: CATS holds
-their signals. A route set up the helix from staging stops at the first signal on the
+The CTC desk covers all three levels. The lower, main and upper levels are all CTC: CATS holds
+their signals. A route set up the helix from the lower level stops at the first signal on the
 level (Mast 132RA on main, 132RB on upper) until the dispatcher clears it. The ABS desk
 (`HART_ABS.xml`) is all ABS.
 
