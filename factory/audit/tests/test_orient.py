@@ -305,10 +305,10 @@ class SiteDeployTest(unittest.TestCase):
             }
         }
         self.assertEqual(
-            self.lines(record, ((0, "2\n", ""), (1, "", ""))),
+            self.lines(record, ((0, "www/a.html\0README.md\0wiki/rulings.toml\0", ""), (1, "", ""))),
             [
                 "website: 01234567 at t (agent/x, /w, uncommitted changes)",
-                "  origin/main has 2 commit(s) under www/ that the site lacks",
+                "  origin/main has 2 changed file(s) the site build reads that the site lacks",
                 "  NOTE: the deployed commit is not on origin/main",
             ],
         )
