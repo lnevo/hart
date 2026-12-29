@@ -510,14 +510,18 @@ class OperatingFlagRefusal(unittest.TestCase):
                 self.assertNotEqual(
                     0, done.returncode, "a stub host cannot take a deploy: " + done.stdout + done.stderr
                 )
+                self.assertTrue(self.network_log.exists(), "the run stopped before it asked a host: " + done.stderr)
 
     def test_the_hook_script_reads_the_flag_file_its_environment_names(self) -> None:
-        self.operating("on", "ops session")
         payload = json.dumps({"tool_input": {"command": "make deploy-layout"}, "cwd": str(ROOT)})
-        done = subprocess.run(
-            [sys.executable, str(HOOK)], input=payload, env=self.env, capture_output=True, text=True, timeout=60
-        )
-        self.assertEqual(2, done.returncode, done.stdout + done.stderr)
+        argv = [sys.executable, str(HOOK)]
+        done = subprocess.run(argv, input=payload, env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.operating("on", "ops session")
+        done = subprocess.run(argv, input=payload, env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(2, done.returncode, done.stderr)
+        self.assertIn("the Yardmaster flag is set", done.stderr)
+        self.assertIn("ops session", done.stderr)
 
     def test_deploys_to_a_host_are_refused_while_the_flag_is_set(self) -> None:
         self.operating("on", "ops session")

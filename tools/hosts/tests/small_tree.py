@@ -51,8 +51,9 @@ while [[ $# -gt 0 ]]; do
 done
 [[ -n "$dir" ]] || { echo "Usage: stage.sh [--pi] [--win] DIR" >&2; exit 1; }
 [[ "$DO_PI" -eq 1 || "$DO_WIN" -eq 1 ]] || { DO_PI=1; DO_WIN=1; }
-echo "stage pi=$DO_PI win=$DO_WIN" >>"$HART_TEST_TMP/builds.log"
-[[ ! -f "$HART_TEST_TMP/fail_stage" ]] || { echo "stand-in: staging failed" >&2; exit 1; }
+tmp="${HART_TEST_TMP:-$HOME}" # why: the redeploy runs this under env -i, which keeps HOME only
+echo "stage pi=$DO_PI win=$DO_WIN" >>"$tmp/builds.log"
+[[ ! -f "$tmp/fail_stage" ]] || { echo "stand-in: staging failed" >&2; exit 1; }
 rm -rf "$dir"
 [[ "$DO_PI" -eq 0 ]] || { mkdir -p "$dir/pi"; cp "$TABLES" "$dir/pi/tables.xml"; }
 [[ "$DO_WIN" -eq 0 ]] || { mkdir -p "$dir/win"; cp "$TABLES" "$dir/win/tables.xml"; }
