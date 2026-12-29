@@ -109,8 +109,8 @@ class Facts:
 
 
 def lower_level_tracks() -> list[LowerLevelChain]:
-    """The lower level tracks (device_map_as_built_reader.lower_level_chains) of the lower level band as the Layout Editor
-    draws it."""
+    """The lower level tracks (device_map_as_built_reader.lower_level_chains) of the lower level band as the Layout
+    Editor draws it."""
     try:
         with pd.cache_on():
             band, _opts, _core = sdm.lower_level_band()

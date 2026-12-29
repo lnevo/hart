@@ -2,8 +2,8 @@
 amendment, 2026-11-21).
 
 Under a Python audit hook, build_device_map's lower level rows
-(lower_level_generated_rows, lower_level_switch_rows) and build_masts' owner's cells (field_rows, wiring_heads) open the generated file
-for no read at all; the names taken elsewhere (lower_level_part_names) and the virtual masts' ordinals
+(lower_level_generated_rows, lower_level_switch_rows) and build_masts' owner's cells (field_rows, wiring_heads) open the
+generated file for no read at all; the names taken elsewhere (lower_level_part_names) and the virtual masts' ordinals
 (devices.allocated_names) are read before the hook and passed in. Outside these, a builder reads the
 generated file only to keep the other writers' rows when it writes (devices.outputs_after_rows) and for its --check
 compare, and the masts builder reads the lower level rows build_device_map wrote before it (an earlier step's output).

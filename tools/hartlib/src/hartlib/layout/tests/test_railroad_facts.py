@@ -192,7 +192,8 @@ def switch_rows() -> list[dict]:
 
 
 def lower_level_rows() -> list[tuple[int, dict[str, str]]]:
-    """Lower level rows of the master in read_lower_level_rows' form: Switch 1's turnout, and a block that is no turnout."""
+    """Lower level rows of the master in read_lower_level_rows' form: Switch 1's turnout, and a block that is no
+    turnout."""
     blank = dict.fromkeys(rf.LOWER_LEVEL_COLUMNS, "")
     return [
         (2, blank | dict(layer="turnout", user_name="Switch 1", system_name="M2T1", dcc="100", cp="Brick")),

@@ -148,9 +148,9 @@ def occupancy_blocks(r: Mapping[str, str]) -> list[str]:
 def check_helix(
     band: Band, names: LowerLevelNames, stored: Mapping[str, str], helix: Mapping[str, Mapping[str, str]] | None = None
 ) -> list[str]:
-    """Each helix track of plan_overrides.json is drawn on the lower level band from its lower_level_switch, and its lower
-    level piece is that file's block (load()'s names). A strand is the helix track the name store names it by its ID
-    (`stored`: lower_level_names of the band, from the caller's data folder). The problems, one per track."""
+    """Each helix track of plan_overrides.json is drawn on the lower level band from its lower_level_switch, and its
+    lower level piece is that file's block (load()'s names). A strand is the helix track the name store names it by its
+    ID (`stored`: lower_level_names of the band, from the caller's data folder). The problems, one per track."""
     helix = plan_bands.read_helix_tracks() if helix is None else helix
     bad: list[str] = []
     for plan, h in sorted(helix.items()):
@@ -177,8 +177,8 @@ def check_helix(
 
 
 def desk_areas(path: Path = STATIONS) -> list[railroad.DeskArea]:
-    """Every level's desk areas of stations.csv (hartlib.layout.railroad_facts.read_desk_areas); LowerLevelMapError, naming the
-    file, line and station, on a row that breaks its rules."""
+    """Every level's desk areas of stations.csv (hartlib.layout.railroad_facts.read_desk_areas); LowerLevelMapError,
+    naming the file, line and station, on a row that breaks its rules."""
     try:
         return railroad.read_desk_areas(path)
     except railroad.FactsError as exc:
@@ -292,7 +292,8 @@ class _Trials:
 
 def _lower_level_lines(device_map: Path, master_rows: Sequence[Mapping[str, str]] | None) -> list[tuple[int, Row]]:
     """(line, row) of the master's level 1 rows that a device map holds: of the file at `device_map`, or of
-    `master_rows` (rows a builder is writing, numbered from 2 as a file's lines). LowerLevelMapError when there is none."""
+    `master_rows` (rows a builder is writing, numbered from 2 as a file's lines). LowerLevelMapError when there is
+    none."""
     import check_device_master as cdm  # the rules of every level's rows (it imports this module)
 
     try:
@@ -401,9 +402,9 @@ def load(band: Band, options: LoadOptions = DEFAULT_LOAD) -> LowerLevelNames:
     every row of the device master keeps (check_device_master.row_problems), any placeholder no row names, any row the drawing
     does not use, a piece of the drawing on no row or on two, a broken k/n run, or a mast row that is not well formed.
     A part (part_lines) is a JMRI block of its own on every level: its pieces are its own block, and
-    lower_level_parts gives {part: the block it is part of} (os_layer reads the blocks as the masts do). `master_rows`: the
-    master's rows as a builder writes them (build_device_map.py's lower level masts, from the block rows it makes in the
-    same run), read in place of the file at `device_map` (which then only names it in messages). with_normal False
+    lower_level_parts gives {part: the block it is part of} (os_layer reads the blocks as the masts do). `master_rows`:
+    the master's rows as a builder writes them (build_device_map.py's lower level masts, from the block rows it makes in
+    the same run), read in place of the file at `device_map` (which then only names it in messages). with_normal False
     leaves out `normal` (switches.csv's closed legs, by block name: the masts do not read it, and in a build the
     hands step writes those names only after the device map). TypeError when `options` is not a LoadOptions."""
     if not isinstance(options, LoadOptions):

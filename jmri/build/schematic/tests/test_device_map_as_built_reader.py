@@ -61,8 +61,8 @@ def numbered(rows):
 
 
 class SwitchFacts(unittest.TestCase):
-    """The lower level switches come from hartlib.layout.railroad (le_common.lower_level_switches); a file it cannot read
-    stops with LowerLevelMapError, as every other lower level map problem does."""
+    """The lower level switches come from hartlib.layout.railroad (le_common.lower_level_switches); a file it cannot
+    read stops with LowerLevelMapError, as every other lower level map problem does."""
 
     def test_closed_legs_are_the_staging_rows_of_switches_csv(self):
         # the file gives IDs; their names are the name store's

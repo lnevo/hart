@@ -70,8 +70,8 @@ MastCell = hand_lists.MastCell  # one definition, in hartlib.layout.hand_lists
 
 
 def lower_level_rows(data: Path = DATA) -> list[dict[str, str]]:
-    """The lower level's rows of the device master (hartlib.layout.railroad's read_lower_level_rows, so the master is read
-    by one loader)."""
+    """The lower level's rows of the device master (hartlib.layout.railroad's read_lower_level_rows, so the master is
+    read by one loader)."""
     return [row for _line, row in railroad.read_lower_level_rows(railroad.Sources.under(data).devices)]
 
 

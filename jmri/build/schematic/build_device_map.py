@@ -657,7 +657,8 @@ class Wanted(NamedTuple):
 def wanted(drawing: Drawing, inputs: MapInputs, check: bool = False) -> Wanted:
     """The outputs of `drawing` and `inputs`: plan_generated.json and the device master's files (`check`: each
     warning marked check-only, device_changes.check_only). MapError, a FactsError (a DevicesError is one), a
-    LowerLevelMapError (the lower level's placeholder grammar) or a LayerFileError as build() and master_outputs stop."""
+    LowerLevelMapError (the lower level's placeholder grammar) or a LayerFileError as build() and master_outputs
+    stop."""
     out = build(drawing, inputs)
     held: list[str] = []
     warn = device_changes.check_only() if check else None

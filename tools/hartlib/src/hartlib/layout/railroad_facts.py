@@ -193,8 +193,8 @@ LOWER_LEVEL_COLUMNS = (
 
 
 def read_lower_level_rows(path: Path) -> list[tuple[int, dict[str, str]]]:
-    """(line, row) of the lower level's rows of the device master in NAME_LAYERS (LOWER_LEVEL_COLUMNS, values stripped), in
-    master order, unchecked beyond the master's own checks (read_lower_level_devices checks them); a turnout's cp is
+    """(line, row) of the lower level's rows of the device master in NAME_LAYERS (LOWER_LEVEL_COLUMNS, values stripped),
+    in master order, unchecked beyond the master's own checks (read_lower_level_devices checks them); a turnout's cp is
     places.of's."""
     from . import devices
     from . import places
@@ -209,9 +209,9 @@ def read_lower_level_rows(path: Path) -> list[tuple[int, dict[str, str]]]:
 
 
 def read_lower_level_devices(path: Path, rows: list[tuple[int, dict[str, str]]] | None = None) -> LowerLevelDevices:
-    """The lower level's rows of the device master at `path` (or its `rows`, read_lower_level_rows, which keeps NAME_LAYERS
-    only), every row checked. Stops on an empty user name or a DCC address that is not a number (the master's own check
-    holds the keys unique)."""
+    """The lower level's rows of the device master at `path` (or its `rows`, read_lower_level_rows, which keeps
+    NAME_LAYERS only), every row checked. Stops on an empty user name or a DCC address that is not a number (the
+    master's own check holds the keys unique)."""
     out = []
     for line, r in read_lower_level_rows(path) if rows is None else rows:
         where = master_at(path, r["user_name"], LOWER_LEVEL, r["layer"])
@@ -305,7 +305,8 @@ def lower_level_switches(
     """Switch number -> Switch of the rows keyed by their OS block (SwitchRow.by_os, read_switch_rows of `path`;
     the lower level's today: the switches bound to the live panels, desks and USS board), in file order; hardware
     (system_name), DCC address and control point from each switch's turnout row of `devices_csv` (switch_turnouts;
-    `lower_level_rows` when the caller read them already). Stops on a switch whose first row lacks a whole-switch column, or a USS lever given twice."""
+    `lower_level_rows` when the caller read them already). Stops on a switch whose first row lacks a whole-switch
+    column, or a USS lever given twice."""
     groups = {n: rs for n, rs in switch_groups(rows, ALL_LEVELS).items() if rs[0].by_os}
     names = switch_turnouts(devices_csv, lower_level_rows, groups)
     out: dict[int, Switch] = {}
@@ -343,8 +344,8 @@ def lower_level_switches(
 def read_switches(
     path: Path, devices_csv: Path, lower_level_rows: list[tuple[int, dict[str, str]]] | None = None
 ) -> dict[int, Switch]:
-    """The lower level switches of switches.csv (lower_level_switches of read_switch_rows). Line numbers in errors count the
-    header as 1."""
+    """The lower level switches of switches.csv (lower_level_switches of read_switch_rows). Line numbers in errors count
+    the header as 1."""
     return lower_level_switches(read_switch_rows(path), path, devices_csv, lower_level_rows)
 
 

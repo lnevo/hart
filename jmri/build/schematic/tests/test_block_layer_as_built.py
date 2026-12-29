@@ -30,8 +30,8 @@ B, N = "node:west-lower-b", "north-lower-a"
 
 
 class StagingRows(RepoReadOnly, unittest.TestCase):
-    """device_map_as_built.lower_level_generated_rows over a copy of the two files: the owner's cells come from devices_field.csv, the
-    rest is the builder's, and a block with no field row, or a field row with no block, stops."""
+    """device_map_as_built.lower_level_generated_rows over a copy of the two files: the owner's cells come from
+    devices_field.csv, the rest is the builder's, and a block with no field row, or a field row with no block, stops."""
 
     @classmethod
     def setUpClass(cls):

@@ -156,9 +156,9 @@ def intermediate_entry(
 
 def generate(layer: LowerLevelLayer, planned: MastPlan) -> list[LowerLevelMast]:
     """The visible lower level masts in the columns the files take, from mast_plan.plan's home masts and intermediates
-    on the lower level band (`layer`: its block layer `names` and block lengths `cm`, plan_cm): LowerLevelMast entries in
-    the plan's order; role (hartlib.layout.devices.ROLES) is home or intermediate, as the plan places the mast. A home
-    mast stands at its switch's leg when the block boundary is there (a turnout mast), else on the anchor where the
+    on the lower level band (`layer`: its block layer `names` and block lengths `cm`, plan_cm): LowerLevelMast entries
+    in the plan's order; role (hartlib.layout.devices.ROLES) is home or intermediate, as the plan places the mast. A
+    home mast stands at its switch's leg when the block boundary is there (a turnout mast), else on the anchor where the
     switch's own OS block ends (an anchor mast, no switch); a part of the OS block (a JMRI block of its own, `parts`) is
     inside it, as mast_plan reads the layer (plan). It faces the JMRI block next to that boundary (Mast 32R: Track
     29-31), and its lengths are the JMRI blocks' (block_lengths.csv), as build_signals.check_lengths reads them. A

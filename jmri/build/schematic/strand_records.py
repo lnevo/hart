@@ -1,4 +1,5 @@
-"""The type names strand_keys.py keys every level's strands with, and the error its functions raise (LowerLevelMapError)."""
+"""The type names strand_keys.py keys every level's strands with, and the error its functions raise
+(LowerLevelMapError)."""
 
 from __future__ import annotations
 

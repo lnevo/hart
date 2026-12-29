@@ -179,9 +179,9 @@ def taken_bean_names(master: Iterable[Mapping[str, str]]) -> set[str]:
 
 
 def lower_level_part_names(files: devices.Files | None = None) -> NameMemory:
-    """({block ID: Beans} of block_numbering.csv's level 1 rows (block_numbering.lower_level_numbers), every other bean's
-    names): what part_bean_names numbers by, every name taken (taken_bean_names) so a new number is free. MapError
-    on a bad row."""
+    """({block ID: Beans} of block_numbering.csv's level 1 rows (block_numbering.lower_level_numbers), every other
+    bean's names): what part_bean_names numbers by, every name taken (taken_bean_names) so a new number is free.
+    MapError on a bad row."""
     f = files or builder().device_files()
     try:
         mine = {i: _beans(n) for i, n in block_numbering.lower_level_numbers().items()}
@@ -243,8 +243,8 @@ def startup_thrown(bands: Bands) -> frozenset[str]:
 def check_switch_ids(rows: Iterable[Mapping[str, str]]) -> None:
     """Every switch number in a lower level turnout, LCC alias or feedback ID is a switch the drawing has: it has an OS
     block ID (os:<n>, or a crossover half's os:<n>:...) among `rows`. lower_level_switch_rows makes those rows for the
-    switches of the plan graph (lower_level_switches), the drawing's blocks come from the solved plan: this holds the two
-    to each other. MapError naming each that is not."""
+    switches of the plan graph (lower_level_switches), the drawing's blocks come from the solved plan: this holds the
+    two to each other. MapError naming each that is not."""
     rows = list(rows)
     drawn = {r["id"].split(":")[1] for r in rows if r["layer"] == "block" and r["id"].startswith("os:")}
     stray = sorted(

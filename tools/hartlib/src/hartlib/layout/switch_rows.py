@@ -308,8 +308,8 @@ def read(path: Path, names: SwitchNames | Callable[[], SwitchNames] | None = Non
         _check_together(at, first_of, path)
         first_of.setdefault(n, (level, line))
         if by_os != (level == 1):
-            # only the lower level's switches are bound to the live panels (lower_level_switches, switch_turnouts) so far: a
-            # main or upper row is keyed by its half until its switches are bound
+            # only the lower level's switches are bound to the live panels (lower_level_switches, switch_turnouts) so
+            # far: a main or upper row is keyed by its half until its switches are bound
             raise FactsError(
                 f"{where}: a lower level row is keyed by its OS block and gives the device IDs of it (os_id "
                 f"os:{n}, or os:{n}:<half>) and of its legs (closed_id, thrown_id); a main or upper row "

@@ -10,13 +10,13 @@ when it has masts.
 Each mast's schematic run (schematic_edge, schematic_toward_node) is checked against the plan graph in inputs/ with
 the plan overrides' edits: the edge must exist, run between the switches named in `run`, carry the track names in
 `names`, and end at the node it heads for, whose switch is `toward`. Its lengths are checked against the lower level
-tracks (device_map_as_built_reader.lower_level_chains) and block_lengths.csv's plan lengths: edge_cm is the length of the track holding the mast's facing block, and cm_from_toward
-is 0 at a turnout leg, the whole run at an end bumper, and at an anchor the length from one end of that track to the
-boundary between the facing and protected blocks (within TOLERANCE_CM). A mast that does not fit fails the run, with
-or without --check. A mast on a balloon loop (an edge with both ends at one switch, the 107 Loop) names the switch leg
-its half leaves from in "leg" (the plugin's signals field, schematic-maps 0.1.46), which the plugin needs to tell the
-two halves apart: a switch's mast the leg it stands at, an APB intermediate the leg of the half its block is
-(mast_rule.LOOP_HALF); no other mast names one.
+tracks (device_map_as_built_reader.lower_level_chains) and block_lengths.csv's plan lengths: edge_cm is the length of
+the track holding the mast's facing block, and cm_from_toward is 0 at a turnout leg, the whole run at an end bumper, and
+at an anchor the length from one end of that track to the boundary between the facing and protected blocks (within
+TOLERANCE_CM). A mast that does not fit fails the run, with or without --check. A mast on a balloon loop (an edge with
+both ends at one switch, the 107 Loop) names the switch leg its half leaves from in "leg" (the plugin's signals field,
+schematic-maps 0.1.46), which the plugin needs to tell the two halves apart: a switch's mast the leg it stands at, an
+APB intermediate the leg of the half its block is (mast_rule.LOOP_HALF); no other mast names one.
 
 --check regenerates in memory and compares (exit 1 if a section is stale). When SCHEMATIC_PLUGIN is not set and the
 plugin submodule is not checked out or not at its pinned commit, --check prints SKIPPED and exits 0, so a checkout
@@ -201,9 +201,9 @@ def check_runs(g: Graph, rows: Sequence[Mapping[str, Any]]) -> list[str]:
 
 def lower_level_facts() -> tuple[list[dict], list[dict]]:
     """(the lower level masts, the lower level tracks with their blocks) from the lower level device map's files
-    (device_map_as_built_reader.load_signal_masts and lower_level_chains). The masts come from the files alone; the tracks need
-    the lower level band, so the schematic is solved, and the solve reads signals.json (a layer file), the file this
-    script writes. Its masts do not change the band's tracks, so a stale file is harmless; one that does not
+    (device_map_as_built_reader.load_signal_masts and lower_level_chains). The masts come from the files alone; the
+    tracks need the lower level band, so the schematic is solved, and the solve reads signals.json (a layer file), the
+    file this script writes. Its masts do not change the band's tracks, so a stale file is harmless; one that does not
     load raises SignalsError, naming the file to restore (git checkout) before running this again."""
     try:
         masts = sdm.load_signal_masts()

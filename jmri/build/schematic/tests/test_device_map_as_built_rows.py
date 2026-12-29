@@ -174,8 +174,8 @@ class SwitchSteps(unittest.TestCase):
 
 
 class StagingWiredRows(RepoReadOnly, unittest.TestCase):
-    """build_device_map.lower_level_switch_rows: the lower level's turnout, LCC alias and feedback rows take their wiring
-    cells from wiring.csv."""
+    """build_device_map.lower_level_switch_rows: the lower level's turnout, LCC alias and feedback rows take their
+    wiring cells from wiring.csv."""
 
     def rows(self, edit=None):
         text = bdm.WIRING.read_text(encoding="utf-8")

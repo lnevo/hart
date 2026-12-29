@@ -524,7 +524,8 @@ class TheSplit(TempFiles):
         self.assertEqual(got.stdout.strip().splitlines()[-1], "__main__")
 
     def test_the_staging_layer_reads_the_builders_paths_when_called(self):
-        """builder() is the builder as it is then: a patched OUT reaches lower_level_part_names, as it did in one module."""
+        """builder() is the builder as it is then: a patched OUT reaches lower_level_part_names, as it did in one
+        module."""
         self.assertIs(as_built.builder(), bdm)
         with tempfile.TemporaryDirectory() as d, unittest.mock.patch.object(bdm, "OUT", Path(d) / devices.MASTER_FILE):
             with self.assertRaises(railroad.FactsError):  # no device files there: read from the patched folder

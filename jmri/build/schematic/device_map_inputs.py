@@ -1,8 +1,8 @@
 """The device map's readers (build_device_map.py): the wiring, nodes and places it is built from.
 
 - wiring.csv (hartlib.layout.wiring, the physical wiring source): main and upper's pinned detectors (read_pins), the
-  lower level's detectors as wired (read_lower_level_pins), the helix blocks' detectors (helix_pins) and the frozen control
-  points' devices (frozen_wires).
+  lower level's detectors as wired (read_lower_level_pins), the helix blocks' detectors (helix_pins) and the frozen
+  control points' devices (frozen_wires).
 - lcos_nodes.csv level 1: the lower level's nodes (lower_level_nodes).
 - stations.csv and interlockings.csv: the places a line block joins (read_places) and the lower level's control points
   (lower_level_cps).
@@ -95,13 +95,13 @@ def read_pins(
     (device_map_schematic.read_pins). {block name: (node, input index from 0)} of wiring.csv's main and upper
     detector rows: detectors the owner put on a given input ("Block <k>" of a node, 1 to 8), which the rule then hands
     to no other block (the helix node 41). A row's level (2 or 3; the lower level's rows, level 1, are
-    read_lower_level_pins') is the level its track is looked for on. A track's block is named by its end switches (switch_a,
-    switch_b, parallel), plus `half` for a balloon loop or a track in `split` (names, split_tracks): resolved in `found`
-    (tracks with names, build_device_map.named_tracks) to the generated block name. A helix or OS block is named by its
-    id (det:<block id>): `ids` ({block id: block name} of this build's tracks) names a track by it, so a helix track
-    the owner renamed is found under its new name before the device master is written again; without `ids`, the name
-    store's (Wire.device). Stops on a track that does not resolve, a half missing from or given to a track that has
-    none, a helix block on another level, or a block given twice (wiring.read stops on the rest)."""
+    read_lower_level_pins') is the level its track is looked for on. A track's block is named by its end switches
+    (switch_a, switch_b, parallel), plus `half` for a balloon loop or a track in `split` (names, split_tracks): resolved
+    in `found` (tracks with names, build_device_map.named_tracks) to the generated block name. A helix or OS block is
+    named by its id (det:<block id>): `ids` ({block id: block name} of this build's tracks) names a track by it, so a
+    helix track the owner renamed is found under its new name before the device master is written again; without `ids`,
+    the name store's (Wire.device). Stops on a track that does not resolve, a half missing from or given to a track that
+    has none, a helix block on another level, or a block given twice (wiring.read stops on the rest)."""
     path = path or WIRING
     helix_level: dict[str, int] = {}
     for t in found:

@@ -366,10 +366,10 @@ def read_main_lines(
 ) -> list[dict]:
     """The main lines of one sheet of main_lines.csv (MAIN_LINE_COLUMNS; build_main_route.py's module text says what
     each column holds). The whole file is checked first: its columns, a known sheet on every row, a line name used
-    once per sheet, from and to given, count yes or blank, loop and double only on main_upper (lower_level_text reads neither); the sheet asked for must have a
-    line. Each stop's tracks are given by block id and come back by name (resolve_stop; `names` the name store's,
-    default hartlib.layout.devices.user_names of the repo), a `via` track (is_via_track) as it is written.
-    HandListError naming the file and line otherwise."""
+    once per sheet, from and to given, count yes or blank, loop and double only on main_upper (lower_level_text reads
+    neither); the sheet asked for must have a line. Each stop's tracks are given by block id and come back by name
+    (resolve_stop; `names` the name store's, default hartlib.layout.devices.user_names of the repo), a `via` track
+    (is_via_track) as it is written. HandListError naming the file and line otherwise."""
     if sheet not in SHEETS:
         raise HandListError(f"unknown sheet {sheet!r}: the sheets are {', '.join(SHEETS)}")
     rows, header = _dict_rows(path)

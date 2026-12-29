@@ -126,8 +126,8 @@ class Railroad:
     # inputs
     @cached_property
     def lower_level_rows(self) -> list[tuple[int, dict[str, str]]]:
-        """The lower level's rows of the device master as read, once: lower_level_devices checks every row, switches look
-        only at theirs."""
+        """The lower level's rows of the device master as read, once: lower_level_devices checks every row, switches
+        look only at theirs."""
         return read_lower_level_rows(self.sources.devices)
 
     @cached_property

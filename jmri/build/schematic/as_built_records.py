@@ -1,6 +1,6 @@
 """The records device_map_as_built_reader.py reads the lower level's rows into and gives its readers: the plugin's names
-for the lower level band (LowerLevelNames), its masts as the plugin and build_signals.py read them, and the type names of
-the shapes it passes on."""
+for the lower level band (LowerLevelNames), its masts as the plugin and build_signals.py read them, and the type names
+of the shapes it passes on."""
 
 from __future__ import annotations
 
