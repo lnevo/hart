@@ -53,8 +53,15 @@ class CrewCallBackup(unittest.TestCase):
 
     def test_keeps_seven_dailies_and_four_sunday_weeklies(self):
         (self.data / "crewcall.sqlite").write_text("db")
-        for d in range(1, 43):
-            self.run_on(f"2026-{11 + (d > 30)}-{(d - 1) % 30 + 1:02d}")
+        # why: a full history laid down by hand, so only the last week, one Sunday in it, runs the script
+        dailies = ["11-29", "11-30", "12-01", "12-02", "12-03", "12-04", "12-05"]
+        weeklies = ["11-08", "11-15", "11-22", "11-29"]
+        for sub, days in (("daily", dailies), ("weekly", weeklies)):
+            (self.out / sub).mkdir(parents=True)
+            for day in days:
+                (self.out / sub / f"2026-{day}.tar.gz").write_bytes(b"")
+        for d in range(6, 13):
+            self.run_on(f"2026-12-{d:02d}")
         self.assertEqual(self.names("daily"), [f"2026-12-{d:02d}.tar.gz" for d in range(6, 13)])
         self.assertEqual(
             self.names("weekly"), [f"{d}.tar.gz" for d in ("2026-11-15", "2026-11-22", "2026-11-29", "2026-12-06")]

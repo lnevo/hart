@@ -92,7 +92,7 @@ def run_fake(ignored: frozenset[str] = frozenset()) -> list[scenarios.CaseResult
     setter = run_twin.DeviceSetter(fake, {"IT1": run_twin.Feedback("IS9R", "IS9N"), "IT2": None})  # type: ignore[arg-type]
     setter.set_all_known(SENSORS)
     cases = scenarios.plan_cases(pairs, SENSORS, TURNOUTS)
-    return scenarios.run_cases(fake, setter, cases, wait=0.6, settle=run_twin.NO_SETTLE)  # type: ignore[arg-type]
+    return scenarios.run_cases(fake, setter, cases, wait=0.05, settle=run_twin.NO_SETTLE)  # type: ignore[arg-type]
 
 
 class PlanTest(unittest.TestCase):
@@ -370,11 +370,16 @@ class SetterTest(unittest.TestCase):
     def test_await_aspect_hold_and_timeout(self) -> None:
         client = mock.Mock()
         client.request.return_value = {"aspect": "Stop"}
-        aspect, ok = run_twin.await_aspect(client, "M", lambda a: a == "Stop", wait=2.0, pause=run_twin.Pause(hold=0.3))
-        self.assertEqual((aspect, ok), ("Stop", True))
-        self.assertGreater(client.request.call_count, 1)  # the hold kept it polling
-        aspect, ok = run_twin.await_aspect(client, "M", lambda a: a == "Clear", wait=0.3)
-        self.assertEqual((aspect, ok), ("Stop", False))
+        now = [0.0]  # why: a clock that only sleep() moves, so neither the hold nor the timeout is waited out
+        clock = mock.Mock(monotonic=lambda: now[0], sleep=lambda s: now.__setitem__(0, now[0] + s))
+        with mock.patch.object(run_twin, "time", clock):
+            aspect, ok = run_twin.await_aspect(
+                client, "M", lambda a: a == "Stop", wait=2.0, pause=run_twin.Pause(hold=0.3)
+            )
+            self.assertEqual((aspect, ok), ("Stop", True))
+            self.assertGreater(client.request.call_count, 1)  # the hold kept it polling
+            aspect, ok = run_twin.await_aspect(client, "M", lambda a: a == "Clear", wait=0.3)
+            self.assertEqual((aspect, ok), ("Stop", False))
 
     def test_await_aspect_reads_nothing_before_the_settle_time(self) -> None:
         client = mock.Mock()

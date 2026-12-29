@@ -62,7 +62,8 @@ class Api(unittest.TestCase):
         )
         handler.log_message = lambda *a: None  # type: ignore[method-assign]
         self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
-        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        # why: shutdown() waits for serve_forever to look, every 0.5 s unless told
+        threading.Thread(target=self.httpd.serve_forever, args=(0.01,), daemon=True).start()
         self.addCleanup(self.httpd.server_close)
         self.addCleanup(self.httpd.shutdown)
         self.base = f"http://127.0.0.1:{self.httpd.server_address[1]}"
