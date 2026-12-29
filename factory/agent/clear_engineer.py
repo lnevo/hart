@@ -33,7 +33,7 @@ ANY_NAME = re.compile(r"\bengineer \d+\b|\bwindows engineer\b", re.I)
 EVERYONE = re.compile(r"\ball engineers\b", re.I)
 EVERY_CLOUD = re.compile(r"\bcloud engineers\b|\bcloud engineer\b(?! \d)", re.I)
 AN_ORDER = re.compile(r"\b(?:BRIEF|ORDERS?)\b", re.I)
-BRIEF = re.compile(r"\bJOB (\d+)\b[^:(]*\bBRIEF\b", re.I)
+JOB = re.compile(r"\bJOBS? (\d+)", re.I)
 # why: the route of tools/hosts/win_run.sh
 ROUTE = (
     'source tools/env/load_env.sh && exec ssh -o ConnectTimeout=8 -o LogLevel=ERROR -p "${HART_WIN_SSH_PORT:-2222}"'
@@ -49,8 +49,8 @@ hash=$(printf '%s' "$look" | sha256sum | cut -c1-64)
 TYPE = """if [ "$hash" != SEEN ]; then exit 4; fi
 tmux send-keys -t $pane C-u; sleep 1
 tmux send-keys -t $pane -l /clear; sleep 1
-look=$(tmux capture-pane -p -t $pane) ours=no
-case "$look" in *"❯ /clear"*|*"❯\u00a0/clear"*|*"> /clear"*|*">\u00a0/clear"*) ours=yes;; esac
+look=$(tmux capture-pane -p -t $pane) ours=no typed="/clear"$'\\n'"─"
+case "$look" in *"❯ $typed"*|*"❯\u00a0$typed"*|*"> $typed"*|*">\u00a0$typed"*) ours=yes;; esac
 case "$look" in *"esc to interrupt"*) ours=no;; esac
 if [ $ours = no ]; then tmux send-keys -t $pane C-u; exit 4; fi
 tmux send-keys -t $pane Enter; sleep 12
@@ -94,21 +94,14 @@ def result_job(name: str, comment: Any) -> int | None:
     return int(m[1]) if m else None
 
 
-def briefs(name: str, comments: list[Any]) -> list[tuple[int, str]]:
-    return [(int(job), c["createdAt"]) for c in comments if concerns(name, c) for job in BRIEF.findall(first_line(c))]
+def ordered_jobs(name: str, comments: list[Any]) -> list[int]:
+    lines = [first_line(c) for c in comments if concerns(name, c)]
+    return [int(job) for line in lines if AN_ORDER.search(line) for job in JOB.findall(line)]
 
 
 def check_notes(name: str, now: datetime, run: Run) -> tuple[int, int]:
     # why: returns the notes' time, which the Windows handover may not be older than, and the context reading
-    def enough(comments: list[Any]) -> bool:
-        # why: the pages go by time of change, so an unread comment is no newer than the last one read; a later job's
-        # brief may be older than a delayed result, but not than that result's own brief
-        if (last := newest(name, comments)) is None or comments[-1]["updatedAt"] > last["createdAt"]:
-            return False
-        job = result_job(name, last)
-        return job is None or any(n == job and comments[-1]["updatedAt"] <= at for n, at in briefs(name, comments))
-
-    if (got := engineer.ask(now, run, enough)) is None or not (note := got[1].get(name)):
+    if (got := engineer.ask(now, run, every=True)) is None or not (note := got[1].get(name)):
         raise Refused(f"the notes of {name} or the comments of PR #2780 could not be read")
     line = engineer.reading(note, now)
     if line is None or line[1]["name"] != name:
@@ -120,8 +113,8 @@ def check_notes(name: str, now: datetime, run: Run) -> tuple[int, int]:
         raise Refused("PR #2780 has no brief or result of it")
     if (job := result_job(name, last)) is None:
         raise Refused(f"the newest comment on PR #2780 for it is not its result: {first_line(last)[:80]!r}")
-    if later := [n for n, _ in briefs(name, got[0]) if n > job]:
-        raise Refused(f"its newest result on PR #2780 is of JOB {job}, and JOB {max(later)} has a brief for it")
+    if (ordered := max(ordered_jobs(name, got[0]), default=job)) > job:
+        raise Refused(f"its newest result on PR #2780 is of JOB {job}, and JOB {ordered} has a brief or order for it")
     return int(datetime.fromisoformat(note["updatedAt"]).timestamp()), line[1]["context"]
 
 

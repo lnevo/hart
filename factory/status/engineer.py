@@ -4,7 +4,6 @@ import json
 import re
 import subprocess
 import sys
-from collections.abc import Callable
 from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -78,10 +77,10 @@ def rows(comments: list[Any], now: datetime) -> list[dict[str, Any]]:
 
 
 def ask(
-    now: datetime, real: Run | None = None, enough: Callable[[list[Any]], bool] = lambda _comments: True
+    now: datetime, real: Run | None = None, every: bool = False
 ) -> tuple[list[Any], dict[str, dict[str, Any]]] | None:
-    # why: the PR's comments changed in the window, and older ones until enough, then by name each notes file in a
-    # comment's shape; None when any part was not read
+    # why: the PR's comments changed in the window, or every one, and by name each notes file in a comment's shape;
+    # None when any page was not read
     def alone(cmd: list[str], **kw: Any) -> subprocess.CompletedProcess[str]:
         # why: these rows are extra; their late or offline answer must not mark GitHub down for the build's other reads
         try:
@@ -102,7 +101,7 @@ def ask(
             repo = json.loads(done.stdout)["data"]["repository"]
             page = repo["pullRequest"]["comments"]
             comments += page["nodes"]
-            if not page["pageInfo"]["hasNextPage"] or (comments[-1]["updatedAt"] < oldest and enough(comments)):
+            if not page["pageInfo"]["hasNextPage"] or (not every and comments[-1]["updatedAt"] < oldest):
                 break
             after = ["-f", f"after={page['pageInfo']['endCursor']}"]
         notes = {}

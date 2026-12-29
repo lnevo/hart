@@ -73,7 +73,7 @@ class ClearEngineer(unittest.TestCase):
             body = json.loads(crew.github(*page, notes=notes, at=self.pushed.isoformat(), more=more))
             repo = body["data"]["repository"]
             repo[f"n{clear_engineer.engineer.NAMES.index(name)}"] = repo["n1"]
-            self.fake.pages.append(json.dumps(body))
+            self.fake.pages.append(json.dumps(body) if page else "")  # why: an empty page stands for a failed read
         text = io.StringIO()
         with contextlib.redirect_stdout(text), contextlib.redirect_stderr(text):
             code = clear_engineer.main(["--name", name, "--idle", idle], self.fake)
@@ -149,16 +149,25 @@ class ClearEngineer(unittest.TestCase):
 
     def test_a_delayed_result_does_not_hide_the_brief_of_a_later_job(self) -> None:
         late = said("JOB 93 RESULT (Cloud Engineer 2)", 5)
-        for line in ("JOB 94 BRIEF: Cloud Engineer 2", "Job 94 brief for engineer 2", "JOB 94 BRIEF (read-only)"):
+        for line in (
+            "JOB 94 BRIEF: Cloud Engineer 2",
+            "Job 94 brief for engineer 2",
+            "JOB 94 BRIEF (read-only)",
+            "JOB 94 (read-only) BRIEF: Cloud Engineer 2",
+            "Brief: JOB 94 for Engineer 2",
+            "ORDER, JOBS 94 and 95, to CLOUD ENGINEER 2",
+        ):
             with self.subTest(line=line):
                 self.refused("JOB 94 has a brief", [late, said(line, 30)])
         self.assertEqual(self.clear([late, said("JOB 94 BRIEF: Cloud Engineer 1", 30)])[0], 0)
-        # why: that brief may be days old, so pages are read back to the brief of the result's own job
+
+    def test_every_page_is_read_and_a_page_not_read_refuses(self) -> None:
+        # why: JOB 93 was briefed again after JOB 94, so its own brief does not end the search
         day = 24 * 60
-        page = [late, said("other", 2 * day)]
-        old = [said("JOB 94 BRIEF: Cloud Engineer 2", 3 * day), said("JOB 93 BRIEF: Cloud Engineer 2", 4 * day)]
-        self.refused("JOB 94 has a brief", page, old)
-        self.assertEqual(self.clear(page, old[1:])[0], 0)
+        page = [said("JOB 93 RESULT (Cloud Engineer 2)", 5), said("JOB 93 BRIEF: Cloud Engineer 2", 2 * day)]
+        self.refused("JOB 94 has a brief", page, [said("JOB 94 BRIEF: Cloud Engineer 2", 3 * day)])
+        self.assertEqual(self.clear(page, [said("JOB 92 BRIEF: Cloud Engineer 2", 3 * day)])[0], 0)
+        self.refused("could not be read", page, [])
 
     def test_a_result_newer_than_the_notes_passes_and_an_older_brief_changed_later_does_not_hide_it(self) -> None:
         self.assertEqual(self.clear([said("JOB 9 RESULT (Cloud Engineer 2)", 1)])[0], 0)
@@ -199,6 +208,25 @@ class ClearEngineer(unittest.TestCase):
         self.assertEqual(
             [s.split("$pane ")[1] for s in typed.splitlines() if "send-keys" in s][1], "-l /clear; sleep 1"
         )
+
+    def test_enter_is_sent_only_with_clear_on_the_input_line_itself(self) -> None:
+        stub = """hash=x pane=p; sleep() { :; }
+tmux() { if [ "$1" = capture-pane ]; then printf '%s\\n' "$PANE"; else echo "${*: -1}" >&2; fi; }
+"""
+        box = "─" * 20
+        for pane, keys in (
+            (f"{box}\n❯ /clear\n{box}\n", ["C-u", "/clear", "Enter"]),
+            (f"{box}\n❯\u00a0/clear\n{box}\n", ["C-u", "/clear", "Enter"]),
+            (f"❯ /clear\n  done\n{box}\n❯ 1. Yes\n{box}\n", ["C-u", "/clear", "C-u"]),
+            (f"{box}\n❯ /clear\n{box}\n esc to interrupt", ["C-u", "/clear", "C-u"]),
+        ):
+            with self.subTest(pane=pane):
+                script = stub + clear_engineer.TYPE.replace("SEEN", "x")
+                env = {"PANE": pane, "PATH": "/usr/bin:/bin"}
+                done = subprocess.run(
+                    ["bash", "-s"], input=script, env=env, capture_output=True, text=True, check=False
+                )
+                self.assertEqual((done.stderr.split(), done.returncode), (keys, 0 if "Enter" in keys else 4))
 
     def test_a_busy_pane_a_question_or_typed_text_is_left_alone(self) -> None:
         for pane in (
