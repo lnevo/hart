@@ -1,7 +1,7 @@
 {
   "_note": "written by publish_draft.py when it publishes; --check skips the drawing while it matches",
   "inputs": {
-    "helix_labels.py": "918a625400a41c4c9969d74be19adbf572fc5ade725b1e209428ea72bd01e3db",
+    "helix_labels.py": "2179056af983f6d370a4dcc31b356cbc6cffdc3bb9f9a76568f39dad602e2af0",
     "helix_to_labels": "False",
     "inputs/main.json": "6734aa5052cc00e4249f381f9af05f2b27dee26d8a6fc0e39293e9fa6d10bb49",
     "inputs/staging.json": "09d274077d2881c78c6cbb1ba2ba5769513c020909ca50732d08b0ef6b1ffd2c",

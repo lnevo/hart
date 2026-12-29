@@ -4,6 +4,7 @@ tag at the same end in place of the words. The drawing is laid out with the word
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 from typing import Any
@@ -19,7 +20,8 @@ class HelixLabelError(Exception):
 
 
 def words_off(data: Path) -> bool:
-    return layer_files.read_file("preferences", data)["main_upper"].get(layer_files.HELIX_TO_LABELS) is False
+    whole = json.loads(layer_files.path("preferences", data).read_text(encoding="utf-8"))
+    return whole.get("main_upper", {}).get(layer_files.HELIX_TO_LABELS) is False
 
 
 def sheet(svg: str, data: Path) -> str:
