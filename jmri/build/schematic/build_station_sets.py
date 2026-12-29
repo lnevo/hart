@@ -220,7 +220,7 @@ def generated_keys(cps, stations) -> dict:
     over["control_points"] = {c.name: {"switches": list(c.switches), "code": c.code} for c in cps}
     over["station_tracks"] = {s.name: list(s.tracks) for s in stations if s.tracks is not None}
     over["_control_points"] = (
-        "Written by jmri/build/schematic/build_staging_sets.py from stations.csv (stations, "
+        "Written by jmri/build/schematic/build_station_sets.py from stations.csv (stations, "
         "station_tracks, and control_points: the desk areas, by desk_code); edit that "
         "file, not these keys."
     )
@@ -237,7 +237,7 @@ def generated_preferences(sheets, stations, section: str) -> dict:
     """The keys of preferences_generated.json's `section` this writes, from sheets.csv and stations.csv."""
     note = (
         "Layer 3: the station sheets `schematic detail` draws, name to switches. May overlap the stations "
-        f"(stations.csv). {SECTION_NOTES.get(section, '')}Written by jmri/build/schematic/build_staging_sets.py from "
+        f"(stations.csv). {SECTION_NOTES.get(section, '')}Written by jmri/build/schematic/build_station_sets.py from "
         "sheets.csv (each sheet the sorted union of its stations' switches); edit that file, not this key."
     )
     return {"detail_sheets": {s.name: sheet_switches(s, stations) for s in sheets}, "_detail_sheets": note}

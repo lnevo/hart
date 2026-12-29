@@ -345,7 +345,7 @@
    ]
   },
   "_main_lines": "The main flags of the `name` edit and milepost_route are written by jmri/build/schematic/build_main_route.py from the staging rows of main_lines.csv; edit that file, not these.",
-  "_control_points": "Written by jmri/build/schematic/build_staging_sets.py from stations.csv (stations, station_tracks, and control_points: the desk areas, by desk_code); edit that file, not these keys."
+  "_control_points": "Written by jmri/build/schematic/build_station_sets.py from stations.csv (stations, station_tracks, and control_points: the desk areas, by desk_code); edit that file, not these keys."
  },
  "main_upper": {
   "_layer": 1,
