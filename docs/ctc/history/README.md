@@ -1,9 +1,10 @@
 # Panel build history (USS CTC, CATS, Layout Editor)
 
-Index of the dated screenshots kept to show how the USS CTC, CATS and Layout Editor panels grew.
+Index of the dated screenshots kept to show how the USS CTC, CATS and Layout Editor panels grew, used for the evolution videos.
 
 Chronological screenshots captured while building the **Panel** USS machine
-(`jmri/layouts/hart/parked/ctc/GUIObjects.xml`, 15 columns). Background: [`HOW_WE_BUILT_CTC.md`](../../../archive/history/docs/ctc/HOW_WE_BUILT_CTC.md).
+(`jmri/layouts/hart/parked/ctc/GUIObjects.xml`, 15 columns). Used for the stop-motion
+evolution video and [`HOW_WE_BUILT_CTC.md`](../../../archive/history/docs/ctc/HOW_WE_BUILT_CTC.md).
 
 | Order | File | Stage |
 |------:|------|-------|
@@ -24,12 +25,25 @@ Chronological screenshots captured while building the **Panel** USS machine
 | 15 | `Screenshot 2026-09-28 at 4.37.37 PM.png` | Public names: Track S-1, Track EH-1, Track K-1 |
 | 16 | `uss_ctc_20261111_panelpro.png` | Princess mains redrawn from the CATS desk; every signal icon in view |
 
-Frame 16 was painted by PanelPro on the Pi through `jmri_cmd_watcher`, with the USS CTC runtime turned on so the lever lamps report (the levers read ? while it is off). Frames 12 to 16 show a wider machine.
+Frame 16 was painted by PanelPro on the Pi through `jmri_cmd_watcher`, with the USS CTC runtime turned on so the lever lamps report (the levers read ? while it is off). Frames 12 to 16 show a wider machine, so the CTC film (`tools/ctc_history/film_ctc.py`) crops them with fixed boxes (`EXPLICIT_CROPS`) instead of the fixed-width alignment.
 
-The six `le_panel_*.png` captures are the Layout Editor panel: 20 May, 7 June, 20 August and 31 August 2026, copied from the Desktop on 2026-11-09, then the hand-drawn panel of 15 November and the generated one of 16 November.
+The films are not run or added to unless the owner asks for a refresh.
 
-The CATS panel's dated screenshots (8 and 9 Aug 2026, and `cats_dispatcher_20260826_123325.png`, routes lined in green) are in `media/screenshots/` (gitignored).
+All four site films run at one pace: 0.4 s a version and the last frame held 2 s, set in `tools/hartlib/src/hartlib/film_pace.py` (`STEP_S`, `FINAL_HOLD_S`), so a film grows as versions are added. The CTC film's GIF is a local file the site does not use; it samples at 5 fps so every 0.4 s version shows.
 
-The system schematic's pictures are in `media/schematic-evolution/` (gitignored), one for each committed version of the drawing. After a commit that changes it, `hart-python jmri/build/schematic/evolution.py` adds the new ones. Screenshots of the other panels are taken by hand: add each here with its date in the name and a row above.
+Stop-motion outputs (`CTC_Panel_Evolution.gif`, `.mp4`, `CTC_Evolution_crops/`) are
+generated locally and gitignored; the copies the site uses live in `www/assets/behind/panel-evolution/`. Regenerate:
 
-The four videos on `www/behind/panel-evolution.html` were made from these pictures up to November 2026 and are no longer made; the finished files are in `www/assets/behind/panel-evolution/`.
+```bash
+python3 tools/ctc_history/films.py ctc    # CTC_Panel_Evolution.mp4 and .gif
+python3 tools/ctc_history/films.py cats   # CATS_Panel_Evolution.mp4 and cats-poster.jpg
+python3 tools/ctc_history/films.py le     # LE_Panel_Evolution.mp4 and le-poster.jpg
+```
+
+The CATS panel film comes from dated screenshots in `media/screenshots/` (gitignored,
+8 to 9 Aug 2026); `films.py cats` crops each to the panel and builds
+`CATS_Panel_Evolution.mp4`. Override the source folder with `HART_SCREENSHOTS`.
+
+The CATS film gained `cats_dispatcher_20260826_123325.png` (routes lined in green), copied from the Desktop into `media/screenshots/` on 2026-11-09.
+
+The Layout Editor panel film uses the six `le_panel_*.png` captures in this folder (20 May, 7 June, 20 August and 31 August 2026, copied from the Desktop on 2026-11-09, then the hand-drawn panel of 15 November and the generated one of 16 November). `films.py le` builds `LE_Panel_Evolution.mp4` and `le-poster.jpg`. The site copies of all three films and their posters live in `www/assets/behind/panel-evolution/`. The schematic film is not made here: `python3 jmri/build/schematic/evolution.py --site` makes `schematic-evolution.mp4` (0.4 s a version, the last held 2 s) and `schematic-poster.jpg` from the committed drawings and sets the version count on the page; `evolution.py --check` says when the page is behind.
