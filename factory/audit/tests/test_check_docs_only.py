@@ -25,8 +25,6 @@ import hartlib.root  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/audit", "factory/ci")
 import changed_kind  # noqa: E402
-import docs_unit_tests  # noqa: E402
-import unit_decls  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
 from hartlib.layout import devices  # noqa: E402
@@ -91,6 +89,7 @@ class Scratch:
             self.write("tools/hosts/profile_tables_guard.sh", GUARD_STUB)
             self.write("factory/ci/docs_checks.sh", DOCS_STUB)
             self.write("factory/ci/guards.sh", NO_GUARDS_STUB)
+            self.write("factory/ci/select_checks.py", "")
             self.write("numpy.py", "raise SystemExit(1)\n")
         self.commit("base")
         git(self.repo, "update-ref", "refs/remotes/origin/main", "HEAD")
@@ -280,8 +279,6 @@ class OneList(unittest.TestCase):
             (repo / "tools/env").mkdir(parents=True)
             shutil.copy(ROOT / "tools/env/repo_python.sh", repo / "tools/env/repo_python.sh")
             (repo / "lines").write_text("".join(manifest.shell_line(s) + "\n" for s in docs))
-            units = docs_unit_tests.lines(docs_unit_tests.tests())
-            (repo / "units").write_text("".join(line + "\n" for line in units))
             bin_dir = repo / "bin"
             bin_dir.mkdir()
             # a python3 that answers the manifest's docs-only lines, logs each other script and fails the retired-paths
@@ -289,7 +286,6 @@ class OneList(unittest.TestCase):
             (bin_dir / "python3").write_text(
                 "#!/usr/bin/env bash\n"
                 f'if [[ "$*" == "factory/pipeline/manifest.py jobs check --docs-only" ]]; then cat "{repo}/lines"; exit 0; fi\n'
-                f'if [[ "$1" == factory/ci/docs_unit_tests.py ]]; then cat "{repo}/units"; exit 0; fi\n'
                 'if [[ "$1" == factory/ci/unit_env.py ]]; then case "${2:-}" in --defaults) echo HART_EVENTS_DIR=off; exit 0;; --forced) echo HART_WIN_SSH=unit@x.invalid; exit 0;; esac; fi\n'
                 'if [[ "$1" == factory/ci/unit_env.py ]]; then echo GITHUB_REF; exit 0; fi\n'
                 'if [[ "$1" == factory/pipeline/manifest.py ]]; then echo "manifest.py: not the docs-only list: $*" >&2; exit 1; fi\n'
@@ -305,171 +301,10 @@ class OneList(unittest.TestCase):
                 ["bash", str(repo / "factory/ci/docs_checks.sh")], env=env, capture_output=True, text=True, timeout=30
             )
             self.assertEqual(1, done.returncode)
-            self.assertEqual(len(docs) + len(units), len(re.findall(r"^ran ", done.stdout, re.M)), done.stdout)
-            self.assertEqual(len(docs) + len(units), len(re.findall(r"^--- ", done.stdout, re.M)), done.stdout)
+            self.assertEqual(len(docs) + 2, len(re.findall(r"^ran ", done.stdout, re.M)), done.stdout)
+            self.assertEqual(len(docs) + 2, len(re.findall(r"^--- ", done.stdout, re.M)), done.stdout)
             self.assertIn("quick docs checks FAILED: retired-paths", done.stdout)
         return docs, repo
-
-
-def check_sh_list(name: str) -> set[str]:
-    """The names in one of check.sh's space-separated lists (SLOW, BY_CLASS, LE_TESTS), every assignment added up.
-    Read from the shell source: check.sh has no mode that prints its job plan without running the jobs."""
-    text = (ROOT / "factory/check.sh").read_text(encoding="utf-8")
-    found = re.findall(rf'^\s*(?:\[\[[^\]]*\]\]\s*\|\|\s*)?{name}\+?="([^"]*)"', text, re.M)
-    if not found:
-        raise AssertionError(f"factory/check.sh: no {name}= list")
-    return {w for words in found for w in words.split()}
-
-
-class DocsUnitTests(unittest.TestCase):
-    """The unit tests docs_checks.sh runs: factory/ci/docs_unit_tests.py makes them from the unit-job declarations of
-    what reads docs (factory/ci/unit_decls.py), so every declaration on docs is run or left out with a reason."""
-
-    def test_the_private_hosts_scan_runs_on_the_docs_path(self) -> None:
-        stamps = {t.stamp for t in docs_unit_tests.tests()}
-        self.assertIn("unit-guards test_private_hosts", stamps)
-
-    def test_the_real_list_runs_as_check_sh_names_its_tests(self) -> None:
-        tests = docs_unit_tests.tests()
-        self.assertIn(
-            (
-                "unit-jmri test_speedmatch_distance",
-                "jmri/layouts/hart/scripts/tests",
-                "test_speedmatch_distance.py",
-                "RunnerSource.",
-            ),
-            tests,
-        )
-        check_sh = (ROOT / "factory/check.sh").read_text(encoding="utf-8")  # the folders it discovers are in its text
-        for stamp, folder, file, _k in tests:
-            with self.subTest(stamp):
-                self.assertIn(folder, check_sh)
-                # check.sh runs these files under another job name (the Layout Editor job, one job per class)
-                self.assertNotIn(file.removesuffix(".py"), check_sh_list("LE_TESTS"))
-                self.assertNotIn(file, check_sh_list("BY_CLASS"))
-        done = subprocess.run(
-            [sys.executable, str(ROOT / "factory/ci/docs_unit_tests.py")], capture_output=True, text=True, timeout=60
-        )
-        self.assertEqual((0, docs_unit_tests.lines(tests)), (done.returncode, done.stdout.splitlines()), done.stderr)
-
-    def test_each_k_filter_names_a_test_class_of_its_file(self) -> None:
-        for stamp, folder, file, k in docs_unit_tests.tests():
-            if k is None:
-                continue
-            with self.subTest(stamp):
-                done = subprocess.run(
-                    [sys.executable, str(ROOT / "factory/audit/test_classes.py"), str(ROOT / folder / file)],
-                    capture_output=True,
-                    text=True,
-                    timeout=60,
-                )
-                self.assertEqual(0, done.returncode, done.stderr)
-                classes = {c.split(".")[-1] for c in done.stdout.split()}
-                self.assertIn(k.split(".")[0], classes, f"-k {k} names no test class of {file}")
-
-    def stamps(self, extra: dict, by_kind: dict | None = None, docs_k: dict | None = None):
-        """A stand-in for unit_decls with only these declarations."""
-        return type(
-            "Stamps",
-            (),
-            {"BY_KIND": by_kind or {"unit-guards": ("tools/**/*",)}, "EXTRA": extra, "DOCS_K": docs_k or {}},
-        )
-
-    def test_problems_fail_the_list_and_name_the_reason(self) -> None:
-        real = "unit-guards test_name_copies"
-        cases = (
-            (self.stamps({}), {}, "no unit test is declared on docs/ or wiki/ outside LEFT_OUT"),
-            (
-                self.stamps({real: ("docs/**/*",)}),
-                {"unit-guards test_gone": "x"},
-                "LEFT_OUT names 'unit-guards test_gone'",
-            ),
-            (self.stamps({real: ("docs/**/*",)}, {"unit-guards": ("wiki/**/*",)}), {}, "'unit-guards' is declared"),
-            (self.stamps({"unit-guards test_no_such_file": ("docs/**/*",)}), {}, "test_no_such_file.py is gone"),
-            (self.stamps({real: ("docs/**/*",)}, docs_k={"unit-jmri test_x": "A."}), {}, "DOCS_K names 'unit-jmri"),
-            (self.stamps({real: ("docs/**/*",)}, docs_k={real: "A; rm"}), {}, "is not a class or test name"),
-        )
-        for stamps, left_out, why in cases:
-            with self.subTest(why), self.assertRaisesRegex(docs_unit_tests.Problem, why):
-                docs_unit_tests.tests(stamps, left_out)
-        self.assertEqual(
-            [docs_unit_tests.UnitTest(real, "factory/audit/tests", "test_name_copies.py", "Copies.")],
-            docs_unit_tests.tests(self.stamps({real: ("docs/x.md",)}, docs_k={real: "Copies."}), {}),
-        )
-        self.assertEqual(
-            docs_unit_tests.lines(docs_unit_tests.tests(self.stamps({real: ("docs/x.md",)}), {})),
-            [
-                "unit-guards-test_name_copies python3 -m unittest discover -b -q -s factory/audit/tests "
-                "-p test_name_copies.py"
-            ],
-        )
-        with (
-            mock.patch.object(docs_unit_tests, "tests", side_effect=docs_unit_tests.Problem("none")),
-            mock.patch("sys.stderr"),
-        ):
-            self.assertEqual(1, docs_unit_tests.main())
-
-    def test_the_probe_reads_patterns_as_make_panels_does(self) -> None:
-        covers = docs_unit_tests.covers_markdown_docs
-        self.assertTrue(covers(("**/*",)))
-        self.assertTrue(covers(("docs/jmri/**/*",)))
-        self.assertTrue(covers(("docs/INDEX.md",)))
-        self.assertFalse(covers(("**/*.py", "www/**/*", "tools/**/*")))
-        self.assertFalse(covers(("docs/x.json",)))
-        self.assertTrue(covers(("docs/jmri/*/**/*",)))  # a wildcard segment in the middle
-        self.assertTrue(covers(("wiki/*/notes/*.md",)))
-        self.assertTrue(covers(unit_decls.AGENT_DOCS))
-        self.assertTrue(covers((".claude/skills/*/SKILL.md",)))
-        self.assertFalse(covers(unit_decls.CODE))
-
-    def test_the_tests_that_read_agent_docs_run_on_the_docs_path(self) -> None:
-        # a skill or subagent Markdown change is docs (changed_kind.CLAUDE_DOCS): every test declared on those files
-        # runs on the docs path or is left out with its reason
-        readers = {k for k, v in unit_decls.EXTRA.items() if set(unit_decls.AGENT_DOCS) <= set(v)}
-        self.assertIn("unit-guards test_manifest_scans", readers)
-        run = {stamp for stamp, *_ in docs_unit_tests.tests()}
-        self.assertEqual(set(), readers - run - set(docs_unit_tests.LEFT_OUT))
-
-    def test_the_tests_that_read_a_subagent_file_run_on_the_docs_path(self) -> None:
-        run = {t.stamp.removeprefix("unit-guards "): t.k for t in docs_unit_tests.tests()}
-        want = {"test_workflows": "Lane.", "test_guards_run_hook": "EveryHookUsesIt."}
-        self.assertEqual(want, {name: run.get(name) for name in want})
-
-    def test_every_claude_file_is_code_or_an_agent_doc(self) -> None:
-        # the unit suites declare .claude/ code whole (unit_decls.CLAUDE_CODE in CODE) and the agent docs only where
-        # read: each tracked file under .claude/ is in exactly one, and the agent docs are what changed_kind calls docs
-        files = subprocess.run(
-            ["git", "-C", str(ROOT), "ls-files", ".claude"], capture_output=True, text=True, check=True
-        ).stdout.splitlines()
-        self.assertTrue(files)
-        for path in files:
-            with self.subTest(path):
-                code = any(_glob(path, pat) for pat in unit_decls.CODE)
-                doc = any(_glob(path, pat) for pat in unit_decls.AGENT_DOCS)
-                self.assertNotEqual(
-                    code,
-                    doc,
-                    "in both or in neither of unit_decls.CLAUDE_CODE and AGENT_DOCS: "
-                    "add its kind to CLAUDE_CODE, or name it so changed_kind.is_docs agrees",
-                )
-                self.assertEqual(doc, changed_kind.is_docs(path))
-
-    def test_a_skill_doc_reruns_no_whole_suite_and_a_hook_reruns_them_all(self) -> None:
-        units = {k: v for k, v in unit_decls.BY_KIND.items() if k.startswith("unit-")}
-        for doc in (".claude/skills/deploy/SKILL.md", ".claude/agents/panel-tracer.md"):
-            with self.subTest(doc):
-                self.assertEqual([], [k for k, pats in units.items() if any(_glob(doc, p) for p in pats)])
-        for code in (".claude/hooks/main_guard.py", ".claude/settings.json", "factory/agent/events.py"):
-            with self.subTest(code):
-                # why: the traced kinds declare their traced reads only (ADR-037, amendment of 2026-12-15)
-                missed = [k for k, pats in units.items() if not any(_glob(code, p) for p in pats)]
-                self.assertEqual([], [k for k in missed if k not in unit_decls.GATED])
-
-    def test_check_sh_lists_are_read(self) -> None:
-        self.assertIn("test_build_layout_le", check_sh_list("LE_TESTS"))
-        self.assertIn("test_deploy_gates.py", check_sh_list("BY_CLASS"))
-        with self.assertRaisesRegex(AssertionError, "no NOPE= list"):
-            check_sh_list("NOPE")
 
 
 # ---- changed_kind.py on example path lists
@@ -519,10 +354,6 @@ class Kinds(unittest.TestCase):
         script = ROOT / "factory" / "ci" / "changed_kind.py"
         out = subprocess.run([sys.executable, str(script)], input="wiki/a.md\n", capture_output=True, text=True)
         self.assertEqual(out.stdout.strip(), "docs")
-
-
-def _glob(path: str, pattern: str) -> bool:
-    return docs_unit_tests.glob_regex(pattern).fullmatch(path) is not None
 
 
 if __name__ == "__main__":

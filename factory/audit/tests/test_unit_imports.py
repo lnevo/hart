@@ -19,14 +19,23 @@ import unit_decls  # noqa: E402
 from manifest import covers  # noqa: E402
 
 FOLDERS = {folder: job for folder, job in unit_decls.TEST_FOLDERS.items() if job}
+LOCAL = {
+    "unit-hosts",
+    "unit-guards",
+    "unit-jmri",
+    "unit-jmri-scripts",
+    "unit-mimic",
+}  # CI selects none of these by its reads
 # why: archived code; check.sh does not run it
 NOT_RUN = {"archive/code/wiring-refresh/tests"}
-PER_FILE = ("factory/audit/tests", "tools/hosts/tests", "jmri/build/schematic/tests", "jmri/layouts/hart/scripts/tests")
+PER_FILE = ("jmri/build/schematic/tests",)
 
 
 def jobs(root: Path = ROOT) -> dict[str, list[str]]:
     out: dict[str, list[str]] = {}
     for folder, kind in FOLDERS.items():
+        if kind in LOCAL:
+            continue
         files = sorted(p.relative_to(root).as_posix() for p in (root / folder).rglob("test*.py"))
         if folder in PER_FILE:
             for f in files:
@@ -94,7 +103,7 @@ class UnitImportsTest(unittest.TestCase):
                 ["git", "ls-files", "*/tests/test*.py"], cwd=ROOT, capture_output=True, text=True, check=True
             ).stdout.split()
         )
-        folder_of = {kind: folder for folder, kind in FOLDERS.items()}
+        folder_of = {kind: folder for folder, kind in FOLDERS.items() if kind not in LOCAL}
         lines = [
             x for x in (ROOT / "factory/ci/unit_solo.txt").read_text(encoding="utf-8").splitlines() if x[:1] != "#"
         ]
@@ -118,8 +127,8 @@ class UnitImportsTest(unittest.TestCase):
         text = (ROOT / "factory/check.sh").read_text(encoding="utf-8")
         self.assertEqual(["tools/hosts/tests: unit-hosst"], unknown_jobs({"tools/hosts/tests": "unit-hosst"}, text))
         self.assertEqual(
-            ["tools/signal_twin/tests: unit-mimic twin"],
-            unknown_jobs({"tools/signal_twin/tests": "unit-mimic twin"}, text),
+            ["ops/lib/hartops/tests: unit-hartlib op"],
+            unknown_jobs({"ops/lib/hartops/tests": "unit-hartlib op"}, text),
         )
 
     def test_a_listed_kind_with_no_reads_of_its_own_reads_the_code(self) -> None:
@@ -132,23 +141,25 @@ class UnitImportsTest(unittest.TestCase):
     def test_an_undeclared_import_is_found(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / "tools/mqtt-mimic/tests").mkdir(parents=True)
+            (root / "docs/wiring/scripts/tests").mkdir(parents=True)
             (root / "www/scripts").mkdir(parents=True)
             (root / "www/scripts/thing.py").write_text("", encoding="utf-8")
-            (root / "tools/mqtt-mimic/tests/test_x.py").write_text("import www.scripts.thing\n", encoding="utf-8")
+            (root / "docs/wiring/scripts/tests/test_x.py").write_text("import www.scripts.thing\n", encoding="utf-8")
             self.assertEqual(
-                ["unit-mimic: tools/mqtt-mimic/tests/test_x.py imports www/scripts/thing.py"], self.undeclared(root)
+                ["unit-wiring: docs/wiring/scripts/tests/test_x.py imports www/scripts/thing.py"], self.undeclared(root)
             )
 
     def test_an_undeclared_import_of_a_shared_test_helper_is_found(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / "tools/hosts/tests").mkdir(parents=True)
+            (root / "docs/wiring/scripts/tests").mkdir(parents=True)
             (root / "factory/audit/tests").mkdir(parents=True)
             (root / "factory/audit/tests/no_such_helper.py").write_text("", encoding="utf-8")
-            (root / "tools/hosts/tests/test_x.py").write_text("from no_such_helper import shared\n", encoding="utf-8")
+            (root / "docs/wiring/scripts/tests/test_x.py").write_text(
+                "from no_such_helper import shared\n", encoding="utf-8"
+            )
             self.assertEqual(
-                ["unit-hosts test_x: tools/hosts/tests/test_x.py imports factory/audit/tests/no_such_helper.py"],
+                ["unit-wiring: docs/wiring/scripts/tests/test_x.py imports factory/audit/tests/no_such_helper.py"],
                 self.undeclared(root),
             )
 

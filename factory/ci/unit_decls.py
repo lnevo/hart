@@ -1,6 +1,6 @@
 """The unit jobs' declarations: the files each check.sh unit job may read. factory/ci/select_checks.py uses them to pick
-the unit jobs a pull request runs, and factory/ci/docs_unit_tests.py to pick the unit tests the docs-only path runs. A
-job is named "<kind>" or "<kind> <test file>[.Class]", as factory/check.sh queues it."""
+the unit jobs a pull request runs. A job is named "<kind>" or "<kind> <test file>[.Class]", as factory/check.sh queues
+it. The kinds of check.sh's LOCAL_KINDS declare nothing: CI runs a few files of them, every time."""
 
 from __future__ import annotations
 
@@ -11,9 +11,7 @@ from pathlib import Path
 TOOLS = ("tools/**/*", "factory/**/*")
 LAYOUT = ("jmri/**/*", "cats/**/*")
 # Under .claude/: the code (settings, hooks, commands, the skills' scripts and pages) is in CODE. The skills' and
-# subagents' Markdown is AGENT_DOCS, declared only by the tests that read it, so a change to it alone is docs
-# (factory/ci/changed_kind.py CLAUDE_DOCS) and the docs path runs those tests (factory/ci/docs_unit_tests.py). A test
-# checks that every tracked file under .claude/ is in one of the two.
+# subagents' Markdown is not: a change to it alone is docs (factory/ci/changed_kind.py CLAUDE_DOCS).
 CLAUDE_CODE = (
     ".claude/*",
     ".claude/hooks/**/*",
@@ -22,7 +20,6 @@ CLAUDE_CODE = (
     ".claude/skills/**/*.sh",
     ".claude/skills/**/*.html",
 )
-AGENT_DOCS = (".claude/skills/**/*.md", ".claude/agents/**/*.md")
 REPO_FILES = (
     "Makefile",
     "AGENTS.md",
@@ -39,7 +36,6 @@ for _row in csv.DictReader(Path(__file__).with_name("unit_reads.csv").read_text(
     _p = _row["pattern"]
     READS[_row["name"]] = (*READS.get(_row["name"], ()), *(READS[_p[1:]] if _p.startswith("@") else (_p,)))
 RUNNER, LAYOUT_READS = READS["RUNNER"], READS["LAYOUT_READS"]
-GATED = ("unit-hosts", "unit-jmri", "unit-jmri-scripts", "unit-schematic", "unit-cats", "unit-anyrail", "unit-wiring")
 # The files of ops/hart-ops/data/ that unit-hart-ops reads (a trace of the whole suite, the sts-helpers tests
 # included): the rest of that folder (trains.csv, the queues, the sidecars) is not its input.
 UNIT_HART_OPS_DATA = (
@@ -149,156 +145,11 @@ BY_KIND.update({k: v for k, v in READS.items() if k.startswith("unit-")})
 LISTED_KINDS = frozenset(BY_KIND)
 for _job in filter(None, TEST_FOLDERS.values()):
     BY_KIND.setdefault(_job.split(" ", 1)[0], CODE)
-# The masters outside CODE that the data checks' tests read on the real checkout: those with a sidecar
-# (factory/repo/check_data.py master_files). tests/test_unit_declarations.py checks the list against its source.
-SIDECAR_MASTERS = (
-    "docs/wiring/lcos/lcos_signal_logic.csv",
-    "docs/wiring/lcos/lcos_signal_plan_notes.csv",
-    "ops/hart-ops/data/HART_Spot_Waybills.csv",
-    "ops/hart-ops/data/car_queue.csv",
-    "ops/hart-ops/data/image_metadata.csv",
-    "ops/hart-ops/data/industries.csv",
-    "ops/hart-ops/data/industry_history.csv",
-    "ops/hart-ops/data/loco_models.csv",
-    "ops/hart-ops/data/loco_queue.csv",
-    "ops/hart-ops/data/locos.csv",
-    "ops/hart-ops/data/roads.csv",
-    "ops/hart-ops/data/spot_assignments.csv",
-    "ops/hart-ops/data/spot_usages.csv",
-    "ops/hart-ops/data/sts_car_codes.csv",
-    "ops/hart-ops/data/sts_jobs.csv",
-    "ops/hart-ops/data/sts_locations.csv",
-    "ops/hart-ops/data/sts_shipments.csv",
-    "ops/hart-ops/data/sts_stations.csv",
-    "ops/hart-ops/data/trains.csv",
-    "ops/hart-ops/docs/print/waybills/HART_CC_Waybill_Inventory.csv",
-    "www/scripts/archive_catalogue.csv",
-    "www/scripts/layout_docs_labels.csv",
-    "www/scripts/repo_guide_submodules.csv",
-)
-
-# "kind test" (the test file, before any ".Class") -> patterns added to its kind's: the files that read the site.
-EXTRA: dict[str, tuple[str, ...]] = {
-    # build_layout_index.py --check (the PNG stamp of the schematic) and check.sh's start
-    "unit-guards test_check_sh_tables": ("www/scripts/**/*", "jmri/build/site/*.py", "www/assets/layout/*.png"),
-    # the www/scripts table writers it runs are .py files
-    "unit-guards test_hart_tables_writers": ("www/scripts/*.py", "jmri/build/site/*.py"),
-    # it lists the STL folder to check every file there is classified
-    "unit-guards test_helix_stl_index": ("www/scripts/*.py", "docs/benchwork/helix/stl/**/*"),
-    # git ls-files "*.sh" "*.ps1" "*.py": those files anywhere in the checkout, nothing else
-    "unit-guards test_jmri_process_patterns": ("**/*.sh", "**/*.ps1", "**/*.py"),
-    # its DocsUnitTests list every tracked file under .claude/ (CLAUDE_CODE or AGENT_DOCS, never neither)
-    "unit-guards test_check_docs_only": (".claude/**/*",),
-    "unit-guards test_unit_imports": ("**/*.py",),
-    # the scanners' scan lists against the manifest: the site build's sources and imports
-    "unit-guards test_manifest_scans": (
-        "www/scripts/**/*",
-        "jmri/build/site/*.py",
-        "ops/hart-ops/card_pipeline/**/*",
-        *AGENT_DOCS,
-    ),
-    # check_ai_speak.DEFAULT_GLOBS (a test keeps the two the same): it lists their folders and fails a glob that
-    # matches nothing
-    "unit-guards test_ai_speak": (
-        "www/ai/*.html",
-        "www/library/*.html",
-        "www/behind/*.html",
-        "www/ap/*.html",
-        "www/exam/index.html",
-        "www/exam/run.html",
-    ),
-    # check_public_text.py imports private_name from ops/hart-ops/card_pipeline (on sys.path)
-    "unit-guards test_public_text": ("ops/hart-ops/card_pipeline/**/*",),
-    "unit-guards test_portal_inputs": ("www/scripts/**/*", "jmri/build/site/*.py"),
-    # the drawings it compares in docs/ops, and hartops.map_revision's pages: www/data/crew.json from the crew master
-    # (ops/hart-ops/data/crew.json through ops/hart-ops/publications), publications.json and the map pages
-    "unit-guards test_publish_draft": (
-        "docs/ops/**/*",
-        "ops/hart-ops/data/crew.json",
-        "ops/hart-ops/publications/**/*",
-        "www/data/**/*",
-        "www/crew/**/*",
-    ),
-    "unit-guards test_site_device_names": (
-        "www/assets/layout/*.png",
-        "www/scripts/**/*",
-        "jmri/build/site/*.py",
-    ),  # the PNG stamp, ADR-036
-    "unit-guards test_write_inventory": ("docs/wiring/LCOS_Layout_Inventory_v*.xlsx",),  # write_inventory.OUT
-    # TheRepo lists the sidecars git finds (check_data.SCAN_GLOBS) and their masters
-    "unit-guards test_check_data": ("**/*.columns.csv", *SIDECAR_MASTERS),
-    # the gallery against the loco master and the photo metadata
-    "unit-guards test_check_fleet_gallery": (
-        "ops/hart-ops/data/locos.csv",
-        "ops/hart-ops/data/image_metadata.csv",
-        "www/data/fleet-gallery.json",
-    ),
-    # the master's rows against the committed import list, and publish on copies of the master and the queue
-    "unit-guards test_check_locos": (
-        "ops/hart-ops/data/locos.csv",
-        "ops/hart-ops/data/locos.columns.csv",
-        "ops/hart-ops/data/loco_queue.csv",
-    ),
-    "unit-guards test_check_roster": ("ops/hart-ops/data/locos.csv",),
-    "unit-guards test_check_json": (
-        "ops/hart-ops/operator_logos/party_logo_map.json",
-        "www/data/gallery.json",
-        "www/data/invites.json",
-        "www/scripts/provenance.json",
-        "www/scripts/published-files.json",
-        "www/scripts/share-cards.json",
-    ),
-    # its run of orient.py's short form on the checkout lists wiki/projects/ and reads each page's status, and the
-    # dashboard check reads the report cards' master beside them
-    "unit-guards test_orient": ("wiki/projects/*.md", "docs/report-cards/scores.json"),
-    # the card pipeline's car tools it compares with the hosts' copies
-    "unit-hosts test_host_copies": ("ops/hart-ops/card_pipeline/**/*",),
-    # test_live_paths and test_pull_tables run their tools in scratch trees only: no line here
-    "unit-jmri test_infer_block_lengths": ("docs/jmri/speedmatching/profile-2026-11-08/block_events.csv",),
-    "unit-jmri test_speedmatch": ("docs/jmri/speedmatching/profile-2026-11-08/block_events.csv",),
-    "unit-jmri test_speedmatch_distance": ("docs/jmri/speedmatching/RUNBOOK.md",),
-    # the speed table from the 2026-11-08 profile's laps and results
-    "unit-jmri test_speedmatch_speed_table": (
-        "docs/jmri/speedmatching/profile-2026-11-08/manual_laps.csv",
-        "docs/jmri/speedmatching/profile-2026-11-08/results.csv",
-    ),
-    # the committed track-length page it compares
-    "unit-jmri test_export_track_lengths": ("docs/jmri/TRACK_LENGTHS.md",),
-}
-# why: rows of EXTRA kept in a CSV, as the owner asks of a table kept by hand (no check holds it): job, pattern
-for _row in csv.DictReader((Path(__file__).with_name("unit_extra.csv")).read_text(encoding="utf-8").splitlines()):
-    EXTRA[_row["job"]] = (*EXTRA.get(_row["job"], ()), _row["pattern"])
-# "kind test" of EXTRA -> the -k filter factory/ci/docs_unit_tests.py runs it with: the one class that reads docs
-DOCS_K: dict[str, str] = {
-    "unit-jmri test_speedmatch_distance": "RunnerSource.",
-    "unit-guards test_check_docs_only": "DocsUnitTests.",
-    "unit-guards test_workflows": "Lane.",
-    "unit-guards test_guards_run_hook": "EveryHookUsesIt.",
-}  # RUNBOOK.md's log tags
-
-
-def test_key(name: str) -> str | None:
-    """ "kind test" for job `name` ("unit-hosts test_deploy_gates.SomeTest" -> "unit-hosts test_deploy_gates"), or
-    None for a job named by its kind alone."""
-    parts = name.split(" ", 2)
-    return f"{parts[0]} {parts[1].split('.')[0]}" if len(parts) > 1 else None
 
 
 def declared(name: str) -> tuple[str, ...] | None:
-    """The patterns unit job `name` may read (its kind's, its test file's EXTRA line and factory/check.sh), or None for
-    a job of no kind in BY_KIND."""
+    """The patterns unit job `name` may read (its kind's and factory/check.sh), or None for a job of no kind in BY_KIND."""
     pats = BY_KIND.get(name.split(" ", 1)[0])
     if pats is None:
         return None
-    tk = test_key(name)
-    extra = EXTRA.get(tk, ()) if tk else ()
-    return tuple(dict.fromkeys((*pats, *extra, "factory/check.sh")))
-
-
-def check_tables() -> None:
-    """Every EXTRA and DOCS_K key is "<kind in BY_KIND> <test file>". Raises ValueError."""
-    for label, table in (("EXTRA", EXTRA), ("DOCS_K", DOCS_K)):
-        for tk in table:
-            parts = tk.split(" ")
-            if len(parts) != 2 or parts[0] not in BY_KIND or not parts[1]:
-                raise ValueError(f'unit_decls.{label}: {tk!r} is not "<kind in BY_KIND> <test file>"')
+    return tuple(dict.fromkeys((*pats, "factory/check.sh")))

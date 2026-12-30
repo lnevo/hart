@@ -150,7 +150,6 @@ def describe(jobs: set[str], modules: set[str], root: Path = ROOT) -> tuple[dict
             r'^\s*unit(?:_folder)? (?:"([^"]+)"|([\w-]+)) (?:.* -s )?([\w./-]+/tests)$', check_sh, re.M
         )
     }
-    folders.setdefault("unit-jmri", "jmri/layouts/hart/scripts/tests")
     what: dict[str, str] = {}
     for job in jobs:
         kind, _, rest = job.partition(" ")

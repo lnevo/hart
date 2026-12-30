@@ -51,8 +51,7 @@ from portal_inputs import ChangedFilesError, changed_files
 AGENT_FILES = {"AGENTS.md", "CLAUDE.md"}
 # The root AGENTS.md is docs. A folder's AGENTS.md stays full: jmri/ and cats/ are code, and unit jobs declare the others.
 ROOT_AGENTS = "AGENTS.md"
-# The folders under .claude/ whose Markdown is docs: the skills and the subagents. The unit suites that read them
-# declare them (factory/ci/unit_decls.py AGENT_DOCS) and the docs path runs those (factory/ci/docs_unit_tests.py).
+# The folders under .claude/ whose Markdown is docs: the skills and the subagents.
 # Every other file under .claude/ (hooks, settings, commands) is code or agent rules.
 CLAUDE_DOCS = (".claude/skills/", ".claude/agents/")
 # The files that say what every check step runs: a change to one can change what a private-reading step does.
