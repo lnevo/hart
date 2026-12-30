@@ -195,6 +195,9 @@ class Setups(unittest.TestCase):
             {k: one["ports"][k] for k in ("from", "signal", "uid", "packed")},
             {"from": "device map", "signal": 1, "uid": 33, "packed": 1433},
         )
+        pins = {a: m["pin"] for a, m in one["signal"]["map"].items()}
+        self.assertEqual(pins, {"Stop": "C14-OU1-4", "Clear": "C14-OU1-4"})  # JMRI keeps it red
+        self.assertEqual(one["signal"]["wire"], ["red", "yellow", "green"])
         self.assertEqual(one["signal"]["free_pins"], ["C14-OU1-5", "C14-OU1-6"])
 
     def test_head_text_parses_only_a_heads_wiring(self):
@@ -207,18 +210,13 @@ class Setups(unittest.TestCase):
 
 
 class RepoHeads(unittest.TestCase):
-    """Ruling 12 on the repo's own data: the heads the project page names."""
+    """The repo's own heads."""
 
     doc: dict
 
     @classmethod
     def setUpClass(cls):
         cls.doc = RULES.build(RULES.load_inputs())
-
-    def heads(self, wire: list[str], level: int | None = None) -> list[str]:
-        return [
-            h["id"] for h in self.doc["heads"] if h["signal"]["wire"] == wire and (level is None or h["level"] == level)
-        ]
 
     def test_2r_t_and_40la_t(self):
         two, forty = head(self.doc, "Mast 2R T"), head(self.doc, "Mast 40LA T")
@@ -227,15 +225,22 @@ class RepoHeads(unittest.TestCase):
         self.assertEqual((forty["signal"]["map"]["Clear"]["lamp"], forty["signal"]["pinned_red"]), ("green", False))
         self.assertEqual((forty["signal"]["map"]["Clear"]["pin"], forty["signal"]["free_pins"]), ("C11-OU2-3", []))
 
-    def test_each_placed_head_has_only_the_pins_it_lights(self):
-        """docs/wiring/README.md: 1 pin pinned red, 2 red and yellow, otherwise 3; none reserved. Every head has a node
-        and a pin for each lamp it wires."""
+    def test_each_head_is_wired_red_yellow_and_green(self):
+        """docs/wiring/README.md: every head has a node and three pins, one per lamp."""
         for h in self.doc["heads"]:
             with self.subTest(head=h["id"]):
                 self.assertTrue(h["ports"], "no pins")
-                self.assertEqual(len([p for p in "ABC" if p in h["ports"]]), len(h["signal"]["wire"]))
-                self.assertEqual(h["signal"]["free_pins"], [])
-                self.assertTrue(all(a["pin"] for a in h["signal"]["map"].values()))
+                self.assertEqual(h["signal"]["wire"], ["red", "yellow", "green"])
+                used = {a["pin"] for a in h["signal"]["map"].values()}
+                self.assertEqual(len(used | set(h["signal"]["free_pins"])), 3)
+
+    def test_a_planned_main_level_head_lights_no_lamp_jmri_does_not(self):
+        """108R B, 124R B, 126LA B and 126LB T: wired red, yellow and green, the lamps JMRI never lights stay dark."""
+        for h in self.doc["heads"]:
+            if h["ports"]["from"] == "device map":
+                with self.subTest(head=h["id"]):
+                    lit = {a["lamp"] for a in h["signal"]["map"].values()}
+                    self.assertLessEqual(lit, set(h["signal"]["jmri_lamps"]))
 
     def test_c4_board_plan(self):
         """2L on OU3-3, OU3-7 and OU3-8 around 2R B; 6R on the new OU5; signals in board order (docs/wiring/README.md)."""
@@ -248,12 +253,6 @@ class RepoHeads(unittest.TestCase):
         self.assertEqual(pins("Mast 6R T"), (7, ["C4-OU5-1", "C4-OU5-2", "C4-OU5-3"]))
         self.assertEqual(pins("Mast 6R B"), (8, ["C4-OU5-4", "C4-OU5-5", "C4-OU5-6"]))
         self.assertEqual(pins("Mast 6LB S"), (0, ["C4-OU2-1", "C4-OU2-2", "C4-OU2-3"]))
-
-    def test_red_only_and_red_yellow_counts(self):
-        self.assertEqual(self.heads(["red"], 1), [])
-        self.assertEqual(self.heads(["red", "yellow"], 1), [])
-        self.assertEqual(len(self.heads(["red"])), 1)
-        self.assertEqual(len(self.heads(["red", "yellow"])), 3)
 
     def test_34l_b_stays_red_toward_8la_and_yellow_to_the_bumpers(self):
         # Ruling 13: Switch 13 checked, Stop when Normal (toward 8LA); Switch 23 clear Reverse, so the EH bumper

@@ -2,7 +2,7 @@
 """Build the public wiring viewer data (behind/wiring.html) from the wiring model.
 
 Reads the inventory sheets docs/wiring/scripts/write_inventory.py builds in memory (never the saved workbook) and
-writes data/wiring-inventory.json: nodes with their DNOU8 / DNIN8 / block-detector port maps, signal heads with their
+writes data/wiring-inventory.json: the levels, lowest first, nodes with their DNOU8 / DNIN8 / block-detector port maps, signal heads with their
 R/Y/G pins, masts, turnouts and block sensors. The JSON is not committed (ADR-036): the site build makes it with view()
 (site_package.py). A cell that looks like a network detail or a secret is dropped whole before it reaches the JSON.
 
@@ -26,6 +26,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib.core.files import build_time  # noqa: E402
+from hartlib.layout import levels  # noqa: E402
 
 PORTAL = hartlib.root.REPO_ROOT / "www"
 OUT_INV = PORTAL / "data" / "wiring-inventory.json"
@@ -80,6 +81,7 @@ def build(wb=None) -> Built:
     }
     data = build_inventory(sheets, write_inventory.OUT.name)
     data["source"]["built"] = build_time().date().isoformat()
+    data["levels"] = [levels.SHORT_NAMES[n] for n in levels.ALL_LEVELS]
     return Built(data)
 
 

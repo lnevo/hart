@@ -110,7 +110,7 @@ class Wires(unittest.TestCase):
             ({**HEAD, "ports": "7,OU2-8"}, "a pin on the row's own board OU2 is given as a pin alone"),
             ({**HEAD, "ports": "7,OU3-8,OU4-7"}, "a head spans at most two boards, not OU2, OU3, OU4"),
             ({**HEAD, "ports": "7,OU3-8,6"}, "a head's pins on OU2 come first"),
-            ({**HEAD, "ports": "1,2,3,4"}, r"a head takes 1 to 3 port\(s\)"),
+            ({**HEAD, "ports": "1,2,3,4"}, r"a head takes 3 port\(s\)"),
             ({**HEAD, "id": "mast:5:B:west:side"}, "a head's id is its mast's id and its place"),
             (cells(kind="detector", id="det:block:x", index="1", board="IN1"), "a detector has no board or ports"),
             (cells(kind="button", id="button:1", board="IN1", ports="1"), "give its label in device"),
