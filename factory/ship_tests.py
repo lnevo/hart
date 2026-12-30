@@ -18,9 +18,7 @@ import hartlib.root
 from ship_base import PY, ShipError, clean_env, paths, say
 from ship_tidy import SUBMODULES
 
-hartlib.root.use("factory/agent")
-from run_tests import OPS_PY, OPS_TESTS, SCRIPT  # noqa: E402
-
+RUNNER = "factory/agent/run_tests.py"
 SKIP = ("archive/", "external/", "reference/", "media/")
 CODE = (".py", ".sh", ".js", ".mjs")
 TOKEN = re.compile(r"[\w.\-]+(?:/[\w.\-]+)*")
@@ -180,6 +178,10 @@ def direct_tests(repo: Path, base: str) -> tuple[Graph, list[str]]:
 
 
 def missing_setup(repo: Path, graph: Graph, tests: list[str]) -> dict[str, list[str]]:
+    # why: make land runs ship.py from a copy of main that has no factory/ci, which run_tests imports
+    hartlib.root.use("factory/agent")
+    from run_tests import OPS_PY, OPS_TESTS  # noqa: PLC0415
+
     needs = {OPS_PY: [t for t in tests if t.startswith(OPS_TESTS + "/")]} if not (repo / OPS_PY).is_file() else {}
     for rel in SUBMODULES:
         if not (repo / rel / ".git").exists():
@@ -208,7 +210,7 @@ def unit_tests(repo: Path, base: str, init: Callable[[], None]) -> None:
         return
     say(f"unit tests: {len(tests)} file(s) directly use what this change touches")
     began = time.monotonic()
-    code = subprocess.run([PY, SCRIPT, *tests], cwd=repo, env=clean_env()).returncode
+    code = subprocess.run([PY, RUNNER, *tests], cwd=repo, env=clean_env()).returncode
     if code == 1:
         raise ShipError("unit tests: failed, so nothing was pushed; the files and the rerun command are above")
     if code:
