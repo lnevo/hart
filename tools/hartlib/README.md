@@ -55,7 +55,7 @@ Why not `pip install -e`:
 
 `hartlib.core` holds the modules that name no domain folder and import nothing of hartlib outside Core (ADR-044):
 `errors`, `files`, `fingerprint` and `paths`. `hartlib.root` keeps its name for the bootstrap and counts as Core where it is;
-`tests/test_core.py` checks both. Code imports `hartlib.core.<module>`; the old flat names are gone (W3's last PR).
+`tests/test_core.py` checks both. Code imports `hartlib.core.<module>`.
 
 `hartops` is Operations' package, in `ops/lib/hartops/` and not in this folder (ADR-044 amendment of 2026-12-12). Its
 modules are `operations`, `sts_rows`, `sts_car_codes`, `spot_waybills`, `waybill_inventory`, `paths` and `map_revision`,
@@ -444,8 +444,6 @@ the name map's copy (2026-11-21): their facts are in `cp`, `system_name`, `dcc`,
   an ActionSensor or ActionTurnout (`start_action`) for each virtual row with a `start`, under `START_ACTIONS`. A
   block takes the detector of its own level that names it; a helix detector binds the lower level's helix block
   (`HELIX_LEVEL`). `jmri/build/schematic/tests/test_bean_goldens.py` pins every main and upper bean.
-- `refuse_generated(target, script)`: `GeneratedTablesError` (a `TablesBuildError`) before a script that once
-  edited tables.xml by hand writes the repo's generated file; the script's `main` prints the message and exits 1.
 
 The other jobs of the tables build are modules of their own; callers import each name from its module, not from
 `tables_build`:
@@ -605,7 +603,7 @@ and stops with `CoordinatorError` (a `ValueError`) when the tuple is missing, gi
 name that is not a module name or a module with no `.py` beside the script. `files()` is the script then each module,
 and `source()` their text joined in that order, for the checks that read the code as text
 (`le_names.lcos_rule`) and the test
-that every deploy list ships each module (`tools/hosts/tests/test_coordinator_shipping.py`).
+that every package ships each module (`tools/hosts/tests/test_deploy_stage.py`).
 `jmri/layouts/hart/scripts/panel_status.py` lists its parts the same way in `PARTS` (each imported as a module
 through the shared loader `jmri/scripts/jython_siblings.py`): `sibling_modules(PANEL_STATUS)`, or `panel_status_parts()`, reads that tuple, and
 `files(PANEL_STATUS)` and `source(PANEL_STATUS)` work as for the coordinator. `TUPLE_NAMES` maps each script to its
@@ -662,8 +660,6 @@ Each module's docstring gives its rules; these have no section above.
   `save` on the repo file today, but on a fresh Store it drops the stylesheet line and the
   "Written by JMRI" comment and changes the declaration's quotes. A script moved onto
   hartlib keeps them.
-- Scripts that edit tables.xml as text with regexes (`check_bean_comments.py`) keep untouched bytes by design.
-  Move them only if the regex work is replaced by element edits and the output is the same.
 
 ### `hartlib.layout.names`
 

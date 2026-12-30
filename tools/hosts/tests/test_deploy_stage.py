@@ -142,7 +142,7 @@ class StageOnly(unittest.TestCase):
 
     def test_profile_resources_are_staged_where_the_apply_steps_read_them(self) -> None:
         """The panel background and the USS sensor icons tables.xml loads through preference: sit under cats/ in
-        both packages, unchanged (test_package_contents.py installs them from there)."""
+        both packages, unchanged."""
         for host in ("pi", "win"):
             for rel in ("resources/misc/hart_panel_bg_plain.jpg", "resources/icons/USS/sensor/yellow-on.gif"):
                 staged = self.out / host / "cats" / rel
