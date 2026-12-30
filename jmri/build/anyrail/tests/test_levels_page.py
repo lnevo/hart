@@ -1,7 +1,7 @@
 """jmri/build/anyrail/levels_page.py on the committed drawings (jmri/build/anyrail/levels/) and data (block_lengths.csv,
 the helix tracks of the plan overrides): the drawings' labels are clear of the track, and a figure that disagrees
-with its source, or an input out of shape, stops the build. That www/build/track-plan.html is what the generator builds is levels_page.py --check's. None of this needs the
-owner's plan."""
+with its source, or an input out of shape, stops the build. That the committed article is what the
+generator builds is levels_page.py --check's. None of this needs the owner's plan."""
 
 import json
 import math
