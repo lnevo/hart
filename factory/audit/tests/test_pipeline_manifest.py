@@ -379,7 +379,7 @@ CHECK_SH_MACHINERY = {
     "factory/ci/unit_env.sh",
     "factory/ci/notices.sh",  # why: a passing job's NOTICE lines become CI warnings; it runs no check
     "factory/ci/unit_order.py",  # why: runs a unit job's own unittest arguments in a seeded order; it adds no check
-    "factory/ci/select_checks.py",  # why: --kept lists the unit test files of LOCAL_KINDS that CI runs; it adds no check
+    "factory/ci/select_checks.py",  # why: --kept lists the unit test files CI runs; it adds no check
 }
 SCRIPT_RE = re.compile(r"[\w$\"{}./*-]*/[\w*.-]*\.(?:py|sh)\b")
 TEST_GLOB_RE = re.compile(r'(?:"\$JMRI_TESTS"|"\$dir"|[\w/-]+/tests)/test\*\.py')

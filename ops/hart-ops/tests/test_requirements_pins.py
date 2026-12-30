@@ -9,7 +9,7 @@ sys.path[:0] = [
 from hartlib.root import REPO_ROOT  # noqa: E402
 
 REQUIREMENTS = REPO_ROOT / "ops/hart-ops/requirements.txt"
-# why: torchvision 0.N requires torch==2.(N-15).x exactly; CI installs only requirements-test.txt (Dependabot #1672)
+# why: torchvision 0.N requires torch==2.(N-15).x exactly; no CI job installs this file (Dependabot #1672)
 MINOR_OFFSET = 15
 
 
