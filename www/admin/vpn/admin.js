@@ -1,9 +1,8 @@
 "use strict";
 (function () {
-  const { api, b64, b64url, keyStore } = window.HARTInvites;
+  const { api, b64, keyStore } = window.HARTInvites;
   const signed = (method, path, body) => window.HARTInvites.signed(signingKey, method, path, body);
   const $ = (id) => document.getElementById(id);
-  const iso = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
   let signingKey = null;
   let jobLabels = {};
 
@@ -17,12 +16,6 @@
       jobLabels[j.id] = j.label;
       select.appendChild(new Option(j.label, j.id));
     });
-  }
-
-  function canonical(obj) {
-    const sorted = {};
-    Object.keys(obj).sort().forEach((k) => { sorted[k] = obj[k]; });
-    return new TextEncoder().encode(JSON.stringify(sorted));
   }
 
   async function showKey(pair) {
@@ -61,30 +54,16 @@
   async function makeInvite(ev) {
     ev.preventDefault();
     const f = new FormData($("form"));
-    const created = Date.now();
-    const invite = {
-      v: 1,
-      invite_id: "inv_" + b64url(crypto.getRandomValues(new Uint8Array(18))),
-      name: String(f.get("name")).trim(),
-      email: String(f.get("email")).trim(),
-      job: String(f.get("job")),
-      session_date: String(f.get("session_date")),
-      invite_expires: iso(created + Number(f.get("hours")) * 3600 * 1000),
-      created: iso(created),
-    };
-    const sig = await crypto.subtle.sign({ name: "Ed25519" }, signingKey, canonical(invite));
-    const body = await signed("POST", api, { invite, invite_sig: b64(sig) });
+    const body = await window.HARTInvites.create(signingKey, Object.fromEntries(f), (id) => jobLabels[id] || id);
     if (!body.ok) {
       $("form-problem").textContent = "Not made: " + body.error;
       $("form-problem").hidden = false;
       return;
     }
     $("form-problem").hidden = true;
-    const link = location.origin + "/remote/#" + invite.invite_id;
-    $("link").textContent = link;
-    $("made-to").textContent = invite.name + " <" + invite.email + ">";
-    $("mail").href = "mailto:" + encodeURIComponent(invite.email) + "?subject=" + encodeURIComponent("Your invite: " + (jobLabels[invite.job] || invite.job) + ", " + invite.session_date)
-      + "&body=" + encodeURIComponent("Open this link on the device you will use, within " + f.get("hours") + " hours:\n\n" + link + "\n");
+    $("link").textContent = body.link;
+    $("made-to").textContent = body.invite.name + " <" + body.invite.email + ">";
+    $("mail").href = body.mail;
     $("made").hidden = false;
     const job = $("job").value;
     $("form").reset();
