@@ -1,8 +1,8 @@
 """Shenango (SM-05, upright and rotated) drawer.
 
-8×5: Princess, Main West and Main East, K-1 and K-2, switches 113–115. The LED pitch is East
-End's (kit.DOT_R): the mid point of 113 is 3/8″ from each rail and Princess ↔ 115 is 3/4″.
-K-1 and K-2 end at an open octagon, missing the side between 114 and 115.
+8×5: Princess, Main West and Main East, K-1 and K-2 and their switches. The LED pitch is East
+End's (kit.DOT_R): the crossover's mid point is 3/8″ from each rail and Princess ↔ K-1's switch is 3/4″.
+K-1 and K-2 end at an open octagon, missing the side between their switches.
 
 ``rotate180`` turns the track plan 180° about its centre; labels stay upright and the
 compass is flipped.
@@ -14,6 +14,8 @@ import math
 from typing import NamedTuple
 
 from PIL import Image, ImageDraw, ImageFont
+
+from plan_names import printed
 
 from .kit import (
     ARIAL_BOLD,
@@ -39,7 +41,8 @@ from .kit import (
     _title,
 )
 
-TRACK_GAP = STEP_1LED / math.sqrt(2)  # 113 is a 45° diagonal one LED step long
+TRACK_GAP = STEP_1LED / math.sqrt(2)  # the crossover is a 45° diagonal one LED step long
+K1, K2 = "N0096", "N0097"  # the loop's tracks, by permanent number
 OCT_UP = 100.0  # K-1 up to the octagon's top side
 OCT_DN = 100.0  # K-2 down to the octagon's bottom side
 CORNER = 90.0  # the octagon's corner cut on the east side
@@ -70,12 +73,12 @@ class _Layout(NamedTuple):
     x_tr: float  # where the octagon's corner cuts start
     centre: Point  # turning point of rotate180
     princess: Point
-    t113: Point  # 113 on Main East
-    mid113: Point  # 113 mid point, one 2-LED step from Princess
-    t115: Point
-    t114: Point
-    up115: Point  # 115 leg meets the octagon top
-    dn114: Point  # 114 leg meets the octagon bottom
+    xover_foot: Point  # the crossover on Main East
+    xover_mid: Point  # the crossover's mid point, one 2-LED step from Princess
+    k1_sw: Point  # K-1's switch
+    k2_sw: Point  # K-2's switch
+    k1_leg: Point  # K-1's leg meets the octagon top
+    k2_leg: Point  # K-2's leg meets the octagon bottom
 
 
 def _layout() -> _Layout:
@@ -88,11 +91,11 @@ def _layout() -> _Layout:
     x_p = x_left + 360.0
     x_vert = x_left + CONTENT_W
     princess = (x_p, y1)
-    t113 = (x_p - TRACK_GAP, y2)
-    ux = (t113[0] - princess[0]) / STEP_1LED
-    uy = (t113[1] - princess[1]) / STEP_1LED
-    t115 = (x_p + STEP_1LED, y1)
-    t114 = (t115[0], y2)
+    xover_foot = (x_p - TRACK_GAP, y2)
+    ux = (xover_foot[0] - princess[0]) / STEP_1LED
+    uy = (xover_foot[1] - princess[1]) / STEP_1LED
+    k1_sw = (x_p + STEP_1LED, y1)
+    k2_sw = (k1_sw[0], y2)
     return _Layout(
         x_left=x_left,
         y_top=y_top,
@@ -104,12 +107,12 @@ def _layout() -> _Layout:
         x_tr=x_vert - CORNER,
         centre=(x_left + CONTENT_W / 2, y_block + CONTENT_H / 2),
         princess=princess,
-        t113=t113,
-        mid113=(princess[0] + ux * STEP_2LED, princess[1] + uy * STEP_2LED),
-        t115=t115,
-        t114=t114,
-        up115=(t115[0] + 110, y_top),
-        dn114=(t114[0] + 110, y_bot),
+        xover_foot=xover_foot,
+        xover_mid=(princess[0] + ux * STEP_2LED, princess[1] + uy * STEP_2LED),
+        k1_sw=k1_sw,
+        k2_sw=k2_sw,
+        k1_leg=(k1_sw[0] + 110, y_top),
+        k2_leg=(k2_sw[0] + 110, y_bot),
     )
 
 
@@ -158,18 +161,18 @@ def _draw_mains(plan: _Plan, g: _Layout, fonts: _Fonts) -> None:
     plan.lab((main_label_x, g.y2 + 18), "Main East", fonts.track, anchor="mm")
     plan.lab((g.x_left + 56, (g.y1 + g.y2) / 2), "to East End", fonts.note, anchor="lm", fill=INK)
     k_label_x = _k_label_x(g)
-    plan.lab((k_label_x, g.y1 - 18), "Track K-1", fonts.track, anchor="mm")
-    plan.lab((k_label_x, g.y2 + 18), "Track K-2", fonts.track, anchor="mm")
+    plan.lab((k_label_x, g.y1 - 18), printed(K1), fonts.track, anchor="mm")
+    plan.lab((k_label_x, g.y2 + 18), printed(K2), fonts.track, anchor="mm")
 
 
 def _k_label_x(g: _Layout) -> float:
-    return (g.t114[0] + g.x_end) / 2
+    return (g.k2_sw[0] + g.x_end) / 2
 
 
 def _draw_coke_works(plan: _Plan, g: _Layout, fonts: _Fonts) -> None:
     """Industry name between K-1 and K-2; its first letter lines up with the T of the track names."""
     ind_y = (g.y1 + g.y2) / 2
-    half_track = plan.draw.textlength("Track K-1", font=fonts.track) / 2
+    half_track = plan.draw.textlength(printed(K1), font=fonts.track) / 2
     if plan.rot:
         # Upright text on the turned plan: placed on the page, not through plan.T.
         k_mid = plan.T((_k_label_x(g), ind_y))
@@ -183,37 +186,37 @@ def _draw_coke_works(plan: _Plan, g: _Layout, fonts: _Fonts) -> None:
 
 
 def _draw_switches_and_octagon(plan: _Plan, g: _Layout, fonts: _Fonts) -> None:
-    """Destinations at the octagon, 113 at Princess, the 115 and 114 legs and the octagon sides."""
+    """Destinations at the octagon, the crossover at Princess, the K-1 and K-2 legs and the octagon sides."""
     plan.lab(
-        ((g.up115[0] + g.x_tr) / 2, g.y_top - 22), "McKee's Rocks / Scully Yard", fonts.note, anchor="mm", fill=INK
+        ((g.k1_leg[0] + g.x_tr) / 2, g.y_top - 22), "McKee's Rocks / Scully Yard", fonts.note, anchor="mm", fill=INK
     )
-    plan.lab(((g.dn114[0] + g.x_tr) / 2, g.y_bot + 22), "McKeesport / Demmler Yard", fonts.note, anchor="mm", fill=INK)
+    plan.lab(((g.k2_leg[0] + g.x_tr) / 2, g.y_bot + 22), "McKeesport / Demmler Yard", fonts.note, anchor="mm", fill=INK)
 
     plan.dot(g.princess)
-    plan.line(g.princess, g.t113)
-    plan.dot(g.mid113)
-    plan.dot(g.t113)
-    plan.lab((g.mid113[0], g.y1 - 48), "Princess", fonts.cp, anchor="mm")
-    plan.badge((g.mid113[0] + 44, g.mid113[1] + 4), "35", fonts.sw)
+    plan.line(g.princess, g.xover_foot)
+    plan.dot(g.xover_mid)
+    plan.dot(g.xover_foot)
+    plan.lab((g.xover_mid[0], g.y1 - 48), "Princess", fonts.cp, anchor="mm")
+    plan.badge((g.xover_mid[0] + 44, g.xover_mid[1] + 4), printed("N0049"), fonts.sw)
 
     top_r = (g.x_vert, g.y_top + CORNER)
-    plan.line(g.t115, g.up115)
-    plan.line(g.up115, (g.x_tr, g.y_top))
+    plan.line(g.k1_sw, g.k1_leg)
+    plan.line(g.k1_leg, (g.x_tr, g.y_top))
     plan.line((g.x_tr, g.y_top), top_r)
-    plan.dot(g.t115)
+    plan.dot(g.k1_sw)
 
     bot_r = (g.x_vert, g.y_bot - CORNER)
-    plan.line(g.t114, g.dn114)
-    plan.line(g.dn114, (g.x_tr, g.y_bot))
+    plan.line(g.k2_sw, g.k2_leg)
+    plan.line(g.k2_leg, (g.x_tr, g.y_bot))
     plan.line((g.x_tr, g.y_bot), bot_r)
-    plan.dot(g.t114)
+    plan.dot(g.k2_sw)
 
     plan.line(top_r, bot_r)
 
-    # 115 and 114 badges sit outside the octagon angles, on the Princess side of each switch:
-    # 115 level with K-1 (above), 114 level with K-2 (below).
-    plan.badge((g.t115[0] - 48, g.y1 - 28), "39", fonts.sw)
-    plan.badge((g.t114[0] - 48, g.y2 + 28), "37", fonts.sw)
+    # The two loop badges sit outside the octagon angles, on the Princess side of each switch:
+    # one level with K-1 (above), one level with K-2 (below).
+    plan.badge((g.k1_sw[0] - 48, g.y1 - 28), printed("N0011"), fonts.sw)
+    plan.badge((g.k2_sw[0] - 48, g.y2 + 28), printed("N0017"), fonts.sw)
 
 
 def draw_shenango(title: str, hooks: Hooks, *, rotate180: bool = False) -> Image.Image:
