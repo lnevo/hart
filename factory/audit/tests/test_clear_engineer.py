@@ -1,4 +1,4 @@
-# why: make clear-engineer with fakes only; no test reaches GitHub, claude, ssh or the operating flag
+# why: make clear-engineer with fakes only; no test reaches GitHub or claude
 import contextlib
 import io
 import json
@@ -14,11 +14,7 @@ import test_status_engineer as crew
 
 import clear_engineer
 
-BORDER = "\x1b[38;2;136;136;136m" + "─" * 40 + "\x1b[39m"
-IDLE = f"done\n{BORDER}\n❯ \x1b[2mrun the next one\x1b[0m\n{BORDER}\n  Opus  \x1b[2mctx 81%\x1b[0m\n"
-CLEARED = f"Claude Code v2\n{BORDER}\n❯ \n{BORDER}\n  Opus\n"
-SEEN = "ab" * 32
-CLOUD, WINDOWS = "Cloud Engineer 2", "Windows Engineer"
+CLOUD = "Cloud Engineer 2"
 NOW = datetime.now(UTC)
 
 
@@ -29,24 +25,15 @@ def said(line: str, minutes: int = 60, login: str = "lnevo", changed: int | None
 
 class Fake:
     def __init__(self) -> None:
-        self.flag, self.ssh, self.claude = 1, [0, 0], 0
+        self.claude = 0
         self.pages: list[str] = []
-        self.panes = [IDLE, CLEARED]
         self.ran: list[Any] = []
 
     def __call__(self, cmd: list[str], **kw: Any) -> subprocess.CompletedProcess[str]:
-        code, out = 0, ""
         if cmd[0] == "gh":
-            out = self.pages.pop(0)
-        elif cmd[-1] == "status":
-            code = self.flag
-        elif cmd[0] == "claude":
-            code = self.claude
-            self.ran.append(cmd)
-        else:
-            code, out = self.ssh[len(self.ran)], f"{SEEN}\n{self.panes[len(self.ran)]}"
-            self.ran.append(kw["input"])
-        return subprocess.CompletedProcess(cmd, code, out, "")
+            return subprocess.CompletedProcess(cmd, 0, self.pages.pop(0), "")
+        self.ran.append(cmd)
+        return subprocess.CompletedProcess(cmd, self.claude, "", "")
 
 
 class ClearEngineer(unittest.TestCase):
@@ -199,70 +186,6 @@ class ClearEngineer(unittest.TestCase):
         self.refused("not a session id", name="Cloud Engineer 3")
         self.fake.claude = 1
         self.refused("tell the Superintendent", typed=1)
-
-    def test_the_windows_engineer_is_typed_into_once_its_pane_is_idle(self) -> None:
-        code, text = self.clear(name=WINDOWS, idle="")
-        self.assertEqual(code, 0, text)
-        look, typed = self.fake.ran
-        self.assertNotIn("send-keys", look)
-        self.assertIn(f"-ge {int(self.pushed.timestamp())} ]", look)
-        self.assertLess(typed.index(f'"$hash" != {SEEN}'), typed.index("send-keys"))
-        sent = typed.index("-l /clear"), typed.index("$ours = no"), typed.index("Enter")
-        self.assertEqual(sent, tuple(sorted(sent)))  # why: the pane is looked at once more before Enter
-        self.assertEqual(
-            [s.split("$pane ")[1] for s in typed.splitlines() if "send-keys" in s][1], "-l /clear; sleep 1"
-        )
-
-    def test_enter_is_sent_only_with_clear_on_the_input_line_itself(self) -> None:
-        stub = """hash=x pane=p; sleep() { :; }
-tmux() { if [ "$1" = capture-pane ]; then printf '%s\\n' "$PANE"; else echo "${*: -1}" >&2; fi; }
-"""
-        box = "─" * 20
-        for pane, keys in (
-            (f"{box}\n❯ /clear\n{box}\n", ["C-u", "/clear", "Enter"]),
-            (f"{box}\n❯\u00a0/clear\n{box}\n", ["C-u", "/clear", "Enter"]),
-            (f"❯ /clear\n  done\n{box}\n❯ 1. Yes\n{box}\n", ["C-u", "/clear", "C-u"]),
-            (f"{box}\n❯ /clear\n{box}\n esc to interrupt", ["C-u", "/clear", "C-u"]),
-        ):
-            with self.subTest(pane=pane):
-                script = stub + clear_engineer.TYPE.replace("SEEN", "x")
-                env = {"PANE": pane, "PATH": "/usr/bin:/bin"}
-                done = subprocess.run(
-                    ["bash", "-s"], input=script, env=env, capture_output=True, text=True, check=False
-                )
-                self.assertEqual((done.stderr.split(), done.returncode), (keys, 0 if "Enter" in keys else 4))
-
-    def test_a_busy_pane_a_question_or_typed_text_is_left_alone(self) -> None:
-        for pane in (
-            IDLE.replace("done", "Working (esc to interrupt)"),
-            IDLE.replace("done", "Working \x1b[2m(esc to \x1b[1minterrupt)\x1b[0m"),
-            IDLE.replace("\x1b[2mrun the next one", "1. Yes\n  2. No"),
-            IDLE.replace("\x1b[2mrun", "run"),
-            "",
-        ):
-            with self.subTest(pane=pane):
-                self.fake.panes = [pane]
-                self.refused("it is busy", typed=1, name=WINDOWS)
-                self.assertNotIn("send-keys", self.fake.ran[0])
-
-    def test_a_pane_that_does_not_show_a_cleared_session_is_said(self) -> None:
-        for pane in (IDLE, "Claude Code\n" + IDLE):
-            self.fake.panes = [IDLE, pane]
-            self.refused("does not show a cleared session", typed=2, name=WINDOWS)
-
-    def test_a_set_or_unreadable_flag_keeps_off_the_box(self) -> None:
-        for self.fake.flag in (0, 2, 127):
-            self.refused("R74", name=WINDOWS)
-
-    def test_an_old_handover_a_changed_pane_or_a_box_not_reached_refuses(self) -> None:
-        for self.fake.ssh, typed, want in (
-            ([4], 1, "Engineer: its pane changed, or its handover"),
-            ([0, 4], 2, "Engineer: its pane changed, or its handover"),
-            ([255], 1, "not reached"),
-            ([0, 255], 2, "may have been typed"),
-        ):
-            with self.subTest(ssh=self.fake.ssh):
-                self.refused(want, typed=typed, name=WINDOWS)
 
 
 if __name__ == "__main__":

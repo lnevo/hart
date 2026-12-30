@@ -60,7 +60,7 @@ BLOCKED_PROGRAMS |= {"mac_launch.sh"}  # why: make mac-launch's script, owner on
 BLOCKED_PROGRAMS |= {"ship.py land", "ship.py land-wait"}  # why: it merges a PR: the lead's, never a subagent's
 BLOCKED_PROGRAMS |= {"ship.py highball", "ship.py highball-wait"}  # why: a worktree from before the rename has these
 BLOCKED_PROGRAMS |= {"clear_self.py", "clear_session.py"}  # why: run in a subagent, they clear its parent
-BLOCKED_PROGRAMS |= {"clear_engineer.py"}  # why: it types on the Windows box; for the desk and the leads
+BLOCKED_PROGRAMS |= {"clear_engineer.py"}  # why: it clears a cloud session; for the desk and the leads
 # why: these print their usage and stop on a first word of --help; the other host scripts do not read it
 HELP_FIRST = {"deploy_hartrailroad.sh", "sync_hart_package.sh", "redeploy_commit.sh", "pull_ops.sh"}
 BLOCKED_PREFIXES = ("run_serial_mqtt", "pi_")  # pi_*.sh in tools/hosts act on the Pi
