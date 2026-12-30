@@ -62,10 +62,11 @@ class UnitImportsTest(unittest.TestCase):
         for name, files in folder_jobs.items():
             pats = unit_decls.declared(name)
             assert pats is not None, f"{name}: unit_decls gives every unit_folders.csv kind CODE"
+            # why: a file with reads of its own names the library modules it is about, not all that they import
+            library = "tools/hartlib/" if name in unit_decls.OWN else None
             for f in files:
-                missing += [
-                    f"{name}: {f} imports {mod}" for mod in sorted(imports[f]) if not any(covers(p, mod) for p in pats)
-                ]
+                mods = sorted(m for m in imports[f] if library is None or not m.startswith(library))
+                missing += [f"{name}: {f} imports {mod}" for mod in mods if not any(covers(p, mod) for p in pats)]
         return missing
 
     def test_every_tracked_test_folder_runs_or_says_why_not(self) -> None:

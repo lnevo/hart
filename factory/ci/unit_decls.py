@@ -1,6 +1,6 @@
 """The unit jobs' declarations: the files each check.sh unit job may read. factory/ci/select_checks.py uses them to pick
-the unit jobs a pull request runs, and factory/ci/docs_unit_tests.py to pick the unit tests the docs-only path runs. A
-job is named "<kind>" or "<kind> <test file>[.Class]", as factory/check.sh queues it."""
+the unit jobs a pull request runs, and factory/ci/docs_unit_tests.py the docs-only path's unit tests. A job is named
+"<kind>" or "<kind> <test file>[.Class]", as factory/check.sh queues it; a unit_reads.csv row so named is OWN."""
 
 from __future__ import annotations
 
@@ -145,7 +145,10 @@ BY_KIND: dict[str, tuple[str, ...]] = {
     # build_hart_trains imports locos.cats_engine from the car pipeline (data review R6)
     "unit-cats": (*LAYOUT_READS, "ops/hart-ops/card_pipeline/**/*", "tools/hosts/**/*"),
 }
-BY_KIND.update({k: v for k, v in READS.items() if k.startswith("unit-")})
+BY_KIND["unit-layout"] = BY_KIND["unit-hartlib"]
+BY_KIND.update({k: v for k, v in READS.items() if k.startswith("unit-") and " " not in k})
+# "kind test" -> the test file's own reads, in place of its kind's: it is listed in unit_solo.txt, so it is its own job
+OWN: dict[str, tuple[str, ...]] = {k: v for k, v in READS.items() if " " in k}
 LISTED_KINDS = frozenset(BY_KIND)
 for _job in filter(None, TEST_FOLDERS.values()):
     BY_KIND.setdefault(_job.split(" ", 1)[0], CODE)
@@ -281,18 +284,20 @@ def test_key(name: str) -> str | None:
 
 def declared(name: str) -> tuple[str, ...] | None:
     """The patterns unit job `name` may read (its kind's, its test file's EXTRA line and factory/check.sh), or None for
-    a job of no kind in BY_KIND."""
+    a job of no kind in BY_KIND. A test file in OWN reads its own rows alone."""
     pats = BY_KIND.get(name.split(" ", 1)[0])
     if pats is None:
         return None
     tk = test_key(name)
+    if tk in OWN:
+        return OWN[tk]
     extra = EXTRA.get(tk, ()) if tk else ()
     return tuple(dict.fromkeys((*pats, *extra, "factory/check.sh")))
 
 
 def check_tables() -> None:
-    """Every EXTRA and DOCS_K key is "<kind in BY_KIND> <test file>". Raises ValueError."""
-    for label, table in (("EXTRA", EXTRA), ("DOCS_K", DOCS_K)):
+    """Every OWN, EXTRA and DOCS_K key is "<kind in BY_KIND> <test file>". Raises ValueError."""
+    for label, table in (("OWN", OWN), ("EXTRA", EXTRA), ("DOCS_K", DOCS_K)):
         for tk in table:
             parts = tk.split(" ")
             if len(parts) != 2 or parts[0] not in BY_KIND or not parts[1]:

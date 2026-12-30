@@ -1,7 +1,8 @@
 #!/usr/bin/env hart-python
 """Fail if a tracked file would publish the private name, a personal email address or a person's name in document metadata.
 
-The repo is public. Three checks:
+The repo is public. Three checks, on every tracked file, or with ``HART_PUBLIC_TEXT_BASE`` (a commit; check.yml's
+pull request shards) on the files changed since it, unless one of RULE_FILES changed:
 
 * the private name, in any tracked text file or inside Word, PowerPoint, Excel and PDF
   files, found by fingerprint (``ops/hart-ops/card_pipeline/private_name.py``) so it is
@@ -33,7 +34,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib.core import paths  # noqa: E402
-from hartlib.core.files import GitError, tracked_files  # noqa: E402
+from hartlib.core.files import GitError, git_stdout, tracked_files  # noqa: E402
 
 ROOT = paths.REPO_ROOT
 hartlib.root.use("ops/hart-ops/card_pipeline", root=ROOT)
@@ -84,11 +85,23 @@ def pdf_text(path: Path) -> str | None:
 # What it reads with no paths given: every tracked file, as git globs (the step's quiet_inputs in
 # factory/pipeline/checks.toml are these; factory/audit/tests/test_manifest_scans.py keeps the two the same).
 SCAN_GLOBS = ("**/*",)
+BASE_ENV = "HART_PUBLIC_TEXT_BASE"
+RULE_FILES = frozenset({"factory/audit/check_public_text.py", "ops/hart-ops/card_pipeline/private_name.py"})
 
 
 def git_files() -> list[str]:
     """Every tracked file SCAN_GLOBS matches; GitError when git cannot list them."""
     return tracked_files(ROOT, *(f":(glob){g}" for g in SCAN_GLOBS))
+
+
+def scan_files() -> list[str]:
+    base = os.environ.get(BASE_ENV)
+    if base:
+        listed = os.fsdecode(git_stdout(ROOT, "diff", "-z", "--name-only", "--no-renames", base, "HEAD", "--"))
+        changed = [p for p in listed.split("\0") if p]
+        if not RULE_FILES.intersection(changed):
+            return changed
+    return git_files()
 
 
 def office_text(path: Path) -> str:
@@ -209,14 +222,16 @@ def main() -> int:
     ap.add_argument("paths", nargs="*", help="files to check (default: every tracked file)")
     args = ap.parse_args()
     try:
-        found = problems(args.paths or git_files(), fix=args.fix)
+        files = args.paths or scan_files()
+        found = problems(files, fix=args.fix)
     except GitError as err:
         print(f"FAIL {err}")
         return 1
     for line in found:
         print(f"FAIL {line}")
     if not found:
-        print("OK: no private name, no personal email address, no personal author names")
+        read = f"{len(files)} files read"
+        print(f"OK: no private name, no personal email address, no personal author names ({read})")
     return 1 if found else 0
 
 

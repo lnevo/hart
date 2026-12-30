@@ -87,8 +87,10 @@ fail=0
 # Every queued job runs each time, no state kept (ADR-037, amendments of 2026-12-04 and 2026-12-15). CHECK_ONLY=<regex>
 # runs the jobs whose name matches. CHECK_PLAN_ONLY is CHECK_ONLY from check.yml's plan job (factory/ci/select_checks.py):
 # its own name keeps CHECK_ONLY out of a full shard's environment, which tools/hosts/deploy/ci_pass.py reads.
+# CHECK_PLAN_SKIP: the names that plan leaves out of three shards, tab-joined.
 [[ -n "${CHECK_ONLY:-}" ]] || CHECK_ONLY="${CHECK_PLAN_ONLY:-}"
-unset CHECK_PLAN_ONLY
+PLAN_SKIP=$'\t'"${CHECK_PLAN_SKIP:-}"$'\t'
+unset CHECK_PLAN_ONLY CHECK_PLAN_SKIP
 unit_folder() {
   unit "$1" "$PY" -m unittest discover -b -q -s "$2"
 }
@@ -176,7 +178,7 @@ trap 'stop_jobs; exit 143' TERM
 later() {
   local name="$1"
   shift
-  if [[ -n "${CHECK_ONLY:-}" && ! "$name" =~ $CHECK_ONLY || "$GUARD_NAMES" == *" $name "* ]]; then return 0; fi
+  if [[ -n "${CHECK_ONLY:-}" && ! "$name" =~ $CHECK_ONLY || "$GUARD_NAMES" == *" $name "* || "$PLAN_SKIP" == *$'\t'"$name"$'\t'* ]]; then return 0; fi
   names+=("$name")
   cmds+=("$(printf '%q ' "$@")")
 }
@@ -425,7 +427,7 @@ unit_folder unit-wiring docs/wiring/scripts/tests
 unit unit-mimic "$PY" -m unittest discover -b -q -s tools/mqtt-mimic/tests
 unit "unit-mimic signal_twin" "$PY" -m unittest discover -b -q -s tools/signal_twin/tests
 unit unit-hartlib "$PY" -m unittest discover -b -q -s tools/hartlib/tests
-unit "unit-hartlib layout" "$PY" -m unittest discover -b -q -s tools/hartlib/src/hartlib/layout/tests
+unit_files unit-layout tools/hartlib/src/hartlib/layout/tests tools/hartlib/src/hartlib/layout/tests/test*.py
 unit "unit-hartlib ops" "$PY" -m unittest discover -b -q -s ops/lib/hartops/tests
 unit_folder unit-anyrail jmri/build/anyrail/tests
 unit "unit-guards ci" "$PY" -m unittest discover -b -q -s factory/ci/tests

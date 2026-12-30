@@ -95,7 +95,9 @@ class Everything(unittest.TestCase):
         for ci in (False, True):
             got = sc.select(["www/css/ai.css", "factory/check.sh"], ci)
             self.assertTrue(got.everything)
-            self.assertEqual(everything(ci), (got.steps, got.units))
+            self.assertEqual(everything(ci), (got.steps, got.units | got.skip))
+            own = {u.job for u in sc.units(ci) if u.key in sc.unit_decls.OWN}
+            self.assertEqual(own - {"unit-guards test_ci_shards"}, got.skip, "only what reads check.sh stays")
 
     def test_an_empty_list_and_an_unmapped_path_select_everything(self) -> None:
         for paths in ([], ["", " "], ["newfolder/page.html"], ["www/index.html", "newfolder/deeper/data.csv"]):
@@ -272,17 +274,17 @@ class Cli(unittest.TestCase):
     def test_only_edited_files_narrow_and_any_other_status_runs_everything(self) -> None:
         narrow = self.names("M\0www/css/ai.css\0M\0www/index.html\0")
         self.assertNotIn("unit-cats", narrow)
-        every = set(sc.queued_names(sc.everything(True, "all"), True))
         for text in (
+            "",
             "A\0www/new.html\0",
             "D\0www/old.html\0",
             "T\0www/css/ai.css\0",
             "R100\0www/css/old.css\0www/css/ai.css\0",
             "C075\0www/css/old.css\0www/css/ai.css\0",
             "M\0www/css/ai.css\0A\0www/new.html\0",
-            "",
         ):
             with self.subTest(text=text):
+                every = set(sc.queued_names(sc.everything(True, "all", ["www/new.html"] if text else []), True))
                 self.assertEqual(every, set(self.names(text)))
 
     def test_a_status_list_that_does_not_parse_is_exit_2(self) -> None:

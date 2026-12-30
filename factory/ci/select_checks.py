@@ -6,11 +6,11 @@
 select(paths) is the kind's base list (factory/ci/kind_base.csv, and for docs the docs-only steps and unit tests) plus
 every step and unit job whose declared reads match a changed path, plus what always runs: the guards, public-text, the
 ruling enforcers (tests and steps) and test_private_hosts. A `full` path, an empty list and an unmapped path
-(factory/ci/path_kinds.py) select everything. Unit jobs are named as factory/check.sh queues them; `ci` names unit-jmri
-as CI's one job. With --name-status the input is `git diff -z --name-status`: only when every status is M (an edit)
-do its paths narrow; an added, deleted, type-changed, renamed or copied path selects everything.
-plan() turns it into check.yml's plan outputs, written to FILE only when it is whole: `shards` (1 for a narrow
-selection, 3 for everything), `matrix`, `only` (check.sh's CHECK_ONLY, the exact job names) and `names` (the same
+(factory/ci/path_kinds.py) select everything, less, when every path is mapped, the unit_decls.OWN jobs none of them
+feeds. Unit jobs are named as factory/check.sh queues them; `ci` names unit-jmri as CI's one job. --name-status reads
+`git diff -z --name-status`: any status but M (an edit) selects as a `full` path does. plan() gives check.yml's plan
+outputs, written to FILE only when whole: `shards` (1 for a narrow selection, else 3), `matrix`, `skip` (the jobs
+three shards leave out, tab-joined), `only` (check.sh's CHECK_ONLY, the exact job names) and `names` (the same
 names, tab-joined, which `check` holds the results to). A manifest, check.sh or table that does not load exits 2 and
 writes nothing: check.yml then runs everything on three shards.
 """
@@ -65,6 +65,7 @@ class Selection:
     units: frozenset[str]
     everything: bool
     why: str
+    skip: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -198,8 +199,19 @@ def declared_hits(paths: Iterable[str], ci: bool = False) -> tuple[frozenset[str
     return steps, frozenset(u.job for u in units(ci) if hit(u.reads))
 
 
-def everything(ci: bool, why: str) -> Selection:
-    return Selection(frozenset(step_reads()), frozenset(u.job for u in units(ci)), True, why)
+def own_unread(paths: Iterable[str], ci: bool = False) -> frozenset[str]:
+    """The jobs of test files with reads of their own (unit_decls.OWN) that none of the paths feeds."""
+    paths = list(paths)
+    if not paths or path_kinds.unmapped(paths):
+        return frozenset()
+    own = frozenset(u.job for u in units(ci) if u.key in unit_decls.OWN)
+    plain = [p for p in map(path_kinds.plain, paths) if p is not None]
+    return own - declared_hits(plain, ci)[1] - always(ci)[1]
+
+
+def everything(ci: bool, why: str, paths: Iterable[str] = ()) -> Selection:
+    skip = own_unread(paths, ci)
+    return Selection(frozenset(step_reads()), frozenset(u.job for u in units(ci)) - skip, True, why, skip)
 
 
 def kind_base(kind: str, ci: bool = False) -> tuple[frozenset[str], frozenset[str]]:
@@ -218,11 +230,11 @@ def kind_base(kind: str, ci: bool = False) -> tuple[frozenset[str], frozenset[st
     return frozenset(steps), frozenset(jobs)
 
 
-def select(paths: Iterable[str], ci: bool = False) -> Selection:
+def select(paths: Iterable[str], ci: bool = False, edits: bool = True) -> Selection:
     paths = [p for p in paths if p]
     kinds = path_kinds.classify(paths)
-    if "full" in kinds:
-        return everything(ci, "a full path, an unmapped path or no path: " + ", ".join(sorted(kinds)))
+    if "full" in kinds or not edits:
+        return everything(ci, "a full, unmapped or not only edited path, or none: " + ", ".join(sorted(kinds)), paths)
     steps, jobs = (set(x) for x in always(ci))
     for kind in kinds:
         base_steps, base_jobs = kind_base(kind, ci)
@@ -239,6 +251,7 @@ def select(paths: Iterable[str], ci: bool = False) -> Selection:
 class Plan:
     shards: int
     only: str
+    skip: str = ""
 
 
 def enforcers(root: Path, prefix: str) -> list[str]:
@@ -268,17 +281,18 @@ def ere(name: str) -> str:
     return re.sub(r"([\\.\[\](){}*+?^$|])", r"\\\1", name)
 
 
-def plan(paths: Iterable[str], ci: bool = True) -> Plan:
-    """Three shards and no CHECK_ONLY for everything, else one shard that runs exactly the selected names."""
-    got = select(paths, ci)
+def plan(paths: Iterable[str], ci: bool = True, edits: bool = True) -> Plan:
+    """Three shards, no CHECK_ONLY and the jobs to skip for everything, else one shard of exactly the selected names."""
+    got = select(paths, ci, edits)
     if got.everything:
-        return Plan(FULL_SHARDS, "")
+        return Plan(FULL_SHARDS, "", "\t".join(sorted(got.skip)))
     names = queued_names(got, ci)
     only = "^(" + "|".join(map(ere, names)) + ")$"
     return Plan(1, only)
 
 
-def edited(text: str) -> list[str] | None:
+def edited(text: str) -> tuple[list[str], bool]:
+    """The paths of a --name-status list, and whether every one is an edit."""
     words = text.removesuffix("\0").split("\0") if text else []
     paths: list[str] = []
     only_edits, i = True, 0
@@ -289,7 +303,7 @@ def edited(text: str) -> list[str] | None:
         only_edits &= words[i] == "M"
         paths += words[i + 1 : i + 1 + take]
         i += take + 1
-    return paths if only_edits else None
+    return paths, only_edits
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -297,13 +311,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("-z", dest="nul", action="store_true", help="the paths on stdin are NUL-separated")
     ap.add_argument("--name-status", action="store_true", help="stdin is `git diff -z --name-status`: only M narrows")
     ap.add_argument("--ci", action="store_true", help="name the jobs as CI's check.sh queues them")
-    ap.add_argument("--github-output", type=Path, help="append shards=, matrix=, only= and names= lines here")
+    ap.add_argument("--github-output", type=Path, help="append shards=, matrix=, skip=, only= and names= lines here")
     a = ap.parse_args(argv)
     text = sys.stdin.read()
     try:
-        paths = (edited(text) or []) if a.name_status else text.split("\0") if a.nul else text.splitlines()
-        got = select(paths, a.ci)
-        chosen = plan(paths, a.ci)
+        paths, edits = edited(text) if a.name_status else (text.split("\0") if a.nul else text.splitlines(), True)
+        got = select(paths, a.ci, edits)
+        chosen = plan(paths, a.ci, edits)
         if not (got.steps or got.units):
             raise SelectError("the selection is empty")
     except (SelectError, path_kinds.KindError, manifest.ManifestError, OSError) as err:
@@ -315,7 +329,8 @@ def main(argv: list[str] | None = None) -> int:
         matrix = json.dumps(list(range(1, chosen.shards + 1)))
         # why: the guards job runs guards.sh's list and no shard queues it, so `check` waits for no result of those
         chosen_names = "\t".join(n for n in names if n not in guards()) if chosen.only else ""
-        lines = f"shards={chosen.shards}\nmatrix={matrix}\nonly={chosen.only}\nnames={chosen_names}\n"
+        lines = f"shards={chosen.shards}\nmatrix={matrix}\nskip={chosen.skip}\n"
+        lines += f"only={chosen.only}\nnames={chosen_names}\n"
         with a.github_output.open("a", encoding="utf-8") as f:
             f.write(lines)
     return 0

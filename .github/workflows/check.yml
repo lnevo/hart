@@ -41,13 +41,15 @@ jobs:
   # Docs-only changes (factory/ci/changed_kind.py) run the quick docs checks and skip the full check.sh, the
   # schematic cache and its hand-off. Every other change takes the full path: every check.sh job on three shards, or on
   # a pull request the one shard of the jobs select_checks.py says the change can break. A push to main is judged on
-  # its diff from HEAD^1 the same way, unless it is `passed`, and always runs every job.
+  # its diff from HEAD^1 the same way, unless it is `passed`, and always runs every job. A pull request's three shards
+  # leave out the `skip` jobs: test files with reads of their own (factory/ci/unit_reads.csv) that did not change.
   plan:
     runs-on: ubuntu-latest
     outputs:
       kind: ${{ steps.kind.outputs.kind }}
       shards: ${{ steps.select.outputs.shards }}
       matrix: ${{ steps.select.outputs.matrix }}
+      skip: ${{ steps.select.outputs.skip }}
       only: ${{ steps.select.outputs.only }}
       names: ${{ steps.select.outputs.names }}
       schematic_hit: ${{ steps.schematic.outputs.cache-hit }}
@@ -507,6 +509,9 @@ jobs:
           CHECK_PLANNED_TO: ${{ runner.temp }}/check-planned.txt
           CHECK_GUARDS: elsewhere     # the guards job ran them
           CHECK_PLAN_ONLY: ${{ needs.plan.outputs.only }}   # empty but on a narrowed pull request: every job runs
+          CHECK_PLAN_SKIP: ${{ needs.plan.outputs.skip }}   # a pull request's jobs left out by name; empty on a push
+          # a pull request's public text check reads the files it changes; empty on a push: every tracked file
+          HART_PUBLIC_TEXT_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
           CHECK_TEST_SEED: ${{ needs.plan.outputs.test_seed }}   # a pull request's shuffled order; empty on a push
       # after a failed check.sh too, not when check.sh never ran
       - if: ${{ !cancelled() && (steps.checks.conclusion == 'success' || steps.checks.conclusion == 'failure') }}

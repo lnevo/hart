@@ -41,3 +41,65 @@ unit-jmri-scripts,docs/wiring/lcos-lower-plan.json
 unit-wiring,@LAYOUT_READS
 unit-guards,@CODE
 unit-guards,ruff.toml
+PANELPRO,tools/hosts/tests/test_panelpro_wrappers.py
+PANELPRO,jmri/layouts/hart/scripts/run_panelpro_smoke_test.sh
+PANELPRO,jmri/layouts/hart/scripts/run_sml_discover.sh
+PANELPRO,jmri/layouts/hart/scripts/panelpro_smoke_test.py
+PANELPRO,jmri/layouts/hart/scripts/hide_band_panels.py
+PANELPRO,jmri/layouts/hart/data/schematic/plan_overrides.json
+PANELPRO,jmri/layouts/hart/data/schematic/permanent_numbers.csv
+PANELPRO,cats/scripts/patch_jmri_startup.py
+PANELPRO,tools/env/repo_python.sh
+PANELPRO,tools/hosts/profile_tables_guard.sh
+PANELPRO,tools/hosts/panelpro_session.sh
+PANELPRO,tools/hosts/panelpro_profile.py
+PANELPRO,tools/hosts/panelpro_sandbox.py
+PANELPRO,tools/hosts/pi/jmri_profile_match.sh
+PANELPRO,tools/hosts/pi/jython_scripts.txt
+PANELPRO,tools/hartlib/src/hartlib/__init__.py
+PANELPRO,tools/hartlib/src/hartlib/root.py
+PANELPRO,tools/hartlib/src/hartlib/core/__init__.py
+PANELPRO,tools/hartlib/src/hartlib/core/errors.py
+PANELPRO,tools/hartlib/src/hartlib/core/files.py
+PANELPRO,tools/hartlib/src/hartlib/core/paths.py
+PANELPRO,tools/hartlib/src/hartlib/control/__init__.py
+PANELPRO,tools/hartlib/src/hartlib/control/jmri_profile.py
+PANELPRO,tools/hartlib/src/hartlib/layout/__init__.py
+PANELPRO,tools/hartlib/src/hartlib/layout/bands.py
+PANELPRO,tools/hartlib/src/hartlib/layout/level_devices.py
+PANELPRO,tools/hartlib/src/hartlib/layout/parked.py
+PANELPRO,tools/hartlib/src/hartlib/layout/paths.py
+PANELPRO,tools/hartlib/src/hartlib/layout/tables.py
+unit-hosts test_panelpro_wrappers,@PANELPRO
+unit-hosts test_panelpro_wrappers,jmri/build/schematic/le_common.py
+unit-hosts test_panelpro_wrappers,cats/scripts/launch_cats.sh
+unit-hosts test_panelpro_wrappers,tools/env/load_env.sh
+unit-hosts test_panelpro_wrappers,tools/env/defaults.env
+unit-hosts test_panelpro_wrappers,tools/hosts/sync_hart_package.sh
+unit-hosts test_panelpro_wrappers,tools/hosts/redeploy_commit.sh
+unit-hosts test_panelpro_wrappers,tools/hosts/deploy/**/*
+unit-hosts test_panelpro_wrappers,tools/hosts/pi/jython_list.sh
+unit-hosts test_panelpro_wrappers_cleanup,@PANELPRO
+unit-hosts test_panelpro_wrappers_cleanup,tools/hosts/tests/test_panelpro_wrappers_cleanup.py
+unit-hosts test_panelpro_wrappers_offline,@PANELPRO
+unit-hosts test_panelpro_wrappers_offline,tools/hosts/tests/test_panelpro_wrappers_offline.py
+unit-guards test_check_rulings,wiki/rulings.toml
+unit-guards test_check_rulings,archive/rulings-withdrawn.toml
+unit-guards test_check_rulings,factory/audit/check_rulings.py
+unit-guards test_check_rulings,factory/audit/ratchet_base.py
+unit-guards test_check_rulings,factory/audit/portal_inputs.py
+unit-guards test_check_rulings,factory/agent/decisions_side.py
+unit-guards test_check_rulings,factory/agent/events.py
+unit-guards test_check_rulings,factory/agent/git_cmd.py
+unit-guards test_check_rulings,factory/pipeline/manifest_base.py
+unit-guards test_check_rulings,factory/audit/tests/test_check_rulings.py
+unit-guards test_check_rulings,factory/audit/tests/repo_template.py
+unit-guards test_check_rulings,tools/hartlib/src/hartlib/root.py
+unit-guards test_ci_shards,factory/check.sh
+unit-guards test_ci_shards,factory/ci/shards.py
+unit-guards test_ci_shards,factory/ci/shard_weights.tsv
+unit-guards test_ci_shards,factory/ci/unit_solo.txt
+unit-guards test_ci_shards,factory/audit/tests/test_ci_shards.py
+unit-guards test_ci_shards,factory/audit/tests/test_pipeline_manifest.py
+unit-guards test_ci_shards,factory/audit/tests/test_check_docs_only.py
+unit-guards test_ci_shards,factory/audit/tests/repo_template.py

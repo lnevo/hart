@@ -1,6 +1,6 @@
 # The test files that keep a unit job of their own in factory/check.sh: slow in a measured CI run (over 1 s on 2026-12-19;
 # nine more on 2026-12-26, from the time of their shared job), or named by their job in factory/ci/unit_decls.py (their
-# declared reads and the docs-only path go by that name; the Chrome files of www/scripts/tests stay off: one Chrome). Every other test file of those four folders runs in the folder's one
+# declared reads, the docs-only path and rulings go by that name; the Chrome files of www/scripts/tests stay off: one Chrome). Every other test file of those folders runs in the folder's one
 # "tiny" job, which names each of its files that took over 5 s. One line: <unit kind> <test file, no .py>.
 unit-guards test_ai_speak
 unit-guards test_build_layout_le_names
@@ -12,6 +12,7 @@ unit-guards test_check_json
 unit-guards test_check_locos
 unit-guards test_check_roster
 unit-guards test_check_ruff
+unit-guards test_check_rulings
 unit-guards test_check_sh_early_failure
 unit-guards test_check_sh_guards
 unit-guards test_check_sh_tables
@@ -82,6 +83,7 @@ unit-hosts test_mac_launch
 unit-hosts test_operating
 unit-hosts test_panelpro_wrappers
 unit-hosts test_panelpro_wrappers_cleanup
+unit-hosts test_panelpro_wrappers_offline
 unit-hosts test_patch_windows_mqtt
 unit-hosts test_pi_apply
 unit-hosts test_pi_quit_panelpro
@@ -92,6 +94,8 @@ unit-hosts test_redeploy_commit
 unit-hosts test_roster_master
 unit-hosts test_win_run
 unit-hosts test_win_run_log
+unit-layout test_devices_pair
+unit-layout test_lcos_routes
 unit-portal test_admin_alert_bell
 unit-portal test_admin_build_times
 unit-portal test_deploy_script

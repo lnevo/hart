@@ -72,7 +72,8 @@ class EverythingPlan(unittest.TestCase):
     def test_a_full_path_plans_three_shards_and_no_only(self) -> None:
         for paths in (["factory/check.sh"], ["www/index.html", "tools/a.py"], [], ["newfolder/x.dat"]):
             with self.subTest(paths=paths):
-                self.assertEqual(sc.Plan(3, ""), sc.plan(paths, True))
+                skip = "\t".join(sorted(sc.select(paths, True).skip))
+                self.assertEqual(sc.Plan(3, "", skip), sc.plan(paths, True))
 
     def run_main(self, text: str, out: Path, *args: str) -> int:
         with (
@@ -88,12 +89,15 @@ class EverythingPlan(unittest.TestCase):
             self.assertEqual(0, self.run_main("www/css/ai.css\0www/index.html\0", out))
             lines = dict(line.split("=", 1) for line in out.read_text(encoding="utf-8").splitlines())
             self.assertEqual(
-                {"shards": "1", "matrix": "[1]"}, {k: lines[k] for k in lines if k not in ("only", "names")}
+                {"shards": "1", "matrix": "[1]", "skip": ""}, {k: lines[k] for k in lines if k not in ("only", "names")}
             )
             self.assertTrue(lines["only"].startswith("^(") and lines["only"].endswith(")$"))
             full = Path(tmp, "full")
             self.assertEqual(0, self.run_main("factory/check.sh\0", full))
-            self.assertEqual("shards=3\nmatrix=[1, 2, 3]\nonly=\nnames=\n", full.read_text(encoding="utf-8"))
+            skip = "\t".join(sorted(sc.select(["factory/check.sh"], True).skip))
+            self.assertEqual(
+                f"shards=3\nmatrix=[1, 2, 3]\nskip={skip}\nonly=\nnames=\n", full.read_text(encoding="utf-8")
+            )
 
     def test_a_selection_that_errors_writes_nothing_and_exits_2(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -119,6 +123,8 @@ class EverythingPlan(unittest.TestCase):
         self.assertIn('name: "check shard ${{ matrix.shard }}/${{ needs.plan.outputs.shards || 3 }}"', shard)
         self.assertIn("CHECK_SHARD: ${{ matrix.shard }}/${{ needs.plan.outputs.shards || 3 }}", shard)
         self.assertIn("CHECK_PLAN_ONLY: ${{ needs.plan.outputs.only }}", shard)
+        self.assertIn("CHECK_PLAN_SKIP: ${{ needs.plan.outputs.skip }}", shard)
+        self.assertIn("HART_PUBLIC_TEXT_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}", shard)
         self.assertNotRegex(shard, r"\n\s+CHECK_ONLY:")
         for old in ("gate_skip", "gate_keep", "CHECK_GATE", "path_gate"):
             self.assertNotIn(old, (ROOT / ".github/workflows/check.yml").read_text(encoding="utf-8"))
@@ -192,7 +198,7 @@ class MadeUpChangeSets(unittest.TestCase):
         for paths in (["jmri/layouts/hart/output/tables.xml"], ["cats/hart_trains.csv"], ["www/css/ai.css", "cats/a"]):
             with self.subTest(paths=paths):
                 self.assertTrue(sc.select(paths, True).everything)
-                self.assertEqual(sc.Plan(3, ""), sc.plan(paths, True))
+                self.assertEqual((3, ""), (sc.plan(paths, True).shards, sc.plan(paths, True).only))
 
     def test_the_ops_roads_list_runs_the_fleet_gallery_test(self) -> None:
         got = sc.select(["ops/hart-ops/data/roads.csv"], True)

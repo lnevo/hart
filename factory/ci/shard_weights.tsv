@@ -22,7 +22,6 @@ unit-guards test_snapshot_golden	6
 unit-guards test_unit_imports	4
 unit-guards tiny	47
 unit-hart-ops	12
-unit-hartlib layout	12
 unit-hosts test_backups	6
 unit-hosts test_coordinator_shipping	6
 unit-hosts test_deploy_gates.PiChangesAreSavedByTheGate	4
@@ -34,11 +33,13 @@ unit-hosts test_jython_list	8
 unit-hosts test_mac_launch	5
 unit-hosts test_panelpro_wrappers	10
 unit-hosts test_panelpro_wrappers_cleanup	20
+unit-hosts test_panelpro_wrappers_offline	47
 unit-hosts test_pi_unpulled_changes	4
 unit-hosts test_redeploy_commit	10
 unit-hosts test_roster_master	7
 unit-hosts tiny	16
 unit-jmri	25
+unit-layout tiny	12
 unit-portal test_deploy_script	14
 unit-portal test_play_through	4
 unit-portal test_prepare_pages_photo_skip	10
