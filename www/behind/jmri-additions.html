@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>What we added to JMRI — HART</title>
-  <meta name="description" content="What HART adds to stock JMRI and CATS: seven scripts, the files copied into JMRI, the signal hand-over and the status lamps.">
+  <meta name="description" content="What HART adds to stock JMRI and CATS: eight scripts, the files copied into JMRI, the signal hand-over and the status lamps.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
   <style>
@@ -31,7 +31,7 @@
   <main>
     <div class="page-head">
       <h1>What we added to JMRI</h1>
-      <p class="section-note">JMRI (Java Model Railroad Interface) is the program that runs the layout. CATS (Crandic Automated Traffic System) runs on top of it as the dispatcher's desk. JMRI and CATS are stock installs. This page covers what we added: <!--ja:script-count-->eight<!--/ja--> scripts, the files we copy into the JMRI profile, the signal hand-over and the four status lamps. Entry/Exit, the Dispatcher System and the USS CTC (Centralized Traffic Control) machine have been off the active panel since the helix-join release (November 2026). Their data is kept in <code>jmri/layouts/hart/parked/</code>. Signal masts, Signal Mast Logic and the CATS desks are still in use.</p>
+      <p class="section-note">JMRI (Java Model Railroad Interface) is the program that runs the layout. CATS (Crandic Automated Traffic System) runs on top of it as the dispatcher's desk. JMRI and CATS are stock installs. One exception: every deploy also loads a small MQTT fix jar beside JMRI 5.16.0, until a JMRI release carries the fix. This page covers what we added: <!--ja:script-count-->eight<!--/ja--> scripts, the files we copy into the JMRI profile, the signal hand-over and the four status lamps. Entry/Exit, the Dispatcher System and the USS CTC (Centralized Traffic Control) machine have been off the active panel since the helix-join release (November 2026). Their data is kept in <code>jmri/layouts/hart/parked/</code>. Signal masts, Signal Mast Logic and the CATS desks are still in use.</p>
       <nav class="jump" id="page-jump" aria-label="On this page">
         <p class="jump-label">On this page</p>
         <ul>
@@ -88,8 +88,8 @@
         looks for a command file in a fixed place on that computer. It runs the file inside JMRI and writes
         back the result or the error. The file runs with JMRI's full access, so it can move a turnout. The
         watcher opens no network service of its own, so reaching it takes a login on that machine. The
-        project's rules on commanding the field apply to anything sent through it. The AI agents are
-        blocked from that remote login.
+        project's rules on commanding the field apply to anything sent through it. Helper agents can
+        use that login only to read, so they cannot run anything through the watcher.
       </p>
 
       <h2 id="logixng">The LogixNGs</h2>
@@ -99,10 +99,10 @@
       </p>
       <ul>
         <li>"Hide windows on start" hides the WiThrottle window and runs <code>hide_cats_desk_windows.py</code> and <code>hide_band_panels.py</code>.</li>
-        <li>"Main and upper block sensors clear on start" sets the block sensors of the main and upper
-          levels to clear. (A block is a stretch of track, and its sensor says if a train is there.) A
-          signal does not clear into a block whose state is unknown. It also sets those levels' turnouts
-          to normal. These sensors and turnouts are internal, because those levels have no field
+        <li>"Main and upper block sensors clear on start" sets the block sensors of the main
+          level to clear. (A block is a stretch of track, and its sensor says if a train is there.) A
+          signal does not clear into a block whose state is unknown. It also sets that level's turnouts
+          to normal. These sensors and turnouts are internal, because that level has no field
           detectors or switch machines in JMRI yet.</li>
       </ul>
 
@@ -117,7 +117,7 @@
         <table class="roster jm-lamps jm-wrap">
           <thead><tr><th>In the profile</th><th>What it is</th></tr></thead>
           <tbody>
-            <tr><td><code>tables.xml</code></td><td>The one tables file: blocks, turnouts, sensors, masts, Signal Mast Logic, LogixNG and the panel, including the status lamps. PanelPro loads it at startup. The main and upper levels have no reviewed field wiring yet. So they run on internal turnouts, block sensors and signal heads, each named after its switch, block or mast (block 101-103's sensor is <code>IS:HART:C3:B:101-103</code>). The block sensors are set clear when the tables load. A file in the repository, the device map, links each one to its planned field device. A real device goes in by changing the map. <a href="tables-file.html">More on the tables file</a>.</td></tr>
+            <tr><td><code>tables.xml</code></td><td>The one tables file: blocks, turnouts, sensors, masts, Signal Mast Logic, LogixNG and the panel, including the status lamps. PanelPro loads it at startup. The main level has no reviewed field wiring yet. So it runs on internal turnouts, block sensors and signal heads, each named after its switch, block or mast (block 101-103's sensor is <code>IS:HART:C3:B:101-103</code>). The block sensors are set clear when the tables load. A file in the repository, the device map, links each one to its planned field device. A real device goes in by changing the map. <a href="tables-file.html">More on the tables file</a>.</td></tr>
             <tr><td><code>roster/</code> and <code>roster.xml</code></td><td>The DecoderPro roster (JMRI's list of locomotives): one file per locomotive, the index that names them, and the roster photos. The repository holds the master copy. Deploy installs it on every host and keeps a backup of what it replaces. A programming session on the main layout host is pulled back into the repository before the next deploy.</td></tr>
             <tr><td><code>jython/</code></td><td>The scripts above that the host runs.</td></tr>
             <tr><td>Start Up entries</td><td>Kept in the profile, so JMRI loads the tables and runs the scripts at launch. Deploy repoints the script entries and adds the two for the traffic simulator and the mimic.</td></tr>
@@ -134,7 +134,7 @@
 
       <h2 id="two-brains">Who drives the mast lamps</h2>
       <p>
-        The device master, the list of planned field devices, plans <!--ja:planned-masts-->62<!--/ja--> signal masts: <!--ja:planned-mu-->32<!--/ja--> on the main and upper levels and <!--ja:planned-staging-->30<!--/ja--> on the lower level.
+        The device master, the list of planned field devices, plans <!--ja:planned-masts-->62<!--/ja--> signal masts: <!--ja:planned-mu-->32<!--/ja--> on the main level and <!--ja:planned-staging-->30<!--/ja--> on the lower level.
         <!--ja:planned-lit-->43<!--/ja--> of them get lamps. The other <!--ja:planned-hidden-->19<!--/ja--> are hidden lower level masts that only JMRI sees. Small field
         electronics drive the lamps (the nodes on <a href="bridge.html">LCOS and the Arduino bridge</a> and
         in the <a href="../roster/index.html">device viewer</a>). The nodes have signal logic of their own, and JMRI has SML. If both drove one lamp, they could disagree. If a JMRI session crashed while it drove the lamps, the lamps could freeze on their last color.
