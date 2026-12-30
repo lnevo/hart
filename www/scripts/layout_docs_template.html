@@ -35,7 +35,7 @@
   <main>
     <div class="page-head">
       <h1>Layout documentation</h1>
-      <p class="section-note">How the lower level and the helix are wired: power districts, track sections and detection, turnouts and crossovers, the reversing sections, and the link to the computer. The two upper levels are still being built.</p>
+      <p class="section-note">How the lower level and the helix are wired: power districts, track sections and detection, turnouts and crossovers, the reversing sections, and the link to the computer. The main level is still being built.</p>
       <nav class="jump" id="page-jump" aria-label="On this page">
         <p class="jump-label">On this page</p>
         <ul>
@@ -56,7 +56,7 @@
 
     <article class="explainer prose">
       <h2 id="overview">Overview</h2>
-      <p>The layout has three levels joined by a two-track helix. The lower level, at the bottom, is finished, wired and used for operating sessions. Everything on this page is on the lower level and the helix.</p>
+      <p>The layout has two levels joined by a two-track helix. The lower level, at the bottom, is finished, wired and used for operating sessions. Everything on this page is on the lower level and the helix.</p>
       <p>The layout runs on DCC. The main parts of the electrical system are:</p>
       <ul>
         <li>a TCS CS-105 command station and a TCS B-106 booster;</li>
@@ -281,8 +281,8 @@
       <h2 id="computer">The computer link</h2>
       <p>The LCOS nodes under the layout talk to each other by radio. Each node is an Arduino Nano with an nRF24L01 radio. LCOS has no connection to JMRI of its own, so HART has a bridge in two parts (drawing D6):</p>
       <ul>
-        <li><strong>The bridge node:</strong> an LCOS node running HART's own C++ firmware. It joins the radio network and listens for events from the other nodes: a turnout moved, a section became occupied or clear, a button was pressed. It sends each event to the PC over USB as one line of text, and takes commands from the PC, such as "throw turnout 1308", and sends them by radio to the right node.</li>
-        <li><strong>The bridge program:</strong> a Python program on the PC. It passes each line from the node to an MQTT message server, and each command from the server back to the node.</li>
+        <li><strong>The bridge node:</strong> an LCOS node running HART's own C++ firmware. It joins the radio network and listens for events from the other nodes: a turnout moved, a section became occupied or clear, a button was pressed. It sends each event to the Pi over USB as one line of text, and takes commands from the Pi, such as "throw turnout 1308", and sends them by radio to the right node.</li>
+        <li><strong>The bridge program:</strong> a Python program on the Pi. It passes each line from the node to an MQTT message server, and each command from the server back to the node.</li>
       </ul>
       <p>JMRI has a built-in MQTT connection, so every LCOS turnout, sensor and signal shows up in JMRI as a normal turnout, sensor or signal. The address is the node number and the device number: turnout 1308 is turnout 8 on node 13, and the line <code>track/turnout/1308 THROWN</code> means that turnout has thrown.</p>
       <p>The program checks the USB link about every 12 seconds and reconnects if it stops answering. After the layout power is turned off and on, it tells the node to sign up for events again, and it reports whether the link is up so the panels can show it. The code is open source on GitHub: <a href="https://github.com/lnevo/LCOS_ESP32_MQTT_Client">LCOS_ESP32_MQTT_Client</a>. <a href="bridge.html">LCOS and the Arduino bridge</a> has more.</p>
@@ -296,8 +296,8 @@
           <figcaption>The primary LCOS node, which runs the radio network. The bridge node is the same hardware with HART's firmware.</figcaption>
         </figure>
         <figure class="photo" id="photo-bridge">
-          <a href="../assets/behind/layout-docs/photos/bridge-node.jpg"><img width="1088" height="816" data-webp-widths="360,640" data-sizes="(max-width: 40rem) calc(100vw - 4rem), 20rem" src="../assets/behind/layout-docs/photos/bridge-node.jpg" alt="The bridge node on a shelf, connected by USB to the PC that runs the bridge program, with the Raspberry Pi that runs JMRI beside them." loading="lazy"></a>
-          <figcaption>The bridge node (right) connected by USB to the PC, with the Raspberry Pi that runs JMRI.</figcaption>
+          <a href="../assets/behind/layout-docs/photos/bridge-node.jpg"><img width="1088" height="816" data-webp-widths="360,640" data-sizes="(max-width: 40rem) calc(100vw - 4rem), 20rem" src="../assets/behind/layout-docs/photos/bridge-node.jpg" alt="The bridge node on a shelf with its USB cable, beside the Raspberry Pi that runs JMRI." loading="lazy"></a>
+          <figcaption>The bridge node (right) with its USB cable, beside the Raspberry Pi that runs JMRI.</figcaption>
         </figure>
       </div>
       <figure id="photo-console">
