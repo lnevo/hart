@@ -246,17 +246,6 @@ figcaption{display:flex;justify-content:space-between;font-size:.86em;color:var(
 .directory{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
 li{margin-bottom:.55em}code{overflow-wrap:anywhere}
 @media(max-width:920px){.spread{grid-template-columns:minmax(0,1fr)}.tiles{grid-template-columns:repeat(2,1fr)}.switch{gap:0 1em;font-size:.88rem}.switch a{padding:.55em 0}.tree a{font-size:.87rem}.box{overflow-wrap:anywhere}.spread>.box{min-width:0}}
-@media(max-width:760px){
- #invites table,#invites tbody,#invites tr{display:block;width:100%;min-width:0;max-width:100%}
- #invites thead{display:none}
- #invites tr{padding:.55em 0;border-bottom:1px solid var(--line)}
- #invites td{display:block;width:100%;min-width:0;max-width:100%;border:0;padding:.12em 0;white-space:normal;overflow-wrap:break-word;word-break:normal;text-align:left}
- #invites td::before{display:block;font:600 .68rem ui-monospace,monospace;letter-spacing:.04em;text-transform:uppercase;color:var(--rust);text-align:left}
- #invites td:nth-child(1)::before{content:"Assignment"}
- #invites td:nth-child(2)::before{content:"Expires"}
- #invites td:nth-child(3)::before{content:"Status"}
- #invites td:nth-child(4)::before{content:"Action"}
- #invites button{white-space:nowrap}}
 
 html{scrollbar-gutter:stable}
 body>.mast .routes{gap:clamp(10px,1.35vw,26px);flex-wrap:wrap}
@@ -266,7 +255,6 @@ body>.mast .routes{order:6;width:100%;justify-content:space-between;font-size:14
 body>.mast .routes a{padding:.42rem 0}
 html:root{scroll-padding-top:135px}}
 @media(max-width:780px){body>.mast .routes{justify-content:start;font-size:13px}body>.mast{position:relative}}
-form select{margin-block:.5em}form label{display:inline-grid;margin-right:.5em}#result{display:block;min-height:3em}
 
 html.night main a,html.night footer a{color:var(--link)}
 html.night main a:hover{color:var(--ink)}
@@ -346,29 +334,47 @@ window.HARTHqFrame.themeToggle()
 window.HARTHqFrame.clock();
 </script>
 <main><noscript><p class="noscript-lede">This is the Transportation desk. It needs JavaScript to load the running work and the day’s board; with scripts off you get this page’s frame only.</p></noscript>
-<div class=spread id="remote"><section class="box full" aria-label="Calendar"><h2>Sample · Calendar</h2><div class="grid pair"><div><p class=cap>Events</p><div class=row><span>Dec 16</span><b>Sample · Morning meeting</b></div><div class=row><span>Dec 19</span><b>Sample · Crew call</b></div><div class=row><span>Dec 23</span><b>Sample · Evening work</b></div></div><div><p class=cap>Sample · December 2026</p><div class=cal role="grid" aria-label="Sample · December 2026"><div role="row" style="display:contents"><span class=cal-dow role="columnheader">Su</span><span class=cal-dow role="columnheader">Mo</span><span class=cal-dow role="columnheader">Tu</span><span class=cal-dow role="columnheader">We</span><span class=cal-dow role="columnheader">Th</span><span class=cal-dow role="columnheader">Fr</span><span class=cal-dow role="columnheader">Sa</span></div><div role="row" style="display:contents"><span class="cal-day is-out" role="gridcell" aria-label="November 29"><b>29</b></span><span class="cal-day is-out" role="gridcell" aria-label="November 30"><b>30</b></span><span class="cal-day" role="gridcell"><b>1</b></span><span class="cal-day" role="gridcell"><b>2</b></span><span class="cal-day" role="gridcell"><b>3</b></span><span class="cal-day" role="gridcell"><b>4</b></span><span class="cal-day" role="gridcell"><b>5</b></span></div><div role="row" style="display:contents"><span class="cal-day" role="gridcell"><b>6</b></span><span class="cal-day" role="gridcell"><b>7</b></span><span class="cal-day" role="gridcell"><b>8</b></span><span class="cal-day" role="gridcell"><b>9</b></span><span class="cal-day" role="gridcell"><b>10</b></span><span class="cal-day" role="gridcell"><b>11</b></span><span class="cal-day" role="gridcell"><b>12</b></span></div><div role="row" style="display:contents"><span class="cal-day" role="gridcell"><b>13</b></span><span class="cal-day" role="gridcell"><b>14</b></span><span class="cal-day" role="gridcell"><b>15</b></span><span class="cal-day is-today is-event" role="gridcell" aria-current="date" data-on aria-label="December 16, today, Morning meeting"><b>16</b><span class=cal-ev>Morning meeting</span></span><span class="cal-day" role="gridcell"><b>17</b></span><span class="cal-day" role="gridcell"><b>18</b></span><span class="cal-day is-event" role="gridcell" data-on aria-label="December 19, Crew call"><b>19</b><span class=cal-ev>Crew call</span></span></div><div role="row" style="display:contents"><span class="cal-day" role="gridcell"><b>20</b></span><span class="cal-day" role="gridcell"><b>21</b></span><span class="cal-day" role="gridcell"><b>22</b></span><span class="cal-day is-event" role="gridcell" data-on aria-label="December 23, Evening work"><b>23</b><span class=cal-ev>Evening work</span></span><span class="cal-day" role="gridcell"><b>24</b></span><span class="cal-day" role="gridcell"><b>25</b></span><span class="cal-day" role="gridcell"><b>26</b></span></div><div role="row" style="display:contents"><span class="cal-day" role="gridcell"><b>27</b></span><span class="cal-day" role="gridcell"><b>28</b></span><span class="cal-day" role="gridcell"><b>29</b></span><span class="cal-day" role="gridcell"><b>30</b></span><span class="cal-day" role="gridcell"><b>31</b></span><span class="cal-day is-out" role="gridcell" aria-label="January 1"><b>1</b></span><span class="cal-day is-out" role="gridcell" aria-label="January 2"><b>2</b></span></div></div></div></div></section><div class="ribbon full"><b>Sample · Dec 19 · Crew call</b>Sample · 4 of 6 replies<span>Sample · Operating flag clear</span><span>Sample · 2 unsaved files on Pi</span><a href="https://www.hartrailroad.com/sessions/admin/">Open Sessions app ↗</a></div>
-<div class="grid pair full"><section class="box "><h2>Sample · Invitation register</h2><div id="invites"></div></section>
-<section class="box "><h2>VPN invites</h2><p>Sample invitations last for this page view. No access is issued and no messages are sent.</p><form id="invite"><label>Crew assignment<select id="role"><option>Dispatcher</option><option>Conductor</option><option>Yard crew</option><option>Observer</option></select></label> <label>Duration <select id="period"><option>1 day</option><option>3 days</option><option>7 days</option></select></label><p><button class=primary>Create sample invite</button></p></form><output id="result" role=status></output></section></div></div>
-</main><footer>HART Railroad · Neville Island, PA<a href="/admin/">← Back to Headquarters</a></footer><script>
-const invites=[['Yard crew','Dec 19','Pending'],['Dispatcher','Dec 17','Accepted'],['Observer','Dec 14','Expired']]
-function register(){
- $('invites').innerHTML='<table><thead><tr><th>Assignment</th><th>Expires</th><th>Status</th><th>Action</th></tr></thead><tbody>'+invites.map(([r,d,s],i)=>'<tr><td>Sample · '+r+'</td><td>'+d+'</td><td>'+s+'</td><td>'+(s==='Pending'?'<button data-row="'+i+'">Revoke</button>':'—')+'</td></tr>').join('')+'</tbody></table>'
+<div class=spread id="remote"><section class="box full" aria-label="Calendar"><h2>Calendar</h2><div class="grid pair"><div><p class=cap>Sessions</p><div id="cal-events"><p>…</p></div></div><div><p class=cap id="cal-month">…</p><div class=cal id="cal" role="grid" aria-labelledby="cal-month"></div></div></div></section><div class="ribbon full"><b id="next-session">…</b><span id="next-replies">…</span><span>Operating flag · <span id="op-flag">…</span></span><a href="/sessions/admin/">Open Sessions app ↗</a></div>
+<section class="box full"><h2>VPN invites</h2><p>A remote operator's invite is made, listed and revoked on its own page. It is signed with the key kept in your browser.</p><p><a href="/admin/vpn/">Open VPN invites →</a></p></section></div>
+</main><footer>HART Railroad · Neville Island, PA<a href="/admin/">← Back to Headquarters</a></footer><script src="/admin/crew-call.js"></script><script>
+function make(tag,text,attrs){
+ const node=document.createElement(tag)
+ if(text!=null)node.textContent=text
+ Object.entries(attrs||{}).forEach(([k,v])=>node.setAttribute(k,v))
+ return node
 }
-$('invites').className='scroll'
-$('invite').onsubmit=e=>{
- e.preventDefault()
- invites.unshift([$('role').value,'Dec '+(16+parseInt($('period').value)),'Pending'])
- $('result').textContent='Sample invite added for '+$('role').value+'.'
- register()
+function paintSessions(got){
+ const C=HARTCrewCall,now=C.today(),coming=C.upcoming(got,now),next=C.next(got,now)
+ const list=coming.length?coming:got.sessions.slice(-3)
+ $('cal-events').replaceChildren(...(list.length?list.map(s=>{
+  const row=make('div',null,{class:'row'})
+  row.append(make('span',C.day(s.date)),make('b',C.label(s)))
+  return row
+ }):[make('p',got.ok?'No sessions yet':got.error)]))
+ const shown=next?next.date:now
+ $('cal-month').textContent=new Date(shown+'T12:00:00Z').toLocaleDateString('en-US',{timeZone:'UTC',month:'long',year:'numeric'})
+ const line=cells=>{const row=make('div',null,{role:'row',style:'display:contents'});row.append(...cells);return row}
+ $('cal').replaceChildren(line(['Su','Mo','Tu','We','Th','Fr','Sa'].map(d=>make('span',d,{class:'cal-dow',role:'columnheader'}))),
+  ...C.weeks(shown).map(week=>line(week.map(d=>{
+   const on=got.sessions.filter(s=>s.date===d.iso)
+   const cell=make('span',null,{class:'cal-day'+(d.out?' is-out':'')+(d.iso===now?' is-today':'')+(on.length?' is-event':''),role:'gridcell'})
+   if(d.out)cell.setAttribute('aria-label',C.day(d.iso))
+   cell.append(make('b',String(Number(d.iso.slice(8)))),...on.map(s=>make('span',C.label(s),{class:'cal-ev'})))
+   return cell
+  }))))
+ $('next-session').textContent='Next session · '+C.nextText(got,now)
+ $('next-replies').textContent='Crew replies · '+C.repliesText(got,now)
 }
-$('invites').onclick=e=>{
- if(e.target.dataset.row===undefined)return
- const row=invites[e.target.dataset.row]
- row[2]='Revoked'
- $('result').textContent='Sample invite revoked for '+row[0]+'.'
- register()
+function refresh(){
+ HARTCrewCall.load().then(paintSessions)
+ fetch('/status/data/headquarters.json',{cache:'no-store',credentials:'same-origin'}).then(r=>r.ok?r.json():null).catch(()=>null).then(d=>{
+  const flag=d&&d.operating_flag
+  $('op-flag').textContent=flag==='clear'?'Clear':flag==='set'?'Set':'not recorded'
+ })
 }
-register()</script><script src="/admin/alert-bell.js"></script><script>HARTAlerts.mount();</script>
+refresh()
+setInterval(refresh,60000)
+</script><script src="/admin/alert-bell.js"></script><script>HARTAlerts.mount();</script>
 
 <script>
 window.HARTHqFrame.dataTaken();

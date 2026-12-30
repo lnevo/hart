@@ -11,6 +11,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from xml.etree import ElementTree  # nosec B405
 from zoneinfo import ZoneInfo
 
 import api_spend as api_spend_rows
@@ -24,6 +25,8 @@ BACKUPS = {
 }
 RULINGS = "wiki/rulings.toml"
 CHECKS = "factory/pipeline/checks.toml"
+ROSTER = "jmri/layouts/hart/roster/roster.xml"
+SPEED_RUNS = "www/data/speedmatch/index.json"
 STORE = re.compile(r"pi-\d{8}-\d{6}\.xml")
 
 
@@ -89,6 +92,23 @@ def has_enforcer(
         text = _text(read, path) if names and exists(path) else None
         return text is not None and all(re.search(rf"^\s*(?:class|def)\s+{re.escape(n)}\b", text, re.M) for n in names)
     return False
+
+
+def speed_match(roster: str, index: str) -> dict[str, Any]:
+    """Locomotives with a speed-matching run that was used, against the whole roster; and the newest run."""
+    # why: the roster is this repo's own file, written by JMRI
+    locos = {
+        f"{x.get('roadName', '')} {x.get('roadNumber', '')}".strip()
+        for x in ElementTree.fromstring(roster).iter("locomotive")  # noqa: S314  # nosec B314
+    }
+    runs = json.loads(index)["runs"]
+    matched = sorted({run["road"] for run in runs if run["outcome"] == "used"} & locos)
+    last = max(runs, key=lambda run: run["start"], default=None)
+    return {
+        "matched": matched,
+        "unmatched": len(locos) - len(matched),
+        "latest": {"loco": last["road"], "at": int(last["start"])} if last else None,
+    }
 
 
 def rules(rulings: str, manifest: str, exists: Callable[[str], bool], read: Callable[[str], str]) -> dict[str, Any]:
@@ -352,6 +372,7 @@ def build(
             Path(os.environ.get("HART_API_LEDGER") or Path.home() / ".cache/hart/api-jobs/ledger.tsv"), now
         ),
         "rules_without_enforcer": None,
+        "speed_match": None,
     }
     warnings = []
     for name, path in BACKUPS.items():
@@ -374,6 +395,10 @@ def build(
         data["rules_without_enforcer"] = rules(read(RULINGS), read(CHECKS), exists, read)
     except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError):
         warnings.append("headquarters.json: rule coverage unavailable")
+    try:
+        data["speed_match"] = speed_match(read(ROSTER), read(SPEED_RUNS))
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, ElementTree.ParseError):
+        warnings.append("headquarters.json: speed matching unavailable")
     weekly = model_pools.read(model_pools.stamp_path(), now)
     if weekly:
         pools["claude"] = weekly._asdict()

@@ -1331,12 +1331,23 @@ function hartBackupsInfo() {
     rows: rows.map(([n, d]) => [n, d + " d ago"]) };
 }
 
+// The status build asks, signed out, whether Pocket ID answers and whether the private pages send a visitor to it
+function hartSignInInfo() {
+  const hq = hartLive.hq;
+  const s = hq && hq.ok && !window.Portal.stale(hq.data.built) ? hq.data.sign_in : null;
+  if (!s) return hartNoReading();
+  const rows = [["Sign-in service", s.up ? "Answers" : "No answer"],
+    ["Private pages", s.open.length ? "OPEN: " + s.open.join(", ") : s.unread.length ? s.unread.length + " not read" : s.locked + " locked"]];
+  const state = !s.up || s.open.length ? "bad" : s.unread.length ? "warn" : "ok";
+  return { value: s.open.length ? "Pages open without sign-in" : !s.up ? "No answer" : "Pages locked", state, rows };
+}
+
 function hartNodeInfo(i) {
   const { net, layout } = hartLive;
   if (HART_NODE_HOST[i]) return hartHostInfo(HART_NODE_HOST[i]);
   if (i === 13) return hartBackupsInfo();
   if (i === 14) return hartDeploysInfo();
-  if (i === 15) return hartNoReading(); // nothing checks Pocket ID
+  if (i === 15) return hartSignInInfo();
   if (HART_NODE_LAMP[i]) {
     if (!layout || !layout.ok || !layout.data || window.Portal.stale(layout.data.built)) return hartNoReading();
     const box = layout.data.lamps;
