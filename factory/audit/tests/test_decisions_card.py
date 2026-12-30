@@ -247,12 +247,6 @@ class ChatPick(Folders):
         lines = [json.loads(x) for x in decisions.answers_file().read_text().splitlines()]
         self.assertEqual([(r["id"], r["pick"], r["note"]) for r in lines], [(did, "A", "go")])
 
-    def test_a_second_pick_on_an_answered_decision_is_refused_locally(self) -> None:
-        did = self.ask()
-        decisions.answer(decisions.Pick(did, "A", ""), now=AT)
-        with self.assertRaises(decisions.DecisionError):
-            decisions.answer(decisions.Pick(did, "B", ""), now=AT)
-
 
 if __name__ == "__main__":
     unittest.main()

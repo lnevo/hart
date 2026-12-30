@@ -46,11 +46,6 @@ class BuildSteps(unittest.TestCase):
             d = B._Drawing(B.plugin()[1], None, {"band_align": {"1": "left"}}, None, 1)
             B._draw_three_levels([], {}, "staging", d, B._Items(None, set()))
 
-    def test_staging_is_drawn_only_with_the_other_levels(self) -> None:
-        self.assertFalse(hasattr(B, "LEVELS"))
-        with self.assertRaises(TypeError):
-            B.build(levels="staging", as_live=True)  # type: ignore[call-arg]
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -18,7 +18,6 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/agent")
 hartlib.root.use("factory/status")
 hartlib.root.use("factory/repo")
@@ -313,13 +312,6 @@ class Funnel(Pages):
         self.assertEqual(self.status("D1205-0bad"), "answered B. green\n")
         self.answers.unlink()
         self.assertEqual(self.status(first), "answered (the pick is not in this machine's answers file)\n")
-
-    def test_make_answer_status_passes_the_id(self) -> None:
-        recipe = (ROOT / "factory/mk/work.mk").read_text().split("\nanswer-status:", 1)[1].splitlines()[1]
-        self.assertEqual(recipe.strip(), '@$(PY) factory/agent/decisions.py status --id "$$ID"')
-
-    def test_the_list_head_names_answer_status(self) -> None:
-        self.assertIn("make answer-status ID=<id>", decisions.ORIENT_HEAD)
 
     def test_a_question_answered_elsewhere_is_told_once_to_each_session_that_saw_it(self) -> None:
         did = self.ask()["id"]

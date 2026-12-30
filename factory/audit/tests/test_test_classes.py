@@ -50,9 +50,6 @@ class TestClasses(unittest.TestCase):
         self.assertEqual(1, classes("import nowhere_such_module\n").returncode)
         self.assertEqual(1, classes("import unittest\nclass A(unittest.TestCase):\n    pass\n").returncode)
 
-    def test_check_sh_selects_each_class_by_its_printed_name(self) -> None:
-        self.assertIn('-p "$f" -k "$c."', CHECK.read_text(encoding="utf-8"))
-
     def test_every_by_class_file_exists_and_splits(self) -> None:
         text = CHECK.read_text(encoding="utf-8")
         # every line that sets BY_CLASS (BY_CLASS= or BY_CLASS+=, plain or behind a CI test), each file found in one

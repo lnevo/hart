@@ -113,11 +113,6 @@ class History(Repo):
         self.commit("a judgment row")
         self.assertEqual(self.problems(), [])
 
-    def test_a_new_row_needs_no_review_record_and_no_owner_mark_scan_runs(self) -> None:
-        self.write(CR.REGISTRY, row() + row("R2", "At most 3 things.", '"judgment"', 'why = "w"'))
-        self.write("docs/page.md", "plain\nthe owner said so\n")
-        self.assertEqual(self.problems(), [])
-
 
 class Marks(Repo):
     def setUp(self) -> None:

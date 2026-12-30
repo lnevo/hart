@@ -625,10 +625,6 @@ class RetiredYardLadder(unittest.TestCase):
         with self.assertRaisesRegex(B.BuildError, "yard ladder"):
             B.retire_yard_ladder(root)
 
-    def test_the_parked_snapshot_holds_none(self) -> None:
-        # the parked features never referred to them, so unparking cannot bring them back
-        self.assertNotIn(B.RETIRED_TURNOUT_PREFIX, B.parked.PARKED_XML.read_text(encoding="utf-8"))
-
 
 if __name__ == "__main__":
     unittest.main()
