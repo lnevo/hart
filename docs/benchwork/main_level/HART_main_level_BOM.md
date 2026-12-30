@@ -2,11 +2,12 @@
 
 Bill of materials and shopping list for the main level benchwork (plywood, lumber and hardware), with supplier SKUs and prices.
 
-From the framing drawings (`main_level_joist_construction.pdf`, closet boxes 2026-10-24, B1 joist 2026-10-25, north and west shelves at -1 2026-12-06) and plywood cut plan v28.
-North and west shelves (with the SW closet strip): joists straight on the girders, deck at -1, 1 in foam on top (not on the closet strip). SW peninsula, F3 and the closet boxes past the helix: deck at 0 on riser blocks.
+From the framing drawings (`main_level_joist_construction.pdf`, closet boxes 2026-10-24, B1 joist 2026-10-25, north and west shelves at -1 2026-12-06) and the plywood cut plan for plan 5.6I (Rev 5 cuts).
+North and west shelves (with the SW closet strip): joists straight on the girders, deck at -1, 1 in foam on top (not on the closet strip). SW peninsula and the closet boxes past the helix: deck at 0 on riser blocks.
+The framing drawings and lumber sizes are older than plan 5.6I. They name a plywood piece, F3, that its cut plan does not have.
 Supplier: Riverhead Building Supply (rbscorp.com). Prices as listed on 2026-10-21, before tax.
 1x3 count uses the 3 x 12 ft and 1 x 9 ft sticks on hand first.
-Plywood count assumes the 2 sheets on hand are 3/4 birch furniture plywood (C-3, as Riverhead SKU 2716), used for two of the four 3/4 deck sheets (cut plan sheets A and B; the Baltic is C and D); 4 x 3/4 + 5 x 1/2 needed.
+Plywood count assumes the 2 sheets on hand are 3/4 birch furniture plywood (C-3, as Riverhead SKU 2716), used for two of the four 3/4 deck sheets (cut plan sheets A and B; the Baltic is C and D); 4 x 3/4 + 5 x 1/2 needed. Sheet C is the one B1 was cut from; W1 comes out of what is left.
 
 ## Shopping list
 
@@ -53,14 +54,14 @@ Plywood count assumes the 2 sheets on hand are 3/4 birch furniture plywood (C-3,
 
 1 in foam board (XPS) on the -1 deck: the north shelf, and the west shelf from the north strip to the south edge of
 the SW peninsula top, about 57 sq ft. The closet strip stays bare at -1 for the bridges and the river. Cut sheet:
-`foam_cut_sheet.html` (written by `make_foam_cut_sheet.py`; on the site as the Build page's foam cut sheet).
+`foam_cut_sheet.html` (plan 5.6I, Rev 5 cuts; on the site as the Build page's foam cut sheet).
 
 - **Buy 2 sheets of 4x8.** Board 1: rip at 23-7/8; W1 (96) and N1 (96, cut to 23-3/8, wall corner rounded to the
   backdrop at 10 in radius). The rounded-off corner is F, the fillet for the inside corner of the shelf fronts.
   Board 2: crosscut W3 (23-7/8 x 48) off one end, rip the 72 in left at 23-7/8, then N2 (57-7/8, front corner eased)
   and W2 (51-1/2). About 14 and 20 in are spare.
 - The +4.25 ledge risers stand on the foam, or go 1 in taller if they stand on the ply.
-- The foam finishes 1/32 below the 0 in deck on F3, the peninsula and the closet floor: within tolerance.
+- The foam finishes 1/32 below the 0 in deck on the peninsula and the closet floor: within tolerance.
 
 ## Hardboard notes
 
