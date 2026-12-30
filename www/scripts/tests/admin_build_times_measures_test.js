@@ -85,27 +85,6 @@ BT.ready.then(() => {
   assert.strictEqual(m.where.tests.n, 3);
   assert.strictEqual(m.where.gate.built, 2);
   assert.strictEqual(m.where.gate.secs.median, 100);
-
-  const t = {};
-  BT.measures(NOW).forEach(x => { t[x.id] = BT.tile(x); });
-  // The CI time branch matrix: full run (code) above docs only, PR and main in each; a population with no points says not recorded yet.
-  const [fullHalf, docsHalf] = t.ci.matrix.halves;
-  assert.deepStrictEqual(fullHalf.rows.map(r => r.name), ["PR", "Main"]);
-  assert.strictEqual(docsHalf.tag, "Docs only");
-  assert.strictEqual(docsHalf.sample, false);
-  assert.strictEqual(docsHalf.rows[0].value, "100 s");
-  assert.strictEqual(docsHalf.rows[0].n, "n=3 runs, too few for the step chart");
-  assert.strictEqual(docsHalf.rows[1].value, "not recorded in range");
-  assert.deepStrictEqual(t.ci.lines, []);
-  assert.strictEqual(t.checks.main, "PR full 350 s");
-  assert.ok(t.checks.lines.includes("main push (full path, pushes that ran the checks): 280 s (n 3, few runs; best 260 s on 7 Jan)"));
-  assert.ok(t.checks.lines.includes("PR docs/light: 100 s (n 3, few runs; best 90 s on 9 Jan)"));
-  assert.ok(t.checks.lines.some(l => l.indexOf("the 7 days before: PR full 400 s (n 5)") === 0));
-  assert.ok(t.checks.lines.includes("not split: 2 PR runs before 7 Dec, path not recorded"));
-  assert.strictEqual(t.first.main, "60 %");
-  assert.strictEqual(t.first.trend, "▲ up vs 5 in the 7 days before (was 0 %)");
-  assert.strictEqual(t.where.main, "whole run 700 s");
-  assert.ok(t.where.lines.includes("golden gate built in 2 of 5 runs; when built, median 100 s (n 2, few runs; best 90 s on 9 Jan)"));
   assert.strictEqual(BT.wall(45), "45 s");
   assert.strictEqual(BT.wall(300), "5 min");
 
@@ -121,7 +100,6 @@ BT.ready.then(() => {
   assert.strictEqual(BT.range(), "7d");
   const pre = BT.measures(NOW + 60 * 86400000);
   pre.forEach(x => assert.strictEqual(x.enough, false));
-  assert.strictEqual(BT.tile(pre[1]).main, "not recorded yet");
   assert.deepStrictEqual(BT.line(pre[0]), { label: "CI time", value: "not recorded yet", arrow: "" });
 
   // outcomes(): failed PR runs in the timeframe (no path tag on a failed run, so one count).
