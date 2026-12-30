@@ -32,7 +32,7 @@ window.HARTCrewCall = (() => {
     const s = got.ok ? next(got, now) : null;
     if (!s) return got.ok ? "None planned" : NONE;
     const n = s.summary;
-    return n.yes + " yes of " + n.min_crew + " needed · " + n.maybe + " maybe · " + n.no + " no";
+    return n.yes + " yes" + (n.min_crew ? " of " + n.min_crew + " needed" : "") + " · " + n.maybe + " maybe · " + n.no + " no";
   }
 
   // The weeks of the month that holds iso, Sunday first, with the days of the months beside it that fill them

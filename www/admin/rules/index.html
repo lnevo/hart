@@ -1528,7 +1528,9 @@ async function sendOutbox(out) {
   if (!window.confirm("Send these notes to the crew as tickets? They are recorded and read by the project leads.")) return;
   outboxSending = true;
   const lines = [];
-  for (const it of [...STATE.outbox.values()]) {
+  for (const ruleId of [...STATE.outbox.keys()]) {
+    const it = STATE.outbox.get(ruleId);
+    if (!it) continue; // sent or removed in another tab meanwhile
     out.textContent = `Sending ${it.ruleId}…`;
     const text = ticketText(it);
     // why: a send that failed may still have reached the server; the same text keeps its id, so the desk gets one ticket
@@ -1536,7 +1538,8 @@ async function sendOutbox(out) {
     outboxSave();
     const sent = await hartSendTicket(it.ticket.id, text, (url, init) => fetch(url, init), localStorage);
     lines.push(`${it.ruleId}: ${sent.ok ? "sent as ticket " + it.ticket.id : sent.msg}`);
-    if (sent.ok && STATE.outbox.get(it.ruleId) === it) STATE.outbox.delete(it.ruleId);
+    const held = STATE.outbox.get(ruleId);
+    if (sent.ok && held && ticketText(held) === text) STATE.outbox.delete(ruleId);
     outboxSave();
     if (sent.signin) break;
   }
@@ -2068,8 +2071,10 @@ function wireDeskInputs(container) {
         topicName: rule.topicName,
         oldText: rule.text,
         newText: STATE.draftText.trim(),
-        note
+        note,
+        ticket: STATE.outbox.get(rule.id)?.ticket // sendOutbox drops it when the text changed
       });
+      outboxSave();
       STATE.deskMode = "view";
       syncOutboxButton();
       renderContent();
@@ -2093,7 +2098,6 @@ function wireDeskInputs(container) {
    DISPATCH OUTBOX MODAL
    ========================================================================== */
 function syncOutboxButton() {
-  outboxSave();
   const n = STATE.outbox.size;
   const btn = document.getElementById("outboxBtn");
   document.getElementById("outboxCount").textContent = "" + String(n);
@@ -2148,6 +2152,7 @@ function renderOutbox() {
   if (clearAll) {
     clearAll.addEventListener("click", () => {
       STATE.outbox.clear();
+      outboxSave();
       syncOutboxButton();
       renderContent();
       renderDesk(false);
@@ -2321,6 +2326,7 @@ document.addEventListener("click", e => {
   if (dropDraft) {
     const id = dropDraft.dataset.dropDraft;
     STATE.outbox.delete(id);
+    outboxSave();
     syncOutboxButton();
     renderContent();
     renderDesk(false);
@@ -2328,6 +2334,16 @@ document.addEventListener("click", e => {
     if (ob.open) renderOutbox();
     return;
   }
+});
+
+// Another tab changed the outbox: take its notes, so this tab never writes back an old list
+window.addEventListener("storage", e => {
+  if (e.key !== OUTBOX_KEY && e.key !== null) return;
+  STATE.outbox = outboxLoad();
+  syncOutboxButton();
+  renderContent();
+  if (STATE.deskMode === "view") renderDesk(false);
+  if (!outboxSending && document.getElementById("outboxDialog").open) renderOutbox();
 });
 
 /* Search & Filter Controls */

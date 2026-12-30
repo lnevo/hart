@@ -23,6 +23,8 @@ const admin = name => fs.readFileSync(path.join(__dirname, "..", "..", "admin", 
   assert.strictEqual(C.repliesText(got, now), "3 yes of 4 needed · 1 maybe · 2 no");
   assert.strictEqual(C.nextText(got, "2027-01-13"), "Jan 13 · A", "the day itself still counts");
   assert.strictEqual(C.nextText(got, "2027-03-01"), "None planned");
+  const unset = { ok: true, sessions: [{ ...s("A", "2027-01-13", "open", 3), summary: { yes: 3, maybe: 1, no: 2, min_crew: 0 } }] };
+  assert.strictEqual(C.repliesText(unset, now), "3 yes · 1 maybe · 2 no", "no minimum set is not a minimum of 0");
   answer(401, {});
   got = await C.load();
   assert.strictEqual(C.nextText(got, now), "not recorded", "a failed read is never None planned");
@@ -62,6 +64,15 @@ const admin = name => fs.readFileSync(path.join(__dirname, "..", "..", "admin", 
   assert.deepStrictEqual([bodies[1].type, bodies[1].text], ["ticket", "Reword rule R1 (safety). Proposed wording: Say it so."]);
   assert.deepStrictEqual([...vm.runInContext("[...STATE.outbox.keys()]", r)], ["R2"]);
   assert.ok(/R1: sent as ticket T\d{4}-/.test(box.textContent) && /R2: Not sent: 1\d{3} characters/.test(box.textContent));
-  assert.strictEqual(JSON.parse(store.d["hart-gm-tickets"]).items.length, 1, "the GM page lists the ticket");
+  // Another tab's change arrives while a note is on its way: the sent note goes, the other tab's note stays
+  vm.runInContext('STATE.outbox = new Map([["R3", { ruleId: "R3", action: "retire", kind: "owner", newText: "old" }]]);', r);
+  const send = r.fetch;
+  r.fetch = async (url, init) => {
+    vm.runInContext('STATE.outbox = outboxLoad(); STATE.outbox.set("R4", { ruleId: "R4", action: "retire", kind: "owner", newText: "new" });', r);
+    return send(url, init);
+  };
+  await vm.runInContext("sendOutbox({})", r);
+  assert.deepStrictEqual([...vm.runInContext("[...outboxLoad().keys()]", r)], ["R4"]);
+  assert.strictEqual(JSON.parse(store.d["hart-gm-tickets"]).items.length, 2, "the GM page lists the tickets");
   console.log("ok");
 })().catch(err => { console.error(err); process.exit(1); });

@@ -99,7 +99,7 @@ def speed_match(roster: str, index: str) -> dict[str, Any]:
     # why: the roster is this repo's own file, written by JMRI
     locos = {
         f"{x.get('roadName', '')} {x.get('roadNumber', '')}".strip()
-        for x in ElementTree.fromstring(roster).iter("locomotive")  # noqa: S314  # nosec B314
+        for x in ElementTree.fromstring(roster).iter("locomotive")  # nosec B314
     }
     runs = json.loads(index)["runs"]
     matched = sorted({run["road"] for run in runs if run["outcome"] == "used"} & locos)
