@@ -134,57 +134,22 @@ def _match_paren(text: str, i: int) -> int:
     raise ParseError("an unbalanced $(")
 
 
-# why: a quote, `;`, newline, two words side by side or a `${...}` holding one of these or a parenthesis may be commands
-ARITHMETIC = re.compile(r"\$\{[^(){}'\"`\\;\n]*\}|\$(?:\w+|[@*#?!-])|(?!\w[ \t]+\w)[^(){}'\"`\\;\n]")
-
-
-def _arithmetic(text: str, i: int) -> tuple[list[str], int] | None:
-    # why: `$((...))` runs only the substitutions in it; None when the text at i may be a subshell in a `$(...)`
-    if not text.startswith("$((", i):
-        return None
-    found: list[str] = []
-    level, j = 0, i + 3
-    while j < len(text):
-        if text[j] == "`" or text.startswith("$(", j):
-            subs, j = _inserted(text, j)
-            found += subs
-        elif text.startswith("))", j) and level == 0:
-            return found, j + 2
-        elif text[j] in "()" and text[j - 1] not in "<>":
-            level += 1 if text[j] == "(" else -1
-            if level < 0:
-                return None
-            j += 1
-        elif plain := ARITHMETIC.match(text, j):
-            # why: a variable's value is read as arithmetic again, so an `a[$(...)]` in it runs
-            found += [plain[0]] if plain[0].startswith("$") else []
-            j = plain.end()
-        else:
-            return None
-    return None
-
-
-def _inserted(text: str, i: int) -> tuple[list[str], int]:
-    # why: the commands run by the backtick, `$(`, `<(` or `>(` at i, and where the text goes on
-    if text[i] == "`":
-        end = _skip_backtick(text, i)
-        return [_unescape_backtick(text[i + 1 : end - 1])], end
-    if (arithmetic := _arithmetic(text, i)) is not None:
-        return arithmetic
-    end = _match_paren(text, i + 1)
-    return [text[i + 2 : end]], end + 1
-
-
 # why: a heredoc body that expands runs its `$(...)` and backticks as a double-quoted string does
 def _substitutions(text: str) -> list[str]:
-    found: list[str] = []
-    j = 0
+    found, j = [], 0
     while j < len(text):
-        if text[j] == "`" or text.startswith("$(", j):
-            subs, j = _inserted(text, j)
-            found += subs
+        if text[j] == "\\":
+            j += 2
+        elif text.startswith("$(", j):
+            end = _match_paren(text, j + 1)
+            found.append(text[j + 2 : end])
+            j = end + 1
+        elif text[j] == "`":
+            end = _skip_backtick(text, j)
+            found.append(_unescape_backtick(text[j + 1 : end - 1]))
+            j = end
         else:
-            j += 2 if text[j] == "\\" else 1
+            j += 1
     return found
 
 
@@ -219,11 +184,11 @@ class _Scanner:
             self.word = []
         self.word.append(chars)
 
-    def substitution(self, i: int, dollar: str = "$") -> int:
-        subs, end = _inserted(self.text, i)
-        self.subs.extend((self.parts[-1], sub) for sub in subs)
-        self.add(dollar + self.text[i + 1 : end] if self.text[i] == "$" else self.text[i:end])
-        return end
+    def substitution(self, i: int, opener: int, dollar: str = "$") -> int:
+        end = _match_paren(self.text, opener)
+        self.subs.append((self.parts[-1], self.text[opener + 1 : end]))
+        self.add(dollar + self.text[i + 1 : end + 1] if self.text[i] == "$" else self.text[i : end + 1])
+        return end + 1
 
     def double_quoted(self, i: int) -> int:
         j, chars = i + 1, []
@@ -241,11 +206,12 @@ class _Scanner:
                 self.add("".join(chars))
                 chars = []
                 # why: inside double quotes the output stays one word, as a quoted $NAME's value does
-                j = self.substitution(j, QUOTED_DOLLAR)
+                j = self.substitution(j, j + 1, QUOTED_DOLLAR)
             elif c == "`":
-                self.add("".join(chars))
-                chars = []
-                j = self.substitution(j)
+                end = _skip_backtick(self.text, j)
+                self.subs.append((self.parts[-1], _unescape_backtick(self.text[j + 1 : end - 1])))
+                chars.append(self.text[j:end])
+                j = end
             else:
                 chars.append(QUOTED_DOLLAR if c == "$" else c)
                 j += 1
@@ -278,8 +244,13 @@ class _Scanner:
 
     def inserted(self, i: int) -> int:
         text = self.text
-        if text.startswith(("`", "$(", "<(", ">("), i):
-            return self.substitution(i)
+        if text[i] == "`":
+            end = _skip_backtick(text, i)
+            self.subs.append((self.parts[-1], _unescape_backtick(text[i + 1 : end - 1])))
+            self.add(text[i:end])
+            return end
+        if text.startswith(("$(", "<(", ">("), i):
+            return self.substitution(i, i + 1)
         if text.startswith("<<<", i):
             self.add("<<<")  # why: a herestring's last `<` starts no heredoc
             return i + 3

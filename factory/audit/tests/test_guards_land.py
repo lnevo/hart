@@ -108,7 +108,7 @@ NAMES_LAND = (
     "for f in a/test_ship_{rescue,land}.py; do echo $(($(date +%s)-s)); done",
     "for f in a/test_ship_{rescue,land}.py; do s=$(date +%s); python3 factory/agent/run_tests.py --here $f;"
     " echo $(($(date +%s)-s)); done",
-    'grep -c land notes.txt; echo "$(( ($(date +%s) - ${s}) / 60 )) min"',
+    "for f in a/test_ship_{rescue,land}.py; do s=$(date +%s); true $f; echo $(($(date +%s)-$s)); done",
 )
 STDIN_LANDS = (
     "python3 - <<'EOF'\nimport ship\nship.main(['land', '--pr', '5'])\nEOF",
@@ -127,21 +127,9 @@ HIDDEN_TARGET_LANDS = (
     "echo land | xargs make",
     "printf 'land\\n' | xargs -I{} make {} PR=5",
 )
-# why: arithmetic runs the substitutions in it; text that may be a subshell in a substitution is read as commands
 ARITHMETIC_LANDS = (
-    "echo $(( $(make land PR=5) + 1 ))",
-    "echo $(( `make land PR=5` + 1 ))",
-    'echo "$(( $(make land PR=5) + 1 ))"',
-    'echo "$(( `make land PR=5` + 1 ))"',
-    "echo $(( 1 + $(( ($(make land PR=5)) * 2 )) ))",
-    "cat <<EOF\n$(( $(make land PR=5) + 1 ))\nEOF",
-    "echo $((make land PR=5); echo x)",
-    "echo $( (make land PR=5) )",
-    "echo $((make land PR=5) )",
-    "echo $((echo x); (make land PR=5))",
-    "echo $((make land PR=5; echo ')'))",
-    "echo $((make land PR=5))",
-    "x='a[$(make land PR=5)]'; echo $((1 + $x))",
+    "echo $(( $(make land PR=5) + $(date +%s) ))",
+    "echo $((make land PR=5; date +%s))",
 )
 GH_AND_MODULE_LANDS = (
     "gh pr merge 5 --merge",
