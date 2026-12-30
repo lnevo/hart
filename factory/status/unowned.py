@@ -68,7 +68,7 @@ def latest(times: Iterable[str]) -> str:
 
 
 def label_proposed(projects: Iterable[Any], labels: Mapping[int, str]) -> None:
-    # why: D1214-d939: an Unowned lane shows its proposed topic, "proposed: <topic>" or "stale proposed: <topic>"
+    # why: an Unowned lane shows its proposed topic, "proposed: <topic>" or "stale proposed: <topic>"
     for p in projects:
         if p.id != ID and getattr(p, "wave", "") != ID:
             continue

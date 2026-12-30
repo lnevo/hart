@@ -2,7 +2,7 @@
 // GM page answers (wiki/projects: the unowned one-off gm-live-answers). Behind the oauth2 sign-in: signed out, nginx
 // answers a plain 401 before this runs. POST {id, pick?, note?} (a note alone is a comment), {type: "ticket", id, text}
 // or {type: "info", id, text} (the owner asks the asking session for more context); one JSON line is appended to the
-// private answers file. GET: the answers of the last 3 days, GM tray and chat (D1219-e550 A).
+// private answers file. GET: the answers of the last 3 days, GM tray and chat.
 declare(strict_types=1);
 
 require __DIR__ . '/decisions_lib.php';

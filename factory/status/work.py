@@ -217,7 +217,7 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
     unsampled = [e for e in evs if e["kind"] != "sample"]
     # why: the 'Starts after' cells place a planned lane (lane_waits.planned_start); a closed project's page is archived
     starts = {pid: lane_cells(t, STARTS_COLUMNS) for pid, t in {**(logs.archived or {}), **logs.pages}.items()}
-    topics = proposed.topics(prs, logs.pages, now)  # why: D1214-d939: on the bodies as GitHub holds them
+    topics = proposed.topics(prs, logs.pages, now)  # why: on the bodies as GitHub holds them
     prs = proposed.adopt(prs, logs.pages)
     read = (logs.pages, logs.archived or {}, logs.leads)
     projects = job_lanes.build_projects(unsampled, prs if prs_ok else None, *read, now, logs.jobs)

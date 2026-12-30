@@ -3,7 +3,7 @@
 # seconds on a bare Python. One list for the
 # places they run: CI's `guards` job (.github/workflows/check.yml), which fails when one does,
 # factory/check.sh, which runs them before its job pool and stops on a failure (CHECK_GUARDS, there). The habits and
-# py-sizes ratchets are no guards: the report cards measure them (D1222-21ac). mypy (13 s on the runner,
+# py-sizes ratchets are no guards: the report cards measure them. mypy (13 s on the runner,
 # 17 s cold on the Mac) and public-text (16 s) stay check.sh pool jobs.
 # Off CI a guard that passed on this same tree is not run again ("<name>: current, skipped"). Its key: HEAD, the
 # ratchets' base (CHECK_BASE, else the merge base with origin/main), HART_PR_BODY, the

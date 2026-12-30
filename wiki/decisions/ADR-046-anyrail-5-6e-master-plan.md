@@ -9,7 +9,7 @@
 
 ## Plan file
 
-`HART-56I-Track.any`, kept outside the repo, frozen by the owner on 2026-12-28 (D1228-959b). Its sha256 starts `6384ae7fd1c2f0ff`, and it has 329 parts in one piece. The file from before the Legacy pieces were removed is kept beside it as `HART-56I-Track-withLegacy.any`.
+`HART-56I-Track.any`, kept outside the repo, frozen by the owner on 2026-12-28. Its sha256 starts `6384ae7fd1c2f0ff`, and it has 329 parts in one piece. The file from before the Legacy pieces were removed is kept beside it as `HART-56I-Track-withLegacy.any`.
 
 The work was started on 5.6E, and the track is the same: the plugin's plan reader, run before the Legacy pieces were removed, found all 373 track parts, 386 connections, 36 open ends and three connected pieces equal. Scenery was not compared. The desktop AnyRail check of the full revision that the plan's notes ask for is the owner's and is not done.
 
@@ -23,13 +23,13 @@ The build still has a path of its own for staging, with checks that compare its 
 
 Owner decisions of 2026-12-27 unless dated.
 
-- **Source.** AnyRail plan 5.6I is the schematic source (D1227-4791 named 5.6E; D1228-959b, 2026-12-28, freezes 5.6I). The build reads the AnyRail `.any` file only, with no XML export.
-- **Names** (D1227-17d6). The -15 in level is the "lower level". On the main level the 0 in deck is the "low line" and the +4 1/4 in deck is the "high line". "Off-island staging" keeps the word. Operations Pro and STS "staging" is a different thing and stays.
-- **One build path** (D1227-b27b). The staging-only build path and its locked-reference checks go. The lower level builds like any other level.
-- **Frozen wiring** (D1227-3311). What is installed and wired on the lower level is frozen. Its turnouts, buttons, turnout feedback and block detectors keep their addresses and names. Only head 6LB is wired today, so signal wiring is open work. Lower level masts should not need to change, which the owner called "not a hard rule".
-- **Order** (D1228-4025, 2026-12-28). Work that does not depend on the new plan's file name goes ahead before this ADR is accepted.
+- **Source.** AnyRail plan 5.6I is the schematic source (the owner named 5.6E on 2026-12-27 and froze 5.6I on 2026-12-28). The build reads the AnyRail `.any` file only, with no XML export.
+- **Names**. The -15 in level is the "lower level". On the main level the 0 in deck is the "low line" and the +4 1/4 in deck is the "high line". "Off-island staging" keeps the word. Operations Pro and STS "staging" is a different thing and stays.
+- **One build path**. The staging-only build path and its locked-reference checks go. The lower level builds like any other level.
+- **Frozen wiring**. What is installed and wired on the lower level is frozen. Its turnouts, buttons, turnout feedback and block detectors keep their addresses and names. Only head 6LB is wired today, so signal wiring is open work. Lower level masts should not need to change, which the owner called "not a hard rule".
+- **Order** (2026-12-28). Work that does not depend on the new plan's file name goes ahead before this ADR is accepted.
 
-## Done when (D1227-8be8)
+## Done when
 
 - This ADR is accepted and supersedes ADR-026.
 - The schematic sheet, the Layout Editor panels and the CATS desks are rebuilt from the `.any` file and approved by the owner.
@@ -37,7 +37,7 @@ Owner decisions of 2026-12-27 unless dated.
 - Panels, desks and sheets say "Lower Level".
 - The hosts and the site are deployed.
 
-The plywood cut sheets and the site's `/cuts/` pages are separate work (D1227-f21e).
+The plywood cut sheets and the site's `/cuts/` pages are separate work.
 
 ## Consequences
 

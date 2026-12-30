@@ -2,11 +2,11 @@
 
 Status: done (2026-12-13)
 
-Goal: Close what the last projects left open, in the owner's order (make answer D1212-d545): source-kind weighting for Facts sourced first, then the still-open items, then the friction fixes, then the 12 C and D code-card files. Groups 0 and 1 are done; group 2 waits on repo-trim's P1 for its last ready.py lanes, and group 3's code-card lanes are merged.
+Goal: Close what the last projects left open, in the owner's order: source-kind weighting for Facts sourced first, then the still-open items, then the friction fixes, then the 12 C and D code-card files. Groups 0 and 1 are done; group 2 waits on repo-trim's P1 for its last ready.py lanes, and group 3's code-card lanes are merged.
 
 ## Why
 
-- Owner ruling D1212-7d53: a citation that exists in the register counts, and sources are rated by kind (Wikipedia only rates lower). Third-party links are never fetched to score. ux-facts closed with every resolving source counted the same.
+- Owner ruling: a citation that exists in the register counts, and sources are rated by kind (Wikipedia only rates lower). Third-party links are never fetched to score. ux-facts closed with every resolving source counted the same.
 - car-cards-optimize, process-followups and ux-facts each closed with items in their Next or Left open lists. The ux-facts and repo-trim retros named friction that costs runs.
 - The code card is A+ 9.702 with 12 C and D files. H-A's standard bootstrap (#2483) is the lever that raised three of them.
 
@@ -20,15 +20,15 @@ Groups run in order (0, 1, 2, 3). Inside a group, lanes run on `make capacity` a
 |---|---|---|---|---|---|
 | LE-0 | This page and the Active projects line | lead | | #2496 | Merged |
 | LE-1a | `docs/data/site_sources.csv`: split `web` into `wikipedia`, `blog`, `company` and `ad`, and add `EPA` and `government` to the kind enum. Update the sidecar and `check_data.py`'s enum if it holds one. Each reclassified row is listed in the PR body | data-lane | | #2500 | Merged (35 of 69 rows changed kind; six classification questions go to the owner with LE-1b) |
-| LE-1b | Facts sourced weighted by tier. Tiers: primary (ICC, STB, SEC, Federal Register, court, RRB, EPA, government), secondary (published, press, historical society) and weak (wikipedia, blog, company, ad). A fact takes its best source's tier. The weights are proposed in the PR for the owner, plus the card's score under them. Nothing is fetched. Files: the ux-5 facts scorer, its test, `factory/agent/report_cards_v2.toml` | process-engineer, high review | LE-1a | #2504 | Merged (high review: 3 confirmed, fixed). Owner D1213-d44c: weights 1 / 0.85 / 0.5 |
+| LE-1b | Facts sourced weighted by tier. Tiers: primary (ICC, STB, SEC, Federal Register, court, RRB, EPA, government), secondary (published, press, historical society) and weak (wikipedia, blog, company, ad). A fact takes its best source's tier. The weights are proposed in the PR for the owner, plus the card's score under them. Nothing is fetched. Files: the ux-5 facts scorer, its test, `factory/agent/report_cards_v2.toml` | process-engineer, high review | LE-1a | #2504 | Merged (high review: 3 confirmed, fixed). Owner: weights 1 / 0.85 / 0.5 |
 
 ### 1. Still open
 
 | Lane | Work | Agent | Starts after | PR | State |
 |---|---|---|---|---|---|
 | CO-L5 | `bin/cars review --redo BATCH`, then a one-pass crop | | | | Parked by the owner (car-cards-optimize, answer 6); not launched |
-| LE-1c | Owner answers D1213-d44c: HART's own article is `blog`, and a fact it cites a source for also lists that source (Q5); `lamptech-ge` is `published` (Q7) | data-lane | LE-1a | #2506 | Merged |
-| LE-1d | Switch the Website UX card to rubric ux-6, with a `drops.csv` accept row citing D1213-d44c (card about 9.85 to 9.73) | process-engineer | LE-1b, LE-1c | #2511 | Merged. The `drops.csv` accept row was not added: the lead adds it at the next ux-measure or rescore. The rubric descriptions in `factory/pipeline/map/factory.toml` are fixed in LE-0. LampTech has one source row, already `published` (D1213-1797) |
+| LE-1c | Owner answers: HART's own article is `blog`, and a fact it cites a source for also lists that source (Q5); `lamptech-ge` is `published` (Q7) | data-lane | LE-1a | #2506 | Merged |
+| LE-1d | Switch the Website UX card to rubric ux-6, with a `drops.csv` accept row naming the owner's choice (card about 9.85 to 9.73) | process-engineer | LE-1b, LE-1c | #2511 | Merged. The `drops.csv` accept row was not added: the lead adds it at the next ux-measure or rescore. The rubric descriptions in `factory/pipeline/map/factory.toml` are fixed in LE-0. LampTech has one source row, already `published` |
 | LE-2 | Remove `_match_by_number` and `_match_in_text` from `process_car_images.py`. Since CO-L2 only their tests reach them, so the tests go too | tool-fixer, low review | | #2497 | Merged |
 | LE-3 | Sync ledger `ops/hart-ops/card_plugin_sync.csv`: classify the about 60 same-named pairs whose bodies differ (`same`, `by-design`, `pending-upstream`, `pending-port`). The plugin is read as text only | data-lane | | #2499 | Merged (96 rows: 62 by-design, 4 pending-port, 30 same) |
 | LE-3b | The card sync check hashes function bodies only, not the module constants they read (the plugin's `FOREGROUND_ROW_FRAC`, HART's `crop_settings.CROP`), so a by-design note saying "same values" can go stale (LE-3 review, confirmed). File: `factory/audit/check_card_plugin_sync.py` | tool-fixer | #2513 | Merged (three fix rounds: tuple-unpacked constants, `from . import mod` reads, settings read through an alias) |
@@ -41,14 +41,14 @@ Groups run in order (0, 1, 2, 3). Inside a group, lanes run on `make capacity` a
 
 | Lane | Work | Agent | Starts after | PR | State |
 |---|---|---|---|---|---|
-| LE-7b | Owner D1213-a109, then D1213-5cab: two rows in "P&OV at a glance" after Apr 27, 1962: "1970, 1972-76" (two diesels, 2,000 hp, one leased out; no models; the leased engine may be a third) and "1977" (a third diesel, 2,900 hp). ICC source rows per year, fact `pov-r1-diesels`, the De Franco print lines checked. SW9 prose and roster unchanged | site-builder | #2516 | Merged and deployed |
-| LE-7c | Read the later P&OV R-1s (1974 on, stb.gov/wp-content/uploads/R-1/): one showing 3 diesels settles #5's arrival. Manual download, then read-only research | archive-researcher | Owner downloads | | Done 2026-12-13 (1970, 1972-79; see LE-7 notes). Owner D1213-5cab: two rows, applied in LE-7b |
+| LE-7b | Owner's choice: two rows in "P&OV at a glance" after Apr 27, 1962: "1970, 1972-76" (two diesels, 2,000 hp, one leased out; no models; the leased engine may be a third) and "1977" (a third diesel, 2,900 hp). ICC source rows per year, fact `pov-r1-diesels`, the De Franco print lines checked. SW9 prose and roster unchanged | site-builder | #2516 | Merged and deployed |
+| LE-7c | Read the later P&OV R-1s (1974 on, stb.gov/wp-content/uploads/R-1/): one showing 3 diesels settles #5's arrival. Manual download, then read-only research | archive-researcher | Owner downloads | | Done 2026-12-13 (1970, 1972-79; see LE-7 notes). Owner: two rows, applied in LE-7b |
 | LE-8 | Sessions forget their name after `/clear`: the start-up hook prints the session's name, and `make takeover` checks it | process-engineer | | #2509 | Merged |
 | LE-9 | The subagent guard blocks `make ready ONEOFF=1` | process-engineer, high review | #2529 | Merged (high review: 0 findings). `VERBOSE=1` on make ready stays refused, on purpose |
 | LE-10 | An empty lane review reads as 0 findings; it reads as unverified or a failed lane instead (F43's case still seen) | process-engineer | | #2505 | Merged (medium review: 1 confirmed, fixed. Left: a review with findings needs no head; the builder's review_findings still use reviewed()) |
 | LE-11 | `make ready` sends heavy checks to Windows whenever the Mac's load is over 3, and the Windows slots stay held after the run | process-engineer, high review | LE-20, repo-trim P1 | #2554 | Merged with LE-22 (high review: 1 plausible, fixed). A slot whose holder pid is gone is free at once (`remote_busy`, `win_run.sh` take_lock). Load1 alone kept: 13 days of samples show adding load5 changes 4% of choices (evidence in `docs/pipeline-map/checks-and-remote.md`) |
 | LE-12 | The report-cards UX slices are checked against the sitemap, so a parked page drops out by itself (UF-S's /guides/ case) | process-engineer | LE-4 | #2537 | Merged (low review: 0 findings). The fix is in `www/scripts/ux_measure.py` and `ux_pages.py`. Left: a misspelled slice name now reads as parked (stderr only) instead of failing, and the parked names are not in the run's JSON |
-| LE-13 | Deploy checks the live site after it runs and re-runs on a miss | tool-fixer | | | Parked by the owner until the clean baseline is tagged (D1213-237b, which supersedes D1213-ce0b): the deploy has no live check after the copy today, so this adds one |
+| LE-13 | Deploy checks the live site after it runs and re-runs on a miss | tool-fixer | | | Parked by the owner until the clean baseline is tagged (which replaces his earlier yes to build it): the deploy has no live check after the copy today, so this adds one |
 | LE-14 | The worktree sweep removes `agent-*` fan-out worktrees whose edits merged | process-engineer | #2524 | Merged (high review: 0 findings). `worktrees.py` is at 799 lines: the next change needs a split |
 | LE-15 | Notes from read-only agents (researcher, advisor, verifier) persist: their lead writes the note from the report, or a note path they may write | process-engineer, high review | | #2531 | Merged (high review: 0 findings). The read-only agents put the note in their report and the caller writes it. Left: lane.js still asks every lane agent for a progress file |
 | LE-16 | `make orient` gets a line for a lane branch with no local worktree | process-engineer | | #2528 | Merged (high review: 0 findings). Left: orient fetches `origin main` only |
@@ -68,7 +68,7 @@ Groups run in order (0, 1, 2, 3). Inside a group, lanes run on `make capacity` a
 | LE-19a | Standard bootstrap: `factory/status/layout.py`, `speedmatch/dashboard/publish_live.py`, `speedmatch/pom_guard.py`, `render_le_layout.py` | tool-fixer | LE-18 | #2533 | Merged (high review: 0 findings; one fix round: the renderer's bootstrap now works from a copy outside the repo). `layout.py` and `publish_live.py` keep one path edit each, with the reason (the status copy has no `jmri/`; the Pi has no hartlib). PNG pixels identical |
 | LE-19b | Arguments and complexity: `render_le_draw.py` (output byte-identical), `tools/signal_twin/train.py` | tool-fixer | LE-18 | #2534 | Merged (high review: 0 findings; synced after #2533, PNG rebuilt with identical pixels). `mast_kinds` keeps one C901 |
 | LE-19c | Jython: `jmri/scripts/jython_siblings.py`, `speedmatch/jython/stop_test.py` (Jython 2.7: a path edit or a broad except may have to stay, with the reason written down) | tool-fixer | LE-19a | #2535 | Merged (high review: 0 findings). `jython_siblings.py` 3.10 to 3.20, below B+: the path edit is its purpose, the broad except wraps any sibling error, Jython has no hints (`# why:` comments). `stop_test.py` split into helpers; its two broad excepts stay so the job still sends speed 0 |
-| LE-19d | `tools/hosts/mac/dispatcher/decide.py` (arguments, complexity) | tool-fixer, medium review | D1213-7085 | #2548 | Merged (review: 0 findings). Owner kept the AI dispatcher (D1213-7085). `Track` bundle, `decide` split; grade 3.19 to 4.00. Left: `plan.py` `best_path` has 6 arguments |
+| LE-19d | `tools/hosts/mac/dispatcher/decide.py` (arguments, complexity) | tool-fixer, medium review | | #2548 | Merged (review: 0 findings). Owner kept the AI dispatcher. `Track` bundle, `decide` split; grade 3.19 to 4.00. Left: `plan.py` `best_path` has 6 arguments |
 
 ### LE-18 notes
 
@@ -88,7 +88,7 @@ Listed 2026-12-13 06:3x from `report_cards_code.file_penalties` on origin/main (
 
 No open repo-trim PR touches these files. repo-trim's lane J will later move speedmatch and the CPython tools out of `jmri/layouts/hart/scripts`, so the LE-19 lanes fix the files in place and move nothing.
 
-Re-measured 2026-12-13 12:0x on origin/main 534b759 with `report_cards_code.file_grade` (no scores.json write; rescoring is monthly, D1213-6e87, no score goals, D1213-6bde): 0 of 830 graded files are below B- (3.2). Of the nine above, eight are B+ or better (`decide.py`, `render_le_draw.py`, `train.py` 4.00; `render_le_layout.py` 3.80; `pom_guard.py` 3.76; `stop_test.py` 3.60; `layout.py`, `publish_live.py` 3.50). `jython_siblings.py` is 3.20 with its written reason (LE-19c). The definition of done's third line is met.
+Re-measured 2026-12-13 12:0x on origin/main 534b759 with `report_cards_code.file_grade` (no scores.json write; rescoring is monthly, with no score goals): 0 of 830 graded files are below B- (3.2). Of the nine above, eight are B+ or better (`decide.py`, `render_le_draw.py`, `train.py` 4.00; `render_le_layout.py` 3.80; `pom_guard.py` 3.76; `stop_test.py` 3.60; `layout.py`, `publish_live.py` 3.50). `jython_siblings.py` is 3.20 with its written reason (LE-19c). The definition of done's third line is met.
 
 ### LE-7 notes
 
@@ -102,20 +102,20 @@ LE-7c (2026-12-13) read 1970 and 1972-79 from page images (1971 not downloaded).
 - 1977: 2/1/0/3/0/3/2900/1: one unit added, rated 900 hp. Column (i) stays 1, so the leased unit did not come back.
 - 1978-79: 3/0/0/3/0/3/2900/1. The 1979 scan is faint.
 
-Rent from locomotives (account 504): $9,462 (1970), $9,150 (1972), $9,125 (1973; on line 503 in 1974-75), $19,000 (1976), $22,000 (1977). Schedules 1302 and 1303 are depreciation bases, not rents; 1303 shows no equipment leased out. No report names a model, a number or a lessee. Whether the leased unit is a third engine stays open (about 55% that it is). A 900 hp unit is not a stock SW1 (600 hp): if #5 is the 1977 addition, its SW1 listing conflicts with the R-1. This stays in these notes, not on the page (D1213-5cab). Renders are in `~/Downloads/stb-r1/le-7/r/`.
+Rent from locomotives (account 504): $9,462 (1970), $9,150 (1972), $9,125 (1973; on line 503 in 1974-75), $19,000 (1976), $22,000 (1977). Schedules 1302 and 1303 are depreciation bases, not rents; 1303 shows no equipment leased out. No report names a model, a number or a lessee. Whether the leased unit is a third engine stays open (about 55% that it is). A 900 hp unit is not a stock SW1 (600 hp): if #5 is the 1977 addition, its SW1 listing conflicts with the R-1. This stays in these notes, not on the page. Renders are in `~/Downloads/stb-r1/le-7/r/`.
 
 ### Also left open (from ux-facts)
 
 - `wiki/report-cards.md` still describes the old agent content pass for Facts sourced and Value to readers. This is a docs-keeper job, and it goes after LE-1b so the page names the tiers.
 - An optional `unit_decls.py` line so `test_ux_facts` reruns when the register changes. It is a shared file, so it needs a claim (`make claim`).
-- The first ux-measure or monthly rescore on ux-6 adds the `drops.csv` accept row citing D1213-d44c (desk, 2026-12-13). Whoever runs that measure adds it.
+- The first ux-measure or monthly rescore on ux-6 adds the `drops.csv` accept row for the owner's choice of weights (desk, 2026-12-13). Whoever runs that measure adds it.
 
 ## Hand-over (le-lead, 2026-12-13 12:0x)
 
-The lead is le-lead (since 09:06; took over from hart-13 via "fresh"). Page edits collect in the tenure page worktree `.claude/worktrees/loose-ends-page`, branch `agent/claude/le-lead-page` (D1213-fd94: one page PR per tenure). A new lead runs `make takeover PROJECT=loose-ends` inside that worktree and ships it once at close.
+The lead is le-lead (since 09:06; took over from hart-13 via "fresh"). Page edits collect in the tenure page worktree `.claude/worktrees/loose-ends-page`, branch `agent/claude/le-lead-page` (one page PR per tenure). A new lead runs `make takeover PROJECT=loose-ends` inside that worktree and ships it once at close.
 
-- Owner decisions this tenure: D1213-7085 (keep the paused AI dispatcher; LE-19d done as a refactor), D1213-fd94 (one page PR per tenure, no lane-row-only PRs, batch only same lead, tier and domain; ready and gate files alone), D1213-0fe5 (P1's live progress lines are fine). The desk added LE-24 for the owner. Close: a C and D re-measure only, no scores.json write (D1213-6bde, D1213-6e87).
-- Closed 2026-12-13 12:5x: every lane merged or parked (LE-13 and CO-L5 parked by the owner). LE-1d's `drops.csv` accept row citing D1213-d44c moves to the next monthly rescore (D1213-6e87). LE-22 merged inside #2554, so its portal ETA ended at close (see `wiki/lessons.md`).
+- Owner decisions this tenure: keep the paused AI dispatcher (LE-19d done as a refactor); one page PR per tenure, no lane-row-only PRs, batch only same lead, tier and domain, ready and gate files alone; P1's live progress lines are fine. The desk added LE-24 for the owner. Close: a C and D re-measure only, no scores.json write.
+- Closed 2026-12-13 12:5x: every lane merged or parked (LE-13 and CO-L5 parked by the owner). LE-1d's `drops.csv` accept row moves to the next monthly rescore. LE-22 merged inside #2554, so its portal ETA ended at close (see `wiki/lessons.md`).
 - Left, recorded only (no lanes): `worktrees.py` at 799 lines (split when next touched); lane.js still asks lane agents for a progress file; some docs name the raw submodule git command instead of `make wt-submodules`; orient fetches `origin main` only; `plan.py` `best_path` has 6 arguments.
 - Learned: a watcher keyed on "Lane P1 of repo-trim" missed P1 because its body says "Lane P1 of wiki/projects/repo-trim.md"; match the page path. A tenure page branch must be a fresh name (see `wiki/lessons.md`).
 

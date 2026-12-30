@@ -343,7 +343,7 @@ def refresh_feed(root: Path, run: Run = run_cmd) -> list[str]:
 
 
 def warm_golden(root: Path, run: Run = run_cmd, log: Path = WARM_LOG) -> tuple[bool, list[str]]:
-    # why: D1220-2b96 A item 4; main's golden snapshot is built in the background once the main checkout holds main's
+    # why: main's golden snapshot is built in the background once the main checkout holds main's
     # why: tip, so a PR's make ready finds its base cached; one line, never raises, only from a clean main checkout
     try:
         main = MainCheckout.of(root, run)

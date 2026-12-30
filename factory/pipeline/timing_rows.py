@@ -23,7 +23,7 @@ except ImportError:  # why: Windows has no resource module; a row then has no CP
     resource = None  # type: ignore[assignment]
 
 LOG_ENV = "HART_STEP_TIMINGS_LOG"  # why: step_timings.sh's switch; set and empty writes and reads nothing
-# why: D1220-2b96 A log gaps; begin_run names a make ready run, and every row written under it (wait rows from
+# why: begin_run names a make ready run, and every row written under it (wait rows from
 # why: capacity.py and win_run.sh too) carries run=<id>; each wait's seconds also go into the waits file, so a step row is net of them
 RUN_ENV = "HART_RUN_ID"
 WAITS_ENV = "HART_RUN_WAITS"

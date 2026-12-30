@@ -296,7 +296,7 @@ def uncommitted_paths(source: Path, commit: str) -> int:
 
 
 def link_ignored(source: Path, copy: Path, links: Iterable[str]) -> list[str]:
-    # why: gitignored, so the clone lacks them; read from the main checkout, as a worktree links media/ (D1213-3c44)
+    # why: gitignored, so the clone lacks them; read from the main checkout, as a worktree links media/
     made: list[str] = []
     main = main_checkout(source)
     for rel in links:
@@ -578,7 +578,7 @@ def by_bytes(pair: Pair, kind: Kind) -> tuple[bool, str]:
 
 
 def by_names(pair: Pair, kind: Kind) -> tuple[bool, str]:
-    return True, ""  # why: D1213-3c44; present on both sides is enough, added and removed files are still named
+    return True, ""  # why: present on both sides is enough, added and removed files are still named
 
 
 def by_zip(pair: Pair, kind: Kind) -> tuple[bool, str]:
@@ -595,7 +595,7 @@ def load_module(rel: str) -> Any:
 
 
 def by_structure(pair: Pair, kind: Kind) -> tuple[bool, str]:
-    # why: R21 (D1212-2a35): main([old, new]) exits 0 on the same structure; outside the panel the file must match
+    # why: R21: main([old, new]) exits 0 on the same structure; outside the panel the file must match
     if pair.same_bytes():
         return True, ""
     if (both := pair.both()) is None:

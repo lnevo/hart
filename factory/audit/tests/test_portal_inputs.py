@@ -146,7 +146,7 @@ class SiteInputs(unittest.TestCase):
     def test_a_tables_or_cats_change_is_not_a_site_input(self) -> None:
         paths = ["jmri/layouts/hart/output/tables.xml", "cats/scripts/digicon_trace.py", "factory/check.sh"]
         self.assertEqual([], portal_inputs.site_inputs(paths, set()))
-        # a merge of the same change does deploy the site (D1222-2def): the deployed pages read the tables file
+        # a merge of the same change does deploy the site: the deployed pages read the tables file
         merged = [*paths, "www/scripts/tests/test_x.py", "docs/benchwork/helix/notes.md"]
         self.assertEqual([paths[0]], portal_inputs.deploy_inputs(ROOT, merged))
 

@@ -213,7 +213,7 @@ def at_home(t: Tree) -> bool:
 def lead_lines() -> list[str]:
     """ "Leads: <project> <name>, since <time>; ...", or LEADS_NONE, then the active pages with no lead."""
     found = job_record.leads()
-    live = tab_title.live_records()  # why: D1214-7363; the title the owner reads, with the [ref] of the session
+    live = tab_title.live_records()  # why: the title the owner reads, with the [ref] of the session
     shown = [
         f"{x.words(x.project)} {tab_title.label(x.name, True, live)}, since {job_record.local(x.since):%Y-%m-%d %H:%M}"
         for x in found

@@ -2,7 +2,7 @@
 
 HART. Made with Astra. This file holds the text and tables of the 7-page source PDF. The PDF is not in the repo: it names the WLED factory password and the owner's first name, and the repo has no tool to redact a PDF. The owner keeps it; it carries the diagrams (controller and run layout, wiring, peninsula plan view).
 
-Redacted from the PDF: the WLED factory password and the broker address. The controllers and the broker hold them. The PDF used older controller names and topic prefix; they are now hart-lower-north and hart-lower-south, topic prefix hart (D1222-8977).
+Redacted from the PDF: the WLED factory password and the broker address. The controllers and the broker hold them. The PDF used older controller names and topic prefix; they are now hart-lower-north and hart-lower-south, topic prefix hart.
 
 ## 1. Summary
 

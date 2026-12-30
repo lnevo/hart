@@ -39,7 +39,6 @@ MAX_NAMED_FILE = 100_000
 NAMED_FILE = re.compile(
     r"(?<![\w.~/-])(?:~/|/|[\w.-]+/)[\w./-]*\.(?:md|txt|jsonl?|log|py|sh|toml|ya?ml|[ct]sv|xml|html|js|patch|diff)(?!\w)"
 )
-DECISION_ID = re.compile(r"\b(D\d{4}-[0-9a-f]{4}|R\d+|ADR-\d+)\b")
 PR_REF = re.compile(r"#\d+\b")
 TTY = re.compile(r"\A/dev/ttys\d+\Z")
 SHELL_CHILD = "shell-snapshots/snapshot-"  # why: each Bash tool call, foreground or background, runs in one
@@ -153,8 +152,6 @@ def handover_problems(text: str) -> list[str]:
     for name in SECTIONS:
         if not parts.get(name):
             bad.append(f"no '## {name}' section with text")
-    decisions = [s for s in parts.get("Decisions", []) if not is_none(s)]
-    bad += [f"decision without an id (D1214-xxxx, Rn or ADR-n): {s!r}" for s in decisions if not DECISION_ID.search(s)]
     prs = [s for s in parts.get("Open PRs", []) if not is_none(s)]
     bad += [f"open PR line without #N: {s!r}" for s in prs if not PR_REF.search(s)]
     return bad

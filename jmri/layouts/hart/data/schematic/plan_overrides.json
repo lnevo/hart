@@ -459,7 +459,7 @@
      }
     ],
     "source": "owner",
-    "_note": "Owner's switch numbers (D1228-da1c, 2026-12-28): odd only, 101 to 145, west to east. 135 and 137 are the two sets of points of the three-way. Each switch is given by its position in the plan, as staging's are. Keys 101 to 131 were held by never-built rows of plan 5.3c and are used again (D1228-ab6c)."
+    "_note": "Owner's switch numbers (2026-12-28): odd only, 101 to 145, west to east. 135 and 137 are the two sets of points of the three-way. Each switch is given by its position in the plan, as staging's are. Keys 101 to 131 were held by never-built rows of plan 5.3c and are used again."
    }
   ],
   "levels": {
@@ -499,7 +499,7 @@
   },
   "_helix_side": "Fact, not a preference: Helix Outer comes up at the west end of the main level, at Switch 101, and Helix Inner goes down at its east end, at Switch 125.",
   "helix_to": "Staging",
-  "_helix_to": "Not printed anywhere: this word only holds the room of the old HELIX TO STAGING label, which the plugin lays the main level out around. The sheets and panels print the tag, H1 or H2 (preferences.json helix_to_labels; owner, D1229-fc48). A longer or shorter word here moves track.",
+  "_helix_to": "Not printed anywhere: this word only holds the room of the old HELIX TO STAGING label, which the plugin lays the main level out around. The sheets and panels print the tag, H1 or H2 (preferences.json helix_to_labels; owner). A longer or shorter word here moves track.",
   "mast_prefix": "Mast ",
   "milepost_origin": {
    "switch": "N0004",

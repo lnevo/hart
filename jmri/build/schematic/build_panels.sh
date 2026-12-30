@@ -16,7 +16,7 @@
 # reaches. A write stops at the first failure, since what follows reads that step's output (step) or the files it
 # checks (guard); --check runs every step and names each stale one.
 #
-# Every step and guard runs on every run (owner, D1215-70c3: no skipping).
+# Every step and guard runs on every run (owner: no skipping).
 #
 # SML discovery: when sml-current says stale (exit 4) in a write, the run discovers and goes on to tables, but only
 # on the Mac (uname Darwin), outside CI, while the operating flag is clear (tools/hosts/operating.sh) and with

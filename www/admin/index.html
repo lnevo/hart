@@ -1457,7 +1457,7 @@ document.getElementById("decisions").addEventListener("input", event => {
 });
 
 /* Ask for more info: a button, then a one-line box with Send; sent, a line names who it waits on until context is added.
-   A note with no pick is a comment, not a request (D1230-e417). */
+   A note with no pick is a comment, not a request. */
 const HART_INFO_KEY = "hart.decisions.info";
 const hartInfoDrafts = {}; // open boxes by decision id, so a refresh keeps what is typed
 function hartInfoLoad() {
