@@ -26,7 +26,7 @@ Plan (history, archived 2026-11-21): `archive/data/wiring/signals/signal_mast_pl
 
 ## How to attach Digicon to an **existing** JMRI mast
 
-Mast 2L used to be this MQTT-mast case (`track/signalmast/432`). It is now Virtual heads + SHSM like the others (`IH434`/`IH435`). Keep the notes below only if you attach another leftover MQTT mast.
+Mast 2L used to be this MQTT-mast case (`track/signalmast/432`). It is now Virtual heads + SHSM like the others (`IH:HART:C1:2L`). Keep the notes below only if you attach another leftover MQTT mast.
 
 Do **not** recreate or retype the JMRI Signal Mast. Leave its systemName / MQTT topic alone.
 
@@ -83,8 +83,8 @@ Aaron’s screenshots correctly showed: bind by name, and CATS speaks rule-code 
 ### Mast 2L
 
 - Digicon name `Mast 2L` @ Brick east main face  
-- `LAMP2` + `double` — same Virtual-head + AAR-1946 SHSM path as the other homes  
-- Packed heads `IH434` / `IH435` on C3-OU3-1 / C3-OU3-2 (`track/signalhead/IH434`, `track/signalhead/IH435`)  
+- `LAMP1` + `single` — same Virtual-head + AAR-1946 SHSM path as the other homes  
+- One head, `IH:HART:C1:2L` (planned radio `IH435` on C4-OU3; not in the field)  
 - JMRI does **not** publish `track/signalmast/432` (old MQTT mast retired; that topic collided with LCOS status for Plane `IH432`)
 
 **Do not use Digicon `SPUR="true"` on Brick SW100/101** without a coded switch-unlock. Spur makes only the Normal route clear `CONFLICTINGSIGNALLOCK` on the points; that lock is in `GUISwitchLocks`, so the dispatcher cannot throw the turnout (especially once lined reverse). Westbound “priority” needs a different approach than Spur on this plant.
@@ -95,11 +95,11 @@ Aaron’s screenshots correctly showed: bind by name, and CATS speaks rule-code 
 
 ### Digicon → virtual heads + SHSM (Basic)
 
-All West Yard Digicon lamps use Virtual Signal Heads + SignalHeadSignalMasts. Two-head homes are stock **Basic `two-searchlight`**. Dwarfs and dispatcher virtuals are **`one-low`**. No aspects are disabled (ADR-011). Enabled lamps: Clear G/R, Approach Y/R, Diverging Clear R/G, Diverging Approach R/Y, Stop R/R; dwarfs Clear / Approach / Stop. Layout Editor icons are the system's `discriminated` AAR searchlights at scale 1.0 (12×40 / 12×17). The USS machine uses the same art at scale 0.5 so a mast fits a 21 px cell. The C&O-1980 overlay is unused.
+All West Yard Digicon lamps use Virtual Signal Heads + SignalHeadSignalMasts. Masts are stock **Basic** `two-searchlight`, `one-searchlight`, `two-low` or `one-low`; virtual bumper masts are `one-low`. No aspects are disabled (ADR-011). Enabled lamps: Clear G/R, Approach Y/R, Diverging Clear R/G, Diverging Approach R/Y, Stop R/R; dwarfs Clear / Approach / Stop. Layout Editor icons use the Basic `default` image set at scale 1.0. The C&O-1980 overlay is unused.
 
 Every disc, OU board (including 12V motors / relays / spares), and G/Y/R port: [`docs/wiring/README.md`](../../docs/wiring/README.md#digicon-heads-and-ou-boards).
 
-Princess east exits are **2-head** (main vs OS McKees Rocks/OS McKeesport). Balloon intermediates **Mast 2035** / **Mast 2036** (was 115R / 114R) stay **one-low** (Clear / Approach / Stop — Approach is yellow). All other Digicon **LAMP1** masts use `one-low` on Layout Editor (T6, OS S-R, OS 31, OS W-1/OS W-2, OS McKees Rocks/OS McKeesport). Packed IDs: Mast 2036 `IH1133` / Mast 2035 `IH1134`; Princess dwarfs `IH1136` (Mast 40LB, K-1) on C11 and `IH143` (Mast 38LB, K-2) on C1.
+Princess east exits: **Mast 40LA** (Track K-1) and **40LB** (Track Helix Outer) are two-head, **38LA** (Track Helix Inner) and **38LB** (Track K-2) single, at OS Switch 39 and 37. Balloon intermediates **Mast 81** and **82** are single searchlights. All are internal heads (`IH:HART:C1:*`); planned radio IDs are in [`docs/wiring/README.md`](../wiring/README.md).
 
 - Packing: `displayNode*100 + UID` (`UID = 32 + signal_index`) — see `mqtt_serial.h`
 - Appearances: stock Basic `two-searchlight` / `one-low`)
@@ -116,4 +116,4 @@ Princess east exits are **2-head** (main vs OS McKees Rocks/OS McKeesport). Ball
   no mosquitto CLI, no retain-paint of heads, no `setAppearance`.
 - LE `signalmasticon`s use AAR schematic GIFs (stock JMRI). Deploy via `sync_hart_package.sh` (full `tables.xml`).
 
-**Mast 6LB** @ `(9,8) RIGHT` is now `IH432`/`IH433` (was POC `IH465`/`IH466`).
+**Mast 6LB** @ `(9,8) RIGHT` is now `IH432` (was POC `IH465`/`IH466`).

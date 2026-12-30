@@ -170,7 +170,7 @@ Searches every recorded decision and the standing rulings, with no date limit.
 
 `make decisions-waiting`
 
-Lists the owner questions that still wait, with their options (the Superintendent brings them in batches).
+Lists the owner questions that still wait, with their options (the lead brings them in batches).
 
 ### ask
 
@@ -245,7 +245,7 @@ Records one launch in the launch log (`~/.cache/hart/launch-log.tsv`; `archive/h
 
 API pace guard (`archive/history/wiki/projects/budget-controls.md`, L4): the API balance against the target line (to the $15 reserve at `RESERVE_UNTIL`, then 0 by `USE_ALL_BY`; both times are in `factory/agent/budget_forecast.py`). Under it, hold. Over it, launch the first job in `~/.cache/hart/api-jobs/queue/` that is not held, has its after PRs merged and `make capacity CAN=edit` says go for. It also holds when today's spend plus the job's cap would pass today's budget. The plan pool is untouched.
 
-- `TICK=1` (the desk's 30-minute brief) logs one pace line in the launch log and acts.
+- `TICK=1` (a 30-minute tick) logs one pace line in the launch log and acts.
 - `BALANCE` with `AT` sets the reading in `~/.config/hart/api-balance.toml`.
 - `HOLD` and `RELEASE` hold or release a queued job.
 
@@ -271,7 +271,7 @@ Runs the worktree sweep and the owner alarms (main red twice, portal stale). Not
 
 `make inbox-wait ROLE=<role>`
 
-Blocks (a sleep-loop, no tokens) until the inbox of `ROLE` (desk, superintendent or a session name) holds unread lines, prints them and exits. Run it as a background shell and start it again after handling them.
+Blocks (a sleep-loop, no tokens) until the inbox of `ROLE` (a session name such as hart-5e) holds unread lines, prints them and exits. Run it as a background shell and start it again after handling them.
 
 ### ux-measure
 
@@ -312,7 +312,7 @@ Unit tests folders or files in a heavy slot. When the Mac is busy (its heavy slo
 
 `make pr-kind`
 
-Says whether this branch needs `make remote`: prints docs or full, with the reason.
+Says whether this branch is docs-only or needs the full checks, with the reason.
 
 ### remote
 

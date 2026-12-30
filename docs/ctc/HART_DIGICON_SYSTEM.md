@@ -109,7 +109,7 @@ Blank Digicon cells come from CATS source behaviour, not the tables: see [`CATS_
 
 Digicon schematic covers West Yard / Brick / Plane / OS Barn, South Yard ladder, East End and Princess, matching the Neville Island station maps and the CSX/POV-era trackplan reference.
 
-Princess (ADR-017): east of Switches 39 and 37 the mainline stubs are **Track Helix Outer** and **Track Helix Inner**, and the loop legs are **Track K-1** and **Track K-2**. The desks draw K-1 / K-2 on the outer rows running off the east edge, with the mains in the centre; the Layout Editor panel keeps the physical loop. Mast **40LA** / **38LA** are two-head on the mains and **40LB** / **38LB** are dwarfs on K-1 / K-2. None of the four has field hardware yet.
+Princess (ADR-017): east of Switches 39 and 37 the mainline stubs are **Track Helix Outer** and **Track Helix Inner**, and the loop legs are **Track K-1** and **Track K-2**. The desks draw K-1 / K-2 on the outer rows running off the east edge, with the mains in the centre; the Layout Editor panel keeps the physical loop. Masts **40LA** (K-1) and **40LB** (Helix Outer) are two-head searchlights; **38LA** (Helix Inner) and **38LB** (K-2) are single. None of the four has field hardware yet.
 
 ### Discipline
 
@@ -126,7 +126,7 @@ The hand-wired desk's ten yard-ladder lamp buttons (internal turnouts `IT:HART:Y
 
 ### Turnout SoR (summary)
 
-Live Digicon follows field feedback for most plants; Digicon `SELECTEDREPORT` and `ROUTECOMMAND` share polarity. Tip SoR for 112 / 114 / 115 is documented in [`TURNOUT_STATE_SOURCES.md`](TURNOUT_STATE_SOURCES.md). Agents must not throw field points to “fix” paint.
+Live Digicon follows field feedback for most plants; Digicon `SELECTEDREPORT` and `ROUTECOMMAND` share polarity. Tip SoR for 112 / 37 / 39 is documented in [`TURNOUT_STATE_SOURCES.md`](TURNOUT_STATE_SOURCES.md). Agents must not throw field points to “fix” paint.
 
 ### Load safety
 
@@ -147,8 +147,7 @@ Digicon binds by **mast userName** (exact string match). Panel lamps (`LAMP1|2|3
 ### Aspect language
 
 - Digicon internals speak rule codes (`R281` Clear, `R285` Approach, `R292` Stop, `RES_*` Restricting, …).
-- **Basic** SHSM aspects are Clear / Approach / Diverging Clear / Diverging Approach / Stop (2-head) or Clear / Approach / Stop (dwarf). `aar_aspect_bridge.py` remaps Digicon R-codes to those names.
-- Virtual heads get GREEN / YELLOW / RED appearances; `signal_coordinator.py` publishes those names on `track/signalhead/<packed>`.
+- **Basic** SHSM aspects are Clear / Approach / Diverging Clear / Diverging Approach / Stop (2-head) or Clear / Approach / Stop (dwarf).- Virtual heads get GREEN / YELLOW / RED appearances; `signal_coordinator.py` publishes those names on `track/signalhead/<packed>`.
 
 ### Authority
 
@@ -180,11 +179,9 @@ Appearances for SHSM:
 
 No aspects are disabled; Basic has no Advanced Approach to disable.
 
-**Counts:** 90 masts in `tables.xml`: 64 real (24 `two-searchlight`, 40 `one-low`) and 26 virtual.
+**Mast 6LB:** a single searchlight head on `IH432` (C4-OU2-1..3), the only head wired in the field. See [`docs/wiring/README.md`](../wiring/README.md).
 
-**Mast 6LB (interim):** a one-low dwarf on `IH432` (C4-OU2-1..3), the only head wired so far. `IH433` stays defined but unwired and on no mast. It returns to two-searchlight when the second head's rows are added to `jmri/layouts/hart/data/wiring.csv`; `build_hart_signal_heads.py` builds each mast from its wired heads only. The wiring docs still show that two-head plan.
-
-Mast icons use the Basic `default` image set (JMRI draws it with its stock AAR-1946 schematic GIFs): scale 1.0 on the Layout Editor panel (45 icons). The USS CTC panel (0.5, 11 icons) is parked.
+Mast icons use the Basic `default` image set (JMRI draws it with its stock AAR-1946 schematic GIFs): scale 1.0 on the Layout Editor panel. The USS CTC panel (0.5, 11 icons) is parked.
 
 ### Mast index (Digicon name → JMRI)
 
@@ -205,7 +202,7 @@ Digicon SML MQTT controller — toggle **SML Enabled / SML Disabled**, SET publi
 - **Send (Digicon → field):** when SML Enabled for that mast, `track/signalhead/<packed>` → `EVENT_SIGNAL_CMD` SET (Red→Stop, Yellow→Approach, Green→Clear). Global Disable or per-mast SML off → `Unheld` RELEASE. Bridge `sml_mode` **query** / **disabling** timeout also Red→Unheld if no Digicon **enabled** ACK.
 - **Receive (field → Digicon IH):** when SML is off for that mast (or globally Disabled), LCOS `track/signalmast/<packed>` (`Stop; Lit; Unheld`, …) is applied to the matching `IH*` head. Status is not published on `signalhead` from the field.
 
-Mast 2L is the same packed-head path (`IH434`/`IH435` on C3-OU3). JMRI no longer publishes `track/signalmast/432`.
+Mast 2L is the same path with one internal head, `IH:HART:C1:2L` (planned radio `IH435` on C4-OU3, not in the field). JMRI no longer publishes `track/signalmast/432`.
 
 Rebuild the head plan (publisher roster is dynamic): `make panels` runs it as its head-plan step, writing `jmri/layouts/hart/output/signal_head_plan.csv`; `make panels CHECK=1` checks it:
 
@@ -285,5 +282,5 @@ Windows runs Win32-OpenSSH 10.4 (winget `Microsoft.OpenSSH.Preview`) on port 222
 1. **CATS CTC** and **CATS ABS** both `HOLD_ONLY`: SML sets aspects; Digicon paints JMRI appearances. CTC also Held/Unhold on coded routes. ABS Hold/Unhold follows Digicon ABS vital logic. Layout Editor is always SML.
 2. Never publish turnout “fix” commands at launch.
 3. Digicon Refresh Screen = safe (JMRI → Digicon). Refresh Layout pushes Digicon → JMRI — avoid for boot paint fixes.
-4. All Digicon lamps are packed `IH*` SHSM — two-head homes on **Basic** (`two-searchlight`), dwarfs on **`one-low`**. No aspects are disabled. Mast 2L is `IH434`/`IH435`.
+4. All Digicon lamps are packed `IH*` SHSM on the **Basic** signal system. No aspects are disabled.
 5. After a schematic or switch-fact change, run `make panels` (its cats step), or `make desks` for the desks alone. Both rebuild both desks, so `HOLD_ONLY` and mast bindings stay in sync.

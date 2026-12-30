@@ -57,11 +57,10 @@ To watch a run while it happens, open `http://RPi-JMRI.local:12080/web/speedmatc
   blocks entered. Steps up to 48 use every block; higher steps use spans of 3 blocks.
   The first 2 sensor events after a step change are thrown away (the loco is still changing
   speed).
-- **Lengths** come from `jmri/layouts/hart/data/block_lengths.csv`. Only trusted rows count:
-  `anyrail` and `inferred`, read from the `basis` column or, when the file has none, from the
-  `flag` column. `assigned` counts only if you pass it with `--trusted`. Blocks
-  without a trusted length are skipped, so until Part A lands only a few blocks qualify.
-  `make_job.py` refuses to build a job if none do. Change the set with `--trusted`.
+- **Lengths** come from `jmri/layouts/hart/data/block_lengths_measured.csv` (source `timed`),
+  else the plan length in `block_lengths.csv` (source `plan`). Only `timed` counts unless you
+  pass `--trusted timed,plan`. Blocks without a trusted length are skipped, and `make_job.py`
+  refuses to build a job if none qualify.
 - **Stop rule.** A step ends when the last 5 readings differ by under 2% (relative standard
   deviation), or after 12 readings, or after 15 minutes. The reported speed is the median of
   those last 5 readings. A creep step (6 or lower) that stops moving is logged and skipped.
@@ -203,8 +202,8 @@ run, or pass `--guard none` to run without one on purpose (the log then says `NO
 (`--route loop1`, the default, or `loop2`; it can be combined with more names). The list is
 computed from `tables.xml` for the route (`guard_for()` in `make_job.py`), so a new block sensor is
 guarded at once; the tests check it per route. A loco leaving the route for any of them ends the
-run. **Not covered yet:** Track McKees
-Rocks and Track McKeesport, now the helix tracks. Their detector sections are not on a node yet
+run. **Not covered yet:** Track Helix
+Outer and Track Helix Inner. Their detector sections are not on a node yet
 (they are planned on node 41; JMRI binds each helix block to a virtual sensor until it is wired), so the tables give them no field sensor (`BS Switch 39` and `BS Switch 37` are
 the OS sections only, loop sensors), and they cannot be guarded until those sections go live.
 Until then keep the turnouts at Switches 37 and 39 lined for the loop. Steps are whole numbers 1 to 126; anything else is
@@ -253,7 +252,7 @@ The analysis replays each run with the stop-rule settings and block lengths the 
 stop-rule settings still apply.
 
 Block lengths currently trusted are printed on the first line. If few blocks are trusted the
-readings are few and slow to settle; that is the data telling you Part A is not finished.
+readings are few and slow to settle.
 
 ### 4. Correct a table (only after the profiles are in)
 

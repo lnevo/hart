@@ -15,6 +15,7 @@
 | **`model-railroad-skills`** | Public, generic agent skills and tools, packaged for Claude Code and the open Agent Plugins format → `external/model-railroad-skills` |
 | **`sts-plugins`** | STS addons (track_scale, coke_orders, hart_layout), bind-mounted into the sts-docker web container → `external/sts-plugins` |
 | **`jmri-cs105-roster-sync`** | Public script that syncs the JMRI roster to the TCS CS-105 → `external/jmri-cs105-roster-sync` |
+| **`crew-call`** | Crew Call server and app → `external/crew-call` |
 
 ## Submodule layout
 
@@ -26,6 +27,7 @@ hart/external/
   sts-plugins/             → sts-plugins
   model-railroad-skills/   → model-railroad-skills
   jmri-cs105-roster-sync/  → jmri-cs105-roster-sync
+  crew-call/               → crew-call
 ```
 
 Owner rulings on the STS repos: `sts-docker`'s working line is `active`, and `master` is the default branch on purpose, so do not flag it. `sts-helpers` stays its own repo; nothing from it is moved into `sts-docker` (owner, 2026-11-18). Do not delete the STS remote branches `track-scale`, `workflow-editor`, `workflow-editor-legacy`, `ui-improvements`, `refresh-cars-page` or `active` as merged cleanup; they are tracked lines.

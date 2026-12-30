@@ -4,7 +4,7 @@ One page per **source → generated artifact** flow, plus the tools and referenc
 
 NextTrain / Google Sheets is **not** on this list (abandoned for hart).
 
-A generated file that only tools, CI or the website build read is a view: it is built where it is used and not committed ([ADR-036](../decisions/ADR-036-generated-views-not-committed.md)). The pipeline map pages are the first (`make site-data` to look at them). Outputs that hosts load (`tables.xml`, panels) and files people or agents read by path stay committed.
+A generated file that only tools, CI or the website build read is a view: it is built where it is used and not committed ([ADR-036](../decisions/ADR-036-generated-views-not-committed.md)). Outputs that hosts load (`tables.xml`, panels) and files people or agents read by path stay committed.
 
 ## Showcases
 
@@ -35,7 +35,7 @@ A generated file that only tools, CI or the website build read is a view: it is 
 | Digicon signal beans | pipeline | Live | [digicon-signal-beans.md](digicon-signal-beans.md) |
 | Native SML | pipeline | SML live; NX parked | [native-sml.md](native-sml.md) |
 | Car workflow | pipeline | Live | [car-workflow.md](car-workflow.md) |
-| Intake stages (cars and locos) | pipeline | Built, untested on a real batch | [intake-stages.md](intake-stages.md) |
+| Intake stages (cars and locos) | pipeline | Live for cars; the locomotive Pi import is untested | [intake-stages.md](intake-stages.md) |
 | Waybills | pipeline | Live (hart-ops, ADR-010) | [waybills.md](waybills.md) |
 | Ops publications | pipeline | Live (`docs/ops`, ADR-010) | [ops-publications.md](ops-publications.md) |
 | USS CTC machine | pipeline | Parked | [uss-ctc.md](../../archive/code/parked/uss-ctc.md) |
@@ -46,7 +46,7 @@ A generated file that only tools, CI or the website build read is a view: it is 
 | Name | Kind | Status | Page |
 |------|------|--------|------|
 | MQTT mimic | tool | Live | [mqtt-mimic.md](mqtt-mimic.md) |
-| Switch facts (feeds the CATS panels and the USS CTC machine) | reference | Live | [switch-facts.md](switch-facts.md) |
+| Switch facts (feeds the CATS panels) | reference | Live | [switch-facts.md](switch-facts.md) |
 | Agent docs | reference | Live | [AGENTS.md](../../AGENTS.md) |
 
 ## Retired
