@@ -877,7 +877,7 @@ window.HARTHqFrame.clock();
 
   function renderBell() {
     const list = activeAlerts.map(a => Object.assign({}, a, { status: a.status || a.value }));
-    window.HARTAlerts.renderBell(bellEls, list, { stale: isStale, grace: currentFeed && currentFeed.grace ? currentFeed.grace : 10 }, ackAlert);
+    window.HARTAlerts.renderBell(bellEls, list, { stale: isStale }, ackAlert);
   }
 
   function refreshHeaderAndStale() {
@@ -1024,8 +1024,8 @@ window.HARTHqFrame.clock();
 
     const normalized = rawRows.map((r, idx) => {
       const status = String(r.value || r.status || r.time || "").trim();
-      const isLateOrDown = r.overdue === true || r.outage === true || /^(LATE|DOWN)\b/i.test(status);
-      const sev = r.severity || (isLateOrDown ? "alert" : "info");
+      const isDown = r.outage === true || /^DOWN\b/i.test(status);
+      const sev = r.severity || (isDown ? "alert" : "info");
       const prio = typeof r.priority === "number" ? r.priority : (sev === "alert" ? 1 : 6);
       const wantPin = sev === "alert" ? r.pinned !== false : Boolean(r.pinned);
       return {
@@ -2038,8 +2038,6 @@ function hartBoardRows(work, summary, net, now) {
           return;
         }
         if (instant < now) {
-          // why: past the grace it is an alert, and alert-bell.js adds that row; inside the grace it is a plain late row
-          if (now - instant > window.HARTAlerts.graceMinutes(work) * 60000) return;
           rows.push({
             id: "late-" + key,
             type: "late",
@@ -2114,8 +2112,8 @@ function hartBoardRows(work, summary, net, now) {
       });
     });
   }
-  // the three alert kinds (network errors, overdue past the grace, open decisions) come from the shared bell code
-  window.HARTAlerts.alertRows(work, summary, net, now, "").forEach(row => rows.push(row));
+  // the two alert kinds (network errors, open decisions) come from the shared bell code
+  window.HARTAlerts.alertRows(summary, net, now, "").forEach(row => rows.push(row));
   HartBuildTimes.rows(["build-panels", "build-static", "build-unit", "build-checks"], "24h").forEach(row => {
     rows.push({
       id: row.id,
@@ -2146,7 +2144,6 @@ function hartPaintBoard(work, summary, net, layout) {
   const asOf = hartBoardAsOf(work, summary, net, layout);
   const feed = {
     sample: false,
-    grace: window.HARTAlerts.graceMinutes(work),
     rows: hartBoardRows(work, summary, net, Date.now())
   };
   if (!asOf) {
