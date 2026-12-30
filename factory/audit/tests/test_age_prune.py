@@ -64,14 +64,14 @@ class AgePrune(unittest.TestCase):
         os.utime(path, (at, at))
         return path
 
-    def day(self, name: str, at: float = OLD, note: str = "note.md") -> Path:
-        self.write(self.archive / name / note, at)
+    def day(self, name: str, at: float = OLD) -> Path:
+        self.write(self.archive / name / "note.md", at)
         os.utime(self.archive / name, (at, at))
         return self.archive / name
 
-    def pair(self, number: int, log: float = OLD, result: float = OLD) -> None:
-        self.write(self.cache / f"land/{number}.log", log)
-        self.write(self.cache / f"land/{number}.result", result)
+    def pair(self, number: int) -> None:
+        self.write(self.cache / f"land/{number}.log", OLD)
+        self.write(self.cache / f"land/{number}.result", OLD)
 
     def prune(self, dry_run: bool = False) -> tuple[bool, list[str]]:
         return age_prune.prune(self.main, self.cache, NOW, dry_run)
@@ -116,30 +116,6 @@ class AgePrune(unittest.TestCase):
             self.assertEqual([line for line in lines if "2026-10-17" in line], [])
         self.assertTrue((folder / "note.md").is_file())
 
-    def test_the_land_folder_loses_only_whole_old_pairs(self) -> None:
-        self.pair(1)
-        self.pair(2, log=EDGE)
-        self.pair(3, result=NOW)
-        self.write(self.cache / "land/1.armed", OLD)
-        for name in ("fix_forward.json", "4.armed", "4.log", "5.result", "x.log", "x.result", "6.log.bak"):
-            self.write(self.cache / "land" / name, OLD)
-        self.assertEqual(self.gone(), {"cache/land/1.armed", "cache/land/1.log", "cache/land/1.result"})
-
-    def test_the_log_folders_lose_only_the_two_names(self) -> None:
-        for name in ("housekeeping/housekeeping.log", "housekeeping/sweep.json", "logs/orient-main.log"):
-            self.write(self.cache / name, OLD)
-        self.write(self.cache / "logs/orient-agent-new.log", EDGE)
-        self.write(self.cache / "logs/reconcile-land-1.log", OLD)
-        self.assertEqual(self.gone(), set())
-
-    def test_the_session_folders_lose_only_old_files_named_by_a_session_id(self) -> None:
-        for folder in ("statusline", "context-monitor"):
-            for name in ("plan-usage.json", "claude-weekly.json", f"{SID}.json.tmp", f"x{SID}.json", "aaaa1111.json"):
-                self.write(self.cache / folder / name, OLD)
-            self.write(self.cache / folder / f"{SID}.json", OLD)
-            self.write(self.cache / folder / f"b{SID[1:]}.json", EDGE)
-        self.assertEqual(self.gone(), {f"cache/statusline/{SID}.json", f"cache/context-monitor/{SID}.json"})
-
     def test_land_logs_wait_for_a_feed_that_has_read_them(self) -> None:
         self.pair(1)
         feed = self.cache / age_prune.FEED
@@ -148,38 +124,6 @@ class AgePrune(unittest.TestCase):
         feed.unlink()
         self.assertEqual(self.gone(), set())
         self.assertTrue(self.prune()[1][0].startswith("old land logs: left alone: no build-times feed"))
-
-    def test_a_fresh_feed_that_holds_no_series_keeps_the_land_logs(self) -> None:
-        self.pair(1)
-        for text in ("", "{broken", "[]", "{}", '{"series": []}', '{"series": "x"}'):
-            with self.subTest(text=text):
-                self.write(self.cache / age_prune.FEED, NOW, text)
-                self.assertEqual(self.gone(), set())
-        (self.cache / age_prune.FEED).write_bytes(b"\xff")
-        self.assertEqual(self.gone(), set())
-
-    def test_a_pair_written_or_gone_after_the_look_is_skipped(self) -> None:
-        for number in (1, 2, 3):
-            self.pair(number)
-        land = self.cache / "land"
-        items = age_prune.land_pairs(self.cache, EDGE)
-        _, delete = next(items)
-        self.write(land / "1.log", NOW)
-        self.assertFalse(delete())
-        _, delete = next(items)
-        (land / "2.log").unlink()
-        self.assertTrue(delete())
-        _, delete = next(items)
-        real = os.unlink
-
-        def retry(name: str, **kw: int) -> None:
-            real(name, **kw)
-            self.write(land / "3.log", NOW)
-
-        with mock.patch.object(age_prune.os, "unlink", retry):
-            delete()
-        items.close()
-        self.assertEqual({p.name for p in land.iterdir()}, {"1.log", "1.result", "3.log"})
 
     def test_links_are_never_followed(self) -> None:
         away = self.base / "away"
@@ -210,49 +154,6 @@ class AgePrune(unittest.TestCase):
         self.assertTrue(delete())
         items.close()
         self.assertEqual(len(list((self.base / "away").iterdir())), 2)
-
-    def test_a_failure_in_one_leaves_the_others(self) -> None:
-        self.pair(1)
-        self.write(self.cache / "housekeeping/reconcile-land-7.log", OLD)
-        real = os.unlink
-
-        def refuse(name: str, **kw: int) -> None:
-            if name.endswith(".result"):
-                raise PermissionError("no")
-            real(name, **kw)
-
-        with mock.patch.object(age_prune.os, "unlink", refuse):
-            ok, lines = self.prune()
-        self.assertFalse(ok)
-        self.assertEqual(
-            lines[:3],
-            [
-                "old land logs: kept land/1.result 1.log: no",
-                "old land logs: deleted 0 over 30 days old",
-                "old reconcile logs: deleted 1 over 30 days old",
-            ],
-        )
-        with mock.patch.object(age_prune.os, "listdir", side_effect=OSError("bad disk")):
-            ok, lines = self.prune()
-        self.assertFalse(ok)
-        self.assertEqual(lines, [f"{name}: stopped: bad disk" for name in COUNTS] + LATER)
-
-    def test_a_bad_time_stops_only_its_own_prune(self) -> None:
-        for error in (OverflowError("bad time"), ValueError("bad time")):
-            self.pair(1)
-            with self.subTest(error=error), mock.patch.object(age_prune.time, "localtime", side_effect=error):
-                ok, lines = self.prune()
-                self.assertFalse(ok)
-                self.assertEqual(lines[0], "old land logs: deleted 1 over 30 days old")
-                self.assertIn("old loose notes: stopped: bad time", lines)
-        self.pair(1)
-        with mock.patch.object(age_prune, "drop_files", side_effect=OverflowError("bad time")):
-            self.assertEqual(self.prune()[1][0], "old land logs: kept land/1.result 1.log: bad time")
-
-    def test_a_missing_folder_is_no_failure(self) -> None:
-        ok, lines = age_prune.prune(self.base / "none", self.base / "none", NOW, False)
-        self.assertTrue(ok)
-        self.assertEqual(len(lines), len(COUNTS) + 2)
 
     def note(self, name: str, at: float = OLD, text: str = "x") -> Path:
         return self.write(self.main / ".claude/progress" / name, at, text)

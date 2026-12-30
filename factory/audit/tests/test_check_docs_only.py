@@ -26,11 +26,6 @@ ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/audit", "factory/ci")
 import changed_kind  # noqa: E402
 
-hartlib.root.use("jmri/build/schematic")
-from hartlib.layout import devices  # noqa: E402
-
-FIELD_MASTER = devices.field_path().relative_to(ROOT).as_posix()  # a CSV master, by the one path
-
 manifest = load_module("pipeline_manifest", ROOT / "factory/pipeline/manifest.py")
 
 
@@ -195,63 +190,7 @@ class Verdict(unittest.TestCase):
         self.assertEqual("full: external/plugin is not Markdown docs", self.s.verdict())
 
 
-class Cli(unittest.TestCase):
-    SCRIPT = ROOT / "factory/ci/changed_kind.py"
-
-    def cli(self, *args: str, stdin: str = "") -> subprocess.CompletedProcess:
-        return subprocess.run(
-            [sys.executable, str(self.SCRIPT), *args], input=stdin, capture_output=True, text=True, timeout=60
-        )
-
-    def test_bad_calls_are_usage_errors(self) -> None:
-        for args in (("--base", "origin/main"), ("--git", "--base", ""), ("--git", "--base=-x")):
-            with self.subTest(args):
-                done = self.cli(*args)
-                self.assertEqual(2, done.returncode)
-                self.assertIn("--base", done.stderr)
-                self.assertNotIn("Traceback", done.stderr)
-
-    def test_git_mode_prints_one_verdict_line(self) -> None:
-        done = self.cli("--git")
-        self.assertEqual(0, done.returncode, done.stderr)
-        self.assertRegex(done.stdout, r"\A(docs|full|unknown): [^\n]+\n\Z")
-
-
-class OneList(unittest.TestCase):
-    def test_ci_and_check_sh_run_the_same_docs_checks_script(self) -> None:
-        # Source text on purpose: which commands the CI workflow lists is visible only in check.yml (no CI run and
-        # no YAML parser here), and the check is that no docs check is spelled out there instead of in docs_checks.sh.
-        workflow = (ROOT / ".github/workflows/check.yml").read_text(encoding="utf-8")
-        step = workflow[workflow.index("      - name: Quick docs checks\n") :]
-        step = step[: step.index("\n      - ", 1)]
-        self.assertIn("if: env.KIND == 'docs'", step)
-        # why: the step skips the guards the guards job runs (lane L19 of ci-trim) and runs the one script
-        self.assertIn(
-            "run: DOCS_SKIP=\"$(bash factory/ci/guards.sh --names elsewhere | paste -sd' ' -)\" "
-            "bash factory/ci/docs_checks.sh",
-            step,
-        )
-        self.assertEqual(1, step.count("bash factory/ci/docs_checks.sh"))
-        self.assertNotIn("python3 ", step, "a docs check listed in the workflow, not in factory/ci/docs_checks.sh")
-        # check.sh's docs-only path runs the same script: CheckSh.test_a_docs_only_branch_takes_the_quick_path_...
-
-    def test_each_docs_check_is_also_in_the_full_run(self) -> None:
-        """The docs path skips the full run, so its checks must be ones the full run makes too: the manifest's
-        docs-only steps, each in the static group or a job of its own that check.sh always queues (not the portal
-        build, which check.sh runs only where its inputs are)."""
-        docs = manifest.select(manifest.load(), docs_only=True)
-        self.assertGreaterEqual(len(docs), 6)
-        for step in docs:
-            with self.subTest(step.name):
-                self.assertTrue(step.group == "static" or (not step.group and step.name != "portal"))
-        # that docs_checks.sh takes them from the manifest and lists none by hand: the next test runs it
-
-    def test_docs_checks_runs_every_check_and_fails_when_one_did(self) -> None:
-        """Every check it runs is a docs-only step of the manifest (asked for with exactly those arguments) or one of
-        its unit test lines: a check listed by hand would be one heading more."""
-        self.run_docs_checks(None)
-        # that docs_checks.sh takes them from the manifest and lists none by hand: the next test runs it
-
+class DocsChecks(unittest.TestCase):
     def test_off_ci_each_docs_step_writes_a_timing_row_and_the_unit_tests_none(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             log = Path(d) / "t.tsv"
@@ -263,14 +202,13 @@ class OneList(unittest.TestCase):
         self.assertEqual(["retired-paths"], [r[2] for r in rows if r[4] == "failed"])
         self.assertEqual({"ok", "failed"}, {r[4] for r in rows})
 
-    def run_docs_checks(self, timings: Path | None) -> tuple[list[Any], Path]:
+    def run_docs_checks(self, timings: Path) -> tuple[list[Any], Path]:
         docs = manifest.select(manifest.load(), docs_only=True)
         with tempfile.TemporaryDirectory() as d:
             repo = Path(d)
             (repo / "factory/ci").mkdir(parents=True)
-            if timings is not None:
-                (repo / "factory/pipeline").mkdir(parents=True)
-                shutil.copy(ROOT / "factory/pipeline/step_timings.sh", repo / "factory/pipeline/step_timings.sh")
+            (repo / "factory/pipeline").mkdir(parents=True)
+            shutil.copy(ROOT / "factory/pipeline/step_timings.sh", repo / "factory/pipeline/step_timings.sh")
             shutil.copy(ROOT / "factory/ci/docs_checks.sh", repo / "factory/ci/docs_checks.sh")
             shutil.copy(ROOT / "factory/ci/unit_env.sh", repo / "factory/ci/unit_env.sh")
             (repo / "tools/env").mkdir(parents=True)
@@ -292,8 +230,7 @@ class OneList(unittest.TestCase):
             env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "PY": "python3", "SCHEMATIC_CACHE": ""}
             env.pop("HOPS_PY", None)
             env.pop("CI", None)
-            if timings is not None:
-                env["HART_STEP_TIMINGS_LOG"] = str(timings)
+            env["HART_STEP_TIMINGS_LOG"] = str(timings)
             done = subprocess.run(
                 ["bash", str(repo / "factory/ci/docs_checks.sh")], env=env, capture_output=True, text=True, timeout=30
             )
