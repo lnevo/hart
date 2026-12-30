@@ -22,6 +22,7 @@ use("ops/hart-ops/card_pipeline")
 
 import car_compare  # noqa: E402
 import car_fields  # noqa: E402
+import car_live_sts  # noqa: E402
 import car_ops_roster  # noqa: E402
 import car_repo  # noqa: E402
 import cars  # noqa: E402
@@ -269,6 +270,7 @@ class PublishStsFailureTests(unittest.TestCase):
         def write_queue(q):
             self.final = [dict(x) for x in q]
 
+        live = car_live_sts.LiveCars("http://sts", "uat", [car_live_sts.LiveCar(1, "A1", "")])
         stack = contextlib.ExitStack()
         for patch in (
             unittest.mock.patch.object(cars, "publish_gate"),
@@ -279,6 +281,7 @@ class PublishStsFailureTests(unittest.TestCase):
             unittest.mock.patch.object(cars, "merge_ops", return_value=["A1"]),
             unittest.mock.patch.object(cars, "sync_seed_copies"),
             unittest.mock.patch.object(cars.subprocess, "run", side_effect=fake_run),
+            unittest.mock.patch.object(cars, "fetch_live_cars", return_value=live),
             contextlib.redirect_stdout(io.StringIO()),
         ):
             stack.enter_context(patch)
@@ -292,6 +295,27 @@ class PublishStsFailureTests(unittest.TestCase):
         self.publish({"add_hart_cars.py": 0, "sync_hart_status.py": 0})
         self.assertEqual(self.ran, ["add_hart_cars.py", "sync_hart_status.py"])
         self.assertTrue(self.final[0]["sts"] and self.final[0]["ops"])
+
+    def test_a_car_is_stamped_only_when_the_running_sts_has_it(self):
+        codes = {"add_hart_cars.py": 0, "sync_hart_status.py": 0}
+        args = argparse.Namespace(only=None, skip_check=[], ops_live="/nonexistent")
+        with self.stubbed(codes):
+            stopped = car_live_sts.LiveStsError("cannot reach STS")
+            out = io.StringIO()
+            with (
+                unittest.mock.patch.object(cars, "fetch_live_cars", side_effect=stopped),
+                contextlib.redirect_stdout(out),
+            ):
+                cars.cmd_publish(args)
+            self.assertIn("Not recorded as sent to STS: A1 (cannot reach STS).", out.getvalue())
+            self.assertEqual(self.final[0]["sts"], "")
+            cars.read_queue()[0]["card_printed"] = "d"
+            out = io.StringIO()
+            with unittest.mock.patch("car_intake.new_photos", return_value=[]), contextlib.redirect_stdout(out):
+                cars.cmd_status(args)
+            self.assertIn("A1", out.getvalue())
+            cars.cmd_publish(args)
+            self.assertTrue(self.final[0]["sts"])
 
     def test_add_failure_names_the_step_and_keeps_the_car_queued(self):
         with self.assertRaises(cars.CardPipelineError) as ctx:
