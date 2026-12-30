@@ -401,6 +401,8 @@ fi
 # The manifest's steps in no group (public-text, ruff, portal): each a job of its own. public-text runs on HOPS_PY
 # (set at the top; it carries pypdf for the PDF part), which its line names as "$HOPS_PY".
 for line in "${OWN_LINES[@]}"; do
+  # A step's python3 is the repo's Python (PY), as in run_check: python3 on PATH may be another version, without mypy.
+  line=${line/ python3 / '"$PY"' }
   if [[ "${line%% *}" != portal ]]; then
     eval "later $line"
   elif [[ -n "${CI:-}" ]]; then
