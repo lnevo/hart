@@ -18,6 +18,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 
+root.use("factory/audit/tests")
+from stand_in import stand_in  # noqa: E402
+
 ROOT = root.REPO_ROOT
 CLI = ROOT / "ops/hart-ops/bin/cs105.sh"
 CONSIST = ROOT / "jmri/layouts/hart/scripts/cs105_consist.py"
@@ -66,8 +69,7 @@ class Cs105Cli(unittest.TestCase):
         stub = self.pi / "bin"
         stub.mkdir()
         for name, text in (("ssh", SSH), ("scp", SCP)):
-            (stub / name).write_text(text, encoding="utf-8")
-            (stub / name).chmod(0o755)
+            stand_in(stub / name, text)
         (self.pi / "consist.log").write_text("06.01.00.00.C8.49 listeners: 1\nEND\n", encoding="utf-8")
         (self.pi / "hart.env").write_text("", encoding="utf-8")
         self.flag = self.pi / "operating"

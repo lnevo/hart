@@ -61,9 +61,32 @@ def unittest_argv(path: str, python: str = sys.executable, root: Path = ROOT, pa
     return [*head, folder or ".", name, *tail]
 
 
+def real_git_first(path: str) -> str:
+    # why: macOS's /usr/bin/git is a launcher, 14 ms a start against 4 ms for the git it starts
+    if sys.platform != "darwin":
+        return path
+    try:
+        found = subprocess.run(["/usr/bin/xcrun", "-f", "git"], capture_output=True, text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return path
+    folder = posixpath.dirname(found.strip())
+    parts = path.split(os.pathsep)
+    if not folder or "/usr/bin" not in parts:
+        return path
+    at = parts.index("/usr/bin")
+    return os.pathsep.join([*parts[:at], folder, *parts[at:]])
+
+
+def suite_env() -> dict[str, str]:
+    env = unit_env(os.environ)
+    return {**env, "PATH": real_git_first(env.get("PATH", os.defpath))}
+
+
 def run_here(paths: Sequence[str], run: Callable[[list[str]], int] | None = None, root: Path = ROOT) -> int:
+    env = suite_env()
+
     def default(argv: list[str]) -> int:
-        return subprocess.run(argv, cwd=root, env=unit_env(os.environ)).returncode
+        return subprocess.run(argv, cwd=root, env=env).returncode
 
     runner = run or default
     history = timing_rows.past("unit")

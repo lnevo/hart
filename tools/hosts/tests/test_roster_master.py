@@ -32,7 +32,7 @@ with unittest.mock.patch.object(sys, "path", list(sys.path)):
     from deploy_gates_harness import GateHarness
     from deploy_harness import shared_run
     from repo_template import git, shared
-    from stage_harness import keep_repo_tables, stage_env
+    from stage_harness import keep_repo_tables, stage_env, stand_in
 
 ROOT = root.REPO_ROOT
 SHA = ROOT / "tools/hosts/pi/roster_sha.sh"
@@ -244,14 +244,14 @@ class DeployStopsOnAnUnpulledRoster(Temp):
         self.env = stage_env(self.tmp)
         self.env.update(HOME=str(self.tmp / "home"), HART_PI_USERFILES=str(self.uf), HART_NO_AUTOPULL="1")
         keep_repo_tables(self.tmp)
-        (self.tmp / "bin/ssh").write_text(
+        stand_in(
+            self.tmp / "bin/ssh",
             "#!/bin/bash\n"
             f'echo "ssh $*" >>"{self.tmp}/network.log"\n'
             'cmd="${@: -1}"\n'
             '[[ "$cmd" == true ]] && exit 0\n'
             'if [[ "$cmd" == "bash -s -- \'"* ]]; then eval "exec $cmd"; fi\n'
             "exit 99\n",
-            encoding="utf-8",
         )
         # the Pi as the last deploy left it: the repo's roster and its stamp
         self.tree = small_tree.get()
@@ -417,15 +417,14 @@ class Pull(Temp):
         bins = self.tmp / "bin"
         bins.mkdir()
         self.log = self.tmp / "ssh.log"
-        (bins / "ssh").write_text(
+        stand_in(
+            bins / "ssh",
             "#!/bin/bash\n"
             f'echo "ssh ${{@: -1}}" >>"{self.log}"\n'
             'cmd="${@: -1}"\n'
             'if [[ "$cmd" == "bash -s -- \'"* ]]; then eval "exec $cmd"; fi\n'
             "exit 99\n",
-            encoding="utf-8",
         )
-        (bins / "ssh").chmod(0o755)
         self.env = dict(
             os.environ,
             PATH=f"{bins}{os.pathsep}{os.environ['PATH']}",

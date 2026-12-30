@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -63,6 +65,13 @@ class Paths(unittest.TestCase):
         self.assertEqual(run_tests.run_here(["t/tests"], run, root), 0)
         self.assertEqual(run_tests.run_here(["t/tests", "t/tests/test_a.py"], run, root), 1)
         self.assertEqual(len(seen), 3)
+
+    @unittest.skipUnless(sys.platform == "darwin", "only macOS has the launcher")
+    def test_the_real_git_comes_right_before_the_macos_launcher(self) -> None:
+        folder = subprocess.run(["xcrun", "-f", "git"], capture_output=True, text=True).stdout.strip()[: -len("/git")]
+        self.assertEqual(run_tests.real_git_first("/a:/usr/bin:/bin"), f"/a:{folder}:/usr/bin:/bin")
+        with mock.patch.object(run_tests.subprocess, "run", side_effect=OSError):
+            self.assertEqual(run_tests.real_git_first("/a:/usr/bin:/bin"), "/a:/usr/bin:/bin")
 
 
 if __name__ == "__main__":

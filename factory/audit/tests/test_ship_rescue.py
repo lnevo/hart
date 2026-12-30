@@ -15,6 +15,7 @@ from datetime import datetime, timedelta, UTC
 from pathlib import Path
 from typing import NoReturn
 
+from stand_in import stand_in
 from test_ship_rows import SHIP, TIDY, git
 from test_ship_tidy import SubmoduleBase
 from test_worktree_sweep_hook import HOOK
@@ -409,7 +410,7 @@ class KeepCase(HoldBase):
 
     def test_a_failed_merged_pr_lookup_keeps_an_idle_clean_tree(self) -> None:
         self.age()
-        (self.main.parent / "bin/gh").write_text('#!/bin/sh\ncase "$*" in *merged*) exit 1;; esac\necho "[]"\n')
+        stand_in(self.main.parent / "bin/gh", '#!/bin/sh\ncase "$*" in *merged*) exit 1;; esac\necho "[]"\n')
         self.kept("cannot tell if its PR merged")
 
     def test_a_worktree_path_that_is_a_link_keeps_the_tree(self) -> None:
@@ -615,8 +616,7 @@ class CronCase(HoldBase):
     def fake_lsof(self, script: str) -> None:
         folder = self.main.parent / "sbin"
         folder.mkdir(exist_ok=True)
-        (folder / "lsof").write_text(f"#!/bin/sh\n{script}\n")
-        (folder / "lsof").chmod(0o755)
+        stand_in(folder / "lsof", f"#!/bin/sh\n{script}\n")
         patch = unittest.mock.patch.object(TIDY, "LSOF_PATH", str(folder))
         patch.start()
         self.addCleanup(patch.stop)
@@ -655,8 +655,7 @@ class CronCase(HoldBase):
             (f"/usr/bin/git -C /x {end}", 1, False),
             ("", 0, False),
         ):
-            ps.write_text(f"#!/bin/sh\ncat <<'END'\n{command}\nEND\nexit {code}\n")
-            ps.chmod(0o755)
+            stand_in(ps, f"#!/bin/sh\ncat <<'END'\n{command}\nEND\nexit {code}\n")
             with self.subTest(command, code=code):
                 self.assertEqual(TIDY.process_in(self.tree), "" if watcher else "process 4242 uses it")
 
