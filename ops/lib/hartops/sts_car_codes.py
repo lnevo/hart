@@ -45,7 +45,3 @@ def read(path: Path = PATH) -> dict[str, dict[str, str]]:
         out[code] = {c: v or "" for c, v in row.items()}
         lines[code] = line
     return out
-
-
-def car_types(path: Path = PATH) -> dict[str, str]:
-    return {code: row["car_type"] for code, row in read(path).items() if row["car_type"]}

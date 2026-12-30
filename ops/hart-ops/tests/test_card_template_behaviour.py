@@ -1,6 +1,6 @@
 """Behaviour tests for card_pipeline/generate_card_template.py.
 
-Other scripts (generate_single_card, generate_all_cards, generate_cc_waybill_labels) call build_card,
+Other scripts (generate_all_cards, generate_cc_waybill_labels) call build_card,
 build_cc_waybill_label, keep_sticker_grid, strip_grid_guides, add_document_tail, insert_before_sect,
 ensure_sect_pr_last, CARD_SLOTS, STICKER_SHEET and require_sticker_sheet; those are covered here.
 

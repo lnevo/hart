@@ -27,15 +27,6 @@ class RealMaster(unittest.TestCase):
         snap = {r["code"]: r["description"] for r in json.loads(SNAPSHOT.read_text(encoding="utf-8"))}
         self.assertEqual({code: row["description"] for code, row in cc.read().items()}, snap)
 
-    def test_fc_is_the_coil_car(self) -> None:
-        self.assertEqual(cc.car_types()["FC"], "Coil Car")
-
-    def test_the_mow_codes_have_no_car_type(self) -> None:
-        types = cc.car_types()
-        for code in ("WF", "WC", "MS"):
-            self.assertIn(code, cc.read())
-            self.assertNotIn(code, types)
-
 
 class BadFiles(unittest.TestCase):
     def write(self, text: str) -> Path:
@@ -48,7 +39,6 @@ class BadFiles(unittest.TestCase):
     def test_a_good_file_reads_by_code(self) -> None:
         path = self.write("code,description,car_type\nXM,boxcar,Boxcar\nWF,work flat,\n")
         self.assertEqual(list(cc.read(path)), ["XM", "WF"])
-        self.assertEqual(cc.car_types(path), {"XM": "Boxcar"})
 
     def test_a_missing_column_is_named(self) -> None:
         with self.assertRaisesRegex(HartlibError, "car_type"):

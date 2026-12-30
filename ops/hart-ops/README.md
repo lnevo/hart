@@ -14,7 +14,7 @@ Part of the hart repo since 2026-11-09 (ADR-019); it was the separate `lnevo/har
 
 Add cars with `bin/cars` (`review`, `approve`, `records`, `add`, `status`, `cards`, `publish`, `compare`). Steps are in hart `wiki/pipelines/car-workflow.md`.
 
-The STS seed in `external/sts-helpers` is retired in the hart repo (2026-12-09). Any car of the repository may be in STS; `make drift` compares the two directly.
+The STS seed in `external/sts-helpers` is retired in the hart repo (2026-12-09). Any car of the repository may be in STS; `bin/cars compare --live-sts` compares the two directly.
 
 ## Photo path (local, not in git)
 
@@ -32,15 +32,6 @@ export HART_CAR_IMAGES_FINAL="$(cd ../.. && pwd)/ops/car-cards/car-images/CarIma
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
-
-## Golden smoke (Tier C)
-
-```bash
-.venv/bin/python card_pipeline/generate_single_card.py
-# Compare to tests/golden/NW32800.docx
-```
-
-Golden car: **NW32800**
 
 ## Print templates & waybills (git)
 
