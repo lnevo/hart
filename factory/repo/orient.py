@@ -169,7 +169,7 @@ def in_progress(trees: list[Tree]) -> list[Tree]:
 
 def missing_lines(trees: list[Tree], wt: ModuleType) -> list[str]:
     gone = [t.path for t in trees if not os.path.isdir(t.path)]
-    # why: the session-start sweep may remove one while orient reads, so git is asked again
+    # why: a sweep may remove one while orient reads, so git is asked again
     listed = listed_worktrees(wt) if gone else set()
     return [
         f"Worktree {path} is missing on disk (git worktree prune)" for path in gone if os.path.realpath(path) in listed

@@ -222,6 +222,7 @@ def prune(main: Path, cache: Path, now: float, dry_run: bool) -> tuple[bool, lis
         ("old land logs", land_pairs(cache, cutoff)),
         ("old reconcile logs", files(cache, "housekeeping", functools.partial(named, "reconcile-land-*.log"), cutoff)),
         ("old orient logs", files(cache, "logs", functools.partial(named, "orient-agent-*.log"), cutoff)),
+        ("old block logs", files(cache, "hooks", functools.partial(named, "blocks*.jsonl"), cutoff)),
         ("old context readings", files(cache, "statusline", sessions, cutoff)),
         ("old context trends", files(cache, "context-monitor", sessions, cutoff)),
         ("old loose notes", loose_notes(main, cutoff), "move"),

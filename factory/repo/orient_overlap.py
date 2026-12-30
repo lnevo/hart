@@ -215,7 +215,7 @@ def collect(
     local = {t.branch for t in trees if t.branch}
     for tree, got in zip(work, results):
         if isinstance(got, str):
-            if os.path.isdir(tree.path):  # a folder the session-start sweep removed meanwhile is no note
+            if os.path.isdir(tree.path):  # a folder a sweep removed meanwhile is no note
                 notes.append(f"worktree {tree.path} not read: {got}")
             continue
         label = tree_label(tree, root, pr_of.get(tree.branch or ""))
