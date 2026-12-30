@@ -80,7 +80,7 @@ ul.decide pre.block{font-family:var(--f-mono);font-size:.8rem;white-space:pre-wr
         <dl class="exec" id="execrows"><dd class="note">Loading…</dd></dl>
       </section>
       <section class="panel" id="sessions" hidden>
-        <div class="head"><h2>Who is doing what</h2><span class="note">Engineers first, idle on top, then the sessions on the Mac with the helpers they launched. Hand off near 70% context.</span></div>
+        <div class="head"><h2>Who is doing what</h2><span class="note">The sessions on the Mac with the helpers they launched. Hand off near 70% context.</span></div>
         <div class="tablewrap"><table id="sesstable"></table></div>
       </section>
       <section class="panel" id="lanes">
@@ -361,7 +361,7 @@ function prs(D){
   $('#prtable').innerHTML='<tbody>'+rows.map(p=>`${head(p)}<tr><td class="mono">${prLink(p.number)}</td><td>${pill(p.state==='open'?(p.draft?'draft':'review'):'merged')}</td><td>${esc(p.title)}${p.checks==='fail'?' <span class="mute" title="an agent is on it; not a decision for the owner">(check failed)</span>':''}${p.warned&&p.warned.length?` <span class="mute" title="warn-only; the required check is not affected">(${esc(p.warned.join(', '))} failed)</span>`:''}</td><td class="mono">${esc(short(p.at.slice(0,10)))} ${esc(hm(p.at))}</td></tr>`).join('')+'</tbody>';
 }
 /** Who is doing what (factory/status/doing.py): a row per session, and one line per job inside it. */
-const DOING={idle:'',busy:'run',late:'bad',waiting:'warn',ordered:'warn','not sure':'warn'};
+const DOING={idle:'',busy:'run',waiting:'warn','not sure':'warn'};
 function doingTable(D){
   const R=D.doing||[], byId=Object.fromEntries(D.projects.map(p=>[p.id,p]));
   $('#sessions').hidden=!R.length; if(!R.length) return;
@@ -371,8 +371,8 @@ function doingTable(D){
   const state=r=>join(`<span class="pill ${DOING[r.state]??'warn'}">${esc(r.state)}</span>`,r.since&&`<span class="note">since ${at(r.since)}</span>`,r.why&&`<span class="note">${esc(r.why)}</span>`);
   const job=t=>`<td>${join(label(t),text(t),links(t.prs))}</td><td class="mono">${t.eta?at(t.eta):'–'}${t.late?' <span class="pill bad">late</span>':''}${t.blocked?` <span class="pill warn">blocked: ${esc(t.blocked)}</span>`:''}${t.stage?` <span class="pill ${{'checks failed':'bad','conflicts with main':'bad','on hold':'warn'}[t.stage]||'run'}">${esc(t.stage)}</span>`:''}</td>`;
   const none='<td>–</td><td class="mono">–</td>';
-  const result=x=>!x?'–':join(x.url?`<a href="${esc(x.url)}"${Portal.out(x.url)}>${label(x)}</a>`:label(x),x.text&&esc(x.text),links(x.prs),x.at&&`<span class="note">${at(x.at)}</span>`,x.why&&`<span class="note">${esc(x.why)}</span>`);
-  const context=r=>r.context==null?'–':Work.contextGauge({lead_context:r.context,lead_context_at:r.at},D.built,"The session's context reading")||`<span class="mono">${esc(r.context)}%</span> <span class="note">${at(r.at)}</span>`;
+  const result=x=>!x?'–':join(label(x),x.text&&esc(x.text),links(x.prs),x.at&&`<span class="note">${at(x.at)}</span>`);
+  const context=r=>r.context==null?'–':Work.contextGauge({lead_context:r.context,lead_context_at:r.at},D.built,"The session's context reading");
   $('#sesstable').innerHTML='<thead><tr><th>Who</th><th>Now</th><th>Job</th><th>ETA</th><th>Last result</th><th>Context</th></tr></thead><tbody>'+R.map(r=>{
     const n=Math.max(1,r.jobs.length), td=x=>`<td rowspan="${n}">${x}</td>`;
     return `<tr>${td(join(`<b>${esc(r.name)}</b>`,proj(r)))}${td(state(r))}${r.jobs.length?job(r.jobs[0]):none}${td(result(r.result))}${td(context(r))}</tr>`+r.jobs.slice(1).map(t=>`<tr>${job(t)}</tr>`).join('');

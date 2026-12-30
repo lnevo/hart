@@ -273,8 +273,3 @@ def in_scope(path: str) -> bool:
 
 
 TEST_DEF = re.compile(r"^\s*(?:async\s+)?def test_", re.M)
-
-
-def module_stem(rel: str) -> str:
-    path = Path(rel)
-    return path.parent.name if path.name == "__init__.py" else path.stem
