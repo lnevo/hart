@@ -19,7 +19,7 @@ export JMRI_LAYOUT=hart
 PY="${PY:-python3}"
 export PY
 # In GitHub Actions the outer check.sh (not one a job's test runs, which HART_CHECK_SH_CI tells) folds each job's log
-# in a ::group::, writes the run page's job table and annotates each failed job (collect, factory/ci/job_summary.py).
+# in a ::group:: (ci_group).
 # CI_STOP: this run's ::stop-commands:: token (job_log), fresh each run and never in a job's environment.
 CI_REPORT=0 CI_STOP=
 if [[ "${GITHUB_ACTIONS:-}" == true && -z "${HART_CHECK_SH_CI:-}" ]]; then
@@ -85,18 +85,9 @@ fi
 export SCHEMATIC_REQUIRED="${SCHEMATIC_REQUIRED:-1}"
 fail=0
 # Every queued job runs each time, no state kept (ADR-037, amendments of 2026-12-04 and 2026-12-15). CHECK_ONLY=<regex>
-# runs the jobs whose name matches. CHECK_PLAN_ONLY is CHECK_ONLY from check.yml's plan job (factory/ci/select_checks.py):
-# its own name keeps CHECK_ONLY out of a full run's environment, which tools/hosts/deploy/ci_pass.py reads.
-[[ -n "${CHECK_ONLY:-}" ]] || CHECK_ONLY="${CHECK_PLAN_ONLY:-}"
-unset CHECK_PLAN_ONLY
+# runs the jobs whose name matches.
 GUARDS_HOW="${CHECK_GUARDS:-first}"   # below; never in a job's environment (a job's test runs check.sh)
 unset CHECK_GUARDS
-# CHECK_RESULTS_TO=<file>: once every job is done, "<name><TAB>passed|failed" per queued job, which a narrowed run's
-# record lists (factory/ci/green_tree.py). Emptied here, so a run that stops early leaves it empty; unset, so a job
-# never inherits it.
-RESULTS_TO="${CHECK_RESULTS_TO:-}"
-unset CHECK_RESULTS_TO
-if [[ -n "$RESULTS_TO" ]] && ! : >"$RESULTS_TO"; then echo "CHECK_RESULTS_TO=$RESULTS_TO: cannot write it" >&2; exit 2; fi
 MANIFEST_JOBS=" "      # the step-manifest jobs' names, each between spaces, for the timings log at the end
 # The read-only checks come from the step manifest, factory/pipeline/checks.toml (ADR-037): each step is a job of its own,
 # named after it (stage 4b), the "static" group's queued ahead of the unit tests and the steps in no group after them. A
@@ -143,7 +134,7 @@ OWN_LINES=("${MANIFEST_LINES[@]}")
 for line in "${STATIC_LINES[@]}" "${OWN_LINES[@]}"; do MANIFEST_JOBS+="${line%% *} "; done
 # A passing job's "NOTICE: " lines (check_mypy.py) are warnings in CI (factory/ci/notices.sh)
 source factory/ci/notices.sh || { echo "STOP: factory/ci/notices.sh did not load; no check ran" >&2; exit 2; }
-has_step panels-tables "${STATIC_LINES[@]}" || { echo "STOP: no panels-tables job in factory/pipeline/manifest.py jobs check --group static: the panels step of factory/pipeline/checks.toml lists the steps of factory/pipeline/panels.toml, and the deploy gate reads panels-tables" >&2; exit 2; }
+has_step panels-tables "${STATIC_LINES[@]}" || { echo "STOP: no panels-tables job in factory/pipeline/manifest.py jobs check --group static: the panels step of factory/pipeline/checks.toml lists the steps of factory/pipeline/panels.toml" >&2; exit 2; }
 has_step portal "${OWN_LINES[@]}" || { echo "STOP: no portal step in factory/pipeline/checks.toml; check.sh decides when it runs" >&2; exit 2; }
 # The guards (factory/ci/guards.sh) run first and stop the run; CHECK_GUARDS: docs/pipeline-map/checks-and-remote.md.
 GUARD_NAMES=" $(bash factory/ci/guards.sh --names "$GUARDS_HOW" | paste -sd' ' -) " || exit 2
@@ -207,7 +198,7 @@ job_status() {
   [[ "$rc" == 0 ]]
 }
 # A failed job queued after the one collect waits for (COLLECTED) is printed as soon as it ends, between EARLY FAILURE
-# lines no parser takes for a heading (win_run.sh, deploy/ci_pass.py), and again in its place. bash 3.2 has no wait -n.
+# lines no parser takes for a heading (win_run.sh), and again in its place. bash 3.2 has no wait -n.
 COLLECTED=-1 reported=()      # reported: each finished job's code, once early_failures has read it
 early_failures() {
   local j rc
@@ -236,7 +227,7 @@ ci_group() {    # ci_group I STATUS: in CI, open job I's fold ("<name> (Ns, STAT
   echo "::group::${title//%/%25}"
 }
 collect() {
-  local i took ok results=()
+  local i took ok
   for i in "${!names[@]}"; do
     COLLECTED=$i
     await_job "$i"
@@ -245,23 +236,16 @@ collect() {
       ok=1
       ci_group "$i" passed
       echo "--- ${names[$i]} ($(cat "$JOBS/$i.time")s)"
-      results+=("${names[$i]}"$'\tpassed')
     else
       fail=1
       ci_group "$i" failed
       took="$(cat "$JOBS/$i.time" 2>/dev/null)" || took="killed before it finished, no "
       echo "--- ${names[$i]} FAILED (${took}s)"
-      results+=("${names[$i]}"$'\tfailed')
     fi
     job_log "$i"
     if (( CI_REPORT )); then echo "::endgroup::"; fi
     if (( CI_REPORT )) && [[ -n "$ok" ]]; then notice_warnings "${names[$i]}" "$JOBS/$i.log"; fi
   done
-  # no job queued: the file stays empty (printf with no line would still write a newline)
-  if [[ -n "$RESULTS_TO" ]] && (( ${#results[@]} > 0 )) && ! printf '%s\n' "${results[@]}" >"$RESULTS_TO"; then
-    echo "CHECK_RESULTS_TO=$RESULTS_TO: cannot write the jobs' results"
-    fail=1
-  fi
   # A job that printed SKIPPED did not really check (a unit job's output may quote the word).
   local i2 said=()
   for i2 in "${!names[@]}"; do
@@ -270,13 +254,6 @@ collect() {
   done
   if (( ${#said[@]} > 0 )); then
     echo "${#said[@]} job(s) printed SKIPPED and checked only part of their inputs: ${said[*]}"
-  fi
-  # the run page's job table and failure annotations; a helper that fails costs only those, never the run's verdict
-  if (( CI_REPORT )); then
-    local rc=0
-    printf '%s\n' ${results[@]+"${results[@]}"} >"$JOBS/ci-results.tsv"
-    "$PY" factory/ci/job_summary.py "$JOBS" "$JOBS/ci-results.tsv" --wall "$SECONDS" || rc=$?
-    (( rc == 0 )) || echo "factory/ci/job_summary.py exited $rc: no job table or annotations on the run page" >&2
   fi
 }
 # A unit test never inherits the variables factory/ci/unit_env.py lists (GitHub's event variables,

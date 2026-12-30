@@ -1,30 +1,14 @@
 #!/usr/bin/env hart-python
-"""The checks a change can break (rerail W2b, step 2): the manifest steps and kept test files to run for a list of paths.
-
-    select_checks.py [-z] [--name-status] [--github-output FILE] < paths   the selection, one name per line
-    select_checks.py --kept   the unit test files CI runs, then <file>::<class> per kept class of a BY_CLASS file
-
-select(paths) is the kind's base list (factory/ci/kind_base.csv, and for docs the docs-only steps) plus
-every step whose declared reads match a changed path, plus what always runs: the guards, public-text, the
-ruling enforcers (tests and steps) and ALWAYS_TESTS. A `full` path, an empty list and an unmapped path
-(factory/ci/path_kinds.py) select everything. Jobs are named as CI's factory/check.sh queues them: of the
-unit tests only the files kept() lists. With --name-status the input is `git diff -z --name-status`: only when every status is M (an edit)
-do its paths narrow; an added, deleted, type-changed, renamed or copied path selects everything.
-The plan outputs of check.yml are written to FILE only when they are whole: `only` (check.sh's CHECK_ONLY, the exact job
-names; empty for everything) and `names` (the same names, tab-joined, which green_tree.py holds a narrowed record to). A
-manifest, check.sh or table that does not load exits 2 and writes nothing: check.yml then runs everything.
-"""
+"""The unit tests CI runs: docs/pipeline-map/checks-and-remote.md, "What CI leaves out"."""
 
 from __future__ import annotations
 
 import argparse
-import csv
 import functools
 import re
 import subprocess
 import sys
 import tomllib
-from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -34,15 +18,10 @@ sys.path[:0] = [
 import hartlib.root
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("factory/ci", "factory/pipeline")
-import manifest
-import path_kinds
+hartlib.root.use("factory/ci")
 import unit_decls
 
-BASE_CSV = Path(__file__).with_name("kind_base.csv")
 CHECK_SH = ROOT / "factory/check.sh"
-GUARDS_SH = ROOT / "factory/ci/guards.sh"
-ALWAYS_STEPS = ("public-text",)
 ALWAYS_TESTS = (
     "factory/audit/tests/test_private_hosts.py",
     "ops/hart-ops/tests/test_requirements_pins.py",
@@ -51,20 +30,10 @@ ALWAYS_TESTS = (
 )
 RULINGS = "wiki/rulings.toml"
 TEST_PREFIX = "test:"
-STEP_PREFIX = "check:"
-PORTAL_IN_CI = "portal skipped in CI"
 
 
 class SelectError(Exception):
     pass
-
-
-@dataclass(frozen=True)
-class Selection:
-    steps: frozenset[str]
-    units: frozenset[str]
-    everything: bool
-    why: str
 
 
 @dataclass(frozen=True)
@@ -98,7 +67,7 @@ def kept() -> tuple[str, ...]:
 
 
 def _kept_classes(test: str) -> list[str]:
-    parts = (entry.split("::") for entry in (*enforcers(ROOT, TEST_PREFIX), *ALWAYS_TESTS))
+    parts = (entry.split("::") for entry in (*enforcers(TEST_PREFIX), *ALWAYS_TESTS))
     named = {"".join(names[:1]) for path, *names in parts if path == test}
     found = {name.rpartition(".")[2]: name for name in _classes(test)}
     if "" in named:
@@ -124,148 +93,21 @@ def kept_lines() -> list[str]:
     return [*kept(), *(f"{u.test}::{u.job.rpartition('.')[2]}" for u in split)]
 
 
-@functools.cache
-def step_reads() -> dict[str, tuple[str, ...]]:
-    return {job: tuple(dict.fromkeys((*d.patterns, d.script))) for job, (d,) in manifest.declarations().items()}
-
-
-@functools.cache
-def docs_steps() -> frozenset[str]:
-    steps = manifest.load()
-    return frozenset(s.name for s in manifest.select(steps, docs_only=True))
-
-
-def guards() -> frozenset[str]:
-    found = re.search(r"^GUARDS=\(([^)]*)\)", GUARDS_SH.read_text(encoding="utf-8"), re.M)
-    if not found:
-        raise SelectError("factory/ci/guards.sh: no GUARDS list")
-    return frozenset(found[1].split())
-
-
-def base_rows() -> dict[str, tuple[str, ...]]:
-    out: dict[str, list[str]] = {}
-    for row in csv.DictReader(BASE_CSV.read_text(encoding="utf-8").splitlines()):
-        if row.get("kind") not in path_kinds.KINDS or not row.get("job"):
-            raise SelectError(f"{BASE_CSV.name}: a row with no job or a kind not in {', '.join(path_kinds.KINDS)}")
-        out.setdefault(row["kind"], []).append(row["job"])
-    return {k: tuple(v) for k, v in out.items()}
-
-
-def jobs_of(tests: Iterable[str]) -> set[str]:
-    wanted = set(tests)
-    return {u.job for u in units() if u.test in wanted}
-
-
-def always() -> tuple[frozenset[str], frozenset[str]]:
-    """The steps and unit jobs that run for every kind of change."""
-    return guards() | frozenset(ALWAYS_STEPS) | frozenset(enforcer_steps()), frozenset(u.job for u in units())
-
-
-def declared_hits(paths: Iterable[str]) -> frozenset[str]:
-    """The steps with a declared read that covers one of the paths."""
-    paths = list(paths)
-    return frozenset(
-        job for job, reads in step_reads().items() if any(manifest.covers(pat, p) for pat in reads for p in paths)
-    )
-
-
-def everything(why: str) -> Selection:
-    return Selection(frozenset(step_reads()), frozenset(u.job for u in units()), True, why)
-
-
-def kind_base(kind: str) -> frozenset[str]:
-    """The steps a kind of change always needs: its kind_base.csv rows, and for docs the docs-only steps."""
-    rows = frozenset(base_rows().get(kind, ()))
-    if stale := sorted(rows - step_reads().keys()):
-        raise SelectError(f"{BASE_CSV.name}: {stale} is no step")
-    return rows | docs_steps() if kind == "docs" else rows
-
-
-def select(paths: Iterable[str]) -> Selection:
-    paths = [p for p in paths if p]
-    kinds = path_kinds.classify(paths)
-    if "full" in kinds:
-        return everything("a full path, an unmapped path or no path: " + ", ".join(sorted(kinds)))
-    steps, jobs = always()
-    for kind in kinds:
-        steps |= kind_base(kind)
-    plain = [p for p in map(path_kinds.plain, paths) if p is not None]
-    return Selection(steps | declared_hits(plain), jobs, False, "kinds: " + ", ".join(sorted(kinds)))
-
-
-def enforcers(root: Path, prefix: str) -> list[str]:
-    data = tomllib.loads((root / RULINGS).read_text(encoding="utf-8"))
+def enforcers(prefix: str) -> list[str]:
+    data = tomllib.loads((ROOT / RULINGS).read_text(encoding="utf-8"))
     rows = (e for ruling in data.get("ruling", []) for e in ruling.get("enforcer", []) if isinstance(e, str))
     return list(dict.fromkeys(e.removeprefix(prefix) for e in rows if e.startswith(prefix)))
 
 
-def enforcer_tests(root: Path = ROOT) -> list[str]:
-    return list(dict.fromkeys(e.split("::", 1)[0] for e in enforcers(root, TEST_PREFIX)))
-
-
-def enforcer_steps(root: Path = ROOT) -> list[str]:
-    found = enforcers(root, STEP_PREFIX)
-    if stale := [s for s in found if s not in step_reads()]:
-        raise SelectError(f"{RULINGS}: enforcer step {stale} is no manifest step")
-    return found
-
-
-def queued_names(got: Selection) -> list[str]:
-    """The names check.sh queues for a selection: a step's own, but the portal step is "portal skipped in CI"."""
-    steps = [PORTAL_IN_CI if s == "portal" else s for s in sorted(got.steps)]
-    return [*steps, *sorted(got.units)]
-
-
-def ere(name: str) -> str:
-    return re.sub(r"([\\.\[\](){}*+?^$|])", r"\\\1", name)
-
-
-def only(got: Selection) -> str:
-    """check.sh's CHECK_ONLY for a selection: exactly its names, or empty for everything."""
-    return "" if got.everything else "^(" + "|".join(map(ere, queued_names(got))) + ")$"
-
-
-def edited(text: str) -> list[str] | None:
-    words = text.removesuffix("\0").split("\0") if text else []
-    paths: list[str] = []
-    only_edits, i = True, 0
-    while i < len(words):
-        take = 2 if words[i][:1] in ("R", "C") else 1
-        if words[i][:1] not in tuple("MADTRC") or i + take >= len(words):
-            raise SelectError(f"--name-status: {words[i : i + 3]!r} is not a status and its paths")
-        only_edits &= words[i] == "M"
-        paths += words[i + 1 : i + 1 + take]
-        i += take + 1
-    return paths if only_edits else None
+def enforcer_tests() -> list[str]:
+    return list(dict.fromkeys(e.split("::", 1)[0] for e in enforcers(TEST_PREFIX)))
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("-z", dest="nul", action="store_true", help="the paths on stdin are NUL-separated")
-    ap.add_argument("--name-status", action="store_true", help="stdin is `git diff -z --name-status`: only M narrows")
-    ap.add_argument("--kept", action="store_true", help="print the unit test files and classes CI runs; no stdin")
-    ap.add_argument("--github-output", type=Path, help="append only= and names= lines here")
-    a = ap.parse_args(argv)
-    if a.kept:
-        print("\n".join(kept_lines()))
-        return 0
-    text = sys.stdin.read()
-    try:
-        paths = (edited(text) or []) if a.name_status else text.split("\0") if a.nul else text.splitlines()
-        got = select(paths)
-        if not (got.steps or got.units):
-            raise SelectError("the selection is empty")
-    except (SelectError, path_kinds.KindError, manifest.ManifestError, OSError) as err:
-        print(f"select_checks.py: {err}", file=sys.stderr)
-        return 2
-    names = queued_names(got)
-    print("\n".join(names))
-    if a.github_output:
-        # why: the guards job runs guards.sh's list and the checks job queues none of it, so a record never names them
-        chosen = "" if got.everything else "\t".join(n for n in names if n not in guards())
-        lines = f"only={only(got)}\nnames={chosen}\n"
-        with a.github_output.open("a", encoding="utf-8") as f:
-            f.write(lines)
+    ap = argparse.ArgumentParser(description="the unit tests CI runs")
+    ap.add_argument("--kept", action="store_true", required=True, help="print the test files, then <file>::<class>")
+    ap.parse_args(argv)
+    print("\n".join(kept_lines()))
     return 0
 
 
