@@ -314,7 +314,7 @@ unit() {
   fi
   # why: in CI each unittest run also names every test, its skip reason and its seconds, which the build times page reads
   # from the job log
-  if (( ${CI_REPORT:-0} )) && [[ " ${argv[*]} " =~ \ (unittest|factory/ci/unit_order\.py|factory/ci/unit_batch\.py)\  ]]; then
+  if (( ${CI_REPORT:-0} )) && [[ " ${argv[*]} " =~ \ (unittest|factory/ci/unit_order\.py)\  ]]; then
     argv+=(-v --durations=0)
   fi
   later "$name" env "${UNIT_UNSET[@]}" ${UNIT_SET[@]+"${UNIT_SET[@]}"} "${argv[@]}"
@@ -357,12 +357,12 @@ done
 # LOCAL_KINDS: the tests of how a script behaves. They are run by whoever changes the script, and by a check.sh run
 # off CI, one job per file. CI runs none of them but the files `select_checks.py --kept` prints: the ones
 # wiki/rulings.toml names as enforcers, and test_private_hosts.
-LOCAL_KINDS=" unit-hosts unit-guards unit-jmri unit-jmri-scripts unit-mimic unit-schematic unit-hartlib unit-anyrail "
+LOCAL_KINDS=" unit-hosts unit-guards unit-jmri unit-jmri-scripts unit-mimic unit-schematic unit-hartlib unit-anyrail unit-portal "
 CI_KEPT=
 if [[ -n "${CI:-}" ]]; then
   CI_KEPT=$'\n'"$("$PY" factory/ci/select_checks.py --kept)"$'\n' || { echo "STOP: factory/ci/select_checks.py --kept failed (its error is above); no check ran" >&2; exit 2; }
 fi
-# The longest jobs start first, none waiting behind the quick ones: the Layout Editor job, then the tiny jobs and the
+# The longest jobs start first, none waiting behind the quick ones: the Layout Editor job, then the
 # per-file jobs, the files in SLOW of each folder (10-20 s each) first.
 SLOW=" test_panelpro_wrappers.py test_deploy_stage.py test_deploy_gates.py test_deploy_preflight.py test_redeploy_commit.py test_deploy_gates_ship.py test_main_panel_names_copies.py test_build_tables.py test_build_panels.py "
 # The Layout Editor test files run as one job in one process: each builds the three-level candidate through
@@ -378,23 +378,15 @@ slow_first() {
 if [[ -z "${CI:-}" ]]; then
   unit "unit-guards layout-editor ($LE_TESTS)" env PYTHONPATH="factory/audit/tests${PYTHONPATH:+:$PYTHONPATH}" "$PY" -m unittest -b -q $LE_TESTS
 fi
-# One job per file of LOCAL_KINDS, and of the portal tests in factory/ci/unit_solo.txt (over 1 s); the rest of the
-# portal tests in the one "unit-portal tiny" job, queued first. A BY_CLASS file runs one job per class (the deploy tests
-# took 456 s per file in scratch repos, 94 s per class).
+# One job per file of LOCAL_KINDS. A BY_CLASS file runs one job per class (the deploy tests took 456 s per file in scratch
+# repos, 94 s per class).
 BY_CLASS=" test_deploy_gates.py test_deploy_gates_ship.py test_deploy_preflight.py "
-SOLO=$'\n'"$(grep -v '^#' factory/ci/unit_solo.txt)"$'\n'
 unit_files() {   # unit_files KIND DIR FILE...
-  local kind=$1 d=$2 t f c own=() tiny=(); shift 2
+  local kind=$1 d=$2 t f c; shift 2
   for t in "$@"; do
     f=${t##*/}
     [[ "$d" == factory/audit/tests && " $LE_TESTS " == *" ${f%.py} "* ]] && continue    # in the Layout Editor job above
-    [[ -n "${CI:-}" && "$LOCAL_KINDS" == *" $kind "* && "$CI_KEPT" != *$'\n'"$t"$'\n'* ]] && continue
-    if [[ "$BY_CLASS$SLOW" == *" $f "* || "$LOCAL_KINDS" == *" $kind "* || "$SOLO" == *$'\n'"$kind ${f%.py}"$'\n'* ]]; then own+=("$f"); else tiny+=("${f%.py}"); fi
-  done
-  if (( ${#tiny[@]} )); then
-    unit "$kind tiny" "$PY" factory/ci/unit_batch.py ${TEST_SEED:+--seed "$TEST_SEED"} "$d" "${tiny[@]}"
-  fi
-  for f in ${own[@]+"${own[@]}"}; do
+    [[ -n "${CI:-}" && "$CI_KEPT" != *$'\n'"$t"$'\n'* ]] && continue
     if [[ "$BY_CLASS" == *" $f "* ]]; then
       classes="$("$PY" factory/audit/test_classes.py "$d/$f")" || { echo "--- $kind ${f%.py}: cannot list its test classes"; fail=1; continue; }
       for c in $classes; do

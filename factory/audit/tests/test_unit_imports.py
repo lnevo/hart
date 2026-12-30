@@ -28,6 +28,7 @@ LOCAL = {
     "unit-schematic",
     "unit-hartlib",
     "unit-anyrail",
+    "unit-portal",
 }  # CI selects none of these by its reads
 # why: archived code; check.sh does not run it
 NOT_RUN = {"archive/code/wiring-refresh/tests"}
@@ -94,23 +95,6 @@ class UnitImportsTest(unittest.TestCase):
         self.assertEqual(
             ["tools/hosts/tests: unit-guards", "factory/audit/tests: unit-hosts"], unknown_jobs(swapped, text)
         )
-
-    def test_every_line_of_the_solo_list_names_a_tracked_test_file_of_its_kind(self) -> None:
-        tracked = set(
-            subprocess.run(
-                ["git", "ls-files", "*/tests/test*.py"], cwd=ROOT, capture_output=True, text=True, check=True
-            ).stdout.split()
-        )
-        folder_of = {kind: folder for folder, kind in FOLDERS.items() if kind not in LOCAL}
-        lines = [
-            x for x in (ROOT / "factory/ci/unit_solo.txt").read_text(encoding="utf-8").splitlines() if x[:1] != "#"
-        ]
-        self.assertTrue(lines)
-        self.assertEqual(len(lines), len(set(lines)), "a line twice")
-        for line in lines:
-            with self.subTest(line=line):
-                kind, _, stem = line.partition(" ")
-                self.assertIn(f"{folder_of[kind]}/{stem}.py", tracked)
 
     def test_one_list_of_test_folders_feeds_the_runners_and_the_declarations(self) -> None:
         self.assertEqual(sorted(set(unit_decls.TEST_FOLDERS) - set(FOLDERS)), [])

@@ -26,10 +26,6 @@ CREW = "ops/hart-ops/data/crew.json"  # the crew master
 
 # job -> (files it reads, files beside them it does not read): each a tracked file, from a traced run of the job
 CASES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
-    "unit-portal": (
-        ("ops/hart-ops/data/industries.csv", "docs/ops/schematic-system-draft.svg"),
-        (TRAINS, LCOS_LOGIC, LCOS_NOTES),
-    ),
     "unit-hart-ops": (
         (
             "ops/hart-ops/data/image_metadata.csv",

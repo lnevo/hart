@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 STAMP = re.compile(r"^\d{4}-\d\d-\d\dT[\d:.]+Z ?")
 GROUP = re.compile(r"##\[group\](.+) \((\d+)s, passed\)$")  # check.sh's fold title of a passed job
 STOP = re.compile(r"^::stop-commands::(.+)$")  # why: a job's own output sits between this and ::<token>::
-BATCH = re.compile(r"^unit batch: (test_\w+)$")  # unit_batch.py, as each file of a bundle starts
+BATCH = re.compile(r"^unit batch: (test_\w+)$")  # a run before 2026-12-30: each file of a bundle
 RAN = re.compile(r"^Ran (\d+) tests? in ([\d.]+)s$")  # unittest's own line
 END = re.compile(r"^(?:OK|FAILED) \(.*\bskipped=(\d+)")  # unittest's verdict line, with its count of skips
 ONE = re.compile(r"^(\d+\.\d+)s +(\w+) \((test\w*(?:\.\w+)+)\)$")  # a line of unittest's --durations list

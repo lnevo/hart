@@ -21,7 +21,7 @@ from test_check_yml_plan import step
 from test_green_tree import green_tree
 
 ROOT = g.root.REPO_ROOT
-RAN = ("public-text", "repo-guide", "unit-portal tiny")
+RAN = ("public-text", "repo-guide", "unit-hart-ops")
 PARENT = "9" * 40
 
 

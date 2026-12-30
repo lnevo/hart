@@ -78,9 +78,7 @@ class Scratch:
                 "factory/agent/git_cmd.py",
                 "factory/ci/unit_env.py",
                 "factory/ci/unit_env.sh",
-                "factory/ci/unit_batch.py",
                 "factory/ci/unit_order.py",
-                "factory/ci/unit_solo.txt",
                 "factory/ci/notices.sh",
                 "tools/hartlib/src/hartlib/__init__.py",
                 "tools/hartlib/src/hartlib/root.py",
@@ -317,7 +315,7 @@ class Kinds(unittest.TestCase):
         # other file types under wiki/ or docs/; the checks' data (W5 moved it from tools/ to factory/, and the unit
         # jobs that read it still run); the agent rules; the rest of .claude/; prefix tricks; dot segments
         full = """wiki/img/a.png docs/wiring/bench/x.csv factory/ci/changed_kind.py
-            factory/audit/retired_paths.csv factory/ci/unit_folders.csv factory/ci/unit_solo.txt
+            factory/audit/retired_paths.csv factory/ci/unit_folders.csv
             CLAUDE.md cats/AGENTS.md ops/hart-ops/AGENTS.md .claude/skills/AGENTS.md
             .claude/commands/done.md .claude/hooks/a.md .claude/hooks/main_guard.py .claude/a.md
             .claude/skills/x/run.sh .claude/skills/x/page.html .claude/agents/a.json .claude/settings.json

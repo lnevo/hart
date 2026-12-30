@@ -146,7 +146,7 @@ FIXTURES = {
 
 @functools.cache
 def chrome() -> ux_cdp.Browser:
-    # why: one Chrome for every test file of the process (factory/check.sh's "unit-portal tiny" job)
+    # why: one Chrome for every test of the process
     browser = ux_cdp.Browser()
     atexit.register(browser.close)
     return browser

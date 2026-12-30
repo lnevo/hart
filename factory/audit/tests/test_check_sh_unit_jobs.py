@@ -1,4 +1,4 @@
-"""factory/check.sh's unit jobs: tiny files share one job, a listed file keeps its own, a plan and a seed reach them."""
+"""factory/check.sh's unit jobs: one per test file, and a plan and a seed reach them."""
 
 from __future__ import annotations
 
@@ -41,8 +41,7 @@ class CheckShUnitJobs(unittest.TestCase):
         return self.s.check_sh(**{**base, "PORTAL_CHECK": "1", **env})
 
     def portal_tests(self, *names: str) -> Path:
-        """Portal test files that each add their module name to the returned file when they run; the repo's own
-        unit_solo.txt gains `unit-portal test_slow` for the one named so."""
+        """Portal test files that each add their module name to the returned file when they run."""
         ran = self.s.repo / "ran.txt"
         ran.write_text("", encoding="utf-8")
         for name in names:
@@ -52,30 +51,26 @@ class CheckShUnitJobs(unittest.TestCase):
             )
             self.s.write(f"www/scripts/tests/{name}.py", test)
             self.addCleanup((self.s.repo / f"www/scripts/tests/{name}.py").unlink)
-        solo = self.s.repo / "factory/ci/unit_solo.txt"
-        was = solo.read_text(encoding="utf-8")
-        solo.write_text(was + "unit-portal test_slow\n", encoding="utf-8")
-        self.addCleanup(solo.write_text, was, encoding="utf-8")
         return ran
 
     @staticmethod
     def portal_jobs(done: subprocess.CompletedProcess) -> list[str]:
         return sorted(re.findall(r"(?m)^--- (unit-portal [^\n]*?) \(\d+s\)$", done.stdout))
 
-    def test_tiny_portal_files_share_one_job_and_a_listed_file_keeps_its_own(self) -> None:
-        ran = self.portal_tests("test_a", "test_b", "test_c", "test_slow")
+    def test_each_portal_file_is_a_job(self) -> None:
+        ran = self.portal_tests("test_a", "test_b")
         done = self.run_check(CHECK_ONLY="^unit-portal ")
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
-        self.assertEqual(["unit-portal test_slow", "unit-portal tiny"], self.portal_jobs(done))
-        self.assertEqual(["test_a", "test_b", "test_c", "test_slow"], sorted(ran.read_text(encoding="utf-8").split()))
+        self.assertEqual(["unit-portal test_a", "unit-portal test_b"], self.portal_jobs(done))
+        self.assertEqual(["test_a", "test_b"], sorted(ran.read_text(encoding="utf-8").split()))
 
     def test_a_plan_runs_exactly_the_jobs_it_names_and_no_path_skips_a_kind(self) -> None:
         ran = self.portal_tests("test_a", "test_b", "test_slow")
-        only = "^(unit-portal test_slow|unit-portal tiny)$"
+        only = "^(unit-portal test_a|unit-portal test_slow)$"
         done = self.run_check(CHECK_ONLY="", CHECK_PLAN_ONLY=only)
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
-        self.assertEqual(["unit-portal test_slow", "unit-portal tiny"], self.portal_jobs(done))
-        self.assertEqual(["test_a", "test_b", "test_slow"], sorted(ran.read_text(encoding="utf-8").split()))
+        self.assertEqual(["unit-portal test_a", "unit-portal test_slow"], self.portal_jobs(done))
+        self.assertEqual(["test_a", "test_slow"], sorted(ran.read_text(encoding="utf-8").split()))
         ran.write_text("", encoding="utf-8")
         only_slow = self.run_check(CHECK_ONLY="", CHECK_PLAN_ONLY="^unit-portal test_slow$")
         self.assertEqual(["unit-portal test_slow"], self.portal_jobs(only_slow))
@@ -84,10 +79,10 @@ class CheckShUnitJobs(unittest.TestCase):
 
     def test_check_plan_only_is_check_only_and_check_only_wins(self) -> None:
         self.portal_tests("test_a", "test_slow")
-        plan = self.run_check(CHECK_PLAN_ONLY="^unit-portal tiny$", CHECK_ONLY="^unit-portal test_slow$")
+        plan = self.run_check(CHECK_PLAN_ONLY="^unit-portal test_a$", CHECK_ONLY="^unit-portal test_slow$")
         self.assertEqual(["unit-portal test_slow"], self.portal_jobs(plan))
-        none = self.run_check(CHECK_ONLY="", CHECK_PLAN_ONLY="^unit-portal tiny$")
-        self.assertEqual(["unit-portal tiny"], self.portal_jobs(none))
+        none = self.run_check(CHECK_ONLY="", CHECK_PLAN_ONLY="^unit-portal test_a$")
+        self.assertEqual(["unit-portal test_a"], self.portal_jobs(none))
 
     def test_a_job_never_sees_the_plan_variables(self) -> None:
         self.s.write("tools/e.py", "import os\nprint('sees', [k for k in os.environ if k.startswith('CHECK_P')])\n")
@@ -98,33 +93,14 @@ class CheckShUnitJobs(unittest.TestCase):
         bad = "import unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        self.fail('order')\n"
         self.s.write("www/scripts/tests/test_order_bad.py", bad)
         self.addCleanup((self.s.repo / "www/scripts/tests/test_order_bad.py").unlink)
-        only = "^unit-portal tiny$"
+        only = "^unit-portal test_order_bad$"
         done = self.run_check(CHECK_ONLY=only, CHECK_TEST_SEED="7")
         self.assertEqual(1, done.returncode, done.stdout + done.stderr)
-        self.assertIn(
-            "unit order: seed 7; replay: python3 factory/ci/unit_batch.py --seed 7 www/scripts/tests", done.stdout
-        )
-        self.assertIn("test_order_bad.T.test_x", done.stdout, "a failure in a shared job names its test file")
+        self.assertIn("unit order: seed 7; replay: python3 factory/ci/unit_order.py --seed 7 discover", done.stdout)
+        self.assertIn("test_order_bad.T.test_x", done.stdout, "a failure names its test file")
         plain = self.run_check(CHECK_ONLY=only, CHECK_TEST_SEED="x7")
         self.assertIn("CHECK_TEST_SEED=x7 is not a number", plain.stdout)
         self.assertNotIn("unit order:", plain.stdout)
-
-    def test_a_tiny_file_that_ends_the_process_with_0_fails_the_job_and_names_the_files_it_hid(self) -> None:
-        quit_early = (
-            "import os\nimport unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        os._exit(0)\n"
-        )
-        fine = "import unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        pass\n"
-        self.s.write("www/scripts/tests/test_a_early.py", quit_early)
-        self.s.write("www/scripts/tests/test_b_late.py", fine)
-        for name in ("test_a_early", "test_b_late"):
-            self.addCleanup((self.s.repo / f"www/scripts/tests/{name}.py").unlink)
-        for seed in ("", "3"):
-            with self.subTest(seed=seed):
-                done = self.run_check(CHECK_ONLY="^unit-portal tiny$", CHECK_TEST_SEED=seed)
-                self.assertEqual(1, done.returncode, done.stdout + done.stderr)
-                self.assertIn("unit batch: FAILED: test_a_early: did not finish", done.stdout)
-                if not seed:
-                    self.assertIn("unit batch: FAILED: test_b_late: never started", done.stdout)
 
 
 if __name__ == "__main__":

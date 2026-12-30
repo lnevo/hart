@@ -43,13 +43,11 @@ def kept(pattern: str, names: list[str]) -> list[str]:
 
 
 class WebsitePlan(unittest.TestCase):
-    def test_it_holds_every_portal_job_every_guard_and_every_enforcer_exactly_once(self) -> None:
+    def test_it_holds_every_guard_and_every_enforcer_exactly_once(self) -> None:
         ran = kept(only(WEBSITE), queue())
-        portal = {u.job for u in sc.units() if re.match(r"unit-portal( |$)", u.job)}
-        self.assertGreater(len(portal), 3)
         enforcers = sc.jobs_of(sc.enforcer_tests())
         self.assertGreater(len(enforcers), 10)
-        for name in sorted(portal | sc.guards() | enforcers | {"public-text"}):
+        for name in sorted(sc.guards() | enforcers | {"public-text"}):
             with self.subTest(job=name):
                 self.assertEqual(1, ran.count(name), "a job missing or queued twice")
         self.assertEqual(len(ran), len(set(ran)))
@@ -134,11 +132,10 @@ class MadeUpChangeSets(unittest.TestCase):
     def test_website_a_stylesheet(self) -> None:
         self.assertPlan(
             ["www/css/ai.css"],
-            {"portal skipped in CI", "unit-portal tiny", "unit-guards test_private_hosts"},
+            {"portal skipped in CI", "unit-guards test_private_hosts"},
             {
                 "crew-json",
                 "unit-hart-ops",
-                "unit-guards tiny",
                 "unit-cats",
                 "unit-wiring",
                 "layout-runner",
@@ -149,7 +146,7 @@ class MadeUpChangeSets(unittest.TestCase):
     def test_website_the_crew_data_file(self) -> None:
         self.assertPlan(
             ["www/data/crew.json"],
-            {"crew-json", "panels-schematic", "unit-hart-ops", "portal skipped in CI", "unit-portal tiny"},
+            {"crew-json", "panels-schematic", "unit-hart-ops", "portal skipped in CI"},
             {"unit-cats", "unit-wiring", "layout-runner", "roster-locos"},
         )
 
@@ -158,7 +155,6 @@ class MadeUpChangeSets(unittest.TestCase):
             ["ops/hart-ops/data/trains.csv"],
             {"hart-trains", "train-symbols", "data-schemas", "unit-hart-ops"},
             {
-                "unit-portal tiny",
                 "unit-cats",
                 "unit-wiring",
                 "layout-runner",
@@ -171,7 +167,6 @@ class MadeUpChangeSets(unittest.TestCase):
             ["ops/hart-ops/data/locos.csv"],
             {"loco-refs", "roster-locos", "fleet-gallery", "data-schemas", "unit-hart-ops"},
             {
-                "unit-portal tiny",
                 "unit-cats",
                 "unit-wiring",
                 "layout-runner",
@@ -185,9 +180,9 @@ class MadeUpChangeSets(unittest.TestCase):
                 self.assertEqual("", only(paths))
 
     def test_both_sides_of_a_rename_and_a_mix_with_docs_stay_narrow(self) -> None:
-        self.assertPlan(["www/css/ai.css", "www/css/ai-old.css"], {"unit-portal tiny"}, {"unit-cats"})
+        self.assertPlan(["www/css/ai.css", "www/css/ai-old.css"], {"portal skipped in CI"}, {"unit-cats"})
         self.assertPlan(
-            ["wiki/projects/rerail.md", "www/css/ai.css"], {"unit-portal tiny", "docs-index"}, {"unit-cats"}
+            ["wiki/projects/rerail.md", "www/css/ai.css"], {"portal skipped in CI", "docs-index"}, {"unit-cats"}
         )
 
     def test_one_code_path_makes_any_of_them_everything(self) -> None:

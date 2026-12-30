@@ -42,7 +42,6 @@ import unit_decls
 BASE_CSV = Path(__file__).with_name("kind_base.csv")
 CHECK_SH = ROOT / "factory/check.sh"
 GUARDS_SH = ROOT / "factory/ci/guards.sh"
-SOLO_TXT = ROOT / "factory/ci/unit_solo.txt"
 ALWAYS_STEPS = ("public-text",)
 ALWAYS_TESTS = ("factory/audit/tests/test_private_hosts.py",)
 RULINGS = "wiki/rulings.toml"
@@ -80,12 +79,6 @@ def _words(var: str) -> frozenset[str]:
     return frozenset(w for chunk in found for w in chunk.split())
 
 
-@functools.cache
-def _solo() -> frozenset[str]:
-    lines = SOLO_TXT.read_text(encoding="utf-8").splitlines()
-    return frozenset(x for x in lines if x and x[0] != "#")
-
-
 def _classes(test: str) -> list[str]:
     script = ROOT / "factory/audit/test_classes.py"
     run = subprocess.run([sys.executable, str(script), test], cwd=ROOT, capture_output=True, text=True, check=False)
@@ -100,8 +93,7 @@ def _file_units(kind: str, folder: str, f: str) -> list[Unit]:
     reads = unit_decls.declared(key) or ()
     if f in _words("BY_CLASS"):
         return [Unit(f"{kind} {c}", key, (test,), reads) for c in _classes(test)]
-    own = kind in _words("LOCAL_KINDS") or f in _words("SLOW") or key in _solo()
-    return [Unit(key if own else f"{kind} tiny", key, (test,), reads)]
+    return [Unit(key, key, (test,), reads)]
 
 
 @functools.cache
