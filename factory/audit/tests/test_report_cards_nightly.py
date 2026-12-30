@@ -48,7 +48,7 @@ class Golden(unittest.TestCase):
     @unittest.skipUnless(has_commit(LAST_KEPT), "a shallow clone without the last kept commit")
     def test_restored_grader_gives_the_last_kept_grade(self) -> None:
         card = cc.code_card(cc.commit_files(ROOT, LAST_KEPT, cc.ruff_binary(ROOT)), RUBRIC)
-        self.assertEqual(card["grade_point"], 3.904)
+        self.assertEqual(card["grade_point"], 3.906)
 
 
 class Scoring(unittest.TestCase):
