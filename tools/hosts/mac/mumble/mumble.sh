@@ -37,7 +37,7 @@ case "${1:-status}" in
     ;;
   bridge)
     shift
-    exec "${venv}/bin/python" -I "${here}/desk_bridge.py" "$@"
+    exec "${venv}/bin/python" -I "${here}/desk_bridge.py" --server "${HART_PI_WEB_HOST}" "$@"
     ;;
   mute)
     mkdir -p "$(dirname "${mute_file}")" && touch "${mute_file}" && echo "muted: the desk radio does not transmit"
