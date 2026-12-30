@@ -70,7 +70,7 @@ def held_gone(changes: Changes, field: Iterable[Mapping[str, str]]) -> list[str]
         near = [r["id"] for r in changes.new if r["level"] == g["level"] and r["layer"] == g["layer"]]
         out.append(
             f"{devices.FIELD_FILE}: id {g['id']!r} ({devices.row_text(g)}) is gone from the plan, and its "
-            f"field row holds {', '.join(cells) or 'no cells'}: move them to the device's new id"
+            f"field row holds {', '.join(cells) or 'no cells'}: give it its device's number, or its new id"
             + (f" (new on level {g['level']}, {g['layer']}: {', '.join(near)})" if near else "")
             + ", or remove the row"
         )

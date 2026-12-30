@@ -218,7 +218,7 @@ The steps for a new AnyRail plan, in order, from the root of a worktree with the
 |------|-----------|
 | A place id is gone from `stations.csv` or `interlockings.csv` | Take it out of the rows of `devices_generated.csv` and `masts.csv` that name it (delete a row whose device went too), then run `python3 jmri/build/schematic/build_device_map.py` |
 | `plan-lengths` says `plan_in` is stale | `python3 jmri/build/schematic/plan_lengths.py` |
-| `permanent-numbers` lists wired or owner-set devices to settle | Ask the owner for each, then run `build_permanent_numbers.py` once with every answer: `--same N0012=30400` or `--retire N0012` |
+| `permanent-numbers` lists wired or owner-set devices to settle | Ask the owner for each, then run `build_permanent_numbers.py` once with every answer: `--same N0012=30400` or `--retire N0012`. The readers then stop on a `devices_field.csv` row that gives a retired number: remove the row, or give it the new device's number |
 | `plan_lengths.py` says rows of no drawn block | Delete those rows from `block_lengths.csv` |
 | Discovery says the Layout Editor panel is not the approved one | `HART_TABLES_REVIEW=1 make panels` |
 | `approved-desks` or `approved-live` | The owner's approval (step 8), then run again |

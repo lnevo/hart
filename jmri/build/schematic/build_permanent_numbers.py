@@ -112,7 +112,8 @@ class Register:
             if key not in out:
                 serial += 1
                 out[key] = f"N{serial:04d}"
-            held = "yes" if device_of(now[key][1]) in self.held else ""
+            ids = {now[key][1]} | ({self.numbers[out[key]].id} if out[key] in self.numbers else set())
+            held = "yes" if any(device_of(i) in self.held for i in ids) else ""
             self.numbers[out[key]] = pn.Numbered(out[key], kind, *now[key], held, "")
         return out
 
@@ -276,7 +277,7 @@ def plan_labels(nodes: Mapping[str, Mapping[str, object]]) -> dict[str, str]:
 
 
 def held_devices() -> set[str]:
-    wired = {w.row_id for w in wiring.read() if w.status == "wired"}
+    wired = {w.row_id for w in wiring.read(levels=()) if w.status == "wired"}
     return {device_of(i) for i in wired | {i for _level, i in devices.field_index()}}
 
 
@@ -292,7 +293,7 @@ def main(argv: list[str] | None = None) -> int:
     answers = Answers(dict(s.split("=", 1) for s in args.same), args.retire)
     try:
         switches, nodes = plan_switches.read(plan_source.PLAN)
-        listed = [Device(r.layer, r.role, r.id) for r in devices.load()]
+        listed = [Device(r["layer"], r["role"], r["id"]) for r in devices.generated_rows()]
         version = plan_source.plan_version(plan_source.PLAN)
         before = Outcome(pn.read(), pn.read_pieces())
         after = carry(before, switches, plan_labels(nodes), listed, held_devices(), version, answers)

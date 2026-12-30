@@ -274,7 +274,7 @@ class TheWriters(unittest.TestCase):
             D.DevicesError,
             rf"id '{first['id']}' \(Mast 6LB \(level 1, mast\)\) is gone "
             r"from the plan, and its field row holds user_name 'Mast 6LB', "
-            r"node '4': move them to the device's new id \(new on level 1, "
+            r"node '4': give it its device's number, or its new id \(new on level 1, "
             r"mast: mast:99:A:west\), or remove the row",
         ):
             D.outputs_after_rows(self.WRITER, moved, pair, warn=lambda line: None)

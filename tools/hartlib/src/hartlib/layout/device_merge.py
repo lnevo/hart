@@ -214,8 +214,8 @@ def follow_renames(rows: list[Mapping[str, str]], generated: Iterable[Mapping[st
 def gone_text(f: Mapping[str, str], gname: str = GENERATED_FILE, fname: str = FIELD_FILE) -> str:
     """What merge says of field row `f` whose id no generated row has (decision 3: stop and list it)."""
     return (
-        f"{fname}: {row_text(f)}: id {f['id']!r} has no row in {gname} (the plan no longer has it): move the "
-        "row's cells to the device's new id, or remove the row"
+        f"{fname}: {row_text(f)}: id {f['id']!r} has no row in {gname} (the plan no longer has it): give the "
+        "row its device's number (its new id when it has none), or remove the row"
     )
 
 

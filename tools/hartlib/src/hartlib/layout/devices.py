@@ -2,8 +2,8 @@
 
 The master holds one row per railroad device (ADR-029 and its amendment). It is two files under
 jmri/layouts/hart/data: devices_generated.csv, every row the builders make (written by them alone, through
-outputs_after), and devices_field.csv, the owner's cells, each row keyed by its device ID on its level (KEY: level,
-id; ADR-033) and holding its layer and FIELD_COLUMNS only (the user name is an owner's cell like the rest), plus
+outputs_after), and devices_field.csv, the owner's cells, each row joined by its permanent number (read with the ID it
+has now: permanent_numbers.with_ids; ADR-033) and holding its layer and FIELD_COLUMNS only (the user name is an owner's cell like the rest), plus
 the level-less devices a Store split takes in (full rows, keyed by layer and user name). load() and index() merge them
 (merge: a non-empty field cell wins; a field row whose ID no generated row has is an error), so readers see one
 master. A builder reads the owner's cells from field_index(), never back from its own last output; the one
