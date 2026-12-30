@@ -306,6 +306,45 @@ name = "source"
 paths = ["outputs/docs/ops/README.md"]
 source = ["docs/ops/README.md"]
 
+# source: the STS to JMRI notes are copied from docs/ops as committed, so they may differ when the PR's diff touches
+# them.
+[[kind]]
+name = "source"
+paths = ["outputs/docs/ops/STS_TO_JMRI.md"]
+source = ["docs/ops/STS_TO_JMRI.md"]
+
+# source: the Operations Pro follow-up list is copied from docs/ops as committed, so it may differ when the PR's diff
+# touches it.
+[[kind]]
+name = "source"
+paths = ["outputs/docs/ops/OPSPRO_FOLLOWUP.md"]
+source = ["docs/ops/OPSPRO_FOLLOWUP.md"]
+
+# source: the session 4 punch list is copied from docs/ops as committed, so it may differ when the PR's diff touches it.
+[[kind]]
+name = "source"
+paths = ["outputs/docs/ops/SESSION4_PUNCH_LIST.md"]
+source = ["docs/ops/SESSION4_PUNCH_LIST.md"]
+
+# source: the car-card prompt is copied from docs/ops as committed, so it may differ when the PR's diff touches it.
+[[kind]]
+name = "source"
+paths = ["outputs/docs/ops/CAR_CARDS_FROM_PHOTOS_PROMPT.md"]
+source = ["docs/ops/CAR_CARDS_FROM_PHOTOS_PROMPT.md"]
+
+# source: the publication standards are copied from docs/ops as committed, so they may differ when the PR's diff touches
+# them.
+[[kind]]
+name = "source"
+paths = ["outputs/docs/ops/HART_Railroad_Publication_Standards_v1.0.docx"]
+source = ["docs/ops/HART_Railroad_Publication_Standards_v1.0.docx"]
+
+# source: the speed-match SOP is copied from docs/ops as committed, so it may differ when the PR's diff touches it.
+[[kind]]
+name = "source"
+paths = ["outputs/docs/ops/STRR Speed Match-Measure Table SOP Rev2.pdf"]
+source = ["docs/ops/STRR Speed Match-Measure Table SOP Rev2.pdf"]
+
 # source: the session 4 folder is one unit, its scripts and the sheets they draw, copied from docs/ops/session4 as
 # committed (no build step writes it). Its files may differ, be added or be removed when the PR's diff touches a file in
 # that folder: an edit of any one of them frees the others.
