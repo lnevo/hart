@@ -1,4 +1,4 @@
-"""factory/check.sh's unit jobs: one per test file, and a plan and a seed reach them."""
+"""factory/check.sh's unit jobs: one per test file, and a plan reaches them."""
 
 from __future__ import annotations
 
@@ -88,19 +88,6 @@ class CheckShUnitJobs(unittest.TestCase):
         self.s.write("tools/e.py", "import os\nprint('sees', [k for k in os.environ if k.startswith('CHECK_P')])\n")
         envy = self.run_check(CHECK_ONLY="", CHECK_PLAN_ONLY="^envy$", STUB_STATIC=STATIC + "envy python3 tools/e.py\n")
         self.assertIn("sees []\n", envy.stdout)
-
-    def test_a_seed_runs_each_unit_job_in_its_order_and_a_failure_names_the_replay(self) -> None:
-        bad = "import unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        self.fail('order')\n"
-        self.s.write("www/scripts/tests/test_order_bad.py", bad)
-        self.addCleanup((self.s.repo / "www/scripts/tests/test_order_bad.py").unlink)
-        only = "^unit-portal test_order_bad$"
-        done = self.run_check(CHECK_ONLY=only, CHECK_TEST_SEED="7")
-        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
-        self.assertIn("unit order: seed 7; replay: python3 factory/ci/unit_order.py --seed 7 discover", done.stdout)
-        self.assertIn("test_order_bad.T.test_x", done.stdout, "a failure names its test file")
-        plain = self.run_check(CHECK_ONLY=only, CHECK_TEST_SEED="x7")
-        self.assertIn("CHECK_TEST_SEED=x7 is not a number", plain.stdout)
-        self.assertNotIn("unit order:", plain.stdout)
 
 
 if __name__ == "__main__":

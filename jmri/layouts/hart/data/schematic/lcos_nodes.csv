@@ -5,7 +5,7 @@ node:north-lower-a,1,North,2,inventory v86: C2 North - Lower (East End west 24);
 node:west-lower-a,1,West,3,inventory v86: C3 West - Lower (Switch 15-21 motors); was C4
 node:peninsula-lower-a,1,Peninsula,4,inventory v86: C4 West - Lower (Brick / Plane); was C6; Peninsula zone (owner 2026-11-29)
 node:helix-lower-c,1,Helix,5,inventory v86: D5 Helix DCC (radio 5; no Digicon DNOU8); was D1
-node:helix-lower-d,1,Helix,11,inventory v86: C11 Helix (Princess east 40 + balloon); was C7
+node:helix-lower-d,1,Helix,11,inventory v86: C11 Helix (Princess east 40); was C7
 node:north-lower-b,1,North,12,inventory v86: C12 North - Lower (East End 34 + Switch 25-33); was C2
 node:west-lower-b,1,West,13,inventory v86: C13 West - Lower (Barn); was C5
 node:north-main-a,2,North,42,node grid lcos-node-grid-2025-10-06c.xlsx (top band)

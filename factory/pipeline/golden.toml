@@ -164,6 +164,18 @@ name = "source"
 paths = ["site/build/files/main-level-lumber-cut-list*.html"]
 source = ["docs/benchwork/main_level/lumber_cut_list*.html"]
 
+# source: the foam cut sheet is copied to the site the same way.
+[[kind]]
+name = "source"
+paths = ["site/build/files/main-level-foam-cut-sheet.html"]
+source = ["docs/benchwork/main_level/foam_cut_sheet.html"]
+
+# source: and so are the marking sheets.
+[[kind]]
+name = "source"
+paths = ["site/build/files/main-level-marking-sheets.pdf"]
+source = ["docs/benchwork/main_level/main_level_marking_sheets.pdf"]
+
 # source: llms.txt lists each page's meta description, so it may differ when the PR's diff touches any www page.
 [[kind]]
 name = "source"

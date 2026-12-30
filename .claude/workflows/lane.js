@@ -173,10 +173,10 @@ const deepReview = (l, r) => {
 // In flight elsewhere (rule R6, lane P-L41): a workflow script cannot run commands, so the brief names the one that
 // prints the list (factory/agent/inflight.py, from the same cache the edit guard reads).
 const INFLIGHT = `- In flight elsewhere: before the first edit run make inflight in your worktree. It lists the files other open PRs and live worktrees change, with their owners. Leave those files alone unless this brief names them; if you change one, name its owner and say why in "left". The edit guard also warns once per file.`
-// The workflow reviews and verifies (lane F43): make triage waits behind a cap of Claude processes the machine is
-// usually over, so a builder that ran it handed back unverified findings. The brief's "high review" or an agent file's
+// The workflow reviews and verifies (lane F43): make triage, since removed, waited behind a cap of Claude processes the
+// machine was usually over, so a builder that ran it handed back unverified findings. The brief's "high review" or an agent file's
 // review step is the workflow's Review and Verify phases here.
-const NO_REVIEW = `- Review: this workflow reviews the PR after you return and runs a finding-verifier per finding. Do not run /code-review or make triage, even when the brief or your agent file asks for a review ("high review" sets the workflow's review depth). If you ran a review anyway, return every finding it gave in review_findings, verified or not.`
+const NO_REVIEW = `- Review: this workflow reviews the PR after you return and runs a finding-verifier per finding. Do not run /code-review, even when the brief or your agent file asks for a review ("high review" sets the workflow's review depth). If you ran a review anyway, return every finding it gave in review_findings, verified or not.`
 
 // why: lane briefs carry the rulings that apply to the lane, not all of them (repo-trim R1, D1). A workflow script
 // cannot run commands, so the lead pastes the lane's rulings as `rules`; without it the brief names wiki/rulings.toml.

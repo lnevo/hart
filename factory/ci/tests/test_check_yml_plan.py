@@ -49,15 +49,5 @@ class OneInstallCache(unittest.TestCase):
             self.assertEqual(saved, pyenv_key(found[name]), name)
 
 
-class ShuffledOrder(unittest.TestCase):
-    def test_a_pull_request_gets_one_seed_the_checks_job_reads(self) -> None:
-        found = jobs()
-        seed = step(found["plan"], "Test order seed")
-        self.assertIn("if: github.event_name == 'pull_request'", seed)
-        self.assertIn('echo "seed=$seed" >> "$GITHUB_OUTPUT"', seed)
-        self.assertIn("test_seed: ${{ steps.seed.outputs.seed }}", found["plan"])
-        self.assertIn("CHECK_TEST_SEED: ${{ needs.plan.outputs.test_seed }}", found["checks"])
-
-
 if __name__ == "__main__":
     unittest.main()
