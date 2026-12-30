@@ -102,7 +102,7 @@
       return { l: r.left + scrollX, t: r.top + scrollY, r: r.right + scrollX, b: r.bottom + scrollY, w: r.width, h: r.height }
     })
     const overlaps = new Array(els.length).fill(false)
-    // The edge-to-edge distance to the nearest other target (rubric ux-2): 0 when the boxes touch or overlap.
+    // The edge-to-edge distance to the nearest other target: 0 when the boxes touch or overlap.
     const gaps = new Array(els.length).fill(Infinity)
     for (let i = 0; i < els.length; i++) {
       for (let j = i + 1; j < els.length; j++) {
@@ -134,7 +134,7 @@
         fails.push({ target: label(el), w: Math.round(boxes[i].w), h: Math.round(boxes[i].h), small, covered, overlaps: overlaps[i] })
       }
       const gap = gaps[i] === Infinity ? null : tenth(gaps[i])
-      // Rubric ux-3 judges spacing from the boxes: x and y are the box's top left in page coordinates, pin the fixed
+      // Spacing is judged from the boxes: x and y are the box's top left in page coordinates, pin the fixed
       // or sticky bar that holds it (an index into this page's bars, or null), up the nearest target that holds it.
       const pin = pinned[i] ? pins.indexOf(pinned[i]) : null
       let up = null
@@ -260,7 +260,7 @@
     return document.documentElement.scrollHeight
   }
 
-  // Rubric ux-2. The prose a reader meets before the first h2 of main: visible p outside nav, footer and figure,
+  // The prose a reader meets before the first h2 of main: visible p outside nav, footer and figure,
   // without placeholder lines.
   const opening = () => {
     const main = root()

@@ -1,4 +1,4 @@
-"""Rules UX rubrics ux-2 to ux-4 add to ux_measure.py (ux_rubric_2.toml to ux_rubric_4.toml): archive/history/wiki/projects/kpi-v2.md."""
+"""Tap target, contrast, opening prose, vitals, link and alt rules of ux_measure.py (factory/agent/ux_rubric.toml): archive/history/wiki/projects/kpi-v2.md."""
 
 from __future__ import annotations
 
@@ -83,8 +83,8 @@ def trace(url: str, timeout: float = 10, tries: int = 2) -> tuple[int, int]:
 def check_outbound(
     pages: Mapping[str, dict[str, Any]], internal: Iterable[str], spec: Mapping[str, Any], workers: int
 ) -> dict[str, Any]:
-    # why: from ux-5 (outbound = false) no outside site is fetched; a page's citations are judged from the register
-    external = sorted({u for d in pages.values() for u in d.get("outbound", [])}) if spec.get("outbound", True) else []
+    # why: with outbound = false no outside site is fetched; a page's citations are judged from the register
+    external = sorted({u for d in pages.values() for u in d.get("outbound", [])}) if spec["outbound"] else []
     todo = sorted(set(internal) | set(external))
     with ThreadPoolExecutor(workers) as pool:
         got = dict(zip(todo, pool.map(lambda u: trace(u, spec["timeout_s"], spec["tries"]), todo), strict=True))
@@ -120,23 +120,19 @@ def crowded(taps: Sequence[Mapping[str, Any]], size: float) -> dict[int, str]:
 
 
 def tap_faults(taps: Sequence[Mapping[str, Any]], m: Mapping[str, Any]) -> list[str]:
-    near = crowded(taps, m["target_px"]) if "target_px" in m else {}
+    near = crowded(taps, m["target_px"])
     out = []
     for i, t in enumerate(taps):
         why = [k for k, bad in (("covered", t["covered"]), ("overlaps", t["overlaps"])) if bad]
         if i in near:
             why.append(f"under {m['target_px']} px and its circle meets {near[i]}")
-        if "min_px" in m and (t["w"] < m["min_px"] or t["h"] < m["min_px"]):
-            why.append("small")
-        if "gap_px" in m and t["gap"] is not None and t["gap"] < m["gap_px"]:
-            why.append(f"{t['gap']:g} px from the next")
         if why:
             out.append(f"{t['target']} {t['w']:g}x{t['h']:g} {', '.join(why)}")
     return out
 
 
 def dark_faults(d: Mapping[str, Any], acc: Mapping[str, Any]) -> list[str]:
-    # why: rubric ux-4; a page with no dark pass fails, so a run that skipped it never scores as if it passed
+    # why: a page with no dark pass fails, so a run that skipped it never scores as if it passed
     if "dark" not in d:
         return ["dark theme not measured"]
     return [
@@ -150,7 +146,6 @@ def add_faults(
     d: dict[str, Any], linked: Mapping[str, Any], rubric: Mapping[str, Any], out: dict[str, list[str]]
 ) -> None:
     a = rubric["areas"]
-    out["mobile"] = tap_faults(d["taps"].get("all", []), a["mobile"])
     acc = a["accessibility"]
     for width, got in d.get("contrast", {}).items():
         out["accessibility"] += [
@@ -163,8 +158,6 @@ def add_faults(
     if d.get("opening", {}).get("chars", 0) < c["opening_chars"]:
         out["clarity"].append(f"{d.get('opening', {}).get('chars', 0)} characters of prose before the first h2")
     w = a["weight"]
-    if "arrival_kb" in w and d["weight"]["arrival"] / 1000 > w["arrival_kb"]:
-        out["weight"].append(f"{d['weight']['arrival'] / 1000:.0f} KB on arrival")
     v = d.get("vitals", {})
     if v.get("lcp_ms") is not None and v["lcp_ms"] > w["lcp_ms"]:
         out["weight"].append(f"LCP {v['lcp_ms']} ms")

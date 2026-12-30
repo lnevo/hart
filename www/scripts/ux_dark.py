@@ -1,4 +1,4 @@
-"""Contrast only in the dark theme: uxdark-*.json (UA-4) and rubric ux-4's dark pass (UA-9), wiki/projects/ux-aa.md."""
+"""Contrast only in the dark theme: uxdark-*.json (UA-4) and the card run's dark pass (UA-9), wiki/projects/ux-aa.md."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ import ux_measure
 import ux_page
 import ux_timing
 
-PREFIX = "uxdark"  # why: its own file prefix, so a dark run is never taken for a ux4-*.json run
+PREFIX = "uxdark"  # why: its own file prefix, so a dark run is never taken for a ux6-*.json run
 # why: theme.js's storage key and value
 INIT = "try { localStorage.setItem('hart-theme', 'dark'); } catch (e) {}"
 THEME = "document.documentElement.getAttribute('data-theme')"
@@ -75,7 +75,7 @@ def measure(
 def add_dark(
     pages: Mapping[str, dict[str, Any]], base: str, rubric: Mapping[str, Any], workers: int, log: Callable[[str], None]
 ) -> dict[str, dict[str, Any]]:
-    # why: rubric ux-4's Accessibility reads the dark theme from the card's own run; the page cache keeps light only
+    # why: Accessibility reads the dark theme from the card's own run; the page cache keeps light only
     todo = [p for p, d in pages.items() if "error" not in d]
     with ux_timing.phase("dark theme (wall)"):
         got = measure(todo, base, rubric, workers, lambda m: log(f"dark {m}"))
@@ -102,7 +102,7 @@ def tally(pages: Mapping[str, dict[str, Any]], rubric: Mapping[str, Any]) -> dic
 def failing(
     pages: Mapping[str, dict[str, Any]], rubric: Mapping[str, Any]
 ) -> dict[str, dict[str, list[dict[str, Any]]]]:
-    # why: the ux-3 thresholds, 4.5 and 3 for large text, as ux_strict applies them to the light run
+    # why: the light run's thresholds, ux_strict applies them
     acc = rubric["areas"]["accessibility"]
     out: dict[str, dict[str, list[dict[str, Any]]]] = {}
     for path, d in pages.items():
@@ -114,7 +114,7 @@ def failing(
 
 
 def run(args: argparse.Namespace, log: Callable[[str], None]) -> tuple[Any, dict[str, Any]]:
-    rubric = ux_measure.rubric_for(ux_measure.DEFAULT)
+    rubric = ux_measure.load_rubric()
     commit = ux_measure.resolve_commit(args.commit)
     slices = {0: sorted(args.pages)} if args.pages else ux_measure.slice_pages(commit, args.base, rubric)
     every = sorted({p for ps in slices.values() for p in ps})
@@ -125,7 +125,7 @@ def run(args: argparse.Namespace, log: Callable[[str], None]) -> tuple[Any, dict
         "commit": commit,
         "base": args.base,
         "theme": "dark",
-        "rubric": ux_measure.DEFAULT,
+        "rubric": rubric["version"],
         "slices": {str(n): ps for n, ps in slices.items()},
         "errors": {p: d["error"] for p, d in pages.items() if "error" in d},
         "not_dark": sorted(p for p, d in pages.items() if any(t != "dark" for t in d.get("theme", {}).values())),

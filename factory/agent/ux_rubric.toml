@@ -1,18 +1,18 @@
-# How www/scripts/ux_measure.py turns what Chrome measures into the website UX card's area scores (lane U-L0 of
-# wiki/projects/ux-eight.md). The thresholds were set before any site lane of that wave merged and stay frozen for it;
-# a change here is a new rubric and is named in the rescore that uses it. Each `why` is the reason for the number.
-# Rubric ux-2 (ux_rubric_2.toml, `ux_measure.py --rubric ux-2`) replaces [ladders] and [areas] and keeps the rest.
-version = "ux-1"
+# How www/scripts/ux_measure.py turns what Chrome and the facts register give into the Website UX card's area scores.
+# This is the one rubric. Its version, ux-6, is the label on each result file (ux6-*.json) and on the nightly card
+# (UX_RUBRIC in factory/agent/report_cards_nightly.py). A changed threshold, ladder or weight is a new version.
+# Each `why` is the reason for the number. How the rules came about: wiki/projects/ux-eight.md, ux-aa.md and
+# ux-facts.md. Scope: the public site only; www/admin/ is private, behind sign-in, and is not measured.
+version = "ux-6"
 
 # A ladder maps a share in percent to a score: the first step whose limit the share is at or under gives the score.
 [ladders]
-why = """Pages: the card's slices hold about 98 pages, so 2 percent is two pages. A clean area is 10; one or two
-page at fault costs half a point, two or three a point; a fault on one page in ten is 8, the card's B line, which is what the agents gave
-an area with a gap on several pages (12-07: Navigation 8 with about 12 pages missing a jump list). Targets: a page
-has about 30 tap targets, so the ladder is finer. Slice 3 counted 8 percent of targets under 40 px and scored
-Mobile 7 (12-07), so 8 percent is 7 here too."""
-pages = [[0, 10], [2, 9.5], [4, 9], [7, 8.5], [10, 8], [15, 7.5], [20, 7], [30, 6], [45, 5], [60, 4], [80, 3], [100, 2]]
-targets = [[0, 10], [0.5, 9.5], [1, 9], [2, 8.5], [3, 8], [5, 7.5], [8, 7], [12, 6.5], [17, 6], [25, 5], [40, 4], [100, 3]]
+why = """Set from a run of 98 pages on 2026-12-09 so that the site as it was then scored about A- on the card (owner's
+aim: A or A- with room to improve), and 10 means no fault. A fault on one page in ten keeps 9.5, one in four 9, and the
+score falls a half point for each further 15 to 20 percent. A page has about 30 tap targets, so the targets ladder is
+its own."""
+pages = [[0, 10], [10, 9.5], [25, 9], [40, 8.5], [60, 8], [80, 7], [100, 6]]
+targets = [[0, 10], [10, 9.5], [25, 9], [50, 8.5], [80, 8], [100, 7]]
 
 [run]
 mobile_width = 375
@@ -33,8 +33,8 @@ tarball_sha512 = "sha512-FHfa+lmNjQZfJz1q8wKqIDwC6DExcHt/pkjNQb09a3NPjCKg2rhu5qb
 js_sha256 = "29348999450cdf2849a8e70b7912fc2da85a849da39c0d0d5394f51d4a9ed95c"
 tags = ["wcag2a", "wcag2aa"]
 contrast = """Colour contrast: an axe violation counts like any other. Nodes axe returns incomplete (the body gradient makes
-it bgGradient or bgOverlap on most pages) are counted by reason and reported beside the score, never scored: axe
-cannot decide them, and the one try at flattening the gradient (12-07, slice 2) gave false failures."""
+it bgGradient or bgOverlap on most pages) are counted by reason and reported beside the score: axe cannot decide them,
+so [areas.accessibility] judges them from Chrome's pixels."""
 
 [areas.navigation]
 name = "Navigation and wayfinding"
@@ -43,7 +43,8 @@ jump_h2 = 4
 why = """A page fails when its main holds 4 or more visible h2s and no visible jump list (a nav with an aria-label, or a
 .jump element, holding 2 or more in-page links), when one of its links names a #fragment the target page has no id
 or a-name for, or when one of its internal links is broken (see links). #top and a bare # are kept: HTML scrolls to
-the top for them (www/css/ops.css relies on it)."""
+the top for them (www/css/ops.css relies on it). The pages with 3 h2s are short archive maps and crew sheets, which a
+reader scrolls through in a few swipes, so 3 is not the line."""
 
 [areas.layout]
 name = "Layout and readability"
@@ -53,33 +54,49 @@ why = "A page fails when documentElement.scrollWidth is over 375 at 375 px after
 [areas.mobile]
 name = "Mobile"
 ladder = "targets"
-min_px = 40
-why = """Share of tap targets that fail, over all pages. A target is a visible a[href], button, summary, input,
-select, [role=tab] or [role=button]; a link is left out when its block parent holds 30 or more characters of text that
-is not link text (running text). It passes when its box is 40 px or more both ways, elementFromPoint at its centre
-returns it or a descendant, and its box does not overlap another target's by more than 0.5 px both ways (an ancestor or
-descendant target does not count). A box of 1 px or less (sr-only) or wholly above or left of the page (a skip link
-until focused) is not a target. 40 px is the owner's rule of 12-07 (ux-eight.md)."""
+target_px = 24
+why = """Share of tap targets that fail, over all pages, by WCAG 2.5.8 Target Size (Minimum), level AA: the same level
+as the card's axe check (wcag2a, wcag2aa). A target is a visible a[href], button, summary, input, select, [role=tab] or
+[role=button]. A link is left out when its block parent holds 30 or more characters of text that is not link text
+(running text), which stands in for the Inline exception; a box of 1 px or less (sr-only) or wholly above or left of
+the page (a skip link until focused) is not a target. A target fails when it is covered (elementFromPoint at its
+centre returns neither it nor a descendant) or its box overlaps another target's by more than 0.5 px both ways. A
+target under 24 px either way also fails when the 24 px circle centred on its box meets another target's box or the
+24 px circle of another target under 24 px. A target that holds or is held by the other, or one in a different fixed
+or sticky bar, does not count."""
 
 [areas.accessibility]
 name = "Accessibility"
 ladder = "pages"
+contrast = 4.5
+contrast_large = 3.0
+dark = true
 why = """A page fails on any axe-core violation (the pinned version, wcag2a and wcag2aa) at 375 or 1280 px, or a
 visible scroller or tablist the keyboard cannot reach at either width. A scroller (overflow auto or scroll with more
 content than box) is reachable when it or a visible descendant has tabIndex 0 or more; a tablist when one of its
-visible tabs has. Contrast as in [axe]."""
+visible tabs has. Each colour-contrast node axe returns incomplete is judged from Chrome's own pixels
+(ux_contrast.py): its text made transparent, its text box drawn, and each pixel's WCAG ratio to the text colour
+computed. A node fails when the ratio 95 percent of its pixels meet is under 4.5:1, or 3:1 for large text (24 px, or
+18.66 px at weight 700). The 95th percentile drops a few pixels of an edge or an image highlight that a reader does
+not read against. Nodes that stay undecided are counted by reason. The same pages are loaded again at 375 and 1280 px
+with localStorage hart-theme set to dark before load (js/theme.js's key, ux_dark.py), and contrast is judged there by
+the same bars: a reader who picks the dark theme reads the same text. A page that does not take the dark theme is
+judged as it shows. Only contrast is judged in the dark theme; the other checks do not depend on the theme."""
 
 [areas.clarity]
 name = "Clarity for a first-time reader"
 ladder = "pages"
 min_chars = 400
 placeholder_min_chars = 1000
+opening_chars = 40
 why = """Rendered with Emulation.setScriptExecutionDisabled (noscript shows). Lines of main under 120 characters that
-name loading or JavaScript are placeholders. A page fails when the rest of its main is under 400 characters, or under
-1000 when it shows a placeholder. 400 characters is about three sentences, too little to tell a first-time reader
-what the page is. A page that shows a placeholder is a script page whose content is missing: the 12-07 slices called
-pages of 571 to 815 characters with a loading line empty (a title, a lede and the loading line), so with a placeholder
-the page must carry at least 1000 characters of its own."""
+name loading or JavaScript are placeholders. A page fails when the rest of its main is under 400 characters (about
+three sentences, too little to tell a first-time reader what the page is), or under 1000 when it shows a placeholder: a
+script page whose content is missing must carry that much of its own. A page also fails with under 40 characters of
+prose before its first section (visible p in main before the first visible h2, outside nav, footer and figure, without
+loading lines). 40 characters fails a page with no opener or a bare label (/library/pipeline-map.html) and passes a
+short sentence that names the page (/guides/, 44). The Flesch reading ease of that prose is reported for each page and
+as a median, never scored."""
 
 [areas.consistency]
 name = "Consistency across pages"
@@ -92,14 +109,78 @@ name = "Weight and speed"
 ladder = "pages"
 budget_kb = 500
 heavy_kb = 2000
-why = """Bytes on the wire (CDP encodedDataLength summed over every request, cache off, 375 px) after the scroll-through,
-the on-arrival figure beside it. A page over 500 KB counts once, over 2000 KB twice, and the share is of all pages
-(capped at 100). 500 KB is about three times the 12-07 median (160 KB) and what a phone on a weak signal loads in a few
-seconds; the card has named pages over 1 MB since 11-28, so a page past 2 MB counts double."""
+lcp_ms = 2500
+cls = 0.1
+why = """Bytes on the wire (CDP encodedDataLength summed over every request, cache off, 375 px). Each fault counts once
+and the share is of all pages (capped at 100): over 500 KB after the scroll-through, over 2000 KB after it (counted
+again), LCP over 2500 ms, CLS over 0.1. 500 KB is about three times the 12-07 median (160 KB) and what a phone on a
+weak signal loads in a few seconds. The on-arrival weight is reported and has no budget: 300 KB costs about 0.1 s on 4G
+(owner's decision, 2026-12-11). LCP and CLS are Chrome's own entries on the 375 px tab before the scroll, cache off, no
+network or CPU throttling, so LCP is a floor; 2500 ms and 0.1 are the Core Web Vitals lines for good."""
 
 [areas.links]
 name = "Links and errors"
 ladder = "pages"
-why = """HEAD (redirects followed, GET when HEAD is refused) on every internal link target of every page. A page fails
-when it does not return 200, a request it makes returns 400 or more, or one of its internal link targets does.
-External links are not checked."""
+timeout_s = 10
+tries = 2
+chain_hops = 2
+refused = [401, 403, 429, 999]
+outbound = false
+why = """HEAD (GET when HEAD is refused) on every internal link target of every page. A page fails when it does not
+return 200, a request it makes returns 400 or more, or one of its internal link targets does; a target that answers
+nothing leaves the run not cached, and a link that takes 2 or more redirects fails its page. No outside (third-party)
+link is fetched: a citation is judged by the facts register and our own pages, not by the cited site, which may refuse
+or drop a script. An img whose alt is empty, the file name as written, or a word such as "image" or "photo" fails its
+page. An empty alt passes on an image marked decorative (role presentation or none, aria-hidden) or inside a link with
+text of its own, which names the link (WCAG H67)."""
+
+# A same-origin request that answers with `status` on one of `paths` is not a failed request. Any other status on those
+# paths, the same paths on another origin, and a 401 from any other URL still count in Links.
+[[exempt_requests]]
+status = 401
+paths = ["/oauth2/userinfo", "/_home"]
+why = """The Admin link's sign-in check (js/nav.js) asks /oauth2/userinfo (and /_home) on every page and gets 401 for
+anyone who is not signed in: the answer is how the page learns there is no session, not a broken file."""
+
+[facts]
+why = """The same ux-measure run reads every page the register names (factory/data/site_facts.csv, `pages`) from the
+measured base with one GET each (factory/agent/ux_facts.py served, the measurer's visitor agent), as served, with no
+script run. A page's text is its visible text: head, script, style, template and noscript left out, entities decoded,
+every typographic dash folded to "-", curly quotes to straight ones, soft hyphens and zero-width characters dropped and
+whitespace collapsed; the register's `text` is folded the same way.
+A fact is sourced when it has at least one source id and each one is in factory/data/site_sources.csv with a non-empty
+url or title. A sourced fact whose text is on every named page earns the weight of its best source's tier, from the
+source's `kind` (defined in site_sources.columns.csv) through [facts.tiers]; any other fact earns 0. Facts sourced
+(content_answered_share) is the sum of the credits over the register's facts. A kind that no tier lists stops the run: a
+new kind is rated in a new rubric, never scored by default. No cited site is fetched to score it (owner ruling
+D1212-7d53).
+Whether each named page cites each source is reported as "uncited" and not scored. A page's citations are the links and
+text of its Sources section (the part under a heading whose id is "sources" or whose text starts "Sources", to the next
+heading of the same or a higher level); a page with no such section cites the links of its own text outside nav, header
+and footer, and its whole text. A link on the measured base counts as the same path on the public site. A source's url
+is compared without scheme, trailing slash, index.html and fragment; a source with no url is found by its exact title;
+a page that is the source's own url cites it.
+Value to readers (audience_answered_share) is the share of the [[question]] ids of factory/agent/ux_content.toml whose
+register facts all have their text on every named page; a question with no fact counts 0. A page that does not answer
+200 after a retry leaves the run not measured."""
+
+[facts.tiers.primary]
+weight = 1.0
+kinds = ["ICC", "STB", "SEC", "Federal Register", "court", "RRB", "EPA", "government", "layout"]
+why = """The record itself: a filing, decision or notice of the body that made it, or another government record.
+`layout` is here because for the layout's own facts (tables.xml, the operations log, the site's own pages) the repo
+or the site is the record and no outside source can say more."""
+
+[facts.tiers.secondary]
+weight = 0.85
+kinds = ["published", "press", "society"]
+why = """An edited account of the record: a book or report, a newspaper or magazine story, or a historical society,
+museum or archive page. Someone checked it before it was published, but it reports the record rather than being
+it."""
+
+[facts.tiers.weak]
+weight = 0.5
+kinds = ["wikipedia", "blog", "company", "ad"]
+why = """A source with no editor between the claim and the reader, or with a stake in it: Wikipedia, a blog, forum
+or enthusiast site, the company's own claim on its own site, or an advertisement. Wikipedia is rated lower than the
+records it summarises (D1212-7d53), and these sit with it. Such a source still counts: a fact it carries earns half a fact."""

@@ -44,15 +44,11 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 
 
 class Untouched(unittest.TestCase):
-    def test_the_dark_name_is_no_card_prefix_and_the_default_names_stay(self) -> None:
-        self.assertEqual(
-            {"ux-1": "ux", "ux-2": "ux2", "ux-3": "ux3", "ux-4": "ux4", "ux-5": "ux5", "ux-6": "ux6"}, ux_measure.PREFIX
-        )
-        self.assertEqual("ux-6", ux_measure.DEFAULT)
+    def test_the_dark_name_is_no_card_prefix_and_the_card_name_stays(self) -> None:
+        self.assertEqual(("ux-6", "ux6"), (base.RUBRIC["version"], ux_measure.PREFIX))
         name = ux_dark.out_name("0123456789abcdef", "0123456789")
         self.assertEqual("uxdark-0123456789ab-0123456789.json", name)
-        for prefix in ux_measure.PREFIX.values():
-            self.assertFalse(name.startswith(f"{prefix}-"))
+        self.assertFalse(name.startswith(f"{ux_measure.PREFIX}-"))
 
     def test_the_init_script_stores_the_choice_theme_js_reads(self) -> None:
         theme_js = (hartlib.root.REPO_ROOT / "www/js/theme.js").read_text(encoding="utf-8")
@@ -111,13 +107,8 @@ class Switch(unittest.TestCase):
             self.assertEqual(1, ux_measure.main([]))
             self.assertEqual((1, 1), (dark.call_count, plain.call_count))
 
-    def test_the_default_run_writes_the_cards_file_name(self) -> None:
-        args = argparse.Namespace(rubric="ux-4")
-        self.assertEqual("ux4", ux_measure.PREFIX[getattr(args, "rubric", ux_measure.DEFAULT)])
 
-
-UX3 = ux_measure.rubric_for("ux-3")
-UX4 = ux_measure.rubric_for("ux-4")
+RUBRIC = base.RUBRIC
 LINKED: dict[str, Any] = {"status": {}, "ids": {}}
 CLEAN = {"375": {"judged": [{"target": "p", "ratio": 12.0, "large": False}], "undecided": {}}}
 DIM = {"375": {"judged": [{"target": "p.dim", "ratio": 2.1, "large": False}], "undecided": {}}}
@@ -125,61 +116,40 @@ DIM = {"375": {"judged": [{"target": "p.dim", "ratio": 2.1, "large": False}], "u
 
 def page(**over: Any) -> dict[str, Any]:
     d = base.Rules().page_data(contrast=CLEAN, **over)
-    d.setdefault("opening", {"chars": 300, "text": "A page."})
+    if "dark" not in over:
+        del d["dark"]
     return d
 
 
-class Rubric4(unittest.TestCase):
-    def test_ux_4_is_ux_3_with_dark_contrast_in_accessibility_only(self) -> None:
-        self.assertEqual(("ux-4", "ux-3"), (UX4["version"], UX3["version"]))
-        self.assertEqual(
-            {k: v for k, v in UX3.items() if k not in ("version", "areas")},
-            {k: v for k, v in UX4.items() if k not in ("version", "areas", "exempt_requests")},
-        )
-        # why: the sign-in probe's 401 exemption (project ux-aa, 2026-12-12) is ux-4's only other key
-        self.assertEqual([401], [r["status"] for r in UX4["exempt_requests"]])
-        self.assertEqual(
-            {k: v for k, v in UX3["areas"].items() if k != "accessibility"},
-            {k: v for k, v in UX4["areas"].items() if k != "accessibility"},
-        )
-        old, new = UX3["areas"]["accessibility"], UX4["areas"]["accessibility"]
-        self.assertEqual({**old, "dark": True}, {**new, "why": old["why"]})
-        self.assertIn("project ux-aa, 2026-12-12", " ".join(new["why"].split()))
-        for rubric in ("ux-1", "ux-2", "ux-3"):
-            self.assertNotIn("dark", ux_measure.rubric_for(rubric)["areas"]["accessibility"])
-
-    def test_a_page_that_passes_light_and_fails_dark_fails_accessibility_under_ux_4_only(self) -> None:
+class DarkPass(unittest.TestCase):
+    def test_a_page_that_passes_light_and_fails_dark_fails_accessibility(self) -> None:
         d = page(dark={"theme": {"375": "dark", "1280": "dark"}, "contrast": DIM})
-        self.assertEqual([], ux_measure.faults("/p/", d, LINKED, UX3)["accessibility"])
-        got = ux_measure.faults("/p/", d, LINKED, UX4)["accessibility"]
+        got = ux_measure.faults("/p/", d, LINKED, RUBRIC)["accessibility"]
         self.assertEqual(["dark theme contrast 2.1:1 under 4.5:1 at 375 px: p.dim"], got)
-        scored = {r: ux_measure.score({"/p/": d}, LINKED, ux_measure.rubric_for(r)) for r in ("ux-3", "ux-4")}
-        acc = {r: next(a for a in s["areas"] if a["key"] == "accessibility") for r, s in scored.items()}
-        self.assertEqual((0, 100), (acc["ux-3"]["share"], acc["ux-4"]["share"]))
-        self.assertLess(acc["ux-4"]["score"], acc["ux-3"]["score"])
+        areas = ux_measure.score({"/p/": d}, LINKED, RUBRIC)["areas"]
+        acc = next(a for a in areas if a["key"] == "accessibility")
+        self.assertEqual((100, 6), (acc["share"], acc["score"]))
 
     def test_a_page_that_passes_both_themes_passes_and_one_with_no_dark_pass_fails(self) -> None:
         clean = page(dark={"theme": {"375": "dark"}, "contrast": CLEAN})
-        self.assertEqual([], ux_measure.faults("/p/", clean, LINKED, UX4)["accessibility"])
-        self.assertEqual(["dark theme not measured"], ux_measure.faults("/p/", page(), LINKED, UX4)["accessibility"])
+        self.assertEqual([], ux_measure.faults("/p/", clean, LINKED, RUBRIC)["accessibility"])
+        self.assertEqual(["dark theme not measured"], ux_measure.faults("/p/", page(), LINKED, RUBRIC)["accessibility"])
 
     def test_the_dark_pass_joins_each_measured_page_and_an_error_marks_the_page(self) -> None:
         pages = {"/a/": page(), "/b/": page(), "/c/": {"error": "no load event"}}
         got = {"/a/": {"theme": {"375": "dark"}, "contrast": DIM}, "/b/": {"error": "tab closed"}}
         with mock.patch.object(ux_dark, "measure", return_value=got) as measure:
-            out = ux_dark.add_dark(pages, "http://site", UX4, 1, lambda m: None)
+            out = ux_dark.add_dark(pages, "http://site", RUBRIC, 1, lambda m: None)
         self.assertEqual(["/a/", "/b/"], measure.call_args.args[0])
         self.assertEqual(DIM, out["/a/"]["dark"]["contrast"])
         self.assertEqual("dark theme: tab closed", out["/b/"]["error"])
         self.assertEqual(pages["/c/"], out["/c/"])
-        self.assertEqual({"decided": 1, "failed": 1, "not_dark": []}, ux_dark.tally(out, UX4))
+        self.assertEqual({"decided": 1, "failed": 1, "not_dark": []}, ux_dark.tally(out, RUBRIC))
 
 
-class Runs4(unittest.TestCase):
-    def run_rubric(self, rubric: str) -> tuple[Any, dict[str, Any], list[Path], int]:
-        args = argparse.Namespace(
-            commit="HEAD", base="http://site", pages=["/a/"], workers=1, fresh=False, rubric=rubric
-        )
+class Run(unittest.TestCase):
+    def test_a_run_makes_the_dark_pass_and_writes_the_cards_file_name(self) -> None:
+        args = argparse.Namespace(commit="HEAD", base="http://site", pages=["/a/"], workers=1, fresh=False)
         dark = {"/a/": {"theme": {"375": "dark"}, "contrast": DIM}}
         with tempfile.TemporaryDirectory() as tmp:
             with (
@@ -191,34 +161,25 @@ class Runs4(unittest.TestCase):
                 mock.patch.object(ux_dark, "measure", return_value=dark) as measure,
             ):
                 path, result = ux_measure.run(args, lambda m: None)
-            return path, result, sorted(Path(tmp).glob("*.json")), measure.call_count
-
-    def test_ux_4_runs_the_dark_pass_and_writes_ux4_and_older_rubrics_do_not(self) -> None:
-        names = {}
-        for rubric in ("ux-1", "ux-2", "ux-3", "ux-4"):
-            path, result, files, darks = self.run_rubric(rubric)
-            self.assertEqual([path], files, rubric)
-            names[rubric] = (path.name.split("-")[0], darks, "dark" in result)
-            acc = next(a for a in result["areas"] if a["key"] == "accessibility")
-            self.assertEqual(100 if rubric == "ux-4" else 0, acc["share"], rubric)
-        self.assertEqual(
-            {"ux-1": ("ux", 0, False), "ux-2": ("ux2", 0, False), "ux-3": ("ux3", 0, False), "ux-4": ("ux4", 1, True)},
-            names,
-        )
+            self.assertEqual([path], list(Path(tmp).glob("ux6-*.json")))
+        self.assertEqual(("ux-6", 1), (result["rubric"], measure.call_count))
+        self.assertIn("dark", result)
+        acc = next(a for a in result["areas"] if a["key"] == "accessibility")
+        self.assertEqual(100, acc["share"])
 
 
 @unittest.skipUnless(base.chrome_found(), "no Chrome")
 class Chrome(unittest.TestCase):
     def test_a_page_loads_dark_and_its_dim_text_is_judged(self) -> None:
         try:
-            axe = ux_measure.axe_source(ux_measure.load_rubric())
+            axe = ux_measure.axe_source(RUBRIC)
         except ux_measure.UxError as err:
             self.skipTest(f"axe-core not available: {err}")
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "p.html").write_text(PAGE, encoding="utf-8")
             server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=tmp))
             threading.Thread(target=server.serve_forever, daemon=True).start()
-            rubric = copy.deepcopy(ux_measure.rubric_for(ux_measure.DEFAULT))
+            rubric = copy.deepcopy(RUBRIC)
             rubric["run"].update(settle_s=0, desktop_settle_s=0)
             ctx = {"rubric": rubric, "probe": ux_measure.PROBE.read_text(encoding="utf-8"), "axe": axe}
             try:

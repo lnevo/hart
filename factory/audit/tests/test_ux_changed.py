@@ -82,7 +82,7 @@ class Faults(unittest.TestCase):
     def test_a_page_must_say_what_it_is_before_its_first_section(self) -> None:
         short = GOOD.replace(f"<p>{PROSE}</p>", "<h2>Crew</h2><p>" + PROSE + "</p>")
         self.assertIn("0 characters of prose before the first h2", self.faults(short)["clarity"])
-        # why: 40 characters, the ux-3 line: a short sentence that names the page passes
+        # why: 40 characters: a short sentence that names the page passes
         opener = "<p>" + "Guides for crews and visitors to a yard." + "</p>"
         self.assertEqual([], self.faults(short.replace("<h2>", opener + "<h2>", 1))["clarity"])
         label = short.replace("<h2>", "<p>Pipeline map.</p><h2>", 1)
