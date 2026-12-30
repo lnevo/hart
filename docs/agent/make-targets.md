@@ -58,12 +58,6 @@ Ships a lane's work from its worktree with `factory/ship.py`: commit, private ho
 
 Merges origin/main (or open PR N's branch) into this worktree with `factory/ship.py`. It refuses uncommitted changes and never pushes.
 
-### triage
-
-`make triage PR=N FINDINGS=<json> [OUT=dir]`
-
-Verifies `/code-review` findings (lane or lead): one headless `finding-verifier` each, and `fix-brief.md` in `~/.cache/hart/triage/<N>/`.
-
 ### land
 
 `make land PR=N`

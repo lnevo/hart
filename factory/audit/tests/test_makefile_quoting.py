@@ -31,9 +31,6 @@ ONE, WORDS = "one", "words"
 CASES = [
     ("test", "TESTS", WORDS, {}),
     ("land", "PR", ONE, {}),
-    ("triage", "PR", ONE, {"FINDINGS": "f.json"}),
-    ("triage", "FINDINGS", ONE, {"PR": "1"}),
-    ("triage", "OUT", ONE, {"PR": "1", "FINDINGS": "f.json"}),
     ("wt", "TOPIC", ONE, {}),
     ("wt", "AGENT", ONE, {"TOPIC": "t"}),
     ("wt", "WHAT", "--what", {"TOPIC": "t"}),

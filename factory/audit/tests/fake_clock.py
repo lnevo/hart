@@ -1,4 +1,4 @@
-"""A clock that sleeps by adding to its time, for the capacity and triage gate tests; no tests."""
+"""A clock that sleeps by adding to its time, for the capacity tests; no tests."""
 
 from __future__ import annotations
 
