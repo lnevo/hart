@@ -1,4 +1,4 @@
-# why: make ready's unit tests: the test files that use what the branch changed, directly or through other files, read from the code each run
+# why: make ready's unit tests: the test files that use what the branch changed, directly or through imports, read from the code each run
 
 from __future__ import annotations
 
@@ -159,9 +159,15 @@ class Graph:
     def used_by(self, path: str) -> set[str]:
         return self.imports(path) | self.names(path)
 
+    def helpers(self, path: str) -> set[str]:
+        near = self.imports(path) | {p for p in self.names(path) if p.endswith(CODE)}
+        return {p for p in near if "/tests/" in p and not is_test(p)}
+
     def uses(self, test: str) -> set[str]:
-        # why: the walk passes through helpers and any other file, but not through another test file
-        return closure(test, lambda p: self.used_by(p) if p == test or not is_test(p) else ())
+        # why: past the test and its helpers only imports count: following names too joins most of the repo together
+        own = closure(test, self.helpers)
+        near = own.union(*(self.used_by(p) for p in own))
+        return near.union(*(closure(p, lambda f: () if is_test(f) else self.imports(f)) for p in near - own))
 
 
 def changed_files(repo: Path, base: str) -> set[str]:
@@ -214,7 +220,7 @@ def run_files(repo: Path, tests: list[str]) -> int:
 
 
 def unit_tests(repo: Path, base: str, init: Callable[[], None]) -> None:
-    why_run = "use what this change touches, directly or through other files"
+    why_run = "use what this change touches, directly or through imports"
     try:
         tests = chosen_tests(repo, base)
     except Exception as exc:  # why: a fault in the choice never stops a ship; a failing test does

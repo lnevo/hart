@@ -23,6 +23,7 @@ FILES = {
     "factory/ci/unit_folders.csv": "folder,job\npkg/tests,unit-pkg\n",
     "pkg/deep.py": "X = 1\n",
     "pkg/lib.py": "import deep\n",
+    "pkg/mid.py": "import lib\n",
     "pkg/top.py": 'LIB = "pkg/lib.py"\n',
     "pkg/run.sh": "exit 0\n",
     "pkg/notes.md": "notes\n",
@@ -30,6 +31,7 @@ FILES = {
     "pkg/tests/helper.py": 'RUN, TOOL = "pkg/run.sh", "pkg/tool"\n',
     "pkg/tests/test_deep.py": "from deep import X\n",
     "pkg/tests/test_lib.py": "import lib\n",
+    "pkg/tests/test_mid.py": "import mid\n",
     "pkg/tests/test_other.py": 'SEEN = "pkg/tests/test_top.py"\n',
     "pkg/tests/test_top.py": "import top\n",
     "pkg/tests/test_run.py": '"""Not a use: pkg/deep.py"""\nimport helper\nNOTES = "notes.md"\n',
@@ -54,10 +56,10 @@ class ChosenTests(unittest.TestCase):
         tests = ship_tests.chosen_tests(self.changed_repo(edits), "HEAD~1")
         return [Path(t).stem.removeprefix("test_") for t in tests]
 
-    def test_a_change_picks_the_tests_that_reach_it_but_not_through_another_test(self) -> None:
+    def test_a_change_picks_the_tests_that_reach_it_by_imports_but_not_through_a_path_or_another_test(self) -> None:
         for edits, want in (
-            ({"pkg/deep.py": "X = 2\n"}, ["deep", "lib", "top"]),
-            ({"pkg/deep.py": None}, ["deep", "lib", "top"]),
+            ({"pkg/deep.py": "X = 2\n"}, ["deep", "lib", "mid"]),
+            ({"pkg/deep.py": None}, ["deep", "lib", "mid"]),
             ({"pkg/top.py": "TOP = 1\n"}, ["top"]),
             ({"pkg/run.sh": "exit 1\n"}, ["run"]),
             ({"pkg/tool": "changed\n"}, ["run"]),

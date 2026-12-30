@@ -7,7 +7,7 @@ Each lead lands its own PRs. A PR nobody leads is landed by the session that tak
 `make ready` commits, merges `origin/main` when the branch is behind, checks, pushes and opens the PR. Its checks are:
 
 - no private host values, and the public-text check;
-- the unit tests that use a changed file, directly or through other files;
+- the unit tests that use a changed file, directly or through imports;
 - the golden compare of built outputs;
 - the plan checks, when the change feeds a check that reads the private AnyRail plan;
 - the UX rules on changed site pages, which only warn.
