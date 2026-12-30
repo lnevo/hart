@@ -75,7 +75,6 @@ Sub-projects 1 to 3:
 - `/done` no longer lists the paths that got a high review. They get the depth the `lane` workflow picks unless added to `factory/ci/risky_paths.csv`.
 - Old names were fixed in data and code (#3659, #3663). Left: `mast_cells.csv` rows 23-24 (parked with the USS board, no clear new name), `render_le_layout.py` lines 95-103, and the "+ balloon" comment at `build_hart_signal_heads.py:17`.
 - `docs/ops/README.md` can be edited (#3658). `STS_TO_JMRI.md`, `OPSPRO_FOLLOWUP.md` and `SESSION4_PUNCH_LIST.md` in `docs/ops/` have no `source` entry in `golden.toml` either.
-- `factory/agent/decisions_ask.py` keeps the inbox name `Superintendent` (its comments now say the lead, #3663); `session_inbox.py:81` and `golden_warm.py:87` still say it.
 - A reviewer saw `test_body_file_in_the_hart_cache_accepted` fail in a scratch clone of main. The cause was not looked at.
 - Offered and not started: a golden check that accepts an intended output change, a workflow to review the enforcer list, a workflow to find tests to delete, and an update of the "Lighter factory plan" artifact.
 

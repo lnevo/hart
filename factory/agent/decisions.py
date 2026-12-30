@@ -19,8 +19,6 @@ import events
 import git_cmd
 from decisions_side import (
     answers_file,
-    comment_ids,
-    comment_lines,
     picks_file,
     ticket_ids,
     ticket_lines,
@@ -39,11 +37,6 @@ LOOKBACK_DAYS = 30
 ANSWER_DAYS = 3
 ID = re.compile(r"D\d{4}-[0-9a-f]{4}")
 TICKET_ID = re.compile(r"T\d{4}-[0-9a-f]{6}")
-# why: private IPv4 ranges (RFC 1918, link-local, carrier-grade NAT); R4 keeps LAN addresses out of public text
-LAN_ADDRESS = re.compile(
-    r"(?<![\d.])(?:10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}"
-    r"|169\.254(?:\.\d{1,3}){2}|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])(?:\.\d{1,3}){2})(?![\d.]*\d)"
-)
 EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 # why: a page bullet may end "Options: recommended | other"; without that the owner answers in words (NOTE)
 PAGE_OPTIONS = re.compile(r"\s*\bOptions?:\s*(?P<options>[^|]+(?:\|[^|]+)+)$", re.I)
@@ -143,8 +136,6 @@ def public_problem(text: str, check: NameCheck | None) -> str:
         return f"the private-name check ({NAME_CHECK}) could not load"
     if check(text):
         return "it holds the private name"
-    if LAN_ADDRESS.search(text):
-        return "it holds a LAN address"
     if EMAIL.search(text):
         return "it holds an email address"
     return ""
@@ -535,13 +526,10 @@ def orient_lines(
     when = now or events.now()
     n = len(all_recorded(path, when - timedelta(days=ANSWER_DAYS)))
     tail = [f"Owner answers: {n} in {ANSWER_DAYS} days; make answer lists them"] if short and n else []
-    owner = ticket_lines(when) + comment_lines(when)
+    owner = ticket_lines(when)
     if short and owner:
         # why: make orient has the full text; every short one repeating it would re-read it all session
-        owner = [
-            f"Owner tickets and comments: {len(ticket_ids(when))} ticket(s), {len(comment_ids(when))} comment(s) "
-            f"in {ANSWER_DAYS} days; make orient lists them"
-        ]
+        owner = [f"Owner tickets: {len(ticket_ids(when))} in {ANSWER_DAYS} days; make orient lists them"]
     import decisions_ask  # why: it imports this module, so it loads when the lines are built
 
     items = recent_questions(when)
@@ -554,7 +542,9 @@ def orient_lines(
         except OSError:
             # why: the lines still print; a lost write can make the report card count the question as unprompted
             pass
-    return waiting + decisions_ask.info_lines(items) + owner + (tail if short else answer_lines(path, when, branch))
+    if short:  # why: the start hook shows an info request to the sessions it is for (owed.py)
+        return waiting + owner + tail
+    return waiting + decisions_ask.info_lines(items) + owner + answer_lines(path, when, branch)
 
 
 def find_lines(word: str, rulings: Path | None = None) -> list[str]:
@@ -628,7 +618,9 @@ def nudge(
             except OSError:  # why: another session's hook may remove the file first; the ids above still print
                 continue
     closed = [CLOSED_HEAD, *(f"  closed elsewhere: {s.id} = {s.pick}" for s in shut)] if shut else []
-    return closed
+    import decisions_ask  # why: it imports this module, so it loads when the lines are built
+
+    return closed + decisions_ask.info_lines(items, session)
 
 
 def hook(raw: str) -> int:

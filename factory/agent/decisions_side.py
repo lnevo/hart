@@ -23,7 +23,7 @@ def answers_file() -> Path:
 
 
 def side_file(name: str) -> Path:
-    # why: tickets and comments sit beside the answers file, outside git, as the answers do
+    # why: tickets and info requests sit beside the answers file, outside git, as the answers do
     return answers_file().parent / name
 
 
@@ -102,21 +102,6 @@ def ticket_lines(now: datetime | None = None) -> list[str]:
         return []
     out = [f"Owner tickets waiting, last {ANSWER_DAYS} days ({len(found)}):"]
     out += [f"  {t.get('id')} {str(t.get('sent') or t.get('at'))[:16]}: {t.get('text')}" for t in found]
-    return out
-
-
-def comment_ids(now: datetime | None = None) -> list[str]:
-    return [str(c["id"]) for c in recent("comments.jsonl", now) if c.get("id")]
-
-
-def comment_lines(now: datetime | None = None) -> list[str]:
-    found = recent("comments.jsonl", now)
-    if not found:
-        return []
-    out = [f"Owner comments on open decisions, last {ANSWER_DAYS} days ({len(found)}; the decision stays open):"]
-    out += [
-        f"  {c.get('id')} {c.get('project', '')} {c.get('lane', '')}".rstrip() + f": {c.get('note')}" for c in found
-    ]
     return out
 
 
