@@ -356,8 +356,16 @@ for pass in slow rest; do
     later "${line%% *}" run_line "$line"
   done
 done
-# The longest jobs start first, none waiting behind the quick ones: the Layout Editor job, unit-jmri, then the tiny jobs
-# and the per-file portal, guard and host jobs, the files in SLOW of each folder (10-20 s each) first.
+# LOCAL_KINDS: the tests of how a script behaves. They are run by whoever changes the script, and by a check.sh run
+# off CI, one job per file. CI runs none of them but the files `select_checks.py --kept` prints: the ones
+# wiki/rulings.toml names as enforcers, and test_private_hosts.
+LOCAL_KINDS=" unit-hosts unit-guards unit-jmri unit-jmri-scripts unit-mimic "
+CI_KEPT=
+if [[ -n "${CI:-}" ]]; then
+  CI_KEPT=$'\n'"$("$PY" factory/ci/select_checks.py --kept)"$'\n' || { echo "STOP: factory/ci/select_checks.py --kept failed (its error is above); no check ran" >&2; exit 2; }
+fi
+# The longest jobs start first, none waiting behind the quick ones: the Layout Editor job, then the tiny jobs and the
+# per-file jobs, the files in SLOW of each folder (10-20 s each) first.
 SLOW=" test_panelpro_wrappers.py test_deploy_stage.py test_deploy_gates.py test_deploy_preflight.py test_redeploy_commit.py test_deploy_gates_ship.py test_main_panel_names_copies.py test_build_tables.py test_build_panels.py "
 # The Layout Editor test files run as one job in one process: each builds the three-level candidate through
 # test_build_layout_le.built(), cached per process, so three jobs solved the sheet three times side by side (5 minutes each).
@@ -369,9 +377,11 @@ slow_first() {
   return 0
 }
 # shellcheck disable=SC2086  # LE_TESTS is a list of module names, one word each
-unit "unit-guards layout-editor ($LE_TESTS)" env PYTHONPATH="factory/audit/tests${PYTHONPATH:+:$PYTHONPATH}" "$PY" -m unittest -b -q $LE_TESTS
-# Host, guard, schematic and portal tests: one job per file in SLOW, BY_CLASS or factory/ci/unit_solo.txt (over 1 s, or
-# named by their job in unit_decls.py), the rest of a folder in its one "<kind> tiny" job, queued first. A BY_CLASS file
+if [[ -z "${CI:-}" ]]; then
+  unit "unit-guards layout-editor ($LE_TESTS)" env PYTHONPATH="factory/audit/tests${PYTHONPATH:+:$PYTHONPATH}" "$PY" -m unittest -b -q $LE_TESTS
+fi
+# One job per file of LOCAL_KINDS, and of the schematic and portal tests in SLOW or factory/ci/unit_solo.txt (over 1 s);
+# the rest of a folder in its one "<kind> tiny" job, queued first. A BY_CLASS file
 # runs one job per class (the deploy tests took 456 s per file in scratch repos, 94 s per class; unsharded CI keeps files).
 BY_CLASS=" "
 [[ -n "${CI:-}" && -z "$SHARD" ]] || BY_CLASS+=" test_deploy_gates.py test_deploy_gates_ship.py test_deploy_preflight.py "
@@ -381,7 +391,8 @@ unit_files() {   # unit_files KIND DIR FILE...
   for t in "$@"; do
     f=${t##*/}
     [[ "$d" == factory/audit/tests && " $LE_TESTS " == *" ${f%.py} "* ]] && continue    # in the Layout Editor job above
-    if [[ "$BY_CLASS$SLOW" == *" $f "* || "$SOLO" == *$'\n'"$kind ${f%.py}"$'\n'* ]]; then own+=("$f"); else tiny+=("${f%.py}"); fi
+    [[ -n "${CI:-}" && "$LOCAL_KINDS" == *" $kind "* && "$CI_KEPT" != *$'\n'"$t"$'\n'* ]] && continue
+    if [[ "$BY_CLASS$SLOW" == *" $f "* || "$LOCAL_KINDS" == *" $kind "* || "$SOLO" == *$'\n'"$kind ${f%.py}"$'\n'* ]]; then own+=("$f"); else tiny+=("${f%.py}"); fi
   done
   if (( ${#tiny[@]} )); then
     unit "$kind tiny" "$PY" factory/ci/unit_batch.py ${TEST_SEED:+--seed "$TEST_SEED"} "$d" "${tiny[@]}"
@@ -402,33 +413,24 @@ for line in "${STATIC_LINES[@]}"; do
   [[ "${line%% *}" == panels-* ]] && continue
   later "${line%% *}" run_line "$line"
 done
-# unit-jmri runs one job per file on a local run, the slow files first (25 s in one job, 16 s over six cores). CI keeps
-# one job: its four cores are full for minutes, so a split would only add some 50 interpreter starts.
 JMRI_TESTS=jmri/layouts/hart/scripts/tests
-if [[ -n "${CI:-}" ]]; then
-  unit_folder unit-jmri "$JMRI_TESTS"
-else
-  for t in $(slow_first "$JMRI_TESTS"/test*.py); do
-    f=${t##*/}
-    unit "unit-jmri ${f%.py}" "$PY" -m unittest discover -b -q -s "$JMRI_TESTS" -p "$f"
-  done
-fi
+unit_files unit-jmri "$JMRI_TESTS" $(slow_first "$JMRI_TESTS"/test*.py)
 for d in "$JMRI_TESTS" tools/hosts/tests factory/audit/tests jmri/build/schematic/tests www/scripts/tests; do
   [[ -z "$(find "$d" -mindepth 2 -name 'test*.py' -print -quit)" ]] || { echo "--- $d: tests in a subfolder; give them their own job in check.sh"; fail=1; }
 done
 unit_files unit-hosts tools/hosts/tests $(slow_first tools/hosts/tests/test*.py)
 unit_files unit-guards factory/audit/tests $(slow_first factory/audit/tests/test*.py)
 unit_files unit-schematic jmri/build/schematic/tests $(slow_first jmri/build/schematic/tests/test*.py)
-unit_folder unit-jmri-scripts jmri/scripts/tests
+unit_files unit-guards factory/ci/tests factory/ci/tests/test*.py
+unit_files unit-jmri-scripts jmri/scripts/tests jmri/scripts/tests/test*.py
+unit_files unit-mimic tools/mqtt-mimic/tests tools/mqtt-mimic/tests/test*.py
+unit_files unit-mimic tools/signal_twin/tests tools/signal_twin/tests/test*.py
 unit_folder unit-cats cats/scripts/tests
 unit_folder unit-wiring docs/wiring/scripts/tests
-unit unit-mimic "$PY" -m unittest discover -b -q -s tools/mqtt-mimic/tests
-unit "unit-mimic signal_twin" "$PY" -m unittest discover -b -q -s tools/signal_twin/tests
 unit unit-hartlib "$PY" -m unittest discover -b -q -s tools/hartlib/tests
 unit "unit-hartlib layout" "$PY" -m unittest discover -b -q -s tools/hartlib/src/hartlib/layout/tests
 unit "unit-hartlib ops" "$PY" -m unittest discover -b -q -s ops/lib/hartops/tests
 unit_folder unit-anyrail jmri/build/anyrail/tests
-unit "unit-guards ci" "$PY" -m unittest discover -b -q -s factory/ci/tests
 # Car cards, intake and publications. Uses ops/hart-ops/.venv when it exists; a checkout
 # without it (a worktree) skips, CI installs ops/hart-ops/requirements-test.txt.
 if [[ -n "${CI:-}" ]] || "$HOPS_PY" -c "import numpy, scipy, docx, pytesseract" 2>/dev/null; then

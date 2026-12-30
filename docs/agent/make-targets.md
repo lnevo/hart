@@ -46,7 +46,7 @@ Says what a stuck job waits on, in its worktree. `WHY=` (empty) clears it, and s
 
 `make ready TITLE="..." BODY_FILE=path [FILES="a b"] [MSG="..." | MSG_FILE=path] [PR=N] [REPLACE_BODY=1]`
 
-Ships a lane's work from its worktree with `factory/ship.py`: commit, private host values, public-text and golden checks, push, PR. A full change opens a draft that GitHub's check gates; the other unit tests run there. It stops for a change that feeds a private-reads check. It never merges (`make land` does).
+Ships a lane's work from its worktree with `factory/ship.py`: commit, private host values, public-text and golden checks, push, PR. A full change opens a draft that GitHub's check gates. It stops for a change that feeds a private-reads check. It never merges (`make land` does).
 
 - `FILES`: default every changed file.
 - `MSG` or `MSG_FILE`: default `TITLE`.

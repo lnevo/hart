@@ -321,7 +321,7 @@ class WorkflowSteps(unittest.TestCase):
 
         out = self.tmp / "select.out"
         with mock.patch("sys.stdin", io.StringIO("M\0www/css/ai.css\0")), contextlib.redirect_stdout(io.StringIO()):
-            select_checks.main(["-z", "--name-status", "--ci", "--github-output", str(out)])
+            select_checks.main(["-z", "--name-status", "--github-output", str(out)])
         return sorted(green_tree.needed_names(out))
 
     def test_the_push_takes_the_passed_path_only_on_a_whole_proof(self) -> None:

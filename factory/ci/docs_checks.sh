@@ -3,10 +3,8 @@
 # (.github/workflows/check.yml, "Quick docs checks") and by factory/check.sh's docs-only path. One list for both, so
 # they cannot drift. Each check runs, a failure does not stop the rest, and the exit is 1 when any failed.
 # The checks are the steps marked docs_only in the step manifest, factory/pipeline/checks.toml (ADR-037), each also in
-# check.sh's full run, then the unit tests that read Markdown docs or the wiki in the repo itself, listed by
-# factory/ci/docs_unit_tests.py from the unit-job declarations (factory/ci/unit_decls.py) of what reads docs/ or wiki/:
-# only the test or class that reads them, so a docs-only change cannot break them unseen. Both lists are made before
-# any check runs; one that does not load, or holds no line, stops here with exit 2 and runs nothing.
+# check.sh's full run, then the two unit test files of select_checks.py --kept that read docs. A list that does not
+# load, or holds no line, stops here with exit 2 and runs nothing.
 # HOPS_PY is the Python for the public text check (factory/check.sh passes ops/hart-ops/.venv's, which has pypdf; CI
 # installs it into python3).
 set -uo pipefail
@@ -41,18 +39,12 @@ if ! lines="$("$PY" factory/pipeline/manifest.py jobs check --docs-only)"; then
   echo "STOP: factory/pipeline/manifest.py jobs check --docs-only failed (its error is above); no docs check ran"
   exit 2
 fi
-if ! units="$("$PY" factory/ci/docs_unit_tests.py)"; then
-  echo "STOP: factory/ci/docs_unit_tests.py failed (its error is above); no docs check ran"
-  exit 2
-fi
+units="unit-guards-test_private_hosts python3 -m unittest discover -b -q -s factory/audit/tests -p test_private_hosts.py
+unit-hosts-test_operating python3 -m unittest discover -b -q -s tools/hosts/tests -p test_operating.py"
 source "$ROOT/factory/ci/unit_env.sh" || { echo "STOP: factory/ci/unit_env.sh did not load; no docs check ran"; exit 2; }
 unit_env_load "docs check" || exit 2
 if [[ -z "${lines//[[:space:]]/}" ]]; then
   echo "STOP: factory/pipeline/manifest.py jobs check --docs-only listed no check; no docs check ran"
-  exit 2
-fi
-if [[ -z "${units//[[:space:]]/}" ]]; then
-  echo "STOP: factory/ci/docs_unit_tests.py listed no unit test; no docs check ran"
   exit 2
 fi
 # A line is a check's name, then its command, shell-quoted ("$HOPS_PY" for the public text check's Python). It is
@@ -60,7 +52,6 @@ fi
 # this file.
 check_line() { ( eval "set -- $1" ) || return 1; eval "check $1"; }
 # The lines come in on fd 3 and each check gets no stdin, so a check that reads stdin cannot eat the lines after it.
-# A unit test's -k that matches no test fails (unittest exits 5 when no test ran, Python 3.12 and later).
 run_lines() {
   local line
   while IFS= read -r line <&3; do

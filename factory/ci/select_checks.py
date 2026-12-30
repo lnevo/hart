@@ -1,13 +1,14 @@
 #!/usr/bin/env hart-python
 """The checks a change can break (rerail W2b, step 2): the manifest steps and unit jobs to run for a list of paths.
 
-    select_checks.py [-z] [--name-status] [--ci] [--github-output FILE] < paths   the selection, one name per line
+    select_checks.py [-z] [--name-status] [--github-output FILE] < paths   the selection, one name per line
+    select_checks.py --kept   the test files of check.sh's LOCAL_KINDS that CI still runs, one per line
 
-select(paths) is the kind's base list (factory/ci/kind_base.csv, and for docs the docs-only steps and unit tests) plus
+select(paths) is the kind's base list (factory/ci/kind_base.csv, and for docs the docs-only steps) plus
 every step and unit job whose declared reads match a changed path, plus what always runs: the guards, public-text, the
 ruling enforcers (tests and steps) and test_private_hosts. A `full` path, an empty list and an unmapped path
-(factory/ci/path_kinds.py) select everything. Unit jobs are named as factory/check.sh queues them; `ci` names unit-jmri
-as CI's one job. With --name-status the input is `git diff -z --name-status`: only when every status is M (an edit)
+(factory/ci/path_kinds.py) select everything. Jobs are named as CI's factory/check.sh queues them: of the kinds in its
+LOCAL_KINDS only the files kept() lists. With --name-status the input is `git diff -z --name-status`: only when every status is M (an edit)
 do its paths narrow; an added, deleted, type-changed, renamed or copied path selects everything.
 plan() turns it into check.yml's plan outputs, written to FILE only when it is whole: `shards` (1 for a narrow
 selection, 3 for everything), `matrix`, `only` (check.sh's CHECK_ONLY, the exact job names) and `names` (the same
@@ -36,7 +37,6 @@ import hartlib.root
 
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/ci", "factory/pipeline")
-import docs_unit_tests
 import manifest
 import path_kinds
 import unit_decls
@@ -47,7 +47,6 @@ GUARDS_SH = ROOT / "factory/ci/guards.sh"
 SOLO_TXT = ROOT / "factory/ci/unit_solo.txt"
 ALWAYS_STEPS = ("public-text",)
 ALWAYS_TESTS = ("factory/audit/tests/test_private_hosts.py",)
-JMRI = "unit-jmri"
 RULINGS = "wiki/rulings.toml"
 TEST_PREFIX = "test:"
 STEP_PREFIX = "check:"
@@ -102,45 +101,42 @@ def _file_units(kind: str, folder: str, f: str) -> list[Unit]:
     stem, test = f.removesuffix(".py"), f"{folder}/{f}"
     key = f"{kind} {stem}"
     reads = unit_decls.declared(key) or ()
-    if folder == "factory/audit/tests" and stem in _words("LE_TESTS"):
-        return [Unit(f"unit-guards layout-editor ({LE_TESTS()})", key, (test,), reads)]
     if f in _words("BY_CLASS"):
         return [Unit(f"{kind} {c}", key, (test,), reads) for c in _classes(test)]
-    own = kind == JMRI or f in _words("SLOW") or key in _solo()
+    own = kind in _words("LOCAL_KINDS") or f in _words("SLOW") or key in _solo()
     return [Unit(key if own else f"{kind} tiny", key, (test,), reads)]
 
 
-def LE_TESTS() -> str:
-    found = re.search(r'^LE_TESTS="([^"]*)"', CHECK_SH.read_text(encoding="utf-8"), re.M)
-    if not found:
-        raise SelectError("factory/check.sh: no LE_TESTS")
-    return found[1]
+@functools.cache
+def kept() -> tuple[str, ...]:
+    """The test files of check.sh's LOCAL_KINDS that CI runs: the ruling enforcers and ALWAYS_TESTS."""
+    jobs, local = unit_decls.TEST_FOLDERS, _words("LOCAL_KINDS")
+    tests = dict.fromkeys((*enforcer_tests(), *ALWAYS_TESTS))
+    return tuple(t for t in tests if jobs.get(t.rpartition("/")[0]) in local)
 
 
-def _folder_units(folder: str, job: str, per_file: bool, ci: bool) -> list[Unit]:
+def _folder_units(folder: str, job: str, per_file: bool) -> list[Unit]:
     files = sorted(p.name for p in (ROOT / folder).glob("test*.py"))
     if not files:
         raise SelectError(f"{folder}: no test file")
     kind = job.split(" ", 1)[0]
+    if kind in _words("LOCAL_KINDS"):
+        files = [f for f in files if f"{folder}/{f}" in kept()]
     if per_file:
         return [u for f in files for u in _file_units(kind, folder, f)]
     reads = unit_decls.declared(job) or ()
-    if kind == JMRI and ci:
-        reads = tuple(dict.fromkeys(p for f in files for p in unit_decls.declared(f"{kind} {f[:-3]}") or ()))
     return [Unit(job, job, tuple(f"{folder}/{f}" for f in files), reads)]
 
 
 @functools.cache
-def units(ci: bool = False) -> tuple[Unit, ...]:
-    """Every unit job check.sh queues for the test folders of unit_folders.csv, with its test files and declared reads."""
+def units() -> tuple[Unit, ...]:
+    """Every unit job check.sh queues in CI for the test folders of unit_folders.csv, with its test files and declared reads."""
     text = CHECK_SH.read_text(encoding="utf-8")
     file_kinds = set(re.findall(r"^\s*unit_files (unit-[\w-]+) ", text, re.M))
-    jmri = re.findall(r"^JMRI_TESTS=(\S+)$", text, re.M)
     out: list[Unit] = []
     for folder, job in unit_decls.TEST_FOLDERS.items():
         if job is not None:
-            per_file = job in file_kinds or (job == JMRI and not ci and folder in jmri)
-            out += _folder_units(folder, job, per_file, ci)
+            out += _folder_units(folder, job, job in file_kinds)
     return tuple(out)
 
 
@@ -171,23 +167,18 @@ def base_rows() -> dict[str, tuple[str, ...]]:
     return {k: tuple(v) for k, v in out.items()}
 
 
-def jobs_of(tests: Iterable[str], ci: bool, keys: bool = False) -> set[str]:
+def jobs_of(tests: Iterable[str]) -> set[str]:
     wanted = set(tests)
-    return {u.job for u in units(ci) if wanted & set(u.tests) or (keys and u.key in wanted)}
+    return {u.job for u in units() if wanted & set(u.tests)}
 
 
-def always(ci: bool = False) -> tuple[frozenset[str], frozenset[str]]:
+def always() -> tuple[frozenset[str], frozenset[str]]:
     """The steps and unit jobs that run for every kind of change."""
     tests = (*enforcer_tests(), *ALWAYS_TESTS)
-    return guards() | frozenset(ALWAYS_STEPS) | frozenset(enforcer_steps()), frozenset(jobs_of(tests, ci))
+    return guards() | frozenset(ALWAYS_STEPS) | frozenset(enforcer_steps()), frozenset(jobs_of(tests))
 
 
-def docs_base(ci: bool = False) -> tuple[frozenset[str], frozenset[str]]:
-    stamps = {t.stamp for t in docs_unit_tests.tests()}
-    return docs_steps(), frozenset(jobs_of(stamps, ci, keys=True))
-
-
-def declared_hits(paths: Iterable[str], ci: bool = False) -> tuple[frozenset[str], frozenset[str]]:
+def declared_hits(paths: Iterable[str]) -> tuple[frozenset[str], frozenset[str]]:
     """The steps and unit jobs with a declared read that covers one of the paths."""
     paths = list(paths)
 
@@ -195,41 +186,40 @@ def declared_hits(paths: Iterable[str], ci: bool = False) -> tuple[frozenset[str
         return any(manifest.covers(pat, p) for pat in reads for p in paths)
 
     steps = frozenset(job for job, reads in step_reads().items() if hit(reads))
-    return steps, frozenset(u.job for u in units(ci) if hit(u.reads))
+    return steps, frozenset(u.job for u in units() if hit(u.reads))
 
 
-def everything(ci: bool, why: str) -> Selection:
-    return Selection(frozenset(step_reads()), frozenset(u.job for u in units(ci)), True, why)
+def everything(why: str) -> Selection:
+    return Selection(frozenset(step_reads()), frozenset(u.job for u in units()), True, why)
 
 
-def kind_base(kind: str, ci: bool = False) -> tuple[frozenset[str], frozenset[str]]:
-    """The steps and unit jobs a kind of change always needs: its kind_base.csv rows, and for docs the docs-only path's."""
+def kind_base(kind: str) -> tuple[frozenset[str], frozenset[str]]:
+    """The steps and unit jobs a kind of change always needs: its kind_base.csv rows, and for docs the docs-only steps."""
     rows = base_rows().get(kind, ())
     by_name: dict[str, set[str]] = {}
-    for u in units(ci):
+    for u in units():
         for name in (u.job, u.job.split(" ", 1)[0]):
             by_name.setdefault(name, set()).add(u.job)
     if stale := [j for j in rows if j not in step_reads() and j not in by_name]:
         raise SelectError(f"{BASE_CSV.name}: {stale} is no step, unit job or unit kind")
     steps, jobs = {j for j in rows if j in step_reads()}, {job for j in rows for job in by_name.get(j, ())}
     if kind == "docs":
-        docs_steps_, docs_jobs = docs_base(ci)
-        steps, jobs = steps | docs_steps_, jobs | docs_jobs
+        steps |= docs_steps()
     return frozenset(steps), frozenset(jobs)
 
 
-def select(paths: Iterable[str], ci: bool = False) -> Selection:
+def select(paths: Iterable[str]) -> Selection:
     paths = [p for p in paths if p]
     kinds = path_kinds.classify(paths)
     if "full" in kinds:
-        return everything(ci, "a full path, an unmapped path or no path: " + ", ".join(sorted(kinds)))
-    steps, jobs = (set(x) for x in always(ci))
+        return everything("a full path, an unmapped path or no path: " + ", ".join(sorted(kinds)))
+    steps, jobs = (set(x) for x in always())
     for kind in kinds:
-        base_steps, base_jobs = kind_base(kind, ci)
+        base_steps, base_jobs = kind_base(kind)
         steps |= base_steps
         jobs |= base_jobs
     plain = [p for p in map(path_kinds.plain, paths) if p is not None]
-    hit_steps, hit_jobs = declared_hits(plain, ci)
+    hit_steps, hit_jobs = declared_hits(plain)
     return Selection(
         frozenset(steps) | hit_steps, frozenset(jobs) | hit_jobs, False, "kinds: " + ", ".join(sorted(kinds))
     )
@@ -258,9 +248,9 @@ def enforcer_steps(root: Path = ROOT) -> list[str]:
     return found
 
 
-def queued_names(got: Selection, ci: bool) -> list[str]:
-    """The names check.sh queues for a selection: a step's own, but the portal step is "portal skipped in CI" there."""
-    steps = [PORTAL_IN_CI if ci and s == "portal" else s for s in sorted(got.steps)]
+def queued_names(got: Selection) -> list[str]:
+    """The names check.sh queues for a selection: a step's own, but the portal step is "portal skipped in CI"."""
+    steps = [PORTAL_IN_CI if s == "portal" else s for s in sorted(got.steps)]
     return [*steps, *sorted(got.units)]
 
 
@@ -268,12 +258,12 @@ def ere(name: str) -> str:
     return re.sub(r"([\\.\[\](){}*+?^$|])", r"\\\1", name)
 
 
-def plan(paths: Iterable[str], ci: bool = True) -> Plan:
+def plan(paths: Iterable[str]) -> Plan:
     """Three shards and no CHECK_ONLY for everything, else one shard that runs exactly the selected names."""
-    got = select(paths, ci)
+    got = select(paths)
     if got.everything:
         return Plan(FULL_SHARDS, "")
-    names = queued_names(got, ci)
+    names = queued_names(got)
     only = "^(" + "|".join(map(ere, names)) + ")$"
     return Plan(1, only)
 
@@ -296,20 +286,23 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("-z", dest="nul", action="store_true", help="the paths on stdin are NUL-separated")
     ap.add_argument("--name-status", action="store_true", help="stdin is `git diff -z --name-status`: only M narrows")
-    ap.add_argument("--ci", action="store_true", help="name the jobs as CI's check.sh queues them")
+    ap.add_argument("--kept", action="store_true", help="print the LOCAL_KINDS test files CI runs; no stdin")
     ap.add_argument("--github-output", type=Path, help="append shards=, matrix=, only= and names= lines here")
     a = ap.parse_args(argv)
+    if a.kept:
+        print("\n".join(kept()))
+        return 0
     text = sys.stdin.read()
     try:
         paths = (edited(text) or []) if a.name_status else text.split("\0") if a.nul else text.splitlines()
-        got = select(paths, a.ci)
-        chosen = plan(paths, a.ci)
+        got = select(paths)
+        chosen = plan(paths)
         if not (got.steps or got.units):
             raise SelectError("the selection is empty")
     except (SelectError, path_kinds.KindError, manifest.ManifestError, OSError) as err:
         print(f"select_checks.py: {err}", file=sys.stderr)
         return 2
-    names = queued_names(got, a.ci)
+    names = queued_names(got)
     print("\n".join(names))
     if a.github_output:
         matrix = json.dumps(list(range(1, chosen.shards + 1)))

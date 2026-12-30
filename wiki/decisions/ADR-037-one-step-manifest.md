@@ -67,3 +67,7 @@ D1221-90c4: CodeQL is an advanced workflow (`.github/workflows/codeql.yml`) that
 ## Amendment (2026-12-26, rerail W2b): the path gate gives way to a selection by kind
 
 `factory/ci/path_gate.py` is gone. A full-path pull request whose changed files are all edits (git status M) of content files of the website or ops data, by ending (`factory/ci/path_kinds.csv`) runs the checks `factory/ci/select_checks.py` selects (the kind's base list, every step and unit job whose declared reads match a changed path, the guards, public-text, and every test and step a ruling names as its enforcer) as one shard of `check.sh` with `CHECK_ONLY` set to those names. A code path, layout path (`jmri/`, `cats/`), unmapped path, added, deleted, type-changed, renamed or copied path, empty list or any error runs every job on three shards, with no skip. `check` also compares the names the selection wrote and each shard planned with the results it passed. Main's push run still runs every job and is the net.
+
+## Amendment (2026-12-30, D1229-3e42): CI no longer runs the tests of how a script behaves
+
+The unit kinds in `LOCAL_KINDS` (`factory/check.sh`: `unit-hosts`, `unit-guards`, `unit-jmri`, `unit-jmri-scripts`, `unit-mimic`) run where the script is changed and in a `check.sh` run off CI. CI runs only their files that `wiki/rulings.toml` names as enforcers, `test_private_hosts` among them, and the docs-only path only the two of those that read docs. `docs_unit_tests.py`, `unit_extra.csv` and those kinds' declared reads are gone.

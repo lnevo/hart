@@ -94,10 +94,8 @@ ALLOWED: dict[str, dict[str, str]] = {
     ),
     "factory/ci/unit_decls.py": {
         f"{n}.csv": LISTS
-        for n in """HART_CC_Waybill_Inventory HART_Spot_Waybills archive_catalogue car_queue
-        image_metadata industries industry_history layout_docs_labels lcos_signal_logic loco_models
-        lcos_signal_plan_notes loco_queue locos repo_guide_submodules roads spot_assignments spot_usages sts_car_codes sts_jobs
-        sts_locations sts_shipments sts_stations trains""".split()
+        for n in """HART_Spot_Waybills image_metadata industries industry_history loco_models locos roads
+        spot_assignments spot_usages""".split()
     },
     "factory/audit/portal_inputs.py": {"HART_Spot_Waybills.csv": LISTS, "industries.csv": LISTS},
     "factory/audit/check_name_copies.py": dict.fromkeys(
