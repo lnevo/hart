@@ -16,6 +16,6 @@ Reference notes for JMRI work on the layout: block lengths, mast names, the MQTT
 
 The living status of speed matching is in `archive/history/wiki/projects/speedmatching.md`.
 
-## make panelpro-test and traininfo
+## make panelpro-test
 
-`make panelpro-test` loads the repo's `tables.xml` in real PanelPro, but the smoke script reads `preference:dispatcher/traininfo/`, which is `dispatcher/traininfo` under `JMRI_UserFiles` on the Mac. After a change that renames blocks, transits or traininfo files, rsync the repo's traininfo into that folder first (the deploy's Mac step does the same). Otherwise the run fails with hundreds of "references missing transit" and "lacks ordered route" lines that are not real; read those two as a stale-profile signal first (seen on the 2026-11-07 track-name swap, ADR-017: the first run failed, the second passed with the same bundle). The expected counts are in `jmri/layouts/hart/scripts/panel_counts.json`.
+`make panelpro-test` loads the repo's `tables.xml` in real PanelPro. The expected counts are in `jmri/layouts/hart/scripts/panel_counts.json`.
