@@ -441,6 +441,14 @@ COUNTED = (
     "factory/ci/guards.sh",
 )
 OTHERS = [{"title": "A", "url": "a.html", "text": "one"}, {"title": "B", "url": "b.html", "text": "two"}]
+# why: a page of the test's own, so rewording the live page breaks nothing; its counts reach its search record
+AGENTS_PAGE = """<html><head><title>Agents</title></head><body><h1>Agents</h1>
+<p><b>{{agents}}</b><span>named agents</span>, with {{workflows}} saved {{workflows?workflow|workflows}}</p>
+<p>This railroad runs {{checks}} checks.</p>
+<h2>Checks ({{checks}})</h2>
+<p>This paragraph is long enough for the search record to hold it.</p>
+</body></html>
+"""
 
 
 class CountsKindTest(ContractCase):
@@ -448,6 +456,10 @@ class CountsKindTest(ContractCase):
         super().setUp()
         self.contract = S.read_contract(ROOT / S.GOLDEN_TOML)
         self.found = dict.fromkeys(agents_facts.counts(), 7) | {"workflows": 1}
+        write(self.tmp / "root", {"www/behind/agents.html": AGENTS_PAGE.encode()})
+        patched = mock.patch.object(hartlib.root, "REPO_ROOT", self.tmp / "root")
+        patched.start()
+        self.addCleanup(patched.stop)
 
     def site(self, page: str, records: list[dict[str, str]] | None = None, **found: int) -> dict[str, bytes]:
         # why: the committed page filled as the site build fills it, with a line the head stage adds, and its record
@@ -458,7 +470,7 @@ class CountsKindTest(ContractCase):
         return {PAGE: page.encode(), INDEX: index.encode()}
 
     def committed(self) -> str:
-        return (ROOT / "www/behind/agents.html").read_text(encoding="utf-8")
+        return AGENTS_PAGE
 
     def check(self, new: dict[str, bytes], source: str = COUNTED[1]) -> tuple[list[str], list[str]]:
         return self.diffed(self.site(self.committed()), new, (source,))
