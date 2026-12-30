@@ -21,6 +21,7 @@ READ_ONLY_AGENTS = (
     "archive-researcher",
     "finding-verifier",
     "panel-tracer",
+    "pr-reviewer",
     "repo-auditor",
     "site-reviewer",
     "voice-reviewer",

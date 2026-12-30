@@ -44,7 +44,7 @@ A data change and the tests it breaks ship as two stages (hart-55's retro, 2026-
 - What you hand back is your report: what you did and what is left. If the job is bigger than the brief, stop at a clean point and say what is left.
 - When a guard refuses a command, stop and report the guard, the command and the reason; never wrap it or loosen the guard.
 
-**Read-only agents** (advisor, archive-researcher, finding-verifier, panel-tracer, repo-auditor, site-reviewer, voice-reviewer): change no tracked file, leave no scratch output in the repo, never commit, push or deploy, and act on no host (the guard allows only the read-only `ssh` commands it lists). What you hand back is your final report, with what you did, what you found and what is left. If the job is bigger than the brief, stop at a clean point and say what is left.
+**Read-only agents** (advisor, archive-researcher, finding-verifier, panel-tracer, pr-reviewer, repo-auditor, site-reviewer, voice-reviewer): change no tracked file, leave no scratch output in the repo, never commit, push or deploy, and act on no host (the guard allows only the read-only `ssh` commands it lists). What you hand back is your final report, with what you did, what you found and what is left. If the job is bigger than the brief, stop at a clean point and say what is left.
 
 ## Traps every code brief names
 

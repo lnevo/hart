@@ -50,6 +50,7 @@ Ships a lane's work from its worktree with `factory/ship.py`: commit, private ho
 
 - `FILES`: default every changed file.
 - `MSG` or `MSG_FILE`: default `TITLE`.
+- `BODY_FILE`: a `.md` or `.txt` file in the worktree, `.claude/progress/` or `~/.cache/hart/`, or any UTF-8 text file in a temp folder. For a new PR the default is the commit message (`MSG` or `MSG_FILE`), else the message of the branch's own latest commit; `TITLE` defaults to that message's first line.
 - `PR=N`: push to open PR N's branch, after `make sync-main PR=N`.
 
 ### sync-main

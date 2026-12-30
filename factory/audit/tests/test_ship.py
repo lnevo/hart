@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import os
 import sys
 import unittest
@@ -146,6 +147,29 @@ class ShipCase(unittest.TestCase):
             for name in ("~/.cache/other/AGENTS.md", "~/.cache/hart/hartlib/src/hartlib/root.py"):
                 with self.subTest(name), self.assertRaisesRegex(SHIP.ShipError, "never a private one"):
                     SHIP.read_text_file(self.tree, name, "BODY_FILE")
+
+    def test_a_temp_file_needs_no_suffix_but_must_be_utf8(self) -> None:
+        with SHIP.temp_text("body\n", ".fop3") as name:
+            self.assertEqual(SHIP.read_text_file(self.tree, name, "BODY_FILE"), "body\n")
+            Path(name).write_bytes(b"\xff\xfe")
+            with self.assertRaisesRegex(SHIP.ShipError, "not UTF-8 text"):
+                SHIP.read_text_file(self.tree, name, "BODY_FILE")
+
+    def test_with_no_body_file_a_new_pr_takes_the_message_then_the_branchs_own_commit(self) -> None:
+        def begin(title: str = "", msg: str = "") -> tuple[str, str]:
+            args = SHIP.argparse.Namespace(title=title, msg=msg, msg_file="", body_file="", pr=0, replace_body=False)
+            text = SHIP.begin(self.tree, args).text
+            return text.title, text.body
+
+        self.assertEqual(begin(msg="Say it\n\nBrief: why"), ("Say it", "Say it\n\nBrief: why"))
+        with self.assertRaisesRegex(SHIP.ShipError, "is needed"):
+            begin(title="t")
+        self.edit()
+        lines = {"commit": ["Co-Authored-By: X"], "pr": ["made by X"]}
+        (self.main.parent / "lines.json").write_text(json.dumps(lines))
+        git(self.tree, "commit", "-qam", "Own commit\n\nIts body\n\nCo-Authored-By: X")
+        with unittest.mock.patch.dict(os.environ, {SHIP.ATTRIBUTION_ENV: str(self.main.parent / "lines.json")}):
+            self.assertEqual(begin(), ("Own commit", "Own commit\n\nIts body"))
 
     def test_credential_like_file_refused(self) -> None:
         (self.tree / "b.md").write_text("body\n")
