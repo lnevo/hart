@@ -687,7 +687,15 @@
           ],
           "spots": [
             "aristech"
-          ]
+          ],
+          "docx": {
+            "number": "N0100",
+            "loads": [
+              "Pellets",
+              "Chemicals",
+              "Shipping"
+            ]
+          }
         },
         {
           "track": "S-2",
@@ -699,7 +707,15 @@
           "spots": [
             "ferrellgas",
             "stucki"
-          ]
+          ],
+          "docx": {
+            "number": "N0101",
+            "loads": [
+              "LPG",
+              "Crane",
+              "Team"
+            ]
+          }
         },
         {
           "track": "S-3",
@@ -709,7 +725,14 @@
           ],
           "spots": [
             "kosmos"
-          ]
+          ],
+          "docx": {
+            "number": "N0102",
+            "loads": [
+              "Cement",
+              "Aggregate"
+            ]
+          }
         },
         {
           "track": "S-4",
@@ -719,7 +742,15 @@
           ],
           "spots": [
             "calgon"
-          ]
+          ],
+          "docx": {
+            "number": "N0103",
+            "loads": [
+              "Coal",
+              "Carbon",
+              "Chemical"
+            ]
+          }
         },
         {
           "track": "Main West",

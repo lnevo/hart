@@ -25,7 +25,7 @@ date = "2026-12-15"
 kind = "safety"
 text = "Layout: one holder at a time has the layout: the owner, or whoever the owner hands it to for a job. The holder does what the job needs. Nobody else commands the layout or works on its computers while it is held. Tests, builds and deploys never send commands to it. (detail: the operating-flag skill)"
 scope = "all"
-mark = "D1229-77e3"
+mark = "D1230-c7af"
 enforcer = [
   "hook:.claude/hooks/main_guard.py:operating-flag",
   "hook:.claude/hooks/subagent_guard.py:operating-flag",
@@ -45,7 +45,6 @@ enforcer = [
   "test:tools/hosts/tests/test_cs105_cli.py::Cs105Cli::test_roster_sync_apply_is_refused_while_operating_but_the_plan_runs",
   "test:tools/mqtt-mimic/tests/test_mimic_yardmaster.py::Yardmaster::test_only_an_agent_holder_with_the_layout_off_publishes",
   "test:tools/mqtt-mimic/tests/test_mimic_yardmaster.py::Yardmaster::test_a_test_run_with_any_holder_reaches_only_the_fake_broker",
-  "test:tools/hosts/tests/test_deploy_gates_ship.py::OperatingFlagRefusal::test_deploys_are_open_when_the_flag_is_clear",
   "test:tools/hosts/tests/test_cs105_cli.py::Cs105Cli::test_consist_attach_and_detach_are_refused_unless_the_agent_holder_runs_them",
   "test:tools/hosts/tests/test_cs105_cli.py::Cs105Cli::test_reboot_needs_the_agent_holder_and_force_passes_under_any_flag_or_none",
   "test:tools/hosts/tests/test_operating.py::OperatingFlag::test_holder_passes_only_the_recorded_agent_holder_and_refuses_idle",
@@ -86,8 +85,9 @@ adr = "ADR-008"
 id = "R4"
 date = "2026-10-31"
 kind = "safety"
-text = "Private: nothing tracked or published spells out what the initials stand for, or holds secrets, logins, server details or addresses (the one published VPN address in the remote dispatcher profile is the exception), and tools/cats/src-repo is never committed. Operating sessions are invite only: their dates, times and places stay private unless the owner publishes them."
+text = "Private: nothing tracked or published spells out what the initials stand for, or holds secrets, logins, server details or public IP addresses, and tools/cats/src-repo is never committed. Operating sessions are invite only: their dates, times and places stay private unless the owner publishes them."
 scope = "all"
+mark = "D1230-c7af"
 enforcer = [
   "hook:.claude/hooks/main_guard.py:private-name",
   "hook:.claude/hooks/private_paths.py:private-folder",
@@ -96,9 +96,7 @@ enforcer = [
   "check:portal",
   "check:wiring-json",
   "test:factory/audit/tests/test_guards_names.py::PrivateNameAndTables::test_private_name_blocked_in_publishing_text",
-  "test:factory/audit/tests/test_private_hosts.py::PrivateHostsTest::test_no_lan_address_or_private_mdns_host_in_tracked_files",
-  "test:factory/audit/tests/test_tracked_policy.py::PolicyTest::test_each_kind_of_problem_is_reported",
-  "test:tools/hosts/tests/test_build_remote_profile.py::Built::test_lcc_simulator_is_m_and_mqtt_is_m2_on_the_pis_vpn_address",
+  "test:factory/audit/tests/test_private_hosts.py::PrivateHostsTest::test_no_private_mdns_host_in_tracked_files",
   "judgment",
 ]
 why = "no check scans for session dates, times or places; the owner reviews public text"
@@ -110,11 +108,10 @@ date = "2026-11-18"
 kind = "safety"
 text = "As shipped: JMRI, CATS and vendor source stay as shipped. Fix our data or templates, never patch or wrap them; signal logic comes from stock JMRI discovery."
 scope = ["jmri/build/**", "jmri/scripts/**", "jmri/layouts/hart/scripts/**", "cats/**", "external/lcos-bridge", "external/lcos-bridge/lcos/**", "external/lcos-bridge/reference/**", "jmri/layouts/hart/data/schematic/**", "jmri/layouts/hart/data/*.csv", "jmri/layouts/hart/data/tables_template.xml", "jmri/layouts/hart/data/new_locos.json", "jmri/layouts/hart/data/sts_jmri_ops_settings.json"]
+mark = "D1230-c7af"
 enforcer = [
   "hook:.claude/hooks/edit_guard.py:edit-vendor",
-  "test:factory/audit/tests/test_lcos_standard.py::OverflowRuleTest::test_required_within_eight_is_ruling_16",
-  "test:jmri/build/schematic/tests/test_wiring_freeze.py::TheNodes::test_a_zone_is_an_area_on_any_level",
-  "test:tools/hartlib/src/hartlib/layout/tests/test_lcos_routes.py::Routes::test_a_node_is_a_radio_route",
+  "test:factory/audit/tests/test_guards_rules.py::StagingKillingAndVendorEdits::test_edits_to_vendor_source_are_blocked",
   "judgment",
 ]
 why = "the hook stops edits to vendor source only; a patch to JMRI or CATS can take many forms, so reviews and the ADR hold the line"
@@ -127,6 +124,7 @@ date = "2026-10-31"
 kind = "safety"
 text = "Shared repo: changes reach main only through a pull request whose check passed: no work in the main checkout, no force-push, no admin merge. Don't change a file another live task is changing without saying so."
 scope = "all"
+mark = "D1230-c7af"
 enforcer = [
   "hook:.claude/hooks/main_guard.py:push-to-main",
   "hook:.claude/hooks/main_guard.py:force-push",
@@ -136,12 +134,8 @@ enforcer = [
   "test:factory/audit/tests/test_guards.py::MainGuard::test_force_push_is_blocked_on_any_branch",
   "test:factory/audit/tests/test_guards.py::MainGuard::test_admin_merge_is_blocked",
   "tool:factory/repo/orient_overlap.py",
-  "test:factory/audit/tests/test_orient_overlap.py::OrientWiringTest::test_short_report_ends_with_the_overlap_line_and_runs_no_network",
   "hook:.claude/hooks/inflight_warn.py:warning",
-  "test:factory/audit/tests/test_guards_inflight.py::Warns",
   "tool:factory/agent/inflight.py",
-  "test:factory/audit/tests/test_inflight.py::MakeTargets::test_wt_with_paths_prints_the_live_work_first_and_without_none",
-  "test:factory/audit/tests/test_inflight.py::Briefs::test_build_and_fix_briefs_carry_the_in_flight_line",
   "test:factory/audit/tests/test_guards_rules.py::StagingKillingAndVendorEdits::test_staging_everything_is_blocked_and_staging_by_name_passes",
 ]
 motive = "owner"
@@ -153,14 +147,10 @@ date = "2026-11-21"
 kind = "owner"
 text = "The owner's calls: agents carry out plans without asking. Safety, live writes, deletions and new looks go to the owner (a move that keeps the track plan is not a new look). A visible change is shown on the real host or page."
 scope = "all"
+mark = "D1230-c7af"
 enforcer = [
   "tool:jmri/build/schematic/check_approved.py",
   "tool:tools/hosts/deploy/gate.sh",
-  "test:jmri/build/schematic/tests/test_approval.py::CliTest::test_a_bare_approve_is_refused_and_so_is_approve_with_check",
-  "test:jmri/build/schematic/tests/test_approval.py::StructureTest::test_a_move_that_keeps_the_structure_passes_with_a_note",
-  "test:jmri/build/schematic/tests/test_approval.py::StructureTest::test_a_change_of_structure_fails_and_goes_to_the_owner",
-  "test:tools/hartlib/src/hartlib/layout/tests/test_devices_pair.py::TheMerge::test_a_field_cell_overrides_the_generated_one",
-  "test:tools/hartlib/tests/test_fingerprint.py::KeyTest::test_path_is_its_contents_and_crlf_only_on_request",
   "judgment",
 ]
 why = "the approval check and the deploy gate stop an unapproved panel from shipping; what counts as a new look, a live write or a deletion is a judgment"

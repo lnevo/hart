@@ -246,7 +246,8 @@ class SheetGeometry(unittest.TestCase):
         from local_station_maps import east_end
 
         rows = east_end.industry_rows()
-        self.assertEqual([r.track for r in rows], [t for t, _, _ in east_end.TRACK_INDUSTRIES])
+        self.assertEqual([r.track for r in rows], ["Track S-1", "Track S-2", "Track S-3", "Track S-4"])
+        self.assertEqual(rows[0].loads, "Pellets  ·  Chemicals  ·  Shipping")
         two = rows[1]
         self.assertEqual(len(two.colors), 2)
         self.assertIn(" · ", two.industry)
@@ -284,8 +285,11 @@ class Tables(unittest.TestCase):
                 dataclasses.replace(good, **change)
             self.assertIn(needle, str(cm.exception))
 
-    def test_switch_numbers_are_unique(self):
-        self.assertEqual(len(set(rlsm.SWNUM.values())), len(rlsm.SWNUM))
+    def test_a_permanent_number_prints_what_the_plan_calls_it_now(self):
+        import plan_names
+
+        self.assertEqual([plan_names.printed(n) for n in ("N0027", "N0047", "N0100")], ["5", "7", "Track S-1"])
+        self.assertEqual(plan_names.bare("N0106"), "W-1")
 
 
 def station_map(**fields):

@@ -525,7 +525,7 @@ class DeviceMapBuild(unittest.TestCase):
         from hartlib.layout import tables
 
         cls.tables = tables
-        cls.panel = tables.layout_editor(tables.loads(cls.data).root, blb.TEMPLATE_PANEL)
+        cls.panel = tables.layout_editor(tables.loads(cls.data).root, tables.MAIN_PANEL_NAME)
 
     def test_every_staging_mast_is_placed_once_with_no_entry_exit_sensor(self):
         lower_level = set(sdm.mast_facts())

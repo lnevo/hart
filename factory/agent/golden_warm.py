@@ -84,7 +84,7 @@ def warm(source: Path, rev: str, gate: G.Gate | None = None, gold: ModuleType = 
 
 
 BUSY = "golden warm: another warm build waits or runs; nothing done"
-# why: Superintendent 19:33 on #2928; the p90 build is about 195 s, so a run past 15 minutes (slot wait included) is hung
+# why: the lead, 19:33 on #2928; the p90 build is about 195 s, so a run past 15 minutes (slot wait included) is hung
 WARM_TIMEOUT_S = 900.0
 GROUP_GONE_S = 5.0  # why: SIGKILL repeats to the group until no process is left or this long passes
 KILL_GRACE_S = 10.0  # why: SIGTERM first, then SIGKILL for a process group that ignores it

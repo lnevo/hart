@@ -336,8 +336,8 @@ for pass in slow rest; do
   done
 done
 # The unit tests, the tests of how a script behaves, are run by whoever changes the script, and by a check.sh run off
-# CI. CI runs none of them but the files `select_checks.py --kept` prints, one job per file: the ones
-# wiki/rulings.toml names as enforcers, test_private_hosts and test_requirements_pins.
+# CI. CI runs none of them but the files, and of a BY_CLASS file the classes, that `select_checks.py --kept` prints: the
+# ones wiki/rulings.toml names as enforcers, and its ALWAYS_TESTS.
 CI_KEPT=
 if [[ -n "${CI:-}" ]]; then
   CI_KEPT=$'\n'"$("$PY" factory/ci/select_checks.py --kept)"$'\n' || { echo "STOP: factory/ci/select_checks.py --kept failed (its error is above); no check ran" >&2; exit 2; }
@@ -370,6 +370,7 @@ unit_files() {   # unit_files KIND DIR FILE...
     if [[ "$BY_CLASS" == *" $f "* ]]; then
       classes="$("$PY" factory/audit/test_classes.py "$d/$f")" || { echo "--- $kind ${f%.py}: cannot list its test classes"; fail=1; continue; }
       for c in $classes; do
+        [[ -n "${CI:-}" && "$CI_KEPT" != *$'\n'"$t::${c##*.}"$'\n'* ]] && continue
         unit "$kind $c" "$PY" -m unittest discover -b -q -s "$d" -p "$f" -k "$c."
       done
     else

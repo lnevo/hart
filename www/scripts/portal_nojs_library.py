@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from hartlib.layout.levels import LOWER, SHORT_NAMES as LEVEL
+from hartlib.layout.levels import ALL_LEVELS, LOWER, SHORT_NAMES as LEVEL
 from portal_nojs_crew import esc
 
 DIFF_REL = Path("library/lcos-differences.html")
@@ -97,7 +97,7 @@ def _by_level(heads: list[dict]) -> str:
     if not heads:
         return '<p class="lcd-empty">None.</p>'
     out = ""
-    for lv in (1, 2, 3):
+    for lv in ALL_LEVELS:
         hs = [h for h in heads if h.get("level") == lv]
         if hs:
             out += f'<div class="lcd-lvl">{esc(LEVEL[lv])}</div><div class="lcd-grid">{"".join(_card(h) for h in hs)}</div>'

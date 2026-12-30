@@ -13,6 +13,8 @@ from typing import NamedTuple
 
 from PIL import Image, ImageDraw, ImageFont
 
+from plan_names import bare, printed
+
 from .kit import (
     ARIAL_BOLD,
     DOT_R,
@@ -89,7 +91,7 @@ def _draw_main_west(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -> None:
     y = g.y_mw
     _line(draw, (g.brick[0], y), (TIP_X, y), w=RAIL_W)
     _dot(draw, g.brick, r=DOT_R)
-    _sw_badge(draw, (g.brick[0] + 56, y - 44), "1", fonts.sw)
+    _sw_badge(draw, (g.brick[0] + 56, y - 44), printed("N0023"), fonts.sw)
     _label(draw, (g.brick[0] + 28, y + 56), "Brick", fonts.cp, anchor="mm")
     _label(draw, ((g.brick[0] + TIP_X) / 2, y - 18), "Main West", fonts.track, anchor="mm")
     _arrow(draw, (TIP_X, y), direction="right", size=18)
@@ -101,14 +103,14 @@ def _draw_stubs(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -> None:
     y = g.y_mw
     _line(draw, g.brick, g.turnout, w=RAIL_W)
     _dot(draw, g.turnout, r=DOT_R)
-    _sw_badge(draw, (g.turnout[0] - 56, y - 44), "3", fonts.sw)
+    _sw_badge(draw, (g.turnout[0] - 56, y - 44), printed("N0014"), fonts.sw)
     _line(draw, (X_LEFT, y), g.turnout, w=RAIL_W)
     _line(draw, g.turnout, g.w2_corner, w=RAIL_W)
     _line(draw, (X_LEFT, g.w2_corner[1]), g.w2_corner, w=RAIL_W)
     # One x for both labels, centred on the stub run.
     stub_label_x = (X_LEFT + min(g.turnout[0], g.w2_corner[0])) / 2
-    _label(draw, (stub_label_x, y - 18), "W-1", fonts.track, anchor="mm")
-    _label(draw, (stub_label_x, g.w2_corner[1] + 20), "W-2", fonts.track, anchor="mt")
+    _label(draw, (stub_label_x, y - 18), bare("N0106"), fonts.track, anchor="mm")
+    _label(draw, (stub_label_x, g.w2_corner[1] + 20), bare("N0107"), fonts.track, anchor="mt")
 
 
 def _draw_octagon_to_plane(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -> None:
@@ -118,7 +120,7 @@ def _draw_octagon_to_plane(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -
     _line(draw, g.p2, g.plane, w=RAIL_W)
     _dot(draw, g.plane, r=DOT_R)
     _label(draw, (g.plane[0] - 60, g.plane[1]), "Plane", fonts.cp, anchor="rm")
-    _sw_badge(draw, (g.plane[0] + 56, g.plane[1] - 44), "5", fonts.sw)
+    _sw_badge(draw, (g.plane[0] + 56, g.plane[1] - 44), printed("N0027"), fonts.sw)
 
 
 def _draw_lead_barn_main_east(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -> None:

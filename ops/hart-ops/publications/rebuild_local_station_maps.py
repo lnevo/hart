@@ -74,7 +74,6 @@ from local_station_maps.kit import (  # noqa: E402,F401  (re-exported for import
     MUTED_INK,
     RULE,
     SW_FILL,
-    SWNUM,
     Hooks,
     _arrow,
     _canvas,
@@ -91,7 +90,7 @@ from local_station_maps.kit import (  # noqa: E402,F401  (re-exported for import
 
 # The constants and primitives above are re-exported from local_station_maps.kit for
 # rebuild_station_map_full and the tests. The drawers and the primitives read them from
-# kit, so rebinding a constant here (INK, SWNUM, the font paths ...) does not change the
+# kit, so rebinding a constant here (INK, the font paths ...) does not change the
 # maps. _font, _canvas and _paste_compass are the exception: _hooks() reads
 # them from this module on every draw, so replacing them here reaches every drawer.
 
