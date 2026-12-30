@@ -322,7 +322,7 @@ html.night main :is(button,input,select,textarea){border-color:var(--hq-6d8294)}
  .spread[data-view]>*{break-inside:avoid;margin-bottom:var(--gap)}
  .spread[data-view]>.full{column-span:all}
 }
-#news-feed{overflow-wrap:anywhere}
+#news-feed{overflow-wrap:anywhere}#upnext{scroll-margin-top:6rem}
 #news-feed h3,#news-feed article{margin-top:1em}
 #news-feed article{border-top:1px solid var(--line);padding-top:.75em}
 
@@ -407,9 +407,6 @@ window.HARTHqFrame.clock();
 <div id="next-filters"></div><div id="next-rows">
 <p>…</p>
 </div><p><a href="#upnext">View every up-next lane →</a> · <a href="#lanes">View lanes by project →</a></p></section></div>
-<div hidden data-view data-parent="projects" id="upnext" class=spread>
-<section class="box full"><h2 id="upnext-heading">Up next</h2><p>Every open lane, as the GM page's Running today box lists them: by project, in the project page's order.</p>
-<div id="upnext-filters"></div><div id="upnext-rows"><p>…</p></div><p><a href="#projects">Back to projects →</a></p></section></div>
 <div hidden data-view data-parent="" id="cards" class=spread><p id="cards-wait">…</p></div>
 <div hidden data-view data-parent="cards" id="card-overall" class=spread></div>
 <div hidden data-view data-parent="cards" id="card-agent" class=spread></div>
@@ -477,7 +474,7 @@ window.HARTHqFrame.clock();
 <tr><td>11:51</td><td>Signal mast audit</td><td>Route replay paused for panel review</td></tr>
 <tr><td>08:30</td><td>Site index</td><td>Station index published</td></tr></tbody></table></div><p><a href="#events">Event feed →</a></p></section></div>
 <div hidden data-view data-parent="" id="news" class=spread>
-<section class="box full"><h2>News</h2>
+<section class="box"><h2>News</h2>
 <div id="news-feed">
 <p>…</p>
 <div id="news-lessons"><h3>Sample · Decisions and lessons</h3>
@@ -485,18 +482,12 @@ window.HARTHqFrame.clock();
 <p>Dec 13 · #2128 · The panel was corrected after review reopened.</p>
 <p>Dec 11 · #2120 · Rebuilding the cache resolved a repeated check failure.</p>
 </div>
-</div></section></div>
+</div></section>
+<section class="box" id="upnext"><h2 id="upnext-heading">Up next</h2><p>Every open lane by project, in the project page's order.</p>
+<div id="upnext-filters"></div><div id="upnext-rows"><p>…</p></div></section></div>
 <script src="/admin/admin-wire.js"></script>
 <script>
 /* hart-wire */
-
-function hartOverdue(lane, nowMs) {
-  if (!lane || typeof lane !== "object") return false;
-  if (lane.status === "done" || lane.status === "merged") return false;
-  const t = hartLaneInstant(lane.eta_at, nowMs);
-  if (t == null) return false;
-  return t < nowMs;
-}
 
 function hartOverdueCount(projects, nowMs) {
   let n = 0;
@@ -505,34 +496,6 @@ function hartOverdueCount(projects, nowMs) {
     for (const lane of p.lanes) if (hartOverdue(lane, nowMs)) n += 1;
   }
   return n;
-}
-
-function hartSoonest(project, nowMs) {
-  if (!project || !Array.isArray(project.lanes)) return { overdue: false, eta: "" };
-  let soon = null;
-  let overdue = false;
-  for (const lane of project.lanes) {
-    if (!lane || lane.status === "done" || lane.status === "merged") continue;
-    if (hartOverdue(lane, nowMs)) overdue = true;
-    const t = hartLaneInstant(lane.eta_at, nowMs);
-    if (t == null) continue;
-    if (soon == null || t < soon) soon = t;
-  }
-  return { overdue, eta: soon == null ? "" : hartEtaLabel(soon, nowMs) };
-}
-
-// The project's ETA: work.json's due_at (the latest among its started lanes, so lanes with no ETA are counted beside it),
-// else the soonest lane ETA.
-function hartProjectDue(project, nowMs, over) {
-  const t = typeof project.due_at === "string" && project.due_at ? Date.parse(project.due_at) : NaN;
-  if (Number.isNaN(t)) {
-    const soon = hartSoonest(project, nowMs);
-    return soon.overdue ? (soon.eta ? soon.eta + " · " + over : over) : soon.eta;
-  }
-  // why: due_at is the latest of the lanes, so a lane already late must win the line over one due later
-  const late = hartLateText(t, nowMs), none = project.unscheduled, soon = late ? null : hartSoonest(project, nowMs);
-  if (soon && soon.overdue) return soon.eta + " · " + over;
-  return hartEtaLabel(t, nowMs) + (late ? " · " + late : "") + (none > 0 ? " · " + none + " with no ETA" : "");
 }
 
 function hartLaneWords(lane) {
@@ -1522,7 +1485,8 @@ window.hartBindReader=bindReader
 for(const graph of document.querySelectorAll('[data-readings]')) bindReader(graph)
 const views=[...document.querySelectorAll('[data-view]')]
 function show(){
- const selected=views.find(v=>v.id===location.hash.slice(1))||views[0]
+ const target=document.getElementById(location.hash.slice(1))
+ const selected=target?.closest('[data-view]')||views[0]
  views.forEach(v=>v.hidden=v!==selected)
  document.querySelectorAll('main a[href^="#"]').forEach(link=>{
  const id=link.hash.slice(1)
@@ -1540,7 +1504,13 @@ document.addEventListener('click',e=>{
  const selected=views.find(v=>!v.hidden)
  if(selected && !link.closest('.switch,.tiles,.tree') && selected.getBoundingClientRect().top<0)
    window.scrollTo(0,0)
+ toBox()
 })
+// #upnext is a box in the News view: open the view, then go to the box
+function toBox(){
+ const box=document.getElementById(location.hash.slice(1))
+ if(box&&!box.matches('[data-view]')&&box.closest('[data-view]'))box.scrollIntoView({block:'nearest'})
+}
 function equalSummary(){
  const row=document.getElementById('projects')
  if(!row)return
@@ -1558,6 +1528,7 @@ function equalSummary(){
 addEventListener('popstate',show)
 addEventListener('hashchange',show)
 show()
+toBox()
 equalSummary()
 addEventListener('resize',()=>requestAnimationFrame(equalSummary))
 new MutationObserver(()=>requestAnimationFrame(equalSummary)).observe(document.getElementById('projects'),{childList:true,subtree:true,characterData:true})
