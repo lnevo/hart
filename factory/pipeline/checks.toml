@@ -418,6 +418,7 @@ inputs = [
   "docs/wiring/lcos/lcos_signal_plan_notes.csv",
   "jmri/layouts/hart/data/prototype_tracks.csv",
   "jmri/layouts/hart/data/levels.csv",
+  "jmri/layouts/hart/scripts/speedmatch/route_blocks.csv",
   "factory/data/retired_keys.csv",
   "factory/data/site_facts.csv",
   "factory/data/site_sources.csv",
