@@ -25,6 +25,7 @@ from repo_template import cloned_repo, shared  # noqa: E402
 
 HK = T.HK
 NAMES = ["sweep", "main-checkout", "feed", "golden-warm", "age-prune", "held-worktrees", "branches", "owner-notices"]
+NAMES.insert(-2, "crew-comments")
 
 
 class Steps(unittest.TestCase):
