@@ -48,10 +48,13 @@ from analyze_records import (  # noqa: F401  the records and errors, re-exported
     LengthsError,
     LogError,
     PassRecord,
+    PassStretch,
     ProfileRow,
     ReaderSettings,
     ReplaySettings,
+    Routes,
     RoutesError,
+    RouteStep,
     RunRecord,
     RunSummary,
     StepRecord,
@@ -80,145 +83,57 @@ DEFAULT_LENGTHS = HERE.parents[1] / "data" / "block_lengths.csv"
 DEFAULT_TRUSTED = ("timed",)  # "plan" counts only when passed explicitly
 MM_PER_INCH = 25.4
 
-# The test routes: the lower level blocks in running order, each by its device ID (devices_generated.csv's id column,
-# hartlib.layout.device_ids), so a rename in devices_field.csv changes no line here. Only the order is
-# typed here. build_routes.py (--check in factory/check.sh) gives each block its name from the name store
-# (hartlib.layout.devices.user_names) and its sensor from tables.xml, and writes both into routes.json, so this file needs
-# neither hartlib nor tables.xml: the Pi's speed-match live publisher imports it. An ID the device master no longer
-# has stops build_routes.py. loop1 is the 2026-11-08 loop, east from East Ext (block:5B-7A); loop2 runs through
-# Scale, Barn and Track S-R and starts at Switch 5. A job, its log (the CFG line) and the analysis all name the route.
-ROUTE_BLOCKS = {
-    "loop1": [
-        "block:5B-7A",
-        "os:7:A-5B",
-        "block:7B-33C",
-        "os:33",
-        "block:33A-35A",
-        "os:35:A-33A",
-        "os:37",
-        "block:37C-39C#1",
-        "block:37C-39C#2",
-        "os:39",
-        "os:35:A-39A",
-        "block:23B-35B",
-        "os:23:A-1A",
-        "block:1A-23A#1+1A-23A#2",
-        "os:1",
-        "block:1C-5A",
-        "os:5",
-    ],
-    "loop2": [
-        "os:5",
-        "block:5C-7B",
-        "os:7:A-13C",
-        "block:7A-13C",
-        "os:13",
-        "os:15",
-        "block:15B-23B",
-        "os:23:A-31B",
-        "os:31",
-        "os:33",
-        "block:33A-35A",
-        "os:35:A-33A",
-        "os:37",
-        "block:37C-39C#1",
-        "block:37C-39C#2",
-        "os:39",
-        "os:35:A-39A",
-        "block:23B-35B",
-        "os:23:A-1A",
-        "block:1A-23A#1+1A-23A#2",
-        "os:1",
-        "block:1C-5A",
-    ],
-}
-# The warm-up lap counter counts REF (the route's first sensor) lit again after MID, the sensor
-# of a block about half way round the route (OS Switch 23a on loop1, Track K-2 on loop2), by its ID.
-ROUTE_MID_BLOCK = {"loop1": "os:23:A-1A", "loop2": "block:37C-39C#1"}
-
-
+# The test routes, from routes.json, which build_routes.py (--check in factory/check.sh) writes from route_blocks.csv, so
+# this file needs neither hartlib nor tables.xml: the Pi's speed-match live publisher imports it. A job, its log (the
+# CFG line) and the analysis all name the route.
 ROUTES_JSON = HERE / "routes.json"
 
 
-def load_routes(
-    path: Path = ROUTES_JSON,
-    order: Mapping[str, Sequence[str]] = ROUTE_BLOCKS,
-    mid: Mapping[str, str] = ROUTE_MID_BLOCK,
-) -> tuple[dict[str, list[tuple[str, str]]], dict[str, str]]:
-    """(ROUTES, ROUTE_MID) from routes.json: {route: [(block sensor, block name)]}, {route: sensor}.
-
-    RoutesError when the file cannot be read or its block IDs (its `ids`, one per pair) or mid blocks are not the
-    ones typed here (rebuild it)."""
+def load_routes(path: Path = ROUTES_JSON) -> Routes:
+    """The routes of routes.json. RoutesError when the file cannot be read or is not in the shape build_routes.py
+    writes: the lists it needs, and one block ID per block."""
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
         raise RoutesError("cannot read %s (%s); run speedmatch/build_routes.py" % (path, e)) from e
     try:
-        routes = {r: [(str(pair[0]), str(pair[1])) for pair in pairs] for r, pairs in data["routes"].items()}
-        mids = dict(data["mid"])
+        pairs = {r: [(str(pair[0]), str(pair[1])) for pair in rows] for r, rows in data["routes"].items()}
+        steps = {r: [RouteStep(**s) for s in data["steps"][r]] for r in pairs}
+        mid = {r: data["mid"][r] for r in pairs}
+        ids = {r: data["ids"][r] for r in pairs}
+        guard_only = tuple(data["guard_only"])
     except (KeyError, TypeError, AttributeError, IndexError) as e:
+        raise RoutesError("%s is not in the expected shape (%r); run speedmatch/build_routes.py" % (path, e)) from e
+    short = sorted(r for r in pairs if len(ids[r]) != len(pairs[r]))
+    if short:
         raise RoutesError(
-            "%s has no routes or mid in the expected shape (%r); run speedmatch/build_routes.py" % (path, e)
-        ) from e
-    ids = data.get("ids", {})
-    stale = sorted(
-        r
-        for r in set(order) | set(routes)
-        if list(ids.get(r, [])) != list(order.get(r, [])) or len(routes.get(r, [])) != len(order.get(r, []))
-    )
-    by_block = {r: dict(zip(ids[r], (s for s, _ in pairs))) for r, pairs in routes.items() if r not in stale}
-    stale += sorted(r for r, b in mid.items() if r not in stale and mids.get(r) != by_block.get(r, {}).get(b))
-    if stale:
-        raise RoutesError(
-            "%s does not match ROUTE_BLOCKS / ROUTE_MID_BLOCK for %s; run "
-            "speedmatch/build_routes.py" % (path, ", ".join(stale))
+            "%s does not give each block of %s its ID; run speedmatch/build_routes.py" % (path, ", ".join(short))
         )
-    return routes, mids
+    by_name = {name: i for r, rows in pairs.items() for (_sensor, name), i in zip(rows, ids[r])}
+    return Routes(pairs, mid, steps, by_name, guard_only)
 
 
-def block_ids(path: Path = ROUTES_JSON) -> dict[str, str]:
-    """{block name: block ID} of every block on the routes (routes.json's pairs and their `ids`)."""
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
-    return {
-        name: ident
-        for r, pairs in data["routes"].items()
-        for (_sensor, name), ident in zip(pairs, data.get("ids", {}).get(r, []))
-    }
-
-
-ROUTES, ROUTE_MID = load_routes()
-BLOCK_IDS = block_ids()
+# ROUTE_MID: the warm-up lap counter counts REF (the route's first sensor) lit again after this sensor, about half way
+# round. GUARD_ONLY: the sensors on no route that a route runner listens to only as guards.
+ROUTES, ROUTE_MID, ROUTE_STEPS, BLOCK_IDS, GUARD_ONLY = load_routes()
 LOOP, LOOP2 = ROUTES["loop1"], ROUTES["loop2"]
 ORDER = [s for s, _ in LOOP]  # loop1 aliases: LOOP and ORDER
 DEFAULT_READER, DEFAULT_REPLAY = ReaderSettings(), ReplaySettings()
 
 # Switch positions the owner sets by hand before a run (nothing here is ever sent to JMRI):
-# (switch number, "closed" or "thrown"), checked against the legs of data/switches.csv by the tests.
-ROUTE_LINEUP = {
-    "loop1": [
-        (5, "closed"),
-        (7, "closed"),
-        (33, "thrown"),
-        (35, "closed"),
-        (37, "thrown"),
-        (39, "thrown"),
-        (23, "closed"),
-        (1, "thrown"),
-    ],
-    "loop2": [
-        (5, "thrown"),
-        (7, "closed"),
-        (13, "closed"),
-        (15, "closed"),
-        (23, "closed"),
-        (31, "closed"),
-        (33, "closed"),
-        (35, "closed"),
-        (37, "thrown"),
-        (39, "thrown"),
-        (1, "thrown"),
-    ],
-}
+# (switch number, "closed" or "thrown"), each switch once, in running order.
+ROUTE_LINEUP = {r: list(dict.fromkeys((s.switch, s.set) for s in steps)) for r, steps in ROUTE_STEPS.items()}
+
+
+def pass_stretch(route: str) -> PassStretch | None:
+    """The stretch a timed pass of the route runs over, to place its located switches; None for a route with none."""
+    steps = ROUTE_STEPS[route]
+    at = [i for i, s in enumerate(steps) if s.fit == "located"]
+    if not at:
+        return None
+    before = [s.sensor for s in steps[: at[0]] if s.fit == "pinned"]
+    after = [s.sensor for s in steps[at[-1] :] if s.fit == "pinned"]
+    return PassStretch(before[-1], tuple(steps[i].sensor for i in at), after[0])
 
 
 def route_loop(route: str) -> list[tuple[str, str]]:

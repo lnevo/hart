@@ -25,7 +25,9 @@ import json
 import math
 import sys
 import xml.etree.ElementTree as ET
+from collections import defaultdict
 from pathlib import Path
+from typing import NamedTuple
 
 HERE = Path(__file__).resolve().parent
 try:  # why: a copy outside the repo (a test temp file) relies on hartlib already being importable
@@ -39,6 +41,7 @@ except ImportError:  # why: run as a script, find the repo hartlib above this fi
 # its parts sit beside it; build_layout_index.py loads this file by path
 hartlib.root.use("jmri/layouts/hart/scripts")
 # mast icon sizes, as build_layout_le.py places them; the schematic's signals file
+from hartlib.layout import bands  # noqa: E402
 from hartlib.layout import layer_files  # noqa: E402
 from hartlib.core.errors import HartlibError  # noqa: E402
 from hartlib.layout import level_masts  # noqa: E402
@@ -88,25 +91,82 @@ SOURCES = (Path(__file__).resolve(), HERE / "render_le_geometry.py", HERE / "ren
 KINDS_FILE = layer_files.path("signals")  # the schematic's signals file; --kinds-sheet picks its section
 KINDS_SHEET = "lower"
 
-# Professional panel views. Each: (title, subtitle, xmin, xmax) in LE coords.
+OS = "OS Switch "
+TRACK = "Track "
+
+
+class View(NamedTuple):
+    """One --all-views picture: its title, and the OS blocks and tracks it shows, by their JMRI block names. Its subtitle
+    lists them and its x window is where the panel has them; a view that names none draws the whole railroad."""
+
+    title: str
+    switches: tuple[str, ...] = ()
+    tracks: tuple[str, ...] = ()
+
+
+# Professional panel views, by the end of their file name.
 VIEWS = {
-    "01_overview": ("HART CTC — Full Railroad", "all 20 control points", None, None),
-    "02_brick_plane": ("West End — Brick & Plane", "OS Switch 1 / 3 / 5", 210, 430),
-    "03_west_yard_engine": (
-        "West Yard Ladder & Engine Terminal",
-        "OS Switch 7 / 9 / 11 / 13 + Scale-T13",
-        435,
-        640,
+    "01_overview": View("HART CTC — Full Railroad"),
+    "02_brick_plane": View("Brick & Plane", ("OS Switch 1", "OS Switch 3", "OS Switch 5")),
+    "03_barn_engine_house": View(
+        "Barn & Engine House",
+        ("OS Switch 7", "OS Switch 7b", "OS Switch 9", "OS Switch 11", "OS Switch 13"),
+        ("Track Scale", "Track Barn", "Track EH-1", "Track EH-2", "Track EH-3"),
     ),
-    "04_south_yard": ("South Yard Ladder", "OS Switch 15 / 17 / 19 / 21 + Yard Tracks 1-5", 600, 900),
-    "05_east_end": (
+    "04_south_yard": View(
+        "South Yard Ladder",
+        ("OS Switch 15", "OS Switch 17", "OS Switch 19", "OS Switch 21"),
+        ("Track S-R", "Track S-1", "Track S-2", "Track S-3", "Track S-4"),
+    ),
+    "05_east_end": View(
         "East End Ladder",
-        "OS Switch 23a / 23b / 25 / 27 / 29 / 31 / 33 + Switch 23 crossover / East Lead",
-        1050,
-        1410,
+        (
+            "OS Switch 23a",
+            "OS Switch 23b",
+            "OS Switch 25",
+            "OS Switch 27",
+            "OS Switch 29",
+            "OS Switch 31",
+            "OS Switch 33",
+        ),
+        ("Track East Lead",),
     ),
-    "06_princess_loops": ("Princess & East Loops", "OS Switch 35a / 35b / 37 / 39 + K-1 / K-2", 1470, 1680),
+    "06_princess": View(
+        "Princess",
+        ("OS Switch 35a", "OS Switch 35b", "OS Switch 37", "OS Switch 39"),
+        ("Track K-1", "Track K-2"),
+    ),
 }
+
+
+def view_subtitle(view: View, geometry: Geometry) -> str:
+    """What the view shows: "OS Switch 1 / 3 / 5 + Track ...", or for the whole railroad its number of switches."""
+    if not view.switches:
+        return f"all {len(geometry[2])} switches"
+    return " + ".join(
+        prefix + " / ".join(name.removeprefix(prefix) for name in names)
+        for prefix, names in ((OS, view.switches), (TRACK, view.tracks))
+        if names
+    )
+
+
+def view_window(view: View, geometry: Geometry) -> tuple[float, float] | tuple[None, None]:
+    """The x range of the turnouts and tracks the view names ((None, None) for the whole railroad); the drawing adds its
+    margin (PAD). RenderError on a name the panel lacks."""
+    if not view.switches:
+        return None, None
+    _pp, legs, turnouts, segs, _signals, _stations = geometry
+    at: defaultdict[str, list[float]] = defaultdict(list)
+    for t in turnouts:
+        for block in t["blocks"]:
+            at[block] += [t["cen"][0], *(p[0] for (ident, _leg), p in legs.items() if ident == t["ident"])]
+    for s in segs:
+        at[s.block] += [s.a[0], s.b[0]]
+    missing = [name for name in view.switches + view.tracks if name not in at]
+    if missing:
+        raise RenderError(f"view {view.title}: the panel has no {', '.join(missing)}")
+    xs = [x for name in view.switches + view.tracks for x in at[name]]
+    return min(xs), max(xs)
 
 
 # The legend's first row of swatches, drawn under every view.
@@ -208,7 +268,8 @@ def main(argv: list[str] | None = None) -> int:
         "--all-views",
         type=Path,
         metavar="OUTDIR",
-        help="draw every VIEWS view into OUTDIR, each with its own title and window; --labels, --scale, "
+        help="draw every VIEWS view into OUTDIR, each with its own title and window, all but the overview from the lowest "
+        "level's panel unless --panel names one; --labels, --scale, "
         "--curves and --kinds apply to each",
     )
     ap.add_argument("--title", help=f"the one view's title (default: {DEFAULT_TITLE})")
@@ -264,27 +325,22 @@ def main(argv: list[str] | None = None) -> int:
 def draw(args: argparse.Namespace) -> None:
     """Draw what the parsed arguments ask: every VIEWS view, or one view to `out`."""
     root = ET.parse(args.src).getroot()
-    geometry = load_geometry(args.src, args.panel, args.curves, root)
-    signals = geometry[4]
-    if args.kinds:
-        kinds = mast_kinds(args.kinds, args.kinds_sheet)
-        unlisted = sorted(s["name"] for s in signals if s["name"] not in kinds)
-        if unlisted:
-            print(f"--kinds: not in {args.kinds.name}, drawn grey: {', '.join(unlisted)}")
-        for s in signals:
-            s["kind"] = kinds.get(s["name"])
-
-    decor = load_decor(args.src, args.panel, root) if args.labels else None
     if args.all_views:
-        for key, (title, subtitle, xmin, xmax) in VIEWS.items():
+        geometry, decor = read_panel(args, root, args.panel)
+        # the lowest level's panel holds the track the named views show, without the levels under it on the full panel
+        level = (geometry, decor) if args.panel else read_panel(args, root, bands.panel_names()[0])
+        for key, view in VIEWS.items():
+            if view.switches:
+                geometry, decor = level
             render_view(
                 geometry,
                 args.all_views / f"hart_ctc_{key}.png",
-                title,
-                subtitle,
-                view_opts(xmin, xmax, decor, args.scale),
+                view.title,
+                view_subtitle(view, geometry),
+                view_opts(*view_window(view, geometry), decor, args.scale),
             )
         return
+    geometry, decor = read_panel(args, root, args.panel)
     xmin = args.xwin[0] if args.xwin else None
     xmax = args.xwin[1] if args.xwin else None
     render_view(
@@ -294,6 +350,20 @@ def draw(args: argparse.Namespace) -> None:
         args.subtitle or "",
         view_opts(xmin, xmax, decor, args.scale),
     )
+
+
+def read_panel(args: argparse.Namespace, root: ET.Element, panel: str | None) -> tuple[Geometry, Decor | None]:
+    """The panel's geometry, its masts coloured by --kinds, and with --labels its own labels and shapes."""
+    geometry = load_geometry(args.src, panel, args.curves, root)
+    signals = geometry[4]
+    if args.kinds:
+        kinds = mast_kinds(args.kinds, args.kinds_sheet)
+        unlisted = sorted(s["name"] for s in signals if s["name"] not in kinds)
+        if unlisted:
+            print(f"--kinds: not in {args.kinds.name}, drawn grey: {', '.join(unlisted)}")
+        for s in signals:
+            s["kind"] = kinds.get(s["name"])
+    return geometry, load_decor(args.src, panel, root) if args.labels else None
 
 
 if __name__ == "__main__":

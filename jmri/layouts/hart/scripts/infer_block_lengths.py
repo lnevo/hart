@@ -127,11 +127,8 @@ def infer(rows: list[dict[str, str]], loop_mm: float, **kw: Any) -> dict[str, tu
     return out
 
 
-_ORDER = list(SENSOR_ROWS)
-ROUTE_FROM_SW5 = _ORDER[_ORDER.index("Switch 5") :] + _ORDER[: _ORDER.index("Switch 5")]
 # route -> the run a measured row names (block_lengths_measured.csv `run`)
 RUN = {"loop1": "loop1 laps", "loop2": "loop2 passes"}
-PASS_TARGETS = ("Switch 7", "Switch 13")  # the sections a timed pass places
 
 
 def plan(route: str) -> plan_routes.RoutePlan:
@@ -144,17 +141,37 @@ def plan(route: str) -> plan_routes.RoutePlan:
     return routes[route]
 
 
-def route_from_sw5(route: str) -> list[str]:
+def route_start(route: str) -> str:
+    """The OS section of the route's start switch, whose points the plan positions count from."""
+    return _bare(analyze.ROUTE_STEPS[route][0].sensor)
+
+
+def route_from_start(route: str) -> list[str]:
     names = list(route_rows(route))
-    i = names.index("Switch 5")
+    i = names.index(route_start(route))
     return names[i:] + names[:i]
+
+
+def _stretch(route: str) -> analyze.PassStretch:
+    """The route's located sections and the pinned ones either side (analyze.pass_stretch), without "BS "."""
+    found = analyze.pass_stretch(route)
+    if found is None:
+        raise ValueError(f"{route} has no located switch in route_blocks.csv")
+    return analyze.PassStretch(_bare(found.before), tuple(_bare(t) for t in found.targets), _bare(found.after))
+
+
+def _bare(name: str) -> str:
+    return name[3:] if name.startswith("BS ") else name
+
+
+ROUTE_FROM_START = route_from_start(DEFAULT_ROUTE)
 
 
 def pinned(
     result: dict[str, tuple[float, float, int]],
     loop_mm: float,
     turnouts: dict[str, int],
-    route: list[str] = ROUTE_FROM_SW5,
+    route: list[str] = ROUTE_FROM_START,
 ) -> dict[str, tuple[float, float, int]]:
     """Re-fit the timed lengths so each turnout's OS centre lands on the plan's turnout centre.
 
@@ -187,30 +204,23 @@ def pinned(
 
 
 def locate(
-    result: dict[str, tuple[float, float, int]],
-    turnouts: dict[str, int],
-    route: list[str],
-    targets: tuple[str, ...] = ("Switch 7", "Switch 13"),
-    anchor: str = "Switch 15",
+    result: dict[str, tuple[float, float, int]], turnouts: dict[str, int], route: str
 ) -> dict[str, tuple[float, float]]:
-    """Where the target sections' centres fall along the route, in mm from Switch 5's points
-    (the plan frame the pins use), and their distance from the anchor's centre (positive =
-    before the anchor along the route). result is the pinned() output. Returns
+    """Where the route's located sections' centres fall along it, in mm from the start switch's points
+    (the plan frame the pins use), and their distance from the anchor's centre, the pinned section
+    after them (positive = before the anchor along the route). result is the pinned() output. Returns
     {sensor: (centre mm, mm before the anchor's centre)}."""
-    start = turnouts["Switch 5"] - result["Switch 5"][0] / 2
-    centre, pos = {}, start
-    for s in route:
+    stretch, start = _stretch(route), route_start(route)
+    centre, pos = {}, turnouts[start] - result[start][0] / 2
+    for s in route_from_start(route):
         centre[s] = pos + result[s][0] / 2
         pos += result[s][0]
-    return {t: (centre[t], centre[anchor] - centre[t]) for t in targets}
-
-
-def _bare(name: str) -> str:
-    return name[3:] if name.startswith("BS ") else name
+    return {t: (centre[t], centre[stretch.after] - centre[t]) for t in stretch.targets}
 
 
 def _pass_ends(route: str, pins: dict[str, float], between: dict[str, str]) -> tuple[str, str]:
-    frm, to = _bare(between.pop("frm", "Switch 5")), _bare(between.pop("to", "Switch 15"))
+    stretch = _stretch(route)
+    frm, to = _bare(between.pop("frm", stretch.before)), _bare(between.pop("to", stretch.after))
     if between:
         raise TypeError(f"pass_centres() got unexpected keyword arguments {sorted(between)}")
     for n in (frm, to):
@@ -244,16 +254,17 @@ def pass_centres(
     path: list[str] | None = None,
     **between: str,
 ) -> dict[str, Any]:
-    """Place the targets' centres from one timed pass (pass_runner.py), the loco at one speed
+    """Place the route's located sections' centres from one timed pass (pass_runner.py), the loco at one speed
     between the two pins. events: [(epoch, "BS ...")] ACTIVE events, the first of each sensor
     counts. A section's centre time is halfway between its entry and the entry of the next
     section in the direction of travel; the pins' centres sit at pins[frm] and pins[to] (mm
-    from Switch 5's points), so a target's position is a straight-line interpolation on those
-    times. between: frm and to (default Switch 5 and Switch 15), pins of the route (BS prefix allowed); path,
-    when the log has one, is the sensors expected from frm to to in order, and the order the sensors lit must match it.
-    Returns {"speed": mm/s, target: (centre mm, mm before OS Switch 15's centre), ...}."""
+    from the start switch's points), so a target's position is a straight-line interpolation on those
+    times. between: frm and to (default the pinned sections either side of the targets), pins of the route (BS prefix
+    allowed); path, when the log has one, is the sensors expected from frm to to in order, and the order the sensors
+    lit must match it. Returns {"speed": mm/s, target: (centre mm, mm before the anchor's centre, the pinned section
+    after the targets), ...}."""
     frm, to = _pass_ends(route, pins, between)
-    seq = route_from_sw5(route)
+    seq = route_from_start(route)
     first: dict[str, float] = {}
     for t, name in events:
         first.setdefault(_bare(name), t)
@@ -273,9 +284,10 @@ def pass_centres(
         raise ValueError("the pass has no time between the pins")
     per_s = (pins[to] - pins[frm]) / (t1 - t0)
     out: dict[str, Any] = {"speed": abs(per_s)}
-    for tg in PASS_TARGETS:
+    stretch = _stretch(route)
+    for tg in stretch.targets:
         pos = pins[frm] + (centre(tg) - t0) * per_s
-        out[tg] = (pos, pins["Switch 15"] - pos)
+        out[tg] = (pos, pins[stretch.after] - pos)
     return out
 
 
@@ -308,6 +320,7 @@ def measured_rows(
 def report_passes(logs: list[Path], route: str, pins: dict[str, float]) -> int:
     """Print each pass's placement, then the mean and the difference of the passes. Returns the usable passes."""
     found: list[tuple[dict, dict]] = []
+    stretch, start = _stretch(route), route_start(route)
     for p in logs:
         for ps in analyze.parse_pass_log(Path(p).read_text().splitlines(), Path(p).name):
             try:
@@ -320,17 +333,18 @@ def report_passes(logs: list[Path], route: str, pins: dict[str, float]) -> int:
                 f"pass {len(found)}: {ps['loco']} {ps['direction']} step {ps['step']} ({ps['log']}, "
                 f"ended {ps['reason'] or 'unknown'}): {res['speed']:.1f} mm/s between the pins"
             )
-            for t in ("Switch 7", "Switch 13"):
+            for t in stretch.targets:
                 pos, before = res[t]
                 print(
-                    f"  OS {t} centre {pos:.0f} mm from Switch 5's points, {before:.0f} mm before OS Switch 15's centre"
+                    f"  OS {t} centre {pos:.0f} mm from {start}'s points, "
+                    f"{before:.0f} mm before OS {stretch.after}'s centre"
                 )
-    for t in ("Switch 7", "Switch 13") if found else ():
+    for t in stretch.targets if found else ():
         pos = [r[t][0] for _, r in found]
         before = [r[t][1] for _, r in found]
         print(
-            f"locate: OS {t} centre {statistics.mean(pos):.0f} mm from Switch 5's points, "
-            f"{statistics.mean(before):.0f} mm before OS Switch 15's centre (mean of {len(found)} passes)"
+            f"locate: OS {t} centre {statistics.mean(pos):.0f} mm from {start}'s points, "
+            f"{statistics.mean(before):.0f} mm before OS {stretch.after}'s centre (mean of {len(found)} passes)"
         )
         if len(found) > 1:
             print(f"  passes differ by {max(pos) - min(pos):.0f} mm (last minus first {pos[-1] - pos[0]:+.0f} mm)")
@@ -382,7 +396,7 @@ def _check_events(ap: argparse.ArgumentParser, a: argparse.Namespace) -> None:
 
 def _print_lengths(route: str, result: dict, loop_mm: float) -> None:
     print(f"{route}: {'sensor':30} {'mm':>8} {'+-mm':>6} {'in':>7} {'laps':>5}")
-    for sensor in route_from_sw5(route):
+    for sensor in route_from_start(route):
         mm, spread, n = result[sensor]
         print(f"{sensor:36} {mm:8.0f} {spread:6.0f} {mm / MM_PER_IN:7.1f} {n:5d}")
     print(f"{'total':36} {sum(v[0] for v in result.values()):8.0f}   (plan loop {loop_mm:.0f})")
@@ -409,9 +423,11 @@ def main() -> None:
         loop_mm, pins = plan(route)
     except plan_routes.PlanRouteError as exc:
         raise SystemExit(f"infer_block_lengths: {exc}") from exc
+    if a.locate or a.pass_log:
+        with_located = [r for r in sorted(analyze.ROUTES) if analyze.pass_stretch(r)]
+        if not a.locate or route not in with_located:
+            ap.error("--pass-log goes with --locate, and --locate with --route %s" % " or ".join(with_located))
     if a.pass_log:
-        if not a.locate or route != "loop2":
-            ap.error("--pass-log goes with --locate and --route loop2")
         if not report_passes(a.pass_log, route, pins):
             raise SystemExit("no usable pass in the logs")
         return
@@ -423,15 +439,15 @@ def main() -> None:
         ),
         loop_mm,
         pins,
-        route_from_sw5(route),
+        route_from_start(route),
     )
     _print_lengths(route, result, loop_mm)
     only = _rows_to_write(route, names, result, a.overwrite)
     if a.locate:
-        for t, (pos, before) in locate(result, pins, route_from_sw5(route)).items():
+        for t, (pos, before) in locate(result, pins, route).items():
             print(
-                f"locate: OS {t} centre {pos:.0f} mm from Switch 5's points, "
-                f"{before:.0f} mm before OS Switch 15's centre"
+                f"locate: OS {t} centre {pos:.0f} mm from {route_start(route)}'s points, "
+                f"{before:.0f} mm before OS {_stretch(route).after}'s centre"
             )
     if a.apply:
         try:

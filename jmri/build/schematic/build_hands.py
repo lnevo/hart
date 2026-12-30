@@ -32,9 +32,9 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS and hartlib paths
-from hartlib.layout import permanent_numbers, railroad  # noqa: E402  the plan overrides and switches.csv, read and checked once
+from hartlib.layout import levels, permanent_numbers, railroad  # noqa: E402  the plan overrides and switches.csv, read and checked once
 
-GRAPH = pd.GRAPHS / "main.json"
+GRAPH = pd.DATA / levels.PLAN_GRAPHS["main_upper"]
 OVERRIDES = railroad.Sources.under().plan_overrides
 OUT = railroad.Sources.under().switches
 

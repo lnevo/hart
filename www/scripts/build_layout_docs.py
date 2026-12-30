@@ -72,9 +72,16 @@ Master = dict[tuple[str, str], DeviceRow]  # master_rows: {(level cell, id): row
 # its label); layout_docs_labels.columns.csv describes the file. A new section needs its row there.
 LABELS_CSV = PORTAL / "scripts/layout_docs_labels.csv"
 LABEL_COLUMNS = ["id", "label"]
-# The sections whose lengths the page's text states (facts)
-YARD = ("block:15B-23B", "block:17C-29C", "block:19C-27C", "block:21C-25C", "block:21B-25B")  # Y1 to Y5
-RS1, SIDING = "block:1A-23A#1+1A-23A#2", "block:5C-7B"
+
+
+def _block_ids(*numbers: str) -> tuple[str, ...]:
+    now = permanent_numbers.read()
+    return tuple(permanent_numbers.filled(n, now, "build_layout_docs.py") for n in numbers)
+
+
+# The sections whose lengths the page's text states (facts), by permanent number
+YARD = _block_ids("N0104", "N0100", "N0101", "N0102", "N0103")  # Y1 to Y5
+RS1, SIDING = _block_ids("N0099", "N0105")
 PLANS = sorted(DRAWINGS.glob("P*.svg"))  # the plans, each labelled with every lower level switch number
 # A switch label on the plans: "Sw <n>" on P0; on P1 to P5 a number in the labels' bold grey, which no other number has
 P0_LABEL = re.compile(r"Sw (\d+)")

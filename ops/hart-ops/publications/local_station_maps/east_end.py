@@ -2,7 +2,7 @@
 
 8×5 landscape printable schematic at the LED pitch of
 docs/benchwork/station_maps_3d/Toggle_Dimensions.png in true print inches (kit.PX_PER_IN):
-dots Ø 3/16″ (kit.DOT_R); switch 111 has two LEDs, its mid point 3/8″ from each track along the
+dots Ø 3/16″ (kit.DOT_R); the crossover has two LEDs, its mid point 3/8″ from each track along the
 diagonal (kit.STEP_2LED); the yard ladder has one LED, 3/4″ between adjacent points (kit.STEP_1LED).
 """
 
@@ -14,6 +14,7 @@ from typing import NamedTuple
 from PIL import Image, ImageDraw, ImageFont
 
 import crew_master
+from plan_names import printed
 
 from .kit import (
     ARIAL_BOLD,
@@ -28,7 +29,6 @@ from .kit import (
     SHEET_W,
     STEP_1LED,
     STEP_2LED,
-    SWNUM,
     YARD_BLOCK_H,
     Hooks,
     Point,
@@ -43,18 +43,10 @@ from .kit import (
     _yard_rows,
 )
 
-# The industry tracks of the East End ladder: crew-master colour ids and the loads printed
-# under each rail.
-TRACK_INDUSTRIES: tuple[tuple[str, tuple[str, ...], str], ...] = (
-    ("Track S-1", ("yellow",), "Pellets  ·  Chemicals  ·  Shipping"),
-    ("Track S-2", ("red", "green"), "LPG  ·  Crane  ·  Team"),
-    ("Track S-3", ("pink",), "Cement  ·  Aggregate"),
-    ("Track S-4", ("purple",), "Coal  ·  Carbon  ·  Chemical"),
-)
 LABEL_W = 110  # track-label column west of the rails
 CHIP_SIZE = 28
-# Ladder switches (old 100-series ids, printed through SWNUM) and the rail each one sits on.
-LADDER_SWITCHES = ((110, 1), (109, 2), (108, 3), (107, 4))
+# The ladder's switches, by permanent number, and the rail each one sits on.
+LADDER_SWITCHES = (("N0010", 1), ("N0009", 2), ("N0026", 3), ("N0008", 4))
 
 
 class _Fonts(NamedTuple):
@@ -80,11 +72,11 @@ class _Yard(NamedTuple):
     ys: tuple[float, ...]  # Main West, S-R, S-1 … S-4, Main East
     x_left: float
     x_right: float
-    top: Point  # ladder top (switch 110)
+    top: Point  # ladder top, on S-R
     bot: Point  # ladder foot on S-4
-    sw111_top: Point  # 111 on Main West
-    sw111_bot: Point  # 111 on S-R
-    x_east: float  # switch 33 (old 112) on the East Lead
+    xover_top: Point  # the crossover on Main West
+    xover_bot: Point  # the crossover on S-R
+    x_east: float  # the East Lead's switch
     me_turn_x: float  # Main East turns up to the East Lead here
     yard_ends: list[float]  # where S-1 … S-4 meet the ladder
 
@@ -101,16 +93,17 @@ class _Yard(NamedTuple):
 
 
 def industry_rows() -> list[IndustryRow]:
-    """TRACK_INDUSTRIES with the industry names and colour labels from the crew master."""
-    swatch = crew_master.swatches(crew_master.load())
+    """The crew master's East End industry tracks with their industry names and colour labels."""
+    master = crew_master.load()
+    swatch = crew_master.swatches(master)
     return [
         IndustryRow(
-            track,
+            printed(number),
             "  ·  ".join(swatch[c].dest for c in color_ids),
             [(swatch[c].label, swatch[c].fill) for c in color_ids],
             loads,
         )
-        for track, color_ids, loads in TRACK_INDUSTRIES
+        for number, color_ids, loads in crew_master.track_industries(master, "east-end")
     ]
 
 
@@ -122,20 +115,20 @@ def _yard() -> _Yard:
     # Ladder: four one-LED steps along the diagonal, S-R to S-4.
     top = (cx + 2 * LADDER_DX_STEP, ys[1])
     bot = (cx - 2 * LADDER_DX_STEP, ys[5])
-    # 111 has the ladder's vertical gap, so the same horizontal run per track step.
-    sw111_top = (top[0] - 220, ys[0])
-    sw111_bot = (sw111_top[0] + LADDER_DX_STEP, ys[1])
+    # The crossover has the ladder's vertical gap, so the same horizontal run per track step.
+    xover_top = (top[0] - 220, ys[0])
+    xover_bot = (xover_top[0] + LADDER_DX_STEP, ys[1])
     yard_ends = [_ladder_x_at(top, bot, ys[i]) for i in range(2, 6)]
     x_east, me_turn_x = _east_lead_switch(top, bot, ys, yard_ends)
-    return _Yard(ys, x_left, x_right, top, bot, sw111_top, sw111_bot, x_east, me_turn_x, yard_ends)
+    return _Yard(ys, x_left, x_right, top, bot, xover_top, xover_bot, x_east, me_turn_x, yard_ends)
 
 
 def _east_lead_switch(top: Point, bot: Point, ys: tuple[float, ...], yard_ends: list[float]) -> tuple[float, float]:
-    """x of switch 33 on the East Lead and of the Main East turn below it.
+    """x of the East Lead's switch and of the Main East turn below it.
 
     Main East climbs to the lead parallel to the ladder. The turn is first pushed 28 px clear
-    of the yard ends; when that moves switch 33 more than 1 px from one LED step east of 110,
-    the exact step wins and the turn follows it.
+    of the yard ends; when that moves the switch more than 1 px from one LED step east of the
+    ladder top, the exact step wins and the turn follows it.
     """
     ladder_dx = bot[0] - top[0]
     ladder_dy = bot[1] - top[1]
@@ -150,34 +143,34 @@ def _east_lead_switch(top: Point, bot: Point, ys: tuple[float, ...], yard_ends: 
     return x_east, me_turn_x
 
 
-def _draw_ladder_and_111(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -> None:
+def _draw_ladder_and_crossover(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -> None:
     _line(draw, g.top, g.bot, w=RAIL_W)
-    for num, row in LADDER_SWITCHES:
+    for number, row in LADDER_SWITCHES:
         y_t = g.ys[row]
-        _sw_badge(draw, (g.ladder_x_at(y_t) - 36, y_t - 28), str(SWNUM.get(num, num)), fonts.sw)
+        _sw_badge(draw, (g.ladder_x_at(y_t) - 36, y_t - 28), printed(number), fonts.sw)
     _dot(draw, g.top, r=DOT_R)
 
-    _line(draw, g.sw111_top, g.sw111_bot, w=RAIL_W)
-    # The mid point sits exactly one 2-LED step from the Main West point along 111.
-    d111 = math.hypot(g.sw111_bot[0] - g.sw111_top[0], g.sw111_bot[1] - g.sw111_top[1])
-    ux = (g.sw111_bot[0] - g.sw111_top[0]) / d111
-    uy = (g.sw111_bot[1] - g.sw111_top[1]) / d111
-    mid = (g.sw111_top[0] + ux * STEP_2LED, g.sw111_top[1] + uy * STEP_2LED)
+    _line(draw, g.xover_top, g.xover_bot, w=RAIL_W)
+    # The mid point sits exactly one 2-LED step from the Main West point along the crossover.
+    length = math.hypot(g.xover_bot[0] - g.xover_top[0], g.xover_bot[1] - g.xover_top[1])
+    ux = (g.xover_bot[0] - g.xover_top[0]) / length
+    uy = (g.xover_bot[1] - g.xover_top[1]) / length
+    mid = (g.xover_top[0] + ux * STEP_2LED, g.xover_top[1] + uy * STEP_2LED)
     _dot(draw, mid, r=DOT_R)
-    _sw_badge(draw, (mid[0] - 78, mid[1] - 4), "23", fonts.sw)
+    _sw_badge(draw, (mid[0] - 78, mid[1] - 4), printed("N0048"), fonts.sw)
 
 
 def _draw_main_west_and_sr(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -> None:
     y_mw = g.ys[0]
     _line(draw, (g.x_left, y_mw), (g.x_right, y_mw), w=RAIL_W)
-    _dot(draw, g.sw111_top, r=DOT_R)
+    _dot(draw, g.xover_top, r=DOT_R)
     _arrow(draw, (g.x_left, y_mw), direction="left", size=14)
     _label(draw, (g.x_left + 2, y_mw - 26), "to Brick", fonts.note, anchor="lt", fill=INK)
     _arrow(draw, (g.x_right, y_mw), direction="right", size=14)
 
     _line(draw, (g.x_left, g.ys[1]), (g.top[0], g.ys[1]), w=RAIL_W)
-    _dot(draw, g.sw111_bot, r=DOT_R)
-    g.track_label(draw, g.ys[1], "Track S-R", fonts.track)
+    _dot(draw, g.xover_bot, r=DOT_R)
+    g.track_label(draw, g.ys[1], printed("N0104"), fonts.track)
 
 
 def _draw_dual_industry(
@@ -247,11 +240,11 @@ def _draw_main_east(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -> None:
 
 
 def _draw_east_lead(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -> None:
-    """S-R east from 110 to switch 33, then the East Lead to the edge, toward Princess."""
+    """S-R east from the ladder top to the lead's switch, then the East Lead to the edge, toward Princess."""
     lead_y = g.lead_y
     _line(draw, (g.top[0], g.ys[1]), (g.x_east, lead_y), w=RAIL_W)
-    # Badge clearance as at 110: offset west of the junction, off the rail.
-    _sw_badge(draw, (g.x_east - 36, lead_y - 28), "33", fonts.sw)
+    # Badge clearance as at the ladder top: offset west of the junction, off the rail.
+    _sw_badge(draw, (g.x_east - 36, lead_y - 28), printed("N0019"), fonts.sw)
     _dot(draw, (g.x_east, lead_y), r=DOT_R)
     _line(draw, (g.x_east, lead_y), (g.x_right, lead_y), w=RAIL_W)
     lead_label_x = (g.x_east + g.x_right) / 2
@@ -263,7 +256,7 @@ def _draw_east_lead(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -> None:
 
 
 def draw_industries(title: str, hooks: Hooks) -> Image.Image:
-    """The East End sheet titled ``title``: ladder and 111, Main West, the industry tracks, Main East, the East Lead."""
+    """The East End sheet titled ``title``: ladder and crossover, Main West, the industry tracks, Main East, the East Lead."""
     img, draw = hooks.canvas(SHEET_W, SHEET_H)
     fonts = _Fonts(
         track=hooks.font(ARIAL_BOLD, 22),
@@ -274,8 +267,8 @@ def draw_industries(title: str, hooks: Hooks) -> Image.Image:
     )
     rows = industry_rows()
     g = _yard()
-    _title(draw, g.top[0], title, hooks)  # centred over switch 110
-    _draw_ladder_and_111(draw, g, fonts)
+    _title(draw, g.top[0], title, hooks)  # centred over the ladder top
+    _draw_ladder_and_crossover(draw, g, fonts)
     _draw_main_west_and_sr(draw, g, fonts)
     _draw_industry_tracks(draw, g, fonts, rows)
     _draw_main_east(draw, g, fonts)

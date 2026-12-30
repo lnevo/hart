@@ -28,6 +28,9 @@ use("ops/station_maps/scripts")
 import sheet_kit  # noqa: E402  (sibling module)
 from sheet_kit import Corner, Point  # noqa: E402
 
+use(sheet_kit.PUBLICATIONS_REL)
+from plan_names import bare, printed  # noqa: E402
+
 ROOT = paths.REPO_ROOT
 SRC = ROOT / "ops/station_maps/maps/src/south_yard_sheet.png"
 OUT_CATS = ROOT / "ops/station_maps/maps/Neville_Island_Station_Map_South_Yard_0.png"
@@ -88,11 +91,11 @@ TRACK_NAME_COVER_X = (1452, 1598)  # left and right of the white box over each o
 TRACK_NAME_HALF_H = 16
 TRACK_NAME_X = 1456
 TRACK_NAMES = (
-    (225, "Track S-R"),
-    (371, "Track S-1"),
-    (516, "Track S-2"),
-    (662, "Track S-3"),
-    (808, "Track S-4"),
+    (225, printed("N0104")),
+    (371, printed("N0100")),
+    (516, printed("N0101")),
+    (662, printed("N0102")),
+    (808, printed("N0103")),
 )
 OLD_LABELS = (
     (201, 199, 108, 16),  # West Lead
@@ -103,12 +106,12 @@ PAD_BADGE, PAD_EH_STUB, PAD_LABEL = 8, 2, 3
 
 FROGS = (SW7_TOP, SW7_MID, SW7_BOT, SW13, SW15, SW17, SW19, SW21)
 BADGES: tuple[tuple[Point, str, Corner], ...] = (
-    (SW7_MID, "7", "w"),
-    (SW13, "13", "e"),
-    (SW15, "15", "ne"),
-    (SW17, "17", "ne"),
-    (SW19, "19", "ne"),
-    (SW21, "21", "ne"),
+    (SW7_MID, printed("N0047"), "w"),
+    (SW13, printed("N0024"), "e"),
+    (SW15, printed("N0015"), "ne"),
+    (SW17, printed("N0018"), "ne"),
+    (SW19, printed("N0020"), "ne"),
+    (SW21, printed("N0013"), "ne"),
 )
 EH_LABEL_DX = 72  # EH-1..3 names sit this far east of the EH west ends
 EH_LABEL_GAP = 6
@@ -160,10 +163,10 @@ def draw_engine_house(d: ImageDraw.ImageDraw) -> None:
 
     f_eh = _font(13, bold=True)
     f_track = _font(18, bold=True)
-    for name, y in (("EH-1", Y_EH1), ("EH-2", Y_EH2), ("EH-3", Y_EH3)):
-        d.text((X_EH + EH_LABEL_DX, y - EH_LABEL_GAP), name, font=f_eh, fill=INK, anchor="ms")
-    d.text((X_SCALE_LABEL, Y_WL - TRACK_LABEL_GAP), "Scale", font=f_track, fill=INK, anchor="ms")
-    d.text(((SW7_TOP[0] + SW13[0]) / 2, Y_WL - TRACK_LABEL_GAP), "Barn", font=f_track, fill=INK, anchor="ms")
+    for number, y in (("N0089", Y_EH1), ("N0090", Y_EH2), ("N0091", Y_EH3)):
+        d.text((X_EH + EH_LABEL_DX, y - EH_LABEL_GAP), bare(number), font=f_eh, fill=INK, anchor="ms")
+    d.text((X_SCALE_LABEL, Y_WL - TRACK_LABEL_GAP), bare("N0105"), font=f_track, fill=INK, anchor="ms")
+    d.text(((SW7_TOP[0] + SW13[0]) / 2, Y_WL - TRACK_LABEL_GAP), bare("N0087"), font=f_track, fill=INK, anchor="ms")
 
 
 def stamp_switches(d: ImageDraw.ImageDraw) -> None:

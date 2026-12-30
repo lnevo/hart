@@ -107,6 +107,19 @@ def _x_window(
     return min(allx), max(allx)
 
 
+def _clip(s: Segment, lo: float, hi: float) -> Segment | None:
+    """The part of a segment between x `lo` and `hi`, None when none of it is."""
+    (ax, ay), (bx, by) = s.a, s.b
+    if max(ax, bx) < lo or min(ax, bx) > hi:
+        return None
+
+    def cut(x: float, y: float) -> Point:
+        edge = min(max(x, lo), hi)
+        return (x, y) if edge == x else (edge, ay + (by - ay) * (edge - ax) / (bx - ax))
+
+    return s._replace(a=cut(ax, ay), b=cut(bx, by))
+
+
 def _visible(geometry: Geometry, xmin: float, xmax: float) -> Visible:
     _pp, _legs, turnouts, segs, signals, stations = geometry
 
@@ -114,7 +127,7 @@ def _visible(geometry: Geometry, xmin: float, xmax: float) -> Visible:
         return xmin - PAD <= x <= xmax + PAD
 
     return Visible(
-        segs=[s for s in segs if inside(s.a[0]) or inside(s.b[0])],
+        segs=[c for s in segs if (c := _clip(s, xmin - PAD, xmax + PAD))],
         turnouts=[t for t in turnouts if inside(t["cen"][0])],
         signals=[s for s in signals if inside(s["x"])],
         stations=[s for s in stations if inside(s["x"])],
