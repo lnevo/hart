@@ -68,15 +68,14 @@ Round 1 is analysis, proposals and the small rule cuts. It removes no data and n
 Sub-projects 1 to 3:
 
 - The owner's read of #3650 (draft).
-- Owner's ruling: `panel-tracer.md` allows a read-only `ssh pi`, and `AGENTS.md` Safety allows defined host scripts only. The lead's pick is to bring the agent file in line.
-- The 25 enforcer test files kept in CI were not reviewed.
-- `unit_order.py` now shuffles only the test jobs CI still runs, and is a candidate to remove.
-- Whether `make triage` still has a user. #3647 kept it for the findings of a Codex review.
-- A failed guard shows its run as "cancelled" on GitHub, which cost about ten minutes on #3639.
+- `panel-tracer.md` no longer allows a read-only `ssh pi` (#3657). `.claude/hooks/subagent_guard.py`, `guards.json` and `brief-reference.md:47` still allow read-only ssh for the read-only agents.
+- The 25 enforcer test files were reviewed on 2026-12-30. They cost about 45 of the 145 job-seconds of the `checks` step, so they are not the 2 minutes. The owner has four choices to make: entries that do not test their ruling (R10, R21), files to take out of CI, a trim of the two deploy-gate files, and the LAN-address half of `test_private_hosts`.
+- `make triage` is deleted (#3660). `handoff-notes.md` says a Codex review's findings go through a lane run, and `lane.js` has no input for outside findings.
+- A failed guard no longer cancels the run, and `unit_order.py` is removed (#3662). Nobody has watched a real failed-guard run on GitHub since. The comment at `factory/agent/report_cards_project.py:87` about cancelled runs will go stale.
 - `/done` no longer lists the paths that got a high review. They get the depth the `lane` workflow picks unless added to `factory/ci/risky_paths.csv`.
-- Old names remain in `lcos_nodes.csv` ("+ balloon"), `cats_turnout_io.py`, `render_le_layout.py`, `mast_cells.csv`, `briefing.json` and `publications.json` ("upper level").
-- `docs/ops/README.md` cannot be edited, because the golden publications step compares it byte for byte.
-- `factory/agent/decisions_ask.py` still names the Superintendent.
+- Old names were fixed in data and code (#3659, #3663). Left: `mast_cells.csv` rows 23-24 (parked with the USS board, no clear new name), `render_le_layout.py` lines 95-103, and the "+ balloon" comment at `build_hart_signal_heads.py:17`.
+- `docs/ops/README.md` can be edited (#3658). `STS_TO_JMRI.md`, `OPSPRO_FOLLOWUP.md` and `SESSION4_PUNCH_LIST.md` in `docs/ops/` have no `source` entry in `golden.toml` either.
+- `factory/agent/decisions_ask.py` keeps the inbox name `Superintendent` (its comments now say the lead, #3663); `session_inbox.py:81` and `golden_warm.py:87` still say it.
 - A reviewer saw `test_body_file_in_the_hart_cache_accepted` fail in a scratch clone of main. The cause was not looked at.
 - Offered and not started: a golden check that accepts an intended output change, a workflow to review the enforcer list, a workflow to find tests to delete, and an update of the "Lighter factory plan" artifact.
 
@@ -88,7 +87,7 @@ Sub-project 5:
 
 Round 1 launched 2026-12-29 16:58. Results come to each lead's own window.
 
-Rules, controls and tests, 2026-12-30: start-up and `make orient` are shorter (#3613). CI runs one `checks` job without the tool tests (#3627, #3631, #3640). The System Map replaced the organization chart (#3630, #3632, #3634, #3639). Stale text was corrected (#3633, #3635, #3636, #3638, #3641, #3642). The Build times page (#3644), `make capacity` (#3645), the review rule (#3647) and the Build times headline (#3649) landed. #3650 is a draft. Next lead: take up the owner's read of #3650 and the `panel-tracer` ruling.
+Rules, controls and tests, 2026-12-30: start-up and `make orient` are shorter (#3613). CI runs one `checks` job without the tool tests (#3627, #3631, #3640). The System Map replaced the organization chart (#3630, #3632, #3634, #3639). Stale text was corrected (#3633, #3635, #3636, #3638, #3641, #3642). The Build times page (#3644), `make capacity` (#3645), the review rule (#3647) and the Build times headline (#3649) landed. The owner's seven picks of 2026-12-30 landed: `panel-tracer` (#3657), `docs/ops/README.md` (#3658), old names (#3659, #3663), `make triage` deleted (#3660), `unit_order.py` removed and no cancel on a failed guard (#3662). The enforcer tests were reviewed and the owner has the list. Next lead: take up the owner's four choices on the enforcer tests.
 
 Ways of working closed 2026-12-30. The state of who works on what is in the job and lead records (#3591, #3593, #3599, #3600, #3605). Small jobs run on the Mac or headless on Windows; Cloud Engineer 1 takes work only when both are busy (#3607, #3622). The Windows Engineer code is out of `make clear-engineer`, and `make job-close` ends a remote job (#3625).
 
