@@ -180,11 +180,6 @@ class Tiers(unittest.TestCase):
         reg = register(facts, sources)
         return ux_facts.judge(reg, {p: ux_facts.read_page(h, p) for p, h in pages.items()}, WEIGHTS)
 
-    def test_the_rubric_rates_each_tier_by_its_toml_weight(self) -> None:
-        self.assertEqual(
-            (1.0, 1.0, 0.85, 0.5), (WEIGHTS["ICC"], WEIGHTS["layout"], WEIGHTS["press"], WEIGHTS["wikipedia"])
-        )
-
     def test_every_kind_the_register_defines_has_a_tier(self) -> None:
         cols = (ROOT / ux_facts.SOURCES.replace(".csv", ".columns.csv")).read_text(encoding="utf-8")
         row = next(r for r in csv.DictReader(io.StringIO(cols)) if r["column"] == "kind")

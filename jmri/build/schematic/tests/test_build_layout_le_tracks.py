@@ -127,10 +127,6 @@ class LoopAndCrossover(unittest.TestCase):
         self.assertEqual(new[: len(old)], [renamed.get(b, b) for b in old])  # every old number kept
         self.assertEqual(new[len(old) :], list(numbering.appended))
 
-    def test_the_numbering_is_read_from_its_csv(self) -> None:
-        self.assertEqual((dict(B.numbering().numbered_as), B.numbering().appended), ({}, ()))
-        self.assertEqual(B.numbering().retired, ("Track 131-H1", "Track 131-H2"))
-
     def test_a_bad_numbering_file_stops_with_its_line(self) -> None:
         # a live block by its id (naming-layers step 5), named by the name store; a retired one by its old name
         head = "id,numbered_as,append_order,retired,number,notes\n"

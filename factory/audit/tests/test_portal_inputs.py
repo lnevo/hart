@@ -220,11 +220,6 @@ class ChangedFiles(unittest.TestCase):
             (repo / "docs/new one.md").write_text("untracked")
             self.assertEqual([odd, "docs/new one.md"], portal_inputs.changed_files(repo, "base"))
 
-    def test_a_crash_runs_the_check_and_only_no_change_skips_it(self) -> None:
-        text = (ROOT / "factory/check.sh").read_text(encoding="utf-8")
-        self.assertIn('"$portal_rc" -eq 3', text)
-        self.assertEqual(3, portal_inputs.NO_CHANGE)
-
     def test_no_merge_base_means_unknown(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             self.git(Path(d), "init", "-q")

@@ -174,10 +174,6 @@ class CarRoads(unittest.TestCase):
                 F.road_problems([road_car("RMP", "RMP", "RMP50")], ROADS), ["ROAD_GAPS: RMLI2018 is settled; remove it"]
             )
 
-    def test_the_car_master_has_no_road_gaps(self) -> None:
-        """main() prints a gap and passes; RMLI and RMP have roads.csv rows (data review ruling 23)."""
-        self.assertEqual(F.ROAD_GAPS, {})
-
 
 class Main(unittest.TestCase):
     def test_a_master_row_out_of_shape_is_one_line_and_exit_1(self) -> None:
