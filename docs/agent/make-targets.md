@@ -265,19 +265,13 @@ The status portal as it will look once branches merge: origin/main with each mer
 
 `make housekeeping [DRY=1]`
 
-Runs the worktree sweep and the owner alarms (main red twice, portal stale, a worktree kept over 24 h). Notes over 30 days old are moved to `.claude/progress/archive` and kept for good. Logs, per-session context files and Codex job folders over 30 days old are deleted (`age_prune.py`), as are worktrees held for 30 days (`held_prune.py`) and merged local branches (`git branch -d`). `DRY=1` names them only. Cron runs it hourly.
-
-### session-watch
-
-`make session-watch [DRY=1] [TYPE=1]`
-
-One pass of the session watch (launchd runs it every few minutes; plist: `session_watch.py plist`; not installed by a target). It writes to `~/.cache/hart/inbox`: context alerts at 50% and at each 10 points more (firmer from 70%), a red or unlanded agent PR and a stale `desk-state.md`. `DRY=1` prints the alerts and writes nothing. `TYPE=1` types a pointer into the tab of a role with no `inbox-wait`.
+Runs the worktree sweep and the owner alarms (main red twice, portal stale). Notes over 30 days old are moved to `.claude/progress/archive` and kept for good. Logs, per-session context files and Codex job folders over 30 days old are deleted (`age_prune.py`), as are worktrees held for 30 days (`held_prune.py`) and merged local branches (`git branch -d`). `DRY=1` names them only. Cron runs it hourly.
 
 ### inbox-wait
 
 `make inbox-wait ROLE=<role>`
 
-Blocks (a sleep-loop, no tokens) until the inbox of `ROLE` (desk, superintendent or a session name) holds unread alerts, prints them and exits. Run it as a background shell and start it again after handling the alert.
+Blocks (a sleep-loop, no tokens) until the inbox of `ROLE` (desk, superintendent or a session name) holds unread lines, prints them and exits. Run it as a background shell and start it again after handling them.
 
 ### ux-measure
 
