@@ -143,6 +143,7 @@ counted = [
 # that page's record may differ. One kind, since the first kind whose glob matches a path wins. data/gallery.json is
 # listed too: its titles and captions are in the index, and data/publications.json for the blurbs of the Documents
 # page's shelf. So a PR that edits publications.json and no page, tables, gallery or lineage file frees the whole index.
+# The crew master is listed for the text of the crew pages' no-JS copies.
 [[kind]]
 name = "counts"
 paths = ["site/search-index.json"]
@@ -150,6 +151,7 @@ source = [
   "www/**/*.html", "www/data/gallery.json", "www/data/chartiers-lineage.json", "www/data/plants-lineage.json",
   "www/data/publications.json", "jmri/layouts/hart/output/tables.xml",
   "docs/benchwork/main_level/lumber_cut_list*.html", "www/scripts/repo_guide_page.py",
+  "ops/hart-ops/data/crew.json",
 ]
 counted = [
   "wiki/rulings.toml",
@@ -209,6 +211,27 @@ source = [
 name = "source"
 paths = ["site/railroads/index.html"]
 source = ["www/data/chartiers-lineage.json"]
+
+# source: the no-JS copies of the CK1 and industries pages are built from the crew master, so they may differ when the
+# PR's diff touches it.
+[[kind]]
+name = "source"
+paths = ["site/crew/ck1/index.html", "site/crew/industries/index.html"]
+source = ["ops/hart-ops/data/crew.json"]
+
+# source: the CK1 crew sheet prints the crew master, so it may differ when the PR's diff touches it. Ahead of the zip
+# kind, as the Operator Primer below.
+[[kind]]
+name = "source"
+paths = ["outputs/docs/ops/Neville_Island_Crew_CK1.docx"]
+source = ["ops/hart-ops/data/crew.json"]
+
+# source: the Operator Sheet takes its yard and dispatcher pages from operator_sheet_data.py, so it may differ when the
+# PR's diff touches that file.
+[[kind]]
+name = "source"
+paths = ["outputs/docs/ops/HART_Operator_Sheet.docx"]
+source = ["ops/hart-ops/publications/operator_sheet_data.py"]
 
 # source: the printed Operator Primer is built from operator_primer.json and holds the whole railroad map, so it may
 # differ when the PR's diff touches that file, the builder or the map's script; otherwise its zip members must match (a source kind compares an Office file as the zip kind
