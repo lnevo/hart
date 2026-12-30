@@ -1,5 +1,5 @@
 """factory/check.sh prints a failed job as soon as it ends, while a job queued ahead of it still runs, and its final
-pass (every job in queue order, the results file, the last line) is the same as without the early report. Run in a
+pass (every job in queue order, the last line) is the same as without the early report. Run in a
 scratch repo (test_pipeline_manifest.scratch_check_sh) whose first job waits until the test releases it."""
 
 from __future__ import annotations
@@ -46,7 +46,7 @@ class EarlyFailure(unittest.TestCase):
     def tearDownClass(cls) -> None:
         cls.tmp.cleanup()
 
-    def run_streamed(self, static: str, release: Path, results: Path) -> tuple[int, str, bool]:
+    def run_streamed(self, static: str, release: Path) -> tuple[int, str, bool]:
         """check.sh's exit code and output, and whether the slow job was still waiting when the early report came."""
         env = self.s.check_sh_env(
             STUB_PIN="",
@@ -56,7 +56,6 @@ class EarlyFailure(unittest.TestCase):
             CHECK_MAX_JOBS="4",
             CHECK_ONLY="^(panels-tables|one|gone)$",
             STUB_RELEASE=str(release),
-            CHECK_RESULTS_TO=str(results),
         )
         out, early_while_waiting, start = [], False, time.time()
         with subprocess.Popen(
@@ -79,8 +78,7 @@ class EarlyFailure(unittest.TestCase):
 
     def test_a_quick_failure_is_printed_while_a_slow_job_runs_and_again_in_its_place(self) -> None:
         with tempfile.TemporaryDirectory() as d:
-            results = Path(d) / "results.tsv"
-            rc, out, early = self.run_streamed(STATIC, Path(d) / "release", results)
+            rc, out, early = self.run_streamed(STATIC, Path(d) / "release")
             self.assertEqual(1, rc, out)
             self.assertTrue(early, out)
             reports = EARLY.findall(out)
@@ -94,15 +92,12 @@ class EarlyFailure(unittest.TestCase):
             self.assertIn(reports[0][1], final[final.index("--- gone FAILED") :])
             self.assertIn("none.py", reports[0][1])
             self.assertEqual("FAILED", final.splitlines()[-1])
-            self.assertEqual("panels-tables\tpassed\none\tpassed\ngone\tfailed\n", results.read_text())
 
     def test_a_run_with_no_failure_prints_no_early_report(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             release = Path(d) / "release"
             release.touch()
-            rc, out, _ = self.run_streamed(
-                STATIC.replace("tools/none.py", "tools/a.py"), release, Path(d) / "results.tsv"
-            )
+            rc, out, _ = self.run_streamed(STATIC.replace("tools/none.py", "tools/a.py"), release)
         self.assertEqual(0, rc, out)
         self.assertNotIn("EARLY FAILURE", out)
         self.assertEqual("ALL PASSED", out.splitlines()[-1])

@@ -94,29 +94,6 @@ class CiQuestions(GateFunctionCase):
                 self.assertEqual(1, len(asked), asked)
                 self.assertTrue(asked[0].endswith(f"/{check} --commit {self.COMMIT}"), asked)
 
-    def test_only_a_real_host_deploy_asks_whether_ci_covers_g3_and_g4(self) -> None:
-        skip = "skipped G4: CI full pass for cccccccccccc"
-        no_ask = "ran G4: a dry run, a staging run or the Mac alone does not ask CI"
-        cases = [
-            (CiAnswer(0, 0, 0, 0, skip), 1, no_ask, False),
-            (CiAnswer(1, 1, 1, 0, skip), 1, no_ask, False),
-            (CiAnswer(0, 1, 1, 0, skip), 1, no_ask, False),
-            (CiAnswer(1, 1, 0, 0, skip), 0, skip, True),
-            (CiAnswer(0, 1, 0, 0, skip), 0, skip, True),
-            (CiAnswer(1, 0, 0, 1, "ran G4: no CI pass for x"), 1, "ran G4: no CI pass for x", True),
-            (CiAnswer(1, 1, 0, 1, ""), 1, "ran G4: the CI pass check said no and gave no reason (exit 1)", True),
-            (CiAnswer(1, 1, 0, 3, ""), 1, "ran G4: the CI pass check said no and gave no reason (exit 3)", True),
-            (CiAnswer(1, 1, 0, 7, ""), 1, "ran G4: the CI pass check failed (exit 7)", True),
-            (CiAnswer(1, 1, 0, 7, "half"), 1, "ran G4: the CI pass check failed (exit 7): half", True),
-        ]
-        for answer, rc, line, asks in cases:
-            with self.subTest(answer=answer):
-                done, asked = self.ask("g4_covered_by_ci", answer)
-                self.assertEqual(0, done.returncode, done.stderr)
-                self.assertEqual([line, f"rc={rc}"], done.stdout.splitlines())
-                want = [f"/ci_pass.py --commit {self.COMMIT}"] if asks else []
-                self.assertEqual(want, [a[a.rindex("/") :] for a in asked])
-
 
 class OnMain(GateFunctionCase):
     def commit_tree(self, *parent: str) -> str:

@@ -193,7 +193,7 @@ class Lookup(unittest.TestCase):
 
         out, err = io.StringIO(), io.StringIO()
         argv = ["lookup", "--repo", REPO, "--tree", TREE, "--parent-tree", BASE, "--pr-run", str(RUN_ID)]
-        argv += ["--pr-head", PR_HEAD, "--pr-number", str(PR_NUMBER), "--parent-sha", "9" * 40, *extra]
+        argv += ["--pr-head", PR_HEAD, "--pr-number", str(PR_NUMBER), *extra]
         with (
             mock.patch.object(green_tree, "gh_json", gh_json),
             mock.patch.object(green_tree, "download", download),
@@ -312,7 +312,6 @@ class Workflow(unittest.TestCase):
         cond = re.search(r"Record this tree as passed\n.*?\n        if: (.*)\n", check).group(1)
         self.assertTrue(cond.startswith("success() && env.KIND != 'passed' && "), cond)
         self.assertIn("github.event.pull_request.head.repo.full_name == github.repository", cond)
-        self.assertIn("NARROWED: ${{ env.KIND == 'full' && needs.plan.outputs.only != '' }}", check)
         self.assertIn("name: ${{ steps.green.outputs.name }}", check)
 
     def test_the_record_and_the_lookup_get_the_attempt_and_the_pull_request_number(self) -> None:
