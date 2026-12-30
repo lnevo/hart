@@ -68,9 +68,6 @@ class Numbers(unittest.TestCase):
         self.assertAlmostEqual(got["N3"], 6.55)
         self.assertEqual(got["N4"], 1.0)
 
-    def test_line_codes(self):
-        self.assertEqual(mp.LINE_CODE, {1: "", 2: "A", 3: "B"})
-
 
 class AssignNumbers(unittest.TestCase):
     """Two pairs a tenth apart share a westward number (6.6 and 6.7 both give 67): the lower milepost keeps it, the

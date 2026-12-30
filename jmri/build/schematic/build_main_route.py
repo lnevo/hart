@@ -62,13 +62,12 @@ import publish_draft as pd  # noqa: E402  DATA, GRAPHS and the pinned plugin
 from hartlib.layout import (  # noqa: E402  (publish_draft put tools/hartlib/src on the path)
     hand_lists,
     layer_files,
+    levels,
     track_names,
 )
 
 LINES = pd.DATA / hand_lists.MAIN_LINES_NAME
-GRAPH = pd.DATA / track_names.PLAN_GRAPHS["main_upper"]
 COLUMNS = hand_lists.MAIN_LINE_COLUMNS
-LOWER_LEVEL_GRAPH = pd.DATA / track_names.PLAN_GRAPHS["lower"]
 TIE = 1e-6  # centimetres: two ways this close are a tie
 
 
@@ -285,9 +284,7 @@ def route(plan: Plan, rows: list[dict]) -> list[list[str]]:
     return hops
 
 
-def prepared(
-    overrides: dict, layer: str = "main_upper", graph: Path = GRAPH
-) -> tuple[dict, Callable[[dict, str], str]]:
+def prepared(overrides: dict, layer: str = "main_upper") -> tuple[dict, Callable[[dict, str], str]]:
     """(the plugin's graph with the overrides applied and no main_route, node_ref: how a route names a junction,
     its SchematicError a RouteError)."""
     import build_layout_le as bl
@@ -309,7 +306,7 @@ def prepared(
     # stale or old-form name_main never stops the script that rewrites it
     opts.update({k: v for k, v in layer_files.merged(pd.DATA, main=False)[layer].items() if not k.startswith("_")})
     opts.pop("main_route", None)
-    g = sheet.prepare(json.loads(graph.read_text()), opts, set())
+    g = sheet.prepare(json.loads((pd.DATA / levels.PLAN_GRAPHS[layer]).read_text()), opts, set())
     return g, node_ref
 
 
@@ -380,7 +377,7 @@ def main(argv=None) -> int:
         plan, lines = Plan(g, by_label), read_lines("main_upper")
         hops = route(plan, lines)
         st = layer_files.read("plan_overrides", "lower", pd.DATA)
-        sg, sby = prepared(st, "lower", LOWER_LEVEL_GRAPH)
+        sg, sby = prepared(st, "lower")
         updates = {
             "main_upper": generated_main_upper(hops, milepost_route(plan, lines)),
             "lower": lower_level_keys(st, Plan(sg, sby), read_lines("lower")),
