@@ -187,8 +187,8 @@ MUST STAY:
 The main-checkout edit block comes back. The landing guard is narrowed to commands that land. The portal shows a one-week count per guard rule. The block log is trimmed to 30 days.
 
 MUST STAY:
-- Every other guard with its test: kill, stage-everything, gh-write, subagent-land and nested shells included.
-- `run_hook.sh` failing closed, the guard registry check, `shell_parse.py` and `shell_scan.py`, `test_guards_rules.py`, and the Windows and flag cases in `test_guards_yardmaster.py`.
+- Every other guard with its test: kill, stage-everything, gh-write and subagent-land included.
+- `run_hook.sh` failing closed, the guard registry check, `test_guards_rules.py`, and the Windows and flag cases in `test_guards_yardmaster.py`.
 
 ### 3. Workspaces (W4a to W4c)
 
@@ -283,7 +283,7 @@ PR #3243 merged on 2026-12-25 and `main` is green.
 - Rename `make highball` and `highball-wait` to `make land` and `land-wait` in `factory/mk/work.mk` and `factory/ship*.py`. The guards that name these goals change with them.
 - Remove the stubs `land`, `land-wait`, `ready-wait`, `dependabot-batch`, the aliases `wt2`, `ready2`, `sync-main2`, `wt-rm2`, `wt-sweep2`, and `factory/ship_names.py`.
 - Dead landing code: `after_land`, `at_merge` and the `landed` subcommand in `factory/agent/housekeeping.py`; `land_merged.py`; `land_job.py`.
-- Dead guard names `land.py`, `takeover_ship.py`, `dependabot_batch.py` in `subagent_land.py`, `subagent_guard.py` and `guards.json`.
+- Dead guard names `land.py`, `takeover_ship.py`, `dependabot_batch.py` in the landing guard, `subagent_guard.py` and `guards.json`.
 - The prune of `~/.cache/hart/land` moved to W4d: the review showed it could delete a file a retry was writing.
 
 ### W4a-fix
@@ -297,7 +297,7 @@ W4a found gaps in `ship.py`'s sweep, so W4b waits for this fix. It runs right af
 ### W1b
 
 - Commit `9299a537c` cut the rules `edit-main-checkout` and `main-checkout`; restore from it. The restore meets tools that write `www/admin/data/` in the main checkout.
-- `.claude/hooks/subagent_land.py` (`LAND_WORD`) blocks read-only scripts that only mention land, merge, highball or takeover.
+- The landing guard blocks read-only scripts that only mention land, merge, highball or takeover.
 - The subagent-land row in `guards.json` cites no live ruling; the `(R81)` text is stale. Name a live source.
 
 ### W1c

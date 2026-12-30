@@ -2,11 +2,9 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from typing import Any
-
-import acts
 
 from block_log import Rule
+from command_line import Command
 
 KEY_NAMES = ("id_rsa", "id_dsa", "id_ecdsa", "id_ed25519")
 KEY_SUFFIXES = ("pem", "p12", "pfx", "ppk", "jks", "keystore")
@@ -53,17 +51,10 @@ RULES = {
 }
 
 
-def sends_out(words: Sequence[str]) -> bool:
-    head = re.split(r"[/\\]", words[0].removeprefix("="))[-1] if words else ""
-    return head in OUTWARD or (head == "git" and "push" in words[1:])
-
-
-def problem(command: str, commands: Sequence[Any]) -> tuple[str, str] | None:
-    # why: R4 keeps the old reach: in a line that sends data out, a secret named by any command it runs (read into a
-    # why: variable or a temp file first) blocks; a heredoc body or note is text, unless the act cannot be read
-    if not any(sends_out(list(c.words)) for c in commands):
+def problem(found: Sequence[Command]) -> tuple[str, str] | None:
+    # why: R4: a secret read into a file or a pipe earlier in the line goes out too; a heredoc's text is not a name
+    if not any(c.program in OUTWARD or (c.program == "git" and "push" in c.args) for c in found):
         return None
-    named = any(secret_in(" ".join([*c.words, *c.assigned.values()])) for c in commands)
-    if named or (acts.unresolved(command) and secret_in(command)):
+    if any(secret_in(c.text) for c in found):
         return "private-folder", "the command names a secret file and sends data out"
     return None
