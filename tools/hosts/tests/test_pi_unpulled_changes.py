@@ -26,7 +26,7 @@ from hartlib import root  # noqa: E402
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
     root.use("tools/hosts/tests")
     import small_tree
-    from stage_harness import keep_repo_tables, stage_env
+    from stage_harness import keep_repo_tables, stage_env, stand_in
 
 ROOT = root.REPO_ROOT
 CHECK = ROOT / "tools/hosts/pi/unpulled_changes.sh"
@@ -152,13 +152,11 @@ class PullOpsMarkTest(Fixture):
         bin_dir = self.tmp / "pbin"
         bin_dir.mkdir()
         log = self.tmp / "pull.log"
-        (bin_dir / "ssh").write_text(
+        stand_in(
+            bin_dir / "ssh",
             f'#!/bin/bash\necho "ssh ${{@: -1}}" >>"{log}"\n[[ "${{@: -1}}" != *pgrep* ]] || exit 1\nexit 0\n',
-            encoding="utf-8",
         )
-        (bin_dir / "scp").write_text('#!/bin/bash\nsrc="${@: -2:1}"\ncp "${src#*:}" "${@: -1}"\n', encoding="utf-8")
-        for name in ("ssh", "scp"):
-            (bin_dir / name).chmod(0o755)
+        stand_in(bin_dir / "scp", '#!/bin/bash\nsrc="${@: -2:1}"\ncp "${src#*:}" "${@: -1}"\n')
         env = dict(
             os.environ,
             PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
@@ -199,14 +197,14 @@ class DeployStopsTest(Fixture):
         # ssh HOST "bash -s -- 'DIR' 'GENERATED_SHA'" runs here and the reachability no-op answers; any other ssh
         # or scp is logged and fails.
         bin_dir = self.tmp / "bin"
-        (bin_dir / "ssh").write_text(
+        stand_in(
+            bin_dir / "ssh",
             "#!/bin/bash\n"
             f'echo "ssh $*" >>"{self.tmp}/network.log"\n'
             'cmd="${@: -1}"\n'
             '[[ "$cmd" == true ]] && exit 0\n'
             'if [[ "$cmd" == "bash -s -- \'"* ]]; then eval "exec $cmd"; fi\n'
             "exit 99\n",
-            encoding="utf-8",
         )
 
     def calls(self) -> list[str]:

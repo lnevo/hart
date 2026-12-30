@@ -19,6 +19,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 
+root.use("factory/audit/tests")
+from stand_in import stand_in  # noqa: E402
+
 ROOT = root.REPO_ROOT
 SCRIPT = ROOT / "tools/hosts/pi_quit_panelpro.sh"
 JMRI_BUNDLE_REQUEST = (
@@ -39,8 +42,7 @@ def ssh_calls(tmp: Path, name: str, env: dict[str, str]) -> list[str]:
     stub = tmp / "bin"
     stub.mkdir()
     log = tmp / "ssh.log"
-    (stub / "ssh").write_text(f'#!/bin/sh\necho "$*" >> "{log}"\nexit 1\n', encoding="utf-8")
-    (stub / "ssh").chmod(0o755)
+    stand_in(stub / "ssh", f'#!/bin/sh\necho "$*" >> "{log}"\nexit 1\n')
     base = {k: v for k, v in os.environ.items() if k not in ("_hart_env_loaded", "HART_PI_PROFILE")}
     base.update(
         env, PATH=f"{stub}:/usr/bin:/bin", HART_PI_SSH="pi.example.invalid", HART_ENV_FILE=str(tmp / "hart.env")
@@ -146,10 +148,9 @@ class PiHostRun:
             "setsid": 'exec "$@"',
         }
         for name, body in tools.items():
-            (stub / name).write_text(f"#!/bin/bash\n{body}\n", encoding="utf-8")
-            (stub / name).chmod(0o755)
-        panelpro = self.home / "JMRI/PanelPro"
-        panelpro.write_text(
+            stand_in(stub / name, f"#!/bin/bash\n{body}\n")
+        stand_in(
+            self.home / "JMRI/PanelPro",
             "#!/bin/bash\n"
             f'echo "$*" >>"{self.starts}"\n'
             'mkdir -p "$HOME/.jmri/log"\n'
@@ -157,12 +158,9 @@ class PiHostRun:
             # newer than the marker the script made before it, whatever the clock's grain
             'touch -t 203701010000 "$HOME/.jmri/log/session.log"\n'
             f'echo "java -Dorg.jmri.profile=$2 -cp .:jmri.jar apps.PanelPro.PanelPro" >>"{self.procs}"\n',
-            encoding="utf-8",
         )
-        panelpro.chmod(0o755)
         # why: the script waits 1 s between looks for the start line
-        (stub / "sleep").write_text("#!/bin/sh\nexec /bin/sleep 0.05\n", encoding="utf-8")
-        (stub / "sleep").chmod(0o755)
+        stand_in(stub / "sleep", "#!/bin/sh\nexec /bin/sleep 0.05\n")
         self.marker = self.home / ".hart_panelpro_quit_for_deploy"
         self.marker.write_text("quit", encoding="utf-8")
         self.path = f"{stub}:/usr/bin:/bin"
@@ -282,8 +280,7 @@ class PiQuitRefusesUnknownArguments(unittest.TestCase):
             stub = tmp / "bin"
             stub.mkdir()
             log = tmp / "ssh.log"
-            (stub / "ssh").write_text(f'#!/bin/sh\necho "$*" >> "{log}"\nexit 1\n', encoding="utf-8")
-            (stub / "ssh").chmod(0o755)
+            stand_in(stub / "ssh", f'#!/bin/sh\necho "$*" >> "{log}"\nexit 1\n')
             done = subprocess.run(
                 ["bash", str(SCRIPT), *args],
                 capture_output=True,

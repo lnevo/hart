@@ -163,6 +163,13 @@ class Paths(unittest.TestCase):
         self.assertEqual(run_tests.run_here(["t/tests", "t/tests/test_a.py"], run, self.root), 1)
         self.assertEqual(len(seen), 3)
 
+    @unittest.skipUnless(sys.platform == "darwin", "only macOS has the launcher")
+    def test_the_real_git_comes_right_before_the_macos_launcher(self) -> None:
+        folder = subprocess.run(["xcrun", "-f", "git"], capture_output=True, text=True).stdout.strip()[: -len("/git")]
+        self.assertEqual(run_tests.real_git_first("/a:/usr/bin:/bin"), f"/a:{folder}:/usr/bin:/bin")
+        with mock.patch.object(run_tests.subprocess, "run", side_effect=OSError):
+            self.assertEqual(run_tests.real_git_first("/a:/usr/bin:/bin"), "/a:/usr/bin:/bin")
+
     def test_a_bad_path_exits_with_usage(self) -> None:
         self.assertEqual(run_tests.main(["--here", "/"]), capacity.EXIT_USAGE)
 

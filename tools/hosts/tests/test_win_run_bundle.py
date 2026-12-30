@@ -13,6 +13,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 
+root.use("factory/audit/tests")
+from stand_in import stand_in  # noqa: E402
+
 WIN_RUN = root.REPO_ROOT / "tools/hosts/win_run.sh"
 G = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
 
@@ -35,8 +38,7 @@ class WinRunBundle(unittest.TestCase):
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
         if not shutil.which("flock"):
-            (self.bin / "flock").write_text('#!/bin/sh\nshift\nexec "$@"\n')
-            (self.bin / "flock").chmod(0o755)
+            stand_in(self.bin / "flock", '#!/bin/sh\nshift\nexec "$@"\n')
         subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
         subprocess.run(["git", "clone", "-q", str(origin), str(self.mac)], check=True, capture_output=True)
         (self.mac / "a.txt").write_text("one\n")

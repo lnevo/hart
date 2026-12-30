@@ -20,7 +20,7 @@ from hartlib import root  # noqa: E402
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
     root.use("tools/hosts/tests")
     import small_tree
-    from stage_harness import git, keep_repo_tables, stage_env, stage_reuse_dir
+    from stage_harness import git, keep_repo_tables, stage_env, stage_reuse_dir, stand_in
 
 ROOT = root.REPO_ROOT
 SYNC = ROOT / "tools/hosts/sync_hart_package.sh"
@@ -137,7 +137,7 @@ class DeployHarness(unittest.TestCase):
         self.scratch = self.tmp / "scratch"
         self.scratch.mkdir()
         self.env.update(HOME=str(self.tmp / "home"), TMPDIR=str(self.scratch), HART_EVENTS_DIR="off")
-        (self.tmp / "bin/ssh").write_text(FAKE_SSH.replace("@TMP@", str(self.tmp)), encoding="utf-8")
+        stand_in(self.tmp / "bin/ssh", FAKE_SSH.replace("@TMP@", str(self.tmp)))
         (self.tmp / "restart.txt").write_text("no\n", encoding="utf-8")
         # why: a deploy to the Pi quits JMRI there before the Mac install; no Pi here, so the quit is a stand-in
         quit_stub = self.tmp / "quit_ok.sh"
