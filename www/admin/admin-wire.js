@@ -140,7 +140,7 @@ function hartHandoffs(projects, built) {
   return n;
 }
 
-// The highest context reading of the last 2 h before the build (sessions.py STALE; crew rows can be a day old) and how many are over 70%.
+// The highest context reading of the last 2 h before the build (sessions.py STALE) and how many are over 70%.
 const HART_LIVE_MS = 2 * 3600 * 1000;
 function hartOverContext(work) {
   if (!work || typeof work !== "object" || !Array.isArray(work.sessions)) return null;

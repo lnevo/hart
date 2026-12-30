@@ -173,7 +173,7 @@ def cloud(now: datetime) -> Pool:
         return Pool("no reading", "GitHub was not read", page="GitHub was not read")
     groups: dict[str, list[str]] = {"idle": [], "with a job": [], "not sure": []}
     last: dict[str, list[float]] = {name: [] for name in groups}
-    for row in doing.engineers(told, [], now, lambda _: False):
+    for row in doing.engineers(told):
         if not row.name.startswith("Cloud "):
             continue
         group = row.state if row.state in ("idle", doing.UNSURE) else "with a job"

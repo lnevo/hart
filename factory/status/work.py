@@ -4,7 +4,6 @@
 Nothing here is typed by a coordinator. Sources:
   the event log         factory/agent/events.py (~/.cache/hart/events/*.jsonl)
   GitHub                one `gh pr list` call: open and recent PRs, their branches and merges
-  crew notes            one `gh api` call: each cloud or Windows Engineer's NOTES.md, or its comment on #2780 (engineer.py)
   wiki/projects/*.md    on origin/main: each project's title and Status line
   hook blocks           ~/.cache/hart/hooks/blocks*.jsonl
 
@@ -46,7 +45,6 @@ ARCHIVED = work_model.ARCHIVED = "archive/history/wiki/projects/"
 from work_model import DAYS as DAYS, REF as REF, Lane as Lane, Project as Project
 import decisions
 import doing
-import engineer
 import events
 import gh_gate
 import github_prs
@@ -145,8 +143,6 @@ class Logs:
     files: Callable[[int], list[str]] | None = None  # why: a merged PR's files, for owners.by_files
     late_bodies: Callable[[date], list[dict[str, Any]]] | None = None  # why: bodies of merges the PR read missed
     jobs: job_lanes.Jobs = field(default_factory=lambda: job_lanes.Jobs([]))
-    crew: list[dict[str, Any]] = field(default_factory=list)  # why: engineer.read's session rows
-    told: doing.Told | None = None
     registry: list[dict[str, Any]] = field(default_factory=list)
 
 
@@ -248,14 +244,13 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
     def hides(text: str) -> bool:
         return bool(decisions.public_problem(text, check))
 
-    who = doing.engineers(logs.told, logs.crew, now, hides)
-    who += doing.mac(logs.registry, mac_sessions, logs.jobs, prs, now, hides)
+    who = doing.mac(logs.registry, mac_sessions, logs.jobs, prs, now, hides)
     return {
         "schema": SCHEMA,
         "built": now.isoformat(timespec="seconds"),
         "github": prs_ok,
         "projects": projects_json,
-        "sessions": mac_sessions + logs.crew,
+        "sessions": mac_sessions,
         "doing": doing.as_json(who),
         "up_next": up_next.build(projects_json, open_pr_rows(prs), logs.pages, now),
         "open_prs": open_pr_rows(prs),
@@ -324,24 +319,21 @@ def main(argv: list[str] | None = None) -> int:
             return fn()
 
     # why: the GitHub reads and the Windows sample are waits, not work; they run side by side (2026-12-18)
-    with ThreadPoolExecutor(max_workers=6) as pool:
+    with ThreadPoolExecutor(max_workers=5) as pool:
         f_logs = pool.submit(read_logs)
         f_prs = pool.submit(timed, "host.github.prs", pull_requests)
         f_ci = pool.submit(timed, "host.github.main_ci", lambda: main_ci(now=now))
         f_flow = pool.submit(timed, "host.github.merge_flow", lambda: read_flow(now))
-        f_crew = pool.submit(timed, "host.github.crew", lambda: engineer.tell(now))
         f_jobs = pool.submit(timed, "work.jobs", lambda: job_lanes.read(REPO))
         evs, pages, archived, asked = f_logs.result()
         prs, main, flow, jobs = f_prs.result(), f_ci.result(), f_flow.result(), f_jobs.result()
-        told = f_crew.result()
     if flow is not None:
         flow = merge_local.adopt(flow, prs)
     with steps.step("work.pr_pages"):
         pages.update(unowned.pr_pages(prs or [], {**archived, **pages}, pr_lane, github_prs.page_reader(str(REPO))))
     logs = Logs(
         evs, prs, pages, hook_blocks(since=now - timedelta(days=BLOCK_DAYS)), main, archived,
-        asked=asked, leads=job_record.leads(), flow=flow, jobs=jobs, crew=engineer.crew(told, now),
-        told=told, registry=doing.registry(),
+        asked=asked, leads=job_record.leads(), flow=flow, jobs=jobs, registry=doing.registry(),
         files=owners.merged_files(REPO), late_bodies=late_bodies,
     )  # fmt: skip
     with steps.step("work.build"):

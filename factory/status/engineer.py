@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 import re
 import subprocess
-import sys
 from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -21,9 +20,8 @@ ZONES = {"UTC": UTC, "EST": timezone(timedelta(hours=-5)), "EDT": timezone(timed
 # why: "Context: 52% at 2026-12-19 12:40 EST, Cloud Engineer 2", then optionally ", model claude-opus-5"
 LINE = re.compile(
     r"Context: (100|[1-9]?[0-9])% at (20[0-9]{2}-[0-9]{2}-[0-9]{2}) ([0-9]{2}:[0-9]{2}) (UTC|EST|EDT), "
-    rf"({'|'.join(map(re.escape, NAMES))})(?:, model ([A-Za-z0-9][A-Za-z0-9.-]{{0,39}}))?"
+    rf"({'|'.join(map(re.escape, NAMES))})(?:, model [A-Za-z0-9][A-Za-z0-9.-]{{0,39}})?"
 )
-MODEL_ID = re.compile(r"claude-([a-z]+)-(\d+)[-.](\d{1,2})(?!\d)")
 # why: each Engineer's notes on its own branch, and its comment on PR #2780 until the notes have done a full round
 NOTES = (
     '{target{... on Commit{history(first:1,path:"NOTES.md"){nodes{committedDate}}'
@@ -57,14 +55,7 @@ def reading(comment: Any, now: datetime) -> tuple[datetime, dict[str, Any]] | No
     # why: EST in summer or EDT in winter is a wrong time, not a reading
     if when > now or now - when > WINDOW or (m[4] != "UTC" and when.astimezone(NEW_YORK).tzname() != m[4]):
         return None
-    return when, {
-        "session": m[5].lower().replace(" ", "-"),
-        "name": m[5],
-        "model": f"{got[1].title()} {got[2]}.{got[3]}" if (got := MODEL_ID.match(m[6] or "")) else m[6] or "",
-        "projects": [],
-        "context": int(m[1]),
-        "at": when.astimezone(NEW_YORK).isoformat(),
-    }
+    return when, {"name": m[5], "context": int(m[1])}
 
 
 def rows(comments: list[Any], now: datetime) -> list[dict[str, Any]]:
@@ -82,7 +73,7 @@ def ask(
     # why: the PR's comments changed in the window, or every one, and by name each notes file in a comment's shape;
     # None when any page was not read
     def alone(cmd: list[str], **kw: Any) -> subprocess.CompletedProcess[str]:
-        # why: these rows are extra; their late or offline answer must not mark GitHub down for the build's other reads
+        # why: this reading is extra; its late or offline answer must not mark GitHub down for the build's other reads
         try:
             done = (real or subprocess.run)(cmd, **kw)
         except subprocess.TimeoutExpired:
@@ -114,16 +105,6 @@ def ask(
         return None
 
 
-def tell(now: datetime, real: Run | None = None) -> tuple[list[Any], dict[str, dict[str, Any]]] | None:
-    if (got := ask(now, real)) is None:
-        # why: fixed words only; the answer and gh's error may hold text from a public PR
-        print("work: crew notes not read", file=sys.stderr)
-    return got
-
-
 def read(now: datetime, real: Run | None = None) -> list[dict[str, Any]]:
-    return crew(tell(now, real), now)
-
-
-def crew(got: tuple[list[Any], dict[str, dict[str, Any]]] | None, now: datetime) -> list[dict[str, Any]]:
+    got = ask(now, real)
     return rows([*got[0], *got[1].values()], now) if got else []

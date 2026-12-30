@@ -1684,11 +1684,9 @@ function hartWhoJob(t, now) {
 }
 
 function hartWhoResult(r, now) {
-  if (!r || typeof r !== "object") return { text: "", url: "" };
+  if (!r || typeof r !== "object") return "";
   const prs = (Array.isArray(r.prs) ? r.prs : []).filter(Number.isInteger).map(n => "#" + n).join(" ");
-  const text = [hartText(r.job), hartText(r.text), prs, hartClock(r.at, now), hartText(r.why)].filter(Boolean).join(" · ");
-  const url = hartText(r.url);
-  return { text, url: url.startsWith("https://github.com/") ? url : "" };
+  return [hartText(r.job), hartText(r.text), prs, hartClock(r.at, now)].filter(Boolean).join(" · ");
 }
 
 // null when work.json has no list at all, so the page can say so
@@ -1702,7 +1700,6 @@ function hartWhoRows(doing, projects, now) {
     return {
       name: hartText(r.name) || "untitled",
       state: state + (since ? " since " + since : ""),
-      late: state === "late",
       why: hartText(r.why),
       projects: (Array.isArray(r.projects) ? r.projects : []).map(id => titles.get(id) || hartText(id)).filter(Boolean).join(", "),
       context: pct == null ? "" : "context " + pct + "%" + (age ? " · " + age.short : ""),
@@ -1726,7 +1723,7 @@ function hartWhoRow(r, open) {
   const top = hartEl("div", null, { class: "who-top" });
   const name = hartEl("a", r.name, { class: "who-name", href: "/admin/super/#sessions" });
   name.setAttribute("data-local-only", "");
-  top.append(name, hartEl("span", r.state, { class: r.late ? "who-state late" : "who-state" }));
+  top.append(name, hartEl("span", r.state, { class: "who-state" }));
   box.append(top);
   const line = (text, cls) => { if (text) box.append(hartEl("span", text, { class: cls })); };
   line(r.why, "who-last");
@@ -1737,10 +1734,7 @@ function hartWhoRow(r, open) {
   });
   box.append(...jobs.slice(0, HART_WHO_JOBS));
   if (jobs.length > HART_WHO_JOBS) box.append(hartMore(jobs.slice(HART_WHO_JOBS), "+" + (jobs.length - HART_WHO_JOBS) + " more jobs", "jobs:" + r.name, open));
-  if (r.result.text) {
-    const last = r.result.url ? hartEl("a", "Last: " + r.result.text, { class: "who-last", href: r.result.url }) : hartEl("span", "Last: " + r.result.text, { class: "who-last" });
-    box.append(last);
-  }
+  if (r.result) line("Last: " + r.result, "who-last");
   line([r.projects, r.context].filter(Boolean).join(" · "), r.warn ? "who-last late" : "who-last");
   return box;
 }

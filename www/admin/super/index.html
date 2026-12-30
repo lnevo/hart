@@ -431,7 +431,7 @@ window.HARTHqFrame.clock();
 <tr><td>11:51</td><td>Signal mast audit</td><td>Route replay paused for panel review</td></tr>
 <tr><td>08:30</td><td>Site index</td><td>Station index published</td></tr></tbody></table></div></section></div>
 <div hidden data-view data-parent="" id="sessions" class=spread>
-<section class="full box" id="who-box"><h2>Who is doing what</h2><p class="note">Engineers first, idle on top, then the sessions on the Mac with the helpers they launched. Hand off near 70% context.</p><div id="who-rows"><p>…</p></div></section></div>
+<section class="full box" id="who-box"><h2>Who is doing what</h2><p class="note">The sessions on the Mac with the helpers they launched. Hand off near 70% context.</p><div id="who-rows"><p>…</p></div></section></div>
 <div hidden data-view data-parent="" id="lanes" class=spread>
 <section class="box full"><h2>Sample · Lanes by project</h2><p>Start to ETA or merge · dashed line at noon ET · amber indicates a block.</p><div class="scroll">
 <table><thead>
@@ -746,10 +746,7 @@ function hartWhoBlock(r, titles, now) {
       mark(hartText(t.blocked) && "blocked: " + hartText(t.blocked), true), mark(hartText(t.stage))])
   ] : [hartWhoCell("Job", ["–"]), hartWhoCell("ETA", ["–"])];
   const x = r.result && typeof r.result === "object" ? r.result : null;
-  const url = x ? hartText(x.url) : "";
-  const number = x && hartText(x.job);
-  const last = x ? [url.startsWith("https://github.com/") ? hartEl("a", number || "result", { href: url }) : number,
-    hartText(x.text), ...hartWhoPrs(x.prs), note([at(x.at), hartText(x.why)].filter(Boolean).join(" · "))] : ["–"];
+  const last = x ? [hartText(x.job), hartText(x.text), ...hartWhoPrs(x.prs), note(at(x.at))] : ["–"];
   const pct = Number.isInteger(r.context) ? r.context : null;
   const context = pct == null ? ["–"] : [mark(pct + "%" + (pct > 70 ? " · Hand off" : ""), pct > 70), note(at(r.at))];
   const first = hartEl("tr");
