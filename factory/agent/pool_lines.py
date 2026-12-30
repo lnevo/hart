@@ -73,8 +73,8 @@ def _ago(at: float | None, now: datetime) -> str:
 
 
 def mac(snap: Snapshot, now: datetime) -> Pool:
-    page = f"{snap.free_light} light or {snap.free_edit} editing agents free, {snap.free_heavy} heavy jobs free"
-    free = snap.free_light or snap.free_heavy
+    page = f"{snap.free_agents} agents free, light or editing, {snap.free_heavy} heavy jobs free"
+    free = snap.free_agents or snap.free_heavy
     return Pool("free" if free else "busy", snap.line(), "read now", page, now.timestamp())
 
 
@@ -225,7 +225,7 @@ def _room(kind: str, name: str, snapshot: Callable[[], Snapshot], remote: Callab
     def here() -> Pool:
         snap = snapshot()
         slot = "heavy" if kind == "heavy" else "editing" if kind == "edit" else "light"
-        free = {"heavy": snap.free_heavy, "editing": snap.free_edit, "light": snap.free_light}[slot]
+        free = snap.free_heavy if kind == "heavy" else snap.free_agents
         return Pool("free" if free else "busy", "", page=f"{slot} slots free: {free}")
 
     if name == "mac":

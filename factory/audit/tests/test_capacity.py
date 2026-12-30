@@ -40,20 +40,21 @@ def snap(
 
 
 class Slots(unittest.TestCase):
-    def test_an_idle_mac_takes_twice_as_many_read_only_agents_as_editing_ones(self) -> None:
-        self.assertEqual((snap(load1=2.0).free_light, snap(load1=2.0).free_edit), (8, 6))
+    def test_a_load_under_the_guard_takes_no_agent_slot(self) -> None:
+        for load in (0.0, 7.7, 8.0):
+            self.assertEqual(snap(load1=load, claude=3).free_agents, 5, load)
 
     def test_more_cores_raise_every_limit_with_no_rule_edit(self) -> None:
         small, big = snap(cores=8, load1=4.0), snap(cores=16, load1=4.0)
-        self.assertGreater(big.free_edit, small.free_edit)
+        self.assertGreater(big.free_agents, small.free_agents)
         self.assertGreater(big.free_heavy + 1, small.free_heavy)
 
     def test_the_agent_ceiling_caps_slots_even_with_idle_cores(self) -> None:
-        self.assertEqual(snap(cores=32, claude=8, max_agents=8).free_light, 0)
+        self.assertEqual(snap(cores=32, claude=8, max_agents=8).free_agents, 0)
 
     def test_a_load_over_the_core_count_leaves_no_slot(self) -> None:
         busy = snap(load1=9.5)
-        self.assertEqual((busy.free_light, busy.free_edit, busy.free_heavy), (0, 0, 0))
+        self.assertEqual((busy.free_agents, busy.free_heavy), (0, 0))
 
     def test_a_heavy_job_needs_a_free_lock_and_no_overload_and_the_load_is_not_a_share(self) -> None:
         self.assertEqual(snap(load1=7.0).free_heavy, 1)
@@ -80,7 +81,7 @@ class Slots(unittest.TestCase):
     def test_a_hold_names_its_reason(self) -> None:
         self.assertIn("heavy slot(s) taken", snap(busy=1).can("heavy")[1])
         self.assertIn("ceiling", snap(claude=8).can("light")[1])
-        self.assertIn("load leaves", snap(load1=8.0).can("edit")[1])
+        self.assertIn("load 8.1 is over the overload guard of 8", snap(load1=8.1).can("edit")[1])
         self.assertTrue(snap().can("edit")[0])
 
 
@@ -489,7 +490,7 @@ class Cli(unittest.TestCase):
             out = io.StringIO()
             self.assertEqual(capacity.main([], out), 0)
             mac, windows, *others, trees = out.getvalue().splitlines()
-            self.assertTrue(mac.startswith("mac: free: ") and "6 editing free" in mac, mac)
+            self.assertTrue(mac.startswith("mac: free: ") and "agents: 8 free, light or editing" in mac, mac)
             self.assertTrue(windows.startswith("windows: free: 1 of 2 remote slot(s) free"), windows)
             self.assertEqual([o.split(":")[0] for o in others], ["claude plan", "api", "codex", "grok", "cloud"])
             self.assertEqual(trees, "worktrees: 4 live besides the main checkout (unscored)")
@@ -508,8 +509,8 @@ class Cli(unittest.TestCase):
 
     def test_can_edit_prints_one_line_the_launchers_read(self) -> None:
         for load, code, start in (
-            (2.0, capacity.EXIT_GO, "go: 6 edit slot(s) free; load 2.0/2.0"),
-            (8.0, capacity.EXIT_HOLD, "hold: load leaves 0.0 of 8 cores; load 8.0/8.0"),
+            (2.0, capacity.EXIT_GO, "go: 8 edit slot(s) free; load 2.0/2.0"),
+            (9.0, capacity.EXIT_HOLD, "hold: load 9.0 is over the overload guard of 8; load 9.0/9.0"),
         ):
             out = io.StringIO()
             with mock.patch.object(capacity, "snapshot", return_value=snap(load1=load)):
@@ -527,7 +528,7 @@ class Cli(unittest.TestCase):
 class Wait(unittest.TestCase):
     def test_it_checks_every_30_s_until_the_class_fits(self) -> None:
         clock, lines = FakeClock(1000.0), list[str]()
-        loads = iter([8.0, 8.0, 8.0, 2.0])
+        loads = iter([9.0, 9.0, 9.0, 2.0])
         go, line = capacity.wait_for(
             "edit",
             1800,
@@ -536,7 +537,7 @@ class Wait(unittest.TestCase):
             say=lines.append,
         )
         self.assertTrue(go)
-        self.assertTrue(line.startswith("go: 6 edit slot(s) free"), line)
+        self.assertTrue(line.startswith("go: 8 edit slot(s) free"), line)
         self.assertEqual(clock.slept, [30.0, 30.0, 30.0])
         self.assertEqual(len(lines), 1, lines)
 
@@ -553,12 +554,11 @@ class Wait(unittest.TestCase):
         self.assertFalse(go)
         self.assertEqual(len(seen), 41)
         self.assertLessEqual(seen[-1] - seen[0], 1200)
-        self.assertTrue(line.startswith("hold: load leaves"), line)
-        self.assertIn(f"load {8.0 + 41 / 10:.1f}", line)
+        self.assertTrue(line.startswith(f"hold: load {8.0 + 41 / 10:.1f} is over the overload guard"), line)
 
     def test_the_cli_waits_with_the_default_or_given_timeout(self) -> None:
         with (
-            mock.patch.object(capacity, "snapshot", return_value=snap(load1=8.0)),
+            mock.patch.object(capacity, "snapshot", return_value=snap(load1=9.0)),
             mock.patch.object(capacity, "wait_for", return_value=(False, "hold: x")) as wait,
         ):
             out = io.StringIO()
@@ -574,7 +574,7 @@ class Wait(unittest.TestCase):
 
     def test_without_wait_one_check_and_no_sleep(self) -> None:
         with (
-            mock.patch.object(capacity, "snapshot", return_value=snap(load1=8.0)) as sampled,
+            mock.patch.object(capacity, "snapshot", return_value=snap(load1=9.0)) as sampled,
             mock.patch.object(capacity, "wait_for") as wait,
         ):
             self.assertEqual(capacity.main(["--can", "edit"], io.StringIO()), capacity.EXIT_HOLD)
@@ -609,7 +609,7 @@ class Wait(unittest.TestCase):
         capacity.wait_for(
             "edit",
             3600,
-            snap=lambda: snap(load1=8.0),
+            snap=lambda: snap(load1=9.0),
             clock=capacity.Clock(late, clock.now),
             say=lambda _: said.append(clock.t - 1000.0),
         )

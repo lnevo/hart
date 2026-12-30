@@ -226,7 +226,7 @@ What other open PRs and live worktrees change, with their owners (R6). Lane brie
 
 `make capacity [CAN=light|edit|heavy [HOST=mac] [WAIT=1 [TIMEOUT=20m]]] [FOR=edit|review|heavy|measure]`
 
-One line per pool (Mac, Windows, the Claude plan, API, Codex, Grok, cloud): free, busy, blocked or no reading, why, and the age of the reading (`factory/agent/pool_lines.py`). The Mac's line has the free agent slots now from cores and load, and heavy-job slots from our own held slot locks weighted by their cores (`check.sh`, panels, tests 4; golden 1, 2 slots), with the load only an overload guard.
+One line per pool (Mac, Windows, the Claude plan, API, Codex, Grok, cloud): free, busy, blocked or no reading, why, and the age of the reading (`factory/agent/pool_lines.py`). The Mac's line has the free agent slots (the agent ceiling minus the busy Claude processes), and heavy-job slots from our own held slot locks weighted by their cores (`check.sh`, panels, tests 4; golden 1, 2 slots), with the load only an overload guard for both.
 
 - `CAN=light|edit|heavy` exits 1 on hold. `CAN=heavy` says which host a job that may run remotely goes to: Windows when the Mac is busy and a Windows slot is free.
 - `HOST=mac` with `CAN=heavy` counts the Mac slot only.

@@ -20,20 +20,18 @@ from typing import ClassVar, Literal, NamedTuple, TextIO
 from collections.abc import Callable, Iterator
 
 Kind = Literal["light", "edit", "heavy"]
-LIGHT = 0.5
-EDIT = 1.0
 POLL = 15.0
 WAIT_POLL = 30.0
 WAIT_TIMEOUT = 1800.0
 WAIT_SAY = 300.0
 USAGE = (
-    "Agent weights in cores: read-only agent 0.5, editing agent 1; agent headroom is cores minus the 1-minute load, "
-    "a guide that follows it, not a hard cap. Heavy jobs are counted by their own slot locks, each weighted by "
+    "Free agents, light or editing: the agent ceiling (HART_MAX_AGENTS, default the core count) minus the busy Claude "
+    "processes, and none while the 1-minute load is over the overload guard. Heavy jobs are counted by their own slot locks, each weighted by "
     "the cores it declares: the heavy pool (full check.sh, make panels, make test) 4 cores in HART_HEAVY_SLOTS locks "
     "(default 1), the golden pool (`--pool golden`, the golden contract build) 1 core in 2 locks. For `--can heavy` "
     "and the Windows choice a heavy job fits while the held weights plus its own stay within the cores; `heavy -- CMD` "
     "itself takes any free lock of its pool. The load is only an overload guard: over "
-    "HART_BUSY_LOAD (default the core count) no heavy job starts. "
+    "HART_BUSY_LOAD (default the core count) no agent or heavy job starts. "
     "`--can KIND --wait [--timeout 20m]` checks again every 30 s until KIND fits (exit 0 on go) or the "
     "timeout passes (default 30m; exit 1 with the last hold line). "
     "`capacity.py heavy [--remote-ok] [--pool golden] -- CMD` runs CMD holding one lock of its pool; a heavy-pool job "
@@ -92,10 +90,6 @@ class Snapshot:
     golden_slots: int = GOLDEN_SLOTS
 
     @property
-    def headroom(self) -> float:
-        return self.cores - self.load1
-
-    @property
     def busy_at(self) -> float:
         return float(self.cores) if self.busy_load is None else self.busy_load
 
@@ -120,17 +114,10 @@ class Snapshot:
         free_locks = max(0, self.golden_slots - self.golden_busy)
         return 0 if self.overloaded or not self.fits(GOLDEN_CORES) else free_locks
 
-    def free(self, weight: float) -> int:
-        by_load = int(max(self.headroom, 0.0) // weight)
-        return max(0, min(by_load, self.max_agents - self.claude))
-
     @property
-    def free_light(self) -> int:
-        return self.free(LIGHT)
-
-    @property
-    def free_edit(self) -> int:
-        return self.free(EDIT)
+    def free_agents(self) -> int:
+        # why: an agent thinks on Anthropic's servers and uses the Mac only while it runs a command
+        return 0 if self.overloaded else max(0, self.max_agents - self.claude)
 
     @property
     def free_heavy(self) -> int:
@@ -138,21 +125,19 @@ class Snapshot:
         return 0 if self.overloaded or not self.fits(HEAVY_CORES) else free_locks
 
     def can(self, kind: Kind) -> tuple[bool, str]:
-        free = {"light": self.free_light, "edit": self.free_edit, "heavy": self.free_heavy}[kind]
+        free = self.free_heavy if kind == "heavy" else self.free_agents
         if free > 0:
             return True, f"go: {free} {kind} slot(s) free; {self.describe()}"
         if kind == "heavy" and self.heavy_busy >= self.heavy_slots:
             why = f"all {self.heavy_slots} heavy slot(s) taken"
-        elif kind == "heavy" and self.overloaded:
-            why = f"load {self.load1:.1f} is over the overload guard of {self.busy_at:g}"
-        elif kind == "heavy":
-            why = f"heavy jobs here hold {self.own_cores} of {self.cores} cores; one more needs {HEAVY_CORES}"
-        elif not self.claude_read:
+        elif kind != "heavy" and not self.claude_read:
             why = f"Claude processes not read; held at the ceiling of {self.max_agents}"
-        elif self.claude >= self.max_agents:
+        elif kind != "heavy" and self.claude >= self.max_agents:
             why = f"{self.claude} busy Claude processes at the ceiling of {self.max_agents}"
+        elif self.overloaded:
+            why = f"load {self.load1:.1f} is over the overload guard of {self.busy_at:g}"
         else:
-            why = f"load leaves {self.headroom:.1f} of {self.cores} cores"
+            why = f"heavy jobs here hold {self.own_cores} of {self.cores} cores; one more needs {HEAVY_CORES}"
         return False, f"hold: {why}; {self.describe()}"
 
     def claude_line(self) -> str:
@@ -170,7 +155,7 @@ class Snapshot:
 
     def line(self) -> str:
         return (
-            f"agents: {self.free_light} light or {self.free_edit} editing free; heavy: {self.free_heavy} free, "
+            f"agents: {self.free_agents} free, light or editing; heavy: {self.free_heavy} free, "
             f"golden: {self.free_golden} free; "
             f"{self.describe()}"
         )
