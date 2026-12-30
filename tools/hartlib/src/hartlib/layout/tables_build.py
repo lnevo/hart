@@ -36,7 +36,6 @@ Every failure is a TablesBuildError naming the file, section or row.
 
 from __future__ import annotations
 
-import os
 import re
 import xml.etree.ElementTree as ET
 from collections.abc import Iterable, Mapping
@@ -80,24 +79,6 @@ VIRTUAL_MAST_CLASS = "jmri.implementation.configurexml.VirtualSignalMastXml"
 VIRTUAL_HEAD_NOTE = level_devices.VIRTUAL_NOTE  # a lower level head on an internal name: no field head drives it
 LAYOUT_BLOCK_ATTRS = (("occupiedsense", "2"), ("trackcolor", "gray"), ("occupiedcolor", "red"), ("extracolor", "white"))
 HELIX_LEVEL = railroad.LOWER_LEVEL  # the helix blocks' beans' level; a main or upper helix detector binds them
-
-
-GENERATED_NOTE = (
-    "tables.xml is generated (ADR-029): change the device master, the template (data/tables_template.xml) "
-    "or the other sources, then run python3 jmri/build/schematic/build_tables.py"
-)
-
-
-class GeneratedTablesError(TablesBuildError):
-    """A script was about to write the repo's generated tables.xml (refuse_generated); its main prints the message
-    and exits 1."""
-
-
-def refuse_generated(target: Path | str, script: str) -> None:
-    """GeneratedTablesError before `script` writes the repo's generated tables.xml, by path or through a link; a
-    script that edited tables.xml by hand may still write another tables file it is pointed at."""
-    if os.path.realpath(target) == os.path.realpath(paths.REPO_TABLES_XML):
-        raise GeneratedTablesError(f"{script}: not writing {core_paths.rel(Path(target))}: {GENERATED_NOTE}")
 
 
 # ---------------------------------------------------------------- the template
