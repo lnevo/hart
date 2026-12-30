@@ -44,7 +44,7 @@ Owner, 2026-12-29:
 
 Owner, the night of 2026-12-29 and 2026-12-30:
 
-- CI answers only whether a merge breaks main. General tests run with `make test` (D1229-3e42).
+- CI answers only whether a merge breaks main. General tests run with `make test` when a script or something it uses changes (D1229-3e42). There is no nightly test run (owner, 2026-12-30).
 - The `lane` workflow reviews every code PR. `/done` and the lead do no separate review. Docs and data are not reviewed (D1230-d1ac, #3647).
 - The System Map replaces the admin Organization chart page, and its generated lists are approved (D1230-93f0, D1230-6edf; #3630, #3639).
 - `make capacity` holds agents only at the agent ceiling or on real overload (#3645).
