@@ -34,7 +34,7 @@ Moves a waiting job to another place in the queue.
 
 `make job-close JOB=<id>`
 
-Takes a waiting job out of the queue. Its record stays, ended.
+Takes a waiting job out of the queue, or ends a finished cloud or Windows job (`WHERE=cloud|windows`) that has no PR. Its record stays, ended. It refuses any other job.
 
 ### blocked
 
@@ -150,7 +150,7 @@ Fallback for a stuck session, run from another session. It types `/clear` and Re
 
 `make clear-engineer NAME="Cloud Engineer 2" IDLE=yes`
 
-Clears a cloud or Windows Engineer between jobs, for project leads. `IDLE=yes`, for a cloud Engineer only, is your word that no order was sent to it since its last result. It refuses on an open job in its notes, a newest comment for it on PR 2780 that is not its result, a busy pane or a set operating flag. The proof after it is in the `cloud-engineer` skill.
+Clears a cloud Engineer between jobs, for project leads. `IDLE=yes`, always required, is your word that no order was sent to it since its last result. It refuses on an open job in its notes, or a newest comment for it on PR 2780 that is not its result. The proof after it is in the `cloud-engineer` skill.
 
 ## Owner decisions
 

@@ -16,7 +16,7 @@ job-add:  ## Queue a job: WHAT="..."
 job-move:  ## Move a waiting job in the queue: JOB=<id> AT=<place>
 	@$(PY) factory/repo/job_record.py move --job=$(call sh_arg,JOB) --at=$(call sh_arg,AT)
 
-job-close:  ## Take a waiting job out of the queue: JOB=<id>
+job-close:  ## End a waiting job, or a remote one with no PR: JOB=<id>
 	@$(PY) factory/repo/job_record.py close --job=$(call sh_arg,JOB)
 
 blocked:  ## Say what a stuck job waits on: WHY="..." KIND=owner|ci|review|other
@@ -43,7 +43,7 @@ clear-ready:  ## The clear-self checks only: HANDOVER=<file> TASKS=closed
 clear-session:  ## Clear another, stuck session: NAME=<tab title>
 	@$(PY) factory/agent/clear_session.py clear --name "$$NAME" --dry="$$DRY"
 
-clear-engineer:  ## Clear an Engineer between jobs: NAME="..." (cloud: IDLE=yes)
+clear-engineer:  ## Clear a cloud Engineer between jobs: NAME="..." IDLE=yes
 	@$(PY) factory/agent/clear_engineer.py --name "$$NAME" --idle "$$IDLE"
 
 decided:  ## Record an owner decision made in chat: PROJECT= Q= D=

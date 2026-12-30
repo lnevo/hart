@@ -451,10 +451,11 @@ def add(what: str, lane: tuple[str, str], more: Job, at: int) -> str:
 
 
 def change(ident: str, at: int | None) -> str:
-    """Move a waiting job to a place, or close it (None)."""
+    """Move a waiting job to a place, or close it (None); a remote job with no PR can be closed too."""
     with locked():
         job = known(ident)
-        if job["state"] != WAITING:
+        remote = job["state"] in OPEN and job["who"].get("agent") in REMOTE and not job["pr"]
+        if job["state"] != WAITING and not (at is None and remote):
             raise JobError(f"{ident} is not waiting: {job['state']}")
         if at is not None:
             return f"{ident} waits at place {place(job, at)}"
