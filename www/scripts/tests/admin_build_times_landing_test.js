@@ -55,7 +55,7 @@ async function page(series, late, early) {
   assert.strictEqual(x.parts.reduce((t, q) => t + q.secs, 0), 900);
   p.run('selectStage("land")');
   assert.ok(p.html("trace-head").includes("25:00") && p.html("trace-head").includes("median of the newest 5 landings"));
-  assert.ok(p.html("trace-head").includes("waiting for a review is inside the total"));
+  assert.ok(p.html("trace-head").includes("it includes the waiting for a review"));
   const chart = p.html("trace-chart");
   ["Before the last push", "Wait for machines", "Slowest test group", "Merge after green", "Docs job · did not run", "not counted"].forEach(w => assert.ok(chart.includes(w), w));
 
@@ -73,7 +73,7 @@ async function page(series, late, early) {
   const old = await page([{ id: "land-merged-tree", source: "local log", points: [[at(1), 77, "ran"]] }, { id: "ready-checks", source: "local log", points: [[at(1), 14]] }]);
   assert.strictEqual(old.BT.landing(), null);
   assert.ok(old.html("station-strip").includes("no landings recorded"));
-  assert.ok(old.html("trace-head").includes("no landings recorded"));
+  assert.ok(old.html("trace-head").includes("Factory time to merged") && old.html("trace-head").includes("no runs recorded of make ready"));
   assert.ok(old.html("trace-chart").includes("Merge"));
   assert.ok(!old.html("trace-chart").includes("1:17"));
   old.run('selectStage("land")');

@@ -49,6 +49,18 @@ class Match(NamedTuple):
     looks_like: dict[str, str]  # {a switch of the earlier plan not found: the new plan's switch most like it}
 
 
+def element_number(data: bytes, name_at: int) -> int | None:
+    """AnyRail's number of the part whose name record starts at `name_at`; None when the bytes before it do not read.
+    They are the object number, the element number, the label typed in AnyRail (its length, then the text) and eight
+    bytes of a number. A text holds no zero byte and its length always ends in one, so there is one way to read it."""
+    end = name_at - 8
+    text = data.rfind(b"\0", 0, max(end, 0)) + 1
+    length_at = text - 8
+    if length_at < 8 or struct.unpack_from("<Q", data, length_at)[0] != end - text:
+        return None
+    return struct.unpack_from("<I", data, length_at - 4)[0]
+
+
 def _ids(path: Path, parts: Iterable[Mapping[str, Any]]) -> dict[int, tuple[str, str]]:
     """{a part's index: (GUID, element number)}; the GUID is empty in a file saved by an AnyRail that kept none."""
     data = path.read_bytes()
@@ -56,10 +68,10 @@ def _ids(path: Path, parts: Iterable[Mapping[str, Any]]) -> dict[int, tuple[str,
     out = {}
     for (index, start), (_next, end) in zip(at, [*at[1:], (0, len(data))]):
         guid = GUID.search(data, start, end)
-        out[index] = (
-            guid.group(1).decode() if guid else "",
-            str(struct.unpack("<I", data[start - 20 : start - 16])[0]),
-        )
+        element = element_number(data, start)
+        if element is None:
+            raise lc.BuildError(f"{path}: the element number of part {index} (byte {start}) cannot be read")
+        out[index] = guid.group(1).decode() if guid else "", str(element)
     return out
 
 
