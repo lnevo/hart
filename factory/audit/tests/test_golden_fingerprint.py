@@ -116,16 +116,17 @@ class FingerprintTest(Case):
         self.assertEqual([], lines)
         self.assertTrue(any("the fingerprint follows its inputs: preferences.json" in n for n in notes), notes)
 
-    def test_an_input_entry_without_its_file_in_the_diff_fails(self) -> None:
-        lines, _ = self.pair(fingerprint(), fingerprint(**{"preferences.json": "f2"}), ("wiki/home.md",))
-        self.assertEqual(
-            [
-                f"changed {FP} (fingerprint): inputs entry preferences.json differs and the PR changes no file it follows"
-            ],
-            lines,
-        )
-        lines, _ = self.pair(fingerprint(), fingerprint(**{"inputs/main.json": "m2"}), (f"{DATA}/inputs/lower.json",))
-        self.assertEqual(1, len(lines))
+    def test_an_input_entry_without_its_file_in_the_diff_needs_the_same_sheets(self) -> None:
+        refused = f"changed {FP} (fingerprint): inputs entry plugin differs and the PR changes no file it follows"
+        new = fingerprint(plugin="p2", script="s2")
+        lines, notes = self.pair(fingerprint(), new, ("wiki/home.md",))
+        self.assertEqual([], lines)
+        self.assertTrue(any("plugin (no sheet changed), script (no sheet changed)" in n for n in notes), notes)
+        lines, _ = self.pair(fingerprint(), new, ("wiki/home.md",), svg=b"svg2")
+        self.assertIn(refused, lines)
+        new["sheets"]["schematic-system-draft.svg"] = sha(b"svg2")
+        lines, _ = self.pair(fingerprint(), new, ("wiki/home.md",), svg=b"svg2")
+        self.assertIn(refused, lines)
         lines, _ = self.pair(fingerprint(), fingerprint(**{"preferences.json": "f2"}), None)
         self.assertEqual(1, len(lines))
 
