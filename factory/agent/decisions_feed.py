@@ -12,7 +12,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -23,13 +23,11 @@ from decisions import (
     DecisionError,
     Pick,
     answer,
-    asks,
 )
 from decisions_side import append_once, side_file
 
 FEED_URL = "https://www.hartrailroad.com/admin-feed/decisions.php"
 FEED_TIMEOUT_S = 8
-LOOKBACK_DAYS = 30
 
 
 def feed_secret_file() -> Path:
@@ -113,17 +111,6 @@ def record_ticket(ln: dict[str, Any], now: datetime) -> bool:
     return append_once(side_file("tickets.jsonl"), rec, lambda old: old.get("id") == tid)
 
 
-def record_comment(ln: dict[str, Any], now: datetime, folder: Path | None) -> bool:
-    did, note = str(ln.get("id") or ""), " ".join(str(ln.get("note") or "").split())
-    found, _answered = asks(events.read((now - timedelta(days=LOOKBACK_DAYS)).date(), folder))
-    ev = found.get(did)
-    if ev is None or not note:
-        raise DecisionError(f"no decision {did} to comment on, or no note")
-    rec = {"at": now.isoformat(), "id": did, "project": str(ev.get("project", "")), "lane": str(ev.get("lane", "")),
-           "session": str(ev.get("session", "")), "branch": str(ev.get("branch", "")), "note": note}  # fmt: skip
-    return append_once(side_file("comments.jsonl"), rec, lambda old: old.get("id") == did and old.get("note") == note)
-
-
 def line_key(ln: dict[str, Any]) -> tuple[str, str]:
     # why: the latest line per type and id wins; an info request and an answer on one decision are both kept
     return str(ln.get("type") or "answer"), str(ln.get("id"))
@@ -151,15 +138,13 @@ def pull(
         # why: the filter skips chat lines an older build left on the site: they are this Mac's own make answer, recorded already
         if latest.get(line_key(ln)) is ln and ln.get("where") != "chat":
             try:
-                if ln.get("type") == "info":
-                    import decisions_ask  # why: it imports decisions, as this module does; loaded when an info line comes
-
-                    decisions_ask.record_info(ln, when, folder)
-                elif ln.get("type") == "ticket":
+                if ln.get("type") == "ticket":
                     if record_ticket(ln, when) and tickets is not None:
                         tickets.append(str(ln["id"]))
-                elif not str(ln.get("pick") or "").strip():
-                    record_comment(ln, when, folder)  # why: a note with no pick leaves the decision open
+                elif ln.get("type") == "info" or not str(ln.get("pick") or "").strip():
+                    import decisions_ask  # why: it imports decisions, as this module does; loaded when an info line comes
+
+                    decisions_ask.record_info(ln, when, folder)  # why: a note with no pick leaves the decision open
                 else:
                     done.append(
                         answer(Pick(str(ln.get("id") or ""), str(ln.get("pick") or ""), str(ln.get("note") or "")),

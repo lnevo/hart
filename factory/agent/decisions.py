@@ -19,8 +19,6 @@ import events
 import git_cmd
 from decisions_side import (
     answers_file,
-    comment_ids,
-    comment_lines,
     picks_file,
     ticket_ids,
     ticket_lines,
@@ -138,16 +136,19 @@ def name_check(repo: Path | None = None) -> NameCheck | None:
     return check
 
 
-def public_problem(text: str, check: NameCheck | None) -> str:
+def text_problem(text: str, check: NameCheck | None) -> str:
     if check is None:
         return f"the private-name check ({NAME_CHECK}) could not load"
     if check(text):
         return "it holds the private name"
-    if LAN_ADDRESS.search(text):
-        return "it holds a LAN address"
     if EMAIL.search(text):
         return "it holds an email address"
     return ""
+
+
+def public_problem(text: str, check: NameCheck | None) -> str:
+    # why: the News feed and session titles; an ask may name a private address, so it takes text_problem
+    return text_problem(text, check) or ("it holds a LAN address" if LAN_ADDRESS.search(text) else "")
 
 
 def project_page(slug: str, repo: Path | None = None) -> Path | None:
@@ -159,7 +160,7 @@ def project_page(slug: str, repo: Path | None = None) -> Path | None:
 
 def ask_problem(ev: dict[str, Any], check: NameCheck | None) -> str:
     texts = [str(ev.get("text", "")), *(str(o) for o in ev.get("options") or [])]
-    return next((p for p in (public_problem(t, check) for t in texts) if p), "")
+    return next((p for p in (text_problem(t, check) for t in texts) if p), "")
 
 
 def decision_id(at: str, project: str, question: str) -> str:
@@ -209,7 +210,7 @@ def ask(
         raise DecisionError(f"keep the question under {MAX_QUESTION} characters and each option under {MAX_OPTION}")
     check = check or name_check()
     for what, text in [("the question", question), *((f"option {LETTERS[i]}", o) for i, o in enumerate(options))]:
-        problem = public_problem(text, check)
+        problem = text_problem(text, check)
         if problem:
             raise DecisionError(f"{what} is shown on the public status portal and {problem}; reword it")
     when = at or events.now()
@@ -535,13 +536,10 @@ def orient_lines(
     when = now or events.now()
     n = len(all_recorded(path, when - timedelta(days=ANSWER_DAYS)))
     tail = [f"Owner answers: {n} in {ANSWER_DAYS} days; make answer lists them"] if short and n else []
-    owner = ticket_lines(when) + comment_lines(when)
+    owner = ticket_lines(when)
     if short and owner:
         # why: make orient has the full text; every short one repeating it would re-read it all session
-        owner = [
-            f"Owner tickets and comments: {len(ticket_ids(when))} ticket(s), {len(comment_ids(when))} comment(s) "
-            f"in {ANSWER_DAYS} days; make orient lists them"
-        ]
+        owner = [f"Owner tickets: {len(ticket_ids(when))} in {ANSWER_DAYS} days; make orient lists them"]
     import decisions_ask  # why: it imports this module, so it loads when the lines are built
 
     items = recent_questions(when)
@@ -554,7 +552,9 @@ def orient_lines(
         except OSError:
             # why: the lines still print; a lost write can make the report card count the question as unprompted
             pass
-    return waiting + decisions_ask.info_lines(items) + owner + (tail if short else answer_lines(path, when, branch))
+    if short:  # why: the start hook shows an info request to the sessions it is for (owed.py)
+        return waiting + owner + tail
+    return waiting + decisions_ask.info_lines(items) + owner + answer_lines(path, when, branch)
 
 
 def find_lines(word: str, rulings: Path | None = None) -> list[str]:
@@ -628,7 +628,9 @@ def nudge(
             except OSError:  # why: another session's hook may remove the file first; the ids above still print
                 continue
     closed = [CLOSED_HEAD, *(f"  closed elsewhere: {s.id} = {s.pick}" for s in shut)] if shut else []
-    return closed
+    import decisions_ask  # why: it imports this module, so it loads when the lines are built
+
+    return closed + decisions_ask.info_lines(items, session)
 
 
 def hook(raw: str) -> int:
