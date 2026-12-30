@@ -18,7 +18,7 @@
 #   quiet_inputs  more paths or globs the step reads (tables.xml or the device master read
 #               through hartlib by many scripts, or the files a scanner walks); manifest.declarations reads them. A
 #               path is in inputs or here, not both. A glob must match a tracked file. A scanner's globs are its
-#               script's own scan list (its SCAN_GLOBS; factory/audit/tests/test_manifest_scans.py keeps the two equal)
+#               script's own scan list (its SCAN_GLOBS)
 #   reads_all   why the script reads every tracked file: only then may quiet_inputs hold "**/*" (public-text)
 #   runs_in     the one place the step runs (owner 12-20 Q4): hook, ready, ci or land; default ci. check.sh, CI's
 #               guards and make land's merged-tree guards take ci steps only; "ready" is make ready's own
@@ -639,8 +639,7 @@ inputs = [
 # repo-guide, jmri-additions, layout-index, layout-index-cats, wiring-json, system-map: their inputs and quiet_inputs, in that order);
 # then what the LCOS mast sheets view reads that no such step declares (site_package: docs/wiring/scripts/lcos_head_rules.py
 # reads masts.csv, the SML snapshot sml_resolved.json and the lower level plan lcos-lower-plan.json) and the two masters
-# the site's industries are built from (ops/hart-ops/publications/build_industries_json.py). factory/audit/tests/test_manifest_scans.py
-# keeps this list equal to those.
+# the site's industries are built from (ops/hart-ops/publications/build_industries_json.py).
 quiet_inputs = ["www/**", "docs/benchwork/helix/*.md", "docs/benchwork/helix/*.pdf",
                 "docs/benchwork/helix/stl/*.3mf", "docs/benchwork/helix/stl/*.stl",
                 "docs/benchwork/main_level/*.html", "docs/benchwork/main_level/*.pdf",

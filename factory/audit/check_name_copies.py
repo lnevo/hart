@@ -84,7 +84,7 @@ SKIP_PARTS = ("/tests/",)
 RETIRED_KEYS = "factory/data/retired_keys.csv"
 TEXT_SUFFIXES = (".py", ".sh", ".js", ".mjs", ".csv", ".json", ".xml", ".html", ".svg", ".txt", ".cmd", ".yml", ".yaml")
 # The tracked files it lists, as git globs: one per suffix (readable() then leaves out SKIP_PREFIXES and tests). The
-# step's quiet_inputs in factory/pipeline/checks.toml are these (factory/audit/tests/test_manifest_scans.py).
+# step's quiet_inputs in factory/pipeline/checks.toml are these.
 SCAN_GLOBS = tuple(f"**/*{s}" for s in TEXT_SUFFIXES)
 # Fewer files than this holding a name means the file list went wrong (several hundred hold one); main() fails then.
 MIN_NAME_FILES = 50

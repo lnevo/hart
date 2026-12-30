@@ -16,8 +16,7 @@ from pathlib import Path
 from unittest import mock
 
 import test_green_tree as g
-from test_check_yml_caches import jobs
-from test_check_yml_plan import step
+from check_yml import jobs, step
 from test_green_tree import green_tree
 
 ROOT = g.root.REPO_ROOT
