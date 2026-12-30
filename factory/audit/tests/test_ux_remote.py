@@ -22,7 +22,7 @@ import capacity  # noqa: E402
 import ux_remote  # noqa: E402
 
 ARGS = ["--commit", "HEAD", "--pages", "/", "/about/"]
-NAME = "ux2-0123456789ab-0123456789.json"
+NAME = "ux6-0123456789ab-0123456789.json"
 
 
 def mac(load1: float) -> capacity.Snapshot:
@@ -147,13 +147,13 @@ class Route(unittest.TestCase):
     def test_a_box_result_is_what_the_cache_holds_over_an_older_mac_run(self) -> None:
         # why: lane F2: a rescore (since scrapped) scored the 9 December run because the new result never reached the Mac
         older: dict[str, object] = {
-            "rubric": "ux-2",
+            "rubric": "ux-6",
             "areas": [{"key": "links", "score": 7.0}],
             "pages": {},
             "slices": {"1": []},
         }
         self.cache.mkdir(parents=True)
-        mac_run = self.cache / "ux2-aaaaaaaaaaaa-aaaaaaaaaa.json"
+        mac_run = self.cache / "ux6-aaaaaaaaaaaa-aaaaaaaaaa.json"
         mac_run.write_text(json.dumps(older), encoding="utf-8")
         os.utime(mac_run, (1, 1))
         new = {**older, "areas": [{"key": "links", "score": 9.5}], "pages": {"/": {}}}
@@ -184,15 +184,8 @@ class Result(unittest.TestCase):
         self.assertEqual(ux_remote.wrote_path(["x", f"wrote /c/{NAME}", ""]), Path(f"/c/{NAME}"))
         self.assertIsNone(ux_remote.wrote_path([f"wrote /c/{NAME}", "not cached: a page was not measured"]))
 
-    def test_a_dark_result_name_is_copied_back_from_the_box_and_is_no_card_file(self) -> None:
-        for name in (
-            "uxdark-0123456789ab-0123456789.json",
-            "ux3-0123456789ab-0123456789.json",
-            "ux4-0123456789ab-0123456789.json",
-            "ux5-0123456789ab-0123456789.json",
-            "ux-0123456789ab-0123456789.json",
-        ):
-            self.assertTrue(ux_remote.NAME.fullmatch(name), name)
+    def test_a_dark_result_name_is_copied_back_from_the_box(self) -> None:
+        self.assertTrue(ux_remote.NAME.fullmatch("uxdark-0123456789ab-0123456789.json"))
 
     def test_a_result_line_round_trips_byte_for_byte(self) -> None:
         src = self.tmp / NAME
@@ -204,7 +197,7 @@ class Result(unittest.TestCase):
         src = self.tmp / NAME
         src.write_text("{}", encoding="utf-8")
         good = ux_remote.result_line(src)
-        for bad in (good.replace(NAME, "../x.json"), good.replace(NAME, "ux2-x.json")):
+        for bad in (good.replace(NAME, "../x.json"), good.replace(NAME, "ux6-x.json")):
             with self.assertRaises(ValueError):
                 ux_remote.save_result(bad, self.tmp / "cache")
         src.write_text("not json", encoding="utf-8")

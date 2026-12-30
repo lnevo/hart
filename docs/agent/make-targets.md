@@ -264,16 +264,11 @@ Runs the worktree sweep and the owner alarms (main red twice, portal stale). Not
 
 ### ux-measure
 
-`make ux-measure [COMMIT=HEAD] [BASE=url] [PAGES="/a/ /b/"] [FRESH=1] [JSON=1] [RUBRIC=ux-1] [LOCAL=1]`
+`make ux-measure [COMMIT=HEAD] [BASE=url] [PAGES="/a/ /b/"] [FRESH=1] [JSON=1] [LOCAL=1]`
 
 Scores the website UX areas by fixed rules on the slices' pages of the live site, in headless Chrome. Chrome measurements are cached by commit and the served pages kept in `~/.cache/hart/ux-measure`; links are checked each run. The last line names the result file.
 
-| Rubric | Rules | Written to |
-|---|---|---|
-| ux-6 (default) | `factory/agent/ux_rubric_6.toml`: the eight measured areas and Facts sourced, weighted by source tier, and Value to readers from the facts register, `factory/agent/ux_facts.py` | `ux6-*.json` |
-| ux-5 | `factory/agent/ux_rubric_5.toml`: Facts sourced not weighted | `ux5-*.json` |
-| ux-2 | `factory/agent/ux_rubric_2.toml` | `ux2-*.json` |
-| ux-1 | the earlier rules of `factory/agent/ux_rubric.toml` | `ux-*.json` |
+The rubric is `factory/agent/ux_rubric.toml`, version `ux-6`: the eight measured areas, and Facts sourced (weighted by source tier) and Value to readers from the facts register (`factory/agent/ux_facts.py`). A run is written to `ux6-*.json`.
 
 Without `BASE`, when the Mac is busy (its heavy slot is taken, or the load is over `HART_BUSY_LOAD`, default the core count) and a Windows slot is free, a checkout with no uncommitted or untracked files runs it on the Windows box, pushed or not, and the result JSON is written into the Mac's cache under the same name (`factory/agent/ux_remote.py`). `LOCAL=1` or `BASE` keeps it on the Mac.
 

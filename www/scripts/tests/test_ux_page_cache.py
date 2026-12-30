@@ -64,7 +64,7 @@ class Site(unittest.TestCase):
     def go(self, fresh: bool = False) -> tuple[list[str], dict[str, Any], Path | None]:
         self.measured = []
         args = ux_measure.argparse.Namespace(
-            commit="HEAD", base=self.base, pages=["/a/", "/b/"], workers=1, fresh=fresh, rubric="ux-2"
+            commit="HEAD", base=self.base, pages=["/a/", "/b/"], workers=1, fresh=fresh
         )
         with (
             mock.patch.object(ux_measure, "CACHE", self.root / "cache"),
@@ -73,6 +73,7 @@ class Site(unittest.TestCase):
             mock.patch.object(ux_measure, "measure_page", side_effect=self.page),
             mock.patch.object(ux_measure, "check_links", return_value={"status": {}, "ids": {}}),
             mock.patch.object(ux_measure.ux_strict, "check_outbound", return_value={"external": {}, "hops": {}}),
+            base.NO_DARK_PASS,
         ):
             path, result = ux_measure.run(args, lambda m: None)
         return sorted(self.measured), result, path
@@ -217,7 +218,7 @@ class Measures(unittest.TestCase):
     def test_the_measuring_version_follows_the_run_and_axe_settings_not_the_ladders(self) -> None:
         rubric = ux_measure.load_rubric()
         first = ux_page_cache.measure_version(rubric)
-        self.assertEqual(first, ux_page_cache.measure_version(ux_measure.rubric_for("ux-2")))
+        self.assertEqual(first, ux_page_cache.measure_version({**rubric, "ladders": {}}))
         slower = copy.deepcopy(rubric)
         slower["run"]["settle_s"] += 1
         self.assertNotEqual(first, ux_page_cache.measure_version(slower))

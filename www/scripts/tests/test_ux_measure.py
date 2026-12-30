@@ -30,6 +30,8 @@ import ux_pages  # noqa: E402
 import ux_remote  # noqa: E402
 
 RUBRIC = ux_measure.load_rubric()
+# why: a run loads each page again in Chrome for the dark theme; the fixture page data holds that pass already
+NO_DARK_PASS = mock.patch.object(ux_measure, "dark_pass", side_effect=lambda pages, *_: (pages, None))
 HEAD = '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0;font:16px/1.5 sans-serif}</style>'
 
 
@@ -175,9 +177,9 @@ class Rules(unittest.TestCase):
         steps = RUBRIC["ladders"]["pages"]
         self.assertEqual(10, ux_measure.ladder(steps, 0))
         self.assertEqual(9.5, ux_measure.ladder(steps, 100 / 98))
-        self.assertEqual(8, ux_measure.ladder(steps, 10))
-        self.assertEqual(7.5, ux_measure.ladder(steps, 10.2))
-        self.assertEqual(2, ux_measure.ladder(steps, 100))
+        self.assertEqual(9.5, ux_measure.ladder(steps, 10))
+        self.assertEqual(9, ux_measure.ladder(steps, 10.2))
+        self.assertEqual(6, ux_measure.ladder(steps, 100))
 
     def test_every_area_has_a_name_a_ladder_and_a_reason(self) -> None:
         for key in ux_measure.AREAS:
@@ -200,7 +202,9 @@ class Rules(unittest.TestCase):
             "consistency": {"description": True, "viewport": True, "lang": True, "canonical": True, "h1": 1},
             "keyboard": {"fails": []},
             "keyboard_desktop": {"fails": []},
-            "taps": {"targets": 10, "fails": []},
+            "taps": {"targets": 10, "fails": [], "all": []},
+            "opening": {"chars": 300, "text": "A page."},
+            "dark": {"theme": {"375": "dark", "1280": "dark"}, "contrast": {}},
             "axe": {"375": {"violations": [], "contrast_incomplete": {}}},
             "clarity": {"chars": 900, "rest_chars": 900, "placeholders": [], "h1": 1},
         }
@@ -211,26 +215,20 @@ class Rules(unittest.TestCase):
     def faults(self, d: dict[str, Any], status: dict[str, int] | None = None, ids: dict | None = None) -> dict:
         return ux_measure.faults("/p/", d, {"status": status or {}, "ids": ids or {}}, RUBRIC)
 
-    def test_the_sign_in_probe_401_is_exempt_under_ux4_only_for_its_own_origin_and_paths(self) -> None:
+    def test_the_sign_in_probe_401_is_exempt_only_for_its_own_origin_and_paths(self) -> None:
         site = "https://h.example/"
         probe, home = site + "oauth2/userinfo", site + "_home"
-        ux4, ux3 = ux_measure.rubric_for("ux-4"), ux_measure.rubric_for("ux-3")
-        self.assertEqual("ux-4", ux4["version"])
-        self.assertNotIn("exempt_requests", ux3)
 
-        def links(bad: list[list[Any]], rubric: dict[str, Any]) -> list[str]:
-            d = self.page_data(bad_requests=bad, origin=["https", "h.example"])
-            return ux_measure.faults("/p/", d, {"status": {}, "ids": {}}, rubric)["links"]
+        def links(bad: list[list[Any]]) -> list[str]:
+            return self.faults(self.page_data(bad_requests=bad, origin=["https", "h.example"]))["links"]
 
-        self.assertEqual([], links([[probe, 401], [home, 401]], ux4))
-        self.assertEqual([f"403 {probe}"], links([[probe, 403]], ux4))
-        self.assertEqual([f"404 {home}"], links([[home, 404]], ux4))
-        self.assertEqual([f"401 {site}api"], links([[site + "api", 401]], ux4))
+        self.assertEqual([], links([[probe, 401], [home, 401]]))
+        self.assertEqual([f"403 {probe}"], links([[probe, 403]]))
+        self.assertEqual([f"404 {home}"], links([[home, 404]]))
+        self.assertEqual([f"401 {site}api"], links([[site + "api", 401]]))
         other = "https://other.example/oauth2/userinfo"
-        self.assertEqual([f"401 {other}"], links([[other, 401]], ux4))
-        self.assertEqual([f"401 {probe}", f"401 {home}"], links([[probe, 401], [home, 401]], ux3))
-        d = self.page_data(bad_requests=[[probe, 401]])
-        self.assertEqual([f"401 {probe}"], ux_measure.faults("/p/", d, {"status": {}, "ids": {}}, ux4)["links"])
+        self.assertEqual([f"401 {other}"], links([[other, 401]]))
+        self.assertEqual([f"401 {probe}"], self.faults(self.page_data(bad_requests=[[probe, 401]]))["links"])
 
     def test_a_clean_page_has_no_fault(self) -> None:
         self.assertEqual({k: [] for k in ux_measure.AREAS}, self.faults(self.page_data()))
@@ -295,14 +293,15 @@ class Rules(unittest.TestCase):
         self.assertTrue(all(v == ["not measured: no load event"] for v in got.values()))
 
     def test_mobile_scores_the_share_of_targets_and_weight_the_share_of_pages(self) -> None:
-        bad = [{"target": "a", "w": 30, "h": 20, "small": True, "covered": False, "overlaps": False}]
+        bad = [{"target": "a", "x": 0, "y": 0, "w": 48, "h": 48, "covered": True, "overlaps": False, "pin": None}]
+        bad[0]["up"] = None
         pages = {
-            "/a/": self.page_data(taps={"targets": 100, "fails": bad * 4}),
-            "/b/": self.page_data(taps={"targets": 100, "fails": []}, weight={"after_scroll": 2_500_000}),
+            "/a/": self.page_data(taps={"targets": 100, "all": bad * 4}),
+            "/b/": self.page_data(taps={"targets": 100}, weight={"after_scroll": 2_500_000}),
         }
         got = {a["key"]: a for a in ux_measure.score(pages, {"status": {}, "ids": {}}, RUBRIC)["areas"]}
         self.assertEqual(2.0, got["mobile"]["share"])
-        self.assertEqual(8.5, got["mobile"]["score"])
+        self.assertEqual(9.5, got["mobile"]["score"])
         self.assertEqual(100.0, got["weight"]["share"])
         self.assertEqual(0, got["layout"]["share"])
         self.assertIn("4 of 200 tap targets fail on 1 of 2 pages", got["mobile"]["measured"])
@@ -310,37 +309,20 @@ class Rules(unittest.TestCase):
 
 class Runs(unittest.TestCase):
     def args(self, fresh: bool = False) -> Any:
-        return ux_measure.argparse.Namespace(
-            commit="HEAD", base="http://site", pages=["/a/"], workers=1, fresh=fresh, rubric="ux-1"
-        )
-
-    def test_the_card_rubric_ux6_is_the_default_and_ux1_to_ux3_still_run(self) -> None:
-        self.assertEqual("ux-6", ux_measure.DEFAULT)
-        with (
-            mock.patch.object(
-                ux_measure,
-                "run",
-                return_value=(None, {"areas": [], "errors": {}, "mean_of_eight": 0, "contrast_incomplete": {}}),
-            ) as run,
-            mock.patch("sys.stdout"),
-        ):
-            ux_measure.main(["--pages", "/a/"])
-            for old in ("ux-1", "ux-2", "ux-3"):
-                ux_measure.main(["--pages", "/a/", "--rubric", old])
-        self.assertEqual(["ux-6", "ux-1", "ux-2", "ux-3"], [c.args[0].rubric for c in run.call_args_list])
-        for old in ("ux-1", "ux-2", "ux-3", "ux-4", "ux-5", "ux-6"):
-            self.assertEqual(old, ux_measure.rubric_for(old)["version"])
+        return ux_measure.argparse.Namespace(commit="HEAD", base="http://site", pages=["/a/"], workers=1, fresh=fresh)
 
     def run_with(
         self, pages: dict, status: dict[str, int], site: str | None = "s1", external: dict | None = None
     ) -> tuple[Any, dict, list[Path]]:
-        linked = {"status": status, "ids": {}} | ({"external": external} if external is not None else {})
+        outbound = {"external": external or {}, "hops": {}}
         with tempfile.TemporaryDirectory() as tmp:
             with (
                 mock.patch.object(ux_measure, "CACHE", Path(tmp)),
                 mock.patch.object(ux_measure.ux_page_cache, "html_digests", return_value={"/a/": site}),
                 mock.patch.object(ux_measure, "measure", return_value=pages),
-                mock.patch.object(ux_measure, "check_links", return_value=linked),
+                mock.patch.object(ux_measure, "check_links", return_value={"status": status, "ids": {}}),
+                mock.patch.object(ux_measure.ux_strict, "check_outbound", return_value=outbound),
+                NO_DARK_PASS,
             ):
                 path, result = ux_measure.run(self.args(), lambda m: None)
             return path, result, sorted(Path(tmp).glob("*.json"))
@@ -397,6 +379,10 @@ class Runs(unittest.TestCase):
                     mock.patch.object(
                         ux_measure, "check_links", return_value={"status": {"http://site/b/": status}, "ids": {}}
                     ) as c,
+                    mock.patch.object(
+                        ux_measure.ux_strict, "check_outbound", return_value={"external": {}, "hops": {}}
+                    ),
+                    NO_DARK_PASS,
                 ):
                     _, result = ux_measure.run(self.args(), lambda m: None)
                 calls.append((site, m.call_count + 10 * c.call_count))
@@ -773,12 +759,11 @@ class FactsPass(unittest.TestCase):
         result: dict[str, Any] = {"areas": [], "errors": {}}
         args = argparse.Namespace(pages=pages, base="https://x.test")
         with mock.patch.object(ux_facts, "measure", return_value=FACTS) as measure:
-            ux_measure.add_facts(result, args, ux_measure.rubric_for("ux-5"), "c" * 40)
-            ux_measure.add_facts({"areas": [], "errors": {}}, args, ux_measure.rubric_for("ux-4"), "c" * 40)
-        self.assertLessEqual(measure.call_count, 1)
+            ux_measure.add_facts(result, args, RUBRIC, "c" * 40)
+        self.assertEqual(0 if pages else 1, measure.call_count)
         return result
 
-    def test_a_ux_5_run_adds_both_areas_and_a_page_not_read_is_a_run_error(self) -> None:
+    def test_a_run_adds_both_areas_and_a_page_not_read_is_a_run_error(self) -> None:
         got = self.run_facts(None)
         self.assertEqual(["facts", "value"], [a["key"] for a in got["areas"]])
         self.assertEqual({"/b/": "facts: GET answered 500"}, got["errors"])
@@ -788,9 +773,8 @@ class FactsPass(unittest.TestCase):
 
 
 class CacheNames(unittest.TestCase):
-    def test_each_rubric_prefix_is_a_cache_name(self) -> None:
-        for prefix in ux_measure.PREFIX.values():
-            self.assertRegex(f"{prefix}-0123456789ab-0123456789.json", ux_remote.NAME)
+    def test_the_result_file_is_a_cache_name(self) -> None:
+        self.assertRegex(f"{ux_measure.PREFIX}-0123456789ab-0123456789.json", ux_remote.NAME)
 
 
 class LanOnly(unittest.TestCase):

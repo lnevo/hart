@@ -57,10 +57,10 @@ class FactsError(Exception):
     pass
 
 
-def rubric_for(version: str | None = None) -> dict[str, Any]:
-    # why: with no version, the rubric ux_measure.py scores by when none is named
-    argv = [sys.executable, MEASURE, "--print-rubric", *(["--rubric", version] if version else [])]
-    done = subprocess.run(argv, cwd=REPO, capture_output=True, text=True, check=False)
+def load_rubric() -> dict[str, Any]:
+    done = subprocess.run(
+        [sys.executable, MEASURE, "--print-rubric"], cwd=REPO, capture_output=True, text=True, check=False
+    )
     if done.returncode:
         raise FactsError(f"{MEASURE}: {(done.stderr.strip().splitlines() or ['no output'])[-1]}")
     rubric: dict[str, Any] = json.loads(done.stdout)
@@ -218,11 +218,9 @@ def misses(fact: Fact, page: Page | None) -> list[str]:
     return [] if fact.text and fact.text in page.text else ["text not on the page"]
 
 
-def tier_weights(spec: Mapping[str, Any] | None) -> dict[str, float] | None:
-    # why: ux-6 weights a fact by its best source's tier (ux_rubric_6.toml); with no tiers (ux-5) a fact counts 1
-    tiers = (spec or {}).get("tiers")
-    if tiers is None:
-        return None
+def tier_weights(spec: Mapping[str, Any]) -> dict[str, float]:
+    # why: a fact is weighted by its best source's tier (ux_rubric.toml, [facts.tiers])
+    tiers = spec.get("tiers")
     if not isinstance(tiers, dict) or not tiers:
         raise FactsError(f"facts tiers {tiers!r}: not a table of tiers")
     out: dict[str, float] = {}
@@ -274,7 +272,7 @@ def judge(
         bad += [("", "no source")] if not f.sources else []
         bad += [("", "no page")] if not f.pages else []
         passed += not bad
-        # why: ux-6: a sourced fact on every named page earns its best source's tier weight; any fault still earns 0
+        # why: a sourced fact on every named page earns its best source's tier weight; any fault still earns 0
         credit += 0.0 if bad else 1.0 if weight is None else max(weight[s] for s in f.sources)
         failing += [{"id": f.id, "page": p, "why": why} for p, why in bad]
         uncited += [{"id": f.id, "page": p, "source": s} for p in f.pages for s in f.sources if not cites(p, s)]
@@ -338,7 +336,7 @@ def measure(
 
 
 def credit_text(got: Mapping[str, Any]) -> str:
-    # why: under ux-5 the credit equals the count; under ux-6 it is the weighted sum the share is made of
+    # why: the credit is the weighted sum the share is made of
     credit = got.get("facts_credit", got["facts_passed"])
     if credit == got["facts_passed"]:
         return f"{got['facts_passed']} of {got['facts']}"
@@ -387,18 +385,14 @@ def report(got: Mapping[str, Any]) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
-        description="Facts sourced and Value to readers from the facts register, as a rubric's facts pass scores them"
+        description="Facts sourced and Value to readers from the facts register, as the rubric's facts pass scores them"
     )
-    ap.add_argument("--rubric", help="score as this rubric's facts pass (default: ux_measure.py's default rubric)")
     ap.add_argument("--base", default=SITE, help=f"site to read (default {SITE})")
     ap.add_argument("--commit", help="read the register from this commit (default: the files on disk)")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
     try:
-        rubric = rubric_for(a.rubric)
-        if "facts" not in rubric:
-            raise FactsError(f"rubric {rubric['version']} has no facts pass")
-        got = measure(a.base, a.commit, weights=tier_weights(rubric["facts"]))
+        got = measure(a.base, a.commit, weights=tier_weights(load_rubric()["facts"]))
     except FactsError as err:
         print(f"ux_facts: {err}", file=sys.stderr)
         return 1

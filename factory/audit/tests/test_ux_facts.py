@@ -158,11 +158,6 @@ class Fetch(unittest.TestCase):
 
 
 class Card(unittest.TestCase):
-    def test_the_card_rubric_is_ux_6_and_it_has_the_tiered_facts_pass(self) -> None:
-        self.assertIn("tiers", ux_facts.rubric_for("ux-6")["facts"])
-        self.assertIn("facts", ux_facts.rubric_for("ux-5"))
-        self.assertNotIn("facts", ux_facts.rubric_for("ux-4"))
-
     def test_each_area_scores_its_share_by_the_table(self) -> None:
         got = judged({"/a/": PAGE_A, "/b/": PAGE_B.replace("P&amp;LE", "PLE")})
         areas = {a["key"]: a for a in ux_facts.card_areas(got)}
@@ -172,7 +167,7 @@ class Card(unittest.TestCase):
         )
 
 
-UX6 = ux_facts.tier_weights(ux_facts.rubric_for("ux-6")["facts"]) or {}
+WEIGHTS = ux_facts.tier_weights(ux_facts.load_rubric()["facts"])
 TIERED = """id,text,pages,question,source,note
 built,Neville Island &amp; the P&amp;LE in 1996–2000,/a/;/b/,q1,wiki,
 size,18 by 21 feet,/a/,q2,book;wiki,
@@ -183,15 +178,17 @@ WIKI = "wiki,Neville Island,wikipedia,https://en.wikipedia.org/wiki/Neville_Isla
 class Tiers(unittest.TestCase):
     def tiered(self, pages: dict[str, str], facts: str = TIERED, sources: str = SOURCES + WIKI) -> dict[str, Any]:
         reg = register(facts, sources)
-        return ux_facts.judge(reg, {p: ux_facts.read_page(h, p) for p, h in pages.items()}, UX6)
+        return ux_facts.judge(reg, {p: ux_facts.read_page(h, p) for p, h in pages.items()}, WEIGHTS)
 
-    def test_ux6_rates_each_tier_by_its_toml_weight(self) -> None:
-        self.assertEqual((1.0, 1.0, 0.85, 0.5), (UX6["ICC"], UX6["layout"], UX6["press"], UX6["wikipedia"]))
+    def test_the_rubric_rates_each_tier_by_its_toml_weight(self) -> None:
+        self.assertEqual(
+            (1.0, 1.0, 0.85, 0.5), (WEIGHTS["ICC"], WEIGHTS["layout"], WEIGHTS["press"], WEIGHTS["wikipedia"])
+        )
 
     def test_every_kind_the_register_defines_has_a_tier(self) -> None:
         cols = (ROOT / ux_facts.SOURCES.replace(".csv", ".columns.csv")).read_text(encoding="utf-8")
         row = next(r for r in csv.DictReader(io.StringIO(cols)) if r["column"] == "kind")
-        self.assertEqual(sorted(row["values"].split(";")), sorted(UX6))
+        self.assertEqual(sorted(row["values"].split(";")), sorted(WEIGHTS))
 
     def test_a_fact_earns_its_source_tier_weight(self) -> None:
         got = self.tiered({"/a/": PAGE_A, "/b/": PAGE_B}, TIERED.replace("book;wiki", "wiki"))
@@ -217,20 +214,6 @@ class Tiers(unittest.TestCase):
             ux_facts.tier_weights(two)
         with self.assertRaisesRegex(ux_facts.FactsError, "not a number from 0 to 1"):
             ux_facts.tier_weights({"tiers": {"a": {"weight": 1.5, "kinds": ["ICC"]}}})
-
-    def test_ux5_counts_every_sourced_fact_as_1(self) -> None:
-        self.assertIsNone(ux_facts.tier_weights(ux_facts.rubric_for("ux-5")["facts"]))
-        got = ux_facts.judge(
-            register(TIERED, SOURCES + WIKI),
-            {p: ux_facts.read_page(h, p) for p, h in {"/a/": PAGE_A, "/b/": PAGE_B}.items()},
-        )
-        self.assertEqual((1.0, 2.0), (got["content_answered_share"], got["facts_credit"]))
-
-    def test_a_rubric_with_no_facts_pass_is_refused_before_any_read(self) -> None:
-        with mock.patch.object(ux_facts, "measure") as read, mock.patch("sys.stderr") as err:
-            self.assertEqual(1, ux_facts.main(["--rubric", "ux-4"]))
-        read.assert_not_called()
-        self.assertIn("rubric ux-4 has no facts pass", "".join(c.args[0] for c in err.write.call_args_list))
 
     def test_the_card_line_shows_the_weighted_credit(self) -> None:
         got = self.tiered({"/a/": PAGE_A, "/b/": PAGE_B})

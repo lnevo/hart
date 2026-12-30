@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""Scripted website UX scores by fixed rules: wiki/projects/ux-eight.md (U-L0), rules in factory/agent/ux_rubric_6.toml."""
+"""Scripted website UX scores by fixed rules: wiki/projects/ux-eight.md (U-L0), rules in factory/agent/ux_rubric.toml."""
 
 from __future__ import annotations
 
@@ -36,10 +36,7 @@ from ux_page import AGENT, CACHE, PROBE, UxError, axe_source, measure_page  # no
 REPO = hartlib.root.REPO_ROOT
 SCRIPTS = REPO / "www/scripts"
 RUBRIC = REPO / "factory/agent/ux_rubric.toml"
-VERSIONS = {"ux-1": RUBRIC, **{f"ux-{n}": REPO / f"factory/agent/ux_rubric_{n}.toml" for n in range(2, 7)}}
-PREFIX = {"ux-1": "ux", "ux-2": "ux2", "ux-3": "ux3", "ux-4": "ux4", "ux-5": "ux5", "ux-6": "ux6"}
-# why: the Website UX card's last rubric was ux-6; ux-1 to ux-5 (ux_rubric_5.toml) stay runnable
-DEFAULT = "ux-6"
+PREFIX = "ux6"  # why: the rubric's version in the result file's name (factory/agent/ux_remote.py NAME)
 HTTP_WORKERS = 8  # why: link checks are HTTP only; --workers sizes the Chrome tabs
 BASE = "https://www.hartrailroad.com"
 AREAS = ("navigation", "layout", "mobile", "accessibility", "clarity", "consistency", "weight", "links")
@@ -75,27 +72,6 @@ def load_rubric(path: Path = RUBRIC) -> dict[str, Any]:
         return tomllib.loads(path.read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError) as err:
         raise UxError(f"{path}: {err}") from err
-
-
-def rubric_for(version: str) -> dict[str, Any]:
-    base = load_rubric()
-    if version not in VERSIONS:
-        raise UxError(f"no rubric {version}; known: {', '.join(VERSIONS)}")
-    if version == base["version"]:
-        return base
-    over = load_rubric(VERSIONS[version])
-    if "extends" in over:
-        if over["extends"] == version:
-            raise UxError(f"rubric {version} extends itself")
-        parent = rubric_for(over["extends"])
-        return {
-            **parent,
-            "version": over["version"],
-            "ladders": {**parent["ladders"], **over.get("ladders", {})},
-            "areas": {**parent["areas"], **over.get("areas", {})},
-            **{k: over[k] for k in ("exempt_requests", "facts") if k in over},
-        }
-    return {**base, "version": over["version"], "ladders": over["ladders"], "areas": over["areas"]}
 
 
 def ladder(steps: list[list[float]], share: float) -> float:
@@ -221,7 +197,7 @@ def faults(path: str, d: dict[str, Any], linked: Mapping[str, Any], rubric: Mapp
     out: dict[str, list[str]] = {
         "navigation": navigation_faults(d, linked, a["navigation"], broken),
         "layout": [],
-        "mobile": [f"{f['target']} {f['w']}x{f['h']}" for f in d["taps"]["fails"]],
+        "mobile": ux_strict.tap_faults(d["taps"].get("all", []), a["mobile"]),
         "accessibility": accessibility_faults(d),
         "clarity": clarity_faults(d["clarity"], a["clarity"]),
         "consistency": consistency_faults(d),
@@ -232,17 +208,16 @@ def faults(path: str, d: dict[str, Any], linked: Mapping[str, Any], rubric: Mapp
     }
     if d["layout"]["scroll_width"] > rubric["run"]["mobile_width"]:
         out["layout"].append(f"scrollWidth {d['layout']['scroll_width']} at {rubric['run']['mobile_width']} px")
-    if rubric["version"] != "ux-1":
-        ux_strict.add_faults(d, linked, rubric, out)
+    ux_strict.add_faults(d, linked, rubric, out)
     return out
 
 
 def exempt_request(d: Mapping[str, Any], url: str, status: int, rubric: Mapping[str, Any]) -> bool:
-    # why: a rubric with no `exempt_requests` (ux-3 and earlier) exempts nothing; the page origin is stored by ux_page
+    # why: the page origin is stored by ux_page
     got, page = urllib.parse.urlsplit(url), d.get("origin")
     return any(
         status == rule["status"] and page is not None and list(got[:2]) == list(page) and got.path in rule["paths"]
-        for rule in rubric.get("exempt_requests", [])
+        for rule in rubric["exempt_requests"]
     )
 
 
@@ -315,11 +290,7 @@ def score(pages: Mapping[str, dict[str, Any]], linked: Mapping[str, Any], rubric
             measured = f"{bad} of {total} tap targets fail on {len(failing)} of {len(per)} pages"
         elif key == "weight":
             share = min(100.0, 100 * sum(len(f) for f in failing.values()) / n)
-            measured = (
-                f"{len(failing)} of {len(per)} pages over {spec['budget_kb']} KB after scroll"
-                if rubric["version"] == "ux-1"
-                else f"{sum(len(f) for f in failing.values())} faults on {len(failing)} of {len(per)} pages"
-            )
+            measured = f"{sum(len(f) for f in failing.values())} faults on {len(failing)} of {len(per)} pages"
         else:
             share = 100 * len(failing) / n
             measured = f"{len(failing)} of {len(per)} pages fail"
@@ -345,14 +316,14 @@ def score_version() -> str:
     # why: what turns kept measurements into areas; a change here scores the kept pages again without measuring them
     return fingerprint.key(
         Path(__file__),
-        *VERSIONS.values(),
+        RUBRIC,
         *(SCRIPTS / f"ux_{m}.py" for m in ("pages", "strict", "page_cache", "dark")),
         REPO / "factory/agent/ux_facts.py",
     )[:12]
 
 
 def code_version() -> str:
-    # why: the run file's key; every rubric measures with ux_rubric.toml's run and axe settings
+    # why: the run file's key
     return fingerprint.key(ux_page_cache.measure_version(load_rubric()), score_version())[:12]
 
 
@@ -412,7 +383,7 @@ def measure(
 def measure_changed(
     every: list[str], args: argparse.Namespace, rubric: Mapping[str, Any], log: Callable[[str], None]
 ) -> tuple[dict[str, dict[str, Any]], str | None]:
-    # why: a page is measured again only when its HTML, a file it loaded or the measuring code changed (any rubric)
+    # why: a page is measured again only when its HTML, a file it loaded or the measuring code changed
     store = ux_page_cache.Store(CACHE / "pages" / ux_page_cache.measure_version(rubric), args.base)
     store.prune()
     with ux_timing.phase("page cache: html"):
@@ -453,16 +424,14 @@ def resolve_commit(ref: str) -> str:
 
 
 def run(args: argparse.Namespace, log: Callable[[str], None]) -> tuple[Path | None, dict[str, Any]]:
-    version = getattr(args, "rubric", DEFAULT)
-    rubric = rubric_for(version)
+    rubric = load_rubric()
     commit = resolve_commit(args.commit)
     slices, parked = ({0: sorted(args.pages)}, {}) if args.pages else slice_plan(commit, args.base, rubric)
     every = sorted({p for ps in slices.values() for p in ps})
     pages, site = measure_changed(every, args, rubric, log)
     pages, dark = dark_pass(pages, args, rubric, log)
     key = fingerprint.key(json.dumps([code_version(), args.base, every, site]))[:10]
-    # why: each rubric has its own file prefix, so a run of one is not taken for a run of another
-    out_path = CACHE / f"{PREFIX[version]}-{commit[:12]}-{key}.json"
+    out_path = CACHE / f"{PREFIX}-{commit[:12]}-{key}.json"
     measured = {p: d for p, d in pages.items() if "error" not in d}
     linked = links_of(measured, args, rubric)
     scored = score(pages, linked, rubric)
@@ -472,7 +441,7 @@ def run(args: argparse.Namespace, log: Callable[[str], None]) -> tuple[Path | No
         "site": site,
         "code": code_version(),
         "axe": rubric["axe"]["version"],
-        "rubric": version,
+        "rubric": rubric["version"],
         "slices": {str(n): ps for n, ps in slices.items()},
         "parked": {str(n): names for n, names in sorted(parked.items())},
         "areas": scored["areas"],
@@ -482,12 +451,9 @@ def run(args: argparse.Namespace, log: Callable[[str], None]) -> tuple[Path | No
         "errors": {p: d["error"] for p, d in pages.items() if "error" in d},
         "unreached": unreached(linked),
         "pages": {p: {**d, "faults": scored["faults"][p]} for p, d in pages.items()},
+        **ux_strict.summary(measured, linked, rubric),
+        "external": linked.get("external", {}),
     }
-    if version != "ux-1":
-        old = score(pages, linked, rubric_for("ux-1"))
-        result["ux-1"] = {"areas": old["areas"], "mean_of_eight": old["mean_of_eight"]}
-        result.update(ux_strict.summary(measured, linked, rubric))
-        result["external"] = linked.get("external", {})
     if dark is not None:
         result["dark"] = dark
     add_facts(result, args, rubric, commit)
@@ -500,8 +466,8 @@ def run(args: argparse.Namespace, log: Callable[[str], None]) -> tuple[Path | No
 
 
 def add_facts(result: dict[str, Any], args: argparse.Namespace, rubric: Mapping[str, Any], commit: str) -> None:
-    # why: ux-5 scores Facts sourced and Value to readers from the register in this run; a --pages run is no card score
-    if "facts" not in rubric or args.pages:
+    # why: a --pages run is no card score, so it reads no register
+    if args.pages:
         return
     with ux_timing.phase("facts register"):
         try:
@@ -516,7 +482,6 @@ def add_facts(result: dict[str, Any], args: argparse.Namespace, rubric: Mapping[
 def dark_pass(
     pages: dict[str, dict[str, Any]], args: argparse.Namespace, rubric: Mapping[str, Any], log: Callable[[str], None]
 ) -> tuple[dict[str, dict[str, Any]], dict[str, Any] | None]:
-    # why: rubric ux-4 judges contrast in the dark theme too (ux_rubric_4.toml), in the same run as the light pages
     if not rubric["areas"]["accessibility"].get("dark"):
         return pages, None
     import ux_dark  # noqa: PLC0415  # why: ux_dark imports this module
@@ -530,9 +495,8 @@ def links_of(
 ) -> dict[str, Any]:
     with ux_timing.phase("links (wall)"):
         linked = check_links(measured, args.base, args.workers, rubric["run"])
-    if rubric["version"] != "ux-1":
-        with ux_timing.phase("outbound and redirects (wall)"):
-            linked.update(ux_strict.check_outbound(measured, linked["status"], rubric["areas"]["links"], HTTP_WORKERS))
+    with ux_timing.phase("outbound and redirects (wall)"):
+        linked.update(ux_strict.check_outbound(measured, linked["status"], rubric["areas"]["links"], HTTP_WORKERS))
     return linked
 
 
@@ -545,7 +509,7 @@ def save(out_path: Path, result: Mapping[str, Any]) -> None:
 
 def print_json(result: Mapping[str, Any]) -> None:
     keep = ("commit", "base", "axe", "rubric", "areas", "mean_of_eight", "contrast_incomplete", "errors", "unreached")
-    extra = ("parked", "ux-1", "dark", "contrast_sampled", "vitals", "external_links", "external_refused", "facts")
+    extra = ("parked", "dark", "contrast_sampled", "vitals", "external_links", "external_refused", "facts")
     out = {k: result[k] for k in (*keep, *extra) if k in result}
     if "reading_ease" in result:
         out["reading_ease_median"] = result["reading_ease"]["median"]
@@ -558,9 +522,7 @@ def print_areas(result: Mapping[str, Any]) -> None:
     print(
         f"mean of the eight: {result['mean_of_eight']}; colour contrast axe left undecided: {result['contrast_incomplete']}"
     )
-    if "ux-1" in result:
-        old = {a["key"]: a["score"] for a in result["ux-1"]["areas"]}
-        print(f"under ux-1: {old}, mean {result['ux-1']['mean_of_eight']}")
+    if "contrast_sampled" in result:
         print(f"contrast from pixels: {result['contrast_sampled']}; Chrome vitals: {result['vitals']}")
         print(f"reading ease of the opening prose, median: {result['reading_ease']['median']}")
         print(f"external links: {result['external_links']}; refused, not scored: {result['external_refused']}")
@@ -588,10 +550,10 @@ def main_dark(a: argparse.Namespace) -> int:
     return 2 if result["errors"] else 0
 
 
-def main_rubric(version: str) -> int:
+def main_rubric() -> int:
     # why: factory/agent/ux_facts.py and factory/audit/ux_changed.py read the rubric through this
     try:
-        print(json.dumps(rubric_for(version)))
+        print(json.dumps(load_rubric()))
     except UxError as err:
         print(f"ux_measure: {err}", file=sys.stderr)
         return 1
@@ -599,7 +561,7 @@ def main_rubric(version: str) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="website UX areas scored by fixed rules (factory/agent/ux_rubric_6.toml)")
+    ap = argparse.ArgumentParser(description="website UX areas scored by fixed rules (factory/agent/ux_rubric.toml)")
     ap.add_argument("--commit", default="HEAD", help="read the slice lists from this commit (default HEAD)")
     ap.add_argument("--base", default=BASE, help=f"site to measure (default {BASE})")
     ap.add_argument("--pages", nargs="*", help="measure these paths instead of the slices")
@@ -609,15 +571,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--json", action="store_true", help="print the areas as JSON")
     ap.add_argument("--timing", action="store_true", help="print the seconds each phase took, per page, on stderr")
     ap.add_argument(
-        "--rubric", choices=sorted(VERSIONS), default=DEFAULT, help=f"score by this rubric (default {DEFAULT})"
-    )
-    ap.add_argument(
         "--dark", action="store_true", help="contrast only with the dark theme set, written to uxdark-*.json"
     )
     ap.add_argument("--print-rubric", action="store_true", help="print the rubric as JSON and measure nothing")
     a = ap.parse_args(argv)
     if a.print_rubric:
-        return main_rubric(a.rubric)
+        return main_rubric()
     if a.dark:
         return main_dark(a)
     try:

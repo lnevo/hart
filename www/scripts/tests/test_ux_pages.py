@@ -87,9 +87,7 @@ class Parked(unittest.TestCase):
 
 class RunResult(unittest.TestCase):
     def test_the_parked_names_are_in_the_run_result_and_the_json(self) -> None:
-        args = ux_measure.argparse.Namespace(
-            commit="HEAD", base="http://site", pages=None, workers=1, fresh=False, rubric="ux-1"
-        )
+        args = ux_measure.argparse.Namespace(commit="HEAD", base="http://site", pages=None, workers=1, fresh=False)
         plan = ({1: ["/a/"]}, {2: ["/guides/", "/guides/cats-ctc"]})
         page: dict[str, Any] = {"error": "not measured in this test"}
         with tempfile.TemporaryDirectory() as tmp:
@@ -99,6 +97,8 @@ class RunResult(unittest.TestCase):
                 mock.patch.object(ux_measure.ux_page_cache, "html_digests", return_value={"/a/": "s1"}),
                 mock.patch.object(ux_measure, "measure", return_value={"/a/": page}),
                 mock.patch.object(ux_measure, "check_links", return_value={"status": {}, "ids": {}}),
+                mock.patch.object(ux_measure, "dark_pass", side_effect=lambda pages, *_: (pages, None)),
+                mock.patch.object(ux_measure, "add_facts"),
             ):
                 _, result = ux_measure.run(args, lambda m: None)
         self.assertEqual({"2": ["/guides/", "/guides/cats-ctc"]}, result["parked"])
