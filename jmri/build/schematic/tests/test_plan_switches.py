@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import struct
 import sys
 import unittest
 from pathlib import Path
@@ -12,7 +13,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
-from plan_switches import Reach, Switch, match  # noqa: E402
+from plan_switches import Reach, Switch, element_number, match  # noqa: E402
 
 END = Reach("", "", 100.0)
 
@@ -47,6 +48,18 @@ class MatchTest(unittest.TestCase):
 
         other_hand = self.old | {"2": self.old["2"]._replace(hand="R")}
         self.assertEqual(match(self.old, other_hand).found, {"1": "1", "3": "3"})
+
+
+class ElementNumberTest(unittest.TestCase):
+    def test_a_label_does_not_change_the_element_number(self) -> None:
+        def text(value: str) -> bytes:
+            return struct.pack("<Q", len(value.encode())) + value.encode()
+
+        for label, number in (("", 0.0), ("", -16.38), ("T1", 0.0), ("T1", -16.38), ("Größe 5, " * 40, 0.0)):
+            before = b"\x05\x00" + struct.pack("<II", 900, 34837) + text(label) + struct.pack("<d", number)
+            with self.subTest(label=label, number=number):
+                self.assertEqual(element_number(before + text("SL-8351"), len(before)), 34837)
+        self.assertIsNone(element_number(b"\x01" * 40, 40))
 
 
 if __name__ == "__main__":
