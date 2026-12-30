@@ -12,14 +12,13 @@ file and line. The master keeps no alias rows (ADR-029), so a track name that is
 at all: only a Mast, an OS Switch or a name the master or tables.xml still holds is checked. The rename checklist therefore greps for the old name itself.
 
 What counts as a name:
-  - `Mast <digits><letters>` (Mast 16R, Mast 2035) and `OS Switch <digits><a|b>`:
+  - `Mast <digits><letters>` (Mast 16R, Mast 82) and `OS Switch <digits><a|b>`:
     any such text that is not current fails, renamed or never existed;
   - `Track ...`: a track name has free words, so only the names the master knows are
     matched, longest first (`Track Scale East` is not `Track Scale`); one that is
     not current fails.
 
-Data files that key on a name (mast_cells.csv, switches.csv, block_lengths.csv ...)
-are read: a rename has to change them too. Left out: the device master and tables.xml (the
+Hand-kept data files are read: a name in one, a note included, has to change with a rename. Left out: the device master and tables.xml (the
 sources), files a generator writes and a `--check` holds (SKIP_PREFIXES), tests, and the
 dated records in ALLOW, each with its reason (a key ending in "/" covers every file under that folder).
 Markdown is prose (the wiki and docs may keep a name; a record is not a copy) and is
@@ -108,10 +107,6 @@ ALLOW: dict[str, tuple[frozenset[str] | None, str]] = {
     "jmri/layouts/hart/parked/ctc/GUIObjects.xml": (
         None,
         "the USS CTC machine, parked (2026-11-17); its signal levers name the masts of that day until it is unparked",
-    ),
-    "jmri/layouts/hart/data/mast_cells.csv": (
-        None,
-        "the USS board's mast cells, parked with the machine (2026-11-19); updated on unpark",
     ),
     "jmri/layouts/hart/scripts/nx_contract.py": (None, "Entry/Exit, parked (2026-11-17); updated on unpark"),
     "jmri/layouts/hart/data/schematic/retired_virtual_masts.csv": (
