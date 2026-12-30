@@ -26,7 +26,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/audit/tests")
+hartlib.root.use("jmri/build/schematic/tests", "factory/audit/tests")
 import test_build_layout_le as T  # noqa: E402  loads the builder and the audit once
 from le_build_fixtures import AUDIT, B  # noqa: E402
 from repo_template import load_module  # noqa: E402

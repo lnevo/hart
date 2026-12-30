@@ -12,7 +12,7 @@ from unittest import mock
 
 from openpyxl import load_workbook
 
-SCRIPT = Path(__file__).resolve().parents[3] / "docs/wiring/scripts/write_inventory.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "write_inventory.py"
 SPEC = importlib.util.spec_from_file_location("write_inventory", SCRIPT)
 WI = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(WI)
