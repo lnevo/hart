@@ -14,7 +14,7 @@ needs 9 pins. New 5V **OU4** on C1 / C4 / C13 (C12 and C11 use existing 5V OUs).
   radio 1  C1  Princess west (36 + 38). Packed 1xx.
   radio 2  C2  East End west overflow (24). Packed 2xx.
   radio 4  C4  Brick + Plane (motors Switch 1/3/5/13 on OU1). Packed 4xx.
-  radio 11 C11 Princess east (40) + balloon (Mast 81/82). Packed 11xx.
+  radio 11 C11 Helix (Princess east 40). Packed 11xx.
   radio 12 C12 East End 34 + turnout motors 107–112. Packed 12xx.
   radio 13 C13 Barn. Packed 13xx.
   radio 3  C3  Motors 103–106 only — no Digicon heads.
