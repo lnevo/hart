@@ -158,7 +158,8 @@ def route(
     on_mac: Callable[[list[str]], int] | None = None,
 ) -> int:
     cmd = slot_command(paths)
-    mac = on_mac or (lambda c: capacity.run_heavy(c, say))
+    # why: PATH's python3 on the Mac is not the repo's Python; the one that runs this file is
+    mac = on_mac or (lambda c: capacity.run_heavy([sys.executable, *c[1:]], say))
     if local:
         return mac(cmd)
     return capacity.run_heavy_or_remote(cmd, say, probes, run=run, local=mac)

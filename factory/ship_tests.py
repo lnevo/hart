@@ -142,10 +142,10 @@ class Graph:
         for token in tokens:
             base = posixpath.basename(token)
             same = self.by_name.get(base, [])
-            if "." not in base and base != "Makefile":
-                continue
             if token in self.known:
                 out.add(token)
+            elif "." not in base and base != "Makefile":
+                continue
             elif "/" in token:
                 out |= {p for p in same if p.endswith("/" + token)}
             elif len(same) == 1:

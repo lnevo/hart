@@ -22,7 +22,8 @@ FILES = {
     "pkg/lib.py": "import deep\n",
     "pkg/run.sh": "exit 0\n",
     "pkg/notes.md": "notes\n",
-    "pkg/tests/helper.py": 'RUN = "pkg/run.sh"\n',
+    "pkg/tool": "a program with no extension\n",
+    "pkg/tests/helper.py": 'RUN, TOOL = "pkg/run.sh", "pkg/tool"\n',
     "pkg/tests/test_deep.py": "from deep import X\n",
     "pkg/tests/test_lib.py": "import lib\n",
     "pkg/tests/test_run.py": '"""Not a use: pkg/deep.py"""\nimport helper\nNOTES = "notes.md"\n',
@@ -49,6 +50,7 @@ class DirectTests(unittest.TestCase):
             ({"pkg/deep.py": "X = 2\n"}, ["deep"]),
             ({"pkg/deep.py": None}, ["deep"]),
             ({"pkg/run.sh": "exit 1\n"}, ["run"]),
+            ({"pkg/tool": "changed\n"}, ["run"]),
             ({"pkg/notes.md": "other\n"}, []),
             ({"pkg/tests/test_new.py": "", "pkg/tests/test_lib.py": None}, ["new"]),
         ):
