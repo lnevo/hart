@@ -6,7 +6,7 @@ The number is the status line's TOTAL, which `session_line.py` and the context g
 
 - **30% or more, at a milestone:** the session may clear itself with `make clear-self` ([`milestone-clear.md`](milestone-clear.md) defines a milestone, D1214-7ad9).
 - **50%:** it names its hand-off point (the next milestone), works to it and runs `make clear-self` there.
-- **70%:** it launches nothing new, stops what runs, writes the handover and runs `make clear-self` now. A lead also follows [`handoff-notes.md`](../coordinate/handoff-notes.md), "Hand-over".
+- **70%:** it launches nothing new, stops what runs, writes the handover and runs `make clear-self` now. A lead also follows the [`coordinate`](../coordinate/SKILL.md) skill, "Hand-over".
 
 A clear needs nothing of the session running, so from 50% a session starts no background shell, Monitor or subagent that would outlast its hand-off point.
 
