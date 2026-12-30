@@ -23,8 +23,8 @@ launch-log:  ## Record a launch: POOL= NAME=, or list launches by pool
 codex-review:  ## One Codex review of a PR: NAME= PR= HEAD=<sha> BRIEF=<file>
 	@$(PY) factory/agent/codex_review.py --name=$(call sh_arg,NAME) --pr=$(call sh_arg,PR) --head=$(call sh_arg,HEAD) --brief=$(call sh_arg,BRIEF) --lane=$(call sh_arg,LANE) --old=$(call sh_arg,OLD) --last=$(call sh_arg,LAST) --checked=$(call sh_arg,CHECKED)
 
-api-pace:  ## API balance against the target line
-	@$(PY) factory/agent/api_pace.py $(if $(filter 1 yes true,$(value TICK)),--tick) $(if $(value BALANCE),--balance $(call sh_arg,BALANCE)) $(if $(value AT),--at $(call sh_arg,AT)) $(if $(value HOLD),--hold $(call sh_arg,HOLD)) $(if $(value RELEASE),--release $(call sh_arg,RELEASE))
+api-pace:  ## API balance left and today's budget: BALANCE=<dollars> sets it
+	@$(PY) factory/agent/api_pace.py $(if $(value BALANCE),--balance $(call sh_arg,BALANCE)) $(if $(value AT),--at $(call sh_arg,AT))
 
 inflight:  ## What other open PRs and worktrees change
 	@$(PY) factory/agent/inflight.py show $(if $(value OFFLINE),--offline)

@@ -51,11 +51,3 @@ Every job carries one line, `runner: cloud`, `runner: windows`, `runner: mac` or
 4. **api**: neither fits (unattended or long, or both others are busy). Only this runner spends credit.
 
 If a cloud, windows or mac job is not picked up in 4 hours, the poster relabels it one step down and says so in the brief. No code routes jobs.
-
-## Queue
-
-The queue is for `runner: api` jobs only: `~/.cache/hart/api-jobs/queue/*.json`, one file per job, read in name order by `make api-pace` (`factory/agent/api_pace.py`). A file is a JSON object with `name`, `runner` (`"api"`), `budget` (dollars, at most 50), `prompt_file` (an absolute path) and any of `agent`, `model`, `max_turns`, `project`, `lane`, `what`, `brief` (passed to this launcher), plus `after` (a list of PR numbers that must be merged, checked with `gh pr view`) and `hold` (true skips it); `runner`, `after` and `hold` stay with the queue and are not passed to the launcher.
-
-Each tick takes the first file that is ready. It skips, and names in the brief, a file that is held, waits for a PR, cannot be read, has no `runner` line, or has another runner; then it tries the next. `make api-pace HOLD=<name>` sets `hold` in the named file and `RELEASE=<name>` clears it.
-
-Whether the first ready file starts depends on the money rules above, on fewer than 2 jobs running (at most 2 at once; a hand launch is held to the same count), and on `make capacity CAN=edit` saying go; the capacity check runs last, only when everything else would launch. A missing balance reading, one dated ahead, or a launch log that cannot be read holds every job and is the one thing to fix; the hold line says so. `TICK=1` moves the file to `queue/launched/` and starts this launcher detached with its output discarded; it counts as launched only if the job is still running (or exited 0) after 3 seconds, otherwise the file goes back and the tick logs a hold.

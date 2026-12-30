@@ -56,13 +56,20 @@ def events_log(env: dict[str, str] | None = None) -> Path:
     return Path(env.get("HART_SESSION_EVENTS") or Path.home() / ".cache" / "hart" / "session-events.log")
 
 
-def started(session_id: str, source: str, env: dict[str, str] | None = None, folder: Path | None = None) -> None:
-    # why: /clear keeps the tab title and the name, so the owner's tab and the session lists would go stale (owner)
+def started(
+    session_id: str,
+    source: str,
+    env: dict[str, str] | None = None,
+    folder: Path | None = None,
+    recap: bool = False,  # why: a clear with a recap (make clear-self) goes on with the same work
+) -> None:
+    # why: a /clear with no recap starts other work, so the owner's tab and the session lists would go stale (owner)
     event = {"startup": "new", "clear": "cleared"}.get(source)
     if event is None:
         return
-    tab_title.set_title(tab_title.NEW_TITLE, env)
-    tab_title.forget(env)  # why: the tab no longer shows the old title, so its record goes too
+    if not (recap and tab_title.keep(session_id, env)):
+        tab_title.set_title(tab_title.NEW_TITLE, env)
+        tab_title.forget(env)  # why: the tab no longer shows the old title, so its record goes too
     found = session_registry.find(session_id, env, folder)
     ref, name = (found.id or session_id)[:8], found.name or "-"
     log = events_log(env)

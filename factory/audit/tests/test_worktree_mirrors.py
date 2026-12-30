@@ -6,6 +6,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -21,6 +22,7 @@ from repo_template import load_module, plain_repo, shared  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 MIR = load_module("hart_worktree_mirrors_test", ROOT / "factory/agent/worktree_mirrors.py")
+SHIP = load_module("hart_ship_mirrors_test", ROOT / "factory/ship.py")
 LOCKS = load_module("hart_ship_locks_mirrors_test", ROOT / "factory/ship_locks.py")
 HOOK = load_module("worktree_sweep_hook_mirrors_test", ROOT / ".claude/hooks/worktree_sweep.py")
 
@@ -102,6 +104,45 @@ class LinkMirrors(Checkout):
 class Lists(unittest.TestCase):
     def test_make_ready_and_the_worktree_hook_link_the_same_mirrors(self) -> None:
         self.assertEqual(set(LOCKS.MIRRORS), set(MIR.MIRRORS))
+        self.assertEqual(SHIP.ship_tidy.SUBMODULES, MIR.SUBMODULES)
+
+
+class Submodules(Checkout):
+    def setUp(self) -> None:
+        super().setUp()
+        allow = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "protocol.file.allow", "GIT_CONFIG_VALUE_0": "always"}
+        self.enterContext(mock.patch.dict(os.environ, allow))
+        self.rel, source = MIR.SUBMODULES[0], self.main.parent / "source"
+        sh("git", "init", "-q", str(source), cwd=self.main)
+        (source / "f.txt").write_text("x\n")
+        sh("git", "add", ".", cwd=source)
+        sh("git", "commit", "-q", "-m", "one", cwd=source)
+        sh("git", "submodule", "add", "-q", str(source), self.rel, cwd=self.main)
+        sh("git", "commit", "-q", "-m", "sub", cwd=self.main)
+        sh("git", "checkout", "-q", "--detach", sh("git", "rev-parse", "HEAD", cwd=self.main), cwd=self.tree)
+        self.file, self.git = self.tree / self.rel / "f.txt", MIR.git_dir(self.tree) / "modules" / self.rel
+
+    def test_a_stopped_checkout_is_not_done_and_is_done_again(self) -> None:
+        for link in (True, False):
+            SHIP.link_and_init(self.tree, self.main)
+            self.assertTrue(MIR.checked_out(self.tree, self.rel))
+            for path in (self.file, self.git / "index", *([] if link else [self.tree / self.rel / ".git"])):
+                path.unlink()
+            (self.git / "index.lock").touch()
+            self.assertFalse(MIR.checked_out(self.tree, self.rel))
+            SHIP.link_and_init(self.tree, self.main)
+            self.assertTrue(self.file.exists())
+
+    def test_the_hook_starts_a_missing_one_with_no_link_made_and_once(self) -> None:
+        (self.tree / "factory").mkdir()
+        (self.tree / "factory/ship.py").touch()
+        MIR.link_mirrors(self.tree, self.main)
+        with mock.patch.object(MIR.subprocess, "Popen") as popen:
+            self.assertEqual([len(MIR.link_for(self.tree)) for _ in range(2)], [1, 0])
+            old = time.time() - MIR.RETRY - 1
+            os.utime(MIR.submodule_lock(self.tree), (old, old))
+            self.assertEqual(len(MIR.link_for(self.tree)), 1)
+        self.assertEqual(popen.call_count, 2)
 
 
 class Removal(Checkout):

@@ -19,6 +19,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent")
+import clear_self  # noqa: E402
 import clear_session  # noqa: E402
 import tab_title  # noqa: E402
 
@@ -198,6 +199,20 @@ class Clear(Base):
         self.assertIn("renamed 'hart-test lead' and told: Continue from your recap", self.out[-1])
         self.assertEqual(self.marker()["by"], NEW)
         self.assertIn("used", self.refused(clear_session.clear, "hart-7a", True, self.world))
+
+    def test_an_older_clear_self_waiter_types_nothing_once_a_newer_marker_is_there(self) -> None:
+        self.make_ready()
+        mine = clear_self.Mine(self.marker()["at"], self.marker()["sha256"])
+
+        def newer(*args: Any) -> tuple[str, dict[str, Any], str]:
+            path = self.base / "clear" / f"{PID}.json"
+            path.write_text(json.dumps({**self.marker(), "at": "later"}), encoding="utf-8")
+            return TTY, self.marker(), "hart-7a"
+
+        with mock.patch.object(clear_session, "check_pid", side_effect=newer):
+            self.assertEqual(clear_self.wait_and_clear(PID, SESSION, self.world, mine), 0)
+        self.assertEqual(self.fake.typed, [])
+        self.assertNotIn("why", self.marker())
 
     def lookups(self, *hits: list[tab_title.Record]) -> Any:
         return mock.patch.object(tab_title, "live_records", side_effect=hits)

@@ -8,7 +8,7 @@ Goal: <one or two sentences>. Already ruled out: <...>.
 Do what was asked and stop. A possible risk is a sentence in your report, not a
   reason to add a rule, guard, test, approval or review round nobody asked for.
 Scope: <paths you may change>. Do not touch: <paths other agents own>.
-In flight: run make inflight before the first edit and leave those files alone
+In flight: when the edit guard says other work is changing a file, leave it alone
   unless this brief names them.
 Decisions and rulings that apply: <...>.
 Checks you cannot run yourself: <steps and who runs them, or none>.
@@ -47,7 +47,7 @@ Code rules are in [`tools/AGENTS.md`](../../../tools/AGENTS.md). Read your diff 
 Traps:
 
 - A test that reads the private AnyRail plan must skip without it, as on GitHub. Run it once with `ANYRAIL_PLAN` set to a missing path.
-- A subagent's worktree has no submodules until `make wt-submodules`. Changes to `external/model-railroad-skills` are made in the lead's worktree.
+- Changes to `external/model-railroad-skills` are made in the lead's worktree.
 
 ## Outside crew
 

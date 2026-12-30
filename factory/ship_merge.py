@@ -109,7 +109,12 @@ def held(pr: dict) -> bool:
 
 def check_state(pr: dict) -> tuple[str, str]:
     runs = [r for r in pr.get("statusCheckRollup") or [] if r.get("name") == "check"]
-    newest = max(runs, key=lambda r: str(r.get("completedAt") or r.get("startedAt") or ""), default={})
+
+    def order(run: dict) -> tuple[bool, str]:
+        pending = str(run.get("status")).upper() != "COMPLETED"  # why: its times may be empty or 0001-01-01
+        return pending, str(run.get("startedAt") or "")
+
+    newest = max(runs, key=order, default={})
     return str(newest.get("status") or "").upper(), str(newest.get("conclusion") or "").upper()
 
 
@@ -277,9 +282,8 @@ def print_risky(repo: Path, number: int) -> int:
     return 0
 
 
-def land(repo: Path, number: int) -> int:
-    if not re.fullmatch(r"[0-9a-f]{40}", os.environ.get("HART_LAND_COMMIT", "")):
-        raise ShipError("a landing runs origin/main's code: start it with make land PR=N")
+def landable(repo: Path, number: int) -> dict:
+    """The PR, once nothing but a draft's running check stands in the way of its landing."""
     pr = pr_data(repo, number)
     sha = pr.get("headRefOid", "")
     if pr.get("state") != "OPEN" or pr.get("baseRefName") != "main" or not re.fullmatch(r"[0-9a-f]{40}", sha):
@@ -297,8 +301,44 @@ def land(repo: Path, number: int) -> int:
     if pr.get("mergeStateStatus") == "BEHIND":
         gh(repo, "pr", "update-branch", str(number))
         raise ShipError(f"PR #{number} was behind main and is updated: run make land again when the check is green")
-    if pr.get("isDraft") and check_state(pr) != ("COMPLETED", "SUCCESS"):
-        raise ShipError(f"PR #{number} is a draft and its check has not passed; run make land again once it has")
+    return pr
+
+
+def draft_waits(pr: dict) -> bool:
+    if not pr.get("isDraft") or pr.get("state") != "OPEN":
+        return False
+    status, conclusion = check_state(pr)
+    if status == "COMPLETED" and conclusion != "SUCCESS":
+        raise ShipError(f"PR #{pr['number']} is a draft and its check ended {conclusion}: fix it and run make ready")
+    return status != "COMPLETED"
+
+
+def await_check(repo: Path, number: int) -> None:
+    say(f"PR #{number} is a draft: waiting for its check, then it lands")
+    end, fails = time.monotonic() + MERGE_WAIT, 0
+    while True:
+        try:
+            pr, fails = pr_data(repo, number), 0
+        except ShipError:
+            fails += 1
+            if fails >= 5:
+                raise
+        else:
+            if not draft_waits(pr):
+                return
+        if time.monotonic() > end:
+            raise ShipError(f"PR #{number} is a draft and its check did not end within the hour")
+        time.sleep(POLL)
+
+
+def land(repo: Path, number: int) -> int:
+    if not re.fullmatch(r"[0-9a-f]{40}", os.environ.get("HART_LAND_COMMIT", "")):
+        raise ShipError("a landing runs origin/main's code: start it with make land PR=N")
+    while draft_waits(
+        pr := landable(repo, number)
+    ):  # why: the PR and main may change in the wait, so all is read again
+        await_check(repo, number)
+    sha = pr["headRefOid"]
     (land_dir() / f"{number}.result").unlink(missing_ok=True)
     note(number, f"make land PR={number}", stamp=True)
     if pr.get("isDraft"):
@@ -307,7 +347,7 @@ def land(repo: Path, number: int) -> int:
     arm(repo, number, sha)
     note(
         number,
-        f"auto-merge armed on #{number} at {sha[:12]}; GitHub merges once `check` passes: make land-wait PR={number}",
+        f"auto-merge armed on #{number} at {sha[:12]}; GitHub merges once `check` passes",
     )
     return 0
 
@@ -499,20 +539,18 @@ def update_pins(main: Path) -> str:
         if move := [name for name in ship_tidy.SUBMODULES if name not in kept]:
             run(main, "git", "submodule", "update", "--init", "-q", "--", *move, timeout=120)
     except ShipError as exc:
-        return f"submodule pins: not updated ({str(exc).splitlines()[0]}); run make wt-submodules"
+        return f"submodule pins: not updated ({str(exc).splitlines()[0]}); the next landing tries again"
     return f"submodule pins: left alone, {'; '.join(kept.values())}" if kept else "submodule pins: updated"
 
 
-def clear_worktree(repo: Path, branch: str) -> tuple[str, str]:
-    """What became of the merged PR's worktree, and the command that removes it when this runs inside it."""
+def clear_worktree(repo: Path, branch: str) -> str:
+    """What became of the merged PR's worktree; the hourly sweep takes one that this runs inside."""
     if not branch:
-        return "worktree: PR branch unknown, none removed", ""
+        return "worktree: PR branch unknown, none removed"
     try:
-        said = "; ".join(ship_tidy.sweep(repo, branch))
+        return "; ".join(ship_tidy.sweep(repo, branch))
     except (ShipError, OSError, subprocess.SubprocessError) as exc:
-        return f"worktree: not removed ({str(exc).splitlines()[0]})", ""
-    inside = re.search(r"waiting (\S+): it is the current folder", said)
-    return said, f"; clean up from the main checkout: make wt-rm WT={inside[1]}" if inside else ""
+        return f"worktree: not removed ({str(exc).splitlines()[0]})"
 
 
 def after_green(repo: Path, number: int, sha: str) -> None:
@@ -547,13 +585,12 @@ def land_wait(repo: Path, number: int) -> int:
         note(number, f"PR #{number} merged, but {why}: look at what make land did not check")
     ship_rows.landed(number)
     ship_rows.merge_event(number, sha, pr.get("body", ""))
-    said, clean = clear_worktree(repo, pr.get("headRefName", ""))
-    note(number, said)
+    note(number, clear_worktree(repo, pr.get("headRefName", "")))
     code, red = watch_main(repo, sha)
     if code:
         leave_site(repo, number, sha)
     if code == 5:
-        return finish(number, 5, f"merged {sha}, main's push run not watched to the end{clean}")
+        return finish(number, 5, f"merged {sha}, main's push run not watched to the end")
     if code == 4:
         if starts_red(repo, red):
             text = f"main's check failed on run {red.get('databaseId')} ({red.get('url')}) after PR #{number} merged: main needs a fix before more merges (PR #{number} fixes forward or one PR reverts it)."
@@ -563,6 +600,6 @@ def land_wait(repo: Path, number: int) -> int:
                 if ship_rows.noticed(key)
                 else event("notice", text, trigger="main-red", key=key, pr=number)
             )
-        return finish(number, 4, f"merged {sha}, main red{clean}")
+        return finish(number, 4, f"merged {sha}, main red")
     after_green(repo, number, sha)
-    return finish(number, 6 if why else 0, f"merged {sha}, main green" + (f", but {why}" if why else "") + clean)
+    return finish(number, 6 if why else 0, f"merged {sha}, main green" + (f", but {why}" if why else ""))

@@ -21,7 +21,13 @@ WAIT = timedelta(minutes=2)  # why: the turn that ran clear-self ends within thi
 POLL = 2.0
 SETTLE = 2  # why: idle on this many polls in a row, so the Stop hooks of the last turn are done
 GRACE = 20.0  # why: a check that fails after the session went idle gets this long to pass (a shell still exiting)
+REPLACED = "a newer make clear-self runs"
 SCRIPT = Path(__file__).resolve()
+
+
+class Replaced(Exception):
+    """A newer make clear-self wrote the ready marker; its own waiter types."""
+
 
 Spawn = Callable[..., Any]
 
@@ -100,10 +106,20 @@ def give_up(pid: int, why: str, w: World, mine: Mine) -> int:
     return 1
 
 
-def wait_idle(pid: int, session: str, w: World, timeout: float = WAIT.total_seconds()) -> str:
+def replaced(pid: int, w: World, mine: Mine) -> bool:
+    # why: a session that worked on after make clear-self runs it again; only the newest waiter goes on
+    marker = clear_session.read_json(clear_session.marker_path(pid, w.env))
+    if marker is None or not mine.at:
+        return False
+    return (marker.get("at"), marker.get("sha256")) != (mine.at, mine.sha256)
+
+
+def wait_idle(pid: int, session: str, w: World, mine: Mine, timeout: float = WAIT.total_seconds()) -> str:
     # why: "" when idle and settled, else why it gave up; busy after idle means the session took new work
     deadline, seen_idle, streak = w.monotonic() + timeout, False, 0
     while True:
+        if replaced(pid, w, mine):
+            return REPLACED
         entry = entry_or_none(pid)
         if entry is not None and str(entry.get("sessionId") or "") != session:
             return "the session was cleared or replaced while the waiter waited"
@@ -122,22 +138,29 @@ def wait_idle(pid: int, session: str, w: World, timeout: float = WAIT.total_seco
         w.sleep(POLL)
 
 
-def checked(pid: int, label: str, w: World) -> tuple[str, dict[str, Any], str]:
+def checked(pid: int, label: str, w: World, mine: Mine) -> tuple[str, dict[str, Any], str]:
     # why: a refusal right after the turn ends may pass a moment later; busy again or still refused after GRACE ends it
     deadline = w.monotonic() + GRACE
     while True:
+        found = None
         try:
-            return clear_session.check_pid(pid, label, w)
+            found = clear_session.check_pid(pid, label, w)
         except Refused as err:
             if w.monotonic() >= deadline or status(pid) != "idle":
                 raise Refused(f"after the session went idle: {err}") from err
+        if replaced(pid, w, mine):  # why: after the checks, so it is the last thing read before the typing
+            raise Replaced(REPLACED)
+        if found:
+            return found
         w.sleep(POLL)
 
 
 def wait_and_clear(pid: int, session: str, w: World, mine: Mine, timeout: float = WAIT.total_seconds()) -> int:
     w.out(f"{w.now():%H:%M:%S} waiting for process {pid} (session {session[:8]}) to go idle")
     try:
-        if why := wait_idle(pid, session, w, timeout):
+        if why := wait_idle(pid, session, w, mine, timeout):
+            if why == REPLACED:
+                raise Replaced(why)
             return give_up(pid, why, w, mine)
         title = title_of(pid)
         label = title or f"process {pid}"
@@ -145,10 +168,13 @@ def wait_and_clear(pid: int, session: str, w: World, mine: Mine, timeout: float 
             if new := clear_session.recap_cleared(pid, w):
                 w.out(f"{w.now():%H:%M:%S} already cleared with the recap (new session {new[:8]})")
                 return 0
-            tty, marker, reg_name = checked(pid, label, w)
+            tty, marker, reg_name = checked(pid, label, w, mine)
             what = f"{label!r} (process {pid}, {tty}, ready since {marker['at']})"
             typing = clear_session.Typing(pid, tty, reg_name, title, what)
             code = clear_session.type_clear(typing, w, clear_session.SIGNAL_TIMEOUT)
+    except Replaced as err:
+        w.out(f"{w.now():%H:%M:%S} stopped, nothing typed: {err}")
+        return 0
     except clear_session.PeerClears as err:
         # why: a peer clear holds the lock, maybe mid-clear; a why on the marker would refuse its recap
         w.out(f"{w.now():%H:%M:%S} gave up, nothing typed, marker left to the peer clear: {err}")
