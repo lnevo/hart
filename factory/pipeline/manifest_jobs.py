@@ -1,7 +1,7 @@
 """manifest_jobs.py
 
 What checks.toml says per job, without the checks against git: each job's
-declared reads (declarations) and whether a declared path covers a file (covers). The panels step stands for one job
+declared reads (declarations). The panels step stands for one job
 per step of panels.toml, panels-<step> (ADR-037 stage 6; manifest_panels.panel_check_lines).
 factory/pipeline/manifest.py is the entry point and re-exports the names its callers read.
 """
@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from manifest_base import MANIFEST, ManifestError, _entries, glob_regex, is_glob, path_problem, read
+from manifest_base import MANIFEST, ManifestError, _entries, path_problem, read
 from manifest_checks import _script, _split_env
 from manifest_panels import PANEL_JOB_PREFIX, PANELS, PanelStep, panel_steps, runs_panels
 
@@ -99,10 +99,3 @@ def declarations(path: Path = MANIFEST, panels: Path | None = None) -> dict[str,
                 patterns.append(p)
         out[job] = (Declared(job, _script(tuple(cmd)), tuple(dict.fromkeys(patterns))),)
     return out
-
-
-def covers(pattern: str, path: str) -> bool:
-    """Whether a declared path or glob covers a repo file: the file itself, a folder above it, or a glob match."""
-    if is_glob(pattern):
-        return bool(glob_regex(pattern).fullmatch(path))
-    return path == pattern or path.startswith(pattern + "/")

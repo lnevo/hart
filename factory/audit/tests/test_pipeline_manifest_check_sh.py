@@ -9,6 +9,7 @@ import them from too; docs_checks.sh and the guard on check.sh's own lines stay 
 
 from __future__ import annotations
 
+import re
 import subprocess
 import tempfile
 import unittest
@@ -101,22 +102,18 @@ class CheckShTest(unittest.TestCase):
             "odd: check.sh's run_check takes python3, env VAR=... python3 or bash, not node; not run", done.stdout
         )
 
-    def test_the_results_file_names_each_job_and_its_result(self) -> None:
-        """CHECK_RESULTS_TO: what a narrowed CI run's record lists."""
-        with tempfile.TemporaryDirectory() as d:
-            out = Path(d) / "results.tsv"
-            done = self.run_check(STUB_STATIC=STATIC + "gone python3 tools/none.py\n", CHECK_RESULTS_TO=str(out))
-            self.assertEqual(1, done.returncode)
-            self.assertEqual(
-                out.read_text(), "panels-tables\tpassed\none\tpassed\ntwo\tpassed\nshell\tpassed\ngone\tfailed\n"
-            )
-            done = self.run_check(CHECK_ONLY="^nothing-by-this-name$", CHECK_RESULTS_TO=str(out))
-            self.assertEqual(1, done.returncode)
-            self.assertEqual(out.read_text(), "", "no job: an empty file, not a blank line")
-            done = self.run_check(CHECK_RESULTS_TO=str(Path(d) / "no-such-folder" / "r.tsv"))
-            self.assertEqual(2, done.returncode)
-            self.assertIn("no-such-folder/r.tsv: cannot write it", done.stderr)
-            self.assertNotIn("ran ", done.stdout)
+    def test_in_ci_each_job_is_folded_and_no_line_of_its_log_is_a_command(self) -> None:
+        # why: the build times page reads these folds from the CI log and drops a job it cannot find, with no error
+        self.s.write("tools/cmd.py", "print('::endgroup::')\n")
+        static = "panels-tables python3 tools/a.py x\none python3 tools/cmd.py\ngone python3 tools/none.py\n"
+        done = self.run_check(STUB_STATIC=static, GITHUB_ACTIONS="true", HART_CHECK_SH_CI="")
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        folds = re.findall(
+            r"(?ms)^::group::(\S+) \(\d+s, (\w+)\)\n--- [^\n]+\n::stop-commands::(\w+)\n(.*?)^::\3::\n::endgroup::$",
+            done.stdout,
+        )
+        self.assertEqual([("panels-tables", "passed"), ("one", "passed"), ("gone", "failed")], [f[:2] for f in folds])
+        self.assertEqual("::endgroup::\n", folds[1][3])
 
     def test_no_job_to_run_is_no_pass(self) -> None:
         done = self.run_check(CHECK_ONLY="^nothing-by-this-name$")

@@ -28,10 +28,8 @@ PR_NUMBER = 77
 
 
 def record(kind: str = "full", **over: object) -> dict:
-    skip = "deploy layout" if kind == "gated" else ""
     facts = green_tree.Facts(
-        "full" if kind == "gated" else kind,
-        skip,
+        kind,
         TREE,
         BASE,
         "d" * 40,
@@ -68,22 +66,16 @@ def push(tree: str = TREE, parent: str = BASE, pr_run: int | None = RUN_ID) -> g
 
 
 class RecordKind(unittest.TestCase):
-    def test_a_full_run_that_left_jobs_out_is_gated(self) -> None:
-        self.assertEqual("full", green_tree.record_kind("full", ""))
-        self.assertEqual("gated", green_tree.record_kind("full", "deploy layout"))
-        self.assertEqual("docs", green_tree.record_kind("docs", ""))
-        self.assertEqual("light", green_tree.record_kind("light", ""))
-
     def test_the_passed_path_and_a_bad_tree_record_nothing(self) -> None:
         with self.assertRaises(ValueError):
-            green_tree.record_kind("passed", "")
+            record("passed")
         with self.assertRaises(ValueError):
-            green_tree.make_record(green_tree.Facts("full", "", "HEAD", BASE, "d", "1", "push", "1", "0"))
+            green_tree.make_record(green_tree.Facts("full", "HEAD", BASE, "d", "1", "push", "1", "0"))
 
 
 class Judge(unittest.TestCase):
     def test_same_tree_on_the_same_base_runs_nothing(self) -> None:
-        for kind in ("full", "docs", "light"):
+        for kind in ("full", "docs"):
             with self.subTest(kind=kind):
                 self.assertIsNone(green_tree.judge(record(kind), run(), artifact(), push()))
 
@@ -92,18 +84,10 @@ class Judge(unittest.TestCase):
         self.assertIsNotNone(green_tree.judge(record(), run(), artifact(OTHER), push(tree=OTHER)))
 
     def test_another_parent_tree_is_not_a_hit_on_any_path(self) -> None:
-        for kind in ("full", "docs", "light", "gated"):
+        for kind in ("full", "docs"):
             with self.subTest(kind=kind):
                 why = green_tree.judge(record(kind), run(), artifact(), push(parent="e" * 40))
                 self.assertIn("parent tree", why or "")
-
-    def test_a_gated_record_never_counts(self) -> None:
-        self.assertFalse(hasattr(green_tree, "TRUST_GATED"))
-        self.assertIn("never count", green_tree.judge(record("gated"), run(), artifact(), push()) or "")
-        main = run(event="push", head_branch="main")
-        self.assertIn(
-            "never count", green_tree.judge(record("gated", pr_number=0), main, artifact(), push(pr_run=None)) or ""
-        )
 
     def test_a_run_that_did_not_pass_here_never_counts(self) -> None:
         bad = {
@@ -165,7 +149,7 @@ class Judge(unittest.TestCase):
             "old schema": record(schema=0),
             "tree differs from its name": record(tree=OTHER),
             "another run's record": record(run_id=RUN_ID + 1),
-            "unknown kind": {**record(), "kind": "passed"},
+            "unknown kind": {**record(), "kind": "gated"},
         }
         for name, rec in bad.items():
             with self.subTest(name):
@@ -174,7 +158,7 @@ class Judge(unittest.TestCase):
 
 
 class Lookup(unittest.TestCase):
-    def lookup(self, listing: object, runs: dict, files: dict, extra: tuple[str, ...] = ()) -> tuple[int, str, str]:
+    def lookup(self, listing: object, runs: dict, files: dict) -> tuple[int, str, str]:
         def gh_json(path: str) -> dict:
             if isinstance(listing, Exception):
                 raise listing
@@ -190,7 +174,7 @@ class Lookup(unittest.TestCase):
 
         out, err = io.StringIO(), io.StringIO()
         argv = ["lookup", "--repo", REPO, "--tree", TREE, "--parent-tree", BASE, "--pr-run", str(RUN_ID)]
-        argv += ["--pr-head", PR_HEAD, "--pr-number", str(PR_NUMBER), "--parent-sha", "9" * 40, *extra]
+        argv += ["--pr-head", PR_HEAD, "--pr-number", str(PR_NUMBER)]
         with (
             mock.patch.object(green_tree, "gh_json", gh_json),
             mock.patch.object(green_tree, "download", download),
@@ -217,14 +201,6 @@ class Lookup(unittest.TestCase):
         self.assertEqual("", out)
         self.assertIn("failure", err)
 
-    def test_a_gated_record_prints_nothing_and_the_old_flag_is_gone(self) -> None:
-        listing, runs, files = [artifact()], {RUN_ID: run()}, {RUN_ID: record("gated")}
-        code, out, err = self.lookup(listing, runs, files)
-        self.assertEqual((0, ""), (code, out))
-        self.assertIn("gated records never count", err)
-        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
-            self.lookup(listing, runs, files, ("--trust-gated",))
-
 
 class Workflow(unittest.TestCase):
     def test_only_the_check_job_records_and_only_after_its_verdict(self) -> None:
@@ -238,7 +214,6 @@ class Workflow(unittest.TestCase):
         cond = re.search(r"Record this tree as passed\n.*?\n        if: (.*)\n", check).group(1)
         self.assertTrue(cond.startswith("success() && env.KIND != 'passed' && "), cond)
         self.assertIn("github.event.pull_request.head.repo.full_name == github.repository", cond)
-        self.assertIn("NARROWED: ${{ env.KIND == 'full' && needs.plan.outputs.only != '' }}", check)
         self.assertIn("name: ${{ steps.green.outputs.name }}", check)
 
     def test_only_a_passed_line_takes_the_passed_path_and_only_on_a_push(self) -> None:
