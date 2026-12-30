@@ -45,7 +45,7 @@ Latest result: JOB n, its draft PR or branch and head, in full below or in the P
 
 - Line 1 holds nothing after the name but, if wanted, `, model <id>` (`claude-opus-5-6`, no brackets). With any other text the clear command refuses and the report card drops the reading, so every note goes on line 2 or lower.
 - The percentage is a whole number: `context_usage.used_tokens / max_tokens` from `get_session`, or the status line's `ctx`. The time comes from `TZ=America/New_York date '+%Y-%m-%d %H:%M %Z'`, never typed.
-- The name is the one the session was started with; two sessions never use one name. A session that does not know its name asks the Chief Engineer.
+- The name is the one the session was started with; two sessions never use one name. A session that does not know its name asks the lead that ordered the work.
 - `Open jobs: none` is the whole line when no job is open. The word "cleared" goes in only after the proof below.
 
 ## Orders and results

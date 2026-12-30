@@ -18,10 +18,10 @@ A Pi deploy that finds changed Operations files runs this pull itself (after `pi
 
 ## Steps
 
-1. `make ops-pull` (runs `ops/hart-ops/bin/pull_ops.sh`).
-2. The script copies these from `JMRI_UserFiles/operations` on the Pi into `jmri/layouts/hart/operations/`: `Operations.xml`, `OperationsCarRoster.xml`, `OperationsEngineRoster.xml`, `OperationsLocationRoster.xml`, `OperationsRouteRoster.xml`, `OperationsTrainRoster.xml`. It leaves `.deployed.sha256` on the Pi alone (the session counts as pulled once the repo holds these files), stops if the folder has uncommitted changes, and prints `git status` for the folder.
+1. Start a task worktree, `make wt TOPIC=ops-pull`, and work there; the main checkout is read-only.
+2. `make ops-pull` (runs `ops/hart-ops/bin/pull_ops.sh`). The script copies these from `JMRI_UserFiles/operations` on the Pi into `jmri/layouts/hart/operations/`: `Operations.xml`, `OperationsCarRoster.xml`, `OperationsEngineRoster.xml`, `OperationsLocationRoster.xml`, `OperationsRouteRoster.xml`, `OperationsTrainRoster.xml`. It leaves `.deployed.sha256` on the Pi alone (the session counts as pulled once the repo holds these files), stops if the folder has uncommitted changes, and prints `git status` for the folder.
 3. Review the diff. Settings "Add Operations to main menu" and "Close window on save" must stay true in `Operations.xml` (ADR-015).
-4. Commit the changed files by name. Deploy afterwards if the files should reach the other hosts (see the `deploy` skill).
+4. Ship with `make ready TITLE="..." BODY_FILE=<file>`. Deploy after the merge if the files should reach the other hosts (see the `deploy` skill).
 
 ## The DecoderPro roster: `make roster-pull`
 

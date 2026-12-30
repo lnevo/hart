@@ -30,8 +30,3 @@ When a decision has or needs a mockup, publish it as a claude.ai artifact and pa
 - Read the whole file before publishing a mockup the crew made (Astra or Neon).
 - No server details, logins or IP addresses (R4), and never what HART stands for (R4): the page lives on claude.ai.
 - Mark sample data as sample.
-
-## Session names
-
-- A session is named by its tab title, set with `make tab TITLE="..."`; `make tab` refuses a title another running session holds. Briefs, lists and hand-offs to the owner use the title; `make orient`'s `Leads:` line gives each lead's title and `[ref]`. `SendMessage` takes the `ListAgents` name.
-- A session started before `CLAUDE_CODE_DISABLE_TERMINAL_TITLE` was set loses its title: it needs `/exit` and a restart (`/clear` is not enough).

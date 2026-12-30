@@ -1,6 +1,6 @@
 ---
 name: dashboard
-description: Use when coordinating more than one lane, agent or session, when the owner asks for status or an ETA, when a lane is blocked or its ETA changes, when a report card is scored or rescored (project, code, data, website UX, agent experience or a new category), when the owner asks for a report card update, a slippage check or how a score moved, or when the status portal (www.hartrailroad.com/status/) shows something wrong or stale.
+description: Use when coordinating more than one lane, agent or session, when the owner asks for status or an ETA, when a lane is blocked or its ETA changes, when the owner asks how the report cards stand, for a slippage check or how a score moved, or when the status portal (www.hartrailroad.com/status/) shows something wrong or stale.
 ---
 
 # The status portal, lanes and report cards
@@ -30,4 +30,4 @@ Five cards are scored nightly on the Mac: [`report-cards.md`](report-cards.md). 
 
 ## When the page is wrong or stale
 
-Old data (the Mac asleep or a cron line stopped), a missing lane (add a lane event naming its branch) or a wrong state (fix the tool that wrote the event): [`portal.md`](portal.md), "When the page is wrong or stale". Never edit or delete event-log lines by hand.
+Old data (the Mac asleep or a cron line stopped), a missing lane (`make job-start` in its worktree) or a wrong state (fix the tool that wrote the event): [`portal.md`](portal.md), "When the page is wrong or stale". Never edit or delete event-log lines by hand.
