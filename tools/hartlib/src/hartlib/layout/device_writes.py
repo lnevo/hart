@@ -13,7 +13,7 @@ from . import device_schema as schema
 from . import names, places
 from .device_describe import assignment_of, describe
 from .device_merge import check_field, check_generated, merge, unmerge
-from .device_read import field_rows, generated_rows, load, parse
+from .device_read import as_typed, field_rows, generated_rows, load, parse
 from .device_rows import row_cells
 from .device_schema import (
     COLUMNS,
@@ -188,7 +188,7 @@ def write_field(rows: Iterable[Mapping[str, str]], files: Files | Path | str | N
     rows = [dict(r) for r in rows]
     check_field(rows, f.field.name)
     merge(generated_rows(f), rows, (f.master.name, f.field.name))
-    f.field.write_text(master_text(rows, f), encoding="utf-8")
+    f.field.write_text(master_text(as_typed(rows, f), f), encoding="utf-8")
     return f.field
 
 

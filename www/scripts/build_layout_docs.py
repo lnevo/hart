@@ -35,8 +35,8 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.layout import block_lengths, layer_files, railroad  # noqa: E402
 from hartlib import root  # noqa: E402
-from hartlib.layout import devices  # noqa: E402
-from hartlib.layout.railroad_facts import DeviceRow  # noqa: E402
+from hartlib.layout import devices, permanent_numbers  # noqa: E402
+from hartlib.layout.railroad_facts import DeviceRow, FactsError  # noqa: E402
 
 
 class LayoutDocsError(Exception):
@@ -68,10 +68,8 @@ SOQ_WORDS = (
 LEVEL = "1"  # the template's {{name:...}} blocks are on the lower level
 Master = dict[tuple[str, str], DeviceRow]  # master_rows: {(level cell, id): row}
 
-# The page's labels for the layout's sections, by block ID (naming-layers step 5: a rename in devices_field.csv keeps
-# the ID, so the label stays and the name beside it follows); layout_docs_labels.columns.csv describes the file. A new
-# section needs its row there; a switch renumbered in the plan changes its blocks' IDs, and the build stops on the
-# old ones (check_labels).
+# The page's labels for the layout's sections, by the block's permanent number (a renamed or renumbered section keeps
+# its label); layout_docs_labels.columns.csv describes the file. A new section needs its row there.
 LABELS_CSV = PORTAL / "scripts/layout_docs_labels.csv"
 LABEL_COLUMNS = ["id", "label"]
 # The sections whose lengths the page's text states (facts)
@@ -169,8 +167,8 @@ def station_at(stations: list, did: str) -> str:
 
 
 def read_labels(path: Path = LABELS_CSV) -> dict[str, str]:
-    """{block ID: the page's label} of layout_docs_labels.csv, in file order. LayoutDocsError on a missing file, a
-    header other than id,label, an empty cell or an ID given twice."""
+    """{block ID: the page's label} of layout_docs_labels.csv, whose ids are permanent numbers, in
+    file order. LayoutDocsError on a missing file, a header other than id,label, an empty cell or an ID given twice."""
     try:
         with path.open(newline="", encoding="utf-8") as fh:
             rows = list(csv.reader(fh))
@@ -179,10 +177,11 @@ def read_labels(path: Path = LABELS_CSV) -> dict[str, str]:
     if not rows or rows[0] != LABEL_COLUMNS:
         raise LayoutDocsError(f"build_layout_docs: {path.name} must start with the header {','.join(LABEL_COLUMNS)}")
     out: dict[str, str] = {}
+    numbers = permanent_numbers.read()
     for line, row in enumerate(rows[1:], 2):
         if len(row) != len(LABEL_COLUMNS) or not all(cell.strip() for cell in row):
             raise LayoutDocsError(f"build_layout_docs: {path.name} line {line}: give a block ID and a label")
-        bid, text = row
+        bid, text = permanent_numbers.filled(row[0], numbers, f"build_layout_docs: {path.name} line {line}"), row[1]
         if bid in out:
             raise LayoutDocsError(f"build_layout_docs: {path.name} line {line}: {bid} has a label already")
         out[bid] = text
@@ -526,7 +525,7 @@ def main() -> int:
     stale = []
     try:
         built = outputs()
-    except LayoutDocsError as exc:
+    except (LayoutDocsError, FactsError) as exc:
         raise SystemExit(str(exc)) from exc
     for path, text in built.items():
         if path.exists() and path.read_text() == text:

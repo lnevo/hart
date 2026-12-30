@@ -598,10 +598,11 @@ def lower_level_switch_rows(files: device_schema.Files, path: Path | None = None
 
 
 def last_lower_level_masts(files: device_schema.Files) -> list[MasterCells]:
-    """The lower level's mast and head rows as this script last wrote them into the master of `files`."""
+    """The lower level's mast and head rows as this script last wrote them into the master of `files`. The comments are
+    not checked: after a renumbering the owner's give the new number, and these rows still the old one."""
     return [
         r.cells()
-        for r in device_read.load(files)
+        for r in device_read.load_names(files)
         if r.level == LOWER_LEVEL and r.layer in device_map_as_built_masts.LAYERS and r.written_by == WRITER
     ]
 

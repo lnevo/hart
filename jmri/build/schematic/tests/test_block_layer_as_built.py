@@ -272,7 +272,7 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
                 "description": "Block OS Engine House West: the track through the points of its switch.",
             },
             "block:9A-11C": self.west_part(),
-            "det:os:9": {"blocks": "OS Engine House West"},
+            "det:os:9": {"blocks": "OS Engine House West", "notes": "blocks OS Engine House West"},
         }
         nine, eleven = "occupancy Block 13-2 / M2S1301", "occupancy Block 13-8 / M2S1307"
         rewired = {

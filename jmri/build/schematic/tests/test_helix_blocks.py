@@ -43,14 +43,13 @@ def copied(edit=None) -> Path:
     """plan_overrides.json in a temporary copy of the schematic data folder (with preferences.json, and
     devices_field.csv beside it: the lower level helix ends' names are its block rows', hartlib.layout.track_names),
     each (old, new, file) of `edit` replaced once in its file."""
-    import shutil
-
     root = Path(tempfile.mkdtemp())
     tmp = root / "schematic"
     tmp.mkdir()
     for name in ("plan_overrides.json", "preferences.json"):
         (tmp / name).write_text(filled_text(plan_bands.HELIX_SOURCE.parent / name), encoding="utf-8")
-    shutil.copyfile(devices.field_path(plan_bands.HELIX_SOURCE.parent.parent), root / devices.FIELD_FILE)
+    field = devices.field_path(plan_bands.HELIX_SOURCE.parent.parent)
+    (root / devices.FIELD_FILE).write_text(filled_text(field), encoding="utf-8")
     track_names.repo_inputs(tmp)  # the plan graphs the name store reads: the repo's, by opt-in
     for old, new, name in edit or ():
         f = (root if name == FIELD else tmp) / name

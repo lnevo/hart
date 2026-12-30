@@ -210,9 +210,9 @@ The steps for a new AnyRail plan, in order, from the root of a worktree with the
 | `main_lines.csv` | the switches and tracks each main line runs through |
 | `block_numbering.csv` | main and upper blocks: a new one gets a row (`numbered_as` or `append_order`), a gone one a `retired` row |
 | `../switches.csv`, `block_overrides.csv`, `preferences.json` | the rows and settings of a new or gone switch or block |
-| `../devices_field.csv` | the owner's `user_name` of a renumbered lower level switch and its devices (`Switch 41`), if the name is to follow; every row finds its device by its permanent number |
+| `../devices_field.csv` | nothing for a renumbered switch: every row finds its device by its permanent number, and its names and comments give that number (`OS Switch N0027`) |
 | `../wiring.csv` | the node and pins of a new device; a lower level device with no row stops the build. A renumbered or turned device keeps its row |
-| `factory/data/retired_keys.csv` | a row for each key that went ([Retiring a key](../../factory/data/README.md#retiring-a-key)) |
+| `factory/data/retired_keys.csv` | a row for each key that went with its device, not one that changed because a switch was renumbered ([Retiring a key](../../factory/data/README.md#retiring-a-key)) |
 
 4. **`make panels`.** With a plan file on the machine, run it once. It rebuilds what its inputs changed; a drawing whose fingerprint still matches is left as it is. A new lower level block gets its length and its masts in the same run.
 5. **Where it still stops.** Do the hand step, then run `make panels` again.

@@ -80,6 +80,20 @@ def field_rows(files: Files | Path | str | None = None) -> tuple[Mapping[str, st
     return rows
 
 
+def as_typed(rows: Iterable[Mapping[str, str]], files: Files) -> list[dict[str, str]]:
+    """`rows` (field_rows' form) as the field file holds them: a cell that still reads as the file's own does keeps
+    its permanent number."""
+    if files.field is None or not files.field.is_file():
+        return [dict(r) for r in rows]
+    typed = _read_file(files.field)
+    held = {key_of(now): (now, was) for now, was in zip(_owner_rows(_owner_file(files), places_of(files.field)), typed)}
+    out = []
+    for r in rows:
+        now, was = held.get(key_of(r), (r, r))
+        out.append({c: was[c] if v == now[c] else v for c, v in r.items()})
+    return out
+
+
 def field_index(files: Files | Path | str | None = None) -> Mapping[tuple[str, ...], Mapping[str, str]]:
     """{(level, id): field row} of the field file's keyed rows (those with a level, KEY): the owner's cells, the one
     place a builder reads them from (it never reads them back from its own last output)."""

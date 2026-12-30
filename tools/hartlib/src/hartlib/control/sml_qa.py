@@ -6,10 +6,11 @@ by device ID from the device master (hartlib.layout.devices).
     drives = sml_qa.drives(steps)     # {device id: Drive}: its user name, LCOS MQTT address and feedback sensors
 
 tools/mqtt-mimic/qa/run_native_sml_qa.py is the one reader. The file has one row per part of a step (`part`): the
-step's `about` row holds its description (`text`); a `before` or `after` row drives one device (`device`, a device ID
-of the lower level) to a `state`; an `expect` row names a mast by its device ID of the lower level (`mast`,
-mast:1:A:west) and the aspect it must show (`want`: stop, nonstop or an aspect name). read() gives the mast by the user
-name the device master holds for that ID, so a renamed mast changes no `mast` cell (a note in `text` may still name it).
+step's `about` row holds its description (`text`); a `before` or `after` row drives one device of the lower level
+(`device`, by permanent number: switch:N0049, or det:N0099 for a block's detector) to a `state`; an `expect` row names
+a lower level mast by its permanent number (`mast`, N0198), both read as the device ID the number has now,
+and the aspect it must show (`want`: stop, nonstop or an aspect name). read() gives the mast by the user name the
+device master holds for that ID, so a renamed mast changes no `mast` cell (a note in `text` may still name it).
 `tag` (qaNN_words) and `n` key a row: the steps run in the order of their NN, and a step's rows in the order of `n`.
 native_sml_qa.columns.csv beside it gives the column rules check_data.py checks.
 
@@ -27,6 +28,7 @@ from typing import NamedTuple
 
 from ..layout import devices
 from ..layout import paths
+from ..layout import permanent_numbers
 from ..layout.device_rows import MasterRow
 from ..core.errors import HartlibError
 from ..layout.levels import LOWER
@@ -106,7 +108,7 @@ def read(path: Path = PATH, masters: Iterable[MasterRow] | None = None) -> tuple
     number, a step with no about row or two, a mast ID with no lower level mast row, and a mast expected twice in one
     step."""
     try:
-        rows = read_rows(path, COLUMNS)
+        rows = permanent_numbers.filled_rows(path, read_rows(path, COLUMNS))
     except FactsError as exc:
         raise QAError(str(exc)) from exc
     masts: dict[str, str] = {}

@@ -271,6 +271,16 @@ class PlannedOnly(Scratch):
         problems, _note = self.gone(self.PLANNED + "1,block:t,Track T,virtual,none\n")
         self.assertEqual([p.split("'")[1] for p in problems], ["block:t"])
 
+    def test_a_renumbered_device_needs_none(self) -> None:
+        """The ID changed and the permanent number lives on; a device that went with its number still needs a row."""
+        head = "number,kind,parts,id,held,retired\n"
+        self.write(R.NUMBERS, head + "N0001,switch,,switch:5,yes,\nN0002,switch,,switch:9,yes,\n")
+        five = "1,switch:5,Switch 5,field,\n1,fb:5:N,FB Switch 5 N,field,\n"
+        self.gone(five + "1,switch:9,Switch 9,field,\n")
+        self.write(R.DEVICE_FILES[1], self.HEAD + "1,block:s,Track S,field,wired\n" + five.replace("5", "41"))
+        self.write(R.NUMBERS, head + "N0001,switch,,switch:41,yes,\nN0002,switch,,switch:9,yes,5.7\n")
+        self.assertEqual([p.split("'")[1] for p in R.history_problems(self.root)[0]], ["switch:9"])
+
     def test_a_key_with_no_level_takes_its_devices(self) -> None:
         built = R.NeverBuilt(frozenset({"2"}), {"block:a": "2", "block:s": "1"}, frozenset({"Mast 2"}))
         rows = ({"id": "block:a"}, {"id": "block:s"}, {"id": "block:x"}, {"level": "2", "mast": "Mast 2"})

@@ -341,6 +341,13 @@ class ThePair(unittest.TestCase):
         text = D.outputs_after_rows(OTHER, mine, self.files)[self.files.master]
         self.assertIn(D.master_text([generated()]).splitlines()[1], text.splitlines())
 
+    def test_a_written_field_file_keeps_its_permanent_numbers(self):
+        files = D.pair_copy(self.tmp / "numbers")
+        before = files.field.read_bytes()
+        self.assertEqual(D.field_index(files)["1", "mast:5:C:west"]["user_name"], "Mast 6LA")
+        D.write_field(D.field_rows(files), files)
+        self.assertEqual(files.field.read_bytes(), before)
+
     def test_write_field_and_write_generated_check_the_pair_first(self):
         with self.assertRaisesRegex(D.DevicesError, "has no row in"):
             D.write_field([field(), field("Switch 9", cp="Brick")], self.files)

@@ -29,8 +29,9 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.layout import devices  # noqa: E402
-from hartlib.layout import paths  # noqa: E402
+from hartlib.layout import paths, permanent_numbers  # noqa: E402
 from hartlib.core import paths as core_paths  # noqa: E402
+from hartlib.core.errors import FactsError  # noqa: E402
 from hartlib.core.files import build_time  # noqa: E402
 
 ROOT = paths.REPO_ROOT
@@ -158,16 +159,17 @@ def mast_names(masters: Iterable[devices.MasterRow] | None = None) -> dict[str, 
 
 
 def load_keyed(path: Path, names: Mapping[str, str]) -> dict[tuple[str, str], dict[str, str]]:
-    """{(mast user name, head): row} of a hand file keyed by mast device ID and head, the name from `names`
-    (mast_names), so the key meets wiring.csv's heads. SignalPlanError naming the file and line on a mast ID the
-    device master has no mast row for."""
+    """{(mast user name, head): row} of a hand file keyed by the mast's permanent number and head,
+    filled by it, the name from `names` (mast_names), so the key meets wiring.csv's heads. SignalPlanError naming the
+    file and line on a mast ID the device master has no mast row for."""
     out: dict[tuple[str, str], dict[str, str]] = {}
     with path.open(newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
-        for row in reader:
+        rows = [(reader.line_num, row) for row in reader]
+        for line, row in permanent_numbers.filled_rows(path, rows):
             if row["mast"] not in names:
                 raise SignalPlanError(
-                    f"{core_paths.rel(path)}:{reader.line_num}: {row['mast']!r} is no mast ID of the device master"
+                    f"{core_paths.rel(path)}:{line}: {row['mast']!r} is no mast ID of the device master"
                 )
             out[(names[row["mast"]], row["head"])] = row
     return out
@@ -280,7 +282,7 @@ def main() -> int:
     blocks, turnouts = load_live_ids()
     try:
         rows, unknown = signal_rows(blocks, turnouts)
-    except SignalPlanError as exc:
+    except (SignalPlanError, FactsError) as exc:
         raise SystemExit(str(exc)) from exc
     if unknown:
         raise SystemExit(f"names not in live tables: {sorted(unknown)}")

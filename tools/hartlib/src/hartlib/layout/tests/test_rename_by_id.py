@@ -19,8 +19,6 @@ findings, and "Left after the plan"); this pins the readers without the schemati
 
 from __future__ import annotations
 
-import csv
-import io
 import shutil
 import sys
 import tempfile
@@ -36,7 +34,8 @@ from hartlib.layout import paths  # noqa: E402
 from hartlib.layout import railroad  # noqa: E402
 from hartlib.layout import wiring  # noqa: E402
 
-hartlib.root.use("jmri/build/schematic")
+hartlib.root.use("jmri/build/schematic", "tools/hartlib/src/hartlib/layout/tests")
+from filled_copy import filled_rows  # noqa: E402
 
 RENAMES = {("1", "block:33A-35A"): "Track Princess Lead", ("1", "os:19"): "OS South 19"}
 OLD = {"Track East Lead", "OS Switch 19"}
@@ -44,7 +43,7 @@ OLD = {"Track East Lead", "OS Switch 19"}
 
 def rename(field: Path) -> None:
     """Give the field rows of RENAMES their new user names, by id, as the owner edits devices_field.csv."""
-    rows = list(csv.DictReader(io.StringIO(field.read_text(encoding="utf-8"))))
+    rows = filled_rows(field)
     hit = 0
     for r in rows:
         if (r["level"], r["id"]) in RENAMES:
@@ -104,7 +103,7 @@ class RenameById(unittest.TestCase):
         tmp = Path(tempfile.mkdtemp())
         for name in (devices.FIELD_FILE, "wiring.csv"):
             shutil.copy(self.data / name, tmp / name)
-        rows = list(csv.DictReader(io.StringIO((tmp / devices.FIELD_FILE).read_text(encoding="utf-8"))))
+        rows = filled_rows(tmp / devices.FIELD_FILE)
         for r in rows:
             if (r["level"], r["id"]) == ("1", "switch:19"):
                 r["user_name"] = ""
@@ -180,7 +179,7 @@ class RenameInPreferencesAndStations(unittest.TestCase):
         track_names.repo_inputs(cls.schematic)
         cls.before = {p.relative_to(cls.data): p.read_bytes() for p in cls.data.rglob("*") if p.is_file()}
         field = devices.field_path(cls.data)
-        rows = list(csv.DictReader(io.StringIO(field.read_text(encoding="utf-8"))))
+        rows = filled_rows(field)
         hit = 0
         for r in rows:
             if (r["level"], r["id"]) in cls.RENAMES:
@@ -251,7 +250,7 @@ class RenameCrossoverHalf(unittest.TestCase):
         track_names.repo_inputs(cls.schematic)
         cls.before = {p.relative_to(cls.data): p.read_bytes() for p in cls.data.rglob("*") if p.is_file()}
         field = devices.field_path(cls.data)
-        rows = list(csv.DictReader(io.StringIO(field.read_text(encoding="utf-8"))))
+        rows = filled_rows(field)
         hit = [r for r in rows if (r["level"], r["id"]) == ("1", cls.ID)]
         assert len(hit) == 1 and hit[0]["user_name"] == cls.OLD, hit
         hit[0]["user_name"] = cls.NEW
