@@ -25,6 +25,8 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 SCRIPTS = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts"
+hartlib.root.use("tools/hartlib/src/hartlib/layout/tests")
+from filled_copy import filled_text  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 
@@ -169,7 +171,7 @@ class AuditSettings(unittest.TestCase):
 
     def test_a_continuing_switch_without_an_ident_is_an_audit_error(self) -> None:
         source = self.apc.railroad_facts.Sources.under().switches
-        lines = source.read_text(encoding="utf-8").splitlines(keepends=True)
+        lines = filled_text(source).splitlines(keepends=True)
         header = lines[0].rstrip("\n").split(",")
         col, sw = header.index("le_ident"), header.index("switch")
         out = []

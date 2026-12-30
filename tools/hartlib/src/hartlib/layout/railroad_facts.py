@@ -11,6 +11,8 @@ from collections.abc import Iterable
 
 from . import layer_files
 from . import paths
+from . import permanent_numbers
+from . import places
 from . import tables
 from . import level_masts
 from ..core.errors import FactsError, HartlibError
@@ -197,7 +199,6 @@ def read_lower_level_rows(path: Path) -> list[tuple[int, dict[str, str]]]:
     in master order, unchecked beyond the master's own checks (read_lower_level_devices checks them); a turnout's cp is
     places.of's."""
     from . import devices
-    from . import places
 
     lists = places.lists_beside(path)  # a copy's turnouts take the copy's switch lists
     rows = [
@@ -378,13 +379,16 @@ def read_interlockings(path: Path, levels: Iterable[int] = ALL_LEVELS) -> list[I
     out: list[Interlocking] = []
     seen: dict[tuple[int, str], str] = {}  # (level, switch) -> its interlocking
     names: set[tuple[int, str]] = set()
-    for line, r in read_rows(path, ("level", "interlocking", "switches", "area"), optional=("notes", "no_train")):
+    rows = read_rows(path, ("level", "interlocking", "switches", "area"), optional=("notes", "no_train"))
+    for line, r in permanent_numbers.filled_rows(path, rows):
         where = _where(path, line)
         level = parse_level(r["level"], where)
         name = r["interlocking"]
         sw = tuple(s.strip() for s in r["switches"].split(",") if s.strip())
         if not sw or not all(s.isdigit() for s in sw):
             raise FactsError(f"{where} ({name}): switches is a list of switch numbers, not {r['switches']!r}")
+        if level != 1:
+            name = name or places.control_point_name(sw)
         if not name or (level, name) in names:
             raise FactsError(f"{where}: an interlocking is named, once per level; {name!r} is not")
         names.add((level, name))

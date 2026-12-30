@@ -14,8 +14,10 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
+hartlib.root.use("tools/hartlib/src/hartlib/layout/tests")
 hartlib.root.use("jmri/build/schematic")
 import build_device_map as bdm  # noqa: E402
+from filled_copy import filled_text  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
@@ -47,7 +49,7 @@ def copied(edit=None) -> Path:
     tmp = root / "schematic"
     tmp.mkdir()
     for name in ("plan_overrides.json", "preferences.json"):
-        shutil.copyfile(plan_bands.HELIX_SOURCE.parent / name, tmp / name)
+        (tmp / name).write_text(filled_text(plan_bands.HELIX_SOURCE.parent / name), encoding="utf-8")
     shutil.copyfile(devices.field_path(plan_bands.HELIX_SOURCE.parent.parent), root / devices.FIELD_FILE)
     track_names.repo_inputs(tmp)  # the plan graphs the name store reads: the repo's, by opt-in
     for old, new, name in edit or ():

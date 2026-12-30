@@ -157,8 +157,8 @@ class Housekeeping(unittest.TestCase):
         entries = [
             {"action": "kept", "reason": "open-pr", "since": old, "path": "/w/a"},
             {"action": "kept", "reason": "busy", "since": None, "path": "/w/b"},
-            {"action": "waiting", "reason": "grace", "since": old, "path": "/w/c"},
-            {"action": "waiting", "reason": "grace", "since": NOW.isoformat(), "path": "/w/d"},
+            {"action": "waiting", "reason": "locked", "since": old, "path": "/w/c"},
+            {"action": "waiting", "reason": "locked", "since": NOW.isoformat(), "path": "/w/d"},
             {"action": "kept", "reason": "reused", "since": old, "path": "/w/e"},
         ]
         held = str(Path.home() / ".cache/hart/held-worktrees/x-1/tree")

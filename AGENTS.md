@@ -11,6 +11,7 @@ Hooks and checks enforce most rules and say what to do instead. Folders with rul
 | See who works on what | `make orient` |
 | Start a task | `make wt TOPIC=<topic>` and work in `.claude/worktrees/<topic>/`; the main checkout is read-only |
 | Ship it | `make ready TITLE="..." BODY_FILE=<file>` (commit, checks, push, PR), then the lead's `make land PR=<n>` |
+| Clean up a worktree | `make wt-rm WT=<topic>` |
 | Room for more agents or a heavy job | `make capacity` (`CAN=light\|edit\|heavy`) |
 | What names or reads a file | `git grep -n <name>` |
 | Which domain owns a file | [`wiki/platform.md`](wiki/platform.md) |

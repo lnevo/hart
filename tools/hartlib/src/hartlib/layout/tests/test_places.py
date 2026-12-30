@@ -270,10 +270,8 @@ class SwitchPlaceTest(unittest.TestCase):
                 (data / "schematic" / f.name).write_bytes(f.read_bytes())
             text = (data / "schematic" / places.INTERLOCKINGS.name).read_text(encoding="utf-8")
             row = next(line for line in text.splitlines() if line.startswith("cp:107,"))
-            self.assertIn(',CP 107,"107,109",', row)
-            moved = text.replace(
-                row, row.replace(',CP 107,"107,109",', ',CP 107,"107,109,115",')
-            )  # 115 is CP 115's too
+            self.assertIn(',"N0001,N0004",', row)
+            moved = text.replace(row, row.replace("N0004", "N0004,115"))  # 115 is CP 115's too
             (data / "schematic" / places.INTERLOCKINGS.name).write_text(moved, encoding="utf-8")
             folder = places.lists_beside(data)
             self.assertEqual(folder, data / "schematic")

@@ -3,7 +3,6 @@ lower level rows, which give IDs only, are left as they are."""
 
 from __future__ import annotations
 
-import csv
 import sys
 import unittest
 from pathlib import Path
@@ -13,8 +12,10 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
+hartlib.root.use("tools/hartlib/src/hartlib/layout/tests")
 hartlib.root.use("jmri/build/schematic")
 import build_hands as BH  # noqa: E402
+from filled_copy import filled_rows  # noqa: E402
 
 # The hands of plan 5.6I's main level (inputs/main.json), by switch number
 RIGHT = "105 109 115 123 127 129 135 141".split()
@@ -23,8 +24,7 @@ LEFT = "101 103 107 111 113 117 119 121 125 131 133 137 139 143 145".split()
 
 def hands():
     """{half: hand} of the main and upper rows of switches.csv that give a hand."""
-    with BH.OUT.open() as f:
-        return {r["half"]: r["hand"] for r in csv.DictReader(f) if r["level"] in ("2", "3") and r["hand"]}
+    return {r["half"]: r["hand"] for r in filled_rows(BH.OUT) if r["level"] in ("2", "3") and r["hand"]}
 
 
 class BuildHands(unittest.TestCase):

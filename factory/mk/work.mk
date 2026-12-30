@@ -102,6 +102,6 @@ land:  ## The lead arms auto-merge on one PR: PR=N
 	@test -n $(call sh_arg,PR) || { echo 'make land: set PR=N' >&2; exit 2; }
 	@$(PY) -I factory/land/ship.py land --pr $(call sh_arg,PR)
 
-land-wait:  ## Wait for a landed PR's merge and main's run: PR=N
+land-wait:  ## Wait for a landed PR's merge and main's run, remove its worktree: PR=N
 	@test -n $(call sh_arg,PR) || { echo 'make land-wait: set PR=N' >&2; exit 2; }
 	@$(PY) factory/ship.py land-wait --pr $(call sh_arg,PR)

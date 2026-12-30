@@ -404,8 +404,13 @@ class CrossoverHalves(unittest.TestCase):
             self.assertEqual(read.call_count, 1)
             first[(9, "999A")] = "edited"  # a caller's copy: the cached answer stays as read
             self.assertNotIn((9, "999A"), dms.half_blocks())
-            path = dms.block_overrides()
-            with mock.patch.object(Path, "stat", return_value=mock.Mock(st_mtime_ns=path.stat().st_mtime_ns + 1)):
+            stat = Path.stat
+
+            def later(self, **kwargs):
+                was = stat(self, **kwargs)
+                return mock.Mock(st_mtime_ns=was.st_mtime_ns + 1, st_mode=was.st_mode)
+
+            with mock.patch.object(Path, "stat", later):
                 dms.half_blocks()  # the file changed: read again
             self.assertEqual(read.call_count, 2)
 

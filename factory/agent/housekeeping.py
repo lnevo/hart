@@ -6,9 +6,8 @@
 
 `run` works on the repository of the folder it runs from, judged from its main checkout:
 1. `factory/ship.py sweep` (ship_tidy.py), the one sweep, which session start and make land run too. It never touches
-   the main checkout, the folder it runs from, or a worktree that a live session's lock or a live process holds, and
-   keeps a just-merged one for its 30-minute grace (a later hourly run takes it). A merged worktree with changes is
-   moved aside whole a day after the merge. Its entries go to SWEEP_REPORT; owner_notify.py says who hears of which.
+   the main checkout, the folder it runs from, or a worktree that a live session's lock or a live process holds. A
+   merged worktree with changes is moved aside whole a day after the merge. Its entries go to SWEEP_REPORT.
 2. The branch prune: `git fetch -q origin main` (it moves only origin/main), then `git branch -d` for each local
    branch that `git for-each-ref --merged origin/main` lists, except main and any branch checked out in a worktree.
    `git branch -d` refuses a branch not merged into its upstream (or the main checkout's HEAD when it has none), so a
@@ -67,7 +66,7 @@ FEED_TIMEOUT = 300  # why: a warm feed run asks GitHub for new runs only (about 
 BASE = "main"
 WARM = "factory/agent/golden_warm.py"  # why: started after each fast-forward (warm_golden)
 WARM_LOG = Path.home() / ".cache/hart/golden-warm.log"  # why: golden_warm.LOG, where a warm that did not start says why
-SWEEP_REPORT = "sweep.json"  # why: beside the log, where owner_notify.SWEEP_REPORT reads it
+SWEEP_REPORT = "sweep.json"  # why: beside the log, for make orient
 LAST = "last.json"  # why: one record per step, beside the log; orient.py reads it through failed_steps
 
 Run = Callable[..., "subprocess.CompletedProcess[str]"]
@@ -130,14 +129,14 @@ def unpack_sweep(lines: list[str], entries: list[dict]) -> tuple[list[str], bool
 
 
 def save_report(entries: Sequence[dict], path: Path) -> list[str]:
-    # why: owner_notify.py check reads it (worktrees_kept) and raises one notice per worktree kept over a day
+    # why: owner_notify.lead_lines reads it for make orient
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         part = path.with_name(path.name + ".part")
         part.write_text(json.dumps(list(entries)), encoding="utf-8")
         os.replace(part, path)
     except OSError as err:
-        return [f"worktree sweep: report not saved for the owner notices: {err}"]
+        return [f"worktree sweep: report not saved: {err}"]
     return []
 
 

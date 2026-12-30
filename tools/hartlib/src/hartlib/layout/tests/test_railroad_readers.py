@@ -367,7 +367,7 @@ class Readers(Copy):
             [i.name for i in R.read_interlockings(self.src.interlockings, (1,))],
             ["Brick", "Plane", "Barn", "East End", "Princess"],
         )
-        self.edit("interlockings", '2,CP 115,"115,121",', '2,CP 115,"115,107",')
+        self.edit("interlockings", '2,,"115,121",', '2,CP 115,"115,107",')
         self.fails(read, "switch 107 is in CP 107 and CP 115")
         self.edit("interlockings", '2,CP 115,"115,107",', "4,CP 115,115,")
         self.fails(read, "level is 1, 2 or 3")

@@ -3,6 +3,7 @@ from __future__ import annotations
 import contextlib
 import math
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -16,21 +17,21 @@ from hartlib.core.paths import main_checkout
 import job_record
 import ship_locks
 from ship_base import PY, ShipError, cause, git, run, say
-from ship_decide import ASK_AGAIN, GRACE, HELD_LOCK, UNREAD, Facts, Was, age_of, decide, first_change, known
-from ship_decide import READ_FILES, READ_QUIET, Verdict, moved_on, waiting
+from ship_decide import ASK_AGAIN, HELD_LOCK, UNREAD, Facts, Was, age_of, decide, first_change, known
+from ship_decide import READ_FILES, READ_QUIET, Verdict, moved_on
 from ship_locks import git_in, linked, stray
 from ship_prs import GH_TIMEOUT, Tree, ask, by_branch, left, merged_at, open_pr
 from ship_report import HOLD_AFTER, NO_PR, PARTLY, QUIET, WAITING, doubt, DOUBTS, verdict
 
 RESCUE = "refs/rescue/"
 SUBMODULES = ("external/model-railroad-skills",)
-FETCH = "remote.origin.fetch +refs/heads/*:refs/remotes/origin/*"
-PLAIN_REFS = ("refs/heads/", "refs/tags/", "refs/remotes/origin/")
 HELD, NOTE = ship_locks.HELD, "how-to-put-it-back.txt"
 LSOF_PATH = "/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/bin:/opt/homebrew/bin"  # why: cron's PATH has no /usr/sbin
 STOPPED = frozenset(
     "CHERRY_PICK_HEAD MERGE_HEAD REVERT_HEAD BISECT_START BISECT_LOG rebase-merge rebase-apply sequencer".split()
 ) | {"index.lock"}
+STRAY_AFTER = 30 * 60  # why: git may list a folder by then
+PIN = re.compile(r"[ M]{2} (.+)")
 BUDGET = 20  # why:the session-start hook stops the sweep at 45 s, and one removal can take 10 s
 
 
@@ -75,8 +76,26 @@ class Look:
             raise ShipError(cause(exc)) from exc
 
     @cached_property
-    def changes(self) -> tuple[str, ...]:
+    def risk(self) -> str:
+        try:
+            return submodule_risk(self.tree, self.gitdir, self.links)
+        except ShipError as exc:
+            return f"submodule its submodules cannot be read ({exc})"
+
+    @cached_property
+    def status(self) -> tuple[str, ...]:
         return status_lines(self.tree)
+
+    @cached_property
+    def pins(self) -> frozenset[str]:
+        """The status lines of submodules that only stand at another commit, with no work of their own."""
+        found = {line: m[1] for line in self.status if (m := PIN.fullmatch(line))}
+        moved = frozenset(line for line, rel in found.items() if rel in self.links) if found else frozenset()
+        return moved if moved and not self.risk else frozenset()
+
+    @cached_property
+    def changes(self) -> tuple[str, ...]:
+        return tuple(line for line in self.status if line not in self.pins)
 
     def every_change(self) -> tuple[str, ...]:
         # why: a forced removal looks at no submodule, and a setting can hide its changes from the tree's own status
@@ -85,16 +104,12 @@ class Look:
 
     @cached_property
     def files(self) -> str:
-        """Why files that git status does not show keep the worktree: a submodule's, gitignored ones, a repository."""
-        try:
-            why = submodule_risk(self.tree, self.gitdir, self.links) or ship_locks.ignored_why(self.tree.path)
-        except ShipError as exc:
-            return f"submodule its submodules is deinitialized or cannot be read ({exc})"
-        return why or inner_repository(self.tree, self.links)
+        """Why files that git status does not show keep the worktree: a submodule's, a real mirror, a repository."""
+        return self.risk or ship_locks.mirror_why(self.tree.path) or inner_repository(self.tree, self.links)
 
-    def weigh(self, facts: Facts, hold: bool = False, any_lock: bool = False) -> tuple[Facts, Verdict]:
+    def weigh(self, facts: Facts, hold: bool = False) -> tuple[Facts, Verdict]:
         """What decide() says; a slow walk of the files runs only once decide() has come to it."""
-        while (verdict := decide(facts, hold, any_lock)).why in (READ_FILES, READ_QUIET):
+        while (verdict := decide(facts, hold)).why in (READ_FILES, READ_QUIET):
             if verdict.why == READ_FILES:
                 facts = facts._replace(files=told(lambda: self.files))
             else:
@@ -198,49 +213,36 @@ def stored_repos(home: Path) -> set[Path]:
     return found
 
 
-def published(work: Path, rel: str, pin: str) -> bool:
-    """Whether origin/main's first-parent history recorded the pin for this path: CI checked it out from its remote."""
-    how = ("--first-parent", "--diff-merges=first-parent", "--raw", "--no-abbrev", "--no-renames", "--format=")
-    rows = ship_locks.read_git(work, "log", *how, "refs/remotes/origin/main", "--", f":(top,literal){rel}")
-    return any(row.split()[1] == "160000" and row.split()[3] == pin for row in rows.splitlines() if row[:1] == ":")
-
-
-def backed_up(sub: Path, clone: Path, pin: str) -> bool:
-    """Whether a remote branch of the submodule, or the main checkout's own clone of it, holds the pin."""
-    if ship_locks.read_git(sub, "for-each-ref", "--count=1", "--contains", pin, "refs/remotes/origin/"):
-        return True
-    probe = ("git", "cat-file", "-e", f"{pin}^{{commit}}")
+def lacking(clone: Path, commits: list[str]) -> str:
+    """The first of the commits that the main checkout's own clone of the submodule does not hold."""
+    if not (clone / ".git").exists():
+        return commits[0]
     try:
-        return (clone / ".git").exists() and not subprocess.run(
-            probe, cwd=clone, capture_output=True, timeout=10
-        ).returncode
+        done = subprocess.run(
+            ("git", "cat-file", "--batch-check"),
+            cwd=clone,
+            input="\n".join(commits),
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
     except subprocess.TimeoutExpired as exc:
-        raise ShipError(doubt(f"cannot tell if the main checkout's clone holds {pin[:12]}")) from exc
+        raise ShipError(doubt("cannot tell which commits the main checkout's clone holds")) from exc
+    if done.returncode:
+        return commits[0]
+    return next((row.split()[0] for row in done.stdout.splitlines() if row.endswith(" missing")), "")
 
 
-def own_work(sub: Path, repo: Path, pin: str) -> str:
-    """What the submodule's repository holds that its remote does not."""
-    status = ("status", "--porcelain", "-z", "--untracked-files=normal", "--ignored=matching")
-    rows = [r for r in ship_locks.read_git(sub, *status, "--ignore-submodules=none").split("\0") if r]
-    if any(not row.startswith("!! ") for row in rows):
-        return "has changes"
-    if ignored := [r[3:] for r in rows if not ship_locks.CACHES.intersection(r[3:].split("/"))]:
-        return f"has gitignored files that removal would delete: {ignored[0]}"
+def own_work(repo: Path, clone: Path) -> str:
+    """What the submodule's repository holds that neither its remote nor the main checkout's clone of it does."""
     if entries(repo / "worktrees"):
         return "has worktrees of its own"
-    if entries(repo / "modules") or any(entries(sub / rel) for rel in gitlinks(sub)):
-        return "has a submodule of its own in use"
-    if ship_locks.read_git(sub, "config", "--get-regexp", r"^remote\..*\.fetch$").splitlines() != [FETCH]:
-        return "has a remote or a fetch rule that is not the standard origin"
-    urls = [row.split("\t", 1)[1] for row in ship_locks.read_git(sub, "remote", "-v").splitlines()]
-    if local := [u for u in urls if u.startswith("file:") or ":" not in u.split("/", 1)[0]]:
-        return f"has a local origin: {local[0]}"
-    for row in ship_locks.read_git(sub, "for-each-ref", "--format=%(objecttype) %(refname)").splitlines():
-        kind, ref = row.split(" ", 1)
-        if kind != "commit" or not ref.startswith(PLAIN_REFS):
-            return "has a stash" if ref == "refs/stash" else f"has the {kind} {ref} of its own"
-    loose = ship_locks.read_git(sub, "rev-list", "-n1", "--all", "--reflog", "--not", pin, "--remotes=origin")
-    return f"has commit {loose[:12]} that its remote does not hold" if loose else ""
+    here = ("--git-dir=.", "--work-tree=.")  # why: a deinitialized one still names the checkout that is gone
+    if ship_locks.read_git(repo, *here, "for-each-ref", "refs/stash"):
+        return "has a stash"
+    loose = ship_locks.read_git(repo, *here, "rev-list", "--all", "--reflog", "--not", "--remotes").split()
+    lost = lacking(clone, loose) if loose else ""
+    return f"has commit {lost[:12]} that neither its remote nor the main checkout's clone holds" if lost else ""
 
 
 def submodule_risk(tree: Tree, gitdir: Path | None = None, links: dict[str, str] | None = None) -> str:
@@ -249,37 +251,25 @@ def submodule_risk(tree: Tree, gitdir: Path | None = None, links: dict[str, str]
     try:
         gitdir = git_dir(tree) if gitdir is None else gitdir
         home = gitdir / "modules"
-        stored = stored_repos(home)
-        links = gitlinks(top) if links is None else links
-        if plain := [rel for rel in SUBMODULES if rel not in links and entries(top / rel)]:
-            return f"{plain[0]} has files but is not a submodule"
-        for name, pin in links.items():
+        repos = {os.path.relpath(repo, home): repo for repo in stored_repos(home)}
+        for name in gitlinks(top) if links is None else links:
             sub = top / name
             files = entries(sub)
             if not files:
                 continue
             if ".git" not in files:
                 return f"{name} has files but no repository"
-            repo, work, head = ship_locks.read_git(
-                sub, "rev-parse", "--absolute-git-dir", "--show-toplevel", "HEAD"
-            ).splitlines()
-            if work != str(sub) or Path(repo) not in {*stored, sub / ".git"}:
+            repo, work = ship_locks.read_git(sub, "rev-parse", "--absolute-git-dir", "--show-toplevel").splitlines()
+            if work != str(sub):
                 return f"{name} is not the checkout of its own repository ({repo})"
-            stored.discard(Path(repo))
-            if unseen := ship_locks.hidden(sub):
-                return f"{name}/{unseen[0]}"
-            if risk := own_work(sub, Path(repo), pin):
+            if rows := ship_locks.changes(sub, tree.deadline):
+                return f"{name} has changes: {rows[0]}"
+            repos[name] = Path(repo)
+        for name, repo in repos.items():
+            if risk := own_work(repo, gitdir.parents[2] / name):
                 return f"{name} {risk}"
-            if head != pin or not published(top, name, pin):
-                return f"{name} is at {head[:12]}, not at a pin that origin/main recorded"
-            if not backed_up(sub, gitdir.parents[2] / name, pin):
-                lacks = "which no remote branch of it holds and the main checkout's clone lacks"
-                return f"{name} is at its pin {pin[:12]}, {lacks}"
-        if stored:
-            name = os.path.relpath(min(stored), home)
-            return f"submodule {name} is deinitialized or cannot be read (its git directory has no checkout)"
     except (OSError, ValueError, subprocess.SubprocessError, ShipError) as exc:
-        return f"submodule {name} is deinitialized or cannot be read ({cause(exc)})"
+        return f"submodule {name} cannot be read ({cause(exc)})"
     return ""
 
 
@@ -528,6 +518,7 @@ def take_down(main: Path, tree: Tree, seen: Facts) -> None:
     try:  # why: git itself refuses a submodule that comes after this line, and the look below sees one that is here
         submodule = (look.gitdir / "modules").is_dir() or any((tree.path / r / ".git").exists() for r in SUBMODULES)
         facts = look.facts(last=True)._replace(open=seen.open)
+        submodule = submodule or bool(look.pins)
         if why := decide(facts, was=Was(tree.head, tree.branch, lock)).why:
             raise ShipError(why)
         if late := ship_locks.save_progress(tree.path, main, ()):
@@ -618,10 +609,10 @@ def rm(repo: Path, target: str) -> str:
     try:
         with ship_locks.gate(main):
             look, numbers = Look(main, tree), open_pr(main, tree)
-            facts, (why, _) = look.weigh(look.facts()._replace(open=numbers), any_lock=True)  # why: it refuses any lock
+            facts, (why, rule) = look.weigh(look.facts()._replace(open=numbers))
             if why := process_in(tree.path) if why == ASK_AGAIN else why:
                 raise ShipError(f"{tree.path.name} is kept: {why}")
-            return remove(main, tree, facts)
+            return remove(main, tree, facts, rule)
     except ship_locks.GateShut as exc:
         raise ShipError(f"{tree.path.name} is kept: {exc}") from exc
 
@@ -670,7 +661,7 @@ def strays(main: Path, listed: list[Tree], report: list[dict] | None) -> list[st
             found.append(home)  # why: it then has the line of a thing that cannot be read
     for path in (p for p in found if p not in known):
         try:
-            if time.time() - (made := path.lstat().st_mtime) < GRACE:  # why: git may list it by now
+            if time.time() - (made := path.lstat().st_mtime) < STRAY_AFTER:
                 continue
             since, (action, what) = datetime.fromtimestamp(made, UTC).isoformat(), stray(main, path)
         except FileNotFoundError:
@@ -708,8 +699,6 @@ def judge(main: Path, tree: Tree, look: Look, only: str, fetch: bool, stamps: li
     if not stamp:
         return ""
     stamps += [stamp, NO_PR] if rules else [stamp]
-    if why := waiting(stamp, time.time()):
-        return f"waiting {tree.path.name}: {why}"
     with contextlib.nullcontext() if gitdir else ship_locks.gate(main, dry):  # why: hold() takes the gate itself
         facts = (look.seen or look.facts(bool(change)))._replace(open=told(open_pr, main, tree))
         facts, (why, rule) = look.weigh(facts, bool(change))

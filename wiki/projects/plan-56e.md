@@ -21,8 +21,11 @@ None of this is in the "Done when" list.
 - "Staging" still shows in some notes of `docs/jmri/TRACK_LENGTHS.md`, `plan_overrides.json` and `preferences.json`, and in `jmri/AGENTS.md`.
 - Known at the swap and not re-checked: Mast 108R's label crosses the area bracket at 107 on the sheet, the 106RB label sits over number 103 on the Main Level station sheet, and `www/assets/share/layout-index.jpg` is not rebuilt.
 - The log line "CATS desk window class failed" from `hide_cats_desk_windows.py` was not looked into.
-- Lead's call, sent to the owner with no answer: the wiring exception of 2026-11-30 for the old Switch 121, never installed, lapses with the old rows.
 - Plugin draft model-railroad-skills#113 is its own job (JOB 119).
+
+## Decided at the close
+
+- The wiring exception of 2026-11-30 for the old Switch 121, never installed, lapses with the old rows (owner, 2026-12-29).
 
 ## Where the facts live
 

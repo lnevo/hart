@@ -6,6 +6,7 @@ import contextlib
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -86,7 +87,7 @@ class InnerRepositoryCase(HoldBase):
         sub = self.module()
         git(sub, "update-index", "--skip-worktree", "a.txt")
         (sub / "a.txt").write_text("mine\n")
-        self.kept("external/other/a.txt is marked")
+        self.kept("external/other has changes: a.txt is marked")
 
     def test_in_tracked_folders_of_the_tree_one_with_a_carriage_return_in_its_name(self) -> None:
         for name in ("plain", "odd\rname", "odd\r\nname"):
@@ -359,13 +360,13 @@ class ReportCase(HoldBase):
 
     def test_a_merged_tree_has_the_merge_time_and_the_old_sweeps_codes(self) -> None:
         def ignored() -> None:
-            self.exclude("*.out")
-            self.put("late.out", "x\n")
+            self.exclude("media")
+            self.put("media/late.out", "x\n")
 
         stamp = ago(2)
         self.gh({"merged": [{"number": 4, "mergedAt": stamp}]})
         steps = (
-            (("kept", "ignored"), ignored, (self.tree / "late.out").unlink),
+            (("kept", "ignored"), ignored, lambda: shutil.rmtree(self.tree / "media")),
             (("kept", "dirty"), lambda: self.put("w.txt", "x\n"), (self.tree / "w.txt").unlink),
             (
                 ("waiting", "locked"),
@@ -389,8 +390,6 @@ class ReportCase(HoldBase):
             self.assertEqual(self.entry(), ("waiting", "busy"))
         self.gh({"merged": [{"number": 4, "mergedAt": stamp}], "open": [{"number": 5}]})
         self.assertEqual(self.entry(), ("waiting", "open-pr"))
-        self.merge(0)
-        self.assertEqual(self.entry(), ("waiting", "grace"))
         self.gh({"merged": [{"number": 4, "mergedAt": stamp}]})
         with self.before_git("worktree", "remove", act=lambda: (_ for _ in ()).throw(SHIP.ShipError("x\nno"))):
             self.assertEqual(self.entry(), ("kept", "refused"))
@@ -489,7 +488,7 @@ class ReportCase(HoldBase):
     def test_a_git_call_that_times_out_in_any_check_is_not_complete(self) -> None:
         self.merge(2)
         real = subprocess.run
-        for word in ("--ignored=matching", "-v"):
+        for word in ("--untracked-files=normal", "-v"):
 
             def run(argv, *a, word=word, **kw):
                 if word in argv:
@@ -508,8 +507,6 @@ class ReportCase(HoldBase):
         self.merge(2)
         self.put("cannot tell another sweep runs", "x\n")
         self.assertEqual(self.entry(), ("kept", "dirty"))
-        self.exclude("*runs")
-        self.assertEqual(self.entry(), ("kept", "ignored"))
 
     def test_what_git_does_not_list_in_a_worktrees_folder_has_a_line_and_stays(self) -> None:
         trees, other = self.tree.parent, self.main.parent / "other"

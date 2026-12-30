@@ -9,7 +9,7 @@ from collections.abc import Callable, Collection, Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from . import level_devices
+from . import level_devices, places
 from .lcos_routes import lcos_route_problems, main_upper_areas
 from .railroad_facts import (
     LEVEL_NUMBERS,
@@ -246,7 +246,7 @@ def _switch_numbers(rr: Railroad) -> list[str]:
             if i.level not in levels.get(s, {})
         ]
     for cp in rr.level_control_points:
-        want = f"CP {min(cp.switches, key=int)}"
+        want = places.control_point_name(cp.switches)
         if cp.name != want:
             bad.append(
                 f"{rr.sources.interlockings.name} line {cp.line}: {cp.name} is named {want} by its lowest switch"

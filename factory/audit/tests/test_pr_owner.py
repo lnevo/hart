@@ -235,8 +235,7 @@ class Sweep(Folders):
 class AlarmRecheck(Folders):
     def holds(self, raised: datetime) -> bool:
         ev = {"trigger": "pr-unlanded", "key": "pr-unlanded:2025", "at": raised.isoformat()}
-        where = owner_notify.Recheck(self.tmp, self.tmp / "stamp.json")
-        return owner_notify.still_holds(ev, where, NOW)
+        return owner_notify.still_holds(ev, self.tmp / "stamp.json", NOW)
 
     def test_the_alarm_holds_while_the_pr_is_open_or_unknown(self) -> None:
         raised = NOW - timedelta(minutes=30)
