@@ -483,7 +483,8 @@ class AdvisorNodeCasesTest(unittest.TestCase):
             for r in h["routes"]:
                 for c in SHEETS.CONDITIONS:
                     aspect = r["lcos_aspect"][c]
-                    lamp = SETUP.LCOS_ASPECT[h["signal"]["map"][aspect]["lamp"]] if aspect else None
+                    pins = h["signal"]["map"]  # a STOP/CLEAR head has no Approach: red
+                    lamp = SETUP.LCOS_ASPECT[pins.get(aspect, pins["Stop"])["lamp"]] if aspect else None
                     self.assertEqual(r["lcos"][c], lamp, (h["id"], r["dest"], c))
                     jmri = (r["jmri"][c] or {}).get("head")
                     if jmri and lamp != jmri:

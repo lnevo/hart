@@ -430,7 +430,7 @@
         });
         var out = '<dl class="lcs-kv">' + rows.map(function (r) { return "<dt>" + esc(r[0]) + "</dt><dd" + (r[2] ? ' class="mono"' : "") + ">" + esc(r[1]) + "</dd>"; }).join("") + "</dl>";
         out += '<p class="lcs-foot">wire: ' + esc(s.wire.join(", ")) + "</p>";
-        if (s.free_pins.length) out += '<p class="lcs-foot">free pins: <span class="mono">' + esc(s.free_pins.join(", ")) + "</span></p>";
+        if (s.free_pins.length) out += '<p class="lcs-foot">free pins: <span class="mono">' + esc(s.free_pins.join(", ")) + "</span> (wired, not used)</p>";
         if (!p) out += '<p class="lcs-foot">No wiring plan for this head yet. Its ports are assigned when the node page is built.</p>';
         return out;
       }
@@ -669,7 +669,7 @@
           '<div class="fbody">' + notesHtml(h) + '<table><colgroup><col><col><col><col></colgroup>' +
           sec("Signal type and ports", ["Port", "LCOS port", "Aspect", "Pin"], ports,
             (p ? '<p class="lcs-foot">MQTT <span class="mono">IH' + esc(p.packed) + "</span> \u00b7 wire: " + esc(s.wire.join(", ")) + (s.pinned_red ? " \u00b7 pinned red" : "") + "</p>" : '<p class="lcs-foot">No wiring plan for this head yet. Its ports are assigned when the node page is built.</p>') +
-            (s.free_pins.length ? '<p class="lcs-foot">free pins: <span class="mono">' + esc(s.free_pins.join(", ")) + "</span></p>" : "")) +
+            (s.free_pins.length ? '<p class="lcs-foot">free pins: <span class="mono">' + esc(s.free_pins.join(", ")) + "</span> (wired, not used)</p>" : "")) +
           sec("Turnouts to tick", ["#", "Clear if aligned", "Or set aspect", "Turnout"], tRows,
             unch.length ? '<p class="lcs-foot">Not checked: ' + unch.map(function (t) { return esc(t.name) + " (" + esc(shortWhy(t.reason)) + (t.status === "proposed" ? ", proposed" : "") + ")"; }).join(", ") + "</p>" : "") +
           sec("Blocks to tick", ["#", "Aspect", "Block", "Detector"], bRows,

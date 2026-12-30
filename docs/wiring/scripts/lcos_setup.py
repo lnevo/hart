@@ -28,7 +28,7 @@ class Setup:
 
     @property
     def wire(self) -> list[Lamp]:
-        """The lamps to wire, red, yellow, green order."""
+        """The lamps the aspects light, red, yellow, green order."""
         used = set(self.map.values())
         return [lamp for lamp in PORT_LAMP.values() if lamp in used]
 
@@ -52,14 +52,15 @@ def setup_of(lamps: Iterable[Lamp]) -> Setup:
 
 
 def head_setup(lamps: Iterable[Lamp], ports: Mapping[str, Any] | None) -> Setup:
-    """The Setup a head is given: one with pins has red, yellow and green wired, so its Clear is green whatever JMRI
-    shows on it (owner, 2026-12-30); one with no pins yet goes by JMRI's lamps."""
-    return setup_of({*lamps, "green"} if ports else lamps)
+    """The Setup a head is given: from the lamps JMRI shows on it, so a wired lamp JMRI never lights stays dark
+    (owner, 2026-12-30). A head pinned by the lower level board plan (docs/wiring/README.md head tables) has Clear on
+    green whatever JMRI shows (ruling 15: 2R T and 40LA T)."""
+    return setup_of({*lamps, "green"} if ports and ports["from"] == "plan" else lamps)
 
 
 def signal_entry(setup: Setup, lamps: set[Lamp], ports: Mapping[str, Any] | None) -> dict[str, Any]:
-    """The head's `signal` block: type, the lamps JMRI shows, per aspect its lamp, port and pin, the lamps to wire,
-    and the planned pins left free (none when the head has no pins yet)."""
+    """The head's `signal` block: type, the lamps JMRI shows, per aspect its lamp, port and pin, the lamps to wire
+    (every one with a pin), and the wired pins no aspect uses (none when the head has no pins yet)."""
 
     def pin(port: str) -> str | None:
         return ports[port]["pin"] if ports and port in ports else None
@@ -68,7 +69,7 @@ def signal_entry(setup: Setup, lamps: set[Lamp], ports: Mapping[str, Any] | None
         "type": setup.type,
         "jmri_lamps": [x for x in PORT_LAMP.values() if x in lamps],
         "map": {a: {"lamp": c, "port": LAMP_PORT[c], "pin": pin(LAMP_PORT[c])} for a, c in setup.map.items()},
-        "wire": setup.wire,
+        "wire": [c for port, c in PORT_LAMP.items() if port in ports] if ports else setup.wire,
         "free_pins": [p for port, c in PORT_LAMP.items() if c not in setup.wire for p in [pin(port)] if p],
         "pinned_red": setup.pinned_red,
     }
