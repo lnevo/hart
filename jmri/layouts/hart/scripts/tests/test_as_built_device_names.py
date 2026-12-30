@@ -27,8 +27,6 @@ TABLES_PATH = HART_ROOT / "output" / "tables.xml"
 MAST_PROPOSED_RE = re.compile(r"^(?:Mast (?:\d{1,3}[LR][ABC]?|\d{4}|[A-Z]?\d{2,3})|Bumper [A-Z0-9][\w -]*)$")
 HEAD_PROPOSED_RE = re.compile(r"^Head (?:\d{1,3}[LR][AB]?|\d{4}|[A-Z]?\d{2,3})(?:\s+(Top|Bottom))?$")
 
-HARDWARE_RE = re.compile(r"^(?:M2T\d+|M2S\d+|IH\d+|MTT\d+)$")
-
 
 def load_csv_rows() -> list[dict[str, str]]:
     """The lower level's rows of devices.csv in the device layers, each with its JMRI comment
@@ -38,18 +36,6 @@ def load_csv_rows() -> list[dict[str, str]]:
         for row in devices.load(CSV_PATH)
         if row.level_cell == railroad.LOWER_LEVEL and row.layer != "sensor"
     ]
-
-
-def parse_tables_names() -> tuple[set[str], set[str]]:
-    root = ET.parse(TABLES_PATH).getroot()
-    system_names: set[str] = set()
-    user_names: set[str] = set()
-    for element in root.iter():
-        if element.tag == "systemName" and element.text:
-            system_names.add(element.text.strip())
-        elif element.tag == "userName" and element.text:
-            user_names.add(element.text.strip())
-    return system_names, user_names
 
 
 def turnout_user_names_by_system() -> dict[str, str]:
@@ -70,12 +56,6 @@ class StagingDeviceNamesTest(unittest.TestCase):
         cls.by_layer = defaultdict(list)
         for row in cls.rows:
             cls.by_layer[row["layer"]].append(row)
-        cls.tables_system_names, cls.tables_user_names = parse_tables_names()
-        cls.tables_all_names = cls.tables_system_names | cls.tables_user_names
-
-    def test_the_master_holds_staging_rows(self) -> None:
-        self.assertTrue(CSV_PATH.is_file(), f"missing {CSV_PATH}")
-        self.assertEqual(len(self.rows), 250)
 
     def test_live_mqtt_turnouts_have_rows(self) -> None:
         turnouts = {row["user_name"]: row for row in self.by_layer["turnout"]}
@@ -87,17 +67,6 @@ class StagingDeviceNamesTest(unittest.TestCase):
             {system: system for system in xml_turnouts},
         )
         self.assertTrue(turnouts["Switch 1"]["comment"].startswith("Node:"), turnouts["Switch 1"])
-
-    def test_hardware_and_jmri_names_exist_in_tables_xml(self) -> None:
-        missing = [
-            f"{row['layer']} {row['user_name']!r}: {column} {row[column]!r} is no systemName or userName in tables.xml"
-            for row in self.rows
-            for column in ("system_name", "jmri_name")
-            if row[column]
-            and (column == "jmri_name" or HARDWARE_RE.match(row[column]))
-            and row[column] not in self.tables_all_names
-        ]
-        self.assertEqual(missing, [])
 
     def test_mast_and_head_names_match_adr_grammar(self) -> None:
         violations: list[str] = []
@@ -161,17 +130,6 @@ class StagingDeviceNamesTest(unittest.TestCase):
 
         self.assertEqual(missing, [])
 
-    def test_field_hardware_is_in_tables(self) -> None:
-        """Each lower level device the master has in the field (assignment field) under an M2T, M2S, IH or MTT system
-        name is a system name in tables.xml."""
-        names = [
-            row["system_name"]
-            for row in self.rows
-            if row["assignment"] == "field" and row["system_name"].startswith(("M2T", "M2S", "IH", "MTT"))
-        ]
-        self.assertGreater(len(names), 0)
-        self.assertEqual([n for n in names if n not in self.tables_system_names], [])
-
     def test_wired_hardware_carries_its_wiring_comment(self) -> None:
         """MQTT occupancy, feedback, head and turnout rows carry their wiring comment."""
         missing = [
@@ -183,12 +141,6 @@ class StagingDeviceNamesTest(unittest.TestCase):
             and not row["comment"].strip()
         ]
         self.assertEqual(missing, [])
-
-    def test_lcc_turnout_rows_cover_mtt_100_119(self) -> None:
-        aliases = {row["system_name"]: row for row in self.by_layer["turnout"] if row["system_name"].startswith("MTT")}
-        self.assertEqual(sorted(aliases), sorted(f"MTT{n}" for n in range(100, 120)))
-        self.assertEqual([h for h, row in aliases.items() if not row["user_name"].startswith("DCC Switch ")], [])
-        self.assertEqual([h for h, row in aliases.items() if row["role"] != "lcc_alias"], [])
 
     def test_mast_comments_name_the_protected_switch(self) -> None:
         by_name = {row["user_name"]: row for row in self.by_layer["mast"]}

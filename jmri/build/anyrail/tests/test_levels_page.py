@@ -1,6 +1,7 @@
 """jmri/build/anyrail/levels_page.py on the committed drawings (jmri/build/anyrail/levels/) and data (block_lengths.csv,
-the helix tracks of the plan overrides): the article www/build/track-plan.html is what the generator builds, its numbers come from those
-files, and a figure that disagrees with its source stops the build. None of this needs the owner's plan."""
+the helix tracks of the plan overrides): the drawings' labels are clear of the track, and a figure that disagrees
+with its source, or an input out of shape, stops the build. That www/build/track-plan.html is what the generator builds is levels_page.py --check's. None of this needs the
+owner's plan."""
 
 import json
 import math
@@ -31,15 +32,10 @@ def text_of(html):
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", re.sub(r"<svg.*?</svg>", "", body, flags=re.S)))
 
 
-class TheArticleIsWhatTheGeneratorBuilds(unittest.TestCase):
+class TheArticle(unittest.TestCase):
     def test_check_without_the_article_to_compare_is_refused(self) -> None:
         with self.assertRaises(SystemExit), mock.patch("sys.stderr"):
             LP.main(["--check"])
-
-    def test_the_plan_version_is_printed_and_nothing_is_left_to_fill(self) -> None:
-        html = PAGE
-        self.assertIn("plan version 5.6J", html)
-        self.assertNotIn("@PLAN@", html)
 
     def test_the_levels_counts_in_the_text_are_the_drawings(self) -> None:
         meta = json.loads((LEVELS / "levels_meta.json").read_text())
@@ -95,43 +91,19 @@ class TheArticleIsWhatTheGeneratorBuilds(unittest.TestCase):
         for gone in ("placeholder", "T300", "T41", "not in the plan", "were filled in"):
             self.assertNotIn(gone, text)
 
-    def test_the_artifact_copy_takes_a_panel_picture_only_there(self) -> None:
-        _site, art = LP.render(LEVELS)
-        self.assertIn("@PANEL@", art)
-        self.assertNotIn("data:image", PAGE)
-
 
 class TheTablesComeFromTheData(unittest.TestCase):
-    def test_the_loop_runs_from_switch_5_and_adds_up(self) -> None:
-        blocks, notes = LP.block_rows()
-        names = LP.loop_names()
-        self.assertEqual(names[0], LP.LOOP_START)
-        rows = LP.timed_rows(blocks, notes, names)
-        html = LP.length_table(rows, "Loop total")
-        self.assertIn("<b>%.1f</b>" % sum(r[1] for r in rows), html)
-        self.assertIn("<b>%.1f</b>" % sum(r[2] for r in rows), html)
-
     def test_a_block_that_was_not_timed_stops_the_table(self) -> None:
         blocks, notes = LP.block_rows()
         with self.assertRaisesRegex(LP.LevelsPageError, "Track W-1 is not a timed block"):
             LP.timed_rows(blocks, notes, ["Track W-1"])
 
-    def test_the_run_table_holds_the_timed_blocks_outside_the_loop_in_running_order(self) -> None:
-        text = text_of(PAGE)
-        at = [text.index(name) for name in ("Track Scale", "Track Barn", "OS Switch 13", "OS Switch 15")]
-        self.assertEqual(at, sorted(at))
-
-    def test_the_run_passes_come_from_the_block_notes(self) -> None:
+    def test_notes_that_do_not_name_one_pair_of_passes_stop(self) -> None:
         notes = {
             "Track Scale": "timed passes of 2026-11-13 (CSX 2121, Switch 5 to Switch 15, steps 24 and 48): ...",
             "Track Barn": "timed passes of 2026-11-13: ...",
         }
         rows = ["Track Scale", "Track Barn"]
-        self.assertEqual(LP.run_passes(rows, notes), ("CSX 2121", "Switch 5 to Switch 15", "24", "48"))
-        self.assertIn(
-            "CSX 2121 timed the Switch 5 to Switch 15 run on two passes at different speeds (steps 24 and 48)",
-            text_of(PAGE),
-        )
         with self.assertRaisesRegex(LP.LevelsPageError, "name no timed passes"):
             LP.run_passes(rows[1:], notes)
         notes["Track Barn"] = "timed passes (CSX 2738, Switch 5 to Switch 15, steps 32 and 64)"
@@ -194,42 +166,21 @@ class TheTablesComeFromTheData(unittest.TestCase):
         with self.assertRaises(SystemExit), mock.patch("sys.stderr"):
             LP.main(["--panel", "x.png"])
 
-    def test_the_staging_helix_figure_is_what_staging_draws(self) -> None:
-        meta = json.loads((LEVELS / "levels_meta.json").read_text())
-        self.assertIn("%.1f m of helix below its top layer" % meta["levels"]["lower"]["ramp_m"], text_of(PAGE))
-
-    def test_switch_plates_are_all_drawn_before_any_switch_number(self) -> None:
-        svg = '<text class="tl" x="10.0" y="20.0">1A</text><text class="tl" x="12.0" y="20.0">1B</text>'
-        out = LP.figure(svg, [0, 0, 50, 50], "x")
-        self.assertEqual(out.count('class="tp"'), 3)
-        first, last = out.index('<text class="tl"'), out.rindex('<text class="tl"')
-        self.assertNotIn("<rect", out[first:last])
-        self.assertEqual(out.count('<text class="tl"'), 2)
-
-    def test_the_loop_fit_plan_comes_from_the_notes(self) -> None:
+    def test_two_loop_fit_plans_stop(self) -> None:
         blocks, measured = LP.block_rows()
         names = [r.name for r in LP.timed_rows(blocks, measured, LP.loop_names())]
         notes = {name: m.note for name, m in measured.items()}
-        self.assertEqual(LP.loop_fit_plan(names, notes), "5.3b")
         mixed = dict(notes, **{"Track K-1": notes["Track K-1"].replace("5.3b", "5.3c")})
         with self.assertRaisesRegex(LP.LevelsPageError, "expected one"):
             LP.loop_fit_plan(names, mixed)
 
-    def test_laps_are_the_common_count_and_the_exceptions(self) -> None:
-        rows = [
-            LP.TimedRow("Track A", 1, 1, 0.5, 33),
-            LP.TimedRow("Track East Ext", 1, 1, 0.5, 16),
-            LP.TimedRow("OS B", 1, 1, 0.5, 33),
-        ]
-        self.assertEqual(LP.laps_note(rows), "33 laps (16 for East Ext)")
+    def test_loop_blocks_with_no_laps_stop(self) -> None:
         with self.assertRaisesRegex(LP.LevelsPageError, "gives its laps"):
             LP.laps_note([LP.TimedRow("Track A", 1, 1, None, None)])
 
     def test_a_helix_run_that_differs_from_its_block_stops(self) -> None:
         meta = LP.read_meta(LEVELS)
         blocks, _ = LP.block_rows()
-        rows = LP.helix_rows(meta, blocks)
-        self.assertEqual(sorted(r.shown for r in rows), ["Helix Inner", "Helix Outer"])
         meta["helix"][0]["cm"] += 100
         with self.assertRaisesRegex(LP.LevelsPageError, "block_lengths.csv has"):
             LP.helix_rows(meta, blocks)

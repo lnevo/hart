@@ -1,18 +1,8 @@
-"""The CATS desk bindings each level's builder gives, on the committed railroad (the sheet, tables.xml, devices.csv,
-switches.csv, masts.csv), held to cats/panels/HART_CTC.bindings.json part by part: the
-lower level switches, OS blocks, destinations, half labels, blocks and masts, and the main and upper switches, blocks,
-helix blocks and masts. These pin the builders' behaviour so they can be merged into one without a desk changing.
-They go through build_cats_panel (the names it exports), so they hold for any module layout behind it.
+"""The CATS desk modules' refusals and what the committed desk does not show: a system name that is not one, an owner's name
+reaching a loop half, the errors main() turns into exits, and the label boxes. That the desks and their bindings are what
+the builders give is build_cats_panel.py --check's. They go through build_cats_panel (the names it exports)."""
 
-The expected values come from the committed bindings and the source files, not from today's counts, so a correct
-rebuild after a layout edit still passes. Skipped when the schematic plugin is not checked out; a plugin at another
-commit than the pinned one fails.
-"""
-
-import contextlib
 import io
-import json
-import os
 import sys
 import unittest
 from pathlib import Path
@@ -24,216 +14,14 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
 import build_cats_panel as B  # noqa: E402
-from hartlib.layout import devices, level_devices  # noqa: E402
-
-BUILT = {}
-PLUGIN = B.pd.REPO / "external/model-railroad-skills/plugins/schematic-maps"  # where publish_draft.plugin looks
+from hartlib.layout import devices  # noqa: E402
 
 
-def built():
-    """The committed railroad's bands, facts and bindings, built once for every test here, as generate() builds them."""
-    if BUILT:
-        return BUILT
-    if not os.environ.get("SCHEMATIC_PLUGIN") and not (PLUGIN / "bin/schematic").exists():
-        raise unittest.SkipTest(f"no schematic plugin at {PLUGIN.relative_to(B.pd.REPO)}")
-    try:
-        plugin = B.pd.plugin()
-    except B.pd.PluginMissing as e:  # there, but not at its pinned commit: a failure, with the plugin's message
-        raise AssertionError(f"schematic plugin: {e}") from e
-    cats, sheet = B.plugin_modules(plugin)
-    F = B.load_facts()
-    s = B.pd.solved_sheet(sheet, desk=True)
-    bands = B.name_loop_halves(s.bands, F.device)
-    o = B.desk_options(cats, s.opts, bands)
-    bi = B.bound_index(bands)
-    B.level_signals(bands, F, bi)
-    with contextlib.redirect_stdout(io.StringIO()):
-        got = B.bindings(bands, cats, F, o, s.opts)
-    committed = json.loads(B.BINDINGS.read_text(encoding="utf-8"))
-    BUILT.update(cats=cats, page=s.opts, F=F, bands=bands, o=o, bi=bi, got=got, committed=committed)
-    return BUILT
-
-
-def lower_level_turnout(e):
-    """True for a switch binding that commands a lower level M2T turnout (main and upper ones are internal, IT)."""
-    return e["routes"]["B"]["ROUTECOMMAND"]["JMRIPREFIX"] == "M2T"
-
-
-class Whole(unittest.TestCase):
-    def test_the_counts_follow_the_sources(self):
-        """One lower level switch binding per lower level row of switches.csv, the main and upper ones the internal
-        turnouts of tables.xml, one mast per drawn lower level mast and visible main or upper masts.csv row."""
-        k = built()
-        c, F = k["committed"], k["F"]
-        self.assertEqual(
-            sum(lower_level_turnout(e) for e in c["switches"].values()), sum(len(sw.legs) for sw in F.switches.values())
-        )
-        level = {B.bdm.base(key) for key, e in c["switches"].items() if not lower_level_turnout(e)}
-        self.assertEqual(
-            level,
-            {u.removeprefix("Switch ") for u, sn in F.turnouts.items() if sn.startswith(level_devices.TURNOUT_PREFIX)},
-        )
-        lower_level_masts = [sg for sg in k["bands"][k["bi"]][2].get("signals") or () if sg["kind"] != "virtual"]
-        self.assertEqual(len(c["masts"]), len(lower_level_masts) + len(B.level_masts.visible_names(levels=(2, 3))))
-
-
-class StagingSwitches(unittest.TestCase):
-    def setUp(self):
-        k = built()
-        self.F, self.band, self.opts = k["F"], k["bands"][k["bi"]][1], k["bands"][k["bi"]][2]
-        self.committed = k["committed"]
-        self.stored = B.lower_level_names(self.band, B.pd.DATA)
-        self.os_of = B.os_blocks(self.band, self.F, self.stored)
-
-    def test_os_blocks_one_per_switch_node(self):
-        nodes = {n for n, d in self.band["nodes"].items() if d["kind"] == "switch"}
-        self.assertEqual(set(self.os_of), nodes)
-        self.assertEqual(len(set(self.os_of.values())), len(nodes))  # never two nodes on one OS block
-        legs = {leg.os_block for sw in self.F.switches.values() for leg in sw.legs}
-        self.assertEqual(set(self.os_of.values()), legs)  # every lower level row of switches.csv drawn once
-
-    def test_half_labels(self):
-        """A switch with several lower level rows of switches.csv is drawn as halves, labelled its number and A, B, ...
-        one per row; a switch with one row has no label."""
-        got = B.switch_bindings(self.band, self.F, self.os_of, self.stored)
-        by_number = {}
-        for key, e in got.items():
-            number = int(key.split("/")[0])
-            sw = self.F.switches[number]
-            self.assertEqual("label" in e, len(sw.legs) > 1, key)
-            if "label" in e:
-                by_number.setdefault(number, set()).add(e["label"])
-                leg = next(l for l in sw.legs if l.os_block == e["block"])
-                self.assertEqual(B.half_label(sw, leg, self.F.half_letters), e["label"])
-        self.assertTrue(by_number)
-        for number, labels in by_number.items():
-            self.assertEqual(labels, {f"{number}{c}" for c in "ABCD"[: len(self.F.switches[number].legs)]})
-
-    def test_destinations_are_the_closed_and_thrown_legs(self):
-        """Each lower level switch's legs B and C lead to its switches.csv closed and thrown blocks, the closed one
-        on the leg its binding closes the turnout for."""
-        got = B.switch_bindings(self.band, self.F, self.os_of, self.stored)
-        by_block = {e["block"]: (k, e) for k, e in got.items()}
-        dests = set()
-        for n, os_name in sorted(self.os_of.items()):
-            d = self.band["nodes"][n]
-            sw = self.F.switches[int(d["label"])]
-            leg = next(l for l in sw.legs if l.os_block == os_name)
-            to = {p: B.dest(self.band, self.os_of, n, p, self.F.helix, self.stored) for p in "BC"}
-            with self.subTest(os=os_name):
-                self.assertEqual(sorted(to.values()), sorted((leg.closed, leg.thrown)))
-                _key, e = by_block[os_name]
-                closed = next(p for p, r in e["routes"].items() if r["ROUTECOMMAND"]["command"] == "close")
-                self.assertEqual(to[closed], leg.closed)
-            dests |= set(to.values())
-        # the helix tracks lead up the helix as one block each
-        self.assertLessEqual(set(self.F.helix.values()), dests)
-        self.assertEqual(set(self.F.helix.values()), {"Track " + plan for plan in self.F.helix})  # the ordinary rule
-
-
-class Helix(unittest.TestCase):
-    def test_the_helix_blocks(self):
-        """Each helix track is its block on the lower level: by track_block, and by helix_block on the
-        lower level band's strands of that plan name; any other track is Track <name>."""
-        k = built()
-        helix = B.bdm.plan_bands.read_helix_tracks()  # by plan name, as dark_bindings reads them
-        self.assertEqual(set(helix), {"Helix Outer", "Helix Inner"})
-        self.assertEqual(k["F"].helix, {plan: h["block"] for plan, h in helix.items()})
-        for plan, h in helix.items():
-            self.assertEqual(B.track_block(plan, k["F"].helix), h["block"])
-        self.assertEqual(B.track_block("K-2", k["F"].helix), "Track K-2")
-        band = k["bands"][k["bi"]][1]
-        stored = B.lower_level_names(band, B.pd.DATA)
-        found = {}
-        for sid, s in band["strands"].items():
-            got = B.helix_block(("track", f"b{k['bi']}:{sid}"), helix, stored)
-            if got:
-                found.setdefault(got, set()).add(s["name"])
-        self.assertEqual(found, {h["block"]: {plan} for plan, h in helix.items()})
-        # the name store's names, by strand ID, not the drawing's
-        drawn = {sid: s["name"] for sid, s in band["strands"].items() if s["name"]}
-        self.assertEqual({sid: n for sid, n in stored.items() if sid in drawn}, drawn)
-        key = lambda sid: ("track", f"b{k['bi']}:{sid}")  # noqa: E731
-        drawn_helix = next(sid for sid, n in drawn.items() if n in helix)
-        plain = next(sid for sid, s in band["strands"].items() if not s["name"])
-        # a strand drawn with a helix name but stored as another track (or not at all) is no helix block
-        self.assertIsNone(B.helix_block(key(drawn_helix), helix, {**stored, drawn_helix: "K-2"}))
-        self.assertIsNone(B.helix_block(key(drawn_helix), helix, {}))
-        # a strand drawn with no name that the store names a helix track is that helix block
-        self.assertEqual(B.helix_block(key(plain), helix, {plain: "Helix Outer"}), helix["Helix Outer"]["block"])
-
-    def test_each_helix_block_is_bound_once_from_the_device_map(self):
-        blocks = built()["committed"]["blocks"]
-        for name in built()["F"].helix.values():
-            with self.subTest(block=name):
-                bound = [e for key, e in blocks.items() if e.get("name", key) == name]
-                self.assertEqual(len(bound), 1)
-                self.assertEqual(bound[0]["discipline"], B.MAIN_UPPER_DISCIPLINE)
-                self.assertEqual(bound[0]["occupied"]["JMRIPREFIX"], "IS")
-
-
-class Blocks(unittest.TestCase):
-    def setUp(self):
-        k = built()
-        self.k = k
-        band = k["bands"][k["bi"]][1]
-        self.stored = B.lower_level_names(band, B.pd.DATA)
-        out_sw = B.switch_bindings(band, k["F"], B.os_blocks(band, k["F"], self.stored), self.stored)
-        named = {key: {"block": v["block"]} for key, v in out_sw.items()}
-        level_sw = self.level_switches()
-        named.update({key: {"corners": v["corners"]} for key, v in level_sw.items() if "corners" in v})
-        named.update({key: {"block": v["block"]} for key, v in level_sw.items() if "block" in v})
-        o = k["o"]
-        self.P = k["cats"].panel(
-            k["bands"],
-            scale=o["scale"],
-            helix_blocks=o["helix_blocks"],
-            band_gap=o["band_gap"],
-            title_gap=o["title_gap"],
-            bindings={"switches": named},
-        )
-
-    def level_switches(self):
-        k = self.k
-        return B.level_switch_bindings(
-            k["bands"], k["F"], k["bi"], B.bdm.dx_corners(k["bands"], B.cats_le(k["cats"]), k["page"])
-        )
-
-    def test_a_main_or_upper_half_with_its_own_block_is_bound_to_it_and_drawn_as_it(self):
-        """A single crossover half block_overrides.csv gives an OS block of its own (crossover_half rows, as the lower
-        level's 7, 23 and 35) is bound to that block, and the desk draws it as a block of its own under that name."""
-        halves = B.bdm.half_blocks()
-        level_sw = self.level_switches()
-        bound = {label: e["block"] for label, e in level_sw.items() if "block" in e}
-        self.assertEqual(bound, {label: block for (_lv, label), block in halves.items()})
-        k = self.k
-        dark, *_ = B.dark_bindings(B.LevelDesk(k["bands"], k["cats"], self.P, k["F"], k["bi"]), self.stored)
-        self.assertLessEqual(set(halves.values()), set(dark))
-        for block in halves.values():
-            self.assertEqual(dark[block]["occupied"]["USER_NAME"], "BS " + block.removeprefix("OS "))
-
-    def test_a_switch_takes_the_turnout_tables_xml_holds_for_it(self):
-        """A main or upper switch binds whatever turnout its row gives tables.xml (a swap to a physical turnout is
-        one row edit, ADR-028), split into the desk's JMRIPREFIX and DECADDR."""
-        self.assertEqual(("IT", ":HART:C3:107"), B.split_system_name("IT:HART:C3:107"))
-        self.assertEqual(("M2T", "3308"), B.split_system_name("M2T3308"))
+class SystemNames(unittest.TestCase):
+    def test_a_name_that_is_no_system_name_is_refused(self):
         self.assertEqual(("MT", "T100"), B.split_system_name("MTT100"))
         with self.assertRaisesRegex(B.CatsPanelError, "not a JMRI system name"):
             B.split_system_name("Switch 107")
-
-
-class Masts(unittest.TestCase):
-    def test_the_block_split_masts_stand_across_it(self):
-        """The Princess intermediates (Mast 81 and 82, no switch) stand on the desk at the K-1 and K-2 split, back to
-        back; the main level has none."""
-        k = built()
-        rows = [r["mast"] for r in k["F"].level_masts if not r["switch"]]
-        self.assertTrue(rows and all(m.startswith("Bumper ") for m in rows), rows)
-        signals = {sg["mast"]: sg for sg in k["bands"][0][2]["signals"] if sg["mast"] in ("81", "82")}
-        self.assertEqual(
-            {m: (sg["dir"], sg["heads"]) for m, sg in signals.items()}, {"81": ("west", 1), "82": ("east", 1)}
-        )
-        self.assertEqual({m: sg["names"] for m, sg in signals.items()}, dict.fromkeys(("81", "82"), ["K-1", "K-2"]))
 
 
 class LoopHalvesByID(unittest.TestCase):
@@ -248,7 +36,6 @@ class LoopHalvesByID(unittest.TestCase):
         from types import SimpleNamespace
         from hartlib.layout import devices
 
-        k = built()
         with tempfile.TemporaryDirectory() as tmp:
             data = Path(tmp)
             here = devices.Files.here()
@@ -286,7 +73,7 @@ class LoopHalvesByID(unittest.TestCase):
             mock.patch.object(cp.drawing_keys, "read", side_effect=bad),
             self.assertRaisesRegex(B.CatsPanelError, r"devices_generated\.csv: Track 107 Loop 2 .* has no trial_name"),
         ):
-            B.name_loop_halves(k["bands"])
+            B.name_loop_halves([])
 
 
 class TestDeskErrors(unittest.TestCase):

@@ -443,7 +443,7 @@ the name map's copy (2026-11-21): their facts are in `cp`, `system_name`, `dcc`,
   when neither does on a virtual turnout (a field turnout stops), `alias_is_turnout` no bean for an LCC alias that names its turnout's bean (no turnout row stops), and `start_actions`
   an ActionSensor or ActionTurnout (`start_action`) for each virtual row with a `start`, under `START_ACTIONS`. A
   block takes the detector of its own level that names it; a helix detector binds the lower level's helix block
-  (`HELIX_LEVEL`). `jmri/build/schematic/tests/test_bean_goldens.py` pins every main and upper bean.
+  (`HELIX_LEVEL`). `build_tables.py --check` holds every bean to the committed tables.xml.
 
 The other jobs of the tables build are modules of their own; callers import each name from its module, not from
 `tables_build`:

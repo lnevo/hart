@@ -1,5 +1,5 @@
 """device_map_rows: the row makers' columns and refusals, bean_cells' comments and refusals on small rows, and
-follow_swaps' copies. The whole-map behaviour is pinned by test_bean_goldens.py and test_swap_by_row.py."""
+follow_swaps' copies. The whole-map behaviour is pinned by build_device_map.py --check and test_swap_by_row.py."""
 
 from __future__ import annotations
 
