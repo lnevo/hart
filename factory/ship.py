@@ -462,9 +462,10 @@ def begin(repo: Path, args: argparse.Namespace) -> Start:
     said = without_trailers(msg, commit_lines).strip()
     if not view and not said:  # why: a new PR with no message given takes the branch's own latest commit's
         said = without_trailers(own_commit_message(repo), commit_lines).strip()
-    title = args.title.strip() or next(iter(said.splitlines()), "")
+    subject, _, rest = said.partition("\n")
+    title = args.title.strip() or subject.strip()
     if not view and not args.body_file:
-        body = said
+        body = rest.strip() or subject  # why: a Lane line must open the body, so the subject stays out of it
     if not title or (not body.strip() and not view):
         raise ShipError('TITLE="..." is needed, and BODY_FILE=path or MSG="..." to open the PR')
     msg = msg.strip() or title

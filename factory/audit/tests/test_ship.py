@@ -161,7 +161,10 @@ class ShipCase(unittest.TestCase):
             text = SHIP.begin(self.tree, args).text
             return text.title, text.body
 
-        self.assertEqual(begin(msg="Say it\n\nBrief: why"), ("Say it", "Say it\n\nBrief: why"))
+        self.assertEqual(begin(msg="Say it"), ("Say it", "Say it"))
+        title, body = begin(msg="Say it\n\nLane: W3a of rerail\nBrief: why")
+        self.assertEqual((title, body), ("Say it", "Lane: W3a of rerail\nBrief: why"))
+        self.assertTrue(SHIP.LANE_FIRST.match(body))
         with self.assertRaisesRegex(SHIP.ShipError, "is needed"):
             begin(title="t")
         self.edit()
@@ -169,7 +172,7 @@ class ShipCase(unittest.TestCase):
         (self.main.parent / "lines.json").write_text(json.dumps(lines))
         git(self.tree, "commit", "-qam", "Own commit\n\nIts body\n\nCo-Authored-By: X")
         with unittest.mock.patch.dict(os.environ, {SHIP.ATTRIBUTION_ENV: str(self.main.parent / "lines.json")}):
-            self.assertEqual(begin(), ("Own commit", "Own commit\n\nIts body"))
+            self.assertEqual(begin(), ("Own commit", "Its body"))
 
     def test_credential_like_file_refused(self) -> None:
         (self.tree / "b.md").write_text("body\n")
