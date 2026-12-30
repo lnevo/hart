@@ -537,7 +537,7 @@ def orient_lines(
     tail = [f"Owner answers: {n} in {ANSWER_DAYS} days; make answer lists them"] if short and n else []
     owner = ticket_lines(when) + comment_lines(when)
     if short and owner:
-        # why: the full text goes to the desk's long orient; every short one repeating it would re-read it all session
+        # why: make orient has the full text; every short one repeating it would re-read it all session
         owner = [
             f"Owner tickets and comments: {len(ticket_ids(when))} ticket(s), {len(comment_ids(when))} comment(s) "
             f"in {ANSWER_DAYS} days; make orient lists them"

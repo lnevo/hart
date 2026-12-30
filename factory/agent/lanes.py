@@ -15,7 +15,7 @@ import project_pages  # why: first, since it puts hartlib, factory/repo and fact
 import events
 import github_prs
 import job_lanes
-from job_record import JobError, Lead, leads
+from job_record import OPEN, JobError, Lead, leads, read_all
 from lead_takeover import takeover
 import project_idle
 from project_pages import PROJECTS as PROJECTS, ROOT, LaneError, page_lane_ids, require_project
@@ -48,7 +48,7 @@ def own_name(folder: Path | None = None) -> str:
 
 
 def lead_name(given: str, slug: str, folder: Path | None = None) -> str:
-    # why: the desk addresses a lead by the name in the lead's record, so NAME must be this session's when it is known
+    # why: other sessions address a lead by the name in its record, so NAME must be this session's when it is known
     given = given.strip()
     try:
         own = own_name(folder)
@@ -58,7 +58,7 @@ def lead_name(given: str, slug: str, folder: Path | None = None) -> str:
         raise
     if given and given != own:
         raise LaneError(
-            f"NAME={given} is not this session's name, {own}; a lead's record holds the name the desk addresses: "
+            f"NAME={given} is not this session's name, {own}; a lead's record holds the name other sessions address: "
             f"run make takeover PROJECT={slug} without NAME"
         )
     return own
@@ -155,16 +155,37 @@ def _recent(iso: str, now: datetime) -> bool:
     return (at := proposed.gh_time(iso)) is not None and now - at <= RECENT
 
 
-def report(short: bool = False) -> list[str]:
+def own_projects(session: str) -> set[str]:
+    """The projects the session leads, or has an open job of."""
+    me = session_registry.find(session)
+    ids = {i for i in (me.id, *session_registry.lineage(session or me.id)) if i}
+    names = {n for n in (me.name, me.title) if n}
+    led = {x.project for x in leads() if x.of(ids, names)}
+    return led or {j["project"] for j in read_all()[0] if j["state"] in OPEN and j["who"].get("session") in ids} - {""}
+
+
+def start_lines(snap: Snapshot, own: set[str]) -> list[str]:
+    """The session start's lines: the session's own projects, or one line of counts when it has none."""
+    pages = {slug: text for slug, text in snap.pages.items() if slug in own}
+    if pages:
+        return status_lines(snap._replace(pages=pages), 10)
+    now = snap.now or events.now()
+    states = job_lanes.by_page(snap.jobs, snap.prs or [], snap.pages, now)
+    live = sum(ln.status != "merged" for slug in snap.pages for ln in states.get(slug, []))
+    led = len({x.project for x in snap.leads} & snap.pages.keys())
+    return [f"Projects: {len(snap.pages)} open, {led} with a lead, {live} open lane(s); make orient names the leads"]
+
+
+def report(short: bool = False, session: str = "") -> list[str]:
     evs = list(events.read(date.today() - timedelta(days=14)))
     now, pages = events.now(), project_pages.all_pages()
     # why: the session start (--short) waits for no network: the records, and the PRs the portal saved if they are new
     found = github_prs.cached(now) if short else github_prs.latest(now, DAYS, str(ROOT))
     shown = project_idle.open_pages(pages, pages.__getitem__)  # why: in progress and watching pages are open too
-    out = status_lines(
-        Snapshot(shown, found, evs, running_sessions(), now, job_lanes.read(ROOT), leads()), 10 if short else None
-    )
-    return out if short else out + proposed.orient_lines(proposed.topics(found or [], pages, now))
+    snap = Snapshot(shown, found, evs, running_sessions(), now, job_lanes.read(ROOT), leads())
+    if short:
+        return start_lines(snap, own_projects(session))
+    return status_lines(snap) + proposed.orient_lines(proposed.topics(found or [], pages, now))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -175,7 +196,10 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--name", default="", help="the session name; must be this session's when the registry knows it")
     t.add_argument("--part", default="", help="the part of the project it leads, when others lead the rest")
     s = sub.add_parser("status", help="lane states and warnings")
-    s.add_argument("--short", action="store_true", help="at most 10 lines (the session-start hook)")
+    s.add_argument(
+        "--short", action="store_true", help="the session's own projects, at most 10 lines (the session-start hook)"
+    )
+    s.add_argument("--session", default="", help="the session id --short is for")
     args = ap.parse_args(argv)
     try:
         if args.cmd == "takeover":
@@ -186,7 +210,7 @@ def main(argv: list[str] | None = None) -> int:
             lines = takeover(Lead(slug, title, events.now().isoformat(), session_of(name), part))
             lines += retitle(title)
         else:
-            lines = report(args.short)
+            lines = report(args.short, args.session)
     except (LaneError, JobError, OSError) as err:
         print(f"lanes: {err}", file=sys.stderr)
         return 2

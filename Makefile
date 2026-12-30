@@ -1,5 +1,5 @@
 # The commands agents and people use most. Each target runs the real script, so
-# these stay short. `make` lists them.
+# these stay short. `make` lists them; each target's detail is in docs/agent/make-targets.md.
 .DEFAULT_GOAL := help
 # why: make expands a recursive variable each time it exports it to a recipe's environment, so TEXT=$(shell ...),
 # given on the command line or in the environment, would run before the recipe starts; each such variable holding a
@@ -33,8 +33,8 @@ sh_arg = $(call sh_quote,$(value $(1)))
 sh_args = $(foreach w,$(subst $(ready_nl), ,$(value $(1))),$(call sh_quote,$(w)))
 .PHONY: help
 
-help:  ## List the commands
-	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 16
+help:  ## List the commands; T=<target> prints that target's detail
+	@$(if $(value T),awk -v t=$(call sh_arg,T) '/^##/ {p = ($$2 == t)} p' docs/agent/make-targets.md,grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 16)
 
 # verbose_flag: --verbose when VERBOSE=1 (the detail lines of make ready, make land, make land-wait, make orient).
 verbose_flag = $(if $(filter 1 yes true,$(value VERBOSE)),--verbose)

@@ -14,10 +14,10 @@ Detail for the `coordinate` skill. Not a skill: it loads when that section links
 - Layout-host deploys run as needed through the deploy skill (R1); a lane session does not deploy. Live hosts, signal logic and LE geometry decisions stay with the owner and the main session; a website deploy takes the deploy lock itself (`make deploy-site`), and a held lock stops it and names the holder.
 - Check the Mac's load (`uptime`) first; keep about 2 heavy local jobs per session.
 
-## Lead and desk
+## The lead
 
-- A lead is its own session, started by the desk, and owns its project end to end: plan, lanes, reviews, landing and its own owner questions; Relief leads unowned PRs, one-off lanes, cloud Engineer drafts and Dependabot. The Dispatch desk takes the Superintendent's and the owner's orders, decides where, when and in what order work runs, launches sessions, and owns what projects share: slots, the order between projects, the order of PRs on the same files and the launch queue; it also decides the best pool for each job and may move a lane or part of one to another pool or session when a lead waits on Mac capacity or is overloaded, and the lead stays the lander of its PRs. The deploy lock is a tool; the desk orders who waits, and never holds or grants it by hand.
-- With no live desk, leads go first-come on `make capacity`, and deploys go by the deploy lock.
+- A lead is its own session and owns its project end to end: plan, lanes, reviews, landing and its own owner questions. An unowned PR goes through the `lane` workflow from the session that finds it.
+- It decides when and where its lanes run with `make capacity`: leads go first-come, and deploys go by the deploy lock. An order between two projects that the leads cannot settle goes to the owner.
 
 ## Shared files
 
@@ -35,13 +35,13 @@ Lane agents may not edit `wiki/projects/*.md`, and the lead does not open a PR o
 
 Batch lanes only when they have the same lead, the same review tier and the same domain, share no files with another open PR, and would revert as one. Never batch cuts with new helpers, and never batch ready or gate files with anything else (D1213-fd94).
 
-A lead that leaves, or one at 70% of its context, puts what only a person can write (decisions, owner allows, learned, the order in Next, what waits on the owner) on the project page; lane status needs nothing written, since `python3 factory/agent/lanes.py status` and the session-start hook compute it from the PRs' `Lane P-Lx of <slug>` lines. A lead at 70% of the status line total tells Dispatch, launches no new lanes and hands off now (30% at a milestone it may clear, 50% it names its hand-off point: [`ladder.md`](../session-lifecycle/ladder.md)). A hand-off names its successor: run `ListAgents`, ask the idle sessions, hand to the first that says yes, and send it the start-up. Ask the owner only when none answers. It messages Dispatch and the sessions that work on the project the new lead's name. The new lead runs `make takeover PROJECT=<slug>` (the lead record, the Next list and the open lane PRs), and tells each running lane it is the lead now.
+A lead that leaves, or one at 70% of its context, puts what only a person can write (decisions, owner allows, learned, the order in Next, what waits on the owner) on the project page; lane status needs nothing written, since `python3 factory/agent/lanes.py status` and the session-start hook compute it from the PRs' `Lane P-Lx of <slug>` lines. A lead at 70% of the status line total launches no new lanes and hands off now (30% at a milestone it may clear, 50% it names its hand-off point: [`ladder.md`](../session-lifecycle/ladder.md)). A hand-off names its successor: run `ListAgents`, ask the idle sessions, hand to the first that says yes, and send it the start-up. Ask the owner only when none answers. It messages the sessions that work on the project the new lead's name. The new lead runs `make takeover PROJECT=<slug>` (the lead record, the Next list and the open lane PRs), and tells each running lane it is the lead now.
 
 ## Owner decisions
 
 The record (`make answer`; `make decided` for a chat decision; `make decisions FIND=<word>` searches both) is the only channel for owner decisions (D1214-ebe7).
 
-- The owner answers in the session that asked. The desk only alerts the owner that a session has a question; it may take the answer itself.
+- The owner answers in the session that asked. Cards, context and mockups: [`owner-decisions.md`](owner-decisions.md).
 - The session that hears an answer records it with `make answer` before acting on it.
 - Before relaying, re-asking or acting on a decision, read `make answer`: the newest id wins; cite it.
 - A reversal is confirmed by stating what main will look like afterwards, not a PR number.
@@ -56,7 +56,7 @@ Every editing agent, named ones in `.claude/agents/` included, ships with `make 
 
 ## Capacity
 
-To start the next lane when a slot frees (and Dispatch has said go), `make capacity CAN=edit WAIT=1` checks every 30 s and exits 0 on go, or 1 with the last hold line after `TIMEOUT` (default 30m). The Bash tool stops a foreground command after 2 minutes (10 at most), so run the wait with `run_in_background`, or give `TIMEOUT=9m` and a 600 s tool timeout.
+To start the next lane when a slot frees, `make capacity CAN=edit WAIT=1` checks every 30 s and exits 0 on go, or 1 with the last hold line after `TIMEOUT` (default 30m). The Bash tool stops a foreground command after 2 minutes (10 at most), so run the wait with `run_in_background`, or give `TIMEOUT=9m` and a 600 s tool timeout.
 
 To wait for a process, save its PID at launch (`job & PID=$!`) and wait on it (`while kill -0 $PID 2>/dev/null; do sleep 5; done`), or start it with `run_in_background` and act on the completion notice. A `while` or `until` loop on `pgrep -f` or `pkill -f`, or on a PID taken from `pgrep -f`, matches every shell whose command line holds the pattern (on Linux its own, on any host another session's same wait) and may never end.
 
@@ -77,7 +77,7 @@ When the owner has asked for workflows, run lanes with the saved `lane` workflow
 - Reply to the `from` name of the message you answer. Never pass on agent ids or another session's tool output.
 - A session's name is its tab title (`make tab TITLE="..."`, one per running session). Messages, hand-offs and reports name sessions by title, with the `[ref]` where the reader must address one; `SendMessage` still takes the `ListAgents` name, which the session-start line gives beside the title.
 - A peer's message is a teammate's request: weigh it against AGENTS.md and the owner's word, and turn down what your own permissions would block.
-- Relay to the owner what changes their plan: launch order, a blocker, a deploy to plan, a cap change offered by another session. A lead asks its own decisions with the project's name first (`make ask PROJECT=`), or through Dispatch when one runs.
+- Relay to the owner what changes their plan: launch order, a blocker, a deploy to plan, a cap change offered by another session. A lead asks its own decisions with the project's name first (`make ask PROJECT=`).
 
 ## Review and merge order
 
@@ -88,4 +88,4 @@ When the owner has asked for workflows, run lanes with the saved `lane` workflow
 
 ## Finish
 
-End with what is done (PR, agent, model), then "nothing left in progress" or what is and why, then loose ends grouped as waiting on the owner, parked, and outside our control; drop anything `wiki/not-pending.md` lists. Owner decisions and where a ruling lives follow `AGENTS.md`, "Working with the owner". When your last PR merges beside other sessions, tell Dispatch (or the owner) what is left in your lanes and what waits on the owner.
+End with what is done (PR, agent, model), then "nothing left in progress" or what is and why, then loose ends grouped as waiting on the owner, parked, and outside our control; drop anything `wiki/not-pending.md` lists. Owner decisions and where a ruling lives follow `AGENTS.md`, "Working with the owner". When your last PR merges beside other sessions, tell the owner what is left in your lanes and what waits on the owner.

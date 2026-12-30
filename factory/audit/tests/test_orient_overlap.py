@@ -193,9 +193,7 @@ class OrientWiringTest(OrientRepo):
         with mock.patch.object(OR, "run", side_effect=AssertionError("network part called")):
             out = OR.report(short=True, here=str(self.a))
         self.assertEqual([line for line in out if line.startswith("housekeeping")], [])
-        self.assertTrue(
-            out[-1].startswith(f"Overlap: 3 files changed in two or more places (new.py: agent/e, {self.cl}; ")
-        )
+        self.assertRegex(out[-1], r"^Overlap: \d+ files changed in two or more places; make orient$")
 
     def test_full_report_reads_pr_files_from_the_one_pr_call(self):
         prs = [
@@ -242,24 +240,12 @@ class HomeAndLanesTest(OrientRepo):
         (home / "ux-nav/ux_only.py").write_text("1")
         (home / "ux-cards/ux_only.py").write_text("2")
         out = OR.report(short=True, here="/")
-        line = next(l for l in out if l.startswith("Overlap:"))  # the fixture's own worktrees clash too
-        self.assertIn("shared.py: agent/claude/ax-gate, agent/claude/ux-cards, agent/claude/ux-nav;", line)
-        self.assertTrue(
-            line.endswith(
-                "; within one lane prefix: agent/claude/ux-*: 1 file(s) (ux_only.py) in "
-                "agent/claude/ux-cards, agent/claude/ux-nav; make orient"
-            ),
-            line,
-        )
+        self.assertEqual(out[-1], "Overlap: 5 files changed in two or more places; make orient")
         rep = OV.classify({"q.py": ["agent/claude/ux-a (PR #3)", "PR #4 (agent/claude/ux-b)"]}, [])
         self.assertEqual((rep.clashes, list(rep.lanes)), ([], ["agent/claude/ux-"]))
         self.assertEqual(
             OV.short_line(rep),
-            [
-                "Overlap: none between lane prefixes; within one: agent/claude/ux-*: "
-                "1 file(s) (q.py) in PR #4 (agent/claude/ux-b), agent/claude/ux-a "
-                "(PR #3); make orient"
-            ],
+            ["Overlap: 1 file changed in two or more places; make orient"],
         )
         self.assertIn("Lane overlaps (1; only branches of one lane prefix share them):", OV.full_lines(rep, "0 PRs"))
 

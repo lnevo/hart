@@ -177,7 +177,7 @@ class SessionLine(unittest.TestCase):
         self.assertIn("no name in Claude Code's session registry [abc]", unnamed)
         self.assertIn("not found in Claude Code's session registry [zzz]", missing)
         for got in (unnamed, missing):
-            self.assertIn("no project known; ListAgents lists the names the desk can address", got)
+            self.assertIn("no project known; ListAgents lists the names in use", got)
 
 
 class SessionStarted(unittest.TestCase):

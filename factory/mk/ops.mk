@@ -2,38 +2,38 @@
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
 .PHONY: mqtt-clean mqtt-watch waybills tables-pull tables-pull-pi ops-pull roster-pull sts-pull sts-snapshot sts-review drift speedmatch
 
-tables-pull:  ## Keep a Mac PanelPro Store in media/pulled-stores in the main checkout for jmri/build/schematic/split_store.py (tables.xml is generated)
+tables-pull:  ## Keep a Mac PanelPro Store for split_store.py
 	./jmri/scripts/pull_tables.sh
 
-tables-pull-pi:  ## Keep a Pi PanelPro Store in media/pulled-stores in the main checkout for jmri/build/schematic/split_store.py (tables.xml is generated)
+tables-pull-pi:  ## Keep a Pi PanelPro Store for split_store.py
 	./jmri/scripts/pull_tables_pi.sh
 
 ops-pull:  ## Bring Pi Operations Pro session state into the repo
 	./ops/hart-ops/bin/pull_ops.sh
 
-roster-pull:  ## Bring the Pi's DecoderPro roster into the repo master (jmri/layouts/hart/roster)
+roster-pull:  ## Bring the Pi's DecoderPro roster into the repo
 	./ops/hart-ops/bin/pull_roster.sh
 
 sts-pull:  ## Copy the live STS backups and a database dump off the Pi
 	./tools/hosts/pi_sts_pull_backups.sh
 
-sts-snapshot:  ## Read the live STS (GET only) into ops/hart-ops/data/sts_snapshot/ (STS_API_URL overrides the Pi; HART_STS_HELPERS names sts-helpers)
+sts-snapshot:  ## Read the live STS into the repo's snapshot
 	STS_API_URL="$${STS_API_URL:-http://RPi-JMRI.local:8980/sts/api/v1}" $(PY) ops/hart-ops/sts/sts_snapshot.py pull
 
-sts-review:  ## After a session: a fresh snapshot of the live STS (GET only), then what differs from the masters sts_locations.csv, sts_shipments.csv, sts_stations.csv and sts_jobs.csv and what the push tool would change (ops/hart-ops/sts/sts_push.py)
+sts-review:  ## After a session: the live STS against the masters
 	STS_API_URL="$${STS_API_URL:-http://RPi-JMRI.local:8980/sts/api/v1}" $(PY) ops/hart-ops/sts/sts_push.py review
 
-drift:  ## The masters (locos, cars, trains, industries, spots, STS masters) against their copies in the repo, read only; LIVE=1 against copies fetched read only from the Pi and the STS now (STS_API_URL overrides the Pi; refused while operating) (JSON=- or JSON=<file>, ALL=1; ops/hart-ops/docs/drift.md)
+drift:  ## The masters against their copies, read only
 	@$(if $(filter 1 yes true,$(value LIVE)),STS_API_URL="$${STS_API_URL:-http://RPi-JMRI.local:8980/sts/api/v1}" )ops/hart-ops/.venv/bin/python ops/hart-ops/card_pipeline/drift.py $(if $(filter 1 yes true,$(value LIVE)),--live) $(if $(value JSON),--json $(call sh_arg,JSON)) $(if $(value ALL),--all)
 
-waybills:  ## Waybills to print for the session: open STS car orders (Pi) less the pairs on hand, as HART-CCWB-001 labels (ARGS="--list-only", "--record", "--session N")
+waybills:  ## Waybills to print for the session
 	ops/hart-ops/.venv/bin/python ops/hart-ops/card_pipeline/generate_cc_waybill_labels.py --to-print $(call sh_args,ARGS)
 
-speedmatch:  ## Speed-matching tools in one command: make speedmatch ARGS="pom proposal.json" (ARGS="--help" lists them)
+speedmatch:  ## Speed-matching tools: ARGS="..."
 	$(PY) jmri/layouts/hart/scripts/speedmatch/speedmatch.py $(call sh_args,ARGS)
 
-mqtt-clean:  ## List the retained MQTT junk topics clear_mqtt_cmd_sensor_retain.py finds on the layout broker; ARGS="--clear" removes them
+mqtt-clean:  ## List the broker's retained junk topics
 	$(PY) tools/mqtt/clear_mqtt_cmd_sensor_retain.py $(call sh_args,ARGS)
 
-mqtt-watch:  ## Watch _discard writes on the layout broker with timestamps, read-only (Ctrl-C stops): run it while testing
+mqtt-watch:  ## Watch _discard writes on the layout broker, read-only
 	$(PY) tools/mqtt/watch_discard.py
