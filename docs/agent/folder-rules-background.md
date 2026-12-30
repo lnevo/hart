@@ -26,7 +26,6 @@ Internal docs name a machine by its role, not by make or model.
 
 ## JMRI
 
-- Scripts with the most need of tests start at `jmri/scripts/signal_coordinator.py` and `jmri/layouts/hart/scripts/panel_status.py`.
 - Parked features (Entry/Exit, the Dispatcher System with its occupancy lamps, stations and yard throats, the USS CTC machine) live in `jmri/layouts/hart/parked/`, their scripts in `archive/code/parked/`. Do not list or fix them; their rules for the day they return are in [`docs/parked/UNPARK.md`](../parked/UNPARK.md).
 - Launch or "fix paint" scripts never command field turnouts or publish `track/cmd` (R74).
 - **LCOS bridge (R12).** `serial_to_mqtt` runs on the Pi as the `lcos-bridge` systemd service (`~/lcos-bridge`, `./bridge start|stop|status|log`). A lab test that needs the Nano's port stops it first and starts it again before the turn ends.
