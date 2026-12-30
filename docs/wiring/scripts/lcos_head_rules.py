@@ -547,7 +547,7 @@ def build(inp: Inputs) -> dict[str, Any]:
         entry = mast_entry(mast, heads, routes, entries)
         masts_out.append(entry)
         node, level = entry["node"], entry["level"]
-        place = node if node else (f"{LEVEL_NAME[level]}, no node" if level == 1 else LEVEL_NAME[level])
+        place = node if node else (f"{LEVEL_NAME[level]}, no node" if level == levels.LOWER else LEVEL_NAME[level])
         picker.setdefault((level, place), []).append(mast["mast"])
     switch_of = {m["mast"]: m["switch"] for m in masts_out}
 
@@ -611,7 +611,7 @@ def check(doc: Mapping[str, Any]) -> list[str]:
     out += [
         f"{h['id']}: a lower level head with no LCOS node"
         for h in doc["heads"]
-        if h["level"] == 1 and not h["node"] and h["id"] not in NOT_ON_A_BOARD_YET
+        if h["level"] == levels.LOWER and not h["node"] and h["id"] not in NOT_ON_A_BOARD_YET
     ]
     out += [
         f"{h['id']}: has a node, remove it from NOT_ON_A_BOARD_YET"

@@ -44,6 +44,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
+from hartlib.layout.levels import ALL_LEVELS  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 # why: a test loads this file by path, so its sibling check_json_rules is found through the folder
@@ -382,14 +383,15 @@ RELABEL_PLACE = obj(
 PLAN_EDIT = with_rule(
     obj({"op": text(nonempty=True), "places": arr(RELABEL_PLACE, min=1)}, required=("op",), other=ANY), _relabel_places
 )
+LEVEL = whole(min(ALL_LEVELS), max(ALL_LEVELS))
 BAND = obj(
-    {"name": text(nonempty=True), "level": whole(1, 3), "below": number(above=0)}, required=("name", "level"), other=ANY
+    {"name": text(nonempty=True), "level": LEVEL, "below": number(above=0)}, required=("name", "level"), other=ANY
 )
 BLOCK = r"block:.+|N\d{4,}"  # a block by its permanent number, or by its device ID
 PLAN_SECTION_KEYS: dict[str, Schema] = {
     "_layer": whole(),
     "edits": arr(PLAN_EDIT),  # track_names, store_split, build_signals: each edit's op
-    "level": whole(1, 3),  # plan_bands.band_places: a one-band input's level
+    "level": LEVEL,  # plan_bands.band_places: a one-band input's level
     "level_title": text(nonempty=True),  # and its band title
     "levels": obj({"bands": arr(BAND, min=1, unique="name"), "assign": obj(other=number())}, other=ANY),
     "helix": obj(other=text(pattern=BLOCK)),  # {helix junction: its helix track's block} (device_map_inputs)

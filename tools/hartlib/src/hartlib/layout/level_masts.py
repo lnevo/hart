@@ -4,7 +4,7 @@ level's build_device_map.py writes) of
 The device master: its reader (read) and the naming rules the file keeps.
 
 Columns (FIELDS):
-- level: 1 lower, 2 main, 3 upper.
+- level: the mast's level (levels.csv).
 - mast, cp, switch, facing, protects, dir, leg: the mast, the control point of its switch (its place id in the file,
   st:barn or cp:107, which read gives as the name: hartlib.layout.places), the switch it stands at (a
   turnout mast; none for an anchor mast, an intermediate or a virtual mast), the block it faces and the block it
@@ -49,7 +49,7 @@ from . import places
 from ..core.errors import HartlibError
 from .level_devices import HEAD, HEAD_PREFIX
 from .level_devices import BUMPER_PREFIX, BUMPER_TRACK, BUMPER_USER
-from .levels import ALL_LEVELS, MAIN_UPPER
+from .levels import ALL_LEVELS, LOWER, MAIN_UPPER
 
 PATH = paths.LAYOUT_DATA / "schematic" / "masts.csv"
 # the signal twin's resolved SML pairs between these masts, stored by docs/wiring/scripts/sml_snapshot.py (its one reader
@@ -75,7 +75,7 @@ LIST = ";"  # between the items of a run, names or head_system_names cell
 LEGS = {"A": "normal", "B": "diverging"}
 # a level's internal head prefix, data by level: the lower level's C1, main and upper's C3
 # (hartlib.layout.level_devices); every level's builder names its heads by head_name
-HEAD_PREFIXES = {1: "IH:HART:C1:", 2: HEAD_PREFIX, 3: HEAD_PREFIX}
+HEAD_PREFIXES = {LOWER: "IH:HART:C1:"} | dict.fromkeys(MAIN_UPPER, HEAD_PREFIX)
 # a mast's user name on any level: a home signal's (Mast 2L), a lower level intermediate's by milepost
 # (Mast 82), a main or upper one's with its line code (Mast A83), or a hidden bumper mast's by the track it ends
 # (Bumper W-1, level_devices.BUMPER_USER); a head's is its mast's key (group 1; a bumper mast has no heads)
@@ -90,7 +90,7 @@ WIRED_HEAD = re.compile(r"IH\d+")  # an LCOS head: signal_coordinator.py publish
 SHSM = re.compile(r"IF\$shsm:(\w+):([\w-]+)((?:\(IH[^()]+\))+)")  # a SignalHeadSignalMast over its heads
 
 VIRTUAL = re.compile(r"IF\$vsm:basic:one-low\(\$(\d+)\)")
-VIRTUAL_BASE = {1: 1000, 2: 2000, 3: 3000}  # a level's virtual mast ordinals run from base + 1 to base + 999
+VIRTUAL_BASE = {n: n * 1000 for n in ALL_LEVELS}  # a level's virtual mast ordinals run from base + 1 to base + 999
 
 
 def virtual_ordinal(system_name: str) -> int | None:

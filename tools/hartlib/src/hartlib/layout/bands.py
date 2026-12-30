@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from . import layer_files
-from .levels import ALL_LEVELS
+from .levels import ALL_LEVELS, either
 from ..core.errors import FactsError
 
 Place = tuple[int, float | None]  # (level, height): the height is the band's `below`, None for a band with none
@@ -38,7 +38,7 @@ def band_places(overrides: Mapping[str, Any]) -> dict[str, Place]:
         if not name:
             raise FactsError(f"{what}: no name")
         if type(level) is not int or level not in ALL_LEVELS:
-            raise FactsError(f"{what} has level {level!r}, which is not 1, 2 or 3")
+            raise FactsError(f"{what} has level {level!r}, which is not {either()}")
         if height is not None and (type(height) not in (int, float) or not height > 0):
             raise FactsError(f"{what}: band {name!r} has height (below) {height!r}, which is not a number above 0")
         if name in out:

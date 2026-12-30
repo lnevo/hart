@@ -107,14 +107,6 @@ def field_plants(csv_path: Path) -> tuple[dict[str, Plant], set[str], list[str]]
     return out, refused, bad
 
 
-def identity_lcc_rows(csv_path: Path) -> dict[str, tuple[str, str]]:
-    """MTT* -> (user name, JMRI comment) of the field LCC alias rows of the device master."""
-    if not csv_path.is_file():
-        return {}
-    plants, _refused, _bad = field_plants(csv_path)
-    return {p.alias: (p.alias_user, p.alias_comment) for p in plants.values()}
-
-
 def turnout_index(root: ET.Element) -> dict[str, ET.Element]:
     out: dict[str, ET.Element] = {}
     for turnout in root.iter("turnout"):

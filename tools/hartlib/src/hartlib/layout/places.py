@@ -56,7 +56,7 @@ from typing import TYPE_CHECKING, NamedTuple
 from . import paths
 from . import permanent_numbers
 from .device_rows import MasterRow, row_cells
-from .levels import MAIN_UPPER
+from .levels import LOWER, LOWER_TEXT, MAIN_UPPER
 
 if TYPE_CHECKING:
     from . import devices as devices_mod
@@ -161,7 +161,7 @@ def _rows(
     out = []
     for line, r in enumerate(reader, 2):
         ident, level, given = ((r[c] or "").strip() for c in (id_col, "level", name_col))
-        if not given and id_col == "cp_id" and level != "1":
+        if not given and id_col == "cp_id" and level != LOWER_TEXT:
             given = _switch_name(r, numbers, f"{name} line {line}")
         out.append((line, ident, level, given))
     return out
@@ -272,7 +272,7 @@ def _switch_places(
         out[key] = ident
 
     for a in railroad_facts.read_desk_areas(st_path):
-        if a.level == 1:
+        if a.level == LOWER:
             ident = ident_of(a.name, st_path.name)
             for s in a.switches:
                 put((str(a.level), s), ident, st_path.name)

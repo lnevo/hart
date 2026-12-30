@@ -310,7 +310,6 @@ LEVELS = band_levels(
     layer_files.read("plan_overrides", SHEET, OVERRIDES.parent)
 )  # {band title: level} of main and upper
 COLUMNS = list(railroad.DEVICE_COLUMNS)
-DCC_FIRST = 120  # the lower level uses 100-119 (MTT100-MTT119); the owner continues from 120
 LAYER_ORDER = {"turnout": 0, "fb": 1, "block": 2, "occupancy": 3, "mast": 4, "head": 5}  # build()'s row order
 NAME = Path(__file__).name
 # The switch number of a schematic label ("129A" -> "129", "223*" -> "223") and the natural sort key, defined once in
@@ -322,6 +321,12 @@ natural = railroad.natural
 def device_files() -> device_schema.Files:
     """The master and its generated files as main() writes them: OUT, as it is when it runs (a test may patch it)."""
     return device_schema.Files.under(OUT.parent)
+
+
+def first_dcc() -> int:
+    """Main and upper's first DCC address: one more than the lower level's highest in the field file."""
+    rows = device_read.field_rows(device_files())
+    return 1 + max(int(r["dcc"]) for r in rows if r["dcc"] and r["level"] == railroad.LOWER_LEVEL)
 
 
 def sources() -> railroad.Sources:
@@ -453,7 +458,7 @@ def _start(drawing: Drawing, inputs: MapInputs, given: Supplied) -> Started:
         helix=helix,
         nodes=held.nodes,
         os_pin_level=held.os_pin_level,
-        dcc={s: DCC_FIRST + i for i, s in enumerate(sorted(set(cp_of) | set(loc), key=natural))},
+        dcc={s: n for n, s in enumerate(sorted(set(cp_of) | set(loc), key=natural), first_dcc())},
         rows=[],
         block_ids={},
         home={},

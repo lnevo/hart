@@ -329,7 +329,7 @@ def status_rows(data: dict, lamps_path: Path = LAMPS) -> list[dict]:
     disagree about what the panel shows."""
     devices = _devices()
     lamps = hand_lists.read_panel_lamps(lamps_path)
-    from hartlib.layout import device_ids
+    from hartlib.layout import device_ids, levels
 
     named = {}  # (icon tag, the bean it names) -> the key of the item it is in
     for it in data["items"]:
@@ -352,7 +352,7 @@ def status_rows(data: dict, lamps_path: Path = LAMPS) -> list[dict]:
         row = dict.fromkeys(devices.COLUMNS, "")
         # its device ID: the item its icon is in and the bean's system name (hartlib.layout.device_ids.panel_id)
         row.update(
-            level="1",
+            level=levels.LOWER_TEXT,
             layer=lamp.layer,
             role="panel_status",
             id=device_ids.panel_id(named[(tag, name)], system),

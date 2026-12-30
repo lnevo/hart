@@ -79,6 +79,7 @@ from hartlib.layout import (  # noqa: E402,F401  the tests read B.level_masts, B
     railroad,
 )
 from hartlib.layout import paths  # noqa: E402
+from hartlib.layout.levels import LOWER  # noqa: E402
 from hartlib.core import paths as core_paths  # noqa: E402
 
 hartlib.root.use("cats/scripts", core_paths.rel(paths.LAYOUT_SCRIPTS))
@@ -152,7 +153,7 @@ from cats_panel_dress import (  # noqa: E402,F401
 OUT = pd.REPO / "cats/panels/HART_CTC.xml"
 OUT_ABS = OUT.with_name("HART_ABS.xml")
 BINDINGS = OUT.with_name("HART_CTC.bindings.json")
-BOUND_LEVEL = 1  # the level bound to JMRI: the lower level's band (its `level` in plan_overrides.json's lower section)
+BOUND_LEVEL = LOWER  # the level bound to JMRI (`level` in plan_overrides.json's lower section)
 # The desks' window, cells per grid unit, helix blocks and row gaps are page preferences (preferences.json[main_upper]:
 # cats_window, cats_cells_per_unit, cats_helix_blocks, cats_band_gap, cats_title_gap) the plugin reads (schematic/cats_prefs.py, cats.options),
 # which also gives the cells the desk must fit in that window. cats_window is not set there: publish_draft.solved_sheet

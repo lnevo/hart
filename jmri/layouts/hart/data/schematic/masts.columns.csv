@@ -1,5 +1,5 @@
 column,description,type,required,key,refs,values
-level,"1 lower, 2 main, 3 upper.",enum,yes,,,1;2;3
+level,The mast's level.,int,yes,,jmri/layouts/hart/data/levels.csv:level,
 mast,"The mast's user name: Mast <number>[L|R][letter], Mast <A|B><milepost> or Bumper <track> (hartlib.layout.level_masts.MAST_USER). A name is on one row only, on any level.",str,yes,yes,,
 cp,"The place of its switch, by id: a station_id (st:barn) or a cp_id (cp:107) (hartlib.layout.places). Empty for a mast with no such place.",str,,,jmri/layouts/hart/data/schematic/stations.csv:station_id;jmri/layouts/hart/data/schematic/interlockings.csv:cp_id,
 switch,"The switch number the mast stands at. Empty for an anchor mast, an intermediate or a virtual mast.",int,,,jmri/layouts/hart/data/switches.csv:switch,

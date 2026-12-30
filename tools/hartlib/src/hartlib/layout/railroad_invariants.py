@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from . import level_devices, places
 from .lcos_routes import lcos_route_problems, main_upper_areas
+from .levels import LOWER
 from .railroad_facts import (
     LEVEL_NUMBERS,
     LOWER_LEVEL,
@@ -300,7 +301,7 @@ def _lcos_nodes(rr: Railroad) -> list[str]:
         if n is None:
             if node in wired:
                 bad.append(f"lower level node {node} ({what}) is not in {rr.sources.lcos_nodes.name}")
-        elif n.level != 1:
+        elif n.level != LOWER:
             bad.append(
                 f"{rr.sources.lcos_nodes.name} line {n.line}: node {node} is level {n.level}, but it is "
                 f"the lower level's ({what})"
@@ -445,7 +446,7 @@ def _device_map(rr: Railroad) -> list[str]:
                 f"{_obj_at(rr.sources.devices, r)}: Switch {s} is level {r.level} {r.cp or 'local'}, the control points "
                 f"say level {sw.level} {sw.cp or 'local'}"
             )
-    nodes = {n.node: n for n in rr.lcos_nodes if n.level != 1}  # level 1's nodes are as built: none is the map's
+    nodes = {n.node: n for n in rr.lcos_nodes if n.level != LOWER}  # its nodes are as built: none is the map's
     # a helix block runs from the lower level up to main or upper: its detector may be on either of their nodes
     # (both helix tracks on helix node 31)
     helix = {b for h in rr.helix_tracks.values() for b in (h.block, level_devices.occupancy_user(h.block))}

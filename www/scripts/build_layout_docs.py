@@ -65,7 +65,7 @@ SOQ_WORDS = (
     "Requirement",
     "claim",
 )
-LEVEL = "1"  # the template's {{name:...}} blocks are on the lower level
+LEVEL = railroad.LOWER_LEVEL  # the template's {{name:...}} blocks are on the lower level
 Master = dict[tuple[str, str], DeviceRow]  # master_rows: {(level cell, id): row}
 
 # The page's labels for the layout's sections, by the block's permanent number (a renamed or renumbered section keeps

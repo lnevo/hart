@@ -1,21 +1,32 @@
-"""The railroad's levels: 1 lower, 2 main, 3 upper. One type and one parser for every fact file."""
+"""The railroad's levels, from levels.csv (number, name, sheet). One type and one parser for every fact file."""
 
 from __future__ import annotations
 
+import csv
 from collections.abc import Collection
-from typing import Literal, cast
 
+from . import paths
 from ..core.errors import FactsError
 
-Level = Literal[1, 2, 3]
-# A level as text: the device master's level column, and Switch.level, which callers compare with "1".
-LevelText = Literal["1", "2", "3"]
+Level = int
+# A level as text: the device master's level column, and Switch.level, which callers compare with LOWER_TEXT.
+LevelText = str
 
-LOWER: Level = 1
-ALL_LEVELS: tuple[Level, ...] = (1, 2, 3)
-MAIN_UPPER: tuple[Level, ...] = (2, 3)
-NAMES: dict[int, str] = {1: "lower level", 2: "main", 3: "upper"}
+PATH = paths.LAYOUT_DATA / "levels.csv"
+with PATH.open(encoding="utf-8", newline="") as _file:
+    _ROWS = tuple(csv.DictReader(_file))
+
+ALL_LEVELS: tuple[Level, ...] = tuple(int(r["level"]) for r in _ROWS)
+(LOWER,) = (int(r["level"]) for r in _ROWS if r["sheet"] == "lower")
+MAIN_UPPER: tuple[Level, ...] = tuple(int(r["level"]) for r in _ROWS if r["sheet"] == "main_upper")
+NAMES: dict[int, str] = {int(r["level"]): r["name"] for r in _ROWS}
 SHORT_NAMES: dict[int, str] = {n: name.split()[0].capitalize() for n, name in NAMES.items()}
+
+
+def either(allowed: Collection[Level] = ALL_LEVELS) -> str:
+    """The levels as an error text lists them: "1, 2 or 3"."""
+    *most, last = map(str, sorted(allowed))
+    return f"{', '.join(most)} or {last}" if most else last
 
 
 def parse_level(value: str | int, where: str, allowed: Collection[Level] = ALL_LEVELS) -> Level:
@@ -25,15 +36,14 @@ def parse_level(value: str | int, where: str, allowed: Collection[Level] = ALL_L
     except ValueError as exc:
         raise FactsError(f"{where}: level is a whole number, not {value!r}") from exc
     if level not in allowed:
-        ok = sorted(allowed)
-        words = " or ".join([", ".join(map(str, ok[:-1])), str(ok[-1])]) if len(ok) > 1 else str(ok[0])
-        raise FactsError(f"{where}: level is {words} ({', '.join(NAMES[n] for n in ok)}), not {level}")
-    return cast(Level, level)
+        names = ", ".join(NAMES[n] for n in sorted(allowed))
+        raise FactsError(f"{where}: level is {either(allowed)} ({names}), not {level}")
+    return level
 
 
 def level_text(level: Level) -> LevelText:
     """level as the text the device master writes."""
-    return cast(LevelText, str(level))
+    return str(level)
 
 
 LOWER_TEXT: LevelText = level_text(LOWER)

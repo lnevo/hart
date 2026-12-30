@@ -83,7 +83,8 @@ The CATS desks stay live; only their guide page is parked. The pages keep their 
   in the master, `switches.csv` or `masts.csv` and types none. The parked scripts still hold their own copies, which
   `factory/audit/check_name_copies.py` keeps current but does not remove. On 2026-11-22 the copies typed in quotes were:
   `reconcile_dispatcher_stations.py` (48, the 12 stations and their icons), `check_bean_comments.py` (59 block
-  comments in `BLOCK_COMMENTS`, the same text the master's `jmri_comment` holds), `nx_contract.py` (23),
+  comments in `BLOCK_COMMENTS`, the same text the master's `jmri_comment` holds; removed on 2026-12-30 with the turnout,
+  sensor and user name tables, last in commit `1bdc636cb`), `nx_contract.py` (23),
   `ctc_logic_smoke.py` (23), `gen_ctc_track_plan.py` (18, board positions by block name), `parked/build_ctc_full_15col.py`
   (14), `discover_nx.py` (11) and the `STATIONS` list in `panelpro_smoke_test.py` (12). The live audit reads none of
   them: `audit_panel_contracts.station_comments` takes the stations from the master's lower level rows marked `stop`,
