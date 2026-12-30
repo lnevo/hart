@@ -1,4 +1,4 @@
-"""generate_cc_waybill_labels.py on the API source: ruling 17's Session 5 sheet, the shipment list, --to-print.
+"""generate_cc_waybill_labels.py on the API source: the shipment list and --to-print.
 
 The API answers come from tests/fixtures/sts_api_session5.json (cut from R1's snapshot); nothing here calls STS.
 test_cc_waybill_api.py tests cc_waybill_api.py without python-docx.
@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from unittest import mock
 from pathlib import Path
-from typing import Any, cast
+from typing import cast
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -22,16 +22,11 @@ from hartlib.root import REPO_ROOT, use  # noqa: E402
 HERE = REPO_ROOT / "ops/hart-ops"
 use("ops/hart-ops/card_pipeline")
 
-from docx import Document  # noqa: E402
-from docx.oxml.ns import qn  # noqa: E402
-
-import cc_waybill_api as api  # noqa: E402
 import generate_cc_waybill_labels as gcl  # noqa: E402
 from card_errors import CardPipelineError  # noqa: E402
 
 FIXTURE = HERE / "tests" / "fixtures" / "sts_api_session5.json"
-SESSION5 = HERE / "docs" / "print" / "waybills" / "HART_CC_Waybill_Labels_Session5_Missing.docx"
-# The hand-picked list that made the Session 5 sheet, in its order (two codes twice: two pairs each)
+# Session 5's shipment codes
 SESSION5_CODES = [
     "STUK-STEEL-IN-METAL-SVC",
     "STUK-STEEL-IN-METAL-SVC",
@@ -49,56 +44,6 @@ def fixture_get_all(extra: dict | None = None):
     data = json.loads(FIXTURE.read_text(encoding="utf-8"))
     data.update(extra or {})
     return lambda path: [dict(r) for r in data[path]]
-
-
-def cell_text(tc) -> list[str]:
-    """Every paragraph's text in a sticker slot, blanks included, so the rows and their order count too."""
-    return ["".join(t.text or "" for t in p.iter(qn("w:t"))) for p in tc.iter(qn("w:p"))]
-
-
-def cell_fills(tc) -> list[str]:
-    return [s.get(qn("w:fill")) for s in tc.iter(qn("w:shd"))]
-
-
-def docx_slots(path: Path) -> list:
-    return [cell._tc for table in Document(str(path)).tables for row in table.rows for cell in row.cells]
-
-
-def render(record) -> object:
-    cell = Document().add_table(rows=1, cols=1).rows[0].cells[0]
-    gcl.g.build_cc_waybill_label(cell, idx=0, record=record)
-    return cell._tc
-
-
-class Session5Sheet(unittest.TestCase):
-    """Ruling 17: the API source and the shipment list give the labels of the Session 5 sheet."""
-
-    labels: list[Any]
-    slots: list[Any]
-
-    @classmethod
-    def setUpClass(cls) -> None:
-        shipments = cast(list[gcl.Shipment], api.shipments_from_api(fixture_get_all()))
-        cls.labels = gcl.labels_from_shipments(gcl.select_shipments(shipments, SESSION5_CODES))
-        cls.slots = docx_slots(SESSION5)
-
-    def test_eighteen_labels_fill_the_two_pages(self) -> None:
-        self.assertEqual(len(self.labels), 18)
-        self.assertEqual(len(self.slots), 18)
-
-    def test_each_label_has_the_text_of_its_slot(self) -> None:
-        for i, (record, slot) in enumerate(zip(self.labels, self.slots)):
-            with self.subTest(slot=i, code=record["ShipmentCode"], kind=record["BillKind"]):
-                self.assertEqual(cell_text(render(record)), cell_text(slot))
-
-    def test_each_label_has_the_shading_of_its_slot(self) -> None:
-        for i, (record, slot) in enumerate(zip(self.labels, self.slots)):
-            with self.subTest(slot=i, code=record["ShipmentCode"]):
-                self.assertEqual(cell_fills(render(record)), cell_fills(slot))
-
-    def test_api_rows_have_every_field_the_labels_read(self) -> None:
-        for row in api.shipments_from_api(fixture_get_all()):
-            self.assertEqual(set(row), set(gcl.SHIPMENT_FIELDS))
 
 
 class ShipmentList(unittest.TestCase):

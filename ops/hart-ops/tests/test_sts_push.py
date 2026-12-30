@@ -310,7 +310,7 @@ class TheReview(PushCase):
 
 class TheCommittedMasters(unittest.TestCase):
     def test_the_committed_masters_and_snapshot_make_a_plan(self):
-        # Whether they agree is test_sts_masters.py's check; a difference there is the owner's to decide.
+        # make sts-review lists where they differ; a difference there is the owner's to decide.
         plan = sts_push.plan_from(sts_snapshot.SNAPSHOT_DIR, sts_snapshot.master_kinds())
         self.assertTrue(all(c.sendable or c.blocked for c in plan.changes))
 
