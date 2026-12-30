@@ -22,6 +22,7 @@ hartlib.root.use("factory/status", "factory/agent", "factory/repo")
 import job_lanes  # noqa: E402
 import job_record  # noqa: E402
 import work  # noqa: E402
+from host_case import new_york  # noqa: E402
 
 TZ = timezone(timedelta(hours=-5))
 NOW = datetime(2026, 12, 26, 12, 0, tzinfo=TZ)
@@ -90,6 +91,9 @@ def lanes(jobs: list[dict[str, Any]], prs: list[dict[str, Any]] | None) -> dict[
 
 
 class FromRecords(unittest.TestCase):
+    def setUp(self) -> None:
+        new_york(self)
+
     def test_a_second_open_pr_keeps_the_job_and_the_last_one_ends_it(self) -> None:
         mine = [job("a", "W3", pr=5, state="review")]
         for first, second, want in (

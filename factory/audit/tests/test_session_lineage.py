@@ -7,6 +7,7 @@ import os
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -16,10 +17,15 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent")
+hartlib.root.use("factory/agent", "factory/repo", "factory/status")
+import lanes  # noqa: E402
+from job_record import Lead  # noqa: E402
 import session_registry as sr  # noqa: E402
 
 OLD, MID, NEW = "sid-old", "sid-mid", "sid-new"
+NOW = datetime(2026, 12, 12, 9, 0).astimezone()
+PAGE = "# Process followups\n\nStatus: active\n\nGoal: x.\n"
+PR = {"number": 3, "body": "Lane F40 of process-followups", "state": "OPEN", "isDraft": False, "mergedAt": ""}
 
 
 def transcript(base: Path, session: str, parents: list[tuple[str, str]], folder: str = "-repo") -> None:
@@ -35,11 +41,24 @@ def transcript(base: Path, session: str, parents: list[tuple[str, str]], folder:
     (base / folder / f"{session}.jsonl").write_text("".join(json.dumps(x) + "\n" for x in lines))
 
 
-class Lineage(unittest.TestCase):
-    def setUp(self) -> None:
-        self.projects = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.enterContext(mock.patch.dict(os.environ, {sr.PROJECTS_ENV: str(self.projects)}))
+def took(project: str, session: str, minutes_ago: int, name: str = "hart-7") -> Lead:
+    return Lead(project, name, (NOW - timedelta(minutes=minutes_ago)).isoformat(), session)
 
+
+class Case(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.projects = self.tmp / "projects"
+        self.projects.mkdir()
+        env = {
+            sr.PROJECTS_ENV: str(self.projects),
+            "HART_EVENTS_DIR": str(self.tmp / "events"),
+            "HART_JOBS_DIR": str(self.tmp / "jobs"),
+        }
+        self.enterContext(mock.patch.dict(os.environ, env))
+
+
+class Lineage(Case):
     def test_a_two_step_clear_chain(self) -> None:
         transcript(self.projects, NEW, [(MID, "clear")])
         transcript(self.projects, MID, [(OLD, "clear")], folder="-repo--claude-worktrees-x")
@@ -58,6 +77,27 @@ class Lineage(unittest.TestCase):
         for child, parent in zip(ids, ids[1:]):
             transcript(self.projects, child, [(parent, "clear")])
         self.assertEqual(len(sr.lineage(ids[0])), sr.CLEAR_DEPTH + 1)
+
+
+class Orient(Case):
+    def registry(self, sid: str) -> Path:
+        folder = self.tmp / "sessions"
+        folder.mkdir()
+        (folder / f"{os.getpid()}.json").write_text(
+            json.dumps({"pid": os.getpid(), "name": "hart-7", "sessionId": sid})
+        )
+        return folder
+
+    def warnings(self, led: list[Lead], running: Any) -> list[str]:
+        snap = lanes.Snapshot({"process-followups": PAGE}, [PR], [], running, NOW, leads=led)
+        return [line for line in lanes.status_lines(snap) if "no longer running" in line]
+
+    def test_a_cleared_lead_is_still_running(self) -> None:
+        transcript(self.projects, NEW, [(MID, "clear")])
+        transcript(self.projects, MID, [(OLD, "clear")])
+        running = sr.running_sessions(self.registry(NEW))
+        self.assertEqual(running, {"hart-7": os.getpid(), NEW: os.getpid(), MID: os.getpid(), OLD: os.getpid()})
+        self.assertEqual(self.warnings([took("process-followups", OLD, 30)], running), [])
 
 
 if __name__ == "__main__":
