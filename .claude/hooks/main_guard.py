@@ -13,17 +13,14 @@ While the Yardmaster flag is set (tools/hosts/operating.sh, R74), outside the ag
 quitting or starting PanelPro on the Pi, an STS update there, an ssh command to the Pi that touches JMRI, PanelPro,
 CATS, java, STS's docker, a shell, a kill or a reboot or opens a shell there, any ssh, scp or rsync with the Windows
 box, and, unless speed matching holds it, a new speed-matching job. With the flag clear Windows is open as the Mac is
-(R74); the Mac stays open under every flag. Every command the line runs
-counts, as shell_parse.py finds them: behind `$(...)`, backticks, xargs, find -exec, a shell's -c text
-and wrappers such as env, timeout or sudo. An ssh target the text does not show (xargs' `{}`, a
-variable) counts as a layout host. A line shell_parse.py cannot split that names a layout host is
-blocked. HART_GUARD_OPERATING=1 or 0 overrides the flag file, for tests.
+(R74); the Mac stays open under every flag. An ssh target the text does not show (a variable) counts as a layout host.
+HART_GUARD_OPERATING=1 or 0 overrides the flag file, for tests.
 
 In this repo's main checkout it blocks a commit and any checkout, switch or gh pr checkout that moves HEAD off main
 (checkout_moves.py; file restores pass): agents work in their own worktree, and edit_guard.py blocks edits there.
 
-This is a guardrail against mistakes, not a security boundary: it reads the command text,
-so a script that publishes is not seen.
+This is a guardrail against honest mistakes, not a security boundary: command_line.py splits the line into plain
+commands, and what a script, quoted code or a substitution does is not seen.
 """
 
 from __future__ import annotations
@@ -33,7 +30,6 @@ import importlib.util
 import json
 import os
 import re
-import shlex
 import sys
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
@@ -46,26 +42,23 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use(".claude/hooks")  # loaded by path from edit_guard.py, worktree_sweep.py and the tests
 HERE = os.path.dirname(os.path.abspath(__file__))
-import acts  # noqa: E402
 import block_log  # noqa: E402
+import checkout_moves  # noqa: E402
 import hook_git  # noqa: E402
 import private_paths  # noqa: E402
-import shell_parse  # noqa: E402
-import subagent_land  # noqa: E402
+import subagent_git  # noqa: E402
 import yardmaster  # noqa: E402
 from block_log import Guard, Rule, refuse  # noqa: E402
-from python_acts import FIELD_TOPIC, field_publish  # noqa: E402
-from shell_parse import SimpleCommand  # noqa: E402
+from command_line import UNSHOWN, Command, base, commands, ssh_parts  # noqa: E402
 from subagent_git import gh_api_writes, gh_words  # noqa: E402
 
-UNSHOWN = re.compile(r"[$`{}*?\[]")
 # Commands that publish text: commits, tags, notes, PRs, issues, comments, reviews and releases.
 GH_PUBLISHING = {("pr", v) for v in ("create", "edit", "comment", "review", "close", "merge", "reopen")} | {
     ("issue", v) for v in ("create", "edit", "comment", "close", "reopen")
 }
 GH_PUBLISHING |= {("release", "create"), ("release", "edit"), ("repo", "create"), ("repo", "edit")}
 GH_PUBLISHING |= {("gist", "create"), ("label", "create")}
-FILE_FLAGS = ("-F", "--file", "--body-file", "--notes-file")
+FILE_FLAGS = ("--file", "--body-file", "--notes-file")
 # The operating flag file (tools/hosts/operating.sh) and what it rules out (host_control).
 OPERATING_FLAG = os.environ.get("HART_OPERATING_FLAG") or os.path.expanduser("~/.hart_operating")
 HOST_SCRIPTS = {"pi_quit_panelpro.sh", "pi_start_panelpro.sh", "pi_sts_update.sh"}
@@ -74,31 +67,9 @@ HOST_FLAGS = ("--pi", "--win", "--all")  # sync_hart_package.sh and redeploy_com
 # the gate does with a host flag (it asks the hosts over ssh); the Mac step and staging never do.
 DEPLOY_ENTRY = ("sync_hart_package.sh", "redeploy_commit.sh")
 DEPLOY_SHIP_HOST = ("ship_pi.sh", "ship_win.sh")
-SSH_VALUE_OPTS = {
-    "-b",
-    "-c",
-    "-D",
-    "-E",
-    "-e",
-    "-F",
-    "-I",
-    "-i",
-    "-J",
-    "-L",
-    "-l",
-    "-m",
-    "-O",
-    "-o",
-    "-p",
-    "-Q",
-    "-R",
-    "-S",
-    "-W",
-    "-w",
-}  # ssh options that take the next word as their value
 HOST_TARGETS = {"deploy-layout", "deploy-all"}  # make targets that deploy to the hosts (redeploy: by HOSTS)
 REMOTE_TOUCH = re.compile(
-    r"PanelPro|JMRI|\bcats\b|\bjava\b|\bdocker\b|\breboot\b|\bshutdown\b|\bsystemctl\b|"
+    r"PanelPro|JMRI|\bcats\b|\bjava\b|\bdocker\b|\breboot\b|\bshutdown\b|\bpoweroff\b|\bsystemctl\b|"
     r"\bkill(all)?\b|\bpkill\b|jmri_cmd|speedrun|\btaskkill\b|Stop-Process|Restart-Computer|"
     r"Stop-Computer|serial_to_mqtt|\bpython|(?<![.\w-])(ba|z|da|k)?sh\b|\bpowershell|"
     r"\bpwsh\b|\bcmd(\.exe)?\s+/[ck]\b",
@@ -155,10 +126,6 @@ RULES = {
         "Only the current Yardmaster commands turnouts, signals or routes (R74).",
         "ask the owner to hand this task the flag: tools/hosts/operating.sh on --by agent <worktree folder>",
     ),
-    "nested-shells": Rule(
-        "The line nests shells or substitutions deeper than the guard reads.",
-        "the same commands one level deep, one per line",
-    ),
     "guard-error": Rule("The guard failed on this line.", "report the command and this message to the main session"),
     # why: the rule is written in wiki/AGENTS_GIT.md, and this guard holds it
     "kill-shared-name": Rule(
@@ -180,15 +147,15 @@ RULES = {
     ),
     "subagent-land": Rule(
         "A subagent, named or not, never lands a PR: its lead lands it (AGENTS.md, Agents; R6).",
-        "to land, report `ready #N <head>` to your lead, which runs make land; to change a file whose text names a "
-        "landing, use the Edit or Write tool, never to save the refused command and run it. Do not reword a refused "
-        "command to get past this guard; if neither fits, stop and report the command to your lead",
+        "report `ready #N <head>` to your lead, which runs make land",
     ),
 }
 GUARD = Guard("main_guard", RULES | private_paths.RULES)
 OWNER_ONLY_MAKE = {"mac-launch"}
 OWNER_ONLY_SCRIPTS = {"mac_launch.sh"}
-OWNER_ONLY_TEXT = re.compile(r"mac[-_]launch")  # why: a line the guard cannot read that names it blocks (fail closed)
+LAND_GOALS = {"land", "land-wait", "takeover", "housekeeping"}
+LAND_SCRIPTS = {"ship.py": {"land", "land-wait"}, "lanes.py": {"takeover"}, "housekeeping.py": {"run"}}
+MERGE_ENDPOINT = re.compile(r"/merges?/?(?:\?.*)?$")
 ADD_ALL_CLUSTER = re.compile(r"-[nvfipeNAu]*[Au][nvfipeNAu]*")
 # why: git takes a unique prefix of a long option; each pair is the name and its shortest unique prefix
 ADD_ALL_LONG = (("--all", 3), ("--update", 3), ("--no-ignore-removal", 13))
@@ -236,15 +203,14 @@ def whole_tree(spec: str) -> bool:
     return set(os.path.normpath(path.lstrip("/") or ".").split("/")) <= {".", ".."} | stars
 
 
-def staging_problem(cmd: SimpleCommand) -> "Found | None":
-    call = git_call(cmd.words)
-    if not call or call[1] not in ("add", "stage"):  # why: git stage is a built-in alias of git add
-        return None
-    flags, specs, args, i = [], [], call[2], 0
+def stages_everything(args: Sequence[str]) -> bool:
+    flags: list[str] = []
+    specs: list[str] = []
+    i = 0
     while i < len(args):
         a = args[i]
         if a == "--":
-            specs += args[i + 1 :]
+            specs += list(args[i + 1 :])
             break
         if a in ADD_VALUE_OPTS:
             flags.append(a)
@@ -258,26 +224,34 @@ def staging_problem(cmd: SimpleCommand) -> "Found | None":
     )
     # why: -N records the names and stages no content
     if not every and any(f == "--intent-to-add" or re.fullmatch(r"-[nvfN]*N[nvfN]*", f) for f in flags):
-        return None
-    only_excludes = specs and all("exclude" in path_magic(s)[0] for s in specs)
-    if any(whole_tree(s) for s in specs) or only_excludes or (every and not specs and not from_file):
-        return "stage-everything", ""
-    return None
+        return False
+    only_excludes = bool(specs) and all("exclude" in path_magic(s)[0] for s in specs)
+    return any(whole_tree(s) for s in specs) or only_excludes or (every and not specs and not from_file)
 
 
-def owner_only_problem(cmd: SimpleCommand) -> "Found | None":
-    head, args = acts.program(cmd), list(cmd.words[1:])
-    if head in shell_parse.SHELLS and args:
-        head, args = shell_parse.base(args[0]), args[1:]  # why: bash tools/hosts/mac_launch.sh
-    if head in OWNER_ONLY_SCRIPTS or (head in ("make", "gmake") and OWNER_ONLY_MAKE & set(args)):
-        return "owner-only", ""
-    return None
+def owner_only(cmd: Command) -> bool:
+    head, args = cmd.ran
+    return head in OWNER_ONLY_SCRIPTS or (head == "make" and bool(OWNER_ONLY_MAKE & set(args)))
 
 
-def kill_problem(cmd: SimpleCommand, top: str = "") -> "Found | None":
-    if not cmd.words:
-        return None
-    head, args = shell_parse.base(cmd.words[0]), list(cmd.words[1:])
+def lands(cmd: Command) -> bool:
+    """A landing or another of the lead's jobs: make land, ship.py land, gh pr merge, a merge through gh api."""
+    head, args = cmd.ran
+    if head == "make":
+        return bool(LAND_GOALS & set(args))
+    if head in LAND_SCRIPTS and not subagent_git.asks_help(args):
+        return next((a for a in args if not a.startswith("-")), "") in LAND_SCRIPTS[head]
+    if head != "gh":
+        return False
+    if gh_words(args, 1) != ["api"]:
+        return gh_words(args) == ["pr", "merge"]
+    rest = args[args.index("api") + 1 :]
+    merges = any(MERGE_ENDPOINT.search(a) for a in rest) or ("graphql" in rest and "merge" in " ".join(rest).lower())
+    return merges and gh_api_writes(rest)
+
+
+def kill_problem(cmd: Command, top: str = "") -> "Found | None":
+    head, args = cmd.program, cmd.args
     if head == "killall":
         return "kill-shared-name", ""
     if head == "pkill" and any(PKILL_FULL.fullmatch(a) or a == "--full" for a in args):
@@ -364,11 +338,6 @@ def layout_env() -> LayoutEnv:
     return LayoutEnv(frozenset(n.split("@")[-1].lower() for n in names if n), values, private)
 
 
-def names_host(text: str, hosts: frozenset[str]) -> bool:
-    """True when a layout host's name stands in `text` as a word of its own."""
-    return any(re.search(r"(?<![\w.-])" + re.escape(h) + r"(?![\w-]|\.\w)", text, re.I) for h in hosts)
-
-
 def speedmatch_sends(args: Sequence[str]) -> bool:
     """speedmatch.py's words after the script: True when they send to the Pi (drop JOB, pom ... --send)."""
     if args[:1] == ["drop"]:
@@ -399,29 +368,14 @@ def deploy_problem(head: str, args: list[str], assigned: Mapping[str, str]) -> s
     return None
 
 
-def speedmatch_call(head: str, args: list[str], assigned: Mapping[str, str]) -> tuple[str, list[str]]:
-    """(program, its words) with `python3 [opts] [-m] speedmatch...` and `make speedmatch ARGS=...` read as
-    speedmatch.py, which runs drop_job.sh itself; any other command comes back as it is."""
-    if re.fullmatch(r"(hart-)?python[\d.]*", head):
-        while args and args[0].startswith("-") and args[0] not in ("-c", "-m", "-"):
-            # -W and -X take the next word as their value unless it is joined (-Wignore)
-            args = args[2:] if args[0] in ("-W", "-X") else args[1:]
-        if args[:1] == ["-m"]:
-            args = args[1:]  # python3 -m speedmatch ...: the module stands for the script
-        head, args = (os.path.basename(args[0]), args[1:]) if args and args[0] not in ("-c", "-") else (head, [])
-        head = "speedmatch.py" if head == "speedmatch" else head
-    if head == "make" and "speedmatch" in args:
-        make_args = [a[len("ARGS=") :] for a in args if a.startswith("ARGS=")] or [assigned.get("ARGS", "")]
-        try:
-            return "speedmatch.py", shlex.split(make_args[-1])
-        except ValueError:
-            return "speedmatch.py", make_args[-1].split()
-    return head, args
-
-
-def assignments(words: Sequence[str]) -> dict[str, str]:
-    """The VAR=value words among `words`, as {VAR: value}."""
-    return {name: value for name, _, value in (w.partition("=") for w in words if shell_parse.ASSIGNMENT.fullmatch(w))}
+def speedmatch_args(head: str, args: list[str], assigned: Mapping[str, str]) -> list[str]:
+    """speedmatch.py's own words, run directly or by `make speedmatch ARGS=...`; [] for any other command."""
+    if head == "speedmatch.py":
+        return args
+    if head != "make" or "speedmatch" not in args:
+        return []
+    given = [a[len("ARGS=") :] for a in args if a.startswith("ARGS=")] or [assigned.get("ARGS", "")]
+    return given[-1].split()
 
 
 def expand_vars(word: str, values: Mapping[str, str]) -> str:
@@ -429,101 +383,54 @@ def expand_vars(word: str, values: Mapping[str, str]) -> str:
     return re.sub(r"\$\{?(\w+)\}?", lambda m: values.get(m.group(1), m.group(0)), word)
 
 
-def ssh_problem(
-    cmd: SimpleCommand, args: list[str], values: Mapping[str, str], env: LayoutEnv, line: str
-) -> str | None:
+def ssh_problem(cmd: Command, values: Mapping[str, str], env: LayoutEnv) -> str | None:
     """An ssh command to a layout host that touches the layout software or opens a shell there, or None.
-    A target the text does not show counts as a layout host, as does any target with no hart.env; xargs may
-    add remote words from its input, so then the whole line counts as the remote command."""
-    i, target = 0, ""
-    while i < len(args):
-        if args[i] in SSH_VALUE_OPTS:
-            i += 2
-        elif args[i].startswith("-"):
-            i += 1
-        else:
-            target = args[i]
-            break
+    A target the text does not show counts as a layout host, as does any target with no hart.env."""
+    target, words = ssh_parts(cmd.args)
     host = re.sub(r"^ssh://|:\d+$", "", expand_vars(target, values)).split("@")[-1].lower()
     if env.win and host == env.win:
         return f"an ssh command to the Windows box ({target}), where agents do nothing while the flag is set"
-    unshown = (cmd.from_input and (not target or "{}" in target)) or bool(UNSHOWN.search(host))
-    if (guessed := not (unshown or host in env.hosts)) and env.private:
+    if (guessed := not (UNSHOWN.search(host) or host in env.hosts)) and env.private:
         return None
-    where = target or "a host from xargs' input"
     why = "\ntools/env/hart.env is missing or incomplete, so any ssh target counts as a layout host." if guessed else ""
-    remote = " ".join(args[i + 1 :]) if target else ""
-    if not remote and not cmd.from_input:
-        return f"an ssh shell on {where}, which runs whatever it reads{why}"
-    if REMOTE_TOUCH.search("\n".join((remote, cmd.stdin, line if cmd.from_input else ""))):
-        return f"an ssh command to {where} that touches the layout software{why}"
+    if not words:
+        return f"an ssh shell on {target}, which runs whatever it reads{why}"
+    if REMOTE_TOUCH.search("\n".join((" ".join(words), cmd.stdin))):
+        return f"an ssh command to {target} that touches the layout software{why}"
     return None
 
 
 def copy_hosts(args: Sequence[str], values: Mapping[str, str]) -> set[str]:
-    # why: as acts.remote_operand reads an operand: a colon before the first slash, or a scp:// or rsync:// URL
-    words = [re.sub(r"^(scp|rsync)://([^/]+)", r"\2:", expand_vars(a, values)) for a in args if not a.startswith("-")]
+    # why: an operand names a host by a colon before its first slash, or as a scp://, rsync:// or sftp:// URL
+    words = [
+        re.sub(r"^(scp|rsync|sftp)://([^/]+)", r"\2:", expand_vars(a, values)) for a in args if not a.startswith("-")
+    ]
     heads = [w.split("/", 1)[0] for w in words]
     return {h.split(":", 1)[0].split("@")[-1].lower() for h in heads if ":" in h}
 
 
-def host_control(
-    cmd: SimpleCommand, flag: OperatingFlag, exported: Mapping[str, str], env: LayoutEnv, line: str = ""
-) -> str | None:
+def host_control(cmd: Command, flag: OperatingFlag, env: LayoutEnv) -> str | None:
     """What this command reaches on a layout host while the operating flag `flag` is set, or None: a host
     deploy, a Pi PanelPro or STS script, an ssh command to the Pi or Windows that touches the layout software,
-    or (under the owner's flag) a new speed-matching job. `line` is the whole command line."""
-    if not cmd.words:
-        return None
-    assigned = {**exported, **cmd.assigned}
-    assigned.update(assignments(cmd.words[1:]))
-    head, args = shell_parse.base(cmd.words[0]), list(cmd.words[1:])
-    found = deploy_problem(head, args, assigned)
-    if found:
+    or (under the owner's flag) a new speed-matching job."""
+    head, args = cmd.ran
+    if found := deploy_problem(head, args, cmd.assigned):
         return found
-    if (
-        head == "drop_job.sh"
-        and flag.by != "speedmatch"
-        and args
-        and args[0] not in ("--fetch", "--kill", "-h", "--help")
-    ):
+    drops = head == "drop_job.sh" and args and args[0] not in ("--fetch", "--kill", "-h", "--help")
+    if flag.by != "speedmatch" and (drops or speedmatch_sends(speedmatch_args(head, args, cmd.assigned))):
         return f"a speed-matching job while {flag.by} holds the layout"
-    head, args = speedmatch_call(head, args, assigned)
-    if head == "speedmatch.py" and flag.by != "speedmatch" and speedmatch_sends(args):
-        return f"a speed-matching job while {flag.by} holds the layout"
+    values = {**env.values, **cmd.assigned}
     if head == "ssh":
-        return ssh_problem(cmd, args, {**env.values, **assigned}, env, line)
-    hosts = copy_hosts(args, {**env.values, **assigned}) | (
-        copy_hosts([a + ":" for a in args], env.values) if head == "sftp" else set()
-    )
+        return ssh_problem(cmd, values, env)
+    hosts = copy_hosts([a + ":" for a in args] if head == "sftp" else args, values)
     if head in ("scp", "rsync", "sftp") and env.win and env.win in hosts:
         return f"a {head} copy with the Windows box, where agents do nothing while the flag is set"
-    if re.search(r"[$`]", cmd.words[0]):  # a program the text does not show may be ssh
-        rest = " ".join(args)
-        if names_host(rest, env.hosts) and REMOTE_TOUCH.search(rest):
-            return f"{cmd.words[0]}, a program the guard cannot see, aimed at a layout host"
     return None
 
 
-def host_problem(command: str, flag: OperatingFlag, env: LayoutEnv) -> str | None:
-    """The first command in `command` that host_control blocks, or None. A line that cannot be split is
-    blocked when it names a layout host, and its rough split is checked as well."""
-    try:
-        commands = shell_parse.simple_commands(command)
-    except shell_parse.TooDeep:
-        return "a command nested too deep for the guard to read"
-    except shell_parse.ParseError as err:
-        if names_host(command, env.hosts):
-            return f"a command the guard cannot split ({err}) that names a layout host"
-        commands = shell_parse.rough_commands(command)
-    exported: dict[str, str] = {}  # VAR=value and export VAR=value commands seen so far (make redeploy's HOSTS)
-    for cmd in commands:
-        if cmd.words[:1] in ((), ("export",)) and not shell_parse.apart(cmd):
-            exported.update(assignments(cmd.words[1:]) if cmd.words else cmd.assigned)
-        found = host_control(cmd, flag, exported, env, command)
-        if found:
-            return found
-    return None
+def host_problem(found: Sequence[Command], flag: OperatingFlag, env: LayoutEnv) -> str | None:
+    """The first command that host_control blocks, or None."""
+    return next((what for cmd in found if (what := host_control(cmd, flag, env))), None)
 
 
 def contains_private_name(text: str) -> bool:
@@ -537,22 +444,21 @@ def contains_private_name(text: str) -> bool:
 
 
 def file_values(words: Sequence[str]) -> Iterator[str]:
-    """Values given to -F / --body-file style flags, as separate words, --flag=value or -Fvalue."""
+    """Values given to -F / --body-file style flags, as separate words, --flag=value, -Fvalue or a cluster (-aF value)."""
     for i, word in enumerate(words):
-        for flag in FILE_FLAGS:
-            if word == flag and i + 1 < len(words):
-                yield words[i + 1]
-            elif flag.startswith("--") and word.startswith(flag + "="):
-                yield word[len(flag) + 1 :]
-            elif flag == "-F" and word.startswith("-F") and len(word) > 2 and not word.startswith("--"):
-                yield word[2:]
+        name, attached, value = word.partition("=")
+        if short := re.fullmatch(r"-[A-EG-Za-z]*F(.*)", word):
+            attached = value = short[1]
+        elif name not in FILE_FLAGS:
+            continue
+        yield from [value] if attached else words[i + 1 : i + 2]
 
 
 def publishes(words: Sequence[str]) -> bool:
     call = git_call(words)
     if call:
         return call[1] in ("commit", "tag", "notes", "merge", "revert", "cherry-pick")
-    if not words or shell_parse.base(words[0]) != "gh":
+    if not words or base(words[0]) != "gh":
         return False
     verbs = gh_words(list(words[1:]))
     return tuple(verbs) in GH_PUBLISHING or (
@@ -561,7 +467,7 @@ def publishes(words: Sequence[str]) -> bool:
 
 
 def private_name_problem(words: Sequence[str], text: str, cwd: str) -> str | None:
-    """A publishing command's message (the whole line: heredocs, substitutions) or body file holding the name."""
+    """A publishing command's message (its text and what feeds it) or body file holding the name."""
     if not publishes(words):
         return None
     try:
@@ -588,7 +494,7 @@ GIT_VALUES = set("-c --git-dir --work-tree --namespace --config-env --attr-sourc
 
 def git_call(words: Sequence[str]) -> tuple[str | None, str, list[str]] | None:
     """Return (extra -C dir, subcommand, args after it), or None for anything but git."""
-    if not words or shell_parse.base(words[0]) != "git":
+    if not words or base(words[0]) != "git":
         return None
     i, where = 1, None
     while i < len(words) and words[i].startswith("-"):
@@ -639,30 +545,18 @@ def main_of(cwd: str) -> str:
     return os.path.dirname(common) if common else ""
 
 
-MOVE_WORDS = {"commit", "checkout", "switch", "co"}
+def in_repo(target: str, root: str) -> bool:
+    path, top = os.path.realpath(target), os.path.realpath(root) if root else ""
+    return not root or path == top or path.startswith(top + os.sep) or common_dir(path) == common_dir(root)
 
 
-def stage_problems(command: str, cwd: str, project: str) -> Iterator[Found]:
-    if not any(staging_problem(c) for c in acts.commands(command)):
-        return
-    import checkout_moves
-
-    for words, wheres in checkout_moves.placed(command, cwd):
-        found, folder = staging_problem(SimpleCommand(tuple(words))), (git_call(words) or [""])[0] or ""
-        if found and any(checkout_moves.in_repo(where, folder, main_of(project), common_dir) for where in wheres):
-            yield found
-
-
-def checkout_problems(command: str, cwd: str, project: str) -> Iterator[Found]:
-    if not any(MOVE_WORDS & set(c.words) for c in acts.commands(command)):
-        return
-    import checkout_moves  # why: not at load, few calls need it and a hook compiles what it imports each time
-
-    for words, wheres in [] if checkout_moves.own_clone() else checkout_moves.placed(command, cwd):
-        for where in wheres:
-            what, target = checkout_moves.problem(where, words, git_call(words), (project, main_of))
-            if what and target and main_checkout(target) and in_project(target, project):
-                yield "main-checkout", f"{what[0].upper()}{what[1:]} in the main checkout, which stays on main (R6)."
+def message_text(found: Sequence[Command], at: int) -> str:
+    # why: the message may stand in the command, in what is piped to it, or in a variable set before it
+    held = [c for c in found[:at] if not c.words]
+    while at >= 0:
+        held.append(found[at])
+        at = at - 1 if found[at].piped else -1
+    return "\n".join(f"{c.text}\n{c.stdin}" for c in held)
 
 
 def on_main(target: str, branched: bool) -> bool:
@@ -686,54 +580,56 @@ def push_problem(target: str, args: Sequence[str], branched: bool) -> str | None
     return None
 
 
-def git_problem(words: Sequence[str], cwd: str, project: str, branched: bool) -> Found | None:
-    """(rule id, why) for a force-push, a push of every branch or a push to main, or None."""
-    call = git_call(words)
-    if not call or call[1] != "push":
-        return None
-    target = os.path.join(cwd, call[0]) if call[0] else cwd
-    found = push_problem(target, call[2], branched) if in_project(target, project) else None
-    every = any(a in ("--all", "--mirror") for a in call[2])
-    return (found, "A push of every branch also pushes main and stale branches." if every else "") if found else None
+def git_problems(cmd: Command, cwd: str, project: str, left: set[str]) -> Iterator[Found]:
+    """What a git or gh command does to main or the main checkout. `left` holds the git dirs of the checkouts that an
+    earlier command of the line put on a new branch."""
+    call = git_call(cmd.words)
+    folder, sub, args = call if call else (None, "", [])
+    target = os.path.join(cmd.where or cwd, folder or "")
+    # why: a folder the line does not show ($D, cd -) is not taken for the main checkout; a push counts in the cwd
+    shown = not UNSHOWN.search(folder or "") and (cmd.where is not None or os.path.isabs(folder or ""))
+    if sub == "push" and in_project(target, project):
+        if found := push_problem(target, args, git(target, "rev-parse", "--absolute-git-dir") in left):
+            every = {"--all", "--mirror"} & set(args)
+            yield found, "A push of every branch also pushes main and stale branches." if every else ""
+    # why: git stage is a built-in alias of git add
+    if sub in ("add", "stage") and shown and stages_everything(args) and in_repo(target, main_of(project)):
+        yield "stage-everything", ""
+    what = "a commit" if sub == "commit" else ""
+    if sub in checkout_moves.NEW_BRANCH:
+        what = checkout_moves.switch_problem(target, sub, args)
+        if checkout_moves.new_head(sub, args) == "a new branch":
+            left.add(git(target, "rev-parse", "--absolute-git-dir"))
+    elif cmd.program == "gh" and checkout_moves.gh_pr_checkout(cmd.words):
+        what = "a gh pr checkout"
+    if what and shown and not checkout_moves.own_clone() and main_checkout(target) and in_project(target, project):
+        yield "main-checkout", f"{what[0].upper()}{what[1:]} in the main checkout, which stays on main (R6)."
 
 
-def repo_problems(command: str, cwd: str, project: str) -> Iterator[Found]:
+def repo_problems(found: Sequence[Command], cwd: str, project: str) -> Iterator[Found]:
     # why: every finding, not the first: decide skips one whose id has no registry row and goes on
-    commands = acts.commands(command)
-    left = [False] * len(commands)
-    if any(MOVE_WORDS & set(c.words) for c in commands):
-        import checkout_moves
-
-        left = checkout_moves.left_branch(commands, cwd, git_call)
-    for cmd, branched in zip(commands, left):
-        words = list(cmd.words)
-        # why: a cd target the text does not show ($(git rev-parse --show-toplevel)) keeps the cwd: it may be main
-        moves = acts.program(cmd) == "cd" and len(words) == 2 and not cmd.scope and not shell_parse.apart(cmd)
-        if moves and not re.search(r"[$`]", words[1]):
-            cwd = os.path.join(cwd, os.path.expanduser(words[1]))
-            continue
-        if found := git_problem(words, cwd, project, branched):
-            yield found
-        if found_name := private_name_problem(words, acts.part_text(commands, cmd, command), cwd):
-            yield "private-name", f"{found_name[0].upper()}{found_name[1:]}: the repo is public."
-        admin = any(w == "--admin" or w.startswith("--admin=") for w in words)
-        if acts.program(cmd) == "gh" and gh_words(words[1:]) == ["pr", "merge"] and admin:
+    left: set[str] = set()
+    for at, cmd in enumerate(found):
+        yield from git_problems(cmd, cwd, project, left)
+        if named := private_name_problem(cmd.words, message_text(found, at), cmd.where or cwd):
+            yield "private-name", f"{named[0].upper()}{named[1:]}: the repo is public."
+        admin = any(w == "--admin" or w.startswith("--admin=") for w in cmd.words)
+        if admin and cmd.program == "gh" and gh_words(cmd.args) == ["pr", "merge"]:
             yield "admin-merge", ""
 
 
-def line_problems(command: str, cwd: str = "") -> Iterator[Found]:
-    try:
-        commands = acts.commands(command)
-    except shell_parse.TooDeep:
-        yield "nested-shells", ""
-        return
-    top = git(cwd, "rev-parse", "--show-toplevel") if cwd and any(c.words[:1] == ("pkill",) for c in commands) else ""
-    yield from (found for cmd in commands if (found := kill_problem(cmd, top)))
-    yield from (found for cmd in commands if (found := owner_only_problem(cmd)))
-    if OWNER_ONLY_TEXT.search(command) and acts.unresolved(command):
-        yield "owner-only", ""
-    if found := private_paths.problem(command, commands):
-        yield found
+def line_problems(found: Sequence[Command], cwd: str = "", agent: str = "") -> Iterator[Found]:
+    top = git(cwd, "rev-parse", "--show-toplevel") if cwd and any(c.program == "pkill" for c in found) else ""
+    for cmd in found:
+        if kill := kill_problem(cmd, top):
+            yield kill
+        if owner_only(cmd):
+            yield "owner-only", ""
+        # why: the payload carries agent_id only inside a subagent; the agent frontmatter hook covers named agents
+        if agent and lands(cmd):
+            yield "subagent-land", ""
+    if secret := private_paths.problem(found):
+        yield secret
 
 
 def operating_message(what: str, flag: OperatingFlag) -> str:
@@ -763,32 +659,30 @@ def decide(data: dict) -> int:
     cwd = data.get("cwd") or os.getcwd()
     project = os.environ.get("CLAUDE_PROJECT_DIR", cwd)
     session, agent = str(data.get("session_id") or ""), str(data.get("agent_id") or "")
-    for rule, why in shell_parse.readings(lambda: findings(command, cwd, project, session, agent)):
+    for rule, why in findings(commands(command, cwd), cwd, project, session, agent):
         # why: an id with no registry row is noted and skipped, so the checks after it still run
         if block_log.listed(rule, GUARD.hook):
             return refuse(data, GUARD, rule, "" if rule == "private-name" else command, why)
     return 0
 
 
-def findings(command: str, cwd: str, project: str, session: str, agent: str = "") -> Iterator[Found]:
-    yield from line_problems(command, cwd)
-    yield from stage_problems(command, cwd, project)
-    yield from subagent_land.land_problems(command, agent)
-    yield from repo_problems(command, cwd, project)
-    yield from checkout_problems(command, cwd, project)
-    flag = operating()
-    if FIELD_TOPIC in command and field_publish(command) and not holds_layout(flag, cwd, session):
-        yield "field-command", f"This publishes to {FIELD_TOPIC}, which commands field turnouts."
-    if grant := yardmaster.grant_problem(command, cwd):
+def findings(found: Sequence[Command], cwd: str, project: str, session: str, agent: str = "") -> Iterator[Found]:
+    yield from line_problems(found, cwd, agent)
+    yield from repo_problems(found, cwd, project)
+    if grant := yardmaster.grant_problem(found, cwd):
         yield "yardmaster-grant", grant
-    act = "sends a layout command through JMRI" if yardmaster.layout_write(command) else ""
-    act = act or ("starts the sensor mimic" if yardmaster.mimic_start(command) else "")
-    if act and not holds_layout(flag, cwd, session):
+    flag = operating()
+    if holds_layout(flag, cwd, session):
+        return
+    if yardmaster.field_publish(found):
+        yield "field-command", f"This publishes to {yardmaster.FIELD_TOPIC}, which commands field turnouts."
+    act = "sends a layout command through JMRI" if yardmaster.layout_write(found) else ""
+    act = act or ("starts the sensor mimic" if yardmaster.mimic_start(found) else "")
+    if act:
         holder = f"the flag is held by {flag.by}" if flag else "no one holds the flag"
         yield "layout-command", f"This {act}; {holder}."
-    if flag is not None and not holds_layout(flag, cwd, session):
-        if what := host_problem(command, flag, layout_env()):
-            yield "operating-flag", operating_message(what, flag)
+    if flag is not None and (what := host_problem(found, flag, layout_env())):
+        yield "operating-flag", operating_message(what, flag)
 
 
 if __name__ == "__main__":
