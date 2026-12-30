@@ -118,7 +118,8 @@ header>div:last-child .cap{color:var(--rust)}
 .tray .dwhen{display:block;text-align:right;font-size:.78rem;opacity:.85;margin-top:.3em}.tray .dshow{margin:.5em 0 0;font-size:.78rem}
 #decisions{display:flex;flex-direction:column}#decisions #ticket-box{margin-top:auto}#ticket-out{min-height:0}
 .tray .rec p{margin-bottom:2px}.tray output:not(:empty){margin-top:6px}
-.tray textarea.note,.tray input#ticket-text{display:block;margin:.35em .35em .35em 0;max-width:100%;width:28em;font:inherit;border:1px solid var(--edge);background:var(--cell);color:inherit;padding:.25em .4em}.tray button:disabled{opacity:.6}
+.tray textarea.note,.tray input.info-text,.tray input#ticket-text{display:block;margin:.35em .35em .35em 0;max-width:100%;width:28em;font:inherit;border:1px solid var(--edge);background:var(--cell);color:inherit;padding:.25em .4em}.tray button:disabled{opacity:.6}
+.tray .info-ask .note-row input.info-text{flex:1 1 0;min-width:0;width:auto}.tray .info-ask button{margin:.35em 0}
 .running .row{padding-block:.2em;white-space:nowrap}.running .row>.mark.late{color:var(--rust);font-weight:800}
 /* Who is doing what: one block per session, wrapping on a phone */
 .running .who{padding:.3em 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.running h3.blk+.who{border-top:0}
@@ -1485,11 +1486,18 @@ document.getElementById("decisions").addEventListener("click", event => {
   if (!details) return;
   if (button.dataset.letter) hartSetPick(details, button.dataset.letter);
   else if (button.classList.contains("save")) hartSavePick(details);
+  else if (button.classList.contains("ask")) {
+    hartInfoDrafts[details.dataset.id] = "";
+    const box = button.closest(".info-ask");
+    hartInfoForm(box, button.closest("details[data-id]").dataset.to);
+    box.querySelector("input").focus();
+  }
 });
 
 document.getElementById("decisions").addEventListener("input", event => {
   const details = event.target.closest("details[data-id]");
   if (details && event.target.id === "ticket-text") return;
+  if (details && event.target.classList.contains("info-text")) { hartInfoDrafts[details.dataset.id] = event.target.value; return; }
   if (!details || !event.target.classList.contains("note")) return;
   const picks = hartPicksLoad(localStorage);
   const entry = picks[details.dataset.id] || {};
@@ -1498,6 +1506,58 @@ document.getElementById("decisions").addEventListener("input", event => {
   hartPicksSave(localStorage, picks);
   hartShowPick(details);
 });
+
+/* Ask for more info: a button, then a one-line box with Send; sent, a line names who it waits on until context is added.
+   A note with no pick is a comment, not a request (D1230-e417). */
+const HART_INFO_KEY = "hart.decisions.info";
+const hartInfoDrafts = {}; // open boxes by decision id, so a refresh keeps what is typed
+function hartInfoLoad() {
+  try { const got = JSON.parse(localStorage.getItem(HART_INFO_KEY) || "{}"); return got && typeof got === "object" && !Array.isArray(got) ? got : {}; } catch (e) { return {}; }
+}
+function hartInfoSave(all) {
+  try { localStorage.setItem(HART_INFO_KEY, JSON.stringify(all)); } catch (e) { /* private mode */ }
+}
+
+function hartInfoForm(box, to) {
+  const id = box.closest("details[data-id]").dataset.id;
+  const form = hartEl("form", null, { class: "note-row" });
+  const input = hartEl("input", null, { type: "text", class: "info-text", required: "", maxlength: "1000", autocomplete: "off", placeholder: "Ask " + to + "…", "aria-label": "Question for " + to + " on " + id });
+  input.value = hartInfoDrafts[id] || "";
+  form.append(input, hartEl("button", "Send", { class: "send" }));
+  form.addEventListener("submit", event => { event.preventDefault(); hartSendInfo(box, id, to, input.value.trim()); });
+  box.replaceChildren(form, hartEl("p", "", { class: "sub info-out", role: "status" }));
+}
+
+async function hartSendInfo(box, id, to, text) {
+  const send = box.querySelector("button.send");
+  if (!text || send.disabled) return;
+  send.disabled = true;
+  const sent = await hartSendJson({ type: "info", id, text }, (url, init) => fetch(url, init));
+  if (!sent.ok) {
+    send.disabled = false;
+    box.querySelector(".info-out").textContent = sent.msg;
+    return;
+  }
+  const all = hartInfoLoad();
+  all[id] = { at: sent.at || new Date().toISOString(), to };
+  hartInfoSave(all);
+  delete hartInfoDrafts[id];
+  if (typeof window.hartRepaintDecisions === "function") window.hartRepaintDecisions();
+}
+
+function hartInfoBlock(item, card) {
+  const box = hartEl("div", null, { class: "info-ask" });
+  const to = item.session || "Superintendent";
+  let asked = card.info || hartInfoLoad()[item.id];
+  // why: the portal drops card.info once context answers it; the copy kept here goes the same way
+  if (asked && card.context_added && Date.parse(card.context_added.at) >= Date.parse(asked.at)) asked = null;
+  if (asked) box.append(hartEl("p", "Info requested " + hartClock(asked.at) + " · waiting on " + (asked.to || to), { class: "sub" }));
+  else {
+    if (!card.context) box.append(hartEl("small", "No context given"));
+    box.append(hartEl("button", "Ask for more info", { type: "button", class: "ask" }));
+  }
+  return box;
+}
 
 // why: the X hides a card on this browser only (localStorage); nothing is sent and the decision stays open
 const HART_HIDDEN_KEY = "hart.decisions.hidden";
@@ -1521,6 +1581,7 @@ function hartPaintDecisions(got, now) {
   const opened = new Set(Array.from(items.querySelectorAll("details[open][data-id]"), node => node.dataset.id));
   const typing = document.activeElement && items.contains(document.activeElement) ? document.activeElement : null;
   const typingId = typing && typing.closest("details[data-id]") ? typing.closest("details[data-id]").dataset.id : "";
+  const typingBox = typing && typing.classList.contains("info-text") ? "input.info-text" : "textarea.note";
   items.replaceChildren();
   window.hartReceived = got.ok && Array.isArray(got.data.tickets_received) ? new Set(got.data.tickets_received) : null;
   window.hartRefused = got.ok && Array.isArray(got.data.answers_refused) ? new Set(got.data.answers_refused) : new Set();
@@ -1544,6 +1605,9 @@ function hartPaintDecisions(got, now) {
   const picks = hartPicksPrune(before, waitingIds, now);
   if (Object.keys(picks).length !== Object.keys(before).length) hartPicksSave(localStorage, picks);
   const recorded = Object.keys(picks).filter(id => !waitingIds.has(id)).sort();
+  const info = hartInfoLoad();
+  Object.keys(info).forEach(id => { if (!waitingIds.has(id)) delete info[id]; });
+  hartInfoSave(info);
   if (!list.length) {
     age.textContent = "Nothing waiting";
     items.append(hartEmpty());
@@ -1604,6 +1668,10 @@ function hartPaintDecisions(got, now) {
         links.forEach((link, i) => more.append(...(i ? [document.createTextNode(" · "), link] : [link])));
         details.append(more);
       }
+      details.dataset.to = item.session || "Superintendent";
+      details.append(hartInfoBlock(item, card));
+      const box = details.lastChild;
+      if (item.id in hartInfoDrafts && box.querySelector("button.ask")) hartInfoForm(box, details.dataset.to);
     }
     const options = item && Array.isArray(item.options) ? item.options : null;
     if (!options) details.append(hartEl("p", "Missing options"));
@@ -1625,7 +1693,7 @@ function hartPaintDecisions(got, now) {
   if (hiddenCount) items.append(hartEl("button", hiddenCount + " hidden here · show", { type: "button", class: "dshow" }));
   hartPaintRecorded(items, picks, recorded);
   if (typingId) {
-    const again = items.querySelector('details[data-id="' + typingId + '"] textarea.note');
+    const again = items.querySelector('details[data-id="' + typingId + '"] ' + typingBox);
     if (again) {
       again.focus();
       again.setSelectionRange(again.value.length, again.value.length);
