@@ -516,27 +516,27 @@ class StationMapWrite(unittest.TestCase):
             PD.write_station_map_pages(views)
 
     def test_a_crew_master_that_does_not_build_stops_before_any_write(self) -> None:
-        views = PD._site_views()
+        views = PD._site_package()
         broken = mock.Mock(side_effect=SystemExit("build_crew_json: the crew master has problems"))
         with (
-            mock.patch.object(PD, "_site_views", return_value=views),
+            mock.patch.object(PD, "_site_package", return_value=views),
             mock.patch.dict(views.TRACKED, {"data/crew.json": lambda: views._crew_json()}),
             mock.patch.object(views, "_load_tool", return_value=mock.Mock(build=broken)),
             self.assertRaisesRegex(PD.PublishError, "the crew master has problems; nothing written"),
         ):
-            PD.site_views_that_build()
+            PD.site_package_that_builds()
 
-    def test_a_site_views_that_does_not_load_stops_before_any_write(self) -> None:
+    def test_a_site_package_that_does_not_load_stops_before_any_write(self) -> None:
         with (
-            mock.patch.object(PD, "_site_views", side_effect=ImportError("no module x")),
+            mock.patch.object(PD, "_site_package", side_effect=ImportError("no module x")),
             self.assertRaisesRegex(
-                PD.PublishError, "cannot load www/scripts/site_views.py: no module x; nothing written"
+                PD.PublishError, "cannot load jmri/build/site/site_package.py: no module x; nothing written"
             ),
         ):
-            PD.site_views_that_build()
+            PD.site_package_that_builds()
 
-    def test_the_site_views_it_loads_are_the_sites(self) -> None:
-        self.assertTrue({"data/publications.json", "crew/maps", "data/crew.json"} <= set(PD._site_views().TRACKED))
+    def test_the_site_package_it_loads_are_the_sites(self) -> None:
+        self.assertTrue({"data/publications.json", "crew/maps", "data/crew.json"} <= set(PD._site_package().TRACKED))
 
 
 class PublishDrawsOnce(unittest.TestCase):
@@ -563,7 +563,7 @@ class PublishDrawsOnce(unittest.TestCase):
                 mock.patch.object(PD, "page_prefs", return_value=prefs),
                 mock.patch.object(PD.map_revision, "planned"),
                 mock.patch.object(PD, "main_base"),
-                mock.patch.object(PD, "site_views_that_build"),
+                mock.patch.object(PD, "site_package_that_builds"),
                 mock.patch.object(PD, "fingerprints", return_value=(fp, fp if same else None)),
                 mock.patch.object(PD, "draw", calls.draw),
                 mock.patch.object(PD, "draw_stations", calls.draw_stations),

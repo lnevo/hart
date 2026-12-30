@@ -7,7 +7,7 @@ LCOS mast sheets (www/data/lcos-sheets.json).
                                                             check, or the SML snapshot is stale against masts.csv
 
 The JSON is a site view (ADR-036): gitignored, built by the site build and the local preview through
-www/scripts/site_views.py. The owner's rulings are in archive/history/wiki/projects/lcos-mast-sheets.md: each head is its own LCOS
+jmri/build/site/site_package.py. The owner's rulings are in archive/history/wiki/projects/lcos-mast-sheets.md: each head is its own LCOS
 signal (5) and carries the routes where JMRI's aspect lights it; a block checkbox sets Stop or Approach for the whole
 head (4, 8), never one route; Approach blocks are the next signal's blocks (6), and Approach comes only from them,
 never from the next signal's turnouts (10); the JMRI side is the stored snapshot sml_resolved.json (7,
@@ -122,7 +122,7 @@ from lcos_route_rules import (  # noqa: E402,F401
     unlit_checks,
 )
 
-OUT_REL = "data/lcos-sheets.json"  # its path in the site (site_views.VIEWS writes it)
+OUT_REL = "data/lcos-sheets.json"  # its path in the site (site_package.VIEWS writes it)
 LEVEL_NAME = {1: "Lower", 2: "Main", 3: "Upper"}
 NODE_RE = re.compile(r"^C(\d+)$")
 CONDITION = {"next_clear": "the next signal clear", "next_stop": "the next signal at Stop"}
@@ -626,7 +626,7 @@ def text(doc: Mapping[str, Any]) -> str:
 
 
 def view() -> str:
-    """The sheets' JSON for the site build and the local preview (site_views.VIEWS). A stale snapshot is listed in
+    """The sheets' JSON for the site build and the local preview (site_package.VIEWS). A stale snapshot is listed in
     the JSON's "stale", not an error, so the page can say so."""
     import lcos_sheets_data
 

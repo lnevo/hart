@@ -170,12 +170,12 @@ paths = ["site/briefing/index.html"]
 source = ["www/data/briefing.json"]
 
 # source: the site's industries are built from the industry master, the waybill list and the site's own text, so they may
-# differ when the PR's diff touches one of them (www/scripts/build_industries_json.py).
+# differ when the PR's diff touches one of them (ops/hart-ops/publications/build_industries_json.py).
 [[kind]]
 name = "source"
 paths = ["outputs/www/data/industries.json", "site/data/industries.json"]
 source = [
-  "ops/hart-ops/data/industries.csv", "ops/hart-ops/data/HART_Spot_Waybills.csv", "www/scripts/industries_text.json",
+  "ops/hart-ops/data/industries.csv", "ops/hart-ops/data/HART_Spot_Waybills.csv", "ops/hart-ops/publications/industries_text.json",
 ]
 
 # source: the no-JS chart on /railroads/ is built from data/chartiers-lineage.json, so it may differ when the PR's diff touches it.
@@ -308,7 +308,7 @@ source = [
 ]
 
 # source: the CATS layout index and the layout page that shows it are built from the CTC desk
-# (www/scripts/build_cats_layout_index.py) as well as from the tables file, so they may differ when the PR's diff
+# (jmri/build/site/build_cats_layout_index.py) as well as from the tables file, so they may differ when the PR's diff
 # touches either. Before the next kind, which frees the same paths for the tables file alone.
 [[kind]]
 name = "source"

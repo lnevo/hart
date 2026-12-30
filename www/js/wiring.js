@@ -1,6 +1,6 @@
 // Wiring viewer (behind/wiring.html): LCOS nodes as port grids, signal heads and their
 // R/Y/G pins, turnouts and block sensors, with one search across all of it.
-// Data: data/wiring-inventory.json, built by scripts/build_wiring_json.py from the wiring model
+// Data: data/wiring-inventory.json, built by docs/wiring/scripts/build_wiring_json.py from the wiring model
 // (the sheets it writes as the v86 inventory, built in memory; the workbook file is never read).
 // The HTML is drawn by plain functions of the inventory (HARTWiring.lib); mount() keeps the state, the URL and
 // the listeners. Tests: scripts/tests/wiring_view_test.js.

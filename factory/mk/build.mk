@@ -31,13 +31,17 @@ sml-snapshot:  ## Store a twin run's resolved SML: RUN=<run folder>
 	@test -n $(call sh_arg,RUN) || { echo 'make sml-snapshot: set RUN=<twin run folder>' >&2; exit 2; }
 	@$(PY) docs/wiring/scripts/sml_snapshot.py extract $(call sh_arg,RUN)
 
-site-data:  ## Build the site's generated files for the local preview
+site-data:  ## Build the site's generated files into www/ for a plain web server
 	$(PY) www/scripts/site_views.py
 	$(PY) www/scripts/build_times_last.py
 
+.PHONY: site-package
+site-package:  ## Gather the site's files made from railroad data into site-package/
+	$(PY) jmri/build/site/site_package.py
+
 publications:  ## Regenerate docs/ops from hart-ops
 	./ops/hart-ops/bin/rebuild_publications.sh
-	$(PY) www/scripts/site_views.py --tracked
+	$(PY) jmri/build/site/site_package.py --tracked
 
 submodules:  ## Check out every external/ submodule
 	git submodule update --init --recursive

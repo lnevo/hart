@@ -3,7 +3,7 @@
 The id, public name, spot sheet anchor, blurb and logo come from ops/hart-ops/data/industries.csv, the waybill count and
 commodities from HART_Spot_Waybills.csv beside it. industries_text.json, edited by hand, holds what neither has: the
 title and lede, each industry's stripe colors and the interchange entry. The JSON is not committed (ADR-036): the site
-build and the local preview make it with view() (site_views.py; make site-data).
+build and the local preview make it with view() (site_package.py; make site-package).
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ hartlib.root.use("ops/lib")
 from hartlib.core.errors import HartlibError  # noqa: E402
 from hartops import operations, spot_waybills  # noqa: E402
 
-OUT_REL = "data/industries.json"  # its path in the site (site_views.VIEWS)
+OUT_REL = "data/industries.json"  # its path in the site (site_package.VIEWS)
 TEXT = Path(__file__).with_name("industries_text.json")
 LOGOS = "../ops/hart-ops/operator_logos/"
 

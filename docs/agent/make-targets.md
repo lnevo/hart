@@ -394,7 +394,7 @@ Stores a twin run's resolved SML in `jmri/layouts/hart/data/schematic/sml_resolv
 
 `make site-data`
 
-Builds every file the site build makes instead of committing (ADR-036) for the local preview: the generated JSON and the build-times feed in `www/` (`serve_portal.py` does it at start).
+Builds every file the site build makes instead of committing (ADR-036) into `www/`, for a plain web server: the generated JSON and the build-times feed. `serve_portal.py` builds its own copy at start.
 
 ### publications
 

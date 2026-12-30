@@ -1,8 +1,10 @@
 #!/usr/bin/env hart-python
 """Serve the website tree + archive and gallery edit APIs, local only.
 
-The files the site build makes instead of committing (site_views.VIEWS, ADR-036: the generated JSON) are built
-into www/ at start, so the preview never shows a missing or stale one; one that cannot be built is removed and named, with the command that says why (make site-data).
+The site package (jmri/build/site/site_package.py: the files made from railroad data) is built at start and served
+from its folder, and the rule page's data is built into www/, so the preview never shows a missing or stale one; one
+that cannot be built is removed and named, with why; fix the source and restart the preview. Restart it too to
+see an edit of a file the package also holds (data/publications.json, a crew map page).
 The gitignored build-times feed is copied in at start too (build_times_last.place).
 """
 
@@ -25,7 +27,8 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("www/scripts")
+hartlib.root.use("www/scripts", "jmri/build/site")
+import site_package  # noqa: E402
 import archive_catalogue  # noqa: E402  (the master that archive.json copies credits and paths from, ADR-039)
 import site_views  # noqa: E402
 import build_times_last  # noqa: E402
@@ -55,8 +58,16 @@ class PortalHandler(SimpleHTTPRequestHandler):
         super().__init__(*args, directory=str(ROOT), **kwargs)
 
     def translate_path(self, path: str) -> str:
-        """Serve manifest entries from their source, as the deployed site would."""
-        rel = unquote(urlsplit(path).path).removeprefix("/www/")
+        """Serve manifest entries from their source and the package's files from its folder, as the deployed site
+        would."""
+        asked = unquote(urlsplit(path).path)
+        rel = asked.removeprefix("/www/")
+        if asked.startswith("/www/"):
+            page = f"{rel}index.html" if rel.endswith("/") else rel
+            held = Path(os.path.normpath(site_package.FOLDER / page))
+            inside = held.is_relative_to(site_package.FOLDER)
+            if inside and (page in site_package.VIEWS or page in site_package.TRACKED or held.is_file()):
+                return str(held)
         source = PUBLISHED.get(rel)
         return str(ROOT / source) if source else super().translate_path(path)
 
@@ -94,7 +105,7 @@ class PortalHandler(SimpleHTTPRequestHandler):
         return True
 
     def do_HEAD(self) -> None:
-        if self._local_host():
+        if self._local_host() and self._servable_path():
             super().do_HEAD()
 
     def do_GET(self) -> None:
@@ -388,17 +399,18 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("port", nargs="?", type=int, default=8760, help="port on 127.0.0.1 (default %(default)s)")
     port = parser.parse_args().port
-    failed = site_views.refresh()
+    failed = site_views.preview()
+    built = [*site_views.VIEWS, *site_package.TRACKED]
     if failed:
         print("\n".join(failed), file=sys.stderr)
         print(
-            f"NOT SERVED: {len(failed)} of {len(site_views.VIEWS)} built files (pages that read them show an "
-            f"error); fix the source and run {site_views.BUILD}",
+            f"NOT SERVED: {len(failed)} of {len(built)} built files (pages that read them show an "
+            f"error); fix the source and restart the preview",
             file=sys.stderr,
             flush=True,
         )
     else:
-        print(f"built {len(site_views.VIEWS)} files the site build makes: " + ", ".join(site_views.VIEWS), flush=True)
+        print(f"built {len(built)} files and folders the site build takes: " + ", ".join(built), flush=True)
     print(build_times_last.place(build_times_last.PORTAL, build_times_last.PORTAL), flush=True)
     server = HTTPServer(("127.0.0.1", port), PortalHandler)
     print(f"HART portal → http://127.0.0.1:{port}/www/", flush=True)

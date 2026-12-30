@@ -4,10 +4,10 @@
 Reads the inventory sheets docs/wiring/scripts/write_inventory.py builds in memory (never the saved workbook) and
 writes data/wiring-inventory.json: nodes with their DNOU8 / DNIN8 / block-detector port maps, signal heads with their
 R/Y/G pins, masts, turnouts and block sensors. The JSON is not committed (ADR-036): the site build makes it with view()
-(site_views.py). A cell that looks like a network detail or a secret is dropped whole before it reaches the JSON.
+(site_package.py). A cell that looks like a network detail or a secret is dropped whole before it reaches the JSON.
 
-  python3 www/scripts/build_wiring_json.py           # www/data/wiring-inventory.json (--out-dir for another folder)
-  python3 www/scripts/build_wiring_json.py --check   # build in memory, write nothing
+  python3 docs/wiring/scripts/build_wiring_json.py           # www/data/wiring-inventory.json (--out-dir for another folder)
+  python3 docs/wiring/scripts/build_wiring_json.py --check   # build in memory, write nothing
 """
 
 from __future__ import annotations
@@ -29,12 +29,12 @@ from hartlib.core.files import build_time  # noqa: E402
 
 PORTAL = hartlib.root.REPO_ROOT / "www"
 OUT_INV = PORTAL / "data" / "wiring-inventory.json"
-OUT_REL = OUT_INV.relative_to(PORTAL).as_posix()  # its path in the site (site_views.VIEWS)
-hartlib.root.use("www/scripts", "docs/wiring/scripts")
+OUT_REL = OUT_INV.relative_to(PORTAL).as_posix()  # its path in the site (site_package.VIEWS)
+hartlib.root.use("docs/wiring/scripts")
 import write_inventory  # noqa: E402
 from wiring_inventory import build_inventory  # noqa: E402
 
-WiringDataError = write_inventory.FactsError  # what site_views.py catches when the model cannot be read
+WiringDataError = write_inventory.FactsError  # what site_package.py catches when the model cannot be read
 UNSAFE = [
     re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b"),  # IPv4
     re.compile(r"\b(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\b", re.I),  # MAC
@@ -128,7 +128,7 @@ def data_text(inv: dict) -> str:
 
 
 def view() -> str:
-    """wiring-inventory.json's text, for the site build and the local preview (site_views.VIEWS)."""
+    """wiring-inventory.json's text, for the site build and the local preview (site_package.VIEWS)."""
     return data_text(build().data)
 
 
