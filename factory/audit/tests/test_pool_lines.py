@@ -79,7 +79,7 @@ class Home(unittest.TestCase):
 class Slots(Home):
     def test_the_mac_and_windows_say_free_or_busy_with_their_own_reasons(self) -> None:
         got = self.lines()
-        self.assertTrue(got["mac"].startswith("free: agents: 8 light or 7 editing free"), got["mac"])
+        self.assertTrue(got["mac"].startswith("free: agents: 8 free, light or editing"), got["mac"])
         self.assertTrue(got["windows"].startswith("free: 2 of 2 remote slot(s) free"), got["windows"])
         got = self.lines(lambda: mac(9.0), lambda: box(busy=2))
         self.assertTrue(got["mac"].startswith("busy: ") and got["windows"].startswith("busy: "), got)
@@ -319,7 +319,7 @@ class Public(Home):
         for secret in ("box.example", "192.0.2.7", "/Users/"):
             self.assertNotIn(secret, json.dumps(got))
         self.assertEqual(got["windows"], ("no reading", "its source could not be read", None))
-        self.assertEqual(got["mac"], ("free", "8 light or 7 editing agents free, 1 heavy jobs free", 0))
+        self.assertEqual(got["mac"], ("free", "8 agents free, light or editing, 1 heavy jobs free", 0))
 
     def test_a_plan_file_with_a_damaged_number_is_no_reading(self) -> None:
         good = {"percent": "1", "resets_at": str(RESET), "observed_at": str(PAST)}
