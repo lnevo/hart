@@ -1,5 +1,6 @@
-"""A parked Dispatcher System's traininfo is mirrored only from a package that holds it. The Pi's apply step runs here
-on a made-up drop (pi_drop); the staged package is checked in test_deploy_stage.py.
+"""The Pi installs the panel background and HART's USS sensor icons into its user files, and mirrors a parked Dispatcher
+System's traininfo only from a package that holds it. The Pi's apply step runs here on a made-up drop (pi_drop); the
+staged package is checked in test_deploy_stage.py.
 """
 
 from __future__ import annotations
@@ -13,10 +14,30 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
+from hartlib.layout import paths  # noqa: E402
 
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
     root.use("tools/hosts/tests")
     from pi_drop import applied, files_under
+
+ROOT = paths.REPO_ROOT
+BACKGROUND = "resources/misc/hart_panel_bg_plain.jpg"
+USS_ON = "resources/icons/USS/sensor/yellow-on.gif"
+# where the stage puts a profile resource in the package: under cats/ (stage.sh, stage_package)
+PACKAGE = {BACKGROUND: f"cats/{BACKGROUND}", USS_ON: f"cats/{USS_ON}"}
+
+
+class ProfileResources(unittest.TestCase):
+    """Each resource tables.xml loads through preference: lands at that path under the Pi's user files."""
+
+    def test_the_pi_installs_them_into_its_user_files_only(self) -> None:
+        package = {PACKAGE[rel]: (ROOT / "jmri" / rel).read_bytes() for rel in (BACKGROUND, USS_ON)}
+        with applied(package) as pi:
+            self.assertEqual(pi.code, 0, pi.out)
+            for rel in (BACKGROUND, USS_ON):
+                with self.subTest(rel=rel):
+                    self.assertEqual((pi.user_files / rel).read_bytes(), (ROOT / "jmri" / rel).read_bytes())
+            self.assertFalse((pi.home / "JMRI").exists(), "the apply step wrote into the JMRI install")
 
 
 class ParkedFeatures(unittest.TestCase):
