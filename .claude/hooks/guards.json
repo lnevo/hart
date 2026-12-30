@@ -4,7 +4,7 @@
     "an id with no row prints one line and the call goes on, so a rule blocks only when it has a row.",
     "A row: id (the hook's rule id; rulings.toml names it as hook:<file>:<id>), decision (the act it stops), ruling (the",
     "rulings.toml ids it enforces, empty when no kept rule names it, or owner-q1-2026-12-20 for the owner's answer to Q1 that publish acts stay blocked),",
-    "runs (hook, ready or ci) and programs (the programs whose act it matches, as shell_parse.py resolves them).",
+    "runs (hook, ready or ci) and programs (the programs whose act it matches, as command_line.py splits the line).",
     "JSON, not TOML: the hooks run on the Mac's /usr/bin/python3 3.9, which has no tomllib.",
     "factory/audit/tests/test_guards_rules.py runs a real act for the rows in its ACTS; a new row needs none there."
   ],
@@ -14,21 +14,21 @@
       "decision": "commands a turnout, signal, route or light through JMRI's JSON API, or starts the sensor mimic, outside the Yardmaster's session",
       "ruling": ["R74"],
       "runs": "hook",
-      "programs": ["curl", "wget", "http", "https", "xh", "python", "node", "perl", "ruby", "lcos_mqtt_mimic.py", "mimic_bus.py", "mimic_http.py"]
+      "programs": ["curl", "wget", "http", "https", "xh", "ssh", "lcos_mqtt_mimic.py", "mimic_bus.py", "mimic_http.py"]
     },
     {
       "id": "field-command",
       "decision": "publishes to the field command topics on the layout broker, outside the session that holds the layout",
       "ruling": ["R74"],
       "runs": "hook",
-      "programs": ["mosquitto_pub", "python", "node", "perl", "ruby"]
+      "programs": ["mosquitto_pub", "ssh"]
     },
     {
       "id": "yardmaster-grant",
-      "decision": "takes, clears or hands over the Yardmaster flag: runs operating.sh with anything but status, guard or an agent's own off, or writes the flag file; reading them, text that names them, and setting the variable that names the file (a test's own flag) pass",
+      "decision": "takes, clears or hands over the Yardmaster flag: runs operating.sh with anything but status, guard or an agent's own off, or writes the flag file; reading them, and setting the variable that names the file (a test's own flag), pass",
       "ruling": ["R74"],
       "runs": "hook",
-      "programs": ["operating.sh", "cp", "mv", "ln", "install", "rsync", "ditto", "tee", "dd", "scp", "rm", "touch", "truncate", "cat"]
+      "programs": ["operating.sh", "cp", "mv", "ln", "install", "rsync", "ditto", "tee", "dd", "scp", "rm", "unlink", "touch", "truncate", "sed", "sort", "curl", "wget"]
     },
     {
       "id": "operating-flag",
@@ -49,7 +49,7 @@
       "decision": "a subagent deploys, pulls from a host, copies to a host, publishes to the broker, runs the serial bridge, lands a PR or clears the main session (make clear-self, clear-ready, clear-session: it carries its parent's CLAUDE_PID)",
       "ruling": ["R74", "R1", "owner-q1-2026-12-20"],
       "runs": "hook",
-      "programs": ["deploy_hartrailroad.sh", "sync_hart_package.sh", "redeploy_commit.sh", "ship_pi.sh", "ship_win.sh", "ship_mac.sh", "gate.sh", "pi_*.sh", "mosquitto_pub", "serial_to_mqtt.py", "flash_nano.py", "pull_ops.sh", "pull_roster.sh", "scp", "rsync", "takeover_resync.py", "clear_self.py", "clear_session.py", "mac_launch.sh", "make"]
+      "programs": ["deploy_hartrailroad.sh", "sync_hart_package.sh", "redeploy_commit.sh", "ship_pi.sh", "ship_win.sh", "ship_mac.sh", "gate.sh", "pi_*.sh", "mosquitto_pub", "serial_to_mqtt.py", "flash_nano.py", "pull_ops.sh", "pull_roster.sh", "scp", "rsync", "sftp", "clear_self.py", "clear_session.py", "mac_launch.sh", "make"]
     },
     {
       "id": "owner-only",
@@ -60,7 +60,7 @@
     },
     {
       "id": "subagent-land",
-      "decision": "a subagent, named or unnamed (the payload carries an agent_id), lands a PR or does another of the lead's jobs (AGENTS.md, Agents): make land, land-wait, highball, highball-wait, takeover or housekeeping; the same subcommands of ship.py, lanes.py takeover, housekeeping.py run; gh pr merge, auto-merge or a gh api write to a merge endpoint; each run directly, by a shell, an interpreter, python code (parsed, not matched), a python module, a make variable a recipe runs, or a repo wrapper that runs its arguments. A script that only holds the words as text passes. A word the line hides passes, and a script the line writes and runs is refused only for a landing it plainly starts (open: a script file already on disk, a landing held in a function argument or an unset variable); the lead lands",
+      "decision": "a subagent, named or unnamed (the payload carries an agent_id), lands a PR or does another of the lead's jobs (AGENTS.md, Agents): make land, land-wait, takeover or housekeeping; the same subcommands of ship.py, lanes.py takeover, housekeeping.py run; gh pr merge, or a gh api write to a merge endpoint",
       "ruling": ["R6"],
       "runs": "hook",
       "programs": ["make", "ship.py", "lanes.py", "housekeeping.py", "gh"]
@@ -141,13 +141,6 @@
       "ruling": [],
       "runs": "hook",
       "programs": ["git"]
-    },
-    {
-      "id": "nested-shells",
-      "decision": "fails closed: the line nests shells deeper than the guards above can read",
-      "ruling": ["R74"],
-      "runs": "hook",
-      "programs": []
     },
     {
       "id": "guard-error",

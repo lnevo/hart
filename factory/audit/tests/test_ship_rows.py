@@ -191,14 +191,14 @@ class TidyBase(unittest.TestCase):
 
 
 class TidyCase(TidyBase):
-    def test_warm_golden_starts_with_the_golden_gate_python(self) -> None:
+    def test_warm_golden_starts_with_this_python(self) -> None:
         script = self.main / "factory/agent/golden_warm.py"
         script.parent.mkdir(parents=True)
         script.write_text("")
         with unittest.mock.patch.object(TIDY, "run", return_value="golden warm: started") as run:
             self.assertEqual(TIDY.warm_golden(self.main), "golden warm: started")
-        run.assert_called_once_with(self.main, SHIP.GOLDEN_GATE[0], str(script), "start", timeout=120)
-        self.assertNotEqual(SHIP.GOLDEN_GATE[0], "python3")
+        run.assert_called_once_with(self.main, SHIP.PY, str(script), "start", timeout=120)
+        self.assertNotEqual(SHIP.PY, "python3")
 
     def test_rm_refuses_changes_a_lock_a_process_and_the_current_folder(self) -> None:
         (self.tree / "new.txt").write_text("x\n")

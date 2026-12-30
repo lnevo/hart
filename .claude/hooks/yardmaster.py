@@ -2,32 +2,40 @@ from __future__ import annotations
 
 import os
 import re
+from collections.abc import Sequence
 
-import acts
 import hook_git
-import shell_parse
-from shell_parse import base
+from command_line import Command, with_remote
 
 TASK = re.compile(r"[A-Za-z0-9._][A-Za-z0-9._-]*")
 OWNER_RUNS = (
     "only the owner grants, hands over or takes the Yardmaster flag. Ask the owner to run it in this session "
     "themselves: `! tools/hosts/operating.sh {args}`"
 )
-# why: known limit: a name built from pieces, a glob or an escape is not matched. The Mac's file system ignores case,
-# why: so the names do too
-FLAG_NAMES = re.compile(r"operating\.sh|\.hart_operating|HART_OPERATING_FLAG", re.I)
-ALONE = (
-    "reading operating.sh or the flag file passes, and so do operating.sh status and guard; off --by agent <this "
-    "session's task> runs only alone (the operating-flag skill); "
+FLAG_FILE = re.compile(r"\.hart_operating|\$\{?HART_OPERATING_FLAG")
+CHANGES_ITS_FILES = {"mv", "rm", "unlink", "tee", "touch", "truncate"}
+COPIES_TO_LAST = {"cp", "ln", "install", "rsync", "ditto", "scp"}
+SED_IN_PLACE = re.compile(r"-[A-Za-z]*[iI].*|--in-place.*")
+# why: the option that names the file each of these writes; its value is attached or the next word
+OUTPUT_OPTION = {
+    "sort": re.compile(r"-[A-Za-z]*o|--output"),
+    "curl": re.compile(r"-[A-Za-z]*o|--output"),
+    "wget": re.compile(r"-[A-Za-z]*O|--output-document"),
+    "dd": re.compile(r"of="),
+}
+READS = (
+    "reading operating.sh or the flag file passes, and so do operating.sh status, guard and off --by agent <this "
+    "session's task> (the operating-flag skill); "
 )
+HTTP_CLIENTS = {"curl", "wget", "http", "https", "xh"}
+FIELD_TOPIC = "track/cmd"
 LAYOUT_PATH = re.compile(r"/json/(turnouts?|signal\w*|routes?|lights?)\b", re.I)
 # why: httpie and xh items (state:=4) make the request a POST
 WRITE_MARK = re.compile(
-    r"\b(POST|PUT)\b"
-    r"|\s-[A-Za-z]*[dF]\b|--data|--form|--json|--post-(data|file)|--body-(data|file)|--upload-file|\s-T\b"
+    r"\s-[A-Za-z]*[dF]\b|\s-T\b|\s-[A-Za-z]*X(POST|PUT)\b"
+    r"|(?i:\b(POST|PUT)\b|--data|--form|--json|--post-(data|file)|--body-(data|file)|--upload-file"
     r"|requests\.\w+|urlopen|\bdata\s*="
-    r"|\s[\w.-]+(:=|==?)\S",
-    re.I,
+    r"|\s[\w.-]+(:=|==?)\S)"
 )
 
 
@@ -35,12 +43,12 @@ def jmri_write(command: str) -> bool:
     return bool(LAYOUT_PATH.search(command) and WRITE_MARK.search(command))
 
 
-def layout_write(command: str) -> bool:
-    # why: the act, not the text: an HTTP client's words or an interpreter's code; a heredoc for cat or a file is not
-    found = acts.commands(command)
-    if any(jmri_write(acts.with_input(found, cmd, acts.own_text(cmd))) for cmd in found):
-        return True
-    return jmri_write(command) and acts.unresolved(command)
+def layout_write(found: Sequence[Command]) -> bool:
+    return any(c.program in HTTP_CLIENTS and jmri_write(" ".join(c.words)) for c in with_remote(found))
+
+
+def field_publish(found: Sequence[Command]) -> bool:
+    return any(c.program == "mosquitto_pub" and FIELD_TOPIC in " ".join(c.words) for c in with_remote(found))
 
 
 def _git_common(path: str) -> str:
@@ -106,46 +114,32 @@ def holds_layout(flag: object, cwd: str, session_id: str, flag_path: str) -> boo
     return session_task(cwd) == task and session_holds(flag_path, getattr(flag, "since", ""), session_id)
 
 
-MIMIC = re.compile(r"(lcos_mqtt_mimic|mimic_bus|mimic_http)(\.py)?")
-LAUNCHERS = re.compile(r"(hart-)?python[0-9.]*|uv|pipx|env|exec|nohup|caffeinate")
+MIMIC = {"lcos_mqtt_mimic.py", "mimic_bus.py", "mimic_http.py"}
 
 
-def mimic_start(command: str) -> bool:
-    if "mimic" not in command:
-        return False
-    try:
-        commands = shell_parse.spelled_commands(command)
-    except shell_parse.ParseError:
-        return True
-    for cmd in commands:
-        names = [base(w) for w in cmd.words]
-        if not names:
-            continue
-        if MIMIC.fullmatch(names[0]):
-            return True
-        if LAUNCHERS.fullmatch(names[0]) and any(MIMIC.fullmatch(n) for n in names[1:]):
-            return True
-    return False
+def mimic_start(found: Sequence[Command]) -> bool:
+    return any(c.ran[0] in MIMIC for c in found)
 
 
-def _script() -> str:
-    root = os.path.realpath(found) if (found := ROOT if ROOT is not None else repo_root()) else ""
-    tree = rf"(?:{re.escape(root)}/(?:\.claude/worktrees/{TASK.pattern}/)?)?" if root else ""
-    return rf"{tree}tools/hosts/operating\.sh"
+def files_written(cmd: Command) -> list[str]:
+    name, args = cmd.program, cmd.args
+    files = [a for a in args if not a.startswith("-")]
+    if name in OUTPUT_OPTION:
+        files = [" ".join(args[k : k + 2]) for k, a in enumerate(args) if OUTPUT_OPTION[name].match(a)]
+    elif name in COPIES_TO_LAST:
+        files = files[-1:]
+    elif name not in CHANGES_ITS_FILES and not (name == "sed" and any(SED_IN_PLACE.fullmatch(a) for a in args)):
+        files = []
+    return [*cmd.writes, *files]
 
 
-def _clears_own(command: str, script: str, own_task: str) -> bool:
-    # why: a speedmatch holder is cleared by drop_job.sh itself or by the owner (--owner), never by an agent
-    return bool(own_task and re.fullmatch(rf"{script} off --by agent {re.escape(own_task)}", command, re.ASCII))
-
-
-def grant_problem(command: str, cwd: str) -> str | None:
-    if not FLAG_NAMES.search(command):
-        return None
-    import flag_acts  # why: not at load, few calls name the flag and a hook compiles what it imports each time
-
-    script = _script()
-    if _clears_own(command, script, session_task(cwd)) or not flag_acts.takes(command):
-        return None
-    run = re.fullmatch(rf"{script}((?: [\w./-]+)*)", command, re.ASCII)
-    return ALONE + OWNER_RUNS.format(args=run[1].strip() if run and run[1] else "...")
+def grant_problem(found: Sequence[Command], cwd: str) -> str | None:
+    for cmd in found:
+        script, args = cmd.ran
+        if any(FLAG_FILE.search(name) for name in files_written(cmd)):
+            return READS + OWNER_RUNS.format(args="...")
+        # why: a speedmatch holder is cleared by drop_job.sh itself or by the owner (--owner), never by an agent
+        own = (task := session_task(cwd)) and args == ["off", "--by", "agent", task]
+        if script == "operating.sh" and args[:1] not in (["status"], ["guard"]) and not own:
+            return READS + OWNER_RUNS.format(args=" ".join(args) or "...")
+    return None

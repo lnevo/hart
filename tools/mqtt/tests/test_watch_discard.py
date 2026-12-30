@@ -56,8 +56,8 @@ class CleanIsGuarded(unittest.TestCase):
     def test_it_is_a_host_action_while_operating(self) -> None:
         guard = load_module("main_guard", ROOT / ".claude/hooks/main_guard.py")
         flag, env = guard.OperatingFlag(by="owner"), guard.LayoutEnv(frozenset(), {})
-        self.assertIn("broker", guard.host_problem("make mqtt-clean", flag, env) or "")
-        self.assertIsNone(guard.host_problem("make mqtt-watch", flag, env))
+        self.assertIn("broker", guard.host_problem(guard.commands("make mqtt-clean"), flag, env) or "")
+        self.assertIsNone(guard.host_problem(guard.commands("make mqtt-watch"), flag, env))
 
 
 if __name__ == "__main__":

@@ -51,7 +51,7 @@ export const meta = {
 // A plain fix round (verified findings, no `apply`) must move the head too (lane F35: P-5C's fix commits stayed
 // unpushed and the lane read as fixed). A start head that is not a SHA is read from GitHub before the fix agent runs.
 // A lane given only `pr` has no title: prompts use laneTitle (title, what or the brief's first sentence), and the fix
-// round passes MSG= and no TITLE= (make ready PR=N keeps the PR's title; TITLE= there is only the commit message).
+// round passes MSG= and no TITLE= (TITLE= renames the PR).
 // Every editing agent gets isolation: 'worktree' here: a workflow agent does not take it from its agent definition.
 // Landing stays with the lead: the main guard refuses make land and gh pr merge to every subagent,
 // named or unnamed (rule subagent-land), and the subagent guard refuses make land to named agents (host-program).
@@ -201,10 +201,10 @@ const RULES = (l) => {
 // A fix agent ships with make ready PR=N, which keeps the branch and pushes to the PR's head (factory/ship.py
 // ready), so its prompt passes the PR and says that instead of the rename.
 const SHIP_BRANCH = (topic, pr) => pr
-  ? `make ready PR=${pr} keeps your branch as it is and pushes to PR #${pr}'s head branch; add no TOPIC=, BRANCH= or ETA=.`
+  ? `make ready PR=${pr} keeps your branch as it is and pushes to PR #${pr}'s head branch.`
   : `make ready renames the worktree-wf_ branch to agent/claude/<your worktree folder>.`
 const WORKTREE = (topic, pr) => `- Your worktree is the folder you start in when it is under .claude/worktrees/ (the harness makes one such as .claude/worktrees/wf_<run>-<n> on branch worktree-wf_<run>-<n>): work in place there and do not run make wt (the harness refuses commands in any other folder, and a second worktree takes the agent/claude/${topic} branch). ${SHIP_BRANCH(topic, pr)} Only when you start in the main checkout, which is read-only, run make wt TOPIC=${topic} (no PROJECT) there, then start every command with cd <main checkout>/.claude/worktrees/${topic} && and give edits absolute paths under it. Never write in another worktree or the main checkout.
-- Put nothing in front of make ready (no NAME=value, no env): the subagent guard refuses it. make ready takes the session from your environment and the other attribution lines from the file the main session wrote. make ready runs in the foreground; start it with the Bash tool's run_in_background when it may pass ten minutes (BG=1, REMOTE=1, NEW_PR=1, ETA=, BRANCH=, TOPIC= and ONEOFF= are refused).
+- Put nothing in front of make ready (no NAME=value, no env): the subagent guard refuses it. make ready takes the session from your environment and the other attribution lines from the file the main session wrote. make ready runs in the foreground; start it with the Bash tool's run_in_background when it may pass ten minutes.
 - Do not edit wiki/projects/*.md (the edit guard refuses a subagent's edit there): put what was built in the PR body; the lead updates the lane's row when it lands the PR.
 ${INFLIGHT}
 ${NO_REVIEW}`
@@ -274,7 +274,7 @@ The PR's head must move: when nothing is pushed, the lane stops with the brief's
 const fixPrompt = (l, r, real, apply) => `You continue lane ${l.id} on PR #${r.pr}.
 ${WORKTREE(`${l.id.toLowerCase()}-fix`, r.pr)}
 ${RULES({ ...l, files: l.files || r.files })}
-In your worktree run make sync-main PR=${r.pr} first (it merges the PR's branch), then ${apply ? 'apply the brief below and fix the verified findings listed with it' : 'fix these verified findings'}, and ship with make ready PR=${r.pr} MSG="${l.id} fix: <one line on what this round changed>" BODY_FILE=<file> (the PR keeps its title, so add no TITLE=; MSG= is the commit message, with no double quote, backtick, $ or backslash; the body goes under an Update heading). Never merge.
+In your worktree run make sync-main PR=${r.pr} first (it merges the PR's branch), then ${apply ? 'apply the brief below and fix the verified findings listed with it' : 'fix these verified findings'}, and ship with make ready PR=${r.pr} MSG="${l.id} fix: <one line on what this round changed>" BODY_FILE=<file> (add no TITLE=, it would rename the PR; MSG= is the commit message, with no double quote, backtick, $ or backslash; the body file replaces the description, so start it from gh pr view ${r.pr} --json body --jq .body and bring that up to date). Never merge.
 The round is done only when make ready PR=${r.pr} has pushed: gh pr view ${r.pr} --json headRefOid shows a head other than ${r.head || 'the one you started from'}. A commit left in your worktree is not a fix, and a head that did not move stops the lane. When make ready stops, fix what it names and run it again; when you cannot, say what stopped it in "left".
 ${apply ? applyBody(l, real) : findingList(real)}${checkOnly(l) ? `
 The lane's brief, a review or check given for context (it adds no work beyond these findings):
@@ -290,7 +290,7 @@ Try gh pr list --state open --search '"Lane ${l.id} of" in:body' --json number,h
 Take a PR only if its body's first line starts "Lane ${l.id} of" (a longer id such as ${l.id}0 is another lane) or its branch is agent/claude/${l.id.toLowerCase()}.
 Return pr, head (the full headRefOid), branch (its headRefName), every changed path (gh pr diff <pr> --name-only), the summary from its body and left. ${RISKY_VERDICT('<pr>')} No such PR: return pr 0 and head "".`
 const headPrompt = (l, pr) => `Lane ${l.id}'s fix agent on PR #${pr} ended without returning its result. ${READ_ONLY}
-Run gh pr view ${pr} --json number,headRefOid,state,body and gh pr diff ${pr} --name-only. Return pr ${pr}, head (the full headRefOid), every changed path, a short summary of the last Update in its body, and left.`
+Run gh pr view ${pr} --json number,headRefOid,state,body and gh pr diff ${pr} --name-only. Return pr ${pr}, head (the full headRefOid), every changed path, a short summary from its body, and left.`
 const startHeadPrompt = (l, pr = l.pr) => `Lane ${l.id} ${applies(l) ? 'applies its brief' : 'fixes verified findings'} on PR #${pr}; the workflow needs the PR's head before any change. ${READ_ONLY}
 Run gh pr view ${pr} --json number,headRefOid,headRefName,state and gh pr diff ${pr} --name-only. Return pr ${pr}, head (the full headRefOid), branch (the headRefName), every changed path, a one-line summary and left. ${RISKY_VERDICT(pr)}`
 const readPr = (prompt, label) => agent(prompt, { label, phase: 'Build', schema: PR_SCHEMA })

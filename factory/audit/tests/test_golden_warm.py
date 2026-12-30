@@ -110,8 +110,8 @@ class Warm(unittest.TestCase):
         (work / "site").mkdir(parents=True)
         git(self.repo, "checkout", "-q", "-b", "pr")
         self.commit({"www/p.html": b"<p>two\n"})
-        lines, notes = G.golden(self.repo, base, self.gate)
-        self.assertEqual([], lines)
+        lines, notes, _ = G.golden(self.repo, base, self.gate)
+        self.assertEqual(["changed site/p.html (bytes)"], lines)
         self.assertTrue(next(n for n in notes if n.startswith("base ")).startswith(f"base {base[:12]}: built in "))
 
     def capacity(self) -> None:

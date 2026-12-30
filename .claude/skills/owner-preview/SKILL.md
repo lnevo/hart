@@ -23,8 +23,8 @@ Never open `serve_portal.py` to the LAN: it carries edit APIs. Photos can be mis
 
 ## If the link does not load
 
-The VPN may be off on the phone. Ask the owner to turn it on, offer a private artifact (claude-artifacts) for a one-off page or sheet, or wait for the merge and deploy if it is a site change.
+The VPN may be off on the phone. Ask the owner to turn it on, or wait for the merge and deploy if it is a site change.
 
 ## After
 
-Stop the server by its PID once the owner has looked or the change is merged. Tell the owner what is shown, not how it was served.
+Stop the server by its PID once the owner has looked or the change is merged. Tell the owner what is shown, not how it was served. A report worth keeping goes in `docs/` or on the status portal, not in a claude.ai artifact.

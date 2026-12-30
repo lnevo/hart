@@ -69,18 +69,15 @@ Sub-projects 1 to 3:
 
 - `make ready` never runs `factory/ci/guards.sh`.
 - A "Send a ticket" ticket shows only at a session's start and in `make orient`, the line does not name `make ticket-done`, and it drops after 3 days.
-- `sftp` to the Pi passes the subagent guard.
 - `nx_contract.py` still holds masts 2035 and 2036 under its parked exemption.
 - `repository-guide.html` has no row for `levels.csv`.
 - R21 has no test, hook or check enforcer left.
 - News and session titles still block LAN addresses.
 - `make test` picks a Python without `docx` for the ops tests.
-- The retired `make ready` variables `REMOTE`, `BG`, `ETA`, `BRANCH`, `TOPIC` and `ONEOFF` are ignored without a message.
 - Nothing checks that a data master is among the `data-schemas` inputs.
 - A lane review returns "0 findings" without a list; for a deletion PR, use `pr-reviewer` with an itemising brief.
 - `/done` no longer lists the paths that got a high review. They get the depth the `lane` workflow picks unless added to `factory/ci/risky_paths.csv`.
-- A reviewer saw `test_body_file_in_the_hart_cache_accepted` fail in a scratch clone of main. The cause was not looked at.
-- Offered and not started: a golden check that accepts an intended output change, a workflow to review the enforcer list, a workflow to find tests to delete, and an update of the "Lighter factory plan" artifact.
+- Offered and not started: a workflow to review the enforcer list, a workflow to find tests to delete, and an update of the "Lighter factory plan" artifact.
 - No program reads `ops/lib/hartops/sts_car_codes.py` (only its test), the `car_type` column of `sts_car_codes.csv`, the `opspro` column of `trains.csv`, or calls `add_masthead` in `hart_pub_styles.py` (only a test).
 - No step builds `generate_operator_sheet.py`.
 - No report lists a master car that is missing from the live STS.
@@ -88,7 +85,6 @@ Sub-projects 1 to 3:
 
 From the outside reviews of 2026-12-30 (Neon and Astra, both 5 of 10 for "the factory stays out of the way"; reports in the owner's jobs folder `outsider-review-1230`), agreed with the owner and not started:
 
-- Retire the guard-evasion parsers in `.claude/hooks/` (`shell_parse.py`, `shell_scan.py`, `shell_loops.py`, `subagent_land.py`, `land_python.py`) and their tests; keep the plain guards for the layout and privacy. A guard change: high review.
 - A read-only audit of `make ready` and `make land` (`factory/ship*.py`) for debt, then the cleanup.
 - Move the railroad tests out of `factory/audit/tests/` to the code they test, then list what is left as a prune list for the owner.
 - A read-only audit with two questions. Transparency: what an agent must still run by hand for capacity, sessions, housekeeping and report cards, and what would make each automatic. Decisions: which recorded decisions act as standing rules (decision ids are cited 243 times in 79 current files, 128 in code), which repeat a withdrawn ruling, and a proposed cut. The owner picks from the list.

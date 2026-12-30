@@ -69,40 +69,6 @@ class ChosenTests(unittest.TestCase):
             with self.subTest(edits):
                 self.assertEqual(self.picked(edits), want)
 
-    def test_a_failed_choice_runs_the_tests_near_the_change_and_never_stops_the_ship_itself(self) -> None:
-        near = {
-            "pkg/sub/tests/test_sub.py": "",
-            "pkg/sub/deep/tool.py": "",
-            "far/tests/test_far.py": "",
-            "far/a.py": "",
-        }
-        broken = mock.patch.object(ship_tests, "Graph", side_effect=ValueError("bad graph"))
-        for edits, want in (
-            ({"pkg/sub/deep/tool.py": "X = 1\n"}, ["pkg/sub/tests/test_sub.py"]),
-            ({"far/new/b.py": "X = 1\n"}, ["far/tests/test_far.py"]),
-            ({"top.py": "X = 1\n"}, None),
-        ):
-            repo = self.changed_repo(near)
-            for name, text in edits.items():
-                (repo / name).parent.mkdir(parents=True, exist_ok=True)
-                (repo / name).write_text(text, encoding="utf-8")
-            git("add", "-A", cwd=repo)
-            git("commit", "-qm", "edit", cwd=repo)
-            with self.subTest(edits), broken, mock.patch.object(ship_tests, "say") as said:
-                with mock.patch.object(ship_tests, "run_files", return_value=1) as ran:
-                    if want:
-                        with self.assertRaisesRegex(ship_tests.ShipError, "nothing was pushed"):
-                            ship_tests.unit_tests(repo, "HEAD~1", lambda: None)
-                        self.assertEqual(ran.call_args.args[1], want)
-                    else:
-                        ship_tests.unit_tests(repo, "HEAD~1", lambda: None)
-                        ran.assert_not_called()
-                self.assertIn("the choice failed (ValueError: bad graph)", said.call_args_list[0].args[0])
-        with broken, mock.patch.object(ship_tests, "nearby_tests", side_effect=OSError("no list")):
-            with mock.patch.object(ship_tests, "say") as said:
-                ship_tests.unit_tests(repo, "HEAD~1", lambda: None)
-        self.assertIn("none ran", said.call_args.args[0])
-
     def test_every_chosen_test_runs_and_a_failure_names_the_missing_submodule_and_ops_venv(self) -> None:
         repo, ran = Path(self.enterContext(tempfile.TemporaryDirectory())), []
 

@@ -3,7 +3,7 @@
 
 main_guard.py, edit_guard.py and subagent_guard.py refuse through `refuse`: each hook's RULES table maps a rule id to
 a Rule (why it blocks, the command to run instead). The message is `BLOCKED [id] <command>`, the why, `Do instead:
-...` and VARIANT; a second block on the same rule in the same session within REPEAT_WINDOW seconds leads with a
+...` and NO_WORKAROUND; a second block on the same rule in the same session within REPEAT_WINDOW seconds leads with a
 line saying to stop. The log line goes to the day's file in ~/.cache/hart/hooks, blocks-YYYY-MM-DD.jsonl
 (HART_BLOCK_LOG names one file instead), and holds the local time with its offset, the hook, the rule id, the session id and the command's first COMMAND_CHARS
 characters with secrets redacted.
@@ -31,7 +31,6 @@ COMMAND_CHARS = 1000
 SHOWN_CHARS = 120
 REPEAT_WINDOW = 600
 TAIL_BYTES = 262144  # why: a row holds up to COMMAND_CHARS of command; the tail must reach back REPEAT_WINDOW
-VARIANT = "A variant of this command is blocked the same way."
 NO_WORKAROUND = (
     "If this blocks legitimate work, report it and stop; never rebuild the command or wrap it in a script to get "
     "around a guard."
@@ -108,7 +107,7 @@ def message(rule_id: str, command: str, why: str, instead: str, repeat: int | No
     lines = (
         [f"Second block on this rule in {repeat} s. Stop and run the Do instead line."] if repeat is not None else []
     )
-    lines += [f"BLOCKED [{rule_id}] {shown}", why, f"Do instead: {instead}", VARIANT, NO_WORKAROUND]
+    lines += [f"BLOCKED [{rule_id}] {shown}", why, f"Do instead: {instead}", NO_WORKAROUND]
     return "\n".join(lines)
 
 
@@ -168,7 +167,7 @@ def refuse(payload: object, guard: Guard, rule_id: str, command: str, why: str =
         repeat = last_block_age(session, guard.hook, rule_id, datetime.datetime.now().astimezone()) if session else None
         text = message(rule_id, command, why or rule.why, rule.instead, repeat)
     except Exception as err:  # noqa: BLE001 - a broken message must still block
-        text = f"BLOCKED [{rule_id}] {redact(command)[:SHOWN_CHARS]}\n{why or err!r}\n{VARIANT}\n{NO_WORKAROUND}"
+        text = f"BLOCKED [{rule_id}] {redact(command)[:SHOWN_CHARS]}\n{why or err!r}\n{NO_WORKAROUND}"
     print(text, file=sys.stderr)
     log_block(payload, guard.hook, lambda: rule_id, command)
     return 2
