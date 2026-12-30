@@ -96,22 +96,23 @@ def _files(job: str, file: str | None, count: int, took: float, seen: dict[str, 
 
 
 def first_line(path: Path) -> str:
-    # why: a script's or test file's own first sentence: its docstring, or its leading comment
+    # why: a script's or test file's own first sentence: its docstring, else its leading comment
     try:
         text = path.read_text(encoding="utf-8")
-        if path.suffix == ".py":
-            doc = ast.get_docstring(ast.parse(text)) or ""
-        else:
-            lines = [x for x in text.splitlines()[:12] if not x.startswith("#!")]
-            doc = " ".join(
-                x.lstrip("# ") for x in lines[: next((i for i, x in enumerate(lines) if not x.startswith("#")), 0)]
-            )
+        doc = (ast.get_docstring(ast.parse(text)) or "") if path.suffix == ".py" else ""
     except (OSError, SyntaxError, UnicodeDecodeError):
         return ""
-    para = " ".join(doc.strip().split("\n\n")[0].split())
-    if path.suffix == ".py" and para.endswith(".py"):  # a docstring that opens with the file's own name
-        para = " ".join(([*doc.strip().split("\n\n")[1:], ""])[0].split())
-    para = re.sub(rf"^{re.escape(path.name)}:\s*", "", para)
+    paras = [" ".join(p.split()) for p in doc.strip().split("\n\n") if p.strip()]
+    # why: a docstring that opens with the file's name and its arguments says what it does in the next paragraph
+    if paras and paras[0].startswith(path.name + " ") or paras == [path.name]:
+        paras = paras[1:]
+    if not paras:
+        head = [x for x in text.splitlines()[:12] if not x.startswith("#!")]
+        start = next((i for i, x in enumerate(head) if x.startswith("#")), None)
+        lines = head[start:] if start is not None else []
+        end = next((i for i, x in enumerate(lines) if not x.startswith("#")), len(lines))
+        paras = [" ".join(x.lstrip("# ").removeprefix("why: ") for x in lines[:end]).strip()]
+    para = re.sub(rf"^{re.escape(path.name)}:\s*", "", paras[0])
     sentence = re.split(r"(?<=\.) (?=[A-Z])", para)[0]
     return sentence if len(sentence) <= 220 else sentence[:217].rsplit(" ", 1)[0] + "..."
 

@@ -1524,7 +1524,7 @@ function matrixHtml(mx) {
 function renderInstruments() {
   const feed = BT.feed();
   const el = document.getElementById("instruments");
-  document.getElementById("measures-note").textContent = `Each figure is the median (not the mean) of every run in ${inWords()}, with its n; best is the lowest single run in that time, with its date${state.range === "all" ? "" : "; a change is against the time of the same length before it"}. The Timeframe selector sets it. One path, one place and one cache state per figure: two figures in a tile are never added or subtracted.`;
+  document.getElementById("measures-note").textContent = `Each figure is the median (not the mean) of every run in ${inWords()}, with its n; best is the lowest single run in that time, with its date (a run that had little to do counts too)${state.range === "all" ? "" : "; a change is against the time of the same length before it"}. The Timeframe selector sets it. One path, one place and one cache state per figure: two figures in a tile are never added or subtracted.`;
   if (!feed) { el.innerHTML = '<article class="inst-card"><div class="inst-head"><span class="inst-label">Build times</span></div><p class="inst-sub">The build-times feed could not be read.</p></article>'; }
   else {
     el.innerHTML = BT.measures().map(m => {
@@ -2344,14 +2344,14 @@ function historyWords(l, from, to) {
     const was = BT.spread(inside(from - (to - from), from - 1).map(p => p[1]));
     if (was && was.n >= BT.MIN_N && now.n >= BT.MIN_N) {
       const d = now.median - was.median;
-      change = `, ${dur(Math.abs(d))} ${d <= 0 ? "faster" : "slower"} (${Math.round(Math.abs(d / was.median) * 100)} %) than the time before (n ${was.n})`;
+      change = `, ${dur(Math.abs(d))} ${d <= 0 ? "faster" : "slower"} (${Math.round(Math.abs(d / was.median) * 100)} %) than the ${BT.RANGE_WORDS[state.range].replace("last ", "")} before (n ${was.n})`;
     }
   }
   return `${l.name}: median ${dur(now.median)} (n ${now.n})${change}; best ${dur(best.secs)} on ${dayLabel(Date.parse(best.ts))}.`;
 }
 
 /* Two panels on one time axis. Top: the median per bucket of the chosen total or stage with the band from its 25th to its
-   75th percentile and a ring at its best run, a hollow dot when the bucket has fewer than MIN_N runs. Bottom: one row per
+   75th percentile and a diamond at its best run, a hollow dot when the bucket has fewer than MIN_N runs. Bottom: one row per
    wait kind, each with its own scale: a bar for the bucket's median, a tick for its 90th percentile, hollow under MIN_N. */
 function renderTimeline() {
   const svg = document.getElementById("timeline-svg");
@@ -2369,7 +2369,7 @@ function renderTimeline() {
   const waits = WAIT_KINDS.map(([kind, name, place, col]) => ({ kind, name, place, col, days: buckets("waits", from, now, size, kind), all: BT.span("waits", from, now, kind) }));
   document.getElementById("history-best").innerHTML = lines.map(l => esc(historyWords(l, from, now))).join("<br>");
   document.getElementById("timeline-sub").textContent = `Median seconds per ${unit} (UTC), ${inWords()}.`;
-  document.getElementById("timeline-how").textContent = `Each line is the median of one ${unit}'s runs, with a band from the 25th to the 75th percentile; a hollow dot is a ${unit} with fewer than ${MIN} runs, a gap has none, and the last ${unit} is still running. A ring marks the best single run. PR checks are the full path, not split before 7 Dec. Below the line: one row per kind of wait, each when a wait of ${WAIT_MIN} s or more happened (shorter waits are not logged), with its own scale: a bar for the median, a tick for the 90th percentile. Dashed lines mark merged changes to CI.${BT.mainStopped() ? " Main pushes stop at #2935: later ones mix ran and reused passes and are not tagged yet." : ""}`;
+  document.getElementById("timeline-how").textContent = `Each line is the median of one ${unit}'s runs, with a band from the 25th to the 75th percentile; a hollow dot is a ${unit} with fewer than ${MIN} runs, a gap has none, and the last ${unit} is still running. A diamond marks the best single run. PR checks are the full path, not split before 7 Dec. Below the line: one row per kind of wait, each when a wait of ${WAIT_MIN} s or more happened (shorter waits are not logged), with its own scale: a bar for the median, a tick for the 90th percentile. Dashed lines mark merged changes to CI.${BT.mainStopped() ? " Main pushes stop at #2935: later ones mix ran and reused passes and are not tagged yet." : ""}`;
   const firsts = lines.concat(waits).filter(x => x.days.length).map(x => x.days[0].day);
   if (!firsts.length) {
     svg.style.minWidth = "0";
@@ -2407,10 +2407,12 @@ function renderTimeline() {
       out += `<circle cx="${cx(d.day).toFixed(1)}" cy="${yT(d.median).toFixed(1)}" r="3.4" fill="${thin ? "var(--surface-card)" : l.col}" stroke="${l.col}" stroke-width="1.6"><title>${esc(l.name)} · ${esc(label(d.day))} · median ${SEC(d.median)}, best ${SEC(d.low)}, middle half ${SEC(d.q1)} to ${SEC(d.q3)}, n ${d.n}${thin ? " (fewer than " + MIN + ")" : ""}</title></circle>`;
     });
   });
-  /* The ring at each line's best run in the timeframe. */
+  /* A diamond at each line's best run in the timeframe. */
   lines.forEach(l => {
     const low = l.days.reduce((a, d) => (!a || d.low < a.low ? d : a), null);
-    if (low) out += `<circle cx="${cx(low.day).toFixed(1)}" cy="${yT(low.low).toFixed(1)}" r="5" fill="none" stroke="${l.col}" stroke-width="2.2"><title>${esc(l.name)} · best ${SEC(low.low)}, ${esc(label(low.day))}</title></circle>`;
+    if (!low) return;
+    const x = cx(low.day), y = yT(low.low);
+    out += `<path d="M${x.toFixed(1)} ${(y - 6).toFixed(1)}l6 6l-6 6l-6 -6z" fill="var(--danger)"><title>${esc(l.name)} · best ${SEC(low.low)}, ${esc(label(low.day))}</title></path><text x="${x.toFixed(1)}" y="${(y - 9).toFixed(1)}" text-anchor="middle" fill="var(--danger-text)" ${FONT}>best</text>`;
   });
   ((BT.feed() && BT.feed().events) || []).forEach(e => {
     const t = Date.parse(e.ts);
