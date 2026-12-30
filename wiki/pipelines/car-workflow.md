@@ -28,7 +28,7 @@ Run `bin/cars publish`. It:
 2. Adds new cars to the running STS database (`add_hart_cars.py`), and sets the out-of-service flags there (`sync_hart_status.py`). The car joins at South Yard, Empty, with the pools of another car of the same code, as `<Type> <length>ft` in its remarks.
 3. Writes new cars and out-of-service flags to the Operations Pro roster in `jmri/layouts/hart/operations/` (ADR-015).
 
-`car_queue.csv` gets the `sts` date only for a car the running STS lists after step 2. If STS was down, `add_hart_cars.py` writes only its own seed files, publish prints `Not recorded as sent to STS`, and `bin/cars status` keeps listing the car. Publishing again does not add it, because `add_hart_cars.py` skips a car already in its seed: add the car by hand in STS, then publish again to record it.
+`car_queue.csv` gets the `sts` date only for a car the running STS lists after step 2. If STS was down, `add_hart_cars.py` writes only its own seed files, publish prints `Not recorded as sent to STS`, and `bin/cars status` keeps listing the car. Publish again with STS running to add it.
 
 ## Install in Operations Pro
 
