@@ -475,6 +475,24 @@ class AdvisorNodeCasesTest(unittest.TestCase):
         self.assertIn("Left out: BS Switch 35b, the Approach block of Mast 24RA T", note)
         self.assertIsNone(SHEETS.wont_fit(self.nodes["C11"]))
 
+    def test_the_sheets_lamps_and_differences_follow_the_pin_map(self):
+        rules = SHEETS.rules
+        doc = SHEETS.apply(rules.build(self.std.inputs), self.std.inputs)
+        for h in doc["heads"]:
+            wrong = 0
+            for r in h["routes"]:
+                for c in SHEETS.CONDITIONS:
+                    aspect = r["lcos_aspect"][c]
+                    lamp = SETUP.LCOS_ASPECT[h["signal"]["map"][aspect]["lamp"]] if aspect else None
+                    self.assertEqual(r["lcos"][c], lamp, (h["id"], r["dest"], c))
+                    jmri = (r["jmri"][c] or {}).get("head")
+                    if jmri and lamp != jmri:
+                        wrong += 1
+                        said = f"with {rules.CONDITION[c]} it shows {lamp}, JMRI {jmri}"
+                        listed = [d for d in h["differences"] if f"toward {r['dest']}: " in d["text"]]
+                        self.assertTrue(any(said in d["text"] for d in listed), (h["id"], r["dest"], c))
+            self.assertEqual(h["compare"]["cases"] - h["compare"]["match"], wrong, h["id"])
+
     def test_c32_holds_switches_123_125_with_no_cap(self):
         self.assertEqual(self.case("C32"), (4, [], [], [], []))
 

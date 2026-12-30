@@ -51,6 +51,12 @@ def setup_of(lamps: Iterable[Lamp]) -> Setup:
     return Setup("STOP/APPROACH/CLEAR", {"Stop": "red", "Approach": "yellow", "Clear": "green"})
 
 
+def head_setup(lamps: Iterable[Lamp], ports: Mapping[str, Any] | None) -> Setup:
+    """The Setup a head is given: one with pins has red, yellow and green wired, so its Clear is green whatever JMRI
+    shows on it (owner, 2026-12-30); one with no pins yet goes by JMRI's lamps."""
+    return setup_of({*lamps, "green"} if ports else lamps)
+
+
 def signal_entry(setup: Setup, lamps: set[Lamp], ports: Mapping[str, Any] | None) -> dict[str, Any]:
     """The head's `signal` block: type, the lamps JMRI shows, per aspect its lamp, port and pin, the lamps to wire,
     and the planned pins left free (none when the head has no pins yet)."""

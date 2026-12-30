@@ -87,6 +87,7 @@ from lcos_setup import (  # noqa: E402,F401
     Aspect,
     Lamp,
     Setup,
+    head_setup,
     setup_of,
     signal_entry,
 )
@@ -400,7 +401,7 @@ def head_entry(mast: Mapping[str, Any], head: Head, routes: list[Route], inp: In
     key = (mast["mast"], head.role)
     node, ports = head_ports(key, head.name, inp)
     lamps = jmri_lamps(mtype, routes, head)
-    setup = setup_of(lamps | {"green"} if ports else lamps)
+    setup = head_setup(lamps, ports)
     lit = [r for r in routes if lights(mtype, r, head)]
     kept = kept_routes(mast, head, lit)
     split = find_split(kept)
