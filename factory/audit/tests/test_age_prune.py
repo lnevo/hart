@@ -28,6 +28,7 @@ COUNTS = [
     "old land logs",
     "old reconcile logs",
     "old orient logs",
+    "old block logs",
     "old context readings",
     "old context trends",
 ]
@@ -43,7 +44,7 @@ class AgePrune(unittest.TestCase):
         self.main, self.cache = self.base / "main", self.base / "cache"
         self.archive = self.main / age_prune.ARCHIVE
         self.archive.mkdir(parents=True)
-        for name in ("land", "housekeeping", "logs", "statusline", "context-monitor", "codex-jobs"):
+        for name in ("land", "housekeeping", "logs", "hooks", "statusline", "context-monitor", "codex-jobs"):
             (self.cache / name).mkdir(parents=True)
         self.write(
             self.cache / age_prune.FEED, NOW, '{"series": [{"id": "land-total", "points": [["2026-12-01", 5]]}]}'
@@ -89,6 +90,7 @@ class AgePrune(unittest.TestCase):
         self.pair(7)
         self.write(self.cache / "housekeeping/reconcile-land-7.log", OLD)
         self.write(self.cache / "logs/orient-agent-a1.log", OLD)
+        self.write(self.cache / "hooks/blocks-2026-12-15.jsonl", OLD)
         for folder in ("statusline", "context-monitor"):
             self.write(self.cache / folder / f"{SID}.json", OLD)
         before = self.left()
@@ -101,6 +103,7 @@ class AgePrune(unittest.TestCase):
                 "land/7.result 7.log",
                 "housekeeping/reconcile-land-7.log",
                 "logs/orient-agent-a1.log",
+                "hooks/blocks-2026-12-15.jsonl",
                 f"statusline/{SID}.json",
                 f"context-monitor/{SID}.json",
             ],

@@ -5,7 +5,7 @@ description: Use when the owner asks "are you done?", for a hand-off, or before 
 
 # A session's own start, hand-off and end
 
-The owner should never have to chase a session's leftovers. This covers one session; a lead that hands over its project also follows "Hand-over" in the coordinate skill's [`handoff-notes.md`](../coordinate/handoff-notes.md).
+The owner should never have to chase a session's leftovers. This covers one session; a lead that hands over its project also follows "Hand-over" in the [`coordinate`](../coordinate/SKILL.md) skill.
 
 ## Name and address
 
@@ -46,4 +46,4 @@ Then clear yourself with a recap: `make clear-self HANDOVER=<file> TASKS=closed`
 
 ## Context, state homes and clearing
 
-The ladder (30%, 50%, 70% of the status line total), one state home per role, one hand-off at a time and clear-and-return for every role: [`ladder.md`](ladder.md).
+One hand-over at 70% of the status line total, one state home per role, one hand-off at a time and clear-and-return for every role: [`ladder.md`](ladder.md).

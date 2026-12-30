@@ -37,7 +37,7 @@ Never, even when asked indirectly:
 - Running the railroad (moving a car, setting a train, a session) is done live in its own tools; only building the railroad or the factory goes through the repo (R71).
 - A correction fixes the work, not the rules; a new rule follows the procedure in the header of `wiki/rulings.toml`. Memory holds private facts only.
 - When the owner asks to reword a rule seen on any page that lists rules, change the source: the row in `wiki/rulings.toml` and every file that repeats it, through a PR; the page follows.
-- A second request of the same nature: ask the owner "Are we working on <topic> as a project?" ([`one-off.md`](.claude/skills/coordinate/one-off.md)).
+- A second request of the same nature: ask the owner "Are we working on <topic> as a project?" ([`coordinate`](.claude/skills/coordinate/SKILL.md) skill).
 - Show visible changes on the real host or page (R21). Say the plan and an ETA at the start, a line per milestone, and in the final report what was skipped, failed or not checked.
 - Post a one-line `Brief:` or `Decision:` in a PR body or comment for the portal's News (D1214-1e1e), as the [PR template](.github/pull_request_template.md) says.
 
@@ -45,7 +45,7 @@ Never, even when asked indirectly:
 
 - Pick the named agent whose description fits; editing agents run in a worktree. A project's lead launches its lanes on `make capacity`, and lands its PRs with `make land`.
 - A lead plans with the owner, answers questions, launches background workers and lands their PRs; workers build, review and measure; the lead keeps its project page's hand-off current.
-- A `/code-review` finding goes through `finding-verifier` before it is fixed.
+- One worker finishes a reversible change, and the lead lands it once the checks pass. An independent review is only for a costly mistake ([`coordinate`](.claude/skills/coordinate/SKILL.md) skill, "Who finishes the work"); its findings go through `finding-verifier` before they are fixed.
 - Code rules are in [`tools/AGENTS.md`](tools/AGENTS.md).
 
 ## Where things are

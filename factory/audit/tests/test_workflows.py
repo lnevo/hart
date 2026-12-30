@@ -70,7 +70,7 @@ class LaneCase(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("node"), "node is not installed")
 class Lane(LaneCase):
-    LANE = {"id": "P-L99", "title": "t", "brief": "Do it.", "agentType": "tool-fixer"}
+    LANE = {"id": "P-L99", "title": "t", "brief": "Do it.", "agentType": "tool-fixer", "review": "low"}
 
     def built(self, files: list[str]) -> dict:
         risky = any(not f.endswith(".md") for f in files)
