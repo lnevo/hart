@@ -84,7 +84,7 @@ The speed-match routes (`speedmatch/route_blocks.csv`) hold only the running ord
 `jmri/build/schematic/check_layout_facts.py`, in `factory/check.sh`:
 
 - **Layout Editor:** turnout hardware and DCC address, layout turnout name and OS block, the leg the continuing sense closes to, and the stored block paths for both legs.
-- **CATS desks** (`HART_CTC.xml`, `HART_ABS.xml`): the turnout on each plant, where the close and throw legs lead, which leg is Normal, that every desk block is a Layout Editor block, and that each visible lower level mast of `masts.csv` has one lamp, on the edge of the block it protects.
+- **CATS desks** (`HART_CTC.xml`, `HART_ABS.xml`): the turnout on each plant and its hardware address in `tables.xml`, the sensor address each block reports, the desk's own discipline (CTC or ABS) on every block, where the close and throw legs lead, which leg is Normal, that every desk block is a Layout Editor block, and that each visible lower level mast of `masts.csv` has one lamp, on the edge of the block it protects.
 - **Levels:** a control point's switches are on its level, every block's control point agrees with the switches whose legs reach it (throat blocks included), every `cp` has a row, and every mast and block resolves to one level.
 `KNOWN` in the check lists differences already reported to the owner, each by its exact message. They print without failing. Any other message fails, even on the same switch or track, and an entry that stops happening fails until someone removes it.
 
