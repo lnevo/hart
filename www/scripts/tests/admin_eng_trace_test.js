@@ -28,5 +28,30 @@ const named = html.match(/const reviewName = \(\) => \{[\s\S]*?\n\};/)[0], days 
 const review = points => vm.runInNewContext(`const STATION_SERIES = { review: "r" };\n${days}\n${named}\nreviewName()`, { Date, Math, BT: { series: () => points && { points } } });
 assert.strictEqual(review([["2026-12-23T01:55:25Z", 80], ["2026-12-21T23:39:32Z", 68]]), "Waiting for review (to 23 Dec)", "the figure says up to which day it counts");
 assert.strictEqual(review(null), "Waiting for review", "no series, no day");
-assert.strictEqual((html.match(/reviewName\(\)/g) || []).length, 2, "the tile and the chart row both use it");
+assert.strictEqual((html.match(/reviewName\(\)/g) || []).length, 2, "the stop list and the chart row both use it");
+/* The stacked chart: the parts of one day, none counted twice. */
+const at = h => new Date(t0 + h * 3600000).toISOString();
+const by = {
+  "ready-checks": [[at(1), 30]], "ready-tests": [[at(1), 20]], "ready-total": [[at(1), 60]],
+  landing: [[at(2), 400, 1, { before_push: 100, push: 5, plan: 10, group: 80, gate: 5, merge: 200 }]],
+  /* The day before has no landing record: its request checks come from its check runs. */
+  "ci-pr-full": [[at(-23), 90], [at(3), 999]], "ci-pr-queue-wait": [[at(-23), 4]]
+};
+const chart = vm.createContext({ state: { waits: true }, HAS_WAITS: "includes waiting", Date, Math, Map, Set, Array, Object, DAY_MS: day, bucketOf: t => Math.floor(t / day) * day,
+  BT: { WORK_PARTS: ["plan", "group", "gate"], series: id => by[id] && { points: by[id] }, spread: v => (v.length ? { n: v.length, median: v[0] } : null) },
+  buckets: id => (by[id] || []).map(p => ({ day: t0, n: 1, median: p[1] })) });
+vm.runInContext(grab("prRuns"), chart);
+vm.runInContext(html.match(/const STACK = [\s\S]*?\];\nconst CHECK_PARTS = [^\n]*/)[0].replace(/const /g, "var ") + "\n" + grab("stackDays"), chart);
+const got = chart.stackDays(t0, t0 + day)[0];
+assert.strictEqual(got.stages.github.median + got.stages.fixes.median + got.stages.waiting.median, 400, "the merge is its checks and the time around them, once each");
+assert.deepStrictEqual([got.stages.fixes.median, got.stages.waiting.median], [100, 200], "earlier tries and fixes, then the wait after the checks");
+const before = chart.stackDays(t0 - day, t0 + day)[0];
+assert.deepStrictEqual([before.stages.github.median, before.stages.fixes, before.stages.waiting], [90, undefined, undefined], "no landing record: the day's check runs, and no merge parts");
+assert.strictEqual(got.stages.github.median, 100, "the request's checks are the merge's check parts");
+assert.strictEqual(got.stages.push.median, 10, "send is the Mac's whole run less its checks and comparison");
+assert.strictEqual(got.stages.main, undefined, "a stage with no run is left out, not 0");
+chart.state.waits = false;
+const off = chart.stackDays(t0, t0 + day)[0];
+assert.deepStrictEqual([off.stages.github.median, off.stages.fixes, off.stages.waiting], [95, undefined, undefined], "waiting left out: GitHub's working parts and no waiting segments");
+assert.strictEqual(chart.stackDays(t0 - day, t0 + day)[0].stages.github.median, 86, "waiting left out: a check run less its wait for a GitHub computer");
 console.log("ok");

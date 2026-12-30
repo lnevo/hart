@@ -19,7 +19,6 @@
   /* The one timeframe of the page's figures and charts: a rolling window that needs no upkeep. */
   const DEFAULT_RANGE = "7d";
   const RANGE_WORDS = { "24h": "last 24 hours", "7d": "last 7 days", "30d": "last 30 days", all: "all recorded runs" };
-  const BEFORE_WORDS = { "24h": "24 hours before", "7d": "7 days before", "30d": "30 days before" };
   /* The fixed baseline of the before-and-after tables (owner, 2026-12-21): 7 to 10 Dec, before the optimising. */
   const BASE_FROM = Date.parse("2026-12-07T00:00:00Z");
   const BASE_TO = Date.parse("2026-12-10T23:59:59Z");
@@ -38,22 +37,7 @@
   /* "#2935": a change number as the pages print it. */
   const PRN = n => "#" + n;
   const MAIN_MIXED = Date.parse(MARKS[2935]);
-  /* Platform filter (owner, 2026-12-22): the page shows one platform's points, or all of them. No conversion between
-     platforms and no combined series. A point names its platform as a "mac", "windows" or "cloud" value after the
-     time and seconds (feed field "host", from build_times_feed.py); a point with none belongs to "All" only. */
-  const PLATFORMS = [["all", "All"], ["mac", "Mac"], ["windows", "Windows"], ["cloud", "Cloud"]];
-  const HOSTS = PLATFORMS.slice(1).map(x => x[0]);
-  const state = { feed: null, listeners: [], split: null, platform: "all", range: DEFAULT_RANGE };
-
-  function hostOf(p) {
-    for (let i = 2; i < p.length; i++) if (HOSTS.includes(p[i])) return p[i];
-    return null;
-  }
-
-  function setPlatform(id) {
-    state.platform = PLATFORMS.some(x => x[0] === id) ? id : "all";
-    state.split = null;
-  }
+  const state = { feed: null, listeners: [], split: null, range: DEFAULT_RANGE };
 
   function setRange(id) {
     state.range = RANGES.some(x => x[0] === id) ? id : DEFAULT_RANGE;
@@ -62,15 +46,6 @@
   /* The chosen window as [from, to] in ms; "all" starts at -Infinity. */
   function windowOf(now) {
     return bounds(state.range, now == null ? Date.now() : now);
-  }
-
-  function platformLabel() {
-    return PLATFORMS.find(x => x[0] === state.platform)[1];
-  }
-
-  /* What an empty figure says: on a chosen platform it names the platform; never a zero. */
-  function noData(range) {
-    return state.platform === "all" ? "not recorded" + (range ? " in this range" : "") : "no data on " + platformLabel();
   }
 
   function load() {
@@ -105,9 +80,7 @@
 
   function rawSeries(id) {
     const list = state.feed ? state.feed.series : [];
-    const raw = list.find(s => s.id === id) || null;
-    if (!raw || state.platform === "all") return raw;
-    return Object.assign({}, raw, { points: raw.points.filter(p => hostOf(p) === state.platform) });
+    return list.find(s => s.id === id) || null;
   }
 
   /* PR runs by path. Until the CI jobs tag each run (JOB 23), a successful PR run is full path when it has a
@@ -130,8 +103,30 @@
     return out;
   }
 
+  /* The parts of a landing in which a GitHub computer is working on the change; the others are waiting. */
+  const WORK_PARTS = ["plan", "schematic_warm", "group", "docs", "gate"];
+
+  /* Working time per landed change: its ci-time point (last Mac run, waits already left out) with the GitHub time cut to
+     the working parts of its landing. "work-time" is [time, seconds, path, cache]; "ci-pr-work" is the GitHub side of the
+     full-path runs, also by cache state. A change with no landing split is in neither. */
+  function workSeries(id) {
+    const found = /^(work-time|ci-pr-work)(?:-(warm|cold))?$/.exec(id);
+    const ci = found && rawSeries("ci-time"), landed = found && rawSeries("landing");
+    if (!ci || !landed) return null;
+    const github = new Map();
+    landed.points.forEach(p => {
+      const parts = WORK_PARTS.map(k => (p[3] || {})[k]).filter(v => typeof v === "number");
+      if (parts.length) github.set(p[2], parts.reduce((a, b) => a + b, 0));
+    });
+    const whole = found[1] === "work-time";
+    const points = ci.points.filter(p => github.has(p[6]) && typeof p[4] === "number" && (whole || p[2] === "full") && (!found[2] || p[3] === found[2]))
+      .map(p => [p[0], (whole ? p[4] : 0) + github.get(p[6]), p[2], p[3]]);
+    return { id, source: ci.source, label: whole ? "Working time per change" : "PR checks, working time (GitHub)", points };
+  }
+
   /* A series id, or one of the two path series made from ci-pr: ci-pr-full and ci-pr-docs (docs and light). */
   function series(id) {
+    if (/^(work-time|ci-pr-work)\b/.test(id)) return workSeries(id);
     /* ci-pr-full by the cache state its run was tagged with (point value 4): "ci-pr-full-warm" and "ci-pr-full-cold". */
     const mode = /^ci-pr-full-(warm|cold)$/.exec(id);
     if (mode) {
@@ -269,9 +264,6 @@
     return Array.from(days.keys()).sort((x, y) => x - y).map(k => [k, median(days.get(k)), days.get(k).length]);
   }
 
-  /* "14 Dec": a time as the pages print a day (UTC). */
-  function utcDay(ms) { const d = new Date(ms); return d.getUTCDate() + " " + MONTHS[d.getUTCMonth()]; }
-
   /* The four top-row measures. Each figure is one population: one path, one place, one cache state, a median with its n
      and best run, over the chosen timeframe; "before" is the window of equal length before it (none for "all").
      Nothing is blended: two populations in a tile are two labelled figures. */
@@ -368,71 +360,6 @@
   /* "330 s": seconds, rounded, the unit the page headers name. */
   function sec(x) { return Math.round(x) + " s"; }
 
-  /* What a top-row tile says for one measure (the headquarters Build times card and the top of Engineering both draw it):
-     {label, main, lines, trend, grid}. Every figure is a median with its n; a figure with no data says "not recorded yet". */
-  function tile(m) {
-    const pct = x => Math.round(x * 100) + " %";
-    const words = RANGE_WORDS[state.range], before_ = BEFORE_WORDS[state.range];
-    /* A figure's n, with "few runs" under MIN_N. */
-    const nOf = st => "n " + st.n + (st.n < MIN_N ? ", few runs" : "");
-    const best = st => (st && st.best ? "best " + sec(st.best.secs) + " on " + utcDay(Date.parse(st.best.ts)) : "");
-    const fig = (name, st) => name + " " + (st ? sec(st.median) + " (" + nOf(st) + "; " + best(st) + ")" : "not recorded" + " in range");
-    const was = (name, st) => (st ? name + " " + sec(st.median) + " (n " + st.n + ")" : "");
-    const arrow = { up: "▲ up", down: "▼ down", same: "▶ flat" }[m.trend] || "";
-    if (m.id === "ci") {
-      /* Branch matrix: two halves, full run (code) above docs only; PR and main side by side in each. One population per
-         figure, never added. The PR docs figures are logged runs; main docs has no series. */
-      const row = (name, p) => {
-        const days = p.days.map(d => d[1]);
-        const change = p.now && p.was ? sec(p.was.median) + " → " + sec(p.now.median) : "";
-        return {
-          name, n: p.now ? "n=" + p.now.n + (p.now.n === 1 ? " run" : " runs") + (p.now.n < MIN_N ? ", too few for the step chart" : "") : "", value: p.now ? sec(p.now.median) : "not recorded in range",
-          best: best(p.now), days, compare: p.now && p.was ? before_ + " → " + words : "", change
-        };
-      };
-      return {
-        label: "CI time", main: "", trend: "", lines: [],
-        matrix: {
-          since: "Median of the " + words + " · GitHub",
-          halves: [
-            { tag: "Full run · Code", sample: false, rows: [row("PR", m.ci.full.pr), row("Main", m.ci.full.main)] },
-            { tag: "Docs only", sample: false, rows: [row("PR", m.ci.docs.pr), row("Main", m.ci.docs.main)] }
-          ],
-          foot: "Daily medians · independent scales", note: "Main docs not recorded yet"
-        }
-      };
-    }
-    if (m.id === "checks") {
-      const lines = [fig("main push (full path" + (mainStopped() ? ", to " + PRN(2935) : ", pushes that ran the checks") + "):", m.main), fig("PR docs/light:", m.docs)];
-      const before = [was("PR full", m.fullWas), was("main", m.mainWas), was("PR docs/light", m.docsWas)].filter(Boolean);
-      lines.push("checks job " + (m.shard ? sec(m.shard.median) + " (n " + m.shard.n + ")" : "not recorded yet") +
-        " · queue wait, all paths, " + (m.queue ? sec(m.queue.median) + " (n " + m.queue.n + ")" : "not recorded yet"));
-      if (before_) lines.push(before.length ? "the " + before_ + ": " + before.join(" · ") : "the " + before_ + ": not recorded");
-      if (m.unsplit) lines.push("not split: " + m.unsplit + " PR runs before 7 Dec, path not recorded");
-      return { label: m.label, main: m.full ? "PR full " + sec(m.full.median) : "PR full not recorded yet", lines: [m.full ? nOf(m.full) + ", " + words + "; " + best(m.full) : "none in the " + words].concat(lines), trend: "" };
-    }
-    if (m.id === "where") {
-      const part = fig;
-      const g = m.gate;
-      return {
-        label: m.label, main: m.total ? "whole run " + sec(m.total.median) : "not recorded yet", trend: "",
-        lines: [
-          m.total ? nOf(m.total) + ", " + words + "; " + best(m.total) : "none in the " + words,
-          part("tests step, with the golden gate in it:", m.tests), part("checks step:", m.checksSince),
-          g ? "golden gate built in " + g.built + " of " + g.n + " runs" + (g.secs ? "; when built, median " + sec(g.secs.median) + " (" + nOf(g.secs) + "; " + best(g.secs) + ")" : "") : "golden gate: not recorded yet",
-          "parts are not added; not split by path"
-        ]
-      };
-    }
-    if (!m.now) return { label: m.label, main: "not recorded yet", lines: ["none in the " + words], trend: "" };
-    const x = m.now, prev = m.before;
-    return {
-      label: m.label, main: pct(x.rate),
-      lines: ["attempts per change: median " + x.median + ", p90 " + x.p90, x.n + (x.n === 1 ? " change, " : " changes, ") + words, "all changes, path not recorded; docs/light: not recorded yet", "counts only changes that reached pr ok; abandoned ones are not recorded yet"],
-      trend: arrow ? arrow + " vs " + prev.n + " in the " + before_ + " (was " + pct(prev.rate) + ")" : ""
-    };
-  }
-
   /* One line per measure for the headquarters card: {label, value, arrow}. */
   function line(m) {
     const arrow = { up: "▲", down: "▼", same: "▶" }[m.trend] || "";
@@ -522,15 +449,15 @@
      lower of two), and the parts shown are that landing's own. Medians of the parts would not add up to it.
      [feed key, name, what it is, true when the feed writes 0 for a job that did not run] */
   const LANDING_PARTS = [
-    ["before_push", "Before the last push", "From the pull request opened to the last push: earlier tries and the fixes between them."],
-    ["push", "Push", "From the last push's checks being asked for to their start."],
-    ["plan", "Plan job", "The job that says what kind of change it is."],
-    ["schematic_warm", "Schematic warm job", "The job that draws the schematic ahead of the tests.", true],
-    ["wait", "Wait for machines", "The time in the checks when no job of the run was counted, added into one."],
-    ["group", "Slowest test group", "The longest of the test jobs, which run at the same time.", true],
-    ["docs", "Docs job", "The short job a documents change runs in place of the test groups.", true],
-    ["gate", "Gate job", "The last job, which passes only when the others pass."],
-    ["merge", "Merge after green", "From the checks passing to the merge. A review still open is inside it."]
+    ["before_push", "Earlier tries and fixes", "From the request being opened to the last time the change was sent: earlier tries and the fixes between them."],
+    ["push", "GitHub starting the checks", "From the last send to the checks starting."],
+    ["plan", "Working out the kind of change", "Decides which checks this change needs."],
+    ["schematic_warm", "Drawing the track schematic", "Draws the schematic ahead of the tests.", true],
+    ["wait", "Waiting for a GitHub computer", "The time in the checks when no part of them was running, added together."],
+    ["group", "Tests", "The part that runs the tests. Before 30 Dec, the slowest of three groups.", true],
+    ["docs", "Documents-only check", "The short check a documents change gets in place of the tests.", true],
+    ["gate", "Final pass mark", "Passes only when the other parts have passed."],
+    ["merge", "Merge after checks passed", "From the checks passing to the merge. A review still open is inside it."]
   ];
   /* last: the newest that many landings in place of the timeframe's; one is the newest that did not take the docs path. */
   function landing(now, last) {
@@ -572,8 +499,8 @@
     const m = pr => Date.parse(MARKS[pr]);
     const win = (label, from, to) => ({ label, from, to });
     const W = {
-      base: win(BASE_LABEL + ", before optimising", BASE_FROM, BASE_TO),
-      peak: win("11 Dec to " + PRN(2607) + " (14 Dec), the peak", Date.parse("2026-12-11T00:00:00Z"), m(2607) - 1),
+      base: win(BASE_LABEL + ", before the speed-ups", BASE_FROM, BASE_TO),
+      peak: win("11 to 14 Dec, the slowest days", Date.parse("2026-12-11T00:00:00Z"), m(2607) - 1),
       now: win("the " + RANGE_WORDS[state.range], windowOf(at)[0], at),
       fixed: win("" + PRN(2607) + " to " + PRN(2726) + " (14 to 18 Dec)", m(2607), m(2726) - 1),
       fault: win("" + PRN(2726) + " to " + PRN(2773) + " (18 to 19 Dec)", m(2726), m(2773) - 1),
@@ -584,9 +511,9 @@
       macTotalNow: win("" + PRN(2941) + " to #" + CHECKS_CHANGE.pr, m(2941), Date.parse(CHECKS_CHANGE.ts) - 1)
     };
     const gh = [
-      { name: "PR checks, full path", id: "ci-pr-full" },
-      { name: "Main push", id: "ci-main", note: "main" },
-      { name: "Checks job of a PR run", id: "ci-pr-slowest-shard" }
+      { name: "Checks on a code change", id: "ci-pr-full" },
+      { name: "Checks after merging", id: "ci-main", note: "main" },
+      { name: "The part that runs the tests", id: "ci-pr-slowest-shard" }
     ];
     const fill = rows => rows.map(r => ({
       name: r.name, note: r.note === "main" ? "" : r.note || "", main: r.note === "main", id: r.id,
@@ -597,20 +524,21 @@
       rows: fill(rows).map(r => {
         r.a = span(r.id, a.from, a.to); r.b = span(r.id, b.from, b.to);
         /* Main stops at #2935 until the feed tags ran and reused passes (series("ci-main")). */
-        if (r.main && mainStopped() && b.to > MAIN_MIXED) r.note = "Main stops at " + PRN(2935) + ": later pushes mix ran and reused passes, and the feed has no tag for them yet.";
+        if (r.main && mainStopped() && b.to > MAIN_MIXED) r.note = "Stops at " + PRN(2935) + ". Later runs are not marked as having run the checks or not.";
         return r;
       })
     });
-    const GH = "GitHub · wall time of each run · median seconds";
+    const GH = "Checks on GitHub, the typical time of one run";
+    const mixed = "Code and document changes are counted together.";
     return [
-      make("base-now", "Before optimising and now", GH, W.base, W.now, gh),
-      make("peak-now", "The peak and now", GH, W.peak, W.now, gh),
-      make("2607", "" + PRN(2607) + " and " + PRN(2626) + ", merged 14 Dec", GH, W.peak, W.fixed, gh),
-      make("2782", "" + PRN(2782) + ", merged 19 Dec", GH, W.fault, W.fixed2, gh),
-      make("2958", "" + PRN(2958) + ", local checks on the Mac", "Mac · the checks step of make ready · median seconds", W.macChecks, W.macChecksNow,
-        [{ name: "Local checks step", id: "ready-checks", note: "Path not split: the local log has no path tag in the feed." }]),
-      make("2941", "" + PRN(2941) + ", whole make ready on the Mac", "Mac · make ready, net of waits · median seconds", W.macTotal, W.macTotalNow,
-        [{ name: "Whole make ready", id: "ready-total", note: "Path not split: the local log has no path tag in the feed." }])
+      make("base-now", "Before the speed-ups and now", GH, W.base, W.now, gh),
+      make("peak-now", "The slowest days and now", GH, W.peak, W.now, gh),
+      make("2607", "Changes " + PRN(2607) + " and " + PRN(2626) + ", merged 14 Dec", GH, W.peak, W.fixed, gh),
+      make("2782", "Change " + PRN(2782) + ", merged 19 Dec", GH, W.fault, W.fixed2, gh),
+      make("2958", "Change " + PRN(2958) + ": most checks moved from the Mac to GitHub", "Checks on the Mac before sending, the typical time", W.macChecks, W.macChecksNow,
+        [{ name: "Checks before sending", id: "ready-checks", note: mixed }]),
+      make("2941", "Change " + PRN(2941) + ": the whole run on the Mac", "All checks on the Mac, waiting not counted, the typical time", W.macTotal, W.macTotalNow,
+        [{ name: "All checks on the Mac", id: "ready-total", note: mixed }])
     ];
   }
 
@@ -638,18 +566,19 @@
      wiki/projects/timings.md; www/scripts/build_times_golden.py GOLDEN_STEPS holds the same list). */
   const GOLDEN_STEPS = [["publications", "publications"], ["site-data", "site data"], ["site", "the full site"],
     ["wiring-deck", "wiring deck"], ["lcos-signal-plan", "LCOS signal plan"], ["card-template", "card template"]];
+  /* The page calls the golden gate the comparison with main. */
   /* Each golden gate build step over a range: {id, step, label, median, low, high, n}; median, low and high are null and
      n is 0 when the feed has no point of it in the range. */
   function goldenSteps(range, now) {
     return GOLDEN_STEPS.map(([step, words]) => {
       const id = "golden-step-" + step, st = stat(id, range, now);
-      return { id, step, label: "Golden gate build, " + words, median: st ? st.median : null, low: st ? st.low : null, high: st ? st.high : null, n: st ? st.n : 0 };
+      return { id, step, label: "Comparison copy, building " + words, median: st ? st.median : null, low: st ? st.low : null, high: st ? st.high : null, n: st ? st.n : 0 };
     });
   }
 
   window.HartBuildTimes = {
-    GOLDEN_STEPS, goldenSteps, PLATFORMS, setPlatform, platformLabel, noData, hostOf, platform: () => state.platform, RANGES, RANGE_WORDS, DEFAULT_RANGE, ROWS, MIN_N, CHECKS_CHANGE, setRange, range: () => state.range, windowOf, bestOf, load, series, stat, steps, newestOf, cpuStat, measures, tile, line, wall, sec, prSplit, recorded, outcomes, rows, event, fmt, dateLabel,
-    MARKS, figure, landMerges, landing, BASE_LABEL, MAIN_MIXED, mainStopped, span, spread, dailySpread, comparisons,
+    GOLDEN_STEPS, goldenSteps, RANGES, RANGE_WORDS, DEFAULT_RANGE, ROWS, MIN_N, CHECKS_CHANGE, setRange, range: () => state.range, windowOf, bestOf, load, series, stat, steps, newestOf, cpuStat, measures, line, wall, sec, prSplit, recorded, outcomes, rows, event, fmt, dateLabel,
+    MARKS, WORK_PARTS, figure, landMerges, landing, BASE_LABEL, MAIN_MIXED, mainStopped, span, spread, dailySpread, comparisons,
     feed: () => state.feed,
     onLoad: fn => { state.listeners.push(fn); },
     ready: load()
