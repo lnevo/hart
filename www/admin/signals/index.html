@@ -1317,7 +1317,8 @@ function hartDeploysInfo() {
     rows: hosts.map(([k, name]) => [name, (last[k].exit === 0 ? "Passed" : "Failed") + " · " + (hartWhen(last[k].at) || "·")]) };
 }
 
-// Ages only: no limit is set for them, so the lamp stays grey
+// Days a saved copy may age: a month between operating sessions is normal, 90 days is not (owner, 2026-12-30)
+const HART_BACKUP_WARN_DAYS = 30, HART_BACKUP_BAD_DAYS = 90;
 function hartBackupsInfo() {
   const hq = hartLive.hq;
   const ages = hq && hq.ok ? hq.data.backup_ages : null;
@@ -1325,7 +1326,9 @@ function hartBackupsInfo() {
   const rows = [["sts", "STS snapshot"], ["pi_tables", "Pi tables"], ["roster", "DecoderPro roster"], ["operations", "Operations Pro"]]
     .filter(([k]) => ages[k] && typeof ages[k].age_seconds === "number").map(([k, name]) => [name, Math.floor(ages[k].age_seconds / 86400)]);
   if (!rows.length) return hartNoReading();
-  return Object.assign(hartNoReading("Oldest " + Math.max(...rows.map(r => r[1])) + " d", rows.map(([n, d]) => [n, d + " d ago"])), { badge: "Age only" });
+  const oldest = Math.max(...rows.map(r => r[1]));
+  return { value: "Oldest " + oldest + " d", state: oldest > HART_BACKUP_BAD_DAYS ? "bad" : oldest > HART_BACKUP_WARN_DAYS ? "warn" : "ok",
+    rows: rows.map(([n, d]) => [n, d + " d ago"]) };
 }
 
 function hartNodeInfo(i) {
@@ -1378,7 +1381,7 @@ function selectNode(i, jump) {
   hartNetClear(box);
   const head = hartEl("div", null, { class: "head" });
   head.append(hartEl("small", "Signal detail"));
-  const badge = hartEl("span", info.state === "ok" ? "● Healthy" : info.state === "bad" ? "● Fault" : info.state === "warn" ? "● Warning" : "● " + (info.badge || "No reading"),
+  const badge = hartEl("span", info.state === "ok" ? "● Healthy" : info.state === "bad" ? "● Fault" : info.state === "warn" ? "● Warning" : "● No reading",
     { class: "push badge" + (info.state === "bad" ? " bad" : "") });
   if (info.state === "none") badge.style.color = "var(--dim)";
   if (info.state === "warn") badge.style.color = "var(--lamp-warn)";
