@@ -27,6 +27,8 @@ class MacSessions(unittest.TestCase):
         more = ("see /Volumes/Data/x", "fix /srv/www/x", "path $HOME/x", "box fe80::1", "a secret name")
         for title in ("fix /Users/x/y", "see ~/notes", "box 192.0.2.7", "mail a@b.c", "C:\\Users", *more):
             self.assertEqual(doing.plain(title, lambda text: "secret" in text), "", title)
+        self.assertEqual(doing.plain("fix the Pi at 10.0.0.150", lambda _t: False), "fix the Pi at 10.0.0.150")
+        self.assertEqual(doing.plain("ssh pi@10.0.0.150", lambda _t: False), "")
         self.assertEqual(doing.plain("www/home/ and factory/audit, 12:30", lambda _t: False)[:9], "www/home/")
 
 

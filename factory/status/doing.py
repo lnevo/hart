@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import decisions
 import engineer
 import job_lanes
 import job_record
@@ -107,7 +108,7 @@ def shown(when: datetime | None) -> str:
 
 def plain(text: str, hides: Hides) -> str:
     words = " ".join(re.sub(r"[*`]", "", text).split())
-    if not words or PRIVATE.search(words) or hides(words):
+    if not words or PRIVATE.search(decisions.without_lan(words)) or hides(words):
         return ""
     return words if len(words) <= TITLE_MOST else words[: TITLE_MOST - 1].rstrip() + "…"
 
