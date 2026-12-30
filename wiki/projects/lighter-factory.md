@@ -81,7 +81,7 @@ Sub-projects 1 to 3:
 Sub-project 5:
 
 - The signals where LCOS alone would be less restrictive than JMRI (21 cases, listed in #3683) are reviewed with the owner once the new track plan is in, not before (D1230-68b2). Count them again then.
-- The live STS still says West Lead for the Scale track. The repo's lists say Scale (#3694); sending them is a live write by the `sts-live` skill.
+- The live STS keeps West Lead on the SOUTH-SCALE track and in the CK1 job text: it means Barn and Scale together, and the crew knows it (owner, 2026-12-30). The repo's lists say Scale (#3694); do not send that wording to the live STS.
 
 ## Hand-off
 
