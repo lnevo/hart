@@ -1,4 +1,6 @@
-# The checks a clean clone can run. Submodules stay out except the public schematic-maps plugin (for the schematic
+# Whether a merge breaks main: what the repo ships still builds and matches, the data is valid, nothing private is
+# published, and the guards. The tests of how a script behaves run where the script is changed, not here (LOCAL_KINDS in
+# factory/check.sh). Submodules stay out except the public schematic-maps plugin (for the schematic
 # signals check) and, on the shards, the public sts-helpers (for test_cars_live_sts), and the portal build needs
 # the gitignored photo mirrors, so factory/check.sh skips it here (CI=true).
 name: check
@@ -109,7 +111,7 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = push ]; then
             needed="$RUNNER_TEMP/needed.out"
             { git diff -z --name-status HEAD^1 HEAD > "$RUNNER_TEMP/pushed-paths" &&
-              python3 factory/ci/select_checks.py -z --name-status --ci --github-output "$needed" \
+              python3 factory/ci/select_checks.py -z --name-status --github-output "$needed" \
                 < "$RUNNER_TEMP/pushed-paths" > /dev/null; } || rm -f "$needed"
             hit="$(python3 factory/ci/green_tree.py lookup --repo "$GITHUB_REPOSITORY" --pr-run "${PR_RUN:-}" \
               --pr-head "${PR_HEAD:-}" --pr-number "${PR_NUMBER:-}" --needed "$needed" \
@@ -133,7 +135,7 @@ jobs:
         run: |
           set -euo pipefail
           git diff -z --name-status HEAD^1 HEAD > "$RUNNER_TEMP/changed-paths"
-          python3 factory/ci/select_checks.py -z --name-status --ci --github-output "$RUNNER_TEMP/select.out" \
+          python3 factory/ci/select_checks.py -z --name-status --github-output "$RUNNER_TEMP/select.out" \
             < "$RUNNER_TEMP/changed-paths" > "$RUNNER_TEMP/selected"
           [ -s "$RUNNER_TEMP/selected" ]
           cat "$RUNNER_TEMP/select.out" >> "$GITHUB_OUTPUT"
@@ -507,6 +509,8 @@ jobs:
           CHECK_PLANNED_TO: ${{ runner.temp }}/check-planned.txt
           CHECK_GUARDS: elsewhere     # the guards job ran them
           CHECK_PLAN_ONLY: ${{ needs.plan.outputs.only }}   # empty but on a narrowed pull request: every job runs
+          # a pull request's public text check reads the files it changes; empty on a push: every tracked file
+          HART_PUBLIC_TEXT_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
           CHECK_TEST_SEED: ${{ needs.plan.outputs.test_seed }}   # a pull request's shuffled order; empty on a push
       # after a failed check.sh too, not when check.sh never ran
       - if: ${{ !cancelled() && (steps.checks.conclusion == 'success' || steps.checks.conclusion == 'failure') }}
@@ -539,6 +543,7 @@ jobs:
     env:
       KIND: ${{ needs.plan.outputs.kind }}
       CHECK_BASE: HEAD^1
+      HART_PUBLIC_TEXT_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         env:                    # a fetch that stands still fails and is tried again
@@ -554,7 +559,7 @@ jobs:
       - name: hart-python on PATH (the shebangs' Python)
         run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
       # The installed packages pyenv-warm saves on each push, restored only. The docs path installs too: the
-      # public text check reads PDFs with pypdf, and the docs unit tests may pick the portal suite (Pillow, openpyxl).
+      # public text check reads PDFs with pypdf.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |

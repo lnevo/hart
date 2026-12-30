@@ -23,9 +23,7 @@ import select_checks as sc
 
 CHECK_SH = (ROOT / "factory/check.sh").read_text(encoding="utf-8")
 GUARDS = "factory/audit/tests"
-HOSTS = "tools/hosts/tests"
 HART_OPS = "ops/hart-ops/tests"
-PORTAL = "www/scripts/tests"
 
 
 def tracked() -> list[str]:
@@ -33,8 +31,8 @@ def tracked() -> list[str]:
     return [p for p in out.split("\0") if p]
 
 
-def everything(ci: bool = False) -> tuple[frozenset[str], frozenset[str]]:
-    return frozenset(sc.step_reads()), frozenset(u.job for u in sc.units(ci))
+def everything() -> tuple[frozenset[str], frozenset[str]]:
+    return frozenset(sc.step_reads()), frozenset(u.job for u in sc.units())
 
 
 class Selects(unittest.TestCase):
@@ -45,7 +43,7 @@ class Selects(unittest.TestCase):
             self.assertIn(step, got.steps, path)
         for test in tests:
             self.assertTrue((ROOT / test).is_file(), test)
-            self.assertLessEqual(sc.jobs_of([test], False), got.units, f"{path} must run {test}")
+            self.assertLessEqual(sc.jobs_of([test]), got.units, f"{path} must run {test}")
 
     def test_the_site_crew_json_selects_its_check_and_both_ops_tests(self) -> None:
         self.assertRuns(
@@ -54,28 +52,6 @@ class Selects(unittest.TestCase):
             ("crew-json", "panels-schematic"),
         )
         self.assertIn("unit-hart-ops", sc.select(["www/data/crew.json"]).units)
-
-    def test_the_ops_trains_master_selects_test_check_locos(self) -> None:
-        self.assertRuns("ops/hart-ops/data/trains.csv", (f"{GUARDS}/test_check_locos.py",))
-
-    def test_every_unit_extra_job_is_a_kind_and_a_test_file(self) -> None:
-        sc.unit_decls.check_tables()
-        keys = {u.key for u in sc.units(False)}
-        self.assertEqual([], [k for k in (*sc.unit_decls.EXTRA, *sc.unit_decls.DOCS_K) if k not in keys])
-
-    def test_each_reader_added_to_unit_extra_selects_its_test(self) -> None:
-        for path, test in (
-            ("www/css/ai.css", f"{GUARDS}/test_ai_css_print.py"),
-            ("www/admin/vpn/index.html", f"{GUARDS}/test_passkey_sign_out.py"),
-            ("www/remote/jobs.json", f"{GUARDS}/test_remote_portal.py"),
-            ("www/library/lcos-sheets.html", f"{GUARDS}/test_lcos_head_rules_repo.py"),
-            ("www/briefing/index.html", f"{GUARDS}/test_ux_facts.py"),
-            ("www/option/index.html", f"{GUARDS}/test_static_page_share_image.py"),
-            ("www/library/repository-guide.html", f"{GUARDS}/test_golden_renames.py"),
-            ("docs/wiring/lcos/nodes/node-1.md", f"{GUARDS}/test_build_lcos_node_pages.py"),
-        ):
-            with self.subTest(path=path):
-                self.assertRuns(path, (test,))
 
     def test_a_website_change_is_narrow_and_keeps_what_always_runs(self) -> None:
         got = sc.select(["www/css/ai.css"])
@@ -87,15 +63,14 @@ class Selects(unittest.TestCase):
         self.assertLessEqual(sc.guards(), got.steps)
         self.assertEqual(9, len(sc.guards()))
         self.assertIn("public-text", got.steps)
-        self.assertLessEqual(sc.jobs_of([f"{GUARDS}/test_private_hosts.py"], False), got.units)
+        self.assertLessEqual(sc.jobs_of([f"{GUARDS}/test_private_hosts.py"]), got.units)
 
 
 class Everything(unittest.TestCase):
     def test_a_full_path_selects_everything(self) -> None:
-        for ci in (False, True):
-            got = sc.select(["www/css/ai.css", "factory/check.sh"], ci)
-            self.assertTrue(got.everything)
-            self.assertEqual(everything(ci), (got.steps, got.units))
+        got = sc.select(["www/css/ai.css", "factory/check.sh"])
+        self.assertTrue(got.everything)
+        self.assertEqual(everything(), (got.steps, got.units))
 
     def test_an_empty_list_and_an_unmapped_path_select_everything(self) -> None:
         for paths in ([], ["", " "], ["newfolder/page.html"], ["www/index.html", "newfolder/deeper/data.csv"]):
@@ -150,10 +125,9 @@ class Mixed(unittest.TestCase):
 
     def test_the_docs_base_is_the_docs_only_path(self) -> None:
         steps, jobs = sc.kind_base("docs")
-        self.assertEqual(sc.docs_steps(), steps & sc.docs_steps())
+        self.assertEqual(sc.docs_steps(), steps)
         self.assertLessEqual({"repo-guide", "jmri-additions", "docs-index", "public-text"}, steps)
-        self.assertTrue(jobs)
-        self.assertLessEqual(sc.jobs_of([f"{GUARDS}/test_check_docs_only.py"], False), jobs)
+        self.assertFalse(jobs)
 
 
 class Names(unittest.TestCase):
@@ -173,22 +147,23 @@ class Names(unittest.TestCase):
         files = set(re.findall(r"^\s*unit_files (unit-[\w-]+) (\S+)", CHECK_SH, re.M))
         folders = set(re.findall(r"^\s*unit_folder (unit-[\w-]+) ", CHECK_SH, re.M))
         literal = set(re.findall(r'^\s*unit "?(unit-[\w-]+(?: [a-z_]\w*)?)\b[^\n]*?discover', CHECK_SH, re.M))
-        literal |= set(re.findall(r"^\s*unit (unit-mimic) ", CHECK_SH, re.M)) | {"unit-hart-ops"}
-        literal.discard(sc.JMRI)
-        kind_folder = dict(files)
-        for ci in (False, True):
-            names = {u.job for u in sc.units(ci)}
-            self.assertLessEqual(literal | {k for k in folders if k != sc.JMRI or ci}, names, f"ci={ci}")
-            self.assertEqual(ci, sc.JMRI in names, "unit-jmri is one job in CI and one per file elsewhere")
-            for u in sc.units(ci):
-                kind, _, rest = u.job.partition(" ")
-                with self.subTest(job=u.job, ci=ci):
-                    if u.job in literal | folders:
-                        continue
-                    self.assertTrue(kind in kind_folder or (kind == sc.JMRI and not ci), u.job)
-                    self.assertTrue(all((ROOT / test).is_file() for test in u.tests), u.job)
-                    if rest != "tiny" and not rest.startswith("layout-editor"):
-                        self.assertEqual((Path(u.tests[0]).stem,), (rest.split(".")[0],), u.job)
+        literal.add("unit-hart-ops")
+        kinds = {kind for kind, _ in files}
+        self.assertLessEqual(literal | folders, {u.job for u in sc.units()})
+        for u in sc.units():
+            kind, _, rest = u.job.partition(" ")
+            with self.subTest(job=u.job):
+                if u.job in literal | folders:
+                    continue
+                self.assertIn(kind, kinds)
+                self.assertTrue(all((ROOT / test).is_file() for test in u.tests), u.job)
+                if rest != "tiny":
+                    self.assertEqual((Path(u.tests[0]).stem,), (rest.split(".")[0],), u.job)
+
+    def test_ci_runs_only_the_kept_files_of_the_local_kinds(self) -> None:
+        local = [t for u in sc.units() if u.job.split(" ")[0] in sc._words("LOCAL_KINDS") for t in u.tests]
+        self.assertEqual(set(sc.kept()), set(local))
+        self.assertIn(f"{GUARDS}/test_private_hosts.py", local)
 
     def test_tiny_jobs_hold_the_files_no_solo_line_names(self) -> None:
         solo = sc._solo()
@@ -196,7 +171,7 @@ class Names(unittest.TestCase):
             if u.job.endswith(" tiny"):
                 self.assertNotIn(u.key, solo, u.job)
                 self.assertNotIn(Path(u.tests[0]).name, sc._words("SLOW"), u.job)
-        self.assertTrue(any(u.job == "unit-guards tiny" for u in sc.units()))
+        self.assertTrue(any(u.job == "unit-portal tiny" for u in sc.units()))
 
     def test_a_bad_kind_table_is_refused(self) -> None:
         saved = sc.BASE_CSV
@@ -235,12 +210,11 @@ class Reachable(unittest.TestCase):
                     self.assertIn(job, sc.declared_hits([path])[0])
 
     def test_every_unit_job_is_selected_by_a_path_of_its_own_declaration(self) -> None:
-        for ci in (False, True):
-            for u in sc.units(ci):
-                with self.subTest(job=u.job, ci=ci):
-                    path = self.a_file_under(u.reads)
-                    self.assertIsNotNone(path, f"{u.job}: no tracked file matches its declaration")
-                    self.assertIn(u.job, sc.declared_hits([path or ""], ci)[1])
+        for u in sc.units():
+            with self.subTest(job=u.job):
+                path = self.a_file_under(u.reads)
+                self.assertIsNotNone(path, f"{u.job}: no tracked file matches its declaration")
+                self.assertIn(u.job, sc.declared_hits([path or ""])[1])
 
 
 class Cli(unittest.TestCase):
@@ -258,7 +232,7 @@ class Cli(unittest.TestCase):
         self.assertEqual(0, run.returncode, run.stderr)
         self.assertIn("crew-json", run.stdout.splitlines())
         self.assertIn("unit-hart-ops", run.stdout.splitlines())
-        run = self.run_cli("www/data/crew.json\0", "-z", "--ci")
+        run = self.run_cli("www/data/crew.json\0", "-z")
         self.assertEqual(0, run.returncode, run.stderr)
         self.assertIn("crew-json", run.stdout.splitlines())
         self.assertNotIn("unit-cats", run.stdout.splitlines())
@@ -266,13 +240,13 @@ class Cli(unittest.TestCase):
     def names(self, text: str) -> list[str]:
         out = io.StringIO()
         with mock.patch("sys.stdin", io.StringIO(text)), redirect_stdout(out):
-            self.assertEqual(0, sc.main(["-z", "--name-status", "--ci"]))
+            self.assertEqual(0, sc.main(["-z", "--name-status"]))
         return out.getvalue().splitlines()
 
     def test_only_edited_files_narrow_and_any_other_status_runs_everything(self) -> None:
         narrow = self.names("M\0www/css/ai.css\0M\0www/index.html\0")
         self.assertNotIn("unit-cats", narrow)
-        every = set(sc.queued_names(sc.everything(True, "all"), True))
+        every = set(sc.queued_names(sc.everything("all")))
         for text in (
             "A\0www/new.html\0",
             "D\0www/old.html\0",
@@ -293,10 +267,8 @@ class Cli(unittest.TestCase):
                 redirect_stdout(io.StringIO()),
                 redirect_stderr(io.StringIO()),
             ):
-                self.assertEqual(2, sc.main(["-z", "--name-status", "--ci"]))
-        self.assertEqual(
-            2, self.run_cli("M\0", "-z", "--name-status", "--ci").returncode, "the process's own exit code"
-        )
+                self.assertEqual(2, sc.main(["-z", "--name-status"]))
+        self.assertEqual(2, self.run_cli("M\0", "-z", "--name-status").returncode, "the process's own exit code")
 
     def test_a_bad_call_is_exit_2(self) -> None:
         self.assertEqual(2, self.run_cli("", "--bad").returncode)

@@ -23,16 +23,15 @@ ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/ci")
 import select_checks as sc
 import shards
-import unit_decls
 from test_check_yml_caches import jobs
 from test_check_yml_plan import step
 
 WEBSITE = ["www/css/ai.css", "www/index.html"]
 
 
-def queue(ci: bool = True) -> list[str]:
+def queue() -> list[str]:
     """Every name check.sh queues in CI, once."""
-    return sc.queued_names(sc.everything(ci, "all"), ci)
+    return sc.queued_names(sc.everything("all"))
 
 
 def kept(only: str, names: list[str]) -> list[str]:
@@ -43,12 +42,12 @@ def kept(only: str, names: list[str]) -> list[str]:
 
 class OneShardWebsitePlan(unittest.TestCase):
     def test_it_holds_every_portal_job_every_guard_and_every_enforcer_exactly_once(self) -> None:
-        plan = sc.plan(WEBSITE, ci=True)
+        plan = sc.plan(WEBSITE)
         self.assertEqual(1, plan.shards)
         ran = kept(plan.only, queue())
-        portal = {u.job for u in sc.units(True) if re.match(r"unit-portal( |$)", u.job)}
+        portal = {u.job for u in sc.units() if re.match(r"unit-portal( |$)", u.job)}
         self.assertGreater(len(portal), 3)
-        enforcers = sc.jobs_of(sc.enforcer_tests(), True)
+        enforcers = sc.jobs_of(sc.enforcer_tests())
         self.assertGreater(len(enforcers), 10)
         for name in sorted(portal | sc.guards() | enforcers | {"public-text"}):
             with self.subTest(job=name):
@@ -56,9 +55,9 @@ class OneShardWebsitePlan(unittest.TestCase):
         self.assertEqual(len(ran), len(set(ran)))
 
     def test_it_holds_what_the_selection_names_and_nothing_else(self) -> None:
-        got = sc.select(WEBSITE, True)
-        ran = kept(sc.plan(WEBSITE, True).only, queue())
-        self.assertEqual(sorted(sc.queued_names(got, True)), sorted(ran))
+        got = sc.select(WEBSITE)
+        ran = kept(sc.plan(WEBSITE).only, queue())
+        self.assertEqual(sorted(sc.queued_names(got)), sorted(ran))
         self.assertIn("portal skipped in CI", ran)
         self.assertNotIn("portal", ran)
 
@@ -72,7 +71,7 @@ class EverythingPlan(unittest.TestCase):
     def test_a_full_path_plans_three_shards_and_no_only(self) -> None:
         for paths in (["factory/check.sh"], ["www/index.html", "tools/a.py"], [], ["newfolder/x.dat"]):
             with self.subTest(paths=paths):
-                self.assertEqual(sc.Plan(3, ""), sc.plan(paths, True))
+                self.assertEqual(sc.Plan(3, ""), sc.plan(paths))
 
     def run_main(self, text: str, out: Path, *args: str) -> int:
         with (
@@ -80,7 +79,7 @@ class EverythingPlan(unittest.TestCase):
             redirect_stdout(io.StringIO()),
             redirect_stderr(io.StringIO()),
         ):
-            return sc.main(["-z", "--ci", "--github-output", str(out), *args])
+            return sc.main(["-z", "--github-output", str(out), *args])
 
     def test_the_outputs_are_written_whole_and_only_on_success(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -111,7 +110,7 @@ class EverythingPlan(unittest.TestCase):
         self.assertIn("git diff -z --name-status HEAD^1 HEAD", select)
         self.assertNotIn("--name-only", select)
         self.assertNotIn("--no-renames", select)
-        self.assertIn("python3 factory/ci/select_checks.py -z --name-status --ci --github-output", select)
+        self.assertIn("python3 factory/ci/select_checks.py -z --name-status --github-output", select)
         self.assertLess(select.index("[ -s "), select.index('>> "$GITHUB_OUTPUT"'), "empty output must write nothing")
         self.assertNotIn('--github-output "$GITHUB_OUTPUT"', select)
         shard = found["shard"]
@@ -125,26 +124,26 @@ class EverythingPlan(unittest.TestCase):
 
 
 class MadeUpChangeSets(unittest.TestCase):
-    """The history holds no change of one kind alone, so these are made up: the names select_checks returns with
-    ci=True that each must hold, and some it must not."""
+    """The history holds no change of one kind alone, so these are made up: the names select_checks returns
+    that each must hold, and some it must not."""
 
     def assertPlan(self, paths: list[str], must: set[str], must_not: set[str]) -> None:
-        got = sc.select(paths, True)
-        names = set(sc.queued_names(got, True))
+        got = sc.select(paths)
+        names = set(sc.queued_names(got))
         self.assertFalse(got.everything, paths)
         self.assertEqual(set(), must - names, f"{paths} must select")
         self.assertEqual(set(), must_not & names, f"{paths} must not select")
-        self.assertEqual(1, sc.plan(paths, True).shards)
+        self.assertEqual(1, sc.plan(paths).shards)
         self.assertEqual(set(), {"public-text", "ruff", "rulings"} - names, "what every kind runs")
 
     def test_website_a_stylesheet(self) -> None:
         self.assertPlan(
             ["www/css/ai.css"],
-            {"portal skipped in CI", "unit-portal tiny", "unit-guards tiny"},
+            {"portal skipped in CI", "unit-portal tiny", "unit-guards test_private_hosts"},
             {
                 "crew-json",
                 "unit-hart-ops",
-                "unit-jmri-scripts",
+                "unit-guards tiny",
                 "unit-cats",
                 "unit-wiring",
                 "unit-anyrail",
@@ -157,16 +156,15 @@ class MadeUpChangeSets(unittest.TestCase):
         self.assertPlan(
             ["www/data/crew.json"],
             {"crew-json", "panels-schematic", "unit-hart-ops", "portal skipped in CI", "unit-portal tiny"},
-            {"unit-jmri-scripts", "unit-cats", "unit-wiring", "unit-anyrail", "layout-runner", "roster-locos"},
+            {"unit-cats", "unit-wiring", "unit-anyrail", "layout-runner", "roster-locos"},
         )
 
     def test_ops_the_trains_master(self) -> None:
         self.assertPlan(
             ["ops/hart-ops/data/trains.csv"],
-            {"hart-trains", "train-symbols", "data-schemas", "unit-hart-ops", "unit-guards test_check_locos"},
+            {"hart-trains", "train-symbols", "data-schemas", "unit-hart-ops"},
             {
                 "unit-portal tiny",
-                "unit-jmri-scripts",
                 "unit-cats",
                 "unit-wiring",
                 "layout-runner",
@@ -180,7 +178,6 @@ class MadeUpChangeSets(unittest.TestCase):
             {"loco-refs", "roster-locos", "fleet-gallery", "data-schemas", "unit-hart-ops"},
             {
                 "unit-portal tiny",
-                "unit-jmri-scripts",
                 "unit-cats",
                 "unit-wiring",
                 "unit-anyrail",
@@ -191,13 +188,8 @@ class MadeUpChangeSets(unittest.TestCase):
     def test_layout_paths_run_everything_on_three_shards(self) -> None:
         for paths in (["jmri/layouts/hart/output/tables.xml"], ["cats/hart_trains.csv"], ["www/css/ai.css", "cats/a"]):
             with self.subTest(paths=paths):
-                self.assertTrue(sc.select(paths, True).everything)
-                self.assertEqual(sc.Plan(3, ""), sc.plan(paths, True))
-
-    def test_the_ops_roads_list_runs_the_fleet_gallery_test(self) -> None:
-        got = sc.select(["ops/hart-ops/data/roads.csv"], True)
-        self.assertFalse(got.everything)
-        self.assertLessEqual(sc.jobs_of(["factory/audit/tests/test_check_fleet_gallery.py"], True), got.units)
+                self.assertTrue(sc.select(paths).everything)
+                self.assertEqual(sc.Plan(3, ""), sc.plan(paths))
 
     def test_both_sides_of_a_rename_and_a_mix_with_docs_stay_narrow(self) -> None:
         self.assertPlan(["www/css/ai.css", "www/css/ai-old.css"], {"unit-portal tiny"}, {"unit-cats"})
@@ -207,7 +199,7 @@ class MadeUpChangeSets(unittest.TestCase):
 
     def test_one_code_path_makes_any_of_them_everything(self) -> None:
         for paths in (["www/css/ai.css", "www/scripts/x.py"], ["ops/hart-ops/data/trains.csv", "tools/a.sh"]):
-            self.assertEqual(3, sc.plan(paths, True).shards, paths)
+            self.assertEqual(3, sc.plan(paths).shards, paths)
 
 
 class RulingEnforcers(unittest.TestCase):
@@ -217,16 +209,11 @@ class RulingEnforcers(unittest.TestCase):
         for f in files:
             with self.subTest(file=f):
                 self.assertTrue((ROOT / f).is_file())
-                self.assertTrue(sc.jobs_of([f], True) <= sc.always(True)[1])
-
-    def test_unit_hosts_keeps_every_code_pattern_but_factory(self) -> None:
-        hosts = unit_decls.BY_KIND["unit-hosts"]
-        dropped = [p for p in unit_decls.CODE if p not in hosts and not p.startswith("factory/")]
-        self.assertEqual([], dropped, "a unit_decls.CODE pattern is missing from unit-hosts in unit_reads.csv")
+                self.assertTrue(sc.jobs_of([f]) <= sc.always()[1])
 
     def test_a_website_change_skips_the_deploy_and_layout_jobs_nothing_of_it_reads(self) -> None:
-        got = sc.select(["www/css/ai.css"], True)
-        for kind in ("unit-jmri-scripts", "unit-cats", "unit-wiring", "unit-anyrail"):
+        got = sc.select(["www/css/ai.css"])
+        for kind in ("unit-cats", "unit-wiring", "unit-anyrail"):
             self.assertNotIn(kind, got.units)
 
     def test_every_step_a_ruling_names_runs_with_every_kind(self) -> None:
@@ -234,9 +221,9 @@ class RulingEnforcers(unittest.TestCase):
         self.assertIn("wiring-json", steps)
         for paths in (["www/css/ai.css"], ["ops/hart-ops/data/roads.csv"], ["wiki/projects/rerail.md"]):
             with self.subTest(paths=paths):
-                got = sc.select(paths, True)
+                got = sc.select(paths)
                 self.assertLessEqual(
-                    {"portal skipped in CI" if s == "portal" else s for s in steps}, set(sc.queued_names(got, True))
+                    {"portal skipped in CI" if s == "portal" else s for s in steps}, set(sc.queued_names(got))
                 )
 
     def test_a_ruling_step_that_is_no_step_is_refused(self) -> None:
@@ -336,9 +323,9 @@ class CheckVerdict(unittest.TestCase):
                 mock.patch("sys.stdin", io.StringIO("M\0www/css/ai.css\0")),
                 redirect_stdout(io.StringIO()),
             ):
-                self.assertEqual(0, sc.main(["-z", "--name-status", "--ci", "--github-output", str(out)]))
+                self.assertEqual(0, sc.main(["-z", "--name-status", "--github-output", str(out)]))
             lines = dict(line.split("=", 1) for line in out.read_text(encoding="utf-8").splitlines())
-            selected = sc.queued_names(sc.select(["www/css/ai.css"], True), True)
+            selected = sc.queued_names(sc.select(["www/css/ai.css"]))
             self.assertEqual([n for n in selected if n not in sc.guards()], lines["names"].split("\t"))
         self.assertIn("names: ${{ steps.select.outputs.names }}", (ROOT / ".github/workflows/check.yml").read_text())
         self.assertIn("SELECTED: ${{ needs.plan.outputs.names }}", step(jobs()["check"], "results"))
@@ -375,7 +362,7 @@ class NarrowedMerge(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp, "out")
             with mock.patch("sys.stdin", io.StringIO(f"M\0{path}\0")), redirect_stdout(io.StringIO()):
-                self.assertEqual(0, sc.main(["-z", "--name-status", "--ci", "--github-output", str(out)]))
+                self.assertEqual(0, sc.main(["-z", "--name-status", "--github-output", str(out)]))
             lines = dict(line.split("=", 1) for line in out.read_text(encoding="utf-8").splitlines())
         return checked_out_queue(lines["only"]), lines["names"].split("\t")
 

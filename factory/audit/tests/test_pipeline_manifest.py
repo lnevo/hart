@@ -295,10 +295,6 @@ class DocsChecksShTest(unittest.TestCase):
                 '  [[ -z "${STUB_MANIFEST_FAIL:-}" ]] || { echo "manifest.py: stub error" >&2; exit 1; }\n'
                 '  printf %s "$STUB_DOCS"; exit 0\n'
                 "fi\n"
-                'if [[ "$1" == factory/ci/docs_unit_tests.py ]]; then\n'
-                '  [[ -z "${STUB_UNITS_FAIL:-}" ]] || { echo "docs_unit_tests.py: stub error" >&2; exit 1; }\n'
-                '  printf %s "${STUB_UNITS-unit-x python3 -m unittest discover -s t -p test_x.py}"; exit 0\n'
-                "fi\n"
                 'if [[ "$1" == factory/ci/unit_env.py ]]; then\n'
                 '  [[ -z "${STUB_UNIT_ENV_FAIL:-}" ]] || { echo "unit_env.py: stub error" >&2; exit 1; }\n'
                 '  [[ "${2:-}" != --defaults ]] || { echo HART_EVENTS_DIR=off; exit 0; }\n'
@@ -331,17 +327,13 @@ class DocsChecksShTest(unittest.TestCase):
         self.assertTrue(all(r.startswith("-m unittest") for r in ran[len(scripts) :]), ran)
         self.assertGreater(len(ran), len(scripts))
         skipped = self.run_docs(STUB_DOCS="a python3 tools/a.py\nb python3 tools/b.py\n", DOCS_SKIP="a")
-        self.assertEqual(["tools/b.py", "-m"], re.findall(r"^ran (\S+)", skipped.stdout, re.M), skipped.stdout)
+        self.assertEqual(["tools/b.py", "-m", "-m"], re.findall(r"^ran (\S+)", skipped.stdout, re.M), skipped.stdout)
 
     def test_a_manifest_that_fails_or_lists_nothing_runs_nothing(self) -> None:
         for env, said in (
             ({"STUB_MANIFEST_FAIL": "1", "STUB_DOCS": ""}, "jobs check --docs-only failed"),
             ({"STUB_DOCS": ""}, "--docs-only listed no check"),
             ({"STUB_DOCS": "\n\n"}, "--docs-only listed no check"),
-            # a run with no unit test to run fails, before any check, as an empty manifest list does
-            ({"STUB_DOCS": "a python3 tools/a.py\n", "STUB_UNITS": ""}, "listed no unit test"),
-            ({"STUB_DOCS": "a python3 tools/a.py\n", "STUB_UNITS": " \n"}, "listed no unit test"),
-            ({"STUB_DOCS": "a python3 tools/a.py\n", "STUB_UNITS_FAIL": "1"}, "docs_unit_tests.py failed"),
             ({"STUB_DOCS": "a python3 tools/a.py\n", "STUB_UNIT_ENV_FAIL": "1"}, "unit_env.py listed no variable"),
             ({"STUB_DOCS": "a python3 tools/a.py\n", "STUB_FORCED": "no equals"}, "--forced listed no NAME=value"),
             (
@@ -388,10 +380,11 @@ CHECK_SH_MACHINERY = {
     "factory/ci/unit_env.sh",
     "factory/ci/notices.sh",  # why: a passing job's NOTICE lines become CI warnings; it runs no check
     "factory/ci/unit_order.py",  # why: runs a unit job's own unittest arguments in a seeded order; it adds no check
+    "factory/ci/select_checks.py",  # why: --kept lists the unit test files of LOCAL_KINDS that CI runs; it adds no check
     "factory/ci/unit_batch.py",  # why: runs a folder's tiny test files as one job, each named; it adds no check
 }
 SCRIPT_RE = re.compile(r"[\w$\"{}./*-]*/[\w*.-]*\.(?:py|sh)\b")
-TEST_GLOB_RE = re.compile(r'(?:"\$JMRI_TESTS"|"\$dir"|[\w/]+/tests)/test\*\.py')
+TEST_GLOB_RE = re.compile(r'(?:"\$JMRI_TESTS"|"\$dir"|[\w/-]+/tests)/test\*\.py')
 # the only `later` calls with a command of their own: unit()'s, the manifest's static lines (run_line, the panels
 # jobs first), its own lines and the placeholders that run nothing (true)
 LATER_OK = re.compile(
