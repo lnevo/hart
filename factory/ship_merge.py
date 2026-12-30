@@ -579,14 +579,23 @@ def update_pins(main: Path) -> str:
     return f"submodule pins: left alone, {'; '.join(kept.values())}" if kept else "submodule pins: updated"
 
 
-def after_green(repo: Path, number: int, sha: str, branch: str = "") -> None:
+def clear_worktree(repo: Path, branch: str) -> tuple[str, str]:
+    """What became of the merged PR's worktree, and the command that removes it when this runs inside it."""
+    if not branch:
+        return "worktree: PR branch unknown, none removed", ""
+    try:
+        said = "; ".join(ship_tidy.sweep(repo, branch))
+    except (ShipError, OSError, subprocess.SubprocessError) as exc:
+        return f"worktree: not removed ({str(exc).splitlines()[0]})", ""
+    inside = re.search(r"waiting (\S+): it is the current folder", said)
+    return said, f"; clean up from the main checkout: make wt-rm WT={inside[1]}" if inside else ""
+
+
+def after_green(repo: Path, number: int, sha: str) -> None:
     main = main_checkout(repo)
     note(number, fast_forward(main))
     try:
         note(number, update_pins(main))
-        note(
-            number, "; ".join(ship_tidy.sweep(repo, branch)) if branch else "worktree: PR branch unknown, none removed"
-        )
         note(number, ship_tidy.warm_golden(main))
     except (ShipError, OSError, subprocess.SubprocessError) as exc:
         note(number, f"housekeeping after the merge: stopped ({str(exc).splitlines()[0]})")
@@ -614,11 +623,13 @@ def land_wait(repo: Path, number: int) -> int:
         note(number, f"PR #{number} merged, but {why}: look at what make land did not check")
     ship_rows.landed(number)
     ship_rows.merge_event(number, sha, pr.get("body", ""))
+    said, clean = clear_worktree(repo, pr.get("headRefName", ""))
+    note(number, said)
     code, red = watch_main(repo, sha)
     if code:
         leave_site(repo, number, sha)
     if code == 5:
-        return finish(number, 5, f"merged {sha}, main's push run not watched to the end")
+        return finish(number, 5, f"merged {sha}, main's push run not watched to the end{clean}")
     if code == 4:
         if starts_red(repo, red):
             text = f"main's check failed on run {red.get('databaseId')} ({red.get('url')}) after PR #{number} merged: main needs a fix before more merges (PR #{number} fixes forward or one PR reverts it)."
@@ -628,6 +639,6 @@ def land_wait(repo: Path, number: int) -> int:
                 if ship_rows.noticed(key)
                 else event("notice", text, trigger="main-red", key=key, pr=number)
             )
-        return finish(number, 4, f"merged {sha}, main red")
-    after_green(repo, number, sha, pr.get("headRefName", ""))
-    return finish(number, 6 if why else 0, f"merged {sha}, main green" + (f", but {why}" if why else ""))
+        return finish(number, 4, f"merged {sha}, main red{clean}")
+    after_green(repo, number, sha)
+    return finish(number, 6 if why else 0, f"merged {sha}, main green" + (f", but {why}" if why else "") + clean)

@@ -22,9 +22,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/agent", "factory", root=hartlib.root.find_root(__file__))
 import events  # noqa: E402
 from context_monitor import write_text_atomic  # noqa: E402
-from hartlib.core.paths import main_checkout  # noqa: E402
 import pr_owner  # noqa: E402
-import ship_locks  # noqa: E402
 
 CHECK_WORKFLOW = "check"
 NOT_RECHECKED = ("main-red", "api-balance-old")
@@ -34,19 +32,15 @@ GH_TIMEOUT = 60
 FAILED = ("failure", "timed_out", "startup_failure")
 # why: the alarms left once the GitHub issue was retired (decision 5); old guard-repeat or lane-late events stay unshown
 SITE_FAILED = "site-deploy-failed"  # why: land_site.TRIGGER
-ALARMS = ("main-red", "portal-stale", "worktree-kept", "pr-unlanded", SITE_FAILED, "api-balance-old")
+ALARMS = ("main-red", "portal-stale", "pr-unlanded", SITE_FAILED, "api-balance-old")
 PORTAL_STAMP = Path.home() / ".cache" / "hart" / "status" / "last-build.json"
 PORTAL_SEEN = PORTAL_STAMP.with_name("stale-seen.json")  # why: the stale stamp the last hourly check read
 PORTAL_STALE = timedelta(minutes=10)  # why: cron builds every minute; ten missed runs is a stopped build
-SWEEP_REPORT = Path.home() / ".cache" / "hart" / "housekeeping" / "sweep.json"  # why: housekeeping.save_report
-KEPT_AFTER = timedelta(hours=24)  # why: wiki/projects/housekeeping-rest.md: a leftover over a day raises a notice
-MOVED_AFTER = timedelta(hours=26)  # why: a merged tree with changes is moved by the first hourly sweep after 24 hours
-# why: who hears of a worktree the sweep left (its codes are in factory/ship_report.py). Nobody: an open PR. The owner,
-# why: after KEPT_AFTER: a "kept" one that is no live work. The lead: any other after WAITED, or at once with no time
+# why: the codes of factory/ship_report.py that are live work; the lead hears of a worktree that stays past WAITED, or
+# why: that has no readable time, but not of an open PR nor of one the sweep kept for another reason
 LIVE_WORK = frozenset({"open-pr", "no-pr-ahead", "no-pr-dirty", "reused"})  # why: the report card counts none either
 WAITED = timedelta(days=7)
 REPORT_FRESH = timedelta(hours=3)  # why: hourly runs; an older report names worktrees that may be gone
-LIST_TIMEOUT = 3  # why: git worktree list runs in the UserPromptSubmit hook; a slower answer keeps the alarm shown
 SHOWN_HEAD = "Owner alarms (shown once in this session; tell the owner, they are not questions):"
 
 Run = Callable[..., "subprocess.CompletedProcess[str]"]
@@ -56,7 +50,6 @@ class Notice(NamedTuple):
     trigger: str
     key: str
     text: str
-    where: str = ""  # why: a kept worktree's path relative to the main checkout, so the show-time recheck can stat it
 
 
 def run_cmd(args: list[str], **kw: Any) -> subprocess.CompletedProcess[str]:
@@ -153,43 +146,23 @@ def read_report(path: Path, now: datetime) -> list[Any]:
     return entries if isinstance(entries, list) else []
 
 
-def under(path: str, checkout: Path) -> str:
-    # why: the sweep also keeps submodule worktrees and worktrees outside .claude/worktrees; outside the checkout is ""
-    try:
-        return Path(path).relative_to(checkout).as_posix()
-    except ValueError:
-        return ""
-
-
-def overdue(entries: Iterable[Any], now: datetime, who: str) -> list[tuple[str, Mapping[str, Any]]]:
+def overdue(entries: Iterable[Any], now: datetime) -> list[str]:
     found = []
     for e in entries:
         if not isinstance(e, Mapping) or e.get("action") not in ("kept", "waiting") or e.get("reason") == "open-pr":
             continue
-        hears, limit = "lead", WAITED
-        if e["action"] == "kept" and e.get("reason") not in LIVE_WORK:
-            hears, limit = "owner", MOVED_AFTER if e.get("reason") == "dirty" else KEPT_AFTER
         try:
-            late = now - datetime.fromisoformat(str(e.get("since"))) >= limit
+            age = now - datetime.fromisoformat(str(e.get("since")))
+            late = age >= WAITED and (e["action"] == "waiting" or e.get("reason") in LIVE_WORK)
         except (TypeError, ValueError):
-            hears, late = "lead", True
-        if late and hears == who:
-            found.append((os.path.basename(str(e.get("path", "")).rstrip("/")), e))
-    return found
-
-
-def worktrees_kept(entries: Iterable[Any], now: datetime, checkout: Path | None = None) -> list[Notice]:
-    found = []
-    base = checkout or main_checkout()
-    for name, e in overdue(entries, now, "owner"):  # why: a name, no path; the portal reads the event log
-        text = f"Worktree {name} has been kept over 24 hours ({e.get('reason')}); the sweep's kept line says why."
-        where = under(str(e.get("path", "")), base)
-        found.append(Notice("worktree-kept", f"worktree-kept:{name}:{e.get('since')}", text, where))
+            late = True
+        if late:
+            found.append(f"{os.path.basename(str(e.get('path', '')).rstrip('/'))} ({e.get('reason')})")
     return found
 
 
 def lead_lines(entries: Iterable[Any], now: datetime) -> list[str]:
-    names = [f"{name} ({e.get('reason')})" for name, e in overdue(entries, now, "lead")]
+    names = overdue(entries, now)
     said = f"{len(names)} worktree(s) stay over {WAITED.days} days or have no readable time: {', '.join(names)}"
     return [f"For the lead: {said}; see ~/.cache/hart/housekeeping/housekeeping.log"] if names else []
 
@@ -213,14 +186,13 @@ def raise_new(found: list[Notice], evs: Iterable[Mapping[str, Any]], dry_run: bo
     lines = [f"{'would raise' if dry_run else 'raised'}: {n.trigger}: {n.text}" for n in new]
     if not dry_run:
         for n in new:
-            events.append("notice", n.text, trigger=n.trigger, key=n.key, where=n.where)
+            events.append("notice", n.text, trigger=n.trigger, key=n.key)
     return lines or ["owner alarms: none new"]
 
 
 def check(dry_run: bool, now: datetime, run: Run = run_cmd) -> list[str]:
     found: list[Notice] = []
     lines: list[str] = []
-    found += worktrees_kept(read_report(SWEEP_REPORT, now), now)
     try:
         found += stale_reading(now, PORTAL_STAMP, PORTAL_SEEN, dry_run=dry_run)
     except OSError as err:
@@ -241,87 +213,8 @@ def resolved_file(shown: Path | None = None) -> Path:
     return shown_file("x", shown).parent.with_name("resolved")
 
 
-class Recheck(NamedTuple):
-    # why: HK-L8: an alarm is read again at show time with a path stat, a small file read or one git worktree list
-    checkout: Path
-    stamp: Path
-    run: Run = run_cmd
-
-
-Listed = Callable[[], "frozenset[str] | None"]
-
-
-def tree_names(porcelain: str) -> set[str]:
-    # why: a worktree is known by its folder's name or its branch's last part (agent/claude/<topic>)
-    names = set()
-    for block in porcelain.split("\n\n")[1:]:
-        fields = dict(line.partition(" ")[::2] for line in block.splitlines())
-        if "prunable" in fields or ship_locks.held(fields.get("worktree", "")):
-            continue  # why: git lists a worktree whose folder is gone as prunable until it is pruned
-        names.add(os.path.basename(fields.get("worktree", "").rstrip("/")))
-        names.add(fields.get("branch", "").rsplit("/", 1)[-1])
-    return names - {""}
-
-
-def submodule_trees(checkout: Path) -> set[str]:
-    # why: the main checkout's list leaves out submodule worktrees; .git/modules/<path>/worktrees/<id>/ names them
-    names = set()
-    modules = checkout / ".git" / "modules"
-    for meta in [*modules.glob("*/worktrees/*"), *modules.glob("*/*/worktrees/*")]:
-        try:
-            gitdir = Path((meta / "gitdir").read_text(encoding="utf-8").strip())
-            head = (meta / "HEAD").read_text(encoding="utf-8").strip()
-        except (OSError, ValueError):
-            names.add(meta.name)  # why: an unreadable entry keeps its alarm, as a failed git list does
-            continue
-        if not os.path.lexists(gitdir.parent):
-            continue  # why: the folder is gone, as git's prunable mark says for the main checkout's worktrees
-        names |= {meta.name, gitdir.parent.name, head.rsplit("/", 1)[-1] if head.startswith("ref: ") else ""}
-    return names - {""}
-
-
-def listed_trees(checkout: Path, run: Run = run_cmd) -> frozenset[str] | None:
-    # why: None when git cannot answer; the caller then shows the alarm and does not resolve it
-    try:
-        done = run(["git", "-C", str(checkout), "worktree", "list", "--porcelain"], timeout=LIST_TIMEOUT)
-    except (OSError, subprocess.SubprocessError):
-        return None
-    if done.returncode != 0:
-        return None
-    return frozenset(tree_names(done.stdout or "") | submodule_trees(checkout))
-
-
-def once(listed: Listed) -> Listed:
-    kept: list[frozenset[str] | None] = []
-
-    def first() -> frozenset[str] | None:
-        if not kept:
-            kept.append(listed())
-        return kept[0]
-
-    return first
-
-
-def pathless_holds(key: str, checkout: Path, listed: Listed) -> bool:
-    # why: an event from before #2050 or a worktree outside the checkout has no path; git's list names it instead
-    parts = key.split(":", 2)
-    name = parts[1] if len(parts) == 3 else ""
-    if not name or os.path.lexists(checkout / ".claude" / "worktrees" / name):
-        return True
-    names = listed()
-    # why: the sweep's name can be a stray file's (le-l6-static.log); its stem is matched as well
-    return names is None or bool({name, Path(name).stem} & names)
-
-
-def still_holds(ev: Mapping[str, Any], where: Recheck, now: datetime, listed: Listed | None = None) -> bool:
-    checkout, stamp, run = where
+def still_holds(ev: Mapping[str, Any], stamp: Path, now: datetime) -> bool:
     key, trigger = str(ev.get("key") or ""), ev.get("trigger")
-    if trigger == "worktree-kept":
-        rel = str(ev.get("where") or "")
-        parts = Path(rel).parts
-        if not parts or Path(rel).is_absolute() or any(p in (".", "..") for p in parts):
-            return pathless_holds(key, checkout, listed or (lambda: listed_trees(checkout, run)))
-        return os.path.lexists(checkout / rel)
     if trigger == "pr-unlanded":
         number = key.rsplit(":", 1)[-1]
         at = events_at(ev)
@@ -357,20 +250,18 @@ def session_lines(
     now: datetime,
     folder: Path | None = None,
     shown: Path | None = None,
-    where: Recheck | None = None,
+    stamp: Path | None = None,
 ) -> list[str]:
     place, done_place = shown_file(session, shown), resolved_file(shown)
     seen, resolved = read_keys(place), read_keys(done_place)
     new: dict[str, str] = {}
     gone: set[str] = set()
-    recheck = where or Recheck(main_checkout(), PORTAL_STAMP)
-    listed = once(lambda: listed_trees(recheck.checkout, recheck.run))  # why: one git call per run at most
     for e in recent_events(now, folder):
         at = events_at(e)
         key = str(e.get("key") or "")
         if e.get("trigger") not in ALARMS or not key or key in seen | resolved or at is None or now - at > SHOW_FOR:
             continue
-        if still_holds(e, recheck, now, listed):
+        if still_holds(e, stamp or PORTAL_STAMP, now):
             new[key] = shown_text(e, at)
         else:
             gone.add(key)  # why: dropped silently; the resolved list keeps every later session from showing it

@@ -7,7 +7,7 @@ import re
 HOLD_AFTER = 24 * 3600  # why: owner decision 1 of wiki/projects/housekeeping-rest.md
 PARTLY = "partly removed"
 NO_PR, QUIET = "idle on origin/main with no PR", f"it changed in the last {HOLD_AFTER // 3600} hours"
-DONE = {"removed": "merged", "moved": "rescue", "would remove": "merged", "would move": "rescue", "waiting": "grace"}
+DONE = {"removed": "merged", "moved": "rescue", "would remove": "merged", "would move": "rescue"}
 REASONS = (
     ("it is the current folder", "in-use"),
     (r"open PR #", "open-pr"),
@@ -16,7 +16,7 @@ REASONS = (
     (r"git( \S+){1,2} did not finish.{1,2}Command ", "unknown"),  # why: a timeout's own words; no other error has them
     (r"a git operation is|cannot tell if a git operation", "stopped"),
     (rf"changes: |{QUIET}", "dirty"),
-    (r"it has gitignored files|its gitignored files", "ignored"),
+    (r"its mirror ", "ignored"),
     (r"locked \(", "locked"),
     (r"its (HEAD moved|lock changed|notes changed) after|process \d+ uses it", "busy"),
     (r"(it could not be moved .*\()?another sweep runs", "busy"),
