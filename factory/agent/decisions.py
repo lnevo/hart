@@ -532,7 +532,7 @@ def question_lines(items: list[Waiting], head: str) -> list[str]:
 
 
 def recent_questions(now: datetime, folder: Path | None = None) -> list[Waiting]:
-    return questions(events.read((now - timedelta(days=LOOKBACK_DAYS)).date(), folder))
+    return questions(events.read((now - timedelta(days=LOOKBACK_DAYS)).date(), folder, kinds=("ask", "answer")))
 
 
 def orient_lines(
