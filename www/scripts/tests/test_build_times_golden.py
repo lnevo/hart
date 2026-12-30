@@ -69,7 +69,8 @@ class GoldenSteps(unittest.TestCase):
         self.assertIsNotNone(listed)
         self.assertEqual(json.loads(listed.group(1)), [list(s) for s in golden.GOLDEN_STEPS])
         page = (WWW / "admin/eng/index.html").read_text(encoding="utf-8")
-        self.assertIn('const golden = id === "unit" ? BT.GOLDEN_STEPS.map(', page)
+        self.assertIn("const GOLDEN = BT.GOLDEN_STEPS.map(", page)
+        self.assertIn('concat(id === "unit" ? GOLDEN : [])', page)
 
 
 if __name__ == "__main__":
