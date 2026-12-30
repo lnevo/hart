@@ -26,7 +26,7 @@ class SlimJoin(unittest.TestCase):
         self.assertNotIn("factory/bin", check)
         for line in check.splitlines():
             if "python3 " in line:
-                self.assertRegex(line, r"python3 factory/ci/(shards|green_tree)\.py")
+                self.assertRegex(line, r"python3 factory/ci/green_tree\.py")
 
 
 class OneInstallCache(unittest.TestCase):
@@ -37,7 +37,7 @@ class OneInstallCache(unittest.TestCase):
                 if "pip install -r ops/hart-ops/requirements-test.txt" in text:
                     self.assertIn("key: pyenv-", text)
 
-    def test_the_saved_packages_hold_mypy_for_the_shards(self) -> None:
+    def test_the_saved_packages_hold_mypy_for_the_checks_job(self) -> None:
         warm = jobs()["pyenv-warm"]
         self.assertIn('pip install "mypy==$v"', warm)
         self.assertIn("pyenv-report-cards-mypy-", pyenv_key(warm))
@@ -50,13 +50,13 @@ class OneInstallCache(unittest.TestCase):
 
 
 class ShuffledOrder(unittest.TestCase):
-    def test_a_pull_request_gets_one_seed_the_shards_share(self) -> None:
+    def test_a_pull_request_gets_one_seed_the_checks_job_reads(self) -> None:
         found = jobs()
         seed = step(found["plan"], "Test order seed")
         self.assertIn("if: github.event_name == 'pull_request'", seed)
         self.assertIn('echo "seed=$seed" >> "$GITHUB_OUTPUT"', seed)
         self.assertIn("test_seed: ${{ steps.seed.outputs.seed }}", found["plan"])
-        self.assertIn("CHECK_TEST_SEED: ${{ needs.plan.outputs.test_seed }}", found["shard"])
+        self.assertIn("CHECK_TEST_SEED: ${{ needs.plan.outputs.test_seed }}", found["checks"])
 
 
 if __name__ == "__main__":

@@ -21,7 +21,7 @@ from test_check_yml_plan import step
 from test_green_tree import green_tree
 
 ROOT = g.root.REPO_ROOT
-RAN = ("public-text", "repo-guide", "unit-portal tiny")
+RAN = ("public-text", "repo-guide", "unit-hart-ops")
 PARENT = "9" * 40
 
 
@@ -41,13 +41,13 @@ def parent_run(**over: object) -> dict:
     return {**base, "event": "push", "head_branch": "main", "path": green_tree.WORKFLOW, **over}
 
 
-def shard(i: int = 1, n: int = 3, **over: object) -> dict:
-    base = {"name": f"check shard {i}/{n}", "run_id": 100, "head_sha": PARENT}
+def checks(**over: object) -> dict:
+    base = {"name": "checks", "run_id": 100, "head_sha": PARENT}
     return {**base, "status": "completed", "conclusion": "success", **over}
 
 
-FULL = [shard(1), shard(2), shard(3), {"name": "check"}]
-QUICK = [{"name": "docs-light"}, {"name": "check shard ${{ matrix.shard }}/3", "conclusion": "skipped"}]
+FULL = [checks(), {"name": "check"}]
+QUICK = [{"name": "docs-light"}, checks(conclusion="skipped")]
 
 
 def whole(key: str, rows: list, total: int | None = None) -> dict:
@@ -185,7 +185,7 @@ class Chain(unittest.TestCase):
             with self.subTest(other):
                 self.refused("is missing", self.with_runs(parent_run(**other)))
 
-    def test_every_shard_must_have_passed_in_that_run(self) -> None:
+    def test_the_checks_job_must_have_passed_in_that_run(self) -> None:
         for other in (
             {"head_sha": "8" * 40},
             {"run_id": 99},
@@ -193,8 +193,7 @@ class Chain(unittest.TestCase):
             {"conclusion": "failure"},
         ):
             with self.subTest(other):
-                self.refused("is no pass of", self.with_jobs(shard(1), shard(2, **other), shard(3)))
-        self.refused("holds the shards", self.with_jobs(shard(1), shard(3)))
+                self.refused("is no pass of", self.with_jobs(checks(**other)))
 
     def test_a_commit_that_names_no_first_parent_refuses_it(self) -> None:
         for commit in ({"sha": PARENT, "parents": []}, {"sha": "8" * 40, "parents": [{"sha": f"{1:040x}"}]}):
@@ -209,19 +208,10 @@ class Selection(unittest.TestCase):
             out.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
             return green_tree.needed_names(out)
 
-    def test_only_a_whole_one_shard_selection_names_checks(self) -> None:
-        shards, only, names = "shards=1", "only=^(a|b)$", "names=a\tb"
-        self.assertEqual({"a", "b"}, self.needed(shards, "matrix=[1]", only, names))
-        for bad in (
-            ("shards=3", only, names),
-            (only, names),
-            (shards, "only=", names),
-            (shards, names),
-            (shards, only),
-            (shards, shards, only, names),
-            (shards, only, only, names),
-            (shards, only, names, names),
-        ):
+    def test_only_a_whole_selection_names_checks(self) -> None:
+        only, names = "only=^(a|b)$", "names=a\tb"
+        self.assertEqual({"a", "b"}, self.needed(only, names))
+        for bad in (("only=", names), (names,), (only,), (only, only, names), (only, names, names)):
             with self.subTest(bad):
                 self.assertEqual(frozenset(), self.needed(*bad))
 
@@ -333,7 +323,7 @@ class WorkflowSteps(unittest.TestCase):
         self.assertIn("take the full path", self.lookup(""), "the diff failed")
         self.assertIn("take the full path", self.lookup("X"), "the selection errors")
         for path in (
-            "factory/ci/shards.py",
+            "factory/ci/select_checks.py",
             ".github/dependabot.yml",
             "factory/check.sh",
             "factory/pipeline/manifest.py",

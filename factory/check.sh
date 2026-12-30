@@ -34,11 +34,11 @@ HOPS_PY=$PY
 # The docs-only path, the rule CI uses (factory/ci/changed_kind.py --git: the branch against its merge base with
 # origin/main, plus uncommitted and untracked files). Markdown docs only: the quick docs checks (factory/ci/docs_checks.sh).
 # It does not end "ALL PASSED": not a pass of check.sh (the rule: docs/pipeline-map/checks-and-remote.md, "Docs-only
-# changes"). CI, FULL=1 and any run that asks for something particular (CHECK_ONLY, HART_TABLES, PORTAL_CHECK=1,
-# CHECK_SHARD) take the normal path, as does one where git cannot say what changed.
+# changes"). CI, FULL=1 and any run that asks for something particular (CHECK_ONLY, HART_TABLES, PORTAL_CHECK=1) take
+# the normal path, as does one where git cannot say what changed.
 DOCS_ONLY=0
 if [[ -z "${CI:-}" && "${FULL:-}" != 1 && -z "${CHECK_ONLY:-}" && -z "${HART_TABLES:-}" \
-      && "${PORTAL_CHECK:-}" != 1 && -z "${CHECK_SHARD:-}" ]]; then
+      && "${PORTAL_CHECK:-}" != 1 ]]; then
   if verdict="$("$PY" factory/ci/changed_kind.py --git 2>&1)"; then
     case "$verdict" in
       docs:*) DOCS_ONLY=1
@@ -86,22 +86,20 @@ export SCHEMATIC_REQUIRED="${SCHEMATIC_REQUIRED:-1}"
 fail=0
 # Every queued job runs each time, no state kept (ADR-037, amendments of 2026-12-04 and 2026-12-15). CHECK_ONLY=<regex>
 # runs the jobs whose name matches. CHECK_PLAN_ONLY is CHECK_ONLY from check.yml's plan job (factory/ci/select_checks.py):
-# its own name keeps CHECK_ONLY out of a full shard's environment, which tools/hosts/deploy/ci_pass.py reads.
+# its own name keeps CHECK_ONLY out of a full run's environment, which tools/hosts/deploy/ci_pass.py reads.
 [[ -n "${CHECK_ONLY:-}" ]] || CHECK_ONLY="${CHECK_PLAN_ONLY:-}"
 unset CHECK_PLAN_ONLY
 unit_folder() {
   unit "$1" "$PY" -m unittest discover -b -q -s "$2"
 }
-SHARD="${CHECK_SHARD:-}" GUARDS_HOW="${CHECK_GUARDS:-first}"   # both below; never in a job's environment (a job's test runs check.sh)
-unset CHECK_SHARD CHECK_GUARDS
-# CHECK_RESULTS_TO=<file>: once every job is done, "<name><TAB>passed|failed" per queued job, which
-# .github/workflows/check.yml joins over the shards (factory/ci/shards.py merge-results). Emptied here, so a run that
-# stops early leaves it empty (which the merge refuses); unset, so a job never inherits it.
-RESULTS_TO="${CHECK_RESULTS_TO:-}" PLANNED_TO="${CHECK_PLANNED_TO:-}"
-unset CHECK_RESULTS_TO CHECK_PLANNED_TO
-for f in "$RESULTS_TO" "$PLANNED_TO"; do
-  if [[ -n "$f" ]] && ! : >"$f"; then echo "CHECK_RESULTS_TO or CHECK_PLANNED_TO=$f: cannot write it" >&2; exit 2; fi
-done
+GUARDS_HOW="${CHECK_GUARDS:-first}"   # below; never in a job's environment (a job's test runs check.sh)
+unset CHECK_GUARDS
+# CHECK_RESULTS_TO=<file>: once every job is done, "<name><TAB>passed|failed" per queued job, which a narrowed run's
+# record lists (factory/ci/green_tree.py). Emptied here, so a run that stops early leaves it empty; unset, so a job
+# never inherits it.
+RESULTS_TO="${CHECK_RESULTS_TO:-}"
+unset CHECK_RESULTS_TO
+if [[ -n "$RESULTS_TO" ]] && ! : >"$RESULTS_TO"; then echo "CHECK_RESULTS_TO=$RESULTS_TO: cannot write it" >&2; exit 2; fi
 MANIFEST_JOBS=" "      # the step-manifest jobs' names, each between spaces, for the timings log at the end
 # The read-only checks come from the step manifest, factory/pipeline/checks.toml (ADR-037): each step is a job of its own,
 # named after it (stage 4b), the "static" group's queued ahead of the unit tests and the steps in no group after them. A
@@ -262,7 +260,7 @@ collect() {
     if (( CI_REPORT )); then echo "::endgroup::"; fi
     if (( CI_REPORT )) && [[ -n "$ok" ]]; then notice_warnings "${names[$i]}" "$JOBS/$i.log"; fi
   done
-  # no job queued: the file stays empty (printf with no line would still write a newline), which the merge refuses
+  # no job queued: the file stays empty (printf with no line would still write a newline)
   if [[ -n "$RESULTS_TO" ]] && (( ${#results[@]} > 0 )) && ! printf '%s\n' "${results[@]}" >"$RESULTS_TO"; then
     echo "CHECK_RESULTS_TO=$RESULTS_TO: cannot write the jobs' results"
     fail=1
@@ -316,7 +314,7 @@ unit() {
   fi
   # why: in CI each unittest run also names every test, its skip reason and its seconds, which the build times page reads
   # from the job log
-  if (( ${CI_REPORT:-0} )) && [[ " ${argv[*]} " =~ \ (unittest|factory/ci/unit_order\.py|factory/ci/unit_batch\.py)\  ]]; then
+  if (( ${CI_REPORT:-0} )) && [[ " ${argv[*]} " =~ \ (unittest|factory/ci/unit_order\.py)\  ]]; then
     argv+=(-v --durations=0)
   fi
   later "$name" env "${UNIT_UNSET[@]}" ${UNIT_SET[@]+"${UNIT_SET[@]}"} "${argv[@]}"
@@ -359,12 +357,12 @@ done
 # LOCAL_KINDS: the tests of how a script behaves. They are run by whoever changes the script, and by a check.sh run
 # off CI, one job per file. CI runs none of them but the files `select_checks.py --kept` prints: the ones
 # wiki/rulings.toml names as enforcers, and test_private_hosts.
-LOCAL_KINDS=" unit-hosts unit-guards unit-jmri unit-jmri-scripts unit-mimic "
+LOCAL_KINDS=" unit-hosts unit-guards unit-jmri unit-jmri-scripts unit-mimic unit-schematic unit-hartlib unit-anyrail unit-portal "
 CI_KEPT=
 if [[ -n "${CI:-}" ]]; then
   CI_KEPT=$'\n'"$("$PY" factory/ci/select_checks.py --kept)"$'\n' || { echo "STOP: factory/ci/select_checks.py --kept failed (its error is above); no check ran" >&2; exit 2; }
 fi
-# The longest jobs start first, none waiting behind the quick ones: the Layout Editor job, then the tiny jobs and the
+# The longest jobs start first, none waiting behind the quick ones: the Layout Editor job, then the
 # per-file jobs, the files in SLOW of each folder (10-20 s each) first.
 SLOW=" test_panelpro_wrappers.py test_deploy_stage.py test_deploy_gates.py test_deploy_preflight.py test_redeploy_commit.py test_deploy_gates_ship.py test_main_panel_names_copies.py test_build_tables.py test_build_panels.py "
 # The Layout Editor test files run as one job in one process: each builds the three-level candidate through
@@ -380,24 +378,15 @@ slow_first() {
 if [[ -z "${CI:-}" ]]; then
   unit "unit-guards layout-editor ($LE_TESTS)" env PYTHONPATH="factory/audit/tests${PYTHONPATH:+:$PYTHONPATH}" "$PY" -m unittest -b -q $LE_TESTS
 fi
-# One job per file of LOCAL_KINDS, and of the schematic and portal tests in SLOW or factory/ci/unit_solo.txt (over 1 s);
-# the rest of a folder in its one "<kind> tiny" job, queued first. A BY_CLASS file
-# runs one job per class (the deploy tests took 456 s per file in scratch repos, 94 s per class; unsharded CI keeps files).
-BY_CLASS=" "
-[[ -n "${CI:-}" && -z "$SHARD" ]] || BY_CLASS+=" test_deploy_gates.py test_deploy_gates_ship.py test_deploy_preflight.py "
-SOLO=$'\n'"$(grep -v '^#' factory/ci/unit_solo.txt)"$'\n'
+# One job per file of LOCAL_KINDS. A BY_CLASS file runs one job per class (the deploy tests took 456 s per file in scratch
+# repos, 94 s per class).
+BY_CLASS=" test_deploy_gates.py test_deploy_gates_ship.py test_deploy_preflight.py "
 unit_files() {   # unit_files KIND DIR FILE...
-  local kind=$1 d=$2 t f c own=() tiny=(); shift 2
+  local kind=$1 d=$2 t f c; shift 2
   for t in "$@"; do
     f=${t##*/}
     [[ "$d" == factory/audit/tests && " $LE_TESTS " == *" ${f%.py} "* ]] && continue    # in the Layout Editor job above
-    [[ -n "${CI:-}" && "$LOCAL_KINDS" == *" $kind "* && "$CI_KEPT" != *$'\n'"$t"$'\n'* ]] && continue
-    if [[ "$BY_CLASS$SLOW" == *" $f "* || "$LOCAL_KINDS" == *" $kind "* || "$SOLO" == *$'\n'"$kind ${f%.py}"$'\n'* ]]; then own+=("$f"); else tiny+=("${f%.py}"); fi
-  done
-  if (( ${#tiny[@]} )); then
-    unit "$kind tiny" "$PY" factory/ci/unit_batch.py ${TEST_SEED:+--seed "$TEST_SEED"} "$d" "${tiny[@]}"
-  fi
-  for f in ${own[@]+"${own[@]}"}; do
+    [[ -n "${CI:-}" && "$CI_KEPT" != *$'\n'"$t"$'\n'* ]] && continue
     if [[ "$BY_CLASS" == *" $f "* ]]; then
       classes="$("$PY" factory/audit/test_classes.py "$d/$f")" || { echo "--- $kind ${f%.py}: cannot list its test classes"; fail=1; continue; }
       for c in $classes; do
@@ -425,12 +414,12 @@ unit_files unit-guards factory/ci/tests factory/ci/tests/test*.py
 unit_files unit-jmri-scripts jmri/scripts/tests jmri/scripts/tests/test*.py
 unit_files unit-mimic tools/mqtt-mimic/tests tools/mqtt-mimic/tests/test*.py
 unit_files unit-mimic tools/signal_twin/tests tools/signal_twin/tests/test*.py
+unit_files unit-hartlib tools/hartlib/tests tools/hartlib/tests/test*.py
+unit_files unit-hartlib tools/hartlib/src/hartlib/layout/tests tools/hartlib/src/hartlib/layout/tests/test*.py
+unit_files unit-hartlib ops/lib/hartops/tests ops/lib/hartops/tests/test*.py
+unit_files unit-anyrail jmri/build/anyrail/tests jmri/build/anyrail/tests/test*.py
 unit_folder unit-cats cats/scripts/tests
 unit_folder unit-wiring docs/wiring/scripts/tests
-unit unit-hartlib "$PY" -m unittest discover -b -q -s tools/hartlib/tests
-unit "unit-hartlib layout" "$PY" -m unittest discover -b -q -s tools/hartlib/src/hartlib/layout/tests
-unit "unit-hartlib ops" "$PY" -m unittest discover -b -q -s ops/lib/hartops/tests
-unit_folder unit-anyrail jmri/build/anyrail/tests
 # Car cards, intake and publications. Uses ops/hart-ops/.venv when it exists; a checkout
 # without it (a worktree) skips, CI installs ops/hart-ops/requirements-test.txt.
 if [[ -n "${CI:-}" ]] || "$HOPS_PY" -c "import numpy, scipy, docx, pytesseract" 2>/dev/null; then
@@ -459,28 +448,6 @@ for line in "${OWN_LINES[@]}"; do
     eval "later $line"
   fi
 done
-# CHECK_SHARD=I/N (.github/workflows/check.yml, one shard per runner): keep only shard I's share of the queued jobs,
-# in queue order (factory/ci/shards.py pick: the panels jobs together on shard 1, the rest balanced by measured seconds; every
-# job on exactly one shard). Unset, every queued job runs, as on the Mac, make remote and win_run.sh.
-if [[ -n "$SHARD" ]] && (( ${#names[@]} > 0 )); then
-  printf '%s\n' "${names[@]}" >"$JOBS/all-names"
-  picked="$("$PY" factory/ci/shards.py pick "$SHARD" "$JOBS/all-names" --count "${#names[@]}")" ||
-    { echo "STOP: factory/ci/shards.py pick $SHARD failed (its error is above); no check ran" >&2; exit 2; }
-  keep_names=() keep_cmds=()
-  for i in $picked; do
-    if [[ ! "$i" =~ ^[0-9]+$ ]] || (( i >= ${#names[@]} )); then
-      echo "STOP: factory/ci/shards.py pick printed \"$i\", not a queued job's place; no check ran" >&2; exit 2
-    fi
-    keep_names+=("${names[$i]}") keep_cmds+=("${cmds[$i]}")
-  done
-  echo "shard $SHARD: ${#keep_names[@]} of ${#names[@]} queued jobs"
-  names=(${keep_names[@]+"${keep_names[@]}"})
-  cmds=(${keep_cmds[@]+"${keep_cmds[@]}"})
-fi
-# CHECK_PLANNED_TO=<file>: the names this run keeps, one per line, which check.yml's `check` job holds the results against
-if [[ -n "$PLANNED_TO" ]] && (( ${#names[@]} > 0 )) && ! printf '%s\n' "${names[@]}" >"$PLANNED_TO"; then
-  echo "CHECK_PLANNED_TO=$PLANNED_TO: cannot write the planned names" >&2; exit 2
-fi
 if (( ${#names[@]} == 0 )); then
   echo "--- no job to run${CHECK_ONLY:+: CHECK_ONLY=$CHECK_ONLY matches none}"
   fail=1

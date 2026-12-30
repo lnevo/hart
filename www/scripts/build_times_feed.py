@@ -55,7 +55,7 @@ JOB_DAYS = 14
 EVENT_PRS = {2773: "CI", 2782: "CI", 3120: "CI"}
 # why: a marker the owner named; its chart label is this, not the PR title
 EVENT_LABELS = {3120: "ci-trim done"}
-JOB_NAME = re.compile(rf"{SHARD.pattern}|guards$")
+JOB_NAME = re.compile(r"check shard (\d+)/\d+|guards$")
 # why: the other jobs of check.yml, by exact name, each its own series (the shards and guards keep their own ids above)
 CI_JOBS: dict[
     str, tuple[str, str]
@@ -136,7 +136,7 @@ def run_points(runs: list[dict], tags: dict[int, tuple[str | None, str | None]] 
 
 
 def tag_run(jobs: list[list]) -> tuple[str | None, str | None]:
-    # why: a "check shard n/N" job ran = full; the docs-light job's step "Quick docs checks" = docs, "Light checks" = light
+    # why: a "checks" job (or an older run's "check shard n/N") ran = full; the docs-light job's step "Quick docs checks" = docs, "Light checks" = light
     # why: cache, full path only, from the jobs' steps: a shard's "Warm the schematic cache when its exact key missed" or the schematic-warm job ran = cold, all skipped = warm
     ran = ("success", "failure")
     shards = [j for j in jobs if SHARD.match(j[0]) and j[3] in ran]
@@ -761,7 +761,7 @@ def with_affects(events: list[dict]) -> list[dict]:
 ATTEMPT_LABELS = {
     "ci-pr-runs": "PR check runs, passed and failed (every run, with its result)",
     "ci-pr-wall": "PR checks, whole run (first queued to last job done)",
-    "ci-pr-slowest-shard": "PR checks, slowest test group",
+    "ci-pr-slowest-shard": "PR checks, the job that runs the tests (the slowest of three before 30 Dec)",
     "ci-pr-queue-wait": "PR checks, wait for a runner before the first job",
     "ready-attempts": "Make ready, every try (passed or stopped; passed ones carry the PR's first try)",
     "ready-golden-build": "Golden gate, the build itself (built or hit)",

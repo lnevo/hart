@@ -51,9 +51,9 @@ Host in the feed: a point carries `"mac"`, `"windows"` or `"cloud"` as a trailin
 | make panels, warm | `panels-warm`, `panel_steps` table | 35 | yes |
 | make panels, cold | `panels-cold` | 4 | the 3 lane T5 runs are cache off (`SCHEMATIC_CACHE=`), NOT a baseline; a real cold run is an empty `HART_CACHE_DIR` with the cache on |
 | unit test suites and each test | per suite: `unit-run` and the step log. Per test: a local file, removed by rerail W7b | 10,465 tests on 2026-12-22 | per suite |
-| GitHub PR checks | `ci-pr`, `ci-pr-runs`, `ci-pr-wall`, `ci-pr-slowest-shard`, `ci-pr-queue-wait` | 5039 to 5370, 2105, 1646 | yes |
+| GitHub PR checks | `ci-pr`, `ci-pr-runs`, `ci-pr-wall`, `ci-pr-slowest-shard`, `ci-pr-queue-wait` | 5039 to 5370, 2105, 1646 | yes; `ci-pr-slowest-shard` is the one `checks` job since 2026-12-30 |
 | GitHub main pushes | `ci-main` | 2319 | yes |
-| GitHub jobs | `ci-shard-1..3`, `ci-guards`, `ci-plan` (new), `ci-report-cards` (new), `ci-habits` (new), `ci-docs-light` (new), `ci-schematic-warm` (new), `ci-trim` (new) | 22 to 3259 (jobs are read for 14 days) | yes |
+| GitHub jobs | `ci-shard-1..3` (to 2026-12-30), `ci-guards`, `ci-plan` (new), `ci-report-cards` (new), `ci-habits` (new), `ci-docs-light` (new), `ci-schematic-warm` (new), `ci-trim` (new) | 22 to 3259 (jobs are read for 14 days) | yes |
 | GitHub steps | `ci_steps` table | per run | yes |
 | CI time per landed PR | `ci-time` | 134 | yes |
 | Website deploy (deploy-site) | `deploy-site` | 3 | writer exists; few real deploys since 12-22 |

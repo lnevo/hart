@@ -405,7 +405,7 @@
     if (m.id === "checks") {
       const lines = [fig("main push (full path" + (mainStopped() ? ", to " + PRN(2935) : ", pushes that ran the checks") + "):", m.main), fig("PR docs/light:", m.docs)];
       const before = [was("PR full", m.fullWas), was("main", m.mainWas), was("PR docs/light", m.docsWas)].filter(Boolean);
-      lines.push("slowest shard " + (m.shard ? sec(m.shard.median) + " (n " + m.shard.n + ")" : "not recorded yet") +
+      lines.push("checks job " + (m.shard ? sec(m.shard.median) + " (n " + m.shard.n + ")" : "not recorded yet") +
         " · queue wait, all paths, " + (m.queue ? sec(m.queue.median) + " (n " + m.queue.n + ")" : "not recorded yet"));
       if (before_) lines.push(before.length ? "the " + before_ + ": " + before.join(" · ") : "the " + before_ + ": not recorded");
       if (m.unsplit) lines.push("not split: " + m.unsplit + " PR runs before 7 Dec, path not recorded");
@@ -584,7 +584,7 @@
     const gh = [
       { name: "PR checks, full path", id: "ci-pr-full" },
       { name: "Main push", id: "ci-main", note: "main" },
-      { name: "Slowest shard of a PR run", id: "ci-pr-slowest-shard" }
+      { name: "Checks job of a PR run", id: "ci-pr-slowest-shard" }
     ];
     const fill = rows => rows.map(r => ({
       name: r.name, note: r.note === "main" ? "" : r.note || "", main: r.note === "main", id: r.id,

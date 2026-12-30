@@ -120,7 +120,7 @@ details p{text-align:left;max-width:unset}
 <script>document.documentElement.classList.toggle('dark',HARTTheme.effective()==='dark')</script>
 </head>
 <body>
-<nav class="jump" aria-label="On this page"><a href="#org-title">The crew</a><a href="#request">The request</a><a href="#drafting">Drafting</a><a href="#build">Build</a><a href="#review">Review</a><a href="#done">Done</a><a href="#safety">Safety</a><a href="#one-place">Ask</a></nav>
+<nav class="jump" aria-label="On this page"><a href="#org-title">The crew</a><a href="#request">The request</a><a href="#drafting">The builder</a><a href="#build">Build</a><a href="#review">Review</a><a href="#done">Done</a><a href="#safety">Safety</a><a href="#one-place">Back at the panel</a></nav>
 <header>
 <svg width="44" height="32" viewBox="0 0 44 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3"><path d="M15 2 4 30M25 2l11 28M10 7h20M7 13h26M5 20h30M1 28h38"/></svg>
 <b>HART</b><span>Behind the layout</span>
@@ -214,20 +214,19 @@ details p{text-align:left;max-width:unset}
 </div>
 <div id="railroad">
 <section aria-labelledby="org-title"><div>
-<h2 id="org-title">Meet the railroad crew.</h2>
+<h2 id="org-title">Who works on HART</h2>
 <div class="chart">
-<div class="tier"><span>General Manager · Owner</span></div>
-<div class="tier"><span>Superintendent</span></div>
-<div class="tier fork"><span>Trainmaster</span><span>Dispatcher</span></div>
+<div class="tier"><span>Railroad owner</span></div>
+<div class="tier"><span>Project leads</span></div>
+<div class="tier fork"><span>Builders</span><span>Read-only help</span></div>
 <div class="tier offices">
-<small>Departments</small>
-<div>Drafting</div><div>Signal &amp; Comms</div>
-<div>Mechanical</div><div>Traffic</div>
-<div>Engineering</div><div>Corporate History</div>
-<div>Secretary’s Office</div><div>Public Relations</div>
+<small>What the builders work on</small>
+<div>Schematics and panels</div><div>Public website</div>
+<div>Master data files</div><div>Wiki and documents</div>
+<div>Repository tools</div><div>Hooks and checks</div>
 </div>
-<div class="tier"><span>One conductor per project</span></div>
-<div class="tier team"><span>Claude</span><span>Grok</span><span>Codex</span></div>
+<div class="tier"><span>One-off jobs</span></div>
+<div class="tier team"><span>Cloud sessions</span><span>Windows PC</span><span>Outside models</span></div>
 </div>
 </div></section>
 </div>
@@ -235,7 +234,7 @@ details p{text-align:left;max-width:unset}
 <div class="rise">
 <small>Example request</small>
 <h2 id="request">“Can you move<br>that label?”</h2>
-<p>The General Manager asks the Superintendent to move “WEST” off the track line.</p>
+<p>The owner asks the project lead to move “WEST” off the track line on a control panel drawing.</p>
 <svg class="crew" viewBox="0 0 600 125" aria-hidden="true">
 <path d="M0 71H600M370 71l60-50h170" stroke="var(--accent)" fill="none" stroke-width="6"/>
 <path d="M255 46h90" stroke="var(--ink)" stroke-width="4"/>
@@ -248,8 +247,8 @@ details p{text-align:left;max-width:unset}
 </section>
 <section><div class="rise">
 <small>Who takes it?</small>
-<h2 id="drafting">Over to Drafting.</h2>
-<p>The Dispatcher sends the request to the panel project’s conductor.</p>
+<h2 id="drafting">The panel builder</h2>
+<p>The lead gives the work to <code>schematic-builder</code>, the agent that works on panel drawings.</p>
 </div></section>
 <div class="journey">
 <div class="diagram">
@@ -274,9 +273,9 @@ details p{text-align:left;max-width:unset}
 </g></svg>
 </div>
 <div class="steps">
-<section><div><small>Build</small><h2 id="build">Give the track<br>some room.</h2><p>Claude moves “WEST” above the line on a copy of the panel.</p></div></section>
-<section><div><small>Review</small><h2 id="review">Did anything<br>else move?</h2><p>A second Claude agent reviews the fix, and Codex verifies each finding.</p></div></section>
-<section><div><small>Done</small><h2 id="done">One clear label.</h2><p>The conductor adds the approved fix to the shared files.</p></div></section>
+<section><div><small>Build</small><h2 id="build">Give the track<br>some room.</h2><p>The builder moves “WEST” above the track line in its own working copy.</p></div></section>
+<section><div><small>Review</small><h2 id="review">Did anything<br>else move?</h2><p>A second agent reviews the change. <code>finding-verifier</code> checks each reported problem against the code before the builder fixes it.</p></div></section>
+<section><div><small>Done</small><h2 id="done">The shared drawing</h2><p>The project lead runs <code>make land</code>. Once its check passes, GitHub adds the change to the shared files.</p></div></section>
 </div>
 </div>
 <section class="stop"><div class="rise">
@@ -288,24 +287,17 @@ details p{text-align:left;max-width:unset}
 <g stroke="#30444e" stroke-width="4" fill="#12212c"><circle cx="120" cy="99" r="32" fill="url(#red)"/><circle cx="120" cy="170" r="32"/><circle cx="120" cy="241" r="32"/></g>
 </svg>
 <small>Safety First</small><h2 id="safety">Red means stop.<br>For agents too.</h2>
-<p>When people are running trains, agents keep their hands off the layout.</p>
+<p>One person or agent at a time has the layout. While the owner runs trains, agents leave the layout and its computers alone.</p>
 <details><summary>Go deeper into today’s safeguards</summary>
-<p><b>Rules</b> record decisions the owner wants to keep. A hook can stop an action before it breaks a rule.</p>
-<p><b>Checks</b> test proposed changes. For example, a website check builds a temporary copy and looks for missing pages and images.</p>
-<p><b>Skills</b> are short guides that agents load when a particular job calls for them.</p>
-<p><a href="https://www.hartrailroad.com/behind/rulebook.html" style="color:var(--accent)">Read the rule book</a></p>
+<p><b>Rules</b> record the owner’s standing decisions. Small programs called hooks can stop an agent from editing the main copy or reaching the layout while someone else has it.</p>
+<p><b>Checks</b> look for trouble before a change goes into the shared files. The website gets a full build and a check for broken links when it’s published.</p>
+<p><b>Skills</b> are written procedures. An agent loads one when the work calls for it, such as a change to a signal.</p>
 </details>
 
 </div></section>
 <section><div class="rise">
-<h2 id="one-place">One place to ask.</h2>
-<p>Tell the Superintendent. The Dispatcher routes it. The Chief Engineer looks after the agents’ tools.</p>
-<svg class="crew" viewBox="0 0 620 180" role="img" aria-label="A request goes to the Superintendent, then the Dispatcher, then out to the Chief Engineer, Drafting or Signals." style="height:auto">
-<path d="M70 100H590M330 100l50-60h210M330 100l50 60h210" fill="none" stroke="var(--accent)" stroke-width="4"/>
-<g fill="var(--paper)" stroke="var(--ink)" stroke-width="4"><circle cx="70" cy="100" r="12"/><circle cx="260" cy="100" r="12"/><circle cx="590" cy="40" r="12"/><circle cx="590" cy="100" r="12"/><circle cx="590" cy="160" r="12"/></g>
-<g fill="var(--ink)" font-size="17" font-weight="600" font-family="inherit"><text x="70" y="72" text-anchor="middle">Superintendent</text><text x="260" y="72" text-anchor="middle">Dispatcher</text><text x="602" y="12" text-anchor="end">Chief Engineer</text><text x="602" y="72" text-anchor="end">Drafting</text><text x="602" y="132" text-anchor="end">Signals</text></g>
-</svg>
-<p style="margin-top:2em;color:var(--accent);font-weight:600">You ask. They build. They check each other’s work.</p>
+<h2 id="one-place">Back at the panel</h2>
+<p>The drawing is ready. A separate step puts it on the layout computers.</p>
 <p><a href="https://www.hartrailroad.com/behind/agents.html" style="color:var(--accent);font-weight:600">Learn more about how it works →</a></p>
 </div></section>
 </main>

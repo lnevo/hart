@@ -64,7 +64,6 @@ class CheckSh(unittest.TestCase):
             {"CI": "true"},
             {"CHECK_ONLY": "phase02"},
             {"PORTAL_CHECK": "1"},
-            {"CHECK_SHARD": "1/1"},
         ):
             with self.subTest(env):
                 done = self.s.check_sh(**env)

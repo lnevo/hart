@@ -33,7 +33,7 @@ description: Use before asking the owner to approve a panel, CATS desk, schemati
 - Fetch main first. If another session changed the same sheet, its approved version is the baseline.
 - Several sessions work on the schematic, so an approval given in another session wins over anything not shown here.
 - State in chat the exact steps and what will change, not only in a question dialog, and wait for an explicit yes. An impatient reply is not a yes: restate the plan briefly and ask once.
-- Approvals of a new look are the owner's to record.
+- Only the owner approves a new look; the agent then records the approval.
 
 ## Fingerprints and the byte compare
 

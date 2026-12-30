@@ -23,7 +23,3 @@ The old session stands down only after the new one says it has read the state.
 ## Clear and return, every role
 
 Every session on the Mac clears itself (the Cloud Engineer: [cloud-engineer](../cloud-engineer/SKILL.md)): `make clear-self` as the last action of a turn, and the waiter types `/clear` once the session is idle. The cleared session reads its state home and takes its role back ([`clear-session.md`](clear-session.md)). No owner action and no peer is needed. Another session runs `make clear-session` only for a stuck session. A rule for one night never goes in a skill.
-
-## What /instructor checks
-
-Every brief carries the context percent; no session past 70% launched a lane; each role has one state home with a recap under 1,400 characters; a successor confirmed before the old session stood down; no stray hand-off files; crew briefs carry the fence. It reads and reminds and keeps no hand-written log.

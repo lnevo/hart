@@ -185,7 +185,7 @@ class ClearEngineer(unittest.TestCase):
         self.refused("no session id", name="Cloud Engineer 1")
         self.refused("not a session id", name="Cloud Engineer 3")
         self.fake.claude = 1
-        self.refused("tell the Superintendent", typed=1)
+        self.refused("tell the lead", typed=1)
 
 
 if __name__ == "__main__":

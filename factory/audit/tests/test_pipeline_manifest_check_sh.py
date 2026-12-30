@@ -102,7 +102,7 @@ class CheckShTest(unittest.TestCase):
         )
 
     def test_the_results_file_names_each_job_and_its_result(self) -> None:
-        """CHECK_RESULTS_TO: what factory/ci/shards.py merge-results joins over the shards in CI."""
+        """CHECK_RESULTS_TO: what a narrowed CI run's record lists."""
         with tempfile.TemporaryDirectory() as d:
             out = Path(d) / "results.tsv"
             done = self.run_check(STUB_STATIC=STATIC + "gone python3 tools/none.py\n", CHECK_RESULTS_TO=str(out))
@@ -112,7 +112,7 @@ class CheckShTest(unittest.TestCase):
             )
             done = self.run_check(CHECK_ONLY="^nothing-by-this-name$", CHECK_RESULTS_TO=str(out))
             self.assertEqual(1, done.returncode)
-            self.assertEqual(out.read_text(), "", "no job: an empty file, which the gate refuses, not a blank line")
+            self.assertEqual(out.read_text(), "", "no job: an empty file, not a blank line")
             done = self.run_check(CHECK_RESULTS_TO=str(Path(d) / "no-such-folder" / "r.tsv"))
             self.assertEqual(2, done.returncode)
             self.assertIn("no-such-folder/r.tsv: cannot write it", done.stderr)

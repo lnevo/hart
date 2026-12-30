@@ -111,13 +111,13 @@ class CheckShTables(unittest.TestCase):
             text,
         )
         # only on the full path and when the exact cache missed: no time added to a run whose key hit, nor to a
-        # docs-only or light run (schematic-warm saves the cache once; each shard restores it and warms on a miss)
-        shard = text[text.index("\n  shard:\n") :]
-        warm = shard.index("name: Warm the schematic cache when its exact key missed")
-        self.assertIn("bash jmri/build/schematic/build_panels.sh --check", shard[warm:])
-        self.assertIn("if: steps.schematic-cache.outputs.cache-hit != 'true'\n", shard[warm:])
-        self.assertLess(warm, shard.index("run: ./factory/check.sh"))
-        self.assertLess(text.index("\n  schematic-warm:\n"), text.index("\n  shard:\n"))
+        # docs-only or light run (schematic-warm saves the cache once; `checks` restores it and warms on a miss)
+        checks = text[text.index("\n  checks:\n") :]
+        warm = checks.index("name: Warm the schematic cache when its exact key missed")
+        self.assertIn("bash jmri/build/schematic/build_panels.sh --check", checks[warm:])
+        self.assertIn("if: steps.schematic-cache.outputs.cache-hit != 'true'\n", checks[warm:])
+        self.assertLess(warm, checks.index("run: ./factory/check.sh"))
+        self.assertLess(text.index("\n  schematic-warm:\n"), text.index("\n  checks:\n"))
 
     def test_check_sh_turns_on_the_builds_schematic_cache(self) -> None:
         """The folder the builds use (publish_draft.CACHE, loaded under the same HART_CACHE_DIR), made private."""

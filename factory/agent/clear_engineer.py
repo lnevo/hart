@@ -96,12 +96,10 @@ def clear_cloud(name: str, run: Run) -> None:
     try:
         done = run(["claude", "-p", "/clear", "--cloud", session], capture_output=True, text=True, timeout=180)
     except (OSError, subprocess.SubprocessError) as err:
-        raise Refused(
-            f"claude gave no answer ({type(err).__name__}); tell the Superintendent, try no other way"
-        ) from err
+        raise Refused(f"claude gave no answer ({type(err).__name__}); tell the lead, try no other way") from err
     if done.returncode != 0:
         said = (done.stderr or done.stdout).strip()[:200]
-        raise Refused(f"claude exit {done.returncode}: {said}; tell the Superintendent, try no other way")
+        raise Refused(f"claude exit {done.returncode}: {said}; tell the lead, try no other way")
 
 
 def main(argv: list[str] | None = None, run: Run = subprocess.run) -> int:

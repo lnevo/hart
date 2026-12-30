@@ -9,7 +9,7 @@ The owner should never have to chase a session's leftovers. This covers one sess
 
 ## Name and address
 
-`ListAgents` prints it first: "This session is hart-xx". The name is the address: another session sends to it with `SendMessage` and that name. Answer with the name in one line. Never give a socket path or session id.
+A session's name is its tab title (`make tab TITLE="..."`). Its address is the `ListAgents` name (`hart-xx`), which `SendMessage` takes. The session-start line gives both. Answer with both in one line. Never give a socket path or session id.
 
 ## What is running
 
@@ -28,7 +28,7 @@ A hand-off names its successor: run `ListAgents`, ask the idle sessions, hand to
 
 A session told "take the hand-off" (also after /clear) runs `make takeover PROJECT=<slug>` from any checkout (with `PART="<words>"` when it leads one part): it records the lead and prints the page's Next list and the lane PRs still open. The tenure has one page PR, from the `<slug>-page` worktree (owner D1213-fd94): decisions, Next and hand-over notes collect in it and ship once, at hand-over, or earlier only when it records an owner decision another session must read from main. No PR edits only lane rows. Then start the lanes that are ready (their Starts after is met) without asking the owner for a go, unless the owner said to wait. `make takeover PROJECT=` takes only a slug that has a page in `wiki/projects/`.
 
-After /clear, a lead reruns `make takeover PROJECT=<slug>`; this is now a fallback. /clear gives the session a new session id (the attribution id stays), and the new transcript's first lines name the old id in a `derived-from` record. `make orient` and the status line's context gauge (`statusline_context.py`) follow those records (`session_registry.lineage`), so a takeover logged under an id the session had before a /clear still counts, unless another session took the project over since. The rerun is needed when that chain is broken (a transcript moved or deleted); orient then says the lead is no longer running.
+A takeover still counts after /clear, unless another session took the project over since: `make orient` and the status line follow the session's earlier ids (`session_registry.lineage`). A lead reruns `make takeover PROJECT=<slug>` only when orient says the lead is no longer running (a transcript was moved or deleted).
 
 ## Ready to clear or exit
 
@@ -46,4 +46,4 @@ Then clear yourself with a recap: `make clear-self HANDOVER=<file> TASKS=closed`
 
 ## Context, state homes and clearing
 
-The ladder (30%, 50%, 70% of the status line total), one state home per role, one hand-off at a time, clear-and-return for every role and what /instructor checks: [`ladder.md`](ladder.md).
+The ladder (30%, 50%, 70% of the status line total), one state home per role, one hand-off at a time and clear-and-return for every role: [`ladder.md`](ladder.md).

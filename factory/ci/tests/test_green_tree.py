@@ -306,7 +306,7 @@ class Workflow(unittest.TestCase):
         self.assertEqual(1, text.count("python3 factory/ci/green_tree.py record"))
         self.assertEqual(1, text.count("path: ${{ runner.temp }}/green-tree.json"))
         check = jobs()["check"]
-        verdict = check.index("- name: The guards and every shard passed")
+        verdict = check.index("- name: The guards and the checks passed")
         step = check.index("- name: Record this tree as passed")
         self.assertLess(verdict, step)
         cond = re.search(r"Record this tree as passed\n.*?\n        if: (.*)\n", check).group(1)
@@ -329,7 +329,7 @@ class Workflow(unittest.TestCase):
 
     def test_the_passed_path_runs_no_check_job(self) -> None:
         self.assertIn("if: needs.plan.outputs.kind != 'passed'", jobs()["guards"])
-        self.assertIn("needs.plan.outputs.kind == 'full' }}", jobs()["shard"])
+        self.assertIn("needs.plan.outputs.kind == 'full' }}", jobs()["checks"])
         self.assertIn("if: needs.plan.outputs.kind == 'docs'\n", jobs()["docs-light"])
 
     def test_the_cache_jobs_skip_when_their_keys_exist(self) -> None:
