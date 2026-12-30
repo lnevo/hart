@@ -20,7 +20,7 @@ MAX_WHY = 300
 MAX_BLOCKS = 200
 MAX_LINKS = 6
 MAX_INFO = 1000
-SUPERINTENDENT = "Superintendent"  # why: an ask with no session: the lead assigns its info request
+UNASSIGNED = "unassigned"  # why: an ask with no session: the lead assigns its info request
 CARD_FIELDS = ("why", "context", "blocks", "links", "confidence", "mockup")
 CONFIDENCE = re.compile(r"(?:high|medium|low|100|\d{1,2})%?", re.I)
 MOCKUP = re.compile(r"https://claude\.ai/[\w\-./?=&#%~]+")
@@ -162,7 +162,7 @@ class Cards(NamedTuple):
         # why: context added after the request answers it, and the card's waiting band goes
         if info and not (add and stamp(add["at"]) >= stamp(info["at"])):
             out["info"] = {"at": str(info.get("sent") or info["at"]), "text": str(info.get("text") or ""),
-                           "to": str(info.get("to") or SUPERINTENDENT)}  # fmt: skip
+                           "to": str(info.get("to") or UNASSIGNED)}  # fmt: skip
         return out
 
 
@@ -211,7 +211,7 @@ def record_info(ln: dict[str, Any], now: datetime, folder: Path | None = None) -
     if not decisions.ID.fullmatch(did) or not text:
         raise decisions.DecisionError(f"info request {did!r} has no decision id or text")
     ev = ask_event(did, now, folder)
-    to = str(ev.get("session") or "") or SUPERINTENDENT
+    to = str(ev.get("session") or "") or UNASSIGNED
     rec = {
         "id": did,
         "at": now.isoformat(),
@@ -223,7 +223,7 @@ def record_info(ln: dict[str, Any], now: datetime, folder: Path | None = None) -
     if not append_once(side_file("info.jsonl"), rec, lambda old: old.get("seq") == rec["seq"] and old.get("id") == did):
         return False
     where = " ".join(x for x in (str(ev.get("project", "")), str(ev.get("lane", ""))) if x)
-    assign = "No session asked it: assign it to the session that can answer. " if to == SUPERINTENDENT else ""
+    assign = "No session asked it: assign it to the session that can answer. " if to == UNASSIGNED else ""
     session_inbox.append(
         to,
         f"Owner ticket: more info on {did} ({where}): {text}. {assign}"

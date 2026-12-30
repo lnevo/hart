@@ -265,7 +265,7 @@ Runs the worktree sweep and the owner alarms (main red twice, portal stale). Not
 
 `make inbox-wait ROLE=<role>`
 
-Blocks (a sleep-loop, no tokens) until the inbox of `ROLE` (a session name such as hart-5e) holds unread lines, prints them and exits. Run it as a background shell and start it again after handling them.
+Blocks (a sleep-loop, no tokens) until the inbox of `ROLE` (a session name such as hart-5e, or `unassigned`) holds unread lines, prints them and exits. Run it as a background shell and start it again after handling them.
 
 ### ux-measure
 
