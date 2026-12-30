@@ -427,11 +427,12 @@ def moved_rows(
 
 
 def moved_lengths(path: Path, before: Mapping[str, pn.Numbered], after: Mapping[str, pn.Numbered]) -> str:
-    """A block length file's text with the IDs `after` gives its blocks; a retired block's row as it was."""
-    now = {r.id: after[n].id for n, r in before.items() if not r.retired}
+    """A block length file's text with the IDs `after` gives its blocks, less the rows of those now retired."""
+    now = {r.id: after[n] for n, r in before.items() if not r.retired}
     with path.open(newline="", encoding="utf-8") as fh:
         reader = csv.DictReader(fh)
-        rows = [{**r, "id": now.get(r["id"], r["id"])} for r in reader]
+        kept = (r for r in reader if r["id"] not in now or not now[r["id"]].retired)
+        rows = [{**r, "id": now[r["id"]].id if r["id"] in now else r["id"]} for r in kept]
     return pn.csv_text(reader.fieldnames or (), rows)
 
 
