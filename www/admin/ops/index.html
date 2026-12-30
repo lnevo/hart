@@ -245,6 +245,15 @@ figcaption{display:flex;justify-content:space-between;font-size:.86em;color:var(
 .tree a.chief[aria-current]{color:var(--brand)}
 .directory{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
 li{margin-bottom:.55em}code{overflow-wrap:anywhere}
+@media(max-width:760px){
+ #invites table,#invites tbody,#invites tr{display:block;width:100%;min-width:0;max-width:100%}
+ #invites thead{display:none}
+ #invites tr{padding:.55em 0;border-bottom:1px solid var(--line)}
+ #invites td{display:block;width:100%;min-width:0;max-width:100%;border:0;padding:.12em 0;white-space:normal;overflow-wrap:break-word;text-align:left}
+ #invites td::before{display:block;font:600 .68rem ui-monospace,monospace;letter-spacing:.04em;text-transform:uppercase;color:var(--rust)}
+ #invites td:nth-child(1)::before{content:"Assignment"}
+ #invites td:nth-child(2)::before{content:"Session"}
+ #invites td:nth-child(3)::before{content:"Status"}}
 @media(max-width:920px){.spread{grid-template-columns:minmax(0,1fr)}.tiles{grid-template-columns:repeat(2,1fr)}.switch{gap:0 1em;font-size:.88rem}.switch a{padding:.55em 0}.tree a{font-size:.87rem}.box{overflow-wrap:anywhere}.spread>.box{min-width:0}}
 
 html{scrollbar-gutter:stable}
@@ -334,9 +343,10 @@ window.HARTHqFrame.themeToggle()
 window.HARTHqFrame.clock();
 </script>
 <main><noscript><p class="noscript-lede">This is the Transportation desk. It needs JavaScript to load the running work and the day’s board; with scripts off you get this page’s frame only.</p></noscript>
-<div class=spread id="remote"><section class="box full" aria-label="Calendar"><h2>Calendar</h2><div class="grid pair"><div><p class=cap>Sessions</p><div id="cal-events"><p>…</p></div></div><div><p class=cap id="cal-month">…</p><div class=cal id="cal" role="grid" aria-labelledby="cal-month"></div></div></div></section><div class="ribbon full"><b id="next-session">…</b><span id="next-replies">…</span><span>Operating flag · <span id="op-flag">…</span></span><a href="/sessions/admin/">Open Sessions app ↗</a></div>
-<section class="box full"><h2>VPN invites</h2><p>A remote operator's invite is made, listed and revoked on its own page. It is signed with the key kept in your browser.</p><p><a href="/admin/vpn/">Open VPN invites →</a></p></section></div>
-</main><footer>HART Railroad · Neville Island, PA<a href="/admin/">← Back to Headquarters</a></footer><script src="/admin/crew-call.js"></script><script>
+<div class=spread id="remote"><section class="box full" aria-label="Calendar"><h2>Calendar</h2><div class="grid pair"><div><p class=cap>Sessions</p><div id="cal-events"><p>…</p></div></div><div><p class=cap id="cal-month">…</p><div class=cal id="cal" role="grid" aria-labelledby="cal-month"></div></div></div></section><div class="ribbon full"><b id="next-session">…</b><span id="next-replies">…</span><span>Operating flag · <span id="op-flag">…</span></span><span>Unsaved on Pi · <span id="pi-unsaved">…</span></span><a href="/sessions/admin/">Open Sessions app ↗</a></div>
+<div class="grid pair full"><section class="box "><h2>Invitation register</h2><div id="invites" class="scroll"><p>…</p></div></section>
+<section class="box "><h2>VPN invites</h2><p>A remote operator's invite is made and cancelled on its own page. It is signed with the key kept in your browser.</p><p><a href="/admin/vpn/">Open VPN invites →</a></p></section></div></div>
+</main><footer>HART Railroad · Neville Island, PA<a href="/admin/">← Back to Headquarters</a></footer><script src="/admin/crew-call.js"></script><script src="/admin/vpn/invites.js"></script><script>
 function make(tag,text,attrs){
  const node=document.createElement(tag)
  if(text!=null)node.textContent=text
@@ -365,14 +375,29 @@ function paintSessions(got){
  $('next-session').textContent='Next session · '+C.nextText(got,now)
  $('next-replies').textContent='Crew replies · '+C.repliesText(got,now)
 }
+function paintInvites(got){
+ if(!got.ok||!got.invites.length){
+  $('invites').replaceChildren(make('p',got.ok?'No invites yet':'Invites not read: '+got.error))
+  return
+ }
+ const row=(tag,cells)=>{const tr=make('tr');tr.append(...cells.map(c=>make(tag,c||'')));return tr}
+ const head=make('thead'),body=make('tbody'),table=make('table')
+ head.append(row('th',['Assignment','Session','Status']))
+ body.append(...got.invites.map(v=>row('td',[v.name+' · '+v.label,v.session_date,[v.state,v.request&&'key '+v.request].filter(Boolean).join(' · ')])))
+ table.append(head,body)
+ $('invites').replaceChildren(table)
+}
 function refresh(){
  HARTCrewCall.load().then(paintSessions)
  fetch('/status/data/headquarters.json',{cache:'no-store',credentials:'same-origin'}).then(r=>r.ok?r.json():null).catch(()=>null).then(d=>{
   const flag=d&&d.operating_flag
   $('op-flag').textContent=flag==='clear'?'Clear':flag==='set'?'Set':'not recorded'
+  const names={ops:'Operations',tables:'Panel tables',roster:'Roster'}
+  $('pi-unsaved').textContent=d&&Array.isArray(d.pi_unsaved)?d.pi_unsaved.map(w=>names[w]||w).join(', ')||'Nothing':'not recorded'
  })
 }
 refresh()
+HARTInvites.read().then(paintInvites)
 setInterval(refresh,60000)
 </script><script src="/admin/alert-bell.js"></script><script>HARTAlerts.mount();</script>
 
