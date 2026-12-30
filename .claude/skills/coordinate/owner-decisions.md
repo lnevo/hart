@@ -16,9 +16,10 @@ The record (`make answer`) is the only channel for owner decisions (D1214-ebe7).
 
 ## Cards and context
 
-- Each ask has a card at the GM tray, `https://www.hartrailroad.com/admin/#decisions` (D1219-e550 A). Give it what the owner needs to pick: `WHY=` (why the first option), `CONTEXT=` or `CONTEXT_FILE=` (up to 1500 characters), `BLOCKS=`, `LINKS="pr:N|project:slug|https://..."`, `CONFIDENCE=` (the advisor's) and `SESSION=` (your tab title).
-- The status data is private, and the card fields still pass a filter: no email addresses, IP addresses, local host names, local paths, logins, keys or secrets (R4), and never what HART stands for (R4). `make ask` names the field that failed; reword it.
-- An ask with no context is taken with a warning. The owner may then ask for more info: the asking session gets an owner ticket in its inbox (no session named: the `unassigned` inbox, and the project's lead takes it) and answers with `make ask-context ID=<id> CONTEXT="..."` (or `CONTEXT_FILE=`). The card shows "Added HH:MM by <session>". `make orient` lists the requests still open.
+- Each ask has a card at the GM tray, `https://www.hartrailroad.com/admin/#decisions` (D1219-e550 A). Give it what the owner needs to pick: `WHY=` (why the first option), `CONTEXT=` or `CONTEXT_FILE=` (up to 1500 characters), `BLOCKS=`, `LINKS="pr:N|project:slug|https://..."`, and `CONFIDENCE=` (the advisor's). `SESSION=` is filled in for you.
+- The status data is private, and the card fields still pass a filter: no email addresses, public IP addresses (private ones such as 192.168.x are fine), local host names, local paths, logins, keys or secrets (R4), and never what HART stands for (R4). `make ask` names the field that failed; reword it.
+- An ask with no context is taken with a warning. When the owner asks for more info on a card (an info request), a line `Owner wants more info on <id> ...` shows by itself, at session start and on each prompt, in the session that asked; when that session is not running, in the project's lead sessions; when there is none, in every session at its start. Answer with the command in the line, `make ask-context ID=<id> CONTEXT="..."` (or `CONTEXT_FILE=`): the line then stops. `make orient` lists the open requests and who sees each, and for 3 days the requests on decisions already answered.
+- A note the owner saves with no pick is a comment, not an info request (D1230-e417): the decision stays open. `make orient` lists the comments of the last 3 days in full, and a session's start shows how many there are.
 - A chat pick stays in the local answers file; the GM page's history shows tray picks only.
 
 ## Mockups

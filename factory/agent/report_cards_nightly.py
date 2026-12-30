@@ -38,9 +38,10 @@ FILE = "nightly.jsonl"
 UX_RUBRIC = "ux-6"
 UX_LIMIT_S = 90 * 60
 # why: a label names one comparable line of points; data lost drift and reads the repo only, so it starts a new one
+# why: the code card takes no points off a file with no test, as v2 did
 # why: the project card holds other areas than before; lean is shown and gets no score
 # why: the ux points scored by hand are v2
-LABELS = {"code": "v2", "data": "v2-repo", "project": "v6", "lean": "counts-v2", "ux": "v2-nightly", "ax": "v4"}
+LABELS = {"code": "v3", "data": "v2-repo", "project": "v6", "lean": "counts-v2", "ux": "v2-nightly", "ax": "v4"}
 UNSCORED = ("lean",)
 READERS = re.compile(r"load_workbook|read_excel")
 

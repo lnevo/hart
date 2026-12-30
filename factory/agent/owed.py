@@ -67,12 +67,23 @@ def owner_items(now: datetime) -> list[dict[str, Any]]:
         return []
 
 
-def bulletin_lines(now: datetime | None = None) -> list[str]:
+def info_lines(session: str, now: datetime) -> list[str]:
+    try:
+        hartlib.root.use("factory/agent")
+        import decisions_ask  # noqa: PLC0415
+
+        return decisions_ask.start_lines(session, now)
+    except Exception as err:  # noqa: BLE001  # why: the bulletin must never break start-up, nor lose a request silently
+        return [f"Owner info requests not read ({type(err).__name__}: {err}); run make orient"]
+
+
+def bulletin_lines(session: str = "", now: datetime | None = None) -> list[str]:
     when = now or datetime.now().astimezone()
     try:
-        return inbox_lines(owner_items(when), when)
+        tickets = inbox_lines(owner_items(when), when)
     except (OSError, KeyError, TypeError, ValueError, AttributeError):  # why: same
-        return []
+        tickets = []
+    return tickets + info_lines(session, when)
 
 
 def main(argv: list[str] | None = None) -> int:

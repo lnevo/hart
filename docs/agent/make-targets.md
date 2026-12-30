@@ -171,13 +171,13 @@ Lists the owner questions that still wait, with their options (the lead brings t
 
 `make ask PROJECT=<slug or unowned> Q="..." OPTIONS="recommended|other" [LANE=<id> SESSION=<tab title> WHY="why A" CONTEXT="..." | CONTEXT_FILE=<file> BLOCKS="what waits" LINKS="pr:N|project:slug|https://..." CONFIDENCE=high|medium|low|<percent> MOCKUP=<claude.ai artifact link>]`
 
-Asks the owner a decision. The session the owner talks to asks it; the portal lists it and the GM tray at `/admin/#decisions` shows its card. The context holds at most 1500 characters. The card fields pass a filter for personal info, addresses, paths and keys. With no context it warns, and the owner may ask for more info.
+Asks the owner a decision. The session the owner talks to asks it; the portal lists it and the GM tray at `/admin/#decisions` shows its card. The context holds at most 1500 characters. The card fields pass a filter for personal info, public IP addresses, local host names, paths and keys. With no context it warns, and the owner may ask for more info. A note the owner saves with no pick is a comment, which `make orient` lists. `SESSION` is this session unless given.
 
 ### ask-context
 
 `make ask-context ID=<id> CONTEXT="..." | CONTEXT_FILE=<file> [SESSION=<tab title>]`
 
-Adds or replaces the context of a waiting owner decision, as asked by an owner info ticket. The card then shows "Added HH:MM by <session>".
+Adds or replaces the context of a waiting owner decision. It answers an "Owner wants more info" line, which then stops showing. `SESSION` is this session unless given.
 
 ### answer
 
@@ -261,12 +261,6 @@ The status portal as it will look once branches merge: origin/main with each mer
 `make housekeeping [DRY=1]`
 
 Runs the worktree sweep and the owner alarms (main red twice, portal stale). Notes over 30 days old are moved to `.claude/progress/archive` and kept for good. Logs, per-session context files and Codex job folders over 30 days old are deleted (`age_prune.py`), as are worktrees held for 30 days (`held_prune.py`) and merged local branches (`git branch -d`). `DRY=1` names them only. Cron runs it hourly.
-
-### inbox-wait
-
-`make inbox-wait ROLE=<role>`
-
-Blocks (a sleep-loop, no tokens) until the inbox of `ROLE` (a session name such as hart-5e, or `unassigned`) holds unread lines, prints them and exits. Run it as a background shell and start it again after handling them.
 
 ### ux-measure
 
