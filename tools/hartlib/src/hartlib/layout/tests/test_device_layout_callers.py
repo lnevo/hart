@@ -14,7 +14,7 @@ from hartlib.root import REPO_ROOT, use  # noqa: E402
 from hartlib.layout import devices, level_masts, levels  # noqa: E402
 
 CALLERS = (
-    ("jmri/layouts/hart/scripts", "audit_panel_tables.py", {"devices": devices, "levels": levels}),
+    ("jmri/layouts/hart/scripts", "audit_panel_tables.py", {"devices": devices}),
     ("jmri/build/schematic", "layout_facts_levels.py", {"devices": devices, "level_masts": level_masts}),
     ("jmri/build/schematic", "cats_panel_bound.py", {"level_masts": level_masts}),
     ("docs/wiring/scripts", "lcos_standard.py", {"devices": devices}),

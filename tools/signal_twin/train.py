@@ -1,7 +1,7 @@
 #!/usr/bin/env hart-python
 """Walk a virtual train through the signal twin, block by block, and check each mast it passes.
 
-A route is a hand list taken from one Signal Mast Logic pair or a chain of them: the turnouts to line, the blocks in
+A route is one Signal Mast Logic pair or a chain of them (``routes.csv``, read by ``twin_routes.py``): the turnouts to line, the blocks in
 running order (``blocks[0]`` is where the train starts, the approach block of the first mast; the last block is the
 approach block of ``dest``, where the train stops) and the masts the train passes, each with the index of the block
 it protects (the train passes the mast as it enters that block). Before JMRI starts the route is checked against the
@@ -81,21 +81,13 @@ from run_twin import (  # noqa: E402
     system_name,
     turnout_feedback,
 )
+from twin_routes import Route, built_in  # noqa: E402
 from twin_tables import TwinError, paths  # noqa: E402
 
 TURNOUT_STATES = {"CLOSED": CLOSED, "THROWN": THROWN}
 STOP = "Stop"
 LEGS = "abcd"
 Rule = Literal["clear-ahead", "stop-when-occupied", "recovers"]
-
-
-class Route(NamedTuple):
-    key: str
-    source: str  # the first mast passed
-    dest: str  # the last SML destination; the route ends in its approach block
-    turnouts: tuple[tuple[str, str], ...]  # (turnout user name, CLOSED or THROWN)
-    blocks: tuple[str, ...]  # running order; blocks[0] is the approach block of the first mast
-    masts: tuple[tuple[str, int], ...]  # (mast, index of the block it protects), in running order
 
 
 class MastSite(NamedTuple):
@@ -113,45 +105,6 @@ class Check(NamedTuple):
     rule: Rule
     ok: bool
     aspect: str | None
-
-
-# Hand lists, each from one SML pair in tables.xml; the panel checks in check_route keep them honest.
-ROUTES: dict[str, Route] = {
-    r.key: r
-    for r in (
-        Route(
-            "4LA-24RA",
-            "Mast 4LA",
-            "Mast 24RA",
-            (("Switch 3", "CLOSED"), ("Switch 1", "CLOSED")),
-            ("Track W-1", "OS Switch 3", "Track 1-3 at 3", "Track 1-3 at 1", "OS Switch 1", "Track Main West"),
-            (("Mast 4LA", 1),),
-        ),
-        Route(
-            "40LB-24L-2R",
-            "Mast 40LB",
-            "Mast 2R",
-            (("Switch 39", "CLOSED"), ("Switch 35", "CLOSED"), ("Switch 23", "CLOSED")),
-            (
-                "Track Helix Outer",
-                "OS Switch 39",
-                "OS Switch 35b",
-                "Track West Ext",
-                "OS Switch 23a",
-                "Track Main West",
-            ),
-            (("Mast 40LB", 1), ("Mast 24L", 4)),
-        ),
-        Route(
-            "40LA-24L-2R",
-            "Mast 40LA",
-            "Mast 2R",
-            (("Switch 39", "THROWN"), ("Switch 35", "CLOSED"), ("Switch 23", "CLOSED")),
-            ("Track K-1", "OS Switch 39", "OS Switch 35b", "Track West Ext", "OS Switch 23a", "Track Main West"),
-            (("Mast 40LA", 1), ("Mast 24L", 4)),
-        ),
-    )
-}
 
 
 Edges = dict[tuple[str, str], tuple[str, str, str]]  # (panel, ident) -> (block, linked panel, link id)
@@ -277,7 +230,7 @@ def _mast_problems(route: Route, panels: Panels) -> list[str]:
 
 
 def check_route(route: Route, root: ET.Element, panels: Panels, pairs: set[tuple[str, str]]) -> list[str]:
-    """Problems with a hand-listed route against the twin copy; empty when it can be walked."""
+    """Problems with a route against the twin copy; empty when it can be walked."""
     return [
         *_chain_problems(route, pairs),
         *_block_problems(route, root, panels),
@@ -456,14 +409,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--tables", type=Path, default=paths.TABLES_XML)
     parser.add_argument("--jmri-home", type=Path, default=Path("/Applications/JMRI"))
     parser.add_argument("--port", type=int, default=22058, help="JSON server port (not PanelPro's 2056)")
-    parser.add_argument("--route", action="append", help=f"a built-in route key (default all: {', '.join(ROUTES)})")
+    parser.add_argument("--route", action="append", help="a route key, as 4LA-24RA (default: all of routes.csv)")
     parser.add_argument("--route-file", type=Path, help="JSON list of routes to walk instead of the built-in ones")
     parser.add_argument("--length", type=int, default=1, help="train length in blocks")
     parser.add_argument("--timeout", type=float, default=240.0, help="seconds to wait for JMRI to be ready")
     parser.add_argument("--settle", type=float, default=4.0, help="seconds to wait for a mast to settle or change")
     args = parser.parse_args(argv)
     try:
-        known = load_routes(args.route_file) if args.route_file else ROUTES
+        known = load_routes(args.route_file) if args.route_file else built_in()
         unknown = sorted(set(args.route or []) - set(known))
         if unknown:
             raise TwinError(f"unknown route {', '.join(unknown)}; known: {', '.join(known) or 'none'}")
