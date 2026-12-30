@@ -33,6 +33,19 @@ class BuildHartTrains(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.dir = Path(self.tmp.name)
 
+    def test_cats_columns_in_order_and_master_only_columns_and_trains_left_out(self) -> None:
+        master = self.dir / "trains.csv"
+        master.write_text(
+            "train_symbol,train_name,road_name,card_number,engine,font,runs_job,on_desks,opspro_name,notes\n"
+            'X1,Extra 1,XR,,42,East,true,yes,Extra One,"a note, with a comma"\n'
+            "STG-X,,,,,,,no,,an Operations Pro staging train\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(
+            self.mod.build(master),
+            'train_name,train_symbol,engine,font,runs_job,notes\nExtra 1,X1,42,East,true,"a note, with a comma"\n',
+        )
+
     def test_on_desks_other_than_yes_or_no_is_an_error(self) -> None:
         master = self.dir / "trains.csv"
         master.write_text(

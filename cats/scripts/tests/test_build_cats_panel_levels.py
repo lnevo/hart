@@ -432,6 +432,35 @@ class IntermediateMasts(unittest.TestCase):
             B.level_signals(intermediate_bands(), f, 0)
 
 
+class CommittedMainAndUpper(unittest.TestCase):
+    """The committed bindings and desk against the committed tables.xml (every name bound must be in it)."""
+
+    @classmethod
+    def setUpClass(cls):
+        from hartlib.layout import paths
+        from hartlib.layout import tables
+
+        root = tables.read(paths.REPO_TABLES_XML)
+        cls.turnouts = {tables.system_name(t): tables.user_name(t) for t in tables.turnouts(root)}
+        cls.sensors = {tables.system_name(s): tables.user_name(s) for s in tables.sensors(root)}
+        cls.masts = {tables.user_name(m) for m in tables.masts(root)}
+        cls.bound = json.loads(B.BINDINGS.read_text(encoding="utf-8"))
+
+    def test_every_bound_name_is_in_the_tables(self):
+        for key, e in self.bound["switches"].items():
+            for leg in e["routes"].values():
+                for pin in leg.values():
+                    with self.subTest(switch=key):
+                        system = pin["JMRIPREFIX"] + pin["DECADDR"]
+                        self.assertEqual(self.turnouts.get(system), pin["USER_NAME"])
+        for key, e in self.bound["blocks"].items():
+            if "occupied" in e:
+                with self.subTest(block=key):
+                    pin = e["occupied"]
+                    self.assertEqual(self.sensors.get(pin["JMRIPREFIX"] + pin["DECADDR"]), pin["USER_NAME"])
+        self.assertLessEqual({e["name"] for e in self.bound["masts"].values()}, self.masts)
+
+
 class LevelSensorsFromTheDeviceMap(unittest.TestCase):
     def test_the_bindings_need_no_level_sensor_in_tables_xml(self):
         """make panels builds the desks before build_layout_le.py adds a new block's sensor to the tables, so the

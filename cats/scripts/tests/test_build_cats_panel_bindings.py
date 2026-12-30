@@ -300,6 +300,10 @@ class MainAndUpper(unittest.TestCase):
         with self.assertRaisesRegex(B.CatsPanelError, "would both be Track West"):
             B.check_apart({"West": {"name": "Track West"}}, {"1-2": {"name": "Track West"}})
 
+    def test_main_and_upper_are_ctc(self):
+        # CTC: CATS holds their signals and releases them
+        self.assertEqual(B.MAIN_UPPER_DISCIPLINE, "CTC")
+
     def test_label_clashes_stop_the_desk(self):
         log = [
             "label 'S-1' at (4, 5) UPCENT crosses 1 track lines, signals or labels",
@@ -324,6 +328,19 @@ class Header(unittest.TestCase):
             ET.Element("BLOCK", NAME="Track X", DISCIPLINE="CTC")
         )
         return root
+
+    def test_the_frozen_header_in_the_live_order_and_the_abs_plate(self):
+        grid, frozen = B.Grid(plugin_cats(), fit()), B.frozen_header()
+        out = ET.fromstring(B.dress(grid, self.doc((2, "STAGING")), frozen, "ABS").split("\n", 1)[1])
+        tags = [el.tag for el in out]
+        self.assertEqual(sorted(set(tags), key=tags.index), [t for t in B.ORDER if t in tags])
+        fonts = {el.get("FONTKEY"): el.get("FONTSIZE") for el in out.findall("FONTDEFINITION")}
+        self.assertEqual((len(fonts), fonts["FONT_TITLE"]), (12, "13"))  # the plugin's own font kept
+        words = {n.get("NAME") for n in out.iter("SEC_NAME")}
+        self.assertIn("ABS DIGICON", words)
+        self.assertTrue(any(w.startswith("DS-ABS ") for w in words))
+        self.assertEqual({b.get("DISCIPLINE") for b in out.iter("BLOCK")}, {"ABS"})
+        self.assertEqual(out.find("OPERATIONS").get("CONNECT"), "false")
 
     def test_header_tags_replace_the_plugins_only_when_the_header_has_them(self):
         grid = B.Grid(plugin_cats(), fit())
