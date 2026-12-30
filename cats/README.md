@@ -24,11 +24,6 @@ Do **not** unzip or decompile `cats.jar` into `cats/` — that folder is HART pa
 
 The layout deploy and the Pi and Windows host scripts live in [`tools/hosts/`](../tools/hosts/) (ADR-007 amendment 2026-11-12). `cats/scripts/sync_hart_package.sh` is a wrapper that runs `tools/hosts/sync_hart_package.sh`. The deploy still installs the host scripts at `cats/scripts/pi/` and `cats/scripts/windows/` inside the package, as the hosts expect.
 
-## Bindings from hart panel
-
-| File | Use in Designer |
-|------|-----------------|
-
 ## Decisions (Accepted)
 
 - JMRI: **current** host (**5.16**, the newest CATS 3.2 supports)
@@ -54,7 +49,7 @@ CATS **must** be copied into your JMRI folder (`cats.jar` next to `jmri.jar`). R
 #   CATS    — loads the same profile tables.xml, then the Digicon XML.
 # Never run both on the same profile; never Store tables with CATS open.
 ./cats/scripts/launch_cats.sh
-# Digicon XML is auto-opened (default: cats/panels/HART_CTC.xml)
+# Digicon XML is auto-opened (default: ~/JMRI_UserFiles/cats/panels/HART_CTC.xml)
 
 ./cats/scripts/launch_designer.sh       # optional polish only
 ```

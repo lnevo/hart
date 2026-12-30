@@ -41,6 +41,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("www/scripts", "jmri/build/site")
 import build_tables_browser  # noqa: E402
 import site_package  # noqa: E402
+import site_sources  # noqa: E402
 import repo_guide_page  # noqa: E402
 import jmri_additions_page  # noqa: E402
 import agents_page  # noqa: E402
@@ -175,21 +176,19 @@ def _published_files() -> list[Path]:
     return files
 
 
-def _copy_published(dest: Path) -> None:
+def _copy_published(dest: Path, package: Path) -> None:
     for rel in _published_files():
         out = dest / rel
         out.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(PORTAL / rel, out)
-    # Files the site publishes but does not hold: one source, named in the manifest.
-    for name, source in _manifest().items():
-        rel, src = Path(name), PORTAL.parent / source
-        if rel in SKIP_FILES:
-            continue
-        if not src.is_file():
-            raise PortalBuildError(f"published-files.json: missing source {source}")
-        out = dest / rel
-        out.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(src, out)
+    # Files the site publishes but does not hold: taken from the site package, with the logos the data may name.
+    _, failed = site_sources.copy_sources(package, PORTAL.parent)
+    if failed:
+        raise PortalBuildError("\n".join(failed))
+    for name in _manifest():
+        if Path(name) not in SKIP_FILES:
+            (dest / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(package / name, dest / name)
 
 
 _LOCAL_ONLY = re.compile(r"<([a-zA-Z][a-zA-Z0-9]*)\b[^>]*\bdata-local-only\b[^>]*>")
@@ -312,8 +311,10 @@ def _refresh_tables_page(dest_root: Path) -> None:
             print("WARNING: JMRI additions page not refilled, the committed copy is published: %s" % e)
 
 
-def _build_pages(dest: Path) -> bool:
+def _build_pages(dest: Path, package: Path | None = None) -> bool:
     # why: a folder of this run's own, so a preview building site-package/ meanwhile cannot half-write what is published
+    if package:
+        return _pages_from_package(dest, package)
     with tempfile.TemporaryDirectory() as folder:
         return _pages_from_package(dest, Path(folder))
 
@@ -324,7 +325,7 @@ def _pages_from_package(dest: Path, package: Path) -> bool:
     would be committed again, or named in the manifest), or when a written view does not read back as built: a build
     never publishes a stale or missing page in its place."""
     packed = {rel: make for rel, make in BUILT_PAGES.items() if rel in site_package.VIEWS}
-    made, failed = site_package.build_folder(package, packed, TRACKED_PAGES)
+    made, failed = site_package.build_folder(package, packed, TRACKED_PAGES, sources=False)
     if failed:
         print("\n".join(failed), file=sys.stderr)
         return False
@@ -355,14 +356,12 @@ def _pages_from_package(dest: Path, package: Path) -> bool:
     return True
 
 
-REMOTE_PROFILE = Path("remote/HART_Remote_JMRI.zip")
-
-
-def _remote_profile_stage(dest: Path) -> bool:
-    builder = hartlib.root.REPO_ROOT / "tools/hosts/remote/build_remote_profile.py"
-    return (
-        subprocess.run([sys.executable, str(builder), "--out", str(dest / REMOTE_PROFILE)], check=False).returncode == 0
-    )
+def _remote_profile_stage(dest: Path, package: Path) -> bool:
+    if not site_sources.build_profile(package):
+        return False
+    (dest / site_sources.PROFILE).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(package / site_sources.PROFILE, dest / site_sources.PROFILE)
+    return True
 
 
 def _unsafe_dest(dest: Path) -> bool:
@@ -504,13 +503,15 @@ def _prepare_pages(args: argparse.Namespace) -> int:
     if dest.exists():
         shutil.rmtree(dest)
     manifest = _manifest()  # why: a manifest-only file has its source outside www/, as _copy_published reads it
-    for rel in [
-        *rels,
-        Path("data/site.json"),
-    ]:  # why: the no-JS header and footer are drawn from the scrubbed site.json
-        out = dest / rel
-        out.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(PORTAL.parent / manifest[rel.as_posix()] if rel.as_posix() in manifest else PORTAL / rel, out)
+    with portal_common.packed() as package:
+        site_sources.copy_sources(package, PORTAL.parent, only=[r.as_posix() for r in rels if r.as_posix() in manifest])
+        for rel in [
+            *rels,
+            Path("data/site.json"),
+        ]:  # why: the no-JS header and footer are drawn from the scrubbed site.json
+            out = dest / rel
+            out.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2((package if rel.as_posix() in manifest else PORTAL) / rel, out)
     _scrub_site_json(dest)
     _strip_external_data(dest)
     if grid := [
@@ -557,21 +558,21 @@ def _prepare(args: argparse.Namespace) -> int:
         return 2
     if dest.exists():
         shutil.rmtree(dest)
-    with site_timing.part("build-total", always=True) as total:
-        return total.status(_prepare_stages(args, dest))
+    with site_timing.part("build-total", always=True) as total, portal_common.packed() as package:
+        return total.status(_prepare_stages(args, dest, package))
 
 
-def _prepare_stages(args: argparse.Namespace, dest: Path) -> int:
+def _prepare_stages(args: argparse.Namespace, dest: Path, package: Path) -> int:
     """The stages of _prepare, each a row in the step-timings log (site_timing: the four big ones always)."""
     part = site_timing.part
     with part("copy"):
-        _copy_published(dest)
+        _copy_published(dest, package)
         print(build_times_last.place(dest, PORTAL))  # why: the feed is gitignored (wiki/projects/timings.md)
     with part("build-pages", always=True) as stage:
-        if not stage.ok(_build_pages(dest)):
+        if not stage.ok(_build_pages(dest, package)):
             return 1
     with part("remote-profile") as stage:
-        if not stage.ok(_remote_profile_stage(dest)):
+        if not stage.ok(_remote_profile_stage(dest, package)):
             return 1
     with part("sessions"):
         portal_sessions.sessions_stage(dest, PORTAL.parent, strict=args.require_mirrors)

@@ -8,12 +8,11 @@ One subdirectory per layout. The only active layout is **hart** (`export JMRI_LA
 ```
 layouts/hart/
   anyrail/      AnyRail export of the plan (geometry snapshot)
-  ctc/          USS CTC machine files (parked)
   data/         layout facts: switches, switch legs, public names, schematic data
-  dispatcher/   Dispatcher System traininfo and guide (parked)
   operations/   Operations Pro files (ADR-015)
   output/       tables.xml, the one tables file (ADR-008)
   parked/       the parked features' data and the scripts that serve them
+  roster/       DecoderPro roster (ADR-039)
   scripts/      hart's build, check and maintenance scripts
 ```
 

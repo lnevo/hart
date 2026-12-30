@@ -1,5 +1,5 @@
 """What the parts of the site build share: the portal folder, the site URL and share text, the leak patterns,
-and where a published file really lives (scripts/published-files.json).
+and where a published file really lives (jmri/build/site/published-files.json).
 
 The site build is prepare_site.py; it re-exports these names. SITE_URL is the one setting that changes
 while it runs (main() sets it from --site-url), so the other parts read it as portal_common.SITE_URL, never as an
@@ -8,17 +8,23 @@ imported name.
 
 from __future__ import annotations
 
-import json
+from collections.abc import Iterator
+import contextlib
 import os
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib.root import REPO_ROOT  # noqa: E402
+import hartlib.root  # noqa: E402
 
+hartlib.root.use("jmri/build/site")
+import site_sources  # noqa: E402
+
+REPO_ROOT = hartlib.root.REPO_ROOT
 PORTAL = REPO_ROOT / "www"
 # Strings that mean a local host, port, or workspace path leaked into the public tree.
 # why: the rules page shows verbatim a withdrawn rule saying the Pi hostname "counts like localhost"; only that phrase is exempt.
@@ -41,11 +47,30 @@ class PortalBuildError(Exception):
     """A public-site build stage found something it must not publish or cannot build; the message names the file."""
 
 
+# the running build's site package folder; None outside a build
+PACKAGE: Path | None = None
+
+
+@contextlib.contextmanager
+def packed() -> Iterator[Path]:
+    """A package folder of this build's own, which _source() reads while it is open."""
+    global PACKAGE
+    with tempfile.TemporaryDirectory() as folder:
+        PACKAGE = Path(folder).resolve()
+        try:
+            yield PACKAGE
+        finally:
+            PACKAGE = None
+
+
 def _manifest() -> dict[str, str]:
-    return json.loads((PORTAL / "scripts/published-files.json").read_text(encoding="utf-8"))
+    return site_sources.documents(PORTAL.parent)
 
 
 def _source(rel: str) -> Path:
-    """Where a site-relative file really lives: its manifest source, or the site tree."""
-    source = _manifest().get(rel)
+    """Where a site-relative file is read from: the package, its manifest source outside a build, or the site tree."""
+    listed = _manifest()
+    if PACKAGE and (name := site_sources.held(rel, listed)):
+        return PACKAGE / name
+    source = listed.get(rel)
     return PORTAL.parent / source if source else (PORTAL / rel).resolve()

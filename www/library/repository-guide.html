@@ -253,7 +253,7 @@
           <p>STS has a separate deploy. Changes are tried in a sandbox, then accepted on the test copy beside the master copy. On the Pi, <code>tools/hosts/pi_sts_update.sh</code> runs a <code>git pull</code> and rebuilds the local copies of <code>sts-docker</code> and <code>sts-plugins</code>.</p>
           <h3>The website</h3>
           <p>Once a merged website change passes its check on <code>main</code>, <code>make land-wait</code> deploys the site. Website deploys leave the layout alone.</p>
-          <p><code>www/scripts/deploy_hartrailroad.sh</code> builds from tracked files. It brings in the documents and pictures listed in <code>www/scripts/published-files.json</code> so the site keeps no separate copies. It resizes photos, checks links and publishes. A sharp drop in page or photo count stops the deploy.</p>
+          <p><code>www/scripts/deploy_hartrailroad.sh</code> builds from tracked files. It brings in the documents and pictures listed in <code>jmri/build/site/published-files.json</code> so the site keeps no separate copies. It resizes photos, checks links and publishes. A sharp drop in page or photo count stops the deploy.</p>
         </section>
 
         <section id="changes" aria-labelledby="h-changes">

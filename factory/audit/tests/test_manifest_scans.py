@@ -158,7 +158,7 @@ class ScanListsTest(unittest.TestCase):
         self.assertIn(bdi.DOCS_DIR, {e.path for e in STEPS["docs-index"].inputs})
 
     def test_the_portal_declares_the_site_its_sources_and_the_pages_it_builds(self) -> None:
-        published = json.loads((ROOT / "www/scripts/published-files.json").read_text(encoding="utf-8"))
+        published = json.loads((ROOT / "jmri/build/site/published-files.json").read_text(encoding="utf-8"))
         want = [
             "www/**",
             *sorted({f"{os.path.dirname(src)}/*{os.path.splitext(src)[1]}" for src in published.values()}),

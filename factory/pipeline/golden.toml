@@ -158,7 +158,7 @@ counted = [
 ]
 
 # source: the lumber cut list and its amendment are hand edited in docs/benchwork and copied to the site
-# (www/scripts/published-files.json), so they may differ when the PR's diff touches one of them.
+# (jmri/build/site/published-files.json), so they may differ when the PR's diff touches one of them.
 [[kind]]
 name = "source"
 paths = ["site/build/files/main-level-lumber-cut-list*.html"]

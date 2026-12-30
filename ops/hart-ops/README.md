@@ -71,7 +71,6 @@ The session scripts are in the `external/sts-helpers` submodule. The `bin/apply_
 | `docs/print/` | Car-card and waybill print archive |
 
 Published documents live in the hart repo at `docs/ops/`.
-| `industries/` | 16 Industry routing matrix |
 | `operator_logos/` | Logos for sheets and labels; where each came from is in the `logo` rows of `www/scripts/archive_catalogue.csv` (`operator_logos/SOURCES.md` points there) |
 
 ## Meta-repo
