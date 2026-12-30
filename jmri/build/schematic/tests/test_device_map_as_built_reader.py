@@ -337,6 +337,46 @@ class Pure(unittest.TestCase):
         self.assertEqual(got[0]["source"], "le_panel")
 
 
+def mast_row(**cells: str) -> dict[str, str]:
+    row = dict(
+        mast="5RA",
+        switch="5",
+        protects="OS Switch 5",
+        facing="Track A",
+        cp="Brick",
+        leg="",
+        system_name="SM:5RA",
+        device_system_name="SM:5RA",
+        head_system_names="",
+    )
+    return dict(row, **cells)
+
+
+class MastRows(unittest.TestCase):
+    """as_built_mast_rows.py's checks of masts.csv's lower level rows."""
+
+    def test_each_rule_a_row_breaks_is_named(self):
+        r = mast_row(system_name="IF$vsm:5RA", device_system_name="other", cp="Nowhere", facing="", leg="sideways")
+        got = smr._mast_problems(r, {"system_name": "IF$vsm:5RA"}, {"Brick"}, {})
+        self.assertEqual(
+            got,
+            [
+                " system name 'IF$vsm:5RA', the device map's 'IF$vsm:5RA'",
+                " needs a facing block, and its cp (if any) a lower level control point",
+                " leg 'sideways'",
+            ],
+        )
+
+    def test_a_visible_mast_needs_a_control_point(self):
+        r = mast_row(cp="", system_name="IF$vsm:x", device_system_name="IF$vsm:x")
+        self.assertEqual(
+            smr._mast_problems(
+                dict(r, system_name="SM:5RA", device_system_name="SM:5RA"), {"system_name": "SM:5RA"}, set(), {}
+            )[0],
+            " is a visible mast in no control point",
+        )
+
+
 class Files(unittest.TestCase):
     """The committed files hold their rules, and each kind of break stops naming the place."""
 

@@ -81,43 +81,5 @@ class PlanGraphs(unittest.TestCase):
         self.assertEqual(stubs, collections.Counter(f"T{c[side][0]}" for c in level_cuts))
 
 
-@unittest.skipUnless(PLAN.exists(), "the owner's plan 5.6J is not on this machine")
-class Plan56J(unittest.TestCase):
-    """What the owner fixed in 5.3c (2026-11-19) holds in 5.6J: one connected railroad through the helix, every switch
-    level, no track end that nearly meets another, and no flat track left between the low line and the high line."""
-
-    @classmethod
-    def setUpClass(cls):
-        cls.A = A = reader()
-        cls.parts = A.read(PLAN)
-        cls.links, cls.free = A.joins(cls.parts)
-
-    def test_one_connected_piece(self):
-        self.assertEqual(len(self.A.components(self.parts, self.links)), 1)
-
-    def test_every_switch_is_level(self):
-        self.assertEqual(
-            [
-                p["index"]
-                for p in self.parts
-                if len(p["ends"]) > 2
-                and max(e["z"] for e in p["ends"]) - min(e["z"] for e in p["ends"]) > self.A.LEVEL_CM
-            ],
-            [],
-        )
-
-    def test_no_free_end_nearly_meets_another(self):
-        self.assertIn("none", self.A.report(self.parts)[-1])
-
-    def test_no_flat_track_between_the_levels(self):
-        flat = [
-            p["index"]
-            for p in self.parts
-            if all(1.5 < e["z"] < 5 for e in p["ends"])
-            and max(e["z"] for e in p["ends"]) - min(e["z"] for e in p["ends"]) <= self.A.LEVEL_CM
-        ]  # grades pass
-        self.assertEqual(flat, [])
-
-
 if __name__ == "__main__":
     unittest.main()

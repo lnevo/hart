@@ -37,8 +37,7 @@ ILB<1000 + n> from `block_numbering.csv` (`hartlib.layout.block_numbering`, nami
 (`device_map_master.part_bean_names`) IB:AUTO:<n> and ILB<n>, the next free number, never shifted. The masts read a part inside its OS block (`device_map_mast_place.plan`, as
 `block_layer.Layer.bands` on main and upper) and face the JMRI block next to them (Mast 32R faces Track 29-31).
 A part's block contents icon is optional on every level: `optional_block_contents` in `preferences.json` lists
-every level's parts by block ID (the plugin takes the list from the preferences only, named in the merged view;
-`test_blocks_every_level` holds it to the device master). Every track key of `preferences.json` (`min_cells` track
+every level's parts by block ID (the plugin takes the list from the preferences only, named in the merged view). Every track key of `preferences.json` (`min_cells` track
 names, `turnbacks`, `track_labels`, the label options' track lists) and `stations.csv`'s `tracks` cell name tracks
 by block ID since naming-layers step 5b; `hartlib.layout.layer_files.merged` and `railroad_facts.station_tracks` give them
 the name store's names, so a rename in `devices_field.csv` changes neither file. A piece that `block_overrides.csv` marks `inside` stays inside its OS block with no JMRI or
@@ -77,7 +76,7 @@ discovery base (`sml-current` stale: the Mac's `make panels` rediscovers) and th
 hold the bindings (`check_approved.py`: the owner approves, or the swap is reverted). A swapped head brings its mast
 with it (`device_map_rows.mast_on_heads`: the mast stands on its heads' JMRI names), masts.csv takes the wired head as
 its row's planned one (`level_masts.read`), and it is a Digicon head by its row's assignment (`wiring.digicon_rows`,
-`field_heads`), so `signal_coordinator.py` drives it (`jmri/build/schematic/tests/test_swap_head_by_row.py` swaps Mast
+`field_heads`), so `signal_coordinator.py` drives it (`jmri/build/schematic/tests/test_swap_by_row.py` swaps Mast
 108R's heads). The PanelPro smoke test holds a block on a field sensor to the one its tables bind
 (`level_devices.field_detected`, passed by `run_panelpro_smoke_test.sh`). It loads a temporary copy of
 `tables.xml` whose `preference:jython/` scripts are this checkout's own (`panelpro_profile.py checkout-scripts`), not the
@@ -100,7 +99,7 @@ part's block numbers, a virtual mast's ordinal), so a name never shifts. A build
 file names stops: rename or remove the field row. `split_store.py` writes only the field file. Main and upper write their part rows the same
 way (10 links). Block lengths: JMRI's block takes the operating length on every level, the measured length in
 `block_lengths_measured.csv` (`infer_block_lengths.py`) where there is one, else `block_lengths.csv`'s `plan_in`
-(`plan_lengths.py`); the drawings, masts and signals take the plan length only (`hartlib.layout.block_lengths`, ADR-039 lane L8). Pinned by `tests/test_blocks_every_level.py` and
+(`plan_lengths.py`); the drawings, masts and signals take the plan length only (`hartlib.layout.block_lengths`, ADR-039 lane L8). Pinned by
 `tests/test_block_layer.py`.
 
 ## Run

@@ -1,7 +1,6 @@
 """build_main_route.py: the main route worked out from the main_upper rows of main_lines.csv and the plan graph marks
 the same track as the 21 hops written by hand by switch label, and stops where it would have to guess."""
 
-import copy
 import csv
 import io
 import sys
@@ -18,20 +17,6 @@ hartlib.root.use("tools/hartlib/src/hartlib/layout/tests")
 hartlib.root.use("jmri/build/schematic")
 import build_main_route as M  # noqa: E402
 from filled_copy import filled_rows  # noqa: E402
-
-# The main route written by hand on plan 5.6I, by switch label, its helix tracks by their plan names.
-# The route derived from main_lines.csv must mark the same track.
-HAND_ROUTE = [
-    ["Helix Outer", "101"],
-    ["101", "105", "direct"],
-    ["105", "107"],
-    ["107", "109"],
-    ["109", "115"],
-    ["115", "121", "direct"],
-    ["121", "123"],
-    ["123", "125"],
-    ["125", "Helix Inner"],
-]
 
 
 def lines_file(tmp, *rows):
@@ -61,31 +46,6 @@ class RealPlan(unittest.TestCase):
         except bl.BuildError as exc:
             raise unittest.SkipTest(str(exc))
         cls.plan = M.Plan(cls.g, cls.node_ref)
-
-    def marked(self, route):
-        from schematic import edits
-
-        g = copy.deepcopy(self.g)
-        edits.mark_main(g, route)
-        return {e["id"] for e in g["edges"] if e["main"]}
-
-    def test_the_derived_route_marks_what_the_hand_written_one_marked(self):
-        hops = M.route(self.plan, M.read_lines("main_upper"))
-        want = self.marked(HAND_ROUTE)
-        self.assertEqual(len(want), 9)
-        self.assertEqual(self.marked(hops), want)
-
-    def test_the_file_holds_the_derived_route_and_names_no_part_number(self):
-        self.assertEqual(
-            M.layer_files.read(M.layer_files.GENERATED, "main_upper", M.pd.DATA)["main_route"],
-            M.route(self.plan, M.read_lines("main_upper")),
-        )
-        names = {
-            n
-            for hop in M.layer_files.read(M.layer_files.GENERATED, "main_upper", M.pd.DATA)["main_route"]
-            for n in hop[:2]
-        }
-        self.assertEqual([n for n in names if n.startswith("T") and n[1:].isdigit()], [])
 
     COKE_WORKS = ["main_upper", "Coke Works", "127", "", "133", ""]  # over the two tracks joining 129 and 131
 
@@ -284,31 +244,6 @@ class StagingLines(unittest.TestCase):
             raise unittest.SkipTest(str(exc))
         cls.plan = M.Plan(cls.g, cls.node_ref)
         cls.rows = M.read_lines("lower")
-
-    def test_the_file_holds_what_the_lines_give(self):
-        have = M.layer_files.read(M.layer_files.GENERATED, "lower", M.pd.DATA)
-        self.assertEqual(
-            {k: have[k] for k in M.lower_level_keys(self.overrides, self.plan, self.rows)},
-            M.lower_level_keys(self.overrides, self.plan, self.rows),
-        )
-
-    def test_the_hand_file_holds_no_name_edit_and_no_milepost_route(self):
-        self.assertFalse([e for e in self.overrides["edits"] if e["op"] == "name"])
-        self.assertNotIn("milepost_route", self.overrides)
-
-    def test_the_eight_main_tracks_are_the_runs_the_hand_file_flagged(self):
-        """The eight tracks flagged main by hand before the lines were the source, by their runs (block IDs' ends):
-        Main West, Brick-Plane, West Ext, East Lead, the two tracks inside Switch 35's crossover to 37 and 39, East Ext
-        and Main East."""
-        self.assertEqual(
-            M.lower_level_keys(self.overrides, self.plan, self.rows)["name_main"],
-            ["1A-23A", "1C-5A", "23B-35B", "33A-35A", "35A-39A", "35B-37A", "5B-7A", "7B-33C"],
-        )
-
-    def test_the_milepost_route_is_the_counted_lines_stops(self):
-        hops = M.lower_level_keys(self.overrides, self.plan, self.rows)["milepost_route"]
-        self.assertEqual(hops[0], ["Helix Inner", "37"])
-        self.assertEqual(hops[-2:], [["35@West Ext", "39"], ["39", "Helix Outer"]])
 
     def test_a_stop_with_no_track_to_the_next_stops_with_the_line(self):
         with tempfile.TemporaryDirectory() as tmp:

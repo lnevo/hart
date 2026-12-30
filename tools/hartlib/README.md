@@ -444,8 +444,6 @@ the name map's copy (2026-11-21): their facts are in `cp`, `system_name`, `dcc`,
   an ActionSensor or ActionTurnout (`start_action`) for each virtual row with a `start`, under `START_ACTIONS`. A
   block takes the detector of its own level that names it; a helix detector binds the lower level's helix block
   (`HELIX_LEVEL`). `jmri/build/schematic/tests/test_bean_goldens.py` pins every main and upper bean.
-- `refuse_generated(target, script)`: `GeneratedTablesError` (a `TablesBuildError`) before a script that once
-  edited tables.xml by hand writes the repo's generated file; the script's `main` prints the message and exits 1.
 
 The other jobs of the tables build are modules of their own; callers import each name from its module, not from
 `tables_build`:
@@ -662,8 +660,6 @@ Each module's docstring gives its rules; these have no section above.
   `save` on the repo file today, but on a fresh Store it drops the stylesheet line and the
   "Written by JMRI" comment and changes the declaration's quotes. A script moved onto
   hartlib keeps them.
-- Scripts that edit tables.xml as text with regexes (`check_bean_comments.py`) keep untouched bytes by design.
-  Move them only if the regex work is replaced by element edits and the output is the same.
 
 ### `hartlib.layout.names`
 
