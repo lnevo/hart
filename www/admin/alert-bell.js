@@ -1,31 +1,21 @@
 /* The alert bell of every www/admin page: what raises an alert, the order of the list, and the bell itself.
-   Three kinds raise an alert and no other:
+   Two kinds raise an alert and no other:
      network  netdata.json: the internet or JMRI reported down, a link status marked bad, or a CRIT or ERROR line (or a
               WARN line that says unreachable, down or failed) in the newest alert batch
-     late     a running lane more than FLOOR minutes past its ETA
      decision a decision still waiting in summary.json
-   alertRows(work, summary, net, now) gives them as board rows; order(alerts) puts unacknowledged above acknowledged,
+   A late lane or project raises none; the pages mark it themselves. alertRows(summary, net, now) gives them as board rows; order(alerts) puts unacknowledged above acknowledged,
    newest first inside each group (raised, epoch ms: when the fault began, not the newest sample). mount(opts) wires a page with no board of its own: it reads the
    feeds, keeps the acknowledgements and draws the bell. The home page's duty board calls alertRows and renderBell itself.
    Tested by www/scripts/tests/admin_alert_bell_test.js. */
 (function (root) {
   "use strict";
   var MIN = 60000;
-  var FLOOR = 10;
   var STALE_MS = 15 * MIN;
   var ACK_COOKIE = "hart_alert_acks";
   var ACK_FALLBACK_KEY = "hart-alert-acks-fallback";
   var ACK_MAX_AGE = 60 * 60 * 24 * 30;
   var BAD_STATUS = /^(bad|down|crit|critical|error|fail|failed)$/i;
   var BAD_LINE = /unreachable|\bdown\b|fail/i;
-
-  function graceMinutes() {
-    return FLOOR;
-  }
-
-  function graceNote(minutes) {
-    return "Overdue = more than " + minutes + " min past ETA";
-  }
 
   function upper(text) {
     return String(text || "").replace(/\s+/g, " ").trim().toUpperCase();
@@ -36,54 +26,6 @@
     if (mins < 60) return prefix + " " + mins + " MIN";
     if (mins < 60 * 48) return prefix + " " + Math.floor(mins / 60) + " H";
     return prefix + " " + Math.floor(mins / (60 * 24)) + " D";
-  }
-
-  // a lane's HH:MM ETA as an instant: today, or the next day when it is over 12 h gone
-  function laneInstant(lane, now) {
-    var at = typeof lane.eta_at === "string" ? Date.parse(lane.eta_at) : NaN;
-    if (!isNaN(at)) return at;
-    var m = typeof lane.eta === "string" ? /^(\d{1,2}):(\d{2})$/.exec(lane.eta) : null;
-    if (!m) return null;
-    var d = new Date(now);
-    d.setHours(+m[1], +m[2], 0, 0);
-    var t = d.getTime();
-    if (t < now - 12 * 3600 * 1000) t += 864e5;
-    return t;
-  }
-
-  function lateRows(work, now, base) {
-    var rows = [];
-    var data = work && work.ok ? work.data : null;
-    if (!data || !Array.isArray(data.projects)) return rows;
-    var grace = graceMinutes(work) * MIN;
-    data.projects.forEach(function (project) {
-      if (!project || project.status !== "running" || !Array.isArray(project.lanes)) return;
-      var item = upper(project.title || project.id || "Work");
-      if (!item) return;
-      project.lanes.forEach(function (lane, index) {
-        if (!lane || lane.status === "done" || lane.status === "merged") return;
-        var instant = laneInstant(lane, now);
-        if (instant == null || now - instant <= grace) return;
-        var laneKey = lane.id != null && String(lane.id) !== "" ? String(lane.id) : "lane" + index;
-        var many = project.lanes.length > 1 && lane.id != null && String(lane.id) !== "";
-        var who = typeof lane.who === "string" && lane.who ? upper(lane.who) : "";
-        rows.push({
-          id: "late-" + String(project.id || item) + "-" + laneKey,
-          type: "late",
-          at: instant,
-          raised: instant + grace,
-          priority: 1,
-          severity: "alert",
-          overdue: true,
-          item: item + ((many || who) && lane.id != null && String(lane.id) !== "" ? " · " + upper(lane.id) : "") + (who ? " · " + who : ""),
-          dept: "SUPERINTEND",
-          project: String(project.id || ""),
-          value: "LATE BY " + Math.max(1, Math.round((now - instant) / MIN)) + " MIN",
-          href: base + "/admin/super/#projects"
-        });
-      });
-    });
-    return rows;
   }
 
   function decisionRows(summary, now, base) {
@@ -196,9 +138,9 @@
     return rows;
   }
 
-  function alertRows(work, summary, net, now, base) {
+  function alertRows(summary, net, now, base) {
     var b = base || "";
-    return networkRows(net, now, b).concat(lateRows(work, now, b), decisionRows(summary, now, b));
+    return networkRows(net, now, b).concat(decisionRows(summary, now, b));
   }
 
   // unacknowledged above acknowledged, newest first inside each group
@@ -278,15 +220,6 @@
     } catch (e) { /* no storage */ }
   }
 
-  var styled = false;
-  function addStyle() {
-    if (styled || typeof document === "undefined") return;
-    styled = true;
-    var s = document.createElement("style");
-    s.textContent = ".alert-panel-note{margin:0;padding:.4rem .6rem;border-bottom:1px solid var(--edge);font:600 11px/1.3 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.03em;opacity:.76}";
-    document.head.append(s);
-  }
-
   function bellEls() {
     var btn = document.getElementById("alert-bell-btn");
     return {
@@ -301,18 +234,15 @@
     };
   }
 
-  // Draw the bell: alerts is the list with `acknowledged` set; it is ordered here. state: { stale, grace }; onAck(id)
+  // Draw the bell: alerts is the list with `acknowledged` set; it is ordered here. state: { stale }; onAck(id)
   function renderBell(els, alerts, state, onAck) {
     if (!els.btn || !els.count || !els.list || !els.meta || !els.foot) return;
-    addStyle();
     var list = order(alerts);
     var unack = list.filter(function (a) { return !a.acknowledged; }).length;
     var acked = list.length - unack;
     els.count.textContent = String(unack);
     els.btn.classList.toggle("has-unack", unack > 0);
     els.btn.setAttribute("aria-label", "Alerts, " + unack + " unacknowledged" + (acked ? ", " + acked + " acknowledged" : ""));
-    var note = graceNote(state.grace);
-    els.btn.title = note;
     if (list.length === 0) els.meta.textContent = state.stale ? "Feed stale" : "No active alerts";
     else if (unack > 0) els.meta.textContent = unack + " unacknowledged";
     else els.meta.textContent = "All acknowledged";
@@ -353,13 +283,6 @@
         els.list.append(row);
       });
     }
-    var foot = els.panel ? els.panel.querySelector(".alert-panel-note") : null;
-    if (!foot && els.panel) {
-      foot = document.createElement("p");
-      foot.className = "alert-panel-note";
-      els.list.before(foot);
-    }
-    if (foot) foot.textContent = note;
     els.foot.hidden = acked === 0;
   }
 
@@ -404,7 +327,7 @@
     if (!els.btn || !els.panel || !els.wrap) return;
     var acks = loadAcks();
     var found = [];
-    var state = { stale: true, grace: FLOOR };
+    var state = { stale: true };
 
     function draw() {
       var list = found.map(function (a) { return Object.assign({}, a, { acknowledged: Boolean(acks[a.id]) }); });
@@ -412,13 +335,12 @@
     }
 
     function refresh() {
-      return Promise.all([load("summary.json"), load("work.json"), load("netdata.json")]).then(function (got) {
-        var summary = got[0], work = got[1], net = got[2];
+      return Promise.all([load("summary.json"), load("netdata.json")]).then(function (got) {
+        var summary = got[0], net = got[1];
         var now = Date.now();
-        var built = oldest([work.ok && work.data.built, summary.ok && summary.data.built, net.ok && net.data.now && net.data.now.ts]);
-        state.stale = !(work.ok && summary.ok && net.ok) || isNaN(built) || now - built > STALE_MS;
-        state.grace = graceMinutes(work);
-        found = alertRows(work, summary, net, now, "");
+        var built = oldest([summary.ok && summary.data.built, net.ok && net.data.now && net.data.now.ts]);
+        state.stale = !(summary.ok && net.ok) || isNaN(built) || now - built > STALE_MS;
+        found = alertRows(summary, net, now, "");
         if (!state.stale) {
           // an acknowledgement for an alert that is gone is dropped, so a return of the fault rings again
           var live = {};
@@ -438,7 +360,7 @@
   }
 
   var api = {
-    graceMinutes: graceMinutes, graceNote: graceNote, alertRows: alertRows, networkRows: networkRows,
+    alertRows: alertRows, networkRows: networkRows,
     order: order, renderBell: renderBell, bellEls: bellEls, wire: wire, mount: mount,
     loadAcks: loadAcks, saveAcks: saveAcks, safeHref: safeHref, STALE_MS: STALE_MS
   };
