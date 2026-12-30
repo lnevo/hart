@@ -27,6 +27,7 @@ RULINGS = "wiki/rulings.toml"
 CHECKS = "factory/pipeline/checks.toml"
 ROSTER = "jmri/layouts/hart/roster/roster.xml"
 SPEED_RUNS = "www/data/speedmatch/index.json"
+PI_UNPULLED = "tools/hosts/deploy/pi_unpulled.sh"
 STORE = re.compile(r"pi-\d{8}-\d{6}\.xml")
 
 
@@ -51,6 +52,16 @@ def pi_tables(folder: Path, now: datetime) -> dict[str, Any] | None:
         if stat.S_ISREG(info.st_mode) and info.st_size and path.with_suffix(".xml.base").is_file():
             times.append(info.st_mtime)
     return age(max(times), now) if times else {"none": True}  # why: iterdir raises if folder missing
+
+
+def pi_unsaved(repo: Path, run: Callable[..., Any] = subprocess.run) -> list[str] | None:
+    """What the Pi holds that the repo lacks (ops, tables, roster), from the deploy gate's own read-only check; None: no reading."""
+    try:
+        done = run([str(repo / PI_UNPULLED)], capture_output=True, text=True, cwd=str(repo), timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    words = done.stdout.split()
+    return words if done.returncode == 0 and set(words) <= {"ops", "tables", "roster"} else None
 
 
 def operating_flag(path: Path) -> str | None:
