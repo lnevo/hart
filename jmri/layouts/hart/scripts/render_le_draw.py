@@ -62,7 +62,7 @@ def _font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont | ImageFont.I
 PAD = 34
 TOP = 78
 OVERVIEW_W = 2000  # the whole layout's target width
-WINDOW_W = 1500  # a --xwin or VIEWS window's target width
+WINDOW_W = 1500  # a --xwin window's target width
 
 
 class Visible(NamedTuple):

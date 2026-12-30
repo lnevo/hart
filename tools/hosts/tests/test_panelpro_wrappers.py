@@ -200,6 +200,7 @@ class Sandbox:
             "tools/hosts/pi/jython_scripts.txt",
             f"{SCRIPTS}/hide_band_panels.py",
             "cats/scripts/patch_jmri_startup.py",
+            "jmri/layouts/hart/parked/tables_parked.xml",
         ]:
             dest = self.root / rel
             dest.parent.mkdir(parents=True, exist_ok=True)

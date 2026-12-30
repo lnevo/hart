@@ -37,7 +37,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib.layout import devices, level_devices  # noqa: E402
-from hartlib.layout import occupancy_bindings, places, railroad  # noqa: E402
+from hartlib.layout import occupancy_bindings, places, railroad, railroad_facts  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 from hartlib.core import paths as core_paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
@@ -64,25 +64,7 @@ SHARED_FILES = {
 }
 
 
-SWITCH_TIPS = {
-    1: "THROWN = Switch 5 / Plane (BOTTOM); CLOSED = LEFT",
-    5: "THROWN = Track Scale (RIGHT); CLOSED = Track East Ext (BOTTOM)",
-    33: "THROWN = Track Barn (BOTTOM); CLOSED = Track 31 / Track East Lead (LEFT)",
-    37: "THROWN = Track K-2 (BOTTOM); CLOSED = Track Helix Inner (RIGHT)",
-    39: "THROWN = Track K-1 (TOP); CLOSED = Track Helix Outer (RIGHT)",
-}
-
-# West → east along the modeled line: the lower level's stations by station_id (schematic/stations.csv names them), then
-# the two groups infer_plant gives that are no station. Empty map `cp` falls through to infer_plant.
-PLANT_STATIONS = (
-    "st:brick",
-    "st:plane",
-    "st:barn",
-    "st:engine-house",
-    "st:south-yard",
-    "st:east-end",
-    "st:princess",
-)
+# The two groups infer_plant gives that are no station. Empty map `cp` falls through to infer_plant.
 OTHER_PLANTS = ("Main", "Other")
 
 # Tabs on the page. The lower level runs on LCOS MQTT devices (M2T/M2S), set through MQTT feedback; the main and upper
@@ -93,16 +75,28 @@ LEVELS = {2: "main", 3: "upper"}  # the page's own keys (LEVEL_TITLES in mimic_v
 
 @lru_cache(maxsize=1)
 def plant_order() -> tuple[str, ...]:
-    """The plants in drawing order: PLANT_STATIONS named by the station master (hartlib.layout.places), then OTHER_PLANTS.
-    MimicError when the master cannot be read or has no row for one of the ids."""
+    """The plants in drawing order: the lower level's desk areas in the order of stations.csv, west to east, then
+    OTHER_PLANTS. MimicError when the station master cannot be read."""
     try:
-        table = places.table()
+        areas = railroad_facts.read_desk_areas(places.STATIONS)
     except FactsError as exc:
         raise MimicError(f"the station master cannot be used: {exc}") from exc
-    missing = [ident for ident in PLANT_STATIONS if ident not in table.by_id]
-    if missing:
-        raise MimicError(f"{core_paths.rel(places.STATIONS)} has no station {', '.join(missing)} (PLANT_STATIONS)")
-    return tuple(table.by_id[ident] for ident in PLANT_STATIONS) + OTHER_PLANTS
+    return tuple(a.name for a in areas if a.level == LOWER_LEVEL) + OTHER_PLANTS
+
+
+@lru_cache(maxsize=1)
+def switch_tips() -> Mapping[int, str]:
+    """{lower level switch: the track each position leads to}, from the legs of switches.csv; a crossover, which has a
+    pair of legs per half, has none."""
+    try:
+        rows = railroad_facts.read_switch_rows(railroad_facts.Sources.under().switches)
+    except FactsError as exc:
+        raise MimicError(f"the switch master cannot be used: {exc}") from exc
+    return {
+        n: f"THROWN = {rs[0].thrown_leg.removeprefix('OS ')}; CLOSED = {rs[0].closed_leg.removeprefix('OS ')}"
+        for n, rs in railroad_facts.switch_groups(rows, (LOWER_LEVEL,)).items()
+        if len(rs) == 1
+    }
 
 
 def plant_rank(plant: str) -> int:
@@ -267,7 +261,7 @@ def _lower_level_turnouts(
                 "feedback": (el.get("feedback") or "").upper(),
                 "n_addr": by_user.get(el.get("sensor2") or ""),
                 "r_addr": by_user.get(el.get("sensor1") or ""),
-                "tip": SWITCH_TIPS.get(num, ""),
+                "tip": switch_tips().get(num, ""),
                 "level": LOWER,
                 "name": sn,
             }

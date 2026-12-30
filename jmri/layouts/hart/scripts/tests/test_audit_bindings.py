@@ -167,7 +167,7 @@ class AuditSettings(unittest.TestCase):
         self.assertTrue(any("TOL29" in e for e in self.errors(root)))
 
     def test_the_continuing_turnouts_are_switches_csvs_idents(self) -> None:
-        self.assertEqual(self.apc.continuing_closed_idents(), ("TOL29", "TOR36", "TO111", "TO113", "TO117"))
+        self.assertEqual(self.apc.continuing_closed_idents(), ("TO117", "TO111", "TO113", "TOR36", "TOL29"))
 
     def test_a_continuing_switch_without_an_ident_is_an_audit_error(self) -> None:
         source = self.apc.railroad_facts.Sources.under().switches

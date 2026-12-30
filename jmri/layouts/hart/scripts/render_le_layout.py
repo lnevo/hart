@@ -4,15 +4,13 @@ from a JMRI panel XML to PNG(s).
 
 Uses real LE coordinates (positionablepoint x/y and layoutturnout
 xa/ya..xd/yd leg endpoints), so paths are fully contiguous and every turnout
-is shown exactly as wired. Supports a whole-layout render and a set of
-professional, zoomed control-point views. Its parts: render_le_geometry.py reads the panel, render_le_draw.py
+is shown exactly as wired. Supports a whole-layout render and a single
+zoomed window. Its parts: render_le_geometry.py reads the panel, render_le_draw.py
 draws a view; SOURCES lists the three files, which build_layout_index.py hashes into the site PNG's stamp.
 
 Usage:
     # whole layout
     python3 jmri/layouts/hart/scripts/render_le_layout.py <panel.xml> <out.png>
-    # full professional view set into a directory
-    python3 jmri/layouts/hart/scripts/render_le_layout.py <panel.xml> --all-views <out_dir>
     # single custom window
     python3 jmri/layouts/hart/scripts/render_le_layout.py <panel.xml> <out.png> \
         --title "West Yard" --xwin 440 630
@@ -87,22 +85,6 @@ SOURCES = (Path(__file__).resolve(), HERE / "render_le_geometry.py", HERE / "ren
 
 KINDS_FILE = layer_files.path("signals")  # the schematic's signals file; --kinds-sheet picks its section
 KINDS_SHEET = "lower"
-
-# Professional panel views. Each: (title, subtitle, xmin, xmax) in LE coords.
-VIEWS = {
-    "01_overview": ("HART CTC — Full Railroad", "all 20 control points", None, None),
-    "02_brick_plane": ("West End — Brick & Plane", "OS Switch 1 / 3 / 5", 210, 430),
-    "03_west_yard_engine": (
-        "West Yard Ladder & Engine Terminal",
-        "OS 116-119 (Switch 116/117/118/119) + Scale-T13",
-        435,
-        640,
-    ),
-    "04_south_yard": ("South Yard Ladder", "OS 103-106 + Yard Tracks 1-5", 600, 900),
-    "05_east_end": ("East End Ladder", "OS 107-112 + 111 crossover / East Lead", 1050, 1410),
-    "06_princess_loops": ("Princess & East Loops", "OS 113-115 + McKees Rocks / McKeesport", 1470, 1680),
-}
-
 
 # The legend's first row of swatches, drawn under every view.
 LEGEND_ROW = (
@@ -198,16 +180,9 @@ def main(argv: list[str] | None = None) -> int:
     """The command: 0 when drawn, 1 with the message when the panel or the signals file cannot be used."""
     ap = argparse.ArgumentParser()
     ap.add_argument("src", type=Path)
-    ap.add_argument("out", type=Path, nargs="?")
-    ap.add_argument(
-        "--all-views",
-        type=Path,
-        metavar="OUTDIR",
-        help="draw every VIEWS view into OUTDIR, each with its own title and window; --labels, --scale, "
-        "--curves and --kinds apply to each",
-    )
-    ap.add_argument("--title", help=f"the one view's title (default: {DEFAULT_TITLE})")
-    ap.add_argument("--subtitle", help="the one view's subtitle (default: none)")
+    ap.add_argument("out", type=Path)
+    ap.add_argument("--title", help=f"the view's title (default: {DEFAULT_TITLE})")
+    ap.add_argument("--subtitle", help="the view's subtitle (default: none)")
     ap.add_argument("--xwin", type=float, nargs=2, metavar=("XMIN", "XMAX"))
     ap.add_argument("--panel", help="Layout Editor panel name (default: HART Railroad)")
     ap.add_argument("--curves", action="store_true", help="draw Bezier and arc track as curves, not chords")
@@ -233,21 +208,6 @@ def main(argv: list[str] | None = None) -> int:
         "refused for a plain signals file",
     )
     args = ap.parse_args(argv)
-    if args.all_views:
-        given = [
-            flag
-            for flag, value in (
-                ("out", args.out),
-                ("--title", args.title),
-                ("--subtitle", args.subtitle),
-                ("--xwin", args.xwin),
-            )
-            if value is not None
-        ]
-        if given:
-            ap.error(f"--all-views draws each view with its own title and window: drop {', '.join(given)}")
-    elif not args.out:
-        ap.error("out PNG path required unless --all-views is used")
     try:
         draw(args)
     except (OSError, ET.ParseError, RenderError, MastKindsError) as exc:
@@ -257,7 +217,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def draw(args: argparse.Namespace) -> None:
-    """Draw what the parsed arguments ask: every VIEWS view, or one view to `out`."""
+    """Draw the view the parsed arguments ask to `out`."""
     root = ET.parse(args.src).getroot()
     geometry = load_geometry(args.src, args.panel, args.curves, root)
     signals = geometry[4]
@@ -270,16 +230,6 @@ def draw(args: argparse.Namespace) -> None:
             s["kind"] = kinds.get(s["name"])
 
     decor = load_decor(args.src, args.panel, root) if args.labels else None
-    if args.all_views:
-        for key, (title, subtitle, xmin, xmax) in VIEWS.items():
-            render_view(
-                geometry,
-                args.all_views / f"hart_ctc_{key}.png",
-                title,
-                subtitle,
-                view_opts(xmin, xmax, decor, args.scale),
-            )
-        return
     xmin = args.xwin[0] if args.xwin else None
     xmax = args.xwin[1] if args.xwin else None
     render_view(

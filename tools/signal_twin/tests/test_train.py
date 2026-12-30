@@ -178,9 +178,35 @@ class PanelTest(unittest.TestCase):
             self.skipTest("no tables.xml in this checkout")
         root = ET.parse(paths.TABLES_XML).getroot()
         panels, pairs = train.read_panels(root), train.sml_pairs(root)
-        for key, route in train.ROUTES.items():
+        routes = train.built_in()
+        self.assertEqual(list(routes), ["4LA-24RA", "40LB-24L-2R", "40LA-24L-2R"])
+        self.assertEqual(
+            routes["40LA-24L-2R"],
+            train.Route(
+                "40LA-24L-2R",
+                "Mast 40LA",
+                "Mast 2R",
+                (("Switch 39", "THROWN"), ("Switch 35", "CLOSED"), ("Switch 23", "CLOSED")),
+                ("Track K-1", "OS Switch 39", "OS Switch 35b", "Track West Ext", "OS Switch 23a", "Track Main West"),
+                (("Mast 40LA", 1), ("Mast 24L", 4)),
+            ),
+        )
+        for key, route in routes.items():
             with self.subTest(key):
                 self.assertEqual(train.check_route(route, root, panels, pairs), [])
+
+    def test_a_bad_routes_file_is_a_twin_error(self) -> None:
+        path = Path(tempfile.mkdtemp()) / "routes.csv"
+        for text, want in (
+            ("masts\nN0195;N0001\n", "line 2: 107 is no mast"),
+            ("masts\nN0195\n", "needs two masts"),
+            ("masts\nN0195;N0185\n", "no resolved Signal Mast Logic from 'Mast 4LA' to 'Mast 2R'"),
+            ("masts\n", "has no route"),
+            ("mast\n", "no column masts"),
+        ):
+            path.write_text(text, encoding="utf-8")
+            with self.subTest(want), self.assertRaisesRegex(TwinError, want):
+                train.built_in(path)
 
 
 class WalkTest(unittest.TestCase):
@@ -272,7 +298,7 @@ class CliTest(unittest.TestCase):
     def test_a_repeated_route_is_walked_once(self) -> None:
         with (
             mock.patch.object(train, "run", return_value={"routes": {}, "total_s": 0}) as run,
-            mock.patch.object(train, "ROUTES", {"1-3": ROUTE}),
+            mock.patch.object(train, "built_in", return_value={"1-3": ROUTE}),
         ):
             train.main(["--scratch", str(self.tmp / "fresh"), "--route", "1-3", "--route", "1-3"])
         self.assertEqual(run.call_args.args[1], [ROUTE])
@@ -287,7 +313,7 @@ class CliTest(unittest.TestCase):
             mock.patch.object(train.run_twin, "start_jmri", return_value=proc),
             mock.patch.object(train.run_twin, "wait_ready", return_value=FakeJmri()) as ready,
             mock.patch.object(train.run_twin, "stop_jmri", return_value="stopped") as stop,
-            mock.patch.object(train, "ROUTES", {"1-3": ROUTE}),
+            mock.patch.object(train, "built_in", return_value={"1-3": ROUTE}),
             mock.patch.object(train.time, "sleep"),
         ):
             code = train.main(["--scratch", str(self.tmp / "run"), "--settle", "0"])
@@ -306,7 +332,7 @@ class CliTest(unittest.TestCase):
         with (
             mock.patch.object(train.run_twin, "prepare", return_value=(mock.Mock(tables=tables_path), "")),
             mock.patch.object(train.run_twin, "start_jmri") as start,
-            mock.patch.object(train, "ROUTES", {"bad": ROUTE._replace(dest="Mast 9")}),
+            mock.patch.object(train, "built_in", return_value={"bad": ROUTE._replace(dest="Mast 9")}),
         ):
             self.assertEqual(train.main(["--scratch", str(self.tmp / "run")]), 1)
         start.assert_not_called()

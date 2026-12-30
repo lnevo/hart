@@ -44,6 +44,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/signal_twin")
 from twin_profile import TwinProfile, check_profile, install_images, write_profile  # noqa: E402
+from twin_routes import built_in  # noqa: E402
 from twin_tables import TwinError, build_twin, check_twin_tables, logic_delay, paths, summary  # noqa: E402
 
 OPERATING = paths.REPO_ROOT / "tools/hosts/operating.sh"
@@ -646,8 +647,8 @@ def main(argv: list[str] | None = None) -> int:
         default="gui",
         help="gui: the PanelPro app (loads the Layout Editor panels); faceless: JmriFaceless",
     )
-    parser.add_argument("--mast", default="Mast 4LA")
-    parser.add_argument("--block", default="OS Switch 3", help="layout block whose sensor is occupied")
+    parser.add_argument("--mast", help="default: the first mast of routes.csv")
+    parser.add_argument("--block", help="layout block whose sensor is occupied (default: the one that mast protects)")
     parser.add_argument("--timeout", type=float, default=240.0, help="seconds to wait for JMRI to be ready")
     parser.add_argument("--settle", type=float, default=10.0, help="seconds to wait for a mast to change")
     args = parser.parse_args(argv)
@@ -657,6 +658,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     args.scratch.mkdir(parents=True, exist_ok=True)
     try:
+        if not (args.mast and args.block):
+            first = next(iter(built_in().values()))
+            args.mast, args.block = args.mast or first.source, args.block or first.blocks[1]
         result = run(args)
     except TwinError as exc:
         print(f"run_twin: {exc}", file=sys.stderr)
