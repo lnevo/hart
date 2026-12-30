@@ -42,7 +42,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
 from hartlib.core import paths  # noqa: E402
-from hartlib.layout import lcos_nodes, wiring  # noqa: E402
+from hartlib.layout import lcos_nodes, permanent_numbers, wiring, wiring_rows  # noqa: E402
 
 ROOT = paths.REPO_ROOT
 hartlib.root.use("jmri/build/schematic")
@@ -207,7 +207,14 @@ def freeze_rows(
             bad.append(str(exc))
     if bad:
         raise FreezeError(f"{cp}: " + "; ".join(bad))
-    return out
+    numbers = {n.id: n.number for n in permanent_numbers.read().values() if not n.retired}
+    return [numbered(row, numbers) for row in out]
+
+
+def numbered(row: WiringRow, numbers: Mapping[str, str]) -> WiringRow:
+    """The row with the permanent number and position its id has in `numbers` ({device ID: number})."""
+    number, position = permanent_numbers.number_of(row["id"], numbers)
+    return row | dict(number=number, position=position)
 
 
 def key_of(r: Mapping[str, str] | object) -> tuple[object, ...]:
@@ -234,7 +241,7 @@ def merge(text: str, new: list[WiringRow]) -> tuple[str, list[WiringRow], list[W
     device turns wired; a wired one stays as it is. FreezeError on a planned row whose node or input the device map
     does not have (a stale map: rebuild it first)."""
     rows = [{k: (v or "").strip() for k, v in r.items()} for r in csv.DictReader(io.StringIO(text))]
-    at = {key_of(r): i for i, r in enumerate(rows)}
+    at = {key_of(r): i for i, r in enumerate(wiring_rows.with_ids(rows, wiring.PATH))}
     added: list[WiringRow] = []
     turned: list[WiringRow] = []
     moved: list[str] = []

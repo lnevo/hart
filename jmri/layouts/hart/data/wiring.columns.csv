@@ -13,3 +13,5 @@ board,"OU<n> or IN<n>: the board a turnout, feedback, head, button, relay or cal
 ports,"The pins on the board, a comma between them; a head's pin on a second OU board is OU<n>-<pin> (7,OU3-8,OU3-7). Empty on a detector.",str,,,,
 status,"wired, or planned: a port assigned to a device not connected yet, or a main or upper pin the owner placed.",enum,yes,,,wired;planned
 notes,Text for people.,str,,,,
+number,"The permanent number (ADR-033) of the device, or of the switch, crossover, block or mast it belongs to: a feedback's switch, a detector's block, a head's mast. With kind and position it finds the row's device, whatever id a new plan gives it (hartlib.layout.permanent_numbers.id_now); id then shows the ID the device had when the row was written. Empty on a row about something with no number and on a main or upper track detector, which is found by its switches.",str,,,jmri/layouts/hart/data/schematic/permanent_numbers.csv:number,
+position,"Which of the devices of one number the row is: N or R for a turnout's two feedback sensors, top, bottom or single for a mast's head.",enum,,,,N;R;top;bottom;single

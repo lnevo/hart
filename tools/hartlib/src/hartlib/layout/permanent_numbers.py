@@ -3,7 +3,7 @@ is recognised by in a new AnyRail plan.
 
     permanent_numbers.read()         # permanent_numbers.csv: {number: Numbered}, the retired ones too
     permanent_numbers.read_pieces()  # switch_pieces.csv: {number: its row}
-    permanent_numbers.with_ids(rows, numbers)  # the owner's rows, each with the ID its device has now
+    permanent_numbers.id_now(row, numbers, ...)  # the ID now of the device a hand file's row gives by number
 
 Both are written by jmri/build/schematic/build_permanent_numbers.py alone; their sidecars describe the columns."""
 
@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import NamedTuple
@@ -69,26 +70,45 @@ def device_id(numbered: Numbered, layer: str, role: str, position: str) -> str:
     return numbered.id
 
 
+def device_of(device_id: str) -> str:
+    """The switch, block or mast an ID belongs to: a feedback's or alias's switch, a detector's block, a head's mast."""
+    plain = re.sub(r"^(?:fb|dcc|switch):(\d+).*", r"switch:\1", device_id.removeprefix("det:"))
+    return re.sub(r":(?:top|bottom|single)$", "", plain) if plain.startswith("mast:") else plain
+
+
+def number_of(ident: str, numbers: Mapping[str, str]) -> tuple[str, str]:
+    """(number, position) of a device by its ID, device_id the other way; `numbers`: {the ID of a number: the number}.
+    ("", "") for an ID that belongs to none."""
+    number = numbers.get(device_of(ident), "")
+    tail = ident.rsplit(":", 1)[-1]
+    return number, tail if number and (ident.startswith("fb:") or tail in device_ids.HEAD_PLACES) else ""
+
+
+def id_now(row: Mapping[str, str], numbers: Mapping[str, Numbered], layer: str, role: str, name: str) -> str:
+    """The ID now of the device a hand file's row gives by number and position; the row's own with no number. The one
+    join of a hand file to the devices. FactsError, naming the row `name`, when they name no device of the plan."""
+    number = row.get("number")
+    if not number:
+        return row["id"]
+    if number not in numbers:
+        raise FactsError(f"{name}: {number} is not in {NUMBERS.name}")
+    try:
+        now = device_id(numbers[number], layer, role, row.get("position") or "")
+    except ValueError as exc:
+        raise FactsError(f"{name} ({number}, {layer}): {exc}") from exc
+    if gone := numbers[number].retired:
+        raise FactsError(
+            f"{name} ({layer}): {number} was retired in plan {gone}; "
+            "remove the row, or give it the number of the device it is about now"
+        )
+    return now
+
+
 def with_ids(rows: Iterable[Mapping[str, str]], numbers: Mapping[str, Numbered]) -> list[Mapping[str, str]]:
-    """The rows of devices_field.csv, each that gives a number with the ID its device has now; a row with no number
-    keeps its own. The one join of the owner's rows to the devices. FactsError on a retired number, and on a number or
-    a position that names no device."""
-    out = []
-    for r in rows:
-        if number := r.get("number"):
-            try:
-                r = {**r, "id": device_id(numbers[number], r["layer"], r["role"], r["position"])}
-            except KeyError as exc:
-                raise FactsError(f"{r['user_name']}: {number} is not in {NUMBERS.name}") from exc
-            except ValueError as exc:
-                raise FactsError(f"{r['user_name']} ({number}, {r['layer']}): {exc}") from exc
-            if gone := numbers[number].retired:
-                raise FactsError(
-                    f"{r['user_name']} ({r['layer']}): {number} was retired in plan {gone}; "
-                    "remove the row, or give it the number of the device it is about now"
-                )
-        out.append(r)
-    return out
+    """The rows of devices_field.csv, each with the ID its device has now (id_now)."""
+    return [
+        {**r, "id": id_now(r, numbers, r["layer"], r["role"], r["user_name"])} if r.get("number") else r for r in rows
+    ]
 
 
 def _text(columns: Iterable[str], rows: Iterable[Mapping[str, str]]) -> str:

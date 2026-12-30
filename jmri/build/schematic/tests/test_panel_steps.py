@@ -54,7 +54,8 @@ class DeclarationTest(unittest.TestCase):
 
     def test_the_device_master_is_two_files(self) -> None:
         generated, field = f"{DATA}/{devices.GENERATED_FILE}", f"{DATA}/{devices.FIELD_FILE}"
-        self.assertEqual([n for n, s in STEPS.items() if generated in s], ["device-map", "panel-items"])
+        writers = ["permanent-numbers", "device-map", "panel-items"]
+        self.assertEqual([n for n, s in STEPS.items() if generated in s], writers)
         self.assertFalse([n for n, s in STEPS.items() if field in s])
 
 

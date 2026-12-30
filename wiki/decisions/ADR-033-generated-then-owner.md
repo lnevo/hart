@@ -50,7 +50,8 @@ Every device on every level gets its values from three layers, always in this or
 The ID above still holds a switch number and a mast's direction, so a renumbering or a turned switch changes it. Owner, 2026-12-29: names are not keys, and neither is location.
 
 - **Number.** Every switch, mast and block has a permanent number (`N0012`) in `permanent_numbers.csv`, given once and never reused. The ID stays beside it as an ordinary value until the files keyed on the ID move to the number.
-- **Owner's rows.** `devices_field.csv` is the first to move: a row finds its device by number, layer, role and position (N or R of a feedback; top, bottom or single of a head), and is read with the ID that number has now. A row whose device has no number is joined by its ID.
+- **Owner's rows.** `devices_field.csv`, `wiring.csv`, `mast_nodes.csv` and `switch_nodes.csv` have moved: a row finds its device by number, layer, role and position (N or R of a feedback; top, bottom or single of a head), and is read with the ID that number has now. A row whose device has no number is joined by its ID.
+- **Order.** `make panels` carries the numbers to the plan first, from their last IDs and the plan itself, so every later step joins on the new IDs. Blocks and masts new in the plan get their numbers after the device map has listed them.
 - **Switch.** One set of points. In a new plan it is recognised by the GUID AnyRail keeps on the track piece, and only when its type and hand agree and either its place or at least half its neighbours do. With no GUID match, the same place, type and every neighbour make it the same switch, rebuilt. `switch_pieces.csv` holds these facts from the last plan.
 - **Crossover.** The turnout that throws two halves together has a number of its own, and is its two halves.
 - **Block.** The switch legs, track ends and cuts round it. A cut is where one track is parted into two blocks.

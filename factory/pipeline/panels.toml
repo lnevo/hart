@@ -21,6 +21,36 @@
 # Every path is from the repo root and names a tracked file or folder, or a path in LOCAL (manifest_base.py). Code,
 # the plugin and the schematic cache are left out of inputs.
 
+# The permanent number of every switch, mast and block, carried from the last plan (build_permanent_numbers.py, ADR-033).
+# First, since every step after it finds the owner's and the wiring's devices by them: it takes the IDs from the numbers
+# themselves and the plan, and gives the last run's device rows the same IDs. It reads the private plan file, and leaves
+# the numbers as they are where there is none.
+[[step]]
+name = "permanent-numbers"
+mode = "step"
+cmd = ["python3", "jmri/build/schematic/build_permanent_numbers.py"]
+check_args = ["--check"]
+inputs = [
+  "jmri/layouts/hart/data/schematic/plan.json",
+  "jmri/layouts/hart/data/schematic/plan_overrides.json",
+  "jmri/layouts/hart/data/schematic/inputs/main.json",
+  "jmri/layouts/hart/data/schematic/inputs/lower.json",
+  "jmri/layouts/hart/data/schematic/main_lines.csv",
+  "jmri/layouts/hart/data/schematic/lcos_nodes.csv",
+  "jmri/layouts/hart/data/wiring.csv",
+  "jmri/layouts/hart/data/devices_field.csv",
+]
+outputs = [
+  "jmri/layouts/hart/data/schematic/permanent_numbers.csv",
+  "jmri/layouts/hart/data/schematic/switch_pieces.csv",
+  "jmri/layouts/hart/data/devices_generated.csv",
+]
+updates = [
+  "jmri/layouts/hart/data/schematic/permanent_numbers.csv",
+  "jmri/layouts/hart/data/schematic/switch_pieces.csv",
+  "jmri/layouts/hart/data/devices_generated.csv",
+]
+
 # The plan rows' hands in switches.csv, from the plan graph.
 [[step]]
 name = "hands"
@@ -32,7 +62,7 @@ inputs = [
   "jmri/layouts/hart/data/schematic/plan_overrides.json",
   { path = "jmri/layouts/hart/data/devices_generated.csv", written_later = ["device-map", "panel-items"] },
   "jmri/layouts/hart/data/devices_field.csv",
-  { path = "jmri/layouts/hart/data/schematic/permanent_numbers.csv", written_later = ["permanent-numbers"] },
+  { path = "jmri/layouts/hart/data/schematic/permanent_numbers.csv", written_later = ["new-numbers"] },
 ]
 outputs = [
   "jmri/layouts/hart/data/switches.csv",
@@ -51,7 +81,7 @@ inputs = [
   "jmri/layouts/hart/data/schematic/stations.csv",
   "jmri/layouts/hart/data/switches.csv",
   "jmri/layouts/hart/data/devices_field.csv",
-  { path = "jmri/layouts/hart/data/schematic/permanent_numbers.csv", written_later = ["permanent-numbers"] },
+  { path = "jmri/layouts/hart/data/schematic/permanent_numbers.csv", written_later = ["new-numbers"] },
   { path = "jmri/layouts/hart/data/devices_generated.csv", written_later = ["device-map", "panel-items"] },
 ]
 # plan_generated.json is an output of station-sets, main-route and device-map (each replaces only its own keys, so it
@@ -78,7 +108,7 @@ inputs = [
   "jmri/layouts/hart/data/schematic/main_lines.csv",
   "jmri/layouts/hart/data/schematic/plan_overrides.json",
   "jmri/layouts/hart/data/devices_field.csv",
-  { path = "jmri/layouts/hart/data/schematic/permanent_numbers.csv", written_later = ["permanent-numbers"] },
+  { path = "jmri/layouts/hart/data/schematic/permanent_numbers.csv", written_later = ["new-numbers"] },
   { path = "jmri/layouts/hart/data/devices_generated.csv", written_later = ["device-map", "panel-items"] },
 ]
 outputs = [
@@ -111,7 +141,7 @@ inputs = [
   { path = "jmri/layouts/hart/data/schematic/signals.json", written_later = ["signals"] },
   "jmri/layouts/hart/data/wiring.csv",
   "jmri/layouts/hart/data/devices_field.csv",
-  { path = "jmri/layouts/hart/data/schematic/permanent_numbers.csv", written_later = ["permanent-numbers"] },
+  { path = "jmri/layouts/hart/data/schematic/permanent_numbers.csv", written_later = ["new-numbers"] },
   "jmri/layouts/hart/data/devices_generated.csv",
   "jmri/layouts/hart/data/schematic/label_track_keys.csv",
   "jmri/layouts/hart/data/schematic/retired_virtual_masts.csv",
@@ -124,6 +154,29 @@ outputs = [
 updates = [
   "jmri/layouts/hart/data/devices_generated.csv",
   "jmri/layouts/hart/data/schematic/plan_generated.json",
+]
+
+# The numbers of the blocks and masts the plan has new, from the rows device-map just wrote.
+[[step]]
+name = "new-numbers"
+mode = "step"
+cmd = ["python3", "jmri/build/schematic/build_permanent_numbers.py", "--new-devices"]
+check_args = ["--check"]
+inputs = [
+  "jmri/layouts/hart/data/schematic/plan.json",
+  "jmri/layouts/hart/data/schematic/plan_overrides.json",
+  "jmri/layouts/hart/data/schematic/lcos_nodes.csv",
+  "jmri/layouts/hart/data/wiring.csv",
+  "jmri/layouts/hart/data/devices_field.csv",
+  { path = "jmri/layouts/hart/data/devices_generated.csv", written_later = ["panel-items"] },
+]
+outputs = [
+  "jmri/layouts/hart/data/schematic/permanent_numbers.csv",
+  "jmri/layouts/hart/data/schematic/switch_pieces.csv",
+]
+updates = [
+  "jmri/layouts/hart/data/schematic/permanent_numbers.csv",
+  "jmri/layouts/hart/data/schematic/switch_pieces.csv",
 ]
 
 # block_lengths.csv's plan_in (the AnyRail plan lengths) is written by plan_lengths.py, by hand or on the device-map retry (it reads the
@@ -162,34 +215,10 @@ inputs = [
   "jmri/layouts/hart/data/wiring.csv",
   { path = "jmri/layouts/hart/data/devices_generated.csv", written_later = ["panel-items"] },
   "jmri/layouts/hart/data/devices_field.csv",
-  { path = "jmri/layouts/hart/data/schematic/permanent_numbers.csv", written_later = ["permanent-numbers"] },
+  "jmri/layouts/hart/data/schematic/permanent_numbers.csv",
 ]
 outputs = [
   "jmri/layouts/hart/data/schematic/masts.csv",
-]
-
-# The permanent number of every switch, mast and block, carried from the last plan (build_permanent_numbers.py, ADR-033).
-# It reads the private plan file, and leaves the numbers as they are where there is none.
-[[step]]
-name = "permanent-numbers"
-mode = "step"
-cmd = ["python3", "jmri/build/schematic/build_permanent_numbers.py"]
-check_args = ["--check"]
-inputs = [
-  "jmri/layouts/hart/data/schematic/plan.json",
-  "jmri/layouts/hart/data/schematic/plan_overrides.json",
-  "jmri/layouts/hart/data/schematic/lcos_nodes.csv",
-  "jmri/layouts/hart/data/wiring.csv",
-  "jmri/layouts/hart/data/devices_field.csv",
-  { path = "jmri/layouts/hart/data/devices_generated.csv", written_later = ["panel-items"] },
-]
-outputs = [
-  "jmri/layouts/hart/data/schematic/permanent_numbers.csv",
-  "jmri/layouts/hart/data/schematic/switch_pieces.csv",
-]
-updates = [
-  "jmri/layouts/hart/data/schematic/permanent_numbers.csv",
-  "jmri/layouts/hart/data/schematic/switch_pieces.csv",
 ]
 
 # The status beans' rows of the device master (panel_items.py, written_by panel_items.json), from panel_lamps.csv and
@@ -238,6 +267,7 @@ cmd = ["python3", "jmri/layouts/hart/scripts/build_hart_signal_heads.py", "--wir
 check_args = ["--check"]
 inputs = [
   "jmri/layouts/hart/data/wiring.csv",
+  "jmri/layouts/hart/data/schematic/permanent_numbers.csv",
 ]
 outputs = [
   "jmri/layouts/hart/output/signal_head_plan.csv",

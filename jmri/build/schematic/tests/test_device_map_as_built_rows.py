@@ -299,7 +299,7 @@ class StagingWiredRows(RepoReadOnly, unittest.TestCase):
     def test_rows_that_do_not_match_stop(self):
         for edit, msg in (
             (
-                lambda t: t.replace('1,turnout,switch:1,,,,,,node:peninsula-lower-a,0,OU1,"1,2",wired,\n', ""),
+                lambda t: t.replace('1,turnout,switch:1,,,,,,node:peninsula-lower-a,0,OU1,"1,2",wired,,N0023,\n', ""),
                 "Switch 1: no row in wiring.csv, and its level's nodes are as built",
             ),
             # wiring.csv keys a turnout by its id: one the device master lacks is refused as it is read

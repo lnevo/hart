@@ -202,8 +202,9 @@ node. `wiring.read()` gives checked `Wire` rows; `w.address` is the JMRI system 
 and `w.wiring_text` the wiring text the device master and the JMRI comments carry ("Node: 4 Turnout: 0 | OU: 1 Ports: 1,2").
 The lower level's rows are as wired in JMRI, plus the fascia buttons, relays and calibration relays, which have no JMRI
 device (kinds `button`, `relay` and `calibration`, no index); main and upper's are the detectors the owner placed (planned), the rest of those levels being
-given out by `build_device_map.py`'s rule. A device row is keyed by its device ID (`id`: switch:35, fb:35:N, a head's
-mast:5:B:west:single, a detector's det:<block id>; naming-layers step 5) and holds no name: `read()` gives `w.device`
+given out by `build_device_map.py`'s rule. A device row is joined by its permanent number and position, as
+`devices_field.csv`'s rows are (`permanent_numbers.id_now`); its `id` (switch:35, fb:35:N, a head's
+mast:5:B:west:single, a detector's det:<block id>) is the ID it had when written. It holds no name: `read()` gives `w.device`
 the name store's name (`devices.user_names`, a detector's its block's) and `w.id` the ID, so a rename in
 `devices_field.csv` changes no row and the frozen pins stay. A row with no JMRI device has an id of its own
 (`button:35`, `calibration:north-lower-b`, `det:track:227-241#1`, `det:spare:north-lower-a-2`; `wiring.own_id`
@@ -211,7 +212,7 @@ checks the form, a calibration relay's and a spare input's against the row's nod
 empty. Only a button's, relay's or calibration relay's label is in `device`; a main or upper track detector keeps its
 plan key (switch_a, switch_b, parallel, half). A row names its node by its `node_id` in `lcos_nodes.csv`
 (`node:north-lower-b`); `read()` gives `w.node` the node's address and `w.node_id` the id. `hand_lists.read_mast_nodes`
-and `read_switch_nodes` read their `node` the same way (`MastNode.node`, `SwitchNode.node`: the address).
+and `read_switch_nodes` read their `number` and `node` the same way (`MastNode.node`, `SwitchNode.node`: the address).
 
 ### `hartlib.layout.hand_lists`
 

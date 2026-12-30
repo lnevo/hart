@@ -115,8 +115,8 @@ class Manifest(unittest.TestCase):
     def test_the_repo_manifest_loads_against_git_and_alone(self):
         full = M.load_panels()
         self.assertEqual(full, M.panel_steps())
-        self.assertEqual(len(full), 17)
-        self.assertEqual(full[0].name, "hands")
+        self.assertEqual(len(full), 18)
+        self.assertEqual(full[0].name, "permanent-numbers")
         self.assertEqual(full[-1].name, "approved-live")
 
     def test_the_masts_step_only_reads_the_device_master(self):
@@ -130,7 +130,7 @@ class Manifest(unittest.TestCase):
             for s in M.panel_steps()
             if f"jmri/layouts/hart/data/{devices.MASTER_FILE}" in [o.path for o in s.outputs]
         ]
-        self.assertEqual(writers, ["device-map", "panel-items"])
+        self.assertEqual(writers, ["permanent-numbers", "device-map", "panel-items"])
         self.assertNotIn("build_masts.py", devices.WRITERS)
 
     def test_no_step_and_bad_fields(self):

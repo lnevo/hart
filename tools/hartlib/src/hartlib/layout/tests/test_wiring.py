@@ -176,7 +176,7 @@ class Read(unittest.TestCase):
             ('1,turnout,switch:3,,,,,,node:peninsula-lower-a,0,OU1,"3,4",wired,', "node 4 Turnout 0 is line 2's"),
             ('1,turnout,switch:3,,,,,,node:peninsula-lower-a,1,OU1,"2,3",wired,', "node 4 OU1-2 is line 2's"),
             ("1,detector,det:block:9B-end,,,,,,node:west-lower-b,1,,,wired,", "node 13 Block 1 is line 5's"),
-            ('1,turnout,switch:3,,,,,,node:peninsula-lower-a,1,OU1,"3,4",wired,,extra', "more fields"),
+            ('1,turnout,switch:3,,,,,,node:peninsula-lower-a,1,OU1,"3,4",wired,,,,extra', "more fields"),
             # naming-layers step 5: a device by its ID only, which the device master must have
             (
                 '1,turnout,switch:3,Switch 3,,,,,node:peninsula-lower-a,1,OU1,"3,4",wired,',
@@ -517,7 +517,7 @@ class OneWay(unittest.TestCase):
 
     def test_a_row_with_a_stray_field_stops_cleanly(self):
         p = self.file([self.row("1", "turnout", "switch:1", "node:peninsula-lower-a", "0", "wired")])
-        p.write_text(p.read_text().replace("wired,", "wired,,extra,"), encoding="utf-8")
+        p.write_text(p.read_text().replace("wired,", "wired,,,,extra,"), encoding="utf-8")
         with self.assertRaisesRegex(FactsError, "more fields than columns"):  # the check prints it as a FAIL
             W.audit(p)
 

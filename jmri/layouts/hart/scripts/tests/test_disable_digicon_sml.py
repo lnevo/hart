@@ -61,7 +61,7 @@ class DisableDigiconSmlTest(unittest.TestCase):
         self.wiring = Path(self.tmp.name) / "wiring.csv"
         # Head 6LB and Head 6LA by their device IDs (the repo's name store names them)
         self.wiring.write_text(
-            "level,kind,id,device,switch_a,switch_b,parallel,half,node,index,board,ports,status,notes\n"
+            "level,kind,id,device,switch_a,switch_b,parallel,half,node,index,board,ports,status,notes,number,position\n"
             '1,head,mast:5:B:west:single,,,,,,node:peninsula-lower-a,0,OU2,"1,2,3",wired,\n'
             '1,head,mast:5:C:west:single,,,,,,node:peninsula-lower-a,1,OU2,"4,5,6",wired,\n',
             encoding="utf-8",
