@@ -61,6 +61,7 @@ from car_repo import (
 from car_compare import cmd_compare
 from car_fields import NOT_CARS
 from car_intake import cmd_add, cmd_import_legacy, stage
+from car_live_sts import LiveStsError, fetch_live_cars
 from car_ops_roster import merge_ops, ops_ids, ops_out_of_service
 from car_paths import FINAL_DIR, CardPipelineError
 from car_records import QueueItem
@@ -208,6 +209,24 @@ def is_chosen(item: QueueItem, only: list[str] | None) -> bool:
     return not only or item["roster_id"] in only
 
 
+def record_sent_to_sts(for_sts: list[QueueItem]) -> None:
+    """Stamp the cars the running STS lists; say which it does not, or that it did not answer."""
+    # why: add_hart_cars.py exits 0 when STS is stopped, and for a car already in its seed that STS never got
+    try:
+        live = fetch_live_cars()
+        marks = {car.reporting_marks for car in live.cars}
+        why = f"the running STS ({live.url}) does not list them"
+    except LiveStsError as err:
+        marks = set()
+        why = str(err)
+    for item in for_sts:
+        if item["roster_id"] in marks:  # a roster id is the car's reporting marks
+            item["sts"] = today()
+    missing = [q["roster_id"] for q in for_sts if not q["sts"]]
+    if missing:
+        print(f"Not recorded as sent to STS: {' '.join(missing)} ({why}).")
+
+
 def publish_to_sts(queue: list[QueueItem], for_sts: list[QueueItem]) -> list[str]:
     """Add the chosen cars to STS (they stay queued when it fails), then sync the out-of-service flags.
 
@@ -225,8 +244,7 @@ def publish_to_sts(queue: list[QueueItem], for_sts: list[QueueItem]) -> list[str
                 f"add_hart_cars.py exited {result.returncode}; these cars stay queued for STS: {' '.join(ids)}"
             )
         else:
-            for item in for_sts:
-                item["sts"] = today()
+            record_sent_to_sts(for_sts)
             write_queue(queue)
 
     result = subprocess.run([sys.executable, str(STS_HELPERS / "tools/sync_hart_status.py")], check=False)

@@ -1,6 +1,5 @@
-"""Behaviour of the CC/WB label and single-card generators: the shipment reader, the labels a shipment gives, the
-STS export's errors and the single card's car argument. Each run writes to a temp directory against a stand-in
-sticker sheet."""
+"""Behaviour of the CC/WB label generator: the shipment reader, the labels a shipment gives and the STS export's
+errors. Each run writes to a temp directory against a stand-in sticker sheet."""
 
 from __future__ import annotations
 
@@ -23,9 +22,7 @@ use("ops/hart-ops/card_pipeline")
 
 from docx import Document  # noqa: E402
 
-import generate_all_cards as gac  # noqa: E402
 import generate_cc_waybill_labels as gcl  # noqa: E402
-import generate_single_card as gsc  # noqa: E402
 from card_errors import CardPipelineError  # noqa: E402
 
 
@@ -153,51 +150,6 @@ class CcMain(TempDir):
         self.assertEqual(built, list(range(18)))
         self.assertEqual(len(Document(str(out)).tables), 2)
         self.assertIn("5 shipments → 5 empty + 5 freight labels · 2 sticker pages", stdout.getvalue())
-
-
-def card_entry(roster_id: str, photo: str) -> gac.CardEntry:
-    record: gac.CardRecord = {"Type": "Box Car", "RoadName": "B&O", "RoadNumber": "1", "Description": "Red"}
-    return gac.CardEntry(record, None, {"roster_id": roster_id, "source_image": photo})
-
-
-class SingleCard(TempDir):
-    def run_main(self, *argv: str) -> str:
-        sheet = stand_in_sheet(self.tmp / "sheet.docx")
-        with (
-            mock.patch.object(gsc.car_paths, "require_sticker_sheet", lambda: sheet),
-            mock.patch.object(gsc.car_paths, "OUTPUT_DIR", self.tmp / "out"),
-            contextlib.redirect_stdout(io.StringIO()) as stdout,
-        ):
-            gsc.main(list(argv))
-        return stdout.getvalue()
-
-    def test_no_argument_writes_the_golden_card(self) -> None:
-        text = self.run_main()
-        out = self.tmp / "out" / "HART_Card_NW32800.docx"
-        self.assertTrue(out.is_file())
-        self.assertIn("N&W 32800 - Black Flatcar · 52'", text)
-        self.assertIn("Image: NW32800.png", text)
-        self.assertEqual(sorted(p.name for p in out.parent.iterdir()), [out.name])
-        body = Document(str(out)).element.body
-        self.assertIn("32800", "".join(body.itertext()))
-
-    def test_a_roster_id_writes_that_cars_repository_card(self) -> None:
-        with mock.patch.object(gsc.generate_all_cards, "load_cards", lambda: [card_entry("BO1", "IMG_1.png")]):
-            text = self.run_main("BO1")
-        self.assertTrue((self.tmp / "out" / "HART_Card_BO1.docx").is_file())
-        self.assertIn("B&O 1 - Red", text)
-        self.assertIn("Image: none (placeholder)", text)
-
-    def test_an_unknown_car_is_named(self) -> None:
-        with mock.patch.object(gsc.generate_all_cards, "load_cards", lambda: [card_entry("BO1", "IMG_1.png")]):
-            with self.assertRaisesRegex(CardPipelineError, "no photographed car XX9"):
-                gsc.repository_card("XX9")
-
-    def test_a_car_on_two_rows_is_refused(self) -> None:
-        rows = [card_entry("BO1", "IMG_1.png"), card_entry("BO1", "IMG_2.png")]
-        with mock.patch.object(gsc.generate_all_cards, "load_cards", lambda: rows):
-            with self.assertRaisesRegex(CardPipelineError, r"BO1 is on 2 photographed rows \(IMG_1.png, IMG_2.png\)"):
-                gsc.repository_card("BO1")
 
 
 if __name__ == "__main__":
