@@ -1,7 +1,7 @@
 export const meta = {
   name: 'lane',
   description: 'Run lanes: build in a worktree, review by risk, verify each finding, fix on the same PR; returns the PRs to land. Also the way to review, verify and fix any open PR, project or not',
-  whenToUse: 'Lanes of a wiki/projects page, or any open PR to review, verify and fix (a one-off PR: no project, lanes [{id: U-<pr>, pr, head, files, brief, agentType}]). Each lane has a written brief; the lead runs make land on each PR returned ready. A lane with pr is reviewed as it stands; with apply: true its brief is work to do on that PR, applied with any verified findings, and the lane is ready only if the head moved. With checkOnly: true the brief is a review or check: no apply round when no finding is verified, and the lane is ready as "reviewed, no change needed". A pr lane whose branch (headRefName, or the lane\'s branch field) is not agent/claude/* is review only: findings come back, nothing is applied',
+  whenToUse: 'Lanes of a wiki/projects page, or any open PR to review, verify and fix (a one-off PR: no project, lanes [{id: U-<pr>, pr, head, files, brief, agentType}]). Each lane has a written brief; the lead runs make land on each PR returned ready. A lane with pr is reviewed as it stands; with apply: true its brief is work to do on that PR, applied with any verified findings, and the lane is ready only if the head moved. With checkOnly: true the brief is a review or check: no apply round when no finding is verified, and the lane is ready as "reviewed, no change needed". findings: an outside review\'s findings on a pr lane, each verified. A pr lane whose branch (headRefName, or the lane\'s branch field) is not agent/claude/* is review only: findings come back, nothing is applied',
   phases: [
     { title: 'Build', detail: 'the named agent ships a PR with make ready' },
     { title: 'Review', detail: 'correctness review; depth set by the paths the PR touches and the lane\'s review field' },
@@ -10,7 +10,7 @@ export const meta = {
   ],
 }
 
-// args: { project: 'wiki/projects/<page>.md', lanes: [{ id, title, brief, agentType, pr?, head?, files?, apply?, checkOnly?, branch?, domain?, rules?, review?, risky?, rounds? }] }
+// args: { project: 'wiki/projects/<page>.md', lanes: [{ id, title, brief, agentType, pr?, head?, files?, apply?, checkOnly?, findings?, branch?, domain?, rules?, review?, risky?, rounds? }] }
 // A lane's review depth (lane F34): `review: 'high'` gives the high review whatever the paths; `review: 'low'` gives
 // the low review only when the PR touches no risky path (on a risky path it is high all the same). Any other value of
 // `review` is taken as high. `risky: true|false` sets the depth as before (so `risky: false` still lowers a risky path
@@ -35,6 +35,10 @@ export const meta = {
 // must move the head, as any fix round); with none it is ready, unchanged, and says "Reviewed, no change needed".
 // checkOnly wins over apply: true. The field is explicit: a brief's prose never makes a lane checkOnly. Ready here is
 // the lane's verdict; GitHub's check on the head still gates make land.
+// `findings` on a `pr` lane: the findings of a review made outside this run (a Codex review), a list in the shape of
+// FINDINGS below; each needs file, summary and severity (important or nit). Each gets a finding-verifier beside the
+// review's own, nits too at any review depth, and only verified ones reach the Fix phase. Put them here, not in the
+// brief: an apply lane does its brief as work, unverified.
 // The fix route (lane X2): make sync-main PR=N and make ready PR=N work only on agent/claude/* branches. On #2948
 // (branch agent/cloud/*) the apply agent merged by hand, could not push, and the lane ended not ready. Before a fix or
 // apply round on a `pr` lane the workflow takes the PR's branch from the lane's `branch` field, the review's result or
@@ -321,6 +325,8 @@ const prebuilt = async (l) => {
 // A review counts only with a findings list (lane P-L52): a review agent that returned null, {} or findings that are
 // not a list once read as zero findings and let PR #1802 through as ready. Like a missing verdict, it stops the lane.
 const reviewed = (rev) => !!(rev && Array.isArray(rev.findings) && rev.findings.every((f) => f && typeof f === 'object'))
+// The lane's `findings` field (see the header): a severity other than the two would lose a PLAUSIBLE verdict unseen.
+const wellGiven = (g) => reviewed(g) && g.findings.every((f) => f.file && f.summary && FINDINGS.properties.findings.items.properties.severity.enum.includes(f.severity))
 // A lane review's result, told apart by whether the review produced its output, never by its count (lane LE-10): H-A
 // (#2483) came back as an empty findings list from a review that had not run and read as 0 findings. An empty list
 // counts as a review that found nothing only with the head the reviewer read (REVIEW_HEAD); with no SHA there, or no
@@ -398,6 +404,8 @@ const results = await pipeline(
     if (!r || !r.pr) return { l, r, stop: `build returned no result and no PR found for lane ${l.id}` }
     if (applies(l) && !String(l.brief || '').trim()) return { l, r, stop: `lane ${l.id} has apply: true and no brief to apply` }
     if (r.nohead) return { l, r, stop: `PR #${r.pr}'s head could not be read, so a move could not be checked` }
+    const given = { findings: l.findings === undefined ? [] : l.findings }
+    if (!wellGiven(given)) return { l, r, stop: `lane ${l.id}'s findings field is not a list of findings, each with file, summary and severity (important or nit)` }
     const deep = deepReview(l, r)
     const rev = await agent(reviewPrompt(l, r, deep), {
       label: `review ${l.id}`, phase: 'Review', schema: FINDINGS, effort: deep ? 'high' : 'low', ...(deep ? {} : { model: SMALL }),
@@ -407,8 +415,8 @@ const results = await pipeline(
     // The build agent's own findings (BUILD_SCHEMA) are verified here too; a field that is not a list stops the lane.
     const own = { findings: r.review_findings === undefined ? [] : r.review_findings }
     if (!reviewed(own)) return { l, r, stop: 'review incomplete: the build agent\'s review_findings is not a list of findings' }
-    const all = [...rev.findings, ...own.findings]
-    return { l, r, start: r.head, read: rev.head, deep, reported: all.length, findings: all.filter((f) => deep || f.severity === 'important'), branches: [l.branch, r.branch, rev.branch] }
+    const all = [...rev.findings, ...own.findings, ...given.findings]
+    return { l, r, start: r.head, read: rev.head, deep, reported: all.length, findings: all.filter((f) => deep || f.severity === 'important' || given.findings.includes(f)), branches: [l.branch, r.branch, rev.branch] }
   },
   async (s) => {
     if (s.stop) return s

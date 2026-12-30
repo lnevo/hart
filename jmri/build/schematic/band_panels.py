@@ -52,7 +52,6 @@ from hartlib.layout import bands as band_facts  # noqa: E402
 from hartlib.layout import paths, tables  # noqa: E402
 
 HIDE_SCRIPT = paths.LAYOUT_SCRIPTS / "hide_band_panels.py"
-FULL_PANEL = "HART Railroad"
 EDGE = "EDGE_CONNECTOR"
 EVERY_PANEL = ("layoutTrackDrawingOptions",)  # and the generated-panel marker label
 AREA_TAGS = ("positionablelabel", "sensoricon", "signalheadicon", "memoryicon", "MemoryIcon", "LocoIcon")
@@ -116,10 +115,10 @@ def add(root: ET.Element, P, bands, chrome: tuple[int, int]) -> list[dict]:
 
 
 def _full_panel(root: ET.Element, names: set[str]) -> ET.Element:
-    panels = [p for p in tables.layout_editors(root) if p.get("name") == FULL_PANEL]
+    panels = [p for p in tables.layout_editors(root) if p.get("name") == tables.MAIN_PANEL_NAME]
     if len(panels) != 1:
         raise BandPanelError(
-            f"the tables hold {len(panels)} {FULL_PANEL!r} panels, expected one to copy the band panels from"
+            f"the tables hold {len(panels)} {tables.MAIN_PANEL_NAME!r} panels, expected one to copy the band panels from"
         )
     taken = sorted({p.get("name") for p in tables.layout_editors(root)} & names)
     if taken:
@@ -251,12 +250,14 @@ def membership(full: ET.Element, P, areas) -> dict:
 
 def _check_membership(twice: list[str], lost: list[str], astray: list[str]) -> None:
     if twice:
-        raise BandPanelError(f"{len(twice)} element(s) of {FULL_PANEL!r} in two bands: {'; '.join(twice[:6])}")
+        raise BandPanelError(
+            f"{len(twice)} element(s) of {tables.MAIN_PANEL_NAME!r} in two bands: {'; '.join(twice[:6])}"
+        )
     if lost:
-        raise BandPanelError(f"{len(lost)} element(s) of {FULL_PANEL!r} in no band: {'; '.join(lost[:6])}")
+        raise BandPanelError(f"{len(lost)} element(s) of {tables.MAIN_PANEL_NAME!r} in no band: {'; '.join(lost[:6])}")
     if astray:
         raise BandPanelError(
-            f"{len(astray)} element(s) of {FULL_PANEL!r} stand outside their band's area: {'; '.join(astray[:6])}"
+            f"{len(astray)} element(s) of {tables.MAIN_PANEL_NAME!r} stand outside their band's area: {'; '.join(astray[:6])}"
         )
 
 

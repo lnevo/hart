@@ -61,7 +61,7 @@ Run code lanes, and any open code PR (a lane with `pr` set), with the saved `lan
 
 ## Review and merge order
 
-1. The `lane` workflow gives every code PR, project or one-off, its one review: it verifies each finding, then fixes on the same PR. JavaScript in a site page is code. Docs, data and images are not reviewed. Findings of a Codex review ([`merging.md`](merging.md)) also go through a lane run on the PR. Add a finding that recurs to the Quality list in `brief-reference.md`.
+1. The `lane` workflow gives every code PR, project or one-off, its one review: it verifies each finding, then fixes on the same PR. JavaScript in a site page is code. Docs, data and images are not reviewed. Findings of a Codex review ([`merging.md`](merging.md)) also go through a lane run on the PR: put them in the `findings` field of a `pr` lane (a list; each with `file`, `summary` and `severity` `important` or `nit`, and `line`, `quote`, `scenario`, `input`, `checked` and `intent` where the review gives them), not in the brief. The lane verifies each one with its own findings and fixes only the verified ones. Add a finding that recurs to the Quality list in `brief-reference.md`.
 2. Land PRs that others build on first (the earlier work goes first). When one merges, merge `origin/main` into a remaining one only by the rule in [`merging.md`](merging.md), and regenerate its committed generated files.
 3. Deploy once after the last merge if live artifacts changed (`deploy` skill).
 

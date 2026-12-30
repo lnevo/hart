@@ -1,4 +1,4 @@
-"""The railroad's levels, from levels.csv (number, name, sheet). One type and one parser for every fact file."""
+"""The railroad's levels, from levels.csv (levels.columns.csv). One type and one parser for every fact file."""
 
 from __future__ import annotations
 
@@ -17,10 +17,17 @@ with PATH.open(encoding="utf-8", newline="") as _file:
     _ROWS = tuple(csv.DictReader(_file))
 
 ALL_LEVELS: tuple[Level, ...] = tuple(int(r["level"]) for r in _ROWS)
-(LOWER,) = (int(r["level"]) for r in _ROWS if r["sheet"] == "lower")
-MAIN_UPPER: tuple[Level, ...] = tuple(int(r["level"]) for r in _ROWS if r["sheet"] == "main_upper")
+SHEET_LEVELS: dict[str, tuple[Level, ...]] = {
+    sheet: tuple(int(r["level"]) for r in _ROWS if r["sheet"] == sheet) for sheet in (row["sheet"] for row in _ROWS)
+}
+(LOWER,) = SHEET_LEVELS["lower"]
+MAIN_UPPER: tuple[Level, ...] = SHEET_LEVELS["main_upper"]
+PLAN_GRAPHS: dict[str, str] = {r["sheet"]: r["plan_graph"] for r in _ROWS}  # sheet -> its plan graph
+if any(r["plan_graph"] != PLAN_GRAPHS[r["sheet"]] for r in _ROWS):
+    raise FactsError(f"{PATH.name}: the levels of one sheet name different plan graphs")
 NAMES: dict[int, str] = {int(r["level"]): r["name"] for r in _ROWS}
 SHORT_NAMES: dict[int, str] = {n: name.split()[0].capitalize() for n, name in NAMES.items()}
+LINE_CODES: dict[Level, str] = {int(r["level"]): r["line_code"] for r in _ROWS}  # before a mast's milepost
 
 
 def either(allowed: Collection[Level] = ALL_LEVELS) -> str:
