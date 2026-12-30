@@ -18,7 +18,7 @@ New photos (cars and locomotives) go through the staged flow in [intake-stages.m
 1. `bin/cars cards` writes `ops/car-cards/print/HART_New_Car_Cards_<date>.docx` for every queued car.
 2. After printing, run `bin/cars cards --mark-printed`.
 
-The whole fleet's cards (a sticker sheet, 9 per page) come from `.venv/bin/python card_pipeline/generate_all_cards.py` in `ops/hart-ops/` (set up its `.venv` as in its README). It reads `data/HART_MergedCarRoster.xml`, `data/locos.csv` (maker, model and length of loco cards), `data/image_metadata.csv` and the photos in `CarImagesFinal/`, and writes `card_pipeline/output/HART_All_Car_Cards.docx`. Related scripts in `card_pipeline/`: `generate_single_card.py`, `generate_card_template.py`, `build_merged_car_roster.py` and the image crop and OCR helpers. Agent notes: `ops/hart-ops/AGENTS.md`.
+The whole fleet's cards (a sticker sheet, 9 per page) come from `.venv/bin/python card_pipeline/generate_all_cards.py` in `ops/hart-ops/` (set up its `.venv` as in its README). It reads `data/HART_MergedCarRoster.xml`, `data/locos.csv` (maker, model and length of loco cards), `data/image_metadata.csv` and the photos in `CarImagesFinal/`, and writes `card_pipeline/output/HART_All_Car_Cards.docx`. Related scripts in `card_pipeline/`: `generate_card_template.py`, `build_merged_car_roster.py` and the image crop and OCR helpers. Agent notes: `ops/hart-ops/AGENTS.md`.
 
 ## Publish
 
@@ -28,7 +28,7 @@ Run `bin/cars publish`. It:
 2. Adds new cars to the running STS database (`add_hart_cars.py`), and sets the out-of-service flags there (`sync_hart_status.py`). The car joins at South Yard, Empty, with the pools of another car of the same code, as `<Type> <length>ft` in its remarks.
 3. Writes new cars and out-of-service flags to the Operations Pro roster in `jmri/layouts/hart/operations/` (ADR-015).
 
-If STS was down, `add_hart_cars.py` writes only its own seed files and the running database does not get the car, though `car_queue.csv` records the `sts` date. `make drift` then lists the car as missing from STS, because a new car's queue row says it belongs there.
+If STS was down, `add_hart_cars.py` writes only its own seed files and the running database does not get the car, though `car_queue.csv` records the `sts` date. No report lists that car as missing from STS.
 
 ## Install in Operations Pro
 
