@@ -21,6 +21,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 
+root.use("factory/audit/tests")
+from stand_in import stand_in  # noqa: E402
+
 ROOT = root.REPO_ROOT
 WIN_RUN = ROOT / "tools/hosts/win_run.sh"
 
@@ -31,9 +34,7 @@ class WinRunRefuses(unittest.TestCase):
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
         self.called = self.tmp / "ssh-called"
-        ssh = self.bin / "ssh"
-        ssh.write_text(f"#!/bin/sh\ntouch '{self.called}'\nexit 0\n")
-        ssh.chmod(0o755)
+        stand_in(self.bin / "ssh", f"#!/bin/sh\ntouch '{self.called}'\nexit 0\n")
         self.flag = self.tmp / "operating"
 
     def run_it(self, *args: str) -> subprocess.CompletedProcess:
@@ -93,8 +94,7 @@ class WinRunSlots(unittest.TestCase):
         (self.tmp / "main/.git").mkdir(parents=True)
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
-        (self.bin / "nproc").write_text("#!/bin/sh\necho 8\n")
-        (self.bin / "nproc").chmod(0o755)
+        stand_in(self.bin / "nproc", "#!/bin/sh\necho 8\n")
         self.held: dict[int, subprocess.Popen] = {}
         env = dict(os.environ, WIN_RUN_SLOTS="2", HART_WIN_SSH="nobody@example.invalid")
         script = subprocess.run(
@@ -120,9 +120,7 @@ class WinRunSlots(unittest.TestCase):
         for slot in frees:
             lock = self.tmp / f"main/.git/win_run.slot{slot}"
             lines += [f"kill -9 -{self.held[slot].pid}", f'"{FLOCK}" -w 10 "{lock}" true']
-        sleep = self.bin / "sleep"
-        sleep.write_text("#!/bin/sh\n" + "\n".join(lines) + "\n")
-        sleep.chmod(0o755)
+        stand_in(self.bin / "sleep", "#!/bin/sh\n" + "\n".join(lines) + "\n")
         return seen
 
     def run_block(self, timeout: float) -> subprocess.CompletedProcess:
@@ -261,8 +259,7 @@ class WinRunRuff(unittest.TestCase):
         )
 
     def fake(self, name: str, body: str) -> None:
-        (self.bin / name).write_text(f"#!/bin/sh\n{body}\n")
-        (self.bin / name).chmod(0o755)
+        stand_in(self.bin / name, f"#!/bin/sh\n{body}\n")
 
     def run_block(self, **env: str) -> subprocess.CompletedProcess:
         full = dict(
@@ -352,8 +349,7 @@ class WinRunVenv(unittest.TestCase):
         self.block.write_text(f'set -euo pipefail\ntrap "echo SETUP FAILED >&2; exit 3" ERR\n#{block}\n')
 
     def fake(self, name: str, body: str) -> None:
-        (self.bin / name).write_text(f"#!/bin/sh\n{body}\n")
-        (self.bin / name).chmod(0o755)
+        stand_in(self.bin / name, f"#!/bin/sh\n{body}\n")
 
     def run_block(self, **env: str) -> subprocess.CompletedProcess:
         full = dict(
@@ -427,8 +423,7 @@ class WinRunFetch(unittest.TestCase):
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
         if not FLOCK:
-            (self.bin / "flock").write_text('#!/bin/sh\nshift\nexec "$@"\n')
-            (self.bin / "flock").chmod(0o755)
+            stand_in(self.bin / "flock", '#!/bin/sh\nshift\nexec "$@"\n')
         g = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
         subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
         subprocess.run(["git", "clone", "-q", str(origin), str(work)], check=True, capture_output=True)
