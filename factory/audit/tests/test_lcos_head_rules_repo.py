@@ -231,12 +231,11 @@ class RepoHeads(unittest.TestCase):
         """docs/wiring/README.md: 1 pin pinned red, 2 red and yellow, otherwise 3; none reserved. Every head has a node
         and a pin for each lamp it wires."""
         for h in self.doc["heads"]:
-            if h["level"] == 1:
-                with self.subTest(head=h["id"]):
-                    self.assertTrue(h["ports"], "no pins")
-                    self.assertEqual(len([p for p in "ABC" if p in h["ports"]]), len(h["signal"]["wire"]))
-                    self.assertEqual(h["signal"]["free_pins"], [])
-                    self.assertTrue(all(a["pin"] for a in h["signal"]["map"].values()))
+            with self.subTest(head=h["id"]):
+                self.assertTrue(h["ports"], "no pins")
+                self.assertEqual(len([p for p in "ABC" if p in h["ports"]]), len(h["signal"]["wire"]))
+                self.assertEqual(h["signal"]["free_pins"], [])
+                self.assertTrue(all(a["pin"] for a in h["signal"]["map"].values()))
 
     def test_c4_board_plan(self):
         """2L on OU3-3, OU3-7 and OU3-8 around 2R B; 6R on the new OU5; signals in board order (docs/wiring/README.md)."""

@@ -5,6 +5,10 @@ Change log of the LCOS layout inventory from v85 on, frozen history now that v86
 (History, frozen: v86 is written from `jmri/layouts/hart/data/wiring.csv` since 2026-11-20; see the 2026-11-20 entry.) Source of truth then: hart occupancy + Digicon CSVs (`occupancy_bindings.csv`, `signal_wiring.csv`, `signal_head_plan.csv`, `signal_mast_plan.csv`). Desktop snapshot of v84 is in `archive/data/wiring-imported/` (moved 2026-11-20).
 
 
+## 2026-12-30 — unused main level nodes removed
+
+C14, C21, C22, C23, C43, C53 and C133 had nothing assigned and are gone from `lcos_nodes.csv` (owner, 2026-12-30), so from v86, `Wiring_Schematic.pptx` and the website's wiring viewer. The main level nodes left are C24, C31, C32, C33 and C42. No device moved.
+
 ## 2026-12-29 — wiring deck rebuilt
 
 `Wiring_Schematic.pptx` is rebuilt from the current data (plan 5.6I); the lower level nodes read "Lower" where they read "Staging".
