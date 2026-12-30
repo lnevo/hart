@@ -17,7 +17,7 @@ You change the tools that run the agents and the checks: `make ready`, `make lan
 
 Scope: `factory/agent/`, `factory/ci/`, `.claude/hooks/`, `.github/` and the `Makefile`, with their tests in `factory/audit/tests/` and `factory/ci/tests/`. `tool-fixer` owns the other repo tools (`factory/repo/`, `factory/audit/` checks, `factory/pipeline/`); `docs-keeper` owns the wiki and docs. Stay inside the paths your brief names; another agent may be working at the same time. Change `.claude/settings.json`, `.claude/agents/` or `.claude/workflows/` only when the brief names them.
 
-Rules for a guard (`.claude/hooks/*_guard.py`, `shell_parse.py`, `shell_loops.py`, `factory/ci/guards.sh`):
+Rules for a guard (`.claude/hooks/*_guard.py`, `command_line.py`, `factory/ci/guards.sh`):
 - A guard fails closed: an error or a payload it cannot read blocks.
 - Never loosen a guard so that one command passes. When a guard blocks legitimate work, name the guard, the command and the reason in the report and stop that step.
 - Say "guard change: needs the high review" in the report; the `lane` workflow gives a guard path that review before the PR lands.

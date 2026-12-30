@@ -30,7 +30,7 @@ One holder at a time has the layout: the owner, or whoever the owner hands it to
 | Read it | `tools/hosts/operating.sh status` (exit 0 when set, 1 when clear; prints the holder and task) |
 | Deploy anyway (owner only) | `HART_DEPLOY_WHILE_OPERATING=1` before the deploy: `sync_hart_package.sh` and `redeploy_commit.sh` refuse on their own while the flag is set |
 
-Only the owner runs the `on` lines, `--layout-off` and `off --owner`, typing them with `!` in the session (`! tools/hosts/operating.sh on --by agent <task>`); the guards refuse them from an agent in every form. An agent runs `status`, `guard` and `off --by agent <its own task>`; only the owner or the speed-matching job itself (`drop_job.sh`) clears a speedmatch flag. The task name is the folder of the session's worktree: the main guard matches a session whose working directory resolves inside `<main checkout>/.claude/worktrees/<task>`, then ties the task to the first such session that acts after the flag is set (its session id, kept in `<flag>.session`); any other session, or one it cannot resolve, is blocked. An owner `on` takes over a speedmatch or agent flag; any other second `on` keeps the first. A flag left set is cleared only by its holder or the owner.
+Only the owner runs the `on` lines, `--layout-off` and `off --owner`, typing them with `!` in the session (`! tools/hosts/operating.sh on --by agent <task>`); the guards refuse them from an agent. An agent runs `status`, `guard` and `off --by agent <its own task>`; only the owner or the speed-matching job itself (`drop_job.sh`) clears a speedmatch flag. The task name is the folder of the session's worktree: the main guard matches a session whose working directory resolves inside `<main checkout>/.claude/worktrees/<task>`, then ties the task to the first such session that acts after the flag is set (its session id, kept in `<flag>.session`); any other session, or one it cannot resolve, is blocked. An owner `on` takes over a speedmatch or agent flag; any other second `on` keeps the first. A flag left set is cleared only by its holder or the owner.
 
 ## What the guards block
 
@@ -41,12 +41,12 @@ Only the owner runs the `on` lines, `--layout-off` and `off --owner`, typing the
 - any ssh, scp or rsync with the Windows box (`HART_WIN_SSH`); `win_run.sh` and `make remote` exit 3 on their own
 - new speed-matching jobs, unless speed matching holds the flag
 
-Whoever holds the flag, and with none set: any command line that names `operating.sh` or the flag file, except:
+Whoever holds the flag, and with none set:
 
-- a line whose every command only reads (`cat`, `head`, `grep`, `sed -n 1,20p`, `git show`, `git log`, `git diff` and the like), pipes and `2>/dev/null` included; no variable, substitution or write to a file, and not the flag file's name
-- `tools/hosts/operating.sh status`, `tools/hosts/operating.sh guard <word>`, `tools/hosts/operating.sh off --by agent <its own task>`, run alone, with no quotes, redirect, pipe, `cd` or second command, by the repo path or the absolute path
+- `operating.sh` run with anything but `status`, `guard <word>` or `off --by agent <its own task>`
+- a command that writes the flag file: a redirect to it, or `cp`, `mv`, `rm`, `tee`, `touch`, `sed -i` and the like that name it
 
-A commit message or PR body that names them goes in a file (`make ready BODY_FILE=... MSG_FILE=...`).
+Reading the script or the flag file passes, and so does text that names them.
 
 A publish to `track/cmd` and a curl write to JMRI's JSON turnout, signal or route API pass only for the agent holder's session. `subagent_guard.py` blocks all of these for the named agents in `.claude/agents/` under every holder. With the flag clear it lets a subagent's ssh, scp or rsync reach the Windows box, unless the remote command names the broker, a field topic, a JMRI JSON write or another host. `tools/mqtt-mimic` publishes only for an agent holder with `--layout-off` recorded, and clears its retained topics when it stops.
 

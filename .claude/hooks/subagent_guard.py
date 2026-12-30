@@ -2,13 +2,12 @@
 """Block subagent shell commands that reach a layout host, deploy, command the layout or write to GitHub.
 
 Runs as a PreToolUse hook from .claude/agents/*.md, so the main session is not affected. Matches programs by name
-in each command the line runs, as shell_parse.py finds them (behind `$(...)`, backticks, a shell's -c text, find
--exec and wrappers such as timeout, sudo, env, xargs or if), so searching for these names still works.
-This is a guardrail against mistakes, not a security boundary.
+in each command of the line, as command_line.py splits it, so searching for these names still works.
+This is a guardrail against honest mistakes, not a security boundary.
 
 `ssh` to the Pi is refused for every agent not in EDITING_AGENTS. Other `ssh` is allowed when it only reads: plain
 characters only (REMOTE_TEXT), so it reads the same in a POSIX shell, cmd and PowerShell, and each part a bare
-program from READ_ONLY, or from READ_ONLY_SUB with its subcommand first. scp and rsync to a host are blocked, local
+program from READ_ONLY, or from READ_ONLY_SUB with its subcommand first. scp and rsync to a host and any sftp are blocked, local
 copies pass; Windows: open with the flag clear, closed while set (R74). No git here. A guard error blocks (exit 2).
 """
 
@@ -19,7 +18,6 @@ import re
 import shlex
 import sys
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import replace
 from pathlib import Path
 
 sys.path[:0] = [
@@ -28,16 +26,11 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use(".claude/hooks")  # loaded by path from the tests
-import acts  # noqa: E402
 import block_log  # noqa: E402
-import land_words  # noqa: E402
-import python_acts  # noqa: E402
-import shell_parse  # noqa: E402
 import yardmaster  # noqa: E402
 from subagent_git import asks_help, gh_problem  # noqa: E402
-from subagent_interp import script_index  # noqa: E402
 from block_log import Guard, Rule, refuse  # noqa: E402
-from shell_parse import base  # noqa: E402
+from command_line import Command, commands  # noqa: E402
 
 Found = tuple[str, str]
 EDITING_AGENTS = {"data-lane", "docs-keeper", "process-engineer", "schematic-builder", "site-builder", "tool-fixer"}
@@ -59,13 +52,12 @@ BLOCKED_PROGRAMS |= {"lanes.py takeover"}  # why: "name operand" (P-L46); a lead
 BLOCKED_PROGRAMS |= {"takeover_resync.py"}  # why: it merges and pushes outside make ready (S-L2)
 BLOCKED_PROGRAMS |= {"mac_launch.sh"}  # why: make mac-launch's script, owner only (main_guard owner-only)
 BLOCKED_PROGRAMS |= {"ship.py land", "ship.py land-wait"}  # why: it merges a PR: the lead's, never a subagent's
-BLOCKED_PROGRAMS |= {"ship.py highball", "ship.py highball-wait"}  # why: a worktree from before the rename has these
 BLOCKED_PROGRAMS |= {"clear_self.py", "clear_session.py"}  # why: run in a subagent, they clear its parent
 BLOCKED_PROGRAMS |= {"clear_engineer.py"}  # why: it clears a cloud session; for the desk and the leads
 # why: these print their usage and stop on a first word of --help; the other host scripts do not read it
 HELP_FIRST = {"deploy_hartrailroad.sh", "sync_hart_package.sh", "redeploy_commit.sh", "pull_ops.sh"}
 BLOCKED_PREFIXES = ("run_serial_mqtt", "pi_")  # pi_*.sh in tools/hosts act on the Pi
-COPIES_TO_HOST = {"scp", "rsync"}
+COPIES_TO_HOST = {"scp", "rsync", "sftp"}
 BLOCKED_MAKE = (
     "deploy-layout",
     "deploy-all",
@@ -77,14 +69,9 @@ BLOCKED_MAKE = (
     "mqtt-clean",
     "land",
     "takeover",
-    "highball",
     "clear-",  # why: clear-self, clear-ready, clear-session; a subagent's shell has its parent's CLAUDE_PID
     "mac-launch",  # why: owner only; it starts the Mac's PanelPro, which connects to the live Pi broker
 )
-SHELLS = shell_parse.SHELLS
-LOCAL_DIR = re.compile(r"\$\(\s*(?:mktemp|pwd)\b[^()]*\)|\$\{?(?:PWD|HOME|TMPDIR)\b\}?")
-INTERPRETER = re.compile(r"(ba|z|da|k)?sh|fish|(hart-)?python[\d.]*|node|perl|ruby")
-HARMLESS_REDIRECT = re.compile(r"(?<=\s)\d?>&\d(?=\s|$|[;|&])|(?<=\s)\d?>\s*/dev/null(?=\s|$|[;|&])")
 REACH = re.compile(
     r"(?<![\w-])(ssh|scp|rsync|sftp|paho|mosquitto\w*|\w*serial_mqtt\w*|serial_to_mqtt\.py|pi_\w+\.sh|ship_\w+\.sh"
     r"|sync_hart_package\.sh|deploy_hartrailroad\.sh|redeploy_commit\.sh|pull_ops\.sh|pull_roster\.sh)(?![\w-])"
@@ -184,37 +171,30 @@ RULES = {
         "for the Pi, name the exact command in your report for the owner to run; for the Windows box, "
         "ssh <host> type <file> (one read-only command, no quotes or $)",
     ),
-    "nested-shells": Rule(
-        "The line nests shells or substitutions deeper than the guard reads.",
-        "the same commands one level deep, one per line",
-    ),
     "guard-error": Rule("The guard failed on this line.", "report the command and this message to the main session"),
 }
 GUARD = Guard("subagent_guard", RULES)
 
 
-def blocked_name(word: str, args: list[str]) -> bool:
-    name, ops = base(word), shell_parse.operands(args)[0]
-    if (name.endswith(".py") and asks_help(ops)) or (name in HELP_FIRST and ops[:1] in (["-h"], ["--help"])):
+def blocked_name(name: str, args: list[str]) -> bool:
+    if (name.endswith(".py") and asks_help(args)) or (name in HELP_FIRST and args[:1] in (["-h"], ["--help"])):
         return False
-    first = next((w for w in ops if not w.startswith("-")), "")
+    first = next((w for w in args if not w.startswith("-")), "")
     return name in BLOCKED_PROGRAMS or f"{name} {first}" in BLOCKED_PROGRAMS or name.startswith(BLOCKED_PREFIXES)
 
 
-def blocked_local(program: str, args: list[str]) -> str:
-    if blocked_name(program, args) or (INTERPRETER.fullmatch(program) and runs_blocked_script(program, args)):
+def names_host(args: Sequence[str]) -> bool:
+    # why: scp and rsync read an operand as host:path when a colon stands before its first slash
+    return any(":" in a.split("/", 1)[0] for a in args if not a.startswith("-"))
+
+
+def blocked_local(cmd: Command) -> str:
+    program, args = cmd.ran
+    if blocked_name(program, args) or (program == "make" and any(a.startswith(BLOCKED_MAKE) for a in args)):
         return "host-program"
-    if program == "make" and any(a.startswith(BLOCKED_MAKE) for a in args):
-        return "host-program"
-    if program in COPIES_TO_HOST and acts.remote_operand(args):
+    if program == "sftp" or (program in COPIES_TO_HOST and names_host(args)):
         return "host-program"
     return gh_problem(args) if program == "gh" else ""
-
-
-def runs_blocked_script(program: str, args: list[str]) -> bool:
-    ops = shell_parse.operands(args)[0]
-    script = script_index(program, ops) if program not in SHELLS else (0 if ops else None)
-    return script is not None and script >= 0 and blocked_name(ops[script], ops[script + 1 :])
 
 
 def remote_command(args: list[str]) -> tuple[str, str, str]:
@@ -297,7 +277,9 @@ def windows_act(program: str, args: list[str], stdin: str) -> Found | None:
         text = f"{remote}\n{stdin}"
     elif program == "sftp":
         hosts = {main_guard.expand_vars(a, env.values).split("@")[-1].split(":")[0].lower() for a in args}
-        return ("operating-flag", "The Yardmaster flag is set (R74).") if win in hosts and not clear else None
+        if not win or win not in hosts:
+            return None
+        return ("", "") if clear else ("operating-flag", "The Yardmaster flag is set (R74).")
     elif program == "scp" and any(SCP_HOP.fullmatch(a) for a in args):
         return None
     else:
@@ -314,12 +296,9 @@ def windows_act(program: str, args: list[str], stdin: str) -> Found | None:
     return "", ""
 
 
-def check_command(cmd: shell_parse.SimpleCommand, agent: str) -> Found | None:
-    words = cmd.words
-    if not words:
-        return None
-    program, args = base(words[0]), list(words[1:])
-    if program in ("ssh", "sftp", *COPIES_TO_HOST) and (box := windows_act(program, args, cmd.stdin)):
+def check_command(cmd: Command, agent: str) -> Found | None:
+    program, args = cmd.program, cmd.args
+    if program in ("ssh", *COPIES_TO_HOST) and (box := windows_act(program, args, cmd.stdin)):
         return box if box[0] else None
     if program == "ssh":
         target, remote, wrong = remote_command(args)
@@ -327,76 +306,22 @@ def check_command(cmd: shell_parse.SimpleCommand, agent: str) -> Found | None:
             return "ssh-not-read-only", "A read-only agent runs no ssh on the Pi, not even a read."
         wrong = wrong or read_only_problem(remote)
         return ("ssh-not-read-only", f"ssh is for read-only commands only ({wrong}).") if wrong else None
-    rule = blocked_local(program, args)
-    return (rule, f"{shlex.join(words)} is blocked for subagents.") if rule else None
-
-
-def strip_harmless_redirects(command: str) -> str:
-    """Remove 2>&1 and >/dev/null where they stand outside quotes (they are local redirects)."""
-    quoted, quote = [], None
-    for ch in command:
-        if quote:
-            quote = None if ch == quote else quote
-            quoted.append(True)
-        else:
-            quote = ch if ch in "'\"" else None
-            quoted.append(bool(quote))
-    kept, last = [], 0
-    for match in HARMLESS_REDIRECT.finditer(command):
-        if not any(quoted[match.start() : match.end()]):
-            kept.append(command[last : match.start()])
-            last = match.end()
-    kept.append(command[last:])
-    return " ".join(kept)
+    rule = blocked_local(cmd)
+    return (rule, f"{shlex.join(cmd.words)} is blocked for subagents.") if rule else None
 
 
 def find(command: str, cwd: str = "", agent: str = "") -> Found | None:
     # why: an id with no registry row is noted and skipped, so the checks after it still run
-    found = shell_parse.readings(lambda: finds(command, cwd, agent))
+    found = finds(commands(command, cwd), cwd, agent)
     return next((f for f in found if block_log.listed(f[0], GUARD.hook)), None)
 
 
-def finds(command: str, cwd: str = "", agent: str = "") -> Iterator[Found]:
-    command = strip_harmless_redirects(command)
-    if yardmaster.layout_write(command) or yardmaster.mimic_start(command):
+def finds(parsed: Sequence[Command], cwd: str, agent: str) -> Iterator[Found]:
+    if yardmaster.layout_write(parsed) or yardmaster.mimic_start(parsed):
         yield "layout-command", ""
-    if yardmaster.grant_problem(command, cwd):
+    if yardmaster.grant_problem(parsed, cwd):
         yield "yardmaster-grant", ""
-    try:
-        parsed = acts.commands(command)
-    except shell_parse.TooDeep:
-        yield "nested-shells", ""
-        return
-    values = land_words.assigned(parsed)
-    yield from (found for cmd in parsed if (found := check_command(filled(cmd, values), agent)))
-    if any(acts.program(c) in COPIES_TO_HOST and c.from_input for c in parsed):
-        yield "host-program", "scp or rsync with operands from xargs' input, which may name a host."
-    if any(code_reaches(cmd, agent) for cmd in parsed):
-        yield "host-program", "Inline code that runs a host or broker tool."
-    # why: R74: a program word the text does not show may be ssh, scp or a host script
-    hidden = [c for c in parsed if not acts.program(filled(c, values))]
-    if any(REACH.search(acts.hidden_text(parsed, c, command)) for c in hidden):
-        yield "host-program", "An expanded program word in a command that names a host or broker tool."
-
-
-def filled(cmd: shell_parse.SimpleCommand, values: Mapping[str, Sequence[str]]) -> shell_parse.SimpleCommand:
-    # why: "$S/mut/" is a local folder when the line sets S to one, and mktemp, pwd and $PWD never name a host
-    if acts.program(cmd) and acts.program(cmd) not in COPIES_TO_HOST:
-        return cmd
-    read = [land_words.readings(w, values) for w in cmd.words]
-    words = [LOCAL_DIR.sub("/tmp", r[0]) if len(r) == 1 else w for w, r in zip(cmd.words, read)]
-    # why: G="git -C /x" splits into a program and its words
-    return replace(cmd, words=(*words[0].split(), *words[1:])) if words else cmd
-
-
-def code_reaches(cmd: shell_parse.SimpleCommand, agent: str) -> bool:
-    if not python_acts.is_python(cmd):
-        return bool(REACH.search(acts.inline_code(cmd)))
-    return python_acts.starts(cmd, lambda text: text_reaches(text, agent)) or python_acts.imports_broker(cmd)
-
-
-def text_reaches(text: str, agent: str) -> bool:
-    return any(check_command(c, agent) or c.from_input for c in acts.commands(text)) and bool(REACH.search(text))
+    yield from (found for cmd in parsed if (found := check_command(cmd, agent)))
 
 
 def problem(command: str, cwd: str = "", agent: str = "") -> str:
