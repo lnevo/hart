@@ -25,35 +25,39 @@ ROWS = (
 )
 
 
-def test_six_trains_with_roads():
-    roads = {t["RoadNumber"]: t["RoadName"] for t in train_cards.trains()}
-    assert roads == {"D749": "CSX", "NVL": "POHC", "CK1": "HART", "Route 23": "PRC", "OCS-1": "CSX", "EXTRA": "HART"}
+class Cards(unittest.TestCase):
+    def test_six_trains_with_roads(self) -> None:
+        roads = {t["RoadNumber"]: t["RoadName"] for t in train_cards.trains()}
+        assert roads == {
+            "D749": "CSX",
+            "NVL": "POHC",
+            "CK1": "HART",
+            "Route 23": "PRC",
+            "OCS-1": "CSX",
+            "EXTRA": "HART",
+        }
 
+    def test_road_and_number_come_from_the_master(self) -> None:
+        master = operations.read_trains()
+        for card, fields in zip(train_cards.CARD_TEXT, train_cards.trains()):
+            if card.symbol is not None:
+                assert (fields["RoadName"], fields["RoadNumber"]) == (
+                    master[card.symbol].road,
+                    master[card.symbol].card_number,
+                )
 
-def test_road_and_number_come_from_the_master():
-    master = operations.read_trains()
-    for card, fields in zip(train_cards.CARD_TEXT, train_cards.trains()):
-        if card.symbol is not None:
-            assert (fields["RoadName"], fields["RoadNumber"]) == (
-                master[card.symbol].road,
-                master[card.symbol].card_number,
-            )
+    def test_extra_has_a_description_and_no_orders(self) -> None:
+        extra = next(t for t in train_cards.trains() if t["RoadNumber"] == "EXTRA")
+        assert extra["Description"] and extra["Orders"] == []
 
+    def test_orders_fit_the_card(self) -> None:
+        for t in train_cards.trains():
+            assert len(t["Orders"]) <= 7
+            assert all(len(line) <= 62 for line in t["Orders"])
 
-def test_extra_has_a_description_and_no_orders():
-    extra = next(t for t in train_cards.trains() if t["RoadNumber"] == "EXTRA")
-    assert extra["Description"] and extra["Orders"] == []
-
-
-def test_orders_fit_the_card():
-    for t in train_cards.trains():
-        assert len(t["Orders"]) <= 7
-        assert all(len(line) <= 62 for line in t["Orders"])
-
-
-def test_cards_are_blank_image_cards():
-    cards = train_cards.train_cards()
-    assert len(cards) == 6 and all(c[1] is None and c[0]["Blank"] for c in cards)
+    def test_cards_are_blank_image_cards(self) -> None:
+        cards = train_cards.train_cards()
+        assert len(cards) == 6 and all(c[1] is None and c[0]["Blank"] for c in cards)
 
 
 class MasterErrors(unittest.TestCase):
