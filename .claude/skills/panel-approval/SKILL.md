@@ -1,6 +1,6 @@
 ---
 name: panel-approval
-description: Use before asking the owner to approve a panel, CATS desk, schematic or other drawing, or a published look; when a panel, desk or drawing change is ready for the owner to look at; when an approval fingerprint (check_approved.py, approved_*.sha256) changed; or before publishing a new look on the site.
+description: Use when a panel, dispatcher desk, schematic or new look is ready for approval. Use before asking the owner to approve a panel, CATS desk, schematic or other drawing, or a published look; when a panel, desk or drawing change is ready for the owner to look at; when an approval fingerprint (check_approved.py, approved_*.sha256) changed; or before publishing a new look on the site.
 ---
 
 # Before asking for an approval

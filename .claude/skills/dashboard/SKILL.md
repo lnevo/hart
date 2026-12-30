@@ -1,6 +1,6 @@
 ---
 name: dashboard
-description: Use when coordinating more than one lane, agent or session, when the owner asks for status or an ETA, when a lane is blocked or its ETA changes, when the owner asks how the report cards stand, for a slippage check or how a score moved, or when the status portal (www.hartrailroad.com/status/) shows something wrong or stale.
+description: Use when the owner asks for status, a lane is blocked, or the portal looks wrong. Use when coordinating more than one lane, agent or session, when the owner asks for status or an ETA, when a lane is blocked or its ETA changes, when the owner asks how the report cards stand, for a slippage check or how a score moved, or when the status portal (www.hartrailroad.com/status/) shows something wrong or stale.
 ---
 
 # The status portal, lanes and report cards

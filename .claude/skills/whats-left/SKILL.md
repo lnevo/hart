@@ -1,6 +1,6 @@
 ---
 name: whats-left
-description: Use when asked what is left, pending, next, or for a to-do or loose-ends list, and at the end of a hand-off.
+description: Use when the owner asks what is left, and at the end of a hand-off. Use when asked what is left, pending, next, or for a to-do or loose-ends list, and at the end of a hand-off.
 ---
 
 # What's left

@@ -46,6 +46,7 @@ import site_sources  # noqa: E402
 import repo_guide_page  # noqa: E402
 import jmri_additions_page  # noqa: E402
 import agents_page  # noqa: E402
+import system_map_page  # noqa: E402
 import page_facts  # noqa: E402
 import portal_common  # noqa: E402
 import portal_nojs  # noqa: E402
@@ -286,6 +287,15 @@ def _fill_agents_page(dest_root: Path, package: Path | None = None) -> None:
             raise PortalBuildError(str(exc)) from exc
 
 
+def _fill_system_map(dest_root: Path) -> None:
+    # why: the committed page holds no skill or agent lists, so one that cannot be read stops the build
+    if (dest_root / system_map_page.PAGE_REL).is_file():
+        try:
+            system_map_page.write(dest_root)
+        except system_map_page.PageError as exc:
+            raise PortalBuildError(str(exc)) from exc
+
+
 def _refresh_tables_page(dest_root: Path, package: Path | None = None) -> None:
     """Fill the tables file page from tables.xml (its browser data is a built page, _build_pages), and fill the
     repository guide's lists and counts from the checkout, so the published copies always describe
@@ -296,6 +306,7 @@ def _refresh_tables_page(dest_root: Path, package: Path | None = None) -> None:
         except build_tables_browser.BrowserDataError as exc:  # the page and tables.xml disagree: stop the build
             raise PortalBuildError(str(exc)) from exc
     _fill_agents_page(dest_root, package)
+    _fill_system_map(dest_root)
     if (dest_root / repo_guide_page.PAGE_REL).is_file():
         # A repo change the guide does not describe yet must not stop a website deploy: keep the committed page and
         # say why. factory/check.sh (repo-guide) fails on the same thing, so it is fixed before the next merge.
@@ -515,6 +526,7 @@ def _prepare_pages(args: argparse.Namespace) -> int:
         if agents_page.PAGE_REL in rels:
             page_values.write(package, ["agents"])
             _fill_agents_page(dest, package)
+        _fill_system_map(dest)
     _scrub_site_json(dest)
     _strip_external_data(dest)
     if grid := [

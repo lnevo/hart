@@ -1,6 +1,6 @@
 ---
 name: owner-preview
-description: Use when the owner asks to see, open, link or "open me a copy" of a page, mockup, sheet or unmerged site change, says they are on the phone or away from the Mac, or asks where a screenshot is.
+description: Use when the owner asks to see a page or mockup, or is on the phone. Use when the owner asks to see, open, link or "open me a copy" of a page, mockup, sheet or unmerged site change, says they are on the phone or away from the Mac, or asks where a screenshot is.
 ---
 
 # Showing work to the owner

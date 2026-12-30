@@ -59,6 +59,17 @@ outputs = [
 ]
 
 [[step]]
+name = "system-map"
+group = "static"
+cmd = ["python3", "www/scripts/system_map_page.py", "--check"]
+docs_only = true
+inputs = [
+  "www/admin/system-map.html",
+  "www/scripts/system_map_domains.csv",
+]
+quiet_inputs = [".claude/agents/*.md", ".claude/skills/*/SKILL.md"]
+
+[[step]]
 name = "jmri-additions"
 group = "static"
 cmd = ["python3", "www/scripts/jmri_additions_page.py", "--check"]
@@ -623,8 +634,8 @@ inputs = [
 ]
 # The site build (prepare_site.py) reads: the site tree; the sources jmri/build/site/published-files.json names,
 # as their folder and suffix; the files the site's data names outside www/ that it copies in (the operator logos,
-# the rolling stock photos: portal_photos._vendor_logo and portal_common.MIRROR_PREFIXES); and what the six steps whose pages and data it builds read (tables-browser,
-# repo-guide, jmri-additions, layout-index, layout-index-cats, wiring-json: their inputs and quiet_inputs, in that order);
+# the rolling stock photos: portal_photos._vendor_logo and portal_common.MIRROR_PREFIXES); and what the seven steps whose pages and data it builds read (tables-browser,
+# repo-guide, jmri-additions, layout-index, layout-index-cats, wiring-json, system-map: their inputs and quiet_inputs, in that order);
 # then what the LCOS mast sheets view reads that no such step declares (site_package: docs/wiring/scripts/lcos_head_rules.py
 # reads masts.csv, the SML snapshot sml_resolved.json and the lower level plan lcos-lower-plan.json) and the two masters
 # the site's industries are built from (ops/hart-ops/publications/build_industries_json.py). factory/audit/tests/test_manifest_scans.py
@@ -657,11 +668,11 @@ quiet_inputs = ["www/**", "docs/benchwork/helix/*.md", "docs/benchwork/helix/*.p
                 "cats/scripts/render_cats_panel.py", "docs/wiring/scripts/write_inventory.py",
                 "jmri/layouts/hart/data/schematic/lcos_nodes.csv", "jmri/layouts/hart/data/wiring.csv",
                 "jmri/layouts/hart/output/signal_head_plan.csv", "docs/wiring/README.md",
+                ".claude/agents/*.md", ".claude/skills/*/SKILL.md",
                 "jmri/layouts/hart/data/schematic/masts.csv", "jmri/layouts/hart/data/schematic/sml_resolved.json",
                 "docs/wiring/lcos-lower-plan.json",
                 "ops/hart-ops/data/industries.csv", "ops/hart-ops/data/HART_Spot_Waybills.csv",
-                "wiki/rulings.toml", "archive/rulings-withdrawn.toml", ".claude/agents/*.md",
-                ".claude/skills/*/SKILL.md", ".claude/commands/done.md", ".claude/workflows/*.js",
+                "wiki/rulings.toml", "archive/rulings-withdrawn.toml", ".claude/commands/done.md", ".claude/workflows/*.js",
                 ".claude/settings.json", "factory/pipeline/checks.toml", "factory/ci/guards.sh"]
 
 # Operations Pro keeps mainMenu and closeOnSave true on every host (wiki/projects/repo-trim.md, lane R3).

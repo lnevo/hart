@@ -65,6 +65,7 @@ PORTAL_PAGES = (
     "layout-index",
     "layout-index-cats",
     "wiring-json",
+    "system-map",
 )
 # what the site's data names outside www/ and the build copies in (prepare_site._vendor_logo, MIRROR_PREFIXES)
 PORTAL_VENDORED = ("ops/hart-ops/operator_logos/**", "external/sts-docker-data/Rolling Stock photos/*.jpg")

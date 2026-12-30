@@ -1,6 +1,6 @@
 ---
 name: advisor
-description: Use when a small but hard problem needs a second, deeper opinion before a decision is made or code is written (a signalling rule to generalise, a data-model choice, an edge case several rulings touch), or when the owner says /advisor. Runs the read-only advisor agent on Fable.
+description: Use when a small, hard problem needs a deeper opinion before deciding. Use when a small but hard problem needs a second, deeper opinion before a decision is made or code is written (a signalling rule to generalise, a data-model choice, an edge case several rulings touch), or when the owner says /advisor. Runs the read-only advisor agent on Fable.
 ---
 
 # Advisor
