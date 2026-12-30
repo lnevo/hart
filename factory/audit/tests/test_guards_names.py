@@ -89,6 +89,7 @@ class PrivateNameAndTables(unittest.TestCase):
             good.write_text("body\n")
             self.assertEqual(self.code(f"gh pr create --title t --body-file {bad}"), 2)
             self.assertEqual(self.code(f"git commit -F {bad}"), 2)
+            self.assertEqual(self.code(f"git commit -aF {bad}"), 2)
             self.assertEqual(self.code(f"git merge -F {bad} other"), 2)
             self.assertEqual(self.code(f"git -C gist commit --file={bad}"), 2)
             self.assertEqual(self.code(f"git --git-dir gist commit -F{bad}"), 2)

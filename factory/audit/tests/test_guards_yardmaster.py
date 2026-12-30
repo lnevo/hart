@@ -43,6 +43,8 @@ HOST_ACTIONS = (
     "tools/hosts/pi_sts_update.sh",
     "ssh fakepi.test pkill java",
     "sudo --user root ssh fakepi.test reboot",
+    "nice -n 5 ssh fakepi.test reboot",
+    "ssh fakepi.test sudo poweroff",
     "ssh user@fakewin.test taskkill /IM java.exe",
 )
 WIN_ACTS = (

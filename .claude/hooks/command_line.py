@@ -25,6 +25,9 @@ WRAPPERS: Mapping[str, tuple[str, tuple[str, ...]]] = {
     "command": ("", ()),
     "exec": ("a", ()),
     "nohup": ("", ()),
+    "nice": ("n", ("--adjustment",)),
+    "caffeinate": ("tw", ()),
+    "uv run": ("pw", ("--python", "--with", "--project", "--directory", "--extra", "--group", "--env-file")),
     "timeout": ("sk", ("--signal", "--kill-after")),
 }
 RUNS_FILE = re.compile(r"(?:ba|z|da|k)?sh|source|\.|(?:hart-)?python[\d.]*")
@@ -202,8 +205,9 @@ def _program_first(words: list[str]) -> tuple[list[str], dict[str, str]]:
             words = words[1:]
         elif words[0] in KEYWORDS:
             words = words[1:]
-        elif head in WRAPPERS:
-            given, rest = options(words[1:], *WRAPPERS[head])
+        elif head in WRAPPERS or (head == "uv" and words[1:2] == ["run"]):
+            wrapper = "uv run" if head == "uv" else head
+            given, rest = options(words[len(wrapper.split()) :], *WRAPPERS[wrapper])
             if head == "command" and set(given) & {"v", "V"}:  # why: it looks the program up and does not run it
                 break
             words = rest[1:] if head == "timeout" else rest

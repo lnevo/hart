@@ -58,7 +58,7 @@ GH_PUBLISHING = {("pr", v) for v in ("create", "edit", "comment", "review", "clo
 }
 GH_PUBLISHING |= {("release", "create"), ("release", "edit"), ("repo", "create"), ("repo", "edit")}
 GH_PUBLISHING |= {("gist", "create"), ("label", "create")}
-FILE_FLAGS = ("-F", "--file", "--body-file", "--notes-file")
+FILE_FLAGS = ("--file", "--body-file", "--notes-file")
 # The operating flag file (tools/hosts/operating.sh) and what it rules out (host_control).
 OPERATING_FLAG = os.environ.get("HART_OPERATING_FLAG") or os.path.expanduser("~/.hart_operating")
 HOST_SCRIPTS = {"pi_quit_panelpro.sh", "pi_start_panelpro.sh", "pi_sts_update.sh"}
@@ -69,7 +69,7 @@ DEPLOY_ENTRY = ("sync_hart_package.sh", "redeploy_commit.sh")
 DEPLOY_SHIP_HOST = ("ship_pi.sh", "ship_win.sh")
 HOST_TARGETS = {"deploy-layout", "deploy-all"}  # make targets that deploy to the hosts (redeploy: by HOSTS)
 REMOTE_TOUCH = re.compile(
-    r"PanelPro|JMRI|\bcats\b|\bjava\b|\bdocker\b|\breboot\b|\bshutdown\b|\bsystemctl\b|"
+    r"PanelPro|JMRI|\bcats\b|\bjava\b|\bdocker\b|\breboot\b|\bshutdown\b|\bpoweroff\b|\bsystemctl\b|"
     r"\bkill(all)?\b|\bpkill\b|jmri_cmd|speedrun|\btaskkill\b|Stop-Process|Restart-Computer|"
     r"Stop-Computer|serial_to_mqtt|\bpython|(?<![.\w-])(ba|z|da|k)?sh\b|\bpowershell|"
     r"\bpwsh\b|\bcmd(\.exe)?\s+/[ck]\b",
@@ -442,15 +442,14 @@ def contains_private_name(text: str) -> bool:
 
 
 def file_values(words: Sequence[str]) -> Iterator[str]:
-    """Values given to -F / --body-file style flags, as separate words, --flag=value or -Fvalue."""
+    """Values given to -F / --body-file style flags, as separate words, --flag=value, -Fvalue or a cluster (-aF value)."""
     for i, word in enumerate(words):
-        for flag in FILE_FLAGS:
-            if word == flag and i + 1 < len(words):
-                yield words[i + 1]
-            elif flag.startswith("--") and word.startswith(flag + "="):
-                yield word[len(flag) + 1 :]
-            elif flag == "-F" and word.startswith("-F") and len(word) > 2 and not word.startswith("--"):
-                yield word[2:]
+        name, attached, value = word.partition("=")
+        if short := re.fullmatch(r"-[A-EG-Za-z]*F(.*)", word):
+            attached = value = short[1]
+        elif name not in FILE_FLAGS:
+            continue
+        yield from [value] if attached else words[i + 1 : i + 2]
 
 
 def publishes(words: Sequence[str]) -> bool:
