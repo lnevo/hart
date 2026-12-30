@@ -49,6 +49,9 @@ STARTED = {"field-command", "operating-flag", "subagent-land", "gh-write", "edit
 MAIN_FALSE_BLOCKS = (
     "cat >> ~/.cache/hart/desk-state.md <<'EOF'\n- proposals: gh pr view; private/web-server stays out\nEOF",
     "cat > notes.md <<'EOF'\ngit push origin main\ngit push -f\nEOF",
+    "cat <<'END OF TEXT' >notes.md\ngit push origin main\nEND OF TEXT",
+    "command -p -v killall",
+    "echo '\ue0000\ue001'",
     "cat > a.py <<'EOF'\nrequests.post('http://h.invalid:12080/json/turnout/IT1', data=1)\nEOF",
     'echo "curl -X POST http://h.invalid/json/turnout/IT1"',
     f"cat > n.md <<'EOF'\n{FIELD_PUBLISH}\nEOF",
@@ -58,6 +61,7 @@ MAIN_FALSE_BLOCKS = (
 SUBAGENT_FALSE_BLOCKS = (
     'R=~/Documents/x; mkdir option; rsync -rlt --exclude=.DS_Store "$R/option-tour/final/" option/',
     "cp -r a b && rsync -a ./c/ ./d/",
+    "command -p -v ssh",
     "gh pr ready 5 --undo",
     "gh pr close 5 -c superseded",
     "gh run rerun 123",
@@ -409,6 +413,8 @@ class Landing(unittest.TestCase):
         repo = git_repo(self, "agent/claude/x")
         refused = (
             "cd /tmp && make -s land PR=5",
+            "gmake land PR=5",
+            "/usr/bin/time -o times.txt make land PR=5",
             "make takeover PROJECT=x",
             "make housekeeping",
             "python3 -u factory/ship.py land-wait --pr 5",

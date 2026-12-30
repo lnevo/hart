@@ -30,7 +30,7 @@ import block_log  # noqa: E402
 import yardmaster  # noqa: E402
 from subagent_git import asks_help, gh_problem  # noqa: E402
 from block_log import Guard, Rule, refuse  # noqa: E402
-from command_line import Command, commands  # noqa: E402
+from command_line import Command, commands, options  # noqa: E402
 
 Found = tuple[str, str]
 EDITING_AGENTS = {"data-lane", "docs-keeper", "process-engineer", "schematic-builder", "site-builder", "tool-fixer"}
@@ -49,7 +49,6 @@ BLOCKED_PROGRAMS = {
     "pull_roster.sh",
 }
 BLOCKED_PROGRAMS |= {"lanes.py takeover"}  # why: "name operand" (P-L46); a lead's command
-BLOCKED_PROGRAMS |= {"takeover_resync.py"}  # why: it merges and pushes outside make ready (S-L2)
 BLOCKED_PROGRAMS |= {"mac_launch.sh"}  # why: make mac-launch's script, owner only (main_guard owner-only)
 BLOCKED_PROGRAMS |= {"ship.py land", "ship.py land-wait"}  # why: it merges a PR: the lead's, never a subagent's
 BLOCKED_PROGRAMS |= {"clear_self.py", "clear_session.py"}  # why: run in a subagent, they clear its parent
@@ -138,6 +137,7 @@ WRITING_OPTIONS = {
 }
 SSH_FLAGS = set("46qTnCv")
 SSH_VALUE_OPTIONS = {"-p", "-l"}
+SFTP_VALUES = "BbcDFiJloPRSsX"
 SSH_O_KEYS = {
     "connecttimeout",
     "batchmode",
@@ -276,8 +276,8 @@ def windows_act(program: str, args: list[str], stdin: str) -> Found | None:
             return None
         text = f"{remote}\n{stdin}"
     elif program == "sftp":
-        hosts = {main_guard.expand_vars(a, env.values).split("@")[-1].split(":")[0].lower() for a in args}
-        if not win or win not in hosts:
+        target = "".join(options(args, SFTP_VALUES)[1][:1])
+        if not win or ssh_host(target.partition(":")[0], env.values) != win:
             return None
         return ("", "") if clear else ("operating-flag", "The Yardmaster flag is set (R74).")
     elif program == "scp" and any(SCP_HOP.fullmatch(a) for a in args):

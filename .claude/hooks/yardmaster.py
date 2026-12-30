@@ -13,7 +13,16 @@ OWNER_RUNS = (
     "themselves: `! tools/hosts/operating.sh {args}`"
 )
 FLAG_FILE = re.compile(r"\.hart_operating|\$\{?HART_OPERATING_FLAG")
-FLAG_WRITERS = {"cp", "mv", "ln", "install", "rsync", "ditto", "tee", "dd", "scp", "rm", "touch", "truncate"}
+CHANGES_ITS_FILES = {"mv", "rm", "unlink", "tee", "touch", "truncate"}
+COPIES_TO_LAST = {"cp", "ln", "install", "rsync", "ditto", "scp"}
+SED_IN_PLACE = re.compile(r"-[A-Za-z]*[iI].*|--in-place.*")
+# why: the option that names the file each of these writes; its value is attached or the next word
+OUTPUT_OPTION = {
+    "sort": re.compile(r"-[A-Za-z]*o|--output"),
+    "curl": re.compile(r"-[A-Za-z]*o|--output"),
+    "wget": re.compile(r"-[A-Za-z]*O|--output-document"),
+    "dd": re.compile(r"of="),
+}
 READS = (
     "reading operating.sh or the flag file passes, and so do operating.sh status, guard and off --by agent <this "
     "session's task> (the operating-flag skill); "
@@ -23,11 +32,10 @@ FIELD_TOPIC = "track/cmd"
 LAYOUT_PATH = re.compile(r"/json/(turnouts?|signal\w*|routes?|lights?)\b", re.I)
 # why: httpie and xh items (state:=4) make the request a POST
 WRITE_MARK = re.compile(
-    r"\b(POST|PUT)\b"
-    r"|\s-[A-Za-z]*[dF]\b|--data|--form|--json|--post-(data|file)|--body-(data|file)|--upload-file|\s-T\b"
+    r"\s-[A-Za-z]*[dF]\b|\s-T\b|\s-[A-Za-z]*X(POST|PUT)\b"
+    r"|(?i:\b(POST|PUT)\b|--data|--form|--json|--post-(data|file)|--body-(data|file)|--upload-file"
     r"|requests\.\w+|urlopen|\bdata\s*="
-    r"|\s[\w.-]+(:=|==?)\S",
-    re.I,
+    r"|\s[\w.-]+(:=|==?)\S)"
 )
 
 
@@ -113,15 +121,22 @@ def mimic_start(found: Sequence[Command]) -> bool:
     return any(c.ran[0] in MIMIC for c in found)
 
 
-def writes_flag(cmd: Command) -> bool:
-    writer = cmd.program in FLAG_WRITERS or (cmd.program == "sed" and any(a.startswith("-i") for a in cmd.args))
-    return any(FLAG_FILE.search(w) for w in (*cmd.writes, *(cmd.args if writer else ())))
+def files_written(cmd: Command) -> list[str]:
+    name, args = cmd.program, cmd.args
+    files = [a for a in args if not a.startswith("-")]
+    if name in OUTPUT_OPTION:
+        files = [" ".join(args[k : k + 2]) for k, a in enumerate(args) if OUTPUT_OPTION[name].match(a)]
+    elif name in COPIES_TO_LAST:
+        files = files[-1:]
+    elif name not in CHANGES_ITS_FILES and not (name == "sed" and any(SED_IN_PLACE.fullmatch(a) for a in args)):
+        files = []
+    return [*cmd.writes, *files]
 
 
 def grant_problem(found: Sequence[Command], cwd: str) -> str | None:
     for cmd in found:
         script, args = cmd.ran
-        if writes_flag(cmd):
+        if any(FLAG_FILE.search(name) for name in files_written(cmd)):
             return READS + OWNER_RUNS.format(args="...")
         # why: a speedmatch holder is cleared by drop_job.sh itself or by the owner (--owner), never by an agent
         own = (task := session_task(cwd)) and args == ["off", "--by", "agent", task]

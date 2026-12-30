@@ -555,7 +555,7 @@ def message_text(found: Sequence[Command], at: int) -> str:
     while at >= 0:
         held.append(found[at])
         at = at - 1 if found[at].piped else -1
-    return "\n".join(f"{c.raw}\n{c.stdin}" for c in held)
+    return "\n".join(f"{c.text}\n{c.stdin}" for c in held)
 
 
 def on_main(target: str, branched: bool) -> bool:

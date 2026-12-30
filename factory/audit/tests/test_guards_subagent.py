@@ -54,7 +54,6 @@ class SubagentGuard(unittest.TestCase):
         for command in (
             "make takeover PROJECT=x",
             "python3 factory/agent/lanes.py takeover x",
-            "python3 factory/agent/takeover_resync.py . wiki/projects/p.md --name n --at x",
         ):
             with self.subTest(command=command):
                 self.assertEqual(start(command), 2)

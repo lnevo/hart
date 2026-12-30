@@ -14,22 +14,21 @@ from typing import Optional
 
 ASSIGNMENT = re.compile(r"[A-Za-z_]\w*=.*", re.S)
 OPERATOR = re.compile(r"(?:\d*|&)(?:<<<|<<-?|>>|>\||>&|<&|<>|>(?!\()|<(?!\())|\|\||&&|\|&|[;&|()\n]")
-HEREDOC = re.compile(r"(?<!<)<<-?[ \t]*\\?(['\"]?)([\w.-]+)\1([^\n]*)\n(.*?)(?<=\n)[ \t]*\2[ \t]*(?=\n|\Z)", re.S)
-HELD = re.compile("\ue000(\\d+)\ue001")
+HEREDOC = re.compile(r"\d*<<(-?)(?!<)[ \t]*")
 UNSHOWN = re.compile(r"[$`{}*?\[]")
 KEYWORDS = {"if", "then", "elif", "else", "do", "while", "until", "!", "{"}
-# why: each runs the rest of its words as a command; the set names its options that take the next word
-WRAPPERS: Mapping[str, frozenset[str]] = {
-    "env": frozenset({"-u", "-C"}),
-    "sudo": frozenset({"-u", "-g"}),
-    "time": frozenset(),
-    "command": frozenset(),
-    "exec": frozenset(),
-    "nohup": frozenset(),
-    "timeout": frozenset({"-s", "-k"}),
+# why: each runs the rest of its words as a command; its options that take a value, by letter and by long name
+WRAPPERS: Mapping[str, tuple[str, tuple[str, ...]]] = {
+    "env": ("uCP", ("--unset", "--chdir")),
+    "sudo": ("ugCDhpRrTtU", ("--user", "--group", "--host", "--prompt", "--chdir", "--chroot", "--other-user")),
+    "time": ("of", ("--output", "--format")),
+    "command": ("", ()),
+    "exec": ("a", ()),
+    "nohup": ("", ()),
+    "timeout": ("sk", ("--signal", "--kill-after")),
 }
 RUNS_FILE = re.compile(r"(?:ba|z|da|k)?sh|source|\.|(?:hart-)?python[\d.]*")
-SSH_VALUE_OPTIONS = {f"-{c}" for c in "bcDEeFIiJLlmOopQRSWw"}
+SSH_VALUES = "BbcDEeFIiJLlmOopQRSWw"
 Folder = Optional[str]  # why: None is a folder the line does not show
 
 
@@ -37,21 +36,48 @@ def base(word: str) -> str:
     return re.split(r"[/\\]", word)[-1]
 
 
+def options(
+    args: Sequence[str], values: str = "", longs: Sequence[str] = (), last: str = ""
+) -> tuple[dict[str, str], list[str]]:
+    """The options that `args` starts with, by letter or long name with their value, and the arguments after them.
+    `values` and `longs` take a value; one in `last` ends the options, as python's -c and -m do."""
+    given: dict[str, str] = {}
+    rest = list(args)
+    while rest and rest[0].startswith("-") and not set(given) & set(last):
+        word = rest.pop(0)
+        if word == "--":
+            break
+        if word.startswith("--"):
+            name, attached, value = word.partition("=")
+            given[name] = rest.pop(0) if name in longs and not attached and rest else value
+            continue
+        letters = word[1:] or "-"
+        while letters:
+            letter, letters = letters[0], letters[1:]
+            given[letter] = ""
+            if letter in values:
+                given[letter] = letters or (rest.pop(0) if rest else "")
+                letters = ""
+    return given, rest
+
+
 @dataclass(frozen=True)
 class Command:
-    """One command of a line: `words` starts with its program and holds no redirects; `where` is its folder."""
+    """One command of a line: `words` starts with its program and holds no redirects; `text` is all
+    it was written with, quotes joined, but no heredoc; `where` is its folder."""
 
     words: tuple[str, ...] = ()
     assigned: Mapping[str, str] = field(default_factory=dict)
     writes: tuple[str, ...] = ()
-    raw: str = ""
+    text: str = ""
     stdin: str = ""
     piped: bool = False
     where: Folder = ""
 
     @property
     def program(self) -> str:
-        return base(self.words[0]) if self.words else ""
+        name = base(self.words[0]) if self.words else ""
+        return "make" if name == "gmake" else name
 
     @property
     def args(self) -> list[str]:
@@ -64,16 +90,32 @@ class Command:
         if not RUNS_FILE.fullmatch(name):
             return name, args
         python = "python" in name
-        while args and args[0].startswith("-"):
-            option = args.pop(0)
-            if python and option[1:2] != "-" and option.endswith("m") and args:
-                return args[0].rpartition(".")[2] + ".py", args[1:]
-            # why: -c is code, - is stdin, and bash -n only reads the script
-            if option == "-" or (option[1:2] != "-" and set(option) & set("c" if python else "cn")):
-                return name, self.args
-            if option in ("-W", "-X", "-o", "-O") and args:
-                args.pop(0)
-        return (base(args[0]), args[1:]) if args else (name, [])
+        given, rest = options(args, "WXcm" if python else "oO", last="cm-" if python else "c-")
+        if python and given.get("m"):
+            return given["m"].rpartition(".")[2] + ".py", rest
+        # why: -c is code, - is stdin, and bash -n only reads the script
+        if set(given) & set("c-" if python else "cn-"):
+            return name, args
+        return (base(rest[0]), rest[1:]) if rest else (name, [])
+
+
+def _heredoc(text: str, i: int) -> Optional[tuple[str, str, int]]:
+    """The heredoc that starts at `i`: its dash, its delimiter and the index after them."""
+    if not (found := HEREDOC.match(text, i)):
+        return None
+    delimiter, end = _word(text, found.end())
+    return (found[1], delimiter, end) if end > found.end() else None
+
+
+def _bodies(text: str, i: int, opened: Sequence[tuple[str, str]]) -> tuple[list[str], int]:
+    """The text of each heredoc opened on the line before `i`, and the index after them. One with no end is none."""
+    out: list[str] = []
+    for dash, delimiter in opened:
+        end = "^" + ("\t*" if dash else "") + re.escape(delimiter) + r"(?:\n|\Z)"
+        found = re.compile(end, re.M).search(text, i)
+        out.append(text[i : found.start()] if found else "")
+        i = found.end() if found else i
+    return out, i
 
 
 def _after(text: str, i: int) -> int:
@@ -88,7 +130,18 @@ def _after(text: str, i: int) -> int:
     if not closer:
         return i + 1
     i += 1
+    opened: list[tuple[str, str]] = []
     while i < len(text) and text[i] != closer:
+        if closer == ")" and text.startswith("<<<", i):
+            i += 3
+            continue
+        if closer == ")" and (heredoc := _heredoc(text, i)):
+            opened.append(heredoc[:2])
+            i = heredoc[2]
+            continue
+        if text[i] == "\n" and opened:
+            i, opened = _bodies(text, i + 1, opened)[1], []
+            continue
         nested = closer == ")" or text[i] in "\\`" or text.startswith("$(", i)
         i = _after(text, i) if nested else i + 1
     return i + 1
@@ -109,8 +162,10 @@ def _word(text: str, i: int) -> tuple[str, int]:
     return out, i
 
 
-def _tokens(text: str) -> Iterator[tuple[str, bool, int]]:
-    """Each word and operator: its text, whether it is an operator, and where it starts."""
+def _tokens(text: str) -> list[tuple[str, bool]]:
+    """Each word and operator, and whether it is an operator. The word after a `<<` is the heredoc's text."""
+    out: list[tuple[str, bool]] = []
+    opened: dict[int, tuple[str, str]] = {}
     i = 0
     while i < len(text):
         found = OPERATOR.match(text, i)
@@ -119,13 +174,22 @@ def _tokens(text: str) -> Iterator[tuple[str, bool, int]]:
         elif text[i] == "#":
             end = text.find("\n", i)
             i = end if end >= 0 else len(text)
+        elif heredoc := _heredoc(text, i):
+            out += [("<<", True), ("", False)]
+            opened[len(out) - 1] = heredoc[:2]
+            i = heredoc[2]
         elif found:
-            yield found[0], True, i
+            out.append((found[0], True))
             i = found.end()
+            if found[0] == "\n" and opened:
+                bodies, i = _bodies(text, i, list(opened.values()))
+                for at, body in zip(opened, bodies):
+                    out[at] = (body, False)
+                opened = {}
         else:
-            word, end = _word(text, i)
-            yield word, False, i
-            i = end
+            word, i = _word(text, i)
+            out.append((word, False))
+    return out
 
 
 def _program_first(words: list[str]) -> tuple[list[str], dict[str, str]]:
@@ -138,11 +202,11 @@ def _program_first(words: list[str]) -> tuple[list[str], dict[str, str]]:
             words = words[1:]
         elif words[0] in KEYWORDS:
             words = words[1:]
-        elif head in WRAPPERS and words[1:2] not in (["-v"], ["-V"]):
-            words = words[1:]
-            while words and words[0].startswith("-"):
-                words = words[2:] if words[0] in WRAPPERS[head] else words[1:]
-            words = words[1:] if head == "timeout" else words
+        elif head in WRAPPERS:
+            given, rest = options(words[1:], *WRAPPERS[head])
+            if head == "command" and set(given) & {"v", "V"}:  # why: it looks the program up and does not run it
+                break
+            words = rest[1:] if head == "timeout" else rest
         else:
             break
     return words, assigned
@@ -158,21 +222,19 @@ def _moved(cmd: Command) -> Folder:
 
 def commands(text: str, cwd: str = "") -> list[Command]:
     """The commands of a line that starts in `cwd`; a `cd` moves the ones after it in its own parentheses."""
-    bodies: list[str] = []
-
-    def hold(found: re.Match[str]) -> str:
-        bodies.append(found[4])
-        return f"<<\ue000{len(bodies) - 1}\ue001{found[3]}"
-
-    text = HEREDOC.sub(hold, text)
     out: list[Command] = []
     outer: list[Folder] = []
     where: Folder = cwd
     words: list[str] = []
     writes: list[str] = []
-    redirect, piped, start = "", False, 0
-    for token, operator, at in [*_tokens(text), ("\n", True, len(text))]:
+    seen: list[str] = []
+    redirect, stdin, piped = "", "", False
+    for token, operator in [*_tokens(text), ("\n", True)]:
         if not operator:
+            if redirect == "<<":
+                stdin += token
+            else:
+                seen.append(token)
             if not redirect:
                 words.append(token)
             elif ">" in redirect and not re.fullmatch(r"\d+|-", token):
@@ -182,27 +244,25 @@ def commands(text: str, cwd: str = "") -> list[Command]:
         if "<" in token or ">" in token:
             redirect = token
             continue
+        if token == "\n" and not seen:  # why: a pipe goes on after a newline
+            continue
         if words or writes:
-            raw = text[start:at]
-            stdin = "\n".join(bodies[int(n)] for n in HELD.findall(raw))
             plain, assigned = _program_first(words)
-            cmd = Command(tuple(plain), assigned, tuple(writes), raw, stdin, piped, where)
+            cmd = Command(tuple(plain), assigned, tuple(writes), " ".join(seen), stdin, piped, where)
             out.append(cmd)
             where = _moved(cmd) if cmd.program in ("cd", "pushd", "popd") else where
         if token == "(":
             outer.append(where)
         elif token == ")" and outer:
             where = outer.pop()
-        words, writes, redirect, piped, start = [], [], "", token in ("|", "|&"), at + len(token)
+        words, writes, seen, redirect, stdin, piped = [], [], [], "", "", token in ("|", "|&")
     return out
 
 
 def ssh_parts(args: Sequence[str]) -> tuple[str, list[str]]:
-    """An ssh command's target and the words of its remote command."""
-    i = 0
-    while i < len(args) and args[i].startswith("-"):
-        i += 2 if args[i] in SSH_VALUE_OPTIONS else 1
-    return "".join(args[i : i + 1]), list(args[i + 1 :])
+    """An ssh command's target and the words of its remote command; ssh reads options on both sides of the target."""
+    target = options(args, SSH_VALUES)[1]
+    return "".join(target[:1]), options(target[1:], SSH_VALUES)[1]
 
 
 def with_remote(found: Sequence[Command]) -> Iterator[Command]:

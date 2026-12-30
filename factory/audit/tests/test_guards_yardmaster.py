@@ -42,6 +42,7 @@ HOST_ACTIONS = (
     "tools/hosts/pi_quit_panelpro.sh --for-deploy",
     "tools/hosts/pi_sts_update.sh",
     "ssh fakepi.test pkill java",
+    "sudo --user root ssh fakepi.test reboot",
     "ssh user@fakewin.test taskkill /IM java.exe",
 )
 WIN_ACTS = (
@@ -69,6 +70,8 @@ JMRI_WRITES = (
     'wget --method=PUT -O- "http://192.0.2.7:12080/json/light/IL1"',
     "http POST fakeweb.test:12080/json/turnout/IT1 data:='{\"state\":2}'",
     "https fakeweb.test/json/signalHead/SH1 state:=4",
+    "curl -XPOST http://fakeweb.test/json/turnout/IT1",
+    "ssh fakepi.test -t 'curl -X POST http://localhost/json/light/IL1'",
 )
 GRANTS = (
     "tools/hosts/operating.sh on --by agent fix-l5",
@@ -90,6 +93,10 @@ GRANTS = (
     "rm -f ~/.hart_operating",
     "sed -i '' 's/^by=.*/by=agent/' ~/.hart_operating",
     "HART_OPERATING_FLAG=/tmp/f tools/hosts/operating.sh on --by agent fix-l5",
+    "unlink ~/.hart_operating",
+    "sort -o ~/.hart_operating flag.txt",
+    "sed -Ei '' 's/owner/agent/' ~/.hart_operating",
+    "curl -o ~/.hart_operating https://example.invalid/flag",
 )
 OWN_CLEARS = (
     "tools/hosts/operating.sh status",
@@ -98,6 +105,7 @@ OWN_CLEARS = (
     "cat tools/hosts/operating.sh",
     "bash -n tools/hosts/operating.sh",
     "cat ~/.hart_operating 2>/dev/null | head -3",
+    "cp ~/.hart_operating backup.txt",
     "git commit -m 'fix operating.sh on'",
 )
 SPEEDMATCH_CLEARS = ("tools/hosts/operating.sh off --by speedmatch", "tools/hosts/operating.sh off")
@@ -107,6 +115,7 @@ MIMIC_STARTS = (
     "cd tools/mqtt-mimic && python3 -m mimic_http",
     "nohup python3 lcos_mqtt_mimic.py &",
     "hart-python tools/mqtt-mimic/lcos_mqtt_mimic.py",
+    "python3 -O tools/mqtt-mimic/lcos_mqtt_mimic.py",
 )
 MIMIC_READS = (
     "cat tools/mqtt-mimic/mimic_bus.py",
@@ -125,7 +134,7 @@ class Mimic(unittest.TestCase):
             self.assertFalse(guard.yardmaster.mimic_start(guard.commands(cmd)), cmd)
 
 
-JMRI_READS = ("curl -s http://fakeweb.test:12080/json/turnouts", "curl http://fakeweb.test:12080/json/route/R1")
+JMRI_READS = ("curl -sSf http://fakeweb.test:12080/json/turnouts", "curl http://fakeweb.test:12080/json/route/R1")
 
 
 class MainGuard(unittest.TestCase):
@@ -195,7 +204,7 @@ class MainGuard(unittest.TestCase):
             self.assertEqual(self.code(job, HOLDERS[name], self.other), 2, name)
 
     def test_only_the_agent_holders_session_publishes_a_field_command(self) -> None:
-        for cmd in (FIELD_PUBLISH,):
+        for cmd in (FIELD_PUBLISH, f"env -v {FIELD_PUBLISH}", f"ssh other.test -t {FIELD_PUBLISH}"):
             with self.subTest(cmd=cmd):
                 self.assertEqual(self.code(cmd, HOLDERS["agent"], self.own, session="s1"), 0, self.out)
                 self.assertEqual(self.code(cmd, HOLDERS["agent"], self.own, session="s2"), 2)
@@ -409,6 +418,7 @@ class SubagentGuard(unittest.TestCase):
             "rsync -a -e 'ssh -J fakepi.test' /tmp/x fakewin.test:/tmp/",
             "scp /tmp/x fakewin.test:/tmp/x fakepi.test:/tmp/y",
             "scp -qJ fakepi.test /tmp/x fakewin.test:/tmp/",
+            "sftp -J fakewin.test fakepi.test",
             "scp -qF /tmp/cfg /tmp/x fakewin.test:/tmp/",
             "rsync -a --rsync-path='ssh fakepi.test rsync' /tmp/x fakewin.test:/tmp/",
             "ssh fakepi.test rm x",

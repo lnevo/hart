@@ -72,6 +72,9 @@ class PrivateNameAndTables(unittest.TestCase):
             f'gh pr edit 3 --body "see {m}"',
             f'gh issue create --title t --body "{m}"',
             f'git commit -m "$(cat <<EOF\nfirst line\nmore {m}\nEOF\n)"',
+            f"printf '%s' {m} |\n  gh pr comment 5 --body-file -",
+            f"gh pr comment 5 --body '{m[:3]}'{m[3:]}",
+            f"gh pr comment 5 --body-file - <<'EOF'\n    EOF\n{m}\nEOF",
         ):
             self.assertEqual(self.code(cmd), 2, cmd)
 

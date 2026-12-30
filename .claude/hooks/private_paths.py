@@ -55,6 +55,6 @@ def problem(found: Sequence[Command]) -> tuple[str, str] | None:
     # why: R4: a secret read into a file or a pipe earlier in the line goes out too; a heredoc's text is not a name
     if not any(c.program in OUTWARD or (c.program == "git" and "push" in c.args) for c in found):
         return None
-    if any(secret_in(c.raw) for c in found):
+    if any(secret_in(c.text) for c in found):
         return "private-folder", "the command names a secret file and sends data out"
     return None

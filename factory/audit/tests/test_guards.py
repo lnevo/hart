@@ -61,6 +61,7 @@ class MainGuard(unittest.TestCase):
         self.assertEqual(self.code("git push origin HEAD:main"), 2)
         self.assertEqual(self.code("git push -u origin HEAD"), 2)
         self.assertEqual(self.code("git status && git push"), 2)
+        self.assertEqual(self.code("git grep -n '<<EOF' a.md\ngit push origin main\ncat <<EOF\nnote\nEOF"), 2)
 
     def test_force_push_is_blocked_on_any_branch(self) -> None:
         self.branch("agent/claude/x")
