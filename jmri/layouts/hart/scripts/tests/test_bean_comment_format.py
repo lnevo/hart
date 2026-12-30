@@ -119,7 +119,7 @@ class BeanCommentFormatTest(unittest.TestCase):
         import tempfile
 
         rows = [
-            "level,kind,id,device,switch_a,switch_b,parallel,half,node,index,board,ports,status,notes",
+            "level,kind,id,device,switch_a,switch_b,parallel,half,node,index,board,ports,status,notes,number,position",
             # each head by its device ID; the name store (the repo's device master) names it
             '1,head,mast:23:A-1A:A:east:top,,,,,,node:north-lower-a,0,OU1,"1,2,3",wired,',
             '1,head,mast:23:A-1A:A:east:bottom,,,,,,node:north-lower-a,6,OU1,"4,5,6",wired,',

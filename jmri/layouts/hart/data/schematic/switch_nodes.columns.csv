@@ -1,5 +1,6 @@
 column,description,type,required,key,refs,values
 level,"2 main, 3 upper: the switch's level.",enum,yes,,,2;3
-switch,"The switch number (switches.csv). Listed once.",str,yes,yes,,
+number,"The switch's permanent number (ADR-033), which finds it whatever switch number a new plan gives it (hartlib.layout.permanent_numbers.id_now). Empty: found by switch.",str,,,jmri/layouts/hart/data/schematic/permanent_numbers.csv:number,
+switch,"The switch number (switches.csv) when the row was written. Listed once.",str,yes,yes,,
 node,"The LCOS node that drives the switch's turnout, by its node_id (node:west-main-a): build_device_map.py puts its turnout there, and its feedback, OS detectors and masts follow (ruling 19). A node of the switch's area.",str,yes,,jmri/layouts/hart/data/schematic/lcos_nodes.csv:node_id,
 notes,"Why the switch is on this node.",str,,,,

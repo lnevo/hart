@@ -73,6 +73,8 @@ COLUMNS = [
     "ports",
     "status",
     "notes",
+    "number",
+    "position",
 ]
 Kind = Literal["turnout", "fb", "head", "detector", "button", "relay", "calibration"]
 KINDS: tuple[Kind, ...] = get_args(Kind)

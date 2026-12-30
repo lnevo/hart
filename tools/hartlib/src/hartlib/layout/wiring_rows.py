@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
-from . import lcos_nodes, wiring
+from . import lcos_nodes, permanent_numbers, wiring
 from .device_ids import HEAD_PLACES
 from .levels import Level
 from .railroad_facts import LOWER_LEVEL, FactsError
@@ -187,9 +187,22 @@ class _Numbers(NamedTuple):
     spans: tuple[re.Match[str] | None, ...]  # each port's "OU<n>-<pin>" match, None for a pin on the row's board
 
 
+def with_ids(rows: Iterable[dict[Any, Any]], path: Path) -> list[dict[Any, Any]]:
+    """The rows of the wiring file `path`, each with the ID its device has now (permanent_numbers.id_now)."""
+    numbers = permanent_numbers.read(permanent_numbers.beside(path.parent))
+    layer = {"detector": "occupancy"}
+    try:
+        return [
+            {**r, "id": permanent_numbers.id_now(r, numbers, layer.get(r["kind"], r["kind"]), "", f"line {line}")}
+            for line, r in enumerate(rows, 2)
+        ]
+    except FactsError as exc:
+        raise FactsError(f"{path.name}: {exc}") from exc
+
+
 def read_rows(path: Path) -> list[dict[str | None, Any]]:
     # csv.DictReader's rows: Any, as a None key holds a long row's extra fields (a list), every other key a str
-    """wiring.csv's rows as csv reads them, after its header is checked against COLUMNS."""
+    """wiring.csv's rows as csv reads them, joined (with_ids), after its header is checked against COLUMNS."""
     try:
         with open(path, newline="", encoding="utf-8") as fh:
             reader = csv.DictReader(fh)
@@ -198,7 +211,7 @@ def read_rows(path: Path) -> list[dict[str | None, Any]]:
         raise FactsError(f"cannot read {path.name}: {exc}") from exc
     if list(header) != wiring.COLUMNS:
         raise FactsError(f"{path.name}: columns {list(header)}, not {wiring.COLUMNS}")
-    return rows
+    return with_ids(rows, Path(path))
 
 
 def _check_words(r: Mapping[str, str], at: str) -> None:

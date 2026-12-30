@@ -21,7 +21,7 @@ import sys
 from collections import Counter, defaultdict
 from collections.abc import Collection, Iterable, Mapping
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -29,17 +29,25 @@ sys.path[:0] = [
 import hartlib.root
 
 hartlib.root.use("jmri/build/schematic")
+import build_main_route as main_route
+import direction_breaks
 import le_common as lc
 import plan_source
 import plan_switches
+import publish_draft as pd
 from hartlib.core import paths
 from hartlib.core.errors import HartlibError
 from hartlib.core.files import write_atomic
-from hartlib.layout import devices, layer_files, wiring
+from hartlib.layout import device_ids, devices, layer_files, wiring
 from hartlib.layout import permanent_numbers as pn
+from hartlib.layout.permanent_numbers import device_of
 from hartlib.layout.relabel_places import relabel_map
+from hartlib.layout.track_names import run_of
+from map_error import MapError
+from mast_rule import TAU
 from plan_switches import Reach, Switch, Switches
 
+SWITCH = re.compile(r"switch:(\d+[A-Z]?)")
 LEG = re.compile(r"(\d+[A-Z]?)([A-D])")
 STRAND = re.compile(r"(\w+)-(\w+)(?:#(\d+)|:(\d+)/(\d+))?")
 OS = re.compile(r"os:(\d+[A-Z]?)(?::A-(\w+)|:([A-D]))?")
@@ -65,12 +73,6 @@ class Answers(NamedTuple):
 class Outcome(NamedTuple):
     numbers: dict[str, pn.Numbered]
     pieces: dict[str, dict[str, str]]
-
-
-def device_of(device_id: str) -> str:
-    """The switch, block or mast an ID belongs to: a feedback's or alias's switch, a detector's block, a head's mast."""
-    plain = re.sub(r"^(?:fb|dcc|switch):(\d+).*", r"switch:\1", device_id.removeprefix("det:"))
-    return re.sub(r":(?:top|bottom|single)$", "", plain) if plain.startswith("mast:") else plain
 
 
 class Register:
@@ -112,8 +114,8 @@ class Register:
             if key not in out:
                 serial += 1
                 out[key] = f"N{serial:04d}"
-            ids = {now[key][1]} | ({self.numbers[out[key]].id} if out[key] in self.numbers else set())
-            held = "yes" if any(device_of(i) in self.held for i in ids) else ""
+            last_id = self.numbers[out[key]].id if out[key] in self.numbers else now[key][1]
+            held = "yes" if device_of(last_id) in self.held else ""
             self.numbers[out[key]] = pn.Numbered(out[key], kind, *now[key], held, "")
         return out
 
@@ -177,10 +179,7 @@ class Plan:
     def bounds(self, strand: str, pieces: Mapping[str, int]) -> set[str]:
         """What a block's strand lies between: switch legs, "end", "helix", and a cut in the track between two blocks
         as the leg with the lower number and the cut's place counted from it (N0012.C+1)."""
-        m = STRAND.fullmatch(strand)
-        near = LEG.fullmatch(m[1]) if m else None
-        if not m or not near:
-            raise NumberError(f"the block strand {strand!r} is not between two track ends")
+        m, near = strand_ends(strand)
         element = self.switch(near[1], near[2], m[2])
         a, far = self.leg(element, near[2]), self.switches[element].legs[near[2]]
         b = self.leg(far.to, far.leg) if LEG.fullmatch(m[2]) else m[2]
@@ -211,6 +210,84 @@ class Plan:
             raise NumberError(f"mast {d.id}: no block of that ID")
         return f"{blocks[block[1]]} {'end' if d.role == 'hidden' else '1'}"
 
+    def elements(self) -> dict[str, str]:
+        return {n: e for e, n in self.numbers.items()}
+
+    def moved_block(self, old: Plan, device_id: str, pieces: Mapping[str, int]) -> str:
+        """The ID in this plan of a block of the `old` one; "" when a switch leg it ends at is gone or leads elsewhere."""
+        if os_block := OS.fullmatch(device_id):
+            label, end, corner = os_block.groups()
+            element = self.elements().get(old.switch(label, "A" if end else "", end or ""), "")
+            now = self.switch_ids().get(element, "").replace("switch:", "os:")
+            return f"{now}:{corner}" if now and corner else now
+        strands = [self._moved_strand(old, s, pieces) for s in device_id.removeprefix("block:").split("+")]
+        return "block:" + "+".join(sorted(strands)) if all(strands) else ""
+
+    def _moved_strand(self, old: Plan, strand: str, pieces: Mapping[str, int]) -> str:
+        m, near = strand_ends(strand)
+        number, port = old.switch(near[1], near[2], m[2]), near[2]
+        reach, element = old.switches[number].legs[port], self.elements().get(number, "")
+        now = self.switches[element].legs.get(port) if element else None
+        if not now or (self.numbers.get(now.to, ""), now.leg) != (reach.to, reach.leg):
+            return ""
+        a = f"{self.labels[element]}{port}"
+        b = f"{self.labels[now.to]}{now.leg}" if LEG.fullmatch(m[2]) else m[2]
+        run = run_of(a, b)
+        k, count = int(m[3] or m[4] or 1), int(m[5] or pieces[f"{m[1]}-{m[2]}"] or 1)
+        if not run.startswith(f"{a}-"):
+            k = count + 1 - k
+        return f"{run}#{k}" if m[3] else f"{run}:{k}/{count}" if m[4] else run
+
+    def moved_mast(self, mast: pn.Numbered, blocks: Mapping[str, pn.Numbered], rails: Mapping[str, int]) -> str:
+        """The ID in this plan of a numbered mast, "" when its switch or block is gone. A home mast faces a train that
+        comes to its switch and a hidden one a train that leaves it, by the switch's sign in `rails` (switch_rails); an
+        intermediate, or a mast at a switch `rails` lacks, faces as it did."""
+        place, _, at = mast.parts.partition(" ")
+        if at and blocks[place].retired:
+            return ""
+        number, _, port = next(p for p in (blocks[place].parts if at else place).split() if "." in p).partition(".")
+        element = self.elements().get(number, "")
+        way, rail = mast.id.rsplit(":", 1)[1], rails.get(element)
+        if rail and at != "1":
+            way = "east" if TAU[port] * rail == (1 if at else -1) else "west"
+        if at:
+            return device_ids.block_mast_id(blocks[place].id, way)
+        return f"{self.switch_ids()[element].replace('switch:', 'mast:')}:{port}:{way}" if element else ""
+
+
+def strand_ends(strand: str) -> tuple[re.Match[str], re.Match[str]]:
+    m = STRAND.fullmatch(strand)
+    near = LEG.fullmatch(m[1]) if m else None
+    if not m or not near:
+        raise NumberError(f"the block strand {strand!r} is not between two track ends")
+    return m, near
+
+
+def pieces_of(block_ids: Iterable[str]) -> Counter[str]:
+    """{track: how many pieces it is cut in} of the blocks whose strands are numbered with #."""
+    pieces: Counter[str] = Counter()
+    for strand in (s for i in block_ids for s in i.removeprefix("block:").split("+")):
+        track, _, k = strand.partition("#")
+        pieces[track] = max(pieces[track], int(k or 1))
+    return pieces
+
+
+def switch_rails(nodes: Mapping[str, Mapping[str, Any]]) -> dict[str, int]:
+    """{element: +1 or -1} of the plan's switches, the sign direction_breaks.solve gives each: its leg's side times it
+    is +1 for a train that leaves by the leg eastward."""
+    at = {(*node["xy"], node["z"]): element for element, node in nodes.items()}
+    rails = {}
+    for sheet, graph in (("lower", main_route.LOWER_LEVEL_GRAPH), ("main_upper", main_route.GRAPH)):
+        g, node_ref = main_route.prepared({}, sheet, graph)
+        opts = layer_files.merged(pd.DATA, main=False)[sheet] | {"main_route": None}
+        if sheet == "main_upper":
+            opts["main_route"] = main_route.route(main_route.Plan(g, node_ref), main_route.read_lines(sheet))
+        for n, rail in direction_breaks.solve(sheet, g, opts, direction_breaks.read(sheet)).items():
+            node = g["nodes"][n]
+            if element := at.get((*node["xy"], node["z"])):
+                rails[element] = rail
+    return rails
+
 
 def _switch(row: Mapping[str, str]) -> Switch:
     legs = {}
@@ -236,13 +313,15 @@ def carry(
     before: Outcome,
     switches: Switches,
     labels: Mapping[str, str],
-    listed: Iterable[Device],
+    listed: Iterable[Device] | None,
     held: Collection[str],
     version: str,
     answers: Answers = Answers(),
+    rails: Mapping[str, int] = {},
 ) -> Outcome:
     """The numbers `before`, carried to a plan's `switches`, whose switch numbers are `labels` ({element: number}), and
-    its `listed` devices. `held`: the IDs that are wired or in the owner's file (device_of)."""
+    its `listed` devices; with None, the numbered blocks and masts as this plan has them, turned by `rails`
+    (switch_rails). `held`: the last IDs that are wired or in the owner's file (device_of)."""
     register, plan = Register(before.numbers, held, answers, version), Plan(switches, labels)
     old = {n: _switch(row) for n, row in before.pieces.items()}
     m = plan_switches.match(old, switches)
@@ -253,14 +332,23 @@ def carry(
     for e in switches:
         halves[device_of(ids[e])].append(plan.numbers[e])
     register.by_parts("crossover", {i: " ".join(sorted(ns)) for i, ns in halves.items() if i and len(ns) > 1})
-    listed = list(listed)
-    block_ids = [d.id for d in listed if d.layer == "block"]
-    pieces: Counter[str] = Counter()
-    for strand in (s for i in block_ids for s in i.removeprefix("block:").split("+")):
-        track, _, k = strand.partition("#")
-        pieces[track] = max(pieces[track], int(k or 1))
+    live = [r for r in before.numbers.values() if not r.retired]
+    if listed is None:
+        last = Plan(old, {n: SWITCH.match(before.numbers[n].id)[1] for n in old if before.numbers[n].id})
+        last_ids = [r.id for r in live if r.kind == "block"]
+        now_ids = [plan.moved_block(last, i, pieces_of(last_ids)) for i in last_ids]
+        block_ids = [i for i in (*now_ids, *answers.same.values()) if i.startswith(("block:", "os:"))]
+    else:
+        listed = list(listed)
+        block_ids = [d.id for d in listed if d.layer == "block"]
+    pieces = pieces_of(block_ids)
     blocks = register.by_parts("block", {i: plan.block(i, pieces) for i in block_ids})
-    register.by_parts("mast", {d.id: plan.mast(d, blocks) for d in listed if d.layer == "mast"})
+    if listed is None:
+        moved = {plan.moved_mast(r, register.numbers, rails): r.parts for r in live if r.kind == "mast"}
+        masts = {i: parts for i, parts in moved.items() if i}
+    else:
+        masts = {d.id: plan.mast(d, blocks) for d in listed if d.layer == "mast"}
+    register.by_parts("mast", masts)
     return Outcome(
         register.numbers, {plan.numbers[e]: _piece_row(plan.numbers[e], s, plan.numbers) for e, s in switches.items()}
     )
@@ -286,29 +374,61 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--check", action="store_true", help="write nothing; exit 1 if a file is stale")
     ap.add_argument("--same", action="append", default=[], metavar="NUMBER=PIECE", help="the piece or device it is now")
     ap.add_argument("--retire", action="append", default=[], metavar="NUMBER", help="the device is gone")
+    ap.add_argument("--new-devices", action="store_true", help="number what the built device list has new")
     args = ap.parse_args(argv)
     if not plan_source.PLAN.exists():
         print(f"no plan file {plan_source.PLAN} (set ANYRAIL_PLAN): the permanent numbers are left as they are")
         return 0
     answers = Answers(dict(s.split("=", 1) for s in args.same), args.retire)
+    stale: list[Path] = []
     try:
         switches, nodes = plan_switches.read(plan_source.PLAN)
-        listed = [Device(r["layer"], r["role"], r["id"]) for r in devices.generated_rows()]
-        version = plan_source.plan_version(plan_source.PLAN)
-        before = Outcome(pn.read(), pn.read_pieces())
-        after = carry(before, switches, plan_labels(nodes), listed, held_devices(), version, answers)
-    except (HartlibError, lc.BuildError) as exc:
+        version, labels = plan_source.plan_version(plan_source.PLAN), plan_labels(nodes)
+        # why: the main route that gives the directions is read through the numbers, so they are written before it
+        for turn in (False,) if args.new_devices else (False, True):
+            generated = devices.generated_rows()
+            listed = [Device(r["layer"], r["role"], r["id"]) for r in generated] if args.new_devices else None
+            rails = switch_rails(nodes) if turn else {}
+            before = Outcome(pn.read(), pn.read_pieces())
+            after = carry(before, switches, labels, listed, held_devices(), version, answers, rails)
+            texts = {pn.NUMBERS: pn.text(after.numbers), pn.PIECES: pn.pieces_text(after.pieces)}
+            if not args.new_devices:
+                rows = moved_rows(generated, before.numbers, after.numbers)
+                texts[devices.Files.here().master] = devices.master_text(rows)
+            stale += write_stale(texts, args.check)
+            if args.check and stale:
+                return 1
+    except (HartlibError, lc.BuildError, main_route.RouteError, MapError) as exc:
         print(f"build_permanent_numbers.py: {exc}", file=sys.stderr)
         return 2
-    texts = {pn.NUMBERS: pn.text(after.numbers), pn.PIECES: pn.pieces_text(after.pieces)}
-    stale = [p for p, text in texts.items() if not p.exists() or p.read_text(encoding="utf-8") != text]
-    for path in stale:
-        print(f"{paths.rel(path)} {'is stale' if args.check else 'written'}")
-        if not args.check:
-            write_atomic(path, texts[path])
     if not stale:
         print("permanent numbers are current")
-    return 1 if args.check and stale else 0
+    return 0
+
+
+def moved_rows(
+    rows: Iterable[Mapping[str, str]], before: Mapping[str, pn.Numbered], after: Mapping[str, pn.Numbered]
+) -> list[Mapping[str, str]]:
+    """The last build's device rows with the IDs `after` gives their numbers, less those of a number now retired."""
+    numbers = {r.id: n for n, r in before.items() if not r.retired}
+    out = []
+    for r in rows:
+        number, position = pn.number_of(r["id"], numbers)
+        if not number:
+            out.append(r)
+        elif not after[number].retired:
+            role = "lcc_alias" if r["id"].startswith("dcc:") else r["role"]  # why: the role may be an owner's cell
+            out.append({**r, "id": pn.device_id(after[number], r["layer"], role, position)})
+    return out
+
+
+def write_stale(texts: Mapping[Path, str], check: bool) -> list[Path]:
+    stale = [p for p, text in texts.items() if not p.exists() or p.read_text(encoding="utf-8") != text]
+    for path in stale:
+        print(f"{paths.rel(path)} {'is stale' if check else 'written'}")
+        if not check:
+            write_atomic(path, texts[path])
+    return stale
 
 
 if __name__ == "__main__":

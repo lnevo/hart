@@ -66,14 +66,14 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
 
     def rows(self, edit=None, extra_exception="", pins=None, places=None, files=None, names=None):
         """The rows (general) over a copy of the two files (the field file `edit`ed), of block_overrides.csv (plus
-        `extra_exception`) and of wiring.csv (`pins`: a function of its text)."""
+        `extra_exception`) and of wiring.csv (`pins`: a function of its text), its rows found by id."""
         self.files = files or self.pair(edit)
         return self.general(self.files, extra_exception=extra_exception, pins=pins, places=places, names=names)
 
     def sources(self, extra_exception="", pins=None, places=None, names=None):
         ex = temp_file("block_overrides.csv", BL.overrides_path().read_text(encoding="utf-8") + extra_exception)
         self.addCleanup(remove, ex)
-        text = bdm.WIRING.read_text(encoding="utf-8")
+        text = re.sub(r"(?m),(?:N\d{4})?,\w*$", "", bdm.WIRING.read_text(encoding="utf-8"))
         pf = temp_file("wiring.csv", pins(text) if pins else text)
         self.addCleanup(remove, pf)
         return AB.LowerLevelSources(ex, pf, places, names)
