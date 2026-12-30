@@ -18,7 +18,7 @@ from hartlib import root
 
 root.use("factory/ci")
 import green_tree
-from test_check_yml_caches import jobs
+from check_yml import jobs
 
 WORKFLOW = root.REPO_ROOT / ".github/workflows/check.yml"
 REPO = "o/r"

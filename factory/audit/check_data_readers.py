@@ -49,7 +49,7 @@ DATA = "jmri/layouts/hart/data/"
 MASTER_DIRS = ("ops/", "docs/wiring/", "www/scripts/")  # their masters count too: a .csv beside its .columns.csv
 SKIP = ("tools/hartlib/", "ops/lib/", "reference/", "archive/", "external/")
 # What it reads, as git globs: every tracked .py (less SKIP, the tests and itself). The step's quiet_inputs in
-# factory/pipeline/checks.toml are these (factory/audit/tests/test_manifest_scans.py).
+# factory/pipeline/checks.toml are these.
 SCAN_GLOBS = ("**/*.py",)
 SELF = "factory/audit/check_data_readers.py"  # its ALLOWED table names the files it allows
 TEXT_ONLY = {"README.md"}  # a doc beside the data, named by many docs tools as any README

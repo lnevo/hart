@@ -22,8 +22,7 @@ import hartlib.root
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/ci")
 import select_checks as sc
-from test_check_yml_caches import jobs
-from test_check_yml_plan import step
+from check_yml import jobs, step
 
 WEBSITE = ["www/css/ai.css", "www/index.html"]
 

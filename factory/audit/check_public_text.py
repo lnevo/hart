@@ -83,7 +83,7 @@ def pdf_text(path: Path) -> str | None:
 
 
 # What it reads with no paths given: every tracked file, as git globs (the step's quiet_inputs in
-# factory/pipeline/checks.toml are these; factory/audit/tests/test_manifest_scans.py keeps the two the same).
+# factory/pipeline/checks.toml are these).
 SCAN_GLOBS = ("**/*",)
 BASE_ENV = "HART_PUBLIC_TEXT_BASE"
 RULE_FILES = frozenset({"factory/audit/check_public_text.py", "ops/hart-ops/card_pipeline/private_name.py"})
