@@ -244,7 +244,7 @@ Test of the separation: with layer 3 switched off, layers 1 and 2 alone draw all
 
 Source of track, lower level (`inputs/lower.json`, parts list `inputs/parts.json`): plan 5.6I's `.any` file, read by the plugin's `schematic plan PLAN.any OUT --z-range LOW HIGH --like OLD_GRAPH`, which keeps the old graph's node and edge ids. Its T names are 5.6I part numbers.
 
-Source of track, main level (`inputs/main.json`): plan 5.6I, the same `.any` file and parts list as the lower level (`wiki/projects/plan-56e.md`), read by the plugin's `schematic plan` command; each level's graph takes its share of a helix track up to the -5 cm cut (`anyplan --cut -5 --stubs`). T names are the plan's part numbers. Both decks (the low line at 0, the high line at 10.8 cm) are level 2; level 3 is empty. The bands are Main and Coke Works, split between 127 and 129 (`levels.bands` and `levels.assign` in `plan_overrides.json`).
+Source of track, main level (`inputs/main.json`): plan 5.6I, the same `.any` file and parts list as the lower level ([ADR-046](../decisions/ADR-046-anyrail-5-6e-master-plan.md)), read by the plugin's `schematic plan` command; each level's graph takes its share of a helix track up to the -5 cm cut (`anyplan --cut -5 --stubs`). T names are the plan's part numbers. Both decks (the low line at 0, the high line at 10.8 cm) are level 2; level 3 is empty. The bands are Main and Coke Works, split between 127 and 129 (`levels.bands` and `levels.assign` in `plan_overrides.json`).
 
 | Override | Lower level | Main and upper |
 |----------|---------|----------------|
@@ -279,7 +279,38 @@ Block IDs follow the drawn pieces (`device_map_level_keys.lower_level_keys` and 
 
 #### Main level switch numbers
 
-Odd only, 101 to 145, west to east along the main, then the Coke Works (owner, 2026-12-28; the table of plan numbers is in `wiki/projects/plan-56e.md`). The three-way is two switches, 135 and 137. There is no crossover on the main level. Keys 101 to 131 of plan 5.3c, never built, are used again.
+Odd only, 101 to 145, west to east along the main, then the Coke Works (owner, 2026-12-28). The three-way is two switches, 135 and 137. There is no crossover on the main level. Keys 101 to 131 of plan 5.3c, never built, are used again.
+
+| Plan number | Switch number |
+|-------------|---------------|
+| 02 | 101 |
+| 05 | 103 |
+| 01 | 105 |
+| 03 | 107 |
+| 07 | 109 |
+| 24 | 111 |
+| 13 | 113 |
+| 10 | 115 |
+| 12 | 117 |
+| 11 | 119 |
+| 09 | 121 |
+| 06 | 123 |
+| 08 | 125 |
+| 04 | 127 |
+| 21 | 129 |
+| 22 | 131 |
+| 14 | 133 |
+| 15 | 135 and 137 |
+| 18 | 139 |
+| 20 | 141 |
+| 16 | 143 |
+| 19 | 145 |
+
+#### Main level look
+
+The owner approved the draft "v9" on 2026-12-28; a copy with its scripts is kept outside the repo, in the owner's Working Schematic folder under `5.6I/approved-draft-2026-12-28`. The settings and their reasons are in `preferences.json`'s `main_upper` section. The quench track (the level track through 139) is drawn longer and gets no label.
+
+CATS desks (owner, 2026-12-29): the look is accepted as deployed. `A: TO COKE WORKS` starts at the 127 track's end and runs along the row above the coil and H2: both desks already use all 63 columns their window fits (`host_screen`), and CATS has no scrollbar. A medium review is enough for a change that only moves the look of a CATS desk. PanelPro runs on the Mac only when the owner has closed CATS there.
 
 ### Layer 2: generation rules
 
@@ -296,7 +327,7 @@ Already rules in the spike:
 
 - Turnbacks: the lower level's Main West is drawn as the turnback (`turnbacks` in `preferences.json`'s `lower` section, by its block ID, plugin 0.1.45), as approved (owner, 2026-12-28, D1228-764e; until then Brick-Plane).
 - Order from the top: lower level, main, Coke Works. Helix Outer is at the west end of the main band and Helix Inner at its east end; Main is as wide as the lower level, and the Coke Works stands between the title block and the right edge.
-- The main level's look is the owner's draft v9 (2026-12-28, `wiki/projects/plan-56e.md`), as settings of `preferences.json`'s `main_upper` section; its `_look` note says what each is for. The rest are hart's own keys, for one output each. For the CATS desks alone (`_desk_look`): `desk_min_cells`, `desk_column_offset` and `desk_row_offset` (added to `min_cells`, in place of an entry for the same run, and laid over `column_offset` and `row_offset` only when `build_cats_panel.py` solves the sheet, so the desks draw Main about as wide as the lower level), `desk_station_side` (laid over `station_side`: Main's names and Engine House's stand under their level), `desk_band_shift` (cells a band stands right of its place, left below 0: the Coke Works, the lower level), `desk_left_columns` (empty columns at the left edge, which every level, title and plate moves right by), `desk_link_run` (cells each band's track to a connector runs on), `desk_link_label` (the CATS LOC_NAME that track's label takes in the cell past its end; without it, the nearest clear spot), `desk_helix_name` (cells a helix track's name, by its tag, moves toward its coil), `desk_helix_run` (cells each helix track, by its tag H1 or H2, runs on before its coil: on Main only H2, so its coil stands in the column of the lower level's) and `desk_helix_to_labels` (false: no HELIX TO labels on that level). For the Layout Editor panels: `le_station_side` (the side a station's name stands on in the Layout Editor panels, over `station_side`: Engine House's stays under the lower level, so nothing on that panel moves). For the sheets and the Layout Editor panels: `helix_to_labels` (false: a helix track's end prints its tag, H1 or H2, with no HELIX TO words; `helix_labels.py` takes them off the finished drawing, so no track moves).
+- The main level's look is the owner's draft v9 (2026-12-28, [Main level look](#main-level-look)), as settings of `preferences.json`'s `main_upper` section; its `_look` note says what each is for. The rest are hart's own keys, for one output each. For the CATS desks alone (`_desk_look`): `desk_min_cells`, `desk_column_offset` and `desk_row_offset` (added to `min_cells`, in place of an entry for the same run, and laid over `column_offset` and `row_offset` only when `build_cats_panel.py` solves the sheet, so the desks draw Main about as wide as the lower level), `desk_station_side` (laid over `station_side`: Main's names and Engine House's stand under their level), `desk_band_shift` (cells a band stands right of its place, left below 0: the Coke Works, the lower level), `desk_left_columns` (empty columns at the left edge, which every level, title and plate moves right by), `desk_link_run` (cells each band's track to a connector runs on), `desk_link_label` (the CATS LOC_NAME that track's label takes in the cell past its end; without it, the nearest clear spot), `desk_helix_name` (cells a helix track's name, by its tag, moves toward its coil), `desk_helix_run` (cells each helix track, by its tag H1 or H2, runs on before its coil: on Main only H2, so its coil stands in the column of the lower level's) and `desk_helix_to_labels` (false: no HELIX TO labels on that level). For the Layout Editor panels: `le_station_side` (the side a station's name stands on in the Layout Editor panels, over `station_side`: Engine House's stays under the lower level, so nothing on that panel moves). For the sheets and the Layout Editor panels: `helix_to_labels` (false: a helix track's end prints its tag, H1 or H2, with no HELIX TO words; `helix_labels.py` takes them off the finished drawing, so no track moves).
 - Helix marks: three-turn coil with H1 or H2 and "Helix to …", under the coil on Main. The connector between Main and the Coke Works: circled A.
 - Lengths, lower level: Plane to the right of Brick, Switches 7 and 13 further east, Switch 13 to 15 one cell (owner, 2026-11-14), long yard tracks.
 - NYAMR drafting style, Letter landscape, title block, station brackets under the lower level.
