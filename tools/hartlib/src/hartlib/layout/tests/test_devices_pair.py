@@ -306,6 +306,20 @@ class ThePair(unittest.TestCase):
         self.assertEqual(D.field_index(self.files)["1", "switch:41"]["dcc"], "100")
         self.assertEqual((D.load(self.files)[0].id, D.load(self.files)[0].dcc), ("switch:41", "100"))
 
+    def test_an_owner_row_of_a_retired_number_is_refused_when_a_new_device_has_its_id(self):
+        numbers = self.tmp / "schematic" / permanent_numbers.NUMBERS.name
+        numbers.parent.mkdir()
+        numbers.write_text(
+            "number,kind,parts,id,held,retired\nN0001,switch,,switch:1,yes,5.6E\nN0002,switch,,switch:1,yes,\n",
+            encoding="utf-8",
+        )
+        self.files.master.write_text(D.master_text([generated(id="switch:1"), mast()]), encoding="utf-8")
+        self.files.field.write_text(D.master_text([field(number="N0001"), unplaced()]), encoding="utf-8")
+        with self.assertRaisesRegex(D.DevicesError, r"Switch 1 \(turnout\): N0001 was retired in plan 5\.6E"):
+            D.load(self.files)
+        self.files.field.write_text(D.master_text([field(number="N0002"), unplaced()]), encoding="utf-8")
+        self.assertEqual(D.load(self.files)[0].dcc, "100")
+
     def test_allocated_names_are_the_generated_rows(self):
         got = D.allocated_names(("1",), "mast", files=self.files)
         self.assertEqual(got["Mast 2L"]["jmri_name"], "IF$vsm:basic:one-low($1)")

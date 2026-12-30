@@ -71,8 +71,8 @@ def device_id(numbered: Numbered, layer: str, role: str, position: str) -> str:
 
 def with_ids(rows: Iterable[Mapping[str, str]], numbers: Mapping[str, Numbered]) -> list[Mapping[str, str]]:
     """The rows of devices_field.csv, each that gives a number with the ID its device has now; a row with no number
-    keeps its own. The one join of the owner's rows to the devices. FactsError on a number or a position that names
-    no device."""
+    keeps its own. The one join of the owner's rows to the devices. FactsError on a retired number, and on a number or
+    a position that names no device."""
     out = []
     for r in rows:
         if number := r.get("number"):
@@ -82,6 +82,11 @@ def with_ids(rows: Iterable[Mapping[str, str]], numbers: Mapping[str, Numbered])
                 raise FactsError(f"{r['user_name']}: {number} is not in {NUMBERS.name}") from exc
             except ValueError as exc:
                 raise FactsError(f"{r['user_name']} ({number}, {r['layer']}): {exc}") from exc
+            if gone := numbers[number].retired:
+                raise FactsError(
+                    f"{r['user_name']} ({r['layer']}): {number} was retired in plan {gone}; "
+                    "remove the row, or give it the number of the device it is about now"
+                )
         out.append(r)
     return out
 
