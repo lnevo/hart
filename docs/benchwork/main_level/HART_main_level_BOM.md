@@ -54,7 +54,7 @@ Plywood count assumes the 2 sheets on hand are 3/4 birch furniture plywood (C-3,
 
 1 in foam board (XPS) on the -1 deck: the north shelf, and the west shelf from the north strip to the south edge of
 the SW peninsula top, about 57 sq ft. The closet strip stays bare at -1 for the bridges and the river. Cut sheet:
-`foam_cut_sheet.html` (plan 5.6J, Rev 5 cuts; on the site as the Build page's foam cut sheet).
+`foam_cut_sheet.html` (plan 5.6I, Rev 5 cuts; on the site as the Build page's foam cut sheet).
 
 - **Buy 2 sheets of 4x8.** Board 1: rip at 23-7/8; W1 (96) and N1 (96, cut to 23-3/8, wall corner rounded to the
   backdrop at 10 in radius). The rounded-off corner is F, the fillet for the inside corner of the shelf fronts.
