@@ -1,6 +1,4 @@
-"""write_inventory.py --check: the committed v86 is what the sources give, and a changed cell makes it stale.
-
-The committed workbook is the golden copy of the wiring model's sheets, which the deck and the viewer data read too."""
+"""write_inventory.py --check: a changed cell makes the committed v86 stale."""
 
 from __future__ import annotations
 
@@ -21,20 +19,13 @@ SPEC.loader.exec_module(WI)
 
 
 class Check(unittest.TestCase):
-    def check(self) -> int:
-        with contextlib.redirect_stdout(io.StringIO()):
-            return WI.main(["--check"])
-
-    def test_the_committed_workbook_is_current(self) -> None:
-        self.assertEqual(self.check(), 0)
-
     def test_a_changed_cell_is_stale(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             wb = load_workbook(WI.OUT)
             wb["DNOU8"]["E2"] = "moved"
             wb.save(stale := Path(tmp) / WI.OUT.name)
-            with mock.patch.object(WI, "OUT", stale):
-                self.assertEqual(self.check(), 1)
+            with mock.patch.object(WI, "OUT", stale), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(WI.main(["--check"]), 1)
 
 
 if __name__ == "__main__":

@@ -309,12 +309,6 @@ Says whether this branch is docs-only or needs the full checks, with the reason.
 
 Runs a command on the Windows box's WSL, at this commit. A commit origin lacks goes as a git bundle, and is refused while files here are uncommitted or untracked.
 
-### cost
-
-`make cost [CI=<n>] [DAYS=<n>]`
-
-Where the time goes: the step-timings log ranked by total seconds (waits, ready phases, check jobs, unit modules). `CI=<n>` adds GitHub's job times of the last n passed check runs; `DAYS=<n>` is the window (default 7).
-
 ### snapshot
 
 `make snapshot DIR=<empty folder> [REV=<commit>] [PACKAGE=1]`, or `make snapshot A=<folder> B=<folder>`
@@ -422,12 +416,6 @@ Reads the live STS (GET only) into `ops/hart-ops/data/sts_snapshot/`. `STS_API_U
 `make sts-review`
 
 After a session: a fresh snapshot of the live STS (GET only), then what differs from the masters `sts_locations.csv`, `sts_shipments.csv`, `sts_stations.csv` and `sts_jobs.csv` and what the push tool would change (`ops/hart-ops/sts/sts_push.py`).
-
-### drift
-
-`make drift [LIVE=1] [JSON=- | JSON=<file>] [ALL=1]`
-
-The masters (locos, cars, trains, industries, spots, STS masters) against their copies in the repo, read only. `LIVE=1` compares with copies fetched read only from the Pi and the STS now (`STS_API_URL` overrides the Pi; refused while operating). Detail: `ops/hart-ops/docs/drift.md`.
 
 ### waybills
 

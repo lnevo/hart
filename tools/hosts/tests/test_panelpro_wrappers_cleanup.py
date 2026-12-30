@@ -1,5 +1,6 @@
 """The cleanup of the PanelPro wrappers' shared run lifecycle (tools/hosts/panelpro_session.sh): a run that succeeds,
-one that times out, and the restore after a SIGKILL or a JMRI that cannot be stopped, run against a fake StartJMRI.
+one that times out, a signal to the wrapper, and the restore after a SIGKILL or a JMRI that cannot be stopped, run against
+a fake StartJMRI.
 
 The sandbox (a temporary checkout, HOME and PATH with no MQTT client) and the test base class come from
 test_panelpro_wrappers.py, whose docstring says what the sandbox keeps away from the live profile.
@@ -15,7 +16,7 @@ import time
 import unittest
 
 # its folder is on sys.path under discover
-from test_panelpro_wrappers import SCRIPTS, WrapperCase, _default_signals
+from test_panelpro_wrappers import SCRIPTS, Sandbox, WrapperCase, _default_signals
 
 
 def _alive(pid: int) -> bool:
@@ -25,6 +26,37 @@ def _alive(pid: int) -> bool:
         return False
     state = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
     return bool(state) and not state.startswith("Z")
+
+
+def _wait_for(check, seconds: float) -> bool:
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if check():
+            return True
+        time.sleep(0.1)
+    return check()
+
+
+def _group_commands(pgid: int) -> str:
+    """The command lines of the processes in process group PGID, one per line."""
+    out = subprocess.run(["ps", "-A", "-o", "pgid=,command="], capture_output=True, text=True, check=True).stdout
+    return "\n".join(
+        line.split(None, 1)[1]
+        for line in out.splitlines()
+        if len(line.split(None, 1)) == 2 and line.split(None, 1)[0] == str(pgid)
+    )
+
+
+def _wrapper_shells(box: Sandbox, wrapper: str, pgid: int) -> int:
+    """How many processes in group PGID run WRAPPER's command line: its shell, and its wait helper (a fork)."""
+    return _group_commands(pgid).splitlines().count(" ".join(box.cmd(wrapper)))
+
+
+def _kill_group(pgid: int) -> None:
+    try:
+        os.killpg(pgid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
 
 
 class Cleanup(WrapperCase):
@@ -48,6 +80,55 @@ class Cleanup(WrapperCase):
         self.assertFalse(_alive(self.box.java_pid()))
         self.assertLess(time.monotonic() - started, 30)
         self.assert_restored()
+
+    def signal_run(
+        self, box: Sandbox, wrapper: str, sig: signal.Signals, ready=None, **extra: str
+    ) -> tuple[int, str, bool]:
+        """Start WRAPPER with a hanging java, send SIG to the wrapper's pid alone once java runs and READY(pgid)
+        holds (by default: the wait helper runs beside the wrapper's shell, so the shell has only builtins left
+        before its `wait`, no foreground step), and return (exit code, stderr, whether java still ran when the wrapper had exited).
+        The run is its own process group, so nothing it started outlives the test; a run that does not exit is
+        a failure that shows its output."""
+        env = box.env(**{"FAKE_MODE": "hang", "HART_PANELPRO_TIMEOUT": "60", **extra})
+        proc = subprocess.Popen(
+            box.cmd(wrapper),
+            env=env,
+            cwd=box.tmp,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            preexec_fn=_default_signals,
+            start_new_session=True,
+        )
+        try:
+            java = box.java_pid()
+            self.assertIn(b'enabled="no"', box.profile.read_bytes())  # patched while running
+            ready = ready or (lambda pgid: _wrapper_shells(box, wrapper, pgid) >= 2)
+            self.assertTrue(_wait_for(lambda: ready(proc.pid), 20), "the run never got ready for the signal")
+            proc.send_signal(sig)
+            try:
+                _out, err = proc.communicate(timeout=30)
+                java_left = _alive(java)  # before the group kill below can hide a java left running
+            except subprocess.TimeoutExpired:
+                _kill_group(proc.pid)
+                _out, err = proc.communicate()
+                self.fail(f"{wrapper} still ran 30 s after {sig.name}; its stderr:\n{err}")
+        finally:
+            _kill_group(proc.pid)  # also a java or helper a failed run left
+            if proc.returncode is None:
+                proc.communicate()
+        return proc.returncode, err, java_left
+
+    def test_sigterm_sigint_and_sighup_stop_java_and_restore(self) -> None:
+        # Each signal on its own sandbox: a run that fails cannot leave a backup that fails the next.
+        for sig, code in ((signal.SIGTERM, 143), (signal.SIGINT, 130), (signal.SIGHUP, 129)):
+            with self.subTest(signal=sig.name):
+                box = self.new_box()
+                rc, err, java_left = self.signal_run(box, "run_sml_discover.sh", sig)
+                self.assertEqual(code, rc, err)
+                self.assertIn("Stopping the PanelPro this run started", err)
+                self.assertFalse(java_left, err)
+                self.assert_restored(box.profile, box.original)
 
     def test_after_sigkill_the_next_run_refuses_and_restore_recovers(self) -> None:
         env = self.box.env(FAKE_MODE="hang", HART_PANELPRO_TIMEOUT="60")
