@@ -110,8 +110,14 @@ MIMIC_STARTS = (
     "cd tools/mqtt-mimic && python3 -m mimic_http",
     "nohup python3 lcos_mqtt_mimic.py &",
     "hart-python tools/mqtt-mimic/lcos_mqtt_mimic.py",
+    "for m in lcos_mqtt_mimic.py; do python3 $m; done",
 )
-MIMIC_READS = ("cat tools/mqtt-mimic/mimic_bus.py", "grep -n publish tools/mqtt-mimic/mimic_bus.py")
+MIMIC_READS = (
+    "cat tools/mqtt-mimic/mimic_bus.py",
+    "grep -n publish tools/mqtt-mimic/mimic_bus.py",
+    "for BASH_X in mimic; do echo $BASH_X; done",
+    "> /tmp/mimic.log",
+)
 
 
 class Mimic(unittest.TestCase):
