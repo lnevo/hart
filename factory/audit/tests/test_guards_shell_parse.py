@@ -160,6 +160,8 @@ class SimpleCommands(unittest.TestCase):
         cmds = shell_parse.simple_commands("cat <<'EOF' | y\nit's x 1\nEOF\nz")
         self.assertEqual([c.words for c in cmds], [("cat",), ("y",), ("z",)])
         self.assertEqual(cmds[0].stdin, "it's x 1")
+        self.assertEqual(shell_parse.simple_commands("cat <<EOF\na\nb")[0].stdin, "a\nb")  # no closing line
+        self.assertIn(("x", "1"), programs("echo $(echo ')' \"(\" <<E\n)\nE\n); x 1"))
         self.assertIn(("x", "1"), programs("cat <<EOF\n$(x 1)\nEOF"))  # an unquoted body expands
         self.assertNotIn(("x", "1"), programs("cat <<'EOF'\n$(x 1)\nEOF"))
         self.assertIn(("x", "1"), programs("bash <<EOF\nx 1\nEOF"))  # a shell runs its body
@@ -230,6 +232,7 @@ class HiddenProgramsAndStdin(unittest.TestCase):
         unseen = {c.words[0]: c.input_unseen for c in shell_parse.simple_commands("echo x | bash") if c.words}
         self.assertEqual(unseen, {"echo": False, "bash": True})
         self.assertTrue(shell_parse.simple_commands("bash < f")[0].input_unseen)
+        self.assertTrue(any(c.input_unseen for c in shell_parse.simple_commands("echo x | xargs bash -c")))
         self.assertFalse(shell_parse.simple_commands("bash factory/check.sh")[0].input_unseen)
         self.assertEqual(shell_parse.simple_commands("command -v git")[0].words, ("command", "-v", "git"))
         self.assertEqual(shell_parse.simple_commands("bash --version"), [])
@@ -253,6 +256,8 @@ class SubagentGuardThroughTheParser(unittest.TestCase):
             "setsid gh pr merge 5",
             "flock /tmp/l gh pr merge 5",
             "doas gh pr merge 5",
+            "sudo -- gh pr merge 5",
+            'echo "`gh pr merge 5`"',
         ):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)

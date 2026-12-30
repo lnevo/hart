@@ -259,9 +259,6 @@ def port_rows(data: Data, key: tuple[str, str], node: int) -> list[str]:
         for ou, port in zip(plan.ports, ("A (Stop)", "B (Approach)", "C (Clear)")):
             pid = f"C{node}-{ou}"
             out.append(f"| Port {port} | plan: {port_index(pid)} ({pid}) | plan: README.md |")
-        # a head has only the pins it lights (docs/wiring/README.md): the lamps it does not have get no pin
-        for port in ("A (Stop)", "B (Approach)", "C (Clear)")[len(plan.ports) :]:
-            out.append(f"| Port {port} | none | plan: README.md, the head does not light this lamp |")
         return out
     other = data.planned_heads(key[0])
     why = "no row for this head in wiring.csv or README.md"
@@ -368,19 +365,12 @@ def _aspect_lines(data: Data, mast: dict[str, str], head: Head, all_routes: list
         "| Aspect | This head | Port lit | JMRI: route and destination |",
         "|---|---|---|---|",
     ]
-    key = (mast["mast"], head.role)
     dests = data.sml.get(mast["mast"], [])
     aspects = APPEARANCE[mast_type(mast)]  # check_head stopped on any other type
-    plan = None if data.wired.get(key) else data.plan.get(key)
-    pins = len(plan.ports) if plan else 3  # a planned head has only the pins it lights (README)
     for aspect in [a for a in aspects if a != "Stop"] + ["Stop"]:
         lamp = aspects[aspect][head.lamp]
         if lamp == "red" and aspect != "Stop":
             continue  # the other head shows this aspect; this one stays red
-        if pins == 1 and aspect != "Stop":
-            continue  # pinned red: no other lamp
-        if pins == 2 and lamp == "green":
-            lamp = "yellow"  # red and yellow only: Clear on the yellow pin
         if aspect == "Stop":
             cond = "any watched block occupied, the route not set, or no destination clear"
         else:

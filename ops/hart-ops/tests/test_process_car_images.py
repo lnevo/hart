@@ -47,6 +47,9 @@ class Roster(unittest.TestCase):
     def test_norm_text_keeps_capital_letters_and_digits(self):
         self.assertEqual(proc.norm_text("n&w 32-800"), "NW32800")
 
+    def test_digits_fix_letters_read_as_numbers(self):
+        self.assertEqual(proc._digits("37 97 O2"), "379702")
+
 
 def roster_car(roster_id, road, number):
     return proc.RosterCar(

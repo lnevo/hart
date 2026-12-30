@@ -17,7 +17,7 @@ hartlib.root.use("docs/wiring/scripts")
 import lcos_head_rules as rules  # noqa: E402
 import lcos_remote_slots as slots  # noqa: E402
 import lcos_standard as standard  # noqa: E402
-from lcos_setup import LCOS_ASPECT, Setup, signal_entry  # noqa: E402
+from lcos_setup import LCOS_ASPECT, Setup, head_setup, signal_entry  # noqa: E402
 
 RULE_SOURCE = "the LCOS standard (ruling 15), remote slots by node (ruling 16)"
 CONDITIONS = ("next_clear", "next_stop")
@@ -191,7 +191,7 @@ def _head(
 ) -> None:
     numbers, ns = plan.numbers, plan.by_node.get(h.node or "")
     caps = [c for c in (ns.caps if ns else []) if c.head == h.id]
-    setup = caps[0].setup if caps else rules.setup_of(entry["signal"]["jmri_lamps"])
+    setup = caps[0].setup if caps else head_setup(entry["signal"]["jmri_lamps"], entry["ports"])
     if caps:
         entry["signal"] = signal_entry(setup, set(entry["signal"]["jmri_lamps"]), entry["ports"])
     turnouts, unchecked = _turnout_rows(h, inp, numbers)

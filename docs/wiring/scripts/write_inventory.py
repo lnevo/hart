@@ -199,11 +199,9 @@ def add_planned(nodes: dict[int, Node], wired: list[dict]) -> list[dict]:
         if (mast, role) in have:
             continue
         n = nodes[ph.node]
-        # a head has only the pins it lights: R pinned red, R and Y with Clear on yellow, or RYG
-        kind = {1: "STOP/CLEAR, pinned red", 2: "STOP/APPROACH/CLEAR, Clear on yellow"}.get(len(ph.ports))
         for ou, lamp in zip(ph.ports, "RYG"):
             board, pin = (int(x) for x in ou.removeprefix("OU").split("-"))
-            notes = f"{PLANNED}; LCOS Signal {ph.signal_index}; {kind or 'STOP/APPROACH/CLEAR'}; lamp {lamp}"
+            notes = f"{PLANNED}; LCOS Signal {ph.signal_index}; STOP/APPROACH/CLEAR; lamp {lamp}"
             r = digicon_row((mast, role, ph.node, lamp), n.location, f"{n.id}-{ou}", ph.packed, notes)
             twelve = board in n.twelve  # a lamp on a turnout board takes 12V through a dropping resistor
             note = f"IH{ph.packed}; {notes}" + ("; 12V board: dropping resistor" if twelve else "")
@@ -344,8 +342,7 @@ def turnout_sheet(wb: Workbook, nodes: dict[int, Node], by_name: dict) -> None:
                 }
                 for role, (mast, pins) in place.get((n.design, sw, half), {}).items():
                     cols = "Entry Signal" if role == "Entry" else role
-                    lit = dict(zip("RYG", pins))  # a head has only the pins it lights: R, then Y, then G
-                    vals.update({f"{role} Signal": mast, **{f"{cols} {c} Port": lit.get(c) for c in "RYG"}})
+                    vals.update({f"{role} Signal": mast, **{f"{cols} {c} Port": p for c, p in zip("RYG", pins)}})
                 append(ws, [vals.get(c) for c in TURNOUT_COLUMNS], n.design)
 
 

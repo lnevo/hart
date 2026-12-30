@@ -170,7 +170,7 @@ from hartlib.layout import (  # noqa: E402,F401  facts, the master
     devices,
     level_masts,
 )
-from hartlib.layout import head_lamps, wiring  # noqa: E402
+from hartlib.layout import wiring  # noqa: E402
 from hartlib.layout.levels import MAIN_UPPER  # noqa: E402
 from hartlib.core.errors import FactsError  # noqa: E402
 from device_map_inputs import (  # noqa: E402,F401  the readers; re-exported: callers read them from this module
@@ -398,7 +398,7 @@ def build(drawing: Drawing, inputs: MapInputs, given: Supplied = Supplied()) -> 
     crossover) and `inputs`. `given` (Supplied) stands in for what build() reads: helix (None: plan_overrides.json),
     pins (None: wiring.csv's detectors resolved against the tracks found here), places (None: stations.csv's and
     interlockings.csv's), virtual_names (None: master_virtual_names), frozen (None: wiring.csv's), owner (None:
-    owner_mast_names), snapshot (None: hartlib.layout.head_lamps.read()), masts (None: read_mast_nodes())."""
+    owner_mast_names), masts (None: read_mast_nodes())."""
     started = _start(drawing, inputs, given)
     st = started.st
     parts = _fill_rows(st, inputs.cps, started.masts, given)
@@ -434,7 +434,6 @@ def _start(drawing: Drawing, inputs: MapInputs, given: Supplied) -> Started:
         )
     trials, track_ids = level_keys(bands, joined, planned.lay)
     held = _held(inputs.node_rows, given, found, planned.split_names, track_ids)
-    held.nodes.use_snapshot(head_lamps.read() if given.snapshot is None else given.snapshot)
     held.nodes.use_masts(read_mast_nodes() if given.masts is None else given.masts)
     held.nodes.use_switches({s: n.node for s, n in read_switch_nodes().items()})
     st = MapBuild(

@@ -184,6 +184,8 @@ def _head_settings(h: dict) -> str:
             pin = f" · {p[k]['port']} ({p[k]['pin']})" if p and p.get(k) else ""
             ports.append(f"{k} {lamp}: {', '.join(asp)}{pin}")
     lcos = h["lcos"]
+    if s.get("free_pins"):
+        ports.append(f"free pins (wired, not used): {', '.join(s['free_pins'])}")
     tu = [f"{t['name']} clear {t['clear']}, otherwise {t['otherwise']}" for t in lcos.get("turnouts") or []] + [
         f"{t['name']} (not checked)" for t in lcos.get("unchecked") or []
     ]

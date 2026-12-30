@@ -62,7 +62,7 @@ class _Yard(NamedTuple):
     w2_corner: Point  # W-2 leaves the turnout down-left
     p1: Point  # octagon: end of the down-left leg from Brick
     p2: Point  # octagon: foot of the vertical
-    plane: Point  # end of the first down-right leg; West Lead turns east here
+    plane: Point  # end of the first down-right leg; Scale turns east here
     me_turn: Point  # Main East turns east one leg further on
 
 
@@ -124,18 +124,18 @@ def _draw_octagon_to_plane(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -
 
 
 def _draw_lead_barn_main_east(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -> None:
-    """West Lead east from Plane to South Yard, Main East one leg further, and Barn between them."""
+    """Scale east from Plane to South Yard, Main East one leg further, and Barn between them."""
     y_wl, y_me = g.plane[1], g.me_turn[1]
     _line(draw, g.plane, (TIP_X, y_wl), w=RAIL_W)
     _arrow(draw, (TIP_X, y_wl), direction="right", size=18)
     _label(draw, (TIP_X - 2, y_wl - 36), "to South Yard", fonts.note, anchor="rt", fill=INK)
-    # Barn runs down-left from West Lead, as on South Yard, kept 100 px clear of the east edge.
+    # Barn runs down-left from Scale, as on South Yard, kept 100 px clear of the east edge.
     track_label_x = (g.brick[0] + TIP_X) / 2
     barn_top = (min(track_label_x + 58 + LEG_D, TIP_X - 100), y_wl)
     barn_bot = (barn_top[0] - LEG_D, barn_top[1] + LEG_D)
-    # West Lead and Main East are named between the Main East turn and the Barn foot.
+    # Scale and Main East are named between the Main East turn and the Barn foot.
     me_label_x = (g.me_turn[0] + barn_bot[0]) / 2
-    _label(draw, (me_label_x, y_wl - 18), "West Lead", fonts.track, anchor="mm")
+    _label(draw, (me_label_x, y_wl - 18), bare("N0105"), fonts.track, anchor="mm")
 
     # The diagonals start outset from their junctions so they do not pile onto the horizontal.
     _line(draw, _outset(g.plane, g.me_turn, DOT_R), g.me_turn, w=RAIL_W)
@@ -145,11 +145,11 @@ def _draw_lead_barn_main_east(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts
 
     _arrow(draw, (TIP_X, y_me), direction="right", size=18)
     _label(draw, (TIP_X - 2, y_me + 34), "to East End", fonts.note, anchor="rt", fill=INK)
-    _label(draw, (me_label_x, y_me + 18), "Main East", fonts.track, anchor="mt")
+    _label(draw, (me_label_x, y_me + 18), bare("N0092"), fonts.track, anchor="mt")
 
 
 def draw_west_yard(title: str, hooks: Hooks) -> Image.Image:
-    """The West Yard sheet titled ``title``: Main West, the stubs, the octagon to Plane, West Lead, Barn, Main East."""
+    """The West Yard sheet titled ``title``: Main West, the stubs, the octagon to Plane, Scale, Barn, Main East."""
     img, draw = hooks.canvas(SHEET_W, SHEET_H)
     _title(draw, SHEET_W // 2, title, hooks)
     fonts = _Fonts(

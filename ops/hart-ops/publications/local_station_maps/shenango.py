@@ -15,7 +15,7 @@ from typing import NamedTuple
 
 from PIL import Image, ImageDraw, ImageFont
 
-from plan_names import printed, station
+from plan_names import bare, printed, station
 
 from .kit import (
     ARIAL_BOLD,
@@ -149,7 +149,7 @@ class _Plan:
 
 
 def _draw_mains(plan: _Plan, g: _Layout, fonts: _Fonts) -> None:
-    """Main West and Main East, west arrows, their names, and K-1 / K-2 east of the switches."""
+    """West Ext and East Lead, west arrows, their names, and K-1 / K-2 east of the switches."""
     plan.line((g.x_left, g.y1), (g.x_end, g.y1))
     plan.line((g.x_left, g.y2), (g.x_end, g.y2))
     # The arrows point geographic west.
@@ -157,8 +157,8 @@ def _draw_mains(plan: _Plan, g: _Layout, fonts: _Fonts) -> None:
     _arrow(plan.draw, plan.T((g.x_left, g.y1)), direction=west, size=14)
     _arrow(plan.draw, plan.T((g.x_left, g.y2)), direction=west, size=14)
     main_label_x = g.x_left + 110
-    plan.lab((main_label_x, g.y1 - 18), "Main West", fonts.track, anchor="mm")
-    plan.lab((main_label_x, g.y2 + 18), "Main East", fonts.track, anchor="mm")
+    plan.lab((main_label_x, g.y1 - 18), bare("N0108"), fonts.track, anchor="mm")
+    plan.lab((main_label_x, g.y2 + 18), bare("N0093"), fonts.track, anchor="mm")
     plan.lab((g.x_left + 56, (g.y1 + g.y2) / 2), "to East End", fonts.note, anchor="lm", fill=INK)
     k_label_x = _k_label_x(g)
     plan.lab((k_label_x, g.y1 - 18), printed(K1), fonts.track, anchor="mm")

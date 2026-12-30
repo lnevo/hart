@@ -353,5 +353,27 @@ class Kinds(unittest.TestCase):
         self.assertEqual(out.stdout.strip(), "docs")
 
 
+class CheckSh(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.s = Scratch(Path(self.tmp.name), with_check_sh=True)
+
+    def test_a_failed_docs_check_fails_the_run(self) -> None:
+        self.s.write("wiki/a.md", "# A, edited\n")
+        done = self.s.check_sh(PY="python3", STUB_PIN="", STUB_DOCS_RC="1")
+        self.assertEqual(1, done.returncode)
+        self.assertEqual("FAILED", done.stdout.splitlines()[-1])
+
+    def test_a_crash_of_the_verdict_takes_the_full_path_and_says_so(self) -> None:
+        self.s.write("factory/ci/changed_kind.py", "raise SystemExit('boom')\n")
+        self.s.write("wiki/a.md", "# A, edited\n")
+        done = self.s.check_sh()
+        self.assertTrue(
+            done.stdout.startswith("Full checks: factory/ci/changed_kind.py --git failed: boom"), done.stdout
+        )
+        self.assertIn("STOP: stub", done.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -58,7 +58,7 @@ Owner, the night of 2026-12-29 and 2026-12-30:
 | 2 | Controls review | From the real refusal logs and transcripts, which guards and checks agents work around and what exceptions they need. **2026-12-30:** CI went from 198 jobs on three shards to 80 jobs in one `checks` job (#3627, #3631, #3640). Left: see Open | This page's first lead, who does the review directly | Helpers, which only report |
 | 3 | Tests | What blocked the earlier trims and how many tests review findings added; every factory test sorted by what it protects. Reports only, nothing is deleted in round 1. **2026-12-30:** CI time went from a 160 to 190 s wait to about 100 to 133 s start to end. The tests that left CI still run with `make test`; the shard code and the CI test-selection declarations were deleted | This page's first lead | Cloud Engineer 1 (JOB 125, trims and findings), Cloud Engineer 2 (JOB 126, sorting) |
 | 4 | Ways of working | A trial of one front window with background workers through the crew job scripts; `make capacity` recommends a pool; the design of one place for state; GitHub project boards (looked at, not used). **Done 2026-12-30** | None, closed | None |
-| 5 | Railroad data | Where names are used as keys today; where layout facts still sit inside the tools, starting from what plan 5.6E forced. **Switch numbers, the simple layout facts and the list of levels done 2026-12-30** | Railroad data and website window | None |
+| 5 | Railroad data | Where names are used as keys today; where layout facts still sit inside the tools, starting from what plan 5.6E forced. **Done 2026-12-30**, speed matching included; what stays typed is in the hand-off | Railroad data and website window | None |
 | 6 | Website split | Scope, recommendation and alternatives. **Done 2026-12-30**: one repo, and the site reads one folder of railroad data | Railroad data and website window | None |
 
 Round 1 is analysis, proposals and the small rule cuts. It removes no data and no built feature. Later rounds are open until the round 1 reports are in.
@@ -80,7 +80,8 @@ Sub-projects 1 to 3:
 
 Sub-project 5:
 
-- When the layout facts still typed in code move to data (listed in the hand-off).
+- The signals where LCOS alone would be less restrictive than JMRI (21 cases, listed in #3683) are reviewed with the owner once the new track plan is in, not before (D1230-68b2). Count them again then.
+- The live STS still says West Lead for the Scale track. The repo's lists say Scale (#3694); sending them is a live write by the `sts-live` skill.
 
 ## Hand-off
 
@@ -90,6 +91,8 @@ Rules, controls and tests, 2026-12-30: start-up and `make orient` are shorter (#
 
 Ways of working closed 2026-12-30. The state of who works on what is in the job and lead records (#3591, #3593, #3599, #3600, #3605). Small jobs run on the Mac or headless on Windows; Cloud Engineer 1 takes work only when both are busy (#3607, #3622). The Windows Engineer code is out of `make clear-engineer`, and `make job-close` ends a remote job (#3625).
 
-Railroad data, 2026-12-30: a switch's number is edited in one place, the `label` in the relabel edit of `plan_overrides.json`, and the lists point to its permanent number (#3609, #3620). A real renumbering still needs PanelPro, and that part is not tested. Sheet names, levels, band panel names and the timed run's name are read from the data or from one shared place (#3651). The levels are a master of their own, `jmri/layouts/hart/data/levels.csv`; the unused tables in `check_bean_comments.py` are gone. How the main level gets its DCC addresses is open with the owner (D1230-befe). Still typed: the speed-matching routes and switches, which move to data when speed matching is next worked on (owner, 2026-12-30; on [home](../home.md)), and, because each needs a redesign, the plan graph of each sheet and the views in `render_le_layout.py`. Neither of those two is started.
+Railroad data, 2026-12-30: a switch's number is edited in one place, the `label` in the relabel edit of `plan_overrides.json`, and the lists point to its permanent number (#3609, #3620). A real renumbering still needs PanelPro, and that part is not tested. Sheet names, levels, band panel names and the timed run's name are read from the data or from one shared place (#3651). The levels are a master of their own, `jmri/layouts/hart/data/levels.csv`; the unused tables in `check_bean_comments.py` are gone. Main level DCC addresses come from the recorded ones (#3679). The eight drafted main switches stay as the motorised ones (D1230-fd9a). The tools, the site and speed matching read their layout facts from data (#3673, #3674, #3677); no speed-matching run was made with it. Still typed, because each needs a redesign: the plan graph of each sheet and the views in `render_le_layout.py`. Neither is started.
+
+Wiring and names, 2026-12-30: the unused main nodes are gone (#3672, D1230-407f). Every signal head is planned with red, yellow and green pins; the aspects are the same and the added lamps stay dark (#3683, D1230-8f7b). The station maps and the crew papers use today's track names: Scale, East Ext, East Lead, West Ext, EH-1 to EH-3, and Aristech Chemical (#3682, #3691, #3694).
 
 Website split, 2026-12-30: the site stays in this repo and takes its railroad data only from `site-package/`, which `make site-package` builds (#3629). The folder also holds the listed documents, logos and remote profile (#3637) and the numbers shown in pages (#3643). A separate repo is not planned.
