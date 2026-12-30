@@ -229,6 +229,41 @@ class InfoAndContext(Folders):
             for name in ("events", "decisions"):  # why: an equal question that still waits is not asked again
                 shutil.rmtree(self.dir / name)
 
+    def retitle(self, title: str) -> None:
+        folder = self.dir / "titles"
+        folder.mkdir(exist_ok=True)
+        rec = {"title": title, "pid": os.getpid(), "session": "id-hart-7", "name": "hart-7", "at": "t"}
+        (folder / f"{os.getpid()}.json").write_text(json.dumps(rec), encoding="utf-8")
+
+    def test_the_session_that_asked_still_sees_the_request_after_a_new_title(self) -> None:
+        self.running("hart-7", "hart-8")
+        self.retitle("Chief Engineer")
+        argv = ["ask", "--project", "unowned", "--question", "Show the card page?", "--options", "Yes|No"]
+        quiet = io.StringIO()
+        with mock.patch.dict(os.environ, {"CLAUDE_PID": str(os.getpid())}):
+            with contextlib.redirect_stdout(quiet), contextlib.redirect_stderr(quiet):
+                self.assertEqual(decisions_ask.main(argv), 0)
+            self.assertEqual(decisions_ask.own_id("hart-8"), "")
+        [ev] = list(events.read(AT.date()))
+        self.assertEqual(ev["session"], "Chief Engineer")
+        self.retitle("Ways of working")
+        self.info(ev["id"])
+        self.assertEqual(self.shown("hart-7"), ([self.line(ev["id"])], [self.line(ev["id"])]))
+        self.assertEqual(self.shown("hart-8"), ([], []))
+
+    def test_a_note_on_an_answered_decision_is_listed_unless_context_came_after_it(self) -> None:
+        did = self.ask()
+        decisions.answer(decisions.Pick(did, "A"), now=AT)
+        self.info(did, text="Only the trim")
+        want = f'  {did} (Show the card page?) [answered A. Yes]: "Only the trim"'
+        self.assertIn(want, decisions.orient_lines(now=AT))
+        short = decisions.orient_lines(now=AT, short=True)
+        self.assertIn("Owner notes on closed decisions: 1; make orient lists them", short)
+        self.assertNotIn(want, decisions.orient_lines(now=AT + timedelta(days=4)))
+        later = {"id": did, "at": (AT + timedelta(minutes=5)).isoformat(), "context": "The trim is brown"}
+        decisions_side.append_once(decisions_side.side_file("context.jsonl"), later, lambda old: False)
+        self.assertNotIn(want, decisions.orient_lines(now=AT + timedelta(hours=1)))
+
     def test_with_no_session_and_no_running_lead_every_session_sees_it_at_its_start(self) -> None:
         self.running("hart-8", "hart-9")
         job_record.take_lead(job_record.Lead("rerail", "hart-3", AT.isoformat(), "id-hart-3"))

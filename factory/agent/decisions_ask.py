@@ -13,7 +13,7 @@ from typing import Any, NamedTuple
 import decisions
 import events
 import session_registry
-from decisions_side import append_once, read_jsonl, side_file
+from decisions_side import append_once, read_jsonl, recent, side_file
 
 MAX_CONTEXT = 1500
 MAX_WHY = 300
@@ -175,6 +175,9 @@ def clip(text: str, limit: int, more: str) -> str:
 
 def takers(q: decisions.Waiting, running: list[session_registry.Session]) -> list[session_registry.Session]:
     """The running sessions a request is for: the one that asked, else the leads of its project; none is anyone."""
+    same = [s for s in running if q["asker"] and q["asker"] in s.ids()]
+    if same:
+        return same
     asker = " ".join(q["session"].split()).casefold()
     named = [s for s in running if asker and asker in (s.name.casefold(), s.title.casefold())]
     if named:
@@ -204,6 +207,26 @@ def info_lines(items: list[decisions.Waiting], session: str | None = None, at_st
         elif me.pid in [s.pid for s in to] or (at_start and not to):
             question = clip(q["text"], SHOWN_QUESTION, "...")
             out.append(INFO_LINE.format(id=q["id"], question=question, text=clip(text, SHOWN_INFO, MORE)))
+    return out
+
+
+def closed_notes(items: list[decisions.Waiting], now: datetime) -> list[str]:
+    """The owner's recent notes on decisions that no longer wait, which info_lines leaves out."""
+    still, added = {q["id"] for q in items}, latest_by_id(read_jsonl(side_file("context.jsonl")))
+    notes = [
+        r
+        for r in recent("info.jsonl", now)
+        if r.get("id") not in still and stamp(added.get(str(r.get("id")), {}).get("at")) < stamp(r.get("at"))
+    ]
+    if not notes:
+        return []
+    evs = list(events.read((now - timedelta(days=decisions.LOOKBACK_DAYS)).date()))
+    found, recs = decisions.asks(evs)[0], decisions.all_recorded()
+    out = [f"Owner notes on closed decisions, last {decisions.ANSWER_DAYS} days ({len(notes)}):"]
+    for r in notes:
+        st = decisions.state_of(str(r.get("id")), evs, recs)
+        state = " ".join(x for x in (st.state, st.pick) if x)
+        out.append(f'  {st.id} ({found.get(st.id, {}).get("text", "")}) [{state}]: "{r.get("text")}"')
     return out
 
 
@@ -255,13 +278,19 @@ def own_session() -> str:
     return me.title or me.name
 
 
+def own_id(session: str) -> str:
+    # why: SESSION= may name another session, and then this one's id is not the asker's
+    me = session_registry.find("")
+    return me.id if session.casefold() in (me.name.casefold(), me.title.casefold()) else ""
+
+
 def run_ask(args: argparse.Namespace) -> None:
     given = Given(args.why, args.context, args.context_file, args.blocks, args.links, args.confidence, args.mockup)
     card = card_fields(given, decisions.name_check())
     session = args.session.strip() or own_session()
     asked = decisions.Question(
         args.project, args.question, decisions.split_options(args.options), args.lane, session,
-        decisions.current_branch(), card or None,
+        decisions.current_branch(), card or None, own_id(session),
     )  # fmt: skip
     try:
         ev = decisions.ask(asked)

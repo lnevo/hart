@@ -89,6 +89,7 @@ class Waiting(TypedDict):
     options: list[str]
     flag: str  # why: the public-text problem, if any; the portal then shows HELD_BACK, the session the real text
     card: dict[str, Any]  # why: decisions_ask.card: why, context, links, mockup, info request, for the GM tray
+    asker: str  # why: the asking session's id, which stays when the session takes a new title
 
 
 class Answer(TypedDict):
@@ -180,6 +181,7 @@ class Question(NamedTuple):
     session: str = ""
     branch: str = ""
     card: dict[str, Any] | None = None  # why: decisions_ask's checked fields (why, context, links, mockup ...)
+    asker: str = ""
 
 
 def ask(
@@ -221,7 +223,7 @@ def ask(
     did = decision_id(when.isoformat(), project, question)
     return events.append(
         "ask", question, at=when, folder=folder, id=did, project=project, lane=lane, session=session, branch=branch,
-        options=options, key=key, **(asked.card or {}),
+        asker=asked.asker, options=options, key=key, **(asked.card or {}),
     )  # fmt: skip
 
 
@@ -332,6 +334,7 @@ def questions(evs: Iterable[dict[str, Any]], check: NameCheck | None = None) -> 
                 options=[str(o) for o in ev["options"]],
                 flag=ask_problem(ev, check),
                 card=cards.card(ev),
+                asker=str(ev.get("asker", "")),
             )
         )
     return out
@@ -552,9 +555,11 @@ def orient_lines(
         except OSError:
             # why: the lines still print; a lost write can make the report card count the question as unprompted
             pass
+    notes = decisions_ask.closed_notes(items, when)
     if short:  # why: the start hook shows an info request to the sessions it is for (owed.py)
-        return waiting + owner + tail
-    return waiting + decisions_ask.info_lines(items) + owner + answer_lines(path, when, branch)
+        late = [f"Owner notes on closed decisions: {len(notes) - 1}; make orient lists them"] if notes else []
+        return waiting + late + owner + tail
+    return waiting + decisions_ask.info_lines(items) + notes + owner + answer_lines(path, when, branch)
 
 
 def find_lines(word: str, rulings: Path | None = None) -> list[str]:
