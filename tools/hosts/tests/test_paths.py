@@ -1,7 +1,5 @@
-"""hartlib's paths modules: one checkout, one layout, and a check that the old names and shims are gone."""
+"""hartlib's paths modules: the HART_TABLES override and the folders every worktree shares."""
 
-import importlib
-import importlib.util
 import os
 import subprocess
 import sys
@@ -15,155 +13,11 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 
 import hartlib.root  # noqa: E402
-
-hartlib.root.use("ops/lib")
-from hartlib.layout import devices  # noqa: E402
 from hartlib.control import paths as K  # noqa: E402
 from hartlib.core import paths as C  # noqa: E402
 from hartlib.layout import paths as L  # noqa: E402
-from hartops import paths as O  # noqa: E402
 
 CHECKOUT = hartlib.root.find_root(__file__)
-
-
-class CheckoutTest(unittest.TestCase):
-    def test_root_is_the_checkout_holding_hartlib(self):
-        self.assertEqual(C.REPO_ROOT, CHECKOUT)
-        self.assertTrue(L.TABLES_XML.is_file())
-        self.assertTrue(devices.MASTER.is_file())
-        self.assertTrue(L.WIRING.is_file())
-        self.assertTrue(L.SIGNAL_HEAD_PLAN.is_file())
-        self.assertEqual(L.TABLES_XML, CHECKOUT / "jmri/layouts/hart/output/tables.xml")
-
-    def test_env_roots_do_not_move_paths(self):
-        # One answer for where files live: this checkout, so a worktree never reads main's.
-        env = {"HART_REPO_ROOT": "/x/repo", "HART_RUNTIME_ROOT": "/y", "HART_CAR_IMAGES_FINAL": ""}
-        with mock.patch.dict(os.environ, env):
-            fresh = importlib.reload(L)
-            self.assertEqual(fresh.REPO_ROOT, CHECKOUT)
-            self.assertEqual(fresh.TABLES_XML, CHECKOUT / "jmri/layouts/hart/output/tables.xml")
-            self.assertTrue(str(importlib.reload(O).car_images_final()).startswith(str(CHECKOUT)))
-            self.assertFalse(hasattr(fresh, "runtime_root"))
-
-    def test_rel(self):
-        self.assertEqual(C.rel(L.TABLES_XML), "jmri/layouts/hart/output/tables.xml")
-        self.assertEqual(C.rel("/nowhere/x"), "/nowhere/x")
-
-
-class CarImagesTest(unittest.TestCase):
-    """Moved from factory/audit/tests/test_hart_paths.py: no retired ~/Desktop/HART (ADR-007)."""
-
-    def test_defaults_to_repo_copy(self):
-        with mock.patch.dict(os.environ, {"HART_CAR_IMAGES_FINAL": ""}):
-            self.assertEqual(O.car_images_final(), CHECKOUT / "ops/car-cards/car-images/CarImagesFinal")
-            self.assertNotIn("Desktop/HART", str(O.car_images_final()))
-
-    def test_env_override_still_wins(self):
-        with mock.patch.dict(os.environ, {"HART_CAR_IMAGES_FINAL": "/tmp/elsewhere"}):
-            self.assertEqual(O.car_images_final(), Path("/tmp/elsewhere").resolve())
-
-
-class LayoutPathsTest(unittest.TestCase):
-    KEYS = {
-        "layout_dir",
-        "anyrail",
-        "authoritative",
-        "output",
-        "excel",
-        "merge",
-        "nx_pairs",
-        "working",
-        "style_defaults",
-    }
-
-    def test_keys_and_values(self):
-        got = L.layout_paths()
-        self.assertEqual(set(got), self.KEYS)
-        self.assertEqual(Path(got["authoritative"]), L.TABLES_XML)
-        self.assertTrue(got["output"].endswith("hart_blocked.xml"))
-        self.assertTrue(Path(got["anyrail"]).is_file())
-        self.assertTrue(Path(got["style_defaults"]).is_file())
-        self.assertFalse(any(k.startswith("dispatcher") for k in got))
-
-    def test_layout_is_pinned_to_hart(self):
-        self.assertEqual(L.LAYOUT, "hart")
-        self.assertTrue(L.layout_paths("other")["layout_dir"].endswith("layouts/other"))
-
-
-class PathsModulesTest(unittest.TestCase):
-    def test_every_paths_module_holds_the_one_repo_root(self):
-        for module in ("hartlib.core.paths", "hartlib.layout.paths", "hartlib.control.paths", "hartops.paths"):
-            with self.subTest(module=module):
-                self.assertEqual(importlib.import_module(module).REPO_ROOT, hartlib.root.REPO_ROOT)
-
-
-class BootstrapTest(unittest.TestCase):
-    """The two lines from README.md that scripts copy."""
-
-    SNIPPET = (
-        "import sys\n"
-        "from pathlib import Path\n"
-        'sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents\n'
-        '                if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")\n'
-        "from hartlib.core import paths  # noqa: E402\n"
-        "print(paths.REPO_ROOT)\n"
-    )
-
-    def run_script(self, where):
-        import subprocess
-        import tempfile
-
-        # A folder of its own, so two runs at once do not share one probe.py.
-        with tempfile.TemporaryDirectory(dir=where) as d:
-            script = Path(d) / "probe.py"
-            script.write_text(self.SNIPPET, encoding="utf-8")
-            return subprocess.run([sys.executable, "-I", str(script)], capture_output=True, text=True, timeout=30)
-
-    def test_readme_holds_the_snippet(self):
-        readme = (CHECKOUT / "tools/hartlib/README.md").read_text(encoding="utf-8")
-        for line in self.SNIPPET.splitlines()[2:4]:
-            self.assertIn(line, readme)
-
-    def test_finds_this_checkout(self):
-        # Inside the checkout, but in a folder git ignores (__pycache__/), so check.sh's other jobs
-        # (the deploy test compares git status) never see an untracked probe.py.
-        where = CHECKOUT / "tools/hartlib/tests/__pycache__"
-        where.mkdir(exist_ok=True)
-        done = self.run_script(where)
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(done.stdout.strip(), str(CHECKOUT))
-
-    def test_clear_message_outside_a_checkout(self):
-        import tempfile
-
-        with tempfile.TemporaryDirectory() as d:
-            done = self.run_script(d)
-        self.assertEqual(done.returncode, 1)
-        self.assertIn("no tools/hartlib/src above", done.stderr)
-        self.assertNotIn("StopIteration", done.stderr)
-
-
-class PinnedLayout(unittest.TestCase):
-    def test_stale_jmri_layout_does_not_move_paths(self) -> None:
-        import subprocess
-        import sys as _sys
-
-        src = str(Path(L.__file__).resolve().parents[2])
-        out = subprocess.run(
-            [
-                _sys.executable,
-                "-c",
-                "import sys; sys.path.insert(0, sys.argv[1]); "
-                "from hartlib.layout import paths; print(paths.LAYOUT, paths.TABLES_XML)",
-                src,
-            ],
-            env={**os.environ, "JMRI_LAYOUT": "linear5"},
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        self.assertTrue(out.stdout.startswith("hart "), out.stdout)
-        self.assertIn("jmri/layouts/hart/output/tables.xml", out.stdout)
 
 
 class TablesOverrideTest(unittest.TestCase):

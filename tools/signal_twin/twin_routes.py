@@ -1,4 +1,4 @@
-"""The virtual train's routes: the mast chains of routes.csv, each pair's switches and blocks from the Signal Mast Logic
+"""The signal twin's routes: the mast chains of routes.csv, each pair's switches and blocks from the Signal Mast Logic
 JMRI resolved (hartlib.layout.head_lamps reads the snapshot; tables.xml holds only the pairs)."""
 
 from __future__ import annotations
