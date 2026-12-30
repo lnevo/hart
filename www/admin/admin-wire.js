@@ -287,3 +287,39 @@ function hartAt(iso, key) {
   if (typeof iso !== "string" || !iso) return "Missing " + name;
   return hartWhen(iso) || "Missing " + name;
 }
+
+// The project's ETA: work.json's due_at (the latest among its started lanes, so lanes with no ETA are counted beside it),
+// else the soonest lane ETA.
+function hartProjectDue(project, nowMs, over) {
+  const t = typeof project.due_at === "string" && project.due_at ? Date.parse(project.due_at) : NaN;
+  if (Number.isNaN(t)) {
+    const soon = hartSoonest(project, nowMs);
+    return soon.overdue ? (soon.eta ? soon.eta + " · " + over : over) : soon.eta;
+  }
+  // why: due_at is the latest of the lanes, so a lane already late must win the line over one due later
+  const late = hartLateText(t, nowMs), none = project.unscheduled, soon = late ? null : hartSoonest(project, nowMs);
+  if (soon && soon.overdue) return soon.eta + " · " + over;
+  return hartEtaLabel(t, nowMs) + (late ? " · " + late : "") + (none > 0 ? " · " + none + " with no ETA" : "");
+}
+
+function hartSoonest(project, nowMs) {
+  if (!project || !Array.isArray(project.lanes)) return { overdue: false, eta: "" };
+  let soon = null;
+  let overdue = false;
+  for (const lane of project.lanes) {
+    if (!lane || lane.status === "done" || lane.status === "merged") continue;
+    if (hartOverdue(lane, nowMs)) overdue = true;
+    const t = hartLaneInstant(lane.eta_at, nowMs);
+    if (t == null) continue;
+    if (soon == null || t < soon) soon = t;
+  }
+  return { overdue, eta: soon == null ? "" : hartEtaLabel(soon, nowMs) };
+}
+
+function hartOverdue(lane, nowMs) {
+  if (!lane || typeof lane !== "object") return false;
+  if (lane.status === "done" || lane.status === "merged") return false;
+  const t = hartLaneInstant(lane.eta_at, nowMs);
+  if (t == null) return false;
+  return t < nowMs;
+}
