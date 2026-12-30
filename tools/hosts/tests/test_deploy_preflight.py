@@ -28,6 +28,7 @@ with unittest.mock.patch.object(sys, "path", list(sys.path)):
     root.use("tools/hosts/tests")
     import small_tree
     from deploy_harness import FAKE_RSYNC, PI, ROOT, WIN, DeployHarness, checkout_state, shared_run, status_path
+    from stage_harness import stand_in
 
 DEPLOY_STEPS = ROOT / "tools/hosts/deploy"
 REDEPLOY = ROOT / "tools/hosts/redeploy_commit.sh"
@@ -277,9 +278,7 @@ class SshReuseTest(DeployHarness):
         super().setUp()
         rsync = shutil.which("rsync")
         assert rsync, "rsync is needed for the staging"
-        tool = self.tmp / "bin/rsync"
-        tool.write_text(FAKE_RSYNC.replace("@TMP@", str(self.tmp)).replace("@RSYNC@", rsync), encoding="utf-8")
-        tool.chmod(0o755)
+        stand_in(self.tmp / "bin/rsync", FAKE_RSYNC.replace("@TMP@", str(self.tmp)).replace("@RSYNC@", rsync))
         (self.tmp / "pi_ok").touch()
         # why: ship_pi.sh quits JMRI on the Pi before the apply; no Pi here, so the quit is a stand-in that succeeds
         quit_stub = self.tmp / "quit.sh"
@@ -375,9 +374,7 @@ class SshReuseTest(DeployHarness):
     def win_reaches_apply(self, rc: int) -> None:
         (self.tmp / "win_ok").touch()
         (self.tmp / "win_apply_rc").write_text(f"{rc}\n", encoding="utf-8")
-        scp = self.tmp / "bin/scp"
-        scp.write_text(f'#!/bin/sh\necho "scp $*" >>"{self.tmp}/network.log"\nexit 0\n', encoding="utf-8")
-        scp.chmod(0o755)
+        stand_in(self.tmp / "bin/scp", f'#!/bin/sh\necho "scp $*" >>"{self.tmp}/network.log"\nexit 0\n')
 
     def test_windows_apply_failing_says_it_may_be_partly_installed(self) -> None:
         self.win_reaches_apply(7)

@@ -17,6 +17,7 @@ from hartlib import root  # noqa: E402
 
 root.use("factory/audit/tests")
 from repo_template import shared  # noqa: E402
+from stand_in import stand_in  # noqa: E402
 
 ROOT = root.REPO_ROOT
 LIVE_ID = "My_JMRI_Railroad.3ef75bfd"
@@ -117,8 +118,7 @@ class Sandbox:
         self.bin = tmp / "bin"
         self.bin.mkdir()
         for name, text in (("pgrep", FAKE_PGREP), ("osascript", FAKE_OSASCRIPT), ("open", FAKE_OPEN)):
-            (self.bin / name).write_text(text, encoding="utf-8")
-            (self.bin / name).chmod(0o755)
+            stand_in(self.bin / name, text)
         (self.bin / "python3").symlink_to(sys.executable)
         jmri = tmp / "jmri/PanelPro.app/Contents/MacOS"
         jmri.mkdir(parents=True)

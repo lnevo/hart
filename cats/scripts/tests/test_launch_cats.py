@@ -18,6 +18,9 @@ sys.path[:0] = [
 from hartlib import root  # noqa: E402
 from hartlib.layout.tables import _JMRI_PROCESS  # noqa: E402
 
+root.use("factory/audit/tests")
+from stand_in import stand_in  # noqa: E402
+
 ROOT = root.REPO_ROOT
 SCRIPT = ROOT / "cats/scripts/launch_cats.sh"
 PI_SCRIPT = ROOT / "tools/hosts/pi/launch_cats.sh"
@@ -25,8 +28,7 @@ PI_SCRIPT = ROOT / "tools/hosts/pi/launch_cats.sh"
 
 def _stub(path: Path, body: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("#!/bin/sh\n" + body + "\n", encoding="utf-8")
-    path.chmod(0o755)
+    stand_in(path, "#!/bin/sh\n" + body + "\n")
 
 
 class LaunchCats(unittest.TestCase):

@@ -30,7 +30,7 @@ ROOT = root.REPO_ROOT
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
     root.use("tools/hosts/tests")
     from pi_drop import LOGGER, applied, jython_rows
-    from stage_harness import FAKE_BROKER, git, read_stamp, stage_env, tree
+    from stage_harness import FAKE_BROKER, git, read_stamp, stage_env, stand_in, stand_in_source, tree
     from win_jython import windows_jython
 
 SYNC = ROOT / "tools/hosts/sync_hart_package.sh"
@@ -351,11 +351,9 @@ class SharedClone:
             atexit.register(shutil.rmtree, tmp, True)
             repo, env = private_clone(tmp)
             # why: the python3 calls are logged, then handed to the shared stub, so test_one_build_for_both_hosts counts them
-            stub = tmp / "bin/python3-stub"
-            (tmp / "bin/python3").rename(stub)
-            tool = tmp / "bin/python3"
-            tool.write_text(f'#!/bin/bash\necho "$*" >>"{tmp}/python.log"\nexec "{stub}" "$@"\n', encoding="utf-8")
-            tool.chmod(0o755)
+            tool, stub = tmp / "bin/python3", tmp / "bin/python3-stub"
+            stand_in(stub, stand_in_source(tool).read_text(encoding="utf-8"))
+            stand_in(tool, f'#!/bin/bash\necho "$*" >>"{tmp}/python.log"\nexec "{stub}" "$@"\n')
             host_scripts = {d.name: tree(repo / d.relative_to(ROOT)) for d in (PI_SRC, WIN_SRC)}
             (repo / cls.MARKER).write_text("untracked\n", encoding="utf-8")
             for rel in cls.PLANTED:

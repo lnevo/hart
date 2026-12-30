@@ -27,6 +27,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 
+root.use("factory/audit/tests")
+from stand_in import stand_in  # noqa: E402
+
 ROOT = root.REPO_ROOT
 APPLY = ROOT / "tools/hosts/pi/apply_hart_package_local.sh"
 PATCH = ROOT / "cats/scripts/patch_jmri_startup.py"
@@ -221,11 +224,9 @@ def applied(
                 _write(home, {str(PROFILE): profile})
             bin_dir.mkdir()
             for tool in NETWORK:
-                (bin_dir / tool).write_text(LOGGER + "exit 99\n", encoding="utf-8")
-                (bin_dir / tool).chmod(0o755)
+                stand_in(bin_dir / tool, LOGGER + "exit 99\n")
             for tool, body in (("pgrep", PGREP), ("ps", PS)):
-                (bin_dir / tool).write_text(body, encoding="utf-8")
-                (bin_dir / tool).chmod(0o755)
+                stand_in(bin_dir / tool, body)
             log.touch()
             procs = tmp / "processes.txt"
             procs.write_text("".join(f"{line}\n" for line in processes), encoding="utf-8")
