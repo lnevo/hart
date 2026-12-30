@@ -320,6 +320,17 @@ class Runs(unittest.TestCase):
     # ---- correction ----
     flat = dict.fromkeys(range(0, 127, 6), 100.0)
 
+    def test_a_cut_never_raises_an_entry(self):
+        table = [0, 1] + [100] * 26
+        meas = dict(self.flat)
+        meas[4.5] = 200.0  # entry 1 (old 0) and nearby run fast
+        meas[9.0] = 200.0  # entry 2 (old 1) runs fast
+        rep = correct.propose(table, meas, self.flat)
+        self.assertEqual(rep["values"][0], 0)
+        self.assertEqual(rep["values"][1], 1)
+        writes = {w["cv"] for w in correct.proposal("X", rep, 1, 5, 0.03)["writes"]}
+        self.assertFalse(writes & {67, 68})  # nothing to write for the two untouched entries
+
     def test_a_cut_pulls_higher_entries_that_were_within_down_with_it(self):
         meas = dict(self.flat)
         meas[22.5] = 130.0  # entry 5 runs fast: cut to 77
@@ -393,6 +404,17 @@ class Writes(unittest.TestCase):
         fast = dict.fromkeys(self.flat, 200.0)
         rep = correct.propose([1] * 28, fast, self.flat)  # all at the floor
         self.assertEqual(correct.status(rep, 1, 5), "stuck")
+
+    def test_the_runners_end_the_job_in_their_finally(self):
+        for name in ("step_runner.py", "move_to.py"):
+            src = (SM / "jython" / name).read_text()
+            self.assertIn("end_job(t, tl, FUNCS)", src.split("finally:")[-1], name)
+
+    def test_preflight_aborts_after_a_timeout(self):
+        src = (SM / "jython" / "preflight.py").read_text()
+        i = src.index("FAIL timeout")
+        self.assertIn("ABORTED", src[i : i + 200])
+        self.assertIn("return", src[i : i + 200])
 
     def test_preflight_log_must_be_complete(self):
         good = ["1.0 PREFLIGHT X cvs=3", "1.1 CVS 2,25", "2.0 CV 2 0", "3.0 CV 25 FAIL timeout", "4.0 END"]
