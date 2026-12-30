@@ -101,11 +101,11 @@ VIEWS = {
     "04_south_yard": ("South Yard Ladder", "OS Switch 15 / 17 / 19 / 21 + Yard Tracks 1-5", 600, 900),
     "05_east_end": (
         "East End Ladder",
-        "OS Switch 23 / 25 / 27 / 29 / 31 / 33 + Switch 23 crossover / East Lead",
+        "OS Switch 23a / 23b / 25 / 27 / 29 / 31 / 33 + Switch 23 crossover / East Lead",
         1050,
         1410,
     ),
-    "06_princess_loops": ("Princess & East Loops", "OS Switch 35 / 37 / 39 + K-1 / K-2", 1470, 1680),
+    "06_princess_loops": ("Princess & East Loops", "OS Switch 35a / 35b / 37 / 39 + K-1 / K-2", 1470, 1680),
 }
 
 
