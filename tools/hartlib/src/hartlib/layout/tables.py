@@ -53,8 +53,8 @@ from . import paths
 from ..core import files
 from ..core.errors import HartlibError
 
-# Names the main Layout Editor panel has had; the first is the live one.
-MAIN_PANEL_NAMES = ("HART Railroad", "HART", "My Layout")
+MAIN_PANEL_NAMES = ("HART Railroad", "HART", "My Layout")  # names the main Layout Editor panel has had
+MAIN_PANEL_NAME = MAIN_PANEL_NAMES[0]  # the live one
 DISPATCHER_PANEL_NAME = "Dispatcher System"
 
 # jmri.Turnout constants, as Layout Editor stores continuingSense in ``continuing``.

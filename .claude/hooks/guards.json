@@ -39,7 +39,7 @@
     },
     {
       "id": "ssh-not-read-only",
-      "decision": "a subagent's ssh command that writes or runs a program on a host",
+      "decision": "a subagent's ssh command that writes or runs a program on a host, and any ssh to the Pi by a read-only agent",
       "ruling": ["R74"],
       "runs": "hook",
       "programs": ["ssh"]

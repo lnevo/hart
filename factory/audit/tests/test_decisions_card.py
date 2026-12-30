@@ -174,10 +174,10 @@ class InfoAndContext(Folders):
         lines = decisions.orient_lines(now=AT)
         self.assertIn(f"  {did} to hart-7: Which yard?", lines)
 
-    def test_an_ask_with_no_session_goes_to_the_superintendent(self) -> None:
+    def test_an_ask_with_no_session_goes_to_the_unassigned_inbox(self) -> None:
         did = self.ask(session="")
         self.info(did)
-        [line] = session_inbox.lines_of(decisions_ask.SUPERINTENDENT)
+        [line] = session_inbox.lines_of(decisions_ask.UNASSIGNED)
         self.assertIn("assign it", line)
 
     def test_context_added_replaces_the_card_context_and_ends_the_request(self) -> None:
