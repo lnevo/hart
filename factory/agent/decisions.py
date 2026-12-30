@@ -91,6 +91,7 @@ class Waiting(TypedDict):
     options: list[str]
     flag: str  # why: the public-text problem, if any; the portal then shows HELD_BACK, the session the real text
     card: dict[str, Any]  # why: decisions_ask.card: why, context, links, mockup, info request, for the GM tray
+    asker: str  # why: the asking session's id, which stays when the session takes a new title
 
 
 class Answer(TypedDict):
@@ -138,16 +139,19 @@ def name_check(repo: Path | None = None) -> NameCheck | None:
     return check
 
 
-def public_problem(text: str, check: NameCheck | None) -> str:
+def text_problem(text: str, check: NameCheck | None) -> str:
     if check is None:
         return f"the private-name check ({NAME_CHECK}) could not load"
     if check(text):
         return "it holds the private name"
-    if LAN_ADDRESS.search(text):
-        return "it holds a LAN address"
     if EMAIL.search(text):
         return "it holds an email address"
     return ""
+
+
+def public_problem(text: str, check: NameCheck | None) -> str:
+    # why: the News feed and session titles; an ask may name a private address, so it takes text_problem
+    return text_problem(text, check) or ("it holds a LAN address" if LAN_ADDRESS.search(text) else "")
 
 
 def project_page(slug: str, repo: Path | None = None) -> Path | None:
@@ -159,7 +163,7 @@ def project_page(slug: str, repo: Path | None = None) -> Path | None:
 
 def ask_problem(ev: dict[str, Any], check: NameCheck | None) -> str:
     texts = [str(ev.get("text", "")), *(str(o) for o in ev.get("options") or [])]
-    return next((p for p in (public_problem(t, check) for t in texts) if p), "")
+    return next((p for p in (text_problem(t, check) for t in texts) if p), "")
 
 
 def decision_id(at: str, project: str, question: str) -> str:
@@ -179,6 +183,7 @@ class Question(NamedTuple):
     session: str = ""
     branch: str = ""
     card: dict[str, Any] | None = None  # why: decisions_ask's checked fields (why, context, links, mockup ...)
+    asker: str = ""
 
 
 def ask(
@@ -209,7 +214,7 @@ def ask(
         raise DecisionError(f"keep the question under {MAX_QUESTION} characters and each option under {MAX_OPTION}")
     check = check or name_check()
     for what, text in [("the question", question), *((f"option {LETTERS[i]}", o) for i, o in enumerate(options))]:
-        problem = public_problem(text, check)
+        problem = text_problem(text, check)
         if problem:
             raise DecisionError(f"{what} is shown on the public status portal and {problem}; reword it")
     when = at or events.now()
@@ -220,7 +225,7 @@ def ask(
     did = decision_id(when.isoformat(), project, question)
     return events.append(
         "ask", question, at=when, folder=folder, id=did, project=project, lane=lane, session=session, branch=branch,
-        options=options, key=key, **(asked.card or {}),
+        asker=asked.asker, options=options, key=key, **(asked.card or {}),
     )  # fmt: skip
 
 
@@ -331,6 +336,7 @@ def questions(evs: Iterable[dict[str, Any]], check: NameCheck | None = None) -> 
                 options=[str(o) for o in ev["options"]],
                 flag=ask_problem(ev, check),
                 card=cards.card(ev),
+                asker=str(ev.get("asker", "")),
             )
         )
     return out
@@ -554,7 +560,11 @@ def orient_lines(
         except OSError:
             # why: the lines still print; a lost write can make the report card count the question as unprompted
             pass
-    return waiting + decisions_ask.info_lines(items) + owner + (tail if short else answer_lines(path, when, branch))
+    notes = decisions_ask.closed_notes(items, when)
+    if short:  # why: the start hook shows an info request to the sessions it is for (owed.py)
+        late = [f"Owner info requests on closed decisions: {len(notes) - 1}; make orient lists them"] if notes else []
+        return waiting + late + owner + tail
+    return waiting + decisions_ask.info_lines(items) + notes + owner + answer_lines(path, when, branch)
 
 
 def find_lines(word: str, rulings: Path | None = None) -> list[str]:
@@ -628,7 +638,9 @@ def nudge(
             except OSError:  # why: another session's hook may remove the file first; the ids above still print
                 continue
     closed = [CLOSED_HEAD, *(f"  closed elsewhere: {s.id} = {s.pick}" for s in shut)] if shut else []
-    return closed
+    import decisions_ask  # why: it imports this module, so it loads when the lines are built
+
+    return closed + decisions_ask.info_lines(items, session)
 
 
 def hook(raw: str) -> int:

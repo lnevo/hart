@@ -448,8 +448,8 @@ class SessionLineAtStart(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             script = Path(tmp) / HOOK.OWED_SCRIPT
             script.parent.mkdir(parents=True)
-            for body, want in (('return ["Owner tickets"]', ["Owner tickets"]), ("raise ValueError", [])):
-                script.write_text(f"def bulletin_lines():\n    {body}\n")
+            for body, want in (('return ["For " + session]', ["For s1"]), ("raise ValueError", [])):
+                script.write_text(f"def bulletin_lines(session):\n    {body}\n")
                 got = run_start(self, tmp, "startup", session_line=["This session"], clock_line=["Now"])
                 self.assertEqual(got, [*want, "This session", "Now"])
 

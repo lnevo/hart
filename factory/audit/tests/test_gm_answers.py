@@ -397,6 +397,8 @@ class Pull(unittest.TestCase):
                 self.assertEqual(decisions_feed.pull(now=self.when), [])
         self.assertEqual(decisions.ticket_ids(self.when), ["T1218-0a1b2c"])
         self.assertEqual(len(decisions.read_jsonl(self.dir / "comments.jsonl")), 1)
+        self.assertEqual(decisions.read_jsonl(self.dir / "info.jsonl"), [])
+        self.assertIn("1 comment(s)", "\n".join(decisions.orient_lines(now=self.when, short=True)))
         self.assertEqual(decisions.recorded(), [])
         lines = "\n".join(decisions.orient_lines(now=self.when))
         self.assertIn("T1218-0a1b2c", lines)
