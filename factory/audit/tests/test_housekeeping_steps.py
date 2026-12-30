@@ -5,9 +5,12 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import subprocess
 import sys
+import tempfile
 import unittest
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -99,6 +102,58 @@ class Steps(unittest.TestCase):
         ok, lines = HK.held_step(HK.Job(self.root, False, late, self.log))
         self.assertEqual((ok, lines[1:]), (False, ["deleted a"]))
         self.assertEqual(late.call_args.kwargs, {"cwd": self.root, "timeout": HK.SWEEP_TIMEOUT})
+
+
+class Reader(unittest.TestCase):
+    def test_orient_gets_a_line_per_trouble_and_nothing_when_all_is_well(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            last = Path(tmp) / "last.json"
+            now = datetime(2026, 12, 26, 12, 0, tzinfo=UTC)
+            self.assertEqual(HK.failed_steps(last, now), [])
+            ok = {"ok": True, "time": "2026-12-26T09:00:00+00:00", "line": "fine"}
+
+            def write(steps: dict) -> None:
+                last.write_text(json.dumps({"steps": steps}), encoding="utf-8")
+
+            write({"sweep": ok, "branches": ok})
+            self.assertEqual(HK.failed_steps(last, now), [])
+            bad = dict(ok, ok=False, line="branches: did not run: x")
+            write({"sweep": ok, "branches": dict(bad, time="2026-12-26T10:00:00+00:00"), "feed": bad, "nope": bad})
+            (line,) = HK.failed_steps(last, now)
+            self.assertIn(
+                "feed failed at 2026-12-26T09:00:00+00:00, branches failed at 2026-12-26T10:00:00+00:00", line
+            )
+            self.assertNotIn("nope", line)
+            waits = {"action": "waiting", "path": "/w/agent-a", "reason": "busy", "since": "2026-12-19T11:00:00+00:00"}
+            (last.with_name("sweep.json")).write_text(json.dumps([waits]), encoding="utf-8")
+            os.utime(last.with_name("sweep.json"), (now.timestamp(), now.timestamp()))
+            self.assertRegex(HK.failed_steps(last, now)[-1], "^For the lead: 1 worktree.* agent-a .busy.; ")
+            for more in ({"reason": "reused", "action": "kept"}, {"reason": "stray", "action": "kept", "since": None}):
+                last.with_name("sweep.json").write_text(json.dumps([waits | more]), encoding="utf-8")
+                os.utime(last.with_name("sweep.json"), (now.timestamp(), now.timestamp()))
+                self.assertIn(f"agent-a ({more['reason']})", HK.failed_steps(last, now)[-1])
+            last.with_name("sweep.json").unlink()
+            write({"sweep": ok, "nope": bad})
+            self.assertEqual(HK.failed_steps(last, now), [])
+            (line,) = HK.failed_steps(last, now + timedelta(hours=22))
+            self.assertIn("over 24 hours ago", line)
+            for wrong in (
+                {},
+                {"nope": ok},
+                {"sweep": dict(ok, ok="yes")},
+                {"sweep": dict(ok, time="soon")},
+                {"sweep": 1},
+            ):
+                write(wrong)
+                self.assertEqual(len(HK.failed_steps(last, now)), 1, wrong)
+                self.assertIn("cannot be read", HK.failed_steps(last, now)[0])
+            write({"sweep": dict(ok, time="9999-12-31T23:59:59-12:00")})
+            self.assertIn("cannot be read", HK.failed_steps(last, now)[0])
+            last.write_text("{broken", encoding="utf-8")
+            self.assertIn("cannot be read", HK.failed_steps(last, now)[0])
+            write({"sweep": ok})
+            with mock.patch.object(HK.json, "loads", side_effect=RecursionError):
+                self.assertIn("cannot be read", HK.failed_steps(last, now)[0])
 
 
 if __name__ == "__main__":

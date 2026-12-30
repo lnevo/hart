@@ -37,10 +37,10 @@ def row(rid: str = "R1", text: str = "A rule.", enforcer: str = '"check:demo"', 
     return ROW.format(id=rid, text=text, enforcer=enforcer, extra=extra)
 
 
-def gone(rid: str = "R90") -> str:
+def gone(rid: str = "R90", text: str = "An old rule.", why: str = "dropped") -> str:
     return (
         f'[[withdrawn]]\nid = "{rid}"\ndate = "2026-12-01"\nwithdrawn = "2026-12-04"\n'
-        f'text = "An old rule."\nwhy = "dropped"\n{MARK}\n'
+        f'text = "{text}"\nwhy = "{why}"\n{MARK}\n'
     )
 
 
@@ -174,6 +174,34 @@ class Marks(Repo):
                 self.assertEqual(self.problems(), want)
                 self.assertEqual(CR.main(), 1 if want else 0)
                 self.assertEqual("the mark was not looked up" in out.getvalue(), name != "answers.jsonl" and not want)
+
+
+class Archive(Repo):
+    def test_an_id_is_used_once_across_both_files(self) -> None:
+        self.write(CR.REGISTRY, row() + row("R90"))
+        self.assertEqual(self.problems(), ["R90: used more than once"])
+        self.write(CR.REGISTRY, row())
+        self.write(CR.ARCHIVE, gone() + gone("R1"))
+        self.assertEqual(self.problems(), ["R1: used more than once"])
+        self.write(CR.ARCHIVE, gone() + gone())
+        self.assertEqual(self.problems(), ["R90: used more than once"])
+
+    def test_an_archived_row_never_changes_or_goes(self) -> None:
+        for text, want in (
+            (gone(text="A new text."), "changed in"),
+            (gone(why="merged into R1"), "changed in"),
+            (gone().replace("2026-12-01", "2026-12-02"), "changed in"),
+            (gone().replace("2026-12-04", "2026-12-05"), "changed in"),
+            (gone("R91"), "removed from"),
+        ):
+            with self.subTest(text=text):
+                self.write(CR.ARCHIVE, text)
+                self.assertEqual(self.problems(), [f"withdrawn R90: {want} {CR.ARCHIVE}"])
+
+    def test_a_row_that_moves_in_does_not_cover_one_that_goes(self) -> None:
+        self.write(CR.REGISTRY, row("R2"))
+        self.write(CR.ARCHIVE, gone("R1"))
+        self.assertEqual(self.problems(), [f"withdrawn R90: removed from {CR.ARCHIVE}"])
 
 
 if __name__ == "__main__":
