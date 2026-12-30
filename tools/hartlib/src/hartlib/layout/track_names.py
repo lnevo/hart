@@ -52,6 +52,7 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 from . import paths
+from .levels import PLAN_GRAPHS as PLAN_GRAPHS
 from .relabel_places import TrackNameError as TrackNameError, relabel_map
 from ..core.errors import FactsError
 
@@ -60,7 +61,6 @@ End = tuple[str, str, str]  # a plan run end: (junction, leg, end key)
 TrackFn = Callable[[Any, str, str], Any]  # _map_pref_tracks' fn(value, form, where): the value to keep
 
 SCHEMATIC = paths.LAYOUT_DATA / "schematic"
-PLAN_GRAPHS = {"lower": "inputs/lower.json", "main_upper": "inputs/main.json"}  # sheet -> its plan graph
 FIELD_FILE = "devices_field.csv"  # beside the schematic folder (hartlib.layout.devices.FIELD_FILE)
 NAME_MAIN = "name_main"  # plan_generated.json: the runs of the lower level main lines
 TRACK_PREFIX = "Track "

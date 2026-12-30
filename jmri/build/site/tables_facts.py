@@ -15,20 +15,20 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import xml.etree.ElementTree as ET  # noqa: E402
 
-from hartlib.layout import bands, level_devices  # noqa: E402
+from hartlib.layout import bands, devices, level_devices, levels, permanent_numbers  # noqa: E402
 import tables_data  # noqa: E402
 from hartlib.layout import parked, railroad_facts  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 
-# Hand-picked examples. Each must still exist in the file in the form the page describes.
-EXAMPLE_SENSOR = "BS K-1"
-EXAMPLE_BLOCK, EXAMPLE_BLOCK_TURNOUT = "OS Switch 13", "Switch 13"
+# Hand-picked examples, by permanent number. Each must still exist in the file in the form the page describes.
+EXAMPLE_SENSOR = "N0096"  # the sensor of this block
+EXAMPLE_BLOCK = "N0057"  # an OS block
 # The switch facts (ADR-021): the example block's closed and thrown legs, which JMRI's paths follow. The generated
 # tables.xml stores no block paths (ADR-029: JMRI works them out from the panel when it loads the file).
 SWITCHES = paths.LAYOUT_DATA / "switches.csv"
-EXAMPLE_SML = ("Mast 40LA", "Mast 24L")
-EXAMPLE_TURNOUT = "Switch 35"
+EXAMPLE_SML = ("N0193", "N0181")
+EXAMPLE_TURNOUT = "N0049"
 EXAMPLE_DETECTORS: tuple[str, ...] = ()  # none is shared since the yard throats went (2026-11-20)
 
 
@@ -187,48 +187,48 @@ def _detectors(root: ET.Element) -> dict:
     return f
 
 
+def _name(number: str, layer: str = "") -> str:
+    """The user name now of the lower level device of a permanent number; of a block's sensor with layer occupancy."""
+    where = "tables_facts.py's example"
+    try:
+        ident = permanent_numbers.id_now({"number": number}, permanent_numbers.read(), layer, "", where)
+        return devices.name_of(devices.user_names(), levels.LOWER_TEXT, ident, where)
+    except railroad_facts.FactsError as exc:
+        raise PageError(str(exc)) from exc
+
+
 def _example_sensor(root: ET.Element) -> tuple[str | None, str, str]:
-    s = _one(
-        [e for e in tables.sensors(root) if e.findtext("userName") == EXAMPLE_SENSOR],
-        f"sensor named {EXAMPLE_SENSOR!r}",
-    )
-    sensor = (s.findtext("systemName"), EXAMPLE_SENSOR, (s.findtext("comment") or "").strip())
+    name = _name(EXAMPLE_SENSOR, "occupancy")
+    s = _one([e for e in tables.sensors(root) if e.findtext("userName") == name], f"sensor named {name!r}")
+    sensor = (s.findtext("systemName"), name, (s.findtext("comment") or "").strip())
     if not sensor[2]:
-        raise PageError(f"tables.xml: sensor {EXAMPLE_SENSOR!r} has no comment, and the page quotes it")
+        raise PageError(f"tables.xml: sensor {name!r} has no comment, and the page quotes it")
     return sensor
 
 
 def _example_block(root: ET.Element) -> dict:
-    b = _one(
-        [e for e in tables.blocks(root) if e.findtext("userName") == EXAMPLE_BLOCK], f"block named {EXAMPLE_BLOCK!r}"
-    )
+    name = _name(EXAMPLE_BLOCK)
+    b = _one([e for e in tables.blocks(root) if e.findtext("userName") == name], f"block named {name!r}")
     try:
-        legs = [
-            r
-            for r in railroad_facts.read_switch_rows(SWITCHES)
-            if r.os_block == EXAMPLE_BLOCK and f"Switch {r.switch}" == EXAMPLE_BLOCK_TURNOUT
-        ]
+        legs = [r for r in railroad_facts.read_switch_rows(SWITCHES) if r.os_block == name]
     except railroad_facts.FactsError as exc:
         raise PageError(str(exc)) from exc
     if len(legs) != 1:
-        raise PageError(
-            f"{SWITCHES.name}: block {EXAMPLE_BLOCK!r} no longer has one row with a closed and a thrown "
-            f"leg for {EXAMPLE_BLOCK_TURNOUT!r}: {legs}"
-        )
+        raise PageError(f"{SWITCHES.name}: block {name!r} no longer has one row with a closed and a thrown leg: {legs}")
     block = {
-        "name": EXAMPLE_BLOCK,
+        "name": name,
         "sensor": b.findtext("occupancysensor") or "",
-        "turnout": EXAMPLE_BLOCK_TURNOUT,
+        "turnout": f"Switch {legs[0].switch}",
         "closed": legs[0].closed_leg,
         "thrown": legs[0].thrown_leg,
     }
     if not block["sensor"]:
-        raise PageError(f"tables.xml: block {EXAMPLE_BLOCK!r} has no occupancy sensor")
+        raise PageError(f"tables.xml: block {name!r} has no occupancy sensor")
     return block
 
 
 def _example_sml(root: ET.Element) -> dict[str, str]:
-    src, dst = EXAMPLE_SML
+    src, dst = map(_name, EXAMPLE_SML)
     sml = _one(
         [
             e
@@ -257,15 +257,11 @@ def _example_sml(root: ET.Element) -> dict[str, str]:
 
 
 def _example_turnout(root: ET.Element) -> tuple[str, str | None, str | None]:
-    t = _one(
-        [e for e in tables.turnouts(root) if e.findtext("userName") == EXAMPLE_TURNOUT],
-        f"turnout named {EXAMPLE_TURNOUT!r}",
-    )
+    name = _name(EXAMPLE_TURNOUT)
+    t = _one([e for e in tables.turnouts(root) if e.findtext("userName") == name], f"turnout named {name!r}")
     if t.get("feedback") != "TWOSENSOR" or not (t.get("sensor1") and t.get("sensor2")):
-        raise PageError(
-            f"tables.xml: turnout {EXAMPLE_TURNOUT!r} no longer reports through two sensors, as the page says"
-        )
-    return (EXAMPLE_TURNOUT, t.get("sensor1"), t.get("sensor2"))
+        raise PageError(f"tables.xml: turnout {name!r} no longer reports through two sensors, as the page says")
+    return (name, t.get("sensor1"), t.get("sensor2"))
 
 
 def _examples(root: ET.Element) -> dict:

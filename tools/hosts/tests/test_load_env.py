@@ -20,6 +20,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 
+root.use("www/scripts")
+from prepare_site import PRIVATE_ADDRESS  # noqa: E402
+
 ROOT = root.REPO_ROOT
 LOAD_ENV = ROOT / "tools/env/load_env.sh"
 EXAMPLE = ROOT / "tools/env/hart.env.example"
@@ -300,7 +303,9 @@ class NoHardCodedHosts(unittest.TestCase):
         )  # why: unit runs force an .invalid value in the environment
         win_host = values["HART_WIN_SSH"].rpartition("@")[2].split(".")[0]
         win_home = values["HART_WIN_USERFILES"].rpartition("/")[0]
-        broker = "" if values["HART_MQTT_BROKER"] in LOOPBACK else values["HART_MQTT_BROKER"]
+        broker = values["HART_MQTT_BROKER"]
+        if broker in LOOPBACK or PRIVATE_ADDRESS.fullmatch(broker):
+            broker = ""
         return [v for v in (broker, win_host, win_home) if len(v) > 4]
 
     def test_scripts_source_load_env(self) -> None:
@@ -337,10 +342,10 @@ class NoHardCodedHosts(unittest.TestCase):
         ]
         self.assertFalse(hits, "a private host value (tools/env/hart.env) is in these lines")
 
-    def test_a_loopback_broker_is_no_private_value_and_any_other_is(self) -> None:
+    def test_a_loopback_or_lan_broker_is_no_private_value_and_any_other_is(self) -> None:
         settings = {"HART_WIN_SSH": "me@made-up-box.example.invalid", "HART_WIN_USERFILES": "/made/up/home/JMRI"}
         hosts = mock.Mock(**{"read_env_file.return_value": settings})
-        for broker, found in (("127.0.0.1", []), ("localhost", []), ("192.0.2.1", ["192.0.2.1"])):
+        for broker, found in (("127.0.0.1", []), ("localhost", []), ("10.1.2.3", []), ("192.0.2.1", ["192.0.2.1"])):
             env = {**settings, "HART_MQTT_BROKER": broker}
             with (
                 self.subTest(broker),

@@ -28,5 +28,5 @@ When a decision has or needs a mockup, publish it as a claude.ai artifact and pa
 - The artifact starts private to the owner, who is its only viewer; agents cannot share it.
 - The page stands alone: no fetch, no remote images or fonts; images as `data:` URIs only.
 - Read the whole file before publishing a mockup the crew made (Astra or Neon).
-- No server details, logins or IP addresses (R4), and never what HART stands for (R4): the page lives on claude.ai.
+- No server details, logins or public IP addresses (R4), and never what HART stands for (R4): the page lives on claude.ai.
 - Mark sample data as sample.

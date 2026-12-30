@@ -2,3 +2,5 @@ column,description,type,required,key,refs,values
 level,"The level's number, from the lowest up. Every other file's level column holds one of these. A level's virtual masts are numbered in its own thousand (hartlib.layout.level_masts.VIRTUAL_BASE).",int,yes,yes,,
 name,"The level's name as text prints it. Its first word is the short name (Lower, Main, Upper).",str,yes,yes,,
 sheet,"The schematic sheet that draws the level: lower (one level only) or main_upper.",enum,yes,,,lower;main_upper
+plan_graph,"The plan graph the sheet is drawn from, under jmri/layouts/hart/data/schematic/. The same on every level of one sheet.",str,yes,,,
+line_code,"The letter before the milepost in an intermediate mast's name (Mast A83), after Furnace A and B. Empty on the lower level, whose names have none.",str,sheet=main_upper,sheet=main_upper,,

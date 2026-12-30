@@ -55,8 +55,6 @@ GROUPS = {
     "LayoutEditor": ("panels", None, None),
     "filehistory": ("end", "File history", "A short record of loads and stores."),
 }
-# What the page calls a band where its title is not the public name.
-BAND_WORDS = {"Lower level": "The lower level", "Main level": "The main level", "Coke Works": "The coke works"}
 
 
 def _panels(band_panels: dict[str, str]) -> dict[str, str]:
@@ -65,7 +63,7 @@ def _panels(band_panels: dict[str, str]) -> dict[str, str]:
         "USS CTC": "The lever machine, a Panel Editor screen.",
         "HART Railroad": "The track diagram, a Layout Editor panel.",
         **{
-            name: f"{BAND_WORDS.get(title, title)} alone, a copy of the track diagram; hidden when the file loads."
+            name: f"The {title.lower()} alone, a copy of the track diagram; hidden when the file loads."
             for name, title in band_panels.items()
         },
         "Dispatcher System": "A Layout Editor panel drawn by the Dispatcher System package.",

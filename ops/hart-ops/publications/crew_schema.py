@@ -52,6 +52,7 @@ DOCX = {
     "scale part": {"lead_items"},
     "crew job": {"photo", "intro", "engine", "steps"},
     "sequence row": {"action"},
+    "map track": {"number", "loads"},
 }
 
 
@@ -103,6 +104,7 @@ def _tracks(where: str, m: dict, map_ids: set) -> list[str]:
             out.append(f"{where}: track row {k} must be an object")
             continue
         out += [f"{where}: track row {k} has no {f}" for f in TRACK_FIELDS if not t.get(f)]
+        _docx(f"{where}: track {t.get('track')!r}", t, "map track", out)
         if t.get("map") and t["map"] not in map_ids:
             out.append(f"{where}: track {t.get('track')!r} links map {t['map']!r}, which is no map")
     return out

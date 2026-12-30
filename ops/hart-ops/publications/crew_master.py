@@ -12,7 +12,7 @@ TT-23 timetable, the spot sheet, EQ-01 and the station map text. Two kinds of re
   from the title block, which the caller passes in (hartops.map_revision.fields). The masters come through
   hartops.operations only, which imports no hartops.map_revision, so hartops.map_revision can import this module.
 - the rebuild_*.py docx scripts read the jobs, colors and timetable through the functions below. A `docx` object in
-  the master holds what only the printed sheet uses (a photo) or wording the sheet prints differently from the site
+  the master holds what only the printed sheet uses (a photo, a map track's permanent number and loads) or wording the sheet prints differently from the site
   (a crew job's intro, engine line or steps, a sequence row's action, EQ-01's lead items); each such wording is an open
   owner question. Colors and the timetable have none: the sheet prints the site's words.
 
@@ -253,6 +253,24 @@ class Swatch(NamedTuple):
 def swatches(master: dict) -> dict[str, Swatch]:
     """The master's destination colours by id ('pink', 'blue', ...), in its order."""
     return {c["id"]: Swatch(c["label"], hex6(c["hex"]), hex6(c["ink"]), c["dest"]) for c in master["colors"]}
+
+
+class TrackIndustries(NamedTuple):
+    """An industry track of a station map: its permanent number, its colour ids and the loads line under its rail."""
+
+    number: str
+    colors: tuple[str, ...]
+    loads: str
+
+
+def track_industries(master: dict, map_id: str) -> list[TrackIndustries]:
+    """The tracks of the master's map `map_id` that have loads (their `docx`), in its order."""
+    (tracks,) = (m["tracks"] for m in master["maps"] if m["id"] == map_id)
+    return [
+        TrackIndustries(t["docx"]["number"], tuple(t["colors"]), "  ·  ".join(t["docx"]["loads"]))
+        for t in tracks
+        if "docx" in t
+    ]
 
 
 def fill_hex(master: dict, color_id: str) -> str:

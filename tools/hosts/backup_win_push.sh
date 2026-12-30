@@ -49,7 +49,7 @@ FOLDERS=(
   "secrets-sts-mac|$MAIN/external/sts-docker-data/config"  # access tokens; ~/.config/hart holds only links to these two
   "secrets-sts-sandbox|$MAIN/external/sts-docker-data/sandbox/config"
   "secrets-env|$MAIN/.env.local"
-  "secrets-hart-env|$MAIN/tools/env/hart.env"  # the LAN addresses and Windows login (R4)
+  "secrets-hart-env|$MAIN/tools/env/hart.env"  # the host addresses and Windows login (R4)
 )
 if [[ -n "${BACKUP_WIN_FOLDERS:-}" ]]; then  # tests: newline-separated name|folder lines
   FOLDERS=()

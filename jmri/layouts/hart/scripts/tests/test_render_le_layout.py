@@ -279,11 +279,12 @@ class PanelErrors(unittest.TestCase):
         from PIL import Image
         from unittest import mock
 
+        from hartlib.layout import paths
+
+        src = paths.REPO_TABLES_XML  # the views name its blocks
         with tempfile.TemporaryDirectory() as d:
-            src = Path(d) / "panel.xml"
-            src.write_text(PANEL, encoding="utf-8")
             widths = {}
-            for scale in ("1", "4"):
+            for scale in ("0.5", "1"):
                 out = Path(d) / f"s{scale}"
                 out.mkdir()
                 with (
@@ -299,7 +300,7 @@ class PanelErrors(unittest.TestCase):
                     self.assertEqual(opts.fixed_scale, float(scale))
                 with Image.open(out / "hart_ctc_01_overview.png") as im:
                     widths[scale] = im.width
-            self.assertGreater(widths["4"], widths["1"])
+            self.assertGreater(widths["1"], widths["0.5"])
 
     def test_all_views_refuses_one_view_options(self):
         for extra in (["o.png"], ["--title", "T"], ["--subtitle", "S"], ["--xwin", "0", "5"]):

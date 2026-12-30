@@ -69,7 +69,7 @@ Sub-projects 1 to 3:
 
 - The owner's read of #3650 (draft).
 - `panel-tracer.md` no longer allows a read-only `ssh pi` (#3657). `.claude/hooks/subagent_guard.py`, `guards.json` and `brief-reference.md:47` still allow read-only ssh for the read-only agents.
-- The 25 enforcer test files were reviewed on 2026-12-30. They cost about 45 of the 145 job-seconds of the `checks` step, so they are not the 2 minutes. The owner has four choices to make: entries that do not test their ruling (R10, R21), files to take out of CI, a trim of the two deploy-gate files, and the LAN-address half of `test_private_hosts`.
+- The 25 enforcer test files were reviewed on 2026-12-30. They cost about 45 of the 145 job-seconds of the `checks` step, so they are not the 2 minutes. The owner's four decisions (D1230-c7af) are carried out: the entries that did not test their ruling (R10, R21, R74) are gone, six files left CI, CI runs four classes of the two deploy-gate files, and private LAN addresses are fine in tracked files (R4).
 - `make triage` is deleted (#3660). `handoff-notes.md` says a Codex review's findings go through a lane run, and `lane.js` has no input for outside findings.
 - A failed guard no longer cancels the run, and `unit_order.py` is removed (#3662). Nobody has watched a real failed-guard run on GitHub since. The comment at `factory/agent/report_cards_project.py:87` about cancelled runs will go stale.
 - `/done` no longer lists the paths that got a high review. They get the depth the `lane` workflow picks unless added to `factory/ci/risky_paths.csv`.

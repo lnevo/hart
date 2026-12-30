@@ -40,7 +40,7 @@ import publish_draft as pd
 from hartlib.core import paths
 from hartlib.core.errors import HartlibError
 from hartlib.core.files import write_atomic
-from hartlib.layout import block_lengths, device_ids, devices, layer_files, wiring
+from hartlib.layout import block_lengths, device_ids, devices, layer_files, levels, wiring
 from hartlib.layout import permanent_numbers as pn
 from hartlib.layout.permanent_numbers import device_of
 from hartlib.layout.relabel_places import relabel_map
@@ -279,8 +279,8 @@ def switch_rails(nodes: Mapping[str, Mapping[str, Any]]) -> dict[str, int]:
     is +1 for a train that leaves by the leg eastward."""
     at = {(*node["xy"], node["z"]): element for element, node in nodes.items()}
     rails = {}
-    for sheet, graph in (("lower", main_route.LOWER_LEVEL_GRAPH), ("main_upper", main_route.GRAPH)):
-        g, node_ref = main_route.prepared({}, sheet, graph)
+    for sheet in levels.PLAN_GRAPHS:
+        g, node_ref = main_route.prepared({}, sheet)
         opts = layer_files.merged(pd.DATA, main=False)[sheet] | {"main_route": None}
         if sheet == "main_upper":
             opts["main_route"] = main_route.route(main_route.Plan(g, node_ref), main_route.read_lines(sheet))

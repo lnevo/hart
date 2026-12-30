@@ -1,4 +1,4 @@
-level,name,sheet
-1,lower level,lower
-2,main,main_upper
-3,upper,main_upper
+level,name,sheet,plan_graph,line_code
+1,lower level,lower,inputs/lower.json,
+2,main,main_upper,inputs/main.json,A
+3,upper,main_upper,inputs/main.json,B
