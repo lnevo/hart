@@ -6,8 +6,8 @@ Part C of [`RERUN_PLAN.md`](RERUN_PLAN.md). Every CV write on the main for speed
 through `jmri/layouts/hart/scripts/speedmatch/pom_guard.py`; `pom_write.py` next to it is the
 only thing that sends one, from inside the Pi's JMRI. Tests:
 `jmri/layouts/hart/scripts/tests/test_pom_guard.py`, `test_pom_guard_ledger.py`,
-`test_pom_guard_refusals.py` and `test_pom_guard_roster.py`, with `pom_guard_fixture.py` (run by `./factory/check.sh` as part of
-`unit-jmri`, and by CI).
+`test_pom_guard_refusals.py` and `test_pom_guard_roster.py`, with `pom_guard_fixture.py` (run with `make test`, or by a local
+`./factory/check.sh` as part of `unit-jmri`; CI does not run them).
 
 ## How a write reaches the decoder
 

@@ -200,7 +200,7 @@ Each disc is one object, lit on ports A, B, C (STOP, APPROACH, CLEAR). It starts
 | 36RB | T | Main | Stop | Switch 35 |
 | 36RB | B | Diverged | Stop | Switch 35 |
 | 38LA | | Main | Stop | Switch 37 Helix Inner |
-| 38LB | | Diverged | Stop | Switch 37 McKeesport |
+| 38LB | | Diverged | Stop | Switch 37 K-2 |
 | 40LA | T | Main | Stop | Switch 39 |
 | 40LA | B | Diverged | Stop | Switch 39 |
 | 40LB | T | Main | Stop | Switch 39 Helix Outer |

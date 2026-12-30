@@ -1,6 +1,6 @@
 # Switch facts
 
-Where the facts about each switch, mast and control point live, how to change one, and the check that holds the Layout Editor, the CATS desks, the USS CTC and the website indexes to them.
+Where the facts about each switch, mast and control point live, how to change one, and the check that holds the Layout Editor, the CATS desks and the website indexes to them.
 
 ## The files
 
@@ -26,7 +26,7 @@ Switch numbers are the plate numbers and are unique across the whole railroad, e
 
 **Level** is held twice only where it is a fact of its own: per switch and per control point. Everything else takes it from those (`layout_facts.lower_level_row_levels`): a switch's turnout, LCC alias and feedback sensors take the switch's; an OS block or a block a switch leg leads to takes its switch's (a Layout Editor throat block such as Track S-R West through its track, by their shared occupancy sensor); any other mast, head, block or sensor takes its `cp`'s. A line block's `cp` lists the places it joins (the stations of its end switches, or their control points, plus a station whose `tracks` names it; owner 2026-11-21), and takes their level when they agree; a block in no place gets the one level of the blocks its paths join. There is no district column: nothing groups control points yet (one desk, one Dispatcher). When the new levels need one, it goes beside `level` on the control-point files (`stations.csv`, `interlockings.csv`).
 
-Track names are the CATS occupancy names (`Track S-R`). A Layout Editor throat block such as `Track S-R West`, on the same occupancy sensor, counts as `Track S-R`. `jmri/build/schematic/build_cats_panel.py` takes each CATS Normal leg, inversion, turnout binding and mast name from these files and `tables.xml`, and `gen_ctc_track_plan.py` takes the USS lever columns, points dots, signal icons and station plates. CATS plant cells for the USS board are in `uss_board_plants.csv`; the generated desks take block names from `tables.xml` and the device master.
+Track names are the CATS occupancy names (`Track S-R`). A Layout Editor throat block such as `Track S-R West`, on the same occupancy sensor, counts as `Track S-R`. `jmri/build/schematic/build_cats_panel.py` takes each CATS Normal leg, inversion, turnout binding and mast name from these files and `tables.xml`. The generated desks take block names from `tables.xml` and the device master.
 
 ## Three views of a switch
 
@@ -43,11 +43,7 @@ Exceptions are made only on purpose, each with its reason beside it:
 | 13 | Barn (diverging, leg C) is the normal, closed route | wired so (Peco #7 curved, left-hand) |
 | 1, 33 | the main runs through the diverging leg | closed is the straight leg, shown Normal; both start up thrown in the field. Nothing in JMRI sets them; `diagnose_turnout_states.py` flags 1 or 33 when not thrown |
 | 37, 39 | continuous running on the lower level needs them thrown | they start up normal, toward the helix |
-| 115 | diverging leg drawn level (`level_leg`) | straight-level puts Track 101B-111's climb in the Track 113 siding's CATS desk cell; may flip whichever way the plugin needs. Without it the plugin reports a desk fault (two blocks in one cell) |
-| 233, 237 | diverging leg drawn level (`level_leg`) | earlier owner choice; removing either leaves the desks unchanged (2026-11-20) |
-| 235, 239 | diverging leg drawn level (`level_leg`) | straight-level widens the upper level past the desk and the Layout Editor panel; may flip whichever way the plugin needs. Without them the desk build stops: the desk is wider than its window |
-| 243 | its crossover is drawn at 45.8 degrees | owner accepted (2026-11-18) |
-| 121, 125 | 121B's and 125B's straight leg is the crossover's diagonal | one crossover each on the ground (owner, 2026-11-19; were 121/123 and 127/131): the plugin pairs halves joined B to C (schematic-maps 0.1.42), so each half is closed on its through track |
+| 103, 111 | diverging leg drawn level (`level_leg`) | the spurs' sides (owner-approved draft v9, 2026-12-28) |
 
 ## Changing a switch
 
@@ -59,19 +55,16 @@ Exceptions are made only on purpose, each with its reason beside it:
 
 ## Changing a mast
 
-- **Rename** (as 32L to 16R, PR #441): rename it in PanelPro and Store (`make tables-pull`), change its row's `user_name` in the device master and apply it (ADR-005, `wiki/pipelines/public-names.md`). `mast_cells.csv` names it by its permanent number and needs no edit. If it is on the CATS desk, run `make desks` and `gen_ctc_track_plan.py`. Then rebuild the derived files that `check.sh` names as stale: `www/scripts/build_tables_browser.py`, `jmri/build/site/build_layout_index.py`, then `jmri/build/site/build_cats_layout_index.py`.
-- **Move on the desk:** change its `x`, `y` or `edge` in `mast_cells.csv` (these cells fed the archived hand-wired desks and the USS board; the generated desks place masts from the schematic), then run `gen_ctc_track_plan.py`. The check fails if either desk has another lamp in that cell or the mast's heads in `tables.xml` do not fit its `uss_kind`.
-
+- **Rename** (as 32L to 16R, PR #441): rename it in PanelPro and Store (`make tables-pull`), change its row's `user_name` in the device master and apply it (ADR-005, `wiki/pipelines/public-names.md`). `mast_cells.csv` names it by its permanent number and needs no edit. If it is on the CATS desk, run `make desks`. Then rebuild the derived files that `check.sh` names as stale: `www/scripts/build_tables_browser.py`, `jmri/build/site/build_layout_index.py`, then `jmri/build/site/build_cats_layout_index.py`.
 ## Rename checklist (a track, block or mast)
 
 1. **PanelPro:** rename it, Store, then `make tables-pull`. `jmri/layouts/hart/output/tables.xml` is the one tables file (ADR-008, ADR-014); nothing renames there by script.
 2. **Device master:** apply the rename to the row's `user_name` in the device master (ADR-005, `wiki/pipelines/public-names.md`). The old name is no longer anything's. Do not add an identity row for a hidden throat block (Track S-R West and the others); `tables.xml` holding the block is what makes it current.
 3. **Data files** that key on the name: the wiring CSVs under `docs/wiring/`. `mast_cells.csv` and `switches.csv` name masts and legs by permanent number and need no edit.
-4. **CATS:** the desks are generated, so nothing is renamed in them. After the data files above are changed, run `make desks` (writes and validates `HART_CTC.xml` and `HART_ABS.xml`) and `gen_ctc_track_plan.py` (USS plant cells: `uss_board_plants.csv`).
-5. **Dispatcher:** traininfo files carry block names; regenerate them in PanelPro (Dispatcher System) if a station block was renamed.
-6. **Derived files:** run `www/scripts/build_tables_browser.py`, `jmri/build/site/build_layout_index.py` and `jmri/build/site/build_cats_layout_index.py`.
-7. **Speed-match logs:** if a block on a test route, or its sensor, was renamed, run `python3 jmri/layouts/hart/scripts/speedmatch/build_routes.py` (its `--check` in `check.sh` fails until then). Then convert the speed-match logs and data recorded before the rename, as `speedmatch/rename_extension_tracks.py` does for the 2026-11-13 extension tracks. The analysis stops on a log with a sensor that is not on its route, and names that sensor.
-8. **Check:** `./factory/check.sh`. `factory/audit/check_name_copies.py` lists every hand-kept copy of the old name (file and line) in code, data and site pages. Change each one to the new name, or better, look it up from the data. Markdown is prose and is not read. A dated record that must keep the old name goes in its `ALLOW`, with the reason.
+4. **CATS:** the desks are generated, so nothing is renamed in them. After the data files above are changed, run `make desks` (writes and validates `HART_CTC.xml` and `HART_ABS.xml`).
+5. **Derived files:** run `www/scripts/build_tables_browser.py`, `jmri/build/site/build_layout_index.py` and `jmri/build/site/build_cats_layout_index.py`.
+6. **Speed-match logs:** if a block on a test route, or its sensor, was renamed, run `python3 jmri/layouts/hart/scripts/speedmatch/build_routes.py` (its `--check` in `check.sh` fails until then). Then convert the speed-match logs and data recorded before the rename, as `speedmatch/rename_extension_tracks.py` does for the 2026-11-13 extension tracks. The analysis stops on a log with a sensor that is not on its route, and names that sensor.
+7. **Check:** `./factory/check.sh`. `factory/audit/check_name_copies.py` lists every hand-kept copy of the old name (file and line) in code, data and site pages. Change each one to the new name, or better, look it up from the data. Markdown is prose and is not read. A dated record that must keep the old name goes in its `ALLOW`, with the reason.
 
 The speed-match routes (`speedmatch/analyze.py`) hold only the running order of blocks, by lower level device ID (naming-layers step 6). `build_routes.py` writes each block's name from the name store and its occupancy sensor from `tables.xml` into `speedmatch/routes.json`, with the IDs, which `analyze.py` reads with the standard library only, since the Pi's speed-match live publisher has neither hartlib nor `tables.xml`.
 
@@ -83,19 +76,15 @@ The speed-match routes (`speedmatch/analyze.py`) hold only the running order of 
 ## Adding a level
 
 - **Data:** add `switches.csv` rows with the new `level` value and new switch numbers (numbers are never reused), and `interlockings.csv` rows with that level for its interlockings (the level checks in `layout_facts.py` and `check_layout_facts.py` read the lower level's control points only so far: level-unification step 4).
-- **CATS:** the desks are generated from the schematic (`make desks`); for the USS board put the plant cells in `uss_board_plants.csv` and give each mast a `mast_cells.csv` row.
-- **USS CTC:** this is not automatic. The board is one row of lever columns, column (N - 1) / 2 for plate N. A plate number no switch uses gets a blank column. How a second level fits the machine (a wider board, a second panel, its own columns) is a design decision still to be made. Until then `gen_ctc_track_plan.py` stops when `switches.csv` holds a level outside `USS_LEVELS`.
+- **CATS:** the desks are generated from the schematic (`make desks`).
 
 ## What the check covers
 
 `jmri/build/schematic/check_layout_facts.py`, in `factory/check.sh`:
 
 - **Layout Editor:** turnout hardware and DCC address, layout turnout name and OS block, the leg the continuing sense closes to, and the stored block paths for both legs.
-- **CATS desks** (`HART_CTC.xml`, `HART_ABS.xml`): the turnout on each plant, where the close and throw legs lead, which leg is Normal, that every desk block is a Layout Editor block, and that each named lamp is the `mast_cells.csv` mast for that cell and edge.
-- **Masts:** each `mast_cells.csv` mast is in the device master and `tables.xml`, with one head (the one named) for d1 and two for h2.
+- **CATS desks** (`HART_CTC.xml`, `HART_ABS.xml`): the turnout on each plant, where the close and throw legs lead, which leg is Normal, that every desk block is a Layout Editor block, and that each visible lower level mast of `masts.csv` has one lamp, on the edge of the block it protects.
 - **Levels:** a control point's switches are on its level, every block's control point agrees with the switches whose legs reach it (throat blocks included), every `cp` has a row, and every mast and block resolves to one level.
-- **USS CTC:** each code button's turnout, OS sensors, lever and signal levers. In both copies of the panel, each column's lever and points dot, and the track jewels and labels matching a fresh build from the CATS desk.
-
 `KNOWN` in the check lists differences already reported to the owner, each by its exact message. They print without failing. Any other message fails, even on the same switch or track, and an entry that stops happening fails until someone removes it.
 
 Derived files with a `--check` in `check.sh`: `www/data/tables-browser.json`, `www/data/layout-index.json` and `www/data/layout-index-cats.json` (the three JSON files are not committed since 2026-11-25, [ADR-036](../decisions/ADR-036-generated-views-not-committed.md): `--check` builds each in memory and runs its checks). The two committed layout PNGs carry a `render-inputs-sha256` stamp (`jmri/build/site/png_stamp.py`), a hash of what each is drawn from (panel geometry or desk track plan, and the renderer), so a PNG that needs re-rendering fails too; pixels are not compared because the renderers' fonts differ by machine; the CATS desks by `jmri/build/schematic/build_cats_panel.py --check`. Also `jmri/layouts/hart/data/schematic/signals.json` (both sections), by `jmri/build/schematic/build_signals.py --check` (from the `schematic/masts.csv`, each run checked against the plan graph in `schematic/inputs/`; skipped with a notice when the plugin submodule is absent, CI checks it out). The hand-kept device JSON and the two stale Designer CSVs are gone (2026-11-14); the layout index reads its devices from `tables.xml`. Hand-kept copies of track, block and mast names are held by `factory/audit/check_name_copies.py` (see the rename checklist).
