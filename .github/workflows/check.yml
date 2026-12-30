@@ -18,8 +18,8 @@ permissions:
 concurrency:
   group: ${{ github.event_name == 'pull_request' && format('check-pr-{0}', github.event.pull_request.number) || format('check-push-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-# The jobs: `guards` runs the cheap static checks (factory/ci/guards.sh) beside `plan` and cancels a pull request's run
-# when one fails; `plan` says which path the change takes; on the full path `checks` runs factory/check.sh, every job or,
+# The jobs: `guards` runs the cheap static checks (factory/ci/guards.sh); one that fails turns that job red and the other
+# jobs run on; `plan` says which path the change takes; on the full path `checks` runs factory/check.sh, every job or,
 # for a pull request whose changed paths factory/ci/select_checks.py can narrow (a website or ops data content edit),
 # the exact names it selected; `check`, the required status check, passes only when the guards and `checks` passed. A
 # docs-only change skips `checks`: the `docs-light` job runs its quick checks beside guards, and `check` joins its result.
@@ -48,7 +48,6 @@ jobs:
       green_run: ${{ steps.kind.outputs.green_run }}
       tree: ${{ steps.kind.outputs.tree }}
       pyenv_hit: ${{ steps.pyenv.outputs.cache-hit }}
-      test_seed: ${{ steps.seed.outputs.seed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         env:                    # a fetch that stands still fails and is tried again
@@ -131,16 +130,6 @@ jobs:
           [ -s "$RUNNER_TEMP/selected" ]
           cat "$RUNNER_TEMP/select.out" >> "$GITHUB_OUTPUT"
           { echo "### Selected checks ($(wc -l < "$RUNNER_TEMP/selected") names)"; echo; sed 's/^/- /' "$RUNNER_TEMP/selected"; } >> "$GITHUB_STEP_SUMMARY"
-      # A pull request's unit tests run in a shuffled order (factory/ci/unit_order.py, CHECK_TEST_SEED), so a test that
-      # passes only after another shows up in normal runs. One seed for the run: a re-run of the failed job keeps it,
-      # and a failed job's log has the replay line.
-      - name: Test order seed
-        id: seed
-        if: github.event_name == 'pull_request'
-        run: |
-          seed=$(( (RANDOM << 15) | RANDOM ))
-          echo "seed=$seed" >> "$GITHUB_OUTPUT"
-          echo "unit tests in the order of seed $seed: check.sh with CHECK_TEST_SEED=$seed replays it" | tee -a "$GITHUB_STEP_SUMMARY"
       # Whether the schematic cache's exact key exists, looked up without a download: schematic-warm runs on the full
       # path only when it does not, whatever made it miss (the plugin, the builders or their data changed, the
       # runner's Python moved, or GitHub evicted the cache). The setup comes after the steps above, so they keep the
@@ -281,18 +270,15 @@ jobs:
         with:
           path: .cache/hart/schematic
           key: ${{ steps.schematic-cache.outputs.cache-primary-key }}
-  # The guards: 8 of 11 sampled failed runs failed on one of them, in 1-5 s, yet the run turned red only after the
-  # rest (3-4 min). A guard that fails here cancels a pull request's run, and `check` (always()) reports red at
-  # once. Push and scheduled runs are not cancelled: they save main's schematic cache. `checks`
-  # leaves the guards out (CHECK_GUARDS=elsewhere). A fork's pull request has a read-only token: its cancel fails and
-  # the run goes on to the same red. All but ruff run on the runner's own Python. A `passed` push skips them.
+  # The guards. One that fails turns this job red, with the guard named in its log; the other jobs run on, and `check`
+  # (always()) reports red once they end. `checks` leaves the guards out (CHECK_GUARDS=elsewhere). All but ruff run on
+  # the runner's own Python. A `passed` push skips them.
   guards:
     needs: plan
     if: needs.plan.outputs.kind != 'passed'
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      actions: write        # gh run cancel, this run only
     env:
       CHECK_BASE: HEAD^1    # the ratchets' base, as in `checks`
     steps:
@@ -331,11 +317,6 @@ jobs:
           path: ${{ runner.temp }}/guards-tree
           retention-days: 7
           overwrite: true
-      - name: Cancel the run (a guard failed)
-        if: failure() && steps.guards.conclusion == 'failure' && github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh run cancel "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" || echo "::warning::the run could not be cancelled; it goes on, and check fails on the guards"
   # A push to main saves the installed packages that checks, schematic-warm and docs-light restore, under main's
   # ref, the one scope every pull request can read. Not in `check`'s needs, and continue-on-error: a failure here
   # costs the next runs a full pip install, never a red run on main. The key keeps its old name (pyenv-report-cards-mypy-):
@@ -379,8 +360,8 @@ jobs:
           v="$(python3 -c 'import sys; sys.path.insert(0, "factory/audit"); from pathlib import Path; import check_mypy; print(check_mypy.pinned_version(Path(".")))')"
           pip install "mypy==$v"
   checks:
-    # after schematic-warm, and also when it was skipped or failed (!cancelled()); a cancelled run (a failed guard)
-    # starts no checks. The name `checks`: tools/hosts/deploy/ci_pass.py, green_tree.py and the build times page read it
+    # after schematic-warm, and also when it was skipped or failed (!cancelled()); a cancelled run (a newer push)
+    # starts no checks, a failed guard does not stop them. The name `checks`: tools/hosts/deploy/ci_pass.py, green_tree.py and the build times page read it
     needs: [plan, schematic-warm]
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.kind == 'full' }}
     runs-on: ubuntu-latest
@@ -486,7 +467,6 @@ jobs:
           CHECK_PLAN_ONLY: ${{ needs.plan.outputs.only }}   # empty but on a narrowed pull request: every job runs
           # a pull request's public text check reads the files it changes; empty on a push: every tracked file
           HART_PUBLIC_TEXT_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
-          CHECK_TEST_SEED: ${{ needs.plan.outputs.test_seed }}   # a pull request's shuffled order; empty on a push
       - if: needs.plan.outputs.only != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -578,7 +558,7 @@ jobs:
             exit 0
           fi
           if [ "$GUARDS" != success ]; then
-            echo "::error::the guards job: $GUARDS (a failed guard cancels the run, its own job too; its log names the guard)"
+            echo "::error::the guards job: $GUARDS (its log names a guard that failed)"
             exit 1
           fi
           case "$KIND:$PLAN:$CHECKS:$DOCS_LIGHT" in

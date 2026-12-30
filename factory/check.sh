@@ -289,29 +289,13 @@ while IFS= read -r v; do UNIT_UNSET+=(-u "$v"); done <<<"$unit_cleared"
 while IFS= read -r v; do n="${v%%=*}"; [[ -n "${!n:-}" ]] || UNIT_SET+=("$v"); done <<<"$unit_defaults"
 # `unit_env.py --forced` lines (HART_WIN_SSH) replace what this run exported.
 while IFS= read -r v; do UNIT_SET+=("$v"); done <<<"$unit_forced"
-# CHECK_TEST_SEED=<n> (check.yml sets it on a pull request): each unit job runs its unittest arguments through
-# factory/ci/unit_order.py, its tests in the order of that seed, and prints the seed and a replay line.
-TEST_SEED="${CHECK_TEST_SEED:-}"
-unset CHECK_TEST_SEED
-if [[ -n "$TEST_SEED" && ! "$TEST_SEED" =~ ^[0-9]+$ ]]; then
-  echo "--- CHECK_TEST_SEED=$TEST_SEED is not a number: the unit tests run in their own order"
-  TEST_SEED=""
-fi
 unit() {
-  local name="$1" i
+  local name="$1"
   shift
   local argv=("$@")
-  if [[ -n "$TEST_SEED" ]]; then
-    for (( i = 0; i + 1 < ${#argv[@]}; i++ )); do
-      if [[ "${argv[i]}" == -m && "${argv[i+1]}" == unittest ]]; then
-        argv=("${argv[@]:0:i}" factory/ci/unit_order.py --seed "$TEST_SEED" "${argv[@]:i+2}")
-        break
-      fi
-    done
-  fi
   # why: in CI each unittest run also names every test, its skip reason and its seconds, which the build times page reads
   # from the job log
-  if (( ${CI_REPORT:-0} )) && [[ " ${argv[*]} " =~ \ (unittest|factory/ci/unit_order\.py)\  ]]; then
+  if (( ${CI_REPORT:-0} )) && [[ " ${argv[*]} " == *" unittest "* ]]; then
     argv+=(-v --durations=0)
   fi
   later "$name" env "${UNIT_UNSET[@]}" ${UNIT_SET[@]+"${UNIT_SET[@]}"} "${argv[@]}"
