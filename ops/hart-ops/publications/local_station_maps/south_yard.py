@@ -11,7 +11,7 @@ from typing import NamedTuple
 
 from PIL import Image, ImageDraw, ImageFont
 
-from plan_names import printed
+from plan_names import bare, printed, station
 
 from .kit import (
     ARIAL_BOLD,
@@ -121,8 +121,8 @@ def _draw_main_west(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -> None:
     """Main West across the sheet, stopping before the track-label column, named at both ends."""
     y = g.ys[0]
     _line(draw, (g.x_left, y), (g.x_right, y), w=RAIL_W)
-    _label(draw, (g.me_east_label_x, y - 18), "Main West", fonts.track, anchor="mm")
-    _label(draw, (g.wl_label_x, y - 18), "Main West", fonts.track, anchor="mm")
+    _label(draw, (g.me_east_label_x, y - 18), bare("N0099"), fonts.track, anchor="mm")
+    _label(draw, (g.wl_label_x, y - 18), bare("N0099"), fonts.track, anchor="mm")
     _arrow(draw, (g.x_left, y), direction="left", size=14)
     _label(draw, (g.x_left + 2, y - 26), "to Brick", fonts.note, anchor="lt", fill=INK)
     _arrow(draw, (g.x_right, y), direction="right", size=14)
@@ -145,7 +145,7 @@ def _draw_main_east(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -> None:
     _line(draw, g.me_foot, (g.x_right, y_me), w=RAIL_W)
     _line(draw, g.me_foot, g.turn, w=RAIL_W)
     _line(draw, (g.x_left, y_west), g.turn, w=RAIL_W)
-    _label(draw, (g.me_east_label_x, y_me - 18), "Main East", fonts.track, anchor="mm")
+    _label(draw, (g.me_east_label_x, y_me - 18), bare("N0098"), fonts.track, anchor="mm")
     _label(draw, (g.wl_label_x, y_west - 18), "Main East", fonts.track, anchor="mm")
     _arrow(draw, (g.x_right, y_me), direction="right", size=14)
     _label(draw, (g.x_right - 2, y_me - 26), "to East End", fonts.note, anchor="rb", fill=INK)
@@ -161,41 +161,41 @@ def _draw_barn(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -> None:
     _dot(draw, g.barn_bot, r=DOT_R)
     mid_x = (g.barn_top[0] + g.barn_bot[0]) / 2
     _sw_badge(draw, (mid_x - 40, (g.barn_top[1] + g.barn_bot[1]) / 2), printed("N0047"), fonts.sw)
-    _label(draw, (mid_x, g.barn_bot[1] + 36), "Barn", fonts.cp, anchor="mm")
+    _label(draw, (mid_x, g.barn_bot[1] + 36), station("st:barn"), fonts.cp, anchor="mm")
 
 
 def _draw_engine_terminal(
-    draw: ImageDraw.ImageDraw, g: _Yard, et_font: ImageFont.FreeTypeFont, sw_font: ImageFont.FreeTypeFont
+    draw: ImageDraw.ImageDraw, g: _Yard, eh_font: ImageFont.FreeTypeFont, sw_font: ImageFont.FreeTypeFont
 ) -> None:
-    """ET-1 and ET-2 off a short ladder from West Lead; ET-3 a spur off ET-2."""
+    """EH-1 and EH-2 off a short ladder from West Lead; EH-3 a spur off EH-2."""
     lead_y = g.lead_y
     takeoff = ((g.barn_top[0] + g.top[0]) / 2, lead_y)
     stub_gap = 2 * DOT_R + 4
-    et3_y = lead_y - stub_gap
-    et2_y = lead_y - 2 * stub_gap
-    et1_y = lead_y - 3 * stub_gap
+    eh3_y = lead_y - stub_gap
+    eh2_y = lead_y - 2 * stub_gap
+    eh1_y = lead_y - 3 * stub_gap
 
     def stub_ladder_x(y: float) -> float:
         return takeoff[0] - (lead_y - y) * LADDER_SLOPE
 
-    # The ladder climbs only to ET-2 and ET-1.
-    _line(draw, takeoff, (stub_ladder_x(et1_y), et1_y), w=RAIL_W)
+    # The ladder climbs only to EH-2 and EH-1.
+    _line(draw, takeoff, (stub_ladder_x(eh1_y), eh1_y), w=RAIL_W)
     stub_end = max(min(g.barn_top[0] - 24, takeoff[0] - 90), g.x_left + 28)
-    for et_num, sy in ((1, et1_y), (2, et2_y)):
+    for number, sy in (("N0089", eh1_y), ("N0090", eh2_y)):
         _line(draw, (stub_ladder_x(sy), sy), (stub_end, sy), w=RAIL_W)
-        _label(draw, (stub_end - 4, sy), f"ET-{et_num}", et_font, anchor="rm", fill=INK)
+        _label(draw, (stub_end - 4, sy), bare(number), eh_font, anchor="rm", fill=INK)
 
-    # ET-3 splits off ET-2 just west of the ladder and drops down-left at 45°.
-    spur_on_et2 = (stub_ladder_x(et2_y) - (2 * DOT_R + 8), et2_y)
-    et3_sx = spur_on_et2[0] - (et3_y - et2_y)
-    _line(draw, spur_on_et2, (et3_sx, et3_y), w=RAIL_W)
-    _line(draw, (et3_sx, et3_y), (stub_end, et3_y), w=RAIL_W)
-    _label(draw, (stub_end - 4, et3_y), "ET-3", et_font, anchor="rm", fill=INK)
+    # EH-3 splits off EH-2 just west of the ladder and drops down-left at 45°.
+    spur_on_eh2 = (stub_ladder_x(eh2_y) - (2 * DOT_R + 8), eh2_y)
+    eh3_sx = spur_on_eh2[0] - (eh3_y - eh2_y)
+    _line(draw, spur_on_eh2, (eh3_sx, eh3_y), w=RAIL_W)
+    _line(draw, (eh3_sx, eh3_y), (stub_end, eh3_y), w=RAIL_W)
+    _label(draw, (stub_end - 4, eh3_y), bare("N0091"), eh_font, anchor="rm", fill=INK)
 
     for number, spot, badge_at in (
         ("N0024", takeoff, (takeoff[0] + 4, lead_y + 30)),
-        ("N0028", (stub_ladder_x(et2_y), et2_y), (stub_ladder_x(et2_y) + 44, et2_y)),
-        ("N0025", spur_on_et2, (spur_on_et2[0] + 12, et3_y + 8)),
+        ("N0028", (stub_ladder_x(eh2_y), eh2_y), (stub_ladder_x(eh2_y) + 44, eh2_y)),
+        ("N0025", spur_on_eh2, (spur_on_eh2[0] + 12, eh3_y + 8)),
     ):
         _dot(draw, spot, r=DOT_R)
         _sw_badge(draw, badge_at, printed(number), sw_font)

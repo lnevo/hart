@@ -53,6 +53,7 @@ from hart_pub_helpers import (  # noqa: E402
     set_page_size,
 )
 import station_compass  # noqa: E402
+from plan_names import station  # noqa: E402
 
 import local_station_maps  # noqa: E402
 
@@ -154,7 +155,7 @@ class StationMap:
 MAPS: list[StationMap] = [
     StationMap(
         "west_yard",
-        "West Yard",
+        station("st:west-yard"),
         "SM-02",
         REV_A,
         DOCS / "Neville_Island_Station_Map_West_Yard.docx",
@@ -162,7 +163,7 @@ MAPS: list[StationMap] = [
     ),
     StationMap(
         "south_yard",
-        "South Yard",
+        station("st:south-yard"),
         "SM-03",
         REV_A,
         DOCS / "Neville_Island_Station_Map_South_Yard.docx",
@@ -170,7 +171,7 @@ MAPS: list[StationMap] = [
     ),
     StationMap(
         "industries",
-        "East End",
+        station("st:east-end"),
         "SM-04",
         REV_A,
         DOCS / "Neville_Island_Station_Map_East_End.docx",

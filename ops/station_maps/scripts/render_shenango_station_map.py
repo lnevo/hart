@@ -32,7 +32,7 @@ from sheet_kit import Point  # noqa: E402
 ROOT = paths.REPO_ROOT
 use(sheet_kit.PUBLICATIONS_REL)
 import station_compass  # noqa: E402
-from plan_names import printed  # noqa: E402
+from plan_names import printed, station  # noqa: E402
 
 MAPS = ROOT / "ops/station_maps/maps"
 OUT = MAPS / "Neville_Island_Station_Map_Shenango_0.png"
@@ -73,7 +73,7 @@ class Label(NamedTuple):
 # Switch pills: centre in plan coordinates and number.
 BADGES = ((680, 378, printed("N0011")), (570, 463, printed("N0049")), (680, 540, printed("N0017")))
 LABELS = (
-    Label(525, 358, "Princess", "princess"),
+    Label(525, 358, station("st:princess"), "princess"),
     Label(274, 388, "Main West", "track", "lm"),
     Label(274, 530, "Main East", "track", "lm"),
     Label(274, 459, "to East End", "dest", "lm"),
@@ -86,7 +86,7 @@ LABELS = (
 )
 # Coke Works sits inside the loop's east end, served from K-1 and K-2: a square and two
 # lines of text, one unit; turned 180 degrees the square swaps sides.
-INDUSTRY_LINES = ("Shenango", "Coke Works")
+INDUSTRY_LINES = station("st:coke-works").split(" ", 1)
 INDUSTRY_SQUARE, INDUSTRY_GAP = 22, 12
 INDUSTRY_Y = 459
 INDUSTRY_LINE_OFFSET = 17  # each line's centre above / below the square's centre

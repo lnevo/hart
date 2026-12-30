@@ -290,6 +290,7 @@ class Tables(unittest.TestCase):
 
         self.assertEqual([plan_names.printed(n) for n in ("N0027", "N0047", "N0100")], ["5", "7", "Track S-1"])
         self.assertEqual(plan_names.bare("N0106"), "W-1")
+        self.assertEqual(plan_names.station("st:coke-works"), "Shenango Coke Works")
 
 
 def station_map(**fields):
