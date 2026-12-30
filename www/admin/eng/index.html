@@ -635,17 +635,29 @@ table.ledger th.num {
 .step-title { font-weight: 600; color: var(--text); }
 .step-desc { display: block; font-size: 12.5px; color: var(--text-muted); margin-top: 3px; line-height: 1.42; }
 
-/* Whisker Spread Bar */
-.wbar {
-  position: relative;
-  height: 13px;
-  min-width: 124px;
-  background: color-mix(in srgb, var(--border) 48%, transparent);
-  margin-top: 4px;
-}
-.wbar .w-rng { position: absolute; top: 1px; bottom: 1px; opacity: 0.34; }
-.wbar .w-fill { position: absolute; top: 2px; bottom: 2px; }
-.wbar .w-med { position: absolute; top: -2px; bottom: -2px; width: 2.5px; background: var(--text); }
+/* The tasks chart (buildStepTable) */
+table.ledger.sv { width: 100%; table-layout: fixed; }
+table.ledger.sv th:first-child { width: 27%; }
+table.ledger.sv th:nth-child(3) { width: 6.5em; }
+table.ledger.sv th:nth-child(4) { width: 15em; }
+table.ledger.sv th:nth-child(5) { width: 6em; }
+table.ledger.sv td:first-child { min-width: 0; max-width: none; }
+table.ledger.sv :is(td, th) { vertical-align: middle; }
+table.ledger.sv td.sv-range, table.ledger.sv td.sv-runs { font-size: 13px; color: var(--text-soft); }
+.sv-axis { position: relative; height: 1.2em; margin-right: 1.6em; font-family: var(--font-mono); font-size: 11.5px; letter-spacing: 0; text-transform: none; font-weight: 400; }
+.sv-axis span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.sv-axis span:first-child { transform: none; }
+table.ledger.sv td.sv-plot { padding: 0 calc(14px + 1.6em) 0 14px; }
+.sv-track { position: relative; height: 44px; background-image: linear-gradient(to right, var(--chart-grid) 1px, transparent 1px); background-size: var(--sv-step) 100%; border-right: 1px solid var(--chart-grid); }
+.sv-bar, .sv-rng { position: absolute; display: block; }
+.sv-bar { top: calc(50% - 8px); height: 12px; border-radius: 2px; background: var(--c); }
+.sv-rng { top: calc(50% + 8px); height: 2px; color: var(--c); background: currentColor; min-width: 3px; }
+.sv-rng::before, .sv-rng::after { content: ""; position: absolute; top: -3px; width: 2px; height: 8px; background: currentColor; }
+.sv-rng::before { left: 0; }
+.sv-rng::after { right: 0; }
+.sv-rng.beyond::after { width: 7px; height: 7px; top: -3.5px; right: 1px; border-top: 2px solid; border-right: 2px solid; transform: rotate(45deg); background: transparent; }
+.sv-scale { display: none; margin: 0; padding: 8px 0 2px; font-size: 12.5px; color: var(--text-muted); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Parallel CI Gantt */
 .gantt-box {
@@ -999,11 +1011,9 @@ body :is(.book-shell,.shell){padding-inline:var(--gutter);padding-top:clamp(18px
 body :is(.shell,.workspace,.deck,.deck-panel){min-width:0;grid-template-columns:minmax(0,1fr)}
 
 html{overflow-anchor:none;scrollbar-gutter:stable}
-html[data-theme=dark] :is(.wbar,.g-track){background:var(--hq-0b1014)}
-html[data-theme=dark] .wbar .w-rng{opacity:1;background:transparent!important;border:1px dashed var(--border)}
-html[data-theme=dark] .wbar{--c2:color-mix(in srgb,var(--c) 58%,white)}
-html[data-theme=dark] .wbar :is(.w-fill,.w-rng)[style*="--c)"]{background:var(--c2)!important}
-html[data-theme=dark] .wbar .w-rng[style*="--c)"]{background:transparent!important;border-color:var(--c2)}
+html[data-theme=dark] .g-track{background:var(--hq-0b1014)}
+html[data-theme=dark] td.sv-plot :is(.sv-bar,.sv-rng){--c2:color-mix(in srgb,var(--c) 58%,white);background:var(--c2);color:var(--c2)}
+html[data-theme=dark] td.sv-plot .sv-rng.beyond::after{background:transparent}
 .string-svg text{paint-order:stroke;stroke:var(--surface-card);stroke-width:2px;stroke-linejoin:round}
 .string-svg text[fill="var(--on-brand)"]{stroke:none}
 .inspector-layout,.inspector-body,.inspector-body>*,.chg-card,.deck-panels{min-width:0;overflow-wrap:anywhere}
@@ -1017,11 +1027,13 @@ table.ledger td:first-child{min-width:11rem;max-width:18rem}
  table.ledger.steps tr{padding:.65em 0;border-bottom:1px solid var(--border)}
  table.ledger.steps td{display:grid;grid-template-columns:6.6em minmax(0,1fr);gap:.35em;min-width:0;max-width:none;width:auto;padding:.12em 0;border:0;text-align:left;white-space:normal}
  table.ledger.steps td:first-child{display:block;min-width:0;max-width:none;font-weight:700;padding-bottom:.2em}
- table.ledger.steps td:nth-child(n+2)::before{font:600 .68rem ui-monospace,monospace;letter-spacing:.04em;text-transform:uppercase;color:var(--text-muted)}
- table.ledger.steps td:nth-child(2)::before{content:"Typical"}
- table.ledger.steps td:nth-child(3)::before{content:"Fastest – slowest"}
- table.ledger.steps td:nth-child(4)::before{content:"Spread"}
- table.ledger.steps td:nth-child(5)::before{content:"Basis"}
+ table.ledger.steps td.num::before{font:600 .68rem ui-monospace,monospace;letter-spacing:.04em;text-transform:uppercase;color:var(--text-muted)}
+ table.ledger.steps td.sv-typ::before{content:"Typical"}
+ table.ledger.steps td.sv-range::before{content:"Fastest – slowest"}
+ table.ledger.steps td.sv-runs::before{content:"Runs"}
+ table.ledger.sv td.sv-plot{display:block;padding:0 1.6em 0 0;margin:.2em 0}
+ .sv-track{height:30px}
+ .sv-scale{display:block}
 }
 
 @media(max-width:760px){.string-wrap{padding-inline:4px}.seg,.slot-rail{flex-wrap:wrap}.slot-block{min-width:112px}}
@@ -1273,8 +1285,6 @@ const RUN_DEFS = [
 const COLD_CACHE_OFF_FROM = "2026-12-22T00:00:00Z";
 const COLD_CACHE_OFF_TO = "2026-12-22T15:00:00Z";
 /* "3 s – 5 s · 4 runs", or "3 s every run · 4 runs" when both ends print the same. */
-const runsText = n => n == null ? "" : " · " + n + (n === 1 ? " run" : " runs");
-const rangeText = (lo, hi, n, f) => (f(lo) === f(hi) ? f(lo) + " every run" : f(lo) + " – " + f(hi)) + runsText(n);
 const secs = v => v == null ? "not recorded" : (Math.round(v * 10) / 10) + " s";
 
 /* The measured runs for the chosen range: median seconds (null when not recorded), n, latest date. */
@@ -1849,21 +1859,6 @@ function historyChart(station, def) {
   });
   return { html, step: pct(step), span, h };
 }
-function whiskerBar(med, lo, hi, max, kind, colour) {
-  if (med == null && lo == null) return "";
-  const col = kind === "m" ? "var(--c)" : "var(--text-muted)";
-  const pct = v => Math.min(100, Math.max(0, (v / max) * 100));
-  let h = `<div class="wbar" style="--c:${colour || "var(--info)"}">`;
-  if (lo != null && hi != null) {
-    h += `<span class="w-rng" style="left:${pct(lo)}%;width:${Math.max(2, pct(hi) - pct(lo))}%;background:${col}"></span>`;
-  }
-  if (med != null) {
-    h += `<span class="w-fill" style="left:0;width:${pct(med)}%;background:${col}"></span>`;
-    h += `<span class="w-med" style="left:${pct(med)}%"></span>`;
-  }
-  return h + "</div>";
-}
-
 /* The second table's rows for a stop, [what, description, seconds, low, high, n, kind, range note, not timed], and the lines
    under it. No rows: the note says why in one line. */
 function insideOf(id, per, def) {
@@ -1903,7 +1898,8 @@ function insideOf(id, per, def) {
     const ordered = state.panelSortCold ? steps.slice().sort((a, b) => (b[3][0] || 0) - (a[3][0] || 0)) : steps;
     return {
       rows: [whole("Whole run, cache used", "panels-warm"), whole("Whole run, no cache", "panels-cold")]
-        .concat(ordered.map(([name, desc, kind, w]) => [name + (kind === "guard" ? " (check only)" : ""), desc, w[0], w[1], w[2], w[3], "m", w[0] == null ? "not recorded" : "one run"])),
+        .concat(ordered.map(([name, desc, kind, w]) => [name + (kind === "guard" ? " (check only)" : ""), desc, w[0], w[1], w[2], w[3], "m", w[0] == null ? "not recorded" : "one run"])
+          .map((r, i, all) => state.panelSortCold ? r : Object.assign(r, { 10: all.slice(0, i).reduce((t, x) => t + (x[2] || 0), 0) }))),
       note: `Turns the plan files into everything JMRI and CATS load. If a task or check fails, building the panels stops. Tasks are timed only on runs with the cache used${measured ? ", latest " + BT.dateLabel(measured) : ""}, whatever Which runs says.`,
       sort: true
     };
@@ -1991,23 +1987,34 @@ function jobRows(id, per, def) {
 }
 
 /* plain: a table with no spread columns, for the parts of one change. */
-/* keys: the task names of the Each run chart in its colour order, so a task has one colour in both views. */
+/* A stop's tasks as one chart: a row a task on one time axis, a bar to its typical time in the task's colour and a thin
+   line under it from its fastest to its slowest run, with an arrow when the slowest is off the axis. The axis ends past
+   the longest typical time, so a slow run never shrinks the bars. r[10] is a task's start when the tasks run one after
+   another. keys: the task names of the Each run chart in its colour order, so a task has one colour in both views. */
 function buildStepTable(rows, plain, keys) {
+  const span = Math.max(1, ...rows.map(r => (r[10] || 0) + (r[2] || 0))), step = niceStep(span), limit = Math.ceil(span / step) * step;
+  const pct = v => (100 * Math.min(v, limit) / limit).toFixed(2) + "%";
+  const ticks = Array.from({ length: Math.round(limit / step) + 1 }, (_, i) => i * step);
+  const axis = `<div class="sv-axis" aria-hidden="true">${ticks.map(t => `<span style="left:${pct(t)}">${zs(t)}</span>`).join("")}</div>`;
+  let h = `<div class="tbl-scroll" tabindex="0" role="region" aria-label="Tasks">${plain ? "" : `<p class="sv-scale">Every bar is on one scale, 0 to ${zs(limit)}.</p>`}<table class="ledger steps${plain ? "" : " sv"}" style="--sv-step:${pct(step)}"><thead><tr><th>Task</th>${plain ? '<th class="num">Time</th>' : `<th class="sv-plot-h"><span class="sr-only">Typical time and fastest to slowest, on a scale from 0 to ${zs(limit)}</span>${axis}</th><th class="num">Typical</th><th class="num">Fastest – slowest</th><th class="num">Runs</th>`}</tr></thead><tbody>`;
   let at = -1;
-  const max = Math.max(...rows.map(r => Math.max(r[2] || 0, r[4] || 0, r[3] || 0)), 1);
-  let h = `<div class="tbl-scroll" tabindex="0" role="region" aria-label="Tasks"><table class="ledger steps"><thead><tr><th>Task</th><th class="num">${plain ? "Time" : "Typical time"}</th>${plain ? "" : "<th>Fastest – slowest (runs)</th><th>Compared</th>"}</tr></thead><tbody>`;
   for (const r of rows) {
     at += 1;
-    const k = (keys || []).indexOf(r[0]);
-    const rngStr = r[3] == null ? (r[7] ? esc(r[7]) : "–") : rangeText(r[3], r[4], r[5], secs);
+    const k = (keys || []).indexOf(r[0]), s0 = r[10] || 0;
     const job = r[9], open = job && traceState.openJobs.has(job.key);
     const title = `<span class="step-title">${esc(r[0])}</span>`;
+    const timed = !r[8] && r[2] != null, ranged = timed && r[3] != null;
+    const bars = !timed ? "" : `<i class="sv-bar" style="left:${pct(s0)};width:max(2px, ${(100 * Math.min(r[2], limit - s0) / limit).toFixed(2)}%)"></i>`
+      + (ranged ? `<i class="sv-rng${s0 + r[4] > limit ? " beyond" : ""}" style="left:${pct(s0 + r[3])};width:${(100 * (Math.min(s0 + r[4], limit) - Math.min(s0 + r[3], limit)) / limit).toFixed(2)}%"></i>` : "");
+    const range = !timed ? "–" : ranged ? (secs(r[3]) === secs(r[4]) ? secs(r[3]) + " every run" : secs(r[3]) + " – " + secs(r[4])) : r[7] ? esc(r[7]) : "–";
     h += `<tr${job ? ` class="job-row" data-job="${job.key}"` : ""}>
-      <td>${job ? `<button type="button" class="job-btn" aria-expanded="${open}">${title}</button>` : title}<span class="step-desc">${esc(r[1])}</span></td>
-      <td class="num"><strong>${r[8] ? (plain ? esc(r[7]) : "not timed") : secs(r[2])}</strong></td>${plain ? "" : `
-      <td>${r[8] ? "–" : rngStr}</td>
-      <td>${whiskerBar(r[2], r[3], r[4], max, r[6], STEP_COLORS[(k >= 0 ? k : at) % 9])}</td>`}
-    </tr>` + (job ? `<tr class="job-detail"${open ? "" : " hidden"}><td colspan="4">${job.html}</td></tr>` : "");
+      <td>${job ? `<button type="button" class="job-btn" aria-expanded="${open}">${title}</button>` : title}<span class="step-desc">${esc(r[1])}</span></td>${plain ? `
+      <td class="num sv-typ"><strong>${r[8] ? esc(r[7]) : secs(r[2])}</strong></td>` : `
+      <td class="sv-plot" style="--c:${STEP_COLORS[(k >= 0 ? k : at) % 9]}"><div class="sv-track">${bars}</div></td>
+      <td class="num sv-typ"><strong>${r[8] ? "not timed" : secs(r[2])}</strong></td>
+      <td class="num sv-range">${range}</td>
+      <td class="num sv-runs">${timed && r[5] != null ? Number(r[5]).toLocaleString("en-US") : "–"}</td>`}
+    </tr>` + (job ? `<tr class="job-detail"${open ? "" : " hidden"}><td colspan="5">${job.html}</td></tr>` : "");
   }
   return h + "</tbody></table></div>";
 }
