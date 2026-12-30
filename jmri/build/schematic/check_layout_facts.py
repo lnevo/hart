@@ -68,7 +68,7 @@ from hartlib.core import paths as core_paths  # noqa: E402
 hartlib.root.use("jmri/build/schematic")  # the layout_facts_* parts beside this
 hartlib.root.use(paths.LAYOUT_SCRIPTS.name, root=paths.LAYOUT_SCRIPTS.parent)
 
-# the parts' names the tests and cats/scripts/tests/test_mast_cells.py read through this module
+# the parts' names the tests read through this module
 from layout_facts_base import (  # noqa: E402,F401
     DESKS,
     DEVICE_MAP,
@@ -85,7 +85,6 @@ from layout_facts_desks import (  # noqa: E402,F401
     check_desk,
     check_level_desk,
     desk_block_of,
-    desk_mast_blocks,
     desk_plants,
     device_map_blocks,
     device_map_rows,
@@ -97,8 +96,6 @@ from layout_facts_levels import (  # noqa: E402,F401
     check_data,
     check_levels,
     check_mast_cells,
-    protected_blocks,
-    lower_level_mast_rows,
 )
 from layout_facts_tables import Tables, check_tables, desk_leg, part_map  # noqa: E402,F401
 from layout_facts_xml import LayoutFactsError, parse  # noqa: E402,F401
