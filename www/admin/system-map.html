@@ -519,7 +519,7 @@ window.HARTHqFrame.clock();
           <path class="active" d="M176 175H415M176 250H415M176 325H415"/>
           <path class="rail dash" d="M176 386H405" opacity=".46"/>
           <path class="spur" d="M180 325C211 325 194 364 194 413V435Q194 456 172 456H83Q48 456 48 491V557Q48 580 71 580H593"/>
-          <path class="spur" d="M48 546V637Q48 664 75 664H506"/>
+          <path class="spur" d="M48 546V637Q48 664 75 664H593"/>
           <path class="spur dash" d="M442 707H62Q25 707 25 670V467Q25 449 43 449H78Q100 449 100 426" marker-end="url(#dc)" stroke-width="1.6"/>
         </g>
 
@@ -735,7 +735,7 @@ window.HARTHqFrame.clock();
           </a>
           <text x="67" y="515" class="micro cyan">BUMPER END &middot; NO WRITES</text>
           <use href="#d-bumper" x="593" y="580"/>
-          <use href="#d-bumper" x="506" y="664"/>
+          <use href="#d-bumper" x="593" y="664"/>
           <g class="center name" style="font-size:11.7px">
             <a href="#w-panel-tracer">
               <rect class="hit" x="62" y="531" width="115" height="43" rx="10"/>
@@ -765,6 +765,10 @@ window.HARTHqFrame.clock();
               <rect class="plate control" x="379" y="617" width="105" height="35" rx="12"/>
               <text x="431.5" y="640">advisor</text>
             </a>
+            <a href="#w-pr-reviewer">
+              <rect class="hit" x="487" y="614" width="92" height="43" rx="10"/>
+              <text x="533" y="640">pr-reviewer</text>
+            </a>
           </g>
           <g fill="#89c9d8">
             <circle cx="119.5" cy="580" r="3.5"/>
@@ -774,6 +778,7 @@ window.HARTHqFrame.clock();
             <circle cx="129" cy="664" r="3.5"/>
             <circle cx="283" cy="664" r="3.5"/>
             <circle cx="431.5" cy="664" r="3.5"/>
+            <circle cx="533" cy="664" r="3.5"/>
           </g>
           <path d="M431.5 664V690Q431.5 707 414.5 707" class="spur dash" stroke-width="1.6"/>
           <text x="55" y="749" class="cyan" font-size="12">&uarr; Sends findings back to leads &amp; owner. Hard questions go to advisor first.</text>
@@ -969,11 +974,15 @@ window.HARTHqFrame.clock();
             <rect class="hit" x="179" y="1008" width="158" height="44" rx="10"/>
             <text x="258" y="1034">archive-researcher</text>
           </a>
+          <a href="#w-pr-reviewer">
+            <rect class="hit" x="179" y="1056" width="158" height="44" rx="10"/>
+            <text x="258" y="1082">pr-reviewer</text>
+          </a>
         </g>
         <a href="#w-advisor">
-          <rect class="plate control" x="32" y="1056" width="299" height="44" rx="12"/>
-          <text x="44" y="1082" class="name" style="font-size:11.7px">advisor</text>
-          <text x="108" y="1082" class="muted" font-size="10.6">hard questions first &middot; answers back &uarr;</text>
+          <rect class="plate control" x="32" y="1056" width="142" height="44" rx="12"/>
+          <text x="44" y="1075" class="name" style="font-size:11.7px">advisor</text>
+          <text x="44" y="1091" class="muted" font-size="10.6">hard questions first &uarr;</text>
         </a>
         <path d="M32 1078Q8 1078 8 1054V146Q8 128 21 128" class="spur dash" style="stroke-width:1.4" marker-end="url(#mc)"/>
 

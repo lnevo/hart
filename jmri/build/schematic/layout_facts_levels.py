@@ -98,7 +98,7 @@ def check_mast_cells(data: Path, rows: list[dict[str, str]], desks: Sequence[Pat
     _check_desk_masts(desks, r)
     named = {row["user_name"] for row in rows if row["layer"] == "mast"}
     heads = {
-        hart_tables.user_name(m): re.findall(r"\((IH\d+)\)", hart_tables.system_name(m))
+        hart_tables.user_name(m): re.findall(r"\((IH[^()]+)\)", hart_tables.system_name(m))
         for m in hart_tables.masts(t.root)
     }
     for c in cells:

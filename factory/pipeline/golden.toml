@@ -212,6 +212,17 @@ name = "source"
 paths = ["outputs/docs/ops/Neville_Island_New_Operator_Primer.docx"]
 source = ["ops/hart-ops/publications/data/operator_primer.json", "ops/hart-ops/publications/rebuild_operator_primer.py"]
 
+# source: the local South Yard station map, its image and its Word file, is drawn by south_yard.py, so both may differ
+# when the PR's diff touches that script; otherwise the image's bytes and the Word file's zip members must match. Ahead
+# of the kinds for images and Office files, since the first kind whose glob matches wins.
+[[kind]]
+name = "source"
+paths = [
+  "outputs/docs/ops/Neville_Island_Station_Map_South_Yard.docx",
+  "outputs/ops/hart-ops/publications/assets/station_map_south_yard.png",
+]
+source = ["ops/hart-ops/publications/local_station_maps/south_yard.py"]
+
 # source: the no-JS copy of the Photos page is built from data/gallery.json, so it may differ when the PR's diff touches it.
 [[kind]]
 name = "source"

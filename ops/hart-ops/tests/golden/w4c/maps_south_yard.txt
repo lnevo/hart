@@ -48,12 +48,12 @@ text ((355.45,297.63),'7') {anchor='mm',fill=(255,255,255),font=Font(Arial Bold.
 text ((395.45,406.56),'Barn') {anchor='mm',fill=(22,22,22),font=Font(Arial Bold.ttf,36)}
 polygon (((632.88,224.35),(603.01,99.85),(600.09,100.55),(629.97,225.05))) {fill=(22,22,22)}
 polygon (((601.55,98.70),(388.95,98.70),(388.95,101.70),(601.55,101.70))) {fill=(22,22,22)}
-text ((384.95,100.20),'ET-1') {anchor='rm',fill=(22,22,22),font=Font(Arial Bold.ttf,16)}
+text ((384.95,100.20),'EH-1') {anchor='rm',fill=(22,22,22),font=Font(Arial Bold.ttf,16)}
 polygon (((611.51,140.20),(388.95,140.20),(388.95,143.20),(611.51,143.20))) {fill=(22,22,22)}
-text ((384.95,141.70),'ET-2') {anchor='rm',fill=(22,22,22),font=Font(Arial Bold.ttf,16)}
+text ((384.95,141.70),'EH-2') {anchor='rm',fill=(22,22,22),font=Font(Arial Bold.ttf,16)}
 polygon (((564.95,140.64),(523.45,182.14),(525.57,184.26),(567.07,142.76))) {fill=(22,22,22)}
 polygon (((524.51,181.70),(388.95,181.70),(388.95,184.70),(524.51,184.70))) {fill=(22,22,22)}
-text ((384.95,183.20),'ET-3') {anchor='rm',fill=(22,22,22),font=Font(Arial Bold.ttf,16)}
+text ((384.95,183.20),'EH-3') {anchor='rm',fill=(22,22,22),font=Font(Arial Bold.ttf,16)}
 ellipse ((612.67,205.95,650.17,243.45)) {fill=(22,22,22),outline=(22,22,22)}
 rounded_rectangle ((618.42,241.70,652.42,267.70)) {fill=(15,71,97),radius=8}
 text ((635.42,254.70),'13') {anchor='mm',fill=(255,255,255),font=Font(Arial Bold.ttf,20)}

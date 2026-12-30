@@ -15,7 +15,7 @@ from typing import NamedTuple
 
 from PIL import Image, ImageDraw, ImageFont
 
-from plan_names import printed
+from plan_names import printed, station
 
 from .kit import (
     ARIAL_BOLD,
@@ -178,11 +178,11 @@ def _draw_coke_works(plan: _Plan, g: _Layout, fonts: _Fonts) -> None:
         k_mid = plan.T((_k_label_x(g), ind_y))
         left = k_mid[0] - half_track
         _color_chip(plan.draw, (left - CHIP_SIZE / 2 - 10, k_mid[1]), "000000", size=CHIP_SIZE)
-        _label(plan.draw, (left, k_mid[1]), "Shenango Coke Works", fonts.ind, anchor="lm")
+        _label(plan.draw, (left, k_mid[1]), station("st:coke-works"), fonts.ind, anchor="lm")
     else:
         left = _k_label_x(g) - half_track
         plan.chip((left - CHIP_SIZE / 2 - 10, ind_y), "000000", size=CHIP_SIZE)
-        plan.lab((left, ind_y), "Shenango Coke Works", fonts.ind, anchor="lm")
+        plan.lab((left, ind_y), station("st:coke-works"), fonts.ind, anchor="lm")
 
 
 def _draw_switches_and_octagon(plan: _Plan, g: _Layout, fonts: _Fonts) -> None:
@@ -196,7 +196,7 @@ def _draw_switches_and_octagon(plan: _Plan, g: _Layout, fonts: _Fonts) -> None:
     plan.line(g.princess, g.xover_foot)
     plan.dot(g.xover_mid)
     plan.dot(g.xover_foot)
-    plan.lab((g.xover_mid[0], g.y1 - 48), "Princess", fonts.cp, anchor="mm")
+    plan.lab((g.xover_mid[0], g.y1 - 48), station("st:princess"), fonts.cp, anchor="mm")
     plan.badge((g.xover_mid[0] + 44, g.xover_mid[1] + 4), printed("N0049"), fonts.sw)
 
     top_r = (g.x_vert, g.y_top + CORNER)

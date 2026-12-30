@@ -153,15 +153,19 @@ def read_text_file(repo: Path, name: str, what: str) -> str:
     temps = {Path(t).resolve() for t in (tempfile.gettempdir(), "/tmp", "/private/tmp")}
     cache = (Path.home() / ".cache/hart").resolve()
     roots = [repo.resolve(), (main_checkout(repo) / ".claude/progress").resolve(), cache, *temps]
+    in_temp = any(found.is_relative_to(t) for t in temps)  # why: a mktemp file has no .md or .txt suffix
     if (
-        found.suffix not in BODY_SUFFIXES
+        (found.suffix not in BODY_SUFFIXES and not in_temp)
         or found.name in FORBIDDEN_NAMES
         or not any(found.is_relative_to(r) for r in roots)
     ):
         raise ShipError(
-            f"{what} {name}: a .md or .txt file in the worktree, .claude/progress/, ~/.cache/hart/ or a temp folder, never a private one"
+            f"{what} {name}: a .md or .txt file in the worktree, .claude/progress/ or ~/.cache/hart/, or any text file in a temp folder, never a private one"
         )
-    return found.read_text(encoding="utf-8")
+    try:
+        return found.read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        raise ShipError(f"{what} {name}: not UTF-8 text") from exc
 
 
 def name_check(repo: Path):
@@ -262,6 +266,11 @@ def temp_text(text: str, suffix: str) -> Iterator[str]:
         os.unlink(f.name)
 
 
+def without_trailers(msg: str, trailers: list[str]) -> str:
+    keys = {m.group(1).lower() for t in trailers if (m := TRAILER.match(t))}
+    return "\n".join(x for x in msg.splitlines() if not ((m := TRAILER.match(x)) and m.group(1).lower() in keys))
+
+
 def stage(repo: Path, files: list[str], msg: str, trailers: list[str]) -> None:
     pre = set(paths(repo, "diff", "--cached", "--name-only")) - {os.path.normpath(f) for f in files}
     if pre:
@@ -291,9 +300,7 @@ def stage(repo: Path, files: list[str], msg: str, trailers: list[str]) -> None:
     env = {**os.environ, "GIT_LITERAL_PATHSPECS": "1"}
     indexed = set(paths(repo, "ls-files", "--cached", "--", *changed))
     run(repo, "git", "add", "--", *[f for f in changed if (repo / f).exists() or f in indexed], env=env)
-    keys = {m.group(1).lower() for t in trailers if (m := TRAILER.match(t))}
-    kept = [x for x in msg.splitlines() if not ((m := TRAILER.match(x)) and m.group(1).lower() in keys)]
-    text = "\n".join(kept).rstrip() + ("\n\n" + "\n".join(trailers) if trailers else "") + "\n"
+    text = without_trailers(msg, trailers).rstrip() + ("\n\n" + "\n".join(trailers) if trailers else "") + "\n"
     with temp_text(text, ".txt") as name:
         git(repo, "commit", "-q", "-F", name)
 
@@ -433,6 +440,10 @@ class Start(NamedTuple):
     commit_lines: list[str]
 
 
+def own_commit_message(repo: Path) -> str:
+    return git(repo, "log", "-1", "--first-parent", "--no-merges", "--format=%B", "origin/main..HEAD")
+
+
 def begin(repo: Path, args: argparse.Namespace) -> Start:
     if args.msg and args.msg_file:
         raise ShipError("give MSG or MSG_FILE, not both")
@@ -447,14 +458,20 @@ def begin(repo: Path, args: argparse.Namespace) -> Start:
         )
     if view and view.get("headRefName") != target:
         raise ShipError(f"gh found PR #{view['number']} for {view.get('headRefName')}, not {target}")
-    title = args.title.strip() or next(iter(msg.strip().splitlines()), "")
+    commit_lines, pr_lines = attribution(repo)
+    said = without_trailers(msg, commit_lines).strip()
+    if not view and not said:  # why: a new PR with no message given takes the branch's own latest commit's
+        said = without_trailers(own_commit_message(repo), commit_lines).strip()
+    subject, _, rest = said.partition("\n")
+    title = args.title.strip() or subject.strip()
+    if not view and not args.body_file:
+        body = rest.strip() or subject  # why: a Lane line must open the body, so the subject stays out of it
     if not title or (not body.strip() and not view):
-        raise ShipError('TITLE="..." and BODY_FILE=path are needed to open the PR')
+        raise ShipError('TITLE="..." is needed, and BODY_FILE=path or MSG="..." to open the PR')
     msg = msg.strip() or title
     check = name_check(repo)
     if any(check(t) for t in (msg, title, body)):
         raise ShipError("the title, message or body holds the private name")
-    commit_lines, pr_lines = attribution(repo)
     return Start(target, view, Text(title, body, False, pr_lines, args.replace_body, check), msg, commit_lines)
 
 

@@ -132,8 +132,8 @@ class LoaderTest(unittest.TestCase):
             facts.load_switches(self.data)
 
     def test_a_mast_or_a_cell_listed_twice_names_both_rows(self) -> None:
-        self.append("mast_cells.csv", "Mast 2L,1,1,LEFT,W,h2,,,,")
-        with self.assertRaisesRegex(ValueError, r"lines 4 and 25: same mast Mast 2L"):
+        self.append("mast_cells.csv", "Mast 2R,1,1,LEFT,W,h2,,,,")
+        with self.assertRaisesRegex(ValueError, r"lines 4 and 25: same mast Mast 2R"):
             facts.load_mast_cells(self.data)
 
     def test_a_d1_icon_needs_its_head(self) -> None:
