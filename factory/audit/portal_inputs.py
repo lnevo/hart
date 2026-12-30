@@ -49,7 +49,7 @@ SITE_TOOLS = (
     "factory/agent/ux_facts.py",
     # why: www/scripts/site_timing.py writes the site check's per-part timing rows through it
     "factory/pipeline/timing_rows.py",
-    # why: site_views.py and agents_page.py read the rulings files through it (the rule page's data, the page counts)
+    # why: site_views.py and jmri/build/site/agents_facts.py read the rulings files through it (the rule page's data, the page counts)
     "factory/audit/check_rulings.py",
 )
 # The schematic PNG's renderer: render_le_layout.py and the parts it imports from beside it (render_le_layout.SOURCES)

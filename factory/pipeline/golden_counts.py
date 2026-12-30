@@ -12,10 +12,11 @@ from typing import Any
 
 import hartlib.root
 
-hartlib.root.use("www/scripts", "factory/pipeline")
+hartlib.root.use("www/scripts", "factory/pipeline", "jmri/build/site")
 import agents_page as ap
 import manifest_base
 import portal_search_index as si
+import repo_guide_facts
 import repo_guide_page as rg
 
 EXPLAINED = "counts explain:"  # why: the note prefix the golden check counts and lists
@@ -56,7 +57,7 @@ def repository_guide() -> Inventory:
         # why: subs is not counted from the file list; the same value on both sides leaves its regions unchanged
         return rg.regions(rg.Facts(subs=0, scripts=c["scripts"], ops=c["ops"]))
 
-    return Inventory(rg.PAGE_REL, rg.counts, regions, "<!--rg:%s-->%s<!--/rg-->")
+    return Inventory(rg.PAGE_REL, repo_guide_facts.counts, regions, "<!--rg:%s-->%s<!--/rg-->")
 
 
 # why: the outputs that count tracked files; only www/scripts/repo_guide_page.py's page does (D1213-7af2)

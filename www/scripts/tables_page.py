@@ -22,7 +22,13 @@ import html
 import re
 from pathlib import Path
 
-from tables_facts import Block, Facts, LogixNG, PageError
+from tables_facts import Block, Facts as Values, LogixNG, PageError
+import tables_sections
+
+
+class Facts(Values, tables_sections.Layout):
+    pass
+
 
 REGION = re.compile(r"<!--tf:([a-z0-9-]+)-->(.*?)<!--/tf-->", re.S)
 
@@ -141,11 +147,21 @@ def _turnout_xml(turnout: tuple[str, str, str]) -> str:
     )
 
 
+def _thrown(switches: list[str]) -> str:
+    if len(switches) > 1:
+        return "Switches " + and_list(switches)
+    return f"Switch {switches[0]}" if switches else "none"
+
+
 def _logixng_rows(ng: LogixNG) -> str:
-    return "\n            ".join(
-        f"<tr><td>{_e(n)}</td><td>{_e(kind)}: {_e(what)}{f'<code>{_e(code)}</code>' if code else ''}</td></tr>"
-        for n, kind, what, code in ng["rows"]
-    )
+    rows = []
+    for name, action, target in ng["rows"]:
+        if action == "window":
+            said = f"Window Management: {_e(f'hides the {target} window')}"
+        else:
+            said = f"Run Script: runs <code>{_e(target)}</code>"
+        rows.append(f"<tr><td>{_e(name)}</td><td>{said}</td></tr>")
+    return "\n            ".join(rows)
 
 
 def _size_regions(f: Facts) -> dict[str, str]:
@@ -206,7 +222,7 @@ def _logixng_regions(f: Facts) -> dict[str, str]:
         "clear-name": e(f["clear"]["name"]),
         "clear-count": str(f["clear"]["count"]),
         "clear-turnouts": str(f["clear"]["turnouts"]),
-        "clear-thrown": e(f["clear"]["thrown"]),
+        "clear-thrown": e(_thrown(f["clear"]["thrown"])),
     }
 
 
@@ -232,9 +248,9 @@ def parked_note(features: list[str]) -> str:
     )
 
 
-def fill(page: str, f: Facts) -> str:
+def fill(page: str, f: Values) -> str:
     """The page with every region replaced; stops on an unknown or missing region."""
-    values = regions(f)
+    values = regions({**f, **tables_sections.layout(f)})
     seen = set()
 
     def sub(m: re.Match) -> str:
