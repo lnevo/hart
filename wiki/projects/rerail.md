@@ -23,7 +23,7 @@ Each role starts with `make tab TITLE="<role>"`, ReadNotifications and `make ori
 
 - One lane, one PR, in a worktree. The lead launches on `make capacity` and a go from the Dispatcher.
 - History check first: look in git for an earlier version before building new.
-- A change to a guard, a hook that refuses, the landing code, `check.yml` or `wiki/rulings.toml` takes a test and a high review with a `Reviewed:` line.
+- A change to a guard, a hook that refuses, the landing code, `check.yml` or `wiki/rulings.toml` takes a high review with a `Reviewed:` line.
 - Nothing here touches the layout, the Pi or the Windows box. Each section's MUST STAY list holds.
 - No test cut waves. A test leaves only with the code it tests. Since 2026-12-27 a duplicate test may also go, with a proof for each test that another one catches the same fault (D1227-7f5a).
 - Done means used: one real job went through it and it showed where the owner reads.

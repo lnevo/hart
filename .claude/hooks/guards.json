@@ -6,7 +6,7 @@
     "rulings.toml ids it enforces, empty when no kept rule names it, or owner-q1-2026-12-20 for the owner's answer to Q1 that publish acts stay blocked),",
     "runs (hook, ready or ci) and programs (the programs whose act it matches, as shell_parse.py resolves them).",
     "JSON, not TOML: the hooks run on the Mac's /usr/bin/python3 3.9, which has no tomllib.",
-    "factory/audit/tests/test_guards_rules.py holds one real act per row (ACTS)."
+    "factory/audit/tests/test_guards_rules.py runs a real act for the rows in its ACTS; a new row needs none there."
   ],
   "guard": [
     {

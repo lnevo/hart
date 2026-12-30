@@ -26,7 +26,6 @@ Internal docs name a machine by its role, not by make or model.
 
 ## JMRI
 
-- Scripts with the most need of tests start at `jmri/scripts/signal_coordinator.py` and `jmri/layouts/hart/scripts/panel_status.py`.
 - Parked features (Entry/Exit, the Dispatcher System with its occupancy lamps, stations and yard throats, the USS CTC machine) live in `jmri/layouts/hart/parked/`, their scripts in `archive/code/parked/`. Do not list or fix them; their rules for the day they return are in [`docs/parked/UNPARK.md`](../parked/UNPARK.md).
 - Launch or "fix paint" scripts never command field turnouts or publish `track/cmd` (R74).
 - **LCOS bridge (R12).** `serial_to_mqtt` runs on the Pi as the `lcos-bridge` systemd service (`~/lcos-bridge`, `./bridge start|stop|status|log`). A lab test that needs the Nano's port stops it first and starts it again before the turn ends.
@@ -55,7 +54,7 @@ Internal docs name a machine by its role, not by make or model.
 
 ## Cleanup
 
-- Keep every test that states an owner rule on the built panel; cut only tests that repeat built values.
+- Keep a test only when it catches a fault no other layer does ([`tools/AGENTS.md`](../../tools/AGENTS.md)).
 - Delete a file only when nothing reaches it and no living page explains it; young files tied to live projects wait. Session transcripts and shell history are evidence, never quoted publicly; keep the two-month age test before deleting code.
 
 ## hart-ops

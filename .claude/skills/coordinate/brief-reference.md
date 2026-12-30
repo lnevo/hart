@@ -10,7 +10,7 @@ Read by a code agent whose brief points here. Not a skill.
 4. Inputs validated up front.
 5. No duplicated helpers or per-call rebuilds.
 
-Test the error paths. Check your whole diff against these five before reporting. Reviews here keep finding: paths (symlinked worktree mirrors such as media/ and ops/car-cards/, cwd-relative names, ../ and ./ segments), git or subprocess failures shown as tracebacks, graph or tree walks (shortest level first, cycles), Markdown parsing (wrapped paragraphs, code fences, HTML comments, multi-line list items, lines that start with bold), links copied into another file without rewriting, and checks that compare more than they claim. Test the ones that apply. Also the habits in `tools/AGENTS.md`.
+Check your whole diff, error paths included, against these five before reporting. Reviews here keep finding: paths (symlinked worktree mirrors such as media/ and ops/car-cards/, cwd-relative names, ../ and ./ segments), git or subprocess failures shown as tracebacks, graph or tree walks (shortest level first, cycles), Markdown parsing (wrapped paragraphs, code fences, HTML comments, multi-line list items, lines that start with bold), links copied into another file without rewriting, and checks that compare more than they claim. Check the diff for the ones that apply. Also the habits, and when to write a test, in `tools/AGENTS.md`.
 
 ## Checks
 
@@ -28,7 +28,7 @@ A data change and the tests it breaks ship as two stages (hart-55's retro, 2026-
 
 **Checks the lane cannot reach.** A brief names every step its own `make ready` depends on and either lets the lane run it or names who runs it first. A mast change needs a fresh SML snapshot (`make twin`, then `make sml-snapshot`) before `make static`'s name-copies check and the LCOS tests pass; a brief that rules out the twin says who runs it. A lane that must fix a failure only the lead can reproduce (a `gh api` call, a host or a deploy, which the subagent guard refuses) gets the reproduction in its brief: the command and its exact output. PMR-L7's first pass, without it, fixed the wrong layer (2026-12-11).
 
-**Code and regeneration are two lanes.** A lane that changes builder code and also regenerates what it writes (`make panels`, golden fixtures, a workbook, the device map) splits: the code lane ships its tests, then a second lane regenerates and fixes what the new outputs break. Estimates ran low by about half that night (55 estimated, about 150 used): raise a build lane's estimate by half before the 70% split test.
+**Code and regeneration are two lanes.** A lane that changes builder code and also regenerates what it writes (`make panels`, golden fixtures, a workbook, the device map) splits: the code lane ships first, then a second lane regenerates and fixes what the new outputs break. Estimates ran low by about half that night (55 estimated, about 150 used): raise a build lane's estimate by half before the 70% split test.
 
 **Generated files are in scope.** A brief's "Do not touch" list leaves out every file the lane's own builders rewrite (the device map rewrites a column of `masts.csv`); exclude a hand-edited source, not a generated copy.
 
@@ -50,7 +50,6 @@ A data change and the tests it breaks ship as two stages (hart-55's retro, 2026-
 - A dataclass in a module loaded by path without `sys.modules` fails: use a NamedTuple or TypedDict, or register the module.
 - Tests name layout data files through the hartlib constants, never literally.
 - When code changes from SystemExit to a named error, update every test that asserts SystemExit (grep every test folder).
-- A `checks.toml` `quiet_inputs` list keeps the order `test_manifest_scans` expects.
 - A worktree-isolated subagent gets no submodules, so a change that needs `external/model-railroad-skills` is made in the lead's own `make wt` worktree (run `make wt-submodules` there first), or the brief must not need the plugin.
 - A cleanup or fix lane checks its changed files against the grade habits in `tools/AGENTS.md` before `make ready`. The nightly script scores the report cards (`factory/agent/report_cards_nightly.py`); nothing is gated on them.
 - Run a test that reads the private AnyRail plan once with `ANYRAIL_PLAN` set to a missing path before the push; it must skip, not fail.

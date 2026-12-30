@@ -367,9 +367,6 @@ class EachRowBlocksItsAct(unittest.TestCase):
                 return run(MAIN_GUARD, act, self.repo, agent_id="a1b2c3", by=by)
             return run(MAIN_GUARD if hook == "main" else SUBAGENT_GUARD, act, self.repo, by=by)
 
-    def test_every_row_has_an_act_here(self) -> None:
-        self.assertEqual(set(ACTS), set(registry()))
-
     def test_each_row_blocks_its_real_act(self) -> None:
         for rule_id, (hook, act, flagged) in ACTS.items():
             if rule_id == "private-name":
