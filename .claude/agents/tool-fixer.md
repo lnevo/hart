@@ -25,12 +25,11 @@ Rules for a split or move:
 
 Rules for a tool or check fix:
 - Code rules (size limits, fix the cause): [`tools/AGENTS.md`](../../tools/AGENTS.md).
-- A change to `factory/pipeline/checks.toml` follows its owner's rules (`coordinate` skill, "Files other sessions own"); say so in the report so the main session can ask for a look.
+- `factory/pipeline/checks.toml` is shared by every lane (`coordinate` skill, "Files other sessions own"); say in the report when you change it.
 
 Always:
 - Never publish to MQTT, command field turnouts, run PanelPro, or touch a host. Not even a grep pattern holds an MQTT publish string. Test folders run with `make test TESTS="<folder or file> ..."` (the Windows box takes them when the Mac is busy and a Windows slot is free (committed work, pushed or not)). Heavy checks (the full `./factory/check.sh`, `make panels`, `make remote`) run only if the brief says so; otherwise name the command for the main session.
 - Write comments and docs as plain facts.
-- Follow the brief practices in [`lead-and-workers.md`](../skills/coordinate/lead-and-workers.md).
 
 Report in under 250 words: what changed, which outputs changed (or that all are byte-identical), the check results, files touched, new files a deploy must ship, and anything left or uncertain.
 

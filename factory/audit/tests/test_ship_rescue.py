@@ -18,7 +18,6 @@ from typing import NoReturn
 from stand_in import stand_in
 from test_ship_rows import SHIP, TIDY, git
 from test_ship_tidy import SubmoduleBase
-from test_worktree_sweep_hook import HOOK
 import hartlib.root
 
 hartlib.root.use("factory/agent")
@@ -534,14 +533,6 @@ class FailedMoveCase(HoldBase):
         with LOCKS.gate(self.main):
             self.kept("could not be moved .*another sweep runs")
         self.assertRegex(self.sweep(), "^moved topic whole to ")
-
-    def test_the_session_start_hook_shows_a_moved_and_a_partly_removed_tree(self) -> None:
-        script = self.main / "factory/ship.py"
-        script.parent.mkdir()
-        script.write_text("print('moved topic whole to /x; a note\\npartly removed late: /y is no worktree')\n")
-        swept = HOOK.sweep_lines(str(self.main), str(self.main))
-        (line,) = HOOK.report(swept, self.main.parent / "sweep.log")
-        self.assertIn("removed 0, kept 0; moved: topic; partly removed: late; details: ", line)
 
     def test_time_that_runs_out_moves_nothing(self) -> None:
         with self.assertRaises(TimeoutError):  # why: a large tree may take longer to walk than the whole budget

@@ -93,7 +93,7 @@ Removes one worktree with `factory/ship.py`. It refuses an open PR, changes, a l
 
 `make wt-sweep`
 
-Runs the worktree sweep now, the one session start and `make housekeeping` run, with `factory/ship.py`. A merged or idle, clean, unlocked worktree goes; one with changes is moved to `~/.cache/hart/held-worktrees` a day after its merge. It says why each other merged one is kept.
+Runs the worktree sweep now, the one `make housekeeping` runs hourly, with `factory/ship.py`. A merged or idle, clean, unlocked worktree goes; one with changes is moved to `~/.cache/hart/held-worktrees` a day after its merge. It says why each other merged one is kept.
 
 ## Sessions and projects
 
@@ -127,7 +127,7 @@ Writes the Active projects line of `wiki/home.md` from the `wiki/projects` pages
 
 `make clear-self HANDOVER=<file> TASKS=closed [DRY=1]`
 
-A session clears itself, as the last action of a turn at a milestone. It runs the `clear-ready` checks, then a detached waiter types `/clear` into this session's own iTerm2 tab once it is idle with an empty input line, waits for the recap and types the continue prompt. It gives up and types nothing if the session is not idle within 2 minutes or takes new work (log in `~/.cache/hart/clear/<pid>-self.log`). `DRY=1` starts no waiter.
+A session clears itself, as the last action of a turn. It runs the `clear-ready` checks, then a detached waiter types `/clear` into this session's own iTerm2 tab once it is idle with an empty input line, waits for the recap and types the continue prompt. It gives up and types nothing if the session is not idle within 2 minutes or takes new work (log in `~/.cache/hart/clear/<pid>-self.log`). `DRY=1` starts no waiter.
 
 ### clear-ready
 
