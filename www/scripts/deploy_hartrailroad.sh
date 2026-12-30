@@ -142,8 +142,6 @@ trap cleanup EXIT
 
 if [[ -n "$PORTAL" ]]; then
   # Report cards are not scored (D1224-86e7): the daily run no longer starts, and the portal shows the last recorded scores.
-  # why: the dispatch desk's optional snapshot (D1215-10cf) runs detached, so it never slows or fails this run; the helper exits quietly when the private tick.sh is absent
-  [[ -n "$PAGES" || ! -f "$ROOT/scripts/desk_tick.sh" ]] || nohup /bin/bash "$ROOT/scripts/desk_tick.sh" >/dev/null 2>&1 </dev/null &
   # why: the job records take their PR, merged and closed from the portal's saved PR list (factory/repo/job_record.py sync) detached; it never slows or fails this run
   [[ -n "$PAGES" ]] || { mkdir -p "$HOME/.cache/hart" && nohup python3 "$REPO/factory/repo/job_record.py" sync >>"$HOME/.cache/hart/jobs-sync.log" 2>&1 </dev/null & } || true
   step_done start
