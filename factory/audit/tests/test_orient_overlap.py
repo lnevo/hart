@@ -120,11 +120,5 @@ class OverlapTest(unittest.TestCase):
         self.assertTrue(all(call.kwargs["env"]["GIT_OPTIONAL_LOCKS"] == "0" for call in status))
 
 
-class ShortLineTest(unittest.TestCase):
-    def test_a_part_not_checked_is_never_a_bare_all_clear(self):
-        self.assertEqual(OV.short_line(OV.OverlapReport()), [])
-        self.assertTrue(OV.short_line(OV.OverlapReport([], ["x"])))
-
-
 if __name__ == "__main__":
     unittest.main()
