@@ -121,7 +121,7 @@ class Names(unittest.TestCase):
 
     def test_ci_runs_only_the_kept_files(self) -> None:
         self.assertEqual(set(sc.kept()), {u.test for u in sc.units()})
-        self.assertIn(f"{GUARDS}/test_private_hosts.py", sc.kept())
+        self.assertLessEqual(set(sc.ALWAYS_TESTS), set(sc.kept()))
 
     def test_a_bad_kind_table_is_refused(self) -> None:
         saved = sc.BASE_CSV

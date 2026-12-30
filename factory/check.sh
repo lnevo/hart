@@ -353,7 +353,7 @@ for pass in slow rest; do
 done
 # The unit tests, the tests of how a script behaves, are run by whoever changes the script, and by a check.sh run off
 # CI. CI runs none of them but the files `select_checks.py --kept` prints, one job per file: the ones
-# wiki/rulings.toml names as enforcers, and test_private_hosts.
+# wiki/rulings.toml names as enforcers, test_private_hosts and test_requirements_pins.
 CI_KEPT=
 if [[ -n "${CI:-}" ]]; then
   CI_KEPT=$'\n'"$("$PY" factory/ci/select_checks.py --kept)"$'\n' || { echo "STOP: factory/ci/select_checks.py --kept failed (its error is above); no check ran" >&2; exit 2; }

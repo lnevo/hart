@@ -6,7 +6,7 @@
 
 select(paths) is the kind's base list (factory/ci/kind_base.csv, and for docs the docs-only steps) plus
 every step whose declared reads match a changed path, plus what always runs: the guards, public-text, the
-ruling enforcers (tests and steps) and test_private_hosts. A `full` path, an empty list and an unmapped path
+ruling enforcers (tests and steps) and ALWAYS_TESTS. A `full` path, an empty list and an unmapped path
 (factory/ci/path_kinds.py) select everything. Jobs are named as CI's factory/check.sh queues them: of the
 unit tests only the files kept() lists. With --name-status the input is `git diff -z --name-status`: only when every status is M (an edit)
 do its paths narrow; an added, deleted, type-changed, renamed or copied path selects everything.
@@ -43,7 +43,7 @@ BASE_CSV = Path(__file__).with_name("kind_base.csv")
 CHECK_SH = ROOT / "factory/check.sh"
 GUARDS_SH = ROOT / "factory/ci/guards.sh"
 ALWAYS_STEPS = ("public-text",)
-ALWAYS_TESTS = ("factory/audit/tests/test_private_hosts.py",)
+ALWAYS_TESTS = ("factory/audit/tests/test_private_hosts.py", "ops/hart-ops/tests/test_requirements_pins.py")
 RULINGS = "wiki/rulings.toml"
 TEST_PREFIX = "test:"
 STEP_PREFIX = "check:"
