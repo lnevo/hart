@@ -371,10 +371,10 @@ window.HARTHqFrame.themeToggle()
 <style id="hq-v3-fix">
 #projects>.ribbon.full:first-child{grid-column:1/-1;column-span:all;width:100%;inline-size:100%;max-width:none;box-sizing:border-box;align-self:stretch}
 #projects>.ribbon.full:first-child>b{white-space:nowrap;flex:none}
-header:not(.mast){grid-template-columns:max-content minmax(0,2fr) minmax(max-content,1fr) auto}
-header:not(.mast)>div:first-child{background:linear-gradient(110deg,var(--hq-0a3d4a),var(--hq-146377));color:var(--hq-fff6df);align-self:stretch;width:max-content;max-width:100%;box-sizing:border-box}
+header:not(.mast)>div:first-child{background:linear-gradient(110deg,var(--hq-0a3d4a),var(--hq-146377));color:var(--hq-fff6df);align-self:stretch;box-sizing:border-box}
 header:not(.mast)>div:first-child h1,header:not(.mast)>div:first-child .cap{color:var(--hq-fff6df)}
 header:not(.mast)>div:first-child h1{font-size:clamp(1.15rem,2.5vw,2.15rem)!important}
+@media(min-width:951px){header:not(.mast)>div:first-child h1{font-size:clamp(1.45rem,(45vw - 290px)/11,2.15rem)!important}}
 @media(max-width:950px){header:not(.mast){grid-template-columns:minmax(0,1fr) auto auto}}
 @media(max-width:650px){header:not(.mast){grid-template-columns:minmax(0,1fr) auto}header:not(.mast)>div:first-child h1{font-size:1.35rem!important}}
 html.night header:not(.mast)>div:first-child{background:linear-gradient(110deg,var(--hq-0a3d4a),var(--hq-146377));color:var(--hq-fff6df)}
