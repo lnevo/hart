@@ -70,6 +70,7 @@ from .device_read import (  # noqa: F401  re-exported (tests clear _read's and _
     _read,
     allocated_names,
     as_device_rows,
+    as_typed,
     field_index,
     field_rows,
     generated_rows,

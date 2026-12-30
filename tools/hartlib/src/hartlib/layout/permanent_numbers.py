@@ -108,32 +108,41 @@ def id_now(row: Mapping[str, str], numbers: Mapping[str, Numbered], layer: str, 
 
 
 def with_ids(rows: Iterable[Mapping[str, str]], numbers: Mapping[str, Numbered]) -> list[Mapping[str, str]]:
-    """The rows of devices_field.csv, each with the ID its device has now (id_now)."""
-    return [
-        {**r, "id": id_now(r, numbers, r["layer"], r["role"], r["user_name"])} if r.get("number") else r for r in rows
-    ]
+    """The rows of devices_field.csv, each that gives a number filled (filled) and with the ID its device has now
+    (id_now)."""
+    out: list[Mapping[str, str]] = []
+    for r in rows:
+        if not r.get("number"):
+            out.append(r)
+            continue
+        name = r["user_name"] or r["layer"]
+        ident = id_now(r, numbers, r["layer"], r["role"], name)
+        out.append({**_filled_cells(r, numbers, name), "number": r["number"], "id": ident})
+    return out
 
 
 def filled(text: str, numbers: Mapping[str, Numbered], where: str) -> str:
-    """`text` with what each permanent number in it is now: the switch number (N0027 is 5), or the block's or mast's
-    ID. The text around it is kept (N0023A-N0048A is 1A-23A). FactsError as id_now, naming `where`."""
+    """`text` with what each permanent number in it is now: the switch number (N0027 is 5), its signal lever in a
+    mast's or head's name (Mast N0027LA is Mast 6LA, ADR-024), or the block's or mast's ID. The text around it is kept (N0023A-N0048A is 1A-23A). FactsError as id_now, naming `where`."""
 
     def now(found: re.Match[str]) -> str:
         ident = id_now({"number": found[0]}, numbers, "", "", where)
-        return ident.split(":")[1] if ident.startswith("switch:") else ident
+        if not ident.startswith("switch:"):
+            return ident
+        switch = ident.split(":")[1]
+        return str(int(switch) + 1) if text[: found.start()].endswith(("Mast ", "Head ")) else switch
 
     return NUMBER.sub(now, text)
+
+
+def _filled_cells(row: Mapping[str, str], numbers: Mapping[str, Numbered], where: str) -> dict[str, str]:
+    return {c: filled(v, numbers, where) if isinstance(v, str) and c not in FREE_TEXT else v for c, v in row.items()}
 
 
 def filled_rows(path: Path, rows: Iterable[tuple[int, Mapping[str, str]]]) -> list[tuple[int, dict[str, str]]]:
     """The (line, row) pairs of the hand file `path`, each cell but free text filled by the numbers beside it."""
     numbers = read(beside(path.parent))
-
-    def now(line: int, column: str, cell: str) -> str:
-        is_text = isinstance(cell, str) and column not in FREE_TEXT
-        return filled(cell, numbers, f"{path.name} line {line}") if is_text else cell
-
-    return [(line, {c: now(line, c, v) for c, v in row.items()}) for line, row in rows]
+    return [(line, _filled_cells(row, numbers, f"{path.name} line {line}")) for line, row in rows]
 
 
 def csv_text(columns: Iterable[str], rows: Iterable[Mapping[str, str]]) -> str:

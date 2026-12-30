@@ -1,21 +1,21 @@
 id,label
-block:15B-23B,Yard track
-block:17C-29C,Yard track
-block:19C-27C,Yard track
-block:21C-25C,Yard track
-block:21B-25B,Yard track
-block:11B-end,Engine storage
-block:9B-end,Engine storage
-block:9C-end,Engine storage
-block:1A-23A#1+1A-23A#2,"Main line, west"
-block:23B-35B,Double track
-block:33A-35A,Double track
-block:1C-5A,Main line at the west end
-block:5B-7A,Main line beside the passing siding
-block:7B-33C,"Main line, east"
-block:37C-39C#2,Return loop
-block:37C-39C#1,Return loop
-block:5C-7B,Passing siding
-block:7A-13C,Yard lead
-block:3B-end,Holding track
-block:3C-end,Holding track
+N0104,Yard track
+N0100,Yard track
+N0101,Yard track
+N0102,Yard track
+N0103,Yard track
+N0089,Engine storage
+N0090,Engine storage
+N0091,Engine storage
+N0099,"Main line, west"
+N0108,Double track
+N0093,Double track
+N0088,Main line at the west end
+N0092,Main line beside the passing siding
+N0098,"Main line, east"
+N0096,Return loop
+N0097,Return loop
+N0105,Passing siding
+N0087,Yard lead
+N0106,Holding track
+N0107,Holding track

@@ -18,8 +18,9 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("cats/scripts")
+hartlib.root.use("cats/scripts", "tools/hartlib/src/hartlib/layout/tests")
 
+from filled_copy import filled_text  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
 from hartlib.layout import occupancy_bindings, track_names  # noqa: E402
 import digicon_lib  # noqa: E402
@@ -31,8 +32,7 @@ SPEC.loader.exec_module(check_data)
 
 def set_field_cell(files: devices.Files, block_id: str, value: str) -> None:
     """Set the cats_discipline of the level 1 field row `block_id` by text, so no check runs before the test's."""
-    text = files.field.read_text(encoding="utf-8")
-    rows = list(csv.reader(io.StringIO(text, newline="")))
+    rows = list(csv.reader(io.StringIO(filled_text(files.field), newline="")))
     col, idc = rows[0].index("cats_discipline"), rows[0].index("id")
     hit = [r for r in rows[1:] if r[0] == "1" and r[idc] == block_id]
     assert len(hit) == 1, block_id

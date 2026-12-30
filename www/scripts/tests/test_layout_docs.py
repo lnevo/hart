@@ -22,8 +22,9 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 SCRIPTS = hartlib.root.REPO_ROOT / "www/scripts"
-hartlib.root.use("www/scripts")
+hartlib.root.use("www/scripts", "tools/hartlib/src/hartlib/layout/tests")
 import build_layout_docs as ld  # noqa: E402
+from filled_copy import filled_rows, filled_text  # noqa: E402
 
 devices = ld.devices
 
@@ -118,7 +119,7 @@ class Labels(unittest.TestCase):
             ld.outputs(labels=self.write(text))
 
     def test_a_section_without_a_label_stops_the_build(self):
-        lines = ld.LABELS_CSV.read_text(encoding="utf-8").splitlines(keepends=True)
+        lines = filled_text(ld.LABELS_CSV).splitlines(keepends=True)
         dropped = [ln for ln in lines if not ln.startswith(ld.SIDING + ",")]
         self.assertEqual(len(dropped), len(lines) - 1)
         with self.assertRaisesRegex(ld.LayoutDocsError, f"no label for section {ld.SIDING}"):
@@ -299,7 +300,7 @@ class RenameReachesThePage(unittest.TestCase):
         for src in (here.master, here.dictionary, here.field):
             shutil.copy(src, Path(cls.tmp.name) / src.name)
         cls.files = devices.Files.under(Path(cls.tmp.name))
-        rows = list(csv.DictReader(io.StringIO(cls.files.field.read_text(encoding="utf-8"))))
+        rows = filled_rows(cls.files.field)
         hit = 0
         for r in rows:
             if (r["level"], r["id"]) in cls.RENAMES:

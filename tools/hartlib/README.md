@@ -322,7 +322,7 @@ Tests and tools reach the devices files only through `hartlib.layout.devices` (`
 The device master for all three levels (ADR-029) is two files since 2026-11-21 (the amendment):
 `devices_generated.csv`, every row the builders make, and `devices_field.csv`, the owner's cells (`FIELD_COLUMNS`),
 each row joined by its device's permanent number, layer, role and position (`permanent_numbers.with_ids` gives it the
-ID that number has now; a row with no number keeps its own) and holding its layer, plus a
+ID that number has now and fills the numbers in its names and comments, `notes` excepted; `write_field` keeps them; a row with no number keeps its own ID) and holding its layer, plus a
 Store's level-less devices in full (keyed by layer and user name; `key_of`). The field `user_name` is an owner's cell
 like the rest: it wins over the generated name, and a rename touches no key. `load()` and `index()` merge them (a
 non-empty field cell wins; a field row whose ID no generated row has stops, decision 3; a field `jmri_comment` with
@@ -581,7 +581,7 @@ the data review). Nothing reads them yet; the car pipeline still reads these fil
 ### `hartlib.control.sml_qa`
 
 The native SML QA's steps, `jmri/layouts/hart/data/native_sml_qa.csv` (sidecar beside it): `read(path, masters)` gives
-the `Step`s in run order (tag, description, `(mast, want)` checks, each mast keyed by its lower level device ID in
+the `Step`s in run order (tag, description, `(mast, want)` checks, each mast named by its permanent number in
 the file and given by the user name the device master holds for it, `Change`s before and after), and `drives(steps, rows)`
 the lower level devices they drive, by device ID from the device master: each one's user name, LCOS MQTT address and, for
 a turnout, its feedback sensors' addresses from its `fb:<n>:N` and `fb:<n>:R` rows. `QAError` names the file and
@@ -640,7 +640,7 @@ Each module's docstring gives its rules; these have no section above.
 | `hartlib.layout.device_row_checks` | the device master's invariants, one step per concern (`devices.check_rows` calls it) |
 | `hartlib.layout.wiring_rows` | `wiring.csv`'s rows read and checked, one step per concern (`wiring.read` calls it) |
 | `hartlib.layout.device_ids` | a device's ID, a key that is not its name (ADR-033): `switch_id`, `block_id`, `head_id` and the rest |
-| `hartlib.layout.permanent_numbers` | the permanent number of every switch, mast and block, and the plan facts a switch is recognised by (ADR-033); `filled` and `filled_rows` put the switch number or ID it has now in place of each number a hand list gives |
+| `hartlib.layout.permanent_numbers` | the permanent number of every switch, mast and block, and the plan facts a switch is recognised by (ADR-033); `filled` and `filled_rows` put the switch number or ID it has now in place of each number a hand list gives (the signal lever in a `Mast` or `Head` name) |
 | `hartlib.layout.device_changes` | what a write of the device master changes, by device ID (ADR-033) |
 | `hartlib.layout.block_lengths` | each block's plan length from the AnyRail plan and the length speed matching measured; `operating_lengths` gives the build its lengths |
 | `hartlib.layout.track_names` | the owner's track names, keyed by device ID, and how they reach the schematic plugin (ADR-033) |

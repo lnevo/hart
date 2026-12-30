@@ -16,7 +16,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 from hartlib.core import paths  # noqa: E402
-from hartlib.layout import devices as device_master, wiring  # noqa: E402
+from hartlib.layout import devices as device_master, permanent_numbers, wiring  # noqa: E402
 
 root.use("factory/repo", "factory/audit")
 import check_data as C  # noqa: E402
@@ -29,9 +29,11 @@ PAIR_SUFFIXES = ("_field", "_generated")
 BRACKETS = re.compile(r"\([^)]*\)")
 KeyGroups = list[tuple[str, list[str]]]
 Row = dict[str, str]
+Numbers = Mapping[str, permanent_numbers.Numbered]
 # from the repo root, as git names them: the owner's device file, then the generated one
 DEVICE_FILES = tuple(p.relative_to(ROOT).as_posix() for p in (device_master.FIELD, device_master.MASTER))
 WIRING = wiring.PATH.relative_to(ROOT).as_posix()
+NUMBERS = permanent_numbers.NUMBERS.relative_to(ROOT).as_posix()
 PLANNED_LEVELS = frozenset({"2", "3"})  # main and upper, planned only (owner, 2026-12-28); the lower level never is
 
 
@@ -148,7 +150,39 @@ class NeverBuilt:
         return level in self.levels and not self.owned & {ident, row.get("user_name", ""), row.get("mast", "")}
 
 
-def read_never_built(root: Path, base: str, moved: Mapping[str, str]) -> NeverBuilt:
+@dataclass(frozen=True)
+class Renumbered:
+    """The devices whose permanent number lives on: `was` {ID at the base: number}, `now` {number: ID now} and `masts`
+    {mast name at the base: mast ID}."""
+
+    was: Mapping[str, str]
+    now: Mapping[str, str]
+    masts: Mapping[str, str]
+
+    def covers(self, row: Row) -> bool:
+        """Whether `row`'s key went because its device has another ID or, for a mast's name, another name."""
+        if ident := self.masts.get(row.get("mast", "")):
+            return self.was.get(ident, "") in self.now
+        idents = [row.get("id"), row.get("block"), row.get("mast")]
+        idents += [f"switch:{row[c]}" for c in ("switch", "switch_a", "switch_b") if row.get(c)]
+        for ident in map(permanent_numbers.device_of, filter(None, idents)):
+            if self.now.get(self.was.get(ident, ""), ident) != ident:
+                return True
+        return False
+
+
+def read_renumbered(root: Path, base: str, moved: Mapping[str, str], was: Numbers) -> Renumbered:
+    path = moved.get(DEVICE_FILES[1], DEVICE_FILES[1])
+    generated = csv.DictReader((ratchet_base.texts(root, base, [path])[path] or "").splitlines())
+    now = permanent_numbers.read(root / NUMBERS)
+    return Renumbered(
+        {n.id: n.number for n in was.values() if not n.retired},
+        {n.number: n.id for n in now.values() if not n.retired},
+        {r["user_name"]: r["id"] for r in generated if r["id"].startswith("mast:") and r.get("layer") == "mast"},
+    )
+
+
+def read_never_built(root: Path, base: str, moved: Mapping[str, str], numbers: Numbers) -> NeverBuilt:
     wanted = (*DEVICE_FILES, WIRING)
     got = ratchet_base.texts(root, base, [moved.get(p, p) for p in wanted])
     texts = [got[moved.get(p, p)] for p in wanted]
@@ -158,7 +192,8 @@ def read_never_built(root: Path, base: str, moved: Mapping[str, str]) -> NeverBu
     devices = owner + generated
     built = {r["level"] for r in devices if r["assignment"] in ("field", "spare") or r["detector"] == "wired"}
     built |= {r["level"] for r in wires if r["status"] != "planned"}
-    owned = {r[c] for r in owner for c in ("id", "user_name")} - {""}
+    named = permanent_numbers.with_ids(owner, numbers)
+    owned = {r[c] for r in named for c in ("id", "user_name")} - {""}
     return NeverBuilt(PLANNED_LEVELS - built, {r["id"]: r["level"] for r in devices}, frozenset(owned))
 
 
@@ -168,11 +203,18 @@ def _base_rows(
     side_text = texts.get(side)
     if side_text is None:
         side_text = (root / side).read_text(encoding="utf-8")
-    for p, text in ((side, side_text), *((f, texts[f] or "") for f in files)):
+    register = [(NUMBERS, text)] if (text := texts.get(NUMBERS)) else []  # the base's rows are read by its numbers
+    for p, text in ((side, side_text), *register, *((f, texts[f] or "") for f in files)):
         (tmp / p).parent.mkdir(parents=True, exist_ok=True)
         (tmp / p).write_text(text, encoding="utf-8")
     _, head, rows, _ = C.Checker().master(tmp / side)
     return rows_by_key(rows, key_columns(m.key_cells, C.read_sidecar(tmp / side)), head)
+
+
+def _numbers(tmp: Path, text: str | None) -> Numbers:
+    path = tmp / permanent_numbers.NUMBERS.name
+    path.write_text(text or "", encoding="utf-8")
+    return permanent_numbers.read(path) if text else {}
 
 
 def _by_key(rows: list[dict[str, str]]) -> dict[tuple[str, str], dict[str, str]]:
@@ -209,7 +251,7 @@ def history_problems(root: Path = ROOT) -> tuple[list[str], str]:
         todo = [s for s in masters if changed & {s, *either[s]}]
         # why: a master or the register moved since the base is read at its old path, so a move is checked too
         moved = ratchet_base.sources(root, base)
-        wanted = [RETIRED, *(p for s in todo for p in (s, *either[s]))]
+        wanted = [RETIRED, NUMBERS, *(p for s in todo for p in (s, *either[s]))]
         got = ratchet_base.texts(root, base, [moved.get(p, p) for p in wanted])
         texts = {p: got[moved.get(p, p)] for p in wanted}
     except ratchet_base.BaseError as exc:
@@ -225,6 +267,7 @@ def history_problems(root: Path = ROOT) -> tuple[list[str], str]:
     skipped: list[str] = []
     held: dict[str, set[str]] = {}
     planned: NeverBuilt | None = None
+    renumbered: Renumbered | None = None
     unbuilt = 0
     now = C.Checker()
     with tempfile.TemporaryDirectory() as tmp:
@@ -243,8 +286,11 @@ def history_problems(root: Path = ROOT) -> tuple[list[str], str]:
                 skipped.append(f"{side} (the base copy does not read: {exc})")
                 continue
             gone = set(was) - keys - set().union(*(retired.get(k, set()) for k in m.kinds))
-            if gone and planned is None:
-                planned = read_never_built(root, base, moved)
+            if gone and (planned is None or renumbered is None):
+                numbers = _numbers(Path(tmp), texts.get(NUMBERS))
+                planned = read_never_built(root, base, moved, numbers)
+                renumbered = read_renumbered(root, base, moved, numbers)
+            gone = {key for key in gone if renumbered and not all(renumbered.covers(r) for r in was[key])}
             free = {key for key in gone if planned and all(planned.covers(r) for r in was[key])}
             unbuilt += len(free)
             gone -= free
