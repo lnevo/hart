@@ -1,4 +1,4 @@
-# why: make ready's unit tests: the test files that directly use what the branch changed, read from the code each run
+# why: make ready's unit tests: the test files that use what the branch changed, directly or through imports, read from the code each run
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import subprocess
 import time
 from collections import defaultdict
 from collections.abc import Callable, Iterable
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
 from ship_base import PY, ShipError, clean_env, paths, say
@@ -24,6 +24,10 @@ CODE = (".py", ".sh", ".js", ".mjs")
 TOKEN = re.compile(r"[\w.\-]+(?:/[\w.\-]+)*")
 TEST_FILE = re.compile(r"test_.*\.py")
 DOCSTRING_OWNERS = (ast.Module, ast.FunctionDef, ast.ClassDef, ast.AsyncFunctionDef)
+
+
+def is_test(path: str) -> bool:
+    return bool(TEST_FILE.fullmatch(posixpath.basename(path)))
 
 
 class Import(NamedTuple):
@@ -99,9 +103,7 @@ class Graph:
     def tests(self) -> list[str]:
         with (self.repo / "factory/ci/unit_folders.csv").open(encoding="utf-8", newline="") as f:
             folders = {row["folder"] for row in csv.DictReader(f)}
-        return sorted(
-            p for p in self.files if posixpath.dirname(p) in folders and TEST_FILE.fullmatch(posixpath.basename(p))
-        )
+        return sorted(p for p in self.files if posixpath.dirname(p) in folders and is_test(p))
 
     def _facts(self, path: str) -> Facts:
         if path not in self.files or not path.endswith(CODE):
@@ -154,21 +156,50 @@ class Graph:
                 out |= {p for p in same if posixpath.dirname(p) in tokens | {posixpath.dirname(path)}}
         return out - {path}
 
+    def used_by(self, path: str) -> set[str]:
+        return self.imports(path) | self.names(path)
+
     def helpers(self, path: str) -> set[str]:
         near = self.imports(path) | {p for p in self.names(path) if p.endswith(CODE)}
-        return {p for p in near if "/tests/" in p and not TEST_FILE.fullmatch(posixpath.basename(p))}
+        return {p for p in near if "/tests/" in p and not is_test(p)}
 
     def uses(self, test: str) -> set[str]:
+        # why: past the test and its helpers only imports count: following names too joins most of the repo together
         own = closure(test, self.helpers)
-        return own.union(*(self.names(p) | self.imports(p) for p in own))
+        near = own.union(*(self.used_by(p) for p in own))
+        return near.union(*(closure(p, lambda f: () if is_test(f) else self.imports(f)) for p in near - own))
 
 
-def direct_tests(repo: Path, base: str) -> tuple[Graph, list[str]]:
-    changed = set(paths(repo, "diff", "--name-only", "--no-renames", base, "HEAD"))
+def changed_files(repo: Path, base: str) -> set[str]:
+    return set(paths(repo, "diff", "--name-only", "--no-renames", base, "HEAD"))
+
+
+def docs_only(changed: set[str]) -> bool:
+    return all(p.endswith(".md") for p in changed)
+
+
+def chosen_tests(repo: Path, base: str) -> list[str]:
+    changed = changed_files(repo, base)
+    if docs_only(changed):
+        return []
     graph = Graph(repo, changed)
-    if all(p.endswith(".md") for p in changed):
-        return graph, []
-    return graph, [t for t in graph.tests() if graph.uses(t) & changed]
+    return [t for t in graph.tests() if graph.uses(t) & changed]
+
+
+def nearby_tests(repo: Path, base: str) -> list[str]:
+    # why: the fallback reads no code: the nearest folder up with a tests/ folder, else the whole top-level folder
+    changed = changed_files(repo, base)
+    if docs_only(changed):
+        return []
+    listed = [p for p in paths(repo, "ls-files") if not p.startswith(SKIP) and is_test(p)]
+    tests = [p for p in listed if posixpath.basename(posixpath.dirname(p)) == "tests"]
+    owners = {posixpath.dirname(posixpath.dirname(p)) for p in tests}
+    areas: set[str] = set()
+    for path in changed:
+        ups = [p.as_posix() for p in PurePosixPath(path).parents][:-1]
+        if ups:
+            areas.add(next((up for up in ups if up in owners), ups[-1]))
+    return [p for p in tests if any(p.startswith(f"{area}/") for area in areas)]
 
 
 def no_submodule(repo: Path) -> list[str]:
@@ -184,20 +215,34 @@ def lacking(repo: Path, tests: list[str]) -> str:
     return "".join(f"\n{rel} is missing here and may be why: {command}" for rel, command in build.items())
 
 
+def run_files(repo: Path, tests: list[str]) -> int:
+    return subprocess.run([PY, RUNNER, *tests], cwd=repo, env=clean_env()).returncode
+
+
 def unit_tests(repo: Path, base: str, init: Callable[[], None]) -> None:
+    why_run = "use what this change touches, directly or through imports"
     try:
-        _, tests = direct_tests(repo, base)
-        if tests:
-            init()
+        tests = chosen_tests(repo, base)
     except Exception as exc:  # why: a fault in the choice never stops a ship; a failing test does
-        say(f"warning: unit tests: could not choose them, so none ran ({type(exc).__name__}: {exc})")
-        return
+        fault = f"{type(exc).__name__}: {exc}"
+        try:
+            tests = nearby_tests(repo, base)
+        except Exception as again:
+            say(f"warning: unit tests: could not choose them, so none ran ({fault}; {type(again).__name__}: {again})")
+            return
+        say(f"warning: unit tests: the choice failed ({fault}); falling back to the tests/ folders near the change")
+        why_run = "are in the tests/ folders near the change (fallback)"
     if not tests:
         say("unit tests: none to run for this change")
         return
-    say(f"unit tests: {len(tests)} file(s) directly use what this change touches")
+    try:
+        init()
+    except Exception as exc:
+        say(f"warning: unit tests: could not prepare the checkout, so none ran ({type(exc).__name__}: {exc})")
+        return
+    say(f"unit tests: {len(tests)} file(s) {why_run}")
     began = time.monotonic()
-    code = subprocess.run([PY, RUNNER, *tests], cwd=repo, env=clean_env()).returncode
+    code = run_files(repo, tests)
     if code == 1:
         why = lacking(repo, tests)
         raise ShipError(f"unit tests: failed, so nothing was pushed; the files and the rerun command are above{why}")
