@@ -26,7 +26,6 @@ import owner_notify as N  # noqa: E402
 import ship_report  # noqa: E402
 
 NOW = datetime.fromisoformat("2026-12-05T22:00:00-05:00")
-MAIN_ENTRY = "worktree /hart\nHEAD 0000\nbranch refs/heads/main\n"
 
 
 def done(stdout: str = "", code: int = 0, stderr: str = "") -> subprocess.CompletedProcess[str]:
@@ -72,41 +71,10 @@ class WorktreesKept(unittest.TestCase):
         path = "/Users/x/hart/.claude/worktrees/hk-x"
         return {"action": action, "path": path, "reason": "stray", "since": (NOW - ago).isoformat()}
 
-    def test_a_worktree_kept_over_a_day_is_one_notice_named_by_its_folder_only(self) -> None:
-        found = N.worktrees_kept([self.kept(timedelta(hours=25))], NOW)
-        self.assertEqual([n.trigger for n in found], ["worktree-kept"])
-        self.assertIn("Worktree hk-x has been kept over 24 hours (stray)", found[0].text)
-        self.assertNotIn("/Users", found[0].text + found[0].key)
-
-    def test_a_kept_worktree_carries_its_path_under_the_main_checkout_or_none(self) -> None:
-        # why: HK-L8 review: the sweep also keeps submodule worktrees and worktrees outside .claude/worktrees
-        entries = [dict(self.kept(timedelta(days=2)), path=p) for p in (
-            "/Users/x/hart/.claude/worktrees/hk-x",
-            "/Users/x/hart/external/skills/.claude/worktrees/agent-x",
-            "/elsewhere/hk-y",
-        )]  # fmt: skip
-        found = N.worktrees_kept(entries, NOW, Path("/Users/x/hart"))
-        self.assertEqual(
-            [n.where for n in found], [".claude/worktrees/hk-x", "external/skills/.claude/worktrees/agent-x", ""]
-        )
-
-    def test_under_a_day_waiting_or_unreadable_entries_are_not(self) -> None:
-        entries = [
-            self.kept(timedelta(hours=23)),
-            self.kept(timedelta(days=3), action="waiting"),
-            self.kept(timedelta(days=3), action="removed"),
-            {"action": "kept", "since": None},
-            {"action": "kept", "since": "not a time"},
-            "not an entry",
-        ]
-        self.assertEqual(N.worktrees_kept(entries, NOW), [])
-
     def test_who_hears_of_each_reason_and_when(self) -> None:
-        # why: the owner's order of 2026-12-25 23:56: no alarm to him for what the sweep takes care of by itself
         minute, day = timedelta(minutes=1), timedelta(days=1)
         table = {
-            "nobody": "open-pr",
-            "owner": "rescue-failed refused ignored stopped dirty unpushed stray",
+            "nobody": "open-pr rescue-failed refused ignored stopped dirty unpushed stray",
             "lead": "in-use busy locked unknown not-fetched idle fresh no-pr-ahead no-pr-dirty reused",
         }
         # why: the action is the one the sweep gives the code; two codes have both
@@ -115,19 +83,14 @@ class WorktreesKept(unittest.TestCase):
         ]
         rows += [("nobody", "removed", "merged"), ("nobody", "removed", "rescue"), ("nobody", "removed", "no-pr")]
         for who, action, code in [*rows, ("lead", "waiting", "dirty"), ("lead", "waiting", "submodule")]:
-            # why: a merged tree with changes is moved by the first hourly sweep after a day
-            first = {"owner": 26 * 60 * minute if code == "dirty" else day, "lead": 7 * day}.get(who, 99 * day)
-            for ago in (first - minute, first + minute, None):
+            for ago in (7 * day - minute, 7 * day + minute, None):
                 entries = [dict(self.kept(ago or day, action), reason=code)]
                 if ago is None:
                     entries[0]["since"] = None
-                late = ago is None or ago > first
+                late = ago is None or (who == "lead" and ago > 7 * day)
                 with self.subTest(code, action=action, ago=ago):
-                    self.assertEqual(
-                        len(N.worktrees_kept(entries, NOW)), int(who == "owner" and late and ago is not None)
-                    )
-                    lead = who == "lead" or (who == "owner" and ago is None)
-                    self.assertEqual(len(N.lead_lines(entries, NOW)), int(lead and late))
+                    heard = late and action != "removed" and code != "open-pr"
+                    self.assertEqual(len(N.lead_lines(entries, NOW)), int(heard))
 
     def test_a_report_older_than_a_few_hours_or_unreadable_is_empty(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -149,20 +112,10 @@ class Check(unittest.TestCase):
         self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         for patch in (
             mock.patch.dict(os.environ, {"HART_EVENTS_DIR": str(self.folder)}),
-            mock.patch.object(N, "SWEEP_REPORT", self.folder / "sweep.json"),
             mock.patch.object(N, "PORTAL_STAMP", self.folder / "last-build.json"),
             mock.patch.object(N, "PORTAL_SEEN", self.folder / "stale-seen.json"),
         ):
             self.enterContext(patch)
-        kept = {
-            "action": "kept",
-            "path": "/r/.claude/worktrees/hk-x",
-            "reason": "dirty",
-            "since": "2026-12-04T10:00:00+00:00",
-        }
-        (self.folder / "sweep.json").write_text(json.dumps([kept]), encoding="utf-8")
-        stamp = (NOW - timedelta(minutes=5)).timestamp()
-        os.utime(self.folder / "sweep.json", (stamp, stamp))
 
     def red(self) -> Recorder:
         runs = json.dumps([run_of(3, "failure"), run_of(2, "failure"), run_of(1, "success")])
@@ -173,9 +126,9 @@ class Check(unittest.TestCase):
 
     def test_each_alarm_is_raised_once_as_an_event(self) -> None:
         lines = N.check(False, NOW, self.red())
-        self.assertEqual(sorted(self.raised()), ["main-red:2", "worktree-kept:hk-x:2026-12-04T10:00:00+00:00"], lines)
+        self.assertEqual(self.raised(), ["main-red:2"], lines)
         self.assertEqual(N.check(False, NOW, self.red()), ["owner alarms: none new"])
-        self.assertEqual(len(self.raised()), 2)
+        self.assertEqual(len(self.raised()), 1)
 
     def test_a_dry_run_names_them_and_logs_nothing(self) -> None:
         lines = N.check(True, NOW, self.red())
@@ -189,10 +142,9 @@ class Check(unittest.TestCase):
         self.assertEqual([c[:3] for c in run.calls], [["gh", "run", "list"]])
         self.assertFalse(any(word in c for c in run.calls for word in ("issue", "api", "workflow")), run.calls)
 
-    def test_main_unread_is_a_line_and_the_rest_still_raise(self) -> None:
+    def test_main_unread_is_a_line(self) -> None:
         lines = N.check(False, NOW, Recorder({"run list": done(code=1, stderr="403")}))
         self.assertTrue(any("main not checked" in ln for ln in lines), lines)
-        self.assertEqual(self.raised(), ["worktree-kept:hk-x:2026-12-04T10:00:00+00:00"])
 
     def test_an_open_ask_is_not_an_alarm(self) -> None:
         # why: decision 4 of wiki/projects/housekeeping-rest.md: the session the owner talks to asks it instead
@@ -206,27 +158,13 @@ class SessionLines(unittest.TestCase):
         tmp = self.enterContext(tempfile.TemporaryDirectory())
         self.folder = Path(tmp) / "events"
         self.shown = Path(tmp) / "shown"
-        self.trees = Path(tmp) / "repo" / ".claude" / "worktrees"
-        self.trees.mkdir(parents=True)
-        (self.trees / "x").mkdir()
-        self.git = Recorder({"worktree list": done(self.porcelain(self.trees.parents[1]))})
-        self.where = N.Recheck(self.trees.parents[1], Path(tmp) / "last-build.json", self.git)
-
-    @staticmethod
-    def porcelain(*paths: Path, branch: str = "") -> str:
-        blocks = [f"worktree {p}\nHEAD 0000\nbranch refs/heads/{branch or p.name}\n" for p in paths]
-        return "\n".join([MAIN_ENTRY, *blocks])
-
-    def listing(self, answer: subprocess.CompletedProcess[str]) -> None:
-        self.git.answers["worktree list"] = answer
+        self.stamp = Path(tmp) / "last-build.json"
 
     def lines(self, session: str, now: datetime = NOW) -> list[str]:
-        return N.session_lines(session, now, self.folder, self.shown, self.where)
+        return N.session_lines(session, now, self.folder, self.shown, self.stamp)
 
-    def raise_one(self, trigger: str, key: str, ago: timedelta = timedelta(hours=1), where: str | None = None) -> None:
-        if where is None and trigger == "worktree-kept":
-            where = f".claude/worktrees/{key.split(':')[1]}"
-        fields = {"trigger": trigger, "key": key, "where": where}
+    def raise_one(self, trigger: str, key: str, ago: timedelta = timedelta(hours=1)) -> None:
+        fields = {"trigger": trigger, "key": key}
         events.append("notice", f"text of {key}", at=NOW - ago, folder=self.folder, **fields)
 
     def test_an_alarm_is_shown_once_per_session_as_plain_lines(self) -> None:
@@ -237,126 +175,6 @@ class SessionLines(unittest.TestCase):
         self.assertNotIn("AskUserQuestion", "\n".join(first))
         self.assertEqual(self.lines("s1"), [], "the same session is not told twice")
         self.assertEqual(self.lines("s2")[1:], [f"  text of main-red:2{seen}"], "another session is told once too")
-
-    def test_a_deleted_stray_is_not_shown_and_is_marked_resolved(self) -> None:
-        # why: 2026-12-09: le-l6-static.log was shown from the sweep's last report after it had been deleted
-        key = "worktree-kept:le-l6-static.log:2026-11-27T16:18:41+00:00"
-        self.raise_one("worktree-kept", key)
-        self.assertEqual(self.lines("s1"), [])
-        self.assertIn(key, N.read_keys(N.resolved_file(self.shown)))
-        (self.trees / "le-l6-static.log").write_text("back", encoding="utf-8")
-        self.assertEqual(self.lines("s2"), [], "a resolved alarm is not shown later")
-
-    def test_a_stray_still_present_is_shown_once(self) -> None:
-        (self.trees / "old.log").write_text("x", encoding="utf-8")
-        self.raise_one("worktree-kept", "worktree-kept:old.log:2026-12-01T00:00:00+00:00")
-        self.assertEqual(self.lines("s1"), [N.SHOWN_HEAD, "  text of worktree-kept:old.log:2026-12-01T00:00:00+00:00"])
-        self.assertEqual(self.lines("s1"), [])
-        self.assertEqual(N.read_keys(N.resolved_file(self.shown)), set())
-
-    def test_a_pathless_alarm_git_still_lists_outside_the_checkout_is_shown_with_one_git_call(self) -> None:
-        # why: HK-L8 review: a worktree outside the main checkout, or an older event, has no path to stat
-        self.listing(done(self.porcelain(*(Path(f"/elsewhere/w{n}") for n in range(5)))))
-        for n, where in enumerate(("", "..", "../out", "/abs/w", "a/../b")):
-            self.raise_one("worktree-kept", f"worktree-kept:w{n}:t", where=where)
-        self.assertEqual(len(self.lines("s1")), 6)
-        self.assertEqual(N.read_keys(N.resolved_file(self.shown)), set())
-        self.assertEqual(self.git.calls, [["git", "-C", str(self.where.checkout), "worktree", "list", "--porcelain"]])
-
-    def test_a_pathless_alarm_whose_worktree_git_no_longer_lists_is_dropped_and_resolved(self) -> None:
-        # why: le-l6-static.log, raised before #2050 added where, was shown in every new session after it was gone
-        key = "worktree-kept:le-l6-static.log:2026-11-27T16:18:41+00:00"
-        self.raise_one("worktree-kept", key, where="")
-        self.assertEqual(self.lines("s1"), [])
-        self.assertEqual(N.read_keys(N.resolved_file(self.shown)), {key})
-
-    def test_a_pathless_alarm_is_shown_while_git_lists_its_folder_or_branch_inside_the_checkout(self) -> None:
-        self.listing(done(self.porcelain(self.trees / "a1", self.trees / "other", branch="agent/claude/b2")))
-        self.raise_one("worktree-kept", "worktree-kept:a1:t", where="")
-        self.raise_one("worktree-kept", "worktree-kept:b2:t", where="")
-        self.assertEqual(
-            self.lines("s1"), [N.SHOWN_HEAD, "  text of worktree-kept:a1:t", "  text of worktree-kept:b2:t"]
-        )
-
-    def test_a_pathless_name_with_a_suffix_matches_a_worktree_without_it(self) -> None:
-        self.listing(done(self.porcelain(Path("/elsewhere/le-l6-static"))))
-        key = "worktree-kept:le-l6-static.log:2026-11-27T16:18:41+00:00"
-        self.raise_one("worktree-kept", key, where="")
-        self.assertEqual(self.lines("s1"), [N.SHOWN_HEAD, f"  text of {key}"])
-
-    def test_a_pathless_stray_still_in_the_worktrees_folder_is_shown_without_git(self) -> None:
-        (self.trees / "old.log").write_text("x", encoding="utf-8")
-        self.raise_one("worktree-kept", "worktree-kept:old.log:t", where="")
-        self.assertEqual(self.lines("s1"), [N.SHOWN_HEAD, "  text of worktree-kept:old.log:t"])
-        self.assertEqual(self.git.calls, [])
-
-    def test_a_pathless_alarm_is_shown_not_resolved_when_git_cannot_list(self) -> None:
-        def timed_out(args: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
-            raise subprocess.TimeoutExpired(args, N.LIST_TIMEOUT)
-
-        def missing(args: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
-            raise FileNotFoundError("git")
-
-        failing = (Recorder({"worktree list": done(code=128, stderr="not a git repository")}), timed_out, missing)
-        for n, run in enumerate(failing):
-            with self.subTest(n=n):
-                self.where = self.where._replace(run=run)
-                self.raise_one("worktree-kept", f"worktree-kept:gone{n}:t", where="")
-                self.assertEqual(self.lines("s")[1:], [f"  text of worktree-kept:gone{n}:t"])
-                self.assertEqual(N.read_keys(N.resolved_file(self.shown)), set())
-
-    def submodule_entry(self, ident: str, folder: Path, head: bytes = b"ref: refs/heads/main\n") -> None:
-        meta = self.where.checkout / ".git" / "modules" / "external" / "skills" / "worktrees" / ident
-        meta.mkdir(parents=True)
-        (meta / "gitdir").write_text(f"{folder / '.git'}\n", encoding="utf-8")
-        (meta / "HEAD").write_bytes(head)
-
-    def test_a_pathless_submodule_worktree_is_found_in_its_git_folder(self) -> None:
-        live = self.where.checkout / "external" / "skills" / ".claude" / "worktrees" / "sub-a"
-        live.mkdir(parents=True)
-        self.submodule_entry("id-1", live, b"ref: refs/heads/agent/claude/sub-b\n")
-        self.submodule_entry("id-2", live.with_name("sub-gone"), b"ref: refs/heads/agent/claude/gone-branch\n")
-        self.submodule_entry("id-3", live.with_name("sub-odd"), b"\xff\xfe")
-        names = ("sub-a", "sub-b", "id-1", "id-3", "sub-gone", "gone-branch", "id-2")
-        for name in names:
-            self.raise_one("worktree-kept", f"worktree-kept:{name}:t", where="")
-        self.assertEqual(len(self.lines("s1")), 5, "a live entry by folder, branch or id, and an unreadable one by id")
-        gone = {f"worktree-kept:{n}:t" for n in ("sub-gone", "gone-branch", "id-2")}
-        self.assertEqual(N.read_keys(N.resolved_file(self.shown)), gone)
-
-    def test_git_worktree_list_porcelain_names_folders_and_branch_tails_but_not_prunable_ones(self) -> None:
-        text = (
-            "worktree /r\nHEAD 1\nbranch refs/heads/main\n\nworktree /r/w/x/\nHEAD 2\ndetached\n\n"
-            "worktree /r/w/gone\nHEAD 3\nbranch refs/heads/agent/claude/gone-b\nprunable gitdir file points to non-existent location\n"
-            f"\nworktree {Path.home()}/.cache/hart/held-worktrees/h-1/tree\nHEAD 4\nbranch refs/heads/agent/claude/h\n"
-        )
-        self.assertEqual(N.tree_names(text), {"x"}, "the main checkout's folder and branch are left out")
-
-    def test_a_pathless_alarm_named_after_the_main_checkouts_branch_is_resolved(self) -> None:
-        self.listing(done(self.porcelain(Path("/elsewhere/real"))))
-        self.raise_one("worktree-kept", "worktree-kept:main:t", where="")
-        self.raise_one("worktree-kept", "worktree-kept:real:t", where="")
-        self.assertEqual(self.lines("s1"), [N.SHOWN_HEAD, "  text of worktree-kept:real:t"])
-        self.assertEqual(N.read_keys(N.resolved_file(self.shown)), {"worktree-kept:main:t"})
-
-    def test_the_worktree_list_runs_with_a_short_timeout_and_other_calls_keep_the_long_one(self) -> None:
-        list_run = mock.Mock(return_value=done())
-        N.listed_trees(self.where.checkout, list_run)
-        self.assertEqual(list_run.call_args.kwargs["timeout"], N.LIST_TIMEOUT)
-        with mock.patch.object(N.subprocess, "run", return_value=done()) as run:
-            N.run_cmd(["git"])
-            N.run_cmd(["git"], timeout=1)
-        self.assertEqual([c.kwargs["timeout"] for c in run.call_args_list], [N.GH_TIMEOUT, 1])
-
-    def test_a_submodule_worktree_is_rechecked_at_its_own_path(self) -> None:
-        sub = self.trees.parents[1] / "external" / "skills" / ".claude" / "worktrees"
-        sub.mkdir(parents=True)
-        (sub / "agent-x").mkdir()
-        here, gone = "worktree-kept:agent-x:t1", "worktree-kept:agent-y:t2"
-        self.raise_one("worktree-kept", here, where="external/skills/.claude/worktrees/agent-x")
-        self.raise_one("worktree-kept", gone, where="external/skills/.claude/worktrees/agent-y")
-        self.assertEqual(self.lines("s1"), [N.SHOWN_HEAD, f"  text of {here}"])
-        self.assertEqual(N.read_keys(N.resolved_file(self.shown)), {gone})
 
     def test_two_writers_of_the_resolved_file_do_not_take_each_others_temp_file(self) -> None:
         # why: HK-L8 review: one fixed .part name let a second session's os.replace raise FileNotFoundError
@@ -381,21 +199,21 @@ class SessionLines(unittest.TestCase):
     def test_a_fresh_portal_stamp_drops_the_portal_alarm(self) -> None:
         built = (NOW - timedelta(hours=2)).isoformat()
         self.raise_one("portal-stale", f"portal-stale:{built}")
-        self.where.stamp.write_text(json.dumps({"built": (NOW - timedelta(minutes=1)).isoformat()}), encoding="utf-8")
+        self.stamp.write_text(json.dumps({"built": (NOW - timedelta(minutes=1)).isoformat()}), encoding="utf-8")
         self.assertEqual(self.lines("s1"), [])
         self.assertIn(f"portal-stale:{built}", N.read_keys(N.resolved_file(self.shown)))
 
     def test_a_portal_stamp_still_stale_shows_the_alarm(self) -> None:
         built = (NOW - timedelta(hours=2)).isoformat()
         self.raise_one("portal-stale", f"portal-stale:{built}")
-        self.where.stamp.write_text(json.dumps({"built": built}), encoding="utf-8")
+        self.stamp.write_text(json.dumps({"built": built}), encoding="utf-8")
         self.assertEqual(self.lines("s1")[1:], [f"  text of portal-stale:{built}"])
 
     def test_a_new_alarm_is_shown_after_an_old_one(self) -> None:
         self.raise_one("portal-stale", "portal-stale:a")
         self.lines("s1")
-        self.raise_one("worktree-kept", "worktree-kept:x:y", timedelta(minutes=5))
-        self.assertEqual(self.lines("s1"), [N.SHOWN_HEAD, "  text of worktree-kept:x:y"])
+        self.raise_one("site-deploy-failed", "site-deploy-failed:x", timedelta(minutes=5))
+        self.assertEqual(self.lines("s1"), [N.SHOWN_HEAD, "  text of site-deploy-failed:x"])
 
     def test_retired_notices_and_alarms_over_a_day_old_are_not_shown(self) -> None:
         self.raise_one("guard-repeat", "guard:d1")
@@ -457,7 +275,6 @@ class Edges(unittest.TestCase):
             mock.patch.dict(os.environ, {"HART_EVENTS_DIR": str(self.dir / "ev")}),
             mock.patch.object(N, "PORTAL_STAMP", stamp),
             mock.patch.object(N, "PORTAL_SEEN", seen),
-            mock.patch.object(N, "SWEEP_REPORT", self.dir / "none.json"),
         )
         for p in patches:
             self.enterContext(p)

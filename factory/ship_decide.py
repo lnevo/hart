@@ -10,7 +10,6 @@ from ship_base import ShipError
 
 HELD_LOCK = "held by the sweep:"  # why: with no pid in it, the other lock readers take it as a lock that binds
 ASK_AGAIN, READ_FILES, READ_QUIET = "ask GitHub again", "its files were not looked at", "its age was not looked at"
-GRACE = 30 * 60  # why: the session that merged may still read the worktree
 UNREAD = ShipError("a check of it did not run")  # why: a fact nobody read keeps the worktree
 
 
@@ -66,12 +65,6 @@ def age_of(stamp: str, now: float) -> float | None:
         return None
 
 
-def waiting(stamp: str, now: float) -> str:
-    if (age := age_of(stamp, now)) is None:
-        return ""
-    return f"merged {int(age // 60)} minutes ago, the {GRACE // 60}-minute grace has not passed" if age < GRACE else ""
-
-
 def moved_on(head: tuple[str, ...], lock: str | None, was: Was) -> str:
     if head == ("?",):
         return "cannot tell if its HEAD moved after the check"
@@ -80,7 +73,7 @@ def moved_on(head: tuple[str, ...], lock: str | None, was: Was) -> str:
     return "" if lock == was.lock else "its lock changed after the check"
 
 
-def decide(facts: Facts, hold: bool = False, any_lock: bool = False, was: Was | None = None) -> Verdict:
+def decide(facts: Facts, hold: bool = False, was: Was | None = None) -> Verdict:
     """Why the worktree stays, or an empty string and the rule that released its lock. ASK_AGAIN: nothing keeps it so
     far, but no process check ran. READ_FILES, READ_QUIET: the same, but that fact is None, not looked at. With `hold`
     it is to be moved, and a move takes its changes and files along. With `was` its drafts are gone already, so any
@@ -114,8 +107,6 @@ def decide(facts: Facts, hold: bool = False, any_lock: bool = False, was: Was | 
     if hold and (lock or "").startswith(HELD_LOCK):  # why: a stopped sweep's; hold() lets one sweep in at a time
         lock = None
     if lock is not None:
-        if any_lock:
-            return Verdict(f"locked ({lock[:80]})")
         why, rule = ship_locks.lock_check(lock, known(facts.session), last, facts.now)
         if why:
             return Verdict(why)

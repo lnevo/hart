@@ -66,12 +66,12 @@ def why(facts: D.Facts = CLEAN, **how: Any) -> str:
 
 class Table(unittest.TestCase):
     def test_a_tree_with_nothing_in_the_way_goes(self) -> None:
-        for how in ({}, {"hold": True}, {"any_lock": True}, {"was": WAS}):
+        for how in ({}, {"hold": True}, {"was": WAS}):
             with self.subTest(how):
                 self.assertEqual(D.decide(CLEAN, **how), D.Verdict(""))
 
     def test_each_rule_keeps_the_tree_and_hides_the_rules_after_it(self) -> None:
-        hows: tuple[dict[str, Any], ...] = ({}, {"any_lock": True}, {"was": WAS}, {"hold": True})
+        hows: tuple[dict[str, Any], ...] = ({}, {"was": WAS}, {"hold": True})
         for how in hows:
             for n, (fact, words) in enumerate(KEEPS):
                 if how.get("hold") and set(fact) <= set(MOVE_TAKES):
@@ -101,7 +101,7 @@ class Table(unittest.TestCase):
         self.assertRaises(ShipError, D.decide, D.Facts())
 
     def test_a_tree_no_process_check_was_run_on_is_not_let_go(self) -> None:
-        for how in ({}, {"hold": True}, {"was": WAS}, {"any_lock": True}):
+        for how in ({}, {"hold": True}, {"was": WAS}):
             self.assertEqual(why(CLEAN._replace(process=None), **how), D.ASK_AGAIN)
         self.assertEqual(why(CLEAN._replace(process=None, changes=("?? x",))), "changes: ?? x")
 
@@ -177,7 +177,6 @@ class Locks(unittest.TestCase):
             with self.subTest(text, hours=hours):
                 want = want.replace("locked", f"locked ({text[:80]})")
                 self.assertEqual(self.lock(text, session, hours), D.Verdict(want, rule))
-                self.assertEqual(self.lock(text, session, hours, any_lock=True).why, f"locked ({text[:80]})")
 
     def test_a_process_id_that_another_process_has_now_is_a_gone_session(self) -> None:
         pid, stamp, begun = os.getpid(), "%a %b %d %H:%M:%S %Y", datetime(2026, 11, 24, 23, 8, 5)
@@ -206,17 +205,6 @@ class Locks(unittest.TestCase):
             (f"x; was: {DEAD}", f"x; was: {DEAD}"),
         ):
             self.assertEqual(ship_locks.owner_part(text), part)
-
-
-class Grace(unittest.TestCase):
-    def test_a_merge_waits_half_an_hour(self) -> None:
-        for minutes, words in ((0, "merged 0 minutes ago"), (29.9, "merged 29 minutes ago"), (30, ""), (600, "")):
-            merged = NOW - timedelta(minutes=minutes)
-            for stamp in (merged.isoformat(), f"{merged:%Y-%m-%dT%H:%M:%SZ}"):
-                with self.subTest(stamp):
-                    self.assertRegex(D.waiting(stamp, NOW.timestamp()), f"^{words}" if words else "^$")
-        self.assertEqual(D.waiting("unknown", NOW.timestamp()), "")
-        self.assertIsNone(D.age_of("unknown", NOW.timestamp()))
 
 
 if __name__ == "__main__":
