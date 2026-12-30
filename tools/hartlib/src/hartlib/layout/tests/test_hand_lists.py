@@ -221,7 +221,7 @@ class UssBoard(Temp):
 
     def test_the_committed_files(self):
         cells = hand_lists.read_mast_cells()
-        self.assertEqual(cells[0].mast, "Mast 4RA")
+        self.assertEqual(cells[0].mast, "Mast 4LA")
         self.assertEqual(len({c.mast for c in cells}), len(cells))
         plants = hand_lists.read_uss_plants()
         grid = hand_lists.read_uss_cells()
@@ -247,14 +247,14 @@ class UssBoard(Temp):
 
     def test_a_mast_cell_not_in_its_shape_stops(self):
         for row, msg in (
-            ("Mast 4RA,1,1,LEFT,W,h2,,,,", r"mast_cells.csv lines 2 and \d+: same mast Mast 4RA"),
+            ("Mast 4LA,1,1,LEFT,W,h2,,,,", r"mast_cells.csv lines 2 and \d+: same mast Mast 4LA"),
             ("Mast 99L,6,10,RIGHT,W,h2,,,,", r"mast_cells.csv lines 2 and \d+: same cell and edge \(6, 10, 'RIGHT'\)"),
             ("Mast 99L,1,1,SIDE,W,h2,,,,", r"\(Mast 99L\): edge .*, uss_facing E/W, uss_kind h2/d1"),
             ("Mast 99L,1,1,LEFT,N,h2,,,,", r"\(Mast 99L\): edge .*, uss_facing E/W, uss_kind h2/d1"),
             ("Mast 99L,1,1,LEFT,W,h3,,,,", r"\(Mast 99L\): edge .*, uss_facing E/W, uss_kind h2/d1"),
             ("Mast 99L,1,1,LEFT,W,h2,IH1,,,", r"\(Mast 99L\): uss_head is the head for d1 and blank for h2"),
             ("Mast 99L,1,1,LEFT,W,h2,,LEFT,,", r"\(Mast 99L\): sig_location and sig_orient go together"),
-            ("Mast 4RA,1,1,SIDE,W,h2,,,,", "same mast Mast 4RA"),
+            ("Mast 4LA,1,1,SIDE,W,h2,,,,", "same mast Mast 4LA"),
         ):
             with self.subTest(row), self.assertRaisesRegex(hand_lists.HandListError, msg):
                 hand_lists.read_mast_cells(self.folder(lambda t, row=row: t + row + "\n"))
