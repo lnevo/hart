@@ -211,7 +211,7 @@ def is_chosen(item: QueueItem, only: list[str] | None) -> bool:
 
 def record_sent_to_sts(for_sts: list[QueueItem]) -> None:
     """Stamp the cars the running STS lists; say which it does not, or that it did not answer."""
-    # why: add_hart_cars.py exits 0 when STS is stopped, and for a car already in its seed that STS never got
+    # why: add_hart_cars.py exits 0 when STS is stopped
     try:
         live = fetch_live_cars()
         marks = {car.reporting_marks for car in live.cars}
