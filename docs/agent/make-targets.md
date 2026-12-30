@@ -92,7 +92,7 @@ Checks out the submodules the checks need (`external/model-railroad-skills`) in 
 
 `make wt-rm WT=<path or folder under .claude/worktrees>`
 
-Removes one worktree with `factory/ship.py`. It refuses an open PR, changes, a lock, a process in it and the current folder. Unpushed commits are saved under `refs/rescue/` first.
+Removes one worktree with `factory/ship.py`. It refuses an open PR, changes, a live session's lock, a process in it and the current folder. Unpushed commits are saved under `refs/rescue/` first. `make land-wait` removes the merged PR's worktree itself; run inside that worktree, its last line names the `make wt-rm` command instead.
 
 ### wt-sweep
 
