@@ -105,6 +105,10 @@ NAMES_LAND = (
     "gh pr checks 5 --watch",
     "gh pr view 5 --json mergeable",
     'gh api graphql -f query="{repository(owner:\\"o\\",name:\\"r\\"){pullRequest(number:5){mergeable}}}"',
+    "for f in a/test_ship_{rescue,land}.py; do echo $(($(date +%s)-s)); done",
+    "for f in a/test_ship_{rescue,land}.py; do s=$(date +%s); python3 factory/agent/run_tests.py --here $f;"
+    " echo $(($(date +%s)-s)); done",
+    "for f in a/test_ship_{rescue,land}.py; do s=$(date +%s); true $f; echo $(($(date +%s)-$s)); done",
 )
 STDIN_LANDS = (
     "python3 - <<'EOF'\nimport ship\nship.main(['land', '--pr', '5'])\nEOF",
@@ -122,6 +126,10 @@ HIDDEN_TARGET_LANDS = (
     "make `echo land` PR=5",
     "echo land | xargs make",
     "printf 'land\\n' | xargs -I{} make {} PR=5",
+)
+ARITHMETIC_LANDS = (
+    "echo $(( $(make land PR=5) + $(date +%s) ))",
+    "echo $((make land PR=5; date +%s))",
 )
 GH_AND_MODULE_LANDS = (
     "gh pr merge 5 --merge",
@@ -219,7 +227,7 @@ class ParsedCheck(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(list(LAND.land_problems(command, AGENT)), [])
         refused = GH_AND_MODULE_LANDS + LANDS + STDIN_LANDS + HIDDEN_TARGET_LANDS
-        for command in refused + INLINE_INPUT_LANDS + QUOTED_OPERATOR_LANDS:
+        for command in refused + INLINE_INPUT_LANDS + QUOTED_OPERATOR_LANDS + ARITHMETIC_LANDS:
             with self.subTest(command=command):
                 self.assertEqual(list(LAND.land_problems(command, AGENT)), [("subagent-land", "")])
 

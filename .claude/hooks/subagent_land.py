@@ -49,6 +49,8 @@ MAKE_VALUES = {"-C", "--directory", "-I", "-f", "--file", "--makefile", "-o", "-
 MERGE_ENDPOINT = re.compile(r"/merges?/?(?:\?.*)?$")
 UNSEEN_RUNNERS = {"eval", "source", "."}
 FD_PATH = re.compile(r"/dev/fd/|/dev/stdin|/proc/[^/]+/fd/|[<>]\(")
+# why: the parser gives the sum in $(($(date +%s)-s)) as a program word; the clock prints a number, so it hides none
+ELAPSED = re.compile(r"\$\(date \+%s\)-(?:\w+|\$\w+|\$\(date \+%s\))")
 MAX_DEPTH = 6
 
 
@@ -261,6 +263,8 @@ def hidden_lands(line: Line, cmd: SimpleCommand) -> bool:
     clear = shown and not UNSEEN.search(rest) and not cmd.from_input
     hidden = named(acts.hidden_text(line.found, cmd, line.around)) if clear else line.unread(cmd)
     for reading in land_words.readings(cmd.words[0], line.values):
+        if ELAPSED.fullmatch(reading):
+            continue
         head = shell_parse.base(land_words.WILD.sub("$_", (reading.split() or [""])[0]))
         if hidden if land_words.WILD.search(head) else line.judge(f"{reading} {rest}"):
             return True
