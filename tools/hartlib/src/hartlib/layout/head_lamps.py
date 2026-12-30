@@ -1,10 +1,16 @@
 """The lamps JMRI can show on each signal head, from the mast's appearance type and the aspects of its routes. The LCOS
-mast sheets (docs/wiring/scripts/lcos_head_rules.py) compare each head's LCOS settings with them."""
+mast sheets (docs/wiring/scripts/lcos_head_rules.py) compare each head's LCOS settings with them. read() gives the
+stored Signal Mast Logic snapshot (sml_resolved.json), which the signal twin builds its routes from."""
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterable
-from typing import Literal
+from pathlib import Path
+from typing import Any, Literal
+
+from ..core.errors import HartlibError
+from .level_masts import SML_SNAPSHOT
 
 Lamp = Literal["red", "yellow", "green"]
 # The lamps each head shows per mast aspect: JMRI's xml/signals/basic/appearance-<type>.xml, top head first.
@@ -21,6 +27,21 @@ APPEARANCE: dict[str, dict[str, tuple[Lamp, ...]]] = {
 }
 APPEARANCE["two-low"] = APPEARANCE["two-searchlight"]
 TWO_HEAD = {"two-searchlight", "two-low"}  # top head Main, bottom head Diverged
+
+
+class SnapshotReadError(HartlibError):
+    """sml_resolved.json cannot be read; the message names the file."""
+
+
+def read(path: Path = SML_SNAPSHOT) -> dict[str, Any]:
+    """The snapshot as stored: its masts list and pairs (source, dest, enabled, turnouts, blocks, clear_aspect)."""
+    try:
+        snap = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise SnapshotReadError(f"{path}: {exc}") from exc
+    if not isinstance(snap, dict) or not isinstance(snap.get("pairs"), list) or "masts" not in snap:
+        raise SnapshotReadError(f"{path}: no pairs or masts list")
+    return snap
 
 
 def diverging(two: bool, clear_aspect: str | None) -> bool | None:
