@@ -47,8 +47,8 @@ def relay_memory_name() -> str:
     return env["MEMORY"]
 
 
-def _load(name):
-    spec = importlib.util.spec_from_file_location(name, SCRIPTS / f"{name}.py")
+def _load(file):
+    spec = importlib.util.spec_from_file_location(Path(file).stem, SCRIPTS / file)
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     spec.loader.exec_module(module)
@@ -57,12 +57,12 @@ def _load(name):
 
 class BuildLayout(unittest.TestCase):
     def test_matches_the_mac_mimic_layout(self) -> None:
-        build = _load("build_mimic_web")
+        build = _load("build_mimic_web.py")
         with tempfile.TemporaryDirectory() as tmp:
             path = build.write(Path(tmp) / "mimic", build.load_layout())
             self.assertEqual(path.name, "mimic_layout.json")
             written = json.loads(path.read_text(encoding="utf-8"))
-        self.assertEqual(written, json.loads(json.dumps(_load("lcos_mqtt_mimic").load_layout())))
+        self.assertEqual(written, json.loads(json.dumps(_load("lcos_mqtt_mimic.py").load_layout())))
         self.assertTrue(written["turnouts"] and written["blocks"] and written["heads"])
 
     def _main(self, build: ModuleType, out: Path) -> str:
@@ -75,7 +75,7 @@ class BuildLayout(unittest.TestCase):
         return str(stop.exception.code)
 
     def test_main_prints_the_counts_of_what_it_wrote(self) -> None:
-        build = _load("build_mimic_web")
+        build = _load("build_mimic_web.py")
         with tempfile.TemporaryDirectory() as tmp, mock.patch("builtins.print") as said:
             with mock.patch.object(sys, "argv", ["build_mimic_web.py", "--out", tmp]):
                 self.assertEqual(build.main(), 0)
@@ -89,7 +89,7 @@ class BuildLayout(unittest.TestCase):
         )
 
     def test_a_bad_master_ends_main_with_one_line_and_writes_nothing(self) -> None:
-        build = _load("build_mimic_web")
+        build = _load("build_mimic_web.py")
         err = build.devices.DevicesError("devices.csv: line 7 (2 mast 'Mast 1L'): description is empty")
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(build, "load_layout", side_effect=err):
             msg = self._main(build, Path(tmp) / "mimic")
@@ -97,7 +97,7 @@ class BuildLayout(unittest.TestCase):
         self.assertEqual(msg, f"build_mimic_web.py: the device master cannot be used: {err}")
 
     def test_a_mimic_error_ends_main_on_its_message(self) -> None:
-        build = _load("build_mimic_web")
+        build = _load("build_mimic_web.py")
         with (
             tempfile.TemporaryDirectory() as tmp,
             mock.patch.object(build, "load_layout", side_effect=build.MimicError("missing tables.xml")),
@@ -105,7 +105,7 @@ class BuildLayout(unittest.TestCase):
             self.assertEqual(self._main(build, Path(tmp)), "missing tables.xml")
 
     def test_an_out_folder_that_cannot_be_made_ends_main_with_one_line(self) -> None:
-        build = _load("build_mimic_web")
+        build = _load("build_mimic_web.py")
         with tempfile.TemporaryDirectory() as tmp:
             blocker = Path(tmp) / "file"
             blocker.write_text("", encoding="utf-8")
@@ -118,7 +118,7 @@ class Levels(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.mimic = _load("lcos_mqtt_mimic")
+        cls.mimic = _load("lcos_mqtt_mimic.py")
         cls.layout = cls.mimic.load_layout()
 
     def test_every_level_has_turnouts_blocks_and_heads(self):
@@ -241,7 +241,7 @@ class SharedView(unittest.TestCase):
         self.assertEqual(out["used"], [])
 
     def test_mac_server_serves_the_shared_files(self):
-        mimic = _load("lcos_mqtt_mimic")
+        mimic = _load("lcos_mqtt_mimic.py")
         self.assertEqual(mimic.SHARED_WEB, WEB)
         self.assertEqual({name.lstrip("/") for name in mimic.SHARED_FILES}, set(SHARED))
 
@@ -498,7 +498,7 @@ class Render(unittest.TestCase):
 
     def test_every_level_the_build_emits_gets_a_tab(self) -> None:
         # a level the layout build writes but the view has no title for would be dropped with no tab and no error
-        layout = _load("lcos_mqtt_mimic").load_layout()
+        layout = _load("lcos_mqtt_mimic.py").load_layout()
         built = {it["level"] for kind in ("turnouts", "blocks", "heads") for it in layout[kind]}
         out = self._render({"level": "staging", "layout": layout})
         self.assertEqual(built, {b["attrs"]["data-level"] for b in _elements(out["roots"]["tabs"])})

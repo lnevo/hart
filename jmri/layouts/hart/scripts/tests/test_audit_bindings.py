@@ -31,8 +31,9 @@ from hartlib.layout import paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 
 
-def load(name: str) -> ModuleType:
-    spec = importlib.util.spec_from_file_location(name, SCRIPTS / f"{name}.py")
+def load(file: str) -> ModuleType:
+    name = Path(file).stem
+    spec = importlib.util.spec_from_file_location(name, SCRIPTS / file)
     assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
     sys.modules[name] = mod
@@ -46,7 +47,7 @@ class AuditBindings(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.apc = load("audit_panel_contracts")
+        cls.apc = load("audit_panel_contracts.py")
         cls.lower_level = cls.apc.load_lower_level_masts()
 
     def panel(self):
@@ -149,7 +150,7 @@ class AuditSettings(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.apc = load("audit_panel_contracts")
+        cls.apc = load("audit_panel_contracts.py")
         cls.root = tables.read(paths.TABLES_XML)
 
     def errors(self, root):

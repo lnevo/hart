@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from repo_template import git, plain_repo, shared
 
@@ -56,6 +59,21 @@ class DirectTests(unittest.TestCase):
         ):
             with self.subTest(edits):
                 self.assertEqual(self.picked(edits), want)
+
+    def test_every_chosen_test_runs_without_the_submodule_and_a_failure_names_it(self) -> None:
+        repo, tests, ran = Path(self.enterContext(tempfile.TemporaryDirectory())), ["a/tests/test_a.py"], []
+
+        def fail(argv: list[str], **_: object) -> subprocess.CompletedProcess:
+            ran.extend(argv[2:])
+            return subprocess.CompletedProcess(argv, 1)
+
+        with (
+            mock.patch.object(ship_tests, "direct_tests", return_value=(None, tests)),
+            mock.patch.object(ship_tests.subprocess, "run", fail),
+            self.assertRaisesRegex(ship_tests.ShipError, "model-railroad-skills is missing here"),
+        ):
+            ship_tests.unit_tests(repo, "base", lambda: None)
+        self.assertEqual(tests, ran)
 
 
 if __name__ == "__main__":
