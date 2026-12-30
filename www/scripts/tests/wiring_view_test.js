@@ -12,7 +12,6 @@ const IDS = ["wr-q", "wr-tabs", "wr-view", "wr-dialog", "wr-dialog-title", "wr-d
 const pin = (port, n, device, kind, extra) => Object.assign({ pin: n, port, device, kind, place: "West" }, extra || {});
 const INV = {
   source: { version: "v86" },
-  levels: ["Lower", "Main", "Upper"],
   nodes: [
     {
       id: "C4", address: "4", location: "West - Lower", type: "Client", turnouts: ["Switch 3"], signals: ["6LB"], blockNames: ["Track 1"],
