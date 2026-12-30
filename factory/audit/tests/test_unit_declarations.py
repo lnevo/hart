@@ -42,18 +42,6 @@ CASES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ),
         (LCOS_NOTES, LCOS_LOGIC, TRAINS, "ops/packages/README.md", "www/data/site.json"),
     ),
-    "unit-schematic": (
-        (
-            CREW,
-            "ops/hart-ops/data/industries.csv",
-            "ops/hart-ops/publications/crew_master.py",
-            "docs/ops/stations/barn.svg",
-            "www/data/publications.json",
-            "www/crew/maps/barn/index.html",
-        ),
-        (TRAINS, "ops/hart-ops/data/image_metadata.csv", "www/data/site.json"),
-    ),
-    "unit-anyrail": (("www/build/track-plan.html",), (LCOS_NOTES,)),
 }
 
 

@@ -374,7 +374,6 @@ CHECK_SH_MACHINERY = {
     "factory/audit/portal_inputs.py",
     "factory/pipeline/step_timings.sh",
     "factory/ci/job_summary.py",
-    "factory/ci/shards.py",
     "factory/ci/guards.sh",
     "factory/ci/unit_env.py",
     "factory/ci/unit_env.sh",

@@ -25,10 +25,12 @@ LOCAL = {
     "unit-jmri",
     "unit-jmri-scripts",
     "unit-mimic",
+    "unit-schematic",
+    "unit-hartlib",
+    "unit-anyrail",
 }  # CI selects none of these by its reads
 # why: archived code; check.sh does not run it
 NOT_RUN = {"archive/code/wiring-refresh/tests"}
-PER_FILE = ("jmri/build/schematic/tests",)
 
 
 def jobs(root: Path = ROOT) -> dict[str, list[str]]:
@@ -37,11 +39,7 @@ def jobs(root: Path = ROOT) -> dict[str, list[str]]:
         if kind in LOCAL:
             continue
         files = sorted(p.relative_to(root).as_posix() for p in (root / folder).rglob("test*.py"))
-        if folder in PER_FILE:
-            for f in files:
-                out[f"{kind} {Path(f).stem}"] = [f]
-        else:
-            out[kind] = files
+        out[kind] = files
     return out
 
 

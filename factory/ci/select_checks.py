@@ -10,10 +10,9 @@ ruling enforcers (tests and steps) and test_private_hosts. A `full` path, an emp
 (factory/ci/path_kinds.py) select everything. Jobs are named as CI's factory/check.sh queues them: of the kinds in its
 LOCAL_KINDS only the files kept() lists. With --name-status the input is `git diff -z --name-status`: only when every status is M (an edit)
 do its paths narrow; an added, deleted, type-changed, renamed or copied path selects everything.
-plan() turns it into check.yml's plan outputs, written to FILE only when it is whole: `shards` (1 for a narrow
-selection, 3 for everything), `matrix`, `only` (check.sh's CHECK_ONLY, the exact job names) and `names` (the same
-names, tab-joined, which `check` holds the results to). A manifest, check.sh or table that does not load exits 2 and
-writes nothing: check.yml then runs everything on three shards.
+The plan outputs of check.yml are written to FILE only when they are whole: `only` (check.sh's CHECK_ONLY, the exact job
+names; empty for everything) and `names` (the same names, tab-joined, which green_tree.py holds a narrowed record to). A
+manifest, check.sh or table that does not load exits 2 and writes nothing: check.yml then runs everything.
 """
 
 from __future__ import annotations
@@ -21,7 +20,6 @@ from __future__ import annotations
 import argparse
 import csv
 import functools
-import json
 import re
 import subprocess
 import sys
@@ -50,7 +48,6 @@ ALWAYS_TESTS = ("factory/audit/tests/test_private_hosts.py",)
 RULINGS = "wiki/rulings.toml"
 TEST_PREFIX = "test:"
 STEP_PREFIX = "check:"
-FULL_SHARDS = 3
 PORTAL_IN_CI = "portal skipped in CI"
 
 
@@ -225,12 +222,6 @@ def select(paths: Iterable[str]) -> Selection:
     )
 
 
-@dataclass(frozen=True)
-class Plan:
-    shards: int
-    only: str
-
-
 def enforcers(root: Path, prefix: str) -> list[str]:
     data = tomllib.loads((root / RULINGS).read_text(encoding="utf-8"))
     rows = (e for ruling in data.get("ruling", []) for e in ruling.get("enforcer", []) if isinstance(e, str))
@@ -258,14 +249,9 @@ def ere(name: str) -> str:
     return re.sub(r"([\\.\[\](){}*+?^$|])", r"\\\1", name)
 
 
-def plan(paths: Iterable[str]) -> Plan:
-    """Three shards and no CHECK_ONLY for everything, else one shard that runs exactly the selected names."""
-    got = select(paths)
-    if got.everything:
-        return Plan(FULL_SHARDS, "")
-    names = queued_names(got)
-    only = "^(" + "|".join(map(ere, names)) + ")$"
-    return Plan(1, only)
+def only(got: Selection) -> str:
+    """check.sh's CHECK_ONLY for a selection: exactly its names, or empty for everything."""
+    return "" if got.everything else "^(" + "|".join(map(ere, queued_names(got))) + ")$"
 
 
 def edited(text: str) -> list[str] | None:
@@ -287,7 +273,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("-z", dest="nul", action="store_true", help="the paths on stdin are NUL-separated")
     ap.add_argument("--name-status", action="store_true", help="stdin is `git diff -z --name-status`: only M narrows")
     ap.add_argument("--kept", action="store_true", help="print the LOCAL_KINDS test files CI runs; no stdin")
-    ap.add_argument("--github-output", type=Path, help="append shards=, matrix=, only= and names= lines here")
+    ap.add_argument("--github-output", type=Path, help="append only= and names= lines here")
     a = ap.parse_args(argv)
     if a.kept:
         print("\n".join(kept()))
@@ -296,7 +282,6 @@ def main(argv: list[str] | None = None) -> int:
     try:
         paths = (edited(text) or []) if a.name_status else text.split("\0") if a.nul else text.splitlines()
         got = select(paths)
-        chosen = plan(paths)
         if not (got.steps or got.units):
             raise SelectError("the selection is empty")
     except (SelectError, path_kinds.KindError, manifest.ManifestError, OSError) as err:
@@ -305,10 +290,9 @@ def main(argv: list[str] | None = None) -> int:
     names = queued_names(got)
     print("\n".join(names))
     if a.github_output:
-        matrix = json.dumps(list(range(1, chosen.shards + 1)))
-        # why: the guards job runs guards.sh's list and no shard queues it, so `check` waits for no result of those
-        chosen_names = "\t".join(n for n in names if n not in guards()) if chosen.only else ""
-        lines = f"shards={chosen.shards}\nmatrix={matrix}\nonly={chosen.only}\nnames={chosen_names}\n"
+        # why: the guards job runs guards.sh's list and the checks job queues none of it, so a record never names them
+        chosen = "" if got.everything else "\t".join(n for n in names if n not in guards())
+        lines = f"only={only(got)}\nnames={chosen}\n"
         with a.github_output.open("a", encoding="utf-8") as f:
             f.write(lines)
     return 0

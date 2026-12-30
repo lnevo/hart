@@ -35,8 +35,8 @@ The layout deploy gate (G0c in `tools/hosts/deploy/gate.sh`) and the website dep
 
 ## What is caught where
 
-- **On the PR:** the `check` job runs on GitHub's merge of the PR head with main as it was when the run started. It catches what the PR breaks on its own and against that main. A docs-only or light PR runs the quick checks only, and a PR whose files are all edits of website or ops content files runs the jobs `factory/ci/select_checks.py` picks on one shard (`docs/pipeline-map/checks-and-remote.md`). A passing run records its tree (amendment of 2026-12-22).
-- **On main after the merge:** the push run looks its tree up. When a passing run recorded the same tree on the same parent tree, the push takes the `passed` path: plan, the `check` join, and each cache job only when its cache key is missing; no guards, no shard. Otherwise (main moved after the PR's run, a direct push, no trusted record) it takes the path `changed_kind.py` gives and runs every job. That run catches what two PRs break together when neither run saw the other's change.
+- **On the PR:** the `check` job runs on GitHub's merge of the PR head with main as it was when the run started. It catches what the PR breaks on its own and against that main. A docs-only or light PR runs the quick checks only, and a PR whose files are all edits of website or ops content files runs the jobs `factory/ci/select_checks.py` picks (`docs/pipeline-map/checks-and-remote.md`). A passing run records its tree (amendment of 2026-12-22).
+- **On main after the merge:** the push run looks its tree up. When a passing run recorded the same tree on the same parent tree, the push takes the `passed` path: plan, the `check` join, and each cache job only when its cache key is missing; no guards, no checks. Otherwise (main moved after the PR's run, a direct push, no trusted record) it takes the path `changed_kind.py` gives and runs every job. That run catches what two PRs break together when neither run saw the other's change.
 
 ### The passed-tree record (amendments of 2026-12-22 and 2026-12-26)
 
@@ -47,7 +47,7 @@ The layout deploy gate (G0c in `tools/hosts/deploy/gate.sh`) and the website dep
   - it is from the merged pull request's own run;
   - main's own selection for the push's diff asks for no check that is not on the list;
   - the push changes none of the checks' own files (`CHECK_PATHS` in `green_tree.py`);
-  - main's runs before the push passed, back to one that ran every shard, at most 20 commits earlier.
+  - main's runs before the push passed, back to one that ran every job, at most 20 commits earlier.
 - **Failures:** an API error, no record, an expired artifact or a record that does not parse prints a warning and the push takes its normal path. No failure takes the `passed` path.
 - **Deploys:** a `passed` push run ends green, and the deploy gate reads it as any green push run (Decision 5 and "Deploys" stand). Its `check` log names the run that recorded the tree.
 

@@ -101,43 +101,6 @@ BY_KIND: dict[str, tuple[str, ...]] = {
         "www/data/crew.json",
         "external/sts-helpers/**/*",
     ),
-    # build_panels.sh (bash, untraced) runs stand-in steps in test_build_panels. Outside CODE the real steps read
-    # only what the schematic step
-    # does: docs/ops, the crew master and industries.csv through the publications code, the station map pages and
-    # the site's crew.json and publications.json (factory/pipeline/panels.toml, step "schematic")
-    "unit-schematic": (
-        *CODE,
-        *LAYOUT_READS,
-        "docs/ops/**/*",
-        "wiki/pipelines/**/*",
-        "www/crew/maps/**/*",
-        "www/data/crew.json",
-        "www/data/publications.json",
-        "ops/hart-ops/data/crew.json",
-        "ops/hart-ops/data/industries.csv",
-        "ops/hart-ops/publications/**/*",
-    ),
-    # test_levels_page compares the article it builds; nothing under docs/ is read
-    "unit-anyrail": (*LAYOUT_READS, "www/build/**/*"),
-    # every tracked .py (test_block_lengths), and the car pipeline's masters its tests read, with their .columns.csv
-    "unit-hartlib": (
-        *CODE,
-        "**/*.py",
-        *(
-            f"ops/hart-ops/data/{n}.csv"
-            for n in (
-                "roads",
-                "loco_models",
-                "HART_Spot_Waybills",
-                "image_metadata*",
-                "car_queue*",
-                "loco_queue*",
-                "sts_*",
-                "industries",
-                "locos*",
-            )
-        ),
-    ),
     # build_hart_trains imports locos.cats_engine from the car pipeline (data review R6)
     "unit-cats": (*LAYOUT_READS, "ops/hart-ops/card_pipeline/**/*", "tools/hosts/**/*"),
 }

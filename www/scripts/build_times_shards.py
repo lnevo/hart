@@ -1,4 +1,4 @@
-"""What one run's three test shards held: each shard's wall time, its check.sh jobs, test files and tests, from the job logs."""
+"""What one run's checks job (three shards before 2026-12-30) held: its wall time, its check.sh jobs, test files and tests, from the job logs."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from typing import Any
 from build_times_util import SHARD, parse
 
 SHARDS = 3
+ONE_JOB = "checks"
 FORMAT = 2  # a kept block of another shape is read again
 TRIES = 3  # why: GitHub drops old logs; a run whose logs cannot be read gives way to the next, not to every run
 ROOT = Path(__file__).resolve().parents[2]
@@ -192,21 +193,25 @@ def job_log(repo: str, job_id: int) -> str:
     raise RuntimeError(done.stderr.decode("utf-8", "replace").strip() or "gh api failed")
 
 
+def whole(names: list[str]) -> bool:
+    return names == [ONE_JOB] or len(names) == SHARDS
+
+
 def full_runs(read: list[tuple]) -> list[dict]:
-    # why: newest first, only a run of main whose three shards all passed; a main push that reused a pass has none
+    # why: newest first, only a run of main whose checks job, or all three shards, passed; a main push that reused a pass has none
     found = [
         run
         for run, jobs, *_ in read
         if run.get("conclusion", "success") == "success"
         and run.get("head_branch") == "main"
-        and sum(1 for j in jobs if SHARD.match(j[0]) and j[3] == "success") == SHARDS
+        and whole([j[0] for j in jobs if SHARD.match(j[0]) and j[3] == "success"])
     ]
     return sorted(found, key=lambda r: r["updated_at"], reverse=True)
 
 
 def read_run(run: dict, repo: str, gh: Callable, log: Callable) -> dict[str, Any] | None:
     got = gh([f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100"])
-    shards = []
+    shards, names = [], []
     for job in got.get("jobs", []):
         match = SHARD.match(job["name"])
         if not match or job.get("conclusion") != "success":
@@ -219,16 +224,17 @@ def read_run(run: dict, repo: str, gh: Callable, log: Callable) -> dict[str, Any
             for s in job.get("steps", [])
             if s["name"].endswith("check.sh") and s.get("started_at") and s.get("completed_at")
         ]
+        names.append(job["name"])
         shards.append(
             {
-                "shard": int(match.group(1)),
+                "shard": int(match.group(1) or 1),
                 "wall_s": round((parse(job["completed_at"]) - parse(job["started_at"])).total_seconds()),
                 "check_s": check[0] if check else None,
                 "jobs": jobs,
                 "files": files,
             }
         )
-    if len(shards) != SHARDS:
+    if not whole(names):
         return None
     what, about = describe({j[0] for s in shards for j in s["jobs"]}, {f[1] for s in shards for f in s["files"]})
     prs = run.get("pull_requests") or [{}]
@@ -248,7 +254,7 @@ def read_run(run: dict, repo: str, gh: Callable, log: Callable) -> dict[str, Any
 
 
 def latest(read: list[tuple], out: Path, repo: str, gh: Callable, log: Callable = job_log) -> dict[str, Any] | None:
-    # why: the newest full run's shards; with none readable, the earlier feed's, which carry their own run's date
+    # why: the newest full run's jobs; with none readable, the earlier feed's, which carry their own run's date
     try:
         previous = json.loads(out.read_text(encoding="utf-8")).get("test_shards")
     except (OSError, ValueError, AttributeError):

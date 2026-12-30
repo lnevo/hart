@@ -1,7 +1,7 @@
 # The test files that keep a unit job of their own in factory/check.sh: slow in a measured CI run (over 1 s on 2026-12-19;
 # nine more on 2026-12-26, from the time of their shared job); the Chrome files of www/scripts/tests stay off: one
-# Chrome. Every other portal and schematic test file runs in its folder's one "tiny" job, which names each of its files
-# that took over 5 s. One line: <unit kind> <test file, no .py>.
+# Chrome. Every other portal test file runs in the one "tiny" job, which names each of its files that took
+# over 5 s. One line: <unit kind> <test file, no .py>.
 unit-portal test_admin_alert_bell
 unit-portal test_admin_build_times
 unit-portal test_deploy_script
@@ -19,18 +19,3 @@ unit-portal test_thumb_webp
 unit-portal test_webp_companions
 unit-portal test_webp_pictures_kept
 unit-portal test_wiring_json_check
-unit-schematic test_band_panels
-unit-schematic test_block_layer
-unit-schematic test_block_layer_as_built
-unit-schematic test_build_panels
-unit-schematic test_build_tables
-unit-schematic test_cats_panel
-unit-schematic test_check_device_master
-unit-schematic test_device_map_as_built_reader
-unit-schematic test_device_map_helpers
-unit-schematic test_layout_facts
-unit-schematic test_one_row_path
-unit-schematic test_panel_steps
-unit-schematic test_swap_by_row
-unit-schematic test_swap_head_by_row
-unit-schematic test_wiring_freeze

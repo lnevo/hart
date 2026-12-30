@@ -6,7 +6,8 @@ from datetime import UTC, datetime
 DETAIL_COL = 10  # why: lane H2; the k=v detail of a make ready pr row and a land landed row (time_to_land.py)
 
 
-SHARD = re.compile(r"check shard (\d+)/\d+")
+# why: the job that runs check.sh: "checks", or one of the three shards of a run before 2026-12-30
+SHARD = re.compile(r"check shard (\d+)/\d+|checks$")
 
 
 def detail(cols: list[str]) -> dict[str, str]:
