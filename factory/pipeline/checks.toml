@@ -381,6 +381,7 @@ inputs = [
   "jmri/layouts/hart/data/schematic/lcos_nodes.csv",
   "ops/hart-ops/data/industries.csv",
   "factory/audit/retired_paths.csv",
+  "tools/signal_twin/routes.csv",
   "ops/hart-ops/data/spot_assignments.csv",
   "ops/hart-ops/data/HART_Spot_Waybills.csv",
   "ops/hart-ops/data/locos.csv",

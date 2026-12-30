@@ -1,0 +1,2 @@
+column,description,type,required,key,refs,values
+masts,"A route of the signal twin's virtual train (train.py): the masts it passes and then the mast it stops at, by permanent number, in running order. Each neighbouring pair is a Signal Mast Logic pair, whose switches and blocks are read from its resolved copy (sml_resolved.json). The first row's first mast is also run_twin.py's default.",id-list,yes,yes,jmri/layouts/hart/data/devices.csv:id,
