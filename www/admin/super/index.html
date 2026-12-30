@@ -882,8 +882,8 @@ function hartPaintOwner(got) {
   list.forEach((item, i) => band.append(hartEl("a", (i + 1) + ". " + hartField(item, "text"), { href: "/admin/#decisions" })));
 }
 
-// Session context: one 20-block bar per open session, 5% a block. The ladder is factory/agent/context_monitor.py MILESTONE, NAME_HANDOFF and HANDOFF.
-const HQ_LADDER = [[30, "Milestone, may clear"], [50, "Name the hand-off point"], [70, "Hand off now, launch nothing new"]];
+// Session context: one 20-block bar per open session, 5% a block. The one step is factory/agent/context_monitor.py HANDOFF.
+const HQ_LADDER = [[70, "Hand off now, launch nothing new"]];
 function hqPaintContext(work, now) {
   const rows = document.getElementById("ctx-rows");
   const sub = document.getElementById("ctx-sub");

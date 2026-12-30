@@ -1,14 +1,12 @@
-# The ladder, state homes and clear-and-return
+# Context limit, state homes and clear-and-return
 
 ## Context
 
-The number is the status line's TOTAL, which `session_line.py` and the context gauge read; Messages % is not used. On "how is your context": answer with that percentage; a session that has run several hours or many long jobs also offers a hand-off before its next big step. One ladder for every role:
+The number is the status line's TOTAL, which `session_line.py` and the context hook read; Messages % is not used. On "how is your context": answer with that percentage.
 
-- **30% or more, at a milestone:** the session may clear itself with `make clear-self` ([`milestone-clear.md`](milestone-clear.md) defines a milestone, D1214-7ad9).
-- **50%:** it names its hand-off point (the next milestone), works to it and runs `make clear-self` there.
-- **70%:** it launches nothing new, stops what runs, writes the handover and runs `make clear-self` now. A lead also follows the [`coordinate`](../coordinate/SKILL.md) skill, "Hand-over".
+There is one step, for every role: at **70%** the hook tells the session once. It finishes the step in hand, launches nothing new, stops what runs, writes the handover and runs `make clear-self`. Below 70% it hears nothing about its context and works on. A lead also follows the [`coordinate`](../coordinate/SKILL.md) skill, "Hand-over".
 
-A clear needs nothing of the session running, so from 50% a session starts no background shell, Monitor or subagent that would outlast its hand-off point.
+Before the clear: delete this session's crons (CronDelete: a cron survives /clear and fires into the new context) and put the exact CronCreate line to restore in the handover.
 
 Every brief carries the sender's context percent. A lead's status line posts its reading; the Work page draws it as a gauge. `/compact` counts as a missed clear: hand off instead.
 

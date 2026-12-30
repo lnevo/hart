@@ -1,4 +1,4 @@
-"""Hook for the context gauge, forecast and clear orders: lane L1 of archive/history/wiki/projects/factory-features.md."""
+"""Hook for the one hand-over order near the context limit, and for spending a clear-self ready marker."""
 
 from __future__ import annotations
 
@@ -31,12 +31,8 @@ def respond(data: dict[str, Any], now: datetime, mod: Any) -> dict[str, Any] | N
         return None
     if event == "PreToolUse":
         return spend_ready(data)
-    if event == "SessionStart":
-        # why: after a /clear or compact the old reading is stale; the line says so when none is fresh
-        line = mod.gauge_line(mod.reading(session, now))
-        return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": line}}
     if event == "PostToolUse":
-        text = mod.check_forecast(session, now)
+        text = mod.handover_order(session, now)
         return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": text}} if text else None
     return None
 

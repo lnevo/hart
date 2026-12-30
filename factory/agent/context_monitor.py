@@ -1,4 +1,4 @@
-"""Context gauge, forecast and clear orders: lane L1 of archive/history/wiki/projects/factory-features.md."""
+"""The one hand-over order near the context limit, and the small file helpers other scripts import."""
 
 from __future__ import annotations
 
@@ -9,19 +9,12 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-MILESTONE = 30  # why: ladder.md: at a milestone the session may clear
-NAME_HANDOFF = 50  # why: ladder.md: the session names its hand-off point
-HANDOFF = 70  # why: ladder.md: launch nothing new, hand off now
-FORECAST_AT = 60  # why: factory-features L1: say the forecast line when it crosses this
-HORIZON = timedelta(minutes=30)
-WINDOW = timedelta(minutes=60)
-MIN_SPAN = timedelta(minutes=10)  # why: a rate over less than this is noise
+HANDOFF = 70  # why: ladder.md: the one step; below it a session hears nothing about its context
+REARM = (
+    10  # why: the step is said again only after the reading fell this far under it, so a 70-69-70 wobble stays quiet
+)
 FRESH = timedelta(minutes=30)
-KEEP = 12
 SESSION = re.compile(r"\A[A-Za-z0-9_-]{1,128}\Z")
-CLEAR_STEPS = (NAME_HANDOFF, HANDOFF)
-REARM = 10  # why: a step is said again only after the reading fell this far under it, so a 50-49-50 wobble stays quiet
-CLEAR_SELF = "write the handover and run make clear-self HANDOVER=<file> TASKS=closed as the last action of the turn"
 
 
 def base_dir() -> Path:
@@ -69,92 +62,22 @@ def reading(session: str, now: datetime, base: Path | None = None) -> int | None
     return entry["pct"] if at and now - at <= FRESH else None
 
 
-def step(pct: int) -> str:
-    if pct >= HANDOFF:
-        return f"{HANDOFF}% or more: launch nothing new, hand off now with make clear-self"
-    if pct >= NAME_HANDOFF:
-        return f"{NAME_HANDOFF}% or more: name the hand-off point and work to it, then make clear-self"
-    if pct >= MILESTONE:
-        return f"{MILESTONE}% or more: clear at the next milestone with make clear-self"
-    return "below the first step"
-
-
-def gauge_line(pct: int | None) -> str:
-    if pct is None:
-        return "Context gauge: no reading yet (the status line writes one after the first reply)."
-    return f"Context gauge: {pct}% of the window ({step(pct)}; ladder in .claude/skills/session-lifecycle/ladder.md)."
-
-
-def forecast(points: list[tuple[datetime, int]], now: datetime) -> int | None:
-    recent = [(at, p) for at, p in points if now - at <= WINDOW]
-    if len(recent) < 2 or recent[-1][0] - recent[0][0] < MIN_SPAN:
-        return None
-    minutes = (recent[-1][0] - recent[0][0]).total_seconds() / 60
-    rate = max(0.0, (recent[-1][1] - recent[0][1]) / minutes)
-    return round(recent[-1][1] + rate * HORIZON.total_seconds() / 60)
-
-
-def trend_path(session: str, base: Path) -> Path:
-    return base / "context-monitor" / f"{session}.json"
-
-
-def load_trend(path: Path) -> tuple[list[tuple[datetime, int]], bool, set[int]]:
-    data = read_dict(path)
-    points: list[tuple[datetime, int]] = []
-    for row in data.get("points", []) if isinstance(data.get("points"), list) else []:
-        try:
-            points.append((datetime.fromisoformat(row[0]), int(row[1])))
-        except (TypeError, IndexError, ValueError):
-            continue
-    told = data.get("told")
-    steps = {t for t in told if t in CLEAR_STEPS} if isinstance(told, list) else set()
-    return points, bool(data.get("notified")), steps
-
-
-def save_trend(path: Path, points: list[tuple[datetime, int]], notified: bool, told: set[int] | None = None) -> None:
-    rows = [[at.isoformat(), p] for at, p in points[-KEEP:]]
-    body = {"points": rows, "notified": notified, "told": sorted(told or ())}
-    write_text_atomic(path, json.dumps(body))
-
-
-def clear_order(pct: int, told: set[int]) -> str:
-    # why: owner rule 2026-12-21: from 50% clear at the next milestone, from 70% clear at once; each said once per climb
-    due = [t for t in CLEAR_STEPS if pct >= t]
-    if not due or max(due) in told:
-        return ""
-    told.update(due)
-    if max(due) >= HANDOFF:
-        return (
-            f"Context is {pct}% ({HANDOFF}% or more): clear this session now. Launch nothing new, stop what runs, "
-            f"then {CLEAR_SELF}."
-        )
-    return (
-        f"Context is {pct}% ({NAME_HANDOFF}% or more): clear this session at the next milestone. Name that milestone, "
-        f"start nothing that outlasts it, and there {CLEAR_SELF}."
-    )
-
-
-def check_forecast(session: str, now: datetime, base: Path | None = None) -> str:
-    # why: one forecast line and one clear order per step per climb; a clear (the reading falls by MILESTONE) arms them again
+def handover_order(session: str, now: datetime, base: Path | None = None) -> str:
     base = base or base_dir()
     pct = reading(session, now, base)
     if pct is None:
         return ""
-    path = trend_path(session, base)
-    points, notified, told = load_trend(path)
-    if points and pct < points[-1][1] - MILESTONE:
-        points, notified, told = [], False, set()
-    told = {t for t in told if pct > t - REARM}  # why: a compact that lands at 30% or so arms the steps above it again
-    if not points or points[-1][1] != pct:
-        points.append((now, pct))
-    ahead = forecast(points, now)
-    parts = [clear_order(pct, told)]
-    if not notified and (pct >= FORECAST_AT or (ahead is not None and ahead >= FORECAST_AT)):
-        notified = True
-        parts.append(
-            f"Context is {pct}% and forecast to reach {max(pct, ahead or 0)}% within "
-            f"{int(HORIZON.total_seconds() // 60)} minutes (said at {FORECAST_AT}%). "
-            f"Keep that line for the /clear recap. {step(pct)}."
-        )
-    save_trend(path, points, notified, told)
-    return " ".join(p for p in parts if p)
+    path = base / "context-monitor" / f"{session}.json"
+    told = read_dict(path).get("told") is True
+    if pct < HANDOFF:
+        if told and pct <= HANDOFF - REARM:  # why: a compact kept the session id; the next climb is told again
+            write_text_atomic(path, json.dumps({"told": False}))
+        return ""
+    if told:
+        return ""
+    write_text_atomic(path, json.dumps({"told": True}))
+    return (
+        f"Context is {pct}% ({HANDOFF}% or more): finish the step in hand, launch nothing new, stop what runs, then "
+        "write the handover and run make clear-self HANDOVER=<file> TASKS=closed as the last action of the turn "
+        "(.claude/skills/session-lifecycle/ladder.md)."
+    )

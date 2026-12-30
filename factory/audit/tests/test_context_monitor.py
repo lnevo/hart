@@ -50,18 +50,25 @@ class Hook(unittest.TestCase):
         spec.loader.exec_module(module)  # type: ignore[union-attr]
         return module
 
-    def test_a_subagent_gets_no_forecast_or_clear_order_and_leaves_them_for_the_main_session(self) -> None:
+    def test_a_subagent_gets_no_handover_order_and_leaves_it_for_the_main_session(self) -> None:
         self.statusline(75, datetime.now().astimezone())
         payload: dict[str, object] = {"hook_event_name": "PostToolUse", "session_id": SID}
         done = self.run_hook({**payload, "agent_id": "a1"})
         self.assertEqual((done.returncode, done.stdout, done.stderr), (0, "", ""))
-        self.assertIn("clear this session now", self.run_hook(payload).stdout)
+        self.assertIn("finish the step in hand", self.run_hook(payload).stdout)
         hook, now = self.load(), datetime.now().astimezone()
         call: dict[str, object] = {"hook_event_name": "PreToolUse", "session_id": SID, "tool_name": "Bash"}
         with mock.patch.object(hook, "spend_ready", return_value={"spent": True}) as spend:
             self.assertIsNone(hook.respond({**call, "agent_id": "a1"}, now, cm))
             spend.assert_not_called()
             self.assertEqual(hook.respond(call, now, cm), {"spent": True})
+
+    def test_the_order_comes_once_at_the_threshold_and_again_only_after_a_real_fall(self) -> None:
+        now = datetime.now().astimezone()
+        climb = [(30, False), (69, False), (70, True), (85, False), (69, False), (71, False), (60, False), (70, True)]
+        for pct, told in climb:
+            self.statusline(pct, now)
+            self.assertEqual(bool(cm.handover_order(SID, now, self.base)), told, pct)
 
     def test_unreadable_payload_lets_the_call_through_and_says_why(self) -> None:
         done = subprocess.run([sys.executable, str(HOOK)], input="{", capture_output=True, text=True, check=False)
