@@ -1,10 +1,12 @@
-"""What one run's three test shards held: each shard's wall time, its check.sh jobs, test files and slowest tests, from the job logs."""
+"""What one run's three test shards held: each shard's wall time, its check.sh jobs, test files and tests, from the job logs."""
 
 from __future__ import annotations
 
+import ast
 import json
 import re
 import subprocess
+import tomllib
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -12,24 +14,29 @@ from typing import Any
 from build_times_util import SHARD, parse
 
 SHARDS = 3
-TESTS_KEPT = 10  # the slowest single tests of a shard that the feed holds
+FORMAT = 2  # a kept block of another shape is read again
 TRIES = 3  # why: GitHub drops old logs; a run whose logs cannot be read gives way to the next, not to every run
+ROOT = Path(__file__).resolve().parents[2]
 STAMP = re.compile(r"^\d{4}-\d\d-\d\dT[\d:.]+Z ?")
 GROUP = re.compile(r"##\[group\](.+) \((\d+)s, passed\)$")  # check.sh's fold title of a passed job
 STOP = re.compile(r"^::stop-commands::(.+)$")  # why: a job's own output sits between this and ::<token>::
 BATCH = re.compile(r"^unit batch: (test_\w+)$")  # unit_batch.py, as each file of a bundle starts
 RAN = re.compile(r"^Ran (\d+) tests? in ([\d.]+)s$")  # unittest's own line
+END = re.compile(r"^(?:OK|FAILED) \(.*\bskipped=(\d+)")  # unittest's verdict line, with its count of skips
 ONE = re.compile(r"^(\d+\.\d+)s +(\w+) \((test\w*(?:\.\w+)+)\)$")  # a line of unittest's --durations list
+NAMED = re.compile(r"^\w+ \((test\w*(?:\.\w+)+)\)")  # a test as unittest -v names it
+SKIP = re.compile(r"(?:^| \.\.\. )skipped (['\"])(.*)\1$")  # its skip reason, on that line or a later one
 SINGLE = re.compile(r"^unit-[\w-]+ (test_\w+(?:\.\w+)?)$")  # a job of one test file, or of one class of it
 
 
-def parse_log(text: str) -> tuple[list[list], list[list], list[list]]:
-    # why: jobs [name, seconds]; files [job, test file, tests, seconds]. A job over a whole folder names no file.
-    # tests [job, module.Class.method, seconds], of the runs that printed their durations
+def parse_log(text: str) -> tuple[list[list], list[list]]:
+    # why: jobs [name, seconds]; files [job, test file, tests, seconds, [[Class.method, seconds or None, skip reason?]],
+    # skips the log counted but did not name]. A run without -v names only the tests its durations list holds
     jobs: list[list] = []
     files: list[list] = []
-    tests: list[list] = []
-    job = name = token = None
+    job = name = token = last = None
+    seen: dict[str, list] = {}  # the tests named since the last "Ran" line: id -> [seconds, skip reason]
+    block: list[list] = []  # the files of the last "Ran" line, for the skip count under it
     for raw in text.splitlines():
         line = STAMP.sub("", raw.lstrip("\ufeff"))
         if token is None and (stop := STOP.match(line)):
@@ -37,25 +44,140 @@ def parse_log(text: str) -> tuple[list[list], list[list], list[list]]:
         elif line == token:
             token = None
         elif token is None and (group := GROUP.search(line)):
-            job, name = group.group(1), None
+            job, name, last, seen, block = group.group(1), None, None, {}, []
             jobs.append([job, int(group.group(2))])
         elif token is None and line.startswith("##[endgroup]"):
             job = None
-        elif job and (batch := BATCH.match(line)):
+        elif not job:
+            continue
+        elif batch := BATCH.match(line):
             name = batch.group(1)
-        elif job and (ran := RAN.match(line)):
+        elif one := ONE.match(line):
+            seen.setdefault(one.group(3), [None, None])[0] = float(one.group(1))
+        elif ran := RAN.match(line):
             single = SINGLE.match(job)
             file = name or (single.group(1) if single else None)
-            if file:
-                files.append([job, file, int(ran.group(1)), float(ran.group(2))])
-            name = None
-        elif job and (one := ONE.match(line)):
-            tests.append([job, one.group(3), float(one.group(1))])
+            count, took = int(ran.group(1)), float(ran.group(2))
+            block = _files(job, file, count, took, seen)
+            files += block
+            name, last, seen = None, None, {}
+        elif end := END.match(line):
+            # why: with the reasons read there is nothing to add; without them the count is all the log says
+            if len(block) == 1 and not any(len(t) > 2 for t in block[0][4]):
+                block[0][5] = int(end.group(1))
+        else:
+            if named := NAMED.match(line):
+                last = named.group(1)
+                seen.setdefault(last, [None, None])
+            if last and (skip := SKIP.search(line)):
+                seen[last][1] = skip.group(2)
     return (
         sorted(jobs, key=lambda j: (-j[1], j[0])),
         sorted(files, key=lambda f: (-f[3], f[1])),
-        sorted(tests, key=lambda t: (-t[2], t[1]))[:TESTS_KEPT],
     )
+
+
+def _files(job: str, file: str | None, count: int, took: float, seen: dict[str, list]) -> list[list]:
+    # why: one test file's run, or a whole folder's split by the module each test's id names; ids name module.Class.method
+    grouped: dict[str, list] = {}
+    for ident, (secs, reason) in seen.items():
+        parts = ident.split(".")
+        module = file.split(".")[0] if file else ".".join(parts[:-2])
+        row = [".".join(parts[-2:]), secs] + ([reason] if reason is not None else [])
+        grouped.setdefault(module, []).append(row)
+    for tests in grouped.values():
+        tests.sort(key=lambda t: (-(t[1] or 0), t[0]))
+    if file:
+        return [[job, file, count, took, grouped.get(file.split(".")[0], []), 0]]
+    return [
+        [job, module, len(tests), round(sum(t[1] or 0 for t in tests), 3), tests, 0]
+        for module, tests in grouped.items()
+    ]
+
+
+def first_line(path: Path) -> str:
+    # why: a script's or test file's own first sentence: its docstring, or its leading comment
+    try:
+        text = path.read_text(encoding="utf-8")
+        if path.suffix == ".py":
+            doc = ast.get_docstring(ast.parse(text)) or ""
+        else:
+            lines = [x for x in text.splitlines()[:12] if not x.startswith("#!")]
+            doc = " ".join(
+                x.lstrip("# ") for x in lines[: next((i for i, x in enumerate(lines) if not x.startswith("#")), 0)]
+            )
+    except (OSError, SyntaxError, UnicodeDecodeError):
+        return ""
+    para = " ".join(doc.strip().split("\n\n")[0].split())
+    if path.suffix == ".py" and para.endswith(".py"):  # a docstring that opens with the file's own name
+        para = " ".join(([*doc.strip().split("\n\n")[1:], ""])[0].split())
+    para = re.sub(rf"^{re.escape(path.name)}:\s*", "", para)
+    sentence = re.split(r"(?<=\.) (?=[A-Z])", para)[0]
+    return sentence if len(sentence) <= 220 else sentence[:217].rsplit(" ", 1)[0] + "..."
+
+
+def _script_of(cmd: list[str], root: Path) -> Path | None:
+    under = next((w.split("=", 1)[1] for w in cmd if w.startswith("PYTHONPATH=")), "")
+    for i, word in enumerate(cmd):
+        if word == "-m" and i + 1 < len(cmd):
+            return root / under / (cmd[i + 1].replace(".", "/") + ".py")
+        if word.endswith((".py", ".sh")):
+            return root / word
+    return None
+
+
+def describe(jobs: set[str], modules: set[str], root: Path = ROOT) -> tuple[dict[str, str], dict[str, str]]:
+    # why: what each job checks and each test file tests, from the checkout's own manifests, check.sh and docstrings
+    found = {p.stem: p for p in sorted(root.glob("**/tests/test*.py")) if ".claude" not in p.relative_to(root).parts}
+    about = {m: first_line(found[m.split(".")[-1]]) for m in modules if m.split(".")[-1] in found}
+    steps: dict[str, Path] = {}
+    for name, prefix in (("checks.toml", ""), ("panels.toml", "panels-")):
+        try:
+            table = tomllib.loads((root / "factory/pipeline" / name).read_text(encoding="utf-8"))
+        except (OSError, tomllib.TOMLDecodeError):
+            continue
+        for step in table.get("step", []):
+            if script := _script_of(step.get("cmd", []), root):
+                steps[prefix + step["name"]] = script
+    try:
+        check_sh = (root / "factory/check.sh").read_text(encoding="utf-8")
+    except OSError:
+        check_sh = ""
+    folders = {
+        m.group(1) or m.group(2): m.group(3)
+        for m in re.finditer(
+            r'^\s*unit(?:_folder)? (?:"([^"]+)"|([\w-]+)) (?:.* -s )?([\w./-]+/tests)$', check_sh, re.M
+        )
+    }
+    folders.setdefault("unit-jmri", "jmri/layouts/hart/scripts/tests")
+    what: dict[str, str] = {}
+    for job in jobs:
+        kind, _, rest = job.partition(" ")
+        if job in steps:
+            what[job] = first_line(steps[job])
+        elif job in folders:
+            what[job] = f"Every test in {folders[job]}."
+        elif rest == "tiny":
+            what[job] = f"The short {kind.removeprefix('unit-')} test files, run together in one job."
+        elif rest.startswith("layout-editor"):
+            what[job] = "The Layout Editor build tests, which share one solve of the sheet."
+        elif SINGLE.match(job):
+            module, _, cls = rest.partition(".")
+            what[job] = (about.get(module) or (first_line(found[module]) if module in found else "")) + (
+                f" (class {cls} only)" if cls else ""
+            )
+    return {k: v for k, v in what.items() if v}, {k: v for k, v in about.items() if v}
+
+
+def clean(node: Any) -> Any:
+    # why: the published tree may not name local hosts or a home folder, and a skip reason or a test name might
+    if isinstance(node, str):
+        return re.sub(r"/(?:Users|home)/[^/\s]+", "~", node).replace("localhost", "local host").replace("../", "")
+    if isinstance(node, list):
+        return [clean(x) for x in node]
+    if isinstance(node, dict):
+        return {clean(k): clean(v) for k, v in node.items()}
+    return node
 
 
 def job_log(repo: str, job_id: int) -> str:
@@ -71,11 +193,12 @@ def job_log(repo: str, job_id: int) -> str:
 
 
 def full_runs(read: list[tuple]) -> list[dict]:
-    # why: newest first, only a run whose three shards all passed; a selected pull request run has one shard
+    # why: newest first, only a run of main whose three shards all passed; a main push that reused a pass has none
     found = [
         run
         for run, jobs, *_ in read
         if run.get("conclusion", "success") == "success"
+        and run.get("head_branch") == "main"
         and sum(1 for j in jobs if SHARD.match(j[0]) and j[3] == "success") == SHARDS
     ]
     return sorted(found, key=lambda r: r["updated_at"], reverse=True)
@@ -88,7 +211,7 @@ def read_run(run: dict, repo: str, gh: Callable, log: Callable) -> dict[str, Any
         match = SHARD.match(job["name"])
         if not match or job.get("conclusion") != "success":
             continue
-        jobs, files, tests = parse_log(log(repo, job["id"]))
+        jobs, files = parse_log(log(repo, job["id"]))
         if not jobs:
             return None  # why: no fold titles read, so the run tells nothing about its jobs
         check = [
@@ -103,20 +226,25 @@ def read_run(run: dict, repo: str, gh: Callable, log: Callable) -> dict[str, Any
                 "check_s": check[0] if check else None,
                 "jobs": jobs,
                 "files": files,
-                "tests": tests,
             }
         )
     if len(shards) != SHARDS:
         return None
+    what, about = describe({j[0] for s in shards for j in s["jobs"]}, {f[1] for s in shards for f in s["files"]})
     prs = run.get("pull_requests") or [{}]
-    return {
-        "run": run["id"],
-        "t": run["updated_at"],
-        "event": run.get("event"),
-        "pr": prs[0].get("number"),
-        "branch": run.get("head_branch"),
-        "shards": sorted(shards, key=lambda s: s["shard"]),
-    }
+    return clean(
+        {
+            "format": FORMAT,
+            "run": run["id"],
+            "t": run["updated_at"],
+            "event": run.get("event"),
+            "pr": prs[0].get("number"),
+            "branch": run.get("head_branch"),
+            "shards": sorted(shards, key=lambda s: s["shard"]),
+            "what": what,
+            "about": about,
+        }
+    )
 
 
 def latest(read: list[tuple], out: Path, repo: str, gh: Callable, log: Callable = job_log) -> dict[str, Any] | None:
@@ -124,6 +252,8 @@ def latest(read: list[tuple], out: Path, repo: str, gh: Callable, log: Callable 
     try:
         previous = json.loads(out.read_text(encoding="utf-8")).get("test_shards")
     except (OSError, ValueError, AttributeError):
+        previous = None
+    if previous and previous.get("format") != FORMAT:
         previous = None
     for run in full_runs(read)[:TRIES]:
         if previous and previous.get("run") == run["id"]:

@@ -1246,7 +1246,7 @@ window.HARTHqFrame.clock();
   <section class="title-block">
     <div>
       <p class="tb-kicker">Engineering &amp; Backshop · Wall-Clock Telemetry</p>
-            <p class="tb-lede">How long CI takes on the Mac and on GitHub, by path (full, docs and light) and cache state (cold, warm), and what changed since 7 Dec. Each figure is a median with its n. Where a population is not recorded it says so; nothing is blended.</p>
+            <p class="tb-lede">How long CI takes on the Mac and on GitHub, by path (full, docs and light) and cache state (cold, warm), and what changed. Each figure is a median with its n. Where a population is not recorded it says so; nothing is blended.</p>
     </div>
     <div class="legend-strip" aria-label="Basis legend">
       <span class="tag m">measured</span>
@@ -1255,9 +1255,9 @@ window.HARTHqFrame.clock();
   </section>
 
   <div class="range-bar" role="group" aria-label="Range">
-    <label for="range-select">Range</label>
+    <label for="range-select">Timeframe</label>
     <select id="range-select">
-      <option value="24h">24 h</option><option value="7d">7 days</option><option value="30d">30 days</option><option value="all">all</option>
+      <option value="24h">Last 24 hours</option><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="all">All runs</option>
     </select>
     <label for="platform-select">Platform</label>
     <select id="platform-select"></select>
@@ -1267,6 +1267,20 @@ window.HARTHqFrame.clock();
   <!-- Band 1: Executive Instrument Strip -->
   <p class="measures-note" id="measures-note"></p>
   <section class="instruments measures" id="instruments" aria-label="Headline measures"></section>
+
+  <section class="pane" id="timeline-pane" aria-label="History">
+    <div class="pane-bar">
+      <div>
+        <h2 class="pane-title">History · one total or one stage, with waits</h2>
+        <p class="pane-sub" id="timeline-sub"></p>
+      </div>
+      <span class="tag m">CI and local log</span>
+    </div>
+    <div class="range-bar history-bar"><label for="history-measure">Show</label><select id="history-measure"></select></div>
+    <p class="history-best" id="history-best"></p>
+    <div class="string-wrap" id="timeline-wrap" tabindex="0" role="region" aria-label="History chart"><svg class="string-svg" id="timeline-svg" role="img" aria-label="Median time over the timeframe for the chosen total or stage, with its middle half and best run, and waits by kind"></svg></div>
+    <details class="history-how"><summary>How to read it</summary><p class="pane-sub" id="timeline-how"></p></details>
+  </section>
 
     <!-- Band 2: Viewport-Fit Stringline + Spacious Station Inspector -->
   <section class="workspace" aria-label="Division stringline and station inspector">
@@ -1315,18 +1329,7 @@ window.HARTHqFrame.clock();
     <p class="insp-note runs-missing" id="runs-missing" hidden></p>
   </section>
 
-  <!-- Band 2C: Timeline and range compare -->
-  <section class="pane" id="timeline-pane" aria-label="Check time and waits by day">
-    <div class="pane-bar">
-      <div>
-        <h2 class="pane-title">Check time and waits by day · GitHub and the Mac · median seconds</h2>
-        <p class="pane-sub" id="timeline-sub"></p>
-      </div>
-      <span class="tag m">CI and local log</span>
-    </div>
-    <div class="string-wrap" id="timeline-wrap" tabindex="0" role="region" aria-label="Daily check time and waits"><svg class="string-svg" id="timeline-svg" role="img" aria-label="Daily median check time with its middle half, and daily waits by kind, on one day axis"></svg></div>
-  </section>
-
+  <!-- Band 2C: Range compare -->
   <section class="pane" id="compare-pane" aria-label="Before and after">
     <div class="pane-bar">
       <div>
@@ -1341,7 +1344,7 @@ window.HARTHqFrame.clock();
     <div class="pane-bar">
       <div>
         <h2 class="pane-title"><span id="outcomes-title">Run Outcomes</span></h2>
-        <p class="pane-sub"><span id="outcomes-window"></span> The range selector does not change it. Cancelled and timed-out runs are not recorded, so they are not in the count.</p>
+        <p class="pane-sub"><span id="outcomes-window"></span> Cancelled and timed-out runs are not recorded, so they are not in the count.</p>
       </div>
     </div>
     <div class="inspector-body" id="outcomes-body"></div>
@@ -1360,7 +1363,7 @@ window.HARTHqFrame.clock();
   <section class="pane" id="shards-pane" aria-label="Test shards">
     <div class="pane-bar">
       <div>
-        <h2 class="pane-title">Test shards · one run, job by job</h2>
+        <h2 class="pane-title">Test shards · job, file and test</h2>
         <p class="pane-sub" id="shards-window"></p>
       </div>
     </div>
@@ -1477,7 +1480,7 @@ function gaps() {
   out.push("A figure with few runs says so beside its n.");
   if (steps) out.push(`The panel step chart reads the local log: warm runs only, latest ${BT.dateLabel(steps)}.`);
   out.push("Local log series hold only the runs made on that Mac. The feed adds to them on each build and never fills a past run in.");
-  out.push(`The step tables for make static, local checks and the tests step read each step's own log rows since ${BT.CLEAN_LABEL}. Their History charts go back further.`);
+  out.push(`The step tables for make static, local checks and the tests step read each step's own log rows in the chosen timeframe. Their History charts go back further.`);
   out.push("GitHub series are the successful check runs and jobs; failed and cancelled runs are left out, except in the failed-run count.");
   out.push("A landing comes from GitHub's clock. It counts when its pull request is among the last 100 closed and the checks on its last commit passed and were read; others are left out of the median.");
   out.push("CPU time is read from the CPU column of the local step-timings log; runs from before that column have none, and CI runs have no CPU figure.");
@@ -1488,7 +1491,7 @@ const state = {
   selected: "static",
   panelMode: "both",
   panelSortCold: false,
-  range: "all"
+  range: BT.DEFAULT_RANGE
 };
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -1514,14 +1517,14 @@ function sparkline(days) {
 
 /* The CI time tile (build-times.js tile().matrix): two halves, PR and main side by side in each. */
 function matrixHtml(mx) {
-  const col = r => `<div class="mx-col"><div class="mx-row"><b>${esc(r.name)}</b><span>${esc(r.n)}</span></div><span class="mx-val ${r.change ? "" : "is-none"}">${esc(r.value)}</span>${sparkline(r.days)}${r.compare ? `<div class="mx-cmp">${esc(r.compare)}<br><b>${esc(r.change)}</b></div>` : ""}</div>`;
+  const col = r => `<div class="mx-col"><div class="mx-row"><b>${esc(r.name)}</b><span>${esc(r.n)}</span></div><span class="mx-val ${r.n ? "" : "is-none"}">${esc(r.value)}</span>${r.best ? `<div class="mx-cmp">${esc(r.best)}</div>` : ""}${sparkline(r.days)}${r.compare ? `<div class="mx-cmp">${esc(r.compare)}<br><b>${esc(r.change)}</b></div>` : ""}</div>`;
   return `<p class="inst-sub">${esc(mx.since)}</p><div class="mx">${mx.halves.map(h => `<div class="mx-half"><div class="mx-tag">${esc(h.tag)}</div><div class="mx-cols">${h.rows.map(col).join("")}</div></div>`).join("")}</div><div class="mx-foot"><span>${esc(mx.foot)}</span><span>${esc(mx.note)}</span></div>`;
 }
 
 function renderInstruments() {
   const feed = BT.feed();
   const el = document.getElementById("instruments");
-  document.getElementById("measures-note").textContent = `Medians of the points since ${BT.CLEAN_LABEL}, each with its n; the range selector does not change these four. One path, one place and one cache state per figure: two figures in a tile are never added or subtracted.`;
+  document.getElementById("measures-note").textContent = `Each figure is the median (not the mean) of every run in ${inWords()}, with its n; best is the lowest single run in that time, with its date${state.range === "all" ? "" : "; a change is against the time of the same length before it"}. The Timeframe selector sets it. One path, one place and one cache state per figure: two figures in a tile are never added or subtracted.`;
   if (!feed) { el.innerHTML = '<article class="inst-card"><div class="inst-head"><span class="inst-label">Build times</span></div><p class="inst-sub">The build-times feed could not be read.</p></article>'; }
   else {
     el.innerHTML = BT.measures().map(m => {
@@ -1576,16 +1579,17 @@ function missingRuns() {
    BAND 2A: VIEWPORT-FIT DIVISION STRINGLINE SVG (980 × 410)
    ========================================================================== */
 /* The one definition of a landing, said once wherever it shows. */
-const LANDING_IS = "A landing is a pull request from opened to merged, on GitHub's clock, as the median over the last 7 days; waiting for a review is inside the total.";
-const landingRuns = n => `median of ${n} ${n === 1 ? "landing" : "landings"}, last 7 days`;
+const LANDING_IS = "A landing is a pull request from opened to merged, on GitHub's clock, as the median over the timeframe; waiting for a review is inside the total.";
+/* "the last 7 days", "all recorded runs": the timeframe as a sentence names it. */
+const inWords = () => (state.range === "all" ? "" : "the ") + BT.RANGE_WORDS[state.range];
+const landingRuns = n => `median of ${n} ${n === 1 ? "landing" : "landings"}, ${BT.RANGE_WORDS[state.range]}`;
 /* The eleven stations from the first edit to live (owner, 2026-12-21). A series the feed does not have yet is "not timed". The
    ids on the right are the feed series made from the step-timings rows of U-build-logging (review, deploy, golden-warm). */
 const STATION_SERIES = {
   review: "review-time", golden: "golden-warm", codeql: "ci-codeql",
   deploySite: "deploy-site", deployPi: "deploy-pi", deployWin: "deploy-windows", deployBoth: "deploy-pi-win"
 };
-const CLEAN_MS = Date.parse(BT.CLEAN_START);
-/* A figure counts from the clean start. */
+/* A figure counts over the timeframe. */
 const since = (id, kind) => BT.figure(id, kind);
 /* Stop 5 in Cold with no cold run in range: says so, and gives the last cold run before the range from the feed (never a made-up number).
    Returns "" when the cache is not cold or the series has no earlier cold point. */
@@ -1598,7 +1602,6 @@ function coldGap(to) {
 }
 /* "warm 13 s · n 9": the median and its n; "few runs" under BT.MIN_N. */
 const timed = (name, x) => x ? [name, `${secs(x.median)} · n ${x.n}${x.n < BT.MIN_N ? ` (${x.n} ${x.n === 1 ? "run" : "runs"}, too few for the step chart)` : ""}`].filter(Boolean).join(" ") : `${name} no runs yet`;
-const SINCE_ROWS = "since " + BT.CLEAN_LABEL;
 /* No new review times are recorded (rerail W3b), so the name of the stop says up to which day its figure counts. */
 const reviewName = () => {
   const s = BT.series(STATION_SERIES.review), last = s ? Math.max(...s.points.map(p => Date.parse(p[0]))) : -Infinity;
@@ -1615,24 +1618,24 @@ function stationDefs() {
   const site = since(STATION_SERIES.deploySite), pi = since(STATION_SERIES.deployPi), win = since(STATION_SERIES.deployWin), both = since(STATION_SERIES.deployBoth);
   const mainNote = BT.mainStopped() ? "Main stops at #2935: later pushes carry no ran or reused tag yet." : mainReused ? "From #2935 on, a main push counts in the main figure only when it ran the checks; pushes that reused an earlier pass are the row below." : "";
   return [
-    { id: "static", mp: "Stop 0", name: "Quick file checks", lines: [timed(traceState.cache, static_), "run by hand, not part of make ready"], title: "MP 0 · Static", what: "make static, " + traceState.cache + " · " + SINCE_ROWS, rows: [] },
+    { id: "static", mp: "Stop 0", name: "Quick file checks", lines: [timed(traceState.cache, static_), "run by hand, not part of make ready"], title: "MP 0 · Static", what: "make static, " + traceState.cache + " · " + inWords(), rows: [] },
     { id: "panels", mp: "Stop 1", name: "Control panels", heavy: true, lines: [timed(traceState.cache, panelsW)], title: "MP 1 · Panels", what: "", rows: [] },
     { id: "checks", mp: "Stop 2", name: "Checks before sending", lines: [timed("", checks)], title: "MP 2 · Local checks", what: "", rows: [] },
     { id: "unit", mp: "Stop 3", name: "Compare with main", lines: [timed("step", tests)], title: "MP 3 · Tests step", what: "", rows: [] },
-    { id: "push", mp: "Stop 4", name: "Send and open request", lines: [timed("gate step", gate), "push and PR open not timed"], title: "MP 4 · Push, gate, PR", what: "The last steps of make ready: push, the gate and opening the PR · since " + BT.CLEAN_LABEL, rows: [
+    { id: "push", mp: "Stop 4", name: "Send and open request", lines: [timed("gate step", gate), "push and PR open not timed"], title: "MP 4 · Push, gate, PR", what: "The last steps of make ready: push, the gate and opening the PR · " + inWords(), rows: [
       srow("gate step", "The golden gate step of make ready, the run's own seconds.", gate),
       srow("push", "Pushing the branch.", null), srow("PR open", "Opening the pull request.", null)] },
-    { id: "gh", mp: "Stop 5", name: "Checks on the request", lines: [prFull || !coldGap() ? timed("PR full", prFull) : "PR full: " + coldGap(), timed("CodeQL", codeql)], title: "MP 5 · GitHub PR checks", what: "GitHub · wall time of each PR run, full path · since " + BT.CLEAN_LABEL, rows: [
+    { id: "gh", mp: "Stop 5", name: "Checks on the request", lines: [prFull || !coldGap() ? timed("PR full", prFull) : "PR full: " + coldGap(), timed("CodeQL", codeql)], title: "MP 5 · GitHub PR checks", what: "GitHub · wall time of each PR run, full path · " + inWords(), rows: [
       srow("PR checks, full path", "Whole run, start to finish.", prFull), srow("guards job", "The guards job of the run.", guards),
       srow("slowest shard", "The slowest of the three test shards in each run. Its jobs are under Test shards, below.", shard),
       srow("CodeQL", "The CodeQL scan, which runs beside the other jobs.", codeql), srow("queue wait", "Time before the first job starts, all paths.", queue)] },
-    { id: "review", mp: "Stop 6", name: reviewName(), lines: [timed("review", review)], title: "MP 6 · Review or lane", what: "From the PR opened to the order to land · since " + BT.CLEAN_LABEL, rows: [srow("review or lane", "Time between the last make ready and make land.", review)] },
-    { id: "land", mp: "Stop 7", name: "Merge", lines: [land ? `${mss(land.median)} · ${landingRuns(land.n)}` : "no landings yet"], title: "MP 7 · Merge", what: "GitHub · pull request opened to merged · last 7 days", note: LANDING_IS, rows: land ? [
-      ["Landing, opened to merged", "The middle one of the last 7 days' landings, the lower of two.", land.median, land.n > 1 ? land.low : null, land.n > 1 ? land.high : null, land.n, "m", "one landing"],
+    { id: "review", mp: "Stop 6", name: reviewName(), lines: [timed("review", review)], title: "MP 6 · Review or lane", what: "From the PR opened to the order to land · " + inWords(), rows: [srow("review or lane", "Time between the last make ready and make land.", review)] },
+    { id: "land", mp: "Stop 7", name: "Merge", lines: [land ? `${mss(land.median)} · ${landingRuns(land.n)}` : "no landings yet"], title: "MP 7 · Merge", what: "GitHub · pull request opened to merged · " + inWords(), note: LANDING_IS, rows: land ? [
+      ["Landing, opened to merged", "The middle landing of the timeframe, the lower of two.", land.median, land.n > 1 ? land.low : null, land.n > 1 ? land.high : null, land.n, "m", "one landing"],
       ["Main's run, not counted", "Main's checks after each of those merges. They start at the merge and are not in the landing.", land.mains && land.mains.median, land.mains && land.mains.n > 1 ? land.mains.low : null, land.mains && land.mains.n > 1 ? land.mains.high : null, land.mains && land.mains.n, "m", land.mains ? "one run" : "missing"]] : [] },
-    { id: "main", mp: "Stop 8", name: "Checks after merging", lines: [timed("ran", main), mainReused ? timed("reused", mainReused) : "reused no runs yet"], title: "MP 8 · Main CI", what: "GitHub · wall time of each main push · since " + BT.CLEAN_LABEL, note: mainNote, rows: [srow("main push, ran the checks", "Whole run, start to finish, for pushes that ran the checks.", main), srow("main push, reused a pass", "Pushes that took the passed path: only the caches are saved.", mainReused)] },
-    { id: "golden", mp: "Stop 9", name: "Get ready for next time", lines: [timed("built", goldenWarm), goldenHit ? `skipped ${goldenHit.n}` : "no skips yet"], title: "MP 9 · Golden warm", what: "The golden files warmed after a landing · since " + BT.CLEAN_LABEL, rows: [srow("golden warm, built", "Whole warm, start to finish, when the golden files were built.", goldenWarm), srow("golden warm, skipped", "Warms that found the golden files already built; the seconds are the check.", goldenHit)] },
-    { id: "deploy", mp: "Stop 10", name: "Put website live", lines: [timed("website", site), pi || win || both ? timed("Pi, Windows", pi || win || both) : "Pi, Windows no runs yet"], title: "MP 10 · Deploy", what: "To the website, the Pi and the Windows box · since " + BT.CLEAN_LABEL, rows: [
+    { id: "main", mp: "Stop 8", name: "Checks after merging", lines: [timed("ran", main), mainReused ? timed("reused", mainReused) : "reused no runs yet"], title: "MP 8 · Main CI", what: "GitHub · wall time of each main push · " + inWords(), note: mainNote, rows: [srow("main push, ran the checks", "Whole run, start to finish, for pushes that ran the checks.", main), srow("main push, reused a pass", "Pushes that took the passed path: only the caches are saved.", mainReused)] },
+    { id: "golden", mp: "Stop 9", name: "Get ready for next time", lines: [timed("built", goldenWarm), goldenHit ? `skipped ${goldenHit.n}` : "no skips yet"], title: "MP 9 · Golden warm", what: "The golden files warmed after a landing · " + inWords(), rows: [srow("golden warm, built", "Whole warm, start to finish, when the golden files were built.", goldenWarm), srow("golden warm, skipped", "Warms that found the golden files already built; the seconds are the check.", goldenHit)] },
+    { id: "deploy", mp: "Stop 10", name: "Put website live", lines: [timed("website", site), pi || win || both ? timed("Pi, Windows", pi || win || both) : "Pi, Windows no runs yet"], title: "MP 10 · Deploy", what: "To the website, the Pi and the Windows box · " + inWords(), rows: [
       srow("website", "Start to finish of the website deploy.", site), srow("Pi", "Start to finish of the Pi deploy.", pi), srow("Windows", "Start to finish of the Windows deploy.", win), srow("Pi and Windows together", "One deploy to both hosts.", both)] }
   ];
 }
@@ -1657,7 +1660,7 @@ function tracePeriods() {
   const dates = (a, b) => { const x = dayLabel(a), y = dayLabel(b); return x === y ? x : x.split(" ")[1] === y.split(" ")[1] ? x.split(" ")[0] + " to " + y : x + " to " + y; };
   const P = (name, from, to, prs, when) => ({ name, from, to, info: (when || dates(from, to)) + (prs ? " · " + prs : "") });
   return [
-    P("Current", CLEAN_MS, Infinity, "", "the latest runs, since " + BT.CLEAN_LABEL),
+    P("Current", BT.windowOf()[0], Infinity, "", "runs from " + inWords()),
     P("Before ci-trim", M(2941), M(3120) - 1, "", "runs from 21 to 23 Dec, from #2941 to just before #3120"),
     P("After solving the drawing once per run", M(2887), M(2935) - 1, "", "runs from 20 to 21 Dec"),
     P("After saving setup between runs and splitting the work three ways", M(2626), M(2782) - 1, "", "runs from 14 to 19 Dec"),
@@ -1683,7 +1686,7 @@ const JOURNEY = [
 ];
 
 /* One period's typical journey: each step at the period's median, laid one after another. A step with fewer than BT.MIN_N
-   points is a "no data" row that adds no time. The landing starts where the request opens and covers the last 7 days only,
+   points is a "no data" row that adds no time. The landing starts where the request opens and covers the timeframe only,
    so an earlier period has no figure for it; what starts at the merge starts where it ends. */
 function periodRows(per) {
   let lastN = 0;
@@ -1712,7 +1715,7 @@ function periodRows(per) {
       row.s0 = s.out ? 0 : x.whole ? opened : s.side && merged != null ? merged : t;
       if (x.whole) merged = opened + row.l;
       else if (!s.out && !s.side) t += row.l;
-    } else row.note = s.id === "land" ? (per.to === Infinity ? "no landings yet" : "last 7 days only") : "no runs yet";
+    } else row.note = s.id === "land" ? (per.to === Infinity ? "no landings yet" : "current timeframe only") : "no runs yet";
     rows.push(row);
   });
   /* Stop 5 cold: its n against the warm n of the same window. Few cold runs fall at cache-key changes, so they are not like for like. */
@@ -1756,8 +1759,8 @@ function mergedToLive(from, to) {
 function headlineTimes(view) {
   const land = BT.landing();
   const live = mergedToLive(view.from, view.to).map(h => `<small>${esc(h.name)}: ${h.n ? `median ${mss(h.median)}, best ${mss(h.best)} · ${h.n} ${h.n === 1 ? "deploy" : "deploys"}` : "no runs yet"}</small>`).join("");
-  return `<small>PR opened to merged</small>${land ? `<b>${mss(land.median)}</b><small>${landingRuns(land.n)}</small>` : "<small>no landings in the last 7 days</small>"}` +
-    `<small class="trace-gap">Merged to live (deploys started within an hour of a merge, since ${esc(dayLabel(view.from))})</small>${live}`;
+  return `<small>PR opened to merged</small>${land ? `<b>${mss(land.median)}</b><small>${landingRuns(land.n)}</small>` : `<small>no landings in ${inWords()}</small>`}` +
+    `<small class="trace-gap">Merged to live (deploys started within an hour of a merge, ${view.from === -Infinity || view.from === BT.windowOf()[0] ? esc(BT.RANGE_WORDS[state.range]) : "since " + esc(dayLabel(view.from))})</small>${live}`;
 }
 
 function renderTrace() {
@@ -1778,8 +1781,8 @@ function renderTrace() {
   /* The thin overlay: Current's rows, by station, on the same clock. */
   const ovOf = id => (!cmp ? [] : ovView.rows.filter(r => r.step === id && r.x).map(r => ({ s0: r.s0, l: r.x.median, name: r.name })));
   document.getElementById("trace-period-info").textContent = !cmp
-    ? "Current: the typical time of each step in the latest runs, since " + BT.CLEAN_LABEL + "; the landing counts the last 7 days. Nothing is compared. Cache: " + traceState.cache + ". Stops 0, 1 and 5 count " + traceState.cache + " runs only. The other stops are not split."
-    : `Dark bars: ${per.name} (${per.info.replace("runs from ", "")}). Grey bars: Current. The tiles and rows say how much longer or shorter each step was than Current. The landing has a figure for the last 7 days only.`;
+    ? "Current: the typical time of each step in " + inWords() + ". Nothing is compared. Cache: " + traceState.cache + ". Stops 0, 1 and 5 count " + traceState.cache + " runs only. The other stops are not split."
+    : `Dark bars: ${per.name} (${per.info.replace("runs from ", "")}). Grey bars: Current. The tiles and rows say how much longer or shorter each step was than Current. The landing has a figure for the current timeframe only.`;
   tag.textContent = "typical times";
   document.getElementById("trace-title").textContent = cmp ? per.name : "Current · to merged, then to live";
   document.getElementById("trace-sub").textContent = "Each step shows its typical time. Stop 7 is the whole landing, so Stops 5 and 6 happen inside it. Stops 0 and 1 are run by hand, and Stops 8 to 10 start at the merge.";
@@ -1863,13 +1866,13 @@ function ciJobs() {
 function rowInfo(r, per) {
   const key = r.kind === "gap" ? "gap" : r.kind === "wait" ? "wait" : r.cmp === "ready-golden-build" ? "gate" : r.step || "gap";
   const st = r.x || (r.cmp ? since(r.cmp, r.k) : null);
-  return { name: r.name, mp: r.mp, key, s0: r.s0, l: r.l, st: r.x && r.x.whole ? null : st, note: r.note, text: r.step === "land" ? LANDING_IS : "", stSrc: r.x ? (per ? per.name : "") : "since " + BT.CLEAN_LABEL, subs: r.l == null ? 0 : subCount(r.step || ""), kind: r.kind };
+  return { name: r.name, mp: r.mp, key, s0: r.s0, l: r.l, st: r.x && r.x.whole ? null : st, note: r.note, text: r.step === "land" ? LANDING_IS : "", stSrc: r.x ? (per ? per.name : "") : inWords(), subs: r.l == null ? 0 : subCount(r.step || ""), kind: r.kind };
 }
 /* The landing close up: the middle landing's parts, one after another, then main's run, which is not counted. A part
    the feed has no time for is "missing", never 0. */
 function landingZoom() {
   const x = BT.landing();
-  if (!x) return { rows: [{ name: "Merge", key: "landing", mp: "", s0: null, l: null, note: "no landings in the last 7 days", kind: "none", subs: 0 }], note: LANDING_IS, sub: "one landing, part by part", history: "", aligned: false, total: null };
+  if (!x) return { rows: [{ name: "Merge", key: "landing", mp: "", s0: null, l: null, note: "no landings in " + inWords(), kind: "none", subs: 0 }], note: LANDING_IS, sub: "one landing, part by part", history: "", aligned: false, total: null };
   let t = 0;
   const rows = x.parts.map(p => {
     const skipped = p.optional && p.secs === 0;
@@ -2040,7 +2043,7 @@ function renderStationControls() {
   const btnHtml = b => {
     const f = tileFigure(b.id), c = f.cmpInfo;
     const gap = !f.cur && b.id === "gh" ? coldGap(periods0[Number(traceState.pick.slice(1))].to) : "";
-    const what = !f.cur ? (gap || (f.few ? "too few runs to say" : b.id === "land" ? "no landings in the last 7 days" : "no runs yet")) : (f.cur.worked ? "worked out from the other steps" : f.cur.whole ? "PR opened to merged, " + landingRuns(f.cur.n) : `typical, from ${f.cur.n} runs`);
+    const what = !f.cur ? (gap || (f.few ? "too few runs to say" : b.id === "land" ? "no landings in " + inWords() : "no runs yet")) : (f.cur.worked ? "worked out from the other steps" : f.cur.whole ? "PR opened to merged, " + landingRuns(f.cur.n) : `typical, from ${f.cur.n} runs`);
     let vs = "";
     const diff = d => d === 0 ? "same as Current" : zs(Math.abs(d)) + (d > 0 ? " longer" : " shorter") + " than Current";
     if (c) vs = !f.cmp ? '<span class="st-vs is-none">Current: no figure</span>' : !f.cur ? `<span class="st-vs">Current ${zs(f.cmp.secs)}</span>` : `<span class="st-vs">Current ${zs(f.cmp.secs)}<b>${diff(f.cur.secs - f.cmp.secs)}</b></span>`;
@@ -2282,8 +2285,31 @@ function selectStage(id) {
 /* The wait kinds the feed's "waits" series holds: [kind, name, place, colour]. Only waits of WAIT_MIN seconds or more are in it. */
 const WAIT_MIN = 30;
 const WAIT_KINDS = [["capacity", "capacity hold", "Mac", "var(--danger)"], ["load", "load hold", "Mac", "var(--text-soft)"], ["ci-queue", "GitHub queue", "GitHub", "var(--ok)"]];
-/* The two check populations of the top panel: [series, name, colour]. */
-const CHECK_LINES = [["ci-pr-full", "PR checks, full path", "var(--brand)"], ["ci-main", "Main push", "var(--brand-2)"]];
+/* What the history chart can show: [id, name, [[series, line name, colour]...]], in groups. Totals are measured whole;
+   stage medians are never stacked or added into one. */
+const line1 = (series, name) => [[series, name, "var(--brand)"]];
+const HISTORY = [
+  ["Totals", [
+    ["checks", "Checks on GitHub: PR and main", [["ci-pr-full", "PR checks, full path", "var(--brand)"], ["ci-main", "Main push", "var(--brand-2)"]]],
+    ["land", "PR opened to merged", line1("landing", "PR opened to merged")],
+    ["ready", "Make ready on the Mac", line1("ready-total", "Make ready")],
+    ["site", "Website deploy", line1("deploy-site", "Website deploy")]]],
+  ["Stages", [
+    ["static", "Quick file checks (warm)", line1("static-warm", "make static")],
+    ["panels", "Control panels (warm)", line1("panels-warm", "make panels")],
+    ["checks-mac", "Checks before sending", line1("ready-checks", "Local checks")],
+    ["tests", "Compare with main (tests step)", line1("ready-tests", "Tests step")],
+    ["queue", "Wait for a test computer", line1("ci-pr-queue-wait", "Queue wait")],
+    ["review", "Waiting for review", line1("review-time", "Review")],
+    ["golden", "Get ready for next time", line1("golden-warm", "Golden warm")],
+    ["docs", "PR checks, docs and light", line1("ci-pr-docs", "PR docs and light")]]],
+  ["Test shards", [
+    ["slowest", "Slowest shard of a PR run", line1("ci-pr-slowest-shard", "Slowest shard")],
+    ["shard-1", "Shard 1", line1("ci-shard-1", "Shard 1")],
+    ["shard-2", "Shard 2", line1("ci-shard-2", "Shard 2")],
+    ["shard-3", "Shard 3", line1("ci-shard-3", "Shard 3")]]]
+];
+const historyState = { pick: "checks" };
 const COMMA = n => Math.round(n).toLocaleString("en-US");
 const DAY_MS = 86400000;
 /* "1,232 s" */
@@ -2291,42 +2317,85 @@ const SEC = v => COMMA(v) + " s";
 /* "19 min 39 s", "17 s": a length of time. */
 const dur = v => { const r = Math.round(v); return r >= 60 ? Math.floor(r / 60) + " min " + (r % 60) + " s" : r + " s"; };
 
-/* Two panels on one day axis. Top: the daily median of each check population with the band from its 25th to its 75th percentile,
-   n per day under it, a hollow dot when the day has fewer than MIN_N runs. Bottom: one row per wait kind, each with its own scale:
-   a bar for the daily median, a tick for the daily 90th percentile, hollow when the day has fewer than MIN_N waits. */
+/* Buckets by timeframe: hours for 24 hours, days for 7 and 30, weeks (from Monday) for all. */
+const HOUR_MS = 3600000;
+const bucketSize = () => state.range === "24h" ? HOUR_MS : state.range === "all" ? 7 * DAY_MS : DAY_MS;
+const bucketOf = (t, size) => { const anchor = size === 7 * DAY_MS ? 4 * DAY_MS : 0; return Math.floor((t - anchor) / size) * size + anchor; };
+function buckets(id, from, to, size, kind) {
+  const got = new Map();
+  (BT.series(id) || { points: [] }).points.forEach(p => {
+    const t = Date.parse(p[0]);
+    if (typeof p[1] !== "number" || t < from || t > to || (kind && p[2] !== kind)) return;
+    const k = bucketOf(t, size);
+    if (!got.has(k)) got.set(k, []);
+    got.get(k).push(p[1]);
+  });
+  return Array.from(got.keys()).sort((x, y) => x - y).map(k => Object.assign({ day: k }, BT.spread(got.get(k))));
+}
+
+/* The line under the chart's selector: each line's median, its change from the window before, and its best run. */
+function historyWords(l, from, to) {
+  const inside = (a, b) => (BT.series(l.id) || { points: [] }).points.filter(p => { const t = Date.parse(p[0]); return typeof p[1] === "number" && t >= a && t <= b; });
+  const pts = inside(from, to), now = BT.spread(pts.map(p => p[1]));
+  if (!now) return `${l.name}: no runs in ${inWords()}.`;
+  const best = BT.bestOf(pts);
+  let change = "";
+  if (from !== -Infinity) {
+    const was = BT.spread(inside(from - (to - from), from - 1).map(p => p[1]));
+    if (was && was.n >= BT.MIN_N && now.n >= BT.MIN_N) {
+      const d = now.median - was.median;
+      change = `, ${dur(Math.abs(d))} ${d <= 0 ? "faster" : "slower"} (${Math.round(Math.abs(d / was.median) * 100)} %) than the time before (n ${was.n})`;
+    }
+  }
+  return `${l.name}: median ${dur(now.median)} (n ${now.n})${change}; best ${dur(best.secs)} on ${dayLabel(Date.parse(best.ts))}.`;
+}
+
+/* Two panels on one time axis. Top: the median per bucket of the chosen total or stage with the band from its 25th to its
+   75th percentile and a ring at its best run, a hollow dot when the bucket has fewer than MIN_N runs. Bottom: one row per
+   wait kind, each with its own scale: a bar for the bucket's median, a tick for its 90th percentile, hollow under MIN_N. */
 function renderTimeline() {
   const svg = document.getElementById("timeline-svg");
   const MIN = BT.MIN_N;
+  const sel = document.getElementById("history-measure");
+  if (!sel.options.length) sel.innerHTML = HISTORY.map(([group, items]) => `<optgroup label="${group}">${items.map(x => `<option value="${x[0]}">${x[1]}</option>`).join("")}</optgroup>`).join("");
+  sel.value = historyState.pick;
+  const picked = HISTORY.flatMap(g => g[1]).find(x => x[0] === historyState.pick);
   const built = BT.feed() ? Date.parse(BT.feed().built) : NaN;
   const now = Math.max(Date.now(), Number.isNaN(built) ? 0 : built);
-  const lines = CHECK_LINES.map(([id, name, col]) => ({ id, name, col, days: BT.dailySpread(id, -Infinity, now) }));
-  const wsr = BT.series("waits");
-  const waits = WAIT_KINDS.map(([kind, name, place, col]) => ({ kind, name, place, col, days: BT.dailySpread("waits", -Infinity, now, kind), all: BT.span("waits", -Infinity, now, kind), from: (wsr ? wsr.points : []).filter(p => p[2] === kind).map(p => p[0]).sort()[0] }));
-  const sub = document.getElementById("timeline-sub");
-  sub.textContent = `Top: each line is the median of one day's runs (UTC), with a band from the 25th to the 75th percentile; n per day under it; a hollow dot is a day with fewer than ${MIN} runs. PR checks are the full path, not split before 7 Dec. Bottom: one row per kind of wait, each when a wait of ${WAIT_MIN} s or more happened (shorter waits are not logged), with its own scale: a bar for the day's median, a tick for the 90th percentile, hollow when fewer than ${MIN} waits. Dashed lines mark merged changes to CI.${BT.mainStopped() ? " Main pushes stop at #2935: later ones mix ran and reused passes and are not tagged yet." : ""}`;
+  const from = BT.windowOf(now)[0], size = bucketSize();
+  const unit = size === HOUR_MS ? "hour" : size === DAY_MS ? "day" : "week";
+  const label = t => size === HOUR_MS ? hhmm(t) : dayLabel(t);
+  const lines = picked[2].map(([id, name, col]) => ({ id, name, col, days: buckets(id, from, now, size) }));
+  const waits = WAIT_KINDS.map(([kind, name, place, col]) => ({ kind, name, place, col, days: buckets("waits", from, now, size, kind), all: BT.span("waits", from, now, kind) }));
+  document.getElementById("history-best").innerHTML = lines.map(l => esc(historyWords(l, from, now))).join("<br>");
+  document.getElementById("timeline-sub").textContent = `Median seconds per ${unit} (UTC), ${inWords()}.`;
+  document.getElementById("timeline-how").textContent = `Each line is the median of one ${unit}'s runs, with a band from the 25th to the 75th percentile; a hollow dot is a ${unit} with fewer than ${MIN} runs, a gap has none, and the last ${unit} is still running. A ring marks the best single run. PR checks are the full path, not split before 7 Dec. Below the line: one row per kind of wait, each when a wait of ${WAIT_MIN} s or more happened (shorter waits are not logged), with its own scale: a bar for the median, a tick for the 90th percentile. Dashed lines mark merged changes to CI.${BT.mainStopped() ? " Main pushes stop at #2935: later ones mix ran and reused passes and are not tagged yet." : ""}`;
   const firsts = lines.concat(waits).filter(x => x.days.length).map(x => x.days[0].day);
   if (!firsts.length) {
-    svg.setAttribute("viewBox", "0 0 640 60");
-    svg.innerHTML = '<text x="64" y="30" fill="var(--text-muted)" font-family="var(--font-mono)" font-size="13">GitHub check time: not recorded yet</text>';
+    svg.style.minWidth = "0";
+    svg.setAttribute("viewBox", "0 0 340 60");
+    svg.innerHTML = '<text x="8" y="30" fill="var(--text-muted)" font-family="var(--font-mono)" font-size="13">No runs in this timeframe</text>';
     return;
   }
-  const d0 = Math.min(...firsts), d1 = Math.floor(now / DAY_MS) * DAY_MS, N = Math.round((d1 - d0) / DAY_MS) + 1;
-  const W = Math.max(720, Math.round(svg.parentElement.clientWidth - 36)), L = 70, R = W - 14, step = (R - L) / N;
-  const cx = d => L + ((d - d0) / DAY_MS + 0.5) * step;
+  const d0 = from === -Infinity ? Math.min(...firsts) : bucketOf(from, size), d1 = bucketOf(now, size), N = Math.round((d1 - d0) / size) + 1;
+  const W = Math.max(320, Math.round(svg.parentElement.clientWidth - 36)), L = 52, R = W - 8, step = (R - L) / N;
+  svg.style.minWidth = "0";
+  const cx = d => L + ((d - d0) / size + 0.5) * step;
   const FONT = 'font-family="var(--font-mono)" font-size="11.5"';
-  const TOP = 36, PLOT = 170, NROW = 14;
+  const TOP = 12 + 16 * (lines.length + 1), PLOT = 170, NROW = 14, showN = step >= 22;
   let out = "";
   /* Top panel. */
-  const maxQ = Math.max(60, ...lines.flatMap(l => l.days.map(d => d.q3)));
-  const topV = Math.ceil(maxQ / 60) * 60, yT = v => TOP + PLOT - (v / topV) * PLOT;
-  const tickStep = topV > 600 ? 120 : 60;
+  const maxQ = Math.max(1, ...lines.flatMap(l => l.days.map(d => d.q3)));
+  const tickStep = [1, 2, 5, 10, 20, 30, 60, 120, 300, 600, 1800, 3600, 7200, 14400, 28800, 86400].find(x => maxQ / x <= 5) || 86400;
+  const topV = Math.ceil(maxQ / tickStep) * tickStep, yT = v => TOP + PLOT - (v / topV) * PLOT;
+  const tickWords = v => tickStep >= 3600 ? v / 3600 + " h" : tickStep >= 120 ? v / 60 + " min" : v + " s";
   for (let v = 0; v <= topV; v += tickStep) {
-    out += `<line x1="${L}" y1="${yT(v)}" x2="${R}" y2="${yT(v)}" stroke="var(--chart-grid)"/><text x="${L - 8}" y="${yT(v) + 4}" text-anchor="end" fill="var(--text-muted)" ${FONT}>${v} s</text>`;
+    out += `<line x1="${L}" y1="${yT(v)}" x2="${R}" y2="${yT(v)}" stroke="var(--chart-grid)"/><text x="${L - 8}" y="${yT(v) + 4}" text-anchor="end" fill="var(--text-muted)" ${FONT}>${tickWords(v)}</text>`;
   }
-  /* The days with more than one population running contiguously are joined; a missing day breaks the line. */
+  /* Neighbouring buckets are joined; an empty one breaks the line. */
   lines.forEach(l => {
     const runs = [];
-    l.days.forEach((d, i) => { if (i && d.day - l.days[i - 1].day === DAY_MS) runs[runs.length - 1].push(d); else runs.push([d]); });
+    l.days.forEach((d, i) => { if (i && d.day - l.days[i - 1].day === size) runs[runs.length - 1].push(d); else runs.push([d]); });
     runs.forEach(r => {
       if (r.length < 2) return;
       const up = r.map(d => `${cx(d.day).toFixed(1)},${yT(d.q3).toFixed(1)}`), down = r.slice().reverse().map(d => `${cx(d.day).toFixed(1)},${yT(d.q1).toFixed(1)}`);
@@ -2335,45 +2404,53 @@ function renderTimeline() {
     });
     l.days.forEach(d => {
       const thin = d.n < MIN;
-      out += `<circle cx="${cx(d.day).toFixed(1)}" cy="${yT(d.median).toFixed(1)}" r="3.4" fill="${thin ? "var(--surface-card)" : l.col}" stroke="${l.col}" stroke-width="1.6"><title>${esc(l.name)} · ${esc(dayLabel(d.day))} · median ${SEC(d.median)}, middle half ${SEC(d.q1)} to ${SEC(d.q3)}, n ${d.n}${thin ? " (fewer than " + MIN + ")" : ""}</title></circle>`;
+      out += `<circle cx="${cx(d.day).toFixed(1)}" cy="${yT(d.median).toFixed(1)}" r="3.4" fill="${thin ? "var(--surface-card)" : l.col}" stroke="${l.col}" stroke-width="1.6"><title>${esc(l.name)} · ${esc(label(d.day))} · median ${SEC(d.median)}, best ${SEC(d.low)}, middle half ${SEC(d.q1)} to ${SEC(d.q3)}, n ${d.n}${thin ? " (fewer than " + MIN + ")" : ""}</title></circle>`;
     });
+  });
+  /* The ring at each line's best run in the timeframe. */
+  lines.forEach(l => {
+    const low = l.days.reduce((a, d) => (!a || d.low < a.low ? d : a), null);
+    if (low) out += `<circle cx="${cx(low.day).toFixed(1)}" cy="${yT(low.low).toFixed(1)}" r="5" fill="none" stroke="${l.col}" stroke-width="2.2"><title>${esc(l.name)} · best ${SEC(low.low)}, ${esc(label(low.day))}</title></circle>`;
   });
   ((BT.feed() && BT.feed().events) || []).forEach(e => {
     const t = Date.parse(e.ts);
     if (t < d0 || t > now) return;
-    const x = L + ((t - d0) / DAY_MS) * step, named = !String(e.label).startsWith("#");
+    const x = L + ((t - d0) / size) * step, named = step * N > 600 && !String(e.label).startsWith("#");
     out += `<line x1="${x.toFixed(1)}" y1="${TOP}" x2="${x.toFixed(1)}" y2="${TOP + PLOT}" stroke="var(--danger)" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${(x + (named && x > R - 90 ? -4 : 4)).toFixed(1)}" y="${TOP + (named ? 26 : 11)}"${named && x > R - 90 ? ' text-anchor="end"' : ""} fill="var(--danger-text)" font-family="var(--font-mono)" font-weight="700" font-size="11.5"><title>${esc(e.label)} · affects ${esc(e.affects || "all")} series only</title>${named ? esc(e.label) : "#" + esc(e.pr)}</text>`;
   });
-  /* The legend and the n per day. */
+  /* The legend, one line each, and the n per bucket where there is room. */
   lines.forEach((l, i) => {
-    out += `<line x1="${L + i * 230}" y1="10" x2="${L + 18 + i * 230}" y2="10" stroke="${l.col}" stroke-width="2.5"${l.id === "ci-main" ? ' stroke-dasharray="6 3"' : ""}/><text x="${L + 24 + i * 230}" y="14" fill="var(--text-muted)" ${FONT}>${esc(l.name)}</text>`;
+    const ly = 12 + i * 16;
+    out += `<line x1="${L}" y1="${ly - 4}" x2="${L + 18}" y2="${ly - 4}" stroke="${l.col}" stroke-width="2.5"${l.id === "ci-main" ? ' stroke-dasharray="6 3"' : ""}/><text x="${L + 24}" y="${ly}" fill="var(--text-muted)" ${FONT}>${esc(l.name)}</text>`;
+    if (!showN) return;
     const ny = TOP + PLOT + 16 + i * NROW;
-    out += `<text x="${L - 8}" y="${ny}" text-anchor="end" fill="var(--text-muted)" font-family="var(--font-mono)" font-size="10">n ${i ? "main" : "PR"}</text>`;
-    l.days.forEach(d => { out += `<text x="${cx(d.day).toFixed(1)}" y="${ny}" text-anchor="middle" fill="var(--text-muted)" font-family="var(--font-mono)" font-size="10">${d.n}</text>`; });
+    out += `<text x="${L - 8}" y="${ny}" text-anchor="end" fill="var(--text-muted)" font-family="var(--font-mono)" font-size="10">n</text>`;
+    l.days.forEach(d => { out += `<text x="${cx(d.day).toFixed(1)}" y="${ny}" text-anchor="middle" fill="${l.col}" font-family="var(--font-mono)" font-size="10">${d.n}</text>`; });
   });
-  out += `<rect x="${L + 2 * 230}" y="6" width="9" height="9" fill="var(--surface-card)" stroke="var(--text-muted)" stroke-width="1.6" rx="5"/><text x="${L + 16 + 2 * 230}" y="14" fill="var(--text-muted)" ${FONT}>fewer than ${MIN} runs</text>`;
+  const ky = 12 + lines.length * 16;
+  out += `<circle cx="${L + 9}" cy="${ky - 4}" r="3.4" fill="var(--surface-card)" stroke="var(--text-muted)" stroke-width="1.6"/><text x="${L + 24}" y="${ky}" fill="var(--text-muted)" ${FONT}>fewer than ${MIN} runs</text>`;
   /* Bottom panel: one row per wait kind. */
-  let y = TOP + PLOT + 16 + lines.length * NROW + 22;
+  let y = TOP + PLOT + 16 + (showN ? lines.length * NROW : 0) + 22;
   const ROW = 44, TITLE = 18;
   const axisTop = y - 8;
   waits.forEach(w => {
     const mx = Math.max(1, ...w.days.map(d => d.p90));
-    const head = w.all ? `${w.name} · ${w.place} · median ${SEC(w.all.median)} (n ${COMMA(w.all.n)}) since ${w.from ? dayLabel(Date.parse(w.from)) : ""}` : `${w.name} · ${w.place} · not recorded yet`;
-    out += `<text x="${L}" y="${y + 8}" fill="var(--text)" font-family="var(--font-body)" font-weight="700" font-size="12.5">${esc(head)}</text>`;
+    const head = w.all ? `${w.name} · median ${SEC(w.all.median)} (n ${COMMA(w.all.n)})` : `${w.name} · none in the timeframe`;
+    out += `<text x="${L - 44}" y="${y + 8}" fill="var(--text)" font-family="var(--font-body)" font-weight="700" font-size="12.5">${esc(head)}</text>`;
     const base = y + TITLE + ROW, yW = v => base - (v / mx) * ROW;
     out += `<line x1="${L}" y1="${base}" x2="${R}" y2="${base}" stroke="var(--chart-line)"/><text x="${L - 8}" y="${base + 3}" text-anchor="end" fill="var(--text-muted)" ${FONT}>0</text><text x="${L - 8}" y="${base - ROW + 9}" text-anchor="end" fill="var(--text-muted)" ${FONT}>${esc(COMMA(mx))} s</text>`;
     w.days.forEach(d => {
       const thin = d.n < MIN, bw = Math.max(3, step * 0.56), x = cx(d.day) - bw / 2, h = Math.max(1.5, base - yW(d.median));
-      out += `<rect x="${x.toFixed(1)}" y="${(base - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" fill="${thin ? "none" : w.col}" fill-opacity="0.85" stroke="${w.col}" stroke-width="${thin ? 1.6 : 0}"><title>${esc(w.name)} · ${esc(dayLabel(d.day))} · median ${SEC(d.median)}, 90th percentile ${SEC(d.p90)}, n ${d.n}${thin ? " (fewer than " + MIN + ")" : ""}</title></rect>`;
+      out += `<rect x="${x.toFixed(1)}" y="${(base - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" fill="${thin ? "none" : w.col}" fill-opacity="0.85" stroke="${w.col}" stroke-width="${thin ? 1.6 : 0}"><title>${esc(w.name)} · ${esc(label(d.day))} · median ${SEC(d.median)}, 90th percentile ${SEC(d.p90)}, n ${d.n}${thin ? " (fewer than " + MIN + ")" : ""}</title></rect>`;
       out += `<line x1="${(cx(d.day) - bw / 2 - 2).toFixed(1)}" y1="${yW(d.p90).toFixed(1)}" x2="${(cx(d.day) + bw / 2 + 2).toFixed(1)}" y2="${yW(d.p90).toFixed(1)}" stroke="var(--text)" stroke-width="2"/>`;
     });
     y += TITLE + ROW + 22;
   });
-  /* The day axis, shared. */
+  /* The time axis, shared. */
   const every = Math.max(1, Math.ceil(50 / step));
   for (let i = 0; i < N; i += every) {
-    const d = d0 + i * DAY_MS, x = cx(d);
-    out += `<line x1="${x.toFixed(1)}" y1="${TOP}" x2="${x.toFixed(1)}" y2="${y - 14}" stroke="var(--chart-grid)" stroke-opacity="0.35"/><text x="${x.toFixed(1)}" y="${y + 4}" text-anchor="middle" fill="var(--text-muted)" ${FONT}>${esc(dayLabel(d))}</text>`;
+    const d = d0 + i * size, x = cx(d);
+    out += `<line x1="${x.toFixed(1)}" y1="${TOP}" x2="${x.toFixed(1)}" y2="${y - 14}" stroke="var(--chart-grid)" stroke-opacity="0.35"/><text x="${x.toFixed(1)}" y="${y + 4}" text-anchor="middle" fill="var(--text-muted)" ${FONT}>${esc(label(d))}</text>`;
   }
   const H = y + 14;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
@@ -2397,8 +2474,8 @@ function renderCompare() {
   }).join("");
 }
 
-/* The window outcomes() counts: the last 7 days, but not before the clean start. */
-function outcomeWindow() { return `Last 7 days, since ${BT.CLEAN_LABEL} at the earliest`; }
+/* The window outcomes() counts: the timeframe. */
+function outcomeWindow() { return inWords().replace(/^./, c => c.toUpperCase()); }
 
 /* GitHub pull request runs that failed, over that window. */
 function renderOutcomes() {
@@ -2428,35 +2505,57 @@ function renderCiSteps() {
   body.innerHTML = `<div class="tbl-scroll" tabindex="0" role="region" aria-label="CI step times"><table class="ledger"><thead><tr><th>Job</th><th>Step</th><th class="num">Median</th><th class="num">Runs</th></tr></thead><tbody>${c.rows.slice(0, 15).map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td class="num"><strong>${fmt(r[2])}</strong></td><td class="num">${esc(r[3])}</td></tr>`).join("")}</tbody></table></div>`;
 }
 
-/* The feed's test_shards (build_times_shards.py): one run's three shards, each job's, test file's and slowest test's seconds from the job logs. */
-const SHARD_ROWS = 8;
-function shardTable(label, heads, rows) {
-  return `<div class="tbl-scroll" tabindex="0" role="region" aria-label="${esc(label)}"><table class="ledger shards"><thead><tr>${heads.map((h, i) => `<th${i ? ' class="num"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td${i ? ' class="num"' : ""}>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+/* The feed's test_shards (build_times_shards.py): one run of main, its three shards, each shard's jobs, each job's test
+   files and each file's tests, from the job logs. All closed to start; opening a shard closes the other two. */
+const testSecs = n => n == null ? "not timed" : n < 10 ? n.toFixed(n < 1 ? 3 : 1) + " s" : Math.round(n) + " s";
+const count = (n, word) => `${n} ${n === 1 ? word : word + "s"}`;
+/* [reason, how many] of a file's skips, and how many the log counted without naming. */
+function skipsOf(f) {
+  const by = new Map();
+  f[4].forEach(t => { if (t.length > 2) by.set(t[2], (by.get(t[2]) || 0) + 1); });
+  const out = [...by];
+  if (f[5]) out.push(["reason not in this run's log", f[5]]);
+  return out;
+}
+function testList(f) {
+  if (!f[4].length) return `<p class="sh-note">This run's log names none of this file's tests.</p>`;
+  const rest = f[2] - f[4].length;
+  return `<ul class="sh-tests">${f[4].map(t => `<li><span>${esc(t[0])}${t.length > 2 ? `<em>skipped: ${esc(t[2])}</em>` : ""}</span><b>${t.length > 2 ? "skipped" : testSecs(t[1])}</b></li>`).join("")}</ul>`
+    + (rest > 0 ? `<p class="sh-note">${count(rest, "more test")} not named in this run's log.</p>` : "");
+}
+function fileBlock(f, about, key) {
+  const skips = skipsOf(f), n = skips.reduce((a, x) => a + x[1], 0);
+  return `<details class="sh-file" data-file="${key}"><summary><span>${esc(f[1])}<em>${esc(about || "")}</em>${n ? `<em class="sh-skip">${count(n, "test")} skipped: ${skips.map(x => `${esc(x[0])} (${x[1]})`).join("; ")}</em>` : ""}</span><b>${testSecs(f[3])}<small>${count(f[2], "test")}</small></b></summary><div></div></details>`;
+}
+function jobBlock(t, s, j, i) {
+  const files = s.files.map((f, at) => [f, at]).filter(x => x[0][0] === j[0]);
+  const n = files.reduce((a, x) => a + x[0][2], 0), skipped = files.reduce((a, x) => a + skipsOf(x[0]).reduce((b, k) => b + k[1], 0), 0);
+  const what = (t.what || {})[j[0]];
+  return `<details class="sh-job"><summary><span>${esc(j[0].split(" (")[0])}<em>${esc(what || "")}</em></span><b>${j[1]} s<small>${files.length ? count(n, "test") + (skipped ? `, ${skipped} skipped` : "") : "no unit tests"}</small></b></summary>`
+    + (files.length ? files.map(x => fileBlock(x[0], (t.about || {})[x[0][1]], `${i}:${x[1]}`)).join("") : "") + "</details>";
 }
 function renderShards() {
   const feed = BT.feed(), t = feed && feed.test_shards;
   const win = document.getElementById("shards-window"), body = document.getElementById("shards-body");
-  if (!t || !Array.isArray(t.shards) || !t.shards.length) {
+  if (!t || t.format !== 2 || !t.shards.length) {
     win.textContent = "";
-    body.innerHTML = `<p class="inst-sub">Not recorded yet: the feed has no shard jobs. They come from the logs of a run with all three shards, from the first feed build after they were added.</p>`;
+    body.innerHTML = `<p class="inst-sub">Not recorded yet: the feed has no shard jobs. They come from the logs of a run of main with all three shards.</p>`;
     return;
   }
   const slow = t.shards.reduce((a, b) => b.wall_s > a.wall_s ? b : a);
-  const secs1 = n => (n < 10 ? n.toFixed(1) : Math.round(n)) + " s";
-  const fileRow = f => [`<span class="step-title">${esc(f[1])}</span><span class="step-desc">in ${esc(f[0].split(" (")[0])} · ${esc(f[2])} ${f[2] === 1 ? "test" : "tests"}</span>`, `<strong>${secs1(f[3])}</strong>`];
-  const testRow = r => { const at = r[1].lastIndexOf("."); return [`<span class="step-title">${esc(r[1].slice(at + 1))}</span><span class="step-desc">${esc(r[1].slice(0, at))}, in ${esc(r[0].split(" (")[0])}</span>`, `<strong>${secs1(r[2])}</strong>`]; };
-  win.textContent = `${t.pr ? "PR #" + t.pr : "A " + (t.event === "push" ? "push to " : "run of ") + t.branch}, ${String(t.t).replace("T", " ").replace("Z", " UTC")}: the newest run read with all three shards. The range selector does not change it. The jobs of a shard run at the same time, so their seconds do not add up to the shard's wall time.`;
-  const top = slow.files[0], job = slow.jobs[0];
-  const lead = `<p><strong>Slowest shard: ${slow.shard} of ${t.shards.length}, ${mss(slow.wall_s)} wall.</strong> Slowest job: ${esc(job[0].split(" (")[0])}, ${job[1]} s.${top ? ` Slowest test file: ${esc(top[1])}, ${secs1(top[3])}.` : ""}</p>`;
-  body.innerHTML = lead + t.shards.map(s => {
-    const jobs = s.jobs.map(j => [esc(j[0].split(" (")[0]), `<strong>${j[1]} s</strong>`]);
-    return `<h3 class="cmp-head">Shard ${s.shard}${s === slow ? " · slowest" : ""}</h3><p class="cmp-what">Wall time ${mss(s.wall_s)}${s.check_s == null ? "" : `, of which check.sh ${mss(s.check_s)}`} · ${s.jobs.length} jobs</p>`
-      + shardTable(`Shard ${s.shard} jobs`, ["Job", "Seconds"], jobs.slice(0, SHARD_ROWS))
-      + (s.files.length ? shardTable(`Shard ${s.shard} test files`, ["Slowest test files", "Seconds"], s.files.slice(0, 5).map(fileRow)) : `<p class="inst-sub">No test file is timed on this shard.</p>`)
-      + (s.tests && s.tests.length ? shardTable(`Shard ${s.shard} tests`, ["Slowest tests", "Seconds"], s.tests.slice(0, 5).map(testRow)) : `<p class="inst-sub">No single test is timed in this run's shard.</p>`)
-      + (jobs.length > SHARD_ROWS ? `<details><summary>All ${jobs.length} jobs of shard ${s.shard}</summary>${shardTable(`Shard ${s.shard} all jobs`, ["Job", "Seconds"], jobs)}</details>` : "");
-  }).join("") + `<p class="inst-sub">Each test run prints its five slowest tests; a single test's seconds leave out its class and module setup. A job over a whole folder, such as unit-jmri, prints one file time for all its files.</p>`;
+  win.textContent = `The newest passing run of main that ran all three shards: run ${t.run}, ${String(t.t).replace("T", " ").replace("Z", " UTC")}. The Timeframe selector does not change it. The jobs of a shard run at the same time, so their seconds do not add up to the shard's wall time. A test's seconds leave out its class and module setup.`;
+  const opened = body.dataset.run === String(t.run);
+  if (opened) return;
+  body.dataset.run = String(t.run);
+  body.innerHTML = t.shards.map((s, i) => `<details class="sh-shard" name="shard"><summary><span>Shard ${s.shard}${s === slow ? " · slowest" : ""}<em>${count(s.jobs.length, "job")}, ${count(s.files.reduce((a, f) => a + f[2], 0), "test")}${s.check_s == null ? "" : `; check.sh ${mss(s.check_s)}`}</em></span><b>${mss(s.wall_s)}<small>wall time</small></b></summary>${s.jobs.map(j => jobBlock(t, s, j, i)).join("")}</details>`).join("");
 }
+/* A file's tests are drawn when it is first opened. */
+document.getElementById("shards-body").addEventListener("toggle", e => {
+  const d = e.target;
+  if (!d.open || !d.dataset.file || d.lastElementChild.childElementCount) return;
+  const [i, at] = d.dataset.file.split(":").map(Number);
+  d.lastElementChild.innerHTML = testList(BT.feed().test_shards.shards[i].files[at]);
+}, true);
 
 function renderRange() {
   const feed = BT.feed();
@@ -2466,7 +2565,7 @@ function renderRange() {
   if (!pf.options.length) pf.innerHTML = BT.PLATFORMS.map(x => `<option value="${x[0]}">${x[1]}</option>`).join("");
   pf.value = BT.platform();
   document.getElementById("range-note").textContent = feed
-    ? `Medians over the runs in the range, since ${BT.CLEAN_LABEL} at the earliest.` + (BT.platform() === "all" ? "" : " Only " + BT.platformLabel() + " points; a figure with none says no data on " + BT.platformLabel() + ".")
+    ? "Sets every median, best run and chart on this page, unless a panel names its own window." + (BT.platform() === "all" ? "" : " Only " + BT.platformLabel() + " points; a figure with none says no data on " + BT.platformLabel() + ".")
     : "The build-times feed could not be read.";
   renderTimeline();
   renderCompare();
@@ -2480,8 +2579,14 @@ document.getElementById("platform-select").addEventListener("change", e => {
   renderAll();
 });
 
+document.getElementById("history-measure").addEventListener("change", e => {
+  historyState.pick = e.target.value;
+  renderTimeline();
+});
+
 document.getElementById("range-select").addEventListener("change", e => {
   state.range = e.target.value;
+  BT.setRange(state.range);
   renderAll();
 });
 
@@ -2541,6 +2646,7 @@ html:root[data-theme=dark]{--border:var(--hq-3a4a56);--border-strong:var(--hq-4f
 /* Stringline and timeline lines on the night card (--surface-card) at 3:1 or more, labels at 4.5:1 or more (WCAG AA 1.4.3, 1.4.11). */
 html:root{--chart-line:var(--border-strong);--chart-label-ink:var(--hq-ffffff)}
 html:root[data-theme=dark]{--chart-label-ink:var(--hq-06161a);--chart-line:var(--hq-6d8294);--chart-grid:var(--hq-6d8294);--chart-grid-major:var(--hq-98a8b5)}
+.history-bar{padding:12px 16px 0}.history-best{margin:8px 16px;font-size:14px}.history-how{padding:0 16px 12px}
 .range-bar{display:flex;flex-wrap:wrap;align-items:center;gap:11px;font-size:14px;font-weight:700;color:var(--text-soft)}
 .range-bar select,.controls-row select{font:inherit;font-size:14px;min-height:36px;padding:4px 10px;border:1px solid var(--border-strong);border-radius:2px;background:var(--surface);color:var(--text)}
 .range-note,.cmp-n{font-weight:400;color:var(--text-muted);font-size:13px}
@@ -2686,9 +2792,23 @@ html[data-theme=dark] .ec-row.parallel{background:transparent;box-shadow:inset 4
 .cmp-head:first-child{margin-top:0}
 .cmp-what{font-size:13px;color:var(--text-muted);margin:0 0 8px}
 /* Test shards: the names wrap so the seconds stay on screen on a phone. */
-table.ledger.shards{width:100%}
-table.ledger.shards td:first-child{min-width:0;max-width:none;overflow-wrap:anywhere}
-@media(max-width:600px){table.ledger.shards :is(th,td){padding:9px 8px}}
+#shards-body details>summary{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;cursor:pointer;padding:9px 16px;border-top:1px solid var(--border);list-style:none}
+#shards-body summary::-webkit-details-marker{display:none}
+#shards-body summary>span{min-width:0;overflow-wrap:anywhere;font-weight:700}
+#shards-body summary>span::before{content:"+";display:inline-block;width:1.2em;font-family:var(--font-mono)}
+#shards-body details[open]>summary>span::before{content:"-"}
+#shards-body summary em,.sh-tests em{display:block;font-style:normal;font-weight:400;font-size:12.5px;color:var(--text-soft)}
+#shards-body summary>b{flex:none;text-align:right;font-family:var(--font-mono);color:var(--ink)}
+#shards-body summary small{display:block;font-weight:400;font-size:11.5px;color:var(--text-muted)}
+#shards-body .sh-shard>summary{font-size:17px}
+#shards-body .sh-job>summary{padding-left:28px}
+#shards-body .sh-file>summary{padding-left:44px;font-size:13.5px}
+.sh-tests{list-style:none;margin:0;padding:0 16px 8px 58px;font-size:12.5px}
+.sh-tests li{display:flex;gap:10px;justify-content:space-between;padding:3px 0;border-top:1px dotted var(--border)}
+.sh-tests li>span{min-width:0;overflow-wrap:anywhere}
+.sh-tests b{flex:none;font-family:var(--font-mono);font-weight:600}
+.sh-note{margin:0;padding:0 16px 10px 58px;font-size:12.5px;color:var(--text-muted)}
+@media(max-width:600px){#shards-body details>summary{padding-right:10px}#shards-body .sh-job>summary{padding-left:18px}#shards-body .sh-file>summary{padding-left:26px}.sh-tests,.sh-note{padding-left:34px;padding-right:10px}}
 </style>
 <script src="/admin/alert-bell.js"></script><script>HARTAlerts.mount();</script>
 </body>
