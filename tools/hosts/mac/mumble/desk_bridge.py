@@ -26,6 +26,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root
+from hartlib.control import hosts
 
 hartlib.root.use("tools/hosts/mac/mumble")
 from desk_logic import (
@@ -58,7 +59,7 @@ def server_password(env_file: Path) -> str:
     for line in env_file.read_text().splitlines():
         if line.startswith("MUMBLE_CONFIG_SERVERPASSWORD="):
             return line.split("=", 1)[1]
-    raise BridgeError(f"no server password in {env_file}; run mumble.sh up")
+    raise BridgeError(f"no server password in {env_file}; it must match the Pi's Mumble server")
 
 
 def find_device(name: str, kind: str) -> int:
@@ -174,7 +175,7 @@ class Bridge:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--server", default="127.0.0.1")
+    p.add_argument("--server", default=hosts.default("HART_PI_WEB_HOST"), help="the Mumble server, on the Pi")
     p.add_argument("--port", type=int, default=64738)
     p.add_argument("--name", default="Desk radio")
     p.add_argument("--input", default="BlackHole", help="device the radio's speaker feeds (name or part of it)")
