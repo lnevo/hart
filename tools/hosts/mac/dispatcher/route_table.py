@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+from hartlib.layout import level_panels, levels
+
 Direction = Literal["east", "west"]
 State = Literal["CLOSED", "THROWN"]
 
@@ -84,7 +86,8 @@ def _block(seg: ET.Element) -> str:
     return seg.get("blockname") or seg.get("ident") or ""
 
 
-def read_panel(tables: Path, editor: str = "Lower Level") -> Panel:
+def read_panel(tables: Path, editor: str | None = None) -> Panel:
+    editor = editor or level_panels.panel_of(levels.LOWER)
     root = ET.parse(tables).getroot()
     names = {
         (t.findtext("systemName") or ""): (t.findtext("userName") or "")

@@ -54,14 +54,14 @@ class Readers(Copy):
             "\n".join([lines[0] + ",note"] + [l + ",x" for l in lines[1:]]) + "\n", encoding="utf-8"
         )
         self.assertEqual(R.Railroad(self.src).switches[9].hand, "L")
-        # the last two columns gone: wired (SWITCH_OPTIONAL, read as blank when missing) and notes
+        # the last three columns gone: the two of SWITCH_OPTIONAL (read as blank when missing) and notes
         self.src.switches.write_text(
-            "\n".join(l.rsplit(",", 2)[0] for l in lines if '"' not in l) + "\n", encoding="utf-8"
+            "\n".join(l.rsplit(",", 3)[0] for l in lines if '"' not in l) + "\n", encoding="utf-8"
         )
         self.fails(lambda: R.read_switch_rows(self.src.switches), "switches.csv: no column notes")
         self.src.switches.write_text(text + "1,99,,OS Switch 99,Track A,Track B\n", encoding="utf-8")  # short
         self.fails(
-            lambda: R.read_switch_rows(self.src.switches), rf"switches.csv line {len(lines) + 1}: 15 fields .*, not 6"
+            lambda: R.read_switch_rows(self.src.switches), rf"switches.csv line {len(lines) + 1}: 16 fields .*, not 6"
         )
         self.src.block_lengths.write_text(
             ",".join(block_lengths.PLAN_COLUMNS) + ",extra\n1,block:3B-end,105.2,,x\n", encoding="utf-8"
