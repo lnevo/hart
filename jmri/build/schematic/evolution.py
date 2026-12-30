@@ -225,11 +225,10 @@ def page_values(todo):
 SPAN = '<span data-film="{}">{}</span>'
 SPAN_RE = '<span data-film="{}">([^<]*)</span>'
 ARIA_RE = r'(aria-label=")([A-Za-z-]+)( versions of the system schematic)'
-IMG_RE = r'<img [^>]*?width="(\d+)" height="(\d+)"[^>]*? src="[^"]*' + POSTER  # the poster's fallback picture
 
 
-def page_text(html, values, size, page=PAGE):
-    """The page with the count, dates, count in words and poster size (width, height) set. Raises when a marker is missing."""
+def page_text(html, values, page=PAGE):
+    """The page with the count, dates and count in words set. Raises when a marker is missing."""
     count, first, last, spelled = values
     for name, val in (("count", count), ("first", first), ("last", last)):
         html, n = re.subn(SPAN_RE.format(name), SPAN.format(name, val), html)
@@ -238,16 +237,11 @@ def page_text(html, values, size, page=PAGE):
     html, n = re.subn(ARIA_RE, lambda m: m[1] + spelled.capitalize() + m[3], html)
     if n != 1:
         raise ValueError(f"{page.name}: expected one aria-label '... versions of the system schematic', found {n}")
-    img = list(re.finditer(IMG_RE, html))
-    if len(img) != 1:
-        raise ValueError(f"{page.name}: expected one <img> of {POSTER} with width and height, found {len(img)}")
-    a, b = img[0].span(1)[0], img[0].span(2)[1]
-    html = html[:a] + f'{size[0]}" height="{size[1]}' + html[b:]
     return html
 
 
-def page_drift(html, values, size):
-    """The statements on the page that differ from these versions and poster size, as text; empty when current."""
+def page_drift(html, values):
+    """The statements on the page that differ from these versions, as text; empty when current."""
     count, first, last, spelled = values
     out = []
     for name, val in (("count", count), ("first", first), ("last", last)):
@@ -261,23 +255,15 @@ def page_drift(html, values, size):
         out.append(f"expected one aria-label count, found {len(aria)}")
     elif aria[0][1].lower() != spelled:
         out.append(f"aria-label says {aria[0][1].lower()}, git history has {spelled}")
-    img = re.findall(IMG_RE, html)
-    if len(img) != 1:
-        out.append(f"expected one <img> of {POSTER} with width and height, found {len(img)}")
-    elif tuple(map(int, img[0])) != tuple(size):
-        out.append(f"poster img says {img[0][0]}x{img[0][1]}, the poster is {size[0]}x{size[1]}")
     return out
 
 
 def check():
-    from PIL import Image
-
     todo = versions()
     if not todo:
         print("no committed drawings found: run from a branch with the schematic history")
         return 2
-    with Image.open(SITE / POSTER) as poster:
-        drift = page_drift(PAGE.read_text(), page_values(todo), poster.size)
+    drift = page_drift(PAGE.read_text(), page_values(todo))
     if drift:
         print(f"{PAGE.relative_to(REPO)} is behind the drawing: " + "; ".join(drift) + "; run evolution.py --site")
         return 1
@@ -294,6 +280,7 @@ def site(frames, todo, out=SITE, page=PAGE):
         raise EvolutionError(f"frame size {frames[0].width}x{frames[0].height} is odd, yuv420p needs even sides")
     if not out.is_dir():
         raise EvolutionError(f"{out} not found")
+    text = page_text(page.read_text(), page_values(todo), page)  # before the copies: a page it cannot set stops here
     with tempfile.TemporaryDirectory() as tmp:
         lines = []
         secs = film_pace.durations(len(frames))
@@ -339,7 +326,7 @@ def site(frames, todo, out=SITE, page=PAGE):
             raise EvolutionError(f"ffmpeg failed: {run.stderr.strip()}")
         shutil.copyfile(film, out / MP4)
     frames[-1].save(out / POSTER, quality=85, optimize=True)
-    page.write_text(page_text(page.read_text(), page_values(todo), frames[-1].size, page))
+    page.write_text(text)
     print(f"site copy: {out / MP4} ({(out / MP4).stat().st_size // 1024} KB), {out / POSTER}, {page}")
 
 
