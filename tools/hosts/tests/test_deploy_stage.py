@@ -28,9 +28,10 @@ from hartlib import root  # noqa: E402
 
 ROOT = root.REPO_ROOT
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
-    root.use("tools/hosts/tests")
+    root.use("tools/hosts/tests", "factory/audit/tests")
     from pi_drop import LOGGER, applied, jython_rows
-    from stage_harness import FAKE_BROKER, git, read_stamp, stage_env, stand_in, stand_in_source, tree
+    from stage_harness import FAKE_BROKER, git, read_stamp, stage_env, tree
+    from stand_in import source as stand_in_source, stand_in
     from win_jython import windows_jython
 
 SYNC = ROOT / "tools/hosts/sync_hart_package.sh"
