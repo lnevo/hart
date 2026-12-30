@@ -80,6 +80,24 @@ class ApplyLane(LaneCase):
             out["result"][0]["left"],
         )
 
+    def test_the_apply_rounds_second_review_is_high_on_low_risk_paths(self) -> None:
+        out = self.run_lane(
+            {
+                "review": {"findings": [], "head": "a" * 40},
+                "apply": pr(NEW),
+                "re-review": {"findings": [], "head": NEW},
+            },
+            APPLY,
+        )
+        self.assertIn("Low-risk paths", out["calls"][0]["prompt"])
+        again = out["calls"][2]
+        self.assertEqual("high", again["effort"])
+        self.assertIn("read the changed functions whole and their callers", again["prompt"])
+        self.assertNotIn("Low-risk paths", again["prompt"])
+        lane = out["result"][0]
+        self.assertEqual("high", lane["review"])
+        self.assertIn("Reviewed: high review", lane["reviewed"])
+
 
 if __name__ == "__main__":
     unittest.main()
