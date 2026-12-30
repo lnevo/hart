@@ -32,7 +32,7 @@ STOPPED = frozenset(
 ) | {"index.lock"}
 STRAY_AFTER = 30 * 60  # why: git may list a folder by then
 PIN = re.compile(r"[ M]{2} (.+)")
-BUDGET = 20  # why:the session-start hook stops the sweep at 45 s, and one removal can take 10 s
+BUDGET = 20  # why: make land and make wt-sweep wait for it, and one removal can take 10 s
 
 
 class OutOfTime(ShipError):

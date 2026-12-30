@@ -93,7 +93,7 @@ Removes one worktree with `factory/ship.py`. It refuses an open PR, changes, a l
 
 `make wt-sweep`
 
-Runs the worktree sweep now, the one session start and `make housekeeping` run, with `factory/ship.py`. A merged or idle, clean, unlocked worktree goes; one with changes is moved to `~/.cache/hart/held-worktrees` a day after its merge. It says why each other merged one is kept.
+Runs the worktree sweep now, the one `make housekeeping` runs hourly, with `factory/ship.py`. A merged or idle, clean, unlocked worktree goes; one with changes is moved to `~/.cache/hart/held-worktrees` a day after its merge. It says why each other merged one is kept.
 
 ## Sessions and projects
 

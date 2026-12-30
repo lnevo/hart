@@ -8,14 +8,13 @@ line saying to stop. The log line goes to the day's file in ~/.cache/hart/hooks,
 (HART_BLOCK_LOG names one file instead), and holds the local time with its offset, the hook, the rule id, the session id and the command's first COMMAND_CHARS
 characters with secrets redacted.
 
-Only a call Claude Code started (a session_id) is logged; a file is appended to, never rewritten. A session start
-(worktree_sweep.py) calls `prune`, which deletes the files older than KEEP_DAYS. A rule blocks only when guards.json has
+Only a call Claude Code started (a session_id) is logged; a file is appended to, never rewritten. Housekeeping
+(factory/agent/age_prune.py) deletes the files over 30 days old. A rule blocks only when guards.json has
 a row for its id; an unlisted id prints one line and passes; an unreadable registry blocks.
 """
 
 from __future__ import annotations
 
-import contextlib
 import datetime
 import functools
 import json
@@ -31,7 +30,6 @@ REGISTRY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "guards.json
 COMMAND_CHARS = 1000
 SHOWN_CHARS = 120
 REPEAT_WINDOW = 600
-KEEP_DAYS = 30
 TAIL_BYTES = 262144  # why: a row holds up to COMMAND_CHARS of command; the tail must reach back REPEAT_WINDOW
 VARIANT = "A variant of this command is blocked the same way."
 NO_WORKAROUND = (
@@ -90,18 +88,6 @@ def age_of(row: Mapping[str, object], now: datetime.datetime) -> float | None:
         return (now - datetime.datetime.fromisoformat(str(row["at"]))).total_seconds()
     except (ValueError, TypeError, KeyError):
         return None
-
-
-def prune(now: datetime.datetime) -> None:
-    """Delete the day files older than KEEP_DAYS, and blocks.jsonl, the one file of before, once its last row is."""
-    oldest = now - datetime.timedelta(days=KEEP_DAYS)
-    folder = os.path.dirname(log_path(now))
-    for name in os.listdir(folder):
-        path, day = os.path.join(folder, name), re.fullmatch(r"blocks-(\d{4}-\d\d-\d\d)\.jsonl", name)
-        with contextlib.suppress(FileNotFoundError):  # why: another session's prune may have deleted it just now
-            single = name == "blocks.jsonl" and os.path.getmtime(path) < oldest.timestamp()
-            if single or (day and day[1] < f"{oldest:%Y-%m-%d}"):
-                os.unlink(path)
 
 
 def last_block_age(session: str, hook: str, rule: str, now: datetime.datetime) -> int | None:

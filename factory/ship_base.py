@@ -94,7 +94,7 @@ def gh(repo: Path, *args: str, check: bool = True, timeout: float | None = None)
         raise ShipError(f"ship.py does not run this gh call: {' '.join(args)}")
     try:
         done = subprocess.run(["gh", *args], cwd=repo, capture_output=True, text=True, timeout=timeout)
-    except subprocess.TimeoutExpired:  # why: the session-start sweep must not hang on one slow GitHub call
+    except subprocess.TimeoutExpired:  # why: a sweep must not hang on one slow GitHub call
         done = subprocess.CompletedProcess(["gh", *args], 124, "", f"gh timed out after {timeout} s")
     if check and done.returncode != 0:
         raise ShipError(f"gh {' '.join(args[:2])} failed:\n{done.stdout}{done.stderr}")
