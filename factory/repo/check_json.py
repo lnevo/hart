@@ -385,16 +385,17 @@ PLAN_EDIT = with_rule(
 BAND = obj(
     {"name": text(nonempty=True), "level": whole(1, 3), "below": number(above=0)}, required=("name", "level"), other=ANY
 )
+BLOCK = r"block:.+|N\d{4,}"  # a block by its permanent number, or by its device ID
 PLAN_SECTION_KEYS: dict[str, Schema] = {
     "_layer": whole(),
     "edits": arr(PLAN_EDIT),  # track_names, store_split, build_signals: each edit's op
     "level": whole(1, 3),  # plan_bands.band_places: a one-band input's level
     "level_title": text(nonempty=True),  # and its band title
     "levels": obj({"bands": arr(BAND, min=1, unique="name"), "assign": obj(other=number())}, other=ANY),
-    "helix": obj(other=text(pattern=r"block:.+")),  # {helix junction: its helix track's block ID} (device_map_inputs)
+    "helix": obj(other=text(pattern=BLOCK)),  # {helix junction: its helix track's block} (device_map_inputs)
     "mast_prefix": text(),  # cats_panel, render_le_layout
     "scale_ratio": number(above=0),  # build_layout_docs.car_inches
-    "left_end": text(pattern=r"block:.+"),  # track_names: the lower level's left end, by block ID
+    "left_end": text(pattern=BLOCK),  # track_names: the lower level's left end, by block
 }
 PLAN_OVERRIDES = obj(
     {
@@ -412,9 +413,9 @@ PLAN_OVERRIDES = obj(
 
 
 def _track_or_leg(v: object) -> str | None:
-    if (isinstance(v, str) and v.startswith("block:") and len(v) > 6) or v in [{"leg": leg} for leg in "ABCD"]:
+    if (isinstance(v, str) and re.fullmatch(BLOCK, v)) or v in [{"leg": leg} for leg in "ABCD"]:
         return None
-    return f'must be a block ID (block:...) or a switch leg as {{"leg": "C"}}, not {v!r}'
+    return f'must be a block (N0092, or block:...) or a switch leg as {{"leg": "C"}}, not {v!r}'
 
 
 MIN_CELLS = arr(prefix=(text(nonempty=True), text(nonempty=True), whole(1)), items=with_rule(ANY, _track_or_leg), min=3)
@@ -423,8 +424,8 @@ PREF_SECTION_KEYS: dict[str, Schema] = {
     "title": arr(text()),
     "min_cells": arr(MIN_CELLS),  # [from, to or bumper, cells, track ID or leg ...] (track_names)
     "desk_min_cells": arr(MIN_CELLS),
-    "turnbacks": arr(text(pattern=r"block:.+")),
-    "track_labels": obj(other=text(), key=text(pattern=r"block:.+")),
+    "turnbacks": arr(text(pattern=BLOCK)),
+    "track_labels": obj(other=text(), key=text(pattern=BLOCK)),
     "le_labels": obj(other=ANY),
     "le_band_labels": obj(other=obj(other=ANY)),
 }

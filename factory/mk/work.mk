@@ -73,7 +73,7 @@ ticket-done:  ## Close an owner ticket once handled, so orient, the session-star
 wt-submodules:  ## Check out the submodules the checks need (external/model-railroad-skills) in the current worktree, borrowing objects from the main checkout, and link the mirrors, with factory/ship.py; for a worktree the Agent tool made, which starts with them empty
 	@$(PY) factory/ship.py submodules
 
-wt-rm:  ## Remove one worktree with factory/ship.py: make wt-rm WT=<path or folder under .claude/worktrees>; refuses an open PR, changes, a lock, a process in it and the current folder; unpushed commits are saved under refs/rescue/ first; FORCE_LOCK and SAVE_PATCH are gone
+wt-rm:  ## Remove one worktree with factory/ship.py: make wt-rm WT=<path or folder under .claude/worktrees>; refuses an open PR, changes, a live session's lock, a process in it and the current folder; unpushed commits are saved under refs/rescue/ first; FORCE_LOCK and SAVE_PATCH are gone
 	@$(PY) factory/ship.py refuse wt-rm $(foreach v,FORCE_LOCK SAVE_PATCH,$(if $(value $(v)),$(v)))
 	@$(PY) factory/ship.py rm $(call sh_arg,WT)
 

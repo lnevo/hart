@@ -385,9 +385,7 @@ class Committed(unittest.TestCase):
         level's parts, by block ID (the plugin reads their names from the merged view,
         hartlib.layout.layer_files.merged). The plugin reads the list from the preferences only, so it is kept there and
         held to the device master here."""
-        import json
-
-        prefs = json.loads((bdm.OVERRIDES.parent / "preferences.json").read_text(encoding="utf-8"))
+        prefs = bdm.layer_files.read_file("preferences", bdm.OVERRIDES.parent)
         got = {
             "1": prefs["lower"]["le_labels"]["optional_block_contents"],
             "2": prefs["main_upper"]["le_band_labels"]["Main"]["optional_block_contents"],

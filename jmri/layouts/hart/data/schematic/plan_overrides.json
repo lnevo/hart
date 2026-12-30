@@ -4,10 +4,10 @@
  "lower": {
   "_layer": 1,
   "_note": "Facts about the railroad that the AnyRail plan 5.6I does not hold or holds wrongly. Every output uses them. Since 5.3c (owner, 2026-11-19) the plan draws the Switch 7 crossover, Switches 13, 11 and 9 with EH-1 to EH-3, and no crossover T41/T43, all left-hand as built; the helix comes from the plan, cut at -5 cm (the schematic-maps plugin's schematic anyplan --cut -5 --stubs).",
-  "left_end": "block:9B-end",
+  "left_end": "N0090",
   "direction_breaks": [
-   "1A-23A",
-   "37C-39C"
+   "N0023A-N0048A",
+   "N0017C-N0011C"
   ],
   "_direction_breaks": "The runs where direction turns back (Main West, and K-1/K-2 between Switches 37 and 39): a mast's direction and its L or R letter come from these, never from where the drawing folds (jmri/build/schematic/direction_breaks.py).",
   "edits": [
@@ -117,7 +117,7 @@
       ],
       "z": -38.1,
       "label": "23",
-      "alias": "23A"
+      "alias": "A"
      },
      {
       "cm": [
@@ -126,7 +126,7 @@
       ],
       "z": -38.1,
       "label": "23",
-      "alias": "23B"
+      "alias": "B"
      },
      {
       "cm": [
@@ -135,7 +135,7 @@
       ],
       "z": -38.1,
       "label": "35",
-      "alias": "35B"
+      "alias": "B"
      },
      {
       "cm": [
@@ -144,7 +144,7 @@
       ],
       "z": -38.1,
       "label": "35",
-      "alias": "35A"
+      "alias": "A"
      },
      {
       "cm": [
@@ -169,7 +169,7 @@
       ],
       "z": -38.1,
       "label": "7",
-      "alias": "7B"
+      "alias": "B"
      },
      {
       "cm": [
@@ -178,7 +178,7 @@
       ],
       "z": -38.1,
       "label": "7",
-      "alias": "7A"
+      "alias": "A"
      },
      {
       "cm": [
@@ -205,49 +205,49 @@
       "label": "9"
      }
     ],
-    "_note": "Each switch by its position in the plan: `cm` is [x, y] from the top left, y down, midway between the points and the straight end; `z` its height in cm. The plan's T numbers change on every save. The halves of 7, 23 and 35 share a number, so each has an `alias` (HART_CTC.bindings.json names a half 7/7B): the half's label on the CATS desk, which no save of the plan changes."
+    "_note": "Each switch by its position in the plan: `cm` is [x, y] from the top left, y down, midway between the points and the straight end; `z` its height in cm. The plan's T numbers change on every save. The halves of 7, 23 and 35 share a number, so each has an `alias`, its letter (HART_CTC.bindings.json names a half 7/7B), which no save of the plan changes."
    },
    {
     "op": "end",
     "ends": [
      [
-      "3",
+      "N0014",
       "B",
       "bumper",
       ""
      ],
      [
-      "3",
+      "N0014",
       "C",
       "bumper",
       ""
      ],
      [
-      "11",
+      "N0028",
       "B",
       "bumper",
       ""
      ],
      [
-      "9",
+      "N0025",
       "B",
       "bumper",
       ""
      ],
      [
-      "9",
+      "N0025",
       "C",
       "bumper",
       ""
      ],
      [
-      "39",
+      "N0011",
       "B",
       "helix",
       "Main level"
      ],
      [
-      "37",
+      "N0017",
       "B",
       "helix",
       "Main level"
@@ -464,15 +464,15 @@
   ],
   "levels": {
    "assign": {
-    "129": 20.0,
-    "131": 20.0,
-    "133": 20.0,
-    "135": 20.0,
-    "137": 20.0,
-    "139": 20.0,
-    "141": 20.0,
-    "143": 20.0,
-    "145": 20.0
+    "N0041": 20.0,
+    "N0042": 20.0,
+    "N0043": 20.0,
+    "N0037": 20.0,
+    "N0038": 20.0,
+    "N0045": 20.0,
+    "N0044": 20.0,
+    "N0039": 20.0,
+    "N0046": 20.0
    },
    "_assign": "The Coke Works is a band of its own (owner, 2026-12-28), split from Main between Switches 127 and 129. Its deck has the high line's height (10.8 cm), so its switches are given to the band by a number (20) that is no height of the plan.",
    "bands": [
@@ -490,42 +490,42 @@
    ]
   },
   "helix": {
-   "101": "block:39B-helix",
-   "125": "block:37B-helix"
+   "N0003": "N0095",
+   "N0032": "N0094"
   },
   "helix_side": {
-   "101": "west",
-   "125": "east"
+   "N0003": "west",
+   "N0032": "east"
   },
   "_helix_side": "Fact, not a preference: Helix Outer comes up at the west end of the main level, at Switch 101, and Helix Inner goes down at its east end, at Switch 125.",
   "helix_to": "Staging",
   "_helix_to": "Not printed anywhere: this word only holds the room of the old HELIX TO STAGING label, which the plugin lays the main level out around. The sheets and panels print the tag, H1 or H2 (preferences.json helix_to_labels; owner, D1229-fc48). A longer or shorter word here moves track.",
   "mast_prefix": "Mast ",
   "milepost_origin": {
-   "switch": "109",
+   "switch": "N0004",
    "milepost": 5.9314
   },
   "_milepost_origin": "MP 5.7 is at Switch 111's points (owner, 2026-12-28; until then at Switch 1): the P&OV met the P&LE at Neville interlocking, about PLE 5.7 (www/library/chartiers-valley-railroads.html). The count runs on main track, so it starts at Switch 109, 427.5 cm (0.2314 scale mile) of lead from 111. One count, east first: from 109 along the island main to 125, down Helix Inner, across the lower level from Princess to Brick, up Helix Outer and past Kosmos and Calgon to 109 again, where it closes at 11.07.",
   "_milepost_branches": "The Coke Works counts on from Switch 125 (owner, 2026-12-28), off the one count's route: over 127 and connector A to 129, the long track to 131, then to 145 and, from 133, to 137.",
   "milepost_branches": [
    [
-    "125",
-    "129"
+    "N0032",
+    "N0041"
    ],
    [
-    "129",
-    "131",
+    "N0041",
+    "N0042",
     {
      "leg": "B"
     }
    ],
    [
-    "131",
-    "145"
+    "N0042",
+    "N0046"
    ],
    [
-    "133",
-    "137"
+    "N0043",
+    "N0038"
    ]
   ]
  }

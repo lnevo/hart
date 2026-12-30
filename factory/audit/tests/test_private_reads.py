@@ -55,7 +55,7 @@ GROUPS = {
     "jmri/layouts/hart/data/schematic/plan_generated.json": {LEVELS},
     "jmri/layouts/hart/data/block_lengths_measured.csv": {LEVELS},
     "jmri/layouts/hart/data/devices_field.csv": {LEVELS},
-    "jmri/layouts/hart/data/schematic/permanent_numbers.csv": {LEVELS},
+    "jmri/layouts/hart/data/schematic/permanent_numbers.csv": {LENGTHS, LEVELS},
     "jmri/layouts/hart/scripts/speedmatch/routes.json": {LEVELS},
     "www/build/track-plan.html": {LEVELS},
     **dict.fromkeys(changed_kind.STEP_FILES, BOTH),

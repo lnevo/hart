@@ -28,7 +28,8 @@ from collections.abc import Iterable, Mapping
 
 from . import level_devices
 from . import paths
-from ..core.errors import HartlibError
+from . import permanent_numbers
+from ..core.errors import FactsError, HartlibError
 
 PATH = paths.LAYOUT_DATA / "schematic" / "block_numbering.csv"
 COLUMNS = ["id", "numbered_as", "append_order", "retired", "number", "notes"]
@@ -62,7 +63,11 @@ def _rows(path: Path) -> tuple[list[tuple[int, dict[str, str]]], dict[str, int]]
         raise NumberingError(f"{path.name}: expected the columns {', '.join(COLUMNS)}")
     others: list[tuple[int, dict[str, str]]] = []
     numbers: dict[str, int] = {}
-    for n, raw in enumerate(rows, 2):
+    try:
+        filled = permanent_numbers.filled_rows(path, enumerate(rows, 2))
+    except FactsError as exc:
+        raise NumberingError(str(exc)) from exc
+    for n, raw in filled:
         r = {c: (raw[c] or "").strip() for c in COLUMNS}
         ident, number = r["id"], r["number"]
         if not number:

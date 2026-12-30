@@ -14,8 +14,10 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
+hartlib.root.use("tools/hartlib/src/hartlib/layout/tests")
 hartlib.root.use("jmri/build/schematic")
 import build_main_route as M  # noqa: E402
+from filled_copy import filled_rows  # noqa: E402
 
 # The main route written by hand on plan 5.6I, by switch label, its helix tracks by their plan names.
 # The route derived from main_lines.csv must mark the same track.
@@ -43,10 +45,9 @@ def lines_file(tmp, *rows):
 
 
 def file_rows(sheet):
-    """The committed main_lines.csv's rows of `sheet` as written. Their stops name tracks by block id, as a copy of the
-    file must; read_lines gives the same stops back by name."""
-    with open(M.LINES, newline="", encoding="utf-8") as fh:
-        return [r for r in csv.DictReader(fh) if r["sheet"] == sheet]
+    """The committed main_lines.csv's rows of `sheet`, by switch number and block id, as a copy of the file may give
+    them; read_lines gives the same stops back by name."""
+    return [r for r in filled_rows(Path(M.LINES)) if r["sheet"] == sheet]
 
 
 class RealPlan(unittest.TestCase):

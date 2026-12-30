@@ -337,38 +337,6 @@ class TidyCase(TidyBase):
         TIDY.sweep(self.main)
         self.assertEqual((self.tree.exists(), other.exists()), (True, False))
 
-    def test_real_mirror_folders_and_progress_files_that_are_no_notes_keep_a_tree(self) -> None:
-        (self.main / ".git/info/exclude").write_text("/media\n/.claude/progress/\n")
-        for rel, named in (
-            ("media/photo.jpg", "media"),
-            (".claude/progress/raw/data.txt", ".claude/progress/raw"),
-            (".claude/progress/data.txt", ".claude/progress/data.txt"),
-        ):
-            file = self.tree / rel
-            file.parent.mkdir(parents=True)
-            file.write_text("mine\n")
-            with self.subTest(rel):
-                self.assertEqual(
-                    TIDY.ship_locks.ignored_why(self.tree),
-                    f"it has gitignored files that removal would delete: {named}",
-                )
-            shutil.rmtree(self.tree / rel.split("/")[0])
-
-    def test_a_missing_or_malformed_list_of_regenerable_outputs_keeps_a_tree(self) -> None:
-        locks = TIDY.ship_locks
-        self.addCleanup(locks.regenerable.cache_clear)
-        (self.main / ".git/info/exclude").write_text("docs/INDEX.md\n")
-        (self.tree / "docs").mkdir()
-        (self.tree / "docs/INDEX.md").write_text("built\n")
-        bad = self.main.parent / "bad.csv"
-        bad.write_text("path\ndocs/INDEX.md\n")
-        for listed in (bad, bad.with_name("gone.csv")):
-            locks.regenerable.cache_clear()
-            with self.subTest(listed.name), unittest.mock.patch.object(locks, "REGENERABLE_CSV", listed):
-                self.assertRegex(locks.ignored_why(self.tree), "^its gitignored files could not be read")
-        locks.regenerable.cache_clear()
-        self.assertEqual(locks.ignored_why(self.tree), "")
-
     def test_a_dead_session_lock_removes_a_merged_tree_once_it_is_idle_and_says_so(self) -> None:
         self.gh({"merged": [{"number": 4}]})
         self.lock("claude agent x (pid 999999)")
@@ -414,12 +382,9 @@ class TidyCase(TidyBase):
 
     def test_a_file_written_after_the_check_keeps_the_tree(self) -> None:
         self.gh({"merged": [{"number": 4}]})
-        (self.main / ".git/info/exclude").write_text("*.out\n")
-        for name, words in (("late.txt", "changes: ?? late.txt"), ("late.out", "gitignored files")):
-            with self.subTest(name), self.after_the_check(lambda: (self.tree / name).write_text("mine\n")):
-                self.assertIn(words, TIDY.sweep(self.main)[0])
-                self.assertEqual((self.tree / name).read_text(), "mine\n")
-                (self.tree / name).unlink()
+        with self.after_the_check(lambda: (self.tree / "late.txt").write_text("mine\n")):
+            self.assertIn("changes: ?? late.txt", TIDY.sweep(self.main)[0])
+        self.assertEqual((self.tree / "late.txt").read_text(), "mine\n")
 
     def test_a_commit_or_a_branch_switch_after_the_check_keeps_the_tree(self) -> None:
         self.gh({"merged": [{"number": 4}]})
@@ -498,26 +463,30 @@ class TidyCase(TidyBase):
         self.assertEqual(git(self.main, "branch", "--list", "agent/claude/topic"), "")
         self.assertNotIn("claude/topic", git(self.main, "config", "--list", "--local"))
 
-    def test_rm_refuses_a_lane_lock_that_a_sweep_would_release(self) -> None:
-        self.lock("hart: lane branch agent/claude/topic")
+    def test_rm_releases_the_lane_lock_a_sweep_would_and_refuses_another(self) -> None:
+        self.lock("the owner reads it")
         with self.assertRaisesRegex(SHIP.ShipError, "locked"):
             self.rm()
-        self.assertTrue(self.tree.exists())
+        git(self.main, "worktree", "unlock", str(self.tree))
+        self.lock("hart: lane branch agent/claude/topic")
+        self.assertEqual(self.rm(), "removed topic")
 
-    def test_a_tree_with_gitignored_files_is_kept_and_caches_mirrors_and_notes_are_not_counted(self) -> None:
+    def test_gitignored_files_go_with_the_tree_and_a_real_mirror_folder_keeps_it(self) -> None:
         self.gh({"merged": [{"number": 4}]})
         (self.main / ".git/info/exclude").write_text("*.secret\n__pycache__/\n.claude/progress/\n.cache/\nmedia\n")
         (self.tree / "__pycache__").mkdir()
         (self.tree / "__pycache__/x.pyc").write_text("x")
         (self.tree / ".cache").mkdir()
         (self.tree / ".cache/y").write_text("y")
-        (self.tree / "media").symlink_to(self.main)
+        (self.tree / "media").mkdir()
+        (self.tree / "media/photo.jpg").write_text("mine")
         (self.tree / ".claude/progress").mkdir(parents=True)
         (self.tree / ".claude/progress/n.md").write_text("n")
         (self.tree / "keep.secret").write_text("s")
         (line,) = TIDY.sweep(self.main)
-        self.assertEqual(line, "kept topic: it has gitignored files that removal would delete: keep.secret")
-        (self.tree / "keep.secret").unlink()
+        self.assertEqual(line, "kept topic: its mirror media is a real folder, not a link to the main checkout's")
+        shutil.rmtree(self.tree / "media")
+        (self.tree / "media").symlink_to(self.main)
         self.assertRegex(TIDY.sweep(self.main)[0], "^removed topic")
 
     def test_a_gh_call_that_times_out_is_not_a_merge(self) -> None:
@@ -592,19 +561,8 @@ class TidyCase(TidyBase):
             )
             self.assertEqual(calls, [])
 
-    def test_every_regenerable_output_is_a_gitignore_line_of_the_repo(self) -> None:
-        lines = (Path(__file__).resolve().parents[3] / ".gitignore").read_text().splitlines()
-        found = TIDY.ship_locks.regenerable()
-        self.assertLess({"www/admin/data/build-times.json", "www/library/pipeline-map.html"}, found)
-        self.assertEqual([rel for rel in found if f"/{rel}" not in lines], [])
-
-    def test_unreadable_progress_or_lock_keeps_the_tree_with_a_reason(self) -> None:
+    def test_an_unreadable_lock_keeps_the_tree_with_a_reason(self) -> None:
         self.gh({"merged": [{"number": 4}]})
-        with unittest.mock.patch.object(TIDY.ship_locks, "unsaved", side_effect=OSError("denied")):
-            (self.main / ".git/info/exclude").write_text("x.out\n")
-            (self.tree / "x.out").write_text("x")
-            self.assertIn("could not be read", TIDY.sweep(self.main)[0])
-        (self.tree / "x.out").unlink()
         self.lock("hart: lane branch agent/claude/topic")
         with unittest.mock.patch.object(Path, "read_text", side_effect=OSError("denied")):
             self.assertIn("lock unreadable", TIDY.sweep(self.main)[0])
@@ -683,11 +641,6 @@ class TidyCase(TidyBase):
         git(self.tree, "commit", "-qm", "own work")
         self.old(self.tree)
         self.assertEqual(TIDY.sweep(self.main), ["worktree sweep: nothing merged to remove"])
-
-    def test_the_grace_applies_to_the_sweep_of_one_branch_too(self) -> None:
-        self.gh({"merged": [{"number": 4, "mergedAt": datetime.now(UTC).isoformat()}]})
-        (line,) = TIDY.sweep(self.main, "agent/claude/topic")
-        self.assertRegex(line, r"^waiting topic: merged 0 minutes ago")
 
     def test_a_sweep_out_of_time_says_how_many_it_left(self) -> None:
         self.gh({"merged": [{"number": 4}]})

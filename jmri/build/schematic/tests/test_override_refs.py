@@ -2,7 +2,6 @@
 better handle: the milepost route names crossover 35's half by its track (35@East Lead), and the three-way's halves are
 named by their part ids. Needs the schematic-maps plugin for the lookups (plugin_needed.py)."""
 
-import csv
 import json
 import re
 import sys
@@ -16,7 +15,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic/tests", "jmri/build/schematic")
 import publish_draft as pd  # noqa: E402
-from hartlib.layout import layer_files, relabel_places, track_names  # noqa: E402
+from hartlib.layout import layer_files, railroad_facts, relabel_places, track_names  # noqa: E402
 from plugin_needed import skip_or_fail  # noqa: E402
 
 LOWER = layer_files.merged_section("lower", pd.DATA)
@@ -95,7 +94,7 @@ class Refs(unittest.TestCase):
         from schematic import edits
 
         graph = json.loads((pd.GRAPHS / "main.json").read_text())
-        opts = dict(sheet.options("main_upper", pd.DATA))
+        opts = dict(sheet.options("main_upper", layer_files.view(pd.DATA)))
         g = sheet.prepare(graph, opts, set())
         refs = list(opts["level_leg"]) + list(opts["levels"]["assign"]) + list(opts["helix"])
         refs += [r for e in opts["edits"] if e["op"] == "flip" for r in e["switches"]]
@@ -105,9 +104,7 @@ class Refs(unittest.TestCase):
             self.assertEqual(g["nodes"][edits.by_label(g, ref)]["label"], ref)
 
     def test_hands_are_written_for_the_three_way_halves(self):
-        with open(pd.DATA.parent / "switches.csv", newline="") as fh:
-            labels = {r["half"] for r in csv.DictReader(fh) if r["hand"] and r["level"] != "1"}
-        self.assertLessEqual({"135", "137"}, labels)
+        self.assertLessEqual({"135", "137"}, set(railroad_facts.read_hands(pd.DATA.parent / "switches.csv")))
 
     def test_both_names_resolve_in_the_plugin(self):
         import build_layout_le as bl
@@ -120,7 +117,7 @@ class Refs(unittest.TestCase):
         from schematic import edits
 
         graph = json.loads((pd.GRAPHS / "main.json").read_text())
-        g = sheet.prepare(graph, dict(sheet.options("main_upper", pd.DATA)), set())
+        g = sheet.prepare(graph, dict(sheet.options("main_upper", layer_files.view(pd.DATA))), set())
         three_way = next(n for n in graph["nodes"] if n.startswith("TO_3W") and n.endswith("-1"))
         self.assertEqual(g["nodes"][edits.by_label(g, three_way)]["label"], "135")
         sg = direction_breaks.prepared()["lower"][0]  # the merged layers: the hand file's ends hold no names

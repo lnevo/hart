@@ -13,6 +13,9 @@ sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().p
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
+hartlib.root.use("tools/hartlib/src/hartlib/layout/tests")
+from filled_copy import filled_text  # noqa: E402
+
 SCRIPT = hartlib.root.REPO_ROOT / "jmri/scripts/check_hart_phase02.py"
 spec = importlib.util.spec_from_file_location("check_hart_phase02", SCRIPT)
 phase02 = importlib.util.module_from_spec(spec)
@@ -23,7 +26,7 @@ spec.loader.exec_module(phase02)
 def switches_file(tmp: str, keep, edit=lambda line: line) -> Path:
     """A copy of the repo's switches.csv with the rows of the switches `keep` ((level, switch) pairs) only, each line
     passed through `edit`: the rows read through hartlib.layout.railroad.read_switch_rows, which holds every column."""
-    lines = phase02.SWITCHES.read_text(encoding="utf-8").splitlines()
+    lines = filled_text(phase02.SWITCHES).splitlines()
     rows = [edit(line) for line in lines[1:] if tuple(line.split(",")[:2]) in keep]
     p = Path(tmp) / "switches.csv"
     p.write_text("\n".join([lines[0], *rows]) + "\n", encoding="utf-8")

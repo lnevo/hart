@@ -115,7 +115,7 @@ make desks            # only the CATS desks, then validate them
 
 | Step | Script | Writes |
 |------|--------|--------|
-| permanent-numbers | `build_permanent_numbers.py` | `permanent_numbers.csv`, the permanent number of every switch, mast and block with the ID it has in this plan, and `switch_pieces.csv`, what each switch is recognised by in a new plan (`plan_switches.py`; [ADR-033](../decisions/ADR-033-generated-then-owner.md#amendment-2026-12-29-permanent-numbers)); in `devices_generated.csv`, the same IDs on the last run's rows. First, because every later step finds the rows of `devices_field.csv`, `wiring.csv`, `mast_nodes.csv` and `switch_nodes.csv` by the numbers. The new IDs come from the last ones, the plan's switches and their numbers in `plan_overrides.json`, and which way each mast faces from the main route and `direction_breaks`. It reads the private plan file; without it the numbers are left as they are. It stops on a wired or owner-set device it does not recognise |
+| permanent-numbers | `build_permanent_numbers.py` | `permanent_numbers.csv`, the permanent number of every switch, mast and block with the ID it has in this plan, and `switch_pieces.csv`, what each switch is recognised by in a new plan (`plan_switches.py`; [ADR-033](../decisions/ADR-033-generated-then-owner.md#amendment-2026-12-29-permanent-numbers)); in `devices_generated.csv`, `block_lengths.csv` and `block_lengths_measured.csv`, the same IDs on the last run's rows. First, because every later step finds the rows of `devices_field.csv`, `wiring.csv`, `mast_nodes.csv` and `switch_nodes.csv`, and the switches, blocks and masts the hand lists name, by the numbers. The new IDs come from the last ones, the plan's switches and their numbers in `plan_overrides.json`, and which way each mast faces from the main route and `direction_breaks`. It reads the private plan file; without it the numbers are left as they are. It stops on a wired or owner-set device it does not recognise |
 | hands | `build_hands.py` | the hands of `switches.csv`'s plan rows, from the plan graph (owner rows are left alone) |
 | station-sets | `build_station_sets.py` | in `plan_generated.json`'s `lower` section the `control_points`, `stations` and `station_tracks` keys, in `preferences_generated.json`'s `lower` section the `detail_sheets` key, from `stations.csv` (the control points are its desk areas: the stations that share a `desk_code`, a nested station's switches its own) and `sheets.csv`; the same keys of the `main_upper` sections once `stations.csv` or `sheets.csv` has a main or upper row. Detail: [Row station-sets: what it checks](#row-station-sets-what-it-checks). |
 | main-route | `build_main_route.py` | the `main_route` key of `plan_generated.json`'s `main_upper` section and, for the lower level, `name_main` (the runs of the tracks on a main line, `1A-23A`, which the name store flags main in the plugin's `name` edit); for both, `milepost_route` from the lines marked `count`. Detail: [Row main-route: how the routes are found](#row-main-route-how-the-routes-are-found). |
@@ -199,18 +199,18 @@ The steps for a new AnyRail plan, in order, from the root of a worktree with the
         python3 -c 'import json,sys; ds={f: json.load(open(f)) for f in sys.argv[1:]}; [open(f,"w").write(json.dumps({k: v for k, v in d.items() if k not in ("notes", "cuts")}, indent=1)) for f, d in ds.items()]' $I/lower.json $I/main.json
 
    The two levels part at -5 cm: a helix is cut 5 cm under the level it reaches (`Shape.cut_cm` in `plan_shape.py`; `levels_svg.py` writes the height found to `levels_meta.json` as `cut_cm`).
-3. **Hand data.** Change what the plan moved. Files are in `jmri/layouts/hart/data/schematic/` unless a path is given.
+3. **Hand data.** Change what the plan moved. Files are in `jmri/layouts/hart/data/schematic/` unless a path is given. These files name a switch, block or mast by its permanent number (`N0027`, from `permanent_numbers.csv`), so a renumbered switch is one edit, its `label` in the `relabel` edit. A new device is named by its switch number or ID until `make panels` has given it a number.
 
 | File | What a plan moves |
 |------|-------------------|
-| `plan_overrides.json`, `relabel` edits | each switch's position in `places` (`cm`, `z`); one switch must be at each place |
+| `plan_overrides.json`, `relabel` edits | each switch's position in `places` (`cm`, `z`) and its switch number (`label`, the one place that holds it); one switch must be at each place |
 | `plan_overrides.json`, `levels`, `helix`, `helix_side`, `helix_to`, `end` edits | bands and the switches assigned to them; the helix switches, blocks, sides and ends |
 | `stations.csv`, `interlockings.csv` | the switches and tracks of each station and control point |
 | `sheets.csv` | the stations on each station sheet |
 | `main_lines.csv` | the switches and tracks each main line runs through |
 | `block_numbering.csv` | main and upper blocks: a new one gets a row (`numbered_as` or `append_order`), a gone one a `retired` row |
-| `../switches.csv`, `../block_lengths.csv`, `../block_lengths_measured.csv`, `block_overrides.csv`, `preferences.json` | the switch number and the IDs of a renumbered switch and its blocks |
-| `../devices_field.csv` | the `trial_name` of a renumbered lower level turnout (`Switch 41`); every row finds its device by its permanent number |
+| `../switches.csv`, `block_overrides.csv`, `preferences.json` | the rows and settings of a new or gone switch or block |
+| `../devices_field.csv` | the owner's `user_name` of a renumbered lower level switch and its devices (`Switch 41`), if the name is to follow; every row finds its device by its permanent number |
 | `../wiring.csv` | the node and pins of a new device; a lower level device with no row stops the build. A renumbered or turned device keeps its row |
 | `factory/data/retired_keys.csv` | a row for each key that went ([Retiring a key](../../factory/data/README.md#retiring-a-key)) |
 
@@ -221,7 +221,7 @@ The steps for a new AnyRail plan, in order, from the root of a worktree with the
 |------|-----------|
 | A place id is gone from `stations.csv` or `interlockings.csv` | Take it out of the rows of `devices_generated.csv` and `masts.csv` that name it (delete a row whose device went too), then run `python3 jmri/build/schematic/build_device_map.py` |
 | `plan-lengths` says `plan_in` is stale | `python3 jmri/build/schematic/plan_lengths.py` |
-| `permanent-numbers` lists wired or owner-set devices to settle | Ask the owner for each, then run `build_permanent_numbers.py` once with every answer: `--same N0012=30400` or `--retire N0012`. For a block the answer may be its ID in the new plan. The readers then stop on a `devices_field.csv`, `wiring.csv`, `mast_nodes.csv` or `switch_nodes.csv` row that gives a retired number: remove the row, or give it the new device's number |
+| `permanent-numbers` lists wired or owner-set devices to settle | Ask the owner for each, then run `build_permanent_numbers.py` once with every answer: `--same N0012=30400` or `--retire N0012`. For a block the answer may be its ID in the new plan. The readers then stop on a hand file that gives a retired number: remove the row, or give it the new device's number |
 | `plan_lengths.py` says rows of no drawn block | Delete those rows from `block_lengths.csv` |
 | Discovery says the Layout Editor panel is not the approved one | `HART_TABLES_REVIEW=1 make panels` |
 | `approved-desks` or `approved-live` | The owner's approval (step 8), then run again |
@@ -248,7 +248,7 @@ Source of track, main level (`inputs/main.json`): plan 5.6I, the same `.any` fil
 
 | Override | Lower level | Main and upper |
 |----------|---------|----------------|
-| Switch numbers for plan parts | A `relabel` edit in the `lower` section: 1 to 39, odd only, each switch by its position in the plan (`places`: `cm`, `z`, `label`), since the plan's T numbers change on every save. `hartlib.layout.relabel_places` finds each in the plan graph and stops unless one switch is there. The halves of 7, 23 and 35 share a number, so each has an `alias` | Owner's numbers (D1228-da1c, 2026-12-28), a `relabel` edit by `places` in `plan_overrides.json`'s `main_upper` section: main level 101 to 145, odd only. Level 3 is empty. Detail: [Main level switch numbers](#main-level-switch-numbers). |
+| Switch numbers for plan parts | A `relabel` edit in the `lower` section: 1 to 39, odd only, each switch by its position in the plan (`places`: `cm`, `z`, `label`), since the plan's T numbers change on every save. `hartlib.layout.relabel_places` finds each in the plan graph and stops unless one switch is there. The halves of 7, 23 and 35 share a number, so each has an `alias`, its letter | Owner's numbers (D1228-da1c, 2026-12-28), a `relabel` edit by `places` in `plan_overrides.json`'s `main_upper` section: main level 101 to 145, odd only. Level 3 is empty. Detail: [Main level switch numbers](#main-level-switch-numbers). |
 | Not built | None since 5.3c (it has no crossover T41/T43) | — |
 | Built but not in the plan | None since 5.3c: it draws the Switch 7 crossover, Switches 13, 11 and 9 with EH-1 to EH-3, all left-hand; they are relabelled and named like the rest | — |
 | Moved | — | None |

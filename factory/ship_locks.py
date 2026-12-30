@@ -3,10 +3,8 @@
 from __future__ import annotations
 
 import contextlib
-import csv
 import fcntl
 import filecmp
-import functools
 import itertools
 import math
 import os
@@ -32,9 +30,6 @@ MIRRORS = (
     "ops/car-cards",
     "ops/hart-ops/.venv",
 )  # why: links make wt puts in; the main checkout holds the data
-CACHES = frozenset({"__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache"})
-TOOL_OUTPUT = frozenset({".cache", ".claude/logs"})
-REGENERABLE_CSV = Path(__file__).parent / "agent" / "regenerable_outputs.csv"
 # why: make ready's BODY_FILE, left untracked at the top of a lane's worktree; copied with the progress notes
 LEFTOVER = re.compile(r"\?\? (pr-body[^/\"]*\.md)")
 # why: the date is the one behind the address, never one from the message
@@ -171,16 +166,6 @@ def save_progress(path: Path, main: Path, drafts: Iterable[Path]) -> list[Path]:
         shutil.copy2(src, dest)
         written.append(dest)
     return written
-
-
-@functools.cache
-def regenerable() -> frozenset[str]:
-    # why: gitignored build outputs (ADR-036) that a removal may drop; a bad list raises OSError and keeps the worktree
-    try:
-        with REGENERABLE_CSV.open(encoding="utf-8", newline="") as f:
-            return frozenset(r["path"].strip() for r in csv.DictReader(f) if r["generator"].strip())
-    except (KeyError, AttributeError, ValueError, csv.Error) as err:
-        raise OSError(f"{REGENERABLE_CSV.name} is malformed: {err}") from err
 
 
 def read_git(path: Path, *args: str, deadline: float = math.inf) -> str:
@@ -329,30 +314,7 @@ def without_leftovers(path: Path, files: dict[Path, bytes]) -> Iterator[None]:
         raise
 
 
-def unsaved(rel: str, full: str) -> list[str]:
-    """The gitignored paths under `rel` that a removal would delete for good (mirror links, caches, tool output and
-    saved progress notes are not counted)."""
-    if rel in regenerable() and os.path.isfile(full):
-        return []
-    if rel in MIRRORS:
-        return [] if os.path.islink(full) else [rel]
-    if rel == PROGRESS and os.path.isdir(full) and not os.path.islink(full):
-        return [n for name in sorted(os.listdir(full)) for n in unsaved(f"{rel}/{name}", f"{full}/{name}")]
-    note = os.path.dirname(rel) == PROGRESS and rel.endswith(".md") and os.path.isfile(full)
-    return [] if note or rel in TOOL_OUTPUT or CACHES.intersection(rel.split("/")) else [rel]
-
-
-def ignored_why(path: Path) -> str:
-    """Why the worktree is kept for gitignored files removal would delete, or an empty string. A failed read keeps it."""
-    if not path.is_dir():
-        return ""
-    try:
-        out = read_git(path, "status", "--porcelain", "-z", "--ignored=matching")
-        rels = [e[3:].rstrip("/") for e in out.split("\0") if e.startswith("!! ")]
-        found = [n for rel in rels for n in unsaved(rel, str(path / rel))]
-    except (OSError, subprocess.SubprocessError) as exc:
-        return f"its gitignored files could not be read ({type(exc).__name__})"
-    if not found:
-        return ""
-    more = f" and {len(found) - 5} more" if len(found) > 5 else ""
-    return f"it has gitignored files that removal would delete: {', '.join(found[:5])}{more}"
+def mirror_why(path: Path) -> str:
+    """The mirror path that is a folder of its own, whose private files a removal would delete, or an empty string."""
+    real = next((rel for rel in MIRRORS if (path / rel).is_dir() and not (path / rel).is_symlink()), "")
+    return f"its mirror {real} is a real folder, not a link to the main checkout's" if real else ""

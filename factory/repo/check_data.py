@@ -16,7 +16,9 @@ The master is `<name>.csv` beside the sidecar. When there is none, it is the pai
 the builders make) and `<name>_field.csv` (the owner's cells), merged as hartlib.layout.devices merges them: a field row is
 matched to the generated row with the same key, and its non-empty cells win; a field row with no match is added
 when its key keys no generated row (a Store's level-less rows), and is an error otherwise (a stale field row). A
-field row with a permanent number has the id that number has now (hartlib.layout.permanent_numbers.with_ids).
+field row with a permanent number has the id that number has now (hartlib.layout.permanent_numbers.with_ids). Any other
+master but the register of numbers and a file with a column that refs it is checked with each permanent number as the
+switch number or id it is now (filled_rows).
 A refs path names a master the same way, so `devices.csv:user_name` reads the merged device pair.
 
 Sidecars are the files git lists for SCAN_GLOBS, tracked or untracked but not ignored, leaving out SKIP and folders
@@ -191,6 +193,12 @@ def load_master(files: list[Path], spec: list[dict[str, str]]) -> tuple[list[dic
     only a key no generated row has, such as a Store's level-less rows, may add rows)."""
     names = [r["column"] for r in spec]
     _, merged, where = read_table(files[0], names)
+    register = permanent_numbers.NUMBERS.name
+    if len(files) == 1 and files[0].name != register and not any(register in r["refs"] for r in spec):
+        try:
+            merged = [r for _line, r in permanent_numbers.filled_rows(files[0], enumerate(merged, 2))]
+        except FactsError as exc:
+            raise DataError(str(exc)) from exc
     if len(files) == 2:
         groups = _key_groups(spec)
         if not groups:
