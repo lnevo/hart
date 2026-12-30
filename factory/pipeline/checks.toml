@@ -355,7 +355,7 @@ inputs = [
   "jmri/layouts/hart/data/schematic/plan_overrides.json",
   "jmri/layouts/hart/data/schematic/preferences.json",
   "jmri/layouts/hart/data/schematic/panel_items.json",
-  "www/scripts/published-files.json",
+  "jmri/build/site/published-files.json",
   "www/data/gallery.json",
   "www/data/invites.json",
   "www/scripts/share-cards.json",
@@ -621,7 +621,7 @@ inputs = [
   ".deploy-manifest.json",
   "www/scripts/share_cards.py",
 ]
-# The site build (prepare_site.py) reads: the site tree; the sources www/scripts/published-files.json names,
+# The site build (prepare_site.py) reads: the site tree; the sources jmri/build/site/published-files.json names,
 # as their folder and suffix; the files the site's data names outside www/ that it copies in (the operator logos,
 # the rolling stock photos: portal_photos._vendor_logo and portal_common.MIRROR_PREFIXES); and what the six steps whose pages and data it builds read (tables-browser,
 # repo-guide, jmri-additions, layout-index, layout-index-cats, wiring-json: their inputs and quiet_inputs, in that order);

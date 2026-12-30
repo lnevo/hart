@@ -574,6 +574,9 @@ def _tracked(root: Path) -> frozenset[str]:
 
 def _source_key(rel: str, root: Path) -> str:
     src = _source(rel).resolve()
+    if portal_common.PACKAGE and src.is_relative_to(portal_common.PACKAGE):
+        # why: the package is a new folder each build, so keyed by path and stat no saved run would match
+        return f"|{rel}:{hashlib.sha256(src.read_bytes()).hexdigest()}"
     repo_rel = src.relative_to(root).as_posix() if src.is_relative_to(root) else None
     if repo_rel in _tracked(root):
         # why: the golden gate builds in a new clone each run, where a tracked file has a new path, inode and mtime,

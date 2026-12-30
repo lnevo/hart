@@ -16,7 +16,7 @@ hooks:
 You build the HART public website. Read `www/README.md` first; its build rules are the source of truth.
 
 - Work in `www/` only, unless the brief names another path. Match the existing style, tokens and comment density.
-- Published documents come through `www/scripts/published-files.json`. Add entries there; do not copy files into `www/`. New documents go in `docs/`.
+- Published documents come through `jmri/build/site/published-files.json`. Add entries there; do not copy files into `www/`. New documents go in `docs/`.
 - Only git-tracked files publish. List any new file for the main session to `git add`.
 - Keep local links `data-local-only`. Keep `cache: "no-cache"` on new JSON fetches.
 - Write page text by the Writing section of `www/README.md`: plain facts, no AI-speak (speaking for the reader, coaching asides, tidy morals, hedges, invented reasons). Keep the facts when you cut filler.
