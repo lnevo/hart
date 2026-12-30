@@ -221,5 +221,12 @@ class DocsChecksShTest(unittest.TestCase):
         self.assertIn("quick docs checks FAILED: bad (its line would not parse)", done.stdout)
 
 
+class RepoManifests(unittest.TestCase):
+    def test_the_repo_manifests_have_one_writer_per_file(self) -> None:
+        """The current checks.toml and panels.toml pass."""
+        steps, panels = M.load_both()
+        self.assertTrue(steps and panels)
+
+
 if __name__ == "__main__":
     unittest.main()

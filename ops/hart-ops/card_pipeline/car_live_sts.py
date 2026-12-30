@@ -1,4 +1,4 @@
-"""The live STS over its API, for compare --live-sts and sync --live-sts, and the car rule make drift shares.
+"""The live STS over its API, for compare --live-sts and sync --live-sts.
 
 Reads are GET /health and GET /cars; sync's only write is PATCH /cars/{id} with ``remarks``, after a
 backup (ADR-018). Every refusal raises LiveStsError. A non-local STS is not touched while the
@@ -20,7 +20,7 @@ from typing import Any, Protocol
 from urllib.parse import urlsplit
 
 from car_fields import expected_cars, field_diffs, print_diffs
-from car_records import CarRow, FieldDiff, MergeOutcome, QueueItem
+from car_records import CarRow, FieldDiff
 from car_repo import HART_ROOT, NO_SEED_DIR, STS_HELPERS
 from hartlib.root import use
 
@@ -175,15 +175,6 @@ def sts_cars_want(rows: list[CarRow]) -> dict[str, dict[str, str]]:
     return {
         sts_marks(a): {"remarks": f"{a['type']} {a['length']}ft" if a.get("type") and a.get("length") else ""}
         for a in expected_cars(rows, frozenset()).values()
-    }
-
-
-def sent_to_sts(rows: list[CarRow], queue: Sequence[QueueItem]) -> set[str]:
-    marks = {a["id"]: sts_marks(a) for a in expected_cars(rows, frozenset()).values()}
-    return {
-        marks[q["roster_id"]]
-        for q in queue
-        if q["roster_id"] in marks and (not q["sts"] or q["reason"] == MergeOutcome.NEW_CAR.value)
     }
 
 

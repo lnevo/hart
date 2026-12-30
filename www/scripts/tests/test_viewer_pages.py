@@ -1,6 +1,7 @@
 """The archive, gallery and wiring viewers (js/archive.js, js/gallery.js, js/wiring.js) and the parts the photo
 viewers share (js/photo-viewer.js) in a stub page: runs each *_view_test.js, photo_viewer_test.js, filters_test.js (the
-admin filters) and one_theme_pref_test.js (one light/dark pref site-wide) with node; skipped when node is missing."""
+admin filters), admin_missing_keys_test.js (the admin API pool and project due text) and one_theme_pref_test.js (one
+light/dark pref site-wide) with node; skipped when node is missing."""
 
 import shutil
 import subprocess
@@ -33,6 +34,9 @@ class ViewerPages(unittest.TestCase):
 
     def test_admin_filters(self) -> None:
         self.run_js("filters_test.js")
+
+    def test_admin_missing_keys(self) -> None:
+        self.run_js("admin_missing_keys_test.js")
 
 
 if __name__ == "__main__":

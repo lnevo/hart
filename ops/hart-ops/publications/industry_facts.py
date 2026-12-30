@@ -67,9 +67,8 @@ class Spot(NamedTuple):
     idle: str  # "" for a working spot, else the usage of IDLE_USAGES (off spot, storage)
 
 
-# why: make drift (card_pipeline/drift_kinds/industry.py) reads the spots through here, so the file keeps one reader
-def assignments(path: Path | None = None) -> list[dict[str, str]]:
-    with Path(path or SPOTS).open(newline="", encoding="utf-8") as fh:
+def assignments() -> list[dict[str, str]]:
+    with SPOTS.open(newline="", encoding="utf-8") as fh:
         return list(csv.DictReader(fh))
 
 

@@ -80,6 +80,16 @@ class TheApply(PushCase):
         self.assertTrue(all(c.blocked for c in after.changes))
         self.assertIn("7 write(s) sent, 0 skipped", out)
 
+    def test_a_shipment_minimum_above_its_maximum_stops_the_run_before_any_request(self):
+        for name, low, high in (("interval", "3.0", "2.0"), ("amount", "5", "3")):
+            self.write_masters(self.fake, lambda l, s, st, j: s[0].update({f"min_{name}": low, f"max_{name}": high}))
+            helpers = unittest.mock.Mock()
+            with self.assertRaisesRegex(
+                sts_push.PushError, f"shipment COKE-OUT: min_{name} {low} is above max_{name} {high}; nothing sent"
+            ):
+                sts_push.apply(self.masters, helpers, lambda: None)
+            helpers.assert_not_called()  # no API client, so no request
+
     def test_with_no_admin_token_the_admin_writes_are_listed_as_not_sent(self):
         def edit(locs, ships, stations, jobs):
             edit_everything(locs, ships, stations, jobs)
