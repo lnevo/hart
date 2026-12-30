@@ -16,7 +16,7 @@ The site inputs are SITE_PREFIXES (www/, the folders prepare_site.py copies from
 MIRROR_PREFIXES, the site package builders (jmri/build/site) and the folders the www/scripts modules import from: ops/hart-ops/card_pipeline,
 tools/hartlib/src), the tools outside them it loads to write a page (SITE_TOOLS: the
 layout renderer the layout index loads, ADR-036; the wiring model's scripts are under docs/) plus every source
-named in www/scripts/published-files.json. The tables page and the built JSON read tables.xml, the device master,
+named in jmri/build/site/published-files.json. The tables page and the built JSON read tables.xml, the device master,
 stations.csv, the CATS desk and the wiring model, which check.sh checks on its own (tables-browser, layout-index,
 layout-index-cats, wiring-json build the same files in memory), so a data-only change does not rebuild the site.
 
@@ -41,7 +41,7 @@ hartlib.root.use("factory/agent")
 import git_cmd  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-MANIFEST = Path("www/scripts/published-files.json")
+MANIFEST = Path("jmri/build/site/published-files.json")
 SITE_PREFIXES = ("www/", "ops/", "docs/", "external/", "media/", "tools/hartlib/src/", "jmri/build/site/")
 # Tools outside SITE_PREFIXES that the build loads to write a page it publishes (prepare_site.BUILT_PAGES)
 SITE_TOOLS = (

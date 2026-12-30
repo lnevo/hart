@@ -4,7 +4,8 @@
 The site package (jmri/build/site/site_package.py: the files made from railroad data) is built at start and served
 from its folder, and the rule page's data is built into www/, so the preview never shows a missing or stale one; one
 that cannot be built is removed and named, with why; fix the source and restart the preview. Restart it too to
-see an edit of a file the package also holds (data/publications.json, a crew map page).
+see an edit of a file the package also holds (data/publications.json, a crew map page, a logo). The documents
+published-files.json lists are served from their sources, so an edit to one shows at once.
 The gitignored build-times feed is copied in at start too (build_times_last.place).
 """
 
@@ -30,6 +31,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("www/scripts", "jmri/build/site")
 import site_package  # noqa: E402
 import archive_catalogue  # noqa: E402  (the master that archive.json copies credits and paths from, ADR-039)
+import site_sources  # noqa: E402
 import site_views  # noqa: E402
 import build_times_last  # noqa: E402
 from hartlib.core import paths  # noqa: E402
@@ -49,7 +51,7 @@ ARCHIVE_KINDS = {"photo", "ad", "clipping", "map", "document", "graphic"}
 ARCHIVE_CONFIDENCE = {"verified", "likely", "none"}
 ARCHIVE_TEXT_FIELDS = ("title", "caption", "date", "credit", "source_url", "reason", "rights")
 LOCAL_NAMES = {"127.0.0.1", "localhost", "[::1]"}
-PUBLISHED = json.loads((ROOT / "www/scripts/published-files.json").read_text(encoding="utf-8"))
+PUBLISHED = site_sources.documents(ROOT)
 SERVED_ROOTS = {"www", "external", "media", "ops", "docs"}
 
 
@@ -58,16 +60,19 @@ class PortalHandler(SimpleHTTPRequestHandler):
         super().__init__(*args, directory=str(ROOT), **kwargs)
 
     def translate_path(self, path: str) -> str:
-        """Serve manifest entries from their source and the package's files from its folder, as the deployed site
-        would."""
+        """Serve manifest entries from their source and the package's other files from its folder, as the deployed
+        site would."""
         asked = unquote(urlsplit(path).path)
         rel = asked.removeprefix("/www/")
         if asked.startswith("/www/"):
             page = f"{rel}index.html" if rel.endswith("/") else rel
             held = Path(os.path.normpath(site_package.FOLDER / page))
             inside = held.is_relative_to(site_package.FOLDER)
-            if inside and (page in site_package.VIEWS or page in site_package.TRACKED or held.is_file()):
+            built = page in site_package.VIEWS or page in site_package.TRACKED
+            if inside and (built or (page not in PUBLISHED and held.is_file())):
                 return str(held)
+        elif (logo := site_sources.held(f"..{asked}", {})) and (site_package.FOLDER / logo).is_file():
+            return str(site_package.FOLDER / logo)
         source = PUBLISHED.get(rel)
         return str(ROOT / source) if source else super().translate_path(path)
 

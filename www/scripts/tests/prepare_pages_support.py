@@ -87,7 +87,7 @@ class _Repo(unittest.TestCase):
             self.addCleanup(patch.stop)
         build._jpeg_cache_at.cache_clear()
         self.addCleanup(build._jpeg_cache_at.cache_clear)
-        _write(self.portal, "scripts/published-files.json", "{}")
+        _write(self.repo, "jmri/build/site/published-files.json", "{}")
 
     def track(self, rel: str, text: str = "x") -> Path:
         path = _write(self.portal, rel, text)
