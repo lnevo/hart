@@ -35,8 +35,6 @@ A Codex review starts with one line, as a background shell whose end is the noti
 
 ## Bringing main in
 
-A branch that still changes the old `pipeline_map.json` or a file under `factory/pipeline/map/` gets a modify/delete conflict when it merges main: `git rm` it (the map is gone, D1224-4213). A branch that still edits the hand-tables ledger (`hand_tables.csv` under `factory/audit/`, now gone) drops those edits and deletes the file when it merges main. A branch from before ADR-036 that still changes `docs/pipeline-map/index.html` or `www/library/pipeline-map.html` gets a modify/delete conflict on them when it merges main: `git rm` them.
-
 Generated files that several PRs regenerate: each branch regenerates its own; on a conflict, take main's copy and run the generator again, never merge one by hand.
 
 ## After a merge
@@ -68,8 +66,6 @@ A lane ships with one `make ready TITLE=... BODY_FILE=...` (`FILES=` and `MSG=` 
 Ruff and the mypy ratchet (`check_ruff.py`, `check_mypy.py`) and the static jobs run in CI (owner 12-20 Q4). The lane regenerates what its change owns and fixes any finding CI reports (a rise in a mypy count is a warning, a rise in a lint count prints nothing); `make static` (about 20 s) is an optional local run. To force a remote run, run `make remote CMD="./factory/check.sh"` first, with the log saved, and run `make ready` only on ALL PASSED.
 
 Dev and the remote box hold private files GitHub CI lacks (the AnyRail plan), so a pass there does not prove CI will pass: run plan-reading tests without the plan too.
-
-The owner's decisions on the gates (docs-only PRs, when the full remote run applies, batching lanes into fewer PRs) are in [`pr-gates.md`](pr-gates.md).
 
 ## What a PR ships
 

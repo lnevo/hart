@@ -14,9 +14,7 @@ Test the error paths. Check your whole diff against these five before reporting.
 
 ## Checks
 
-Single tests while iterating, and the pre-ready checks below before `make ready`; CI runs the static checks; `make static` (about 20 s) is an optional local run, and `make ready` runs the private host values test, the public-text check and the golden compare, no other unit tests unless the change feeds the plan checks ([`merging.md`](merging.md), "No failed PRs"). Never a local full `./factory/check.sh`. Take timings from logs, not re-runs. The static checks enforce: no script outside hartlib reads a layout data file (data-readers); plain writing (public-text).
-
-**Remote run budget.** One full `make remote CMD="./factory/check.sh"` per PR; a second only to confirm a fix or to prove a skip change (the same commit twice). No `FULL=1` unless no other run ran every job. Stop a superseded run instead of letting it finish. Put this budget in every brief that may run `make remote`.
+Run the tests of what you changed with `make test TESTS="<folder or file>"`; `make ready` and GitHub's check do the rest. CI runs the static checks; `make static` (about 20 s) is an optional local run, and `make ready` runs the private host values test, the public-text check and the golden compare, no other unit tests unless the change feeds the plan checks ([`merging.md`](merging.md), "No failed PRs"). Never a local full `./factory/check.sh`. Take timings from logs, not re-runs. The static checks enforce: no script outside hartlib reads a layout data file (data-readers); plain writing (public-text).
 
 **Keep the whole log.** Save the output of `make remote`, a full `check.sh` and `make panels` to a file (`> <scratchpad>/<lane>-remote.log 2>&1`), then grep it for `--- .* FAILED` and `ALL PASSED`; never keep only the tail. Name the log path in the report. `make remote` also saves its own copy (`docs/pipeline-map/checks-and-remote.md`).
 
@@ -46,7 +44,7 @@ After `make ready` opens the PR, run `/code-review medium` (high for the code `/
 - Edit files with the Edit or Write tool, never a `python3 -` or `-c` script (`tools/AGENTS.md`).
 - Ship with `make ready TITLE="<title>" BODY_FILE=<PR body file>` in your worktree (no `NAME=value` in front, no `make -C`). It stages every changed file by name, names the branch `agent/claude/<worktree folder>` (FILES= and MSG= override), commits, merges `origin/main` when the branch is behind it, checks, runs the plan checks on dev when a change feeds a check that reads private files, pushes and opens the PR (a change that is not docs only opens as a draft and GitHub's check is the gate). Report the PR number and the full head SHA. Never merge, deploy or act on a host: `subagent_guard.py` blocks those and a gh write. Only the lead lands ([`merging.md`](merging.md)).
 - The close-out (`/done`) belongs to the main session.
-- Before `make ready`, run the existing unit tests of every module you touched; CI does not run them. The guards run in CI. Report "pre-ready checks run: yes/no and what they caught" in your hand-back, so the desk can count it.
+- Before `make ready`, run the existing unit tests of every module you touched; CI does not run them. The guards run in CI. Report "pre-ready checks run: yes/no and what they caught" in your hand-back.
 - Site code names no factory or wiki path and no data file, and no table grows in code (use a CSV); the data-readers guard stops the data-file reads.
 - When the brief asks for a review, follow "Review (code only)" below, then stop at `make ready` and report `ready #N <head>`.
 - What you hand back is your report: what you did and what is left. If the job is bigger than the brief, stop at a clean point and say what is left.
@@ -60,7 +58,6 @@ After `make ready` opens the PR, run `/code-review medium` (high for the code `/
 - Tests name layout data files through the hartlib constants, never literally.
 - When code changes from SystemExit to a named error, update every test that asserts SystemExit (grep every test folder).
 - A `checks.toml` `quiet_inputs` list keeps the order `test_manifest_scans` expects.
-- The Windows box's venv does not follow `requirements.txt` by itself; a new package is installed there by hand.
 - A worktree-isolated subagent gets no submodules, so a change that needs `external/model-railroad-skills` is made in the lead's own `make wt` worktree (run `make wt-submodules` there first), or the brief must not need the plugin.
 - A cleanup or fix lane checks its changed files against the grade habits in `tools/AGENTS.md` before `make ready`. The nightly script scores the report cards (`factory/agent/report_cards_nightly.py`); nothing is gated on them.
 - Run a test that reads the private AnyRail plan once with `ANYRAIL_PLAN` set to a missing path before the push; it must skip, not fail.
@@ -100,15 +97,11 @@ Gates and close: finish with, in your worktree,
   BG=1, then make panels-wait, still work). Never a local full ./factory/check.sh. Do NOT merge.
   Each further PR starts in a new worktree: make wt TOPIC=<next topic> (NEW_PR=1 is gone).
 Review fixes: ship them all in ONE make ready run.
-Full test run while the Mac heavy slot is busy: ship a checkpoint with make ready (it
-  commits and pushes), then run make remote; do not run make test on the Mac.
+Tests: before make ready, run the tests of what you changed with make test TESTS="...";
+  make ready and GitHub's check do the rest.
 Shell: write paths out; set variables at a line's start or after `;` (not `&&`, not `$(...)`),
   never in front of make ready, make sync-main, git or gh.
-Progress (required): append one line per milestone, blocker or failed check to
-  <scratchpad>/progress/<topic>.log, format "HH:MM <topic> step done/total ETA note"
-  (time from date +%H:%M). Interval: <start and end only | every 3 min | every 5 min>;
-  with no milestone, write "still on step X, why, new ETA". Log before and after a
-  long command (check.sh, make remote, a build) with its expected duration.
+Progress: say the plan and an ETA at the start, a line per milestone.
 Report: PR number, full head SHA, remote log path if you ran one, files changed, pre-ready checks (yes/no, what they caught), checks and where
   they ran, what was skipped, failed, left or not checked. At most 12 lines; review
   findings as counts ("N findings, M confirmed, fixed: ..."), never their text; long
