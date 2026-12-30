@@ -345,6 +345,12 @@ class KindsTest(ContractCase):
                 "site/data/lcos-sheets.json",
                 "site/library/lcos-sheets.html",
             ),
+            "docs/wiring/scripts/lcos_head_ports.py": (
+                "outputs/www/data/lcos-sheets.json",
+                "site/data/lcos-sheets.json",
+                "site/library/lcos-differences.html",
+                "site/library/lcos-sheets.html",
+            ),
             "docs/wiring/scripts/write_inventory.py": (
                 "outputs/docs/wiring/Wiring_Schematic.pptx",
                 "outputs/www/data/wiring-inventory.json",

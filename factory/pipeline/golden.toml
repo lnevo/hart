@@ -425,23 +425,28 @@ paths = [
 source = ["jmri/layouts/hart/output/tables.xml"]
 
 # source: the LCOS mast sheets' data and the page that shows it may also differ when the PR's diff touches
-# lcos_head_rules.py. Before the next kind, which frees the same paths for the snapshot alone.
-# why: the script words the sheets itself (its level names, for one), so a change of wording has no data file in the diff
+# lcos_head_rules.py or lcos_head_ports.py. Before the next kind, which leaves out lcos_head_rules.py.
+# why: the script words the sheets itself (its level names, for one), so a change of wording has no data file in the
+# why: diff; lcos_head_ports.py picks each head's node and pins
 [[kind]]
 name = "source"
 paths = ["outputs/www/data/lcos-sheets.json", "site/data/lcos-sheets.json", "site/library/lcos-sheets.html"]
-source = ["docs/wiring/scripts/lcos_head_rules.py", "jmri/layouts/hart/data/schematic/sml_resolved.json"]
+source = [
+  "docs/wiring/scripts/lcos_head_rules.py", "docs/wiring/scripts/lcos_head_ports.py",
+  "jmri/layouts/hart/data/schematic/sml_resolved.json",
+]
 
 # source: the LCOS mast sheets' data and the two library pages filled from it may differ when the PR's diff touches the
-# signal twin's stored snapshot, which lcos_head_rules.py builds them from. It also reads masts.csv, the devices CSVs,
-# wiring.csv and docs/wiring/README.md; a PR that changes one of those and not the snapshot is compared byte for byte.
+# signal twin's stored snapshot, which lcos_head_rules.py builds them from, or lcos_head_ports.py (the differences page
+# prints each head's node). It also reads masts.csv, the devices CSVs, wiring.csv and docs/wiring/README.md; a PR that
+# changes one of those and neither source is compared byte for byte.
 [[kind]]
 name = "source"
 paths = [
   "outputs/www/data/lcos-sheets.json", "site/data/lcos-sheets.json", "site/library/lcos-sheets.html",
   "site/library/lcos-differences.html",
 ]
-source = ["jmri/layouts/hart/data/schematic/sml_resolved.json"]
+source = ["docs/wiring/scripts/lcos_head_ports.py", "jmri/layouts/hart/data/schematic/sml_resolved.json"]
 
 # source: the wiring deck names the planned heads from the head tables of docs/wiring/README.md (write_inventory.py,
 # head_plan.py), so it may differ when the PR's diff touches that file or write_inventory.py; otherwise its zip members
