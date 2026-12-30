@@ -51,9 +51,10 @@ def _differ(a: dict[str, Any], b: dict[str, Any], table: str) -> list[str]:
     return [k for k in sorted(old.keys() | new.keys()) if old.get(k) != new.get(k)]
 
 
-def _input(key: str, follow: Rules, sourced: Sourced | None) -> tuple[str, str]:
-    # why: (why it may differ, why not): an inputs entry differs only with a diff path its follow globs match
-    hit = sourced(followed_by(follow, key)) if sourced else ""
+def _input(key: str, follow: Rules, sourced: Sourced | None, kept: bool) -> tuple[str, str]:
+    # why: (why it may differ, why not): it differs only with a diff path its follow globs match, or with kept sheets
+    globs = followed_by(follow, key)
+    hit = (sourced(globs) or ("no sheet changed" if globs and kept else "")) if sourced else ""
     return (f"{key} ({hit})", "") if hit else ("", f"inputs entry {key} differs and the PR changes no file it follows")
 
 
@@ -69,8 +70,15 @@ def _sheet(key: str, value: Any, folder: Path) -> tuple[str, str]:
     return (f"{key} (the head's sheet)", "") if now == value else ("", f"sheets entry {key} differs from the head's")
 
 
-def compare(old: Path, new: Path, folder: Path, follow: Rules, sourced: Sourced | None) -> tuple[bool, str]:
-    # why: (same, note) for two fingerprint files; folder is the head's copy of the folder the file sits in
+def _sheets_kept(a: dict[str, Any], b: dict[str, Any], folders: tuple[Path, Path]) -> bool:
+    sheets = b.get("sheets", {})
+    same = bool(sheets) and a.get("sheets") == sheets
+    return same and all(_sheet(k, v, folder)[0] for k, v in sheets.items() for folder in folders)
+
+
+def compare(old: Path, new: Path, follow: Rules, sourced: Sourced | None) -> tuple[bool, str]:
+    # why: (same, note) for two fingerprint files, each in its side's copy of the folder that holds the sheets
+    folder = new.parent
     try:
         a, b = _load(old), _load(new)
     except (OSError, ValueError) as err:
@@ -81,7 +89,8 @@ def compare(old: Path, new: Path, folder: Path, follow: Rules, sourced: Sourced 
     if other and not script:
         return False, f"{', '.join(other)} differ and the PR changes no file the script entry follows"
     found = [(f"{', '.join(other)} ({script})", "")] if other else []
-    found += [_input(k, follow, sourced) for k in _differ(a, b, "inputs")]
+    kept = _sheets_kept(a, b, (old.parent, folder))
+    found += [_input(k, follow, sourced, kept) for k in _differ(a, b, "inputs")]
     found += [_sheet(k, b.get("sheets", {}).get(k), folder) for k in _differ(a, b, "sheets")]
     if fail := next((no for _, no in found if no), ""):
         return False, fail
@@ -94,4 +103,4 @@ def by_fingerprint(pair: Any, kind: Any) -> tuple[bool, str]:
         return True, ""
     if (both := pair.both()) is None:
         return False, "no files to read"
-    return compare(*both, both[1].parent, kind.follow, getattr(pair.explain, "sourced", None))
+    return compare(*both, kind.follow, getattr(pair.explain, "sourced", None))
