@@ -47,6 +47,11 @@ def _capital(text: str) -> str:
     return text[:1].upper() + text[1:]
 
 
+def _line(text: str) -> str:
+    # why: `backticks` in a description show as code on the page
+    return re.sub(r"`([^`]+)`", r"<code>\1</code>", html.escape(text, quote=False))
+
+
 def skill_row(meta: dict[str, str]) -> str:
     # why: "Use when X. More." shows as When + X; "Use before ..." and "Use for ..." keep their own first word
     m = re.match(r"Use (when|before|for) (.+)", _first_sentence(meta["description"]))
@@ -56,7 +61,7 @@ def skill_row(meta: dict[str, str]) -> str:
     return (
         f'      <li id="skill-{name}">\n'
         f'        <span class="trigger-when"><span class="when-prefix">{m[1].title()}</span>'
-        f"{html.escape(_capital(m[2]), quote=False)}</span>\n"
+        f"{_line(_capital(m[2]))}</span>\n"
         f'        <span class="skill-pill">{name}</span>\n'
         "      </li>\n"
     )
@@ -64,7 +69,7 @@ def skill_row(meta: dict[str, str]) -> str:
 
 def agent_row(meta: dict[str, str], domains: str | None) -> str:
     name = html.escape(meta["name"])
-    desc = _capital(_first_sentence(meta["description"]).removeprefix("Read-only "))
+    desc = _capital(_first_sentence(meta["description"]))
     head = f'<span class="worker-name">{name}</span>'
     if domains is None:
         head = f'            <div class="row-head">{head}</div>\n'
@@ -78,7 +83,7 @@ def agent_row(meta: dict[str, str], domains: str | None) -> str:
     return (
         f'          <li id="w-{name}">\n'
         f"{head}"
-        f'            <span class="row-desc">{html.escape(desc, quote=False)}.</span>\n'
+        f'            <span class="row-desc">{_line(desc)}.</span>\n'
         "          </li>\n"
     )
 

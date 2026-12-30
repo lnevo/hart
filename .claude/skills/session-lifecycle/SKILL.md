@@ -1,6 +1,6 @@
 ---
 name: session-lifecycle
-description: Use when the owner asks this session's name or address, says to hand off to another session (hart-xx), asks "are you done", "what are you running", "ready to clear", "how is your context", says you have background shells or open shells, or is about to /clear or /exit this session.
+description: Use when the owner asks "are you done?", for a hand-off, or before `/clear`. Use when the owner asks this session's name or address, says to hand off to another session (hart-xx), asks "are you done", "what are you running", "ready to clear", "how is your context", says you have background shells or open shells, or is about to /clear or /exit this session.
 ---
 
 # A session's own start, hand-off and end

@@ -1,6 +1,6 @@
 ---
 name: coordinate
-description: Use when the owner says go on a hand-off or a plan with several independent items, when a job is split across parallel subagents, when briefing, tracking, landing or closing out agents' work, when several sessions work on the repo, before landing a PR, or on an overlap with another session.
+description: Use when the owner says go, a job is split across agents, or work lands. Use when the owner says go on a hand-off or a plan with several independent items, when a job is split across parallel subagents, when briefing, tracking, landing or closing out agents' work, when several sessions work on the repo, before landing a PR, or on an overlap with another session.
 ---
 
 # Hand-offs, lanes and other sessions
