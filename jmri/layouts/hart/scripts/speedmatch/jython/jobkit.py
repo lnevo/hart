@@ -17,7 +17,7 @@
 # Never runs: the names make_job.py puts in front of this file (its settings), listed for pyflakes
 # (ruff's undefined-name rule) so a misspelt name fails the check. job_settings stands for the settings.
 if False:
-    from job_settings import LOGF, ORDER
+    from job_settings import LOGF, NOT_ROUTE, ORDER
 import time, threading, os, java, jmri
 f = open(LOGF, "a")
 def L(m): f.write("%.3f %s\n" % (time.time(), m)); f.flush()
@@ -90,9 +90,8 @@ def request_throttle(rid):
     if tl.t is None:
         L("NO THROTTLE %s" % tl.err); why[0] = why[0] or "no throttle"; return None, tl
     return tl.t, tl
-# Tracks W-1 and W-2 (the Brick yard spurs off Switch 3) are on no route: a route runner listens to them only
-# as guards (scan always listens to a guard), never as route sensors.
-NOT_ROUTE = ("BS W-1", "BS W-2")
+# NOT_ROUTE (a setting of the route runners' jobs: the guard_only blocks of route_blocks.csv): sensors on no route that
+# a route runner listens to only as guards (scan always listens to a guard), never as route sensors.
 def route_sensor(un):
     """True for a block sensor (user name "BS ...") a route runner listens to: any but NOT_ROUTE."""
     return un.startswith("BS ") and un not in NOT_ROUTE

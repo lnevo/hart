@@ -1,6 +1,6 @@
 """Names that scripts used to type by hand and now look up from the data.
 
-- speedmatch/analyze.py: each route is a running order of blocks by lower level device ID; build_routes.py
+- speedmatch/route_blocks.csv: each route is a running order of blocks by permanent number; build_routes.py
   writes the blocks' names from the name store and their occupancy sensors from tables.xml into
   routes.json, which analyze.py reads.
 - infer_block_lengths.py: the lap reference is loop1's first block.
@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import csv
 import importlib.util
-import json
 import sys
 import tempfile
 import unittest
@@ -49,6 +48,8 @@ MINI = """<layout-config><blocks>
   <block systemName="IB2"><systemName>IB2</systemName><userName>OS Switch 2</userName>
     <occupancysensor>BS Switch 2 / BS A2</occupancysensor></block>
   <block systemName="IB3"><systemName>IB3</systemName><userName>Track No Sensor</userName></block>
+  <block systemName="IB4"><systemName>IB4</systemName><userName>B</userName>
+    <occupancysensor>BS B</occupancysensor></block>
 </blocks></layout-config>"""
 
 
@@ -59,83 +60,91 @@ NAMES = {
     ("1", "block:NS"): "Track No Sensor",
     ("1", "block:G"): "Track Gone",
 }
+Block = build_routes.RouteBlock
+START = Block("os:2", "start", "pinned")
+SWITCHES = {"os:2": mock.Mock(switch=2, closed_id="block:A", thrown_id="block:B")}
 
 
 class RouteLookupTest(unittest.TestCase):
     def test_sensors_come_from_the_full_block(self):
         root = ET.fromstring(MINI)
         sensors = build_routes.block_sensors(root)
-        self.assertEqual({"Track A": "BS A", "OS Switch 2": "BS Switch 2 / BS A2"}, sensors)
-        data = build_routes.build(root, {"r": ["os:2", "block:A"]}, {"r": "block:A"}, NAMES)
-        self.assertEqual([["BS Switch 2 / BS A2", "OS Switch 2"], ["BS A", "Track A"]], data["routes"]["r"])
-        self.assertEqual({"r": ["os:2", "block:A"]}, data["ids"])
+        self.assertEqual({"Track A": "BS A", "OS Switch 2": "BS Switch 2 / BS A2", "B": "BS B"}, sensors)
+        data = self.build(root, [START, Block("block:A", "mid"), Block("block:NS")], NAMES | {("1", "block:NS"): "B"})
+        self.assertEqual(
+            [["BS Switch 2 / BS A2", "OS Switch 2"], ["BS A", "Track A"], ["BS B", "B"]], data["routes"]["r"]
+        )
+        self.assertEqual({"r": ["os:2", "block:A", "block:NS"]}, data["ids"])
         self.assertEqual({"r": "BS A"}, data["mid"])
+        self.assertEqual(
+            [{"switch": 2, "leave": "straight", "set": "closed", "sensor": "BS Switch 2 / BS A2", "fit": "pinned"}],
+            data["steps"]["r"],
+        )
+
+    def build(self, root, blocks, names=NAMES):
+        return build_routes.build(root, {"r": blocks}, names, SWITCHES)
 
     def test_a_block_without_a_sensor_stops_with_its_name(self):
         with self.assertRaises(build_routes.BuildError) as cm:
-            build_routes.build(ET.fromstring(MINI), {"r": ["block:A", "block:NS", "block:G"]}, {"r": "block:A"}, NAMES)
+            self.build(ET.fromstring(MINI), [START, Block("block:NS"), Block("block:G")])
         self.assertIn("Track Gone, Track No Sensor", str(cm.exception))
 
     def test_an_id_the_device_master_lacks_stops_with_the_id(self):
         with self.assertRaises(build_routes.BuildError) as cm:
-            build_routes.build(ET.fromstring(MINI), {"r": ["block:A", "block:X"]}, {"r": "block:A"}, NAMES)
+            self.build(ET.fromstring(MINI), [START, Block("block:X")])
         self.assertIn("block:X", str(cm.exception))
         with self.assertRaises(build_routes.BuildError) as cm:  # a main level block with that id is no lower level one
-            build_routes.build(ET.fromstring(MINI), {"r": ["block:A"]}, {"r": "block:A"}, {("2", "block:A"): "A"})
+            self.build(ET.fromstring(MINI), [Block("block:A")], {("2", "block:A"): "A"})
         self.assertIn("block:A", str(cm.exception))
 
+    def test_a_route_that_cannot_run_stops(self):
+        sensors = {b: f"BS {b}" for b in ("os:2", "block:A", "block:B", "block:C")}
+        track, other = Block("block:A", "mid"), Block("block:C")
+        for blocks, message in (
+            ([START, other, Block("block:D")], "are not one leg and the points of Switch 2"),
+            ([START, track, Block("block:B")], "are not one leg and the points of Switch 2"),
+            ([START, track, other._replace(fit="pinned")], "block:C has fit 'pinned'"),
+            ([START._replace(fit=""), track, other], "its start switch is pinned"),
+            ([START._replace(mark=""), track, other], "r has 0 blocks marked start"),
+        ):
+            with self.subTest(message), self.assertRaisesRegex(build_routes.BuildError, message):
+                build_routes.route_steps("r", blocks, SWITCHES, sensors)
+
     def test_a_rename_in_the_name_store_reaches_the_routes(self):
-        """naming-layers step 6: the routes are typed by ID, so an owner's new name for a block (devices_field.csv,
-        here the name store's answer) changes the name and sensor build_routes writes, and no line of analyze.py."""
+        """naming-layers step 6: the routes give blocks by number, so an owner's new name for a block
+        (devices_field.csv, here the name store's answer) changes the name and sensor build_routes writes, and no
+        line of route_blocks.csv."""
         root = ET.fromstring(MINI.replace("Track A<", "Track Renamed<"))
-        data = build_routes.build(
-            root, {"r": ["block:A"]}, {"r": "block:A"}, {**NAMES, ("1", "block:A"): "Track Renamed"}
-        )
-        self.assertEqual([["BS A", "Track Renamed"]], data["routes"]["r"])
-        self.assertEqual({"r": ["block:A"]}, data["ids"])
+        names = {**NAMES, ("1", "block:A"): "Track Renamed", ("1", "block:NS"): "B"}
+        data = self.build(root, [START, Block("block:A", "mid"), Block("block:NS")], names)
+        self.assertEqual(["BS A", "Track Renamed"], data["routes"]["r"][1])
+        self.assertEqual("block:A", data["ids"]["r"][1])
 
     def test_main_stops_with_the_build_error_as_its_message(self):
         with tempfile.TemporaryDirectory() as tmp:
-            bare = Path(tmp) / "analyze.py"
-            bare.write_text("ROUTE_BLOCKS = {}\n", encoding="utf-8")
-            with mock.patch.object(build_routes.route_order, "__defaults__", (bare,)):
+            bare = Path(tmp) / "route_blocks.csv"
+            bare.write_text("route,block\n", encoding="utf-8")
+            with mock.patch.object(build_routes.read_routes, "__defaults__", (bare,)):
                 with self.assertRaises(SystemExit) as cm:
                     build_routes.main(["--check"])
-        self.assertRegex(str(cm.exception), r"analyze\.py has no ROUTE_MID_BLOCK\Z")
+        self.assertRegex(str(cm.exception), r"route_blocks\.csv: no column mark, fit")
 
-    def test_routes_json_is_current_and_matches_the_typed_order(self):
+    def test_routes_json_is_current_and_matches_the_route_file(self):
         self.assertEqual(0, build_routes.main(["--check"]))
-        order, mid = build_routes.route_order()
-        self.assertEqual(order, analyze.ROUTE_BLOCKS)
-        self.assertEqual(mid, analyze.ROUTE_MID_BLOCK)
+        listed = build_routes.read_routes()
         names = devices.user_names()
-        for route, blocks in analyze.ROUTE_BLOCKS.items():
+        self.assertEqual(["loop1", "loop2"], list(analyze.ROUTES))
+        for route, pairs in analyze.ROUTES.items():
             with self.subTest(route):
-                self.assertEqual([names[("1", b)] for b in blocks], [b for _, b in analyze.ROUTES[route]])
+                self.assertEqual([names[("1", b.id)] for b in listed[route]], [b for _, b in pairs])
+                mid = next(s for b, (s, _) in zip(listed[route], pairs) if b.mark == "mid")
+                self.assertEqual(mid, analyze.ROUTE_MID[route])
         self.assertEqual([s for s, _ in analyze.LOOP], analyze.ORDER)
-        for route, block in analyze.ROUTE_MID_BLOCK.items():
-            sensors = dict(zip(analyze.ROUTE_BLOCKS[route], (s for s, _ in analyze.ROUTES[route])))
-            self.assertEqual(sensors[block], analyze.ROUTE_MID[route])
-
-    def test_a_routes_json_out_of_step_with_the_order_stops(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            p = Path(tmp) / "routes.json"
-            p.write_text(
-                json.dumps({"routes": {"r": [["BS A", "Track A"]]}, "ids": {"r": ["block:A"]}, "mid": {"r": "BS A"}})
-            )
-            routes, mid = analyze.load_routes(p, {"r": ["block:A"]}, {"r": "block:A"})
-            self.assertEqual({"r": [("BS A", "Track A")]}, routes)
-            for order, mid_block in (
-                ({"r": ["block:A", "block:B"]}, "block:A"),  # a block more
-                ({"r": ["block:B"]}, "block:B"),  # another block
-                ({"r": ["block:A"]}, "block:B"),
-            ):  # a mid block off the route
-                with self.subTest(order=order, mid=mid_block), self.assertRaises(analyze.RoutesError) as cm:
-                    analyze.load_routes(p, order, {"r": mid_block})
-                self.assertIn("build_routes.py", str(cm.exception))
-            p.write_text(json.dumps({"routes": {"r": [["BS A", "Track A"]]}, "mid": {"r": "BS A"}}))
-            with self.assertRaises(analyze.RoutesError):  # a routes.json from before the ids
-                analyze.load_routes(p, {"r": ["block:A"]}, {"r": "block:A"})
+        self.assertEqual(("BS W-1", "BS W-2"), analyze.GUARD_ONLY)
+        self.assertIsNone(analyze.pass_stretch("loop1"))
+        self.assertEqual(
+            ("BS Switch 5", ("BS Switch 7", "BS Switch 13"), "BS Switch 15"), analyze.pass_stretch("loop2")
+        )
 
     def test_a_log_with_a_sensor_off_the_route_stops_and_names_it(self):
         good = analyze.LOOP[0][0]
