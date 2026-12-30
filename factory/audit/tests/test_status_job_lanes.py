@@ -76,6 +76,13 @@ def pr(number: int, state: str = "OPEN", lane: str = "", **more: Any) -> dict[st
     return facts | more
 
 
+def projects(
+    prs: list[dict[str, Any]], pages: dict[str, str], jobs: list[dict[str, Any]] | None = None
+) -> dict[str, work.Project]:
+    known = job_lanes.Jobs(jobs or [], ("s-1",))
+    return {p.id: p for p in job_lanes.build_projects([], prs, pages, {}, [], NOW, known)}
+
+
 def lanes(jobs: list[dict[str, Any]], prs: list[dict[str, Any]] | None) -> dict[str, dict[str, Any]]:
     logs = work.Logs([], prs, {"rerail": PAGE}, [], jobs=job_lanes.Jobs(jobs, ("s-1",), ()), leads=[])
     data = json.loads(json.dumps(work.build(logs, NOW, name_check=lambda _t: None)))
