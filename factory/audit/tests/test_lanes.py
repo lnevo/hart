@@ -33,7 +33,6 @@ NOW = datetime(2026, 12, 5, 20, 0).astimezone()
 PAGE = """# Process reset
 
 Status: active
-Lead: hart-43, since 2026-12-05 19:20
 
 Goal: x.
 
@@ -50,6 +49,8 @@ Goal: x.
 
 - later
 """
+
+LEAD = job_record.Lead("process-reset", "hart-43", (NOW - timedelta(minutes=40)).isoformat())
 
 
 def pr(number: int, body: str, state: str = "OPEN", draft: bool = False, merged: str = "") -> dict[str, Any]:
@@ -79,9 +80,6 @@ class Repo(unittest.TestCase):
         env = mock.patch.dict(os.environ, {"HART_EVENTS_DIR": str(self.events), "HART_JOBS_DIR": str(self.jobs)})
         env.start()
         self.addCleanup(env.stop)
-
-    def logged(self) -> list[dict[str, Any]]:
-        return list(events.read(NOW.date() - timedelta(days=1), self.events))
 
 
 class KnownProject(Repo):
@@ -209,18 +207,20 @@ class LaneLine(unittest.TestCase):
 
 
 class Warnings(unittest.TestCase):
-    def lines(self, page: str, prs: Any, evs: list[dict[str, Any]], running: Any, *rows: dict[str, Any]) -> list[str]:
+    def lines(
+        self, page: str, prs: Any, evs: list[dict[str, Any]], running: Any, *rows: dict[str, Any], leads: Any = (LEAD,)
+    ) -> list[str]:
         jobs = job_lanes.Jobs(list(rows), {"s"})
-        return lanes.status_lines(lanes.Snapshot({"process-reset": page}, prs, evs, running, NOW, jobs))
+        return lanes.status_lines(lanes.Snapshot({"process-reset": page}, prs, evs, running, NOW, jobs, leads))
 
-    def test_open_lanes_and_no_coordinator(self) -> None:
-        out = self.lines("# P\n\nStatus: active\n", [pr(2, "Lane P-L2 of process-reset", draft=True)], [], {})
+    def test_open_lanes_and_no_lead(self) -> None:
+        out = self.lines(PAGE, [pr(2, "Lane P-L2 of process-reset", draft=True)], [], {}, leads=())
         self.assertIn(
-            "  warning: process-reset has 1 open lane(s) and no Lead line; make takeover PROJECT=process-reset",
+            "  warning: process-reset has 1 open lane(s) and no lead; make takeover PROJECT=process-reset",
             out,
         )
 
-    def test_a_coordinator_no_longer_running(self) -> None:
+    def test_a_lead_no_longer_running(self) -> None:
         prs = [pr(3, "Lane P-L3 of process-reset")]
         out = self.lines(PAGE, prs, [], {"hart-a7": 1})
         self.assertIn(
@@ -229,13 +229,14 @@ class Warnings(unittest.TestCase):
         )
         self.assertFalse([l for l in self.lines(PAGE, prs, [], {"hart-43": 1}) if "warning" in l])
         self.assertFalse([l for l in self.lines(PAGE, prs, [], None) if "warning" in l])
-
-    def test_a_takeover_event_newer_than_the_page_line_names_the_coordinator(self) -> None:
-        evs = [ev("coordinator", project="process-reset", name="hart-a7")]
-        prs = [pr(3, "Lane P-L3 of process-reset")]
-        self.assertFalse([l for l in self.lines(PAGE, prs, evs, {"hart-a7": 1}) if "warning" in l])
-        old = [ev("coordinator", 60 * 24, project="process-reset", name="hart-a7")]
-        self.assertTrue([l for l in self.lines(PAGE, prs, old, {"hart-a7": 1}) if "hart-43" in l])
+        two = [LEAD._replace(part="rules"), LEAD._replace(name="hart-a7", part="data")]
+        self.assertEqual(
+            [l for l in self.lines(PAGE, prs, [], {"hart-a7": 1}, leads=two) if "no longer" in l],
+            [
+                "  warning: process-reset's lead hart-43 (rules) is no longer running; "
+                'make takeover PROJECT=process-reset PART="rules"'
+            ],
+        )
 
     def test_an_open_pr_with_no_record_has_no_eta_and_a_record_gives_one(self) -> None:
         prs = [pr(2, "Lane P-L2 of process-reset", draft=True), pr(3, "Lane P-L3 of process-reset")]
@@ -320,7 +321,7 @@ class Warnings(unittest.TestCase):
         prs = [pr(n, f"Lane P-L{n} of process-reset", "MERGED", merged=old) for n in (1, 2)]
 
         def told(status: str) -> list[str]:
-            page = PAGE.replace("Status: active\nLead: hart-43, since 2026-12-05 19:20\n", status + "\n")
+            page = PAGE.replace("Status: active\n", status + "\n")
             return [l for l in self.lines(page, prs, [], {"hart-43": 1}) if "warning" in l]
 
         want = (
@@ -404,7 +405,8 @@ class Warnings(unittest.TestCase):
 
     def test_short_holds_ten_lines_with_many_warnings(self) -> None:
         prs = [pr(n, f"Lane P-L{n} of process-reset", draft=True) for n in range(1, 13)]
-        short = lanes.status_lines(lanes.Snapshot({"process-reset": PAGE}, prs, [], {"hart-43": 1}, NOW), limit=10)
+        snap = lanes.Snapshot({"process-reset": PAGE}, prs, [], {"hart-43": 1}, NOW, leads=[LEAD])
+        short = lanes.status_lines(snap, limit=10)
         self.assertEqual(len(short), 10)
         self.assertEqual(short[1], "  and 5 more: python3 factory/agent/lanes.py status")
         self.assertEqual(sum("warning" in l for l in short), 8)
@@ -412,7 +414,8 @@ class Warnings(unittest.TestCase):
     def test_short_counts_the_more_line_toward_the_limit(self) -> None:
         pages = {f"p{n:02}": PAGE.replace("Process", f"P{n}") for n in range(10)}
         prs = [pr(n, f"Lane X-{n} of p{n:02}", draft=n < 3) for n in range(10)]
-        short = lanes.status_lines(lanes.Snapshot(pages, prs, [], {"hart-43": 1}, NOW), limit=10)
+        leads = [LEAD._replace(project=slug) for slug in pages]
+        short = lanes.status_lines(lanes.Snapshot(pages, prs, [], {"hart-43": 1}, NOW, leads=leads), limit=10)
         self.assertEqual(len(short), 10)
         self.assertEqual(short[6], "  and 5 more: python3 factory/agent/lanes.py status")
         self.assertEqual(sum("warning" in l for l in short), 3)
@@ -440,7 +443,7 @@ class Report(Repo):
             [
                 "Lanes (from the job records):",
                 "  p: X-1 running (ETA 21:00); X-9 open #9",
-                "  warning: p has 2 open lane(s) and no Lead line; make takeover PROJECT=p",
+                "  warning: p has 2 open lane(s) and no lead; make takeover PROJECT=p",
                 '  warning: p X-9 is open with no ETA; in its worktree, make job-start PROJECT=p LANE=X-9 WHAT="..."',
                 "Proposed (Unowned PRs grouped by branch topic):",
                 "  proposed: tab-reset: #8",
@@ -451,7 +454,7 @@ class Report(Repo):
         read = mock.Mock(side_effect=AssertionError("the session start waits for no network"))
         want = ["Lanes (from the job records):", "Lanes: GitHub not read; the job records as last written"]
         want += ["  p: X-1 running (ETA 21:00)"]
-        want += ["  warning: p has 1 open lane(s) and no Lead line; make takeover PROJECT=p"]
+        want += ["  warning: p has 1 open lane(s) and no lead; make takeover PROJECT=p"]
         self.assertEqual(self.report(True, cached=mock.Mock(return_value=None), read=read), want)
         self.assertIn("X-9 in review #9", self.report(True, cached=lambda _: [pr(9, "Lane X-9 of p")], read=read)[1])
 

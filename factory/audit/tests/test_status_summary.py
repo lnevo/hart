@@ -250,15 +250,6 @@ class PrLaneTest(unittest.TestCase):
         )
 
 
-class CoordinatorTest(NewYorkClock):
-    def test_a_takeover_event_newer_than_the_page_line_names_the_coordinator(self):
-        page = PAGE.replace("Status: active\n", "Status: active\nLead: hart-43, since 2026-12-05 08:00\n")
-        evs = [{"at": at("09:00"), "kind": "coordinator", "project": "process-reset", "name": "hart-a7"}]
-        for got, want in ((evs, "hart-a7, since 2026-12-05 09:00"), ([], "hart-43, since 2026-12-05 08:00")):
-            p = projects([], {"process-reset": page}, evs=got)["process-reset"]
-            self.assertEqual(p.coordinator, want)
-
-
 class PrLanesInProjectsTest(NewYorkClock):
     def test_lanes_come_from_the_prs_that_name_them(self):
         prs = [

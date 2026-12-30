@@ -34,7 +34,6 @@ NOW = datetime(2026, 12, 26, 12, 0, tzinfo=TZ)
 PAGE = """# Rerail
 
 Status: active (2026-12-25)
-Lead: Chief Engineer, since 2026-12-26 06:00
 
 ## Lanes
 
@@ -117,6 +116,7 @@ def built(
         {"rerail": PAGE},
         [],
         jobs=job_lanes.Jobs(jobs, live, more.get("places", ())),
+        leads=more.get("leads", []),
     )
     return json.loads(json.dumps(work.build(logs, NOW, name_check=lambda _t: None)))
 
@@ -127,9 +127,9 @@ def projects(
     jobs: Iterable[dict[str, Any]] = (),
     evs: Iterable[dict[str, Any]] = (),
     archived: dict[str, str] | None = None,
-    coordinators: Iterable[dict[str, Any]] = (),
+    leads: Iterable[job_record.Lead] = (),
 ) -> dict[str, work.Project]:
-    read = (list(evs), list(prs), pages, archived or {}, list(coordinators), NOW)
+    read = (list(evs), list(prs), pages, archived or {}, list(leads), NOW)
     return {p.id: p for p in job_lanes.build_projects(*read, job_lanes.Jobs(list(jobs), ("s-1",)))}
 
 
@@ -445,10 +445,15 @@ class Shape(unittest.TestCase):
         note = {"kind": "lane", "project": "rerail", "lane": "W5", "branch": "x", "at": at(9), "status": "running"}
         self.assertNotIn("W5", lanes(built([job("a", "W3")], evs=[note])))
 
-    def test_the_lead_line_and_a_takeover_are_as_before(self) -> None:
-        took = {"kind": "coordinator", "project": "rerail", "name": "hart-1", "at": at(11)}
-        for evs, lead in (([], "Chief Engineer, since 2026-12-26 06:00"), ([took], "hart-1, since ")):
-            self.assertIn(lead, built([], evs=evs)["projects"][0]["coordinator"])
+    def test_the_page_names_each_lead_and_an_earlier_leads_context_does_not_count(self) -> None:
+        lead = job_record.Lead("rerail", "hart-1", at(10), part="rules")
+        notes = [{"kind": "note", "project": "rerail", "at": at(h), "context": 5 * h} for h in (9, 11)]
+        for evs, context in ((notes[:1], None), (notes, 55)):
+            project = built([], evs=evs, leads=[lead, lead._replace(name="hart-2", part="data")])["projects"][0]
+            self.assertEqual(
+                project["coordinator"], "hart-1 (rules), since 2026-12-26 10:00; hart-2 (data), since 2026-12-26 10:00"
+            )
+            self.assertEqual(project["lead_context"], context)
 
     def test_the_keys_are_those_the_pages_read(self) -> None:
         data = built([job("a", "W3")])

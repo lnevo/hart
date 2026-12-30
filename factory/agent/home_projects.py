@@ -43,7 +43,7 @@ def links(root: Path = ROOT) -> list[str]:
     found = []
     for path in sorted((root / PROJECTS).glob("*.md")):
         text = path.read_text(encoding="utf-8")
-        if orient_pages.parse_page(path.name, text).status != "active":
+        if orient_pages.parse_page(text).status != "active":
             continue
         name, day = title(path.stem, text)
         found.append((day or "9999-99-99", path.stem, f"[{name}](projects/{path.name})"))

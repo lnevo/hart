@@ -19,11 +19,11 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/repo", "factory/status")
-import events  # noqa: E402
 import doing  # noqa: E402
 import job_lanes  # noqa: E402
 import job_record  # noqa: E402
 import lanes  # noqa: E402
+from job_record import Lead  # noqa: E402
 import session_line  # noqa: E402
 import session_registry as sr  # noqa: E402
 import sessions  # noqa: E402
@@ -31,7 +31,7 @@ import statusline_context as sl  # noqa: E402
 
 OLD, MID, NEW, OTHER = "sid-old", "sid-mid", "sid-new", "sid-other"
 NOW = datetime(2026, 12, 12, 9, 0).astimezone()
-PAGE = "# Process followups\n\nStatus: active\nLead: hart-7, since 2026-12-12 08:00\n\nGoal: x.\n"
+PAGE = "# Process followups\n\nStatus: active\n\nGoal: x.\n"
 PR = {"number": 3, "body": "Lane F40 of process-followups", "state": "OPEN", "isDraft": False, "mergedAt": ""}
 
 
@@ -48,9 +48,8 @@ def transcript(base: Path, session: str, parents: list[tuple[str, str]], folder:
     (base / folder / f"{session}.jsonl").write_text("".join(json.dumps(x) + "\n" for x in lines))
 
 
-def took(project: str, session: str, minutes_ago: int, name: str = "hart-7") -> dict[str, Any]:
-    at = (NOW - timedelta(minutes=minutes_ago)).isoformat()
-    return {"at": at, "kind": "coordinator", "project": project, "name": name, "session": session}
+def took(project: str, session: str, minutes_ago: int, name: str = "hart-7") -> Lead:
+    return Lead(project, name, (NOW - timedelta(minutes=minutes_ago)).isoformat(), session)
 
 
 class Case(unittest.TestCase):
@@ -62,6 +61,7 @@ class Case(unittest.TestCase):
         env = {
             sr.PROJECTS_ENV: str(self.projects),
             "HART_EVENTS_DIR": str(self.tmp / "events"),
+            "HART_JOBS_DIR": str(self.tmp / "jobs"),
             "HART_STATUSLINE_DIR": str(self.tmp / "state"),
         }
         self.enterContext(mock.patch.dict(os.environ, env))
@@ -132,8 +132,8 @@ class Orient(Case):
         )
         return folder
 
-    def warnings(self, evs: list[dict[str, Any]], running: Any) -> list[str]:
-        snap = lanes.Snapshot({"process-followups": PAGE}, [PR], evs, running, NOW)
+    def warnings(self, led: list[Lead], running: Any) -> list[str]:
+        snap = lanes.Snapshot({"process-followups": PAGE}, [PR], [], running, NOW, leads=led)
         return [line for line in lanes.status_lines(snap) if "no longer running" in line]
 
     def test_a_cleared_lead_is_still_running(self) -> None:
@@ -142,9 +142,6 @@ class Orient(Case):
         running = sr.running_sessions(self.registry(NEW))
         self.assertEqual(running, {"hart-7": os.getpid(), NEW: os.getpid(), MID: os.getpid(), OLD: os.getpid()})
         self.assertEqual(self.warnings([took("process-followups", OLD, 30)], running), [])
-        coord = lanes.coordinator("process-followups", PAGE, [took("process-followups", OLD, 30)])
-        assert coord is not None
-        self.assertIn(coord.session, sr.lineage(NEW))
 
     def test_a_cleared_session_shows_once_under_its_name_and_keeps_its_job(self) -> None:
         transcript(self.projects, NEW, [(OLD, "clear")])
@@ -173,15 +170,6 @@ class Orient(Case):
             self.assertEqual(job_record.condition(job, sr.running_sessions(), (), NOW), "")
             self.assertTrue(session_line.line(NEW, self.tmp).startswith(f"This session: {name} [{NEW}]"))
 
-    def test_a_later_takeover_by_another_session_wins(self) -> None:
-        transcript(self.projects, NEW, [(OLD, "clear")])
-        running = sr.running_sessions(self.registry(NEW))
-        evs = [took("process-followups", OLD, 30), took("process-followups", OTHER, 10, name="hart-9")]
-        self.assertEqual(len(self.warnings(evs, running)), 1)
-        coord = lanes.coordinator("process-followups", PAGE, evs)
-        assert coord is not None
-        self.assertNotIn(coord.session, sr.lineage(NEW))
-
     def test_a_chain_broken_by_a_missing_file_loses_the_match(self) -> None:
         transcript(self.projects, NEW, [(MID, "clear")])
         running = sr.running_sessions(self.registry(NEW))
@@ -197,13 +185,7 @@ class Orient(Case):
 
 class Statusline(Case):
     def takeover(self, project: str, session: str, minutes_ago: int) -> None:
-        ev = took(project, session, minutes_ago)
-        events.append(
-            "coordinator",
-            f"x takes over {project}",
-            at=datetime.fromisoformat(ev["at"]),
-            **{k: ev[k] for k in ("project", "name", "session")},
-        )
+        job_record.take_lead(took(project, session, minutes_ago))
 
     def record(self, session: str) -> list[str]:
         return sl.record({"session_id": session, "context_window": {"used_percentage": 40}}, NOW)

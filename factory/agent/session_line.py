@@ -6,9 +6,8 @@ import argparse
 import os
 import re
 import sys
-from datetime import date, datetime
+from datetime import datetime
 from pathlib import Path
-from typing import Any
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -16,53 +15,18 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.find_root(__file__)
-hartlib.root.use("factory/agent", root=ROOT)
-import events  # noqa: E402
+hartlib.root.use("factory/agent", "factory/repo", root=ROOT)
+import job_record  # noqa: E402
 import session_registry  # noqa: E402
 import tab_title  # noqa: E402
 from context_monitor import read_dict  # noqa: E402
 
-PAGES = Path("wiki") / "projects"
-LEAD = re.compile(r"^Lead: (.+?), since ", re.M)
-STATUS = re.compile(r"^Status: (\S+)", re.M)
 ADDRESS = "ListAgents lists the names the desk can address"
-
-
-def lead_of(names: set[str], pages: Path, claimed: dict[str, str] | None = None) -> list[str]:
-    out = []
-    for page in sorted(pages.glob("*.md")):
-        try:
-            text = page.read_text(encoding="utf-8")
-        except OSError:
-            continue
-        status = STATUS.search(text)
-        mine = names | ({claimed[page.stem]} if claimed and page.stem in claimed else set())
-        if status and status.group(1).lower().startswith("active") and mine & set(LEAD.findall(text)):
-            out.append(page.stem)
-    return out
-
-
-def claimed_titles(name: str, session_id: str, env: dict[str, str] | None = None) -> dict[str, str]:
-    # why: /clear removes the tab title record, and the Lead line holds the title, so the takeover event links the two
-    given = (env or {}).get("HART_EVENTS_DIR")
-    folder = Path(given) if given else None
-    latest: dict[str, dict[str, Any]] = {}
-    try:
-        for ev in events.read(date.min, folder, kinds=("coordinator",)):
-            if ev.get("kind") == "coordinator" and isinstance(ev.get("project"), str):
-                latest[ev["project"]] = ev
-    except OSError:
-        return {}
-    return {
-        slug: str(ev.get("title") or ev.get("name") or "")
-        for slug, ev in latest.items()
-        if (name and ev.get("name") == name) or (session_id and ev.get("session") == session_id)
-    }
 
 
 def line(
     session_id: str,
-    project: Path,
+    _project: Path,  # why: the session-start hook passes it
     env: dict[str, str] | None = None,
     folder: Path | None = None,
     titles: Path | None = None,
@@ -74,7 +38,8 @@ def line(
         why = "no name in Claude Code's session registry" if pid else "not found in Claude Code's session registry"
         known = f"tab title {title}{ref}" if title else f"{why}{ref}"
         return f"This session: {known}, no project known; {ADDRESS}; {advice(title)}"
-    leads = lead_of({name, title} - {""}, project / PAGES, claimed_titles(name, sid, env))
+    ids = {own_id, *session_registry.lineage(sid)}
+    leads = [x.words(x.project) for x in job_record.leads() if x.of(ids, {name, title})]
     role = f"lead of {', '.join(leads)}" if leads else "no project"
     shown = f"{title}{ref} (ListAgents name {name})" if title and title != name else f"{name}{ref}"
     return f"This session: {shown}, {role} (messages to {name} are for this session; {ADDRESS}); {advice(title)}"

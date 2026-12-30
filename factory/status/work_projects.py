@@ -8,8 +8,8 @@ import close_rules
 import events
 from lane_table import LANE_SUFFIX, lane_states, lane_what, lane_whats, multi_id, state_kind
 from lane_eta import eta_at
+from job_record import Lead, local
 import lead_context
-import project_pages
 from proposed import listed_lane as lane_of
 import summary
 import unowned
@@ -17,14 +17,13 @@ import work_model
 from work_model import PROJECTS, Project
 
 
-def wiki_status(text: str) -> tuple[str, str, str]:
-    # why: (title, status, coordinator) of a wiki/projects page; status is running, done or the Status word itself.
+def wiki_status(text: str) -> tuple[str, str]:
+    # why: (title, status) of a wiki/projects page; status is running, done or the Status word itself.
     title = next((ln[2:].strip() for ln in text.splitlines() if ln.startswith("# ")), "")
     m = re.search(r"^Status:\s*(\w+)", text, re.M)
     word = m.group(1).lower() if m else ""
     status = {"active": "running", "done": "done"}.get(word, word)
-    c = re.search(r"^(?:Lead|Coordinator):\s*(.+)$", text, re.M)
-    return title, status, (c.group(1).strip() if c else "")
+    return title, status
 
 
 def lane_branches(
@@ -65,9 +64,9 @@ class ProjectBuilder:
         prs: list[dict[str, Any]],
         pages: dict[str, str],
         archived: dict[str, str],
-        coordinators: list[dict[str, Any]],
+        leads: list[Lead],
     ) -> None:
-        self.evs, self.prs, self.pages, self.archived, self.coordinators = evs, prs, pages, archived, coordinators
+        self.evs, self.prs, self.pages, self.archived, self.leads = evs, prs, pages, archived, leads
         self.branch_lane = lane_branches(evs, prs, pages)
         self.pr_branch = {pr["number"]: pr.get("headRefName", "") for pr in prs}
         self.projects: dict[str, Project] = {}
@@ -83,18 +82,17 @@ class ProjectBuilder:
             title = wiki_status(self.archived[pid])[0]
             return Project(pid, title or pid, "done", f"{work_model.ARCHIVED}{pid}.md")
         text = self.pages.get(pid, "")
-        title, status, coord = wiki_status(text)
-        taken = project_pages.coordinator(pid, text, [*self.evs, *self.coordinators])
-        if taken is not None and taken.source == "event":
-            coord = f"{taken.name}, since {taken.since:%Y-%m-%d %H:%M}"
+        title, status = wiki_status(text)
+        mine = [x for x in self.leads if x.project == pid]
         return Project(
             pid,
             title or pid,
             status or "running",
             f"{PROJECTS}{pid}.md",
-            coord,
+            "; ".join(f"{x.words(x.name)}, since {local(x.since):%Y-%m-%d %H:%M}" for x in mine),
             summary.page_goal(text),
             summary.owner_questions(text),
+            lead_context_at=max((x.since for x in mine), default=""),
         )
 
     def owner(self, ev: dict[str, Any]) -> tuple[str, str] | None:

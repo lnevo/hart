@@ -8,7 +8,7 @@ import os
 import sys
 import tempfile
 import unittest
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -20,27 +20,24 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/repo")
 import lanes  # noqa: E402
+from job_record import Lead, take_lead  # noqa: E402
 import session_line  # noqa: E402
 import session_registry  # noqa: E402
 
 NOW = datetime(2026, 12, 5, 20, 0).astimezone()
-PAGE = "# Process reset\n\nStatus: active\nLead: hart-43, since 2026-12-05 19:20\n\nGoal: x.\n"
+PAGE = "# Process reset\n\nStatus: active\n\nGoal: x.\n"
 
 
 def pr(number: int, body: str) -> dict[str, Any]:
     return {"number": number, "body": body, "state": "OPEN", "isDraft": False, "mergedAt": "", "headRefName": "b"}
 
 
-def ev(kind: str, minutes_ago: int = 10, **fields: Any) -> dict[str, Any]:
-    return {"at": (NOW - timedelta(minutes=minutes_ago)).isoformat(), "kind": kind, **fields}
-
-
 class Warnings(unittest.TestCase):
-    def lines(self, page: str, prs: Any, evs: list[dict[str, Any]], running: Any) -> list[str]:
-        return lanes.status_lines(lanes.Snapshot({"process-reset": page}, prs, evs, running, NOW))
+    def lines(self, page: str, prs: Any, led: list[Lead], running: Any) -> list[str]:
+        return lanes.status_lines(lanes.Snapshot({"process-reset": page}, prs, [], running, NOW, leads=led))
 
     def test_a_renamed_lead_is_running_by_its_session_id(self) -> None:
-        evs = [ev("coordinator", project="process-reset", name="hart-a7", session="sid-a7")]
+        evs = [Lead("process-reset", "hart-a7", NOW.isoformat(), "sid-a7")]
         prs = [pr(3, "Lane P-L3 of process-reset")]
         renamed = {"passkey lead": 1, "sid-a7": 1}
         self.assertFalse([l for l in self.lines(PAGE, prs, evs, renamed) if "no longer running" in l])
@@ -48,7 +45,6 @@ class Warnings(unittest.TestCase):
         self.assertEqual(
             gone, ["  warning: process-reset's lead hart-a7 is no longer running; make takeover PROJECT=process-reset"]
         )
-        self.assertEqual(lanes.coordinator("process-reset", PAGE, evs).session, "sid-a7")
 
 
 class Sessions(unittest.TestCase):
@@ -87,19 +83,19 @@ class SessionIds(unittest.TestCase):
         self.assertEqual(running, {"passkey lead": os.getpid(), "sid-live": os.getpid()})
 
     def test_a_renamed_lead_is_running_and_a_dead_pid_with_its_id_is_not(self) -> None:
-        when = NOW
+        when = NOW.isoformat()
         with tempfile.TemporaryDirectory() as tmp:
             running = lanes.running_sessions(self.registry(tmp))
         assert running is not None
-        renamed = lanes.Coordinator("Telling the dispatcher", when, "event", "sid-live")
-        dead = lanes.Coordinator("Telling the dispatcher", when, "event", "sid-dead")
-        by_name = lanes.Coordinator("passkey lead", when, "page")
-        self.assertTrue(lanes.lead_running(renamed, running))
-        self.assertFalse(lanes.lead_running(dead, running))
-        self.assertTrue(lanes.lead_running(by_name, running))
-        self.assertFalse(lanes.lead_running(lanes.Coordinator("hart-gone", when, "page"), running))
-        reused = lanes.Coordinator("passkey lead", when, "event", "sid-dead")
-        self.assertFalse(lanes.lead_running(reused, running), "a later session took the dead lead's name")
+        renamed = Lead("p", "Telling the dispatcher", when, "sid-live")
+        dead = Lead("p", "Telling the dispatcher", when, "sid-dead")
+        by_name = Lead("p", "passkey lead", when)
+        self.assertTrue(renamed.of(running, running))
+        self.assertFalse(dead.of(running, running))
+        self.assertTrue(by_name.of(running, running))
+        self.assertFalse(Lead("p", "hart-gone", when).of(running, running))
+        reused = Lead("p", "passkey lead", when, "sid-dead")
+        self.assertFalse(reused.of(running, running), "a later session took the dead lead's name")
 
     def test_the_session_id_is_this_sessions_and_only_for_its_own_name(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -108,7 +104,7 @@ class SessionIds(unittest.TestCase):
                 self.assertEqual(lanes.session_of("passkey lead", folder), "sid-live")
                 self.assertEqual(lanes.session_of("hart-other", folder), "")
 
-    def test_make_takeover_logs_this_sessions_id(self) -> None:
+    def test_make_takeover_records_this_sessions_id(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(lanes, "takeover", return_value=[]) as took:
             folder = self.registry(tmp)
             env = {"CLAUDE_PID": str(os.getpid()), "HART_SESSIONS_DIR": str(folder), "HART_TITLES_DIR": f"{tmp}/titles"}
@@ -150,14 +146,11 @@ class SessionIds(unittest.TestCase):
 
 
 class SessionLine(unittest.TestCase):
-    def project(self, tmp: str, lead: str, status: str = "active") -> Path:
-        pages = Path(tmp) / "project" / "wiki" / "projects"
-        pages.mkdir(parents=True)
-        (pages / "loose-ends.md").write_text(
-            f"# Loose ends\n\nStatus: {status}\nLead: {lead}, since 2026-12-12 23:05\n"
-        )
-        (pages / "other.md").write_text("# Other\n\nStatus: active\nLead: ux-facts, since 2026-12-12 20:00\n")
-        return pages.parents[1]
+    def setUp(self) -> None:
+        jobs = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(mock.patch.dict(os.environ, {"HART_JOBS_DIR": jobs}))  # why: no test reads the real records
+        take_lead(Lead("loose-ends", "loose lead", NOW.isoformat(), "old-id-before-clear", "tools"))
+        take_lead(Lead("other", "ux-facts", NOW.isoformat()))
 
     def registry(self, tmp: str, **entry: Any) -> Path:
         folder = Path(tmp) / "sessions"
@@ -165,66 +158,22 @@ class SessionLine(unittest.TestCase):
         (folder / "4242.json").write_text(json.dumps({"pid": 4242, **entry}))
         return folder
 
-    def test_a_renamed_lead_sees_its_name_id_and_project(self) -> None:
+    def test_a_cleared_lead_sees_its_name_id_and_project(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             folder = self.registry(tmp, name="fresh", sessionId="old-id-before-clear")
-            got = session_line.line("fb6f41a5-2131", self.project(tmp, "fresh"), {"CLAUDE_PID": "4242"}, folder)
-        self.assertTrue(got.startswith("This session: fresh [fb6f41a5], lead of loose-ends ("), got)
+            got = session_line.line("fb6f41a5-2131", Path(tmp), {"CLAUDE_PID": "4242"}, folder)
+        self.assertTrue(got.startswith("This session: fresh [fb6f41a5], lead of loose-ends (tools) ("), got)
 
     def test_without_claude_pid_the_hooks_session_id_finds_the_entry(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             folder = self.registry(tmp, name="hart-7", sessionId="abcdef0123")
-            got = session_line.line("abcdef0123", self.project(tmp, "fresh"), {}, folder)
+            got = session_line.line("abcdef0123", Path(tmp), {}, folder)
         self.assertTrue(got.startswith("This session: hart-7 [abcdef01], no project ("), got)
-
-    def test_a_closed_page_does_not_make_the_session_its_lead(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            folder = self.registry(tmp, name="fresh")
-            got = session_line.line("", self.project(tmp, "fresh", "closed"), {"CLAUDE_PID": "4242"}, folder)
-        self.assertTrue(got.startswith("This session: fresh, no project ("), got)
-
-    def setUp(self) -> None:
-        self.enterContext(mock.patch.dict(os.environ, {"HART_EVENTS_DIR": "off"}))  # why: no test reads the real log
-
-    def takeovers(self, tmp: str, *evs: dict[str, Any]) -> Path:
-        folder = Path(tmp) / "events"
-        folder.mkdir(parents=True)
-        (folder / "2026-12-14.jsonl").write_text("".join(json.dumps({"kind": "coordinator", **e}) + "\n" for e in evs))
-        return folder
-
-    def test_a_cleared_lead_is_still_lead_by_its_takeover_event(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            folder = self.registry(tmp, name="fresh", sessionId="old-id")
-            project = self.project(tmp, "loose lead")
-            env = {"CLAUDE_PID": "4242", "HART_TITLES_DIR": f"{tmp}/titles"}  # why: /clear removed the title record
-            took = {"at": "2026-12-14T01:00:00+00:00", "project": "loose-ends", "name": "fresh", "title": "loose lead"}
-            log = self.takeovers(tmp, {**took, "session": "old-id"})
-            env["HART_EVENTS_DIR"] = str(log)
-            by_name = session_line.line("new-id", project, env, folder)
-            by_id = session_line.line("old-id", project, env, self.registry(tmp + "/b", name="renamed"))
-            later = {**took, "at": "2026-12-14T02:00:00+00:00", "name": "other", "session": "x"}
-            env["HART_EVENTS_DIR"] = str(self.takeovers(tmp + "/c", took, later))
-            taken = session_line.line("new-id", project, env, folder)
-            env["HART_EVENTS_DIR"] = str(Path(tmp) / "missing")
-            none = session_line.line("new-id", project, env, folder)
-        self.assertTrue(by_name.startswith("This session: fresh [new-id], lead of loose-ends ("), by_name)
-        self.assertIn("lead of loose-ends (", by_id)
-        self.assertIn(", no project (", taken)
-        self.assertIn(", no project (", none)
-
-    def test_a_takeover_event_does_not_outlast_a_newer_lead_line(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            folder = self.registry(tmp, name="fresh")
-            took = {"at": "2026-12-14T01:00:00+00:00", "project": "loose-ends", "name": "fresh", "title": "loose lead"}
-            env = {"CLAUDE_PID": "4242", "HART_EVENTS_DIR": str(self.takeovers(tmp, took))}
-            got = session_line.line("", self.project(tmp, "someone else"), env, folder)
-        self.assertIn(", no project (", got)
 
     def test_no_name_says_so_and_how_to_find_the_names(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            project = self.project(tmp, "fresh")
-            unnamed = session_line.line("abc", project, {"CLAUDE_PID": "4242"}, self.registry(tmp, sessionId="abc"))
-            missing = session_line.line("zzz", project, {"CLAUDE_PID": "1"}, Path(tmp) / "sessions")
+            unnamed = session_line.line("abc", Path(tmp), {"CLAUDE_PID": "4242"}, self.registry(tmp, sessionId="abc"))
+            missing = session_line.line("zzz", Path(tmp), {"CLAUDE_PID": "1"}, Path(tmp) / "sessions")
         self.assertIn("no name in Claude Code's session registry [abc]", unnamed)
         self.assertIn("not found in Claude Code's session registry [zzz]", missing)
         for got in (unnamed, missing):

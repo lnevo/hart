@@ -24,10 +24,7 @@ import ship_locks  # noqa: E402
 import worktree_list as WL  # noqa: E402
 
 GONE = ("worktree_mirrors", "land_main_red", "land_wait", "ready", "land")
-KEPT = (
-    "worktree_list",
-    "orient_desk",
-)
+KEPT = ("worktree_list",)
 LOAD = """
 import importlib, sys
 sys.path[:0] = [{agent!r}, {repo!r}, {status!r}]

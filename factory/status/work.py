@@ -5,10 +5,10 @@ Nothing here is typed by a coordinator. Sources:
   the event log         factory/agent/events.py (~/.cache/hart/events/*.jsonl)
   GitHub                one `gh pr list` call: open and recent PRs, their branches and merges
   crew notes            one `gh api` call: each cloud or Windows Engineer's NOTES.md, or its comment on #2780 (engineer.py)
-  wiki/projects/*.md    on origin/main: each project's title, Status line and Lead line (or old Coordinator line)
+  wiki/projects/*.md    on origin/main: each project's title and Status line
   hook blocks           ~/.cache/hart/hooks/blocks*.jsonl
 
-  job records           factory/repo/job_record.py (~/.cache/hart/jobs/<id>.json): one per job
+  job records           factory/repo/job_record.py (~/.cache/hart/jobs/<id>.json): one per job, and leads/ for each project's leads
 
 A lane's state, ETA and PRs come from its job records and GitHub (job_lanes.py); a PR with no record shows from GitHub alone.
 
@@ -51,6 +51,7 @@ import events
 import gh_gate
 import github_prs
 import job_lanes
+import job_record
 import lane_waits
 import merge_flow
 import merge_local
@@ -139,7 +140,7 @@ class Logs:
     main: dict[str, Any] | None = None
     archived: dict[str, str] | None = None
     asked: list[dict[str, Any]] | None = None
-    coordinators: list[dict[str, Any]] | None = None
+    leads: list[job_record.Lead] = field(default_factory=list)
     flow: list[dict[str, Any]] | None = None
     files: Callable[[int], list[str]] | None = None  # why: a merged PR's files, for owners.by_files
     late_bodies: Callable[[date], list[dict[str, Any]]] | None = None  # why: bodies of merges the PR read missed
@@ -222,7 +223,7 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
     starts = {pid: lane_cells(t, STARTS_COLUMNS) for pid, t in {**(logs.archived or {}), **logs.pages}.items()}
     topics = proposed.topics(prs, logs.pages, now)  # why: D1214-d939: on the bodies as GitHub holds them
     prs = proposed.adopt(prs, logs.pages)
-    read = (logs.pages, logs.archived or {}, logs.coordinators or [])
+    read = (logs.pages, logs.archived or {}, logs.leads)
     projects = job_lanes.build_projects(unsampled, prs if prs_ok else None, *read, now, logs.jobs)
     unowned.label_proposed(projects, proposed.by_pr(topics))
     waves.split_dependabot(projects, prs, now, Project, Lane)
@@ -316,8 +317,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             ask_since = (now - timedelta(days=decisions.LOOKBACK_DAYS)).date()
             asked = [e for e in events.read(ask_since) if e["kind"] in ("ask", "answer")]
-            coordinators = list(events.read(date.min, kinds=("coordinator",)))  # why: a takeover holds at any age
-        return evs, pages, archived, asked, coordinators
+        return evs, pages, archived, asked
 
     def timed(name: str, fn: Callable[[], Any]) -> Any:
         with steps.step(name):
@@ -331,7 +331,7 @@ def main(argv: list[str] | None = None) -> int:
         f_flow = pool.submit(timed, "host.github.merge_flow", lambda: read_flow(now))
         f_crew = pool.submit(timed, "host.github.crew", lambda: engineer.tell(now))
         f_jobs = pool.submit(timed, "work.jobs", lambda: job_lanes.read(REPO))
-        evs, pages, archived, asked, coordinators = f_logs.result()
+        evs, pages, archived, asked = f_logs.result()
         prs, main, flow, jobs = f_prs.result(), f_ci.result(), f_flow.result(), f_jobs.result()
         told = f_crew.result()
     if flow is not None:
@@ -340,7 +340,7 @@ def main(argv: list[str] | None = None) -> int:
         pages.update(unowned.pr_pages(prs or [], {**archived, **pages}, pr_lane, github_prs.page_reader(str(REPO))))
     logs = Logs(
         evs, prs, pages, hook_blocks(since=now - timedelta(days=BLOCK_DAYS)), main, archived,
-        asked=asked, coordinators=coordinators, flow=flow, jobs=jobs, crew=engineer.crew(told, now),
+        asked=asked, leads=job_record.leads(), flow=flow, jobs=jobs, crew=engineer.crew(told, now),
         told=told, registry=doing.registry(),
         files=owners.merged_files(REPO), late_bodies=late_bodies,
     )  # fmt: skip
