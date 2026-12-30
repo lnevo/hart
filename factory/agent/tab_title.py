@@ -116,6 +116,18 @@ def claim(title: str, env: Mapping[str, str] | None = None, registry: Path | Non
     return rec
 
 
+def keep(session: str, env: Mapping[str, str] | None = None) -> str:
+    # why: a session that cleared itself goes on with its work, so its title stays, under the new session id
+    env = os.environ if env is None else env
+    pid = env.get("CLAUDE_PID", "").strip()
+    path = titles_dir(env) / f"{pid}.json"
+    if not pid.isdigit() or (rec := read_record(path)) is None:
+        return ""
+    write_text_atomic(path, json.dumps(rec._replace(session=session)._asdict()))
+    set_title(rec.title, env)
+    return rec.title
+
+
 def forget(env: Mapping[str, str] | None = None) -> None:
     env = os.environ if env is None else env
     pid = env.get("CLAUDE_PID", "").strip()

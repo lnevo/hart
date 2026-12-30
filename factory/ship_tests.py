@@ -16,6 +16,7 @@ from typing import NamedTuple
 
 from ship_base import PY, ShipError, clean_env, paths, say
 from ship_tidy import SUBMODULES
+from worktree_mirrors import checked_out
 
 RUNNER = "factory/agent/run_tests.py"
 OPS_VENV = "ops/hart-ops/.venv"
@@ -187,12 +188,12 @@ def chosen_tests(repo: Path, base: str) -> list[str]:
 
 
 def no_submodule(repo: Path) -> list[str]:
-    return [rel for rel in SUBMODULES if not (repo / rel / ".git").exists()]
+    return [rel for rel in SUBMODULES if not checked_out(repo, rel)]
 
 
 def lacking(repo: Path, tests: list[str]) -> str:
     # why: every chosen test runs; which ones need the submodule or the ops packages is not guessed
-    build = {rel: "make wt-submodules" for rel in no_submodule(repo)}
+    build = {rel: "its checkout failed (warning above); the next make ready tries again" for rel in no_submodule(repo)}
     if any(t.startswith("ops/hart-ops/tests/") for t in tests) and not (repo / OPS_VENV / "bin/python").is_file():
         pip = f"{OPS_VENV}/bin/pip install -r ops/hart-ops/requirements.txt"
         build[OPS_VENV] = f"python3 -m venv {OPS_VENV} && {pip}"

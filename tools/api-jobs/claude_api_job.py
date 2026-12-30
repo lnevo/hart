@@ -217,7 +217,7 @@ def launch(a: argparse.Namespace) -> int:
     jobdir = ROOT / job_id
     jobdir.mkdir(parents=True, exist_ok=True)
     (jobdir / "prompt.md").write_text(prompt)
-    # why: a missing key must fail before make wt, so the queue's short startup wait sees the exit (budget-controls L4)
+    # why: a missing key must fail before make wt, so a refused job leaves no worktree
     try:
         read_key()
     except Refused:

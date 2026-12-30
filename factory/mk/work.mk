@@ -90,11 +90,12 @@ sync-main:  ## Merge origin/main into this worktree
 wt-sweep:  ## Run the worktree sweep now
 	@$(PY) factory/ship.py sweep
 
-land:  ## The lead arms auto-merge on one PR: PR=N
+land:  ## The lead lands one PR, start to end: PR=N
 	@$(py_guard)
 	@test -n $(call sh_arg,PR) || { echo 'make land: set PR=N' >&2; exit 2; }
 	@$(PY) -I factory/land/ship.py land --pr $(call sh_arg,PR)
+	@$(PY) factory/ship.py land-wait --pr $(call sh_arg,PR)
 
-land-wait:  ## Wait for a landed PR's merge and main's run, remove its worktree: PR=N
+land-wait:  ## Take up again a make land that was stopped after it armed: PR=N
 	@test -n $(call sh_arg,PR) || { echo 'make land-wait: set PR=N' >&2; exit 2; }
 	@$(PY) factory/ship.py land-wait --pr $(call sh_arg,PR)

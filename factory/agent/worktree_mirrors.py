@@ -1,9 +1,14 @@
 from __future__ import annotations
 
 import os
+import subprocess
+import sys
+import time
 from pathlib import Path
 
 MIRRORS = ("media", "ops/car-cards", "ops/hart-ops/.venv")
+SUBMODULES = ("external/model-railroad-skills",)
+RETRY = 600  # why: seconds; longer than a checkout may run, and a failed one is not started at every Bash call
 WORKTREES = os.sep + os.path.join(".claude", "worktrees") + os.sep
 EXCLUDE_HEADER = "# agent worktree mirror links (factory/ship.py)"
 
@@ -55,12 +60,51 @@ def link_mirrors(tree: Path, main: Path, common: Path | None = None) -> list[str
     return linked
 
 
+def git_dir(folder: Path) -> Path:
+    link = folder / ".git"
+    return link if link.is_dir() else folder / link.read_text(encoding="utf-8").removeprefix("gitdir:").strip()
+
+
+def checked_out(tree: Path, rel: str) -> bool:
+    return (tree / rel / ".git").exists() and (git_dir(tree / rel) / "index").exists()  # why: git writes it last
+
+
+def unfinished(tree: Path) -> list[str]:
+    # why: a commit without the submodule has no folder for it, so nothing to check out
+    return [rel for rel in SUBMODULES if (tree / rel).is_dir() and not checked_out(tree, rel)]
+
+
+def submodule_lock(tree: Path) -> Path:
+    return git_dir(tree) / "hart-submodules.lock"
+
+
+def start_submodules(tree: Path) -> bool:
+    # why: detached, as a checkout may take a minute; ship.py holds the lock while it runs and make ready waits for it
+    script, lock = tree / "factory/ship.py", submodule_lock(tree)
+    if not script.is_file() or not unfinished(tree):
+        return False
+    if lock.exists() and time.time() - lock.stat().st_mtime < RETRY:
+        return False
+    lock.touch()
+    subprocess.Popen(
+        [sys.executable, str(script), "submodules"],
+        cwd=tree,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    return True
+
+
 def link_for(cwd: str | Path) -> list[str]:
     found = worktree_of(cwd)
     if found is None:
         return []
     tree, main = found
     linked = link_mirrors(tree, main)
-    if not linked:
-        return []
-    return [f"Linked {', '.join(f'{rel}/' for rel in linked)} from the main checkout into {tree.name} (read only use)."]
+    names = ", ".join(f"{rel}/" for rel in linked)
+    said = [f"Linked {names} from the main checkout into {tree.name} (read only use)."] if linked else []
+    if start_submodules(tree):
+        said.append(f"The submodules of {tree.name} are being checked out; make ready waits for them.")
+    return [" ".join(said)] if said else []

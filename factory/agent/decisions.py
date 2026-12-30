@@ -51,7 +51,7 @@ PAGE_DEFAULT = ["Answer it now (the owner's words go in NOTE)", "Not now: leave 
 CARD_URL = "https://www.hartrailroad.com/admin/#decisions"
 HELD_BACK = "A question held back from the public page ({flag}); the session the owner talks to asks it."
 ORIENT_HEAD = (
-    "Owner questions waiting ({n}; the session the owner talks to asks them, make answer records the pick; "
+    "Owner questions waiting ({n}; the session the owner talks to asks them, and the pick records itself; "
     "make answer-status ID=<id> before re-asking one older than a few minutes):"
 )
 CLOSED_HEAD = "Owner questions answered elsewhere (dismiss any open prompt for them; do not ask them again):"

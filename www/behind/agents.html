@@ -99,7 +99,7 @@
       </nav></div>
       <div data-lang-zone="note"><p class="section-note">
         An agent is an AI helper that does one job on the railroad’s files. Claude agents do most of the work on them.
-        The owner decides safety, live changes to the railroad, new looks and deletions. This page shows the setup on
+        The owner decides safety, live changes to the railroad, new looks and removal of data or a built feature. This page shows the setup on
         30 December 2026.
       </p></div>
       <div class="ag-fig" id="route" role="img" aria-label="Track diagram of how a change moves: a task starts, gets its own copy of the files, is built, opens a pull request, is reviewed, joins main and is deployed"><svg id="rs"></svg></div>
@@ -141,7 +141,7 @@
       <p>The project lead runs <code>make land</code>. For a change outside any project, the session that takes it up runs it. Builders never merge changes. For risky files such as hooks, landing code and deploy scripts, the command refuses a pull request unless it names a high-effort review.</p>
       <p><code>make land</code> turns on automatic merging. GitHub adds the change when its <code>check</code> passes. While the check on <code>main</code> is failing, <code>make land</code> accepts just the fix.</p>
       <p>The check asks whether adding the change would break <code>main</code>. It builds what the repository ships, validates data, scans changed files for private information and runs fast guard checks.</p>
-      <p>Delivery is a separate step called a deploy. Once a website change passes on <code>main</code>, <code>make land-wait</code> deploys it. The full website build and link checks run at deploy time. Website deploys leave the layout alone.</p>
+      <p>Delivery is a separate step called a deploy. Once a website change passes on <code>main</code>, <code>make land</code> deploys it. The full website build and link checks run at deploy time. Website deploys leave the layout alone.</p>
       </section>
       <section class="ag-sec" id="owner">
       <h2>The layout and the owner</h2>
@@ -210,7 +210,7 @@
       <p>The project’s yardmaster lines the route [<code>make land</code>]. For a change outside any project, the session that takes it up lines it. Building crews never clear their own trains onto the main line. For risky files such as derails, landing code and deploy scripts, the train is held unless its paperwork names a high-effort review.</p>
       <p>Once the route is lined, GitHub clears the train automatically when it passes inspection [<code>check</code>]. While the main line fails inspection, the yardmaster can line the route just for the repair.</p>
       <p>The inspection asks whether the train would break the main line. It builds what the repository ships, validates data, scans changed files for private information and runs fast guard inspections.</p>
-      <p>Delivery is a separate move. Once a website change passes inspection on the main line, <code>make land-wait</code> delivers it. The full website build and link inspections run at delivery time. Website deliveries go round the layout.</p>
+      <p>Delivery is a separate move. Once a website change passes inspection on the main line, <code>make land</code> delivers it. The full website build and link inspections run at delivery time. Website deliveries go round the layout.</p>
       </section>
       <section class="ag-sec" id="owner">
       <h2>The layout token and the owner</h2>

@@ -561,7 +561,7 @@ def recap(payload: Mapping[str, Any], w: World) -> str:
         return ""
     write_json(marker_path(pid, w.env), {**marker, "used": w.now().isoformat(timespec="seconds"), "by": new})
     head = "Recap from before /clear (the handover this session wrote with make clear-ready)"
-    return f"{head}; first set your tab title again with make tab TITLE=...:\n\n{text}"
+    return f"{head}:\n\n{text}"
 
 
 def main(argv: list[str] | None = None) -> int:

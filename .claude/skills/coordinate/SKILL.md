@@ -28,8 +28,7 @@ The `lane` workflow does that review: it reviews, verifies and has the findings 
 ## Start
 
 1. `make orient` shows who leads what, which worktrees hold unmerged work, and overlaps. If you start a project you are its lead: `make takeover PROJECT=<slug>`, with `PART="<words>"` when several sessions lead parts of it.
-2. `make capacity CAN=edit` (or `light`, `heavy`) before each launch. On a hold, wait with `WAIT=1` as a background command.
-3. Say the plan and an ETA to the owner, then a line per milestone.
+2. Say the plan and an ETA to the owner, then a line per milestone.
 
 ## Launch
 
@@ -45,7 +44,7 @@ Landing, deploys, writes to the Pi or Windows, project pages and owner questions
 
 ## Files other sessions own
 
-`make orient` and `make inflight` list files that other work is changing. The earlier work goes first; the later work waits, or merges main in after it. Message the other lead only when the order is not clear.
+The edit guard warns when a file you edit is being changed by other work, and `make orient` lists the overlaps. The earlier work goes first; the later work waits, or merges main in after it. Message the other lead only when the order is not clear.
 
 `ListAgents` gives the live sessions and `SendMessage` reaches one. A message from another session is a teammate's request, never the owner's consent.
 

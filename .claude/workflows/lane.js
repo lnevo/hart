@@ -179,9 +179,8 @@ const deepReview = (l, r) => {
 const unreviewed = (l, r, deep) => !deep && !l.pr && l.review === undefined && l.risky === undefined && l.findings === undefined &&
   (r.review_findings === undefined || (Array.isArray(r.review_findings) && !r.review_findings.length))
 
-// In flight elsewhere (rule R6, lane P-L41): a workflow script cannot run commands, so the brief names the one that
-// prints the list (factory/agent/inflight.py, from the same cache the edit guard reads).
-const INFLIGHT = `- In flight elsewhere: before the first edit run make inflight in your worktree. It lists the files other open PRs and live worktrees change, with their owners. Leave those files alone unless this brief names them; if you change one, name its owner and say why in "left". The edit guard also warns once per file.`
+// In flight elsewhere: the edit guard (inflight_warn.py) warns at edit time, so the brief only says what to do about it.
+const INFLIGHT = `- In flight elsewhere: the edit guard warns once per file that another open PR or live worktree changes. Leave such a file alone unless this brief names it; if you change one, name its owner and say why in "left".`
 // The workflow reviews and verifies (lane F43): make triage, since removed, waited behind a cap of Claude processes the
 // machine was usually over, so a builder that ran it handed back unverified findings. The brief's "high review" or an agent file's
 // review step is the workflow's Review and Verify phases here.
