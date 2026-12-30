@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 358" width="680" height="358" role="img" aria-labelledby="t d" font-family="'Helvetica Neue',Helvetica,Arial,sans-serif">
-<title id="t">D6 · Computer-to-railroad interface: LCOS radio network to JMRI over MQTT</title><desc id="d">Block diagram: JMRI talks to an MQTT broker, which talks to the bridge program on a PC, which talks over USB to the bridge node, which talks by radio to the LCOS field nodes wired to the railroad. The bridge program and bridge node firmware were written for HART.</desc>
+<title id="t">D6 · Computer-to-railroad interface: LCOS radio network to JMRI over MQTT</title><desc id="d">Block diagram: JMRI talks to an MQTT broker, which talks to the bridge program on the Raspberry Pi, which talks over USB to the bridge node, which talks by radio to the LCOS field nodes wired to the railroad. The bridge program and bridge node firmware were written for HART.</desc>
 <rect width="680" height="358" fill="#fff"/>
 <rect x="20" y="60" width="170" height="56" rx="3" fill="#e4ebf0" stroke="#121a22"/>
 <text x="105.0" y="79.7" font-size="9.5" text-anchor="middle" font-weight="bold" fill="#121a22">JMRI (Raspberry Pi)</text>
@@ -10,7 +10,7 @@
 <text x="325.0" y="91.2" font-size="9.5" text-anchor="middle" fill="#121a22">Mosquitto</text>
 <text x="325.0" y="102.7" font-size="9.5" text-anchor="middle" fill="#121a22">topics track/...</text>
 <rect x="460" y="50" width="200" height="76" rx="3" fill="#fdf3e3" stroke="#121a22"/>
-<text x="560.0" y="73.9" font-size="9.5" text-anchor="middle" font-weight="bold" fill="#121a22">Bridge program (PC)</text>
+<text x="560.0" y="73.9" font-size="9.5" text-anchor="middle" font-weight="bold" fill="#121a22">Bridge program (Pi)</text>
 <text x="560.0" y="85.4" font-size="9.5" text-anchor="middle" fill="#121a22">serial_to_mqtt.py</text>
 <text x="560.0" y="96.9" font-size="9.5" text-anchor="middle" fill="#121a22">serial lines &lt;-&gt; MQTT topics</text>
 <text x="560.0" y="108.4" font-size="9.5" text-anchor="middle" fill="#121a22">built for HART</text>

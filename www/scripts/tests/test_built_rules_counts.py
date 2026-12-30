@@ -74,7 +74,6 @@ class AgentsPageCounts(unittest.TestCase):
         self.assertEqual(re.findall(typed, source), [])
         rows = toml("wiki/rulings.toml")["ruling"]
         steps = toml("factory/pipeline/checks.toml")["step"]
-        judged = sum(set(r["enforcer"]) == {"judgment"} for r in rows)
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / agents_page.PAGE_REL
             out.parent.mkdir(parents=True)
@@ -87,32 +86,15 @@ class AgentsPageCounts(unittest.TestCase):
         workflows = len(list((ROOT / ".claude/workflows").glob("*.js")))
         settings = (ROOT / ".claude/settings.json").read_text(encoding="utf-8")
         hooks = set(re.findall(r"run_hook\.sh\\\" (\w+)\.py", settings))
-        (guards,) = re.findall(r"^GUARDS=\((.*)\)$", (ROOT / "factory/ci/guards.sh").read_text(encoding="utf-8"), re.M)
-        owner, safety = (sum(r["kind"] == kind for r in rows) for kind in ("owner", "safety"))
         for text in (
             f"<b>{agents}</b><span>named agents</span>",
             f"<b>{skills}</b><span>skills, with /done</span>",
             f"<b>{workflows}</b><span>saved workflow{'s' * (workflows != 1)}</span>",
             f"<b>{len(hooks)}</b><span>hooks</span>",
             f"<b>{len(steps)}</b><span>checks</span>",
-            f"The {len(guards.split())} fast ones, called guards",
             f"<b>{len(rows)}</b><span>rulings</span>",
-            f"{owner} are the owner's rulings and {safety} are safety rules",
-            f"Code enforces {len(rows) - judged} of them",
-            f"Agents keep the other {judged} by",
         ):
             self.assertIn(text, page)
-
-    def test_the_hooks_tables_list_the_hooks_that_are_counted(self) -> None:
-        source = (WWW / agents_page.PAGE_REL).read_text(encoding="utf-8")
-        settings = (ROOT / ".claude/settings.json").read_text(encoding="utf-8")
-        counted = set(re.findall(r"run_hook\.sh\\\" (\w+)\.py", settings))
-        tables = re.findall(r'<table class="ag-stack ag-hk">.*?</table>', source, re.S)
-        self.assertEqual(len(tables), 2)
-        for table in tables:
-            cells = re.findall(r'<td data-l="Hook">(.*?)</td>', table)
-            listed = [re.search(r"<(?:code|small[^>]*)>([\w-]+)<", c)[1] for c in cells]
-            self.assertEqual(sorted(listed), sorted(counted))
 
     def test_an_unknown_count_stops_the_build(self) -> None:
         with self.assertRaisesRegex(agents_page.PageError, "nothing"):

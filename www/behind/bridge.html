@@ -70,8 +70,8 @@
       <h2 id="the-bridge">The bridge</h2>
       <p>
         The computer that runs JMRI (the layout control program) has no radio. The bridge is one more
-        Arduino Nano with the same radio, plugged into a PC by USB. It joins the LCOS network as a node
-        and hears what the others say. A small Python program on the PC passes each message to MQTT.
+        Arduino Nano with the same radio, plugged into the Raspberry Pi by USB. It joins the LCOS network as a node
+        and hears what the others say. A small Python program on the Pi passes each message to MQTT.
         MQTT is a light message service, and a program called the broker passes its messages along.
         JMRI is connected to it too.
       </p>
@@ -79,7 +79,7 @@
         <li>Nodes on the layout</li>
         <li>Radio</li>
         <li>Arduino Nano</li>
-        <li>USB to the PC</li>
+        <li>USB to the Pi</li>
         <li>MQTT</li>
         <li>JMRI</li>
       </ol>
@@ -95,13 +95,13 @@
 
       <h2 id="keeping-the-link-alive">Keeping the link alive</h2>
       <p>
-        The PC checks in with the Nano every few seconds. If the radio link drops, the bridge signs back
-        up with the nodes on its own. A lamp on the dispatcher's panel shows whether LCOS is connected.
+        The Pi checks in with the Nano every few seconds. If the radio link drops, the bridge signs back
+        up with the nodes on its own. A lamp on JMRI's track panel shows whether LCOS is connected.
       </p>
 
       <h2 id="open-source">Open source</h2>
       <p>
-        The bridge firmware and the PC program are not specific to this layout. They work on any LCOS
+        The bridge firmware and the Pi program are not specific to this layout. They work on any LCOS
         layout with a JMRI MQTT connection. The code is on GitHub:
         <a href="https://github.com/lnevo/LCOS_ESP32_MQTT_Client">LCOS_ESP32_MQTT_Client</a>.
       </p>
