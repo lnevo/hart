@@ -59,7 +59,7 @@ A lane ships with one `make ready TITLE=... BODY_FILE=...` (`FILES=` and `MSG=` 
 
 1. commits every changed file, new ones included;
 2. merges `origin/main` when the branch is behind it;
-3. runs the private host values test (one test of `tools/hosts/tests/test_load_env.py`, skipped where `hart.env` is missing), the public-text check, the unit tests that directly use a changed file (`factory/ship_tests.py`; none for a Markdown-only change) and the golden compare, which builds the site when a changed file feeds it (no portal check);
+3. runs the private host values test (one test of `tools/hosts/tests/test_load_env.py`, skipped where `hart.env` is missing), the public-text check, the unit tests that use a changed file, directly or through other files (`factory/ship_tests.py`; none for a Markdown-only change) and the golden compare, which builds the site when a changed file feeds it (no portal check);
 4. for a change that is not docs only: when a changed path feeds a check step that reads a private file (`factory/ci/changed_kind.py --private`; today the AnyRail plan), runs the plan checks on dev (`factory/ship_plan.py`, D1220-9fd5 A): the plan jobs and the unit tests that skip without the plan;
 5. pushes, and opens or updates the PR. A change that is not docs only opens as a draft until GitHub's `check` passes.
 
