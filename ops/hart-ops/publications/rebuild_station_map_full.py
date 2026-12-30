@@ -217,8 +217,8 @@ def _draw_west_yard(pen: _Pen, a: Anchors) -> None:
     pen.line((a.x_east_ladder, S[0]), (a.x_lead_sw, S[0]))  # S-R on to Main East's switch
     pen.line(plane, me_corner)
     pen.line(me_corner, (a.turn_x, ME_HI))
-    pen.lab((a.xb + 150, W0 - 18), "West Lead", f.track)
-    pen.lab((a.xb + 205, ME_HI - 18), "Main East", f.track)
+    pen.lab((a.xb + 150, W0 - 18), bare("N0105"), f.track)
+    pen.lab((a.xb + 205, ME_HI - 18), bare("N0092"), f.track)
 
 
 def _draw_barn(pen: _Pen, a: Anchors) -> None:
@@ -346,11 +346,11 @@ def _draw_main_east_low(pen: _Pen, a: Anchors, me_foot: Point) -> None:
     pen.lab(((me_foot[0] + me_turn_x) / 2, ME_LOW - 18), bare("N0098"), f.track)
 
     pen.line((a.x_lead_sw, Y0 + P_GAP), (a.x_end, Y0 + P_GAP))
-    pen.lab((a.x_lead_sw + 120, S[0] - 18), "Main East", f.track)
-    # Main West names along the top.
+    pen.lab((a.x_lead_sw + 120, S[0] - 18), bare("N0093"), f.track)
+    # Main West, twice, and West Ext along the top.
     pen.lab((a.xb + 470, Y0 - 18), bare("N0099"), f.track)
     pen.lab(((a.x_west_ladder + a.x_east_ladder) / 2, Y0 - 18), bare("N0099"), f.track)
-    pen.lab((a.xp - 330, Y0 - 18), "Main West", f.track)
+    pen.lab((a.xp - 330, Y0 - 18), bare("N0108"), f.track)
 
 
 def _draw_shenango(pen: _Pen, a: Anchors) -> None:

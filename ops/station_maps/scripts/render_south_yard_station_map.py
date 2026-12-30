@@ -100,7 +100,9 @@ TRACK_NAMES = (
 OLD_LABELS = (
     (201, 199, 108, 16),  # West Lead
     (350, 392, 88, 32),  # Barn (under Main East)
+    (206, 345, 101, 16),  # Main East, Plane to Barn
 )
+EAST_EXT_AT = (256, 353)  # centre of the covered Main East name
 # Cover padding around each kind of old mark.
 PAD_BADGE, PAD_EH_STUB, PAD_LABEL = 8, 2, 3
 
@@ -151,6 +153,7 @@ def cover_old_marks(d: ImageDraw.ImageDraw) -> None:
         d.rectangle([x0, y - TRACK_NAME_HALF_H, x1, y + TRACK_NAME_HALF_H], fill=WHITE)
     for y, name in TRACK_NAMES:
         d.text((TRACK_NAME_X, y), name, font=f_name, fill=INK, anchor="lm")
+    d.text(EAST_EXT_AT, bare("N0092"), font=f_name, fill=INK, anchor="mm")
 
 
 def draw_engine_house(d: ImageDraw.ImageDraw) -> None:
