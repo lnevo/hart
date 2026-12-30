@@ -27,7 +27,6 @@ import site_package  # noqa: E402
 from site_package import ViewError, write  # noqa: E402
 
 PORTAL = Path(__file__).resolve().parent.parent
-BUILD = "make site-data"
 
 
 # why: the rule page's data carries rule text, so it sits under admin/, which the site serves only after sign-in

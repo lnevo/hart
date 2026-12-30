@@ -376,7 +376,6 @@ class FullBuild(_Repo):
             mock.patch.object(build.share_cards, "load_links", return_value={}),
             mock.patch.object(build, "BUILT_PAGES", {"library/map.html": lambda: _page("Map — HART", "<h1>Map</h1>")}),
             mock.patch.object(build, "TRACKED_PAGES", []),
-            mock.patch.object(build, "PACKAGE", Path(self._tmp.name) / "site-package"),
         ):
             patch.start()
             self.addCleanup(patch.stop)

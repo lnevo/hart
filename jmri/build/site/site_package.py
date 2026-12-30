@@ -174,7 +174,7 @@ def write(out: Path, text: str) -> None:
 def build_tracked(rel: str) -> dict[str, bytes]:
     try:
         got = TRACKED[rel]()
-    except (*ERRORS, ViewError) as err:
+    except (*ERRORS, ViewError, ValueError) as err:
         raise ViewError(f"Cannot build {rel}:\n{err}") from err
     if isinstance(got, dict):
         return got

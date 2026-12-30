@@ -29,6 +29,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -128,7 +129,6 @@ from portal_search_index import (  # noqa: E402,F401
 # (jmri/build/site/site_package.py) and taken from it.
 BUILT_PAGES = site_views.VIEWS
 TRACKED_PAGES = list(site_package.TRACKED)
-PACKAGE = site_package.FOLDER
 # Build scripts, the owner's review desk, and pages that only work at the layout (localhost tools,
 # workspace pointers) stay off the public site.
 SKIP_DIRS = {Path("scripts"), Path("review"), Path("review-data"), Path("tools"), Path("reference")}
@@ -311,12 +311,18 @@ def _refresh_tables_page(dest_root: Path) -> None:
 
 
 def _build_pages(dest: Path) -> bool:
+    # why: a folder of this run's own, so a preview building site-package/ meanwhile cannot half-write what is published
+    with tempfile.TemporaryDirectory() as folder:
+        return _pages_from_package(dest, Path(folder))
+
+
+def _pages_from_package(dest: Path, package: Path) -> bool:
     """Stage 1b: build the site package and copy its files into the tree; a view it does not hold is written from its
     builder. False (said on stderr) when a builder fails or returns nothing, when a view is already in the tree (it
     would be committed again, or named in the manifest), or when a written view does not read back as built: a build
     never publishes a stale or missing page in its place."""
     packed = {rel: make for rel, make in BUILT_PAGES.items() if rel in site_package.VIEWS}
-    made, failed = site_package.build_folder(PACKAGE, packed, TRACKED_PAGES)
+    made, failed = site_package.build_folder(package, packed, TRACKED_PAGES)
     if failed:
         print("\n".join(failed), file=sys.stderr)
         return False
@@ -332,7 +338,7 @@ def _build_pages(dest: Path) -> bool:
         try:
             if rel in packed:
                 out.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(PACKAGE / rel, out)
+                shutil.copyfile(package / rel, out)
             else:
                 site_views.write(out, site_views.build(rel, make))  # writes, then reads back
         except site_views.ViewError as e:
@@ -342,8 +348,8 @@ def _build_pages(dest: Path) -> bool:
     for rel in made:
         out = dest / rel
         # why: a committed copy the site publishes gives way to the package's; an equal one keeps its mtime
-        if rel not in packed and out.is_file() and out.read_bytes() != (PACKAGE / rel).read_bytes():
-            shutil.copyfile(PACKAGE / rel, out)
+        if rel not in packed and out.is_file() and out.read_bytes() != (package / rel).read_bytes():
+            shutil.copyfile(package / rel, out)
     return True
 
 

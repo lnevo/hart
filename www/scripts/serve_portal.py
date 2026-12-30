@@ -3,7 +3,7 @@
 
 The site package (jmri/build/site/site_package.py: the files made from railroad data) is built at start and served
 from its folder, and the rule page's data is built into www/, so the preview never shows a missing or stale one; one
-that cannot be built is removed and named, with the command that says why (make site-data). Restart the preview to
+that cannot be built is removed and named, with why; fix the source and restart the preview. Restart it too to
 see an edit of a file the package also holds (data/publications.json, a crew map page).
 The gitignored build-times feed is copied in at start too (build_times_last.place).
 """
@@ -64,8 +64,9 @@ class PortalHandler(SimpleHTTPRequestHandler):
         rel = asked.removeprefix("/www/")
         if asked.startswith("/www/"):
             page = f"{rel}index.html" if rel.endswith("/") else rel
-            held = site_package.FOLDER / page
-            if page in site_package.VIEWS or page in site_package.TRACKED or held.is_file():
+            held = Path(os.path.normpath(site_package.FOLDER / page))
+            inside = held.is_relative_to(site_package.FOLDER)
+            if inside and (page in site_package.VIEWS or page in site_package.TRACKED or held.is_file()):
                 return str(held)
         source = PUBLISHED.get(rel)
         return str(ROOT / source) if source else super().translate_path(path)
@@ -104,7 +105,7 @@ class PortalHandler(SimpleHTTPRequestHandler):
         return True
 
     def do_HEAD(self) -> None:
-        if self._local_host():
+        if self._local_host() and self._servable_path():
             super().do_HEAD()
 
     def do_GET(self) -> None:
@@ -404,7 +405,7 @@ def main() -> int:
         print("\n".join(failed), file=sys.stderr)
         print(
             f"NOT SERVED: {len(failed)} of {len(built)} built files (pages that read them show an "
-            f"error); fix the source and run {site_views.BUILD}",
+            f"error); fix the source and restart the preview",
             file=sys.stderr,
             flush=True,
         )

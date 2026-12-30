@@ -39,7 +39,7 @@ The graph is now a view too: `pipeline_map.json` and its `pipeline-map` merge dr
 
 ## Amendment 2026-12-29: the site package
 
-The views made from railroad data, and the committed files built from it, are gathered in one gitignored folder, `site-package/` (`make site-package`, `jmri/build/site/site_package.py`, which now holds their list; `www/scripts/site_views.py` keeps the rule page's data). The site build and the local preview take them from the folder, so the preview no longer serves the copies in `www/` (D1229-fc4e).
+The views made from railroad data, and the committed files built from it, are gathered in one gitignored folder, `site-package/` (`make site-package`, `jmri/build/site/site_package.py`, which now holds their list; `www/scripts/site_views.py` keeps the rule page's data). The site build (from a temporary folder of its own) and the local preview take them from the package, so the preview no longer serves the copies in `www/` (D1229-fc4e).
 
 ## Amendment 2026-12-25: the build-times feed
 

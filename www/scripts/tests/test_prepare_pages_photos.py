@@ -213,10 +213,7 @@ class BuiltPages(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        for patch in (
-            mock.patch.object(build, "PACKAGE", Path(folder.name)),
-            mock.patch.object(build, "TRACKED_PAGES", []),
-        ):
+        for patch in (mock.patch.object(build, "TRACKED_PAGES", []),):
             patch.start()
             self.addCleanup(patch.stop)
 

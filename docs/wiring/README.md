@@ -230,7 +230,7 @@ What stands between the main and upper levels' draft wiring and their being in s
 ```bash
 make panels    # runs build_device_map.py (device-map step): the device master's wiring cells, the lower level's from wiring.csv
 python3 docs/wiring/scripts/write_inventory.py        # v86 (factory/check.sh fails while it is stale)
-make site-data                                 # the website's wiring viewer data, for the local preview (not committed, ADR-036)
+make site-data                                 # the website's wiring viewer data in www/, for a plain web server; serve_portal.py builds its own at start
 # needs python-pptx:
 python3 docs/wiring/scripts/create_wiring_schematic_ppt.py
 ```

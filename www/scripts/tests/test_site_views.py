@@ -165,7 +165,7 @@ class ServePortalStart(unittest.TestCase):
         _, err = self.start(["Cannot build data/layout-index.json:\nmissing panel"])
         self.assertIn("Cannot build data/layout-index.json", err)
         self.assertIn("NOT SERVED", err)
-        self.assertIn("make site-data", err)
+        self.assertIn("restart the preview", err)
 
 
 class PngStamp(unittest.TestCase):
