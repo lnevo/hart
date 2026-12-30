@@ -1,6 +1,7 @@
 """sts_push.py: the diff, the confirmed writes and the after-session review, on a fake stack (no network)."""
 
 import contextlib
+import csv
 import io
 import json
 import os
@@ -313,6 +314,13 @@ class TheCommittedMasters(unittest.TestCase):
         # make sts-review lists where they differ; a difference there is the owner's to decide.
         plan = sts_push.plan_from(sts_snapshot.SNAPSHOT_DIR, sts_snapshot.master_kinds())
         self.assertTrue(all(c.sendable or c.blocked for c in plan.changes))
+
+    def test_amounts_and_intervals_are_in_order(self):
+        with sts_snapshot.SHIPMENTS_MASTER.open(encoding="utf-8", newline="") as fh:
+            rows = list(csv.DictReader(fh))
+        for row in rows:
+            self.assertLessEqual(float(row["min_interval"]), float(row["max_interval"]), row["code"])
+            self.assertLessEqual(int(row["min_amount"]), int(row["max_amount"]), row["code"])
 
 
 if __name__ == "__main__":
