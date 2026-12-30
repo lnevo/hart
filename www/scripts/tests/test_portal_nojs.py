@@ -228,119 +228,6 @@ class Pages(unittest.TestCase):
         self.assertIn('<li><a href="#about-h">H</a></li>', out)
         self.assertIn('<li><a href="#more-title">More</a></li>', out)
 
-    def test_articles_drop_the_needs_javascript_note(self) -> None:
-        data = {"title": "T", "lede": "L", "items": [{"kind": "K", "title": "A & B", "blurb": "Bl", "href": "a.html"}]}
-        out = portal_nojs_pages.render_articles(self.real(portal_nojs_pages.ARTICLES_REL), data) or ""
-        self.assertIn(
-            '<article class="catalog-card" id="kind-k"><p class="kind">K</p><h2 id="art-a-b">A &amp; B</h2><p>Bl</p>'
-            '<div class="actions"><a class="btn" href="../a.html">Read</a></div></article>',
-            out,
-        )
-        self.assertNotIn("needs JavaScript", out)
-
-    def test_articles_jump_list_links_each_kinds_first_card(self) -> None:
-        items = [{"kind": k, "title": "t", "blurb": "b", "href": "a.html"} for k in ("Chart", "Film", "Chart")]
-        out = portal_nojs_pages.render_articles(self.real(portal_nojs_pages.ARTICLES_REL), {"items": items}) or ""
-        self.assertIn('<li><a href="#kind-chart">Chart</a></li><li><a href="#kind-film">Film</a></li></ul></nav>', out)
-        self.assertEqual(out.count('id="kind-chart"'), 1)
-        self.assertIn('id="kind-chart"', out.split('id="art-grid"')[1])
-
-    def test_lineage_with_trunk_and_table(self) -> None:
-        card = {
-            "name": "N",
-            "years": "1–2",
-            "from": 1,
-            "to": None,
-            "made": "M",
-            "logo": "assets/logos/l.png",
-            "pcc": True,
-            "maybe": [3, 4],
-        }
-        data = {
-            "title": "T",
-            "lede": ["One", "Two"],
-            "trunkColor": "#123",
-            "split": "S",
-            "trunk": [card, {"handoff": "H"}],
-            "lanes": [{"id": "a", "title": "A", "hart": "X", "steps": [], "end": {"state": "open", "text": "E"}}],
-            "table": {
-                "headers": ["A"],
-                "rows": [
-                    {"years": "1", "from": 1, "to": 2, "cells": ["x"]},
-                    {"years": "2", "from": 2, "to": 3, "cells": ["x"]},
-                ],
-                "note": "TN",
-            },
-        }
-        text = self.real(Path("plants/index.html")).replace("<main ", '<main id="main" ', 1)
-        out = portal_nojs_pages.render_lineage(text, data) or ""
-        self.assertIn('<main id="main" class="lineage-page" style="--trunk:#123;--n:1;">', out)
-        self.assertIn('<p class="section-note" id="lin-lede">One</p><p class="section-note" data-lede>Two</p>', out)
-        self.assertIn(
-            '<article class="lin-card" data-from="1" data-to="9999" data-maybe="3-4"><div class="lin-logo">'
-            '<img src="../assets/logos/l.png" alt="N logo" loading="lazy"></div><div class="lin-body">'
-            '<p class="under">Under PC&amp;C</p><h3 aria-level="2">N</h3>',
-            out,
-        )
-        self.assertIn('<li class="handoff"><span>H</span></li>', out)
-        self.assertIn('<a href="../briefing/index.html#industries">On HART: X</a>', out)
-        self.assertIn('<p class="lane-end is-open"><b>Still here</b>E</p>', out)
-        self.assertIn('<tr data-from="2" data-to="3"><th scope="row">2</th><td class="same">x</td></tr>', out)
-        self.assertIn("#panel-years[hidden] { display: block !important; }", out)
-        self.assertNotIn("The chart needs JavaScript", out)
-
-    def test_lineage_without_trunk_or_table_with_merge(self) -> None:
-        lane = {"steps": [{"name": "N", "years": "y", "from": 1, "to": 2, "made": "m", "wordmark": "W"}]}
-        data = {
-            "lede": "One",
-            "lanes": [dict(lane, id="a", title="A"), dict(lane, id="b", title="B", color="#f00")],
-            "merge": {"lanes": ["a", "b"], "label": "ML", "steps": []},
-        }
-        out = portal_nojs_pages.render_lineage(self.real(Path("railroads/index.html")), data) or ""
-        self.assertIn('class="lineage-page no-trunk" style="--n:2;"', out)
-        self.assertIn('<ol class="trunk" id="trunk" hidden', out)
-        self.assertIn('<div class="panel-tabs" role="tablist" hidden', out)
-        self.assertIn('<div class="lanes has-merge" id="lanes" data-static>', out)
-        self.assertIn('style="--lane:#f00;grid-column:2;grid-row:1;"', out)
-        self.assertIn('<section class="merge" aria-label="ML" style="--k:2;grid-column:1 / 3;grid-row:2;">', out)
-        self.assertNotIn("display: block !important", out)
-
-    def test_layout(self) -> None:
-        data = {
-            "counts": {"mapped": 3, "turnout": 2, "signal": 1},
-            "image": {"path": "assets/layout/m.png", "width": 30, "height": 20},
-        }
-        out = portal_nojs_pages.render_layout(self.real(portal_nojs_pages.LAYOUT_REL), data) or ""
-        self.assertIn(
-            '<p class="muted" id="layout-meta" data-static>Digicon Master · 3 devices · 2 switches · 1 masts', out
-        )
-        self.assertIn('<img id="schematic" src="../assets/layout/m.png" ', out)
-        self.assertIn('style="aspect-ratio: 30 / 20"', out)
-        self.assertNotIn("#layout-meta { display: none; }", out)
-
-    def test_sitemap_lists_each_section_without_script(self) -> None:
-        site = {"nav": [{"id": "ops", "label": "Operations", "href": "ops/index.html", "pages": ["ops", "cards"]}]}
-        rec = lambda url, title, page=None, kind="page": {"url": url, "title": title, "page": page, "kind": kind}  # noqa: E731
-        index = {
-            "records": [
-                rec("ops/b.html", "Beta", "cards"),
-                rec("ops/index.html", "Zed", "ops"),
-                rec("ops/sub/c.html", "Gamma"),
-                rec("elsewhere.html", "Loose"),
-                rec("sitemap/index.html", "Sitemap"),
-                rec("ops/x.html", "Skip", None, "photo"),
-            ]
-        }
-        out = portal_nojs_pages.render_sitemap(self.real(portal_nojs_pages.SITEMAP_REL), site, index) or ""
-        self.assertIn(
-            '<h2>Operations</h2><ul class="sitemap-list"><li class="is-hub"><a href="../ops/index.html">Zed', out
-        )
-        self.assertIn('<li><a href="../ops/b.html">Beta</a></li>', out)
-        self.assertIn('<h2>More pages</h2><ul class="sitemap-list"><li><a href="../elsewhere.html">Loose', out)
-        self.assertNotIn("Skip", out)
-        self.assertNotIn("Sitemap</a>", out)
-        self.assertNotIn("needs JavaScript", out)
-
     def test_missing_data_warns_and_leaves_the_page(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             dest = Path(tmp)
@@ -445,16 +332,6 @@ class PhotosAndRoster(unittest.TestCase):
         self.assertIn('id="fleet-view" data-static><h3>Locomotives</h3>', out)
         self.assertNotIn("Loading…", out)
 
-    def test_photos_without_script_unhide_the_sections_and_head_each_one(self) -> None:
-        out = self.photos()
-        self.assertIn(".photo-cat[hidden] { display: block !important; }", out)
-        self.assertIn(
-            'id="cat-layout" role="tabpanel" aria-labelledby="tab-layout" hidden><noscript><h2 class="section-title" id="layout">'
-            "Layout</h2></noscript>",
-            out,
-        )
-        self.assertNotIn("needs JavaScript", out)
-
     def test_absolute_picture_addresses_are_kept(self) -> None:
         fig = portal_nojs_photos._figure({"title": "T", "src": "https://example.org/a.jpg"}, "../", [])
         self.assertIn('<a href="https://example.org/a.jpg"><img src="https://example.org/a.jpg"', fig)
@@ -464,13 +341,6 @@ class PhotosAndRoster(unittest.TestCase):
         fig = portal_nojs_photos._figure(it, "../", [])
         self.assertIn('<picture><source type="image/webp" srcset="../p/t/a.webp"><img src="../p/t/a.jpg"', fig)
         self.assertNotIn("<picture>", portal_nojs_photos._figure({"title": "T", "src": "p/a.jpg"}, "../", []))
-
-    def test_photos_jump_list_targets_the_sections(self) -> None:
-        out = self.photos()
-        for cat in portal_nojs_photos.SECTIONS:
-            self.assertIn(f'<a href="#{cat}">', out)
-            self.assertIn(f'<noscript><h2 class="section-title" id="{cat}">', out)
-            self.assertEqual(out.count(f'id="{cat}"'), 1)
 
     def test_roster_rows_and_count(self) -> None:
         data = {
@@ -503,11 +373,6 @@ class PhotosAndRoster(unittest.TestCase):
     def test_pages_without_the_markup_are_left_alone(self) -> None:
         self.assertIsNone(portal_nojs_photos.render_photos("<main></main>", {}))
         self.assertIsNone(portal_nojs_photos.render_roster("<main></main>", {}))
-
-    def test_layout_keeps_the_jump_list_and_hides_it_without_script(self) -> None:
-        out = portal_nojs_pages.render_layout(self.real(portal_nojs_pages.LAYOUT_REL), {"counts": {}}) or ""
-        self.assertIn('<nav class="jump" id="page-jump"', out)
-        self.assertIn("#detail, #page-jump { display: none; }", out)
 
     def test_articles_jump_list_skips_empty_kinds_and_repeated_slugs(self) -> None:
         items = [

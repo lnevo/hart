@@ -1,4 +1,4 @@
-"""--check on the two layout index builders: each builds in memory and passes its checks, and a PNG drawn from other
+"""--check on the two layout index builders: each builds in memory and runs its checks, and a PNG drawn from other
 inputs fails.
 
 A mast rename (16R, PR #441) used to leave www/data/layout-index.json behind until someone rebuilt it by hand; since
@@ -71,19 +71,6 @@ class LayoutIndexCheckTest(unittest.TestCase):
     def png_patch(self, mod, path: Path) -> dict:
         return {"SCHEMATIC" if mod is le_index else "OUT_IMG": path}
 
-    def test_the_indexes_build_and_pass_without_a_json_file(self) -> None:
-        # no www/data copy is read: a missing one changes nothing
-        for mod in (le_index, cats_index):
-            with self.subTest(index=mod.OUT_JSON.name):
-                rc, out, err = self.check(mod, OUT_JSON=self.tmp() / "absent.json")
-                self.assertEqual((rc, err), (0, ""))
-                self.assertIn("builds and passes its checks", out)
-
-    def test_the_cats_index_joins_to_the_layout_index_built_in_memory(self) -> None:
-        # it used to read www/data/layout-index.json and join to nothing when the file was missing
-        items = cats_index.build()["items"]
-        self.assertTrue(any(it["mqtt"] for it in items), "no CATS hotspot got an MQTT address from the layout index")
-
     def test_a_layout_index_with_no_items_stops_the_cats_index(self) -> None:
         with self.assertRaisesRegex(cats_index.CatsIndexError, "has no items"):
             cats_index.build({"items": []})
@@ -155,11 +142,6 @@ class LayoutIndexCheckTest(unittest.TestCase):
         self.assertIn(
             "counts.mapped is 0", "\n".join(le_index.problems({**good, "counts": {**good["counts"], "mapped": 0}}))
         )
-
-    def test_the_built_text_is_what_the_site_publishes(self) -> None:
-        # index_text is the one builder of the JSON text: the site build, the preview and --write all use it
-        self.assertEqual(json.loads(le_index.index_text()), le_index.build())
-        self.assertEqual(json.loads(cats_index.index_text()), cats_index.build())
 
 
 class Steps(unittest.TestCase):

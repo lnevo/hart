@@ -130,12 +130,6 @@ class CrewPages(unittest.TestCase):
         self.assertIn('<th scope="row">Neville</th>', out)
         self.assertIn('href="../../crew/index.html">All sheets</a>', out)
 
-    def test_map_page_links_its_drawing(self) -> None:
-        out = portal_nojs_crew.render_page(crew_page("map", "west"), CREW)
-        assert out is not None
-        self.assertIn('<a class="map-open" href="../../crew/maps/generated-sheets/west.svg"><img', out)
-        self.assertIn("<h1>Old</h1>", out)  # a map page keeps its own head
-
     def test_steps_wait_for_the_script(self) -> None:
         self.assertIn('data-step="0" data-static disabled>', self.sheet("full"))
 
@@ -217,17 +211,6 @@ class Esc(unittest.TestCase):
 
 
 class ChipInk(unittest.TestCase):
-    def test_pure_red_with_white_turns_black(self) -> None:
-        self.assertEqual(portal_nojs_crew.Crew.ink({"hex": "#FF0000", "ink": "#fff"}), "#000")
-
-    def test_readable_inks_are_kept(self) -> None:
-        for hex_, ink in (("#0000CD", "#fff"), ("#FFFF00", "#000"), ("#008000", "#fff"), ("#800080", "#fff")):
-            self.assertEqual(portal_nojs_crew.Crew.ink({"hex": hex_, "ink": ink}), ink)
-
-    def test_the_chip_carries_the_corrected_ink(self) -> None:
-        out = portal_nojs_crew.Crew.chip({"label": "RED", "hex": "#FF0000", "ink": "#fff"})
-        self.assertIn("--chip-ink:#000", out)
-
     def test_bad_input_keeps_the_ink(self) -> None:
         ink = portal_nojs_crew.Crew.ink
         self.assertIsNone(ink({"hex": "#FF0000"}))

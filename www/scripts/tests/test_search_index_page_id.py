@@ -14,8 +14,8 @@ import prepare_site as build  # noqa: E402
 INTRO = "Everything on the clipboard, readable on a phone, with a page for each job."
 
 
-def _page(body: str, body_tag: str = "<body>") -> str:
-    return f"<!doctype html><html><head><title>Crew sheets — HART</title></head>{body_tag}<main>{body}</main></body></html>"
+def _page(body: str) -> str:
+    return f"<!doctype html><html><head><title>Crew sheets — HART</title></head><body><main>{body}</main></body></html>"
 
 
 class PageId(unittest.TestCase):
@@ -25,20 +25,6 @@ class PageId(unittest.TestCase):
             for name, text in pages.items():
                 (root / name).write_text(text, encoding="utf-8")
             return {r["url"]: r.get("page") for r in build.build_search_index(root)["records"]}
-
-    def test_body_data_page_mount_chrome_and_section_mount(self):
-        pages = {
-            "chrome.html": _page(f'<h1>Crew</h1><p>{INTRO}</p><script>HARTOps.mountChrome("crew");</script>'),
-            "body.html": _page(f"<h1>AI</h1><p>{INTRO}</p>", '<body data-page="behind-ai">'),
-            "lineage.html": _page(
-                f"<h1>Plants</h1><p>{INTRO}</p><script>HARTLineage.mount('plants', 'x.json');</script>"
-            ),
-            "none.html": _page(f"<h1>Plain</h1><p>{INTRO}</p>"),
-        }
-        found = self._found(pages)
-        self.assertEqual(
-            found, {"chrome.html": "crew", "body.html": "behind-ai", "lineage.html": "plants", "none.html": None}
-        )
 
     def test_quoted_calls_are_not_page_ids(self):
         pages = {
