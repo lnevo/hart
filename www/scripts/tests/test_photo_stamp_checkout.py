@@ -36,7 +36,7 @@ class StampAcrossCheckouts(unittest.TestCase):
     def _checkout(self, name: str) -> Path:
         root = self.tmp / name
         (root / "www/data").mkdir(parents=True)
-        (root / "www/scripts").mkdir()
+        (root / "jmri/build/site").mkdir(parents=True)
         (root / "jmri/build/site/published-files.json").write_text("{}\n", encoding="utf-8")
         (root / "www/data/gallery.json").write_text('{"photos": []}\n', encoding="utf-8")
         (root / "ops/logos").mkdir(parents=True)
