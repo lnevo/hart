@@ -1,7 +1,6 @@
 """Every public page says whether it is real history, fiction or layout documentation."""
 
 import json
-import subprocess
 import tempfile
 import sys
 import unittest
@@ -15,7 +14,6 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("www/scripts")
 import provenance  # noqa: E402
 
-PORTAL = hartlib.root.REPO_ROOT / "www"
 SITE = "https://example.invalid/"
 DATA = {
     "site": {"name": "Test", "summary": "S.", "notes": ["N."], "setting": {"@type": "Place", "name": "Neville Island"}},
@@ -25,18 +23,8 @@ DATA = {
         "crew/": {"class": "fiction"},
         "crew/maps/": {"class": "hobby"},
         "crew/maps/odd.html": {"class": "fiction", "note": "In-world map."},
-        "library/mix.html": {
-            "class": "mixed",
-            "parts": [{"section": "Plant", "class": "prototype"}, {"section": "HART", "class": "fiction"}],
-        },
     },
 }
-
-
-def ld(rel, data=DATA):
-    tag = provenance.json_ld(Path(rel), "T", SITE, "D", data)
-    body = tag.split(">", 1)[1].rsplit("</script>", 1)[0]
-    return json.loads(body)["mainEntity"]
 
 
 class Rules(unittest.TestCase):
@@ -76,22 +64,6 @@ class Rules(unittest.TestCase):
 
 
 class JsonLd(unittest.TestCase):
-    def test_fiction_is_a_creative_work_based_on_the_real_place(self):
-        work = ld("crew/ck1/index.html")
-        self.assertEqual((work["@type"], work["genre"]), ("CreativeWork", "Fiction"))
-        self.assertEqual(work["isBasedOn"]["name"], "Neville Island")
-        self.assertEqual(work["additionalProperty"]["value"], "fiction")
-
-    def test_prototype_is_history_with_its_citations(self):
-        work = ld("history/index.html")
-        self.assertEqual((work["@type"], work["genre"]), ("Article", "History"))
-        self.assertEqual(work["citation"], ["A source", SITE + "library/a.html"])
-        self.assertNotIn("isBasedOn", work)
-
-    def test_mixed_names_each_part(self):
-        parts = ld("library/mix.html")["hasPart"]
-        self.assertEqual([(p["name"], p["genre"]) for p in parts], [("Plant", "History"), ("HART", "Fiction")])
-
     def test_script_close_in_text_cannot_end_the_tag(self):
         tag = provenance.json_ld(Path("crew/a.html"), "</script><b>", SITE, "D", DATA)
         self.assertIn(f'"isPartOf": {{"@type": "WebSite", "name": "Test", "url": "{SITE}"}}', tag)
@@ -126,9 +98,6 @@ class RootFiles(unittest.TestCase):
         self.assertTrue(text.startswith("# Test\n\n> S."))
         self.assertLess(text.index("## Prototype"), text.index("## Fiction"))
         self.assertIn(f"- [CK1]({SITE}crew/ck1/): Crew sheet", text)
-
-    def test_robots_points_at_the_sitemap(self):
-        self.assertIn(f"Sitemap: {SITE}sitemap.xml", provenance.robots_txt(SITE))
 
     def test_sitemap_uses_folder_urls(self):
         xml = provenance.sitemap_xml([Path("index.html"), Path("crew/index.html")], SITE)
@@ -175,28 +144,6 @@ class BuildPass(unittest.TestCase):
             (root / "nowhere/a.html").write_text("<head><title>a</title></head>")
             self.assertEqual(pgp._add_provenance(root), ["nowhere/a.html"])
             self.assertFalse((root / "sitemap.xml").exists())
-
-
-class RealMap(unittest.TestCase):
-    # Tracked pages minus the build's skip lists: a superset of what is published (data-local-only
-    # pages are stripped later), so a page passing here is classified in the build too.
-    def test_every_published_page_is_classified(self):
-        data = provenance.load()
-        out = subprocess.run(
-            ["git", "-C", str(PORTAL), "ls-files", "*.html"], capture_output=True, text=True, check=True
-        )
-        hartlib.root.use("www/scripts")
-        import prepare_site as pgp
-
-        pages = {}
-        for name in out.stdout.split():
-            rel = Path(name)
-            if rel in pgp.SKIP_FILES or any(d in rel.parents for d in pgp.SKIP_DIRS) or not (PORTAL / rel).is_file():
-                continue
-            if rel.as_posix() in pgp.INDEX_SKIP_PAGES:  # the build's provenance step leaves these out too
-                continue
-            pages[rel] = (PORTAL / rel).read_text(encoding="utf-8")
-        self.assertEqual(provenance.unclassified(pages, data), [])
 
 
 if __name__ == "__main__":

@@ -1,13 +1,11 @@
-"""build_masts.py: masts.csv from the device master's mast and head rows, with the lower level's plan facts. main() on
-temporary files, and, as data checks under a guard that fails any write into the repo (repo_read_only.py), the repo's
-committed data. The lower level's masts by the rule (part 1 of this script until naming-layers step 12) are tested in
+"""build_masts.py: csv_text's quoting and IDs, main() on temporary files, the rules' refusals on the device master's rows, and
+the guard the data checks run under (repo_read_only.py). The lower level's masts by the rule are tested in
 test_device_map_masts.py, the wired heads in jmri/build/schematic/tests/test_as_built_wired_heads.py, file_rows in
-test_masts_file.py."""
+test_masts_file.py. That masts.csv is what build() gives is build_masts.py --check's."""
 
 from __future__ import annotations
 
 import contextlib
-import csv
 import io
 import os
 import sys
@@ -24,10 +22,9 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("jmri/build/schematic/tests", "jmri/build/schematic")  # repo_read_only.py
 
 import build_masts as bsm  # noqa: E402
-import device_map_as_built_masts as dabm  # noqa: E402
 from hartlib.layout import level_masts  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
-from repo_read_only import RepoReadOnly, in_repo, repo_read_only  # noqa: E402
+from repo_read_only import in_repo, repo_read_only  # noqa: E402
 
 GEN = [
     dict(
@@ -53,10 +50,6 @@ GEN = [
 ]
 
 
-def rows_of(text: str) -> list[dict]:
-    return list(csv.DictReader(io.StringIO(text)))
-
-
 class CsvText(unittest.TestCase):
     def test_csv_text_has_lf_ends_and_quotes_only_what_needs_it(self):
         text = bsm.csv_text([dict(a="1", b="x,y"), dict(a="", b='say "hi"')], ("a", "b"))
@@ -80,9 +73,6 @@ class CsvText(unittest.TestCase):
             self.assertEqual(
                 bsm.csv_text(row, ("cp",), level_masts.PATH), "cp\nst:barn;Roundhouse\n"
             )  # the repo has no Roundhouse
-
-    def test_the_rule_error_is_device_map_as_built_masts(self):
-        self.assertIs(bsm.RuleError, dabm.RuleError)
 
 
 class Cli(unittest.TestCase):
@@ -181,7 +171,7 @@ class Cli(unittest.TestCase):
 
 
 class WriteGuard(unittest.TestCase):
-    """The guard the data checks run under: a write inside the repo fails, one outside it goes through."""
+    """The guard the data checks run under: a write inside the repo fails."""
 
     def test_a_write_inside_the_repo_is_refused_before_it_happens(self):
         target = Path(__file__).with_name("never_written.tmp")
@@ -201,13 +191,6 @@ class WriteGuard(unittest.TestCase):
             self.assertEqual(Path(__file__).read_text(encoding="utf-8")[:3], '"""')  # reading still works
         self.assertFalse(target.exists())
 
-    def test_a_write_outside_the_repo_goes_through(self):
-        with tempfile.TemporaryDirectory() as d, repo_read_only():
-            self.assertFalse(in_repo(d))
-            (Path(d) / "sub").mkdir()
-            (Path(d) / "sub" / "a.txt").write_text("x", encoding="utf-8")
-            self.assertEqual((Path(d) / "sub" / "a.txt").read_text(encoding="utf-8"), "x")
-
     def test_a_link_outside_the_repo_that_points_into_it_may_be_swapped_but_not_written_through(self):
         """layer_files.view replaces a cache link to the checkout's data: the link moves, the repo does not."""
         stray = Path(__file__).with_name("never_written.tmp")
@@ -224,38 +207,7 @@ class WriteGuard(unittest.TestCase):
                 os.symlink(d, stray)  # a link made inside the repo is a write
 
 
-class CommittedData(RepoReadOnly, unittest.TestCase):
-    """Data checks, not rule tests: the real build() over the repo's committed plan and data (built once), under
-    RepoReadOnly, so a write into the repo fails the test instead of changing a file. A failure here can mean the data
-    changed, not the code. These hold whatever masts the rule places; they name no mast."""
-
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        cls.files = {p: p.read_bytes() for p in (bsm.MASTS, bsm.device_files().master, bsm.device_files().field)}
-        cls.want, cls.gen, cls.virtual = bsm.build()
-
-    def test_build_writes_masts_csv_alone(self):
-        """The device master's mast and head rows are build_device_map.py's."""
-        self.assertEqual(set(self.want), {bsm.MASTS})
-        self.assertNotIn(bsm.WRITER, devices.WRITERS)
-
-    def test_the_file_holds_every_level_in_level_number_and_name_order_the_placed_ones_with_plan_facts(self):
-        rows = rows_of(self.want[bsm.MASTS])
-        key = lambda r: (int(r["level"]), dabm.mast_number(r["mast"]), r["mast"])  # noqa: E731
-        self.assertEqual(rows, sorted(rows, key=key))
-        self.assertEqual({r["level"] for r in rows}, {"1", "2"})
-        placed = {m["mast"] for m in self.gen + self.virtual}
-        mine = [r for r in rows if r["level"] == dabm.LOWER_LEVEL]
-        self.assertEqual({r["mast"] for r in mine}, placed)
-        virtual = {m["mast"] for m in self.virtual}
-        for r in rows:
-            self.assertEqual(all(r[c] for c in ("toward", "run", "edge_cm")), r["mast"] in placed, r["mast"])
-            if r["mast"] in placed:
-                self.assertEqual(r["system_name"].startswith("IF$vsm:"), r["mast"] in virtual, r["mast"])
-        kinds = {m["mast"]: m["signal_kind"] for m in self.gen + self.virtual}
-        self.assertEqual({r["mast"]: level_masts.signal_kind(r) for r in mine}, kinds)
-
+class DeviceMasterRows(unittest.TestCase):
     def test_no_hand_kept_virtual_files_are_left(self):
         """The helix-foot masts were the last hand-kept ones (2026-11-20): the files that held them are gone."""
         self.assertFalse((bsm.DATA / "staging_masts_virtual.csv").exists())

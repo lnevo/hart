@@ -215,7 +215,7 @@ def write_row(runner: str, step: str, took: Took, result: str, log: Path | None 
 
 @contextmanager
 def timed(runner: str, step: str, log: Path | None = None) -> Iterator[None]:
-    # why: a wait or phase that costs minutes gets its own row (runner wait or land) beside the steps, so make cost can rank it
+    # why: a wait or phase that costs minutes gets its own row (runner wait or land) beside the steps, so the Build times page can show it
     began, cpu0 = time.monotonic(), children_cpu()
     result = "ok"
     try:

@@ -27,9 +27,6 @@ remote:  ## Run a command on the Windows box's WSL: CMD="..."
 	  $(PY) factory/agent/events.py remote "make remote exit $$rc" "branch=$$(git branch --show-current)" "exit=$$rc" || true; exit $$rc
 
 
-cost:  ## Where the time goes: step timings ranked
-	$(PY) factory/repo/cost_report.py --days $(or $(DAYS),7) --ci $(or $(CI),0)
-
 .PHONY: snapshot
 snapshot:  ## Keep a commit's generated outputs: DIR=<empty folder>, or compare: A= B=
 	@if test -n $(call sh_arg,A) -o -n $(call sh_arg,B); then \

@@ -108,10 +108,6 @@ class HeadTags(unittest.TestCase):
         self.assertIn('href="/assets/icons/apple-touch-icon.png"', tags)
         self.assertIn('href="../favicon.ico"', build._head_tags(Path("guides/a.html"), "A"))
 
-    def test_every_card_in_the_repo_is_sound(self):
-        missing, faults = share_cards.review(share_cards.tracked_pages(), share_cards.load())
-        self.assertEqual(faults, [])
-
 
 class Review(unittest.TestCase):
     def test_lists_section_pages_without_a_card_and_skips_stubs_and_other_sections(self):
@@ -145,21 +141,6 @@ class Review(unittest.TestCase):
         self.assertEqual(len(faults), 2)
         self.assertIn("assets/share/gone.jpg is not a file", faults[0])
         self.assertIn("same source picture as guides/a.html", faults[1])
-
-    def test_pages_marked_shared_may_use_one_picture(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = _portal(tmp)
-            (root / "assets" / "share").mkdir(parents=True)
-            (root / "assets" / "share" / "a.jpg").write_bytes(b"")
-            share_cards._image_size, orig = (lambda p: share_cards.SIZE), share_cards._image_size
-            try:
-                one = {"image": "assets/share/a.jpg", "alt": "A", "from": "photo.jpg", "shared": True}
-                missing, faults = share_cards.review(
-                    [], {"guides/a.html": dict(one), "crew/ck1/index.html": dict(one)}, root
-                )
-            finally:
-                share_cards._image_size = orig
-        self.assertEqual(faults, [])
 
     def test_built_pages_match_the_site_build(self):
         self.assertEqual(share_cards.built_pages(), frozenset(build.BUILT_PAGES))

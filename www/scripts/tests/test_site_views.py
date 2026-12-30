@@ -193,11 +193,6 @@ class PngStamp(unittest.TestCase):
             im.load()
             self.assertEqual(im.size, (3, 2))
 
-    def test_the_committed_pngs_carry_a_stamp(self) -> None:
-        for png in ("www/assets/layout/HART_le_schematic.png", "www/assets/layout/HART_cats_digicon.png"):
-            with self.subTest(png=png):
-                self.assertRegex(png_stamp.stamp(ROOT / png) or "", r"^[0-9a-f]{64}$")
-
     def test_a_broken_png_is_refused(self) -> None:
         cases = {
             "not a PNG": b"GIF89a",

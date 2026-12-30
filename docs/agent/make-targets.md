@@ -309,12 +309,6 @@ Says whether this branch is docs-only or needs the full checks, with the reason.
 
 Runs a command on the Windows box's WSL, at this commit. A commit origin lacks goes as a git bundle, and is refused while files here are uncommitted or untracked.
 
-### cost
-
-`make cost [CI=<n>] [DAYS=<n>]`
-
-Where the time goes: the step-timings log ranked by total seconds (waits, ready phases, check jobs, unit modules). `CI=<n>` adds GitHub's job times of the last n passed check runs; `DAYS=<n>` is the window (default 7).
-
 ### snapshot
 
 `make snapshot DIR=<empty folder> [REV=<commit>] [PACKAGE=1]`, or `make snapshot A=<folder> B=<folder>`

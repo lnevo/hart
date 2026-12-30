@@ -149,6 +149,15 @@ class Store(unittest.TestCase):
         self.assertEqual((row[1], len(row)), ("wait", 12))
         self.assertGreaterEqual(float(row[11]), 0.0)
 
+    def test_a_wait_is_recorded_and_a_failure_is_marked(self) -> None:
+        with R.timed("wait", "land-queue", self.log):
+            pass
+        with self.assertRaises(ValueError), R.timed("wait", "land-ci", self.log):
+            raise ValueError("x")
+        self.assertEqual(
+            [("wait", "land-queue", "ok"), ("wait", "land-ci", "failed")], [(r[1], r[2], r[4]) for r in self.rows()]
+        )
+
     def test_no_log_gives_no_history_and_an_empty_setting_writes_nothing(self) -> None:
         self.assertEqual(R.past("ready", self.log), {})
         with mock.patch.dict(os.environ, {R.LOG_ENV: " "}):
