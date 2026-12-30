@@ -80,7 +80,8 @@ def main() -> int:
         context = orient_lines(*orient) + context
     context += start_inflight(project) + last_sweep(project)
     context += start_sweep(project, cwd)  # why: started last, so it does not slow what the hook waits for
-    context = inbox_lines(project) + named + clock_line() + main_checkout_line(cwd) + context
+    owner = inbox_lines(project, str(data.get("session_id") or ""))
+    context = owner + named + clock_line() + main_checkout_line(cwd) + context
     context += memory_line(memory_folder(project))
     if context:
         print(
@@ -115,10 +116,10 @@ def load(name: str, path: Path) -> ModuleType:
     return mod
 
 
-def inbox_lines(project: str) -> list[str]:
-    # why: factory-features L3: what waits on the owner
+def inbox_lines(project: str, session: str) -> list[str]:
+    # why: factory-features L3: the owner's open tickets, and his info requests this session can answer
     try:
-        return load("hart_owed", Path(project, OWED_SCRIPT)).bulletin_lines()
+        return load("hart_owed", Path(project, OWED_SCRIPT)).bulletin_lines(session)
     except (
         ImportError,
         OSError,

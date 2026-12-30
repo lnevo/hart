@@ -12,21 +12,25 @@ from typing import Any, NamedTuple
 
 import decisions
 import events
-import session_inbox
-from decisions_side import append_once, read_jsonl, side_file
+import session_registry
+from decisions_side import append_once, read_jsonl, recent, side_file
 
 MAX_CONTEXT = 1500
 MAX_WHY = 300
 MAX_BLOCKS = 200
 MAX_LINKS = 6
 MAX_INFO = 1000
-UNASSIGNED = "unassigned"  # why: an ask with no session: the lead assigns its info request
+SHOWN_QUESTION, SHOWN_INFO = 80, 300
+MORE = "... (make orient has the rest)"
+INFO_LINE = 'Owner wants more info on {id} ({question}): "{text}" To answer: make ask-context ID={id} CONTEXT="..."'
 CARD_FIELDS = ("why", "context", "blocks", "links", "confidence", "mockup")
 CONFIDENCE = re.compile(r"(?:high|medium|low|100|\d{1,2})%?", re.I)
 MOCKUP = re.compile(r"https://claude\.ai/[\w\-./?=&#%~]+")
 LINK = re.compile(r"pr:\d{1,6}|project:[a-z0-9][a-z0-9-]*|https://[\w\-./?=&#%~:+]+")
-# why: the status data is private, but logins, keys, addresses and paths still stay out of it (R4)
-IPV4 = re.compile(r"(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?![\d.]*\d)")
+# why: the status data is private, but logins, keys, public IP addresses and paths still stay out of it (R4)
+PUBLIC_IPV4 = re.compile(
+    r"(?<![\d.])(?!(?:10|127|192\.168|169\.254|172\.(?:1[6-9]|2\d|3[01]))\.)\d{1,3}(?:\.\d{1,3}){3}(?![\d.]*\d)"
+)
 LOCAL_HOST = re.compile(r"\b[\w-]+\.(?:local|lan|internal|home\.arpa)\b", re.I)
 LOCAL_PATH = re.compile(r"(?:/Users/|/home/|~/)\S")
 SECRET = re.compile(
@@ -47,8 +51,8 @@ def private_problem(text: str, check: decisions.NameCheck | None) -> str:
         return "it holds the private name (R4)"
     if decisions.EMAIL.search(text):
         return "it holds an email address"
-    if IPV4.search(text):
-        return "it holds an IP address (R4)"
+    if PUBLIC_IPV4.search(text):
+        return "it holds a public IP address (R4)"
     if LOCAL_HOST.search(text):
         return "it holds a local host name (R4)"
     if LOCAL_PATH.search(text):
@@ -161,21 +165,75 @@ class Cards(NamedTuple):
             out["context_added"] = {"at": str(add["at"]), "session": str(add.get("session") or "")}
         # why: context added after the request answers it, and the card's waiting band goes
         if info and not (add and stamp(add["at"]) >= stamp(info["at"])):
-            out["info"] = {"at": str(info.get("sent") or info["at"]), "text": str(info.get("text") or ""),
-                           "to": str(info.get("to") or UNASSIGNED)}  # fmt: skip
+            out["info"] = {"at": str(info.get("sent") or info["at"]), "text": str(info.get("text") or "")}
         return out
 
 
-def info_lines(items: list[decisions.Waiting]) -> list[str]:
-    asked = [q for q in items if q.get("card", {}).get("info")]
+def clip(text: str, limit: int, more: str) -> str:
+    return text if len(text) <= limit else text[:limit].rstrip() + more
+
+
+def takers(q: decisions.Waiting, running: list[session_registry.Session]) -> list[session_registry.Session]:
+    """The running sessions a request is for: the one that asked, else the leads of its project; none is anyone."""
+    same = [s for s in running if q["asker"] and q["asker"] in s.ids()]
+    if same:
+        return same
+    asker = " ".join(q["session"].split()).casefold()
+    named = [s for s in running if asker and asker in (s.name.casefold(), s.title.casefold())]
+    if named:
+        return named
+    import hartlib.root  # why: the portal build imports this file with no hartlib on its path
+
+    hartlib.root.use("factory/repo", root=hartlib.root.find_root(__file__))
+    import job_record
+
+    leads = [x for x in job_record.leads() if x.project == q["project"]]
+    return [s for s in running if leads and any(x.of(s.ids(), {s.name, s.title} - {""}) for x in leads)]
+
+
+def info_lines(items: list[decisions.Waiting], session: str | None = None, at_start: bool = False) -> list[str]:
+    """The open info requests: every one with who gets it, or with a session id only the lines that session is shown."""
+    asked = [q for q in items if q["card"].get("info")]
     if not asked:
         return []
-    out = [
-        f"Owner asks for more info ({len(asked)}; the named session fills it in: "
-        'make ask-context ID=<id> CONTEXT="..." or CONTEXT_FILE=<file>):'
-    ]
-    out += [f"  {q['id']} to {q['card']['info']['to']}: {q['card']['info']['text']}" for q in asked]
+    running = [s for s in session_registry.sessions() or [] if session_registry.alive(s.pid)]
+    me = session_registry.find(session) if session is not None else None
+    out = []
+    for q in asked:
+        text, to = q["card"]["info"]["text"], takers(q, running)
+        if me is None:
+            names = ", ".join(s.title or s.name for s in to) or "every session at its start"
+            out.append(INFO_LINE.format(id=q["id"], question=q["text"], text=text) + f" [shown to {names}]")
+        elif me.pid in [s.pid for s in to] or (at_start and not to):
+            question = clip(q["text"], SHOWN_QUESTION, "...")
+            out.append(INFO_LINE.format(id=q["id"], question=question, text=clip(text, SHOWN_INFO, MORE)))
     return out
+
+
+def closed_notes(items: list[decisions.Waiting], now: datetime) -> list[str]:
+    """The owner's recent notes on decisions that no longer wait, which info_lines leaves out."""
+    still, added = {q["id"] for q in items}, latest_by_id(read_jsonl(side_file("context.jsonl")))
+    notes = [
+        r
+        for r in recent("info.jsonl", now)
+        if r.get("id") not in still and stamp(added.get(str(r.get("id")), {}).get("at")) < stamp(r.get("at"))
+    ]
+    if not notes:
+        return []
+    evs = list(events.read((now - timedelta(days=decisions.LOOKBACK_DAYS)).date()))
+    found, recs = decisions.asks(evs)[0], decisions.all_recorded()
+    out = [f"Owner notes on closed decisions, last {decisions.ANSWER_DAYS} days ({len(notes)}):"]
+    for r in notes:
+        st = decisions.state_of(str(r.get("id")), evs, recs)
+        state = " ".join(x for x in (st.state, st.pick) if x)
+        out.append(f'  {st.id} ({found.get(st.id, {}).get("text", "")}) [{state}]: "{r.get("text")}"')
+    return out
+
+
+def start_lines(session: str, now: datetime | None = None) -> list[str]:
+    if not read_jsonl(side_file("info.jsonl")):
+        return []
+    return info_lines(decisions.recent_questions(now or events.now()), session, at_start=True)
 
 
 def ask_event(did: str, now: datetime, folder: Path | None = None) -> dict[str, Any]:
@@ -206,38 +264,33 @@ def add_context(
 
 
 def record_info(ln: dict[str, Any], now: datetime, folder: Path | None = None) -> bool:
-    # why: the owner's "Ask for more info" on a card; the asking session gets a ticket, or the lead
-    did, text = str(ln.get("id") or ""), " ".join(str(ln.get("text") or "").split())[:MAX_INFO]
+    # why: the owner's request on a card: an "info" line, or a note with no pick, which is what the GM tray sends
+    did, text = str(ln.get("id") or ""), " ".join(str(ln.get("text") or ln.get("note") or "").split())[:MAX_INFO]
     if not decisions.ID.fullmatch(did) or not text:
         raise decisions.DecisionError(f"info request {did!r} has no decision id or text")
-    ev = ask_event(did, now, folder)
-    to = str(ev.get("session") or "") or UNASSIGNED
-    rec = {
-        "id": did,
-        "at": now.isoformat(),
-        "sent": str(ln.get("at") or ""),
-        "seq": ln.get("seq"),
-        "text": text,
-        "to": to,
-    }
-    if not append_once(side_file("info.jsonl"), rec, lambda old: old.get("seq") == rec["seq"] and old.get("id") == did):
-        return False
-    where = " ".join(x for x in (str(ev.get("project", "")), str(ev.get("lane", ""))) if x)
-    assign = "No session asked it: assign it to the session that can answer. " if to == UNASSIGNED else ""
-    session_inbox.append(
-        to,
-        f"Owner ticket: more info on {did} ({where}): {text}. {assign}"
-        f'Fill it in: make ask-context ID={did} CONTEXT="..." (or CONTEXT_FILE=<file>).',
-    )
-    return True
+    ask_event(did, now, folder)
+    rec = {"id": did, "at": now.isoformat(), "sent": str(ln.get("at") or ""), "seq": ln.get("seq"), "text": text}
+    return append_once(side_file("info.jsonl"), rec, lambda old: old.get("seq") == rec["seq"] and old.get("id") == did)
+
+
+def own_session() -> str:
+    me = session_registry.find("")
+    return me.title or me.name
+
+
+def own_id(session: str) -> str:
+    # why: SESSION= may name another session, and then this one's id is not the asker's
+    me = session_registry.find("")
+    return me.id if session.casefold() in (me.name.casefold(), me.title.casefold()) else ""
 
 
 def run_ask(args: argparse.Namespace) -> None:
     given = Given(args.why, args.context, args.context_file, args.blocks, args.links, args.confidence, args.mockup)
     card = card_fields(given, decisions.name_check())
+    session = args.session.strip() or own_session()
     asked = decisions.Question(
-        args.project, args.question, decisions.split_options(args.options), args.lane, args.session,
-        decisions.current_branch(), card or None,
+        args.project, args.question, decisions.split_options(args.options), args.lane, session,
+        decisions.current_branch(), card or None, own_id(session),
     )  # fmt: skip
     try:
         ev = decisions.ask(asked)
@@ -255,7 +308,8 @@ def run_ask(args: argparse.Namespace) -> None:
 
 
 def run_context(args: argparse.Namespace) -> None:
-    rec = add_context(args.id.strip(), Given(context=args.context, context_file=args.context_file), args.session)
+    given = Given(context=args.context, context_file=args.context_file)
+    rec = add_context(args.id.strip(), given, args.session.strip() or own_session())
     print(f"Context added to {rec['id']} by {rec['session']}; the card shows it at the portal's next build.")
 
 
@@ -267,7 +321,7 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--question", default="")
     a.add_argument("--options", default="", help='"A|B|C", recommended first')
     a.add_argument("--lane", default="")
-    a.add_argument("--session", default="", help="this session's name, so the answer and info requests reach it")
+    a.add_argument("--session", default="", help="who asks, for answers and info requests; this session by default")
     a.add_argument("--why", default="", help="why the first option is recommended")
     a.add_argument("--context", default="")
     a.add_argument("--context-file", default="")

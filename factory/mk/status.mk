@@ -2,12 +2,9 @@
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
 .PHONY: jobs status-preview capacity orient inflight launch-log codex-review api-pace
 
-.PHONY: housekeeping inbox-wait
+.PHONY: housekeeping
 housekeeping:  ## Sweep worktrees, old notes, logs and merged branches
 	@$(PY) factory/agent/housekeeping.py run $(if $(filter 1 yes true,$(value DRY)),--dry-run)
-
-inbox-wait:  ## Block until an inbox has unread lines: ROLE=<role>
-	@$(PY) factory/agent/session_inbox.py --role "$$ROLE"
 
 ux-measure:  ## Score the website UX areas by fixed rules
 	@$(PY) factory/agent/ux_remote.py $(if $(filter 1 yes true,$(value LOCAL)),--local) -- --commit $(if $(value COMMIT),$(call sh_arg,COMMIT),HEAD) $(if $(value BASE),--base $(call sh_arg,BASE)) $(if $(value PAGES),--pages $(call sh_args,PAGES)) $(if $(filter 1 yes true,$(value FRESH)),--fresh) $(if $(filter 1 yes true,$(value JSON)),--json) $(if $(value RUBRIC),--rubric $(call sh_arg,RUBRIC))
