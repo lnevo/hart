@@ -1,16 +1,17 @@
 #!/usr/bin/env hart-python
-"""The session-start list of open PRs nobody lands, with one owner alarm each: wiki/AGENTS_GIT.md."""
+"""The session-start list of open agent PRs that no live session has: ready to land, or what each waits on."""
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
-from collections.abc import Callable, Iterable, Mapping
-from datetime import datetime, timedelta
+from collections.abc import Iterable, Mapping
+from datetime import timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -18,64 +19,121 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/repo")
+import decisions  # noqa: E402
+import events  # noqa: E402
 import job_record  # noqa: E402
-import owner_notify  # noqa: E402
-import pr_owner  # noqa: E402
-from pr_owner import Run, failing, landing, run_cmd  # noqa: E402
+import session_registry  # noqa: E402
+from pr_owner import FAILING, Run, landing, run_cmd  # noqa: E402
 
-UNLANDED_AFTER = timedelta(hours=2)
 SWEEP_GH_TIMEOUT = 8
-BRANCH_PREFIX = "agent/"  # why: only agent branches are shipped by make ready and landed by a session
-LIST_FIELDS = "number,headRefName,statusCheckRollup,updatedAt,body,labels"
+BRANCH_PREFIXES = ("agent/claude/", "worktree-agent-")
+LIST_FIELDS = "number,title,headRefName,isCrossRepository,mergeable,autoMergeRequest,statusCheckRollup,body,labels"
 LIST_LIMIT = 100
+OTHER, OWN, NOBODY = "other", "own", "nobody"
 
 
-def last_push(pr: Mapping[str, Any]) -> datetime | None:
-    # why: commits in a 100-PR list passes GitHub's node limit; updatedAt is the push or a later comment or edit
-    try:
-        return datetime.fromisoformat(str(pr.get("updatedAt")).replace("Z", "+00:00"))
-    except ValueError:
-        return None
+class Facts(NamedTuple):
+    """What this machine knows: the running sessions' ids and names, the starting session's own, and the records."""
+
+    others: frozenset[str]
+    own: frozenset[str]
+    leads: list[job_record.Lead]
+    jobs: list[dict[str, Any]]
+    questions: list[decisions.Waiting]
 
 
-def on_hold(pr: Mapping[str, Any]) -> bool:
-    # why: make land refuses a PR with this label; missing or odd labels keep the alarm
-    labels = pr.get("labels")
-    return isinstance(labels, list) and any(isinstance(x, dict) and x.get("name") == "hold" for x in labels)
+def facts() -> Facts:
+    found = session_registry.sessions()
+    if found is None:
+        raise RuntimeError("the session registry cannot be read")
+    keys: dict[bool, set[str]] = {True: set(), False: set()}
+    for s in found:
+        if session_registry.alive(s.pid):
+            keys[str(s.pid) == os.environ.get("CLAUDE_PID")] |= {k for k in (s.name, *s.ids()) if k}
+    since = (events.now() - timedelta(days=decisions.LOOKBACK_DAYS)).date()
+    asked = decisions.questions(events.read(since, kinds=("ask", "answer")), lambda _text: False)
+    jobs = [j for j in job_record.read_all()[0] if j["state"] in job_record.OPEN]
+    return Facts(frozenset(keys[False]), frozenset(keys[True]), job_record.leads(), jobs, asked)
 
 
-def blocked_or_ahead(pr: Mapping[str, Any], at: datetime) -> bool:
-    # why: a job that waits on purpose or is not due yet is no alarm; no record of this very PR (another job of its lane
-    # why: says nothing about it), a bad one, two that disagree or any error keeps the alarm
-    try:
-        jobs = [j for j in job_record.read_all()[0] if j["pr"] == pr["number"] and j["state"] in job_record.OPEN]
-        return bool(jobs) and all(j["blocked_on"].get("why") or job_record.local(j["due"]) >= at for j in jobs)
-    except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError):
-        return False
+def lane_of(pr: Mapping[str, Any], jobs: Iterable[Mapping[str, Any]]) -> tuple[str, str]:
+    project, lane = job_record.pr_lane(dict(pr))
+    return (project, lane) if project else next(((j["project"], j["lane"]) for j in jobs if j["project"]), ("", ""))
 
 
-def unlanded(
-    prs: Iterable[Mapping[str, Any]],
-    at: datetime,
-    is_landing: Callable[[int], bool] = landing,
-) -> list[tuple[int, str]]:
-    found = []
-    for pr in prs:
-        number, branch = pr.get("number"), str(pr.get("headRefName") or "")
-        pushed = last_push(pr)
-        if not isinstance(number, int) or not branch.startswith(BRANCH_PREFIX) or pushed is None:
-            continue
+def pr_jobs(pr: Mapping[str, Any], jobs: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+    branch = job_record.link(str(pr["headRefName"]))
+    return [j for j in jobs if j["pr"] == pr["number"] or (not j["pr"] and job_record.link(j["branch"]) == branch)]
+
+
+def holder(pr: Mapping[str, Any], known: Facts) -> str:
+    """OTHER: a job or lead record of the PR names another live session. OWN: only this one. NOBODY: an orphan."""
+    jobs = pr_jobs(pr, known.jobs)
+    project = lane_of(pr, jobs)[0]
+    leads = [x for x in known.leads if x.project == project]
+
+    def has(ids: frozenset[str]) -> bool:
+        return any(j["who"].get("session") in ids for j in jobs) or any(x.of(ids, ids) for x in leads)
+
+    return OTHER if has(known.others) else OWN if has(known.own) else NOBODY
+
+
+def open_question(pr: Mapping[str, Any], known: Facts) -> str:
+    project, lane = lane_of(pr, pr_jobs(pr, known.jobs))
+    for q in known.questions:
+        links = q["card"].get("links") or []
+        same = bool(project) and project != events.UNOWNED and q["project"] == project
         if (
-            at - pushed < UNLANDED_AFTER
-            or on_hold(pr)
-            or failing(pr.get("statusCheckRollup"))
-            or is_landing(number)
-            or blocked_or_ahead(pr, at)
+            f"pr:{pr['number']}" in links
+            or (project and f"project:{project}" in links)
+            or (same and not q["lane"])
+            or (lane and q["project"] == project and q["lane"].lower() == lane.lower())
         ):
+            return q["id"]
+    return ""
+
+
+def check_wait(rollup: Any) -> str:
+    runs = [r for r in rollup or [] if isinstance(r, Mapping)]
+    checks = [r for r in runs if r.get("name") == "check"]
+    newest = max(checks, key=lambda r: str(r.get("completedAt") or r.get("startedAt") or ""), default={})
+    if newest.get("conclusion") == "SUCCESS":
+        return ""
+    if newest.get("conclusion") not in FAILING:
+        return "its check, not finished yet"
+    red = {str(r.get("name")) for r in runs if r.get("conclusion") in FAILING and r.get("name") != "check"}
+    return f"a red check ({', '.join(sorted(red)) or 'check'})"
+
+
+def waits_on(pr: Mapping[str, Any], known: Facts) -> str:
+    """What keeps the PR from landing; empty when it is ready."""
+    reasons = [check_wait(pr.get("statusCheckRollup"))]
+    if pr.get("mergeable") == "CONFLICTING":
+        reasons.append("a merge conflict with main")
+    if question := open_question(pr, known):
+        reasons.append(f"owner question {question}")
+    if any(label.get("name") == "hold" for label in pr.get("labels") or []):
+        reasons.append("its hold label")
+    reasons += [j["blocked_on"]["why"] for j in pr_jobs(pr, known.jobs) if j["blocked_on"].get("why")]
+    return "; ".join(r for r in reasons if r)
+
+
+def lines(prs: Iterable[Mapping[str, Any]], known: Facts) -> list[str]:
+    ready, waiting = [], []
+    for pr in prs:
+        number = pr["number"]
+        if pr.get("isCrossRepository") or not str(pr["headRefName"]).startswith(BRANCH_PREFIXES) or landing(number):
             continue
-        hours = (at - pushed).total_seconds() / 3600
-        found.append((number, f"#{number} {branch}: last push {hours:.0f} h ago: make land PR={number}"))
-    return found
+        if (who := holder(pr, known)) == OTHER:
+            continue
+        name = f"#{number} {' '.join(str(pr['title']).split())}"
+        if why := waits_on(pr, known):
+            waiting.append(f"{'Yours' if who == OWN else 'Nobody has it'}, not ready: {name}: waits on {why}")
+        elif not pr.get("autoMergeRequest"):
+            said = "Yours and ready" if who == OWN else "Ready and nobody is landing it"
+            ready.append(f"{said}: {name}: make land PR={number}")
+    head = ["Open PRs no other session has (one with no work of its own takes them):"] if ready or waiting else []
+    return head + [f"  {line}" for line in ready + waiting]
 
 
 def list_open(timeout: float, run: Run = run_cmd) -> list[dict[str, Any]]:
@@ -89,53 +147,21 @@ def list_open(timeout: float, run: Run = run_cmd) -> list[dict[str, Any]]:
     return prs
 
 
-def sweep(at: datetime, timeout: float, run: Run = run_cmd, dry_run: bool = False) -> list[str]:
+def sweep(timeout: float, run: Run = run_cmd) -> list[str]:
     try:
-        prs = list_open(timeout, run)
+        return lines(list_open(timeout, run), facts())
     except (OSError, subprocess.SubprocessError, ValueError, RuntimeError) as err:
         return [f"Unlanded PRs not read ({err}); make orient lists open PRs"]
-    numbers = {pr["number"] for pr in prs if isinstance(pr.get("number"), int)}
-    try:
-        # why: a full page may leave open PRs out; a dry run leaves open.json as it is, since it can drop an alarm
-        if len(prs) < LIST_LIMIT and not dry_run:
-            pr_owner.write_json(
-                pr_owner.owners_dir() / pr_owner.OPEN_FILE, {"at": at.isoformat(), "open": sorted(numbers)}
-            )
-    except OSError as err:
-        return [f"Unlanded PRs not checked ({err})"]
-    found = unlanded(prs, at)
-    if not found:
-        return []
-    lines = ["Unlanded PRs (open, checks not failing, no land job; land each or hand it off):"]
-    lines += [f"  {line}" for _, line in found]
-    return lines + ([] if dry_run else raise_alarms(found, at))
-
-
-def raise_alarms(found: list[tuple[int, str]], at: datetime) -> list[str]:
-    notices = [
-        owner_notify.Notice(
-            "pr-unlanded",
-            f"pr-unlanded:{n}",
-            f"PR #{n} is open and passing with no session landing it: make land PR={n}",
-        )
-        for n, _ in found
-    ]
-    try:
-        owner_notify.raise_new(notices, owner_notify.recent_events(at), dry_run=False)
-    except OSError as err:
-        return [f"  owner alarms not raised ({err})"]
-    return []
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="list the open PRs nobody lands and raise an owner alarm for each")
+    ap = argparse.ArgumentParser(description="list the open agent PRs that no live session has")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sw = sub.add_parser("sweep", help="list the unlanded PRs and raise an owner alarm for each")
+    sw = sub.add_parser("sweep", help="one line per PR: ready with its command, or what it waits on")
     sw.add_argument("--gh-timeout", type=float, default=SWEEP_GH_TIMEOUT)
-    sw.add_argument("--dry-run", action="store_true", help="list them; write no open list, raise no alarm")
     a = ap.parse_args(argv)
-    lines = sweep(pr_owner.now(), a.gh_timeout, dry_run=a.dry_run)
-    print("\n".join(lines), end="\n" if lines else "")
+    found = sweep(a.gh_timeout)
+    print("\n".join(found), end="\n" if found else "")
     return 0
 
 
