@@ -401,8 +401,10 @@ def ssh_problem(cmd: Command, values: Mapping[str, str], env: LayoutEnv) -> str 
 
 
 def copy_hosts(args: Sequence[str], values: Mapping[str, str]) -> set[str]:
-    # why: an operand names a host by a colon before its first slash, or as a scp:// or rsync:// URL
-    words = [re.sub(r"^(scp|rsync)://([^/]+)", r"\2:", expand_vars(a, values)) for a in args if not a.startswith("-")]
+    # why: an operand names a host by a colon before its first slash, or as a scp://, rsync:// or sftp:// URL
+    words = [
+        re.sub(r"^(scp|rsync|sftp)://([^/]+)", r"\2:", expand_vars(a, values)) for a in args if not a.startswith("-")
+    ]
     heads = [w.split("/", 1)[0] for w in words]
     return {h.split(":", 1)[0].split("@")[-1].lower() for h in heads if ":" in h}
 

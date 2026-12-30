@@ -84,7 +84,8 @@ class Command:
 
     @property
     def args(self) -> list[str]:
-        return list(self.words[1:])
+        # why: make reads ./land as the goal land
+        return [a.removeprefix("./") if self.program == "make" else a for a in self.words[1:]]
 
     @property
     def ran(self) -> tuple[str, list[str]]:

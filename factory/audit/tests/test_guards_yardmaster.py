@@ -56,6 +56,7 @@ WIN_ACTS = (
     "rsync -a '--rsh=ssh -p 2222' /tmp/x fakewin.test:/tmp/",
     "rsync -aS /tmp/x fakewin.test:/tmp/",
     "sftp -b /tmp/put.txt user@fakewin.test",
+    "sftp sftp://user@fakewin.test/tmp/x",
     # why: the documented forms for the box (PowerShell, WSL, rsync into WSL, scp's port)
     "ssh -p 2222 user@fakewin.test \"wsl.exe -d Ubuntu-24.04 -- bash -s\" <<'EOF'\ncd ~/hart && git status\nEOF",
     "ssh -p 2222 user@fakewin.test powershell -EncodedCommand SQBuAHYAbwBrAGUA",
@@ -421,6 +422,7 @@ class SubagentGuard(unittest.TestCase):
             "scp /tmp/x fakewin.test:/tmp/x fakepi.test:/tmp/y",
             "scp -qJ fakepi.test /tmp/x fakewin.test:/tmp/",
             "sftp -J fakewin.test fakepi.test",
+            "sftp sftp://user@fakepi.test/tmp/x",
             "scp -qF /tmp/cfg /tmp/x fakewin.test:/tmp/",
             "rsync -a --rsync-path='ssh fakepi.test rsync' /tmp/x fakewin.test:/tmp/",
             "ssh fakepi.test rm x",

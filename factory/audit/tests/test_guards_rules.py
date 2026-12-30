@@ -414,6 +414,7 @@ class Landing(unittest.TestCase):
         refused = (
             "cd /tmp && make -s land PR=5",
             "gmake land PR=5",
+            "make ./land PR=5",
             "caffeinate -i make land PR=5",
             "uv run gh pr merge 5",
             "/usr/bin/time -o times.txt make land PR=5",

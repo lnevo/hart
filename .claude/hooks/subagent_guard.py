@@ -277,7 +277,7 @@ def windows_act(program: str, args: list[str], stdin: str) -> Found | None:
         text = f"{remote}\n{stdin}"
     elif program == "sftp":
         target = "".join(options(args, SFTP_VALUES)[1][:1])
-        if not win or ssh_host(target.partition(":")[0], env.values) != win:
+        if not win or main_guard.copy_hosts([target + ":"], env.values) != {win}:
             return None
         return ("", "") if clear else ("operating-flag", "The Yardmaster flag is set (R74).")
     elif program == "scp" and any(SCP_HOP.fullmatch(a) for a in args):
