@@ -154,5 +154,5 @@ docs/ap/operations.log
 # make ready's attribution lines, written by the coordinator (read by factory/ship.py)
 /.claude/ready-attribution.json
 
-# the session-start worktree sweep's last full report (.claude/hooks/worktree_sweep.py)
+# logs that retired hooks left in a checkout; nothing writes here now
 /.claude/logs/

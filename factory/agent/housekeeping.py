@@ -1,11 +1,11 @@
 #!/usr/bin/env hart-python
-"""Housekeeping between session starts: worktree sweep, age prune, branch prune, then owner_notify.py check.
+"""Housekeeping, hourly: worktree sweep, age prune, branch prune, then owner_notify.py check.
 
   housekeeping.py run [--dry-run] [--only STEP]  the steps in STEPS, then the notices (make housekeeping; the owner's cron runs it hourly)
   housekeeping.py branches [--dry-run]  delete local branches merged into origin/main that no worktree has checked out
 
 `run` works on the repository of the folder it runs from, judged from its main checkout:
-1. `factory/ship.py sweep` (ship_tidy.py), the one sweep, which session start and make land run too. It never touches
+1. `factory/ship.py sweep` (ship_tidy.py), the one sweep, which make land runs too. It never touches
    the main checkout, the folder it runs from, or a worktree that a live session's lock or a live process holds. A
    merged worktree with changes is moved aside whole a day after the merge. Its entries go to SWEEP_REPORT.
 2. The branch prune: `git fetch -q origin main` (it moves only origin/main), then `git branch -d` for each local
