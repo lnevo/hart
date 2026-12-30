@@ -85,8 +85,10 @@ DEPLOY_READS = (
     "tools/hosts/pi/jython_scripts.txt",
     "wiki/rulings.toml",
     "archive/rulings-withdrawn.toml",
+    ".claude/agents/",
     RENDERER,
 )
+SKILL_FILES = ".claude/skills/*/SKILL.md"
 NO_CHANGE = 3
 
 
@@ -164,7 +166,11 @@ def deploy_inputs(root: Path, paths: list[str]) -> list[str]:
         sources = manifest_sources(root)
     except (OSError, ValueError, AttributeError, TypeError):
         return paths
-    return [p for p in paths if "/tests/" not in p and (p.startswith(DEPLOY_READS) or p in sources)]
+    return [
+        p
+        for p in paths
+        if "/tests/" not in p and (p.startswith(DEPLOY_READS) or Path(p).match(SKILL_FILES) or p in sources)
+    ]
 
 
 def main() -> int:
