@@ -68,6 +68,7 @@ from work_github import local, main_ci, portal_prs as pull_requests, wiki_pages
 from work_projects import ms, wiki_status as wiki_status
 
 SCHEMA = 1
+CHANNEL_PR = 2780
 SAMPLE_HOURS = 24  # host load chart
 BLOCKS_SHOWN = 30
 BLOCK_DAYS = 7
@@ -209,7 +210,8 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
         now - timedelta(hours=SAMPLE_HOURS)
     ).timestamp()  # compared as times: offsets differ across a DST change
     prs_ok = prs is not None
-    prs = prs or []
+    # why: the Cloud crew's channel is an open PR that is never merged, so it is no lane, no open PR and never up next
+    prs = [p for p in prs or [] if p["number"] != CHANNEL_PR]
     ids = guard_ids()
     blocks = [b for b in logs.blocks if b["rule"] in ids]  # why: an old row can hold free text, and the page is public
     deploys = [e for e in evs if e["kind"] == "deploy"]
