@@ -22,7 +22,6 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/agent", "factory", root=hartlib.root.find_root(__file__))
 import events  # noqa: E402
 from context_monitor import write_text_atomic  # noqa: E402
-import pr_owner  # noqa: E402
 
 CHECK_WORKFLOW = "check"
 NOT_RECHECKED = ("main-red", "api-balance-old")
@@ -32,7 +31,7 @@ GH_TIMEOUT = 60
 FAILED = ("failure", "timed_out", "startup_failure")
 # why: the alarms left once the GitHub issue was retired (decision 5); old guard-repeat or lane-late events stay unshown
 SITE_FAILED = "site-deploy-failed"  # why: land_site.TRIGGER
-ALARMS = ("main-red", "portal-stale", "pr-unlanded", SITE_FAILED, "api-balance-old")
+ALARMS = ("main-red", "portal-stale", SITE_FAILED, "api-balance-old")
 PORTAL_STAMP = Path.home() / ".cache" / "hart" / "status" / "last-build.json"
 PORTAL_SEEN = PORTAL_STAMP.with_name("stale-seen.json")  # why: the stale stamp the last hourly check read
 PORTAL_STALE = timedelta(minutes=10)  # why: cron builds every minute; ten missed runs is a stopped build
@@ -215,11 +214,6 @@ def resolved_file(shown: Path | None = None) -> Path:
 
 def still_holds(ev: Mapping[str, Any], stamp: Path, now: datetime) -> bool:
     key, trigger = str(ev.get("key") or ""), ev.get("trigger")
-    if trigger == "pr-unlanded":
-        number = key.rsplit(":", 1)[-1]
-        at = events_at(ev)
-        # why: a key or time it cannot read keeps the alarm, as an unreadable stamp does
-        return not number.isdigit() or at is None or pr_owner.still_unlanded(int(number), at)
     if trigger == "portal-stale":
         built = key.split(":", 1)[1] if ":" in key else ""
         now_stamp = read_stamp(stamp)

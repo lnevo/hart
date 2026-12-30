@@ -16,10 +16,11 @@
   /* Fewer samples than this in a range are not enough to compare two ranges. */
   const MIN_N = 5;
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  /* How many of the latest samples a top-row value averages, and the arrow compares. */
-  const SAMPLE = 5;
-  /* The CI baseline (owner, 2026-12-21): 7 to 10 Dec, before the optimising, for PR runs (path-tagged from 7 Dec, when the
-     slowest-shard points start) and for main pushes alike. "Now" is CLEAN_START onward. */
+  /* The one timeframe of the page's figures and charts: a rolling window that needs no upkeep. */
+  const DEFAULT_RANGE = "7d";
+  const RANGE_WORDS = { "24h": "last 24 hours", "7d": "last 7 days", "30d": "last 30 days", all: "all recorded runs" };
+  const BEFORE_WORDS = { "24h": "24 hours before", "7d": "7 days before", "30d": "30 days before" };
+  /* The fixed baseline of the before-and-after tables (owner, 2026-12-21): 7 to 10 Dec, before the optimising. */
   const BASE_FROM = Date.parse("2026-12-07T00:00:00Z");
   const BASE_TO = Date.parse("2026-12-10T23:59:59Z");
   const BASE_LABEL = "7 to 10 Dec";
@@ -30,13 +31,6 @@
     2782: "2026-12-19T06:20:39Z", 2887: "2026-12-20T05:29:35Z", 2902: "2026-12-20T07:13:16Z", 2935: "2026-12-21T14:26:18Z", 2941: "2026-12-21T16:39:48Z",
     2958: "2026-12-21T18:46:00Z", 3120: "2026-12-23T01:11:43Z"
   };
-  /* Clean start (the owner set one; rerail W7b moved it on 2026-12-26, owner preview pending): every figure that counts "since" a date ignores the points before this, the end of
-     ci-trim (#3120), after the fixes that moved the times. History, the stringline and the fixed comparisons keep the older
-     runs. Change it here only. */
-  const CLEAN_START = MARKS[3120];
-  const CLEAN_MS = Date.parse(CLEAN_START);
-  /* "23 Dec": the clean start as the pages print it (UTC date, so it reads the same everywhere). */
-  const CLEAN_LABEL = new Date(CLEAN_MS).getUTCDate() + " " + MONTHS[new Date(CLEAN_MS).getUTCMonth()];
   /* #2958 split the checks step into two populations; the page code names it. */
   const CHECKS_CHANGE = { pr: 2958, ts: MARKS[2958] };
   /* From #2935 on, main pushes mix runs that ran the checks with runs that reused an earlier pass (76 to 147 s), so a main
@@ -49,7 +43,7 @@
      time and seconds (feed field "host", from build_times_feed.py); a point with none belongs to "All" only. */
   const PLATFORMS = [["all", "All"], ["mac", "Mac"], ["windows", "Windows"], ["cloud", "Cloud"]];
   const HOSTS = PLATFORMS.slice(1).map(x => x[0]);
-  const state = { feed: null, listeners: [], split: null, platform: "all" };
+  const state = { feed: null, listeners: [], split: null, platform: "all", range: DEFAULT_RANGE };
 
   function hostOf(p) {
     for (let i = 2; i < p.length; i++) if (HOSTS.includes(p[i])) return p[i];
@@ -59,6 +53,15 @@
   function setPlatform(id) {
     state.platform = PLATFORMS.some(x => x[0] === id) ? id : "all";
     state.split = null;
+  }
+
+  function setRange(id) {
+    state.range = RANGES.some(x => x[0] === id) ? id : DEFAULT_RANGE;
+  }
+
+  /* The chosen window as [from, to] in ms; "all" starts at -Infinity. */
+  function windowOf(now) {
+    return bounds(state.range, now == null ? Date.now() : now);
   }
 
   function platformLabel() {
@@ -177,10 +180,16 @@
     return sorted[Math.max(0, Math.ceil(sorted.length * 0.9) - 1)];
   }
 
-  /* Seconds, mean, median and p90 of the points in a window. */
+  /* The lowest run of the points: {secs, ts}, or null. */
+  function bestOf(pts) {
+    const low = pts.filter(p => typeof p[1] === "number").reduce((a, p) => (!a || p[1] < a[1] ? p : a), null);
+    return low ? { secs: low[1], ts: low[0] } : null;
+  }
+
+  /* Seconds, mean, median, p90 and best run of the points in a window. */
   function summary(pts) {
     const v = pts.map(p => p[1]).filter(x => typeof x === "number").sort((x, y) => x - y);
-    return v.length ? { n: v.length, mean: v.reduce((a, b) => a + b, 0) / v.length, median: median(v), p90: p90Of(v) } : null;
+    return v.length ? { n: v.length, mean: v.reduce((a, b) => a + b, 0) / v.length, median: median(v), p90: p90Of(v), best: bestOf(pts) } : null;
   }
 
   function inside(s, b) {
@@ -203,23 +212,21 @@
     return b && cut ? [Math.max(b[0], cut[0] == null ? -Infinity : cut[0]), Math.min(b[1], cut[1] == null ? Infinity : cut[1])] : b;
   }
 
-  /* A figure with no window of its own counts from the clean start, "all" and the prior window included. */
-  const CLEAN_WINDOW = [CLEAN_MS, null];
   /* cut: a [from, to] window in ms for a figure taken on one side of a change. */
   function stat(id, range, now, cut) {
     const s = series(id);
     const whole = bounds(range, now == null ? Date.now() : now);
-    const b = clip(whole, cut || CLEAN_WINDOW);
+    const b = clip(whole, cut);
     if (!s || !b) return null;
     const pts = inside(s, b);
     if (!pts.length) return null;
     const v = pts.map(p => p[1]).sort((x, y) => x - y);
     const rates = pts.filter(p => p[2] > 0).map(p => p[1] / p[2]);
     const loads = pts.filter(p => typeof p[3] === "number").map(p => p[3]);
-    const pb = clip(priorBounds(range, whole), cut || CLEAN_WINDOW);
+    const pb = clip(priorBounds(range, whole), cut);
     return {
       median: median(v), p90: p90Of(v),
-      n: v.length, low: v[0], high: v[v.length - 1], first: pts[0][0], last: pts[pts.length - 1][0],
+      n: v.length, low: v[0], high: v[v.length - 1], best: bestOf(pts), first: pts[0][0], last: pts[pts.length - 1][0],
       perTest: rates.length ? median(rates) : null, nPerTest: rates.length,
       load: loads.length ? median(loads) : null,
       prior: pb ? summary(inside(s, pb)) : null
@@ -231,7 +238,7 @@
      taken where both were logged at the same time: how many cores were busy on average. */
   function cpuStat(id, range, now) {
     const s = series(id);
-    const b = clip(bounds(range, now == null ? Date.now() : now), CLEAN_WINDOW);
+    const b = bounds(range, now == null ? Date.now() : now);
     if (!s || !b || !Array.isArray(s.cpu)) return null;
     const pts = inside({ points: s.cpu }, b);
     if (!pts.length) return null;
@@ -265,33 +272,30 @@
   /* "14 Dec": a time as the pages print a day (UTC). */
   function utcDay(ms) { const d = new Date(ms); return d.getUTCDate() + " " + MONTHS[d.getUTCMonth()]; }
 
-  /* The four top-row measures. Each figure is one population: one path, one place, one cache state, a median with its n,
-     over the points since CLEAN_START. Nothing is blended: two populations in a tile are two labelled figures. The first-try
-     rate keeps the latest SAMPLE changes and the SAMPLE before for its arrow. */
+  /* The four top-row measures. Each figure is one population: one path, one place, one cache state, a median with its n
+     and best run, over the chosen timeframe; "before" is the window of equal length before it (none for "all").
+     Nothing is blended: two populations in a tile are two labelled figures. */
   function measures(now) {
     const at = now == null ? Date.now() : now;
     const t = p => Date.parse(p[0]);
-    /* The points of a series since the clean start, oldest first. */
-    const take = (id, fn) => {
-      const s = series(id);
-      return (s ? s.points : []).filter(p => t(p) >= CLEAN_MS && t(p) <= at && (!fn || fn(p))).sort((x, y) => t(x) - t(y));
+    const [from, to] = windowOf(at);
+    const prior = priorBounds(state.range, [from, to]);
+    /* The points of a series in a window, oldest first. */
+    const take = (id, fn, win) => {
+      const s = series(id), w = win || [from, to];
+      return (s ? s.points : []).filter(p => t(p) >= w[0] && t(p) <= w[1] && (!fn || fn(p))).sort((x, y) => t(x) - t(y));
     };
     const timed = pts => summary(pts.filter(p => typeof p[1] === "number"));
-    /* Summary of a series between two times, or null. */
-    const between = (id, from, to) => {
-      const s = series(id);
-      return timed(s ? s.points.filter(p => t(p) >= from && t(p) <= to) : []);
-    };
     const now_ = id => timed(take(id));
+    const was_ = id => (prior ? timed(take(id, null, prior)) : null);
     const out = [];
 
     /* 1. CI time: full and docs/light, cold and warm, Mac and GitHub. GitHub has no cold/warm tag and the Mac log no path
        tag yet (JOB 23), so only the GitHub figure by path exists; the 2x2 cells say "not recorded yet". */
     const ghFull = now_("ci-pr-full"), ghDocs = now_("ci-pr-docs");
-    /* One population per row: its median since the clean start, the median of its baseline day, and its daily medians
-       from the baseline day on (the trend line). Main has no docs series, so that row is not recorded. */
-    const was_ = id => between(id, BASE_FROM, BASE_TO);
-    const pop = id => ({ now: id ? now_(id) : null, was: id ? was_(id) : null, days: id ? daily(series(id), BASE_FROM, at) : [] });
+    /* One population per row: its median in the timeframe, the median of the window before, and its daily medians in the
+       timeframe (the trend line). Main has no docs series, so that row is not recorded. */
+    const pop = id => ({ now: id ? now_(id) : null, was: id ? was_(id) : null, days: id ? daily(series(id), from, to) : [] });
     const ci = {
       full: { pr: pop("ci-pr-full"), main: pop("ci-main") },
       docs: { pr: pop("ci-pr-docs"), main: pop(null) }
@@ -299,18 +303,18 @@
     out.push({ id: "ci", label: "CI time · GitHub · median seconds", short: "CI time", kind: "grid", ghFull, ghDocs, ci, enough: !!(ghFull || ghDocs) });
 
     /* 2. First-try pass rate: of the changes that reached pr ok, the share whose first ready run did.
-       A failed run carries no PR, so a change that never passed is not counted. attempts is per change; the latest
-       SAMPLE changes (by the time of their first ok row) are the sample. */
-    const split = list => [list.slice(-SAMPLE), list.slice(-2 * SAMPLE, -SAMPLE)];
+       A failed run carries no PR, so a change that never passed is not counted. attempts is per change; a change is
+       placed by the time of its first ok row. */
     const arrow = (a, b, key) => (a && b ? trend(a[key], b[key], a.n, b.n) : "");
     const byPr = new Map();
-    take("ready-attempts", p => p[2] === "ok" && p[3] != null && typeof p[4] === "number").forEach(p => {
+    take("ready-attempts", p => p[2] === "ok" && p[3] != null && typeof p[4] === "number", [-Infinity, to]).forEach(p => {
       /* at is the time of the row with the fewest tries (the first ok one), so the place in the sample is stable. */
       const c = byPr.get(p[3]);
       if (!c || p[4] < c.tries) byPr.set(p[3], { at: t(p), tries: p[4] });
     });
     const changes = Array.from(byPr.values()).sort((x, y) => x.at - y.at);
-    const firsts = split(changes).map(list => {
+    const firsts = [[from, to], prior].map(w => {
+      const list = w ? changes.filter(c => c.at >= w[0] && c.at <= w[1]) : [];
       const tries = list.map(c => c.tries).sort((x, y) => x - y);
       return tries.length ? {
         n: tries.length, rate: tries.filter(x => x === 1).length / tries.length,
@@ -319,13 +323,11 @@
     });
     out.push({ id: "first", label: "Make ready on the Mac · passed first try", short: "First-try pass", kind: "rate", enough: !!firsts[0], now: firsts[0], before: firsts[1], trend: arrow(firsts[0], firsts[1], "rate"), watch: "rate" });
 
-    /* 3. GitHub checks: PR full path and main pushes side by side, docs/light beside them, never a difference. The
-       before figures are the same populations over the baseline window. */
-    const was = id => between(id, BASE_FROM, BASE_TO);
+    /* 3. GitHub checks: PR full path and main pushes side by side, docs/light beside them, never a difference. */
     out.push({
       id: "checks", label: "GitHub checks · PR full path and main · median seconds", short: "GitHub checks", kind: "time",
       full: ghFull, main: now_("ci-main"), docs: ghDocs,
-      fullWas: was("ci-pr-full"), mainWas: was("ci-main"), docsWas: was("ci-pr-docs"),
+      fullWas: was_("ci-pr-full"), mainWas: was_("ci-main"), docsWas: was_("ci-pr-docs"),
       unsplit: prSplit().unsplit.length, shard: now_("ci-pr-slowest-shard"), queue: now_("ci-pr-queue-wait"),
       enough: !!(ghFull || ghDocs || now_("ci-main"))
     });
@@ -342,15 +344,15 @@
       gate: gates.length ? { n: gates.length, built: built.length, secs: timed(built) } : null,
       enough: !!total
     });
-    out.forEach(m => { m.thin = !!m.enough && !m.grid && ((m.now && m.now.n < 3) || (m.total && m.total.n < 3) || (m.full && m.full.n < 3)); m.since = CLEAN_START; });
+    out.forEach(m => { m.thin = !!m.enough && !m.grid && ((m.now && m.now.n < 3) || (m.total && m.total.n < 3) || (m.full && m.full.n < 3)); });
     return out;
   }
 
-  /* The CI failure count of pull request runs, over the last 7 days and since CLEAN_START. A failed run has no path
-     tag yet, so the count is of all PR runs. */
+  /* The CI failure count of pull request runs in the timeframe. A failed run has no path tag yet, so the count is of
+     all PR runs. */
   function outcomes(now) {
     const at = now == null ? Date.now() : now;
-    const b = [Math.max(at - 604800000, CLEAN_MS), at];
+    const b = windowOf(at);
     const runs = series("ci-pr-runs");
     const r = runs ? inside(runs, b) : [];
     return { ciRuns: r.length, ciFailed: r.filter(p => p[2] === "failure").length };
@@ -370,9 +372,11 @@
      {label, main, lines, trend, grid}. Every figure is a median with its n; a figure with no data says "not recorded yet". */
   function tile(m) {
     const pct = x => Math.round(x * 100) + " %";
+    const words = RANGE_WORDS[state.range], before_ = BEFORE_WORDS[state.range];
     /* A figure's n, with "few runs" under MIN_N. */
     const nOf = st => "n " + st.n + (st.n < MIN_N ? ", few runs" : "");
-    const fig = (name, st) => name + " " + (st ? sec(st.median) + " (" + nOf(st) + ")" : "not recorded yet");
+    const best = st => (st && st.best ? "best " + sec(st.best.secs) + " on " + utcDay(Date.parse(st.best.ts)) : "");
+    const fig = (name, st) => name + " " + (st ? sec(st.median) + " (" + nOf(st) + "; " + best(st) + ")" : "not recorded" + " in range");
     const was = (name, st) => (st ? name + " " + sec(st.median) + " (n " + st.n + ")" : "");
     const arrow = { up: "▲ up", down: "▼ down", same: "▶ flat" }[m.trend] || "";
     if (m.id === "ci") {
@@ -382,14 +386,14 @@
         const days = p.days.map(d => d[1]);
         const change = p.now && p.was ? sec(p.was.median) + " → " + sec(p.now.median) : "";
         return {
-          name, n: p.now ? "n=" + p.now.n + (p.now.n === 1 ? " run" : " runs") + (p.now.n < MIN_N ? ", too few for the step chart" : "") : "", value: p.now ? sec(p.now.median) : "not recorded yet",
-          days, compare: p.now && p.was ? BASE_LABEL + " → " + CLEAN_LABEL : "", change
+          name, n: p.now ? "n=" + p.now.n + (p.now.n === 1 ? " run" : " runs") + (p.now.n < MIN_N ? ", too few for the step chart" : "") : "", value: p.now ? sec(p.now.median) : "not recorded in range",
+          best: best(p.now), days, compare: p.now && p.was ? before_ + " → " + words : "", change
         };
       };
       return {
         label: "CI time", main: "", trend: "", lines: [],
         matrix: {
-          since: "Median since " + CLEAN_LABEL + " · GitHub",
+          since: "Median of the " + words + " · GitHub",
           halves: [
             { tag: "Full run · Code", sample: false, rows: [row("PR", m.ci.full.pr), row("Main", m.ci.full.main)] },
             { tag: "Docs only", sample: false, rows: [row("PR", m.ci.docs.pr), row("Main", m.ci.docs.main)] }
@@ -403,9 +407,9 @@
       const before = [was("PR full", m.fullWas), was("main", m.mainWas), was("PR docs/light", m.docsWas)].filter(Boolean);
       lines.push("slowest shard " + (m.shard ? sec(m.shard.median) + " (n " + m.shard.n + ")" : "not recorded yet") +
         " · queue wait, all paths, " + (m.queue ? sec(m.queue.median) + " (n " + m.queue.n + ")" : "not recorded yet"));
-      lines.push(before.length ? "before (" + BASE_LABEL + "): " + before.join(" · ") : "before: not recorded yet");
+      if (before_) lines.push(before.length ? "the " + before_ + ": " + before.join(" · ") : "the " + before_ + ": not recorded");
       if (m.unsplit) lines.push("not split: " + m.unsplit + " PR runs before 7 Dec, path not recorded");
-      return { label: m.label, main: m.full ? "PR full " + sec(m.full.median) : "PR full not recorded yet", lines: [m.full ? nOf(m.full) + ", since " + CLEAN_LABEL : "none since " + CLEAN_LABEL].concat(lines), trend: "" };
+      return { label: m.label, main: m.full ? "PR full " + sec(m.full.median) : "PR full not recorded yet", lines: [m.full ? nOf(m.full) + ", " + words + "; " + best(m.full) : "none in the " + words].concat(lines), trend: "" };
     }
     if (m.id === "where") {
       const part = fig;
@@ -413,19 +417,19 @@
       return {
         label: m.label, main: m.total ? "whole run " + sec(m.total.median) : "not recorded yet", trend: "",
         lines: [
-          m.total ? nOf(m.total) + ", since " + CLEAN_LABEL : "none since " + CLEAN_LABEL,
+          m.total ? nOf(m.total) + ", " + words + "; " + best(m.total) : "none in the " + words,
           part("tests step, with the golden gate in it:", m.tests), part("checks step:", m.checksSince),
-          g ? "golden gate built in " + g.built + " of " + g.n + " runs" + (g.secs ? "; when built, median " + sec(g.secs.median) + " (" + nOf(g.secs) + ")" : "") : "golden gate: not recorded yet",
+          g ? "golden gate built in " + g.built + " of " + g.n + " runs" + (g.secs ? "; when built, median " + sec(g.secs.median) + " (" + nOf(g.secs) + "; " + best(g.secs) + ")" : "") : "golden gate: not recorded yet",
           "parts are not added; not split by path"
         ]
       };
     }
-    if (!m.now) return { label: m.label, main: "not recorded yet", lines: ["none since " + CLEAN_START.slice(0, 10)], trend: "" };
+    if (!m.now) return { label: m.label, main: "not recorded yet", lines: ["none in the " + words], trend: "" };
     const x = m.now, prev = m.before;
     return {
       label: m.label, main: pct(x.rate),
-      lines: ["attempts per change: median " + x.median + ", p90 " + x.p90, "latest " + x.n + " changes", "all changes, path not recorded; docs/light: not recorded yet", "counts only changes that reached pr ok; abandoned ones are not recorded yet"],
-      trend: arrow ? arrow + " vs " + prev.n + " before (was " + pct(prev.rate) + ")" : ""
+      lines: ["attempts per change: median " + x.median + ", p90 " + x.p90, x.n + (x.n === 1 ? " change, " : " changes, ") + words, "all changes, path not recorded; docs/light: not recorded yet", "counts only changes that reached pr ok; abandoned ones are not recorded yet"],
+      trend: arrow ? arrow + " vs " + prev.n + " in the " + before_ + " (was " + pct(prev.rate) + ")" : ""
     };
   }
 
@@ -435,7 +439,7 @@
     const none = { label: m.short, value: "not recorded yet", arrow: "" };
     const pick = { ci: m.ghFull, checks: m.full, where: m.total, first: m.now }[m.id];
     if (!pick) return none;
-    const value = m.id === "first" ? Math.round(pick.rate * 100) + " % · latest " + pick.n
+    const value = m.id === "first" ? Math.round(pick.rate * 100) + " % · n " + pick.n
       : (m.id === "where" ? "whole run " : "full path ") + sec(pick.median) + " · n " + pick.n;
     return { label: m.short, value, arrow };
   }
@@ -488,9 +492,9 @@
     return spread((s ? s.points : []).filter(p => { const t = Date.parse(p[0]); return t >= from && t <= to && (!kind || p[2] === kind); }).map(p => p[1]));
   }
 
-  /* One population as a figure counts it: since the clean start, to now. */
+  /* One population as a figure counts it: the chosen timeframe, to now. */
   function figure(id, kind) {
-    return span(id, CLEAN_MS, Infinity, kind);
+    return span(id, windowOf()[0], Infinity, kind);
   }
 
   /* One merge per pull request, as [{pr, at}] (at in ms), oldest first. A land-total point is stamped when the make land job
@@ -513,7 +517,7 @@
     return out.sort((x, y) => x.at - y.at);
   }
 
-  /* A landing is a pull request from opened to merged, on GitHub's clock, over the last 7 days (feed series "landing",
+  /* A landing is a pull request from opened to merged, on GitHub's clock, over the chosen timeframe (feed series "landing",
      www/scripts/build_times_landing.py). The parts below add up to one landing, so the figure is the middle landing (the
      lower of two), and the parts shown are that landing's own. Medians of the parts would not add up to it.
      [feed key, name, what it is, true when the feed writes 0 for a job that did not run] */
@@ -529,7 +533,7 @@
     ["merge", "Merge after green", "From the checks passing to the merge. A review still open is inside it."]
   ];
   function landing(now) {
-    const s = series("landing"), b = bounds("7d", now == null ? Date.now() : now);
+    const s = series("landing"), b = windowOf(now);
     const pts = s ? inside(s, b).filter(p => typeof p[1] === "number").sort((x, y) => x[1] - y[1] || x[0].localeCompare(y[0])) : [];
     if (!pts.length) return null;
     const mid = pts[(pts.length - 1) >> 1], split = mid[3] || {};
@@ -557,7 +561,8 @@
   }
 
   /* The fixed before-and-after comparisons (owner, 2026-12-21). Each side is one window of one population: the same event,
-     path and place, each run's own wall time, a median with its n. Nothing is blended and no window is chosen on the page.
+     path and place, each run's own wall time, a median with its n. Nothing is blended; only the "now" side of the first
+     two tables follows the chosen timeframe.
      Returns [{id, title, what, a, b, rows: [{name, note, a, b}]}]; a and b are windows {label, from, to}. */
   function comparisons(now) {
     const built = state.feed ? Date.parse(state.feed.built) : NaN;
@@ -567,7 +572,7 @@
     const W = {
       base: win(BASE_LABEL + ", before optimising", BASE_FROM, BASE_TO),
       peak: win("11 Dec to " + PRN(2607) + " (14 Dec), the peak", Date.parse("2026-12-11T00:00:00Z"), m(2607) - 1),
-      now: win("since " + CLEAN_LABEL, CLEAN_MS, at),
+      now: win("the " + RANGE_WORDS[state.range], windowOf(at)[0], at),
       fixed: win("" + PRN(2607) + " to " + PRN(2726) + " (14 to 18 Dec)", m(2607), m(2726) - 1),
       fault: win("" + PRN(2726) + " to " + PRN(2773) + " (18 to 19 Dec)", m(2726), m(2773) - 1),
       fixed2: win("" + PRN(2782) + " to " + PRN(2887) + " (19 to 20 Dec)", m(2782), m(2887) - 1),
@@ -611,7 +616,7 @@
      slowest median first; a step with no point in the range is left out. */
   function steps(station, range, now, cut) {
     const all = state.feed && state.feed.station_steps ? state.feed.station_steps[station] : null;
-    const b = clip(bounds(range, now == null ? Date.now() : now), cut || CLEAN_WINDOW);
+    const b = clip(bounds(range, now == null ? Date.now() : now), cut);
     if (!all || !b) return [];
     return Object.keys(all).map(id => {
       const pts = inside({ points: all[id] }, b);
@@ -635,7 +640,7 @@
   }
 
   window.HartBuildTimes = {
-    GOLDEN_STEPS, goldenSteps, PLATFORMS, setPlatform, platformLabel, noData, hostOf, platform: () => state.platform, RANGES, ROWS, MIN_N, SAMPLE, CLEAN_START, CHECKS_CHANGE, CLEAN_LABEL, load, series, stat, steps, cpuStat, measures, tile, line, wall, sec, prSplit, recorded, outcomes, rows, event, fmt, dateLabel,
+    GOLDEN_STEPS, goldenSteps, PLATFORMS, setPlatform, platformLabel, noData, hostOf, platform: () => state.platform, RANGES, RANGE_WORDS, DEFAULT_RANGE, ROWS, MIN_N, CHECKS_CHANGE, setRange, range: () => state.range, windowOf, bestOf, load, series, stat, steps, cpuStat, measures, tile, line, wall, sec, prSplit, recorded, outcomes, rows, event, fmt, dateLabel,
     MARKS, figure, landMerges, landing, BASE_LABEL, MAIN_MIXED, mainStopped, span, spread, dailySpread, comparisons,
     feed: () => state.feed,
     onLoad: fn => { state.listeners.push(fn); },

@@ -30,6 +30,8 @@ CONTEXT_FULL = 85
 OWN_STEPS = ("start", "commit", "merge", "push")  # why: a red check or test is the change's fault, not the tool's
 ODD = (ValueError, KeyError, TypeError, AttributeError)  # why: a record of another shape costs itself, not its source
 DROPPED_AT_MOST = 0.01
+HELPER_RUNS_AT_LEAST = 3
+BUILT_IN = {"general-purpose", "Explore", "Plan", "claude-code-guide", "statusline-setup", "workflow-subagent"}
 SCRIPTED = "sdk-cli"  # why: Claude Code's entrypoint for a run without a person; every other one is interactive
 MODEL = re.compile(r"claude-[a-z0-9.-]+")
 NEEDED = re.compile(rb'"type":"assistant"|"is_error":true|"hookEvent":"SessionStart"')
@@ -171,6 +173,29 @@ def launch_kind(path: Path, own: set[str]) -> str:
         return "unknown"
 
 
+def helper_type(path: Path) -> str:
+    try:
+        return str(json.loads(path.with_suffix(".meta.json").read_text(encoding="utf-8")).get("agentType"))
+    except (OSError, *ODD):
+        return ""
+
+
+def helper_starts(read: Mapping[Path, Transcript], own: set[str], since: str) -> Measures:
+    name = "context_tokens_helper_start"
+    sizes: dict[str, list[int]] = {}
+    for path, got in read.items():
+        if got.first_context and got.began >= since:
+            sizes.setdefault(helper_type(path), []).append(got.first_context)
+    if not sizes:
+        return {}
+    # why: the type becomes a published key, so only our agents and the built-in ones are named
+    named = {k: v for k, v in sorted(sizes.items()) if k in own | BUILT_IN and len(v) >= HELPER_RUNS_AT_LEAST}
+    return {
+        name: statistics.median(n for v in sizes.values() for n in v),
+        **{f"{name}_{kind}": statistics.median(v) for kind, v in named.items()},
+    }
+
+
 def helper_measures(
     paths: Iterable[Path], read: Mapping[Path, Transcript], own: set[str], ages: Mapping[Path, float]
 ) -> Measures:
@@ -234,6 +259,7 @@ def transcript_measures(root: Path, now: datetime) -> Measures:
     own = {p.stem for p in root.glob(".claude/agents/*.md")}
     return {
         **helper_measures([p for p in read if p.parent.name == "subagents"], read, own, ages),
+        **helper_starts({p: t for p, t in read.items() if "subagents" in p.parts}, own, since),
         **session_measures([t for p, t in read.items() if p.parent.parent == base], since),
         "fixable_failed_call_share": len(failed & calls) / len(calls),
         "skills_used_1_day": len(used_now),
