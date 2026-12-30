@@ -1486,13 +1486,30 @@ const reviewName = () => {
   const s = BT.series(STATION_SERIES.review), last = s ? Math.max(...s.points.map(p => Date.parse(p[0]))) : -Infinity;
   return "Waiting for review" + (last > 0 ? " (to " + dayLabel(last) + ")" : "");
 };
+/* Every successful PR check run as [time, seconds], full and documents path alike, for the days and periods with no finer
+   record. With the waiting left out, each run is less its wait for a GitHub computer where that was recorded ("waited"). */
+function prRuns() {
+  const queue = new Map(((BT.series("ci-pr-queue-wait") || { points: [] }).points).map(p => [p[0], p[1]]));
+  return ["ci-pr-full", "ci-pr-docs", "ci-pr-unsplit"].flatMap(id => (BT.series(id) || { points: [] }).points).map(p => {
+    const waited = queue.get(p[0]);
+    return [p[0], state.waits ? p[1] : Math.max(0, p[1] - (waited || 0)), !state.waits && waited == null];
+  });
+}
+/* A period from before runs recorded their cache use has no warm or cold run: all of its runs, or null. */
+function unmarkedRuns(from, to) {
+  if (BT.span("ci-pr-full-warm", from, to) || BT.span("ci-pr-full-cold", from, to)) return null;
+  const pts = prRuns().filter(p => { const t = Date.parse(p[0]); return t >= from && t <= to; });
+  const x = BT.spread(pts.map(p => p[1]));
+  return x && x.n >= BT.MIN_N ? Object.assign(x, { unmarked: true, waited: pts.some(p => p[2]) }) : null;
+}
 /* [name, description, x (a span or null), basis note] rows for a station's table; null x is "not timed". */
 const srow = (name, desc, x) => [name, desc, x ? x.median : null, x && x.n > 1 ? x.low : null, x && x.n > 1 ? x.high : null, x ? x.n : null, "m", "one run", !x];
 function stationDefs(per) {
   const since = (id, kind) => periodFigure(per, id, kind);
   const gate = since("ready-golden");
   const work = state.waits ? null : since(modeSeries("ci-pr-work"));
-  const prFull = work || since(modeSeries("ci-pr-full")), shard = since("ci-pr-slowest-shard"), guards = since("ci-guards"), queue = since("ci-pr-queue-wait");
+  const marked = work || since(modeSeries("ci-pr-full")), all = marked || per.last ? null : unmarkedRuns(per.from, per.to);
+  const prFull = marked || all, shard = since("ci-pr-slowest-shard"), guards = since("ci-guards"), queue = since("ci-pr-queue-wait");
   const codeql = since(STATION_SERIES.codeql), main = since("ci-main"), mainReused = since("ci-main-reused");
   const review = since(STATION_SERIES.review), goldenWarm = since(STATION_SERIES.golden, "built"), goldenHit = since(STATION_SERIES.golden, "hit");
   const site = since(STATION_SERIES.deploySite), pi = since(STATION_SERIES.deployPi), win = since(STATION_SERIES.deployWin), both = since(STATION_SERIES.deployBoth);
@@ -1507,7 +1524,7 @@ function stationDefs(per) {
       srow("Comparison with main", "Its last pass before sending.", gate),
       srow("Send", "Sending the change to GitHub.", null), srow("Open the request", "Opening the PR.", null)] },
     { id: "github", mp: "Stop 5", name: "Checks on the request", title: "Stop 5 · Checks on the request", what: "GitHub's checks on a change to the code" + when, rows: [
-      srow("All the checks", state.waits ? "Start to finish." : work ? "Working time, waiting left out." : "Start to finish, " + HAS_WAITS + ".", prFull), srow("Safety checks", "One part of the run.", guards),
+      srow("All the checks", all ? "Every check run: the cache use was not recorded." + (all.waited ? " Includes waiting." : "") : state.waits ? "Start to finish." : work ? "Working time, waiting left out." : "Start to finish, " + HAS_WAITS + ".", prFull), srow("Safety checks", "One part of the run.", guards),
       srow("Tests", "The part that runs the tests. Before 30 Dec, the slowest of three groups.", shard),
       srow("Security scan (CodeQL)", "Runs alongside the other parts.", codeql), srow("Waiting for a GitHub computer", "Before the first part starts.", queue)] },
     { id: "review", mp: "Stop 6", name: reviewed, title: "Stop 6 · " + reviewed,what: "From the request being opened to the order to merge" + when, rows: [srow("Review", "Time between the change being sent and the order to merge it.", review)] },
@@ -1611,6 +1628,10 @@ function periodRows(per) {
     const x = med("ci-pr-work");
     if (x) { got.github = x; nOf.github = lastN; ghWaits = false; }
   }
+  if (!per.last && !got.github) {
+    const x = unmarkedRuns(per.from, per.to);
+    if (x) { got.github = x; nOf.github = x.n; ghWaits = x.waited; }
+  }
   const landed = state.waits && per.to === Infinity ? BT.landing(null, per.last) : null;
   if (landed) got.land = { median: landed.median, n: landed.n, whole: true };
   /* Worked out: the make ready total's median less its checks and tests medians. */
@@ -1624,7 +1645,7 @@ function periodRows(per) {
     const x = got[s.id], row = { kind: x ? "" : "none", mp: s.mp, name: s.id === "review" ? reviewName() : s.name, step: s.id, cmp: s.series, x, side: !!s.side, out: !!s.out, par: !!s.side, first: s.id === "main", few: nOf[s.id] > 0 };
     if (x) {
       row.l = Math.round(x.median);
-      row.note = x.worked ? "worked out from the others" : x.whole ? "sent in to merged, waiting included" : s.out ? "not counted: run by hand" : s.side || "";
+      row.note = x.unmarked ? "every check run, cache use not recorded" : x.worked ? "worked out from the others" : x.whole ? "sent in to merged, waiting included" : s.out ? "not counted: run by hand" : s.side || "";
       if (!state.waits && (s.id === "main" || (s.id === "github" && ghWaits))) row.note = (row.note ? row.note + ", " : "") + HAS_WAITS;
       /* Stops 0 and 1 are run by hand; stops 8, 9 and the deploy start at the merge. */
       row.s0 = s.out ? 0 : x.whole ? opened : s.side && merged != null ? merged : t;
@@ -2085,13 +2106,14 @@ function selectStage(id) {
 const WAIT_MIN = 30;
 const WAIT_KINDS = [["capacity", "Waiting for the Mac to have room", "Mac", "var(--danger)"], ["load", "Waiting for the Mac to be less busy", "Mac", "var(--text-soft)"], ["ci-queue", "Waiting for a GitHub computer", "GitHub", "var(--ok)"]];
 /* The stages of a change in order, none covering another, under the names of the stops table. Merge covers the request's
-   checks and the waiting, so it is drawn as those two parts, from each change's own landing parts. [key, name, colour slot] */
+   checks and the rest, so it is drawn as its parts, from each change's own landing parts: the final checks, the time before
+   them and the time after them. [key, name, colour slot; its place in the list where none is given] */
 const STACK = [["checks", "Checks before sending"], ["unit", "Compare with main"], ["push", "Send and open request"],
-  ["github", "Checks on the request"], ["waiting", "Merge: waiting"], ["main", "Checks after merging"], ["deploy", "Put website live"]];
+  ["github", "Checks on the request"], ["fixes", "Merge: earlier tries and fixes", 7], ["waiting", "Merge: waiting after the checks", 4], ["main", "Checks after merging", 5], ["deploy", "Put website live", 6]];
 const CHECK_PARTS = ["push", "plan", "schematic_warm", "wait", "group", "docs", "gate"];
 /* The segments drawn: with the waiting left out, no waiting segment, and the one that cannot be split is marked. Each
    stage keeps its colour either way. */
-const stack = () => STACK.map(([key, name], i) => [key, !state.waits && key === "main" ? name + " (" + HAS_WAITS + ")" : name, i]).filter(s => state.waits || s[0] !== "waiting");
+const stack = () => STACK.map(([key, name, slot], i) => [key, !state.waits && key === "main" ? name + " (" + HAS_WAITS + ")" : name, slot == null ? i : slot]).filter(s => state.waits || (s[0] !== "waiting" && s[0] !== "fixes"));
 const stageColor = i => `var(--stage-${i + 1})`;
 const COMMA = n => Math.round(n).toLocaleString("en-US");
 const DAY_MS = 86400000;
@@ -2127,11 +2149,21 @@ function stackDays(from, to) {
     const k = bucketOf(t, DAY_MS), checks = CHECK_PARTS.reduce((a, key) => a + (p[3][key] || 0), 0);
     if (!landings.has(k)) landings.set(k, []);
     const work = BT.WORK_PARTS.reduce((a, key) => a + (p[3][key] || 0), 0);
-    landings.get(k).push([state.waits ? checks : work, Math.max(0, p[1] - checks)]);
+    const rest = Math.max(0, p[1] - checks), fixes = Math.min(rest, p[3].before_push || 0);
+    landings.get(k).push([state.waits ? checks : work, fixes, rest - fixes]);
   });
-  got.github = new Map(); got.waiting = new Map(); got.push = new Map();
-  landings.forEach((v, k) => ["github", "waiting"].forEach((key, i) => got[key].set(k, BT.spread(v.map(x => x[i])))));
-  if (!state.waits) got.waiting.clear();
+  got.github = new Map(); got.fixes = new Map(); got.waiting = new Map(); got.push = new Map();
+  /* A day with no landing record takes the request's checks from that day's check runs. */
+  const runs = new Map();
+  prRuns().forEach(p => {
+    const t = Date.parse(p[0]), k = bucketOf(t, DAY_MS);
+    if (t < from || t > to || landings.has(k)) return;
+    if (!runs.has(k)) runs.set(k, []);
+    runs.get(k).push(p);
+  });
+  runs.forEach((v, k) => got.github.set(k, Object.assign(BT.spread(v.map(p => p[1])), { fromRuns: true, waited: v.some(p => p[2]) })));
+  landings.forEach((v, k) => ["github", "fixes", "waiting"].forEach((key, i) => got[key].set(k, BT.spread(v.map(x => x[i])))));
+  if (!state.waits) { got.waiting.clear(); got.fixes.clear(); }
   total.forEach((d, k) => {
     const c = got.checks.get(k), u = got.unit.get(k);
     if (c && u) got.push.set(k, { n: d.n, median: Math.max(0, d.median - c.median - u.median) });
@@ -2154,8 +2186,15 @@ function renderStack(now, from) {
   const thin = d => (d.landings || (d.stages.checks || { n: 0 }).n) < BT.MIN_N;
   const lacking = shown.filter(([key]) => days.some(d => !d.stages[key])).map(x => x[1]);
   document.getElementById("timeline-sub").textContent = `One bar a day (UTC), ${words}. Each colour is one stage of a change, in order from the bottom. A lower bar is faster.`;
+  /* What the days from before the landing record are drawn from. */
+  const first = (BT.series("landing") || { points: [] }).points[0], since = first ? dayLabel(Date.parse(first[0])) : "";
+  const older = days.filter(d => d.stages.github && d.stages.github.fromRuns);
+  const early = (older.length ? ` ${since ? "Before " + since : "Here"}, "Checks on the request" is the typical time of each day's successful check runs on GitHub.` : "")
+    + (older.some(d => d.stages.github.waited) ? " The oldest of those include the wait for a GitHub computer, which was not yet recorded." : "")
+    + (state.waits && since && days.some(d => !d.landings) ? ` The time before and after those checks, up to the merge, was first recorded on ${since}.` : "")
+    + (state.waits ? ` "Earlier tries and fixes" runs from opening the request to the last time the change was sent. "Waiting after the checks" is the rest of the merge, a review still open included.` : "");
   document.getElementById("timeline-how").textContent = `The whole bar is a change from the checks on the Mac to the website update. It adds up each stage's typical time that day, so it is close to but not exactly the typical whole trip.${state.waits ? "" : " Waiting is left out."} A hollow bar is a day with fewer than ${BT.MIN_N} changes merged. Today is not over yet. Days with no record of the checks on the Mac are left out.`
-    + (lacking.length ? ` A faded bar, starred where there is room, has no record of a stage that day (${lacking.join(", ")}), so it is short.` : "");
+    + (lacking.length ? ` A faded bar, starred where there is room, has no record of a stage that day (${lacking.join(", ")}), so it is short.` : "") + early;
   document.getElementById("timeline-key").innerHTML = shown.map(([, name, i]) => `<li><i style="background:${stageColor(i)}"></i>${name}</li>`).join("");
   document.getElementById("timeline-table").innerHTML = `<table class="ledger"><thead><tr><th>Day</th>${shown.map(x => `<th>${x[1]}</th>`).join("")}<th>Added</th></tr></thead><tbody>${days.map(d => `<tr><td>${dayLabel(d.day)}${short(d) ? " *" : ""}</td>${shown.map(([key]) => `<td>${d.stages[key] ? dur(d.stages[key].median) : "no record"}</td>`).join("")}<td>${dur(whole(d))}</td></tr>`).join("")}</tbody></table>`;
   svg.style.minWidth = "0";
@@ -2398,8 +2437,8 @@ html:root[data-theme=dark]{--chart-label-ink:var(--hq-06161a);--chart-line:var(-
 .range-note,.cmp-n{font-weight:400;color:var(--text-muted);font-size:13px}
 #timeline-pane{margin-top:var(--gap)}
 /* The stage colours of the stacked chart, one set for each theme, in the order the bar is stacked. */
-:root{--stage-1:#257de0;--stage-2:#f47230;--stage-3:#00b894;--stage-4:#f2a600;--stage-5:#ee7fac;--stage-6:#008a17;--stage-7:#6a4ce2}
-:root[data-theme="dark"]{--stage-1:#338ced;--stage-2:#e76624;--stage-3:#00a888;--stage-4:#d28e05;--stage-5:#e24d8b;--stage-6:#0aac23;--stage-7:#9887ef}
+:root{--stage-1:#257de0;--stage-2:#f47230;--stage-3:#00b894;--stage-4:#f2a600;--stage-5:#ee7fac;--stage-6:#008a17;--stage-7:#6a4ce2;--stage-8:#9c5b34}
+:root[data-theme="dark"]{--stage-1:#338ced;--stage-2:#e76624;--stage-3:#00a888;--stage-4:#d28e05;--stage-5:#e24d8b;--stage-6:#0aac23;--stage-7:#9887ef;--stage-8:#b98560}
 .stack-key{display:flex;flex-wrap:wrap;gap:6px 16px;list-style:none;margin:12px 16px 0;padding:0;font-size:14px}
 .stack-key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}
 .stack-seg{cursor:pointer}.stack-how{margin:8px 16px;font-size:13px;color:var(--text-muted)}
