@@ -1,11 +1,11 @@
 ---
 name: coordinate
-description: Use when the owner says go on a hand-off or a plan with several independent items, when a job is split across parallel subagents, when briefing, tracking, landing or closing out agents' work, when setting progress-line cadence, when several sessions work on the repo, before landing a PR, or on an overlap with another session.
+description: Use when the owner says go on a hand-off or a plan with several independent items, when a job is split across parallel subagents, when briefing, tracking, landing or closing out agents' work, when several sessions work on the repo, before landing a PR, or on an overlap with another session.
 ---
 
 # Hand-offs, lanes and other sessions
 
-Sessions on this Mac share `main`, its capacity and the layout hosts. Each project has one **lead** session: it stays slim. It plans with the owner, answers the owner's questions (decisions with the project's name first), launches background workers and lands their PRs with `make land`. Workers do all the building, reviews and measuring. The lead keeps the hand-off and ETAs current on its page. There is no merge queue and no `ready #N` / `go #N`: GitHub orders the merges, and `make land` refuses while main is red, except a `Fixes main red` PR. The owner talks to each lead in its own window; no session relays between them. `ListAgents` names the live sessions and `SendMessage` reaches one. `AGENTS.md`, "Agents", says how to pick an agent. Merge mechanics and gates: [`merging.md`](merging.md), [`pr-gates.md`](pr-gates.md). Lane detail: [`handoff-notes.md`](handoff-notes.md). Brief template and code rules: [`brief-reference.md`](brief-reference.md). Brief and context practices: [`lead-and-workers.md`](lead-and-workers.md).
+Sessions on this Mac share `main`, its capacity and the layout hosts. Each project has one **lead** session: it stays slim. It plans with the owner, answers the owner's questions (decisions with the project's name first), launches background workers and lands their PRs with `make land`. Workers do all the building, reviews and measuring. The lead keeps the hand-off current on its page. There is no merge queue and no `ready #N` / `go #N`: GitHub orders the merges, and `make land` refuses while main is red, except a `Fixes main red` PR. The owner talks to each lead in its own window; no session relays between them. `ListAgents` names the live sessions and `SendMessage` reaches one. `AGENTS.md`, "Agents", says how to pick an agent. Merge mechanics and gates: [`merging.md`](merging.md). Lane detail: [`handoff-notes.md`](handoff-notes.md). Brief template and code rules: [`brief-reference.md`](brief-reference.md). Brief and context practices: [`lead-and-workers.md`](lead-and-workers.md).
 
 ## Start
 
@@ -20,7 +20,7 @@ Sessions on this Mac share `main`, its capacity and the layout hosts. Each proje
 On "go" for a hand-off, run its independent items as parallel agents without being asked (`handoff-notes.md`, "Split").
 
 - Size each brief to one PR's work within the agent's run budget ([`brief-reference.md`](brief-reference.md#run-budget)); split larger work into two lanes.
-- Copy the [brief template](brief-reference.md#brief-template) and fill it in; keep every line. Write the attribution file first (`handoff-notes.md`, Ship), or `make ready` stops.
+- Copy the [brief template](brief-reference.md#brief-template) and fill it in; keep every line. Write the attribution file first (`handoff-notes.md`, Ship).
 - Every editing agent ships with `make ready`, its only checkpoint; the lead lands its own PRs, after the lane's report. Say which agent and model got each item.
 - Lane agents do not edit `wiki/projects/*.md`; they put what was built in the PR body, and the lead updates the lane's row when it lands the PR. A lead that leaves follows [`handoff-notes.md`](handoff-notes.md), "Hand-over".
 - When the owner has asked for workflows, run lanes with the saved `lane` workflow ([`handoff-notes.md`](handoff-notes.md), "Workflows"). One `lane` run per lane ([`one-off.md`](one-off.md)).
@@ -28,21 +28,20 @@ On "go" for a hand-off, run its independent items as parallel agents without bei
 
 ## While they run
 
-Set each brief's interval by the job's expected length: under about 10 minutes, start and end lines only; 10 to 30 minutes, a line at least every 3 minutes; longer, every 5. The main session keeps the same intervals and logs around each long command. Watch the progress folder (Monitor recipe and logging: [`handoff-notes.md`](handoff-notes.md), "While they run"). Tell the owner only blockers, decisions and merges. Never report a pending agent's result before it arrives.
+Say the plan and an ETA at the start, a line per milestone. Never report a pending agent's result before it arrives.
 
 A lane starts with `make wt TOPIC=<topic>` and its PR body carries the `Lane:` line; a job that is stuck says so with `make blocked` ([`dashboard`](../dashboard/SKILL.md) skill). A lane session tells its lead its plan and each change.
 
 ## Files other sessions own
 
 - The lead lists the files each of its open lanes owns, and `make inflight` shows other projects' files. A lane edits only its own; a file two lanes need goes to the earlier one, and the later lane waits or merges main in after it.
-- For a file every lane shares (`checks.toml`, `check.sh`, `unit_decls.py`): `make inflight` before the edit; the earlier work goes first. Their rules: [`handoff-notes.md`](handoff-notes.md), "Shared files".
+- `factory/pipeline/checks.toml`, `factory/check.sh` and `factory/ci/unit_decls.py` are shared by every lane, under the same rule. A lane edits its own steps in `checks.toml`, and the PR that carries a change also carries the move and its declaration, so they land together.
 - What a lead owns: [`handoff-notes.md`](handoff-notes.md), "The lead". Questions to the owner: [`owner-decisions.md`](owner-decisions.md).
-- A large diff to a file many branches touch (`checks.toml`) goes after the other open PRs that touch it, never between them.
 - Every hand-written brief carries the template's "In flight" line (R6, `make inflight` before the first edit). ([`brief-reference.md`](brief-reference.md), "In flight").
 
 ## Merging
 
-Each lead lands its own PRs: reviews first (`make triage`), then `make land PR=N`. Wait on a PR with `make land-wait PR=N` in `run_in_background`, one per PR, never until-loops, Monitor scripts or `gh` polling ([`merging.md`](merging.md), "Waiting on a PR"). Exit codes, Main red, what a PR ships: [`merging.md`](merging.md), "Lead's landing". A lane session that is not its project's lead hands its PR to the lead with the head commit and a finished review.
+Each lead lands its own PRs: [`merging.md`](merging.md), "Lead's landing" and "Waiting on a PR". A lane session that is not its project's lead hands its PR to the lead with the head commit and a finished review.
 
 ## Messages
 
