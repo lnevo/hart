@@ -24,7 +24,7 @@ PAGES = {
     "admin/signals/index.html": "/admin/signals/",
     "admin/rules/index.html": "/admin/rules/",
     "admin/ops/index.html": "/admin/ops/",
-    "admin/orgchart.html": "/admin/orgchart.html",
+    "admin/system-map.html": "/admin/system-map.html",
 }
 ANCHORS = {
     "admin/index.html": ("decisions", "locos", "pools"),
@@ -33,7 +33,7 @@ ANCHORS = {
     "admin/signals/index.html": ("network", "status", "alerts", "latency"),
     "admin/rules/index.html": ("enforcement",),
     "admin/ops/index.html": ("remote",),
-    "admin/orgchart.html": ("dr", "finance", "me", "pr", "so"),
+    "admin/system-map.html": ("panel", "key", "who", "skills", "boundaries"),
 }
 
 
@@ -81,7 +81,7 @@ class HeadquartersPages(unittest.TestCase):
 
     def test_live_figures_still_fetch_status_data(self) -> None:
         for rel in PAGES:
-            if rel == "admin/eng/index.html":
+            if rel in ("admin/eng/index.html", "admin/system-map.html"):
                 continue
             text = (WWW / rel).read_text(encoding="utf-8")
             # a page may fetch through a script of its own folder

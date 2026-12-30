@@ -18,7 +18,7 @@ From `jobs/desk-url-plan/URL-PLAN.md`. No redirects.
 | Rules | `/admin/rules/` |
 | Transportation | `/admin/ops/` |
 
-The org chart is at `/admin/orgchart.html`; the landing links its sections. Departments with no page stay as lines on `/admin/`. Sign-out stays `/oauth2/sign_out?rd=/admin/`. `/sessions/admin/` stays. Pocket ID stays on its own host, linked from Signals.
+The System Map is at `/admin/system-map.html`; the landing links it. Departments with no page stay as lines on `/admin/`. Sign-out stays `/oauth2/sign_out?rd=/admin/`. `/sessions/admin/` stays. Pocket ID stays on its own host, linked from Signals.
 
 ## Milestones
 

@@ -532,7 +532,7 @@ Added on 2026-12-26, a wish of the owner: the Windows Engineer's context is miss
 - `.claude/agents/repo-auditor.md` points at the replaced ADR-007. `coordinate/brief-reference.md` points at a "Scripts" section `AGENTS.md` does not have.
 - The bulletin board (done in W10c-5, #3345), the Cursor section of `wiki/AGENTS_GIT.md`, the 1,500-word skill cap claim.
 - Done project pages move with `factory/repo/move_path.py`. Not the report card pages before wave 8.
-- The organization chart (`www/admin/orgchart.html`, site-builder) loses "Still needed" and "Owner decisions".
+- The organization chart (now the System Map, `www/admin/system-map.html`, site-builder) loses "Still needed" and "Owner decisions".
 - `www/library/repository-guide.html` prose: who lands, who takes requests, the check count and report card scoring (site-builder).
 
 ### W7a and W7b
@@ -622,7 +622,7 @@ Ordered by the owner on 2026-12-26.
 - `tools/signal_twin/twin_warning.py`, which `make ready` had not run since 2026-12-24: decided, it went with its test (owner, 2026-12-27).
 - `make cost` and `make snapshot`: decided, both stay (owner, 2026-12-27).
 - Agent list part 1, items 1 and 3, and `check_ruff.py --fix` with `noqa_hold.py`: decided, they went (D1227-9bdb). The owner inbox in `owed.py` stays.
-- "Bulletins" on `www/admin/orgchart.html`: decided, it is off the General Manager and the Chief Dispatcher (owner, 2026-12-27).
+- "Bulletins" on the organization chart (now the System Map): decided, it is off the General Manager and the Chief Dispatcher (owner, 2026-12-27).
 - The sentence in `www/library/repository-guide.html` that said GitHub runs `check.sh` on every PR: decided, corrected (owner, 2026-12-27).
 
 ### Known limits that stay

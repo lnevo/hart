@@ -7,7 +7,7 @@ window.HARTHqNav=[
 {label:"Rerouted",href:"/ai/index.html"},
 {label:"About",href:"/about/",rule:true},
 {label:"Rulebook",href:"/admin/rules/",admin:true},
-{label:"Org chart",href:"/admin/orgchart.html",admin:true}
+{label:"System Map",href:"/admin/system-map.html",admin:true}
 ];
 (function(){
   var root=document.documentElement;
