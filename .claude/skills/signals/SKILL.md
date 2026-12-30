@@ -1,6 +1,6 @@
 ---
 name: signals
-description: Use for HART signals end to end: mast placement, facing and mast names, Signal Mast Logic on HART, and LCOS heads (a mast plan, JMRI-to-LCOS gaps, which node drives a mast, LCOS Signal Manager settings, the LCOS mast sheets, signal types, pins, signal numbers and UIDs, heads on OU boards, or a vendor (Beagle Bay) signal feature).
+description: Use when anything about signals comes up: mast placement, names, logic or heads. Use for HART signals end to end: mast placement, facing and mast names, Signal Mast Logic on HART, and LCOS heads (a mast plan, JMRI-to-LCOS gaps, which node drives a mast, LCOS Signal Manager settings, the LCOS mast sheets, signal types, pins, signal numbers and UIDs, heads on OU boards, or a vendor (Beagle Bay) signal feature).
 ---
 
 # HART signals

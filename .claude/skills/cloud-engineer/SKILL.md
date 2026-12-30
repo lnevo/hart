@@ -1,6 +1,6 @@
 ---
 name: cloud-engineer
-description: Use when a session is a Cloud Engineer (at its start, after a /clear or a compaction), and when a project lead orders work from an Engineer, a one-job cloud session or a headless Windows job, clears an Engineer (make clear-engineer), proves the clear or replaces one.
+description: Use when a session is a Cloud Engineer, or a lead orders a one-job session. Use when a session is a Cloud Engineer (at its start, after a /clear or a compaction), and when a project lead orders work from an Engineer, a one-job cloud session or a headless Windows job, clears an Engineer (make clear-engineer), proves the clear or replaces one.
 ---
 
 # The Engineers: rules, notes, orders, clearing

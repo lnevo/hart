@@ -1,6 +1,6 @@
 ---
 name: ops-pull
-description: Use when a Pi Operations Pro session (moves, car or train state) or a DecoderPro roster change (a programming session, a new loco) must be saved into the repo, before any deploy that would replace the Pi's Operations files or roster, or when asked to run make ops-pull or make roster-pull.
+description: Use when car moves, train state or the roster changed live and need saving. Use when a Pi Operations Pro session (moves, car or train state) or a DecoderPro roster change (a programming session, a new loco) must be saved into the repo, before any deploy that would replace the Pi's Operations files or roster, or when asked to run make ops-pull or make roster-pull.
 ---
 
 # Bring Pi Operations Pro state into the repo

@@ -1,0 +1,7 @@
+agent,domains
+data-lane,"Operations, Layout, Site, Factory"
+docs-keeper,"Factory, Documents"
+process-engineer,Factory
+schematic-builder,Layout
+site-builder,Site
+tool-fixer,"Factory, Control, Layout"
