@@ -34,7 +34,7 @@ class OneInstallCache(unittest.TestCase):
         for name, text in jobs().items():
             with self.subTest(job=name):
                 self.assertNotIn("cache: pip", text)
-                if "pip install -r ops/hart-ops/requirements-test.txt" in text:
+                if "pip install -c requirements.txt" in text:
                     self.assertIn("key: pyenv-", text)
 
     def test_the_saved_packages_hold_mypy_for_the_checks_job(self) -> None:

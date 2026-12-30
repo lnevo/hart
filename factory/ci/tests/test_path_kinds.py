@@ -84,7 +84,7 @@ class Overrides(unittest.TestCase):
             "www/admin/decisions/index.php",
             "ops/lib/hartops/x.py",
             "ops/hart-ops/publications/crew_master.py",
-            "ops/hart-ops/requirements-test.txt",
+            "ops/hart-ops/requirements.txt",
             "ops/station_maps/maps/a.svg",
             "jmri/build/schematic/a.py",
             "jmri/layouts/hart/scripts/a.py",

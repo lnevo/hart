@@ -135,9 +135,6 @@ class MadeUpChangeSets(unittest.TestCase):
             {"portal skipped in CI", "unit-guards test_private_hosts"},
             {
                 "crew-json",
-                "unit-hart-ops",
-                "unit-cats",
-                "unit-wiring",
                 "layout-runner",
                 "panels-schematic",
             },
@@ -146,17 +143,15 @@ class MadeUpChangeSets(unittest.TestCase):
     def test_website_the_crew_data_file(self) -> None:
         self.assertPlan(
             ["www/data/crew.json"],
-            {"crew-json", "panels-schematic", "unit-hart-ops", "portal skipped in CI"},
-            {"unit-cats", "unit-wiring", "layout-runner", "roster-locos"},
+            {"crew-json", "panels-schematic", "portal skipped in CI"},
+            {"layout-runner", "roster-locos"},
         )
 
     def test_ops_the_trains_master(self) -> None:
         self.assertPlan(
             ["ops/hart-ops/data/trains.csv"],
-            {"hart-trains", "train-symbols", "data-schemas", "unit-hart-ops"},
+            {"hart-trains", "train-symbols", "data-schemas"},
             {
-                "unit-cats",
-                "unit-wiring",
                 "layout-runner",
                 "panels-tables",
             },
@@ -165,10 +160,8 @@ class MadeUpChangeSets(unittest.TestCase):
     def test_ops_the_locos_master(self) -> None:
         self.assertPlan(
             ["ops/hart-ops/data/locos.csv"],
-            {"loco-refs", "roster-locos", "fleet-gallery", "data-schemas", "unit-hart-ops"},
+            {"loco-refs", "roster-locos", "fleet-gallery", "data-schemas"},
             {
-                "unit-cats",
-                "unit-wiring",
                 "layout-runner",
             },
         )
@@ -180,9 +173,9 @@ class MadeUpChangeSets(unittest.TestCase):
                 self.assertEqual("", only(paths))
 
     def test_both_sides_of_a_rename_and_a_mix_with_docs_stay_narrow(self) -> None:
-        self.assertPlan(["www/css/ai.css", "www/css/ai-old.css"], {"portal skipped in CI"}, {"unit-cats"})
+        self.assertPlan(["www/css/ai.css", "www/css/ai-old.css"], {"portal skipped in CI"}, {"layout-runner"})
         self.assertPlan(
-            ["wiki/projects/rerail.md", "www/css/ai.css"], {"portal skipped in CI", "docs-index"}, {"unit-cats"}
+            ["wiki/projects/rerail.md", "www/css/ai.css"], {"portal skipped in CI", "docs-index"}, {"layout-runner"}
         )
 
     def test_one_code_path_makes_any_of_them_everything(self) -> None:
@@ -198,11 +191,6 @@ class RulingEnforcers(unittest.TestCase):
             with self.subTest(file=f):
                 self.assertTrue((ROOT / f).is_file())
                 self.assertTrue(sc.jobs_of([f]) <= sc.always()[1])
-
-    def test_a_website_change_skips_the_deploy_and_layout_jobs_nothing_of_it_reads(self) -> None:
-        got = sc.select(["www/css/ai.css"])
-        for kind in ("unit-cats", "unit-wiring"):
-            self.assertNotIn(kind, got.units)
 
     def test_every_step_a_ruling_names_runs_with_every_kind(self) -> None:
         steps = sc.enforcer_steps()

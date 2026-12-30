@@ -89,9 +89,6 @@ fail=0
 # its own name keeps CHECK_ONLY out of a full run's environment, which tools/hosts/deploy/ci_pass.py reads.
 [[ -n "${CHECK_ONLY:-}" ]] || CHECK_ONLY="${CHECK_PLAN_ONLY:-}"
 unset CHECK_PLAN_ONLY
-unit_folder() {
-  unit "$1" "$PY" -m unittest discover -b -q -s "$2"
-}
 GUARDS_HOW="${CHECK_GUARDS:-first}"   # below; never in a job's environment (a job's test runs check.sh)
 unset CHECK_GUARDS
 # CHECK_RESULTS_TO=<file>: once every job is done, "<name><TAB>passed|failed" per queued job, which a narrowed run's
@@ -354,10 +351,9 @@ for pass in slow rest; do
     later "${line%% *}" run_line "$line"
   done
 done
-# LOCAL_KINDS: the tests of how a script behaves. They are run by whoever changes the script, and by a check.sh run
-# off CI, one job per file. CI runs none of them but the files `select_checks.py --kept` prints: the ones
-# wiki/rulings.toml names as enforcers, and test_private_hosts.
-LOCAL_KINDS=" unit-hosts unit-guards unit-jmri unit-jmri-scripts unit-mimic unit-schematic unit-hartlib unit-anyrail unit-portal "
+# The unit tests, the tests of how a script behaves, are run by whoever changes the script, and by a check.sh run off
+# CI. CI runs none of them but the files `select_checks.py --kept` prints, one job per file: the ones
+# wiki/rulings.toml names as enforcers, test_private_hosts and test_requirements_pins.
 CI_KEPT=
 if [[ -n "${CI:-}" ]]; then
   CI_KEPT=$'\n'"$("$PY" factory/ci/select_checks.py --kept)"$'\n' || { echo "STOP: factory/ci/select_checks.py --kept failed (its error is above); no check ran" >&2; exit 2; }
@@ -378,7 +374,7 @@ slow_first() {
 if [[ -z "${CI:-}" ]]; then
   unit "unit-guards layout-editor ($LE_TESTS)" env PYTHONPATH="factory/audit/tests${PYTHONPATH:+:$PYTHONPATH}" "$PY" -m unittest -b -q $LE_TESTS
 fi
-# One job per file of LOCAL_KINDS. A BY_CLASS file runs one job per class (the deploy tests took 456 s per file in scratch
+# One job per file. A BY_CLASS file runs one job per class (the deploy tests took 456 s per file in scratch
 # repos, 94 s per class).
 BY_CLASS=" test_deploy_gates.py test_deploy_gates_ship.py test_deploy_preflight.py "
 unit_files() {   # unit_files KIND DIR FILE...
@@ -396,6 +392,11 @@ unit_files() {   # unit_files KIND DIR FILE...
       unit "$kind ${f%.py}" "$PY" -m unittest discover -b -q -s "$d" -p "$f"
     fi
   done
+}
+unit_folder() {   # unit_folder KIND DIR [PYTHON]: the folder as one job; in CI its kept files
+  local dir=$2
+  [[ -z "${CI:-}" ]] || { unit_files "$1" "$dir" "$dir"/test*.py; return; }
+  unit "$1" "${3:-$PY}" -m unittest discover -b -q -s "$dir"
 }
 unit_files unit-portal www/scripts/tests $(slow_first www/scripts/tests/test*.py)
 for line in "${STATIC_LINES[@]}"; do
@@ -421,9 +422,9 @@ unit_files unit-anyrail jmri/build/anyrail/tests jmri/build/anyrail/tests/test*.
 unit_folder unit-cats cats/scripts/tests
 unit_folder unit-wiring docs/wiring/scripts/tests
 # Car cards, intake and publications. Uses ops/hart-ops/.venv when it exists; a checkout
-# without it (a worktree) skips, CI installs ops/hart-ops/requirements-test.txt.
+# without it (a worktree) skips.
 if [[ -n "${CI:-}" ]] || "$HOPS_PY" -c "import numpy, scipy, docx, pytesseract" 2>/dev/null; then
-  unit unit-hart-ops "$HOPS_PY" -m unittest discover -b -q -s ops/hart-ops/tests
+  unit_folder unit-hart-ops ops/hart-ops/tests "$HOPS_PY"
 else
   later "unit-hart-ops skipped (no ops/hart-ops/.venv)" true
 fi

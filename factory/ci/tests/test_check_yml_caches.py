@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = next(p for p in Path(__file__).resolve().parents if (p / ".github/workflows/check.yml").is_file())
 WORKFLOW = ROOT / ".github/workflows/check.yml"
 JOB = re.compile(r"^  ([\w-]+):\s*$")
-REQUIREMENTS = ("requirements.txt", "ops/hart-ops/requirements-test.txt")
+INSTALL = "pip install -c requirements.txt openpyxl pillow pypdf"
 
 
 def jobs(workflow: Path = WORKFLOW) -> dict[str, str]:
@@ -46,9 +46,9 @@ class Caches(unittest.TestCase):
         for name in ("checks", "pyenv-warm"):
             with self.subTest(job=name):
                 key = pyenv_key(self.jobs[name])
-                for part in ("steps.python.outputs.python-version", "env.ImageOS", *REQUIREMENTS):
+                for part in ("steps.python.outputs.python-version", "env.ImageOS", "'requirements.txt'"):
                     self.assertIn(part, key)
-                self.assertIn("pip install -r ops/hart-ops/requirements-test.txt", self.jobs[name])
+                self.assertIn(INSTALL, self.jobs[name])
 
     def test_the_push_is_the_only_job_that_saves_the_packages(self) -> None:
         (warm,) = cache_steps(self.jobs["pyenv-warm"])
@@ -179,7 +179,7 @@ class SchematicWarmJob(unittest.TestCase):
         self.assertLess(warm.index("key: schematic-"), warm.index(name))
         self.assertLess(warm.index(name), warm.index(WARM_NAME))
         self.assertIn("SCHEMATIC_CACHE: ${{ github.workspace }}/.cache/hart/schematic", warm_step(warm))
-        self.assertLess(warm.index("pip install -r ops/hart-ops/requirements-test.txt"), warm.index(WARM_NAME))
+        self.assertLess(warm.index(INSTALL), warm.index(WARM_NAME))
 
     def test_the_checks_job_waits_for_it_and_runs_when_it_is_skipped_or_failed(self) -> None:
         checks = self.jobs["checks"]

@@ -3,7 +3,6 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
@@ -13,35 +12,12 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("factory/ci", "factory/pipeline")
-import changed_kind  # noqa: E402
+hartlib.root.use("factory/ci")
 import unit_decls  # noqa: E402
-from manifest import covers  # noqa: E402
 
 FOLDERS = {folder: job for folder, job in unit_decls.TEST_FOLDERS.items() if job}
-LOCAL = {
-    "unit-hosts",
-    "unit-guards",
-    "unit-jmri",
-    "unit-jmri-scripts",
-    "unit-mimic",
-    "unit-schematic",
-    "unit-hartlib",
-    "unit-anyrail",
-    "unit-portal",
-}  # CI selects none of these by its reads
 # why: archived code; check.sh does not run it
 NOT_RUN = {"archive/code/wiring-refresh/tests"}
-
-
-def jobs(root: Path = ROOT) -> dict[str, list[str]]:
-    out: dict[str, list[str]] = {}
-    for folder, kind in FOLDERS.items():
-        if kind in LOCAL:
-            continue
-        files = sorted(p.relative_to(root).as_posix() for p in (root / folder).rglob("test*.py"))
-        out[kind] = files
-    return out
 
 
 def queued_pairs(check_sh: str) -> set[tuple[str, str]]:
@@ -63,19 +39,6 @@ def unknown_jobs(folders: dict[str, str], check_sh: str) -> list[str]:
 
 
 class UnitImportsTest(unittest.TestCase):
-    def undeclared(self, root: Path) -> list[str]:
-        missing = []
-        folder_jobs = jobs(root)
-        imports = changed_kind.import_closures((f for files in folder_jobs.values() for f in files), root)
-        for name, files in folder_jobs.items():
-            pats = unit_decls.declared(name)
-            assert pats is not None, f"{name}: unit_decls gives every unit_folders.csv kind CODE"
-            for f in files:
-                missing += [
-                    f"{name}: {f} imports {mod}" for mod in sorted(imports[f]) if not any(covers(p, mod) for p in pats)
-                ]
-        return missing
-
     def test_every_tracked_test_folder_runs_or_says_why_not(self) -> None:
         listed = subprocess.run(
             ["git", "ls-files", "*/tests/test*.py"], cwd=ROOT, capture_output=True, text=True, check=True
@@ -102,8 +65,6 @@ class UnitImportsTest(unittest.TestCase):
     def test_every_job_in_the_folder_list_is_a_job_check_sh_runs(self) -> None:
         text = (ROOT / "factory/check.sh").read_text(encoding="utf-8")
         self.assertEqual([], unknown_jobs(FOLDERS, text), "a job in factory/ci/unit_folders.csv is a check.sh job")
-        csv_kinds = {job.split(" ", 1)[0] for job in FOLDERS.values()}
-        self.assertEqual(set(), unit_decls.LISTED_KINDS - csv_kinds, "a BY_KIND key is a kind in unit_folders.csv")
 
     def test_a_misspelt_job_in_the_folder_list_is_found(self) -> None:
         text = (ROOT / "factory/check.sh").read_text(encoding="utf-8")
@@ -112,38 +73,6 @@ class UnitImportsTest(unittest.TestCase):
             ["ops/lib/hartops/tests: unit-hartlib op"],
             unknown_jobs({"ops/lib/hartops/tests": "unit-hartlib op"}, text),
         )
-
-    def test_a_listed_kind_with_no_reads_of_its_own_reads_the_code(self) -> None:
-        self.assertEqual(unit_decls.BY_KIND["unit-mimic"], unit_decls.CODE)
-        self.assertIn("ops/hart-ops/card_pipeline/**/*", unit_decls.BY_KIND["unit-cats"])
-
-    def test_every_imported_module_is_declared(self) -> None:
-        self.assertEqual([], self.undeclared(ROOT), "declare each in factory/ci/unit_decls.py (BY_KIND or EXTRA)")
-
-    def test_an_undeclared_import_is_found(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / "docs/wiring/scripts/tests").mkdir(parents=True)
-            (root / "www/scripts").mkdir(parents=True)
-            (root / "www/scripts/thing.py").write_text("", encoding="utf-8")
-            (root / "docs/wiring/scripts/tests/test_x.py").write_text("import www.scripts.thing\n", encoding="utf-8")
-            self.assertEqual(
-                ["unit-wiring: docs/wiring/scripts/tests/test_x.py imports www/scripts/thing.py"], self.undeclared(root)
-            )
-
-    def test_an_undeclared_import_of_a_shared_test_helper_is_found(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / "docs/wiring/scripts/tests").mkdir(parents=True)
-            (root / "factory/audit/tests").mkdir(parents=True)
-            (root / "factory/audit/tests/no_such_helper.py").write_text("", encoding="utf-8")
-            (root / "docs/wiring/scripts/tests/test_x.py").write_text(
-                "from no_such_helper import shared\n", encoding="utf-8"
-            )
-            self.assertEqual(
-                ["unit-wiring: docs/wiring/scripts/tests/test_x.py imports factory/audit/tests/no_such_helper.py"],
-                self.undeclared(root),
-            )
 
 
 if __name__ == "__main__":

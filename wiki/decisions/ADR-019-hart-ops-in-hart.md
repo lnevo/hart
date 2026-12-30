@@ -16,7 +16,7 @@ A check on 2026-11-09 found no personal data in it: no email addresses, phone nu
 2. The private name is never written in a file. The checks that keep it off the cards and the website compare word pairs against a SHA-256 fingerprint (`ops/hart-ops/card_pipeline/private_name.py`), and `tools/audit/check_public_text.py` runs the same check over every tracked file, Office files included.
 3. Office files carry no person's name in their author fields. The same audit fails on one, and `--fix` blanks it. Library names (python-docx, python-pptx, openpyxl) are allowed.
 4. Logos move too; `ops/hart-ops/operator_logos/SOURCES.md` records where every file came from and how sure that is. They are used non-commercially to identify real companies, and stay as they are. The Apostrophe Games sticker template is their file, so it stays out of git: the card tools read a local copy and print the download link when it is missing.
-5. The hart-ops tests run in `tools/check.sh` and in CI (`ops/hart-ops/requirements-test.txt`). The working environment is `ops/hart-ops/.venv`.
+5. The hart-ops tests run in `factory/check.sh` off CI, not in CI (D1229-3e42). The working environment is `ops/hart-ops/.venv`.
 
 ## Consequences
 
