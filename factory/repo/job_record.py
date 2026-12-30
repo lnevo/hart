@@ -18,7 +18,7 @@ from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, NamedTuple, ParamSpec
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -30,7 +30,10 @@ hartlib.root.use("factory/agent", "factory", root=hartlib.root.find_root(__file_
 import session_registry  # noqa: E402
 
 Job = dict[str, Any]
-P = ParamSpec("P")
+if TYPE_CHECKING:  # why: a hook runs orient.py on Python 3.9, which has no ParamSpec
+    from typing import ParamSpec
+
+    P = ParamSpec("P")
 BLANK: Job = {
     **dict.fromkeys(("id", "project", "lane", "title"), ""),
     "who": {},

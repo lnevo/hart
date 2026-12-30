@@ -50,7 +50,7 @@ Goal: x.
 - later
 """
 
-LEAD = job_record.Lead("process-reset", "hart-43", "2026-12-05T19:20:00-05:00")
+LEAD = job_record.Lead("process-reset", "hart-43", (NOW - timedelta(minutes=40)).isoformat())
 
 
 def pr(number: int, body: str, state: str = "OPEN", draft: bool = False, merged: str = "") -> dict[str, Any]:
