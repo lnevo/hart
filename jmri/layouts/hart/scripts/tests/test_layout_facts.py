@@ -14,7 +14,9 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 SCRIPTS = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts"
+hartlib.root.use("tools/hartlib/src/hartlib/layout/tests")
 hartlib.root.use("jmri/layouts/hart/scripts")
+from filled_copy import filled_text  # noqa: E402
 import layout_facts as facts  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
 from hartlib.layout import hand_lists  # noqa: E402
@@ -75,7 +77,7 @@ class LoaderTest(unittest.TestCase):
 
     def test_an_os_block_of_another_switch_is_refused(self) -> None:
         # a lower level row's OS block is its os_id (os_block is the name store's name of it, naming-layers step 5)
-        text = (self.data / "switches.csv").read_text().replace("1,11,,os:11,", "1,11,,os:9,")
+        text = filled_text(self.data / "switches.csv").replace("1,11,,os:11,", "1,11,,os:9,")
         (self.data / "switches.csv").write_text(text)
         with self.assertRaisesRegex(
             ValueError, r"line 8 \(Switch 11\): a row keyed by its OS block gives the device IDs of it \(os_id os:11"
@@ -124,7 +126,7 @@ class LoaderTest(unittest.TestCase):
         self.assertEqual([n for n, s in switches.items() if s.level == 1 and not s.hand], [])
 
     def test_a_hand_other_than_l_r_or_blank_is_refused(self) -> None:
-        text = (self.data / "switches.csv").read_text().replace("block:9C-end,L,owner", "block:9C-end,left,owner")
+        text = filled_text(self.data / "switches.csv").replace("block:9C-end,L,owner", "block:9C-end,left,owner")
         (self.data / "switches.csv").write_text(text)
         with self.assertRaisesRegex(ValueError, r"Switch 9\): hand is L, R or blank, got 'left'"):
             facts.load_switches(self.data)

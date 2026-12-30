@@ -57,7 +57,7 @@ class FactsReaders(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             bad = Path(tmp) / "switches.csv"
             text = (paths.LAYOUT_DATA / "switches.csv").read_text(encoding="utf-8")
-            row = next(ln for ln in text.splitlines(True) if ln.startswith("2,125,"))
+            row = next(ln for ln in text.splitlines(True) if ln.startswith("2,"))
             bad.write_text(text.replace(row, row * 2), encoding="utf-8")  # the switch twice
 
             def patched(sources=None, upto=rr.LAYERS[-1]):

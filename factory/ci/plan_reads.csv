@@ -8,6 +8,7 @@ panels-plan-lengths,data,jmri/layouts/hart/data/schematic/block_overrides.csv
 panels-plan-lengths,data,jmri/layouts/hart/data/schematic/inputs/main.json
 panels-plan-lengths,data,jmri/layouts/hart/data/schematic/inputs/parts.json
 panels-plan-lengths,data,jmri/layouts/hart/data/schematic/inputs/lower.json
+panels-plan-lengths,data,jmri/layouts/hart/data/schematic/permanent_numbers.csv
 panels-plan-lengths,data,jmri/layouts/hart/data/devices_generated.csv
 panels-plan-lengths,data,jmri/layouts/hart/data/block_lengths.csv
 levels-page,code,jmri/build/schematic/
