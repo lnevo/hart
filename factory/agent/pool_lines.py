@@ -37,19 +37,19 @@ CREW = "outside crew: read-only, from a brief, never the repo"
 CREDIT = f"promo credit, lost if not used by {budget_forecast.USE_ALL_BY[:10]}"
 SUITS = {
     "edit": {
-        "cloud": "repo-only work, ends in a draft PR",
         "windows": "an agent in the box's WSL, landed from the Mac",
         "mac": "an agent in a worktree here",
+        "cloud": "repo-only work, ends in a draft PR",
         "api": CREDIT,
     },
-    "review": {"codex": CREW, "grok": CREW, "cloud": "repo-only work", "mac": "an agent here", "api": CREDIT},
+    "review": {"codex": CREW, "grok": CREW, "mac": "an agent here", "cloud": "repo-only work", "api": CREDIT},
     "heavy": {"windows": "takes the load off the Mac", "mac": "runs here in the heavy slot"},
     "measure": {
         "grok": CREW,
         "codex": CREW,
-        "cloud": "repo-only work",
         "windows": "an agent in the box's WSL",
         "mac": "an agent here",
+        "cloud": "repo-only work",
         "api": CREDIT,
     },
 }
@@ -174,7 +174,7 @@ def cloud(now: datetime) -> Pool:
     groups: dict[str, list[str]] = {"idle": [], "with a job": [], "not sure": []}
     last: dict[str, list[float]] = {name: [] for name in groups}
     for row in doing.engineers(told):
-        if not row.name.startswith("Cloud "):
+        if row.name != "Cloud Engineer 1":  # why: the only one kept (owner, 2026-12-29)
             continue
         group = row.state if row.state in ("idle", doing.UNSURE) else "with a job"
         note = told[1].get(row.name)
