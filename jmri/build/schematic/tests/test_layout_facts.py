@@ -350,10 +350,10 @@ class LayoutFactsTest(unittest.TestCase):
         # missing grid cell is not reported until the board is back in the tables
         data = self.data_copy()
         cells = data / "mast_cells.csv"
-        cells.write_text(cells.read_text().replace("Mast 4RA,6,10,RIGHT,E,d1,IH436", "Mast 4RA,6,10,RIGHT,E,d1,IH437"))
+        cells.write_text(cells.read_text().replace("IH:HART:C1:4LA", "IH:HART:C1:4LB"))
         grid = data / "uss_board_cells.csv"
         text = grid.read_text(encoding="utf-8")
-        line = next(ln for ln in text.splitlines() if ln.startswith("6,10,"))  # Mast 4RA's cell
+        line = next(ln for ln in text.splitlines() if ln.startswith("6,10,"))  # Mast 4LA's cell
         grid.write_text(text.replace(line + "\n", ""), encoding="utf-8")
         self.assertFalse([f for f in self.failures(data=data) if "mast_cells.csv" in f])
 
