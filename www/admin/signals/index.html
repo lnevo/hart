@@ -394,9 +394,11 @@ html.night #latency .chart svg{background:var(--hq-0b141c)}
 #latency .axes svg{grid-column:2;grid-row:1;width:100%;height:148px;margin:0}
 html.night #latency .axes .y-axis,html.night #latency .axes .x-axis{color:var(--hq-e7dcc8)}
 html.night body{background:linear-gradient(var(--hq-rgba-18-22-28-p80),var(--hq-rgba-18-22-28-p90)),url("/status/shared/schematic-bg.jpg") center top/cover fixed,var(--hq-12161c)}
+/* The key lamp shows the healthy colour of the map, not the palette colour. */
+#mesh .key i:not(.stop){background:var(--lamp-ok)}
 /* Mesh tab: the status page's mesh drawing (/status/shared/mesh.js), coloured through this page's tokens, light and dark. */
-#meshnet{--fg:var(--hq-eef1ed);--mute:var(--dim);--panel:var(--hq-16232e);--panel2:var(--hq-1c2730);--line:var(--hq-4a5f6e);--good:var(--green);--warn:var(--gold);--bad:var(--red);--accent:var(--gold);--bg:var(--hq-0e161e);--f-head:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;--f-mono:var(--mono)}
-html:not(.night) #meshnet{--fg:var(--hq-211b15);--panel:var(--hq-faf7f0);--panel2:var(--hq-ebdfca);--line:var(--hq-827460);--bg:var(--hq-ede7db)}
+#meshnet{--fg:var(--hq-eef1ed);--mute:var(--dim);--panel:var(--hq-16232e);--panel2:var(--hq-1c2730);--line:var(--hq-4a5f6e);--good:var(--lamp-ok);--warn:var(--gold);--bad:var(--red);--accent:var(--gold);--bg:var(--hq-0e161e);--f-head:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;--f-mono:var(--mono)}
+html:not(.night) #meshnet{--good:var(--hq-2e8b57);--fg:var(--hq-211b15);--panel:var(--hq-faf7f0);--panel2:var(--hq-ebdfca);--line:var(--hq-827460);--bg:var(--hq-ede7db)}
 #meshnet .head{align-items:baseline}
 #meshnet .note{font-size:.84em;color:var(--mute);margin:0}
 #meshnet figure{margin:0;padding:0 1em 1em}
