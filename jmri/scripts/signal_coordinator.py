@@ -70,8 +70,9 @@ from jmri.jmrix.mqtt import MqttEventListener
 
 # Sibling modules beside this script in preference:jython, in load order: each comes after
 # every module it imports. The script imports them through jython_siblings.py, which reloads
-# each on a re-run. The deploy ships each one beside it
-# (tools/hosts/tests/test_coordinator_shipping.py holds every host's list to this tuple).
+# each on a re-run. The deploy ships each one beside it: tools/hosts/tests/test_deploy_stage.py
+# checks that the Pi and Windows packages hold every module in this tuple, and
+# test_jython_list.py that each host installs from tools/hosts/pi/jython_scripts.txt.
 SIBLING_MODULES = (
     "sml_lcos",
     "sml_beans",
