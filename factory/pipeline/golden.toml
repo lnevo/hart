@@ -149,13 +149,20 @@ paths = ["site/search-index.json"]
 source = [
   "www/**/*.html", "www/data/gallery.json", "www/data/chartiers-lineage.json", "www/data/plants-lineage.json",
   "www/data/publications.json", "jmri/layouts/hart/output/tables.xml",
-  "docs/benchwork/main_level/lumber_cut_list*.html",
+  "docs/benchwork/main_level/lumber_cut_list*.html", "www/scripts/repo_guide_page.py",
 ]
 counted = [
   "wiki/rulings.toml",
   ".claude/agents/*.md", ".claude/skills/*/SKILL.md", ".claude/commands/done.md",
   ".claude/workflows/*.js", ".claude/settings.json", "factory/pipeline/checks.toml", "factory/ci/guards.sh",
 ]
+
+# source: the repository guide may differ when the PR's diff touches repo_guide_page.py, which words its lists of modules
+# and folders. The search index holds that text, so its kind above lists the script too.
+[[kind]]
+name = "source"
+paths = ["site/library/repository-guide.html"]
+source = ["www/library/repository-guide.html", "www/scripts/repo_guide_page.py"]
 
 # source: the lumber cut list and its amendment are hand edited in docs/benchwork and copied to the site
 # (jmri/build/site/published-files.json), so they may differ when the PR's diff touches one of them.
