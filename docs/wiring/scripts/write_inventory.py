@@ -29,7 +29,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
-from hartlib.layout import devices, paths, railroad, wiring  # noqa: E402
+from hartlib.layout import devices, levels, paths, railroad, wiring  # noqa: E402
 from hartlib.layout.railroad import FactsError  # noqa: E402
 
 hartlib.root.use("docs/wiring/scripts")
@@ -41,7 +41,7 @@ SOURCES = railroad.Sources.under()
 DEVICE_MAP = devices.MASTER
 NODES = SOURCES.lcos_nodes
 
-LEVEL_NAME = {"1": "Lower", "2": "Main", "3": "Upper"}
+LEVEL_NAME = {str(n): name for n, name in levels.SHORT_NAMES.items()}
 SHADE = PatternFill("solid", fgColor="DDEBF7")
 PORT = re.compile(r"(OU|IN): (\d+) Ports: ([\d,]+)$")
 GROUPS = re.compile(r"(OU|IN): (\d+) Ports: ([\d,]+)")  # every board's pins of a wiring text (a head may span two)
@@ -66,7 +66,7 @@ DIGICON_COLUMNS = (DIGICON_COLUMNS + "mast_user_name disc_role head_role lamp_co
 
 def read_device_rows(path: Path = DEVICE_MAP) -> list[dict]:
     """Every level's rows of the master in the device-map form, values stripped."""
-    return [{c: v.strip() for c, v in r.items()} for _line, r in devices.device_map_lines(("1", "2", "3"), path)]
+    return [{c: v.strip() for c, v in r.items()} for _line, r in devices.device_map_lines(devices.LEVELS, path)]
 
 
 def read_node_rows(path: Path = NODES) -> list[dict]:
@@ -89,7 +89,7 @@ class Node:
         self.location = f"{r['area']} - {LEVEL_NAME[self.level]}"
         self.type = {"C": "Client", "M": "Main", "D": "DCC"}[self.id[0]]
         self.legacy = legacy.group(1) if legacy else (self.id if self.level == "1" else "")
-        self.design = self.level in ("2", "3")  # main and upper: the rule's draft, shaded
+        self.design = self.level in levels.MAIN_UPPER_TEXTS  # main and upper: the rule's draft, shaded
         self.ou = defaultdict(dict)  # board -> {pin: (device, type, rail, notes)}
         self.inp = defaultdict(dict)  # board -> {pin: (device, type, notes)}
         self.turnouts, self.feedback, self.heads, self.masts, self.blocks, self.buttons = [], [], [], [], [], []

@@ -45,6 +45,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("docs/wiring/scripts")
 from hartlib.layout import devices  # noqa: E402
 from hartlib.layout import railroad_facts  # noqa: E402
+from hartlib.layout.levels import ALL_LEVELS  # noqa: E402
 
 import lcos_head_rules  # noqa: E402
 import sml_snapshot  # noqa: E402
@@ -456,7 +457,7 @@ class Standard:
     inputs: lcos_head_rules.Inputs
 
 
-def build(inp: lcos_head_rules.Inputs | None = None, levels: Iterable[int] = (1, 2, 3)) -> Standard:
+def build(inp: lcos_head_rules.Inputs | None = None, levels: Iterable[int] = ALL_LEVELS) -> Standard:
     """Every head of the masts on `levels` under the standard."""
     inp = inp or lcos_head_rules.load_inputs()
     pairs = [p for p in sml_snapshot.pairs(inp.snapshot) if p.enabled or p.source in inp.digicon]
@@ -493,9 +494,9 @@ def text(h: HeadStandard) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=" ".join(__doc__.split("\n\n")[0].split()))
-    ap.add_argument("--level", type=int, action="append", choices=(1, 2, 3), help="only masts on this level")
+    ap.add_argument("--level", type=int, action="append", choices=ALL_LEVELS, help="only masts on this level")
     args = ap.parse_args(argv)
-    std = build(levels=args.level or (1, 2, 3))
+    std = build(levels=args.level or ALL_LEVELS)
     for h in std.heads:
         print(text(h))
     for n in std.notes:

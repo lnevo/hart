@@ -433,13 +433,10 @@ HOST_SCREEN = with_rule(
     obj({"size": arr(whole(1), min=2, max=2), "taskbar": whole(0)}, required=("size", "taskbar"), closed=True),
     _taskbar_below_height,
 )
-# build_station_sets.py writes these sections' detail_sheets to preferences_generated.json: a hand one would win
-GENERATED_DETAIL_SHEETS = ("lower", "main_upper")
 
 
+# build_station_sets.py writes every section's detail_sheets to preferences_generated.json: a hand one would win
 def _detail_sheets(section: str) -> Schema:
-    if section not in GENERATED_DETAIL_SHEETS:
-        return obj(other=arr(text(nonempty=True)))
     return with_rule(
         ANY,
         lambda v: f"{section}'s detail_sheets is generated (preferences_generated.json); a hand value would hide it",

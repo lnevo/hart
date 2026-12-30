@@ -16,7 +16,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 from hartlib.core import paths  # noqa: E402
-from hartlib.layout import devices as device_master, permanent_numbers, wiring  # noqa: E402
+from hartlib.layout import devices as device_master, level_devices, permanent_numbers, wiring  # noqa: E402
 
 root.use("factory/repo", "factory/audit")
 import check_data as C  # noqa: E402
@@ -34,7 +34,7 @@ Numbers = Mapping[str, permanent_numbers.Numbered]
 DEVICE_FILES = tuple(p.relative_to(ROOT).as_posix() for p in (device_master.FIELD, device_master.MASTER))
 WIRING = wiring.PATH.relative_to(ROOT).as_posix()
 NUMBERS = permanent_numbers.NUMBERS.relative_to(ROOT).as_posix()
-PLANNED_LEVELS = frozenset({"2", "3"})  # main and upper, planned only (owner, 2026-12-28); the lower level never is
+PLANNED_LEVELS = frozenset(level_devices.LEVELS)  # planned only (owner, 2026-12-28); the lower level never is
 
 
 @dataclass(frozen=True)

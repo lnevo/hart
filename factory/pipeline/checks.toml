@@ -405,6 +405,7 @@ inputs = [
   "www/scripts/archive_catalogue.csv",
   "www/scripts/layout_docs_labels.csv",
   "www/scripts/repo_guide_submodules.csv",
+  "www/scripts/system_map_domains.csv",
   "jmri/layouts/hart/data/schematic/block_overrides.csv",
   "jmri/layouts/hart/data/schematic/permanent_numbers.csv",
   "jmri/layouts/hart/data/schematic/switch_pieces.csv",

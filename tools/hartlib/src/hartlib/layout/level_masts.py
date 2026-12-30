@@ -49,12 +49,13 @@ from . import places
 from ..core.errors import HartlibError
 from .level_devices import HEAD, HEAD_PREFIX
 from .level_devices import BUMPER_PREFIX, BUMPER_TRACK, BUMPER_USER
+from .levels import ALL_LEVELS, MAIN_UPPER
 
 PATH = paths.LAYOUT_DATA / "schematic" / "masts.csv"
 # the signal twin's resolved SML pairs between these masts, stored by docs/wiring/scripts/sml_snapshot.py (its one reader
 # and writer) for the LCOS mast sheets
 SML_SNAPSHOT = PATH.parent / "sml_resolved.json"
-LEVELS = (1, 2, 3)  # lower, main, upper
+LEVELS = ALL_LEVELS  # lower, main, upper
 MAST_FIELDS = [
     "mast",
     "cp",
@@ -107,7 +108,7 @@ def virtual_level(system_name: str) -> int | None:
 
 def is_level_virtual(system_name: str) -> bool:
     """A main or upper virtual mast (its ordinal in the main or upper thousand)."""
-    return virtual_level(system_name) in (2, 3)
+    return virtual_level(system_name) in MAIN_UPPER
 
 
 def mast_heads(system_name: str) -> list[str]:

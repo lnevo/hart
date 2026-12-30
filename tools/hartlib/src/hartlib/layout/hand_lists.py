@@ -40,10 +40,10 @@ from pathlib import Path
 from collections.abc import Iterator, Mapping, Sequence
 from typing import Any, Literal, NamedTuple, cast, get_args
 
-from . import level_masts
+from . import level_masts, levels
 from . import paths
 
-from . import lcos_nodes, permanent_numbers
+from . import layer_files, lcos_nodes, permanent_numbers
 from .railroad_facts import natural, read_rows
 from ..core.errors import FactsError, HartlibError
 
@@ -84,7 +84,7 @@ OVERRIDE_KINDS = ("split", "track", "crossover_half")
 SWITCH_NUMBER = re.compile(r"\d+")
 HALF_LETTERS = "ab"  # a crossover_half row's parallel 1 or 2: the half's letter
 PLAN_LETTERS = "AB"  # on main and upper, the same: the plan letter of the half's switch (119A, 119B)
-PLAN_LETTER_LEVELS = ("2", "3")  # the levels whose crossover halves are keyed by their plan letter
+PLAN_LETTER_LEVELS = levels.MAIN_UPPER_TEXTS  # the levels whose crossover halves are keyed by their plan letter
 OS_ID = re.compile(r"os:(?P<n>\d+)(?::A-(?P<to>\d+)[A-Z]?[A-D]|:(?P<corner>[A-D]))?")
 
 
@@ -249,7 +249,7 @@ def os_block_name(
 
 def override_problem(r: dict) -> str:
     """Why a block_overrides.csv row (its fields stripped) is not in its kind's shape ("" when it is)."""
-    if r["level"] not in ("1", "2", "3") or r["kind"] not in OVERRIDE_KINDS:
+    if r["level"] not in levels.ALL_TEXTS or r["kind"] not in OVERRIDE_KINDS:
         return f"level is 1, 2 or 3 and kind one of {', '.join(OVERRIDE_KINDS)}"
     if r["kind"] == "split":
         return _split_problem(r)
@@ -327,7 +327,6 @@ def _track_problem(r: dict) -> str:
 MAIN_LINES_NAME = "main_lines.csv"
 MAIN_LINES = SCHEMATIC / MAIN_LINES_NAME
 MAIN_LINE_COLUMNS = ["sheet", "line", "from", "via", "to", "loop", "double", "count", "notes"]
-SHEETS = ("lower", "main_upper")
 STOP_CELLS = ("from", "via", "to", "loop")
 TRACK_PREFIX = "Track "
 
@@ -356,7 +355,7 @@ def resolve_stop(token: str, names: Mapping[tuple[str, str], str] | None, where:
         from . import devices
 
         names = devices.user_names()
-    hit = next((names[(lv, track)] for lv in ("1", "2", "3") if (lv, track) in names), None)
+    hit = next((names[(lv, track)] for lv in levels.ALL_TEXTS if (lv, track) in names), None)
     if hit is None:
         raise HandListError(
             f"{where}: stop {token!r}: {track} is no block of the device master (a new export "
@@ -379,14 +378,15 @@ def read_main_lines(
     neither); the sheet asked for must have a line. Each stop's tracks are given by block id and come back by name
     (resolve_stop; `names` the name store's, default hartlib.layout.devices.user_names of the repo), a `via` track
     (is_via_track) as it is written. HandListError naming the file and line otherwise."""
-    if sheet not in SHEETS:
-        raise HandListError(f"unknown sheet {sheet!r}: the sheets are {', '.join(SHEETS)}")
+    sheets = layer_files.sheets("plan_overrides")
+    if sheet not in sheets:
+        raise HandListError(f"unknown sheet {sheet!r}: the sheets are {', '.join(sheets)}")
     rows, header = _filled_rows(path)
     if header != MAIN_LINE_COLUMNS:
         raise HandListError(f"{path.name}: expected the columns {', '.join(MAIN_LINE_COLUMNS)}, got {header}")
     seen: set[tuple[str, str]] = set()
     for n, r in enumerate(rows, 2):
-        _check_main_line(r, f"{path.name} line {n}", seen)
+        _check_main_line(r, f"{path.name} line {n}", seen, sheets)
     mine = [r for r in rows if r["sheet"] == sheet]
     if not mine:
         raise HandListError(f"{path.name} has no main line on sheet {sheet}")
@@ -407,12 +407,12 @@ def read_main_lines(
     return mine
 
 
-def _check_main_line(r: dict[Any, Any], where: str, seen: set[tuple[str, str]]) -> None:
+def _check_main_line(r: dict[Any, Any], where: str, seen: set[tuple[str, str]], sheets: Sequence[str]) -> None:
     if None in r.values() or None in r:
         raise HandListError(f"{where}: expected {len(MAIN_LINE_COLUMNS)} cells ({', '.join(MAIN_LINE_COLUMNS)})")
     r["sheet"] = r["sheet"].strip()
-    if r["sheet"] not in SHEETS:
-        raise HandListError(f"{where}: sheet {r['sheet']!r} is not one of {', '.join(SHEETS)}")
+    if r["sheet"] not in sheets:
+        raise HandListError(f"{where}: sheet {r['sheet']!r} is not one of {', '.join(sheets)}")
     if not r["line"].strip() or (r["sheet"], r["line"]) in seen:
         raise HandListError(f"{where}: line name {r['line']!r} is empty or repeated on sheet {r['sheet']}")
     seen.add((r["sheet"], r["line"]))
@@ -457,7 +457,7 @@ def read_retired_masts(path: Path = RETIRED_MASTS) -> dict[str, str]:
 
 MAST_NODES = SCHEMATIC / "mast_nodes.csv"
 MAST_NODE_COLUMNS = ("level", "id", "node", "supply")
-MAST_LEVELS = ("2", "3")
+MAST_LEVELS = levels.MAIN_UPPER_TEXTS
 TWELVE = "12V"
 
 

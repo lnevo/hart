@@ -56,6 +56,7 @@ from typing import TYPE_CHECKING, NamedTuple
 from . import paths
 from . import permanent_numbers
 from .device_rows import MasterRow, row_cells
+from .levels import MAIN_UPPER
 
 if TYPE_CHECKING:
     from . import devices as devices_mod
@@ -275,7 +276,7 @@ def _switch_places(
             ident = ident_of(a.name, st_path.name)
             for s in a.switches:
                 put((str(a.level), s), ident, st_path.name)
-    for x in railroad_facts.read_interlockings(il_path, levels=(2, 3)):
+    for x in railroad_facts.read_interlockings(il_path, levels=MAIN_UPPER):
         ident = ident_of(x.name, il_path.name)
         if not ident.startswith(CP_PREFIX):
             raise _error(f"{il_path.name}: interlocking {x.name} (level {x.level}) has a station's name")

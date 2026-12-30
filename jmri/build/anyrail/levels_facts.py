@@ -20,10 +20,10 @@ import analyze  # the test loop's blocks in running order (routes.json)
 HELIX_SOURCE = railroad.Sources.under().plan_overrides  # the helix tracks: hartlib.layout.railroad.read_helix_tracks
 CM_PER_IN = 2.54
 FITTED = re.compile(r"AnyRail (\d+(?:\.\d+)*[A-Za-z]?) loop")
-PASSES = re.compile(r"\(([^,()]+?), Switch 5 to Switch 15, steps (\d+) and (\d+)\)")
+PASSES = re.compile(r"\(([^,()]+?), (Switch \d+ to Switch \d+), steps (\d+) and (\d+)\)")
 PASSES_ANY = re.compile(r"\([^()]*\bsteps\b[^()]*\)")  # a note that names passes in any wording
 SPREAD = re.compile(r"\+-(\d+(?:\.\d+)?) in over (\d+) laps")
-LOOP_START = "OS Switch 5"  # the page runs the test loop from here
+LOOP_START = analyze.route_loop("loop2")[0][1]  # the page runs the test loop from where the timed run starts
 NAMED = {row.name: row for row in plan_file.read().levels}
 HELIX_PLAN_TOLERANCE_IN = 0.06  # block_lengths.csv holds one decimal
 META_KEYS = ("plan", "levels", "helix", "ramps", "max_grade_pct")
@@ -264,31 +264,30 @@ def loop_fit_plan(names: Iterable[str], notes: Mapping[str, str]) -> str:
     return found.pop()
 
 
-def run_passes(names: Iterable[str], notes: Mapping[str, str]) -> tuple[str, str, str]:
-    """(loco, first step, second step) of the timed passes over the Switch 5 to Switch 15 run, as the run blocks' notes
-    in block_lengths_measured.csv give them ("timed passes of 2026-11-13 (CSX 2121, Switch 5 to Switch 15, steps 24 and 48)").
+def run_passes(names: Iterable[str], notes: Mapping[str, str]) -> tuple[str, str, str, str]:
+    """(loco, the run's name, first step, second step) of the timed passes, as the run blocks' notes in
+    block_lengths_measured.csv give them ("timed passes of 2026-11-13 (CSX 2121, Switch 5 to Switch 15, steps 24 and 48)").
     A note that names passes in other words, or two equal steps, stops the build."""
-    found: set[tuple[str, str, str]] = set()
+    found: set[tuple[str, str, str, str]] = set()
     for name in names:
         for text in PASSES_ANY.findall(notes[name]):
             m = PASSES.fullmatch(text)
             if not m:
                 raise LevelsPageError(
-                    f"{name}'s note names passes as {text!r}; write it as "
-                    "'(LOCO, Switch 5 to Switch 15, steps N and M)'"
+                    f"{name}'s note names passes as {text!r}; write it as '(LOCO, Switch A to Switch B, steps N and M)'"
                 )
-            loco, a, b = m.groups()
-            found.add((loco, a, b))
+            loco, run, a, b = m.groups()
+            found.add((loco, run, a, b))
     if len(found) != 1:
         raise LevelsPageError(
-            f"the run blocks' notes name {sorted(found) or 'no'} timed passes (loco and two steps); expected one"
+            f"the run blocks' notes name {sorted(found) or 'no'} timed passes (loco, run and two steps); expected one"
         )
-    loco, first, second = found.pop()
+    loco, run, first, second = found.pop()
     if first == second:
         raise LevelsPageError(
             f"the run's two timed passes are both at step {first}; the page says they ran at different speeds"
         )
-    return loco, first, second
+    return loco, run, first, second
 
 
 def helix_rows(meta: Meta, blocks: Mapping[str, block_lengths.Block]) -> list[HelixRow]:
@@ -373,7 +372,7 @@ def line_climbs(meta: Meta, level: str) -> list[Ramp]:
 def timed_groups(
     blocks: Mapping[str, block_lengths.Block], measured: Mapping[str, block_lengths.Measured]
 ) -> tuple[list[TimedRow], list[TimedRow]]:
-    """(the test loop's rows, the Switch 5 to 15 run's rows), each in running order. Every timed block is on one."""
+    """(the test loop's rows, the timed run's rows), each in running order. Every timed block is on one."""
     loop = timed_rows(blocks, measured, loop_names())
     on_loop = {r.name for r in loop}
     run_names = [
@@ -382,7 +381,7 @@ def timed_groups(
     stray = sorted(n for n in measured if n not in on_loop and n not in run_names)
     if stray:
         raise LevelsPageError(
-            f"timed blocks on neither the test loop nor the Switch 5 to 15 run: {', '.join(stray)}; "
+            f"timed blocks on neither the test loop nor the timed run: {', '.join(stray)}; "
             "the lengths section needs a row group for them"
         )
     return loop, timed_rows(blocks, measured, run_names)

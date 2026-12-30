@@ -127,7 +127,7 @@ class TheTablesComeFromTheData(unittest.TestCase):
             "Track Barn": "timed passes of 2026-11-13: ...",
         }
         rows = ["Track Scale", "Track Barn"]
-        self.assertEqual(LP.run_passes(rows, notes), ("CSX 2121", "24", "48"))
+        self.assertEqual(LP.run_passes(rows, notes), ("CSX 2121", "Switch 5 to Switch 15", "24", "48"))
         self.assertIn(
             "CSX 2121 timed the Switch 5 to Switch 15 run on two passes at different speeds (steps 24 and 48)",
             text_of(PAGE),
@@ -142,7 +142,7 @@ class TheTablesComeFromTheData(unittest.TestCase):
             LP.run_passes(rows, notes)
         self.assertEqual(
             LP.run_passes(["x"], {"x": "(P&CV 2121, Switch 5 to Switch 15, steps 48 and 24)"}),
-            ("P&CV 2121", "48", "24"),
+            ("P&CV 2121", "Switch 5 to Switch 15", "48", "24"),
         )
         with self.assertRaisesRegex(LP.LevelsPageError, "both at step 24"):
             LP.run_passes(["x"], {"x": "(CSX 2121, Switch 5 to Switch 15, steps 24 and 24)"})
@@ -152,9 +152,7 @@ class TheTablesComeFromTheData(unittest.TestCase):
         stray = mock.Mock(note="")
         with (
             mock.patch.object(LP, "block_rows", return_value=(blocks, {**measured, "Track Helix Inner X": stray})),
-            self.assertRaisesRegex(
-                LP.LevelsPageError, "neither the test loop nor the Switch 5 to 15 run: Track Helix Inner X"
-            ),
+            self.assertRaisesRegex(LP.LevelsPageError, "neither the test loop nor the timed run: Track Helix Inner X"),
         ):
             LP.render(LEVELS)
 

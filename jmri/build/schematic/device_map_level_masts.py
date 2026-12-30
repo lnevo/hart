@@ -34,7 +34,7 @@ from device_map_records import (  # noqa: E402
     VirtualNames,
     VisibleMast,
 )
-from hartlib.layout import device_ids, devices, level_masts  # noqa: E402
+from hartlib.layout import device_ids, devices, level_devices, level_masts  # noqa: E402
 from hartlib.layout import railroad  # noqa: E402
 from map_error import MapError  # noqa: E402
 from mast_plan import Intermediate, MastPlan, VirtualMast  # noqa: E402
@@ -42,7 +42,7 @@ from mast_rule import HomeMast  # noqa: E402
 
 HEAD_NOT_WIRED = "head planned, no board room on the draft plant: placed when the wiring plan is reworked"
 TWELVE_NOTE = "on the node's 12V board, with dropping resistors (mast_nodes.csv)"
-LEVELS = ("2", "3")  # the main and upper levels, as the master writes them
+LEVELS = level_devices.LEVELS  # the main and upper levels, as the master writes them
 
 
 class Head(NamedTuple):

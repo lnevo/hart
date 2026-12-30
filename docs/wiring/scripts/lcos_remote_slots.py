@@ -33,6 +33,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("docs/wiring/scripts")
 from hartlib.layout import railroad_facts  # noqa: E402
 from hartlib.layout import lcos_nodes  # noqa: E402
+from hartlib.layout.levels import ALL_LEVELS  # noqa: E402
 
 import lcos_head_rules  # noqa: E402
 import lcos_standard  # noqa: E402
@@ -471,9 +472,9 @@ def text(ns: NodeSlots) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=" ".join(__doc__.split("\n\n")[0].split()))
-    ap.add_argument("--level", type=int, action="append", choices=(1, 2, 3), help="only masts on this level")
+    ap.add_argument("--level", type=int, action="append", choices=ALL_LEVELS, help="only masts on this level")
     args = ap.parse_args(argv)
-    slots = build(lcos_standard.build(levels=args.level or (1, 2, 3)))
+    slots = build(lcos_standard.build(levels=args.level or ALL_LEVELS))
     for ns in slots.values():
         print(text(ns))
     return 1 if failed(slots) else 0

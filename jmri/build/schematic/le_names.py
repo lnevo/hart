@@ -466,7 +466,7 @@ def block_roles(path: Path = DEVICE_MAP) -> dict[str, str]:
     read."""
     out = {name: r.role for name, r in main_upper_device_map(path).blocks.items()}
     try:
-        out.update((r["user_name"], r["role"]) for _line, r in devices.part_lines(("2", "3"), path))
+        out.update((r["user_name"], r["role"]) for _line, r in devices.part_lines(level_devices.LEVELS, path))
     except railroad.FactsError as exc:
         raise BuildError(f"the device map: {exc}") from exc
     return out

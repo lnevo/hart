@@ -51,7 +51,7 @@ from . import lcos_nodes
 
 from . import paths
 from .device_ids import HEAD_PLACES
-from .levels import Level, parse_level
+from .levels import SHORT_NAMES, Level, parse_level
 from .railroad_facts import LOWER_LEVEL, FactsError
 
 if TYPE_CHECKING:
@@ -415,8 +415,7 @@ def digicon_rows(path: Path | None = None, files: devices_mod.Files | None = Non
     place in lcos_nodes.csv ("West - Lower"). FactsError on a head whose name is not "Head <mast>[ Top| Bottom]"."""
     from . import devices
 
-    level_name = {1: "Lower", 2: "Main", 3: "Upper"}
-    place = {n.node: f"{n.area} - {level_name[n.level]}" for n in lcos_nodes.read_lcos_nodes(lcos_nodes.PATH)}
+    place = {n.node: f"{n.area} - {SHORT_NAMES[n.level]}" for n in lcos_nodes.read_lcos_nodes(lcos_nodes.PATH)}
     if files is None:
         data = Path(path or PATH).parent
         files = devices.Files.under(data) if (data / devices.GENERATED_FILE).is_file() else None

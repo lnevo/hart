@@ -66,10 +66,9 @@ from hartlib.layout import (  # noqa: E402  (publish_draft put tools/hartlib/src
 )
 
 LINES = pd.DATA / hand_lists.MAIN_LINES_NAME
-GRAPH = pd.GRAPHS / "main.json"
+GRAPH = pd.DATA / track_names.PLAN_GRAPHS["main_upper"]
 COLUMNS = hand_lists.MAIN_LINE_COLUMNS
-SHEETS = hand_lists.SHEETS
-LOWER_LEVEL_GRAPH = pd.GRAPHS / "lower.json"
+LOWER_LEVEL_GRAPH = pd.DATA / track_names.PLAN_GRAPHS["lower"]
 TIE = 1e-6  # centimetres: two ways this close are a tie
 
 
