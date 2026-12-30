@@ -1172,10 +1172,11 @@ window.HARTHqFrame.clock();
         <p class="pane-sub" id="timeline-sub"></p>
       </div>
     </div>
-    <div class="range-bar history-bar"><label for="history-measure">Chart</label><select id="history-measure"></select><button type="button" class="train-toggle" id="history-all" aria-pressed="false" hidden>All history</button></div>
-    <p class="history-best" id="history-best"></p>
-    <div class="string-wrap" id="timeline-wrap" tabindex="0" role="region" aria-label="Chart over time"><svg class="string-svg" id="timeline-svg" role="img" aria-label="Typical time over the time span for the chosen measure, with its fastest run"></svg></div>
-    <details class="history-how"><summary>How to read the chart</summary><p class="pane-sub" id="timeline-how"></p></details>
+    <ul class="stack-key" id="timeline-key"></ul>
+    <div class="string-wrap" id="timeline-wrap" tabindex="0" role="region" aria-label="Chart over time"><svg class="string-svg" id="timeline-svg" role="group" aria-label="One stacked bar a day: the typical time of each stage of a change"></svg></div>
+    <p class="history-best" id="timeline-tip" aria-live="polite"></p>
+    <p class="stack-how" id="timeline-how"></p>
+    <details class="history-how"><summary>The numbers in the chart</summary><div class="tbl-scroll" tabindex="0" role="region" aria-label="The numbers in the chart" id="timeline-table"></div></details>
   </section>
 
   <!-- Band 2: where the time goes -->
@@ -1189,10 +1190,10 @@ window.HARTHqFrame.clock();
         </div>
       </div>
       <div class="trace-ctl">
-        <label for="trace-period">Which runs</label>
+        <label for="trace-period">Show</label>
         <select id="trace-period"></select>
-        <label for="trace-cache">Saved work</label>
-        <select id="trace-cache"><option value="warm">Reused from an earlier run</option><option value="cold">None, built from scratch</option></select>
+        <label for="trace-cache">Cache</label>
+        <select id="trace-cache"><option value="warm">Cache used (the usual case)</option><option value="cold">No cache (built from scratch)</option></select>
         <small id="trace-period-info"></small>
       </div>
       <div class="inspector-body" id="trace-head" aria-live="polite"></div>
@@ -1273,10 +1274,10 @@ const BT = window.HartBuildTimes;
 
 /* The six runs: the feed series each one reads. */
 const RUN_DEFS = [
-  { id: "panels-cold", station: "panels", cache: "cold",   label: "Control panels, from scratch", series: "panels-cold" },
-  { id: "panels-warm", station: "panels", cache: "warm",   label: "Control panels, reusing saved work", series: "panels-warm" },
-  { id: "static-warm", station: "static", cache: "warm",   label: "Quick file checks, reusing saved work", series: "static-warm" },
-  { id: "static-cold", station: "static", cache: "cold",   label: "Quick file checks, from scratch", series: "static-cold" },
+  { id: "panels-cold", station: "panels", cache: "cold",   label: "Control panels, no cache", series: "panels-cold" },
+  { id: "panels-warm", station: "panels", cache: "warm",   label: "Control panels, cache used", series: "panels-warm" },
+  { id: "static-warm", station: "static", cache: "warm",   label: "Quick file checks, cache used", series: "static-warm" },
+  { id: "static-cold", station: "static", cache: "cold",   label: "Quick file checks, no cache", series: "static-cold" },
   { id: "unit",        station: "unit",   cache: "single", label: "Compare with main",   series: "ready-tests" },
   { id: "checks",      station: "checks", cache: "single", label: "Checks before sending", series: "ready-checks" }
 ];
@@ -1316,7 +1317,7 @@ const STEP_INFO = {
   "signals": ["Builds the signal list.", "step"],
   "head-plan": ["Plans each signal head.", "step"],
   "schematic": ["Draws the track schematic and the station pages.", "step"],
-  "sml-current": ["Checks the signal-logic file still matches the drawing. With a cold cache it solves the drawing again, which is the slow case.", "guard"],
+  "sml-current": ["Checks the signal-logic file still matches the drawing. With no cache it solves the drawing again, which is the slow case.", "guard"],
   "tables": ["Writes the JMRI tables file from the drawing.", "step"],
   "signals-sync": ["Retired step, shown only while the feed still has runs with it. It checked that the signal files agree.", "guard"],
   "device-master": ["Checks the device list matches its master.", "guard"],
@@ -1342,12 +1343,12 @@ function gaps() {
   const steps = feed && feed.panel_steps && feed.panel_steps.measured;
   const split = BT.prSplit();
   if (split.unsplit.length) out.push(`${COMMA(split.unsplit.length)} older GitHub runs do not say whether the change was code or documents only. The chart draws them on their own and no figure uses them.`);
-  out.push("GitHub runs do not record whether they reused saved work, so GitHub times are not separated that way.");
+  out.push("GitHub runs do not record whether the cache was used, so GitHub times are not separated that way.");
   out.push("The Mac's record does not say whether a change was code or documents only, so Mac times mix the two.");
   out.push("A failed GitHub run does not say what kind of change it was.");
   out.push("On GitHub the checks run as one part (three test groups before 30 Dec). Since #" + CC.pr + " (" + CC_DAY + ") the Mac runs only a few of the checks before sending, and GitHub runs the rest.");
   out.push("The comparison with main runs the tests a change touches, so its time depends on the change and on how busy the Mac is.");
-  if (steps) out.push(`The control panel tasks are timed only on runs that reused saved work. The latest is from ${BT.dateLabel(steps)}.`);
+  if (steps) out.push(`The control panel tasks are timed only on runs with the cache used. The latest is from ${BT.dateLabel(steps)}.`);
   out.push("Times from the Mac cover only runs made on that Mac, from when each thing started being recorded.");
   out.push("GitHub times are from runs that passed. Failed and cancelled runs are only in the failed count.");
   out.push("The time from sent in to merged is read from GitHub. A change counts when its checks passed and could be read.");
@@ -1469,7 +1470,7 @@ function coldGap(to) {
   const s = BT.series("ci-pr-full-cold");
   const edge = to == null ? Infinity : to;
   const last = s ? s.points.filter(p => Date.parse(p[0]) < edge).sort((a, b) => a[0].localeCompare(b[0])).pop() : null;
-  return last ? `no from-scratch run; the last was ${mss(last[1])} on ${dayLabel(Date.parse(last[0]))} ${hhmm(Date.parse(last[0]))} UTC` : "no from-scratch run";
+  return last ? `no run with no cache; the last was ${mss(last[1])} on ${dayLabel(Date.parse(last[0]))} ${hhmm(Date.parse(last[0]))} UTC` : "no run with no cache";
 }
 /* No new review times are recorded (rerail W3b), so the name of the stop says up to which day its figure counts. */
 const reviewName = () => {
@@ -1531,8 +1532,8 @@ function tracePeriods() {
   /* Each stop's newest runs, whatever the Time span selector says. */
   const L = (name, last) => ({ name, last, from: -Infinity, to: Infinity, info: "" });
   return [
-    { name: "The time span above", current: true, from: BT.windowOf()[0], to: Infinity, info: "runs from " + inWords() },
-    L("Newest run of each stop", 1), L("Newest 5 runs", 5), L("Newest 20 runs", 20),
+    { name: BT.RANGE_WORDS[state.range].replace(/^./, c => c.toUpperCase()), current: true, from: BT.windowOf()[0], to: Infinity, info: "runs from " + inWords() },
+    L("Newest run", 1), L("Newest 5 runs", 5), L("Newest 20 runs", 20),
     P("Before the GitHub checks were trimmed", M(2941), M(3120) - 1, "", "runs from 21 to 23 Dec"),
     P("After the track drawing was worked out once per run", M(2887), M(2935) - 1, "", "runs from 20 to 21 Dec"),
     P("After GitHub saved its setup and split the tests three ways", M(2626), M(2782) - 1, "", "runs from 14 to 19 Dec"),
@@ -1615,7 +1616,7 @@ function periodRows(per) {
   const gh = rows.find(r => r.step === "github");
   if (!per.last && traceState.cache === "cold" && gh && gh.x) {
     const wx = BT.span("ci-pr-full-warm", per.from, per.to);
-    if (gh.x.n < 20 || (wx && gh.x.n < wx.n / 10)) fewCold = `${gh.mp} built from scratch: only ${gh.x.n} runs${wx ? ` against ${wx.n} that reused saved work` : ""}. They happen when the saved work changes, so the two are not a fair comparison.`;
+    if (gh.x.n < 20 || (wx && gh.x.n < wx.n / 10)) fewCold = `${gh.mp} with no cache: only ${gh.x.n} runs${wx ? ` against ${wx.n} with the cache used` : ""}. They happen when the cache is replaced, so the two are not a fair comparison.`;
   }
   return { rows, fewCold, factory: { mac: total, github: got.github }, reach: Math.max(t, ...rows.filter(r => r.x).map(r => r.s0 + r.l)), from: per.from, to: per.to, missing: rows.filter(r => !r.x).map(r => r.name) };
 }
@@ -1665,7 +1666,8 @@ function renderTrace() {
   const chart = document.getElementById("trace-chart"), head = document.getElementById("trace-head");
   const note = document.getElementById("trace-note"), pick = document.getElementById("trace-period");
   const periods = tracePeriods();
-  if (!pick.options.length) {
+  if (pick.options.length) pick.options[0].textContent = periods[0].name;
+  else {
     pick.innerHTML = periods.map((p, i) => `<option value="p${i}">${esc(p.name)}${p.last || p.current ? "" : " (" + esc(p.info.replace("runs from ", "")) + ")"}</option>`).join("");
     pick.addEventListener("change", () => { traceState.pick = pick.value; renderTrace(); });
     document.getElementById("trace-cache").addEventListener("change", e => { traceState.cache = e.target.value; renderTrace(); });
@@ -1678,12 +1680,12 @@ function renderTrace() {
   /* The thin overlay: the rows of now, by station, on the same clock. */
   const ovOf = id => (!cmp ? [] : ovView.rows.filter(r => r.step === id && r.x).map(r => ({ s0: r.s0, l: r.x.median, name: r.name })));
   const one = per.last === 1;
-  const saved = traceState.cache === "cold" ? "built from scratch" : "that reused saved work";
+  const saved = traceState.cache === "cold" ? "with no cache" : "with the cache used";
   document.getElementById("trace-period-info").textContent = (cmp
     ? `Dark bars: ${per.name.toLowerCase()} (${per.info.replace("runs from ", "")}). Grey bars: now, the runs in ${inWords()}. Merge has no figure for earlier days.`
     : per.current ? `The runs in ${inWords()}.`
     : one ? "The newest run of each stop. The stops are not all from one change." : `The newest ${per.last} runs of each stop.`)
-    + ` Stops 0, 1 and 5 count only runs ${saved}.`;
+    + ` Stops 0, 1 and 5 count only runs ${saved}. The cache is work kept from an earlier run so it need not be done again.`;
   document.getElementById("trace-title").textContent = per.current ? "Where the time goes" : "Where the time goes · " + per.name;
   document.getElementById("trace-sub").textContent = "A change passes through these stops in order. Each bar is " + (one ? "the newest run" : "the typical time") + " of one stop. Stop 7 covers the whole wait from sent in to merged, so Stops 5 and 6 happen inside it. Pick a stop to see its tasks in the second table.";
   const len = r => r.l;
@@ -1830,7 +1832,7 @@ function insideOf(id, per, def) {
   const STEP_NOTE = { static: "The checks run at the same time, so their times do not add up to the whole run.", checks: "Each row under the whole run is one check.", unit: "Parts sit inside one another, so the times do not add up to the whole." };
   if (id === "static" || id === "checks" || id === "unit") {
     const inner = taskRows();
-    const wholes = id === "static" ? [whole("Whole run, reusing saved work", "static-warm"), whole("Whole run, built from scratch", "static-cold")]
+    const wholes = id === "static" ? [whole("Whole run, cache used", "static-warm"), whole("Whole run, no cache", "static-cold")]
       : [whole(id === "unit" ? "Whole comparison" : "All checks", id)];
     /* A row per golden gate build step in build order, from the feed's golden-step series. */
     const golden = id === "unit" ? BT.GOLDEN_STEPS.map(([step, words]) => row("Comparison copy, building " + words, "Only counted when it had to be built again.", periodFigure(per, "golden-step-" + step))) : [];
@@ -1843,9 +1845,9 @@ function insideOf(id, per, def) {
     if (!steps.some(s => s[3][0] != null)) return { rows: [], note: "No tasks inside this stop have a time." };
     const ordered = state.panelSortCold ? steps.slice().sort((a, b) => (b[3][0] || 0) - (a[3][0] || 0)) : steps;
     return {
-      rows: [whole("Whole run, reusing saved work", "panels-warm"), whole("Whole run, built from scratch", "panels-cold")]
+      rows: [whole("Whole run, cache used", "panels-warm"), whole("Whole run, no cache", "panels-cold")]
         .concat(ordered.map(([name, desc, kind, w]) => [name + (kind === "guard" ? " (check only)" : ""), desc, w[0], w[1], w[2], w[3], "m", w[0] == null ? "not recorded" : "one run"])),
-      note: `Turns the plan files into everything JMRI and CATS load. If a task or check fails, building the panels stops. Tasks are timed only on runs that reused saved work${measured ? ", latest " + BT.dateLabel(measured) : ""}, whatever Which runs says.`,
+      note: `Turns the plan files into everything JMRI and CATS load. If a task or check fails, building the panels stops. Tasks are timed only on runs with the cache used${measured ? ", latest " + BT.dateLabel(measured) : ""}, whatever Which runs says.`,
       sort: true
     };
   }
@@ -1974,30 +1976,12 @@ function selectStage(id) {
 /* The wait kinds the feed's "waits" series holds: [kind, name, place, colour]. Only waits of WAIT_MIN seconds or more are in it. */
 const WAIT_MIN = 30;
 const WAIT_KINDS = [["capacity", "Waiting for the Mac to have room", "Mac", "var(--danger)"], ["load", "Waiting for the Mac to be less busy", "Mac", "var(--text-soft)"], ["ci-queue", "Waiting for a GitHub computer", "GitHub", "var(--ok)"]];
-/* What the history chart can show: [id, name, [[series, line name, colour]...]], in groups. Totals are measured whole;
-   stage medians are never stacked or added into one. */
-const line1 = (series, name) => [[series, name, "var(--brand)"]];
-const HISTORY = [
-  ["Whole runs", [
-    ["land", "Sent in to merged (waiting included)", line1("landing", "Sent in to merged")],
-    ["computer", "Computer time for each change", line1("ci-time", "Computer time")],
-    ["checks", "Checks on GitHub, before and after merging", [["ci-pr-full", "Before merging", "var(--brand)"], ["ci-main", "After merging", "var(--brand-2)"]]],
-    ["ready", "Checks on the Mac, all of them", line1("ready-total", "Checks on the Mac")],
-    ["site", "Website update", line1("deploy-site", "Website update")]]],
-  ["One stop", [
-    ["static", "Quick file checks", line1("static-warm", "Quick file checks")],
-    ["panels", "Control panels", line1("panels-warm", "Control panels")],
-    ["checks-mac", "Checks before sending", line1("ready-checks", "Checks before sending")],
-    ["tests", "Compare with main", line1("ready-tests", "Compare with main")],
-    ["queue", "Waiting for a GitHub computer", line1("ci-pr-queue-wait", "Waiting for a GitHub computer")],
-    ["review", "Waiting for review", line1("review-time", "Review")],
-    ["golden", "Get ready for next time", line1("golden-warm", "Get ready for next time")],
-    ["docs", "Checks on GitHub, documents-only changes", line1("ci-pr-docs", "Documents-only changes")],
-    ["slowest", "The part of the GitHub checks that runs the tests", line1("ci-pr-slowest-shard", "Tests on GitHub")]]]
-];
-const historyState = { pick: "land", all: false };
-/* CI went from three shards to one checks job here: the checks job chart starts here unless All history is pressed. */
-const ONE_JOB_FROM = Date.parse("2026-12-30T00:00:00Z");
+/* The stages of a change in order, none covering another, under the names of the stops table. Merge covers the request's
+   checks and the waiting, so it is drawn as those two parts, from each change's own landing parts. [key, name, colour slot] */
+const STACK = [["checks", "Checks before sending"], ["unit", "Compare with main"], ["push", "Send and open request"],
+  ["github", "Checks on the request"], ["waiting", "Merge: waiting"], ["main", "Checks after merging"], ["deploy", "Put website live"]];
+const CHECK_PARTS = ["push", "plan", "schematic_warm", "wait", "group", "docs", "gate"];
+const stageColor = i => `var(--stage-${i + 1})`;
 const COMMA = n => Math.round(n).toLocaleString("en-US");
 const DAY_MS = 86400000;
 /* "1,232 s" */
@@ -2021,52 +2005,96 @@ function buckets(id, from, to, size, kind) {
   return Array.from(got.keys()).sort((x, y) => x - y).map(k => Object.assign({ day: k }, BT.spread(got.get(k))));
 }
 
-/* The line under the chart's selector: each line's median, its change from the window before, and its best run. */
-function historyWords(l, from, to, words, compare) {
-  const inside = (a, b) => (BT.series(l.id) || { points: [] }).points.filter(p => { const t = Date.parse(p[0]); return typeof p[1] === "number" && t >= a && t <= b; });
-  const pts = inside(from, to), now = BT.spread(pts.map(p => p[1]));
-  if (!now) return `${l.name}: no runs ${words}.`;
-  const best = BT.bestOf(pts);
-  let change = "";
-  if (compare && from !== -Infinity) {
-    const was = BT.spread(inside(from - (to - from), from - 1).map(p => p[1]));
-    if (was && was.n >= BT.MIN_N && now.n >= BT.MIN_N) {
-      const d = now.median - was.median;
-      change = `, ${dur(Math.abs(d))} ${d <= 0 ? "faster" : "slower"} (${Math.round(Math.abs(d / was.median) * 100)} %) than ${beforeWords()}`;
-    }
-  }
-  return `${l.name}: typical ${dur(now.median)} over ${COMMA(now.n)} runs${change}. Fastest ${dur(best.secs)} on ${dayLabel(Date.parse(best.ts))}.`;
+/* Per UTC day: [{day, landings, stages: {key: {median, n}}}], oldest first. A stage with no run that day is left out. */
+function stackDays(from, to) {
+  const at = (id, kind) => new Map(buckets(id, from, to, DAY_MS, kind).map(d => [d.day, d]));
+  const got = { checks: at("ready-checks"), unit: at("ready-tests"), main: at("ci-main"), deploy: at("deploy-site") };
+  const total = at("ready-total"), landings = new Map();
+  (BT.series("landing") || { points: [] }).points.forEach(p => {
+    const t = Date.parse(p[0]);
+    if (typeof p[1] !== "number" || !p[3] || t < from || t > to) return;
+    const k = bucketOf(t, DAY_MS), checks = CHECK_PARTS.reduce((a, key) => a + (p[3][key] || 0), 0);
+    if (!landings.has(k)) landings.set(k, []);
+    landings.get(k).push([checks, Math.max(0, p[1] - checks)]);
+  });
+  got.github = new Map(); got.waiting = new Map(); got.push = new Map();
+  landings.forEach((v, k) => ["github", "waiting"].forEach((key, i) => got[key].set(k, BT.spread(v.map(x => x[i])))));
+  total.forEach((d, k) => {
+    const c = got.checks.get(k), u = got.unit.get(k);
+    if (c && u) got.push.set(k, { n: d.n, median: Math.max(0, d.median - c.median - u.median) });
+  });
+  const days = new Set(STACK.flatMap(([key]) => Array.from(got[key].keys())));
+  return Array.from(days).sort((x, y) => x - y).map(day => ({
+    day, landings: landings.has(day) ? landings.get(day).length : 0,
+    stages: Object.fromEntries(STACK.filter(([key]) => got[key].has(day)).map(([key]) => [key, got[key].get(day)]))
+  }));
 }
+/* One bar a day, a segment a stage from the bottom up. Hollow: fewer than MIN_N changes merged that day. A star: a stage has
+   no record that day, so the bar is short. */
+function renderStack(now, from) {
+  const svg = document.getElementById("timeline-svg"), tip = document.getElementById("timeline-tip");
+  /* A day with no Mac checks recorded is not a change's trip, so it is not drawn. */
+  const days = stackDays(from, now).filter(d => d.stages.checks), words = "in " + inWords();
+  const whole = d => STACK.reduce((t, [key]) => t + (d.stages[key] ? d.stages[key].median : 0), 0);
+  const short = d => STACK.some(([key]) => !d.stages[key]);
+  const thin = d => (d.landings || (d.stages.checks || { n: 0 }).n) < BT.MIN_N;
+  const lacking = STACK.filter(([key]) => days.some(d => !d.stages[key])).map(x => x[1]);
+  document.getElementById("timeline-sub").textContent = `One bar a day (UTC), ${words}. Each colour is one stage of a change, in order from the bottom. A lower bar is faster.`;
+  document.getElementById("timeline-how").textContent = `The whole bar is a change from the checks on the Mac to the website update. It adds up each stage's typical time that day, so it is close to but not exactly the typical whole trip. A hollow bar is a day with fewer than ${BT.MIN_N} changes merged. Today is not over yet. Days with no record of the checks on the Mac are left out.`
+    + (lacking.length ? ` A faded bar, starred where there is room, has no record of a stage that day (${lacking.join(", ")}), so it is short.` : "");
+  document.getElementById("timeline-key").innerHTML = STACK.map(([, name], i) => `<li><i style="background:${stageColor(i)}"></i>${name}</li>`).join("");
+  document.getElementById("timeline-table").innerHTML = `<table class="ledger"><thead><tr><th>Day</th>${STACK.map(x => `<th>${x[1]}</th>`).join("")}<th>Added</th></tr></thead><tbody>${days.map(d => `<tr><td>${dayLabel(d.day)}${short(d) ? " *" : ""}</td>${STACK.map(([key]) => `<td>${d.stages[key] ? dur(d.stages[key].median) : "no record"}</td>`).join("")}<td>${dur(whole(d))}</td></tr>`).join("")}</tbody></table>`;
+  svg.style.minWidth = "0";
+  if (!days.length) {
+    tip.textContent = "";
+    svg.setAttribute("viewBox", "0 0 340 60");
+    svg.innerHTML = '<text x="8" y="30" fill="var(--text-muted)" font-family="var(--font-mono)" font-size="13">No runs in this time span</text>';
+    return;
+  }
+  const d0 = days[0].day, N = Math.round((bucketOf(now, DAY_MS) - d0) / DAY_MS) + 1;
+  const W = Math.max(320, Math.round(svg.parentElement.clientWidth - 36)), L = 52, R = W - 4, step = (R - L) / N, TOP = 22, PLOT = 240;
+  const max = Math.max(1, ...days.map(whole));
+  const tick = [10, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14400].find(x => max / x <= 5) || 28800;
+  const topV = Math.ceil(max / tick) * tick, yT = v => TOP + PLOT - (v / topV) * PLOT;
+  const FONT = 'font-family="var(--font-mono)" font-size="11.5" fill="var(--text-muted)"';
+  let out = "";
+  for (let v = 0; v <= topV; v += tick) out += `<line x1="${L}" y1="${yT(v)}" x2="${R}" y2="${yT(v)}" stroke="var(--chart-grid)"/><text x="${L - 6}" y="${yT(v) + 4}" text-anchor="end" ${FONT}>${tick >= 60 ? v / 60 + " min" : v + " s"}</text>`;
+  const wide = Math.min(64, step * 0.72), every = Math.max(1, Math.ceil(46 / step));
+  for (let i = N - 1; i >= 0; i -= every) out += `<text x="${Math.min(W - 22, L + (i + 0.5) * step).toFixed(1)}" y="${TOP + PLOT + 18}" text-anchor="middle" ${FONT}>${dayLabel(d0 + i * DAY_MS)}</text>`;
+  const said = [];
+  days.forEach(d => {
+    const x = L + (Math.round((d.day - d0) / DAY_MS) + 0.5) * step - wide / 2, hollow = thin(d);
+    let base = 0;
+    STACK.forEach(([key, name], i) => {
+      const v = d.stages[key];
+      if (!v || !v.median) return;
+      const y = yT(base + v.median), h = yT(base) - y, gap = h > 3 ? 1.5 : 0;
+      base += v.median;
+      const words_ = `${dayLabel(d.day)} · ${name}: typical ${dur(v.median)}, ${v.n} ${v.n === 1 ? "run" : "runs"}. Whole bar ${dur(whole(d))}.`;
+      said.push(words_);
+      out += `<rect class="stack-seg" data-i="${said.length - 1}" tabindex="0" x="${x.toFixed(1)}" y="${(y + gap / 2).toFixed(1)}" width="${wide.toFixed(1)}" height="${Math.max(0.5, h - gap).toFixed(1)}" fill="${hollow ? "var(--surface-card)" : stageColor(i)}" stroke="${hollow ? stageColor(i) : "none"}" stroke-width="${hollow ? 1.5 : 0}" opacity="${short(d) ? 0.5 : 1}" aria-label="${esc(words_)}"><title>${esc(words_)}</title></rect>`;
+    });
+    const label = (step >= 44 ? mss(base) : "") + (short(d) && step >= 22 ? "*" : "");
+    if (label) out += `<text x="${(x + wide / 2).toFixed(1)}" y="${(yT(base) - 6).toFixed(1)}" text-anchor="middle" ${FONT}>${label}</text>`;
+  });
+  svg.setAttribute("viewBox", `0 0 ${W} ${TOP + PLOT + 26}`);
+  svg.innerHTML = out;
+  tip.textContent = "Point at or tap a colour in a bar for its time.";
+  svg.querySelectorAll(".stack-seg").forEach(el => ["pointerenter", "click", "focus"].forEach(type => el.addEventListener(type, () => { tip.textContent = said[Number(el.dataset.i)]; })));
+}
+
 /* Two charts on one time axis. Top: the median per bucket of the chosen total or stage with the band from its 25th to its
    75th percentile and a diamond at its best run, a hollow dot when the bucket has fewer than MIN_N runs. In the waiting pane: one row per
    wait kind, each with its own scale: a bar for the bucket's median, a tick for its 90th percentile, hollow under MIN_N. */
 function renderTimeline() {
-  const svg = document.getElementById("timeline-svg");
   const MIN = BT.MIN_N;
-  const sel = document.getElementById("history-measure");
-  if (!sel.options.length) sel.innerHTML = HISTORY.map(([group, items]) => `<optgroup label="${group}">${items.map(x => `<option value="${x[0]}">${x[1]}</option>`).join("")}</optgroup>`).join("");
-  sel.value = historyState.pick;
-  const picked = HISTORY.flatMap(g => g[1]).find(x => x[0] === historyState.pick);
   const built = BT.feed() ? Date.parse(BT.feed().built) : NaN;
   const now = Math.max(Date.now(), Number.isNaN(built) ? 0 : built);
-  const job = historyState.pick === "slowest", full = job && historyState.all, windowFrom = BT.windowOf(now)[0];
-  const cut = job && !full && windowFrom < ONE_JOB_FROM;
-  const from = full ? -Infinity : cut ? ONE_JOB_FROM : windowFrom;
-  /* why: the first two days of the one job are a column or two by the day */
-  const size = full ? 7 * DAY_MS : cut ? (now - from <= 2 * DAY_MS ? HOUR_MS : DAY_MS) : bucketSize();
-  const words = full ? "in all history" : cut ? "since " + dayLabel(from) : "in " + inWords();
-  const toggle = document.getElementById("history-all");
-  toggle.hidden = !job;
-  toggle.setAttribute("aria-pressed", String(historyState.all));
-  const latest = job && (BT.series(picked[2][0][0]) || { points: [] }).points.reduce((a, p) => (typeof p[1] === "number" && (!a || Date.parse(p[0]) > Date.parse(a[0])) ? p : a), null);
+  const from = BT.windowOf(now)[0], size = bucketSize(), words = "in " + inWords();
   const unit = size === HOUR_MS ? "hour" : size === DAY_MS ? "day" : "week";
   const label = t => size === HOUR_MS ? hhmm(t) : dayLabel(t);
-  const lines = picked[2].map(([id, name, col]) => ({ id, name, col, days: buckets(id, from, now, size) }));
+  renderStack(now, from);
   const waits = WAIT_KINDS.map(([kind, name, place, col]) => ({ kind, name, place, col, days: buckets("waits", from, now, size, kind), all: BT.span("waits", from, now, kind) }));
-  document.getElementById("history-best").innerHTML = (latest ? `<strong>Latest run: ${esc(dur(latest[1]))}, ${esc(dayLabel(Date.parse(latest[0])))} ${esc(hhmm(Date.parse(latest[0])))} UTC</strong><br>` : "")
-    + lines.map(l => esc(historyWords(l, from, now, words, !cut && !full))).join("<br>");
-  document.getElementById("timeline-sub").textContent = `The typical time of each ${unit} (UTC), ${words}. Lower is faster.`;
-  document.getElementById("timeline-how").textContent = `Each dot is the typical time of one ${unit}. The shaded band holds the middle half of that ${unit}'s runs. A hollow dot is a ${unit} with fewer than ${MIN} runs, a gap has none, and the last ${unit} is not over yet. A diamond marks the fastest single run. Dashed lines mark changes made to the checks, by PR number.${BT.mainStopped() ? " The after-merging line stops at #2935, because later runs are not marked as having run the checks or not." : ""}`;
   const held = waits.filter(w => w.all), holds = held.reduce((t, w) => t + w.all.n, 0);
   const heldSecs = (BT.series("waits") || { points: [] }).points.reduce((t, p) => { const at = Date.parse(p[0]); return typeof p[1] === "number" && at >= from && at <= now && WAIT_KINDS.some(k => k[0] === p[2]) ? t + p[1] : t; }, 0);
   document.getElementById("waits-summary").textContent = holds ? `${COMMA(holds)} ${holds === 1 ? "wait" : "waits"} of ${WAIT_MIN} seconds or more ${words}, ${heldSecs < 3600 ? dur(heldSecs) : Math.floor(Math.round(heldSecs / 60) / 60) + " h " + Math.round(heldSecs / 60) % 60 + " min"} added together. These are waits on the computers. Waiting for a review or for you is inside "sent in to merged".` : `No waits of ${WAIT_MIN} seconds or more ${words}.`;
@@ -2076,69 +2104,13 @@ function renderTimeline() {
   waitsSvg.style.minWidth = "0";
   waitsSvg.setAttribute("viewBox", "0 0 340 1");
   waitsSvg.innerHTML = "";
-  const firsts = lines.concat(waits).filter(x => x.days.length).map(x => x.days[0].day);
-  if (!firsts.length) {
-    svg.style.minWidth = "0";
-    svg.setAttribute("viewBox", "0 0 340 60");
-    svg.innerHTML = '<text x="8" y="30" fill="var(--text-muted)" font-family="var(--font-mono)" font-size="13">No runs in this time span</text>';
-    return;
-  }
+  const firsts = waits.filter(x => x.days.length).map(x => x.days[0].day);
+  if (!firsts.length) return;
   const d0 = from === -Infinity ? Math.min(...firsts) : bucketOf(from, size), d1 = bucketOf(now, size), N = Math.round((d1 - d0) / size) + 1;
-  const W = Math.max(320, Math.round(svg.parentElement.clientWidth - 36)), L = 60, R = W - 8, step = (R - L) / N;
-  svg.style.minWidth = "0";
+  const W = Math.max(320, Math.round(waitsSvg.parentElement.clientWidth - 36)), L = 60, R = W - 8, step = (R - L) / N;
   const cx = d => L + ((d - d0) / size + 0.5) * step;
   const FONT = 'font-family="var(--font-mono)" font-size="11.5"';
-  const TOP = 12 + 16 * (lines.length + 1), PLOT = 170, NROW = 14, showN = step >= 22;
-  let out = "";
-  /* Top panel. */
-  const maxQ = Math.max(1, ...lines.flatMap(l => l.days.map(d => d.q3)));
-  const tickStep = [1, 2, 5, 10, 20, 30, 60, 120, 300, 600, 1800, 3600, 7200, 14400, 28800, 86400].find(x => maxQ / x <= 5) || 86400;
-  const topV = Math.ceil(maxQ / tickStep) * tickStep, yT = v => TOP + PLOT - (v / topV) * PLOT;
-  const tickWords = v => tickStep >= 3600 ? v / 3600 + " h" : tickStep >= 120 ? v / 60 + " min" : v + " s";
-  for (let v = 0; v <= topV; v += tickStep) {
-    out += `<line x1="${L}" y1="${yT(v)}" x2="${R}" y2="${yT(v)}" stroke="var(--chart-grid)"/><text x="${L - 8}" y="${yT(v) + 4}" text-anchor="end" fill="var(--text-muted)" ${FONT}>${tickWords(v)}</text>`;
-  }
-  /* Neighbouring buckets are joined; an empty one breaks the line. */
-  lines.forEach(l => {
-    const runs = [];
-    l.days.forEach((d, i) => { if (i && d.day - l.days[i - 1].day === size) runs[runs.length - 1].push(d); else runs.push([d]); });
-    runs.forEach(r => {
-      if (r.length < 2) return;
-      const up = r.map(d => `${cx(d.day).toFixed(1)},${yT(d.q3).toFixed(1)}`), down = r.slice().reverse().map(d => `${cx(d.day).toFixed(1)},${yT(d.q1).toFixed(1)}`);
-      out += `<polygon points="${up.concat(down).join(" ")}" fill="${l.col}" fill-opacity="0.16"/>`;
-      out += `<polyline points="${r.map(d => `${cx(d.day).toFixed(1)},${yT(d.median).toFixed(1)}`).join(" ")}" fill="none" stroke="${l.col}" stroke-width="2"${l.id === "ci-main" ? ' stroke-dasharray="6 3"' : ""}/>`;
-    });
-    l.days.forEach(d => {
-      const thin = d.n < MIN;
-      out += `<circle cx="${cx(d.day).toFixed(1)}" cy="${yT(d.median).toFixed(1)}" r="3.4" fill="${thin ? "var(--surface-card)" : l.col}" stroke="${l.col}" stroke-width="1.6"><title>${esc(l.name)} · ${esc(label(d.day))} · typical ${dur(d.median)}, fastest ${dur(d.low)}, middle half ${dur(d.q1)} to ${dur(d.q3)}, ${d.n} runs</title></circle>`;
-    });
-  });
-  /* A diamond at each line's fastest run in the time span. */
-  lines.forEach(l => {
-    const low = l.days.reduce((a, d) => (!a || d.low < a.low ? d : a), null);
-    if (!low) return;
-    const x = cx(low.day), y = yT(low.low);
-    out += `<path d="M${x.toFixed(1)} ${(y - 6).toFixed(1)}l6 6l-6 6l-6 -6z" fill="var(--danger)"><title>${esc(l.name)} · fastest ${dur(low.low)}, ${esc(label(low.day))}</title></path><text x="${x.toFixed(1)}" y="${(y - 9).toFixed(1)}" text-anchor="middle" fill="var(--danger-text)" ${FONT}>fastest</text>`;
-  });
-  ((BT.feed() && BT.feed().events) || []).forEach(e => {
-    const t = Date.parse(e.ts);
-    if (t < d0 || t > now) return;
-    const x = L + ((t - d0) / size) * step;
-    out += `<line x1="${x.toFixed(1)}" y1="${TOP}" x2="${x.toFixed(1)}" y2="${TOP + PLOT}" stroke="var(--danger)" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${(x + 4).toFixed(1)}" y="${TOP + 11}" fill="var(--danger-text)" font-family="var(--font-mono)" font-weight="700" font-size="11.5"><title>Change to the checks: ${esc(e.label)}</title>#${esc(e.pr)}</text>`;
-  });
-  /* The legend, one line each, and the number of runs per bucket where there is room. */
-  lines.forEach((l, i) => {
-    const ly = 12 + i * 16;
-    out += `<line x1="${L}" y1="${ly - 4}" x2="${L + 18}" y2="${ly - 4}" stroke="${l.col}" stroke-width="2.5"${l.id === "ci-main" ? ' stroke-dasharray="6 3"' : ""}/><text x="${L + 24}" y="${ly}" fill="var(--text-muted)" ${FONT}>${esc(l.name)}</text>`;
-    if (!showN) return;
-    const ny = TOP + PLOT + 16 + i * NROW;
-    out += `<text x="${L - 8}" y="${ny}" text-anchor="end" fill="var(--text-muted)" font-family="var(--font-mono)" font-size="10">runs</text>`;
-    l.days.forEach(d => { out += `<text x="${cx(d.day).toFixed(1)}" y="${ny}" text-anchor="middle" fill="${l.col}" font-family="var(--font-mono)" font-size="10">${d.n}</text>`; });
-  });
-  const ky = 12 + lines.length * 16;
-  out += `<circle cx="${L + 9}" cy="${ky - 4}" r="3.4" fill="var(--surface-card)" stroke="var(--text-muted)" stroke-width="1.6"/><text x="${L + 24}" y="${ky}" fill="var(--text-muted)" ${FONT}>fewer than ${MIN} runs</text>`;
-  /* The time axis, the same for both charts. */
-  const every = Math.max(1, Math.ceil(50 / step));
+  const showN = step >= 22, every = Math.max(1, Math.ceil(50 / step));
   const axis = (top, y) => {
     let lines = "";
     for (let i = 0; i < N; i += every) {
@@ -2147,9 +2119,6 @@ function renderTimeline() {
     }
     return lines;
   };
-  const end = TOP + PLOT + 16 + (showN ? lines.length * NROW : 0) + 12;
-  svg.setAttribute("viewBox", `0 0 ${W} ${end + 14}`);
-  svg.innerHTML = out + axis(TOP, end);
   /* The waits chart: one row per wait kind. */
   let y = 12, rows = "";
   const ROW = 44, TITLE = 18;
@@ -2268,16 +2237,6 @@ function renderRange() {
   renderShards();
 }
 
-document.getElementById("history-measure").addEventListener("change", e => {
-  historyState.pick = e.target.value;
-  renderTimeline();
-});
-
-document.getElementById("history-all").addEventListener("click", () => {
-  historyState.all = !historyState.all;
-  renderTimeline();
-});
-
 document.getElementById("range-select").addEventListener("change", e => {
   state.range = e.target.value;
   BT.setRange(state.range);
@@ -2330,11 +2289,17 @@ html:root[data-theme=dark]{--border:var(--hq-3a4a56);--border-strong:var(--hq-4f
 /* Stringline and timeline lines on the night card (--surface-card) at 3:1 or more, labels at 4.5:1 or more (WCAG AA 1.4.3, 1.4.11). */
 html:root{--chart-line:var(--border-strong);--chart-label-ink:var(--hq-ffffff)}
 html:root[data-theme=dark]{--chart-label-ink:var(--hq-06161a);--chart-line:var(--hq-6d8294);--chart-grid:var(--hq-6d8294);--chart-grid-major:var(--hq-98a8b5)}
-.history-bar{padding:12px 16px 0}.history-best{margin:8px 16px;font-size:14px}.history-how{padding:0 16px 12px}.history-waits{padding:0 0 12px}.history-waits summary{padding:0 16px;cursor:pointer}
+.history-best{margin:8px 16px;font-size:14px}.history-how{padding:0 16px 12px}.history-waits{padding:0 0 12px}.history-waits summary{padding:0 16px;cursor:pointer}
 .range-bar{display:flex;flex-wrap:wrap;align-items:center;gap:11px;font-size:14px;font-weight:700;color:var(--text-soft)}
 .range-bar select,.controls-row select{font:inherit;font-size:14px;min-height:36px;padding:4px 10px;border:1px solid var(--border-strong);border-radius:2px;background:var(--surface);color:var(--text)}
 .range-note,.cmp-n{font-weight:400;color:var(--text-muted);font-size:13px}
 #timeline-pane{margin-top:var(--gap)}
+/* The stage colours of the stacked chart, one set for each theme, in the order the bar is stacked. */
+:root{--stage-1:#257de0;--stage-2:#f47230;--stage-3:#00b894;--stage-4:#f2a600;--stage-5:#ee7fac;--stage-6:#008a17;--stage-7:#6a4ce2}
+:root[data-theme="dark"]{--stage-1:#338ced;--stage-2:#e76624;--stage-3:#00a888;--stage-4:#d28e05;--stage-5:#e24d8b;--stage-6:#0aac23;--stage-7:#9887ef}
+.stack-key{display:flex;flex-wrap:wrap;gap:6px 16px;list-style:none;margin:12px 16px 0;padding:0;font-size:14px}
+.stack-key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}
+.stack-seg{cursor:pointer}.stack-how{margin:8px 16px;font-size:13px;color:var(--text-muted)}
 
 /* CI time tile, branch matrix: full run (code) above docs only (sample, amber); PR and main side by side in each half. */
 /* The answer cards, and the folded detail under them. */

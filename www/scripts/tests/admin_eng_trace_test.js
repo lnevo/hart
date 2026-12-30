@@ -29,4 +29,19 @@ const review = points => vm.runInNewContext(`const STATION_SERIES = { review: "r
 assert.strictEqual(review([["2026-12-23T01:55:25Z", 80], ["2026-12-21T23:39:32Z", 68]]), "Waiting for review (to 23 Dec)", "the figure says up to which day it counts");
 assert.strictEqual(review(null), "Waiting for review", "no series, no day");
 assert.strictEqual((html.match(/reviewName\(\)/g) || []).length, 2, "the stop list and the chart row both use it");
+/* The stacked chart: the parts of one day, none counted twice. */
+const at = h => new Date(t0 + h * 3600000).toISOString();
+const by = {
+  "ready-checks": [[at(1), 30]], "ready-tests": [[at(1), 20]], "ready-total": [[at(1), 60]],
+  landing: [[at(2), 400, 1, { before_push: 100, push: 5, plan: 10, group: 80, gate: 5, merge: 200 }]]
+};
+const stack = vm.createContext({ Date, Math, Map, Set, Array, Object, DAY_MS: day, bucketOf: t => Math.floor(t / day) * day,
+  BT: { series: id => by[id] && { points: by[id] }, spread: v => (v.length ? { n: v.length, median: v[0] } : null) },
+  buckets: id => (by[id] || []).map(p => ({ day: t0, n: 1, median: p[1] })) });
+vm.runInContext(html.match(/const STACK = [\s\S]*?\];\nconst CHECK_PARTS = [^\n]*/)[0].replace(/const /g, "var ") + "\n" + grab("stackDays"), stack);
+const got = stack.stackDays(t0, t0 + day)[0];
+assert.strictEqual(got.stages.github.median + got.stages.waiting.median, 400, "the merge is its checks and its waiting, once each");
+assert.strictEqual(got.stages.github.median, 100, "the request's checks are the merge's check parts");
+assert.strictEqual(got.stages.push.median, 10, "send is the Mac's whole run less its checks and comparison");
+assert.strictEqual(got.stages.main, undefined, "a stage with no run is left out, not 0");
 console.log("ok");
