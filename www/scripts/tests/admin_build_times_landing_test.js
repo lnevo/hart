@@ -26,10 +26,10 @@ function element() {
 }
 
 /* late: the feed arrives this many ms after the page's script has run; early: code run before it arrives. */
-async function page(series, late, early) {
+async function page(series, late, early, extra) {
   const els = new Map();
   const byId = id => els.get(id) || els.set(id, element()).get(id);
-  const feed = { built: at(0), events: [], series };
+  const feed = Object.assign({ built: at(0), events: [], series }, extra);
   const ctx = {
     console, ResizeObserver: class { observe() {} }, window: { addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) },
     document: { getElementById: byId, querySelectorAll: () => [], querySelector: () => null, createElement: element, addEventListener() {} },
@@ -97,5 +97,16 @@ async function page(series, late, early) {
   assert.ok(two.html("trace-chart").includes('data-step="unit" tabindex="0" aria-selected="true"'));
   two.run('selectStage("wait")');
   assert.ok(two.html("insp-body").includes("This stop has no tasks inside it."));
+  /* The GitHub stops: a row a job with its tasks, the slower of the two side by side marked, the tests' files under them. */
+  const pts = v => [[at(1), v], [at(2), v]];
+  const gh = await page([{ id: "ci-pr-slowest-shard", source: "CI", points: pts(50) }, { id: "ci-guards", source: "CI", points: pts(20) }, { id: "ci-shard-1", source: "CI", points: pts(70) }], 0, "", {
+    ci_steps: { per_run: [{ id: 1, t: at(1), s: { "checks | ./factory/check.sh": 30, "guards | actions/checkout": 6 } }] },
+    test_shards: { format: 2, run: 7, t: at(1), what: {}, about: {}, shards: [{ shard: 1, wall_s: 57, check_s: 27, jobs: [["public-text", 11]], files: [["public-text", "test_words", 1, 2, [["T.test_a", 2]], 0]] }] }
+  });
+  ["github", "main"].forEach(stop => {
+    gh.run(`selectStage("${stop}")`);
+    const t = gh.html("insp-body");
+    ["Choosing the checks", "Tests · slowest, sets the time", "Safety checks", "Test group 1 (before 30 Dec)", "Run the checks and tests", "Fetch the code", "public-text", "test_words", 'aria-expanded="false"'].forEach(w => assert.ok(t.includes(w), stop + ": " + w));
+  });
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });

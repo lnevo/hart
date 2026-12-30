@@ -1236,22 +1236,6 @@ window.HARTHqFrame.clock();
     </div>
   </details>
 
-  <details class="dig" id="ci-steps-pane"><summary>Inside the checks on GitHub: tasks, files and tests</summary>
-    <div class="pane">
-      <p class="dig-note" id="ci-steps-window"></p>
-      <div class="inspector-body" id="ci-steps-body"></div>
-      <div class="shards-box" id="shards-box">
-        <div class="pane-bar">
-          <div>
-            <h3 class="pane-title">Every test in one run</h3>
-            <p class="pane-sub" id="shards-window"></p>
-          </div>
-        </div>
-        <div class="inspector-body" id="shards-body"></div>
-      </div>
-    </div>
-  </details>
-
   <details class="dig" id="dig-cpu"><summary>How hard the Mac's processor works</summary>
     <div class="pane"><div class="deck-panel" id="panel-cpu"></div></div>
   </details>
@@ -1521,7 +1505,7 @@ const sgnMss = d => (d < 0 ? "−" : "+") + mss(Math.abs(d));
 
 /* The periods of the process, newest first: the changes that cut the times, at the minute each merged (BT.MARKS). */
 /* station is the picked stop; null picks the longest one for the computers. */
-const traceState = { pick: "p0", station: null, shown: "checks", hist: false, cache: "warm" };
+const traceState = { pick: "p0", station: null, shown: "checks", hist: false, cache: "warm", allTasks: false, openJobs: new Set() };
 /* Cold or warm (selector, Warm by default): the series of a stop that the log splits by cache state. The other stops have one
    series and no cold or warm record, so they read the same in both. */
 const modeSeries = id => id === "static-warm" ? "static-" + traceState.cache : id === "panels-warm" ? "panels-" + traceState.cache : id === "ci-pr-full" ? "ci-pr-full-" + traceState.cache : id;
@@ -1827,18 +1811,28 @@ function insideOf(id, per, def) {
     const open = per.current || per.last;
     const all = BT.steps(id, open ? state.range : "all", null, open ? null : [per.from, per.to], per.last);
     const part = { unit: { "changed-tests": "The tests the change touches.", "repeat-red": "Runs the failed tests again.", golden: "The comparison with main, all of it." } }[id] || {};
-    return { shown: all.slice(0, 15).map(x => row(x.id, part[x.id] || "", x)), total: all.length };
+    return { shown: (traceState.allTasks ? all : all.slice(0, 15)).map(x => row(x.id, part[x.id] || "", x)), total: all.length };
   };
+  /* Other series of the feed that belong to this stop; a series with no run in the period is left out. */
+  const more = list => list.map(([name, desc, sid, kind]) => [name, desc, periodFigure(per, sid, kind)]).filter(a => a[2]).map(a => row(...a));
+  const BASE = [["Comparison copy, built", "The times it had to be built.", "ready-golden-build", "built"]];
+  const EXTRA = {
+    checks: [["Documents only: the quick checks", "All of them, for a change to documents only.", "docs-checks"],
+      ["Website check: early photo step", "Part of building the website as a check.", "site-photo-early"], ["Website check: building the pages", "Part of building the website as a check.", "site-build-pages"],
+      ["Website check: late photo step", "Part of building the website as a check.", "site-photo-late"], ["Website check: search list", "Part of building the website as a check.", "site-search"]],
+    unit: BASE.concat([["Every test, run by hand", "A run of the whole set that passed.", "unit-run"]])
+  };
+  const GOLDEN = BT.GOLDEN_STEPS.map(([step, words]) => ["Comparison copy, building " + words, "Only counted when it had to be built again.", "golden-step-" + step]);
   const STEP_NOTE = { static: "The checks run at the same time, so their times do not add up to the whole run.", checks: "Each row under the whole run is one check.", unit: "Parts sit inside one another, so the times do not add up to the whole." };
   if (id === "static" || id === "checks" || id === "unit") {
     const inner = taskRows();
     const wholes = id === "static" ? [whole("Whole run, cache used", "static-warm"), whole("Whole run, no cache", "static-cold")]
       : [whole(id === "unit" ? "Whole comparison" : "All checks", id)];
-    /* A row per golden gate build step in build order, from the feed's golden-step series. */
-    const golden = id === "unit" ? BT.GOLDEN_STEPS.map(([step, words]) => row("Comparison copy, building " + words, "Only counted when it had to be built again.", periodFigure(per, "golden-step-" + step))) : [];
+    /* The comparison copy's build steps in build order, and the stop's other series. */
+    const after = more((EXTRA[id] || []).concat(id === "unit" ? GOLDEN : []));
     const note = inner.shown.length ? STEP_NOTE[id] + (inner.shown.length < inner.total ? ` The ${inner.shown.length} slowest of ${inner.total} are listed.` : "") + (id === "static" ? " Run by hand, not part of sending a change." : "")
       : "No tasks inside this stop have a time for these runs.";
-    return { rows: inner.shown.length ? wholes.concat(inner.shown, golden) : [], note };
+    return { rows: inner.shown.length || after.length ? wholes.concat(inner.shown, after) : [], note, all: inner.total > 15 ? inner.total : 0 };
   }
   if (id === "panels") {
     const steps = psteps(), measured = ((BT.feed() || {}).panel_steps || {}).measured;
@@ -1856,11 +1850,81 @@ function insideOf(id, per, def) {
     const z = landingZoom();
     return {
       rows: z.rows.map(r => [r.name, r.text, r.l, null, null, null, "m", r.note, r.l == null]),
+      older: more([["Whole merge script", "Start to merged.", "land-total"], ["Checks before the queue", "Review, expected time and a broken main copy.", "land-gates"], ["Wait in the merge queue", "Behind other changes.", "land-queue"],
+        ["Merged copy checked", "Checks on the change joined with main.", "land-merged-tree"], ["Asking GitHub to merge", "From its turn to the merge being set.", "land-merge"], ["Waiting for checks and merge", "Until GitHub had merged.", "land-ci"], ["After the merge", "Watching main and tidying up.", "land-post-merge"]]),
       note: z.note, lead: z.total == null ? "" : `${mss(z.total)} from sent in to merged, waiting included: ${z.what}.`, plain: true
     };
   }
-  const rows = !def || id === "review" ? [] : def.rows;
+  if (id === "github" || id === "main") return jobRows(id, per, def);
+  const also = id === "push" ? more([["Bringing in main", "Only when both changed the same file.", "ready-merge-main"]])
+    : id === "golden" ? more(BASE.concat(GOLDEN)) : [];
+  if (id === "wait") {
+    const rows = more([["All waiting in one sending", "Start to finish.", "ready-wait"], ["Held: no room", "Each hold of 30 seconds or more.", "waits", "capacity"], ["Held: Mac too busy", "Each hold of 30 seconds or more.", "waits", "load"]]);
+    return { rows, note: rows.length ? "" : "This stop has no tasks inside it. Its time is in the stops table." };
+  }
+  if (id === "review") also.push(...more([["Rounds that check", "One round, start to end.", "review-time", "check"], ["Rounds that fix", "One round, start to end.", "review-time", "fix"], ["Rounds that apply", "One round, start to end.", "review-time", "apply"]]));
+  const rows = !def ? [] : def.rows.concat(also);
   return { rows, note: rows.length ? def.note || "" : "This stop has no tasks inside it. Its time is in the stops table." };
+}
+
+/* The check.yml jobs, in the order they run: [job name in the feed, words, what it does, series of its time]. */
+const JOBS = [
+  ["plan", "Choosing the checks", "Works out which checks this change needs. Runs first.", "ci-plan"],
+  ["schematic-warm", "Schematic cache", "Builds it when it is missing. The tests wait for it.", "ci-schematic-warm"],
+  ["guards", "Safety checks", "The rules that block unsafe changes.", "ci-guards"],
+  ["checks", "Tests", "The checks and tests of the whole repo.", null],
+  ["docs-light", "Light checks", "Runs in place of the tests for a change to documents or other light files.", "ci-docs-light"],
+  ["check", "Final answer", "Reports pass or fail once the others are done.", null]
+];
+const OLD_JOBS = [1, 2, 3, 4].map(n => ["Test group " + n + " (before 30 Dec)", "The tests ran as separate groups until 30 Dec. The feed holds no tasks for them.", "ci-shard-" + n])
+  .concat([["Report cards (older job)", "No longer a job of its own.", "ci-report-cards"], ["Habits (older job)", "No longer a job of its own.", "ci-habits"], ["Trim (older job)", "No longer a job of its own.", "ci-trim"]]);
+const STEP_WORDS = [["actions/checkout", "Fetch the code"], ["Set up job", "Start the computer"], ["actions/cache/restore", "Get the saved cache"], ["actions/upload-artifact", "Upload the results"],
+  ["pip install", "Install the Python libraries"], ["./factory/check.sh", "Run the checks and tests"], ["bash factory/ci/guards.sh", "Run the safety checks"], ["set -euo pipefail", "Set up the safety checks"], ["git -c ", "Fetch the model railroad skills"]];
+/* A job's tasks: the times of each over the newest runs on a change (the feed's ci_steps.per_run), longest typical first. */
+function jobSteps(job) {
+  const c = (BT.feed() || {}).ci_steps, seen = new Map();
+  ((c && c.per_run) || []).forEach(run => Object.entries(run.s).forEach(([key, t]) => {
+    const [j, step] = [key.slice(0, key.indexOf(" | ")), key.slice(key.indexOf(" | ") + 3)];
+    if (j !== job) return;
+    if (!seen.has(step)) seen.set(step, []);
+    seen.get(step).push(t);
+  }));
+  return [...seen].map(([step, v]) => [step, BT.spread(v)]).sort((a, b) => b[1].median - a[1].median).map(([step, x]) => {
+    const words = (STEP_WORDS.find(w => step.startsWith(w[0])) || [])[1];
+    return [words || step, words ? step : "", x.median, x.n > 1 ? x.low : null, x.n > 1 ? x.high : null, x.n, "m", "one run"];
+  });
+}
+/* Every test of one run on main (the feed's test_shards): groups of checks, then files, then tests, slowest first. */
+function testRun() {
+  const t = (BT.feed() || {}).test_shards;
+  if (!t || t.format !== 2 || !t.shards.length) return `<p class="sh-note">The list of test files is not recorded yet.</p>`;
+  const slow = t.shards.reduce((a, b) => b.wall_s > a.wall_s ? b : a), one = t.shards.length === 1 ? t.shards[0] : null;
+  const totals = one ? `. It took ${mss(one.wall_s)}${one.check_s == null ? "" : `, ${mss(one.check_s)} of it running the checks`}. It ran ${count(one.jobs.length, "group")} of checks holding ${count(one.files.reduce((a, f) => a + f[2], 0), "test")}, slowest first` : "";
+  return `<div class="shards-box"><h4 class="job-sub">Test files and tests</h4><p class="sh-note sh-from">From the newest passing run on the main copy that ran every check: run ${esc(t.run)}, ${esc(String(t.t).replace("T", " ").replace("Z", " UTC"))}${totals}. The groups run at the same time, so their times do not add up to the run's.</p>`
+    + (one ? one.jobs.map(j => jobBlock(t, one, j, 0)).join("") : t.shards.map((s, i) => `<details class="sh-shard" name="shard"><summary><span>Test group ${s.shard}${s === slow ? " · slowest" : ""}<em>${count(s.jobs.length, "set")} of checks</em></span><b>${mss(s.wall_s)}</b></summary>${s.jobs.map(j => jobBlock(t, s, j, i)).join("")}</details>`).join("")) + "</div>";
+}
+/* Stops 5 and 8: the whole run, then one row a job; a job's row opens its tasks, and for the tests the files and tests. */
+function jobRows(id, per, def) {
+  const after = id === "main", t = (BT.feed() || {}).test_shards, newest = t && t.shards && t.shards.length ? Math.max(...t.shards.map(s => s.wall_s)) : null;
+  const made = (name, desc, x, none) => [name, desc, x ? x.median : null, x && x.n > 1 ? x.low : null, x && x.n > 1 ? x.high : null, x ? x.n : null, "m", x ? "one run" : none || "not recorded", !x];
+  const times = {};
+  JOBS.forEach(j => {
+    times[j[0]] = j[0] === "checks" ? (after ? (newest == null ? null : { median: newest, n: 1 }) : periodFigure(per, "ci-pr-slowest-shard")) : j[3] ? periodFigure(per, j[3]) : null;
+  });
+  const side = ["guards", "checks"].filter(k => times[k]).sort((a, b) => times[b].median - times[a].median);
+  const jobs = JOBS.map(([job, name, desc]) => {
+    const steps = jobSteps(job);
+    const inner = (steps.length ? buildStepTable(steps) : `<p class="sh-note">No tasks of this job have a time.</p>`) + (job === "checks" ? testRun() : "");
+    const r = made(name + (side.length === 2 && job === side[0] ? " · slowest, sets the time" : ""), desc + (after && job === "checks" ? " The time is one run, the newest on main." : ""), times[job], job === "check" ? "only its tasks are timed" : "");
+    r[9] = { key: job, html: inner };
+    return r;
+  });
+  const rows = def.rows.filter(r => !["Safety checks", "Tests", "Waiting for a GitHub computer"].includes(r[0]));
+  const rest = def.rows.filter(r => r[0] === "Waiting for a GitHub computer");
+  const old = OLD_JOBS.map(([name, desc, sid]) => [name, desc, periodFigure(per, sid)]).filter(a => a[2]).map(a => made(...a));
+  const lead = "The safety checks and the tests run at the same time, so that part of the stop takes as long as the slower of the two. Choosing the checks runs before them and the final answer after. Open a job to see its tasks.";
+  const note = [def.note, after ? "Job times count runs before and after merging together. Tasks are timed only on checks of changes." : "", "Task times are over the newest runs on a change, and very short tasks are left out."].filter(Boolean).join(" ");
+  return { rows: rows.concat(jobs, rest, old), note, top: lead };
 }
 
 /* plain: a table with no spread columns, for the parts of one change. */
@@ -1869,12 +1933,14 @@ function buildStepTable(rows, plain) {
   let h = `<div class="tbl-scroll" tabindex="0" role="region" aria-label="Tasks"><table class="ledger steps"><thead><tr><th>Task</th><th class="num">${plain ? "Time" : "Typical time"}</th>${plain ? "" : "<th>Fastest – slowest (runs)</th><th>Compared</th>"}</tr></thead><tbody>`;
   for (const r of rows) {
     const rngStr = r[3] == null ? (r[7] ? esc(r[7]) : "–") : rangeText(r[3], r[4], r[5], secs);
-    h += `<tr>
-      <td><span class="step-title">${esc(r[0])}</span><span class="step-desc">${esc(r[1])}</span></td>
+    const job = r[9], open = job && traceState.openJobs.has(job.key);
+    const title = `<span class="step-title">${esc(r[0])}</span>`;
+    h += `<tr${job ? ` class="job-row" data-job="${job.key}"` : ""}>
+      <td>${job ? `<button type="button" class="job-btn" aria-expanded="${open}">${title}</button>` : title}<span class="step-desc">${esc(r[1])}</span></td>
       <td class="num"><strong>${r[8] ? (plain ? esc(r[7]) : "not timed") : secs(r[2])}</strong></td>${plain ? "" : `
       <td>${r[8] ? "–" : rngStr}</td>
       <td>${whiskerBar(r[2], r[3], r[4], max, r[6])}</td>`}
-    </tr>`;
+    </tr>` + (job ? `<tr class="job-detail"${open ? "" : " hidden"}><td colspan="4">${job.html}</td></tr>` : "");
   }
   return h + "</tbody></table></div>";
 }
@@ -1890,6 +1956,7 @@ function renderInside() {
   const canRuns = ["static", "panels", "checks", "unit"].includes(id) && inner.rows.length > 0;
   if (!canRuns) traceState.hist = false;
   const buttons = (canRuns ? `<button type="button" class="sort-btn" id="insp-hist" aria-pressed="${traceState.hist}">Each run</button>` : "") +
+    (inner.all ? `<button type="button" class="sort-btn" id="insp-all" aria-pressed="${traceState.allTasks}">All ${inner.all} tasks</button>` : "") +
     (inner.sort && !traceState.hist ? `<button type="button" class="sort-btn" id="panelSortBtn" aria-pressed="${state.panelSortCold}">Longest first</button>` : "");
   let html = buttons ? `<div class="controls-row">${buttons}</div>` : "";
   if (traceState.hist) {
@@ -1897,7 +1964,7 @@ function renderInside() {
     html += `<div class="string-wrap" tabindex="0" role="region" aria-label="Recent runs of this stop"><div class="ec" id="insp-runs" role="table" style="--ec-step:${out.step}">${out.html}</div></div>` +
       `<ul class="ec-key">${out.h.keys.map((k, i) => `<li><i class="ec-bar" style="background:${STEP_COLORS[i % 9]}"></i>${esc(k)}</li>`).join("")}</ul><p class="trace-key">Each line runs from zero to a dot at the length of one task, newest run first. When a task starts is not recorded, so they all start together. The eight slowest tasks are drawn.</p>`;
   } else {
-    html += (inner.rows.length ? buildStepTable(inner.rows, inner.plain) : "") + (inner.note ? `<p class="range-note">${esc(inner.note)}</p>` : "");
+    html += (inner.top ? `<p class="range-note">${esc(inner.top)}</p>` : "") + (inner.rows.length ? buildStepTable(inner.rows, inner.plain) : "") + (inner.older && inner.older.length ? `<h4 class="job-sub">The merge script's own times</h4>` + buildStepTable(inner.older) : "") + (inner.note ? `<p class="range-note">${esc(inner.note)}</p>` : "");
   }
   body.innerHTML = html;
   const again = (btn, flip) => {
@@ -1905,6 +1972,7 @@ function renderInside() {
     if (el) el.addEventListener("click", () => { flip(); renderInside(); document.getElementById(btn).focus(); });
   };
   again("insp-hist", () => { traceState.hist = !traceState.hist; });
+  again("insp-all", () => { traceState.allTasks = !traceState.allTasks; });
   again("panelSortBtn", () => { state.panelSortCold = !state.panelSortCold; });
 }
 
@@ -2156,24 +2224,8 @@ function renderCompare() {
   }).join("");
 }
 
-/* The feed's ci_steps (build_times_feed.py, build_times_steps.py): the median seconds of each step of each check.yml job over the newest 20 PR runs, slowest first. */
-function renderCiSteps() {
-  const feed = BT.feed();
-  const c = feed && feed.ci_steps;
-  const body = document.getElementById("ci-steps-body");
-  if (!c || !Array.isArray(c.rows) || !c.rows.length) {
-    document.getElementById("ci-steps-window").textContent = "";
-    body.innerHTML = `<p class="inst-sub">The times of the tasks inside GitHub's checks are not recorded yet.</p>`;
-    return;
-  }
-  const day = t => String(t).slice(0, 10);
-  document.getElementById("ci-steps-window").textContent = `The 15 slowest tasks in GitHub's checks, as typical times over the ${c.runs} newest runs on a change (${day(c.from)} to ${day(c.to)}). Very short tasks are left out. The time span selector does not change this.`;
-  body.innerHTML = `<div class="tbl-scroll" tabindex="0" role="region" aria-label="Task times"><table class="ledger"><thead><tr><th>Part</th><th>Task</th><th class="num">Typical time</th><th class="num">Runs</th></tr></thead><tbody>${c.rows.slice(0, 15).map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td class="num"><strong>${fmt(r[2])}</strong></td><td class="num">${esc(r[3])}</td></tr>`).join("")}</tbody></table></div>`;
-}
-
 /* The feed's test_shards (build_times_shards.py): one run of main, its checks job (three shards before 30 Dec), each one's jobs, each job's test
-   files and each file's tests, from the job logs. One job: its check.sh jobs are listed directly. Several shards: all
-   closed to start; opening one closes the others. */
+   files and each file's tests, from the job logs. testRun draws it under the tests job. */
 const testSecs = n => n == null ? "not timed" : n < 10 ? n.toFixed(n < 1 ? 3 : 1) + " s" : Math.round(n) + " s";
 const count = (n, word) => `${n} ${n === 1 ? word : word + "s"}`;
 /* [reason, how many] of a file's skips, and how many the log counted without naming. */
@@ -2201,25 +2253,17 @@ function jobBlock(t, s, j, i) {
   return `<details class="sh-job"><summary><span>${esc(j[0].split(" (")[0])}<em>${esc(what || "")}</em></span><b>${j[1]} s<small>${files.length ? count(n, "test") + (skipped ? `, ${skipped} skipped` : "") : "no unit tests"}</small></b></summary>`
     + (files.length ? files.map(x => fileBlock(x[0], (t.about || {})[x[0][1]], `${i}:${x[1]}`)).join("") : "") + "</details>";
 }
-function renderShards() {
-  const feed = BT.feed(), t = feed && feed.test_shards;
-  const win = document.getElementById("shards-window"), body = document.getElementById("shards-body");
-  if (!t || t.format !== 2 || !t.shards.length) {
-    win.textContent = "";
-    body.innerHTML = `<p class="inst-sub">The list of tests is not recorded yet.</p>`;
-    return;
-  }
-  const slow = t.shards.reduce((a, b) => b.wall_s > a.wall_s ? b : a);
-  const one = t.shards.length === 1 ? t.shards[0] : null;
-  const totals = one ? `. It took ${mss(one.wall_s)}${one.check_s == null ? "" : `, ${mss(one.check_s)} of it running the checks`}. It ran ${count(one.jobs.length, "group")} of checks holding ${count(one.files.reduce((a, f) => a + f[2], 0), "test")}, slowest first` : "";
-  win.textContent = `The newest passing run on the main copy that ran every check: run ${t.run}, ${String(t.t).replace("T", " ").replace("Z", " UTC")}${totals}. The selectors above do not change it. The groups run at the same time, so their times do not add up to the run's.`;
-  const opened = body.dataset.run === String(t.run);
-  if (opened) return;
-  body.dataset.run = String(t.run);
-  body.innerHTML = one ? one.jobs.map(j => jobBlock(t, one, j, 0)).join("") : t.shards.map((s, i) => `<details class="sh-shard" name="shard"><summary><span>Test group ${s.shard}${s === slow ? " · slowest" : ""}<em>${count(s.jobs.length, "set")} of checks, ${count(s.files.reduce((a, f) => a + f[2], 0), "test")}${s.check_s == null ? "" : `; check.sh ${mss(s.check_s)}`}</em></span><b>${mss(s.wall_s)}<small>wall time</small></b></summary>${s.jobs.map(j => jobBlock(t, s, j, i)).join("")}</details>`).join("");
-}
+/* A job's row opens and shuts its detail. */
+document.getElementById("insp-body").addEventListener("click", e => {
+  const tr = e.target.closest && e.target.closest("tr.job-row");
+  if (!tr) return;
+  const open = !traceState.openJobs.has(tr.dataset.job);
+  traceState.openJobs[open ? "add" : "delete"](tr.dataset.job);
+  tr.nextElementSibling.hidden = !open;
+  tr.querySelector(".job-btn").setAttribute("aria-expanded", open);
+});
 /* A file's tests are drawn when it is first opened. */
-document.getElementById("shards-body").addEventListener("toggle", e => {
+document.getElementById("insp-body").addEventListener("toggle", e => {
   const d = e.target;
   if (!d.open || !d.dataset.file || d.lastElementChild.childElementCount) return;
   const [i, at] = d.dataset.file.split(":").map(Number);
@@ -2233,8 +2277,6 @@ function renderRange() {
   document.getElementById("range-note").textContent = feed ? "" : "The times could not be read.";
   renderTimeline();
   renderCompare();
-  renderCiSteps();
-  renderShards();
 }
 
 document.getElementById("range-select").addEventListener("change", e => {
@@ -2415,26 +2457,36 @@ html[data-theme=dark] .ec-row.parallel{background:transparent;box-shadow:inset 4
 .cmp-head:first-child{margin-top:0}
 .cmp-what{font-size:13px;color:var(--text-muted);margin:0 0 8px}
 .shards-box{margin-top:12px;border-top:1px solid var(--border)}
+.job-sub{margin:12px 0 4px;padding:0 16px;font-size:16px}
+.job-btn{display:block;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.job-btn::before{content:"+";display:inline-block;width:1.2em;font-family:var(--font-mono)}
+.job-btn[aria-expanded="true"]::before{content:"-"}
+tr.job-row{cursor:pointer}
+table.ledger tr.job-detail>td{max-width:none;padding:4px 0 16px 18px;font-weight:400;white-space:normal}
+table.ledger.steps tr.job-detail[hidden]{display:none}
+table.ledger.steps:has(.job-detail),.job-detail table.ledger.steps{width:100%}
+@media(max-width:600px){table.ledger tr.job-detail>td{padding-left:0}.job-sub{padding:0}}
 /* Checks by job: the names wrap so the seconds stay on screen on a phone. */
-#shards-body details>summary{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;cursor:pointer;padding:9px 16px;border-top:1px solid var(--border);list-style:none}
-#shards-body summary::-webkit-details-marker{display:none}
-#shards-body summary>span{min-width:0;overflow-wrap:anywhere;font-weight:700}
-#shards-body summary>span::before{content:"+";display:inline-block;width:1.2em;font-family:var(--font-mono)}
-#shards-body details[open]>summary>span::before{content:"-"}
-#shards-body summary em,.sh-tests em{display:block;font-style:normal;font-weight:400;font-size:12.5px;color:var(--text-soft)}
-#shards-body summary>b{flex:none;text-align:right;font-family:var(--font-mono);color:var(--ink)}
-#shards-body summary small{display:block;font-weight:400;font-size:11.5px;color:var(--text-muted)}
-#shards-body .sh-shard>summary{font-size:17px}
-#shards-body .sh-job>summary{padding-left:28px}
-#shards-body .sh-file>summary{padding-left:44px;font-size:13.5px}
-#shards-body>.sh-job>summary{padding-left:16px}
-#shards-body>.sh-job>.sh-file>summary{padding-left:32px}
+.shards-box details>summary{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;cursor:pointer;padding:9px 16px;border-top:1px solid var(--border);list-style:none}
+.shards-box summary::-webkit-details-marker{display:none}
+.shards-box summary>span{min-width:0;overflow-wrap:anywhere;font-weight:700}
+.shards-box summary>span::before{content:"+";display:inline-block;width:1.2em;font-family:var(--font-mono)}
+.shards-box details[open]>summary>span::before{content:"-"}
+.shards-box summary em,.sh-tests em{display:block;font-style:normal;font-weight:400;font-size:12.5px;color:var(--text-soft)}
+.shards-box summary>b{flex:none;text-align:right;font-family:var(--font-mono);color:var(--ink)}
+.shards-box summary small{display:block;font-weight:400;font-size:11.5px;color:var(--text-muted)}
+.shards-box .sh-shard>summary{font-size:17px}
+.shards-box .sh-job>summary{padding-left:28px}
+.shards-box .sh-file>summary{padding-left:44px;font-size:13.5px}
+.shards-box>.sh-job>summary{padding-left:16px}
+.shards-box>.sh-job>.sh-file>summary{padding-left:32px}
 .sh-tests{list-style:none;margin:0;padding:0 16px 8px 58px;font-size:12.5px}
 .sh-tests li{display:flex;gap:10px;justify-content:space-between;padding:3px 0;border-top:1px dotted var(--border)}
 .sh-tests li>span{min-width:0;overflow-wrap:anywhere}
 .sh-tests b{flex:none;font-family:var(--font-mono);font-weight:600}
 .sh-note{margin:0;padding:0 16px 10px 58px;font-size:12.5px;color:var(--text-muted)}
-@media(max-width:600px){#shards-body details>summary{padding-right:10px}#shards-body .sh-job>summary{padding-left:18px}#shards-body .sh-file>summary{padding-left:26px}#shards-body>.sh-job>summary{padding-left:10px}#shards-body>.sh-job>.sh-file>summary{padding-left:20px}.sh-tests,.sh-note{padding-left:34px;padding-right:10px}}
+.sh-note.sh-from{padding-left:16px}
+@media(max-width:600px){.shards-box details>summary{padding-right:10px}.shards-box .sh-job>summary{padding-left:18px}.shards-box .sh-file>summary{padding-left:26px}.shards-box>.sh-job>summary{padding-left:10px}.shards-box>.sh-job>.sh-file>summary{padding-left:20px}.sh-tests,.sh-note{padding-left:34px;padding-right:10px}}
 </style>
 <script src="/admin/alert-bell.js"></script><script>HARTAlerts.mount();</script>
 </body>
