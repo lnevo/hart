@@ -442,10 +442,6 @@ def mast_nodes(mast: Mapping[str, str], inp: lcos_head_rules.Inputs) -> dict[str
     out: dict[str, str | None] = {
         h.role: lcos_head_rules.head_ports((mast["mast"], h.role), h.name, inp)[0] for h in heads
     }
-    for h in heads:
-        dev = inp.device_heads.get(h.name)
-        if out[h.role] is None and dev is not None:
-            out[h.role] = f"C{dev.node}"
     placed = next((n for n in out.values() if n), None)
     return {role: n or placed for role, n in out.items()}
 

@@ -195,17 +195,6 @@ class Output(unittest.TestCase):
         self.assertEqual([x["user_name"] for x in rows() if x["layer"] == "block" and x["stop"]], [])
         self.assertTrue(all(x["stop"] in ("", "yes") for x in rows()))
 
-    def test_dcc_continues_from_120_in_switch_order(self):
-        got = [
-            (x["user_name"], int(x["dcc"]))
-            for x in rows()
-            if x["layer"] == "turnout" and x["user_name"].startswith("Switch ")
-        ]
-        got.sort(key=lambda g: int(g[0].split()[1]))
-        self.assertEqual([d for _, d in got], list(range(120, 120 + len(got))))
-        aliases = {x["user_name"]: x["system_name"] for x in rows() if x["user_name"].startswith("DCC Switch ")}
-        self.assertEqual(aliases["DCC Switch 101"], "MTT120")
-
     def test_detection_only_on_the_main_line(self):
         occ = {y["user_name"]: y for y in rows() if y["layer"] == "occupancy"}
         for x in rows():

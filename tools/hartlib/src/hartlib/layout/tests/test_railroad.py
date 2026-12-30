@@ -245,9 +245,9 @@ class Invariants(Copy):
         self.assertTrue(any("head Head 108R Top is on node 22, no level 2 node" in p for p in got), got)
 
     def upper_nodes(self) -> None:
-        """Nodes 22 and 23 of the copy on level 3: the committed plan has no upper level."""
-        self.edit("lcos_nodes", "node:north-upper-a,2,", "node:north-upper-a,3,")
-        self.edit("lcos_nodes", "node:west-upper-a,2,", "node:west-upper-a,3,")
+        """Nodes 22 and 23 added to the copy on level 3: the committed list has no node on it."""
+        self.append("lcos_nodes", "node:north-upper-a,3,North,22,test")
+        self.append("lcos_nodes", "node:west-upper-a,3,West,23,test")
 
     def test_a_detector_may_be_on_the_other_levels_node_of_its_zone_only(self) -> None:
         self.upper_nodes()

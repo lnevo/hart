@@ -336,10 +336,7 @@ quiet_inputs = ["**/*.py"]
 name = "name-copies"
 group = "static"
 cmd = ["python3", "factory/audit/check_name_copies.py"]
-inputs = [
-  "jmri/layouts/hart/data/devices_generated.csv",
-  "jmri/layouts/hart/data/mast_cells.csv",
-]
+inputs = ["jmri/layouts/hart/data/devices_generated.csv"]
 # the tracked text files it reads (check_name_copies.SCAN_GLOBS: one glob per suffix, less .mjs and .yaml, which no
 # tracked file has: a glob here must match one)
 quiet_inputs = ["**/*.py", "**/*.sh", "**/*.js", "**/*.csv", "**/*.json", "**/*.xml", "**/*.html", "**/*.svg",
