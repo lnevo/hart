@@ -259,7 +259,7 @@ def pages_loading(assets: set[str], pages: Iterable[str], show: Callable[[str], 
 
 @functools.cache
 def card_rubric() -> dict[str, Any]:
-    rubric: dict[str, Any] = ux_facts.rubric_for()
+    rubric: dict[str, Any] = ux_facts.load_rubric()
     return rubric
 
 
@@ -273,7 +273,7 @@ def site_path(page: str) -> str:
 
 
 def facts_check(reg: ux_facts.Register) -> Callable[[str, str], list[str]]:
-    # why: rubric ux-5 scores the register's facts on the served page; the HTML in git is what a deploy serves
+    # why: the rubric scores the register's facts on the served page; the HTML in git is what a deploy serves
     def run(page: str, html: str) -> list[str]:
         path = site_path(page)
         got = ux_facts.read_page(html, path)
@@ -283,8 +283,7 @@ def facts_check(reg: ux_facts.Register) -> Callable[[str, str], list[str]]:
 
 
 def card_facts() -> Callable[[str, str], list[str]] | None:
-    # why: before the register lands a rubric with a facts pass has nothing to check here; ux_measure refuses to score
-    if "facts" not in card_rubric() or not (ROOT / ux_facts.FACTS).is_file():
+    if not (ROOT / ux_facts.FACTS).is_file():
         return None
     return facts_check(ux_facts.load())
 

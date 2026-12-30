@@ -1,4 +1,4 @@
-"""Rubric ux-2's rules (factory/agent/ux_rubric_2.toml) on fixture data and fixture pages: archive/history/wiki/projects/kpi-v2.md."""
+"""ux_strict.py's rules (factory/agent/ux_rubric.toml) on fixture data and fixture pages: archive/history/wiki/projects/kpi-v2.md."""
 
 from __future__ import annotations
 
@@ -28,9 +28,7 @@ import ux_contrast  # noqa: E402
 import ux_measure  # noqa: E402
 import ux_strict  # noqa: E402
 
-STRICT = ux_measure.rubric_for("ux-2")
-OLD = ux_measure.rubric_for("ux-1")
-WCAG = ux_measure.rubric_for("ux-3")
+RUBRIC = base.RUBRIC
 
 
 def png(rows: Sequence[Sequence[tuple[int, ...]]], filt: int, alpha: bool = False) -> bytes:
@@ -55,59 +53,10 @@ def png(rows: Sequence[Sequence[tuple[int, ...]]], filt: int, alpha: bool = Fals
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", head) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
 
 
-class Rubric(unittest.TestCase):
-    def test_ux_2_keeps_the_run_and_axe_and_replaces_ladders_and_areas(self) -> None:
-        self.assertEqual("ux-2", STRICT["version"])
-        self.assertEqual("ux-1", OLD["version"])
-        self.assertEqual(OLD["run"], STRICT["run"])
-        self.assertEqual(OLD["axe"], STRICT["axe"])
-        self.assertEqual((4, 3), (OLD["areas"]["navigation"]["jump_h2"], STRICT["areas"]["navigation"]["jump_h2"]))
-        for key in ux_measure.AREAS:
-            spec = STRICT["areas"][key]
-            self.assertIn(spec["ladder"], STRICT["ladders"])
-            self.assertTrue(spec["why"].strip(), key)
-        for steps in STRICT["ladders"].values():
-            if isinstance(steps, list):
-                self.assertEqual(sorted(steps), steps)
-                self.assertEqual(sorted((s for _, s in steps), reverse=True), [s for _, s in steps])
-
-    def test_an_unknown_rubric_is_refused(self) -> None:
-        with self.assertRaises(ux_measure.UxError):
-            ux_measure.rubric_for("ux-9")
-
-    def test_ux_3_is_ux_2_with_mobile_by_wcag_2_5_8_and_three_rules_relaxed(self) -> None:
-        changed = ("mobile", "navigation", "clarity", "weight")
-        self.assertEqual("ux-3", WCAG["version"])
-        self.assertEqual(
-            {k: v for k, v in STRICT.items() if k not in ("version", "areas")},
-            {k: v for k, v in WCAG.items() if k not in ("version", "areas")},
-        )
-        self.assertEqual(
-            {k: v for k, v in STRICT["areas"].items() if k not in changed},
-            {k: v for k, v in WCAG["areas"].items() if k not in changed},
-        )
-        mobile = WCAG["areas"]["mobile"]
-        self.assertEqual(("targets", 24), (mobile["ladder"], mobile["target_px"]))
-        self.assertNotIn("min_px", mobile)
-        self.assertNotIn("gap_px", mobile)
-        self.assertIn("2.5.8", mobile["why"])
-        self.assertEqual((4, 40), (WCAG["areas"]["navigation"]["jump_h2"], WCAG["areas"]["clarity"]["opening_chars"]))
-        old_w, new_w = STRICT["areas"]["weight"], WCAG["areas"]["weight"]
-        self.assertEqual(
-            {k: v for k, v in old_w.items() if k not in ("arrival_kb", "why")},
-            {k: v for k, v in new_w.items() if k != "why"},
-        )
-        old_c, new_c = STRICT["areas"]["clarity"], WCAG["areas"]["clarity"]
-        self.assertEqual(
-            {k: v for k, v in old_c.items() if k not in ("opening_chars", "why")},
-            {k: v for k, v in new_c.items() if k not in ("opening_chars", "why")},
-        )
-        for key in changed:
-            self.assertIn("2026-12-11", WCAG["areas"][key]["why"], key)
-
-    def test_ux_3_needs_a_jump_list_at_4_h2s_an_opener_of_40_and_no_arrival_budget(self) -> None:
+class Thresholds(unittest.TestCase):
+    def test_a_page_needs_a_jump_list_at_4_h2s_an_opener_of_40_and_no_arrival_budget(self) -> None:
         def got(**over: Any) -> dict[str, list[str]]:
-            return ux_measure.faults("/p/", Faults().page(**over), {"status": {}, "ids": {}}, WCAG)
+            return ux_measure.faults("/p/", base.Rules().page_data(**over), {"status": {}, "ids": {}}, RUBRIC)
 
         self.assertEqual([], got(nav={"h2": 3})["navigation"])
         self.assertEqual(["4 h2s and no jump list"], got(nav={"h2": 4})["navigation"])
@@ -130,8 +79,8 @@ def tap(name: str, x: float, y: float, w: float = 20, h: float = 20, **over: Any
 
 class TargetSize(unittest.TestCase):
     def mobile(self, *taps: dict[str, Any]) -> list[str]:
-        d = Faults().page(taps={"targets": len(taps), "fails": [], "all": list(taps)})
-        return ux_measure.faults("/p/", d, {"status": {}, "ids": {}}, WCAG)["mobile"]
+        d = base.Rules().page_data(taps={"targets": len(taps), "fails": [], "all": list(taps)})
+        return ux_measure.faults("/p/", d, {"status": {}, "ids": {}}, RUBRIC)["mobile"]
 
     def test_24_by_24_targets_that_touch_pass(self) -> None:
         self.assertEqual([], self.mobile(tap("a", 0, 0, 24, 24), tap("b", 24, 0, 24, 24)))
@@ -177,45 +126,13 @@ class TargetSize(unittest.TestCase):
             self.mobile(tap("a", 0, 0, 48, 48, covered=True), tap("b", 0, 100, 48, 48, overlaps=True)),
         )
 
-    def test_ux_3_ignores_the_44_px_and_8_px_rules(self) -> None:
-        self.assertEqual([], self.mobile(tap("a", 0, 0, 40, 40, gap=2), tap("b", 42, 0, 40, 40, gap=2)))
-
 
 class Faults(unittest.TestCase):
     def page(self, **over: Any) -> dict[str, Any]:
-        d = base.Rules().page_data(**over)
-        d.setdefault("opening", {"chars": 300, "text": "A page."})
-        return d
+        return base.Rules().page_data(**over)
 
-    def both(self, d: dict[str, Any], linked: dict[str, Any] | None = None) -> tuple[dict, dict]:
-        linked = {"status": {}, "ids": {}, **(linked or {})}
-        return (ux_measure.faults("/p/", d, linked, OLD), ux_measure.faults("/p/", d, linked, STRICT))
-
-    def test_a_clean_page_passes_both(self) -> None:
-        self.assertEqual(({k: [] for k in ux_measure.AREAS},) * 2, self.both(self.page()))
-
-    def test_three_h2s_need_a_jump_list_under_ux_2_only(self) -> None:
-        old, new = self.both(self.page(nav={"h2": 3}))
-        self.assertEqual([], old["navigation"])
-        self.assertEqual(["3 h2s and no jump list"], new["navigation"])
-
-    def test_arrival_weight_lcp_and_cls_count_under_ux_2(self) -> None:
-        d = self.page(weight={"arrival": 320_000, "after_scroll": 400_000}, vitals={"lcp_ms": 2600, "cls": 0.2})
-        old, new = self.both(d)
-        self.assertEqual([], old["weight"])
-        self.assertEqual(["320 KB on arrival", "LCP 2600 ms", "CLS 0.2"], new["weight"])
-        self.assertEqual([], self.both(self.page(vitals={"lcp_ms": None, "cls": 0.1}))[1]["weight"])
-
-    def test_a_target_under_44_px_or_8_px_from_another_fails(self) -> None:
-        all_ = [
-            {"target": "a", "w": 42, "h": 48, "covered": False, "overlaps": False, "gap": 20},
-            {"target": "b", "w": 48, "h": 48, "covered": False, "overlaps": False, "gap": 5},
-            {"target": "c", "w": 48, "h": 48, "covered": False, "overlaps": False, "gap": None},
-            {"target": "d", "w": 44, "h": 44, "covered": False, "overlaps": False, "gap": 8},
-        ]
-        old, new = self.both(self.page(taps={"targets": 4, "fails": [], "all": all_}))
-        self.assertEqual([], old["mobile"])
-        self.assertEqual(["a 42x48 small", "b 48x48 5 px from the next"], new["mobile"])
+    def faults(self, d: dict[str, Any], linked: dict[str, Any] | None = None) -> dict[str, list[str]]:
+        return ux_measure.faults("/p/", d, {"status": {}, "ids": {}, **(linked or {})}, RUBRIC)
 
     def test_contrast_from_pixels_fails_under_4_5_or_3_for_large_text(self) -> None:
         judged = [
@@ -223,12 +140,8 @@ class Faults(unittest.TestCase):
             {"target": "h2.b", "ratio": 3.2, "large": True, "color": "rgb(0, 0, 0)"},
             {"target": "p.c", "ratio": 4.5, "large": False, "color": "rgb(0, 0, 0)"},
         ]
-        _, new = self.both(self.page(contrast={"375": {"judged": judged, "undecided": {"no box": 1}}}))
+        new = self.faults(self.page(contrast={"375": {"judged": judged, "undecided": {"no box": 1}}}))
         self.assertEqual(["contrast 4.4:1 under 4.5:1 at 375 px: p.a"], new["accessibility"])
-
-    def test_less_than_120_characters_before_the_first_h2_fails_clarity(self) -> None:
-        _, new = self.both(self.page(opening={"chars": 119, "text": ""}))
-        self.assertEqual(["119 characters of prose before the first h2"], new["clarity"])
 
     def test_external_links_redirect_chains_and_alt_text(self) -> None:
         links = {"links": [{"url": "https://x/in", "fragment": "", "same": False}], "ids": []}
@@ -237,8 +150,7 @@ class Faults(unittest.TestCase):
         d["images"] = {"images": 2, "bad": bad_alt}
         ext = {"https://e/1": [404, 0], "https://e/2": [403, 0], "https://e/3": [0, 0], "https://e/4": [200, 2]}
         linked = {"status": {"https://x/in": 200}, "external": ext, "hops": {"https://x/in": 1, "https://e/4": 2}}
-        old, new = self.both(d, linked)
-        self.assertEqual([], old["links"])
+        new = self.faults(d, linked)
         self.assertEqual(
             [
                 "external 404 https://e/1",
@@ -253,7 +165,7 @@ class Faults(unittest.TestCase):
         judged = [{"target": "p", "ratio": 2.0, "large": False, "color": "rgb(0, 0, 0)"}]
         pages = {"/p/": self.page(contrast={"375": {"judged": judged, "undecided": {"no box": 2}}})}
         pages["/p/"]["opening"]["text"] = "The cat sat on the mat. " * 5
-        got = ux_strict.summary(pages, {"external": {"https://e/": [403, 0]}}, STRICT)
+        got = ux_strict.summary(pages, {"external": {"https://e/": [403, 0]}}, RUBRIC)
         self.assertEqual({"decided": 1, "failed": 1, "undecided": {"no box": 2}}, got["contrast_sampled"])
         self.assertEqual({"https://e/": 403}, got["external_refused"])
         self.assertGreater(got["reading_ease"]["median"], 100)
@@ -363,87 +275,50 @@ class Links(unittest.TestCase):
 
     def test_check_outbound_traces_internal_and_external_links(self) -> None:
         pages = {"/p/": {"outbound": [self.base + "/a"]}}
-        got = ux_strict.check_outbound(pages, [self.base + "/one"], STRICT["areas"]["links"], 2)
+        got = ux_strict.check_outbound(pages, [self.base + "/one"], {**RUBRIC["areas"]["links"], "outbound": True}, 2)
         self.assertEqual({self.base + "/a": [200, 2]}, got["external"])
         self.assertEqual({self.base + "/a": 2, self.base + "/one": 1}, got["hops"])
 
-    def test_check_outbound_under_ux_5_traces_only_own_links(self) -> None:
+    def test_check_outbound_under_the_rubric_traces_only_own_links(self) -> None:
         pages = {"/p/": {"outbound": ["https://e/"]}}
-        spec = ux_measure.rubric_for("ux-5")["areas"]["links"]
+        spec = RUBRIC["areas"]["links"]
         with mock.patch.object(ux_strict, "trace", return_value=(200, 0)) as trace:
             got = ux_strict.check_outbound(pages, [self.base + "/one"], spec, 2)
         self.assertEqual([mock.call(self.base + "/one", 10, 2)], trace.call_args_list)
         self.assertEqual(({}, {self.base + "/one": 0}), (got["external"], got["hops"]))
-        self.assertTrue(STRICT["areas"]["links"].get("outbound", True))
 
 
 class Runs(unittest.TestCase):
-    def run_with(self, page: dict[str, Any], external: dict[str, list[int]], tmp: str) -> tuple[Any, dict]:
-        args = ux_measure.argparse.Namespace(
-            commit="HEAD", base="http://site", pages=["/a/"], workers=1, fresh=False, rubric="ux-2"
-        )
-        with (
-            mock.patch.object(ux_measure, "CACHE", Path(tmp)),
-            mock.patch.object(ux_measure.ux_page_cache, "html_digests", return_value={"/a/": "s1"}),
-            mock.patch.object(ux_measure, "measure", return_value={"/a/": page}),
-            mock.patch.object(ux_measure, "check_links", return_value={"status": {}, "ids": {}}),
-            mock.patch.object(ux_strict, "check_outbound", return_value={"external": external, "hops": {}}),
-        ):
-            return ux_measure.run(args, lambda m: None)
-
-    def test_an_external_link_with_no_answer_fails_its_page_and_is_not_cached(self) -> None:
-        page = Faults().page(outbound=["https://e/"])
-        with tempfile.TemporaryDirectory() as tmp:
-            path, result = self.run_with(page, {"https://e/": [0, 0]}, tmp)
-            self.assertIsNone(path)
-            self.assertEqual([], sorted(Path(tmp).glob("*.json")))
-        self.assertEqual(["external no answer https://e/"], result["pages"]["/a/"]["faults"]["links"])
-
-    def run5(self, page: dict[str, Any], status: dict[str, int], tmp: str) -> tuple[Any, dict, mock.MagicMock]:
-        args = ux_measure.argparse.Namespace(
-            commit="HEAD", base="http://site", pages=["/a/"], workers=1, fresh=False, rubric="ux-5"
-        )
+    def run_page(self, page: dict[str, Any], status: dict[str, int], tmp: str) -> tuple[Any, dict, mock.MagicMock]:
+        args = ux_measure.argparse.Namespace(commit="HEAD", base="http://site", pages=["/a/"], workers=1, fresh=False)
         with (
             mock.patch.object(ux_measure, "CACHE", Path(tmp)),
             mock.patch.object(ux_measure.ux_page_cache, "html_digests", return_value={"/a/": "s1"}),
             mock.patch.object(ux_measure, "measure", return_value={"/a/": page}),
             mock.patch.object(ux_measure, "check_links", return_value={"status": status, "ids": {}}),
             mock.patch.object(ux_strict, "trace", return_value=(0, 0)) as trace,
-            mock.patch.object(ux_measure, "dark_pass", side_effect=lambda pages, *_: (pages, None)),
+            base.NO_DARK_PASS,
         ):
             path, result = ux_measure.run(args, lambda m: None)
         return path, result, trace
 
-    def test_under_ux_5_an_outside_link_is_not_fetched_and_neither_blocks_nor_scores(self) -> None:
+    def test_an_outside_link_is_not_fetched_and_neither_blocks_nor_scores(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            path, result, trace = self.run5(Faults().page(outbound=["https://e/"]), {}, tmp)
+            path, result, trace = self.run_page(Faults().page(outbound=["https://e/"]), {}, tmp)
             self.assertIsNotNone(path)
-            _, clean, _ = self.run5(Faults().page(), {}, tmp)
+            _, clean, _ = self.run_page(Faults().page(), {}, tmp)
         self.assertEqual([], [c.args[0] for c in trace.call_args_list if c.args[0].startswith("https://e")])
         self.assertEqual({}, result["external"])
         self.assertEqual([], result["pages"]["/a/"]["faults"]["links"])
         self.assertEqual(clean["areas"], result["areas"])
 
-    def test_under_ux_5_a_broken_own_link_still_fails_its_page(self) -> None:
+    def test_a_broken_own_link_fails_its_page(self) -> None:
         links = {"links": [{"url": "http://site/b/", "fragment": ""}], "ids": []}
         with tempfile.TemporaryDirectory() as tmp:
-            _, result, _ = self.run5(Faults().page(links=links), {"http://site/b/": 404}, tmp)
-            path, _, _ = self.run5(Faults().page(links=links), {"http://site/b/": 0}, tmp)
+            _, result, _ = self.run_page(Faults().page(links=links), {"http://site/b/": 404}, tmp)
+            path, _, _ = self.run_page(Faults().page(links=links), {"http://site/b/": 0}, tmp)
         self.assertNotEqual([], result["pages"]["/a/"]["faults"]["links"])
         self.assertIsNone(path)
-
-    def test_a_ux_2_run_writes_its_own_file_and_scores_ux_1_beside_it(self) -> None:
-        page = Faults().page(nav={"h2": 3})
-        with tempfile.TemporaryDirectory() as tmp:
-            path, result = self.run_with(page, {}, tmp)
-            assert path is not None
-            # why: the newest ux-*.json must stay a ux-1 run
-            self.assertTrue(path.name.startswith("ux2-"))
-            self.assertEqual([], list(Path(tmp).glob("ux-*.json")))
-        self.assertEqual("ux-2", result["rubric"])
-        nav = {a["key"]: a["score"] for a in result["areas"]}["navigation"]
-        old = {a["key"]: a["score"] for a in result["ux-1"]["areas"]}["navigation"]
-        self.assertEqual((10.0, True), (old, nav < 10))
 
 
 GRADIENT = "background:linear-gradient(#ffffff, #f4f4f4)"

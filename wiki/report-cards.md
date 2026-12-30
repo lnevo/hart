@@ -63,7 +63,7 @@ The run reads the repo only. Live drift is not measured, so `v2-repo` started a 
 
 The nightly run scores UX from 2026-12-27. Until its first nightly score the card keeps its older one, A+ 9.714 of 2026-12-22, marked old.
 
-- Ten areas by script, rubric `ux-6`: navigation, layout, mobile, accessibility, clarity, consistency, weight, links, facts sourced and value to readers.
+- Ten areas by script, rubric `ux-6` (`factory/agent/ux_rubric.toml`): navigation, layout, mobile, accessibility, clarity, consistency, weight, links, facts sourced and value to readers.
 - `v2-nightly` starts a new line: the older points come from measures someone started by hand.
 
 How to measure again:
