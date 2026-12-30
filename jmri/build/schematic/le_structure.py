@@ -20,7 +20,6 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("jmri/build/schematic")
 from hartlib.layout import tables  # noqa: E402
 
-PANEL = "HART Railroad"
 LEGS = "ABCD"
 CHAR_WIDTH = 0.6  # why: a label's width per character as a share of its size, to find its centre
 
@@ -186,7 +185,7 @@ def differences(old: Mapping[str, list[str]], new: Mapping[str, list[str]]) -> l
     return out
 
 
-def read_panel(path: Path, name: str = PANEL) -> ET.Element:
+def read_panel(path: Path, name: str = tables.MAIN_PANEL_NAME) -> ET.Element:
     try:
         root = tables.loads(path.read_bytes()).root
     except (OSError, ET.ParseError) as exc:
@@ -205,7 +204,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="compare the structure of a Layout Editor panel in two tables files")
     ap.add_argument("old", type=Path, help="a tables file")
     ap.add_argument("new", type=Path, help="a tables file")
-    ap.add_argument("--panel", default=PANEL, help=f"the Layout Editor panel to compare (default {PANEL!r})")
+    main_name = tables.MAIN_PANEL_NAME
+    ap.add_argument("--panel", default=main_name, help=f"the Layout Editor panel to compare (default {main_name!r})")
     args = ap.parse_args(argv)
     import le_common
 

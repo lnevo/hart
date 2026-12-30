@@ -66,7 +66,7 @@ EDGE = 20  # px kept free beyond the furthest item at the right and the bottom
 ITEM_FIELDS = {"id", "anchor", "xml", "size", "members", "note"}
 MEMBER_FIELDS = {"dx", "dy", "xml", "size", "right"}
 ANCHOR_FIELDS = {"to", "at", "block", "dx", "dy"}
-FILE_FIELDS = {"_note", "attributes", "drawing_options", "items"}  # the panel is the build's (TEMPLATE_PANEL)
+FILE_FIELDS = {"_note", "attributes", "drawing_options", "items"}  # the panel is the build's (tables.MAIN_PANEL_NAME)
 # the panel attributes the build writes (the plugin's to_xml: name, place and size), never the file
 SET_BY_BUILD = {"class", "name", "x", "y", "panelwidth", "panelheight", "windowwidth", "windowheight"}
 

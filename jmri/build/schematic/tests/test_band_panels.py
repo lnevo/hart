@@ -64,17 +64,17 @@ class RealBuild(unittest.TestCase):
         except ble.BuildError as exc:
             skip_or_fail(exc)
         self.before, self.after, self.report = built()
-        self.full = panel(self.after, bp.FULL_PANEL)
+        self.full = panel(self.after, tables.MAIN_PANEL_NAME)
         self.bands = {r["name"]: panel(self.after, r["name"]) for r in self.report}
 
     def test_four_panels_full_first_then_the_bands(self) -> None:
         self.assertEqual(
-            [bp.FULL_PANEL, "Lower Level", "Main Level", "Coke Works"],
+            [tables.MAIN_PANEL_NAME, "Lower Level", "Main Level", "Coke Works"],
             [p.get("name") for p in tables.layout_editors(self.after)],
         )
 
     def test_the_full_panel_is_unchanged(self) -> None:
-        self.assertEqual(text(panel(self.before, bp.FULL_PANEL)), text(self.full))
+        self.assertEqual(text(panel(self.before, tables.MAIN_PANEL_NAME)), text(self.full))
 
     def _restored(self, el, dy):
         """`el` of a band panel as its source element: moved back, an edge connector made the anchor again."""
@@ -105,7 +105,7 @@ class RealBuild(unittest.TestCase):
                     self.assertEqual(
                         text(src),
                         text(copy.deepcopy(el)).replace(
-                            f'name="{r["name"]}"'.encode(), f'name="{bp.FULL_PANEL}"'.encode()
+                            f'name="{r["name"]}"'.encode(), f'name="{tables.MAIN_PANEL_NAME}"'.encode()
                         ),
                     )
                     continue
@@ -195,9 +195,10 @@ def seg(ident, a, b, hidden="no"):
 def small():
     """(root, P): two bands, each an end bumper, a track and an anchor, joined by hidden segment J."""
     full = ET.Element(
-        "LayoutEditor", {"name": bp.FULL_PANEL, "panelheight": "100", "windowheight": "1032", "windowwidth": "1920"}
+        "LayoutEditor",
+        {"name": tables.MAIN_PANEL_NAME, "panelheight": "100", "windowheight": "1032", "windowwidth": "1920"},
     )
-    full.append(ET.Element("layoutTrackDrawingOptions", {"name": bp.FULL_PANEL}))
+    full.append(ET.Element("layoutTrackDrawingOptions", {"name": tables.MAIN_PANEL_NAME}))
     for b, y in ((1, "20.0"), (2, "70.0")):
         e = point(f"E{b}", "END_BUMPER", f"T{b}")
         a = point(f"A{b}", "ANCHOR", f"T{b}", "J")
