@@ -314,9 +314,10 @@ unit() {
       fi
     done
   fi
-  # why: in CI each unittest run also prints its 5 slowest single tests, which the status page reads from the job log
+  # why: in CI each unittest run also names every test, its skip reason and its seconds, which the build times page reads
+  # from the job log
   if (( ${CI_REPORT:-0} )) && [[ " ${argv[*]} " =~ \ (unittest|factory/ci/unit_order\.py|factory/ci/unit_batch\.py)\  ]]; then
-    argv+=(--durations=5)
+    argv+=(-v --durations=0)
   fi
   later "$name" env "${UNIT_UNSET[@]}" ${UNIT_SET[@]+"${UNIT_SET[@]}"} "${argv[@]}"
 }
