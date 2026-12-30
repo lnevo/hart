@@ -74,13 +74,13 @@ class Draw(unittest.TestCase):
         with self.assertRaisesRegex(full.FullMapError, "Track S-3: colour pink"):
             full._industry_parts(master)
 
-    def test_brick_lead_off_the_west_lead_row_is_refused(self):
+    def test_brick_lead_off_the_scale_row_is_refused(self):
         from unittest import mock
         from PIL import ImageDraw, Image
 
         pen = full._Pen(ImageDraw.Draw(Image.new("RGB", (10, 10))), None)
         with mock.patch.object(full, "VERT", full.VERT + 1):
-            with self.assertRaisesRegex(full.FullMapError, "not on the West Lead row"):
+            with self.assertRaisesRegex(full.FullMapError, "not on the Scale row"):
                 full._draw_west_yard(pen, full.anchors())
 
     def test_ladder_x_interpolates_between_its_ends(self):

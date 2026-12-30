@@ -145,7 +145,7 @@ YARD_PAGES: list[YardPage] = [
         "logo": "hart.png",
         "logo_width": 0.72,
         "role": [
-            "Session open / class yard. West Lead = SOUTH-SCALE (CK1 weigh at 4 MPH, "
+            "Session open / class yard. Scale = SOUTH-SCALE (CK1 weigh at 4 MPH, "
             "stretch, no brakes). Exchange: Demmler/CSX off; Island/Shenango on.",
         ],
         "trains": [
@@ -169,7 +169,7 @@ YARD_PAGES: list[YardPage] = [
                 "name": "CK1 — Coke transfer",
                 "lines": [
                     "Calibrate scale. Shenango: set out reloads, lift Shipping 1/2 coke → "
-                    "weigh West Lead → class. Imbalanced → reload orders.",
+                    "weigh on Scale → class. Imbalanced → reload orders.",
                     "Same session: reloads South → Shenango when authorized.",
                 ],
             },
@@ -199,7 +199,7 @@ YARD_PAGES: list[YardPage] = [
                 [
                     "Scully Yard — POHC interchange (NVL start).",
                     "Neville Island / Shenango — NVL local; CK1 coke plant.",
-                    "South Yard — class hub, session open, track scale (West Lead).",
+                    "South Yard — class hub, session open, track scale.",
                     "Demmler Yard — CSX interchange (D749 start / return).",
                     "West Yard — D749 overnight / terminate.",
                 ],
@@ -218,7 +218,7 @@ YARD_PAGES: list[YardPage] = [
         "blocking": [
             "1. Hold NVL Island work until South has taken the D749 inbound setout and completed the block exchange.",
             "2. Island / Shenango deliveries before NVL builds the homebound.",
-            "3. CK1 scale string clear of West Lead conflicts during weigh (4 MPH).",
+            "3. CK1 scale string clear of conflicts on Scale during weigh (4 MPH).",
             "4. One road move at a time across shared leads when crews meet at South.",
         ],
     },

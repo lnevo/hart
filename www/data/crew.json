@@ -479,7 +479,7 @@
         "tag": "Classification hub · session start",
         "map": "south-yard",
         "about": [
-          "Session open / class yard. West Lead = SOUTH-SCALE (CK1 weigh at 4 MPH, stretch, no brakes). Exchange: Demmler/CSX off; Island/Shenango on."
+          "Session open / class yard. Scale = SOUTH-SCALE (CK1 weigh at 4 MPH, stretch, no brakes). Exchange: Demmler/CSX off; Island/Shenango on."
         ],
         "lists": [
           {
@@ -489,7 +489,7 @@
               "D749: return from McKeesport; YM spots West or South; engine to terminal.",
               "NVL (POHC Island local): Scully → South; interchange per YM; work Island industries + Shenango setouts.",
               "NVL: finish Island/Shenango deliveries before return homebound. Final South interchange → Scully. Shenango deliver-only on return.",
-              "CK1 (Coke transfer): calibrate scale. Shenango: set out reloads, lift Shipping 1/2 coke → weigh West Lead → class. Imbalanced → reload orders.",
+              "CK1 (Coke transfer): calibrate scale. Shenango: set out reloads, lift Shipping 1/2 coke → weigh on Scale → class. Imbalanced → reload orders.",
               "CK1: same session, reloads South → Shenango when authorized."
             ]
           },
@@ -520,7 +520,7 @@
             "items": [
               "Scully Yard — POHC interchange (NVL start).",
               "Neville Island / Shenango — NVL local; CK1 coke plant.",
-              "South Yard — class hub, session open, track scale (West Lead).",
+              "South Yard — class hub, session open, track scale.",
               "Demmler Yard — CSX interchange (D749 start / return).",
               "West Yard — D749 overnight / terminate."
             ]
@@ -540,7 +540,7 @@
             "items": [
               "Hold NVL Island work until South has taken the D749 inbound setout and completed the block exchange.",
               "Island / Shenango deliveries before NVL builds the homebound.",
-              "CK1 scale string clear of West Lead conflicts during weigh (4 MPH).",
+              "CK1 scale string clear of conflicts on Scale during weigh (4 MPH).",
               "One road move at a time across shared leads when crews meet at South."
             ]
           }
@@ -1173,7 +1173,7 @@
         "Report to the Yardmaster for the assigned engine before going to work.",
         "Calibrate the track scale with the scale test car (see EQ-01 Scale Operating Instructions).",
         "Handle Shenango Coke Works pickup and delivery as directed by the Yardmaster.",
-        "Weigh the coke pull on the South Yard west-lead scale at a steady stretch; do not apply brakes under weigh.",
+        "Weigh the coke pull on the South Yard scale at a steady stretch; do not apply brakes under weigh.",
         "Sort and set out weighed cars in South Yard for classification."
       ],
       "colors": [

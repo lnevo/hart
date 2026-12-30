@@ -73,7 +73,7 @@ CARD_TEXT = (
             "1. Report to Yardmaster for the assigned engine.",
             "2. Calibrate the track scale with the scale test car.",
             "3. Shenango Coke Works pickup and delivery as directed.",
-            "4. Weigh the coke pull on the South Yard west-lead scale",
+            "4. Weigh the coke pull on the South Yard scale",
             "    at a steady stretch; no brakes under weigh.",
             "5. Sort and set out weighed cars in South Yard.",
         ),
