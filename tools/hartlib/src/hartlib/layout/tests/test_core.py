@@ -132,7 +132,7 @@ class OldNamesTest(unittest.TestCase):
                     self.assertEqual(importlib.import_module(name).__name__, name)
 
     def test_no_tracked_python_file_imports_a_flat_old_name(self):
-        top = {"root", "film_pace", "hand_tables", "core", "layout", "ops", "control"}
+        top = {"root", "hand_tables", "core", "layout", "ops", "control"}
         pattern = re.compile(r"^\s*from hartlib import ([^#\n(]+)", re.M)
         done = subprocess.run(
             ["git", "ls-files", "*.py"], cwd=hartlib.root.REPO_ROOT, capture_output=True, text=True, check=True
