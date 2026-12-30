@@ -121,7 +121,17 @@ class Names(unittest.TestCase):
 
     def test_ci_runs_only_the_kept_files(self) -> None:
         self.assertEqual(set(sc.kept()), {u.test for u in sc.units()})
-        self.assertLessEqual(set(sc.ALWAYS_TESTS), set(sc.kept()))
+        self.assertLessEqual({t.split("::")[0] for t in sc.ALWAYS_TESTS}, set(sc.kept()))
+        hosts = "tools/hosts/tests"
+        self.assertEqual(
+            {
+                f"{hosts}/test_deploy_gates.py::PiChangedSinceLastDeploy",
+                f"{hosts}/test_deploy_gates_ship.py::LiveCheckoutRuns",
+                f"{hosts}/test_deploy_gates_ship.py::OperatingFlagRefusal",
+                f"{hosts}/test_deploy_gates_ship.py::StepsRunAlone",
+            },
+            set(sc.kept_lines()) - set(sc.kept()),
+        )
 
     def test_a_bad_kind_table_is_refused(self) -> None:
         saved = sc.BASE_CSV

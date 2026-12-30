@@ -19,7 +19,7 @@ The owner's phone reaches the house network over the VPN, so the Mac's default L
 2. From the folder to show, holding nothing private (a worktree's `www/`, or a scratchpad folder with only the sheet; never a worktree or repo root, or `private/`): `python3 -m http.server <port> --bind <address>` in the background; any free port from 8790.
 3. `curl -sI` the page once, then send `http://<address>:<port>/<page>`. A `#id` deep link works.
 
-Never open `serve_portal.py` to the LAN: it carries edit APIs. Photos can be missing in a worktree (no media); say so if the page needs them. LAN addresses stay out of the repo and published text.
+Never open `serve_portal.py` to the LAN: it carries edit APIs. Photos can be missing in a worktree (no media); say so if the page needs them.
 
 ## If the link does not load
 
