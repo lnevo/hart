@@ -37,6 +37,11 @@ LOOKBACK_DAYS = 30
 ANSWER_DAYS = 3
 ID = re.compile(r"D\d{4}-[0-9a-f]{4}")
 TICKET_ID = re.compile(r"T\d{4}-[0-9a-f]{6}")
+# why: private IPv4 ranges (RFC 1918, link-local, carrier-grade NAT); R4 keeps LAN addresses out of public text
+LAN_ADDRESS = re.compile(
+    r"(?<![\d.])(?:10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}"
+    r"|169\.254(?:\.\d{1,3}){2}|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])(?:\.\d{1,3}){2})(?![\d.]*\d)"
+)
 EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 # why: a page bullet may end "Options: recommended | other"; without that the owner answers in words (NOTE)
 PAGE_OPTIONS = re.compile(r"\s*\bOptions?:\s*(?P<options>[^|]+(?:\|[^|]+)+)$", re.I)
@@ -131,7 +136,7 @@ def name_check(repo: Path | None = None) -> NameCheck | None:
     return check
 
 
-def public_problem(text: str, check: NameCheck | None) -> str:
+def text_problem(text: str, check: NameCheck | None) -> str:
     if check is None:
         return f"the private-name check ({NAME_CHECK}) could not load"
     if check(text):
@@ -139,6 +144,11 @@ def public_problem(text: str, check: NameCheck | None) -> str:
     if EMAIL.search(text):
         return "it holds an email address"
     return ""
+
+
+def public_problem(text: str, check: NameCheck | None) -> str:
+    # why: the News feed and session titles; an ask may name a private address, so it takes text_problem
+    return text_problem(text, check) or ("it holds a LAN address" if LAN_ADDRESS.search(text) else "")
 
 
 def project_page(slug: str, repo: Path | None = None) -> Path | None:
@@ -150,7 +160,7 @@ def project_page(slug: str, repo: Path | None = None) -> Path | None:
 
 def ask_problem(ev: dict[str, Any], check: NameCheck | None) -> str:
     texts = [str(ev.get("text", "")), *(str(o) for o in ev.get("options") or [])]
-    return next((p for p in (public_problem(t, check) for t in texts) if p), "")
+    return next((p for p in (text_problem(t, check) for t in texts) if p), "")
 
 
 def decision_id(at: str, project: str, question: str) -> str:
@@ -200,7 +210,7 @@ def ask(
         raise DecisionError(f"keep the question under {MAX_QUESTION} characters and each option under {MAX_OPTION}")
     check = check or name_check()
     for what, text in [("the question", question), *((f"option {LETTERS[i]}", o) for i, o in enumerate(options))]:
-        problem = public_problem(text, check)
+        problem = text_problem(text, check)
         if problem:
             raise DecisionError(f"{what} is shown on the public status portal and {problem}; reword it")
     when = at or events.now()

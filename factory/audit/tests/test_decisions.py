@@ -103,10 +103,16 @@ class Ask(Folders):
                 self.assertIn("public status portal", str(err.exception))
         self.assertEqual(self.logged(), [])
 
-    def test_version_numbers_and_private_addresses_pass(self) -> None:
-        for text in ("JMRI 5.10.2.1 or 5.12?", "Move the broker to 192.168.77.20?", "at 10.77.0.9", "172.20.3.4"):
+    def test_an_ask_may_name_a_private_address_and_the_news_feed_may_not(self) -> None:
+        for text in ("Move the broker to 192.168.77.20?", "at 10.77.0.9", "172.20.3.4", "169.254.1.1:80", "100.64.1.2"):
+            with self.subTest(text=text):
+                self.assertEqual(decisions.ask_problem({"text": text, "options": [text]}, never_private), "")
+                self.assertEqual(decisions.public_problem(text, never_private), "it holds a LAN address")
+        for text in ("JMRI 5.10.2.1 or 5.12?", "Use 8.8.8.8 for DNS?", "Bump 100.2.3.4 build?", "Pin 172.32.0.1?"):
             with self.subTest(text=text):
                 self.assertEqual(decisions.public_problem(text, never_private), "")
+        self.ask("Move the broker to 192.168.77.20?", ("10.9.8.5", "Stay"))
+        self.assertEqual(len(self.logged()), 1)
 
     def test_the_repo_name_check_loads_and_finds_nothing_in_plain_text(self) -> None:
         check = decisions.name_check(ROOT)
