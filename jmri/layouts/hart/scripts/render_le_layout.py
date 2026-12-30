@@ -94,13 +94,18 @@ VIEWS = {
     "02_brick_plane": ("West End — Brick & Plane", "OS Switch 1 / 3 / 5", 210, 430),
     "03_west_yard_engine": (
         "West Yard Ladder & Engine Terminal",
-        "OS 116-119 (Switch 116/117/118/119) + Scale-T13",
+        "OS Switch 7 / 9 / 11 / 13 + Scale-T13",
         435,
         640,
     ),
-    "04_south_yard": ("South Yard Ladder", "OS 103-106 + Yard Tracks 1-5", 600, 900),
-    "05_east_end": ("East End Ladder", "OS 107-112 + 111 crossover / East Lead", 1050, 1410),
-    "06_princess_loops": ("Princess & East Loops", "OS 113-115 + McKees Rocks / McKeesport", 1470, 1680),
+    "04_south_yard": ("South Yard Ladder", "OS Switch 15 / 17 / 19 / 21 + Yard Tracks 1-5", 600, 900),
+    "05_east_end": (
+        "East End Ladder",
+        "OS Switch 23 / 25 / 27 / 29 / 31 / 33 + Switch 23 crossover / East Lead",
+        1050,
+        1410,
+    ),
+    "06_princess_loops": ("Princess & East Loops", "OS Switch 35 / 37 / 39 + K-1 / K-2", 1470, 1680),
 }
 
 
