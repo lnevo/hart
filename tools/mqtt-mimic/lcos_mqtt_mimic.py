@@ -42,7 +42,7 @@ from hartlib.layout import paths  # noqa: E402
 from hartlib.core import paths as core_paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 from hartlib.core.errors import FactsError  # noqa: E402
-from hartlib.layout.levels import MAIN_UPPER, NAMES, LOWER as LOWER_LEVEL  # noqa: E402
+from hartlib.layout.levels import LOWER as LOWER_LEVEL  # noqa: E402
 from hartlib.control.hosts import default as host_default, mqtt_broker, mqtt_port  # noqa: E402
 
 # the mimic's parts beside it: the page's records, the MQTT clients, the web server
@@ -88,7 +88,7 @@ OTHER_PLANTS = ("Main", "Other")
 # Tabs on the page. The lower level runs on LCOS MQTT devices (M2T/M2S), set through MQTT feedback; the main and upper
 # levels run on virtual JMRI devices (hartlib.layout.level_devices) named in the device map, set in JMRI directly.
 LOWER = "staging"
-LEVELS = {n: NAMES[n] for n in MAIN_UPPER}
+LEVELS = {2: "main", 3: "upper"}  # the page's own keys (LEVEL_TITLES in mimic_view.js), not the levels' names
 
 
 @lru_cache(maxsize=1)
