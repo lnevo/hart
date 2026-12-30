@@ -84,7 +84,8 @@ def check_runs(repo: Path, now: datetime) -> list[CheckRun]:
 
 
 def was_red(one: CheckRun, runs: list[CheckRun]) -> bool:
-    # why: a failed guard cancels its run, so a cancelled run counts as failed unless a newer push replaced it
+    # why: until 2026-12-30 (#3662) a failed guard cancelled its run, so a cancelled run counts as failed unless a newer
+    # push replaced it; since then a failed guard leaves the run going and it ends red
     if one.conclusion == "cancelled":
         return not any(r.branch == one.branch and one.created < r.created <= one.ended for r in runs)
     return one.conclusion in RED or (one.conclusion == "success" and one.attempt > 1)
