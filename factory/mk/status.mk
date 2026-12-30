@@ -2,14 +2,11 @@
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
 .PHONY: jobs status-preview capacity orient inflight launch-log codex-review api-pace
 
-.PHONY: housekeeping session-watch inbox-wait
+.PHONY: housekeeping inbox-wait
 housekeeping:  ## Worktree sweep, notes over 30 days old moved to .claude/progress/archive and kept for good, logs, per-session context files and Codex job folders over 30 days old deleted (age_prune.py), worktrees held for 30 days deleted (held_prune.py) and merged local branches deleted (git branch -d) and the owner alarms (main red twice, portal stale, a worktree kept over 24 h); DRY=1 names them only. Cron runs it hourly
 	@$(PY) factory/agent/housekeeping.py run $(if $(filter 1 yes true,$(value DRY)),--dry-run)
 
-session-watch:  ## One pass of the session watch (launchd runs it every few minutes; plist: session_watch.py plist; not installed by a target): context alerts at 50% and at each 10 points more (firmer from 70%), a red or unlanded agent PR and a stale desk-state.md into ~/.cache/hart/inbox; DRY=1 prints the alerts and writes nothing; TYPE=1 types a pointer into the tab of a role with no inbox-wait
-	@$(PY) factory/agent/session_watch.py run $(if $(filter 1 yes true,$(value DRY)),--dry-run) $(if $(filter 1 yes true,$(value TYPE)),--type-into-tabs)
-
-inbox-wait:  ## Block (a sleep-loop, no tokens) until the inbox of ROLE (desk, superintendent or a session name) holds unread alerts, print them and exit; run it as a background shell and start it again after handling the alert: make inbox-wait ROLE=<role>
+inbox-wait:  ## Block (a sleep-loop, no tokens) until the inbox of ROLE (desk, superintendent or a session name) holds unread lines, print them and exit; run it as a background shell and start it again after handling them: make inbox-wait ROLE=<role>
 	@$(PY) factory/agent/session_inbox.py --role "$$ROLE"
 
 ux-measure:  ## Website UX areas scored by fixed rules (rubric ux-6, factory/agent/ux_rubric_6.toml, written to ux6-*.json: the eight measured areas and Facts sourced, weighted by source tier, and Value to readers from the facts register, factory/agent/ux_facts.py) on the slices' pages of the live site, headless Chrome; Chrome measurements cached by commit and the served pages in ~/.cache/hart/ux-measure, links checked each run (the last line names the file): make ux-measure [COMMIT=HEAD] [BASE=url] [PAGES="/a/ /b/"] [FRESH=1] [JSON=1] [RUBRIC=ux-1] (ux-5: factory/agent/ux_rubric_5.toml, Facts sourced not weighted, written to ux5-*.json; ux-2: factory/agent/ux_rubric_2.toml, written to ux2-*.json; ux-1: the earlier rules of factory/agent/ux_rubric.toml, written to ux-*.json); [LOCAL=1]; without BASE, when the Mac is busy (its heavy slot is taken, or the load is over HART_BUSY_LOAD, default the core count) and a Windows slot is free, a checkout with no uncommitted or untracked files runs it on the Windows box, pushed or not, and the result JSON is written into the Mac's cache under the same name (factory/agent/ux_remote.py); LOCAL=1 or BASE keeps it on the Mac
