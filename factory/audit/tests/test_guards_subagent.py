@@ -95,22 +95,6 @@ class SubagentGuard(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(problem(command), "")
 
-    def test_triage_is_allowed(self) -> None:  # a lane verifies its own findings; triage.py caps capacity and budget
-        for command in (
-            "make triage PR=12 FINDINGS=/tmp/f.json",
-            "make -s triage PR=12",
-            "factory/agent/triage.py 12",
-            "python3 factory/agent/triage.py 12 --findings f.json",
-            "cd factory/agent && python3 triage.py 1",
-            "grep -n triage Makefile",
-        ):
-            with self.subTest(command=command):
-                self.assertEqual(problem(command), "")
-        for command in ("make land PR=12", "make triage PR=12 && make land PR=12"):
-            self.assertNotEqual(problem(command), "", command)
-        self.assertEqual(start("make -s triage PR=12"), 0)
-        self.assertEqual(start("make triage PR=12 && make land PR=12"), 2)
-
     def test_pulls_from_the_pi_are_blocked(self) -> None:
         self.assertEqual(start("grep -n roster-pull Makefile"), 0)
         self.assertEqual(start("make ops-pull"), 2)

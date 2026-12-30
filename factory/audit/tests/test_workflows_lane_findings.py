@@ -168,13 +168,13 @@ class LaneFindings(LaneCase):
     def test_the_builder_is_told_the_workflow_reviews_and_verifies(self) -> None:
         out = self.run_lane({"build": self.built([]), "review": {"findings": [], "head": "a" * 40}}, self.BUILD_LANE)
         build = out["calls"][0]
-        self.assertIn("Do not run /code-review or make triage", build["prompt"])
+        self.assertIn("Do not run /code-review", build["prompt"])
         self.assertIn("review_findings", build["schema"]["properties"])
         fix = self.run_lane(
             {"review": {"findings": [FINDING]}, "verify": verdict("CONFIRMED"), "fix": None, "read": None}, RISKY
         )
         self.assertIn(
-            "Do not run /code-review or make triage",
+            "Do not run /code-review",
             next(c for c in fix["calls"] if c["label"].startswith("fix"))["prompt"],
         )
 

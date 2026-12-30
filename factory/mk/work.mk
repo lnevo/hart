@@ -1,4 +1,4 @@
-# Start, ship and land a lane: worktrees, make ready, make land and triage.
+# Start, ship and land a lane: worktrees, make ready and make land.
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
 .PHONY: wt tab takeover close-project home-projects ask ask-context answer answer-status wt-rm wt-submodules ready sync-main
 
@@ -76,11 +76,6 @@ wt-submodules:  ## Fill this worktree's submodules and mirrors
 wt-rm:  ## Remove one worktree: WT=<path or folder>
 	@$(PY) factory/ship.py refuse wt-rm $(foreach v,FORCE_LOCK SAVE_PATCH,$(if $(value $(v)),$(v)))
 	@$(PY) factory/ship.py rm $(call sh_arg,WT)
-
-.PHONY: triage
-triage:  ## Verify /code-review findings: PR=N FINDINGS=<json>
-	@test -n $(call sh_arg,PR) -a -n $(call sh_arg,FINDINGS) || { echo 'make triage: set PR=N FINDINGS=<file>' >&2; exit 2; }
-	@$(PY) factory/agent/triage.py $(call sh_arg,PR) --findings $(call sh_arg,FINDINGS) $(if $(value OUT),--out $(call sh_arg,OUT))
 
 # $(value V): make does not expand $(shell ...) or other references inside the values; the guard refuses them too.
 ready:  ## Commit, check, push and open the PR: TITLE="..." BODY_FILE=<file>
