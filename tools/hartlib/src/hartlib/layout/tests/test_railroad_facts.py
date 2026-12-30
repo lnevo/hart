@@ -503,7 +503,7 @@ class Interlockings(Tmp):
                 dict(level=2, interlocking="CP 101", switches="105", area="A"),
                 r"line 5: an interlocking is named, once per level",
             ),
-            (dict(level=2, interlocking="", switches="105", area="A"), r"line 5: an interlocking is named"),
+            (dict(level=1, interlocking="", switches="5"), r"line 5: an interlocking is named"),
             (
                 dict(level=2, interlocking="CP 103", switches="103", area="A"),
                 r"line 5: switch 103 is in CP 101 and CP 103",

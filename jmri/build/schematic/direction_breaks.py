@@ -34,6 +34,7 @@ def read(sheet: str, data: Path | None = None) -> list[str]:
             f'plan_overrides.json[{sheet}] {KEY} must be a list of runs ("1C-5A"), not {runs!r}: each sheet lists '
             "where direction turns back"
         )
+    runs = [track_names.run_of(*r.split("-", 1)) for r in runs]
     if len(set(runs)) != len(runs):
         raise MapError(f"plan_overrides.json[{sheet}] {KEY} lists a run twice: {runs}")
     return runs

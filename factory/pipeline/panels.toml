@@ -23,7 +23,7 @@
 
 # The permanent number of every switch, mast and block, carried from the last plan (build_permanent_numbers.py, ADR-033).
 # First, since every step after it finds the owner's and the wiring's devices by them: it takes the IDs from the numbers
-# themselves and the plan, and gives the last run's device rows the same IDs. It reads the private plan file, and leaves
+# themselves and the plan, and gives the last run's device rows and the block length files the same IDs. It reads the private plan file, and leaves
 # the numbers as they are where there is none.
 [[step]]
 name = "permanent-numbers"
@@ -44,11 +44,15 @@ outputs = [
   "jmri/layouts/hart/data/schematic/permanent_numbers.csv",
   "jmri/layouts/hart/data/schematic/switch_pieces.csv",
   "jmri/layouts/hart/data/devices_generated.csv",
+  "jmri/layouts/hart/data/block_lengths.csv",
+  "jmri/layouts/hart/data/block_lengths_measured.csv",
 ]
 updates = [
   "jmri/layouts/hart/data/schematic/permanent_numbers.csv",
   "jmri/layouts/hart/data/schematic/switch_pieces.csv",
   "jmri/layouts/hart/data/devices_generated.csv",
+  "jmri/layouts/hart/data/block_lengths.csv",
+  "jmri/layouts/hart/data/block_lengths_measured.csv",
 ]
 
 # The plan rows' hands in switches.csv, from the plan graph.
@@ -193,9 +197,13 @@ inputs = [
   "jmri/layouts/hart/data/schematic/inputs/main.json",
   "jmri/layouts/hart/data/schematic/inputs/parts.json",
   "jmri/layouts/hart/data/schematic/inputs/lower.json",
+  "jmri/layouts/hart/data/schematic/permanent_numbers.csv",
   { path = "jmri/layouts/hart/data/devices_generated.csv", written_later = ["panel-items"] },
 ]
 outputs = [
+  "jmri/layouts/hart/data/block_lengths.csv",
+]
+updates = [
   "jmri/layouts/hart/data/block_lengths.csv",
 ]
 

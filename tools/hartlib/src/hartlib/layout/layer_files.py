@@ -45,8 +45,9 @@ from pathlib import Path
 from . import paths
 from ..core import fingerprint
 from ..core import paths as core_paths
+from . import permanent_numbers
 from . import track_names
-from ..core.errors import HartlibError
+from ..core.errors import FactsError, HartlibError
 
 SCHEMATIC = paths.LAYOUT_DATA / "schematic"
 KINDS = ("plan_overrides", "preferences", "signals")
@@ -151,7 +152,46 @@ def parse(text: str, kind: str, where: str) -> dict:
 
 
 def read_file(kind: str, data: Path = SCHEMATIC) -> dict:
-    """The whole file of `kind`, notes included, checked; the old per-sheet files must be gone."""
+    """The whole file of `kind`, notes included, checked; the old per-sheet files must be gone. In a hand file each
+    permanent number is read as the switch number or ID it is now (permanent_numbers.filled), and a relabel place's
+    `alias`, a letter, as its label and that letter ("7B")."""
+    whole = _as_written(kind, data)
+    if kind not in GENERATED_OF:
+        return whole
+    data = Path(data)
+    numbers = permanent_numbers.read(permanent_numbers.beside(data))
+    try:
+        whole = {
+            k: v if k.startswith("_") else _filled(v, numbers, f"{path(kind, data)}[{k}]") for k, v in whole.items()
+        }
+    except FactsError as exc:
+        raise LayerFileError(str(exc)) from exc
+    for place in _places(whole):
+        if place.get("alias") in ("A", "B"):
+            place["alias"] = f"{place['label']}{place['alias']}"
+    return whole
+
+
+def _filled(value: Any, numbers: Mapping[str, permanent_numbers.Numbered], where: str) -> Any:
+    if isinstance(value, str):
+        return permanent_numbers.filled(value, numbers, where)
+    if isinstance(value, list):
+        return [_filled(v, numbers, where) for v in value]
+    if not isinstance(value, dict):
+        return value
+    out = {}
+    for k, v in value.items():
+        note = k.startswith("_")
+        out[k if note else permanent_numbers.filled(k, numbers, where)] = v if note else _filled(v, numbers, where)
+    return out
+
+
+def _places(whole: dict) -> list[dict[str, Any]]:
+    edits = [e for k, s in whole.items() if not k.startswith("_") for e in s.get("edits") or ()]
+    return [p for e in edits if isinstance(e, dict) for p in e.get("places") or () if isinstance(p, dict)]
+
+
+def _as_written(kind: str, data: Path) -> dict:
     p = path(kind, data)
     stale = sorted(f.name for f in Path(data).glob(f"*.{kind}.json") if f.name != "sheet.preferences.json")
     if (Path(data) / "sheet.preferences.json").exists() and kind == "preferences":
@@ -195,7 +235,8 @@ def read(kind: str, sheet: str, data: Path = SCHEMATIC) -> dict:
 
 def texts(updates: Mapping[tuple[str, str], dict], data: Path = SCHEMATIC) -> dict[Path, str]:
     """{file: its whole text with the given sections replaced} for every file `updates` touches; other sections and
-    the notes are kept as they are. `updates`: {(kind, sheet): new section}. Each section must exist already."""
+    the notes are kept as they are, and so is a key whose value is the one read_file gives (its permanent numbers
+    stay). `updates`: {(kind, sheet): new section}. Each section must exist already."""
     by_kind: dict[str, dict[str, dict]] = {}
     for (kind, sheet), section in updates.items():
         if not isinstance(section, dict):
@@ -208,10 +249,10 @@ def texts(updates: Mapping[tuple[str, str], dict], data: Path = SCHEMATIC) -> di
         if kind in GENERATED_OF.values():
             raise LayerFileError(f"{path(kind, data).name} is written key by key: use generated_texts")
         p = path(kind, data)
-        whole = read_file(kind, data)
+        whole, filled = _as_written(kind, data), read_file(kind, data)
         for sheet, section in new.items():
-            section_of(whole, sheet, str(p))
-            whole[sheet] = section
+            written, was = section_of(whole, sheet, str(p)), filled[sheet]
+            whole[sheet] = {k: written[k] if k in was and was[k] == v else v for k, v in section.items()}
         out[p] = dumps(whole)
     return out
 
@@ -369,7 +410,7 @@ def _names_tracks(kind: str, data: Path) -> bool:
             return False
         if not isinstance(whole, dict) or whole.get(SECTIONS) is not True:
             return False
-    return plugin_view(kind, merged(data, kind)) != read_file(kind, data)
+    return plugin_view(kind, merged(data, kind)) != _as_written(kind, data)
 
 
 def view(data: Path = SCHEMATIC, desk: bool = False) -> Path:

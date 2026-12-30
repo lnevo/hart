@@ -1,7 +1,7 @@
 column,description,type,required,key,refs,values
 sheet,"The schematic sheet the line is on, its section in the layer files: lower or main_upper (hartlib.layout.hand_lists.SHEETS). Not a station detail sheet of sheets.csv.",enum,yes,yes,,lower;main_upper
 line,"The line's name, once per sheet.",str,yes,yes,,
-from,"Where the line starts: a helix end by its helix track's block ID (block:39B-helix) or a switch number. A stop names a track by block ID, never by name: hand_lists.resolve_stop gives it the name store's name, so a rename in devices_field.csv changes no row.",str,yes,,,
+from,"Where the line starts: a helix end by its helix track's block, or a switch. Every stop in the file names its switch or block by permanent number (N0027), read as the switch number or block ID it has now (35, block:39B-helix), as the columns below show it. A stop names a track by its block, never by name: hand_lists.resolve_stop gives it the name store's name, so a rename in devices_field.csv changes no row.",str,yes,,,
 via,"The switches the line must pass, in order, where the shortest way would leave it, separated by ;. The half of a crossover is its number and the block ID of a track that meets it there (35@block:33A-35A). A block ID alone is the track the line takes between the stops beside it (101;block:101A-105B;105), for a track longer than another way; it is found in the plan graph.",str,,,,
 to,The switch (or a helix track's block ID) the line ends at.,str,yes,,,
 loop,"main_upper only: the switches of the turnback the line ends in, in order, separated by ;. The line runs from `to` round them and back (a balloon on one switch repeats `to`).",str,,,,

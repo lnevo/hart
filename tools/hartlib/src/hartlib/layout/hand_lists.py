@@ -19,8 +19,7 @@ HandListError naming the file and line (every read of layout data goes through h
 - mast_cells.csv, uss_board_cells.csv, uss_board_plants.csv: the parked USS CTC machine's board (its grid frozen
   from the hand-wired CATS desk) and the hand-wired desks' lamp placements. Read by
   jmri/layouts/hart/scripts/layout_facts.py and jmri/build/schematic/check_layout_facts.py.
-  mast_cells.csv keys masts by name: two of its masts no longer exist, and it is keyed by mast ID when the USS
-  machine is unparked.
+  mast_cells.csv gives masts by permanent number; four of its masts no longer exist and keep their names.
 - retired_virtual_masts.csv (schematic/): read_retired_masts, {mast: system name} with each row checked, so a dropped
   mast's ordinal stays taken. jmri/build/schematic/mast_plan.py (read_retired) reads it here.
 - sheets.csv (schematic/): read_sheet_rows, the rows with their lines; jmri/build/schematic/build_station_sets.py
@@ -65,6 +64,14 @@ def _dict_rows(path: Path) -> tuple[list[dict[Any, Any]], Sequence[str] | None]:
         raise HandListError(f"cannot read {Path(path).name}: {exc}") from exc
 
 
+def _filled_rows(path: Path) -> tuple[list[dict[Any, Any]], Sequence[str] | None]:
+    rows, header = _dict_rows(path)
+    try:
+        return [r for _line, r in permanent_numbers.filled_rows(Path(path), enumerate(rows, 2))], header
+    except FactsError as exc:
+        raise HandListError(str(exc)) from exc
+
+
 # ---------------------------------------------------------------- block_overrides.csv
 
 OVERRIDES_NAME = "block_overrides.csv"  # in the schematic data folder, beside plan_overrides.json
@@ -104,7 +111,7 @@ def read_block_overrides(
     resolving a row against the drawing is the reader's (block_override_rows.read_block_splits,
     block_layer.read_exceptions). A row of any level (1 lower, 2 main, 3 upper), keyed by switch numbers so a new
     export moves it with its track:
-    - split: the track switch_a to switch_b (lower first; parallel where two tracks run between them,
+    - split: the track switch_a to switch_b (given lower first; parallel where two tracks run between them,
       block_override_rows.resolve_track) is two blocks parted at its turnback. The OWNER'S CHOICE, not a rule (a rule
       would catch every intermediate loop). No end, block, cm or inside.
     - track: the track switch_a to switch_b (as for split), or with `end` one of them the piece of it at that end, is
@@ -130,7 +137,7 @@ def read_block_overrides(
     unknown = sorted(set(kinds) - set(OVERRIDE_KINDS))
     if unknown:
         raise HandListError(f"{path.name}: no kind {', '.join(unknown)} (kinds: {', '.join(OVERRIDE_KINDS)})")
-    rows, header = _dict_rows(path)
+    rows, header = _filled_rows(path)
     if header != OVERRIDE_COLUMNS:
         raise HandListError(f"{path.name}: columns {header}, not {OVERRIDE_COLUMNS}")
     out: list[dict[str, Any]] = []
@@ -158,6 +165,8 @@ def _override_row(raw: Mapping[Any, Any], line: int) -> dict[str, Any]:
         raise HandListError(f"line {line}: more fields than the header's {len(OVERRIDE_COLUMNS)}")
     r: dict[str, Any] = {k: (v or "").strip() for k, v in raw.items()}
     r["line"] = line
+    if r["kind"] != "crossover_half" and r["switch_b"]:
+        r["switch_a"], r["switch_b"] = sorted((r["switch_a"], r["switch_b"]), key=natural)
     problem = override_problem(r)
     if problem:
         raise HandListError(f"line {line} (level {r['level']}, kind {r['kind']}): {problem}")
@@ -372,7 +381,7 @@ def read_main_lines(
     (is_via_track) as it is written. HandListError naming the file and line otherwise."""
     if sheet not in SHEETS:
         raise HandListError(f"unknown sheet {sheet!r}: the sheets are {', '.join(SHEETS)}")
-    rows, header = _dict_rows(path)
+    rows, header = _filled_rows(path)
     if header != MAIN_LINE_COLUMNS:
         raise HandListError(f"{path.name}: expected the columns {', '.join(MAIN_LINE_COLUMNS)}, got {header}")
     seen: set[tuple[str, str]] = set()
@@ -670,7 +679,7 @@ def read_mast_cells(data: Path = DATA) -> list[MastCell]:
                 have = sum(v is not None for k, v in row.items() if k is not None) + len(row.get(None) or [])
                 raise HandListError(f"{MAST_CELLS} line {reader.line_num}: {len(MAST_CELL_COLUMNS)} fields, not {have}")
             rows.append({k: v.strip() for k, v in row.items()})
-    for line, row in enumerate(rows, start=2):
+    for line, row in _named_masts(data / MAST_CELLS, rows):
         where = f"{MAST_CELLS} line {line} ({row['mast']})"
         cell = _mast_cell(row, where)
         key = (cell.x, cell.y, cell.edge)
@@ -683,6 +692,14 @@ def read_mast_cells(data: Path = DATA) -> list[MastCell]:
         _check_mast_cell(cell, where)
         out.append(cell)
     return out
+
+
+def _named_masts(path: Path, rows: Sequence[dict[str, str]]) -> Iterator[tuple[int, dict[str, str]]]:
+    from . import devices
+
+    names = devices.user_names()
+    for line, row in permanent_numbers.filled_rows(path, enumerate(rows, 2)):
+        yield line, {**row, "mast": names.get(("1", row["mast"]), row["mast"])}
 
 
 def _mast_cell(row: Mapping[str, str], where: str) -> MastCell:

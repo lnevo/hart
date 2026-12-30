@@ -7,7 +7,8 @@ amendment of 2026-12-29).
     python3 jmri/build/schematic/build_permanent_numbers.py --same N0012=30400    # N0012 is the plan's piece 30400
     python3 jmri/build/schematic/build_permanent_numbers.py --retire N0012        # N0012 is gone
 
-Writes permanent_numbers.csv and switch_pieces.csv (hartlib.layout.permanent_numbers). A switch is recognised by
+Writes permanent_numbers.csv and switch_pieces.csv (hartlib.layout.permanent_numbers), and gives the last device list
+and the two block length files the IDs of now. A switch is recognised by
 plan_switches.match. The rest follow from the switches: a crossover is its halves, a block the switch legs and track
 ends round it, a home mast its switch and leg, an intermediate mast its block, a hidden mast its block's track end.
 A number that is not recognised is retired, unless its device is, or was at the last build, wired or in the owner's
@@ -16,6 +17,7 @@ file: then nothing is written and each such number is listed with what looks mos
 from __future__ import annotations
 
 import argparse
+import csv
 import re
 import sys
 from collections import Counter, defaultdict
@@ -38,7 +40,7 @@ import publish_draft as pd
 from hartlib.core import paths
 from hartlib.core.errors import HartlibError
 from hartlib.core.files import write_atomic
-from hartlib.layout import device_ids, devices, layer_files, wiring
+from hartlib.layout import block_lengths, device_ids, devices, layer_files, wiring
 from hartlib.layout import permanent_numbers as pn
 from hartlib.layout.permanent_numbers import device_of
 from hartlib.layout.relabel_places import relabel_map
@@ -395,6 +397,8 @@ def main(argv: list[str] | None = None) -> int:
             if not args.new_devices:
                 rows = moved_rows(generated, before.numbers, after.numbers)
                 texts[devices.Files.here().master] = devices.master_text(rows)
+                for path in (block_lengths.PLAN, block_lengths.MEASURED):
+                    texts[path] = moved_lengths(path, before.numbers, after.numbers)
             stale += write_stale(texts, args.check)
             if args.check and stale:
                 return 1
@@ -420,6 +424,15 @@ def moved_rows(
             role = "lcc_alias" if r["id"].startswith("dcc:") else r["role"]  # why: the role may be an owner's cell
             out.append({**r, "id": pn.device_id(after[number], r["layer"], role, position)})
     return out
+
+
+def moved_lengths(path: Path, before: Mapping[str, pn.Numbered], after: Mapping[str, pn.Numbered]) -> str:
+    """A block length file's text with the IDs `after` gives its blocks; a retired block's row as it was."""
+    now = {r.id: after[n].id for n, r in before.items() if not r.retired}
+    with path.open(newline="", encoding="utf-8") as fh:
+        reader = csv.DictReader(fh)
+        rows = [{**r, "id": now.get(r["id"], r["id"])} for r in reader]
+    return pn.csv_text(reader.fieldnames or (), rows)
 
 
 def write_stale(texts: Mapping[Path, str], check: bool) -> list[Path]:
