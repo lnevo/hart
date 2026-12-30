@@ -53,7 +53,7 @@ Latest result: JOB n, its draft PR or branch and head, in full below or in the P
 1. An order goes by `SendMessage` and starts: "You are <name>. Read the cloud-engineer skill, then your NOTES.md." Then the job and the time the ACK is due.
 2. No ACK by then: send it once more. Still none: give the job to someone else and tell the owner.
 3. The full result is in the notes or a draft PR. A message back is a courtesy and may not arrive; the lead reads the branch at the due time.
-4. Draft PR #2780 ("DO NOT MERGE") keeps the record the clear command reads, and is the fallback when messages fail. Every job ends with one comment there from its Engineer, a cancelled job too, whose line 1 starts `JOB n RESULT (<name>)`, for example `JOB 92 RESULT (Cloud Engineer 2)`. No other form counts, but `, corrected` may follow RESULT and `; more words` the name. Line 1 of a brief there is `JOB n BRIEF: <name>`.
+4. Draft PR #2780 ("DO NOT MERGE") keeps the record the clear command reads, and is the fallback when messages fail. Every job ends with one comment there from its Engineer, a cancelled job too, whose line 1 starts `JOB n RESULT (<name>)`, for example `JOB 92 RESULT (Cloud Engineer 2)`. No other form counts, but `, corrected` may follow RESULT and `; more words` the name. Line 1 of a brief there is `JOB n BRIEF: <name>`. Hourly housekeeping archives and removes comments over 2 days old, except the newest for each Engineer and those of a job with no RESULT.
 
 ## Clear, prove, replace (a project lead)
 

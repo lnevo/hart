@@ -32,6 +32,7 @@ ANY_NAME = re.compile(r"\bengineer \d+\b|\bwindows engineer\b", re.I)
 EVERYONE = re.compile(r"\ball engineers\b", re.I)
 EVERY_CLOUD = re.compile(r"\bcloud engineers\b|\bcloud engineer\b(?! \d)", re.I)
 AN_ORDER = re.compile(r"\b(?:BRIEF|ORDERS?)\b", re.I)
+ACK = re.compile(r"\bACK\b")
 JOB = re.compile(r"\bJOBS? \d+(?:(?:\s*(?:,|&|/|\+|-|–|and\b|to\b))+\s*\d+)*", re.I)
 
 
@@ -61,10 +62,13 @@ def result_job(name: str, comment: Any) -> int | None:
     return int(m[1]) if m else None
 
 
+def jobs_in(line: str) -> list[int]:
+    return [int(job) for group in JOB.findall(line) for job in re.findall(r"\d+", group)]
+
+
 def ordered_jobs(name: str, comments: list[Any]) -> list[int]:
     lines = [first_line(c) for c in comments if concerns(name, c)]
-    groups = [group for line in lines if AN_ORDER.search(line) for group in JOB.findall(line)]
-    return [int(job) for group in groups for job in re.findall(r"\d+", group)]
+    return [job for line in lines if AN_ORDER.search(line) for job in jobs_in(line)]
 
 
 def check_notes(name: str, now: datetime, run: Run) -> int:

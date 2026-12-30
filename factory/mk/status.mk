@@ -3,7 +3,7 @@
 .PHONY: jobs status-preview capacity orient inflight launch-log codex-review api-pace
 
 .PHONY: housekeeping
-housekeeping:  ## Sweep worktrees, old notes, logs and merged branches
+housekeeping:  ## Sweep worktrees, old notes, logs, merged branches and old #2780 comments
 	@$(PY) factory/agent/housekeeping.py run $(if $(filter 1 yes true,$(value DRY)),--dry-run)
 
 ux-measure:  ## Score the website UX areas by fixed rules
