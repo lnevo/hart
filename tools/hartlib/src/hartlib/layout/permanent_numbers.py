@@ -4,6 +4,7 @@ is recognised by in a new AnyRail plan.
     permanent_numbers.read()         # permanent_numbers.csv: {number: Numbered}, the retired ones too
     permanent_numbers.read_pieces()  # switch_pieces.csv: {number: its row}
     permanent_numbers.id_now(row, numbers, ...)  # the ID now of the device a hand file's row gives by number
+    permanent_numbers.filled_rows(path, rows)    # a hand file's rows with the switch numbers and IDs of now
 
 Both are written by jmri/build/schematic/build_permanent_numbers.py alone; their sidecars describe the columns."""
 
@@ -17,10 +18,12 @@ from pathlib import Path
 from typing import NamedTuple
 
 from . import device_ids, paths
-from .railroad_facts import FactsError, read_rows
+from .fact_rows import FactsError, read_rows
 
 NUMBERS = paths.LAYOUT_DATA / "schematic/permanent_numbers.csv"
 PIECES = paths.LAYOUT_DATA / "schematic/switch_pieces.csv"
+NUMBER = re.compile(r"(?<![A-Za-z0-9])N\d{4,}")
+FREE_TEXT = ("notes", "note")
 LEGS = "abcd"
 PIECE_COLUMNS = (
     *("number", "guid", "element", "kind", "hand", "x", "y", "z"),
@@ -50,9 +53,9 @@ def read_pieces(path: Path = PIECES) -> dict[str, dict[str, str]]:
 
 
 def beside(data: Path) -> Path:
-    """The numbers a data folder's devices_field.csv goes with: its own copy's, else the repo's."""
-    own = data / "schematic" / NUMBERS.name
-    return own if own.is_file() else NUMBERS
+    """The numbers the files of a data or schematic folder go with: its own copy's, else the repo's."""
+    own = (data / "schematic" / NUMBERS.name, data / NUMBERS.name)
+    return next((p for p in own if p.is_file()), NUMBERS)
 
 
 def device_id(numbered: Numbered, layer: str, role: str, position: str) -> str:
@@ -111,7 +114,29 @@ def with_ids(rows: Iterable[Mapping[str, str]], numbers: Mapping[str, Numbered])
     ]
 
 
-def _text(columns: Iterable[str], rows: Iterable[Mapping[str, str]]) -> str:
+def filled(text: str, numbers: Mapping[str, Numbered], where: str) -> str:
+    """`text` with what each permanent number in it is now: the switch number (N0027 is 5), or the block's or mast's
+    ID. The text around it is kept (N0023A-N0048A is 1A-23A). FactsError as id_now, naming `where`."""
+
+    def now(found: re.Match[str]) -> str:
+        ident = id_now({"number": found[0]}, numbers, "", "", where)
+        return ident.split(":")[1] if ident.startswith("switch:") else ident
+
+    return NUMBER.sub(now, text)
+
+
+def filled_rows(path: Path, rows: Iterable[tuple[int, Mapping[str, str]]]) -> list[tuple[int, dict[str, str]]]:
+    """The (line, row) pairs of the hand file `path`, each cell but free text filled by the numbers beside it."""
+    numbers = read(beside(path.parent))
+
+    def now(line: int, column: str, cell: str) -> str:
+        is_text = isinstance(cell, str) and column not in FREE_TEXT
+        return filled(cell, numbers, f"{path.name} line {line}") if is_text else cell
+
+    return [(line, {c: now(line, c, v) for c, v in row.items()}) for line, row in rows]
+
+
+def csv_text(columns: Iterable[str], rows: Iterable[Mapping[str, str]]) -> str:
     out = io.StringIO()
     writer = csv.DictWriter(out, list(columns), lineterminator="\n")
     writer.writeheader()
@@ -120,8 +145,8 @@ def _text(columns: Iterable[str], rows: Iterable[Mapping[str, str]]) -> str:
 
 
 def text(rows: Mapping[str, Numbered]) -> str:
-    return _text(Numbered._fields, (rows[n]._asdict() for n in sorted(rows)))
+    return csv_text(Numbered._fields, (rows[n]._asdict() for n in sorted(rows)))
 
 
 def pieces_text(rows: Mapping[str, Mapping[str, str]]) -> str:
-    return _text(PIECE_COLUMNS, (rows[n] for n in sorted(rows)))
+    return csv_text(PIECE_COLUMNS, (rows[n] for n in sorted(rows)))

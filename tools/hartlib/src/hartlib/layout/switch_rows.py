@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
 
+from . import permanent_numbers
 from ..core.errors import FactsError
 from .fact_rows import _int, _where, read_rows
 from .levels import ALL_LEVELS, MAIN_UPPER, Level, parse_level
@@ -298,7 +299,7 @@ def read(path: Path, names: SwitchNames | Callable[[], SwitchNames] | None = Non
     out: list[SwitchRow] = []
     keys: dict[str, int] = {}
     first_of: dict[int, tuple[int, int]] = {}  # switch -> (level, line of its first row)
-    for line, r in read_rows(path, SWITCH_COLUMNS, optional=SWITCH_OPTIONAL):
+    for line, r in permanent_numbers.filled_rows(path, read_rows(path, SWITCH_COLUMNS, optional=SWITCH_OPTIONAL)):
         n = _int(r["switch"], _where(path, line), "switch")
         where = f"{_where(path, line)} (Switch {n})"
         level = parse_level(r["level"], where)

@@ -16,9 +16,11 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
+hartlib.root.use("tools/hartlib/src/hartlib/layout/tests")  # filled_copy.py
 hartlib.root.use("jmri/build/schematic/tests", "jmri/build/schematic")  # repo_read_only.py
 import block_layer as BL  # noqa: E402
 import build_device_map as bdm  # noqa: E402
+from filled_copy import filled_text  # noqa: E402
 from repo_read_only import RepoReadOnly  # noqa: E402
 from block_layer_fixtures import HEAD, remove, temp_file  # noqa: E402
 
@@ -59,7 +61,7 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
         cls.levels = bdm.band_levels(over)
         cls.found = bdm.named_tracks(cls.bands, cls.joined, cls.runs, over)
         cls.split = BL.split_edges(cls.found, cls.levels, bdm.block_overrides())
-        cls.committed = BL.overrides_path().read_text(encoding="utf-8")
+        cls.committed = filled_text(BL.overrides_path())
 
     def layer(self, text: str | None = None) -> BL.Layer:
         """The lower level layer with block_overrides.csv's text `text` (default: the committed file)."""
@@ -223,7 +225,6 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
         self.stops(HEAD + "1,spur,9,11,,,OS Switch 9,,,\n", "kind one of split, track, crossover_half")
         self.stops(HEAD + "4,track,9,11,,,OS Switch 9,,,\n", "level is 1, 2 or 3")
         self.stops(HEAD + "1,track,9,11,,,Track Barn,,,\n", "is no OS block")
-        self.stops(HEAD + "1,track,11,9,,,os:9,,,\n", "lower first")
         self.stops(HEAD + "1,track,9,11,,13,os:9,,,\n", "its end empty or one of them")
         self.stops(HEAD + "1,crossover_half,7,13,1,7,os:7:A-13C,,,\n", "with no end, cm or inside")
         self.stops(HEAD + "1,crossover_half,7,13,,,os:7:A-13C,,,\n", r"parallel 1 or 2 \(its letter a or b\)")

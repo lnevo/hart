@@ -94,8 +94,8 @@ class Invariants(Copy):
 
     def test_switch_numbers(self) -> None:
         # switches.csv itself refuses a number on two levels (read_switch_rows); a control point can still list one
-        self.edit("interlockings", '2,CP 115,"115,121",', '2,CP 115,"115,121,9",')
-        self.edit("interlockings", "2,CP 123,", "2,CP 124,")
+        self.edit("interlockings", '2,,"115,121",', '2,CP 115,"115,121,9",')
+        self.edit("interlockings", "cp:123,2,,", "cp:123,2,CP 124,")
         self.edit("interlockings", '1,Brick,"1,3"', '1,Brick,"1,3,99"')
         got = self.problems("switch-numbers")
         self.assertIn("Switch 9 is a switch of levels 1 (switches.csv) and 2 (interlockings.csv)", got)
@@ -104,7 +104,7 @@ class Invariants(Copy):
             any("level 1 interlocking Brick lists Switch 99, which is no level 1 switch" in p for p in got), got
         )
         self.edit("interlockings", "2,CP 124,", "3,CP 124,")
-        self.edit("interlockings", '2,CP 107,"107,', '2,CP 107,"123,107,')
+        self.edit("interlockings", '2,,"107,', '2,CP 107,"123,107,')
         self.assertTrue(
             any(
                 "level 2 interlocking CP 107 lists Switch 123, which is no level 2 switch" in p

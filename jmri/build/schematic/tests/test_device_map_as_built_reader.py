@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import csv
 import io
 import shutil
 import sys
@@ -17,7 +16,9 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
+hartlib.root.use("tools/hartlib/src/hartlib/layout/tests")
 hartlib.root.use("jmri/build/schematic")
+from filled_copy import filled_rows  # noqa: E402
 import check_device_master as cdm  # noqa: E402
 import device_map_as_built_reader as sdm  # noqa: E402
 import as_built_mast_rows as smr  # noqa: E402
@@ -67,10 +68,8 @@ class SwitchFacts(unittest.TestCase):
     def test_closed_legs_are_the_staging_rows_of_switches_csv(self):
         # the file gives IDs; their names are the name store's
         names = devices.user_names()
-        with (ROOT / "jmri/layouts/hart/data/switches.csv").open(newline="", encoding="utf-8") as fh:
-            want = {
-                names[("1", r["os_id"])]: names[("1", r["closed_id"])] for r in csv.DictReader(fh) if r["level"] == "1"
-            }
+        rows = filled_rows(ROOT / "jmri/layouts/hart/data/switches.csv")
+        want = {names[("1", r["os_id"])]: names[("1", r["closed_id"])] for r in rows if r["level"] == "1"}
         self.assertEqual(sdm.closed_legs(), want)
 
     def test_a_facts_error_is_a_staging_map_error(self):

@@ -25,7 +25,8 @@ class RepoFiles(unittest.TestCase):
     def test_every_kind_is_one_file_with_both_sheets_and_no_per_sheet_file(self) -> None:
         for kind in L.KINDS:
             self.assertEqual(L.sheets(kind), SHEETS, kind)
-            self.assertEqual(L.path(kind).read_text(encoding="utf-8"), L.dumps(L.read_file(kind)), kind)
+            text = L.path(kind).read_text(encoding="utf-8")
+            self.assertEqual(text, L.dumps(json.loads(text)), kind)
         self.assertEqual(sorted(L.SCHEMATIC.glob("*.*.json")), [])
 
     def test_a_section_is_what_the_old_file_held(self) -> None:
@@ -42,9 +43,12 @@ class RepoFiles(unittest.TestCase):
             from schematic import layers
         if not hasattr(layers, "read_layer"):
             self.skipTest("plugin older than 0.1.49")
+        data = Path(tempfile.mkdtemp())  # the plugin knows no permanent numbers: it reads the files filled
+        self.addCleanup(shutil.rmtree, data)
         for kind in L.KINDS:
+            L.path(kind, data).write_text(L.dumps(L.read_file(kind)), encoding="utf-8")
             for sheet in SHEETS:
-                self.assertEqual(layers.read_layer(sheet, kind, L.SCHEMATIC), L.read(kind, sheet), (kind, sheet))
+                self.assertEqual(layers.read_layer(sheet, kind, data), L.read(kind, sheet), (kind, sheet))
 
 
 class Temp(unittest.TestCase):

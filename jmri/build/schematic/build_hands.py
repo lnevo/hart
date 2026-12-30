@@ -32,7 +32,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS and hartlib paths
-from hartlib.layout import railroad  # noqa: E402  the plan overrides and switches.csv, read and checked once
+from hartlib.layout import permanent_numbers, railroad  # noqa: E402  the plan overrides and switches.csv, read and checked once
 
 GRAPH = pd.GRAPHS / "main.json"
 OVERRIDES = railroad.Sources.under().plan_overrides
@@ -118,12 +118,15 @@ def apply(path: Path, hands: Mapping[str, str], names: Mapping[tuple[str, str], 
     lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
     header = next(csv.reader(lines[:1]))
     col, half_col = header.index("hand"), header.index("half")
+    numbers = permanent_numbers.read(permanent_numbers.beside(path.parent))
     for r in by_half.values():
+        where = f"{name} line {r.line}"
         if r.hand_source != "plan" or r.hand == hands[r.half]:
             continue
         # read_rows counts lines as the csv reader does; no cell of switches.csv holds a line break, so row N is line N
         cells = next(csv.reader(lines[r.line - 1 : r.line]))
-        if (cells[col].strip(), cells[half_col].strip()) != (r.hand, r.half):  # the reader strips values
+        half = permanent_numbers.filled(cells[half_col].strip(), numbers, where)  # the reader strips values
+        if (cells[col].strip(), half) != (r.hand, r.half):
             raise HandsError(f"build_hands.py: {name} line {r.line}: cannot find the row of {r.half} on its line")
         cells[col] = hands[r.half]
         out = io.StringIO()

@@ -640,7 +640,7 @@ Each module's docstring gives its rules; these have no section above.
 | `hartlib.layout.device_row_checks` | the device master's invariants, one step per concern (`devices.check_rows` calls it) |
 | `hartlib.layout.wiring_rows` | `wiring.csv`'s rows read and checked, one step per concern (`wiring.read` calls it) |
 | `hartlib.layout.device_ids` | a device's ID, a key that is not its name (ADR-033): `switch_id`, `block_id`, `head_id` and the rest |
-| `hartlib.layout.permanent_numbers` | the permanent number of every switch, mast and block, and the plan facts a switch is recognised by (ADR-033) |
+| `hartlib.layout.permanent_numbers` | the permanent number of every switch, mast and block, and the plan facts a switch is recognised by (ADR-033); `filled` and `filled_rows` put the switch number or ID it has now in place of each number a hand list gives |
 | `hartlib.layout.device_changes` | what a write of the device master changes, by device ID (ADR-033) |
 | `hartlib.layout.block_lengths` | each block's plan length from the AnyRail plan and the length speed matching measured; `operating_lengths` gives the build its lengths |
 | `hartlib.layout.track_names` | the owner's track names, keyed by device ID, and how they reach the schematic plugin (ADR-033) |

@@ -7,7 +7,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import track_names
+from . import permanent_numbers, track_names
 from ..core.errors import FactsError
 from .fact_rows import _where, read_rows
 from .levels import NAMES, LOWER, Level, parse_level
@@ -127,7 +127,7 @@ def read_stations(path: Path) -> list[Station]:
     is missing, not capital letters, or more than one."""
     out: list[Station] = []
     names: dict[str, int] = {}  # station -> its line
-    for line, r in read_rows(path, STATION_COLUMNS, optional=STATION_OPTIONAL):
+    for line, r in permanent_numbers.filled_rows(path, read_rows(path, STATION_COLUMNS, optional=STATION_OPTIONAL)):
         where = _where(path, line)
         name = r["station"]
         if not name:

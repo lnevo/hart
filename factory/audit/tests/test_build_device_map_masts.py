@@ -199,7 +199,6 @@ class SwitchPairLists(unittest.TestCase):
         found = [track("Track 119-121", "119", "121")]
         for text, msg in (
             ("119,121,,\n119,121,,\n", "already split on line 2"),
-            ("121,119,,\n", "lower first"),
             ("x,121,,\n", "are switch numbers"),
             ("119,121,5,\n", "parallel '5'"),
         ):

@@ -1,5 +1,5 @@
 sheet,line,from,via,to,loop,double,count,notes
-lower,Main line,block:37B-helix,37;35@block:33A-35A;33;7@block:5B-7A;5;1;23@block:1A-23A#1+1A-23A#2;35@block:23B-35B;39,block:39B-helix,,,yes,"Down Helix Inner to Princess, East Lead, Main East, East Ext and Brick-Plane to Brick, then Main West and West Ext back to Switch 39 and up Helix Outer; the mileposts run this way (owner, 2026-12-28)"
-main_upper,Kosmos main,block:39B-helix,101;block:101B-105B;105,107,,,yes,Helix Outer to Calgon on the low line; the mileposts end their count here
-main_upper,Calgon to the island,107,,109,,,,"The count closes on this track (11.07 at 109, where it began at 5.93), so it carries no mileposts"
-main_upper,Island main,109,115;block:115B-121B;121;123;125,block:37B-helix,,,yes,The island main to the top of Helix Inner on the high line; the mileposts start here
+lower,Main line,N0094,N0017;N0049@N0093;N0019;N0047@N0092;N0027;N0023;N0048@N0099;N0049@N0108;N0011,N0095,,,yes,"Down Helix Inner to Princess, East Lead, Main East, East Ext and Brick-Plane to Brick, then Main West and West Ext back to Switch 39 and up Helix Outer; the mileposts run this way (owner, 2026-12-28)"
+main_upper,Kosmos main,N0095,N0003;N0133;N0005,N0001,,,yes,Helix Outer to Calgon on the low line; the mileposts end their count here
+main_upper,Calgon to the island,N0001,,N0004,,,,"The count closes on this track (11.07 at 109, where it began at 5.93), so it carries no mileposts"
+main_upper,Island main,N0004,N0033;N0144;N0030;N0031;N0032,N0094,,,yes,The island main to the top of Helix Inner on the high line; the mileposts start here

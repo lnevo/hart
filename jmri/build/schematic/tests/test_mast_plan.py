@@ -287,7 +287,6 @@ class BlockSplits(unittest.TestCase):
         for text, msg in (
             ("level,switch_a,switch_b,parallel,notes\n3,227,241,,\n", "columns"),
             (HEAD + split(4, 227, 241), r"line 2 \(level 4, kind split\): level is 1, 2 or 3"),
-            (HEAD + split(3, 241, 227), "lower first"),
             (HEAD + split(3, 5, 7), "no track runs Switch 5 to Switch 7"),
             (HEAD + split(3, 227, 241) * 2, "already split on line 2"),
         ):

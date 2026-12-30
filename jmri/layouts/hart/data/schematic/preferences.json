@@ -11,43 +11,43 @@
   ],
   "min_cells": [
    [
-    "5",
-    "7",
+    "N0027",
+    "N0047",
     5,
-    "block:5C-7B"
+    "N0105"
    ],
    [
-    "5",
-    "7",
+    "N0027",
+    "N0047",
     5,
-    "block:5B-7A"
+    "N0092"
    ],
    [
-    "7",
-    "13",
+    "N0047",
+    "N0024",
     4
    ],
    [
-    "1",
-    "5",
+    "N0023",
+    "N0027",
     9
    ],
    [
-    "21",
-    "25",
+    "N0013",
+    "N0008",
     4,
-    "block:21C-25C",
-    "block:21B-25B"
+    "N0102",
+    "N0103"
    ],
    [
-    "33",
-    "35",
+    "N0019",
+    "N0049",
     7
    ]
   ],
   "_min_cells_east_lead": "Owner, 2026-11-13: East Lead (33-35) longer so its name and Mast 34L fit; South Yard tracks shorter (6 to 4 cells) to give the length back. Owner, 2026-11-14: Switch 13 to 15 drawn short (one cell, as on the upper level); the cells go to East Lead (7 cells), which lengthens West Ext beside it. The plugin draws 13 to 15 at one cell by itself, so its `shorten` entry went (2026-11-21, row 10 of the source-data hand-off: no output changed without it).",
   "turnbacks": [
-   "block:1A-23A#1+1A-23A#2"
+   "N0099"
   ],
   "_turnbacks": "Main West turns back on the sheet and the panels, with Switch 1 flipped (edits) and drawn two columns further left (column_offset) so its yard lies inside the loop (owner, 2026-12-28).",
   "facing_letters": false,
@@ -58,8 +58,8 @@
   "le_shift": {
    "Lower": [
     {
-     "from": "5",
-     "to": "33",
+     "from": "N0027",
+     "to": "N0019",
      "columns": -2
     }
    ]
@@ -68,48 +68,48 @@
   "le_labels": {
    "extra_steps": [
     [
-     "block:11B-end",
-     "block:9B-end",
-     "block:9C-end"
+     "N0089",
+     "N0090",
+     "N0091"
     ]
    ],
    "extra_follow": [
     [
-     "block:3B-end",
-     "block:3C-end"
+     "N0106",
+     "N0107"
     ]
    ],
    "name_columns": [
     [
-     "block:15B-23B",
-     "block:17C-29C",
-     "block:19C-27C",
-     "block:21C-25C",
-     "block:21B-25B"
+     "N0104",
+     "N0100",
+     "N0101",
+     "N0102",
+     "N0103"
     ]
    ],
    "name_steps": [
     [
-     "block:11B-end",
-     "block:9B-end",
-     "block:9C-end"
+     "N0089",
+     "N0090",
+     "N0091"
     ]
    ],
    "optional_block_contents": [
-    "block:1B-3A:1/2",
-    "block:1B-3A:2/2",
-    "block:9A-11C",
-    "block:11A-13B",
-    "block:13A-15A",
-    "block:15C-17A",
-    "block:17B-19A",
-    "block:19B-21A",
-    "block:23A-31B",
-    "block:25A-27B",
-    "block:27A-29B",
-    "block:29A-31C",
-    "block:31A-33B",
-    "block:35B-37A"
+    "N0073",
+    "N0074",
+    "N0075",
+    "N0076",
+    "N0077",
+    "N0078",
+    "N0079",
+    "N0080",
+    "N0081",
+    "N0082",
+    "N0083",
+    "N0084",
+    "N0085",
+    "N0086"
    ],
    "block_contents_size": 11
   },
@@ -136,12 +136,12 @@
    {
     "op": "flip",
     "switches": [
-     "1"
+     "N0023"
     ]
    }
   ],
   "column_offset": {
-   "1": -2
+   "N0023": -2
   },
   "station_side": {
    "West Yard": {
@@ -156,8 +156,8 @@
   },
   "desk_min_cells": [
    [
-    "1",
-    "5",
+    "N0023",
+    "N0027",
     7
    ]
   ],
@@ -242,77 +242,77 @@
   "_cats_helix_blocks": "A helix track drawn on staging and on main is one desk block over both bands, as it is one JMRI block from its staging switch up the helix (owner, 2026-11-20; it was a block on each band from 2026-11-17).",
   "desk_min_cells": [
    [
-    "101",
-    "105",
+    "N0003",
+    "N0005",
     9
    ],
    [
-    "101",
-    "103",
+    "N0003",
+    "N0002",
     5
    ],
    [
-    "105",
-    "107",
+    "N0005",
+    "N0001",
     5
    ],
    [
-    "107",
-    "109",
+    "N0001",
+    "N0004",
     3
    ],
    [
-    "109",
-    "115",
+    "N0004",
+    "N0033",
     10
    ],
    [
-    "109",
-    "111",
+    "N0004",
+    "N0006",
     4
    ],
    [
-    "119",
-    "121",
+    "N0034",
+    "N0030",
     6
    ],
    [
-    "121",
-    "123",
+    "N0030",
+    "N0031",
     5
    ],
    [
-    "123",
-    "125",
+    "N0031",
+    "N0032",
     3
    ],
    [
-    "125",
-    "127",
+    "N0032",
+    "N0040",
     4
    ],
    [
-    "131",
-    "133",
+    "N0042",
+    "N0043",
     3
    ],
    [
-    "133",
-    "135",
+    "N0043",
+    "N0037",
     3
    ],
    [
-    "135",
-    "137",
+    "N0037",
+    "N0038",
     3
    ],
    [
-    "135",
-    "143",
+    "N0037",
+    "N0039",
     6
    ],
    [
-    "139",
+    "N0045",
     "bumper",
     6,
     {
@@ -320,12 +320,12 @@
     }
    ],
    [
-    "141",
-    "145",
+    "N0044",
+    "N0046",
     10
    ],
    [
-    "137",
+    "N0038",
     "bumper",
     3,
     {
@@ -333,7 +333,7 @@
     }
    ],
    [
-    "143",
+    "N0039",
     "bumper",
     3,
     {
@@ -341,7 +341,7 @@
     }
    ],
    [
-    "145",
+    "N0046",
     "bumper",
     3,
     {
@@ -350,19 +350,19 @@
    ]
   ],
   "desk_column_offset": {
-   "101": null,
-   "103": null,
-   "105": null,
-   "109": null,
-   "131": 2,
-   "135": null,
-   "141": 4,
-   "145": null
+   "N0003": null,
+   "N0002": null,
+   "N0005": null,
+   "N0004": null,
+   "N0042": 2,
+   "N0037": null,
+   "N0044": 4,
+   "N0046": null
   },
   "desk_row_offset": {
-   "141": {
+   "N0044": {
     "rows": 1,
-    "from": "133"
+    "from": "N0043"
    }
   },
   "desk_band_shift": {
@@ -414,22 +414,22 @@
     "names_last": true,
     "block_contents_size": 11,
     "optional_block_contents": [
-     "block:103A-105C",
-     "block:113A-117C",
-     "block:115C-119B",
-     "block:117A-119C"
+     "N0166",
+     "N0167",
+     "N0168",
+     "N0169"
     ]
    },
    "Coke": {
     "names_last": true,
     "block_contents_size": 11,
     "optional_block_contents": [
-     "block:133B-135A",
-     "block:133C-141B",
-     "block:135B-137A",
-     "block:135C-143A",
-     "block:139B-141C",
-     "block:141A-145A"
+     "N0170",
+     "N0171",
+     "N0172",
+     "N0173",
+     "N0174",
+     "N0175"
     ]
    }
   },
@@ -442,60 +442,60 @@
   "_helix_to_labels": "The sheets and the Layout Editor panels print a helix track's tag alone, H1 or H2, with no HELIX TO words (owner, 2026-12-29, D1229-fc48). hart's own key, never seen by the plugin: helix_labels.py takes the words off after the drawing is laid out, so no track moves. The CATS desks have desk_helix_to_labels.",
   "_helix_tags": "Helix Outer is H1 and Helix Inner H2 on every sheet. The tracks print their plan names: their McKees Rocks and McKeesport labels (track_labels) were placeholders and went on 2026-12-28 (owner).",
   "mirror": {
-   "141": "A"
+   "N0044": "A"
   },
   "switch_side": {
-   "145": "above",
-   "129": "above",
-   "131": "above"
+   "N0046": "above",
+   "N0041": "above",
+   "N0042": "above"
   },
   "column_offset": {
-   "101": -1,
-   "105": -1,
-   "103": -1,
-   "109": -3,
-   "135": "left",
-   "145": 2
+   "N0003": -1,
+   "N0005": -1,
+   "N0002": -1,
+   "N0004": -3,
+   "N0037": "left",
+   "N0046": 2
   },
   "edits": [
    {
     "op": "flip",
     "switches": [
-     "115",
-     "117",
-     "113",
-     "119"
+     "N0033",
+     "N0036",
+     "N0035",
+     "N0034"
     ]
    }
   ],
   "shorten": [
    [
-    "109",
-    "111"
+    "N0004",
+    "N0006"
    ],
    [
-    "111",
+    "N0006",
     "bumper",
     {
      "leg": "B"
     }
    ],
    [
-    "111",
+    "N0006",
     "bumper",
     {
      "leg": "C"
     }
    ],
    [
-    "145",
+    "N0046",
     "bumper",
     {
      "leg": "B"
     }
    ],
    [
-    "137",
+    "N0038",
     "bumper",
     {
      "leg": "B"
@@ -504,27 +504,27 @@
   ],
   "min_cells": [
    [
-    "109",
-    "115",
+    "N0004",
+    "N0033",
     5
    ],
    [
-    "125",
-    "127",
+    "N0032",
+    "N0040",
     2
    ],
    [
-    "117",
-    "119",
+    "N0036",
+    "N0034",
     2
    ],
    [
-    "109",
-    "111",
+    "N0004",
+    "N0006",
     2
    ],
    [
-    "139",
+    "N0045",
     "bumper",
     5,
     {
@@ -533,8 +533,8 @@
    ]
   ],
   "level_leg": {
-   "103": "C",
-   "111": "C"
+   "N0002": "C",
+   "N0006": "C"
   },
   "station_side": {
    "Kosmos Cement": "top",
@@ -566,7 +566,7 @@
    "Coke": "beside"
   },
   "switch_number_side": {
-   "127": "above"
+   "N0040": "above"
   },
   "band_gap": 112
  }

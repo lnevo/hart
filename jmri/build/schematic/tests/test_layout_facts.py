@@ -20,8 +20,10 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
+hartlib.root.use("tools/hartlib/src/hartlib/layout/tests")
 hartlib.root.use("jmri/build/schematic")
 import check_layout_facts as check  # noqa: E402
+from filled_copy import filled_text  # noqa: E402
 import layout_facts_desks as desks  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
 from hartlib.layout import hand_lists  # noqa: E402
@@ -104,7 +106,7 @@ class LayoutFactsTest(unittest.TestCase):
         data = self.data_copy()
         legs = data / "switches.csv"
         legs.write_text(
-            legs.read_text().replace(
+            filled_text(legs).replace(
                 "1,7,,os:7:A-13C,block:5C-7B,os:7:A-5B,", "1,7,,os:7:A-13C,block:7A-13C,os:7:A-5B,"
             )
         )  # Track Barn
@@ -242,7 +244,7 @@ class LayoutFactsTest(unittest.TestCase):
                 shutil.copy(check.facts.DATA / name, data / name)
         legs = data / "switches.csv"
         legs.write_text(
-            legs.read_text().replace("1,9,,os:9,block:9B-end,block:9C-end,", "1,9,,os:9,block:9C-end,block:9B-end,")
+            filled_text(legs).replace("1,9,,os:9,block:9B-end,block:9C-end,", "1,9,,os:9,block:9C-end,block:9B-end,")
         )  # EH-2 and EH-3 swapped
         out = [m for m in self.failures(data=data) if m.startswith("Switch 9:")]
         self.assertTrue(any("Layout Editor TO10" in m for m in out), out)

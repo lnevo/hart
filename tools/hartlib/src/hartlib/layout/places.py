@@ -51,9 +51,10 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from collections.abc import Callable, Iterable, Mapping
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 from . import paths
+from . import permanent_numbers
 from .device_rows import MasterRow, row_cells
 
 if TYPE_CHECKING:
@@ -118,8 +119,36 @@ class Table:
         return [dict(r, **{COLUMN: self.ids(r[COLUMN])}) if r.get(COLUMN) else dict(r) for r in rows]
 
 
-def _rows(name: str, data: bytes, id_col: str, name_col: str) -> list[tuple[int, str, str, str]]:
-    """(line, id, level, name) of each row of one file's bytes, cells stripped."""
+def control_point_name(switches: Iterable[str]) -> str:
+    """The name of a main or upper control point: CP and its lowest switch number."""
+    return f"CP {min(switches, key=int)}"
+
+
+class _Numbers(NamedTuple):
+    """The permanent numbers that fill a folder's lists, with their bytes, so a cache keyed on it follows them."""
+
+    path: Path
+    data: bytes
+
+    @classmethod
+    def of(cls, folder: Path) -> _Numbers:
+        path = permanent_numbers.beside(folder)
+        return cls(path, _bytes(path))
+
+
+def _switch_name(row: Mapping[str, str], numbers: _Numbers | None, where: str) -> str:
+    cell = row.get("switches")
+    if numbers is None or not cell:
+        return ""
+    now = permanent_numbers.filled(cell, permanent_numbers.read(numbers.path), where)
+    return control_point_name(s.strip() for s in now.split(","))
+
+
+def _rows(
+    name: str, data: bytes, id_col: str, name_col: str, numbers: _Numbers | None
+) -> list[tuple[int, str, str, str]]:
+    """(line, id, level, name) of each row of one file's bytes, cells stripped. A main or upper control point the
+    file gives no name is named by its switches (control_point_name)."""
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError as exc:
@@ -128,14 +157,17 @@ def _rows(name: str, data: bytes, id_col: str, name_col: str) -> list[tuple[int,
     missing = [c for c in (id_col, "level", name_col) if c not in (reader.fieldnames or [])]
     if missing:
         raise _error(f"{name}: no column {', '.join(missing)}")
-    return [
-        (line, (r[id_col] or "").strip(), (r["level"] or "").strip(), (r[name_col] or "").strip())
-        for line, r in enumerate(reader, 2)
-    ]
+    out = []
+    for line, r in enumerate(reader, 2):
+        ident, level, given = ((r[c] or "").strip() for c in (id_col, "level", name_col))
+        if not given and id_col == "cp_id" and level != "1":
+            given = _switch_name(r, numbers, f"{name} line {line}")
+        out.append((line, ident, level, given))
+    return out
 
 
 @lru_cache(maxsize=4)
-def _table(stations: bytes, interlockings: bytes) -> Table:
+def _table(stations: bytes, interlockings: bytes, numbers: _Numbers | None = None) -> Table:
     """The Table of the two files' bytes. A name is one place on the railroad, on every level: ids() turns a name
     into an id with no level to choose by. The one exception is a lower level interlocking named as a station of its own
     level (Brick, Plane, Barn, East End, Princess: the module text), whose name stays the station's. FactsError naming the
@@ -148,7 +180,7 @@ def _table(stations: bytes, interlockings: bytes) -> Table:
         (STATIONS.name, stations, "station_id", "station", STATION_PREFIX),
         (INTERLOCKINGS.name, interlockings, "cp_id", "interlocking", CP_PREFIX),
     ):
-        for line, ident, level, name in _rows(fname, data, id_col, name_col):
+        for line, ident, level, name in _rows(fname, data, id_col, name_col, numbers):
             where = f"{fname} line {line} ({name or 'no name'}, level {level or 'empty'})"
             if not name:
                 raise _error(f"{where}: {name_col} is empty")
@@ -182,9 +214,9 @@ def _bytes(path: Path) -> bytes:
 
 def table(schematic: Path | None = None) -> Table:
     """The places of stations.csv and interlockings.csv in `schematic` (a folder holding both; default the repo's,
-    lists_beside finds a copy's), cached on the bytes of both files."""
+    lists_beside finds a copy's), cached on their bytes and the permanent numbers'."""
     st, il = _files(schematic)
-    return _table(_bytes(st), _bytes(il))
+    return _table(_bytes(st), _bytes(il), _Numbers.of(st.parent))
 
 
 def _map(cell: str, fn: Callable[[str], str]) -> str:
@@ -216,12 +248,12 @@ def _stamp(path: Path) -> tuple[str, int, int]:
 
 @lru_cache(maxsize=8)
 def _switch_places(
-    stations: tuple[str, int, int], interlockings: tuple[str, int, int]
+    stations: tuple[str, int, int], interlockings: tuple[str, int, int], numbers: tuple[str, int, int]
 ) -> tuple[Mapping[tuple[str, str], str], Table]:
     from . import railroad_facts  # it imports level_masts, which imports this module
 
     st_path, il_path = Path(stations[0]), Path(interlockings[0])
-    places = _table(_bytes(st_path), _bytes(il_path))
+    places = _table(_bytes(st_path), _bytes(il_path), _Numbers.of(st_path.parent))
     by_name = places.by_name
 
     def ident_of(name: str, fname: str) -> str:
@@ -255,10 +287,14 @@ def _switch_places(
 def switch_places(schematic: Path | None = None) -> Mapping[tuple[str, str], str]:
     """{(level, switch number): place id}: the lower level's switches by desk area (as the naming station's id), main
     and upper's by interlocking (the module text), from the lists in `schematic` (a folder holding stations.csv and
-    interlockings.csv; default the repo's). Cached on both files' path, mtime and size; a switch given two places
-    stops."""
+    interlockings.csv; default the repo's). Cached on their and the permanent numbers' path, mtime and size; a switch
+    given two places stops."""
+    return _placed(schematic)[0]
+
+
+def _placed(schematic: Path | None) -> tuple[Mapping[tuple[str, str], str], Table]:
     st, il = _files(schematic)
-    return _switch_places(_stamp(st), _stamp(il))[0]
+    return _switch_places(_stamp(st), _stamp(il), _stamp(permanent_numbers.beside(st.parent)))
 
 
 def switch_place(level: str | int, switch: str | int, schematic: Path | None = None) -> str:
@@ -303,8 +339,7 @@ def of(device: MasterRow | Mapping[str, str], schematic: Path | None = None) -> 
     ident = switch_place(row["level"], m.group(1), schematic)
     if not ident:
         return ""
-    st, il = _files(schematic)
-    by_id = _switch_places(_stamp(st), _stamp(il))[1].by_id
+    by_id = _placed(schematic)[1].by_id
     if ident not in by_id:  # switch_places gives only ids of the lists; this guards a stand-in for it
         raise _error(
             f"turnout {row.get('user_name', '?')!r} (level {row['level']}): its switch's place {ident!r} "
