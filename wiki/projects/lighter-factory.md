@@ -67,10 +67,6 @@ Round 1 is analysis, proposals and the small rule cuts. It removes no data and n
 
 Sub-projects 1 to 3:
 
-- The "Ask for more info" button back on the GM card: in work. Nothing on the page sends an info request until then.
-- D1230-3e93: the 63 test files classed as covered by another layer are held until each is checked against the layer that really covers it.
-- D1230-890f: the second pass, per tool, over the 100 test files of the agent tooling (CI narrowing, `ship_tidy`, `ci_pass` full-pass skip, `panelpro_roundtrip`, `job_summary`, `golden_renames`, `land_python` and `land_words`). The owner gets a list before anything is deleted.
-- The owner's answers are awaited on `make drift` (D1230-6995) and on `cats_inspect.py` and `generate_single_card.py` (D1230-6d00); his pick on each was to check use first.
 - `make ready` never runs `factory/ci/guards.sh`.
 - A "Send a ticket" ticket shows only at a session's start and in `make orient`, the line does not name `make ticket-done`, and it drops after 3 days.
 - `sftp` to the Pi passes the subagent guard.
@@ -85,6 +81,13 @@ Sub-projects 1 to 3:
 - `/done` no longer lists the paths that got a high review. They get the depth the `lane` workflow picks unless added to `factory/ci/risky_paths.csv`.
 - A reviewer saw `test_body_file_in_the_hart_cache_accepted` fail in a scratch clone of main. The cause was not looked at.
 - Offered and not started: a golden check that accepts an intended output change, a workflow to review the enforcer list, a workflow to find tests to delete, and an update of the "Lighter factory plan" artifact.
+- Nothing in CI checks the lower level CATS desk hardware addresses against `tables.xml`, or the CTC and ABS discipline on the desks; only hand-run tests and the approval fingerprint do. Adding both to the `layout-runner` check is offered to the owner, not answered.
+- With STS stopped, `add_hart_cars.py` (`sts-helpers`) writes a car to its seed and a later publish never posts it to the running STS; it also exits 1 after the POST when STS assigns a different id. A small `sts-helpers` change is offered, not answered.
+- No program reads `ops/lib/hartops/sts_car_codes.py` (only its test), the `car_type` column of `sts_car_codes.csv`, the `opspro` column of `trains.csv`, or calls `add_masthead` in `hart_pub_styles.py` (only a test).
+- No step builds `generate_operator_sheet.py`.
+- No report lists a master car that is missing from the live STS.
+- Not run on main after the deletions of 2026-12-30: a full `./factory/check.sh`, `make panels CHECK=1` and a real site build.
+- Whether the cuts moved a report-card score shows in the nightly run of 2026-12-30.
 
 Kept by the owner, not open: the AI dispatcher (D1230-4fa6), the mumble bridge (D1230-2862), native SML QA (D1230-6be9), the signal twin's `--probe` (D1230-d34a) and `freeze_wiring.py`. Paused projects are current code held to today's standards; only parked code (`archive/`) is exempt.
 
@@ -100,6 +103,10 @@ Round 1 launched 2026-12-29 16:58. Results come to each lead's own window.
 Rules, controls and tests, 2026-12-30: start-up and `make orient` are shorter (#3613). CI runs one `checks` job without the tool tests (#3627, #3631, #3640). The System Map replaced the organization chart (#3630, #3632, #3634, #3639). Stale text was corrected (#3633, #3635, #3636, #3638, #3641, #3642). The Build times page (#3644), `make capacity` (#3645), the review rule (#3647) and the Build times headline (#3649) landed. The owner's seven picks of 2026-12-30 landed: `panel-tracer` (#3657), `docs/ops/README.md` (#3658), old names (#3659, #3663), `make triage` deleted (#3660), `unit_order.py` removed and no cancel on a failed guard (#3662). The enforcer tests were reviewed and the owner's four choices are carried out (D1230-c7af, #3675).
 
 Later on 2026-12-30: the guard refuses a read-only agent any `ssh` on the Pi (#3670); the `lane` workflow takes outside review findings (#3668); six `docs/ops` files can be edited (#3667); old names are gone from `mast_cells.csv`, the views in `render_le_layout.py` and the signal head builder (#3680, #3676, #3666). The session inbox code and `make inbox-wait` are removed (#3678) and `~/.cache/hart/inbox` is deleted (D1230-bac6); a note with no pick stays a comment (D1230-e417). R1's enforcers stay as they are (D1230-0f70). A failed guard was watched on GitHub (#3665): `guards` turns red, `checks` still runs and `check` is red. The instruction lines that asked for a test with every change are reworded (D1230-98eb, #3684). Deletion round 1 landed in six PRs (D1230-a8a8; #3688, #3689, #3692, #3693, #3696, #3698). The code card is `v3` and takes no points off a file with no test (#3690). The evolution film scripts are kept, and are not run or added to unless the owner asks (#3697); `admin_contrast` stays deleted (D1230-ad4a).
+
+Afternoon of 2026-12-30: the "Ask for more info" button is back on the GM card (#3701). The second pass over the factory tool tests landed (D1230-890f): trims (#3703, #3704, #3706), with the PanelPro round trip and `tables_roundtrip` retired, and CI narrowing, the deploy gate's skip on CI's full pass and `job_summary` retired (#3707), so a red PR's checks page no longer names the failed job; the log does. The 63 "covered" files were checked (D1230-3e93): 4 deleted (#3706), 9 kept, 50 covered only in part, and those 50 are trimmed (D1230-8147; #3710, #3712, #3716). `make drift` and the single card script are deleted (D1230-0bed, D1230-6321; #3708); `cats_inspect.py` is kept (D1230-4514). `make cost` is retired (#3714), which replaces the owner's 2026-12-27 "stays". Restored on the owner's picks: #3711 (D1230-a04c: withdrawn rulings, the housekeeping line in `make orient`, one writer per file, lane review depth; D1230-2b25: PanelPro stop signals) and #3713 (D1230-bd22: admin missing-key checks). `sts_push.py` refuses a reversed min and max (#3709), and `bin/cars publish` no longer stamps a car as sent when the running STS does not list it (#3715). The film scripts' `--site` repair stays (owner, 2026-12-30).
+
+Every trim PR of 2026-12-30 had cases restored after an itemised review: a builder's `--check` and golden pass again once an edited builder's output is regenerated, so a case that pins a specific value can be the only guard. Use `pr-reviewer` with an itemising brief for a deletion PR.
 
 Ways of working closed 2026-12-30. The state of who works on what is in the job and lead records (#3591, #3593, #3599, #3600, #3605). Small jobs run on the Mac or headless on Windows; Cloud Engineer 1 takes work only when both are busy (#3607, #3622). The Windows Engineer code is out of `make clear-engineer`, and `make job-close` ends a remote job (#3625).
 

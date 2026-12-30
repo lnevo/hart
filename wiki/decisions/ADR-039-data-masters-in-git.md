@@ -74,6 +74,8 @@ Consequences: a programming session on the Pi needs `make roster-pull` and a mer
 
 The owner dropped the read-only SQLite of item 6 on 2026-12-08; it is not deferred. Phase 2 restarts with drift reports only, planned in [data phase 2](../projects/data-phase2.md). A database as master stays conditional on several people editing records at once.
 
+2026-12-30: the owner retired `make drift`, the drift report (D1230-0bed, #3708).
+
 ## Amendment 2026-12-23: the value layers (moved from the rulebook)
 
 A device's values come from three layers, always in this order: generated, then the owner's, then frozen wiring, and a non-empty owner value always wins ([ADR-033](ADR-033-generated-then-owner.md); was R51).
