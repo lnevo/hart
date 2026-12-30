@@ -39,6 +39,9 @@ def start(ln: dict[str, Any], waited: Mapping[str, str], cell: str, now: datetim
     return "", f"after {', '.join(named)}"
 
 
+CHANNEL_PR = 2780  # why: the Cloud crew's channel is an open PR that is never merged, so it is never up next
+
+
 def build(
     projects: list[dict[str, Any]],
     open_prs: list[dict[str, Any]],
@@ -59,6 +62,7 @@ def build(
         waited = {r: "" for r, s in states.items() if state_kind(s) == "open" and r.casefold() not in begun}
         waited |= {ln["id"]: ln.get("eta_at") or "" for ln in lanes if ln.get("status") in OPEN}
         still = sorted((ln for ln in lanes if ln.get("status") in OPEN), key=lambda ln: place(ln["id"], rows))
+        still = [ln for ln in still if list(ln.get("prs") or ()) != [CHANNEL_PR]]
         for order, ln in enumerate(still):
             prs = [n for n in ln.get("prs") or () if n in urls]
             prio = ln.get("prio")
