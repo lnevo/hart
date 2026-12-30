@@ -9,7 +9,9 @@
 
 ## Plan file
 
-`HART-56I-Track.any`, kept outside the repo, frozen by the owner on 2026-12-28 (D1228-959b). The work so far was done on 5.6E, and the track is the same ([comparison](../projects/plan-56e.md#the-plan)).
+`HART-56I-Track.any`, kept outside the repo, frozen by the owner on 2026-12-28 (D1228-959b). Its sha256 starts `6384ae7fd1c2f0ff`, and it has 329 parts in one piece. The file from before the Legacy pieces were removed is kept beside it as `HART-56I-Track-withLegacy.any`.
+
+The work was started on 5.6E, and the track is the same: the plugin's plan reader, run before the Legacy pieces were removed, found all 373 track parts, 386 connections, 36 open ends and three connected pieces equal. Scenery was not compared. The desktop AnyRail check of the full revision that the plan's notes ask for is the owner's and is not done.
 
 ## Context
 
