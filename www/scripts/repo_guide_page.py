@@ -22,20 +22,23 @@ prepare_site.py fills the built copy on every site build.
 from __future__ import annotations
 
 import argparse
-import configparser
 import csv
 import html
 import re
 import subprocess
 import sys
-from collections.abc import Iterable
 from pathlib import Path
 from typing import TypedDict
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib.root import REPO_ROOT  # noqa: E402
+
+hartlib.root.use("jmri/build/site")
+import page_values  # noqa: E402
+import repo_guide_facts  # noqa: E402
 
 ROOT = REPO_ROOT
 PAGE_REL = "library/repository-guide.html"
@@ -208,21 +211,6 @@ class Facts(TypedDict):
     ops: int
 
 
-def _git(*args: str, root: Path) -> str:
-    return subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True, text=True).stdout
-
-
-def _index(root: Path) -> list[str]:
-    """Every path in git's index: what the next commit holds, so check.sh before a commit sees what CI will."""
-    return [p for p in _git("ls-files", "-z", root=root).split("\0") if p]
-
-
-def _dirs(files: list[str], under: str) -> set[str]:
-    """The folders directly under `under` ("" for the top) that hold an indexed file."""
-    depth = under.count("/")
-    return {p.split("/")[depth] for p in files if p.startswith(under) and p.count("/") > depth}
-
-
 def word(n: int) -> str:
     return WORDS[n] if n < len(WORDS) else str(n)
 
@@ -236,44 +224,27 @@ def _covered(what: str, found: set[str], listed: set[str]) -> None:
 
 def facts(root: Path = ROOT) -> Facts:
     """Read every fact the page shows, stopping on any folder, submodule or module the descriptions do not cover."""
-    files = _index(root)
-    tracked = {d for d in _dirs(files, "") if not d.startswith(".")}
+    return described(repo_guide_facts.gather(root))
+
+
+def described(v: repo_guide_facts.Values) -> Facts:
+    """The page's facts from the checkout's names, stopping on any the descriptions do not cover."""
+    tracked = set(v["folders"])
     listed = {k for k, (in_git, _) in FOLDERS.items() if in_git}
     _covered("top-level folders differ from FOLDERS in repo_guide_page.py", tracked, listed)
 
-    gm = configparser.ConfigParser()
-    gm.read_string(_git("show", ":.gitmodules", root=root))
-    subs = [gm[s]["path"] for s in gm.sections()]
+    subs = v["submodules"]
     outside = [p for p in subs if not p.startswith("external/")]
     if outside:
         raise PageError("submodules outside external/: %s; the page says all live there" % outside)
     names = {p.split("/", 1)[1] for p in subs}
     _covered("submodules differ from SUBMODULES in repo_guide_page.py", names, set(SUBMODULES))
 
-    tree = _dirs(files, "jmri/layouts/hart/")
     tree_listed = {d for key in LAYOUT_TREE for d in key}
-    _covered("jmri/layouts/hart/ folders differ from LAYOUT_TREE in repo_guide_page.py", tree, tree_listed)
-    lib = "tools/hartlib/src/hartlib/"
-    ops_lib = "ops/lib/hartops/"  # why: Operations' modules, once hartlib.ops: described with the hartlib modules
-    mods = {
-        Path(p).stem for p in files if p.startswith(lib) and p.endswith(".py") and p[len(lib) :].count("/") <= 1
-    } | {Path(p).stem for p in files if p.startswith(ops_lib) and p.endswith(".py") and "/" not in p[len(ops_lib) :]}
-    mods -= {"__init__"}
+    _covered("jmri/layouts/hart/ folders differ from LAYOUT_TREE in repo_guide_page.py", set(v["layout"]), tree_listed)
     covered = set(HARTLIB_MAIN) | set(HARTLIB_PARTS) | set(HARTLIB_OTHER)
-    _covered("hartlib modules differ from repo_guide_page.py", mods, covered)
-
-    found = counts(files)
-    return Facts(subs=len(names), scripts=found["scripts"], ops=found["ops"])
-
-
-def counts(files: Iterable[str]) -> dict[str, int]:
-    # why: a pure function of the file list, so the golden check (factory/pipeline/golden_counts.py) can run it
-    files = list(files)
-    return {
-        # why: files directly in scripts/, not its tests or speedmatch folders
-        "scripts": sum(1 for p in files if p.startswith("jmri/layouts/hart/scripts/") and p.count("/") == 4),
-        "ops": sum(1 for p in files if p.startswith("jmri/layouts/hart/operations/") and p.endswith(".xml")),
-    }
+    _covered("hartlib modules differ from repo_guide_page.py", set(v["modules"]), covered)
+    return Facts(subs=len(names), scripts=v["scripts"], ops=v["ops"])
 
 
 def regions(f: Facts) -> dict[str, str]:
@@ -327,11 +298,11 @@ def fill(page: str, f: Facts) -> str:
     return out
 
 
-def write(www: Path, root: Path = ROOT) -> bool:
+def write(www: Path, package: Path | None = None) -> bool:
     """Fill the page under www; True when it changed."""
     path = Path(www) / PAGE_REL
     old = path.read_text(encoding="utf-8")
-    new = fill(old, facts(root))
+    new = fill(old, described(page_values.get("repository-guide", PageError, package)))
     if new != old:
         path.write_text(new, encoding="utf-8")
     return new != old

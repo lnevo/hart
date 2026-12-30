@@ -132,9 +132,9 @@ ALLOWED: dict[str, dict[str, str]] = {
     "www/scripts/archive_catalogue.py": {"archive_catalogue.csv": OWN},
     "www/scripts/build_layout_docs.py": {"layout_docs_labels.csv": OWN},
     "jmri/build/site/build_layout_index.py": {"stations.csv": THROUGH, "switches.csv": THROUGH},
+    "jmri/build/site/tables_facts.py": {"switches.csv": THROUGH},
     "www/scripts/repo_guide_page.py": {"repo_guide_submodules.csv": OWN},
     "www/scripts/system_map_page.py": {"system_map_domains.csv": OWN},
-    "www/scripts/tables_facts.py": {"switches.csv": THROUGH},
 }
 
 # Jython inside JMRI that reads a data file: it cannot import hartlib. Every other Jython script names none (it reads

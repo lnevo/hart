@@ -14,6 +14,7 @@ import hartlib.root  # noqa: E402
 SCRIPTS = hartlib.root.REPO_ROOT / "www/scripts"
 hartlib.root.use("www/scripts")
 import jmri_additions_page as ja  # noqa: E402
+import jmri_additions_facts as jaf  # noqa: E402
 from hartlib.layout import bands  # noqa: E402
 
 
@@ -38,27 +39,27 @@ class JmriAdditions(unittest.TestCase):
             skip = shutil.ignore_patterns("__pycache__")  # why: other test jobs write there during the copy
             for part in ("jmri", "tools"):
                 shutil.copytree(ja.ROOT / part, root / part, symlinks=True, ignore=skip)
-            (root / ja.TABLES).write_text("<layout-config>", encoding="utf-8")
+            (root / jaf.TABLES).write_text("<layout-config>", encoding="utf-8")
             with self.assertRaisesRegex(ja.PageError, "does not parse"):
                 ja.facts(root)
 
     def test_lcos_heads_follow_the_coordinators_rule(self):
-        rule = ja._lcos(ja.ROOT)
+        rule = jaf._lcos(ja.ROOT)
         self.assertEqual(
             Path(rule.is_head.__code__.co_filename).resolve(), (ja.ROOT / "jmri/scripts/sml_lcos.py").resolve()
         )  # no copy
         self.assertEqual(
-            ja.lcos_heads("IF$shsm:basic:one-searchlight(IH432)", rule), ["IH432"]
+            jaf.lcos_heads("IF$shsm:basic:one-searchlight(IH432)", rule), ["IH432"]
         )  # node 4, signal 32: 6LB's head
-        self.assertEqual(ja.lcos_heads("IF$shsm:basic:two-searchlight(IH432)(IH433)", rule), ["IH432", "IH433"])
+        self.assertEqual(jaf.lcos_heads("IF$shsm:basic:two-searchlight(IH432)(IH433)", rule), ["IH432", "IH433"])
         self.assertEqual(
-            ja.lcos_heads("IF$shsm:basic:one-searchlight(IH431)", rule), []
+            jaf.lcos_heads("IF$shsm:basic:one-searchlight(IH431)", rule), []
         )  # signal 31 is below the LCOS range
         self.assertEqual(
-            ja.lcos_heads("IF$shsm:basic:one-searchlight(IH932)", rule), []
+            jaf.lcos_heads("IF$shsm:basic:one-searchlight(IH932)", rule), []
         )  # node 9 is not an octal number
-        self.assertEqual(ja.lcos_heads("IF$vsm:basic:one-low($1001)", rule), [])  # a lower level mast has no heads
-        self.assertEqual(ja.lcos_heads("IF$shsm:basic:one-low(IH:HART:C1:4RA)", rule), [])  # an internal head
+        self.assertEqual(jaf.lcos_heads("IF$vsm:basic:one-low($1001)", rule), [])  # a lower level mast has no heads
+        self.assertEqual(jaf.lcos_heads("IF$shsm:basic:one-low(IH:HART:C1:4RA)", rule), [])  # an internal head
 
     def test_every_listed_script_reaches_a_host(self):
         hosts = self.facts["hosts"]
@@ -84,17 +85,17 @@ class JmriAdditions(unittest.TestCase):
         self.addCleanup(shutil.rmtree, tmp)
         coordinator = [
             p.relative_to(ja.ROOT).as_posix()
-            for script in (ja.COORDINATOR, ja.PANEL_STATUS)
-            for p in ja.coordinator.files(ja.ROOT / script)
+            for script in (jaf.COORDINATOR, jaf.PANEL_STATUS)
+            for p in jaf.coordinator.files(ja.ROOT / script)
         ]
-        for rel in coordinator + [ja.JYTHON_LIST, ja.JYTHON_READER]:
+        for rel in coordinator + [jaf.JYTHON_LIST, jaf.JYTHON_READER]:
             (tmp / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ja.ROOT / rel, tmp / rel)
         return tmp
 
     def test_every_host_follows_the_one_jython_list(self):
         tmp = self.listing_copy()
-        listing = tmp / ja.JYTHON_LIST
+        listing = tmp / jaf.JYTHON_LIST
         text = listing.read_text(encoding="utf-8")
         listing.write_text(
             text.replace(
@@ -102,7 +103,7 @@ class JmriAdditions(unittest.TestCase):
             ),
             encoding="utf-8",
         )
-        hosts = ja.host_lists(tmp)
+        hosts = jaf.host_lists(tmp)
         for host in ("Pi", "Windows", "Mac"):  # a startup row is every host's
             self.assertIn("mimic_relay.py", hosts[host], host)
         self.assertNotIn("sml_beans.py", hosts["Pi"])  # a sibling row is a part, not a script
@@ -112,32 +113,32 @@ class JmriAdditions(unittest.TestCase):
             ),
             encoding="utf-8",
         )
-        hosts = ja.host_lists(tmp)
+        hosts = jaf.host_lists(tmp)
         self.assertIn("mimic_relay.py", hosts["Pi"])  # a macpi row is the Mac's and the Pi's, not Windows'
         self.assertIn("mimic_relay.py", hosts["Mac"])
         self.assertNotIn("mimic_relay.py", hosts["Windows"])
         listing.write_text(text, encoding="utf-8")
-        hosts = ja.host_lists(tmp)
+        hosts = jaf.host_lists(tmp)
         self.assertIn("mimic_relay.py", hosts["Pi"])  # a pi row is the Pi's alone
         self.assertNotIn("mimic_relay.py", hosts["Mac"] | hosts["Windows"])
         listing.write_text(text + "module jmri/scripts/x.py\n", encoding="utf-8")
         with self.assertRaisesRegex(ja.PageError, "unknown role 'module'"):
-            ja.host_lists(tmp)
+            jaf.host_lists(tmp)
 
     def test_coordinator_modules_are_parts_not_scripts(self):
-        parts = ja._siblings(ja.ROOT)
+        parts = jaf._siblings(ja.ROOT)
         self.assertIn("sml_beans.py", parts)
         self.assertIn("panel_status_turnouts.py", parts)  # panel_status.py's PARTS are parts too
         for host, names in self.facts["hosts"].items():
-            self.assertFalse(names & parts, host)
+            self.assertFalse(set(names) & parts, host)
         tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, tmp)
-        (tmp / ja.COORDINATOR).parent.mkdir(parents=True)
-        shutil.copy(ja.ROOT / ja.COORDINATOR, tmp / ja.COORDINATOR)  # the script without its modules
+        (tmp / jaf.COORDINATOR).parent.mkdir(parents=True)
+        shutil.copy(ja.ROOT / jaf.COORDINATOR, tmp / jaf.COORDINATOR)  # the script without its modules
         with self.assertRaisesRegex(ja.PageError, "no .py beside it"):
-            ja._siblings(tmp)
+            jaf._siblings(tmp)
         with self.assertRaisesRegex(ja.PageError, "sml_lcos.py: missing"):
-            ja._lcos(tmp)
+            jaf._lcos(tmp)
 
     def test_every_part_of_a_split_script_is_on_the_page(self):
         for script, parts in self.facts["parts"].items():

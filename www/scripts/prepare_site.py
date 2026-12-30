@@ -41,6 +41,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("www/scripts", "jmri/build/site")
 import build_tables_browser  # noqa: E402
 import site_package  # noqa: E402
+import page_values  # noqa: E402
 import site_sources  # noqa: E402
 import repo_guide_page  # noqa: E402
 import jmri_additions_page  # noqa: E402
@@ -277,36 +278,45 @@ def _leaks_in(suffix: str):
     return scan
 
 
-def _fill_agents_page(dest_root: Path) -> None:
-    # why: the committed pages hold no counts and no skill or agent lists, so one that cannot be read stops the build
-    for page in (agents_page, system_map_page):
-        if (dest_root / page.PAGE_REL).is_file():
-            try:
-                page.write(dest_root)
-            except (agents_page.PageError, system_map_page.PageError) as exc:
-                raise PortalBuildError(str(exc)) from exc
+def _fill_agents_page(dest_root: Path, package: Path | None = None) -> None:
+    # why: the committed page holds no counts, so a count that cannot be read stops the build
+    if (dest_root / agents_page.PAGE_REL).is_file():
+        try:
+            agents_page.write(dest_root, package)
+        except agents_page.PageError as exc:
+            raise PortalBuildError(str(exc)) from exc
 
 
-def _refresh_tables_page(dest_root: Path) -> None:
+def _fill_system_map(dest_root: Path) -> None:
+    # why: the committed page holds no skill or agent lists, so one that cannot be read stops the build
+    if (dest_root / system_map_page.PAGE_REL).is_file():
+        try:
+            system_map_page.write(dest_root)
+        except system_map_page.PageError as exc:
+            raise PortalBuildError(str(exc)) from exc
+
+
+def _refresh_tables_page(dest_root: Path, package: Path | None = None) -> None:
     """Fill the tables file page from tables.xml (its browser data is a built page, _build_pages), and fill the
     repository guide's lists and counts from the checkout, so the published copies always describe
     the current files even when the committed ones are stale."""
     if (dest_root / build_tables_browser.PAGE_REL).is_file():
         try:
-            build_tables_browser.write_page(dest_root)
+            build_tables_browser.write_page(dest_root, package)
         except build_tables_browser.BrowserDataError as exc:  # the page and tables.xml disagree: stop the build
             raise PortalBuildError(str(exc)) from exc
-    _fill_agents_page(dest_root)
+    _fill_agents_page(dest_root, package)
+    _fill_system_map(dest_root)
     if (dest_root / repo_guide_page.PAGE_REL).is_file():
         # A repo change the guide does not describe yet must not stop a website deploy: keep the committed page and
         # say why. factory/check.sh (repo-guide) fails on the same thing, so it is fixed before the next merge.
         try:
-            repo_guide_page.write(dest_root)
+            repo_guide_page.write(dest_root, package)
         except (repo_guide_page.PageError, subprocess.CalledProcessError, OSError) as e:
             print("WARNING: repository guide not refilled, the committed copy is published: %s" % e)
     if (dest_root / jmri_additions_page.PAGE_REL).is_file():
         try:
-            jmri_additions_page.write(dest_root)
+            jmri_additions_page.write(dest_root, package)
         except (jmri_additions_page.PageError, OSError, ValueError) as e:
             print("WARNING: JMRI additions page not refilled, the committed copy is published: %s" % e)
 
@@ -325,7 +335,8 @@ def _pages_from_package(dest: Path, package: Path) -> bool:
     would be committed again, or named in the manifest), or when a written view does not read back as built: a build
     never publishes a stale or missing page in its place."""
     packed = {rel: make for rel, make in BUILT_PAGES.items() if rel in site_package.VIEWS}
-    made, failed = site_package.build_folder(package, packed, TRACKED_PAGES, sources=False)
+    pages = [name for name, (page, _) in page_values.PAGES.items() if (dest / page).is_file()]
+    made, failed = site_package.build_folder(package, packed, TRACKED_PAGES, sources=False, pages=pages)
     if failed:
         print("\n".join(failed), file=sys.stderr)
         return False
@@ -512,6 +523,10 @@ def _prepare_pages(args: argparse.Namespace) -> int:
             out = dest / rel
             out.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2((package if rel.as_posix() in manifest else PORTAL) / rel, out)
+        if agents_page.PAGE_REL in rels:
+            page_values.write(package, ["agents"])
+            _fill_agents_page(dest, package)
+        _fill_system_map(dest)
     _scrub_site_json(dest)
     _strip_external_data(dest)
     if grid := [
@@ -524,7 +539,6 @@ def _prepare_pages(args: argparse.Namespace) -> int:
         # why: what they change; the marks are the late photo stage's own tests for a page it rewrites
         print(f"--pages: {', '.join(grid)} shows a picture, video or card grid; build the whole site", file=sys.stderr)
         return 3
-    _fill_agents_page(dest)
     _strip_local_only_pages(dest)
     portal_nojs.nojs_stage(dest)
     _add_head_tags(dest)
@@ -577,7 +591,7 @@ def _prepare_stages(args: argparse.Namespace, dest: Path, package: Path) -> int:
     with part("sessions"):
         portal_sessions.sessions_stage(dest, PORTAL.parent, strict=args.require_mirrors)
     with part("tables-page"):
-        _refresh_tables_page(dest)
+        _refresh_tables_page(dest, package)
     _scrub_site_json(dest)
     with part("photo-early", always=True):
         early_stamp, early_files, reused = _photo_early(dest, args.full)
