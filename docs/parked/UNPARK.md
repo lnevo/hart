@@ -152,7 +152,7 @@ and 131B; `helix_stops`, removed the same day). To bring stations back, the owne
 (the stations topic), then sets `stop` to `yes` in `devices_field.csv` (for a generated row, in its builder) and puts "; stop" back in those rows'
 `jmri_comment`; `check_device_master.py` and `audit_panel_contracts.py` hold `tables.xml` to the column.
 
-Put back with it: `audit_panel_contracts.py` `EXPECTED_GRAPH`, the counts in `panelpro_smoke_test.py`, the two
+Put back with it: `audit_panel_graph.py` `expected_graph`, the counts in `panel_counts.json`, the two
 checks taken out of `factory/check.sh` (`reconcile_dispatcher_stations.py --check --no-sync` and
 `parked/polish_hart_layout_editor.py --check`), the South Yard `lamp_columns` in `preferences.json[lower]`
 `le_labels`, and the station clusters as plugin `extras`.
@@ -196,7 +196,7 @@ second computer, which runs the longer checks). Normal runs print none of these 
 | 11 | `factory/check.sh` | `reconcile_dispatcher_stations.py --check --no-sync` and `parked/polish_hart_layout_editor.py --check` taken out (both printed SKIPPED); `parked/tests/test_occupancy_lamps_display_only.py` out of the suite | Dispatcher, lamps | put back (section 2) |
 | 12 | `jmri/build/schematic/check_layout_facts.py:731` | the `mast_cells.csv` check against the USS board grid is off while the board is parked | USS | runs again on unpark; `mast_cells.csv` needs the ADR-024 masts first |
 | 13 | `factory/audit/check_name_copies.py:76`-`:111` (`ALLOW`) | old names allowed in `tables_parked.xml`, `dispatcher/traininfo/`, `ctc/GUIObjects.xml`, `data/mast_cells.csv`, `discover_nx.py`, `nx_contract.py`, `parked/apply_nx_layer.py`, `retired_virtual_masts.csv`, `ctc_logic_smoke.py`, `parked/build_ctc_full_15col.py` | all | each entry goes when its file is regenerated with current names |
-| 14 | `jmri/layouts/hart/scripts/audit_panel_contracts.py` `EXPECTED_GRAPH`, `panelpro_smoke_test.py` | expect 0 sections and transits and no parked window while parked | Dispatcher, USS, NX | put the counts back |
+| 14 | `jmri/layouts/hart/scripts/audit_panel_graph.py` `expected_graph`, `panelpro_smoke_test.py` | expect 0 sections and transits and no parked window while parked | Dispatcher, USS, NX | put the counts back |
 | 15 | `jmri/layouts/hart/parked/tables_parked.xml` | the snapshot matches the 3bd3ac64 geometry (helix unjoined, the throats still there) | all | refresh by Stage 1 or NX Discover in a sandbox, as data the build takes in |
 | 16 | `jmri/layouts/hart/parked/dispatcher/traininfo/` (374 files) | name the 3bd3ac64 transits and the masts of that day | Dispatcher | regenerate after Stage 1 on the rule-built masts |
 | 17 | `jmri/layouts/hart/parked/lower_panel_lamps.json` | one block is gone from the device master: `Track K-1 West` (a throat block, dropped 2026-11-20) | lamps, Dispatcher | restore the throat or move the lamp to Track K-1 |
@@ -209,8 +209,6 @@ second computer, which runs the longer checks). Normal runs print none of these 
 | 24 | `wiki/pipelines/public-names.md:23` | lists `check_bean_comments.py` as a step that writes comments | Dispatcher | update with the Stage 1 rebuild |
 | 25 | `archive/code/parked/DISPATCHER_LAYOUT_HOOPS.md:75` | says the Stage 1 wrapper restores bean comments through `refresh_bean_comments.py` | Dispatcher | update with the Stage 1 rebuild |
 | 26 | `jmri/layouts/hart/parked/ctc/DISPATCHER_GUIDE.md:62`, `:63`, `:140` | Digicon-era OS names "OS K-2", "OS McKeesport", "OS K-1", "OS McKees Rocks"; today OS Switch 37 and OS Switch 39 | USS | rename with the guide when the machine returns |
-| 27 | `docs/ctc/TURNOUT_STATE_SOURCES.md:11`, `:12`, `:43`, `:44`, `:59` | the same Digicon-era OS names for switches 114 and 115 | USS | rename to OS Switch 37 and 39 |
-| 28 | `docs/ctc/SIGNAL_FACING.md:100` | "OS McKees Rocks/OS McKeesport" | USS | rename to OS Switch 37 and 39 |
 | 29 | `archive/code/parked/apply_nx_layer.py`, `run_nx_discover.sh` | write `tables.xml` directly | NX | rebuild (section 2) |
 | 30 | `archive/code/parked/discover_nx.py`, `parked/polish_hart_layout_editor.py` | read block sensors by the `BS ` prefix | NX, Dispatcher | Jython may keep it; CPython takes the role from the device master (ADR-030) |
 

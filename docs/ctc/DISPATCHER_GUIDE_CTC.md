@@ -127,10 +127,10 @@ line is the one waiting for a clear path; delete or reorder from this dialog.
 
 **Good HART examples:**
 
-- NVL clears Princess; you stack the **return** move through 113 before the plant is free.
+- NVL clears Princess; you stack the **return** move through 35 before the plant is free.
 - D749 will need a **South Yard setout** right after clearing OS Barn — stack it while the
   train is still east of the plant.
-- Opposing meets at East End: stack the second train’s route while the first occupies 111/112.
+- Opposing meets at East End: stack the second train’s route while the first occupies 23/33.
 
 **Cautions:**
 
@@ -211,9 +211,9 @@ feature — verbal permission).
    the schematic.
 5. **Use stacking for choreography**, **fleeting for parades**, **call-on for joins** — not
    interchangeably.
-6. **West Yard ladder (116 / 103) and South Yard Switch 17** are **yard
+6. **West Yard ladder (13 / 15) and South Yard Switch 17** are **yard
    territory** — no CTC homes. Westbound into OS Barn from the yard lead is the
-   **T6** dwarf on the 117 plant. K-stub tracks are restricted speed beyond
+   **T6** dwarf on the 7 plant. K-stub tracks are restricted speed beyond
    the dwarfs, prepared to stop.
 7. **Refresh Screen** is safe after glitches; avoid **Refresh Layout** during ops (pushes
    panel state at JMRI).
