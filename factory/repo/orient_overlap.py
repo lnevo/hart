@@ -33,7 +33,7 @@ BASE = "origin/main"
 T = TypeVar("T")
 GIT_TIMEOUT = 20
 WORKERS = 8  # worktrees read side by side
-SHORT_PATHS = 3  # paths named on the --short line, then "and N more"
+SHORT_PATHS = 3  # paths named on a lane overlap line, then "and N more"
 
 
 class OverlapError(Exception):
@@ -301,18 +301,8 @@ def lane_text(prefix: str, items: list[Overlap]) -> str:
 
 
 def short_line(rep: OverlapReport) -> list[str]:
-    """One line for the session-start hook, or none when no file is changed in two places. Lane overlaps (one lane
-    prefix's branches only) follow the clashes on the same line, one part per prefix."""
-    lanes = "; ".join(lane_text(p, items) for p, items in sorted(rep.lanes.items()))
-    if not rep.clashes:
-        if lanes:
-            return [f"Overlap: none between lane prefixes; within one: {lanes}; make orient"]
-        return [f"Overlap: not checked in part ({len(rep.notes)} note(s)); make orient"] if rep.notes else []
-    named = "; ".join(f"{o.path}: {', '.join(o.places)}" for o in rep.clashes[:SHORT_PATHS])
-    more = f"; and {len(rep.clashes) - SHORT_PATHS} more" if len(rep.clashes) > SHORT_PATHS else ""
-    count = len(rep.clashes)
-    within = f"; within one lane prefix: {lanes}" if lanes else ""
-    return [
-        f"Overlap: {count} file{'s' if count > 1 else ''} changed in two or more places ({named}{more}){within}; "
-        f"make orient"
-    ]
+    """One line for the session-start hook, or none when no file is changed in two places."""
+    count = len(rep.clashes) + sum(map(len, rep.lanes.values()))
+    if count:
+        return [f"Overlap: {count} file{'s' if count > 1 else ''} changed in two or more places; make orient"]
+    return [f"Overlap: not checked in part ({len(rep.notes)} note(s)); make orient"] if rep.notes else []

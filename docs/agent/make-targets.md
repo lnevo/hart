@@ -150,7 +150,7 @@ Fallback for a stuck session, run from another session. It types `/clear` and Re
 
 `make clear-engineer NAME="Cloud Engineer 2" IDLE=yes`
 
-Clears a cloud or Windows Engineer between jobs, for the Dispatcher and project leads. `IDLE=yes`, for a cloud Engineer only, is your word that no order was sent to it since its last result. It refuses on an open job in its notes, a newest comment for it on PR 2780 that is not its result, a busy pane or a set operating flag. The proof after it is in the `cloud-engineer` skill.
+Clears a cloud or Windows Engineer between jobs, for project leads. `IDLE=yes`, for a cloud Engineer only, is your word that no order was sent to it since its last result. It refuses on an open job in its notes, a newest comment for it on PR 2780 that is not its result, a busy pane or a set operating flag. The proof after it is in the `cloud-engineer` skill.
 
 ## Owner decisions
 
@@ -208,7 +208,7 @@ Closes an owner ticket once handled, so orient, the session-start bulletin and t
 
 `make orient [VERBOSE=1]`
 
-Who works on what: worktrees in progress, the Leads line, operating flag, last deploys, open PRs, what waits to be pulled in, launches by pool from the launch log. It refreshes the in-flight list the edit guard reads. The hosts' detail lines and overlap past 5 files go to the full report (`~/.cache/hart/logs/orient-<folder>.log`); `VERBOSE=1` prints it all.
+Who works on what: worktrees in progress, the Leads line, operating flag, last deploys, open PRs, what waits to be pulled in, launches by pool from the launch log. It refreshes the in-flight list the edit guard reads. Owner answers, idle worktrees, the hosts' detail lines and overlap past 3 files are counts here and go to the full report (`~/.cache/hart/logs/orient-<folder>.log`); `VERBOSE=1` prints it all.
 
 ### jobs
 

@@ -7,9 +7,9 @@ at a time (one_sweep). That run calls factory/ship.py sweep from the session's w
 keeps; it runs in the project itself, so the sweep finds the project in use too. The sweep runs under TIMEOUT; no
 removal starts after BUDGET, which leaves each removal TIMEOUT - BUDGET seconds, so a long backlog waits for the next
 sweep, or `make housekeeping`, instead of being cut off mid-delete. At session start it starts factory/repo/orient.py
---short (claims and worktrees in progress, no network) and factory/agent/lanes.py status --short (lanes from the job
-records, lead and ETA warnings). Their lines come first in the session context. The last finished sweep reaches it as
-one summary line with its time (LAST; what was removed and kept, naming only the worktrees that need a look); its full
+--short (counts of what is in progress, no network) and factory/agent/lanes.py status --short (the lanes and warnings
+of the session's own project). Their lines come first in the session context. The last finished sweep reaches it as
+one summary line with its time (LAST; how many were removed, kept and need a look); its full
 lines go to LOG in the main checkout, which the summary names. At session start it also checks the project's Claude
 Code auto-memory folder (memory_folder; file reads only) and adds at most one warning line (memory_line). After a
 /clear of a session that ran make clear-ready it gives its recap (clear_recap). A failure is one line; it never exits 2.
@@ -70,7 +70,7 @@ def main() -> int:
     trim_block_log()
     context = linked
     orient = start_orient(project, cwd)
-    lanes = start_lanes(project)
+    lanes = start_lanes(project, args=("status", "--short", "--session", str(data.get("session_id") or "")))
     unlanded = start_unlanded(project)
     if unlanded is not None:
         context = unlanded_lines(*unlanded) + context
@@ -150,7 +150,7 @@ def session_line(project: str, data: dict) -> list[str]:
     try:
         mod = load("hart_session_line_for_sweep", script)
         sid = str(data.get("session_id") or "")
-        if hasattr(mod, "started"):  # why: resets the tab title and logs a /clear for the desk
+        if hasattr(mod, "started"):  # why: resets the tab title and logs a /clear
             mod.started(sid, str(data.get("source") or ""))
         lines = [mod.line(sid, Path(project))]
     except Exception as err:  # noqa: BLE001 - the session start never fails on this line
@@ -221,7 +221,7 @@ def orient_lines(proc: subprocess.Popen | str, started: float) -> list[str]:
         lines = [l for l in err.splitlines() if l.strip()]
         message = next((l for l in lines if l.startswith("orient:")), lines[-1] if lines else f"exit {proc.returncode}")
         return [f"Orient failed: {message.strip()}; run make orient"]
-    return ["Who is working on what (make orient for PRs, deploys and the operating flag):", *out.splitlines()]
+    return ["Who is working on what (make orient for the detail):", *out.splitlines()]
 
 
 def start_inflight(project: str) -> list[str]:
@@ -396,16 +396,16 @@ def sweep_lines(project: str, cwd: str, keep_open: tuple[int, ...] = ()) -> Line
 
 
 def summary(swept: list[str]) -> str:
-    """One line: how many worktrees were removed and kept, naming those kept for a look (not the ones a later sweep
-    removes by itself)."""
+    """One line: how many worktrees were removed and kept, and how many of those need a look (a later sweep removes
+    the others by itself)."""
 
     def count(lines: list[str], word: str) -> int:
         return sum(1 for l in lines if l.startswith(word + " "))
 
-    look = [os.path.basename(l.split(" ", 2)[1].rstrip(":")) for l in swept if l.startswith("kept ")]
-    text = f"Worktree sweep: removed {count(swept, 'removed')}, kept {len(look) + count(swept, 'waiting')}"
+    look = count(swept, "kept")
+    text = f"Worktree sweep: removed {count(swept, 'removed')}, kept {look + count(swept, 'waiting')}"
     if look:
-        text += f" ({len(look)} need a look: {', '.join(look)})"
+        text += f" ({look} need a look)"
     for word in ASIDE:
         if names := [l[len(word) :].split()[0].rstrip(":") for l in swept if l.startswith(word + " ")]:
             text += f"; {word}: {', '.join(names)}"

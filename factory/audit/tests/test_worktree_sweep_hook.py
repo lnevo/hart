@@ -236,14 +236,14 @@ class DetachedSweep(unittest.TestCase):
 
 
 class Report(unittest.TestCase):
-    """The sweep lines become one summary line that names only the worktrees needing a look."""
+    """The sweep lines become one summary line that counts the worktrees needing a look."""
 
     def log(self) -> Path:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         return Path(tmp.name) / "logs" / "sweep.log"
 
-    def test_one_line_names_only_what_needs_a_look_and_the_log_has_every_line(self) -> None:
+    def test_one_line_counts_what_needs_a_look_and_the_log_has_every_line(self) -> None:
         swept = HOOK.Lines(
             [
                 "removed /w/a (agent/claude/a, PR merged)",
@@ -257,7 +257,7 @@ class Report(unittest.TestCase):
         lines = HOOK.report(swept, log)
         self.assertEqual(
             lines,
-            [f"Worktree sweep: removed 1, kept 3 (2 need a look: b, d); details: {log}"],
+            [f"Worktree sweep: removed 1, kept 3 (2 need a look); details: {log}"],
         )
         self.assertEqual(log.read_text(encoding="utf-8").splitlines()[1:], swept.details)
 

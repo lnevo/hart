@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -73,12 +74,13 @@ class LeadsAndWaitingJobsTest(unittest.TestCase):
             env = {"HART_JOBS_DIR": f"{tmp}/jobs", "HART_TITLES_DIR": tmp}
             with mock.patch.dict(os.environ, env), mock.patch.object(OR, "ROOT_MAIN", Path(tmp)):
                 self.assertEqual(
-                    (OR.lead_lines()[0], OR.waiting_section(1)), (OR.LEADS_NONE, ["Waiting jobs (0; make jobs): none"])
+                    (OR.lead_lines()[0], OR.waiting_section(False)),
+                    (OR.LEADS_NONE, ["Waiting jobs (0; make jobs): none"]),
                 )
                 for name, part in (("one", "rules"), ("two", "data")):
                     jr.take_lead(jr.Lead("a", name, since, part=part))
                     jr.add(name, ("", ""), {}, 0)
-                leads, waiting = OR.lead_lines(), OR.waiting_section(1)
+                leads, waiting = OR.lead_lines(), OR.waiting_section(True)
         at = jr.local(since).strftime("%Y-%m-%d %H:%M")
         self.assertEqual(
             leads,
@@ -87,10 +89,7 @@ class LeadsAndWaitingJobsTest(unittest.TestCase):
                 "  warning: wiki/projects/b.md is active with no lead; make takeover PROJECT=b",
             ],
         )
-        self.assertEqual(
-            (waiting[0], waiting[1].split(), len(waiting)),
-            ("Waiting jobs (2; make jobs):", ["one", "waiting", "1", "one"], 3),
-        )
+        self.assertEqual(waiting, ["Waiting jobs: 2; make jobs lists them"])
 
 
 class NetworkPartsTest(unittest.TestCase):
@@ -397,8 +396,7 @@ class HookTest(unittest.TestCase):
                 start = time.monotonic()
                 lines = OR.report(short=True, here=str(ROOT))
                 took = time.monotonic() - start
-        self.assertTrue(any(l.startswith("Worktrees in progress") for l in lines))
-        self.assertTrue(any(agent in l and "session running" in l for l in lines), lines)
+        self.assertTrue(any(re.fullmatch(r"Worktrees in progress: \d+; make orient", l) for l in lines), lines)
         self.assertLess(took, HOOK.ORIENT_TIMEOUT)
         programs = {call.args[0][0] for call in run.call_args_list}
         self.assertLessEqual(programs, {"git"})

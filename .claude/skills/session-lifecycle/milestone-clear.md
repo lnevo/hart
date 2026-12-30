@@ -2,7 +2,7 @@
 
 The context ladder (30%, 50%, 70%) is in [`ladder.md`](ladder.md), "Context". A milestone means all four hold:
 
-1. An event just happened: a PR landed, the last lane reported, a hand-off or desk state was written, a task ended, or a desk brief found no change.
+1. An event just happened: a PR landed, the last lane reported, a hand-off was written, or a task ended.
 2. Nothing of this session runs: no subagent, workflow, shell, Monitor, `make land` or `make ready`, or cron.
 3. No owner question is open in this session, and every answer heard is recorded (`make answer`, or `make decided` for a chat decision).
 4. Nothing lives only in context: work is pushed or its worktree is named in the handover, and findings are filed.
