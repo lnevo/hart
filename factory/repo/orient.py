@@ -342,7 +342,7 @@ def short_report() -> list[str]:
             raise OrientError("git worktree list printed no worktree")
         ROOT_MAIN = Path(trees[0].path)
         missing = missing_lines(trees, worktree_list) + unread_lines(trees)
-        out = failed_steps(HOUSEKEEPING_LAST) + answer_lines(short=True) + waiting_section(short=True)
+        out: list[str] = failed_steps(HOUSEKEEPING_LAST) + answer_lines(short=True) + waiting_section(short=True)
     return ([note] if (note := main_job.result()) else []) + out + capped(missing, SHORT_LIMIT)
 
 
