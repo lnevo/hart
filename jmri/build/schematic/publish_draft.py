@@ -29,7 +29,7 @@ Main is where this branch left origin/main (`git merge-base HEAD origin/main`). 
 brings it in; it also stops if git fails to read a file there. --check and --preview never need it.
 The station map pages are drawn from this sheet, so publishing then copies the title block's revision and date to
 them through jmri/build/site/site_package.py (hartops.map_revision rebuilds www/data/crew.json), and --check fails while any differs.
-After a commit that changes the drawing, run jmri/build/schematic/evolution.py.
+After a commit that changes the drawing, run jmri/build/schematic/evolution.py to keep its picture.
 
 The plugin's solved-sheet cache (SCHEMATIC_CACHE, default <main checkout>/.cache/hart/schematic, shared by every worktree; HART_CACHE_DIR moves the base; a folder only this user can open)
 is on for the plugin commands this runs and for solved_sheet(), the one way build_layout_le.py, build_cats_panel.py
