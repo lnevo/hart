@@ -47,6 +47,7 @@ AX = {
     "context_tokens_fresh_start_interactive": "Context at a fresh start, interactive sessions, median tokens",
     "context_tokens_fresh_start_sdk_cli": "Context at a fresh start, sdk-cli runs, median tokens",
     "context_tokens_after_clear": "Context after a clear, median tokens",
+    "context_tokens_helper_start": "Context at a helper agent's start, median tokens",
     "skills_used_1_day": "Our skills used in 24 hours",
     "skills_unused_30_days": "Our skills unused in 30 days",
     "jobs_merged": "Jobs merged",
