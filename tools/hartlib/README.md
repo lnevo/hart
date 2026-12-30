@@ -88,8 +88,8 @@ master. The second is the device master's modules (`devices`, `device_*`) and th
 `level_masts`). The third is `tables.xml`'s reader and builders (`tables`, `tables_*`) and the Store splitter
 (`store_*`). The fourth is the rest: the railroad's facts and readers (`railroad*`, `fact_rows`, `plan_facts`,
 `station_facts`, `switch_rows`, `track_names`, `places`, `block_*`), the layer files, the hand lists, the parked
-features, the CATS and coordinator conventions and the names. Core keeps `root`, `hand_tables`, `screenshot`
-and `core/paths.py` (D12).
+features, the CATS and coordinator conventions and the names. Core keeps `root`, `hand_tables`, `film_pace`,
+`screenshot` and `core/paths.py` (D12).
 
 ### `hartlib.root`
 
@@ -112,6 +112,10 @@ It never walks the folder instead, which would find untracked and ignored files.
 through `git_stdout(root, *args, label="", codes=(0,), timeout=60)`, which gives the bytes a git command prints, or
 raises `GitError` when git cannot run, times out or exits with a code not in `codes`. `label` names the command in the
 message.
+
+### `hartlib.film_pace`
+
+`STEP_S` (0.4) and `FINAL_HOLD_S` (2.0), the pace of the four films on `www/behind/panel-evolution.html`; `durations(n)` and `film_length(n)`. Used by `jmri/build/schematic/evolution.py` and `tools/ctc_history/films.py`.
 
 ### `hartlib.screenshot`
 
