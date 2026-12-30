@@ -612,8 +612,8 @@
       "revision": "",
       "effective": "",
       "img": "assets/maps/station_map_barn.png",
-      "alt": "Barn station map: Engine House EH-1, EH-2 and EH-3 into switches 9 and 11, Switch 13 on the Barn track, Switch 7 crossover to Main East.",
-      "what": "The engine terminal: engine house tracks EH-1 to EH-3 off switches 9, 11 and 13, and the Switch 7 crossover to Main East.",
+      "alt": "Barn station map: Engine House EH-1, EH-2 and EH-3 into switches 9 and 11, Switch 13 on the Barn track, Switch 7 crossover to East Ext.",
+      "what": "The engine terminal: engine house tracks EH-1 to EH-3 off switches 9, 11 and 13, and the Switch 7 crossover to East Ext.",
       "tracks": [
         {
           "track": "EH-1",
@@ -667,7 +667,7 @@
       "sheets": [
         "barn"
       ],
-      "now": "The engine terminal: engine house tracks EH-1 to EH-3 and the crossover to Main East."
+      "now": "The engine terminal: engine house tracks EH-1 to EH-3 and the crossover to East Ext."
     },
     {
       "id": "east-end",
