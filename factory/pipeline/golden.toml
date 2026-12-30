@@ -142,12 +142,20 @@ paths = ["site/search-index.json"]
 source = [
   "www/**/*.html", "www/data/gallery.json", "www/data/chartiers-lineage.json", "www/data/plants-lineage.json",
   "www/data/publications.json", "jmri/layouts/hart/output/tables.xml",
+  "docs/benchwork/main_level/lumber_cut_list*.html",
 ]
 counted = [
   "wiki/rulings.toml",
   ".claude/agents/*.md", ".claude/skills/*/SKILL.md", ".claude/commands/done.md",
   ".claude/workflows/*.js", ".claude/settings.json", "factory/pipeline/checks.toml", "factory/ci/guards.sh",
 ]
+
+# source: the lumber cut list and its amendment are hand edited in docs/benchwork and copied to the site
+# (www/scripts/published-files.json), so they may differ when the PR's diff touches one of them.
+[[kind]]
+name = "source"
+paths = ["site/build/files/main-level-lumber-cut-list*.html"]
+source = ["docs/benchwork/main_level/lumber_cut_list*.html"]
 
 # source: llms.txt lists each page's meta description, so it may differ when the PR's diff touches any www page.
 [[kind]]
