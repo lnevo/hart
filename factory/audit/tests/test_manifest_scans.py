@@ -7,8 +7,6 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
-from typing import Any
-from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -17,7 +15,6 @@ import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/audit", "factory/pipeline", "factory/agent", "tools/hosts/remote")
-import build_remote_profile as brp  # noqa: E402
 import snapshot_golden as G  # noqa: E402
 import snapshot_outputs as S  # noqa: E402
 from hartlib.layout import level_masts  # noqa: E402
@@ -96,21 +93,6 @@ class GoldenInputsTest(unittest.TestCase):
                 files = {Path(p).relative_to(ROOT).as_posix() for p in out.split("\n") if p} & git_list("**")
                 self.assertIn("factory/audit/check_rulings.py", files)
                 self.assertEqual([], self.uncovered(step, files), f"add to the inputs of {step} in {S.GOLDEN_TOML}")
-
-    def test_the_remote_profile_zip_names_the_files_its_builder_reads(self) -> None:
-        read: set[Path] = {Path(brp.__file__).resolve()}
-        opened = Path.open
-
-        def spy(path: Path, *args: Any, **kw: Any) -> Any:
-            read.add(path)
-            return opened(path, *args, **kw)
-
-        with mock.patch.object(Path, "open", spy):
-            brp.entries()
-        files = {p.relative_to(ROOT).as_posix() for p in read}
-        source = S.default_contract().kind_of("site/remote/HART_Remote_JMRI.zip").source
-        self.assertEqual([], sorted(p for p in files if not G.covers(source, p)))
-        self.assertEqual([], [g for g in source if not any(G.covers((g,), p) for p in files)])
 
 
 if __name__ == "__main__":

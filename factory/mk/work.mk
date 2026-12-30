@@ -3,8 +3,7 @@
 .PHONY: wt tab takeover close-project home-projects ask ask-context answer answer-status wt-rm wt-submodules ready sync-main
 
 wt:  ## Start a task in its own worktree: TOPIC=<topic>
-	@$(if $(value PATHS),echo 'make wt: PATHS is ignored' >&2;)
-	@$(PY) factory/ship.py wt $(call sh_arg,TOPIC) --agent $(if $(value AGENT),$(call sh_arg,AGENT),claude) --project=$(call sh_arg,PROJECT) --lane=$(call sh_arg,LANE) --what=$(call sh_arg,WHAT) --job=$(call sh_arg,JOB)
+	@$(PY) factory/ship.py wt $(call sh_arg,TOPIC) --project=$(call sh_arg,PROJECT) --lane=$(call sh_arg,LANE) --what=$(call sh_arg,WHAT) --job=$(call sh_arg,JOB)
 
 .PHONY: job-start job-add job-move job-close blocked
 job-start:  ## Write a job's record: PROJECT= LANE= WHAT="..."
@@ -81,7 +80,7 @@ ready:  ## Commit, check, push and open the PR: TITLE="..." BODY_FILE=<file>
 	@$(if $(value BODY)$(value NEW_PR),echo 'make ready: BODY= and NEW_PR= are gone; put the text in BODY_FILE=<file> and start a new PR with make wt TOPIC=<topic>' >&2; exit 2)
 	@$(py_guard)
 	@$(PY) factory/ship.py ready --escaped --files $(call ready_arg,FILES) --msg $(call ready_arg,MSG) --msg-file $(call ready_arg,MSG_FILE) \
-	  --title $(call ready_arg,TITLE) --body-file $(call ready_arg,BODY_FILE) $(if $(filter 1 yes true,$(value REPLACE_BODY)),--replace-body) \
+	  --title $(call ready_arg,TITLE) --body-file $(call ready_arg,BODY_FILE) \
 	  $(if $(value PR),--pr $(call ready_arg,PR))
 
 .PHONY: sync-main land land-wait

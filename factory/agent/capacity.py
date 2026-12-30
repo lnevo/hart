@@ -409,6 +409,9 @@ def run_heavy(
     sleep: Callable[[float], None] = time.sleep,
     snap: Callable[[], Snapshot] = snapshot,
     pool: Pool = "heavy",
+    cwd: Path | None = None,
+    env: dict[str, str] | None = None,
+    timeout: float | None = None,
 ) -> int:
     if pool == "heavy":
         wait_for_load(say, sleep, snap)
@@ -418,7 +421,7 @@ def run_heavy(
     queued = time.monotonic()
     with heavy_slot(folder, slots, say, sleep) as lock:
         timing_rows.record("wait", f"{pool}-slot", time.monotonic() - queued, "ok")
-        return subprocess.run(cmd, pass_fds=(lock.fileno(),)).returncode
+        return subprocess.run(cmd, pass_fds=(lock.fileno(),), cwd=cwd, env=env, timeout=timeout).returncode
 
 
 def git_out(*args: str) -> tuple[int, str]:
