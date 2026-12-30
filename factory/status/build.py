@@ -167,10 +167,11 @@ def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: 
     data.mkdir(exist_ok=True)
     built = work.events.now().isoformat(timespec="seconds")
     # why: the Pi and pool reads are waits; they run beside the rest of the build and are joined at the end
-    pool = ThreadPoolExecutor(max_workers=3)
+    pool = ThreadPoolExecutor(max_workers=4)
     layout_job = pool.submit(timed_layout, steps, data, built, netdata or NETDATA)
     pools_job = pool.submit(timed_pools, steps)
     sign_in_job = pool.submit(sign_in.read)
+    unsaved_job = pool.submit(headquarters.pi_unsaved, REPO)
     with steps.step("pages"):
         pages(out, from_checkout)
     with steps.step("work"):
@@ -186,7 +187,9 @@ def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: 
     with steps.step("news"):
         warnings += news_json(data, from_checkout)
     with steps.step("headquarters"):
-        warnings += headquarters_json(data, from_checkout, pools_job.result(), sign_in_job.result())
+        warnings += headquarters_json(
+            data, from_checkout, pools_job.result(), sign_in_job.result(), unsaved_job.result()
+        )
     with steps.step("layout.wait"):
         warnings += layout_job.result()
     pool.shutdown()
@@ -231,6 +234,7 @@ def headquarters_json(
     from_checkout: bool,
     pools: Sequence[dict[str, object]] = (),
     signed_out: dict[str, Any] | None = None,
+    pi_unsaved: list[str] | None = None,
 ) -> list[str]:
     ref = "HEAD" if from_checkout else REF
 
@@ -251,6 +255,7 @@ def headquarters_json(
     report, warnings = headquarters.build(work.events.now(), ref, run_git, text, exists)
     report["pools"] = list(pools)
     report["sign_in"] = signed_out
+    report["pi_unsaved"] = pi_unsaved
     try:
         write(data / "headquarters.json", report)
     except OSError:
