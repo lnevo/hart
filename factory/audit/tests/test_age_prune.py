@@ -125,6 +125,15 @@ class AgePrune(unittest.TestCase):
         self.assertEqual(self.gone(), set())
         self.assertTrue(self.prune()[1][0].startswith("old land logs: left alone: no build-times feed"))
 
+    def test_a_fresh_feed_that_holds_no_series_keeps_the_land_logs(self) -> None:
+        self.pair(1)
+        for text in ("", "{broken", "[]", "{}", '{"series": []}', '{"series": "x"}'):
+            with self.subTest(text=text):
+                self.write(self.cache / age_prune.FEED, NOW, text)
+                self.assertEqual(self.gone(), set())
+        (self.cache / age_prune.FEED).write_bytes(b"\xff")
+        self.assertEqual(self.gone(), set())
+
     def test_links_are_never_followed(self) -> None:
         away = self.base / "away"
         for name in ("7.log",):

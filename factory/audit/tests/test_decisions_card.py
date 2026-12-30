@@ -218,7 +218,35 @@ class FeedLines(Folders):
         self.assertEqual(self.card(did)["info"]["text"], "More please")
 
 
+class SideFiles(Folders):
+    def test_closed_ticket_is_skipped_and_unknown_id_refused(self) -> None:
+        path = decisions_side.side_file("tickets.jsonl")
+        for n in (1, 2):
+            decisions_side.append_once(
+                path, {"id": f"T1219-00000{n}", "at": AT.isoformat(), "text": "t"}, lambda o: False
+            )
+        self.assertTrue(decisions_side.close_ticket("T1219-000001", "done", AT))
+        self.assertFalse(decisions_side.close_ticket("T1219-000001", "again", AT))
+        self.assertEqual(decisions_side.ticket_ids(AT), ["T1219-000002"])
+        self.assertNotIn("T1219-000001", "\n".join(decisions_side.ticket_lines(AT)))
+        with self.assertRaises(ValueError):
+            decisions_side.close_ticket("T1219-ffffff", "", AT)
+
+
 class ChatPick(Folders):
+    def test_make_answer_records_locally_and_makes_no_network_call(self) -> None:
+        did = self.ask()
+        out = io.StringIO()
+        with (
+            mock.patch("urllib.request.urlopen") as urlopen,
+            contextlib.redirect_stdout(out),
+        ):
+            self.assertEqual(decisions.main(["answer", "--id", did, "--pick", "A", "--note", "go"]), 0)
+        urlopen.assert_not_called()
+        self.assertNotIn("Posted", out.getvalue())
+        lines = [json.loads(x) for x in decisions.answers_file().read_text().splitlines()]
+        self.assertEqual([(r["id"], r["pick"], r["note"]) for r in lines], [(did, "A", "go")])
+
     def test_a_second_pick_on_an_answered_decision_is_refused_locally(self) -> None:
         did = self.ask()
         decisions.answer(decisions.Pick(did, "A", ""), now=AT)

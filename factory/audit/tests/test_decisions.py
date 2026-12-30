@@ -133,6 +133,16 @@ class Answer(Folders):
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(decisions.main(["answer", "--id", ev["id"], "--pick", "Z"]), 2)
 
+    def test_the_cli_refuses_a_pick_or_note_without_an_id_and_lists_answers_with_neither(self) -> None:
+        for argv in (["answer", "--pick", "B"], ["answer", "--note", "fine"]):
+            with self.subTest(argv=argv), contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(decisions.main(argv), 2)
+                self.assertIn("ID= is missing; nothing recorded", err.getvalue())
+        self.assertFalse(self.answers.exists())
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(decisions.main(["answer", "--id", "", "--pick", "", "--note", ""]), 0)
+        self.assertIn("no answers in the last", out.getvalue())
+
 
 class Portal(Folders):
     def test_waiting_lists_unanswered_asks_oldest_first_and_drops_answered_ones(self) -> None:

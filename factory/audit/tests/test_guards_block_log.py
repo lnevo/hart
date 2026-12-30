@@ -4,11 +4,16 @@ refusal (hook, rule, session, redacted command) when Claude Code started them (a
 from __future__ import annotations
 
 import json
+import os
+import re
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-from guards_case import ROOT, call, load, mock_env
+from guards_case import BLOCK_LOG as TEST_LOG
+from guards_case import ROOT, call, load, mock_env, start
 
 HOOKS = ROOT / ".claude/hooks"
 MAIN_GUARD = load(HOOKS / "main_guard.py", "hart_main_guard_block_log_test")
@@ -69,6 +74,56 @@ class Hooks(unittest.TestCase):
             self.assertFalse(BLOCK_LOG.log_block(["not", "a", "payload"], "h", lambda: "r"))
             self.assertTrue(BLOCK_LOG.log_block({"session_id": "s"}, "h", lambda: "r"))
         self.assertEqual(self.rules(), [("h", "r")])
+
+
+# why: a fork per module shares the standard library's import and nothing of the repo's, so no module sees another's log
+EACH_ALONE = """
+import argparse, importlib, json, os, runpy, subprocess, sys, tempfile, unittest.mock
+sys.path.insert(0, sys.argv[1])
+for name in sys.argv[3:]:
+    child = os.fork()
+    if not child:
+        importlib.import_module(name)
+        print(json.dumps([name, os.environ.get(sys.argv[2], "")]), flush=True)
+        sys.exit()
+    if os.waitpid(child, 0)[1]:
+        sys.exit(f"{name} did not import")
+"""
+
+
+class TestsKeepTheRealLog(unittest.TestCase):
+    def test_no_test_file_sets_the_environment_as_it_is_imported(self) -> None:
+        """A folder run imports every file first, so such a line would undo guards_case's log for the others."""
+        for path in sorted(Path(__file__).parent.glob("test*.py")):
+            with self.subTest(path.name):
+                self.assertEqual(re.findall(r"(?m)^(?:os\.)?environ\b.*", path.read_text(encoding="utf-8")), [])
+
+    def test_every_guard_test_module_points_the_log_at_a_temporary_file(self) -> None:
+        tests = Path(__file__).parent
+        real = os.path.dirname(os.path.realpath(os.path.expanduser(BLOCK_LOG.DEFAULT_LOG)))
+        env = {k: v for k, v in os.environ.items() if k != BLOCK_LOG.LOG_ENV}
+        names = sorted(path.stem for path in tests.glob("test_guards*.py"))
+        argv = [sys.executable, "-c", EACH_ALONE, str(tests), BLOCK_LOG.LOG_ENV, *names]
+        done = subprocess.run(argv, capture_output=True, text=True, env=env, cwd=tests)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        logs = [json.loads(line) for line in done.stdout.splitlines()]
+        self.assertEqual([name for name, _ in logs], names)
+        for name, log in logs:
+            with self.subTest(name):
+                self.assertTrue(log, "the module leaves the block log at its default")
+                got = os.path.realpath(log)
+                self.assertNotEqual(os.path.dirname(got), real)
+                self.assertTrue(got.startswith(os.path.realpath(tempfile.gettempdir())), got)
+
+    def test_a_hook_started_with_a_session_writes_the_temporary_log(self) -> None:
+        self.assertFalse(TEST_LOG.startswith(os.path.dirname(os.path.expanduser(BLOCK_LOG.DEFAULT_LOG))))
+        before = Path(TEST_LOG).read_text(encoding="utf-8") if Path(TEST_LOG).exists() else ""
+        with tempfile.TemporaryDirectory() as cwd:
+            payload = {"tool_input": {"command": "scp a host:b"}, "cwd": cwd, "session_id": "fixture"}
+            done = start(HOOKS / "subagent_guard.py", payload, CLAUDE_PROJECT_DIR=cwd)
+        self.assertEqual(done.returncode, 2)
+        added = Path(TEST_LOG).read_text(encoding="utf-8")[len(before) :]
+        self.assertEqual([json.loads(line)["session"] for line in added.splitlines()], ["fixture"])
 
 
 class Rules(unittest.TestCase):
