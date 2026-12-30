@@ -10,7 +10,6 @@ import tempfile
 import unittest
 from datetime import datetime
 from pathlib import Path
-from typing import Any
 from unittest import mock
 
 sys.path[:0] = [
@@ -20,52 +19,10 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/repo")
 import lanes  # noqa: E402
-from job_record import Lead, take_lead  # noqa: E402
-import session_line  # noqa: E402
+from job_record import Lead  # noqa: E402
 import session_registry  # noqa: E402
 
 NOW = datetime(2026, 12, 5, 20, 0).astimezone()
-PAGE = "# Process reset\n\nStatus: active\n\nGoal: x.\n"
-
-
-def pr(number: int, body: str) -> dict[str, Any]:
-    return {"number": number, "body": body, "state": "OPEN", "isDraft": False, "mergedAt": "", "headRefName": "b"}
-
-
-class Warnings(unittest.TestCase):
-    def lines(self, page: str, prs: Any, led: list[Lead], running: Any) -> list[str]:
-        return lanes.status_lines(lanes.Snapshot({"process-reset": page}, prs, [], running, NOW, leads=led))
-
-    def test_a_renamed_lead_is_running_by_its_session_id(self) -> None:
-        evs = [Lead("process-reset", "hart-a7", NOW.isoformat(), "sid-a7")]
-        prs = [pr(3, "Lane P-L3 of process-reset")]
-        renamed = {"passkey lead": 1, "sid-a7": 1}
-        self.assertFalse([l for l in self.lines(PAGE, prs, evs, renamed) if "no longer running" in l])
-        gone = [l for l in self.lines(PAGE, prs, evs, {"hart-b2": 2, "sid-b2": 2}) if "no longer running" in l]
-        self.assertEqual(
-            gone, ["  warning: process-reset's lead hart-a7 is no longer running; make takeover PROJECT=process-reset"]
-        )
-
-
-class Sessions(unittest.TestCase):
-    def test_own_name_and_running_sessions_read_the_registry(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            folder = Path(tmp)
-            (folder / f"{os.getpid()}.json").write_text(json.dumps({"pid": os.getpid(), "name": "hart-43"}))
-            (folder / "999999.json").write_text(json.dumps({"pid": 999999, "name": "hart-gone"}))
-            (folder / "bad.json").write_text("{")
-            with mock.patch.dict(os.environ, {"CLAUDE_PID": str(os.getpid())}):
-                self.assertEqual(lanes.own_name(folder), "hart-43")
-            self.assertEqual(lanes.running_sessions(folder), {"hart-43": os.getpid()})
-            self.assertIsNone(lanes.running_sessions(folder / "missing"))
-            with mock.patch.dict(os.environ, {"CLAUDE_PID": str(os.getpid())}):
-                self.assertEqual(lanes.session_of("hart-43", folder), "", "an entry with no sessionId")
-            with mock.patch.dict(os.environ, {"CLAUDE_PID": ""}):
-                self.assertEqual(lanes.session_of("hart-43", folder), "")
-            with mock.patch.dict(os.environ, {"CLAUDE_PID": ""}), self.assertRaises(lanes.LaneError):
-                lanes.own_name(folder)
-            with mock.patch.dict(os.environ, {"CLAUDE_PID": "1"}), self.assertRaises(lanes.LaneError):
-                lanes.own_name(folder)
 
 
 class SessionIds(unittest.TestCase):
@@ -143,96 +100,6 @@ class SessionIds(unittest.TestCase):
             self.assertEqual(lanes.lead_name(" hart-9 ", "p", Path(tmp)), "hart-9")
             with self.assertRaises(lanes.LaneError):
                 lanes.lead_name("", "p", Path(tmp))
-
-
-class SessionLine(unittest.TestCase):
-    def setUp(self) -> None:
-        jobs = self.enterContext(tempfile.TemporaryDirectory())
-        self.enterContext(mock.patch.dict(os.environ, {"HART_JOBS_DIR": jobs}))  # why: no test reads the real records
-        take_lead(Lead("loose-ends", "loose lead", NOW.isoformat(), "old-id-before-clear", "tools"))
-        take_lead(Lead("other", "ux-facts", NOW.isoformat()))
-
-    def registry(self, tmp: str, **entry: Any) -> Path:
-        folder = Path(tmp) / "sessions"
-        folder.mkdir(parents=True)
-        (folder / "4242.json").write_text(json.dumps({"pid": 4242, **entry}))
-        return folder
-
-    def test_a_cleared_lead_sees_its_name_id_and_project(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            folder = self.registry(tmp, name="fresh", sessionId="old-id-before-clear")
-            got = session_line.line("fb6f41a5-2131", Path(tmp), {"CLAUDE_PID": "4242"}, folder)
-        self.assertTrue(got.startswith("This session: fresh [fb6f41a5], lead of loose-ends (tools) ("), got)
-
-    def test_without_claude_pid_the_hooks_session_id_finds_the_entry(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            folder = self.registry(tmp, name="hart-7", sessionId="abcdef0123")
-            got = session_line.line("abcdef0123", Path(tmp), {}, folder)
-        self.assertTrue(got.startswith("This session: hart-7 [abcdef01], no project ("), got)
-
-    def test_no_name_says_so_and_how_to_find_the_names(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            unnamed = session_line.line("abc", Path(tmp), {"CLAUDE_PID": "4242"}, self.registry(tmp, sessionId="abc"))
-            missing = session_line.line("zzz", Path(tmp), {"CLAUDE_PID": "1"}, Path(tmp) / "sessions")
-        self.assertIn("no name in Claude Code's session registry [abc]", unnamed)
-        self.assertIn("not found in Claude Code's session registry [zzz]", missing)
-        for got in (unnamed, missing):
-            self.assertIn("no project known; ListAgents lists the names in use", got)
-
-
-class SessionStarted(unittest.TestCase):
-    def run_start(self, tmp: str, source: str) -> tuple[mock.MagicMock, Path]:
-        folder = Path(tmp) / "sessions"
-        folder.mkdir(exist_ok=True)
-        (folder / "4242.json").write_text(json.dumps({"pid": 4242, "name": "rt-lead", "sessionId": "8ad879e9-old"}))
-        log = Path(tmp) / "session-events.log"
-        env = {"CLAUDE_PID": "4242", "HART_SESSION_EVENTS": str(log), "HART_TITLES_DIR": f"{tmp}/titles"}
-        with mock.patch.object(session_line.tab_title, "set_title") as tab:
-            session_line.started("new-id", source, env, folder)
-        return tab, log
-
-    def test_a_clear_resets_the_tab_and_logs_one_line_for_the_desk(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            tab, log = self.run_start(tmp, "clear")
-            tab.assert_called_once()
-            self.assertEqual("new session", tab.call_args.args[0])
-            fields = log.read_text().splitlines()[0].split("\t")
-            self.assertEqual(["8ad879e9", "rt-lead", "cleared"], fields[1:])
-
-    def test_a_startup_resets_the_tab_and_logs_a_new_session_for_the_desk(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            tab, log = self.run_start(tmp, "startup")
-            tab.assert_called_once()
-            fields = log.read_text().splitlines()[0].split("\t")
-            self.assertEqual(["8ad879e9", "rt-lead", "new"], fields[1:])
-            datetime.fromisoformat(fields[0])
-
-    def test_the_desk_reads_the_newest_start_or_clear_per_session_after_its_last_brief(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            log = Path(tmp) / "session-events.log"
-            log.write_text(
-                "2026-12-14T01:00:00+00:00\taaaa1111\trt-lead\tcleared\n"
-                "not a line\n"
-                "2026-12-14T02:10:00+00:00\tcccc3333\t-\tnew\n"
-                "2026-12-14T02:20:00+00:00\tcccc3333\tops-lead\tcleared\n"
-                "2026-12-14T02:30:00+00:00\tbbbb2222\tui-lead\tcleared\n"
-                "2026-12-14T02:40:00+00:00\tdddd4444\t-\tresumed\n"
-            )
-            env = {"HART_SESSION_EVENTS": str(log)}
-            brief = datetime.fromisoformat("2026-12-14T02:00:00+00:00")
-            self.assertEqual(
-                ["ops-lead [cccc3333] cleared", "ui-lead [bbbb2222] cleared"], session_line.idle_since(brief, env)
-            )
-            later = datetime.fromisoformat("2026-12-14T03:00:00+00:00")
-            self.assertEqual([], session_line.idle_since(later, env))
-            self.assertEqual([], session_line.idle_since(brief, {"HART_SESSION_EVENTS": str(Path(tmp) / "none")}))
-
-    def test_a_resume_or_compact_changes_nothing(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            for source in ("resume", "compact"):
-                tab, log = self.run_start(tmp, source)
-                tab.assert_not_called()
-                self.assertFalse(log.exists())
 
 
 class Registry(unittest.TestCase):

@@ -23,7 +23,7 @@
 4. **The drop check counts pages and share cards.** The manifest adds `html_pages` and `share_cards` (`assets/share/*.jpg`). The deploy record is not a count, so the drop check skips it. A manifest written before this ADR lacks the new counts, so its first comparison checks only the old ones.
 5. The script header names no server; server details live in the owner's private notes (gitignored).
 
-Tests: `www/scripts/tests/test_deploy_script.py` runs the script in a throwaway repo with a stub build (behind, override, lock held, stale lock, `--status`). `test_deploy_guards.py` covers the counts, and `tools/audit/tests/test_orient.py` the `website:` line.
+Tests: `www/scripts/tests/test_deploy_script.py` runs the script in a throwaway repo with a stub build (behind, override, lock held, stale lock, `--status`). `test_deploy_guards.py` covers the counts.
 
 ### Under ADR-036, assigned to its session
 

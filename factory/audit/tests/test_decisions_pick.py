@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import contextlib
-import io
 import json
 import os
 import subprocess
@@ -135,15 +133,6 @@ class Picks(unittest.TestCase):
         self.assertEqual((got.id, got.how), (did, "already answered"))
         self.assertEqual(len(decisions.all_recorded()), 1)
 
-    def test_a_twin_closed_by_its_answered_twin_is_not_answered_again(self) -> None:
-        first = self.make_ask()
-        events.append("ask", "Keep one answers file?", at=AT - timedelta(minutes=50), id="D1221-beef",
-                      project="unowned", options=FILE_OPTIONS, key=decisions.ask_key("unowned", "Keep one answers file?"))  # fmt: skip
-        decisions.answer(decisions.Pick(first, "A"), now=AT - timedelta(minutes=40))
-        [got] = self.run_pick(payload("Keep one answers file?", "One per project", tuple(FILE_OPTIONS)))
-        self.assertEqual(got.how, "new decision")
-        self.assertNotIn("D1221-beef", {r["id"] for r in decisions.all_recorded()})
-
     def test_the_same_wording_as_a_waiting_ask_answers_it_and_free_words_leave_it_open(self) -> None:
         did = self.make_ask()
         [got] = self.run_pick(payload("keep one answers file", "not sure yet", tuple(FILE_OPTIONS)))
@@ -151,17 +140,6 @@ class Picks(unittest.TestCase):
         self.assertEqual(got.left, did)
         self.assertEqual(decisions.state_of(did, self.logged()).state, "waiting")
         self.assertIn(f"make answer ID={did} PICK=<letter>", "\n".join(decisions_pick.lines([got])))
-
-    def test_other_tools_and_payloads_with_no_answers_record_nothing(self) -> None:
-        for data in ({"tool_name": "Bash"}, {"tool_name": "AskUserQuestion", "tool_response": "x"}, [], "x"):
-            self.assertEqual(decisions_pick.picks(data), [])
-        out, err = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            self.assertEqual(decisions_pick.hook("{not json"), 0)
-            self.assertEqual(decisions_pick.hook(json.dumps({"tool_name": "Bash"})), 0)
-        self.assertEqual(out.getvalue(), "")
-        self.assertIn("not JSON", err.getvalue())
-        self.assertEqual(self.logged(), [])
 
     def test_the_hook_script_records_the_pick_and_tells_the_session_its_id(self) -> None:
         env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PID"}

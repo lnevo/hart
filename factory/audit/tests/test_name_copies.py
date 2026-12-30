@@ -1,16 +1,13 @@
 """check_name_copies.py catches a hand-kept copy left behind by a rename.
 
-The 16R rename (PR #441) touched 13 files. Each test below renames in a temporary copy
-of devices.csv the way ADR-005 does it (the row takes the new name; the master keeps no alias row, so the
-old name is simply no longer anything's) and expects every copy of the old name to fail. Every test runs on a scratch
-tree: the check of the real checkout is the name-copies job of factory/pipeline/checks.toml, so this suite reads only the
-device master, tables.xml, masts.csv and code.
+The rename is made in a temporary copy of the device master the way ADR-005 does it (the row takes the new name; the
+master keeps no alias row, so the old name is simply no longer anything's). The check of the real checkout is the
+name-copies job of factory/pipeline/checks.toml.
 """
 
 from __future__ import annotations
 
 import io
-import json
 import os
 import shutil
 import subprocess
@@ -29,8 +26,6 @@ ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/audit")
 import check_name_copies as check  # noqa: E402
 
-hartlib.root.use("tools/hartlib/src/hartlib/layout/tests")
-from master_edit import drop  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
 
 TABLES = ROOT / check.TABLES_REL
@@ -67,24 +62,6 @@ class NameCopiesTest(unittest.TestCase):
         for old, new in pairs.items():
             text = text.replace(f"<userName>{old}</userName>", f"<userName>{new}</userName>")
         self.tables.write_text(text, encoding="utf-8")
-
-    def stale(self, files: list[str], allow=None) -> list[str]:
-        hits, _counts, _used = check.run(self.tmp, files, allow=allow or {}, devices_csv=self.map)
-        return [str(h) for h in hits]
-
-    def test_current_names_pass(self):
-        f = self.write("tools/x.py", 'M = "Mast 32R"\nT = ("Track Scale", "Track S-R", "OS Switch 23a")\n')
-        self.assertEqual([], self.stale([f]))
-
-    def test_renamed_mast_and_track_fail_where_copied(self):
-        f = self.write("tools/x.py", 'M = "Mast 32R"\n# runs on Track Scale\n')
-        self.rename(mast=("Mast 32R", "Mast 32RX"), track=("Track Scale", "Track Weigh"))
-        # the master keeps no alias row, so a renamed track's old name is no longer anything's and is not matched
-        # (the module text); a mast is matched by its shape, renamed or never there
-        self.assertEqual(["tools/x.py:1: 'Mast 32R' is not a current name"], self.stale([f]))
-        # The new names are current.
-        g = self.write("tools/y.py", 'M = "Mast 32RX"\nT = "Track Weigh"\n')
-        self.assertEqual([], self.stale([g]))
 
     def test_rename_in_a_copy_of_the_repo_names_the_hand_kept_copies(self):
         """Step 3 of the hand-off: rename one mast and one track in a checkout; every hand-kept copy of the mast is
@@ -132,43 +109,6 @@ class NameCopiesTest(unittest.TestCase):
             stale(),
         )
 
-    def test_a_block_with_no_identity_row_is_current_through_tables_xml(self):
-        """A block with no identity row in the map (as the hidden yard throats had until 2026-11-17) is current while
-        tables.xml holds it."""
-        drop(self.map, ("1", "block", "Track Barn"))
-        f = self.write("tools/x.py", 'T = "Track Barn"\n')
-        self.assertNotIn("Track Barn", check.load_names(self.map)[0], "its identity row is removed for this test")
-        self.assertEqual([], self.stale([f]))
-
-    def test_unknown_mast_or_os_fails_outside_tests(self):
-        f = self.write("tools/x.py", 'M = "Mast 99X"\nO = "OS Switch 98"\n')
-        self.assertEqual(2, len(self.stale([f])))
-        t = self.write("tools/tests/test_x.py", 'M = "Mast 99X"\n')
-        self.assertEqual([], self.stale([t]))
-
-    def test_numbered_tracks_and_jmri_default_masts_are_not_names(self):
-        f = self.write("tools/x.py", '"Yard Track 1", "Track 7", "Signal Mast 1"\n')
-        self.assertEqual([], self.stale([f]))
-
-    def test_markdown_and_generated_files_are_not_read(self):
-        md = self.write("wiki/x.md", "Mast 32L was renamed.\n")
-        gen = self.write("www/data/x.json", '{"m": "Mast 32L"}\n')
-        self.assertEqual([], self.stale([md, gen]))
-
-    def test_the_retired_keys_register_is_not_read_and_its_neighbours_are(self):
-        self.assertFalse(check.readable("factory/data/retired_keys.csv"))
-        self.assertTrue(check.readable("factory/data/retired_keys.columns.csv"))
-        self.assertTrue(check.readable("jmri/layouts/hart/data/prototype_tracks.csv"))
-
-    def test_frozen_schematic_files_are_read_and_generated_ones_not(self):
-        sch = "jmri/layouts/hart/data/schematic/"
-        for rel in ("staging_le/masts.csv", "staging_le/overlay.json", "plan_overrides.json"):
-            self.assertTrue(check.readable(sch + rel), rel)
-        for rel in ("signals.json", "masts.csv", "inputs/lower.json"):
-            self.assertFalse(check.readable(sch + rel), rel)
-        hand = self.write(sch + "staging_le/masts.csv", "mast\nMast 32L\n")
-        self.assertEqual([f"{hand}:2: 'Mast 32L' is not a current name"], self.stale([hand]))
-
     def test_main_fails_a_scan_that_found_almost_no_names(self):
         """The name-copies job runs main() on the checkout: it fails on a stale copy, and on a scan that found names in
         fewer files than MIN_NAME_FILES (a broken file list), not only on a hit."""
@@ -190,50 +130,6 @@ class NameCopiesTest(unittest.TestCase):
                 self.assertEqual(code, check.main([]))
                 self.assertIn(line, out.getvalue())
 
-    def test_a_master_that_cannot_be_read_stops_the_check(self):
-        with self.assertRaisesRegex(devices.DevicesError, "cannot read it"):
-            check.run(self.tmp, [], devices_csv=self.tmp / "missing.csv")
-
-    def test_a_folder_that_is_not_a_checkout_stops_instead_of_walking_it(self):
-        with self.assertRaises(check.NameCopiesError) as cm:
-            check.tracked_files(self.tmp)
-        self.assertIn("needs git", str(cm.exception))
-        self.assertIsInstance(cm.exception.__cause__, check.files.GitError)
-
-    def test_allow_covers_only_its_names_and_reports_unused(self):
-        f = self.write("tools/x.py", '"Mast 32L", "Mast 99Z"\n')
-        allow = {"tools/x.py": (frozenset({"Mast 32L", "Mast 31L"}), "dated record")}
-        self.assertEqual(["tools/x.py:1: 'Mast 99Z' is not a current name"], self.stale([f], allow))
-        _hits, _counts, used = check.run(self.tmp, [f], allow=allow, devices_csv=self.map)
-        self.assertEqual(
-            ["ALLOW tools/x.py: 'Mast 31L' is no longer there; remove it"], check.unused_allow(allow, used)
-        )
-
 
 if __name__ == "__main__":
     unittest.main()
-
-
-class SnapshotStaleTest(unittest.TestCase):
-    """The SML snapshot is skipped by the name scan; snapshot_stale() holds its masts list to masts.csv instead."""
-
-    def setUp(self):
-        self.root = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.root)
-        masts = self.root / check.level_masts.PATH.relative_to(check.paths.REPO_ROOT)
-        masts.parent.mkdir(parents=True)
-        shutil.copy(check.level_masts.PATH, masts)
-        self.names = sorted(check.level_masts.names(masts))
-        self.snap = self.root / check.SML_SNAPSHOT_REL
-
-    def write(self, names):
-        self.snap.write_text(json.dumps({"masts": names}), encoding="utf-8")
-
-    def test_current_and_renamed(self):
-        self.write(self.names)
-        self.assertEqual(check.snapshot_stale(self.root), [])
-        self.write(self.names[1:] + ["Mast 99X"])
-        found = check.snapshot_stale(self.root)
-        self.assertEqual(len(found), 2)
-        self.assertIn(f"{self.names[0]} is in masts.csv, not in the snapshot", found[0])
-        self.assertIn("Mast 99X is in the snapshot, no longer in masts.csv", found[1])

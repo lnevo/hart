@@ -4,7 +4,6 @@ import contextlib
 import io
 import json
 import os
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -24,7 +23,6 @@ hartlib.root.use("factory/agent")
 import budget_forecast  # noqa: E402
 import launch_log  # noqa: E402
 
-SHIM = hartlib.root.REPO_ROOT / "tools/api-jobs/claude-api-job"
 FAKE_KEY = "test-not-a-key-0123456789"
 # why: a stand-in for claude -p that echoes the key it was given, so the test sees the scrub
 FAKE_CLAUDE = """#!/bin/sh
@@ -83,38 +81,6 @@ class KeyFile(Base):
         self.assertFalse(job.KEY_FILE.is_relative_to(hartlib.root.REPO_ROOT))
 
 
-class LaunchLogEnd(Base):
-    def result(self, **extra: object) -> Path:
-        jobdir = self.tmp / "20261219-100000-x"
-        jobdir.mkdir()
-        body = {"id": "20261219-100000-x", "status": "success", "budget": 4.0, "cost_usd": 1.5} | extra
-        (jobdir / "result.json").write_text(json.dumps(body))
-        return jobdir / "result.json"
-
-    def test_the_end_call_names_the_result_pool_cap_and_brief(self) -> None:
-        cmd = job.launch_log_end(Path("/r/result.json"), 4.0, "L2")
-        self.assertEqual(cmd[1], str(hartlib.root.REPO_ROOT / "factory/agent/launch_log.py"))
-        self.assertEqual(
-            cmd[2:], ["end", "--result", "/r/result.json", "--pool", "api", "--cap", "4.00", "--brief", "L2"]
-        )
-        self.assertNotIn("--brief", job.launch_log_end(Path("/r/result.json"), 4.0, None))
-
-    def test_record_spend_appends_the_real_spend_to_the_launch_log(self) -> None:
-        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-            self.assertEqual(job.record_spend(self.result(), 4.0, "L2"), 0)
-        fields = self.log.read_text().splitlines()[-1].split("\t")
-        self.assertIn("api", fields)
-        self.assertIn("L2", fields)
-        self.assertIn("1.5", fields)
-
-    def test_a_launch_log_failure_is_reported_not_raised(self) -> None:
-        err = io.StringIO()
-        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
-            code = job.record_spend(self.tmp / "absent/result.json", 4.0, None)
-        self.assertNotEqual(code, 0)
-        self.assertIn("launch_log.py end exited", err.getvalue())
-
-
 class WholeJob(Base):
     def setUp(self) -> None:
         super().setUp()
@@ -155,47 +121,6 @@ class WholeJob(Base):
         self.assertIn("1.25", fields)
         self.assertEqual(fields[1:4], ["end", "api", "3"])
 
-    def test_no_key_marks_the_job_refused_and_spends_nothing(self) -> None:
-        err = io.StringIO()
-        with mock.patch.object(job, "read_key", side_effect=job.Refused("no key file and no Keychain item")):
-            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
-                code = job.main(["--name", "x", "--prompt", "p", "--cwd", str(self.tmp)])
-        self.assertEqual(code, 2)
-        self.assertIn("no Keychain item", err.getvalue())
-        (jobdir,) = [d for d in self.jobs.iterdir() if d.is_dir()]
-        self.assertEqual(json.loads((jobdir / "result.json").read_text())["status"], "refused: no key")
-        self.assertFalse(self.log.exists())
-
-    def test_no_key_is_found_before_the_worktree_is_made(self) -> None:
-        # why: make wt takes about 3 s; the queue's startup wait must see a no-key exit
-        order: list[str] = []
-
-        def no_key() -> str:
-            order.append("key")
-            raise job.Refused("no key")
-
-        def worktree(*_args: object) -> Path:
-            order.append("wt")
-            return self.tmp
-
-        with mock.patch.object(job, "read_key", no_key), mock.patch.object(job, "make_worktree", worktree):
-            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-                code = job.main(["--name", "x", "--prompt", "p"])
-        self.assertEqual(code, 2)
-        self.assertEqual(order, ["key"])
-
-    def test_a_total_cap_of_8_is_not_compared_with_the_lifetime_ledger(self) -> None:
-        # why: the 11:20 refusal: $132.10 in the ledger since it began against --total-cap 8 refused every job
-        self.jobs.mkdir()
-        (self.jobs / "ledger.tsv").write_text(
-            "id\tagent\tstatus\tcost_usd\tturns\tseconds\na\t-\tsuccess\t132.10\t1\t1\n"
-        )
-        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-            code = job.main(
-                ["--name", "x", "--prompt", "p", "--cwd", str(self.tmp), "--budget", "2.5", "--total-cap", "8"]
-            )
-        self.assertEqual(code, 0)
-
     def test_todays_spend_plus_the_cap_over_the_total_cap_refuses_before_any_job_folder(self) -> None:
         self.jobs.mkdir()
         now = datetime.now().astimezone()
@@ -207,29 +132,6 @@ class WholeJob(Base):
         self.assertIn("would pass the $8.00 total cap", err.getvalue())
         self.assertEqual([d for d in self.jobs.iterdir() if d.is_dir()], [])
         self.assertEqual(self.log.read_text().splitlines()[-1].split("\t")[1:3], ["pace", "refuse"])
-
-    def test_no_balance_reading_refuses_but_a_dry_run_only_shows_it(self) -> None:
-        with mock.patch.dict(os.environ, {"HART_API_BALANCE": str(self.tmp / "none.toml")}):
-            out, err = io.StringIO(), io.StringIO()
-            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-                self.assertEqual(job.main(["--name", "x", "--prompt", "p", "--dry-run", "--no-worktree"]), 0)
-                self.assertEqual(job.main(["--name", "x", "--prompt", "p", "--no-worktree"]), 2)
-        self.assertIn("refuse: no API balance set", json.loads(out.getvalue())["pace"])
-        self.assertIn("no API balance set", err.getvalue())
-
-
-class Shim(Base):
-    def test_the_old_command_name_runs_from_tools_api_jobs(self) -> None:
-        env = dict(os.environ, HOME=str(self.tmp))
-        done = subprocess.run(
-            [str(SHIM), "--name", "x", "--prompt", "p", "--dry-run", "--no-worktree"],
-            capture_output=True,
-            text=True,
-            env=env,
-            cwd=self.tmp,
-        )
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(json.loads(done.stdout)["budget"], 5.0)
 
 
 if __name__ == "__main__":

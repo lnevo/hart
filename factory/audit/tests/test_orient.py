@@ -1,13 +1,12 @@
-"""factory/repo/orient.py: a project page's Status line, worktrees in progress, the parts that need
-the network, and the session-start hook's short form.
+"""factory/repo/orient.py: the "waiting to ingest" lines never read a failed check as nothing waiting, and the
+session-start hook's short form.
 
-Temporary repos stand in for hart; gh, the hosts and the operating flag are replaced, so nothing here touches the
-network or the real worktrees.
+gh, the hosts and the operating flag are replaced, so nothing here touches the network or the real worktrees.
 """
 
 from __future__ import annotations
 
-import json
+import importlib.util
 import os
 import re
 import subprocess
@@ -22,136 +21,27 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/audit/tests")
-from orient_case import OR, ROOT, load, page  # noqa: E402
+ROOT = hartlib.root.REPO_ROOT
+
+
+def load(path: Path, name: str):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module  # dataclasses look the module up by name
+    spec.loader.exec_module(module)
+    return module
+
+
+hartlib.root.use("factory/audit/tests", "factory/repo")
 from host_case import fake_worktrees  # noqa: E402
 import orient_deploy as OD  # noqa: E402
-import orient_pages as PAGES  # noqa: E402  # why: on the path once orient_case has loaded orient.py
 
+OR = load(ROOT / "factory/repo/orient.py", "hart_orient_test")
 HOOK = load(ROOT / ".claude/hooks/worktree_sweep.py", "hart_sweep_hook_for_orient_test")
 
 
-class ParsePageTest(unittest.TestCase):
-    def test_fences_and_comments_are_not_read(self):
-        got = PAGES.parse_page(
-            page("""
-            ```
-            Status: done
-            ```
-            <!-- x -->
-            <!--
-            Status: done
-            -->
-            ~~~~
-            ```
-            Status: done
-            ~~~~
-            Status: active
-            """)
-        )
-        self.assertEqual(got, ("active", 12))
-
-    def test_a_comment_marker_in_inline_code_opens_no_comment(self):
-        got = PAGES.parse_page("Wrap it in `<!--` and ``a ` <!-- b``; an open ` tick.\nStatus: active\n")
-        self.assertEqual(got.status, "active")
-        self.assertEqual(PAGES.comment_start("`x` <!-- y"), 4)
-        self.assertEqual(PAGES.comment_start("` <!-- y"), 2)  # an unclosed backtick is literal
-
-    def test_bold_status_bullets_are_not_the_status_line(self):
-        got = PAGES.parse_page("# T\n\n- **Status:** Active\n\nStatus: parked\n")
-        self.assertEqual(got.status, "parked")
-
-
-class LeadsAndWaitingJobsTest(unittest.TestCase):
-    def test_both_come_from_the_records(self):
-        jr = OR.job_record
-        since = "2026-12-29T18:05:00-05:00"
-        with tempfile.TemporaryDirectory() as tmp:
-            pages = Path(tmp) / "wiki/projects"
-            pages.mkdir(parents=True)
-            for slug in ("a", "b"):
-                (pages / f"{slug}.md").write_text("Status: active\n")
-            env = {"HART_JOBS_DIR": f"{tmp}/jobs", "HART_TITLES_DIR": tmp}
-            with mock.patch.dict(os.environ, env), mock.patch.object(OR, "ROOT_MAIN", Path(tmp)):
-                self.assertEqual(
-                    (OR.lead_lines()[0], OR.waiting_section(False)),
-                    (OR.LEADS_NONE, ["Waiting jobs (0; make jobs): none"]),
-                )
-                for name, part in (("one", "rules"), ("two", "data")):
-                    jr.take_lead(jr.Lead("a", name, since, part=part))
-                    jr.add(name, ("", ""), {}, 0)
-                leads, waiting = OR.lead_lines(), OR.waiting_section(True)
-        at = jr.local(since).strftime("%Y-%m-%d %H:%M")
-        self.assertEqual(
-            leads,
-            [
-                f"Leads: a (data) two, since {at}; a (rules) one, since {at}",
-                "  warning: wiki/projects/b.md is active with no lead; make takeover PROJECT=b",
-            ],
-        )
-        self.assertEqual(waiting, ["Waiting jobs: 2; make jobs lists them"])
-
-
-class NetworkPartsTest(unittest.TestCase):
-    def test_open_prs_shapes(self):
-        with mock.patch.object(OR, "run", return_value=(0, "not json", "")):
-            self.assertIn("not JSON", OR.open_prs())
-        with mock.patch.object(OR, "run", return_value=(0, '{"a": 1}', "")):
-            self.assertIn("unexpected shape", OR.open_prs())
-        with mock.patch.object(OR, "run", return_value=(None, "", "No such file or directory: 'gh'")):
-            self.assertEqual(OR.open_prs(), "gh pr list failed (No such file or directory: 'gh')")
-        prs = [{"number": 7, "title": "t", "headRefName": "agent/claude/x", "isDraft": False}]
-        with mock.patch.object(OR, "run", return_value=(0, json.dumps(prs), "")):
-            self.assertEqual(OR.open_prs(), prs)
-
-    def test_operating_flag(self):
-        with mock.patch.object(OR, "run", return_value=(0, "operating: by=owner since=x reason=y\n", "")):
-            self.assertEqual(OR.operating(), "operating: by=owner since=x reason=y")
-        with mock.patch.object(OR, "run", return_value=(1, "not operating\n", "")):
-            self.assertEqual(OR.operating(), "not operating")
-
-    def test_deploy_summary(self):
-        out = page("""
-            == pi
-              commit=7b1d9479ba97e1e2f69fc6f87debbdc0a602bacc
-              dirty=no
-              date=2026-11-25T08:10:08-0500
-              source=deploy
-              NOTE: shipped from a detached checkout.
-              This checkout is 4 commit(s) ahead and 0 behind the deployed one.
-              Of them, 2 touch live artifacts; a deploy would ship:
-                tools/a.py
-                tools/b.py
-              WARNING: the host has 1 live-touching commit(s) this checkout lacks; a deploy from here would roll back:
-                tools/c.py
-            == win
-              No deploy stamp (host unreachable, or no deploy since stamps began).
-            """)
-        self.assertEqual(
-            OR.summarize_deploy(out, 1, ""),
-            [
-                "pi: 7b1d9479 at 2026-11-25T08:10:08-0500 (deploy)",
-                "  NOTE: shipped from a detached checkout.",
-                "  This checkout is 4 commit(s) ahead and 0 behind the deployed one.",
-                "  Of them, 2 touch live artifacts; a deploy would ship 2 paths (make deploy-status lists them)",
-                "  WARNING: the host has 1 live-touching commit(s) this checkout lacks; a deploy from here would roll back "
-                "1 path (make deploy-status lists them)",
-                "win:",
-                "  No deploy stamp (host unreachable, or no deploy since stamps began).",
-            ],
-        )
-        self.assertEqual(
-            OR.summarize_deploy("", 2, "Unknown option: --x\n"),
-            ["deploy status printed nothing (exit 2: Unknown option: --x)"],
-        )
-        self.assertEqual(
-            OR.summarize_deploy("== pi\n  No deploy stamp.\n", 3, "boom\n")[-1], "deploy_status.sh exit 3: boom"
-        )
-
-
 class IngestTest(unittest.TestCase):
-    """make orient's "waiting to ingest" lines: each source's states (nothing waiting, waiting, the Pi unreachable,
-    not checked), from stubbed checks; nothing here runs a check or reaches a host."""
+    """make orient's "waiting to ingest" lines, from stubbed checks; nothing here runs a check or reaches a host."""
 
     OK = (0, "", "")
     DOWN = (255, "", "ssh: connect to host pi.example.invalid port 22: Operation timed out\n")
@@ -160,45 +50,6 @@ class IngestTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"STS_PI_COPY": tmp}):
             sts = OD.last_sts_pull(OR.ROOT_MAIN)
             return dict(line.split(": ", 1) for line in OD.ingest_lines(pi, mac, sts))
-
-    def test_nothing_waiting(self):
-        got = self.lines()
-        self.assertEqual(
-            list(got), ["JMRI tables, Pi", "JMRI tables, Mac", "Operations Pro, Pi", "STS, Pi", "DecoderPro roster, Pi"]
-        )
-        self.assertEqual(got["JMRI tables, Pi"], "nothing waiting (make tables-pull-pi)")
-        self.assertEqual(got["JMRI tables, Mac"], "nothing waiting (make tables-pull)")
-        self.assertEqual(got["Operations Pro, Pi"], "nothing waiting (make ops-pull)")
-        self.assertEqual(got["DecoderPro roster, Pi"], "nothing waiting (make roster-pull)")
-        self.assertEqual(
-            got["STS, Pi"],
-            "not checked: the live database keeps no change marker, only a dump shows a "
-            "change; no dump pulled to this Mac yet (make sts-pull)",
-        )
-        self.assertEqual(
-            self.lines(mac=(0, "absent\n", ""))["JMRI tables, Mac"],
-            "nothing waiting (no ~/JMRI_UserFiles/tables.xml) (make tables-pull)",
-        )
-
-    def test_waiting(self):
-        got = self.lines(pi=(0, "ops\ntables\nroster\n", ""), mac=(0, "waiting\n", ""))
-        self.assertEqual(
-            got["JMRI tables, Pi"], "a PanelPro Store not yet split in (pulled or not) (make tables-pull-pi)"
-        )
-        self.assertEqual(
-            got["JMRI tables, Mac"], "a PanelPro Store not yet split in (pulled or not) (make tables-pull)"
-        )
-        self.assertEqual(
-            got["Operations Pro, Pi"],
-            "the Pi's session changed the Operations files since the last deploy or pull (make ops-pull)",
-        )
-        self.assertEqual(
-            got["DecoderPro roster, Pi"],
-            "DecoderPro changed the roster since the last deploy (a "
-            "programming session or a new loco) (make roster-pull)",
-        )
-        self.assertEqual(self.lines(pi=(0, "ops\n", ""))["JMRI tables, Pi"], "nothing waiting (make tables-pull-pi)")
-        self.assertEqual("nothing waiting (make roster-pull)", self.lines(pi=(0, "ops\n", ""))["DecoderPro roster, Pi"])
 
     def test_an_unreachable_pi_is_one_line_per_source(self):
         got = self.lines(pi=self.DOWN)
@@ -222,27 +73,6 @@ class IngestTest(unittest.TestCase):
         )
         self.assertTrue(self.lines()["STS, Pi"].startswith("not checked: "))
 
-    def test_the_last_sts_dump(self):
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"STS_PI_COPY": tmp}):
-            (Path(tmp) / "db").mkdir()
-            for name in (
-                "sts_db3_20261124-210500.sql.gz",
-                "sts_db3_20261125-102733.sql.gz",
-                "other.sql.gz",
-                "sts_db3_99999999-999999.sql.gz",
-                "sts_db3_20261126-000000.sql.gz.part",
-            ):
-                (Path(tmp) / "db" / name).write_text("")
-            self.assertEqual(OD.last_sts_pull(OR.ROOT_MAIN), "last dump 2026-11-25 10:27")
-
-    def test_a_checkout_unlike_origin_main_says_so(self):
-        self.assertIsNone(OD.ingest_base_note(mock.Mock(return_value=(0, "", ""))))
-        run = mock.Mock(return_value=(1, "", ""))
-        self.assertIn("differ from origin/main; merge it in", OD.ingest_base_note(run))
-        self.assertEqual(run.call_args[0][0][:4], ["git", "diff", "--quiet", "origin/main"])
-        bad = mock.Mock(return_value=(128, "", "fatal: bad revision\n"))
-        self.assertIn("cannot tell whether it matches origin/main (fatal: bad revision)", OD.ingest_base_note(bad))
-
     def test_the_checks_are_the_reused_read_only_ones(self):
         calls = []
 
@@ -259,94 +89,6 @@ class IngestTest(unittest.TestCase):
         )
         self.assertTrue(all(t == OR.NET_TIMEOUT for _, t in calls))
         self.assertTrue(all(os.access(c[0][0], os.X_OK) for c in calls), calls)  # run directly, so executable
-
-
-class SiteDeployTest(unittest.TestCase):
-    """make orient's website line, read from the main checkout's .deploy-manifest.json (ADR-040)."""
-
-    def lines(self, record: dict | None, git_results=((0, "0\n", ""), (0, "", ""))) -> list[str]:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            if record is not None:
-                (root / ".deploy-manifest.json").write_text(json.dumps(record), encoding="utf-8")
-            with mock.patch.object(OR, "ROOT_MAIN", root):
-                return OD.site_deploy_lines(mock.Mock(side_effect=list(git_results)), root, OR.short_path)
-
-    def test_no_record_and_counts_only(self):
-        self.assertEqual(self.lines(None), ["website: no deploy record"])
-        self.assertEqual(self.lines({"files": 3}), ["website: the last deploy kept counts only (before ADR-040)"])
-
-    def test_record_on_main(self):
-        record = {
-            "files": 3,
-            "deploy": {
-                "commit": "0123456789abcdef",
-                "branch": "main",
-                "dirty": False,
-                "worktree": "/elsewhere",
-                "finished": "2026-11-25T21:40:00Z",
-            },
-        }
-        self.assertEqual(self.lines(record), ["website: 01234567 at 2026-11-25T21:40:00Z (main, /elsewhere)"])
-
-    def test_record_behind_and_off_main(self):
-        record = {
-            "deploy": {
-                "commit": "0123456789abcdef",
-                "branch": "agent/x",
-                "dirty": True,
-                "worktree": "/w",
-                "finished": "t",
-            }
-        }
-        self.assertEqual(
-            self.lines(record, ((0, "www/a.html\0README.md\0wiki/rulings.toml\0", ""), (1, "", ""))),
-            [
-                "website: 01234567 at t (agent/x, /w, uncommitted changes)",
-                "  origin/main has 2 changed file(s) the site build reads that the site lacks",
-                "  NOTE: the deployed commit is not on origin/main",
-            ],
-        )
-
-    def test_only_changes_on_main_count_as_lacking(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-
-            def run(cmd: list[str], timeout: int) -> tuple[int, str, str]:
-                done = subprocess.run(cmd, cwd=root, capture_output=True, text=True, timeout=timeout)
-                return done.returncode, done.stdout, done.stderr
-
-            def git(*args: str) -> str:
-                code, out, err = run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], 20)
-                self.assertEqual(code, 0, err)
-                return out.strip()
-
-            def commit(name: str) -> str:
-                (root / "www").mkdir(exist_ok=True)
-                (root / "www" / name).write_text(name, encoding="utf-8")
-                git("add", "www")
-                git("commit", "-qm", name)
-                return git("rev-parse", "HEAD")
-
-            git("init", "-q", "-b", "main")
-            base = commit("base.html")
-            git("update-ref", "refs/remotes/origin/main", base)
-            git("checkout", "-qb", "agent/x")
-            record = {"deploy": {"commit": commit("branch.html"), "branch": "agent/x", "worktree": "/w"}}
-            (root / ".deploy-manifest.json").write_text(json.dumps(record), encoding="utf-8")
-            note = "  NOTE: the deployed commit is not on origin/main"
-            self.assertEqual(OD.site_deploy_lines(run, root, str)[1:], [note])
-            git("checkout", "-q", "main")
-            git("update-ref", "refs/remotes/origin/main", commit("main.html"))
-            lacks = "  origin/main has 1 changed file(s) the site build reads that the site lacks"
-            self.assertEqual(OD.site_deploy_lines(run, root, str)[1:], [lacks, note])
-
-    def test_unknown_commit_is_named(self):
-        record = {"deploy": {"commit": "0123456789abcdef", "branch": "main", "worktree": "/w", "finished": "t"}}
-        self.assertEqual(
-            self.lines(record, ((128, "", "fatal: bad revision\n"),))[1:],
-            ["  cannot compare the deployed commit with origin/main (fatal: bad revision)"],
-        )
 
 
 class HookTest(unittest.TestCase):

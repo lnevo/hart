@@ -1,7 +1,7 @@
 """What a PanelPro Store adds to or rewrites in a tables file without changing it, taken out so a Store and the
 generated file compare as bytes (ADR-029): the fixed envelope (PROLOG, EPILOG, ROOT_ATTRS; ENVELOPE_DROPS, which
 strip_envelope takes out), the block paths JMRI derives, and the rewrites of a Layout Editor panel (normalise_panel).
-normalise_store applies all of them; the round trip (tables_roundtrip) and the Store pull use it on both sides.
+normalise_store applies all of them; the Store pull uses it on both sides.
 """
 
 from __future__ import annotations
@@ -134,7 +134,7 @@ def strip_envelope(root: ET.Element) -> None:
 
 
 def normalise_store(root: ET.Element) -> None:
-    """Tables `root` as compared after a Store (edited in place; used on both sides of a round trip, and by the pull):
+    """Tables `root` as compared after a Store (edited in place; the Store pull uses it on both sides):
     the envelope out (strip_envelope), the block paths JMRI derives from the panel when it loads the file (ADR-029:
     a Store rebuilds them on every lower level block), and each Layout Editor panel normalised
     (normalise_panel). Idempotent: a generated file normalises to the same bytes as a Store of it."""

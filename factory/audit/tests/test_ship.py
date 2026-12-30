@@ -64,7 +64,9 @@ SCRATCH = {
     "sys.exit(subprocess.run(args[args.index('--') + 1 :]).returncode)\n",
     "factory/pipeline/manifest.py": "print('levels-page python3 plan.py\\npanels-plan-lengths python3 plan.py')\n",
     "factory/ci/unit_folders.csv": "folder,job\npkg/tests,unit-pkg\n",
+    "factory/agent/run_tests.py": STEP,
     "pkg/tests/test_a.py": PLAN_TEST,
+    "pkg/tests/test_b.py": 'USES = "a.txt"\n',
     "Makefile": "pr-kind:\n\t@echo full: a.txt\n",
     SHIP.HOPS_PY: f'#!/bin/sh\nexec "{sys.executable}" "$@"\n',
 }
@@ -248,10 +250,10 @@ class ShipCase(unittest.TestCase):
             err,
         )
 
-    def test_ready_starts_neither_the_named_tests_nor_the_portal_build(self) -> None:
+    def test_ready_runs_its_checks_in_order_and_not_the_portal_build(self) -> None:
         ran, pushed, err = self.shipped()
         self.assertTrue(pushed, err)
-        want = ["host-values", "check_public_text.py", "snapshot_golden.py", "changed_kind.py"]
+        want = ["host-values", "check_public_text.py", "run_tests.py", "snapshot_golden.py", "changed_kind.py"]
         self.assertEqual([*want, "plan.py", "plan.py", "plan-test"], ran, err)
         self.assertIn("private host values: passed\n", self.out.getvalue())
         rows = [r.split("\t")[1:3] for r in (self.main.parent / "rows.tsv").read_text().splitlines()]
@@ -277,8 +279,15 @@ class ShipCase(unittest.TestCase):
                 SHIP.checks(self.tree, {"www/a.html"})
                 self.assertEqual(say.call_args_list[0].args, (line,))
 
-    def test_a_failed_host_text_golden_or_plan_check_stops_the_push(self) -> None:
-        for name in ("host-values", "check_public_text.py", "snapshot_golden.py", "plan.py", "plan-test"):
+    def test_a_failed_host_text_unit_golden_or_plan_check_stops_the_push(self) -> None:
+        for name in (
+            "host-values",
+            "check_public_text.py",
+            "run_tests.py",
+            "snapshot_golden.py",
+            "plan.py",
+            "plan-test",
+        ):
             with self.subTest(name):
                 self.setUp()
                 ran, pushed, err = self.shipped(name)

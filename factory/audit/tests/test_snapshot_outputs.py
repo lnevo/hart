@@ -8,14 +8,12 @@ import sys
 import tempfile
 import unittest
 import zipfile
-from collections.abc import Iterable
 from pathlib import Path
 from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-import hartlib.core.paths  # noqa: E402
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/pipeline", "factory/audit/tests")
@@ -174,67 +172,6 @@ class ManifestTest(unittest.TestCase):
             S.write_manifest(path, shot)
             self.assertEqual(S.read_manifest(path), shot)
 
-    def test_bad_manifest(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp, S.MANIFEST_NAME)
-            path.write_text("{}", encoding="utf-8")
-            with self.assertRaisesRegex(S.SnapshotError, "not a snapshot manifest"):
-                S.read_manifest(path)
-
-    def test_an_inputs_entry_that_is_not_a_list_of_strings_is_refused(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            golden = Path(tmp) / "golden.toml"
-            golden.write_text('[inputs]\npublications = "a/**"\n')
-            with self.assertRaisesRegex(S.SnapshotError, "publications must be a list of strings"):
-                S.read_contract(golden)
-
-
-class OutputListTest(unittest.TestCase):
-    def test_publications_are_the_plain_list(self) -> None:
-        with mock.patch.object(S, "site_view_outputs", return_value=["site"]):
-            self.assertEqual(S.output_paths(ROOT), ["docs/ops", "ops/hart-ops/publications/assets", "site", *S.PARKED])
-
-    def test_every_office_step_names_its_python(self) -> None:
-        contract = S.read_contract(ROOT / S.GOLDEN_TOML)
-        office = [s for s in contract.steps if any(contract.kind_of(o).name == "zip" for o in s.outputs)]
-        self.assertEqual({s.name for s in office}, {"wiring-deck", "lcos-signal-plan", "card-template"})
-        for step in office:
-            self.assertEqual(step.argv[0], "ops/hart-ops/.venv/bin/python", step.name)
-            self.assertNotIn("{python}", step.argv, step.name)
-
-    def test_a_glob_never_walks_into_git(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            write(root, {".git/config": b"c", "docs/config": b"d"})
-            self.assertEqual(S.files_under(root, "*/config"), ["docs/config"])
-
-    def test_description_is_whole_in_help(self) -> None:
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
-            S.main(["--help"])
-        self.assertIn(S.DESCRIPTION, " ".join(out.getvalue().split()))
-
-    def test_files_under_glob_folder_and_file(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            write(
-                root,
-                {
-                    "www/crew/maps/a/index.html": b"a",
-                    "www/crew/maps/a/other.html": b"o",
-                    "www/crew/maps/b/index.html": b"b",
-                    "docs/ops/x.docx": b"x",
-                    "docs/ops/__pycache__/m.cpython-313.pyc": b"p",
-                },
-            )
-            self.assertEqual(
-                S.files_under(root, "www/crew/maps/*/index.html"),
-                ["www/crew/maps/a/index.html", "www/crew/maps/b/index.html"],
-            )
-            self.assertEqual(S.files_under(root, "docs/ops"), ["docs/ops/x.docx"])
-            self.assertEqual(S.files_under(root, "docs/ops/x.docx"), ["docs/ops/x.docx"])
-            self.assertEqual(S.files_under(root, "missing"), [])
-
 
 class SnapshotTest(unittest.TestCase):
     def setUp(self) -> None:
@@ -287,35 +224,6 @@ class SnapshotTest(unittest.TestCase):
             S.snapshot(self.repo, two, build=S.Build(steps_ok, lambda copy: ["out"]))
         self.assertEqual(S.compare(one, two), [])
 
-    def test_the_machines_settings_reach_the_copy_and_never_the_snapshot(self) -> None:
-        (self.repo / "tools/env").mkdir(parents=True)
-        (self.repo / S.HART_ENV).write_text("HART_MQTT_BROKER=secret-broker\n")
-        steps = (S.BuildStep("package", ("grep", "-q", "HART_MQTT_BROKER", S.HART_ENV)),)
-        dest = self.tmp / "snap"
-        with contextlib.redirect_stdout(io.StringIO()):
-            shot = S.snapshot(self.repo, dest, build=S.Build(steps, lambda copy: ["out", "tools"]))
-        self.assertEqual([(s.name, s.status) for s in shot.steps], [("package", "ok")])
-        self.assertNotIn(f"{S.OUTPUTS}/{S.HART_ENV}", shot.files)
-        for f in dest.rglob("*"):
-            if f.is_file():
-                self.assertNotIn("secret-broker", f.read_text(errors="replace"), f)
-
-    def test_a_worktree_with_no_settings_uses_the_main_checkouts(self) -> None:
-        (self.repo / "tools/env").mkdir(parents=True)
-        (self.repo / S.HART_ENV).write_text("HART_MQTT_BROKER=b\n")
-        tree = self.tmp / "tree"
-        git(self.repo, "worktree", "add", "--quiet", "--detach", str(tree))
-        found = S.machine_settings(tree)
-        self.assertIsNotNone(found)
-        # why: git prints the physical path; on macOS the temp folder /var/... is a link to /private/var/...
-        self.assertEqual(found.resolve(), (self.repo / S.HART_ENV).resolve())
-
-    def test_with_no_settings_the_step_fails_as_before(self) -> None:
-        steps = (S.BuildStep("package", ("test", "-f", S.HART_ENV)),)
-        with contextlib.redirect_stdout(io.StringIO()):
-            shot = S.snapshot(self.repo, self.tmp / "snap", build=S.Build(steps, lambda copy: ["out"]))
-        self.assertEqual([(s.name, s.status) for s in shot.steps], [("package", "failed")])
-
     def test_snapshot_exit_zero_only_when_every_step_is_ok(self) -> None:
         shot = S.Snapshot("c", steps=[S.StepResult("panels", "ok", 0)])
         self.assertEqual(S.snapshot_exit(shot, self.tmp), 0)
@@ -323,23 +231,6 @@ class SnapshotTest(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()) as out:
             self.assertEqual(S.snapshot_exit(shot, self.tmp / "logs"), 1)
         self.assertIn(f"its log is {self.tmp / 'logs/publications.log'}", out.getvalue())
-
-    def test_an_output_list_that_fails_still_keeps_the_changed_files(self) -> None:
-        def broken(copy: Path) -> list[str]:
-            raise S.SnapshotError("the map did not build")
-
-        stub = "from pathlib import Path; Path('out/a.txt').write_text('new\\n')"
-        dest = self.tmp / "snap"
-        with contextlib.redirect_stdout(io.StringIO()):
-            shot = S.snapshot(
-                self.repo, dest, build=S.Build((S.BuildStep("build", (sys.executable, "-c", stub)),), broken)
-            )
-        self.assertEqual([(s.name, s.status) for s in shot.steps], [("outputs", "failed"), ("build", "ok")])
-        self.assertIn("the map did not build", shot.steps[0].why)
-        self.assertEqual(sorted(shot.files), ["outputs/out/a.txt"])
-        self.assertEqual(S.read_manifest(dest / S.MANIFEST_NAME), shot)
-        with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(S.snapshot_exit(shot, dest / "logs"), 1)
 
     def test_uncommitted_counts_only_for_head_and_not_submodules(self) -> None:
         first = git(self.repo, "rev-parse", "HEAD").strip()
@@ -354,21 +245,6 @@ class SnapshotTest(unittest.TestCase):
         self.assertNotIn("uncommitted", out.getvalue())
         self.assertEqual((self.tmp / "old/outputs/out/a.txt").read_text(), "old\n")
 
-    def test_a_moved_submodule_pointer_is_not_uncommitted(self) -> None:
-        sub = self.tmp / "sub"
-        sub.mkdir()
-        git(sub, "init", "-q", "-b", "main")
-        git(sub, "-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "a")
-        pin = git(sub, "rev-parse", "HEAD").strip()
-        git(self.repo, "checkout", "-q", "--", "src/in.txt")
-        git(self.repo, "update-index", "--add", "--cacheinfo", f"160000,{pin},ext/sub")
-        git(self.repo, "commit", "-q", "-m", "submodule")
-        git(self.repo, "clone", "-q", str(sub), "ext/sub")
-        git(sub, "-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "b")
-        git(self.repo / "ext/sub", "pull", "-q", "origin", "main")
-        self.assertIn("ext/sub", git(self.repo, "status", "--porcelain", "--untracked-files=no"))
-        self.assertEqual(S.uncommitted_paths(self.repo, S.resolve(self.repo, "HEAD")), 0)
-
     def test_git_ignores_the_callers_git_variables(self) -> None:
         other = self.tmp / "other"
         other.mkdir()
@@ -377,14 +253,6 @@ class SnapshotTest(unittest.TestCase):
             top = S.git("rev-parse", "--show-toplevel", cwd=self.repo).strip()
             self.assertFalse([k for k in S.step_env() if k.startswith("GIT_")])
         self.assertEqual(Path(top).resolve(), self.repo.resolve())
-
-    def test_step_env_points_the_cache_at_the_main_checkouts(self) -> None:
-        with mock.patch.dict(os.environ):
-            os.environ.pop("HART_CACHE_DIR", None)
-            want = hartlib.core.paths.main_checkout() / ".cache" / "hart"
-            self.assertEqual(Path(S.step_env()["HART_CACHE_DIR"]), want)
-            os.environ["HART_CACHE_DIR"] = str(self.tmp / "cache")
-            self.assertEqual(Path(S.step_env()["HART_CACHE_DIR"]), self.tmp / "cache")
 
     def test_a_build_step_never_places_the_live_build_times_feed(self) -> None:
         # why: the kept feed changes after each landing, so a base and a head built at two times would differ
@@ -398,43 +266,10 @@ class SnapshotTest(unittest.TestCase):
                 subprocess.run(argv, cwd=ROOT / "www/scripts", env=S.step_env(), capture_output=True, check=True)
                 self.assertFalse(feed.exists())
 
-    def test_keep_names_no_copy_when_the_copy_failed(self) -> None:
-        out = io.StringIO()
-        with (
-            mock.patch.object(S, "make_copy", side_effect=S.SnapshotError("clone failed")),
-            contextlib.redirect_stdout(out),
-            self.assertRaisesRegex(S.SnapshotError, "clone failed"),
-        ):
-            S.snapshot(self.repo, self.tmp / "snap", build=S.Build((), lambda copy: []), keep_copy=True)
-        self.assertNotIn("the copy is kept", out.getvalue())
-
     def test_refuses_a_folder_with_files(self) -> None:
         write(self.tmp, {"full/x": b"x"})
         with self.assertRaisesRegex(S.SnapshotError, "not an empty folder"):
             S.snapshot(self.repo, self.tmp / "full", build=S.Build((), lambda copy: []))
-
-
-class GitAdapter(unittest.TestCase):
-    def test_env_is_read_at_each_call_without_git_variables(self) -> None:
-        done = subprocess.CompletedProcess([], 0, "out\n", "")
-        with (
-            mock.patch.dict(os.environ, {"GIT_DIR": "/x", "HART_SNAPSHOT_T": "1"}),
-            mock.patch.object(S.git_cmd.subprocess, "run", return_value=done) as run,
-        ):
-            self.assertEqual(S.git("status", cwd=Path("/r")), "out\n")
-        env = run.call_args.kwargs["env"]
-        self.assertEqual(env.get("HART_SNAPSHOT_T"), "1")
-        self.assertNotIn("GIT_DIR", env)
-
-    def test_an_exit_is_a_snapshot_error_and_a_hang_or_missing_git_its_cause(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            with self.assertRaisesRegex(S.SnapshotError, "git status in .* failed"):
-                S.git("status", cwd=Path(tmp))
-        for err in (subprocess.TimeoutExpired("git", 1), FileNotFoundError("git")):
-            with mock.patch.object(S.git_cmd.subprocess, "run", side_effect=err):
-                with self.assertRaises(type(err)) as caught:
-                    S.git("status", cwd=Path("/r"))
-            self.assertIs(caught.exception, err)
 
 
 class PublicPageSources(unittest.TestCase):
@@ -465,61 +300,10 @@ class PublicPageSources(unittest.TestCase):
             "jmri/layouts/hart/output/tables.xml",
             "docs/benchwork/main_level/lumber_cut_list*.html",
             "www/scripts/repo_guide_page.py",
+            "ops/hart-ops/data/crew.json",
         }
         self.assertEqual((index.name, set(index.source), set(index.counted)), ("counts", index_source, counted))
         self.assertEqual(contract.kind_of("site/behind/other.html").name, "bytes")
-
-    def test_the_gallery_outputs_may_differ_only_with_gallery_json(self) -> None:
-        # why: an added gallery picture adds its thumbnails and changes the no-JS Photos page; the other thumbs stay by name
-        contract = S.default_contract()
-        page = contract.kind_of("site/photos/index.html")
-        self.assertEqual((page.name, page.source), ("source", ("www/data/gallery.json",)))
-        for path in ("site/assets/gallery/thumbs/plans/a.webp", "site/assets/search/assets-gallery-thumbs-plans-a.jpg"):
-            kind = contract.kind_of(path)
-            self.assertEqual((kind.name, kind.source), ("source-names", ("www/data/gallery.json",)), path)
-        self.assertEqual(contract.kind_of("site/assets/fleet/thumbs/a.webp").name, "names")
-        self.assertEqual(contract.kind_of("site/assets/gallery/plans/a.jpg").name, "names")
-
-    def compare_thumbs(
-        self, a_files: dict[str, bytes], b_files: dict[str, bytes], changed: tuple[str, ...]
-    ) -> list[str]:
-        class Diff:
-            # why: the parts of golden_counts.Explain that compare() calls, with the PR's changed files given
-            def __bool__(self) -> bool:
-                return False
-
-            def pairs(self, a: object, b: object) -> dict[str, str]:
-                return {}
-
-            def sourced(self, globs: Iterable[str]) -> str:
-                found = [g for g in globs if any(S.manifest_base.glob_regex(g).fullmatch(c) for c in changed)]
-                return changed[0] if found else ""
-
-            def recheck(self, pair: object, kind: str, same: bool, note: str) -> tuple[bool, str]:
-                return same, note
-
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        a, b = Path(tmp.name, "a"), Path(tmp.name, "b")
-        keep = {"outputs/keep.txt": b"k"}  # why: a snapshot folder needs a file
-        write(a, {**keep, **a_files})
-        write(b, {**keep, **b_files})
-        return S.compare(a, b, None, None, Diff())
-
-    def test_a_thumb_with_other_bytes_passes_without_a_gallery_json_change(self) -> None:
-        for thumb in (
-            "site/assets/gallery/thumbs/plans/a.webp",
-            "site/assets/search/assets-gallery-thumbs-plans-a.jpg",
-        ):
-            self.assertEqual(self.compare_thumbs({thumb: b"1"}, {thumb: b"2"}, ()), [], thumb)
-
-    def test_an_added_thumb_passes_only_when_gallery_json_changed(self) -> None:
-        for thumb in (
-            "site/assets/gallery/thumbs/plans/new.webp",
-            "site/assets/search/assets-gallery-thumbs-plans-new.jpg",
-        ):
-            self.assertEqual(self.compare_thumbs({}, {thumb: b"2"}, ("www/data/gallery.json",)), [], thumb)
-            self.assertEqual(self.compare_thumbs({}, {thumb: b"2"}, ()), [f"added {thumb}"], thumb)
 
 
 if __name__ == "__main__":

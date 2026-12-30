@@ -60,7 +60,6 @@ factory/audit/tests/test_ux_page_cache.py,www/scripts/tests/test_ux_page_cache.p
 factory/audit/tests/test_ux_strict.py,www/scripts/tests/test_ux_strict.py,S1-Fe 2026-12-12
 factory/audit/tests/test_ux_cdp_start.py,www/scripts/tests/test_ux_cdp_start.py,S1-Fe 2026-12-12
 factory/audit/tests/test_ux_fragments.py,www/scripts/tests/test_ux_fragments.py,S1-Fe 2026-12-12
-factory/audit/tests/test_screenshot.py,tools/hartlib/tests/test_screenshot.py,S1-Fe 2026-12-12
 docs/data/drift.md,ops/hart-ops/docs/drift.md,W2 2026-12-13
 docs/data/industry-history-research-2026-11-29.md,ops/hart-ops/docs/industry-history-research-2026-11-29.md,W2 2026-12-13
 docs/data/README.md,factory/data/README.md,W2 2026-12-13
@@ -80,4 +79,3 @@ tools/ops/lib/hart_hosts.py,tools/hartlib/src/hartlib/control/hosts.py,hartlib m
 jmri/layout_paths.py,tools/hartlib/src/hartlib/layout/paths.py,hartlib move 2026-12-22
 tools/hartlib/src/hartlib/paths.py,tools/hartlib/src/hartlib/core/paths.py,flat paths module split 2026-12-22
 www/scripts/screenshot.py,tools/hartlib/src/hartlib/screenshot.py,JOB 128 2026-12-29
-www/scripts/tests/test_screenshot.py,tools/hartlib/tests/test_screenshot.py,JOB 128 2026-12-29

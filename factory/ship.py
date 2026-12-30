@@ -30,6 +30,7 @@ import ship_merge  # noqa: E402
 import ship_plan  # noqa: E402
 import ship_report  # noqa: E402
 import ship_rows  # noqa: E402
+import ship_tests  # noqa: E402
 import ship_tidy  # noqa: E402
 from ship_base import PY, ShipError, clean_env, gh, git, paths, run, say  # noqa: E402
 from ship_locks import HART_LOCK, MIRRORS, WAS  # noqa: E402
@@ -548,6 +549,8 @@ def ship_steps(repo: Path, args: argparse.Namespace) -> None:
     with step("checks"):
         checks(repo, touched)
     with step("tests"):
+        with ship_rows.sub("unit-tests"):
+            ship_tests.unit_tests(repo, base, lambda: link_and_init(repo, main_checkout(repo)))
         _, draft = gate(repo, base, touched)
     head = git(repo, "rev-parse", "HEAD")
     with step("push"):

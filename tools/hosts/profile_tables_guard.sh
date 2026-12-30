@@ -58,7 +58,7 @@ hart_cache_dir() {
 }
 
 # hart_pulled_dir prints the folder PanelPro Stores taken off a host are kept in (make tables-pull, tables-pull-pi,
-# run_sml_discover.sh, run_panelpro_roundtrip.sh): HART_PULLED_DIR, else <main checkout>/media/pulled-stores, created
+# run_sml_discover.sh): HART_PULLED_DIR, else <main checkout>/media/pulled-stores, created
 # on demand. Every worktree shares the main checkout's folder, so a worktree swept after its merge never takes the
 # owner's only copy with it. Only two places are accepted (exit 1 otherwise): a folder outside every git checkout, or
 # one in the MAIN checkout that git ignores (media/ is gitignored, so a Store cannot reach a commit). A folder in a

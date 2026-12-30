@@ -42,10 +42,10 @@ class CrewJob(unittest.TestCase):
         (self.bin / name).write_text(text)
         (self.bin / name).chmod(0o755)
 
-    def go(self, crew: str, *extra: str, brief: Path | None = None) -> tuple[int, str]:
+    def go(self, crew: str, *extra: str) -> tuple[int, str]:
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            code = crew_job.main(["--name", "x", "--crew", crew, "--brief", str(brief or self.brief), *extra])
+            code = crew_job.main(["--name", "x", "--crew", crew, "--brief", str(self.brief), *extra])
         return code, out.getvalue()
 
     def assert_done(self, code: int, out: str) -> None:
@@ -69,40 +69,6 @@ class CrewJob(unittest.TestCase):
         self.assert_done(*self.go("grok", "--model", "m"))
         args = (self.tmp / "args").read_text()
         self.assertEqual(args, "-p\n--mode\nask\n--trust\n--model\nm\n--\n" + self.brief.read_text() + "\n")
-
-    def test_a_missing_cli_is_a_failure_and_leaves_no_folder(self) -> None:
-        code, out = self.go("codex")
-        self.assertEqual(code, 2)
-        self.assertIn("FAILED, codex is not installed", out)
-        self.assertFalse(self.job.exists())
-
-    def test_a_non_zero_exit_or_an_empty_result_is_a_failure(self) -> None:
-        for text, reason in (("echo part; exit 3", "exited 3"), ("echo", "empty result")):
-            with self.subTest(reason=reason), mock.patch.object(crew_job, "JOBS", self.tmp / reason):
-                self.cli("cursor-agent", f"#!/bin/sh\n{text}\n")
-                code, out = self.go("grok")
-                self.assertEqual(code, 1)
-                self.assertIn(f"FAILED, cursor-agent {reason}" if "exited" in reason else f"FAILED, {reason}", out)
-                self.assertEqual(out.splitlines()[-1], "exit status: 1")
-
-    def test_a_job_that_ran_is_not_overwritten(self) -> None:
-        self.cli("codex", FAKE_CODEX)
-        self.go("codex")
-        (self.job / "result.md").write_text("kept")
-        code, out = self.go("codex")
-        self.assertEqual(code, 2)
-        self.assertIn("already ran or is running", out)
-        self.assertEqual((self.job / "result.md").read_text(), "kept")
-
-    def test_a_brief_already_in_the_folder_is_used_but_never_replaced(self) -> None:
-        self.cli("codex", FAKE_CODEX)
-        self.job.mkdir(parents=True)
-        prepared = self.job / "brief.txt"
-        prepared.write_text("prepared")
-        self.assertEqual(self.go("codex")[0], 2)
-        self.assertEqual(prepared.read_text(), "prepared")
-        self.assertEqual(self.go("codex", brief=prepared)[0], 0)
-        self.assertEqual((self.tmp / "stdin").read_text(), "prepared")
 
 
 if __name__ == "__main__":

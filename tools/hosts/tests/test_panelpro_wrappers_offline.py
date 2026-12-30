@@ -17,7 +17,7 @@ import unittest
 from pathlib import Path
 
 # its folder is on sys.path under discover
-from test_panelpro_wrappers import WrapperCase, _default_signals, root
+from test_panelpro_wrappers import WrapperCase, _default_signals, root, stand_in
 
 root.use("tools/hosts")
 import panelpro_sandbox as sandbox  # noqa: E402
@@ -156,9 +156,11 @@ class SmokeReachesNoBroker(WrapperCase):
 
     def test_a_missing_or_dead_mosquitto_stops_before_panelpro(self) -> None:
         self.refused(self.smoke(HART_PANELPRO_MOSQUITTO=str(self.box.tmp / "nowhere")), "mosquitto not found")
-        dead = self.box.tmp / "dead"
-        dead.write_text("#!/bin/bash\nexit 1\n", encoding="utf-8")
-        dead.chmod(0o755)
+        dead = stand_in(self.box.tmp / "dead", "#!/bin/bash\nexit 1\n")
+        script = self.box.root / "tools/hosts/panelpro_sandbox.py"
+        text = script.read_text(encoding="utf-8")
+        self.assertIn("seconds: float = 10)", text)
+        script.write_text(text.replace("seconds: float = 10)", "seconds: float = 0.5)"), encoding="utf-8")
         self.refused(self.smoke(HART_PANELPRO_MOSQUITTO=str(dead)), "did not answer and record")
 
     def test_the_check_reads_every_node_profile(self) -> None:
