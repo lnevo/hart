@@ -26,6 +26,7 @@ hartlib.root.use("factory/pipeline", "factory/agent", "factory/audit/tests")
 import snapshot_outputs as S  # noqa: E402
 import snapshot_golden as G  # noqa: E402
 import golden_counts as GC  # noqa: E402
+import agents_facts  # noqa: E402
 from repo_template import shared  # noqa: E402
 
 FAKE_STRUCTURE = """
@@ -446,7 +447,7 @@ class CountsKindTest(ContractCase):
     def setUp(self) -> None:
         super().setUp()
         self.contract = S.read_contract(ROOT / S.GOLDEN_TOML)
-        self.found = dict.fromkeys(GC.ap.counts(), 7) | {"workflows": 1}
+        self.found = dict.fromkeys(agents_facts.counts(), 7) | {"workflows": 1}
 
     def site(self, page: str, records: list[dict[str, str]] | None = None, **found: int) -> dict[str, bytes]:
         # why: the committed page filled as the site build fills it, with a line the head stage adds, and its record

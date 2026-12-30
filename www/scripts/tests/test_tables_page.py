@@ -21,6 +21,7 @@ hartlib.root.use("www/scripts")
 import build_tables_browser as btb  # noqa: E402
 import prepare_site  # noqa: E402
 import tables_facts  # noqa: E402
+import tables_sections  # noqa: E402
 import tables_page  # noqa: E402
 
 
@@ -55,7 +56,8 @@ class Copy(unittest.TestCase):
 class Facts(unittest.TestCase):
     def setUp(self):
         raw, root = btb.load()
-        self.f = tables_facts.facts(raw, root)
+        values = tables_facts.facts(raw, root)
+        self.f = {**values, **tables_sections.layout(values)}
 
     def test_version_comes_from_the_file(self):
         raw, root = btb.load()

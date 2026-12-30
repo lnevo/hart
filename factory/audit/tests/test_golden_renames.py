@@ -16,6 +16,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/pipeline", "factory/audit/tests", "www/scripts")
 import golden_counts as GC  # noqa: E402
 import golden_renames as GR  # noqa: E402
+import repo_guide_facts as RF  # noqa: E402
 import repo_guide_page as RG  # noqa: E402
 import snapshot_golden as G  # noqa: E402
 import snapshot_outputs as S  # noqa: E402
@@ -255,13 +256,13 @@ class CountsTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.a, self.b = Path(tmp.name) / "a", Path(tmp.name) / "b"
         self.page = "site/" + RG.PAGE_REL
-        self.files = sorted(RG._index(RG.ROOT))
-        self.scripts = [f for f in self.files if RG.counts([f])["scripts"]]
+        self.files = sorted(RF._index(RF.ROOT))
+        self.scripts = [f for f in self.files if RF.counts([f])["scripts"]]
         self.script = self.scripts[0]
         self.text = (RG.ROOT / "www" / RG.PAGE_REL).read_text(encoding="utf-8")
 
     def guide(self, files: list[str]) -> str:
-        c = RG.counts(files)
+        c = RF.counts(files)
         return RG.fill(self.text, RG.Facts(subs=len(RG.SUBMODULES), scripts=c["scripts"], ops=c["ops"]))
 
     def compare(self, head: str, counts: GC.Counts) -> tuple[list[str], list[str]]:
@@ -300,7 +301,7 @@ class CountsTest(unittest.TestCase):
         head = [f for f in self.files if f not in self.scripts[:2]]
         changed = [f"changed {self.page} (bytes)"]
         self.assertEqual(changed, self.compare(self.guide(head), GC.Counts(self.files, deleted=self.scripts[:1]))[0])
-        other = next(f for f in self.files if not any(RG.counts([f]).values()))
+        other = next(f for f in self.files if not any(RF.counts([f]).values()))
         self.assertEqual(changed, self.compare(self.guide(head), GC.Counts(self.files, deleted=[other]))[0])
 
     def test_a_count_change_plus_other_text_fails(self) -> None:

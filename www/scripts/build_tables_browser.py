@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import sys
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
 from pathlib import Path
 
 sys.path[:0] = [
@@ -26,6 +27,7 @@ import hartlib.root  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 
 hartlib.root.use("jmri/build/site", "www/scripts")
+import page_values  # noqa: E402
 import tables_facts  # noqa: E402
 import tables_page  # noqa: E402
 from tables_data import OUT_REL, SRC, BrowserDataError, build, data_text, load, problems, view  # noqa: E402, F401
@@ -37,8 +39,12 @@ WWW = paths.REPO_ROOT / "www"
 def page_text(raw: bytes, root: ET.Element, www: Path | str = WWW) -> str:
     """The tables file page in `www` with its marked regions filled from the tables file. BrowserDataError when the
     page and the file disagree (tables_facts.PageError)."""
+    return _filled(www, lambda: tables_facts.facts(raw, root))
+
+
+def _filled(www: Path | str, values: Callable[[], tables_facts.Facts]) -> str:
     try:
-        return tables_page.fill((Path(www) / PAGE_REL).read_text(encoding="utf-8"), tables_facts.facts(raw, root))
+        return tables_page.fill((Path(www) / PAGE_REL).read_text(encoding="utf-8"), values())
     except tables_facts.PageError as exc:
         raise BrowserDataError(str(exc)) from exc
 
@@ -66,10 +72,10 @@ def write(www: Path | str = WWW, src: Path | str = SRC) -> dict[Path, str]:
     return out
 
 
-def write_page(www: Path | str, src: Path | str = SRC) -> None:
-    """Fill the tables file page in `www` (the site build's copy); the data comes from the site package."""
-    raw, root = load(src)
-    (Path(www) / PAGE_REL).write_text(page_text(raw, root, www), encoding="utf-8")
+def write_page(www: Path | str, package: Path | None = None) -> None:
+    """Fill the tables file page in `www` (the site build's copy) with the values the site package holds."""
+    text = _filled(www, lambda: page_values.get("tables-file", BrowserDataError, package))
+    (Path(www) / PAGE_REL).write_text(text, encoding="utf-8")
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -1,4 +1,5 @@
-"""The facts about the JMRI tables file that behind/tables-file.html states; tables_page.py writes them out."""
+"""The facts about the JMRI tables file that behind/tables-file.html states; www/scripts/tables_page.py writes
+them out."""
 
 from __future__ import annotations
 
@@ -6,7 +7,6 @@ import collections
 import html
 import re
 import sys
-from collections.abc import Iterable
 from pathlib import Path
 from typing import TypedDict, cast
 
@@ -16,6 +16,7 @@ sys.path[:0] = [
 import xml.etree.ElementTree as ET  # noqa: E402
 
 from hartlib.layout import bands, level_devices  # noqa: E402
+import tables_data  # noqa: E402
 from hartlib.layout import parked, railroad_facts  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
@@ -30,77 +31,9 @@ EXAMPLE_SML = ("Mast 40LA", "Mast 24L")
 EXAMPLE_TURNOUT = "Switch 35"
 EXAMPLE_DETECTORS: tuple[str, ...] = ()  # none is shared since the yard throats went (2026-11-20)
 
-# Top-level sections in groups. Consecutive sections of one group share a row on the page.
-# A section not listed here stops the build: describe it before it reaches the page.
-GROUPS = {
-    "jmriversion": ("start", "JMRI version", "The version of JMRI that stored the file."),
-    "sensors": (
-        "objects",
-        "Sensors",
-        "Inputs: occupancy and switch feedback from the layout, plus internal flags and helpers.",
-    ),
-    "turnouts": (
-        "objects",
-        "Turnouts",
-        "The switches, their DCC twins, and internal turnouts for the main level.",
-    ),
-    "memories": (
-        "objects",
-        "Memories",
-        "Small stored values, such as the fast-clock time and the mimic page's requests.",
-    ),
-    "signalheads": ("objects", "Signal heads", "Virtual heads that carry each lamp's color."),
-    "signalmasts": ("objects", "Signal masts", "The signals, real and virtual, all stock Basic."),
-    "blocks": ("objects", "Blocks", "Stretches of track, each with an occupancy sensor and paths to its neighbours."),
-    "layoutblocks": ("objects", "Layout blocks", "The Layout Editor's view of each block."),
-    "sections": ("objects", "Sections", "Dispatcher track pieces, mostly made from pairs of masts."),
-    "transits": ("objects", "Transits", "Whole moves that the Dispatcher builds from sections."),
-    "routes": (
-        "objects",
-        "Routes",
-        "Sets of switches thrown together. None since the yard-ladder buttons were retired.",
-    ),
-    "signalmastlogics": ("objects", "Signal Mast Logic", "The rules that set a mast from the track ahead."),
-    "logixs": ("objects", "Logix", None),  # filled with the count
-    "conditionals": ("objects", "Conditionals", "The conditions and actions inside those Logix."),
-    "timebase": ("objects", "Fast clock", "The settings of JMRI's fast clock."),
-    "LogixNGs": (
-        "objects",
-        "LogixNG",
-        'Newer logic that <a href="#logixng">hides windows and clears the main level block sensors at startup</a>: the LogixNGs, their ConditionalNGs and their actions.',
-    ),
-    "LogixNGConditionalNGs": ("objects", "LogixNG", None),
-    "LogixNGDigitalActions": ("objects", "LogixNG", None),
-    "ctcdata": ("objects", "CTC data", "The USS CTC machine's code buttons and settings."),
-    "entryexitpairs": ("objects", "Entry/Exit", "Pairs that line a route from a click on the panel."),
-    "paneleditor": ("panels", None, None),
-    "LayoutEditor": ("panels", None, None),
-    "filehistory": ("end", "File history", "A short record of loads and stores."),
-}
-# What the page calls a band where its title is not the public name.
-BAND_WORDS = {"Lower level": "The lower level", "Main level": "The main level", "Coke Works": "The coke works"}
-# What each panel is. A panel not listed here stops the build.
-PANELS = {
-    "USS CTC": "The lever machine, a Panel Editor screen.",
-    "HART Railroad": "The track diagram, a Layout Editor panel.",
-    **{
-        name: f"{BAND_WORDS.get(title, title)} alone, a copy of the track diagram; hidden when the file loads."
-        for name, title in bands.panel_titles().items()
-    },
-    "Dispatcher System": "A Layout Editor panel drawn by the Dispatcher System package.",
-}
-
 
 class PageError(Exception):
     pass
-
-
-class Row(TypedDict):
-    group: str
-    label: str
-    note: str | None  # None: the Logix row, whose note is the count
-    share: float
-    parked: bool
 
 
 class Block(TypedDict):
@@ -115,24 +48,27 @@ class Clear(TypedDict):
     name: str
     count: int
     turnouts: int
-    thrown: str
+    thrown: list[str]  # switch numbers
 
 
 class LogixNG(TypedDict):
     name: str
-    rows: list[tuple[str, str, str, str]]
+    rows: list[tuple[str, str, str]]  # ConditionalNG, window or script, its title or file
+
+
+class Parked(TypedDict):
+    sections: list[str]
+    panel: str | None
 
 
 class Facts(TypedDict):
     version: str
     bytes: int
     lines: int
-    top: int
-    rows: list[Row]
-    share: dict[str, float]
+    sections: list[tuple[str, int, str]]  # tag, bytes, panel name
     parked: list[str]
-    panels: int
-    largest: tuple[str, float]
+    parkedFeatures: dict[str, Parked]
+    bandPanels: dict[str, str]
     layoutBlocks: int
     detectors: int
     paths: int
@@ -200,40 +136,23 @@ def _version(root: ET.Element) -> str:
 
 
 def _layout(raw: bytes, root: ET.Element) -> dict:
-    f: dict = {}
     secs = _sections(raw)
     if len(secs) != len(list(root)):
         raise PageError(f"tables.xml: found {len(secs)} sections by text but {len(list(root))} by XML")
-    f["top"] = len(secs)
-    total = sum(n for _, n, _ in secs)
-    share: dict[str, float] = {}
-    rows: list[Row] = []
-    for tag, n, name in secs:
-        if tag not in GROUPS:
-            raise PageError(
-                f"tables.xml has a top-level <{tag}> the page does not describe; add it to GROUPS in {Path(__file__).name}"
-            )
-        group, label, note = GROUPS[tag]
-        share[group] = share.get(group, 0.0) + n / total
-        if group == "panels":
-            if name not in PANELS:
-                raise PageError(
-                    f"tables.xml has a panel {name!r} the page does not describe; add it to PANELS in {Path(__file__).name}"
-                )
-            label, note = name, PANELS[name]
-        if label is None:
-            raise PageError(f"GROUPS[{tag!r}] has no label and is not a panel")
-        if rows and rows[-1]["group"] == group and rows[-1]["label"] == label:
-            rows[-1]["share"] += n / total
-            continue
-        rows.append({"group": group, "label": label, "note": note, "share": n / total, "parked": False})
-    _add_parked_rows(rows, parked.PARKED, {tag for tag, _n, _name in secs}, {name for _t, _n, name in secs if name})
-    f["rows"], f["share"] = rows, dict(share)
-    f["parked"] = sorted(parked.PARKED)
-    f["panels"] = sum(1 for r in rows if r["group"] == "panels" and not r["parked"])
-    biggest = max(rows, key=lambda r: r["share"])
-    f["largest"] = (biggest["label"], biggest["share"])
-    return f
+    features = {
+        f: {
+            # its whole sections, and the Logix sections it empties (both Logix are parked)
+            "sections": list(parked.WHOLE.get(f, ()) + (("logixs", "conditionals") if f in parked.LOGIX else ())),
+            "panel": parked.PANELS[f][1] if f in parked.PANELS else None,
+        }
+        for f in sorted(parked.PARKED)
+    }
+    return {
+        "sections": secs,
+        "parked": sorted(parked.PARKED),
+        "parkedFeatures": features,
+        "bandPanels": bands.panel_titles(),
+    }
 
 
 def _detectors(root: ET.Element) -> dict:
@@ -389,19 +308,17 @@ def _clear_logixng(root: ET.Element, ngs: list[ET.Element], ng: ET.Element, cng:
         "name": clear.findtext("userName") or clear.findtext("systemName"),
         "count": len(sensors),
         "turnouts": len(states),
-        "thrown": ("Switches " + ", ".join(thrown[:-1]) + " and " + thrown[-1])
-        if len(thrown) > 1
-        else (f"Switch {thrown[0]}" if thrown else "none"),
+        "thrown": thrown,
     }
 
 
-def _action_row(c: ET.Element, sysname: str, a: ET.Element | None) -> tuple[str, str, str, str]:
+def _action_row(c: ET.Element, sysname: str, a: ET.Element | None) -> tuple[str, str, str]:
     if a is None:
         raise PageError(f"tables.xml: ConditionalNG {sysname} has no connected action; the page lists one")
     if a.tag == "DisplayActionWindowManagement" and a.findtext("hideOrShow/enum") == "Hide":
-        what = ("Window Management", f"hides the {a.findtext('jmriJFrameTitle')} window", "")
+        what = ("window", f"{a.findtext('jmriJFrameTitle')}")
     elif a.tag == "ActionScript" and a.findtext("operationType") == "RunScript":
-        what = ("Run Script", "runs ", (a.findtext("script") or "").rsplit("/", 1)[-1])
+        what = ("script", (a.findtext("script") or "").rsplit("/", 1)[-1])
     else:
         raise PageError(f"tables.xml: ConditionalNG {sysname} has a {a.tag} action the page does not describe")
     return (c.findtext("userName") or sysname, *what)
@@ -419,8 +336,9 @@ def _init_logixng(ng: ET.Element, cng: dict, acts: dict) -> dict:
         if len(socks) != 1:
             raise PageError(f"tables.xml: ConditionalNG {sysname} has {len(socks)} actions; the page says one each")
         rows.append(_action_row(c, str(sysname), acts.get(socks[0].findtext("systemName") or "")))
-    if sum(1 for r in rows if r[3]) != 2:
-        raise PageError(f"tables.xml: the page says two ConditionalNGs run a script; {sum(1 for r in rows if r[3])} do")
+    scripts = sum(1 for r in rows if r[1] == "script" and r[2])
+    if scripts != 2:
+        raise PageError(f"tables.xml: the page says two ConditionalNGs run a script; {scripts} do")
     return {"name": ng.findtext("userName") or ng_sys, "rows": rows}
 
 
@@ -439,38 +357,6 @@ def _logixng(root: ET.Element) -> dict:
     return {"clear": clear, "logixng": _init_logixng(ng, cng, acts)}
 
 
-def _add_parked_rows(rows: list[Row], features: Iterable[str], tags: set[str], panel_names: set[str]) -> None:
-    order = list(GROUPS)
-    panel_order = list(PANELS)
-
-    def key(r: Row) -> tuple[int, int]:
-        if r["group"] == "panels":
-            return order.index("paneleditor"), panel_order.index(r["label"]) if r["label"] in panel_order else 99
-        tag = next((t for t, g in GROUPS.items() if g[1] == r["label"] and g[0] == r["group"]), None)
-        return (order.index(tag) if tag else 99), 0
-
-    added: set[str] = set()
-    for feature in sorted(features):
-        # its whole sections, and the Logix sections it empties (both Logix are parked)
-        whole = parked.WHOLE.get(feature, ()) + (("logixs", "conditionals") if feature in parked.LOGIX else ())
-        new = [
-            (t, GROUPS[t] if GROUPS[t][2] else (*GROUPS[t][:2], "Older-style logic items."))
-            for t in whole
-            if t not in tags and t in GROUPS and t not in added
-        ]
-        added.update(t for t, _g in new)
-        if feature in parked.PANELS and parked.PANELS[feature][1] not in panel_names:
-            title = parked.PANELS[feature][1]
-            new.append((title, ("panels", title, PANELS.get(title, ""))))
-        for tag, (group, label, note) in new:
-            if label is None:
-                raise PageError(f"GROUPS[{tag!r}] has no label for its parked row")
-            row: Row = {"group": group, "label": label, "note": f"{note} Parked.", "share": 0.0, "parked": True}
-            k = key(row)
-            at = next((i for i, r in enumerate(rows) if key(r) > k), len(rows))
-            rows.insert(at, row)
-
-
 def _parked_section(src: str, dst: str) -> str:
     for b in parked.read().iter("binding"):
         if (b.get("element"), b.get("ident"), b.get("destination"), b.get("child")) == (
@@ -483,3 +369,7 @@ def _parked_section(src: str, dst: str) -> str:
     raise PageError(
         f"the parked file names no section for the Signal Mast Logic {src} to {dst}; pick another EXAMPLE_SML"
     )
+
+
+def gather(src: Path = tables_data.SRC) -> Facts:
+    return facts(*tables_data.load(src))
