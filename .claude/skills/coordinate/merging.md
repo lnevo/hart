@@ -8,7 +8,7 @@ Each lead lands its own PRs. A PR nobody leads is landed by the session that tak
 
 - no private host values, and the public-text check;
 - the unit tests that use a changed file, directly or through imports;
-- the golden compare of built outputs;
+- the golden compare of built outputs, which lists the differences in the PR body and stops only when a build fails;
 - the plan checks, when the change feeds a check that reads the private AnyRail plan;
 - the UX rules on changed site pages, which only warn.
 
@@ -29,7 +29,7 @@ Run `make sync-main` in the PR's worktree, edit the files it lists, run `make sy
 
 ## Main red
 
-While main's `check` is red, nothing lands and nothing deploys. The PR that broke it is fixed forward or reverted by one PR, titled `Fixes main red: ...` with the template's `Fixes main red: <run id>` line. `make land` lets one such PR through per red run.
+While main's `check` is red, nothing lands and nothing deploys. The PR that broke it is fixed forward or reverted by one PR, titled `Fixes main red: ...` with the template's `Fixes main red: <run id>` line. `make land` lets only such a PR through.
 
 ## Codex review
 

@@ -68,7 +68,7 @@ class ShipPlanCase(unittest.TestCase):
             P.job_argv("j", ["perl", "x"])
 
     def test_makes_variables_reach_neither_a_plan_step_nor_a_run_step(self) -> None:
-        sample = {"PR": "9", "MAKEFLAGS": "-j", "AGENT": "a", "MSG_FILE": "m", "HOME": "/h", "KEEP": "k"}
+        sample = {"PR": "9", "MAKEFLAGS": "-j", "MSG_FILE": "m", "HOME": "/h", "KEEP": "k"}
         show = "import os; print(os.environ.get('PR'), os.environ.get('MAKEFLAGS'), os.environ.get('KEEP'))"
         with unittest.mock.patch.dict("os.environ", sample, clear=True):
             self.assertEqual(P.clean_env(X="1"), {"HOME": "/h", "KEEP": "k", "X": "1"})

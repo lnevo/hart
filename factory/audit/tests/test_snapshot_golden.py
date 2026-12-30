@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import io
-import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -24,8 +22,6 @@ ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/pipeline", "factory/agent", "factory/audit/tests")
 import snapshot_outputs as S  # noqa: E402
 import snapshot_golden as G  # noqa: E402
-import golden_counts as GC  # noqa: E402
-import agents_facts  # noqa: E402
 from repo_template import shared  # noqa: E402
 
 FAKE_STRUCTURE = """
@@ -146,16 +142,6 @@ class ContractCase(unittest.TestCase):
         notes: list[str] = []
         return S.compare(self.a, self.b, notes, self.contract), notes
 
-    def diffed(self, a: dict[str, bytes], b: dict[str, bytes], changed: tuple[str, ...]) -> tuple[list[str], list[str]]:
-        # why: compares with self.contract and the PR's diff, as snapshot_golden.golden does
-        for side in (self.a, self.b):
-            shutil.rmtree(side, ignore_errors=True)
-            side.mkdir()
-        write(self.a, a)
-        write(self.b, b)
-        notes: list[str] = []
-        return S.compare(self.a, self.b, notes, self.contract, GC.Explain(None, GC.Counts(()), changed)), notes
-
 
 class KindsTest(ContractCase):
     def test_bytes_is_the_default_and_names_the_kind(self) -> None:
@@ -188,93 +174,11 @@ class KindsTest(ContractCase):
         self.assertEqual(1, len(lines))
         self.assertTrue(lines[0].startswith("changed outputs/tables.xml (structure): cannot compare"), lines)
 
-    def test_source_with_admin_and_public_changes_fails_on_the_public_page(self) -> None:
-        self.contract = S.Contract(kinds=(S.Kind("source", ("site/admin/**",), source=("www/admin/**",)),))
-        old = {"site/admin/a.html": b"1", "site/index.html": b"1"}
-        new = {"site/admin/a.html": b"2", "site/index.html": b"2"}
-        lines, _ = self.diffed(old, new, ("www/admin/a.html",))
-        self.assertEqual(["changed site/index.html (bytes)"], lines)
-
-    def test_source_without_diff_data_compares_bytes(self) -> None:
-        self.contract = S.Contract(kinds=(S.Kind("source", ("site/admin/**",), source=("www/admin/**",)),))
-        lines, _ = self.compare({"site/admin/a.html": b"1"}, {"site/admin/a.html": b"2"})
-        self.assertEqual(["changed site/admin/a.html (source)"], lines)
-        with (
-            mock.patch.object(S, "default_contract", return_value=self.contract),
-            redirect_stdout(io.StringIO()) as out,
-        ):
-            self.assertEqual(1, S.main(["compare", str(self.a), str(self.b)]))
-        self.assertIn("changed site/admin/a.html (source)", out.getvalue())
-
     def test_an_unknown_kind_is_refused(self) -> None:
         bad = self.tmp / "golden.toml"
         bad.write_text('[[kind]]\nname = "fuzzy"\npaths = ["*"]\n', encoding="utf-8")
         with self.assertRaisesRegex(S.SnapshotError, "name must be one of"):
             S.read_contract(bad)
-
-
-PAGE, INDEX = "site/behind/agents.html", "site/search-index.json"
-COUNTED = ".claude/agents/new.md"
-OTHERS = [{"title": "A", "url": "a.html", "text": "one"}, {"title": "B", "url": "b.html", "text": "two"}]
-# why: a page of the test's own, so rewording the live page breaks nothing; its counts reach its search record
-AGENTS_PAGE = """<html><head><title>Agents</title></head><body><h1>Agents</h1>
-<p><b>{{agents}}</b><span>named agents</span>, with {{workflows}} saved {{workflows?workflow|workflows}}</p>
-<p>This railroad runs {{checks}} checks.</p>
-<h2>Checks ({{checks}})</h2>
-<p>This paragraph is long enough for the search record to hold it.</p>
-</body></html>
-"""
-
-
-class CountsKindTest(ContractCase):
-    def setUp(self) -> None:
-        super().setUp()
-        self.contract = S.read_contract(ROOT / S.GOLDEN_TOML)
-        self.found = dict.fromkeys(agents_facts.counts(), 7) | {"workflows": 1}
-        write(self.tmp / "root", {"www/behind/agents.html": AGENTS_PAGE.encode()})
-        patched = mock.patch.object(hartlib.root, "REPO_ROOT", self.tmp / "root")
-        patched.start()
-        self.addCleanup(patched.stop)
-
-    def site(self, page: str, records: list[dict[str, str]] | None = None, **found: int) -> dict[str, bytes]:
-        # why: the committed page filled as the site build fills it, with a line the head stage adds, and its record
-        page = GC.ap.fill(page, self.found | found).replace("<head>", "<head>\n<meta name=stage>")
-        record = GC.si._index_record(GC.ap.PAGE_REL, page)
-        rows = [OTHERS[0], record, OTHERS[1]] if records is None else [*records, record]
-        index = json.dumps({"version": 1, "records": rows}, ensure_ascii=False, separators=(",", ":")) + "\n"
-        return {PAGE: page.encode(), INDEX: index.encode()}
-
-    def check(self, new: dict[str, bytes], source: str = COUNTED) -> tuple[list[str], list[str]]:
-        return self.diffed(self.site(AGENTS_PAGE), new, (source,))
-
-    def test_a_changed_count_without_a_counted_file_fails(self) -> None:
-        new = self.site(AGENTS_PAGE, checks=8)
-        for source in ("factory/audit/check_rulings.py", "archive/rulings-withdrawn.toml", "www/admin/site.css"):
-            self.assertEqual([f"changed {p} (counts)" for p in (PAGE, INDEX)], self.check(new, source)[0], source)
-
-    def test_another_word_of_the_page_fails(self) -> None:
-        for old, word in (("<meta name=stage>", "<meta name=other>"), ("named agents</span>", "named helpers</span>")):
-            new = {p: b.replace(old.encode(), word.encode()) for p, b in self.site(AGENTS_PAGE, checks=8).items()}
-            lines, _ = self.check(new)
-            self.assertEqual([PAGE, INDEX], [line.split()[1] for line in lines], word)
-            self.assertTrue(all("behind/agents.html d" in line for line in lines), lines)
-
-    def test_another_record_added_removed_or_reordered_fails(self) -> None:
-        a, b = OTHERS
-        old = self.site(AGENTS_PAGE, [a, b])
-        cases = {"changed": [a, b | {"text": "2"}], "added": [a, b, b], "removed": [a], "reordered": [b, a]}
-        for how, records in cases.items():
-            for checks in (7, 8):
-                with self.subTest(how=how, checks=checks):
-                    lines, _ = self.diffed(old, self.site(AGENTS_PAGE, records, checks=checks), (COUNTED,))
-                    said = "it differs outside the counts in the record of behind/agents.html"
-                    self.assertEqual([f"changed {INDEX} (counts): {said}"], lines)
-
-    def test_a_page_that_cannot_be_read_fails(self) -> None:
-        for data, said in ((b"\xff", "'utf-8' codec"), (b"", "behind/agents.html does not hold the committed line")):
-            lines, _ = self.check(self.site(AGENTS_PAGE) | {PAGE: data})
-            self.assertEqual(1, len(lines))
-            self.assertTrue(lines[0].startswith(f"changed {PAGE} (counts): {said}"), lines)
 
 
 class CacheTest(GoldenCase):
@@ -284,7 +188,7 @@ class CacheTest(GoldenCase):
         self.build = S.Build((step,), outputs=lambda copy: [])
 
     def golden(self) -> tuple[list[str], list[str]]:
-        return G.golden(self.repo, self.base, G.Gate(self.cache, S.Contract(), (self.engine,), self.build))
+        return G.golden(self.repo, self.base, G.Gate(self.cache, S.Contract(), (self.engine,), self.build))[:2]
 
     def test_the_key_is_the_commit_and_the_engine(self) -> None:
         key = G.cache_key("c" * 40, (self.engine,))
@@ -364,7 +268,7 @@ class ReuseTest(GoldenCase):
 
     def golden(self, steps: tuple[S.BuildStep, ...] | None = None) -> tuple[list[str], dict[str, str]]:
         build = S.Build(steps or self.steps, outputs=lambda copy: [])
-        lines, notes = G.golden(self.repo, self.base, G.Gate(self.cache, self.contract, (self.engine,), build))
+        lines, notes, _ = G.golden(self.repo, self.base, G.Gate(self.cache, self.contract, (self.engine,), build))
         heads = dict(n.removeprefix("head ").split(": ", 1) for n in notes if n.startswith("head ") and ": " in n)
         return lines, heads
 
@@ -373,7 +277,7 @@ class ReuseTest(GoldenCase):
         lines, heads = self.golden()
         self.assertEqual((G.REUSED, G.REUSED), (heads["gen"], heads["down"]))
         self.assertRegex(heads["site"], r"^built \d+ s$")
-        self.assertEqual(["changed site/q.html (bytes)"], lines)  # why: not site/p.html, which www/p.html covers
+        self.assertEqual(["changed site/q.html (bytes)"], lines)
         head = next(p for p in self.cache.iterdir() if p.name.startswith(git(self.repo, "rev-parse", "HEAD^{tree}")))
         shot = S.read_manifest(head / S.MANIFEST_NAME)
         self.assertIn("outputs/out/a.txt", shot.files)
@@ -455,7 +359,7 @@ class IsolatedTest(GoldenCase):
     def golden(self) -> tuple[list[str], list[str]]:
         build = S.Build((SITE_STEP,), outputs=lambda copy: [])
         gate = G.Gate(self.cache, S.Contract(), (self.engine,), build)
-        return G.golden(self.repo, self.base, gate)
+        return G.golden(self.repo, self.base, gate)[:2]
 
     def head_entry(self) -> Path | None:
         tree = git(self.repo, "rev-parse", "HEAD^{tree}")
@@ -483,7 +387,7 @@ class IsolatedTest(GoldenCase):
     def test_an_admin_edit_with_any_other_input_builds_the_whole_step(self) -> None:
         self.commit({"www/admin/a.html": b"<a>two\n", "www/p.html": b"<p>two\n"})
         lines, notes = self.golden()
-        self.assertEqual([], lines)  # why: the diff touches www/p.html and www/admin/a.html, so both copies may differ
+        self.assertEqual(["changed site/admin/a.html (bytes)", "changed site/p.html (bytes)"], lines)
         self.assertTrue(any(n.startswith("head site: built") for n in notes), notes)
 
 

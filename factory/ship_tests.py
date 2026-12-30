@@ -11,7 +11,7 @@ import subprocess
 import time
 from collections import defaultdict
 from collections.abc import Callable, Iterable
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import NamedTuple
 
 from ship_base import PY, ShipError, clean_env, paths, say
@@ -186,22 +186,6 @@ def chosen_tests(repo: Path, base: str) -> list[str]:
     return [t for t in graph.tests() if graph.uses(t) & changed]
 
 
-def nearby_tests(repo: Path, base: str) -> list[str]:
-    # why: the fallback reads no code: the nearest folder up with a tests/ folder, else the whole top-level folder
-    changed = changed_files(repo, base)
-    if docs_only(changed):
-        return []
-    listed = [p for p in paths(repo, "ls-files") if not p.startswith(SKIP) and is_test(p)]
-    tests = [p for p in listed if posixpath.basename(posixpath.dirname(p)) == "tests"]
-    owners = {posixpath.dirname(posixpath.dirname(p)) for p in tests}
-    areas: set[str] = set()
-    for path in changed:
-        ups = [p.as_posix() for p in PurePosixPath(path).parents][:-1]
-        if ups:
-            areas.add(next((up for up in ups if up in owners), ups[-1]))
-    return [p for p in tests if any(p.startswith(f"{area}/") for area in areas)]
-
-
 def no_submodule(repo: Path) -> list[str]:
     return [rel for rel in SUBMODULES if not (repo / rel / ".git").exists()]
 
@@ -220,18 +204,11 @@ def run_files(repo: Path, tests: list[str]) -> int:
 
 
 def unit_tests(repo: Path, base: str, init: Callable[[], None]) -> None:
-    why_run = "use what this change touches, directly or through imports"
     try:
         tests = chosen_tests(repo, base)
     except Exception as exc:  # why: a fault in the choice never stops a ship; a failing test does
-        fault = f"{type(exc).__name__}: {exc}"
-        try:
-            tests = nearby_tests(repo, base)
-        except Exception as again:
-            say(f"warning: unit tests: could not choose them, so none ran ({fault}; {type(again).__name__}: {again})")
-            return
-        say(f"warning: unit tests: the choice failed ({fault}); falling back to the tests/ folders near the change")
-        why_run = "are in the tests/ folders near the change (fallback)"
+        say(f"warning: unit tests: could not choose them, so none ran ({type(exc).__name__}: {exc})")
+        return
     if not tests:
         say("unit tests: none to run for this change")
         return
@@ -240,7 +217,7 @@ def unit_tests(repo: Path, base: str, init: Callable[[], None]) -> None:
     except Exception as exc:
         say(f"warning: unit tests: could not prepare the checkout, so none ran ({type(exc).__name__}: {exc})")
         return
-    say(f"unit tests: {len(tests)} file(s) {why_run}")
+    say(f"unit tests: {len(tests)} file(s) use what this change touches, directly or through imports")
     began = time.monotonic()
     code = run_files(repo, tests)
     if code == 1:

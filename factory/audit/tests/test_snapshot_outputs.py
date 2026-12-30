@@ -272,39 +272,5 @@ class SnapshotTest(unittest.TestCase):
             S.snapshot(self.repo, self.tmp / "full", build=S.Build((), lambda copy: []))
 
 
-class PublicPageSources(unittest.TestCase):
-    def test_each_generated_behind_page_may_differ_only_with_its_own_source(self) -> None:
-        # why: site/behind/jmri-additions.html needs no row: site/X may differ when the diff touches www/X
-        contract = S.default_contract()
-        agents = contract.kind_of("site/behind/agents.html")
-        counted = {
-            "wiki/rulings.toml",
-            ".claude/agents/*.md",
-            ".claude/skills/*/SKILL.md",
-            ".claude/commands/done.md",
-            ".claude/workflows/*.js",
-            ".claude/settings.json",
-            "factory/pipeline/checks.toml",
-            "factory/ci/guards.sh",
-        }
-        self.assertEqual((agents.name, agents.source), ("counts", ("www/behind/agents.html",)))
-        self.assertEqual(set(agents.counted), counted)
-        self.assertEqual(contract.kind_of("site/behind/jmri-additions.html").name, "bytes")
-        index = contract.kind_of("site/search-index.json")
-        index_source = {
-            "www/**/*.html",
-            "www/data/gallery.json",
-            "www/data/chartiers-lineage.json",
-            "www/data/plants-lineage.json",
-            "www/data/publications.json",
-            "jmri/layouts/hart/output/tables.xml",
-            "docs/benchwork/main_level/lumber_cut_list*.html",
-            "www/scripts/repo_guide_page.py",
-            "ops/hart-ops/data/crew.json",
-        }
-        self.assertEqual((index.name, set(index.source), set(index.counted)), ("counts", index_source, counted))
-        self.assertEqual(contract.kind_of("site/behind/other.html").name, "bytes")
-
-
 if __name__ == "__main__":
     unittest.main()

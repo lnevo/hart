@@ -19,7 +19,6 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 SHIP = load_module("hart_ship_under_test", hartlib.root.REPO_ROOT / "factory/ship.py")
-import ship_base  # noqa: E402
 
 HOME = str(Path.home())
 NAME_STUB = "def contains_private_name(text):\n    return 'SECRETWORD' in text\n"
@@ -60,8 +59,6 @@ SCRATCH = {
     "factory/ci/changed_kind.py": STEP,
     "plan.py": STEP,
     "factory/check.sh": '#!/bin/sh\necho check.sh >> "$STEPS"\n',
-    "factory/agent/capacity.py": "import subprocess, sys\nargs = sys.argv\n"
-    "sys.exit(subprocess.run(args[args.index('--') + 1 :]).returncode)\n",
     "factory/pipeline/manifest.py": "print('levels-page python3 plan.py\\npanels-plan-lengths python3 plan.py')\n",
     "factory/ci/unit_folders.csv": "folder,job\npkg/tests,unit-pkg\n",
     "factory/agent/run_tests.py": STEP,
@@ -115,16 +112,6 @@ class ShipCase(unittest.TestCase):
         self.assertIn("PR #7", err)
         self.assertIn("merged", err)
 
-    def test_pr_with_another_prs_commits_refused(self) -> None:
-        self.view.write_text('{"number": 8, "url": "u", "state": "OPEN", "headRefName": "agent/claude/other"}')
-        git(self.main, "push", "-q", "origin", "origin/main:refs/heads/agent/claude/other")
-        self.edit()
-        git(self.tree, "commit", "-qam", "foreign")
-        git(self.tree, "push", "-q", "origin", "HEAD:refs/heads/agent/claude/third")
-        code, err = self.ready("--pr", "8", "--body-file", "b.md")
-        self.assertEqual(code, 1)
-        self.assertIn("neither main nor PR #8", err)
-
     def test_private_name_check_that_cannot_load_refuses(self) -> None:
         (self.tree / "ops/hart-ops/card_pipeline/private_name.py").write_text("def other(): pass\n")
         (self.tree / "b.md").write_text("body\n")
@@ -138,19 +125,7 @@ class ShipCase(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("private name", err)
 
-    def test_body_file_in_the_hart_cache_accepted(self) -> None:
-        # why: the links lead to the real repo, which is outside the temp folders that are accepted anyway
-        home = self.main.parent / "cache-home"
-        (home / ".cache").mkdir(parents=True)
-        (home / ".cache/hart").symlink_to(hartlib.root.REPO_ROOT / "tools")
-        (home / ".cache/other").symlink_to(hartlib.root.REPO_ROOT / "factory")
-        with unittest.mock.patch.dict(os.environ, {"HOME": str(home)}):
-            self.assertTrue(SHIP.read_text_file(self.tree, "~/.cache/hart/AGENTS.md", "BODY_FILE"))
-            for name in ("~/.cache/other/AGENTS.md", "~/.cache/hart/hartlib/src/hartlib/root.py"):
-                with self.subTest(name), self.assertRaisesRegex(SHIP.ShipError, "never a private one"):
-                    SHIP.read_text_file(self.tree, name, "BODY_FILE")
-
-    def test_a_temp_file_needs_no_suffix_but_must_be_utf8(self) -> None:
+    def test_a_body_file_is_any_utf8_file(self) -> None:
         with SHIP.temp_text("body\n", ".fop3") as name:
             self.assertEqual(SHIP.read_text_file(self.tree, name, "BODY_FILE"), "body\n")
             Path(name).write_bytes(b"\xff\xfe")
@@ -159,7 +134,7 @@ class ShipCase(unittest.TestCase):
 
     def test_with_no_body_file_a_new_pr_takes_the_message_then_the_branchs_own_commit(self) -> None:
         def begin(title: str = "", msg: str = "") -> tuple[str, str]:
-            args = SHIP.argparse.Namespace(title=title, msg=msg, msg_file="", body_file="", pr=0, replace_body=False)
+            args = SHIP.argparse.Namespace(title=title, msg=msg, msg_file="", body_file="", pr=0)
             text = SHIP.begin(self.tree, args).text
             return text.title, text.body
 
@@ -183,12 +158,7 @@ class ShipCase(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("api_token.txt", err)
 
-    def test_own_earlier_commit_and_tracked_token_name_pass_the_file_rules(self) -> None:
-        self.view.write_text('{"number": 8, "url": "u", "state": "OPEN", "headRefName": "agent/claude/other"}')
-        git(self.main, "push", "-q", "origin", "origin/main:refs/heads/agent/claude/other")
-        self.edit()
-        git(self.tree, "commit", "-qam", "own earlier commit")
-        self.assertEqual(SHIP.continue_pr(self.tree, 8), "agent/claude/other")
+    def test_a_tracked_token_name_passes_the_credential_rule(self) -> None:
         self.assertFalse(SHIP.credential_like(self.tree, "a.txt"))
         self.assertTrue(SHIP.credential_like(self.tree, "new_token.txt"))
         git(self.tree, "add", "-A")
@@ -276,7 +246,7 @@ class ShipCase(unittest.TestCase):
                 unittest.mock.patch.object(SHIP.subprocess, "run", return_value=ux),
                 unittest.mock.patch.object(SHIP, "say") as say,
             ):
-                SHIP.checks(self.tree, {"www/a.html"})
+                SHIP.checks(self.tree, "", {"www/a.html"})
                 self.assertEqual(say.call_args_list[0].args, (line,))
 
     def test_a_failed_host_text_unit_golden_or_plan_check_stops_the_push(self) -> None:
@@ -304,62 +274,17 @@ class ShipCase(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("conflicts in: a.txt", err)
 
-    def test_gh_runs_only_the_allowed_commands(self) -> None:
-        with self.assertRaises(SHIP.ShipError):
-            SHIP.gh(self.tree, "pr", "merge", "5")
-        with self.assertRaises(SHIP.ShipError):
-            SHIP.gh(self.tree, "pr", "edit", "5", "--title", "x")
-
-    def test_gh_pr_merge_allows_only_the_shapes_the_callers_build(self) -> None:
-        sha = "a" * 40
-        seen = []
-        (self.tree / "land").mkdir()
-        recorder = unittest.mock.Mock(side_effect=lambda _repo, *args, **_: seen.append(args))
-        with unittest.mock.patch.dict(os.environ, {"HART_LAND_LOGS": str(self.tree / "land")}):
-            with unittest.mock.patch.object(SHIP.ship_merge, "gh", recorder):
-                SHIP.ship_merge.arm(self.tree, 5, sha)
-        (built,) = seen
-        self.assertEqual(built, ("pr", "merge", "5", "--auto", "--merge", "--match-head-commit", sha))
-        for allowed in (built, ("pr", "merge", "5", "--disable-auto")):
-            self.assertTrue(ship_base.gh_allowed(allowed), allowed)
-        refused = (
-            (*built, "--admin"),
-            (*built, "--admin=true"),
-            (*built, "--squash"),
-            (*built, "--squash=true"),
-            (*built, "-s"),
-            (*built, "--rebase"),
-            (*built, "--delete-branch"),
-            (*built[:3], "--squash", *built[4:]),
-            (*built[:3], "--admin", "--merge", "--match-head-commit", sha),
-            (*built[:3], "--auto", "--merge", "--match-head-commit"),
-            (*built[:3], "--merge", "--auto", "--match-head-commit", sha),
-            (*built[:3], "--auto", "--merge", "--match-head-commit", "main"),
-            (*built[:3], "--auto", "--merge", "--match-head-commit", f"{sha} --admin"),
-            ("pr", "merge", "five", *built[3:]),
-            ("pr", "merge", *built[3:]),
-            ("pr", "merge", "5"),
-            ("pr", "merge", "5", "--disable-auto", "--admin"),
-            ("pr", "merge", "5", "--disable-auto=true"),
-            ("pr", "merge", "5", "--admin"),
-            ("pr", "merge", "5", "--auto", "--merge"),
-            ("pr", "merge"),
-        )
-        for args in refused:
-            with self.subTest(args=args):
-                self.assertFalse(ship_base.gh_allowed(args))
-
     def test_wt_refuses_a_subagent_worktree_and_a_bad_topic(self) -> None:
         agent = self.main / ".claude/worktrees/agent-a0123456789abcdef"
         git(self.main, "worktree", "add", "-q", "-b", "agent/claude/zz", str(agent), "origin/main")
         os.chdir(agent)
         with self.assertRaisesRegex(SHIP.ShipError, "subagent's own worktree"):
-            SHIP.make_worktree("new-topic", "claude")
+            SHIP.make_worktree("new-topic")
         os.chdir(self.main)
         with self.assertRaisesRegex(SHIP.ShipError, "topic must be"):
-            SHIP.make_worktree("Bad Topic", "claude")
+            SHIP.make_worktree("Bad Topic")
         with self.assertRaisesRegex(SHIP.ShipError, "already exists"):
-            SHIP.make_worktree("topic", "claude")
+            SHIP.make_worktree("topic")
 
 
 class TempTextCase(unittest.TestCase):

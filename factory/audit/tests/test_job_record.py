@@ -253,12 +253,12 @@ class NothingStops(JobCase):
 
     def test_ready_and_land_wait_end_as_before_with_one_warning(self) -> None:
         tree = self.tree(self.repo(), "topic", "agent/claude/topic")
-        text = SHIP.Text("t", "Lane: W3a of rerail", False, [], False, lambda _: False)
+        text = SHIP.Text("t", "Lane: W3a of rerail", False, [], "", lambda _: False, [])
         steps = dict.fromkeys(("change_files", "format_python", "stage", "merge_up", "checks", "push"))
         fakes = {name: mock.Mock() for name in steps}
         fakes |= {
             "begin": mock.Mock(return_value=SHIP.Start("agent/claude/topic", {}, text, "m", [])),
-            "gate": mock.Mock(return_value=("full", True)),
+            "gate": mock.Mock(return_value=(True, [])),
             "open_or_update": mock.Mock(return_value=(9, "url")),
         }
         args = mock.Mock(body_file="")
