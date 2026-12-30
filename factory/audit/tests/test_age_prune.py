@@ -295,6 +295,15 @@ class AgePrune(unittest.TestCase):
             self.assertTrue(self.prune()[0])
         self.assertEqual(sorted(p.read_text() for p in today.iterdir()), ["first", "second", "third"])
 
+    def test_a_codex_job_goes_whole_at_31_days_and_stays_at_29(self) -> None:
+        self.kept("old")
+        self.kept("edge", NOW - 29 * DAY)
+        self.write(self.cache / "codex-jobs/loose.txt", OLD)
+        ok, lines = self.prune()
+        self.assertTrue(ok, lines)
+        self.assertEqual(sorted(p.name for p in (self.cache / "codex-jobs").iterdir()), ["edge", "loose.txt"])
+        self.assertIn("old codex jobs: deleted 1 over 30 days old", lines)
+
     def test_a_git_in_any_case_keeps_the_job_and_a_folder_named_git_is_no_job(self) -> None:
         self.kept("file-job")
         self.write(self.cache / "codex-jobs/file-job/.GIT", OLD)
