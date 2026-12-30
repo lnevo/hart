@@ -48,7 +48,7 @@ export const meta = {
 // round passes MSG= and no TITLE= (make ready PR=N keeps the PR's title; TITLE= there is only the commit message).
 // Every editing agent gets isolation: 'worktree' here: a workflow agent does not take it from its agent definition.
 // Landing stays with the lead: the main guard refuses make land and gh pr merge to every subagent,
-// named or unnamed (rule subagent-land), and the subagent guard refuses make land to named agents (make-target).
+// named or unnamed (rule subagent-land), and the subagent guard refuses make land to named agents (host-program).
 // Review-round limit (lane L8 of archive/history/wiki/projects/factory-features.md): a review/fix loop on one PR ran 4+ rounds, each
 // finding new issues. `rounds` on a lane is the review rounds the PR already had (the lead counts one per lane run
 // that fixed, as the lane's earlier results show). This run's review is round rounds+1 and its second review is
@@ -60,7 +60,7 @@ export const meta = {
 // fixes, and make land refuses it without the high review's Reviewed: line. A workflow script cannot read the list, so
 // the agent that reads the PR runs this command and returns its verdict.
 const RISKY_VERDICT = (pr) => `Run python3 factory/ship.py risky --pr ${pr} and return risky: true or false as it prints. When it prints neither, leave risky out.`
-// The guards (tools/AGENTS.md, .claude/hooks/ and factory/ci/guards.sh): a PR that touches one gets the high review,
+// The guards (.claude/hooks/ and factory/ci/guards.sh): a PR that touches one gets the high review,
 // whatever the lane's review or risky field says.
 const GUARDS = ['.claude/hooks/', 'factory/ci/guards.sh']
 

@@ -31,7 +31,7 @@ JMRI and `serial_to_mqtt.py` must use the **same broker**.
 1. Mosquitto running and reachable from Mac lab, Windows mini PC, and Pi.
 2. No TLS required for bench (adjust if you add it later).
 3. JMRI MQTT connection configured once per profile; retained `track/signalmast/*` topics enroll the live roster.
-4. Start **`serial_to_mqtt.py` in the foreground** on Windows before expecting LCOS feedback (see [`../../lcos-bridge/README.md`](../../lcos-bridge/README.md)).
+4. Check that the `lcos-bridge` service on the Pi is running (`./bridge status`) before expecting LCOS feedback (see [`../../lcos-bridge/README.md`](../../lcos-bridge/README.md)).
 
 ## Validation
 
@@ -44,4 +44,4 @@ Smoke test: [`wiki/pipelines/mqtt-mimic.md`](../../../../wiki/pipelines/mqtt-mim
 
 ## Not bundled
 
-We do not ship Mosquitto binaries in git. Mosquitto runs on the Pi; install per OS docs; record hostnames in `hosts.env`.
+We do not ship Mosquitto binaries in git. Mosquitto runs on the Pi; install per OS docs; record hostnames in `tools/env/hart.env` (not tracked).

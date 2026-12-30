@@ -8,7 +8,7 @@ Start one `lane` run per lane, not several lanes in one run: a run returns its P
 
 ## A PR with no project
 
-Review a one-off PR (no project) with `lane`, not by hand: `{lanes:[{id:'U-<n>', pr, head, files, brief, agentType}]}` with no project. It reviews, sends each finding to `finding-verifier` and fixes on the same PR, and the PR shows in the status page's Unowned group. Run `/code-review` and `make triage` by hand only on a diff that has no PR yet.
+One worker builds a one-off PR (no project) and the lead lands it. It gets a single read-only review only when `make land` asks for a `Reviewed: high` line. When the owner asks for `lane` on one: `{lanes:[{id:'U-<n>', pr, head, files, brief, agentType}]}` with no project.
 
 ## One-off requests
 
