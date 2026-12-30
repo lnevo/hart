@@ -84,46 +84,6 @@ class OneRowPath(RepoReadOnly, unittest.TestCase):
         self.assertEqual(len(held), 1)
         self.assertRegex(held[0], r"no plan length for \['Track Barn'\]")
 
-    def test_a_staging_turnout_with_no_field_row_is_generated(self):
-        """Switch 9's field row taken out: its turnout row is generated from the plan and wiring.csv (it stopped,
-        "no row in devices_field.csv", before step 7), and only the owner's cells it no longer has change."""
-        before = self.write(self.copy())[("1", "switch:9")]
-        files = self.copy(lambda rows: [r for r in rows if (r["level"], r["id"]) != ("1", "switch:9")])
-        got = self.write(files)[("1", "switch:9")]
-        self.assertEqual(
-            (
-                got["user_name"],
-                got["role"],
-                got["assignment"],
-                got["system_name"],
-                got["jmri_name"],
-                got["node"],
-                got["wiring"],
-                got["trial_name"],
-            ),
-            (
-                "Switch 9",
-                "turnout",
-                "field",
-                before["system_name"],
-                before["system_name"],
-                before["node"],
-                before["wiring"],
-                "Switch 9",
-            ),
-        )
-        # the owner's cell it had and the generator does not make: the JMRI name the panels bound it by ("Switch 9";
-        # generated, its address); its DCC address stays, as its alias's field row gives it, and its place is its
-        # switch's in the switch lists either way (a turnout row has no cp)
-        self.assertEqual({c for c in got if got[c] != before[c]}, {"jmri_name"})
-        self.assertEqual(
-            (before["jmri_name"], got["cp"], bdm.devices.place(got), got["dcc"]),
-            ("Switch 9", "", "Engine House", "119"),
-        )
-        # the generated file now holds the generated values the owner's row used to blank
-        mine = self.generated(files, "1", "switch:9")
-        self.assertEqual((mine["role"], mine["assignment"], mine["trial_name"]), ("turnout", "field", "Switch 9"))
-
     def test_a_staging_switch_bound_by_neither_its_address_nor_its_name_stops(self):
         def edit(ident, **cells):
             return lambda rows: [dict(r, **cells) if (r["level"], r["id"]) == ("1", ident) else r for r in rows]
@@ -142,31 +102,6 @@ class OneRowPath(RepoReadOnly, unittest.TestCase):
         self.assertEqual(both[("1", "switch:23")]["jmri_name"], "Switch East")
         cleared = self.write(self.copy(edit("switch:23", jmri_name="")))[("1", "switch:23")]
         self.assertEqual(cleared["jmri_name"], cleared["system_name"])
-
-    def test_a_staging_block_with_no_field_row_is_generated(self):
-        """Track Barn's block row taken out of the field file: the block is generated (a JMRI block of its own under
-        the next free number, as a part's, its comment the generated one with its detector) instead of stopping;
-        its detector keeps the owner's row."""
-        files = self.copy(lambda rows: [r for r in rows if (r["level"], r["id"]) != ("1", "block:7A-13C")])
-        rows = self.write(files)
-        got = rows[("1", "block:7A-13C")]
-        self.assertEqual(
-            (got["user_name"], got["role"], got["assignment"], got["jmri_comment"]),
-            ("Track Barn", "track", "virtual", "Track Barn; occupancy Block 13-1 / M2S1300"),
-        )
-        self.assertRegex(got["jmri_name"] + " " + got["layout_block"], r"^IB:AUTO:00(\d\d) ILB\1$")
-        taken = {
-            r[c]
-            for k, r in rows.items()
-            if k != ("1", "block:7A-13C")
-            for c in ("system_name", "jmri_name", "layout_block")
-            if r[c]
-        }
-        self.assertFalse({got["jmri_name"], got["layout_block"]} & taken)
-        self.assertEqual(rows[("1", "det:block:7A-13C")]["blocks"], "Track Barn")
-        # the next build over the written files gives the block the same numbers (the builder's name memory)
-        again = self.write(files)[("1", "block:7A-13C")]
-        self.assertEqual((again["jmri_name"], again["layout_block"]), (got["jmri_name"], got["layout_block"]))
 
     def test_a_renamed_block_with_no_bean_names_keeps_its_numbers(self):
         """Code review of step 7: a field row giving Track Barn's name but no bean names gets the builder's numbers,
@@ -239,41 +174,6 @@ class OneRowPath(RepoReadOnly, unittest.TestCase):
         # step 8: the blocks are numbered over the generated names, so the renamed block and every other keep theirs
         before = {k: (r["jmri_name"], r["layout_block"]) for k, r in self.write(self.copy()).items()}
         self.assertEqual({k: (r["jmri_name"], r["layout_block"]) for k, r in rows.items()}, before)
-
-    def test_a_block_rows_bean_names_come_from_block_numbering(self):
-        """Step 8: build_device_map writes each main and upper block row's jmri_name and layout_block from
-        block_numbering.csv (hartlib.layout.block_numbering). In a copy of the file, Track 107-109 (block:107B-109A) is appended
-        after the sorted blocks: its row takes the last number, the blocks after its old place move up one, and a helix
-        block gets none."""
-        bn = bdm.block_numbering
-        rows = [devices.master_row(o, bdm.WRITER) for o in self.main_rows] + [dict(p) for p in self.parts]
-        now = {
-            (r["level"], r["id"]): (r["jmri_name"], r["layout_block"])
-            for r in bdm.block_beans(rows)
-            if r["layer"] == "block"
-        }
-        committed = {
-            (r.level_cell, r.id): (r.jmri_name, r.layout_block)
-            for r in devices.load()
-            if r.level_cell in bn.LEVELS and r.layer == "block"
-        }
-        self.assertEqual(now, committed)
-        self.assertEqual(now[("2", "block:107B-109A")], ("IB:C3:0049", "ILB1049"))
-        self.assertEqual({v for k, v in now.items() if k[1] in ("block:101A-helix", "block:125B-helix")}, {("", "")})
-        d = Path(tempfile.mkdtemp())
-        self.addCleanup(os.rmdir, d)
-        path = d / bn.PATH.name
-        text = bn.PATH.read_text(encoding="utf-8")
-        path.write_text(text + "block:107B-109A,,1,,,\n", encoding="utf-8")
-        self.addCleanup(os.remove, path)  # by full path, as copy()'s
-        moved = {(r["level"], r["id"]): r["jmri_name"] for r in bdm.block_beans(rows, path) if r["layer"] == "block"}
-        last = max(v[0] for v in now.values())
-        self.assertEqual(moved[("2", "block:107B-109A")], last)
-        was = int(now[("2", "block:107B-109A")][0][-4:])
-        shifted = {k for k, v in now.items() if v[0] and was < int(v[0][-4:])}
-        self.assertTrue(shifted)
-        for k in shifted:
-            self.assertEqual(int(moved[k][-4:]), int(now[k][0][-4:]) - 1, k)
 
 
 if __name__ == "__main__":

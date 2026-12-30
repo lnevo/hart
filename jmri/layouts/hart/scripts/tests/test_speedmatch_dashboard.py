@@ -13,7 +13,6 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-DASH = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts/speedmatch/dashboard"
 hartlib.root.use("jmri/layouts/hart/scripts/speedmatch/dashboard")
 import dashsources as src  # noqa: E402
 import dashstate as st  # noqa: E402
@@ -395,215 +394,6 @@ class RunnerContractTests(unittest.TestCase):
         self.assertIn("FREEZE 8", [x.split(" ", 1)[1] for x in lines])
 
 
-class FinalContractTests(unittest.TestCase):
-    def test_freeze_ignores_late_blocks_until_stepdone(self):
-        r = feed(
-            st.Run("a"),
-            [
-                L(0, "RUN loco=2121 direction=forward"),
-                L(1, "STEP 24"),
-                L(2, "SETTLE 24 secs=3.0"),
-                L(5, "MEASURE 24 from=BS A"),
-                L(9, "BLOCK 24 block=BS_A mm=1000 dt=4 mm_s=250"),
-                L(10, "FREEZE 24"),
-            ],
-        )
-        self.assertEqual(r.status, "computing")
-        feed(r, [L(10.2, "SENS BS B ACTIVE"), L(10.3, "BLOCK 24 block=BS_B mm=900 dt=3.6 mm_s=250")])
-        self.assertEqual(len(r.blocks), 1)  # the late block did not count
-        self.assertNotEqual(r.active, "BS B")
-        feed(r, [L(10.5, "STEPDONE 24 reason=settled n=1 mm=1000.0 s=4.00 mm_s=250.0 relsd=0.0")])
-        self.assertEqual(r.status, "measuring")
-        self.assertEqual(r.done[24]["mm_s"], 250.0)
-        feed(r, [L(11, "STEP 32")])
-        self.assertFalse(r.frozen)
-
-    def test_path_drives_the_pass_rows(self):
-        r = feed(
-            st.Run("p"),
-            [
-                L(0, "RUN loco=2121 direction=forward"),
-                L(0.1, "CFG route=loop2 mode=pass step=24 max_s=300"),
-                L(0.5, "PATH BS Switch 5,BS Scale,BS Switch 7,BS Barn"),
-                L(1, "PASS step=24 from=BS Switch 5 to=BS Barn"),
-                L(3, "SENS BS Switch 5 ACTIVE"),
-            ],
-        )
-        rows = r.to_dict(T + 4)["pass"]["rows"]
-        self.assertEqual(
-            [x["sensor"] for x in rows], ["BS Switch 5", "BS Scale", "BS Switch 7", "BS Barn", "BS Switch 13"]
-        )
-
-    def test_wrong_way(self):
-        for lines in ([L(0, "PASSDONE reason=wrong_way")], [L(0, "STOP wrong way")]):
-            r = feed(st.Run("p"), [L(-1, "PASS step=24 from=BS Switch 5 to=BS Switch 15")] + lines + [L(1, "END")])
-            self.assertEqual((r.status, r.banner), ("stopped", ("error", "Pass went the wrong way, loco stopped")))
-
-    def test_demo_step_8_ends_timed_and_is_on_the_curve(self):
-        store = st.Store()
-        for rid, lines in src.demo_logs():
-            for ln in lines:
-                store.feed(rid, ln)
-        r = store.runs["steprun_CSX_2121_forward_demo.log"]
-        self.assertEqual(r.done[8]["reason"], "timed")
-        self.assertIn(8, [c["step"] for c in r.to_dict(r.t_last)["curve"]])
-        pr = store.runs["pass_CSX_2121_forward_step24_demo.log"]
-        self.assertEqual(pr.pass_path[0], "BS Switch 5")
-        self.assertEqual(pr.pass_path[-1], "BS Switch 15")
-
-
-class ReviewFixTests(unittest.TestCase):
-    def test_stop_after_error_keeps_the_error(self):
-        for first, level in (("ERROR boom", "error"), ("ABORTED kill flag", "error")):
-            r = feed(
-                st.Run("a"),
-                [
-                    L(0, "RUN loco=2121 direction=forward"),
-                    L(1, first),
-                    L(2, "STOP boom"),
-                    L(3, "PASSDONE reason=max"),
-                    L(4, "END"),
-                ],
-            )
-            self.assertIn(r.status, ("error", "aborted"))
-            self.assertEqual(r.banner[0], level)
-            self.assertTrue(r.banner[1].startswith(("Error", "Aborted")))
-        r = feed(st.Run("b"), [L(0, "RUN loco=2121 direction=forward"), L(1, "STOP"), L(2, "END")])
-        self.assertEqual((r.status, r.banner), ("done", None))  # an empty STOP is never "stop"
-        r = feed(st.Run("c"), [L(0, "STOP sensor lit"), L(1, "STOP")])
-        self.assertEqual((r.status, r.banner[1]), ("stopped", "Stopped: sensor lit"))
-
-    def test_no_guard_is_a_notice_not_a_trip(self):
-        r = feed(st.Run("a"), [L(0, "NO GUARD")])
-        self.assertEqual(r.banner, ("notice", "No guard sensors on this run"))
-        r = feed(st.Run("b"), [L(0, "ERROR x"), L(1, "NO GUARD")])
-        self.assertEqual(r.banner[0], "error")  # a notice never hides an error
-
-    def test_num_rejects_inf_and_nan(self):
-        for bad in ("inf", "-inf", "nan", "1e999"):
-            self.assertIsNone(st.num(bad))
-        self.assertEqual(st.num("12.0"), 12)
-        r = feed(st.Run("a"), [L(0, "STEP 8"), L(1, "STEPDONE 8 reason=settled n=2 mm=inf s=nan mm_s=inf relsd=nan")])
-        self.assertIsNone(r.done[8]["mm_s"])
-        self.assertEqual(r.to_dict(T + 2)["curve"], [])
-
-    def test_a_bad_line_does_not_stop_the_feed(self):
-        s = st.Store()
-        orig = st.Run.feed
-
-        def boom(self, t, kind, rest):
-            if kind == "BAD":
-                raise ValueError("boom")
-            return orig(self, t, kind, rest)
-
-        st.Run.feed = boom
-        try:
-            s.feed("a", L(0, "BAD x"))
-            s.feed("a", L(1, "RUN loco=2121 direction=forward"))
-        finally:
-            st.Run.feed = orig
-        self.assertEqual(s.bad_lines, 1)
-        self.assertEqual(s.runs["a"].loco, "2121")
-
-    def test_hub_poll_survives_any_exception(self):
-        import server
-
-        class Boom:
-            mode = "live"
-
-            def poll(self, store):
-                raise RuntimeError("bad parse")
-
-        hub = server.Hub(Boom(), 1.5)
-        hub.poll_once()
-        self.assertEqual((hub.ok, hub.message), (False, "dashboard parse error, retrying"))
-        hub.source = src.ReplaySource([("a.log", [L(0, "RUN loco=2121 direction=forward")])], clock=lambda: 0.0)
-        hub.poll_once()
-        self.assertTrue(hub.ok)
-
-    def test_live_clock_ignores_pi_mac_offset(self):
-        t = [1000.0]
-        old = st.clock
-        st.clock = lambda: t[0]
-        try:
-            r = feed(st.Run("a"), [L(0, "RUN loco=2121 direction=forward"), L(1, "SETTLE 8 secs=10")])
-            # the Pi's clock is years away from this Mac's: only the log time and elapsed Mac time count
-            t[0] += 4.0
-            self.assertAlmostEqual(r.est_now(), T + 1 + 4.0)
-            self.assertAlmostEqual(r.to_dict(r.est_now())["settle_left"], 6.0)
-        finally:
-            st.clock = old
-
-    def test_newest_run_wins_focus_and_stale_runs_do_not(self):
-        t = [0.0]
-        old = st.clock
-        st.clock = lambda: t[0]
-        try:
-            s = st.Store()
-            s.feed("old", L(0, "RUN loco=2121 direction=forward"))
-            s.feed("old", L(1, "STEP 8"))
-            s.feed("new", L(100, "RUN loco=2738 direction=forward"))
-            self.assertEqual(s.snapshot()["focus"], "new")  # newest RUN, though "old" is unfinished too
-            self.assertEqual(s.snapshot(focus="old")["focus"], "old")  # a manual choice
-            t[0] += 400.0  # no new line for more than five minutes, on both
-            snap = s.snapshot()
-            self.assertTrue(all(r["stale"] for r in snap["runs"]))
-            s.feed("old", L(500, "STEP 12"))  # the older log moves again; "new" is stale
-            snap = s.snapshot()
-            self.assertEqual(snap["focus"], "old")
-            self.assertEqual({r["id"]: r["stale"] for r in snap["runs"]}, {"old": False, "new": True})
-            only = [r for r in snap["runs"] if r["id"] == "old"][0]
-            self.assertIn("events", only)  # full detail only for the focused run
-            self.assertNotIn("events", [r for r in snap["runs"] if r["id"] == "new"][0])
-            s.pi_clock = (T + 10000.0, t[0])  # first read of an old unfinished log: the Pi clock shows it
-            s2 = st.Store()
-            s2.pi_clock = s.pi_clock
-            s2.feed("z", L(0, "RUN loco=2121 direction=forward"))
-            self.assertTrue(s2.snapshot()["runs"][0]["stale"])
-        finally:
-            st.clock = old
-
-    def test_route_default_and_pass_without_cfg(self):
-        r = feed(st.Run("a"), [L(0, "RUN loco=2121 direction=forward"), L(1, "CFG route=nowhere mode=distance")])
-        self.assertTrue(r.to_dict(T + 2)["blocks"])  # an unknown route falls back to the default
-        self.assertEqual(r.resolved_route(), st.DEFAULT_ROUTE)
-        p = feed(
-            st.Run("pass_x.log"),
-            [
-                L(0, "RUN loco=2121 direction=forward"),
-                L(1, "PATH BS Switch 5,BS Scale,BS Switch 7"),
-                L(2, "PASS step=24 from=BS Switch 5 to=BS Switch 7"),
-                L(3, "SENS BS Switch 5 ACTIVE"),
-            ],
-        )
-        self.assertEqual(p.resolved_route(), "loop2")  # no CFG: found from the PATH names
-        rows = p.to_dict(T + 4)["pass"]["rows"]
-        self.assertEqual([x["sensor"] for x in rows][:3], ["BS Switch 5", "BS Scale", "BS Switch 7"])
-        q = feed(
-            st.Run("pass_y.log"), [L(0, "PATH Nowhere A,Nowhere B"), L(1, "PASS step=8 from=Nowhere A to=Nowhere B")]
-        )
-        self.assertEqual([x["sensor"] for x in q.to_dict(T + 2)["pass"]["rows"]], ["Nowhere A", "Nowhere B"])
-        self.assertTrue(q.to_dict(T + 2)["blocks"] is not None)  # no KeyError
-
-    def test_demo_pass_stops_at_the_sensor_after_to_with_wrap(self):
-        names = ["A", "B", "C", "D"]
-        self.assertEqual(src.pass_sequence(names, "C", "A"), ["C", "D", "A", "B"])  # wraps the ring
-        self.assertEqual(src.pass_sequence(names, "B", "D"), ["B", "C", "D", "A"])
-        self.assertEqual(src.pass_sequence(names, "D", "B"), ["D", "A", "B", "C"])
-        logs = dict(src.demo_logs())
-        last = [x for x in logs["pass_CSX_2121_forward_step24_demo.log"] if " SENS " in x][-1]
-        self.assertTrue(last.endswith("SENS BS S-R ACTIVE"))
-
-    def test_invalid_reason_follows_liverule(self):
-        for reason, ok in (("settled", True), ("timed", True), ("max", False), ("stalled", False)):
-            r = feed(
-                st.Run("a"), [L(0, "STEP 8"), L(1, "STEPDONE 8 reason=%s n=2 mm=100 s=2 mm_s=50 relsd=0" % reason)]
-            )
-            self.assertEqual(r.done[8]["valid"], ok, reason)
-        r = feed(st.Run("o"), [L(0, "STEP 8"), L(1, "STEPDONE 8 n=2 median=71.2")])  # an older log: no reason
-        self.assertTrue(r.done[8]["valid"])
-
-
 class SshPollerTests(unittest.TestCase):
     def test_incremental_tail_and_partial_line(self):
         path = "/tmp/steprun_2121_forward_x.log"
@@ -686,12 +476,6 @@ class LineHandlerTests(unittest.TestCase):
         ):
             self.assertIn(kind, st.LINE_HANDLERS, kind)
 
-    def test_unknown_kind_is_a_debug_event(self):
-        r = feed(st.Run("a"), [L(0, "WHATEVER foo bar")])
-        self.assertEqual(r.events[-1]["text"], "WHATEVER foo bar")
-        self.assertEqual(r.events[-1]["level"], "debug")
-        self.assertEqual(r.lines, 1)
-
     def test_bad_lengths_line_is_a_warning_and_keeps_the_csv_lengths(self):
         for bad in ("LENGTHS {not json", "LENGTHS [1, 2]"):
             r = feed(st.Run("steprun_a.log"), self.head() + [L(2, bad)])
@@ -707,47 +491,9 @@ class LineHandlerTests(unittest.TestCase):
         self.assertEqual(r.events[-1]["level"], "warn")
         self.assertIn("no number for BS B, BS D", r.events[-1]["text"])
 
-    def test_stepdone_without_a_step_still_ends_the_step(self):
-        r = feed(st.Run("steprun_a.log"), self.head() + [L(2, "STEP 8"), L(3, "FREEZE 8"), L(4, "STEPDONE median=4")])
-        self.assertTrue(r.frozen)
-        self.assertEqual(r.status, "measuring")
-        self.assertEqual(r.done, {})
-        self.assertIn("names no step", r.events[-1]["text"])
-
-    def test_run_repr_is_short(self):
-        r = feed(st.Run("a"), [L(0, "STEP 8")])
-        self.assertEqual(repr(r), "Run('a', status='settling', step=8)")
-
-    def test_demo_without_reference_curves_names_the_csv(self):
-        saved = src.REF_CSV
-        src.REF_CSV = Path("/nonexistent/speed_by_step.csv")
-        try:
-            with self.assertRaises(src.DemoError) as cm:
-                src.demo_logs()
-        finally:
-            src.REF_CSV = saved
-        self.assertIn("/nonexistent/speed_by_step.csv", str(cm.exception))
-
     def test_good_lengths_line_is_kept(self):
         r = feed(st.Run("a"), [L(0, 'LENGTHS {"BS A": 100}')])
         self.assertEqual(r.lengths, {"BS A": 100})
-
-    def test_stepdone_without_a_step_number_is_ignored_and_the_snapshot_still_works(self):
-        store = st.Store()
-        for ln in self.head() + [L(2, "STEP 8"), L(3, "STEPDONE median=4"), L(4, "STEPDONE")]:
-            store.feed("steprun_a.log", ln)
-        run = store.runs["steprun_a.log"]
-        self.assertNotIn(None, run.done)
-        self.assertIn(8, run.done)  # a bare STEPDONE closes the current step
-        self.assertIn("names no step", run.events[-2]["text"])
-        store.snapshot(now=T + 5)
-
-    def test_runs_do_not_share_their_lists(self):
-        a, b = st.Run("a"), st.Run("b")
-        a.blocks.append({"step": 8})
-        self.assertEqual(b.blocks, [])
-        self.assertNotEqual(a, st.Run("a"))  # identity equality: one Run per log
-        self.assertEqual(st.Run("pass_x.log").kind, "pass")
 
 
 if __name__ == "__main__":

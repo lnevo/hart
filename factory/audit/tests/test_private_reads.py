@@ -126,7 +126,7 @@ class PrivateReads(unittest.TestCase):
             "jmri/build/schematic/tests/test_build_masts.py",
             "jmri/build/schematic/AGENTS.md",
             "jmri/build/anyrail/README.md",
-            "jmri/build/anyrail/tests/test_levels_facts.py",
+            "jmri/build/anyrail/tests/test_plan_shape.py",
             "tools/hartlib/src/hartlib/tests/test_x.py",
         ):
             with self.subTest(path):

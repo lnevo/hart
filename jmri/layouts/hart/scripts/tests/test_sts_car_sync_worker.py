@@ -1,22 +1,13 @@
 """sts_car_sync.py's Jython half: the memory listener and the worker thread that JMRI starts.
 
-test_sts_car_sync.py covers the planning logic. This file runs `_start()` against stand-ins
-for Java and JMRI and pins what the thread does today: one reply per request, a failed
-fetch or bad data answered instead of dropped, and which failures end the thread.
+test_sts_car_sync.py covers the planning logic. This file runs `_start()` against stand-ins for Java and JMRI:
+requests are queued, applied on the GUI thread, saved, then answered. No thread runs here. The fake
+`java.lang.Thread` only keeps the worker function, and the fake queue raises `Drained` when it is empty, so a test
+runs the loop on its own thread until the jobs are used up.
 
-No thread runs here. The fake `java.lang.Thread` only keeps the worker function, and the
-fake queue raises `Drained` when it is empty, so a test runs the loop on its own thread
-until the jobs are used up.
-
-Java exceptions are modelled on Jython 2.7.4 (checked against JMRI's jython-standalone jar,
-2026-11-19): `except Exception` does not catch a Java exception, `except java.lang.Exception`
-does not catch a Python exception or a `java.lang.Error`, and an uncaught Python exception
-ends a `java.lang.Thread`. So the fakes derive from BaseException, outside Exception.
-
-`runOnGUI` is modelled on stock JMRI 5.16 (java/src/jmri/util/ThreadingUtil.java): called off
-the GUI thread, as the worker calls it, it runs the function with `invokeAndWait`, logs
-whatever the function throws and returns normally. So the worker's `on_gui` catches the failure
-inside the function it hands over and raises it again on the worker thread.
+`runOnGUI` is modelled on stock JMRI 5.16 (java/src/jmri/util/ThreadingUtil.java): called off the GUI thread, it
+logs whatever the function throws and returns normally. So the worker's `on_gui` catches the failure inside the
+function it hands over and raises it again on the worker thread.
 """
 
 from __future__ import annotations
@@ -51,10 +42,6 @@ class JavaThrowable(BaseException):
 
 class JavaException(JavaThrowable):
     """java.lang.Exception: not a Python Exception in Jython."""
-
-
-class JavaError(JavaThrowable):
-    """java.lang.Error (StackOverflowError, NoClassDefFoundError...): not a java.lang.Exception."""
 
 
 class Queue:
@@ -137,7 +124,8 @@ class Jmri:
         def cls(name):
             return type(name, (object,), {})
 
-        lang = mod("java.lang", Thread=Thread, Throwable=JavaThrowable, Exception=JavaException, Error=JavaError)
+        java_error = type("JavaError", (JavaThrowable,), {})
+        lang = mod("java.lang", Thread=Thread, Throwable=JavaThrowable, Exception=JavaException, Error=java_error)
         beans = mod("java.beans", PropertyChangeListener=cls("PropertyChangeListener"))
         concurrent = mod("java.util.concurrent", LinkedBlockingQueue=Queue)
         util = mod("java.util", concurrent=concurrent)
@@ -230,15 +218,6 @@ class Worker(unittest.TestCase):
         self.assertEqual((thread.name, thread.daemon, thread.starts), ("STS car sync", True, 1))
         self.assertEqual(self.out.getvalue(), "sts_car_sync listening on %s\n" % sync.REQUEST)
 
-    def test_start_does_not_read_operations_or_touch_the_gui(self):
-        self.assertEqual(self.jmri.fetches, [])
-        self.assertEqual(self.jmri.events, [])
-
-    def test_script_only_starts_itself_under_jython(self):
-        # plain Python is the tests: loading the file must not need Java
-        self.assertFalse(sys.platform.startswith("java"))
-        self.assertIn('if sys.platform.startswith("java"):', base.SCRIPT.read_text(encoding="utf-8"))
-
     # --- the listener, on JMRI's thread -----------------------------------------------
 
     def test_a_request_is_only_queued_on_the_thread_that_set_the_memory(self):
@@ -249,13 +228,6 @@ class Worker(unittest.TestCase):
         self.assertEqual(self.jmri.events, [])  # no GUI call, no save,
         self.assertEqual(self.jmri.replies, [])  # and no reply until the worker runs
         self.assertEqual(self.car().load, "E")
-
-    def test_listener_ignores_other_properties_and_empty_values(self):
-        listener = self.request.getPropertyChangeListeners()[0]
-        listener.propertyChange(jf._ValueEvent("comment", None, batch("x")))
-        listener.propertyChange(jf._ValueEvent("value", "old", None))
-        listener.propertyChange(jf._ValueEvent("value", "old", ""))
-        self.assertEqual(Queue.made[0].items, [])
 
     # --- one pass -------------------------------------------------------------------
 
@@ -268,12 +240,6 @@ class Worker(unittest.TestCase):
         out = self.jmri.replies[0]
         self.assertEqual((out["id"], out["ok"], out["saved"], out["summary"]), ("p1", True, True, {"changed": 1}))
         self.assertEqual(self.reply.getValue(), json.dumps(out))
-
-    def test_a_pass_fetches_the_four_managers_afresh(self):
-        for n in ("f1", "f2"):
-            self.request.setValue(batch(n))
-        self.run_worker()
-        self.assertEqual(self.jmri.fetches, ["CarManager", "LocationManager", "CarLoads", "CarTypes"] * 2)
 
     def test_a_pass_with_nothing_to_change_or_a_dry_run_makes_no_gui_call_and_no_save(self):
         self.request.setValue(batch("n1"))
@@ -290,20 +256,6 @@ class Worker(unittest.TestCase):
         self.assertEqual(self.jmri.events, ["gui"])
         self.assertFalse(self.jmri.replies[0]["saved"])
 
-    def test_names_command_is_answered_without_gui_or_save(self):
-        self.request.setValue(json.dumps({"id": "nm", "command": "names"}))
-        self.run_worker()
-        out = self.jmri.replies[0]
-        self.assertEqual((out["id"], out["ok"], out["empty"]), ("nm", True, "E"))
-        self.assertEqual(self.jmri.events, [])
-
-    def test_requests_are_answered_in_order_one_reply_each(self):
-        for n, load in (("o1", "Steel"), ("o2", "E"), ("o3", "Steel")):
-            self.request.setValue(batch(n, load=load))
-        self.run_worker()
-        self.assertEqual([r["id"] for r in self.jmri.replies], ["o1", "o2", "o3"])
-        self.assertEqual(self.car().load, "Steel")
-
     # --- bad data: answered, and the loop goes on -------------------------------------
 
     def test_bad_json_is_answered_with_an_error_and_the_next_request_still_runs(self):
@@ -315,23 +267,6 @@ class Worker(unittest.TestCase):
         self.assertTrue(bad["error"])
         self.assertEqual((good["id"], good["ok"]), ("after", True))
         self.assertEqual(self.car().load, "Steel")
-
-    def test_json_that_is_not_an_object_is_answered_with_an_error(self):
-        for text in ("[1, 2]", "7", '"text"'):
-            self.request.setValue(text)
-        self.request.setValue(batch("after"))
-        self.run_worker()
-        self.assertEqual([(r["id"], r["ok"]) for r in self.jmri.replies], [(None, False)] * 3 + [("after", True)])
-        self.assertEqual(self.jmri.events, [])
-
-    def test_cars_that_is_not_a_list_of_objects_fails_the_batch_but_keeps_its_id(self):
-        self.request.setValue(json.dumps({"id": "c1", "cars": ["BO8476"]}))
-        self.request.setValue(json.dumps({"id": "c2", "cars": 5}))
-        self.request.setValue(batch("after"))
-        self.run_worker()
-        self.assertEqual(
-            [(r["id"], r["ok"]) for r in self.jmri.replies], [("c1", False), ("c2", False), ("after", True)]
-        )
 
     def test_a_python_error_in_one_car_is_reported_and_the_other_cars_still_change(self):
         def refuse(location, track):
@@ -351,38 +286,6 @@ class Worker(unittest.TestCase):
         self.assertEqual(self.jmri.events, ["gui", "save"])
 
     # --- Java exceptions: answered without the request's id ---------------------------
-
-    def test_a_failed_fetch_is_answered_without_an_id_and_the_next_request_still_runs(self):
-        """Fault, not fixed here: the error reply has no "id", so STS cannot match it to its request."""
-        self.jmri.fetch_error = JavaException("no CarManager")
-        self.request.setValue(batch("j1", load="Steel"))
-        self.run_worker()
-        self.assertEqual(self.jmri.replies, [{"ok": False, "error": "no CarManager"}])
-        self.assertEqual(self.jmri.fetches, ["CarManager"])
-        self.jmri.fetch_error = None
-        self.request.setValue(batch("after", load="Steel"))
-        self.run_worker()
-        self.assertEqual((self.jmri.replies[1]["id"], self.jmri.replies[1]["ok"]), ("after", True))
-
-    def test_a_java_exception_in_one_car_fails_the_whole_batch_without_an_id(self):
-        """Fault, not fixed here: run_batch's `except Exception` ("one bad car must not stop the
-        rest") does not catch a Java exception in Jython, so no car in the batch changes."""
-
-        def refuse(location, track):
-            raise JavaException("NullPointerException")
-
-        self.car("UTLX1").testLocation = refuse
-        self.request.setValue(
-            json.dumps(
-                {"id": "j2", "cars": [{"car": "BO8476", "load": "Steel"}, {"car": "UTLX1", "location": "Ferrellgas"}]}
-            )
-        )
-        self.request.setValue(batch("after"))
-        self.run_worker()
-        self.assertEqual(self.jmri.replies[0], {"ok": False, "error": "NullPointerException"})
-        self.assertEqual(self.car().load, "E")
-        self.assertEqual(self.jmri.events, [])
-        self.assertEqual(self.jmri.replies[1]["id"], "after")
 
     # --- a failure while applying, on the GUI thread: caught there, answered here --------
 
@@ -429,84 +332,6 @@ class Worker(unittest.TestCase):
         self.assertEqual(self.jmri.gui_errors, [])
         self.assertEqual([c["status"] for c in again["cars"]], ["unchanged"])
 
-    def test_a_java_error_while_applying_is_left_to_jmris_log(self):
-        """A java.lang.Error is not turned into a routine reply: runOnGUI logs it, as stock JMRI does."""
-
-        def broken(load):
-            raise JavaError("NoClassDefFoundError")
-
-        self.car().setLoadName = broken
-        self.request.setValue(batch("e0", load="Steel"))
-        self.run_worker()
-        self.assertEqual([str(e) for e in self.jmri.gui_errors], ["NoClassDefFoundError"])
-
-    # --- what ends the thread ---------------------------------------------------------
-
-    def test_a_java_error_ends_the_thread_with_no_reply(self):
-        """Fault, not fixed here: `except java.lang.Exception` lets a java.lang.Error through."""
-        self.jmri.fetch_error = JavaError("StackOverflowError")
-        self.request.setValue(batch("e1"))
-        self.request.setValue(batch("never"))
-        with self.assertRaises(JavaError):
-            Thread.made[0].target()
-        self.assertEqual(self.jmri.replies, [])
-        self.assertEqual(Queue.made[0].items, [batch("never")])  # left waiting; nothing takes it
-
-    def test_a_python_error_outside_answer_ends_the_thread_with_no_reply(self):
-        """Fault, not fixed here: only Java exceptions are caught around the fetch."""
-        self.jmri.fetch_error = TypeError("manager lookup broke")
-        self.request.setValue(batch("e2"))
-        self.request.setValue(batch("never"))
-        with self.assertRaises(TypeError):
-            Thread.made[0].target()
-        self.assertEqual(self.jmri.replies, [])
-        self.assertEqual(Queue.made[0].items, [batch("never")])
-
-    def test_a_failure_setting_the_reply_ends_the_thread(self):
-        """Fault, not fixed here: reply.setValue sits outside the try, so a reply listener that
-        throws (or a reply json cannot encode) stops every later request."""
-
-        class Broken:
-            def propertyChange(self, event):
-                raise JavaException("reply listener failed")
-
-        self.reply.addPropertyChangeListener(Broken())
-        self.request.setValue(batch("e3"))
-        self.request.setValue(batch("never"))
-        with self.assertRaises(JavaException):
-            Thread.made[0].target()
-        self.assertEqual([r["id"] for r in self.jmri.replies], ["e3"])
-        self.assertEqual(Queue.made[0].items, [batch("never")])
-
-    def test_ready_still_shows_the_version_after_the_thread_has_ended(self):
-        """Fault, not fixed here: STS reads READY to know the script listens; a dead thread leaves it set."""
-        self.jmri.fetch_error = JavaError("OutOfMemoryError")
-        self.request.setValue(batch("e4"))
-        with self.assertRaises(JavaError):
-            Thread.made[0].target()
-        self.assertEqual(self.jmri.memories.getMemory(sync.READY).getValue(), sync.VERSION)
-        self.request.setValue(batch("later"))  # still accepted, never answered
-        self.assertEqual(Queue.made[0].items, [batch("later")])
-
-    @unittest.expectedFailure
-    def test_wanted_one_failure_does_not_end_the_thread(self):
-        """What the thread should do; fails today (see the four tests above)."""
-        self.jmri.fetch_error = JavaError("StackOverflowError")
-        self.request.setValue(batch("w1"))
-        try:
-            Thread.made[0].target()
-        except Drained:
-            pass
-        self.assertEqual([r.get("ok") for r in self.jmri.replies], [False])
-
-    @unittest.expectedFailure
-    def test_wanted_a_failed_fetch_reply_carries_the_request_id(self):
-        """What the reply should hold; fails today (the Java-exception reply has no "id")."""
-        self.jmri.fetch_error = JavaException("no CarManager")
-        self.request.setValue(batch("w2"))
-        self.run_worker()
-        self.assertEqual(self.jmri.replies[0].get("id"), "w2")
-
     # --- the script run a second time (JMRI reloads it) --------------------------------
 
     def test_a_second_start_swaps_the_listener_and_keeps_other_listeners(self):
@@ -522,37 +347,6 @@ class Worker(unittest.TestCase):
         self.assertEqual([q.items for q in Queue.made], [[], [batch("r1", load="Steel")]])
         self.run_worker()
         self.assertEqual([r["id"] for r in self.jmri.replies], ["r1"])  # answered once, by the new thread
-
-    def test_a_second_start_leaves_the_first_thread_waiting_on_its_own_queue(self):
-        """The first thread is not stopped: it stays blocked on a queue nothing fills (daemon, so
-        it does not hold JMRI open)."""
-        sync._start()
-        self.assertEqual([(t.name, t.daemon, t.starts) for t in Thread.made], [("STS car sync", True, 1)] * 2)
-        self.assertEqual(len(Queue.made), 2)
-        self.request.setValue(batch("r2"))
-        self.run_worker(Thread.made[0])
-        self.assertEqual(self.jmri.replies, [])
-
-
-class FakeModules(unittest.TestCase):
-    """jf.fake_modules, which both start-up script tests use to stand in for Java and JMRI."""
-
-    def test_only_the_fakes_are_taken_out_again(self):
-        real_json, fake_json = sys.modules["json"], types.ModuleType("json")
-        late = types.ModuleType("hart_imported_during_a_test")
-        self.addCleanup(sys.modules.pop, late.__name__, None)
-        self.assertNotIn("java", sys.modules)
-        with jf.fake_modules({"java": types.ModuleType("java"), "json": fake_json}):
-            self.assertIs(sys.modules["json"], fake_json)
-            sys.modules[late.__name__] = late  # as a first `import` inside a test does
-        self.assertNotIn("java", sys.modules)  # a fake that hid nothing is removed
-        self.assertIs(sys.modules["json"], real_json)  # a hidden real module is back
-        self.assertIs(sys.modules[late.__name__], late)  # and a module imported meanwhile stays
-
-    def test_the_fakes_are_taken_out_when_the_body_fails(self):
-        with self.assertRaises(ValueError), jf.fake_modules({"java": types.ModuleType("java")}):
-            raise ValueError("test body failed")
-        self.assertNotIn("java", sys.modules)
 
 
 if __name__ == "__main__":

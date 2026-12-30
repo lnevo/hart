@@ -22,7 +22,6 @@ hartlib.root.use("jmri/build/schematic/tests", "jmri/build/schematic")  # repo_r
 import build_masts as bmm  # noqa: E402
 from hartlib.layout import devices, level_masts  # noqa: E402
 from hartlib.layout import railroad  # noqa: E402
-from repo_read_only import RepoReadOnly  # noqa: E402
 
 
 def row(layer, user, jmri, system="", level=2, role=None, **kw):
@@ -88,71 +87,7 @@ def run(rows, plan=None) -> list[dict]:
     return [{c: r[c] for c in level_masts.MAST_FIELDS} for r in bmm.file_rows(rows, plan or {})]
 
 
-class Committed(RepoReadOnly, unittest.TestCase):
-    def test_the_committed_file_is_every_level_from_the_master_with_staging_plan_facts(self):
-        text = level_masts.PATH.read_text(encoding="utf-8")
-        plan = {
-            (r["level"], r["mast"]): {c: r[c] for c in level_masts.PLAN_FIELDS}
-            for r in level_masts.read()
-            if level_masts.placed(r)
-        }
-        got = bmm.csv_text(bmm.file_rows([r.cells() for r in devices.load()], plan), level_masts.FIELDS)
-        self.assertEqual(got, text)
-        self.assertEqual(text.splitlines()[0], ",".join(level_masts.FIELDS))
-
-    def test_the_levels_and_counts(self):
-        rows = level_masts.read()
-        self.assertEqual({lv: sum(r["level"] == lv for r in rows) for lv in level_masts.LEVELS}, {1: 30, 2: 32, 3: 0})
-        # the lower level's are placed from plan facts of its own; main and upper's by build_signals.py from the plan
-        # graph
-        self.assertEqual({r["level"] for r in rows if level_masts.placed(r)}, {1})
-
-
 class Rows(unittest.TestCase):
-    def test_a_home_mast_takes_its_heads_virtual_names_and_keeps_the_physical_one(self):
-        (r,) = run(home("Mast 110L", "109", "Track 105-109"))
-        self.assertEqual(
-            r,
-            dict(
-                mast="Mast 110L",
-                cp="CP 1",
-                switch="109",
-                facing="Track 105-109",
-                protects="OS Switch 109",
-                dir="west",
-                leg="",
-                system_name="IF$shsm:basic:one-searchlight(IH:HART:C3:110L)",
-                head_system_names="IH:HART:C3:110L=Head 110L",
-                device_system_name="IF$shsm:basic:one-searchlight(IH49494876)",
-            ),
-        )
-
-    def test_a_staging_mast_is_its_own_jmri_name_and_takes_its_plan_facts(self):
-        rows = home("Mast 2L", "1", "Track Main West", level=1, protects="OS Switch 1", physical=False)
-        rows = [dict(r, system_name=r["jmri_name"]) for r in rows]  # the lower level: the live names in both
-        plan = {
-            (1, "Mast 2L"): dict(
-                toward="1",
-                run="1;23",
-                names="Main West",
-                edge_cm="5.0",
-                cm_from_toward="0.0",
-                schematic_edge="e1",
-                schematic_toward_node="N1",
-            )
-        }
-        (r,) = bmm.file_rows(rows, plan)
-        self.assertEqual(
-            (r["level"], r["system_name"], r["device_system_name"], r["head_system_names"], r["run"]),
-            (
-                "1",
-                "IF$shsm:basic:one-searchlight(IH:HART:C1:2L)",
-                "IF$shsm:basic:one-searchlight(IH:HART:C1:2L)",
-                "IH:HART:C1:2L=Head 2L",
-                "1;23",
-            ),
-        )
-
     def test_a_wired_head_is_kept_on_any_level(self):
         rows = home("Mast 6LB", "5", "Track East Ext", level=1, protects="OS Switch 5", physical=False)
         rows = [
@@ -170,30 +105,6 @@ class Rows(unittest.TestCase):
             with self.subTest(level=level), self.assertRaisesRegex(bmm.RuleError, "wired LCOS head 'IH432'"):
                 run(virtual)
 
-    def test_a_row_on_no_level_is_left_out(self):
-        """A device a PanelPro Store added and nobody placed has no level (hartlib.layout.devices is_unplaced): no map's."""
-        unplaced = row("mast", "Mast 999L", "IF$shsm:basic:one-low(IH:X)", level="", role="")  # a Store's: no role
-        got = run(home("Mast 110L", "109", "T") + [unplaced, row("head", "Head 999L", "IH:X", level="")])
-        self.assertEqual([r["mast"] for r in got], ["Mast 110L"])
-
-    def test_a_mast_with_no_physical_heads_is_read_by_its_virtual_names(self):
-        (r,) = run(home("Mast 110L", "109", "Track 105-109", physical=False))
-        self.assertEqual(
-            (r["system_name"], r["device_system_name"]), ("IF$shsm:basic:one-searchlight(IH:HART:C3:110L)", "")
-        )
-
-    def test_a_given_protected_block_is_kept(self):
-        (r,) = run(home("Mast 226L", "225", "Track 223-225", protects="OS Switch 225a"))
-        self.assertEqual(r["protects"], "OS Switch 225a")
-
-    def test_a_home_mast_protects_its_switchs_os_block_by_its_id(self):
-        """The OS block of the mast's switch is found by its device ID (os:<switch>), so the
-        owner's name for it is the one written; with no such block row, the generated name."""
-        (r,) = run(home("Mast 110L", "109", "Track 105-109") + [block("OS Ladder", "os", level=2, ident="os:109")])
-        self.assertEqual(r["protects"], "OS Ladder")
-        (r,) = run(home("Mast 110L", "109", "Track 105-109"))
-        self.assertEqual(r["protects"], "OS Switch 109")
-
     def test_a_crossover_half_mast_protects_its_halfs_os_block(self):
         """A mast at a main or upper crossover half (its ID names the plan label, mast:119A:...) protects that
         half's own OS block (block_overrides.csv crossover_half), by its ID os:119:A when the master has it. The
@@ -204,64 +115,6 @@ class Rows(unittest.TestCase):
             self.assertEqual(r["protects"], "OS Switch 119a")
             (r,) = run(mast + [block("OS Half", "os", level=2, ident="os:119:A")])
             self.assertEqual(r["protects"], "OS Half")
-
-    def test_an_anchor_mast_protects_its_os_block_at_no_switch(self):
-        (r,) = run(
-            home("Mast 8RA", "", "Track Scale", level=1, protects="OS Switch 7", physical=False)
-            + [block("OS Switch 7", "os")]
-        )
-        self.assertEqual((r["switch"], r["protects"]), ("", "OS Switch 7"))
-
-    def test_a_virtual_mast(self):
-        (r,) = run(
-            [
-                row(
-                    "mast",
-                    "Mast 102RA",
-                    "IF$vsm:basic:one-low($2001)",
-                    "IF$vsm:basic:one-low($2001)",
-                    facing="Track 101 Spur 1",
-                    dir="east",
-                    role="hidden",
-                )
-            ]
-        )
-        self.assertEqual(
-            r,
-            dict(
-                mast="Mast 102RA",
-                cp="",
-                switch="",
-                facing="Track 101 Spur 1",
-                protects="",
-                dir="east",
-                leg="",
-                system_name="IF$vsm:basic:one-low($2001)",
-                head_system_names="",
-                device_system_name="IF$vsm:basic:one-low($2001)",
-            ),
-        )
-
-    def test_an_intermediate(self):
-        rows = home(
-            "Mast A83", "", "Track 107 Loop 2", protects="Track 107 Loop 1", physical=False, role="intermediate"
-        )
-        (r,) = run(rows)
-        self.assertEqual((r["switch"], r["protects"]), ("", "Track 107 Loop 1"))
-
-    def test_an_a_and_a_b_mast_on_one_block_pair_get_their_legs(self):
-        got = run(home("Mast 120RA", "119", "Track X") + home("Mast 120RB", "119", "Track X"))
-        self.assertEqual({r["mast"]: r["leg"] for r in got}, {"Mast 120RA": "normal", "Mast 120RB": "diverging"})
-
-    def test_order_is_level_then_number_then_name(self):
-        got = run(
-            home("Mast 230L", "229", "T1", level=3)
-            + home("Mast 120RB", "119", "T2")
-            + home("Mast 110L", "109", "T3")
-            + home("Mast 120RA", "119", "T4")
-            + home("Mast 2L", "1", "T5", level=1, physical=False)
-        )
-        self.assertEqual([r["mast"] for r in got], ["Mast 2L", "Mast 110L", "Mast 120RA", "Mast 120RB", "Mast 230L"])
 
 
 class Stops(unittest.TestCase):

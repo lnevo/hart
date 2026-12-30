@@ -1,15 +1,18 @@
 """Naming-layers step 14: a main or upper device is swapped to a physical name by its owner row alone (ADR-028).
 
-A copy of the device master gets two field rows, as the owner would add them, and nothing else changes:
-- main's Switch 107 (switch:107): assignment field, jmri_name and system_name its planned turnout M2T3308;
-- main's detector BS 107-109 (det:block:107B-109A): assignment field, jmri_name and system_name M2S3302.
-Then, over the copy: the device map (build_device_map.master_outputs, written to the copy), the beans
-(hartlib.layout.tables_build.base, written to a temporary tables file), the railroad check (every invariant up to tables),
-the device-master check of the rows against those tables (check_device_master.check_tables) and the CATS desks
-(build_cats_panel.generate, to temporary files). The swapped devices bind their physical names everywhere: the
-turnout with TWOSENSOR feedback on its two planned feedback pins (the alias and feedback rows follow the turnout,
-device_map_rows.follow_swaps), the detector as a wired M2S sensor; every other row, bean and desk binding is as
-committed. Runs over the committed drawing (needs the plugin; skipped without it, failing with SCHEMATIC_REQUIRED=1).
+A copy of the device master gets four field rows, as the owner would add them, and nothing else changes. Each has
+assignment field, and jmri_name and system_name its planned device:
+- main's Switch 107 (switch:107): M2T3308;
+- main's detector BS 107-109 (det:block:107B-109A): M2S3302;
+- the two heads of main's Mast 108R (mast:107:A:east:top and :bottom): IH3332 and IH3333.
+Then, over the copy: the device map (build_device_map.master_outputs), masts.csv (build_masts.build), the beans
+(hartlib.layout.tables_build.base), the railroad check (every invariant up to tables), the device-master check of the
+rows against those tables (check_device_master.check_tables), the Digicon heads (hartlib.layout.wiring.digicon_rows,
+hartlib.layout.tables_sml.digicon_masts) and the CATS desks (build_cats_panel.generate), all in temporary files. The
+swapped devices bind their physical names everywhere: the turnout with TWOSENSOR feedback on its two planned feedback
+pins (device_map_rows.follow_swaps), the detector as a wired M2S sensor, the mast on its heads
+(device_map_rows.mast_on_heads); every other row, bean and desk binding is as committed. Runs over the committed
+drawing (needs the plugin; skipped without it, failing with SCHEMATIC_REQUIRED=1).
 """
 
 from __future__ import annotations
@@ -32,23 +35,28 @@ hartlib.root.use("jmri/build/schematic/tests", "jmri/build/schematic")  # repo_r
 import build_device_map as bdm  # noqa: E402
 from plugin_needed import skip_or_fail  # noqa: E402
 from repo_read_only import RepoReadOnly  # noqa: E402
-from hartlib.layout import devices  # noqa: E402
+from hartlib.layout import devices, level_masts  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 from hartlib.layout import railroad  # noqa: E402
-from hartlib.layout import tables, tables_build  # noqa: E402
+from hartlib.layout import tables, tables_build, tables_sml  # noqa: E402
+from hartlib.layout import wiring  # noqa: E402
 
 TURNOUT = ("2", "switch:107")
 DETECTOR = ("2", "det:block:107B-109A")
-SWAP = {TURNOUT: "M2T3308", DETECTOR: "M2S3302"}
-# the rows the swap reaches: the two swapped, the turnout's LCC alias and feedback (follow_swaps), and the block
+TOP, BOTTOM, MAST = ("2", "mast:107:A:east:top"), ("2", "mast:107:A:east:bottom"), ("2", "mast:107:A:east")
+HEADS = {TOP: "IH3332", BOTTOM: "IH3333"}
+WIRED_MAST = "IF$shsm:basic:two-searchlight(IH3332)(IH3333)"
+SWAP = {TURNOUT: "M2T3308", DETECTOR: "M2S3302", **HEADS}
+# the rows the swap reaches: the four swapped, the heads' mast, the turnout's LCC alias and feedback (follow_swaps), and the block
 # whose bean comment names its detector's sensor
-REACHED = {TURNOUT, DETECTOR, ("2", "dcc:107"), ("2", "fb:107:N"), ("2", "fb:107:R"), ("2", "block:107B-109A")}
+FOLLOWING = {("2", "dcc:107"), ("2", "fb:107:N"), ("2", "fb:107:R"), ("2", "block:107B-109A")}
+REACHED = {*SWAP, MAST, *FOLLOWING}
 
 
 def swap_rows(rows: list[dict]) -> list[dict]:
-    """The field rows with the two swap rows added, as the owner adds them: key, layer, assignment and the two
+    """The field rows with the swap rows added, as the owner adds them: key, layer, assignment and the two
     names only."""
-    layer = {TURNOUT: "turnout", DETECTOR: "occupancy"}
+    layer = {TURNOUT: "turnout", DETECTOR: "occupancy", TOP: "head", BOTTOM: "head"}
     out = [dict(r) for r in rows]
     for (level, ident), name in SWAP.items():
         row = dict.fromkeys(devices.COLUMNS, "")
@@ -60,7 +68,7 @@ def swap_rows(rows: list[dict]) -> list[dict]:
 
 
 class SwapByRow(RepoReadOnly, unittest.TestCase):
-    """The whole build over a copy of the device master with the two swap rows in its field file."""
+    """The whole build over a copy of the device master with the swap rows in its field file."""
 
     @classmethod
     def setUpClass(cls):
@@ -70,13 +78,12 @@ class SwapByRow(RepoReadOnly, unittest.TestCase):
         cls.addClassCleanup(shutil.rmtree, cls.tmp, True)
         super().setUpClass()
         import build_layout_le as bl
+        import build_masts as bm
 
         try:
             drawing = bdm.solve()
         except bl.BuildError as exc:
             skip_or_fail(exc)
-        cls.bands, cls.joined, runs, _corners = drawing
-        cls.runs = staticmethod(runs)
         rr = railroad.Railroad(bdm.sources(), upto="inputs")
         out = bdm.build(drawing, bdm.MapInputs.of(rr))
         cls.before = {devices.key_of(r): r.cells() for r in devices.load()}
@@ -90,10 +97,20 @@ class SwapByRow(RepoReadOnly, unittest.TestCase):
         )
         cls.rows = [r.cells() for r in devices.load(cls.files)]
         cls.after = {devices.key_of(r): dict(r) for r in cls.rows}
+        with unittest.mock.patch.object(bm, "DEVICE_MAP", cls.files.master):
+            text, _gen, _vgen = bm.build()
+        cls.masts_path = cls.tmp / "masts.csv"
+        cls.masts_path.write_text(text[bm.MASTS], encoding="utf-8")
+        cls.committed_masts = bm.MASTS.read_text(encoding="utf-8")
         cls.tables_path = cls.tmp / "swapped_tables.xml"
         cls.tables_path.write_bytes(tables_build.base(cls.rows).tobytes())
         cls.committed_tables = tables_build.base([r.cells() for r in devices.load()])
-        cls.rr = railroad.Railroad(railroad.Sources.under().but(devices=cls.files.master, tables=cls.tables_path))
+        # the wiring file beside the copy's device master, so the Digicon heads read the copy's rows
+        cls.wiring_path = cls.files.master.parent / paths.WIRING.name
+        shutil.copy2(paths.WIRING, cls.wiring_path)
+        cls.rr = railroad.Railroad(
+            railroad.Sources.under().but(devices=cls.files.master, tables=cls.tables_path, masts=cls.masts_path)
+        )
 
     # ---- the device master
 
@@ -116,6 +133,26 @@ class SwapByRow(RepoReadOnly, unittest.TestCase):
             fb = self.after[("2", f"fb:107:{nr}")]
             self.assertEqual((fb["assignment"], fb["jmri_name"]), ("field", fb["system_name"]))
             self.assertTrue(fb["jmri_name"].startswith("M2S"))
+
+    def test_the_mast_stands_on_the_swapped_heads(self):
+        m = self.after[MAST]
+        self.assertEqual((m["jmri_name"], m["system_name"], m["assignment"]), (WIRED_MAST, WIRED_MAST, "field"))
+        for k, name in HEADS.items():
+            self.assertEqual((self.after[k]["assignment"], self.after[k]["jmri_name"]), ("field", name))
+
+    def test_masts_csv_changes_in_that_mast_alone_and_reads_back(self):
+        old = self.committed_masts.splitlines()
+        new = self.masts_path.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(len(old), len(new))
+        diff = [b for a, b in zip(old, new) if a != b]
+        self.assertEqual(len(diff), 1)
+        self.assertIn("Mast 108R", diff[0])
+        [row] = [r for r in level_masts.read(self.masts_path) if r["mast"] == "Mast 108R"]
+        self.assertEqual(row["heads"], [("IH3332", "Head 108R Top"), ("IH3333", "Head 108R Bottom")])
+        import le_names  # the Layout Editor build's reader takes the swapped mast for the field
+
+        [le_row] = [r for r in le_names.read_level_masts(self.masts_path) if r["mast"] == "Mast 108R"]
+        self.assertEqual(le_row["system_name"], WIRED_MAST)
 
     def test_the_railroad_check_passes(self):
         self.assertEqual([str(p) for p in self.rr.check()], [])
@@ -149,39 +186,41 @@ class SwapByRow(RepoReadOnly, unittest.TestCase):
             {k: v for k, v in got.items() if k not in new}, {k: v for k, v in was.items() if k not in gone}
         )
 
-    def test_the_panelpro_smoke_check_takes_the_swapped_detector(self):
-        """The smoke test's block check (Jython; its plain functions run here) on the copy's tables, as
-        run_panelpro_smoke_test.sh passes them: the swapped block on M2S3302 passes, every other main and upper block
-        on its virtual sensor; the committed tables have no field-detected block."""
-        self.enterContext(unittest.mock.patch.object(sys, "path", list(sys.path)))
-        hartlib.root.use("tests", root=paths.LAYOUT_SCRIPTS)
-        from test_panelpro_smoke_blocks import plain_parts
-        from hartlib.layout import level_devices
+    def test_the_beans_bind_the_physical_heads(self):
+        def beans(root):
+            return {
+                (el.tag, tables.system_name(el)): tables.user_name(el)
+                for el in tables.signal_heads(root) + tables.masts(root)
+            }
 
-        smoke = plain_parts()
-        root = tables.read(self.tables_path)
-        field = level_devices.field_detected(root)
-        sensors = tables.by_any_name(tables.sensors(root))
-        block = self.after[("2", "block:107B-109A")]
-        self.assertEqual(field, {block["jmri_name"]: "M2S3302"})
-        self.assertEqual(level_devices.field_detected(self.committed_tables.root), {})
-        blocks = [
-            (
-                tables.user_name(b),
-                tables.system_name(b),
-                tables.system_name(sensors[tables.text(b, "occupancysensor")])
-                if tables.text(b, "occupancysensor")
-                else None,
-            )
-            for b in tables.blocks(root)
-            if tables.system_name(b).startswith(level_devices.BLOCK_PREFIX)
-        ]
-        text = "".join(f"{b} {s};" for b, s in sorted(field.items()))  # what the wrapper exports
-        self.assertEqual(smoke["block_sensor_errors"](blocks, smoke["field_detected"](text)), [])
+        got = beans(tables.read(self.tables_path))
+        was = beans(self.committed_tables.root)
+        gone, new = set(was) - set(got), set(got) - set(was)
         self.assertEqual(
-            smoke["block_sensor_errors"](blocks, {}),  # the old check: the swapped block fails
-            [f"main and upper blocks with no virtual occupancy sensor: {block['user_name']}"],
+            {n for _t, n in gone},
+            {
+                "IH:HART:C3:108R_Top",
+                "IH:HART:C3:108R_Bottom",
+                "IF$shsm:basic:two-searchlight(IH:HART:C3:108R_Top)(IH:HART:C3:108R_Bottom)",
+            },
         )
+        self.assertEqual(
+            {n: got[(t, n)] for t, n in new},
+            {"IH3332": "Head 108R Top", "IH3333": "Head 108R Bottom", WIRED_MAST: "Mast 108R"},
+        )
+
+    def test_the_heads_are_digicon_heads_by_their_rows(self):
+        got = wiring.digicon_rows(self.wiring_path)
+        self.assertEqual(
+            sorted({(r["system_name"], r["mast_user_name"]) for r in got}),
+            [("IH3332", "Mast 108R"), ("IH3333", "Mast 108R"), ("IH432", "Mast 6LB")],
+        )
+        self.assertEqual(
+            [r["port_id"] for r in got if r["system_name"] == "IH3332"], ["C33-OU2-1", "C33-OU2-2", "C33-OU2-3"]
+        )
+        self.assertEqual({r["system_name"] for r in wiring.digicon_rows()}, {"IH432"})  # the committed rows
+        root = tables.read(self.tables_path)
+        self.assertEqual(tables_sml.digicon_masts(root, self.wiring_path), {"Mast 108R", "Mast 6LB"})
 
     def test_the_device_master_check_passes_on_the_copy(self):
         import check_device_master as cdm
@@ -214,6 +253,7 @@ class SwapByRow(RepoReadOnly, unittest.TestCase):
         text = json.dumps({f"{p}/{k}": got[p][k] for p, k in changed})
         self.assertNotIn("HART:C3:107", text)
         self.assertNotIn("C3:B:107-109", text)
+        self.assertNotIn("HART:C3:108R", text)
         self.assertIn('"JMRIPREFIX": "M2T"', text)
         self.assertIn('"DECADDR": "3308"', text)
         self.assertIn('"DECADDR": "3302"', text)

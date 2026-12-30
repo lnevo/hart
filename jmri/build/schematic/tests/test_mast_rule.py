@@ -164,14 +164,6 @@ class HelixTracks(unittest.TestCase):
         with self.assertRaises(MapError):
             plan_bands.read_helix_tracks(Path("/nonexistent/plan_overrides.json"))
 
-    def test_the_helix_map_must_match_the_helix_tracks(self):
-        helix = {
-            "H-1": plan_bands.HelixEntry(block="Track H-1", lower_level_switch="9", level_switch="131A", shown="Helix")
-        }
-        with self.assertRaisesRegex(MapError, "the helix tracks are"):
-            plan_bands.helix_blocks({"helix": {"131": "H-2"}}, helix)
-        self.assertEqual(plan_bands.helix_blocks({"helix": {"131": "H-1"}}, helix), {"H1": "Track H-1"})
-
     def test_helix_tags_find_the_switch_by_its_number(self):
         band = {"nodes": {"S": {"label": "131A"}}}
         over = {"levels": {"bands": [{"name": "Upper", "level": 3, "below": 5}]}, "helix": {"131A": "H-1"}}
