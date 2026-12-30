@@ -38,7 +38,7 @@ it leaves the kept routes, Stop when set toward it (ruling 13); on the clear sid
 bumper gets a check on the first switch where it leaves the kept routes to a mast, Approach toward the bumper
 (ruling 14, lcos_bumper_side.py). For every route
 of the mast the JSON gives this head's lamp in JMRI and in LCOS under each condition, LCOS computed from those
-settings and the lamp each LCOS aspect lights (ruling 12, Setup: the signal type and pin mapping from the lamps
+settings and the lamp each LCOS aspect lights (lcos_setup.head_setup: the signal type and pin mapping from the lamps
 JMRI can show on the head; a head no route lights is pinned red); where they differ, the head lists the difference
 in one sentence. Checkbox numbers follow the old Legend's
 rule (local index; remote 8 + index), since the vendor shows remote objects from 8 but documents no mapping.
@@ -88,6 +88,7 @@ from lcos_setup import (  # noqa: E402,F401
     Aspect,
     Lamp,
     Setup,
+    head_setup,
     setup_of,
     signal_entry,
 )
@@ -401,8 +402,7 @@ def head_entry(mast: Mapping[str, Any], head: Head, routes: list[Route], inp: In
     key = (mast["mast"], head.role)
     node, ports = head_ports(key, head.name, inp)
     lamps = jmri_lamps(mtype, routes, head)
-    three = ports and ports["from"] == "plan" and "C" in ports and int(mast["level"]) == 1
-    setup = setup_of(lamps | {"green"} if three else lamps)
+    setup = head_setup(lamps, ports)
     lit = [r for r in routes if lights(mtype, r, head)]
     kept = kept_routes(mast, head, lit)
     split = find_split(kept)

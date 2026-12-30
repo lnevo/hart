@@ -248,10 +248,10 @@ def _draw_east_lead(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -> None:
     _dot(draw, (g.x_east, lead_y), r=DOT_R)
     _line(draw, (g.x_east, lead_y), (g.x_right, lead_y), w=RAIL_W)
     lead_label_x = (g.x_east + g.x_right) / 2
-    _label(draw, (lead_label_x, lead_y - 18), "Main East", fonts.track, anchor="mm")
-    _label(draw, (lead_label_x, g.ys[0] - 18), "Main West", fonts.track, anchor="mm")
+    _label(draw, (lead_label_x, lead_y - 18), bare("N0093"), fonts.track, anchor="mm")
+    _label(draw, (lead_label_x, g.ys[0] - 18), bare("N0108"), fonts.track, anchor="mm")
     _arrow(draw, (g.x_right, lead_y), direction="right", size=14)
-    # One destination note, centred between Main West and Main East.
+    # One destination note, centred between West Ext and East Lead.
     _label(draw, (g.x_right - 2, (g.ys[0] + lead_y) / 2), "to Princess", fonts.note, anchor="rm", fill=INK)
 
 

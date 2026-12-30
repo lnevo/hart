@@ -178,7 +178,7 @@ For a memory or clock change, use `jmri/build/schematic/template_edit.py` instea
 ## After a run
 
 - `tables.xml` changed: `make panelpro-test`, then deploy (AGENTS.md close-out).
-- A schematic drawing changed: refresh the evolution GIF (`jmri/build/schematic/evolution.py`).
+- A schematic drawing changed: keep a picture of the new version in `media/schematic-evolution/` (`jmri/build/schematic/evolution.py`).
 
 Detail: [`docs/ops/schematic-system-draft.md`](../../docs/ops/schematic-system-draft.md)
 

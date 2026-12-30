@@ -172,7 +172,7 @@ Archived 2026-12-22 (owner, audit Q2 A: nothing USS in live code or CI; it may c
 `layout_facts_uss.py` (the USS part of `check_layout_facts.py`) moved to `archive/code/parked/` with their tests
 (`test_gen_ctc_track_plan.py`, `test_gen_ctc_track_plan_board.py`, `test_ctc_signal_heads.py`, `test_ctc_usernames.py`,
 `test_uss_board_cells.py`, `test_uss_switch_levers.py`, `test_occupancy_lamp_generators.py`, the golden
-`gen_ctc_track_plan.json`) and the USS test in `test_generated_desk_from_scratch.py`. The data (`uss_board_*.csv`,
+`gen_ctc_track_plan.json`) and the USS test of the generated desks. The data (`uss_board_*.csv`,
 `mast_cells.csv`, the parked GUI file) stays. To revive, build the board fresh from the schematic and `masts.csv` rather than
 moving these back; the last tree with them in place is the commit before this archive (`git log -- jmri/build/schematic/layout_facts_uss.py`).
 

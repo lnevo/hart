@@ -28,12 +28,12 @@ text ((976.00,568.03),'5') {anchor='mm',fill=(255,255,255),font=Font(Arial Bold.
 polygon (((920.00,613.53),(1573.00,613.53),(1573.00,610.53),(920.00,610.53))) {fill=(22,22,22)}
 polygon (((1573,612.03),(1555,602.13),(1555,621.93))) {fill=(22,22,22)}
 text ((1571,576.03),'to South Yard') {anchor='rt',fill=(22,22,22),font=Font(Georgia.ttf,18)}
-text ((1165.28,594.03),'West Lead') {anchor='mm',fill=(22,22,22),font=Font(Arial Bold.ttf,22)}
+text ((1165.28,594.03),'Scale') {anchor='mm',fill=(22,22,22),font=Font(Arial Bold.ttf,22)}
 polygon (((932.20,626.35),(1025.01,719.16),(1027.13,717.04),(934.32,624.23))) {fill=(22,22,22)}
 polygon (((1026.07,719.60),(1573.00,719.60),(1573.00,716.60),(1026.07,716.60))) {fill=(22,22,22)}
 polygon (((1407.38,613.09),(1303.44,717.04),(1305.56,719.16),(1409.51,615.21))) {fill=(22,22,22)}
 text ((1357.53,560.03),'Barn') {anchor='mm',fill=(22,22,22),font=Font(Arial Bold.ttf,36)}
 polygon (((1573,718.10),(1555,708.20),(1555,728.00))) {fill=(22,22,22)}
 text ((1571,752.10),'to East End') {anchor='rt',fill=(22,22,22),font=Font(Georgia.ttf,18)}
-text ((1165.28,736.10),'Main East') {anchor='mt',fill=(22,22,22),font=Font(Arial Bold.ttf,22)}
+text ((1165.28,736.10),'East Ext') {anchor='mt',fill=(22,22,22),font=Font(Arial Bold.ttf,22)}
 compass {cx=171,cy=815,north='up',size=230}

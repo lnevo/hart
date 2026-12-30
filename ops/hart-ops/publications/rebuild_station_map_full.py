@@ -51,8 +51,8 @@ K = 0.24  # ladder slope, dx per dy (same as the sheets)
 
 Y0 = 160  # Main West
 P_GAP = 120  # Main West to the S-R / Main East row, from the jog to Princess
-R1 = 210  # Main West to the West Lead at Plane
-W0 = Y0 + R1  # West Lead row, west of the jog before the ladder
+R1 = 210  # Main West to Scale at Plane
+W0 = Y0 + R1  # Scale row, west of the jog before the ladder
 G = 120  # row pitch in the yard
 S = [Y0 + P_GAP + i * G for i in range(5)]  # S-R, S-1 .. S-4 (yard, east of the jog)
 ME_LOW = S[4] + 85  # Main East under the yard
@@ -86,7 +86,7 @@ def load_fonts() -> Fonts:
 
 
 def barn_crossover(sw9_x: float, row_top: float, row_bot: float) -> tuple[Point, Point]:
-    """Switch 7's crossover from the West Lead down to Main East: 45 degrees like switch 23,
+    """Switch 7's crossover from Scale / Barn down to Main East: 45 degrees like switch 23,
     placed so its Main East end (the dot over the Barn label) sits under switch 9."""
     return (sw9_x - (row_bot - row_top), row_top), (sw9_x, row_bot)
 
@@ -95,7 +95,7 @@ EH_RUN = 132  # EH-3 between switches 9 and 11 (half its first length)
 
 
 def engine_lead(sw9_x: float, lead_y: float, eh: dict[int, float]) -> tuple[Point, Point, Point, Point]:
-    """The engine house ladder: switch 13 on the West Lead, its 45 degree line up through 11 to EH-1
+    """The engine house ladder: switch 13 at the east end of Barn, its 45 degree line up through 11 to EH-1
     (parallel with switch 7), and switch 9's 45 degree line up to EH-2. Returns the points
     sw13, sw11, EH-1 join, EH-2 join."""
 
@@ -177,11 +177,11 @@ class _Pen:
 
 
 def _draw_west_yard(pen: _Pen, a: Anchors) -> None:
-    """Main West the full width with W-1 / W-2, Brick, the lead to Plane; West Lead and the high Main East."""
+    """Main West the full width with W-1 / W-2, Brick, the lead to Plane; Scale and the high Main East."""
     f = pen.fonts
     plane = (a.xb, Y0 + 2 * S_LEG + VERT)
     if plane[1] != W0:
-        raise FullMapError(f"the Brick lead ends at y {plane[1]}, not on the West Lead row {W0}")
+        raise FullMapError(f"the Brick lead ends at y {plane[1]}, not on the Scale row {W0}")
     p1 = (a.xb - S_LEG, Y0 + S_LEG)
     p2 = (p1[0], p1[1] + VERT)
     stub_sw = (a.x_stub_sw, Y0)
@@ -206,7 +206,7 @@ def _draw_west_yard(pen: _Pen, a: Anchors) -> None:
     pen.lab((plane[0] - 60, plane[1]), station("st:plane"), f.cp, "rm")
     pen.badge((plane[0] + 56, plane[1] - 44), printed("N0027"))
 
-    # West Lead (S-R) runs east from Plane and jogs up 45 degrees before the ladder, so the
+    # Scale, Barn and S-R run east from Plane in one line that jogs up 45 degrees before the ladder, so the
     # yard sits close under Main West; Main East drops one row and runs east.
     me_corner = (a.xb + (ME_HI - W0), ME_HI)
     xj0 = a.takeoff_x + 40
@@ -217,8 +217,8 @@ def _draw_west_yard(pen: _Pen, a: Anchors) -> None:
     pen.line((a.x_east_ladder, S[0]), (a.x_lead_sw, S[0]))  # S-R on to Main East's switch
     pen.line(plane, me_corner)
     pen.line(me_corner, (a.turn_x, ME_HI))
-    pen.lab((a.xb + 150, W0 - 18), "West Lead", f.track)
-    pen.lab((a.xb + 205, ME_HI - 18), "Main East", f.track)
+    pen.lab((a.xb + 150, W0 - 18), bare("N0105"), f.track)
+    pen.lab((a.xb + 205, ME_HI - 18), bare("N0092"), f.track)
 
 
 def _draw_barn(pen: _Pen, a: Anchors) -> None:
@@ -346,11 +346,11 @@ def _draw_main_east_low(pen: _Pen, a: Anchors, me_foot: Point) -> None:
     pen.lab(((me_foot[0] + me_turn_x) / 2, ME_LOW - 18), bare("N0098"), f.track)
 
     pen.line((a.x_lead_sw, Y0 + P_GAP), (a.x_end, Y0 + P_GAP))
-    pen.lab((a.x_lead_sw + 120, S[0] - 18), "Main East", f.track)
-    # Main West names along the top.
+    pen.lab((a.x_lead_sw + 120, S[0] - 18), bare("N0093"), f.track)
+    # Main West, twice, and West Ext along the top.
     pen.lab((a.xb + 470, Y0 - 18), bare("N0099"), f.track)
     pen.lab(((a.x_west_ladder + a.x_east_ladder) / 2, Y0 - 18), bare("N0099"), f.track)
-    pen.lab((a.xp - 330, Y0 - 18), "Main West", f.track)
+    pen.lab((a.xp - 330, Y0 - 18), bare("N0108"), f.track)
 
 
 def _draw_shenango(pen: _Pen, a: Anchors) -> None:

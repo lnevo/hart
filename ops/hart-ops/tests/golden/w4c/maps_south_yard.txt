@@ -35,7 +35,7 @@ polygon (((865.10,914.66),(1448.00,914.66),(1448.00,911.66),(865.10,911.66))) {f
 polygon (((866.56,912.81),(736.36,370.21),(733.44,370.91),(863.64,913.51))) {fill=(22,22,22)}
 polygon (((56.00,372.06),(734.90,372.06),(734.90,369.06),(56.00,369.06))) {fill=(22,22,22)}
 text ((1156.55,895.16),'Main East') {anchor='mm',fill=(22,22,22),font=Font(Arial Bold.ttf,22)}
-text ((256,352.56),'Main East') {anchor='mm',fill=(22,22,22),font=Font(Arial Bold.ttf,22)}
+text ((256,352.56),'East Ext') {anchor='mm',fill=(22,22,22),font=Font(Arial Bold.ttf,22)}
 polygon (((1448,913.16),(1434,905.46),(1434,920.86))) {fill=(22,22,22)}
 text ((1446,887.16),'to East End') {anchor='rb',fill=(22,22,22),font=Font(Georgia.ttf,18)}
 polygon (((56,370.56),(70,362.86),(70,378.26))) {fill=(22,22,22)}
@@ -63,6 +63,6 @@ text ((655.51,141.70),'11') {anchor='mm',fill=(255,255,255),font=Font(Arial Bold
 ellipse ((547.26,122.95,584.76,160.45)) {fill=(22,22,22),outline=(22,22,22)}
 rounded_rectangle ((566.01,178.20,590.01,204.20)) {fill=(15,71,97),radius=8}
 text ((578.01,191.20),'9') {anchor='mm',fill=(255,255,255),font=Font(Arial Bold.ttf,20)}
-text ((256,206.70),'West Lead') {anchor='mm',fill=(22,22,22),font=Font(Arial Bold.ttf,22)}
+text ((256,206.70),'Scale') {anchor='mm',fill=(22,22,22),font=Font(Arial Bold.ttf,22)}
 polygon (((56,224.70),(70,217.00),(70,232.40))) {fill=(22,22,22)}
 compass {cx=171,cy=815,north='up',size=230}

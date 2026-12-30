@@ -95,18 +95,15 @@ class NoBoardRoomOnly(unittest.TestCase):
         self.assertTrue(issubclass(BD.NoBoardRoom, BD.MapError))
         nodes = BD.Nodes([])
         with self.assertRaises(BD.NoBoardRoom):
-            nodes.place_mast(2, "Nowhere", (3,))
+            nodes.place_mast(2, "Nowhere", 1)
 
     def test_a_mast_takes_free_pins_on_any_board_in_use_before_a_new_one(self):
-        # first fit over every 5V board, not only the last (no head left out while room exists);
-        # each head takes only the pins it lights
+        # first fit over every 5V board, not only the last (no head left out while room exists)
         nodes = BD.Nodes([R.LcosNode(0, 2, "North", 52)])
-        place = lambda pins: [p.ports for p in nodes.place_mast(2, "North", pins)[1]]  # noqa: E731
-        self.assertEqual(place((3,)), [((1, 1), (1, 2), (1, 3))])
-        self.assertEqual(place((3, 3))[0][0], (2, 1))  # six pins: not after the one head on board 1
-        self.assertEqual(place((1, 3)), [((1, 4),), ((1, 5), (1, 6), (1, 7))])  # back on board 1, not a third
-        self.assertEqual(place((2,)), [((2, 7), (2, 8))])  # red and yellow: board 2's last two pins
-        self.assertEqual(place((1,)), [((1, 8),)])
+        place = lambda heads: [p.ports for p in nodes.place_mast(2, "North", heads)[1]]  # noqa: E731
+        self.assertEqual(place(1), [((1, 1), (1, 2), (1, 3))])
+        self.assertEqual(place(2)[0][0], (2, 1))  # six pins: not after the one head on board 1
+        self.assertEqual(place(1), [((1, 4), (1, 5), (1, 6))])  # back on board 1, not a third
 
     def test_a_head_takes_a_board_in_use_in_its_zone_on_either_level_before_a_new_one(self):
         nodes = BD.Nodes([R.LcosNode(0, 2, "North", 42), R.LcosNode(0, 3, "North", 22), R.LcosNode(0, 2, "West", 33)])
@@ -115,34 +112,24 @@ class NoBoardRoomOnly(unittest.TestCase):
         nodes.used[33]["block"] = 1
         nodes.boards[42][1].update(range(1, 8))  # node 42's is full
         self.assertEqual(nodes.zone(2, "North"), [42, 22])
-        node, (head,) = nodes.place_mast(2, "North", (3,), prefer=[42])
+        node, (head,) = nodes.place_mast(2, "North", 1, prefer=[42])
         self.assertEqual((node, head.ports), (22, ((1, 1), (1, 2), (1, 3))))
         nodes.boards[22][1].update(range(1, 9))
-        node, (head,) = nodes.place_mast(2, "North", (3,), prefer=[42])
+        node, (head,) = nodes.place_mast(2, "North", 1, prefer=[42])
         self.assertEqual((node, head.ports), (42, ((2, 1), (2, 2), (2, 3))))
 
     def test_the_committed_map_places_every_main_and_upper_head(self):
-        # every head has a place in its zone once the pins a head does not light are free
         heads = {r["user_name"]: r for r in rows() if r["layer"] == "head" and r["level"] != "1"}
         self.assertEqual([h for h, r in heads.items() if r["notes"] == BD.HEAD_NOT_WIRED], [])
         self.assertTrue(heads["Head 102R Top"]["system_name"] and heads["Head 126LB Bottom"]["system_name"])
 
-    def test_each_committed_head_has_the_pins_it_lights(self):
-        from hartlib.layout import level_masts
+    def test_each_committed_head_has_three_pins(self):
+        from hartlib.layout import wiring
 
-        from hartlib.layout import head_lamps, wiring
-
-        snap = head_lamps.read()
-        by_source = head_lamps.routes(snap)
-        masts = {r["mast"]: r for r in level_masts.read() if str(r["level"]) != "1" and r["head_system_names"]}
-        heads = {r["user_name"]: r for r in rows() if r["layer"] == "head" and r["level"] != "1"}
-        for name, m in masts.items():
-            users = [n.split("=", 1)[1] for n in m["head_system_names"].split(";") if "=" in n]
-            kind = m["system_name"].split(":")[2].split("(")[0]
-            want = head_lamps.mast_pins(snap, name, kind, len(users), by_source)
-            got = tuple(len(wiring.head_text(heads[u]["comment"]).pins) for u in users)
-            with self.subTest(mast=name):
-                self.assertEqual(got, want)
+        for r in rows():
+            if r["layer"] == "head":
+                with self.subTest(head=r["user_name"]):
+                    self.assertEqual(len(wiring.head_text(r["comment"]).pins), 3)
 
 
 class SwitchPairLists(unittest.TestCase):

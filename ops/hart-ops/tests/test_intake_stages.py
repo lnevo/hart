@@ -584,5 +584,23 @@ class ProcessRowTests(unittest.TestCase):
             st.process_row(self.ctx(TypeError("bug")), Path("a.png"), "car")
 
 
+class FillTests(unittest.TestCase):
+    def test_best_row_has_most_details_then_sharpest(self):
+        a = review_row(photo="a", blur="100", car_type="Hopper", lt_wt_lbs="42600")
+        b = review_row(photo="b", blur="900", car_type="Hopper", lt_wt_lbs="42600")
+        c = review_row(photo="c", blur="5000")
+        self.assertIs(st.best_row([a, b, c]), b)
+
+    def test_sheet_is_editable_and_keeps_every_column(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "batch" / "review.html"
+            path.parent.mkdir()
+            st.contact_sheet(path, [review_row(photo="x.jpg")])
+            text = path.read_text(encoding="utf-8")
+        self.assertIn('data-f="road_number"', text)
+        self.assertIn("Download review.csv", text)
+        self.assertIn('"roster_id"', text)
+
+
 if __name__ == "__main__":
     unittest.main()

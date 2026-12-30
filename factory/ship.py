@@ -27,7 +27,6 @@ sys.path.insert(0, str(HERE))
 from hartlib.core.paths import main_checkout  # noqa: E402
 import job_record  # noqa: E402
 import ship_merge  # noqa: E402
-import ship_names  # noqa: E402
 import ship_plan  # noqa: E402
 import ship_report  # noqa: E402
 import ship_rows  # noqa: E402
@@ -726,7 +725,6 @@ def main(argv: list[str] | None = None) -> int:
     sw.add_argument("--json", action="store_true", help="print the lines, the entries and complete as JSON")
     sw.add_argument("--dry-run", action="store_true", help="say what it would do; change nothing")
     sub.add_parser("submodules", usage="make wt-submodules")
-    ship_names.parsers(sub)
     rd = sub.add_parser(
         "ready", usage="make ready TITLE=... BODY_FILE=... [FILES=] [MSG=|MSG_FILE=] [PR=N] [REPLACE_BODY=1]"
     )
@@ -756,7 +754,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.cmd == "ready":
             ready(Path.cwd(), args)
         else:
-            return ship_names.command(args) if args.cmd == "refuse" else merge_command(args)
+            return merge_command(args)
     except (ShipError, job_record.JobError) as exc:
         print(f"make {args.cmd}: {exc}", file=sys.stderr)
         return 1
