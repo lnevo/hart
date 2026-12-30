@@ -111,13 +111,10 @@ cats/panels/_qa_*.png
 cats/panels/*.png
 cats/panels/sheets/*.pre_*
 
-# Generated CTC evolution video (regenerate with tools/ctc_history/films.py ctc)
+# Local outputs of the deleted CTC film scripts, still on disk in the main checkout
 docs/ctc/history/CTC_Evolution_crops/
 docs/ctc/history/CTC_Panel_Evolution.gif
 docs/ctc/history/CTC_Panel_Evolution.mp4
-docs/ctc/history/CATS_Panel_Evolution.mp4
-docs/ctc/history/LE_Panel_Evolution.mp4
-docs/ctc/history/le-poster.jpg
 
 # Runtime logs and one-off XML backups (not sources)
 cats/logs/
