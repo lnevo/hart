@@ -228,6 +228,29 @@ class Pages(unittest.TestCase):
         self.assertIn('<li><a href="#about-h">H</a></li>', out)
         self.assertIn('<li><a href="#more-title">More</a></li>', out)
 
+    def test_sitemap_lists_each_section_without_script(self) -> None:
+        site = {"nav": [{"id": "ops", "label": "Operations", "href": "ops/index.html", "pages": ["ops", "cards"]}]}
+        rec = lambda url, title, page=None, kind="page": {"url": url, "title": title, "page": page, "kind": kind}  # noqa: E731
+        index = {
+            "records": [
+                rec("ops/b.html", "Beta", "cards"),
+                rec("ops/index.html", "Zed", "ops"),
+                rec("ops/sub/c.html", "Gamma"),
+                rec("elsewhere.html", "Loose"),
+                rec("sitemap/index.html", "Sitemap"),
+                rec("ops/x.html", "Skip", None, "photo"),
+            ]
+        }
+        out = portal_nojs_pages.render_sitemap(self.real(portal_nojs_pages.SITEMAP_REL), site, index) or ""
+        self.assertIn(
+            '<h2>Operations</h2><ul class="sitemap-list"><li class="is-hub"><a href="../ops/index.html">Zed', out
+        )
+        self.assertIn('<li><a href="../ops/b.html">Beta</a></li>', out)
+        self.assertIn('<h2>More pages</h2><ul class="sitemap-list"><li><a href="../elsewhere.html">Loose', out)
+        self.assertNotIn("Skip", out)
+        self.assertNotIn("Sitemap</a>", out)
+        self.assertNotIn("needs JavaScript", out)
+
     def test_missing_data_warns_and_leaves_the_page(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             dest = Path(tmp)
@@ -331,6 +354,16 @@ class PhotosAndRoster(unittest.TestCase):
         self.assertLess(out.index("<h3>Session night</h3>"), out.index("<h3>Panels</h3>"))
         self.assertIn('id="fleet-view" data-static><h3>Locomotives</h3>', out)
         self.assertNotIn("Loading…", out)
+
+    def test_photos_without_script_unhide_the_sections_and_head_each_one(self) -> None:
+        out = self.photos()
+        self.assertIn(".photo-cat[hidden] { display: block !important; }", out)
+        self.assertIn(
+            'id="cat-layout" role="tabpanel" aria-labelledby="tab-layout" hidden><noscript><h2 class="section-title" id="layout">'
+            "Layout</h2></noscript>",
+            out,
+        )
+        self.assertNotIn("needs JavaScript", out)
 
     def test_absolute_picture_addresses_are_kept(self) -> None:
         fig = portal_nojs_photos._figure({"title": "T", "src": "https://example.org/a.jpg"}, "../", [])

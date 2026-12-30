@@ -99,9 +99,40 @@ class RootFiles(unittest.TestCase):
         self.assertLess(text.index("## Prototype"), text.index("## Fiction"))
         self.assertIn(f"- [CK1]({SITE}crew/ck1/): Crew sheet", text)
 
+    def test_sitemap_uses_folder_urls(self):
+        xml = provenance.sitemap_xml([Path("index.html"), Path("crew/index.html")], SITE)
+        self.assertIn(f"<loc>{SITE}</loc>", xml)
+        self.assertIn(f"<loc>{SITE}crew/</loc>", xml)
+
 
 class BuildPass(unittest.TestCase):
-    """_add_provenance on a small built tree with a page the map does not cover."""
+    """_add_provenance on a small built tree: where the tag goes, what is left out, the root files."""
+
+    def test_tags_pages_and_writes_root_files(self):
+        hartlib.root.use("www/scripts")
+        import prepare_site as pgp
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "crew").mkdir()
+            (root / "crew/index.html").write_text("<html><head><title>Crew — HART</title></head><body></body></html>")
+            (root / "crew/sheet.html").write_text("<!doctype html><meta charset=utf-8><title>Sheet</title><p>x</p>")
+            (root / "crew/old.html").write_text(
+                '<meta http-equiv="refresh" content="0; url=index.html"><title>Moved</title>'
+            )
+            (root / "404.html").write_text("<head><title>Lost</title></head>")
+            self.assertEqual(pgp._add_provenance(root), [])
+            head = (root / "crew/index.html").read_text()
+            self.assertLess(head.index("application/ld+json"), head.index("</head>"))
+            implied = (root / "crew/sheet.html").read_text()
+            self.assertLess(implied.index("</title>"), implied.index("application/ld+json"), implied.index("<p>"))
+            self.assertNotIn("ld+json", (root / "crew/old.html").read_text())
+            self.assertNotIn("ld+json", (root / "404.html").read_text())
+            sitemap = (root / "sitemap.xml").read_text()
+            self.assertIn(f"{pgp.portal_common.SITE_URL}crew/</loc>", sitemap)
+            self.assertNotIn("old.html", sitemap)
+            self.assertIn("- [Crew](", (root / "llms.txt").read_text())
+            self.assertTrue((root / "robots.txt").is_file())
 
     def test_unclassified_page_is_reported(self):
         hartlib.root.use("www/scripts")
