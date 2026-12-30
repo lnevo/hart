@@ -1,4 +1,4 @@
-"""The inputs golden.toml declares cover what each golden step and the remote profile zip read."""
+"""The inputs golden.toml declares cover what each golden step reads."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("factory/audit", "factory/pipeline", "factory/agent", "tools/hosts/remote")
+hartlib.root.use("factory/audit", "factory/pipeline", "factory/agent")
 import snapshot_golden as G  # noqa: E402
 import snapshot_outputs as S  # noqa: E402
 from hartlib.layout import level_masts  # noqa: E402

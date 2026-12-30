@@ -219,7 +219,9 @@ def continue_pr(repo: Path, number: int) -> str:
 
 def credential_like(repo: Path, name: str) -> bool:
     # why: a tracked file with such a name (check_token_contrast.py) is the repo's own; only a new file is suspect
-    return bool(CREDENTIAL_LIKE.search(name)) and not paths(repo, "ls-files", "--", name)
+    if not CREDENTIAL_LIKE.search(name):
+        return False
+    return not paths(repo, "ls-files", "--", name) and not paths(repo, "ls-tree", "--name-only", "HEAD", "--", name)
 
 
 @contextlib.contextmanager
@@ -238,8 +240,8 @@ def without_trailers(msg: str, trailers: list[str]) -> str:
 
 
 def stage(repo: Path, files: list[str], msg: str, trailers: list[str]) -> None:
-    pre = set(paths(repo, "diff", "--cached", "--name-only")) - {os.path.normpath(f) for f in files}
-    if pre:
+    staged = set(paths(repo, "diff", "--cached", "--name-only"))
+    if pre := staged - {os.path.normpath(f) for f in files}:
         raise ShipError(f"already staged but not in FILES: {' '.join(sorted(pre))}; name or unstage them")
     bad, links = [], ship_tidy.gitlinks(repo)
     for f in files:
@@ -265,7 +267,12 @@ def stage(repo: Path, files: list[str], msg: str, trailers: list[str]) -> None:
         raise ShipError(f'MSG is needed to commit {" ".join(changed)}: add MSG="<what changed>" or a TITLE')
     env = {**os.environ, "GIT_LITERAL_PATHSPECS": "1"}
     indexed = set(paths(repo, "ls-files", "--cached", "--", *changed))
-    run(repo, "git", "add", "--", *[f for f in changed if (repo / f).exists() or f in indexed], env=env)
+    pins = staged & links.keys()  # why: a staged pin was chosen; git add would put the checkout's commit in its place
+    for f in sorted(pins & set(paths(repo, "diff", "--name-only", "--ignore-submodules=dirty"))):
+        say(f"{f}: ships the staged pin {links[f][:12]}, not the commit its checkout stands at")
+    named = [f for f in changed if os.path.normpath(f) not in pins]
+    if add := [f for f in named if (repo / f).exists() or os.path.normpath(f) in indexed]:
+        run(repo, "git", "add", "--", *add, env=env)
     text = without_trailers(msg, trailers).rstrip() + ("\n\n" + "\n".join(trailers) if trailers else "") + "\n"
     with temp_text(text, ".txt") as name:
         git(repo, "commit", "-q", "-F", name)
@@ -389,7 +396,10 @@ def lock(repo: Path, branch: str) -> None:
 
 
 def pr_body(body: str, draft: bool, pr_lines: list[str]) -> str:
-    out = body.partition(FOOTER_MARKER)[0].rstrip() + "\n\n" + FOOTER_MARKER + "\n"
+    # why: a body copied from GitHub holds the last footer; only that goes, whatever session its attribution names
+    made = {SESSION_ID.sub("", x) for x in (FOOTER_MARKER, DRAFT_NOTE, *pr_lines) if x}
+    kept = "\n".join(x for x in body.splitlines() if SESSION_ID.sub("", x) not in made)
+    out = kept.rstrip() + "\n\n" + FOOTER_MARKER + "\n"
     out += f"\n{DRAFT_NOTE}\n" if draft else ""
     return out + "\n" + "\n".join(pr_lines) + "\n"
 
@@ -483,15 +493,25 @@ def new_pin(repo: Path, entry: str) -> bool:
     return pin is not None
 
 
+def given_notes(repo: Path, args: argparse.Namespace) -> set[str]:
+    # why: the PR text is not a change; a file given in an earlier run stays out until FILES names it
+    record = Path(git(repo, "rev-parse", "--absolute-git-dir")) / "hart-ready-notes"
+    known = set(record.read_text().splitlines()) if record.is_file() else set()
+    now = {str((repo / n).resolve()) for n in (args.body_file, args.msg_file) if n}
+    if now - known:
+        record.write_text("".join(f"{n}\n" for n in sorted(known | now)))
+    return known | now
+
+
 def change_files(repo: Path, args: argparse.Namespace) -> list[str]:
-    notes = {(repo / n).resolve() for n in (args.body_file, args.msg_file) if n}  # why: the PR text is not a change
+    notes = given_notes(repo, args)
     files = args.files.split() or [
         e[3:]
         for e in paths(
             repo, "status", "--no-renames", "--untracked-files=all", "--ignore-submodules=dirty", "--porcelain"
         )
         if not LEFTOVER.fullmatch(e)
-        and (repo / e[3:]).resolve() not in notes
+        and not (e.startswith("??") and str((repo / e[3:]).resolve()) in notes)
         and (not (repo / e[3:]).is_dir() or new_pin(repo, e))
     ]
     if risky := [f for f in files if credential_like(repo, f)]:
@@ -573,12 +593,14 @@ def ship_steps(repo: Path, args: argparse.Namespace) -> None:
 def open_or_update(repo: Path, view: dict, branch: str, t: Text) -> tuple[int, str]:
     title, body, draft, pr_lines, retitle, check, diffs = t
     if view:
-        number = view["number"]
+        number, old = view["number"], view.get("body", "")
+        text = pr_body(with_lane(body, number, old), view.get("isDraft", False), pr_lines) if body.strip() else old
+        text = with_diffs(text, diffs)
+        if text != old and check(text):
+            raise ShipError("the PR body holds the private name")
         if retitle:
             gh(repo, "pr", "edit", str(number), "--title", retitle)
-        old = view.get("body", "")
-        text = pr_body(with_lane(body, number, old), view.get("isDraft", False), pr_lines) if body.strip() else old
-        if (text := with_diffs(text, diffs)) != old:
+        if text != old:
             body_edit(repo, number, text)
             say(
                 f"PR #{number}: description {'replaced with BODY_FILE' if body.strip() else 'lists the changed outputs'}"

@@ -48,7 +48,7 @@ Says what a stuck job waits on, in its worktree. `WHY=` (empty) clears it, and s
 
 Ships a lane's work from its worktree with `factory/ship.py`: commit, merge of origin/main, private host values, UX of changed pages, public text of the changed files, the unit tests that use what changed, golden check, push, PR. A change that feeds a check that reads the owner's plan also runs the plan checks on the Mac. A full change opens a draft that GitHub's check gates. A failed check stops it before the push; the golden check stops it only when a build fails, and lists the outputs that differ from main's in the PR body. It never merges (`make land` does).
 
-- `FILES`: default every changed file, a moved submodule pin among them. An untracked `pr-body*.md` and the `BODY_FILE` are left out, and so is a submodule whose checkout lacks its pinned commit.
+- `FILES`: default every changed file, a moved submodule pin among them. An untracked `pr-body*.md` is left out, an untracked file given as `BODY_FILE` or `MSG_FILE` stays out of later runs too, and so does a submodule whose checkout lacks its pinned commit.
 - `MSG` or `MSG_FILE`: default `TITLE`.
 - `BODY_FILE`: any UTF-8 text file. On an open PR it replaces the description, and `TITLE` the title; the `Lane:` line stays when the file has none. For a new PR the default is the commit message (`MSG` or `MSG_FILE`), else the message of the branch's own latest commit: its first line is the default `TITLE` and the rest is the body (the first line again when there is no more).
 - `PR=N`: push to open PR N's branch, after `make sync-main PR=N`.
