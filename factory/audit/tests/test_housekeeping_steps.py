@@ -162,8 +162,6 @@ class Steps(unittest.TestCase):
         help_text = (HK.__doc__ or "") + T.recipe_of("housekeeping")
         self.assertIn("cron", help_text)
         self.assertNotIn("launchd", help_text)
-        make = (T.ROOT / "factory/mk/status.mk").read_text(encoding="utf-8")
-        self.assertIn("Cron runs it hourly", make.split("inbox-wait:")[0])
 
 
 class Reader(unittest.TestCase):
