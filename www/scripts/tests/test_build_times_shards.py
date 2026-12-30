@@ -22,11 +22,15 @@ LOG = "\n".join(
         "##[group]not-a-job (99s, passed)",
         "unit batch: test_a",
         "Ran 2 tests in 0.500s",
+        "OK (skipped=1)",
         "unit batch: test_b",
         "Ran 1 test in 3.250s",
         "::***::",
         "##[endgroup]",
         "##[group]unit-hosts test_c (5s, passed)",
+        "test_slow (test_c.CTest.test_slow) ... ok",
+        "test_off (test_c.CTest.test_off)",
+        "A docstring line ... skipped 'no plugin'",
         "Slowest test durations",
         "3.100s     test_slow (test_c.CTest.test_slow)",
         "0.200s     test_quick (test_c.CTest.test_quick)",
@@ -45,23 +49,35 @@ def job(name: str, conclusion: str = "success") -> list:
 
 class ParseTest(unittest.TestCase):
     def test_jobs_and_test_files(self) -> None:
-        jobs, files, tests = shards.parse_log(LOG)
+        jobs, files = shards.parse_log(LOG)
         self.assertEqual(jobs, [["unit-guards tiny", 32], ["unit-jmri", 25], ["unit-hosts test_c", 5]])
         self.assertEqual(
             files,
             [
-                ["unit-hosts test_c", "test_c", 4, 4.0],
-                ["unit-guards tiny", "test_b", 1, 3.25],
-                ["unit-guards tiny", "test_a", 2, 0.5],
+                [
+                    "unit-hosts test_c",
+                    "test_c",
+                    4,
+                    4.0,
+                    [["CTest.test_slow", 3.1], ["CTest.test_quick", 0.2], ["CTest.test_off", None, "no plugin"]],
+                    0,
+                ],
+                ["unit-guards tiny", "test_b", 1, 3.25, [], 0],
+                ["unit-guards tiny", "test_a", 2, 0.5, [], 1],
             ],
         )
-        self.assertEqual(
-            tests,
-            [
-                ["unit-hosts test_c", "test_c.CTest.test_slow", 3.1],
-                ["unit-hosts test_c", "test_c.CTest.test_quick", 0.2],
-            ],
+
+    def test_a_whole_folder_job_is_split_by_module(self) -> None:
+        log = "\n".join(
+            (
+                "##[group]unit-jmri (2s, passed)",
+                "test_x (test_d.T.test_x) ... ok",
+                "test_y (test_e.T.test_y) ... ok",
+                "Ran 2 tests in 0.100s",
+            )
         )
+        _, files = shards.parse_log(log)
+        self.assertEqual([f[1:3] for f in files], [["test_d", 1], ["test_e", 1]])
 
 
 class LatestTest(unittest.TestCase):
@@ -69,7 +85,8 @@ class LatestTest(unittest.TestCase):
         full = [job(f"check shard {i}/3") for i in (1, 2, 3)]
         read = [
             ({"id": 1, "updated_at": "2026-12-28T01:00:00Z", "event": "push", "head_branch": "main"}, full, "full"),
-            ({"id": 2, "updated_at": "2026-12-28T02:00:00Z"}, full[:1], "full"),
+            ({"id": 2, "updated_at": "2026-12-28T02:00:00Z", "head_branch": "main"}, full[:1], "full"),
+            ({"id": 3, "updated_at": "2026-12-28T03:00:00Z", "head_branch": "a-branch"}, full, "full"),
         ]
         api = {
             "jobs": [

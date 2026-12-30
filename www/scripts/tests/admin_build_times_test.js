@@ -38,7 +38,11 @@ BT.ready.then(() => {
   const row = all[0].rows[0];
   assert.strictEqual(row.a.median, 366);
   assert.strictEqual(row.a.n, 5);
-  assert.strictEqual(row.b, null);       // nothing since the clean start in this feed
+  assert.strictEqual(row.b.median, 240);  // the "now" side is the chosen timeframe (7 days: the 16 Dec runs)
+  BT.setRange("24h");
+  assert.strictEqual(BT.comparisons(Date.parse("2026-12-22T00:00:00Z"))[0].rows[0].b, null);
+  BT.setRange("nonsense");
+  assert.strictEqual(BT.range(), "7d");
   assert.strictEqual(BT.span("ci-pr-full", Date.parse(at(16, 0)), Date.parse(at(17, 0))).median, 240);
 
   // The main row carries the note that it stops at #2935.

@@ -189,6 +189,9 @@
     }
   },
   "skillOverrides": {
+    "anthropic-skills:google-workspace": "off",
+    "anthropic-skills:iphone-widget-builder": "off",
+    "anthropic-skills:android-widget-builder": "off",
     "anthropic-skills:docx": "user-invocable-only",
     "anthropic-skills:pptx": "user-invocable-only",
     "anthropic-skills:pdf": "user-invocable-only",
