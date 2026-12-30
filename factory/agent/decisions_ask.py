@@ -20,7 +20,7 @@ MAX_WHY = 300
 MAX_BLOCKS = 200
 MAX_LINKS = 6
 MAX_INFO = 1000
-SUPERINTENDENT = "Superintendent"  # why: an ask with no session: the Superintendent assigns its info request
+SUPERINTENDENT = "Superintendent"  # why: an ask with no session: the lead assigns its info request
 CARD_FIELDS = ("why", "context", "blocks", "links", "confidence", "mockup")
 CONFIDENCE = re.compile(r"(?:high|medium|low|100|\d{1,2})%?", re.I)
 MOCKUP = re.compile(r"https://claude\.ai/[\w\-./?=&#%~]+")
@@ -206,7 +206,7 @@ def add_context(
 
 
 def record_info(ln: dict[str, Any], now: datetime, folder: Path | None = None) -> bool:
-    # why: the owner's "Ask for more info" on a card; the asking session gets a ticket, or the Superintendent
+    # why: the owner's "Ask for more info" on a card; the asking session gets a ticket, or the lead
     did, text = str(ln.get("id") or ""), " ".join(str(ln.get("text") or "").split())[:MAX_INFO]
     if not decisions.ID.fullmatch(did) or not text:
         raise decisions.DecisionError(f"info request {did!r} has no decision id or text")

@@ -91,7 +91,7 @@ KINDS_SHEET = "lower"
 # Professional panel views. Each: (title, subtitle, xmin, xmax) in LE coords.
 VIEWS = {
     "01_overview": ("HART CTC — Full Railroad", "all 20 control points", None, None),
-    "02_brick_plane": ("West End — Brick & Plane", "OS 100 / 101 / 102", 210, 430),
+    "02_brick_plane": ("West End — Brick & Plane", "OS Switch 1 / 3 / 5", 210, 430),
     "03_west_yard_engine": (
         "West Yard Ladder & Engine Terminal",
         "OS 116-119 (Switch 116/117/118/119) + Scale-T13",
