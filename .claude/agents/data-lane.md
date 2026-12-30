@@ -19,7 +19,7 @@ Scope: the files your lane's row names, plus their sidecars, readers and tests. 
 
 Rules:
 - One master per kind of record. A copy is built from the master or checked against it. A spreadsheet, a deck or a site JSON is never a master.
-- Each master has a `<name>.columns.csv` sidecar in the extended format (`factory/data/sidecars.md`). Add the master and its refs targets to the `data-schemas` step's inputs in `factory/pipeline/checks.toml`; `test_every_master_is_an_input_of_the_step` fails otherwise.
+- Each master has a `<name>.columns.csv` sidecar in the extended format (`factory/data/sidecars.md`). Add the master and its refs targets to the `data-schemas` step's inputs in `factory/pipeline/checks.toml`.
 - A new check is a `checks.toml` step with a `label` and tracked inputs and outputs. A folder walk declares its scan as `quiet_inputs`, matching `factory/audit/tests/test_manifest_scans.py`.
 - Run `python3 factory/pipeline/manifest.py check`. Code rules (size limits, fix the cause): [`tools/AGENTS.md`](../../tools/AGENTS.md).
 - Do not edit `factory/check.sh` or `factory/ci/unit_decls.py`; name the change for the main session.
