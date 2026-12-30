@@ -22,7 +22,6 @@ JOINED = re.compile(r"['\"]\s*\+\s*['\"]|['\"\\]|\$[@*]")
 SIMPLE_ECHO = re.compile(r"(?:\$\(|`)\s*(?:echo|printf)\s+([\w\s./=:'\"-]*?)(?:\\n)?['\"]?\s*(?:\)|`)")
 FINDS = r"(?:command -v|which|echo) [\w./~-]+"
 LOOKUP = re.compile(rf"(?:\$\(|`)\s*((?:command -v|which) [\w./~-]+(?:\s*\|\|\s*{FINDS})*)\s*(?:\)|`)")
-CLOCK = re.compile(r"\$\(date \+%s\)")
 DEFAULT = re.compile(r"\$\{(\w+):-([\w./~@+-]+)\}")
 READERS = {"read", "readarray", "mapfile", "getopts", "unset", "printf"}
 READ_NAME = re.compile(r"(?:-\w*v)?([A-Za-z_]\w*)")
@@ -78,7 +77,6 @@ def readings(word: str, values: Mapping[str, Sequence[str]]) -> list[str]:
                     yield from expand(text[: m.start()] + value + text[m.end() :], used | {name})
                 return
         # why: $(echo test) and `printf land` print the words they show
-        text = CLOCK.sub("0", text)  # why: a number starts no program, so $(($(date +%s)-s)) hides none
         text = SIMPLE_ECHO.sub(lambda m: re.sub(r"['\"]", "", m[1]).strip(), text)
         # why: $(command -v python3 || echo python3) and ${PY:-python3} name the program they give
         text = DEFAULT.sub(lambda m: m[0] if m[1] in values else m[2], text)
