@@ -1,10 +1,10 @@
 export const meta = {
   name: 'lane',
-  description: 'Run lanes: build in a worktree, review by risk, verify each finding, fix on the same PR; returns the PRs to land. Also the way to review, verify and fix any open PR, project or not',
+  description: 'Run lanes: build in a worktree, review only a PR where a mistake is costly, verify each finding, fix on the same PR; returns the PRs to land. Also the way to review, verify and fix any open PR, project or not',
   whenToUse: 'Lanes of a wiki/projects page, or any open PR to review, verify and fix (a one-off PR: no project, lanes [{id: U-<pr>, pr, head, files, brief, agentType}]). Each lane has a written brief; the lead runs make land on each PR returned ready. A lane with pr is reviewed as it stands; with apply: true its brief is work to do on that PR, applied with any verified findings, and the lane is ready only if the head moved. With checkOnly: true the brief is a review or check: no apply round when no finding is verified, and the lane is ready as "reviewed, no change needed". findings: an outside review\'s findings on a pr lane, each verified. A pr lane whose branch (headRefName, or the lane\'s branch field) is not agent/claude/* is review only: findings come back, nothing is applied',
   phases: [
     { title: 'Build', detail: 'the named agent ships a PR with make ready' },
-    { title: 'Review', detail: 'correctness review; depth set by the paths the PR touches and the lane\'s review field' },
+    { title: 'Review', detail: 'correctness review of a costly change; an ordinary PR the workflow built skips it' },
     { title: 'Verify', detail: 'finding-verifier per finding' },
     { title: 'Fix', detail: 'make sync-main PR=N, fix (and apply the brief on an apply lane), make ready PR=N' },
   ],
@@ -17,7 +17,9 @@ export const meta = {
 // that is not a guard); `review: 'high'` wins over `risky: false`.
 // A PR that touches a GUARDS path always gets the high review, whatever review or risky says. With neither field the
 // verdict of the agent that read the PR decides (RISKY_VERDICT); a PR with no verdict or no known paths gets the high
-// review. A `pr` lane given its head has no such agent: run the command yourself and pass `risky`.
+// review. A lane this run built with neither field and a risky: false verdict is ordinary work and gets no review (the
+// coordinate skill, "Who finishes the work"); `review: 'low'` asks for the low one.
+// A `pr` lane given its head has no such agent: run the command yourself and pass `risky`.
 // With no project the lanes are one-off work: the project is unowned (the status page's Other group),
 // each PR body starts "Lane <id> of unowned" and a lane's id is U-<pr number>.
 // A lane with `pr` skips Build and is reviewed as it stands (a PR built by hand or by an earlier run).
@@ -63,7 +65,7 @@ export const meta = {
 // A PR on a risky path (factory/ci/risky_paths.csv, the one list) gets a high-effort review and a second review after
 // fixes, and make land refuses it without the high review's Reviewed: line. A workflow script cannot read the list, so
 // the agent that reads the PR runs this command and returns its verdict.
-const RISKY_VERDICT = (pr) => `Run python3 factory/ship.py risky --pr ${pr} and return risky: true or false as it prints. When it prints neither, leave risky out.`
+const RISKY_VERDICT = (pr) => `Run python3 factory/ship.py risky --pr ${pr} and return risky: true or false as it prints, but true also when the PR can reach the layout or its computers, changes a deploy gate or a guard or hook that blocks work, removes data or a built feature, changes signal or panel logic, or mainly deletes tests. When it prints neither, leave risky out.`
 // The guards (.claude/hooks/ and factory/ci/guards.sh): a PR that touches one gets the high review,
 // whatever the lane's review or risky field says.
 const GUARDS = ['.claude/hooks/', 'factory/ci/guards.sh']
@@ -82,7 +84,7 @@ const PR_SCHEMA = {
     head: { type: 'string', description: 'the full 40-character headRefOid (gh pr view N --json headRefOid)' },
     branch: { type: 'string', description: 'the PR\'s headRefName (gh pr view N --json headRefName)' },
     files: { type: 'array', items: { type: 'string' }, description: 'every path the PR changes (gh pr diff N --name-only)' },
-    risky: { type: 'boolean', description: 'what python3 factory/ship.py risky --pr N printed; left out when it printed no verdict' },
+    risky: { type: 'boolean', description: 'what python3 factory/ship.py risky --pr N printed, or true for a costly change its list does not name; left out when it printed no verdict' },
     summary: { type: 'string' },
     left: { type: 'string', description: 'what is left, skipped or not checked; guard blocks named here' },
   },
@@ -173,6 +175,9 @@ const deepReview = (l, r) => {
   if (l.risky !== undefined) return !!l.risky
   return risky(r)
 }
+// Ordinary work the workflow built: one worker finishes it. A review the builder ran anyway still has findings to verify.
+const unreviewed = (l, r, deep) => !deep && !l.pr && l.review === undefined && l.risky === undefined && l.findings === undefined &&
+  (r.review_findings === undefined || (Array.isArray(r.review_findings) && !r.review_findings.length))
 
 // In flight elsewhere (rule R6, lane P-L41): a workflow script cannot run commands, so the brief names the one that
 // prints the list (factory/agent/inflight.py, from the same cache the edit guard reads).
@@ -180,7 +185,7 @@ const INFLIGHT = `- In flight elsewhere: before the first edit run make inflight
 // The workflow reviews and verifies (lane F43): make triage, since removed, waited behind a cap of Claude processes the
 // machine was usually over, so a builder that ran it handed back unverified findings. The brief's "high review" or an agent file's
 // review step is the workflow's Review and Verify phases here.
-const NO_REVIEW = `- Review: this workflow reviews the PR after you return and runs a finding-verifier per finding. Do not run /code-review, even when the brief or your agent file asks for a review ("high review" sets the workflow's review depth). If you ran a review anyway, return every finding it gave in review_findings, verified or not.`
+const NO_REVIEW = `- Review: when this PR needs a review, this workflow runs it after you return, with a finding-verifier per finding. Do not run /code-review, even when the brief or your agent file asks for a review ("high review" sets the workflow's review depth). If you ran a review anyway, return every finding it gave in review_findings, verified or not.`
 
 // why: lane briefs carry the rulings that apply to the lane, not all of them (repo-trim R1, D1). A workflow script
 // cannot run commands, so the lead pastes the lane's rulings as `rules`; without it the brief names wiki/rulings.toml.
@@ -376,12 +381,13 @@ const unjudged = (s) => s.findings.length - Object.values(s.verdicts || {}).redu
 const laneResult = (s) => {
   if (!s.stop && unjudged(s)) s = { ...s, stop: `review incomplete: ${unjudged(s)} finding(s) not verified`, open: s.findings }
   // make land compares the PR's head with the commit the line names, so only the head the last review read will do.
-  if (!s.stop && !fullSha(s.read)) s = { ...s, stop: 'review: the last review gave no full commit SHA, so what it read is not known' }
+  if (!s.stop && !s.unreviewed && !fullSha(s.read)) s = { ...s, stop: 'review: the last review gave no full commit SHA, so what it read is not known' }
   if (s.stop) {
     const left = [notApplied(s), (s.r && s.r.left) || ''].filter(Boolean).join(' ')
     const ask = s.stop === LIMIT_STOP ? LIMIT_ASK : undefined
     return { lane: s.l.id, pr: s.r && s.r.pr, ready: false, stop: s.stop, open: s.open || [], left, ...(ask ? { ask } : {}) }
   }
+  if (s.unreviewed) return { lane: s.l.id, pr: s.r.pr, head: s.r.head, ready: true, review: 'none', left: s.r.left || '' }
   const unchanged = sameAsStart(s)
   const said = unchanged ? `Head ${s.r.head} is the head this run started from: nothing was pushed to PR #${s.r.pr} in this run.` : ''
   // A checkOnly lane with nothing to fix is a finished review, not a stop (lane X2).
@@ -407,6 +413,7 @@ const results = await pipeline(
     const given = { findings: l.findings === undefined ? [] : l.findings }
     if (!wellGiven(given)) return { l, r, stop: `lane ${l.id}'s findings field is not a list of findings, each with file, summary and severity (important or nit)` }
     const deep = deepReview(l, r)
+    if (unreviewed(l, r, deep)) return { l, r, unreviewed: true, findings: [] }
     const rev = await agent(reviewPrompt(l, r, deep), {
       label: `review ${l.id}`, phase: 'Review', schema: FINDINGS, effort: deep ? 'high' : 'low', ...(deep ? {} : { model: SMALL }),
     })
@@ -419,7 +426,7 @@ const results = await pipeline(
     return { l, r, start: r.head, read: rev.head, deep, reported: all.length, findings: all.filter((f) => deep || f.severity === 'important' || given.findings.includes(f)), branches: [l.branch, r.branch, rev.branch] }
   },
   async (s) => {
-    if (s.stop) return s
+    if (s.stop || s.unreviewed) return s
     const judged = await parallel(s.findings.map((f) => () =>
       agent(verifyPrompt(s.r, f), { label: `verify ${s.l.id}`, phase: 'Verify', agentType: 'finding-verifier', schema: VERDICT,
         ...(s.deep ? { model: LARGE } : {}) })
@@ -434,7 +441,7 @@ const results = await pipeline(
   async (s) => {
     // An apply lane runs this round with no finding left too: the brief is the work (see the header).
     const apply = applies(s.l)
-    if (s.stop || (!s.real.length && !apply)) return s
+    if (s.stop || s.unreviewed || (!s.real.length && !apply)) return s
     if (s.real.length && (s.l.rounds || 0) + 1 >= ROUND_LIMIT) return { ...s, stop: LIMIT_STOP, open: s.real }
     // The head the round starts from, so a move can be checked (lane F35); one that cannot be read stops the lane.
     // A pr lane also needs its branch for the fix route (lane X2), read in the same call when no source gave one.

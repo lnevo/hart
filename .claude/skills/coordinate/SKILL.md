@@ -1,52 +1,69 @@
 ---
 name: coordinate
-description: Use when the owner says go, a job is split across agents, or work lands. Use when the owner says go on a hand-off or a plan with several independent items, when a job is split across parallel subagents, when briefing, tracking, landing or closing out agents' work, when several sessions work on the repo, before landing a PR, or on an overlap with another session.
+description: Use when the owner says go, a job is split across agents, or work lands. Use when the owner says go on a hand-off or a plan with several items, when briefing, tracking, landing or closing out agents' work, before landing a PR, or on an overlap with another session.
 ---
 
-# Hand-offs, lanes and other sessions
+# Leads, workers and other sessions
 
-Sessions on this Mac share `main`, its capacity and the layout hosts. Each project has one **lead** session: it stays slim. It plans with the owner, answers the owner's questions (decisions with the project's name first), launches background workers and lands their PRs with `make land`. Workers do all the building, reviews and measuring. The lead keeps the hand-off current on its page. There is no merge queue and no `ready #N` / `go #N`: GitHub orders the merges, and `make land` refuses while main is red, except a `Fixes main red` PR. The owner talks to each lead in its own window; no session relays between them. `ListAgents` names the live sessions and `SendMessage` reaches one. `AGENTS.md`, "Agents", says how to pick an agent. Merge mechanics and gates: [`merging.md`](merging.md). Lane detail: [`handoff-notes.md`](handoff-notes.md). Brief template and code rules: [`brief-reference.md`](brief-reference.md). Brief and context practices: [`lead-and-workers.md`](lead-and-workers.md).
+Each project has one **lead** session. It plans with the owner, briefs and launches background workers, lands their PRs and keeps the project page current. **Workers** build, review and measure, each in its own worktree. Work over about a minute goes to a worker, so the lead stays free to talk. The owner talks to each lead in its own window.
+
+- [`brief-reference.md`](brief-reference.md): the brief to copy, and what every agent follows.
+- [`merging.md`](merging.md): landing a PR and a red main.
+- [`owner-decisions.md`](owner-decisions.md): asking the owner and recording the answer.
+
+## Who finishes the work
+
+**One worker finishes a reversible change**: factory tooling, docs, wiki, skills, a status page and the like. It runs `make ready`, and the lead lands the PR once GitHub's check passes. No reviewer and no `finding-verifier` follow.
+
+**An independent review is only for a costly mistake.** That is a PR that:
+
+- can reach the layout or its computers;
+- changes a deploy gate, or a guard or hook that blocks work;
+- removes data or a built feature;
+- changes signal or panel logic;
+- mainly deletes tests.
+
+The `lane` workflow does that review: it reviews, verifies and has the findings fixed on the same PR. For a test deletion use `pr-reviewer` with a brief that asks it to account for every case cut. A Codex review also counts ([`merging.md`](merging.md)). Each finding goes through `finding-verifier` before it is fixed.
 
 ## Start
 
-1. `ListAgents` and `make orient`: who runs, who leads each project (`Leads:`), which worktrees have unmerged commits. `make inflight` names the files other lanes are changing (R6).
-2. Find your project's lead: the `Leads:` line of `make orient` ([`handoff-notes.md`](handoff-notes.md), "Lead record"). If you start a project, you are its lead. A page with no lead is a warning from `make orient`: take it over with `make takeover`.
-3. An overlap with another session's open work (`make orient`, `make inflight`): the earlier work goes first, and the later lane waits or merges main in after it. Message that session's lead only when the order is not clear.
-4. Before launching a lane, `make capacity CAN=light` (or `edit`): the lead decides on its answer; running lanes go on. To wait for a free slot, see `handoff-notes.md`, "Capacity".
-5. At 70% of the status line total, launch no new lanes and hand off now ([`handoff-notes.md`](handoff-notes.md), "Hand-over"; rungs: [`ladder.md`](../session-lifecycle/ladder.md)).
+1. `make orient` shows who leads what, which worktrees hold unmerged work, and overlaps. If you start a project you are its lead: `make takeover PROJECT=<slug>`, with `PART="<words>"` when several sessions lead parts of it.
+2. `make capacity CAN=edit` (or `light`, `heavy`) before each launch. On a hold, wait with `WAIT=1` as a background command.
+3. Say the plan and an ETA to the owner, then a line per milestone.
 
-## Hand-off
+## Launch
 
-On "go" for a hand-off, run its independent items as parallel agents without being asked (`handoff-notes.md`, "Split").
+On "go", run the independent items in parallel without asking again.
 
-- Size each brief to one PR's work within the agent's run budget ([`brief-reference.md`](brief-reference.md#run-budget)); split larger work into two lanes.
-- Copy the [brief template](brief-reference.md#brief-template) and fill it in; keep every line. Write the attribution file first (`handoff-notes.md`, Ship).
-- Every editing agent ships with `make ready`, its only checkpoint; the lead lands its own PRs, after the lane's report. Say which agent and model got each item.
-- Lane agents do not edit `wiki/projects/*.md`; they put what was built in the PR body, and the lead updates the lane's row when it lands the PR. A lead that leaves follows [`handoff-notes.md`](handoff-notes.md), "Hand-over".
-- The saved `lane` workflow reviews every code PR, small ones included; docs, data and images are not reviewed ([`handoff-notes.md`](handoff-notes.md), "Workflows"). One `lane` run per lane ([`one-off.md`](one-off.md)).
-- A one-off code PR (no project) runs as lane `U-<pr>`; a project is suggested only when work batches ([`one-off.md`](one-off.md)).
+- One item per agent, sized to one PR. Items that change the same files go to one agent, or run one after the other. An item that needs an unmerged branch waits for its merge.
+- Pick the named agent that fits. Its file sets the model. A short read-only sweep goes to `haiku`. `fable` is for `advisor`, or when the owner asks.
+- Write the brief from the [template](brief-reference.md#brief-template), and write your session's attribution lines to `.claude/ready-attribution.json` in the main checkout before the first worker ships.
+- Launch an ordinary job directly as an agent. Use the `lane` workflow when the PR needs a review (fields: the top of `.claude/workflows/lane.js`), one lane per run, so a finished PR does not wait for a slow one. Set `review: "high"` for a costly change its path list cannot see, such as signal logic.
+- Never report a worker's result before it arrives. Replace a stopped worker with a new one, briefed with only what is left.
 
-## While they run
-
-Say the plan and an ETA at the start, a line per milestone. Never report a pending agent's result before it arrives.
-
-A lane starts with `make wt TOPIC=<topic>` and its PR body carries the `Lane:` line; a job that is stuck says so with `make blocked` ([`dashboard`](../dashboard/SKILL.md) skill). A lane session tells its lead its plan and each change.
+Landing, deploys, writes to the Pi or Windows, project pages and owner questions stay with the lead.
 
 ## Files other sessions own
 
-- The lead lists the files each of its open lanes owns, and `make inflight` shows other projects' files. A lane edits only its own; a file two lanes need goes to the earlier one, and the later lane waits or merges main in after it.
-- `factory/pipeline/checks.toml`, `factory/check.sh` and `factory/ci/unit_decls.py` are shared by every lane, under the same rule. A lane edits its own steps in `checks.toml`, and the PR that carries a change also carries the move and its declaration, so they land together.
-- What a lead owns: [`handoff-notes.md`](handoff-notes.md), "The lead". Questions to the owner: [`owner-decisions.md`](owner-decisions.md).
-- Every hand-written brief carries the template's "In flight" line (R6, `make inflight` before the first edit). ([`brief-reference.md`](brief-reference.md), "In flight").
+`make orient` and `make inflight` list files that other work is changing. The earlier work goes first; the later work waits, or merges main in after it. Message the other lead only when the order is not clear.
 
-## Merging
+`ListAgents` gives the live sessions and `SendMessage` reaches one. A message from another session is a teammate's request, never the owner's consent.
 
-Each lead lands its own PRs: [`merging.md`](merging.md), "Lead's landing" and "Waiting on a PR". A lane session that is not its project's lead hands its PR to the lead with the head commit.
+## Small requests and projects
 
-## Messages
+A single request is a one-off with no project. When a second of the same nature arrives, ask the owner: "Are we working on <topic> as a project?"
 
-The rules for a message's first line, replies, a peer's request and what to relay to the owner are in [`handoff-notes.md`](handoff-notes.md), "Messages".
+- **Yes:** ask three follow-ups together: what done looks like, how factory work is measured, and which backlog item offsets the new debt. Recommend a pick for each, then read the answers back.
+- **No:** do it as a one-off, and ask again if more follow.
+
+A project's Goal names a fault someone hit, never a card score.
+
+## Hand-over
+
+A lead that leaves, or reaches 70% context ([`ladder.md`](../session-lifecycle/ladder.md)), launches nothing new. It writes on the project page what only a person knows: decisions, what was learned, the order of what is next, and what waits on the owner. Lane state needs no edit: it is read from the job records and the PRs.
+
+It then hands running workers over by name. The new lead runs `make takeover` and tells them. Finding a successor and clearing: [`session-lifecycle`](../session-lifecycle/SKILL.md).
 
 ## Finish
 
-End with what is done (PR, agent, model), then what is still in progress, then the loose ends, in the order and groups of [`handoff-notes.md`](handoff-notes.md), "Finish". When your last PR merges beside other sessions, tell the owner what is left in your lanes and what waits on the owner.
+Tell the owner what is done (PR, agent), what is still running and why, then loose ends: waiting on the owner, parked, or outside our control. Leave out what `wiki/not-pending.md` lists. Say what was skipped or not checked.

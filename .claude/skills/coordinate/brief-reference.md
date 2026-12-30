@@ -1,107 +1,54 @@
-# Brief reference for code agents
-
-Read by a code agent whose brief points here. Not a skill.
-
-## Quality (code only)
-
-1. Clear domain errors, not raw exceptions.
-2. No silent fallbacks (guessing, defaulting, skipping).
-3. Invariant checks after mutations.
-4. Inputs validated up front.
-5. No duplicated helpers or per-call rebuilds.
-
-Check your whole diff, error paths included, against these five before reporting. Reviews here keep finding: paths (symlinked worktree mirrors such as media/ and ops/car-cards/, cwd-relative names, ../ and ./ segments), git or subprocess failures shown as tracebacks, graph or tree walks (shortest level first, cycles), Markdown parsing (wrapped paragraphs, code fences, HTML comments, multi-line list items, lines that start with bold), links copied into another file without rewriting, and checks that compare more than they claim. Check the diff for the ones that apply. Also the habits, and when to write a test, in `tools/AGENTS.md`.
-
-## Checks
-
-Run the tests of what you changed with `make test TESTS="<folder or file>"`; `make ready` and GitHub's check do the rest. CI runs the static checks; `make static` (about 20 s) is an optional local run, and `make ready` runs the private host values test, the public-text check, the unit tests that directly use what the change touches, the golden compare and, when the change feeds them, the plan checks ([`merging.md`](merging.md), "No failed PRs"). Never a local full `./factory/check.sh`. Take timings from logs, not re-runs. The static checks enforce: no script outside hartlib reads a layout data file (data-readers); plain writing (public-text).
-
-**Keep the whole log.** Save the output of `make remote`, a full `check.sh` and `make panels` to a file (`> <scratchpad>/<lane>-remote.log 2>&1`), then grep it for `--- .* FAILED` and `ALL PASSED`; never keep only the tail. Name the log path in the report. `make remote` also saves its own copy (`docs/pipeline-map/checks-and-remote.md`).
-
-## Run budget
-
-A subagent stops at its turn limit, `maxTurns` in its `.claude/agents/*.md` frontmatter (read it there; it changes). Each brief estimates the lane's tool calls; a lane expected to pass about 70% of its agent's limit is split in two. The lane runs `make ready` at the end of each stage, so a stop loses one stage at most, and reports at about 90% of its limit with what is left, not at the limit.
-
-A data change and the tests it breaks ship as two stages (hart-55's retro, 2026-11-28).
-
-**Every brief carries the Run budget line**, a read-only one too (advisor, repo-auditor, a review): 17 of the 18 turn-limit stops from 2026-12-01 to 12-07 came from briefs with none, five of them read-only surveys. A survey of "every" rule, check or file names how many it reads, or splits by area. A stopped lane is launched again with only what its report says is left, never the same brief: one generator lane stopped twice on one brief (AX-L2). Launch that rest as a new agent, not by messaging the stopped one: a resumed agent re-reads its whole context every turn, and the long runs are where the tokens go (the four building agents' limit went from 300 to 200 on 2026-12-09, after six code-sweep lanes of 140 to 360 turns took about two thirds of schematic-builder's tokens).
-
-**Checks the lane cannot reach.** A brief names every step its own `make ready` depends on and either lets the lane run it or names who runs it first. A mast change needs a fresh SML snapshot (`make twin`, then `make sml-snapshot`) before `make static`'s name-copies check and the LCOS tests pass; a brief that rules out the twin says who runs it. A lane that must fix a failure only the lead can reproduce (a `gh api` call, a host or a deploy, which the subagent guard refuses) gets the reproduction in its brief: the command and its exact output. PMR-L7's first pass, without it, fixed the wrong layer (2026-12-11).
-
-**Code and regeneration are two lanes.** A lane that changes builder code and also regenerates what it writes (`make panels`, golden fixtures, a workbook, the device map) splits: the code lane ships first, then a second lane regenerates and fixes what the new outputs break. Estimates ran low by about half that night (55 estimated, about 150 used): raise a build lane's estimate by half before the 70% split test.
-
-**Generated files are in scope.** A brief's "Do not touch" list leaves out every file the lane's own builders rewrite (the device map rewrites a column of `masts.csv`); exclude a hand-edited source, not a generated copy.
-
-## Every agent (the agent files link here)
-
-**Editing agents** (process-engineer, tool-fixer, data-lane, schematic-builder, site-builder, docs-keeper):
-- Edit files with the Edit or Write tool, never a `python3 -` or `-c` script (`tools/AGENTS.md`).
-- Ship with `make ready TITLE="<title>" BODY_FILE=<PR body file>` (fields: [PR template](../../../.github/pull_request_template.md)) in your worktree (no `NAME=value` in front, no `make -C`). It stages every changed file by name, names the branch `agent/claude/<worktree folder>` (FILES= and MSG= override), commits, merges `origin/main` when the branch is behind it, checks, runs the plan checks on dev when a change feeds a check that reads private files, pushes and opens the PR (a change that is not docs only opens as a draft and GitHub's check is the gate). Report the PR number and the full head SHA. Never merge, deploy or act on a host: `subagent_guard.py` blocks those and a gh write. Only the lead lands ([`merging.md`](merging.md)).
-- The close-out (`/done`) belongs to the main session.
-- `make ready` runs the unit tests that directly use what you touched and stops when one fails; run any test further away that the change can break before it, since CI does not run them. The guards run in CI. Report "pre-ready checks run: yes/no and what they caught" in your hand-back.
-- Site code names no factory or wiki path and no data file, and no table grows in code (use a CSV); the data-readers guard stops the data-file reads.
-- Do not review your own PR: the `lane` workflow reviews a code PR and verifies each finding before it is fixed.
-- What you hand back is your report: what you did and what is left. If the job is bigger than the brief, stop at a clean point and say what is left.
-- When a guard refuses a command, stop and report the guard, the command and the reason; never wrap it or loosen the guard.
-
-**Read-only agents** (advisor, archive-researcher, finding-verifier, panel-tracer, pr-reviewer, repo-auditor, site-reviewer, voice-reviewer): change no tracked file, leave no scratch output in the repo, never commit, push or deploy, and act on no host. The guard refuses them any `ssh` to the Pi, so they name the exact command in the report for the owner to run; read-only `ssh` to the Windows box passes while the operating flag is clear. What you hand back is your final report, with what you did, what you found and what is left. If the job is bigger than the brief, stop at a clean point and say what is left.
-## Traps every code brief names
-
-- A dataclass in a module loaded by path without `sys.modules` fails: use a NamedTuple or TypedDict, or register the module.
-- Tests name layout data files through the hartlib constants, never literally.
-- When code changes from SystemExit to a named error, update every test that asserts SystemExit (grep every test folder).
-- A worktree-isolated subagent gets no submodules, so a change that needs `external/model-railroad-skills` is made in the lead's own `make wt` worktree (run `make wt-submodules` there first), or the brief must not need the plugin.
-- A cleanup or fix lane checks its changed files against the grade habits in `tools/AGENTS.md` before `make ready`. The nightly script scores the report cards (`factory/agent/report_cards_nightly.py`); nothing is gated on them.
-- Run a test that reads the private AnyRail plan once with `ANYRAIL_PLAN` set to a missing path before the push; it must skip, not fail.
-- Review agents report to the lead that launched them, not to `main`.
-- When a hook or harness check refuses a command, stop and report it; never wrap it in a script.
+# Briefs, and what every agent follows
 
 ## Brief template
 
-Write the attribution file first ([`handoff-notes.md`](handoff-notes.md), Ship).
-
 ```
 Repo: <path>. Read AGENTS.md first and follow it.
-Worktree: your isolation worktree; its branch becomes agent/claude/<topic>
-  when make ready renames it to agent/claude/<worktree folder>.
 Goal: <one or two sentences>. Already ruled out: <...>.
-Practices: follow the brief practices in .claude/skills/coordinate/lead-and-workers.md.
-Run budget: about <N> tool calls of this agent's <maxTurns>-turn limit (split the lane
-  if N passes 70% of it). make ready after each stage; at about 90% of the limit, stop
-  at a clean point and report what is left.
-Scope: <paths you may change>. Do not touch: <paths other agents own; not files your own builders regenerate>.
-In flight (R6): before the first edit run make inflight: it lists the files other open PRs
-  and live worktrees change, with their owners. Leave those files alone unless this brief
-  names them; if you change one, name its owner and say why in your report.
-Checks this lane's make ready needs that it may not run itself: <steps, or none>
-  (<who runs them, and when>).
-Scratch: put your files (PR body, logs, scripts) only in <scratchpad>/<topic>/;
-  the scratchpad is shared by every agent of this session.
-Code only: read .claude/skills/coordinate/brief-reference.md and check your whole
-  diff against it before reporting.
-Gates and close: finish with, in your worktree,
-  make ready FILES="<files, by name>" MSG="<conventional message>" TITLE="<PR title>"
-    BODY_FILE=<scratchpad>/<topic>/body.md
-  It runs the gates, pushes and opens the PR. If it stops, fix what it names and
-  run it again. Nothing goes in front of make ready (no NAME=value, no env): the
-  subagent guard refuses it, and the attribution comes from the file the lead
-  wrote. make ready runs in the foreground (BG=1 is gone; make panels
-  BG=1, then make panels-wait, still work). Never a local full ./factory/check.sh. Do NOT merge.
-  Each further PR starts in a new worktree: make wt TOPIC=<next topic> (NEW_PR=1 is gone).
-Tests: before make ready, run the tests of what you changed with make test TESTS="...";
-  make ready and GitHub's check do the rest.
-Shell: write paths out; set variables at a line's start or after `;` (not `&&`, not `$(...)`),
-  never in front of make ready, make sync-main, git or gh.
-Progress: say the plan and an ETA at the start, a line per milestone.
-Report: PR number, full head SHA, remote log path if you ran one, files changed, pre-ready checks (yes/no, what they caught), checks and where
-  they ran, what was skipped, failed, left or not checked. At most 12 lines; long
-  output goes in a file named in the report.
+Do what was asked and stop. A possible risk is a sentence in your report, not a
+  reason to add a rule, guard, test, approval or review round nobody asked for.
+Scope: <paths you may change>. Do not touch: <paths other agents own>.
+In flight: run make inflight before the first edit and leave those files alone
+  unless this brief names them.
+Decisions and rulings that apply: <...>.
+Checks you cannot run yourself: <steps and who runs them, or none>.
+Scratch: <scratchpad>/<topic>/ only.
+Ship: make ready TITLE="..." BODY_FILE=<file>. Do not land it.
+  Review: <none, or why this one gets a review>.
+Report: PR number, head SHA, what changed, what you checked, and what was
+  skipped, failed or left. At most 12 lines.
 ```
 
-## In flight
+A read-only job drops the Scope, In flight and Ship lines.
 
-The `lane` workflow adds the brief's "In flight" line itself. The edit guard warns once per file an agent edits there.
+**Size.** An agent stops at the `maxTurns` in its `.claude/agents/` file. Split a job likely to use over 70% of that. Ship builder code first and regenerate its outputs in a second job.
+
+**What the worker cannot reach.** When only the lead can reproduce a failure (a host, a deploy), put the command and its exact output in the brief. Name who runs a step the worker may not, such as `make twin` for a mast change. Files the worker's own builders rewrite are in scope.
+
+## Every agent
+
+**Editing agents:**
+
+- Edit with the Edit or Write tool, never a `python3 -` or `-c` script.
+- Run the tests of what you changed, and of what uses it, with `make test TESTS="<folder or file>"`. CI does not run the rest.
+- Ship with `make ready` and nothing in front of it. It is your only checkpoint, so run it after each stage of a long job. The body follows the [PR template](../../../.github/pull_request_template.md). Run it again from the same worktree to push a fix. A new PR is a new job.
+- Never merge, deploy or act on a host. Do not edit `wiki/projects/`; the lead does.
+- Do not start a review of your own PR.
+- Run each command once. Wait on a background command's own notice, with no polling loop.
+- When a guard refuses a command or a permission prompt appears, stop that step and report the command and the reason. Never wrap it or loosen the guard.
+- When the job is bigger than the brief, stop at a clean point and say what is left.
+
+**Read-only agents** change no tracked file and act on no host. For something on the Pi, give the exact command in the report. Report what you found and what you did not check.
+
+## Code
+
+Code rules are in [`tools/AGENTS.md`](../../../tools/AGENTS.md). Read your diff once for the faults seen most here: a silent fallback, a git or subprocess failure shown as a traceback, a path that breaks in a worktree or another folder, and a check that compares more than it claims.
+
+Traps:
+
+- A test that reads the private AnyRail plan must skip without it, as on GitHub. Run it once with `ANYRAIL_PLAN` set to a missing path.
+- A subagent's worktree has no submodules until `make wt-submodules`. Changes to `external/model-railroad-skills` are made in the lead's worktree.
 
 ## Outside crew
 
-Outside crew (Grok, Codex, Neon) run one-shot jobs from a job folder: `brief.txt` in, then the result and `run.log`. The launching lead checks the result. Crew never read hand-offs and never touch `~/hart`, git, hosts or MQTT. Every brief keeps the first-line fence. Every brief also carries the sender's context percent.
+Outside crew (Grok, Codex, Neon) run one-shot jobs from a job folder: `brief.txt` in, then the result and `run.log`. The first line of the brief says what the crew may read. They never touch `~/hart`, git, hosts or MQTT. The lead that launched the job checks the result.
