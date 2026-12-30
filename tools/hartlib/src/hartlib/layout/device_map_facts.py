@@ -183,7 +183,7 @@ def read_device_map(path: Path) -> DeviceMap:
     master_index = devices.index(path)
     block_ids: dict[tuple[str, str], str] = {}
     for line, r in (
-        (n, {c: v.strip() for c, v in row.items()}) for n, row in devices.device_map_lines(("2", "3"), path)
+        (n, {c: v.strip() for c, v in row.items()}) for n, row in devices.device_map_lines(level_devices.LEVELS, path)
     ):
         r["id"], r["assignment"] = master[line - 2].id, master[line - 2].assignment
         where = master_at(path, r["user_name"], r["level"], r["layer"], master_index)

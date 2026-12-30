@@ -64,7 +64,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("ops/lib")
-from hartlib.layout import layer_files  # noqa: E402
+from hartlib.layout import layer_files, track_names  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 from hartlib.screenshot import ChromeMissing, find_chrome  # noqa: E402
 from hartops import map_revision  # noqa: E402
@@ -75,7 +75,7 @@ DATA = REPO / "jmri/layouts/hart/data/schematic"
 GRAPHS = DATA / "inputs"
 OUT = REPO / "docs/ops"
 STATIONS = OUT / "stations"  # one SVG per station detail sheet
-INPUTS = [("lower.json", "lower"), ("main.json", "main_upper")]  # graph, layer file stem; the last sets the page
+INPUTS = [(Path(graph).name, sheet) for sheet, graph in track_names.PLAN_GRAPHS.items()]  # the last sets the page
 
 hartlib.root.use("jmri/build/schematic")
 import helix_labels  # noqa: E402

@@ -34,6 +34,8 @@ the saved sizes to the installed tables' (tools/hosts/panel_window_sizes.py, har
 from __future__ import annotations
 
 import copy
+import json
+import re
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -47,8 +49,9 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("jmri/build/schematic")
 from le_common import BuildError, band_places  # noqa: E402  (and hartlib on the path)
 from hartlib.layout import bands as band_facts  # noqa: E402
-from hartlib.layout import tables  # noqa: E402
+from hartlib.layout import paths, tables  # noqa: E402
 
+HIDE_SCRIPT = paths.LAYOUT_SCRIPTS / "hide_band_panels.py"
 FULL_PANEL = "HART Railroad"
 EDGE = "EDGE_CONNECTOR"
 EVERY_PANEL = ("layoutTrackDrawingOptions",)  # and the generated-panel marker label
@@ -133,6 +136,16 @@ def panel_names(bands) -> dict[int, str]:
     if len(set(names.values())) != len(names):
         raise BandPanelError(f"two bands give one panel name: {', '.join(sorted(names.values()))}")
     return names
+
+
+def hide_script_text(text: str) -> str:
+    """hide_band_panels.py's `text` with its BAND_PANELS line naming the band panels of plan_overrides.json."""
+    names = [json.dumps(name) for name in band_facts.panel_names()]
+    line = f"    BAND_PANELS = ({', '.join(names)}{',' if len(names) == 1 else ''})"
+    out, found = re.subn(r"^    BAND_PANELS = .*$", lambda _m: line, text, flags=re.MULTILINE)
+    if found != 1:
+        raise BandPanelError(f"{HIDE_SCRIPT.name} has {found} BAND_PANELS lines, expected one")
+    return out
 
 
 def band_areas(P, full: ET.Element) -> list[tuple[float, float]]:

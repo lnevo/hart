@@ -354,9 +354,11 @@ inputs = [
   "jmri/layouts/hart/data/tables_template.xml",
   "jmri/layouts/hart/data/wiring.csv",
   "jmri/layouts/hart/data/devices_generated.csv",
+  "jmri/layouts/hart/data/schematic/plan_overrides.json",
 ]
 outputs = [
   "jmri/layouts/hart/output/tables.xml",
+  "jmri/layouts/hart/scripts/hide_band_panels.py",
 ]
 
 # The device master is checked against tables.xml and the schematic (check_device_master.py --check), in both modes;

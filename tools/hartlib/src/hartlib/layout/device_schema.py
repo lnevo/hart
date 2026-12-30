@@ -11,7 +11,7 @@ from typing import Any, Literal, get_args
 from . import paths
 from . import places
 from .device_rows import row_cells
-from .levels import LevelText
+from .levels import ALL_TEXTS, LevelText
 from .railroad_facts import DEVICE_LIST, MASTER_COLUMNS, FactsError, MasterRow
 
 # The one place the master's file names and paths are written (T6a): every other module asks for them here, and
@@ -24,7 +24,7 @@ ONE_FILE = "devices.csv"  # the one-file master's name: a test's or a check's co
 MASTER = paths.LAYOUT_DATA / MASTER_FILE
 FIELD = paths.LAYOUT_DATA / FIELD_FILE
 
-LEVELS: tuple[LevelText, ...] = ("1", "2", "3")  # the master's level column: text (hartlib.layout.levels)
+LEVELS: tuple[LevelText, ...] = ALL_TEXTS  # the master's level column: text (hartlib.layout.levels)
 Layer = Literal["turnout", "fb", "block", "occupancy", "mast", "head", "sensor"]
 LAYERS: tuple[Layer, ...] = get_args(Layer)  # also the order within a level
 Assignment = Literal["field", "virtual", "none", "spare"]

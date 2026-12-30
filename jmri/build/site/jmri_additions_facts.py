@@ -14,11 +14,11 @@ sys.path[:0] = [
 from hartlib.layout import coordinator  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 from hartlib.layout import tables as T  # noqa: E402
-from hartlib.layout import devices  # noqa: E402
+from hartlib.layout import devices, levels  # noqa: E402
 
 ROOT = paths.REPO_ROOT
 DATA = "jmri/layouts/hart/data"  # the master is under it (devices.master_path)
-DEVICE_LEVELS = {"main and upper": ("2", "3"), "staging": ("1",)}  # the master's levels of each group of masts
+DEVICE_LEVELS = {"main and upper": levels.MAIN_UPPER_TEXTS, "staging": (levels.LOWER_TEXT,)}  # the master's levels of each group of masts
 COORDINATOR = "jmri/scripts/signal_coordinator.py"
 PANEL_STATUS = "jmri/layouts/hart/scripts/panel_status.py"
 TABLES = "jmri/layouts/hart/output/tables.xml"

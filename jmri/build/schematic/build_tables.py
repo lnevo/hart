@@ -19,8 +19,8 @@ tables.xml is an output; nothing reads it as a source. It is, in this order:
 3. the Layout Editor build on that base (build_layout_le.build), which adds no bean: the "HART Railroad"
    panel (make panels
    checks it against the owner-approved fingerprint after this writes it: check_approved.py le-panel), then the
-   three band panels after it, "Lower Level", "Main Level" and "Coke Works": copies of that panel trimmed to one
-   band each, joined by edge connectors where the full panel joins two bands (band_panels.add);
+   band panels after it, one per band of plan_overrides.json: copies of that panel trimmed to one band each, joined by
+   edge connectors where the full panel joins two bands (band_panels.add); hide_band_panels.py gets their names;
 4. the discovered Signal Mast Logic and mast properties, data/schematic/discovered_sml.xml, which only
    --discovered-from writes. The build stops when that file names a mast the tables no longer hold (a mast renamed
    or removed since discovery) and when a mast has no discovered logic it needs (missing_logic: every head mast is a
@@ -55,7 +55,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
 import build_layout_le as ble  # noqa: E402  the Layout Editor build (and hartlib on the path)
-import band_panels  # noqa: E402  the three band panels copied from the built panel
+import band_panels  # noqa: E402  the band panels copied from the built panel
 import publish_draft as pd  # noqa: E402  the plugin's cache
 from hartlib.layout import devices  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
@@ -264,6 +264,8 @@ def main(argv=None) -> int:
                 new_doc = tables_sml.discovered_from_store(tables.load(args.discovered_from).root)
                 discovered = tables_sml.read_discovered_root(new_doc, str(args.discovered_from))
             data, counts = generate(discovered, with_logic=not (args.discovery_base or args.base_hash))
+            hide_now = band_panels.HIDE_SCRIPT.read_text(encoding="ascii")
+            hide = band_panels.hide_script_text(hide_now)
         except (tb.TablesBuildError, ble.BuildError, devices.DevicesError) as exc:
             print(f"build_tables.py: {exc}", file=sys.stderr)
             return 2
@@ -282,10 +284,20 @@ def main(argv=None) -> int:
                 file=sys.stderr,
             )
             return 1
+        if hide != hide_now:
+            print(
+                f"STALE: {core_paths.rel(band_panels.HIDE_SCRIPT)} does not name the band panels of "
+                "plan_overrides.json; run jmri/build/schematic/build_tables.py",
+                file=sys.stderr,
+            )
+            return 1
         print(f"ok: {core_paths.rel(OUT)} current ({summary})")
         return 0
     if new_doc is not None and tables_sml.write_discovered(new_doc, tables_sml.DISCOVERED):
         print(f"wrote {core_paths.rel(tables_sml.DISCOVERED)} from {args.discovered_from}")
+    if hide != hide_now:
+        band_panels.HIDE_SCRIPT.write_text(hide, encoding="ascii")
+        print(f"wrote {core_paths.rel(band_panels.HIDE_SCRIPT)}")
     wrote = tables.loads(data, path=OUT).save(OUT)
     print(f"{'wrote' if wrote else 'unchanged'} {core_paths.rel(OUT)} ({summary})")
     if args.discovery_base:

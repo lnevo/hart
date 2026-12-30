@@ -59,7 +59,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
-from hartlib.layout import devices, level_masts  # noqa: E402
+from hartlib.layout import devices, level_masts, levels  # noqa: E402
 from hartlib.layout import tables, tables_sml  # noqa: E402
 from hartlib.layout import wiring  # noqa: E402
 
@@ -123,7 +123,7 @@ from lcos_route_rules import (  # noqa: E402,F401
 )
 
 OUT_REL = "data/lcos-sheets.json"  # its path in the site (site_package.VIEWS writes it)
-LEVEL_NAME = {1: "Lower", 2: "Main", 3: "Upper"}
+LEVEL_NAME = levels.SHORT_NAMES
 NODE_RE = re.compile(r"^C(\d+)$")
 CONDITION = {"next_clear": "the next signal clear", "next_stop": "the next signal at Stop"}
 RULE_SOURCE = "rule (old Legend), vendor mapping not documented"

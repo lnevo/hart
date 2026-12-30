@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from . import lcos_nodes, permanent_numbers, wiring
 from .device_ids import HEAD_PLACES
-from .levels import Level
+from .levels import ALL_TEXTS, Level
 from .railroad_facts import LOWER_LEVEL, FactsError
 from .wiring import LOCAL, Kind, Wire
 
@@ -215,7 +215,7 @@ def read_rows(path: Path) -> list[dict[str | None, Any]]:
 
 
 def _check_words(r: Mapping[str, str], at: str) -> None:
-    if r["level"] not in ("1", "2", "3"):
+    if r["level"] not in ALL_TEXTS:
         raise BadRow(f"{at}: level is 1, 2 or 3, not {r['level']!r}")
     if r["kind"] not in wiring.KINDS:
         raise BadRow(f"{at}: kind is one of {', '.join(wiring.KINDS)}, not {r['kind']!r}")

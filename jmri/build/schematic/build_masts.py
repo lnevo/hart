@@ -46,7 +46,7 @@ import le_common as lc  # noqa: E402
 from map_error import MapError  # noqa: E402
 import publish_draft as pd  # noqa: E402
 from strand_records import LowerLevelMapError  # noqa: E402
-from hartlib.layout import devices, level_masts  # noqa: E402
+from hartlib.layout import devices, level_devices, level_masts  # noqa: E402
 from hartlib.layout import places, railroad  # noqa: E402
 
 DATA = pd.DATA
@@ -258,7 +258,7 @@ def _mast_row(r: MasterCells, idx: _Master, plan: Facts, bad: list[str]) -> Mast
     # the OS block of its switch by its id (os:<n>), so an owner's name for it is the one written here
     # (a crossover half with a block of its own: os:<n>:<plan letter>, by the label in the mast's ID, mast:119A:B:east)
     label = r["id"].split(":")[1] if r["id"].count(":") == 3 else ""
-    half = bdm.half_blocks().get((int(level), label)) if level in ("2", "3") else None
+    half = bdm.half_blocks().get((int(level), label)) if level in level_devices.LEVELS else None
     own = (
         protects[0]
         if protects

@@ -15,6 +15,7 @@ LOWER: Level = 1
 ALL_LEVELS: tuple[Level, ...] = (1, 2, 3)
 MAIN_UPPER: tuple[Level, ...] = (2, 3)
 NAMES: dict[int, str] = {1: "lower level", 2: "main", 3: "upper"}
+SHORT_NAMES: dict[int, str] = {n: name.split()[0].capitalize() for n, name in NAMES.items()}
 
 
 def parse_level(value: str | int, where: str, allowed: Collection[Level] = ALL_LEVELS) -> Level:
@@ -33,3 +34,8 @@ def parse_level(value: str | int, where: str, allowed: Collection[Level] = ALL_L
 def level_text(level: Level) -> LevelText:
     """level as the text the device master writes."""
     return cast(LevelText, str(level))
+
+
+LOWER_TEXT: LevelText = level_text(LOWER)
+ALL_TEXTS: tuple[LevelText, ...] = tuple(level_text(n) for n in ALL_LEVELS)
+MAIN_UPPER_TEXTS: tuple[LevelText, ...] = tuple(level_text(n) for n in MAIN_UPPER)

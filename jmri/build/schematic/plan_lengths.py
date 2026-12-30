@@ -73,7 +73,7 @@ import publish_draft as pd  # noqa: E402  DATA, GRAPHS, hartlib paths and the pi
 import device_map_as_built_reader as sdm  # noqa: E402  the lower level band and its blocks
 import strand_keys  # noqa: E402
 from strand_records import LowerLevelMapError  # noqa: E402
-from hartlib.layout import block_lengths, railroad  # noqa: E402
+from hartlib.layout import block_lengths, level_devices, railroad, track_names  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 
 if TYPE_CHECKING:
@@ -88,9 +88,9 @@ def anyplan() -> ModuleType:
 
 LENGTHS = block_lengths.PLAN
 PARTS = plan_source.PARTS
-GRAPH = pd.GRAPHS / "lower.json"
-MAIN_GRAPH = pd.GRAPHS / "main.json"  # main and upper's plan graph
-MAIN_UPPER = ("2", "3")
+GRAPH = pd.DATA / track_names.PLAN_GRAPHS["lower"]
+MAIN_GRAPH = pd.DATA / track_names.PLAN_GRAPHS["main_upper"]  # main and upper's plan graph
+MAIN_UPPER = level_devices.LEVELS
 PLAN = plan_source.PLAN
 CM = 2.54
 # A turnout's class comes from its geometry, never from a maker's part name (any maker's track reads the same way).

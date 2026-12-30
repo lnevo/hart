@@ -14,7 +14,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
-from hartlib.layout import hand_lists, railroad  # noqa: E402
+from hartlib.layout import hand_lists, layer_files, railroad  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 from hartlib.core import paths as core_paths  # noqa: E402
 
@@ -152,7 +152,7 @@ class MainLines(Temp):
         return path
 
     def test_the_committed_file(self):
-        for sheet in hand_lists.SHEETS:
+        for sheet in layer_files.sheets("plan_overrides"):
             with self.subTest(sheet):
                 rows = hand_lists.read_main_lines(sheet)
                 self.assertTrue(rows)

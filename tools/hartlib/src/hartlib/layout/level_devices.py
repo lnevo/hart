@@ -25,8 +25,10 @@ import re
 from collections.abc import Mapping
 import xml.etree.ElementTree as ET
 
+from .levels import MAIN_UPPER_TEXTS
+
 # The levels this naming rule is for, main and upper: their beans are virtual until their plant is wired
-LEVELS = ("2", "3")
+LEVELS = MAIN_UPPER_TEXTS
 TURNOUT_PREFIX = "IT:HART:C3:"
 SENSOR_PREFIX = "IS:HART:C3:B:"
 HEAD_PREFIX = "IH:HART:C3:"

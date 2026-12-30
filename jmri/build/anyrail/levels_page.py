@@ -12,7 +12,7 @@ disagrees with another source, or a source that is missing, raises LevelsPageErr
 message.
 
 The lower level is drawn and signalled on the plan's lengths. block_lengths_measured.csv holds a timed length only for
-the blocks a loco was timed over (the test loop and the Switch 5 to Switch 15 run); the page sets those next to the
+the blocks a loco was timed over (the test loop and the timed run); the page sets those next to the
 plan's.
 """
 
@@ -328,26 +328,28 @@ def level_text(meta: Meta, level: str, fig: str) -> str:
 def lengths_text(plan: str, loop: list[TimedRow], run: list[TimedRow], notes: Mapping[str, str]) -> str:
     laps = laps_note(loop)
     loop_plan = loop_fit_plan((r.name for r in loop), notes)
-    loco, slow, fast = run_passes((r.name for r in run), notes)
+    loco, run_name, slow, fast = run_passes((r.name for r in run), notes)
     return (
         "<h3>Plan lengths and timed lengths</h3>"
         "<p>The lower level is drawn and signalled on the plan&rsquo;s lengths. JMRI holds a timed length for the blocks a loco was timed over and the plan length for the rest. "
         "The test loop was timed over %s with each block taken as its share of the loop, fitted to the turnout positions of plan %s. "
-        "%s timed the Switch 5 to Switch 15 run on two passes at different speeds (steps %s and %s). "
+        "%s timed the %s run on two passes at different speeds (steps %s and %s). "
         "The loop blocks add up to %s in timed against %s in on plan %s.</p>"
-        '<h3>Test loop</h3><p class="muted">Inches, in the order a loco runs the loop from Switch 5. &plusmn; is the spread over the laps.</p>'
+        '<h3>Test loop</h3><p class="muted">Inches, in the order a loco runs the loop from %s. &plusmn; is the spread over the laps.</p>'
         % (
             laps,
             loop_plan,
             loco,
+            run_name,
             slow,
             fast,
             format(sum(r.timed_in for r in loop), ",.1f"),
             format(sum(r.plan_in for r in loop), ",.1f"),
             plan,
+            LOOP_START.removeprefix("OS "),
         )
         + length_table(loop, "Loop total")
-        + "<h3>Switch 5 to Switch 15 run</h3>"
+        + f"<h3>{run_name} run</h3>"
         + length_table(run)
     )
 

@@ -37,6 +37,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from . import level_devices
 from . import paths
+from .levels import ALL_TEXTS, LOWER_TEXT
 from .railroad_facts import FactsError, MasterRow, device_list, read_rows
 
 if TYPE_CHECKING:
@@ -48,8 +49,8 @@ PLAN = paths.LAYOUT_DATA / PLAN_NAME
 MEASURED = paths.LAYOUT_DATA / MEASURED_NAME
 PLAN_COLUMNS = ("level", "id", "plan_in", "note")
 MEASURED_COLUMNS = ("id", "measured_in", "run", "date", "note")
-LEVELS = ("1", "2", "3")
-LOWER = "1"
+LEVELS = ALL_TEXTS
+LOWER = LOWER_TEXT
 MM_PER_INCH = 25.4
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 DETECTOR_INPUT = re.compile(r"Node: (\d+) Block: (\d+)")

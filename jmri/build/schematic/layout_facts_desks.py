@@ -64,7 +64,7 @@ def block_rows() -> dict[str, BlockRow]:
     none."""
     rows = {
         row["user_name"]: BlockRow(n, row)
-        for n, row in devices.device_map_lines(("2", "3"), DEVICE_MAP)
+        for n, row in devices.device_map_lines(level_devices.LEVELS, DEVICE_MAP)
         if row["layer"] == "block"
     }
     if not rows:

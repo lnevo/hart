@@ -48,7 +48,7 @@ class BlockPath(NamedTuple):
 def part_map(master: Path) -> dict[str, str]:
     """{part: the block it is part of} of every level's parts (the device master's part_of) in the master at `master`: the
     master that goes with the tables being checked."""
-    return {r["user_name"]: r["part_of"] for _n, r in devices.part_lines(("1", "2", "3"), master)}
+    return {r["user_name"]: r["part_of"] for _n, r in devices.part_lines(devices.LEVELS, master)}
 
 
 class Tables:
