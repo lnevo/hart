@@ -583,6 +583,15 @@ class Queue(JobCase):
         self.assertEqual(self.all()["first-job.2"], "running", "a branch of the same name is another job")
         self.assertEqual(self.line(), ["second-job", "first-job", "now.2"])
 
+    def test_a_remote_job_with_no_pr_is_closed_but_not_moved(self) -> None:
+        for ident, agent, pr in (("far", "windows", 0), ("shipped", "cloud", 5), ("here", "", 0)):
+            with jr.locked():
+                jr.save(jr.BLANK | {"id": ident, "who": {"agent": agent} if agent else {}, "pr": pr} | jr.begun())
+        for args in (("move", "--job", "far", "--at", "1"), ("close", "--job", "shipped"), ("close", "--job", "here")):
+            self.assertIn("is not waiting: running", self.run_it(*args, code=2))
+        self.assertEqual(self.run_it("close", "--job", "far"), "far closed\n")
+        self.assertEqual(self.all(), {"far": "ended", "shipped": "running", "here": "running"})
+
     def test_show_lists_the_waiting_jobs_after_the_running_ones(self) -> None:
         self.add("Wait", "--next", "read the log", "--to", "tool-fixer", "--remote", "12")
         jr.start("agent/claude/busy", title="Busy")
