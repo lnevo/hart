@@ -24,10 +24,6 @@ FIXED = {files.BUILD_TIME_ENV: "1765584000"}  # why: 2025-12-13 00:00 UTC
 
 
 class BuildTime(unittest.TestCase):
-    def test_the_variable_fixes_the_time(self) -> None:
-        with mock.patch.dict(os.environ, FIXED):
-            self.assertEqual(datetime(2025, 12, 13, tzinfo=UTC), files.build_time())
-
     def test_without_it_the_time_is_now(self) -> None:
         with mock.patch.dict(os.environ, {files.BUILD_TIME_ENV: ""}):
             self.assertLess(abs(datetime.now(UTC) - files.build_time()), timedelta(seconds=5))

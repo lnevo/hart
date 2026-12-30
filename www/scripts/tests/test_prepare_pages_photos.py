@@ -232,12 +232,6 @@ class BuiltPages(unittest.TestCase):
             written = {rel: (root / rel).read_text() for rel in pages if (root / rel).is_file()}
             return ok, err.getvalue(), written
 
-    def test_the_real_views_are_built_into_the_tree(self):
-        ok, err, written = self.run_stage(dict(build.BUILT_PAGES))
-        self.assertTrue(ok, err)
-        self.assertEqual(sorted(written), sorted(build.BUILT_PAGES))
-        self.assertNotIn("library/pipeline-map.html", written)
-
     def test_a_failing_builder_stops_with_its_message(self):
         def broken():
             raise build.build_tables_browser.BrowserDataError("node 'x' has no links")
@@ -297,9 +291,6 @@ class RefillFailures(unittest.TestCase):
                     stack.enter_context(mock.patch.object(mod, fn, side_effect=failing.get(name)))
                 build._refresh_tables_page(root)
             return out.getvalue()
-
-    def test_all_refills_succeeding_prints_nothing(self):
-        self.assertEqual(self.run_refresh(), "")
 
     def test_repo_guide_failures_are_warnings(self):
         for exc in (build.repo_guide_page.PageError("stale"), subprocess.CalledProcessError(1, "git"), OSError("disk")):

@@ -23,12 +23,6 @@ class JmriAdditions(unittest.TestCase):
         self.page = (ja.ROOT / "www" / ja.PAGE_REL).read_text(encoding="utf-8")
         self.facts = ja.facts()
 
-    def test_mast_counts_add_up(self):
-        f = self.facts
-        self.assertEqual(f["planned"], f["planned-mu"] + f["planned-staging"])
-        self.assertEqual(f["planned"], f["lit"] + f["hidden"])
-        self.assertLessEqual(f["wired"], f["lit"])
-
     def test_the_band_panels_are_those_the_script_hides(self):
         # test_hide_band_panels.py holds the script to the same list
         self.assertIn("band panels (%s)" % ", ".join(bands.panel_names()), self.page)

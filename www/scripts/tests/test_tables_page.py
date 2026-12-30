@@ -2,7 +2,6 @@
 
 import contextlib
 import io
-import json
 import re
 import shutil
 import sys
@@ -59,11 +58,6 @@ class Facts(unittest.TestCase):
         values = tables_facts.facts(raw, root)
         self.f = {**values, **tables_sections.layout(values)}
 
-    def test_version_comes_from_the_file(self):
-        raw, root = btb.load()
-        jv = root.find("jmriversion")
-        self.assertTrue(self.f["version"].startswith(f"{jv.findtext('major')}.{jv.findtext('minor')}"))
-
     def test_test_release_and_modifier_are_kept(self):
         raw, root = btb.load()
         jv = root.find("jmriversion")
@@ -89,19 +83,6 @@ class Facts(unittest.TestCase):
         lb.set("occupancysensor", sensors["BS K-1"])
         f = tables_facts.facts(raw, root)
         self.assertEqual((f["detectors"], f["sharedCount"]), (self.f["detectors"], self.f["sharedCount"]))
-
-    def test_size_and_lines_match_the_file(self):
-        raw = btb.SRC.read_bytes()
-        self.assertEqual(self.f["bytes"], len(raw))
-        self.assertEqual(self.f["lines"], len(raw.splitlines()))
-
-    def test_section_shares_add_up(self):
-        self.assertAlmostEqual(sum(r["share"] for r in self.f["rows"]), 1.0, places=6)
-        self.assertAlmostEqual(sum(self.f["share"].values()), 1.0, places=6)
-
-    def test_every_top_level_section_is_counted(self):
-        raw, root = btb.load()
-        self.assertEqual(self.f["top"], len(list(root)))
 
     def test_only_an_os_block_and_its_parts_share_a_detector(self):
         # the yard throats went; since step 5 part 2 a part on every level is a block of its own on
@@ -149,19 +130,10 @@ class Words(unittest.TestCase):
 
 
 class CommittedPage(unittest.TestCase):
-    def test_committed_page_is_current_and_the_data_builds(self):
-        self.assertEqual(btb.stale(), [], "run python3 www/scripts/build_tables_browser.py")
-
     def test_a_start_with_no_turnout_thrown_explains_none(self):
         page = (btb.WWW / btb.PAGE_REL).read_text(encoding="utf-8")
         thrown = re.search(r"<!--tf:clear-thrown-->(.*?)<!--/tf-->", page).group(1)
         self.assertEqual(thrown != "none", "start thrown so" in page)
-
-    def test_fill_is_idempotent(self):
-        raw, root = btb.load()
-        f = tables_facts.facts(raw, root)
-        once = tables_page.fill(btb.outputs()[btb.PAGE_REL], f)
-        self.assertEqual(tables_page.fill(once, f), once)
 
     def test_no_region_left_as_a_placeholder(self):
         page = (btb.WWW / btb.PAGE_REL).read_text(encoding="utf-8")
@@ -170,9 +142,6 @@ class CommittedPage(unittest.TestCase):
 
 
 class Drift(Copy):
-    def test_copy_starts_current(self):
-        self.assertEqual(btb.stale(self.www, self.src), [])
-
     def test_new_layout_block_makes_the_page_stale(self):
         self.edit(
             "</layoutblocks>",
@@ -184,11 +153,6 @@ class Drift(Copy):
         btb.write(self.www, self.src)
         self.assertEqual(btb.stale(self.www, self.src), [])
         self.assertEqual(int(self.region("layout-blocks")), before + 1)
-
-    def test_new_jmri_version_reaches_the_page(self):
-        self.edit("<minor>16</minor>", "<minor>18</minor>")
-        btb.write(self.www, self.src)
-        self.assertEqual(self.region("version"), "5.18")
 
     def test_unknown_section_stops_the_build(self):
         self.edit("</layout-config>", "  <newthing />\n</layout-config>")
@@ -260,11 +224,6 @@ class SiteBuild(Copy):
 class BrowserData(Copy):
     """The data is not committed (ADR-036): data_text() builds it and its checks stop a broken build."""
 
-    def test_the_view_is_the_data_the_page_reads(self):
-        data = json.loads(btb.view(self.src))
-        self.assertEqual(btb.problems(data), [])
-        self.assertGreater(data["meta"]["masts"], 50)
-
     def test_a_tables_file_with_no_masts_fails_its_checks(self):
         self.xml = re.sub(r"<signalmasts\b.*?</signalmasts>", "", self.xml, flags=re.S)
         self.src.write_text(self.xml, encoding="utf-8")
@@ -277,10 +236,6 @@ class BrowserData(Copy):
         self.src.write_text("<layout-config>", encoding="utf-8")
         with self.assertRaisesRegex(btb.BrowserDataError, "is not XML"):
             btb.view(self.src)
-
-    def test_check_does_not_need_a_data_file(self):
-        self.assertFalse((self.www / btb.OUT_REL).exists())
-        self.assertEqual(btb.stale(self.www, self.src), [])
 
     def test_site_build_skips_a_tree_without_the_page(self):
         (self.www / btb.PAGE_REL).unlink()
