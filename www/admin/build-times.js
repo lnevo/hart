@@ -620,12 +620,13 @@
   }
 
   /* The steps inside a station (static, checks, unit) over a range, from the feed's station_steps: [{id, median, low, high, n, last}],
-     slowest median first; a step with no point in the range is left out. */
+     slowest median first; a step with no point in the range is left out, with last too, so a retired step does not show. */
   function steps(station, range, now, cut, last) {
     const all = state.feed && state.feed.station_steps ? state.feed.station_steps[station] : null;
     const b = clip(bounds(range, now == null ? Date.now() : now), cut);
     if (!all || !b) return [];
     return Object.keys(all).map(id => {
+      if (last && !inside({ points: all[id] }, b).length) return null;
       const pts = last ? newestOf(all[id], last) : inside({ points: all[id] }, b);
       if (!pts.length) return null;
       const v = pts.map(p => p[1]).sort((x, y) => x - y);
