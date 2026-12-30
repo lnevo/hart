@@ -1,6 +1,6 @@
 """The CATS desk part of jmri/build/schematic/check_layout_facts.py: each desk's lower level plants against switches.csv
 (check_desk), its main and upper plants and masts against the internal turnouts, masts.csv and tables.xml
-(check_level_desk), and its main and upper blocks' sensors (check_level_sensors)."""
+(check_level_desk), and every block's sensor (check_block_sensors) and discipline (check_discipline)."""
 
 from __future__ import annotations
 
@@ -120,35 +120,49 @@ def desk_mast_blocks(path: Path) -> dict[str, list[str | None]]:
     return out
 
 
-def check_level_sensors(desk: str, root: ET.Element, t: Tables, r: Report) -> None:
-    """Each main and upper desk block (a device map block row) reports, occupied (close) and unoccupied (throw), the
-    occupancy sensor its Layout Editor block has in tables.xml: a virtual IS:HART:C3:B: sensor (hartlib.layout.level_devices),
-    or the field sensor of a detector swapped in by its row (field_sensors), of that name and system name. A desk-only
-    block (the middle of a double crossover's X) reports none."""
+def io_system(ios: ET.Element) -> str:
+    """The JMRI system name an IOSPEC names: its JMRIPREFIX and DECADDR."""
+    return (ios.get("JMRIPREFIX") or "") + (ios.get("DECADDR") or "")
+
+
+def check_discipline(desk: str, discipline: str, root: ET.Element, r: Report) -> None:
+    """Every block of the desk carries `discipline`."""
+    wrong = {(b.get("NAME"), b.get("DISCIPLINE")) for b in root.iter("BLOCK") if b.get("DISCIPLINE") != discipline}
+    for name, got in sorted(wrong, key=str):
+        r.add(f"cats-track:{name}", f"{desk}: block {name} has discipline {got}; the desk's is {discipline}")
+
+
+def check_block_sensors(desk: str, root: ET.Element, level_here: bool, t: Tables, r: Report) -> None:
+    """Each desk block reports, occupied (close) and unoccupied (throw), the occupancy sensor its Layout Editor block
+    has in tables.xml, of that name and system name. A main or upper one's (a device map block row, checked when the
+    tables hold those levels, `level_here`) is a virtual IS:HART:C3:B: sensor (hartlib.layout.level_devices) or the
+    field sensor of a detector swapped in by its row (field_sensors). A desk-only block (the middle of a double
+    crossover's X) reports none."""
     seen = set()
-    for b in root.iter("BLOCK"):  # a desk block is listed once per edge it has: checked once
+    for b in root.iter("BLOCK"):
         name = b.get("NAME")
-        if not name or name not in device_map_blocks() or name in seen:
+        level = name in device_map_blocks()
+        if not name or (level and not level_here):
             continue
-        seen.add(name)
         specs = {
-            tag: [
-                ((i.get("JMRIPREFIX") or "") + (i.get("DECADDR") or ""), (i.text or "").strip())
-                for i in b.findall(f"{tag}/IOSPEC")
-            ]
+            tag: [(io_system(i), (i.text or "").strip()) for i in b.findall(f"{tag}/IOSPEC")]
             for tag in ("OCCUPIEDSPEC", "UNOCCUPIEDSPEC")
         }
-        if name not in device_map_rows():
+        occ = b.find("OCCUPIEDSPEC/IOSPEC")
+        occ_user = occ.get("USER_NAME") if occ is not None else None
+        listing = (name, occ_user, str(specs))  # a desk block is listed once per edge it has: a same listing once
+        if listing in seen:
+            continue
+        seen.add(listing)
+        if level and name not in device_map_rows():
             if any(specs.values()):
                 r.add(f"cats-track:{name}", f"{desk}: desk-only block {name} reports a sensor; it has none")
             continue
         user = t.block_sensor.get(name)
         system = t.sensor_system.get(user or "")
-        occ = b.find("OCCUPIEDSPEC/IOSPEC")
-        occ_user = occ.get("USER_NAME") if occ is not None else None
         want = {"OCCUPIEDSPEC": [(system, "close")], "UNOCCUPIEDSPEC": [(system, "throw")]}
         if (
-            not (level_devices.is_block_sensor(system or "") or system in field_sensors())
+            (level and not (level_devices.is_block_sensor(system or "") or system in field_sensors()))
             or specs != want
             or occ_user != user
         ):
@@ -185,6 +199,13 @@ def _check_plant_routes(chk: DeskCheck, sw: facts.Switch, leg: facts.Leg, plants
                 f"{n}: {desk} {leg.os_block} leg {edge} commands "
                 f"{ios.get('USER_NAME')}, switches.csv says {sw.turnout}",
             )
+        have = t.turnouts[sw.turnout].system if sw.turnout in t.turnouts else "no such turnout"
+        for does, spec in (("commands", ios), ("reports", rep)):
+            if spec is not None and io_system(spec) != have:
+                r.add(
+                    f"cats:{n}",
+                    f"{n}: {desk} {leg.os_block} leg {edge} {does} {io_system(spec)}; tables.xml has {have}",
+                )
         if rep is None or (rep.text or "").strip() != cmd:
             r.add(
                 f"cats:{n}",
@@ -223,13 +244,13 @@ def check_desk(path: Path, switches: dict[int, facts.Switch], t: Tables, r: Repo
     # the main and upper blocks are drawn from the device map, before the tables may hold them: a lower-level-only
     # candidate has none, so all of them may be missing; tables with main and upper must hold every one but the
     # middle of a double crossover's X (named without the corner letter, a desk-only block with no sensor), and each
-    # must report its virtual sensor (check_level_sensors)
+    # must report its virtual sensor (check_block_sensors)
     level_here = bool(jmri_blocks & device_map_blocks())
     dark = (device_map_blocks() - device_map_rows() if level_here else device_map_blocks()) & names
     for name in sorted(names - dark - jmri_blocks):
         r.add(f"cats-track:{name}", f"{desk}: block {name} is not a Layout Editor block in tables.xml")
-    if level_here:
-        check_level_sensors(desk, desk_root(path), t, r)
+    check_block_sensors(desk, desk_root(path), level_here, t, r)
+    check_discipline(desk, path.stem.removeprefix("HART_"), desk_root(path), r)
     for sw in switches.values():
         n = f"Switch {sw.number}"
         for leg in sw.legs:
@@ -275,7 +296,7 @@ def _check_level_plant(
             r.add(f"cats:{os_name}", f"{desk}: plant at {xy} in {os_name} leg {edge} has no ROUTECOMMAND")
             continue
         cmd = (ios.text or "").strip()
-        user, system = ios.get("USER_NAME"), (ios.get("JMRIPREFIX") or "") + (ios.get("DECADDR") or "")
+        user, system = ios.get("USER_NAME"), io_system(ios)
         users.add(user)
         if level.get(user or "") != system:
             r.add(
