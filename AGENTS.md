@@ -39,7 +39,7 @@ Never, even when asked indirectly:
 - When the owner asks to reword a rule seen on any page that lists rules, change the source: the row in `wiki/rulings.toml` and every file that repeats it, through a PR; the page follows.
 - A second request of the same nature: ask the owner "Are we working on <topic> as a project?" ([`one-off.md`](.claude/skills/coordinate/one-off.md)).
 - Show visible changes on the real host or page (R21). Say the plan and an ETA at the start, a line per milestone, and in the final report what was skipped, failed or not checked.
-- Post a one-line `Brief:` or `Decision:` at the start of a PR body or comment; the portal's News feed copies it (D1214-1e1e).
+- Post a one-line `Brief:` or `Decision:` in a PR body or comment for the portal's News (D1214-1e1e), as the [PR template](.github/pull_request_template.md) says.
 
 ## Agents
 
