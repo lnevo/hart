@@ -33,7 +33,7 @@ def step(**fields) -> str:
 
 
 class DeclarationsTest(unittest.TestCase):
-    """manifest.declarations and covers: what each job declares it reads."""
+    """manifest.declarations: what each job declares it reads."""
 
     TEXT = (
         step(
