@@ -162,12 +162,6 @@ class Graph:
         own = closure(test, self.helpers)
         return own.union(*(self.names(p) | self.imports(p) for p in own))
 
-    def reads(self, test: str, submodule: str) -> bool:
-        name = posixpath.basename(submodule)
-        used = {p for p in self.uses(test) if p.endswith(".py")}
-        reached = set().union(*(closure(p, self.imports) for p in used | {test}))
-        return any(name in s for p in reached for s in self.facts(p).strings)
-
 
 def direct_tests(repo: Path, base: str) -> tuple[Graph, list[str]]:
     changed = set(paths(repo, "diff", "--name-only", "--no-renames", base, "HEAD"))
@@ -177,26 +171,26 @@ def direct_tests(repo: Path, base: str) -> tuple[Graph, list[str]]:
     return graph, [t for t in graph.tests() if graph.uses(t) & changed]
 
 
-def missing_setup(repo: Path, graph: Graph, tests: list[str]) -> dict[str, list[str]]:
+def no_submodule(repo: Path) -> list[str]:
+    return [rel for rel in SUBMODULES if not (repo / rel / ".git").exists()]
+
+
+def without_ops_python(repo: Path, tests: list[str]) -> list[str]:
     # why: make land runs ship.py from a copy of main that has no factory/ci, which run_tests imports
     hartlib.root.use("factory/agent")
     from run_tests import OPS_PY, OPS_TESTS  # noqa: PLC0415
 
-    needs = {OPS_PY: [t for t in tests if t.startswith(OPS_TESTS + "/")]} if not (repo / OPS_PY).is_file() else {}
-    for rel in SUBMODULES:
-        if not (repo / rel / ".git").exists():
-            needs[rel] = [t for t in tests if graph.reads(t, rel)]
-    return {what: held for what, held in needs.items() if held}
+    held = [t for t in tests if t.startswith(OPS_TESTS + "/")] if not (repo / OPS_PY).is_file() else []
+    if held:
+        say(f"unit tests not run, {OPS_PY} is missing here: {' '.join(held)}")
+    return [t for t in tests if t not in held]
 
 
 def choose(repo: Path, base: str, init: Callable[[], None]) -> list[str]:
-    graph, tests = direct_tests(repo, base)
-    if missing_setup(repo, graph, tests):
+    _, tests = direct_tests(repo, base)
+    if tests:
         init()
-    lacking = missing_setup(repo, graph, tests)
-    for what, held in lacking.items():
-        say(f"unit tests not run, {what} is missing here: {' '.join(held)}")
-    return [t for t in tests if not any(t in held for held in lacking.values())]
+    return without_ops_python(repo, tests)
 
 
 def unit_tests(repo: Path, base: str, init: Callable[[], None]) -> None:
@@ -212,7 +206,11 @@ def unit_tests(repo: Path, base: str, init: Callable[[], None]) -> None:
     began = time.monotonic()
     code = subprocess.run([PY, RUNNER, *tests], cwd=repo, env=clean_env()).returncode
     if code == 1:
-        raise ShipError("unit tests: failed, so nothing was pushed; the files and the rerun command are above")
+        # why: every chosen test runs; which ones need the submodule is not guessed
+        lacking = "".join(f"\n{rel} is missing here and may be why: make wt-submodules" for rel in no_submodule(repo))
+        raise ShipError(
+            f"unit tests: failed, so nothing was pushed; the files and the rerun command are above{lacking}"
+        )
     if code:
         raise ShipError(f"unit tests: the run did not finish (exit {code}), so nothing was pushed")
     say(f"unit tests: passed in {time.monotonic() - began:.0f} s")

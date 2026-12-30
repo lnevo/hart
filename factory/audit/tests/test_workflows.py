@@ -15,7 +15,7 @@ import hartlib.root  # noqa: E402
 import node_host  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-FLOWS = ROOT / ".claude/workflows"
+LANE_JS = ROOT / ".claude/workflows/lane.js"
 READ_ONLY_AGENTS = (
     "advisor",
     "archive-researcher",
@@ -59,13 +59,13 @@ run(agent, pipeline, parallel, (m) => logs.push(m), () => {}, JSON.parse(argsJso
 
 
 class LaneCase(unittest.TestCase):
-    def run_flow(self, name: str, answers: dict, args: dict) -> dict:
-        done = node_host.run(HARNESS, str(FLOWS / f"{name}.js"), json.dumps(answers), json.dumps(args))
+    def run_flow(self, answers: dict, args: dict) -> dict:
+        done = node_host.run(HARNESS, str(LANE_JS), json.dumps(answers), json.dumps(args))
         self.assertEqual(0, done.returncode, done.stderr)
         return json.loads(done.stdout)
 
     def run_lane(self, answers: dict, lane: dict) -> dict:
-        return self.run_flow("lane", answers, {"lanes": [lane]})
+        return self.run_flow(answers, {"lanes": [lane]})
 
 
 @unittest.skipUnless(shutil.which("node"), "node is not installed")
@@ -79,7 +79,6 @@ class Lane(LaneCase):
     def test_a_risky_lane_fixes_on_the_same_pr_and_is_reviewed_again(self) -> None:
         finding = {"file": "factory/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
         out = self.run_flow(
-            "lane",
             {
                 "build": self.built(["factory/agent/x.py"]),
                 "review": {"findings": [finding]},
@@ -116,7 +115,6 @@ class Lane(LaneCase):
     def test_a_fix_on_another_pr_or_a_build_without_one_stops_the_lane(self) -> None:
         finding = {"file": "Makefile", "severity": "important", "summary": "bad", "scenario": "s"}
         out = self.run_flow(
-            "lane",
             {
                 "build": self.built(["Makefile"]),
                 "review": {"findings": [finding]},
@@ -127,7 +125,7 @@ class Lane(LaneCase):
         )
         self.assertFalse(out["result"][0]["ready"])
         self.assertIn("did not update PR #5", out["result"][0]["stop"])
-        out = self.run_flow("lane", {}, {"lanes": [self.LANE]})
+        out = self.run_flow({}, {"lanes": [self.LANE]})
         self.assertIn("no PR found for lane P-L99", out["result"][0]["stop"])
 
     OLD = "a" * 40
@@ -138,7 +136,6 @@ class Lane(LaneCase):
     ) -> dict:
         finding = {"file": files[0], "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
         return self.run_flow(
-            "lane",
             {
                 "build": {**self.built(list(files)), "head": self.OLD},
                 "review": {"findings": [finding]},
@@ -187,7 +184,6 @@ class Lane(LaneCase):
         for built, lane, now, words in cases:
             with self.subTest(built=built):
                 out = self.run_flow(
-                    "lane",
                     {
                         "build": {**self.built(["factory/agent/x.py"]), "head": built},
                         "review": {"findings": [finding]},
@@ -212,7 +208,7 @@ class Lane(LaneCase):
         for files in (["wiki/x.md"], ["factory/agent/x.py"]):
             for empty in self.EMPTY_REVIEWS:
                 with self.subTest(files=files, review=empty):
-                    out = self.run_flow("lane", {"build": self.built(files), "review": empty}, {"lanes": [self.LANE]})
+                    out = self.run_flow({"build": self.built(files), "review": empty}, {"lanes": [self.LANE]})
                     lane = out["result"][0]
                     self.assertFalse(lane["ready"])
                     self.assertEqual("review: none returned (no findings list)", lane["stop"])
@@ -232,7 +228,7 @@ class Lane(LaneCase):
                 }
                 if empty is not None:
                     answers["re-review"] = empty
-                out = self.run_flow("lane", answers, {"lanes": [self.LANE]})
+                out = self.run_flow(answers, {"lanes": [self.LANE]})
                 self.assertIn("re-review P-L99", [c["label"] for c in out["calls"]])
                 self.assertFalse(out["result"][0]["ready"])
                 self.assertEqual("second review: none returned (no findings list)", out["result"][0]["stop"])
@@ -242,7 +238,6 @@ class Lane(LaneCase):
         for verdict in ({}, {"verdict": "MAYBE", "evidence": "e"}, {"evidence": "e"}):
             with self.subTest(verdict=verdict):
                 out = self.run_flow(
-                    "lane",
                     {"build": self.built(["wiki/x.md"]), "review": {"findings": [finding]}, "verify": verdict},
                     {"lanes": [self.LANE]},
                 )
@@ -250,7 +245,7 @@ class Lane(LaneCase):
                 self.assertIn("not verified", out["result"][0]["stop"])
 
     def test_a_prebuilt_pr_without_files_gets_the_deep_review(self) -> None:
-        out = self.run_flow("lane", {"review": {"findings": [], "head": "a" * 40}}, {"lanes": [{**self.LANE, "pr": 5}]})
+        out = self.run_flow({"review": {"findings": [], "head": "a" * 40}}, {"lanes": [{**self.LANE, "pr": 5}]})
         self.assertEqual("high", out["calls"][0]["effort"])
         self.assertEqual("", out["calls"][0]["model"])
         self.assertTrue(out["result"][0]["ready"])
