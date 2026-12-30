@@ -222,20 +222,18 @@ def said(hours: float, body: str) -> dict[str, object]:
 
 
 class Cloud(Home):
-    ONE, TWO = "Cloud Engineer 1", "Cloud Engineer 2"
+    ONE = "Cloud Engineer 1"
 
-    def test_an_idle_engineer_makes_it_free_and_each_ones_last_word_has_its_age(self) -> None:
+    def test_an_idle_engineer_makes_it_free_and_its_last_word_has_its_age(self) -> None:
         self.starts("cloud", "no reading: GitHub was not read")
-        job = [said(2, f"JOB 9 BRIEF: {self.TWO}: x"), said(1, f"ACK JOB 9, {self.TWO}")]
-        self.ask.return_value = (job, {self.ONE: note(7), self.TWO: note(8), "Windows Engineer": note(1)})
-        line = self.starts("cloud", f"free: idle: {self.ONE} (last word 7 h ago); with a job: {self.TWO} (JOB 9, last ")
-        self.assertIn("word 60 min ago); not sure: Cloud Engineer 3 (its notes were not read); from their notes", line)
-        self.assertNotIn("Windows", line)
+        self.ask.return_value = ([], {self.ONE: note(7), "Cloud Engineer 2": note(8), "Windows Engineer": note(1)})
+        line = self.starts("cloud", f"free: idle: {self.ONE} (last word 7 h ago); from their notes")
+        self.assertNotIn("Engineer 2", line)
 
     def test_no_idle_one_is_busy_and_unclear_notes_are_no_reading(self) -> None:
-        self.ask.return_value = ([said(2, f"JOB 9 BRIEF: {self.TWO}: x")], {self.TWO: note(8)})
-        self.starts("cloud", "busy: with a job: Cloud Engineer 2 (JOB 9")
-        self.ask.return_value = ([], {self.TWO: note(1, "JOB 9")})
+        self.ask.return_value = ([said(2, f"JOB 9 BRIEF: {self.ONE}: x")], {self.ONE: note(8)})
+        self.starts("cloud", f"busy: with a job: {self.ONE} (JOB 9")
+        self.ask.return_value = ([], {self.ONE: note(1, "JOB 9")})
         self.starts("cloud", "no reading: not sure: ")
 
 
@@ -262,12 +260,12 @@ class Advice(Home):
     def test_each_kind_has_its_pools_and_the_plan_line_moves_edits_to_the_api(self) -> None:
         self.fill()
         self.save(20, 0.1)
-        self.assertEqual(self.picks("edit"), ["cloud", "windows"])
+        self.assertEqual(self.picks("edit"), ["windows", "mac"])
         self.assertEqual(self.picks("review"), ["codex", "grok"])
         self.assertEqual(self.picks("measure"), ["grok", "codex"])
         self.assertEqual(self.picks("heavy"), ["windows", "mac"])
         self.save(70, 0.1)
-        self.assertEqual(self.picks("edit"), ["api", "cloud"])
+        self.assertEqual(self.picks("edit"), ["api", "windows"])
         self.assertIn("the Claude plan week is 22.0 points over its line", self.advice("edit"))
         self.assertEqual(self.picks("heavy"), ["windows", "mac"])
         self.save(100, 0.1)

@@ -11,14 +11,15 @@ Cloud sessions (no Mac) and headless Claude runs in WSL on the Windows box do re
 
 Decided by the owner, 2026-12-29. The standing rules below hold for every job. The sections after them are about the long-lived Cloud Engineer.
 
-- A small cloud job gets one fresh cloud session. Do not keep it alive for another.
+- Small jobs run on the Mac or headless on Windows. Cloud Engineer 1 takes work when both are busy (`make capacity`).
+- Start no other cloud session unless the owner asks for one: each stays in his claude.ai list until he archives it by hand. The next six lines are for a session he asked for.
 - Name the job in the first line of the order. That line becomes the session's title.
 - Start it with `claude --cloud "<order>"`. It needs an interactive terminal and returns the session id in about 2 seconds.
 - The repo is already cloned there. `uv python install 3.15` and `make venv` set up Python in under a minute.
 - The plugin comes with `git submodule update --init external/model-railroad-skills`. No `add_repo`.
 - The job ends in a draft PR from an `agent/cloud/<topic>` branch. It keeps no `NOTES.md` and posts nothing on #2780.
 - The owner archives the finished session in the app.
-- One long-lived Cloud Engineer stays, for work that goes back and forth.
+- One long-lived Cloud Engineer stays: Cloud Engineer 1.
 - A Windows job runs headless: one `claude -p` per job, in a fresh worktree, over ssh. The result is printed back.
 - The long-lived Windows Engineer was closed on 2026-12-29. Its service in WSL, `winengineer.service`, is off, not deleted.
 
@@ -56,9 +57,9 @@ Latest result: JOB n, its draft PR or branch and head, in full below or in the P
 
 ## Clear, prove, replace (a project lead)
 
-Between jobs, at 50% or more, an agent clears the Engineer; nobody else is asked to.
+Between jobs, at 50% or more, an agent clears the Engineer; nobody else is asked to. A cleared Engineer starts at about 21%. It cannot clear itself, and from the Mac the clear is often refused (HTTP 403, trusted device).
 
-1. `make clear-engineer NAME="Cloud Engineer 2" IDLE=yes`. It prints the reading from before the clear. An Engineer is idle when three things hold:
+1. `make clear-engineer NAME="Cloud Engineer 1" IDLE=yes`. It prints the reading from before the clear. An Engineer is idle when three things hold:
    - its notes have one `Open jobs:` line and it says none (the command checks);
    - the newest comment for it on #2780 is its own result, not a brief or an ACK, and no job with a higher number has a brief for it there (the command checks);
    - no order was sent to it since that result. Nothing records a message, so IDLE=yes is your word for it: ask the other leads when you are not sure.
@@ -68,7 +69,7 @@ Between jobs, at 50% or more, an agent clears the Engineer; nobody else is asked
 3. Second proof order, in a new turn, since the reading in the first turn is still the one from before the clear: "Your reading before the clear was <n>%. Take a new reading and push it on line 1 of your notes. Only if it is under 50% and lower than <n>%, put `Cleared: <time>, proven` on line 2; else put `Clear failed: <time>`."
 4. New work only after a proven clear. When the clear failed, or an answer does not match the notes, give no new work and tell the owner.
 
-When the command is refused by a check, fix what it names. When `claude` itself refuses, stop, tell the owner and try no other way; then replace the cloud Engineer: `claude --cloud "<start order>"` with the same name and notes, put the new id in `engineers.json`, and list the old session for the owner to archive.
+When the command is refused by a check, fix what it names. When `claude` itself refuses, stop and try no other way. Give the Engineer no new work, run the job on Windows or the Mac, and tell the owner in one line. Replace it only when he asks: `claude --cloud "<start order>"` with the same name and notes, the new id in `engineers.json`, and the old session listed for him to archive.
 
 ## Start (a new session, or after a /clear or compaction)
 
