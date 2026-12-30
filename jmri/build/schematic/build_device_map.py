@@ -310,7 +310,7 @@ LEVELS = band_levels(
     layer_files.read("plan_overrides", SHEET, OVERRIDES.parent)
 )  # {band title: level} of main and upper
 COLUMNS = list(railroad.DEVICE_COLUMNS)
-DCC_FIRST = 120  # the lower level uses 100-119 (MTT100-MTT119); the owner continues from 120
+DCC_FIRST = 120  # main and upper's first address; the lower level has 100-119 (MTT100-MTT119)
 LAYER_ORDER = {"turnout": 0, "fb": 1, "block": 2, "occupancy": 3, "mast": 4, "head": 5}  # build()'s row order
 NAME = Path(__file__).name
 # The switch number of a schematic label ("129A" -> "129", "223*" -> "223") and the natural sort key, defined once in

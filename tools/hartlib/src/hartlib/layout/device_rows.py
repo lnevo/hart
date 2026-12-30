@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, fields
-from typing import cast
 
 from ..core.errors import FactsError
 from .levels import Level, level_text, parse_level
@@ -188,7 +187,7 @@ class DeviceRow(MasterRow):
         """A row as build_device_map.py makes it (str or int level); its role is the row's own (a row with none stops)."""
         row = {"role": "", **row}  # a row with no role stops in __post_init__, naming it
         cells = {k: str(v) for k, v in row.items() if k not in ("line", "level")}
-        return cls(line=line, level=cast(Level, int(row["level"])), **cells)
+        return cls(line=line, level=int(row["level"]), **cells)
 
 
 _DEVICE_ROW_FIELDS = tuple(f.name for f in fields(MasterRow))

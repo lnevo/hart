@@ -11,6 +11,7 @@ panels-plan-lengths,data,jmri/layouts/hart/data/schematic/inputs/lower.json
 panels-plan-lengths,data,jmri/layouts/hart/data/schematic/permanent_numbers.csv
 panels-plan-lengths,data,jmri/layouts/hart/data/devices_generated.csv
 panels-plan-lengths,data,jmri/layouts/hart/data/block_lengths.csv
+panels-plan-lengths,data,jmri/layouts/hart/data/levels.csv
 levels-page,code,jmri/build/schematic/
 levels-page,code,tools/hartlib/src/hartlib/
 levels-page,code,ops/lib/hartops/
@@ -30,4 +31,5 @@ levels-page,data,jmri/layouts/hart/data/devices_field.csv
 levels-page,data,jmri/layouts/hart/data/schematic/permanent_numbers.csv
 levels-page,data,jmri/layouts/hart/data/devices_generated.csv
 levels-page,data,jmri/layouts/hart/scripts/speedmatch/routes.json
+levels-page,data,jmri/layouts/hart/data/levels.csv
 levels-page,data,www/build/track-plan.html

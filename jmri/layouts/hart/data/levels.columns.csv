@@ -1,0 +1,4 @@
+column,description,type,required,key,refs,values
+level,"The level's number, from the lowest up. Every other file's level column holds one of these. A level's virtual masts are numbered in its own thousand (hartlib.layout.level_masts.VIRTUAL_BASE).",int,yes,yes,,
+name,"The level's name as text prints it. Its first word is the short name (Lower, Main, Upper).",str,yes,yes,,
+sheet,"The schematic sheet that draws the level: lower (one level only) or main_upper.",enum,yes,,,lower;main_upper

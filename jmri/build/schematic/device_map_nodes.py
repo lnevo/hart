@@ -15,6 +15,7 @@ from device_map_inputs import NODES, PINS, UID
 from hartlib.layout import railroad
 from hartlib.layout import head_lamps, wiring
 from hartlib.layout.hand_lists import MastNode
+from hartlib.layout.levels import LOWER
 from map_error import MapError
 
 Input = Literal["turnout", "block", "signal", "sensor"]  # what a node hands out, each numbered from 0
@@ -62,7 +63,7 @@ FROZEN_INPUT: dict[wiring.Kind, Input] = {"turnout": "turnout", "fb": "sensor", 
 # DNOU8 boards per node: v85's most was 4; an OU5 goes where a zone needs a board and its nodes have four
 MAX_OU = 5
 FitMode = Literal["one", "span", "new"]  # one board in use, the node's boards in use together, a new board
-LOWER_LEVEL = 1  # the lower level: its nodes are as built (lcos_nodes.csv)
+LOWER_LEVEL = LOWER  # its nodes are as built (lcos_nodes.csv)
 
 
 class NoBoardRoom(MapError):

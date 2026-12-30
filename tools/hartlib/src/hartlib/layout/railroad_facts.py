@@ -17,7 +17,7 @@ from . import tables
 from . import level_masts
 from ..core.errors import FactsError, HartlibError
 from .device_rows import DEVICE_LIST, MASTER_COLUMNS, DeviceRow, MasterRow, device_list, row_cells  # noqa: F401
-from .levels import ALL_LEVELS, MAIN_UPPER, Level, parse_level
+from .levels import ALL_LEVELS, LOWER, LOWER_TEXT, MAIN_UPPER, Level, parse_level
 
 # The fact readers kept in modules of their own; their names are this module's too, so a caller reads every fact
 # file through hartlib.layout.railroad_facts.
@@ -97,7 +97,7 @@ WRITERS = {
     "tables": "jmri/build/schematic/build_tables.py (or a PanelPro Store)",
 }
 LEVEL_NUMBERS = MAIN_UPPER  # main and upper: the levels of the schematic's main_upper files
-LOWER_LEVEL = "1"  # the lower level: the level of its rows (read_lower_level_rows) and their device views
+LOWER_LEVEL = LOWER_TEXT  # the lower level: the level of its rows (read_lower_level_rows) and their device views
 YES = {"yes": True, "no": False}
 UNIQUE_HARDWARE = ("turnout", "fb", "occupancy", "head")  # layers whose hardware is one device's alone
 
@@ -387,7 +387,7 @@ def read_interlockings(path: Path, levels: Iterable[int] = ALL_LEVELS) -> list[I
         sw = tuple(s.strip() for s in r["switches"].split(",") if s.strip())
         if not sw or not all(s.isdigit() for s in sw):
             raise FactsError(f"{where} ({name}): switches is a list of switch numbers, not {r['switches']!r}")
-        if level != 1:
+        if level != LOWER:
             name = name or places.control_point_name(sw)
         if not name or (level, name) in names:
             raise FactsError(f"{where}: an interlocking is named, once per level; {name!r} is not")
@@ -396,15 +396,15 @@ def read_interlockings(path: Path, levels: Iterable[int] = ALL_LEVELS) -> list[I
             if (level, s) in seen:
                 raise FactsError(f"{where}: switch {s} is in {seen[(level, s)]} and {name}")
             seen[(level, s)] = name
-        if level == 1 and r["area"]:
+        if level == LOWER and r["area"]:
             raise FactsError(
                 f"{where} ({name}): a lower level interlocking has no area (stations.csv's desk codes give the lower "
                 "level's)"
             )
-        if level != 1 and not r["area"]:
+        if level != LOWER and not r["area"]:
             raise FactsError(f"{where} ({name}): no area (the LCOS node area of a main or upper interlocking)")
         pairs = _no_train(r["no_train"], sw, f"{where} ({name})")
-        if pairs and level != 1:
+        if pairs and level != LOWER:
             raise FactsError(
                 f"{where} ({name}): no_train is for the lower level; the main and upper mast plan does not read it"
             )

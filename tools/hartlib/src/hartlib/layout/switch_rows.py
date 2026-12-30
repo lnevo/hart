@@ -12,7 +12,7 @@ from typing import NamedTuple
 from . import permanent_numbers
 from ..core.errors import FactsError
 from .fact_rows import _int, _where, read_rows
-from .levels import ALL_LEVELS, MAIN_UPPER, Level, parse_level
+from .levels import ALL_LEVELS, LOWER, MAIN_UPPER, Level, parse_level
 
 HANDS = {"", "L", "R"}
 SWITCH_COLUMNS = (
@@ -308,7 +308,7 @@ def read(path: Path, names: SwitchNames | Callable[[], SwitchNames] | None = Non
         at = _Row(r, n, level, line, later, by_os, where)
         _check_together(at, first_of, path)
         first_of.setdefault(n, (level, line))
-        if by_os != (level == 1):
+        if by_os != (level == LOWER):
             # only the lower level's switches are bound to the live panels (lower_level_switches, switch_turnouts) so
             # far: a main or upper row is keyed by its half until its switches are bound
             raise FactsError(

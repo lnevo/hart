@@ -604,7 +604,7 @@ def csv_with(
             if parts[b] not in lengths:  # every block in `lengths` has a row or gets one here
                 raise LengthError(f"{b} is part of {parts[b]}, which has no row in {paths.rel(path)}")
             note = f"staging, the plan's length; a part of {parts[b]}, on its detector"
-        lower_level.append(dict(level="1", id=key_of[b][1], note=note))
+        lower_level.append(dict(level=railroad.LOWER_LEVEL, id=key_of[b][1], note=note))
     for r in lower_level:
         r["plan_in"] = f"{lengths[name_of[(r['level'], r['id'])]]:.1f}"
     want = {(lv, ids[(lv, n)]): n for n, (lv, _i, _s) in main_upper.items()}

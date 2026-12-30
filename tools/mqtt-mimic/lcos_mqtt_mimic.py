@@ -88,7 +88,7 @@ OTHER_PLANTS = ("Main", "Other")
 # Tabs on the page. The lower level runs on LCOS MQTT devices (M2T/M2S), set through MQTT feedback; the main and upper
 # levels run on virtual JMRI devices (hartlib.layout.level_devices) named in the device map, set in JMRI directly.
 LOWER = "staging"
-LEVELS = {2: "main", 3: "upper"}
+LEVELS = {2: "main", 3: "upper"}  # the page's own keys (LEVEL_TITLES in mimic_view.js), not the levels' names
 
 
 @lru_cache(maxsize=1)

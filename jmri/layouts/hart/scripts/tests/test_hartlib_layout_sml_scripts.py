@@ -38,11 +38,7 @@ class PathsTest(unittest.TestCase):
                 "NEW_TABLES": TABLES,
                 "WIRING": REPO / "jmri/layouts/hart/data/wiring.csv",
             },
-            "check_bean_comments": {
-                "ROOT": REPO,
-                "TABLES": TABLES,
-                "DEVICES": REPO / "jmri/layouts/hart/data" / devices.MASTER_FILE,
-            },
+            "check_bean_comments": {"WIRING": REPO / "jmri/layouts/hart/data/wiring.csv"},
             "layout_facts": {"DATA": REPO / "jmri/layouts/hart/data"},
         }.items():
             mod = load(name)

@@ -33,7 +33,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("docs/wiring/scripts")
 from hartlib.layout import railroad_facts  # noqa: E402
 from hartlib.layout import lcos_nodes  # noqa: E402
-from hartlib.layout.levels import ALL_LEVELS  # noqa: E402
+from hartlib.layout.levels import ALL_LEVELS, LOWER  # noqa: E402
 
 import lcos_head_rules  # noqa: E402
 import lcos_standard  # noqa: E402
@@ -296,7 +296,7 @@ class Zone:
 def zones(nodes: Iterable[lcos_nodes.LcosNode]) -> dict[str, tuple[Zone, bool]]:
     return {
         f"C{n.node}": (
-            Zone("staging" if n.level == 1 else "main and upper", n.area),
+            Zone("staging" if n.level == LOWER else "main and upper", n.area),
             not NOT_SIGNAL_NODE.match(n.source),
         )
         for n in nodes

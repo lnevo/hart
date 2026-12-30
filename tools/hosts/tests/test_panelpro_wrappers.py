@@ -236,6 +236,7 @@ class Sandbox:
         (self.root / sheets).mkdir(parents=True)
         for name in ("plan_overrides.json", "permanent_numbers.csv"):  # the band panels' names
             shutil.copy2(ROOT / sheets / name, self.root / sheets)
+        shutil.copy2(ROOT / "jmri/layouts/hart/data/levels.csv", self.root / "jmri/layouts/hart/data")
         self.home = tmp / "home"
         self.profile = self.make_profile(
             self.home / "Library/Preferences/JMRI", "My_JMRI_Railroad", LIVE_ID, r"home\:JMRI_UserFiles/"

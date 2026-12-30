@@ -88,7 +88,7 @@ class Node:
         self.id = ident.group(1) if ident else f"C{self.num}"
         self.location = f"{r['area']} - {LEVEL_NAME[self.level]}"
         self.type = {"C": "Client", "M": "Main", "D": "DCC"}[self.id[0]]
-        self.legacy = legacy.group(1) if legacy else (self.id if self.level == "1" else "")
+        self.legacy = legacy.group(1) if legacy else (self.id if self.level == levels.LOWER_TEXT else "")
         self.design = self.level in levels.MAIN_UPPER_TEXTS  # main and upper: the rule's draft, shaded
         self.ou = defaultdict(dict)  # board -> {pin: (device, type, rail, notes)}
         self.inp = defaultdict(dict)  # board -> {pin: (device, type, notes)}
@@ -324,7 +324,7 @@ def turnout_sheet(wb: Workbook, nodes: dict[int, Node], by_name: dict) -> None:
     button = {name.removesuffix(" (planned)").removesuffix(" BTN"): p for n in nodes.values() for name, p in n.buttons}
     legs: dict[str, list] = {}  # the lower level's switches.csv rows by switch: a crossover has one per OS block
     for r in railroad.read_switch_rows(SOURCES.switches):
-        if r.level == 1:
+        if r.level == levels.LOWER:
             legs.setdefault(str(r.switch), []).append(r)
     place = mast_places(nodes, by_name, legs)
     for n in by_level(nodes):
@@ -418,7 +418,7 @@ def workbook() -> Workbook:
             comment=w.wiring_text,
         )
         for w in wiring.read()
-        if w.kind == "detector" and w.level == 1 and not w.device
+        if w.kind == "detector" and w.level == levels.LOWER and not w.device
     ]
     lamps = {r["port_id"]: r["user_name"] for r in wired if r.get("port_id") and r.get("user_name")}
     nodes = gather(rows + spares, read_node_rows(), lamps)

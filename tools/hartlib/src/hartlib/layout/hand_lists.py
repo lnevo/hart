@@ -250,7 +250,7 @@ def os_block_name(
 def override_problem(r: dict) -> str:
     """Why a block_overrides.csv row (its fields stripped) is not in its kind's shape ("" when it is)."""
     if r["level"] not in levels.ALL_TEXTS or r["kind"] not in OVERRIDE_KINDS:
-        return f"level is 1, 2 or 3 and kind one of {', '.join(OVERRIDE_KINDS)}"
+        return f"level is {levels.either()} and kind one of {', '.join(OVERRIDE_KINDS)}"
     if r["kind"] == "split":
         return _split_problem(r)
     if r["kind"] == "track":

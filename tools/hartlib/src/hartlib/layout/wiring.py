@@ -230,7 +230,7 @@ def _check_local_id(r: Mapping[str, str], node_id: str, at: str) -> None:
 def _check_track_detector_id(r: Mapping[str, str], at: str) -> None:
     ident = r["id"]
     want = track_detector_id(r["switch_a"], r["switch_b"], r["parallel"], r["half"])
-    if r["level"] == "1":
+    if r["level"] == LOWER_LEVEL:
         raise ValueError(f"{at}: a lower level detector is named by its block's id alone, not by switches")
     if not ident.startswith(TRACK_DETECTOR):
         raise ValueError(
@@ -244,7 +244,7 @@ def _check_track_detector_id(r: Mapping[str, str], at: str) -> None:
 def _check_spare_id(r: Mapping[str, str], node_id: str, index: int | None, at: str) -> None:
     ident = r["id"]
     want = spare_detector_id(node_id, index) if index is not None else "det:spare:<node slug>-<index>"
-    if r["level"] != "1" or ident != want:
+    if r["level"] != LOWER_LEVEL or ident != want:
         raise ValueError(f"{at}: a spare input is a lower level detector's, with the id {want}, not {ident!r}")
 
 

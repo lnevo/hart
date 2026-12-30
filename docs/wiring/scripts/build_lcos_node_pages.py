@@ -41,6 +41,7 @@ from hartlib.core import paths  # noqa: E402
 from hartlib.layout import railroad_facts  # noqa: E402
 from hartlib.layout import tables_sml  # noqa: E402
 from hartlib.layout import head_lamps, wiring  # noqa: E402
+from hartlib.layout.levels import LOWER, LOWER_TEXT  # noqa: E402
 from hartlib.core.errors import FactsError  # noqa: E402
 
 hartlib.root.use("docs/wiring/scripts")
@@ -141,14 +142,15 @@ def checkbox(detector_node: int, block: int, node: int) -> str:
 class Data:
     def __init__(self) -> None:
         index = devices.load()
-        self.by_name = {(r.layer, r.user_name): r for r in index if r.level == 1}
-        self.detector_of = {r.blocks: r for r in index if r.level == 1 and r.layer == "occupancy" and r.blocks}
-        self.block_ends = {r.user_name: run_ends(r.id) for r in index if r.level == 1 and r.layer == "block" and r.id}
-        self.masts = [m for m in read_csv(level_masts.PATH) if m["level"] == "1"]
+        self.by_name = {(r.layer, r.user_name): r for r in index if r.level == LOWER}
+        lower = [r for r in index if r.level == LOWER]
+        self.detector_of = {r.blocks: r for r in lower if r.layer == "occupancy" and r.blocks}
+        self.block_ends = {r.user_name: run_ends(r.id) for r in lower if r.layer == "block" and r.id}
+        self.masts = [m for m in read_csv(level_masts.PATH) if m["level"] == LOWER_TEXT]
         self.switch_rows = [
             s
             for s in railroad_facts.read_switch_rows(railroad_facts.Sources.under().switches)
-            if s.level == 1 and s.os_block
+            if s.level == LOWER and s.os_block
         ]
         names = mast_names(index)
         self.logic = load_keyed(LOGIC, names)
