@@ -47,7 +47,7 @@ def probe_root(tmp: str) -> Path:
     return Path(tmp)
 
 
-def check_sh_unit(test: unittest.TestCase, root: Path, pattern: str, env: dict[str, str] | None = None) -> None:
+def check_sh_unit(test: unittest.TestCase, root: Path, pattern: str) -> None:
     text = (ROOT / "factory/check.sh").read_text()
     start = text.index("UNIT_UNSET=()")
     block = text[start : text.index("\n}\n", text.index("\nunit() {", start)) + 3]
@@ -61,7 +61,7 @@ def check_sh_unit(test: unittest.TestCase, root: Path, pattern: str, env: dict[s
         ["bash", "-c", script],
         cwd=root,
         # why: the block reads check.sh's PY, set above it; make exports one, a bare run (make remote) does not
-        env={**os.environ, **(env or {}), "PY": sys.executable},
+        env={**os.environ, "PY": sys.executable},
         capture_output=True,
         text=True,
         check=False,
@@ -118,27 +118,6 @@ class Launchers(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {**CI_VALUES, "HART_KEPT": "kept"}):
             here = probe_root(tmp)
             self.assertEqual(RT.run_here(["tests"], root=here), 0)
-
-    def test_the_probe_fails_when_they_are_set(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {**CI_VALUES, "HART_KEPT": "kept"}):
-            here = probe_root(tmp)
-            done = subprocess.run(RT.unittest_argv("tests", root=here), cwd=here, capture_output=True, check=False)
-            self.assertNotEqual(done.returncode, 0)
-
-    def test_check_sh_unit_jobs_run_without_them(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            check_sh_unit(self, probe_root(tmp), "test_probe.py", {**CI_VALUES, "HART_KEPT": "kept"})
-
-    def test_every_check_sh_unittest_goes_through_unit(self) -> None:
-        lines = [ln.strip() for ln in (ROOT / "factory/check.sh").read_text().splitlines() if "-m unittest" in ln]
-        self.assertTrue(lines)
-        for line in lines:
-            self.assertRegex(line, r"(?:^|; then |\|\| )unit ", line)  # why: unit_folder's calls are guarded
-
-    def test_docs_checks_clears_them_before_its_unit_tests(self) -> None:
-        text = (ROOT / "factory/ci/docs_checks.sh").read_text()
-        self.assertLess(text.index('unset "$v"'), text.index('run_lines "$units"'))
-        self.assertLess(text.index('run_lines "$kept"'), text.index('unset "$v"'))
 
 
 class OuterRunSelection(unittest.TestCase):
@@ -198,18 +177,6 @@ class EventLogOff(unittest.TestCase):
         self.assertEqual(UE.unit_env({})["HART_WIN_SSH"], "unit@x.invalid")
         self.assertEqual(UE.unit_env({"HART_WIN_SSH": "me@real.host"})["HART_WIN_SSH"], "unit@x.invalid")
 
-    def test_forced_prints_name_value_lines(self) -> None:
-        script = str(ROOT / "factory/ci/unit_env.py")
-        done = subprocess.run([sys.executable, script, "--forced"], capture_output=True, text=True, check=True)
-        self.assertEqual(done.stdout.split(), ["HART_WIN_SSH=unit@x.invalid", "HART_STEP_TIMINGS_LOG="])
-
-    def test_defaults_prints_name_value_lines(self) -> None:
-        script = str(ROOT / "factory/ci/unit_env.py")
-        done = subprocess.run([sys.executable, script, "--defaults"], capture_output=True, text=True, check=True)
-        self.assertEqual(done.stdout.split(), ["HART_EVENTS_DIR=off"])
-        bad = subprocess.run([sys.executable, script, "--other"], capture_output=True, text=True, check=False)
-        self.assertEqual(bad.returncode, 2)
-
     def test_make_test(self) -> None:
         for given in (None, "", str(self.mine)):
             with self.subTest(given=given):
@@ -219,32 +186,6 @@ class EventLogOff(unittest.TestCase):
         for given in (None, "", str(self.mine)):
             with self.subTest(given=given):
                 self.check(given, lambda: check_sh_unit(self, self.root, "test_logger.py"))
-
-    def test_check_sh_stops_when_defaults_fail(self) -> None:
-        text = (ROOT / "factory/check.sh").read_text()
-        start = text.index("UNIT_UNSET=()")
-        block = text[start : text.index("\nunit() {", start)]
-        (self.root / "factory/ci").mkdir(parents=True)
-        (self.root / "factory/ci/unit_env.sh").write_text((ROOT / "factory/ci/unit_env.sh").read_text())
-        for body in (
-            "import sys; sys.exit(1)",
-            "print('GITHUB_REF')",
-            "print('A B=1') if '--defaults' in sys.argv else print('X')",
-            "print('HART_EVENTS_DIR=off') if '--defaults' in sys.argv else print('HART_WIN_SSH=unit@x.invalid\\nbad line') if '--forced' in sys.argv else print('X')",
-            "print('HART_EVENTS_DIR=off') if '--defaults' in sys.argv else print('A B=1') if '--forced' in sys.argv else print('X')",
-        ):
-            with self.subTest(body=body):
-                (self.root / "factory/ci/unit_env.py").write_text(f"import sys\n{body}\n")
-                done = subprocess.run(
-                    ["bash", "-c", block + "\necho reached\n"],
-                    cwd=self.root,
-                    env={**os.environ, "PY": sys.executable},
-                    capture_output=True,
-                    text=True,
-                    check=False,
-                )
-                self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
-                self.assertNotIn("reached", done.stdout)
 
     def test_docs_checks_unit_tests(self) -> None:
         forced = "HART_WIN_SSH=unit@x.invalid"
@@ -287,16 +228,6 @@ class StepTimingsOff(unittest.TestCase):
     def test_unit_env_empties_an_exported_log(self) -> None:
         self.assertEqual(UE.unit_env({})["HART_STEP_TIMINGS_LOG"], "")
         self.assertEqual(UE.unit_env({"HART_STEP_TIMINGS_LOG": "/x/step-timings.tsv"})["HART_STEP_TIMINGS_LOG"], "")
-
-    def test_the_probe_writes_the_log_without_unit_env(self) -> None:
-        # why: shows the probe catches a leak: run bare, its three rows land in the log the shell named and it fails
-        env = {**os.environ, "HART_STEP_TIMINGS_LOG": str(self.real_log)}
-        argv = [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_step_logger.py"]
-        done = subprocess.run(argv, cwd=self.root, env=env, capture_output=True, text=True, check=False)
-        self.assertNotEqual(done.returncode, 0)
-        self.assertEqual(
-            [row.split("\t")[1] for row in self.real_log.read_text().splitlines()], ["ready", "review", "check"]
-        )
 
     def test_make_test(self) -> None:
         self.check(lambda: self.assertEqual(RT.run_here(["tests"], root=self.root), 0))

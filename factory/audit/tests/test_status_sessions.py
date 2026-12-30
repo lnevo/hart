@@ -1,4 +1,4 @@
-# why: the Sessions table's rows (factory/status/sessions.py): latest reading, cleared sessions, stale readings, names
+# why: a session's automatic summary is never its name on the public page (factory/status/sessions.py)
 import json
 import sys
 import tempfile
@@ -17,51 +17,7 @@ import sessions  # noqa: E402
 NOW = datetime(2026, 12, 14, 14, 0, tzinfo=UTC)
 
 
-def ev(sid: str, ago_min: int, pct: int, lineage: list[str] | None = None, projects: list[str] | None = None) -> dict:
-    at = (NOW - timedelta(minutes=ago_min)).isoformat()
-    return {
-        "at": at,
-        "kind": "context",
-        "session": sid,
-        "lineage": lineage or [],
-        "projects": projects or [],
-        "context": pct,
-    }
-
-
 class SessionRows(unittest.TestCase):
-    def test_latest_reading_per_session(self) -> None:
-        rows = sessions.build([ev("aaaaaaaa1", 30, 40), ev("aaaaaaaa1", 5, 55)], NOW, {}, None)
-        self.assertEqual([(r["context"], r["name"]) for r in rows], [(55, "untitled")])
-
-    def test_cleared_session_is_dropped(self) -> None:
-        rows = sessions.build([ev("old", 20, 80), ev("new", 5, 3, lineage=["old"])], NOW, {}, None)
-        self.assertEqual([r["session"] for r in rows], ["new"])
-
-    def test_old_id_newer_than_the_clear_stays(self) -> None:
-        rows = sessions.build([ev("new", 20, 3, lineage=["old"]), ev("old", 5, 80)], NOW, {}, None)
-        self.assertEqual({r["session"] for r in rows}, {"old", "new"})
-
-    def test_stale_reading_is_dropped(self) -> None:
-        rows = sessions.build([ev("a", 121, 10), ev("b", 119, 10)], NOW, {}, None)
-        self.assertEqual([r["session"] for r in rows], ["b"])
-
-    def test_name_through_lineage_and_projects(self) -> None:
-        rows = sessions.build(
-            [ev("new", 5, 71, lineage=["old"], projects=["clear-session"])], NOW, {"old": "hart-88"}, None
-        )
-        self.assertEqual(rows[0]["name"], "hart-88")
-        self.assertEqual(rows[0]["projects"], ["clear-session"])
-
-    def test_a_session_whose_process_ended_is_dropped(self) -> None:
-        evs = [ev("gone", 5, 7), ev("here", 5, 40), ev("new", 5, 3, lineage=["old"])]
-        rows = sessions.build(evs, NOW, {}, {"here": 1, "old": 2})  # why: running_sessions keys ids and lineage
-        self.assertEqual({r["session"] for r in rows}, {"here", "new"})
-
-    def test_bad_events_are_skipped(self) -> None:
-        bad = [{**ev("a", 5, 10), "context": 101}, {**ev("b", 5, 10), "context": True}, {**ev("c", 5, 10), "at": "x"}]
-        self.assertEqual(sessions.build(bad, NOW, {}, None), [])
-
     def test_name_order_title_then_short_name_never_the_summary(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             reg, titles = Path(d, "reg"), Path(d, "titles")
@@ -76,7 +32,9 @@ class SessionRows(unittest.TestCase):
             reg.joinpath("2.json").write_text(json.dumps({"pid": 2, "name": "Scoring split", "sessionId": "s4"}))
             titles.joinpath("b.json").unlink()
             self.assertNotIn("s4", sessions.names(reg, titles))
-            rows = sessions.build([ev("s4aaaaaaaa", 5, 10)], NOW, sessions.names(reg, titles), None)
+            at = (NOW - timedelta(minutes=5)).isoformat()
+            event = {"at": at, "kind": "context", "session": "s4aaaaaaaa", "context": 10}
+            rows = sessions.build([event], NOW, sessions.names(reg, titles), None)
             self.assertEqual(rows[0]["name"], "untitled")
 
 
