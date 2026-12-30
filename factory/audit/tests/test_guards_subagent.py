@@ -9,6 +9,10 @@ import unittest
 from pathlib import Path
 
 from guards_case import GIT_ONLY_PATH, ROOT, call, load, mock_env, run
+import hartlib.root
+
+hartlib.root.use(".claude/hooks")
+import subagent_git  # noqa: E402
 
 SUBAGENT_GUARD = ROOT / ".claude/hooks/subagent_guard.py"
 GUARD = load(SUBAGENT_GUARD, "hart_subagent_guard_inproc")
@@ -47,7 +51,14 @@ class SubagentGuard(unittest.TestCase):
                 self.assertNotEqual(problem(command), "")
         self.assertEqual(problem("grep -n land Makefile"), "")
         self.assertEqual(start("grep -n land Makefile"), 0)
-        for command in ("make highball PR=12", "make highball-wait PR=12", "python3 factory/ship.py highball 12"):
+        for command in (
+            "make highball PR=12",
+            "make highball-wait PR=12",
+            "python3 factory/ship.py highball 12",
+            "make takeover PROJECT=x",
+            "python3 factory/agent/lanes.py takeover x",
+            "python3 factory/agent/takeover_resync.py . wiki/projects/p.md --name n --at x",
+        ):
             with self.subTest(command=command):
                 self.assertEqual(start(command), 2)
         for command in ("make ready TITLE=x BODY_FILE=b.md", "make wt TOPIC=x", "python3 factory/ship.py wt land-x"):
@@ -395,6 +406,26 @@ class SubagentGuard(unittest.TestCase):
                 done = call(SUBAGENT_GUARD, text)
                 self.assertEqual((done.returncode, done.stdout), (0, ""), text)
         self.assertEqual(start("make land PR=12"), 2)
+
+
+class HookParts(unittest.TestCase):
+    def test_a_graphql_query_reads_and_a_field_on_a_rest_endpoint_writes(self) -> None:
+        self.assertFalse(subagent_git.gh_api_writes(["graphql", "-f", "query=query{viewer{login}}"]))
+        self.assertTrue(subagent_git.gh_api_writes(["graphql", "-f", "query=mutation{x}"]))
+        self.assertTrue(subagent_git.gh_api_writes(["repos/o/r/issues", "-f", "title=x"]))
+        self.assertFalse(subagent_git.gh_api_writes(["user"]))
+        self.assertTrue(subagent_git.gh_api_writes(["-X", "POST", "user"]))
+
+    def test_the_script_word_comes_after_options_and_their_values(self) -> None:
+        self.assertEqual(1, GUARD.script_index("python3", ["-u", "x.py"]))
+        self.assertEqual(2, GUARD.script_index("python3.11", ["-W", "ignore", "x.py"]))
+        self.assertEqual(1, GUARD.script_index("bash", ["-x", "t.sh"]))
+
+    def test_inline_code_gives_minus_one(self) -> None:
+        self.assertEqual(-1, GUARD.script_index("python3", ["-c", "print(1)"]))
+
+    def test_a_redirect_inside_quotes_stays(self) -> None:
+        self.assertIn("'a 2>&1 b'", GUARD.strip_harmless_redirects("echo 'a 2>&1 b' x"))
 
 
 if __name__ == "__main__":
