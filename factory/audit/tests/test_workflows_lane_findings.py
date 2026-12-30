@@ -223,6 +223,57 @@ class LaneFindings(LaneCase):
             "2 finding(s): 0 confirmed, 0 plausible, 0 wrong by finding-verifier, 2 nits not verified", lane["reviewed"]
         )
 
+    # why: a Codex review's findings put in an apply lane's brief were work to do, with no finding-verifier
+    CLEAN = {"findings": [], "head": "a" * 40}
+    LOW = {**LANE, "files": ["wiki/x.md"], "risky": False}
+
+    def test_outside_findings_are_verified_at_any_depth_and_only_verified_ones_are_fixed(self) -> None:
+        nit = {**FINDING, "severity": "nit", "summary": "outside nit"}
+        wrong = {**FINDING, "summary": "outside wrong"}
+        fix = {"pr": 5, "head": "b" * 40, "files": ["wiki/x.md"], "summary": "s", "left": ""}
+        for lane in (self.LOW, RISKY):
+            with self.subTest(files=lane["files"]):
+                out = self.run_lane(
+                    {
+                        "review": {"findings": [FINDING], "head": "a" * 40},
+                        "verify": [verdict("CONFIRMED"), verdict("CONFIRMED"), verdict("WRONG")],
+                        "fix": fix,
+                        "re-review": {"findings": [], "head": "b" * 40},
+                    },
+                    {**lane, "findings": [nit, wrong]},
+                )
+                verify = [c for c in out["calls"] if c["label"].startswith("verify")]
+                self.assertEqual(3, len(verify))
+                self.assertTrue(all(c["agentType"] == "finding-verifier" for c in verify))
+                prompt = next(c for c in out["calls"] if c["label"].startswith("fix"))["prompt"]
+                self.assertIn("2. outside nit (", prompt)
+                self.assertNotIn("outside wrong", prompt)
+                got = out["result"][0]
+                self.assertTrue(got["ready"], got)
+                self.assertIn("3 finding(s): 2 confirmed, 0 plausible, 1 wrong", got["reviewed"])
+                self.assertNotIn("not verified", got["reviewed"])
+
+    def test_a_check_only_lane_whose_outside_findings_are_all_wrong_needs_no_change(self) -> None:
+        lane = {**self.LOW, "checkOnly": True, "findings": [FINDING]}
+        out = self.run_lane({"review": self.CLEAN, "verify": verdict("WRONG")}, lane)
+        self.assertEqual(["review", "verify"], [c["label"].split(" ")[0] for c in out["calls"]])
+        got = out["result"][0]
+        self.assertTrue(got["ready"] and got["noChange"], got)
+        self.assertIn("Reviewed, no change needed.", got["left"])
+
+    def test_an_outside_finding_with_no_verdict_stops_the_lane(self) -> None:
+        got = self.run_lane({"review": self.CLEAN}, {**self.LOW, "findings": [FINDING]})["result"][0]
+        self.assertFalse(got["ready"])
+        self.assertEqual("review incomplete: 1 finding(s) not verified (verifier returned nothing)", got["stop"])
+
+    def test_a_malformed_findings_field_stops_the_lane_before_the_review(self) -> None:
+        for bad in ("text", None, [None], [{**FINDING, "severity": "high"}], [{**FINDING, "summary": ""}]):
+            with self.subTest(bad=bad):
+                out = self.run_lane({"review": self.CLEAN}, {**self.LOW, "findings": bad})
+                self.assertEqual([], out["calls"])
+                self.assertFalse(out["result"][0]["ready"])
+                self.assertIn("findings field is not a list", out["result"][0]["stop"])
+
     # why: lane LE-10: an empty review that never ran (H-A, #2483) read as 0 findings; its head tells the two apart
     NOT_RUN: tuple[dict, ...] = (
         {"findings": []},

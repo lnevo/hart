@@ -12,6 +12,7 @@ sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().p
                 if (p / "tools/hartlib/src").is_dir()][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
+from hartlib.layout import levels  # noqa: E402
 from hartlib.layout import railroad  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 
@@ -32,7 +33,7 @@ def lower_level_rows(path: Path = SWITCHES) -> list[railroad.SwitchRow]:
         rows = railroad.read_switch_rows(path)
     except railroad.FactsError as exc:
         raise railroad.FactsError(f"{path}: {exc}") from exc
-    return [row for row in rows if row.level == 1]
+    return [row for row in rows if row.level == levels.LOWER]
 
 
 def secondary_os_blocks(path: Path = SWITCHES) -> set[str]:
@@ -117,7 +118,7 @@ def _check() -> int:
     expected_os = {
         row.user_name
         for row in devices.load(DEVICES)
-        if row.level_cell == "1" and row.layer == "block" and row.role in ("os", "xover_corner")
+        if row.level_cell == levels.LOWER_TEXT and row.layer == "block" and row.role in ("os", "xover_corner")
     }
     found = {t.get("blockname") for t in root.iter("layoutturnout")}
     missing = sorted(expected_os - found)

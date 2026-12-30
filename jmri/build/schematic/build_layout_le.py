@@ -159,7 +159,6 @@ from le_tables import (  # noqa: E402,F401  re-exported: callers and tests read 
 )
 
 PANEL_ITEMS = panel_items.ITEMS  # the panel's own items (hartlib.layout.hand_lists.PANEL_ITEMS)
-TEMPLATE_PANEL = "HART Railroad"  # the panel's name
 RETIRED_TRIAL = "the viewing trials (tables_layout.xml, tables_layout_staging.xml) are retired: build with as_live=True"
 
 # The window the panel opens in at 100% zoom (the page's le_window, derived from preferences.json[main_upper]'s
@@ -457,7 +456,7 @@ def _panel_element(P: Any, items: Any, d: _Drawing) -> ET.Element:
         attrs, options = panel_items.panel_attributes(items)
     except panel_items.ItemsError as exc:
         raise BuildError(f"panel items: {exc}") from exc
-    return d.le_mod.to_xml(P, TEMPLATE_PANEL, attrs, options)
+    return d.le_mod.to_xml(P, tables.MAIN_PANEL_NAME, attrs, options)
 
 
 def _place_items(panel_el: ET.Element, P: Any, items: Any, base_ix: set[int], d: _Drawing) -> dict[str, Any]:
@@ -554,7 +553,7 @@ def run(argv: Sequence[str] | None, cached: contextlib.ExitStack) -> int:
         print(f"ERROR: {exc}")
         return 1
     _, le_mod, _ = plugin()
-    print(f"panel {TEMPLATE_PANEL!r}: {le_mod.summary(P)}")
+    print(f"panel {tables.MAIN_PANEL_NAME!r}: {le_mod.summary(P)}")
     print(
         f"  built on {BASE_NAME}; nothing written (jmri/build/schematic/build_tables.py writes "
         f"{core_paths.rel(paths.REPO_TABLES_XML)})"

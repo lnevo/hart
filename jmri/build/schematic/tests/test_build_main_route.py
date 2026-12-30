@@ -279,7 +279,7 @@ class StagingLines(unittest.TestCase):
 
         try:
             cls.overrides = M.layer_files.read("plan_overrides", "lower", M.pd.DATA)
-            cls.g, cls.node_ref = M.prepared(cls.overrides, "lower", M.LOWER_LEVEL_GRAPH)
+            cls.g, cls.node_ref = M.prepared(cls.overrides, "lower")
         except bl.BuildError as exc:
             raise unittest.SkipTest(str(exc))
         cls.plan = M.Plan(cls.g, cls.node_ref)
