@@ -178,7 +178,6 @@ HARTLIB_OTHER = {
     "hand_lists": "the owner's hand lists: block overrides, main lines and the parked USS board",
     "hand_tables": "the railroad names in the data masters and the list of tables in code that hold railroad data",
     "drawing_keys": "which device each piece of the drawing is, keyed by device ID",
-    "film_pace": "the pace of the panel and schematic films",
     "screenshot": "a page's picture at desktop and phone width, and the Chrome it runs",
     "files": "an atomic file write and the list of tracked files",
     "fingerprint": "a sha256 key for any inputs, a deletable local cache and the committed sha256 list",

@@ -24,7 +24,7 @@ Close-out report (criterion 18): https://claude.ai/artifact/GZ4mbfUchG3Tkav1qrQT
 - No manual rescore (owner): the daily ratchet records the scores.
 - Phase 2 (owner D1214-30a6): H1 is done; H2 and K are parked, saved, to be revisited with a packaging decision; J, M-a, Control and Jython stay parked.
 - Last step: main is tagged `clean-baseline-20261214` after this page lands, and `FLOOR_TAG` points at it in its own PR (high review). The tag lifts the freeze (D1213-c873) and switches on Rework after landing.
-- Follow-ups, none a lane yet: the land path refuses a PR the owner holds and stops a land job at hand-over (#2551 incident); a review of `hartlib.layout`'s 51 published modules; repeats per PR as a measure; CF2b (one PR-list reader, the work-state module); slimming the four film and evolution test files Step 1b restored; `without_track_word` has no caller.
+- Follow-ups, none a lane yet: the land path refuses a PR the owner holds and stops a land job at hand-over (#2551 incident); a review of `hartlib.layout`'s 51 published modules; repeats per PR as a measure; CF2b (one PR-list reader, the work-state module); `without_track_word` has no caller.
 
 ## Retro
 
@@ -153,7 +153,7 @@ Targets confirmed by the owner at the 12-11 replan (Q1 to Q5); `make trim-score`
 | 1b | Owner cuts from the cut report in one PR: parked code to `archive/` (5068), promo videos (31af), Pi upgrade tools archived (d9b9), the 13 dead names (7565), the two login installers (b378), film tests to one smoke test each (3f88) | tool-fixer | step 1, G0d | | Branch `agent/claude/rt-1b-3`; waits on G0d |
 | C-Factory | Step 2, one PR at a time | process-engineer, high review | LE-16, LE-17, LE-20 | | |
 | W1, W2 | `domains.toml` paths by subject (D13); `docs/data` to `factory/data/` and Layout's data folder | docs-keeper, data-lane | step 1 | | |
-| M-a, J, H, K | Site tests and `film_pace`; CPython tools and speedmatch out of the scripts folder; H1 then H2 (`hartlib.ops`, `hartlib.layout` out of `tools/`); Site reads published, baseline to 40 | tool-fixer | step 2 | | Phase 2, parked for re-evaluation (D1213-83c9) |
+| M-a, J, H, K | Site tests; CPython tools and speedmatch out of the scripts folder; H1 then H2 (`hartlib.ops`, `hartlib.layout` out of `tools/`); Site reads published, baseline to 40 | tool-fixer | step 2 | | Phase 2, parked for re-evaluation (D1213-83c9) |
 | X1, X2, X5 | `cats_panel.py`, then `device_map_staging.py` and `device_map_masts.py`; 700-line files | schematic-builder | beside the moves | #2543, #2566 | X1 merged (cats_panel.py 800 to 148, three modules); X2+X5 #2566 in review |
 | Control, Jython | Step 4, alone; coverage proof kept; operating flag clear | tool-fixer | step 3 | | Phase 2, parked for re-evaluation (D1213-83c9) |
 | Close | Lower the F3 ceiling; criterion 18's report, with a value and cost line per phase-2 lane | lead | CF2 | | |

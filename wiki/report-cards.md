@@ -7,7 +7,7 @@ The status portal (www.hartrailroad.com/status/work/) and the admin pages show t
 | Card | Label now | In the nightly run |
 |---|---|---|
 | Project overall | `v6` | yes |
-| Code quality | `v2` | yes |
+| Code quality | `v3` | yes |
 | Data | `v2-repo` | yes |
 | Website UX | `v2-nightly` | yes, from 2026-12-27 |
 | Agent experience | `v4` | yes, scored since D1228-3300 |
@@ -44,9 +44,9 @@ The status portal (www.hartrailroad.com/status/work/) and the admin pages show t
 ## Code quality
 
 - One area: the line-weighted grade point of the `.py`, `.js` and `.sh` files, times 2.5.
-- Each file starts at 4 and loses points for size. A Python file also loses them for habits, no test, long or untyped functions and some lint findings.
+- Each file starts at 4 and loses points for size. A Python file also loses them for habits, long or untyped functions and some lint findings.
 - Tests, archived and third-party code, and the parked scripts the rubric lists are not graded.
-- `v2` is also the method of the old points, so the change runs on from them.
+- A file with no test loses nothing for that (owner, 2026-12-30). `v2`, the method of the old points, took 0.1 off, so `v3` starts a new line.
 
 ## Data
 
