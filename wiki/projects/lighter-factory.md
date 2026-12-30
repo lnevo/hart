@@ -67,11 +67,9 @@ Round 1 is analysis, proposals and the small rule cuts. It removes no data and n
 
 Sub-projects 1 to 3:
 
-- `make ready` never runs `factory/ci/guards.sh`.
 - A "Send a ticket" ticket shows only at a session's start and in `make orient`, the line does not name `make ticket-done`, and it drops after 3 days.
 - `nx_contract.py` still holds masts 2035 and 2036 under its parked exemption.
 - `repository-guide.html` has no row for `levels.csv`.
-- R21 has no test, hook or check enforcer left.
 - News and session titles still block LAN addresses.
 - `make test` picks a Python without `docx` for the ops tests.
 - Nothing checks that a data master is among the `data-schemas` inputs.
@@ -83,11 +81,16 @@ Sub-projects 1 to 3:
 - No report lists a master car that is missing from the live STS.
 - Whether the cuts moved a report-card score shows in the nightly run of 2026-12-30.
 
+- Decision ids left in paths other work had open (31): `.claude/hooks/` (6), `.github/workflows/check.yml:27,295`, `tools/hosts/` (7), `www/scripts/deploy_hartrailroad.sh` and the build-times feed. `deploy_hartrailroad.sh:144` and `check.yml:27,295` still say the report cards are not scored; they are scored nightly.
+- Three API jobs were queued and never launched before the queue was retired: `50-ci-step-timings`, `51-ci-pattern-sweep` and `64-audit-site` in `~/.cache/hart/api-jobs/queue/`.
+- Guard forms the high review named and the lead declined as beyond a plain direct mistake: the flag file's name in other capitals or written through `uniq` or a trace option, a filename attached to curl's `-T`, a grouped pipeline into `gh pr comment`, `git push --repo=origin +HEAD:refs/heads/main`, and `gh pr -R owner/repo checkout`.
+- `make land` on a draft: a PR behind main still needs a second `make land`; the wait is not shown to other sessions.
+- The clear-self waiter's input-line check gave up 11 times in a week, 9 in one session; the cause was not found.
+- Build Times page: "Checks after merging" still includes waiting when waiting is off, the security scan has no time in the feed, and the merge segments start on 2026-12-24.
+- Not measured since the plain guards went live on 2026-12-30: guard refusals in 7 days (332 at the start).
+
 From the outside reviews of 2026-12-30 (Neon and Astra, both 5 of 10 for "the factory stays out of the way"; reports in the owner's jobs folder `outsider-review-1230`), agreed with the owner and not started:
 
-- A read-only audit of `make ready` and `make land` (`factory/ship*.py`) for debt, then the cleanup.
-- Move the railroad tests out of `factory/audit/tests/` to the code they test, then list what is left as a prune list for the owner.
-- A read-only audit with two questions. Transparency: what an agent must still run by hand for capacity, sessions, housekeeping and report cards, and what would make each automatic. Decisions: which recorded decisions act as standing rules (decision ids were cited 243 times in 79 current files, 128 in code), which repeat a withdrawn ruling, and a proposed cut. The owner picks from the list.
 - The dashboards and report cards stay (owner). No nightly test run (owner).
 - Not checked: a real publish against an STS since the `sts-helpers` changes, a real deploy since #3707, the `/admin/super/` context panel in a browser.
 
@@ -119,3 +122,13 @@ Wiring and names, 2026-12-30: the unused main nodes are gone (#3672). Every sign
 Website split, 2026-12-30: the site stays in this repo and takes its railroad data only from `site-package/`, which `make site-package` builds (#3629). The folder also holds the listed documents, logos and remote profile (#3637) and the numbers shown in pages (#3643). A separate repo is not planned.
 
 Evening of 2026-12-30: a full `make check`, `make panels CHECK=1` and a site build ran on main after the deletions; panels and site passed, and `make check` now runs ruff, mypy and the portal step on the repo's Python (#3718). A second publish sends a car the running STS does not list, and its photo is written only for the Mac's own STS (`sts-helpers` #13 and #14, pins #3721, #3723). CI checks the lower level desk addresses and desk discipline in `layout-facts` (#3720). Housekeeping archives and removes old comments on #2780 (#3727); the archive is `~/.local/share/hart/crew-channel-archive/`. After the outside reviews: the coordinate skill went from 7,377 to 2,190 words with the fewer-hands rule (#3731), a session hears about its context once, at 70% (#3730), session start leaves cleanup to housekeeping (#3732), the UX rubric is one file with the same scores (#3734), and `make ready` also runs tests that reach a change through imports, with a fallback when the choice fails (#3736; it misses a script run by path). Code and tests on main at 15:00: 310,878 lines (factory 73,694).
+
+Night of 2026-12-30: the guard-evasion parsers are retired and one small module, `command_line.py`, serves the kept guards for the layout, privacy and the main checkout (#3739; two Codex rounds, 21 of 33 findings fixed). `make ready` ships a submodule pin, replaces the PR body on a rerun, scans only changed files for public text and lists golden differences without stopping; the fix-forward ledger, the `gh` allow-list, the test-chooser fallback and `AGENT=` are gone (#3743). `make land PR=<n>` waits for a draft's `check`, arms the merge and waits for it; agents no longer run `make capacity`, `make inflight`, `make wt-rm` or `make wt-submodules` by hand; a clear with a recap keeps the tab title; R21 says tests and controls may be removed without asking, except the report cards and build times; the API job queue is retired (#3750). Decision records are history: nothing tells an agent to cite an id, and the citations went from 434 to 131 (#3746). 30 railroad test files moved next to their code (#3740) and 17 worthless tests were deleted (#3744). The public pages say which changes get an independent review (#3738). A late lane is no longer an admin alert and keeps its label on the duty board (#3742). Up Next leaves out the crew channel PR (#3749). The Build Times page is reworked in plain language with an "Include waiting" box and a stacked chart of the stages (#3748). The hook that copies a project page's waiting questions into the tray stays (owner).
+
+Lines of Python, shell, JavaScript and make, counted the same way at each point (factory is `factory/` and `.claude/`; the railroad is the rest outside `archive/` and `external/`):
+
+| End of day | Factory code | Factory tests | Railroad code | Railroad tests | Total |
+|---|---|---|---|---|---|
+| 2026-12-23 | 67,800 | 83,700 | 140,600 | 110,800 | 403,000 |
+| 2026-12-28 | 42,500 | 61,300 | 147,400 | 112,500 | 363,700 |
+| 2026-12-30 18:00 | 38,100 | 22,800 | 147,100 | 101,800 | 309,800 |
