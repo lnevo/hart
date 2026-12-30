@@ -102,6 +102,6 @@
     "admin/ops/index.html": {"class": "hobby", "note": "Transportation office for the model railroad: crew call and VPN invites. Sample figures on the page are marked."},
     "admin/signals/index.html": {"class": "hobby", "note": "Signals and network office for the model railroad."},
     "admin/rules/index.html": {"class": "hobby", "note": "Rule book for running the model railroad, including which rules have an enforcer."},
-    "admin/orgchart.html": {"class": "hobby", "note": "Organization chart of the model railroad's offices."}
+    "admin/system-map.html": {"class": "hobby", "note": "System Map of how the model railroad's work is done."}
   }
 }

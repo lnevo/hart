@@ -20,7 +20,7 @@ PAGES = (
     "super/index.html",
     "rules/index.html",
     "signals/index.html",
-    "orgchart.html",
+    "system-map.html",
 )
 # why: a number with a time unit, or a build-row array with a bare number, on a line that talks about a build or check
 LITERAL = re.compile(r"(?<![\w.$-])\d+(?:\.\d+)?\s?(?:s|sec|min|minutes|seconds)\b(?!-)", re.I)
