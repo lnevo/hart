@@ -1859,7 +1859,7 @@ function insideOf(id, per, def) {
   const also = id === "push" ? more([["Bringing in main", "Only when both changed the same file.", "ready-merge-main"]])
     : id === "golden" ? more(BASE.concat(GOLDEN)) : [];
   if (id === "wait") {
-    const rows = more([["All waiting in one sending", "Start to finish.", "ready-wait"], ["Held: no room", "Each hold of 30 seconds or more.", "waits", "capacity"], ["Held: Mac too busy", "Each hold of 30 seconds or more.", "waits", "load"]]);
+    const rows = more([["All waiting in one sending", "Start to finish.", "ready-wait"], ["Held: no room", "One hold; short ones are not recorded.", "waits", "capacity"], ["Held: Mac too busy", "One hold; short ones are not recorded.", "waits", "load"]]);
     return { rows, note: rows.length ? "" : "This stop has no tasks inside it. Its time is in the stops table." };
   }
   if (id === "review") also.push(...more([["Rounds that check", "One round, start to end.", "review-time", "check"], ["Rounds that fix", "One round, start to end.", "review-time", "fix"], ["Rounds that apply", "One round, start to end.", "review-time", "apply"]]));
