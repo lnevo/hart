@@ -395,7 +395,11 @@ html.night #latency .chart svg{background:var(--hq-0b141c)}
 html.night #latency .axes .y-axis,html.night #latency .axes .x-axis{color:var(--hq-e7dcc8)}
 html.night body{background:linear-gradient(var(--hq-rgba-18-22-28-p80),var(--hq-rgba-18-22-28-p90)),url("/status/shared/schematic-bg.jpg") center top/cover fixed,var(--hq-12161c)}
 /* The key lamp shows the healthy colour of the map, not the palette colour. */
-#mesh .key i:not(.stop){background:var(--lamp-ok)}
+#mesh .key i:not([class]){background:var(--lamp-ok)}#mesh .key .warned{background:var(--lamp-warn)}#mesh .key .unread{background:var(--hq-8099a9)}
+/* A line or lamp keeps its own colour while its reading is healthy; a warning, a fault or no reading (hartNodeInfo) replaces it. */
+.map path.warn{stroke:var(--hq-efc376)}.map path.bad{stroke:var(--hq-ff8278)}.map path.none{stroke:var(--hq-8099a9)}
+html .map .node.warn i{background:var(--hq-efc376);box-shadow:0 0 0 .35em var(--hq-1b1511),0 0 0 .45em var(--hq-bea080)}
+html .map .node.none i{background:var(--hq-8099a9);box-shadow:0 0 0 .35em var(--hq-1b1511),0 0 0 .45em var(--hq-567581)}
 /* Mesh tab: the status page's mesh drawing (/status/shared/mesh.js), coloured through this page's tokens, light and dark. */
 #meshnet{--fg:var(--hq-eef1ed);--mute:var(--dim);--panel:var(--hq-16232e);--panel2:var(--hq-1c2730);--line:var(--hq-4a5f6e);--good:var(--lamp-ok);--warn:var(--gold);--bad:var(--red);--accent:var(--gold);--bg:var(--hq-0e161e);--f-head:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;--f-mono:var(--mono)}
 html:not(.night) #meshnet{--good:var(--hq-2e8b57);--fg:var(--hq-211b15);--panel:var(--hq-faf7f0);--panel2:var(--hq-ebdfca);--line:var(--hq-827460);--bg:var(--hq-ede7db)}
@@ -447,7 +451,7 @@ dialog.clients td,dialog.clients th{color:var(--fg);padding:.3em .5em;text-align
 </section>
 <section class="panel pad" id="channels"><h2>Wi-Fi channels</h2><p>Blue · Orbi &nbsp; <span class="gold">Gold · MT3000</span> &nbsp; Dashed · inferred backhaul &nbsp; Shaded · radar check (DFS)</p><div id="bands" class="charts"></div><details><summary>Radio table</summary><div class="scroll" id="radios"></div></details></section></div><div class="layout" id="mesh">
 <div class="panel">
-<div class="head"><h2>Mesh</h2><div class="key push"><span><i></i>Healthy</span><span><i class="stop"></i>Fault</span></div><button class="red" onclick="selectNode(13,true)">Sample · 1 fault · Backups ↗</button></div>
+<div class="head"><h2>Mesh</h2><div class="key push"><span><i></i>Healthy</span><span><i class="warned"></i>Warning</span><span><i class="stop"></i>Fault</span><span><i class="unread"></i>No reading</span></div><button>…</button></div>
 <div class="map" id="map"></div>
 <div class="foot"><span>Select a signal for details</span><span>Sample · 2 / 2 satellites good &nbsp; · &nbsp; 24 mesh clients &nbsp; · &nbsp; 4 train clients</span></div>
 </div>
@@ -527,8 +531,8 @@ const clients={
 const nodes=[
 ['Internet','18.4 ms',0,0,-1,'WAN|Up;Link|1 Gbps;Orbi report|Connected;Packet loss|0%'],
 ['Orbi router','1.2 ms',1,0,0,'WAN|1 Gbps;Packet loss|0%;Mesh clients|24 · 0 unplaced;Device table|26 incl. satellites;5 / 2.4 / wired / IoT|4 / 2 / 2 / 2'],
-['Satellite A','2.3 ms',2,0,1,'Backhaul|Good · 5 GHz;Hop|1;Packet loss|0%;5 / 2.4 / wired / IoT|3 / 2 / 1 / 2'],
-['Satellite B','3.6 ms',3,0,2,'Backhaul|Good · 5 GHz;Hop|2;Packet loss|0%;5 / 2.4 / wired / IoT|2 / 1 / 1 / 2'],
+['Satellite 1','2.3 ms',2,0,1,'Backhaul|Good · 5 GHz;Hop|1;Packet loss|0%;5 / 2.4 / wired / IoT|3 / 2 / 1 / 2'],
+['Satellite 3','3.6 ms',3,0,2,'Backhaul|Good · 5 GHz;Hop|2;Packet loss|0%;5 / 2.4 / wired / IoT|2 / 1 / 1 / 2'],
 ['MT3000','4 clients',4,0,3,'Train Wi-Fi|Up;Ping|4.1 ms;Packet loss|0%;2.4 / 5 GHz|Ch 11 / 149'],
 ['RPi-JMRI','5.8 ms',5,0,4,'Access point|Train Wi-Fi;mDNS|Resolves;Packet loss|0%;Worst hour · 24h|0% loss;JMRI|Running;CPU / RAM|14% / 42%;Disk used|36%'],
 ['JMRI','Running',6,0,5,'Web check|HTTP 200;Uptime|6d 04h;Layout connection|Active'],
@@ -540,7 +544,8 @@ const nodes=[
 ['LCOS','Online',7,1,11,'Last heartbeat|13:59:59 ET;Missed checks|0'],
 ['Backups','Overdue',1,2,8,'STS snapshot|19 d ago;Maximum age|14 days;Pi tables|2 d ago;DecoderPro roster|6 d ago;Operations Pro|6 d ago'],
 ['Deploys','Passed',2.5,2,8,'Site|Passed · 13:41;Windows|Passed · 13:40;RPi-JMRI|Passed · 13:38;Operating flag|Off'],
-['Pocket ID','Sign-in up',4,2,8,'Discovery|HTTP 200;Response|87 ms;Certificate expiry|58 days']]
+['Pocket ID','Sign-in up',4,2,8,'Discovery|HTTP 200;Response|87 ms;Certificate expiry|58 days'],
+['Satellite 2','—',3.9,1,1,'Backhaul|—']]
 const X=i=>60+125*nodes[i][2],Y=i=>80+130*nodes[i][3]
 let paths=''
 nodes.forEach(([name,v,x,y,p],i)=>{
@@ -549,10 +554,10 @@ let a=X(p),b=Y(p),c=X(i),d=Y(i)
 let path=b===d?'H'+c:'h35 l42 65 H'+(c-77)+' l42 65 H'+c
 if(i===8||i===10||i===13)path='h-31 l-19 22 v86 l19 22 H'+c
 
-paths+='<path d="M'+a+' '+b+path+'" stroke="'+(i===13?'#e77169':y===2?'#b39a6b':'#85cec6')+'"/>'
+paths+='<path data-node="'+i+'" class="none" d="M'+a+' '+b+path+'" stroke="'+(y===2?'#b39a6b':'#85cec6')+'"/>'
 })
 el('map').innerHTML='<svg viewBox="0 0 1000 410" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke-width="4" stroke-linejoin="round">'+paths+'</g></svg>'+['01  /  NETWORK & LAYOUT','02  /  COMPUTERS & LIGHTING','03  /  SERVICES'].map((s,i)=>'<small class="maplabel" style="top:'+(3+i*31.7)+'%">'+s+'</small>').join('')+
-nodes.map(([name,v,x,y,p],i)=>'<button class="node '+(i===13?'bad':'')+'" style="--x:'+X(i)/10+'%;--y:'+Y(i)/4.1+'%;--depth:'+Math.min(x,5)+'" onclick="selectNode('+i+',true)">'+name+'<i></i><span>'+v+'</span></button>').join('')
+nodes.map(([name,v,x,y,p],i)=>'<button class="node none" style="--x:'+X(i)/10+'%;--y:'+Y(i)/4.1+'%;--depth:'+Math.min(x,5)+'" onclick="selectNode('+i+',true)">'+name+'<i></i><span>'+v+'</span></button>').join('')
 const signals=Array.from(document.querySelectorAll('.node'))
 const narrow=matchMedia('(max-width:850px)')
 function arrange(){
@@ -574,13 +579,13 @@ else map.append(...signals)
 arrange()
 narrow.addEventListener('change',arrange)
 function selectNode(i,jump=false){
-const [name,v,x,y,p,data]=nodes[i],bad=i===13
+const [name,v,x,y,p,data]=nodes[i],bad=false
 signals.forEach((n,k)=>n.setAttribute('aria-pressed',i===k))
 const dest=bad?'alerts':i===4?'channels':i<=5?'latency':'tools'
 el('detail').scrollTop=0;el('detail').innerHTML='<div class="head"><small>Sample · Signal detail</small><span class="push badge '+(bad?'bad':'')+'">'+(bad?'● Fault':'● Healthy')+'</span></div><div class="pad"><h2>'+(i===7?'Command station':name)+'</h2><p class="'+(bad?'red':'')+'">'+(bad?'STS snapshot is 5 days overdue':v+(p>=0?' · via '+nodes[p][0]:''))+'</p>'+data.split(';').map(r=>{let [a,b]=r.split('|');return '<div class="row">'+a+'<b>'+b+'</b></div>'}).join('')+(clients[i]?'<details><summary>'+clients[i].length+' clients · 14:00 ET</summary>'+table('Device|'+(i===4?'Signal':'Band'),clients[i].map(r=>r.split('|')))+'</details>':'')+'</div><a href="#'+dest+'">View '+links[dest].toLowerCase()+' →</a>'
 
 }
-selectNode(13);activate()
+selectNode(6);activate()
 el('nav').addEventListener('click',e=>{if(e.target.hash==='#mesh')hartPaintMeshNet()})
 const radio=[
 ['Orbi','Clients',2.4,1,20,2402,2422,11,'Reported'],
@@ -1215,11 +1220,16 @@ function hartDrawLatencyFail(id, message) {
 
 const HART_V4 = /\b\d{1,3}(?:\.\d{1,3}){3}\b/g;
 const HART_V6 = /(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}|(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4})*)?::(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4})*)?/gi;
-const HART_NODE_NAMES = ["Internet", "Orbi router", "Satellite A", "Satellite B", "MT3000", "RPi-JMRI", "JMRI", "Command station",
-  "Mac mini", "Windows PC", "MQTT", "Bridge", "LCOS", "Backups", "Deploys", "Pocket ID"];
+const HART_NODE_NAMES = ["Internet", "Orbi router", "Satellite 1", "Satellite 3", "MT3000", "RPi-JMRI", "JMRI", "Command station",
+  "Mac mini", "Windows PC", "MQTT", "Bridge", "LCOS", "Backups", "Deploys", "Pocket ID", "Satellite 2"];
 const HART_NODE_LAMP = { 7: "cs", 10: "mqtt", 11: "bridge", 12: "lcos" };
 const HART_DAY_MARKS = { inet: [25, 60], inet95: [35, 100], orbi: [15, 40], pi: [35, 80], pi95: [100, 200] };
-const hartLive = { net: null, layout: null };
+const HART_NODE_SATELLITE = { 2: "Orbi Satellite-1", 3: "Orbi Satellite-3", 16: "Orbi Satellite-2" };
+const HART_NODE_HOST = { 8: "mac", 9: "win" };
+const HART_NODE_CHECK = { 0: "inet", 1: "orbi", 4: "mt300n", 5: "pi" };
+const HART_CHECK_STATE = { good: "ok", warn: "warn", bad: "bad" };
+const HART_LOAD_MAX_MS = 15 * 60000; // Windows is sampled every fifth minute
+const hartLive = { net: null, layout: null, work: null, hq: null };
 let hartSelected = location.hash === "#mesh" ? 1 : 6;
 
 function hartNetText(v) {
@@ -1273,52 +1283,85 @@ function hartNetTable(heads, rows) {
   return table;
 }
 
+const hartNoReading = (value, rows) => ({ value: value || "—", state: "none", rows: rows || [] });
+
+function hartSatelliteInfo(name) {
+  const mesh = hartLive.net.data.mesh;
+  const node = mesh && mesh.label === "live" && Array.isArray(mesh.nodes) ? mesh.nodes.find(n => n && n.name === name) : null;
+  if (!node) return hartNoReading();
+  const down = node.loss >= 100 || (node.backhaul !== "Good" && node.backhaul !== "—");
+  const state = down ? "bad" : node.loss > 0 ? "warn" : typeof node.loss === "number" ? "ok" : "none";
+  return { value: node.loss >= 100 ? "No answer" : hartNetMs(node.ms) || "—", state,
+    rows: [["Backhaul", hartNetText(node.backhaul)], ["Linked to", hartNetText(node.parent)], ["Packet loss", hartNetPct(node.loss) || "—"], ["Clients", hartNetText(node.clients)]] };
+}
+
+// A host that sends no load sample may be off or only out of reach, so that is no reading and never a fault
+function hartHostInfo(host) {
+  const work = hartLive.work;
+  const list = work && work.ok && Array.isArray(work.data.samples) ? work.data.samples : [];
+  const last = list.filter(x => x && typeof x[host + "_load1"] === "number" && x[host + "_cpus"] > 0)
+    .reduce((a, x) => (!a || Date.parse(x.at) > Date.parse(a.at) ? x : a), null);
+  if (!last || Date.now() - Date.parse(last.at) > HART_LOAD_MAX_MS) return hartNoReading();
+  const load = Math.round(100 * last[host + "_load1"] / last[host + "_cpus"]) + "%";
+  return { value: "Load " + load, state: "ok", rows: [["Load", load + " of " + last[host + "_cpus"] + " cores"], ["Read", hartWhen(last.at) || "·"]] };
+}
+
+function hartDeploysInfo() {
+  const work = hartLive.work;
+  const last = work && work.ok ? work.data.last_deploy : null;
+  if (!last || typeof last !== "object") return hartNoReading();
+  const hosts = [["pi", "RPi-JMRI"], ["win", "Windows"], ["website", "Website"]].filter(([k]) => last[k] && typeof last[k].exit === "number");
+  if (!hosts.length) return hartNoReading();
+  const failed = hosts.filter(([k]) => last[k].exit !== 0);
+  return { value: failed.length ? failed.map(h => h[1]).join(", ") + " failed" : "Passed", state: failed.length ? "bad" : "ok",
+    rows: hosts.map(([k, name]) => [name, (last[k].exit === 0 ? "Passed" : "Failed") + " · " + (hartWhen(last[k].at) || "·")]) };
+}
+
+// Ages only: no limit is set for them, so the lamp stays grey
+function hartBackupsInfo() {
+  const hq = hartLive.hq;
+  const ages = hq && hq.ok ? hq.data.backup_ages : null;
+  if (!ages || typeof ages !== "object") return hartNoReading();
+  const rows = [["sts", "STS snapshot"], ["pi_tables", "Pi tables"], ["roster", "DecoderPro roster"], ["operations", "Operations Pro"]]
+    .filter(([k]) => ages[k] && typeof ages[k].age_seconds === "number").map(([k, name]) => [name, Math.floor(ages[k].age_seconds / 86400)]);
+  if (!rows.length) return hartNoReading();
+  return Object.assign(hartNoReading("Oldest " + Math.max(...rows.map(r => r[1])) + " d", rows.map(([n, d]) => [n, d + " d ago"])), { badge: "Age only" });
+}
+
 function hartNodeInfo(i) {
   const { net, layout } = hartLive;
-  const dash = { value: "—", state: "none", rows: [] };
-  if ([2, 3, 8, 9, 13, 14, 15].includes(i)) return dash;
+  if (HART_NODE_HOST[i]) return hartHostInfo(HART_NODE_HOST[i]);
+  if (i === 13) return hartBackupsInfo();
+  if (i === 14) return hartDeploysInfo();
+  if (i === 15) return hartNoReading(); // nothing checks Pocket ID
   if (HART_NODE_LAMP[i]) {
-    if (!layout || !layout.ok || !layout.data) return { value: (layout && layout.error) || "Could not read layout.json", state: "unknown", rows: [] };
+    if (!layout || !layout.ok || !layout.data || window.Portal.stale(layout.data.built)) return hartNoReading();
     const box = layout.data.lamps;
     const word = box && typeof box === "object" ? hartLamp(box[HART_NODE_LAMP[i]]) : null;
-    if (!word) return { value: "Missing", state: "unknown", rows: [] };
-    return { value: word, state: word === "on" ? "ok" : word === "off" ? "bad" : "unknown", rows: [["State", word]] };
+    if (word !== "on" && word !== "off") return hartNoReading();
+    return { value: word, state: word === "on" ? "ok" : "bad", rows: [["State", word]] };
   }
-  const err = hartNetErr(net);
-  if (err) return { value: err, state: "unknown", rows: [] };
-  const d = net.data, now = d.now && typeof d.now === "object" ? d.now : null;
-  if (!now) return { value: "Missing now", state: "unknown", rows: [] };
-  const pct = n => hartNetPct(n) || "Missing";
-  const ms = n => hartNetMs(n) || "Missing";
-  if (i === 0) {
-    const v = hartNetMs(now.inet_ms);
-    return { value: v || "Missing", state: now.wan_ok === false ? "bad" : v ? "ok" : "unknown",
-      rows: [["WAN", now.wan_ok === true ? "Up" : now.wan_ok === false ? "Down" : "Missing"],
-        ["Orbi report", hartNetText(now.orbi_wan_link)], ["Latency", ms(now.inet_ms)], ["Packet loss", pct(now.inet_loss)]] };
-  }
-  if (i === 1) {
-    const v = hartNetMs(now.orbi_ms);
-    const nodes = d.mesh && Array.isArray(d.mesh.nodes) ? d.mesh.nodes : null;
-    const router = nodes ? nodes.find(n => n && n.hops === 0) : null;
-    const rows = [["Latency", ms(now.orbi_ms)], ["Packet loss", pct(now.orbi_loss)], ["Device table", hartNetText(now.orbi_table)]];
-    if (router) rows.push(["Mesh clients", hartNetText(router.clients) + (d.mesh.unplaced > 0 ? " · " + hartNetText(d.mesh.unplaced) + " unplaced" : "")]);
-    return { value: v || "Missing", state: v ? "ok" : "unknown", rows };
-  }
-  if (i === 4) {
-    const v = hartNetMs(now.mt300n_ms);
-    return v ? { value: v, state: "ok", rows: [["Ping", v]] } : { value: "—", state: "none", rows: [] };
-  }
-  if (i === 5) {
-    const v = hartNetMs(now.pi_ms);
-    return { value: v || "Missing", state: v ? "ok" : "unknown",
-      rows: [["Ping", ms(now.pi_ms)], ["Packet loss", pct(now.pi_loss)],
-        ["JMRI", now.jmri_up === true ? "Running" : now.jmri_up === false ? "Down" : "Missing"]] };
-  }
+  const d = hartNetErr(net) ? null : net.data;
+  const now = d && d.now && typeof d.now === "object" ? d.now : null;
+  if (!now || window.Portal.stale(now.ts)) return hartNoReading();
+  if (HART_NODE_SATELLITE[i]) return hartSatelliteInfo(HART_NODE_SATELLITE[i]);
   if (i === 6) {
-    const v = now.jmri_up === true ? "Running" : now.jmri_up === false ? "Down" : "Missing";
-    return { value: v, state: v === "Running" ? "ok" : v === "Down" ? "bad" : "unknown", rows: [["Status", v]] };
+    if (typeof now.jmri_up !== "boolean") return hartNoReading();
+    return { value: now.jmri_up ? "Running" : "Down", state: now.jmri_up ? "ok" : "bad", rows: [["Status", now.jmri_up ? "Running" : "Down"]] };
   }
-  return dash;
+  const key = HART_NODE_CHECK[i];
+  if (!key) return hartNoReading();
+  const state = HART_CHECK_STATE[(now.status || {})[key]] || "none";
+  const ms = hartNetMs(now[key + "_ms"]);
+  const rows = [["Latency", ms || "—"], ["Packet loss", hartNetPct(now[key + "_loss"]) || "—"]];
+  if (i === 0) rows.unshift(["WAN", now.wan_ok === true ? "Up" : now.wan_ok === false ? "Down" : "—"], ["Orbi report", hartNetText(now.orbi_wan_link)]);
+  if (i === 1) {
+    rows.push(["Device table", hartNetText(now.orbi_table)]);
+    const router = d.mesh && Array.isArray(d.mesh.nodes) ? d.mesh.nodes.find(n => n && n.hops === 0) : null;
+    if (router) rows.push(["Mesh clients", hartNetText(router.clients) + (d.mesh.unplaced > 0 ? " · " + hartNetText(d.mesh.unplaced) + " unplaced" : "")]);
+  }
+  if (i === 5) rows.push(["JMRI", now.jmri_up === true ? "Running" : now.jmri_up === false ? "Down" : "—"]);
+  return { value: ms || (state === "bad" ? "No answer" : "—"), state, rows };
 }
 
 function hartNodeIndex(node) {
@@ -1335,19 +1378,20 @@ function selectNode(i, jump) {
   hartNetClear(box);
   const head = hartEl("div", null, { class: "head" });
   head.append(hartEl("small", "Signal detail"));
-  const badge = hartEl("span", info.state === "ok" ? "● Healthy" : info.state === "bad" ? "● Fault" : info.state === "none" ? "● No reading" : "● Unknown",
+  const badge = hartEl("span", info.state === "ok" ? "● Healthy" : info.state === "bad" ? "● Fault" : info.state === "warn" ? "● Warning" : "● " + (info.badge || "No reading"),
     { class: "push badge" + (info.state === "bad" ? " bad" : "") });
-  if (info.state === "none" || info.state === "unknown") badge.style.color = "var(--dim)";
+  if (info.state === "none") badge.style.color = "var(--dim)";
+  if (info.state === "warn") badge.style.color = "var(--lamp-warn)";
   head.append(badge);
   const pad = hartEl("div", null, { class: "pad" });
   pad.append(hartEl("h2", HART_NODE_NAMES[i]));
-  pad.append(hartEl("p", info.state === "none" ? "No reading" : info.value, info.state === "bad" ? { class: "red" } : null));
+  pad.append(hartEl("p", info.value === "—" ? "No reading" : info.value, info.state === "bad" ? { class: "red" } : null));
   info.rows.forEach(([a, b]) => {
     const row = hartEl("div", a, { class: "row" });
     row.append(hartEl("b", b));
     pad.append(row);
   });
-  const dest = i === 4 ? "channels" : i <= 5 ? "latency" : "tools";
+  const dest = i === 4 ? "channels" : HART_NODE_SATELLITE[i] ? "mesh" : i <= 5 ? "latency" : "tools";
   const label = typeof links === "object" && links[dest] ? links[dest].toLowerCase() : dest;
   box.append(head, pad, hartEl("a", "View " + label + " →", { href: "#" + dest }));
   box.scrollTop = 0;
@@ -1413,12 +1457,27 @@ function hartPaintMap(net, layout) {
       foot.textContent = parts.join(" \u00a0·\u00a0 ");
     }
   }
-  document.querySelectorAll(".node").forEach(n => {
-    const i = hartNodeIndex(n);
-    const s = n.querySelector("span");
-    if (!s || !HART_NODE_NAMES[i]) return;
-    n.classList.remove("bad");
-    s.textContent = hartNodeInfo(i).value;
+}
+
+let hartNodesDrawn = "";
+function hartPaintNodes(net, layout, work, hq) {
+  Object.assign(hartLive, { net, layout, work, hq });
+  const infos = HART_NODE_NAMES.map((name, i) => hartNodeInfo(i));
+  const drawn = JSON.stringify(infos);
+  if (drawn === hartNodesDrawn) return; // a refresh that changes nothing leaves the open detail alone
+  hartNodesDrawn = drawn;
+  const states = ["warn", "bad", "none"];
+  document.querySelectorAll("#map .node").forEach(n => {
+    const info = infos[hartNodeIndex(n)];
+    if (!info) return;
+    states.forEach(c => n.classList.toggle(c, info.state === c));
+    n.querySelector("span").textContent = info.value;
+  });
+  // Lines share a stretch near their start: the worst state is drawn last, on top, and no reading first
+  const order = ["none", "ok", "warn", "bad"], state = p => infos[Number(p.dataset.node)].state;
+  Array.from(document.querySelectorAll("#map path[data-node]")).sort((p, q) => order.indexOf(state(p)) - order.indexOf(state(q))).forEach(p => {
+    states.forEach(c => p.classList.toggle(c, state(p) === c));
+    p.parentNode.append(p);
   });
   selectNode(hartSelected);
 }
@@ -1588,7 +1647,7 @@ function hartPaintFoot(net) {
 
 let hartDrawn = "";
 function hartRefresh() {
-  return Promise.all([hartLoad("netdata.json"), hartLoad("layout.json")]).then(([net, layout]) => {
+  return Promise.all(["netdata.json", "layout.json", "work.json", "headquarters.json"].map(hartLoad)).then(([net, layout, work, hq]) => {
     // Draw once per build: a refresh whose feeds carry the same build stamps leaves the graphs, tiles and map alone.
     const stamp = [net.ok && net.data ? net.data.now && net.data.now.ts : "x", layout.ok && layout.data ? layout.data.built : "x"].join("|");
     if (stamp !== hartDrawn) {
@@ -1606,6 +1665,7 @@ function hartRefresh() {
       hartPaintFoot(net);
       hartPaintAlerts(net);
     }
+    hartPaintNodes(net, layout, work, hq);
     const isos = [];
     if (net.ok && net.data && net.data.now) isos.push(net.data.now.ts);
     if (layout.ok && layout.data) isos.push(layout.data.built);
