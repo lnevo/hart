@@ -30,7 +30,9 @@ def quiet_report(lines: Sequence[str], path: Path) -> list[str]:
     return [*brief_report(lines), f"full report: {path}"]
 
 
-OVERLAP_SHOWN = 5
+OVERLAP_SHOWN = 3
+MORE = "(VERBOSE=1 or the full report)"
+COUNTED = ("Owner answers", "Lane overlaps")  # why: the heading has the count; an answer given is closed
 DEPLOY_ROUTINE = (  # why: deploy_status.sh compare's routine lines; WARNING, NOTE, cannot lines stay in view
     "Same commit as this checkout.",
     "This checkout is ",
@@ -39,33 +41,31 @@ DEPLOY_ROUTINE = (  # why: deploy_status.sh compare's routine lines; WARNING, NO
 )
 
 
-def routine_deploy_line(line: str) -> bool:
-    return line.startswith("    ") and line.strip().startswith(DEPLOY_ROUTINE)
+def brief_section(head: str, rows: list[str]) -> list[str]:
+    if head.startswith(COUNTED):
+        notes = [r for r in rows if r.startswith("  NOTE: ")]
+        return [head.rstrip(":"), *notes]
+    if head.startswith("Worktrees in progress"):
+        kept = [r for r in rows if "session running" in r or r.endswith("(this session)")]
+        idle = len(rows) - len(kept)
+        return [head, *kept, *([f"  and {idle} with no running session {MORE}"] if idle else [])]
+    if head.startswith("Last deploys"):
+        return [head, *(r for r in rows if not (r.startswith("    ") and r.strip().startswith(DEPLOY_ROUTINE)))]
+    if head.startswith("Waiting to ingest"):
+        idle_hosts = [r.strip().split(": nothing waiting")[0] for r in rows if ": nothing waiting" in r]
+        line = [f"  nothing waiting: {'; '.join(idle_hosts)}"] if idle_hosts else []
+        return [head, *line, *(r for r in rows if ": nothing waiting" not in r)]
+    if head.startswith("Overlap") and len(rows) > OVERLAP_SHOWN:
+        return [head, *rows[:OVERLAP_SHOWN], f"  and {len(rows) - OVERLAP_SHOWN} more {MORE}"]
+    return [head, *rows]
 
 
 def brief_report(lines: Sequence[str]) -> list[str]:
-    # why: make orient's tail; the hosts' routine comparison lines, each "nothing waiting" host and overlap past OVERLAP_SHOWN
-    out: list[str] = []
-    section, overlap, idle, idle_at, more_at = "", 0, list[str](), -1, -1
+    """make orient's default view: each section's open and current rows, and a count of the rest."""
+    sections: list[tuple[str, list[str]]] = []
     for line in lines:
-        if not line.startswith(" "):
-            section = line
-        if section.startswith("Last deploys") and routine_deploy_line(line):
-            continue
-        if section.startswith("Waiting to ingest") and ": nothing waiting" in line:
-            idle_at = len(out) if idle_at < 0 else idle_at
-            idle.append(line.strip().split(": nothing waiting")[0])
-            continue
-        if section.startswith("Overlap") and line.startswith("  "):
-            overlap += 1
-            more_at = len(out) if overlap == OVERLAP_SHOWN + 1 else more_at
-            if overlap > OVERLAP_SHOWN:
-                continue
-        out.append(line)
-    adds = [(idle_at, "  nothing waiting: " + "; ".join(idle))] if idle else []
-    adds += [(more_at, f"  and {overlap - OVERLAP_SHOWN} more (VERBOSE=1 or the full report)")] * (
-        overlap > OVERLAP_SHOWN
-    )
-    for at, text in sorted(adds, reverse=True):  # why: the later place first, so the earlier index still holds
-        out.insert(at, text)
-    return out
+        if line.startswith(" ") and sections:
+            sections[-1][1].append(line)
+        else:
+            sections.append((line, []))
+    return [row for head, rows in sections for row in brief_section(head, rows)]

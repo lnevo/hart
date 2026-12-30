@@ -1433,7 +1433,7 @@ async function hartSaveTicket() {
   const tickets = hartTicketsLoad(localStorage);
   const text = tickets.draft.trim();
   if (!text) return;
-  if (!window.confirm("Send this ticket to the crew? It is recorded and read by the Dispatcher desk.")) return;
+  if (!window.confirm("Send this ticket to the crew? It is recorded and read by the project leads.")) return;
   const out = document.getElementById("ticket-out");
   const save = document.getElementById("ticket-save");
   save.disabled = true;

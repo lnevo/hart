@@ -21,7 +21,7 @@ import session_registry  # noqa: E402
 import tab_title  # noqa: E402
 from context_monitor import read_dict  # noqa: E402
 
-ADDRESS = "ListAgents lists the names the desk can address"
+ADDRESS = "ListAgents lists the names in use"
 
 
 def line(
@@ -57,7 +57,7 @@ def events_log(env: dict[str, str] | None = None) -> Path:
 
 
 def started(session_id: str, source: str, env: dict[str, str] | None = None, folder: Path | None = None) -> None:
-    # why: /clear keeps the tab title and the name, so the owner's tab and the desk's lists would go stale (owner)
+    # why: /clear keeps the tab title and the name, so the owner's tab and the session lists would go stale (owner)
     event = {"startup": "new", "clear": "cleared"}.get(source)
     if event is None:
         return
@@ -101,7 +101,7 @@ def ended(session_id: str, reason: str, env: dict[str, str] | None = None, folde
 
 
 def idle_since(since: datetime, env: dict[str, str] | None = None) -> list[str]:
-    # why: new sessions send the desk no hello (D1214-54aa); the log is append-only, so only lines after the last brief count
+    # why: new sessions send no hello (D1214-54aa); the log is append-only, so only lines after the last brief count
     try:
         rows = events_log(env).read_text(encoding="utf-8").splitlines()
     except OSError:

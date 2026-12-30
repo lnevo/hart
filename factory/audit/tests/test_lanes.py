@@ -431,6 +431,7 @@ class Report(Repo):
             mock.patch.object(lanes, "running_sessions", return_value={}),
             mock.patch.object(lanes.job_lanes.session_registry, "running_sessions", return_value={"s": 1}),
             mock.patch.object(lanes.events, "now", return_value=NOW),
+            mock.patch.object(lanes, "own_projects", return_value={"p"}),
             mock.patch.multiple(lanes.github_prs, **github),
         ):
             return lanes.report(short)
