@@ -34,7 +34,7 @@ Numbers = Mapping[str, permanent_numbers.Numbered]
 DEVICE_FILES = tuple(p.relative_to(ROOT).as_posix() for p in (device_master.FIELD, device_master.MASTER))
 WIRING = wiring.PATH.relative_to(ROOT).as_posix()
 NUMBERS = permanent_numbers.NUMBERS.relative_to(ROOT).as_posix()
-PLANNED_LEVELS = frozenset(level_devices.LEVELS)  # main and upper, planned only (owner, 2026-12-28); the lower level never is
+PLANNED_LEVELS = frozenset(level_devices.LEVELS)  # planned only (owner, 2026-12-28); the lower level never is
 
 
 @dataclass(frozen=True)

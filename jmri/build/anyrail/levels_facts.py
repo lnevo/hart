@@ -274,8 +274,7 @@ def run_passes(names: Iterable[str], notes: Mapping[str, str]) -> tuple[str, str
             m = PASSES.fullmatch(text)
             if not m:
                 raise LevelsPageError(
-                    f"{name}'s note names passes as {text!r}; write it as "
-                    "'(LOCO, Switch A to Switch B, steps N and M)'"
+                    f"{name}'s note names passes as {text!r}; write it as '(LOCO, Switch A to Switch B, steps N and M)'"
                 )
             loco, run, a, b = m.groups()
             found.add((loco, run, a, b))
@@ -382,7 +381,7 @@ def timed_groups(
     stray = sorted(n for n in measured if n not in on_loop and n not in run_names)
     if stray:
         raise LevelsPageError(
-            f"timed blocks on neither the test loop nor the timed run:{', '.join(stray)}; "
+            f"timed blocks on neither the test loop nor the timed run: {', '.join(stray)}; "
             "the lengths section needs a row group for them"
         )
     return loop, timed_rows(blocks, measured, run_names)
