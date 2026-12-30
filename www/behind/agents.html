@@ -132,7 +132,7 @@
       <li><code>make wt</code> opens the builder’s worktree.</li>
       <li>The builder edits the files and tests the behaviour of any script it changes.</li>
       <li><code>make ready</code> saves the change in the file history, runs checks and sends it to GitHub. It opens a pull request, a request to add the change to <code>main</code>.</li>
-      <li>Code changes get a review. Before a fix, <code>finding-verifier</code> checks each finding against the code and answers <code>CONFIRMED</code>, <code>PLAUSIBLE</code> or <code>WRONG</code>.</li>
+      <li>A change where a mistake is costly gets an independent review; other changes land once the checks pass. Before a fix, <code>finding-verifier</code> checks each finding against the code and answers <code>CONFIRMED</code>, <code>PLAUSIBLE</code> or <code>WRONG</code>.</li>
       </ol>
       <p>After a task that changed files, <code>/done</code> covers the wiki update, the saved change and pull request, any needed deploy and the report.</p>
       </section>
@@ -201,7 +201,7 @@
       <li>The building crew gets its own track [<code>make wt</code>].</li>
       <li>The crew edits the files and tests the behaviour of any script it changes.</li>
       <li>The crew saves the change in the file history, runs inspections and sends the work to GitHub [<code>make ready</code>]. The train stands at the home signal waiting for the main line.</li>
-      <li>Code changes get a review. Before a fix, <code>finding-verifier</code> checks each finding against the code and answers <code>CONFIRMED</code>, <code>PLAUSIBLE</code> or <code>WRONG</code>.</li>
+      <li>A change where a mistake is costly gets an independent review; other changes land once the checks pass. Before a fix, <code>finding-verifier</code> checks each finding against the code and answers <code>CONFIRMED</code>, <code>PLAUSIBLE</code> or <code>WRONG</code>.</li>
       </ol>
       <p>After a job that changed files, the close-out [<code>/done</code>] covers the wiki update, the saved change and train at the home signal, any needed delivery and the report.</p>
       </section>
@@ -252,7 +252,7 @@
       </section>
       <section class="ag-sec" id="change">
       <h2>From edit to review</h2>
-      <p>Builders test the scripts they change and open a pull request, a request to add their work to the finished version called <code>main</code>. Code changes get a review and each finding is checked before a fix.</p>
+      <p>Builders test the scripts they change and open a pull request, a request to add their work to the finished version called <code>main</code>. A change where a mistake is costly gets an independent review, and each finding is checked before a fix; other changes land once the checks pass.</p>
       </section>
       <section class="ag-sec" id="land">
       <h2>Checks and delivery</h2>
