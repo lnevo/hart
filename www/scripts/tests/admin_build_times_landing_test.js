@@ -44,7 +44,7 @@ async function page(series, late, early) {
   const before = byId("station-strip").innerHTML + byId("trace-chart").innerHTML;
   await ctx.window.HartBuildTimes.ready;
   await new Promise(r => setTimeout(r, 20));
-  return { BT: ctx.window.HartBuildTimes, run, before, el: byId, html: id => byId(id).innerHTML };
+  return { BT: ctx.window.HartBuildTimes, run, before, el: byId, html: id => byId(id).innerHTML, text: id => byId(id).textContent };
 }
 
 (async () => {
@@ -54,9 +54,9 @@ async function page(series, late, early) {
   assert.deepStrictEqual([x.n, x.median, x.pr], [4, 900, 1]);
   assert.strictEqual(x.parts.reduce((t, q) => t + q.secs, 0), 900);
   p.run('selectStage("land")');
-  assert.ok(p.html("trace-head").includes("15:00") && p.html("trace-head").includes("typical of 4 changes, last 7 days"));
-  assert.ok(p.html("trace-head").includes("It includes the waiting for a review"));
-  const chart = p.html("trace-chart");
+  assert.ok(p.text("insp-sub").includes("15:00") && p.text("insp-sub").includes("typical of 4 changes, last 7 days"));
+  assert.ok(p.html("insp-body").includes("It includes the waiting for a review"));
+  const chart = p.html("insp-body");
   ["Earlier tries and fixes", "Waiting for a GitHub computer", "Tests", "Merge after checks passed", "Documents-only check · did not run", "not counted"].forEach(w => assert.ok(chart.includes(w), w));
 
   /* A missing part and a missing main run say so and carry no 0. */
@@ -77,17 +77,25 @@ async function page(series, late, early) {
   assert.ok(old.html("trace-chart").includes("Merge"));
   assert.ok(!old.html("trace-chart").includes("1:17"));
   old.run('selectStage("land")');
-  assert.ok(old.html("trace-chart").includes("no changes merged"));
+  assert.ok(old.html("insp-body").includes("No changes merged"));
 
   /* A feed that arrives after the chart was drawn: the chart is drawn again with its figures. */
   const slow = await page([{ id: "landing", source: "CI", points: LANDINGS }], 5, "renderTrace()");
   assert.ok(slow.before.includes("Merge") && !slow.before.includes("15:00"), "no early draw to redraw");
   assert.ok(slow.html("instruments").includes("15 min 0 s") && slow.html("trace-chart").includes("15:00"), "chart not drawn again");
 
-  /* A platform change with a close-up open draws the close-up again. */
+  /* A new time span keeps the picked stop and draws its tasks again. */
   slow.run('selectStage("land")');
-  slow.el("trace-chart").innerHTML = "old bars";
-  slow.el("platform-select").on.change({ target: { value: "mac" } });
-  assert.ok(slow.html("trace-chart").includes("no changes merged"), "close-up keeps old bars");
+  slow.el("insp-body").innerHTML = "old rows";
+  slow.el("range-select").on.change({ target: { value: "24h" } });
+  assert.ok(slow.text("insp-sub").includes("last 24 hours") && slow.html("insp-body").includes("Earlier tries and fixes"), "second table keeps old rows");
+
+  /* The page opens with the longest stop for the computers picked; a stop with nothing inside says so. */
+  const two = await page([{ id: "ready-checks", source: "local log", points: [[at(1), 14], [at(2), 14], [at(3), 14], [at(4), 14], [at(5), 14]] },
+    { id: "ready-tests", source: "local log", points: [[at(1), 90], [at(2), 90], [at(3), 90], [at(4), 90], [at(5), 90]] }]);
+  assert.ok(two.text("insp-title").includes("Compare with main"));
+  assert.ok(two.html("trace-chart").includes('data-step="unit" tabindex="0" aria-selected="true"'));
+  two.run('selectStage("wait")');
+  assert.ok(two.html("insp-body").includes("This stop has no tasks inside it."));
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });

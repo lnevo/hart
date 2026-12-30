@@ -37,22 +37,7 @@
   /* "#2935": a change number as the pages print it. */
   const PRN = n => "#" + n;
   const MAIN_MIXED = Date.parse(MARKS[2935]);
-  /* Platform filter (owner, 2026-12-22): the page shows one platform's points, or all of them. No conversion between
-     platforms and no combined series. A point names its platform as a "mac", "windows" or "cloud" value after the
-     time and seconds (feed field "host", from build_times_feed.py); a point with none belongs to "All" only. */
-  const PLATFORMS = [["all", "All"], ["mac", "Mac"], ["windows", "Windows"], ["cloud", "Cloud"]];
-  const HOSTS = PLATFORMS.slice(1).map(x => x[0]);
-  const state = { feed: null, listeners: [], split: null, platform: "all", range: DEFAULT_RANGE };
-
-  function hostOf(p) {
-    for (let i = 2; i < p.length; i++) if (HOSTS.includes(p[i])) return p[i];
-    return null;
-  }
-
-  function setPlatform(id) {
-    state.platform = PLATFORMS.some(x => x[0] === id) ? id : "all";
-    state.split = null;
-  }
+  const state = { feed: null, listeners: [], split: null, range: DEFAULT_RANGE };
 
   function setRange(id) {
     state.range = RANGES.some(x => x[0] === id) ? id : DEFAULT_RANGE;
@@ -61,15 +46,6 @@
   /* The chosen window as [from, to] in ms; "all" starts at -Infinity. */
   function windowOf(now) {
     return bounds(state.range, now == null ? Date.now() : now);
-  }
-
-  function platformLabel() {
-    return PLATFORMS.find(x => x[0] === state.platform)[1];
-  }
-
-  /* What an empty figure says: on a chosen platform it names the platform; never a zero. */
-  function noData(range) {
-    return state.platform === "all" ? "not recorded" + (range ? " in this time span" : "") : "no data on " + platformLabel();
   }
 
   function load() {
@@ -104,9 +80,7 @@
 
   function rawSeries(id) {
     const list = state.feed ? state.feed.series : [];
-    const raw = list.find(s => s.id === id) || null;
-    if (!raw || state.platform === "all") return raw;
-    return Object.assign({}, raw, { points: raw.points.filter(p => hostOf(p) === state.platform) });
+    return list.find(s => s.id === id) || null;
   }
 
   /* PR runs by path. Until the CI jobs tag each run (JOB 23), a successful PR run is full path when it has a
@@ -581,7 +555,7 @@
   }
 
   window.HartBuildTimes = {
-    GOLDEN_STEPS, goldenSteps, PLATFORMS, setPlatform, platformLabel, noData, hostOf, platform: () => state.platform, RANGES, RANGE_WORDS, DEFAULT_RANGE, ROWS, MIN_N, CHECKS_CHANGE, setRange, range: () => state.range, windowOf, bestOf, load, series, stat, steps, newestOf, cpuStat, measures, line, wall, sec, prSplit, recorded, outcomes, rows, event, fmt, dateLabel,
+    GOLDEN_STEPS, goldenSteps, RANGES, RANGE_WORDS, DEFAULT_RANGE, ROWS, MIN_N, CHECKS_CHANGE, setRange, range: () => state.range, windowOf, bestOf, load, series, stat, steps, newestOf, cpuStat, measures, line, wall, sec, prSplit, recorded, outcomes, rows, event, fmt, dateLabel,
     MARKS, figure, landMerges, landing, BASE_LABEL, MAIN_MIXED, mainStopped, span, spread, dailySpread, comparisons,
     feed: () => state.feed,
     onLoad: fn => { state.listeners.push(fn); },
