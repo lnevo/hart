@@ -10,7 +10,7 @@ The status portal (www.hartrailroad.com/status/work/) and the admin pages show t
 | Code quality | `v3` | yes |
 | Data | `v2-repo` | yes |
 | Website UX | `v2-nightly` | yes, from 2026-12-27 |
-| Agent experience | `v4` | yes, scored since D1228-3300 |
+| Agent experience | `v4` | yes, scored since 2026-12-28 |
 | Lean factory (counts) | `counts-v2` | yes |
 
 ## The nightly run
@@ -83,10 +83,10 @@ Plain counts with no score and no letter:
 
 ## Agent experience
 
-Back from 2026-12-27 (owner, D1227-26c0) to show how well agents are managed and how easy their work is. For this card only the owner allowed again the Subagents and Shipping and merging areas (D1226-bd60) and Session start (D1213-2469). Housekeeping and CI feedback stay on the project card.
+Back from 2026-12-27 (owner) to show how well agents are managed and how easy their work is. For this card only the owner allowed again the Subagents and Shipping and merging areas and Session start. Housekeeping and CI feedback stay on the project card.
 
 - `factory/agent/report_cards_ax.py` reads this Mac's own logs of the last 24 hours, so it covers Mac sessions only. Only numbers, model names, skill names and guard rule ids leave the Mac.
-- Scored without a first week of numbers only, on targets that need no owner approval (owner, D1228-3300; it replaces that part of D1227-26c0). The pages say "no score yet" until the first scored night. The last old score, A 9.556 of 2026-12-24, stays only as an old point in the history; label `v3` starts a new line.
+- Scored without a first week of numbers only, on targets that need no owner approval (owner, 2026-12-28). The pages say "no score yet" until the first scored night. The last old score, A 9.556 of 2026-12-24, stays only as an old point in the history; label `v3` starts a new line.
 - Two areas of three measures, so each measure weighs the same. The targets say what good looks like and were not fitted to the first readings. Points between two targets are worked out in a straight line; the full tables are in the rubric.
 - A source that cannot be read, or with over 1% of its rows in an unknown shape, shows as not measured.
 
@@ -103,6 +103,6 @@ Shown and never scored: context at a fresh start (interactive sessions and sdk-c
 
 ## Taken out, and history
 
-- On 2026-12-26 the owner took out Shipping and merging, Subagents and Reusable seams (D1226-bd60). They do not come back to the project card.
+- On 2026-12-26 the owner took out Shipping and merging, Subagents and Reusable seams. They do not come back to the project card.
 - The old points stay in [`docs/report-cards/`](../docs/report-cards/scores.json). Never edit a value there by hand.
 - This page as it was until 2026-12-26, with the measurements behind the old points: [archive](../archive/history/wiki/report-cards.md).

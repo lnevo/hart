@@ -2,8 +2,8 @@
 """What a starting session needs to see. It cleans nothing up: `make housekeeping` sweeps the worktrees.
 
 At session start and after every Bash call it links the mirrors into a worktree (mirror_lines). At session start it
-runs factory/repo/orient.py --short (counts of what is in progress, no network) and factory/agent/lanes.py status
---short (the lanes and warnings of the session's own project). It also checks the project's Claude Code auto-memory
+runs factory/repo/orient.py --short (the main checkout and what waits on the owner, no network) and
+factory/agent/lanes.py status --short (the lanes and warnings of the session's own project). It also checks the project's Claude Code auto-memory
 folder (memory_folder; file reads only) and adds at most one warning line (memory_line). After a /clear of a session
 that ran make clear-ready it gives its recap (clear_recap). A failure is one line; it never exits 2.
 """
@@ -49,20 +49,21 @@ def main() -> int:
         return 0
     # why: first, so make clear-session sees the cleared line and the recap before a slow orient (its wait is 30 s)
     named = session_line(project, data)
-    context = linked
     orient = start_orient(project, cwd)
     lanes = start_lanes(project, args=("status", "--short", "--session", str(data.get("session_id") or "")))
     unlanded = start_unlanded(project)
+    refresh = start_inflight(project)
+    # why: these reads run while the scripts above do, so they add nothing to the wait
+    head = inbox_lines(project, str(data.get("session_id") or "")) + named + clock_line() + main_checkout_line(cwd)
+    memory = memory_line(memory_folder(project))
+    context = linked
     if unlanded is not None:
         context = unlanded_lines(*unlanded) + context
     if lanes is not None:
         context = lanes_lines(*lanes) + context
     if orient is not None:
         context = orient_lines(*orient) + context
-    context += start_inflight(project)
-    owner = inbox_lines(project, str(data.get("session_id") or ""))
-    context = owner + named + clock_line() + main_checkout_line(cwd) + context
-    context += memory_line(memory_folder(project))
+    context = head + context + refresh + memory
     if context:
         print(
             json.dumps(
@@ -193,7 +194,7 @@ def orient_lines(proc: subprocess.Popen | str, started: float) -> list[str]:
         lines = [l for l in err.splitlines() if l.strip()]
         message = next((l for l in lines if l.startswith("orient:")), lines[-1] if lines else f"exit {proc.returncode}")
         return [f"Orient failed: {message.strip()}; run make orient"]
-    return ["Who is working on what (make orient for the detail):", *out.splitlines()]
+    return ["Repo state (make orient lists who is working on what):", *out.splitlines()]
 
 
 def start_inflight(project: str) -> list[str]:

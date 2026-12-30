@@ -25,7 +25,7 @@ lists what has to be rebuilt, and every warning, skip and stale name the parked 
 `python3 -m hartlib.layout.parked check` (in `factory/check.sh`) holds it and `tables.xml` apart. The CATS desks, the signal
 masts and Signal Mast Logic stay live.
 
-### Archived 2026-12-13 (owner, D1213-5068)
+### Archived 2026-12-13 (owner)
 
 The parked scripts moved from `jmri/layouts/hart/parked/` to `archive/code/parked/` (kept for the record, never
 run), with `reconcile_dispatcher_stations.py` and `generate_nx_pairs.py`, which had sat in `jmri/layouts/hart/scripts/` and

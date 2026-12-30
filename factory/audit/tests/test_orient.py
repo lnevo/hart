@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import importlib.util
 import os
-import re
 import subprocess
 import sys
 import tempfile
@@ -136,9 +135,9 @@ class HookTest(unittest.TestCase):
                 mock.patch.object(OR.subprocess, "run", wraps=subprocess.run) as run,
             ):
                 start = time.monotonic()
-                lines = OR.report(short=True, here=str(ROOT))
+                lines = OR.short_report()
                 took = time.monotonic() - start
-        self.assertTrue(any(re.fullmatch(r"Worktrees in progress: \d+; make orient", l) for l in lines), lines)
+        self.assertFalse([l for l in lines if l.startswith(("Worktrees in progress", "Overlap"))])
         self.assertLess(took, HOOK.ORIENT_TIMEOUT)
         programs = {call.args[0][0] for call in run.call_args_list}
         self.assertLessEqual(programs, {"git"})

@@ -5,7 +5,7 @@ description: Use when the owner starts or stops operating, or hands over the lay
 
 # The Yardmaster flag
 
-The flag says who holds the layout. `tools/hosts/operating.sh` keeps it in `~/.hart_operating` on the Mac, where the agents run. The rule is R74 in `wiki/rulings.toml` (owner, D1229-77e3).
+The flag says who holds the layout. `tools/hosts/operating.sh` keeps it in `~/.hart_operating` on the Mac, where the agents run. The rule is R74 in `wiki/rulings.toml` (owner).
 
 ## The Yardmaster (R74)
 

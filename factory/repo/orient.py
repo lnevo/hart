@@ -7,8 +7,8 @@
                                              holds that is waiting to come into the repo
     python3 factory/repo/orient.py --verbose    the same with nothing left out (VERBOSE=1); the full view prints counts
                                              for what is closed or idle (quiet_log.py) and saves the rest to a log
-    python3 factory/repo/orient.py --short      counts of worktrees in progress and overlaps, no network (the
-                                             session-start hook)
+    python3 factory/repo/orient.py --short      the main checkout, a failed housekeeping step and what waits on the
+                                             owner, no network (the session-start hook)
 
 The projects' leads and the waiting jobs come from the job records (job_record.py). The Overlap list leaves out a
 worktree outside .claude/worktrees/ unless a running session holds it (at_home), so a stale copy gives no warning.
@@ -51,7 +51,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/repo", "factory/agent")
 from orient_overlap import OverlapError, ahead_counts, full_lines, overlap_report, parse_prs  # noqa: E402
-from orient_overlap import short_line, statuses_cached, worktree_status  # noqa: E402
+from orient_overlap import statuses_cached, worktree_status  # noqa: E402
 import orient_deploy  # noqa: E402
 from orient_deploy import BASE, GIT_TIMEOUT, first_line, summarize_deploy  # noqa: E402
 import events  # noqa: E402
@@ -213,7 +213,7 @@ def at_home(t: Tree) -> bool:
 def lead_lines() -> list[str]:
     """ "Leads: <project> <name>, since <time>; ...", or LEADS_NONE, then the active pages with no lead."""
     found = job_record.leads()
-    live = tab_title.live_records()  # why: D1214-7363; the title the owner reads, with the [ref] of the session
+    live = tab_title.live_records()  # why: the title the owner reads, with the [ref] of the session
     shown = [
         f"{x.words(x.project)} {tab_title.label(x.name, True, live)}, since {job_record.local(x.since):%Y-%m-%d %H:%M}"
         for x in found
@@ -324,43 +324,52 @@ def tree_line(t: Tree, prs: dict[str, int], here: str) -> str:
     return "  " + ", ".join(bits)
 
 
-def capped(lines: list[str], limit: int | None) -> list[str]:
-    if limit is None or len(lines) <= limit:
+def capped(lines: list[str], limit: int) -> list[str]:
+    if len(lines) <= limit:
         return lines
     return lines[:limit] + [f"  and {len(lines) - limit} more: make orient"]
 
 
-@statuses_cached  # why: at_home and the overlap list read the same git status of each worktree
-def report(short: bool, here: str) -> list[str]:
-    """The report's lines. The local parts come first, so a failure to read the worktrees stops the run before any
-    network call starts; the full view then asks gh, the hosts and the flag side by side."""
+def short_report() -> list[str]:
     global ROOT_MAIN
-    fetched = None if short else fetch_base()
+    with ThreadPoolExecutor(max_workers=1) as side:
+        main_job = side.submit(main_state, ROOT)
+        try:
+            trees = [Tree(t.path, t.branch, t.head, "") for t in worktree_list.worktrees(ROOT)]
+        except worktree_list.GitCommandError as err:
+            raise OrientError(str(err)) from err
+        if not trees:
+            raise OrientError("git worktree list printed no worktree")
+        ROOT_MAIN = Path(trees[0].path)
+        missing = missing_lines(trees, worktree_list) + unread_lines(trees)
+        out: list[str] = failed_steps(HOUSEKEEPING_LAST) + answer_lines(short=True) + waiting_section(short=True)
+    return ([note] if (note := main_job.result()) else []) + out + capped(missing, SHORT_LIMIT)
+
+
+@statuses_cached  # why: at_home and the overlap list read the same git status of each worktree
+def report(here: str) -> list[str]:
+    """The report's lines. The local parts come first, so a failure to read the worktrees stops the run before any
+    network call starts; it then asks gh, the hosts and the flag side by side."""
+    global ROOT_MAIN
+    fetched = fetch_base()
     with ThreadPoolExecutor(max_workers=1) as side:  # why: the main checkout's git reads run beside the worktrees'
         main_job = side.submit(main_state, ROOT)
         trees = read_trees(worktree_list)
         ROOT_MAIN = Path(trees[0].path)
         missing = missing_lines(trees, worktree_list) + unread_lines(trees)
     busy = in_progress(trees)
-    net = NO_NETWORK if short else ask_network()
+    net = ask_network()
     prs = net.prs
-    out = [] if short else [f"Orient {datetime.now():%Y-%m-%d %H:%M} ({fetched})", f"Operating flag: {net.flag}"]
+    out = [f"Orient {datetime.now():%Y-%m-%d %H:%M} ({fetched})", f"Operating flag: {net.flag}"]
     if any(t.ahead is None for t in trees):
         out.append(BASE_MISSING)
     out += [note] if (note := main_job.result()) else []
     out += failed_steps(HOUSEKEEPING_LAST)
-    out += answer_lines(branch=next((t.branch or "" for t in trees if same_path(t.path, here)), ""), short=short)
-    out += ([] if short else lead_lines()) + waiting_section(short)
-    out += capped(missing, SHORT_LIMIT if short else None)
-    if short:
-        out += [f"Worktrees in progress: {len(busy)}; make orient"] if busy else []
-    else:
-        out += busy_section(trees, busy, prs, here)
+    out += answer_lines(branch=next((t.branch or "" for t in trees if same_path(t.path, here)), ""))
+    out += lead_lines() + waiting_section(short=False) + missing
+    out += busy_section(trees, busy, prs, here)
     pr_files = parse_prs(prs)
     overlap = overlap_report(ROOT_MAIN, trees[:1] + [t for t in trees[1:] if at_home(t)], pr_files)
-    if short:
-        out += short_line(overlap)  # why: Overlap is the last line
-        return out
     out += open_pr_lines(prs) + main_red_lines(prs)
     out += full_lines(overlap, "no open PRs read" if isinstance(prs, str) else f"{len(prs)} open PRs")
     out.append("Last deploys (compared with this checkout):")
@@ -376,9 +385,6 @@ class Network(NamedTuple):
     deploys: list[str]
     flag: str
     ingest: list[str]
-
-
-NO_NETWORK = Network([], [], "", [])
 
 
 def ask_network() -> Network:
@@ -459,12 +465,12 @@ def main_red_lines(
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--short", action="store_true", help="counts of worktrees in progress and overlaps, no network")
+    ap.add_argument("--short", action="store_true", help="the session-start lines, no network")
     ap.add_argument("--verbose", action="store_true", help="the full report, every deploy and overlap line (VERBOSE=1)")
     args = ap.parse_args(argv)
     cwd = os.getcwd()
     try:
-        lines = report(args.short, cwd)
+        lines = short_report() if args.short else report(cwd)
         quiet = not (args.short or args.verbose)
         print("\n".join(quiet_report(lines, log_path("orient", Path(cwd).name)) if quiet else lines))
         return 0

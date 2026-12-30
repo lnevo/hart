@@ -115,7 +115,7 @@ Makes this session a project's lead, from any checkout. `PART` is for a project 
 
 Closes a finished project, in a worktree. It sets the page's Status to done, ends its lead records, rewrites the Active projects line of `wiki/home.md` (`make home-projects`; ships with the worktree's PR) and ends its ETAs on the portal and in orient.
 
-A retro is asked only with `RETRO=` (a missed definition of done, an incident or the owner's ask; owner D1213-8412) or when the page has one. Its `## Retro` (What worked; What to fix, at most 3, each naming a lane, a PR or none) is checked, and the agent outcomes and a template print without one. Other lessons go in `wiki/lessons.md`.
+A retro is asked only with `RETRO=` (a missed definition of done, an incident or the owner's ask) or when the page has one. Its `## Retro` (What worked; What to fix, at most 3, each naming a lane, a PR or none) is checked, and the agent outcomes and a template print without one. Other lessons go in `wiki/lessons.md`.
 
 ### home-projects
 

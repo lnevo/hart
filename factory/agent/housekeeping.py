@@ -235,11 +235,14 @@ class MainCheckout:
     def blocker(self) -> str:
         if self.branch != BASE:
             return f"on {self.branch or 'a detached HEAD'}, not {BASE}"
-        pins = set(self.moved_pins())
-        if any(path not in pins for path, _ in self.changes()):
+        changes = self.changes()
+        pins = set(self.moved_pins()) if any(kind == "pin" for _, kind in changes) else set()
+        if any(path not in pins for path, _ in changes):
             return "has changes to tracked files"
-        for name in ("MERGE_HEAD", "rebase-merge", "rebase-apply", "CHERRY_PICK_HEAD", "REVERT_HEAD"):
-            if (self.path / self.git("rev-parse", "--git-path", name)).exists():
+        names = ("MERGE_HEAD", "rebase-merge", "rebase-apply", "CHERRY_PICK_HEAD", "REVERT_HEAD")
+        paths = self.git("rev-parse", *(arg for name in names for arg in ("--git-path", name))).splitlines()
+        for name, path in zip(names, paths, strict=True):
+            if (self.path / path).exists():
                 return f"{name} is present, an operation is in progress"
         return ""
 
@@ -340,7 +343,7 @@ def refresh_feed(root: Path, run: Run = run_cmd) -> list[str]:
 
 
 def warm_golden(root: Path, run: Run = run_cmd, log: Path = WARM_LOG) -> tuple[bool, list[str]]:
-    # why: D1220-2b96 A item 4; main's golden snapshot is built in the background once the main checkout holds main's
+    # why: main's golden snapshot is built in the background once the main checkout holds main's
     # why: tip, so a PR's make ready finds its base cached; one line, never raises, only from a clean main checkout
     try:
         main = MainCheckout.of(root, run)

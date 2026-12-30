@@ -264,7 +264,7 @@ def add_context(
 
 
 def record_info(ln: dict[str, Any], now: datetime, folder: Path | None = None) -> bool:
-    # why: the owner's explicit "Ask for more info" on a card; a note with no pick is a comment (D1230-e417)
+    # why: the owner's explicit "Ask for more info" on a card; a note with no pick is a comment
     did, text = str(ln.get("id") or ""), " ".join(str(ln.get("text") or "").split())[:MAX_INFO]
     if not decisions.ID.fullmatch(did) or not text:
         raise decisions.DecisionError(f"info request {did!r} has no decision id or text")

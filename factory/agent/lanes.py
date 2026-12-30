@@ -65,7 +65,7 @@ def lead_name(given: str, slug: str, folder: Path | None = None) -> str:
 
 
 def lead_title(slug: str, name: str) -> str:
-    # why: the lead's record holds the tab title the owner reads (D1214-7363); a named session keeps its name, numbered if held
+    # why: the lead's record holds the tab title the owner reads; a named session keeps its name, numbered if held
     pid = os.environ.get("CLAUDE_PID", "")
     title = tab_title.clean(name) or f"{slug} lead"  # why: "<slug> lead" only for a session with no name
     return tab_title.free_title(title, int(pid), tab_title.live_records()) if pid.isdigit() else title
@@ -81,7 +81,7 @@ def retitle(title: str) -> list[str]:
 
 
 def lane_word(ln: Lane) -> str:
-    # why: an ended lane's last ETA reads as a stuck lane (D1214-a67b); only a lane still open shows one
+    # why: an ended lane's last ETA reads as a stuck lane; only a lane still open shows one
     told = [f"ETA {ln.eta}" if ln.eta else "", ln.blocker] if ln.status not in ENDED else []
     more = "; ".join(t for t in told if t)
     return f"{ln.id} {ln.status}" + (f" #{ln.prs[-1]}" if ln.prs else "") + (f" ({more})" if more else "")

@@ -152,8 +152,8 @@ A fact is sourced when it has at least one source id and each one is in factory/
 url or title. A sourced fact whose text is on every named page earns the weight of its best source's tier, from the
 source's `kind` (defined in site_sources.columns.csv) through [facts.tiers]; any other fact earns 0. Facts sourced
 (content_answered_share) is the sum of the credits over the register's facts. A kind that no tier lists stops the run: a
-new kind is rated in a new rubric, never scored by default. No cited site is fetched to score it (owner ruling
-D1212-7d53).
+new kind is rated in a new rubric, never scored by default. No cited site is fetched to score it (owner
+ruling).
 Whether each named page cites each source is reported as "uncited" and not scored. A page's citations are the links and
 text of its Sources section (the part under a heading whose id is "sources" or whose text starts "Sources", to the next
 heading of the same or a higher level); a page with no such section cites the links of its own text outside nav, header
@@ -183,4 +183,4 @@ weight = 0.5
 kinds = ["wikipedia", "blog", "company", "ad"]
 why = """A source with no editor between the claim and the reader, or with a stake in it: Wikipedia, a blog, forum
 or enthusiast site, the company's own claim on its own site, or an advertisement. Wikipedia is rated lower than the
-records it summarises (D1212-7d53), and these sit with it. Such a source still counts: a fact it carries earns half a fact."""
+records it summarises, and these sit with it. Such a source still counts: a fact it carries earns half a fact."""

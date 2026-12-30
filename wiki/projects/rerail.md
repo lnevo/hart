@@ -25,7 +25,7 @@ Each role starts with `make tab TITLE="<role>"`, ReadNotifications and `make ori
 - History check first: look in git for an earlier version before building new.
 - A change to a guard, a hook that refuses, the landing code, `check.yml` or `wiki/rulings.toml` takes a high review with a `Reviewed:` line.
 - Nothing here touches the layout, the Pi or the Windows box. Each section's MUST STAY list holds.
-- No test cut waves. A test leaves only with the code it tests. Since 2026-12-27 a duplicate test may also go, with a proof for each test that another one catches the same fault (D1227-7f5a).
+- No test cut waves. A test leaves only with the code it tests. Since 2026-12-27 a duplicate test may also go, with a proof for each test that another one catches the same fault.
 - Done means used: one real job went through it and it showed where the owner reads.
 - Every wave records before and after in [Before and after](#before-and-after).
 - A change the owner sees on the portal goes to him as a preview before it is live. No cut on the portal beyond what is decided.
@@ -85,7 +85,7 @@ Rows are in execution order.
 | W1f | The golden gate no longer reads the live build-times feed | Done | #3247 | process-engineer |
 | W2f | `make ready` drops the named tests and the portal build; it keeps the quick text checks and what needs the private plan (high review) | Done | #3294 | process-engineer |
 | W2g | The nine slowest test files run on their own, so no group waits for one of them | Done; the middle of three runs is 3 min 36 s against 4 min 34 s before, over the goal of 3 minutes | #3325 | Windows Engineer |
-| W2h | The check runs on three machines, spread by a list of measured job times that one command writes (the owner's yes to the list: D1226-7431) | Done; the middle of three runs is 192 s from start to end of `check` | #3327 | Windows Engineer |
+| W2h | The check runs on three machines, spread by a list of measured job times that one command writes (the owner said yes to the list) | Done; the middle of three runs is 192 s from start to end of `check` | #3327 | Windows Engineer |
 | W2i | A checkout that stands still is tried again; a fourth machine for the check, first try | Done; the first try of the fourth machine missed one limit by 1 s, so W2j tried it again | #3335 | Windows Engineer |
 | W2j | Three against four machines on the same code in the same hour, six runs in turn | Done; the fourth machine is dropped for good: the middle was 171 s with four and 181 s with three, and 12 s less were asked for | #3339, #3340 (comparison drafts) | Windows Engineer |
 | W3a | One record per job, written by the launch command | Done | #3274 | process-engineer |
@@ -95,10 +95,10 @@ Rows are in execution order.
 | W3f | One upload path for the `/status/` pages | Dropped, not needed: since 2026-12-18 (commit 2f3948b36) the minute job sends changed pages by itself; the texts that said otherwise are W3b-4a | | |
 | W3h | The site deploy checks the login of the admin pages before it uploads (high review) | Done | #3334 | Cloud Engineer 2 |
 | W3i | Each crew session's context shows among the sessions, one row per session, read from that session's own comment on #2780 | Done | #3370 | Cloud Engineer 2 |
-| W3c | The five views show ETAs, states and who, and the portal gets a one-week count per guard rule (preview to the owner first); each number both page sets show is worked out once | Done in four parts, without a preview by the owner's decision (D1227-d0c2, D1227-b9da) | #3369, #3371, #3374, #3375 |  |
+| W3c | The five views show ETAs, states and who, and the portal gets a one-week count per guard rule (preview to the owner first); each number both page sets show is worked out once | Done in four parts, without a preview by the owner's decision | #3369, #3371, #3374, #3375 |  |
 | W3g | The two page sets share their page code; nothing visible changes | Done; the seven pages look the same | #3373 | |
 | W3d | Dashboard and coordinate skills cut to what is true | Done | #3288 | Windows Engineer |
-| W3e | One set of portal pages, the set the owner reads; the second set goes (preview to the owner first) | Dropped as written (D1226-f233): both page sets stay; shared code goes under W10b | | site-builder |
+| W3e | One set of portal pages, the set the owner reads; the second set goes (preview to the owner first) | Dropped as written: both page sets stay; shared code goes under W10b | | site-builder |
 | W4a | Parity check of the two worktree sweeps (read-only) | Done | | repo-auditor |
 | W4b-0 | `ship.py`'s sweep moves a dirty merged worktree aside whole after 24 hours, and works under cron (high review; after W4a-fix) | Done; proved on a real old worktree | #3297 (replaces #3282, #3285 and #3293) | process-engineer |
 | W4b-1 | `ship.py`'s sweep can report each worktree and do a dry run; nothing calls it yet (high review) | Done | #3310 (replaces #3306) | process-engineer |
@@ -110,21 +110,21 @@ Rows are in execution order.
 | W5c | One command records a chat decision; one search; questions wait in the tray | Done | #3261 | Cloud Engineer 3 |
 | W5d | One short desk file, open orders only | Done; no code changed | | Dispatcher |
 | W6a | Withdrawn rulings to the archive; merge driver goes; rule page built from rulings.toml (high review) | Done but for the rule page, now W6c | #3266, #3277, #3290 | Windows Engineer, then Cloud Engineer 3 |
-| W6c | The rule page is built from `rulings.toml`, and the Agents page stops typing counts by hand (after W8b and #3268; preview to the owner first) | Done; the owner said yes (D1226-1ca7) and has seen it live | #3324 | site-builder, then Cloud Engineer 3 |
-| W6d | A changed rule must name the owner's decision, and `check_rulings.py` looks the id up in the records (D1226-4791; high review) | Done | #3329 | Cloud Engineer 2 |
+| W6c | The rule page is built from `rulings.toml`, and the Agents page stops typing counts by hand (after W8b and #3268; preview to the owner first) | Done; the owner said yes and has seen it live | #3324 | site-builder, then Cloud Engineer 3 |
+| W6d | A changed rule must name the owner's decision, and `check_rulings.py` looks the id up in the records (high review) | Done | #3329 | Cloud Engineer 2 |
 | W6b | Stale text fixed; idle features' text and done pages go | Done | #3256, #3260, #3270, #3338, #3357, #3359, #3368 | Cloud Engineers 2 and 3 |
 | W7a | Engineering page shows what is inside a landing, from GitHub's clock | Done | #3265, #3287 | Cloud Engineer 2, then site-builder |
-| W7b | Hand-kept timing files and the per-test log go | Done; the owner said yes (D1226-7431) | #3276, #3323 | Cloud Engineers 2 and 3 |
+| W7b | Hand-kept timing files and the per-test log go | Done; the owner said yes | #3276, #3323 | Cloud Engineers 2 and 3 |
 | W8a | Report cards scored nightly by one script | Done; the first nightly run with all five cards is 2026-12-27 | #3269, #3278, #3316 | Windows Engineer |
 | W8b | The portal's report card views read the nightly results | Done | #3296 | Cloud Engineer 3 |
 | W8c | Report card pages rewritten short and archived | Done | #3321 (replaces #3301) | Cloud Engineer 3 |
 | W9a | `make capacity` prints one line per pool | Done; the pool lines are on the portal since W3c | #3263, #3374, #3375 | Cloud Engineer 3 |
 | W9a-fix | The portal and `make capacity` read the usage files from `~/.cache/hart/usage`, outside Documents, which macOS guards | Done | #3286 | Windows Engineer |
-| W9b | API hold from real spend; Grok meter fixed; Codex launch path | Done; the Grok meter runs as a login job (D1226-6bcb) | #3273, #3307 | Cloud Engineer 2, then tool-fixer |
+| W9b | API hold from real spend; Grok meter fixed; Codex launch path | Done; the Grok meter runs as a login job | #3273, #3307 | Cloud Engineer 2, then tool-fixer |
 | W10a | Each section of the factory code read for what can be simpler or used twice (read-only); every section is read again after wave 9 | Done; every section was read again on 2026-12-27, and lanes W10c-33 to W10c-38 came from it | | crew, Cloud Engineers |
 | W10b | One check over all sections for code and methods they can share (read-only), including what both page sets can share | Done; W10c-11, -12, -13, -15, -21 and -33 were built from it, and the other small items are dropped | | Cloud Engineers 3 and 1 |
 | W10c | Fix lanes from the checked findings of W10a and W10b, one PR per section | Done: W10c-2 to W10c-25 and W10c-27 to W10c-38; W10c-1 dropped, W10c-26 went into W10c-31 and W10c-32 | #3313 | by section |
-| W10c-3 | The command guards read more ways of writing a git or Python command (high review; the owner's yes: D1226-58cc) | Done | #3337 | process-engineer |
+| W10c-3 | The command guards read more ways of writing a git or Python command (high review; the owner said yes) | Done | #3337 | process-engineer |
 | W10c-4 | `factory/pipeline/` loses what nothing uses; no check changes what it does | Done | #3344 | Cloud Engineer 3 |
 | W10c-5 | Session and notice hooks lose what nothing uses; the bulletin board goes | Done | #3345 | Cloud Engineer 3 |
 | W10c-6 | Agent and ship code loses what nothing uses (high review) | Done | #3346 | Cloud Engineer 2 |
@@ -152,7 +152,7 @@ Rows are in execution order.
 | W10c-29 | Three unused parts of `factory/agent/` go | Done | #3379 | Cloud Engineer 3 |
 | W10c-30 | Next up lists open lanes only; one slow pool leaves the others; unused tool options go | Done | #3384 | Cloud Engineer 1 |
 | W10c-31 | Two hooks lose duplicate code; no guard changes what it does (high review) | Done | #3378 | process-engineer |
-| W10c-32 | The stored after-merge steps go and the owner inbox stays (D1227-9bdb); two small fixes in the landing clean-up and the job records' list of worktrees (after W3b step 4; high review) | Done | #3392 | process-engineer |
+| W10c-32 | The stored after-merge steps go and the owner inbox stays; two small fixes in the landing clean-up and the job records' list of worktrees (after W3b step 4; high review) | Done | #3392 | process-engineer |
 | W10c-33 | Small helpers of `factory/agent/` that read and write files are shared | Done | #3386 | tool-fixer |
 | W10c-34 | The guard tests lose copied set-up; a failed clean-up of a temporary worktree really tries again (high review) | Done | #3389 | process-engineer |
 | W10c-35 | The report-card data file loses keys no page reads; the agent tests share their set-up | Done | #3388 | Cloud Engineer 1 |
@@ -162,7 +162,7 @@ Rows are in execution order.
 | W10d | What belongs in housekeeping moves into W4d's named jobs | Done in W10d-1 to W10d-4 | | tool-fixer |
 | W10d-1 | Housekeeping deletes a held worktree 30 days after it was moved (high review) | Done | #3328 | process-engineer |
 | W10d-2 | `make codex-review` keeps a report given as Codex's last message; `make answer-status` shows a decision recorded in chat | Done | #3330 | Cloud Engineer 2 |
-| W10d-3 | Old notes go to the archive folder and are kept; Codex job folders over 30 days old are deleted (high review) | Done: the owner answered B (D1226-f870), so archived notes are kept | #3341 | Cloud Engineer 1 |
+| W10d-3 | Old notes go to the archive folder and are kept; Codex job folders over 30 days old are deleted (high review) | Done: the owner answered B, so archived notes are kept | #3341 | Cloud Engineer 1 |
 | W10d-4 | Review worktrees no longer stay behind in the Mac's temporary folder | Done; the hourly cleaning was dropped, so no owner question is left | #3343 | tool-fixer |
 | W10f | Schematic tests that fail in some shuffled orders | Done | #3320 | schematic-builder |
 | W10e | Close-out: no loose ends, final numbers against the expected ones | Done: the numbers, the known limits and the list for the owner are on this page | #3395 | lead |
@@ -248,7 +248,7 @@ One line per pool. API limits stay. The owner gets a reminder about the balance,
 | The four tiles with typed-in figures, for now: Next session, Crew replies, Unsaved on Pi, Locomotive health | The unowned bucket (its work sits in a plain group "Other") |
 | The Transportation page | |
 | The Rule Manager page, its rule book generated from `rulings.toml` at each build | |
-| Both sets of pages, `/admin/` and `/status/` (D1226-f233) | |
+| Both sets of pages, `/admin/` and `/status/` | |
 
 Every other cut on the portal is the owner's, and he has made none. A cut of one view goes to him first, with what it shows today.
 
@@ -258,7 +258,7 @@ UX scoring is one of the report cards. All hand-kept timing data goes. The steps
 
 ### 11. Housekeeping (W4d)
 
-The unread docs index goes and the summary check stays. Old loose notes move to the archive after 30 days and are kept (D1226-f870; #3341). Retired-path rows age out at 60 days. The hourly job is split into named jobs.
+The unread docs index goes and the summary check stays. Old loose notes move to the archive after 30 days and are kept (#3341). Retired-path rows age out at 60 days. The hourly job is split into named jobs.
 
 MUST STAY:
 - The hourly job never touches a dirty or locked worktree and never deletes an unmerged branch; it keeps its dry run and lock file; rescue refs.
@@ -353,7 +353,7 @@ What each kind must run:
 | Layout | The panels jobs, layout-index, layout-docs, layout-runner, wiring checks, track-lengths, speedmatch-routes, tables-browser, unit-jmri, unit-jmri-scripts, unit-schematic, unit-cats, unit-wiring, unit-anyrail, schematic-warm |
 | Code | Everything |
 
-It replaces `factory/ci/path_gate.py`. `unit_decls.py` with its three CSV files, `green_tree.py` and `docs_unit_tests.py` stay. W2b also settles code scanning alert 35 (`green_tree.py`): fixed, or shown to be false. Owner pick D1222-f722 (main runs gated PRs in full) is replaced by this plan.
+It replaces `factory/ci/path_gate.py`. `unit_decls.py` with its three CSV files, `green_tree.py` and `docs_unit_tests.py` stay. W2b also settles code scanning alert 35 (`green_tree.py`): fixed, or shown to be false. The owner's earlier pick (main runs gated PRs in full) is replaced by this plan.
 
 ### W2c
 
@@ -412,7 +412,7 @@ Why: no ETA has been posted since 2026-12-23, an ETA is a guess typed once, a sw
 
 W3b step 1 (the progress-file demand) also takes what W4d left in `factory/agent/housekeeping.py`: `read_last` treats a time it cannot convert as a wrong shape, with a test; one more test for `age_prune.has_series`; the docstring no longer says that a dry run fetches. It also takes the progress notes out of the Project report card, which gets a new label. `wiki/report-cards.md` names both, so the later of this step and #3321 (for #3301) carries that edit.
 
-Step 1 landed on 2026-12-26 (#3308): 646 code lines and 784 test lines less. Steps 2 (#3315) and 3 (#3372) landed on 2026-12-27: the portal, the lead tools and the agent tools read the job records. Step 4 removed the old code on 2026-12-27 (D1227-b842).
+Step 1 landed on 2026-12-26 (#3308): 646 code lines and 784 test lines less. Steps 2 (#3315) and 3 (#3372) landed on 2026-12-27: the portal, the lead tools and the agent tools read the job records. Step 4 removed the old code on 2026-12-27.
 
 Step 3 fixed one more point, with a test: a lane name typed once with and once without a capital no longer keeps a job "running".
 
@@ -420,9 +420,9 @@ Checked on the live pages on 2026-12-27, before and after step 4: the inflated c
 
 Before W3b removes these files, four callers must change first, or something the owner uses stops: `report_cards_project.py` runs `reconcile.py`, and without it the whole Project card has no value; `lead_takeover.py` imports `work_state`, and `make takeover` must keep working; `decisions.py` imports `lanes`; `orient.py` uses `work_state.gh_list` and `pr_json`. `run_progress.py` and `worktree_list.py` lose most of their callers in the same step.
 
-The order from here (D1226-58e4): W3b's later steps, then W3c, which no longer waits for W3e, then W3g. W3f turned out not to be needed.
+The order from here: W3b's later steps, then W3c, which no longer waits for W3e, then W3g. W3f turned out not to be needed.
 
-**W3c, added on 2026-12-26** (D1226-58e4, D1226-6bee), on top of #3315 and #3318:
+**W3c, added on 2026-12-26**, on top of #3315 and #3318:
 
 - Its brief starts with a check: which fields each page set reads, and where either set counts for itself (file and line).
 - Each number both sets show (lanes done and total per project, lanes in all, merged today) is worked out once, in the data file.
@@ -452,9 +452,9 @@ Added on 2026-12-26, a wish of the owner: the Windows Engineer's context is miss
 
 ### W3e, W3f and W3g
 
-- **W3e** is dropped as written (D1226-f233): both sets of pages stay. What is left of it, code that both sets can share with nothing the owner sees changing, goes under W10b. A cut of one view goes to the owner first, with what it shows today.
-- **W3f**, one upload path (D1226-58e4), is not needed. The minute job already sends the `/status/` pages when they changed, after the login check and with the delete filter (commit 2f3948b36, 2026-12-18).
-- **W3g**, shared page code (D1226-58e4): the theme and frame code of the seven `/admin/` pages, and the `hart*` helpers against `factory/status/site/shared/portal.js`, with the bodies compared first.
+- **W3e** is dropped as written: both sets of pages stay. What is left of it, code that both sets can share with nothing the owner sees changing, goes under W10b. A cut of one view goes to the owner first, with what it shows today.
+- **W3f**, one upload path, is not needed. The minute job already sends the `/status/` pages when they changed, after the login check and with the delete filter (commit 2f3948b36, 2026-12-18).
+- **W3g**, shared page code: the theme and frame code of the seven `/admin/` pages, and the `hart*` helpers against `factory/status/site/shared/portal.js`, with the bodies compared first.
 - W3g shows by a compare that the pages are the same before and after.
 - The owner refused a link row between the two sets, and picking one of a view that exists twice. Neither is to be built.
 
@@ -468,7 +468,7 @@ Added on 2026-12-26, a wish of the owner: the Windows Engineer's context is miss
 - Old: `factory/agent/worktrees.py` and the `worktree_*.py` modules, run hourly by `factory/agent/housekeeping.py`. New: `factory/ship.py sweep` with `ship_tidy.py` and `ship_locks.py`.
 - W4a (done) compared the keep and rescue rules line by line. The gaps it found are W4a-fix, which lands before W4b. The rules compared: live locks and processes, dirty trees, open PRs, unpushed submodule commits, `refs/rescue` and saved patches.
 - W4b-0, on the owner's order of 2026-12-25 23:56: a merged worktree left dirty is taken care of with no alarm to him.
-  - 24 hours after the merge the sweep moves the folder aside, whole, to `~/.cache/hart/held-worktrees` and prints one line. It deletes nothing, and git keeps the worktree registered and locked. Housekeeping deletes a tree there 30 days after it was moved (D1226-d89c, D1226-5a88), since W10d-1 (#3328). Someone who puts a tree back must delete the held folder by hand; else, from day 30, the step says each hour that a person must look. The rule to port is `RESCUE_AFTER` in `factory/agent/worktree_rules.py`.
+  - 24 hours after the merge the sweep moves the folder aside, whole, to `~/.cache/hart/held-worktrees` and prints one line. It deletes nothing, and git keeps the worktree registered and locked. Housekeeping deletes a tree there 30 days after it was moved, since W10d-1 (#3328). Someone who puts a tree back must delete the held folder by hand; else, from day 30, the step says each hour that a person must look. The rule to port is `RESCUE_AFTER` in `factory/agent/worktree_rules.py`.
   - A tree it still cannot clear (failed rescue, live process) reaches the owner by the alarm or the portal. That reader is settled before `sweep.json` goes.
   - `lsof` is found without relying on PATH, with a test under cron's PATH. Today every hourly process scan fails, since cron's PATH lacks `/usr/sbin`, so such trees are always kept. A silent `lsof` failure keeps the tree, and so does a stopped git operation.
   - Proof, done on 2026-12-26 at 05:36: `agent-a06428acbf684c681` (PR #2802) went through the new sweep. All 5,564 files, folders and links were the same before and after. It stays in the holding folder, with a note that says how to put it back.
@@ -486,7 +486,7 @@ Added on 2026-12-26, a wish of the owner: the Windows Engineer's context is miss
 
 - Split `factory/agent/housekeeping.py` into named jobs with the same behaviour (sweep, main fast-forward, pin moves, feed refresh, golden warm).
 - Remove the index writer in `build_docs_index.py`; keep the `--check` step.
-- Keep the dated folders in `.claude/progress/archive`; they are no longer capped at 30 days (D1226-f870; #3341). The `rescue-*.patch` files in it are saved work and are never pruned.
+- Keep the dated folders in `.claude/progress/archive`; they are no longer capped at 30 days (#3341). The `rescue-*.patch` files in it are saved work and are never pruned.
 - Age out rows of `retired_paths.csv` at 60 days, after `check_retired_paths.py` accepts an empty list (today it fails on one).
 - Prune unread `reconcile-land-*.log` and `orient-agent-*.log` files.
 - Prune the per-PR files in `~/.cache/hart/land` after 30 days (4,627 files, none pruned). From the review of #3246: hold a lock with the writers in `factory/ship_merge.py` from the age check to the delete, so a retry's fresh file is never deleted; pin the folder so a swapped link cannot redirect the delete; skip a file that has already gone instead of stopping.
@@ -538,7 +538,7 @@ Added on 2026-12-26, a wish of the owner: the Windows Engineer's context is miss
 ### W7a and W7b
 
 - W7a: the Merge stop shows push, plan job, wait for machines, slowest test group, gate job, merge after green and main's run. Only `make ready` stays on the local stopwatch. One definition of a landing.
-- W7b: remove `www/admin/data/step-descriptions.json`, `sw1-flip.json`, `change-trace.json`, the CUTS list and `www/scripts/tests/test_timing_cuts.py`, the per-test log, `test-timings.json` and `factory/agent/unit_timings.py`. The Windows and package deploys write timing rows. Dropped on 2026-12-27, never built (D1227-37c5): timing rows of the STS update and of the PanelPro stop and start, and a watch line when a median is a quarter worse.
+- W7b: remove `www/admin/data/step-descriptions.json`, `sw1-flip.json`, `change-trace.json`, the CUTS list and `www/scripts/tests/test_timing_cuts.py`, the per-test log, `test-timings.json` and `factory/agent/unit_timings.py`. The Windows and package deploys write timing rows. Dropped on 2026-12-27, never built: timing rows of the STS update and of the PanelPro stop and start, and a watch line when a median is a quarter worse.
 
 ### W8a to W8c
 
@@ -546,7 +546,7 @@ Added on 2026-12-26, a wish of the owner: the Windows Engineer's context is miss
 - W8a measures, those with a source: Workflow (CI fail share, minutes to green, reverts), Privacy and security (GitHub alerts, unpinned actions, private text and hosts), Data (`check_data.py`; drift left out), UX on rubric ux-6 only, CI feedback, Housekeeping. Lean factory: factory lines against railroad lines, test lines against code lines, CI minutes, landing time.
 - Code grader: read `factory/agent/report_cards_code.py` and `report_cards_rubric.toml` back from `91d292562^`. Other old measure code: `report_cards_v2_measures.py` and `report_cards_v2.toml` at `933d2a565^`.
 - Results outside git (for example one JSON line a night under `~/.cache/hart`) with a second copy. No tracked file, no PR.
-- The owner decided on 2026-12-26 (D1226-bd60) that Shipping and merging, Subagents and Reusable seams do not come back; their source is gone.
+- The owner decided on 2026-12-26 that Shipping and merging, Subagents and Reusable seams do not come back; their source is gone.
 - The nightly run on the Mac is described in [report-cards](../report-cards.md).
 - W8b: the report card tile, strip and views read the nightly results; `factory/status/cards_frozen.py` is replaced by that reader (used by `factory/status/build.py` and `summary.py`).
 - UX has a label of its own in the nightly run (`v2-nightly`), since its older points were scored with other rules.
@@ -557,7 +557,7 @@ Added on 2026-12-26, a wish of the owner: the Windows Engineer's context is miss
 
 - W9a: one line per pool (Mac, Windows, API, Codex, Grok, cloud): free, busy or blocked and why, and the age of the reading. It replaces `make usage`, `make budget-forecast` and the orient budget line; the portal's spend and pools reads the same.
 - W9b: the API 24-hour hold becomes last reading minus launcher spend, with a reminder to the owner when the reading is old. The daily budget and cap stay. Fix the Grok meter's cron. Add a Codex launch path. Cloud stays by hand.
-- The Grok meter (D1226-6bcb): a login job runs it at 08:43 and 20:43. The cron line went on 2026-12-26, after the 20:43 run gave a new reading by itself.
+- The Grok meter: a login job runs it at 08:43 and 20:43. The cron line went on 2026-12-26, after the 20:43 run gave a new reading by itself.
 - The old failure: started as `./cursor-usage`, its Chrome ends at once under cron and launchd; started through `/usr/bin/python3`, it reads. Why is not known.
 - Undo: `launchctl bootout gui/501/com.hart.cursor-usage`, then delete its plist in `~/Library/LaunchAgents`.
 
@@ -571,13 +571,13 @@ Ordered by the owner on 2026-12-26.
 - W10c: each finding goes through `finding-verifier` first. One PR per section, no change of behavior, the MUST STAY lists hold, and a test leaves only with its code. A guard, hook or landing file takes a high review. The ids are W10c-1 and on, set when the findings are in.
 - W10d, in this order:
   1. Done, and it was no test: on 2026-12-21 a subagent ran `git config` by hand in a worktree, and worktrees share the main checkout's `.git/config`. No guard was added.
-  2. Done in W10d-1 (#3328): housekeeping deletes a worktree from `~/.cache/hart/held-worktrees` 30 days after it was moved there (D1226-d89c, D1226-5a88), counted by the date in the folder's name, not by file times. A test shows that a 29-day-old tree stays.
+  2. Done in W10d-1 (#3328): housekeeping deletes a worktree from `~/.cache/hart/held-worktrees` 30 days after it was moved there, counted by the date in the folder's name, not by file times. A test shows that a 29-day-old tree stays.
   3. Done in W10d-2 (#3330): `make answer-status` says "recorded in chat" and gives the words, where it printed "none".
 - W10d: after W4d. Timed or repeated upkeep that still runs elsewhere (session start, `make` targets, the landing sweep) moves into the named jobs where that is safe. What must happen at its own moment stays, with the reason.
 - For W10c, found on 2026-12-26: `make land` runs the review gate of the checkout it is started in, so an old checkout can land a PR without it (#3270 did). Done in W10c-2 (#3313): the gate runs from one fetched commit of `origin/main`. A checkout from before that keeps its old gate, so land from the main checkout.
 - For W10c, found on 2026-12-26: two small fixes, in `age_prune.py` and `progress_keep.py`. They were W10c-1, which is dropped: `progress_keep.py` went in W10c-6 (#3346), and `age_prune.py` is in W10d-3 (#3341).
 - For W10d, found on 2026-12-26: old notes and drafts in `.claude/progress`, old folders in `~/.cache/hart/codex-jobs` and old review worktrees in the Mac's temporary folder had no cleaner. W10d-4 (#3343) covers the worktrees; W10d-3 (#3341) the notes and job folders.
-- For W10c, left by W10c-3 on 2026-12-26: points 6, 7 and 8 of its review and the known limits it lists. The detail is in the lead's private notes. Each fix takes a high review. The order (D1226-58cc):
+- For W10c, left by W10c-3 on 2026-12-26: points 6, 7 and 8 of its review and the known limits it lists. The detail is in the lead's private notes. Each fix takes a high review. The order:
   1. Point 8 and the known limits that touch the layout-command guard. If W10c is more than a day away, these become a small lane of their own.
   2. Point 6.
   3. The other known limits.
@@ -618,10 +618,10 @@ Ordered by the owner on 2026-12-26.
 
 **One list for the owner at the close-out:**
 
-- `ux_changed.py`, the early website warning in `make ready`: decided, it stays (D1227-9bdb).
+- `ux_changed.py`, the early website warning in `make ready`: decided, it stays.
 - `tools/signal_twin/twin_warning.py`, which `make ready` had not run since 2026-12-24: decided, it went with its test (owner, 2026-12-27).
 - `make cost` and `make snapshot`: decided, both stay (owner, 2026-12-27).
-- Agent list part 1, items 1 and 3, and `check_ruff.py --fix` with `noqa_hold.py`: decided, they went (D1227-9bdb). The owner inbox in `owed.py` stays.
+- Agent list part 1, items 1 and 3, and `check_ruff.py --fix` with `noqa_hold.py`: decided, they went. The owner inbox in `owed.py` stays.
 - "Bulletins" on the organization chart (now the System Map): decided, it is off the General Manager and the Chief Dispatcher (owner, 2026-12-27).
 - The sentence in `www/library/repository-guide.html` that said GitHub runs `check.sh` on every PR: decided, corrected (owner, 2026-12-27).
 

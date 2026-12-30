@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""The golden check in make ready: Lane G0 of wiki/projects/repo-trim.md (D1213-8624), per-step reuse in G0c."""
+"""The golden check in make ready: Lane G0 of wiki/projects/repo-trim.md, per-step reuse in G0c."""
 
 from __future__ import annotations
 

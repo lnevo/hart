@@ -298,11 +298,3 @@ def lane_text(prefix: str, items: list[Overlap]) -> str:
     )
     places = sorted({p for o in items for p in o.places})
     return f"{prefix}*: {len(items)} file(s) ({names}) in {', '.join(places)}"
-
-
-def short_line(rep: OverlapReport) -> list[str]:
-    """One line for the session-start hook, or none when no file is changed in two places."""
-    count = len(rep.clashes) + sum(map(len, rep.lanes.values()))
-    if count:
-        return [f"Overlap: {count} file{'s' if count > 1 else ''} changed in two or more places; make orient"]
-    return [f"Overlap: not checked in part ({len(rep.notes)} note(s)); make orient"] if rep.notes else []

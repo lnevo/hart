@@ -44,12 +44,12 @@ it builds from the live `tables.xml` (which holds none of them since the release
 
 Files outside tables.xml stay in the repo but are not shipped while their feature is parked: the traininfo files and
 `dispatcheroptions.xml` (`jmri/layouts/hart/parked/dispatcher/`) and the USS CTC icons and `GUIObjects.xml`
-(`jmri/layouts/hart/parked/ctc/`). The deploy no longer reads them (D1213-5068). Copies already installed on a host stay
+(`jmri/layouts/hart/parked/ctc/`). The deploy no longer reads them. Copies already installed on a host stay
 until removed by hand.
 
 ## Scripts that serve the parked features
 
-They moved to `archive/code/parked/` on 2026-12-13 (owner, D1213-5068), kept so the features can be unparked; nothing
+They moved to `archive/code/parked/` on 2026-12-13 (owner), kept so the features can be unparked; nothing
 runs them. Scripts shown as `parked/…` below are in that folder. Their dedicated tests were cut.
 
 | Feature | Only for the parked feature |

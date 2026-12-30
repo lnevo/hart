@@ -46,7 +46,7 @@ def line(
 
 
 def advice(title: str) -> str:
-    # why: owner D1214-7363; sessions are named by their tab title, which the owner reads
+    # why: sessions are named by their tab title, which the owner reads
     named = "" if title else 'name this session with make tab TITLE="..." (one title per running session). '
     return f"{named}{tab_title.RESTART_NOTE}"
 
@@ -86,7 +86,7 @@ def last_context(session_id: str, env: dict[str, str] | None = None) -> str:
 
 
 def ended(session_id: str, reason: str, env: dict[str, str] | None = None, folder: Path | None = None) -> None:
-    # why: D1214-8f89 session lifetime and fill rate; a fifth and sixth field, so the four-field readers skip the row
+    # why: session lifetime and fill rate; a fifth and sixth field, so the four-field readers skip the row
     found = session_registry.find(session_id, env, folder)
     ref = (found.id or session_id)[:8] or "-"  # why: as started(), so start and end rows pair by id
     row = [datetime.now().astimezone().isoformat(timespec="seconds"), ref, found.name or "-", "ended"]
@@ -101,7 +101,7 @@ def ended(session_id: str, reason: str, env: dict[str, str] | None = None, folde
 
 
 def idle_since(since: datetime, env: dict[str, str] | None = None) -> list[str]:
-    # why: new sessions send no hello (D1214-54aa); the log is append-only, so only lines after the last brief count
+    # why: new sessions send no hello; the log is append-only, so only lines after the last brief count
     try:
         rows = events_log(env).read_text(encoding="utf-8").splitlines()
     except OSError:

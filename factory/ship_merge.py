@@ -415,7 +415,7 @@ def deploy_site(main: Path, number: int, sha: str, files: list[str] | None) -> s
         code, tail = -1, str(exc)
     if code == 0:
         pending.unlink(missing_ok=True)
-        return f"site deploy: deployed {sha[:12]} (owner decision D1222-2def)"
+        return f"site deploy: deployed {sha[:12]}"
     if code == LOCK_HELD:
         return hold(f"another deploy holds the lock ({tail})")
     subprocess.run(["git", "fetch", "-q", "origin", "main"], cwd=main, capture_output=True)

@@ -55,7 +55,7 @@ REMOTE_EDIT_PLACES = 2
 REMOTE_CORES = 16
 REMOTE_STALE = 2700
 PROBE_TTL = 30.0
-# why: D1220-2b96 A; a golden build is about one core at any load (CPU 99 s in ~100 s wall), check.sh about four
+# why: a golden build is about one core at any load (CPU 99 s in ~100 s wall), check.sh about four
 HEAVY_CORES = 4
 GOLDEN_CORES = 1
 GOLDEN_SLOTS = 2
@@ -389,7 +389,7 @@ Pool = Literal["heavy", "golden"]
 
 
 def wait_for_load(say: Callable[[str], None], sleep: Callable[[float], None], snap: Callable[[], Snapshot]) -> None:
-    # why: D1220-2b96 A; before a lock is taken, so a load wait never holds a slot another job could use
+    # why: before a lock is taken, so a load wait never holds a slot another job could use
     max_wait, waited, began = env_int("HART_HEAVY_MAX_LOAD_WAIT", 600), 0, time.monotonic()
     while (current := snap()).overloaded:
         if waited >= max_wait:
