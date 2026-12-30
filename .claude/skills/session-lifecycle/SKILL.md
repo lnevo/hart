@@ -46,4 +46,4 @@ Then clear yourself with a recap: `make clear-self HANDOVER=<file> TASKS=closed`
 
 ## Context, state homes and clearing
 
-The ladder (30%, 50%, 70% of the status line total), one state home per role, one hand-off at a time and clear-and-return for every role: [`ladder.md`](ladder.md).
+One hand-over at 70% of the status line total, one state home per role, one hand-off at a time and clear-and-return for every role: [`ladder.md`](ladder.md).

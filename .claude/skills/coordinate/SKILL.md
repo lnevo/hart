@@ -13,7 +13,7 @@ Sessions on this Mac share `main`, its capacity and the layout hosts. Each proje
 2. Find your project's lead: the `Leads:` line of `make orient` ([`handoff-notes.md`](handoff-notes.md), "Lead record"). If you start a project, you are its lead. A page with no lead is a warning from `make orient`: take it over with `make takeover`.
 3. An overlap with another session's open work (`make orient`, `make inflight`): the earlier work goes first, and the later lane waits or merges main in after it. Message that session's lead only when the order is not clear.
 4. Before launching a lane, `make capacity CAN=light` (or `edit`): the lead decides on its answer; running lanes go on. To wait for a free slot, see `handoff-notes.md`, "Capacity".
-5. At 70% of the status line total, launch no new lanes and hand off now ([`handoff-notes.md`](handoff-notes.md), "Hand-over"; rungs: [`ladder.md`](../session-lifecycle/ladder.md)).
+5. At 70% of the status line total, launch no new lanes and hand off now ([`handoff-notes.md`](handoff-notes.md), "Hand-over"; [`ladder.md`](../session-lifecycle/ladder.md)).
 
 ## Hand-off
 

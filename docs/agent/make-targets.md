@@ -127,7 +127,7 @@ Writes the Active projects line of `wiki/home.md` from the `wiki/projects` pages
 
 `make clear-self HANDOVER=<file> TASKS=closed [DRY=1]`
 
-A session clears itself, as the last action of a turn at a milestone. It runs the `clear-ready` checks, then a detached waiter types `/clear` into this session's own iTerm2 tab once it is idle with an empty input line, waits for the recap and types the continue prompt. It gives up and types nothing if the session is not idle within 2 minutes or takes new work (log in `~/.cache/hart/clear/<pid>-self.log`). `DRY=1` starts no waiter.
+A session clears itself, as the last action of a turn. It runs the `clear-ready` checks, then a detached waiter types `/clear` into this session's own iTerm2 tab once it is idle with an empty input line, waits for the recap and types the continue prompt. It gives up and types nothing if the session is not idle within 2 minutes or takes new work (log in `~/.cache/hart/clear/<pid>-self.log`). `DRY=1` starts no waiter.
 
 ### clear-ready
 

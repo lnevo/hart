@@ -1,6 +1,6 @@
 # Lead and workers
 
-One task per agent, with a short brief. The lead keeps the overall picture. Workers report numbers and conclusions, without file dumps. The lead hands off at the context ladder's limit ([`ladder.md`](../session-lifecycle/ladder.md), 70%) instead of carrying on.
+One task per agent, with a short brief. The lead keeps the overall picture. Workers report numbers and conclusions, without file dumps. The lead hands off at the context limit ([`ladder.md`](../session-lifecycle/ladder.md), 70%) instead of carrying on.
 
 Brief practices, for every brief and every editing agent:
 - Before adding a test or check, name what already covers the case, and reuse or extend it instead.
