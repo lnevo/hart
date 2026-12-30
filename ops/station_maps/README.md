@@ -6,7 +6,7 @@ Switch numbers on every sheet are the CTC numbers (ADR-005); the old 100-series 
 
 | Map | Digicon role |
 |-----|----------------|
-| West Yard | CP Brick 1 / 3, Plane 5, OS Barn 7, West Lead |
+| West Yard | CP Brick 1 / 3, Plane 5, OS Barn 7, Scale |
 | **Barn** | Local sheet for **Switch 7 / 9 / 11 / 13** (LE: TO117 xover, TO10, TO11, TO1). Rebuild: `python3 ops/station_maps/scripts/render_barn_station_map.py`. SM-06 docx in hart-ops. South Yard still shows Barn in context. |
 | South Yard | **Scale** → **Barn** (between 7 and 13) → **EH-1 / EH-2 / EH-3** + **Switch 13** + ladder **15 / 17 / 19 / 21**; **Switch 7** Barn xover. Rebuild: `python3 ops/station_maps/scripts/render_south_yard_station_map.py`. |
 | East End | Ladder 25–31 (S-1 to S-4), 23 x-over, 33, mains → Princess |

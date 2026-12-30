@@ -146,7 +146,7 @@ def _draw_main_east(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -> None:
     _line(draw, g.me_foot, g.turn, w=RAIL_W)
     _line(draw, (g.x_left, y_west), g.turn, w=RAIL_W)
     _label(draw, (g.me_east_label_x, y_me - 18), bare("N0098"), fonts.track, anchor="mm")
-    _label(draw, (g.wl_label_x, y_west - 18), "Main East", fonts.track, anchor="mm")
+    _label(draw, (g.wl_label_x, y_west - 18), bare("N0092"), fonts.track, anchor="mm")
     _arrow(draw, (g.x_right, y_me), direction="right", size=14)
     _label(draw, (g.x_right - 2, y_me - 26), "to East End", fonts.note, anchor="rb", fill=INK)
     _arrow(draw, (g.x_left, y_west), direction="left", size=14)
@@ -218,7 +218,7 @@ def draw_south_yard(title: str, hooks: Hooks) -> Image.Image:
     _draw_main_east(draw, g, fonts)
     _draw_barn(draw, g, fonts)
     _draw_engine_terminal(draw, g, hooks.font(ARIAL_BOLD, 16), fonts.sw)
-    _label(draw, (g.wl_label_x, g.lead_y - 18), "West Lead", fonts.track, anchor="mm")
+    _label(draw, (g.wl_label_x, g.lead_y - 18), bare("N0105"), fonts.track, anchor="mm")
     _arrow(draw, (g.x_left, g.lead_y), direction="left", size=14)
     # Geographic north points right (the rose of SM-01 and the linear5 panel).
     hooks.paste_compass(img, cx=SHEET_PAD + 115, cy=SHEET_H - 185, size=230, north="up")

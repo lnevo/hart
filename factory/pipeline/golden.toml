@@ -203,14 +203,17 @@ name = "source"
 paths = ["site/railroads/index.html"]
 source = ["www/data/chartiers-lineage.json"]
 
-# source: the printed Operator Primer is built from operator_primer.json, so it may differ when the PR's diff touches
-# that file or the builder; otherwise its zip members must match (a source kind compares an Office file as the zip kind
+# source: the printed Operator Primer is built from operator_primer.json and holds the whole railroad map, so it may
+# differ when the PR's diff touches that file, the builder or the map's script; otherwise its zip members must match (a source kind compares an Office file as the zip kind
 # does, since the builder stamps each member with the clock). Ahead of the zip kind, since the first kind whose glob
 # matches wins.
 [[kind]]
 name = "source"
 paths = ["outputs/docs/ops/Neville_Island_New_Operator_Primer.docx"]
-source = ["ops/hart-ops/publications/data/operator_primer.json", "ops/hart-ops/publications/rebuild_operator_primer.py"]
+source = [
+  "ops/hart-ops/publications/data/operator_primer.json", "ops/hart-ops/publications/rebuild_operator_primer.py",
+  "ops/hart-ops/publications/rebuild_station_map_full.py",
+]
 
 # source: the local South Yard station map, its image and its Word file, is drawn by south_yard.py, so both may differ
 # when the PR's diff touches that script; otherwise the image's bytes and the Word file's zip members must match. Ahead
@@ -222,6 +225,30 @@ paths = [
   "outputs/ops/hart-ops/publications/assets/station_map_south_yard.png",
 ]
 source = ["ops/hart-ops/publications/local_station_maps/south_yard.py"]
+
+# source: the same for the local West Yard map, drawn by west_yard.py.
+[[kind]]
+name = "source"
+paths = [
+  "outputs/docs/ops/Neville_Island_Station_Map_West_Yard.docx",
+  "outputs/ops/hart-ops/publications/assets/station_map_west_yard.png",
+]
+source = ["ops/hart-ops/publications/local_station_maps/west_yard.py"]
+
+# source: and the local East End map, drawn by east_end.py.
+[[kind]]
+name = "source"
+paths = [
+  "outputs/docs/ops/Neville_Island_Station_Map_East_End.docx",
+  "outputs/ops/hart-ops/publications/assets/station_map_east_end.png",
+]
+source = ["ops/hart-ops/publications/local_station_maps/east_end.py"]
+
+# source: and the whole railroad map, drawn by rebuild_station_map_full.py.
+[[kind]]
+name = "source"
+paths = ["outputs/ops/hart-ops/publications/assets/station_map_full.png"]
+source = ["ops/hart-ops/publications/rebuild_station_map_full.py"]
 
 # source: the no-JS copy of the Photos page is built from data/gallery.json, so it may differ when the PR's diff touches it.
 [[kind]]

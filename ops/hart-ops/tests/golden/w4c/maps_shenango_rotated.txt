@@ -5,8 +5,8 @@ polygon (((1382.00,510.53),(458.00,510.53),(458.00,513.53),(1382.00,513.53))) {f
 polygon (((1382.00,404.47),(458.00,404.47),(458.00,407.47),(1382.00,407.47))) {fill=(22,22,22)}
 polygon (((1382.00,512.03),(1368.00,504.33),(1368.00,519.73))) {fill=(22,22,22)}
 polygon (((1382.00,405.97),(1368.00,398.27),(1368.00,413.67))) {fill=(22,22,22)}
-text ((1272.00,530.03),'Main West') {anchor='mm',fill=(22,22,22),font=Font(Arial Bold.ttf,22)}
-text ((1272.00,387.97),'Main East') {anchor='mm',fill=(22,22,22),font=Font(Arial Bold.ttf,22)}
+text ((1272.00,530.03),'West Ext') {anchor='mm',fill=(22,22,22),font=Font(Arial Bold.ttf,22)}
+text ((1272.00,387.97),'East Lead') {anchor='mm',fill=(22,22,22),font=Font(Arial Bold.ttf,22)}
 text ((1326.00,459.00),'to East End') {anchor='rm',fill=(22,22,22),font=Font(Georgia.ttf,18)}
 text ((665.00,530.03),'Track K-1') {anchor='mm',fill=(22,22,22),font=Font(Arial Bold.ttf,22)}
 text ((665.00,387.97),'Track K-2') {anchor='mm',fill=(22,22,22),font=Font(Arial Bold.ttf,22)}
