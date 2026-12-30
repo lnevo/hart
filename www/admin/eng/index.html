@@ -1308,6 +1308,15 @@ window.HARTHqFrame.clock();
       </div>
       <section class="trace-detail" id="trace-detail" aria-live="polite" aria-label="Step details"></section>
       <div class="inspector-body" id="trace-note"></div>
+      <div class="shards-box" id="shards-box" hidden>
+        <div class="pane-bar">
+          <div>
+            <h3 class="pane-title">GitHub checks · job, file and test</h3>
+            <p class="pane-sub" id="shards-window"></p>
+          </div>
+        </div>
+        <div class="inspector-body" id="shards-body"></div>
+      </div>
     </div>
     </div>
 
@@ -1358,16 +1367,6 @@ window.HARTHqFrame.clock();
       </div>
     </div>
     <div class="inspector-body" id="ci-steps-body"></div>
-  </section>
-
-  <section class="pane" id="shards-pane" aria-label="Checks by job">
-    <div class="pane-bar">
-      <div>
-        <h2 class="pane-title">GitHub checks · job, file and test</h2>
-        <p class="pane-sub" id="shards-window"></p>
-      </div>
-    </div>
-    <div class="inspector-body" id="shards-body"></div>
   </section>
 
   <!-- Band 3: Lower Backshop Deck -->
@@ -1627,7 +1626,7 @@ function stationDefs() {
       srow("push", "Pushing the branch.", null), srow("PR open", "Opening the pull request.", null)] },
     { id: "gh", mp: "Stop 5", name: "Checks on the request", lines: [prFull || !coldGap() ? timed("PR full", prFull) : "PR full: " + coldGap(), timed("CodeQL", codeql)], title: "MP 5 · GitHub PR checks", what: "GitHub · wall time of each PR run, full path · " + inWords(), rows: [
       srow("PR checks, full path", "Whole run, start to finish.", prFull), srow("guards job", "The guards job of the run.", guards),
-      srow("checks job", "The one job that runs the checks; before 30 Dec, the slowest of three shards. What it ran is under GitHub checks, below.", shard),
+      srow("checks job", "The one job that runs the checks; before 30 Dec, the slowest of three shards. What it ran is under GitHub checks, in Stop 5.", shard),
       srow("CodeQL", "The CodeQL scan, which runs beside the other jobs.", codeql), srow("queue wait", "Time before the first job starts, all paths.", queue)] },
     { id: "review", mp: "Stop 6", name: reviewName(), lines: [timed("review", review)], title: "MP 6 · Review or lane", what: "From the PR opened to the order to land · " + inWords(), rows: [srow("review or lane", "Time between the last make ready and make land.", review)] },
     { id: "land", mp: "Stop 7", name: "Merge", lines: [land ? `${mss(land.median)} · ${landingRuns(land.n)}` : "no landings yet"], title: "MP 7 · Merge", what: "GitHub · pull request opened to merged · " + inWords(), note: LANDING_IS, rows: land ? [
@@ -1778,6 +1777,7 @@ function renderTrace() {
   const view = periodRows(per), rows = view.rows;
   const ovView = cmp ? cmp.view : null;
   renderStationControls();
+  document.getElementById("shards-box").hidden = traceState.station !== "gh";
   /* The thin overlay: Current's rows, by station, on the same clock. */
   const ovOf = id => (!cmp ? [] : ovView.rows.filter(r => r.step === id && r.x).map(r => ({ s0: r.s0, l: r.x.median, name: r.name })));
   document.getElementById("trace-period-info").textContent = !cmp
@@ -2810,6 +2810,7 @@ html[data-theme=dark] .ec-row.parallel{background:transparent;box-shadow:inset 4
 .cmp-head{font:700 15px var(--font-display);letter-spacing:.04em;margin:18px 0 2px}
 .cmp-head:first-child{margin-top:0}
 .cmp-what{font-size:13px;color:var(--text-muted);margin:0 0 8px}
+.shards-box{margin-top:12px;border-top:1px solid var(--border)}
 /* Checks by job: the names wrap so the seconds stay on screen on a phone. */
 #shards-body details>summary{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;cursor:pointer;padding:9px 16px;border-top:1px solid var(--border);list-style:none}
 #shards-body summary::-webkit-details-marker{display:none}
