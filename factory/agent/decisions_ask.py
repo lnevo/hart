@@ -211,7 +211,7 @@ def info_lines(items: list[decisions.Waiting], session: str | None = None, at_st
 
 
 def closed_notes(items: list[decisions.Waiting], now: datetime) -> list[str]:
-    """The owner's recent notes on decisions that no longer wait, which info_lines leaves out."""
+    """The owner's recent info requests on decisions that no longer wait, which info_lines leaves out."""
     still, added = {q["id"] for q in items}, latest_by_id(read_jsonl(side_file("context.jsonl")))
     notes = [
         r
@@ -222,7 +222,7 @@ def closed_notes(items: list[decisions.Waiting], now: datetime) -> list[str]:
         return []
     evs = list(events.read((now - timedelta(days=decisions.LOOKBACK_DAYS)).date()))
     found, recs = decisions.asks(evs)[0], decisions.all_recorded()
-    out = [f"Owner notes on closed decisions, last {decisions.ANSWER_DAYS} days ({len(notes)}):"]
+    out = [f"Owner info requests on closed decisions, last {decisions.ANSWER_DAYS} days ({len(notes)}):"]
     for r in notes:
         st = decisions.state_of(str(r.get("id")), evs, recs)
         state = " ".join(x for x in (st.state, st.pick) if x)
@@ -264,8 +264,8 @@ def add_context(
 
 
 def record_info(ln: dict[str, Any], now: datetime, folder: Path | None = None) -> bool:
-    # why: the owner's request on a card: an "info" line, or a note with no pick, which is what the GM tray sends
-    did, text = str(ln.get("id") or ""), " ".join(str(ln.get("text") or ln.get("note") or "").split())[:MAX_INFO]
+    # why: the owner's explicit "Ask for more info" on a card; a note with no pick is a comment (D1230-e417)
+    did, text = str(ln.get("id") or ""), " ".join(str(ln.get("text") or "").split())[:MAX_INFO]
     if not decisions.ID.fullmatch(did) or not text:
         raise decisions.DecisionError(f"info request {did!r} has no decision id or text")
     ask_event(did, now, folder)

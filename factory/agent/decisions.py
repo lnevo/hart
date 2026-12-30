@@ -19,6 +19,8 @@ import events
 import git_cmd
 from decisions_side import (
     answers_file,
+    comment_ids,
+    comment_lines,
     picks_file,
     ticket_ids,
     ticket_lines,
@@ -539,10 +541,13 @@ def orient_lines(
     when = now or events.now()
     n = len(all_recorded(path, when - timedelta(days=ANSWER_DAYS)))
     tail = [f"Owner answers: {n} in {ANSWER_DAYS} days; make answer lists them"] if short and n else []
-    owner = ticket_lines(when)
+    owner = ticket_lines(when) + comment_lines(when)
     if short and owner:
         # why: make orient has the full text; every short one repeating it would re-read it all session
-        owner = [f"Owner tickets: {len(ticket_ids(when))} in {ANSWER_DAYS} days; make orient lists them"]
+        owner = [
+            f"Owner tickets and comments: {len(ticket_ids(when))} ticket(s), {len(comment_ids(when))} comment(s) "
+            f"in {ANSWER_DAYS} days; make orient lists them"
+        ]
     import decisions_ask  # why: it imports this module, so it loads when the lines are built
 
     items = recent_questions(when)
@@ -557,7 +562,7 @@ def orient_lines(
             pass
     notes = decisions_ask.closed_notes(items, when)
     if short:  # why: the start hook shows an info request to the sessions it is for (owed.py)
-        late = [f"Owner notes on closed decisions: {len(notes) - 1}; make orient lists them"] if notes else []
+        late = [f"Owner info requests on closed decisions: {len(notes) - 1}; make orient lists them"] if notes else []
         return waiting + late + owner + tail
     return waiting + decisions_ask.info_lines(items) + notes + owner + answer_lines(path, when, branch)
 

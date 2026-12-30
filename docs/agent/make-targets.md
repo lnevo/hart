@@ -171,7 +171,7 @@ Lists the owner questions that still wait, with their options (the lead brings t
 
 `make ask PROJECT=<slug or unowned> Q="..." OPTIONS="recommended|other" [LANE=<id> SESSION=<tab title> WHY="why A" CONTEXT="..." | CONTEXT_FILE=<file> BLOCKS="what waits" LINKS="pr:N|project:slug|https://..." CONFIDENCE=high|medium|low|<percent> MOCKUP=<claude.ai artifact link>]`
 
-Asks the owner a decision. The session the owner talks to asks it; the portal lists it and the GM tray at `/admin/#decisions` shows its card. The context holds at most 1500 characters. The card fields pass a filter for personal info, public IP addresses, local host names, paths and keys. With no context it warns, and the owner may ask for more info. `SESSION` is this session unless given.
+Asks the owner a decision. The session the owner talks to asks it; the portal lists it and the GM tray at `/admin/#decisions` shows its card. The context holds at most 1500 characters. The card fields pass a filter for personal info, public IP addresses, local host names, paths and keys. With no context it warns, and the owner may ask for more info. A note the owner saves with no pick is a comment, which `make orient` lists. `SESSION` is this session unless given.
 
 ### ask-context
 

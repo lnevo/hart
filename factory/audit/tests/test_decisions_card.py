@@ -251,14 +251,14 @@ class InfoAndContext(Folders):
         self.assertEqual(self.shown("hart-7"), ([self.line(ev["id"])], [self.line(ev["id"])]))
         self.assertEqual(self.shown("hart-8"), ([], []))
 
-    def test_a_note_on_an_answered_decision_is_listed_unless_context_came_after_it(self) -> None:
+    def test_a_request_on_an_answered_decision_is_listed_unless_context_came_after_it(self) -> None:
         did = self.ask()
         decisions.answer(decisions.Pick(did, "A"), now=AT)
         self.info(did, text="Only the trim")
         want = f'  {did} (Show the card page?) [answered A. Yes]: "Only the trim"'
         self.assertIn(want, decisions.orient_lines(now=AT))
         short = decisions.orient_lines(now=AT, short=True)
-        self.assertIn("Owner notes on closed decisions: 1; make orient lists them", short)
+        self.assertIn("Owner info requests on closed decisions: 1; make orient lists them", short)
         self.assertNotIn(want, decisions.orient_lines(now=AT + timedelta(days=4)))
         later = {"id": did, "at": (AT + timedelta(minutes=5)).isoformat(), "context": "The trim is brown"}
         decisions_side.append_once(decisions_side.side_file("context.jsonl"), later, lambda old: False)

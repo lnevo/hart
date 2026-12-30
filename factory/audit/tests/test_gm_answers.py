@@ -386,7 +386,7 @@ class Pull(unittest.TestCase):
         self.assertNotIn(FEED_SEED, out)
         self.assertEqual(decisions_feed.read_seq(), 0)
 
-    def test_pull_records_tickets_and_a_note_with_no_pick_as_an_info_request_once(self) -> None:
+    def test_pull_routes_tickets_and_comments_and_is_idempotent(self) -> None:
         did = self.ask()
         feed = [
             {"seq": 1, "type": "ticket", "id": "T1218-0a1b2c", "text": "East yard?", "user": "x", "at": "t"},
@@ -396,7 +396,9 @@ class Pull(unittest.TestCase):
             with mock.patch.object(decisions_feed, "fetch_feed", return_value=(feed, 2)):
                 self.assertEqual(decisions_feed.pull(now=self.when), [])
         self.assertEqual(decisions.ticket_ids(self.when), ["T1218-0a1b2c"])
-        self.assertEqual(len(decisions.read_jsonl(self.dir / "info.jsonl")), 1)
+        self.assertEqual(len(decisions.read_jsonl(self.dir / "comments.jsonl")), 1)
+        self.assertEqual(decisions.read_jsonl(self.dir / "info.jsonl"), [])
+        self.assertIn("1 comment(s)", "\n".join(decisions.orient_lines(now=self.when, short=True)))
         self.assertEqual(decisions.recorded(), [])
         lines = "\n".join(decisions.orient_lines(now=self.when))
         self.assertIn("T1218-0a1b2c", lines)
