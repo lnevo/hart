@@ -137,7 +137,7 @@ make desks            # only the CATS desks, then validate them
 
 Each step reads the plugin's cache (`.cache/hart/schematic` in the main checkout, shared by every worktree), so a run after a small change redoes only what that
 change reaches. `factory/check.sh` (and so CI) runs each step above as a job of its own, `panels-<step>`, with its `--check` arguments (ADR-037 stage 6): the same
-list as `make panels CHECK=1`, read from `factory/pipeline/panels.toml`. A `check.sh` run runs every job (ADR-037, amendment of 2026-12-04); on a pull request CI may run only the jobs `factory/ci/select_checks.py` says the change can break.
+list as `make panels CHECK=1`, read from `factory/pipeline/panels.toml`. A `check.sh` run runs every job (ADR-037, amendment of 2026-12-04).
 
 ### Row station-sets: what it checks
 

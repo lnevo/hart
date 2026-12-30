@@ -41,9 +41,9 @@ A Pi deploy stops before sending anything when the Pi's Operations Pro files, `t
 
 The roster is a repo master (`jmri/layouts/hart/roster/`, ADR-039 amendment 2026-11-26): the deploy installs `roster.xml` and the files it names on the Mac, the Pi and Windows, with a backup of what it replaces (`JMRI_UserFiles/backups/roster/`), and the roster photos as before. Files `roster.xml` does not name stay. A Pi deploy stops when the Pi's roster changed since the last deploy (a programming session, a new loco) and pulls it like the Operations files (`ops/hart-ops/bin/pull_roster.sh`, into the same checkout or worktree; no PanelPro quit at the gate, the deploy quits JMRI before anything is sent), saying "brought the Pi's DecoderPro roster into ..."; commit and merge it, then deploy. The Mac and Windows are replaced without a check (their own edits live only in the backup). Restart DecoderPro or PanelPro after a deploy that changed the roster.
 
-## G4: tables.xml regeneration, skipped on a CI pass
+## G4: tables.xml regeneration
 
-The gate's `tables.xml` regeneration (`build_tables.py --check`, G4) is skipped on a real `--pi`/`--win` deploy when CI's full `check.sh` pass covers the commit shipped (owner, 2026-11-24): `tools/hosts/deploy/ci_pass.py` needs a clean checkout at that commit (edits inside a submodule do not count; a submodule at another commit does), a passing push run of `check.yml` on main for it whose `checks` job passed, and that job's log showing a full run (`SCHEMATIC_REQUIRED` 1, no `CHECK_ONLY`, ending `ALL PASSED`) whose `panels-tables` job (`build_tables.py --check`, what G4 runs; one job per panels step since ADR-037 stage 6) ran with the commit's plugin pin and printed "current"; a log of another shape runs G4. The gate prints `skipped G4: CI full pass for <sha>` or `ran G4: <why>` (no CI pass, CI record unreadable, a dry run). The approvals (G4b) and the Digicon check (G5) always run. `python3 tools/hosts/deploy/ci_pass.py --commit $(git rev-parse HEAD)` shows the verdict without deploying.
+The gate runs the panel audit (G3) and the `tables.xml` regeneration (`build_tables.py --check`, G4) on every deploy that ships the tables file, whatever CI ran on the commit (owner, 2026-12-30). A redeploy of an older commit runs G3 and not G4: its tables file was checked when it was committed.
 
 ## Host failures
 

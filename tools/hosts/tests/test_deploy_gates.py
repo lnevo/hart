@@ -18,9 +18,8 @@ MAP, in the order it runs (entry point = tools/hosts/sync_hart_package.sh):
     G1           preflight_hosts: one ssh no-op to each host named               needs: ssh (skipped by --dry-run, --stage-only)
     G2           the Pi's unpulled check (Operations Pro files, Store); pi_stop starts PanelPro again; only with
                  --pi; HART_DISCARD_PI_CHANGES=1 skips it. --check-only stops after it.
-    G3           audit_panel_contracts.py --strict (skipped like G4 on CI pass)  needs: schematic-maps plugin
-    G4           build_tables.py --check (not on a redeploy, nor on a real host deploy that CI's full pass
-                 covers: ci_pass.py); exit 3/2/other
+    G3           audit_panel_contracts.py --strict                                needs: schematic-maps plugin
+    G4           build_tables.py --check (not on a redeploy); exit 3/2/other
     G5           disable_digicon_sml_in_tables.py --check
     G6           the Mac's own Store check ("tables.xml changed since the last deploy (a PanelPro Store)"), for a run
                  that installs on the Mac (was inside the Mac install, after it had begun)
@@ -68,14 +67,7 @@ sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
 
 
 def stale_tables(h: GateHarness) -> subprocess.CompletedProcess:
-    (h.tmp / "ci_quick").unlink()
     (h.tmp / "tables_stale").touch()
-    return h.deploy("--pi", "--win")
-
-
-def ci_pass_with_every_skipped_gate_failing(h: GateHarness) -> subprocess.CompletedProcess:
-    for marker in ("ci_pass_skip", "tables_stale", "fail_audit", "digicon_enabled"):
-        (h.tmp / marker).touch()
     return h.deploy("--pi", "--win")
 
 
@@ -165,51 +157,6 @@ class EveryGateStopsBeforeAnythingShips(GateHarness):
         self.assertIn("kept the Pi's Store as", done.stderr)
         self.assertNotIn("is not what jmri/build/schematic/build_tables.py writes", done.stderr)
         self.assertFalse((self.tmp / "tables_check.log").exists())
-        self.assert_nothing_shipped(done)
-
-
-class G4TrustsCiPass(GateHarness):
-    """G4 (build_tables.py --check) is skipped only when ci_pass.py says CI's full check.sh pass covers the commit
-    shipped, and only for a real deploy to a host; G4b and G5 run either way, and the gate says which way G4 went.
-    ci_pass.py's own decision is tested in test_ci_pass.py; here the python3 stand-in answers for it."""
-
-    small = True
-
-    def test_a_ci_pass_skips_the_regeneration_and_g5_still_runs(self) -> None:
-        done = self.adopt(shared_run(ci_pass_with_every_skipped_gate_failing, GateHarness))
-        self.assertIn("skipped G4: CI full pass for", done.stdout)
-        self.assertFalse((self.tmp / "tables_check.log").exists(), "G4 regenerated tables.xml after a CI pass")
-        self.assertIn("STOP: a Digicon mast's Signal Mast Logic is stored enabled", done.stderr)
-        self.assert_nothing_shipped(done)
-        self.assertIn("--commit", (self.tmp / "ci_pass.log").read_text())
-
-    def test_no_ci_pass_runs_g4_and_says_why(self) -> None:
-        """The real ci_pass.py against the gh stand-in, which fails: G4 runs and stops the stale file."""
-        done = self.adopt(shared_run(stale_tables, GateHarness))
-        self.assertRegex(
-            done.stdout, r"ran G4: (CI record unreadable|no CI pass|the checkout cannot be read) for [0-9a-f]{12}: "
-        )
-        self.assertIn("STOP: tables.xml is not what jmri/build/schematic/build_tables.py writes", done.stderr)
-        self.assertNotIn("Traceback", done.stdout + done.stderr)
-        self.assert_nothing_shipped(done)
-
-    def test_a_ci_pass_skips_the_panel_audit_too_and_asks_once(self) -> None:
-        done = self.adopt(shared_run(ci_pass_with_every_skipped_gate_failing, GateHarness))
-        self.assertIn("skipped G3: the same CI full pass covers the panel audit", done.stdout)
-        self.assertNotIn("stand-in: panel audit failed", done.stderr)
-        self.assertIn("STOP: a Digicon mast's Signal Mast Logic is stored enabled", done.stderr)
-        self.assert_nothing_shipped(done)
-        asks = (self.tmp / "ci_pass.log").read_text().splitlines()
-        self.assertEqual(1, len([a for a in asks if "--main-red" not in a]), asks)
-
-    def test_the_panel_audit_runs_when_ci_does_not_cover_the_run(self) -> None:
-        # why: a redeploy with a CI pass on offer is not covered by it; a dry run and the Mac alone are CiQuestions
-        for marker in ("ci_pass_skip", "fail_audit"):
-            (self.tmp / marker).touch()
-        self.env["HART_REDEPLOY_FROM"] = "0" * 40
-        done = self.deploy("--pi", "--win")
-        self.assertIn("stand-in: panel audit failed", done.stderr)
-        self.assertNotIn("skipped G3", done.stdout)
         self.assert_nothing_shipped(done)
 
 
