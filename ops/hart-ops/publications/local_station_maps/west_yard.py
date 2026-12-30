@@ -135,7 +135,7 @@ def _draw_lead_barn_main_east(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts
     barn_bot = (barn_top[0] - LEG_D, barn_top[1] + LEG_D)
     # West Lead and Main East are named between the Main East turn and the Barn foot.
     me_label_x = (g.me_turn[0] + barn_bot[0]) / 2
-    _label(draw, (me_label_x, y_wl - 18), "West Lead", fonts.track, anchor="mm")
+    _label(draw, (me_label_x, y_wl - 18), bare("N0105"), fonts.track, anchor="mm")
 
     # The diagonals start outset from their junctions so they do not pile onto the horizontal.
     _line(draw, _outset(g.plane, g.me_turn, DOT_R), g.me_turn, w=RAIL_W)
@@ -145,7 +145,7 @@ def _draw_lead_barn_main_east(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts
 
     _arrow(draw, (TIP_X, y_me), direction="right", size=18)
     _label(draw, (TIP_X - 2, y_me + 34), "to East End", fonts.note, anchor="rt", fill=INK)
-    _label(draw, (me_label_x, y_me + 18), "Main East", fonts.track, anchor="mt")
+    _label(draw, (me_label_x, y_me + 18), bare("N0092"), fonts.track, anchor="mt")
 
 
 def draw_west_yard(title: str, hooks: Hooks) -> Image.Image:

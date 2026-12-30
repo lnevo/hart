@@ -6,6 +6,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -252,6 +253,67 @@ class AgePrune(unittest.TestCase):
         ok, lines = age_prune.prune(self.base / "none", self.base / "none", NOW, False)
         self.assertTrue(ok)
         self.assertEqual(len(lines), len(COUNTS) + 2)
+
+    def note(self, name: str, at: float = OLD, text: str = "x") -> Path:
+        return self.write(self.main / ".claude/progress" / name, at, text)
+
+    def kept(self, name: str, at: float = OLD) -> Path:
+        job = self.cache / "codex-jobs" / name
+        self.write(job / "src/a.py", at)
+        self.write(job / "b.txt", at)
+        for part in (job, job / "src"):
+            os.utime(part, (at, at))
+        return job
+
+    def test_a_note_a_worktree_or_a_running_session_uses_stays_and_so_does_one_nobody_can_tell_about(self) -> None:
+        for name in ("lane-wt-one.md", "same.md", "sess-name.md", "plain.md"):
+            self.note(name)
+        self.trees = [SimpleNamespace(path=str(self.base / "wt-one"), branch="agent/x/wt-two")]
+        self.write(self.base / "wt-one/.claude/progress/same.md", NOW)
+        self.live = {"sess-name": 7}
+        ok, lines = self.prune()
+        self.assertTrue(ok, lines)
+        self.assertEqual(
+            sorted(p.name for p in (self.main / ".claude/progress").iterdir() if p.is_file()),
+            sorted(["lane-wt-one.md", "same.md", "sess-name.md"]),
+        )
+        self.note("lost.md")
+        for self.live in (None, {}):
+            if self.live is None:
+                ok, lines = self.prune()
+            else:
+                with mock.patch.object(age_prune, "worktrees", side_effect=age_prune.GitCommandError("no git")):
+                    ok, lines = self.prune()
+            self.assertIn("lost.md", [p.name for p in (self.main / ".claude/progress").iterdir()])
+            self.assertTrue(any(line.startswith("old loose notes: left alone: ") for line in lines), lines)
+
+    def test_the_same_note_name_twice_overwrites_nothing(self) -> None:
+        today = self.archive / time.strftime("%Y-%m-%d", time.localtime(NOW))
+        self.write(today / "n.md", OLD, "first")
+        for text in ("second", "third"):
+            self.note("n.md", text=text)
+            self.assertTrue(self.prune()[0])
+        self.assertEqual(sorted(p.read_text() for p in today.iterdir()), ["first", "second", "third"])
+
+    def test_a_codex_job_goes_whole_at_31_days_and_stays_at_29(self) -> None:
+        self.kept("old")
+        self.kept("edge", NOW - 29 * DAY)
+        self.write(self.cache / "codex-jobs/loose.txt", OLD)
+        ok, lines = self.prune()
+        self.assertTrue(ok, lines)
+        self.assertEqual(sorted(p.name for p in (self.cache / "codex-jobs").iterdir()), ["edge", "loose.txt"])
+        self.assertIn("old codex jobs: deleted 1 over 30 days old", lines)
+
+    def test_a_git_in_any_case_keeps_the_job_and_a_folder_named_git_is_no_job(self) -> None:
+        self.kept("file-job")
+        self.write(self.cache / "codex-jobs/file-job/.GIT", OLD)
+        self.kept("dir-job")
+        self.write(self.cache / "codex-jobs/dir-job/.Git/HEAD", OLD)
+        self.write(self.cache / "codex-jobs/.GIT/x.txt", OLD)
+        for part in self.cache.rglob("*"):
+            os.utime(part, (OLD, OLD))
+        self.assertEqual(list(age_prune.codex_jobs(self.cache, EDGE)), [])
+        self.assertEqual(self.gone(), set())
 
 
 if __name__ == "__main__":

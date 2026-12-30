@@ -666,8 +666,8 @@
       "revision": "A",
       "effective": "23 July 2026",
       "img": "assets/maps/station_map_west_yard.png",
-      "alt": "West Yard station map: W-1 and W-2 off switch 3, Brick at switch 1 on Main West, Plane at switch 5 to the West Lead and Main East.",
-      "what": "Where D749 ties down: yard tracks W-1 and W-2 off Brick, and the Plane junction to the West Lead and Main East.",
+      "alt": "West Yard station map: W-1 and W-2 off switch 3, Brick at switch 1 on Main West, Plane at switch 5 to Scale and East Ext.",
+      "what": "Where D749 ties down: yard tracks W-1 and W-2 off Brick, and the Plane junction to Scale and East Ext.",
       "tracks": [
         {
           "track": "W-1",
@@ -682,12 +682,12 @@
           "purpose": "Main track from Brick toward East End"
         },
         {
-          "track": "West Lead",
-          "purpose": "From Plane toward South Yard, past the Barn"
+          "track": "Scale",
+          "purpose": "From Plane toward South Yard, as far as the Barn"
         },
         {
-          "track": "Main East",
-          "purpose": "From Plane toward East End"
+          "track": "East Ext",
+          "purpose": "From Plane toward East End, as far as the Barn"
         }
       ],
       "switches": [
@@ -701,7 +701,7 @@
         },
         {
           "n": "5",
-          "what": "Plane: West Lead or Main East"
+          "what": "Plane: Scale or East Ext"
         }
       ],
       "connects": [
@@ -721,7 +721,7 @@
       "revision": "A",
       "effective": "23 July 2026",
       "img": "assets/maps/station_map_south_yard.png",
-      "alt": "South Yard station map: Scale and Barn tracks, engine house EH-1 to EH-3 off switch 13, yard ladder switches 15, 17, 19 and 21 to tracks S-R to S-4, Switch 7 crossover to Main East.",
+      "alt": "South Yard station map: Scale and Barn tracks, engine house EH-1 to EH-3 off switch 13, yard ladder switches 15, 17, 19 and 21 to tracks S-R to S-4, Switch 7 crossover to East Ext.",
       "what": "The yard where D749, NVL and CK1 meet: tracks S-R to S-4 on the ladder, the Scale and Barn tracks, and the engine house leads.",
       "tracks": [
         {
@@ -762,6 +762,10 @@
           "purpose": "Main track, Brick to East End"
         },
         {
+          "track": "East Ext",
+          "purpose": "Main track, Plane to the Switch 7 crossover"
+        },
+        {
           "track": "Main East",
           "purpose": "Main track toward East End"
         }
@@ -769,7 +773,7 @@
       "switches": [
         {
           "n": "7",
-          "what": "Crossover between the Scale / Barn track and Main East (toward Plane)"
+          "what": "Crossover between the Scale / Barn track and East Ext (toward Plane)"
         },
         {
           "n": "13",
@@ -810,8 +814,8 @@
       "revision": "",
       "effective": "",
       "img": "assets/maps/station_map_barn.png",
-      "alt": "Barn station map: Engine House EH-1, EH-2 and EH-3 into switches 9 and 11, Switch 13 on the Barn track, Switch 7 crossover to Main East.",
-      "what": "The engine terminal: engine house tracks EH-1 to EH-3 off switches 9, 11 and 13, and the Switch 7 crossover to Main East.",
+      "alt": "Barn station map: Engine House EH-1, EH-2 and EH-3 into switches 9 and 11, Switch 13 on the Barn track, Switch 7 crossover to East Ext.",
+      "what": "The engine terminal: engine house tracks EH-1 to EH-3 off switches 9, 11 and 13, and the Switch 7 crossover to East Ext.",
       "tracks": [
         {
           "track": "EH-1",
@@ -841,7 +845,7 @@
       "switches": [
         {
           "n": "7",
-          "what": "Crossover between the Scale / Barn track and Main East (toward Plane)"
+          "what": "Crossover between the Scale / Barn track and East Ext (toward Plane)"
         },
         {
           "n": "9",
@@ -865,7 +869,7 @@
       "sheets": [
         "barn"
       ],
-      "now": "The engine terminal: engine house tracks EH-1 to EH-3 and the crossover to Main East."
+      "now": "The engine terminal: engine house tracks EH-1 to EH-3 and the crossover to East Ext."
     },
     {
       "id": "east-end",
@@ -879,7 +883,7 @@
       "tracks": [
         {
           "track": "S-R",
-          "purpose": "Through track on the ladder; continues east as Main East to Princess"
+          "purpose": "Through track on the ladder; continues east as East Lead to Princess"
         },
         {
           "track": "S-1",
@@ -925,11 +929,19 @@
         },
         {
           "track": "Main West",
-          "purpose": "Main track, Brick to Princess"
+          "purpose": "Main track, Brick to Switch 23"
+        },
+        {
+          "track": "West Ext",
+          "purpose": "Main track, Switch 23 to Princess"
         },
         {
           "track": "Main East",
-          "purpose": "From the Barn, and east to Princess"
+          "purpose": "Main track, the Barn to Switch 33"
+        },
+        {
+          "track": "East Lead",
+          "purpose": "Main track, Switch 33 to Princess"
         }
       ],
       "switches": [
@@ -955,7 +967,7 @@
         },
         {
           "n": "33",
-          "what": "Main East from the Barn joins S-R / Main East to Princess"
+          "what": "Main East from the Barn joins S-R / East Lead to Princess"
         }
       ],
       "connects": [
@@ -977,7 +989,7 @@
       "effective": "7 November 2026",
       "img": "assets/maps/station_map_shenango.png",
       "rotated": "assets/maps/station_map_shenango_rotated.png",
-      "alt": "Shenango station map: Princess crossover 35 between Main West and Main East; Track McKees Rocks off switch 39 and Track McKeesport off switch 37 run east toward the helix and the Scully and Demmler interchanges; Shenango Coke Works sits inside the Track K-1 / Track K-2 loop.",
+      "alt": "Shenango station map: Princess crossover 35 between West Ext and East Lead; Track McKees Rocks off switch 39 and Track McKeesport off switch 37 run east toward the helix and the Scully and Demmler interchanges; Shenango Coke Works sits inside the Track K-1 / Track K-2 loop.",
       "what": "Princess junction, Shenango Coke Works on K-1 and K-2, and the loops to McKees Rocks / Scully and McKeesport / Demmler.",
       "tracks": [
         {
@@ -1021,26 +1033,26 @@
           ]
         },
         {
-          "track": "Main West",
+          "track": "West Ext",
           "purpose": "Main track to East End"
         },
         {
-          "track": "Main East",
+          "track": "East Lead",
           "purpose": "Main track to East End"
         }
       ],
       "switches": [
         {
           "n": "35",
-          "what": "Princess crossover between Main West and Main East"
+          "what": "Princess crossover between West Ext and East Lead"
         },
         {
           "n": "37",
-          "what": "Main East: Track McKeesport (mainline, toward the helix) or the K-2 loop"
+          "what": "East Lead: Track McKeesport (mainline, toward the helix) or the K-2 loop"
         },
         {
           "n": "39",
-          "what": "Main West: Track McKees Rocks (mainline, toward the helix) or the K-1 loop"
+          "what": "West Ext: Track McKees Rocks (mainline, toward the helix) or the K-1 loop"
         }
       ],
       "connects": [
