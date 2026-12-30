@@ -126,8 +126,8 @@ Naming rules (ADR-005 grammar, LCOS conventions):
   generated track at build time (block_override_rows.resolve_track), so a renumber moves rows with their tracks; a pair that
   matches no track, or two tracks with no `parallel`, stops the build naming the file, line and candidates. A pin on a
   helix block gives the owner's block name instead (no switches).
-- DCC addresses continue from the lower level's last (119): 120 up in switch-number order, main level first. Each
-  turnout also gets its LCC alias "DCC Switch <n>" (MTT<dcc>, same node comment, as the lower level has).
+- DCC addresses (device_map_addresses): the one devices_field.csv records, else the one the switch has, else the next
+  free one. Each turnout also gets its LCC alias "DCC Switch <n>" (MTT<dcc>, same node comment, as the lower level has).
 """
 
 from __future__ import annotations
@@ -198,6 +198,7 @@ from device_map_inputs import (  # noqa: E402,F401  the readers; re-exported: ca
     lower_level_switches,
     wiring_rows,
 )
+from device_map_addresses import switch_addresses  # noqa: E402
 from device_map_as_built import lower_level_generated_rows  # noqa: E402
 from device_map_mast_records import MissingLengths, SolvedSheet  # noqa: E402
 from device_map_level_keys import (  # noqa: E402,F401  every level's keys; re-exported: callers read them here
@@ -310,7 +311,6 @@ LEVELS = band_levels(
     layer_files.read("plan_overrides", SHEET, OVERRIDES.parent)
 )  # {band title: level} of main and upper
 COLUMNS = list(railroad.DEVICE_COLUMNS)
-DCC_FIRST = 120  # main and upper's first address; the lower level has 100-119 (MTT100-MTT119)
 LAYER_ORDER = {"turnout": 0, "fb": 1, "block": 2, "occupancy": 3, "mast": 4, "head": 5}  # build()'s row order
 NAME = Path(__file__).name
 # The switch number of a schematic label ("129A" -> "129", "223*" -> "223") and the natural sort key, defined once in
@@ -453,7 +453,7 @@ def _start(drawing: Drawing, inputs: MapInputs, given: Supplied) -> Started:
         helix=helix,
         nodes=held.nodes,
         os_pin_level=held.os_pin_level,
-        dcc={s: DCC_FIRST + i for i, s in enumerate(sorted(set(cp_of) | set(loc), key=natural))},
+        dcc=switch_addresses(switches, device_files()),
         rows=[],
         block_ids={},
         home={},
