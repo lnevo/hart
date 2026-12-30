@@ -100,7 +100,7 @@ def wire_turnouts(
             sp = ET.SubElement(sp_edge, "SWITCHPOINTS")
         # Do not set SPUR here. Digicon Spur gates CONFLICTINGSIGNALLOCK via
         # UnlockRoute (only Normal clears it); that lock is in GUISwitchLocks and
-        # blocks dispatcher throw of SW100/101 without a coded switch-unlock.
+        # blocks dispatcher throw of SW1/3 without a coded switch-unlock.
         if sp.get("SPUR") is not None:
             del sp.attrib["SPUR"]
         existing = {r.get("ROUTEID"): r for r in sp.findall("ROUTEINFO")}
