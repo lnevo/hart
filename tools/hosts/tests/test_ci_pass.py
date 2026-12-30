@@ -15,7 +15,6 @@ from ci_pass_fixtures import (
     JOB_ID,
     PLUGIN_LINE,
     RUN_ID,
-    SHARD_IDS,
     SLUG,
     TABLES,
     FakeGitHub,
@@ -26,7 +25,6 @@ from ci_pass_fixtures import (
     fixture,
     git,
     job_block,
-    other_shard,
     unfolded,
 )
 
@@ -87,7 +85,7 @@ class CiPassTest(GhRepoCase):
     # ---- a partial run ----
 
     def test_the_real_log_passes(self) -> None:
-        """The log of a real passing shard (shard_pass.txt) is a pass: the check reads check.sh as it prints today, not
+        """The log of a real passing job (shard_pass.txt) is a pass: the check reads check.sh as it prints today, not
         a shape of its own. check.sh keeps no state between runs: the log has none of the old stamp variables."""
         log = fixture("shard_pass.txt")
         for gone in ("CHECK_RECORD_TO", "CHECK_SKIP_FROM", "CHECK_SKIP_NOTE", "--- stamps", "(skipped)"):
@@ -163,8 +161,8 @@ class CiPassTest(GhRepoCase):
         self.gh.log = old
         self.assert_runs_g4("0 '--- panels-tables (Ns)' job headings, not one")
 
-    def test_panels_tables_as_the_shards_last_job(self) -> None:
-        """When panels-tables is the shard's last job, its output ends at its fold's end, or unfolded at the step's
+    def test_panels_tables_as_the_last_job(self) -> None:
+        """When panels-tables is the last job, its output ends at its fold's end, or unfolded at the step's
         last line: neither "ALL PASSED" nor a line check.sh prints after the jobs is the job's."""
         log = fixture("shard_pass.txt")
         tables = job_block(log, "panels-tables")
@@ -188,7 +186,7 @@ class CiPassTest(GhRepoCase):
         self.gh.log = last.replace(ok, "SKIPPED tables check: x")
         self.assert_runs_g4("panels-tables job was skipped or failed: SKIPPED tables check: x")
 
-    def test_a_notice_job_fold_is_a_job_fold_and_the_shard_still_passes(self) -> None:
+    def test_a_notice_job_fold_is_a_job_fold_and_the_log_still_passes(self) -> None:
         # why: owner 12-20 Q5; check.sh folds a ratchet's notice as "<name> (Ns, notice)" (#2958 round-2 review)
         log = fixture("shard_pass.txt")
         noticed = log.replace("##[group]mypy (35s, passed)", "##[group]mypy (35s, notice)").replace(
@@ -225,7 +223,7 @@ class CiPassTest(GhRepoCase):
             "habits (2s, notice)",
         ):
             self.assertTrue(ci_pass.JOB_FOLD.fullmatch(f"##[group]{title}"), title)
-        self.assertFalse(ci_pass.JOB_FOLD.fullmatch("##[group]Run python3 factory/ci/shards.py merge-results x"))
+        self.assertFalse(ci_pass.JOB_FOLD.fullmatch("##[group]Run python3 factory/ci/green_tree.py record x"))
         self.assertFalse(ci_pass.JOB_FOLD.fullmatch("##[group]x (skipped)"), "check.sh skips no job")
         cases = (
             (log.replace("ALL PASSED", "FAILED"), "does not end ALL PASSED (last line 'FAILED')"),
@@ -236,58 +234,29 @@ class CiPassTest(GhRepoCase):
                 self.gh.log = text
                 self.assert_runs_g4(reason)
 
-    # ---- the shards ----
+    # ---- the jobs ----
 
-    def test_every_shard_log_is_read(self) -> None:
+    def test_the_checks_jobs_log_is_the_one_read(self) -> None:
         self.assertEqual(0, self.verdict()[0])
         read = [a for a in self.gh.calls if a[-1].endswith("/logs")]
-        self.assertEqual([f"repos/{SLUG}/actions/jobs/{k}/logs" for k in SHARD_IDS.values()], [a[-1] for a in read])
+        self.assertEqual([f"repos/{SLUG}/actions/jobs/{JOB_ID}/logs"], [a[-1] for a in read])
+        self.assertIn("--allow-escape-sequences", read[0], "gh api refuses a log with escapes without it")
 
-    def test_a_missing_or_odd_shard_does_not_count(self) -> None:
-        jobs = self.gh.jobs["jobs"]
+    def test_a_missing_skipped_or_failed_job_does_not_count(self) -> None:
         cases = (
-            (lambda: jobs.pop(1), "hold the shards 1/3, 3/3: one is missing"),
-            (lambda: jobs[2].update(name="check shard 3/4"), "hold the shards 1/3, 2/3, 3/4"),
-            (lambda: [jobs.pop(0) for _ in range(3)], "no 'check shard <i>/<n>' job: not a sharded check.sh run"),
+            (lambda jobs: jobs.pop(0), "hold no 'checks' job"),
+            (lambda jobs: jobs[0].update(name="check shard 1/3"), "hold no 'checks' job"),
+            (lambda jobs: jobs[0].update(conclusion="skipped"), f"CI's job {JOB_ID} ended skipped"),
+            (lambda jobs: jobs[1].update(conclusion="failure"), f"CI's job {CHECK_ID} ended failure"),
         )
         for change, text in cases:
             with self.subTest(text=text):
                 self.gh = FakeGitHub(self.sha)
-                jobs = self.gh.jobs["jobs"]
-                change()
-                self.assert_runs_g4(text)
-
-    def test_a_failed_shard_or_check_job_does_not_count(self) -> None:
-        self.gh.jobs["jobs"][2]["conclusion"] = "cancelled"
-        self.assert_runs_g4(f"CI's job {JOB_ID + 2} ended cancelled")
-        self.gh = FakeGitHub(self.sha)
-        self.gh.jobs["jobs"][1]["steps"][0]["conclusion"] = "failure"
-        self.assert_runs_g4(f"check.sh step in job {JOB_ID + 1} ended failure")
-        self.gh = FakeGitHub(self.sha)
-        self.gh.jobs["jobs"][3]["conclusion"] = "failure"
-        self.assert_runs_g4(f"CI's job {CHECK_ID} ended failure")
-
-    def test_a_shard_log_that_is_not_its_own_full_pass_does_not_count(self) -> None:
-        cases = (
-            (
-                {JOB_ID + 1: other_shard("2/3").replace("ALL PASSED", "FAILED")},
-                "log of shard 2/3 does not end ALL PASSED (last line 'FAILED')",
-            ),
-            ({JOB_ID + 2: other_shard("2/3")}, "shard 3/3 ran with CHECK_SHARD '2/3', not '3/3'"),
-            ({JOB_ID + 2: other_shard("3/3").replace("  CHECK_SHARD: 3/3\n", "")}, "with CHECK_SHARD None"),
-            (
-                {JOB_ID + 1: other_shard("2/3").replace("--- unit-other (1s)", "--- panels-tables (1s)")},
-                "logs hold 2 '--- panels-tables (Ns)' job headings in all, not one",
-            ),
-        )
-        for others, text in cases:
-            with self.subTest(text=text):
-                self.gh = FakeGitHub(self.sha)
-                self.gh.others.update(others)
+                change(self.gh.jobs["jobs"])
                 self.assert_runs_g4(text)
         self.gh = FakeGitHub(self.sha)
-        self.gh.shard_line = False
-        self.assert_runs_g4("shard 1/3 ran with CHECK_SHARD None")
+        self.gh.jobs["jobs"].append({**self.gh.jobs["jobs"][0], "id": 999})
+        self.assert_runs_g4("hold 2 jobs named 'checks', not one", lead="CI record unreadable")
 
     def test_a_commit_with_another_plugin_pin_does_not_count(self) -> None:
         """CI drew with 2437afd5; a commit pinning another plugin is not what that log checked."""

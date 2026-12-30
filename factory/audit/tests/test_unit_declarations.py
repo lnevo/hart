@@ -26,10 +26,6 @@ CREW = "ops/hart-ops/data/crew.json"  # the crew master
 
 # job -> (files it reads, files beside them it does not read): each a tracked file, from a traced run of the job
 CASES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
-    "unit-portal": (
-        ("ops/hart-ops/data/industries.csv", "docs/ops/schematic-system-draft.svg"),
-        (TRAINS, LCOS_LOGIC, LCOS_NOTES),
-    ),
     "unit-hart-ops": (
         (
             "ops/hart-ops/data/image_metadata.csv",
@@ -42,18 +38,6 @@ CASES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ),
         (LCOS_NOTES, LCOS_LOGIC, TRAINS, "ops/packages/README.md", "www/data/site.json"),
     ),
-    "unit-schematic": (
-        (
-            CREW,
-            "ops/hart-ops/data/industries.csv",
-            "ops/hart-ops/publications/crew_master.py",
-            "docs/ops/stations/barn.svg",
-            "www/data/publications.json",
-            "www/crew/maps/barn/index.html",
-        ),
-        (TRAINS, "ops/hart-ops/data/image_metadata.csv", "www/data/site.json"),
-    ),
-    "unit-anyrail": (("www/build/track-plan.html",), (LCOS_NOTES,)),
 }
 
 

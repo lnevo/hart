@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import io
 import json
-import re
 import shutil
 import subprocess
 import sys
@@ -98,34 +97,11 @@ def job_block(log: str, name: str) -> str:
     return log[start:end]
 
 
-SHARD_IDS = {"1/3": JOB_ID, "2/3": JOB_ID + 1, "3/3": JOB_ID + 2}
 CHECK_ID = 220
 
 
-def sharded(log: str, shard: str) -> str:
-    """The log with "CHECK_SHARD: <shard>" first in its check.sh step's env block, as check.yml's shards print it (the
-    real log's own CHECK_SHARD line taken out)."""
-    log = re.sub(r"(?m)^.*  CHECK_SHARD: .*\n", "", log)
-    at = log.find(f"##[group]{ci_pass.CHECK_STEP}")
-    env = log.find("env:\n", max(at, 0))
-    if at < 0 or env < 0:
-        return log  # no check.sh step: the log of another shape a test serves
-    env += len("env:\n")
-    stamp = ci_pass.LOG_TIME.match(log[log.rindex("\n", 0, env - 1) + 1 :])
-    return log[:env] + (stamp.group(0) if stamp else "") + f"  CHECK_SHARD: {shard}\n" + log[env:]
-
-
-def other_shard(shard: str) -> str:
-    """A passing shard's log without the panels jobs: the main log's check.sh step up to its env block, one job."""
-    log = sharded(fixture("shard_pass.txt"), shard)
-    at = log.index(f"##[group]{ci_pass.CHECK_STEP}")
-    end = log.index("##[endgroup]\n", log.index("env:\n", at)) + len("##[endgroup]\n")
-    return log[:end] + f"shard {shard}: 2 of 310 queued jobs\n--- unit-other (1s)\n--- ruff (2s)\nALL PASSED\n"
-
-
 def check_one(log: str) -> None:
-    """ci_pass's log checks on `log` as shard 1/3, the only shard."""
-    ci_pass.check_logs([ci_pass.check_log(sharded(log, "1/3"), "1/3")], PIN)
+    ci_pass.check_tables(log, PIN)
 
 
 class FakeGitHub:
@@ -136,35 +112,27 @@ class FakeGitHub:
         self.calls: list[list[str]] = []
         self.runs: dict[str, Any] = {"total_count": 1, "workflow_runs": [self.run()]}
         self.jobs: dict[str, Any] = {
-            "total_count": 4,
+            "total_count": 2,
             "jobs": [
-                *(
-                    {
-                        "id": job_id,
-                        "name": f"check shard {shard}",
-                        "head_sha": sha,
-                        "status": "completed",
-                        "conclusion": "success",
-                        "steps": [{"name": "Run ./factory/check.sh", "conclusion": "success"}],
-                    }
-                    for shard, job_id in SHARD_IDS.items()
-                ),
+                {
+                    "id": JOB_ID,
+                    "name": "checks",
+                    "head_sha": sha,
+                    "status": "completed",
+                    "conclusion": "success",
+                    "steps": [{"name": "Run ./factory/check.sh", "conclusion": "success"}],
+                },
                 {
                     "id": CHECK_ID,
                     "name": "check",
                     "head_sha": sha,
                     "status": "completed",
                     "conclusion": "success",
-                    "steps": [
-                        {"name": "The shards' job results", "conclusion": "success"},
-                        {"name": "The guards and every shard passed", "conclusion": "success"},
-                    ],
+                    "steps": [{"name": "The guards and the checks passed", "conclusion": "success"}],
                 },
             ],
         }
-        self.log = fixture("shard_pass.txt")  # shard 1's, served with its CHECK_SHARD line (sharded)
-        self.shard_line = True
-        self.others = {JOB_ID + 1: other_shard("2/3"), JOB_ID + 2: other_shard("3/3")}
+        self.log = fixture("shard_pass.txt")
         self.fail: dict[str, Exception] = {}
 
     def run(self, **over) -> dict:
@@ -184,12 +152,10 @@ class FakeGitHub:
     def __call__(self, args: list[str], timeout: int) -> str:
         self.calls.append(args)
         path = next(a for a in args if a.startswith("repos/"))
-        log = sharded(self.log, "1/3") if self.shard_line else re.sub(r"(?m)^.*  CHECK_SHARD: .*\n", "", self.log)
         for name, reply in (
             ("/workflows/check.yml/runs", self.runs),
             (f"/runs/{RUN_ID}/jobs", self.jobs),
-            (f"/jobs/{JOB_ID}/logs", log),
-            *((f"/jobs/{k}/logs", v) for k, v in self.others.items()),
+            (f"/jobs/{JOB_ID}/logs", self.log),
         ):
             if path.endswith(name):
                 if name in self.fail:
