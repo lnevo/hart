@@ -45,7 +45,7 @@ Owner, 2026-12-29:
 Owner, the night of 2026-12-29 and 2026-12-30:
 
 - CI answers only whether a merge breaks main. General tests run with `make test` when a script or something it uses changes (D1229-3e42). There is no nightly test run (owner, 2026-12-30).
-- The `lane` workflow reviews every code PR. `/done` and the lead do no separate review. Docs and data are not reviewed (D1230-d1ac, #3647).
+- One worker finishes a reversible change and the lead lands it on the automatic checks. An independent review is kept for a costly mistake: the layout and its computers, deploy gates, guards and hooks that block work, removed data or features, signal and panel logic, and PRs that mainly delete tests (owner 2026-12-30, #3731; replaces D1230-d1ac).
 - The System Map replaces the admin Organization chart page, and its generated lists are approved (D1230-93f0, D1230-6edf; #3630, #3639).
 - `make capacity` holds agents only at the agent ceiling or on real overload (#3645).
 - The Build times headline is the factory's own time to merged, with the waits in a closed block. #3649, landed.
@@ -84,8 +84,17 @@ Sub-projects 1 to 3:
 - No program reads `ops/lib/hartops/sts_car_codes.py` (only its test), the `car_type` column of `sts_car_codes.csv`, the `opspro` column of `trains.csv`, or calls `add_masthead` in `hart_pub_styles.py` (only a test).
 - No step builds `generate_operator_sheet.py`.
 - No report lists a master car that is missing from the live STS.
-- Not run on main after the deletions of 2026-12-30: a full `./factory/check.sh`, `make panels CHECK=1` and a real site build.
 - Whether the cuts moved a report-card score shows in the nightly run of 2026-12-30.
+
+From the outside reviews of 2026-12-30 (Neon and Astra, both 5 of 10 for "the factory stays out of the way"; reports in the owner's jobs folder `outsider-review-1230`), agreed with the owner and not started:
+
+- Retire the guard-evasion parsers in `.claude/hooks/` (`shell_parse.py`, `shell_scan.py`, `shell_loops.py`, `subagent_land.py`, `land_python.py`) and their tests; keep the plain guards for the layout and privacy. A guard change: high review.
+- A read-only audit of `make ready` and `make land` (`factory/ship*.py`) for debt, then the cleanup.
+- Move the railroad tests out of `factory/audit/tests/` to the code they test, then list what is left as a prune list for the owner.
+- A read-only audit with two questions. Transparency: what an agent must still run by hand for capacity, sessions, housekeeping and report cards, and what would make each automatic. Decisions: which recorded decisions act as standing rules (decision ids are cited 243 times in 79 current files, 128 in code), which repeat a withdrawn ruling, and a proposed cut. The owner picks from the list.
+- The dashboards and report cards stay (owner). No nightly test run (owner).
+- `www/behind/agents.html` still says "Code changes get a review" in two places: public wording, the owner's call.
+- Not checked: a real publish against an STS since the `sts-helpers` changes, a real deploy since #3707, the `/admin/super/` context panel in a browser.
 
 Kept by the owner, not open: the AI dispatcher (D1230-4fa6), the mumble bridge (D1230-2862), native SML QA (D1230-6be9), the signal twin's `--probe` (D1230-d34a) and `freeze_wiring.py`. Paused projects are current code held to today's standards; only parked code (`archive/`) is exempt.
 
@@ -113,3 +122,5 @@ Railroad data, 2026-12-30: a switch's number is edited in one place, the `label`
 Wiring and names, 2026-12-30: the unused main nodes are gone (#3672, D1230-407f). Every signal head is planned with red, yellow and green pins; the aspects are the same and the added lamps stay dark (#3683, D1230-8f7b). The station maps and the crew papers use today's track names: Scale, East Ext, East Lead, West Ext, EH-1 to EH-3, and Aristech Chemical (#3682, #3691, #3694).
 
 Website split, 2026-12-30: the site stays in this repo and takes its railroad data only from `site-package/`, which `make site-package` builds (#3629). The folder also holds the listed documents, logos and remote profile (#3637) and the numbers shown in pages (#3643). A separate repo is not planned.
+
+Evening of 2026-12-30: a full `make check`, `make panels CHECK=1` and a site build ran on main after the deletions; panels and site passed, and `make check` now runs ruff, mypy and the portal step on the repo's Python (#3718). A second publish sends a car the running STS does not list, and its photo is written only for the Mac's own STS (`sts-helpers` #13 and #14, pins #3721, #3723). CI checks the lower level desk addresses and desk discipline in `layout-facts` (#3720). Housekeeping archives and removes old comments on #2780 (#3727); the archive is `~/.local/share/hart/crew-channel-archive/`. After the outside reviews: the coordinate skill went from 7,377 to 2,190 words with the fewer-hands rule (#3731), a session hears about its context once, at 70% (#3730), session start leaves cleanup to housekeeping (#3732), the UX rubric is one file with the same scores (#3734), and `make ready` also runs tests that reach a change through imports, with a fallback when the choice fails (#3736; it misses a script run by path). Code and tests on main at 15:00: 310,878 lines (factory 73,694).
