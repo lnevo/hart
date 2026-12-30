@@ -366,11 +366,14 @@ class Life(JobCase):
         self.assertEqual(self.command("blocked", "--why="), 0)
         self.assertEqual(jr.read_all(), ([], []))
 
-    def test_the_sync_asks_for_the_prs_updated_last(self) -> None:
+    def test_the_sync_writes_a_merge_from_the_saved_pr_list_and_nothing_without_one(self) -> None:
         jr.start("b")
-        with mock.patch.object(jr.subprocess, "run", return_value=mock.Mock(stdout="[]")) as run:
-            self.assertEqual(self.warnings(jr.sync), [])
-        self.assertIn("sort:updated-desc", run.call_args_list[0].args[0])
+        at = (jr.now() + timedelta(minutes=1)).isoformat()
+        merged = {"number": 5, "state": "MERGED", "headRefName": "b", "createdAt": at, "mergedAt": at}
+        for found, state in ((None, "running"), ([merged], "merged")):
+            with mock.patch.object(jr, "pr_facts", return_value=found), mock.patch.object(jr, "end_stale"):
+                self.assertEqual(self.warnings(jr.sync), [])
+            self.assertEqual(self.one()["state"], state)
 
     def test_wt_refuses_a_project_or_lane_that_is_no_plain_id(self) -> None:
         main = self.repo()
@@ -526,7 +529,6 @@ class Life(JobCase):
         self.assertEqual(self.one(), before)
         jr.from_github([named | {"isCrossRepository": False}])
         self.assertEqual(self.one()["state"], "closed")
-        self.assertIn("isCrossRepository", jr.GH_FIELDS)
 
     def test_kind_and_lane_line(self) -> None:
         self.assertEqual(jr.kind_of(["wiki/a.md", "www/x.js"]), "site")
@@ -588,8 +590,17 @@ class Queue(JobCase):
             mock.patch.object(jr, "worktrees", return_value={"busy"}),
             mock.patch.object(jr.session_registry, "running_sessions", return_value={"s-1": 1}),
         ):
-            busy, wait, total = self.run_it("show").splitlines()
+            with mock.patch.object(jr, "pr_facts", return_value=None):
+                busy, wait, total, old = self.run_it("show").splitlines()
+            late = (jr.now() + timedelta(minutes=1)).isoformat()
+            pr = {"number": 5, "state": "OPEN", "isDraft": True, "headRefName": "agent/claude/busy", "createdAt": late}
+            with mock.patch.object(jr, "pr_facts", return_value=[pr]):
+                self.assertIn("(PR 5 draft)", self.run_it("show"))
+            with mock.patch.object(jr, "pr_facts", return_value=[pr | {"state": "MERGED"}]):
+                self.assertIn("0 open, 1 waiting, 1 ended", self.run_it("show"))
+        self.assertEqual(self.one()["pr"], 0, "make jobs writes nothing")
         self.assertTrue(busy.startswith("busy "))
+        self.assertIn("not current", old)
         self.assertEqual(wait.split(maxsplit=3)[3], "Wait; to tool-fixer; JOB 12; next: read the log")
         self.assertEqual(total, "1 open, 1 waiting, 0 ended")
 
@@ -708,6 +719,7 @@ class Queue(JobCase):
 
         with (
             mock.patch.object(jr, "records", then_start),
+            mock.patch.object(jr, "pr_facts", return_value=[]),
             mock.patch.object(jr, "worktrees", return_value=set()),
             mock.patch.object(jr.session_registry, "running_sessions", return_value={}),
         ):
