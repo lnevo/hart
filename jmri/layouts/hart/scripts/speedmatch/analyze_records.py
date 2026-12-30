@@ -8,7 +8,7 @@ speed-match publisher imports analyze.py, and this file ships with it (tools/hos
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import NamedTuple, TypedDict
+from typing import Literal, NamedTuple, TypedDict
 
 import liverule as lr
 
@@ -20,7 +20,7 @@ class AnalyzeError(ValueError):
 
 
 class RoutesError(AnalyzeError):
-    """routes.json is unreadable or does not match ROUTE_BLOCKS / ROUTE_MID_BLOCK (rebuild it)."""
+    """routes.json is unreadable or not in the shape build_routes.py writes (rebuild it)."""
 
 
 class UnknownRouteError(AnalyzeError):
@@ -33,6 +33,36 @@ class LengthsError(AnalyzeError):
 
 class LogError(AnalyzeError):
     """A runner log that cannot be replayed: old block names, a sensor off its route, or no RUN line."""
+
+
+class RouteStep(NamedTuple):
+    """One switch on a route (routes.json steps): its number, the plan leg the route leaves by, the position the
+    route needs, its OS sensor, and its fit (route_blocks.columns.csv)."""
+
+    switch: int
+    leave: Literal["points", "straight", "diverging"]
+    set: Literal["closed", "thrown"]
+    sensor: str
+    fit: Literal["", "pinned", "located"]
+
+
+class Routes(NamedTuple):
+    """routes.json: each route's (block sensor, block name) pairs, its mid block's sensor and its switches from its
+    start switch, every block's ID by name, and the sensors on no route that a runner takes only as guards."""
+
+    pairs: dict[str, list[tuple[str, str]]]
+    mid: dict[str, str]
+    steps: dict[str, list[RouteStep]]
+    ids: dict[str, str]
+    guard_only: tuple[str, ...]
+
+
+class PassStretch(NamedTuple):
+    """The switches a timed pass places on a route: the pinned OS sensors before and after them, and theirs."""
+
+    before: str
+    targets: tuple[str, ...]
+    after: str
 
 
 class Event(NamedTuple):

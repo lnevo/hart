@@ -99,6 +99,16 @@ class Routes(unittest.TestCase):
         pins = {s.pin for s in pr.ROUTE_STEPS["loop2"]}
         self.assertFalse(pins & {"Switch 23b", "Switch 31"})
 
+    def test_the_route_file_gives_the_legs_of_both_routes(self):
+        from_east_lead = "35 straight, 37 diverging, 39 points, 35 straight, 23 points, 1 diverging"
+        want = {
+            "loop1": "5 straight, 7 straight, 33 points, " + from_east_lead,
+            "loop2": "5 diverging, 7 points, 13 points, 15 straight, 23 points, 31 points, 33 points, "
+            + from_east_lead,
+        }
+        got = {r: ", ".join(f"{s.switch} {s.leave}" for s in steps) for r, steps in pr.ROUTE_STEPS.items()}
+        self.assertEqual(want, got)
+
     def test_every_pin_is_a_sensor_of_its_route(self):
         for route, steps in pr.ROUTE_STEPS.items():
             self.assertLessEqual({s.pin for s in steps if s.pin}, set(ibl.route_rows(route)), route)

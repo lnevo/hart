@@ -141,8 +141,9 @@ def settings_text(d: Settings) -> str:
 
 
 def with_rule(s: Settings, runner: str) -> str:
-    """liverule.py first (its defaults), then the settings (they override those defaults), then
-    the runner. The marker line lets a test run everything before the runner."""
+    """liverule.py first (its defaults), then the settings (they override those defaults) with the sensors a route
+    runner takes only as guards, then the runner. The marker line lets a test run everything before the runner."""
+    s = {**s, "NOT_ROUTE": analyze.GUARD_ONLY}
     return (HERE / "liverule.py").read_text() + "\n" + settings_text(s) + runner_text(runner)
 
 

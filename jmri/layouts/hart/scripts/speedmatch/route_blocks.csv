@@ -1,0 +1,42 @@
+route,block,mark,fit,notes
+loop1,N0092,,,"The lap reference: the 2026-11-08 laps were timed on this block."
+loop1,N0054,,,"Not pinned: it sits beside the start switch on a short stretch, so a few cm of gap placement would become a large error in the OS lengths between them."
+loop1,N0098,,,
+loop1,N0068,,pinned,
+loop1,N0093,,,
+loop1,N0069,,pinned,
+loop1,N0071,,,"Not pinned: 0.4 m from the crossover before it, too short a stretch to pin both ends of."
+loop1,N0097,,,
+loop1,N0096,,,
+loop1,N0072,,,"Not pinned: 0.2 m from the crossover after it, too short a stretch to pin both ends of."
+loop1,N0070,,pinned,
+loop1,N0108,,,
+loop1,N0062,mid,pinned,
+loop1,N0099,,,
+loop1,N0050,,pinned,
+loop1,N0088,,,
+loop1,N0052,start,pinned,
+loop2,N0052,start,pinned,
+loop2,N0105,,,
+loop2,N0053,,located,"Loop 2 was built to place this switch and the next located one."
+loop2,N0087,,,
+loop2,N0057,,located,
+loop2,N0058,,pinned,
+loop2,N0104,,,
+loop2,N0063,,,"Not pinned: too close to the second switch after it for a pinned stretch of a few cm to stay meaningful."
+loop2,N0067,,,"Not pinned: too close to the next switch for a pinned stretch of a few cm to stay meaningful."
+loop2,N0068,,pinned,
+loop2,N0093,,,
+loop2,N0069,,pinned,
+loop2,N0071,,,"Not pinned: 0.4 m from the crossover before it, too short a stretch to pin both ends of."
+loop2,N0097,mid,,
+loop2,N0096,,,
+loop2,N0072,,,"Not pinned: 0.2 m from the crossover after it, too short a stretch to pin both ends of."
+loop2,N0070,,pinned,
+loop2,N0108,,,
+loop2,N0062,,pinned,
+loop2,N0099,,,
+loop2,N0050,,pinned,
+loop2,N0088,,,
+guard_only,N0106,,,"A Brick yard spur: a route runner listens to it only when it is a guard, never as a route sensor."
+guard_only,N0107,,,"A Brick yard spur: a route runner listens to it only when it is a guard, never as a route sensor."
