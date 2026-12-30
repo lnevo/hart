@@ -26,6 +26,9 @@ A location retire that STS refuses with 409 (the location is still referenced) s
 RetireConflict: it reads GET /locations/{id} back, says whether the location is already retired (gone),
 still in use or something else, and lists the writes applied before it and the ones not applied.
 
+apply stops with an error, before any request, on a master shipment whose min_interval or min_amount is above
+its maximum.
+
 A shipment create or PATCH whose commodity STS has and whose master consignment_id is blank is not sent:
 the master gets STS's id first. A shipment naming a commodity STS lacks keeps a blank consignment_id, and
 the commodity POST is sent before it.
@@ -80,6 +83,7 @@ from sts_plan import (  # noqa: E402
     kind_changes,
     plan_from,
     print_plan,
+    read_master,
 )
 from sts_snapshot import SnapshotError  # noqa: E402
 
@@ -372,6 +376,22 @@ def write_changes(api: Any, run: WriteRun, admin: str, stack: str, console: Cons
     return True
 
 
+def refuse_reversed(masters: list[tuple[str, Path, str]]) -> None:
+    """A PushError for a master shipment whose minimum interval or amount is above its maximum."""
+    for kind, path, key in masters:
+        if kind != "shipments" or not path.exists():  # plan_from reports a missing master
+            continue
+        for code, row in read_master(path, key).items():
+            for name in ("interval", "amount"):
+                low, high = row.get(f"min_{name}"), row.get(f"max_{name}")
+                try:
+                    reversed_row = float(low or "") > float(high or "")
+                except ValueError:  # blank or not a number: shipment_body blocks that change
+                    continue
+                if reversed_row:
+                    raise PushError(f"shipment {code}: min_{name} {low} is above max_{name} {high}; nothing sent")
+
+
 def apply(
     masters: list[tuple[str, Path, str]],
     helpers: Helpers = sts_snapshot.load_helpers,
@@ -379,6 +399,7 @@ def apply(
     console: Console = Console(),
 ) -> int:
     out = console.out
+    refuse_reversed(masters)
     api, _ = helpers()
     stack = check_target(api, sys.stdin.isatty() if console.interactive is None else console.interactive, operating)
     admin, admin_reason = admin_token()
