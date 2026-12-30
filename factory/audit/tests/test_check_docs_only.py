@@ -78,7 +78,6 @@ class Scratch:
                 "factory/agent/git_cmd.py",
                 "factory/ci/unit_env.py",
                 "factory/ci/unit_env.sh",
-                "factory/ci/unit_order.py",
                 "factory/ci/notices.sh",
                 "tools/hartlib/src/hartlib/__init__.py",
                 "tools/hartlib/src/hartlib/root.py",
