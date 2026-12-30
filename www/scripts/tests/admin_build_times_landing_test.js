@@ -54,10 +54,10 @@ async function page(series, late, early) {
   assert.deepStrictEqual([x.n, x.median, x.pr], [4, 900, 1]);
   assert.strictEqual(x.parts.reduce((t, q) => t + q.secs, 0), 900);
   p.run('selectStage("land")');
-  assert.ok(p.html("trace-head").includes("25:00") && p.html("trace-head").includes("median of the newest 5 landings"));
-  assert.ok(p.html("trace-head").includes("it includes the waiting for a review"));
+  assert.ok(p.html("trace-head").includes("15:00") && p.html("trace-head").includes("typical of 4 changes, last 7 days"));
+  assert.ok(p.html("trace-head").includes("It includes the waiting for a review"));
   const chart = p.html("trace-chart");
-  ["Before the last push", "Wait for machines", "Slowest test group", "Merge after green", "Docs job · did not run", "not counted"].forEach(w => assert.ok(chart.includes(w), w));
+  ["Earlier tries and fixes", "Waiting for a GitHub computer", "Tests", "Merge after checks passed", "Documents-only check · did not run", "not counted"].forEach(w => assert.ok(chart.includes(w), w));
 
   /* A missing part and a missing main run say so and carry no 0. */
   const holed = split([50, 5, 20, 0, 30, 300, 0, 25, 170]);
@@ -72,22 +72,22 @@ async function page(series, late, early) {
   /* An older feed with no landing series still draws the page, and the frozen land rows are not read. */
   const old = await page([{ id: "land-merged-tree", source: "local log", points: [[at(1), 77, "ran"]] }, { id: "ready-checks", source: "local log", points: [[at(1), 14]] }]);
   assert.strictEqual(old.BT.landing(), null);
-  assert.ok(old.html("station-strip").includes("no landings recorded"));
-  assert.ok(old.html("trace-head").includes("Factory time to merged") && old.html("trace-head").includes("no runs recorded of make ready"));
+  assert.ok(old.html("instruments").includes("From sent in to merged") && old.html("instruments").includes("not recorded in this time span"));
+  assert.ok(old.html("trace-chart").includes("no runs yet"));
   assert.ok(old.html("trace-chart").includes("Merge"));
   assert.ok(!old.html("trace-chart").includes("1:17"));
   old.run('selectStage("land")');
-  assert.ok(old.html("trace-chart").includes("no landings"));
+  assert.ok(old.html("trace-chart").includes("no changes merged"));
 
   /* A feed that arrives after the chart was drawn: the chart is drawn again with its figures. */
   const slow = await page([{ id: "landing", source: "CI", points: LANDINGS }], 5, "renderTrace()");
-  assert.ok(slow.before.includes("Merge") && !slow.before.includes("25:00"), "no early draw to redraw");
-  assert.ok(slow.html("station-strip").includes("25:00") && slow.html("trace-chart").includes("25:00"), "chart not drawn again");
+  assert.ok(slow.before.includes("Merge") && !slow.before.includes("15:00"), "no early draw to redraw");
+  assert.ok(slow.html("instruments").includes("15 min 0 s") && slow.html("trace-chart").includes("15:00"), "chart not drawn again");
 
   /* A platform change with a close-up open draws the close-up again. */
   slow.run('selectStage("land")');
   slow.el("trace-chart").innerHTML = "old bars";
   slow.el("platform-select").on.change({ target: { value: "mac" } });
-  assert.ok(slow.html("trace-chart").includes("no landings"), "close-up keeps old bars");
+  assert.ok(slow.html("trace-chart").includes("no changes merged"), "close-up keeps old bars");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });

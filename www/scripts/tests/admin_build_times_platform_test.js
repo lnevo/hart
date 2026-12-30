@@ -39,6 +39,6 @@ BT.ready.then(() => {
   // An unknown choice falls back to All.
   BT.setPlatform("amiga");
   assert.strictEqual(BT.platform(), "all");
-  assert.strictEqual(BT.noData(true), "not recorded in this range");
+  assert.strictEqual(BT.noData(true), "not recorded in this time span");
   console.log("ok");
 });
