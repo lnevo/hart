@@ -14,7 +14,7 @@ from typing import NamedTuple
 from PIL import Image, ImageDraw, ImageFont
 
 import crew_master
-from plan_names import printed
+from plan_names import bare, printed
 
 from .kit import (
     ARIAL_BOLD,
@@ -235,8 +235,8 @@ def _draw_main_east(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -> None:
     _label(draw, (g.x_left + 2, y_me - 22), "to Barn", fonts.note, anchor="lb", fill=INK)
     # Main East and the western Main West share one x, over the industry labels.
     industry_label_x = (g.x_left + max(g.yard_ends)) / 2
-    _label(draw, (industry_label_x, y_me - 18), "Main East", fonts.track, anchor="mm")
-    _label(draw, (industry_label_x, g.ys[0] - 18), "Main West", fonts.track, anchor="mm")
+    _label(draw, (industry_label_x, y_me - 18), bare("N0098"), fonts.track, anchor="mm")
+    _label(draw, (industry_label_x, g.ys[0] - 18), bare("N0099"), fonts.track, anchor="mm")
 
 
 def _draw_east_lead(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -> None:

@@ -13,7 +13,7 @@ from typing import NamedTuple
 
 from PIL import Image, ImageDraw, ImageFont
 
-from plan_names import bare, printed
+from plan_names import bare, printed, station
 
 from .kit import (
     ARIAL_BOLD,
@@ -92,8 +92,8 @@ def _draw_main_west(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -> None:
     _line(draw, (g.brick[0], y), (TIP_X, y), w=RAIL_W)
     _dot(draw, g.brick, r=DOT_R)
     _sw_badge(draw, (g.brick[0] + 56, y - 44), printed("N0023"), fonts.sw)
-    _label(draw, (g.brick[0] + 28, y + 56), "Brick", fonts.cp, anchor="mm")
-    _label(draw, ((g.brick[0] + TIP_X) / 2, y - 18), "Main West", fonts.track, anchor="mm")
+    _label(draw, (g.brick[0] + 28, y + 56), station("st:brick"), fonts.cp, anchor="mm")
+    _label(draw, ((g.brick[0] + TIP_X) / 2, y - 18), bare("N0099"), fonts.track, anchor="mm")
     _arrow(draw, (TIP_X, y), direction="right", size=18)
     _label(draw, (TIP_X - 2, y + 34), "to East End", fonts.note, anchor="rt", fill=INK)
 
@@ -119,7 +119,7 @@ def _draw_octagon_to_plane(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -
     _line(draw, g.p1, g.p2, w=RAIL_W)
     _line(draw, g.p2, g.plane, w=RAIL_W)
     _dot(draw, g.plane, r=DOT_R)
-    _label(draw, (g.plane[0] - 60, g.plane[1]), "Plane", fonts.cp, anchor="rm")
+    _label(draw, (g.plane[0] - 60, g.plane[1]), station("st:plane"), fonts.cp, anchor="rm")
     _sw_badge(draw, (g.plane[0] + 56, g.plane[1] - 44), printed("N0027"), fonts.sw)
 
 
@@ -141,7 +141,7 @@ def _draw_lead_barn_main_east(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts
     _line(draw, _outset(g.plane, g.me_turn, DOT_R), g.me_turn, w=RAIL_W)
     _line(draw, g.me_turn, (TIP_X, y_me), w=RAIL_W)
     _line(draw, _outset(barn_top, barn_bot, RAIL_W), barn_bot, w=RAIL_W)
-    _label(draw, ((barn_top[0] + barn_bot[0]) / 2, y_wl - 52), "Barn", fonts.cp, anchor="mm")
+    _label(draw, ((barn_top[0] + barn_bot[0]) / 2, y_wl - 52), station("st:barn"), fonts.cp, anchor="mm")
 
     _arrow(draw, (TIP_X, y_me), direction="right", size=18)
     _label(draw, (TIP_X - 2, y_me + 34), "to East End", fonts.note, anchor="rt", fill=INK)

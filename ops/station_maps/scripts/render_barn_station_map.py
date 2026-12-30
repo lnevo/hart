@@ -33,7 +33,7 @@ from sheet_kit import Corner, Point  # noqa: E402
 ROOT = paths.REPO_ROOT
 use(sheet_kit.PUBLICATIONS_REL)
 import station_compass  # noqa: E402
-from plan_names import bare, printed  # noqa: E402
+from plan_names import bare, printed, station  # noqa: E402
 
 OUT_CATS = ROOT / "ops/station_maps/maps/Neville_Island_Station_Map_Barn_0.png"
 HOPS = ROOT / sheet_kit.HOPS_REL
@@ -149,7 +149,7 @@ LABELS = (
     Label("to South Yard", X_DEST_EAST, Y_BARN - DEST_RISE, "dest", "rm"),
     Label("to East End", X_DEST_EAST, Y_MAIN - DEST_RISE, "dest", "rm"),
 )
-TITLE = "BARN"
+TITLE = station("st:barn")
 TITLE_Y = 37  # SM titles sit at y≈16 with 42 px ink (Arial Black 56)
 COMPASS = (0.82 * IN, 4.52 * IN, 50)  # centre x, centre y, ring radius
 
@@ -167,7 +167,7 @@ def draw_plan(d: ImageDraw.ImageDraw) -> None:
     fonts = {"track": _font(22, bold=True), "dest": _font(16)}
     f_num = _font(20, bold=True)
 
-    d.text((W / 2, TITLE_Y), TITLE, font=f_title, fill=INK, anchor="mm")
+    d.text((W / 2, TITLE_Y), TITLE.upper(), font=f_title, fill=INK, anchor="mm")
     for track in TRACKS:
         _line(d, track.a, track.b, track.width)
     for tip, direction in ARROWS:
@@ -197,7 +197,7 @@ def _write_docx(png: Path, dest: Path) -> None:
         png,
         dest,
         media_names=("station_map_west_yard.png", "station_map_barn.png"),
-        title="Neville Island Station Map — Barn",
+        title=f"Neville Island Station Map — {TITLE}",
     )
     print(f"wrote {dest}")
 

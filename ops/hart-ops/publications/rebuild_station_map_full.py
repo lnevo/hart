@@ -28,7 +28,7 @@ PUB = Path(__file__).resolve().parent
 use("ops/hart-ops/publications")
 
 import crew_master  # noqa: E402
-from plan_names import bare, printed  # noqa: E402
+from plan_names import bare, printed, station  # noqa: E402
 from local_station_maps.kit import (  # noqa: E402
     ARIAL_BOLD,
     BG,
@@ -197,13 +197,13 @@ def _draw_west_yard(pen: _Pen, a: Anchors) -> None:
     pen.badge((a.x_stub_sw - 56, Y0 - 44), printed("N0014"))
     pen.dot((a.xb, Y0))
     pen.badge((a.xb + 56, Y0 - 44), printed("N0023"))
-    pen.lab((a.xb + 28, Y0 + 56), "Brick", f.cp)
+    pen.lab((a.xb + 28, Y0 + 56), station("st:brick"), f.cp)
 
     pen.line((a.xb, Y0), p1)
     pen.line(p1, p2)
     pen.line(p2, plane)
     pen.dot(plane)
-    pen.lab((plane[0] - 60, plane[1]), "Plane", f.cp, "rm")
+    pen.lab((plane[0] - 60, plane[1]), station("st:plane"), f.cp, "rm")
     pen.badge((plane[0] + 56, plane[1] - 44), printed("N0027"))
 
     # West Lead (S-R) runs east from Plane and jogs up 45 degrees before the ladder, so the
@@ -230,7 +230,7 @@ def _draw_barn(pen: _Pen, a: Anchors) -> None:
     for p in (sw7_top, sw7_mid, sw7_bot):
         pen.dot(p)
     pen.badge((sw7_mid[0] - 50, sw7_mid[1]), printed("N0047"))
-    pen.lab((sw7_bot[0], ME_HI + 52), "Barn", pen.fonts.cp)
+    pen.lab((sw7_bot[0], ME_HI + 52), station("st:barn"), pen.fonts.cp)
 
     eh = {3: W0 - 70, 2: W0 - 112, 1: W0 - 154}
     x_eh = a.xb + 140
@@ -343,13 +343,13 @@ def _draw_main_east_low(pen: _Pen, a: Anchors, me_foot: Point) -> None:
     pen.line((me_turn_x, ME_LOW), (a.x_lead_sw, S[0]))
     pen.dot((a.x_lead_sw, S[0]))
     pen.badge((a.x_lead_sw - 36, S[0] - 28), printed("N0019"))
-    pen.lab(((me_foot[0] + me_turn_x) / 2, ME_LOW - 18), "Main East", f.track)
+    pen.lab(((me_foot[0] + me_turn_x) / 2, ME_LOW - 18), bare("N0098"), f.track)
 
     pen.line((a.x_lead_sw, Y0 + P_GAP), (a.x_end, Y0 + P_GAP))
     pen.lab((a.x_lead_sw + 120, S[0] - 18), "Main East", f.track)
     # Main West names along the top.
-    pen.lab((a.xb + 470, Y0 - 18), "Main West", f.track)
-    pen.lab(((a.x_west_ladder + a.x_east_ladder) / 2, Y0 - 18), "Main West", f.track)
+    pen.lab((a.xb + 470, Y0 - 18), bare("N0099"), f.track)
+    pen.lab(((a.x_west_ladder + a.x_east_ladder) / 2, Y0 - 18), bare("N0099"), f.track)
     pen.lab((a.xp - 330, Y0 - 18), "Main West", f.track)
 
 
@@ -364,7 +364,7 @@ def _draw_shenango(pen: _Pen, a: Anchors) -> None:
     pen.dot(princess)
     pen.dot(xover_mid)
     pen.dot(xover_foot)
-    pen.lab((xover_mid[0], Y0 - 48), "Princess", f.cp)
+    pen.lab((xover_mid[0], Y0 - 48), station("st:princess"), f.cp)
     pen.badge((xover_mid[0] + 46, xover_mid[1] + 4), printed("N0049"))
 
     y_top = Y0 - 100
@@ -392,7 +392,7 @@ def _draw_shenango(pen: _Pen, a: Anchors) -> None:
     ind_y = (Y0 + y2) / 2
     tl = k_x - d.textlength(k1, font=f.track) / 2
     _color_chip(d, (tl - CHIP / 2 - 10, ind_y), "000000", size=CHIP)
-    pen.lab((tl, ind_y), "Shenango Coke Works", f.ind, "lm")
+    pen.lab((tl, ind_y), station("st:coke-works"), f.ind, "lm")
     pen.lab(((k1_leg[0] + a.x_tr) / 2, y_top - 22), "McKee's Rocks / Scully Yard", f.note)
     pen.lab(((k2_leg[0] + a.x_tr) / 2, y_bot + 22), "McKeesport / Demmler Yard", f.note)
 
