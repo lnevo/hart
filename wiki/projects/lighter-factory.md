@@ -49,7 +49,7 @@ Owner, 2026-12-29:
 | 1 | Rules and close-out | The `AGENTS.md` cuts (#3578); drafts of the light close-out, the PR template and plain News lines | This page's first lead | open |
 | 2 | Controls review | From the real refusal logs and transcripts, which guards and checks agents work around and what exceptions they need | This page's first lead, who does the review directly | Helpers, which only report |
 | 3 | Tests | What blocked the earlier trims and how many tests review findings added; every factory test sorted by what it protects. Reports only, nothing is deleted in round 1 | This page's first lead | Cloud Engineer 1 (JOB 125, trims and findings), Cloud Engineer 2 (JOB 126, sorting) |
-| 4 | Ways of working | A trial of one front window with background workers through the crew job scripts; `make capacity` recommends a pool; the design of one place for state; a plain-language proposal on GitHub project boards. **Done 2026-12-30** | None, closed | None |
+| 4 | Ways of working | A trial of one front window with background workers through the crew job scripts; `make capacity` recommends a pool; the design of one place for state; GitHub project boards (looked at, not used). **Done 2026-12-30** | None, closed | None |
 | 5 | Railroad data | Where names are used as keys today; where layout facts still sit inside the tools, starting from what plan 5.6E forced | Former Dispatcher window | open |
 | 6 | Website split | Scope, recommendation and alternatives | Former Dispatcher window | Cloud Engineer 3 |
 
@@ -60,7 +60,6 @@ Round 1 is analysis, proposals and the small rule cuts. It removes no data and n
 - What the controls review will change.
 - Which tests go.
 - Whether review findings should keep adding tests.
-- Whether GitHub boards are used.
 - The website split itself.
 
 ## Hand-off
