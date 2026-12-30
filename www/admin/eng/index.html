@@ -1271,14 +1271,18 @@ window.HARTHqFrame.clock();
   <section class="pane" id="timeline-pane" aria-label="History">
     <div class="pane-bar">
       <div>
-        <h2 class="pane-title">History · one total or one stage, with waits</h2>
+        <h2 class="pane-title">History · one total or one stage, and waiting</h2>
         <p class="pane-sub" id="timeline-sub"></p>
       </div>
       <span class="tag m">CI and local log</span>
     </div>
     <div class="range-bar history-bar"><label for="history-measure">Show</label><select id="history-measure"></select><button type="button" class="train-toggle" id="history-all" aria-pressed="false" hidden>All history</button></div>
     <p class="history-best" id="history-best"></p>
-    <div class="string-wrap" id="timeline-wrap" tabindex="0" role="region" aria-label="History chart"><svg class="string-svg" id="timeline-svg" role="img" aria-label="Median time over the timeframe for the chosen total or stage, with its middle half and best run, and waits by kind"></svg></div>
+    <div class="string-wrap" id="timeline-wrap" tabindex="0" role="region" aria-label="History chart"><svg class="string-svg" id="timeline-svg" role="img" aria-label="Median time over the timeframe for the chosen total or stage, with its middle half and best run"></svg></div>
+    <details class="history-how history-waits"><summary id="waits-summary">Waiting</summary>
+      <p class="history-best" id="waits-best"></p>
+      <div class="string-wrap" tabindex="0" role="region" aria-label="Waits chart"><svg class="string-svg" id="waits-svg" role="img" aria-label="Waits by kind over the timeframe"></svg></div>
+    </details>
     <details class="history-how"><summary>How to read it</summary><p class="pane-sub" id="timeline-how"></p></details>
   </section>
 
@@ -1578,7 +1582,7 @@ function missingRuns() {
    BAND 2A: VIEWPORT-FIT DIVISION STRINGLINE SVG (980 × 410)
    ========================================================================== */
 /* The one definition of a landing, said once wherever it shows. */
-const LANDING_IS = "A landing is a pull request from opened to merged, on GitHub's clock, as the median over the timeframe; waiting for a review is inside the total.";
+const LANDING_IS = "A landing is a pull request from opened to merged, on GitHub's clock, as the median over the timeframe; it includes the waiting for a review, for another PR and for the owner.";
 /* The newest runs are not a median over the timeframe. */
 const landingIs = last => (last ? LANDING_IS.replace(", as the median over the timeframe", "") : LANDING_IS);
 /* "the last 7 days", "all recorded runs": the timeframe as a sentence names it. */
@@ -1683,7 +1687,7 @@ function newestRuns(id, n, kind, upTo) {
 const lastWords = (x, last) => x.n === 1 ? `${last === 1 ? "newest run" : "one run recorded"}, ${stampOf(x.ts)}` : `median of the newest ${x.n} runs${x.n < last ? ", all recorded" : ""}`;
 
 /* The stations of a period's journey, MP 0 to MP 10, each with the feed series its median comes from. "rest" is the make ready
-   total less its checks and tests. Stop 7 is the whole landing (BT.landing), so Stops 5 and 6 run inside it. */
+   total less its checks and tests. Stop 7 runs from the PR opened to merged (BT.landing), so Stops 5 and 6 run inside it. */
 const JOURNEY = [
   { id: "static", mp: "Stop 0", name: "Quick file checks", series: "static-warm", out: true },
   { id: "panels", mp: "Stop 1", name: "Control panels", series: "panels-warm", out: true },
@@ -1733,7 +1737,7 @@ function periodRows(per) {
     const x = got[s.id], row = { kind: x ? "" : "none", mp: s.mp, name: s.id === "review" ? reviewName() : s.name, step: s.id, cmp: s.series, x, side: !!s.side, out: !!s.out, par: !!s.side, first: s.id === "main", few: nOf[s.id] > 0 };
     if (x) {
       row.l = Math.round(x.median);
-      row.note = x.worked ? "worked out" : x.whole ? "PR opened to merged" : s.out ? "not counted: run by hand" : s.side || "";
+      row.note = x.worked ? "worked out" : x.whole ? "PR opened to merged, waiting included" : s.out ? "not counted: run by hand" : s.side || "";
       /* Stops 0 and 1 are run by hand; stops 8, 9 and the deploy start at the merge. */
       row.s0 = s.out ? 0 : x.whole ? opened : s.side && merged != null ? merged : t;
       if (x.whole) merged = opened + row.l;
@@ -1748,7 +1752,7 @@ function periodRows(per) {
     const wx = BT.span("ci-pr-full-warm", per.from, per.to);
     if (gh.x.n < 20 || (wx && gh.x.n < wx.n / 10)) fewCold = `${gh.mp} cold: n ${gh.x.n}${wx ? ` against warm n ${wx.n}` : ""}; few cold runs; they fall at cache-key changes, so not like for like with warm`;
   }
-  return { rows, fewCold, reach: Math.max(t, ...rows.filter(r => r.x).map(r => r.s0 + r.l)), from: per.from, to: per.to, missing: rows.filter(r => !r.x).map(r => r.name) };
+  return { rows, fewCold, factory: { mac: total, github: got.github }, reach: Math.max(t, ...rows.filter(r => r.x).map(r => r.s0 + r.l)), from: per.from, to: per.to, missing: rows.filter(r => !r.x).map(r => r.name) };
 }
 
 /* What an earlier period is compared with: Current's view, or null for Current alone. */
@@ -1762,8 +1766,9 @@ function cmpFigure(cmp, step) {
   return r && r.x ? { secs: r.x.median, n: r.x.n } : null;
 }
 
-/* The headline's two times. PR opened to merged: BT.landing(), the page's one definition of a landing. Merged to live:
-   per host, the deploy's end less the latest merge before it started. */
+/* The headline's two times. Factory time: the typical make ready run (net of waits) plus the typical GitHub checks run,
+   never the clock from opened to merged, which is waiting for the most part. Merged to live: per host, the deploy's end less
+   the latest merge before it started. */
 function mergedToLive(from, to, last) {
   const merges = BT.landMerges().map(m => m.at);
   const hosts = [["Website", ["deploy-site"]], ["Pi", ["deploy-pi", "deploy-pi-win"]], ["Windows", ["deploy-windows", "deploy-pi-win"]]];
@@ -1779,10 +1784,20 @@ function mergedToLive(from, to, last) {
     return { name, n: taken.length, median: taken.length ? taken[Math.floor((taken.length - 1) / 2)] : null, best: taken[0] };
   });
 }
+const FACTORY_IS = "Factory time adds the typical make ready run on the Mac, with its waits for a test computer taken out, and the typical GitHub checks run on the request; waiting for a review, for another PR or for the owner is not in it.";
+function factoryTime(view, last) {
+  const parts = [["make ready", view.factory.mac], ["GitHub checks", view.factory.github]];
+  const got = parts.filter(p => p[1]), gone = parts.filter(p => !p[1]).map(p => p[0]);
+  const why = last ? "no runs recorded" : "fewer than " + BT.MIN_N + " runs";
+  if (!got.length) return `<small>Factory time to merged</small><small>${why} of make ready and of the GitHub checks</small>`;
+  return `<small>Factory time to merged</small><b>${mss(got.reduce((t, p) => t + Math.round(p[1].median), 0))}</b>` +
+    `<small>${got.map(p => `${p[0]} ${mss(p[1].median)} (n ${p[1].n})`).join(" + ")}</small>` +
+    (gone.length ? `<small class="trace-partial">${gone[0]} not counted: ${why}</small>` : "");
+}
 function headlineTimes(view) {
-  const last = pickedPeriod().last, land = BT.landing(null, last);
+  const last = pickedPeriod().last;
   const live = mergedToLive(view.from, view.to, last).map(h => `<small>${esc(h.name)}: ${h.n ? `median ${mss(h.median)}, best ${mss(h.best)} · ${h.n} ${h.n === 1 ? "deploy" : "deploys"}` : "no runs yet"}</small>`).join("");
-  return `<small>PR opened to merged</small>${land ? `<b>${mss(land.median)}</b><small>${landingRuns(land.n, last)}</small>` : `<small>no landings ${last ? "recorded" : "in " + inWords()}</small>`}` +
+  return factoryTime(view, last) +
     `<small class="trace-gap">Merged to live (deploys started within an hour of a merge, ${last ? (last === 1 ? "the newest one per host" : "the newest " + last + " per host") : view.from === -Infinity || view.from === BT.windowOf()[0] ? esc(BT.RANGE_WORDS[state.range]) : "since " + esc(dayLabel(view.from))})</small>${live}`;
 }
 
@@ -1811,7 +1826,7 @@ function renderTrace() {
     : `Dark bars: ${per.name} (${per.info.replace("runs from ", "")}). Grey bars: Current, the runs in ${inWords()}. The tiles and rows say how much longer or shorter each step was than Current. The landing has no figure for an earlier period.`;
   tag.textContent = one ? "newest runs" : "typical times";
   document.getElementById("trace-title").textContent = cmp ? per.name : per.name + " · to merged, then to live";
-  document.getElementById("trace-sub").textContent = (one ? "Each step shows the time of its newest run." : "Each step shows its typical time.") + " Stop 7 is the whole landing, so Stops 5 and 6 happen inside it. Stops 0 and 1 are run by hand, and Stops 8 to 10 start at the merge.";
+  document.getElementById("trace-sub").textContent = (one ? "Each step shows the time of its newest run." : "Each step shows its typical time.") + " Stop 7 runs from the PR opened to the merge, waiting included, so Stops 5 and 6 happen inside it. Stops 0 and 1 are run by hand, and Stops 8 to 10 start at the merge.";
   if (traceState.station) { renderZoom(per, view); return; }
   document.getElementById("trace-crumb").innerHTML = '<button type="button" aria-pressed="true">All Steps</button><span class="push">Pick a stop above, or a row for its details</span>';
   const len = r => r.l;
@@ -1821,7 +1836,7 @@ function renderTrace() {
   const why = top.length ? "Takes longest: " + top.map(r => `${esc(r.name.replace(/\s+·\s+run 1$/, ""))} <b>${mss(len(r))}</b>`).join(", ") + "." : "";
   const partial = view.missing.length ? `Not counted, ${per.last ? "no runs recorded" : "fewer than " + BT.MIN_N + " runs"}: ${esc(view.missing.join(", "))}` : "";
   const fewNote = view.fewCold ? `<small class="trace-partial">${esc(view.fewCold)}</small>` : "";
-  head.innerHTML = `<div class="trace-top"><div><p class="trace-why">${why}</p></div><div class="trace-total">${headlineTimes(view)}${partial ? `<small class="trace-partial">${partial}</small>` : ""}${fewNote}</div></div><p class="trace-vs">${landingIs(per.last)}</p>`;
+  head.innerHTML = `<div class="trace-top"><div><p class="trace-why">${why}</p></div><div class="trace-total">${headlineTimes(view)}${partial ? `<small class="trace-partial">${partial}</small>` : ""}${fewNote}</div></div><p class="trace-vs">${FACTORY_IS}</p>`;
   /* The chart. The axis reaches the longer of the journey and the overlay, in 5-minute steps. */
   const limit = Math.ceil(Math.max(view.reach, ovView ? ovView.reach : 0, 1) / 300) * 300;
   const pct = s => (100 * s / limit).toFixed(2) + "%";
@@ -2020,7 +2035,7 @@ function renderZoom(per, view) {
   if (hb) hb.addEventListener("click", () => { traceState.hist = !traceState.hist; renderTrace(); });
   /* The landing's total leaves out main's run, which its chart also draws. */
   const tot = traceState.hist ? null : z.total !== undefined ? z.total : out.span;
-  head.innerHTML = `<div class="trace-top"><div><p class="trace-why">${esc(z.note || "")}${tile === "static" ? " Run by hand, not part of make ready." : ""}</p></div>${tot == null ? "" : `<div class="trace-total"><b>${zs(tot)}</b><small>${z.what ? "PR opened to merged · " + z.what : esc(def.name) + ", first step to last"}</small></div>`}</div>`;
+  head.innerHTML = `<div class="trace-top"><div><p class="trace-why">${esc(z.note || "")}${tile === "static" ? " Run by hand, not part of make ready." : ""}</p></div>${tot == null ? "" : `<div class="trace-total"><b>${zs(tot)}</b><small>${z.what ? "PR opened to merged, waiting included · " + z.what : esc(def.name) + ", first step to last"}</small></div>`}</div>`;
   chart.style.setProperty("--ec-step", out.step);
   chart.innerHTML = out.html;
   chart.setAttribute("aria-label", `${def.name}, close up: ${traceState.hist ? "one line a run" : "one row a step"}`);
@@ -2319,7 +2334,7 @@ const line1 = (series, name) => [[series, name, "var(--brand)"]];
 const HISTORY = [
   ["Totals", [
     ["checks", "Checks on GitHub: PR and main", [["ci-pr-full", "PR checks, full path", "var(--brand)"], ["ci-main", "Main push", "var(--brand-2)"]]],
-    ["land", "PR opened to merged", line1("landing", "PR opened to merged")],
+    ["land", "PR opened to merged (waiting included)", line1("landing", "PR opened to merged")],
     ["ready", "Make ready on the Mac", line1("ready-total", "Make ready")],
     ["site", "Website deploy", line1("deploy-site", "Website deploy")]]],
   ["Stages", [
@@ -2377,8 +2392,10 @@ function historyWords(l, from, to, words, compare) {
   return `${l.name}: median ${dur(now.median)} (n ${now.n})${change}; best ${dur(best.secs)} on ${dayLabel(Date.parse(best.ts))}.`;
 }
 
-/* Two panels on one time axis. Top: the median per bucket of the chosen total or stage with the band from its 25th to its
-   75th percentile and a diamond at its best run, a hollow dot when the bucket has fewer than MIN_N runs. Bottom: one row per
+/* The times that are mostly waiting, listed under Waiting beside the holds. */
+const WAITING = [["landing", "PR opened to merged, a time that includes waiting"], ["ci-pr-queue-wait", "Wait for a test computer (GitHub's queue wait, also inside its checks time)"]];
+/* Two charts on one time axis. Top: the median per bucket of the chosen total or stage with the band from its 25th to its
+   75th percentile and a diamond at its best run, a hollow dot when the bucket has fewer than MIN_N runs. Under Waiting: one row per
    wait kind, each with its own scale: a bar for the bucket's median, a tick for its 90th percentile, hollow under MIN_N. */
 function renderTimeline() {
   const svg = document.getElementById("timeline-svg");
@@ -2406,7 +2423,15 @@ function renderTimeline() {
   document.getElementById("history-best").innerHTML = (latest ? `<strong>Latest run: ${esc(dur(latest[1]))}, ${esc(dayLabel(Date.parse(latest[0])))} ${esc(hhmm(Date.parse(latest[0])))} UTC</strong><br>` : "")
     + lines.map(l => esc(historyWords(l, from, now, words, !cut && !full))).join("<br>");
   document.getElementById("timeline-sub").textContent = `Median seconds per ${unit} (UTC), ${words}.`;
-  document.getElementById("timeline-how").textContent = `Each line is the median of one ${unit}'s runs, with a band from the 25th to the 75th percentile; a hollow dot is a ${unit} with fewer than ${MIN} runs, a gap has none, and the last ${unit} is still running. A diamond marks the best single run. PR checks are the full path, not split before 7 Dec. Below the line: one row per kind of wait, each when a wait of ${WAIT_MIN} s or more happened (shorter waits are not logged), with its own scale: a bar for the median, a tick for the 90th percentile. Dashed lines mark merged changes to CI.${BT.mainStopped() ? " Main pushes stop at #2935: later ones mix ran and reused passes and are not tagged yet." : ""}`;
+  document.getElementById("timeline-how").textContent = `Each line is the median of one ${unit}'s runs, with a band from the 25th to the 75th percentile; a hollow dot is a ${unit} with fewer than ${MIN} runs, a gap has none, and the last ${unit} is still running. A diamond marks the best single run. PR checks are the full path, not split before 7 Dec. Under Waiting: one row per kind of wait, each when a wait of ${WAIT_MIN} s or more happened (shorter waits are not logged), with its own scale: a bar for the median, a tick for the 90th percentile. Dashed lines mark merged changes to CI.${BT.mainStopped() ? " Main pushes stop at #2935: later ones mix ran and reused passes and are not tagged yet." : ""}`;
+  const held = waits.filter(w => w.all), holds = held.reduce((t, w) => t + w.all.n, 0);
+  const heldSecs = (BT.series("waits") || { points: [] }).points.reduce((t, p) => { const at = Date.parse(p[0]); return typeof p[1] === "number" && at >= from && at <= now && WAIT_KINDS.some(k => k[0] === p[2]) ? t + p[1] : t; }, 0);
+  document.getElementById("waits-summary").textContent = "Waiting: " + (holds ? `${COMMA(holds)} ${holds === 1 ? "hold" : "holds"} of ${WAIT_MIN} s or more, ${heldSecs < 3600 ? dur(heldSecs) : Math.floor(Math.round(heldSecs / 60) / 60) + " h " + Math.round(heldSecs / 60) % 60 + " min"} in all, ${words}` : `no holds ${words}`);
+  document.getElementById("waits-best").innerHTML = WAITING.map(([id, name]) => esc(historyWords({ id, name }, from, now, words, !cut && !full))).join("<br>");
+  const waitsSvg = document.getElementById("waits-svg");
+  waitsSvg.style.minWidth = "0";
+  waitsSvg.setAttribute("viewBox", "0 0 340 1");
+  waitsSvg.innerHTML = "";
   const firsts = lines.concat(waits).filter(x => x.days.length).map(x => x.days[0].day);
   if (!firsts.length) {
     svg.style.minWidth = "0";
@@ -2415,7 +2440,7 @@ function renderTimeline() {
     return;
   }
   const d0 = from === -Infinity ? Math.min(...firsts) : bucketOf(from, size), d1 = bucketOf(now, size), N = Math.round((d1 - d0) / size) + 1;
-  const W = Math.max(320, Math.round(svg.parentElement.clientWidth - 36)), L = 52, R = W - 8, step = (R - L) / N;
+  const W = Math.max(320, Math.round(svg.parentElement.clientWidth - 36)), L = 60, R = W - 8, step = (R - L) / N;
   svg.style.minWidth = "0";
   const cx = d => L + ((d - d0) / size + 0.5) * step;
   const FONT = 'font-family="var(--font-mono)" font-size="11.5"';
@@ -2468,32 +2493,37 @@ function renderTimeline() {
   });
   const ky = 12 + lines.length * 16;
   out += `<circle cx="${L + 9}" cy="${ky - 4}" r="3.4" fill="var(--surface-card)" stroke="var(--text-muted)" stroke-width="1.6"/><text x="${L + 24}" y="${ky}" fill="var(--text-muted)" ${FONT}>fewer than ${MIN} runs</text>`;
-  /* Bottom panel: one row per wait kind. */
-  let y = TOP + PLOT + 16 + (showN ? lines.length * NROW : 0) + 22;
+  /* The time axis, the same for both charts. */
+  const every = Math.max(1, Math.ceil(50 / step));
+  const axis = (top, y) => {
+    let lines = "";
+    for (let i = 0; i < N; i += every) {
+      const d = d0 + i * size, x = cx(d);
+      lines += `<line x1="${x.toFixed(1)}" y1="${top}" x2="${x.toFixed(1)}" y2="${y - 14}" stroke="var(--chart-grid)" stroke-opacity="0.35"/><text x="${x.toFixed(1)}" y="${y + 4}" text-anchor="middle" fill="var(--text-muted)" ${FONT}>${esc(label(d))}</text>`;
+    }
+    return lines;
+  };
+  const end = TOP + PLOT + 16 + (showN ? lines.length * NROW : 0) + 12;
+  svg.setAttribute("viewBox", `0 0 ${W} ${end + 14}`);
+  svg.innerHTML = out + axis(TOP, end);
+  /* The waits chart: one row per wait kind. */
+  let y = 12, rows = "";
   const ROW = 44, TITLE = 18;
-  const axisTop = y - 8;
   waits.forEach(w => {
     const mx = Math.max(1, ...w.days.map(d => d.p90));
     const head = w.all ? `${w.name} · median ${SEC(w.all.median)} (n ${COMMA(w.all.n)})` : `${w.name} · none in the timeframe`;
-    out += `<text x="${L - 44}" y="${y + 8}" fill="var(--text)" font-family="var(--font-body)" font-weight="700" font-size="12.5">${esc(head)}</text>`;
+    rows += `<text x="${L - 44}" y="${y + 8}" fill="var(--text)" font-family="var(--font-body)" font-weight="700" font-size="12.5">${esc(head)}</text>`;
     const base = y + TITLE + ROW, yW = v => base - (v / mx) * ROW;
-    out += `<line x1="${L}" y1="${base}" x2="${R}" y2="${base}" stroke="var(--chart-line)"/><text x="${L - 8}" y="${base + 3}" text-anchor="end" fill="var(--text-muted)" ${FONT}>0</text><text x="${L - 8}" y="${base - ROW + 9}" text-anchor="end" fill="var(--text-muted)" ${FONT}>${esc(COMMA(mx))} s</text>`;
+    rows += `<line x1="${L}" y1="${base}" x2="${R}" y2="${base}" stroke="var(--chart-line)"/><text x="${L - 8}" y="${base + 3}" text-anchor="end" fill="var(--text-muted)" ${FONT}>0</text><text x="${L - 8}" y="${base - ROW + 9}" text-anchor="end" fill="var(--text-muted)" ${FONT}>${esc(COMMA(mx))} s</text>`;
     w.days.forEach(d => {
       const thin = d.n < MIN, bw = Math.max(3, step * 0.56), x = cx(d.day) - bw / 2, h = Math.max(1.5, base - yW(d.median));
-      out += `<rect x="${x.toFixed(1)}" y="${(base - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" fill="${thin ? "none" : w.col}" fill-opacity="0.85" stroke="${w.col}" stroke-width="${thin ? 1.6 : 0}"><title>${esc(w.name)} · ${esc(label(d.day))} · median ${SEC(d.median)}, 90th percentile ${SEC(d.p90)}, n ${d.n}${thin ? " (fewer than " + MIN + ")" : ""}</title></rect>`;
-      out += `<line x1="${(cx(d.day) - bw / 2 - 2).toFixed(1)}" y1="${yW(d.p90).toFixed(1)}" x2="${(cx(d.day) + bw / 2 + 2).toFixed(1)}" y2="${yW(d.p90).toFixed(1)}" stroke="var(--text)" stroke-width="2"/>`;
+      rows += `<rect x="${x.toFixed(1)}" y="${(base - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" fill="${thin ? "none" : w.col}" fill-opacity="0.85" stroke="${w.col}" stroke-width="${thin ? 1.6 : 0}"><title>${esc(w.name)} · ${esc(label(d.day))} · median ${SEC(d.median)}, 90th percentile ${SEC(d.p90)}, n ${d.n}${thin ? " (fewer than " + MIN + ")" : ""}</title></rect>`;
+      rows += `<line x1="${(cx(d.day) - bw / 2 - 2).toFixed(1)}" y1="${yW(d.p90).toFixed(1)}" x2="${(cx(d.day) + bw / 2 + 2).toFixed(1)}" y2="${yW(d.p90).toFixed(1)}" stroke="var(--text)" stroke-width="2"/>`;
     });
     y += TITLE + ROW + 22;
   });
-  /* The time axis, shared. */
-  const every = Math.max(1, Math.ceil(50 / step));
-  for (let i = 0; i < N; i += every) {
-    const d = d0 + i * size, x = cx(d);
-    out += `<line x1="${x.toFixed(1)}" y1="${TOP}" x2="${x.toFixed(1)}" y2="${y - 14}" stroke="var(--chart-grid)" stroke-opacity="0.35"/><text x="${x.toFixed(1)}" y="${y + 4}" text-anchor="middle" fill="var(--text-muted)" ${FONT}>${esc(label(d))}</text>`;
-  }
-  const H = y + 14;
-  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  svg.innerHTML = out;
+  waitsSvg.setAttribute("viewBox", `0 0 ${W} ${y + 14}`);
+  waitsSvg.innerHTML = rows + axis(8, y);
 }
 
 
@@ -2693,7 +2723,7 @@ html:root[data-theme=dark]{--border:var(--hq-3a4a56);--border-strong:var(--hq-4f
 /* Stringline and timeline lines on the night card (--surface-card) at 3:1 or more, labels at 4.5:1 or more (WCAG AA 1.4.3, 1.4.11). */
 html:root{--chart-line:var(--border-strong);--chart-label-ink:var(--hq-ffffff)}
 html:root[data-theme=dark]{--chart-label-ink:var(--hq-06161a);--chart-line:var(--hq-6d8294);--chart-grid:var(--hq-6d8294);--chart-grid-major:var(--hq-98a8b5)}
-.history-bar{padding:12px 16px 0}.history-best{margin:8px 16px;font-size:14px}.history-how{padding:0 16px 12px}
+.history-bar{padding:12px 16px 0}.history-best{margin:8px 16px;font-size:14px}.history-how{padding:0 16px 12px}.history-waits{padding:0 0 12px}.history-waits summary{padding:0 16px;cursor:pointer}
 .range-bar{display:flex;flex-wrap:wrap;align-items:center;gap:11px;font-size:14px;font-weight:700;color:var(--text-soft)}
 .range-bar select,.controls-row select{font:inherit;font-size:14px;min-height:36px;padding:4px 10px;border:1px solid var(--border-strong);border-radius:2px;background:var(--surface);color:var(--text)}
 .range-note,.cmp-n{font-weight:400;color:var(--text-muted);font-size:13px}
