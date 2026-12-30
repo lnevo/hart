@@ -30,6 +30,9 @@ export HART_PARKED
 # The band panels the tables hold beside the full panel (hartlib.layout.bands).
 HART_BAND_PANELS="$(PYTHONPATH="$ROOT/tools/hartlib/src" python3 -m hartlib.layout.bands panel-names | tr '\n' ';')"
 export HART_BAND_PANELS
+# The Dispatcher System's station tracks (hartlib.layout.dispatcher_stations).
+HART_STATIONS="$(PYTHONPATH="$ROOT/tools/hartlib/src" python3 -m hartlib.layout.dispatcher_stations | tr '\n' ';')"
+export HART_STATIONS
 # The masts, sections, transits and traininfo the loaded tables must hold: the counts file audit_panel_contracts.py
 # reads (audit_panel_graph.PANEL_COUNTS).
 export HART_PANEL_COUNTS="$ROOT/jmri/layouts/hart/scripts/panel_counts.json"

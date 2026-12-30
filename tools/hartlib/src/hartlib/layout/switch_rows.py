@@ -38,11 +38,11 @@ LEG_IDS = {"os_block": "os_id", "closed_leg": "closed_id", "thrown_leg": "thrown
 LABEL_COLUMNS = tuple(LEG_IDS)
 HAND_SOURCES = ("plan", "owner")  # plan: build_hands.py writes it from the plan graph; owner: hand-kept
 # Columns that hold a fact of the whole switch: given on its first row only (a crossover's later rows leave them blank)
-# Read when the header has it (a short row or an older file reads it as blank): the owner's wired exception
-SWITCH_OPTIONAL = ("wired",)
-SWITCH_WIDE = ("area", "le_ident", "cats_inverted", "ctc_is", "ctc_signals", "notes", "wired")
+# Read when the header has it (a short row or an older file reads it as blank)
+SWITCH_OPTIONAL = ("wired", "continuing_closed")
+SWITCH_WIDE = ("area", "le_ident", "cats_inverted", "ctc_is", "ctc_signals", "notes", "wired", "continuing_closed")
 # The lower level's bindings to its live Layout Editor, CATS desks and USS CTC board; main and upper leave them blank
-LOWER_LEVEL_ONLY = ("le_ident", "cats_inverted", "ctc_is", "ctc_signals")
+LOWER_LEVEL_ONLY = ("le_ident", "cats_inverted", "ctc_is", "ctc_signals", "continuing_closed")
 OS_BLOCK = re.compile(r"OS Switch (\d+)([a-z]?)")
 HALF_OS_ID = re.compile(r"os:\d+:A-\w+")  # a lower level crossover half's OS block ID (hartlib.layout.device_ids)
 
@@ -74,6 +74,7 @@ class SwitchRow:
     closed_id: str = ""
     thrown_id: str = ""
     wired: str = ""  # yes: a local main or upper switch the owner wires with no leg on the main route
+    continuing_closed: str = ""
 
     @property
     def by_os(self) -> bool:

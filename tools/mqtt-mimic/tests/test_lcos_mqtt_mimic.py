@@ -222,26 +222,22 @@ class PlantOrder(unittest.TestCase):
         self.assertEqual(ranks, sorted(ranks))
         self.assertEqual(ranks[-1], len(order))
 
-    def test_names_come_from_the_station_master(self) -> None:
-        names = self.m.places.table().by_id
-        self.assertEqual(self.m.plant_order(), tuple(names[i] for i in self.m.PLANT_STATIONS) + self.m.OTHER_PLANTS)
-        self.assertEqual(self.m.plant_order()[0], names["st:brick"])
+    def test_the_order_is_the_station_masters(self) -> None:
+        stations = ("Brick", "Plane", "Barn", "Engine House", "South Yard", "East End", "Princess")
+        self.assertEqual(self.m.plant_order(), stations + self.m.OTHER_PLANTS)
 
-    def test_an_id_the_master_lacks_is_a_mimic_error(self) -> None:
-        from unittest import mock
-
-        with (
-            mock.patch.object(self.m, "PLANT_STATIONS", ("st:brick", "st:nowhere")),
-            self.assertRaisesRegex(self.m.MimicError, "has no station st:nowhere"),
-        ):
-            self.m.plant_order()
+    def test_a_tip_names_the_leg_of_each_position(self) -> None:
+        tips = self.m.switch_tips()
+        self.assertEqual(tips[5], "THROWN = Track Scale; CLOSED = Track East Ext")
+        self.assertEqual(tips[33], "THROWN = Track Main East; CLOSED = Switch 31")
+        self.assertNotIn(7, tips)  # a crossover
 
     def test_an_unreadable_master_is_a_mimic_error(self) -> None:
         from unittest import mock
 
         err = self.m.FactsError("stations.csv: no column station_id")
         with (
-            mock.patch.object(self.m.places, "table", side_effect=err),
+            mock.patch.object(self.m.railroad_facts, "read_desk_areas", side_effect=err),
             self.assertRaisesRegex(self.m.MimicError, "station master cannot be used: stations.csv: no column"),
         ):
             self.m.plant_order()

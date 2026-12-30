@@ -154,20 +154,8 @@ def level_unset_turnouts():
                   if t.getSystemName().startswith(LEVEL_TURNOUT_PREFIX) and t.getKnownState() == jmri.Turnout.UNKNOWN)
 
 
-STATIONS = (
-    u"Track K-1",
-    u"Track K-2",
-    u"Track East Lead",
-    u"Track EH-1",
-    u"Track EH-2",
-    u"Track EH-3",
-    u"Track Scale",
-    u"Track Barn",
-    u"Track W-1",
-    u"Track W-2",
-    u"Track Helix Outer",
-    u"Track Helix Inner",
-)
+# hartlib.layout.dispatcher_stations; run_panelpro_smoke_test.sh passes them, ";" after each
+STATIONS = tuple(t for t in os.environ.get("HART_STATIONS", "").split(";") if t)
 
 
 def station_key(name):
@@ -236,7 +224,7 @@ def band_panel_errors(wait):
 
 def station_sensor_errors(sensor_manager):
     """Each station's two Dispatcher sensors: loaded unless the Dispatcher System is parked, absent if it is."""
-    errors = []
+    errors = [] if STATIONS else ["HART_STATIONS names no station (run_panelpro_smoke_test.sh sets it)"]
     for station in STATIONS:
         key = station_key(station)
         for user_name in ("MoveTo%s_stored" % key, "MoveInProgress%s" % key):
@@ -318,10 +306,10 @@ def marker_text(errors, level_line, expected):
         return ("ok\n%s masts; %s; parked %s: no section, transit, Dispatcher sensor or parked window; "
                 "band panels %s loaded and hidden\n"
                 % (expected.masts, level_line, " ".join(sorted(PARKED)), ", ".join(BAND_PANELS)))
-    return ("ok\n%s masts; %s; 24 station sensors; %s sections; %s transits; "
+    return ("ok\n%s masts; %s; %s station sensors; %s sections; %s transits; "
             "%s ordered TrainInfo routes; band panels %s loaded and hidden\n"
-            % (expected.masts, level_line, expected.sections, expected.transits, expected.traininfo,
-               ", ".join(BAND_PANELS)))
+            % (expected.masts, level_line, 2 * len(STATIONS), expected.sections, expected.transits,
+               expected.traininfo, ", ".join(BAND_PANELS)))
 
 
 class HartSmoke(jmri.jmrit.automat.AbstractAutomaton):

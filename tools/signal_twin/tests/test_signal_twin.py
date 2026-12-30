@@ -253,6 +253,28 @@ class RunnerTest(unittest.TestCase):
         with self.assertRaisesRegex(TwinError, "no signalmast"):
             run_twin.system_name(root, "signalmast", "Mast 1")
 
+    def test_the_default_block_is_the_one_the_mast_protects(self) -> None:
+        for given, want in (
+            ([], ("Mast 4LA", "OS Switch 3")),
+            (["--mast", "Mast 24L"], ("Mast 24L", "OS Switch 23a")),
+            (["--block", "Track K"], ("Mast 4LA", "Track K")),
+            (["--mast", "Mast 24L", "--block", "Track K"], ("Mast 24L", "Track K")),
+        ):
+            with (
+                self.subTest(given),
+                mock.patch.object(run_twin, "run", return_value={}) as run,
+                mock.patch("sys.stdout", io.StringIO()),
+            ):
+                scratch = tempfile.mkdtemp(dir=self.tmp)
+                self.assertEqual(run_twin.main(["--scratch", scratch, *given]), 0)
+                args = run.call_args.args[0]
+                self.assertEqual((args.mast, args.block), want)
+
+    def test_a_mast_with_no_protected_block_needs_a_block(self) -> None:
+        for mast, want in (("Bumper W-1", "no protected block; give --block"), ("Mast 999", "no mast of the device")):
+            with self.subTest(mast), self.assertRaisesRegex(TwinError, want):
+                run_twin.protected_block(mast)
+
 
 class LaunchTest(unittest.TestCase):
     """The GUI launch: twin folders only, the caller's launcher variables dropped, no start beside another JMRI."""
