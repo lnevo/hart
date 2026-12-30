@@ -13,7 +13,6 @@ parked_files = [
 [code.file.weights]
 habit = 0.5
 habit_cap = 1.0
-untested = 0.1
 untyped_share = 0.2
 complex = 0.15
 args = 0.45

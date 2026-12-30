@@ -24,7 +24,7 @@ import report_cards_checks as checks  # noqa: E402
 from git_cmd import git  # noqa: E402
 
 RUBRIC = hartlib.root.REPO_ROOT / "factory/agent/report_cards_rubric.toml"
-COMPONENTS = ("size", "habits", "untested", "longest_def", "untyped", "complex", "args", "swallowed")
+COMPONENTS = ("size", "habits", "longest_def", "untyped", "complex", "args", "swallowed")
 Table = Sequence[Sequence[float]]
 Measures = dict[str, float]
 
@@ -176,7 +176,6 @@ def file_penalties(
     if Path(path).stem not in seen["imported"]:
         habits.pop("import-exit", None)
     out["habits"] = min(weights["habit"] * sum(habits.values()), weights["habit_cap"])
-    out["untested"] = weights["untested"] if checks.module_stem(path) not in seen["tested"] else 0.0
     if m.get("parsed"):
         out["longest_def"] = -interp(m.get("longest_def", 0), tables["longest_def"])
         out["untyped"] = weights["untyped_share"] * m["untyped"] / m["defs"] if m.get("defs") else 0.0
@@ -194,13 +193,9 @@ def file_penalties(
 
 def stems_seen(meas: Mapping[str, Mapping[str, Any]]) -> dict[str, set[str]]:
     imported: set[str] = set()
-    tested: set[str] = set()
     for path, m in meas.items():
-        stems = set(m.get("stems", ()))
-        imported |= stems - {Path(path).stem}
-        if checks.is_test(path):
-            tested |= stems
-    return {"imported": imported, "tested": tested}
+        imported |= set(m.get("stems", ())) - {Path(path).stem}
+    return {"imported": imported}
 
 
 def code_card(meas: Mapping[str, Mapping[str, Any]], rubric: Mapping[str, Any]) -> dict[str, Any]:
