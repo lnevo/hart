@@ -159,9 +159,9 @@ def mast_names(masters: Iterable[devices.MasterRow] | None = None) -> dict[str, 
 
 
 def load_keyed(path: Path, names: Mapping[str, str]) -> dict[tuple[str, str], dict[str, str]]:
-    """{(mast user name, head): row} of a hand file keyed by the mast's permanent number and head, filled by it, the name from `names`
-    (mast_names), so the key meets wiring.csv's heads. SignalPlanError naming the file and line on a mast ID the
-    device master has no mast row for."""
+    """{(mast user name, head): row} of a hand file keyed by the mast's permanent number and head,
+    filled by it, the name from `names` (mast_names), so the key meets wiring.csv's heads. SignalPlanError naming the
+    file and line on a mast ID the device master has no mast row for."""
     out: dict[tuple[str, str], dict[str, str]] = {}
     with path.open(newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)

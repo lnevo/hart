@@ -167,8 +167,8 @@ def station_at(stations: list, did: str) -> str:
 
 
 def read_labels(path: Path = LABELS_CSV) -> dict[str, str]:
-    """{block ID: the page's label} of layout_docs_labels.csv, whose ids are permanent numbers, in file order. LayoutDocsError on a missing file, a
-    header other than id,label, an empty cell or an ID given twice."""
+    """{block ID: the page's label} of layout_docs_labels.csv, whose ids are permanent numbers, in
+    file order. LayoutDocsError on a missing file, a header other than id,label, an empty cell or an ID given twice."""
     try:
         with path.open(newline="", encoding="utf-8") as fh:
             rows = list(csv.reader(fh))

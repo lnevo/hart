@@ -123,7 +123,8 @@ def with_ids(rows: Iterable[Mapping[str, str]], numbers: Mapping[str, Numbered])
 
 def filled(text: str, numbers: Mapping[str, Numbered], where: str) -> str:
     """`text` with what each permanent number in it is now: the switch number (N0027 is 5), its signal lever in a
-    mast's or head's name (Mast N0027LA is Mast 6LA, ADR-024), or the block's or mast's ID. The text around it is kept (N0023A-N0048A is 1A-23A). FactsError as id_now, naming `where`."""
+    mast's or head's name (Mast N0027LA is Mast 6LA, ADR-024), or the block's or mast's ID. The text around it is kept
+    (N0023A-N0048A is 1A-23A). FactsError as id_now, naming `where`."""
 
     def now(found: re.Match[str]) -> str:
         ident = id_now({"number": found[0]}, numbers, "", "", where)
