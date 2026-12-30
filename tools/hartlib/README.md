@@ -7,7 +7,7 @@ only, Python 3.9 or newer.
 
 **Never import hartlib from a Jython script that runs inside JMRI** (JMRI runs Jython 2.7).
 That covers `jmri/scripts/signal_coordinator.py`, `jmri/layouts/hart/scripts/panel_status.py`
-and every other script that does `import jmri` or `import java` (about 20 of them sit among
+and every other script that does `import jmri` or `import java` (several of them sit among
 the CPython scripts in `jmri/layouts/hart/scripts/`). Leave `jmri/scripts/check_hart_phase02.py`
 alone too.
 
@@ -37,7 +37,7 @@ import ratchet_base  # noqa: E402
 Why not `pip install -e`:
 
 - Plain `python3` is Homebrew's, which refuses `pip install` (PEP 668). `factory/check.sh`
-  also runs the root `.venv` and `ops/hart-ops/.venv` interpreters, and CI a fresh one.
+  also runs the repo venv (`make venv`) and `ops/hart-ops/.venv` interpreters, and CI a fresh one.
   The lines above work in all of them with no install step, and in a fresh clone.
 - Agents work in worktrees. An editable install points at one checkout, so a worktree's
   script would import the main checkout's hartlib and read the main checkout's tables.xml.
@@ -54,7 +54,7 @@ Why not `pip install -e`:
 ## API
 
 `hartlib.core` holds the modules that name no domain folder and import nothing of hartlib outside Core (ADR-044):
-`errors` and `files` so far. `hartlib.root` keeps its name for the bootstrap and counts as Core where it is;
+`errors`, `files`, `fingerprint` and `paths`. `hartlib.root` keeps its name for the bootstrap and counts as Core where it is;
 `tests/test_core.py` checks both. Code imports `hartlib.core.<module>`; the old flat names are gone (W3's last PR).
 
 `hartops` is Operations' package, in `ops/lib/hartops/` and not in this folder (ADR-044 amendment of 2026-12-12). Its
@@ -76,8 +76,7 @@ from hartops import operations  # noqa: E402
 The folder comes from the checkout `hartlib.root` sits in, so a worktree's script loads that worktree's copy. A
 module that imports the library inside a function needs the `use` call at module level too. The library imports
 `hartlib.core` and the other domains it reads (`hartlib.layout` for `map_revision`) with absolute imports. `changed_kind.py`,
-which reads imports, follows `use(...)` folders and `ops/lib`. H2 of
-`wiki/projects/repo-trim.md` adds `jmri/lib` for `hartlayout` the same way.
+which reads imports, follows `use(...)` folders and `ops/lib`.
 
 `hartlib.control` holds Control's modules (ADR-044): `hosts`, `jmri_profile` and `sml_qa`. Control owns and
 publishes them; `jmri_profile` ships in the host packages (`HARTLIB_HOST_MODULES`). Each
@@ -656,7 +655,7 @@ Each module's docstring gives its rules; these have no section above.
 - Every `<block>` appears twice: names only, then the full one with `length`, sensor and
   paths. Put comments and lengths on the full one.
 - `root.iter("signalmast")` misses `<virtualsignalmast>`.
-- Two Layout Editor panels: `HART Railroad` and `Dispatcher System`.
+- Four Layout Editor panels: `HART Railroad`, `Lower Level`, `Main Level` and `Coke Works`; name the one you want.
 - Comments are kept, so `for child in el` and `el.iter()` with no tag can yield comment
   nodes whose `tag` is not a string. Use `tables.elements(el)` or `el.iter("tag")`.
 - Plain `ET.parse` + `tree.write(path, encoding="UTF-8", xml_declaration=True)` matches
