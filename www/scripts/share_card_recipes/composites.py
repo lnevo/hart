@@ -98,7 +98,7 @@ def panel_evolution() -> Image.Image:
 
 def ai_construction() -> Image.Image:
     """ai-construction: the top of sheet 1 of the main level framing plan (macOS: uses qlmanage to render the PDF)."""
-    im = _quicklook("ai-construction", REPO / "docs/benchwork/main_level/main_level_joist_construction.pdf")
+    im = _quicklook("ai-construction", kit._published("build/files/main-level-joist-construction.pdf"))
     w, h = im.size
     return kit.card(_top_band(im, int(h * 0.02), int(w * 0.035), int(w * 0.965)))
 
@@ -279,7 +279,7 @@ def station_map_east_end() -> Image.Image:
     archive keeps crew-maps)."""
     from PIL import Image
 
-    src = REPO / "docs/ops/stations/east-end.svg"
+    src = kit._published("crew/maps/generated-sheets/east-end.svg")
     im = kit.shot(src.as_uri(), (1056, 816))  # the sheet's own size (its viewBox), at 2x
     # The track drawing only: below the LOWER LEVEL heading, above the EAST END bracket and the title block,
     # inside the border (sheet units 1056 x 816, rendered at 2x).

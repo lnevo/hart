@@ -10,7 +10,7 @@ Every document we create lives in root `docs/`, which is its source of record. P
 
 `ops/hart-ops` remains the source for car data and holds the scripts that generate publications. The Desktop folders are working copies until the final epic retires them.
 
-The website does not hold copies: `www/scripts/published-files.json` names each published file and its source, and the build copies them.
+The website does not hold copies: `jmri/build/site/published-files.json` names each published file and its source; the build takes them from the site package (`jmri/build/site/site_sources.py`, ADR-036).
 
 ## Consequences
 

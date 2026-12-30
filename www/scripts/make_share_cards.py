@@ -25,7 +25,6 @@ import argparse
 import contextlib
 import functools
 import http.server
-import json
 import re
 import shutil
 import subprocess
@@ -44,7 +43,6 @@ REPO = hartlib.root.REPO_ROOT
 PORTAL = REPO / "www"
 SOURCES = Path(__file__).resolve().parent / "share-card-sources"
 W, H = 1200, 630
-PUBLISHED = json.loads((PORTAL / "scripts/published-files.json").read_text(encoding="utf-8"))
 MAC_CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 STS_URL = "http://localhost:8980/sts/"  # the Mac working copy, never the live Pi
 PAPER_TOP = "#edf2f5"
@@ -54,6 +52,9 @@ _site = ""  # http://127.0.0.1:<port>/ while serving()
 _tmp = Path()
 hartlib.root.use("www/scripts")
 import site_views  # noqa: E402  (the files the site build makes instead of committing, ADR-036)
+import site_sources  # noqa: E402  (the documents and logos, ADR-010)
+
+PUBLISHED = site_sources.documents(REPO)
 
 _views: dict[str, str] = {}  # site path -> the copy this run built; a view that did not build is in _view_errors
 _view_errors: list[str] = []
@@ -78,13 +79,15 @@ class _Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
     def translate_path(self, path: str) -> str:
-        """Serve published files from their one source, as serve_portal.py does, and the gitignored
+        """Serve published files and logos from this run's copy of the site package, and the gitignored
         car-card photos a page names as ../ops/car-cards/ from the checkout's mirror."""
         rel = unquote(urlsplit(path).path).removeprefix("/www/")
         if rel in site_views.VIEWS:
             return _view(rel)
-        if source := PUBLISHED.get(rel):
-            return str(REPO / source)
+        if rel in PUBLISHED:
+            return str(_published(rel))
+        if logo := site_sources.held(f"..{rel}", {}):
+            return str(_tmp / "package" / logo)
         if rel.startswith("ops/car-cards/"):
             target = (REPO / rel).resolve()
             if target.is_relative_to((REPO / "ops/car-cards").resolve()):
@@ -101,6 +104,7 @@ def serving():
     with tempfile.TemporaryDirectory() as tmp:
         _site, _tmp = f"http://127.0.0.1:{server.server_address[1]}/www/", Path(tmp)
         _views.clear(), _view_errors.clear()  # the views of an earlier serving() went with its scratch folder
+        site_sources.copy_sources(_tmp / "package", REPO)  # why: a source that is missing is a 404 on the page
         try:
             yield
         finally:
@@ -166,9 +170,8 @@ def card(im):
 
 
 def _published(rel: str) -> Path:
-    """A site file on disk: in www/, or where published-files.json says its one source is."""
-    source = PUBLISHED.get(rel)
-    return REPO / source if source else PORTAL / rel
+    """A site file on disk: in www/, or in this run's package when published-files.json names it."""
+    return _tmp / "package" / rel if rel in PUBLISHED else PORTAL / rel
 
 
 def _svg(page: str, cls: str) -> str:

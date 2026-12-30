@@ -23,7 +23,7 @@ J = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(J)
 
 PLAN, PREFS, ITEMS = J.PLAN_OVERRIDES_FILE, J.PREFERENCES_FILE, J.PANEL_ITEMS_FILE
-PUBLISHED = "www/scripts/published-files.json"
+PUBLISHED = "jmri/build/site/published-files.json"
 GALLERY, INVITES = "www/data/gallery.json", "www/data/invites.json"
 SHARE, PROVENANCE = "www/scripts/share-cards.json", "www/scripts/provenance.json"
 PARTIES = "ops/hart-ops/operator_logos/party_logo_map.json"

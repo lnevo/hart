@@ -3,7 +3,7 @@
 STAGE MAP (functions of prepare_site.py; main() runs 1 to 14 in this order)
 
  1. Copy         _published_files, _copy_published. Reads: git ls-files of www/,
-                 scripts/published-files.json and the files it names outside www/. Skip lists
+                 jmri/build/site/published-files.json and the files it names outside www/. Skip lists
                  SKIP_DIRS, SKIP_FILES, SKIP_GLOBS. Writes: the whole tree in DEST.
  1b. Built pages _build_pages. Writes each of BUILT_PAGES (ADR-036) from its builder;
                  a failed, empty or already-copied page stops the build (exit 1).
@@ -117,20 +117,27 @@ class CopyAndSkipLists(_Repo):
     def test_manifest_files_come_from_outside_www_and_a_missing_source_stops(self):
         self.track("index.html")
         _write(self.repo, "docs/shared.json", '{"a": 1}')
-        (self.portal / "scripts/published-files.json").write_text(json.dumps({"data/shared.json": "docs/shared.json"}))
+        (self.repo / "jmri/build/site/published-files.json").write_text(
+            json.dumps({"data/shared.json": "docs/shared.json"})
+        )
         dest = Path(self._tmp.name) / "out"
-        build._copy_published(dest)
+        package = Path(self._tmp.name) / "package"
+        build._copy_published(dest, package)
         self.assertEqual((dest / "data/shared.json").read_text(), '{"a": 1}')
-        (self.portal / "scripts/published-files.json").write_text(json.dumps({"data/shared.json": "docs/none.json"}))
+        (self.repo / "jmri/build/site/published-files.json").write_text(
+            json.dumps({"data/shared.json": "docs/none.json"})
+        )
         with self.assertRaises(build.PortalBuildError) as raised:
-            build._copy_published(Path(self._tmp.name) / "out2")
+            build._copy_published(Path(self._tmp.name) / "out2", package)
         self.assertIn("missing source docs/none.json", str(raised.exception))
 
     def test_a_manifest_entry_on_the_skip_list_is_not_copied(self):
         _write(self.repo, "docs/p.json", "{}")
-        (self.portal / "scripts/published-files.json").write_text(json.dumps({"data/invites.json": "docs/p.json"}))
+        (self.repo / "jmri/build/site/published-files.json").write_text(
+            json.dumps({"data/invites.json": "docs/p.json"})
+        )
         dest = Path(self._tmp.name) / "out"
-        build._copy_published(dest)
+        build._copy_published(dest, Path(self._tmp.name) / "package")
         self.assertFalse((dest / "data/invites.json").exists())
 
 
@@ -484,7 +491,9 @@ class FullBuild(_Repo):
 
     def test_pages_copies_a_manifest_only_file_from_its_source_as_the_full_build_does(self):
         _write(self.repo, "docs/shared.json", '{"a": 1}')
-        (self.portal / "scripts/published-files.json").write_text(json.dumps({"data/shared.json": "docs/shared.json"}))
+        (self.repo / "jmri/build/site/published-files.json").write_text(
+            json.dumps({"data/shared.json": "docs/shared.json"})
+        )
         code, _, err = self.run_main()
         self.assertEqual(code, 0, err)
         few = Path(self._tmp.name) / "few"

@@ -10,7 +10,7 @@ reader still makes its own deeper checks (an XML snippet that parses, a track ID
     jmri/layouts/hart/data/schematic/preferences.json      hartlib.layout.layer_files, map_revision (revision, date),
                                                            host_screen.py, track_names.pref_section, build_station_sets
     jmri/layouts/hart/data/schematic/panel_items.json      hartlib.layout.hand_lists.read_panel_items, panel_items.load
-    www/scripts/published-files.json                       portal_common, make_share_cards, serve_portal,
+    jmri/build/site/published-files.json                   portal_common, make_share_cards, serve_portal,
                                                            prepare_site, factory/audit/portal_inputs
     gallery.json, invites.json, share-cards.json, provenance.json, party_logo_map.json: the hand-kept site and logo maps
 
@@ -703,7 +703,7 @@ SCHEMAS: dict[str, Schema] = {
     PLAN_OVERRIDES_FILE: PLAN_OVERRIDES,
     PREFERENCES_FILE: PREFERENCES,
     PANEL_ITEMS_FILE: PANEL_ITEMS,
-    "www/scripts/published-files.json": PUBLISHED_FILES,
+    "jmri/build/site/published-files.json": PUBLISHED_FILES,
     "www/data/gallery.json": GALLERY,
     "www/data/invites.json": INVITES,
     "www/scripts/share-cards.json": SHARE_CARDS,
