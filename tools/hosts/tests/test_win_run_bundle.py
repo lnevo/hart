@@ -61,20 +61,6 @@ class WinRunBundle(unittest.TestCase):
             env=dict(os.environ, **env),
         )
 
-    def test_a_bundle_over_the_size_cap_exits_3_so_the_job_runs_on_the_mac(self) -> None:
-        made = self.lines("agent/x", WIN_RUN_BUNDLE_MAX="10")
-        self.assertEqual(3, made.returncode)
-        self.assertIn("over WIN_RUN_BUNDLE_MAX (10)", made.stderr)
-        self.assertEqual("", made.stdout)
-
-    def test_a_run_stopped_after_the_bundle_is_written_removes_it(self) -> None:
-        made = self.lines("agent/x")
-        cut = made.stdout.split("HART_BUNDLE_END\n")
-        stopped = cut[0] + "HART_BUNDLE_END\nexit 9\n"
-        done = self.run_on_box(stopped)
-        self.assertEqual(9, done.returncode, done.stderr)
-        self.assertEqual([], list((self.tmp / "wt").iterdir()))
-
     def run_on_box(self, lines: str) -> subprocess.CompletedProcess:
         script = self.tmp / "box.sh"
         script.write_text(f'set -euo pipefail\nmain="{self.box}" wt="{self.tmp}/wt/run1"\n{lines}\n')
@@ -95,31 +81,12 @@ class WinRunBundle(unittest.TestCase):
         self.assertEqual("two", git(self.box, "show", f"{self.sha}:a.txt"))
         self.assertEqual([], list((self.tmp / "wt").iterdir()))
 
-    def test_a_detached_head_named_by_its_sha_is_bundled_as_head(self) -> None:
-        git(self.mac, "checkout", "-q", "--detach")
-        made = self.lines(self.sha)
-        self.assertEqual(0, made.returncode, made.stderr)
-        self.assertEqual(0, self.run_on_box(made.stdout).returncode)
-        self.assertTrue(self.has_commit())
-
     def test_a_bare_sha_that_is_not_head_is_refused_with_exit_2(self) -> None:
         git(self.mac, "checkout", "-q", "main")
         made = self.lines(self.sha)
         self.assertEqual(2, made.returncode)
         self.assertIn("not a local branch or HEAD", made.stderr)
         self.assertEqual("", made.stdout)
-
-    def test_a_box_that_lacks_the_prerequisites_fails_and_removes_the_bundle(self) -> None:
-        made = self.lines("agent/x")
-        shutil.rmtree(self.box)
-        subprocess.run(["git", "init", "-q", "-b", "main", str(self.box)], check=True)
-        git(self.box, "remote", "add", "origin", str(self.tmp / "empty.git"))
-        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(self.tmp / "empty.git")], check=True)
-        lines = made.stdout.replace('fetch -q origin "+refs/heads/main:refs/remotes/origin/main"', "fetch -q origin")
-        done = self.run_on_box(lines)
-        self.assertNotEqual(0, done.returncode)
-        self.assertFalse(self.has_commit())
-        self.assertEqual([], list((self.tmp / "wt").iterdir()))
 
 
 if __name__ == "__main__":

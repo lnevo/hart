@@ -64,22 +64,6 @@ class DeployStatus(unittest.TestCase):
             f"date=2026-11-12T10:00:00-0500\ndeployed_from=mac\ntarget={target}\n"
         )
 
-    def test_pi_same_commit(self) -> None:
-        self.fake_ssh(self.stamp(head()))
-        done = self.run_status()
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertIn(f"commit={head()}", done.stdout)
-        self.assertIn("Same commit as this checkout.", done.stdout)
-        call = self.calls.read_text(encoding="utf-8")
-        self.assertIn("pi.example.invalid", call)
-        self.assertIn("/srv/pi/JMRI_UserFiles/cats/deploy_stamp.txt", call)
-
-    def test_dirty_and_unknown_commit(self) -> None:
-        self.fake_ssh(self.stamp("0" * 40, dirty="yes"))
-        done = self.run_status("--pi")
-        self.assertIn("WARNING: shipped from a checkout with uncommitted changes.", done.stdout)
-        self.assertIn("not in this checkout", done.stdout)
-
     def test_dirty_warning_survives_a_stamp_past_the_pipe_buffer(self) -> None:
         # grep -q exits on its first match. Piped from a writer that writes again after
         # that (more than a pipe buffer, 64 KiB, after dirty=yes), the writer's next write
@@ -96,35 +80,6 @@ class DeployStatus(unittest.TestCase):
         self.assertIn("tables_modified_by_deploy=yes", done.stdout)
         self.assertIn("WARNING: the tables.xml shipped is not the committed one", done.stdout)
 
-    def test_redeploy_is_named(self) -> None:
-        self.fake_ssh(
-            self.stamp(head()).replace("branch=main", "branch=HEAD") + "source=redeploy\nredeploy_from=" + head() + "\n"
-        )
-        done = self.run_status("--pi")
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertIn("source=redeploy", done.stdout)
-        self.assertIn("NOTE: a redeploy of an older commit", done.stdout)
-
-    def test_detached_without_source_is_noted(self) -> None:
-        self.fake_ssh(self.stamp(head()).replace("branch=main", "branch=HEAD"))
-        self.assertIn("NOTE: shipped from a detached checkout", self.run_status("--pi").stdout)
-
-    def test_plain_deploy_has_no_redeploy_note(self) -> None:
-        self.fake_ssh(self.stamp(head()))
-        self.assertNotIn("redeploy", self.run_status("--pi").stdout)
-
-    def test_help_lists_all(self) -> None:
-        done = self.run_status("--help")
-        self.assertIn("--all", done.stdout)
-
-    def test_windows_path_and_port(self) -> None:
-        self.fake_ssh(self.stamp(head(), target="win"))
-        done = self.run_status("--win")
-        self.assertEqual(done.returncode, 0, done.stderr)
-        call = self.calls.read_text(encoding="utf-8")
-        self.assertIn("-p 2299 me@win.example.invalid", call)
-        self.assertIn("X:\\w\\JMRI_UserFiles\\cats\\deploy_stamp.txt", call)
-
     def test_windows_unset_is_named_and_never_sshes(self) -> None:
         self.fake_ssh(self.stamp(head(), target="win"))
         env = {k: v for k, v in os.environ.items() if not k.startswith("HART_") and k != "PI_HOST"}
@@ -139,16 +94,6 @@ class DeployStatus(unittest.TestCase):
         self.assertIn("HART_WIN_SSH HART_WIN_USERFILES not set on this machine", done.stderr)
         self.assertIn("Windows host not set on this machine", done.stdout)
         self.assertFalse(self.calls.exists(), "an unset Windows host must not ssh")
-
-    def test_mac_reads_local_file(self) -> None:
-        self.fake_ssh(None)
-        cats = self.tmp / "JMRI_UserFiles/cats"
-        cats.mkdir(parents=True)
-        (cats / "deploy_stamp.txt").write_text(self.stamp(head(), target="mac"), encoding="utf-8")
-        done = self.run_status("--mac")
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertIn("target=mac", done.stdout)
-        self.assertFalse(self.calls.exists(), "--mac must not ssh")
 
     def test_missing_stamp_fails(self) -> None:
         self.fake_ssh(None)

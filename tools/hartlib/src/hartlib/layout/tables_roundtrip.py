@@ -1,6 +1,6 @@
 """The PanelPro round trip (ADR-029 gate 2): a Store of the generated tables.xml and the generated file must be the
 same bytes once both are normalised (tables_normal.normalise_store), and every lower level block must get a derived
-block path. tools/hosts/run_panelpro_roundtrip.sh runs it:
+block path. Run by hand on a PanelPro Store and its block path counts:
 
     python3 -m hartlib.layout.tables_roundtrip roundtrip --store S --paths P [--generated G]
 """

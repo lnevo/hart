@@ -29,7 +29,6 @@ class HartTablesRefused(unittest.TestCase):
         scripts = (
             ("tools/hosts/sync_hart_package.sh", ["--stage-only", "/nowhere/stage"]),
             ("tools/hosts/redeploy_commit.sh", ["HEAD", "--pi"]),
-            ("tools/hosts/run_panelpro_roundtrip.sh", []),
         )
         for script, args in scripts:
             with self.subTest(script=script):
@@ -60,7 +59,6 @@ class HartTablesRefused(unittest.TestCase):
         users = [
             "tools/hosts/deploy/common.sh",
             "tools/hosts/redeploy_commit.sh",
-            "tools/hosts/run_panelpro_roundtrip.sh",
         ] + [f"jmri/layouts/hart/scripts/{n}" for n in WRAPPERS]
         for rel in users:
             text = (ROOT / rel).read_text(encoding="utf-8")

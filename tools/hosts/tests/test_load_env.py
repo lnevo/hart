@@ -314,11 +314,10 @@ class NoHardCodedHosts(unittest.TestCase):
                 "profile_tables_guard.sh",
                 "panelpro_session.sh",
                 "operating.sh",
-                "run_panelpro_roundtrip.sh",
                 "sts_dump_ok.sh",
                 "mac_launch.sh",
             ):
-                continue  # Mac-only helpers, the Mac PanelPro round trip and the dump check (a local file test): no host
+                continue  # Mac-only helpers and the dump check (a local file test): no host
             text = path.read_text(encoding="utf-8")
             if path.name == "sync_hart_package.sh":  # the entry point sources it through the steps' shared file
                 text += (ROOT / "tools/hosts/deploy/common.sh").read_text(encoding="utf-8")

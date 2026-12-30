@@ -468,8 +468,7 @@ The other jobs of the tables build are modules of their own; callers import each
   panel past what a Store rewrites (`normalise_panel`: window state, attribute and element order, numbers at
   float32, a block contents icon's editable flag, a turnout's derived A and D points); it is applied to both sides.
 - `hartlib.layout.tables_roundtrip`: `roundtrip_differences()` and `roundtrip_report()`.
-  `python3 -m hartlib.layout.tables_roundtrip roundtrip --store S --paths P` compares a Store with the generated file;
-  `tools/hosts/run_panelpro_roundtrip.sh` runs PanelPro to make one.
+  `python3 -m hartlib.layout.tables_roundtrip roundtrip --store S --paths P` compares a Store with the generated file.
 
 Errors are `TablesBuildError`, naming the file, section or row.
 
