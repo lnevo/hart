@@ -151,18 +151,25 @@ def owner_names(data: Path = SCHEMATIC) -> dict[tuple[str, str], str]:
     track's (block:...) and that gives a user name. Every field row is keyed by its id, so
     an OS block's row (os:...) is there too and is no track. TrackNameError on a missing file or a track name not
     "Track <name>"."""
+    from . import permanent_numbers  # it reads railroad_facts, which imports this module
+
     path = _beside(Path(data).parent, FIELD_FILE, "the owner's rows")
     out, bad = {}, []
-    with path.open(newline="", encoding="utf-8") as fh:
-        for i, r in enumerate(csv.DictReader(fh), 2):
-            rid = (r.get("id") or "").strip()
-            name = r.get("user_name") or ""
-            if not rid.startswith("block:") or r.get("layer") != "block" or not name:
-                continue
-            if not name.startswith(TRACK_PREFIX) or not name[len(TRACK_PREFIX) :].strip():
-                bad.append(f'line {i}: block {rid} is named {name!r}, not "Track <name>"')
-            else:
-                out[(r["level"], rid)] = name[len(TRACK_PREFIX) :]
+    try:
+        with path.open(newline="", encoding="utf-8") as fh:
+            numbers = permanent_numbers.read(permanent_numbers.beside(path.parent))
+            rows = permanent_numbers.with_ids(csv.DictReader(fh), numbers)
+    except FactsError as exc:
+        raise TrackNameError(f"{path.name}: {exc}") from exc
+    for i, r in enumerate(rows, 2):
+        rid = (r.get("id") or "").strip()
+        name = r.get("user_name") or ""
+        if not rid.startswith("block:") or r.get("layer") != "block" or not name:
+            continue
+        if not name.startswith(TRACK_PREFIX) or not name[len(TRACK_PREFIX) :].strip():
+            bad.append(f'line {i}: block {rid} is named {name!r}, not "Track <name>"')
+        else:
+            out[(r["level"], rid)] = name[len(TRACK_PREFIX) :]
     if bad:
         raise TrackNameError(f"{path.name}: " + "; ".join(bad))
     return out

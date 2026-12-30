@@ -8,11 +8,12 @@ from collections.abc import Iterable, Mapping
 from functools import lru_cache
 from pathlib import Path
 from types import MappingProxyType
+from typing import NamedTuple
 
-from . import places
+from . import permanent_numbers, places
 from .device_merge import check_field, check_generated, merge
 from .device_schema import COLUMNS, MASTER_FILE, DevicesError, Files, check_rows, key_of, places_of, row_text
-from .railroad_facts import MasterRow
+from .railroad_facts import FactsError, MasterRow
 
 
 @lru_cache(maxsize=16)
@@ -74,7 +75,7 @@ def field_rows(files: Files | Path | str | None = None) -> tuple[Mapping[str, st
     f = Files.of(files)
     if f.field is None:
         return ()
-    rows = _read_file(f.field)
+    rows = _owner_rows(_owner_file(f), places_of(f.field))
     check_field(rows, f.field.name)
     return rows
 
@@ -85,30 +86,49 @@ def field_index(files: Files | Path | str | None = None) -> Mapping[tuple[str, .
     return MappingProxyType({key_of(r): r for r in field_rows(files) if r["level"]})
 
 
+class _OwnerFile(NamedTuple):
+    """The field file's name and bytes, with the permanent numbers its rows are joined by (their bytes too, so a
+    cache keyed on it follows both files)."""
+
+    name: str
+    data: bytes
+    numbers: Path
+    numbers_data: bytes
+
+
+def _owner_file(f: Files) -> _OwnerFile:
+    if f.field is None:
+        raise DevicesError(f"{f.master}: a one-file copy has no field file")
+    numbers = permanent_numbers.beside(f.master.parent)
+    try:
+        return _OwnerFile(f.field.name, f.field.read_bytes(), numbers, numbers.read_bytes())
+    except OSError as exc:
+        raise DevicesError(f"{exc.filename}: cannot read it ({exc.strerror})") from exc
+
+
+@lru_cache(maxsize=16)
+def _owner_rows(owner: _OwnerFile, table: places.Table) -> tuple[Mapping[str, str], ...]:
+    rows = _read(owner.name, owner.data, table)
+    try:
+        return tuple(map(MappingProxyType, permanent_numbers.with_ids(rows, permanent_numbers.read(owner.numbers))))
+    except FactsError as exc:
+        raise DevicesError(f"{owner.name}: {exc}") from exc
+
+
 @lru_cache(maxsize=8)
 def _merged(
-    gname: str, gdata: bytes, field: tuple[str, bytes] | None, table: places.Table, comments: bool = True
+    gname: str, gdata: bytes, field: _OwnerFile | None, table: places.Table, comments: bool = True
 ) -> tuple[MasterRow, ...]:
     generated = _read(gname, gdata, table)
     (check_rows if field is None else check_generated)(generated, gname)  # a one-file copy holds every cell
     if field is None:
         return as_device_rows(generated, gname)
-    fname, fdata = field
-    return as_device_rows(merge(generated, _read(fname, fdata, table), (gname, fname), comments), gname)
+    return as_device_rows(merge(generated, _owner_rows(field, table), (gname, field.name), comments), gname)
 
 
 def as_device_rows(rows: Iterable[Mapping[str, str]], name: str = MASTER_FILE) -> tuple[MasterRow, ...]:
     """Checked rows of the merged view as DeviceRow (MasterRow for a Store's level-less row), at their place in it."""
     return tuple(MasterRow.from_master(r, n, f"{name} row {n} ({row_text(r)})") for n, r in enumerate(rows, 2))
-
-
-def _field_bytes(f: Files) -> bytes:
-    if f.field is None:
-        raise DevicesError(f"{f.master}: a one-file copy has no field file")
-    try:
-        return f.field.read_bytes()
-    except OSError as exc:
-        raise DevicesError(f"{f.field}: cannot read it ({exc.strerror})") from exc
 
 
 def parse(text: str, name: str = MASTER_FILE, files: Files | None = None) -> tuple[MasterRow, ...]:
@@ -118,7 +138,7 @@ def parse(text: str, name: str = MASTER_FILE, files: Files | None = None) -> tup
     table = places_of(files)
     if files is None or files.field is None:
         return _merged(name, text.encode("utf-8"), None, table)
-    return _merged(name, text.encode("utf-8"), (files.field.name, _field_bytes(files)), table)
+    return _merged(name, text.encode("utf-8"), _owner_file(files), table)
 
 
 def load(files: Files | Path | str | None = None) -> tuple[MasterRow, ...]:
@@ -142,4 +162,4 @@ def _load(files: Files | Path | str | None, comments: bool) -> tuple[MasterRow, 
     table = places_of(f)
     if f.field is None:
         return _merged(f.master.name, gdata, None, table, comments)
-    return _merged(f.master.name, gdata, (f.field.name, _field_bytes(f)), table, comments)
+    return _merged(f.master.name, gdata, _owner_file(f), table, comments)

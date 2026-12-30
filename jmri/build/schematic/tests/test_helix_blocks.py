@@ -95,7 +95,10 @@ class HelixTracks(unittest.TestCase):
                 [('"125": "block:37B-helix"', '"125": "block:39B-helix"', "plan_overrides.json")],
                 "helix entry 125 is named 'Helix Outer'",
             ),
-            ([("block:39B-helix", "", FIELD)], "the helix at Switch 39 leg B has no named block row block:39B-helix"),
+            (
+                [(",N0095,,block:39B-helix", ",,,", FIELD)],
+                "the helix at Switch 39 leg B has no named block row block:39B-helix",
+            ),
             ([labelled('"block:39B-helix": ""')], "track_labels"),
             (
                 [labelled('"Helix Outer": "Outer line"')],

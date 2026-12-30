@@ -39,7 +39,8 @@ outputs = [
 # read through hartlib, seen in the 2026-11-25 traced full run (ADR-037 stage 4a)
 quiet_inputs = ["jmri/layouts/hart/data/switches.csv", "jmri/layouts/hart/parked/tables_parked.xml",
                 # the device and schematic masters, read through hartlib.layout.tables' lookups
-                "jmri/layouts/hart/data/devices_field.csv", "jmri/layouts/hart/data/devices_generated.csv",
+                "jmri/layouts/hart/data/devices_field.csv",
+                "jmri/layouts/hart/data/schematic/permanent_numbers.csv", "jmri/layouts/hart/data/devices_generated.csv",
                 "jmri/layouts/hart/data/schematic/interlockings.csv", "jmri/layouts/hart/data/schematic/stations.csv",
                 # the bands, whose panels hartlib.layout.bands names
                 "jmri/layouts/hart/data/schematic/plan_overrides.json"]
@@ -64,6 +65,7 @@ cmd = ["python3", "www/scripts/jmri_additions_page.py", "--check"]
 docs_only = true
 inputs = [
   "jmri/layouts/hart/data/devices_field.csv",
+  "jmri/layouts/hart/data/schematic/permanent_numbers.csv",
   "jmri/layouts/hart/data/devices_generated.csv",
   "jmri/layouts/hart/output/tables.xml",
   "jmri/scripts/signal_coordinator.py",
@@ -100,7 +102,8 @@ outputs = [
 # read through hartlib, seen in the 2026-11-25 traced full runs (ADR-037 stages 4a, 4c); and the renderer it loads
 # and runs to draw the PNG, hashed for the PNG's stamp (read as bytes, stage 4c)
 quiet_inputs = ["jmri/layouts/hart/data/schematic/interlockings.csv",
-                "jmri/layouts/hart/data/devices_field.csv", "jmri/layouts/hart/data/devices_generated.csv",
+                "jmri/layouts/hart/data/devices_field.csv",
+                "jmri/layouts/hart/data/schematic/permanent_numbers.csv", "jmri/layouts/hart/data/devices_generated.csv",
                 "jmri/layouts/hart/data/schematic/block_overrides.csv", "jmri/layouts/hart/scripts/render_le_layout.py",
                 "jmri/layouts/hart/scripts/render_le_geometry.py", "jmri/layouts/hart/scripts/render_le_draw.py"]
 
@@ -112,6 +115,7 @@ inputs = [
   "jmri/layouts/hart/data/block_lengths.csv",
   "jmri/layouts/hart/data/block_lengths_measured.csv",
   "jmri/layouts/hart/data/devices_field.csv",
+  "jmri/layouts/hart/data/schematic/permanent_numbers.csv",
   "jmri/layouts/hart/data/devices_generated.csv",
   "jmri/layouts/hart/data/schematic/stations.csv",
   "jmri/layouts/hart/data/schematic/plan_overrides.json",
@@ -145,6 +149,7 @@ outputs = [
 quiet_inputs = ["jmri/layouts/hart/data/schematic/interlockings.csv",
                 "cats/scripts/render_cats_panel.py", "jmri/layouts/hart/data/schematic/stations.csv",
                 "jmri/layouts/hart/data/switches.csv", "jmri/layouts/hart/data/devices_field.csv",
+                "jmri/layouts/hart/data/schematic/permanent_numbers.csv",
                 "jmri/layouts/hart/data/devices_generated.csv", "jmri/layouts/hart/data/schematic/block_overrides.csv",
                 "jmri/layouts/hart/scripts/render_le_layout.py",
                 "jmri/layouts/hart/scripts/render_le_geometry.py", "jmri/layouts/hart/scripts/render_le_draw.py"]
@@ -162,7 +167,8 @@ outputs = [
 # the wiring model write_inventory.workbook() reads (the wiring-v86 step draws them), seen in the traced run
 quiet_inputs = ["jmri/layouts/hart/data/schematic/interlockings.csv",
                 "jmri/layouts/hart/data/schematic/stations.csv",
-                "jmri/layouts/hart/data/devices_field.csv", "jmri/layouts/hart/data/devices_generated.csv",
+                "jmri/layouts/hart/data/devices_field.csv",
+                "jmri/layouts/hart/data/schematic/permanent_numbers.csv", "jmri/layouts/hart/data/devices_generated.csv",
                 "jmri/layouts/hart/data/schematic/lcos_nodes.csv", "jmri/layouts/hart/data/switches.csv",
                 "jmri/layouts/hart/data/wiring.csv", "jmri/layouts/hart/output/signal_head_plan.csv",
                 "docs/wiring/README.md"]
@@ -182,7 +188,8 @@ outputs = [
 # read through hartlib, seen in the 2026-11-25 traced full run (ADR-037 stage 4a)
 quiet_inputs = ["jmri/layouts/hart/data/schematic/interlockings.csv",
                 "jmri/layouts/hart/data/schematic/stations.csv",
-                "jmri/layouts/hart/data/devices_field.csv", "jmri/layouts/hart/data/devices_generated.csv"]
+                "jmri/layouts/hart/data/devices_field.csv",
+                "jmri/layouts/hart/data/schematic/permanent_numbers.csv", "jmri/layouts/hart/data/devices_generated.csv"]
 
 [[step]]
 name = "speedmatch-routes"
@@ -199,7 +206,8 @@ outputs = [
 # with ast (stage 4c)
 quiet_inputs = ["jmri/layouts/hart/data/schematic/interlockings.csv",
                 "jmri/layouts/hart/data/schematic/stations.csv",
-                "jmri/layouts/hart/data/devices_field.csv", "jmri/layouts/hart/scripts/speedmatch/analyze.py"]
+                "jmri/layouts/hart/data/devices_field.csv",
+                "jmri/layouts/hart/data/schematic/permanent_numbers.csv", "jmri/layouts/hart/scripts/speedmatch/analyze.py"]
 
 [[step]]
 name = "layout-runner"
@@ -215,6 +223,7 @@ inputs = [
   "cats/panels/HART_ABS.xml",
   "cats/panels/HART_CTC.xml",
   "jmri/layouts/hart/data/devices_field.csv",
+  "jmri/layouts/hart/data/schematic/permanent_numbers.csv",
   "jmri/layouts/hart/data/devices_generated.csv",
   "jmri/layouts/hart/data/mast_cells.csv",
   "jmri/layouts/hart/data/schematic/stations.csv",
@@ -275,7 +284,8 @@ inputs = [
 # read through hartlib (the plan graphs: hartlib.layout.layer_files; the device master and its places, which give the block
 # lengths their names: hartlib.layout.block_lengths, ADR-039 lane L8), seen in the 2026-11-25 traced full runs (ADR-037
 # stages 4a, 4c)
-quiet_inputs = ["jmri/layouts/hart/data/devices_field.csv", "jmri/layouts/hart/data/devices_generated.csv",
+quiet_inputs = ["jmri/layouts/hart/data/devices_field.csv",
+                "jmri/layouts/hart/data/schematic/permanent_numbers.csv", "jmri/layouts/hart/data/devices_generated.csv",
                 "jmri/layouts/hart/data/schematic/interlockings.csv", "jmri/layouts/hart/data/schematic/stations.csv",
                 "jmri/layouts/hart/data/schematic/inputs/main.json",
                 "jmri/layouts/hart/data/schematic/inputs/lower.json",
@@ -299,7 +309,8 @@ outputs = [
 # read through hartlib, seen in the 2026-11-25 traced full run (ADR-037 stage 4a)
 quiet_inputs = ["jmri/layouts/hart/data/schematic/interlockings.csv",
                 "jmri/layouts/hart/data/schematic/stations.csv",
-                "jmri/layouts/hart/data/devices_field.csv"]
+                "jmri/layouts/hart/data/devices_field.csv",
+                "jmri/layouts/hart/data/schematic/permanent_numbers.csv"]
 
 # No script outside hartlib reads a layout data file itself but the pairs it allows (naming-layers step 6), and the
 # device master's files are reached through hartlib.layout.devices only (check_devices_one_path.py, tests included).
@@ -333,7 +344,8 @@ inputs = [
 # read through hartlib, seen in the 2026-11-25 traced full run (ADR-037 stage 4a)
 quiet_inputs = ["jmri/layouts/hart/data/schematic/interlockings.csv",
                 "jmri/layouts/hart/data/schematic/stations.csv",
-                "jmri/layouts/hart/data/devices_field.csv", "jmri/layouts/hart/data/devices_generated.csv"]
+                "jmri/layouts/hart/data/devices_field.csv",
+                "jmri/layouts/hart/data/schematic/permanent_numbers.csv", "jmri/layouts/hart/data/devices_generated.csv"]
 
 [[step]]
 name = "data-schemas"
@@ -628,6 +640,7 @@ quiet_inputs = ["www/**", "docs/benchwork/helix/*.md", "docs/benchwork/helix/*.p
                 "ops/hart-ops/operator_logos/**", "external/sts-docker-data/Rolling Stock photos/*.jpg",
                 "jmri/layouts/hart/output/tables.xml", "jmri/layouts/hart/data/switches.csv",
                 "jmri/layouts/hart/parked/tables_parked.xml", "jmri/layouts/hart/data/devices_field.csv",
+                "jmri/layouts/hart/data/schematic/permanent_numbers.csv",
                 "jmri/layouts/hart/data/devices_generated.csv", "jmri/layouts/hart/data/schematic/interlockings.csv",
                 "jmri/layouts/hart/data/schematic/stations.csv",
                 "jmri/layouts/hart/data/schematic/plan_overrides.json", "jmri/scripts/signal_coordinator.py",

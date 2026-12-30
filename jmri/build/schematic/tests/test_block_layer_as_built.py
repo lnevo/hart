@@ -334,7 +334,11 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
             (cells("Track Barn", layout_block=""), {}, "it gives jmri_name but not layout_block"),
             (cells("Track Barn", jmri_name=""), {}, "it gives layout_block but not jmri_name"),
             (cells("Track Barn", jmri_comment="Lead"), {}, r"has no \{occupancy\} for its detector's \"occupancy Bl"),
-            (cells("Track Barn", id="block:99Z-end"), {}, r"no block for: block Track Barn \(id block:99Z-end\)"),
+            (
+                cells("Track Barn", number="", id="block:99Z-end"),
+                {},
+                r"no block for: block Track Barn \(id block:99Z-end\)",
+            ),
             (cells("Track Barn", cp="st:princess"), {}, "its cp is the builder's, 'Barn;Engine House', not 'Princess'"),
             (cells("Track Barn", node="4"), {}, "its node is the builder's, '13', not '4'"),
             (cells("OS Switch 9", jmri_comment=""), {"pins": self.unpin("os:9")}, "Track 9-11: its block OS Switch 9 "),
@@ -377,7 +381,11 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
             (cells("BS Barn", user_name="BS Lead"), no_barn_pin, "Track Barn: its detector BS Lead has no level 1 row"),
             (add(id="spare:M2S201"), {}, spare),
             (add(id="det:none", user_name="unused Block 2-2"), {}, spare),
-            (cells("BS Barn", id="det:block:99Z-end"), {}, stray + r"occupancy BS Barn \(id det:block:99Z-end\)$"),
+            (
+                cells("BS Barn", number="", id="det:block:99Z-end"),
+                {},
+                stray + r"occupancy BS Barn \(id det:block:99Z-end\)$",
+            ),
             (add(**helix), {}, stray + r"occupancy BS Inner \(id det:block:37B-helix\)$"),
         ):
             with self.subTest(msg=msg):
@@ -692,7 +700,7 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
         (the drawn block with no field row of its id is generated)."""
 
         def edit(rows):
-            next(r for r in rows if r["id"] == "os:9")["id"] = "os:99"
+            next(r for r in rows if r["id"] == "os:9").update(number="", id="os:99")
             return rows
 
         with self.assertRaises(bdm.MapError) as cm:
@@ -754,6 +762,7 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
                 system_name="IB:AUTO:9999",
                 jmri_name="IB:AUTO:9999",
                 layout_block="ILB999",
+                number="",
                 id="test:nowhere",
             )
             at = next(i for i, r in enumerate(rows) if r["level"] == "1" and r["layer"] == "block")

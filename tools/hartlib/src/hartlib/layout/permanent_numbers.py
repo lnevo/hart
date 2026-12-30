@@ -3,6 +3,7 @@ is recognised by in a new AnyRail plan.
 
     permanent_numbers.read()         # permanent_numbers.csv: {number: Numbered}, the retired ones too
     permanent_numbers.read_pieces()  # switch_pieces.csv: {number: its row}
+    permanent_numbers.with_ids(rows, numbers)  # the owner's rows, each with the ID its device has now
 
 Both are written by jmri/build/schematic/build_permanent_numbers.py alone; their sidecars describe the columns."""
 
@@ -14,8 +15,8 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import NamedTuple
 
-from . import paths
-from .railroad_facts import read_rows
+from . import device_ids, paths
+from .railroad_facts import FactsError, read_rows
 
 NUMBERS = paths.LAYOUT_DATA / "schematic/permanent_numbers.csv"
 PIECES = paths.LAYOUT_DATA / "schematic/switch_pieces.csv"
@@ -45,6 +46,44 @@ def read(path: Path = NUMBERS) -> dict[str, Numbered]:
 
 def read_pieces(path: Path = PIECES) -> dict[str, dict[str, str]]:
     return {r["number"]: r for r in _rows(path, PIECE_COLUMNS)}
+
+
+def beside(data: Path) -> Path:
+    """The numbers a data folder's devices_field.csv goes with: its own copy's, else the repo's."""
+    own = data / "schematic" / NUMBERS.name
+    return own if own.is_file() else NUMBERS
+
+
+def device_id(numbered: Numbered, layer: str, role: str, position: str) -> str:
+    """The ID now of one device of a number: the switch, block or mast itself, or a feedback, alias, detector or head
+    of it. ValueError when it has no such device."""
+    switch = numbered.id.removeprefix("switch:")
+    if layer == "fb":
+        return device_ids.fb_id(switch, position)
+    if role == "lcc_alias":
+        return device_ids.dcc_id(switch)
+    if layer == "occupancy":
+        return device_ids.det_id(numbered.id)
+    if layer == "head":
+        return device_ids.head_id(numbered.id, position)
+    return numbered.id
+
+
+def with_ids(rows: Iterable[Mapping[str, str]], numbers: Mapping[str, Numbered]) -> list[Mapping[str, str]]:
+    """The rows of devices_field.csv, each that gives a number with the ID its device has now; a row with no number
+    keeps its own. The one join of the owner's rows to the devices. FactsError on a number or a position that names
+    no device."""
+    out = []
+    for r in rows:
+        if number := r.get("number"):
+            try:
+                r = {**r, "id": device_id(numbers[number], r["layer"], r["role"], r["position"])}
+            except KeyError as exc:
+                raise FactsError(f"{r['user_name']}: {number} is not in {NUMBERS.name}") from exc
+            except ValueError as exc:
+                raise FactsError(f"{r['user_name']} ({number}, {r['layer']}): {exc}") from exc
+        out.append(r)
+    return out
 
 
 def _text(columns: Iterable[str], rows: Iterable[Mapping[str, str]]) -> str:
