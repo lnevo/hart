@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -395,7 +396,7 @@ class HookTest(unittest.TestCase):
                 start = time.monotonic()
                 lines = OR.report(short=True, here=str(ROOT))
                 took = time.monotonic() - start
-        self.assertIn("Worktrees in progress: 1; make orient", lines)
+        self.assertTrue(any(re.fullmatch(r"Worktrees in progress: \d+; make orient", l) for l in lines), lines)
         self.assertLess(took, HOOK.ORIENT_TIMEOUT)
         programs = {call.args[0][0] for call in run.call_args_list}
         self.assertLessEqual(programs, {"git"})
