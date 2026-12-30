@@ -103,8 +103,30 @@
     return out;
   }
 
+  /* The parts of a landing in which a GitHub computer is working on the change; the others are waiting. */
+  const WORK_PARTS = ["plan", "schematic_warm", "group", "docs", "gate"];
+
+  /* Working time per landed change: its ci-time point (last Mac run, waits already left out) with the GitHub time cut to
+     the working parts of its landing. "work-time" is [time, seconds, path, cache]; "ci-pr-work" is the GitHub side of the
+     full-path runs, also by cache state. A change with no landing split is in neither. */
+  function workSeries(id) {
+    const found = /^(work-time|ci-pr-work)(?:-(warm|cold))?$/.exec(id);
+    const ci = found && rawSeries("ci-time"), landed = found && rawSeries("landing");
+    if (!ci || !landed) return null;
+    const github = new Map();
+    landed.points.forEach(p => {
+      const parts = WORK_PARTS.map(k => (p[3] || {})[k]).filter(v => typeof v === "number");
+      if (parts.length) github.set(p[2], parts.reduce((a, b) => a + b, 0));
+    });
+    const whole = found[1] === "work-time";
+    const points = ci.points.filter(p => github.has(p[6]) && typeof p[4] === "number" && (whole || p[2] === "full") && (!found[2] || p[3] === found[2]))
+      .map(p => [p[0], (whole ? p[4] : 0) + github.get(p[6]), p[2], p[3]]);
+    return { id, source: ci.source, label: whole ? "Working time per change" : "PR checks, working time (GitHub)", points };
+  }
+
   /* A series id, or one of the two path series made from ci-pr: ci-pr-full and ci-pr-docs (docs and light). */
   function series(id) {
+    if (/^(work-time|ci-pr-work)\b/.test(id)) return workSeries(id);
     /* ci-pr-full by the cache state its run was tagged with (point value 4): "ci-pr-full-warm" and "ci-pr-full-cold". */
     const mode = /^ci-pr-full-(warm|cold)$/.exec(id);
     if (mode) {
@@ -556,7 +578,7 @@
 
   window.HartBuildTimes = {
     GOLDEN_STEPS, goldenSteps, RANGES, RANGE_WORDS, DEFAULT_RANGE, ROWS, MIN_N, CHECKS_CHANGE, setRange, range: () => state.range, windowOf, bestOf, load, series, stat, steps, newestOf, cpuStat, measures, line, wall, sec, prSplit, recorded, outcomes, rows, event, fmt, dateLabel,
-    MARKS, figure, landMerges, landing, BASE_LABEL, MAIN_MIXED, mainStopped, span, spread, dailySpread, comparisons,
+    MARKS, WORK_PARTS, figure, landMerges, landing, BASE_LABEL, MAIN_MIXED, mainStopped, span, spread, dailySpread, comparisons,
     feed: () => state.feed,
     onLoad: fn => { state.listeners.push(fn); },
     ready: load()

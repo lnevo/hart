@@ -26,7 +26,8 @@ function element() {
 }
 
 /* late: the feed arrives this many ms after the page's script has run; early: code run before it arrives. */
-async function page(series, late, early, extra) {
+async function page(series, late, early, extra, waits = true) {
+  const kept = new Map(waits ? [["hart-build-waits", "1"]] : []);
   const els = new Map();
   const byId = id => els.get(id) || els.set(id, element()).get(id);
   const feed = Object.assign({ built: at(0), events: [], series }, extra);
@@ -36,6 +37,7 @@ async function page(series, late, early, extra) {
     fetch: url => new Promise(r => setTimeout(r, late && url.includes("build-times") ? late : 0)).then(() => ({ ok: true, json: () => Promise.resolve(url.includes("build-times") ? feed : {}) }))
   };
   ctx.window.window = ctx.window;
+  ctx.localStorage = { getItem: k => kept.get(k) || null, setItem: (k, v) => kept.set(k, v) };
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(ADMIN, "build-times.js"), "utf8"), ctx);
   vm.runInContext(SCRIPT, ctx);
@@ -44,7 +46,7 @@ async function page(series, late, early, extra) {
   const before = byId("station-strip").innerHTML + byId("trace-chart").innerHTML;
   await ctx.window.HartBuildTimes.ready;
   await new Promise(r => setTimeout(r, 20));
-  return { BT: ctx.window.HartBuildTimes, run, before, el: byId, html: id => byId(id).innerHTML, text: id => byId(id).textContent };
+  return { BT: ctx.window.HartBuildTimes, run, kept, before, el: byId, html: id => byId(id).innerHTML, text: id => byId(id).textContent };
 }
 
 (async () => {
@@ -108,5 +110,24 @@ async function page(series, late, early, extra) {
     const t = gh.html("insp-body");
     ["Choosing the checks", "Tests · slowest, sets the time", "Safety checks", "Test group 1 (before 30 Dec)", "Run the checks and tests", "Fetch the code", "public-text", "test_words", 'aria-expanded="false"'].forEach(w => assert.ok(t.includes(w), stop + ": " + w));
   });
+  /* Waiting left out (the page's default): working time only, no waiting stop, segment or row. */
+  const work = [{ id: "landing", source: "CI", points: LANDINGS },
+    { id: "ci-time", source: "CI", points: [1, 2, 3, 4].map(n => [at(n), 999, "full", "warm", 100, 555, n, null, "full"]) },
+    { id: "ready-checks", source: "local log", points: [1, 2, 3, 4, 5].map(n => [at(n), 14]) },
+    { id: "ci-main", source: "CI", points: [1, 2, 3, 4, 5].map(n => [at(n), 90, "ran"]) }];
+  const off = await page(work, 0, "", {}, false);
+  /* 100 s on the Mac plus each landing's working parts on GitHub; the GitHub waiting of 30 s is not in it. */
+  assert.deepStrictEqual(Array.from(off.BT.series("work-time").points, q => q[1]), [545, 445, 545, 545]);
+  const cards = off.html("instruments");
+  assert.ok(cards.includes("Working time from sent in to merged") && cards.includes("9 min 5 s") && !cards.includes("Computer time for each change"));
+  assert.strictEqual(off.text("waits-said"), "Waiting is left out: these are the times the computers spend working.");
+  const stops = off.html("trace-chart");
+  ['data-step="wait"', 'data-step="review"', 'data-step="land"'].forEach(w => assert.ok(!stops.includes(w), w));
+  assert.ok(stops.includes("includes waiting"), "the checks after merging are marked");
+  assert.ok(!off.html("timeline-key").includes("Merge: waiting") && off.html("timeline-key").includes("Checks after merging (includes waiting)"));
+  /* Ticked: everything shows again, and the choice is kept. */
+  off.el("waits-check").on.change({ target: { checked: true } });
+  assert.strictEqual(off.kept.get("hart-build-waits"), "1");
+  assert.ok(off.html("instruments").includes("From sent in to merged") && off.html("trace-chart").includes('data-step="land"') && off.html("timeline-key").includes("Merge: waiting"));
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });
