@@ -28,13 +28,12 @@ PUB = Path(__file__).resolve().parent
 use("ops/hart-ops/publications")
 
 import crew_master  # noqa: E402
-from local_station_maps.east_end import TRACK_INDUSTRIES  # noqa: E402
+from plan_names import bare, printed  # noqa: E402
 from local_station_maps.kit import (  # noqa: E402
     ARIAL_BOLD,
     BG,
     GEORGIA,
     GEORGIA_BOLD,
-    SWNUM,
     _color_chip,
     _dot,
     _font,
@@ -53,7 +52,7 @@ K = 0.24  # ladder slope, dx per dy (same as the sheets)
 Y0 = 160  # Main West
 P_GAP = 120  # Main West to the S-R / Main East row, from the jog to Princess
 R1 = 210  # Main West to the West Lead at Plane
-W0 = Y0 + R1  # West Lead row, west of the jog before 103
+W0 = Y0 + R1  # West Lead row, west of the jog before the ladder
 G = 120  # row pitch in the yard
 S = [Y0 + P_GAP + i * G for i in range(5)]  # S-R, S-1 .. S-4 (yard, east of the jog)
 ME_LOW = S[4] + 85  # Main East under the yard
@@ -111,15 +110,15 @@ class Anchors(NamedTuple):
     """The x positions the map is built on, west to east."""
 
     x_stub: float  # west ends of W-1 and W-2
-    x101: float
+    x_stub_sw: float
     xb: float  # Brick
     takeoff_x: float
-    x103: float
+    x_west_ladder: float
     turn_x: float  # Main East leaves its high row
-    x110: float
-    x112: float
+    x_east_ladder: float
+    x_lead_sw: float
     xp: float  # Princess
-    t115x: float
+    x_loop_sw: float
     x_end: float  # east end of K-1 and K-2
     x_vert: float  # Shenango octagon east side
     x_tr: float  # where its corner cuts start
@@ -132,25 +131,25 @@ ME_HI = W0 + G  # Main East's high row, west of the yard
 
 
 def anchors() -> Anchors:
-    x101 = 440
-    xb = x101 + 150
+    x_stub_sw = 440
+    xb = x_stub_sw + 150
     takeoff_x = xb + 740
-    x103 = takeoff_x + 200
-    x110 = x103 + 900
-    x112 = x110 + 150
-    xp = x112 + 200 + P_GAP
+    x_west_ladder = takeoff_x + 200
+    x_east_ladder = x_west_ladder + 900
+    x_lead_sw = x_east_ladder + 150
+    xp = x_lead_sw + 200 + P_GAP
     x_vert = xp + 804
     return Anchors(
         x_stub=40,
-        x101=x101,
+        x_stub_sw=x_stub_sw,
         xb=xb,
         takeoff_x=takeoff_x,
-        x103=x103,
-        turn_x=x103 - 120,
-        x110=x110,
-        x112=x112,
+        x_west_ladder=x_west_ladder,
+        turn_x=x_west_ladder - 120,
+        x_east_ladder=x_east_ladder,
+        x_lead_sw=x_lead_sw,
         xp=xp,
-        t115x=xp + 150,
+        x_loop_sw=xp + 150,
         x_end=xp + 564,
         x_vert=x_vert,
         x_tr=x_vert - CORNER,
@@ -185,19 +184,19 @@ def _draw_west_yard(pen: _Pen, a: Anchors) -> None:
         raise FullMapError(f"the Brick lead ends at y {plane[1]}, not on the West Lead row {W0}")
     p1 = (a.xb - S_LEG, Y0 + S_LEG)
     p2 = (p1[0], p1[1] + VERT)
-    t101 = (a.x101, Y0)
-    w2c = (a.x101 - S_LEG, Y0 + S_LEG)
+    stub_sw = (a.x_stub_sw, Y0)
+    w2c = (a.x_stub_sw - S_LEG, Y0 + S_LEG)
 
     pen.line((a.x_stub, Y0), (a.x_end, Y0))
-    pen.line(t101, w2c)
+    pen.line(stub_sw, w2c)
     pen.line((a.x_stub, w2c[1]), w2c)
     stub_mid = (a.x_stub + w2c[0]) / 2
-    pen.lab((stub_mid, Y0 - 18), "W-1", f.track)
-    pen.lab((stub_mid, w2c[1] + 20), "W-2", f.track, "mt")
-    pen.dot(t101)
-    pen.badge((a.x101 - 56, Y0 - 44), str(SWNUM[101]))
+    pen.lab((stub_mid, Y0 - 18), bare("N0106"), f.track)
+    pen.lab((stub_mid, w2c[1] + 20), bare("N0107"), f.track, "mt")
+    pen.dot(stub_sw)
+    pen.badge((a.x_stub_sw - 56, Y0 - 44), printed("N0014"))
     pen.dot((a.xb, Y0))
-    pen.badge((a.xb + 56, Y0 - 44), str(SWNUM[100]))
+    pen.badge((a.xb + 56, Y0 - 44), printed("N0023"))
     pen.lab((a.xb + 28, Y0 + 56), "Brick", f.cp)
 
     pen.line((a.xb, Y0), p1)
@@ -205,17 +204,17 @@ def _draw_west_yard(pen: _Pen, a: Anchors) -> None:
     pen.line(p2, plane)
     pen.dot(plane)
     pen.lab((plane[0] - 60, plane[1]), "Plane", f.cp, "rm")
-    pen.badge((plane[0] + 56, plane[1] - 44), str(SWNUM[102]))
+    pen.badge((plane[0] + 56, plane[1] - 44), printed("N0027"))
 
-    # West Lead (S-R) runs east from Plane and jogs up 45 degrees between 13 and 103, so the
+    # West Lead (S-R) runs east from Plane and jogs up 45 degrees before the ladder, so the
     # yard sits close under Main West; Main East drops one row and runs east.
     me_corner = (a.xb + (ME_HI - W0), ME_HI)
     xj0 = a.takeoff_x + 40
     xj1 = xj0 + (W0 - S[0])
     pen.line(plane, (xj0, W0))
     pen.line((xj0, W0), (xj1, S[0]))
-    pen.line((xj1, S[0]), (a.x110, S[0]))  # S-R to 110
-    pen.line((a.x110, S[0]), (a.x112, S[0]))  # S-R links 110 to 112
+    pen.line((xj1, S[0]), (a.x_east_ladder, S[0]))  # S-R to the East End ladder
+    pen.line((a.x_east_ladder, S[0]), (a.x_lead_sw, S[0]))  # S-R on to Main East's switch
     pen.line(plane, me_corner)
     pen.line(me_corner, (a.turn_x, ME_HI))
     pen.lab((a.xb + 150, W0 - 18), "West Lead", f.track)
@@ -230,7 +229,7 @@ def _draw_barn(pen: _Pen, a: Anchors) -> None:
     pen.line(sw7_top, sw7_bot)
     for p in (sw7_top, sw7_mid, sw7_bot):
         pen.dot(p)
-    pen.badge((sw7_mid[0] - 50, sw7_mid[1]), "7")
+    pen.badge((sw7_mid[0] - 50, sw7_mid[1]), printed("N0047"))
     pen.lab((sw7_bot[0], ME_HI + 52), "Barn", pen.fonts.cp)
 
     eh = {3: W0 - 70, 2: W0 - 112, 1: W0 - 154}
@@ -244,11 +243,11 @@ def _draw_barn(pen: _Pen, a: Anchors) -> None:
     pen.line(eh2_join, sw9)
     for p in (sw13, sw11, sw9):
         pen.dot(p)
-    pen.badge((sw13[0] + 50, W0 - 34), "13")  # east of the dot, clear of the 45 degree line
-    pen.badge((sw11[0] + 56, sw11[1] - 30), "11")
-    pen.badge((sw9[0] + 56, sw9[1] - 30), "9")
-    for n in (1, 2, 3):
-        pen.lab((x_eh + 70, eh[n] - 14), f"EH-{n}", pen.fonts.et, "lm")
+    pen.badge((sw13[0] + 50, W0 - 34), printed("N0024"))  # east of the dot, clear of the 45 degree line
+    pen.badge((sw11[0] + 56, sw11[1] - 30), printed("N0028"))
+    pen.badge((sw9[0] + 56, sw9[1] - 30), printed("N0025"))
+    for n, number in ((1, "N0089"), (2, "N0090"), (3, "N0091")):
+        pen.lab((x_eh + 70, eh[n] - 14), bare(number), pen.fonts.et, "lm")
 
 
 class _Ladder(NamedTuple):
@@ -259,25 +258,25 @@ class _Ladder(NamedTuple):
         return self.top[0] + (self.bot[0] - self.top[0]) * (y - self.top[1]) / (self.bot[1] - self.top[1])
 
 
-def _draw_ladder(pen: _Pen, ladder: _Ladder, switches: tuple[int, ...], badge_dx: float) -> None:
-    """A yard ladder with a dot and a switch pill on S-R and S-1 … S-3."""
+def _draw_ladder(pen: _Pen, ladder: _Ladder, switches: tuple[str, ...], badge_dx: float) -> None:
+    """A yard ladder with a dot and a switch pill on S-R and S-1 … S-3; ``switches`` are permanent numbers."""
     pen.line(ladder.top, ladder.bot)
-    for num, y in zip(switches, S[:4], strict=True):
+    for number, y in zip(switches, S[:4], strict=True):
         pen.dot((ladder.x_at(y), y))
-        pen.badge((ladder.x_at(y) + badge_dx, y - 28), str(SWNUM[num]))
+        pen.badge((ladder.x_at(y) + badge_dx, y - 28), printed(number))
 
 
-def _draw_sw111(pen: _Pen, a: Anchors) -> None:
-    """23 (111): Main West ↔ S-R at 45 degrees, the mirror of 35."""
-    x111 = a.x110 - 260
-    sw111_top = (x111, Y0)
-    sw111_bot = (x111 + (S[0] - Y0), S[0])
-    pen.line(sw111_top, sw111_bot)
-    pen.dot(sw111_top)
-    pen.dot(sw111_bot)
-    mid111 = (x111 + (S[0] - Y0) * 0.5, (Y0 + S[0]) / 2)
-    pen.dot(mid111)
-    pen.badge((mid111[0] - 60, mid111[1]), str(SWNUM[111]))
+def _draw_east_crossover(pen: _Pen, a: Anchors) -> None:
+    """The East End crossover: Main West ↔ S-R at 45 degrees, the mirror of Princess."""
+    x = a.x_east_ladder - 260
+    top = (x, Y0)
+    bot = (x + (S[0] - Y0), S[0])
+    pen.line(top, bot)
+    pen.dot(top)
+    pen.dot(bot)
+    mid = (x + (S[0] - Y0) * 0.5, (Y0 + S[0]) / 2)
+    pen.dot(mid)
+    pen.badge((mid[0] - 60, mid[1]), printed("N0048"))
 
 
 class Industry(NamedTuple):
@@ -296,9 +295,11 @@ def _industry_parts(master: dict | None = None) -> list[IndustryTrack]:
 
     Raises FullMapError naming the track when a colour id is not in the master.
     """
-    swatch = crew_master.swatches(crew_master.load() if master is None else master)
+    master = crew_master.load() if master is None else master
+    swatch = crew_master.swatches(master)
     parts = []
-    for track, ids, loads in TRACK_INDUSTRIES:
+    for number, ids, loads in crew_master.track_industries(master, "east-end"):
+        track = printed(number)
         unknown = [c for c in ids if c not in swatch]
         if unknown:
             raise FullMapError(f"{track}: colour {', '.join(unknown)} is not in {crew_master.MASTER.name}")
@@ -309,7 +310,7 @@ def _industry_parts(master: dict | None = None) -> list[IndustryTrack]:
 def _draw_yard_tracks(pen: _Pen, a: Anchors, west: _Ladder, east: _Ladder) -> None:
     """S-R's name, then S-1 … S-4 between the ladders, each with its industries right-justified and loads."""
     d, f = pen.d, pen.fonts
-    pen.lab((a.x103 + 100, S[0] - 18), "Track S-R", f.track, "lm")
+    pen.lab((a.x_west_ladder + 100, S[0] - 18), printed("N0104"), f.track, "lm")
     sep, gap = " · ", 8
     for i, (name, parts, spots) in enumerate(_industry_parts(), start=1):
         y = S[i]
@@ -335,64 +336,65 @@ def _draw_yard_tracks(pen: _Pen, a: Anchors, west: _Ladder, east: _Ladder) -> No
 
 
 def _draw_main_east_low(pen: _Pen, a: Anchors, me_foot: Point) -> None:
-    """Main East under the yard, rising to S-R at 112, then east to Princess beside Main West."""
+    """Main East under the yard, rising to S-R at its switch, then east to Princess beside Main West."""
     f = pen.fonts
-    me_turn_x = a.x112 - (ME_LOW - S[0]) * K
+    me_turn_x = a.x_lead_sw - (ME_LOW - S[0]) * K
     pen.line(me_foot, (me_turn_x, ME_LOW))
-    pen.line((me_turn_x, ME_LOW), (a.x112, S[0]))
-    pen.dot((a.x112, S[0]))
-    pen.badge((a.x112 - 36, S[0] - 28), str(SWNUM[112]))
+    pen.line((me_turn_x, ME_LOW), (a.x_lead_sw, S[0]))
+    pen.dot((a.x_lead_sw, S[0]))
+    pen.badge((a.x_lead_sw - 36, S[0] - 28), printed("N0019"))
     pen.lab(((me_foot[0] + me_turn_x) / 2, ME_LOW - 18), "Main East", f.track)
 
-    pen.line((a.x112, Y0 + P_GAP), (a.x_end, Y0 + P_GAP))
-    pen.lab((a.x112 + 120, S[0] - 18), "Main East", f.track)
+    pen.line((a.x_lead_sw, Y0 + P_GAP), (a.x_end, Y0 + P_GAP))
+    pen.lab((a.x_lead_sw + 120, S[0] - 18), "Main East", f.track)
     # Main West names along the top.
     pen.lab((a.xb + 470, Y0 - 18), "Main West", f.track)
-    pen.lab(((a.x103 + a.x110) / 2, Y0 - 18), "Main West", f.track)
+    pen.lab(((a.x_west_ladder + a.x_east_ladder) / 2, Y0 - 18), "Main West", f.track)
     pen.lab((a.xp - 330, Y0 - 18), "Main West", f.track)
 
 
 def _draw_shenango(pen: _Pen, a: Anchors) -> None:
-    """Princess (113), the 115 / 114 legs to the open octagon, K-1 / K-2, the coke works and the two yards."""
+    """Princess, the two loop legs to the open octagon, K-1 / K-2, the coke works and the two yards."""
     d, f = pen.d, pen.fonts
     y2 = Y0 + P_GAP
     princess = (a.xp, Y0)
-    t113 = (a.xp - P_GAP, y2)
-    mid113 = ((princess[0] + t113[0]) / 2, (princess[1] + t113[1]) / 2)
-    pen.line(princess, t113)
+    xover_foot = (a.xp - P_GAP, y2)
+    xover_mid = ((princess[0] + xover_foot[0]) / 2, (princess[1] + xover_foot[1]) / 2)
+    pen.line(princess, xover_foot)
     pen.dot(princess)
-    pen.dot(mid113)
-    pen.dot(t113)
-    pen.lab((mid113[0], Y0 - 48), "Princess", f.cp)
-    pen.badge((mid113[0] + 46, mid113[1] + 4), str(SWNUM[113]))
+    pen.dot(xover_mid)
+    pen.dot(xover_foot)
+    pen.lab((xover_mid[0], Y0 - 48), "Princess", f.cp)
+    pen.badge((xover_mid[0] + 46, xover_mid[1] + 4), printed("N0049"))
 
     y_top = Y0 - 100
     y_bot = y2 + 100
-    up115 = (a.t115x + 110, y_top)
-    dn114 = (a.t115x + 110, y_bot)
-    pen.line((a.t115x, Y0), up115)
-    pen.line(up115, (a.x_tr, y_top))
+    k1_leg = (a.x_loop_sw + 110, y_top)
+    k2_leg = (a.x_loop_sw + 110, y_bot)
+    pen.line((a.x_loop_sw, Y0), k1_leg)
+    pen.line(k1_leg, (a.x_tr, y_top))
     top_r = (a.x_vert, y_top + CORNER)
     bot_r = (a.x_vert, y_bot - CORNER)
     pen.line((a.x_tr, y_top), top_r)
-    pen.line((a.t115x, y2), dn114)
-    pen.line(dn114, (a.x_tr, y_bot))
+    pen.line((a.x_loop_sw, y2), k2_leg)
+    pen.line(k2_leg, (a.x_tr, y_bot))
     pen.line((a.x_tr, y_bot), bot_r)
     pen.line(top_r, bot_r)
-    pen.dot((a.t115x, Y0))
-    pen.dot((a.t115x, y2))
-    pen.badge((a.t115x - 48, Y0 - 28), str(SWNUM[115]))
-    pen.badge((a.t115x - 48, y2 + 28), str(SWNUM[114]))
+    pen.dot((a.x_loop_sw, Y0))
+    pen.dot((a.x_loop_sw, y2))
+    pen.badge((a.x_loop_sw - 48, Y0 - 28), printed("N0011"))
+    pen.badge((a.x_loop_sw - 48, y2 + 28), printed("N0017"))
 
-    k_x = (a.t115x + a.x_end) / 2
-    pen.lab((k_x, Y0 - 18), "Track K-1", f.track)
-    pen.lab((k_x, y2 + 18), "Track K-2", f.track)
+    k_x = (a.x_loop_sw + a.x_end) / 2
+    k1 = printed("N0096")
+    pen.lab((k_x, Y0 - 18), k1, f.track)
+    pen.lab((k_x, y2 + 18), printed("N0097"), f.track)
     ind_y = (Y0 + y2) / 2
-    tl = k_x - d.textlength("Track K-1", font=f.track) / 2
+    tl = k_x - d.textlength(k1, font=f.track) / 2
     _color_chip(d, (tl - CHIP / 2 - 10, ind_y), "000000", size=CHIP)
     pen.lab((tl, ind_y), "Shenango Coke Works", f.ind, "lm")
-    pen.lab(((up115[0] + a.x_tr) / 2, y_top - 22), "McKee's Rocks / Scully Yard", f.note)
-    pen.lab(((dn114[0] + a.x_tr) / 2, y_bot + 22), "McKeesport / Demmler Yard", f.note)
+    pen.lab(((k1_leg[0] + a.x_tr) / 2, y_top - 22), "McKee's Rocks / Scully Yard", f.note)
+    pen.lab(((k2_leg[0] + a.x_tr) / 2, y_bot + 22), "McKeesport / Demmler Yard", f.note)
 
 
 def draw() -> Image.Image:
@@ -402,15 +404,15 @@ def draw() -> Image.Image:
     pen = _Pen(ImageDraw.Draw(img), load_fonts())
     _draw_west_yard(pen, a)
     _draw_barn(pen, a)
-    # South Yard ladder 103-106 runs down-right; Main East goes down its west side.
-    west = _Ladder((a.x103, S[0]), (a.x103 + 4 * G * K, S[4]))
-    _draw_ladder(pen, west, (103, 104, 105, 106), 36)
+    # South Yard's ladder runs down-right; Main East goes down its west side.
+    west = _Ladder((a.x_west_ladder, S[0]), (a.x_west_ladder + 4 * G * K, S[4]))
+    _draw_ladder(pen, west, ("N0015", "N0018", "N0020", "N0013"), 36)
     me_foot = (a.turn_x + (ME_LOW - ME_HI) * K, ME_LOW)
     pen.line((a.turn_x, ME_HI), me_foot)
-    # East End ladder 110-107 runs down-left.
-    east = _Ladder((a.x110, S[0]), (a.x110 - 4 * G * K, S[4]))
-    _draw_ladder(pen, east, (110, 109, 108, 107), -36)
-    _draw_sw111(pen, a)
+    # East End's ladder runs down-left.
+    east = _Ladder((a.x_east_ladder, S[0]), (a.x_east_ladder - 4 * G * K, S[4]))
+    _draw_ladder(pen, east, ("N0010", "N0009", "N0026", "N0008"), -36)
+    _draw_east_crossover(pen, a)
     _draw_yard_tracks(pen, a, west, east)
     _draw_main_east_low(pen, a, me_foot)
     _draw_shenango(pen, a)
