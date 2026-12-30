@@ -136,6 +136,11 @@ class PublishOnlyTests(unittest.TestCase):
             mock.patch.object(cars, "merge_ops", return_value=["A1"]),
             mock.patch.object(cars, "sync_seed_copies"),
             mock.patch.object(cars.subprocess, "run", side_effect=fake_run),
+            mock.patch.object(
+                cars,
+                "fetch_live_cars",
+                return_value=SimpleNamespace(url="", cars=[SimpleNamespace(reporting_marks="A1")]),
+            ),
         ):
             cars.cmd_publish(args)
         self.assertEqual(sts_ids, ["A1"])
