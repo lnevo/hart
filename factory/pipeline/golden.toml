@@ -409,11 +409,20 @@ name = "source"
 paths = [
   "outputs/docs/ops/schematic-system-draft.svg", "outputs/docs/ops/schematic-system-draft.pdf",
   "outputs/docs/ops/stations/*.svg", "site/crew/maps/generated-sheets/*.svg",
-  "site/crew/maps/schematic/system-schematic.svg", "site/crew/maps/index.html", "site/docs/index.html",
+  "site/crew/maps/schematic/system-schematic.svg", "site/docs/index.html",
 ]
 source = [
   "jmri/layouts/hart/output/tables.xml", "jmri/layouts/hart/data/schematic/inputs/lower.json",
   "jmri/layouts/hart/data/schematic/inputs/main.json",
+]
+
+# source: the station maps index follows the same three files, and crew.json, whose map texts it shows.
+[[kind]]
+name = "source"
+paths = ["site/crew/maps/index.html"]
+source = [
+  "jmri/layouts/hart/output/tables.xml", "jmri/layouts/hart/data/schematic/inputs/lower.json",
+  "jmri/layouts/hart/data/schematic/inputs/main.json", "ops/hart-ops/data/crew.json",
 ]
 
 # source: the CATS layout index and the layout page that shows it are built from the CTC desk
