@@ -14,11 +14,11 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import NamedTuple
 
-import hartlib.root
 from ship_base import PY, ShipError, clean_env, paths, say
 from ship_tidy import SUBMODULES
 
 RUNNER = "factory/agent/run_tests.py"
+OPS_VENV = "ops/hart-ops/.venv"
 SKIP = ("archive/", "external/", "reference/", "media/")
 CODE = (".py", ".sh", ".js", ".mjs")
 TOKEN = re.compile(r"[\w.\-]+(?:/[\w.\-]+)*")
@@ -175,27 +175,20 @@ def no_submodule(repo: Path) -> list[str]:
     return [rel for rel in SUBMODULES if not (repo / rel / ".git").exists()]
 
 
-def without_ops_python(repo: Path, tests: list[str]) -> list[str]:
-    # why: make land runs ship.py from a copy of main that has no factory/ci, which run_tests imports
-    hartlib.root.use("factory/agent")
-    from run_tests import OPS_PY, OPS_TESTS  # noqa: PLC0415
-
-    held = [t for t in tests if t.startswith(OPS_TESTS + "/")] if not (repo / OPS_PY).is_file() else []
-    if held:
-        say(f"unit tests not run, {OPS_PY} is missing here: {' '.join(held)}")
-    return [t for t in tests if t not in held]
-
-
-def choose(repo: Path, base: str, init: Callable[[], None]) -> list[str]:
-    _, tests = direct_tests(repo, base)
-    if tests:
-        init()
-    return without_ops_python(repo, tests)
+def lacking(repo: Path, tests: list[str]) -> str:
+    # why: every chosen test runs; which ones need the submodule or the ops packages is not guessed
+    build = {rel: "make wt-submodules" for rel in no_submodule(repo)}
+    if any(t.startswith("ops/hart-ops/tests/") for t in tests) and not (repo / OPS_VENV / "bin/python").is_file():
+        pip = f"{OPS_VENV}/bin/pip install -r ops/hart-ops/requirements.txt"
+        build[OPS_VENV] = f"python3 -m venv {OPS_VENV} && {pip}"
+    return "".join(f"\n{rel} is missing here and may be why: {command}" for rel, command in build.items())
 
 
 def unit_tests(repo: Path, base: str, init: Callable[[], None]) -> None:
     try:
-        tests = choose(repo, base, init)
+        _, tests = direct_tests(repo, base)
+        if tests:
+            init()
     except Exception as exc:  # why: a fault in the choice never stops a ship; a failing test does
         say(f"warning: unit tests: could not choose them, so none ran ({type(exc).__name__}: {exc})")
         return
@@ -206,11 +199,8 @@ def unit_tests(repo: Path, base: str, init: Callable[[], None]) -> None:
     began = time.monotonic()
     code = subprocess.run([PY, RUNNER, *tests], cwd=repo, env=clean_env()).returncode
     if code == 1:
-        # why: every chosen test runs; which ones need the submodule is not guessed
-        lacking = "".join(f"\n{rel} is missing here and may be why: make wt-submodules" for rel in no_submodule(repo))
-        raise ShipError(
-            f"unit tests: failed, so nothing was pushed; the files and the rerun command are above{lacking}"
-        )
+        why = lacking(repo, tests)
+        raise ShipError(f"unit tests: failed, so nothing was pushed; the files and the rerun command are above{why}")
     if code:
         raise ShipError(f"unit tests: the run did not finish (exit {code}), so nothing was pushed")
     say(f"unit tests: passed in {time.monotonic() - began:.0f} s")

@@ -60,20 +60,24 @@ class DirectTests(unittest.TestCase):
             with self.subTest(edits):
                 self.assertEqual(self.picked(edits), want)
 
-    def test_every_chosen_test_runs_without_the_submodule_and_a_failure_names_it(self) -> None:
-        repo, tests, ran = Path(self.enterContext(tempfile.TemporaryDirectory())), ["a/tests/test_a.py"], []
+    def test_every_chosen_test_runs_and_a_failure_names_the_missing_submodule_and_ops_venv(self) -> None:
+        repo, ran = Path(self.enterContext(tempfile.TemporaryDirectory())), []
 
         def fail(argv: list[str], **_: object) -> subprocess.CompletedProcess:
-            ran.extend(argv[2:])
+            ran.append(argv[2:])
             return subprocess.CompletedProcess(argv, 1)
 
-        with (
-            mock.patch.object(ship_tests, "direct_tests", return_value=(None, tests)),
-            mock.patch.object(ship_tests.subprocess, "run", fail),
-            self.assertRaisesRegex(ship_tests.ShipError, "model-railroad-skills is missing here"),
-        ):
-            ship_tests.unit_tests(repo, "base", lambda: None)
-        self.assertEqual(tests, ran)
+        plain, ops = ["a/tests/test_a.py"], ["a/tests/test_a.py", "ops/hart-ops/tests/test_b.py"]
+        for tests, venv_named in ((plain, False), (ops, True)):
+            with (
+                self.subTest(tests),
+                mock.patch.object(ship_tests, "direct_tests", return_value=(None, tests)),
+                mock.patch.object(ship_tests.subprocess, "run", fail),
+            ):
+                with self.assertRaisesRegex(ship_tests.ShipError, "model-railroad-skills is missing here") as caught:
+                    ship_tests.unit_tests(repo, "base", lambda: None)
+                self.assertEqual(ran[-1], tests)
+                self.assertEqual("ops/hart-ops/.venv is missing here" in str(caught.exception), venv_named)
 
 
 if __name__ == "__main__":
