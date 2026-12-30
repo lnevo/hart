@@ -1,5 +1,5 @@
 // Centerlines in stock inches, measured right and down from the sheet corner.
-// 5.6I check against the cut-book guides. Each path is independent.
+// 5.6J check against the cut-book guides. Each path is independent.
 // T2 is in its attached position on L5S. The lift appears once, on B2.
 // The top turn below the deck is drawn for reference, including the wall crossing on B2.
 // Turnout marks locate the center at the single end, not a drill location.
