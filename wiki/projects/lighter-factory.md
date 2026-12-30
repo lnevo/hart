@@ -93,7 +93,6 @@ From the outside reviews of 2026-12-30 (Neon and Astra, both 5 of 10 for "the fa
 - Move the railroad tests out of `factory/audit/tests/` to the code they test, then list what is left as a prune list for the owner.
 - A read-only audit with two questions. Transparency: what an agent must still run by hand for capacity, sessions, housekeeping and report cards, and what would make each automatic. Decisions: which recorded decisions act as standing rules (decision ids are cited 243 times in 79 current files, 128 in code), which repeat a withdrawn ruling, and a proposed cut. The owner picks from the list.
 - The dashboards and report cards stay (owner). No nightly test run (owner).
-- `www/behind/agents.html` still says "Code changes get a review" in two places: public wording, the owner's call.
 - Not checked: a real publish against an STS since the `sts-helpers` changes, a real deploy since #3707, the `/admin/super/` context panel in a browser.
 
 Kept by the owner, not open: the AI dispatcher (D1230-4fa6), the mumble bridge (D1230-2862), native SML QA (D1230-6be9), the signal twin's `--probe` (D1230-d34a) and `freeze_wiring.py`. Paused projects are current code held to today's standards; only parked code (`archive/`) is exempt.
