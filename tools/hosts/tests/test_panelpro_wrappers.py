@@ -27,6 +27,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 
+root.use("factory/audit/tests")
+from stand_in import stand_in  # noqa: E402
+
 ROOT = root.REPO_ROOT
 SCRIPTS = "jmri/layouts/hart/scripts"
 WRAPPERS = (
@@ -239,8 +242,7 @@ class Sandbox:
         self.original = self.profile.read_bytes()
         jmri = tmp / "jmri/PanelPro.app/Contents/MacOS"
         jmri.mkdir(parents=True)
-        (jmri / "StartJMRI").write_text(FAKE_STARTJMRI, encoding="utf-8")
-        (jmri / "StartJMRI").chmod(0o755)
+        stand_in(jmri / "StartJMRI", FAKE_STARTJMRI)
         self.bin = tmp / "bin"
         self.bin.mkdir()
         for tool in TOOLS:
@@ -250,9 +252,7 @@ class Sandbox:
         (self.bin / "python3").symlink_to(sys.executable)
         self.state = tmp / "state"
         self.state.mkdir()
-        self.mosquitto = tmp / "mosquitto"
-        self.mosquitto.write_text(f"#!{sys.executable}\n{FAKE_MOSQUITTO}", encoding="utf-8")
-        self.mosquitto.chmod(0o755)
+        self.mosquitto = stand_in(tmp / "mosquitto", f"#!{sys.executable}\n{FAKE_MOSQUITTO}")
 
     @staticmethod
     def make_profile(base: Path, name: str, pid: str, user_files: str) -> Path:
