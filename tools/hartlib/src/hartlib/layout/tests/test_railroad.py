@@ -26,7 +26,7 @@ class RepoData(unittest.TestCase):
         self.assertEqual(rr.device_map.occupancy["OS Switch 101"].jmri_name, "IS:HART:C3:B:OS101")
         self.assertEqual(rr.device_map.turnouts["107"].jmri_name, "IT:HART:C3:107")
         self.assertEqual(rr.hands["123"].hand, "R")
-        # plan 5.6I: 18 home masts and 14 virtual destination masts on the main level
+        # plan 5.6J: 18 home masts and 14 virtual destination masts on the main level
         self.assertEqual(len([r for r in rr.masts if r["level"] in (2, 3)]), 32)
         self.assertEqual(len(rr.masts), 62)  # with the lower level's 30, one file
         fails, known = R.run_check(rr)

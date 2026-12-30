@@ -38,7 +38,7 @@ class TheArticleIsWhatTheGeneratorBuilds(unittest.TestCase):
 
     def test_the_plan_version_is_printed_and_nothing_is_left_to_fill(self) -> None:
         html = PAGE
-        self.assertIn("plan version 5.6I", html)
+        self.assertIn("plan version 5.6J", html)
         self.assertNotIn("@PLAN@", html)
 
     def test_the_levels_counts_in_the_text_are_the_drawings(self) -> None:

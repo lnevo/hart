@@ -1,5 +1,5 @@
 """The schematic-maps plugin's plan reader (`schematic anyplan`, its schematic.anyplan module) on the owner's plans
-5.6I and 5.3c, where they are on this machine (never in CI: the .any files stay private): each committed parts list is
+5.6J and 5.3c, where they are on this machine (never in CI: the .any files stay private): each committed parts list is
 what it reads, each plan has the same runs as the graph built from it, and the checks the owner asked of
 5.3c still hold. The reader's tests on made-up bytes and ends are the plugin's (plugins/schematic-maps/tests)."""
 
@@ -28,16 +28,16 @@ def reader():
     return le_common.plugin_module("anyplan")
 
 
-@unittest.skipUnless(PLAN.exists(), "the owner's plan 5.6I is not on this machine")
+@unittest.skipUnless(PLAN.exists(), "the owner's plan 5.6J is not on this machine")
 class PlanParts(unittest.TestCase):
-    """inputs/parts.json is the plugin's parts list of 5.6I (`schematic anyplan PLAN --parts`), unchanged."""
+    """inputs/parts.json is the plugin's parts list of 5.6J (`schematic anyplan PLAN --parts`), unchanged."""
 
     def test_the_committed_parts_list_is_the_plans(self):
         A = reader()
         self.assertEqual(json.loads((INPUTS / "parts.json").read_text()), A.parts_list(A.read(PLAN)))
 
 
-@unittest.skipUnless(PLAN.exists(), "the owner's plan 5.6I is not on this machine")
+@unittest.skipUnless(PLAN.exists(), "the owner's plan 5.6J is not on this machine")
 class PlanGraphs(unittest.TestCase):
     """Read from the .any file, the plan has the same switch-to-switch runs on each side of the -5 cm cut as the graph in
     inputs/ made from it: lower.json below, main.json above. Each run through the helix is a stub up to the cut."""
@@ -60,7 +60,7 @@ class PlanGraphs(unittest.TestCase):
             d = g["nodes"][n]
             if d["kind"] == "end":
                 return "CUT" if "cut" in d else "END"
-            # the graph draws the three-way as two turnouts, T285 and T285b
+            # the graph draws the three-way as two turnouts, T109 and T109b
             return d["label"].removesuffix("b") if d["label"].startswith("T") else threeway
 
         want, stubs = collections.Counter(), collections.Counter()
@@ -81,9 +81,9 @@ class PlanGraphs(unittest.TestCase):
         self.assertEqual(stubs, collections.Counter(f"T{c[side][0]}" for c in level_cuts))
 
 
-@unittest.skipUnless(PLAN.exists(), "the owner's plan 5.6I is not on this machine")
-class Plan56I(unittest.TestCase):
-    """What the owner fixed in 5.3c (2026-11-19) holds in 5.6I: one connected railroad through the helix, every switch
+@unittest.skipUnless(PLAN.exists(), "the owner's plan 5.6J is not on this machine")
+class Plan56J(unittest.TestCase):
+    """What the owner fixed in 5.3c (2026-11-19) holds in 5.6J: one connected railroad through the helix, every switch
     level, no track end that nearly meets another, and no flat track left between the low line and the high line."""
 
     @classmethod
