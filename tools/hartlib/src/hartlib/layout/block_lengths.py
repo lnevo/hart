@@ -2,7 +2,7 @@
 
 Two files, one row per block, keyed by the block's device ID (ADR-039 lane L8):
 
-- jmri/layouts/hart/data/block_lengths.csv (PLAN_COLUMNS): each JMRI block's length in the AnyRail plan 5.6I, on
+- jmri/layouts/hart/data/block_lengths.csv (PLAN_COLUMNS): each JMRI block's length in the AnyRail plan 5.6J, on
   every level. jmri/build/schematic/plan_lengths.py writes it from the plan; nothing else does.
 - jmri/layouts/hart/data/block_lengths_measured.csv (MEASURED_COLUMNS): the blocks speed matching timed, each with
   its measured length and the run and date it came from. jmri/layouts/hart/scripts/infer_block_lengths.py --apply
@@ -69,7 +69,7 @@ class PlanRow:
     line: int
     level: str
     id: str
-    plan_in: float  # the AnyRail plan 5.6I length; 0 for a block between two turnouts that touch in the plan
+    plan_in: float  # the AnyRail plan 5.6J length; 0 for a block between two turnouts that touch in the plan
     note: str
 
 

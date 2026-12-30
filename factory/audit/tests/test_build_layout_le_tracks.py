@@ -61,7 +61,7 @@ class FinalReview(unittest.TestCase):
 
 class LoopAndCrossover(unittest.TestCase):
     """A loop as two blocks, a double crossover as four and a single crossover as two (the owner's rule), on appended
-    numbers: a made-up numbering, since the main level of plan 5.6I has none of the three."""
+    numbers: a made-up numbering, since the main level of plan 5.6J has none of the three."""
 
     HALVES = ("119", "211", "217", "221", "243", "245")  # the single crossovers' halves
 

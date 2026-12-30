@@ -1,6 +1,6 @@
 # ADR-046 — AnyRail plan 5.6I is the schematic source
 
-- **Status:** Accepted (owner, 2026-12-29)
+- **Status:** Accepted (owner, 2026-12-29), amended 2026-12-30 (the source is 5.6J)
 - **Date:** 2026-12-28
 - **Deciders:** lnevo
 - **Supersedes:** [ADR-026](../../archive/history/wiki/decisions/ADR-026-anyrail-5-3c-master-plan.md) (AnyRail plan 5.3c is the master plan)
@@ -44,3 +44,7 @@ The plywood cut sheets and the site's `/cuts/` pages are separate work (D1227-f2
 - ADR-026 keeps its text; its status says it is superseded by this ADR.
 - The approved fingerprints (`check_approved.py`) stop a changed panel or desk until the owner approves it.
 - The raw `.any` file stays outside the repo.
+
+## Amendment 2026-12-30: plan 5.6J
+
+AnyRail plan 5.6J replaces 5.6I as the schematic source (owner, 2026-12-30). It is the repaired AnyRail file with the same track: all 329 parts are in the same place, and only AnyRail's part numbers and their order changed. The file is `HART-56J-Track-noLegacy.any`, kept outside the repo; its sha256 starts `1889995dfa367cd4`. The rest of this ADR holds for 5.6J.
