@@ -1,24 +1,24 @@
 mast,x,y,edge,uss_facing,uss_kind,uss_head,sig_location,sig_orient,notes
-Mast 4RA,6,10,RIGHT,E,d1,IH436,,,Track W-1
-Mast 4RB,6,9,RIGHT,E,d1,IH437,,,Track W-2
-N0184,3,8,LEFT,W,h2,,,,
-N0197,10,7,RIGHT,W,d1,IH434,,,
+N0195,6,10,RIGHT,E,d1,IH:HART:C1:4LA,,,Track W-1
+N0196,6,9,RIGHT,E,d1,IH:HART:C1:4LB,,,Track W-2
+N0185,3,8,LEFT,W,h2,,,,
+N0197,10,7,RIGHT,W,d1,IH:HART:C1:6LA,,,
 N0198,10,8,RIGHT,W,d1,IH432,,,
-N0204,14,7,LEFT,E,h2,,,,
+N0204,14,7,LEFT,E,d1,IH:HART:C1:8RA,,,
 N0205,14,8,LEFT,E,h2,,,,
-N0203,16,7,RIGHT,W,d1,IH1334,,,
-N0202,16,8,RIGHT,W,h2,,,,
+N0202,16,7,RIGHT,W,h2,,,,
+N0203,16,8,RIGHT,W,d1,IH:HART:C1:8LB,,,
 N0182,39,6,LEFT,E,h2,,,,
-N0183,39,7,LEFT,E,d1,IH234,,,
-N0181,45,6,RIGHT,W,h2,,,,mid Track West Ext; same block both faces (lamp gap only)
-N0186,42,7,BOTTOM,E,d1,IH1234,LOWRIGHT,TOP,SE of Switch 31 on OS Switch 31; a lamp on OS Switch 29 would stop the 29 to 31 N/X route
-N0188,44,8,LEFT,E,h2,,,,panel name; no field mast yet
+N0183,39,7,LEFT,E,d1,IH:HART:C1:24RB,,,
+N0181,45,6,RIGHT,W,d1,IH:HART:C1:24L,,,mid Track West Ext; same block both faces (lamp gap only)
+N0186,42,7,BOTTOM,E,d1,IH:HART:C1:32R,LOWRIGHT,TOP,SE of Switch 31 on OS Switch 31; a lamp on OS Switch 29 would stop the 29 to 31 N/X route
+N0188,44,8,LEFT,E,d1,IH:HART:C1:34R,,,panel name; no field mast yet
 N0187,45,7,RIGHT,W,h2,,,,
 N0189,51,6,LEFT,E,h2,,,,
 N0190,51,7,LEFT,E,h2,,,,
-N0194,56,5,RIGHT,W,d1,IH1136,,,Princess dwarf on Track K-1 (top row)
-N0193,56,6,RIGHT,W,h2,,,,Princess two-head home on Track Helix Outer (centre row)
-N0191,56,7,RIGHT,W,h2,,,,Princess two-head home on Track Helix Inner (centre row)
-N0192,56,8,RIGHT,W,d1,IH143,,,Princess dwarf on Track K-2 (bottom row)
-Mast 2035,61,5,RIGHT,W,d1,IH1134,,,"balloon intermediate on Track K-1, east of 40LB"
-Mast 2036,62,5,LEFT,E,d1,IH1133,,,"balloon intermediate, paired with 2035"
+N0193,56,5,RIGHT,W,h2,,,,Princess two-head home on Track K-1 (top row)
+N0194,56,6,RIGHT,W,h2,,,,Princess two-head home on Track Helix Outer (centre row)
+N0191,56,7,RIGHT,W,d1,IH:HART:C1:38LA,,,Princess one-head home on Track Helix Inner (centre row)
+N0192,56,8,RIGHT,W,d1,IH:HART:C1:38LB,,,Princess one-head home on Track K-2 (bottom row)
+N0201,61,5,RIGHT,W,d1,IH:HART:C1:82,,,Princess intermediate from Track K-2 into Track K-1 (top row)
+N0200,62,5,LEFT,E,d1,IH:HART:C1:81,,,Princess intermediate from Track K-1 into Track K-2 (top row); paired with N0201

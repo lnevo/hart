@@ -19,7 +19,7 @@ HandListError naming the file and line (every read of layout data goes through h
 - mast_cells.csv, uss_board_cells.csv, uss_board_plants.csv: the parked USS CTC machine's board (its grid frozen
   from the hand-wired CATS desk) and the hand-wired desks' lamp placements. Read by
   jmri/layouts/hart/scripts/layout_facts.py and jmri/build/schematic/check_layout_facts.py.
-  mast_cells.csv gives masts by permanent number; four of its masts no longer exist and keep their names.
+  mast_cells.csv gives masts by permanent number.
 - retired_virtual_masts.csv (schematic/): read_retired_masts, {mast: system name} with each row checked, so a dropped
   mast's ordinal stays taken. jmri/build/schematic/mast_plan.py (read_retired) reads it here.
 - sheets.csv (schematic/): read_sheet_rows, the rows with their lines; jmri/build/schematic/build_station_sets.py
