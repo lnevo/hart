@@ -15,7 +15,7 @@ POOLS = ("plan", "api", "cloud", "codex", "grok")
 NONE = "-"
 MAX_FIELD = 120
 END = "end"
-PACE = "pace"  # why: api_pace.py (L4) writes one hold or launch line per desk tick; read() skips them
+PACE = "pace"  # why: api_pace.py writes one line per refused launch; read() skips them
 OVERRUN = 0.25
 NO_RESULT = "no result file"
 

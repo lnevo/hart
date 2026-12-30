@@ -63,13 +63,7 @@ Merges origin/main (or open PR N's branch) into this worktree with `factory/ship
 
 `make land PR=N`
 
-The lead arms GitHub's auto-merge on one PR and returns, with origin/main's `factory/ship.py` (`factory/land/ship.py` fetches it). It refuses a red main (unless `Fixes main red:`), a mixed PR, and a draft whose check has not passed. It never uses `--admin` or `--squash`. `make land-wait` waits for the merge.
-
-### land-wait
-
-`make land-wait PR=N`
-
-Waits for the merge `make land PR=N` armed and for main's push run. Exit codes:
+Lands one PR, start to end; run it as a background command. The lead's command arms GitHub's auto-merge with origin/main's `factory/ship.py` (`factory/land/ship.py` fetches it), then waits for the merge and for main's push run. A draft whose check still runs waits for it first, up to an hour. It refuses a red main (unless `Fixes main red:`), a mixed PR, and a draft whose check failed. It never uses `--admin` or `--squash`. The wait ends with one of these codes (in the last line and `~/.cache/hart/land/N.result`):
 
 - 0: merged and main green (main checkout fast-forwarded, job done, website deployed)
 - 1: nothing merged
@@ -77,17 +71,23 @@ Waits for the merge `make land PR=N` armed and for main's push run. Exit codes:
 - 5: not watched to the end
 - 6: as 0, but merged with a head or a hold label `make land` did not pass
 
+### land-wait
+
+`make land-wait PR=N`
+
+Takes up again a `make land` that was stopped after it armed the merge: the wait alone, with the same codes.
+
 ### wt-submodules
 
 `make wt-submodules`
 
-Checks out the submodules the checks need (`external/model-railroad-skills`) in the current worktree, borrowing objects from the main checkout, and links the mirrors, with `factory/ship.py`. It is for a worktree the Agent tool made, which starts with them empty.
+Checks out the submodules the checks need (`external/model-railroad-skills`) in the current worktree, borrowing objects from the main checkout, and links the mirrors, with `factory/ship.py`. The first Bash call in a worktree the Agent tool made starts it by itself; run it when that failed.
 
 ### wt-rm
 
 `make wt-rm WT=<path or folder under .claude/worktrees>`
 
-Removes one worktree with `factory/ship.py`. It refuses an open PR, changes, a live session's lock, a process in it and the current folder. Unpushed commits are saved under `refs/rescue/` first. `make land-wait` removes the merged PR's worktree itself; run inside that worktree, its last line names the `make wt-rm` command instead.
+Removes one worktree with `factory/ship.py`. It refuses an open PR, changes, a live session's lock, a process in it and the current folder. Unpushed commits are saved under `refs/rescue/` first. `make land` removes the merged PR's worktree itself; the hourly sweep takes one that `make land` ran inside.
 
 ### wt-sweep
 
@@ -101,7 +101,7 @@ Runs the worktree sweep now, the one `make housekeeping` runs hourly, with `fact
 
 `make tab TITLE="..."`
 
-Names this session: sets the iTerm tab title (OSC 1 to the session's tty; a tab the owner renamed by hand keeps its name) and records it in `~/.cache/hart/titles`. It refuses a title another running session holds. A session started before `CLAUDE_CODE_DISABLE_TERMINAL_TITLE` was set needs `/exit` and a restart (`/clear` is not enough).
+Names this session, once: `make takeover` and `make clear-self` keep the name. It sets the iTerm tab title (OSC 1 to the session's tty; a tab the owner renamed by hand keeps its name) and records it in `~/.cache/hart/titles`. It refuses a title another running session holds. A session started before `CLAUDE_CODE_DISABLE_TERMINAL_TITLE` was set needs `/exit` and a restart (`/clear` is not enough).
 
 ### takeover
 
@@ -153,7 +153,7 @@ Clears a cloud Engineer between jobs, for project leads. `IDLE=yes`, always requ
 
 `make decided PROJECT=<slug> Q="..." D="..."`
 
-Records a decision the owner made in chat, on this machine only, never published.
+Records a decision the owner made in chat, on this machine only, never published. Dialog and tray picks record themselves.
 
 ### decisions
 
@@ -215,7 +215,7 @@ Jobs in progress, one record each (`factory/repo/job_record.py`, `~/.cache/hart/
 
 `make inflight [OFFLINE=1]`
 
-What other open PRs and live worktrees change, with their owners (R6). Lane briefs run it before the first edit. `OFFLINE=1` prints the last list.
+What other open PRs and live worktrees change, with their owners (R6). The edit guard gives the same list as a warning at the edit. `OFFLINE=1` prints the last list.
 
 ### capacity
 
@@ -236,13 +236,11 @@ Records one launch in the launch log (`~/.cache/hart/launch-log.tsv`; `archive/h
 
 ### api-pace
 
-`make api-pace [TICK=1] [BALANCE=<dollars> [AT=<ISO local time>]] [HOLD=<name>] [RELEASE=<name>]`
+`make api-pace [BALANCE=<dollars> [AT=<ISO local time>]]`
 
-API pace guard (`archive/history/wiki/projects/budget-controls.md`, L4): the API balance against the target line (to the $15 reserve at `RESERVE_UNTIL`, then 0 by `USE_ALL_BY`; both times are in `factory/agent/budget_forecast.py`). Under it, hold. Over it, launch the first job in `~/.cache/hart/api-jobs/queue/` that is not held, has its after PRs merged and `make capacity CAN=edit` says go for. It also holds when today's spend plus the job's cap would pass today's budget. The plan pool is untouched.
+The API balance left, today's spend and today's budget. `tools/api-jobs/claude-api-job` checks the same figures before each launch (the $15 reserve until `RESERVE_UNTIL`, 0 by `USE_ALL_BY`, both in `factory/agent/budget_forecast.py`). The plan pool is untouched.
 
-- `TICK=1` (a 30-minute tick) logs one pace line in the launch log and acts.
-- `BALANCE` with `AT` sets the reading in `~/.config/hart/api-balance.toml`.
-- `HOLD` and `RELEASE` hold or release a queued job.
+`BALANCE` with `AT` sets the reading in `~/.config/hart/api-balance.toml`.
 
 ### codex-review
 

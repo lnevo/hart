@@ -21,6 +21,7 @@ WAIT = timedelta(minutes=2)  # why: the turn that ran clear-self ends within thi
 POLL = 2.0
 SETTLE = 2  # why: idle on this many polls in a row, so the Stop hooks of the last turn are done
 GRACE = 20.0  # why: a check that fails after the session went idle gets this long to pass (a shell still exiting)
+REPLACED = "a newer make clear-self runs"
 SCRIPT = Path(__file__).resolve()
 
 Spawn = Callable[..., Any]
@@ -100,10 +101,20 @@ def give_up(pid: int, why: str, w: World, mine: Mine) -> int:
     return 1
 
 
-def wait_idle(pid: int, session: str, w: World, timeout: float = WAIT.total_seconds()) -> str:
+def replaced(pid: int, w: World, mine: Mine) -> bool:
+    # why: a session that worked on after make clear-self runs it again; only the newest waiter goes on
+    marker = clear_session.read_json(clear_session.marker_path(pid, w.env))
+    if marker is None or not mine.at:
+        return False
+    return (marker.get("at"), marker.get("sha256")) != (mine.at, mine.sha256)
+
+
+def wait_idle(pid: int, session: str, w: World, mine: Mine, timeout: float = WAIT.total_seconds()) -> str:
     # why: "" when idle and settled, else why it gave up; busy after idle means the session took new work
     deadline, seen_idle, streak = w.monotonic() + timeout, False, 0
     while True:
+        if replaced(pid, w, mine):
+            return REPLACED
         entry = entry_or_none(pid)
         if entry is not None and str(entry.get("sessionId") or "") != session:
             return "the session was cleared or replaced while the waiter waited"
@@ -137,7 +148,10 @@ def checked(pid: int, label: str, w: World) -> tuple[str, dict[str, Any], str]:
 def wait_and_clear(pid: int, session: str, w: World, mine: Mine, timeout: float = WAIT.total_seconds()) -> int:
     w.out(f"{w.now():%H:%M:%S} waiting for process {pid} (session {session[:8]}) to go idle")
     try:
-        if why := wait_idle(pid, session, w, timeout):
+        if why := wait_idle(pid, session, w, mine, timeout):
+            if why == REPLACED:
+                w.out(f"{w.now():%H:%M:%S} stopped, nothing typed: {why}")
+                return 0
             return give_up(pid, why, w, mine)
         title = title_of(pid)
         label = title or f"process {pid}"

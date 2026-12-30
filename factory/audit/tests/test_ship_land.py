@@ -230,11 +230,16 @@ class LandCase(unittest.TestCase):
         self.assertIn(["pr", "update-branch", "5"], map(json.loads, self.calls.read_text().splitlines()))
 
     def test_draft_waits_for_its_check_then_is_marked_ready(self) -> None:
+        self.pr(isDraft=True, statusCheckRollup=[GREEN[0] | {"conclusion": "FAILURE"}])
+        self.fails(self.land, 5, text="draft and its check ended FAILURE")
         self.pr(isDraft=True)
-        self.fails(self.land, 5, text="draft and its check has not passed")
-        self.pr(isDraft=True, statusCheckRollup=GREEN)
-        with contextlib.redirect_stdout(io.StringIO()):
+        green = lambda _: self.pr(isDraft=True, statusCheckRollup=GREEN)  # noqa: E731
+        with (
+            contextlib.redirect_stdout(io.StringIO()),
+            unittest.mock.patch.object(MERGE.time, "sleep", side_effect=green) as slept,
+        ):
             self.assertEqual(self.land(self.main, 5), 0)
+        slept.assert_called_once()
         self.assertEqual(len(self.merged()), 1)
         self.assertIn('["pr", "ready", "5"]', self.calls.read_text())
 
@@ -538,7 +543,7 @@ class LandCase(unittest.TestCase):
             self.assertEqual(MERGE.land_wait(self.main, 5), 0)
         lines = [
             "make land PR=5",
-            f"auto-merge armed on #5 at {SHA[:12]}; GitHub merges once `check` passes: make land-wait PR=5",
+            f"auto-merge armed on #5 at {SHA[:12]}; GitHub merges once `check` passes",
             f"Merged #5: {sha}",
             "worktree: PR branch unknown, none removed",
             "main checkout: fast-forwarded 1 commit(s) to origin/main; build-times feed refreshed",

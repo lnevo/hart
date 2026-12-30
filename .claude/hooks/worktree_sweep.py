@@ -120,15 +120,17 @@ def session_line(project: str, data: dict) -> list[str]:
     script = Path(project, SESSION_SCRIPT)
     if not script.exists():
         return []
+    recap: list[str] = []
     try:
         mod = load("hart_session_line_for_sweep", script)
         sid = str(data.get("session_id") or "")
-        if hasattr(mod, "started"):  # why: resets the tab title and logs a /clear
-            mod.started(sid, str(data.get("source") or ""))
+        recap = clear_recap(data)
+        # why: logs a /clear, and resets the tab title unless a recap carries the session's work on
+        mod.started(sid, str(data.get("source") or ""), recap=bool(recap))
         lines = [mod.line(sid, Path(project))]
     except Exception as err:  # noqa: BLE001 - the session start never fails on this line
         lines = [f"This session: name not read ({type(err).__name__}: {err}); ListAgents lists the names in use"]
-    return lines + clear_recap(data)  # why: a failed name line must not drop the recap
+    return lines + recap  # why: a failed name line must not drop the recap
 
 
 def clear_recap(data: dict) -> list[str]:

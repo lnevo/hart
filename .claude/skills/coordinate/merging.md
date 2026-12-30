@@ -17,9 +17,8 @@ It does not run the static checks. GitHub's `check` runs those on the PR. `make 
 ## Steps
 
 1. If the PR needs a review ([`SKILL.md`](SKILL.md), "Who finishes the work"), finish it before you land. `make land` itself refuses a PR that changes a path in `factory/ci/risky_paths.csv` without a `Reviewed: high` line for its head. The `lane` workflow returns that line; after another review the lead writes it ([PR template](../../../.github/pull_request_template.md)).
-2. `make land PR=N`. When it refuses, it says why and what to do.
-3. `make land-wait PR=N` as a background command, one per PR. It ends when main's run has ended, removes the worktree, and deploys the website when the merge changed it.
-4. Tell the owner what landed, how main's run ended, and what still has to go to the Pi or Windows (paths in `tools/hosts/live_paths.txt`). Those deploys follow the [`deploy`](../deploy/SKILL.md) skill, once after the last merge of a batch. If `make land-wait` says the site deploy was skipped or `FAILED`, run `make deploy-site`.
+2. `make land PR=N` as a background command, one per PR. A draft waits for its check. It ends when main's run has ended, removes the worktree, and deploys the website when the merge changed it. When it refuses, it says why and what to do. If it was stopped after it armed the merge, `make land-wait PR=N` takes it up again.
+3. Tell the owner what landed, how main's run ended, and what still has to go to the Pi or Windows (paths in `tools/hosts/live_paths.txt`). Those deploys follow the [`deploy`](../deploy/SKILL.md) skill, once after the last merge of a batch. If `make land` says the site deploy was skipped or `FAILED`, run `make deploy-site`.
 
 Land first the PRs that others build on. A `hold` label stops a landing: add it when the owner says to hold a PR, with `gh pr merge N --disable-auto`, and remove it only on the owner's recorded decision.
 

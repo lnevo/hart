@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import os
+import subprocess
+import sys
 from pathlib import Path
 
 MIRRORS = ("media", "ops/car-cards", "ops/hart-ops/.venv")
@@ -55,6 +57,22 @@ def link_mirrors(tree: Path, main: Path, common: Path | None = None) -> list[str
     return linked
 
 
+def start_submodules(tree: Path) -> bool:
+    # why: detached, as a checkout may take a minute; ship.py leaves a submodule that is there alone
+    script = tree / "factory/ship.py"
+    if not script.is_file():
+        return False
+    subprocess.Popen(
+        [sys.executable, str(script), "submodules"],
+        cwd=tree,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    return True
+
+
 def link_for(cwd: str | Path) -> list[str]:
     found = worktree_of(cwd)
     if found is None:
@@ -63,4 +81,7 @@ def link_for(cwd: str | Path) -> list[str]:
     linked = link_mirrors(tree, main)
     if not linked:
         return []
-    return [f"Linked {', '.join(f'{rel}/' for rel in linked)} from the main checkout into {tree.name} (read only use)."]
+    # why: the links are made once per worktree, so this starts once too
+    filling = "; its submodules are being checked out" if start_submodules(tree) else ""
+    names = ", ".join(f"{rel}/" for rel in linked)
+    return [f"Linked {names} from the main checkout into {tree.name} (read only use){filling}."]

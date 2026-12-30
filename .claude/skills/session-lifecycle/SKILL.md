@@ -9,7 +9,7 @@ The owner should never have to chase a session's leftovers. This covers one sess
 
 ## Name and address
 
-A session's name is its tab title (`make tab TITLE="..."`). Its address is the `ListAgents` name (`hart-xx`), which `SendMessage` takes. The session-start line gives both. Answer with both in one line. Never give a socket path or session id.
+A session's name is its tab title. `make tab TITLE="..."` names a new session once; `make takeover` and `make clear-self` keep it. Its address is the `ListAgents` name (`hart-xx`), which `SendMessage` takes. The session-start line gives both. Answer with both in one line. Never give a socket path or session id.
 
 ## What is running
 
@@ -32,17 +32,9 @@ A takeover still counts after /clear, unless another session took the project ov
 
 ## Ready to clear or exit
 
-Before saying done, setting 'done - clear me' or handing over: list your background tasks and stop or hand off by name every one still running.
+`make clear-self HANDOVER=<file> TASKS=closed`, as the last tool call of the turn, checks the session and clears it with a recap; it names each open shell or process that stops it ([`clear-session.md`](clear-session.md)). `TASKS=closed` is your word for what it cannot see: subagents and workflows have reported or were handed off by name. Unshipped work goes in the handover. Stop a leftover by its id or PID, never `pkill -f`.
 
-Before saying "ready to /clear" (or `/exit`), each must hold:
-
-- No background shell, task, Monitor or server of this session runs: stop each by its id or PID (never `pkill -f` on a shared name).
-- Each subagent has finished and reported, or was handed off by name.
-- Work in a worktree is committed and pushed (`/done`), or its state is in the hand-off.
-- Lanes on the portal show their state.
-- Standing rulings from this session are rows in `wiki/rulings.toml`.
-
-Then clear yourself with a recap: `make clear-self HANDOVER=<file> TASKS=closed` as the last tool call of the turn ([`clear-session.md`](clear-session.md)), and answer in one line: "Clearing: nothing running, recap written" or what is left and why. No owner action is needed.
+Answer in one line: "Clearing: nothing running, recap written", or what is left and why. No owner action is needed.
 
 ## Context, state homes and clearing
 

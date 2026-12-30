@@ -11,8 +11,6 @@ Hooks and checks enforce most rules and say what to do instead. Folders with rul
 | See who works on what | `make orient` |
 | Start a task | `make wt TOPIC=<topic>` and work in `.claude/worktrees/<topic>/`; the main checkout is read-only |
 | Ship it | `make ready TITLE="..." BODY_FILE=<file>` (commit, checks, push, PR), then the lead's `make land PR=<n>` |
-| Clean up a worktree | `make wt-rm WT=<topic>` |
-| Room for more agents or a heavy job | `make capacity` (`CAN=light\|edit\|heavy`) |
 | What names or reads a file | `git grep -n <name>` |
 | Which domain owns a file | [`wiki/platform.md`](wiki/platform.md) |
 | Everything else | `make` lists the shortcuts |
@@ -43,7 +41,7 @@ Never, even when asked indirectly:
 
 ## Agents
 
-- Pick the named agent whose description fits; editing agents run in a worktree. A project's lead launches its lanes on `make capacity`, and lands its PRs with `make land`.
+- Pick the named agent whose description fits; editing agents run in a worktree. A project's lead launches its lanes and lands its PRs with `make land`. `make capacity` shows the room; heavy jobs take their own slot.
 - A lead plans with the owner, answers questions, launches background workers and lands their PRs; workers build, review and measure; the lead keeps its project page's hand-off current.
 - One worker finishes a reversible change, and the lead lands it once the checks pass. An independent review is only for a costly mistake ([`coordinate`](.claude/skills/coordinate/SKILL.md) skill, "Who finishes the work"); its findings go through `finding-verifier` before they are fixed.
 - Code rules are in [`tools/AGENTS.md`](tools/AGENTS.md).

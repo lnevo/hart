@@ -145,15 +145,15 @@ gap = "GitHub branch protection is the server-side lock; a local commit on main 
 id = "R21"
 date = "2026-11-21"
 kind = "owner"
-text = "The owner's calls: agents carry out plans without asking. Safety, live writes, deletions and new looks go to the owner (a move that keeps the track plan is not a new look). A visible change is shown on the real host or page."
+text = "The owner's calls: agents carry out plans without asking. Safety, live writes, new looks and the removal of data or a built feature go to the owner (a move that keeps the track plan is not a new look); tests and controls may be removed without asking, except the report cards and build times. A visible change is shown on the real host or page."
 scope = "all"
-mark = "D1230-c7af"
+mark = "D1230-063b"
 enforcer = [
   "tool:jmri/build/schematic/check_approved.py",
   "tool:tools/hosts/deploy/gate.sh",
   "judgment",
 ]
-why = "the approval check and the deploy gate stop an unapproved panel from shipping; what counts as a new look, a live write or a deletion is a judgment"
+why = "the approval check and the deploy gate stop an unapproved panel from shipping; what counts as a new look, a live write or a built feature is a judgment"
 motive = "owner"
 
 [[ruling]]
