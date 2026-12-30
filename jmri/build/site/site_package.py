@@ -6,7 +6,8 @@
     python3 jmri/build/site/site_package.py --tracked   # write the committed copies into www/ (--only PATH)
 
 Each file sits at its path in the site. contents.json lists them and names the HART commit they were made from.
-The site build and the local preview take these files from the folder.
+The site build and the local preview take these files from the folder. It also holds what site_sources.py names:
+the listed documents, the operator logos and the remote dispatcher's profile.
 
 VIEWS are not committed (ADR-036); TRACKED are committed too. Each maps a path to the builder that returns its
 checked text or raises one of ERRORS. The two layout indexes are built once per process: the CATS index joins to
@@ -35,6 +36,7 @@ import build_layout_index  # noqa: E402
 import build_wiring_json  # noqa: E402
 import lcos_head_rules as lcos_sheets  # noqa: E402
 import png_stamp  # noqa: E402
+import site_sources  # noqa: E402
 import tables_data  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -216,7 +218,7 @@ def _commit() -> str:
 
 
 def build_folder(
-    folder: Path = FOLDER, views: dict | None = None, tracked: list[str] | None = None
+    folder: Path = FOLDER, views: dict | None = None, tracked: list[str] | None = None, sources: bool = True
 ) -> tuple[list[str], list[str]]:
     """Build the package into `folder`: (the paths written, the error of each that was not). A file an earlier build
     held and this one did not write is removed, so nothing takes it stale. A TRACKED file whose source this machine
@@ -240,6 +242,13 @@ def build_folder(
             print(f"{rel}: {err.__cause__}; the committed copy is taken")
             files = {"": (PORTAL / rel).read_bytes()}
         made += _write_files(folder, rel, files)
+    if sources:
+        copied, missing = site_sources.copy_sources(folder, ROOT)
+        made, failed = made + copied, failed + missing
+        if site_sources.build_profile(folder):
+            made.append(site_sources.PROFILE)
+        else:
+            failed.append(f"Cannot build {site_sources.PROFILE}")
     for rel in set(before) - set(made):
         (folder / rel).unlink(missing_ok=True)
     contents = {"commit": _commit(), "files": sorted(made)}

@@ -31,7 +31,7 @@ from hartlib.layout import layer_files  # noqa: E402
 from hartops import map_revision  # noqa: E402
 
 PREFS = map_revision.page_prefs()  # the main_upper section of preferences.json
-PUBLISHED = json.loads((ROOT / "www/scripts/published-files.json").read_text())
+PUBLISHED = json.loads((ROOT / "jmri/build/site/published-files.json").read_text())
 CREW = json.loads((ROOT / "www/data/crew.json").read_text())
 MAPS = ROOT / "www/crew/maps"
 FOLDER = "crew/maps/generated-sheets/"

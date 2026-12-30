@@ -101,7 +101,7 @@ The same client shows finished runs on the public site at `ai/speed-runs.html`, 
 Backstage and `ai/locomotives.html`. There it reads static JSON instead of polling
 `/api/state` (`window.SM_RECORDED` is set on that page), with a run picker, newest first, and a
 label for each run (used, superseded or not used, with the reason). The site build publishes the
-dashboard's own `static/app.js` and `static/style.css` (`www/scripts/published-files.json`), so
+dashboard's own `static/app.js` and `static/style.css` (`jmri/build/site/published-files.json`), so
 there is no second copy.
 
 Regenerate the data after a session (the logs stay outside the repo):

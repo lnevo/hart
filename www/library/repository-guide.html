@@ -246,7 +246,7 @@
           <h3>STS on the Pi</h3>
           <p>STS is the one exception to the package deploy. The Pi has its own clones of <code>sts-docker</code> and <code>sts-plugins</code>, and <code>tools/hosts/pi_sts_update.sh</code> updates them with a git pull and a rebuild. A change is tried in a sandbox, then accepted on the test copy of STS that runs beside the master copy, then sent to the Pi.</p>
           <h3>The website</h3>
-          <p><code>www/scripts/deploy_hartrailroad.sh</code> builds the site from tracked files only. It copies in the documents and pictures listed in <code>www/scripts/published-files.json</code>, so the site keeps no copies of its own. Then it resizes the photos, checks each link, and publishes. It stops if the build has far fewer pages or photos than the last one.</p>
+          <p><code>www/scripts/deploy_hartrailroad.sh</code> builds the site from tracked files only. It copies in the documents and pictures listed in <code>jmri/build/site/published-files.json</code>, so the site keeps no copies of its own. Then it resizes the photos, checks each link, and publishes. It stops if the build has far fewer pages or photos than the last one.</p>
         </section>
 
         <section id="changes" aria-labelledby="h-changes">
