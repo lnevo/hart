@@ -215,7 +215,7 @@ class Housekeeping(unittest.TestCase):
             self.job(at, "dropped", -90, state="ended", ended=NOW.isoformat(), **unstarted)
             here = mock.patch.object(project.job_record, "worktrees", return_value={"agent/claude/late"})
             live = mock.patch.object(project.session_registry, "running_sessions", return_value={"s": 1})
-            with here, live, mock.patch.object(project, "run", return_value=json.dumps([ended])):
+            with here, live, mock.patch.object(project.job_record, "pr_facts", return_value=[ended]):
                 self.assertEqual(project.job_counts(ROOT, NOW), {"lost_jobs": 1, "late_jobs": 1})
                 late = json.loads((at / "late.json").read_text())
                 self.addCleanup(time.tzset)
@@ -225,15 +225,13 @@ class Housekeeping(unittest.TestCase):
                     (at / "late.json").write_text(json.dumps(late | {"due": naive}))
                     self.assertEqual(project.job_counts(ROOT, NOW)["late_jobs"], 1, "a time with no zone is the host's")
                 time.tzset()
-            many = json.dumps([ended] * 1000)
-            for gone in ({"side_effect": MeasureError("502")}, *({"return_value": x} for x in (many, "{}", '""'))):
-                with here, live, mock.patch.object(project, "run", **gone):
-                    self.assertRaises(MeasureError, project.job_counts, ROOT, NOW)
+            with here, live, mock.patch.object(project.job_record, "pr_facts", return_value=None):
+                self.assertRaises(MeasureError, project.job_counts, ROOT, NOW)
             unknown = mock.patch.object(project.session_registry, "running_sessions", return_value=None)
-            with here, unknown, mock.patch.object(project, "run", return_value="[]"):
+            with here, unknown, mock.patch.object(project.job_record, "pr_facts", return_value=[]):
                 self.assertRaises(MeasureError, project.job_counts, ROOT, NOW)
             (at / "ahead.json").write_text("{")
-            with here, live, mock.patch.object(project, "run", return_value="[]"):
+            with here, live, mock.patch.object(project.job_record, "pr_facts", return_value=[]):
                 self.assertRaises(MeasureError, project.job_counts, ROOT, NOW)
 
     def test_a_session_file_that_cannot_be_read_gives_no_figure(self) -> None:
@@ -243,7 +241,7 @@ class Housekeeping(unittest.TestCase):
             file.write_text(json.dumps({"pid": os.getpid(), "sessionId": "s"}))
             here = mock.patch.object(project.job_record, "worktrees", return_value=set())
             env = mock.patch.dict(os.environ, {"HART_JOBS_DIR": jobs, "HART_SESSIONS_DIR": tmp})
-            with env, here, mock.patch.object(project, "run", return_value="[]"):
+            with env, here, mock.patch.object(project.job_record, "pr_facts", return_value=[]):
                 self.assertEqual(project.job_counts(ROOT, NOW), {"lost_jobs": 0, "late_jobs": 0})
                 file.write_text("{")
                 self.assertRaises(MeasureError, project.job_counts, ROOT, NOW)
@@ -311,7 +309,7 @@ class Cards(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HART_EVENTS_DIR": f"{tmp}/none"}):
             no_login = mock.patch.object(project, "run", side_effect=MeasureError("HTTP 403"))
             clean = mock.patch.object(project, "check_verdict", side_effect=lambda root, name, *_: {name: 0})
-            with no_login, clean:
+            with no_login, clean, mock.patch.object(project.job_record, "pr_facts", return_value=None):
                 got = self.score("project", project.project_measures)
         self.assertIsNone(got["value"])
         self.assertEqual(got["measures"], {"private_text_fails": 0, "private_hosts_fails": 0})

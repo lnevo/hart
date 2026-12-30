@@ -20,7 +20,6 @@ hartlib.root.use("factory/agent", "factory/audit", "factory/status", "factory/re
 import check_action_pins  # noqa: E402
 import decisions  # noqa: E402
 import events  # noqa: E402
-import github_prs  # noqa: E402
 import job_record  # noqa: E402
 import session_registry  # noqa: E402
 import worktree_list  # noqa: E402
@@ -179,17 +178,6 @@ def need_events() -> None:
         raise MeasureError("no event log on this computer")
 
 
-def prs_since(repo: Path, start: datetime, now: datetime) -> list[dict[str, Any]]:
-    found = {}
-    for term in github_prs.searches(start, now):
-        cmd = ["gh", "pr", "list", "--state", "all", "--search", term, "--limit", str(PAGE_CAP)]
-        rows = json.loads(run([*cmd, "--json", job_record.GH_FIELDS], repo))
-        if not isinstance(rows, list) or len(rows) >= PAGE_CAP:
-            raise MeasureError(f"no list, or a full one, of the pull requests for {term}")
-        found.update({r["number"]: r for r in rows})
-    return list(found.values())
-
-
 def job_counts(repo: Path, now: datetime) -> Measures:
     rows, bad = job_record.read_all()
     if not rows and not bad:
@@ -197,8 +185,10 @@ def job_counts(repo: Path, now: datetime) -> Measures:
     live = session_registry.running_sessions(strict=True)
     if bad or live is None:
         raise MeasureError(f"{len(bad)} job records not read" if bad else "the running sessions were not read")
-    begun = [job_record.local(j["started"]) for j in rows if j["state"] in job_record.OPEN]
-    jobs = job_record.with_prs(rows, prs_since(repo, min(begun, default=now), now))
+    prs = job_record.pr_facts(read=True)
+    if prs is None:
+        raise MeasureError("no list of the pull requests")
+    jobs = job_record.with_prs(rows, prs)
     trees = job_record.worktrees(repo)
     late = [j for j in jobs if j["state"] == "running" and not j["blocked_on"] and job_record.local(j["due"]) < now]
     lost = [j for j in jobs if job_record.condition(j, live, trees, now) == "lost"]

@@ -49,7 +49,7 @@ REMOTE = ("cloud", "windows")
 REMOTE_LOST = timedelta(hours=12)
 IDLE_END, LOOK_MOST = timedelta(hours=3), 20.0
 BEFORE_PR = timedelta(minutes=60)  # why: a guess for the build before the PR; set it from a week of records
-LOCK_WAIT, SYNC_EVERY, GH_TIMEOUT = 5.0, 300, 30
+LOCK_WAIT = 5.0
 # why: medians of the 200 PRs merged 12-22 to 12-26, from PR open to merge only; the build before the PR is not in them
 PR_OPEN_TO_MERGE_MINUTES = {
     "": (10, 5, 12, 19),
@@ -64,9 +64,6 @@ NAME = r"([A-Za-z0-9][\w-]*(?:\.[\w-]+)*)"
 LANE_LINE = re.compile(
     rf"(?:\A\s*Lane:?|^[ \t]*Lane:)[ \t]+{NAME}[ \t]+of[ \t]+(?:wiki/projects/)?([\w-]+)(?:\.md)?\.?[ \t\r]*$", re.M
 )
-# why: an old PR that ends today is among the last updated, not among the last opened
-GH_LIST = ("gh", "pr", "list", "--state", "all", "--search", "sort:updated-desc", "--limit", "100", "--json")
-GH_FIELDS = "number,state,headRefName,body,createdAt,mergedAt,closedAt,additions,deletions,isCrossRepository"
 
 
 class JobError(Exception):
@@ -506,19 +503,24 @@ def from_github(prs: list[Job]) -> None:
                 save(new)
 
 
+def pr_facts(read: bool = False) -> list[Job] | None:
+    """The PRs the portal saved; with none new enough, GitHub's when read is set (1 to 60 seconds), or else None."""
+    hartlib.root.use("factory/status", root=hartlib.root.find_root(__file__))  # why: the copy make land runs lacks it
+    import github_prs  # noqa: PLC0415
+    from work_model import DAYS  # noqa: PLC0415
+
+    root = str(hartlib.root.REPO_ROOT)
+    found: list[Job] | None = github_prs.latest(now(), DAYS, root) if read else github_prs.cached(now())
+    return found
+
+
 @quiet
 def sync() -> None:
-    stamp = folder() / ".sync"
-    recent = stamp.exists() and time.time() - stamp.stat().st_mtime < SYNC_EVERY
-    if recent or not any(j["state"] in OPEN for j in read_all()[0]):
+    if not any(j["state"] in OPEN for j in read_all()[0]):
         return
-    stamp.touch()
-    root = hartlib.root.REPO_ROOT
-    listed = subprocess.run(
-        [*GH_LIST, GH_FIELDS], cwd=root, capture_output=True, text=True, timeout=GH_TIMEOUT, check=True
-    )
-    from_github(json.loads(listed.stdout))
-    end_stale(main_checkout())
+    if (prs := pr_facts(read=True)) is not None:
+        from_github(prs)
+        end_stale(main_checkout())
 
 
 def condition(job: Job, live: Collection[str] | None, trees: Collection[str], at: datetime) -> str:
@@ -617,18 +619,22 @@ def block(why: str, kind: str) -> None:
 
 def show() -> None:
     every, bad = records()  # why: one read, so a job that starts meanwhile is in one of the two lists
-    jobs, line = [j for j in every if j["started"]], waiting(every)
+    prs = pr_facts()
+    jobs, line = with_prs([j for j in every if j["started"]], prs or []), waiting(every)
+    states = {p["number"]: " draft" if p.get("isDraft") else f" {p['state'].lower()}" for p in prs or []}
     live, trees, at = session_registry.running_sessions(), worktrees(main_checkout()), now()
     still = [j for j in jobs if j["state"] in OPEN]
     for j in sorted(still, key=lambda j: j["due"]):
         state = condition(j, live, trees, at) or (f"blocked: {j['blocked_on']['kind']}" if j["blocked_on"] else "")
-        pr = f" (PR {j['pr']})" if j["pr"] else ""
+        pr = f" (PR {j['pr']}{states.get(j['pr'], '')})" if j["pr"] else ""
         print(f"{j['id']:<28} {state or j['state']:<16} due {local(j['due']):%H:%M}  {j['title']}{pr}")
     for n, j in enumerate(line, 1):
         more = [f"to {j['to']}"] * bool(j["to"]) + [f"JOB {j['remote']}"] * bool(j["remote"])
         more += [f"next: {j['next']}"] * bool(j["next"])
         print(f"{j['id']:<28} {f'waiting {n}':<16} {'; '.join([j['title'], *more])}")
     print(f"{len(still)} open, {len(line)} waiting, {len(jobs) - len(still)} ended")
+    if prs is None:
+        print("PR facts are not current: no PR list saved in the last 5 minutes")
     for name in bad:
         print(f"bad record skipped: {name}")
 
