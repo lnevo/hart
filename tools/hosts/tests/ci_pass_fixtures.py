@@ -1,14 +1,8 @@
-"""tools/hosts/deploy/ci_pass.py: the gate skips G4 only on CI's full passing check.sh run for the exact commit shipped.
-
-Each test builds a throwaway git repo (its origin a GitHub URL) and answers gh with canned GitHub API replies; nothing
-reaches GitHub. The API replies follow the shapes of a real main push run (2026-11-24, run 45488560774); the job
-log (fixtures/ci_pass/shard_pass.txt) is a real one, shard 1/3 of run 47469331483, the first run of check.sh with
-every job run each time (ADR-037, amendment of 2026-12-04); the tests edit copies of it, one failure each.
-"""
+"""What the ci_pass.py and ci_wait.py tests share: a throwaway git repo whose origin is a GitHub URL, and canned GitHub
+API replies in the shape of a real main push run, so nothing reaches GitHub."""
 
 from __future__ import annotations
 
-import io
 import json
 import shutil
 import subprocess
@@ -16,7 +10,6 @@ import sys
 import tempfile
 import unittest
 import unittest.mock
-from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any
 
@@ -29,11 +22,10 @@ from hartlib import root  # noqa: E402
 ROOT = root.REPO_ROOT
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
     root.use("tools/hosts/deploy")
-    import ci_pass
+    import ci_pass  # noqa: F401
 
 SLUG = "owner/repo"
 RUN_ID = 111
-JOB_ID = 222
 
 
 def git(repo: Path, *args: str) -> str:
@@ -46,93 +38,13 @@ def git(repo: Path, *args: str) -> str:
     ).stdout.strip()
 
 
-FIXTURES = Path(__file__).resolve().parent / "fixtures/ci_pass"
-# The plugin commit pinned at 5beabc16, the commit of the real log in shard_pass.txt (its tables job printed
-# "plugin: submodule at 2437afd5"); each test repo pins it too.
-PIN = "2437afd5912d37adc19b284638e822f335464c2e"
-TABLES = "--- panels-tables (3s)"
-PLUGIN_LINE = "plugin: submodule at 2437afd5"
-
-
-def fixture(name: str) -> str:
-    """A job log as GitHub serves it. shard_pass.txt is check.yml run 47469331483 (job 145513890761, shard 1/3, the
-    pull request run of 13e3913e, 2026-12-05 UTC), trimmed: the log's first three lines, the check.sh step from its
-    start (env block, the panels-<step> jobs, the Layout Editor job, phase02 and tables-browser), its last job (mypy)
-    and "ALL PASSED", and the step after it. Each job's fold and its stop-commands lines (token masked) are as
-    GitHub served them."""
-    return (FIXTURES / name).read_text(encoding="utf-8")
-
-
-def edited(old: str, new: str, name: str = "shard_pass.txt") -> str:
-    """The fixture with `old` (which must be in it, once) replaced by `new`."""
-    text = fixture(name)
-    assert text.count(old) == 1, f"{name} holds {text.count(old)} copies of {old!r}, not one"
-    return text.replace(old, new)
-
-
-def unfolded(log: str) -> str:
-    """The log without check.sh's job folds: each "##[group]<name> (Ns, passed)" line of the check.sh step and the
-    "##[endgroup]" closing it, as check.sh prints outside CI. The env block's "##[endgroup]" stays."""
-    out, in_step, env_closed = [], False, False
-    for raw in log.splitlines(keepends=True):
-        at = ci_pass.LOG_TIME.match(raw)
-        line = raw[len(at.group(0)) if at else 0 :].rstrip("\r\n")
-        if line == f"##[group]{ci_pass.CHECK_STEP}":
-            in_step = True
-        elif in_step and line.startswith("##[group]") and not ci_pass.JOB_FOLD.fullmatch(line):
-            in_step = False
-        if in_step and line == ci_pass.FOLD_END and not env_closed:
-            env_closed = True
-        elif in_step and (line == ci_pass.FOLD_END or ci_pass.JOB_FOLD.fullmatch(line)):
-            continue
-        out.append(raw)
-    return "".join(out)
-
-
-def job_block(log: str, name: str) -> str:
-    """A job's lines in the log: from its "##[group]<name> (" fold to the "##[endgroup]" line closing it."""
-    at = log.index(f"##[group]{name} (")
-    start = log.rindex("\n", 0, at) + 1
-    end = log.index("##[endgroup]\n", at) + len("##[endgroup]\n")
-    return log[start:end]
-
-
-CHECK_ID = 220
-
-
-def check_one(log: str) -> None:
-    ci_pass.check_tables(log, PIN)
-
-
 class FakeGitHub:
-    """Answers the four gh calls ci_pass makes; each reply can be replaced, or set to an exception, per test."""
+    """Answers the runs list, the one gh call ci_pass makes; the reply can be replaced, or set to an exception."""
 
     def __init__(self, sha: str) -> None:
         self.sha = sha
         self.calls: list[list[str]] = []
         self.runs: dict[str, Any] = {"total_count": 1, "workflow_runs": [self.run()]}
-        self.jobs: dict[str, Any] = {
-            "total_count": 2,
-            "jobs": [
-                {
-                    "id": JOB_ID,
-                    "name": "checks",
-                    "head_sha": sha,
-                    "status": "completed",
-                    "conclusion": "success",
-                    "steps": [{"name": "Run ./factory/check.sh", "conclusion": "success"}],
-                },
-                {
-                    "id": CHECK_ID,
-                    "name": "check",
-                    "head_sha": sha,
-                    "status": "completed",
-                    "conclusion": "success",
-                    "steps": [{"name": "The guards and the checks passed", "conclusion": "success"}],
-                },
-            ],
-        }
-        self.log = fixture("shard_pass.txt")
         self.fail: dict[str, Exception] = {}
 
     def run(self, **over) -> dict:
@@ -151,42 +63,22 @@ class FakeGitHub:
 
     def __call__(self, args: list[str], timeout: int) -> str:
         self.calls.append(args)
-        path = next(a for a in args if a.startswith("repos/"))
-        for name, reply in (
-            ("/workflows/check.yml/runs", self.runs),
-            (f"/runs/{RUN_ID}/jobs", self.jobs),
-            (f"/jobs/{JOB_ID}/logs", self.log),
-        ):
-            if path.endswith(name):
-                if name in self.fail:
-                    raise self.fail[name]
-                return reply if isinstance(reply, str) else json.dumps(reply)
-        raise AssertionError(f"unexpected gh call: {args}")
+        name = "/workflows/check.yml/runs"
+        if not next(a for a in args if a.startswith("repos/")).endswith(name):
+            raise AssertionError(f"unexpected gh call: {args}")
+        if name in self.fail:
+            raise self.fail[name]
+        return self.runs if isinstance(self.runs, str) else json.dumps(self.runs)
 
 
 class GhRepoCase(unittest.TestCase):
-    """A throwaway repo pinning the plugin, its origin on GitHub, and a FakeGitHub for its one commit."""
+    """A throwaway repo with its origin on GitHub, and a FakeGitHub for its one commit."""
 
     def setUp(self) -> None:
         self.repo = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.repo, True)
         git(self.repo, "init", "-q", "-b", "main")
-        git(self.repo, "update-index", "--add", "--cacheinfo", f"160000,{PIN},{ci_pass.PLUGIN}")
-        git(self.repo, "commit", "-q", "-m", "first, pinning the plugin")
-        (self.repo / ci_pass.PLUGIN).mkdir(parents=True)  # an unpopulated submodule: git status lists nothing
+        git(self.repo, "commit", "-q", "--allow-empty", "-m", "first")
         git(self.repo, "remote", "add", "origin", f"https://github.com/{SLUG}.git")
         self.sha = git(self.repo, "rev-parse", "HEAD")
         self.gh = FakeGitHub(self.sha)
-
-    def verdict(self, sha: str | None = None) -> tuple[int, str]:
-        out, err = io.StringIO(), io.StringIO()
-        with redirect_stdout(out), redirect_stderr(err):
-            rc = ci_pass.main(["--commit", sha or self.sha], root=self.repo, gh=self.gh)
-        return rc, out.getvalue() + err.getvalue()
-
-    def assert_runs_g4(self, text: str, lead: str = "no CI pass") -> str:
-        rc, out = self.verdict()
-        self.assertEqual(1, rc, out)
-        self.assertTrue(out.startswith(f"ran G4: {lead} for {self.sha[:12]}: "), out)
-        self.assertIn(text, out)
-        return out

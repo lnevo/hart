@@ -17,14 +17,12 @@
 #   G1  one ssh no-op to each host named
 #   G2  the Pi's unpulled files (Operations Pro files, a PanelPro Store, the DecoderPro roster)
 #   G3  the panel audit          G4  tables.xml is what the generator writes     G5  the Digicon mast check
-#       (G3 and G4 are skipped for a real deploy to a host when CI's full check.sh pass covers the commit shipped:
-#       ci_pass.py; it says which way it went. A redeploy runs G3.)
 #   G6  the Mac's own Store check
 #   G7  a trial staging into a folder that is thrown away (a real deploy to a host only)
 #   G8  Windows can take the package: scp and tar here, a temp folder and tar there (ssh read-only)
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
-# main_not_red (G0c) and g4_covered_by_ci (G3, G4): the two CI questions
+# main_not_red (G0c)
 source "$DEPLOY_STEPS_DIR/gate_ci.sh"
 DO_MAC_WEB=0
 CHECK_ONLY=0
@@ -112,19 +110,9 @@ if [[ "$CHECK_ONLY" -eq 1 ]]; then
 fi
 
 deploy_phase gate-g3-g4-tables
-# Asked once, for G3 and G4. A redeploy does not ask: it runs G3, and G4's own branch below says why it does not.
-TABLES_BUILD="$ROOT/jmri/build/schematic/build_tables.py"
-ci_covered=0
-if [[ -n "$TABLES" && -f "$TABLES_BUILD" && -z "${HART_REDEPLOY_FROM:-}" ]] && g4_covered_by_ci; then
-  ci_covered=1
-fi
-
 # ---- G3: the panel audit ----
 PANEL_AUDIT="$ROOT/jmri/layouts/hart/scripts/audit_panel_contracts.py"
-if [[ -n "$TABLES" && -f "$PANEL_AUDIT" ]] && (( ci_covered )); then
-  # CI's full check.sh pass ran the same --strict audit on this commit (check_layout_runner.py)
-  echo "skipped G3: the same CI full pass covers the panel audit"
-elif [[ -n "$TABLES" && -f "$PANEL_AUDIT" ]]; then
+if [[ -n "$TABLES" && -f "$PANEL_AUDIT" ]]; then
   # The audit places masts by the schematic-maps plugin's slot rule (the submodule, or SCHEMATIC_PLUGIN, which
   # redeploy_commit.sh sets). Stop here with the fix rather than fail inside the audit.
   if [[ -z "${SCHEMATIC_PLUGIN:-}" && ! -f "$ROOT/external/model-railroad-skills/plugins/schematic-maps/schematic/slots.py" ]]; then
@@ -137,19 +125,15 @@ fi
 # ---- G4: tables.xml is generated (ADR-029, R9c): ship it only when it is what build_tables.py writes from its
 # sources, and with the Digicon masts' Signal Mast Logic stored disabled. A redeploy of a commit before R9c has no
 # generator.
+TABLES_BUILD="$ROOT/jmri/build/schematic/build_tables.py"
 if [[ -n "$TABLES" && -f "$TABLES_BUILD" && -n "${HART_REDEPLOY_FROM:-}" ]]; then
   # A redeploy runs this script from an old commit's worktree with the checkout's plugin (redeploy_commit.sh), so
   # a regeneration would draw with another plugin than the commit's and read STALE falsely: the commit's tables.xml
   # was checked when it was committed. The Digicon check below still runs.
   echo "Redeploy of an older commit: not regenerating tables.xml to check it (it was checked when committed); the Digicon check still runs."
 elif [[ -n "$TABLES" && -f "$TABLES_BUILD" ]]; then
-  # A real deploy to a host ships origin/main itself (G0b), and CI ran the full check.sh, the same
-  # build_tables.py --check included, on that commit: ci_pass.py reads that record and the regeneration is skipped
-  # when it covers the exact commit and clean checkout shipped. Any doubt runs G4.
   tables_rc=0
-  if (( ! ci_covered )); then
-    SCHEMATIC_REQUIRED=1 "$PY" "$TABLES_BUILD" --check || tables_rc=$?
-  fi
+  SCHEMATIC_REQUIRED=1 "$PY" "$TABLES_BUILD" --check || tables_rc=$?
   if (( tables_rc == 3 )); then
     echo "STOP: the tables check needs the schematic-maps plugin at its pin: run git submodule update --init external/model-railroad-skills, or set SCHEMATIC_PLUGIN. Nothing was sent to any host." >&2
     exit 1
