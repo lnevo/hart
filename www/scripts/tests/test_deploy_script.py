@@ -297,11 +297,11 @@ exit 1
                 self.assertNotIn(loose, sent)
         self.assertFalse((self.tmp / "built").exists())  # the site build never ran
         self.assertTrue(self.lock.exists())  # the site deploy's lock is left alone
-        # why: report cards are not scored (D1224-86e7); the cron run starts no daily scoring and says nothing of it
+        # why: report cards are not scored; the cron run starts no daily scoring and says nothing of it
         self.assertNotIn("daily run", done.stderr)
 
     def test_portal_cron_skips_the_build_while_its_inputs_are_unchanged(self):
-        # why: D1220-2b96 A; factory/agent/portal_skip.py exits 3 and the run ends before the build and the upload
+        # why: factory/agent/portal_skip.py exits 3 and the run ends before the build and the upload
         self.portal_stubs()
         link = self.repo / SKIP.relative_to(hartlib.root.REPO_ROOT)
         link.parent.mkdir(parents=True, exist_ok=True)

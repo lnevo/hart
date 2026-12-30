@@ -5,7 +5,7 @@ Safety, live writes, new looks, and removing data or a built feature always go t
 - **Ask** with `make ask PROJECT=<slug or unowned> Q="..." OPTIONS="recommended|other"`. Add what he needs to pick: `WHY=`, `CONTEXT=` or `CONTEXT_FILE=`, `LINKS=`, `CONFIDENCE=`. The question shows in his tray at `https://www.hartrailroad.com/admin/#decisions`, and the lead also asks it in its own window.
 - **Do not wait.** Go on with work the question does not block.
 - **Record** the reply with `make answer ID=<id> PICK=<letter>` before acting on it. A decision made in chat with no question is `make decided PROJECT=<slug> Q="..." D="..."`.
-- **Look first.** `make decisions FIND=<word>` searches past decisions and rulings; the newest wins, and you cite its id.
+- **Look first.** `make decisions FIND=<word>` searches past decisions and rulings, so you do not ask him twice. The records are history, not rules.
 - **A request for more info** on a question shows by itself with the command to answer it. A note saved with no pick is a comment, and the question stays open.
 - When an answer contradicts the record, or seems meant for other work, ask before switching.
 

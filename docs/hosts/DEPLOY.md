@@ -22,7 +22,7 @@ A deploy to the Pi or Windows ships `origin/main` itself: it fetches `origin/mai
 
 A deploy or `--dry-run` to the Pi or Windows stops before any ssh when the commit's push run of `check.yml` on main ended failure, cancelled or timed out (owner 2026-11-27): `STOP: main is red: ... (<run URL>). Fix forward or revert first`. A run still going, no push run for the commit yet, another ending or a GitHub error (gh missing, logged out, a timeout, an odd answer) do not block, and a pass goes on; the gate prints a `main red check:` line saying which, naming the error. `--check-only`, `--stage-only`, a Mac-only run and a redeploy do not ask. `python3 tools/hosts/deploy/ci_pass.py --main-red --commit $(git rev-parse HEAD)` shows the answer without deploying. The website deploy has the same check before its build and upload.
 
-When to wait for a run still going (owner decision D1214-1fbf, `tools/hosts/deploy/ci_wait.py`):
+When to wait for a run still going (the owner's choice, `tools/hosts/deploy/ci_wait.py`):
 
 - A real deploy to the Pi or Windows waits for the commit's push run to finish, saying so every two minutes, then stops if it ended red. A run still going after `HART_CI_WAIT_MINUTES` (30) stops the deploy: `STOP: main's push run ... is still in_progress after 30 min`. No run after 90 seconds, or GitHub not answering, does not block. `python3 tools/hosts/deploy/ci_wait.py --commit $(git rev-parse HEAD)` waits the same way without deploying.
 - A dry run never waits. Windows waits too, because a PR can be merged before main's run ends.
@@ -70,7 +70,7 @@ The gate runs the panel audit (G3) and the `tables.xml` regeneration (`build_tab
 
 `www/scripts/deploy_hartrailroad.sh` builds with `prepare_site.py`, checks links with `check_portal_build.py`, then rsyncs with `--delete`. The build needs the gitignored originals in `media/` and `ops/car-cards/`; only the main checkout has them, and `make wt` links both into a new worktree. Without them photos are stripped and the run stops at the `--require-mirrors` check, which `--force` does not skip. It also needs `ops/hart-ops/operator_logos/`, a real rsync on the Mac (`brew install rsync`) or `HART_WEB_HOST` and `HART_WEB_DOCROOT` (values in the owner's private notes, `private/web-server/` in the main checkout only). It has the G0c main-red check before the build and the upload. It needs no owner go per deploy (R1), and the operating flag does not apply to it: the script reads no flag. Untracked files are not published; uncommitted changes only give a warning.
 
-The website deploys itself after a merge: once main's push run passes and the merge changed a file the site build reads, `www/` or railroad data (`deploy_inputs` in `factory/audit/portal_inputs.py`, tests aside), `make land-wait` runs `deploy_hartrailroad.sh` (owner decision D1222-2def, widened 2026-12-29; `factory/ship_merge.py`). The Pi and Windows are never deployed that way. Test files do not make a layout deploy due (`live_paths.py`).
+The website deploys itself after a merge: once main's push run passes and the merge changed a file the site build reads, `www/` or railroad data (`deploy_inputs` in `factory/audit/portal_inputs.py`, tests aside), `make land-wait` runs `deploy_hartrailroad.sh` (the owner's choice, widened 2026-12-29; `factory/ship_merge.py`). The Pi and Windows are never deployed that way. Test files do not make a layout deploy due (`live_paths.py`).
 
 ## Sources
 

@@ -48,7 +48,7 @@ The project timeline cuts out any gap of more than 90 minutes with no lane on it
 
 ## Closing a project
 
-`make close-project PROJECT=<page>` (`factory/agent/project_close.py`) asks for a retro only with `RETRO=miss|incident|owner` (a missed definition of done, an incident or the owner's ask) or when the page already has one (owner D1213-8412). It then checks the `## Retro` section's two parts:
+`make close-project PROJECT=<page>` (`factory/agent/project_close.py`) asks for a retro only with `RETRO=miss|incident|owner` (a missed definition of done, an incident or the owner's ask) or when the page already has one (owner). It then checks the `## Retro` section's two parts:
 
 - "What worked:" with at least one bullet.
 - "What to fix" with at most 3 bullets, each naming a lane id (such as `P-L45`), a PR (`#N`) or `none`. A lesson becomes work, not a new prose rule; other lessons go in [`wiki/lessons.md`](../../../wiki/lessons.md).

@@ -33,7 +33,7 @@ HANDOVER = """# Handover
 ## Goal
 Ship the clear-session proof of concept.
 ## Decisions
-- D1214-a2b3: proof of concept, off by default
+- Proof of concept, off by default
 ## Open PRs
 - #2600 clear-session
 ## Next step

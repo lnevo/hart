@@ -23,8 +23,8 @@ import orient_pages  # noqa: E402
 from project_pages import PROJECTS, ROOT, LaneError, page_text, require_project  # noqa: E402
 
 # why: a lesson becomes a lane or a PR, not a new prose rule (wiki/projects/process-reset.md, "each fix a lane")
-# why: owner D1213-8412: a retro only on a missed definition of done, an incident or an owner ask; at most 3 fixes
-# why: every other lesson is a line in wiki/lessons.md, reviewed monthly (D1213-6e87), never a loose end
+# why: the owner's choice: a retro only on a missed definition of done, an incident or an owner ask; at most 3 fixes
+# why: every other lesson is a line in wiki/lessons.md, reviewed monthly, never a loose end
 RETRO_WHY = ("miss", "incident", "owner")
 MAX_FIXES = 3
 LESSONS = "wiki/lessons.md"

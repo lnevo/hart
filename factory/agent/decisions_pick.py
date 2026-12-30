@@ -208,7 +208,7 @@ def lines(results: list[Result]) -> list[str]:
         if r.how == "already answered":
             out.append(f"{r.id} was already answered ({r.pick}); this pick was not recorded")
             continue
-        out.append(f"Owner pick recorded as {r.id} ({r.how}): {r.pick}. {r.option}; cite {r.id} in hand-offs and PRs")
+        out.append(f"Owner pick recorded as {r.id} ({r.how}): {r.pick}. {r.option}")
         if r.left:
             out.append(f'  {r.left} stays waiting: make answer ID={r.left} PICK=<letter> NOTE="<the owner\'s words>"')
     return out

@@ -33,7 +33,7 @@ tools/env/hart.env
 .pages-dist/
 .deploy-manifest.json
 
-# Views built where they are used, not committed (ADR-036); the two pipeline map pages are no longer built (D1224-4213)
+# Views built where they are used, not committed (ADR-036); the two pipeline map pages are no longer built
 # and stay ignored for checkouts that still hold a copy
 /docs/pipeline-map/index.html
 /www/library/pipeline-map.html

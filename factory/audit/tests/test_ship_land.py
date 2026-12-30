@@ -543,7 +543,7 @@ class LandCase(unittest.TestCase):
             "worktree: PR branch unknown, none removed",
             "main checkout: fast-forwarded 1 commit(s) to origin/main; build-times feed refreshed",
             "golden warm: skipped, golden_warm.py is missing",
-            f"site deploy: deployed {sha[:12]} (owner decision D1222-2def)",
+            f"site deploy: deployed {sha[:12]}",
             f"land of #5 ended with exit 0: merged {sha}, main green",
         ]
         said = [ln for ln in out.getvalue().splitlines() if not ln.startswith("submodule pins: ")]  # why: none here

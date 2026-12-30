@@ -1,4 +1,4 @@
-"""The website deploy's wait list (site_wait.py, ci_wait.py --site): owner decision D1214-1fbf."""
+"""The website deploy's wait list (site_wait.py, ci_wait.py --site): the owner's choice."""
 
 from __future__ import annotations
 
