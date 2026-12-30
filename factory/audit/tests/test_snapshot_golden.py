@@ -357,6 +357,12 @@ class KindsTest(ContractCase):
                 "site/behind/wiring.html",
                 "site/data/wiring-inventory.json",
             ),
+            layout + "data/schematic/lcos_nodes.csv": (
+                "outputs/docs/wiring/Wiring_Schematic.pptx",
+                "outputs/www/data/wiring-inventory.json",
+                "site/behind/wiring.html",
+                "site/data/wiring-inventory.json",
+            ),
             "tools/hartlib/src/hartlib/layout/wiring.py": (
                 "outputs/docs/wiring/lcos/lcos_signal_manager_config_plan.xlsx",
                 "outputs/www/data/wiring-inventory.json",

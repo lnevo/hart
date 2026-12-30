@@ -390,24 +390,28 @@ name = "source"
 paths = ["outputs/www/data/layout-index.json", "site/data/layout-index.json"]
 source = ["www/assets/layout/HART_le_schematic.png", "jmri/layouts/hart/output/tables.xml"]
 
-# source: the wiring inventory may also differ when the PR's diff touches write_inventory.py or hartlib's wiring.py.
-# Before the kind below that frees the same paths for the tables file alone.
-# why: write_inventory.py words each node's location, and wiring.py each wired head's place
+# source: the wiring inventory may also differ when the PR's diff touches write_inventory.py, hartlib's wiring.py or the
+# node list lcos_nodes.csv. Before the kind below that frees the same paths for the tables file alone.
+# why: write_inventory.py words each node's location, and wiring.py each wired head's place; it lists every node
 [[kind]]
 name = "source"
 paths = ["outputs/www/data/wiring-inventory.json", "site/data/wiring-inventory.json"]
 source = [
   "jmri/layouts/hart/output/tables.xml", "docs/wiring/scripts/write_inventory.py",
-  "tools/hartlib/src/hartlib/layout/wiring.py",
+  "tools/hartlib/src/hartlib/layout/wiring.py", "jmri/layouts/hart/data/schematic/lcos_nodes.csv",
 ]
 
-# source: the wiring page may also differ when the PR's diff touches write_inventory.py. Before the next kind, which
-# frees the same path for the tables file alone.
-# why: its no-JS table prints the level from each node's location; it prints no head's place, so wiring.py is not listed
+# source: the wiring page may also differ when the PR's diff touches write_inventory.py or lcos_nodes.csv. Before the
+# next kind, which frees the same path for the tables file alone.
+# why: its no-JS table has a row per node, with the level from its location; it prints no head's place, so wiring.py is
+# why: not listed
 [[kind]]
 name = "source"
 paths = ["site/behind/wiring.html"]
-source = ["jmri/layouts/hart/output/tables.xml", "docs/wiring/scripts/write_inventory.py"]
+source = [
+  "jmri/layouts/hart/output/tables.xml", "docs/wiring/scripts/write_inventory.py",
+  "jmri/layouts/hart/data/schematic/lcos_nodes.csv",
+]
 
 # source: the other crew maps, layout indexes and pages built from the tables file may differ when the PR's diff
 # touches it. tables-browser.json is read from it alone; roster/index.html is the no-JS table of layout-index.json,
@@ -449,14 +453,16 @@ paths = [
 source = ["docs/wiring/scripts/lcos_head_ports.py", "jmri/layouts/hart/data/schematic/sml_resolved.json"]
 
 # source: the wiring deck names the planned heads from the head tables of docs/wiring/README.md (write_inventory.py,
-# head_plan.py), so it may differ when the PR's diff touches that file or write_inventory.py; otherwise its zip members
-# must match. It also reads the devices CSVs and wiring.csv, which are not listed. Ahead of the zip kind, since the first
-# kind whose glob matches wins.
-# why: write_inventory.py words each node's place ("West - Main"), which the deck prints
+# head_plan.py), so it may differ when the PR's diff touches that file, write_inventory.py or lcos_nodes.csv; otherwise
+# its zip members must match. It also reads the devices CSVs and wiring.csv, which are not listed. Ahead of the zip kind,
+# since the first kind whose glob matches wins.
+# why: write_inventory.py words each node's place ("West - Main"), which the deck prints; the deck has a slide per node
 [[kind]]
 name = "source"
 paths = ["outputs/docs/wiring/Wiring_Schematic.pptx"]
-source = ["docs/wiring/README.md", "docs/wiring/scripts/write_inventory.py"]
+source = [
+  "docs/wiring/README.md", "docs/wiring/scripts/write_inventory.py", "jmri/layouts/hart/data/schematic/lcos_nodes.csv",
+]
 
 # source: the LCOS signal plan may differ when the PR's diff touches hartlib's wiring.py; otherwise its zip members must
 # match. Ahead of the zip kind, since the first kind whose glob matches wins.
