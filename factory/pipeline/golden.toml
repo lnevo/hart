@@ -244,6 +244,12 @@ paths = [
 ]
 source = ["ops/hart-ops/publications/local_station_maps/east_end.py"]
 
+# source: and the two Shenango Word files, written by render_shenango_station_map.py.
+[[kind]]
+name = "source"
+paths = ["outputs/docs/ops/Neville_Island_Station_Map_Shenango*.docx"]
+source = ["ops/station_maps/scripts/render_shenango_station_map.py"]
+
 # source: and the whole railroad map, drawn by rebuild_station_map_full.py.
 [[kind]]
 name = "source"
@@ -451,15 +457,21 @@ source = [
   "jmri/layouts/hart/data/schematic/lcos_nodes.csv",
 ]
 
-# source: the other crew maps, layout indexes and pages built from the tables file may differ when the PR's diff
+# source: the other crew maps may differ when the PR's diff touches the tables file, or crew.json, whose track lists and
+# switch notes their no-JS copies show. After names, so the photos under site/crew/maps/ are still compared by name.
+[[kind]]
+name = "source"
+paths = ["site/crew/maps/**"]
+source = ["jmri/layouts/hart/output/tables.xml", "ops/hart-ops/data/crew.json"]
+
+# source: the layout indexes and pages built from the tables file may differ when the PR's diff
 # touches it. tables-browser.json is read from it alone; roster/index.html is the no-JS table of layout-index.json,
 # and behind/wiring.html the no-JS table of wiring-inventory.json (portal_nojs_wiring.py).
-# After names, so the photos under site/crew/maps/ are still compared by name.
 [[kind]]
 name = "source"
 paths = [
   "outputs/www/data/layout-index*.json",
-  "outputs/www/data/wiring-inventory.json", "site/crew/maps/**", "site/behind/tables-file.html",
+  "outputs/www/data/wiring-inventory.json", "site/behind/tables-file.html",
   "site/layout/index.html", "site/data/crew.json", "site/data/layout-index*.json", "site/data/publications.json",
   "site/data/wiring-inventory.json", "outputs/www/data/tables-browser.json", "site/data/tables-browser.json",
   "site/roster/index.html", "site/behind/wiring.html",
