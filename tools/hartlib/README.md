@@ -55,7 +55,7 @@ Why not `pip install -e`:
 
 `hartlib.core` holds the modules that name no domain folder and import nothing of hartlib outside Core (ADR-044):
 `errors`, `files`, `fingerprint` and `paths`. `hartlib.root` keeps its name for the bootstrap and counts as Core where it is;
-`tests/test_core.py` checks both. Code imports `hartlib.core.<module>`; the old flat names are gone (W3's last PR).
+`tests/test_core.py` checks both. Code imports `hartlib.core.<module>`.
 
 `hartops` is Operations' package, in `ops/lib/hartops/` and not in this folder (ADR-044 amendment of 2026-12-12). Its
 modules are `operations`, `sts_rows`, `sts_car_codes`, `spot_waybills`, `waybill_inventory`, `paths` and `map_revision`,
@@ -603,7 +603,7 @@ and stops with `CoordinatorError` (a `ValueError`) when the tuple is missing, gi
 name that is not a module name or a module with no `.py` beside the script. `files()` is the script then each module,
 and `source()` their text joined in that order, for the checks that read the code as text
 (`le_names.lcos_rule`) and the test
-that every deploy list ships each module (`tools/hosts/tests/test_coordinator_shipping.py`).
+that every package ships each module (`tools/hosts/tests/test_deploy_stage.py`).
 `jmri/layouts/hart/scripts/panel_status.py` lists its parts the same way in `PARTS` (each imported as a module
 through the shared loader `jmri/scripts/jython_siblings.py`): `sibling_modules(PANEL_STATUS)`, or `panel_status_parts()`, reads that tuple, and
 `files(PANEL_STATUS)` and `source(PANEL_STATUS)` work as for the coordinator. `TUPLE_NAMES` maps each script to its

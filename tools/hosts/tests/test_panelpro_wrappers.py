@@ -6,7 +6,7 @@ profile, and a PATH of plain tools only (no MQTT client), so nothing reaches the
 ~/JMRI_UserFiles, the repo's tables or a broker. HART_GUARD_JMRI_RUNNING=0 (hartlib's override)
 hides any real JMRI or CATS on this machine from the "already running" check.
 
-The cleanup tests (stops, signals, SIGKILL and restore) are in test_panelpro_wrappers_cleanup.py (split for size,
+The cleanup tests (success, timeout and restore) are in test_panelpro_wrappers_cleanup.py (split for size,
 2026-11-26), which imports the sandbox from here.
 """
 
@@ -100,8 +100,7 @@ TABLES = """\
 
 # Stands in for PanelPro.app/Contents/MacOS/StartJMRI. It saves the profile as JMRI would read it
 # and its environment, then either quits without a marker (FAKE_MODE=exit) or starts a "java"
-# that sleeps (FAKE_MODE=hang; FAKE_IGNORE_TERM=1 makes it ignore SIGTERM) and waits on it
-# (FAKE_MODE=detach: quits a second after java started, leaving java running).
+# that sleeps (FAKE_MODE=hang; FAKE_IGNORE_TERM=1 makes it ignore SIGTERM) and waits on it.
 # FAKE_MARKER_FROM names the variable holding the marker path: it writes an ok marker first, and
 # FAKE_MODE=marker then quits cleanly as JMRI does after the script's System.exit.
 FAKE_STARTJMRI = """\
@@ -134,7 +133,7 @@ if [[ -n "${FAKE_MARKER_FROM:-}" ]]; then
   printf 'ok\nfake detail\n' > "${!FAKE_MARKER_FROM}"
 fi
 [[ "$FAKE_MODE" == marker ]] && exit 0
-if [[ "$FAKE_MODE" == hang || "$FAKE_MODE" == detach ]]; then
+if [[ "$FAKE_MODE" == hang ]]; then
   python3 -c '
 import os, signal, sys, time
 if sys.argv[2] == "1":
@@ -143,11 +142,6 @@ open(sys.argv[1] + ".tmp", "w").write(str(os.getpid()))
 os.rename(sys.argv[1] + ".tmp", sys.argv[1])
 time.sleep(600)
 ' "$FAKE_STATE/java.pid" "${FAKE_IGNORE_TERM:-0}" "-Dorg.jmri.profile=$2" &
-  if [[ "$FAKE_MODE" == detach ]]; then
-    while [[ ! -f "$FAKE_STATE/java.pid" ]]; do sleep 0.1; done
-    sleep 1          # the wrapper's wait finds java as this launcher's child, then the launcher is gone
-    exit 0
-  fi
   wait
 fi
 exit 3

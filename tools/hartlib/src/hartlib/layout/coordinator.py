@@ -4,7 +4,7 @@ signal_coordinator.py names its sibling modules in its SIBLING_MODULES tuple and
 parts in its PARTS tuple; each imports them, in that order, as modules from the jython folder it is installed in,
 through the shared loader jmri/scripts/jython_siblings.py. Each tuple is the one list for its script: the checks
 that read the scripts' source (cats/scripts/tests) and the test that
-every deploy list ships each part (tools/hosts/tests/test_coordinator_shipping.py) read it here. The scripts are
+every package ships each part (tools/hosts/tests/test_deploy_stage.py) read it here. The scripts are
 Jython and import jmri, so each tuple is read from the script's source text.
 
 One sibling module, sml_lcos.py (LCOS_RULE), imports nothing but re: lcos_rule loads it in CPython, so the Layout
