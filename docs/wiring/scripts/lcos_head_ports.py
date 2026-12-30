@@ -39,7 +39,7 @@ def head_ports(key: tuple[str, str], name: str, inp: Inputs) -> tuple[str | None
                 port: {"pin": f"{node}-{ou}", "port": port_index(f"{node}-{ou}")} for port, ou in zip("ABC", plan.ports)
             },
         }
-    if dev:  # one to three pins, R then Y then G: only the lamps the head lights (hartlib.layout.head_lamps)
+    if dev:
         node = f"C{dev.node}"
         uid = dev.signal + wiring.LCOS["head"].uid
         return node, {

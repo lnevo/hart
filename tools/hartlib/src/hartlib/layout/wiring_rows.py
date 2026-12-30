@@ -307,11 +307,8 @@ def _check_spans(row: Row, nums: _Numbers) -> None:
 
 def _check_port_count(row: Row, nums: _Numbers) -> None:
     kind, ports, want = row.kind, nums.ports, wiring.LCOS[row.kind]
-    # A head takes one port per lamp it lights: 1 to 3 (the main and upper heads, hartlib.layout.head_lamps).
-    fits = 1 <= len(ports) <= want.ports if kind == "head" else len(ports) == want.ports
-    if not fits or not all(1 <= p <= 8 for p in ports):
-        took = f"1 to {want.ports}" if kind == "head" else f"{want.ports}"
-        raise BadRow(f"{row.at}: a {kind} takes {took} port(s) of 1 to 8, not {row.cells['ports']!r}")
+    if len(ports) != want.ports or not all(1 <= p <= 8 for p in ports):
+        raise BadRow(f"{row.at}: a {kind} takes {want.ports} port(s) of 1 to 8, not {row.cells['ports']!r}")
 
 
 def _check_pins(row: Row, nums: _Numbers) -> None:

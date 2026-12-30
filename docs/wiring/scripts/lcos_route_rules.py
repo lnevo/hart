@@ -102,7 +102,7 @@ class Skip:
 
 def jmri_lamps(mtype: str, routes: Iterable[Route], head: Head) -> set[Lamp]:
     """The lamps JMRI can show on `head`: its lamp in each JMRI aspect of every route, plus red
-    (hartlib.layout.head_lamps.lamps, which the device map's pin counts read too)."""
+    (hartlib.layout.head_lamps.lamps)."""
     return head_lamps.lamps(mtype, head.lamp, (a for r in routes for a in (r.next_clear, r.next_stop)))
 
 

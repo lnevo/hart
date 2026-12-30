@@ -37,7 +37,7 @@ from hartlib.layout.levels import ALL_LEVELS, LOWER  # noqa: E402
 
 import lcos_head_rules  # noqa: E402
 import lcos_standard  # noqa: E402
-from lcos_setup import Setup, setup_of  # noqa: E402
+from lcos_setup import Setup, head_setup, setup_of  # noqa: E402
 from lcos_standard import BlockClass, HeadStandard, Status  # noqa: E402
 
 FIRST = 8
@@ -447,7 +447,8 @@ def build(
         approved, zones(lcos_nodes.read_lcos_nodes(facts.lcos_nodes)), mast_boards(std), frozenset(leave)
     )
     moves = propose_moves(std.heads, det, tw, bounds)
-    setups = {h["id"]: setup_of(h["signal"]["jmri_lamps"]) for h in lcos_head_rules.build(std.inputs)["heads"]}
+    heads = lcos_head_rules.build(std.inputs)["heads"]
+    setups = {h["id"]: head_setup(h["signal"]["jmri_lamps"], h["ports"]) for h in heads}
     return {n: replace(ns, moves=moves.get(n, ()), setups=setups) for n, ns in nodes.items()}
 
 

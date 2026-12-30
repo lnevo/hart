@@ -67,10 +67,9 @@ class TheNodes(unittest.TestCase):
         nodes = self.nodes()
         nodes.taken[(42, "turnout")] = {0, 1}  # one 12V board: OU1
         nodes.freeze(wires('2,head,mast:123:B:east:top,,,,,,node:north-main-a,0,OU2,"1,2,3",wired,\n'))
-        place = lambda pins: nodes.place_mast(2, "North", pins, prefer=[42])  # noqa: E731
-        self.assertEqual(place((3,)), (42, [(1, 4233, ((2, 4), (2, 5), (2, 6)))]))  # OU2-4..6, not on 1..3
-        self.assertEqual(place((3,)), (42, [(2, 4234, ((3, 1), (3, 2), (3, 3)))]))  # OU2-7, 8 too few: OU3
-        self.assertEqual(place((2,)), (42, [(3, 4235, ((2, 7), (2, 8)))]))  # red and yellow: OU2-7, 8
+        place = lambda: nodes.place_mast(2, "North", 1, prefer=[42])  # noqa: E731
+        self.assertEqual(place(), (42, [(1, 4233, ((2, 4), (2, 5), (2, 6)))]))  # OU2-4..6, not on 1..3
+        self.assertEqual(place(), (42, [(2, 4234, ((3, 1), (3, 2), (3, 3)))]))  # OU2-7, 8 too few: OU3
         nodes.used[42]["block"] = 1
         self.assertNotIn(8, nodes._free(42, 2))  # the calibration relay's pin
 
@@ -79,7 +78,7 @@ class TheNodes(unittest.TestCase):
         nodes = self.nodes()
         nodes.freeze(wires('2,turnout,switch:123,,,,,,node:north-main-a,7,OU2,"7,8",wired,\n'))
         self.assertEqual(nodes.n12(42), 2)
-        node, (top, _bottom) = nodes.place_mast(2, "North", (3, 3), prefer=[42])
+        node, (top, _bottom) = nodes.place_mast(2, "North", 2, prefer=[42])
         self.assertEqual((node, top.ports[0]), (42, (3, 1)))
 
     def test_the_rules_turnouts_go_round_a_frozen_heads_board(self):
@@ -139,10 +138,10 @@ class TheNodes(unittest.TestCase):
         nodes = self.nodes()
         slot = nodes.take(42, "sensor")
         self.assertEqual((slot.slot, slot.packed), (0, 4267))
-        _node, (top, bottom) = nodes.place_mast(2, "North", (1, 3), prefer=[42])
-        self.assertEqual((top.signal, top.packed, top.ports), (0, 4232, ((1, 1),)))  # pinned red: one pin
-        self.assertEqual((bottom.signal, bottom.ports), (1, ((1, 2), (1, 3), (1, 4))))
-        self.assertEqual(bottom.text, "OU: 1 Ports: 2,3,4")
+        _node, (top, bottom) = nodes.place_mast(2, "North", 2, prefer=[42])
+        self.assertEqual((top.signal, top.packed, top.ports), (0, 4232, ((1, 1), (1, 2), (1, 3))))
+        self.assertEqual((bottom.signal, bottom.ports), (1, ((1, 4), (1, 5), (1, 6))))
+        self.assertEqual(bottom.text, "OU: 1 Ports: 4,5,6")
         nodes.pin({"Track A": (52, 3)})
         got = nodes.detector("Track A", 2, "North", 42, {})
         self.assertEqual((got.node, got.slot, got.packed), (52, 3, 5203))
@@ -152,23 +151,23 @@ class TheNodes(unittest.TestCase):
     def test_a_mast_placed_on_a_node_with_no_board_run_stops_by_name(self):
         nodes = self.nodes()
         for _ in range(bdm.MAX_OU):  # a two-head mast a board: node 42's boards are full but pins 7, 8
-            self.assertEqual(nodes.place_mast(2, "North", (3, 3), prefer=[42])[0], 42)
-        self.assertEqual(nodes.place_mast(2, "North", (3,), prefer=[42])[0], 52)  # a board on 52, not a span
+            self.assertEqual(nodes.place_mast(2, "North", 2, prefer=[42])[0], 42)
+        self.assertEqual(nodes.place_mast(2, "North", 1, prefer=[42])[0], 52)  # a board on 52, not a span
         nodes.pool = {(2, "North"): [42]}
-        self.assertEqual(nodes.place_mast(2, "North", (3,), prefer=[42])[1][0].ports, ((1, 7), (1, 8), (2, 7)))
-        nodes.place_mast(2, "North", (3, 3), prefer=[42])  # six of the seven pins left
+        self.assertEqual(nodes.place_mast(2, "North", 1, prefer=[42])[1][0].ports, ((1, 7), (1, 8), (2, 7)))
+        nodes.place_mast(2, "North", 2, prefer=[42])  # six of the seven pins left
         with self.assertRaisesRegex(
-            bdm.NoBoardRoom, "level 2 North: no LCOS node of the zone has board room for a mast of 2 pins"
+            bdm.NoBoardRoom, "level 2 North: no LCOS node of the zone has board room for a mast of 3 pins"
         ):
-            nodes.place_mast(2, "North", (2,), prefer=[42])
+            nodes.place_mast(2, "North", 1, prefer=[42])
 
     def test_a_listed_mast_goes_on_its_node_only(self):
         nodes = self.nodes()
         nodes.use_masts({"mast:9:B:west": MastNode(2, 52, False)})
-        self.assertEqual(nodes.place_mast(2, "North", (3,), prefer=[42], mast="mast:9:B:west")[0], 52)
+        self.assertEqual(nodes.place_mast(2, "North", 1, prefer=[42], mast="mast:9:B:west")[0], 52)
         nodes.boards[52].update({b: set(range(1, 9)) for b in range(1, bdm.MAX_OU + 1)})
         with self.assertRaisesRegex(bdm.NoBoardRoom, "mast:9:B:west: node 52 has no board room"):
-            nodes.place_mast(2, "North", (3,), prefer=[42], mast="mast:9:B:west")
+            nodes.place_mast(2, "North", 1, prefer=[42], mast="mast:9:B:west")
         with self.assertRaisesRegex(bdm.MapError, "mast:1:A:west on 99"):
             nodes.use_masts({"mast:1:A:west": MastNode(2, 99, False)})
 
@@ -240,11 +239,11 @@ class TheNodes(unittest.TestCase):
         nodes = self.nodes()
         nodes.taken[(42, "turnout")] = {0, 1, 2, 3, 4}
         nodes.use_masts({"mast:9:B:east": MastNode(2, 42, True)})
-        _node, (top, bottom) = nodes.place_mast(2, "North", (3, 3), mast="mast:9:B:east")
+        _node, (top, bottom) = nodes.place_mast(2, "North", 2, mast="mast:9:B:east")
         self.assertEqual((top.ports, bottom.ports), (((2, 3), (2, 4), (2, 5)), ((2, 6), (2, 7), (2, 8))))
         nodes.check_boards()
         with self.assertRaisesRegex(bdm.NoBoardRoom, "no run of 3 free pins on a 12V board"):
-            nodes.place_mast(2, "North", (3,), mast="mast:9:B:east")
+            nodes.place_mast(2, "North", 1, mast="mast:9:B:east")
         nodes.twelve_pins[42].clear()
         with self.assertRaisesRegex(bdm.MapError, "node 42: heads on OU2, a 12V board"):
             nodes.check_boards()
