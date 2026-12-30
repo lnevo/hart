@@ -28,6 +28,8 @@ MASTER_COLUMNS = (
     "cp",
     "layer",
     "role",
+    "number",
+    "position",
     "id",
     "user_name",
     "assignment",
@@ -100,6 +102,8 @@ class MasterRow:
     written_by: str = ""
     description: str = ""
     jmri_bean: str = ""
+    number: str = ""  # set in devices_field.csv only (hartlib.layout.permanent_numbers.with_ids), as is position
+    position: str = ""
     line: int = 0
 
     @property

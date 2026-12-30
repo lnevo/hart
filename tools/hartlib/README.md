@@ -320,7 +320,8 @@ Tests and tools reach the devices files only through `hartlib.layout.devices` (`
 
 The device master for all three levels (ADR-029) is two files since 2026-11-21 (the amendment):
 `devices_generated.csv`, every row the builders make, and `devices_field.csv`, the owner's cells (`FIELD_COLUMNS`),
-each row keyed by its device ID on its level (`KEY`: level, id; naming-layers step 4) and holding its layer, plus a
+each row joined by its device's permanent number, layer, role and position (`permanent_numbers.with_ids` gives it the
+ID that number has now; a row with no number keeps its own) and holding its layer, plus a
 Store's level-less devices in full (keyed by layer and user name; `key_of`). The field `user_name` is an owner's cell
 like the rest: it wins over the generated name, and a rename touches no key. `load()` and `index()` merge them (a
 non-empty field cell wins; a field row whose ID no generated row has stops, decision 3; a field `jmri_comment` with

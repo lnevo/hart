@@ -32,6 +32,7 @@ inputs = [
   "jmri/layouts/hart/data/schematic/plan_overrides.json",
   { path = "jmri/layouts/hart/data/devices_generated.csv", written_later = ["device-map", "panel-items"] },
   "jmri/layouts/hart/data/devices_field.csv",
+  { path = "jmri/layouts/hart/data/schematic/permanent_numbers.csv", written_later = ["permanent-numbers"] },
 ]
 outputs = [
   "jmri/layouts/hart/data/switches.csv",
@@ -50,6 +51,7 @@ inputs = [
   "jmri/layouts/hart/data/schematic/stations.csv",
   "jmri/layouts/hart/data/switches.csv",
   "jmri/layouts/hart/data/devices_field.csv",
+  { path = "jmri/layouts/hart/data/schematic/permanent_numbers.csv", written_later = ["permanent-numbers"] },
   { path = "jmri/layouts/hart/data/devices_generated.csv", written_later = ["device-map", "panel-items"] },
 ]
 # plan_generated.json is an output of station-sets, main-route and device-map (each replaces only its own keys, so it
@@ -76,6 +78,7 @@ inputs = [
   "jmri/layouts/hart/data/schematic/main_lines.csv",
   "jmri/layouts/hart/data/schematic/plan_overrides.json",
   "jmri/layouts/hart/data/devices_field.csv",
+  { path = "jmri/layouts/hart/data/schematic/permanent_numbers.csv", written_later = ["permanent-numbers"] },
   { path = "jmri/layouts/hart/data/devices_generated.csv", written_later = ["device-map", "panel-items"] },
 ]
 outputs = [
@@ -108,6 +111,7 @@ inputs = [
   { path = "jmri/layouts/hart/data/schematic/signals.json", written_later = ["signals"] },
   "jmri/layouts/hart/data/wiring.csv",
   "jmri/layouts/hart/data/devices_field.csv",
+  { path = "jmri/layouts/hart/data/schematic/permanent_numbers.csv", written_later = ["permanent-numbers"] },
   "jmri/layouts/hart/data/devices_generated.csv",
   "jmri/layouts/hart/data/schematic/label_track_keys.csv",
   "jmri/layouts/hart/data/schematic/retired_virtual_masts.csv",
@@ -158,6 +162,7 @@ inputs = [
   "jmri/layouts/hart/data/wiring.csv",
   { path = "jmri/layouts/hart/data/devices_generated.csv", written_later = ["panel-items"] },
   "jmri/layouts/hart/data/devices_field.csv",
+  { path = "jmri/layouts/hart/data/schematic/permanent_numbers.csv", written_later = ["permanent-numbers"] },
 ]
 outputs = [
   "jmri/layouts/hart/data/schematic/masts.csv",
@@ -216,6 +221,7 @@ inputs = [
   "jmri/layouts/hart/data/schematic/inputs/lower.json",
   "jmri/layouts/hart/data/schematic/masts.csv",
   "jmri/layouts/hart/data/devices_field.csv",
+  "jmri/layouts/hart/data/schematic/permanent_numbers.csv",
   "jmri/layouts/hart/data/schematic/plan_generated.json",
   "jmri/layouts/hart/data/schematic/plan_overrides.json",
 ]
@@ -255,6 +261,7 @@ inputs = [
   "jmri/layouts/hart/data/schematic/signals.json",
   "jmri/layouts/hart/data/schematic/stations.csv",
   "jmri/layouts/hart/data/devices_field.csv",
+  "jmri/layouts/hart/data/schematic/permanent_numbers.csv",
   "jmri/layouts/hart/data/schematic/plan_generated.json",
   "jmri/layouts/hart/data/schematic/preferences_generated.json",
   "jmri/layouts/hart/data/devices_generated.csv",
@@ -338,6 +345,7 @@ cmd = ["python3", "jmri/build/schematic/build_cats_panel.py"]
 check_args = ["--check"]
 inputs = [
   "jmri/layouts/hart/data/devices_field.csv",
+  "jmri/layouts/hart/data/schematic/permanent_numbers.csv",
   "jmri/layouts/hart/output/signal_head_plan.csv",
   "jmri/layouts/hart/data/schematic/signals.json",
   "jmri/layouts/hart/data/switches.csv",

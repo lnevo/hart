@@ -12,7 +12,7 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib.layout import devices as D  # noqa: E402
+from hartlib.layout import devices as D, permanent_numbers  # noqa: E402
 from test_devices import (  # noqa: E402,F401
     BEAN,
     OTHER,
@@ -105,8 +105,8 @@ class TheMerge(unittest.TestCase):
         with self.assertRaisesRegex(
             D.DevicesError,
             r"Switch 9 \(level 1, turnout\): id 'switch:9' has "
-            r"no row in devices_generated\.csv .*move the row's cells to the "
-            r"device's new id, or remove the row",
+            r"no row in devices_generated\.csv .*give the row its device's number "
+            r"\(its new id when it has none\), or remove the row",
         ):
             D.merge([generated()], [field(), field("Switch 9")])
 
@@ -297,6 +297,15 @@ class ThePair(unittest.TestCase):
         self.assertEqual(list(got), [("1", "switch:1")])  # keyed by (level, id)
         self.assertEqual(got["1", "switch:1"]["dcc"], "100")
 
+    def test_an_owner_row_follows_its_number_to_a_new_id(self):
+        numbers = self.tmp / "schematic" / permanent_numbers.NUMBERS.name
+        numbers.parent.mkdir()
+        numbers.write_text("number,kind,parts,id,held,retired\nN0001,switch,,switch:41,yes,\n", encoding="utf-8")
+        self.files.master.write_text(D.master_text([generated(id="switch:41"), mast()]), encoding="utf-8")
+        self.files.field.write_text(D.master_text([field(number="N0001"), unplaced()]), encoding="utf-8")
+        self.assertEqual(D.field_index(self.files)["1", "switch:41"]["dcc"], "100")
+        self.assertEqual((D.load(self.files)[0].id, D.load(self.files)[0].dcc), ("switch:41", "100"))
+
     def test_allocated_names_are_the_generated_rows(self):
         got = D.allocated_names(("1",), "mast", files=self.files)
         self.assertEqual(got["Mast 2L"]["jmri_name"], "IF$vsm:basic:one-low($1)")
@@ -323,7 +332,7 @@ class ThePair(unittest.TestCase):
             D.DevicesError,
             r"id 'test:mast:Mast 2L' \(Mast 2L \(level 1, mast\)\) is gone "
             r"from the plan, and its field row holds user_name 'Mast 2L', "
-            r'notes "the owner.s": move them .* or remove the row',
+            r'notes "the owner.s": give it .* or remove the row',
         ):
             D.outputs_after_rows(OTHER, [], self.files, warn=lambda line: None)
 

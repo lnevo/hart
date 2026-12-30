@@ -7,7 +7,7 @@ from types import ModuleType
 from typing import Any
 
 import build_device_map as bdm
-from hartlib.layout import devices, drawing_keys, level_devices
+from hartlib.layout import devices, drawing_keys, level_devices, permanent_numbers
 from hartlib.core import paths as core_paths
 from hartlib.layout.railroad_facts import FactsError
 
@@ -133,9 +133,11 @@ _DRAWN_KEYS: dict[Path, tuple[str, drawing_keys.Keys]] = {}  # master path -> (c
 
 def _master_state(path: Path) -> MasterState:
     """The master at `path` and a SHA-256 of the name and bytes of each file of it (the two files hartlib.layout.devices
-    merges, in the master's folder): a key that changes when either file's content does, whatever its size or time."""
+    merges, in the master's folder, and the permanent numbers it joins them by): a key that changes when a file's
+    content does, whatever its size or time."""
     digest = hashlib.sha256()
-    for f in (path.parent / name for name in (devices.FIELD_FILE, devices.GENERATED_FILE)):
+    pair = (path.parent / name for name in (devices.FIELD_FILE, devices.GENERATED_FILE))
+    for f in (*pair, permanent_numbers.beside(path.parent)):
         if f.exists():
             data = f.read_bytes()
             digest.update(f"{f.name}\0{len(data)}\0".encode())

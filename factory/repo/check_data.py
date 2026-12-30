@@ -15,7 +15,8 @@ An empty rule cell means no rule. Only `column` and `description` must be there.
 The master is `<name>.csv` beside the sidecar. When there is none, it is the pair `<name>_generated.csv` (every row
 the builders make) and `<name>_field.csv` (the owner's cells), merged as hartlib.layout.devices merges them: a field row is
 matched to the generated row with the same key, and its non-empty cells win; a field row with no match is added
-when its key keys no generated row (a Store's level-less rows), and is an error otherwise (a stale field row).
+when its key keys no generated row (a Store's level-less rows), and is an error otherwise (a stale field row). A
+field row with a permanent number has the id that number has now (hartlib.layout.permanent_numbers.with_ids).
 A refs path names a master the same way, so `devices.csv:user_name` reads the merged device pair.
 
 Sidecars are the files git lists for SCAN_GLOBS, tracked or untracked but not ignored, leaving out SKIP and folders
@@ -37,7 +38,9 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.core import paths  # noqa: E402
+from hartlib.core.errors import FactsError  # noqa: E402
 from hartlib.core.files import GitError, git_stdout  # noqa: E402
+from hartlib.layout import permanent_numbers  # noqa: E402
 
 ROOT = paths.REPO_ROOT
 SUFFIX = ".columns.csv"
@@ -195,6 +198,11 @@ def load_master(files: list[Path], spec: list[dict[str, str]]) -> tuple[list[dic
         by_key = {k: r for r in merged if (k := _row_key(r, groups, names)) is not None}
         generated_groups = {k[0] for k in by_key}
         _, field, field_where = read_table(files[1], names)
+        try:
+            numbers = permanent_numbers.read(permanent_numbers.beside(files[1].parent))
+            field = [dict(r) for r in permanent_numbers.with_ids(field, numbers)]
+        except FactsError as exc:
+            raise DataError(f"{files[1].name}: {exc}") from exc
         stale = []
         for frow, fwhere in zip(field, field_where):
             key = _row_key(frow, groups, names)

@@ -69,7 +69,8 @@ CATS_DISCIPLINES = ("CTC", "YARD")
 # A row's start: its bean's state when the tables load, by layer (hartlib.layout.level_devices.START_ENUM gives the JMRI
 # word); empty where JMRI's default stands
 START = {"occupancy": ("inactive",), "turnout": ("closed", "thrown")}
-# A field row's key (ADR-033): its device ID on its level, so a rename changes no key. A Store's level-less row
+# A row's key (ADR-033): its device ID on its level, so a rename changes no key. A field row's ID is the one its
+# permanent number has now (hartlib.layout.permanent_numbers.with_ids, as it is read). A Store's level-less row
 # has no ID and is keyed by ("", layer, user_name) instead (key_of). NAME_KEY is unique in the merged view too, and is
 # how a message names a row (row_text).
 KEY = ("level", "id")
@@ -97,8 +98,9 @@ FIELD_COLUMNS = (
     "cats_discipline",
 )
 # A field row with a level also holds its layer, which must be its generated row's (merge checks it): it orders the
-# file and tells a reader what the row is.
-FIELD_HELD = ("layer",)
+# file and tells a reader what the row is. Its number and position say which device it is, and give its id
+# (hartlib.layout.permanent_numbers.with_ids).
+FIELD_HELD = ("layer", "number", "position")
 # In a field jmri_comment, where the builder puts the detector's wiring.csv text ("occupancy Block 4-2 / M2S401"): the
 # owner keeps the words around it, wiring.csv the pin, so a moved pin changes no hand file. The merged cell is the
 # generated one, which must be the field text with the mark filled in (merge checks it).

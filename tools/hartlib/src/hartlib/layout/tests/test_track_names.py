@@ -121,12 +121,12 @@ class Copy(unittest.TestCase):
             L.merged(self.data)
 
     def test_an_id_no_plan_track_has_stops(self) -> None:
-        self.edit_field(lambda rows: self.by_name(rows, "Track S-1").update(id="block:17C-31C"))
+        self.edit_field(lambda rows: self.by_name(rows, "Track S-1").update(number="", id="block:17C-31C"))
         with self.assertRaisesRegex(L.LayerFileError, "run 17C-31C: no plan tracks run there"):
             L.merged(self.data)
 
     def test_a_track_end_with_no_named_row_stops(self) -> None:
-        self.edit_field(lambda rows: self.by_name(rows, "Track W-1").update(id=""))
+        self.edit_field(lambda rows: self.by_name(rows, "Track W-1").update(number="", id=""))
         with self.assertRaisesRegex(L.LayerFileError, r"no named block row block:3B-end"):
             L.merged(self.data)
 

@@ -323,7 +323,11 @@ DIGESTS = {
 }
 # cats_discipline: the owner's CATS cell on 45 lower level blocks; the pins hold what the builders make
 SKIP = dict.fromkeys(
-    "123", ("written_by", "trial_name", "part_of", "jmri_bean", "id", "start", "bean_comment", "cats_discipline")
+    "123",
+    (
+        *("written_by", "trial_name", "part_of", "jmri_bean", "number", "position", "id"),
+        *("start", "bean_comment", "cats_discipline"),
+    ),
 )
 
 
