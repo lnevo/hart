@@ -39,7 +39,7 @@ PAGES = {
     "super": "/admin/super/",
     "rules": "/admin/rules/",
     "signals": "/admin/signals/",
-    "orgchart": "/admin/orgchart.html",
+    "system-map": "/admin/system-map.html",
     "vpn": "/admin/vpn/",
 }
 THEMES = ("light", "dark")
