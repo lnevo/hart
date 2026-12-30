@@ -26,8 +26,9 @@ CI_PASS = hartlib.root.REPO_ROOT / "tools/hosts/deploy/ci_pass.py"
 LOCK_PY = hartlib.root.REPO_ROOT / "tools/hosts/deploy/deploy_lock.py"
 SKIP = hartlib.root.REPO_ROOT / "factory/agent/portal_skip.py"
 URL = "https://github.com/owner/repo/actions/runs/999"
-hartlib.root.use("tools/hosts/deploy")
+hartlib.root.use("tools/hosts/deploy", "factory/audit/tests")
 from ci_pass import NOT_BLOCKING  # noqa: E402
+from stand_in import stand_in  # noqa: E402
 
 
 def _git(cwd: Path, *args: str) -> str:
@@ -88,11 +89,8 @@ class DeployScriptTest(unittest.TestCase):
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
         for name in ("ssh", "rsync", "curl"):  # why: no test reaches a real host
-            tool = self.bin / name
-            tool.write_text(f'#!/bin/sh\necho "{name} $*" >>"{self.tmp}/network.log"\nexit 99\n')
-            tool.chmod(0o755)
-        gh = self.bin / "gh"
-        gh.write_text(f"""#!/bin/bash
+            stand_in(self.bin / name, f'#!/bin/sh\necho "{name} $*" >>"{self.tmp}/network.log"\nexit 99\n')
+        gh = f"""#!/bin/bash
 echo "gh $*" >>"{self.tmp}/gh.log"
 for a in "$@"; do
   if [[ "$a" == repos/owner/repo/actions/workflows/check.yml/runs && -f "{self.tmp}/runs.json" ]]; then
@@ -103,8 +101,8 @@ for a in "$@"; do
 done
 echo "HTTP 401: Bad credentials (stand-in)" >&2
 exit 1
-""")
-        gh.chmod(0o755)
+"""
+        stand_in(self.bin / "gh", gh)
         self.manifest = self.repo / ".deploy-manifest.json"
         self.manifest.write_text(json.dumps({"deploy": {"commit": self.sha}}))
 
@@ -263,18 +261,15 @@ exit 1
         )
         if known:
             (self.cache / "deploy_known_hosts").write_text("server.invalid ssh-ed25519 AAAA\n")
-        rsync = self.bin / "rsync"
-        rsync.write_text(f'#!/bin/sh\necho "rsync $*" >>"{self.tmp}/network.log"\nexit 0\n')
-        rsync.chmod(0o755)
+        stand_in(self.bin / "rsync", f'#!/bin/sh\necho "rsync $*" >>"{self.tmp}/network.log"\nexit 0\n')
         self.curl_answers(status, start)
 
     def curl_answers(self, status: str, start: str = "401") -> None:
-        curl = self.bin / "curl"
-        curl.write_text(
+        stand_in(
+            self.bin / "curl",
             f'#!/bin/sh\necho "curl $*" >>"{self.tmp}/network.log"\n'
-            f'case "$*" in *oauth2/start*) printf {start} ;; *) printf {status} ;; esac\n'
+            f'case "$*" in *oauth2/start*) printf {start} ;; *) printf {status} ;; esac\n',
         )
-        curl.chmod(0o755)
 
     def test_portal_copies_only_status_and_skips_the_site_gates_and_locks(self):
         self.portal_stubs()
@@ -327,14 +322,13 @@ exit 1
 
     def local_rsync(self) -> None:
         # why: the real rsync runs with the ssh option dropped and the server mapped to self.tmp/server
-        stub = self.bin / "rsync"
-        stub.write_text(
+        stand_in(
+            self.bin / "rsync",
             "#!/bin/bash\nargs=()\nwhile [[ $# -gt 0 ]]; do\n"
             '  if [[ "$1" == -e ]]; then shift 2; continue; fi\n'
             f'  args+=("${{1/nowhere.invalid:\\/nowhere\\//{self.tmp}/server/}}"); shift\n'
-            f'done\nexec "{shutil.which("rsync")}" "${{args[@]}}"\n'
+            f'done\nexec "{shutil.which("rsync")}" "${{args[@]}}"\n',
         )
-        stub.chmod(0o755)
 
     def server_files(self) -> set[str]:
         root = self.tmp / "server"
@@ -584,8 +578,7 @@ exit 1
 
     def test_portal_a_failed_upload_leaves_no_hash(self):
         self.portal_stubs()
-        rsync = self.bin / "rsync"
-        rsync.write_text("#!/bin/sh\nexit 23\n")
+        stand_in(self.bin / "rsync", "#!/bin/sh\nexit 23\n")
         self.assertNotEqual(self.portal_run().returncode, 0)
         self.assertFalse((self.cache / "portal-upload.sha256").exists())
 
@@ -656,9 +649,8 @@ exit 1
         (scripts / "check_portal_build.py").write_text(
             "import sys\nopen(sys.argv[sys.argv.index('--manifest') + 1], 'w').write('{}')\n"
         )
-        rsync = self.bin / "rsync"
-        rsync.write_text(f'#!/bin/sh\necho "rsync $*" >>"{self.tmp}/network.log"\nexit 0\n')
-        os.environ["HART_RSYNC"] = str(rsync)
+        stand_in(self.bin / "rsync", f'#!/bin/sh\necho "rsync $*" >>"{self.tmp}/network.log"\nexit 0\n')
+        os.environ["HART_RSYNC"] = str(self.bin / "rsync")
         self.addCleanup(os.environ.pop, "HART_RSYNC", None)
 
     def test_the_site_deploy_copies_nothing_without_the_admin_login(self):

@@ -5,8 +5,9 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from deploy_harness import FAKE_RSYNC, PI, ROOT, WIN, DeployHarness
+from deploy_harness import FAKE_RSYNC, FAKE_SSH, PI, ROOT, WIN, DeployHarness
 from git_env import git_env
+from stage_harness import stand_in
 
 REDEPLOY = ROOT / "tools/hosts/redeploy_commit.sh"
 
@@ -60,9 +61,9 @@ def add_worktree(repo: Path, path: Path, branch: str) -> None:
 def wrapper(tmp: Path, real: Path) -> None:
     """A python3 in front of the harness one that fails a named step while its marker file exists, and
     otherwise hands over to the harness python3 (the tables and Digicon stand-ins)."""
-    tool = tmp / "bin2/python3"
-    tool.parent.mkdir()
-    tool.write_text(
+    (tmp / "bin2").mkdir()
+    stand_in(
+        tmp / "bin2/python3",
         f"""#!/bin/bash
 for a in "$@"; do
   case "$a" in
@@ -73,9 +74,7 @@ for a in "$@"; do
 done
 exec "{real}" "$@"
 """,
-        encoding="utf-8",
     )
-    tool.chmod(0o755)
 
 
 class GateHarness(DeployHarness):
@@ -92,22 +91,15 @@ class GateHarness(DeployHarness):
             if not path:
                 raise RuntimeError(f"{name} is not on PATH: the deploy staging tests need it")
         bins = self.tmp / "bin"
-        (bins / "rsync").write_text(
-            FAKE_RSYNC.replace("@TMP@", str(self.tmp)).replace("@RSYNC@", rsync), encoding="utf-8"
-        )
         # why: each host-bound call notes whether the Mac install had already run, so a test can order them
         note = f'[ -e "{self.tmp}/home/JMRI_UserFiles/cats/deploy_stamp.txt" ] && m=after || m=before; echo "mac-$m $*" >>"{self.tmp}/order.log"\n'
-        rsync_stub = (bins / "rsync").read_text(encoding="utf-8")
+        rsync_stub = FAKE_RSYNC.replace("@TMP@", str(self.tmp)).replace("@RSYNC@", rsync)
         head, _, rest = rsync_stub.partition("\n")
-        (bins / "rsync").write_text(f"{head}\n{note}{rest}", encoding="utf-8")
-        (bins / "tar").write_text(
-            f'#!/bin/bash\necho "tar $*" >>"{self.tmp}/ship.log"\nexec "{tar}" "$@"\n', encoding="utf-8"
-        )
-        (bins / "scp").write_text(
-            f'#!/bin/sh\n{note}echo "scp $*" >>"{self.tmp}/network.log"\nexit 0\n', encoding="utf-8"
-        )
+        stand_in(bins / "rsync", f"{head}\n{note}{rest}")
+        stand_in(bins / "tar", f'#!/bin/bash\necho "tar $*" >>"{self.tmp}/ship.log"\nexec "{tar}" "$@"\n')
+        stand_in(bins / "scp", f'#!/bin/sh\n{note}echo "scp $*" >>"{self.tmp}/network.log"\nexit 0\n')
         # the unpulled check prints what unpulled.txt holds (ops, tables)
-        ssh = (bins / "ssh").read_text(encoding="utf-8")
+        ssh = FAKE_SSH.replace("@TMP@", str(self.tmp))
         old = """"bash -s -- '"*) cat >/dev/null; exit 0 ;;"""
         if old not in ssh:
             raise RuntimeError("the preflight ssh stand-in (deploy_harness.FAKE_SSH) changed: update this test")
@@ -115,9 +107,7 @@ class GateHarness(DeployHarness):
             old,
             f'''"bash -s -- '"*) cat >/dev/null; cat "{self.tmp}/unpulled.txt" 2>/dev/null; exit 0 ;;''',
         )
-        (bins / "ssh").write_text(ssh, encoding="utf-8")
-        for name in ("rsync", "tar", "scp", "ssh"):
-            (bins / name).chmod(0o755)
+        stand_in(bins / "ssh", ssh)
         self.autopull_stubs()
 
     def autopull_stubs(self) -> None:

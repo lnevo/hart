@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import unittest.mock
 from pathlib import Path
 
 sys.path[:0] = [
@@ -16,6 +17,10 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
 from small_tree import NOOP_PY  # noqa: E402
+
+with unittest.mock.patch.object(sys, "path", list(sys.path)):
+    root.use("factory/audit/tests")
+    from stand_in import stand_in
 
 ROOT = root.REPO_ROOT
 FAKE_BROKER = "192.0.2.10"
@@ -40,8 +45,8 @@ def python_stub(tmp: Path, digicon_dry: bool = False) -> None:
         if digicon_dry
         else ""
     )
-    tool = tmp / "bin/python3"
-    tool.write_text(
+    stand_in(
+        tmp / "bin/python3",
         f"""#!/bin/bash
 for a in "$@"; do
 {dry}  if [[ "$a" == */disable_digicon_sml_in_tables.py && -f "{tmp}/digicon_enabled" ]]; then
@@ -72,9 +77,7 @@ done
 [[ ! -f "$1" || "$(<"$1")" != "{NOOP_PY.strip()}" ]] || exit 0
 exec "{real}" "$@"
 """,
-        encoding="utf-8",
     )
-    tool.chmod(0o755)
 
 
 def fake_bin(tmp: Path) -> Path:
@@ -84,18 +87,14 @@ def fake_bin(tmp: Path) -> Path:
     bin_dir = tmp / "bin"
     bin_dir.mkdir()
     for name in ("ssh", "scp"):
-        tool = bin_dir / name
-        tool.write_text(f'#!/bin/sh\necho "{name} $*" >>"{tmp}/network.log"\nexit 99\n', encoding="utf-8")
-        tool.chmod(0o755)
+        stand_in(bin_dir / name, f'#!/bin/sh\necho "{name} $*" >>"{tmp}/network.log"\nexit 99\n')
     if shutil.which("sha256sum"):  # why: shasum is a Perl script, 25 ms a start for the same digest
-        (bin_dir / "shasum").write_text('#!/bin/sh\n[ "$1 $2" = "-a 256" ] && shift 2 && exec sha256sum "$@"\nexit 2\n')
-        (bin_dir / "shasum").chmod(0o755)
-    gh = bin_dir / "gh"
-    gh.write_text(
+        text = '#!/bin/sh\n[ "$1 $2" = "-a 256" ] && shift 2 && exec sha256sum "$@"\nexit 2\n'
+        stand_in(bin_dir / "shasum", text)
+    stand_in(
+        bin_dir / "gh",
         f'#!/bin/sh\necho "gh $*" >>"{tmp}/gh.log"\necho "stand-in: no GitHub in the tests" >&2\nexit 4\n',
-        encoding="utf-8",
     )
-    gh.chmod(0o755)
     python_stub(tmp)
     return bin_dir
 

@@ -21,6 +21,7 @@ with unittest.mock.patch.object(sys, "path", list(sys.path)):
     import small_tree
     from ci_pass import NOT_BLOCKING
     from git_env import git_env
+    from stage_harness import stand_in
 
 
 class GateFunctionCase(unittest.TestCase):
@@ -59,8 +60,7 @@ class CiQuestions(GateFunctionCase):
         log = self.tmp / "py.log"
         log.unlink(missing_ok=True)
         stub = self.tmp / "py"
-        stub.write_text(f'#!/bin/bash\necho "$*" >>"{log}"\nprintf "%s" "$OUT"\nexit "$RC"\n', encoding="utf-8")
-        stub.chmod(0o755)
+        stand_in(stub, f'#!/bin/bash\necho "$*" >>"{log}"\nprintf "%s" "$OUT"\nexit "$RC"\n')
         snippet = (
             f'PY="{stub}"; DO_PI={a.pi}; DO_WIN={a.win}; DRY_RUN={a.dry}; DEPLOY_COMMIT={self.COMMIT}\n'
             f'rc=0; {function} || rc=$?; echo "rc=$rc"'
