@@ -8,6 +8,8 @@ cats/scripts/tests,unit-cats
 docs/wiring/scripts/tests,unit-wiring
 tools/mqtt-mimic/tests,unit-mimic
 tools/signal_twin/tests,unit-mimic
+tools/mqtt/tests,unit-mqtt
+tools/ctc_history/tests,unit-films
 tools/hartlib/tests,unit-hartlib
 tools/hartlib/src/hartlib/layout/tests,unit-hartlib
 ops/lib/hartops/tests,unit-hartlib

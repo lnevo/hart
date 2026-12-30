@@ -39,7 +39,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/audit/tests")
+hartlib.root.use("jmri/build/schematic/tests")
 import test_build_layout_le as T  # noqa: E402  the candidate is built once for every module
 
 B = T.B

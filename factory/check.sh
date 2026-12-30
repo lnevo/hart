@@ -333,7 +333,7 @@ slow_first() {
 }
 # shellcheck disable=SC2086  # LE_TESTS is a list of module names, one word each
 if [[ -z "${CI:-}" ]]; then
-  unit "unit-guards layout-editor ($LE_TESTS)" env PYTHONPATH="factory/audit/tests${PYTHONPATH:+:$PYTHONPATH}" "$PY" -m unittest -b -q $LE_TESTS
+  unit "unit-schematic layout-editor ($LE_TESTS)" env PYTHONPATH="jmri/build/schematic/tests${PYTHONPATH:+:$PYTHONPATH}" "$PY" -m unittest -b -q $LE_TESTS
 fi
 # One job per file. A BY_CLASS file runs one job per class (the deploy tests took 456 s per file in scratch
 # repos, 94 s per class).
@@ -342,7 +342,7 @@ unit_files() {   # unit_files KIND DIR FILE...
   local kind=$1 d=$2 t f c; shift 2
   for t in "$@"; do
     f=${t##*/}
-    [[ "$d" == factory/audit/tests && " $LE_TESTS " == *" ${f%.py} "* ]] && continue    # in the Layout Editor job above
+    [[ "$d" == jmri/build/schematic/tests && " $LE_TESTS " == *" ${f%.py} "* ]] && continue    # in the Layout Editor job above
     [[ -n "${CI:-}" && "$CI_KEPT" != *$'\n'"$t"$'\n'* ]] && continue
     if [[ "$BY_CLASS" == *" $f "* ]]; then
       classes="$("$PY" factory/audit/test_classes.py "$d/$f")" || { echo "--- $kind ${f%.py}: cannot list its test classes"; fail=1; continue; }
@@ -377,6 +377,8 @@ unit_files unit-guards factory/ci/tests factory/ci/tests/test*.py
 unit_files unit-jmri-scripts jmri/scripts/tests jmri/scripts/tests/test*.py
 unit_files unit-mimic tools/mqtt-mimic/tests tools/mqtt-mimic/tests/test*.py
 unit_files unit-mimic tools/signal_twin/tests tools/signal_twin/tests/test*.py
+unit_files unit-mqtt tools/mqtt/tests tools/mqtt/tests/test*.py
+unit_files unit-films tools/ctc_history/tests tools/ctc_history/tests/test*.py
 unit_files unit-hartlib tools/hartlib/tests tools/hartlib/tests/test*.py
 unit_files unit-hartlib tools/hartlib/src/hartlib/layout/tests tools/hartlib/src/hartlib/layout/tests/test*.py
 unit_files unit-hartlib ops/lib/hartops/tests ops/lib/hartops/tests/test*.py

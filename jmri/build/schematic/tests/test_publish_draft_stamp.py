@@ -19,7 +19,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/audit/tests")
+hartlib.root.use("jmri/build/schematic/tests")
 import publish_draft_case  # noqa: E402
 from publish_draft_case import PD, REAL_READ_FINGERPRINT, REAL_WRITE_FINGERPRINT, ROOT, page_prefs  # noqa: E402
 
