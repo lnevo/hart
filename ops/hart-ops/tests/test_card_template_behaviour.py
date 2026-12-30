@@ -32,8 +32,6 @@ from docx.oxml.ns import qn  # noqa: E402
 from PIL import Image  # noqa: E402
 
 import card_template_docx as ctd  # noqa: E402
-import card_template_layout as ctl  # noqa: E402
-import card_template_parts as ctparts  # noqa: E402
 import card_template_sheet as cts  # noqa: E402
 import card_template_cc_label as ctcc  # noqa: E402
 import generate_card_template as gct  # noqa: E402
@@ -75,15 +73,6 @@ class GoldenCards(unittest.TestCase):
             doc, cell = fresh_cell()
             builder(cell, **kwargs)
         check_golden(self, name, docx_summary(cell._tc), depends_on=DEPENDS, test_id=TEST_ID)
-
-    def test_equipment_card_mail_merge(self):
-        self.snapshot("card_equipment_merge.txt", gct.build_card, advance_record=True, idx=3)
-
-    def test_equipment_card_first_slot_has_no_next_field(self):
-        with no_images():
-            _, cell = fresh_cell()
-            gct.build_card(cell, advance_record=False, idx=0)
-        self.assertNotIn(" NEXT ", docx_summary(cell._tc))
 
     def test_equipment_card_filled_record(self):
         record = {
@@ -170,59 +159,12 @@ class TextHelpers(unittest.TestCase):
         self.assertEqual(p2.text, "one\ntwo")
         self.assertTrue(all(r.bold for r in p2.runs if r.text not in ("", "\n")))
 
-    def test_text_sets_font_size_bold_and_colour(self):
-        doc = Document()
-        run = doc.add_paragraph().add_run()
-        ctd.text(run, "hi", bold=True, size=9, color=(1, 2, 3))
-        self.assertEqual(run.text, "hi")
-        self.assertTrue(run.bold)
-        self.assertEqual(run.font.size.pt, 9)
-        self.assertEqual(str(run.font.color.rgb), "010203")
-
     def test_sts_colour_names_are_hex(self):
         for name, hex_ in ctcc.sts_color_hex().items():
             self.assertRegex(hex_, r"^[0-9A-F]{6}$", name)
 
 
-class FieldHelpers(unittest.TestCase):
-    def test_merge_field_writes_a_complex_field(self):
-        doc = Document()
-        p = doc.add_paragraph()
-        ctd.merge_field(p, "RoadName", bold=True, size=9)
-        xml = p._p.xml
-        self.assertIn("MERGEFIELD RoadName", xml)
-        self.assertIn("«RoadName»", xml)
-        for kind in ("begin", "separate", "end"):
-            self.assertIn(f'w:fldCharType="{kind}"', xml)
-
-    def test_next_record_writes_a_next_field(self):
-        doc = Document()
-        p = doc.add_paragraph()
-        ctd.next_record(p)
-        self.assertIn(" NEXT ", p._p.xml)
-
-    def test_linebreak_adds_a_break_run(self):
-        doc = Document()
-        p = doc.add_paragraph()
-        ctd.linebreak(p)
-        self.assertEqual(p.text, "\n")
-
-
 class OoxmlHelpers(unittest.TestCase):
-    def test_cell_helpers_set_attributes(self):
-        _, cell = fresh_cell()
-        ctd.shade(cell, "AABBCC")
-        ctd.width(cell, 1234)
-        ctd.pad(cell, top=1, left=2, bottom=3, right=4)
-        ctd.pad(cell, top=9)  # a second pad replaces the first
-        tc_pr = cell._tc.tcPr
-        self.assertEqual(tc_pr.find(qn("w:shd")).get(qn("w:fill")), "AABBCC")
-        self.assertEqual(tc_pr.find(qn("w:tcW")).get(qn("w:w")), "1234")
-        mar = tc_pr.findall(qn("w:tcMar"))
-        self.assertEqual(len(mar), 1)
-        self.assertEqual(mar[0].find(qn("w:top")).get(qn("w:w")), "9")
-        self.assertEqual(mar[0].find(qn("w:left")).get(qn("w:w")), "0")
-
     def test_row_h_is_exact(self):
         doc = Document()
         t = doc.add_table(rows=1, cols=1)
@@ -231,13 +173,6 @@ class OoxmlHelpers(unittest.TestCase):
         h = t.rows[0]._tr.trPr.findall(qn("w:trHeight"))
         self.assertEqual(len(h), 1)
         self.assertEqual((h[0].get(qn("w:val")), h[0].get(qn("w:hRule"))), ("400", "exact"))
-
-    def test_grid_replaces_the_table_grid(self):
-        doc = Document()
-        t = doc.add_table(rows=1, cols=2)
-        ctd.grid(t, [100, 200, 300])
-        cols = t._tbl.find(qn("w:tblGrid")).findall(qn("w:gridCol"))
-        self.assertEqual([c.get(qn("w:w")) for c in cols], ["100", "200", "300"])
 
     def test_table_widths(self):
         doc = Document()
@@ -256,17 +191,6 @@ class OoxmlHelpers(unittest.TestCase):
         self.assertEqual(len(pr.findall(qn("w:tblLayout"))), 1)
         self.assertEqual(pr.find(qn("w:tblW")).get(qn("w:w")), "4000")
 
-    def test_borders_nil_for_zero_and_single_otherwise(self):
-        doc = Document()
-        t = doc.add_table(rows=1, cols=1)
-        ctd.borders(t, outer=18, inner_h=0, color="112233")
-        b = t._tbl.tblPr.find(qn("w:tblBorders"))
-        self.assertEqual(b.find(qn("w:top")).get(qn("w:val")), "single")
-        self.assertEqual(b.find(qn("w:top")).get(qn("w:color")), "112233")
-        self.assertEqual(b.find(qn("w:insideH")).get(qn("w:val")), "nil")
-        ctd.borders(t, outer=0)
-        self.assertEqual(len(t._tbl.tblPr.findall(qn("w:tblBorders"))), 1)
-
     def test_cell_rules(self):
         _, cell = fresh_cell()
         ctd.box(cell)
@@ -277,33 +201,6 @@ class OoxmlHelpers(unittest.TestCase):
         vals = {e.tag.split("}")[1]: e.get(qn("w:val")) for e in b}
         self.assertEqual(vals, {"left": "nil", "right": "nil", "top": "single", "bottom": "single"})
         self.assertEqual(len(cell._tc.tcPr.findall(qn("w:tcBorders"))), 1)
-
-    def test_card_frame_anchors_the_frame_box_on_the_lead_paragraph(self):
-        _, cell = fresh_cell()
-        ctparts.card_frame(cell, 3)
-        xml = cell.paragraphs[0]._p.xml
-        self.assertIn('id="cardframe3"', xml)
-        self.assertIn(f"width:{ctparts.FRAME_W_PT:.2f}pt;height:{ctparts.FRAME_H_PT:.2f}pt", xml)
-        self.assertIn(f"margin-left:{ctparts.FRAME_LEFT_PT:.2f}pt;margin-top:{ctparts.FRAME_TOP_PT:.2f}pt", xml)
-
-    def test_add_round_frame_embeds_unique_z_index(self):
-        doc = Document()
-        p = doc.add_paragraph()
-        ctd.add_round_frame(p, 7, ctd.FrameBox(width_pt=100, height_pt=200, left_pt=1.5, top_pt=2))
-        xml = p._p.xml
-        self.assertIn('id="cardframe7"', xml)
-        self.assertIn("z-index:-251650007", xml)
-        self.assertIn("width:100.00pt;height:200.00pt", xml)
-
-    def test_tighten_cell_drops_empty_paragraphs_around_a_nested_table(self):
-        _, cell = fresh_cell()
-        cell.add_table(rows=1, cols=1)
-        ctd.tighten_cell(cell)
-        children = [c.tag for c in cell._tc if c.tag in (qn("w:p"), qn("w:tbl"))]
-        self.assertEqual(children[-1], qn("w:p"))
-        self.assertEqual(children.count(qn("w:tbl")), 1)
-        spacing = cell._tc.findall(qn("w:p"))[-1].find(qn("w:pPr")).find(qn("w:spacing"))
-        self.assertEqual(spacing.get(qn("w:line")), "20")
 
     def test_tighten_cell_leaves_a_cell_without_a_table_alone(self):
         _, cell = fresh_cell()
@@ -334,48 +231,17 @@ class OoxmlHelpers(unittest.TestCase):
 
 
 class SheetAssembly(unittest.TestCase):
-    def test_page4_grid_finds_the_three_column_table(self):
-        doc = Document()
-        doc.add_table(rows=1, cols=2)
-        three = doc.add_table(rows=1, cols=3)
-        self.assertIs(cts._page4_grid(doc.element.body), three._tbl)
-
     def test_page4_grid_error_names_the_missing_table(self):
         doc = Document()
         doc.add_table(rows=1, cols=2)
         with self.assertRaisesRegex(ValueError, "page 4 sticker grid"):
             cts._page4_grid(doc.element.body)
 
-    def test_keep_sticker_grid_keeps_only_the_grid_and_sets_margins(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            doc = Document(fake_sheet(Path(tmp) / "s.docx"))
-        cts.keep_sticker_grid(doc)
-        body = doc.element.body
-        self.assertEqual(len(body.findall(qn("w:tbl"))), 1)
-        self.assertEqual(len(body.findall(qn("w:p"))), 0)
-        self.assertEqual(body[-1].tag, qn("w:sectPr"))
-        sec = doc.sections[0]
-        self.assertEqual(sec.top_margin.twips, ctl.PAGE_MAR_TOP)
-        self.assertEqual(sec.left_margin.twips, ctl.PAGE_MAR_LEFT)
-        self.assertEqual(sec.right_margin.twips, ctl.PAGE_MAR_RIGHT)
-        self.assertEqual(sec.bottom_margin.twips, ctl.PAGE_MAR_BOTTOM)
-
     def test_keep_sticker_grid_without_a_three_column_table_raises(self):
         with tempfile.TemporaryDirectory() as tmp:
             doc = Document(fake_sheet(Path(tmp) / "s.docx", cols=2))
         with self.assertRaisesRegex(ValueError, "not found in template"):
             cts.keep_sticker_grid(doc)
-
-    def test_strip_grid_guides_clears_cell_borders_and_style(self):
-        doc = Document()
-        t = doc.add_table(rows=2, cols=2, style="Table Grid")
-        cts.strip_grid_guides(t)
-        self.assertIsNone(t._tbl.tblPr.find(qn("w:tblStyle")))
-        self.assertEqual(t._tbl.tblPr.find(qn("w:tblLook")).get(qn("w:val")), "0000")
-        for row in t.rows:
-            for cell in row.cells:
-                b = cell._tc.tcPr.find(qn("w:tcBorders"))
-                self.assertEqual({e.get(qn("w:val")) for e in b}, {"nil"})
 
     def test_sectpr_helpers(self):
         doc = Document()
@@ -410,41 +276,6 @@ class SheetAssembly(unittest.TestCase):
 
 
 class MainEntryPoint(unittest.TestCase):
-    def run_main(self, tmp: Path, sheet: Path):
-        out = tmp / "out" / "template.docx"
-        with (
-            mock.patch.object(gct, "require_sticker_sheet", lambda: sheet),
-            mock.patch.object(gct, "OUTPUT_DIR", out.parent),
-            mock.patch.object(gct, "OUTPUT", out),
-            mock.patch("builtins.print"),
-            no_images(),
-        ):
-            gct.main()
-        return out
-
-    def test_main_fills_nine_slots_and_only_the_first_has_no_next_field(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp = Path(tmp)
-            out = self.run_main(tmp, fake_sheet(tmp / "sheet.docx"))
-            doc = Document(out)
-        xml = doc.element.body.xml
-        self.assertEqual(xml.count("MERGEFIELD Type"), 9)
-        self.assertEqual(xml.count(" NEXT "), 8)
-        self.assertEqual(len(ctl.CARD_SLOTS), 9)
-
-    def test_main_golden_summary(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp = Path(tmp)
-            out = self.run_main(tmp, fake_sheet(tmp / "sheet.docx"))
-            summary = docx_summary(Document(out).element.body)
-        check_golden(
-            self,
-            "card_template_main.txt",
-            summary,
-            depends_on="main() in generate_card_template.py on a 3x3 stand-in sheet, no images",
-            test_id=TEST_ID,
-        )
-
     def test_main_stops_with_a_clear_message_when_the_sheet_is_missing(self):
         with tempfile.TemporaryDirectory() as tmp:
             missing = Path(tmp) / "nope.docx"

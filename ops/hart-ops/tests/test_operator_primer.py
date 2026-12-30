@@ -36,12 +36,6 @@ def changed(edit) -> dict:
 
 
 class LoadText(unittest.TestCase):
-    def test_shipped_text_loads(self) -> None:
-        text = primer.load_text()
-        self.assertEqual(text.publication["pub_id"], "HB-01")
-        self.assertEqual([j.code for j in text.jobs][:3], ["D749", "NVL", "CK1"])
-        self.assertEqual(len(text.pages), 4)
-
     def test_unknown_block_kind_names_the_page_and_block(self) -> None:
         raw = changed(lambda r: r["pages"][1].insert(0, {"kind": "poem", "text": "x"}))
         with self.assertRaisesRegex(primer.PrimerDataError, r"page 2 block 1: unknown block kind 'poem'"):

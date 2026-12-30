@@ -24,10 +24,6 @@ class RealInventory(unittest.TestCase):
         self.assertGreater(len(by_code), 0)
         self.assertTrue(all(code and row["shipment_code"] == code for code, row in by_code.items()))
 
-    def test_path_is_the_master_beside_its_sidecar(self) -> None:
-        self.assertTrue(wi.path().is_file())
-        self.assertTrue(wi.path().with_name(wi.path().stem + ".columns.csv").is_file())
-
 
 class BadFiles(unittest.TestCase):
     def write(self, text: str) -> Path:

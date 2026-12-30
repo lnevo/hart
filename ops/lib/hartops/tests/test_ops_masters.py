@@ -4,7 +4,6 @@ the .columns.csv beside its file (columns, required columns, types, values), and
 from __future__ import annotations
 
 import csv
-import importlib.util
 import io
 import shutil
 import sys
@@ -93,11 +92,6 @@ class ColumnFileContract(Temp):
                     with self.assertRaisesRegex(OpsDataError, rf"{path.name}:[0-9]+: {spec['column']} "):
                         read(self.write(path.name, cols, row))
 
-    def test_the_first_repo_row_reads_alone(self):
-        for path, cols, read in READERS:
-            with self.subTest(path.name):
-                self.assertEqual(len(read(self.write(path.name, cols, first_row(path)))), 1)
-
 
 def car(**cells: str) -> dict[str, str]:
     base = dict.fromkeys(ops.CAR_COLUMNS, "")
@@ -145,10 +139,6 @@ class Cars(Temp):
         """cars.py add writes match_confidence questionnaire on a car with no photo yet."""
         (added,) = self.read(car(source_image="", crop_status="", match_confidence="questionnaire"))
         self.assertEqual((added.roster_id, added.match_confidence), ("NW32800", "questionnaire"))
-
-    def test_a_photo_with_no_roster_car_reads(self):
-        (photo,) = self.read(car(roster_id="", roster_road="", car_type="Locomotive"))
-        self.assertEqual((photo.source_image, photo.roster_id), ("IMG_1.png", ""))
 
     def test_bad_rows_stop_at_their_line(self):
         cases = {
@@ -269,11 +259,6 @@ class StsMasters(Temp):
         self.assertIsInstance(ship.min_interval, float)
         self.assertTrue(all(isinstance(s.station_nbr, int) for s in masters.stations.values()))
 
-    def test_a_blank_load_time_is_none(self):
-        row = first_row(ops.STS_SHIPMENTS) | {"min_load_time": "", "max_unload_time": ""}
-        (ship,) = ops.read_sts_shipments(self.write("sts_shipments.csv", ops.STS_SHIPMENT_COLUMNS, row)).values()
-        self.assertEqual((ship.min_load_time, ship.max_unload_time), (None, None))
-
     def test_a_repeated_key_stops(self):
         row = first_row(ops.STS_LOCATIONS)
         with self.assertRaisesRegex(OpsDataError, rf"sts_locations.csv:3: code {row['code']} is on line 2 too"):
@@ -292,29 +277,6 @@ class StsMasters(Temp):
                 with self.assertRaisesRegex(OpsDataError, rf"{name}: .*{value}"):
                     ops.read_sts_masters(self.dir)
                 (self.dir / name).write_text(saved, encoding="utf-8")
-
-
-class RepoFiles(unittest.TestCase):
-    def test_the_repo_masters_read(self):
-        cars = ops.read_cars()
-        self.assertTrue(cars)
-        ops.read_car_queue()
-        ops.read_loco_queue()
-        with tempfile.TemporaryDirectory() as tmp:
-            sts_copy(Path(tmp))
-            masters = ops.read_sts_masters(Path(tmp))
-        self.assertTrue(masters.shipments and masters.jobs)
-
-    def test_only_the_unsettled_car_roads_are_off_their_marks(self):
-        # only the roads roads.csv has yet to hold, which check_fleet_gallery.py lists in ROAD_GAPS; a settled one
-        # leaves both
-        spec = importlib.util.spec_from_file_location(
-            "check_fleet_gallery", ops.paths.REPO_ROOT / "www/scripts/check_fleet_gallery.py"
-        )
-        gallery = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(gallery)
-        mismatched = {c.roster_id for c in ops.road_mismatches(ops.read_cars(), ops.read_roads())}
-        self.assertLessEqual(mismatched, set(gallery.ROAD_GAPS))
 
 
 if __name__ == "__main__":

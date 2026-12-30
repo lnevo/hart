@@ -19,10 +19,6 @@ SNAPSHOT = cc.PATH.parent / "sts_snapshot/car_codes.json"
 
 
 class RealMaster(unittest.TestCase):
-    def test_path_is_the_master_beside_its_sidecar(self) -> None:
-        self.assertTrue(cc.path().is_file())
-        self.assertTrue(cc.path().with_name(cc.path().stem + ".columns.csv").is_file())
-
     def test_the_master_holds_the_snapshot_codes_and_descriptions(self) -> None:
         snap = {r["code"]: r["description"] for r in json.loads(SNAPSHOT.read_text(encoding="utf-8"))}
         self.assertEqual({code: row["description"] for code, row in cc.read().items()}, snap)

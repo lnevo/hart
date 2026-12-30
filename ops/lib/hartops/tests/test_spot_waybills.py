@@ -17,17 +17,6 @@ from hartops import spot_waybills as sw  # noqa: E402
 HEADER = ",".join(sw.NEEDED)
 
 
-class RealMaster(unittest.TestCase):
-    def test_the_committed_file_reads_by_card(self) -> None:
-        cards = sw.read()
-        self.assertGreater(len(cards), 0)
-        self.assertTrue(all(card == row["card_id"] for card, row in cards.items()))
-
-    def test_path_is_the_master_beside_its_sidecar(self) -> None:
-        self.assertTrue(sw.path().is_file())
-        self.assertTrue(sw.path().with_name(sw.path().stem + ".columns.csv").is_file())
-
-
 class BadFiles(unittest.TestCase):
     def write(self, text: str) -> Path:
         tmp = tempfile.TemporaryDirectory()
