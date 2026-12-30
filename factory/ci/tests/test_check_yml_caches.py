@@ -43,7 +43,7 @@ class Caches(unittest.TestCase):
         self.jobs = jobs()
 
     def test_the_installed_packages_cache_is_keyed_on_python_image_and_requirements(self) -> None:
-        for name in ("shard", "pyenv-warm"):
+        for name in ("checks", "pyenv-warm"):
             with self.subTest(job=name):
                 key = pyenv_key(self.jobs[name])
                 for part in ("steps.python.outputs.python-version", "env.ImageOS", *REQUIREMENTS):
@@ -59,10 +59,10 @@ class Caches(unittest.TestCase):
                     if "pyenv-" in step:
                         self.assertIn("actions/cache/restore@", step, name)
 
-    def test_a_shard_restores_the_packages_pyenv_warm_saves_and_saves_none(self) -> None:
-        (step,) = cache_steps(self.jobs["shard"])
+    def test_the_checks_job_restores_the_packages_pyenv_warm_saves_and_saves_none(self) -> None:
+        (step,) = cache_steps(self.jobs["checks"])
         self.assertIn("actions/cache/restore@", step)
-        self.assertEqual(pyenv_key(self.jobs["pyenv-warm"]), pyenv_key(self.jobs["shard"]))
+        self.assertEqual(pyenv_key(self.jobs["pyenv-warm"]), pyenv_key(self.jobs["checks"]))
 
     def test_the_push_saves_the_packages_when_main_has_no_copy(self) -> None:
         warm = self.jobs["pyenv-warm"]
@@ -114,7 +114,7 @@ class SchematicCacheKeys(unittest.TestCase):
         self.assertEqual(1, len(found), found)
 
 
-# why: one cold solve per run, not one per shard (lane JOB14 of wiki/projects/test-cleanup.md)
+# why: one cold solve per run (lane JOB14 of wiki/projects/test-cleanup.md)
 SCHEMATIC_STEP = re.compile(r"      - (?:(?!\n      - ).)*?path: \.cache/hart/schematic\n(?:(?!\n      - ).)*", re.S)
 
 
@@ -155,10 +155,10 @@ class SchematicWarmJob(unittest.TestCase):
                 with self.subTest(job=name):
                     for step in SCHEMATIC_STEP.findall(self.jobs[name]):
                         self.assertNotRegex(step, r"actions/cache(/save)?@")
-        (shard,) = SCHEMATIC_STEP.findall(self.jobs["shard"])
-        self.assertIn("actions/cache/restore@", shard)
-        self.assertNotIn("if:", shard)
-        self.assertIn("restore-keys:", shard)
+        (checks,) = SCHEMATIC_STEP.findall(self.jobs["checks"])
+        self.assertIn("actions/cache/restore@", checks)
+        self.assertNotIn("if:", checks)
+        self.assertIn("restore-keys:", checks)
 
     def test_the_warm_job_saves_only_after_a_passing_warm_up(self) -> None:
         warm = self.jobs["schematic-warm"]
@@ -173,22 +173,22 @@ class SchematicWarmJob(unittest.TestCase):
         self.assertLess(warm.index(WARM_NAME), warm.index("actions/cache/save@"))
 
     def test_the_warm_job_adds_the_merged_pull_requests_entries_before_it_warms(self) -> None:
-        warm, shard = self.jobs["schematic-warm"], self.jobs["shard"]
+        warm, checks = self.jobs["schematic-warm"], self.jobs["checks"]
         name = "- name: Schematic cache from the merged pull request"
-        self.assertNotIn(name, shard)
+        self.assertNotIn(name, checks)
         self.assertLess(warm.index("key: schematic-"), warm.index(name))
         self.assertLess(warm.index(name), warm.index(WARM_NAME))
         self.assertIn("SCHEMATIC_CACHE: ${{ github.workspace }}/.cache/hart/schematic", warm_step(warm))
         self.assertLess(warm.index("pip install -r ops/hart-ops/requirements-test.txt"), warm.index(WARM_NAME))
 
-    def test_the_shards_wait_for_it_and_run_when_it_is_skipped_or_failed(self) -> None:
-        shard = self.jobs["shard"]
-        self.assertIn("    needs: [plan, schematic-warm]\n", shard)
+    def test_the_checks_job_waits_for_it_and_runs_when_it_is_skipped_or_failed(self) -> None:
+        checks = self.jobs["checks"]
+        self.assertIn("    needs: [plan, schematic-warm]\n", checks)
         self.assertIn(
             "    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.kind == 'full' }}\n",
-            shard,
+            checks,
         )
-        self.assertNotIn("always()", shard.split("    steps:")[0])
+        self.assertNotIn("always()", checks.split("    steps:")[0])
 
     def test_the_warm_job_gives_no_verdict(self) -> None:
         needs = re.search(r"needs: \[([^\]]*)\]", self.jobs["check"])
@@ -210,7 +210,7 @@ def warm_step(text: str) -> str:
 
 class SchematicCacheWarm(unittest.TestCase):
     def test_every_job_that_runs_suites_on_the_cache_warms_it(self) -> None:
-        for name in ("schematic-warm", "shard"):
+        for name in ("schematic-warm", "checks"):
             text = jobs()[name]
             with self.subTest(job=name):
                 step = warm_step(text)

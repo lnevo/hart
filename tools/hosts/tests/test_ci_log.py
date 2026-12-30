@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 import unittest
 
-from ci_pass_fixtures import PIN, PLUGIN_LINE, ci_pass, fixture, sharded
+from ci_pass_fixtures import PIN, PLUGIN_LINE, ci_pass, fixture
 
 ESC = "\x1b"
 STAMP = re.compile(r"(?m)^(\d{4}-\d\d-\d\dT[\d:.]+Z )")
@@ -16,8 +16,7 @@ def coloured(log: str) -> str:
 
 
 def check_one(log: str, paint: bool = False) -> None:
-    log = sharded(log, "1/3")
-    ci_pass.check_logs([ci_pass.check_log(coloured(log) if paint else log, "1/3")], PIN)
+    ci_pass.check_tables(coloured(log) if paint else log, PIN)
 
 
 class EscapesTest(unittest.TestCase):

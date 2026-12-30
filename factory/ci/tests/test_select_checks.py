@@ -85,8 +85,7 @@ class Everything(unittest.TestCase):
             {"fleet-gallery", "archive-catalogue", "repo-guide", "layout-docs", "levels-page", "data-schemas"},
             site_steps,
         )
-        self.assertEqual({u.job for u in sc.units() if u.job.split(" ")[0] == "unit-portal"}, site_jobs)
-        self.assertGreater(len(site_jobs), 3)
+        self.assertFalse(site_jobs)
         steps, jobs = sc.kind_base("ops")
         self.assertEqual(
             {"roster-locos", "loco-refs", "train-symbols", "crew-json", "hart-trains", "fleet-gallery"}
@@ -164,14 +163,6 @@ class Names(unittest.TestCase):
         local = [t for u in sc.units() if u.job.split(" ")[0] in sc._words("LOCAL_KINDS") for t in u.tests]
         self.assertEqual(set(sc.kept()), set(local))
         self.assertIn(f"{GUARDS}/test_private_hosts.py", local)
-
-    def test_tiny_jobs_hold_the_files_no_solo_line_names(self) -> None:
-        solo = sc._solo()
-        for u in sc.units():
-            if u.job.endswith(" tiny"):
-                self.assertNotIn(u.key, solo, u.job)
-                self.assertNotIn(Path(u.tests[0]).name, sc._words("SLOW"), u.job)
-        self.assertTrue(any(u.job == "unit-portal tiny" for u in sc.units()))
 
     def test_a_bad_kind_table_is_refused(self) -> None:
         saved = sc.BASE_CSV

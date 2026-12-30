@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import subprocess
 import sys
 import tempfile
@@ -19,7 +18,7 @@ WORKFLOW = ".github/workflows/check.yml"
 KINDS = ("full", "gated", "narrowed", "docs", "light")
 LOOKED_AT = 5
 CHAIN = 20
-SHARD_JOB = re.compile(r"check shard ([1-9][0-9]*)/([1-9][0-9]*)(?:: \S.*)?")
+CHECKS_JOB = "checks"  # check.yml's job that runs check.sh
 CHECK_PATHS = (
     "factory/ci/",
     ".github/",
@@ -121,7 +120,7 @@ def needed_names(selection: Path | None) -> frozenset[str]:
         print(f"no selection for this push: {e}", file=sys.stderr)
         return frozenset()
     said = {key: value for key, _, value in (line.partition("=") for line in lines)}
-    if len(said) != len(lines) or said.get("shards") != "1" or not said.get("only") or not said.get("names"):
+    if len(said) != len(lines) or not said.get("only") or not said.get("names"):
         return frozenset()
     return frozenset(said["names"].split("\t"))
 
@@ -222,17 +221,14 @@ def main_run(repo: str, sha: str) -> dict:
     return max(mine, key=lambda r: r["run_number"], default={})
 
 
-def ran_every_shard(repo: str, run_id: int, sha: str) -> bool:
+def ran_every_job(repo: str, run_id: int, sha: str) -> bool:
     jobs = listed(f"repos/{repo}/actions/runs/{run_id}/jobs?filter=latest&per_page=100", "jobs")
-    shards = [(m, job) for job in jobs if (m := SHARD_JOB.fullmatch(str(job.get("name"))))]
+    found = [job for job in jobs if job.get("name") == CHECKS_JOB and job.get("conclusion") != "skipped"]
     passed = (run_id, sha, "completed", "success")
-    for _, job in shards:
+    for job in found:
         if (job.get("run_id"), job.get("head_sha"), job.get("status"), job.get("conclusion")) != passed:
-            raise LookupFailed(f"run {run_id}'s job {job.get('name')!r} is no pass of {sha}")
-    at = sorted((int(m[1]), int(m[2])) for m, _ in shards)
-    if at != [(i, len(at)) for i in range(1, len(at) + 1)]:
-        raise LookupFailed(f"run {run_id} holds the shards {at}")
-    return bool(at)
+            raise LookupFailed(f"run {run_id}'s job {CHECKS_JOB!r} is no pass of {sha}")
+    return bool(found)
 
 
 def first_parent(repo: str, sha: str) -> str:
@@ -253,7 +249,7 @@ def judge_chain(push: Push) -> str | None:
         if (run.get("status"), run.get("conclusion")) != ("completed", "success"):
             state = f"{run.get('status')}/{run.get('conclusion')}" if run else "missing"
             return f"a narrowed record, and main's own run for {sha} is {state}"
-        if ran_every_shard(push.repo, run["id"], sha):
+        if ran_every_job(push.repo, run["id"], sha):
             return None
     return f"a narrowed record, and no full run on main in the {CHAIN} commits before this push"
 
@@ -335,7 +331,7 @@ def main(argv: list[str] | None = None) -> int:
     r = sub.add_parser("record", help="write this run's record")
     r.add_argument("--kind", required=True, help="plan's path kind: full, docs or light, or narrowed")
     r.add_argument("--skip", default="", help="the job kinds a run left out: a gated record, which never counts")
-    r.add_argument("--ran", type=Path, help="a narrowed run's merged results (shards.py): the checks that ran")
+    r.add_argument("--ran", type=Path, help="a narrowed run's CHECK_RESULTS_TO file: the checks that ran")
     r.add_argument("--run-id", required=True)
     r.add_argument("--event", required=True)
     r.add_argument("--run-attempt", required=True)

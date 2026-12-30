@@ -207,6 +207,7 @@ class BuildTimesFeed(unittest.TestCase):
         self.assertEqual(feed.tag_run([shard("skipped"), shard("success")]), ("full", "cold"))
         self.assertEqual(feed.tag_run([["schematic-warm", "s", "e", "success"], shard("skipped")]), ("full", "cold"))
         self.assertEqual(feed.tag_run([shard(None, "failure")]), ("full", None))
+        self.assertEqual(feed.tag_run([["checks", "s", "e", "success", []]]), ("full", None))
         docs = ["docs-light", "s", "e", "success", [["Quick docs checks", "success"], ["Light checks", "skipped"]]]
         light = ["docs-light", "s", "e", "success", [["Quick docs checks", "skipped"], ["Light checks", "success"]]]
         self.assertEqual(feed.tag_run([docs]), ("docs", None))
