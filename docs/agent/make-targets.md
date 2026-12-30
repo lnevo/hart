@@ -81,7 +81,7 @@ Takes up again a `make land` that was stopped after it armed the merge: the wait
 
 `make wt-submodules`
 
-Checks out the submodules the checks need (`external/model-railroad-skills`) in the current worktree, borrowing objects from the main checkout, and links the mirrors, with `factory/ship.py`. The first Bash call in a worktree the Agent tool made starts it by itself; run it when that failed.
+Checks out the submodules the checks need (`external/model-railroad-skills`) in the current worktree, borrowing objects from the main checkout, and links the mirrors, with `factory/ship.py`. No agent has to run it: the first Bash call in a worktree the Agent tool made starts it, and `make ready` waits for it or does an unfinished one again.
 
 ### wt-rm
 

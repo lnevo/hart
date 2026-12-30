@@ -124,26 +124,26 @@ def session_line(project: str, data: dict) -> list[str]:
     try:
         mod = load("hart_session_line_for_sweep", script)
         sid = str(data.get("session_id") or "")
-        recap = clear_recap(data)
+        recap, loaded = clear_recap(data)
         # why: logs a /clear, and resets the tab title unless a recap carries the session's work on
-        mod.started(sid, str(data.get("source") or ""), recap=bool(recap))
+        mod.started(sid, str(data.get("source") or ""), recap=loaded)
         lines = [mod.line(sid, Path(project))]
     except Exception as err:  # noqa: BLE001 - the session start never fails on this line
         lines = [f"This session: name not read ({type(err).__name__}: {err}); ListAgents lists the names in use"]
     return lines + recap  # why: a failed name line must not drop the recap
 
 
-def clear_recap(data: dict) -> list[str]:
+def clear_recap(data: dict) -> tuple[list[str], bool]:
     # why: make clear-session (D1214-a2b3) recap; loading session_line already put factory/agent on sys.path
     if data.get("source") != "clear":
-        return []
+        return [], False
     try:
         import clear_session
 
         text = clear_session.recap(data, clear_session.World())
     except Exception as err:  # noqa: BLE001 - the session start never fails on the recap
-        return [f"clear-session: no recap ({type(err).__name__}: {err})"]
-    return [text] if text else []
+        return [f"clear-session: no recap ({type(err).__name__}: {err})"], False
+    return ([text], True) if text else ([], False)
 
 
 def clock_line() -> list[str]:
@@ -213,7 +213,7 @@ def start_inflight(project: str) -> list[str]:
             start_new_session=True,  # why: the hook does not wait; the edit guard reads the list once it is written
         )
     except OSError as err:
-        return [f"In-flight list not refreshed ({err}); run make inflight"]
+        return [f"In-flight list not refreshed ({err}); the next session start tries again"]
     return []
 
 

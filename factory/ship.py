@@ -5,11 +5,13 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import fcntl
 import hashlib
 import importlib.util
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -34,7 +36,7 @@ import ship_tests  # noqa: E402
 import ship_tidy  # noqa: E402
 from ship_base import PY, ShipError, clean_env, gh, git, paths, run, say  # noqa: E402
 from ship_locks import HART_LOCK, LEFTOVER, MIRRORS, WAS  # noqa: E402
-from ship_tidy import SUBMODULES  # noqa: E402
+from worktree_mirrors import checked_out, git_dir, submodule_lock, unfinished  # noqa: E402
 
 HOPS_PY = "ops/hart-ops/.venv/bin/python"  # check.sh's {python}: pypdf for the PDFs is in this venv only
 BRANCH = re.compile(r"agent/claude/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*")
@@ -79,16 +81,19 @@ def init_submodule(path: Path, main: Path, rel: str) -> None:
         f"GIT_CONFIG_VALUE_{n}": "git@github.com:",
     }
     ref = ["--reference", str(main / rel)] if (main / rel / ".git").exists() else []
+    started = git_dir(path) / "modules" / rel
     try:
+        if started.is_dir() and not (started / "index").exists():  # why: a stopped checkout, which git takes as done
+            shutil.rmtree(started)
+            shutil.rmtree(path / rel)
+            (path / rel).mkdir()
         run(path, "git", "submodule", "update", "--init", "-q", *ref, "--", rel, env=env, timeout=90)
         alternates = Path(run(path / rel, "git", "rev-parse", "--absolute-git-dir")) / "objects/info/alternates"
         if alternates.exists():
             run(path / rel, "git", "repack", "-a", "-d", "-q", timeout=90)
             alternates.unlink()
-    except ShipError as exc:
-        print(
-            f"warning: {rel} is not checked out ({str(exc).splitlines()[0]}); run make wt-submodules", file=sys.stderr
-        )
+    except (ShipError, OSError) as exc:
+        print(f"warning: {rel} is not checked out ({str(exc).splitlines()[0]})", file=sys.stderr)
 
 
 def link_and_init(path: Path, main: Path) -> None:
@@ -101,8 +106,11 @@ def link_and_init(path: Path, main: Path) -> None:
     for rel in (r for r in MIRRORS if (main / r).exists() and not os.path.lexists(path / r)):
         (path / rel).parent.mkdir(parents=True, exist_ok=True)
         (path / rel).symlink_to(main / rel)
-    for rel in SUBMODULES:
-        if (path / rel).is_dir() and not (path / rel / ".git").exists():
+    if not unfinished(path):
+        return
+    with submodule_lock(path).open("a") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)  # why: waits for a checkout the worktree hook started; a killed one frees it
+        for rel in unfinished(path):
             init_submodule(path, main, rel)
 
 
@@ -486,6 +494,8 @@ def begin(repo: Path, args: argparse.Namespace) -> Start:
 def new_pin(repo: Path, entry: str) -> bool:
     name = entry[3:]
     pin = ship_tidy.gitlinks(repo).get(name)
+    if pin and not checked_out(repo, name):  # why: until the checkout ends it stands at the clone's default branch
+        return False
     # why: after a merge that moves the pin the checkout stands at the old commit; shipping that would undo the merge
     if pin and entry[0] == " " and behind(repo / name, pin):
         say(f"{name}: left out, its checkout lacks the pinned commit {pin[:12]}; FILES={name} ships it as it stands")

@@ -7,6 +7,8 @@ from pathlib import Path
 
 from ship_report import doubt
 
+sys.path.append(str(Path(__file__).resolve().parent / "agent"))  # why: worktree_mirrors, for ship.py and ship_tests.py
+
 PY = sys.executable
 MAKE_VARS = frozenset("MAKEFLAGS MFLAGS MAKELEVEL MAKEOVERRIDES PR TITLE BODY_FILE FILES MSG MSG_FILE TOPIC".split())
 

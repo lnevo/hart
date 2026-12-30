@@ -109,7 +109,12 @@ def held(pr: dict) -> bool:
 
 def check_state(pr: dict) -> tuple[str, str]:
     runs = [r for r in pr.get("statusCheckRollup") or [] if r.get("name") == "check"]
-    newest = max(runs, key=lambda r: str(r.get("completedAt") or r.get("startedAt") or ""), default={})
+
+    def order(run: dict) -> tuple[bool, str]:
+        pending = str(run.get("status")).upper() != "COMPLETED"  # why: its times may be empty or 0001-01-01
+        return pending, str(run.get("startedAt") or "")
+
+    newest = max(runs, key=order, default={})
     return str(newest.get("status") or "").upper(), str(newest.get("conclusion") or "").upper()
 
 
@@ -534,7 +539,7 @@ def update_pins(main: Path) -> str:
         if move := [name for name in ship_tidy.SUBMODULES if name not in kept]:
             run(main, "git", "submodule", "update", "--init", "-q", "--", *move, timeout=120)
     except ShipError as exc:
-        return f"submodule pins: not updated ({str(exc).splitlines()[0]}); run make wt-submodules"
+        return f"submodule pins: not updated ({str(exc).splitlines()[0]}); the next landing tries again"
     return f"submodule pins: left alone, {'; '.join(kept.values())}" if kept else "submodule pins: updated"
 
 

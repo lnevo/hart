@@ -243,6 +243,12 @@ class LandCase(unittest.TestCase):
         self.assertEqual(len(self.merged()), 1)
         self.assertIn('["pr", "ready", "5"]', self.calls.read_text())
 
+    def test_a_pending_rerun_is_the_newest_check(self) -> None:
+        old = GREEN[0] | {"startedAt": "2026-12-30T10:00:00Z", "completedAt": "2026-12-30T10:10:00Z"}
+        for zero in ("0001-01-01T00:00:00Z", "", None):
+            new = {"name": "check", "status": "QUEUED", "conclusion": "", "startedAt": zero, "completedAt": zero}
+            self.assertEqual(MERGE.check_state({"statusCheckRollup": [new, old]}), ("QUEUED", ""))
+
     def lands(self, *files: str | dict, **fields: object) -> None:
         self.calls.write_text("")
         self.changes(*files, **fields)
