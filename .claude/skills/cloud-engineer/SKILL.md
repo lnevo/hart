@@ -1,15 +1,15 @@
 ---
 name: cloud-engineer
-description: Use when a session is a Cloud Engineer or the Windows Engineer (at its start, after a /clear or a compaction), and when the Dispatcher desk or a project lead orders work from an Engineer, a one-job cloud session or a headless Windows job, clears an Engineer (make clear-engineer), proves the clear or replaces one.
+description: Use when a session is a Cloud Engineer (at its start, after a /clear or a compaction), and when the Dispatcher desk or a project lead orders work from an Engineer, a one-job cloud session or a headless Windows job, clears an Engineer (make clear-engineer), proves the clear or replaces one.
 ---
 
 # The Engineers: rules, notes, orders, clearing
 
-Cloud sessions (no Mac) and Claude in WSL on the Windows box do repo-only work for the Dispatcher desk and the project leads. This page is the one place that says how that work is ordered, and how an Engineer is cleared.
+Cloud sessions (no Mac) and headless Claude runs in WSL on the Windows box do repo-only work for the Dispatcher desk and the project leads. This page is the one place that says how that work is ordered, and how an Engineer is cleared.
 
 ## One session per job
 
-Decided by the owner, 2026-12-29. The standing rules below hold for every job. The sections after them are about the long-lived Engineers.
+Decided by the owner, 2026-12-29. The standing rules below hold for every job. The sections after them are about the long-lived Cloud Engineer.
 
 - A small cloud job gets one fresh cloud session. Do not keep it alive for another.
 - Name the job in the first line of the order. That line becomes the session's title.
@@ -20,7 +20,7 @@ Decided by the owner, 2026-12-29. The standing rules below hold for every job. T
 - The owner archives the finished session in the app.
 - One long-lived Cloud Engineer stays, for work that goes back and forth.
 - A Windows job runs headless: one `claude -p` per job, in a fresh worktree, over ssh. The result is printed back.
-- The long-lived Windows Engineer window is kept only until the headless way is proven.
+- The long-lived Windows Engineer was closed on 2026-12-29. Its service in WSL, `winengineer.service`, is off, not deleted.
 
 ## Standing rules
 
@@ -32,7 +32,7 @@ Decided by the owner, 2026-12-29. The standing rules below hold for every job. T
 
 ## Notes: one file per Engineer
 
-`NOTES.md` on the Engineer's own branch, `agent/cloud/notes-cloud-engineer-<n>` or `agent/cloud/notes-windows-engineer`. Overwrite and push it at every ACK and at the end of every job, before anything else is reported. The Windows Engineer then copies it to `~/windows-engineer-handover.md`.
+`NOTES.md` on the Engineer's own branch, `agent/cloud/notes-cloud-engineer-<n>`. Overwrite and push it at every ACK and at the end of every job, before anything else is reported.
 
 ```
 Context: 64% at 2026-12-19 13:46 EST, Cloud Engineer 2
@@ -58,19 +58,19 @@ Latest result: JOB n, its draft PR or branch and head, in full below or in the P
 
 Between jobs, at 50% or more, an agent clears the Engineer; nobody else is asked to.
 
-1. `make clear-engineer NAME="Cloud Engineer 2" IDLE=yes`, or `make clear-engineer NAME="Windows Engineer"`. It prints the reading from before the clear. An Engineer is idle when three things hold:
+1. `make clear-engineer NAME="Cloud Engineer 2" IDLE=yes`. It prints the reading from before the clear. An Engineer is idle when three things hold:
    - its notes have one `Open jobs:` line and it says none (the command checks);
    - the newest comment for it on #2780 is its own result, not a brief or an ACK, and no job with a higher number has a brief for it there (the command checks);
-   - no order was sent to it since that result. For a cloud Engineer nothing records a message, so IDLE=yes is your word for it: ask the desk when you are not sure. For the Windows Engineer its pane decides: the command refuses when it is busy, has text or a question on its input line, or changes between the look and the typing.
+   - no order was sent to it since that result. Nothing records a message, so IDLE=yes is your word for it: ask the desk when you are not sure.
 
-   For the Windows Engineer it also refuses on a handover file older than the notes and on a set operating flag. The cloud session ids are in `~/.cache/hart/engineers.json` (`{"Cloud Engineer 1": "session_..."}`).
+   The cloud session ids are in `~/.cache/hart/engineers.json` (`{"Cloud Engineer 1": "session_..."}`).
 2. First proof order: the start words above, then "What are your open jobs, next step and latest result?" The answer must match its notes.
 3. Second proof order, in a new turn, since the reading in the first turn is still the one from before the clear: "Your reading before the clear was <n>%. Take a new reading and push it on line 1 of your notes. Only if it is under 50% and lower than <n>%, put `Cleared: <time>, proven` on line 2; else put `Clear failed: <time>`."
 4. New work only after a proven clear. When the clear failed, or an answer does not match the notes, give no new work and tell the Superintendent.
 
-When the command is refused by a check, fix what it names. When `claude` itself refuses, stop, tell the Superintendent and try no other way; then replace the cloud Engineer: `claude --cloud "<start order>"` with the same name and notes, put the new id in `engineers.json`, and list the old session for the owner to archive. The Windows Engineer has no replacement command: tell the Superintendent and give its work to another.
+When the command is refused by a check, fix what it names. When `claude` itself refuses, stop, tell the Superintendent and try no other way; then replace the cloud Engineer: `claude --cloud "<start order>"` with the same name and notes, put the new id in `engineers.json`, and list the old session for the owner to archive.
 
 ## Start (a new session, or after a /clear or compaction)
 
-1. Cloud only: attach the repository with `add_repo` for `lnevo/hart`, clone it, `register_repo_root`. For the schematic tests, clone `lnevo/model-railroad-skills` at the commit `external/model-railroad-skills` pins and point `SCHEMATIC_PLUGIN` at its `plugins/schematic-maps`. Set the session title to your name (`set_session_title`) and run `subscribe_pr_activity` on pull 2780.
+1. Attach the repository with `add_repo` for `lnevo/hart`, clone it, `register_repo_root`. For the schematic tests, clone `lnevo/model-railroad-skills` at the commit `external/model-railroad-skills` pins and point `SCHEMATIC_PLUGIN` at its `plugins/schematic-maps`. Set the session title to your name (`set_session_title`) and run `subscribe_pr_activity` on pull 2780.
 2. Read your `NOTES.md` and carry on from "Next step". If a brief says "as before", ask.
