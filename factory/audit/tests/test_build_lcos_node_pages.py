@@ -134,21 +134,17 @@ class PlanReader(unittest.TestCase):
             },
         )
 
-    def test_a_head_has_only_the_pins_it_lights(self):
-        text = PLAN.replace("| OU3-1 | OU3-2 | OU3-3 |", "| OU3-1 | - | - |")
-        self.assertEqual(NS.read_plan(text)[("Mast 2L", "T")].ports, ("OU3-1",))
-        text = PLAN.replace("| OU3-1 | OU3-2 | OU3-3 |", "| OU3-1 | OU3-2 | - |")
-        self.assertEqual(NS.read_plan(text)[("Mast 2L", "T")].ports, ("OU3-1", "OU3-2"))
-        with self.assertRaisesRegex(FactsError, "after an unused one"):
-            NS.read_plan(PLAN.replace("| OU3-1 | OU3-2 | OU3-3 |", "| OU3-1 | - | OU3-3 |"))
+    def test_a_head_with_a_missing_pin_stops(self):
+        with self.assertRaisesRegex(FactsError, "a head takes three pins"):
+            NS.read_plan(PLAN.replace("| OU3-1 | OU3-2 | OU3-3 |", "| OU3-1 | OU3-2 | - |"))
 
     def test_main_reports_a_bad_plan_row_in_one_line(self):
         with (
-            mock.patch.object(NS, "Data", side_effect=FactsError("README.md: a lamp after an unused one")),
+            mock.patch.object(NS, "Data", side_effect=FactsError("README.md: a head takes three pins")),
             mock.patch("sys.stderr", new_callable=io.StringIO) as err,
         ):
             self.assertEqual(NS.main([]), 1)
-        self.assertIn("after an unused one", err.getvalue())
+        self.assertIn("a head takes three pins", err.getvalue())
 
     def test_not_placed_rows_name_their_node_and_hold_no_pins(self):
         self.assertEqual(NS.read_unplaced(PLAN), {("Mast 6R", "T"): 4})

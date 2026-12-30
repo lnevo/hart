@@ -248,9 +248,9 @@ def name_masts(
 
 def head_rows(st: MapBuild, cps: Sequence[railroad.Interlocking], ms: Sequence[VisibleMast]) -> None:
     """The home and intermediate masts' rows and their heads', last, once every node's boards are known: each
-    group's masts in name order, but the masts that take the most pins first (a stable sort; Nodes.mast_pins: a head
-    takes the pins it lights), since a big mast placed after small ones may find no board run left and need a board
-    of its own. As many heads are placed as the boards hold; the rest wait as HEAD_NOT_WIRED."""
+    group's masts in name order, but the two-head masts first (a stable sort), since a big mast placed after small
+    ones may find no board run left and need a board of its own. As many heads are placed as the boards hold; the rest
+    wait as HEAD_NOT_WIRED."""
     groups = [(Group(cp.level, cp.area, cp.name), cp.switches[0]) for cp in cps]
     groups += [
         (Group(st.loc[s].level, st.loc[s].area, ""), s)
@@ -264,17 +264,14 @@ def head_rows(st: MapBuild, cps: Sequence[railroad.Interlocking], ms: Sequence[V
             key=lambda m: railroad.natural(m["name"]),
         )
     ]
-    for group, first, m in sorted(
-        placing, key=lambda g: -sum(st.nodes.mast_pins(g[2]["name"], g[2]["kind"], g[2]["heads"]))
-    ):
+    for group, first, m in sorted(placing, key=lambda g: -g[2]["heads"]):
         mast_rows(st, group, first, m)
 
 
 def head_wiring(st: MapBuild, group: Group, first: str, m: VisibleMast, users: Sequence[str]) -> HeadWiring:
     """Where the heads `users` of mast `m` are wired: a frozen mast's heads on their wiring.csv node, else a node
-    with board room in its zone (Nodes.place_mast, its first switch's node first), each head on the pins it lights
-    (Nodes.mast_pins). With no board room left in the zone (NoBoardRoom) they wait for the wiring plan: no node.
-    MapError on a mast frozen in part, or on two nodes."""
+    with board room in its zone (Nodes.place_mast, its first switch's node first). With no board room left in the zone
+    (NoBoardRoom) they wait for the wiring plan: no node. MapError on a mast frozen in part, or on two nodes."""
     frozen = [w for u in users if (w := st.nodes.take_frozen("head", u))]
     try:
         if frozen:  # wired and frozen (wiring.csv): every head of the mast, one node
@@ -286,8 +283,8 @@ def head_wiring(st: MapBuild, group: Group, first: str, m: VisibleMast, users: S
             node = frozen[0].node
             heads = [Head(u, w.address, w.index, w.port_text) for u, w in zip(users, frozen)]
         else:
-            pins = st.nodes.mast_pins(m["name"], m["kind"], m["heads"])
-            node, places = st.nodes.place_mast(group.level, group.area, pins, prefer=[st.home[first]], mast=m["id"])
+            at = [st.home[first]]
+            node, places = st.nodes.place_mast(group.level, group.area, m["heads"], prefer=at, mast=m["id"])
             heads = [Head(u, f"IH{p.packed}", p.signal, p.text) for u, p in zip(users, places)]
     except NoBoardRoom:
         return HeadWiring("", "", [Head(u, "", None, None) for u in users])
