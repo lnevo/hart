@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from test_win_run import ROOT, WIN_RUN, block_of
+from test_win_run import ROOT, WIN_RUN, block_of, stand_in
 
 
 class WinRunLog(unittest.TestCase):
@@ -26,8 +26,7 @@ class WinRunLog(unittest.TestCase):
         self.ssh = self.tmp / "fake-ssh"
 
     def fake_ssh(self, body: str) -> None:
-        self.ssh.write_text(f"#!/bin/bash\n{body}\n")
-        self.ssh.chmod(0o755)
+        stand_in(self.ssh, f"#!/bin/bash\n{body}\n")
 
     def run_logged(self, log: Path) -> subprocess.CompletedProcess:
         argv = ["/bin/bash", str(self.block), "run_logged", str(log), "header line", str(self.ssh)]

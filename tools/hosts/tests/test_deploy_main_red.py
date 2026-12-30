@@ -41,6 +41,7 @@ class MainRedStopsTheDeploy(GateHarness):
             ["git", "-C", str(self.tree), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
         ).stdout.strip()
         gh = self.tmp / "bin/gh"
+        gh.unlink()
         gh.write_text(
             f"""#!/bin/bash
 echo "gh $*" >>"{self.tmp}/gh.log"

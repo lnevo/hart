@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
+from stand_in import stand_in
 
 # why: git's background maintenance takes and drops .git/objects/maintenance.lock while a fresh test repo is copied; a vanished lock made copytree raise
 SKIP = shutil.ignore_patterns("maintenance.lock")
@@ -122,8 +123,7 @@ def ship_repo(test: unittest.TestCase, gh: str, files: dict[str, str]) -> tuple[
         atexit.register(_SHIP[key].close)
     test.addCleanup(os.chdir, os.getcwd())
     root = _SHIP[key].fresh()
-    (root / "bin/gh").write_text(gh, encoding="utf-8")
-    (root / "bin/gh").chmod(0o755)
+    stand_in(root / "bin/gh", gh)
     patch = mock.patch.dict(os.environ, ship_env(root))
     patch.start()
     test.addCleanup(patch.stop)
