@@ -78,7 +78,7 @@ def wait(
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="wait for lines in a role's inbox (make inbox-wait)")
-    ap.add_argument("--role", required=True, help="desk, superintendent, or a session name such as hart-5e")
+    ap.add_argument("--role", required=True, help="unassigned, or a session name such as hart-5e")
     args = ap.parse_args(argv)
     got = wait(args.role)
     print("\n".join(got))

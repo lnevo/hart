@@ -6,8 +6,8 @@ in each command the line runs, as shell_parse.py finds them (behind `$(...)`, ba
 -exec and wrappers such as timeout, sudo, env, xargs or if), so searching for these names still works.
 This is a guardrail against mistakes, not a security boundary.
 
-`ssh` is allowed when it only reads. The remote command may hold only plain characters (REMOTE_TEXT: no quotes, `=`,
-`$`, `&`, backslash, redirect or grouping), so it reads the same in a POSIX shell, cmd and PowerShell. Each part a bare
+`ssh` to the Pi is refused for every agent not in EDITING_AGENTS. Other `ssh` is allowed when it only reads: plain
+characters only (REMOTE_TEXT), so it reads the same in a POSIX shell, cmd and PowerShell, and each part a bare
 program from READ_ONLY, or from READ_ONLY_SUB with its subcommand first. scp and rsync to a host are blocked, local
 copies pass; Windows: open with the flag clear, closed while set (R74). No git here. A guard error blocks (exit 2).
 """
@@ -40,6 +40,7 @@ from block_log import Guard, Rule, refuse  # noqa: E402
 from shell_parse import base  # noqa: E402
 
 Found = tuple[str, str]
+EDITING_AGENTS = {"data-lane", "docs-keeper", "process-engineer", "schematic-builder", "site-builder", "tool-fixer"}
 BLOCKED_PROGRAMS = {
     "deploy_hartrailroad.sh",
     "sync_hart_package.sh",
@@ -179,8 +180,9 @@ RULES = {
         "tools/hosts/operating.sh status, and wait for the flag to clear or run the work on the Mac",
     ),
     "ssh-not-read-only": Rule(
-        "ssh runs only plain read-only commands from the guard's READ_ONLY list.",
-        "ssh <host> tail -n 50 <file> (one read-only command, no quotes or $)",
+        "ssh runs only plain read-only commands from the guard's READ_ONLY list, and none on the Pi for a read-only agent.",
+        "for the Pi, name the exact command in your report for the owner to run; for the Windows box, "
+        "ssh <host> type <file> (one read-only command, no quotes or $)",
     ),
     "nested-shells": Rule(
         "The line nests shells or substitutions deeper than the guard reads.",
@@ -263,6 +265,23 @@ def remote_part_problem(program: str, args: list[str]) -> str:
     return ""
 
 
+def ssh_host(target: str, values: Mapping[str, str]) -> str:
+    import main_guard
+
+    return re.sub(r"^ssh://|:\d+$", "", main_guard.expand_vars(target, values)).split("@")[-1].lower()
+
+
+def may_be_pi(target: str) -> bool:
+    # why: as main_guard.ssh_problem: a target the text hides, or any but Windows with no hart.env, may be the Pi
+    import main_guard
+
+    env = main_guard.layout_env()
+    host = ssh_host(target, env.values)
+    if env.win and host == env.win:
+        return False
+    return host in env.hosts or not env.private or bool(main_guard.UNSHOWN.search(host))
+
+
 def windows_act(program: str, args: list[str], stdin: str) -> Found | None:
     # why: R74 (owner, 16:16 2026-12-21): with the flag clear a subagent does on the Windows box what it does on the
     # why: Mac; with any holder it does nothing there. None: the command is not aimed at the Windows box alone.
@@ -272,7 +291,7 @@ def windows_act(program: str, args: list[str], stdin: str) -> Found | None:
     win, clear = env.win, main_guard.operating() is None
     if program == "ssh":
         target, remote, wrong = remote_command(args)
-        host = re.sub(r"^ssh://|:\d+$", "", main_guard.expand_vars(target, env.values)).split("@")[-1].lower()
+        host = ssh_host(target, env.values)
         if not win or host != win or (clear and wrong):
             return None
         text = f"{remote}\n{stdin}"
@@ -295,7 +314,7 @@ def windows_act(program: str, args: list[str], stdin: str) -> Found | None:
     return "", ""
 
 
-def check_command(cmd: shell_parse.SimpleCommand) -> Found | None:
+def check_command(cmd: shell_parse.SimpleCommand, agent: str) -> Found | None:
     words = cmd.words
     if not words:
         return None
@@ -303,7 +322,9 @@ def check_command(cmd: shell_parse.SimpleCommand) -> Found | None:
     if program in ("ssh", "sftp", *COPIES_TO_HOST) and (box := windows_act(program, args, cmd.stdin)):
         return box if box[0] else None
     if program == "ssh":
-        _, remote, wrong = remote_command(args)
+        target, remote, wrong = remote_command(args)
+        if target and agent not in EDITING_AGENTS and may_be_pi(target):
+            return "ssh-not-read-only", "A read-only agent runs no ssh on the Pi, not even a read."
         wrong = wrong or read_only_problem(remote)
         return ("ssh-not-read-only", f"ssh is for read-only commands only ({wrong}).") if wrong else None
     rule = blocked_local(program, args)
@@ -329,13 +350,13 @@ def strip_harmless_redirects(command: str) -> str:
     return " ".join(kept)
 
 
-def find(command: str, cwd: str = "") -> Found | None:
+def find(command: str, cwd: str = "", agent: str = "") -> Found | None:
     # why: an id with no registry row is noted and skipped, so the checks after it still run
-    found = shell_parse.readings(lambda: finds(command, cwd))
+    found = shell_parse.readings(lambda: finds(command, cwd, agent))
     return next((f for f in found if block_log.listed(f[0], GUARD.hook)), None)
 
 
-def finds(command: str, cwd: str = "") -> Iterator[Found]:
+def finds(command: str, cwd: str = "", agent: str = "") -> Iterator[Found]:
     command = strip_harmless_redirects(command)
     if yardmaster.layout_write(command) or yardmaster.mimic_start(command):
         yield "layout-command", ""
@@ -347,10 +368,10 @@ def finds(command: str, cwd: str = "") -> Iterator[Found]:
         yield "nested-shells", ""
         return
     values = land_words.assigned(parsed)
-    yield from (found for cmd in parsed if (found := check_command(filled(cmd, values))))
+    yield from (found for cmd in parsed if (found := check_command(filled(cmd, values), agent)))
     if any(acts.program(c) in COPIES_TO_HOST and c.from_input for c in parsed):
         yield "host-program", "scp or rsync with operands from xargs' input, which may name a host."
-    if any(code_reaches(parsed, cmd) for cmd in parsed):
+    if any(code_reaches(cmd, agent) for cmd in parsed):
         yield "host-program", "Inline code that runs a host or broker tool."
     # why: R74: a program word the text does not show may be ssh, scp or a host script
     hidden = [c for c in parsed if not acts.program(filled(c, values))]
@@ -368,19 +389,19 @@ def filled(cmd: shell_parse.SimpleCommand, values: Mapping[str, Sequence[str]]) 
     return replace(cmd, words=(*words[0].split(), *words[1:])) if words else cmd
 
 
-def code_reaches(found: Sequence[shell_parse.SimpleCommand], cmd: shell_parse.SimpleCommand) -> bool:
+def code_reaches(cmd: shell_parse.SimpleCommand, agent: str) -> bool:
     if not python_acts.is_python(cmd):
         return bool(REACH.search(acts.inline_code(cmd)))
-    return python_acts.starts(cmd, text_reaches) or python_acts.imports_broker(cmd)
+    return python_acts.starts(cmd, lambda text: text_reaches(text, agent)) or python_acts.imports_broker(cmd)
 
 
-def text_reaches(text: str) -> bool:
-    return any(check_command(c) or c.from_input for c in acts.commands(text)) and bool(REACH.search(text))
+def text_reaches(text: str, agent: str) -> bool:
+    return any(check_command(c, agent) or c.from_input for c in acts.commands(text)) and bool(REACH.search(text))
 
 
-def problem(command: str, cwd: str = "") -> str:
+def problem(command: str, cwd: str = "", agent: str = "") -> str:
     """'' when a subagent may run `command`, else the rule id that blocks it and why."""
-    found = find(command, cwd)
+    found = find(command, cwd, agent)
     return f"[{found[0]}] {found[1] or RULES[found[0]].why}" if found else ""
 
 
@@ -393,7 +414,7 @@ def main() -> int:
         if isinstance(loaded, dict) and loaded.get("hook_event_name") == "SubagentStop":
             return 0
         command = loaded.get("tool_input", {}).get("command", "")
-        found = find(command, str(loaded.get("cwd") or ""))
+        found = find(command, str(loaded.get("cwd") or ""), str(loaded.get("agent_type") or ""))
     except Exception as exc:  # a broken guard must block, not wave the command through
         found = ("guard-error", f"The guard failed ({exc!r}).")
     if found:

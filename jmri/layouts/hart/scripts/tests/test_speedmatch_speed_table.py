@@ -221,11 +221,11 @@ class Settings(unittest.TestCase):
 class NamedErrors(unittest.TestCase):
     def test_routes_json_without_routes_or_mid(self) -> None:
         d = tmpdir()
-        for drop in ("routes", "mid"):
+        for drop in ("routes", "mid", "ids", "steps", "guard_only"):
             data = json.loads(analyze.ROUTES_JSON.read_text())
             del data[drop]
             (d / "routes.json").write_text(json.dumps(data))
-            with self.assertRaisesRegex(analyze.RoutesError, "no routes or mid in the expected shape"):
+            with self.assertRaisesRegex(analyze.RoutesError, "is not in the expected shape"):
                 analyze.load_routes(d / "routes.json")
 
     def test_routes_json_unreadable_or_stale(self) -> None:
@@ -233,9 +233,9 @@ class NamedErrors(unittest.TestCase):
         with self.assertRaisesRegex(analyze.RoutesError, "cannot read"):
             analyze.load_routes(d / "missing.json")
         data = json.loads(analyze.ROUTES_JSON.read_text())
-        data["ids"]["loop1"] = data["ids"]["loop1"][::-1]
+        del data["ids"]["loop1"][0]
         (d / "routes.json").write_text(json.dumps(data))
-        with self.assertRaisesRegex(analyze.RoutesError, "does not match ROUTE_BLOCKS / ROUTE_MID_BLOCK for loop1"):
+        with self.assertRaisesRegex(analyze.RoutesError, "does not give each block of loop1 its ID"):
             analyze.load_routes(d / "routes.json")
 
     def test_old_extension_names_are_a_log_error(self) -> None:

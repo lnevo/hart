@@ -306,11 +306,11 @@ class RunsAndLocate(unittest.TestCase):
             ibl.infer(rows, loop_mm=LOOP2.loop_mm, ref=ibl.route_ref("loop2"), blocks=names),
             LOOP2.loop_mm,
             pins,
-            ibl.route_from_sw5("loop2"),
+            ibl.route_from_start("loop2"),
         )
         for n in names:
             self.assertAlmostEqual(res[n][0], lengths[n], delta=3, msg=n)
-        loc = ibl.locate(res, pins, ibl.route_from_sw5("loop2"))
+        loc = ibl.locate(res, pins, "loop2")
         self.assertAlmostEqual(loc["Switch 13"][0], centre["Switch 13"], delta=3)
         self.assertAlmostEqual(loc["Switch 7"][0], centre["Switch 7"], delta=3)
         self.assertAlmostEqual(loc["Switch 13"][1], centre["Switch 15"] - centre["Switch 13"], delta=3)
@@ -383,8 +383,8 @@ class RunsAndLocate(unittest.TestCase):
         self.assertNotIn("Switch 5", {r["block"] for r in rows})  # its next sensor is Switch 7, not Scale
 
     def test_routes_from_switch_5(self):
-        self.assertEqual(ibl.route_from_sw5("loop2")[0], "Switch 5")
-        self.assertEqual(ibl.route_from_sw5("loop1")[0], "Switch 5")
+        self.assertEqual(ibl.route_from_start("loop2")[0], "Switch 5")
+        self.assertEqual(ibl.route_from_start("loop1")[0], "Switch 5")
 
     def test_apply_leaves_loop1_rows_unless_overwrite(self):
         lengths, _ = planted()

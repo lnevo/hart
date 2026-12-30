@@ -1,0 +1,6 @@
+column,description,type,required,key,refs,values
+route,"The speed-matching test route (loop1, loop2) the block is on, or guard_only for a block on no route. A route's rows are its blocks in running order. build_routes.py reads the file and writes routes.json, which every speed-matching script reads.",str,yes,yes,,
+block,"The lower level block by permanent number (N0052), read as its device ID. Its name, its sensor, and for a switch's OS block the switch number, the leg the route takes and the position it needs come from the name store, tables.xml and switches.csv.",str,yes,yes,jmri/layouts/hart/data/devices.csv:id,
+mark,"start: the switch whose points the route's plan positions count from; one per route. mid: the block about half way round that the warm-up lap counter looks for between two passes of the route's first block; one per route.",enum,,,,start;mid
+fit,"A switch's part in fitting the timed lengths to the plan (infer_block_lengths.py). pinned: its OS centre is held to the plan's turnout centre. located: a timed pass places it between the pinned switches either side. Blank: neither, or not a switch.",enum,,,,pinned;located
+notes,Free text for people.,,,,,

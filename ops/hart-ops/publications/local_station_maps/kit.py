@@ -1,4 +1,4 @@
-"""Shared pieces of the local station maps: switch numbers, palette, font paths, the sheet's
+"""Shared pieces of the local station maps: palette, font paths, the sheet's
 LED pitch and the drawing primitives (rails, dots, labels, arrows, switch pills, colour chips).
 
 rebuild_local_station_maps re-exports the palette, font paths and primitives; the drawers in
@@ -36,26 +36,6 @@ if Path(pub_fonts.__file__).resolve().parent != PUB:
 
 Point = tuple[float, float]
 RGB = tuple[int, int, int]
-
-# Switch pills use the CTC numbers (ADR-005), not the old 100-series.
-SWNUM = {
-    100: 1,
-    101: 3,
-    102: 5,
-    103: 15,
-    104: 17,
-    105: 19,
-    106: 21,
-    107: 25,
-    108: 27,
-    109: 29,
-    110: 31,
-    111: 23,
-    112: 33,
-    113: 35,
-    114: 37,
-    115: 39,
-}
 
 # TT-23 palette (match SM-01)
 BG = (255, 255, 255)

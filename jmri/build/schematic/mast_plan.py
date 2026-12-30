@@ -11,7 +11,7 @@ the level's block layer:
 2. Intermediates (APB pairs): at each block boundary inside a running track (main, running by rule, or a long track
    inside one interlocking) with at least one end in an interlocking, where both blocks hold a train (over
    mast_routes.LONG_CM). Named from the milepost in tenths, odd westbound and even eastbound, after the level's line
-   code (LINE_CODE: A main, B upper, none on the lower level, where a name stops at 98 so it never reads as a
+   code (levels.csv: A main, B upper, none on the lower level, where a name stops at 98 so it never reads as a
    three-digit home mast). A number another intermediate already holds moves on to the next free one of its parity
    (assign_numbers).
    West is toward the lower milepost; on a balloon loop, which starts and ends at one switch, the
@@ -51,11 +51,11 @@ from plan_tracks import Leg
 import publish_draft  # noqa: F401  imported for its side effect: it puts hartlib on the path before the hartlib import below
 from hartlib.layout import hand_lists
 from hartlib.layout import level_masts
+from hartlib.layout.levels import LINE_CODES
 from hartlib.layout.track_names import end_order
 
 RETIRED = hand_lists.RETIRED_MASTS  # the virtual masts dropped from a level (hartlib.layout.hand_lists)
 
-LINE_CODE = {1: "", 2: "A", 3: "B"}  # milepost line codes, after Furnace A and B; the lower level has none
 CM_PER_SCALE_MILE = 63360 * 2.54 / 87.1
 LOOP_FIRST = next(leg for leg, half in mr.LOOP_HALF.items() if half == 1)  # a loop's half 1 leaves from leg B
 SWITCHES = ("switch", "dx")
@@ -390,7 +390,7 @@ def intermediates(
         level = plan_bands.band_level(bands[bi][0], levels)
         if level is None:
             raise MapError(f"band {bands[bi][0]!r} has runs but no level")
-        code = LINE_CODE[level]
+        code = LINE_CODES[level]
         os_ = layer[bi]["os"]
         at = _Numbering(level, bi, code, node_mileposts(band), cm, cp_of)
         for raw in runs:

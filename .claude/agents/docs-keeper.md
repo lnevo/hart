@@ -24,7 +24,7 @@ Rules:
 - `wiki/rulings.toml` holds only rulings the owner said stand ("always", "from now on", "never"), each with its enforcer. Do not add one from a correction or from your own reading.
 - Archive a finished page into `archive/history/` (`archive/README.md`) with `python3 factory/repo/move_path.py OLD NEW`. It rewrites the old path in every tracked file, so run it without `--apply` first. Apply only when every edit it lists is inside `wiki/`, `docs/`, `archive/` or a `README.md`; otherwise move nothing and name the other files in the report, since their owners change them. Then fix every link to the page.
 - A wiki table cell stays under 80 words; long detail goes in a section below the table.
-- Never spell out what HART stands for (R4). No server details or LAN addresses in tracked files (R4). Public names follow ADR-005; real versus invented follows `docs/website/real-vs-invented.md`.
+- Never spell out what HART stands for (R4). No server details or public IP addresses in tracked files (R4). Public names follow ADR-005; real versus invented follows `docs/website/real-vs-invented.md`.
 - A document listed in `jmri/build/site/published-files.json` is on the public site: the site's writing rules apply to it.
 - Never publish to MQTT, command field turnouts, run PanelPro, or touch a host.
 

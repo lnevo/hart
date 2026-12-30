@@ -67,7 +67,7 @@ class EndJob(unittest.TestCase):
         self.saved = {k: sys.modules.get(k) for k in ("java", "jmri")}
         sys.modules["java"], sys.modules["jmri"] = java, jmri
         src = KIT.read_text().replace("/tmp/speedrun", str(self.tmp / "speedrun"))
-        self.ns: dict[str, object] = {"LOGF": str(self.log), "ORDER": []}
+        self.ns: dict[str, object] = {"LOGF": str(self.log), "ORDER": [], "NOT_ROUTE": ("BS W-1", "BS W-2")}
         exec(compile(src, str(KIT), "exec"), self.ns)
 
     def tearDown(self) -> None:

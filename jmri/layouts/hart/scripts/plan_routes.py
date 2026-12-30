@@ -35,6 +35,9 @@ import hartlib.root  # noqa: E402
 from hartlib.layout import railroad_facts  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 
+hartlib.root.use("jmri/layouts/hart/scripts/speedmatch")
+import analyze  # noqa: E402  the routes' switches (speedmatch/routes.json)
+
 SCHEMATIC_TOOLS = paths.REPO_ROOT / "jmri/build/schematic"
 MM_PER_CM = 10.0
 
@@ -64,39 +67,13 @@ class RoutePlan(NamedTuple):
     turnouts: dict[str, int]
 
 
-# Loop 1, the 2026-11-08 test route: Switch 5 -> Switch 7 -> Main East -> Switch 33 -> East Lead -> Switch 35 -> 37 ->
-# K loop -> 39 -> 35 -> West Ext -> 23 -> Main West -> 1 -> Brick-Plane -> 5. Switches 7, 37 and 39 are not pinned:
-# 7 sits beside Switch 5 on a short stretch, and 37 and 39 sit 0.4 m and 0.2 m from the Switch 35 crossover, so
-# pinning both ends of such a short stretch would turn a few cm of gap placement into a large error in the OS lengths
-# between them.
-_FROM_EAST_LEAD: tuple[Step, ...] = (
-    Step("35", "straight", "Switch 35a"),
-    Step("37", "diverging"),
-    Step("39", "points"),
-    Step("35", "straight", "Switch 35b"),
-    Step("23", "points", "Switch 23a"),
-    Step("1", "diverging", "Switch 1"),
-)
-# Loop 2: Switch 5 thrown into Scale, Switch 7, Barn, Switch 13, 15, Track S-R, 23b, 31, 33, then as loop 1 from East
-# Lead. Switches 23b and 31 are not pinned: too close to Switch 33 for a pinned stretch of a few cm to stay
-# meaningful. Switches 7 and 13 are the ones the loop 2 runs place (infer_block_lengths.py --locate).
+# The speed-match test routes' switches from their start switch (route_blocks.csv, whose notes say why a switch is not
+# pinned).
 ROUTE_STEPS: dict[str, tuple[Step, ...]] = {
-    "loop1": (
-        Step("5", "straight", "Switch 5"),
-        Step("7", "straight"),
-        Step("33", "points", "Switch 33"),
-        *_FROM_EAST_LEAD,
-    ),
-    "loop2": (
-        Step("5", "diverging", "Switch 5"),
-        Step("7", "points"),
-        Step("13", "points"),
-        Step("15", "straight", "Switch 15"),
-        Step("23", "points"),
-        Step("31", "points"),
-        Step("33", "points", "Switch 33"),
-        *_FROM_EAST_LEAD,
-    ),
+    route: tuple(
+        Step(str(s.switch), s.leave, s.sensor.removeprefix("BS ") if s.fit == "pinned" else None) for s in steps
+    )
+    for route, steps in analyze.ROUTE_STEPS.items()
 }
 
 
@@ -239,7 +216,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     except PlanRouteError as exc:
         raise SystemExit(f"plan_routes: {exc}") from exc
     for route, rp in got.items():
-        print(f"{route}: {rp.loop_mm:.1f} mm; pinned centres (mm from Switch 5's points): {rp.turnouts}")
+        start = ROUTE_STEPS[route][0].switch
+        print(f"{route}: {rp.loop_mm:.1f} mm; pinned centres (mm from Switch {start}'s points): {rp.turnouts}")
 
 
 if __name__ == "__main__":

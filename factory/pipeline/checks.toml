@@ -207,18 +207,18 @@ name = "speedmatch-routes"
 group = "static"
 cmd = ["python3", "jmri/layouts/hart/scripts/speedmatch/build_routes.py", "--check"]
 inputs = [
+  "jmri/layouts/hart/scripts/speedmatch/route_blocks.csv",
   "jmri/layouts/hart/data/devices_generated.csv",
   "jmri/layouts/hart/output/tables.xml",
 ]
 outputs = [
   "jmri/layouts/hart/scripts/speedmatch/routes.json",
 ]
-# read through hartlib, seen in the 2026-11-25 traced full run (ADR-037 stage 4a); analyze.py's route lists, read
-# with ast (stage 4c)
+# read through hartlib, seen in the 2026-11-25 traced full run (ADR-037 stage 4a)
 quiet_inputs = ["jmri/layouts/hart/data/schematic/interlockings.csv",
                 "jmri/layouts/hart/data/schematic/stations.csv",
-                "jmri/layouts/hart/data/devices_field.csv",
-                "jmri/layouts/hart/data/schematic/permanent_numbers.csv", "jmri/layouts/hart/scripts/speedmatch/analyze.py"]
+                "jmri/layouts/hart/data/devices_field.csv", "jmri/layouts/hart/data/switches.csv",
+                "jmri/layouts/hart/data/schematic/permanent_numbers.csv"]
 
 [[step]]
 name = "layout-runner"

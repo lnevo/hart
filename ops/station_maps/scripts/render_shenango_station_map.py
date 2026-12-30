@@ -32,6 +32,7 @@ from sheet_kit import Point  # noqa: E402
 ROOT = paths.REPO_ROOT
 use(sheet_kit.PUBLICATIONS_REL)
 import station_compass  # noqa: E402
+from plan_names import printed  # noqa: E402
 
 MAPS = ROOT / "ops/station_maps/maps"
 OUT = MAPS / "Neville_Island_Station_Map_Shenango_0.png"
@@ -70,18 +71,18 @@ class Label(NamedTuple):
 
 
 # Switch pills: centre in plan coordinates and number.
-BADGES = ((680, 378, "39"), (570, 463, "35"), (680, 540, "37"))
+BADGES = ((680, 378, printed("N0011")), (570, 463, printed("N0049")), (680, 540, printed("N0017")))
 LABELS = (
     Label(525, 358, "Princess", "princess"),
     Label(274, 388, "Main West", "track", "lm"),
     Label(274, 530, "Main East", "track", "lm"),
     Label(274, 459, "to East End", "dest", "lm"),
-    Label(885, 388, "Track Helix Outer", "track", "lm"),
-    Label(885, 530, "Track Helix Inner", "track", "lm"),
+    Label(885, 388, printed("N0095"), "track", "lm"),
+    Label(885, 530, printed("N0094"), "track", "lm"),
     Label(X_END - 6, 430, "to Scully Yard (helix)", "dest", "rm"),
     Label(X_END - 6, 487, "to Demmler Yard (helix)", "dest", "rm"),
-    Label(1065, LOOP_TOP - 20, "Track K-1", "track"),
-    Label(1065, LOOP_BOT + 22, "Track K-2", "track"),
+    Label(1065, LOOP_TOP - 20, printed("N0096"), "track"),
+    Label(1065, LOOP_BOT + 22, printed("N0097"), "track"),
 )
 # Coke Works sits inside the loop's east end, served from K-1 and K-2: a square and two
 # lines of text, one unit; turned 180 degrees the square swaps sides.
