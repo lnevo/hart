@@ -80,7 +80,7 @@ from manifest_checks import (  # noqa: F401
     select,
     shell_line,
 )
-from manifest_jobs import covers, declarations, panel_jobs  # noqa: F401
+from manifest_jobs import declarations, panel_jobs  # noqa: F401
 from manifest_panels import (  # noqa: F401
     PANEL_FIELDS,
     PANEL_JOB_PREFIX,

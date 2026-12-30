@@ -1,8 +1,7 @@
 # The read-only checks factory/check.sh runs, one [[step]] each (ADR-037). factory/check.sh and factory/ci/docs_checks.sh
 # run what is listed here, through `factory/pipeline/manifest.py jobs check`; a file that does not load stops them.
 # To add a check, add a [[step]] and run `python3 factory/pipeline/manifest.py check`. Every step is a job of its own
-# under its name, and every queued job runs each time (ADR-037, amendment of 2026-12-04); on a pull
-# request whose changed paths a kind narrows, factory/ci/select_checks.py picks the jobs to run (rerail W2b).
+# under its name, and every queued job runs each time (ADR-037, amendment of 2026-12-04).
 #
 # Fields (manifest.py checks each one and refuses any other):
 #   name        the job name as check.sh prints it

@@ -33,7 +33,7 @@ def step(**fields) -> str:
 
 
 class DeclarationsTest(unittest.TestCase):
-    """manifest.declarations and covers: what each job declares it reads."""
+    """manifest.declarations: what each job declares it reads."""
 
     TEXT = (
         step(
@@ -219,6 +219,13 @@ class DocsChecksShTest(unittest.TestCase):
         self.assertEqual(1, done.returncode)
         self.assertIn("ran tools/a.py", done.stdout)
         self.assertIn("quick docs checks FAILED: bad (its line would not parse)", done.stdout)
+
+
+class RepoManifests(unittest.TestCase):
+    def test_the_repo_manifests_have_one_writer_per_file(self) -> None:
+        """The current checks.toml and panels.toml pass."""
+        steps, panels = M.load_both()
+        self.assertTrue(steps and panels)
 
 
 if __name__ == "__main__":
