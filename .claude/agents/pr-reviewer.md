@@ -1,6 +1,6 @@
 ---
 name: pr-reviewer
-description: Reviews one PR or commit at the depth the brief gives; returns findings or "No findings." Read-only review of a diff, for a check outside the `lane` workflow and /code-review, such as a high review of one PR or a look at its last fix commit. One PR or commit per launch. It fixes nothing and posts nothing. (max 150 turns: size the brief to fit)
+description: Reviews one PR or commit at the depth the brief gives; returns findings or "No findings." Read-only review of a diff, for a check outside the `lane` workflow and /code-review, such as a high review of one PR where a mistake is costly (the coordinate skill says which) or a look at its last fix commit. One PR or commit per launch. It fixes nothing and posts nothing. (max 150 turns: size the brief to fit)
 model: opus
 maxTurns: 150
 disallowedTools: Edit, Write, NotebookEdit, Agent, Workflow

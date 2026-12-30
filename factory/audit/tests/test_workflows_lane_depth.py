@@ -55,10 +55,17 @@ class LaneDepth(LaneCase):
         self.assertEqual("low", self.effort(["tools/hosts/x.sh"], RISKY, risky=False))
 
     def test_the_agents_verdict_decides_and_a_missing_one_is_deep(self) -> None:
-        for verdict, depth in ((SAFE, "low"), (RISKY, "high"), (NONE, "high"), ({"risky": "false"}, "high")):
+        for verdict in (RISKY, NONE, {"risky": "false"}):
             with self.subTest(verdict=verdict):
-                self.assertEqual(depth, self.effort(["www/a.html"], verdict))
+                self.assertEqual("high", self.effort(["www/a.html"], verdict))
         self.assertEqual("high", self.effort([], SAFE))
+
+    def test_ordinary_work_is_ready_with_no_review(self) -> None:
+        out = self.run_lane({"build": built(["www/a.html"], SAFE)}, LANE)
+        self.assertEqual(["build F-L1"], [c["label"] for c in out["calls"]])
+        lane = out["result"][0]
+        self.assertEqual((True, "none"), (lane["ready"], lane["review"]))
+        self.assertNotIn("reviewed", lane)
 
     def test_an_apply_lane_takes_the_verdict_of_the_agent_that_reads_its_head(self) -> None:
         for verdict, depth in ((SAFE, "low"), (NONE, "high")):

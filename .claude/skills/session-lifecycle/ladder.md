@@ -4,7 +4,7 @@
 
 The number is the status line's TOTAL, which `session_line.py` and the context hook read; Messages % is not used. On "how is your context": answer with that percentage.
 
-There is one step, for every role: at **70%** the hook tells the session once. It finishes the step in hand, launches nothing new, stops what runs, writes the handover and runs `make clear-self`. Below 70% it hears nothing about its context and works on. A lead also follows [`handoff-notes.md`](../coordinate/handoff-notes.md), "Hand-over".
+There is one step, for every role: at **70%** the hook tells the session once. It finishes the step in hand, launches nothing new, stops what runs, writes the handover and runs `make clear-self`. Below 70% it hears nothing about its context and works on. A lead also follows the [`coordinate`](../coordinate/SKILL.md) skill, "Hand-over".
 
 Before the clear: delete this session's crons (CronDelete: a cron survives /clear and fires into the new context) and put the exact CronCreate line to restore in the handover.
 

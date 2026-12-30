@@ -5,7 +5,7 @@ description: Use when the owner asks "are you done?", for a hand-off, or before 
 
 # A session's own start, hand-off and end
 
-The owner should never have to chase a session's leftovers. This covers one session; a lead that hands over its project also follows "Hand-over" in the coordinate skill's [`handoff-notes.md`](../coordinate/handoff-notes.md).
+The owner should never have to chase a session's leftovers. This covers one session; a lead that hands over its project also follows "Hand-over" in the [`coordinate`](../coordinate/SKILL.md) skill.
 
 ## Name and address
 
