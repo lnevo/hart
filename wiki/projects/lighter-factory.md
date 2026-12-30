@@ -49,7 +49,7 @@ Owner, 2026-12-29:
 | 1 | Rules and close-out | The `AGENTS.md` cuts (#3578); drafts of the light close-out, the PR template and plain News lines | This page's first lead | open |
 | 2 | Controls review | From the real refusal logs and transcripts, which guards and checks agents work around and what exceptions they need | This page's first lead, who does the review directly | Helpers, which only report |
 | 3 | Tests | What blocked the earlier trims and how many tests review findings added; every factory test sorted by what it protects. Reports only, nothing is deleted in round 1 | This page's first lead | Cloud Engineer 1 (JOB 125, trims and findings), Cloud Engineer 2 (JOB 126, sorting) |
-| 4 | Ways of working | A trial of one front window with background workers through the crew job scripts; `make capacity` recommends a pool; the design of one place for state; a plain-language proposal on GitHub project boards | Chief Engineer window | open |
+| 4 | Ways of working | A trial of one front window with background workers through the crew job scripts; `make capacity` recommends a pool; the design of one place for state; a plain-language proposal on GitHub project boards. **Done 2026-12-30** | None, closed | None |
 | 5 | Railroad data | Where names are used as keys today; where layout facts still sit inside the tools, starting from what plan 5.6E forced | Former Dispatcher window | open |
 | 6 | Website split | Scope, recommendation and alternatives | Former Dispatcher window | Cloud Engineer 3 |
 
@@ -60,10 +60,11 @@ Round 1 is analysis, proposals and the small rule cuts. It removes no data and n
 - What the controls review will change.
 - Which tests go.
 - Whether review findings should keep adding tests.
-- The design of the state store.
 - Whether GitHub boards are used.
 - The website split itself.
 
 ## Hand-off
 
 Round 1 launched 2026-12-29 16:58. Results come to each lead's own window.
+
+Ways of working closed 2026-12-30. The state of who works on what is in the job and lead records (#3591, #3593, #3599, #3600, #3605). Small jobs run on the Mac or headless on Windows; Cloud Engineer 1 takes work only when both are busy (#3607, #3622). The Windows Engineer code is out of `make clear-engineer`, and `make job-close` ends a remote job (#3625).
