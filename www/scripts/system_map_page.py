@@ -3,6 +3,7 @@
 # <!--sm:key--><!--/sm--> regions. The panel drawings are hand-drawn, so the agents they name must match .claude/agents
 from __future__ import annotations
 
+import argparse
 import csv
 import html
 import re
@@ -131,9 +132,33 @@ def fill(page: str, root: Path = ROOT) -> str:
     return REGION.sub(lambda m: f"<!--sm:{m[1]}-->\n{rows[m[1]]}<!--/sm-->", page)
 
 
-def write(www: Path, root: Path = ROOT) -> None:
-    path = Path(www) / PAGE_REL
+def filled(www: Path, root: Path = ROOT) -> str:
     try:
-        path.write_text(fill(path.read_text(encoding="utf-8"), root), encoding="utf-8")
+        return fill((Path(www) / PAGE_REL).read_text(encoding="utf-8"), root)
     except (OSError, UnicodeDecodeError, KeyError) as err:
         raise PageError(f"cannot fill {PAGE_REL}: {err!r}") from err
+
+
+def write(www: Path, root: Path = ROOT) -> None:
+    page = filled(www, root)
+    try:
+        (Path(www) / PAGE_REL).write_text(page, encoding="utf-8")
+    except OSError as err:
+        raise PageError(f"cannot fill {PAGE_REL}: {err!r}") from err
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=f"Check that the site build can fill www/{PAGE_REL}.")
+    parser.add_argument("--check", action="store_true", required=True, help="fill the page in memory; write nothing")
+    parser.parse_args(argv)
+    try:
+        filled(ROOT / "www")
+    except PageError as err:
+        print(f"system_map_page: {err}", file=sys.stderr)
+        return 1
+    print(f"{PAGE_REL.name} can be filled")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
