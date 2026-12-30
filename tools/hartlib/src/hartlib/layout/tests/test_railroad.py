@@ -117,7 +117,7 @@ class Invariants(Copy):
         """Every main and upper switch has rows in switches.csv, on its control point's level, and no row is for a
         number that is no main or upper switch."""
         self.edit("switches", "2,107,107,", "3,107,107,")
-        self.edit("switches", "2,123,123,,,,R,plan,,,,,,,\n", "")
+        self.edit("switches", "2,123,123,,,,R,plan,,,,,,,,\n", "")
         self.append("switches", "3,299,299,,,,,,,,,,,")
         got = self.problems("switch-numbers")
         self.assertTrue(any("Switch 107 is level 3, its control point CP 107 level 2" in p for p in got), got)
