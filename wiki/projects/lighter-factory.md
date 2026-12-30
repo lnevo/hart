@@ -81,7 +81,6 @@ Sub-projects 1 to 3:
 - `/done` no longer lists the paths that got a high review. They get the depth the `lane` workflow picks unless added to `factory/ci/risky_paths.csv`.
 - A reviewer saw `test_body_file_in_the_hart_cache_accepted` fail in a scratch clone of main. The cause was not looked at.
 - Offered and not started: a golden check that accepts an intended output change, a workflow to review the enforcer list, a workflow to find tests to delete, and an update of the "Lighter factory plan" artifact.
-- With STS stopped, `add_hart_cars.py` (`sts-helpers`) writes a car to its seed and a later publish never posts it to the running STS; it also exits 1 after the POST when STS assigns a different id. A small `sts-helpers` change is offered, not answered.
 - No program reads `ops/lib/hartops/sts_car_codes.py` (only its test), the `car_type` column of `sts_car_codes.csv`, the `opspro` column of `trains.csv`, or calls `add_masthead` in `hart_pub_styles.py` (only a test).
 - No step builds `generate_operator_sheet.py`.
 - No report lists a master car that is missing from the live STS.
