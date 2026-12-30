@@ -48,7 +48,7 @@ Owner, the night of 2026-12-29 and 2026-12-30:
 - The `lane` workflow reviews every code PR. `/done` and the lead do no separate review. Docs and data are not reviewed (D1230-d1ac, #3647).
 - The System Map replaces the admin Organization chart page, and its generated lists are approved (D1230-93f0, D1230-6edf; #3630, #3639).
 - `make capacity` holds agents only at the agent ceiling or on real overload (#3645).
-- The Build times headline is the factory's own time to merged, with the waits in a closed block. #3649, open and in review.
+- The Build times headline is the factory's own time to merged, with the waits in a closed block. #3649, landed.
 
 ## Sub-projects
 
@@ -88,7 +88,7 @@ Sub-project 5:
 
 Round 1 launched 2026-12-29 16:58. Results come to each lead's own window.
 
-Rules, controls and tests, 2026-12-30: start-up and `make orient` are shorter (#3613). CI runs one `checks` job without the tool tests (#3627, #3631, #3640). The System Map replaced the organization chart (#3630, #3632, #3634, #3639). Stale text was corrected (#3633, #3635, #3636, #3638, #3641, #3642). The Build times page (#3644), `make capacity` (#3645) and the review rule (#3647) landed. #3649 is open and in review, and #3650 is a draft. Next lead: take up the owner's read of #3650 and the `panel-tracer` ruling.
+Rules, controls and tests, 2026-12-30: start-up and `make orient` are shorter (#3613). CI runs one `checks` job without the tool tests (#3627, #3631, #3640). The System Map replaced the organization chart (#3630, #3632, #3634, #3639). Stale text was corrected (#3633, #3635, #3636, #3638, #3641, #3642). The Build times page (#3644), `make capacity` (#3645), the review rule (#3647) and the Build times headline (#3649) landed. #3650 is a draft. Next lead: take up the owner's read of #3650 and the `panel-tracer` ruling.
 
 Ways of working closed 2026-12-30. The state of who works on what is in the job and lead records (#3591, #3593, #3599, #3600, #3605). Small jobs run on the Mac or headless on Windows; Cloud Engineer 1 takes work only when both are busy (#3607, #3622). The Windows Engineer code is out of `make clear-engineer`, and `make job-close` ends a remote job (#3625).
 
