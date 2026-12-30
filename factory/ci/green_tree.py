@@ -15,13 +15,12 @@ SCHEMA = 1
 PREFIX = f"green-tree-v{SCHEMA}-"
 FILE = "green-tree.json"
 WORKFLOW = ".github/workflows/check.yml"
-KINDS = ("full", "gated", "docs", "light")
+KINDS = ("full", "docs")
 LOOKED_AT = 5
 
 
 class Facts(NamedTuple):
     path_kind: str
-    gate_skip: str
     tree: str
     base_tree: str
     head_sha: str
@@ -63,23 +62,16 @@ def is_tree(value: object) -> bool:
     return isinstance(value, str) and len(value) == 40 and all(c in "0123456789abcdef" for c in value)
 
 
-def record_kind(path_kind: str, gate_skip: str) -> str:
-    if path_kind == "full":
-        return "gated" if gate_skip.split() else "full"
-    if path_kind in ("docs", "light"):
-        return path_kind
-    raise ValueError(f"no record for the {path_kind!r} path")
-
-
 def make_record(f: Facts) -> dict:
+    if f.path_kind not in KINDS:
+        raise ValueError(f"no record for the {f.path_kind!r} path")
     if not (is_tree(f.tree) and is_tree(f.base_tree)):
         raise ValueError(f"not a tree hash: {f.tree!r} or {f.base_tree!r}")
     return {
         "schema": SCHEMA,
         "tree": f.tree,
         "base_tree": f.base_tree,
-        "kind": record_kind(f.path_kind, f.gate_skip),
-        "skipped": sorted(f.gate_skip.split()),
+        "kind": f.path_kind,
         "head_sha": f.head_sha,
         "run_id": int(f.run_id),
         "event": f.event,
@@ -119,9 +111,6 @@ def judge(record: object, run: dict, artifact: dict, push: Push) -> str | None:
     # why: path choice and ratchets both judge the diff from base_tree, so the push's parent must match
     if record.get("base_tree") != push.parent_tree:
         return f"the record's base {record.get('base_tree')} is not this push's parent tree {push.parent_tree}"
-    # why: a gated record does not say what ran
-    if kind == "gated":
-        return f"a gated record (skipped {' '.join(record.get('skipped') or [])}); gated records never count"
     return None
 
 
@@ -177,7 +166,6 @@ def cmd_record(a: argparse.Namespace) -> int:
     rec = make_record(
         Facts(
             path_kind=a.kind,
-            gate_skip=a.skip,
             tree=a.tree or git("rev-parse", "HEAD^{tree}"),
             base_tree=a.base_tree or git("rev-parse", "HEAD^1^{tree}"),
             head_sha=a.head_sha or git("rev-parse", "HEAD"),
@@ -219,8 +207,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="record a passing run's tree, or look a push's tree up")
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("record", help="write this run's record")
-    r.add_argument("--kind", required=True, help="plan's path kind: full, docs or light")
-    r.add_argument("--skip", default="", help="the job kinds a run left out: a gated record, which never counts")
+    r.add_argument("--kind", required=True, help="plan's path kind: full or docs")
     r.add_argument("--run-id", required=True)
     r.add_argument("--event", required=True)
     r.add_argument("--run-attempt", required=True)

@@ -30,7 +30,6 @@ ALWAYS_TESTS = (
 )
 RULINGS = "wiki/rulings.toml"
 TEST_PREFIX = "test:"
-STEP_PREFIX = "check:"
 
 
 class SelectError(Exception):

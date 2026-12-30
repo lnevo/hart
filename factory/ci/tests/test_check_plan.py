@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import sys
@@ -43,17 +44,35 @@ class RulingEnforcers(unittest.TestCase):
                 self.assertTrue((ROOT / f).is_file())
                 self.assertIn(f, ran)
 
-    def test_every_step_a_ruling_names_is_a_job_ci_queues(self) -> None:
-        listed = subprocess.run(
-            [sys.executable, str(ROOT / "factory/pipeline/manifest.py"), "jobs", "check"],
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout
-        queued = {line.split(" ", 1)[0] for line in listed.splitlines()}
-        steps = sc.enforcers(sc.STEP_PREFIX)
+
+def ci_queue() -> list[str]:
+    text = (ROOT / "factory/check.sh").read_text(encoding="utf-8")
+    assert text.count("\nstart_jobs\ncollect\n") == 1, "check.sh's last lines moved"
+    script = text.replace("\nstart_jobs\ncollect\n", "\nprintf 'queued:%s\\n' \"${names[@]}\"\nexit 0\n")
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("CHECK_", "GITHUB_", "HART_"))}
+    done = subprocess.run(
+        ["bash", "-c", script, str(ROOT / "factory/check.sh")],
+        cwd=ROOT,
+        env=env | {"CI": "1", "CHECK_GUARDS": "elsewhere"},
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    assert done.returncode == 0, done.stdout + done.stderr
+    return re.findall(r"(?m)^queued:(.*)$", done.stdout)
+
+
+class Queue(unittest.TestCase):
+    def test_check_sh_queues_the_kept_unit_tests_and_the_steps_rulings_name(self) -> None:
+        queued = ci_queue()
+        self.assertEqual(sorted(u.job for u in sc.units()), sorted(n for n in queued if n.startswith("unit-")))
+        steps = {"portal skipped in CI" if s == "portal" else s for s in sc.enforcers("check:")}
         self.assertIn("wiring-json", steps)
-        self.assertEqual(set(), set(steps) - queued)
+        text = (ROOT / "factory/ci/guards.sh").read_text(encoding="utf-8")
+        guards = set(re.findall(r"^GUARDS=\((\w[^)]*)\)$", text, re.M)[0].split())
+        self.assertEqual(set(), guards & set(queued), "the guards job runs them")
+        self.assertEqual(set(), steps - guards - set(queued))
 
 
 def verdict_script() -> str:
