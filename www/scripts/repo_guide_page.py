@@ -174,7 +174,7 @@ HARTLIB_OTHER = {
     "dispatcher_stations": "the station tracks of JMRI's Dispatcher System",
     "wiring": "the physical wiring source (wiring.csv)",
     "block_numbering": "the main and upper blocks' JMRI numbers, from block_numbering.csv",
-    "head_lamps": "the lamps JMRI can show on each signal head, from the SML snapshot, and the pins each head takes",
+    "head_lamps": "the lamps JMRI can show on each signal head",
     "hand_lists": "the owner's hand lists: block overrides, main lines and the parked USS board",
     "hand_tables": "the railroad names in the data masters and the list of tables in code that hold railroad data",
     "drawing_keys": "which device each piece of the drawing is, keyed by device ID",

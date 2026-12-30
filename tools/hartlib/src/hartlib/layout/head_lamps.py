@@ -1,15 +1,11 @@
-"""The lamps JMRI can show on each signal head, from the stored Signal Mast Logic snapshot (sml_resolved.json,
-written by docs/wiring/scripts/sml_snapshot.py) and the mast's appearance type, and the pins a head takes for them.
-
-A head has only the pins it lights (the owner's rule in docs/wiring/README.md, "Digicon heads and OU boards"): 1 when
-it is pinned red, 2 when JMRI shows it red and yellow only (Clear on the yellow pin), otherwise 3. The LCOS mast
-sheets (docs/wiring/scripts/lcos_head_rules.py) set each head up from the same lamps; the main and upper device map
-(jmri/build/schematic/device_map_nodes.py) gives each head that many pins."""
+"""The lamps JMRI can show on each signal head, from the mast's appearance type and the aspects of its routes. The LCOS
+mast sheets (docs/wiring/scripts/lcos_head_rules.py) compare each head's LCOS settings with them. read() gives the
+stored Signal Mast Logic snapshot (sml_resolved.json), which the signal twin builds its routes from."""
 
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any, Literal
 
@@ -31,7 +27,6 @@ APPEARANCE: dict[str, dict[str, tuple[Lamp, ...]]] = {
 }
 APPEARANCE["two-low"] = APPEARANCE["two-searchlight"]
 TWO_HEAD = {"two-searchlight", "two-low"}  # top head Main, bottom head Diverged
-FULL = 3  # R, Y and G: a head the snapshot does not know yet keeps all three
 
 
 class SnapshotReadError(HartlibError):
@@ -74,44 +69,3 @@ def lamps(mtype: str, index: int, shown: Iterable[str | None]) -> set[Lamp]:
         if a is not None:
             got.add(APPEARANCE[mtype][a][index])
     return got
-
-
-def pins(lit: Iterable[Lamp]) -> int:
-    """The pins a head with lamps `lit` takes: 1 pinned red, 2 red and yellow, else 3."""
-    got = set(lit) | {"red"}
-    return 1 if got == {"red"} else 2 if "green" not in got else 3
-
-
-def coordinated(snap: Mapping[str, Any]) -> set[str]:
-    """The masts with a pair stored disabled: the twin's tables disable only the pairs of the masts signal_coordinator
-    runs (hartlib.layout.tables_sml.disable_digicon)."""
-    return {p["source"] for p in snap["pairs"] if not p.get("enabled", True)}
-
-
-def routes(snap: Mapping[str, Any], digicon: Iterable[str] | None = None) -> dict[str, list[tuple[str, str | None]]]:
-    """Each source mast's routes as (destination, the twin's clear-case aspect): its enabled pairs, and the disabled
-    pairs of the `digicon` masts (signal_coordinator runs those, so JMRI still lights their heads; None: coordinated)."""
-    keep = coordinated(snap) if digicon is None else set(digicon)
-    out: dict[str, list[tuple[str, str | None]]] = {}
-    for p in snap["pairs"]:
-        if p.get("enabled", True) or p["source"] in keep:
-            out.setdefault(p["source"], []).append((p["dest"], p.get("clear_aspect")))
-    return out
-
-
-def mast_pins(
-    snap: Mapping[str, Any],
-    mast: str,
-    mtype: str,
-    heads: int,
-    by_source: Mapping[str, Sequence[tuple[str, str | None]]],
-) -> tuple[int, ...]:
-    """The pins of each head of `mast` (its user name), top first: from its routes in `by_source` (routes()); FULL
-    for every head of a mast the snapshot does not list yet (no twin run since it was added)."""
-    if mast not in set(snap["masts"]) or mtype not in APPEARANCE:
-        return (FULL,) * heads
-    two = mtype in TWO_HEAD
-    shown = [
-        a for dest, clear in by_source.get(mast, ()) for a in aspects(diverging(two, clear), not by_source.get(dest))
-    ]
-    return tuple(pins(lamps(mtype, i, shown)) for i in range(heads))

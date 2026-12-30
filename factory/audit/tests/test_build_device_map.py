@@ -267,7 +267,7 @@ class Output(unittest.TestCase):
                     continue
                 if x["layer"] == "head":
                     pins = [p for _b, ps in groups for p in ps]
-                    self.assertIn(len(pins), (1, 2, 3), x["user_name"])  # the pins it lights
+                    self.assertEqual(len(pins), 3, x["user_name"])
                     if x["notes"] != BD.TWELVE_NOTE:
                         self.assertTrue(all(b > n12 for b, _ps in groups), x["user_name"])  # 5V after the 12V
                     if len(groups) == 1:
