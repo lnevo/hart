@@ -54,7 +54,7 @@ Internal docs name a machine by its role, not by make or model.
 
 ## Cleanup
 
-- Keep a test only when it catches a fault no other layer does ([`tools/AGENTS.md`](../../tools/AGENTS.md)).
+- Keep every test that states an owner rule on the built panel; cut only tests that repeat built values.
 - Delete a file only when nothing reaches it and no living page explains it; young files tied to live projects wait. Session transcripts and shell history are evidence, never quoted publicly; keep the two-month age test before deleting code.
 
 ## hart-ops
