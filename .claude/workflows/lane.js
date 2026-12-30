@@ -110,8 +110,9 @@ const FINDINGS = {
     },
     head: { type: 'string', pattern: '^([0-9a-f]{40})?$', description: 'the full 40-character headRefOid of the PR you read (gh pr view N --json headRefOid), or "" when you could not read it' },
     branch: { type: 'string', description: 'the PR\'s headRefName (gh pr view N --json headRefName), or "" when you could not read it' },
+    checked: { type: 'array', items: { type: 'string' }, description: 'each changed file you read, and what you checked in it' },
   },
-  required: ['findings', 'head'],
+  required: ['findings', 'head', 'checked'],
 }
 // A build agent hands back the findings of any review it ran itself (lane F43): on F1c (#2400), F3 (#2412) and F1b
 // (#2417) the builder ran /code-review and make triage, triage waited at its cap of 8 Claude processes, the findings
@@ -250,7 +251,7 @@ Every finding must also pass these three, or it is left out:
 Return each finding with file, line (a line that exists in the file at the PR's head), quote (that line, copied), severity (important or nit), summary (the defect), scenario (the wrong result), input (the concrete input and the file:line of the caller, command or data row it comes from), checked (the guards, tests and comments you read and why they do not prevent it) and intent (where you looked for stated intent and a later lane, and that none covers it).`
 
 // The head a review read is its proof that it ran (lane LE-10): an empty findings list with no head is "none returned".
-const REVIEW_HEAD = 'Return head: the full 40-character headRefOid of the PR you read. With no finding, findings is an empty list and head is still required; when you could not read the PR, return head "" so the lane stops instead of reading 0 findings. Return branch: the PR\'s headRefName (gh pr view N --json headRefName), "" when you could not read it.'
+const REVIEW_HEAD = 'Return head: the full 40-character headRefOid of the PR you read. With no finding, findings is an empty list and head is still required; when you could not read the PR, return head "" so the lane stops instead of reading 0 findings. Return branch: the PR\'s headRefName (gh pr view N --json headRefName), "" when you could not read it. Return checked: one line per changed file you read, naming what you checked in it (for a deletion, each removed case and what still covers it), also when there is no finding.'
 
 const reviewPrompt = (l, r, deep) => `Review PR #${r.pr} for correctness bugs only: wrong, unsafe or unbounded behaviour, a guard that fails open, data loss, wrong exit codes. Not style. Lane: ${laneTitle(l)}. ${deep
   ? 'It touches process or layout code: read the changed functions whole and their callers.'
@@ -393,7 +394,7 @@ const laneResult = (s) => {
   const noChange = checkOnly(s.l) && !(s.real || []).length
   return {
     lane: s.l.id, pr: s.r.pr, head: s.r.head, ready: true, unchanged, review: s.deep ? 'high' : 'low',
-    findings: s.reported, fixed: (s.real || []).length, dropped: s.dropped || 0,
+    findings: s.reported, fixed: (s.real || []).length, dropped: s.dropped || 0, checked: s.checked || [],
     ...(noChange ? { noChange: true } : {}),
     left: [noChange ? 'Reviewed, no change needed.' : '', said, s.r.left || ''].filter(Boolean).join(' '),
     reviewed: `Reviewed: ${s.deep ? 'high' : 'low'} review in the lane workflow at ${sha(s.read)}, ${s.reported} finding(s): ${verdictCounts(s.verdicts)}${nitsOut(s)}, ${(s.real || []).length} fixed after finding-verifier${s.applied ? ', brief applied' : ''}${noChange ? ', no change needed' : ''}`,
@@ -422,7 +423,7 @@ const results = await pipeline(
     const own = { findings: r.review_findings === undefined ? [] : r.review_findings }
     if (!reviewed(own)) return { l, r, stop: 'review incomplete: the build agent\'s review_findings is not a list of findings' }
     const all = [...rev.findings, ...own.findings, ...given.findings]
-    return { l, r, start: r.head, read: rev.head, deep, reported: all.length, findings: all.filter((f) => deep || f.severity === 'important' || given.findings.includes(f)), branches: [l.branch, r.branch, rev.branch] }
+    return { l, r, start: r.head, read: rev.head, checked: rev.checked, deep, reported: all.length, findings: all.filter((f) => deep || f.severity === 'important' || given.findings.includes(f)), branches: [l.branch, r.branch, rev.branch] }
   },
   async (s) => {
     if (s.stop || s.unreviewed) return s
@@ -476,7 +477,7 @@ const results = await pipeline(
       (apply ? checkApplied : '') + (out.fromGithub && s.real.length ? checkFixed(s.real) : ''), {
       label: `re-review ${s.l.id}`, phase: 'Review', schema: FINDINGS, effort: 'high',
     })
-    const s2 = { ...s, r: r2, read: again && again.head, deep, applied: apply }
+    const s2 = { ...s, r: r2, read: again && again.head, checked: again && again.checked, deep, applied: apply }
     const none = noReview(again, r2.head)
     if (none) return { ...s2, stop: `second review: ${none}` }
     const open = again.findings.filter((f) => f.severity === 'important')

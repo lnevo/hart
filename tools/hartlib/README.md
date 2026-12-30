@@ -58,7 +58,7 @@ Why not `pip install -e`:
 `tests/test_core.py` checks both. Code imports `hartlib.core.<module>`.
 
 `hartops` is Operations' package, in `ops/lib/hartops/` and not in this folder (ADR-044 amendment of 2026-12-12). Its
-modules are `operations`, `sts_rows`, `sts_car_codes`, `spot_waybills`, `waybill_inventory`, `paths` and `map_revision`,
+modules are `operations`, `sts_rows`, `spot_waybills`, `waybill_inventory`, `paths` and `map_revision`,
 and its tests are in `ops/lib/hartops/tests/`. Operations owns and publishes them.
 Code imports `hartops`, after the script has put `ops/lib` on `sys.path` (next section).
 
@@ -545,7 +545,7 @@ from them.
 It also reads the train master `trains.csv`: `read_trains(path)` gives `{train_symbol: Train}` in file order (`name`,
 `road`, `card_number`, `on_desks`), stopping with `OpsDataError` on an empty or repeated symbol, a bad `on_desks`, a
 train on the desks with no `road_name` and a `card_number` given twice. `train_cards.py` takes each card's road and
-number from it. A `Train` also holds `engine`, `font`, `runs_job`, `opspro_name`, `opspro` (yes or no) and `notes`
+number from it. A `Train` also holds `engine`, `font`, `runs_job`, `opspro_name` and `notes`
 ("" when the header has none); `read_trains(path, need=("engine", ...))` stops when the header lacks a column the
 caller needs (`cats/scripts/build_hart_trains.py`). `read_industry_sheet` gives each industry's `name`, `public_name`, `slug` and
 `blurb` too (`crew_master.py`).

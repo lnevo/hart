@@ -19,8 +19,9 @@ their content in their own dicts.
 | `rebuild_station_map.py` | SM-01 Station Map (subdivision schematic) |
 | `rebuild_local_station_maps.py` | SM-02…05 West Yard / South Yard / East End / Shenango (drawers in `local_station_maps/`, one module per station) |
 | `rebuild_operator_primer.py` | HB-01 New Operator Primer |
+| `generate_operator_sheet.py` | Operator Sheet (the site's Industry Spot Sheets) |
 | `update_tt23_station_map.py` | Swap SM-01 schematic into TT-23 trifold left panel |
-| `hart_pub_helpers.py` | Shared masthead / table helpers; diagram + narrow TT-23 page |
+| `hart_pub_helpers.py` | Shared table helpers; diagram + narrow TT-23 page |
 | `hart_pub_colorkey.py` | The destination-colour key of the crew sheets (`hart_pub_helpers` re-exports it) |
 | `crew_master.py` | Reads the crew master and builds the site and docx views of it (standard library only) |
 | `plan_names.py` | The switch number or track name the station maps print for a permanent number |
@@ -35,6 +36,7 @@ their content in their own dicts.
 .venv/bin/python publications/rebuild_station_map.py
 .venv/bin/python publications/rebuild_local_station_maps.py
 .venv/bin/python publications/rebuild_operator_primer.py
+.venv/bin/python publications/generate_operator_sheet.py
 .venv/bin/python publications/update_tt23_station_map.py
 python3 ../../jmri/build/site/site_package.py --tracked   # writes www/data/crew.json
 ```

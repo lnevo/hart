@@ -1,4 +1,4 @@
-"""Text and table styling for the HART letter publications: theme colors, runs, rules, masthead, headings, body
+"""Text and table styling for the HART letter publications: theme colors, runs, rules, headings, body
 text, lists, table rows and color swatches.
 
 hart_pub_helpers.py imports every name here, and the rebuild scripts import them from hart_pub_helpers. Cell shading
@@ -61,68 +61,6 @@ def add_horizontal_rule(paragraph: Paragraph, color: RGBColor = RULE) -> None:
     bottom.set(qn("w:color"), f"{color[0]:02X}{color[1]:02X}{color[2]:02X}")
     pBdr.append(bottom)
     pPr.append(pBdr)
-
-
-class Masthead(NamedTuple):
-    title: str
-    subtitle: str
-    pub_id: str
-    revision: str = "D"
-    effective: str = "21 July 2026"
-
-
-def _centred_paragraph(doc: DocxDocument, space_after: float) -> Paragraph:
-    p = doc.add_paragraph()
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p.paragraph_format.space_before = Pt(0)
-    p.paragraph_format.space_after = Pt(space_after)
-    return p
-
-
-def _add_masthead_title(doc: DocxDocument, masthead: Masthead) -> None:
-    brand = _centred_paragraph(doc, 2)
-    _set_run_font(brand.add_run("HART Railroad"), size_pt=22, bold=True, color=ACCENT)
-
-    div = _centred_paragraph(doc, 8)
-    _set_run_font(div.add_run("Pittsburgh & Chartiers Valley Division"), size_pt=11, color=MUTED)
-
-    rule = doc.add_paragraph()
-    rule.paragraph_format.space_before = Pt(0)
-    rule.paragraph_format.space_after = Pt(8)
-    add_horizontal_rule(rule)
-
-    t = _centred_paragraph(doc, 2)
-    _set_run_font(t.add_run(f"{masthead.title}  ·  Revision {masthead.revision}"), size_pt=14, bold=True, color=BODY)
-
-    ops = _centred_paragraph(doc, 10)
-    _set_run_font(ops.add_run(masthead.subtitle), size_pt=10, color=MUTED)
-
-
-def _add_masthead_block(doc: DocxDocument, masthead: Masthead) -> None:
-    block_lines = [
-        "Issuing Authority: Office of the Superintendent",
-        f"Publication {masthead.pub_id}",
-        f"Effective {masthead.effective}",
-        f"Revision {masthead.revision}",
-        "Official Publication",
-    ]
-    for i, line in enumerate(block_lines):
-        p = doc.add_paragraph()
-        p.paragraph_format.space_before = Pt(0)
-        p.paragraph_format.space_after = Pt(0 if i < len(block_lines) - 1 else 4)
-        p.paragraph_format.line_spacing = 1.05
-        _set_run_font(p.add_run(line), size_pt=9, color=MUTED, name="Calibri")
-
-    rule2 = doc.add_paragraph()
-    rule2.paragraph_format.space_before = Pt(2)
-    rule2.paragraph_format.space_after = Pt(10)
-    add_horizontal_rule(rule2)
-
-
-def add_masthead(doc: DocxDocument, masthead: Masthead) -> None:
-    """Typography-led HART publication block (no decorative drawings)."""
-    _add_masthead_title(doc, masthead)
-    _add_masthead_block(doc, masthead)
 
 
 class BodySpacing(NamedTuple):

@@ -39,11 +39,6 @@ LOOKBACK_DAYS = 30
 ANSWER_DAYS = 3
 ID = re.compile(r"D\d{4}-[0-9a-f]{4}")
 TICKET_ID = re.compile(r"T\d{4}-[0-9a-f]{6}")
-# why: private IPv4 ranges (RFC 1918, link-local, carrier-grade NAT), kept out of the text the portal publishes
-LAN_ADDRESS = re.compile(
-    r"(?<![\d.])(?:10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}"
-    r"|169\.254(?:\.\d{1,3}){2}|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])(?:\.\d{1,3}){2})(?![\d.]*\d)"
-)
 EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 # why: a page bullet may end "Options: recommended | other"; without that the owner answers in words (NOTE)
 PAGE_OPTIONS = re.compile(r"\s*\bOptions?:\s*(?P<options>[^|]+(?:\|[^|]+)+)$", re.I)
@@ -147,11 +142,6 @@ def text_problem(text: str, check: NameCheck | None) -> str:
     if EMAIL.search(text):
         return "it holds an email address"
     return ""
-
-
-def public_problem(text: str, check: NameCheck | None) -> str:
-    # why: the News feed and session titles; an ask may name a private address, so it takes text_problem
-    return text_problem(text, check) or ("it holds a LAN address" if LAN_ADDRESS.search(text) else "")
 
 
 def project_page(slug: str, repo: Path | None = None) -> Path | None:

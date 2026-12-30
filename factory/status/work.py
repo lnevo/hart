@@ -242,7 +242,7 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
     mac_sessions = sessions.build(logs.evs, now)
 
     def hides(text: str) -> bool:
-        return bool(decisions.public_problem(text, check))
+        return bool(decisions.text_problem(text, check))
 
     who = doing.mac(logs.registry, mac_sessions, logs.jobs, prs, now, hides)
     return {
