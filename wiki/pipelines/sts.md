@@ -23,7 +23,7 @@ Operations facts that STS holds are mastered in `ops/hart-ops/data/` in STS's ow
 | `sts_stations.csv` | `name` | station number, sort order, colour fields, the station instructions |
 | `sts_jobs.csv` | `name` (a train symbol) | the job description STS shows; steps and pickup criteria stay in STS |
 
-Commodities, car codes, job steps, pickup criteria and settings have no master: STS holds them and the snapshot copies them. Nothing writes these masters to STS yet; the push tool is lane R2b. Until then a change to a master is not in STS, and `make sts-review` lists it.
+Commodities, car codes, job steps, pickup criteria and settings have no master: STS holds them and the snapshot copies them. A change to a master reaches STS only through `sts_push.py` (below); until then `make sts-review` lists it.
 
 ## After a session: snapshot and comparison
 

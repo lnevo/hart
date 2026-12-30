@@ -8,10 +8,10 @@ Fixes where the Digicon desk gets each turnout's state (feedback versus command)
 2. Digicon `SELECTEDREPORT` and `ROUTECOMMAND` always share the **same**
    close/throw polarity. Remapping report-only to chase MQTT makes frogs look
    right and **reverses commands**.
-3. **112 / 114 / 115 tip SoR (dispatcher):**
+3. **112 / 37 / 39 tip SoR (dispatcher):**
    - **112** THROWN = OS Barn (BOTTOM); CLOSED = through OS110 (LEFT)
-   - **114** THROWN = OS K-2 (BOTTOM, default); CLOSED = OS McKeesport (RIGHT)
-   - **115** THROWN = K-1 (TOP); CLOSED = OS McKees Rocks (RIGHT) — confirmed good
+   - **37** THROWN = OS K-2 (BOTTOM, default); CLOSED = OS McKeesport (RIGHT)
+   - **39** THROWN = K-1 (TOP); CLOSED = OS McKees Rocks (RIGHT) — confirmed good
 4. If Digicon shows the **wrong direction**, fix **that one switch only** in
    `jmri/layouts/hart/data/switches.csv` (its `closed_id` and `thrown_id`, or
    `cats_inverted`), rewire, reload. See
@@ -42,20 +42,20 @@ python3 jmri/layouts/hart/scripts/diagnose_turnout_states.py --diagnose
 | 100 | LEFT | BOTTOM (100–102) | continuing = THROWN |
 | 102 | BOTTOM (Track East Ext) | RIGHT (OS Scale) | |
 | 112 | LEFT (OS110 ↔ OS East Lead) | BOTTOM (OS Barn) | THROWN = OS Barn |
-| 114 | RIGHT (OS McKeesport) | BOTTOM (OS K-2) | THROWN default = OS K-2 |
-| 115 | RIGHT (OS McKees Rocks) | TOP (OS K-1) | confirmed good |
+| 37 | RIGHT (OS McKeesport) | BOTTOM (OS K-2) | THROWN default = OS K-2 |
+| 39 | RIGHT (OS McKees Rocks) | TOP (OS K-1) | confirmed good |
 
-At rest 112/114/115 are typically JMRI/MQTT `THROWN` — Digicon throw frog
+At rest 112/37/39 are typically JMRI/MQTT `THROWN` — Digicon throw frog
 matches the field. Commands use the same map.
 
 Layout Editor `continuing` is JMRI `Turnout` state, not 1/2 Closed/Thrown:
 
 | XML | Sense | Frog |
 |-----|--------|------|
-| `2` | CLOSED | Closed = B / through (114/115 → K stubs) |
+| `2` | CLOSED | Closed = B / through (37/39 → K stubs) |
 | `4` | THROWN | Thrown = B / through |
 | `1` | UNKNOWN | both legs drawn; LE ignores table state |
 
-114/115/111/113/117 (idents TOL29, TOR36, TO111, TO113, TO117) stay at **2** in the generated panel (`build_layout_le.py`). Do not write `1`. `audit_panel_contracts.py` (`audit_generated_settings`, run by `check.sh` and the deploy audit) fails on any other value; it also pins `blockrouting="yes"` and the disabled aspects of AAR 2-head masts.
+39/37/111/113/117 (idents TOL29, TOR36, TO111, TO113, TO117) stay at **2** in the generated panel (`build_layout_le.py`). Do not write `1`. `audit_panel_contracts.py` (`audit_generated_settings`, run by `check.sh` and the deploy audit) fails on any other value; it also pins `blockrouting="yes"` and the disabled aspects of AAR 2-head masts.
 
 OS McKees Rocks/OS McKeesport stubs are plain (no BLK↔BLK gaps).

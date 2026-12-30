@@ -14,6 +14,7 @@ See [`layouts/README.md`](layouts/README.md). Active layout is **`hart`** (`expo
 | Script | Role |
 |--------|------|
 | `signal_coordinator.py` | Jython in JMRI on the Pi: hands the Digicon heads between SML and MQTT (SML Enabled / Disabled toggle). It keeps the listener methods JMRI calls, the SML bulk set, the quit task and the re-run detach, and loads the modules below from the jython folder it runs in, reloading them on every run (`SIBLING_MODULES`) |
+| `sml_lcos.py` | Which signal head system names are LCOS heads |
 | `sml_beans.py` | Its constants, bean and name helpers, and the Digicon bean roster |
 | `sml_claims.py` | Its claim parsing and ordering, the claim race between hosts, and the abort |
 | `sml_handoff.py` | Its boot check, Enable and Disable steps, and each head's hand-off between SML and the field |

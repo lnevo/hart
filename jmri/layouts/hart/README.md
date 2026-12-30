@@ -1,13 +1,11 @@
 # Layout: hart
 
-**Status:** Next-gen HART panel (phases 0–2) — naming + cleanup from linear6.
-
 **SoR:** [`archive/history/wiki/projects/hart-panel.md`](../../../archive/history/wiki/projects/hart-panel.md) · ADRs 001–003
 
 ## Principles
 
 - **Name:** `hart` · `export JMRI_LAYOUT=hart`
-- **Connectivity / positions:** from the AnyRail panel (`anyrail/hart.xml`)
+- **Connectivity / positions:** from the schematic (`jmri/build/schematic/`)
 - **JMRI config:** `output/tables.xml` is the one tables file (ADR-008)
 - **Public names:** [ADR-005](../../../wiki/decisions/ADR-005-public-equipment-names.md) master `data/devices_field.csv` and `data/devices_generated.csv`
 - Do **not** run `fit_panel_height`, `fit_panel_canvas`, or `polish_layout_geometry` (archived in `archive/code/jmri-scripts/`) unless explicitly asked
@@ -37,7 +35,7 @@ PYTHONPATH=tools/hartlib/src python3 -m hartlib.layout.devices check   # the dev
 
 ```
 
-Visual scripts patch `output/tables.xml`.
+`output/tables.xml` is built by `make panels`; do not edit it by script.
 
 **Parked:** the Dispatcher System, NX and the USS CTC machine (see [`jmri/layouts/hart/parked/README.md`](parked/README.md), which
 also lists the scripts that serve them). When the Dispatcher System was parked it had 12 stations (since 2026-11-12):
@@ -55,13 +53,4 @@ the sensor beans remain available to Dispatcher, CTC, and signaling logic.
 
 ## CATS CTC
 
-See [`cats/README.md`](../../../cats/README.md) and ADR-004. Layout Editor panel name is **HART**.
-
-## Phase scope
-
-| In (0–2 + continue) | Later |
-|---------------------|--------|
-| Register layout, naming, purge unused internals | Full SML in JMRI |
-| OS / CP documentation + label hierarchy | NX Entry/Exit |
-| Git + wiki SoR | NextTrain push / Pi cutover |
-| CATS scaffold + Brick Designer guide | Live CATS interlocking |
+See [`cats/README.md`](../../../cats/README.md) and ADR-004. Layout Editor panel name is **HART Railroad**.

@@ -54,7 +54,7 @@ runs them. Scripts shown as `parked/…` below are in that folder. Their dedicat
 
 | Feature | Only for the parked feature |
 |---------|-----------------------------|
-| Dispatcher System | `parked/run_dispatcher_stage1.py`, `parked/run_panelpro_stage1.sh`, `parked/run_panelpro_traininfo_repair.sh`, `parked/repair_dispatcher_traininfo.py`, `parked/retarget_dispatcher_traininfo_transits.py`, `parked/fix_traininfo_detection.py`, `parked/polish_hart_layout_editor.py` (run by `run_panelpro_stage1.sh`; puts the lamps and block contents labels back after Stage 1), `parked/occupancy_lamps_display_only.py` (the lamps' display-only check, test in `parked/tests/`), `parked/ensure_dispatcher_roster_profiles.py` (synthetic speed profiles for Dispatcher) |
+| Dispatcher System | `parked/run_dispatcher_stage1.py`, `parked/run_panelpro_stage1.sh`, `parked/run_panelpro_traininfo_repair.sh`, `parked/repair_dispatcher_traininfo.py`, `parked/retarget_dispatcher_traininfo_transits.py`, `parked/fix_traininfo_detection.py`, `parked/polish_hart_layout_editor.py` (run by `run_panelpro_stage1.sh`; puts the lamps and block contents labels back after Stage 1), `parked/occupancy_lamps_display_only.py` (the lamps' display-only check), `parked/ensure_dispatcher_roster_profiles.py` (synthetic speed profiles for Dispatcher) |
 | NX | `parked/apply_nx_layer.py` (imports `nx_contract.py` from the scripts folder), `parked/discover_nx.py`, `parked/run_nx_discover.sh`, `parked/generate_nx_pairs.py` |
 | USS CTC | `parked/build_ctc_full_15col.py` (unsafe to re-run, ADR-005), `parked/ctc_default_reverse_levers.py`, `parked/ctc_logic_smoke.py`, `parked/run_ctc_logic_smoke.sh` |
 
@@ -103,8 +103,8 @@ They are written in the `panel_items.json` form (`jmri/build/schematic/panel_ite
 drawn centre, at the offset the approved lower level candidate gave it; each lamp's sensor is in its own entry (`BS S-R`
 and so on). Since 2026-11-21 (owner) the lamps are parked on every level with all their code and checks: the South
 Yard lamp column (`lamp_columns` in the `le_labels` of `preferences.json`'s `lower` section, which only kept room
-for them) is gone, the display-only check `occupancy_lamps_display_only.py` and its test are in this folder
-(`parked/tests/`), out of `factory/check.sh`, and the lamp-offset check of `test_le_cutover.py` is retired. Their
+for them) is gone, the display-only check `occupancy_lamps_display_only.py` is in
+`archive/code/parked/`, out of `factory/check.sh`, and the lamp-offset check of `test_le_cutover.py` is retired. Their
 sensors stay in tables.xml: only the panel icons are parked. Bringing them back means giving `lamp_columns` back too.
 
 Put back on a copy of the device-map candidate on 2026-11-17, all 79 landed within 1 px of where the last
@@ -138,7 +138,8 @@ that is missing once the feature is back.
 3. The snapshot is the data that comes back; it matches the 3bd3ac64 geometry (helix unjoined). Refresh it against
    the current geometry with Dispatcher System Stage 1 (`run_panelpro_stage1.sh`: sections, transits, traininfo,
    stations) or NX Discover (`run_nx_discover.sh`), in a sandbox first (`tools/hosts/sandbox/README.md`).
-4. Put the expected counts back (`audit_panel_contracts.py` EXPECTED_GRAPH, `panelpro_smoke_test.py`), and deploy:
+4. Put the expected counts back (`panel_counts.json`, read by `expected_graph` in `audit_panel_graph.py` and
+   by `panelpro_smoke_test.py`), and deploy:
    the folders above ship again.
 5. Dispatcher System only: put its two checks back in `factory/check.sh`,
    `reconcile_dispatcher_stations.py --check --no-sync` and `parked/polish_hart_layout_editor.py --check`. Both print SKIPPED
@@ -188,4 +189,4 @@ Dispatcher must restore the throat blocks and their rear and yard-end masts**. T
 - Then `make panels`, `check_wiring_crosswalk.py`, stock discovery in a sandbox and the owner's approval, as for any
   lower level change (ADR-024).
 
-Exception to ADR-010 (owner, 2026-11-20): the notes for a parked feature live with its parked data, so `DISPATCHER_LAYOUT_HOOPS.md` is here and not in `docs/`.
+Exception to ADR-010 (owner, 2026-11-20): the notes for a parked feature stay out of `docs/`; `DISPATCHER_LAYOUT_HOOPS.md` is in `archive/code/parked/`.

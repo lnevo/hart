@@ -6,4 +6,4 @@ Car inventory, cards, waybills, publications and industries for HART. Part of th
 - The `car-cards` and `operations-pro` plugins are off by default: enable one for the task with `--scope local`, say so, and disable it after.
 - `sts/sts_snapshot.py` only reads the live STS. `sts/sts_push.py` writes to it: `diff` is the default, and `apply` makes one confirmed write at a time.
 - Session scripts live in `external/sts-helpers` (a submodule). Documents go in the hart repo's `docs/`; those about this package's code and data (`make drift`, the industry history research) are in `ops/hart-ops/docs/` (ADR-010).
-- Do not commit `CarImagesFinal/`, `Images/`, `card_pipeline/output/` (except golden in `tests/golden/`) or `.venv/`.
+- Do not commit `CarImagesFinal/`, `Images/`, `card_pipeline/output/` (except `HART_Equipment_Card_Template.docx` and its README) or `.venv/`.

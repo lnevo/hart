@@ -183,7 +183,7 @@ second computer, which runs the longer checks). Normal runs print none of these 
 
 | # | Where | What it says | Feature | On wake-up |
 |---|-------|--------------|---------|------------|
-| 1 | `archive/code/parked/test_gen_ctc_track_plan.py` (`setUpModule`); the unclosed `Image.open` calls at `gen_ctc_track_plan.py:298`, `:302` and `:1217` | `ResourceWarning: unclosed file <...gif>`, eight per run in `factory/check.sh`; now hidden in that test module only | USS | close the PIL images in the generator (`with Image.open(...)`), fix its bare `assert`s in `main()` (project-health hand-off), and remove the filter |
+| 1 | `archive/code/parked/test_gen_ctc_track_plan.py` (`setUpModule`); the unclosed `Image.open` calls at `gen_ctc_track_plan.py:298`, `:302` and `:1217` | `ResourceWarning: unclosed file <...gif>` from the parked generator; hidden in its test module | USS | close the PIL images in the generator (`with Image.open(...)`), fix its bare `assert`s in `main()` (project-health hand-off), and remove the filter |
 | 2 | `archive/code/parked/test_ctc_signal_heads.py:69`, `:92` | two tests skipped: the board's `SIGNALS` predate the ADR-024 staging masts (Mast 67/68, head counts, 8L/40L letters) | USS | redraw the board's signals from `masts.csv`, take the `skipTest` out |
 | 3 | `archive/code/parked/reconcile_dispatcher_stations.py:749`, run by `test_reconcile_dispatcher_stations.py` | `SKIPPED: the Dispatcher System is parked ...`; the test now captures it, so `factory/check.sh` no longer prints it | Dispatcher | the skip goes away with `PARKED` |
 | 4 | `reconcile_dispatcher_stations.py:783` | `SKIPPED deployment ...: the Dispatcher System is parked there` (only when run by hand with sync) | Dispatcher | as 3 |

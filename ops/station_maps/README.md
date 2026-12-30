@@ -20,7 +20,7 @@ Visual SoR for yard body: CATS sample [cats.jpg](https://cats4ctc.wdfiles.com/lo
 
 Block / turnout names: the device master (`jmri/layouts/hart/data/devices_field.csv`), `jmri/layouts/hart/data/switches.csv`.
 
-**Sheet panels:** West Yard sheets are archived at `cats/panels/sheets/archive/west_yard/`. Live Digicon: `cats/panels/HART_CTC.xml` and `HART_ABS.xml`, generated from the schematic.
+**Sheet panels:** West Yard sheets are archived at `archive/data/panels/sheets/archive/west_yard/`. Live Digicon: `cats/panels/HART_CTC.xml` and `HART_ABS.xml`, generated from the schematic.
 
 ```bash
 make desks
