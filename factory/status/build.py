@@ -52,6 +52,7 @@ import git_cmd
 import headquarters
 import merge_local
 import news
+import sign_in
 import step_timer
 import summary
 import work
@@ -166,9 +167,10 @@ def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: 
     data.mkdir(exist_ok=True)
     built = work.events.now().isoformat(timespec="seconds")
     # why: the Pi and pool reads are waits; they run beside the rest of the build and are joined at the end
-    pool = ThreadPoolExecutor(max_workers=2)
+    pool = ThreadPoolExecutor(max_workers=3)
     layout_job = pool.submit(timed_layout, steps, data, built, netdata or NETDATA)
     pools_job = pool.submit(timed_pools, steps)
+    sign_in_job = pool.submit(sign_in.read)
     with steps.step("pages"):
         pages(out, from_checkout)
     with steps.step("work"):
@@ -184,7 +186,7 @@ def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: 
     with steps.step("news"):
         warnings += news_json(data, from_checkout)
     with steps.step("headquarters"):
-        warnings += headquarters_json(data, from_checkout, pools_job.result())
+        warnings += headquarters_json(data, from_checkout, pools_job.result(), sign_in_job.result())
     with steps.step("layout.wait"):
         warnings += layout_job.result()
     pool.shutdown()
@@ -224,7 +226,12 @@ def timed_pools(steps: step_timer.Steps) -> list[dict[str, object]]:
     return [got.get(n) or {"name": n, "state": "no reading", "why": why, "age_min": None} for n in POOLS]
 
 
-def headquarters_json(data: Path, from_checkout: bool, pools: Sequence[dict[str, object]] = ()) -> list[str]:
+def headquarters_json(
+    data: Path,
+    from_checkout: bool,
+    pools: Sequence[dict[str, object]] = (),
+    signed_out: dict[str, Any] | None = None,
+) -> list[str]:
     ref = "HEAD" if from_checkout else REF
 
     reader = None if from_checkout else git_batch.shared(REPO, REF)
@@ -243,6 +250,7 @@ def headquarters_json(data: Path, from_checkout: bool, pools: Sequence[dict[str,
 
     report, warnings = headquarters.build(work.events.now(), ref, run_git, text, exists)
     report["pools"] = list(pools)
+    report["sign_in"] = signed_out
     try:
         write(data / "headquarters.json", report)
     except OSError:

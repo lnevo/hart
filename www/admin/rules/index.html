@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="/admin/admin-tokens.css">
 <script src="/js/theme.js"></script>
 <script src="/admin/admin-theme.js"></script>
+<script src="/admin/tickets.js"></script>
 
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1445,6 +1446,7 @@ function place(rule, topic) {
 /* ==========================================================================
    STATE
    ========================================================================== */
+const OUTBOX_KEY = "hart-rules-outbox"; // reword and retire notes not sent yet
 const STATE = {
   categoryId: null,       // null = All Categories overview; otherwise category id
   topicId: null,          // highlighted topic id inside selected category
@@ -1457,7 +1459,7 @@ const STATE = {
   soloRuleId: null,       // center column lists only this rule
   deskMode: "view",       // "view" | "reword" | "retire"
   draftText: "",
-  outbox: new Map(),      // ruleId -> { ruleId, action, kind, categoryName, topicName, oldText, newText, note }
+  outbox: outboxLoad(),   // ruleId -> { ruleId, action, kind, categoryName, topicName, oldText, newText, note }
   copied: null,
   prevLocation: null      // for fast "Back" when jumping from search
 };
@@ -1502,6 +1504,51 @@ function enforcerBadge(entry) {
   const kind = entry.slice(0, idx);
   const path = entry.slice(idx + 1);
   return { cls: kind, kind, path };
+}
+
+function outboxLoad() {
+  try {
+    const got = JSON.parse(localStorage.getItem(OUTBOX_KEY) || "[]");
+    return new Map(got.filter(it => it && typeof it.ruleId === "string" && typeof it.newText === "string").map(it => [it.ruleId, it]));
+  } catch (_) { return new Map(); }
+}
+
+function outboxSave() {
+  try { localStorage.setItem(OUTBOX_KEY, JSON.stringify([...STATE.outbox.values()])); } catch (_) { /* private mode */ }
+}
+
+// The ticket names the rule and the change only: the desk has the current wording in rulings.toml
+function ticketText(it) {
+  return `${it.action === "reword" ? "Reword" : "Retire"} rule ${it.ruleId}${it.kind === "safety" ? " (safety)" : ""}. ${it.action === "reword" ? "Proposed wording" : "Reason"}: ${it.newText}`.replace(/\s+/g, " ");
+}
+
+let outboxSending = false;
+async function sendOutbox(out) {
+  if (outboxSending || !STATE.outbox.size) return;
+  if (!window.confirm("Send these notes to the crew as tickets? They are recorded and read by the project leads.")) return;
+  outboxSending = true;
+  const lines = [];
+  for (const ruleId of [...STATE.outbox.keys()]) {
+    const it = STATE.outbox.get(ruleId);
+    if (!it) continue; // sent or removed in another tab meanwhile
+    out.textContent = `Sending ${it.ruleId}…`;
+    const text = ticketText(it);
+    // why: a send that failed may still have reached the server; the same text keeps its id, so the desk gets one ticket
+    if (!it.ticket || it.ticket.text !== text) it.ticket = { id: hartTicketId(new Date()), text };
+    outboxSave();
+    const sent = await hartSendTicket(it.ticket.id, text, (url, init) => fetch(url, init), localStorage);
+    lines.push(`${it.ruleId}: ${sent.ok ? "sent as ticket " + it.ticket.id : sent.msg}`);
+    const held = STATE.outbox.get(ruleId);
+    if (sent.ok && held && ticketText(held) === text) STATE.outbox.delete(ruleId);
+    outboxSave();
+    if (sent.signin) break;
+  }
+  outboxSending = false;
+  syncOutboxButton();
+  renderContent();
+  renderDesk(false);
+  renderOutbox();
+  document.getElementById("outboxResult").textContent = lines.join(" · ");
 }
 
 function buildDispatchNote(rule, action, text) {
@@ -1858,7 +1905,7 @@ function buildDeskHtml(forDialog) {
         </div>
       </div>
       <div class="desk-body">
-        <div class="preview-banner">Dispatch preview only — mocked. Nothing is sent or edited in <code>rulings.toml</code>.</div>
+        <div class="preview-banner">Goes to the crew as a ticket when you send it from the Dispatch Outbox. The rule itself changes only through a pull request.</div>
 
         ${rule.kind === "safety" ? `<div class="safety-warn">Safety rule (${esc(rule.id)}): changing or retiring a safety rule always goes through the owner directly.</div>` : ""}
 
@@ -2024,8 +2071,10 @@ function wireDeskInputs(container) {
         topicName: rule.topicName,
         oldText: rule.text,
         newText: STATE.draftText.trim(),
-        note
+        note,
+        ticket: STATE.outbox.get(rule.id)?.ticket // sendOutbox drops it when the text changed
       });
+      outboxSave();
       STATE.deskMode = "view";
       syncOutboxButton();
       renderContent();
@@ -2064,7 +2113,7 @@ function renderOutbox() {
       <button type="button" class="r-btn" data-close-outbox="1">Close ×</button>
     </div>
     <div class="desk-body">
-      <div class="preview-banner">Preview queue only — nothing is sent or written to <code>rulings.toml</code>. Copy these notes for Dispatch when ready.</div>
+      <div class="preview-banner">Each note is sent as a ticket, like the ones on the GM page, which shows when the desk has it. Notes wait here, in this browser, until sent.</div>
       ${items.length === 0
         ? `<p class="dir-note">No staged reword or retire notes yet. Choose <strong>Reword</strong> or <strong>Retire</strong> on any rule to draft one.</p>`
         : `
@@ -2081,12 +2130,16 @@ function renderOutbox() {
             </article>`).join("")}
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:0.5rem">
-            <button type="button" class="btn-brass" id="copyAllOutbox">Copy all notes</button>
+            <button type="button" class="btn-brass" id="sendOutbox">Send as tickets</button>
+            <button type="button" class="r-btn" id="copyAllOutbox">Copy all notes</button>
             <button type="button" class="r-btn retire" id="clearOutbox">Clear outbox</button>
           </div>
         `}
+      <output class="dir-note" id="outboxResult"></output>
     </div>
   `;
+  const send = dlg.querySelector("#sendOutbox");
+  if (send) send.addEventListener("click", () => sendOutbox(dlg.querySelector("#outboxResult")));
   const copyAll = dlg.querySelector("#copyAllOutbox");
   if (copyAll) {
     copyAll.addEventListener("click", async () => {
@@ -2099,6 +2152,7 @@ function renderOutbox() {
   if (clearAll) {
     clearAll.addEventListener("click", () => {
       STATE.outbox.clear();
+      outboxSave();
       syncOutboxButton();
       renderContent();
       renderDesk(false);
@@ -2272,6 +2326,7 @@ document.addEventListener("click", e => {
   if (dropDraft) {
     const id = dropDraft.dataset.dropDraft;
     STATE.outbox.delete(id);
+    outboxSave();
     syncOutboxButton();
     renderContent();
     renderDesk(false);
@@ -2279,6 +2334,16 @@ document.addEventListener("click", e => {
     if (ob.open) renderOutbox();
     return;
   }
+});
+
+// Another tab changed the outbox: take its notes, so this tab never writes back an old list
+window.addEventListener("storage", e => {
+  if (e.key !== OUTBOX_KEY && e.key !== null) return;
+  STATE.outbox = outboxLoad();
+  syncOutboxButton();
+  renderContent();
+  if (STATE.deskMode === "view") renderDesk(false);
+  if (!outboxSending && document.getElementById("outboxDialog").open) renderOutbox();
 });
 
 /* Search & Filter Controls */

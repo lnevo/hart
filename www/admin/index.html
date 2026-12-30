@@ -514,6 +514,8 @@ window.HARTHqFrame.clock();
 <script src="/admin/alert-bell.js"></script>
 <script src="/admin/timetable-layout.js"></script>
 <script src="/admin/tray-history.js"></script>
+<script src="/admin/tickets.js"></script>
+<script src="/admin/crew-call.js"></script>
 <script src="/admin/expand-popup.js"></script>
 <script>document.addEventListener("hq-expand-close",function(){if(typeof hartRefresh==="function")hartRefresh()})</script>
 <script>
@@ -1194,7 +1196,7 @@ window.HARTHqFrame.clock();
 <script src="/status/work/gantt.js"></script>
 <div class="flex tools"><h2>Department directory</h2></div>
 <div class="grid wings"><details class=wing open><summary><svg width=55 height=50 viewBox="0 0 60 50" fill=none stroke="#efc577" stroke-width="1.6"><path d="M5 45V5H55V45ZM12 45V12H48V45M30 12V45M16 16H26V31H16ZM34 16H44V31H34ZM22 36H26M34 36H38M1 48H59"/></svg><span>General Office<small>Superintendent · Comptroller · Transportation</small></span></summary><div class="grid pair"><section class=box><div class=cap><a href="/admin/super/#projects">Superintendent</a></div><h2><a href="/admin/super/#projects">Work &amp; operations</a></h2><a class=row href="/admin/super/#projects">Dashboard <span>↗</span></a><a class=row href="/admin/super/#projects">Projects <span>↗</span></a><p class=cap><a href="/admin/ops/#remote">Transportation →</a></p><a class=row href="https://www.hartrailroad.com/sessions/admin/">Sessions <span>↗</span></a><a class=row href="/admin/ops/#remote">VPN invites <span>↗</span></a></section>
-<section class=box><div class=cap id="pools">Comptroller</div><h2>Pools</h2><div class=row><span id="pl-claude-l">Claude</span><b id="pl-claude">not recorded</b></div><div class=meter><i id="pl-claude-m" style="width:0"></i></div><div class=row><span id="pl-grok-l">Grok</span><b id="pl-grok">not recorded</b></div><div class=meter><i id="pl-grok-m" style="width:0"></i></div><div class=row><span id="pl-codex-l">Codex</span><b id="pl-codex">not recorded</b></div><div class=meter><i id="pl-codex-m" style="width:0"></i></div><div class=row><span id="pl-api-l">API</span><b id="pl-api">not recorded</b></div><div class=meter><i id="pl-api-m" style="width:0"></i></div></section><section class=box><div class=cap>Trainmaster</div><h2><a href="/admin/ops/#remote">Ready to run?</a></h2><div class=row><span>Next session</span><b>Seed · Dec 19</b></div><div class=row><span>Crew replies</span><b>Seed · 4 of 6</b></div><div class=row><span>Operating flag</span><b id="tm-flag">not recorded</b></div><div class=row><span>Unsaved on Pi</span><b>not recorded</b></div></section><section class=box><div class=cap>Dispatcher</div><h2><a href="/admin/signals/#alerts">Backup ages</a></h2><div class=row><span>Pi tables, last changed Store</span><b id="ba-pi">not recorded</b></div><div class=row><span>Roster</span><b id="ba-roster">not recorded</b></div><div class=row><span>Operations</span><b id="ba-ops">not recorded</b></div><div class=row><span>STS</span><b><a id="ba-sts" href="/admin/signals/#alerts">not recorded</a></b></div></section></div></details><details class=wing open><summary><svg width=55 height=50 viewBox="0 0 60 50" fill=none stroke="#efc577" stroke-width="1.6"><path d="M4 40V14Q30 -5 56 14V40ZM12 40V18Q30 4 48 18V40M16 48L26 27H34L44 48M23 34H37M13 44H47M19 39H41M12 22H48M30 11V22"/></svg><span>Roundhouse<small>Mechanical · Signals · Rules & operating practices</small></span></summary><div class="grid pair"><section class=box><div class=cap id="locos">Mechanical</div><h2>Locomotive health</h2><div class=row><span>Speed matched</span><b>not recorded</b></div><div class=row><span>Not matched</span><b>not recorded</b></div><div class=row><span>Latest run</span><b>not recorded</b></div></section><section class=box><div class=cap><a href="/admin/signals/">Signals &amp; communications</a></div><h2><a href="/admin/signals/">Network &amp; access</a></h2><a class=row href="/admin/signals/">Signals · Network <span>→</span></a><a class=row href="https://auth.hartrailroad.com/">Pocket ID <span>↗</span></a><p class=cap><a href="/admin/rules/#enforcement">Rules examiner</a></p><a href="/admin/rules/">Browse the rule book →</a><div><small id="idx-rules">Rules without an enforcer · not recorded</small><a href="/admin/rules/#enforcement">Check enforcement coverage →</a></div></section>
+<section class=box><div class=cap id="pools">Comptroller</div><h2>Pools</h2><div class=row><span id="pl-claude-l">Claude</span><b id="pl-claude">not recorded</b></div><div class=meter><i id="pl-claude-m" style="width:0"></i></div><div class=row><span id="pl-grok-l">Grok</span><b id="pl-grok">not recorded</b></div><div class=meter><i id="pl-grok-m" style="width:0"></i></div><div class=row><span id="pl-codex-l">Codex</span><b id="pl-codex">not recorded</b></div><div class=meter><i id="pl-codex-m" style="width:0"></i></div><div class=row><span id="pl-api-l">API</span><b id="pl-api">not recorded</b></div><div class=meter><i id="pl-api-m" style="width:0"></i></div></section><section class=box><div class=cap>Trainmaster</div><h2><a href="/admin/ops/#remote">Ready to run?</a></h2><div class=row><span>Next session</span><b id="tm-next">not recorded</b></div><div class=row><span>Crew replies</span><b id="tm-replies">not recorded</b></div><div class=row><span>Operating flag</span><b id="tm-flag">not recorded</b></div><div class=row><span>Unsaved on Pi</span><b>not recorded</b></div></section><section class=box><div class=cap>Dispatcher</div><h2><a href="/admin/signals/#alerts">Backup ages</a></h2><div class=row><span>Pi tables, last changed Store</span><b id="ba-pi">not recorded</b></div><div class=row><span>Roster</span><b id="ba-roster">not recorded</b></div><div class=row><span>Operations</span><b id="ba-ops">not recorded</b></div><div class=row><span>STS</span><b><a id="ba-sts" href="/admin/signals/#alerts">not recorded</a></b></div></section></div></details><details class=wing open><summary><svg width=55 height=50 viewBox="0 0 60 50" fill=none stroke="#efc577" stroke-width="1.6"><path d="M4 40V14Q30 -5 56 14V40ZM12 40V18Q30 4 48 18V40M16 48L26 27H34L44 48M23 34H37M13 44H47M19 39H41M12 22H48M30 11V22"/></svg><span>Roundhouse<small>Mechanical · Signals · Rules & operating practices</small></span></summary><div class="grid pair"><section class=box><div class=cap id="locos">Mechanical</div><h2>Locomotive health</h2><div class=row><span>Speed matched</span><b id="loco-matched">not recorded</b></div><div class=row><span>Not matched</span><b id="loco-unmatched">not recorded</b></div><div class=row><span>Latest run</span><b id="loco-latest">not recorded</b></div></section><section class=box><div class=cap><a href="/admin/signals/">Signals &amp; communications</a></div><h2><a href="/admin/signals/">Network &amp; access</a></h2><a class=row href="/admin/signals/">Signals · Network <span>→</span></a><a class=row href="https://auth.hartrailroad.com/">Pocket ID <span>↗</span></a><p class=cap><a href="/admin/rules/#enforcement">Rules examiner</a></p><a href="/admin/rules/">Browse the rule book →</a><div><small id="idx-rules">Rules without an enforcer · not recorded</small><a href="/admin/rules/#enforcement">Check enforcement coverage →</a></div></section>
 <section class=box><div class=cap>Engineering</div><h2><a href="/admin/eng/#builds">Build times</a></h2><div id="wall-rows"><p class=sub>not recorded</p></div><p class=sub id="wall-note"></p><a href="/admin/eng/#builds">Step timings ↗</a></section><section class=box><div class=cap>Department notes</div><p>Drafting and Public Relations reviews go to the signature tray. Traffic reports through <a href="/admin/super/#card-data">Data</a>, and Corporate History through <a href="/admin/super/#card-ux">Website UX</a>.</p><small>Secretary’s office · Headquarters &amp; grades</small></section></div></details></div>
 <script src="/admin/admin-wire.js"></script>
 <script>
@@ -1290,37 +1292,8 @@ function hartPickText(id, entry) {
 }
 
 // The reply of the answers endpoint. A 401, a redirect to the sign-in page, or anything that is not its JSON means signed out.
-function hartInterpretReply(status, type, text) {
-  if (status === 401 || type === "opaqueredirect") return { ok: false, signin: true, msg: "Not sent: sign in again, then save." };
-  let body = null;
-  try { body = JSON.parse(text); } catch (err) { body = null; }
-  if (!body || typeof body !== "object") return { ok: false, signin: true, msg: "Not sent: sign in again, then save." };
-  if (status === 200 && body.ok === true) return { ok: true, at: typeof body.at === "string" ? body.at : "" };
-  if (status === 404) return { ok: false, signin: false, msg: "Not sent: that decision is no longer waiting; it may be recorded already." };
-  return { ok: false, signin: false, msg: "Not sent: " + (typeof body.error === "string" ? body.error : "the server refused it") + "." };
-}
-
 function hartSendPick(id, entry, doFetch) {
   return hartSendJson({ type: "answer", id, pick: entry.pick || "", note: (entry.note || "").trim() }, doFetch);
-}
-
-async function hartSendJson(payload, doFetch) {
-  let response;
-  try {
-    response = await doFetch("/admin/api/decisions.php", {
-      method: "POST",
-      credentials: "same-origin",
-      cache: "no-store",
-      redirect: "manual",
-      headers: { "Content-Type": "application/json", "X-Requested-With": "hart" },
-      body: JSON.stringify(payload)
-    });
-  } catch (err) {
-    return { ok: false, signin: false, msg: "Not sent: no connection." };
-  }
-  let text = "";
-  try { text = await response.text(); } catch (err) { text = ""; }
-  return hartInterpretReply(response.status, response.type, text);
 }
 
 function hartShowPick(details) {
@@ -1379,30 +1352,6 @@ async function hartSavePick(details) {
 }
 
 /* tickets: a free message to the crew, kept in localStorage until the portal build lists it as received by the desk */
-const HART_TICKETS_KEY = "hart-gm-tickets";
-
-function hartTicketsLoad(store) {
-  try {
-    const got = JSON.parse(store.getItem(HART_TICKETS_KEY) || "{}");
-    const items = got && Array.isArray(got.items) ? got.items.filter(x => x && typeof x.id === "string" && typeof x.text === "string") : [];
-    const pending = got && got.pending && typeof got.pending.id === "string" && typeof got.pending.text === "string" ? got.pending : null;
-    return { draft: got && typeof got.draft === "string" ? got.draft : "", items, pending };
-  } catch (err) {
-    return { draft: "", items: [], pending: null };
-  }
-}
-
-function hartTicketsSave(store, tickets) {
-  try { store.setItem(HART_TICKETS_KEY, JSON.stringify(tickets)); } catch (err) { /* private mode */ }
-}
-
-function hartTicketId(now) {
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  const hex = Array.from(crypto.getRandomValues(new Uint8Array(3)), b => b.toString(16).padStart(2, "0")).join("");
-  return "T" + month + day + "-" + hex;
-}
-
 function hartTicketState(item, received) {
   return received && received.has(item.id) ? "received" : "sent";
 }
@@ -2278,6 +2227,14 @@ function hqPaintHome(hq) {
   hqPoolRow(hq, "codex", "pl-codex");
   hqPoolRow(hq, "api", "pl-api");
   hqSet("tm-flag", hqFlag(hq));
+  HARTCrewCall.load().then(got => {
+    hqSet("tm-next", HARTCrewCall.nextText(got));
+    hqSet("tm-replies", HARTCrewCall.repliesText(got));
+  });
+  const m = hq && hq.ok ? hq.data.speed_match : null;
+  hqSet("loco-matched", m ? [m.matched.length, ...m.matched].join(" · ") : HQ_NR);
+  hqSet("loco-unmatched", m ? String(m.unmatched) : HQ_NR);
+  hqSet("loco-latest", m && m.latest ? hqResetDay(m.latest.at) + " · " + m.latest.loco : HQ_NR);
   const d = hqHeadquarters(hq), piNone = d && d.backup_ages && d.backup_ages.pi_tables && d.backup_ages.pi_tables.none === true;
   [["pi_tables", "ba-pi"], ["roster", "ba-roster"], ["operations", "ba-ops"], ["sts", "ba-sts"]].forEach(([key, id]) => {
     const s = hqBackupAge(hq, key);

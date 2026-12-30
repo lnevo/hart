@@ -469,9 +469,9 @@ class PageStore(unittest.TestCase):
         html = (WWW / "admin/index.html").read_text()
         a = html.index("const HART_PICKS_KEY")
         b = html.index("function hartShowPick")
-        c = html.index("const HART_TICKETS_KEY")
+        c = html.index("function hartTicketState")
         d = html.index("async function hartSaveTicket")
-        return html[a:b] + html[c:d]
+        return (WWW / "admin/tickets.js").read_text() + html[a:b] + html[c:d]
 
     def run_js(self, driver: str) -> object:
         out = subprocess.run(
