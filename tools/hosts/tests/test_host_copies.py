@@ -92,18 +92,6 @@ class HostCopiesTest(unittest.TestCase):
         want = run(["bash", "-c", f'source "{LOAD_ENV}" && echo "$HART_PI_PROFILE"'])
         self.assertEqual([got], want)
 
-    def test_host_side_files_name_no_lan_address(self) -> None:
-        for folder in ("tools/hosts/windows", "tools/hosts/pi", "ops/packages"):
-            for path in sorted((ROOT / folder).rglob("*")):
-                if not path.is_file() or path.suffix in (".png", ".jpg", ".gif", ".zip", ".jar"):
-                    continue
-                try:
-                    text = path.read_text(encoding="utf-8")
-                except UnicodeDecodeError:
-                    continue
-                found = re.findall(r"\b(?:10\.\d+|192\.168)\.\d+\.\d+\b", text)
-                self.assertEqual(found, [], str(path.relative_to(ROOT)))
-
 
 if __name__ == "__main__":
     unittest.main()

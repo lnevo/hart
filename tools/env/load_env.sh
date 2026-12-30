@@ -132,7 +132,7 @@ HART_HOST_NAMES="$_hart_host_names"
 unset _n _hart_host_names
 
 # hart_need NAME...: return 1, naming each one, unless the environment or hart.env set every NAME. A defaults.env
-# value does not count: it names no LAN address (ruling R4), and what reaches a host needs the real one.
+# value does not count: it names no LAN address, and what reaches a host needs the real one.
 hart_need() {
   local n v missing=()
   for n in "$@"; do
