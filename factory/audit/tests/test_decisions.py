@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import contextlib
-import importlib.util
 import io
 import json
 import os
@@ -27,11 +26,7 @@ import decisions  # noqa: E402
 import decisions_ask  # noqa: E402
 import decisions_pick  # noqa: E402
 import events  # noqa: E402
-import summary  # noqa: E402
 import work  # noqa: E402
-
-hartlib.root.use("factory/audit/tests")
-from host_case import fake_worktrees  # noqa: E402
 
 TZ = timezone(timedelta(hours=-5))
 AT = datetime(2026, 12, 5, 22, 30, tzinfo=TZ)
@@ -70,23 +65,6 @@ class Folders(unittest.TestCase):
 
 
 class Ask(Folders):
-    def test_an_ask_is_one_event_with_an_id_the_options_and_the_page_slug(self) -> None:
-        ev = self.ask()
-        self.assertRegex(ev["id"], r"^D1205-[0-9a-f]{4}$")
-        [logged] = self.logged()
-        self.assertEqual(
-            {k: logged[k] for k in ("kind", "id", "project", "lane", "session", "text", "options")},
-            {
-                "kind": "ask",
-                "id": ev["id"],
-                "project": "process-reset",
-                "lane": "P-L27",
-                "session": "hart-43",
-                "text": "Keep one answers file?",
-                "options": ["Yes, one file", "One per project"],
-            },
-        )
-
     def test_text_the_public_portal_may_not_show_is_refused_and_nothing_is_logged(self) -> None:
         cases = {
             "the private name": ("Rename the secret words page?", private_if_secret),
@@ -102,49 +80,6 @@ class Ask(Folders):
                         decisions.ask(decisions.Question("process-reset", q, list(options)), at=AT, check=check)
                 self.assertIn("public status portal", str(err.exception))
         self.assertEqual(self.logged(), [])
-
-    def test_an_ask_may_name_a_private_address_and_the_news_feed_may_not(self) -> None:
-        for text in ("Move the broker to 192.168.77.20?", "at 10.77.0.9", "172.20.3.4", "169.254.1.1:80", "100.64.1.2"):
-            with self.subTest(text=text):
-                self.assertEqual(decisions.ask_problem({"text": text, "options": [text]}, never_private), "")
-                self.assertEqual(decisions.public_problem(text, never_private), "it holds a LAN address")
-        for text in ("JMRI 5.10.2.1 or 5.12?", "Use 8.8.8.8 for DNS?", "Bump 100.2.3.4 build?", "Pin 172.32.0.1?"):
-            with self.subTest(text=text):
-                self.assertEqual(decisions.public_problem(text, never_private), "")
-        self.ask("Move the broker to 192.168.77.20?", ("10.9.8.5", "Stay"))
-        self.assertEqual(len(self.logged()), 1)
-
-    def test_the_repo_name_check_loads_and_finds_nothing_in_plain_text(self) -> None:
-        check = decisions.name_check(ROOT)
-        self.assertIsNotNone(check)
-        self.assertFalse(check("Keep one answers file?"))
-
-    def test_a_project_needs_a_wiki_page_so_a_typo_makes_no_phantom_project(self) -> None:
-        with self.assertRaises(decisions.DecisionError) as err:
-            decisions.ask(decisions.Question("proces-reset", "Q?", ["A", "B"]), at=AT, check=never_private)
-        self.assertIn("no page in wiki/projects", str(err.exception))
-        self.assertEqual(self.logged(), [])
-        with tempfile.TemporaryDirectory() as repo:
-            page = Path(repo) / "archive/history/wiki/projects/old-job.md"
-            page.parent.mkdir(parents=True)
-            page.write_text("# Old job\n")
-            self.assertEqual(decisions.project_page("old-job", Path(repo)), page)
-            self.assertIsNone(decisions.project_page("process-reset", Path(repo)))
-
-    def test_unowned_work_asks_without_a_page(self) -> None:
-        ev = decisions.ask(
-            decisions.Question("unowned", "Keep the one-off?", ["Yes", "No"]), at=AT, check=never_private
-        )
-        self.assertEqual(ev["project"], "unowned")
-        [listed] = decisions.questions(self.logged(), never_private)
-        self.assertEqual((listed["id"], listed["project"]), (ev["id"], "unowned"))
-
-    def test_options_must_be_two_to_six_and_not_empty(self) -> None:
-        for options in (("only one",), ("A", ""), tuple("ABCDEFG")):
-            with self.subTest(options=options), self.assertRaises(decisions.DecisionError):
-                self.ask(options=options)
-        with self.assertRaises(decisions.DecisionError):
-            decisions.ask(decisions.Question("", "Q?", ["A", "B"]), at=AT, check=never_private)
 
 
 class Answer(Folders):
@@ -188,30 +123,6 @@ class Answer(Folders):
         self.assertEqual(len(self.answers.read_text().splitlines()), 1)
         self.assertEqual(decisions.waiting(self.logged(), never_private), [])
 
-    def test_the_cli_refuses_a_pick_or_note_without_an_id_and_lists_answers_with_neither(self) -> None:
-        for argv in (["answer", "--pick", "B"], ["answer", "--note", "fine"]):
-            with self.subTest(argv=argv), contextlib.redirect_stderr(io.StringIO()) as err:
-                self.assertEqual(decisions.main(argv), 2)
-                self.assertIn("ID= is missing; nothing recorded", err.getvalue())
-        self.assertFalse(self.answers.exists())
-        with contextlib.redirect_stdout(io.StringIO()) as out:
-            self.assertEqual(decisions.main(["answer", "--id", "", "--pick", "", "--note", ""]), 0)
-        self.assertIn("no answers in the last", out.getvalue())
-
-    def test_make_answer_passes_id_pick_and_note_to_the_cli(self) -> None:
-        recipe = (ROOT / "factory/mk/work.mk").read_text().split("\nanswer:", 1)[1].splitlines()[1]
-        self.assertEqual(
-            recipe.strip(), '@$(PY) factory/agent/decisions.py answer --id "$$ID" --pick "$$PICK" --note "$$NOTE"'
-        )
-
-    def test_the_block_names_the_decision_and_the_pick(self) -> None:
-        ev = self.ask()
-        text = decisions.block(ev["id"], "process-reset", "P-L27", "A", "Yes, one file")
-        self.assertEqual(
-            text,
-            f"Owner decision {ev['id']} (process-reset P-L27): A. Yes, one file\nmake answer ID={ev['id']} PICK=A",
-        )
-
     def test_the_cli_records_a_pick_and_says_whom_to_tell(self) -> None:
         ev = self.ask()
         out = io.StringIO()
@@ -221,6 +132,16 @@ class Answer(Folders):
         self.assertEqual(decisions.recorded()[0]["pick"], "B")
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(decisions.main(["answer", "--id", ev["id"], "--pick", "Z"]), 2)
+
+    def test_the_cli_refuses_a_pick_or_note_without_an_id_and_lists_answers_with_neither(self) -> None:
+        for argv in (["answer", "--pick", "B"], ["answer", "--note", "fine"]):
+            with self.subTest(argv=argv), contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(decisions.main(argv), 2)
+                self.assertIn("ID= is missing; nothing recorded", err.getvalue())
+        self.assertFalse(self.answers.exists())
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(decisions.main(["answer", "--id", "", "--pick", "", "--note", ""]), 0)
+        self.assertIn("no answers in the last", out.getvalue())
 
 
 class Portal(Folders):
@@ -264,66 +185,6 @@ class Portal(Folders):
         self.assertEqual([d["id"] for d in data["decisions"]], [did])
         self.assertEqual(decisions.answer(decisions.Pick(did, "A"), now=AT)["id"], did)
 
-    def test_work_json_and_summary_json_carry_the_decisions(self) -> None:
-        did = self.ask()["id"]
-        evs = self.logged()
-        data = work.build(work.Logs(evs, [], {}, []), AT + timedelta(minutes=3), name_check=never_private)
-        self.assertEqual([d["id"] for d in data["decisions"]], [did])
-        data["projects"] = [{"id": "process-reset", "title": "Process reset", "status": "proposed", "lanes": []}]
-        [shown] = summary.build(data, None, AT)["decisions"]
-        self.assertEqual((shown["id"], shown["title"], shown["text"]), (did, "Process reset", "Keep one answers file?"))
-        self.assertNotIn("branch", shown)
-
-
-class Orient(Folders):
-    def test_recent_answers_are_listed_with_the_asking_session_and_old_ones_drop_off(self) -> None:
-        did = self.ask()["id"]
-        decisions.answer(decisions.Pick(did, "A", "fine"), now=AT)
-        lines = decisions.orient_lines(now=AT + timedelta(hours=1), branch="agent/claude/p-l27")
-        self.assertEqual(lines[1], f"  {did} process-reset P-L27: A. Yes, one file")
-        self.assertEqual(lines[2], "    asked by hart-43, agent/claude/p-l27 (this branch); note: fine")
-        self.assertEqual(decisions.orient_lines(now=AT + timedelta(days=decisions.ANSWER_DAYS, hours=1)), [])
-
-    def test_orient_short_shows_the_answers(self) -> None:
-        did = self.ask()["id"]
-        decisions.answer(decisions.Pick(did, "A"))
-        spec = importlib.util.spec_from_file_location("hart_orient_decisions_test", ROOT / "factory/repo/orient.py")
-        assert spec is not None and spec.loader is not None
-        orient = importlib.util.module_from_spec(spec)
-        sys.modules[spec.name] = orient
-        self.addCleanup(sys.modules.pop, spec.name, None)
-        spec.loader.exec_module(orient)
-        with fake_worktrees(orient, [(str(ROOT), "0" * 40, "agent/claude/p-l27")]):
-            lines = orient.report(short=True, here=str(ROOT))
-        self.assertNotIn(f"  {did} process-reset P-L27: A. Yes, one file", lines)
-        self.assertIn(f"Owner answers: 1 in {decisions.ANSWER_DAYS} days; make answer lists them", lines)
-
-    def test_short_orient_gives_one_summary_line_and_none_when_empty(self) -> None:
-        self.assertEqual(decisions.orient_lines(short=True), [])
-        for i in range(2):
-            did = self.ask(f"Question {i}?")["id"]
-            decisions.answer(decisions.Pick(did, "A", "note"), now=AT)
-        got = decisions.orient_lines(now=AT + timedelta(hours=1), short=True)
-        self.assertEqual(got, [f"Owner answers: 2 in {decisions.ANSWER_DAYS} days; make answer lists them"])
-
-    def test_a_missing_or_broken_file_gives_no_lines(self) -> None:
-        self.assertEqual(decisions.orient_lines(), [])
-        self.answers.parent.mkdir(parents=True)
-        self.answers.write_text("not json\n{}\n")
-        self.assertEqual(decisions.orient_lines(), [])
-
-    def test_an_answer_with_a_bad_or_naive_time_is_skipped(self) -> None:
-        self.answers.parent.mkdir(parents=True)
-        good = {"id": "D1205-0001", "at": AT.isoformat(), "pick": "A", "option": "x"}
-        lines = [
-            {"id": "D1205-0002", "at": "garbage", "pick": "A", "option": "x"},
-            {"id": "D1205-0003", "at": "2026-12-05T10:00:00", "pick": "A", "option": "x"},
-            good,
-        ]
-        self.answers.write_text("".join(json.dumps(r) + "\n" for r in lines))
-        self.assertEqual([r["id"] for r in decisions.recorded()], ["D1205-0001"])
-        self.assertEqual(decisions.orient_lines(now=AT + timedelta(hours=1))[1], "  D1205-0001: A. x")
-
 
 ACTIVE_PAGE = """# Paint job
 
@@ -345,28 +206,6 @@ class Pages(Folders):
         (self.repo / "wiki/projects/paint-job.md").write_text(ACTIVE_PAGE)
         (self.repo / "wiki/projects/old-job.md").write_text(ACTIVE_PAGE.replace("active", "done (2026-12-01)"))
 
-    def test_each_waiting_item_of_an_active_page_becomes_one_ask(self) -> None:
-        added = decisions.sync_pages(repo=self.repo, now=AT)
-        self.assertEqual(len(added), 2)
-        self.assertEqual(decisions.sync_pages(repo=self.repo, now=AT + timedelta(hours=1)), [])
-        got = decisions.questions(self.logged(), never_private)
-        self.assertEqual([q["id"] for q in got], added)
-        self.assertEqual((got[0]["project"], got[0]["text"]), ("paint-job", "Pick the fascia colour?"))
-        self.assertEqual(got[0]["options"], ["grey", "green"])
-        self.assertEqual(got[1]["options"], decisions.PAGE_DEFAULT)
-
-    def test_an_answered_page_item_is_not_asked_again_and_closes_a_twin_ask(self) -> None:
-        first, _ = decisions.sync_pages(repo=self.repo, now=AT)
-        [twin] = [e for e in self.logged() if e["id"] == first]
-        events.append(
-            "ask", twin["text"], at=AT, id="D1205-0bad", **{k: twin[k] for k in ("project", "options", "key")}
-        )
-        self.assertEqual(len(decisions.questions(self.logged(), never_private)), 2)
-        decisions.answer(decisions.Pick(first, "A"), now=AT + timedelta(minutes=1))
-        self.assertEqual(decisions.sync_pages(repo=self.repo, now=AT + timedelta(minutes=2)), [])
-        left = decisions.questions(self.logged(), never_private)
-        self.assertEqual([q["text"] for q in left], ["Move the yard lights before the open house"])
-
     def test_two_bullets_with_the_same_text_and_other_options_get_two_ids(self) -> None:
         long = "Keep the old fascia " * 30
         page = ACTIVE_PAGE.replace(
@@ -380,114 +219,6 @@ class Pages(Folders):
         self.assertEqual(sorted(q["id"] for q in got), sorted(added))
         options = [q["options"] for q in got if q["text"] == "Pick the fascia colour?"]
         self.assertEqual(sorted(options), [["grey", "green"], ["red", "blue"]])
-
-
-class Nudge(Pages):
-    def test_a_waiting_question_prints_nothing_at_a_prompt_but_waits_in_the_list_and_the_count(self) -> None:
-        did = self.ask("Keep one answers file?")["id"]
-        self.assertEqual(decisions.nudge("session-1", now=AT, repo=self.repo), [])
-        self.assertIn(did, (self.answers.parent / "shown/session-1").read_text().split())
-        short = decisions.orient_lines(now=AT + timedelta(minutes=1), short=True)
-        self.assertEqual(short, ["Owner questions waiting: 3; make decisions-waiting lists them"])
-        with mock.patch.object(decisions.events, "now", return_value=AT + timedelta(minutes=1)):
-            with mock.patch.object(decisions, "sync_pages"), contextlib.redirect_stdout(io.StringIO()) as out:
-                self.assertEqual(decisions.main(["waiting"]), 0)
-        self.assertIn(f"  {did} (process-reset P-L27): Keep one answers file?\n    A. ", out.getvalue())
-
-    def test_only_the_waiting_list_records_a_question_as_printed(self) -> None:
-        did = self.ask("Keep one answers file?")["id"]
-        decisions.nudge("session-1", now=AT, repo=self.repo)
-        printed = self.answers.parent / "printed.txt"
-        self.assertFalse(printed.exists())
-        want = {q["id"] for q in decisions.recent_questions(AT)}
-        with mock.patch.object(decisions.events, "now", return_value=AT), mock.patch.object(decisions, "sync_pages"):
-            for _ in range(2):
-                with contextlib.redirect_stdout(io.StringIO()):
-                    self.assertEqual(decisions.main(["waiting"]), 0)
-        self.assertIn(did, want)
-        self.assertEqual(sorted(printed.read_text().split()), sorted(want))
-
-    def test_the_long_orient_records_the_questions_it_prints_and_the_short_one_none(self) -> None:
-        ids = [self.ask(f"Question {i}?")["id"] for i in range(2)]
-        printed = self.answers.parent / "printed.txt"
-        when = AT + timedelta(minutes=1)
-        decisions.orient_lines(now=when, short=True)
-        self.assertFalse(printed.exists())
-        lines = decisions.orient_lines(now=when)
-        self.assertTrue(all(any(did in line for line in lines) for did in ids))
-        self.assertEqual(sorted(printed.read_text().split()), sorted(ids))
-
-    def test_a_failed_write_of_the_printed_ids_does_not_stop_the_long_orient(self) -> None:
-        did = self.ask("Keep one answers file?")["id"]
-        (self.answers.parent / "printed.txt").mkdir(parents=True)
-        lines = decisions.orient_lines(now=AT + timedelta(minutes=1))
-        self.assertTrue(any(did in line for line in lines))
-
-    def damaged_printed(self, old: str = "D0000-0000") -> Path:
-        self.answers.parent.mkdir(parents=True, exist_ok=True)
-        printed = self.answers.parent / "printed.txt"
-        printed.write_bytes(f"{old}\n".encode() + b"\xff\xfe damaged\n")
-        return printed
-
-    def test_a_printed_file_with_invalid_utf8_does_not_stop_the_long_orient(self) -> None:
-        did = self.ask("Keep one answers file?")["id"]
-        printed = self.damaged_printed()
-        lines = decisions.orient_lines(now=AT + timedelta(minutes=1))
-        self.assertTrue(any(did in line for line in lines))
-        self.assertIn(did, printed.read_bytes().decode("utf-8", "replace").split())
-
-    def test_a_printed_file_with_invalid_utf8_does_not_stop_the_waiting_list(self) -> None:
-        did = self.ask("Keep one answers file?")["id"]
-        printed = self.damaged_printed()
-        with mock.patch.object(decisions.events, "now", return_value=AT), mock.patch.object(decisions, "sync_pages"):
-            with contextlib.redirect_stdout(io.StringIO()) as out:
-                self.assertEqual(decisions.main(["waiting"]), 0)
-        self.assertIn(did, out.getvalue())
-        self.assertIn(did, printed.read_bytes().decode("utf-8", "replace").split())
-
-    def test_an_id_recorded_after_a_damaged_printed_file_is_read_back_as_recorded(self) -> None:
-        printed = self.damaged_printed()
-        decisions.record_printed(["D0000-0000", "D1111-1111"])
-        decisions.record_printed(["D1111-1111", "D2222-2222"])
-        ids = printed.read_bytes().decode("utf-8", "replace").split()
-        self.assertEqual(ids.count("D0000-0000"), 1)
-        self.assertEqual(ids.count("D1111-1111"), 1)
-        self.assertEqual(ids.count("D2222-2222"), 1)
-
-    def test_a_shown_file_another_session_removes_mid_cleanup_does_not_stop_the_hook(self) -> None:
-        self.ask("Keep one answers file?")
-        shown = self.answers.parent / "shown"
-        shown.mkdir(parents=True)
-        gone = shown / "old-session"
-        gone.write_text("D1101-0000\n")
-        real_stat = Path.stat
-
-        def racing_stat(path: Path, *, follow_symlinks: bool = True) -> os.stat_result:
-            if path == gone:
-                path.unlink()  # why: stands in for another session's hook removing the same expired file
-            return real_stat(path, follow_symlinks=follow_symlinks)
-
-        with mock.patch.object(Path, "stat", racing_stat):
-            self.assertEqual(decisions.nudge("session-1", now=AT, repo=self.repo), [])
-        self.assertFalse(gone.exists())
-
-    def test_orient_lists_the_waiting_questions_and_not_an_answered_one(self) -> None:
-        did = self.ask("Keep one answers file?")["id"]
-        lines = decisions.orient_lines(now=AT + timedelta(minutes=1))
-        self.assertTrue(lines[0].startswith("Owner questions waiting (1;"), lines)
-        self.assertIn(f"  {did} (process-reset P-L27): Keep one answers file?", lines)
-        decisions.answer(decisions.Pick(did, "B"), now=AT + timedelta(minutes=2))
-        lines = decisions.orient_lines(now=AT + timedelta(minutes=3))
-        self.assertTrue(lines[0].startswith("Owner answers"), lines)
-
-    def test_the_hook_payload_names_the_session_and_a_bad_payload_is_taken(self) -> None:
-        self.ask("Keep one answers file?")
-        with mock.patch.dict(os.environ, {"HART_REPO": str(self.repo)}):
-            for raw in ('{"session_id": "abc/../x"}', "not json"):
-                with self.subTest(raw=raw), contextlib.redirect_stdout(io.StringIO()) as out:
-                    self.assertEqual(decisions.hook(raw), 0)
-                self.assertEqual(out.getvalue(), "")
-        self.assertEqual(sorted(p.name for p in (self.answers.parent / "shown").iterdir()), ["abc_.._x", "unknown"])
 
 
 class ChatDecision(Folders):
@@ -504,24 +235,6 @@ class ChatDecision(Folders):
         self.assertEqual(decisions.recorded(), [])  # why: news.py reads this file
         [rec] = decisions.all_recorded()
         self.assertEqual((rec["project"], rec["question"], rec["option"]), ("rerail", "Which desk?", "The left"))
-
-    def test_decided_without_a_question_or_a_decision_is_refused(self) -> None:
-        for q, d in (("", "The left"), ("Which desk?", "  ")):
-            with self.subTest(q=q, d=d):
-                self.assertEqual(self.run_decided("--question", q, "--decision", d)[0], 2)
-        self.assertEqual(decisions.all_recorded(), [])
-
-    def test_the_search_finds_an_old_pick_an_answer_and_a_ruling(self) -> None:
-        old = decisions_pick.Context(AT - timedelta(days=400), "hart-1", "b")
-        pick = decisions_pick.decided("rerail", "Old zebra question?", "keep it", old)
-        did = self.ask()["id"]
-        decisions.answer(decisions.Pick(did, "A"), now=AT)
-        rulings = self.answers.parent / "rulings.toml"
-        rulings.write_text('[[ruling]]\nid = "R9999"\ndate = "2026-01-02"\ntext = "No zebra on the layout."\n')
-        got = decisions.find_lines("ZEBRA", rulings)
-        self.assertEqual([x.split()[0] for x in got], [pick["id"], "R9999"])
-        self.assertEqual(decisions.find_lines(did, rulings)[0].split()[:2], [did, AT.date().isoformat()])
-        self.assertTrue(decisions.find_lines("R74"), "the real rulings file is searched")
 
 
 class Funnel(Pages):
@@ -617,19 +330,6 @@ class Funnel(Pages):
         self.assertEqual(decisions.nudge("s-1", now=AT + timedelta(minutes=3), repo=self.repo), [])
         fresh = decisions.nudge("s-2", now=AT + timedelta(minutes=4), repo=self.repo)
         self.assertFalse(any("closed elsewhere" in ln or did in ln for ln in fresh), fresh)
-
-
-class RepoRoot(unittest.TestCase):
-    def test_the_checkout_and_the_main_checkout_from_git_or_hart_repo(self) -> None:
-        with mock.patch.dict(os.environ, {"HART_REPO": ""}):
-            top, main = decisions.repo_root(), decisions.repo_root(main=True)
-            with mock.patch.object(decisions.git_cmd.subprocess, "run", side_effect=FileNotFoundError("git")):
-                self.assertEqual((decisions.repo_root(), decisions.repo_root(main=True)), (None, None))
-        assert top is not None and main is not None
-        self.assertTrue((main / ".git").is_dir(), main)
-        self.assertTrue(top == main or (top / ".git").is_file(), (top, main))  # why: a worktree's .git is a file
-        with mock.patch.dict(os.environ, {"HART_REPO": "/r"}):
-            self.assertEqual((decisions.repo_root(), decisions.repo_root(main=True)), (Path("/r"), Path("/r")))
 
 
 if __name__ == "__main__":

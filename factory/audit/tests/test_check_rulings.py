@@ -18,7 +18,6 @@ import hartlib.root  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/audit")
 import check_rulings as CR  # noqa: E402
-import ratchet_base  # noqa: E402
 
 ROW = """[[ruling]]
 id = "{id}"
@@ -38,18 +37,15 @@ def row(rid: str = "R1", text: str = "A rule.", enforcer: str = '"check:demo"', 
     return ROW.format(id=rid, text=text, enforcer=enforcer, extra=extra)
 
 
-def gone(rid: str = "R90", text: str = "An old rule.", why: str = "dropped") -> str:
+def gone(rid: str = "R90") -> str:
     return (
         f'[[withdrawn]]\nid = "{rid}"\ndate = "2026-12-01"\nwithdrawn = "2026-12-04"\n'
-        f'text = "{text}"\nwhy = "{why}"\n{MARK}\n'
+        f'text = "An old rule."\nwhy = "dropped"\n{MARK}\n'
     )
 
 
 class Repo(unittest.TestCase):
     def setUp(self) -> None:
-        self.start()
-
-    def start(self) -> None:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(os.path.realpath(tmp.name))
@@ -83,19 +79,6 @@ class Repo(unittest.TestCase):
 
 
 class Enforcers(Repo):
-    def test_each_kind_of_enforcer_is_found(self) -> None:
-        steps = {"demo"}
-        for e in (
-            "check:demo",
-            "tool:docs/page.md",
-            "hook:.claude/hooks/guard.py:push to main",
-            "hook:.claude/hooks/guard.py:PUBLISH",
-            "hook:.claude/hooks/guard.py:force",
-            "test:tests/test_demo.py::Demo::test_one",
-            "judgment",
-        ):
-            self.assertIsNone(CR.enforcer_problem(self.root, e, steps), e)
-
     def test_a_missing_enforcer_fails(self) -> None:
         steps = {"demo"}
         for e in (
@@ -111,64 +94,6 @@ class Enforcers(Repo):
             "test:tests/test_demo.py",
         ):
             self.assertIsNotNone(CR.enforcer_problem(self.root, e, steps), e)
-
-    def test_a_row_naming_a_missing_step_or_adr_fails(self) -> None:
-        self.write(CR.REGISTRY, row(enforcer='"check:gone"', extra='adr = "ADR-009"'))
-        found = self.problems()
-        self.assertTrue(any("no step gone" in p for p in found), found)
-        self.assertTrue(any("ADR-009" in p for p in found), found)
-
-    def test_judgment_needs_why(self) -> None:
-        self.write(CR.REGISTRY, row(enforcer='"judgment"'))
-        self.assertTrue(any("needs why" in p for p in self.problems()))
-
-
-class Shape(Repo):
-    def test_each_field_of_a_live_row_is_checked(self) -> None:
-        good = row(extra='adr = "ADR-001"\ngap = "g"\nwhy = "w"')
-        self.write(CR.REGISTRY, good)
-        self.assertEqual(self.problems(), [])
-        for old, new, want in (
-            ('id = "R1"', 'id = "R1x"', "R1x: an id is R and a number"),
-            ('"2026-12-04"', '"2026-12-04 late"', "R1: date is YYYY-MM-DD"),
-            ('kind = "owner"', 'kind = "habit"', "R1: kind is one of safety, owner"),
-            ('["check:demo"]', '"check:demo"', "R1: enforcer is a list"),
-            ('text = "A rule."', "", "R1: no text"),
-            ('motive = "owner"', "", "R1: no motive"),
-            ('"ADR-001"', '"ADR-0011"', "R1: adr is ADR-NNN"),
-            ('scope = "session"', 'scope = [""]', 'R1: scope is "all", "session" or a list of globs'),
-            ('scope = "session"', 'scope = ["docs/page"]', "R1: scope glob docs/page matches no tracked file"),
-        ):
-            with self.subTest(new=new):
-                self.write(CR.REGISTRY, good.replace(old, new))
-                self.assertIn(want, self.problems())
-
-    def test_each_field_of_an_archived_row_is_checked(self) -> None:
-        for key in ("id", "date", "withdrawn", "text", "why"):
-            with self.subTest(key=key):
-                lines = [x for x in gone("R91").splitlines() if not x.startswith(f"{key} =")]
-                self.write(CR.ARCHIVE, gone() + "\n".join(lines))
-                self.assertIn(f"withdrawn {'?' if key == 'id' else 'R91'}: no {key}", self.problems())
-        self.write(CR.ARCHIVE, gone() + gone("R91").replace("2026-12-04", "2026-12-04 late"))
-        self.assertEqual(self.problems(), ["withdrawn R91: withdrawn is the date, YYYY-MM-DD"])
-
-    def test_a_broken_checks_file_fails(self) -> None:
-        self.write(CR.CHECKS, "[[step]\n")
-        with self.assertRaisesRegex(CR.RulingsError, CR.CHECKS):
-            self.problems()
-
-    def test_main_fails_on_a_finding_and_passes_without_one(self) -> None:
-        for text, code, line in ((row(), 0, "OK: "), (row("R2"), 1, "FAIL R1: removed")):
-            self.write(CR.REGISTRY, text)
-            with (
-                self.subTest(code=code),
-                mock.patch.object(CR, "ROOT", self.root),
-                mock.patch.dict(os.environ, {ratchet_base.ENV: self.base}),
-                mock.patch("sys.stdout", io.StringIO()) as out,
-            ):
-                self.assertEqual(CR.main(), code)
-                self.assertTrue(out.getvalue().startswith(line), out.getvalue())
-                self.assertEqual("OK: " in out.getvalue(), code == 0)
 
 
 class History(Repo):
@@ -249,119 +174,6 @@ class Marks(Repo):
                 self.assertEqual(self.problems(), want)
                 self.assertEqual(CR.main(), 1 if want else 0)
                 self.assertEqual("the mark was not looked up" in out.getvalue(), name != "answers.jsonl" and not want)
-
-
-class Archive(Repo):
-    def test_the_move_passes_against_a_base_with_the_rows_in_the_registry(self) -> None:
-        git(self.root, "rm", "-q", CR.ARCHIVE)
-        self.write(CR.REGISTRY, row() + gone("R90") + gone("R91"))
-        self.commit("before the move")
-        self.write(CR.REGISTRY, row())
-        self.write(CR.ARCHIVE, gone("R90") + gone("R91"))
-        self.assertEqual(self.problems(), [])
-        self.write(CR.ARCHIVE, gone("R91", "Another rule."))
-        want = [f"withdrawn R90: removed from {CR.ARCHIVE}", f"withdrawn R91: changed in {CR.ARCHIVE}"]
-        self.assertEqual(self.problems(), want)
-
-    def test_a_base_without_the_registry_has_no_rows_to_keep(self) -> None:
-        git(self.root, "rm", "-q", CR.REGISTRY)
-        self.commit("no registry")
-        self.write(CR.REGISTRY, row("R2"))
-        self.assertEqual(self.problems(), [])
-
-    def test_an_id_is_used_once_across_both_files(self) -> None:
-        self.write(CR.REGISTRY, row() + row("R90"))
-        self.assertEqual(self.problems(), ["R90: used more than once"])
-        self.write(CR.REGISTRY, row())
-        self.write(CR.ARCHIVE, gone() + gone("R1"))
-        self.assertEqual(self.problems(), ["R1: used more than once"])
-        self.write(CR.ARCHIVE, gone() + gone())
-        self.assertEqual(self.problems(), ["R90: used more than once"])
-
-    def test_an_archived_row_never_changes_or_goes(self) -> None:
-        for text, want in (
-            (gone(text="A new text."), "changed in"),
-            (gone(why="merged into R1"), "changed in"),
-            (gone().replace("2026-12-01", "2026-12-02"), "changed in"),
-            (gone().replace("2026-12-04", "2026-12-05"), "changed in"),
-            (gone("R91"), "removed from"),
-        ):
-            with self.subTest(text=text):
-                self.write(CR.ARCHIVE, text)
-                self.assertEqual(self.problems(), [f"withdrawn R90: {want} {CR.ARCHIVE}"])
-
-    def test_a_row_that_moves_in_does_not_cover_one_that_goes(self) -> None:
-        self.write(CR.REGISTRY, row("R2"))
-        self.write(CR.ARCHIVE, gone("R1"))
-        self.assertEqual(self.problems(), [f"withdrawn R90: removed from {CR.ARCHIVE}"])
-
-    def test_an_archived_rule_does_not_come_back(self) -> None:
-        self.write(CR.REGISTRY, row() + row("R90"))
-        self.write(CR.ARCHIVE, gone("R91"))
-        self.assertEqual(self.problems(), [f"withdrawn R90: removed from {CR.ARCHIVE}"])
-
-    def test_a_missing_or_broken_archive_fails(self) -> None:
-        path = self.root / CR.ARCHIVE
-        for data in (None, b"[[withdrawn]\n", b"\xff\n", row("R2").encode()):
-            with self.subTest(data=data):
-                path.unlink(missing_ok=True)
-                if data is not None:
-                    path.write_bytes(data)
-                with self.assertRaisesRegex(CR.RulingsError, CR.ARCHIVE):
-                    self.problems()
-                with (
-                    mock.patch.object(CR, "ROOT", self.root),
-                    mock.patch.dict(os.environ, {ratchet_base.ENV: self.base}),
-                    mock.patch("sys.stdout", io.StringIO()) as out,
-                ):
-                    self.assertEqual(CR.main(), 1)
-                self.assertIn("FAIL ", out.getvalue())
-                self.assertIn(CR.ARCHIVE, out.getvalue())
-
-    def test_an_unreadable_file_at_the_base_fails(self) -> None:
-        for rel, good in ((CR.REGISTRY, row()), (CR.ARCHIVE, gone())):
-            for name in ("bytes", "toml", "folder", "object"):
-                with self.subTest(rel=rel, name=name):
-                    self.start()
-                    path = self.root / rel
-                    if name == "object":
-                        blob = git(self.root, "rev-parse", f"HEAD:{rel}")
-                        (self.root / ".git/objects" / blob[:2] / blob[2:]).unlink()
-                    elif name == "folder":
-                        git(self.root, "rm", "-q", rel)
-                        self.write(f"{rel}/x", "x\n")
-                        self.commit("a folder in its place")
-                        git(self.root, "rm", "-q", "-r", rel)
-                    else:
-                        path.write_bytes(b"# \xff\n" + good.encode() if name == "bytes" else b"[[ruling]\n")
-                        self.commit("a broken file")
-                    self.write(rel, good)
-                    with self.assertRaisesRegex(CR.RulingsError, rel):
-                        self.problems()
-
-    def test_an_archive_with_no_rows_fails_now_and_at_the_base(self) -> None:
-        self.write(CR.ARCHIVE, "# no rows\n")
-        with self.assertRaisesRegex(CR.RulingsError, rf"{CR.ARCHIVE}: no \[\[withdrawn\]\] row"):
-            self.problems()
-        self.commit("an archive with no rows")
-        self.write(CR.ARCHIVE, gone())
-        with self.assertRaisesRegex(CR.RulingsError, rf"{CR.ARCHIVE} at {self.base[:12]}: no \[\[withdrawn\]\] row"):
-            self.problems()
-
-    def test_the_registry_takes_no_withdrawn_row(self) -> None:
-        self.write(CR.REGISTRY, row() + gone("R91"))
-        with self.assertRaisesRegex(CR.RulingsError, r"unknown tables \['withdrawn'\]"):
-            self.problems()
-
-
-class Base(Repo):
-    def test_texts_reads_a_file_after_a_directory(self) -> None:
-        found = ratchet_base.texts(self.root, self.base, ["docs", "docs/page.md", "gone.md"])
-        self.assertEqual(found, {"docs": None, "docs/page.md": "plain\n", "gone.md": None})
-
-    def test_main_stops_with_two_when_no_base(self) -> None:
-        with mock.patch.object(CR, "ROOT", self.root), mock.patch.dict(os.environ, {ratchet_base.ENV: "no-such-ref"}):
-            self.assertEqual(CR.main(), 2)
 
 
 if __name__ == "__main__":

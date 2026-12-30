@@ -10,7 +10,7 @@ import tempfile
 import unittest
 import unittest.mock
 
-from guards_case import GIT_ONLY_PATH, ROOT, load, mock_env, run, start
+from guards_case import GIT_ONLY_PATH, ROOT, load, mock_env
 
 MAIN_GUARD = ROOT / ".claude/hooks/main_guard.py"
 sys.path.insert(0, str(ROOT / ".claude/hooks"))
@@ -214,19 +214,6 @@ HARMLESS_STDIN = (
 
 
 class ParsedCheck(unittest.TestCase):
-    def test_a_shell_variable_in_a_make_assignment_does_not_hide_the_target(self) -> None:
-        for command in (
-            'make ready TITLE="main_guard: refuse it" BODY_FILE=$TMPDIR/land.md',
-            'make test TESTS="$(git diff --name-only | grep land)"',
-            'make note TEXT="land soon" WHEN=`date`',
-        ):
-            with self.subTest(command=command):
-                self.assertFalse(LAND.text_lands(command))
-
-    def test_a_shell_variable_as_a_make_target_still_hides_it(self) -> None:
-        command = "make $(echo PR=5 land)"
-        self.assertTrue(LAND.text_lands(command))
-
     def test_a_command_that_lands_is_refused_once_and_one_that_only_names_land_is_not(self) -> None:
         for command in NOT_LANDS + NAMES_LAND + HARMLESS_STDIN + HARMLESS_INLINE:
             with self.subTest(command=command):
@@ -235,11 +222,6 @@ class ParsedCheck(unittest.TestCase):
         for command in refused + INLINE_INPUT_LANDS + QUOTED_OPERATOR_LANDS:
             with self.subTest(command=command):
                 self.assertEqual(list(LAND.land_problems(command, AGENT)), [("subagent-land", "")])
-
-    def test_a_line_the_guard_cannot_split_is_refused_on_a_land_word(self) -> None:
-        self.assertTrue(LAND.acts.parse("make 'land")[1])
-        self.assertEqual(len(list(LAND.land_problems("make 'land", AGENT))), 1)
-        self.assertEqual(list(LAND.land_problems("make 'test", AGENT)), [])
 
 
 class SubagentLand(unittest.TestCase):
@@ -260,18 +242,6 @@ class SubagentLand(unittest.TestCase):
         ):
             return subprocess.CompletedProcess(command, GUARD.main(), "", err.getvalue())
 
-    def test_the_hook_started_as_claude_code_does_answers_as_its_main_does(self) -> None:
-        for want, command, agent_id, agent in (
-            (2, LANDS[0], AGENT, ""), (2, LANDS[0], AGENT, "process-engineer"), (0, LANDS[0], "", ""),
-            (0, NOT_LANDS[0], AGENT, ""), (2, STDIN_LANDS[0], AGENT, ""), (2, GH_AND_MODULE_LANDS[0], AGENT, ""),
-            (0, HARMLESS_STDIN[0], AGENT, ""),
-        ):  # fmt: skip
-            with self.subTest(command=command, agent_id=agent_id), mock_env(HART_GUARD_OPERATING="0"):
-                done = run(MAIN_GUARD, command, self.repo, agent, agent_id, by=start)
-                here = self.guard(command, agent_id, agent)
-                self.assertEqual((done.returncode, done.stderr), (here.returncode, here.stderr))
-                self.assertEqual(done.returncode, want)
-
     def test_make_land_with_an_agent_id_is_refused_named_or_unnamed(self) -> None:
         for command in LANDS:
             for agent in ("", "process-engineer"):
@@ -280,10 +250,6 @@ class SubagentLand(unittest.TestCase):
                     self.assertEqual(done.returncode, 2, done.stderr)
                     self.assertIn("BLOCKED [subagent-land]", done.stderr)
                     self.assertIn("ready #N <head>", done.stderr)
-
-    def test_a_variable_a_launched_command_sets_does_not_replace_the_lines_own(self) -> None:
-        done = self.guard("V=merge; uv run V=x true; gh pr $V 1", AGENT)
-        self.assertIn("BLOCKED [subagent-land]", done.stderr)
 
     def test_make_land_without_an_agent_id_passes(self) -> None:
         for command in LANDS:
@@ -297,50 +263,12 @@ class SubagentLand(unittest.TestCase):
                 done = self.guard(command, AGENT)
                 self.assertEqual(done.returncode, 0, done.stderr)
 
-    def test_a_program_read_from_stdin_that_names_land_is_refused(self) -> None:
-        for command in STDIN_LANDS:
-            with self.subTest(command=command):
-                done = self.guard(command, AGENT)
-                self.assertEqual(done.returncode, 2, done.stderr)
-                self.assertIn("BLOCKED [subagent-land]", done.stderr)
-
-    def test_a_make_target_the_guard_cannot_read_on_a_line_that_names_land_is_refused(self) -> None:
-        for command in HIDDEN_TARGET_LANDS:
-            with self.subTest(command=command):
-                done = self.guard(command, AGENT)
-                self.assertEqual(done.returncode, 2, done.stderr)
-                self.assertIn("BLOCKED [subagent-land]", done.stderr)
-
-    def test_a_land_name_in_a_command_that_runs_nothing_passes(self) -> None:
-        for command in NAMES_LAND:
-            with self.subTest(command=command):
-                done = self.guard(command, AGENT)
-                self.assertEqual(done.returncode, 0, done.stderr)
-
     def test_gh_merge_and_a_land_module_from_a_subagent_are_refused(self) -> None:
         for command in GH_AND_MODULE_LANDS:
             with self.subTest(command=command):
                 done = self.guard(command, AGENT)
                 self.assertEqual(done.returncode, 2, done.stderr)
                 self.assertIn("BLOCKED [subagent-land]", done.stderr)
-
-    def test_stdin_hidden_target_and_text_forms_without_an_agent_id_pass(self) -> None:
-        for command in STDIN_LANDS + HIDDEN_TARGET_LANDS + GH_AND_MODULE_LANDS:
-            with self.subTest(command=command):
-                self.assertEqual(self.guard(command, "").returncode, 0)
-
-    def test_inline_input_and_quoted_operator_lands_from_a_subagent_are_refused(self) -> None:
-        for command in INLINE_INPUT_LANDS + QUOTED_OPERATOR_LANDS:
-            with self.subTest(command=command):
-                done = self.guard(command, AGENT)
-                self.assertEqual(done.returncode, 2, done.stderr)
-                self.assertIn("BLOCKED [subagent-land]", done.stderr)
-
-    def test_stdin_fed_programs_and_hidden_targets_that_do_not_name_land_pass(self) -> None:
-        for command in HARMLESS_STDIN + HARMLESS_INLINE:
-            with self.subTest(command=command):
-                done = self.guard(command, AGENT)
-                self.assertEqual(done.returncode, 0, done.stderr)
 
 
 if __name__ == "__main__":

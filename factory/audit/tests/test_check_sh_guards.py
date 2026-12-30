@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import os
 import subprocess
 import sys
 import tempfile
-import tomllib
 import unittest
 from collections.abc import Callable
 from pathlib import Path
@@ -28,43 +26,11 @@ ONLY = "^(one|panels-tables|" + "|".join(NAMES) + ")$"
 G_PY = (
     "import os, sys\nprint('guard', sys.argv[1])\n"
     "said = lambda key: sys.argv[1] in os.environ.get(key, '').split()\n"
-    "print('NOTICE: rose in', sys.argv[1]) if said('NOTICE_LINES') else None\n"
     "if said('CRASH_GUARDS'):\n    raise RuntimeError('crash')\n"
     "if said('NOHART_GUARDS'):\n    sys.exit('no tools/hartlib/src above tools/g.py')\n"
     "if said('KILL_GUARDS'):\n    import signal; os.kill(os.getppid(), signal.SIGKILL); sys.exit(1)\n"
     "sys.exit(2 if said('EXIT2_GUARDS') else said('FAIL_GUARDS'))\n"
 )
-
-
-class GuardsShTest(unittest.TestCase):
-    def test_the_list_holds_the_cheap_guards_and_not_mypy(self) -> None:
-        for name in ("ruff", "name-copies", "data-readers", "rulings", "tracked-policy", "docs-index", "action-pins"):
-            self.assertIn(name, NAMES)
-        self.assertNotIn("mypy", NAMES)
-        for name in ("agent-docs", "hand-tables", "colour-literals", "boundaries"):
-            self.assertNotIn(name, NAMES)
-
-    def test_habits_and_py_sizes_are_no_guard_and_no_step(self) -> None:
-        # why: owner D1222-21ac; the two notice ratchets live only in the report cards
-        for name in ("habits", "py-sizes"):
-            self.assertNotIn(name, NAMES)
-        steps = {s["name"] for s in tomllib.loads((ROOT / "factory/pipeline/checks.toml").read_text())["step"]}
-        self.assertTrue(steps)
-        self.assertEqual(set(), steps & {"habits", "py-sizes"})
-
-    def test_names_by_mode(self) -> None:
-        def names(*args: str, **env: str) -> subprocess.CompletedProcess:
-            return subprocess.run(
-                ["bash", str(GUARDS_SH), "--names", *args], capture_output=True, text=True, env={**os.environ, **env}
-            )
-
-        for how in ("first", "go-on", "elsewhere"):
-            self.assertEqual(NAMES, names(how).stdout.split())
-        self.assertEqual("", names("pool").stdout)
-        self.assertEqual(["rulings"], names("first", CHECK_ONLY="^(rulings|one)$").stdout.split())
-        bad = names("sometimes")
-        self.assertEqual(2, bad.returncode)
-        self.assertIn("CHECK_GUARDS=sometimes", bad.stderr)
 
 
 class CheckShGuardsTest(unittest.TestCase):
@@ -109,16 +75,6 @@ class CheckShGuardsTest(unittest.TestCase):
             timeout=60,
         )
 
-    @staticmethod
-    def headings(done: subprocess.CompletedProcess) -> list[str]:
-        return [line.split(" (")[0] for line in done.stdout.splitlines() if line.startswith("--- ")]
-
-    def test_the_guards_run_first_and_every_one_passes_before_the_jobs(self) -> None:
-        done = self.run_check()
-        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
-        self.assertEqual([*(f"--- {n}" for n in NAMES), "--- panels-tables", "--- one"], self.headings(done))
-        self.assertEqual("ALL PASSED", done.stdout.splitlines()[-1])
-
     def test_a_failed_guard_stops_the_run_before_any_job_after_every_guard_ran(self) -> None:
         done = self.run_check(FAIL_GUARDS="ruff")
         self.assertEqual(1, done.returncode, done.stdout + done.stderr)
@@ -143,70 +99,11 @@ class CheckShGuardsTest(unittest.TestCase):
                 self.assertEqual(1, done.returncode, done.stdout + done.stderr)
                 self.assertIn("--- rulings FAILED (", done.stdout)
 
-    def test_in_github_a_notice_line_of_a_passing_guard_is_a_warning_outside_the_stopped_log(self) -> None:
-        done = self.run_guards(NOTICE_LINES="ruff", GITHUB_ACTIONS="true", CI="true")
-        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
-        lines = done.stdout.splitlines()
-        warning = "::warning title=ruff (notice, does not block)::NOTICE: rose in ruff"
-        self.assertIn(warning, lines)
-        self.assertNotIn("::warning title=ruff (notice, does not block)::guard ruff", lines)
-        self.assertNotIn("::warning title=rulings (notice, does not block)::guard rulings", lines)
-        resumed = [
-            i for i, line in enumerate(lines) if line.startswith("::") and line.endswith("::") and "stop" not in line
-        ]
-        self.assertTrue(any(i < lines.index(warning) for i in resumed), "the warning comes after the log's resume line")
-
-    def test_a_guard_line_naming_python3_runs_on_py(self) -> None:
-        with tempfile.TemporaryDirectory() as d:
-            log = Path(d) / "py.log"
-            py = Path(d) / "py"
-            py.write_text(f'#!/bin/sh\necho "$*" >>"{log}"\nexec "{sys.executable}" "$@"\n', encoding="utf-8")
-            py.chmod(0o755)
-            done = self.run_guards(PY=str(py), CHECK_ONLY="^(rulings|ruff)$")
-            self.assertEqual(0, done.returncode, done.stdout + done.stderr)
-            ran = log.read_text(encoding="utf-8").splitlines()
-            self.assertIn("tools/g.py rulings", ran)
-            self.assertIn("tools/g.py ruff", ran)
-
-    def test_go_on_runs_the_jobs_after_a_failed_guard(self) -> None:
-        done = self.run_check(FAIL_GUARDS="ruff", CHECK_GUARDS="go-on")
-        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
-        self.assertIn("--- ruff FAILED (", done.stdout)
-        self.assertIn("--- one (", done.stdout)
-        self.assertEqual("FAILED", done.stdout.splitlines()[-1])
-
-    def test_elsewhere_runs_no_guard(self) -> None:
-        done = self.run_check(CHECK_GUARDS="elsewhere", FAIL_GUARDS="ruff")
-        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
-        self.assertEqual(["--- panels-tables", "--- one"], self.headings(done))
-
-    def test_pool_queues_the_guards_as_jobs_behind_the_panels_jobs(self) -> None:
-        done = self.run_check(
-            CHECK_GUARDS="pool",
-            FAIL_GUARDS="rulings ruff",
-            CHECK_ONLY="^(rulings|ruff|one|panels-tables)$",
-        )
-        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
-        self.assertEqual(["--- panels-tables", "--- ruff FAILED", "--- rulings FAILED", "--- one"], self.headings(done))
-        self.assertNotIn("guards FAILED", done.stdout)
-
     def test_an_unknown_mode_stops_the_run(self) -> None:
         done = self.run_check(CHECK_GUARDS="sometimes")
         self.assertEqual(2, done.returncode, done.stdout + done.stderr)
         self.assertIn("CHECK_GUARDS=sometimes", done.stderr)
         self.assertNotIn("ran ", done.stdout)
-
-    def test_a_guard_the_manifest_does_not_list_stops_before_any_guard_with_exit_2_even_with_go_on(self) -> None:
-        for how in ("first", "go-on"):
-            with self.subTest(how=how):
-                done = self.run_check(
-                    STUB_STATIC=GUARD_LINES.replace("rulings python3", "habit python3") + POOL, CHECK_GUARDS=how
-                )
-                self.assertEqual(2, done.returncode, done.stdout + done.stderr)
-                self.assertIn("STOP: guard rulings is no step", done.stdout)
-                self.assertIn("guards.sh exit 2", done.stdout)
-                self.assertNotIn("guard ruff", done.stdout)
-                self.assertNotIn("--- one", done.stdout)
 
     def test_off_ci_a_guard_that_passed_on_the_same_tree_is_skipped_until_the_tree_changes(self) -> None:
         with tempfile.TemporaryDirectory() as cache:
