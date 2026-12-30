@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -56,6 +57,17 @@ class SpeedMatch(unittest.TestCase):
         ]
         got = headquarters.speed_match(roster, json.dumps({"runs": runs}))
         self.assertEqual(got, {"matched": ["CSX 1"], "unmatched": 2, "latest": {"loco": "CSX 2", "at": 9}})
+
+
+class PiUnsaved(unittest.TestCase):
+    def answer(self, code, out):
+        return headquarters.pi_unsaved(Path("/x"), lambda *_a, **_k: subprocess.CompletedProcess([], code, out, ""))
+
+    def test_clean_changed_and_no_answer_are_told_apart(self):
+        self.assertEqual(self.answer(0, ""), [])
+        self.assertEqual(self.answer(0, "ops\nroster\n"), ["ops", "roster"])
+        self.assertIsNone(self.answer(255, ""))
+        self.assertIsNone(self.answer(0, "a login banner\n"))
 
 
 if __name__ == "__main__":
