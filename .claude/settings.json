@@ -1,5 +1,6 @@
 {
   "env": {
+    "BASH_DEFAULT_TIMEOUT_MS": "600000",
     "CLAUDE_CODE_SUBAGENT_MODEL": "opus",
     "PYTHONDONTWRITEBYTECODE": "1"
   },

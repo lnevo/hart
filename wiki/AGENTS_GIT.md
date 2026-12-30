@@ -59,6 +59,7 @@ Each rule has one home, at the lowest layer that holds it: a hook or check, then
 | `voice-reviewer` | Any text against the writing rules | Read-only | Sonnet |
 | `schematic-builder` | Schematic, panel and device-map code | Edits in a worktree, ships with `make ready`, no merge | Opus |
 | `finding-verifier` | One claimed bug against the code | Read-only | Sonnet |
+| `pr-reviewer` | Review of one PR or commit outside the `lane` workflow, at the depth the brief gives | Read-only | Opus |
 | `data-lane` | One ADR-039 data-masters lane outside `jmri/build/schematic/` and `tools/hartlib/` | Edits in a worktree, ships with `make ready`, no merge | Opus |
 | `tool-fixer` | Splits with no change in behaviour, and fixes to repo tools and checks where no other agent owns the paths | Edits in a worktree, ships with `make ready`, no merge | Opus |
 | `process-engineer` | The agent and CI process: `factory/agent/`, `factory/ci/`, `.claude/hooks/`, `.github/`, the `Makefile` and the guard tests | Edits in a worktree, ships with `make ready`, no merge | Opus |

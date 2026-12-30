@@ -44,8 +44,7 @@ A data change and the tests it breaks ship as two stages (hart-55's retro, 2026-
 - What you hand back is your report: what you did and what is left. If the job is bigger than the brief, stop at a clean point and say what is left.
 - When a guard refuses a command, stop and report the guard, the command and the reason; never wrap it or loosen the guard.
 
-**Read-only agents** (advisor, archive-researcher, finding-verifier, panel-tracer, repo-auditor, site-reviewer, voice-reviewer): change no tracked file, leave no scratch output in the repo, never commit, push or deploy, and act on no host. The guard refuses them any `ssh` to the Pi, so they name the exact command in the report for the owner to run; read-only `ssh` to the Windows box passes while the operating flag is clear. What you hand back is your final report, with what you did, what you found and what is left. If the job is bigger than the brief, stop at a clean point and say what is left.
-
+**Read-only agents** (advisor, archive-researcher, finding-verifier, panel-tracer, pr-reviewer, repo-auditor, site-reviewer, voice-reviewer): change no tracked file, leave no scratch output in the repo, never commit, push or deploy, and act on no host. The guard refuses them any `ssh` to the Pi, so they name the exact command in the report for the owner to run; read-only `ssh` to the Windows box passes while the operating flag is clear. What you hand back is your final report, with what you did, what you found and what is left. If the job is bigger than the brief, stop at a clean point and say what is left.
 ## Traps every code brief names
 
 - A dataclass in a module loaded by path without `sys.modules` fails: use a NamedTuple or TypedDict, or register the module.

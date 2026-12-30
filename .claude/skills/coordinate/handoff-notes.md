@@ -23,7 +23,7 @@ Detail for the `coordinate` skill. Not a skill: it loads when that section links
 
 Agents in `.claude/agents/` carry their own model. For others: `haiku` for read-only sweeps (every file that names X, is a page stale); `sonnet` for bounded edits, regenerations and site work; `opus` for logic, data-model, refactor and plugin or tool code (unnamed subagents, `/code-review` and Explore default to Opus, `CLAUDE_CODE_SUBAGENT_MODEL` in `.claude/settings.json`; `finding-verifier` stays on Sonnet). Effort per job: orchestration opus/medium; data-model refactors opus/high; bounded refactors sonnet/medium; small test or doc fixes sonnet/low; `finding-verifier` low.
 
-`tool-fixer` and `process-engineer` run on Opus. A docs, wiki or site job goes to `docs-keeper` or `site-builder` (Sonnet), not to `general-purpose` on Opus. Use `fable` only for `advisor` or when the owner asks for it; it costs twice what Opus does. Keep `haiku` to short sweeps: past 100k prompt tokens its price rises fivefold.
+`tool-fixer`, `process-engineer` and `pr-reviewer` run on Opus. A docs, wiki or site job goes to `docs-keeper` or `site-builder` (Sonnet), not to `general-purpose` on Opus. A review of one PR or commit outside the `lane` workflow (a high review, a check of the last fix commit) goes to `pr-reviewer`, not to `general-purpose`. Use `fable` only for `advisor` or when the owner asks for it; it costs twice what Opus does. Keep `haiku` to short sweeps: past 100k prompt tokens its price rises fivefold.
 
 ## Hand-over
 
@@ -41,7 +41,7 @@ Every editing agent, named ones in `.claude/agents/` included, ships with `make 
 
 ## Capacity
 
-To start the next lane when a slot frees, `make capacity CAN=edit WAIT=1` checks every 30 s and exits 0 on go, or 1 with the last hold line after `TIMEOUT` (default 30m). The Bash tool stops a foreground command after 2 minutes (10 at most), so run the wait with `run_in_background`, or give `TIMEOUT=9m` and a 600 s tool timeout.
+To start the next lane when a slot frees, `make capacity CAN=edit WAIT=1` checks every 30 s and exits 0 on go, or 1 with the last hold line after `TIMEOUT` (default 30m). The Bash tool stops a foreground command after 10 minutes (`BASH_DEFAULT_TIMEOUT_MS` in `.claude/settings.json`, which is also the most a call can ask for), so run the wait with `run_in_background`, or give `TIMEOUT=9m`.
 
 To wait for a process, save its PID at launch (`job & PID=$!`) and wait on it (`while kill -0 $PID 2>/dev/null; do sleep 5; done`), or start it with `run_in_background` and act on the completion notice. A `while` or `until` loop on `pgrep -f` or `pkill -f`, or on a PID taken from `pgrep -f`, matches every shell whose command line holds the pattern (on Linux its own, on any host another session's same wait) and may never end.
 
