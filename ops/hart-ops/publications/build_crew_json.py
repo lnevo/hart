@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check www/data/crew.json against a build of the crew master (ADR-039); www/scripts/site_views.py writes it.
+"""Check www/data/crew.json against a build of the crew master (ADR-039); jmri/build/site/site_package.py writes it.
 
     python3 ops/hart-ops/publications/build_crew_json.py --check   exit 1 when it differs from a build
 

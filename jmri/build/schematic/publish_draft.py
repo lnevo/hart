@@ -28,7 +28,7 @@ Main is where this branch left origin/main (`git merge-base HEAD origin/main`). 
 (no origin/main, a shallow clone), publishing stops before it writes anything and names the git command that
 brings it in; it also stops if git fails to read a file there. --check and --preview never need it.
 The station map pages are drawn from this sheet, so publishing then copies the title block's revision and date to
-them through www/scripts/site_views.py (hartops.map_revision rebuilds www/data/crew.json), and --check fails while any differs.
+them through jmri/build/site/site_package.py (hartops.map_revision rebuilds www/data/crew.json), and --check fails while any differs.
 After a commit that changes the drawing, run jmri/build/schematic/evolution.py.
 
 The plugin's solved-sheet cache (SCHEMATIC_CACHE, default <main checkout>/.cache/hart/schematic, shared by every worktree; HART_CACHE_DIR moves the base; a folder only this user can open)
@@ -670,7 +670,7 @@ def run_publish(target: Path) -> int:
     except ValueError as e:
         raise PublishError(f"station map pages: {e}; nothing written") from e
     main_base()  # stops here, before any write, if git cannot find it
-    site_views = site_views_that_build()
+    site_package = site_package_that_builds()
     kept = {p: p.read_text() for p in (prefs.path,)}  # put back if anything below fails
     try:
         if _same(*fingerprints()) and (OUT / "schematic-system-draft.pdf").exists():
@@ -684,7 +684,7 @@ def run_publish(target: Path) -> int:
             sheets = draw_stations()  # publish set the title block's date and revision: the station sheets carry it
         write_stations(sheets, STATIONS)
         print(f"wrote the station sheets in {STATIONS.relative_to(REPO)}")
-        write_station_map_pages(site_views)
+        write_station_map_pages(site_package)
         write_fingerprint()
     except BaseException:
         for p, text in kept.items():
@@ -695,28 +695,28 @@ def run_publish(target: Path) -> int:
     return 0
 
 
-# why: Site owns these files; its site_views.py (published to the other domains) writes them, not this script
-SITE_VIEWS = REPO / "www/scripts/site_views.py"
+# why: the site package holds the one builder of these files; it writes them, not this script
+SITE_PACKAGE = REPO / "jmri/build/site/site_package.py"
 STATION_MAP_FILES = ["data/publications.json", "crew/maps", "data/crew.json"]
 
 
-def _site_views():
-    spec = importlib.util.spec_from_file_location("site_views", SITE_VIEWS)
+def _site_package():
+    spec = importlib.util.spec_from_file_location("site_package", SITE_PACKAGE)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-def site_views_that_build():
+def site_package_that_builds():
     try:
-        site_views = _site_views()
+        site_package = _site_package()
     except (ImportError, OSError, SystemExit) as e:
-        raise PublishError(f"cannot load {SITE_VIEWS.relative_to(REPO)}: {e}; nothing written") from e
+        raise PublishError(f"cannot load {SITE_PACKAGE.relative_to(REPO)}: {e}; nothing written") from e
     try:
-        site_views.build_tracked("data/crew.json")
-    except site_views.ViewError as e:
+        site_package.build_tracked("data/crew.json")
+    except site_package.ViewError as e:
         raise PublishError(f"station map pages: {e}; nothing written") from e
-    return site_views
+    return site_package
 
 
 def _site_files() -> dict[Path, bytes]:
@@ -728,9 +728,9 @@ def _site_files() -> dict[Path, bytes]:
     return out
 
 
-def write_station_map_pages(site_views):
+def write_station_map_pages(site_package):
     before = _site_files()
-    problems = site_views.write_tracked(only=STATION_MAP_FILES)
+    problems = site_package.write_tracked(only=STATION_MAP_FILES)
     if problems:
         raise PublishError("station map pages not all written:\n" + "\n".join(problems))
     changed = [p.relative_to(REPO).as_posix() for p, data in _site_files().items() if before.get(p) != data]

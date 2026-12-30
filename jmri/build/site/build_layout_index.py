@@ -1,14 +1,14 @@
 #!/usr/bin/env hart-python
 """Build the www layout index from live repo data.
 
-    python3 www/scripts/build_layout_index.py          # render the PNG, stamp it, write the local JSON
-    python3 www/scripts/build_layout_index.py --check  # build in memory; exit 1 if a check fails
+    python3 jmri/build/site/build_layout_index.py          # render the PNG, stamp it, write the local JSON
+    python3 jmri/build/site/build_layout_index.py --check  # build in memory; exit 1 if a check fails
 
 Uses the same LE geometry + overview transform as jmri/layouts/hart/scripts/render_le_layout.py
 so hotspot pixels align with assets/layout/HART_le_schematic.png.
 
 www/data/layout-index.json is built where it is used, not committed (ADR-036): the site build
-(prepare_site.py, through site_views.py) and the local preview (serve_portal.py, make site-data) call
+(prepare_site.py, through site_package.py) and the local preview (serve_portal.py, make site-data) call
 index_text(). The PNG stays committed; it carries the hash of what it is drawn from (png_stamp.py), so --check
 finds a PNG that needs re-rendering without drawing it.
 """
@@ -38,7 +38,7 @@ from hartlib.layout import paths  # noqa: E402
 from hartlib.core import paths as core_paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 
-hartlib.root.use("www/scripts")
+hartlib.root.use("jmri/build/site")
 import png_stamp  # noqa: E402
 
 PORTAL = hartlib.root.REPO_ROOT / "www"
@@ -56,7 +56,7 @@ RENDER_PARTS = (paths.LAYOUT_SCRIPTS / "render_le_geometry.py", paths.LAYOUT_SCR
 PAD = 34
 TOP = 78
 TARGET_W = 2000
-BUILD = "python3 www/scripts/build_layout_index.py"
+BUILD = "python3 jmri/build/site/build_layout_index.py"
 
 
 class LayoutIndexError(Exception):

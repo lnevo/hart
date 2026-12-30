@@ -11,7 +11,7 @@ The crew jobs, colors, timetable, spot sheet and station map text go from one ma
 
 ## Outputs
 
-- `www/data/crew.json`, the master less its `docx` objects. `www/scripts/site_views.py` writes it; do not edit it.
+- `www/data/crew.json`, the master less its `docx` objects. `jmri/build/site/site_package.py --tracked` writes it; do not edit it.
 - The site build copies it into the public pages (`www/scripts/prepare_site.py`), and `www/scripts/deploy_hartrailroad.sh` publishes them.
 
 ## Run

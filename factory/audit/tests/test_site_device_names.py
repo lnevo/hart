@@ -1,6 +1,6 @@
 """Published layout index must name masts and heads as tables.xml does.
 
-www/scripts/build_layout_index.py reads its device rows straight from tables.xml
+jmri/build/site/build_layout_index.py reads its device rows straight from tables.xml
 (it used to read a hand-kept JSON copy that kept the dwarf masts as AAR-1946:SL-1-low
 long after tables.xml moved them to basic:one-low). This checks the rows it builds
 and the published www/data/layout-index.json against tables.xml. The JSON is not committed (ADR-036): this builds it
@@ -26,7 +26,7 @@ SIGNAL_KINDS = ("signal mast", "signal head")
 
 
 def _load_builder():
-    spec = importlib.util.spec_from_file_location("build_layout_index", ROOT / "www/scripts/build_layout_index.py")
+    spec = importlib.util.spec_from_file_location("build_layout_index", ROOT / "jmri/build/site/build_layout_index.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod

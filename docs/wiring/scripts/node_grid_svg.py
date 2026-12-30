@@ -5,9 +5,9 @@
 
 Reads media/hart-research/wiring-drafts/lcos-node-grid-2025-10-06c.xlsx (the owner's floor grid of the room:
 benchwork cells filled orange, nodes in service yellow, each node's radio address in its cell; local media mirror,
-not in git) and draws www/assets/behind/lcos-node-grid.svg, used by www/behind/bridge.html; www/scripts/site_views.py --tracked
+not in git) and draws www/assets/behind/lcos-node-grid.svg, used by www/behind/bridge.html; jmri/build/site/site_package.py --tracked
 writes it. Cell text other than radio addresses (the owner's working notes) is left out, as is the "*" mark on 01.
-Rerun site_views.py after the owner edits the grid.
+Rerun it after the owner edits the grid.
 """
 
 from __future__ import annotations

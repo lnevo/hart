@@ -187,10 +187,10 @@ class TheTablesComeFromTheData(unittest.TestCase):
             LP.main(["--check", "--levels", "/nowhere", "--site", "x.html"])
         drawn.assert_not_called()
 
-    def test_main_with_no_output_points_to_site_views(self) -> None:
+    def test_main_with_no_output_points_to_site_package(self) -> None:
         with mock.patch("builtins.print") as shown:
             LP.main([])
-        self.assertIn("site_views.py --tracked --only build/track-plan.html", shown.call_args.args[0])
+        self.assertIn("site_package.py --tracked --only build/track-plan.html", shown.call_args.args[0])
 
     def test_a_panel_without_the_artifact_is_refused(self) -> None:
         with self.assertRaises(SystemExit), mock.patch("sys.stderr"):

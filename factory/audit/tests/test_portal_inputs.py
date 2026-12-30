@@ -94,8 +94,9 @@ class SiteInputs(unittest.TestCase):
             self.assertTrue(folder.startswith(portal_inputs.SITE_PREFIXES), folder)
 
     def test_every_folder_the_site_scripts_import_from_is_a_site_input(self) -> None:
-        # The build imports www/scripts modules, and they add repo folders to sys.path by literal path.
-        folders, missing = path_folders_and_unlisted(ROOT, sorted((ROOT / "www/scripts").glob("*.py")))
+        # The build imports www/scripts and site package modules, which add repo folders to sys.path by literal path.
+        scripts = [p for d in ("www/scripts", "jmri/build/site") for p in sorted((ROOT / d).glob("*.py"))]
+        folders, missing = path_folders_and_unlisted(ROOT, scripts)
         self.assertIn("ops/hart-ops/card_pipeline", folders)
         self.assertIn("tools/hartlib/src", folders)
         self.assertIn("docs/wiring/scripts", folders)

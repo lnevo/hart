@@ -74,7 +74,7 @@ PORTAL_VIEWS = tuple(
     p.relative_to(paths.REPO_ROOT).as_posix()
     for p in (level_masts.PATH, level_masts.SML_SNAPSHOT, paths.REPO_ROOT / "docs/wiring/lcos-lower-plan.json")
 ) + (
-    # why: the site's industries (www/scripts/build_industries_json.py)
+    # why: the site's industries (ops/hart-ops/publications/build_industries_json.py)
     "ops/hart-ops/data/industries.csv",
     "ops/hart-ops/data/HART_Spot_Waybills.csv",
     # why: the rule page's data (site_views) and the counts on behind/agents.html (agents_page)
@@ -175,9 +175,10 @@ class ScanListsTest(unittest.TestCase):
             self.assertTrue(any(M.covers(g, src) for g in STEPS["portal"].quiet_inputs), src)
 
     def test_the_portal_pages_are_the_ones_the_site_build_makes(self) -> None:
-        # the site build imports the page fills itself and its built files' builders through site_views (ADR-036)
+        # the site build imports the page fills itself and its built files' builders through site_package (ADR-036)
         sources = [
-            (ROOT / f"www/scripts/{f}").read_text(encoding="utf-8") for f in ("prepare_site.py", "site_views.py")
+            (ROOT / f).read_text(encoding="utf-8")
+            for f in ("www/scripts/prepare_site.py", "jmri/build/site/site_package.py")
         ]
         imported = {
             a.name
@@ -186,9 +187,7 @@ class ScanListsTest(unittest.TestCase):
             if isinstance(node, ast.Import)
             for a in node.names
         }
-        made = {
-            name for name, s in STEPS.items() if s.script.startswith("www/scripts/") and Path(s.script).stem in imported
-        }
+        made = {name for name, s in STEPS.items() if Path(s.script).stem in imported}
         self.assertEqual(made, set(PORTAL_PAGES))
 
 

@@ -37,6 +37,10 @@ Nothing reads the map pages from git. People open `docs/pipeline-map/index.html`
 
 The graph is now a view too: `pipeline_map.json` and its `pipeline-map` merge driver are gone, and the map is derived at run time from `tools/pipeline/map/` ([ADR-037](ADR-037-one-step-manifest.md), 2026-11-29 amendment). Points 3 and 4 no longer name it.
 
+## Amendment 2026-12-29: the site package
+
+The views made from railroad data, and the committed files built from it, are gathered in one gitignored folder, `site-package/` (`make site-package`, `jmri/build/site/site_package.py`, which now holds their list; `www/scripts/site_views.py` keeps the rule page's data). The site build and the local preview take them from the folder, so the preview no longer serves the copies in `www/` (D1229-fc4e).
+
 ## Amendment 2026-12-25: the build-times feed
 
 - **Owner, 2026-12-25:** the main checkout must not show the feed files as changed. `www/admin/data/build-times.json` is untracked and gitignored, and `www/admin/data/test-timings.json` (never committed) is gitignored. `www/scripts/build_times_feed.py` rebuilds both in the main checkout after each landing (`factory/ship_merge.py`, `factory/agent/housekeeping.py`), so the fast-forward no longer needs a rule for a changed feed.

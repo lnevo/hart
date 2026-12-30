@@ -13,7 +13,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("www/scripts")
+hartlib.root.use("www/scripts", "jmri/build/site")
 
 import build_cats_layout_index as cats_index  # noqa: E402
 import build_layout_index as le_index  # noqa: E402

@@ -180,9 +180,9 @@ SIDECAR_MASTERS = (
 # "kind test" (the test file, before any ".Class") -> patterns added to its kind's: the files that read the site.
 EXTRA: dict[str, tuple[str, ...]] = {
     # build_layout_index.py --check (the PNG stamp of the schematic) and check.sh's start
-    "unit-guards test_check_sh_tables": ("www/scripts/**/*", "www/assets/layout/*.png"),
+    "unit-guards test_check_sh_tables": ("www/scripts/**/*", "jmri/build/site/*.py", "www/assets/layout/*.png"),
     # the www/scripts table writers it runs are .py files
-    "unit-guards test_hart_tables_writers": ("www/scripts/*.py",),
+    "unit-guards test_hart_tables_writers": ("www/scripts/*.py", "jmri/build/site/*.py"),
     # it lists the STL folder to check every file there is classified
     "unit-guards test_helix_stl_index": ("www/scripts/*.py", "docs/benchwork/helix/stl/**/*"),
     # git ls-files "*.sh" "*.ps1" "*.py": those files anywhere in the checkout, nothing else
@@ -193,6 +193,7 @@ EXTRA: dict[str, tuple[str, ...]] = {
     # the scanners' scan lists against the manifest: the site build's sources and imports
     "unit-guards test_manifest_scans": (
         "www/scripts/**/*",
+        "jmri/build/site/*.py",
         "ops/hart-ops/card_pipeline/**/*",
         *AGENT_DOCS,
     ),
@@ -208,7 +209,7 @@ EXTRA: dict[str, tuple[str, ...]] = {
     ),
     # check_public_text.py imports private_name from ops/hart-ops/card_pipeline (on sys.path)
     "unit-guards test_public_text": ("ops/hart-ops/card_pipeline/**/*",),
-    "unit-guards test_portal_inputs": ("www/scripts/**/*",),
+    "unit-guards test_portal_inputs": ("www/scripts/**/*", "jmri/build/site/*.py"),
     # the drawings it compares in docs/ops, and hartops.map_revision's pages: www/data/crew.json from the crew master
     # (ops/hart-ops/data/crew.json through ops/hart-ops/publications), publications.json and the map pages
     "unit-guards test_publish_draft": (
@@ -218,7 +219,11 @@ EXTRA: dict[str, tuple[str, ...]] = {
         "www/data/**/*",
         "www/crew/**/*",
     ),
-    "unit-guards test_site_device_names": ("www/assets/layout/*.png", "www/scripts/**/*"),  # the PNG stamp, ADR-036
+    "unit-guards test_site_device_names": (
+        "www/assets/layout/*.png",
+        "www/scripts/**/*",
+        "jmri/build/site/*.py",
+    ),  # the PNG stamp, ADR-036
     "unit-guards test_write_inventory": ("docs/wiring/LCOS_Layout_Inventory_v*.xlsx",),  # write_inventory.OUT
     # TheRepo lists the sidecars git finds (check_data.SCAN_GLOBS) and their masters
     "unit-guards test_check_data": ("**/*.columns.csv", *SIDECAR_MASTERS),

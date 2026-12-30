@@ -24,7 +24,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("www/scripts")
+hartlib.root.use("www/scripts", "jmri/build/site")
 
 import build_cats_layout_index as cats_index  # noqa: E402
 import png_stamp  # noqa: E402
@@ -100,7 +100,7 @@ class LayoutIndexCheckTest(unittest.TestCase):
                 rc, _, err = self.check(mod, RENDER=render)
                 self.assertEqual(rc, 1)
                 self.assertIn("was drawn from other inputs", err)
-                self.assertIn(f"run python3 www/scripts/{Path(mod.__file__).name}", err)
+                self.assertIn(f"run python3 jmri/build/site/{Path(mod.__file__).name}", err)
 
     def test_the_stamp_hashes_every_part_of_the_renderer(self) -> None:
         self.assertEqual((le_index.RENDER, *le_index.RENDER_PARTS), le_index.load_render_mod().SOURCES)
@@ -125,7 +125,7 @@ class LayoutIndexCheckTest(unittest.TestCase):
                 rc, _, err = self.check(mod, **self.png_patch(mod, self.tmp() / "gone.png"))
                 self.assertEqual(rc, 1)
                 self.assertIn("missing", err)
-                self.assertIn(f"run python3 www/scripts/{Path(mod.__file__).name}", err)
+                self.assertIn(f"run python3 jmri/build/site/{Path(mod.__file__).name}", err)
                 self.assertNotIn("Traceback", err)
 
     def test_a_broken_source_is_a_clear_error_not_a_traceback(self) -> None:
