@@ -293,7 +293,7 @@ def read_spot_usages(path: Path = SPOT_USAGES) -> dict[str, str]:
 
 TRAINS_CSV = HART_OPS_DATA / "trains.csv"
 TRAIN_COLUMNS = ["train_symbol", "train_name", "road_name", "card_number", "on_desks"]
-TRAIN_MORE = ("engine", "font", "runs_job", "opspro_name", "opspro")  # "" when the header has none, unless needed
+TRAIN_MORE = ("engine", "font", "runs_job", "opspro_name")  # "" when the header has none, unless needed
 
 
 @dataclass(frozen=True)
@@ -309,7 +309,6 @@ class Train:
     font: str = ""  # the CATS label font: East, West or FONT_TRAIN
     runs_job: str = ""  # true or false, as CATS writes it
     opspro_name: str = ""  # the Operations Pro name when it is not the symbol
-    opspro: str = ""
     notes: str = ""
 
 

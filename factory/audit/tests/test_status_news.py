@@ -41,14 +41,16 @@ class NewsTest(unittest.TestCase):
     def test_only_the_log_section_is_read(self):
         self.assertEqual([i["project"] for i in self.feed([])["items"]], ["repo-trim"])
 
-    def test_private_text_is_left_out(self):
+    def test_private_text_is_left_out_and_a_lan_address_shows(self):
         recs = [
             answer("D1", "2026-12-14T10:00:00-05:00", "Ask secretname?", "yes"),
-            answer("D2", "2026-12-14T11:00:00-05:00", "Where?", "a host at " + ".".join(["10", "0", "0", "5"])),
+            answer(
+                "D2", "2026-12-14T11:00:00-05:00", "Where?", "the session host is " + ".".join(["10", "0", "0", "5"])
+            ),
             answer("D3", "2026-12-14T12:00:00-05:00", "Plan?", "go", "session at 19:30"),
             answer("D4", "2026-12-14T13:00:00-05:00", "Plan?", "go", "mail a@b.org"),
         ]
-        self.assertEqual([i["kind"] for i in self.feed(recs)["items"]], ["lesson"])
+        self.assertEqual([i.get("title") for i in self.feed(recs)["items"] if i["kind"] == "decision"], ["Where?"])
 
     def test_session_time_or_date_is_private_in_either_order(self):
         for text in (

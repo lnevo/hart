@@ -67,18 +67,7 @@ Round 1 is analysis, proposals and the small rule cuts. It removes no data and n
 
 Sub-projects 1 to 3:
 
-- A "Send a ticket" ticket shows only at a session's start and in `make orient`, the line does not name `make ticket-done`, and it drops after 3 days.
-- `nx_contract.py` still holds masts 2035 and 2036 under its parked exemption.
-- `repository-guide.html` has no row for `levels.csv`.
-- News and session titles still block LAN addresses.
-- `make test` picks a Python without `docx` for the ops tests.
-- Nothing checks that a data master is among the `data-schemas` inputs.
-- A lane review returns "0 findings" without a list; for a deletion PR, use `pr-reviewer` with an itemising brief.
-- `/done` no longer lists the paths that got a high review. They get the depth the `lane` workflow picks unless added to `factory/ci/risky_paths.csv`.
 - Offered and not started: a workflow to review the enforcer list, a workflow to find tests to delete, and an update of the "Lighter factory plan" artifact.
-- No program reads `ops/lib/hartops/sts_car_codes.py` (only its test), the `car_type` column of `sts_car_codes.csv`, the `opspro` column of `trains.csv`, or calls `add_masthead` in `hart_pub_styles.py` (only a test).
-- No step builds `generate_operator_sheet.py`.
-- No report lists a master car that is missing from the live STS.
 - Whether the cuts moved a report-card score shows in the nightly run of 2026-12-30.
 
 - Decision ids left in paths other work had open (31): `.claude/hooks/` (6), `.github/workflows/check.yml:27,295`, `tools/hosts/` (7), `www/scripts/deploy_hartrailroad.sh` and the build-times feed. `deploy_hartrailroad.sh:144` and `check.yml:27,295` still say the report cards are not scored; they are scored nightly.

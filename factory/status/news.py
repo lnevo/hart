@@ -38,7 +38,7 @@ Run = Callable[[list[str]], str]
 
 
 def clean(*texts: str, check: Callable[[str], bool] | None = None) -> bool:
-    return not any(PRIVATE.search(t) or decisions.public_problem(t, check) for t in texts if t)
+    return not any(PRIVATE.search(decisions.without_lan(t)) or decisions.text_problem(t, check) for t in texts if t)
 
 
 def trim(text: str, n: int = LESSON_CHARS) -> str:

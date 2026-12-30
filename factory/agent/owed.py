@@ -14,7 +14,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-INBOX_HEAD = "Owner tickets waiting ({n}):"
+INBOX_HEAD = "Owner tickets waiting ({n}; close one with make ticket-done ID=<T-id>):"
 CAP = 12  # why: the start-up text is read in a ~2 KB preview
 TEXT_MAX = 110
 

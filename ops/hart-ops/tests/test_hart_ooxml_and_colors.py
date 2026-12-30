@@ -114,16 +114,6 @@ class PubHelpers(unittest.TestCase):
 
 
 class PubHelperGroups(unittest.TestCase):
-    def test_masthead_prints_its_words(self):
-        doc = Document()
-        hph.add_masthead(doc, hph.Masthead("Crew Sheet", "Sub line", "CI-9", revision="B", effective="1 May 2026"))
-        texts = [p.text for p in doc.paragraphs]
-        self.assertIn("Crew Sheet  ·  Revision B", texts)
-        self.assertIn("Sub line", texts)
-        self.assertIn("Publication CI-9", texts)
-        self.assertIn("Effective 1 May 2026", texts)
-        self.assertEqual(texts.count("Revision B"), 1)
-
     def test_the_colour_key_lives_in_its_module_and_helpers_re_export_it(self):
         self.assertIs(hph.add_abridged_color_key, hart_pub_colorkey.add_abridged_color_key)
         self.assertIs(hph._master, hart_pub_colorkey._master)
