@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import os
-import re
 import subprocess
 import sys
 from pathlib import Path
@@ -9,20 +8,7 @@ from pathlib import Path
 from ship_report import doubt
 
 PY = sys.executable
-GH_ALLOWED = {
-    ("pr", "view"),
-    ("pr", "create"),
-    ("pr", "edit"),
-    ("pr", "list"),
-    ("pr", "ready"),
-    ("pr", "update-branch"),
-}
-ARM_FLAGS = ("--auto", "--merge", "--match-head-commit")
-HEAD_OID = re.compile(r"[0-9a-f]{40,64}")
-GH_WRITE = ("-X", "--method", "-f", "-F", "--field", "--raw-field", "--input")
-MAKE_VARS = frozenset(
-    "MAKEFLAGS MFLAGS MAKELEVEL MAKEOVERRIDES PR TITLE BODY_FILE FILES MSG MSG_FILE REPLACE_BODY TOPIC AGENT".split()
-)
+MAKE_VARS = frozenset("MAKEFLAGS MFLAGS MAKELEVEL MAKEOVERRIDES PR TITLE BODY_FILE FILES MSG MSG_FILE TOPIC".split())
 
 
 class ShipError(Exception):
@@ -74,24 +60,7 @@ def paths(repo: Path, *args: str) -> list[str]:
     return [p for p in run_raw(repo, "git", args[0], "-z", *args[1:], timeout=120).split("\0") if p]
 
 
-def gh_allowed(args: tuple[str, ...]) -> bool:
-    kind, sub = args[0], args[1]
-    if kind == "api":
-        if sub == "graphql":
-            return not any("mutation" in a.lower() for a in args)
-        return sub.startswith("repos/") and not any(a.startswith(GH_WRITE) for a in args[2:])
-    if (kind, sub) == ("pr", "edit"):
-        return args[2].isdigit() and "--body-file" in args
-    if (kind, sub) == ("pr", "merge"):
-        number, rest = args[2:3], args[3:]
-        armed = len(rest) == 4 and rest[:3] == ARM_FLAGS and HEAD_OID.fullmatch(rest[3]) is not None
-        return len(number) == 1 and number[0].isdigit() and (armed or rest == ("--disable-auto",))
-    return (kind, sub) in GH_ALLOWED | {("run", "list")}
-
-
 def gh(repo: Path, *args: str, check: bool = True, timeout: float | None = None) -> subprocess.CompletedProcess[str]:
-    if not gh_allowed(args):
-        raise ShipError(f"ship.py does not run this gh call: {' '.join(args)}")
     try:
         done = subprocess.run(["gh", *args], cwd=repo, capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:  # why: a sweep must not hang on one slow GitHub call

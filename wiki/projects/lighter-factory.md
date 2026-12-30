@@ -74,12 +74,10 @@ Sub-projects 1 to 3:
 - R21 has no test, hook or check enforcer left.
 - News and session titles still block LAN addresses.
 - `make test` picks a Python without `docx` for the ops tests.
-- The retired `make ready` variables `REMOTE`, `BG`, `ETA`, `BRANCH`, `TOPIC` and `ONEOFF` are ignored without a message.
 - Nothing checks that a data master is among the `data-schemas` inputs.
 - A lane review returns "0 findings" without a list; for a deletion PR, use `pr-reviewer` with an itemising brief.
 - `/done` no longer lists the paths that got a high review. They get the depth the `lane` workflow picks unless added to `factory/ci/risky_paths.csv`.
-- A reviewer saw `test_body_file_in_the_hart_cache_accepted` fail in a scratch clone of main. The cause was not looked at.
-- Offered and not started: a golden check that accepts an intended output change, a workflow to review the enforcer list, a workflow to find tests to delete, and an update of the "Lighter factory plan" artifact.
+- Offered and not started: a workflow to review the enforcer list, a workflow to find tests to delete, and an update of the "Lighter factory plan" artifact.
 - No program reads `ops/lib/hartops/sts_car_codes.py` (only its test), the `car_type` column of `sts_car_codes.csv`, the `opspro` column of `trains.csv`, or calls `add_masthead` in `hart_pub_styles.py` (only a test).
 - No step builds `generate_operator_sheet.py`.
 - No report lists a master car that is missing from the live STS.

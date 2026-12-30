@@ -19,9 +19,6 @@ import snapshot_outputs as S  # noqa: E402
 ENTRIES = ("factory/pipeline/snapshot_outputs.py", "factory/pipeline/snapshot_golden.py")
 SEARCH = ("factory/pipeline", "factory/agent", "tools/hartlib/src")
 REPORT_ONLY = (
-    "factory/pipeline/golden_counts.py",
-    "factory/pipeline/golden_fingerprint.py",
-    "factory/pipeline/golden_renames.py",
     "factory/pipeline/timing_rows.py",
     "tools/hartlib/src/hartlib/__init__.py",
     "tools/hartlib/src/hartlib/core/__init__.py",

@@ -13,42 +13,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/pipeline")
-import capacity  # noqa: E402
 import run_tests  # noqa: E402
-
-PATHS = ["tools/hosts/tests", "factory/audit/tests/test_capacity.py"]
-
-
-def mac(load1: float) -> capacity.Snapshot:
-    return capacity.Snapshot(cores=8, load1=load1, load5=load1, claude=0, max_agents=8, heavy_slots=1, heavy_busy=0)
-
-
-def box(state: str = "up", busy: int = 0) -> capacity.Remote:
-    return capacity.Remote(state, 2, busy, 8, "box")  # type: ignore[arg-type]
-
-
-class Route(unittest.TestCase):
-    def setUp(self) -> None:
-        self.remote: list[list[str]] = []
-        self.local: list[list[str]] = []
-        self.lines: list[str] = []
-
-    def route(self, load1: float, remote: capacity.Remote, pushed: str = "") -> int:
-        def run(argv: list[str]) -> int:
-            self.remote.append(argv)
-            return 4
-
-        def on_mac(cmd: list[str]) -> int:
-            self.local.append(cmd)
-            return 0
-
-        probes = capacity.HeavyProbes(lambda: mac(load1), lambda: remote, lambda: pushed)
-        return run_tests.route(PATHS, False, self.lines.append, probes, run=run, on_mac=on_mac)
-
-    def test_uncommitted_work_runs_on_the_mac(self) -> None:
-        self.assertEqual(self.route(9.5, box(), pushed="uncommitted or untracked changes here would not be sent"), 0)
-        self.assertEqual((len(self.local), self.remote), (1, []))
-        self.assertIn("running on the Mac", self.lines[-1])
 
 
 class Paths(unittest.TestCase):

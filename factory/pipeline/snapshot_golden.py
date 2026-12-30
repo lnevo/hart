@@ -16,6 +16,7 @@ import time
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import NamedTuple
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -23,15 +24,14 @@ sys.path[:0] = [
 import hartlib.root
 
 hartlib.root.use("factory/pipeline", "factory/agent")
-import golden_counts as gc
-import golden_renames as gr
 import timing_rows
 import snapshot_outputs as so
 
 DESCRIPTION = (
     "The golden check: rebuild the outputs a change could affect and compare them with the base's (main). Only the "
     "build steps whose inputs changed are built; the rest come from the base's cached build, and a change no step "
-    "reads builds nothing. Exit 1 naming each file that differs and its kind."
+    "reads builds nothing. Each file that differs is listed with its kind; exit 1 only when a build step of the head "
+    "commit failed."
 )
 
 
@@ -108,28 +108,6 @@ def modified_files(source: Path, base: str, head: str) -> frozenset[str]:
     a, b = so.resolve(source, base), so.resolve(source, head)
     parts = so.git("diff", "--no-renames", "--name-status", "-z", a, b, cwd=source).split("\0")
     return frozenset(name for status, name in zip(parts[0::2], parts[1::2], strict=False) if status == "M")
-
-
-def renames(source: Path, base: str, head: str) -> gr.Renames:
-    # why: G0d (D1213-81b2): the PR's own moves, from git's rename rows (data, not agent text); -l0: no rename limit
-    a, b = so.resolve(source, base), so.resolve(source, head)
-    diff = so.git("diff", "-M", "-l0", "--name-status", "-z", a, b, cwd=source)
-    trees = [so.git("ls-tree", "-r", "-z", "--name-only", rev, cwd=source).split("\0") for rev in (a, b)]
-    try:
-        return gr.Renames.from_git(diff, *trees)
-    except ValueError as err:
-        raise so.SnapshotError(f"git diff -M {a[:12]} {b[:12]}: {err}") from err
-
-
-def counts(source: Path, base: str, head: str) -> gc.Counts:
-    # why: G0e (D1213-7af2): the PR's own added and deleted files, from git's A and D rows (data, not agent text)
-    a, b = so.resolve(source, base), so.resolve(source, head)
-    diff = so.git("diff", "--no-renames", "--name-status", "-z", a, b, cwd=source)
-    tree = so.git("ls-tree", "-r", "-z", "--name-only", a, cwd=source).split("\0")
-    try:
-        return gc.Counts.from_git(diff, tree)
-    except ValueError as err:
-        raise so.SnapshotError(f"git diff --no-renames {a[:12]} {b[:12]}: {err}") from err
 
 
 def needs_build(changed: Iterable[str], steps: Iterable[so.BuildStep], contract: so.Contract) -> bool:
@@ -323,13 +301,17 @@ class Gate:
     build: so.Build | None = None  # why: None builds what the contract names
 
 
-def golden(source: Path, base: str, gate: Gate | None = None, head: str = "HEAD") -> tuple[list[str], list[str]]:
+class Compared(NamedTuple):
+    lines: list[str]
+    notes: list[str]
+    head: Path
+
+
+def golden(source: Path, base: str, gate: Gate | None = None, head: str = "HEAD") -> Compared:
     gate = gate or Gate()
     contract = gate.contract or so.default_contract()
     build = gate.build or so.contract_build(contract)
     cache = gate.cache
-    moves = renames(source, base, head)  # why: a git row it cannot read fails before any build
-    found = counts(source, base, head)
     base_build, old = from_ancestor(source, so.resolve(source, base), build, gate, contract)
     a, how_a = cached(source, base, cache, base_build, gate.engine)
     try:
@@ -354,13 +336,9 @@ def golden(source: Path, base: str, gate: Gate | None = None, head: str = "HEAD"
         *(step_lines("base", a) if how_a != "reused" else []),
         *(step_lines("head", b) if how_b != "reused" else []),
     ]
-    lines = so.compare(a, b, notes, contract, gc.Explain(moves, found, changed))
-    if moves:
-        notes.append(moves.summary(notes))
-    if any(n.startswith(gc.EXPLAINED) for n in notes):
-        notes.append(found.summary(notes))
+    lines = so.compare(a, b, notes, contract)
     prune(cache, so.CACHE_KEEP, (a, b))
-    return lines, notes
+    return Compared(lines, notes, b)
 
 
 def has_contract(source: Path, base: str) -> bool:
@@ -373,6 +351,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--base", required=True, help="the base commit, as make ready gives it: the PR's merge base")
     ap.add_argument("--head", default="HEAD", help="the commit to check (default %(default)s)")
     ap.add_argument("--cache", type=Path, default=so.GOLDEN_CACHE, help="the cache folder (default %(default)s)")
+    ap.add_argument("--report", type=Path, help="also write the differences to this file, one a line")
     args = ap.parse_args(argv)
     try:
         if not has_contract(so.ROOT, args.base):
@@ -382,13 +361,15 @@ def main(argv: list[str] | None = None) -> int:
         if not needs_build(changed_files(so.ROOT, args.base, args.head), so.contract_build(contract).steps, contract):
             print(SKIPPED)
             return 0
-        lines, notes = golden(so.ROOT, args.base, Gate(args.cache), args.head)
+        lines, notes, head = golden(so.ROOT, args.base, Gate(args.cache), args.head)
     except so.SnapshotError as err:
         print(f"snapshot_golden.py: {err}", file=sys.stderr)
         return 2
     print("\n".join(notes))
     print("\n".join(lines) if lines else "golden contract: the outputs equal the base's")
-    return 1 if lines else 0
+    if args.report:
+        args.report.write_text("".join(f"{line}\n" for line in lines))
+    return so.snapshot_exit(so.read_manifest(head / so.MANIFEST_NAME), head / so.LOGS)
 
 
 if __name__ == "__main__":

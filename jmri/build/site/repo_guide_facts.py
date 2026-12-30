@@ -64,7 +64,6 @@ def gather(root: Path = ROOT) -> Values:
 
 
 def counts(files: Iterable[str]) -> dict[str, int]:
-    # why: a pure function of the file list, so the golden check (factory/pipeline/golden_counts.py) can run it
     files = list(files)
     return {
         # why: files directly in scripts/, not its tests or speedmatch folders

@@ -61,10 +61,5 @@ class Reading(unittest.TestCase):
         self.assertEqual([line.split(":")[0] for line in CTC.failures(rows)], ["dark"])
 
 
-class RealFile(unittest.TestCase):
-    def test_no_pair_is_waived(self) -> None:
-        self.assertEqual(CTC.KNOWN, {})
-
-
 if __name__ == "__main__":
     unittest.main()

@@ -33,7 +33,7 @@ import ship_rows  # noqa: E402
 import ship_tests  # noqa: E402
 import ship_tidy  # noqa: E402
 from ship_base import PY, ShipError, clean_env, gh, git, paths, run, say  # noqa: E402
-from ship_locks import HART_LOCK, MIRRORS, WAS  # noqa: E402
+from ship_locks import HART_LOCK, LEFTOVER, MIRRORS, WAS  # noqa: E402
 from ship_tidy import SUBMODULES  # noqa: E402
 
 HOPS_PY = "ops/hart-ops/.venv/bin/python"  # check.sh's {python}: pypdf for the PDFs is in this venv only
@@ -50,30 +50,18 @@ CREDENTIAL_LIKE = re.compile(
     r"|[^/]*\.(pem|key|p12|pfx|keystore)|\.netrc|\.npmrc|\.pypirc|[^/]*token[^/]*|settings\.local\.json)$",
     re.I,
 )
-BODY_SUFFIXES = (".md", ".txt")
 FOOTER_MARKER = "<!-- ready-footer -->"
+DIFFS_SHOWN = 20  # why: a change to a shared page part differs on every page
 DRAFT_NOTE = (
     "GitHub's check is the gate: `make ready` ran no `make remote` (any check step that reads private files "
     "ran on the Mac first) and opened this PR as a draft; `make land` marks it ready once `check` "
     "passed."
 )
-PROCESS_DIRS = ("factory/repo/", "factory/agent/", "factory/audit/", ".claude/hooks/")
 LANE_FIRST = re.compile(r"\s*Lane(?::|[ \t]+\S+\b)")
 SESSION_ENV, ATTRIBUTION_ENV = "CLAUDE_CODE_BRIDGE_SESSION_ID", "HART_READY_ATTRIBUTION"
 SESSION_ID = re.compile(r"session_[A-Za-z0-9]+")
 TRAILER = re.compile(r"([A-Za-z][A-Za-z-]*):\s")
 AGENT_LOCK = "claude agent"
-GOLDEN_GATE = (
-    PY,
-    "factory/agent/capacity.py",
-    "heavy",
-    "--pool",
-    "golden",
-    "--",
-    PY,
-    "factory/pipeline/snapshot_golden.py",
-    "--base",
-)
 MARKERS = re.compile(r"^(<{7}|>{7})( |$)|^\|{7} \S", re.M)
 
 
@@ -118,7 +106,7 @@ def link_and_init(path: Path, main: Path) -> None:
             init_submodule(path, main, rel)
 
 
-def make_worktree(topic: str, agent: str) -> Path:
+def make_worktree(topic: str) -> Path:
     here = Path.cwd()
     top = Path(git(here, "rev-parse", "--show-toplevel")).resolve()
     main = Path(git(here, "rev-parse", "--path-format=absolute", "--git-common-dir")).resolve().parent
@@ -139,7 +127,7 @@ def make_worktree(topic: str, agent: str) -> Path:
         print(
             f"warning: {fetched.stderr.strip()}; the worktree starts from origin/main as last fetched", file=sys.stderr
         )
-    git(main, "worktree", "add", "-q", "-b", f"agent/{agent}/{topic}", str(path), "origin/main")
+    git(main, "worktree", "add", "-q", "-b", f"agent/claude/{topic}", str(path), "origin/main")
     link_and_init(path, main)
     return path
 
@@ -150,18 +138,8 @@ def read_text_file(repo: Path, name: str, what: str) -> str:
     found = next((p.resolve() for p in places if p.is_file()), None)
     if found is None:
         raise ShipError(f"{what} {name}: no such file; write it first")
-    temps = {Path(t).resolve() for t in (tempfile.gettempdir(), "/tmp", "/private/tmp")}
-    cache = (Path.home() / ".cache/hart").resolve()
-    roots = [repo.resolve(), (main_checkout(repo) / ".claude/progress").resolve(), cache, *temps]
-    in_temp = any(found.is_relative_to(t) for t in temps)  # why: a mktemp file has no .md or .txt suffix
-    if (
-        (found.suffix not in BODY_SUFFIXES and not in_temp)
-        or found.name in FORBIDDEN_NAMES
-        or not any(found.is_relative_to(r) for r in roots)
-    ):
-        raise ShipError(
-            f"{what} {name}: a .md or .txt file in the worktree, .claude/progress/ or ~/.cache/hart/, or any text file in a temp folder, never a private one"
-        )
+    if found.name in FORBIDDEN_NAMES:
+        raise ShipError(f"{what} {name}: a private file")
     try:
         return found.read_text(encoding="utf-8")
     except UnicodeDecodeError as exc:
@@ -236,24 +214,14 @@ def continue_pr(repo: Path, number: int) -> str:
         raise ShipError(
             f"PR #{number} is {view.get('state', 'not found')}, head {head}: only an open agent/claude/* PR here"
         )
-    git(repo, "fetch", "-q", "origin", "+refs/heads/*:refs/remotes/origin/*")
-    ours = {"origin/main", f"origin/{head}", "origin/HEAD"}
-    # why: only a commit another remote branch holds is another PR's; this run's own earlier commit (a rerun) is not
-    other = [
-        c
-        for c in git(repo, "rev-list", "--no-merges", "HEAD", "^origin/main", f"^origin/{head}").split()
-        if {b.strip().split(" ")[0] for b in git(repo, "branch", "-r", "--contains", c).splitlines()} - ours
-    ]
-    if other:
-        raise ShipError(
-            f"this branch holds {len(other)} commit(s) on neither main nor PR #{number} (first {other[0][:12]}); use a worktree that holds only PR #{number}'s work"
-        )
     return head
 
 
 def credential_like(repo: Path, name: str) -> bool:
     # why: a tracked file with such a name (check_token_contrast.py) is the repo's own; only a new file is suspect
-    return bool(CREDENTIAL_LIKE.search(name)) and not paths(repo, "ls-files", "--", name)
+    if not CREDENTIAL_LIKE.search(name):
+        return False
+    return not paths(repo, "ls-files", "--", name) and not paths(repo, "ls-tree", "--name-only", "HEAD", "--", name)
 
 
 @contextlib.contextmanager
@@ -272,10 +240,10 @@ def without_trailers(msg: str, trailers: list[str]) -> str:
 
 
 def stage(repo: Path, files: list[str], msg: str, trailers: list[str]) -> None:
-    pre = set(paths(repo, "diff", "--cached", "--name-only")) - {os.path.normpath(f) for f in files}
-    if pre:
+    staged = set(paths(repo, "diff", "--cached", "--name-only"))
+    if pre := staged - {os.path.normpath(f) for f in files}:
         raise ShipError(f"already staged but not in FILES: {' '.join(sorted(pre))}; name or unstage them")
-    bad = []
+    bad, links = [], ship_tidy.gitlinks(repo)
     for f in files:
         norm = os.path.normpath(f)
         if os.path.isabs(f) or norm.startswith("../") or norm == "..":
@@ -288,18 +256,23 @@ def stage(repo: Path, files: list[str], msg: str, trailers: list[str]) -> None:
             bad.append(f"{f}: a private file is never committed")
         elif credential_like(repo, norm):
             bad.append(f"{f}: looks like a credential")
-        elif (repo / norm).is_dir():
+        elif (repo / norm).is_dir() and norm not in links:
             bad.append(f"{f}: a directory; name its files")
     if bad:
         raise ShipError("FILES:\n  " + "\n  ".join(bad))
-    changed = [f for f in files if git(repo, "status", "--porcelain", "--", f)]
+    changed = [f for f in files if git(repo, "status", "--ignore-submodules=dirty", "--porcelain", "--", f)]
     if not changed:
         return
     if not msg.strip():
         raise ShipError(f'MSG is needed to commit {" ".join(changed)}: add MSG="<what changed>" or a TITLE')
     env = {**os.environ, "GIT_LITERAL_PATHSPECS": "1"}
     indexed = set(paths(repo, "ls-files", "--cached", "--", *changed))
-    run(repo, "git", "add", "--", *[f for f in changed if (repo / f).exists() or f in indexed], env=env)
+    pins = staged & links.keys()  # why: a staged pin was chosen; git add would put the checkout's commit in its place
+    for f in sorted(pins & set(paths(repo, "diff", "--name-only", "--ignore-submodules=dirty"))):
+        say(f"{f}: ships the staged pin {links[f][:12]}, not the commit its checkout stands at")
+    named = [f for f in changed if os.path.normpath(f) not in pins]
+    if add := [f for f in named if (repo / f).exists() or os.path.normpath(f) in indexed]:
+        run(repo, "git", "add", "--", *add, env=env)
     text = without_trailers(msg, trailers).rstrip() + ("\n\n" + "\n".join(trailers) if trailers else "") + "\n"
     with temp_text(text, ".txt") as name:
         git(repo, "commit", "-q", "-F", name)
@@ -347,7 +320,7 @@ def private_hosts(repo: Path) -> None:
     say("private host values: " + ("skipped, no tools/env/hart.env settings here" if skipped else "passed"))
 
 
-def checks(repo: Path, touched: set[str]) -> None:
+def checks(repo: Path, base: str, touched: set[str]) -> None:
     with ship_rows.sub("private-hosts"):
         private_hosts(repo)
     if any(p.startswith("www/") for p in touched):
@@ -360,20 +333,35 @@ def checks(repo: Path, touched: set[str]) -> None:
         )
     if (repo / HOPS_PY).is_file():
         with ship_rows.sub("public-text"):
-            say("public text: " + (run(repo, HOPS_PY, "factory/audit/check_public_text.py") or "passed"))
+            env = clean_env(HART_PUBLIC_TEXT_BASE=base)
+            say("public text: " + (run(repo, HOPS_PY, "factory/audit/check_public_text.py", env=env) or "passed"))
     else:
         say(f"public text: skipped, {HOPS_PY} is missing here")
 
 
-def gate(repo: Path, base: str, touched: set[str]) -> tuple[str, bool]:
-    # why: returns (pr kind, draft); a change that feeds a private-reads check runs the plan checks first
+def golden(repo: Path, base: str) -> list[str]:
+    sys.path.insert(0, str(HERE / "agent"))
+    import capacity  # noqa: PLC0415
+
+    with temp_text("", ".txt") as report:
+        argv = [PY, "factory/pipeline/snapshot_golden.py", "--base", base, "--report", report]
+        try:  # why: the time limit is the check's own; the wait for a slot comes before it and prints its lines
+            code = capacity.run_heavy(argv, say, pool="golden", cwd=repo, env=clean_env(), timeout=900)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise ShipError(f"golden check did not finish: {exc}") from exc
+        if code:
+            raise ShipError(f"golden check: a build failed ({code}), so nothing was pushed; its output is above")
+        return Path(report).read_text().splitlines()
+
+
+def gate(repo: Path, base: str) -> tuple[bool, list[str]]:
+    # why: whether the PR opens as a draft, and the outputs that differ; a change that feeds a private-reads check runs the plan checks first
+    diffs: list[str] = []
     if (repo / "factory/pipeline/snapshot_golden.py").is_file():
         with ship_rows.sub("golden"):
-            say(run(repo, *GOLDEN_GATE, base) or "golden contract: ok")
-    kind = run(repo, "make", "-s", "pr-kind")
-    process = [p for p in touched if p.startswith(PROCESS_DIRS) and not p.endswith((".md", ".txt"))]
-    if kind.startswith("docs") and not process:
-        return kind, False
+            diffs = golden(repo, base)
+    if run(repo, "make", "-s", "pr-kind").startswith("docs"):
+        return False, diffs
     try:
         verdict = run(repo, PY, "factory/ci/changed_kind.py", "--git", "--private")
     except ShipError as exc:
@@ -381,7 +369,7 @@ def gate(repo: Path, base: str, touched: set[str]) -> tuple[str, bool]:
     if not verdict.startswith("github:"):
         say(f"this change feeds a check that reads private files ({verdict})")
         ship_plan.plan_checks(repo, lambda: link_and_init(repo, main_checkout()))
-    return kind, True
+    return True, diffs
 
 
 def lock(repo: Path, branch: str) -> None:
@@ -407,15 +395,34 @@ def lock(repo: Path, branch: str) -> None:
                 say(f"warning: Claude Code's lock not restored: {again}")
 
 
-def pr_body(body: str, draft: bool, pr_lines: list[str], before: str = "") -> str:
-    out = before + body.rstrip() + "\n\n" + FOOTER_MARKER + "\n"
+def pr_body(body: str, draft: bool, pr_lines: list[str]) -> str:
+    # why: a body copied from GitHub holds the last footer; only that goes, whatever session its attribution names
+    made = {SESSION_ID.sub("", x) for x in (FOOTER_MARKER, DRAFT_NOTE, *pr_lines) if x}
+    kept = "\n".join(x for x in body.splitlines() if SESSION_ID.sub("", x) not in made)
+    out = kept.rstrip() + "\n\n" + FOOTER_MARKER + "\n"
     out += f"\n{DRAFT_NOTE}\n" if draft else ""
     return out + "\n" + "\n".join(pr_lines) + "\n"
 
 
-def kept_description(old: str) -> str:
-    text = old.replace("\r\n", "\n")
-    return text[: text.rindex(FOOTER_MARKER)].strip() if FOOTER_MARKER in text else text.strip()
+def with_diffs(body: str, diffs: list[str]) -> str:
+    body = re.sub(r"\n*<!-- golden -->.*?<!-- /golden -->", "", body, flags=re.DOTALL)
+    if not diffs:
+        return body
+    shown = [f"- `{line}`" for line in diffs[:DIFFS_SHOWN]]
+    if len(diffs) > DIFFS_SHOWN:
+        shown.append(f"- and {len(diffs) - DIFFS_SHOWN} more")
+    head = f"Built outputs that differ from main ({len(diffs)}):"
+    block = "\n".join(["<!-- golden -->", head, "", *shown, "<!-- /golden -->"])
+    text, mark, footer = body.partition(FOOTER_MARKER)
+    return f"{text.rstrip()}\n\n{block}\n\n{mark}{footer}"
+
+
+def with_lane(body: str, number: int, old: str = "") -> str:
+    # why: lanes.py reads a lane only from a Lane line that opens the body
+    if LANE_FIRST.match(body):
+        return body
+    lane = old.lstrip().splitlines()[0] if LANE_FIRST.match(old) else f"Lane: U-{number} of unowned"
+    return f"{lane}\n\n{body}"
 
 
 def body_edit(repo: Path, number: int, body: str) -> None:
@@ -428,8 +435,9 @@ class Text(NamedTuple):
     body: str
     draft: bool
     pr_lines: list[str]
-    replace: bool
+    retitle: str
     check: Callable[[str], bool]
+    diffs: list[str]
 
 
 class Start(NamedTuple):
@@ -472,15 +480,39 @@ def begin(repo: Path, args: argparse.Namespace) -> Start:
     check = name_check(repo)
     if any(check(t) for t in (msg, title, body)):
         raise ShipError("the title, message or body holds the private name")
-    return Start(target, view, Text(title, body, False, pr_lines, args.replace_body, check), msg, commit_lines)
+    return Start(target, view, Text(title, body, False, pr_lines, args.title.strip(), check, []), msg, commit_lines)
+
+
+def new_pin(repo: Path, entry: str) -> bool:
+    name = entry[3:]
+    pin = ship_tidy.gitlinks(repo).get(name)
+    # why: after a merge that moves the pin the checkout stands at the old commit; shipping that would undo the merge
+    if pin and entry[0] == " " and behind(repo / name, pin):
+        say(f"{name}: left out, its checkout lacks the pinned commit {pin[:12]}; FILES={name} ships it as it stands")
+        return False
+    return pin is not None
+
+
+def given_notes(repo: Path, args: argparse.Namespace) -> set[str]:
+    # why: the PR text is not a change; a file given in an earlier run stays out until FILES names it
+    record = Path(git(repo, "rev-parse", "--absolute-git-dir")) / "hart-ready-notes"
+    known = set(record.read_text().splitlines()) if record.is_file() else set()
+    now = {str((repo / n).resolve()) for n in (args.body_file, args.msg_file) if n}
+    if now - known:
+        record.write_text("".join(f"{n}\n" for n in sorted(known | now)))
+    return known | now
 
 
 def change_files(repo: Path, args: argparse.Namespace) -> list[str]:
-    notes = {os.path.normpath(n) for n in (args.body_file, args.msg_file) if n}  # why: the PR text is not a change
+    notes = given_notes(repo, args)
     files = args.files.split() or [
         e[3:]
-        for e in paths(repo, "status", "--no-renames", "--untracked-files=all", "--porcelain")
-        if not (repo / e[3:]).is_dir() and os.path.normpath(e[3:]) not in notes
+        for e in paths(
+            repo, "status", "--no-renames", "--untracked-files=all", "--ignore-submodules=dirty", "--porcelain"
+        )
+        if not LEFTOVER.fullmatch(e)
+        and not (e.startswith("??") and str((repo / e[3:]).resolve()) in notes)
+        and (not (repo / e[3:]).is_dir() or new_pin(repo, e))
     ]
     if risky := [f for f in files if credential_like(repo, f)]:
         raise ShipError(f"these look like credentials: {' '.join(risky)}; name the files to commit in FILES")
@@ -512,14 +544,6 @@ def push(repo: Path, target: str) -> None:
     lock(repo, target)
 
 
-def drop_body_file(repo: Path, name: str) -> None:
-    file = (repo / name).resolve()
-    # why: the PR holds its text; an untracked copy in the worktree is clutter
-    if name and file.is_file() and file.is_relative_to(repo.resolve()) and not paths(repo, "ls-files", "--", name):
-        file.unlink()
-        say(f"BODY_FILE {name} removed: untracked, and the PR holds its text")
-
-
 def ready(repo: Path, args: argparse.Namespace) -> None:
     ship_rows.begin_run()
     try:
@@ -547,18 +571,17 @@ def ship_steps(repo: Path, args: argparse.Namespace) -> None:
         if not touched:
             raise ShipError("the branch has no change against origin/main; nothing to ship")
     with step("checks"):
-        checks(repo, touched)
+        checks(repo, base, touched)
     with step("tests"):
         with ship_rows.sub("unit-tests"):
             ship_tests.unit_tests(repo, base, lambda: link_and_init(repo, main_checkout(repo)))
-        _, draft = gate(repo, base, touched)
+        draft, diffs = gate(repo, base)
     head = git(repo, "rev-parse", "HEAD")
     with step("push"):
         push(repo, begun.target)
     with step("pr"):
-        number, url = open_or_update(repo, begun.view, begun.target, head, begun.text._replace(draft=draft))
+        number, url = open_or_update(repo, begun.view, begun.target, begun.text._replace(draft=draft, diffs=diffs))
         ship_rows.pr_row(number, repo.name)
-    drop_body_file(repo, args.body_file)
     say(f"PR #{number} {url}{' (draft)' if draft else ''}")
     say(f"head {head}")
     say(f"ready #{number} {head}")
@@ -567,20 +590,23 @@ def ship_steps(repo: Path, args: argparse.Namespace) -> None:
     job_record.ready(repo, job_record.Shipped(number, begun.target, begun.text.title, lane_text, base, touched))
 
 
-def open_or_update(repo: Path, view: dict, branch: str, head: str, t: Text) -> tuple[int, str]:
-    title, body, draft, pr_lines, replace, check = t
+def open_or_update(repo: Path, view: dict, branch: str, t: Text) -> tuple[int, str]:
+    title, body, draft, pr_lines, retitle, check, diffs = t
     if view:
-        if body.strip():
-            kept = "" if replace else kept_description(view.get("body", ""))
-            if check(kept):
-                raise ShipError(
-                    f"the description of open PR #{view['number']} holds the private name; REPLACE_BODY=1 replaces it"
-                )
-            before = f"{kept}\n\n## Update {time.strftime('%Y-%m-%d %H:%M')} ({head[:12]})\n\n" if kept else ""
-            body_edit(repo, view["number"], pr_body(body, view.get("isDraft", False), pr_lines, before))
-            say(f"PR #{view['number']}: description {'added to' if kept else 'replaced'} with BODY_FILE")
-        return view["number"], view["url"]
-    text = pr_body(body, draft, pr_lines)
+        number, old = view["number"], view.get("body", "")
+        text = pr_body(with_lane(body, number, old), view.get("isDraft", False), pr_lines) if body.strip() else old
+        text = with_diffs(text, diffs)
+        if text != old and check(text):
+            raise ShipError("the PR body holds the private name")
+        if retitle:
+            gh(repo, "pr", "edit", str(number), "--title", retitle)
+        if text != old:
+            body_edit(repo, number, text)
+            say(
+                f"PR #{number}: description {'replaced with BODY_FILE' if body.strip() else 'lists the changed outputs'}"
+            )
+        return number, view["url"]
+    text = with_diffs(pr_body(body, draft, pr_lines), diffs)
     if check(text):
         raise ShipError("the PR body holds the private name")
     with temp_text(text, ".md") as name:
@@ -601,8 +627,8 @@ def open_or_update(repo: Path, view: dict, branch: str, head: str, t: Text) -> t
     made = pr_of(repo, branch)
     if not made:
         raise ShipError("the PR was created but gh pr view cannot find it")
-    if not LANE_FIRST.match(text):  # why: lanes.py reads a lane only from a Lane line that opens the body
-        body_edit(repo, made["number"], f"Lane: U-{made['number']} of unowned\n\n{text}")
+    if (laned := with_lane(text, made["number"])) != text:
+        body_edit(repo, made["number"], laned)
     return made["number"], made["url"]
 
 
@@ -658,8 +684,9 @@ def continue_merge(repo: Path, branch: str, keep: tuple[str, ...], record: Path)
 def start_merge(repo: Path, pr: int, branch: str, record: Path) -> int:
     if dirty := git(repo, "status", "--porcelain", "--untracked-files=no"):
         raise ShipError(f"uncommitted changes would be at risk in a merge; commit them first:\n{dirty[:400]}")
-    upstream = f"origin/{continue_pr(repo, pr)}" if pr else "origin/main"
-    git(repo, "fetch", "-q", "origin", "main")
+    head = continue_pr(repo, pr) if pr else "main"
+    upstream = f"origin/{head}"
+    git(repo, "fetch", "-q", "origin", f"+refs/heads/{head}:refs/remotes/{upstream}")
     done = subprocess.run(["git", "merge", "--no-edit", upstream], cwd=repo, capture_output=True, text=True)
     if done.returncode == 0:
         say(f"merged {upstream} into {branch}: {git(repo, 'rev-parse', 'HEAD')}")
@@ -715,11 +742,10 @@ def main(argv: list[str] | None = None) -> int:
     wt = sub.add_parser(
         "wt",
         aliases=["wt2"],
-        usage="make wt TOPIC=<topic> [AGENT=claude] [PROJECT=<slug> LANE=<id> WHAT=...] [JOB=<id>]",
+        usage="make wt TOPIC=<topic> [PROJECT=<slug> LANE=<id> WHAT=...] [JOB=<id>]",
     )
     wt.set_defaults(cmd="wt")  # why: tools/hosts/deploy/autopull.sh still calls wt2
     wt.add_argument("topic")
-    wt.add_argument("--agent", default="claude")
     for name in ("project", "lane", "what", "job"):
         wt.add_argument(f"--{name}", default="")
     sub.add_parser("rm", usage="make wt-rm WT=<path or folder>").add_argument("target")
@@ -728,13 +754,10 @@ def main(argv: list[str] | None = None) -> int:
     sw.add_argument("--json", action="store_true", help="print the lines, the entries and complete as JSON")
     sw.add_argument("--dry-run", action="store_true", help="say what it would do; change nothing")
     sub.add_parser("submodules", usage="make wt-submodules")
-    rd = sub.add_parser(
-        "ready", usage="make ready TITLE=... BODY_FILE=... [FILES=] [MSG=|MSG_FILE=] [PR=N] [REPLACE_BODY=1]"
-    )
+    rd = sub.add_parser("ready", usage="make ready TITLE=... BODY_FILE=... [FILES=] [MSG=|MSG_FILE=] [PR=N]")
     for name in ("files", "msg", "msg-file", "title", "body-file"):
         rd.add_argument("--" + name, default="")
     rd.add_argument("--pr", type=int, default=0)
-    rd.add_argument("--replace-body", action="store_true")
     rd.add_argument("--escaped", action="store_true")
     merge_parsers(sub)
     args = top.parse_args(argv)
@@ -748,8 +771,8 @@ def main(argv: list[str] | None = None) -> int:
             if args.job:
                 job_record.known(args.job)
             with ship_rows.wt_row(args.topic):
-                path = make_worktree(args.topic, args.agent)
-            branch = f"agent/{args.agent}/{args.topic}"
+                path = make_worktree(args.topic)
+            branch = f"agent/claude/{args.topic}"
             job_record.start(branch, lane, args.what or args.topic, job_named=args.job, new_tree=True)
             say(str(path))
         elif args.cmd in ("rm", "sweep", "submodules"):

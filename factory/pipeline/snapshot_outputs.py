@@ -35,7 +35,6 @@ from hartlib.core.paths import cache_dir, main_checkout
 
 hartlib.root.use("factory/pipeline", "factory/agent")
 import git_cmd
-import golden_fingerprint as gf
 import manifest_base
 
 ROOT = hartlib.root.REPO_ROOT
@@ -90,9 +89,6 @@ class Kind:
     name: str
     paths: tuple[str, ...] = ()
     module: str = ""  # why: structure: the module whose main([old, new]) exits 0 when the structure is the same
-    source: tuple[str, ...] = ()  # why: source kinds: the globs it is built from; it differs only when the diff has one
-    counted: tuple[str, ...] = ()  # why: counts: the globs it only counts from; only a count differs with them
-    follow: gf.Rules = ()  # why: fingerprint: each entry name's globs (golden_fingerprint.py)
 
 
 @dataclass(frozen=True)
@@ -157,14 +153,7 @@ def read_contract(path: Path) -> Contract:
         module = k.get("module", "")
         if k["name"] == "structure" and not (isinstance(module, str) and module):
             raise SnapshotError(f"{where}: a structure kind names its module")
-        source = _strings(k, "source", where)
-        if k["name"] in SOURCE_KINDS and not source:
-            raise SnapshotError(f"{where}: a source kind names its source globs")
-        counted = _strings(k, "counted", where)
-        if (k["name"] == "counts") != bool(counted):
-            raise SnapshotError(f"{where}: a counts kind, and only it, names its counted globs")
-        follow = gf.rules(k, where, SnapshotError)
-        kinds.append(Kind(k["name"], _strings(k, "paths", where), module, source, counted, follow))
+        kinds.append(Kind(k["name"], _strings(k, "paths", where), module))
     links = _strings(data.get("links", {}), "paths", f"{shown} links")
     submodules = _strings(data.get("submodules", {}), "paths", f"{shown} submodules")
     table = data.get("inputs", {})
@@ -569,21 +558,15 @@ class Pair:
     b: Snapshot
     da: Path | None
     db: Path | None
-    path_a: str = ""  # why: G0d; the base's path when the PR's renames moved the file, else path
-    explain: Any = None  # why: compare's renames (golden_counts.Explain), whose sourced() reads the PR's diff
-
-    @property
-    def pa(self) -> str:
-        return self.path_a or self.path
 
     def same_bytes(self) -> bool:
-        same = self.a.files[self.pa] == self.b.files[self.path]
+        same = self.a.files[self.path] == self.b.files[self.path]
         if same and self.da is not None and self.db is not None:
-            same = filecmp.cmp(self.da / self.pa, self.db / self.path, shallow=False)
+            same = filecmp.cmp(self.da / self.path, self.db / self.path, shallow=False)
         return same
 
     def both(self) -> tuple[Path, Path] | None:
-        return None if self.da is None or self.db is None else (self.da / self.pa, self.db / self.path)
+        return None if self.da is None or self.db is None else (self.da / self.path, self.db / self.path)
 
 
 # why: a comparator gives (same, note): the note says why a normalised compare called it the same, or how it differs
@@ -601,7 +584,7 @@ def by_names(pair: Pair, kind: Kind) -> tuple[bool, str]:
 def by_zip(pair: Pair, kind: Kind) -> tuple[bool, str]:
     if pair.same_bytes():
         return True, ""
-    content = pair.a.content.get(pair.pa)
+    content = pair.a.content.get(pair.path)
     same = content is not None and content == pair.b.content.get(pair.path)
     return same, "same content (zip timestamps differ)" if same else ""
 
@@ -647,13 +630,7 @@ COMPARATORS: dict[str, Comparator] = {
     "names": by_names,
     "zip": by_zip,
     "structure": by_structure,
-    "source": lambda p, k: (by_zip if p.path.endswith(OFFICE) else by_bytes)(p, k),  # why: differs only with its source
-    "fingerprint": gf.by_fingerprint,  # why: D1222-9106; follows its inputs, not its bytes
-    # why: the source rule, and the counts it holds may differ with a counted file (golden_counts.Explain.counted)
-    "counts": lambda p, k: getattr(p.explain, "counted", lambda *_: by_bytes(p, k))(p, k.counted),
-    "source-names": by_names,  # why: the same source rule for added and removed files, but the bytes are not compared
 }
-SOURCE_KINDS = ("source", "source-names", "counts")
 
 
 @functools.cache
@@ -661,31 +638,19 @@ def default_contract() -> Contract:
     return read_contract(ROOT / GOLDEN_TOML)
 
 
-def compare(
-    a: Path, b: Path, notes: list[str] | None = None, contract: Contract | None = None, renames: Any = None
-) -> list[str]:
-    # why: G0d (D1213-81b2): renames, a golden_renames.Renames, pairs moved outputs and maps old paths in text to new
+def compare(a: Path, b: Path, notes: list[str] | None = None, contract: Contract | None = None) -> list[str]:
     contract = contract or default_contract()
     sa, da = load_side(a)
     sb, db = load_side(b)
-    moved = renames.pairs(sa.files, sb.files) if renames else {}
-    lines = _only_on_one_side("removed", sa.files.keys() - sb.files.keys() - moved.keys(), contract, renames, notes)
-    lines += _only_on_one_side(
-        "added", sb.files.keys() - sa.files.keys() - set(moved.values()), contract, renames, notes
-    )
-    for p in sorted(sa.files.keys() & sb.files.keys() | moved.keys()):
-        q = moved.get(p, p)
-        kind = contract.kind_of(q)
-        pair = Pair(q, sa, sb, da, db, p, renames)
-        same, note = COMPARATORS[kind.name](pair, kind)
-        if not same and (why := _sourced(kind, renames, q)):
-            same, note = True, why  # why: not behind `if renames`: an admin-only PR has no moves or counts
-        if renames:
-            same, note = renames.recheck(pair, kind.name, same, note)
+    lines = [f"removed {p}" for p in sorted(sa.files.keys() - sb.files.keys())]
+    lines += [f"added {p}" for p in sorted(sb.files.keys() - sa.files.keys())]
+    for p in sorted(sa.files.keys() & sb.files.keys()):
+        kind = contract.kind_of(p)
+        same, note = COMPARATORS[kind.name](Pair(p, sa, sb, da, db), kind)
         if same and note and notes is not None:
-            notes.append(f"{note} {q} ({kind.name})")
+            notes.append(f"{note} {p} ({kind.name})")
         if not same:
-            lines.append(f"changed {q} ({kind.name})" + (f": {note}" if note else ""))
+            lines.append(f"changed {p} ({kind.name})" + (f": {note}" if note else ""))
     steps_a = {s.name: s.outcome() for s in sa.steps}
     steps_b = {s.name: s.outcome() for s in sb.steps}
     for name in sorted(steps_a.keys() | steps_b.keys()):
@@ -697,27 +662,6 @@ def compare(
     lines += [f"deleted only in A {p}" for p in sorted(set(sa.deleted) - set(sb.deleted))]
     lines += [f"deleted only in B {p}" for p in sorted(set(sb.deleted) - set(sa.deleted))]
     return lines
-
-
-def _only_on_one_side(
-    how: str, paths: Iterable[str], contract: Contract, renames: Any, notes: list[str] | None
-) -> list[str]:
-    lines = []
-    for p in sorted(paths):
-        if why := _sourced(contract.kind_of(p), renames, p, one_side=True):
-            if notes is not None:
-                notes.append(f"{why} {how} {p} (source)")
-        else:
-            lines.append(f"{how} {p}")
-    return lines
-
-
-def _sourced(kind: Kind, renames: Any, path: str, one_side: bool = False) -> str:
-    # why: a source kind's globs (any kind's, for an added or removed file) or www/X for site/X in the diff; none: bytes
-    www = ("www/" + path.removeprefix("site/"),) if path.startswith("site/") and not {"*", "?"} & set(path) else ()
-    own = kind.source if one_side or kind.name in SOURCE_KINDS else ()
-    hit = renames.sourced(own + www) if hasattr(renames, "sourced") else ""
-    return f"the PR changes {hit}:" if hit else ""
 
 
 def _outcome(o: tuple[str, int | None] | None) -> str:
