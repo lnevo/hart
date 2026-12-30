@@ -157,6 +157,10 @@ class SiteInputs(unittest.TestCase):
             self.assertTrue((ROOT / path).is_file(), path)
         merged = [*paths, "ops/hart-ops/data/spot_assignments.csv"]
         self.assertEqual(paths, portal_inputs.deploy_inputs(ROOT, merged))
+        # the System Map page lists the agents and the skills
+        listed = [".claude/agents/data-lane.md", ".claude/skills/coordinate/SKILL.md"]
+        merged = [*listed, ".claude/skills/coordinate/one-off.md"]
+        self.assertEqual(listed, portal_inputs.deploy_inputs(ROOT, merged))
 
 
 class ChangedFiles(unittest.TestCase):

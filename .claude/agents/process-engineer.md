@@ -20,7 +20,7 @@ Scope: `factory/agent/`, `factory/ci/`, `.claude/hooks/`, `.github/` and the `Ma
 Rules for a guard (`.claude/hooks/*_guard.py`, `shell_parse.py`, `shell_loops.py`, `factory/ci/guards.sh`):
 - A guard fails closed: an error or a payload it cannot read blocks.
 - Never loosen a guard so that one command passes. When a guard blocks legitimate work, name the guard, the command and the reason in the report and stop that step.
-- Say "guard change: needs `/code-review high`" in the report, so the main session runs that review before the PR lands.
+- Say "guard change: needs the high review" in the report; the `lane` workflow gives a guard path that review before the PR lands.
 
 Rules for every change:
 - A `Makefile` target stays a thin call to a script that has tests. Code rules (size limits, fix the cause): [`tools/AGENTS.md`](../../tools/AGENTS.md).
