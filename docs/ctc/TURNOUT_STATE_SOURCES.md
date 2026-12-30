@@ -1,6 +1,6 @@
 # Turnout state SoR (HART Digicon)
 
-Fixes where the Digicon desk gets each turnout's state (feedback versus command) and the close and throw polarity for the special turnouts 112 to 119.
+Fixes where the Digicon desk gets each turnout's state (feedback versus command) and the close and throw polarity for Switches 33, 37 and 39.
 
 ## Rules
 
@@ -8,10 +8,10 @@ Fixes where the Digicon desk gets each turnout's state (feedback versus command)
 2. Digicon `SELECTEDREPORT` and `ROUTECOMMAND` always share the **same**
    close/throw polarity. Remapping report-only to chase MQTT makes frogs look
    right and **reverses commands**.
-3. **112 / 37 / 39 tip SoR (dispatcher):**
-   - **112** THROWN = OS Barn (BOTTOM); CLOSED = through OS110 (LEFT)
-   - **37** THROWN = OS K-2 (BOTTOM, default); CLOSED = OS McKeesport (RIGHT)
-   - **39** THROWN = K-1 (TOP); CLOSED = OS McKees Rocks (RIGHT) — confirmed good
+3. **33 / 37 / 39 tip SoR (dispatcher):**
+   - **33** THROWN = OS Barn (BOTTOM); CLOSED = through OS Switch 31 (LEFT)
+   - **37** THROWN = Track K-2 (BOTTOM, default); CLOSED = Track Helix Inner (RIGHT)
+   - **39** THROWN = Track K-1 (TOP); CLOSED = Track Helix Outer (RIGHT) — confirmed good
 4. If Digicon shows the **wrong direction**, fix **that one switch only** in
    `jmri/layouts/hart/data/switches.csv` (its `closed_id` and `thrown_id`, or
    `cats_inverted`), rewire, reload. See
@@ -39,13 +39,13 @@ python3 jmri/layouts/hart/scripts/diagnose_turnout_states.py --diagnose
 
 | Switch | Digicon close (NORMAL) | Digicon throw | Notes |
 |--------|------------------------|---------------|-------|
-| 100 | LEFT | BOTTOM (100–102) | continuing = THROWN |
-| 102 | BOTTOM (Track East Ext) | RIGHT (OS Scale) | |
-| 112 | LEFT (OS110 ↔ OS East Lead) | BOTTOM (OS Barn) | THROWN = OS Barn |
-| 37 | RIGHT (OS McKeesport) | BOTTOM (OS K-2) | THROWN default = OS K-2 |
-| 39 | RIGHT (OS McKees Rocks) | TOP (OS K-1) | confirmed good |
+| 1 | LEFT | BOTTOM (1–5) | continuing = THROWN |
+| 5 | BOTTOM (Track East Ext) | RIGHT (OS Scale) | |
+| 33 | LEFT (OS Switch 31 ↔ OS East Lead) | BOTTOM (OS Barn) | THROWN = OS Barn |
+| 37 | RIGHT (Track Helix Inner) | BOTTOM (Track K-2) | THROWN default = Track K-2 |
+| 39 | RIGHT (Track Helix Outer) | TOP (Track K-1) | confirmed good |
 
-At rest 112/37/39 are typically JMRI/MQTT `THROWN` — Digicon throw frog
+At rest 33/37/39 are typically JMRI/MQTT `THROWN` — Digicon throw frog
 matches the field. Commands use the same map.
 
 Layout Editor `continuing` is JMRI `Turnout` state, not 1/2 Closed/Thrown:
@@ -56,6 +56,4 @@ Layout Editor `continuing` is JMRI `Turnout` state, not 1/2 Closed/Thrown:
 | `4` | THROWN | Thrown = B / through |
 | `1` | UNKNOWN | both legs drawn; LE ignores table state |
 
-39/37/111/113/117 (idents TOL29, TOR36, TO111, TO113, TO117) stay at **2** in the generated panel (`build_layout_le.py`). Do not write `1`. `audit_panel_contracts.py` (`audit_generated_settings`, run by `check.sh` and the deploy audit) fails on any other value; it also pins `blockrouting="yes"` and the disabled aspects of AAR 2-head masts.
-
-OS McKees Rocks/OS McKeesport stubs are plain (no BLK↔BLK gaps).
+39/37/23/35/7 (idents TOL29, TOR36, TO111, TO113, TO117) stay at **2** in the generated panel (`build_layout_le.py`). Do not write `1`. `audit_panel_contracts.py` (`audit_generated_settings`, run by `check.sh` and the deploy audit) fails on any other value; it also pins `blockrouting="yes"` and the disabled aspects of AAR 2-head masts.
