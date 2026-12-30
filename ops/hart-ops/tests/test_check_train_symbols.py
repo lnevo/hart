@@ -1,5 +1,5 @@
 """check_train_symbols: crew jobs, Operations Pro trains and the CATS train list name trains of the master. Fixtures
-only: unit-guards may not read ops/ or www/ (factory/ci/unit_decls.py BY_KIND); the train-symbols step checks the repo."""
+only; the train-symbols step checks the repo."""
 
 from __future__ import annotations
 

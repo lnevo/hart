@@ -1,8 +1,7 @@
 # Whether a merge breaks main: what the repo ships still builds and matches, the data is valid, nothing private is
-# published, and the guards. The tests of how a script behaves run where the script is changed, not here (LOCAL_KINDS in
+# published, and the guards. The tests of how a script behaves run where the script is changed, not here (CI_KEPT in
 # factory/check.sh). Submodules stay out except the public schematic-maps plugin (for the schematic
-# signals check) and, in the checks job, the public sts-helpers (for test_cars_live_sts), and the portal build needs
-# the gitignored photo mirrors, so factory/check.sh skips it here (CI=true).
+# signals check), and the portal build needs the gitignored photo mirrors, so factory/check.sh skips it here (CI=true).
 name: check
 on:
   pull_request:           # no `labeled` trigger: a run for any label would cancel the PR's run in progress
@@ -178,7 +177,7 @@ jobs:
           path: |
             ${{ env.pythonLocation }}/lib/python*/site-packages
             ${{ env.pythonLocation }}/bin
-          key: pyenv-report-cards-mypy-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'ops/hart-ops/requirements-test.txt') }}
+          key: pyenv-report-cards-mypy-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt') }}
           lookup-only: true
   # One cold solve per run (lane JOB14 of wiki/projects/test-cleanup.md): when plan found no cache
   # under the exact key, this job restores the nearest one, adds a merged pull request's entries on a push, solves the
@@ -212,9 +211,9 @@ jobs:
           path: |
             ${{ env.pythonLocation }}/lib/python*/site-packages
             ${{ env.pythonLocation }}/bin
-          key: pyenv-report-cards-mypy-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'ops/hart-ops/requirements-test.txt') }}
+          key: pyenv-report-cards-mypy-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt') }}
       # the packages before the warm step below, which runs the panels pipeline
-      - run: pip install -r ops/hart-ops/requirements-test.txt
+      - run: pip install -c requirements.txt openpyxl pillow pypdf
       - name: Plugin pin
         id: pin
         run: echo "pin=$(git rev-parse HEAD:external/model-railroad-skills)" >> "$GITHUB_OUTPUT"
@@ -364,8 +363,8 @@ jobs:
           path: |
             ${{ env.pythonLocation }}/lib/python*/site-packages
             ${{ env.pythonLocation }}/bin
-          key: pyenv-report-cards-mypy-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'ops/hart-ops/requirements-test.txt') }}
-      - run: pip install -r ops/hart-ops/requirements-test.txt
+          key: pyenv-report-cards-mypy-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt') }}
+      - run: pip install -c requirements.txt openpyxl pillow pypdf
       - id: ruff
         run: |
           set -euo pipefail
@@ -392,7 +391,7 @@ jobs:
           GIT_HTTP_LOW_SPEED_TIME: 30
         with:
           fetch-depth: 2
-      - run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills external/sts-helpers'
+      - run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills'
       - id: python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -400,14 +399,15 @@ jobs:
       - name: hart-python on PATH (the shebangs' Python)
         run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
       # The installed packages pyenv-warm saves on each push (the same requirements file), restored only. The installs
-      # below still run, so every pinned package is at its pin; mypy comes on top.
+      # below still run, so every pinned package is at its pin; mypy comes on top. The steps import openpyxl (wiring),
+      # Pillow (layout-index) and pypdf (public-text), at requirements.txt's pins (-c).
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ${{ env.pythonLocation }}/lib/python*/site-packages
             ${{ env.pythonLocation }}/bin
-          key: pyenv-report-cards-mypy-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'ops/hart-ops/requirements-test.txt') }}
-      - run: pip install -r ops/hart-ops/requirements-test.txt
+          key: pyenv-report-cards-mypy-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt') }}
+      - run: pip install -c requirements.txt openpyxl pillow pypdf
       # ruff for check.sh's pyflakes job, at the version requirements.txt pins (check_ruff.py --pin reads it the way
       # the check does, and fails the step when there is no pin)
       - run: |
@@ -537,8 +537,8 @@ jobs:
           path: |
             ${{ env.pythonLocation }}/lib/python*/site-packages
             ${{ env.pythonLocation }}/bin
-          key: pyenv-report-cards-mypy-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'ops/hart-ops/requirements-test.txt') }}
-      - run: pip install -r ops/hart-ops/requirements-test.txt
+          key: pyenv-report-cards-mypy-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt') }}
+      - run: pip install -c requirements.txt openpyxl pillow pypdf
       - name: Quick docs checks
         if: env.KIND == 'docs'
         # the guards job runs on this path too, so the guards in the docs list (rulings, retired-paths,

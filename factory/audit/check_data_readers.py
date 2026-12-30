@@ -92,11 +92,6 @@ ALLOWED: dict[str, dict[str, str]] = {
         ("sts_jobs.csv", "sts_locations.csv", "sts_shipments.csv", "sts_stations.csv"),
         "compares its rows, cell by cell, with the live STS snapshot's",
     ),
-    "factory/ci/unit_decls.py": {
-        f"{n}.csv": LISTS
-        for n in """HART_Spot_Waybills image_metadata industries industry_history loco_models locos roads
-        spot_assignments spot_usages""".split()
-    },
     "factory/audit/portal_inputs.py": {"HART_Spot_Waybills.csv": LISTS, "industries.csv": LISTS},
     "factory/audit/check_name_copies.py": dict.fromkeys(
         (
