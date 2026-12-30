@@ -145,6 +145,10 @@ class WiringErrorsTest(unittest.TestCase):
         with unittest.mock.patch.object(self.m.wiring, "digicon_rows", return_value=rows):
             return self.m.heads_3pin()
 
+    def test_a_whole_head_is_read(self) -> None:
+        got = self.heads([self.lamp("R", "p1"), self.lamp("Y", "p2"), self.lamp("G", "p3")])
+        self.assertEqual(got, [self.m.WiredHead("Mast 9", 4, "C4", 432, "p3", "p2", "p1", "S")])
+
     def test_a_head_missing_a_lamp_is_refused(self) -> None:
         with self.assertRaisesRegex(self.m.HeadPlanError, r"IH432 has lamps \['R', 'Y'\]"):
             self.heads([self.lamp("R", "p1"), self.lamp("Y", "p2")])

@@ -19,6 +19,17 @@ import export_track_lengths as m  # noqa: E402
 from hartlib.layout import block_lengths  # noqa: E402
 
 
+def render(rows=None):
+    rows = block_lengths.plan_blocks() if rows is None else rows
+    return m.render(rows, block_lengths.measured_lengths(), block_lengths.operating_lengths())
+
+
+class Render(unittest.TestCase):
+    def test_a_timed_block_shows_its_measured_length_and_jmri_holds_it(self):
+        line = next(t for t in render().splitlines() if t.startswith("| Track Main West |"))
+        self.assertIn("| 231 | 217.3 | timed | 5519.4 | timed share", line)
+
+
 class Check(unittest.TestCase):
     def setUp(self):
         self.rows = block_lengths.plan_blocks()

@@ -166,6 +166,14 @@ class TheTablesComeFromTheData(unittest.TestCase):
         with self.assertRaises(SystemExit), mock.patch("sys.stderr"):
             LP.main(["--panel", "x.png"])
 
+    def test_switch_plates_are_all_drawn_before_any_switch_number(self) -> None:
+        svg = '<text class="tl" x="10.0" y="20.0">1A</text><text class="tl" x="12.0" y="20.0">1B</text>'
+        out = LP.figure(svg, [0, 0, 50, 50], "x")
+        self.assertEqual(out.count('class="tp"'), 3)
+        first, last = out.index('<text class="tl"'), out.rindex('<text class="tl"')
+        self.assertNotIn("<rect", out[first:last])
+        self.assertEqual(out.count('<text class="tl"'), 2)
+
     def test_two_loop_fit_plans_stop(self) -> None:
         blocks, measured = LP.block_rows()
         names = [r.name for r in LP.timed_rows(blocks, measured, LP.loop_names())]
@@ -174,7 +182,13 @@ class TheTablesComeFromTheData(unittest.TestCase):
         with self.assertRaisesRegex(LP.LevelsPageError, "expected one"):
             LP.loop_fit_plan(names, mixed)
 
-    def test_loop_blocks_with_no_laps_stop(self) -> None:
+    def test_laps_are_the_common_count_and_the_exceptions(self) -> None:
+        rows = [
+            LP.TimedRow("Track A", 1, 1, 0.5, 33),
+            LP.TimedRow("Track East Ext", 1, 1, 0.5, 16),
+            LP.TimedRow("OS B", 1, 1, 0.5, 33),
+        ]
+        self.assertEqual(LP.laps_note(rows), "33 laps (16 for East Ext)")
         with self.assertRaisesRegex(LP.LevelsPageError, "gives its laps"):
             LP.laps_note([LP.TimedRow("Track A", 1, 1, None, None)])
 
