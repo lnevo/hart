@@ -28,7 +28,7 @@ def check_golden(case, name: str, actual: str, *, depends_on: str, test_id: str)
     refresh = (
         "UPDATE_GOLDEN=1 python3 -m unittest discover -s ops/hart-ops/tests "
         f"-p '{test_id}.py'   (from the repo root, with the packages in "
-        "ops/hart-ops/requirements-test.txt, e.g. ops/hart-ops/.venv/bin/python)"
+        "ops/hart-ops/requirements.txt, e.g. ops/hart-ops/.venv/bin/python)"
     )
     if os.environ.get("UPDATE_GOLDEN") == "1":
         GOLDEN_DIR.mkdir(parents=True, exist_ok=True)

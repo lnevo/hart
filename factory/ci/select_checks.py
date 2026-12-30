@@ -1,14 +1,14 @@
 #!/usr/bin/env hart-python
-"""The checks a change can break (rerail W2b, step 2): the manifest steps and unit jobs to run for a list of paths.
+"""The checks a change can break (rerail W2b, step 2): the manifest steps and kept test files to run for a list of paths.
 
     select_checks.py [-z] [--name-status] [--github-output FILE] < paths   the selection, one name per line
-    select_checks.py --kept   the test files of check.sh's LOCAL_KINDS that CI still runs, one per line
+    select_checks.py --kept   the unit test files CI runs, one per line
 
 select(paths) is the kind's base list (factory/ci/kind_base.csv, and for docs the docs-only steps) plus
-every step and unit job whose declared reads match a changed path, plus what always runs: the guards, public-text, the
+every step whose declared reads match a changed path, plus what always runs: the guards, public-text, the
 ruling enforcers (tests and steps) and test_private_hosts. A `full` path, an empty list and an unmapped path
-(factory/ci/path_kinds.py) select everything. Jobs are named as CI's factory/check.sh queues them: of the kinds in its
-LOCAL_KINDS only the files kept() lists. With --name-status the input is `git diff -z --name-status`: only when every status is M (an edit)
+(factory/ci/path_kinds.py) select everything. Jobs are named as CI's factory/check.sh queues them: of the
+unit tests only the files kept() lists. With --name-status the input is `git diff -z --name-status`: only when every status is M (an edit)
 do its paths narrow; an added, deleted, type-changed, renamed or copied path selects everything.
 The plan outputs of check.yml are written to FILE only when they are whole: `only` (check.sh's CHECK_ONLY, the exact job
 names; empty for everything) and `names` (the same names, tab-joined, which green_tree.py holds a narrowed record to). A
@@ -65,9 +65,7 @@ class Selection:
 @dataclass(frozen=True)
 class Unit:
     job: str
-    key: str
-    tests: tuple[str, ...]
-    reads: tuple[str, ...]
+    test: str
 
 
 @functools.cache
@@ -87,45 +85,21 @@ def _classes(test: str) -> list[str]:
     return run.stdout.split()
 
 
-def _file_units(kind: str, folder: str, f: str) -> list[Unit]:
-    stem, test = f.removesuffix(".py"), f"{folder}/{f}"
-    key = f"{kind} {stem}"
-    reads = unit_decls.declared(key) or ()
-    if f in _words("BY_CLASS"):
-        return [Unit(f"{kind} {c}", key, (test,), reads) for c in _classes(test)]
-    return [Unit(key, key, (test,), reads)]
-
-
 @functools.cache
 def kept() -> tuple[str, ...]:
-    """The test files of check.sh's LOCAL_KINDS that CI runs: the ruling enforcers and ALWAYS_TESTS."""
-    jobs, local = unit_decls.TEST_FOLDERS, _words("LOCAL_KINDS")
+    """The unit test files CI runs: the ruling enforcers and ALWAYS_TESTS."""
     tests = dict.fromkeys((*enforcer_tests(), *ALWAYS_TESTS))
-    return tuple(t for t in tests if jobs.get(t.rpartition("/")[0]) in local)
-
-
-def _folder_units(folder: str, job: str, per_file: bool) -> list[Unit]:
-    files = sorted(p.name for p in (ROOT / folder).glob("test*.py"))
-    if not files:
-        raise SelectError(f"{folder}: no test file")
-    kind = job.split(" ", 1)[0]
-    if kind in _words("LOCAL_KINDS"):
-        files = [f for f in files if f"{folder}/{f}" in kept()]
-    if per_file:
-        return [u for f in files for u in _file_units(kind, folder, f)]
-    reads = unit_decls.declared(job) or ()
-    return [Unit(job, job, tuple(f"{folder}/{f}" for f in files), reads)]
+    return tuple(t for t in tests if unit_decls.TEST_FOLDERS.get(t.rpartition("/")[0]))
 
 
 @functools.cache
 def units() -> tuple[Unit, ...]:
-    """Every unit job check.sh queues in CI for the test folders of unit_folders.csv, with its test files and declared reads."""
-    text = CHECK_SH.read_text(encoding="utf-8")
-    file_kinds = set(re.findall(r"^\s*unit_files (unit-[\w-]+) ", text, re.M))
+    """Every unit job check.sh queues in CI, one per kept file or one per class of a BY_CLASS file."""
     out: list[Unit] = []
-    for folder, job in unit_decls.TEST_FOLDERS.items():
-        if job is not None:
-            out += _folder_units(folder, job, job in file_kinds)
+    for test in kept():
+        folder, _, f = test.rpartition("/")
+        names = _classes(test) if f in _words("BY_CLASS") else [f.removesuffix(".py")]
+        out += [Unit(f"{unit_decls.TEST_FOLDERS[folder]} {name}", test) for name in names]
     return tuple(out)
 
 
@@ -158,43 +132,32 @@ def base_rows() -> dict[str, tuple[str, ...]]:
 
 def jobs_of(tests: Iterable[str]) -> set[str]:
     wanted = set(tests)
-    return {u.job for u in units() if wanted & set(u.tests)}
+    return {u.job for u in units() if u.test in wanted}
 
 
 def always() -> tuple[frozenset[str], frozenset[str]]:
     """The steps and unit jobs that run for every kind of change."""
-    tests = (*enforcer_tests(), *ALWAYS_TESTS)
-    return guards() | frozenset(ALWAYS_STEPS) | frozenset(enforcer_steps()), frozenset(jobs_of(tests))
+    return guards() | frozenset(ALWAYS_STEPS) | frozenset(enforcer_steps()), frozenset(u.job for u in units())
 
 
-def declared_hits(paths: Iterable[str]) -> tuple[frozenset[str], frozenset[str]]:
-    """The steps and unit jobs with a declared read that covers one of the paths."""
+def declared_hits(paths: Iterable[str]) -> frozenset[str]:
+    """The steps with a declared read that covers one of the paths."""
     paths = list(paths)
-
-    def hit(reads: tuple[str, ...]) -> bool:
-        return any(manifest.covers(pat, p) for pat in reads for p in paths)
-
-    steps = frozenset(job for job, reads in step_reads().items() if hit(reads))
-    return steps, frozenset(u.job for u in units() if hit(u.reads))
+    return frozenset(
+        job for job, reads in step_reads().items() if any(manifest.covers(pat, p) for pat in reads for p in paths)
+    )
 
 
 def everything(why: str) -> Selection:
     return Selection(frozenset(step_reads()), frozenset(u.job for u in units()), True, why)
 
 
-def kind_base(kind: str) -> tuple[frozenset[str], frozenset[str]]:
-    """The steps and unit jobs a kind of change always needs: its kind_base.csv rows, and for docs the docs-only steps."""
-    rows = base_rows().get(kind, ())
-    by_name: dict[str, set[str]] = {}
-    for u in units():
-        for name in (u.job, u.job.split(" ", 1)[0]):
-            by_name.setdefault(name, set()).add(u.job)
-    if stale := [j for j in rows if j not in step_reads() and j not in by_name]:
-        raise SelectError(f"{BASE_CSV.name}: {stale} is no step, unit job or unit kind")
-    steps, jobs = {j for j in rows if j in step_reads()}, {job for j in rows for job in by_name.get(j, ())}
-    if kind == "docs":
-        steps |= docs_steps()
-    return frozenset(steps), frozenset(jobs)
+def kind_base(kind: str) -> frozenset[str]:
+    """The steps a kind of change always needs: its kind_base.csv rows, and for docs the docs-only steps."""
+    rows = frozenset(base_rows().get(kind, ()))
+    if stale := sorted(rows - step_reads().keys()):
+        raise SelectError(f"{BASE_CSV.name}: {stale} is no step")
+    return rows | docs_steps() if kind == "docs" else rows
 
 
 def select(paths: Iterable[str]) -> Selection:
@@ -202,16 +165,11 @@ def select(paths: Iterable[str]) -> Selection:
     kinds = path_kinds.classify(paths)
     if "full" in kinds:
         return everything("a full path, an unmapped path or no path: " + ", ".join(sorted(kinds)))
-    steps, jobs = (set(x) for x in always())
+    steps, jobs = always()
     for kind in kinds:
-        base_steps, base_jobs = kind_base(kind)
-        steps |= base_steps
-        jobs |= base_jobs
+        steps |= kind_base(kind)
     plain = [p for p in map(path_kinds.plain, paths) if p is not None]
-    hit_steps, hit_jobs = declared_hits(plain)
-    return Selection(
-        frozenset(steps) | hit_steps, frozenset(jobs) | hit_jobs, False, "kinds: " + ", ".join(sorted(kinds))
-    )
+    return Selection(steps | declared_hits(plain), jobs, False, "kinds: " + ", ".join(sorted(kinds)))
 
 
 def enforcers(root: Path, prefix: str) -> list[str]:
@@ -264,7 +222,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("-z", dest="nul", action="store_true", help="the paths on stdin are NUL-separated")
     ap.add_argument("--name-status", action="store_true", help="stdin is `git diff -z --name-status`: only M narrows")
-    ap.add_argument("--kept", action="store_true", help="print the LOCAL_KINDS test files CI runs; no stdin")
+    ap.add_argument("--kept", action="store_true", help="print the unit test files CI runs; no stdin")
     ap.add_argument("--github-output", type=Path, help="append only= and names= lines here")
     a = ap.parse_args(argv)
     if a.kept:
