@@ -232,11 +232,12 @@ paths = [
 # fingerprint: the drawing fingerprint publish_draft.py writes holds one hash per drawing input (inputs) and per
 # published sheet (sheets), so it is compared by following them, not byte for byte (D1222-9106). An inputs entry may
 # differ, be added or be removed only when the PR's diff touches a file its follow globs name: the first entry glob that
-# matches its name wins, {key} stands for the name, and a name no glob matches may not differ. A sheets entry may differ
-# only to the sha256 of that sheet in the head's own outputs (the sheet is compared by its own kind). Every other key
-# (version, _note) is publish_draft.py's own text: it may differ only when the diff touches a file the script entry
-# follows. The whole file may be added or removed only when the diff touches a file its source globs name. Ahead of the
-# drawings kind, since the first kind whose glob matches wins.
+# matches its name wins, {key} stands for the name, and a name no glob matches may not differ. An entry a glob matches may
+# also differ without such a file when no sheet changed: both sides have the same sheets entries, and the sheets in both
+# sides' outputs match them. A sheets entry may differ only to the sha256 of that sheet in the head's own outputs (the
+# sheet is compared by its own kind). Every other key (version, _note) is publish_draft.py's own text: it may differ only
+# when the diff touches a file the script entry follows. The whole file may be added or removed only when the diff
+# touches a file its source globs name. Ahead of the drawings kind, since the first kind whose glob matches wins.
 [[kind]]
 name = "fingerprint"
 paths = ["outputs/docs/ops/schematic-system-draft.fingerprint.json"]
