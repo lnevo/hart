@@ -1,4 +1,4 @@
-# why: the Projects page's "Who is doing what" rows (factory/status/doing.py) and how the page draws them; made-up text
+# why: the Projects page's "Who is doing what" rows (factory/status/doing.py), how the page draws them, and the Engineers' states for make capacity; made-up text
 import json
 import os
 import re
@@ -23,8 +23,7 @@ import job_record  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 NOW = datetime(2026, 12, 29, 6, 0, tzinfo=UTC)  # why: 01:00 EST
-CE2, WIN = "Cloud Engineer 2", "Windows Engineer"
-URL = "https://github.com/lnevo/hart/pull/2780#issuecomment-1"
+CE2 = "Cloud Engineer 2"
 BRIEF = f"## JOB 98 BRIEF: {CE2}: speed, the `next` habit"
 
 
@@ -39,25 +38,23 @@ def said(clock: str, body: str, login: str = "lnevo", edited: str = "") -> dict[
         "body": body,
         "createdAt": at,
         "updatedAt": z(edited) if edited else at,
-        "url": URL,
     }
 
 
-def notes(clock: str, jobs: str = "none", latest: str = "none") -> dict[str, Any]:
-    return {"body": f"Context: 5%\nOpen jobs: {jobs}\nLatest result: {latest}\n", "updatedAt": z(clock)}
+def notes(clock: str, jobs: str = "none") -> dict[str, Any]:
+    return {"body": f"Context: 5%\nOpen jobs: {jobs}\n", "updatedAt": z(clock)}
 
 
-def ack(clock: str, tail: str = "ETA 01:30 EST", job: int = 98) -> dict[str, Any]:
-    return said(clock, f"ACK JOB {job} (8175), {CE2}, {tail}. Crew report, not owner approval.")
+def ack(clock: str) -> dict[str, Any]:
+    return said(clock, f"ACK JOB 98 (8175), {CE2}, ETA 01:30 EST. Crew report, not owner approval.")
 
 
-def result(clock: str, tail: str = "", job: int = 98) -> dict[str, Any]:
-    return said(clock, f"JOB {job} RESULT ({CE2})\n\nDraft PR #3513 (head 43a2e8a31973), on top of draft PR #1.{tail}")
+def result(clock: str) -> dict[str, Any]:
+    return said(clock, f"JOB 98 RESULT ({CE2})\n\nDraft PR #3513")
 
 
-def row(comments: list[Any], note: dict[str, Any] | None, now: datetime = NOW, name: str = CE2) -> doing.Row:
-    rows = doing.engineers((comments, {name: note} if note else {}), [], now, lambda text: "secret" in text)
-    return next(r for r in rows if r.name == name)
+def row(comments: list[Any], note: dict[str, Any] | None) -> doing.Row:
+    return next(r for r in doing.engineers((comments, {CE2: note} if note else {})) if r.name == CE2)
 
 
 class Engineers(unittest.TestCase):
@@ -67,7 +64,7 @@ class Engineers(unittest.TestCase):
             ([], "idle", ""),
             ([said("05:00", BRIEF)], "ordered", "2026-12-29T00:00:00-05:00"),
             ([ack("05:01")], "busy", "2026-12-29T00:01:00-05:00"),
-            ([ack("05:20", "ETA 01:40 EST")], "busy", "2026-12-29T00:01:00-05:00"),
+            ([ack("05:20")], "busy", "2026-12-29T00:01:00-05:00"),
             ([result("05:40")], "idle", "2026-12-29T00:40:00-05:00"),
             ([said("05:50", f"JOB 98 BRIEF: {CE2} (review fixes on draft #3513, head 43a2e8a31973)")], "ordered",
              "2026-12-29T00:50:00-05:00"),
@@ -77,16 +74,7 @@ class Engineers(unittest.TestCase):
             comments += more
             got = row(comments, old)
             self.assertEqual((got.state, got.since), (state, since), more)
-        self.assertEqual([t.text for t in got.jobs], ["speed, the next habit (review fixes on draft #3513)"])
-        assert got.result
-        self.assertEqual((got.result.job, got.result.prs, got.result.url), ("JOB 98", [3513], URL))
-        self.assertEqual(got.result.text, "speed, the next habit")
-
-    def test_past_the_eta_with_no_result_is_late(self) -> None:
-        comments = [said("05:00", BRIEF), ack("05:01", "ETA 00:59 EST")]
-        got = row(comments, notes("05:02", "JOB 98"))
-        self.assertEqual((got.state, got.jobs[0].late, got.jobs[0].eta), ("late", True, "2026-12-29T00:59:00-05:00"))
-        self.assertEqual(row([*comments, result("05:58")], notes("05:59")).state, "idle")
+        self.assertEqual([t.job for t in got.jobs], ["JOB 98"])
 
     def test_notes_and_comments_that_differ_are_not_sure(self) -> None:
         going, over = [said("05:00", BRIEF), ack("05:01")], [said("05:00", BRIEF), ack("05:01"), result("05:30")]
@@ -135,68 +123,6 @@ class Engineers(unittest.TestCase):
         got = row(forged, notes("04:00"))
         self.assertEqual((got.state, got.jobs), ("idle", []))
 
-    def test_the_eta_is_the_last_time_the_ack_gives(self) -> None:
-        at = datetime(2026, 12, 29, 3, 30, tzinfo=UTC)  # why: 22:30 EST the day before
-        cases = [
-            ("started 22:30, ETA 23:45 EST for all.", "2026-12-28T23:45:00-05:00"),
-            ("ETA 2026-12-29 01:30 EST (I clear first).", "2026-12-29T01:30:00-05:00"),
-            ("ETA per PR: 1 pictures 00:30; 2 guards 23:40 (all EST).", "2026-12-29T00:30:00-05:00"),
-            ("review fixes, push by 01:15 EST. Crew report", "2026-12-29T01:15:00-05:00"),
-            ("ETA 01:30 EST; started 22:25 EST", "2026-12-29T01:30:00-05:00"),
-            ("ETA about 1 hour 30 minutes", "2026-12-29T00:00:00-05:00"),
-            ("ETA 05:15 UTC", "2026-12-29T00:15:00-05:00"),
-            ("ETAs: (1) list, about 40 minutes; (2) draft PR, about 2.5 hours.", "2026-12-29T01:00:00-05:00"),
-            ("ETA 23:45. Crew report, posted 00:50", "2026-12-28T23:45:00-05:00"),
-            ("22:20 EST. Holding. No ETA from me.", ""),
-            ("started 22:30, back at 23:00", ""),
-            ("ETA 00:30. The nightly run at 08:29 comes after.", "2026-12-29T00:30:00-05:00"),
-            ("No ETA yet, the deploy at 23:00 is first.", ""),
-            ("ETA 2026-13-45 01:30", ""),
-        ]
-        for text, want in cases:
-            self.assertEqual(doing.shown(doing.eta(text, at)), want, text)
-
-    def test_the_result_takes_its_prs_from_notes_that_name_the_same_job(self) -> None:
-        comments = [said("05:00", BRIEF), ack("05:01"), result("05:30")]
-        latest = "JOB 98, draft PRs #3509 (head b0d0203eb) and #3511; JOB 97, #3507. Other drafts: #3400"
-        for text, prs, why in (
-            (latest, [3509, 3511], ""),
-            ("JOB 98 pushed, on #2780. Others: #3400", [3513], ""),
-            ("JOB 97, draft PR #3507", [3513], "not sure: its notes name JOB 97 as the latest"),
-        ):
-            got = row(comments, notes("05:40", latest=text)).result
-            assert got
-            self.assertEqual((got.prs, got.why), (prs, why), text)
-        alone = row([], notes("05:40", latest=latest)).result
-        assert alone
-        self.assertEqual((alone.job, alone.prs, alone.why), ("JOB 98", [3509, 3511], "from its notes only"))
-
-    def test_a_private_title_or_a_strange_link_is_left_out(self) -> None:
-        more = ("see /Volumes/Data/x", "fix /srv/www/x", "path $HOME/x", "box fe80::1")
-        for title in (
-            "fix /Users/x/y",
-            "see ~/notes",
-            "box 192.0.2.7",
-            "mail a@b.c",
-            "C:\\Users",
-            "a secret name",
-            *more,
-        ):
-            got = row([said("05:00", f"JOB 98 BRIEF: {CE2}: {title}")], notes("04:00"))
-            self.assertEqual([(t.job, t.text) for t in got.jobs], [("JOB 98", "")], title)
-        self.assertEqual(doing.plain("www/home/ and factory/audit, 12:30", lambda _t: False)[:9], "www/home/")
-        odd = result("05:30") | {"url": "javascript:alert(1)"}
-        got_result = row([odd], notes("05:31")).result
-        assert got_result
-        self.assertEqual(got_result.url, "")
-
-    def test_idle_engineers_are_first_and_an_unread_github_is_not_sure(self) -> None:
-        told = ([said("05:00", BRIEF), ack("05:01")], {CE2: notes("05:02", "JOB 98"), WIN: notes("05:02")})
-        crew = [{"name": WIN, "context": 12, "at": "2026-12-29T00:12:00-05:00"}]
-        rows = doing.engineers(told, crew, NOW, lambda _t: False)
-        self.assertEqual((rows[0].name, rows[0].state, rows[0].context), (WIN, "idle", 12))
-        self.assertEqual({r.state for r in doing.engineers(None, [], NOW, lambda _t: False)}, {"not sure"})
-
 
 class MacSessions(unittest.TestCase):
     def job(self, ident: str, **values: Any) -> dict[str, Any]:
@@ -239,6 +165,12 @@ class MacSessions(unittest.TestCase):
         self.assertEqual([(r.name, r.state) for r in rest], [("untitled", "waiting"), ("untitled", "not sure")])
         running = [{"pid": 4, "session": "v", "status": "shell", "since": NOW}]
         self.assertEqual(doing.mac(running, [], read, [], NOW, lambda _t: False)[0].state, "busy")
+
+    def test_a_private_title_is_left_out(self) -> None:
+        more = ("see /Volumes/Data/x", "fix /srv/www/x", "path $HOME/x", "box fe80::1", "a secret name")
+        for title in ("fix /Users/x/y", "see ~/notes", "box 192.0.2.7", "mail a@b.c", "C:\\Users", *more):
+            self.assertEqual(doing.plain(title, lambda text: "secret" in text), "", title)
+        self.assertEqual(doing.plain("www/home/ and factory/audit, 12:30", lambda _t: False)[:9], "www/home/")
 
     def test_a_helper_with_an_open_pr_shows_where_the_pr_stands_and_is_never_late(self) -> None:
         def check(status: str, conclusion: str) -> list[dict[str, Any]]:
@@ -307,8 +239,8 @@ class Page(unittest.TestCase):
     def test_every_text_is_escaped_and_a_second_job_gets_its_own_line(self) -> None:
         bad = "<img src=x onerror=1>"
         task = doing.Task(bad, bad, z("05:00"), True, bad, bad, [7])
-        filled = doing.Row(bad, "engineer", bad, z("05:00"), bad, [task, task], context=9, at=z("05:00"))
-        filled.result, filled.projects = doing.Result(bad, bad, [8], URL, z("05:00"), bad), [bad, "plan"]
+        filled = doing.Row(bad, "mac", bad, z("05:00"), bad, [task, task], context=9, at=z("05:00"))
+        filled.result, filled.projects = doing.Result(bad, bad, [8], z("05:00")), [bad, "plan"]
         hidden, table = self.draw(doing.as_json([filled, doing.Row("Lead", "mac", projects=[bad, "plan"])]))
         self.assertFalse(hidden)
         self.assertNotIn("<img", table)

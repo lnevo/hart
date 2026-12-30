@@ -1,4 +1,4 @@
-# why: one Sessions row per crew session, from its NOTES.md or its comment on PR #2780; every text here is made up
+# why: one context reading per Engineer, from its NOTES.md or its comment on PR #2780; every text here is made up
 import contextlib
 import io
 import json
@@ -52,37 +52,21 @@ class CrewRows(unittest.TestCase):
             with self.subTest(body=body):
                 self.assertEqual(engineer.rows([comment(body)], now), [])
 
-    def test_each_name_gives_one_row_in_the_shape_of_the_sessions_rows(self) -> None:
+    def test_each_name_gives_one_row(self) -> None:
         names = ["Windows Engineer", "Cloud Engineer 3", "Cloud Engineer 1", "Cloud Engineer 2"]
         got = engineer.rows([comment(line(name=n)) for n in names], NOW)
         self.assertEqual([r["name"] for r in got], sorted(names))
-        self.assertEqual(
-            got[1],
-            {
-                "session": "cloud-engineer-2",
-                "name": "Cloud Engineer 2",
-                "model": "",
-                "projects": [],
-                "context": 52,
-                "at": "2026-12-19T12:40:00-05:00",
-            },
-        )
+        self.assertEqual(got[1], {"name": "Cloud Engineer 2", "context": 52})
 
     def test_a_model_may_follow_the_name(self) -> None:
-        (r,) = engineer.rows([comment(line(tail=", model claude-opus-5.6"))], NOW)
-        self.assertEqual(
-            r["model"], "Opus 5.6"
-        )  # why: the words of the other sessions' rows; an id runs under the bars
-        ids = ("claude-sonnet-5-6", "claude-haiku-4-5-20251001", "claude-opus-5-20260101", "gpt-6")
-        got = [engineer.rows([comment(line(tail=f", model {i}"))], NOW)[0]["model"] for i in ids]
-        self.assertEqual(got, ["Sonnet 5.6", "Haiku 4.5", "claude-opus-5-20260101", "gpt-6"])
+        self.assertEqual(len(engineer.rows([comment(line(tail=", model claude-opus-5.6"))], NOW)), 1)
         self.none(line(tail=", model <b>x</b>"), line(tail=", model a b"), line(tail=", model " + "a" * 41))
 
     def test_utc_and_summer_time_are_read(self) -> None:
         (r,) = engineer.rows([comment(line(at="2026-12-19 17:45 UTC"))], NOW)
-        self.assertEqual((r["context"], r["at"]), (52, "2026-12-19T12:45:00-05:00"))
+        self.assertEqual(r["context"], 52)
         (r,) = engineer.rows([comment(line(at="2026-07-01 12:00 EDT"))], datetime(2026, 7, 1, 16, 30, tzinfo=UTC))
-        self.assertEqual((r["context"], r["at"]), (52, "2026-07-01T12:00:00-04:00"))
+        self.assertEqual(r["context"], 52)
 
     def test_an_unknown_name_gives_no_row(self) -> None:
         self.none(line(name="Cloud Engineer 4"), line(name="Engineer"), line(name="cloud engineer 2"))
@@ -104,9 +88,9 @@ class CrewRows(unittest.TestCase):
         for pair in ([old, new], [new, old]):
             self.assertEqual([r["context"] for r in engineer.rows(pair, NOW)], [41])
 
-    def test_a_reading_keeps_its_number_and_time_for_24_hours_then_the_row_goes(self) -> None:
+    def test_a_reading_keeps_its_number_for_24_hours_then_the_row_goes(self) -> None:
         (r,) = engineer.rows([comment(line(at="2026-12-19 05:50 EST"))], NOW)
-        self.assertEqual((r["context"], r["at"]), (52, "2026-12-19T05:50:00-05:00"))
+        self.assertEqual(r["context"], 52)
         (r,) = engineer.rows([comment(line(at="2026-12-18 12:50 EST"))], NOW)
         self.assertEqual(r["context"], 52)
         self.none(line(at="2026-12-18 12:49 EST"), line(at="2026-12-18 11:50 EST"))
@@ -193,14 +177,14 @@ class CrewCall(unittest.TestCase):
             {"out": json.dumps({"message": SECRET})},
         ):
             with self.subTest(case=case):
-                self.assertEqual(self.read(**case), ([], "work: crew notes not read\n"))
+                self.assertEqual(self.read(**case), ([], ""))
                 # why: the build's other GitHub reads still run after this one fails
                 self.assertEqual(gh_gate.down(), "")
 
     def test_an_answer_nested_too_deep_gives_no_rows(self) -> None:
         # why: the depth that makes the parser raise differs by python version, so the parser is stood in for
         with mock.patch.object(engineer.json, "loads", side_effect=RecursionError):
-            self.assertEqual(self.read(), ([], "work: crew notes not read\n"))
+            self.assertEqual(self.read(), ([], ""))
 
     def test_no_call_is_made_when_github_is_already_down(self) -> None:
         gh_gate.mark_down("test")
@@ -208,8 +192,8 @@ class CrewCall(unittest.TestCase):
         self.assertEqual(self.calls, [])
 
 
-class CrewInTheBuild(unittest.TestCase):
-    def sessions(self, sample: bool = False, reads: Any = None, **crew: Any) -> tuple[list[dict[str, Any]], bool]:
+class ReadsOfTheBuild(unittest.TestCase):
+    def github_read(self, reads: Any = None) -> bool:
         answer = reads or (lambda value: lambda *_a, **_kw: value)
         gh_gate.reset()
         self.addCleanup(gh_gate.reset)
@@ -226,23 +210,15 @@ class CrewInTheBuild(unittest.TestCase):
             mock.patch.object(work.job_lanes, "read", side_effect=answer(job_lanes.Jobs([]))),
             mock.patch.object(work.sessions, "build", return_value=[]),
             mock.patch.object(work.decisions, "name_check", return_value=lambda _t: None),
-            mock.patch.object(engineer.subprocess, "run", **crew),
         ):
             out = Path(tmp) / "work.json"
-            self.assertEqual(work.main([str(out), *([] if sample else ["--no-sample"])]), 0)
+            self.assertEqual(work.main([str(out)]), 0)
             text = out.read_text(encoding="utf-8")
         blocks.assert_called_once_with(since=NOW - timedelta(days=7))
-        self.assertNotIn(SECRET, text)
-        data = json.loads(text)
-        return data["sessions"], data["github"]
+        return json.loads(text)["github"]
 
-    def test_the_rows_are_in_work_json_and_nothing_else_of_the_comment(self) -> None:
-        answer = github(comment(f"{GOOD}\n{SECRET}"))
-        rows, _ = self.sessions(return_value=subprocess.CompletedProcess([], 0, answer, ""))
-        self.assertEqual([(r["name"], r["context"]) for r in rows], [("Cloud Engineer 2", 52)])
-
-    def test_the_call_waits_side_by_side_with_the_other_reads(self) -> None:
-        together = threading.Barrier(6, timeout=5)  # why: the logs, four GitHub reads and the job records at once
+    def test_the_reads_wait_side_by_side(self) -> None:
+        together = threading.Barrier(5, timeout=5)  # why: the logs, three GitHub reads and the job records at once
 
         def meet(answer: Any) -> Any:
             return lambda *_a, **_kw: (together.wait(), answer)[1]
@@ -251,12 +227,7 @@ class CrewInTheBuild(unittest.TestCase):
             mock.patch.object(work_load, "sample", side_effect=meet({})),
             mock.patch.object(work.events, "append"),
         ):
-            rows, ok = self.sessions(
-                sample=True,
-                reads=meet,
-                side_effect=meet(subprocess.CompletedProcess([], 0, github(comment(GOOD)), "")),
-            )
-        self.assertEqual((len(rows), ok), (1, True))
+            self.assertTrue(self.github_read(meet))
 
     def test_a_late_ps_loses_only_the_minute_s_load_sample(self) -> None:
         def late(cmd: list[str], **_: Any) -> Any:
@@ -267,13 +238,8 @@ class CrewInTheBuild(unittest.TestCase):
             mock.patch.object(work_load, "sample", side_effect=lambda repo: real(repo, late)),
             mock.patch.object(work.events, "append") as append,
         ):
-            answer = subprocess.CompletedProcess([], 0, github(comment(GOOD)), "")
-            rows, ok = self.sessions(sample=True, return_value=answer)
-        self.assertEqual((len(rows), ok), (1, True))
+            self.assertTrue(self.github_read())
         append.assert_not_called()
-
-    def test_a_late_answer_leaves_the_rest_of_the_build(self) -> None:
-        self.assertEqual(self.sessions(side_effect=subprocess.TimeoutExpired(["gh"], 20, SECRET)), ([], True))
 
 
 if __name__ == "__main__":
