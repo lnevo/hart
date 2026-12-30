@@ -16,7 +16,6 @@ from hartlib.layout import (  # noqa: E402
     tables,
     tables_build,
     tables_normal,
-    tables_roundtrip,
     tables_sections as ts,
     tables_sml,
 )
@@ -97,7 +96,6 @@ class SplitNames(unittest.TestCase):
                     "write_discovered",
                 ),
             ),
-            (tables_roundtrip, ("roundtrip_differences", "roundtrip_report")),
         ):
             for name in names:
                 with self.subTest(module=module.__name__, name=name):

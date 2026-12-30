@@ -3,7 +3,7 @@
 SECTIONS lists the manager sections in file order, MASTER_SECTIONS the ones whose beans come from the device master.
 jmri_sort puts every section's beans in the order a Store writes them (AlphanumComparator by system name, within each
 sort_group), so a load and Store gives the same bytes. TablesBuildError is the error of every tables build module
-(tables_build, jmri_bean, startup_logixng, tables_sml, tables_roundtrip).
+(tables_build, jmri_bean, startup_logixng, tables_sml).
 """
 
 from __future__ import annotations

@@ -28,9 +28,11 @@ class WinRunLog(unittest.TestCase):
     def fake_ssh(self, body: str) -> None:
         stand_in(self.ssh, f"#!/bin/bash\n{body}\n")
 
+    def bash(self, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(["/bin/bash", str(self.block), *args], capture_output=True, text=True, timeout=30)
+
     def run_logged(self, log: Path) -> subprocess.CompletedProcess:
-        argv = ["/bin/bash", str(self.block), "run_logged", str(log), "header line", str(self.ssh)]
-        return subprocess.run(argv, capture_output=True, text=True, timeout=30)
+        return self.bash("run_logged", str(log), "header line", str(self.ssh))
 
     def test_the_whole_stream_and_stderr_go_to_the_log_and_the_exit_code_stays(self) -> None:
         self.fake_ssh(
@@ -48,6 +50,13 @@ class WinRunLog(unittest.TestCase):
     def test_unreachable_keeps_255(self) -> None:
         self.fake_ssh("cat >/dev/null; exit 255")
         self.assertEqual(self.run_logged(self.tmp / "gone.log").returncode, 255)
+
+    def test_end_log_of_a_failed_run_with_no_failed_job_names_the_exit_code(self) -> None:
+        log = self.tmp / "z.log"
+        log.write_text("win_run.sh: setup on Windows failed\n")
+        self.assertEqual(
+            self.bash("end_log", str(log), "3").stdout.splitlines(), [f"log: {log} (failed: exit 3, no job named)"]
+        )
 
 
 class WinRunStatusLine(unittest.TestCase):
