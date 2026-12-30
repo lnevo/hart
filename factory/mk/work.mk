@@ -74,13 +74,12 @@ wt-submodules:  ## Fill this worktree's submodules and mirrors
 	@$(PY) factory/ship.py submodules
 
 wt-rm:  ## Remove one worktree: WT=<path or folder>
-	@$(PY) factory/ship.py refuse wt-rm $(foreach v,FORCE_LOCK SAVE_PATCH,$(if $(value $(v)),$(v)))
 	@$(PY) factory/ship.py rm $(call sh_arg,WT)
 
 # $(value V): make does not expand $(shell ...) or other references inside the values; the guard refuses them too.
 ready:  ## Commit, check, push and open the PR: TITLE="..." BODY_FILE=<file>
+	@$(if $(value BODY)$(value NEW_PR),echo 'make ready: BODY= and NEW_PR= are gone; put the text in BODY_FILE=<file> and start a new PR with make wt TOPIC=<topic>' >&2; exit 2)
 	@$(py_guard)
-	@$(PY) factory/ship.py refuse ready $(foreach v,REMOTE BG NEW_PR ETA BRANCH TOPIC ONEOFF BODY,$(if $(value $(v)),$(v)))
 	@$(PY) factory/ship.py ready --escaped --files $(call ready_arg,FILES) --msg $(call ready_arg,MSG) --msg-file $(call ready_arg,MSG_FILE) \
 	  --title $(call ready_arg,TITLE) --body-file $(call ready_arg,BODY_FILE) $(if $(filter 1 yes true,$(value REPLACE_BODY)),--replace-body) \
 	  $(if $(value PR),--pr $(call ready_arg,PR))

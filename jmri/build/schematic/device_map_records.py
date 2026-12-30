@@ -156,7 +156,6 @@ class Supplied(NamedTuple):
     virtual_names: VirtualNames | None = None
     frozen: list[wiring.Wire] | None = None
     owner: Mapping[str, str] | None = None
-    snapshot: Mapping[str, Any] | None = None
     masts: Mapping[str, MastNode] | None = None
 
 

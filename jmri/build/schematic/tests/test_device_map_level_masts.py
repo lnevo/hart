@@ -36,15 +36,10 @@ class Nodes:
     def take_frozen(self, kind, device):
         return self.frozen.get((kind, device))
 
-    def mast_pins(self, name, kind, heads):
-        return (3,) * heads
-
-    def place_mast(self, level, area, pins, prefer=(), mast=""):
+    def place_mast(self, level, area, heads, prefer=(), mast=""):
         if self.full:
             raise NoBoardRoom(f"no board room in {area}")
-        return 7, [
-            HeadPlace(k, 7 * 100 + 32 + k, tuple((3, 1 + 3 * k + i) for i in range(n))) for k, n in enumerate(pins)
-        ]
+        return 7, [HeadPlace(k, 7 * 100 + 32 + k, tuple((3, 1 + 3 * k + i) for i in range(3))) for k in range(heads)]
 
 
 def state(**over) -> rec.MapBuild:

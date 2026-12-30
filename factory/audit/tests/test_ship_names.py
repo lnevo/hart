@@ -30,19 +30,6 @@ def main(*argv: str) -> tuple[int, str]:
         return SHIP.main(list(argv)), err.getvalue()
 
 
-class Refused(unittest.TestCase):
-    def test_each_old_ready_variable_gets_one_line_and_exit_2(self) -> None:
-        names = ["REMOTE", "BG", "NEW_PR", "ETA", "BRANCH", "TOPIC", "ONEOFF", "BODY"]
-        code, err = main("refuse", "ready", *names)
-        self.assertEqual(code, 2)
-        self.assertEqual([line.split("=")[0] for line in err.splitlines()], [f"make ready: {n}" for n in names])
-
-    def test_wt_rm_refuses_its_two_gone_variables_and_nothing_given_passes(self) -> None:
-        self.assertEqual(main("refuse", "wt-rm", "FORCE_LOCK", "SAVE_PATCH")[0], 2)
-        self.assertEqual(main("refuse", "wt-rm"), (0, ""))
-        self.assertEqual(main("refuse", "ready"), (0, ""))
-
-
 class Subcommands(unittest.TestCase):
     def test_wt2_still_makes_a_worktree_for_the_deploy_script_that_calls_it(self) -> None:
         tmp = tempfile.TemporaryDirectory()
@@ -92,10 +79,6 @@ class Targets(unittest.TestCase):
         ):
             with self.subTest(args=args):
                 self.assertIn(want, self.dry(*args))
-
-    def test_a_gone_ready_variable_is_named_to_the_refusal(self) -> None:
-        out = self.dry("ready", "TITLE=t", "BG=1", "ETA=+5m")
-        self.assertRegex(out, r"factory/ship\.py refuse ready\s+BG\s+ETA\s*\n")
 
 
 if __name__ == "__main__":

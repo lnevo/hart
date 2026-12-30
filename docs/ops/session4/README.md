@@ -40,7 +40,6 @@ Status: owner's picks made, drafts for printing. Nothing here is published. From
 
 ```
 ~/.cache/hart/venv-3.15/bin/python -W ignore docs/ops/session4/make_signs.py
-~/.cache/hart/venv-3.15/bin/python -W ignore docs/ops/session4/test_session4.py
 ```
 
 `make_signs.py` needs PyMuPDF for the PDFs (the venv `make venv` builds has it); without it only the SVGs are written.

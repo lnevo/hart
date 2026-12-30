@@ -245,5 +245,27 @@ class Briefs(unittest.TestCase):
 
 del Lane
 
+
+class EditWarning(unittest.TestCase):
+    def test_an_edit_of_a_file_another_pr_changes_warns_and_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            main = os.path.realpath(tmp)
+            git(main, "init", "-q", "-b", "agent/claude/mine")
+            other = {"branch": "agent/claude/other", "pr": 7, "what": "Other work", "worktree": None, "files": ["a.py"]}
+            data = {"version": 1, "written": "2026-12-06T14:00:00", "places": [other], "notes": []}
+            Path(main, ".git/hart-inflight.json").write_text(json.dumps(data), encoding="utf-8")
+            given = {"tool_name": "Edit", "tool_input": {"file_path": f"{main}/a.py"}, "cwd": main, "session_id": "s1"}
+            done = subprocess.run(
+                [sys.executable, str(ROOT / ".claude/hooks/edit_guard.py")],
+                input=json.dumps(given),
+                capture_output=True,
+                text=True,
+            )
+        self.assertEqual(0, done.returncode, done.stderr)
+        out = json.loads(done.stdout)["hookSpecificOutput"]
+        self.assertIn("a.py is also changed by PR #7 (agent/claude/other): Other work", out["additionalContext"])
+        self.assertNotIn("permissionDecision", out)
+
+
 if __name__ == "__main__":
     unittest.main()

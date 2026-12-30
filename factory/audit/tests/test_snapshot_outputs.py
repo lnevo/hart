@@ -464,6 +464,7 @@ class PublicPageSources(unittest.TestCase):
             "www/data/publications.json",
             "jmri/layouts/hart/output/tables.xml",
             "docs/benchwork/main_level/lumber_cut_list*.html",
+            "www/scripts/repo_guide_page.py",
         }
         self.assertEqual((index.name, set(index.source), set(index.counted)), ("counts", index_source, counted))
         self.assertEqual(contract.kind_of("site/behind/other.html").name, "bytes")

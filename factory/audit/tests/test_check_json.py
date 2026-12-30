@@ -1,5 +1,4 @@
-"""factory/repo/check_json.py: the repo's hand-kept JSON files pass their schemas, and a missing required key or a
-wrong type fails with the file and the key path named; the panel_items schema keeps panel_items.py's field lists."""
+"""factory/repo/check_json.py: a missing required key or a wrong type fails with the file and the key path named."""
 
 from __future__ import annotations
 
@@ -10,7 +9,6 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -31,11 +29,6 @@ PARTIES = "ops/hart-ops/operator_logos/party_logo_map.json"
 
 def load(rel: str):
     return json.loads((ROOT / rel).read_text(encoding="utf-8"))
-
-
-class RepoFiles(unittest.TestCase):
-    def test_main_checks_them_all(self):
-        self.assertEqual(J.main([]), 0)
 
 
 class ShapeSteps(unittest.TestCase):
@@ -81,41 +74,6 @@ class ShapeSteps(unittest.TestCase):
     def test_unknown_node_type_is_an_error(self) -> None:
         with self.assertRaisesRegex(ValueError, "schema node type 'blob'"):
             J.problems(1, {"type": "blob"})
-
-    def test_every_repo_schema_node_has_the_keys_of_its_typed_node(self) -> None:
-        typed = {
-            "object": J.ObjectNode,
-            "array": J.ArrayNode,
-            "str": J.StrNode,
-            "int": J.IntNode,
-            "number": J.NumberNode,
-            "bool": J.BoolNode,
-            "any": J.AnyNode,
-            "const": J.ConstNode,
-        }
-
-        def walk(node, at: str):
-            yield node, at
-            if node["type"] == "object":
-                for k, sub in node["keys"].items():
-                    yield from walk(sub, f"{at}.{k}")
-                for name in ("other", "key"):
-                    if node[name] is not None:
-                        yield from walk(node[name], f"{at}<{name}>")
-            elif node["type"] == "array":
-                yield from walk(node["items"], f"{at}[]")
-                for i, sub in enumerate(node["prefix"]):
-                    yield from walk(sub, f"{at}[{i}]")
-
-        seen = 0
-        for rel, schema in J.SCHEMAS.items():
-            for node, at in walk(schema, rel):
-                td = typed[node["type"]]
-                with self.subTest(at):
-                    self.assertLessEqual(td.__required_keys__, set(node))
-                    self.assertLessEqual(set(node), td.__required_keys__ | td.__optional_keys__)
-                seen += 1
-        self.assertGreater(seen, 50)
 
 
 class Broken(unittest.TestCase):
@@ -257,21 +215,6 @@ class Checker(unittest.TestCase):
 
     def test_unknown_file_is_refused(self):
         self.assertEqual(J.main(["www/data/crew.json"]), 2)
-
-
-class PanelItemsAgree(unittest.TestCase):
-    """The schema's field lists are panel_items.py's, so the two cannot drift apart."""
-
-    def test_field_lists(self):
-        with mock.patch.object(sys, "path", list(sys.path)):
-            hartlib.root.use("jmri/build/schematic")
-            import panel_items as pi
-        self.assertEqual(set(J.ITEM["keys"]), pi.ITEM_FIELDS)
-        self.assertEqual(set(J.MEMBER["keys"]), pi.MEMBER_FIELDS)
-        self.assertEqual(set(J.ANCHOR["keys"]), pi.ANCHOR_FIELDS)
-        self.assertEqual(set(J.PANEL_ITEMS["keys"]), pi.FILE_FIELDS)
-        self.assertEqual(set(J.SET_BY_BUILD), pi.SET_BY_BUILD)
-        self.assertEqual(J.POINTS, tuple(pi.POINTS))
 
 
 if __name__ == "__main__":

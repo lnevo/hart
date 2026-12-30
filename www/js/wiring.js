@@ -107,16 +107,15 @@
     return { zone: parts[0] || "", level: parts[1] || "" };
   }
 
-  var LEVEL_ORDER = ["Lower", "Main", "Upper"];
-  // The zones and levels the nodes are in, for the filter lists.
-  function places(nodes) {
+  // The zones and levels the nodes are in, for the filter lists; `order` is the inventory's levels, lowest first.
+  function places(nodes, order) {
     var zones = [], levels = [];
     nodes.forEach(function (n) {
       var pl = placeOf(n);
       if (pl.zone && zones.indexOf(pl.zone) === -1) zones.push(pl.zone);
       if (pl.level && levels.indexOf(pl.level) === -1) levels.push(pl.level);
     });
-    levels.sort(function (a, b) { return LEVEL_ORDER.indexOf(a) - LEVEL_ORDER.indexOf(b); });
+    levels.sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); });
     return { zones: zones.sort(), levels: levels };
   }
 
@@ -140,7 +139,7 @@
   // Nodes by id, pins by port and the masts, from data/wiring-inventory.json. A file without one of its lists is
   // an error naming the list, not a page that draws empty tabs.
   function indexInventory(inv) {
-    ["nodes", "signals", "turnouts", "blocks"].forEach(function (k) {
+    ["levels", "nodes", "signals", "turnouts", "blocks"].forEach(function (k) {
       if (!Array.isArray(inv && inv[k])) throw new Error("data/wiring-inventory.json has no " + k + " list");
     });
     if (!inv.source || !inv.source.version) throw new Error("data/wiring-inventory.json has no source version");
@@ -171,7 +170,7 @@
       });
       m.status = mastStatus(m);
     });
-    return { inv: inv, nodeById: nodeById, pinByPort: pinByPort, masts: masts, places: places(inv.nodes) };
+    return { inv: inv, nodeById: nodeById, pinByPort: pinByPort, masts: masts, places: places(inv.nodes, inv.levels) };
   }
 
   // —— Search haystacks ——

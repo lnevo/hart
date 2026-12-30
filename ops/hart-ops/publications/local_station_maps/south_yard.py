@@ -55,7 +55,7 @@ class _Fonts(NamedTuple):
 class _Yard(NamedTuple):
     """Where the South Yard rails sit on the sheet."""
 
-    ys: tuple[float, ...]  # Main West, S-R (West Lead), S-1 … S-4, Main East
+    ys: tuple[float, ...]  # Main West, Scale / Barn / S-R, S-1 … S-4, Main East
     x_left: float
     x_right: float
     turn: Point  # top of the Main East up-diagonal
@@ -64,7 +64,7 @@ class _Yard(NamedTuple):
     bot: Point  # ladder foot on S-4
     barn_top: Point
     barn_bot: Point
-    wl_label_x: float  # labels of the western mains, over West Lead
+    wl_label_x: float  # labels of the western mains, over Scale
     me_east_label_x: float  # labels of the eastern mains, over Main East
 
     @property
@@ -130,7 +130,7 @@ def _draw_main_west(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -> None:
 
 
 def _draw_yard_tracks(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -> None:
-    """West Lead (S-R) the full width; S-1 … S-4 from the ladder east."""
+    """Scale, Barn and S-R in one row the full width; S-1 … S-4 from the ladder east."""
     _line(draw, (g.x_left, g.lead_y), (g.x_right, g.ys[1]), w=RAIL_W)
     for number, row in YARD_TRACKS:
         y = g.ys[row]
@@ -140,22 +140,22 @@ def _draw_yard_tracks(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -> Non
 
 
 def _draw_main_east(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -> None:
-    """Main East: east to the edge, up the centre-line diagonal, then west beside West Lead."""
+    """Main East: east to the edge, up the centre-line diagonal, then west beside Barn and Scale."""
     y_me, y_west = g.ys[6], g.ys[2]
     _line(draw, g.me_foot, (g.x_right, y_me), w=RAIL_W)
     _line(draw, g.me_foot, g.turn, w=RAIL_W)
     _line(draw, (g.x_left, y_west), g.turn, w=RAIL_W)
     _label(draw, (g.me_east_label_x, y_me - 18), bare("N0098"), fonts.track, anchor="mm")
-    _label(draw, (g.wl_label_x, y_west - 18), "Main East", fonts.track, anchor="mm")
+    _label(draw, (g.wl_label_x, y_west - 18), bare("N0092"), fonts.track, anchor="mm")
     _arrow(draw, (g.x_right, y_me), direction="right", size=14)
     _label(draw, (g.x_right - 2, y_me - 26), "to East End", fonts.note, anchor="rb", fill=INK)
     _arrow(draw, (g.x_left, y_west), direction="left", size=14)
-    # Between West Lead and the raised Main East approach.
+    # Between Scale and the raised Main East approach.
     _label(draw, (g.x_left + 2, (g.lead_y + y_west) / 2), "to Plane", fonts.note, anchor="lm", fill=INK)
 
 
 def _draw_barn(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -> None:
-    """Barn crossover, West Lead ↔ the raised Main East. Motorised and wired: an LED spot at each end."""
+    """Barn crossover, Scale / Barn ↔ the raised Main East. Motorised and wired: an LED spot at each end."""
     _line(draw, g.barn_top, g.barn_bot, w=RAIL_W)
     _dot(draw, g.barn_top, r=DOT_R)
     _dot(draw, g.barn_bot, r=DOT_R)
@@ -167,7 +167,7 @@ def _draw_barn(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -> None:
 def _draw_engine_terminal(
     draw: ImageDraw.ImageDraw, g: _Yard, eh_font: ImageFont.FreeTypeFont, sw_font: ImageFont.FreeTypeFont
 ) -> None:
-    """EH-1 and EH-2 off a short ladder from West Lead; EH-3 a spur off EH-2."""
+    """EH-1 and EH-2 off a short ladder from Barn; EH-3 a spur off EH-2."""
     lead_y = g.lead_y
     takeoff = ((g.barn_top[0] + g.top[0]) / 2, lead_y)
     stub_gap = 2 * DOT_R + 4
@@ -218,7 +218,7 @@ def draw_south_yard(title: str, hooks: Hooks) -> Image.Image:
     _draw_main_east(draw, g, fonts)
     _draw_barn(draw, g, fonts)
     _draw_engine_terminal(draw, g, hooks.font(ARIAL_BOLD, 16), fonts.sw)
-    _label(draw, (g.wl_label_x, g.lead_y - 18), "West Lead", fonts.track, anchor="mm")
+    _label(draw, (g.wl_label_x, g.lead_y - 18), bare("N0105"), fonts.track, anchor="mm")
     _arrow(draw, (g.x_left, g.lead_y), direction="left", size=14)
     # Geographic north points right (the rose of SM-01 and the linear5 panel).
     hooks.paste_compass(img, cx=SHEET_PAD + 115, cy=SHEET_H - 185, size=230, north="up")

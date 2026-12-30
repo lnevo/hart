@@ -32,7 +32,7 @@ from sheet_kit import Point  # noqa: E402
 ROOT = paths.REPO_ROOT
 use(sheet_kit.PUBLICATIONS_REL)
 import station_compass  # noqa: E402
-from plan_names import printed, station  # noqa: E402
+from plan_names import bare, printed, station  # noqa: E402
 
 MAPS = ROOT / "ops/station_maps/maps"
 OUT = MAPS / "Neville_Island_Station_Map_Shenango_0.png"
@@ -49,7 +49,7 @@ Font: TypeAlias = ImageFont.FreeTypeFont | ImageFont.ImageFont
 FontKey = Literal["princess", "track", "dest"]
 
 # Plan geometry (pixels, normal orientation).
-Y_W, Y_E = 405, 512  # Main West (upper), Main East (lower)
+Y_W, Y_E = 405, 512  # West Ext (upper), East Lead (lower)
 X_ARROW = 222  # west end of the mains
 X_SW115 = 728  # switches 39 / 37
 X_END = 1142  # east end of the two straight tracks
@@ -74,8 +74,8 @@ class Label(NamedTuple):
 BADGES = ((680, 378, printed("N0011")), (570, 463, printed("N0049")), (680, 540, printed("N0017")))
 LABELS = (
     Label(525, 358, station("st:princess"), "princess"),
-    Label(274, 388, "Main West", "track", "lm"),
-    Label(274, 530, "Main East", "track", "lm"),
+    Label(274, 388, bare("N0108"), "track", "lm"),
+    Label(274, 530, bare("N0093"), "track", "lm"),
     Label(274, 459, "to East End", "dest", "lm"),
     Label(885, 388, printed("N0095"), "track", "lm"),
     Label(885, 530, printed("N0094"), "track", "lm"),
