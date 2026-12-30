@@ -22,10 +22,12 @@ import hartlib.root
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/ci")
 import select_checks as sc
-from test_check_yml_caches import jobs
-from test_check_yml_plan import step
+import unit_decls
+from check_yml import jobs, step
 
 WEBSITE = ["www/css/ai.css", "www/index.html"]
+# why: archived code; check.sh does not run it
+NOT_RUN = {"archive/code/wiring-refresh/tests"}
 
 
 def queue() -> list[str]:
@@ -184,6 +186,15 @@ class MadeUpChangeSets(unittest.TestCase):
 
 
 class RulingEnforcers(unittest.TestCase):
+    def test_every_tracked_test_folder_runs_or_says_why_not(self) -> None:
+        listed = subprocess.run(
+            ["git", "ls-files", "*/tests/test*.py"], cwd=ROOT, capture_output=True, text=True, check=True
+        ).stdout.split()
+        folders = {str(Path(p).parent) for p in listed if not p.startswith(("external/", "reference/"))}
+        known = set(unit_decls.TEST_FOLDERS) | NOT_RUN
+        self.assertEqual(sorted(folders - known), [])
+        self.assertEqual(sorted(known - folders), [])
+
     def test_every_enforcer_test_file_exists_and_always_runs(self) -> None:
         files = sc.enforcer_tests()
         self.assertTrue(files)

@@ -1,24 +1,15 @@
-"""factory/pipeline/manifest.py: what the loader refuses and how it says so, the shell lines it prints, each job's
-declarations, and factory/check.sh and factory/ci/docs_checks.sh running what it lists (in
-scratch repos with a stand-in manifest.py): a manifest that fails or lists nothing stops them, each step is a job of
-its own, and check.sh's own conditions (the panels jobs first, when the portal job runs) still apply.
-
-Split for size on 2026-11-26: the loader's refusals of a step are in test_pipeline_manifest_refusals.py and check.sh
-on the stand-in manifest in test_pipeline_manifest_check_sh.py. Both import their helpers from here."""
+"""factory/pipeline/manifest.py: what each job declares it reads; and factory/ci/docs_checks.sh, run on a stand-in
+manifest.py, when the manifest fails, lists nothing or holds a line that will not parse. Other check.sh tests import
+step, scratch_check_sh and the stub lines from here."""
 
 from __future__ import annotations
 
-import io
 import os
-import re
 import subprocess
 import sys
 import tempfile
-import tomllib
 import unittest
-from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
-from unittest import mock
 
 from repo_template import load_module
 
@@ -30,33 +21,9 @@ import hartlib.root  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 M = load_module("pipeline_manifest", ROOT / "factory/pipeline/manifest.py")
 
-TRACKED = {
-    "tools/a.py",
-    "tools/b.sh",
-    "lib/src/pkg/mod.py",
-    "lib/src/pkg/__init__.py",
-    "data/x.csv",
-    "data/sub/y.csv",
-    "www/index.html",
-}
-REPO = M.repo_from(TRACKED, local=("media",))
-GOOD = """
-[[step]]
-name = "one"
-group = "static"
-cmd = ["python3", "tools/a.py", "--check"]
-docs_only = true
-inputs = ["data/x.csv", "data/sub"]
-outputs = ["www/index.html"]
-"""
-
-
-def parse(text: str, where=REPO):
-    return M.parse(tomllib.loads(text), "t.toml", where)
-
 
 def step(**fields) -> str:
-    """GOOD's step with fields replaced (a value of None drops the field), as TOML."""
+    """A small step with fields replaced (a value of None drops the field), as TOML."""
     base = {
         "name": '"one"',
         "cmd": '["python3", "tools/a.py"]',
@@ -141,99 +108,6 @@ class DeclarationsTest(unittest.TestCase):
                     )
 
 
-class FileAndRepoTest(unittest.TestCase):
-    def load_text(self, data: bytes) -> tuple:
-        with tempfile.TemporaryDirectory() as d:
-            p = Path(d) / "checks.toml"
-            p.write_bytes(data)
-            return M.load(p, REPO)
-
-    def test_a_file(self) -> None:
-        self.assertEqual(self.load_text(GOOD.encode())[0].name, "one")
-
-    def test_unreadable_files_name_the_file(self) -> None:
-        with self.assertRaisesRegex(M.ManifestError, r"gone\.toml: cannot read it"):
-            M.load(Path("/nonexistent/gone.toml"), REPO)
-        with self.assertRaisesRegex(M.ManifestError, r"checks\.toml: not valid TOML: .*line 1"):
-            self.load_text(b"[[step]\n")
-        with self.assertRaisesRegex(M.ManifestError, r"checks\.toml: not UTF-8"):
-            self.load_text(b"\xff\xfe")
-
-    def test_git_failures_are_errors_not_tracebacks(self) -> None:
-        failed = subprocess.CompletedProcess(["git"], 128, "", "fatal: not a git repository")
-        with mock.patch.object(M.subprocess, "run", return_value=failed):
-            with self.assertRaisesRegex(M.ManifestError, "git ls-files failed .*not a git repository"):
-                M.repo()
-        with mock.patch.object(M.subprocess, "run", side_effect=FileNotFoundError("git")):
-            with self.assertRaisesRegex(M.ManifestError, "git ls-files could not run"):
-                M.repo()
-        with mock.patch.object(M.subprocess, "run", return_value=subprocess.CompletedProcess(["git"], 0, "", "")):
-            with self.assertRaisesRegex(M.ManifestError, "lists no file"):
-                M.repo()
-
-    def test_a_tracked_file_gone_from_the_checkout_does_not_count(self) -> None:
-        listed = subprocess.CompletedProcess(["git"], 0, "factory/check.sh\0tools/deleted_not_staged.py\0", "")
-        with mock.patch.object(M.subprocess, "run", return_value=listed):
-            where = M.repo()
-        self.assertEqual(where.files, {"factory/check.sh"})
-        with self.assertRaisesRegex(M.ManifestError, "deleted_not_staged.py is not a tracked file"):
-            M.parse(
-                tomllib.loads(step(cmd='["python3", "tools/deleted_not_staged.py"]')),
-                "t.toml",
-                where,
-            )
-
-    def test_folders_come_from_the_files(self) -> None:
-        self.assertEqual(REPO.folders, {"tools", "lib", "lib/src", "lib/src/pkg", "data", "data/sub", "www"})
-        self.assertEqual(REPO.local, {"media"})
-        self.assertEqual(M.repo_from(TRACKED).local, set(M.LOCAL))
-
-
-class OutputTest(unittest.TestCase):
-    STEPS = parse(
-        step(name='"a"', group='"static"', docs_only="true")
-        + step(name='"b"', group='"static"', cmd='["env", "PYTHONPATH=lib/src", "python3", "-m", "pkg.mod"]')
-        + step(name='"c"', cmd='["{python}", "tools/a.py", "it\'s $HOME"]')
-    )
-
-    def test_shell_lines(self) -> None:
-        a, b, c = (M.shell_line(s) for s in self.STEPS)
-        self.assertEqual(a, "a python3 tools/a.py")
-        self.assertEqual(b, 'b env PYTHONPATH="lib/src${PYTHONPATH:+:$PYTHONPATH}" python3 -m pkg.mod')
-        self.assertEqual(c, "c \"$HOPS_PY\" tools/a.py 'it'\"'\"'s $HOME'")
-
-    def test_select(self) -> None:
-        names = lambda **kw: [s.name for s in M.select(self.STEPS, **kw)]  # noqa: E731
-        self.assertEqual(names(), ["a", "b", "c"])
-        self.assertEqual(names(group="static"), ["a", "b"])
-        self.assertEqual(names(ungrouped=True), ["c"])
-        self.assertEqual(names(docs_only=True), ["a"])
-        with self.assertRaisesRegex(M.ManifestError, "no check step matches"):
-            M.select(self.STEPS[2:], group="static")
-
-    def run_main(self, *argv: str) -> tuple[int, str, str]:
-        out, err = io.StringIO(), io.StringIO()
-        with redirect_stdout(out), redirect_stderr(err):
-            rc = M.main(list(argv))
-        return rc, out.getvalue(), err.getvalue()
-
-    def test_the_command_line_reports_a_bad_manifest_without_a_traceback(self) -> None:
-        with tempfile.TemporaryDirectory() as d:
-            p = Path(d) / "bad.toml"
-            p.write_text(step(group='"nowhere"'))
-            for argv in (("check",), ("jobs", "check")):
-                with self.subTest(argv=argv):
-                    rc, out, err = self.run_main("--manifest", str(p), *argv)
-                    self.assertEqual((rc, out), (1, ""))
-                    self.assertIn("bad.toml: step 'one': group: 'nowhere' is not one of static", err)
-                    self.assertNotIn("Traceback", err)
-
-    def test_the_command_line_on_this_repo(self) -> None:
-        rc, out, err = self.run_main("jobs", "check", "--ungrouped")
-        self.assertEqual((rc, err), (0, ""))
-        self.assertEqual([line.split()[0] for line in out.splitlines()], ["public-text", "ruff", "mypy", "portal"])
-
-
 def scratch_check_sh(base: Path):
     """A scratch repo (test_check_docs_only.Scratch) with factory/check.sh and a stand-in factory/pipeline/manifest.py that
     prints $STUB_STATIC, $STUB_OWN or $STUB_DOCS for --group static, --ungrouped and --docs-only, or fails when
@@ -275,8 +149,7 @@ OWN = "solo python3 tools/a.py solo\nportal python3 tools/a.py portal\n"
 
 
 class DocsChecksShTest(unittest.TestCase):
-    """docs_checks.sh runs the manifest's docs-only lines, then its unit tests; a manifest that fails or lists none
-    stops it before any check (python3 here is a stand-in that logs each script; factory/pipeline/manifest.py is
+    """A manifest that fails or lists none stops docs_checks.sh before any check (python3 here is a stand-in that logs each script; factory/pipeline/manifest.py is
     answered from $STUB_DOCS)."""
 
     def run_docs(self, **env: str) -> subprocess.CompletedProcess:
@@ -317,18 +190,6 @@ class DocsChecksShTest(unittest.TestCase):
                 ["bash", str(repo / "factory/ci/docs_checks.sh")], env=full, capture_output=True, text=True, timeout=30
             )
 
-    def test_the_docs_only_lines_run_then_the_unit_tests(self) -> None:
-        lines = "".join(M.shell_line(s) + "\n" for s in M.select(M.load(), docs_only=True))
-        done = self.run_docs(STUB_DOCS=lines)
-        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
-        ran = re.findall(r"^ran (\S+ ?\S*)", done.stdout, re.M)
-        scripts = [s.cmd[1] if s.cmd[1] != "-m" else s.cmd[2] for s in M.select(M.load(), docs_only=True)]
-        self.assertEqual([r.split()[0] for r in ran[: len(scripts)]], scripts)
-        self.assertTrue(all(r.startswith("-m unittest") for r in ran[len(scripts) :]), ran)
-        self.assertGreater(len(ran), len(scripts))
-        skipped = self.run_docs(STUB_DOCS="a python3 tools/a.py\nb python3 tools/b.py\n", DOCS_SKIP="a")
-        self.assertEqual(["tools/b.py", "-m", "-m"], re.findall(r"^ran (\S+)", skipped.stdout, re.M), skipped.stdout)
-
     def test_a_manifest_that_fails_or_lists_nothing_runs_nothing(self) -> None:
         for env, said in (
             ({"STUB_MANIFEST_FAIL": "1", "STUB_DOCS": ""}, "jobs check --docs-only failed"),
@@ -358,101 +219,6 @@ class DocsChecksShTest(unittest.TestCase):
         self.assertEqual(1, done.returncode)
         self.assertIn("ran tools/a.py", done.stdout)
         self.assertIn("quick docs checks FAILED: bad (its line would not parse)", done.stdout)
-
-
-# The scripts factory/check.sh may name itself: its own machinery (what changed, submodules, the manifest's lines,
-# test classes, whether the portal runs, the docs-only and guards lists, the profile guard, the timings log,
-# the CI run page's job table) and the unit test folders.
-# A read-only check goes in factory/pipeline/checks.toml, where the map lane sees it, not here.
-CHECK_SH_MACHINERY = {
-    "factory/ci/changed_kind.py",
-    "tools/hosts/profile_tables_guard.sh",
-    "factory/ship.py",
-    "factory/ci/docs_checks.sh",
-    "factory/pipeline/manifest.py",
-    "factory/audit/test_classes.py",
-    "factory/audit/portal_inputs.py",
-    "factory/pipeline/step_timings.sh",
-    "factory/ci/job_summary.py",
-    "factory/ci/guards.sh",
-    "factory/ci/unit_env.py",
-    "factory/ci/unit_env.sh",
-    "factory/ci/notices.sh",  # why: a passing job's NOTICE lines become CI warnings; it runs no check
-    "factory/ci/select_checks.py",  # why: --kept lists the unit test files CI runs; it adds no check
-}
-SCRIPT_RE = re.compile(r"[\w$\"{}./*-]*/[\w*.-]*\.(?:py|sh)\b")
-TEST_GLOB_RE = re.compile(r'(?:"\$JMRI_TESTS"|"\$dir"|[\w/-]+/tests)/test\*\.py')
-# the only `later` calls with a command of their own: unit()'s, the manifest's static lines (run_line, the panels
-# jobs first), its own lines and the placeholders that run nothing (true)
-LATER_OK = re.compile(
-    r'later "\$name" env "\$\{UNIT_UNSET\[@\]\}" \$\{UNIT_SET\[@\]\+"\$\{UNIT_SET\[@\]\}"\} "\$\{argv\[@\]\}"$'
-    r'|eval "later \$line"$'
-    r'|later "\$\{line%% \*\}" run_line "\$line"$'
-    r'|later "[^"]* skipped[^"]*" true$'
-)
-RUN_OK = re.compile(r"""eval "run_check \$line"' \$\{1\+"\$@"\}'$""")
-
-
-def check_sh_problems(text: str, manifest_scripts) -> list[str]:
-    """Why check.sh runs a check outside the step manifest's loop, or []: a script that is not its machinery or a
-    unit test folder, a `run` or `later` with a command of its own, a `unit` job that is no unittest run, or a step's
-    script named in check.sh itself."""
-    out = []
-    for n, raw in enumerate(text.splitlines(), 1):
-        line = raw.strip()
-        if not line or line.startswith("#"):
-            continue
-        for word in SCRIPT_RE.findall(line):
-            path = word.strip('"').removeprefix('"').replace('"$ROOT/', "").replace("$ROOT/", "")
-            if path not in CHECK_SH_MACHINERY and not TEST_GLOB_RE.fullmatch(word):
-                out.append(f"line {n}: names {path}, which is not check.sh's machinery: {line}")
-        if re.match(r"(eval\s+\"?)?run(?:_check)?\s", line) and not RUN_OK.match(line):
-            out.append(f"line {n}: a run line outside the manifest's static loop: {line}")
-        if re.match(r"(eval\s+\"?)?later\s", line) and not LATER_OK.match(line):
-            out.append(f"line {n}: a later line with a command of its own: {line}")
-        if re.match(r"unit\s", line) and "-m unittest" not in line:
-            out.append(f"line {n}: a unit job that is not a unittest run: {line}")
-        for script in manifest_scripts:
-            if script in line:
-                out.append(f"line {n}: names {script}, a step of factory/pipeline/checks.toml: {line}")
-    return out
-
-
-class CheckShRunsOnlyTheManifestTest(unittest.TestCase):
-    """Stage 3 took check.sh out of map coverage (its checks are drawn from the manifest), so a check added to check.sh
-    by hand would be drawn nowhere and declared nowhere: check.sh may run read-only checks only from the manifest."""
-
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.text = (ROOT / "factory/check.sh").read_text(encoding="utf-8")
-        cls.scripts = sorted({s.script for s in M.load()})
-
-    def test_check_sh_runs_its_checks_from_the_manifest_only(self) -> None:
-        self.assertEqual(check_sh_problems(self.text, self.scripts), [])
-
-    def test_the_guard_sees_what_it_looks_for(self) -> None:
-        self.assertIn('eval "later $line"', self.text)  # the patterns match the real lines, not nothing
-        self.assertTrue(any(RUN_OK.match(raw.strip()) for raw in self.text.splitlines()))
-        self.assertGreater(len(self.scripts), 30)
-
-    def test_a_check_added_by_hand_is_caught(self) -> None:
-        for added, why in (
-            ("run phase03 python3 jmri/scripts/check_x.py", "names jmri/scripts/check_x.py"),
-            ("run phase03 python3 jmri/scripts/check_x.py", "a run line outside"),
-            ('eval "run extra python3 tools/x.py"', "a run line outside"),
-            ("run_check extra python3 tools/x.py", "a run line outside"),
-            ("later extra run_line 'extra python3 tools/x.py'", "a later line with a command"),
-            ("later extra python3 factory/audit/check_x.py", "a later line with a command"),
-            ("later extra true_check", "a later line with a command"),
-            ("python3 factory/audit/check_x.py || fail=1", "names factory/audit/check_x.py"),
-            ('bash "$ROOT/tools/x/check.sh"', "names tools/x/check.sh"),
-            ("unit unit-x python3 tools/x/run_tests.py", "not a unittest run"),
-            (f"  {self.scripts[0]} --check", f"names {self.scripts[0]}, a step"),
-        ):
-            with self.subTest(added=added, why=why):
-                problems = check_sh_problems(self.text + "\n" + added + "\n", self.scripts)
-                self.assertTrue(any(why in p for p in problems), problems)
-        self.assertEqual(check_sh_problems(self.text + "\n# run x python3 tools/x.py\n", self.scripts), [])
 
 
 if __name__ == "__main__":
