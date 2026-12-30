@@ -5,8 +5,8 @@ build_cc_waybill_label, keep_sticker_grid, strip_grid_guides, add_document_tail,
 ensure_sect_pr_last, CARD_SLOTS, STICKER_SHEET and require_sticker_sheet; those are covered here.
 
 The sticker sheet and the logo/icons are Apostrophe's or private files, so tests use a
-stand-in 3x3 table and point every image path at a file that does not exist: cards then carry
-text placeholders and the snapshots do not depend on any photo or template.
+stand-in 3x3 table and point every image path at a file that does not exist (one test makes a
+tiny photo of its own): cards then carry text placeholders and the snapshots do not depend on any photo or template.
 Golden data: tests/golden/w4c/card_*.txt.
 """
 
@@ -29,6 +29,7 @@ from docx import Document  # noqa: E402
 from docx.enum.text import WD_BREAK  # noqa: E402
 from docx.oxml import OxmlElement  # noqa: E402
 from docx.oxml.ns import qn  # noqa: E402
+from PIL import Image  # noqa: E402
 
 import card_template_docx as ctd  # noqa: E402
 import card_template_layout as ctl  # noqa: E402
@@ -96,6 +97,17 @@ class GoldenCards(unittest.TestCase):
     def test_equipment_card_blank_work_orders(self):
         record = {"Type": "work", "Blank": True, "Orders": ["Pick up 2 hoppers", "Set out 1 tank"]}
         self.snapshot("card_equipment_blank.txt", gct.build_card, advance_record=False, idx=2, record=record)
+
+    def test_equipment_card_holds_the_photo_it_is_given(self):
+        record = {"Type": "boxcar", "RoadName": "Test Road", "RoadNumber": "1234", "Description": "red"}
+        with tempfile.TemporaryDirectory() as tmp, no_images():
+            photo = Path(tmp) / "photo.png"
+            Image.new("RGB", (4, 2), "red").save(photo)
+            doc, cell = fresh_cell()
+            gct.build_card(cell, advance_record=False, idx=0, record=record, image_path=photo)
+            pictures = [doc.part.related_parts[b.get(qn("r:embed"))].blob for b in cell._tc.iter(qn("a:blip"))]
+            self.assertEqual(pictures, [photo.read_bytes()])
+        self.assertNotIn("EQUIPMENT IMAGE", "".join(cell._tc.itertext()))
 
     def test_cc_waybill_freight(self):
         record = {
