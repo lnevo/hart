@@ -14,14 +14,14 @@ SUBAGENT_GUARD = ROOT / ".claude/hooks/subagent_guard.py"
 GUARD = load(SUBAGENT_GUARD, "hart_subagent_guard_inproc")
 
 
-def problem(command: str) -> str:
+def problem(command: str, agent: str = "process-engineer") -> str:
     # why: the in-process verdict sees the PATH and CLAUDE_PROJECT_DIR that run() gives a started hook
     with mock_env(CLAUDE_PROJECT_DIR=str(ROOT), PATH=GIT_ONLY_PATH):
-        return GUARD.problem(command, str(ROOT))
+        return GUARD.problem(command, str(ROOT), agent)
 
 
-def start(command: str) -> int:
-    return run(SUBAGENT_GUARD, command, str(ROOT)).returncode
+def start(command: str, agent: str = "process-engineer") -> int:
+    return run(SUBAGENT_GUARD, command, str(ROOT), agent).returncode
 
 
 class SubagentGuard(unittest.TestCase):
@@ -146,6 +146,37 @@ class SubagentGuard(unittest.TestCase):
         ):
             with self.subTest(command=command):
                 self.assertEqual(problem(command), "")
+
+    def test_a_read_only_agent_runs_no_ssh_on_the_pi_and_reads_the_windows_box(self) -> None:
+        hosts = {
+            "HART_PI_SSH": "me@fakepi.test",
+            "HART_WIN_SSH": "me@fakewin.test",
+            "HART_PI_WEB_HOST": "fakeweb.test",
+            "HART_MQTT_BROKER": "192.0.2.1",
+        }
+        reads = (
+            "ssh fakepi.test uptime",
+            "ssh -o ConnectTimeout=5 me@FAKEPI.test tail -n 50 x.log | head",
+            "ssh me@192.0.2.1 cat x",
+            'ssh "$HART_PI_SSH" uptime',
+            "H=fakepi.test; ssh $H uptime",
+            "bash -c 'ssh fakepi.test uptime'",
+        )
+        with mock_env(**hosts):
+            for command in reads:
+                for agent in ("panel-tracer", "advisor", ""):
+                    with self.subTest(command=command, agent=agent):
+                        self.assertIn("[ssh-not-read-only] A read-only agent", problem(command, agent))
+                with self.subTest(command=command, agent="process-engineer"):
+                    self.assertEqual(problem(command), "")
+            in_python = "python3 -c \"import subprocess; subprocess.run(['ssh', 'fakepi.test', 'uptime'])\""
+            self.assertTrue(problem(in_python, "panel-tracer").startswith("[host-program]"))
+            for command in ("ssh me@fakewin.test type C:/x.txt", 'ssh "$HART_WIN_SSH" type C:/x.txt'):
+                with self.subTest(command=command):
+                    self.assertEqual(problem(command, "panel-tracer"), "")
+            done = run(SUBAGENT_GUARD, reads[0], str(ROOT), "panel-tracer")
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("name the exact command in your report for the owner to run", done.stderr)
 
     def test_ssh_that_writes_or_opens_a_shell_is_blocked(self) -> None:
         self.assertEqual(start("ssh pi rm -f /tmp/x"), 2)

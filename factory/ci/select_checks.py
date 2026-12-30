@@ -2,7 +2,7 @@
 """The checks a change can break (rerail W2b, step 2): the manifest steps and kept test files to run for a list of paths.
 
     select_checks.py [-z] [--name-status] [--github-output FILE] < paths   the selection, one name per line
-    select_checks.py --kept   the unit test files CI runs, one per line
+    select_checks.py --kept   the unit test files CI runs, then <file>::<class> per kept class of a BY_CLASS file
 
 select(paths) is the kind's base list (factory/ci/kind_base.csv, and for docs the docs-only steps) plus
 every step whose declared reads match a changed path, plus what always runs: the guards, public-text, the
@@ -43,7 +43,12 @@ BASE_CSV = Path(__file__).with_name("kind_base.csv")
 CHECK_SH = ROOT / "factory/check.sh"
 GUARDS_SH = ROOT / "factory/ci/guards.sh"
 ALWAYS_STEPS = ("public-text",)
-ALWAYS_TESTS = ("factory/audit/tests/test_private_hosts.py", "ops/hart-ops/tests/test_requirements_pins.py")
+ALWAYS_TESTS = (
+    "factory/audit/tests/test_private_hosts.py",
+    "ops/hart-ops/tests/test_requirements_pins.py",
+    "tools/hosts/tests/test_deploy_gates_ship.py::LiveCheckoutRuns",
+    "tools/hosts/tests/test_deploy_gates_ship.py::StepsRunAlone",
+)
 RULINGS = "wiki/rulings.toml"
 TEST_PREFIX = "test:"
 STEP_PREFIX = "check:"
@@ -88,19 +93,35 @@ def _classes(test: str) -> list[str]:
 @functools.cache
 def kept() -> tuple[str, ...]:
     """The unit test files CI runs: the ruling enforcers and ALWAYS_TESTS."""
-    tests = dict.fromkeys((*enforcer_tests(), *ALWAYS_TESTS))
+    tests = dict.fromkeys((*enforcer_tests(), *(t.split("::", 1)[0] for t in ALWAYS_TESTS)))
     return tuple(t for t in tests if unit_decls.TEST_FOLDERS.get(t.rpartition("/")[0]))
+
+
+def _kept_classes(test: str) -> list[str]:
+    parts = (entry.split("::") for entry in (*enforcers(ROOT, TEST_PREFIX), *ALWAYS_TESTS))
+    named = {"".join(names[:1]) for path, *names in parts if path == test}
+    found = {name.rpartition(".")[2]: name for name in _classes(test)}
+    if "" in named:
+        return list(found.values())
+    if gone := sorted(named - found.keys()):
+        raise SelectError(f"{test}: no test class {', '.join(gone)}")
+    return [name for cls, name in found.items() if cls in named]
 
 
 @functools.cache
 def units() -> tuple[Unit, ...]:
-    """Every unit job check.sh queues in CI, one per kept file or one per class of a BY_CLASS file."""
+    """Every unit job check.sh queues in CI, one per kept file or one per kept class of a BY_CLASS file."""
     out: list[Unit] = []
     for test in kept():
         folder, _, f = test.rpartition("/")
-        names = _classes(test) if f in _words("BY_CLASS") else [f.removesuffix(".py")]
+        names = _kept_classes(test) if f in _words("BY_CLASS") else [f.removesuffix(".py")]
         out += [Unit(f"{unit_decls.TEST_FOLDERS[folder]} {name}", test) for name in names]
     return tuple(out)
+
+
+def kept_lines() -> list[str]:
+    split = [u for u in units() if u.test.rpartition("/")[2] in _words("BY_CLASS")]
+    return [*kept(), *(f"{u.test}::{u.job.rpartition('.')[2]}" for u in split)]
 
 
 @functools.cache
@@ -222,11 +243,11 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("-z", dest="nul", action="store_true", help="the paths on stdin are NUL-separated")
     ap.add_argument("--name-status", action="store_true", help="stdin is `git diff -z --name-status`: only M narrows")
-    ap.add_argument("--kept", action="store_true", help="print the unit test files CI runs; no stdin")
+    ap.add_argument("--kept", action="store_true", help="print the unit test files and classes CI runs; no stdin")
     ap.add_argument("--github-output", type=Path, help="append only= and names= lines here")
     a = ap.parse_args(argv)
     if a.kept:
-        print("\n".join(kept()))
+        print("\n".join(kept_lines()))
         return 0
     text = sys.stdin.read()
     try:

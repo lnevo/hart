@@ -11,6 +11,8 @@ from typing import NamedTuple
 
 from PIL import Image, ImageDraw, ImageFont
 
+from plan_names import printed
+
 from .kit import (
     ARIAL_BOLD,
     DOT_R,
@@ -23,7 +25,6 @@ from .kit import (
     SHEET_PAD,
     SHEET_W,
     STEP_1LED,
-    SWNUM,
     YARD_BLOCK_H,
     Hooks,
     Point,
@@ -39,9 +40,9 @@ from .kit import (
 
 LABEL_W = 96  # track-label column right of the rails
 LADDER_SLOPE = LADDER_DX_STEP / LADDER_TRACK_GAP  # dx/dy, down-right
-TRACK_NAMES = ("Main West", "Track S-R", "Track S-1", "Track S-2", "Track S-3", "Track S-4", "Main East")
-# Ladder switches (old 100-series ids, printed through SWNUM) and the rail each one sits on.
-LADDER_SWITCHES = ((103, 1), (104, 2), (105, 3), (106, 4))
+# The yard tracks and the ladder's switches, by permanent number, and the rail each one sits on.
+YARD_TRACKS = (("N0104", 1), ("N0100", 2), ("N0101", 3), ("N0102", 4), ("N0103", 5))
+LADDER_SWITCHES = (("N0015", 1), ("N0018", 2), ("N0020", 3), ("N0013", 4))
 
 
 class _Fonts(NamedTuple):
@@ -59,7 +60,7 @@ class _Yard(NamedTuple):
     x_right: float
     turn: Point  # top of the Main East up-diagonal
     me_foot: Point  # foot of the Main East up-diagonal
-    top: Point  # ladder top (switch 103)
+    top: Point  # ladder top, on S-R
     bot: Point  # ladder foot on S-4
     barn_top: Point
     barn_bot: Point
@@ -85,10 +86,10 @@ def _yard() -> _Yard:
     me_dy = ys[6] - ys[2]
     turn = (center_x - me_dy * LADDER_SLOPE / 2, ys[2])
     me_foot = (center_x + me_dy * LADDER_SLOPE / 2, ys[6])
-    # Switch 104 is one LED step east of the Main East turn, not connected to it.
-    x_104 = turn[0] + STEP_1LED
-    top = (x_104 - LADDER_DX_STEP, ys[1])
-    bot = (x_104 + 3 * LADDER_DX_STEP, ys[5])
+    # The ladder's second switch is one LED step east of the Main East turn, not connected to it.
+    x_second = turn[0] + STEP_1LED
+    top = (x_second - LADDER_DX_STEP, ys[1])
+    bot = (x_second + 3 * LADDER_DX_STEP, ys[5])
     barn_x = (x_left + turn[0]) / 2
     return _Yard(
         ys=ys,
@@ -107,11 +108,11 @@ def _yard() -> _Yard:
 
 def _draw_ladder(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -> None:
     _line(draw, g.top, g.bot, w=RAIL_W)
-    for num, row in LADDER_SWITCHES:
+    for number, row in LADDER_SWITCHES:
         y_t = g.ys[row]
         px = _ladder_x_at(g.top, g.bot, y_t)
-        _sw_badge(draw, (px + 36, y_t - 28), str(SWNUM.get(num, num)), fonts.sw)
-        if num != 103:
+        _sw_badge(draw, (px + 36, y_t - 28), printed(number), fonts.sw)
+        if y_t != g.top[1]:
             _dot(draw, (px, y_t), r=DOT_R)
     _dot(draw, g.top, r=DOT_R)
 
@@ -131,11 +132,11 @@ def _draw_main_west(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -> None:
 def _draw_yard_tracks(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -> None:
     """West Lead (S-R) the full width; S-1 … S-4 from the ladder east."""
     _line(draw, (g.x_left, g.lead_y), (g.x_right, g.ys[1]), w=RAIL_W)
-    g.track_label(draw, g.ys[1], TRACK_NAMES[1], fonts.track)
-    for i in range(2, 6):
-        y = g.ys[i]
-        _line(draw, (_ladder_x_at(g.top, g.bot, y), y), (g.x_right, y), w=RAIL_W)
-        g.track_label(draw, y, TRACK_NAMES[i], fonts.track)
+    for number, row in YARD_TRACKS:
+        y = g.ys[row]
+        if y != g.lead_y:
+            _line(draw, (_ladder_x_at(g.top, g.bot, y), y), (g.x_right, y), w=RAIL_W)
+        g.track_label(draw, y, printed(number), fonts.track)
 
 
 def _draw_main_east(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -> None:
@@ -154,12 +155,12 @@ def _draw_main_east(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -> None:
 
 
 def _draw_barn(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -> None:
-    """Barn crossover (Switch 7), West Lead ↔ the raised Main East. Motorised and wired: an LED spot at each end."""
+    """Barn crossover, West Lead ↔ the raised Main East. Motorised and wired: an LED spot at each end."""
     _line(draw, g.barn_top, g.barn_bot, w=RAIL_W)
     _dot(draw, g.barn_top, r=DOT_R)
     _dot(draw, g.barn_bot, r=DOT_R)
     mid_x = (g.barn_top[0] + g.barn_bot[0]) / 2
-    _sw_badge(draw, (mid_x - 40, (g.barn_top[1] + g.barn_bot[1]) / 2), "7", fonts.sw)
+    _sw_badge(draw, (mid_x - 40, (g.barn_top[1] + g.barn_bot[1]) / 2), printed("N0047"), fonts.sw)
     _label(draw, (mid_x, g.barn_bot[1] + 36), "Barn", fonts.cp, anchor="mm")
 
 
@@ -191,13 +192,13 @@ def _draw_engine_terminal(
     _line(draw, (et3_sx, et3_y), (stub_end, et3_y), w=RAIL_W)
     _label(draw, (stub_end - 4, et3_y), "ET-3", et_font, anchor="rm", fill=INK)
 
-    for num, spot, badge_at in (
-        (13, takeoff, (takeoff[0] + 4, lead_y + 30)),
-        (11, (stub_ladder_x(et2_y), et2_y), (stub_ladder_x(et2_y) + 44, et2_y)),
-        (9, spur_on_et2, (spur_on_et2[0] + 12, et3_y + 8)),
+    for number, spot, badge_at in (
+        ("N0024", takeoff, (takeoff[0] + 4, lead_y + 30)),
+        ("N0028", (stub_ladder_x(et2_y), et2_y), (stub_ladder_x(et2_y) + 44, et2_y)),
+        ("N0025", spur_on_et2, (spur_on_et2[0] + 12, et3_y + 8)),
     ):
         _dot(draw, spot, r=DOT_R)
-        _sw_badge(draw, badge_at, str(num), sw_font)
+        _sw_badge(draw, badge_at, printed(number), sw_font)
 
 
 def draw_south_yard(title: str, hooks: Hooks) -> Image.Image:

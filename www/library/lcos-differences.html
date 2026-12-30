@@ -73,7 +73,7 @@
       "use strict";
       var esc = HARTOps.esc;
       var RANK = { Clear: 0, Approach: 1, Stop: 2 };
-      var LEVEL = { 1: "Lower", 2: "Main", 3: "Upper" };
+      var LEVEL = {};  // {level number: name}, from the data's nodes
 
       // The cases of one head where the LCOS lamp is not JMRI's (both as the LCOS aspect that lights the lamp).
       function differing(h) {
@@ -115,8 +115,8 @@
       }
       function byLevel(list) {
         if (!list.length) return '<p class="lcd-empty">None.</p>';
-        return [1, 2, 3].map(function (l) {
-          var hs = list.filter(function (h) { return h.level === l; });
+        return Object.keys(LEVEL).map(function (l) {
+          var hs = list.filter(function (h) { return h.level === +l; });
           return hs.length ? '<div class="lcd-lvl">' + esc(LEVEL[l]) + '</div><div class="lcd-grid">' + hs.map(card).join("") + "</div>" : "";
         }).join("");
       }
@@ -125,6 +125,8 @@
         try {
           await HARTOps.mountChrome("behind-lcos-differences");
           var D = await HARTOps.loadJson("data/lcos-sheets.json");
+          D.nodes.forEach(function (n) { LEVEL[n.level] = n.level_name; });
+          var lowest = +Object.keys(LEVEL)[0];
           var tot = { cases: 0, match: 0, less: 0, more: 0 }, heads = [];
           D.heads.forEach(function (h) {
             tot.cases += h.compare.cases; tot.match += h.compare.match;
@@ -140,10 +142,10 @@
             + "<div><b>" + tot.more + "</b><span>more cautious</span></div>"
             + "<div><b>" + heads.length + "</b><span>heads with a case that differs</span></div>";
           document.getElementById("lcd-src").textContent = "From the signal twin's stored run of " + D.snapshot.date + ".";
-          var staging = less.some(function (h) { return h.level === 1; });
+          var staging = less.some(function (h) { return h.level === lowest; });
           document.getElementById("lcd-lessnote").textContent = less.length
             ? less.map(function (h) { return h.id.replace(/^Mast /, ""); }).join(", ") + ": a less restrictive lamp than JMRI shows, in the rows on orange."
-              + (staging ? "" : " The lower level has none.")
+              + (staging ? "" : " The " + LEVEL[lowest].toLowerCase() + " level has none.")
             : "No head shows a less restrictive lamp than JMRI.";
           document.getElementById("lcd-less").innerHTML = byLevel(less);
           document.getElementById("lcd-more").innerHTML = byLevel(more);

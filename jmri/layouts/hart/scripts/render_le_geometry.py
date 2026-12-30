@@ -34,6 +34,7 @@ class TurnoutRow(TypedDict):
     ident: str
     cen: Point
     block: str
+    blocks: tuple[str, ...]  # each block it lies in: a crossover has one per half
     tn: str
     type: str
 
@@ -70,6 +71,8 @@ TURNOUT_LEGS = (
     ("TURNOUT_C", ("xc", "yc")),
     ("TURNOUT_D", ("xd", "yd")),
 )
+
+TURNOUT_BLOCKS = ("blockname", "blockbname", "blockcname", "blockdname")
 
 
 def number(el: ET.Element, attr: str, default: str | None = None) -> float:
@@ -208,6 +211,7 @@ def _turnouts(le: ET.Element) -> tuple[Legs, list[TurnoutRow]]:
                 "ident": ident,
                 "cen": (number(t, "xcen"), number(t, "ycen")),
                 "block": t.get("blockname") or "",
+                "blocks": tuple(b for a in TURNOUT_BLOCKS if (b := t.get(a))),
                 "tn": t.get("turnoutname") or "",
                 "type": t.get("type") or "",
             }

@@ -73,7 +73,7 @@ import publish_draft as pd  # noqa: E402  DATA, GRAPHS, hartlib paths and the pi
 import device_map_as_built_reader as sdm  # noqa: E402  the lower level band and its blocks
 import strand_keys  # noqa: E402
 from strand_records import LowerLevelMapError  # noqa: E402
-from hartlib.layout import block_lengths, level_devices, railroad, track_names  # noqa: E402
+from hartlib.layout import block_lengths, level_devices, levels, railroad  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 
 if TYPE_CHECKING:
@@ -88,8 +88,8 @@ def anyplan() -> ModuleType:
 
 LENGTHS = block_lengths.PLAN
 PARTS = plan_source.PARTS
-GRAPH = pd.DATA / track_names.PLAN_GRAPHS["lower"]
-MAIN_GRAPH = pd.DATA / track_names.PLAN_GRAPHS["main_upper"]  # main and upper's plan graph
+GRAPH = pd.DATA / levels.PLAN_GRAPHS["lower"]
+MAIN_GRAPH = pd.DATA / levels.PLAN_GRAPHS["main_upper"]  # main and upper's plan graph
 MAIN_UPPER = level_devices.LEVELS
 PLAN = plan_source.PLAN
 CM = 2.54
@@ -586,13 +586,14 @@ def csv_with(
     rows = _read_rows(path)
     parts = parts or {}
     no_id = sorted(
-        {n for n in lengths if ("1", n) not in ids}
+        {n for n in lengths if (levels.LOWER_TEXT, n) not in ids}
         | {n for n, (lv, _i, _s) in main_upper.items() if (lv, n) not in ids},
         key=railroad.natural,
     )
     if no_id:
         raise LengthError(f"blocks with no device ID in the device master: {no_id}")
-    key_of = {n: ("1", ids[("1", n)]) for n in lengths}  # a helix block is the lower level's row
+    lower = levels.LOWER_TEXT
+    key_of = {n: (lower, ids[(lower, n)]) for n in lengths}  # a helix block is the lower level's row
     name_of = {k: n for n, k in key_of.items()}
     lower_level = [r for r in rows if (r["level"], r["id"]) in name_of]
     rest = [r for r in rows if (r["level"], r["id"]) not in name_of]
@@ -617,9 +618,7 @@ def csv_with(
         main_upper.items(), key=lambda kv: (kv[1][0], railroad.natural(kv[0]))
     ):
         key = (level, ids[(level, name)])
-        row = held.get(key) or dict(
-            level=level, id=key[1], note=f"{'main' if level == '2' else 'upper'} level, the plan's length"
-        )
+        row = held.get(key) or dict(level=level, id=key[1], note=f"{levels.NAMES[int(level)]} level, the plan's length")
         rest.append(dict(row, plan_in=f"{inches:.1f}"))
     return _text([{c: r.get(c, "") for c in block_lengths.PLAN_COLUMNS} for r in lower_level + rest])
 

@@ -23,6 +23,7 @@ their content in their own dicts.
 | `hart_pub_helpers.py` | Shared masthead / table helpers; diagram + narrow TT-23 page |
 | `hart_pub_colorkey.py` | The destination-colour key of the crew sheets (`hart_pub_helpers` re-exports it) |
 | `crew_master.py` | Reads the crew master and builds the site and docx views of it (standard library only) |
+| `plan_names.py` | The switch number or track name the station maps print for a permanent number |
 | `crew_schema.py` | Schema check of the crew master: keys, required fields, references, `docx` fields |
 | `build_crew_json.py` | `build()` is the text of `www/data/crew.json`, which `jmri/build/site/site_package.py --tracked` writes; `--check` (the `crew-json` step of `check.sh`) |
 

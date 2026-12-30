@@ -1,5 +1,5 @@
 column,description,type,required,key,refs,values
-level,"2 main, 3 upper: the mast's level.",enum,yes,,,2;3
+level,"The mast's level, main or upper (hartlib.layout.hand_lists.read_mast_nodes stops on the lower level).",int,yes,,jmri/layouts/hart/data/levels.csv:level,
 number,"The mast's permanent number (ADR-033), which finds it whatever id a new plan gives it (hartlib.layout.permanent_numbers.id_now). Empty: found by id.",str,,,jmri/layouts/hart/data/schematic/permanent_numbers.csv:number,
 id,"The mast's device ID (mast:131B:B:east) when the row was written. Listed once.",str,yes,yes,,
 node,"The LCOS node the mast's heads go on, by its node_id (node:west-main-a): build_device_map.py places them on this node only (Nodes.place_mast).",str,yes,,jmri/layouts/hart/data/schematic/lcos_nodes.csv:node_id,

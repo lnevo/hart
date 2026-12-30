@@ -3,13 +3,14 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from hartlib.layout.levels import ALL_LEVELS, SHORT_NAMES
 from portal_nojs_crew import esc
 from portal_nojs_pages import _read
 
 WIRING_REL = Path("behind/wiring.html")
 DATA_REL = "data/wiring-inventory.json"
 MARKER = "<!--wiring-zones-->"
-LEVEL_ORDER = ["Lower", "Main", "Upper"]
+LEVEL_ORDER = [SHORT_NAMES[n] for n in ALL_LEVELS]
 COLUMNS = ("Zone", "Level", "Node", "Switches", "Signals", "Blocks")
 
 
