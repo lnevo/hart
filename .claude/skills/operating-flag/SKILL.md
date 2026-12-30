@@ -1,6 +1,6 @@
 ---
 name: operating-flag
-description: Use when the owner says they are operating or done operating, hands the layout to an agent task or takes it back, when a speed-matching job starts or ends, before running the sensor mimic, when a hook blocks a host or layout action because the operating flag is set, or when asked to run tools/hosts/operating.sh.
+description: Use when the owner starts or stops operating, or hands over the layout. Use when the owner says they are operating or done operating, hands the layout to an agent task or takes it back, when a speed-matching job starts or ends, before running the sensor mimic, when a hook blocks a host or layout action because the operating flag is set, or when asked to run tools/hosts/operating.sh.
 ---
 
 # The Yardmaster flag

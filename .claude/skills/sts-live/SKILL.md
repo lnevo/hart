@@ -1,6 +1,6 @@
 ---
 name: sts-live
-description: Use when an STS change (sts-docker or sts-plugins code, a workflow, or data such as shipments, locations, cars or waybills) must reach the live STS on the Pi, when asked to run pi_sts_update.sh or make sts-pull, when the Mac STS (UAT) must be refreshed from the Pi, or when a job needs the live STS API.
+description: Use when a change to STS, the car-traffic simulator, must reach the live one. Use when an STS change (sts-docker or sts-plugins code, a workflow, or data such as shipments, locations, cars or waybills) must reach the live STS on the Pi, when asked to run pi_sts_update.sh or make sts-pull, when the Mac STS (UAT) must be refreshed from the Pi, or when a job needs the live STS API.
 ---
 
 # Live STS on the Pi

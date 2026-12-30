@@ -1176,81 +1176,13 @@ window.HARTHqFrame.clock();
       <div id="builders">
         <h3>Builders <span class="sc">&middot; each in its own git worktree</span></h3>
         <ul class="row-list">
-          <li id="w-schematic-builder">
-            <div class="row-head">
-              <span class="worker-name">schematic-builder</span>
-              <span class="domain-tag">Layout</span>
-            </div>
-            <span class="row-desc">The schematic and panel build code, Layout Editor scripts and device maps.</span>
-          </li>
-          <li id="w-site-builder">
-            <div class="row-head">
-              <span class="worker-name">site-builder</span>
-              <span class="domain-tag">Site</span>
-            </div>
-            <span class="row-desc">Pages and data of the public website.</span>
-          </li>
-          <li id="w-data-lane">
-            <div class="row-head">
-              <span class="worker-name">data-lane</span>
-              <span class="domain-tag">Operations, Layout, Site, Factory</span>
-            </div>
-            <span class="row-desc">One data-masters job (a master file, its readers and checks).</span>
-          </li>
-          <li id="w-docs-keeper">
-            <div class="row-head">
-              <span class="worker-name">docs-keeper</span>
-              <span class="domain-tag">Factory, Documents</span>
-            </div>
-            <span class="row-desc">The wiki, project pages, decision records and documents; no code or data.</span>
-          </li>
-          <li id="w-tool-fixer">
-            <div class="row-head">
-              <span class="worker-name">tool-fixer</span>
-              <span class="domain-tag">Factory, Control, Layout</span>
-            </div>
-            <span class="row-desc">Refactors that change no behaviour, and fixes to repository tools and checks.</span>
-          </li>
-          <li id="w-process-engineer">
-            <div class="row-head">
-              <span class="worker-name">process-engineer</span>
-              <span class="domain-tag">Factory</span>
-            </div>
-            <span class="row-desc">The agent and automated-check process: hooks and make commands.</span>
-          </li>
+<!--sm:builders--><!--/sm-->
         </ul>
       </div>
       <div id="readonly">
         <h3>Read-only help <span class="sc">&middot; changes nothing</span></h3>
         <ul class="row-list">
-          <li id="w-panel-tracer">
-            <div class="row-head"><span class="worker-name">panel-tracer</span></div>
-            <span class="row-desc">Why a signal stays red, why a dispatcher desk shows a block wrong, where a device name comes from.</span>
-          </li>
-          <li id="w-finding-verifier">
-            <div class="row-head"><span class="worker-name">finding-verifier</span></div>
-            <span class="row-desc">Checks one claimed bug against the code before it is fixed; answers <code>CONFIRMED</code>, <code>PLAUSIBLE</code> or <code>WRONG</code>.</span>
-          </li>
-          <li id="w-repo-auditor">
-            <div class="row-head"><span class="worker-name">repo-auditor</span></div>
-            <span class="row-desc">Repository health: dead code, stale documents, duplication.</span>
-          </li>
-          <li id="w-site-reviewer">
-            <div class="row-head"><span class="worker-name">site-reviewer</span></div>
-            <span class="row-desc">Reviews the public website through one lens: UX, first-time reader, historian, designer, writer or security.</span>
-          </li>
-          <li id="w-voice-reviewer">
-            <div class="row-head"><span class="worker-name">voice-reviewer</span></div>
-            <span class="row-desc">Reviews any text against the writing rules.</span>
-          </li>
-          <li id="w-archive-researcher">
-            <div class="row-head"><span class="worker-name">archive-researcher</span></div>
-            <span class="row-desc">Railroad and local history: photos, sources, plant history.</span>
-          </li>
-          <li id="w-advisor">
-            <div class="row-head"><span class="worker-name">advisor</span></div>
-            <span class="row-desc">A second opinion on one small, hard problem.</span>
-          </li>
+<!--sm:readonly--><!--/sm-->
         </ul>
       </div>
     </div>
@@ -1279,66 +1211,7 @@ window.HARTHqFrame.clock();
     </div>
     <p class="intro">Skills are written procedures, loaded only when the situation calls for one.</p>
     <ul class="trigger-list">
-      <li id="skill-advisor">
-        <span class="trigger-when"><span class="when-prefix">When</span>A small but hard problem needs a deeper opinion before the owner decides or code is written</span>
-        <span class="skill-pill">advisor</span>
-      </li>
-      <li id="skill-cloud-engineer">
-        <span class="trigger-when"><span class="when-prefix">When</span>A session is a cloud engineer, or a lead orders a one-job cloud session or a Windows job</span>
-        <span class="skill-pill">cloud-engineer</span>
-      </li>
-      <li id="skill-coordinate">
-        <span class="trigger-when"><span class="when-prefix">When</span>The owner says go on a plan, a job is split across agents, or a pull request is about to land</span>
-        <span class="skill-pill">coordinate</span>
-      </li>
-      <li id="skill-dashboard">
-        <span class="trigger-when"><span class="when-prefix">When</span>The owner asks for status or an ETA, a lane is blocked, a report card is scored, or the status portal looks wrong</span>
-        <span class="skill-pill">dashboard</span>
-      </li>
-      <li id="skill-deploy">
-        <span class="trigger-when"><span class="when-prefix">When</span>Live files changed and must reach the layout computers or the website, or a deploy failed</span>
-        <span class="skill-pill">deploy</span>
-      </li>
-      <li id="skill-operating-flag">
-        <span class="trigger-when"><span class="when-prefix">When</span>The owner starts or stops operating, or the layout is handed to an agent task or taken back</span>
-        <span class="skill-pill">operating-flag</span>
-      </li>
-      <li id="skill-ops-pull">
-        <span class="trigger-when"><span class="when-prefix">When</span>Car moves, train state or the locomotive roster changed on the live railroad and must be saved</span>
-        <span class="skill-pill">ops-pull</span>
-      </li>
-      <li id="skill-owner-preview">
-        <span class="trigger-when"><span class="when-prefix">When</span>The owner asks to see a page or mockup, or is on the phone</span>
-        <span class="skill-pill">owner-preview</span>
-      </li>
-      <li id="skill-panel-approval">
-        <span class="trigger-when"><span class="when-prefix">When</span>A panel, dispatcher desk, schematic or new look is ready for the owner's approval</span>
-        <span class="skill-pill">panel-approval</span>
-      </li>
-      <li id="skill-panelpro">
-        <span class="trigger-when"><span class="when-prefix">When</span>PanelPro must be quit or started, around a deploy or an approval</span>
-        <span class="skill-pill">panelpro</span>
-      </li>
-      <li id="skill-session-lifecycle">
-        <span class="trigger-when"><span class="when-prefix">When</span>"Are you done?", "what are you running?", a hand-off to another session, or before <code>/clear</code></span>
-        <span class="skill-pill">session-lifecycle</span>
-      </li>
-      <li id="skill-signals">
-        <span class="trigger-when"><span class="when-prefix">When</span>Anything about signals: mast placement, names, signal logic, signal heads</span>
-        <span class="skill-pill">signals</span>
-      </li>
-      <li id="skill-sts-live">
-        <span class="trigger-when"><span class="when-prefix">When</span>A change to STS (the car-traffic simulator) must reach the live one</span>
-        <span class="skill-pill">sts-live</span>
-      </li>
-      <li id="skill-tables-pull">
-        <span class="trigger-when"><span class="when-prefix">When</span>A Store in PanelPro changed the layout tables, or a deploy stops because the tables changed</span>
-        <span class="skill-pill">tables-pull</span>
-      </li>
-      <li id="skill-whats-left">
-        <span class="trigger-when"><span class="when-prefix">When</span>"What is left?", and at the end of a hand-off</span>
-        <span class="skill-pill">whats-left</span>
-      </li>
+<!--sm:skills--><!--/sm-->
     </ul>
     <div id="commands">
       <h3>Commands &amp; automatic gates (not skills)</h3>
