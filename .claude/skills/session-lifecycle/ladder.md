@@ -22,7 +22,7 @@ One hand-off at a time: the lead first, then the Superintendent, then the desk. 
 
 ## Clear and return, every role
 
-Every session on the Mac clears itself (the cloud and Windows Engineers: [cloud-engineer](../cloud-engineer/SKILL.md)): `make clear-self` as the last action of a turn, and the waiter types `/clear` once the session is idle. The cleared session reads its state home and takes its role back ([`clear-session.md`](clear-session.md)). No owner action and no peer is needed. Another session runs `make clear-session` only for a stuck session. A rule for one night never goes in a skill.
+Every session on the Mac clears itself (the Cloud Engineer: [cloud-engineer](../cloud-engineer/SKILL.md)): `make clear-self` as the last action of a turn, and the waiter types `/clear` once the session is idle. The cleared session reads its state home and takes its role back ([`clear-session.md`](clear-session.md)). No owner action and no peer is needed. Another session runs `make clear-session` only for a stuck session. A rule for one night never goes in a skill.
 
 ## What /instructor checks
 
