@@ -149,7 +149,6 @@ HARTLIB_PARTS = {
     "jmri_bean": "tables_build",
     "startup_logixng": "tables_build",
     "tables_sml": "tables_build",
-    "tables_roundtrip": "tables_build",
     "sts_rows": "operations",
 }
 HARTLIB_OTHER = {

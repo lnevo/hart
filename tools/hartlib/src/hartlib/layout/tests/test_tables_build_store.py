@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import difflib
 import shutil
 import sys
 import tempfile
@@ -17,11 +18,20 @@ from hartlib.layout import (  # noqa: E402
     tables,
     tables_build as tb,
     tables_normal,
-    tables_roundtrip,
     tables_sections as ts,
     tables_sml,
 )
 from tables_build_fixtures import STORE  # noqa: E402
+
+
+def differences(store: bytes, generated: bytes) -> list[str]:
+    """[] when a Store and the generated tables are the same bytes once both are normalised; else a unified diff."""
+    sides = []
+    for data in (generated, store):
+        doc = tables.loads(data)
+        tables_normal.normalise_store(doc.root)
+        sides.append(doc.tobytes().decode("utf-8").splitlines())
+    return list(difflib.unified_diff(*sides, lineterm="", n=1))
 
 
 class Discovered(unittest.TestCase):
@@ -153,37 +163,14 @@ class RoundTrip(unittest.TestCase):
 
     def test_a_store_of_the_generated_file_normalises_to_its_bytes(self) -> None:
         generated = paths.REPO_TABLES_XML.read_bytes()
-        self.assertEqual([], tables_roundtrip.roundtrip_differences(self.store_of(generated), generated))
+        self.assertEqual([], differences(self.store_of(generated), generated))
 
     def test_a_changed_store_is_shown(self) -> None:
         generated = paths.REPO_TABLES_XML.read_bytes()
         store = self.store_of(generated).replace(b"<userName>Clock running</userName>", b"<userName>Clock</userName>")
-        diff = tables_roundtrip.roundtrip_differences(store, generated)
+        diff = differences(store, generated)
         self.assertIn("-      <userName>Clock running</userName>", diff)
         self.assertIn("+      <userName>Clock</userName>", diff)
-
-    def test_the_report_fails_a_staging_block_with_no_derived_path(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            store, counts = Path(tmp) / "store.xml", Path(tmp) / "paths.tsv"
-            store.write_bytes(self.store_of(paths.REPO_TABLES_XML.read_bytes()))
-            counts.write_text("IB1\tOS Switch 13\t3\nIB3\tTrack Scale\t0\n", encoding="utf-8")
-            ok, lines = tables_roundtrip.roundtrip_report(store, counts, paths.REPO_TABLES_XML)
-            self.assertFalse(ok)
-            self.assertTrue(
-                any(
-                    line.startswith("FAIL: lower level blocks with no derived path: ") and "IB3" in line
-                    for line in lines
-                ),
-                lines,
-            )
-            self.assertTrue(
-                any(line.startswith("ok: the Store and the generated tables.xml are the same bytes") for line in lines),
-                lines,
-            )
-            self.assertEqual("FAIL: the PanelPro round trip does not give the generated tables.xml back", lines[-1])
-            counts.write_text("IB1 broken\n", encoding="utf-8")
-            with self.assertRaisesRegex(tb.TablesBuildError, "line 1 is not"):
-                tables_roundtrip.roundtrip_report(store, counts, paths.REPO_TABLES_XML)
 
 
 PANEL = (
@@ -203,7 +190,7 @@ class PanelRewrites(unittest.TestCase):
     """normalise_panel: each rewrite a PanelPro Store makes to the panel compares equal, and nothing more does."""
 
     def same(self, store: str) -> list[str]:
-        return tables_roundtrip.roundtrip_differences(store.encode(), PANEL.encode())
+        return differences(store.encode(), PANEL.encode())
 
     def test_window_state(self) -> None:
         self.assertEqual(

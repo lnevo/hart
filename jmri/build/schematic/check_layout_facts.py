@@ -13,7 +13,7 @@ Layout Editor (tables.xml)
   - the stored block paths: the closed leg needs Closed or no setting, the thrown
     leg Thrown, and neither may be reached with the other setting. The generated tables.xml stores none (ADR-029:
     JMRI derives them from the panel on load), so this part runs only on a tables file that stores them (--tables,
-    a PanelPro Store: tools/hosts/run_panelpro_roundtrip.sh runs it on its Store);
+    a PanelPro Store);
   - a crossover's legs against the panel's track: its OS block one half, its thrown leg the other half, its closed
     leg a block the track reaches from that half (check_crossover_legs; plain turnouts by continuing sense above).
 CATS desks (HART_CTC.xml, HART_ABS.xml: the live desks, generated from the schematic since the CATS cut-over)
