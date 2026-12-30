@@ -8,9 +8,8 @@
     python3 factory/repo/orient.py --short      worktrees in progress and one Overlap line, no network (the
                                              session-start hook)
 
-The projects' Lead lines are read from the main checkout's pages and those of live worktrees only (queue_trees); they
-and the Overlap list leave out a worktree outside .claude/worktrees/ unless a running session holds it (at_home), so
-a stale copy in an old or another session's worktree gives no warning.
+The projects' leads and the waiting jobs come from the job records (job_record.py). The Overlap list leaves out a
+worktree outside .claude/worktrees/ unless a running session holds it (at_home), so a stale copy gives no warning.
 
 A worktree is in progress when its commit has commits not on origin/main, or a running Claude Code session holds
 its lock (factory/agent/worktree_list.py reads the lock). The full view fetches origin/main first (a failed fetch says so
@@ -34,6 +33,7 @@ import os
 import re
 import subprocess
 import sys
+import textwrap
 from collections.abc import Callable, Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -50,14 +50,14 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/repo", "factory/agent")
 from orient_overlap import OverlapError, ahead_counts, full_lines, overlap_report, parse_prs  # noqa: E402
 from orient_overlap import short_line, statuses_cached, worktree_status  # noqa: E402
-from orient_pages import Coordinator, closed_pages, queue_holders  # noqa: E402
 import orient_deploy  # noqa: E402
 from orient_deploy import BASE, GIT_TIMEOUT, first_line, summarize_deploy  # noqa: E402
 import events  # noqa: E402
 import git_cmd  # noqa: E402
 import owner_notify  # noqa: E402
 import tab_title  # noqa: E402
-import orient_desk  # noqa: E402
+import job_record  # noqa: E402
+import project_pages  # noqa: E402
 from decisions import orient_lines as answer_lines  # noqa: E402
 import housekeeping  # noqa: E402
 from housekeeping import failed_steps, main_state  # noqa: E402
@@ -197,72 +197,35 @@ LEADS_NONE = "Leads: none named"
 
 
 def at_home(t: Tree) -> bool:
-    """Whether a worktree counts for the leads and the overlap list: any under the main checkout's WORKTREES; one
+    """Whether a worktree counts for the overlap list: any under the main checkout's WORKTREES; one
     elsewhere only with a running session's lock, commits not on origin/main (or an unknown count) or changes."""
     home = os.path.realpath(ROOT_MAIN / WORKTREES)
     if os.path.realpath(t.path).startswith(home + os.sep) or t.lock == "session running":
         return True
-    return t.ahead is None or t.ahead > 0 or pages_changed(t, everywhere=True)
-
-
-def pages_changed(t: Tree, everywhere: bool = False) -> bool:
-    """Uncommitted or untracked changes under wiki/projects/ (anywhere with `everywhere`); unreadable counts as yes."""
     try:
-        paths = worktree_status(t.path)
+        return t.ahead is None or t.ahead > 0 or bool(worktree_status(t.path))
     except OverlapError:
         return True
-    return any(everywhere or p.startswith(f"{PROJECTS.as_posix()}/") for p in paths)
 
 
-def queue_trees(trees: list[Tree]) -> list[Tree]:
-    """The copies of wiki/projects/ the leads are read from: the main checkout's, and each at_home worktree's with a running
-    session's lock, commits not on origin/main (or an unknown count) or changes under wiki/projects/."""
-    rest = [t for t in trees[1:] if os.path.isdir(t.path) and at_home(t)]
-    quick = {t.path for t in rest if t.lock == "session running" or t.ahead is None or t.ahead > 0}
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        changed = dict(zip([t.path for t in rest], pool.map(lambda t: t.path in quick or pages_changed(t), rest)))
-    return trees[:1] + [t for t in rest if changed[t.path]]
-
-
-def read_queue(trees: list[Tree]) -> tuple[list[Coordinator], list[str]]:
-    """The projects' leads, each once (not a worktree's copy of a page main has closed), and the warning lines."""
-    main = [t for t in trees if same_path(t.path, str(ROOT_MAIN))]
-    if not main:
-        raise OrientError(f"the main checkout {ROOT_MAIN} is not in the worktree list")
-    found: tuple[list[Coordinator], list[str]] = queue_holders(
-        [(Path(t.path) / PROJECTS, short_path(t.path)) for t in main + [t for t in trees if t is not main[0]]],
-        lambda names, main_status: closed_on_main(main[0].path, names, main_status),
-    )
-    return found
-
-
-def closed_on_main(main: str, names: set[str], main_status: dict[str, str | None]) -> tuple[set[str], str]:
-    try:
-        return closed_pages(
-            names,
-            main_status,
-            lambda: git(
-                "ls-tree",
-                "--name-only",
-                BASE,
-                f"{PROJECTS.as_posix()}/",
-                f"archive/history/{PROJECTS.as_posix()}/",
-                cwd=main,
-            ),
-            lambda path: git("show", f"{BASE}:{path}", cwd=main),
-        ), ""
-    except OrientError as err:
-        return set(), f"  warning: worktree Lead lines counted unchecked: {err}"
-
-
-def queue_lines(trees: list[Tree]) -> list[str]:
-    """ "Leads: <project> <name>, since <time>; ...", or LEADS_NONE, then the warnings."""
-    holders, warnings = read_queue(trees)
-    if not holders:
-        return [LEADS_NONE, *warnings]
+def lead_lines() -> list[str]:
+    """ "Leads: <project> <name>, since <time>; ...", or LEADS_NONE, then the active pages with no lead."""
+    found = job_record.leads()
     live = tab_title.live_records()  # why: D1214-7363; the title the owner reads, with the [ref] the desk addresses
-    shown = [f"{Path(c.page).stem} {tab_title.label(c.name, True, live)}, since {c.since}" for c in holders]
-    return ["Leads: " + "; ".join(shown), *warnings]
+    shown = [
+        f"{x.words(x.project)} {tab_title.label(x.name, True, live)}, since {job_record.local(x.since):%Y-%m-%d %H:%M}"
+        for x in found
+    ]
+    lone = sorted(project_pages.active(ROOT_MAIN).keys() - {x.project for x in found})
+    return ["Leads: " + "; ".join(shown) if shown else LEADS_NONE] + [
+        f"  warning: wiki/projects/{slug}.md is active with no lead; make takeover PROJECT={slug}" for slug in lone
+    ]
+
+
+def waiting_section(limit: int | None) -> list[str]:
+    rows = job_record.waiting_lines(job_record.records()[0])
+    out = [f"Waiting jobs ({len(rows)}; make jobs)" + (":" if rows else ": none")]
+    return out + capped([f"  {row}" for row in rows], limit)
 
 
 def short_path(path: str) -> str:
@@ -364,7 +327,7 @@ def capped(lines: list[str], limit: int | None) -> list[str]:
     return lines[:limit] + [f"  and {len(lines) - limit} more: make orient"]
 
 
-@statuses_cached  # why: the leads and the overlap list read the same git status of each worktree
+@statuses_cached  # why: at_home and the overlap list read the same git status of each worktree
 def report(short: bool, here: str) -> list[str]:
     """The report's lines. The local parts come first, so a failure to read the worktrees stops the run before any
     network call starts; the full view then asks gh, the hosts and the flag side by side."""
@@ -385,7 +348,7 @@ def report(short: bool, here: str) -> list[str]:
     out += [note] if (note := main_job.result()) else []
     out += failed_steps(HOUSEKEEPING_LAST)
     out += answer_lines(branch=next((t.branch or "" for t in trees if same_path(t.path, here)), ""), short=short)
-    out += queue_lines(queue_trees(trees)) + orient_desk.desk_lines()
+    out += lead_lines() + waiting_section(limit)
     out += capped(missing, limit)
     out += busy_section(trees, busy, prs, here, limit)
     pr_files = parse_prs(prs)
@@ -484,7 +447,7 @@ def main_red_lines(
     if not red or green():
         return []
     return [
-        f"Main is red ({orient_desk.short(red, 80)}) and no open PR says so: fix it in a PR whose body has "
+        f"Main is red ({textwrap.shorten(red, 80, placeholder='...')}) and no open PR says so: fix it in a PR whose body has "
         "Fixes main red: <run URL>"
     ]
 

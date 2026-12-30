@@ -1,37 +1,18 @@
-"""The Markdown half of factory/repo/orient.py: the Lead line's form, and reading a project page's Status and Lead
-lines outside code fences and HTML comments (parse_page). orient.py imports it from their shared folder;
-it imports nothing of the repo."""
+"""A project page's Status line, read outside code fences and HTML comments (parse_page). It imports nothing of the repo."""
 
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterator
-from dataclasses import dataclass, field
-from datetime import datetime
-from pathlib import Path
+from collections.abc import Iterator
+from typing import NamedTuple
 
 STATUS = re.compile(r"^Status:\s*(\S.*)$")
 FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
-# why: one lead per project (multi-lead.md); the old Coordinator form is not read
-LEAD = re.compile(r"^Lead: (?P<name>[^,]+?), since (?P<since>\d{4}-\d{2}-\d{2} \d{2}:\d{2})\s*$")
-LEAD_LIKE = re.compile(r"^\s*(?:[-*+>]\s*)*(?:\*\*|__)?Lead\s*(?::|(?:\*\*|__)\s*:)")
-LEAD_FORMAT = "Lead: <session name>, since YYYY-MM-DD HH:MM"
 
 
-@dataclass(frozen=True)
-class Coordinator:
-    page: str  # file name in wiki/projects/
-    line: int
-    name: str
-    since: str
-
-
-@dataclass
-class Page:
+class Page(NamedTuple):
     status: str | None  # first word of the Status line, lower case; None when the page has none
     status_line: int | None  # 1-based
-    coordinators: list[Coordinator] = field(default_factory=list)
-    queue_problems: list[tuple[int, str]] = field(default_factory=list)  # Lead lines that name no lead
 
 
 # ---------------------------------------------------------------- Markdown
@@ -91,112 +72,8 @@ def comment_start(text: str) -> int:
             pos = span.end()
 
 
-def parse_page(name: str, text: str) -> Page:
-    """The page's Status and its Lead lines, with a problem in queue_problems for each Lead line that is malformed or
-    not directly under the Status line, and for a lead on a page that is not active."""
-    lines = list(readable_lines(text))
-    page = Page(None, None)
-    under = set()  # line numbers directly under the Status line (the run of Lead lines that follows it)
-    for i, (no, line) in enumerate(lines):
-        m = STATUS.match(line)
-        if m and page.status is None:
-            page.status, page.status_line = m.group(1).split()[0].lower(), no
-            j = i + 1
-            while j < len(lines) and lines[j][0] == lines[j - 1][0] + 1 and LEAD_LIKE.match(lines[j][1]):
-                under.add(lines[j][0])
-                j += 1
-    for no, line in lines:
-        if LEAD_LIKE.match(line):
-            coordinator_line(page, name, no, line, no in under)
-    if page.coordinators and page.status != "active":
-        for c in page.coordinators:
-            page.queue_problems.append(
-                (
-                    c.line,
-                    f"Lead {c.name} on a page whose Status is "
-                    f"{page.status or 'missing'}, not active: it leads nothing; remove it",
-                )
-            )
-        page.coordinators = []
-    return page
-
-
-def coordinator_line(page: Page, name: str, no: int, line: str, under_status: bool) -> None:
-    """Add a Lead line to the page, or its problem."""
-    if not under_status:
-        page.queue_problems.append((no, "Lead line not directly under the Status line"))
-        return
-    m = LEAD.match(line)
-    if not m:
-        page.queue_problems.append((no, f"malformed Lead line; the form is: {LEAD_FORMAT}"))
-        return
-    try:
-        datetime.strptime(m.group("since"), "%Y-%m-%d %H:%M")
-    except ValueError:
-        page.queue_problems.append((no, f"Lead's time {m.group('since')!r} is not a real date and time"))
-        return
-    page.coordinators.append(Coordinator(name, no, m.group("name").strip(), m.group("since")))
-
-
-def queue_holders(
-    folders: list[tuple[Path, str]], closed: Callable[[set[str], dict[str, str | None]], tuple[set[str], str]]
-) -> tuple[list[Coordinator], list[str]]:
-    held: list[tuple[int, Coordinator]] = []
-    main_status: dict[str, str | None] = {}
-    problems: list[tuple[int, str, tuple[str, int, str], str]] = []
-    for i, (folder, label) in enumerate(folders):
-        if not folder.is_dir():
-            continue
-        for page_path in sorted(folder.glob("*.md")):
-            try:
-                page = parse_page(page_path.name, page_path.read_text(encoding="utf-8"))
-            except (OSError, UnicodeDecodeError):
-                continue
-            if i == 0:
-                main_status[page_path.name] = page.status
-            held += [(i, c) for c in page.coordinators]
-            problems += [
-                (
-                    i,
-                    page_path.name,
-                    (page_path.name, no, msg),
-                    f"  warning: wiki/projects/{page_path.name}:{no} in {label}: {msg}",
-                )
-                for no, msg in page.queue_problems
-            ]
-    names = {c.page for i, c in held if i} | {name for i, name, _, _ in problems if i}
-    shut, problem = closed(names, main_status) if names else (set(), "")
-    found: dict[str, Coordinator] = {}
-    for i, c in held:
-        # why: one lead per page; mid-takeover main keeps the old line and the takeover's copy the newer one
-        if (i == 0 or c.page not in shut) and (c.page not in found or c.since > found[c.page].since):
-            found[c.page] = c
-    warnings: dict[tuple[str, int, str], str] = {}
-    for i, name, key, text in problems:
-        if i == 0 or name not in shut:
-            warnings.setdefault(key, text)
-    led = {c.page for c in found.values()}
-    # why: with one lead per project an active page with nobody on it is that page's warning, not a merge stop
-    lone = [
-        f"  warning: wiki/projects/{name} is active with no Lead line; make takeover PROJECT={name[:-3]}"
-        for name, status in sorted(main_status.items())
-        if status == "active" and name not in led
-    ]
-    return sorted(found.values(), key=lambda c: (c.page, c.since)), list(warnings.values()) + lone + (
-        [problem] if problem else []
-    )
-
-
-def closed_pages(
-    names: set[str], main_status: dict[str, str | None], listing: Callable[[], str], show: Callable[[str], str]
-) -> set[str]:
-    shut: set[str] = set()
-    listed: set[str] | None = None
-    for name in sorted(n for n in names if main_status.get(n) != "active"):
-        listed = set(listing().splitlines()) if listed is None else listed
-        path = f"wiki/projects/{name}"
-        if path in listed and parse_page(name, show(path)).status == "active":
-            continue
-        if name in main_status or path in listed or f"archive/history/{path}" in listed:
-            shut.add(name)
-    return shut
+def parse_page(text: str) -> Page:
+    for no, line in readable_lines(text):
+        if m := STATUS.match(line):
+            return Page(m.group(1).split()[0].lower(), no)
+    return Page(None, None)

@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""make close-project: a done project drops its Lead line, ETAs and home link (wiki/projects/ux-eight.md, U-L7)."""
+"""make close-project: a done project drops its leads, ETAs and home link (wiki/projects/ux-eight.md, U-L7)."""
 
 from __future__ import annotations
 
@@ -13,11 +13,12 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
+from hartlib.core.paths import main_checkout  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/repo", root=hartlib.root.find_root(__file__))
 import events  # noqa: E402
 import home_projects  # noqa: E402
-from lead_takeover import is_main_checkout  # noqa: E402
+import job_record  # noqa: E402
 import orient_pages  # noqa: E402
 from project_pages import PROJECTS, ROOT, LaneError, page_text, require_project  # noqa: E402
 
@@ -94,18 +95,14 @@ def retro_problems(text: str) -> list[str]:
 
 
 def closed_text(text: str, day: date) -> str:
-    page = orient_pages.parse_page("page.md", text)
+    page = orient_pages.parse_page(text)
     if page.status_line is None:
         raise LaneError("the page has no Status line to mark done")
     lines = text.splitlines(keepends=True)
     if page.status != "done":
         end = "\n" if lines[page.status_line - 1].endswith("\n") else ""
         lines[page.status_line - 1] = f"Status: done ({day:%Y-%m-%d}){end}"
-    # why: a done page has no lead (orient_pages); the lines directly under Status hold its Lead line
-    under = page.status_line
-    while under < len(lines) and orient_pages.LEAD_LIKE.match(lines[under]):
-        under += 1
-    return "".join(lines[: page.status_line] + lines[under:])
+    return "".join(lines)
 
 
 HOME = home_projects.HOME
@@ -117,7 +114,7 @@ def close(
     now: datetime | None = None,
     retro: str = "",
 ) -> list[str]:
-    if is_main_checkout(root):
+    if main_checkout(root).resolve() == root.resolve():
         raise LaneError("the main checkout is read-only: run make close-project in a worktree (make wt TOPIC=...)")
     now = now or events.now()
     path = root / PROJECTS / f"{slug}.md"
@@ -125,7 +122,7 @@ def close(
     # why: a page already done was closed before the retro rule; it is left as it is
     # why: with no RETRO= reason, a retro the page holds anyway is still checked; a page without one closes
     asked = bool(retro) or retro_parts(text) is not None
-    if orient_pages.parse_page("page.md", text).status != "done" and asked and (problems := retro_problems(text)):
+    if orient_pages.parse_page(text).status != "done" and asked and (problems := retro_problems(text)):
         raise LaneError(
             f"{PROJECTS}/{slug}.md needs a retro before it closes: "
             + "; ".join(problems)
@@ -140,23 +137,20 @@ def close(
         raise LaneError(f"the project event was not logged, so nothing changed: {err}") from err
     if new != text:
         path.write_text(new, encoding="utf-8")
+    job_record.end_leads(slug)
     try:  # why: clean-merges CM-5b; the Active projects line is generated from the pages' Status lines
         home_changed = home_projects.write(root)
     except home_projects.HomeError as err:
         raise LaneError(f"the page is closed but {HOME} was not rewritten: {err}") from err
     return [
-        f"{slug}: done; its ETAs ended",
+        f"{slug}: done; its leads and ETAs ended",
         *(
             []
             if asked
             else [f"  no retro asked (RETRO= miss, incident or owner asks for one): lessons go in {LESSONS}"]
         ),
         f"  {PROJECTS}/{slug}.md: "
-        + (
-            "Status done, no Lead line; it ships with this worktree's PR"
-            if new != text
-            else "already done with no Lead line"
-        ),
+        + ("Status done; it ships with this worktree's PR" if new != text else "already done"),
         f"  {HOME}: "
         + ("Active projects line rewritten from the pages" if home_changed else "Active projects line already current"),
     ]
@@ -174,7 +168,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     try:
         lines = close(require_project(args.project), retro=args.retro)
-    except LaneError as err:
+    except (LaneError, OSError) as err:
         print(f"close-project: {err}", file=sys.stderr)
         return 2
     print("\n".join(lines))

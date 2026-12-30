@@ -299,16 +299,6 @@ class FewGitCallsTest(OrientRepo):
         self.assertTrue(any(line.startswith("Overlap:") for line in out), out)
         self.assertIsNone(OV.STATUS_CACHE)
 
-    def test_pages_changed_reads_the_cached_status(self):
-        OV.STATUS_CACHE = {}
-        self.addCleanup(setattr, OV, "STATUS_CACHE", None)
-        (self.e / "wiki/projects").mkdir(parents=True)
-        (self.e / "wiki/projects/p.md").write_text("Status: active\n")
-        tree = next(t for t in OR.read_trees(WT) if t.path == str(self.e))
-        self.assertTrue(OR.pages_changed(tree))
-        self.assertTrue(OR.pages_changed(tree, everywhere=True))
-        self.assertFalse(OR.pages_changed(next(t for t in OR.read_trees(WT) if t.path == str(self.a))))
-
 
 if __name__ == "__main__":
     unittest.main()

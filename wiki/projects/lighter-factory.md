@@ -1,7 +1,6 @@
 # Lighter factory
 
 Status: active (2026-12-29)
-Lead: the session that was Superintendent (rules, controls, tests); the Chief Engineer window (ways of working); the former Dispatcher window (railroad data, website split)
 Goal: A smaller factory that gets in the way less, and railroad tooling that is generic with the layout's facts kept in data, without starting over.
 
 ## Why

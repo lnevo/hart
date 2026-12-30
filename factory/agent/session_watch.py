@@ -20,13 +20,13 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 from hartlib.core.paths import main_checkout  # noqa: E402
 
-hartlib.root.use("factory/agent")
+hartlib.root.use("factory/agent", "factory/repo")
 import clear_session  # noqa: E402
 import context_monitor  # noqa: E402
+import job_record  # noqa: E402
 import pr_owner  # noqa: E402
 import pr_unlanded  # noqa: E402
 import session_inbox  # noqa: E402
-import session_line  # noqa: E402
 import session_registry  # noqa: E402
 from context_monitor import base_dir, parse_at, read_json  # noqa: E402
 
@@ -67,7 +67,6 @@ class Alert:
 class Ctx:
     base: Path
     now: datetime
-    root: Path = field(default_factory=lambda: hartlib.root.REPO_ROOT)
     sessions: list[Session] = field(default_factory=list)
     state: dict[str, Any] = field(default_factory=dict)
     gh: Callable[[], list[dict[str, Any]]] = lambda: pr_unlanded.list_open(GH_TIMEOUT)
@@ -106,21 +105,21 @@ def desk_holders(base: Path) -> dict[str, str]:
 NAME_ROLES = {"dispatcher": DESK, "desk": DESK, "superintendent": SUPER}
 
 
-def role_of(name: str, holders: dict[str, str], leads: list[str]) -> str:
+def role_of(name: str, holders: dict[str, str], leads: bool) -> str:
     slug = session_inbox.slug(name)
     if role := holders.get(slug) or NAME_ROLES.get(slug):
         return role
     return "lead" if leads or slug.endswith("-lead") else "other"
 
 
-def live_sessions(base: Path, now: datetime, root: Path, registry: Path | None = None) -> list[Session]:
+def live_sessions(base: Path, now: datetime, registry: Path | None = None) -> list[Session]:
     events = event_states(Path(os.environ.get("HART_SESSION_EVENTS") or base / "session-events.log"))
     entries = {}
     for f in (registry or session_registry.sessions_dir()).glob("*.json"):
         data = read_json(f)
         if isinstance(data, dict) and isinstance(data.get("sessionId"), str):
             entries[data["sessionId"]] = data
-    holders, out = desk_holders(base), []
+    holders, leads, out = desk_holders(base), job_record.leads(), []
     for f in sorted((base / "statusline").glob("*.json")):
         data = read_json(f)
         reading = data.get("*") if isinstance(data, dict) else None
@@ -135,8 +134,8 @@ def live_sessions(base: Path, now: datetime, root: Path, registry: Path | None =
         pid = int(entry.get("pid") or 0)
         if known[1] == "ended" or not name or name == "-" or (entry and not session_registry.alive(pid)):
             continue
-        leads = session_line.lead_of({name}, root / session_line.PAGES)
-        role = role_of(name, holders, leads)
+        ids = session_registry.lineage(f.stem)
+        role = role_of(name, holders, any(x.of(ids, {name}) for x in leads))
         out.append(Session(f.stem, name, role, reading["pct"], pid))
     return out
 
@@ -305,7 +304,7 @@ def main(argv: list[str] | None = None) -> int:
     now = datetime.now().astimezone().replace(microsecond=0)
     state = read_json(state_path(base))
     ctx = Ctx(base, now, state=state if isinstance(state, dict) else {})
-    ctx.sessions = live_sessions(base, now, ctx.root)
+    ctx.sessions = live_sessions(base, now)
     if a.dry_run:
         print("\n".join(f"{a.to}: {a.text}" for a in collect(ctx)))
         return 0

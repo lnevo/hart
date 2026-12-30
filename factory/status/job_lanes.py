@@ -188,13 +188,13 @@ def build_projects(
     read_prs: list[Pr] | None,
     pages: dict[str, str],
     archived: dict[str, str],
-    coordinators: list[dict[str, Any]],
+    leads: list[job_record.Lead],
     now: datetime,
     jobs: Jobs,
 ) -> list[Project]:
     prs = read_prs or []
     rows = recent(jobs, prs, now)
-    builder = ProjectBuilder(evs, [p for p in prs if not fork(p)], pages, archived, coordinators)
+    builder = ProjectBuilder(evs, [p for p in prs if not fork(p)], pages, archived, leads)
     groups = grouped(rows, prs, {*pages, *archived})
     for (pid, _), group in groups.items():
         for branch in group.branches if pid == unowned.ID else ():

@@ -225,6 +225,57 @@ def save(job: Job) -> None:
         write(job | {"updated": now().isoformat()})
 
 
+class Lead(NamedTuple):
+    """Who leads a project, or one part of it. A file each in leads/ beside the jobs, which records() does not read."""
+
+    project: str
+    name: str
+    since: str
+    session: str = ""
+    part: str = ""
+
+    def words(self, who: str) -> str:
+        return f"{who} ({self.part})" if self.part else who
+
+    def of(self, ids: Collection[str], names: Collection[str] = ()) -> bool:
+        # why: by the session id alone when the record holds one; a name changes, and a later session may reuse it
+        return self.session in ids if self.session else self.name in names
+
+    def path(self) -> Path:
+        return folder() / "leads" / f"{job_id(self.project, self.part, self.project)}.json"
+
+
+def leads() -> list[Lead]:
+    found = []
+    for path in sorted((folder() / "leads").glob("*.json")):
+        try:
+            rec = json.loads(path.read_text(encoding="utf-8"))
+            lead = Lead(*(str(rec.get(key) or "") for key in Lead._fields))
+            local(lead.since)
+        except (OSError, ValueError, AttributeError):
+            continue
+        found.append(lead)
+    return found
+
+
+def take_lead(new: Lead) -> Lead | None:
+    """Write the lead of a project or part, in place of the older one, which is returned."""
+    with locked():
+        old = next((x for x in leads() if x.path() == new.path()), None)
+        if old and local(old.since) > local(new.since):
+            raise JobError(f"{old.name} took {new.words(new.project)} over later, at {old.since}")
+        new.path().parent.mkdir(exist_ok=True)
+        write({"id": f"leads/{new.path().stem}"} | new._asdict())
+    return old
+
+
+def end_leads(project: str) -> None:
+    with locked():
+        for lead in leads():
+            if lead.project == project:
+                lead.path().unlink(missing_ok=True)
+
+
 def fresh(base: str) -> Job:
     """A new record, under an id no other record has: each keeps the id it was given."""
     ident, n = base, 1
@@ -365,6 +416,15 @@ def known(ident: str) -> Job:
 
 def waiting(jobs: list[Job]) -> list[Job]:
     return sorted((j for j in jobs if j["state"] == WAITING), key=lambda j: (j["order"], j["queued"], j["id"]))
+
+
+def waiting_lines(jobs: list[Job]) -> list[str]:
+    out = []
+    for n, j in enumerate(waiting(jobs), 1):
+        more = [f"to {j['to']}"] * bool(j["to"]) + [f"JOB {j['remote']}"] * bool(j["remote"])
+        more += [f"next: {j['next']}"] * bool(j["next"])
+        out.append(f"{j['id']:<28} {f'waiting {n}':<16} {'; '.join([j['title'], *more])}")
+    return out
 
 
 def place(job: Job, at: int) -> int:
@@ -620,7 +680,7 @@ def block(why: str, kind: str) -> None:
 def show() -> None:
     every, bad = records()  # why: one read, so a job that starts meanwhile is in one of the two lists
     prs = pr_facts()
-    jobs, line = with_prs([j for j in every if j["started"]], prs or []), waiting(every)
+    jobs, line = with_prs([j for j in every if j["started"]], prs or []), waiting_lines(every)
     states = {p["number"]: " draft" if p.get("isDraft") else f" {p['state'].lower()}" for p in prs or []}
     live, trees, at = session_registry.running_sessions(), worktrees(main_checkout()), now()
     still = [j for j in jobs if j["state"] in OPEN]
@@ -628,10 +688,8 @@ def show() -> None:
         state = condition(j, live, trees, at) or (f"blocked: {j['blocked_on']['kind']}" if j["blocked_on"] else "")
         pr = f" (PR {j['pr']}{states.get(j['pr'], '')})" if j["pr"] else ""
         print(f"{j['id']:<28} {state or j['state']:<16} due {local(j['due']):%H:%M}  {j['title']}{pr}")
-    for n, j in enumerate(line, 1):
-        more = [f"to {j['to']}"] * bool(j["to"]) + [f"JOB {j['remote']}"] * bool(j["remote"])
-        more += [f"next: {j['next']}"] * bool(j["next"])
-        print(f"{j['id']:<28} {f'waiting {n}':<16} {'; '.join([j['title'], *more])}")
+    for row in line:
+        print(row)
     print(f"{len(still)} open, {len(line)} waiting, {len(jobs) - len(still)} ended")
     if prs is None:
         print("PR facts are not current: no PR list saved in the last 5 minutes")

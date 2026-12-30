@@ -42,7 +42,6 @@ KINDS = (
     "ask",
     "answer",
     "notice",
-    "coordinator",
     "context",  # why: session, context [lineage, projects]: every session's context %, posted by its statusline
 )
 

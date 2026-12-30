@@ -72,7 +72,6 @@ target-version = "py313"
 "factory/audit/portal_inputs.py" = "py39"  # why: orient_deploy.py (a hook runs orient.py) imports it
 "factory/repo/orient.py" = "py39"
 "factory/repo/orient_deploy.py" = "py39"
-"factory/repo/orient_desk.py" = "py39"
 "factory/repo/orient_overlap.py" = "py39"
 "factory/repo/orient_pages.py" = "py39"
 "factory/pipeline/manifest*.py" = "py39"

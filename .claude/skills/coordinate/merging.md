@@ -13,7 +13,7 @@ Each lead lands its own PRs; GitHub's auto-merge does the merges. There is no me
 
 ## Who merges, and when main goes back in
 
-Every open PR has one lander: the lead on its project page's `Lead:` line, or Relief for an unowned PR. It merges through `make land PR=N`, never with `--admin`. Subagents may not run it.
+Every open PR has one lander: its project's lead (the `Leads:` line of `make orient`), or Relief for an unowned PR. It merges through `make land PR=N`, never with `--admin`. Subagents may not run it.
 
 `make land` (`factory/ship_merge.py`) arms GitHub's auto-merge (a merge commit) on the head it read, and returns. `factory/land/ship.py` starts it from an unpacked copy of one commit of `origin/main`, so main's code and lists decide each landing, not the checkout's; `ship.py land` on its own lands nothing. It refuses:
 

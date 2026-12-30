@@ -19,8 +19,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent", "factory/status", root=hartlib.root.find_root(__file__))
+hartlib.root.use("factory/agent", "factory/repo", "factory/status", root=hartlib.root.find_root(__file__))
 import events  # noqa: E402
+import job_record  # noqa: E402
 import model_pools  # noqa: E402
 import plan_usage  # noqa: E402
 import session_registry  # noqa: E402
@@ -31,7 +32,6 @@ STEP = 5  # why: the owner's throttle: a new reading only when it moved this man
 EVERY = timedelta(minutes=10)  # why: or when this long passed since the last one
 SOURCE = "statusline"  # why: factory/status/work.py keeps a lane's blocker through a note a tool posted
 TEXT = "lead context"  # why: the text of a lead's context reading
-MARK = b'"coordinator"'
 ANY = "*"  # why: the state key of the session's own reading, beside one key per led project
 SESSION = re.compile(r"\A[A-Za-z0-9_-]{1,128}\Z")
 
@@ -82,42 +82,6 @@ def state_dir() -> Path:
     return model_pools.stamp_path().parent
 
 
-def coordinator_events(folder: Path) -> list[dict[str, Any]]:
-    # why: events.read parses line by line in Python; a byte search per day file keeps the whole log under 10 ms
-    out: list[dict[str, Any]] = []
-    for day in sorted(folder.glob("*.jsonl")) if folder.is_dir() else ():
-        data = day.read_bytes()
-        if MARK not in data:
-            continue
-        for line in data.splitlines():
-            if MARK not in line:
-                continue
-            try:
-                ev = json.loads(line)
-            except ValueError:
-                continue
-            if isinstance(ev, dict) and ev.get("kind") == "coordinator":
-                out.append(ev)
-    return out
-
-
-def led_projects(session: str, evs: list[dict[str, Any]], ids: list[str] | None = None) -> dict[str, datetime]:
-    # why: ids are the session's lineage (session_registry.lineage); the latest takeover of a project still wins
-    mine = set(ids or [session])
-    latest: dict[str, tuple[datetime, str]] = {}
-    for ev in evs:
-        project = ev.get("project")
-        try:
-            at = datetime.fromisoformat(str(ev.get("at")))
-        except ValueError:
-            continue
-        if not isinstance(project, str) or not project or at.tzinfo is None:
-            continue
-        if project not in latest or at >= latest[project][0]:
-            latest[project] = (at, str(ev.get("session") or ""))
-    return {p: at for p, (at, sid) in latest.items() if sid in mine}
-
-
 def load_state(path: Path) -> dict[str, Reading]:
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
@@ -153,9 +117,8 @@ def record(data: dict[str, Any], now: datetime) -> list[str]:
         return []
     if os.environ.get("HART_EVENTS_DIR") == "off":
         return []
-    evs = coordinator_events(events.events_dir())
     ids = session_registry.lineage(session)
-    led = led_projects(session, evs, ids) if evs else {}
+    led = {x.project: job_record.local(x.since) for x in job_record.leads() if x.of(ids)}
     path = state_dir() / f"{session}.json"
     state = load_state(path)
     wrote = []

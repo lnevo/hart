@@ -2,9 +2,9 @@
 
 Detail for the `coordinate` skill. Not a skill: it loads when that section links here.
 
-## Lead line
+## Lead record
 
-The project's lead session writes `Lead: <tab title>, since YYYY-MM-DD HH:MM` (`make takeover` sets the title to the session's name, or `<slug> lead` for a session with none) under the `Status:` line of its active project page and removes it when it hands over; `make orient` prints one `Leads:` line per project. Nothing reads the old `Coordinator:` line.
+`make takeover PROJECT=<slug>`, from any checkout, records the session as the project's lead beside the job records, under its tab title (the session's name, or `<slug> lead` for a session with none). When several sessions lead parts of one project, each adds `PART="<words>"`; a takeover replaces the lead of the same part. `make orient` prints the leads on its `Leads:` line, and `make close-project` ends them.
 
 ## Split
 
@@ -17,7 +17,7 @@ The project's lead session writes `Lead: <tab title>, since YYYY-MM-DD HH:MM` (`
 ## Lead and desk
 
 - A lead is its own session, started by the desk, and owns its project end to end: plan, lanes, reviews, landing and its own owner questions; Relief leads unowned PRs, one-off lanes, cloud Engineer drafts and Dependabot. The Dispatch desk takes the Superintendent's and the owner's orders, decides where, when and in what order work runs, launches sessions, and owns what projects share: slots, the order between projects, the order of PRs on the same files and the launch queue; it also decides the best pool for each job and may move a lane or part of one to another pool or session when a lead waits on Mac capacity or is overloaded, and the lead stays the lander of its PRs. The deploy lock is a tool; the desk orders who waits, and never holds or grants it by hand.
-- With no live desk (`make orient` prints `Desk: none`), leads go first-come on `make capacity`, and deploys go by the deploy lock.
+- With no live desk, leads go first-come on `make capacity`, and deploys go by the deploy lock.
 
 ## Shared files
 
@@ -35,7 +35,7 @@ Lane agents may not edit `wiki/projects/*.md`, and the lead does not open a PR o
 
 Batch lanes only when they have the same lead, the same review tier and the same domain, share no files with another open PR, and would revert as one. Never batch cuts with new helpers, and never batch ready or gate files with anything else (D1213-fd94).
 
-A lead that leaves, or one at 70% of its context, puts what only a person can write (decisions, owner allows, learned, the order in Next, what waits on the owner) on the project page; lane status needs nothing written, since `python3 factory/agent/lanes.py status` and the session-start hook compute it from the PRs' `Lane P-Lx of <slug>` lines. A lead at 70% of the status line total tells Dispatch, launches no new lanes and hands off now (30% at a milestone it may clear, 50% it names its hand-off point: [`ladder.md`](../session-lifecycle/ladder.md)). A hand-off names its successor: run `ListAgents`, ask the idle sessions, hand to the first that says yes, and send it the start-up. Ask the owner only when none answers. It messages Dispatch and the sessions that work on the project the new lead's name. The new lead runs `make wt TOPIC=<slug>-page`, then `make takeover PROJECT=<slug>` in it (the `Lead:` line, a portal event, the Next list and the open lane PRs), and tells each running lane it is the lead now.
+A lead that leaves, or one at 70% of its context, puts what only a person can write (decisions, owner allows, learned, the order in Next, what waits on the owner) on the project page; lane status needs nothing written, since `python3 factory/agent/lanes.py status` and the session-start hook compute it from the PRs' `Lane P-Lx of <slug>` lines. A lead at 70% of the status line total tells Dispatch, launches no new lanes and hands off now (30% at a milestone it may clear, 50% it names its hand-off point: [`ladder.md`](../session-lifecycle/ladder.md)). A hand-off names its successor: run `ListAgents`, ask the idle sessions, hand to the first that says yes, and send it the start-up. Ask the owner only when none answers. It messages Dispatch and the sessions that work on the project the new lead's name. The new lead runs `make takeover PROJECT=<slug>` (the lead record, the Next list and the open lane PRs), and tells each running lane it is the lead now.
 
 ## Owner decisions
 

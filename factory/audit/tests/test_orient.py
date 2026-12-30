@@ -1,4 +1,4 @@
-"""factory/repo/orient.py: the Lead line under a project page's Status line, worktrees in progress, the parts that need
+"""factory/repo/orient.py: a project page's Status line, worktrees in progress, the parts that need
 the network, and the session-start hook's short form.
 
 Temporary repos stand in for hart; gh, the hosts and the operating flag are replaced, so nothing here touches the
@@ -28,73 +28,69 @@ import orient_deploy as OD  # noqa: E402
 import orient_pages as PAGES  # noqa: E402  # why: on the path once orient_case has loaded orient.py
 
 HOOK = load(ROOT / ".claude/hooks/worktree_sweep.py", "hart_sweep_hook_for_orient_test")
-LEAD = "Lead: hart-4e, since 2026-11-27 22:20"
 
 
 class ParsePageTest(unittest.TestCase):
     def test_fences_and_comments_are_not_read(self):
         got = PAGES.parse_page(
-            "p.md",
-            page(f"""
+            page("""
             ```
             Status: done
-            {LEAD}
             ```
-            Status: active
-            <!-- {LEAD} -->
+            <!-- x -->
             <!--
-            {LEAD}
+            Status: done
             -->
             ~~~~
-            {LEAD}
             ```
-            still fenced: {LEAD}
+            Status: done
             ~~~~
-            """),
+            Status: active
+            """)
         )
-        self.assertEqual((got.status, got.coordinators, got.queue_problems), ("active", [], []))
+        self.assertEqual(got, ("active", 12))
 
     def test_a_comment_marker_in_inline_code_opens_no_comment(self):
-        got = PAGES.parse_page(
-            "p.md", f"Wrap it in `<!--` and ``a ` <!-- b``; an open ` tick.\nStatus: active\n{LEAD}\n"
-        )
-        self.assertEqual((got.status, len(got.coordinators), got.queue_problems), ("active", 1, []))
+        got = PAGES.parse_page("Wrap it in `<!--` and ``a ` <!-- b``; an open ` tick.\nStatus: active\n")
+        self.assertEqual(got.status, "active")
         self.assertEqual(PAGES.comment_start("`x` <!-- y"), 4)
         self.assertEqual(PAGES.comment_start("` <!-- y"), 2)  # an unclosed backtick is literal
 
     def test_bold_status_bullets_are_not_the_status_line(self):
-        got = PAGES.parse_page("p.md", "# T\n\n- **Status:** Active\n\nStatus: parked\n")
+        got = PAGES.parse_page("# T\n\n- **Status:** Active\n\nStatus: parked\n")
         self.assertEqual(got.status, "parked")
 
 
-class CoordinatorLineTest(unittest.TestCase):
-    """The project's lead: a Lead line in the run directly under an active Status line."""
-
-    def test_a_lead_line_under_an_active_status(self):
-        got = PAGES.parse_page("p.md", f"Status: active\n{LEAD}\n")
-        self.assertEqual([PAGES.Coordinator("p.md", 2, "hart-4e", "2026-11-27 22:20")], got.coordinators)
-        self.assertEqual([], got.queue_problems)
-
-    def test_an_old_coordinator_line_names_no_lead(self):
-        got = PAGES.parse_page("p.md", "Status: active\nCoordinator: hart-4e, since 2026-11-27 22:20\n")
-        self.assertEqual(([], []), (got.coordinators, got.queue_problems))
-
-    def test_each_line_that_names_no_lead_is_a_warning(self):
-        for text, words in (
-            (
-                "Status: done (2026-11-27)\nLead: hart-6d, since 2026-11-27 18:13\n",
-                "Lead hart-6d on a page whose Status is done, not active",
-            ),
-            ("Status: active\nLead: hart-4e, 22:20\n", "malformed Lead line"),
-            ("Status: active\nLead: hart-4e\n", "the form is: Lead: <session name>"),
-            ("Status: active\n\nLead: hart-4e, since 2026-11-27 22:20\n", "not directly under the Status"),
-            ("Status: active\nLead: hart-4e, since 2026-13-40 22:20\n", "not a real date and time"),
-        ):
-            with self.subTest(text):
-                got = PAGES.parse_page("p.md", text)
-                self.assertEqual([], got.coordinators)
-                self.assertEqual(1, len(got.queue_problems), got.queue_problems)
-                self.assertIn(words, got.queue_problems[0][1])
+class LeadsAndWaitingJobsTest(unittest.TestCase):
+    def test_both_come_from_the_records(self):
+        jr = OR.job_record
+        since = "2026-12-29T18:05:00-05:00"
+        with tempfile.TemporaryDirectory() as tmp:
+            pages = Path(tmp) / "wiki/projects"
+            pages.mkdir(parents=True)
+            for slug in ("a", "b"):
+                (pages / f"{slug}.md").write_text("Status: active\n")
+            env = {"HART_JOBS_DIR": f"{tmp}/jobs", "HART_TITLES_DIR": tmp}
+            with mock.patch.dict(os.environ, env), mock.patch.object(OR, "ROOT_MAIN", Path(tmp)):
+                self.assertEqual(
+                    (OR.lead_lines()[0], OR.waiting_section(1)), (OR.LEADS_NONE, ["Waiting jobs (0; make jobs): none"])
+                )
+                for name, part in (("one", "rules"), ("two", "data")):
+                    jr.take_lead(jr.Lead("a", name, since, part=part))
+                    jr.add(name, ("", ""), {}, 0)
+                leads, waiting = OR.lead_lines(), OR.waiting_section(1)
+        at = jr.local(since).strftime("%Y-%m-%d %H:%M")
+        self.assertEqual(
+            leads,
+            [
+                f"Leads: a (data) two, since {at}; a (rules) one, since {at}",
+                "  warning: wiki/projects/b.md is active with no lead; make takeover PROJECT=b",
+            ],
+        )
+        self.assertEqual(
+            (waiting[0], waiting[1].split(), len(waiting)),
+            ("Waiting jobs (2; make jobs):", ["one", "waiting", "1", "one"], 3),
+        )
 
 
 class NetworkPartsTest(unittest.TestCase):

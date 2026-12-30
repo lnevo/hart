@@ -1,7 +1,6 @@
 # Plan 5.6I (2026-12-27)
 
 Status: active (2026-12-28)
-Lead: plan-56e lead, since 2026-12-29 01:41
 Goal: Make AnyRail plan 5.6I the source of the schematic, the Layout Editor panels and the CATS desks in place of plan 5.3c. Build the lower level like any other level and keep its installed wiring unchanged.
 
 The decision is [ADR-046](../decisions/ADR-046-anyrail-5-6e-master-plan.md), accepted by the owner on 2026-12-29. It supersedes [ADR-026](../../archive/history/wiki/decisions/ADR-026-anyrail-5-3c-master-plan.md).
