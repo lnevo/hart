@@ -25,9 +25,10 @@ class SiteWaitBuildersTest(unittest.TestCase):
         with unittest.mock.patch.object(sys, "path", list(sys.path)):
             hartlib.root.use("www/scripts")
             import site_views
+            import site_package
         root = hartlib.root.REPO_ROOT
         writers = set()
-        for make in (*site_views.VIEWS.values(), *site_views.TRACKED.values()):
+        for make in (*site_views.VIEWS.values(), *site_package.TRACKED.values()):
             source = inspect.getsourcefile(make)
             if source and Path(source).is_relative_to(root):
                 writers.add(Path(source).relative_to(root).as_posix())
@@ -36,10 +37,10 @@ class SiteWaitBuildersTest(unittest.TestCase):
         self.assertEqual([], missing, "add them as builder rows of tools/hosts/deploy/site_wait.csv")
 
     def test_every_tool_the_site_build_loads_by_path_is_a_builder_row(self) -> None:
-        # why: tools site_views.py and prepare_site.py load by path; a change to one must wait
+        # why: tools site_package.py and prepare_site.py load by path; a change to one must wait
         root = hartlib.root.REPO_ROOT
         loaded = set()
-        for rel in ("www/scripts/site_views.py", "www/scripts/prepare_site.py"):
+        for rel in ("jmri/build/site/site_package.py", "www/scripts/prepare_site.py"):
             text = (root / rel).read_text(encoding="utf-8")
             loaded |= {p for p in LOADED_PATH.findall(text) if (root / p).is_file()}
         self.assertIn("jmri/build/anyrail/levels_page.py", loaded)

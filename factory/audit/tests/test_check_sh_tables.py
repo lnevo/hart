@@ -384,7 +384,7 @@ class LayoutIndexSource(unittest.TestCase):
             copy.write_bytes((ROOT / "jmri/layouts/hart/output/tables.xml").read_bytes())
             env = {**os.environ, "HART_TABLES": str(copy)}
             done = subprocess.run(
-                [sys.executable, str(ROOT / "www/scripts/build_layout_index.py"), "--check"],
+                [sys.executable, str(ROOT / "jmri/build/site/build_layout_index.py"), "--check"],
                 env=env,
                 capture_output=True,
                 text=True,

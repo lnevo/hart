@@ -29,6 +29,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -37,8 +38,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("www/scripts")
+hartlib.root.use("www/scripts", "jmri/build/site")
 import build_tables_browser  # noqa: E402
+import site_package  # noqa: E402
 import repo_guide_page  # noqa: E402
 import jmri_additions_page  # noqa: E402
 import agents_page  # noqa: E402
@@ -122,10 +124,11 @@ from portal_search_index import (  # noqa: E402,F401
 )
 
 
-# Files the site publishes that are built here from their sources instead of committed (ADR-036): the generated JSON
-# (site_views.VIEWS), each site path with the builder that returns its checked text or
-# raises one of site_views.ERRORS.
+# Files the site publishes that are built from their sources: BUILT_PAGES are not committed (ADR-036), each site path
+# with its builder; TRACKED_PAGES are also committed. Those made from railroad data are built into the site package
+# (jmri/build/site/site_package.py) and taken from it.
 BUILT_PAGES = site_views.VIEWS
+TRACKED_PAGES = list(site_package.TRACKED)
 # Build scripts, the owner's review desk, and pages that only work at the layout (localhost tools,
 # workspace pointers) stay off the public site.
 SKIP_DIRS = {Path("scripts"), Path("review"), Path("review-data"), Path("tools"), Path("reference")}
@@ -308,10 +311,21 @@ def _refresh_tables_page(dest_root: Path) -> None:
 
 
 def _build_pages(dest: Path) -> bool:
-    """Stage 1b: write each of BUILT_PAGES into the tree from its builder. False (said on stderr) when a builder
-    fails or returns nothing, when the page is already in the tree (it would be committed again, or named in the
-    manifest), or when the written file does not read back as built: a build never publishes a stale or missing page
-    in its place."""
+    # why: a folder of this run's own, so a preview building site-package/ meanwhile cannot half-write what is published
+    with tempfile.TemporaryDirectory() as folder:
+        return _pages_from_package(dest, Path(folder))
+
+
+def _pages_from_package(dest: Path, package: Path) -> bool:
+    """Stage 1b: build the site package and copy its files into the tree; a view it does not hold is written from its
+    builder. False (said on stderr) when a builder fails or returns nothing, when a view is already in the tree (it
+    would be committed again, or named in the manifest), or when a written view does not read back as built: a build
+    never publishes a stale or missing page in its place."""
+    packed = {rel: make for rel, make in BUILT_PAGES.items() if rel in site_package.VIEWS}
+    made, failed = site_package.build_folder(package, packed, TRACKED_PAGES)
+    if failed:
+        print("\n".join(failed), file=sys.stderr)
+        return False
     for rel, make in BUILT_PAGES.items():
         out = dest / rel
         if out.exists():
@@ -322,11 +336,20 @@ def _build_pages(dest: Path) -> bool:
             )
             return False
         try:
-            site_views.write(out, site_views.build(rel, make))  # writes, then reads back
+            if rel in packed:
+                out.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(package / rel, out)
+            else:
+                site_views.write(out, site_views.build(rel, make))  # writes, then reads back
         except site_views.ViewError as e:
             print(e, file=sys.stderr)
             return False
         print(f"Built {rel}")
+    for rel in made:
+        out = dest / rel
+        # why: a committed copy the site publishes gives way to the package's; an equal one keeps its mtime
+        if rel not in packed and out.is_file() and out.read_bytes() != (package / rel).read_bytes():
+            shutil.copyfile(package / rel, out)
     return True
 
 

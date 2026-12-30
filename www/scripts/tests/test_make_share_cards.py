@@ -182,7 +182,9 @@ class BuiltViews(unittest.TestCase):
         self.assertEqual(gen._view_errors, [])
 
     def test_a_view_that_does_not_build_stops_the_shot(self):
-        boom = mock.Mock(side_effect=gen.site_views.build_wiring_json.WiringDataError("'blocks' has no entries"))
+        boom = mock.Mock(
+            side_effect=gen.site_views.site_package.build_wiring_json.WiringDataError("'blocks' has no entries")
+        )
         with mock.patch.dict(gen.site_views.VIEWS, {"data/wiring-inventory.json": boom}):
             path = Path(self.handler.translate_path("/www/data/wiring-inventory.json"))
         self.assertFalse(path.exists(), "nothing is served in its place")

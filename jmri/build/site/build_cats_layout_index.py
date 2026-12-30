@@ -10,11 +10,11 @@ Emits clickable:
 
 Joined to the layout index (build_layout_index.py, built in memory) for MQTT / hardware when names match.
 
-    python3 www/scripts/build_cats_layout_index.py          # render the PNG, stamp it, write the local JSON
-    python3 www/scripts/build_cats_layout_index.py --check  # build in memory; exit 1 if a check fails
+    python3 jmri/build/site/build_cats_layout_index.py          # render the PNG, stamp it, write the local JSON
+    python3 jmri/build/site/build_cats_layout_index.py --check  # build in memory; exit 1 if a check fails
 
 www/data/layout-index-cats.json is built where it is used, not committed (ADR-036): the site build and the local
-preview call index_text() (site_views.py). The PNG stays committed with its render stamp (png_stamp.py).
+preview call index_text() (site_package.py). The PNG stays committed with its render stamp (png_stamp.py).
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("www/scripts")
+hartlib.root.use("jmri/build/site")
 import build_layout_index  # noqa: E402
 import png_stamp  # noqa: E402
 from build_layout_index import Item  # noqa: E402
@@ -47,7 +47,7 @@ PANEL = ROOT / "cats/panels/HART_CTC.xml"
 RENDER = ROOT / "cats/scripts/render_cats_panel.py"
 OUT_IMG = PORTAL / "assets/layout/HART_cats_digicon.png"
 OUT_JSON = PORTAL / "data/layout-index-cats.json"
-BUILD = "python3 www/scripts/build_cats_layout_index.py"
+BUILD = "python3 jmri/build/site/build_cats_layout_index.py"
 
 CELL = 60
 PAD_X = 60

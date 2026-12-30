@@ -230,7 +230,7 @@ What stands between the main and upper levels' draft wiring and their being in s
 ```bash
 make panels    # runs build_device_map.py (device-map step): the device master's wiring cells, the lower level's from wiring.csv
 python3 docs/wiring/scripts/write_inventory.py        # v86 (factory/check.sh fails while it is stale)
-make site-data                                 # the website's wiring viewer data, for the local preview (not committed, ADR-036)
+make site-data                                 # the website's wiring viewer data in www/, for a plain web server; serve_portal.py builds its own at start
 # needs python-pptx:
 python3 docs/wiring/scripts/create_wiring_schematic_ppt.py
 ```
@@ -242,7 +242,7 @@ A wiring change is a row of `jmri/layouts/hart/data/wiring.csv` (`hartlib.layout
 The website's node grid (`www/assets/behind/lcos-node-grid.svg`, on `www/behind/bridge.html`) is drawn from the owner's grid workbook (`media/hart-research/wiring-drafts/lcos-node-grid-2025-10-06c.xlsx`, local media, not in git). Rerun it after the grid changes:
 
 ```bash
-python3 www/scripts/site_views.py --tracked
+python3 jmri/build/site/site_package.py --tracked
 ```
 
 ## History: what v85 changed vs Desktop v84 (frozen)

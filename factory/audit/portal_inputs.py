@@ -13,7 +13,7 @@ Changed means: committed since the merge base with origin/main, staged, unstaged
 with renames listed under both paths. A submodule checked out at another commit than the one
 recorded is not a change; a commit or a staged change that moves a submodule is.
 The site inputs are SITE_PREFIXES (www/, the folders prepare_site.py copies from through
-MIRROR_PREFIXES, and the folders the www/scripts modules import from: ops/hart-ops/card_pipeline,
+MIRROR_PREFIXES, the site package builders (jmri/build/site) and the folders the www/scripts modules import from: ops/hart-ops/card_pipeline,
 tools/hartlib/src), the tools outside them it loads to write a page (SITE_TOOLS: the
 layout renderer the layout index loads, ADR-036; the wiring model's scripts are under docs/) plus every source
 named in www/scripts/published-files.json. The tables page and the built JSON read tables.xml, the device master,
@@ -42,7 +42,7 @@ import git_cmd  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 MANIFEST = Path("www/scripts/published-files.json")
-SITE_PREFIXES = ("www/", "ops/", "docs/", "external/", "media/", "tools/hartlib/src/")
+SITE_PREFIXES = ("www/", "ops/", "docs/", "external/", "media/", "tools/hartlib/src/", "jmri/build/site/")
 # Tools outside SITE_PREFIXES that the build loads to write a page it publishes (prepare_site.BUILT_PAGES)
 SITE_TOOLS = (
     # why: www/scripts/ux_measure.py imports them, and the unit-portal tests run it
@@ -65,6 +65,9 @@ DEPLOY_READS = (
     "jmri/resources/",
     "jmri/scripts/",
     "jmri/build/anyrail/levels_page.py",
+    "jmri/build/site/",
+    "ops/hart-ops/publications/build_industries_json.py",
+    "ops/hart-ops/publications/industries_text.json",
     "cats/panels/",
     "cats/scripts/render_cats_panel.py",
     "ops/crew-call/",

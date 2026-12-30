@@ -4,7 +4,7 @@
     python3 jmri/build/anyrail/levels_page.py [--levels DIR] [--site HTML] [--artifact HTML [--panel PNG]] [--check]
 
 DIR (default `jmri/build/anyrail/levels/`) holds what levels_svg.py wrote from the plan: a drawing per level (lower.svg, main.svg, and upper.svg if the plan has one) and
-levels_meta.json, which names the plan version printed on the page. The site copy is written by www/scripts/site_views.py --tracked, not here; --site HTML writes one elsewhere, and --check
+levels_meta.json, which names the plan version printed on the page. The site copy is written by jmri/build/site/site_package.py --tracked, not here; --site HTML writes one elsewhere, and --check
 compares the site copy with what this builds. It is the Build section article; never edit it by hand. Every number on the page comes from levels_meta.json, from
 block_lengths.csv and block_lengths_measured.csv (plan and timed block lengths, hartlib.layout.block_lengths) or from the helix tracks (hartlib.layout.railroad.read_helix_tracks:
 plan_overrides.json, and preferences.json's track_labels for the names shown); nothing is typed here. A figure that
@@ -578,7 +578,7 @@ def check_site(levels: Path, site: Path) -> int | str:
     except LevelsPageError as exc:
         return str(exc)
     if not site.is_file() or site.read_text() != text:
-        return f"{site} differs from what levels_page.py builds; run www/scripts/site_views.py --tracked --only build/track-plan.html"
+        return f"{site} differs from what levels_page.py builds; run jmri/build/site/site_package.py --tracked --only build/track-plan.html"
     print("levels_page: the site article is current")
     return 0
 
@@ -605,7 +605,7 @@ def main(argv: list[str] | None = None) -> None:
         Path(a.site).write_text(site)
     elif not a.artifact:
         print(
-            "levels_page: nothing written; the site copy is www/scripts/site_views.py --tracked --only build/track-plan.html"
+            "levels_page: nothing written; the site copy is jmri/build/site/site_package.py --tracked --only build/track-plan.html"
         )
     if a.artifact:
         # the panel picture goes into the artifact copy only, so a missing one leaves the site article written

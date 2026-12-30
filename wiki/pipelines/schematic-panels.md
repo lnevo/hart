@@ -227,7 +227,7 @@ The steps for a new AnyRail plan, in order, from the root of a worktree with the
 | `approved-desks` or `approved-live` | The owner's approval (step 8), then run again |
 
 6. **Signal Mast Logic.** `make panels` on the Mac runs discovery itself when it is stale ([SML discovery in a run](#sml-discovery-in-a-run)).
-7. **Track plan page and band panels.** `python3 jmri/build/anyrail/levels_svg.py` writes the level drawings; `python3 www/scripts/site_views.py --tracked --only build/track-plan.html` writes the page from them (`levels_page.py`). If the bands changed, change `BAND_PANELS` in `jmri/layouts/hart/scripts/hide_band_panels.py`; a test holds it to the data.
+7. **Track plan page and band panels.** `python3 jmri/build/anyrail/levels_svg.py` writes the level drawings; `python3 jmri/build/site/site_package.py --tracked --only build/track-plan.html` writes the page from them (`levels_page.py`). If the bands changed, change `BAND_PANELS` in `jmri/layouts/hart/scripts/hide_band_panels.py`; a test holds it to the data.
 8. **Approvals.** A changed panel or desk goes to the owner (the [panel-approval skill](../../.claude/skills/panel-approval/SKILL.md)); `check_approved.py` records it.
 
 ## Inputs: three layers

@@ -16,7 +16,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 from hartlib.core import files  # noqa: E402
 
-hartlib.root.use("www/scripts", "www/scripts/tests")
+hartlib.root.use("www/scripts", "www/scripts/tests", "docs/wiring/scripts")
 import build_wiring_json as BW  # noqa: E402
 from search_index_support import _index, _page, _site  # noqa: E402
 

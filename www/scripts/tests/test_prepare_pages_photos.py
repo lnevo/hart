@@ -210,6 +210,13 @@ class WithoutPillow(unittest.TestCase):
 
 # why: _build_pages (stage 1b) builds pages at deploy instead of committing them (ADR-036)
 class BuiltPages(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        for patch in (mock.patch.object(build, "TRACKED_PAGES", []),):
+            patch.start()
+            self.addCleanup(patch.stop)
+
     def run_stage(self, pages, existing=()):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -233,7 +240,7 @@ class BuiltPages(unittest.TestCase):
 
     def test_a_failing_builder_stops_with_its_message(self):
         def broken():
-            raise build.site_views.build_tables_browser.BrowserDataError("node 'x' has no links")
+            raise build.build_tables_browser.BrowserDataError("node 'x' has no links")
 
         ok, err, written = self.run_stage({"library/map.html": broken})
         self.assertFalse(ok)

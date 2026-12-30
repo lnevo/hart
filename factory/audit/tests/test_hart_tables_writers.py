@@ -26,7 +26,7 @@ WRITERS = (
     (S + "check_bean_comments.py", []),
     (S + "export_track_lengths.py", []),
     (S + "speedmatch/build_routes.py", []),
-    ("www/scripts/build_layout_index.py", []),
+    ("jmri/build/site/build_layout_index.py", []),
     ("www/scripts/build_tables_browser.py", []),
     ("jmri/build/schematic/build_cats_panel.py", []),
     ("jmri/build/schematic/build_signals.py", []),

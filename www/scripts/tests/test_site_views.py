@@ -27,7 +27,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("ops/lib")
 
 SCRIPTS = hartlib.root.REPO_ROOT / "www/scripts"
-hartlib.root.use("www/scripts")
+hartlib.root.use("www/scripts", "jmri/build/site")
 import png_stamp  # noqa: E402
 import serve_portal  # noqa: E402
 import site_views  # noqa: E402
@@ -65,11 +65,11 @@ class TheViewsAreNotCommitted(unittest.TestCase):
 class Build(unittest.TestCase):
     def test_each_domain_error_becomes_a_view_error_naming_the_view(self) -> None:
         for err in (
-            site_views.build_tables_browser.BrowserDataError("t"),
-            site_views.build_layout_index.LayoutIndexError("li"),
-            site_views.build_cats_layout_index.CatsIndexError("c"),
-            site_views.build_wiring_json.WiringDataError("w"),
-            site_views.lcos_sheets.LcosRulesError("l"),
+            site_views.site_package.tables_data.BrowserDataError("t"),
+            site_views.site_package.build_layout_index.LayoutIndexError("li"),
+            site_views.site_package.build_cats_layout_index.CatsIndexError("c"),
+            site_views.site_package.build_wiring_json.WiringDataError("w"),
+            site_views.site_package.lcos_sheets.LcosRulesError("l"),
             png_stamp.PngError("png"),
             OSError("disk"),
         ):
@@ -97,7 +97,7 @@ class Refresh(unittest.TestCase):
         (self.root / "data/a.json").write_text("stale\n")
 
         def broken():
-            raise site_views.build_layout_index.LayoutIndexError("missing panel: x")
+            raise site_views.site_package.build_layout_index.LayoutIndexError("missing panel: x")
 
         failed = site_views.refresh(self.root, {"data/a.json": broken, "data/b.json": lambda: "{}\n"})
         self.assertEqual(len(failed), 1)
@@ -112,9 +112,9 @@ class Refresh(unittest.TestCase):
         (self.root / "data/layout-index.json").write_text("stale\n")
         bad = self.root / "tables.xml"
         bad.write_text("<layout-config>", encoding="utf-8")
-        site_views._layout_index.cache_clear()
-        self.addCleanup(site_views._layout_index.cache_clear)
-        with mock.patch.object(site_views.build_layout_index, "PANEL", bad):
+        site_views.site_package._layout_index.cache_clear()
+        self.addCleanup(site_views.site_package._layout_index.cache_clear)
+        with mock.patch.object(site_views.site_package.build_layout_index, "PANEL", bad):
             failed = site_views.refresh(
                 self.root, {"data/layout-index.json": site_views.VIEWS["data/layout-index.json"]}
             )
@@ -143,7 +143,7 @@ class ServePortalStart(unittest.TestCase):
         server = mock.Mock()
         server.serve_forever.side_effect = KeyboardInterrupt
         with (
-            mock.patch.object(serve_portal.site_views, "refresh", return_value=failed) as refresh,
+            mock.patch.object(serve_portal.site_views, "preview", return_value=failed) as preview,
             mock.patch.object(serve_portal, "HTTPServer", return_value=server),
             # why: the test never reads the real feed cache or writes into the real www/
             mock.patch.object(serve_portal.build_times_last, "place", return_value="build-times feed: stub") as place,
@@ -152,20 +152,20 @@ class ServePortalStart(unittest.TestCase):
             contextlib.redirect_stderr(err),
         ):
             self.assertEqual(serve_portal.main(), 0)
-        refresh.assert_called_once_with()
+        preview.assert_called_once_with()
         place.assert_called_once()
         return out.getvalue(), err.getvalue()
 
     def test_the_views_are_built_before_serving(self) -> None:
         out, err = self.start([])
-        self.assertIn("built 7 files the site build makes", out)
+        self.assertIn("built 12 files and folders the site build takes", out)
         self.assertEqual(err, "")
 
     def test_a_view_that_cannot_be_built_is_named_with_the_command(self) -> None:
         _, err = self.start(["Cannot build data/layout-index.json:\nmissing panel"])
         self.assertIn("Cannot build data/layout-index.json", err)
         self.assertIn("NOT SERVED", err)
-        self.assertIn("make site-data", err)
+        self.assertIn("restart the preview", err)
 
 
 class PngStamp(unittest.TestCase):
@@ -221,26 +221,29 @@ class PngStamp(unittest.TestCase):
 class TheTrackedFilesAreByteIdentical(unittest.TestCase):
     def test_only_writes_the_named_paths_and_refuses_others(self) -> None:
         fake = {"a/one.txt": lambda: "1", "a/two.txt": lambda: "2"}
-        with mock.patch.dict(site_views.TRACKED, fake, clear=True), mock.patch.object(site_views, "PORTAL", Path("x")):
-            with mock.patch.object(site_views, "write_tracked", return_value=[]) as write:
-                self.assertEqual(site_views.main(["--tracked", "--only", "a/two.txt"]), 0)
+        with (
+            mock.patch.dict(site_views.site_package.TRACKED, fake, clear=True),
+            mock.patch.object(site_views.site_package, "PORTAL", Path("x")),
+        ):
+            with mock.patch.object(site_views.site_package, "write_tracked", return_value=[]) as write:
+                self.assertEqual(site_views.site_package.main(["--tracked", "--only", "a/two.txt"]), 0)
             write.assert_called_once_with(only=["a/two.txt"])
             with self.assertRaises(SystemExit), mock.patch("sys.stderr"):
-                site_views.main(["--tracked", "--only", "a/none.txt"])
+                site_views.site_package.main(["--tracked", "--only", "a/none.txt"])
             with self.assertRaises(SystemExit), mock.patch("sys.stderr"):
-                site_views.main(["--only", "a/one.txt"])
+                site_views.site_package.main(["--only", "a/one.txt"])
 
     def test_a_missing_import_of_the_node_grid_is_a_view_error(self) -> None:
-        with mock.patch.object(site_views, "_load_tool", side_effect=ImportError("no openpyxl")):
-            with self.assertRaises(site_views.ViewError):
-                site_views.build_tracked("assets/behind/lcos-node-grid.svg")
+        with mock.patch.object(site_views.site_package, "_load_tool", side_effect=ImportError("no openpyxl")):
+            with self.assertRaises(site_views.site_package.ViewError):
+                site_views.site_package.build_tracked("assets/behind/lcos-node-grid.svg")
 
     def test_each_builds_the_committed_bytes(self) -> None:
-        for rel in site_views.TRACKED:
+        for rel in site_views.site_package.TRACKED:
             with self.subTest(rel=rel):
                 try:
-                    built = site_views.build_tracked(rel)
-                except site_views.ViewError as err:
+                    built = site_views.site_package.build_tracked(rel)
+                except site_views.site_package.ViewError as err:
                     if "local media" in str(err):
                         self.skipTest("the owner's workbook is in the local media mirror only")
                     raise
@@ -253,8 +256,8 @@ class TheTrackedFilesAreByteIdentical(unittest.TestCase):
             raise OSError("no source")
 
         fake = {"a/folder": lambda: {"x.txt": b"1", "sub/y.txt": b"2"}, "a/gone.txt": broken}
-        with mock.patch.dict(site_views.TRACKED, fake), tempfile.TemporaryDirectory() as tmp:
-            failed = site_views.write_tracked(Path(tmp), list(fake))
+        with mock.patch.dict(site_views.site_package.TRACKED, fake), tempfile.TemporaryDirectory() as tmp:
+            failed = site_views.site_package.write_tracked(Path(tmp), list(fake))
             self.assertEqual((Path(tmp) / "a/folder/sub/y.txt").read_bytes(), b"2")
             self.assertFalse((Path(tmp) / "a/gone.txt").exists())
         self.assertEqual(len(failed), 1)

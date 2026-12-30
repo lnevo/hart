@@ -375,6 +375,7 @@ class FullBuild(_Repo):
             ),
             mock.patch.object(build.share_cards, "load_links", return_value={}),
             mock.patch.object(build, "BUILT_PAGES", {"library/map.html": lambda: _page("Map — HART", "<h1>Map</h1>")}),
+            mock.patch.object(build, "TRACKED_PAGES", []),
         ):
             patch.start()
             self.addCleanup(patch.stop)
@@ -565,7 +566,7 @@ class FullBuild(_Repo):
 
     def test_a_built_page_that_fails_stops_the_build(self):
         def broken():
-            raise build.site_views.build_tables_browser.BrowserDataError("the graph has problems")
+            raise build.build_tables_browser.BrowserDataError("the graph has problems")
 
         with mock.patch.object(build, "BUILT_PAGES", {"library/map.html": broken}):
             code, _, err = self.run_main()
