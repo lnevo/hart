@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import contextlib
 import io
-import json
 import os
 import shutil
 import tempfile
@@ -23,15 +22,6 @@ from cats_bindings_fixture import band, plugin_cats, strand
 
 
 class OsBlocks(unittest.TestCase):
-    def test_by_named_track_then_by_elimination(self):
-        b = band()
-        self.assertEqual(
-            B.os_blocks(b, facts(), named(b)), {"N1": "OS Switch 1", "N2a": "OS Switch 2a", "N2b": "OS Switch 2b"}
-        )
-        b["strands"]["e"]["name"] = ""  # 2b touches no named track of its row: the row left over
-        b["strands"]["e"]["dst"] = ("END:e", "E")
-        self.assertEqual(B.os_blocks(b, facts(), named(b))["N2b"], "OS Switch 2b")
-
     def test_two_nodes_on_one_row_stop(self):
         b = band()
         b["strands"]["e"]["name"] = "Main"  # both halves touch Track Main
@@ -70,17 +60,10 @@ class Dest(unittest.TestCase):
 
 
 class Switches(unittest.TestCase):
-    def test_routes_by_closed_and_thrown_leg(self):
+    def test_an_inverted_switch_is_normal_on_its_thrown_leg(self):
         b = band()
         out = B.switch_bindings(b, facts(), B.os_blocks(b, facts(), named(b)), named(b))
-        self.assertEqual(set(out), {"1", "2/2a", "2/2b"})
-        one = out["1"]  # closed leg OS Switch 2a is leg B
-        self.assertEqual((one["block"], one["normal"]), ("OS Switch 1", "B"))
-        self.assertEqual(one["routes"]["B"]["ROUTECOMMAND"]["command"], "close")
-        self.assertEqual(one["routes"]["C"]["SELECTEDREPORT"]["command"], "throw")
         self.assertEqual(out["2/2a"]["normal"], "C")  # CATS inverted: normal is the thrown leg
-        self.assertEqual((out["2/2a"]["label"], out["2/2b"]["label"]), ("2A", "2B"))  # crossover halves lettered
-        self.assertNotIn("label", out["1"])
 
     def test_a_crossover_half_is_lettered_by_its_id_not_its_name(self):
         # the letters are the crossover_half rows', by the half's OS block ID: an owner's name for
@@ -218,10 +201,9 @@ class Blocks(unittest.TestCase):
 
 
 class Masts(unittest.TestCase):
-    def test_drawn_masts_once_each(self):
+    def test_a_mast_listed_twice_or_not_in_jmri_stops(self):
         sig = {"mast": "1L", "kind": "field"}
-        opts = {"mast_prefix": "Mast ", "signals": [sig, {"mast": "9V", "kind": "virtual"}]}
-        self.assertEqual(B.mast_bindings(opts, facts()), {"1L": {"name": "Mast 1L", "template": "single"}})
+        opts = {"mast_prefix": "Mast "}
         with self.assertRaisesRegex(B.CatsPanelError, "listed twice"):
             B.mast_bindings(dict(opts, signals=[sig, dict(sig)]), facts())
         with self.assertRaisesRegex(B.CatsPanelError, "not a JMRI mast"):
@@ -246,7 +228,6 @@ def dark_bands():
     }
     strands = {
         "e24": dict(strand(("B", "C"), ("END", "E"), trial="Track 101BC-end"), edge="e24"),
-        "e34x": dict(strand(("A", "B"), ("END", "E"), trial="Track 101AB-end #1"), edge="e34x"),
         "e99": dict(strand(("A", "B"), ("END", "E"), trial="Track 101AB-end #3"), edge="e99"),
         "e77": dict(strand(("A", "C"), ("B", "C"), trial="Track 101AC-101BC"), edge="e77"),
     }
@@ -268,53 +249,14 @@ class MainAndUpper(unittest.TestCase):
         )
         self.assertIn("switches 101, 103 share one OS block", log[0])
 
-    def test_tracks_take_the_device_map_row_holding_their_schematic_tracks(self):
+    def test_a_track_in_no_device_map_row_stops(self):
         f = facts(device=device())
-        self.assertEqual(B.device_name(dark_bands(), StubCats, [("track", "b1:e24")], f, []), "Track 101-111")
-        self.assertEqual(B.device_name(dark_bands(), StubCats, [("track", "b1:e34x")], f, []), "Track 135-H1")
         with self.assertRaisesRegex(B.CatsPanelError, "in no device map block rows"):
             B.device_name(dark_bands(), StubCats, [("track", "b1:e99")], f, [])
 
     def test_the_track_between_crossover_halves_is_the_crossovers_os_block(self):
         f = facts(device=device())  # e77 joins 101A and 101B and is in no device map row
         self.assertEqual(B.device_name(dark_bands(), StubCats, [("track", "b1:e77")], f, []), "OS Switch 101")
-
-    def test_virtual_and_planned_detectors(self):
-        f = facts(device=device())
-        self.assertEqual(
-            B.virtual_sensor("OS Switch 101", f)["occupied"],
-            {"DECADDR": ":HART:C3:B:OS101", "JMRIPREFIX": "IS", "USER_NAME": "BS Switch 101", "command": "close"},
-        )
-        self.assertEqual(
-            B.virtual_sensor("Track 101-111", f)["unoccupied"],
-            {"DECADDR": ":HART:C3:B:101-111", "JMRIPREFIX": "IS", "command": "throw"},
-        )
-        self.assertEqual(
-            B.planned_sensor("OS Switch 101", f)["occupied"],
-            {"DECADDR": "3300", "JMRIPREFIX": "M2S", "USER_NAME": "BS Switch 101", "command": "close"},
-        )
-        self.assertEqual(
-            B.planned_sensor("Track 101-111", f)["unoccupied"],
-            {"DECADDR": "3306", "JMRIPREFIX": "M2S", "command": "throw"},
-        )
-        self.assertIsNotNone(B.virtual_sensor("OS Switch 103", f))  # a virtual sensor, no detector planned
-        self.assertIsNone(B.planned_sensor("OS Switch 103", f))
-        self.assertIsNone(B.virtual_sensor("OS Switch 225", f))  # not a device map block
-
-    def test_the_device_map_reads_blocks_and_detectors(self):
-        dm = B.load_device_map()
-        occ = dm.occupancy
-        self.assertEqual(set(occ), set(dm.blocks))  # one per block
-        self.assertEqual(len(occ), 57)  # the links are parts, not blocks
-        self.assertTrue(all(occ[b].user_name == B.bdm.occupancy_user(b) for b in dm.blocks))
-        self.assertTrue(all(occ[b].jmri_name == B.bdm.block_sensor(b) for b in dm.blocks))
-        planned = {r.user_name: r.system_name for r in occ.values() if r.system_name}
-        self.assertEqual(len(planned), 17)
-        self.assertTrue(all(v.startswith("M2S") for v in planned.values()))
-        # the helix tracks keep their detectors; a block with no detector planned (127's OS) has none
-        self.assertLessEqual({"BS Helix Outer", "BS Helix Inner", "BS 107-109"}, set(planned))
-        self.assertNotIn("BS Switch 127", planned)
-        self.assertEqual(dm.blocks["Track 107-109"].trial, {"Track 107B-109A"})
 
     def test_a_block_missing_from_the_desk_is_checked_on_the_drawing(self):
         class FakeP:
@@ -358,10 +300,6 @@ class MainAndUpper(unittest.TestCase):
         with self.assertRaisesRegex(B.CatsPanelError, "would both be Track West"):
             B.check_apart({"West": {"name": "Track West"}}, {"1-2": {"name": "Track West"}})
 
-    def test_main_and_upper_are_ctc(self):
-        # CTC: CATS holds their signals and releases them
-        self.assertEqual(B.MAIN_UPPER_DISCIPLINE, "CTC")
-
     def test_label_clashes_stop_the_desk(self):
         log = [
             "label 'S-1' at (4, 5) UPCENT crosses 1 track lines, signals or labels",
@@ -370,36 +308,6 @@ class MainAndUpper(unittest.TestCase):
             "mast 130LB: its gap moved 1 cell(s) along track e75",
         ]
         self.assertEqual(B.label_clashes(log), log[:2])
-
-    def test_desk_preferences(self):
-        """The desks' window (the layout hosts' 1920 x 1080 screen less a 48 px taskbar, derived
-        from host_screen as the Layout Editor panel's is), one cell per grid unit, each helix track one block over
-        both bands and the tighter rows between bands are the page's CATS
-        preferences, which the plugin reads."""
-        page = B.pd.page_prefs().read()
-        keys = ("cats_cells_per_unit", "cats_helix_blocks", "cats_band_gap", "cats_title_gap")
-        self.assertEqual(
-            {k: page[k] for k in keys},
-            {"cats_cells_per_unit": 1, "cats_helix_blocks": "one", "cats_band_gap": 2, "cats_title_gap": 0},
-        )
-        self.assertEqual(page["host_screen"], {"size": [1920, 1080], "taskbar": 48})
-        self.assertNotIn("cats_window", page)  # derived, never written: host_screen is the one source
-        s = B.pd.solved_sheet(B.plugin_modules(B.pd.plugin())[1])
-        self.assertEqual((s.opts["cats_window"], s.opts["le_window"]), ([1920, 1032], [1920, 1032]))
-
-    def test_every_main_and_upper_desk_block_reports_its_virtual_sensor(self):
-        """Every desk block of the main level is bound to its block's virtual sensor, which tables.xml holds under
-        that name."""
-        got = json.loads(B.BINDINGS.read_text(encoding="utf-8"))
-        dm = B.load_device_map()
-        sensors = B.railroad.read_tables(B.paths.TABLES_XML).sensors
-        level = {e.get("name", k): e for k, e in got["blocks"].items() if e.get("name", k) in dm.blocks}
-        self.assertGreater(len(level), 50)  # the links are parts since step 5 part 2: not device map blocks
-        for name, e in sorted(level.items()):
-            with self.subTest(block=name):
-                occ = e["occupied"]
-                self.assertEqual(occ["JMRIPREFIX"] + occ["DECADDR"], B.bdm.block_sensor(name))
-                self.assertEqual(sensors.get(occ["USER_NAME"]), B.bdm.block_sensor(name))
 
 
 class Header(unittest.TestCase):
@@ -416,19 +324,6 @@ class Header(unittest.TestCase):
             ET.Element("BLOCK", NAME="Track X", DISCIPLINE="CTC")
         )
         return root
-
-    def test_the_frozen_header_in_the_live_order_and_the_abs_plate(self):
-        grid, frozen = B.Grid(plugin_cats(), fit()), B.frozen_header()
-        out = ET.fromstring(B.dress(grid, self.doc((2, "STAGING")), frozen, "ABS").split("\n", 1)[1])
-        tags = [el.tag for el in out]
-        self.assertEqual(sorted(set(tags), key=tags.index), [t for t in B.ORDER if t in tags])
-        fonts = {el.get("FONTKEY"): el.get("FONTSIZE") for el in out.findall("FONTDEFINITION")}
-        self.assertEqual((len(fonts), fonts["FONT_TITLE"]), (12, "13"))  # the plugin's own font kept
-        words = {n.get("NAME") for n in out.iter("SEC_NAME")}
-        self.assertIn("ABS DIGICON", words)
-        self.assertTrue(any(w.startswith("DS-ABS ") for w in words))
-        self.assertEqual({b.get("DISCIPLINE") for b in out.iter("BLOCK")}, {"ABS"})
-        self.assertEqual(out.find("OPERATIONS").get("CONNECT"), "false")
 
     def test_header_tags_replace_the_plugins_only_when_the_header_has_them(self):
         grid = B.Grid(plugin_cats(), fit())

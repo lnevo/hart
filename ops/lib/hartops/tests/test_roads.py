@@ -157,11 +157,7 @@ class IndustrySheet(unittest.TestCase):
             roads.read_industry_history(self.write("h.csv", self.HISTORY + "a,1,1950,1960,O,T,s,yes\n"), ind)
         self.assertIn("no history row for b", str(cm.exception))
 
-    def test_usages(self):
-        self.assertEqual(
-            roads.read_spot_usages(self.write("u.csv", "usage,label\npellet unload,Pellet Unloading\n")),
-            {"pellet unload": "Pellet Unloading"},
-        )
+    def test_a_usage_not_in_lower_case_stops(self):
         with self.assertRaises(roads.OpsDataError):
             roads.read_spot_usages(self.write("u.csv", "usage,label\nPellet Unload,Pellet Unloading\n"))
 

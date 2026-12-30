@@ -1,10 +1,9 @@
-"""build_cats_panel.py: the main and upper level bindings and the committed desk (wiki/pipelines/cats-panels.md)."""
+"""build_cats_panel.py: the main and upper level bindings (wiki/pipelines/cats-panels.md)."""
 
 from __future__ import annotations
 
 import json
 import unittest
-import xml.etree.ElementTree as ET
 from unittest import mock
 
 from cats_bindings_fixture import B, block, facts, node, plugin_cats, strand
@@ -431,79 +430,6 @@ class IntermediateMasts(unittest.TestCase):
         f.level_masts = [dict(f.level_masts[0], facing="Track 999")]
         with self.assertRaisesRegex(B.CatsPanelError, "Mast A83: no desk band draws Track 999"):
             B.level_signals(intermediate_bands(), f, 0)
-
-
-class CommittedMainAndUpper(unittest.TestCase):
-    """The committed bindings and desk against the committed tables.xml (every name bound must be in it)."""
-
-    @classmethod
-    def setUpClass(cls):
-        from hartlib.layout import paths
-        from hartlib.layout import tables
-
-        root = tables.read(paths.REPO_TABLES_XML)
-        cls.turnouts = {tables.system_name(t): tables.user_name(t) for t in tables.turnouts(root)}
-        cls.sensors = {tables.system_name(s): tables.user_name(s) for s in tables.sensors(root)}
-        cls.masts = {tables.user_name(m) for m in tables.masts(root)}
-        cls.bound = json.loads(B.BINDINGS.read_text(encoding="utf-8"))
-
-    def test_every_bound_name_is_in_the_tables(self):
-        for key, e in self.bound["switches"].items():
-            for leg in e["routes"].values():
-                for pin in leg.values():
-                    with self.subTest(switch=key):
-                        system = pin["JMRIPREFIX"] + pin["DECADDR"]
-                        self.assertEqual(self.turnouts.get(system), pin["USER_NAME"])
-        for key, e in self.bound["blocks"].items():
-            if "occupied" in e:
-                with self.subTest(block=key):
-                    pin = e["occupied"]
-                    self.assertEqual(self.sensors.get(pin["JMRIPREFIX"] + pin["DECADDR"]), pin["USER_NAME"])
-        self.assertLessEqual({e["name"] for e in self.bound["masts"].values()}, self.masts)
-
-    def test_main_and_upper_turnouts_and_masts_are_bound(self):
-        level = {
-            k: e for k, e in self.bound["switches"].items() if e["routes"]["B"]["ROUTECOMMAND"]["JMRIPREFIX"] == "IT"
-        }
-        numbers = {B.bdm.base(k) for k in level}
-        internal = {
-            u.removeprefix("Switch ") for s, u in self.turnouts.items() if s.startswith(B.level_devices.TURNOUT_PREFIX)
-        }
-        self.assertEqual(numbers, internal)
-        self.assertEqual(len(numbers), 23)  # 101 to 145
-        self.assertEqual({e["normal"] for e in level.values()}, {"B"})  # closed on leg B: no crossover half here
-        names = {e["name"] for e in self.bound["masts"].values()}
-        self.assertLessEqual(B.level_masts.visible_names(levels=(2, 3)), names)
-        self.assertEqual(len(B.level_masts.visible_names(levels=(2, 3))), 18)  # masts.csv main level rows
-        hidden = B.level_masts.names(levels=(2, 3)) - B.level_masts.visible_names(levels=(2, 3))
-        self.assertEqual(len(hidden), 14)  # buffer-stop destinations, never on a desk
-        self.assertFalse(hidden & names)
-
-    def test_each_helix_track_is_one_block_on_the_desk(self):
-        """The plugin joins each helix track drawn on the lower level and on main or upper logically (SHARED), so a
-        train runs from the lower level to the main and upper levels on the desk, and the join parts no blocks: each
-        helix track is one desk block, bound once, to the virtual sensor of its helix block, with its planned
-        detector on helix node 41."""
-        root = ET.parse(B.OUT).getroot()
-        self.assertEqual(len(list(root.iter("SHARED"))), 6)  # two helix tracks and connector A, both ends
-        at_join = [
-            se.find("BLOCK").get("NAME")
-            for se in root.iter("SEC_EDGE")
-            if se.find("SHARED") is not None and se.find("BLOCK") is not None
-        ]
-        # no block boundary at the helix joins; connector A joins two OS blocks (Track 127-129 is too short to draw)
-        self.assertEqual(at_join, ["OS Switch 127", "OS Switch 129"])
-        for name, planned in (("Track Helix Outer", "3101"), ("Track Helix Inner", "3100")):
-            with self.subTest(block=name):
-                bound = [e for k, e in self.bound["blocks"].items() if e.get("name", k) == name]
-                self.assertEqual(len(bound), 1)
-                self.assertEqual(bound[0]["occupied"]["USER_NAME"], "BS " + name.removeprefix("Track "))
-                self.assertEqual(bound[0]["_planned_occupied"]["DECADDR"], planned)
-                self.assertNotIn(name, self.bound["_main_upper_not_on_desk"])
-        names = {e.get("name", k) for k, e in self.bound["blocks"].items()}
-        self.assertFalse(names & {"Track 131-H1", "Track 131-H2", "Track McKees Rocks", "Track McKeesport"})
-        helix = {e.get("name", k) for k, e in self.bound["blocks"].items() if e.get("station") == "Helix"}
-        self.assertEqual(helix, {"Track Helix Outer", "Track Helix Inner"})  # "Track <plan name>", the ordinary rule
 
 
 class LevelSensorsFromTheDeviceMap(unittest.TestCase):

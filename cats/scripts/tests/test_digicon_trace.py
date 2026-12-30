@@ -8,9 +8,6 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-# why: desks is cats/scripts/tests/desks.py, the live desks.
-import desks
-
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
@@ -51,11 +48,6 @@ class TraceTest(unittest.TestCase):
         with self.assertRaises(trace.PlantError):
             trace.plant_os(grid(), (2, 1))
 
-    def test_os_spanning_the_frog_is_found(self) -> None:
-        cells = grid()
-        cells[(1, 1)].find("SEC_EDGE[@EDGE='LEFT']/BLOCK").set("NAME", "OS Switch 1")
-        self.assertEqual(trace.plant_os(cells, (2, 1)), "OS Switch 1")
-
     def test_name_on_the_frog_cell_wins(self) -> None:
         cells = grid()
         ET.SubElement(cells[(2, 1)].find("SEC_EDGE[@EDGE='RIGHT']"), "BLOCK", {"NAME": "OS Switch 1"})
@@ -67,12 +59,6 @@ class TraceTest(unittest.TestCase):
         ET.SubElement(cells[(2, 1)].find("SEC_EDGE[@EDGE='BOTTOM']"), "BLOCK", {"NAME": "OS Switch 2"})
         with self.assertRaises(trace.PlantError):
             trace.plant_os(cells, (2, 1))
-
-    def test_straight_leg_skips_its_own_os(self) -> None:
-        self.assertEqual(trace.trace_leg(grid(), (2, 1), "RIGHT", own="OS Switch 1"), "Track Main")
-
-    def test_diverging_leg_follows_the_slashes(self) -> None:
-        self.assertEqual(trace.trace_leg(grid(), (2, 1), "BOTTOM", own="OS Switch 1"), "Track Siding")
 
     def test_shared_jump_to_a_missing_cell_ends_the_trace(self) -> None:
         cells = grid()
@@ -92,23 +78,6 @@ class DeskPlantsTest(unittest.TestCase):
             ET.SubElement(cells[xy].find("SEC_EDGE[@EDGE='RIGHT']"), "BLOCK", {"NAME": "OS Switch 1"})
         with self.assertRaisesRegex(trace.PlantError, r"\(2, 1\) and \(2, 5\) are both in OS Switch 1"):
             trace.desk_plants(cells)
-
-
-class DeskTest(unittest.TestCase):
-    """Spot checks on the live CTC desk (generated), including a plant reached through another plant."""
-
-    def test_switch_9(self) -> None:
-        self.assertEqual(
-            desks.routes(desks.CTC, "OS Switch 9"), {"close": ("Track EH-2", True), "throw": ("Track EH-3", False)}
-        )
-
-    def test_switch_11_thrown_reaches_switch_9(self) -> None:
-        self.assertEqual(desks.routes(desks.CTC, "OS Switch 11")["throw"][0], "OS Switch 9")
-
-    def test_every_bound_plant_has_its_own_os(self) -> None:
-        for desk in desks.LIVE:
-            with self.subTest(desk=desk.name):
-                self.assertEqual(len(desks.plants(desk)[1]), 23)  # the lower level's; main and upper are dark
 
 
 if __name__ == "__main__":

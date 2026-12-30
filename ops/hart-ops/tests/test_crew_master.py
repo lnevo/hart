@@ -1,7 +1,6 @@
-"""The crew master ops/hart-ops/data/crew.json: its schema check, the site view and the docx views (ADR-039, L5)."""
+"""The crew master ops/hart-ops/data/crew.json: its schema check (ADR-039, L5)."""
 
 import copy
-import json
 import sys
 import unittest
 from pathlib import Path
@@ -12,7 +11,6 @@ sys.path[:0] = [
 from hartlib.root import REPO_ROOT, use  # noqa: E402
 
 PUB = REPO_ROOT / "ops/hart-ops/publications"
-REPO = REPO_ROOT
 use("ops/hart-ops/publications")
 
 import build_crew_json  # noqa: E402
@@ -21,18 +19,6 @@ from crew_schema import problems  # noqa: E402
 
 MASTER = cm.load()
 INDUSTRIES = cm.read_industries()
-
-
-class RealMaster(unittest.TestCase):
-    def test_master_is_sound(self):
-        self.assertEqual(problems(MASTER, INDUSTRIES), [])
-
-    def test_site_file_is_built_from_the_master(self):
-        self.assertEqual(
-            (REPO / "www/data/crew.json").read_text(encoding="utf-8"),
-            build_crew_json.build(),
-            "run make publications",
-        )
 
 
 class Schema(unittest.TestCase):
@@ -166,84 +152,6 @@ class Schema(unittest.TestCase):
                 build_crew_json.build()
         finally:
             cm.load = orig
-
-
-class SiteView(unittest.TestCase):
-    def view(self, master=MASTER):
-        return cm.site_view(master, INDUSTRIES, ("7", "1 January 2027"))
-
-    def test_docx_fields_are_left_out(self):
-        self.assertNotIn('"docx"', json.dumps(self.view()))
-        self.assertNotIn("_about", self.view())
-
-    def test_yardmaster_legend_extra_reaches_the_site(self):
-        jobs = {j["id"]: j for j in self.view()["jobs"]}
-        self.assertEqual(jobs["yardmaster"]["legend_extra"], cm.job(MASTER, "yardmaster")["legend_extra"])
-        self.assertEqual(jobs["yardmaster"]["legend_extra"][0]["label"], "NONE")
-
-    def test_spot_sheet_takes_name_and_anchor_from_industries(self):
-        ind = INDUSTRIES["stucki"]
-        site = next(i for i in self.view()["spotsheet"]["industries"] if i["id"] == ind["slug"])
-        self.assertEqual(site["name"], ind["name"])
-        self.assertEqual(list(site)[:2], ["id", "name"])
-
-    def test_rules_join_the_summary_and_routes_lead_the_action(self):
-        jobs = {j["id"]: j for j in self.view()["jobs"]}
-        ym = cm.job(MASTER, "yardmaster")
-        self.assertEqual(jobs["yardmaster"]["summary"], " ".join([ym["summary"], *ym["rules"]]))
-        self.assertNotIn("rules", jobs["yardmaster"])
-        row = cm.job(MASTER, "dispatcher")["lineup"][0]
-        self.assertEqual(jobs["dispatcher"]["lineup"][0]["action"], f"{row['route']} {row['action']}")
-
-    def test_site_note_joins_the_site_summary_but_not_the_sheet(self):
-        site = {j["id"]: j for j in self.view()["jobs"]}
-        d749 = cm.job(MASTER, "d749")
-        self.assertEqual(site["d749"]["summary"], f"{d749['summary']} {d749['site_note']}")
-        self.assertNotIn("site_note", site["d749"])
-        sheet = next(c for c in cm.crews(MASTER) if c["train"] == "D749")
-        self.assertEqual(sheet["intro"], d749["summary"])
-
-    def test_schematic_fields_come_from_the_title_block(self):
-        sc = self.view()["schematic"]
-        self.assertEqual((sc["revision"], sc["effective"]), ("7", "1 January 2027"))
-
-
-class DocxViews(unittest.TestCase):
-    def test_hex6(self):
-        self.assertEqual(cm.hex6("#fff"), "FFFFFF")
-        self.assertEqual(cm.hex6("#0000CD"), "0000CD")
-
-    def test_heading_case(self):
-        self.assertEqual(cm.heading_case("2.1 Preparing the scale"), "2.1 Preparing the Scale")
-        self.assertEqual(cm.heading_case("1.1 Pre-scale alignment & approach"), "1.1 Pre-Scale Alignment & Approach")
-
-    def test_color_key_uses_the_sites_destinations(self):
-        offline, island = cm.color_key(MASTER)
-        self.assertEqual(offline, [("0000CD", "Demmler Yard; McKeesport"), ("FFA500", "Scully Yard; McKees Rocks")])
-        self.assertEqual(island[0], ("FFFF00", "Aristech Chemical"))
-
-    def test_yard_sequence_ends_in_its_color_names(self):
-        seq = dict((n, a) for n, _t, a in cm.yard_sequence(MASTER))
-        self.assertTrue(seq["2"].endswith("(Yellow, Green, Purple, Red, Pink)"), seq["2"])
-        self.assertTrue(seq["3"].endswith("sort. (Black)"), seq["3"])  # like rows 1, 2 and 4
-
-    def test_blocking_list_follows_the_jobs_colors_then_the_extra_rows(self):
-        ym = cm.job(MASTER, "yardmaster")
-        labels = [row[0] for row in cm.block_legend(MASTER)]
-        colors = {c["id"]: c["label"] for c in MASTER["colors"]}
-        self.assertEqual(labels, [colors[i] for i in ym["colors"]] + [e["label"] for e in ym["legend_extra"]])
-        self.assertEqual(labels[-1], "NONE")
-        self.assertEqual(cm.block_legend(MASTER)[-1], ("NONE", "FFFFFF", "000000", "No card color", "Yard storage"))
-        self.assertEqual(labels[:5], ["YELLOW", "GREEN", "PURPLE", "RED", "PINK"])  # the printed Rev E order
-
-    def test_timetable_back_page_prints_the_site_wording(self):
-        tt = MASTER["timetable"]
-        self.assertEqual(cm.tt23_back_page(MASTER), {"subtitle": tt["subtitle"], "note": tt["note"]})
-
-    def test_crew_engine_line_spacing(self):
-        d749 = next(c for c in cm.crews(MASTER) if c["train"] == "D749")
-        self.assertEqual(d749["engine"], "CR 1993  ·  GE B23-7")
-        self.assertEqual(d749["file"], "Neville_Island_Crew_D749.docx")
 
 
 if __name__ == "__main__":

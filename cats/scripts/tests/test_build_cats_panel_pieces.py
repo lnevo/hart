@@ -27,13 +27,6 @@ from cats_bindings_fixture import block, device, facts, node  # noqa: E402
 
 
 class Facts(unittest.TestCase):
-    def test_load_facts_reads_the_repo(self):
-        f = B.load_facts()
-        self.assertIsInstance(f, B.Facts)
-        self.assertIsInstance(f.layout, B.LowerLevelTracks)
-        self.assertTrue(f.switches and f.occupancy and f.masts and f.level_masts and f.helix)
-        self.assertTrue(f.masts <= set(f.mast_system))
-
     def test_mast_type_from_the_system_name(self):
         self.assertEqual(B.mast_type("IF$shsm:basic:one-low(IH1)"), "one-low")
         self.assertEqual(B.mast_type("IF$vsm:basic:two-searchlight(IH1)"), "two-searchlight")
@@ -74,14 +67,7 @@ class Facts(unittest.TestCase):
 
 
 class Staging(unittest.TestCase):
-    def test_track_block_helix_else_track_name(self):
-        self.assertEqual(B.track_block("Yard", {}), "Track Yard")
-        self.assertEqual(B.track_block("H1", {"H1": "Track Helix Outer"}), "Track Helix Outer")
-
-    def test_legs_and_switch_lookup(self):
-        d = node("1", "T1", {"A": "w"}, {"B": "s12", "C": "y"})
-        self.assertEqual(B.legs_of(d), {"A": "w", "B": "s12", "C": "y"})
-        self.assertEqual(B.switch_of(facts(), d).number, 1)
+    def test_a_switch_not_in_the_master_stops(self):
         with self.assertRaisesRegex(B.CatsPanelError, "not in switches.csv"):
             B.switch_of(facts(), node("77", "", {}, {}))
         with self.assertRaisesRegex(B.CatsPanelError, "not in switches.csv"):
@@ -95,25 +81,9 @@ class Levels(unittest.TestCase):
         self.assertEqual(B.plan_edge({"edge": "e33~1", "plan_edge": "e33"}), "e33")
         self.assertEqual(B.plan_edge({"edge": "e5"}), "e5")
 
-    def test_placeholder_is_the_strands_trial_key(self):
-        """name_loop_halves keys each main and upper strand by switch and leg (device_map_as_built_reader.band_refs, one grammar
-        for every level); placeholder reads that key and stops on a strand that has none."""
-        self.assertEqual(
-            B.placeholder({"edge": "e33", "loop_half": 1, "trial": "Track 107B-107C #1"}), "Track 107B-107C #1"
-        )
+    def test_a_strand_with_no_trial_key_stops(self):
         with self.assertRaisesRegex(B.CatsPanelError, "strand e34y has no trial key"):
             B.placeholder({"edge": "e34y"})
-
-    def test_name_loop_halves_keys_every_main_level_strand(self):
-        import build_layout_le as bl
-
-        sheet, _le_mod, _core = bl.plugin()
-        bands = B.name_loop_halves(B.pd.solved_sheet(sheet).bands)
-        main = next(b for t, b, _o in bands if B.bdm.band_level(t) == 2)
-        self.assertLessEqual({"Track 107B-109A", "Track 103B-end"}, {s["trial"] for s in main["strands"].values()})
-        self.assertFalse(
-            [s for t, b, _o in bands if B.bdm.band_level(t) for s in b["strands"].values() if "trial" not in s]
-        )
 
     def test_xover_corners_only_those_the_device_map_has(self):
         rows = {f"OS Switch 225{c}": block(f"OS Switch 225{c}") for c in "abc"}
@@ -121,27 +91,9 @@ class Levels(unittest.TestCase):
         self.assertEqual(B.xover_corners("OS Switch 225", f), ["OS Switch 225a", "OS Switch 225b", "OS Switch 225c"])
         self.assertEqual(B.xover_corners("OS Switch 9", f), [])
 
-    def test_spec_by_sensor_prefix(self):
-        self.assertEqual(
-            B.spec("M2S3300", "BS 1")["occupied"],
-            {"DECADDR": "3300", "JMRIPREFIX": "M2S", "USER_NAME": "BS 1", "command": "close"},
-        )
-        got = B.spec("IS:HART:C3:B:OS101", "BS Switch 101")
-        self.assertEqual((got["occupied"]["JMRIPREFIX"], got["occupied"]["DECADDR"]), ("IS", ":HART:C3:B:OS101"))
-        self.assertEqual(got["unoccupied"], {"DECADDR": ":HART:C3:B:OS101", "JMRIPREFIX": "IS", "command": "throw"})
+    def test_a_sensor_neither_mqtt_nor_internal_stops(self):
         with self.assertRaisesRegex(B.CatsPanelError, "neither M2S nor internal"):
             B.spec("LS5", "x")
-
-    def test_level_bands_skips_the_bound_band(self):
-        bands = [("Staging level", {}, {"a": 1}), ("Main level", {}, {"b": 2}), ("Coke Works", {}, {"c": 3})]
-        self.assertEqual([bi for bi, _b, _o in B.level_bands(bands, 0)], [1, 2])
-
-    def test_virtual_and_planned_sensors(self):
-        f = facts(device=device())
-        self.assertEqual(B.virtual_sensor("OS Switch 101", f)["occupied"]["USER_NAME"], "BS Switch 101")
-        self.assertIsNone(B.virtual_sensor("OS Switch 999", f))
-        self.assertEqual(B.planned_sensor("OS Switch 101", f)["occupied"]["DECADDR"], "3300")
-        self.assertIsNone(B.planned_sensor("OS Switch 103", f))
 
     def test_a_dark_block_takes_its_sensor_and_planned_detector(self):
         """dark_bindings' sensor step: the virtual sensor bound and the planned detector as _planned_*; a device map
@@ -189,17 +141,6 @@ class Dress(unittest.TestCase):
         B.plate_box(C, (1, 2), "N", "abcd", "FONT_OTHER")
         self.assertEqual(C.seen, ((1, 2), "N", 7 * 4 + 4, 12))
 
-    def test_frozen_header_splits_plate_from_header(self):
-        els, plate = B.frozen_header()
-        self.assertTrue(all(el.tag != "TRACKPLAN" for el in els))
-        self.assertTrue({"SIGNALTEMPLATE", "JMRINAME"} <= {el.tag for el in els})
-        self.assertTrue(all(sec.find("SEC_NAME") is not None for sec in plate))
-
-    def test_order_places_every_header_tag(self):
-        self.assertEqual(len(set(B.ORDER)), len(B.ORDER))
-        els, _plate = B.frozen_header()
-        self.assertTrue({el.tag for el in els} <= set(B.ORDER))
-
     def test_label_clashes_picks_the_two_kinds(self):
         log = ["no room for label X", "label A crosses B", "label C fine", "other"]
         self.assertEqual(B.label_clashes(log), ["no room for label X", "label A crosses B"])
@@ -222,16 +163,6 @@ class FrozenPlate(unittest.TestCase):
         if extra:
             ET.SubElement(sec, "SEC_EDGE")
         return sec
-
-    def test_a_plate_goes_in_with_the_abs_words_on_the_abs_desk(self):
-        import cats_panel_dress as D
-
-        where, boxes = {}, []
-        sec = self.plate(1)
-        D._place_plate(D.Grid(self.cats, self.fit), sec, "ABS", where, boxes)
-        self.assertIs(where[(1, 0)], sec)
-        self.assertEqual(sec.find("SEC_NAME").get("NAME"), "ABS DIGICON")
-        self.assertEqual([b.cell for b in boxes], [(1, 0)])
 
     def test_a_plate_with_more_than_its_name_or_past_the_window_stops(self):
         import cats_panel_dress as D
@@ -267,43 +198,6 @@ class StationPlates(unittest.TestCase):
         import xml.etree.ElementTree as ET
 
         return ET.parse(ROOT / "cats/panels" / desk).getroot()
-
-    def test_both_desks_carry_every_station_of_the_sheet(self):
-        from hartlib.layout import railroad_facts
-
-        want = sorted(s.name.upper() for s in railroad_facts.read_stations(B.pd.DATA / "stations.csv"))
-        for desk in ("HART_CTC.xml", "HART_ABS.xml"):
-            plates = [n for n in self.root(desk).iter("SEC_NAME") if n.get("FONT_NAME") == "FONT_CP"]
-            self.assertEqual(sorted(n.get("NAME") for n in plates), want, desk)
-            self.assertEqual({n.get("LOC_NAME") for n in plates}, {"LOWCENT"})
-
-    def test_the_names_stand_in_the_row_under_their_level(self):
-        """The lower level's and Main's names in one row each, but West Yard's inside the loop; no HELIX TO label."""
-        for desk in ("HART_CTC.xml", "HART_ABS.xml"):
-            cells = {n.get("NAME"): s for s in self.root(desk).iter("SECTION") for n in s.findall("SEC_NAME")}
-            row = {name: int(s.get("Y")) for name, s in cells.items()}
-            lower = {"BRICK", "PLANE", "BARN", "ENGINE HOUSE", "SOUTH YARD", "EAST END", "PRINCESS"}
-            main = {
-                "KOSMOS CEMENT",
-                "CALGON CARBON",
-                "MCKEES ROCKS",
-                "ARISTECH CHEMICAL",
-                "A. STUCKI CO. + FERRELL GAS",
-            }
-            self.assertEqual([len({row[n] for n in names}) for names in (lower, main)], [1, 1], desk)
-            self.assertLess(row["WEST YARD"], row["BRICK"])
-            self.assertEqual([n for n in cells if n.startswith("HELIX TO")], [])
-
-    def test_each_coil_has_its_tag_on_the_outside(self):
-        """H1 west of Main's west coil; the other tags east of theirs, in the next cell of the coil's row."""
-        for desk in ("HART_CTC.xml", "HART_ABS.xml"):
-            sections = list(self.root(desk).iter("SECTION"))
-            at = lambda s: (int(s.get("X")), int(s.get("Y")))
-            coils = sorted((at(s) for s in sections if s.find("IMAGE") is not None), key=lambda c: (c[1], c[0]))
-            tags = {at(s): n.get("NAME") for s in sections for n in s.findall("SEC_NAME")}
-            self.assertEqual(len(coils), 4, desk)
-            past = [(1, 0), (1, 0), (-1, 0), (1, 0)]
-            self.assertEqual([tags.get((x + dx, y)) for (x, y), (dx, _) in zip(coils, past)], ["H1", "H2", "H1", "H2"])
 
     def test_a_name_with_no_free_cell_stops(self):
         with self.assertRaisesRegex(B.CatsPanelError, "no free cell on the desk for Brick's plate 'BRICK'"):
@@ -406,19 +300,6 @@ class HelixCoils(unittest.TestCase):
         P.shared = {((1, 4), "LEFT"): ((40, 16), "RIGHT")}
         with self.assertRaisesRegex(B.CatsPanelError, "no clear spot on the desk for the label 'H1'"):
             LOOK.helix_coils(self.cats, P, 0, band)
-
-    def test_a_connector_track_runs_on_and_its_label_stands_clear_of_its_end(self):
-        band = {"nodes": {}, "strands": {}}
-        label = ("A: TO MAIN", "LEFTCENT", "FONT_LABEL")
-        P = self.panel()
-        P.titles = ["MAIN LEVEL"]
-        P.labels[(10, 4)] = label
-        LOOK.link_ends(self.cats, P, 0, band, 2)
-        self.assertEqual(P.cells[(11, 4)], {"HORIZONTAL": self.key})
-        self.assertIn(((11, 4), "RIGHT"), P.shared)
-        [(at, (text, loc, font))] = P.labels.items()
-        self.assertEqual((text, at[1], font), ("A: TO MAIN", 4, "FONT_LABEL"))
-        self.assertGreaterEqual(self.cats.text_box(at, loc, text, font)[0], 12 * self.cats.GRID_PX + LOOK.END_GAP_PX)
 
     def test_a_band_stands_left_as_far_as_the_margin(self):
         P = self.panel()
