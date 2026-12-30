@@ -50,6 +50,19 @@ def route(chain: list[MasterRow], pairs: Mapping[tuple[str, str], Mapping[str, A
     return Route(key, names[0], names[-1], tuple(turnouts), tuple(blocks), tuple(masts))
 
 
+def protected_block(mast: str) -> str:
+    """The first block the device master says ``mast`` (its user or system name) protects."""
+    try:
+        rows = [r for r in devices.load() if r.layer == "mast" and mast in (r.user_name, r.jmri_name)]
+    except HartlibError as exc:
+        raise TwinError(f"cannot read the device master: {exc}") from exc
+    if not rows:
+        raise TwinError(f"{mast!r} is no mast of the device master; give --block")
+    if not rows[0].protected:
+        raise TwinError(f"the device master gives {mast!r} no protected block; give --block")
+    return rows[0].protected[0]
+
+
 def built_in(path: Path = PATH) -> dict[str, Route]:
     """{key: Route} of the file's rows, in order; TwinError when it, the device master or the snapshot cannot be used."""
     try:

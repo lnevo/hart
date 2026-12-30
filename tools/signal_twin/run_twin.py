@@ -44,7 +44,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/signal_twin")
 from twin_profile import TwinProfile, check_profile, install_images, write_profile  # noqa: E402
-from twin_routes import built_in  # noqa: E402
+from twin_routes import built_in, protected_block  # noqa: E402
 from twin_tables import TwinError, build_twin, check_twin_tables, logic_delay, paths, summary  # noqa: E402
 
 OPERATING = paths.REPO_ROOT / "tools/hosts/operating.sh"
@@ -658,9 +658,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     args.scratch.mkdir(parents=True, exist_ok=True)
     try:
-        if not (args.mast and args.block):
-            first = next(iter(built_in().values()))
-            args.mast, args.block = args.mast or first.source, args.block or first.blocks[1]
+        args.mast = args.mast or next(iter(built_in().values())).source
+        args.block = args.block or protected_block(args.mast)
         result = run(args)
     except TwinError as exc:
         print(f"run_twin: {exc}", file=sys.stderr)
