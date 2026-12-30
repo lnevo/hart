@@ -106,6 +106,13 @@ source = ["wiki/rulings.toml", "archive/rulings-withdrawn.toml"]
 # source: the admin pages, byte for byte unless the PR's diff touches any file under www/admin/; then every admin page
 # may differ, be added or be removed, whatever else the PR changes. A PR with no www/admin/ file that alters them
 # (through portal_head.py, say) fails.
+# source: the System Map's skill and agent lists are filled from .claude/ (system_map_page.py), so it may also differ
+# when the PR's diff touches a skill or an agent. Before the admin kind: the first kind whose glob matches a path wins.
+[[kind]]
+name = "source"
+paths = ["site/admin/system-map.html"]
+source = ["www/admin/**", ".claude/agents/*.md", ".claude/skills/*/SKILL.md"]
+
 [[kind]]
 name = "source"
 paths = ["site/admin/**", "site/admin-feed/**"]

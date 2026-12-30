@@ -44,6 +44,7 @@ import site_package  # noqa: E402
 import repo_guide_page  # noqa: E402
 import jmri_additions_page  # noqa: E402
 import agents_page  # noqa: E402
+import system_map_page  # noqa: E402
 import page_facts  # noqa: E402
 import portal_common  # noqa: E402
 import portal_nojs  # noqa: E402
@@ -278,12 +279,13 @@ def _leaks_in(suffix: str):
 
 
 def _fill_agents_page(dest_root: Path) -> None:
-    # why: the committed page holds no counts, so a count that cannot be read stops the build
-    if (dest_root / agents_page.PAGE_REL).is_file():
-        try:
-            agents_page.write(dest_root)
-        except agents_page.PageError as exc:
-            raise PortalBuildError(str(exc)) from exc
+    # why: the committed pages hold no counts and no skill or agent lists, so one that cannot be read stops the build
+    for page in (agents_page, system_map_page):
+        if (dest_root / page.PAGE_REL).is_file():
+            try:
+                page.write(dest_root)
+            except (agents_page.PageError, system_map_page.PageError) as exc:
+                raise PortalBuildError(str(exc)) from exc
 
 
 def _refresh_tables_page(dest_root: Path) -> None:
