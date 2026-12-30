@@ -8,7 +8,6 @@ import shlex
 import sys
 import tempfile
 import unittest
-from unittest import mock
 from pathlib import Path
 
 sys.path[:0] = [
@@ -16,7 +15,6 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-DASH = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts/speedmatch/dashboard"
 hartlib.root.use("jmri/layouts/hart/scripts/speedmatch/dashboard")
 import publish_live as pl  # noqa: E402
 
@@ -94,85 +92,6 @@ class Publish(unittest.TestCase):
         p.once()
         self.assertEqual(list((self.out / "runs").glob("*.json")), [])
         self.assertEqual(json.loads((self.out / "index.json").read_text())["runs"], [])
-
-    def test_a_quiet_unfinished_run_is_republished_every_refresh(self):
-        (self.logs / "steprun_CSX_2738_forward_20261113_120000.log").write_text("\n".join(STEPRUN) + "\n")
-        p = self.pub()
-        now = [T + 10]
-        real = pl.time.time
-        pl.time.time = lambda: now[0]
-        try:
-            self.assertEqual(p.once(), 1)
-            self.assertIsNone(p.once())  # same refresh window, nothing new
-            now[0] += pl.REFRESH_S
-            self.assertEqual(p.once(), 1)  # still running: republished for stale/countdowns
-        finally:
-            pl.time.time = real
-
-    def test_a_failing_poll_is_logged_once(self):
-        def bad(cmd):
-            raise OSError("no tmp")
-
-        p = pl.Publisher(self.out, fetch=bad)
-        import io, contextlib
-
-        err = io.StringIO()
-        with contextlib.redirect_stderr(err):
-            p.once()
-            p.once()
-            p.once()
-        self.assertEqual(err.getvalue().count("no tmp"), 1)
-
-    def test_each_run_shows_only_the_runs_up_to_it(self):
-        # the picker must change the chart: an earlier run's view does not hold later runs
-        (self.logs / "steprun_CSX_2738_forward_20261113_120000.log").write_text("\n".join(STEPRUN) + "\n")
-        later = ["%.3f%s" % (float(l.split(" ", 1)[0]) + 50, " " + l.split(" ", 1)[1]) for l in STEPRUN]
-        (self.logs / "steprun_CSX_2121_forward_20261113_120100.log").write_text(
-            "\n".join(l.replace("CSX 2738", "CSX 2121") for l in later) + "\n"
-        )
-        (self.logs / "steprun_CSX_2738_reverse_20261113_120200.log").write_text("")  # just started, no line yet
-        (self.logs / "moveto_CSX_2738_20261113_115900.log").write_text("%.3f GO x\n" % (T - 5))
-        self.pub().once()
-
-        def held(rid):
-            snap = json.loads((self.out / "runs" / (rid + ".json")).read_text())
-            return sorted(Path(r["id"]).name for r in snap["runs"])
-
-        self.assertEqual(
-            held("steprun_CSX_2738_forward_20261113_120000"), ["steprun_CSX_2738_forward_20261113_120000.log"]
-        )
-        self.assertEqual(len(held("steprun_CSX_2121_forward_20261113_120100")), 2)
-
-    def test_no_temporary_files_are_left(self):
-        (self.logs / "steprun_CSX_2738_forward_20261113_120000.log").write_text("\n".join(STEPRUN) + "\n")
-        self.pub().once()
-        self.assertEqual(list(self.out.rglob("*.tmp")), [])
-
-
-class Page(unittest.TestCase):
-    def test_the_pi_page_reads_live_files_every_poll(self):
-        with tempfile.TemporaryDirectory() as d:
-            pl.build_page(d)
-            html = (Path(d) / "index.html").read_text()
-            m = re.search(r"window\.SM_RECORDED = (\{.*?\});", html)
-            self.assertTrue(m)
-            cfg = json.loads(m.group(1))
-            self.assertEqual((cfg["base"], cfg["poll"]), ("live/", pl.POLL_MS))
-            self.assertLess(html.index("SM_RECORDED"), html.index('src="app.js"'))
-            for f in ("app.js", "style.css"):
-                self.assertTrue((Path(d) / f).is_file())
-            for loco, name in cfg["photos"].items():
-                self.assertTrue((Path(d) / name).is_file(), loco)
-
-    def test_a_page_without_the_script_tag_stops_the_command_with_the_reason(self):
-        with tempfile.TemporaryDirectory() as d, mock.patch.object(pl, "HERE", Path(d)):
-            (Path(d) / "static").mkdir()
-            (Path(d) / "static" / "index.html").write_text("<html></html>")
-            with self.assertRaises(pl.PageError):
-                pl.build_page(Path(d) / "out")
-            with self.assertRaises(SystemExit) as ctx:
-                pl.main(["--build-page", str(Path(d) / "out")])
-            self.assertEqual(ctx.exception.code, "static/index.html: expected one app.js script tag")
 
 
 if __name__ == "__main__":

@@ -2,12 +2,12 @@
 
 Covers the decisions that reach the field: when the Digicon hand-off sends a head SET or
 Unheld, when a field report repaints a head and mast, and how sml_mode messages are
-answered. The MQTT adapter only records; nothing reaches a broker. Topic routing, the Signals
-lamp sensor and the stored-Enabled warning: test_signal_coordinator_routing.py.
+answered. The MQTT adapter only records; nothing reaches a broker.
 """
 
 from __future__ import annotations
 
+import sys
 import types
 import unittest
 
@@ -525,6 +525,63 @@ class Coordinator(CoordinatorBase):
         first = self.load_running()  # still in its boot read: not owning
         self.assertIsNone(self.sc["_owned_claim"](first))
         self.assertIsNone(self.sc["_owned_claim"](object()))  # a controller from an older copy
+
+
+class Routing(CoordinatorBase):
+    """Which handler a topic reaches, the Signals lamp sensor and the stored-Enabled warning."""
+
+    def test_sml_mode_and_claim_topics_full_and_channel_relative(self) -> None:
+        calls: list[tuple[str, str]] = []
+        self.c._on_sml_mode = lambda m: calls.append(("mode", m))
+        self.c._on_sml_claim = lambda m: calls.append(("claim", m))
+        for topic in ("track/bridge/sml_mode", "bridge/sml_mode", "sml_mode"):
+            self.c.notifyMqttMessage(topic, " enabled ")
+        for topic in ("track/bridge/sml_claim", "bridge/sml_claim"):
+            self.c.notifyMqttMessage(topic, "pi 1")
+        self.assertEqual(calls, [("mode", "enabled")] * 3 + [("claim", "pi 1")] * 2)
+
+    def test_signals_lamp_sensor_follows_global_enabled(self) -> None:
+        sensor = self.layout.sensors.add(jf.FakeSensor(self.sc["SML_MODE_SENSOR"]))
+        for enabled, state in ((True, jf.Sensor.ACTIVE), (False, jf.Sensor.INACTIVE)):
+            self.c._global_enabled = enabled
+            self.c._sync_sml_mode_sensor()
+            self.assertEqual(sensor.state, state)
+
+    def test_a_panel_stored_enabled_warns_with_its_sources(self) -> None:
+        shown: list[str] = []
+        swing = sys.modules["jmri.util.swing"]
+        self.addCleanup(setattr, swing, "JmriJOptionPane", swing.JmriJOptionPane)
+        swing.JmriJOptionPane = types.SimpleNamespace(
+            WARNING_MESSAGE=2, showMessageDialog=lambda parent, msg, title, kind: shown.append(msg)
+        )
+        self.assertTrue(self.c._warn_if_stored_sml_enabled())
+        self.assertIn("1 destination(s) on 1 source(s)", shown[0])
+        self.assertIn("Mast 6LB", shown[0])
+        self.logic.setDisabled(self.logic.dests[0])
+        self.assertFalse(self.c._warn_if_stored_sml_enabled())
+        self.assertEqual(len(shown), 1)
+
+    def test_disabling_then_disabled_is_a_bridge_release(self) -> None:
+        self.c._bridge_release_pending = False
+        self.assertFalse(self.c._note_sml_mode("disabling"))
+        self.assertTrue(self.c._bridge_release_pending)
+        self.assertTrue(self.c._note_sml_mode("disabled"))
+        self.assertFalse(self.c._bridge_release_pending)
+
+    def test_the_probe_query_keeps_the_retained_mode(self) -> None:
+        self.c._probe_active = True
+        for word in ("enabled", "query", "bogus"):
+            self.c._note_sml_mode(word)
+            self.assertEqual(self.c._retained_mode, "enabled")
+
+    def test_an_unreadable_logic_makes_the_field_own_its_mast(self) -> None:
+        def gone() -> None:
+            raise RuntimeError("list gone")
+
+        self.logic.getDestinationList = lambda: types.SimpleNamespace(isEmpty=lambda: False, iterator=gone)
+        self.c._global_enabled = True
+        self.c._source_field_owned = {}
+        self.assertTrue(self.c._field_owns_mast(self.mast))
 
 
 if __name__ == "__main__":

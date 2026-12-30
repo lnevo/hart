@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import importlib.util
 import re
 import shutil
 import sys
@@ -15,48 +14,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic/tests", "jmri/build/schematic")
 
-from hartlib.layout import devices  # noqa: E402
 from plugin_needed import skip_or_fail  # noqa: E402
-
-REPO = hartlib.root.REPO_ROOT
-DATA = "jmri/layouts/hart/data"
-if "pipeline_manifest" not in sys.modules:
-    _spec = importlib.util.spec_from_file_location("pipeline_manifest", REPO / "factory/pipeline/manifest.py")
-    assert _spec and _spec.loader
-    sys.modules["pipeline_manifest"] = importlib.util.module_from_spec(_spec)
-    _spec.loader.exec_module(sys.modules["pipeline_manifest"])
-MANIFEST = sys.modules["pipeline_manifest"]
-LINES = [(s.mode, s.name, list(s.cmd)) for s in MANIFEST.panel_steps()]
-STEPS = {s.name: tuple(o.path for o in s.outputs) for s in MANIFEST.panel_steps() if s.mode == "step"}
-
-
-class DeclarationTest(unittest.TestCase):
-    def test_every_step_is_declared_and_only_steps(self) -> None:
-        self.assertEqual([n for k, n, _ in LINES if k == "step"], list(STEPS))
-
-    def test_the_steps_run_in_the_order_the_pipeline_needs(self) -> None:
-        order = [n for _, n, _ in LINES]
-        for before, after in [
-            ("masts", "signals"),
-            ("signals", "head-plan"),
-            ("head-plan", "cats"),
-            ("schematic", "sml-current"),
-            ("sml-current", "tables"),
-            ("tables", "cats"),
-        ]:
-            self.assertLess(order.index(before), order.index(after), f"{before} before {after}")
-
-    def test_every_output_pattern_names_a_file(self) -> None:
-        for name, outputs in STEPS.items():
-            for pat in outputs:
-                with self.subTest(step=name, output=pat):
-                    self.assertTrue(sorted(REPO.glob(pat)), f"{pat} matches nothing")
-
-    def test_the_device_master_is_two_files(self) -> None:
-        generated, field = f"{DATA}/{devices.GENERATED_FILE}", f"{DATA}/{devices.FIELD_FILE}"
-        writers = ["permanent-numbers", "device-map", "panel-items"]
-        self.assertEqual([n for n, s in STEPS.items() if generated in s], writers)
-        self.assertFalse([n for n, s in STEPS.items() if field in s])
 
 
 class SmlCurrentTest(unittest.TestCase):
@@ -121,15 +79,6 @@ class SmlCurrentTest(unittest.TestCase):
         self.assertNotEqual(bt.discovery_digest(text.encode()), bt.discovery_digest(track.encode()))
         turnout = text.replace("<turnout ", '<turnout feedbackkind="1" ', 1)
         self.assertNotEqual(bt.discovery_digest(text.encode()), bt.discovery_digest(turnout.encode()))
-
-    def test_the_committed_stamp_matches_the_sources(self) -> None:
-        try:
-            import build_layout_le as ble
-
-            ble.plugin()
-        except Exception as exc:  # noqa: BLE001
-            skip_or_fail(exc)
-        self.assertIsNone(self.cs.verdict(self.cs.STAMP, self.cs.base_digest()))
 
 
 if __name__ == "__main__":

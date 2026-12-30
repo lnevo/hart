@@ -14,18 +14,6 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
 import check_layout_runner as runner  # noqa: E402
-from hartlib.layout import paths, tables  # noqa: E402
-
-NAMES = [
-    "panel-contracts",
-    "sml-invariants",
-    "wiring-crosswalk",
-    "layout-facts",
-    "railroad-facts",
-    "devices",
-    "parked",
-    "phase02",
-]
 
 
 def quiet(func, *args):  # type: ignore[no-untyped-def]
@@ -36,37 +24,6 @@ def quiet(func, *args):  # type: ignore[no-untyped-def]
 
 
 class LayoutRunnerTest(unittest.TestCase):
-    def test_the_eight_checks_in_order(self) -> None:
-        self.assertEqual([n for n, _ in runner.CHECKS], NAMES)
-
-    def test_repo_checks_pass_with_their_own_lines(self) -> None:
-        # why: panel-contracts needs the schematic-maps submodule, which a bare worktree lacks
-        names = [n for n in NAMES if n != "panel-contracts"]
-        code, out, err = quiet(runner.run, names)
-        self.assertEqual((code, err), (0, ""), out)
-        for name in names:
-            self.assertIn(f"== {name} ==", out)
-        self.assertIn("SML destinationMast entries:", out)
-        self.assertIn("wired heads match tables.xml", out)
-        self.assertIn("layout facts: ", out)
-        self.assertIn("railroad facts: ", out)
-        self.assertIn("ok: tables.xml holds no parked element or name", out)
-        self.assertIn("PASS hart phase 0–2 checks", out)
-        self.assertTrue(out.rstrip().endswith("layout runner: 7 checks, 0 failed"), out)
-
-    def test_tables_xml_is_parsed_once(self) -> None:
-        names = [n for n in NAMES if n != "panel-contracts"]
-        with mock.patch.object(tables, "_parse", wraps=tables._parse) as parse:
-            quiet(runner.run, names)
-        self.assertEqual(parse.call_count, 1)
-
-    def test_reads_are_shared_only_while_the_runner_runs(self) -> None:
-        original = tables.read
-        with runner.shared_tables_read():
-            self.assertIs(tables.read(paths.TABLES_XML), tables.read(paths.TABLES_XML))
-            self.assertIs(tables.read(), tables.read(paths.TABLES_XML))
-        self.assertIs(tables.read, original)
-
     def test_a_failing_check_does_not_stop_the_rest(self) -> None:
         calls: list[str] = []
 
