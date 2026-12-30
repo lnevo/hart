@@ -38,6 +38,36 @@ window.HARTInvites = (() => {
     });
   }
 
+  const iso = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
+
+  function canonical(obj) {
+    const sorted = {};
+    Object.keys(obj).sort().forEach((k) => { sorted[k] = obj[k]; });
+    return new TextEncoder().encode(JSON.stringify(sorted));
+  }
+
+  // Make one invite; the answer holds its link and an email ready to send
+  async function create(signingKey, f, label) {
+    const created = Date.now();
+    const invite = {
+      v: 1,
+      invite_id: "inv_" + b64url(crypto.getRandomValues(new Uint8Array(18))),
+      name: String(f.name).trim(),
+      email: String(f.email).trim(),
+      job: String(f.job),
+      session_date: String(f.session_date),
+      invite_expires: iso(created + Number(f.hours) * 3600 * 1000),
+      created: iso(created),
+    };
+    const sig = await crypto.subtle.sign({ name: "Ed25519" }, signingKey, canonical(invite));
+    const body = await signed(signingKey, "POST", api, { invite, invite_sig: b64(sig) });
+    if (!body.ok) return body;
+    const link = location.origin + "/remote/#" + invite.invite_id;
+    const mail = "mailto:" + encodeURIComponent(invite.email) + "?subject=" + encodeURIComponent("Your invite: " + label(invite.job) + ", " + invite.session_date)
+      + "&body=" + encodeURIComponent("Open this link on the device you will use, within " + f.hours + " hours:\n\n" + link + "\n");
+    return { ok: true, invite, link, mail };
+  }
+
   // Every invite, with its job's label; an error says why there are none
   async function read() {
     try {
@@ -47,11 +77,11 @@ window.HARTInvites = (() => {
         fetch("/remote/jobs.json", { cache: "no-store" }).then((r) => r.json()).catch(() => [])]);
       if (!body.ok) return { ok: false, error: body.error };
       const labels = Object.fromEntries(jobs.map((j) => [j.id, j.label]));
-      return { ok: true, invites: body.invites.map((inv) => ({ ...inv, label: labels[inv.job] || inv.job })) };
+      return { ok: true, key: pair.privateKey, jobs, invites: body.invites.map((inv) => ({ ...inv, label: labels[inv.job] || inv.job })) };
     } catch (e) {
       return { ok: false, error: e.message };
     }
   }
 
-  return { api, b64, b64url, keyStore, signed, read };
+  return { api, b64, b64url, keyStore, signed, create, read };
 })();
