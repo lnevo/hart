@@ -8,7 +8,7 @@ Start one `lane` run per lane, not several lanes in one run: a run returns its P
 
 ## A PR with no project
 
-One worker builds a one-off PR (no project) and the lead lands it. It gets a single read-only review only when `make land` asks for a `Reviewed: high` line. When the owner asks for `lane` on one: `{lanes:[{id:'U-<n>', pr, head, files, brief, agentType}]}` with no project.
+One worker builds a one-off PR (no project), the `lane` workflow reviews it when it changes code, and the lead lands it: `{lanes:[{id:'U-<n>', pr, head, files, brief, agentType}]}` with no project.
 
 ## One-off requests
 

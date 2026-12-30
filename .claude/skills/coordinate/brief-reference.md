@@ -26,17 +26,11 @@ A data change and the tests it breaks ship as two stages (hart-55's retro, 2026-
 
 **Every brief carries the Run budget line**, a read-only one too (advisor, repo-auditor, a review): 17 of the 18 turn-limit stops from 2026-12-01 to 12-07 came from briefs with none, five of them read-only surveys. A survey of "every" rule, check or file names how many it reads, or splits by area. A stopped lane is launched again with only what its report says is left, never the same brief: one generator lane stopped twice on one brief (AX-L2). Launch that rest as a new agent, not by messaging the stopped one: a resumed agent re-reads its whole context every turn, and the long runs are where the tokens go (the four building agents' limit went from 300 to 200 on 2026-12-09, after six code-sweep lanes of 140 to 360 turns took about two thirds of schematic-builder's tokens).
 
-A lane that runs `make panels` or SML discovery and also reviews its PR is two lanes: one builds and stops at `make ready`, then a lander runs the remote check and the review. The brief states the lane's estimate.
-
 **Checks the lane cannot reach.** A brief names every step its own `make ready` depends on and either lets the lane run it or names who runs it first. A mast change needs a fresh SML snapshot (`make twin`, then `make sml-snapshot`) before `make static`'s name-copies check and the LCOS tests pass; a brief that rules out the twin says who runs it. A lane that must fix a failure only the lead can reproduce (a `gh api` call, a host or a deploy, which the subagent guard refuses) gets the reproduction in its brief: the command and its exact output. PMR-L7's first pass, without it, fixed the wrong layer (2026-12-11).
 
 **Code and regeneration are two lanes.** A lane that changes builder code and also regenerates what it writes (`make panels`, golden fixtures, a workbook, the device map) splits: the code lane ships its tests, then a second lane regenerates and fixes what the new outputs break. Estimates ran low by about half that night (55 estimated, about 150 used): raise a build lane's estimate by half before the 70% split test.
 
 **Generated files are in scope.** A brief's "Do not touch" list leaves out every file the lane's own builders rewrite (the device map rewrites a column of `masts.csv`); exclude a hand-edited source, not a generated copy.
-
-## Review (code only)
-
-After `make ready` opens the PR, run `/code-review medium` (high for the code `/done` step 3 names) on it, save the findings as a JSON list of `{file, line, summary, failure_scenario, severity}` and run `make triage PR=N FINDINGS=<file>` with `run_in_background`. The list holds correctness findings only: a point `/code-review` gives as a cleanup, style, naming or wording note goes in the report as a note, not in the list; a broken repo rule, quoted with its file, stays in the list. Write each `failure_scenario` with the concrete input from the review and the caller, command or data row it comes from (`file:line`); when the review gave none, write "no input given" and keep the finding, since the verifier decides. Each `failure_scenario` also quotes the line at `file:line` as it reads at the PR's head (`gh api "repos/{owner}/{repo}/contents/<path>?ref=<headRefOid>" -H "Accept: application/vnd.github.raw"`, not an earlier commit's diff) and names where stated intent was looked for (the comments and tests around the line, the PR body, the project page's Lanes table, `wiki/rulings.toml` and the ADRs it touches) and what it found, so the verifier can rule on it. A finding that intent or a later lane may cover stays in the list. Only a finding on a line the PR deletes, with no surviving caller or test that the deletion breaks, goes in the report as a note with the deleted line. A broken repo rule always stays in the list. (Lane AX-4: of 120 WRONG verdicts, 49 were stated intent, a later lane's work or a line not at the head.) Wait for triage to end (a few findings outlast a foreground call; lane agents cannot launch `finding-verifier` themselves; never dismiss a finding by your own reading), fix what `~/.cache/hart/triage/<N>/fix-brief.md` confirms, and ship every fix in one more `make ready` run; never push to a PR with auto-merge armed, since every push restarts its check. List the findings and what you did with each in the report.
 
 ## Every agent (the agent files link here)
 
@@ -46,7 +40,7 @@ After `make ready` opens the PR, run `/code-review medium` (high for the code `/
 - The close-out (`/done`) belongs to the main session.
 - Before `make ready`, run the existing unit tests of every module you touched; CI does not run them. The guards run in CI. Report "pre-ready checks run: yes/no and what they caught" in your hand-back.
 - Site code names no factory or wiki path and no data file, and no table grows in code (use a CSV); the data-readers guard stops the data-file reads.
-- When the brief asks for a review, follow "Review (code only)" below, then stop at `make ready` and report `ready #N <head>`.
+- Do not review your own PR: the `lane` workflow reviews a code PR and verifies each finding before it is fixed.
 - What you hand back is your report: what you did and what is left. If the job is bigger than the brief, stop at a clean point and say what is left.
 - When a guard refuses a command, stop and report the guard, the command and the reason; never wrap it or loosen the guard.
 
@@ -96,15 +90,13 @@ Gates and close: finish with, in your worktree,
   wrote. make ready runs in the foreground (BG=1 is gone; make panels
   BG=1, then make panels-wait, still work). Never a local full ./factory/check.sh. Do NOT merge.
   Each further PR starts in a new worktree: make wt TOPIC=<next topic> (NEW_PR=1 is gone).
-Review fixes: ship them all in ONE make ready run.
 Tests: before make ready, run the tests of what you changed with make test TESTS="...";
   make ready and GitHub's check do the rest.
 Shell: write paths out; set variables at a line's start or after `;` (not `&&`, not `$(...)`),
   never in front of make ready, make sync-main, git or gh.
 Progress: say the plan and an ETA at the start, a line per milestone.
 Report: PR number, full head SHA, remote log path if you ran one, files changed, pre-ready checks (yes/no, what they caught), checks and where
-  they ran, what was skipped, failed, left or not checked. At most 12 lines; review
-  findings as counts ("N findings, M confirmed, fixed: ..."), never their text; long
+  they ran, what was skipped, failed, left or not checked. At most 12 lines; long
   output goes in a file named in the report.
 ```
 
