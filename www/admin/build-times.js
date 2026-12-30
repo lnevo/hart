@@ -532,14 +532,16 @@
     ["gate", "Gate job", "The last job, which passes only when the others pass."],
     ["merge", "Merge after green", "From the checks passing to the merge. A review still open is inside it."]
   ];
-  function landing(now) {
+  /* last: the newest that many landings in place of the timeframe's; one is the newest that did not take the docs path. */
+  function landing(now, last) {
     const s = series("landing"), b = windowOf(now);
-    const pts = s ? inside(s, b).filter(p => typeof p[1] === "number").sort((x, y) => x[1] - y[1] || x[0].localeCompare(y[0])) : [];
+    const taken = !s ? [] : !last ? inside(s, b) : newestOf(last === 1 ? s.points.filter(p => !(p[3] || {}).docs) : s.points, last);
+    const pts = s ? taken.filter(p => typeof p[1] === "number").sort((x, y) => x[1] - y[1] || x[0].localeCompare(y[0])) : [];
     if (!pts.length) return null;
     const mid = pts[(pts.length - 1) >> 1], split = mid[3] || {};
     const num = v => (typeof v === "number" ? v : null);
     return {
-      n: pts.length, median: mid[1], low: pts[0][1], high: pts[pts.length - 1][1], pr: mid[2],
+      n: pts.length, median: mid[1], ts: mid[0], low: pts[0][1], high: pts[pts.length - 1][1], pr: mid[2],
       parts: LANDING_PARTS.map(([key, name, what, optional]) => ({ key, name, what, optional: !!optional, secs: num(split[key]) })),
       main: num(split.main), mainTag: split.main_tag || null, mains: spread(pts.map(p => (p[3] || {}).main))
     };
@@ -612,14 +614,19 @@
     ];
   }
 
+  /* The newest n points, oldest first. */
+  function newestOf(points, n) {
+    return points.slice().sort((x, y) => Date.parse(x[0]) - Date.parse(y[0])).slice(-n);
+  }
+
   /* The steps inside a station (static, checks, unit) over a range, from the feed's station_steps: [{id, median, low, high, n, last}],
      slowest median first; a step with no point in the range is left out. */
-  function steps(station, range, now, cut) {
+  function steps(station, range, now, cut, last) {
     const all = state.feed && state.feed.station_steps ? state.feed.station_steps[station] : null;
     const b = clip(bounds(range, now == null ? Date.now() : now), cut);
     if (!all || !b) return [];
     return Object.keys(all).map(id => {
-      const pts = inside({ points: all[id] }, b);
+      const pts = last ? newestOf(all[id], last) : inside({ points: all[id] }, b);
       if (!pts.length) return null;
       const v = pts.map(p => p[1]).sort((x, y) => x - y);
       return { id, median: median(v), low: v[0], high: v[v.length - 1], n: v.length, last: pts[pts.length - 1][0] };
@@ -640,7 +647,7 @@
   }
 
   window.HartBuildTimes = {
-    GOLDEN_STEPS, goldenSteps, PLATFORMS, setPlatform, platformLabel, noData, hostOf, platform: () => state.platform, RANGES, RANGE_WORDS, DEFAULT_RANGE, ROWS, MIN_N, CHECKS_CHANGE, setRange, range: () => state.range, windowOf, bestOf, load, series, stat, steps, cpuStat, measures, tile, line, wall, sec, prSplit, recorded, outcomes, rows, event, fmt, dateLabel,
+    GOLDEN_STEPS, goldenSteps, PLATFORMS, setPlatform, platformLabel, noData, hostOf, platform: () => state.platform, RANGES, RANGE_WORDS, DEFAULT_RANGE, ROWS, MIN_N, CHECKS_CHANGE, setRange, range: () => state.range, windowOf, bestOf, load, series, stat, steps, newestOf, cpuStat, measures, tile, line, wall, sec, prSplit, recorded, outcomes, rows, event, fmt, dateLabel,
     MARKS, figure, landMerges, landing, BASE_LABEL, MAIN_MIXED, mainStopped, span, spread, dailySpread, comparisons,
     feed: () => state.feed,
     onLoad: fn => { state.listeners.push(fn); },
