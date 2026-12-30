@@ -34,7 +34,6 @@ from hartlib.core import paths as core_paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 
 DATA = paths.LAYOUT_DATA / "schematic"
-PANEL_NAME = "HART Railroad"
 NAME_ATTRS = (
     "ident",
     "signalmast",
@@ -198,7 +197,7 @@ OUTPUTS = (
         paths.REPO_TABLES_XML,
         DATA / "approved_le_panel.sha256",
         "LayoutEditor",
-        PANEL_NAME,
+        tables.MAIN_PANEL_NAME,
         VIEW_ATTRS,
         DATA / "approved_le_panel.structure",
     ),

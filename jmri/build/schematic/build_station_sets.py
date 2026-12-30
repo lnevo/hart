@@ -19,7 +19,7 @@ switches. A station whose switches all lie in another's is nested in it and take
 stations that partly overlap, or a switch in two nested stations, stop it. The signal rule's own interlockings are
 another fact: interlockings.csv, every level.
 
-BUILT names the sections written and each one's levels. A section with no row of its levels in either file is not
+The sections written are the sheets of levels.csv, each with its levels. A section with no row of its levels in either file is not
 written: main_upper has none so far, so build_device_map.py writes its control points and its two whole-level sheets
 stay in preferences.json.
 
@@ -61,13 +61,11 @@ import publish_draft as pd  # noqa: E402  DATA
 from hartlib.layout import hand_lists, layer_files  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 from hartlib.layout import railroad_facts as rf  # noqa: E402
-from hartlib.layout.levels import MAIN_UPPER, LOWER, Level, parse_level  # noqa: E402
+from hartlib.layout.levels import LOWER, SHEET_LEVELS, Level, parse_level  # noqa: E402
 from hartlib.layout.railroad_facts import DeskArea, FactsError, station_group_rows  # noqa: E402
 
 STATIONS = pd.DATA / "stations.csv"
 SHEETS = hand_lists.SHEETS_FILE  # the station detail sheets (hartlib.layout.hand_lists.read_sheet_rows)
-# the sections of plan_generated.json and preferences_generated.json this writes, each with its levels' rows
-BUILT: dict[str, tuple[Level, ...]] = {"lower": (LOWER,), "main_upper": MAIN_UPPER}
 SWITCHES = paths.LAYOUT_DATA / "switches.csv"
 Labels = Mapping[str, tuple[str, ...]]  # {switch number: its labels on the drawings} (switch_labels)
 
@@ -160,13 +158,13 @@ def _sheet_level(where: str, row: Mapping[str, str]) -> Level:
 
 
 def built_sections(stations: Path = STATIONS, sheets: Path = SHEETS) -> list[str]:
-    """The sections of BUILT with a row of one of their levels in either file, and the lower level's."""
+    """The sections of SHEET_LEVELS with a row of one of their levels in either file, and the lower level's."""
     try:
         used = {st.level for st in rf.read_stations(stations)}
         used |= {_sheet_level(_where(sheets, line), r) for line, r in hand_lists.read_sheet_rows(sheets)}
     except FactsError as exc:
         raise SetsError(str(exc)) from exc
-    return [section for section, levels in BUILT.items() if LOWER in levels or used & set(levels)]
+    return [section for section, levels in SHEET_LEVELS.items() if LOWER in levels or used & set(levels)]
 
 
 def read_sheets(
@@ -263,7 +261,7 @@ def wanted(data: Path | None = None) -> dict[Path, str]:
     plan, prefs = {}, {}
     for section in built_sections():
         cps, stations, sheets = [], [], []
-        for level in BUILT[section]:
+        for level in SHEET_LEVELS[section]:
             areas, held = read_masters(level=level)
             cps += areas
             stations += held
@@ -301,13 +299,13 @@ def main(argv=None) -> int:
         for p in stale:
             print(f"{p.name} is stale: run python3 jmri/build/schematic/build_station_sets.py", file=sys.stderr)
         if not stale:
-            print(f"{', '.join(BUILT)} stations, control points and sheets are current")
+            print(f"{', '.join(SHEET_LEVELS)} stations, control points and sheets are current")
         return 1 if stale else 0
     for p in stale:
         p.write_text(want[p], encoding="utf-8")
         print(f"wrote {p.name}")
     if not stale:
-        print(f"{', '.join(BUILT)} stations, control points and sheets are current")
+        print(f"{', '.join(SHEET_LEVELS)} stations, control points and sheets are current")
     return 0
 
 

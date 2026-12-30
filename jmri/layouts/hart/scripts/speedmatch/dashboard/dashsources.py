@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import TypedDict
 
 import dashstate as state
+import analyze
 import liverule as lr
 
 HERE = Path(__file__).resolve().parent
@@ -310,7 +311,7 @@ class _DistanceRun:
         d.log(
             0.1,
             "CFG route=loop1 mode=distance steps=%s target_mm=%g min_blocks=%d max_s=%g rel=%g warm_s=%g "
-            "warm_step=%d cv3=%d cv4=%d mid=BS_Switch_23a"
+            "warm_step=%d cv3=%d cv4=%d mid=%s"
             % (
                 ",".join(map(str, DEMO_STEPS)),
                 lr.DIST_TARGET_MM,
@@ -321,6 +322,7 @@ class _DistanceRun:
                 lr.DIST_WARM_STEP,
                 lr.DIST_CV3,
                 lr.DIST_CV4,
+                analyze.route_mid("loop1").replace(" ", "_"),
             ),
         )
         d.log(0.1, "LENGTHS " + json.dumps({b["sensor"]: b["mm"] for b in self.base}))
@@ -394,16 +396,20 @@ class _DistanceRun:
 
 
 def _demo_pass(demo: _Demo, step: int) -> list[str]:
-    """One Switch 13 pass on loop2: Switch 5 to Switch 15, the loco stops once the sensor after lights."""
+    """One pass on loop2 over its located switches (Switch 5 to Switch 15), the loco stops once the sensor after
+    lights."""
     names = [b["sensor"] for b in _demo_blocks("loop2")]
     mm = {b["sensor"]: b["mm"] for b in _demo_blocks("loop2")}
-    seq = pass_sequence(names, "BS Switch 5", "BS Switch 15")
+    stretch = analyze.pass_stretch("loop2")
+    if stretch is None:
+        raise analyze.RoutesError("loop2 has no located switch for the demo's pass; see route_blocks.csv")
+    seq = pass_sequence(names, stretch.before, stretch.after)
     lines = demo.new_log()
     v = demo.ref["2121"][step]
     demo.log(0, "RUN loco=2121 direction=forward")
     demo.log(0.1, "CFG route=loop2 mode=pass step=%d max_s=300" % step)
     demo.log(0.5, "PATH " + ",".join(seq[:-1]))
-    demo.log(0.5, "PASS step=%d from=BS Switch 5 to=BS Switch 15" % step)
+    demo.log(0.5, "PASS step=%d from=%s to=%s" % (step, stretch.before, stretch.after))
     demo.log(8.0, "SENS %s ACTIVE" % seq[0])
     for prev, sensor in zip(seq, seq[1:]):
         demo.log(mm[prev] / (v * (1 + demo.rng.gauss(0, 0.01))), "SENS %s ACTIVE" % sensor)

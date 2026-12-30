@@ -33,6 +33,7 @@ from sheet_kit import Corner, Point  # noqa: E402
 ROOT = paths.REPO_ROOT
 use(sheet_kit.PUBLICATIONS_REL)
 import station_compass  # noqa: E402
+from plan_names import bare, printed  # noqa: E402
 
 OUT_CATS = ROOT / "ops/station_maps/maps/Neville_Island_Station_Map_Barn_0.png"
 HOPS = ROOT / sheet_kit.HOPS_REL
@@ -127,10 +128,10 @@ ARROWS: tuple[tuple[Point, Literal["left", "right"]], ...] = (
 FROGS = (SW7_TOP, SW7_MID, SW7_BOT, SW9, SW11, SW13)
 # 7 like East End 111 (west of the xover); 9/11 like 103 (NE); 13 like 110 (NW).
 BADGES = (
-    Badge(SW7_MID, "7", "w"),
-    Badge(SW9, "9", "ne"),
-    Badge(SW11, "11", "ne"),
-    Badge(SW13, "13", "nw"),
+    Badge(SW7_MID, printed("N0047"), "w"),
+    Badge(SW9, printed("N0025"), "ne"),
+    Badge(SW11, printed("N0028"), "ne"),
+    Badge(SW13, printed("N0024"), "nw"),
 )
 LABEL_GAP = 10  # track names sit this far above their rail
 DEST_RISE = 36  # "to ..." names sit this far above their rail
@@ -138,12 +139,12 @@ X_LABEL_MID = 4.55 * IN
 X_LABEL_EH = 2.35 * IN
 X_DEST_EAST = X_EAST - 0.08 * IN
 LABELS = (
-    Label("Scale", SW7_TOP[0] - 0.55 * IN, Y_BARN - LABEL_GAP, "track", "ms"),
-    Label("Barn", X_LABEL_MID, Y_BARN - LABEL_GAP, "track", "ms"),
-    Label("Main East", X_LABEL_MID, Y_MAIN - LABEL_GAP, "track", "ms"),
-    Label("EH-1", X_LABEL_EH, Y_EH1 - LABEL_GAP, "track", "ms"),
-    Label("EH-2", X_LABEL_EH, Y_EH2 - LABEL_GAP, "track", "ms"),
-    Label("EH-3", X_LABEL_EH, Y_EH3 - LABEL_GAP, "track", "ms"),
+    Label(bare("N0105"), SW7_TOP[0] - 0.55 * IN, Y_BARN - LABEL_GAP, "track", "ms"),
+    Label(bare("N0087"), X_LABEL_MID, Y_BARN - LABEL_GAP, "track", "ms"),
+    Label(bare("N0098"), X_LABEL_MID, Y_MAIN - LABEL_GAP, "track", "ms"),
+    Label(bare("N0089"), X_LABEL_EH, Y_EH1 - LABEL_GAP, "track", "ms"),
+    Label(bare("N0090"), X_LABEL_EH, Y_EH2 - LABEL_GAP, "track", "ms"),
+    Label(bare("N0091"), X_LABEL_EH, Y_EH3 - LABEL_GAP, "track", "ms"),
     Label("to Plane", (X_WEST + SW7_TOP[0]) / 2, (Y_BARN + Y_MAIN) / 2, "dest", "mm"),
     Label("to South Yard", X_DEST_EAST, Y_BARN - DEST_RISE, "dest", "rm"),
     Label("to East End", X_DEST_EAST, Y_MAIN - DEST_RISE, "dest", "rm"),

@@ -40,13 +40,6 @@ class EngineLead(unittest.TestCase):
         self.assertEqual(bottom[0] - top[0], bottom[1] - top[1])  # same slope, same hand
 
 
-class SwitchNumbers(unittest.TestCase):
-    def test_full_map_labels_switches_like_the_local_maps(self):
-        from local_station_maps import kit
-
-        self.assertIs(full.SWNUM, kit.SWNUM)
-
-
 class Fonts(unittest.TestCase):
     def test_fonts_load_on_draw_in_field_order(self):
         from unittest import mock
@@ -62,7 +55,7 @@ class Fonts(unittest.TestCase):
 class Draw(unittest.TestCase):
     def test_map_spans_west_stubs_to_the_shenango_octagon(self):
         a = full.anchors()
-        self.assertEqual(a.xp - a.x112, 200 + full.P_GAP)
+        self.assertEqual(a.xp - a.x_lead_sw, 200 + full.P_GAP)
         img = full.draw()
         self.assertEqual(img.size, (int(a.x_vert + 70), int(full.ME_LOW + 110)))
         # Main West is drawn in ink across the map at its row.

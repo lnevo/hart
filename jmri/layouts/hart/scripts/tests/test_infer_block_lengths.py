@@ -121,7 +121,7 @@ class RecordedRuns(unittest.TestCase):
         # the route starts where Switch 5's section starts, which is before Switch 5's points
         start = LOOP1.turnouts["Switch 5"] - out["Switch 5"][0] / 2
         pos = start
-        for s in m.ROUTE_FROM_SW5:
+        for s in m.ROUTE_FROM_START:
             if s in LOOP1.turnouts:
                 self.assertAlmostEqual(pos + out[s][0] / 2, LOOP1.turnouts[s], delta=10, msg=s)
             pos += out[s][0]
@@ -130,7 +130,7 @@ class RecordedRuns(unittest.TestCase):
         for b in raw:
             self.assertLess(abs(out[b][0] - raw[b][0]), 150, b)
         # the barn crossover: Switch 7b's section centre about 4.15 m from Switch 5's points
-        c7 = start + sum(out[s][0] for s in m.ROUTE_FROM_SW5[:2]) + out["Switch 7b"][0] / 2
+        c7 = start + sum(out[s][0] for s in m.ROUTE_FROM_START[:2]) + out["Switch 7b"][0] / 2
         self.assertAlmostEqual(c7, 4146, delta=30)
 
 
