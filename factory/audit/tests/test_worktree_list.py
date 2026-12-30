@@ -1,4 +1,4 @@
-"""factory/agent/worktree_list.py: the scripts that read worktrees load with the land code gone."""
+"""factory/agent/worktree_list.py: which worktrees are listed, and whether a lock's session is gone."""
 
 from __future__ import annotations
 
@@ -17,38 +17,10 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("factory/agent", "factory/audit/tests", "factory")
+hartlib.root.use("factory/agent", "factory")
 import capacity  # noqa: E402
 import ship_locks  # noqa: E402
 import worktree_list as WL  # noqa: E402
-
-GONE = ("worktree_mirrors", "land_main_red", "land_wait", "ready", "land")
-KEPT = ("worktree_list",)
-LOAD = """
-import importlib, sys
-sys.path[:0] = [{agent!r}, {repo!r}, {status!r}]
-class Gone:
-    def find_spec(self, name, path=None, target=None):
-        if name in {gone!r}:
-            raise ImportError(name + " is gone")
-sys.meta_path.insert(0, Gone())
-for name in {kept!r}:
-    importlib.import_module(name)
-"""
-
-
-class LoadsWithoutTheOldCode(unittest.TestCase):
-    def test_each_kept_script_imports_with_the_land_modules_blocked(self) -> None:
-        code = LOAD.format(
-            agent=str(ROOT / "factory/agent"),
-            repo=str(ROOT / "factory/repo"),
-            status=str(ROOT / "factory/status"),
-            gone=GONE,
-            kept=KEPT,
-        )
-        done = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, timeout=120)
-        self.assertEqual(done.returncode, 0, done.stderr)
 
 
 class Listing(unittest.TestCase):

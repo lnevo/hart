@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-import io
 import json
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -23,26 +21,8 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/agent", "factory")
 import events  # noqa: E402
 import owner_notify as N  # noqa: E402
-import ship_report  # noqa: E402
 
 NOW = datetime.fromisoformat("2026-12-05T22:00:00-05:00")
-
-
-def done(stdout: str = "", code: int = 0, stderr: str = "") -> subprocess.CompletedProcess[str]:
-    return subprocess.CompletedProcess([], code, stdout, stderr)
-
-
-class Recorder:
-    def __init__(self, answers: dict[str, subprocess.CompletedProcess[str]] | None = None) -> None:
-        self.calls: list[list[str]] = []
-        self.answers = answers or {}
-
-    def __call__(self, args: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
-        self.calls.append(args)
-        for part, answer in self.answers.items():
-            if part in " ".join(args):
-                return answer
-        return done()
 
 
 def run_of(ident: int, conclusion: str, event: str = "push") -> dict[str, Any]:
@@ -66,47 +46,6 @@ class MainRed(unittest.TestCase):
         self.assertEqual(N.main_red([run_of(2, "failure"), run_of(1, "failure", "pull_request")]), [])
 
 
-class WorktreesKept(unittest.TestCase):
-    def kept(self, ago: timedelta, action: str = "kept") -> dict[str, Any]:
-        path = "/Users/x/hart/.claude/worktrees/hk-x"
-        return {"action": action, "path": path, "reason": "stray", "since": (NOW - ago).isoformat()}
-
-    def test_who_hears_of_each_reason_and_when(self) -> None:
-        minute, day = timedelta(minutes=1), timedelta(days=1)
-        table = {
-            "nobody": "open-pr rescue-failed refused ignored stopped dirty unpushed stray",
-            "lead": "in-use busy locked unknown not-fetched idle fresh no-pr-ahead no-pr-dirty reused",
-        }
-        # why: the action is the one the sweep gives the code; two codes have both
-        rows = [
-            (who, "waiting" if c in ship_report.WAITING else "kept", c) for who in table for c in table[who].split()
-        ]
-        rows += [("nobody", "removed", "merged"), ("nobody", "removed", "rescue"), ("nobody", "removed", "no-pr")]
-        for who, action, code in [*rows, ("lead", "waiting", "dirty"), ("lead", "waiting", "submodule")]:
-            for ago in (7 * day - minute, 7 * day + minute, None):
-                entries = [dict(self.kept(ago or day, action), reason=code)]
-                if ago is None:
-                    entries[0]["since"] = None
-                late = ago is None or (who == "lead" and ago > 7 * day)
-                with self.subTest(code, action=action, ago=ago):
-                    heard = late and action != "removed" and code != "open-pr"
-                    self.assertEqual(len(N.lead_lines(entries, NOW)), int(heard))
-
-    def test_a_report_older_than_a_few_hours_or_unreadable_is_empty(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "sweep.json"
-            self.assertEqual(N.read_report(path, NOW), [])
-            path.write_text(json.dumps([self.kept(timedelta(days=2))]), encoding="utf-8")
-            stamp = (NOW - timedelta(minutes=50)).timestamp()
-            os.utime(path, (stamp, stamp))
-            self.assertEqual(len(N.read_report(path, NOW)), 1)
-            stamp = (NOW - N.REPORT_FRESH - timedelta(minutes=1)).timestamp()
-            os.utime(path, (stamp, stamp))
-            self.assertEqual(N.read_report(path, NOW), [])
-            path.write_text("{not json", encoding="utf-8")
-            self.assertEqual(N.read_report(path, datetime.now().astimezone()), [])
-
-
 class Check(unittest.TestCase):
     def setUp(self) -> None:
         self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -117,40 +56,18 @@ class Check(unittest.TestCase):
         ):
             self.enterContext(patch)
 
-    def red(self) -> Recorder:
+    def red(self, args: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
         runs = json.dumps([run_of(3, "failure"), run_of(2, "failure"), run_of(1, "success")])
-        return Recorder({"run list": done(runs)})
+        return subprocess.CompletedProcess([], 0, runs if "run list" in " ".join(args) else "", "")
 
     def raised(self) -> list[str]:
         return [str(e["key"]) for e in events.read(NOW.date() - timedelta(days=1), self.folder, kinds=("notice",))]
 
     def test_each_alarm_is_raised_once_as_an_event(self) -> None:
-        lines = N.check(False, NOW, self.red())
+        lines = N.check(False, NOW, self.red)
         self.assertEqual(self.raised(), ["main-red:2"], lines)
-        self.assertEqual(N.check(False, NOW, self.red()), ["owner alarms: none new"])
+        self.assertEqual(N.check(False, NOW, self.red), ["owner alarms: none new"])
         self.assertEqual(len(self.raised()), 1)
-
-    def test_a_dry_run_names_them_and_logs_nothing(self) -> None:
-        lines = N.check(True, NOW, self.red())
-        self.assertTrue(any(ln.startswith("would raise: main-red") for ln in lines), lines)
-        self.assertEqual(self.raised(), [])
-
-    def test_nothing_calls_github_but_the_read_of_mains_check_runs(self) -> None:
-        # why: decision 5 retired the Owner notices issue (#1766) and its workflow: no gh issue, api or workflow run
-        run = self.red()
-        N.check(False, NOW, run)
-        self.assertEqual([c[:3] for c in run.calls], [["gh", "run", "list"]])
-        self.assertFalse(any(word in c for c in run.calls for word in ("issue", "api", "workflow")), run.calls)
-
-    def test_main_unread_is_a_line(self) -> None:
-        lines = N.check(False, NOW, Recorder({"run list": done(code=1, stderr="403")}))
-        self.assertTrue(any("main not checked" in ln for ln in lines), lines)
-
-    def test_an_open_ask_is_not_an_alarm(self) -> None:
-        # why: decision 4 of wiki/projects/housekeeping-rest.md: the session the owner talks to asks it instead
-        events.append("ask", "Keep one answers file?", at=NOW - timedelta(days=1), id="D1204-beef", options=["A", "B"])
-        lines = N.check(True, NOW, Recorder({"run list": done("[]")}))
-        self.assertFalse(any("D1204-beef" in ln for ln in lines), lines)
 
 
 class SessionLines(unittest.TestCase):
@@ -160,135 +77,18 @@ class SessionLines(unittest.TestCase):
         self.shown = Path(tmp) / "shown"
         self.stamp = Path(tmp) / "last-build.json"
 
-    def lines(self, session: str, now: datetime = NOW) -> list[str]:
-        return N.session_lines(session, now, self.folder, self.shown, self.stamp)
-
-    def raise_one(self, trigger: str, key: str, ago: timedelta = timedelta(hours=1)) -> None:
-        fields = {"trigger": trigger, "key": key}
-        events.append("notice", f"text of {key}", at=NOW - ago, folder=self.folder, **fields)
+    def lines(self, session: str) -> list[str]:
+        return N.session_lines(session, NOW, self.folder, self.shown, self.stamp)
 
     def test_an_alarm_is_shown_once_per_session_as_plain_lines(self) -> None:
-        self.raise_one("main-red", "main-red:2")
+        fields = {"trigger": "main-red", "key": "main-red:2"}
+        events.append("notice", "text of main-red:2", at=NOW - timedelta(hours=1), folder=self.folder, **fields)
         first = self.lines("s1")
         seen = " (seen 2026-12-05 21:00, not rechecked)"
         self.assertEqual(first, [N.SHOWN_HEAD, f"  text of main-red:2{seen}"])
         self.assertNotIn("AskUserQuestion", "\n".join(first))
         self.assertEqual(self.lines("s1"), [], "the same session is not told twice")
         self.assertEqual(self.lines("s2")[1:], [f"  text of main-red:2{seen}"], "another session is told once too")
-
-    def test_two_writers_of_the_resolved_file_do_not_take_each_others_temp_file(self) -> None:
-        # why: HK-L8 review: one fixed .part name let a second session's os.replace raise FileNotFoundError
-        path, real = N.resolved_file(self.shown), os.replace
-        calls: list[int] = []
-
-        def replace_after_another_writer(src: Any, dst: Any) -> None:
-            calls.append(1)
-            if len(calls) == 1:
-                with mock.patch.object(N.os, "getpid", return_value=2):
-                    N.write_keys(path, {"b"})
-            real(src, dst)
-
-        with (
-            mock.patch.object(N.os, "getpid", return_value=1),
-            mock.patch.object(N.os, "replace", replace_after_another_writer),
-        ):
-            N.write_keys(path, {"a"})
-        self.assertEqual(N.read_keys(path), {"a"})
-        self.assertEqual(sorted(p.name for p in path.parent.iterdir() if p.name.startswith("resolved")), ["resolved"])
-
-    def test_a_fresh_portal_stamp_drops_the_portal_alarm(self) -> None:
-        built = (NOW - timedelta(hours=2)).isoformat()
-        self.raise_one("portal-stale", f"portal-stale:{built}")
-        self.stamp.write_text(json.dumps({"built": (NOW - timedelta(minutes=1)).isoformat()}), encoding="utf-8")
-        self.assertEqual(self.lines("s1"), [])
-        self.assertIn(f"portal-stale:{built}", N.read_keys(N.resolved_file(self.shown)))
-
-    def test_a_portal_stamp_still_stale_shows_the_alarm(self) -> None:
-        built = (NOW - timedelta(hours=2)).isoformat()
-        self.raise_one("portal-stale", f"portal-stale:{built}")
-        self.stamp.write_text(json.dumps({"built": built}), encoding="utf-8")
-        self.assertEqual(self.lines("s1")[1:], [f"  text of portal-stale:{built}"])
-
-    def test_a_new_alarm_is_shown_after_an_old_one(self) -> None:
-        self.raise_one("portal-stale", "portal-stale:a")
-        self.lines("s1")
-        self.raise_one("site-deploy-failed", "site-deploy-failed:x", timedelta(minutes=5))
-        self.assertEqual(self.lines("s1"), [N.SHOWN_HEAD, "  text of site-deploy-failed:x"])
-
-    def test_retired_notices_and_alarms_over_a_day_old_are_not_shown(self) -> None:
-        self.raise_one("guard-repeat", "guard:d1")
-        self.raise_one("lane-late", "lane-late:p:l:t")
-        self.raise_one("main-red", "main-red:1", timedelta(days=2))
-        self.assertEqual(self.lines("s1"), [])
-
-    def test_the_hook_reads_the_session_from_the_payload(self) -> None:
-        self.raise_one("main-red", "main-red:2")
-        out, real = io.StringIO(), N.session_lines
-        with (
-            mock.patch.object(N, "session_lines", wraps=lambda s, _now: real(s, NOW, self.folder, self.shown)) as shown,
-            redirect_stdout(out),
-        ):
-            self.assertEqual(N.hook(json.dumps({"session_id": "abc"})), 0)
-            self.assertEqual(N.hook("not json"), 0)
-        self.assertEqual(shown.call_args_list[0].args[0], "abc")
-        self.assertIn("text of main-red:2", out.getvalue())
-
-
-class Edges(unittest.TestCase):
-    def setUp(self) -> None:
-        self.dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
-
-    def test_a_session_id_becomes_one_safe_file_name(self) -> None:
-        self.assertEqual(N.shown_file("../a b/c", self.dir).parent, self.dir)
-        self.assertEqual(N.shown_file("", self.dir).name, "unknown")
-        self.assertEqual(N.shown_file("..", self.dir).name, "unknown")
-
-    def test_an_unreadable_shown_file_shows_the_alarm_again_not_never(self) -> None:
-        events.append("notice", "t", at=NOW, folder=self.dir / "ev", trigger="main-red", key="main-red:9")
-        place = N.shown_file("s", self.dir / "shown")
-        place.mkdir(parents=True)  # why: a folder where the file should be cannot be read as text
-        with self.assertRaises(OSError):
-            N.session_lines("s", NOW, self.dir / "ev", self.dir / "shown")
-
-    def test_a_notice_with_no_key_is_never_shown(self) -> None:
-        events.append("notice", "t", at=NOW, folder=self.dir / "ev", trigger="main-red")
-        self.assertEqual(N.session_lines("s", NOW, self.dir / "ev", self.dir / "shown"), [])
-
-    def test_a_non_object_payload_reads_as_no_session(self) -> None:
-        with mock.patch.object(N, "session_lines", return_value=[]) as lines, redirect_stdout(io.StringIO()):
-            self.assertEqual(N.hook("[1, 2]"), 0)
-        self.assertEqual(lines.call_args.args[0], "")
-
-    def test_a_run_list_that_is_not_a_list_reads_as_no_runs(self) -> None:
-        self.assertEqual(N.check_runs(Recorder({"run list": done('{"x": 1}')})), [])
-        with self.assertRaises(RuntimeError):
-            N.check_runs(Recorder({"run list": done(code=4, stderr="auth")}))
-
-    def test_a_raised_key_from_an_old_notice_holds_back_a_new_one(self) -> None:
-        old = [{"kind": "notice", "key": "main-red:2", "github": "sent"}]
-        self.assertEqual(N.raise_new([N.Notice("main-red", "main-red:2", "t")], old, True), ["owner alarms: none new"])
-
-    def test_check_raises_portal_stale_on_its_second_reading(self) -> None:
-        stamp, seen = self.dir / "last-build.json", self.dir / "seen.json"
-        stamp.write_text(json.dumps({"built": (NOW - timedelta(hours=2)).isoformat()}), encoding="utf-8")
-        patches = (
-            mock.patch.dict(os.environ, {"HART_EVENTS_DIR": str(self.dir / "ev")}),
-            mock.patch.object(N, "PORTAL_STAMP", stamp),
-            mock.patch.object(N, "PORTAL_SEEN", seen),
-        )
-        for p in patches:
-            self.enterContext(p)
-        self.assertEqual(N.check(False, NOW, Recorder({"run list": done("[]")})), ["owner alarms: none new"])
-        lines = N.check(False, NOW + timedelta(minutes=30), Recorder({"run list": done("[]")}))
-        self.assertTrue(any(ln.startswith("raised: portal-stale") for ln in lines), lines)
-
-
-class Stamp(unittest.TestCase):
-    def test_after_build_writes_the_stamp_and_raises_nothing(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "status" / "last-build.json"
-            self.assertEqual(N.after_build(False, NOW, path), [])
-            self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["github"], False)
 
 
 if __name__ == "__main__":

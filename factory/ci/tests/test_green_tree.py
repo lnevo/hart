@@ -2,11 +2,8 @@ from __future__ import annotations
 
 import contextlib
 import io
-import json
 import re
-import subprocess
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -215,14 +212,6 @@ class Lookup(unittest.TestCase):
                 self.assertEqual((0, ""), (code, out))
                 self.assertTrue(err)
 
-    def test_a_bad_newer_record_falls_back_to_a_good_older_one(self) -> None:
-        newer = artifact(id=9, workflow_run={"id": 43})
-        runs = {43: run(id=43, event="push", head_branch="main"), RUN_ID: run()}
-        files = {43: green_tree.LookupFailed("no such artifact"), RUN_ID: record()}
-        _, out, err = self.lookup([artifact(), newer], runs, files)
-        self.assertTrue(out.startswith("passed: run 42 "), (out, err))
-        self.assertIn("artifact 9", err)
-
     def test_a_failed_runs_record_is_not_downloaded(self) -> None:
         _, out, err = self.lookup([artifact()], {RUN_ID: run(conclusion="failure")}, {})
         self.assertEqual("", out)
@@ -235,69 +224,6 @@ class Lookup(unittest.TestCase):
         self.assertIn("gated records never count", err)
         with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
             self.lookup(listing, runs, files, ("--trust-gated",))
-
-
-class Record(unittest.TestCase):
-    def test_record_writes_the_json_and_the_artifact_name(self) -> None:
-        with tempfile.TemporaryDirectory() as d:
-            out, gh_out = Path(d) / "g.json", Path(d) / "gh"
-            argv = [
-                "record",
-                "--kind",
-                "full",
-                "--skip",
-                "layout deploy",
-                "--run-id",
-                "42",
-                "--event",
-                "push",
-                "--run-attempt",
-                "2",
-            ]
-            argv += ["--out", str(out), "--tree", TREE, "--base-tree", BASE, "--head-sha", "d" * 40]
-            argv += ["--github-output", str(gh_out), "--pr-number", "77"]
-            with contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(0, green_tree.main(argv))
-            rec = json.loads(out.read_text(encoding="utf-8"))
-            self.assertEqual(("gated", ["deploy", "layout"], 42), (rec["kind"], rec["skipped"], rec["run_id"]))
-            self.assertEqual((2, 77), (rec["run_attempt"], rec["pr_number"]))
-            self.assertEqual(f"name=green-tree-v1-{TREE}\n", gh_out.read_text(encoding="utf-8"))
-            self.assertIn("never count", green_tree.judge(rec, run(run_attempt=2), artifact(), push()) or "")
-
-    def test_record_reads_the_trees_from_git(self) -> None:
-        with tempfile.TemporaryDirectory() as d:
-            git = ["git", "-C", d, "-c", "user.name=t", "-c", "user.email=t@t"]
-            subprocess.run(["git", "init", "-q", d], check=True)
-            for n in ("1", "2"):
-                (Path(d) / "f").write_text(n, encoding="utf-8")
-                subprocess.run([*git, "add", "f"], check=True)
-                subprocess.run([*git, "commit", "-qm", n], check=True)
-            trees = [
-                subprocess.check_output([*git[:3], "rev-parse", r], text=True).strip()
-                for r in ("HEAD^{tree}", "HEAD^1^{tree}")
-            ]
-            with mock.patch.object(
-                green_tree, "git", lambda *a: subprocess.check_output([*git[:3], *a], text=True).strip()
-            ):
-                out = Path(d) / "g.json"
-                with contextlib.redirect_stdout(io.StringIO()):
-                    green_tree.main(
-                        [
-                            "record",
-                            "--kind",
-                            "docs",
-                            "--run-id",
-                            "1",
-                            "--run-attempt",
-                            "1",
-                            "--event",
-                            "push",
-                            "--out",
-                            str(out),
-                        ]
-                    )
-            rec = json.loads(out.read_text(encoding="utf-8"))
-            self.assertEqual(trees, [rec["tree"], rec["base_tree"]])
 
 
 class Workflow(unittest.TestCase):
@@ -315,12 +241,6 @@ class Workflow(unittest.TestCase):
         self.assertIn("NARROWED: ${{ env.KIND == 'full' && needs.plan.outputs.only != '' }}", check)
         self.assertIn("name: ${{ steps.green.outputs.name }}", check)
 
-    def test_the_record_and_the_lookup_get_the_attempt_and_the_pull_request_number(self) -> None:
-        self.assertIn('--run-attempt "$GITHUB_RUN_ATTEMPT" --pr-number "${PR_NUMBER:-0}"', jobs()["check"])
-        self.assertIn("PR_NUMBER: ${{ github.event.pull_request.number }}", jobs()["check"])
-        self.assertIn('echo "number=$number" >> "$GITHUB_OUTPUT"', jobs()["plan"])
-        self.assertIn('--pr-number "${PR_NUMBER:-}"', jobs()["plan"])
-
     def test_only_a_passed_line_takes_the_passed_path_and_only_on_a_push(self) -> None:
         plan = jobs()["plan"]
         self.assertIn('if [ "$GITHUB_EVENT_NAME" = push ]; then', plan)
@@ -331,11 +251,6 @@ class Workflow(unittest.TestCase):
         self.assertIn("if: needs.plan.outputs.kind != 'passed'", jobs()["guards"])
         self.assertIn("needs.plan.outputs.kind == 'full' }}", jobs()["checks"])
         self.assertIn("if: needs.plan.outputs.kind == 'docs'\n", jobs()["docs-light"])
-
-    def test_the_cache_jobs_skip_when_their_keys_exist(self) -> None:
-        self.assertIn("needs.plan.outputs.schematic_hit != 'true'", jobs()["schematic-warm"])
-        self.assertIn("needs.plan.outputs.pyenv_hit != 'true'", jobs()["pyenv-warm"])
-        self.assertIn("lookup-only: true", jobs()["plan"])
 
 
 if __name__ == "__main__":

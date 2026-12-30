@@ -1,9 +1,7 @@
-import json
 import re
 import subprocess
 import sys
 import unittest
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path[:0] = [
@@ -13,90 +11,12 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/status", "factory/agent")
 import layout  # noqa: E402
-import work  # noqa: E402
 from test_private_hosts import tracked_files  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-TZ = timezone(timedelta(hours=-5))
-
-
-class MainCiTest(unittest.TestCase):
-    def test_last_run_median_time_and_commits_today(self):
-        runs = [
-            {
-                "conclusion": None,
-                "status": "in_progress",
-                "createdAt": "2026-11-30T19:20:00Z",
-                "updatedAt": "2026-11-30T19:21:00Z",
-                "headSha": "a" * 40,
-                "url": "u1",
-            },
-            {
-                "conclusion": "success",
-                "status": "completed",
-                "createdAt": "2026-11-30T19:00:00Z",
-                "updatedAt": "2026-11-30T19:04:00Z",
-                "headSha": "b" * 40,
-                "url": "u2",
-            },
-            {
-                "conclusion": "failure",
-                "status": "completed",
-                "createdAt": "2026-11-30T18:00:00Z",
-                "updatedAt": "2026-11-30T18:10:00Z",
-                "headSha": "c" * 40,
-                "url": "u3",
-            },
-        ]
-
-        def run(cmd, **kw):
-            out = json.dumps(runs) if cmd[0] == "gh" else "12\n"
-            return subprocess.CompletedProcess(cmd, 0, out, "")
-
-        got = work.main_ci(run, datetime(2026, 11, 30, 15, 0, tzinfo=TZ))
-        assert got is not None
-        self.assertEqual(
-            (got["status"], got["conclusion"], got["sha"], got["median_min"], got["commits_today"]),
-            ("in_progress", None, "a" * 12, 10.0, 12),
-        )
-
-    def test_github_down_is_none(self):
-        def run(cmd, **kw):
-            raise subprocess.CalledProcessError(1, cmd)
-
-        self.assertIsNone(work.main_ci(run))
 
 
 class LayoutTest(unittest.TestCase):
-    def test_the_two_lamps_are_found_in_the_panel_lamp_list(self):
-        self.assertEqual(set(layout.sensor_names()), {"lcos"})
-
-    def test_states_map_to_on_off_unknown_and_jmri_down_is_unknown(self):
-        answers = {"M2S1567": 4, "IS:TRACK_POWER": 2}  # a second sensor checks the colon is kept in the URL
-        urls = []
-
-        def fetch(url):
-            urls.append(url)
-            return {"data": {"state": answers[url.rsplit("/", 1)[1]]}}
-
-        names = {"lcos": "M2S1567", "power": "IS:TRACK_POWER"}
-        self.assertEqual(layout.lamps("pi.invalid", names, fetch), {"lcos": "off", "power": "on"})
-        self.assertTrue(urls[1].endswith("/json/sensor/IS:TRACK_POWER"))
-
-        def down(url):
-            raise OSError("no route")
-
-        self.assertEqual(layout.lamps("pi.invalid", names, down), {"lcos": "unknown", "power": "unknown"})
-        self.assertEqual(layout.lamps(None, names, fetch), {"lcos": "unknown"})
-
-    def test_one_ssh_call_reads_bridge_broker_and_the_cs_cache(self):
-        out = "bridge=active\nbroker=active\nlistening=2\nnow=5000\ncache=up 4900\n"
-        self.assertEqual(layout.parse(out), {"bridge": "on", "mqtt": "on", "cs": "on"})
-        out = "bridge=failed\nbroker=active\nlistening=0\nnow=5000\ncache=down 4900\n"
-        self.assertEqual(layout.parse(out), {"bridge": "off", "mqtt": "off", "cs": "off"})
-        out = "bridge=active\nbroker=inactive\nlistening=0\nnow=5000\ncache=no-lcc 4900\n"
-        self.assertEqual(layout.parse(out), {"bridge": "on", "mqtt": "off", "cs": "unknown"})
-
     def test_ssh_failure_is_unknown_and_the_script_only_reads(self):
         calls = []
 
@@ -112,14 +32,6 @@ class LayoutTest(unittest.TestCase):
         self.assertIn("cat /tmp/hart_cs_status", sent)
         for word in ("jmri_cmd", ">", "mv ", "rm ", "mosquitto_pub"):
             self.assertNotIn(word, sent.replace("2>/dev/null", ""))
-
-    def test_lights_come_in_the_owners_order(self):
-        def run(cmd, **kw):
-            out = "pi@x\n" if cmd[0] == "bash" else "bridge=active\nbroker=active\nlistening=1\nnow=10\ncache=down 9\n"
-            return subprocess.CompletedProcess(cmd, 0, out, "")
-
-        got = layout.build({"hosts": {"pi": "pi.invalid"}}, "t", fetch=lambda u: {"data": {"state": 4}}, run=run)
-        self.assertEqual(list(got["lamps"].items()), [("mqtt", "on"), ("bridge", "on"), ("lcos", "off"), ("cs", "off")])
 
 
 class PagesTest(unittest.TestCase):

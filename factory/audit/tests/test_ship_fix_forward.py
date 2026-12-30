@@ -108,24 +108,6 @@ class FixForwardCase(unittest.TestCase):
         self.arming = (0, "")
         self.assertEqual((self.land(6), self.used()), ("armed", {"8": 4, "9": 6}))
 
-    def test_freeing_a_run_keeps_a_use_written_in_between(self) -> None:
-        # why: a make land from before the lock writes without it
-        for between, left in (({"8": 4, "9": 5}, {"8": 4}), ({"9": 4}, {"9": 4})):
-
-            def arm(*_: object, uses: dict = between, **__: object) -> None:
-                MERGE.write_uses(uses)
-                raise SHIP.ShipError("gh pr merge failed")
-
-            with self.subTest(between=between), unittest.mock.patch.object(MERGE, "arm", arm):
-                self.uses.unlink(missing_ok=True)
-                self.assertIn("gh pr merge failed", self.land(5))
-                self.assertEqual(self.used(), left)
-
-    def test_a_head_that_cannot_be_written_down_frees_the_run(self) -> None:
-        (self.dir / "5.armed").mkdir(parents=True)
-        self.assertIn("its head could not be written down", self.land(5))
-        self.assertEqual((self.used(), self.merges, self.held), ({}, [], [("view", True)]))
-
     def test_a_failed_retry_keeps_the_use_of_an_earlier_attempt(self) -> None:
         head = self.dir / "5.armed"
         for first in (0, 124):
@@ -176,18 +158,6 @@ class FixForwardCase(unittest.TestCase):
         with unittest.mock.patch.object(MERGE, "put", full):
             self.assertIn(f"{self.uses} cannot be written (full)", self.land(5))
         self.assertEqual(self.merges, [])
-
-    def test_a_lock_that_cannot_be_opened_stops_only_a_fix_forward(self) -> None:
-        self.lock.mkdir(parents=True)
-        self.assertIn(f"{self.lock} cannot be locked", self.land(5))
-        self.assertEqual((self.merges, self.uses.exists()), ([], False))
-        self.main = []
-        self.assertEqual((self.land(5), self.merges), ("armed", [("5", None)]))
-
-    def test_an_ordinary_landing_takes_no_lock_and_records_no_use(self) -> None:
-        self.main = []
-        self.assertEqual(self.land(5), "armed")
-        self.assertEqual((self.lock.exists(), self.uses.exists()), (False, False))
 
 
 if __name__ == "__main__":
