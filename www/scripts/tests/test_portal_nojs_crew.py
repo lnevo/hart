@@ -17,6 +17,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("www/scripts")
 import portal_nojs_crew  # noqa: E402
 import portal_nojs_photos  # noqa: E402
+import portal_nojs_shared  # noqa: E402
 
 RED = {
     "id": "red",
@@ -98,7 +99,7 @@ def render(text: str, data: dict) -> str | None:
         page.write_text(text, encoding="utf-8")
         (dest / "data").mkdir()
         (dest / "data" / "crew.json").write_text(json.dumps(data), encoding="utf-8")
-        done = portal_nojs_crew.add_crew_pages(dest, portal_nojs_crew.draw(dest, portal_nojs_crew.crew_pages(dest)))
+        done = portal_nojs_crew.add_crew_pages(dest, portal_nojs_shared.draw(dest, portal_nojs_crew.crew_pages(dest)))
         return page.read_text(encoding="utf-8") if done else None
 
 
@@ -114,7 +115,7 @@ def shelf(data: dict | None) -> tuple[bool, str, str]:
             (dest / "data" / "publications.json").write_text(json.dumps(data), encoding="utf-8")
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            done = portal_nojs_photos.add_shelf(dest, portal_nojs_crew.draw(dest, [rel.as_posix()]))
+            done = portal_nojs_photos.add_shelf(dest, portal_nojs_shared.draw(dest, [rel.as_posix()]))
         return done, (dest / rel).read_text(encoding="utf-8"), out.getvalue()
 
 
@@ -204,9 +205,9 @@ class CrewPages(unittest.TestCase):
 
 class Esc(unittest.TestCase):
     def test_matches_nav_js_four_characters(self):
-        self.assertEqual(portal_nojs_crew.esc("""a&b<c>d"e'f"""), "a&amp;b&lt;c&gt;d&quot;e'f")
-        self.assertEqual(portal_nojs_crew.esc(None), "")
-        self.assertEqual(portal_nojs_crew.esc(7), "7")
+        self.assertEqual(portal_nojs_shared.esc("""a&b<c>d"e'f"""), "a&amp;b&lt;c&gt;d&quot;e'f")
+        self.assertEqual(portal_nojs_shared.esc(None), "")
+        self.assertEqual(portal_nojs_shared.esc(7), "7")
 
     def test_every_builder_shares_one_esc(self):
         import portal_nojs
@@ -215,7 +216,7 @@ class Esc(unittest.TestCase):
         import portal_nojs_wiring
 
         for mod in (portal_nojs, portal_nojs_library, portal_nojs_pages, portal_nojs_photos, portal_nojs_wiring):
-            self.assertIs(mod.esc, portal_nojs_crew.esc, mod.__name__)
+            self.assertIs(mod.esc, portal_nojs_shared.esc, mod.__name__)
 
 
 if __name__ == "__main__":
