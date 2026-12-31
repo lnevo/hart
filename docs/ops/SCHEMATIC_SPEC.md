@@ -27,7 +27,7 @@ Facts about the railroad. They override the plan, and every output uses them (sc
 ```json
 {
   "schema": "schematic.plan_overrides/1",
-  "plan": "5.6K",
+  "plan": "5.6L",
   "levels": {
     "heights": [{"from_cm": 1.5, "to_cm": 5, "set_cm": 10.8, "why": "peninsula top is 4.25 in"}],
     "bands": [{"key": "Main", "below_cm": 5}, {"key": "Upper", "below_cm": 99}]
