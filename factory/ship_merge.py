@@ -155,31 +155,42 @@ def check_main_red(repo: Path, pr: dict) -> None:
         )
 
 
-def open_alerts(repo: Path, kind: str, jq: str, ref: str = "") -> dict[str, str]:
-    """{number: page} of the alerts open on GitHub now, on main or on `ref`; it starts no scan and waits for none."""
+def open_alerts(repo: Path, kind: str, jq: str, ref: str = "") -> dict[str, tuple[str, str]]:
+    """{number: (page, file)} of the alerts open on GitHub now, on main or on `ref`; it starts no scan and waits for none."""
     url = f"repos/{{owner}}/{{repo}}/{kind}/alerts?state=open&per_page=100" + (f"&ref={ref}" if ref else "")
-    done = gh(repo, "api", url, "--paginate", "--jq", f'{jq} | "\\(.number) \\(.html_url)"', check=False)
+    line = '"\\(.number) \\(.html_url) \\(.most_recent_instance.location.path)"'
+    done = gh(repo, "api", url, "--paginate", "--jq", f"{jq} | {line}", check=False)
     if done.returncode:
         raise ShipError(f"the {kind} alerts cannot be read: {done.stderr.strip()[-200:]}")
-    return dict(line.split(" ", 1) for line in done.stdout.splitlines())
+    found = (row.split(" ", 2) for row in done.stdout.splitlines())
+    return {number: (page, path) for number, page, path in found}
 
 
 def check_alerts(repo: Path, pr: dict) -> None:
     if leaked := open_alerts(repo, "secret-scanning", ".[]"):
         raise ShipError(
-            f"a password or key is on GitHub ({', '.join(leaked.values())}): nothing merges until the owner has "
+            f"a password or key is on GitHub ({', '.join(page for page, _ in leaked.values())}): nothing merges until the owner has "
             "replaced it and closed the alert there"
         )
     ask = "Dismiss a false alarm only with the owner's word"
     fixes = set(ALERT_LINE.findall(pr.get("body") or ""))
     on_main = open_alerts(repo, "code-scanning", SERIOUS)
-    if stops := [page for number, page in on_main.items() if number not in fixes]:
+    if stops := [page for number, (page, _) in on_main.items() if number not in fixes]:
         raise ShipError(
             f"main has an open CodeQL alert ({', '.join(stops)}): only a PR whose description has the line "
             f"'Fixes CodeQL alert: <number>' for each merges. {ask}"
         )
-    own = open_alerts(repo, "code-scanning", SERIOUS, f"refs/pull/{pr['number']}/merge")
-    if new := [page for number, page in own.items() if number not in on_main]:
+    # why: only the scan of this head counts; GitHub leaves an older scan's alerts open on the PR
+    if not any(
+        run.get("name") == "CodeQL" and run.get("conclusion") == "FAILURE" for run in pr.get("statusCheckRollup") or []
+    ):
+        return
+    own, files = (
+        open_alerts(repo, "code-scanning", SERIOUS, f"refs/pull/{pr['number']}/merge"),
+        set(pr_files(repo, pr["number"])),
+    )
+    # why: the scan of a PR that only deletes lines lists the faults of files it did not touch
+    if new := [page for number, (page, path) in own.items() if number not in on_main and path in files]:
         raise ShipError(f"CodeQL found a fault in PR #{pr['number']} ({', '.join(new)}): fix it there. {ask}")
 
 
