@@ -30,7 +30,7 @@ A read-only job drops the Scope, In flight and Ship lines.
 **Editing agents:**
 
 - Edit with the Edit or Write tool, never a `python3 -` or `-c` script.
-- Run the tests of what you changed, and of what uses it, with `make test TESTS="<folder or file>"`. CI does not run the rest.
+- `make ready` runs the tests of what you changed and of what imports it; do not run them all first. Run the tests of a caller that runs your script by its path with `make test TESTS="<folder or file>"`. CI does not run the rest.
 - Ship with `make ready` and nothing in front of it. It is your only checkpoint, so run it after each stage of a long job. The body follows the [PR template](../../../.github/pull_request_template.md). Run it again from the same worktree to push a fix. A new PR is a new job.
 - Never merge, deploy or act on a host. Do not edit `wiki/projects/`; the lead does.
 - Do not start a review of your own PR.
