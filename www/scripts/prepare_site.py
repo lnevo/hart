@@ -296,6 +296,15 @@ def _fill_system_map(dest_root: Path) -> None:
             raise PortalBuildError(str(exc)) from exc
 
 
+def _fill_repo_guide(dest_root: Path, package: Path | None = None) -> None:
+    # why: the committed page holds no lists or counts, so a guide that cannot be filled stops the build
+    if (dest_root / repo_guide_page.PAGE_REL).is_file():
+        try:
+            repo_guide_page.write(dest_root, package)
+        except (repo_guide_page.PageError, subprocess.CalledProcessError, OSError) as e:
+            raise PortalBuildError(f"repository guide not filled: {e}") from e
+
+
 def _refresh_tables_page(dest_root: Path, package: Path | None = None) -> None:
     """Fill the tables file page from tables.xml (its browser data is a built page, _build_pages), and fill the
     repository guide's lists and counts from the checkout, so the published copies always describe
@@ -307,13 +316,7 @@ def _refresh_tables_page(dest_root: Path, package: Path | None = None) -> None:
             raise PortalBuildError(str(exc)) from exc
     _fill_agents_page(dest_root, package)
     _fill_system_map(dest_root)
-    if (dest_root / repo_guide_page.PAGE_REL).is_file():
-        # A repo change the guide does not describe yet must not stop a website deploy: keep the committed page and
-        # say why. factory/check.sh (repo-guide) fails on the same thing, so it is fixed before the next merge.
-        try:
-            repo_guide_page.write(dest_root, package)
-        except (repo_guide_page.PageError, subprocess.CalledProcessError, OSError) as e:
-            print("WARNING: repository guide not refilled, the committed copy is published: %s" % e)
+    _fill_repo_guide(dest_root, package)
     if (dest_root / jmri_additions_page.PAGE_REL).is_file():
         try:
             jmri_additions_page.write(dest_root, package)
@@ -527,6 +530,7 @@ def _prepare_pages(args: argparse.Namespace) -> int:
             page_values.write(package, ["agents"])
             _fill_agents_page(dest, package)
         _fill_system_map(dest)
+        _fill_repo_guide(dest)
     _scrub_site_json(dest)
     _strip_external_data(dest)
     if grid := [

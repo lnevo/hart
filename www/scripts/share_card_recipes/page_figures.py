@@ -9,6 +9,7 @@ import re
 from typing import TYPE_CHECKING
 
 import make_share_cards as kit
+import repo_guide_page
 from make_share_cards import H, PAPER, PORTAL, REPO, W
 from share_card_recipes import CardError
 
@@ -60,9 +61,10 @@ def repo_guide() -> Image.Image:
         _page_style(page) + f"body{{background:{PAPER}}}.w{{display:flex;align-items:center;justify-content:center;"
         f"width:{W}px;height:{H}px}}.repo-svg{{max-width:none!important;width:auto!important;height:600px!important}}"
     )
-    return kit.card(
-        kit.draw("repo", f"<div class=w>{kit._svg(page, 'repo-svg')}</div>", style, ("css/ops.css", "css/article.css"))
-    )
+    # why: the committed figure holds placeholders for its counts
+    values = repo_guide_page.regions(repo_guide_page.facts())
+    figure = repo_guide_page.REGION.sub(lambda m: values[m.group(1)], kit._svg(page, "repo-svg"))
+    return kit.card(kit.draw("repo", f"<div class=w>{figure}</div>", style, ("css/ops.css", "css/article.css")))
 
 
 def build_story() -> Image.Image:

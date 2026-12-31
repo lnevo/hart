@@ -4,7 +4,8 @@
 The site package (jmri/build/site/site_package.py: the files made from railroad data) is built at start and served
 from its folder, and the rule page's data is built into www/, so the preview never shows a missing or stale one; one
 that cannot be built is removed and named, with why; fix the source and restart the preview. Restart it too to
-see an edit of a file the package also holds (data/publications.json, a crew map page, a logo). The documents
+see an edit of a file the package also holds (data/publications.json, a crew map page, a logo), or of the
+repository guide, whose filled copy is written into the package folder. The documents
 published-files.json lists are served from their sources, so an edit to one shows at once.
 The gitignored build-times feed is copied in at start too (build_times_last.place).
 """
@@ -15,6 +16,8 @@ import argparse
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 from collections.abc import Callable
 from datetime import datetime, UTC
@@ -34,6 +37,7 @@ import archive_catalogue  # noqa: E402  (the master that archive.json copies cre
 import site_sources  # noqa: E402
 import site_views  # noqa: E402
 import build_times_last  # noqa: E402
+import repo_guide_page  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 
 ROOT = paths.REPO_ROOT
@@ -400,11 +404,25 @@ def _update_gallery_item(body: dict) -> Reply:
     return 200, {"gallery": gallery}
 
 
+def _fill_guide() -> list[str]:
+    """Write the repository guide, filled, into the package folder, which is served ahead of the committed page; the
+    reason when it cannot be filled."""
+    out = site_package.FOLDER / repo_guide_page.PAGE_REL
+    try:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / "www" / repo_guide_page.PAGE_REL, out)
+        repo_guide_page.write(site_package.FOLDER, site_package.FOLDER)
+    except (repo_guide_page.PageError, subprocess.CalledProcessError, OSError) as e:
+        out.unlink(missing_ok=True)
+        return [f"Cannot fill {repo_guide_page.PAGE_REL}: {e}"]
+    return []
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("port", nargs="?", type=int, default=8760, help="port on 127.0.0.1 (default %(default)s)")
     port = parser.parse_args().port
-    failed = site_views.preview()
+    failed = site_views.preview() + _fill_guide()
     built = [*site_views.VIEWS, *site_package.TRACKED]
     if failed:
         print("\n".join(failed), file=sys.stderr)

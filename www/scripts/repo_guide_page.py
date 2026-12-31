@@ -5,18 +5,17 @@ repository's shape with a region:
 
     <!--rg:folder-count-->ten<!--/rg-->
 
-fill() replaces each region's contents with the value read from the checkout
-(git's tracked folders, .gitmodules, the hartlib package), so
-the page cannot drift from the repository. The descriptions are kept here, one
+The committed page holds a fixed placeholder in each region, so adding or
+removing a file never changes it (ADR-036). fill() replaces each region's
+contents with the value read from the checkout (git's tracked folders,
+.gitmodules, the hartlib package): the site build fills the built copy and the
+local preview (serve_portal.py) a copy in the site package. The descriptions are kept here, one
 per folder, submodule and module; a folder, submodule or module with no
 description, or a description for one that is gone, stops the build. The prose
 around the regions is still written by hand and checked by the repo audits
 (www/README.md, "Pages that describe the repo").
 
-    python3 www/scripts/repo_guide_page.py           # rewrite the page
-    python3 www/scripts/repo_guide_page.py --check   # exit 1 when the page is stale (factory/check.sh)
-
-prepare_site.py fills the built copy on every site build.
+    python3 www/scripts/repo_guide_page.py --check   # exit 1 when the page cannot be filled (factory/check.sh)
 """
 
 from __future__ import annotations
@@ -299,7 +298,8 @@ def fill(page: str, f: Facts) -> str:
 
 
 def write(www: Path, package: Path | None = None) -> bool:
-    """Fill the page under www; True when it changed."""
+    """Fill the copy of the page under www (a site build's or the preview's, never the committed one); True when it
+    changed."""
     path = Path(www) / PAGE_REL
     old = path.read_text(encoding="utf-8")
     new = fill(old, described(page_values.get("repository-guide", PageError, package)))
@@ -309,19 +309,12 @@ def write(www: Path, package: Path | None = None) -> bool:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Fill www/%s's lists and counts from the checkout." % PAGE_REL)
-    parser.add_argument("--check", action="store_true", help="exit 1 when the page is stale; write nothing")
-    args = parser.parse_args(argv)  # an unknown argument is a usage error (exit 2), never a write run
-    www = ROOT / "www"
+    parser = argparse.ArgumentParser(description="Check that www/%s's lists and counts can be filled." % PAGE_REL)
+    parser.add_argument("--check", action="store_true", required=True, help="fill the page in memory; write nothing")
+    parser.parse_args(argv)
     try:
-        if args.check:
-            old = (www / PAGE_REL).read_text(encoding="utf-8")
-            if fill(old, facts()) != old:
-                print("www/%s is stale; run python3 www/scripts/repo_guide_page.py" % PAGE_REL, file=sys.stderr)
-                return 1
-            print("repository-guide.html is current")
-            return 0
-        print(("wrote" if write(www) else "unchanged:") + " www/" + PAGE_REL)
+        fill((ROOT / "www" / PAGE_REL).read_text(encoding="utf-8"), facts())
+        print("repository-guide.html fills from the checkout")
         return 0
     except PageError as e:
         print("repo_guide_page: %s" % html.unescape(str(e)), file=sys.stderr)
