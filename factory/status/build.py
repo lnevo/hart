@@ -29,7 +29,7 @@ import sys
 import tarfile
 import threading
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -52,6 +52,7 @@ import git_cmd
 import headquarters
 import merge_local
 import news
+import pi_reads
 import sign_in
 import step_timer
 import summary
@@ -152,10 +153,10 @@ def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: 
     built = work.events.now().isoformat(timespec="seconds")
     # why: the Pi and pool reads are waits; they run beside the rest of the build and are joined at the end
     pool = ThreadPoolExecutor(max_workers=4)
-    layout_job = pool.submit(timed_layout, steps, data, built, netdata or NETDATA)
+    pi_job = pool.submit(pi_reads.read, REPO)
+    layout_job = pool.submit(timed_layout, steps, data, built, netdata or NETDATA, lambda: pi_job.result()[0])
     pools_job = pool.submit(timed_pools, steps)
     sign_in_job = pool.submit(sign_in.read)
-    unsaved_job = pool.submit(headquarters.pi_unsaved, REPO)
     with steps.step("pages"):
         shutil.copytree(CODE / SITE, out, dirs_exist_ok=True)
     with steps.step("work"):
@@ -171,9 +172,7 @@ def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: 
     with steps.step("news"):
         warnings += news_json(data, work_data, from_checkout)
     with steps.step("headquarters"):
-        warnings += headquarters_json(
-            data, from_checkout, pools_job.result(), sign_in_job.result(), unsaved_job.result()
-        )
+        warnings += headquarters_json(data, from_checkout, pools_job.result(), sign_in_job.result(), pi_job.result()[1])
     with steps.step("layout.wait"):
         warnings += layout_job.result()
     pool.shutdown()
@@ -294,12 +293,15 @@ def news_json(data: Path, work_data: dict[str, Any], from_checkout: bool) -> lis
     return warnings
 
 
-def timed_layout(steps: step_timer.Steps, data: Path, built: str, src: Path) -> list[str]:
+PiChecks = Callable[[], dict[str, str]]
+
+
+def timed_layout(steps: step_timer.Steps, data: Path, built: str, src: Path, checks: PiChecks) -> list[str]:
     with steps.step("host.pi"):
-        return network_and_layout(data, built, src)
+        return network_and_layout(data, built, src, checks)
 
 
-def network_and_layout(data: Path, built: str, src: Path) -> list[str]:
+def network_and_layout(data: Path, built: str, src: Path, checks: PiChecks) -> list[str]:
     warnings = []
     try:
         shutil.copyfile(src, data / "netdata.json")
@@ -308,7 +310,7 @@ def network_and_layout(data: Path, built: str, src: Path) -> list[str]:
     try:
         copied = data / "netdata.json"
         net = json.loads(copied.read_text(encoding="utf-8")) if copied.exists() else None
-        work.write_json(data / "layout.json", layout.build(net, built))
+        work.write_json(data / "layout.json", layout.build(net, built, checks))
     except (OSError, ValueError) as e:
         warnings.append(f"layout.json not built: {e}")
     return warnings

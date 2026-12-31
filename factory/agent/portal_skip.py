@@ -56,8 +56,9 @@ def watched() -> dict[str, list[Path]]:
     }
 
 
-# why: work.py logs a host-load sample each minute (the sample command does on a skip), so sample lines are no input
-SAMPLE = '"kind": "sample"'
+# why: what the statusline and the build itself post is no input: a session's context reading (kind context, and a
+# why: lead's note, source statusline) waits for the next build, and work.py logs a host-load sample each minute
+NO_INPUT = ('"kind": "sample"', '"kind": "context"', '"source": "statusline"')
 
 
 def stat_line(path: Path) -> str:
@@ -70,7 +71,8 @@ def stat_line(path: Path) -> str:
 
 def event_lines(day: Path) -> list[str]:
     try:
-        return [ln for ln in day.read_text(encoding="utf-8", errors="replace").splitlines() if SAMPLE not in ln]
+        lines = day.read_text(encoding="utf-8", errors="replace").splitlines()
+        return [ln for ln in lines if not any(mark in ln for mark in NO_INPUT)]
     except OSError as err:
         return [f"unreadable {err}"]
 

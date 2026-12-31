@@ -11,6 +11,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/status", "factory/agent")
 import layout  # noqa: E402
+import pi_reads  # noqa: E402
 from test_private_hosts import tracked_files  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -32,6 +33,30 @@ class LayoutTest(unittest.TestCase):
         self.assertIn("cat /tmp/hart_cs_status", sent)
         for word in ("jmri_cmd", ">", "mv ", "rm ", "mosquitto_pub"):
             self.assertNotIn(word, sent.replace("2>/dev/null", ""))
+
+    def test_one_login_serves_both_reads_and_a_silent_pi_is_asked_once(self):
+        for code, unsaved, asked in (
+            (0, ["ops"], ["bash", "ssh", "pi_unpulled.sh", "ssh"]),
+            (255, None, ["bash", "ssh"]),
+        ):
+            calls = []
+
+            def run(cmd, code=code, calls=calls, **kw):
+                calls.append(cmd)
+                name = Path(cmd[0]).name
+                if name == "ssh" and "bash -s" in cmd:
+                    path = next(a.split("=", 1)[1] for a in cmd if a.startswith("ControlPath="))
+                    if code == 0:
+                        Path(path).touch()
+                    return subprocess.CompletedProcess(cmd, code, "bridge=active\n", "")
+                if name == "pi_unpulled.sh":
+                    self.assertTrue((Path(kw["env"]["HART_SSH_MUX_DIR"]) / "pi").exists())
+                    self.assertEqual(kw["env"]["HART_SSH_MUX_PI"], "1")
+                    return subprocess.CompletedProcess(cmd, 0, "ops\n", "")
+                return subprocess.CompletedProcess(cmd, 0, "pi@pi.invalid\n", "")
+
+            self.assertEqual(pi_reads.read(ROOT, run)[1], unsaved)
+            self.assertEqual([Path(c[0]).name for c in calls], asked)
 
 
 class PagesTest(unittest.TestCase):

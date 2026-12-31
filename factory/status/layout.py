@@ -8,7 +8,7 @@
 
 Each value is "on", "off" or "unknown". The CS light is that timer's cached answer in /tmp/hart_cs_status on the Pi (unknown
 after 20 minutes); the build only reads it and sends nothing to JMRI. Bridge, MQTT and CS come from one ssh call per build
-(HART_PI_SSH from tools/env/load_env.sh, BatchMode): systemctl, ss and the cache file, read locally on the Pi. LCOS comes from
+(HART_PI_SSH from tools/env/load_env.sh, BatchMode; pi_reads.py shares its login): systemctl, ss and the cache file, read locally on the Pi. LCOS comes from
 JMRI's JSON server, found in the panel lamp list (hartlib.layout.hand_lists.read_panel_lamps) by user name, at the Pi's address
 from the network data.
 """
@@ -21,10 +21,9 @@ import subprocess
 import json
 import urllib.parse
 import urllib.request
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 # why: hartlib comes from HART_REPO's checkout, else the tree above this file that holds hartlib
 THIS_TREE = next(p for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir())
@@ -99,9 +98,13 @@ def cached_cs(cache: str, now: str) -> str:
     return {"up": "on", "down": "off"}.get(words[0], "unknown")
 
 
-def pi_checks(run: Callable[..., Any] = subprocess.run) -> dict[str, str]:
+UNKNOWN = {"bridge": "unknown", "mqtt": "unknown", "cs": "unknown"}
+
+
+def pi_checks(
+    run: Callable[..., Any] = subprocess.run, ssh_options: Sequence[str] = (), wait: float = 30
+) -> dict[str, str]:
     """One ssh call: the bridge, the broker and the CS-105 light. All unknown when ssh fails."""
-    unknown = {"bridge": "unknown", "mqtt": "unknown", "cs": "unknown"}
     try:
         target = run(
             ["bash", "-c", 'source tools/env/load_env.sh && echo "$HART_PI_SSH"'],
@@ -111,26 +114,37 @@ def pi_checks(run: Callable[..., Any] = subprocess.run) -> dict[str, str]:
             timeout=10,
         ).stdout.strip()
         if not target:
-            return unknown
+            return dict(UNKNOWN)
         done = run(
-            ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=4", "-o", "LogLevel=ERROR", target, "bash -s"],
+            [
+                "ssh",
+                "-o",
+                "BatchMode=yes",
+                "-o",
+                "ConnectTimeout=10",
+                "-o",
+                "LogLevel=ERROR",
+                *ssh_options,
+                target,
+                "bash -s",
+            ],
             input=REMOTE.replace("__CACHE__", CACHE),
-            capture_output=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
             text=True,
-            timeout=30,
+            timeout=wait,
         )
     except (OSError, subprocess.SubprocessError):
-        return unknown
+        return dict(UNKNOWN)
     if done.returncode == 255:  # ssh itself failed
-        return unknown
+        return dict(UNKNOWN)
     return parse(done.stdout)
 
 
 def build(
-    netdata: dict[str, Any] | None, built: str, fetch: Fetch = fetch_json, run: Callable[..., Any] = subprocess.run
+    netdata: dict[str, Any] | None, built: str, checks: Callable[[], dict[str, str]], fetch: Fetch = fetch_json
 ) -> dict[str, Any]:
     host = ((netdata or {}).get("hosts") or {}).get("pi")
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        ssh = pool.submit(pi_checks, run)  # why: two waits on the Pi, side by side
-        got = {**lamps(host, sensor_names(), fetch), **ssh.result()}
+    # why: checks is asked last: it waits for the ssh reads, which go on beside the lamp request
+    got = {**lamps(host, sensor_names(), fetch), **checks()}
     return {"schema": 1, "built": built, "lamps": {k: got.get(k, "unknown") for k in ORDER}}
