@@ -11,14 +11,15 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("www/scripts")
+from build_times_log import Row  # noqa: E402
 from build_times_runs import runs_block  # noqa: E402
 from build_times_topics import AREAS  # noqa: E402
 
 NOW = datetime(2026, 12, 31, 12, tzinfo=UTC)
 
 
-def row(stamp: str, runner: str, step: str, secs: int) -> list[str]:
-    return [stamp, runner, step, str(secs), "ok", "", "hart"]
+def row(stamp: str, runner: str, step: str, secs: int, mode: str = "") -> Row:
+    return Row.of([stamp, runner, step, str(secs), "ok", mode, "hart"])
 
 
 class Runs(unittest.TestCase):
@@ -32,14 +33,13 @@ class Runs(unittest.TestCase):
         self.assertEqual([r["name"] for r in got["rows"]][:3], ["Status page", "Sending in a change", "Website update"])
         self.assertEqual([by["Website update"][k] for k in ("runs", "typical", "total", "since")], [2, 15, 30, ""])
         self.assertEqual(by["Sending in a change"]["total"], 61)
-        self.assertEqual(by["Status page"]["since"], page[0], "recorded for less than the day says from when")
+        self.assertEqual(by["Status page"]["since"], page.stamp, "recorded for less than the day says from when")
         self.assertIsNone(by["Control panel build"]["since"], "never recorded")
         self.assertLessEqual({r["area"] for r in got["rows"]}, set(AREAS))
 
     def test_a_build_already_made_is_not_a_run(self) -> None:
         built = row("2026-12-31T01:00:00Z", "golden-warm", "build", 10)
-        hit = row("2026-12-31T02:00:00Z", "golden-warm", "build", 0)
-        hit[5] = "hit"
+        hit = row("2026-12-31T02:00:00Z", "golden-warm", "build", 0, "hit")
         by = {r["name"]: r for r in runs_block([built, hit], [], [], NOW)["rows"]}
         self.assertEqual([by["Build kept for the next change"][k] for k in ("runs", "typical", "total")], [1, 10, 10])
 

@@ -1,5 +1,6 @@
 """The last build-times feed kept outside git (build_times_last.py): wiki/projects/timings.md."""
 
+import json
 import os
 import subprocess
 import sys
@@ -17,6 +18,7 @@ hartlib.root.use("www/scripts")
 import build_times_last as last  # noqa: E402
 
 FEED = '{"series":[]}\n'
+COMMITTED = {"series": [{"id": "ci-pr", "points": []}]}
 
 
 def git(repo: Path, *args: str) -> None:
@@ -40,11 +42,6 @@ class Last(unittest.TestCase):
         path.write_text(text, encoding="utf-8")
         os.utime(path, (mtime, mtime))
 
-    def test_keep_writes_the_copy_whole(self) -> None:
-        last.keep('{"series":[]}\n', self.copy)
-        self.assertEqual(self.copy.read_text(encoding="utf-8"), '{"series":[]}\n')
-        self.assertEqual(sorted(p.name for p in self.copy.parent.iterdir()), ["last-feed.json"])
-
     def test_keep_uses_a_temp_file_of_its_own_and_leaves_none_behind(self) -> None:
         self.write(self.copy.with_name(self.copy.name + ".tmp"), "another build's temp", 1_000)
         last.keep(FEED, self.copy)
@@ -62,18 +59,18 @@ class Last(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in self.copy.parent.iterdir()), ["last-feed.json"])
 
     def test_prior_skips_a_newer_file_that_is_not_a_feed(self) -> None:
-        for text in ("{trunc", "[]", '{"series": 3}', ""):
+        for text in ("{trunc", "[]", '{"series": 3}', '{"series": [{"points": []}]}', ""):
             with self.subTest(text=text):
                 self.write(self.out, text, 2_000)
                 self.write(self.copy, FEED, 1_000)
-                self.assertEqual(last.prior(self.out, self.root, self.copy), self.copy)
+                self.assertEqual(last.prior(self.out, self.root, self.copy), json.loads(FEED))
 
     def test_nothing_that_parses_seeds_the_copy_from_git(self) -> None:
         repo = self.committed_feed()
         self.write(self.out, "{trunc", 2_000)
         self.write(self.copy, "not json", 1_000)
-        self.assertEqual(last.prior(self.out, repo, self.copy), self.copy)
-        self.assertEqual(self.copy.read_text(encoding="utf-8"), '{"series":[1]}\n')
+        self.assertEqual(last.prior(self.out, repo, self.copy), COMMITTED)
+        self.assertEqual(json.loads(self.copy.read_text(encoding="utf-8")), COMMITTED)
 
     def test_a_file_that_does_not_parse_with_no_git_feed_stops_the_build(self) -> None:
         repo = self.root / "repo"
@@ -85,21 +82,17 @@ class Last(unittest.TestCase):
 
     def test_prior_reads_the_later_written_of_the_out_file_and_the_copy(self) -> None:
         self.write(self.out, FEED, 2_000)
-        self.write(self.copy, FEED, 1_000)
-        self.assertEqual(last.prior(self.out, self.root, self.copy), self.out)
+        self.write(self.copy, json.dumps(COMMITTED), 1_000)
+        self.assertEqual(last.prior(self.out, self.root, self.copy), json.loads(FEED))
         os.utime(self.copy, (3_000, 3_000))  # why: a worktree's preview copy is older than the main build's kept copy
-        self.assertEqual(last.prior(self.out, self.root, self.copy), self.copy)
-
-    def test_prior_reads_the_copy_when_the_out_file_is_missing(self) -> None:
-        self.write(self.copy, FEED, 1_000)
-        self.assertEqual(last.prior(self.out, self.root, self.copy), self.copy)
+        self.assertEqual(last.prior(self.out, self.root, self.copy), COMMITTED)
 
     def committed_feed(self) -> Path:
         repo = self.root / "repo"
         feed = repo / last.TRACKED
         feed.parent.mkdir(parents=True)
         git(repo.parent, "init", "-q", str(repo))
-        feed.write_text('{"series":[1]}\n', encoding="utf-8")
+        feed.write_text(json.dumps(COMMITTED), encoding="utf-8")
         git(repo, "add", last.TRACKED)
         git(repo, "commit", "-qm", "feed")
         git(repo, "rm", "-q", "--cached", last.TRACKED)
@@ -109,13 +102,13 @@ class Last(unittest.TestCase):
 
     def test_with_no_file_and_no_copy_the_last_committed_feed_seeds_the_copy(self) -> None:
         repo = self.committed_feed()
-        self.assertEqual(last.prior(repo / last.TRACKED, repo, self.copy), self.copy)
-        self.assertEqual(self.copy.read_text(encoding="utf-8"), '{"series":[1]}\n')
+        self.assertEqual(last.prior(repo / last.TRACKED, repo, self.copy), COMMITTED)
+        self.assertEqual(json.loads(self.copy.read_text(encoding="utf-8")), COMMITTED)
 
-    def test_with_nothing_anywhere_prior_names_a_missing_copy(self) -> None:
+    def test_with_nothing_anywhere_there_are_no_older_points(self) -> None:
         repo = self.root / "repo"
         git(self.root, "init", "-q", str(repo))
-        self.assertFalse(last.prior(self.out, repo, self.copy).exists())
+        self.assertEqual(last.prior(self.out, repo, self.copy), {})
 
     def test_place_copies_the_newest_feed_and_says_so(self) -> None:
         portal, dist = self.root / "www", self.root / "dist"

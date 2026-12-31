@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-import json
 import re
 import statistics
-from pathlib import Path
 from typing import Any
 
 from build_times_util import parse
@@ -59,11 +57,14 @@ def run_table(run: dict[str, Any], jobs: list[list]) -> dict[str, Any] | None:
     return {"id": run["id"], "t": run["updated_at"], "s": secs, "j": whole}
 
 
-def earlier(out: Path) -> list[dict[str, Any]]:
-    try:
-        return json.loads(out.read_text(encoding="utf-8")).get("ci_steps", {}).get("per_run", [])
-    except (OSError, ValueError, AttributeError):
-        return []
+def newest_tables(read: list[tuple]) -> list[dict[str, Any]]:
+    tables: list[dict[str, Any]] = []
+    for run, jobs, *_ in sorted(read, key=lambda r: r[0]["updated_at"], reverse=True):
+        if run.get("event") == "pull_request" and (table := run_table(run, jobs)):
+            tables.append(table)
+            if len(tables) == RUNS_KEPT:
+                break
+    return tables
 
 
 def summary(fresh: list[dict[str, Any]], previous: list[dict[str, Any]]) -> dict[str, Any] | None:
