@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import csv
 import functools
 import json
@@ -8,8 +9,6 @@ import re
 import subprocess
 import sys
 import time
-from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -32,12 +31,9 @@ COMMIT = re.compile(r"\b[0-9a-f]{7,40}\b")
 HIDDEN = re.compile(r"<!--.*?(?:-->|\Z)|<pre\b.*?(?:</pre>|\Z)", re.I | re.S)
 FENCE = re.compile(r"\s*(?:(?:[-*+]|\d+[.)])\s+)*(`{3,}(?!.*`)|~{3,})")
 BOTS = ("app/dependabot", "dependabot[bot]")
-FIX_TITLE = "Fixes main red:"
-FIX_LINE = re.compile(r"^[ \t]*Fixes main red:[ \t]*(.*?)[ \t\r]*$", re.M)
-ALERT_LINE = re.compile(r"^[ \t]*Fixes CodeQL alert:[ \t]*#?(\d+)[ \t\r]*$", re.M)
+FIX_BRANCH = "agent/claude/"
 # why: the levels that stop merges; the rest, and Dependabot's, reach the owner as a notice (owner, 2026-12-31)
 SERIOUS = '.[] | select((.rule.security_severity_level // .rule.severity) | IN("critical", "high", "error"))'
-RECHECK = timedelta(minutes=15)
 RED = ("failure", "cancelled", "timed_out", "startup_failure", "action_required")
 FAILED = ("failure", "timed_out", "startup_failure")
 MIX_QUERY = (
@@ -145,43 +141,40 @@ def arm(repo: Path, number: int, sha: str) -> subprocess.CompletedProcess[str]:
     return gh(repo, "pr", "merge", str(number), *how)
 
 
-def red_runs_named(body: str) -> list[str]:
-    return [m.group(0) for ref in FIX_LINE.findall(body) for m in re.finditer(r"\d+$", ref)]
+class Waits(ShipError):
+    """Merges are stopped and another landing's session has the fix."""
 
 
-def who_fixes(repo: Path, topic: str, number: str, named: Callable[[str], list[str]]) -> str:
-    """Who has the fix of a red main or an alert, so that one session makes it and the others wait. The claim is the
-    worktree's folder: make wt refuses a second one of that name."""
-    done = gh(
-        repo, "pr", "list", "--state", "all", "--limit", "40", "--json", "number,state,body,mergedAt", check=False
-    )
+def one_fixer(pr: dict, topic: str, why: str) -> None:
+    """Merges are stopped: only the branch of the one job that fixes it goes on. The first landing stopped gets that
+    job; every other one waits in land() for it."""
+    if pr["headRefName"] == f"{FIX_BRANCH}{topic}":
+        return
     try:
-        prs = [p for p in json.loads(done.stdout) if number in named(p.get("body") or "")]
-    except (ValueError, TypeError, AttributeError):
-        prs = []  # why: the merge is refused either way; this only words it
-    later = "leave it and run make land again"
-    if up := next((p["number"] for p in prs if p.get("state") == "OPEN"), None):
-        return f"PR #{up} fixes it: unless it is yours, {later} once it has merged"
-    for p in prs:
-        # why: main's check or scan takes a few minutes after the fix; if it is still open later, the fix did not work
-        if p.get("state") == "MERGED" and datetime.now(UTC) - datetime.fromisoformat(p["mergedAt"]) < RECHECK:
-            return f"PR #{p['number']} just merged a fix and GitHub checks main again: {later} in about 5 minutes"
-    if (main_checkout(repo) / ".claude/worktrees" / topic).exists():
-        return f"a session has the fix in .claude/worktrees/{topic}: unless it is yours, {later} later"
-    return f"nobody has the fix: take it with make wt TOPIC={topic}; if that says it already exists, {later} later"
+        held = job_record.claim(topic, why)
+    except (OSError, ValueError) as exc:
+        raise ShipError(f"{why}. Who fixes it cannot be read from the job records ({exc})") from exc
+    if held:
+        raise Waits(f"{why}. {held}")
+    raise ShipError(f"{why}. {yours(topic)}, and run make land PR={pr['number']} again")
 
 
-def check_main_red(repo: Path, pr: dict) -> None:
+def yours(topic: str) -> str:
+    return (
+        f"The fix is this session's job {topic}, and only its branch merges until then: make wt TOPIC={topic} "
+        "(or go on in that folder if it is there), make ready and make land it"
+    )
+
+
+def check_main_red(repo: Path, pr: dict) -> bool:
+    """Whether this PR is the fix of a red main. False when main is green; stops any other PR while it is red."""
     runs = [r for r in main_runs(repo, "--limit", "10", strict=True) if r.get("status") == "completed"]
     last = next(iter(runs), {})
     if last.get("conclusion") not in RED:
-        return
+        return False
     run = str(last.get("databaseId"))
-    if not pr["title"].startswith(FIX_TITLE) or run not in red_runs_named(pr.get("body") or ""):
-        raise ShipError(
-            f"main is red (run {last.get('databaseId')}, {last.get('url')}): only a PR titled '{FIX_TITLE} ...' whose "
-            f"description has the line '{FIX_TITLE} {run}' merges. {who_fixes(repo, f'main-red-{run}', run, red_runs_named)}"
-        )
+    one_fixer(pr, f"main-red-{run}", f"main is red (run {run}, {last.get('url')})")
+    return True
 
 
 def open_alerts(repo: Path, kind: str, jq: str, ref: str = "") -> dict[str, tuple[str, str]]:
@@ -202,15 +195,9 @@ def check_alerts(repo: Path, pr: dict) -> None:
             "replaced it and closed the alert there"
         )
     ask = "Dismiss a false alarm only with the owner's word"
-    fixes = set(ALERT_LINE.findall(pr.get("body") or ""))
-    on_main = open_alerts(repo, "code-scanning", SERIOUS)
-    if stops := {number: page for number, (page, _) in on_main.items() if number not in fixes}:
-        first = min(stops, key=int)
-        raise ShipError(
-            f"main has an open CodeQL alert ({', '.join(stops.values())}): only a PR whose description has the line "
-            f"'Fixes CodeQL alert: <number>' for each merges. "
-            f"{who_fixes(repo, f'codeql-{first}', first, ALERT_LINE.findall)}. {ask}"
-        )
+    if on_main := open_alerts(repo, "code-scanning", SERIOUS):
+        number = min(on_main, key=int)  # why: one job at a time, the oldest alert first
+        one_fixer(pr, f"codeql-{number}", f"main has an open CodeQL alert ({on_main[number][0]}; {ask.lower()})")
     # why: only the scan of this head counts; GitHub leaves an older scan's alerts open on the PR
     if not any(
         run.get("name") == "CodeQL" and run.get("conclusion") == "FAILURE" for run in pr.get("statusCheckRollup") or []
@@ -225,9 +212,9 @@ def check_alerts(repo: Path, pr: dict) -> None:
         raise ShipError(f"CodeQL found a fault in PR #{pr['number']} ({', '.join(new)}): fix it there. {ask}")
 
 
-def scan_main(repo: Path, body: str) -> str:
+def scan_main(repo: Path, branch: str) -> str:
     """Start CodeQL on main after a fix: its alert stays open, and merges stay stopped, until a scan of main."""
-    if not ALERT_LINE.search(body or ""):
+    if not branch.startswith(f"{FIX_BRANCH}codeql-"):
         return ""
     done = gh(repo, "workflow", "run", "codeql.yml", "--ref", "main", check=False)
     if done.returncode:
@@ -377,8 +364,8 @@ def landable(repo: Path, number: int) -> dict:
         raise ShipError(
             f"PR #{number} conflicts with main; run make sync-main PR={number}, then make ready PR={number}"
         )
-    check_main_red(repo, pr)
-    check_alerts(repo, pr)
+    if not check_main_red(repo, pr):  # why: a red main goes first, or its fix and an alert's would wait for each other
+        check_alerts(repo, pr)
     if shared := mixed(repo, number):
         raise ShipError(f"PR #{number} carries commits of another open PR: {', '.join(o[:12] for o in shared)}")
     refuse_unreviewed(repo, pr)
@@ -415,11 +402,26 @@ def await_check(repo: Path, number: int) -> None:
         time.sleep(POLL)
 
 
+def once_fixed(repo: Path, number: int) -> dict:
+    """landable(), after the job of another session has fixed what stops all merges."""
+    end, told = time.monotonic() + MERGE_WAIT, ""
+    while True:
+        try:
+            return landable(repo, number)
+        except Waits as exc:
+            if time.monotonic() > end:
+                raise ShipError(f"{exc}. Not fixed within the hour: run make land PR={number} again") from exc
+            if str(exc) != told:
+                say(told := str(exc))
+                say(f"PR #{number} waits and lands by itself once that is done")
+        time.sleep(POLL * 6)
+
+
 def land(repo: Path, number: int) -> int:
     if not re.fullmatch(r"[0-9a-f]{40}", os.environ.get("HART_LAND_COMMIT", "")):
         raise ShipError("a landing runs origin/main's code: start it with make land PR=N")
     while draft_waits(
-        pr := landable(repo, number)
+        pr := once_fixed(repo, number)
     ):  # why: the PR and main may change in the wait, so all is read again
         await_check(repo, number)
     sha = pr["headRefOid"]
@@ -670,7 +672,7 @@ def land_wait(repo: Path, number: int) -> int:
     ship_rows.landed(number)
     ship_rows.merge_event(number, sha, pr.get("body", ""))
     note(number, clear_worktree(repo, pr.get("headRefName", "")))
-    if said := scan_main(repo, pr.get("body", "")):
+    if said := scan_main(repo, pr.get("headRefName", "")):
         note(number, said)
     code, red = watch_main(repo, sha)
     if code:
@@ -686,6 +688,9 @@ def land_wait(repo: Path, number: int) -> int:
                 if ship_rows.noticed(key)
                 else event("notice", text, trigger="main-red", key=key, pr=number)
             )
+            topic = f"main-red-{red.get('databaseId')}"
+            with contextlib.suppress(OSError, ValueError):  # why: the next landing it stops gets the job then
+                note(number, job_record.claim(topic, f"main is red after PR #{number} merged") or yours(topic))
         return finish(number, 4, f"merged {sha}, main red")
     after_green(repo, number, sha)
     return finish(number, 6 if why else 0, f"merged {sha}, main green" + (f", but {why}" if why else ""))

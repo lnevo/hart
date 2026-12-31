@@ -1,10 +1,12 @@
 // Session paperwork: crew sheets, YM-01, DS-01, station maps, TT-23, colors, EQ-01, spot sheets.
 // Every page is a thin HTML shell that calls HARTCrew.page(kind, id); the content lives in data/crew.json.
-// Tested by scripts/tests/crew_pages_test.js, which draws every crew page from the real data.
+// The build draws each page's no-JavaScript copy with this file (scripts/build_static.js); test: tests/crew_pages_test.js.
 (function () {
   "use strict";
   let data = null;
   let site = null;
+  // True while the build draws the no-JavaScript copy: the same markup, less the controls that need a script.
+  const still = !!window.HARTCrewStatic;
 
   const esc = HARTOps.esc;
   const u = (rel) => HARTOps.base() + rel;
@@ -21,7 +23,7 @@
   const colorById = (id) => (data.colors || []).find((c) => c.id === id);
   const mapById = (id) => (data.maps || []).find((m) => m.id === id);
 
-  // A map's lede (portal_nojs_crew.py map_lede() writes the same text into the ten map pages).
+  // A map's lede. The ten map pages carry the same text; crew_pages_test.js compares them.
   function mapLede(m, archive) {
     if (archive) return `${m.what} This is the earlier drawing, kept for reference; at the layout use the current ${m.title} map.`;
     const n = (m.switches || []).map((s) => String(s.n)).sort((a, b) => a - b);
@@ -38,7 +40,7 @@
   }
 
   // —— Shared HTML pieces ——
-  // The chip's ink, or black or white when its own is under 4.5:1 on the chip (white on pure red is 4.0:1); the same rule as Crew.ink in scripts/portal_nojs_crew.py.
+  // The chip's ink, or black or white when its own is under 4.5:1 on the chip (white on pure red is 4.0:1).
   function inkFor(c) {
     const lum = (hex) => {
       const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex || "");
@@ -85,11 +87,15 @@
 
   function sourceButton(rel, label) {
     // Published docx/pptx live in ../external (not on the public site): local desk only.
-    if (!rel || (site && site.public)) return "";
+    if (!rel || still || (site && site.public)) return "";
     return `<a class="btn btn-ghost" href="${esc(encodeURI(u(rel)))}">${esc(label || "Source docx")}</a>`;
   }
 
-  const printButton = (label) => `<button type="button" class="btn btn-ghost" data-print>${esc(label || "Print")}</button>`;
+  const whenLive = (html) => (still ? "" : html);
+  const printButton = (label) => whenLive(`<button type="button" class="btn btn-ghost" data-print>${esc(label || "Print")}</button>`);
+  // A map picture: tap to zoom, or in the static copy a link to the drawing.
+  const mapOpen = (src, label, img) =>
+    still ? `<a class="map-open" href="${src}">${img}</a>` : `<button type="button" class="map-open" data-zoom aria-label="${label}">${img}</button>`;
   const ghostLink = (rel, label) => `<a class="btn btn-ghost" href="${u(rel)}">${label}</a>`;
   const actions = (html) => `<div class="sheet-actions no-print">${html}</div>`;
   const listItems = (items, fn = esc) => join(items, (x) => `<li>${fn(x)}</li>`);
@@ -310,12 +316,13 @@
   }
 
   function stepsSection(job) {
-    const ticks = readTicks(job);
+    const ticks = still ? [] : readTicks(job);
+    // The static copy's boxes are disabled until the script redraws them, so no tick is made that the redraw drops.
     return (
       '<section class="sheet-sec" aria-labelledby="steps-h"><div class="sec-head"><h2 id="steps-h">Crew steps</h2>' +
-      '<button type="button" class="link-btn no-print" data-reset>Clear ticks</button></div><ol class="steps">' +
+      whenLive('<button type="button" class="link-btn no-print" data-reset>Clear ticks</button>') + '</div><ol class="steps">' +
       join(job.steps, (s, i) =>
-        `<li><label><input type="checkbox" class="no-print" data-step="${i}"${ticks[i] ? " checked" : ""}><span>${esc(s)}</span></label></li>`) +
+        `<li><label><input type="checkbox" class="no-print" data-step="${i}"${still ? " data-static disabled" : ticks[i] ? " checked" : ""}><span>${esc(s)}</span></label></li>`) +
       "</ol></section>"
     );
   }
@@ -458,9 +465,9 @@
     const src = esc(sheetSrc(id));
     return (
       `<figure class="map-figure">${withTitle ? `<h2 class="sub-h" id="sheet-${esc(id)}">${esc(title)}</h2>` : ""}` +
-      `<button type="button" class="map-open" data-zoom aria-label="Open ${esc(title)} map full screen">` +
-      `<img src="${src}" alt="${esc(`${title} station map, ${what.charAt(0).toLowerCase()}${what.slice(1)}`)}" width="1056" height="816"></button>` +
-      `<figcaption class="no-print">${esc(`${title}: ${what}`)}. Tap the map to zoom. <a href="${src}">Open the drawing full size</a>. ${ROTATE_HINT}</figcaption></figure>`
+      mapOpen(src, `Open ${esc(title)} map full screen`,
+        `<img src="${src}" alt="${esc(`${title} station map, ${what.charAt(0).toLowerCase()}${what.slice(1)}`)}" width="1056" height="816">`) +
+      `<figcaption class="no-print">${esc(`${title}: ${what}`)}. ${whenLive("Tap the map to zoom. ")}<a href="${src}">Open the drawing full size</a>. ${ROTATE_HINT}</figcaption></figure>`
     );
   }
 
@@ -512,16 +519,16 @@
       document.getElementById("page-pub").textContent = pubLine(archive ? m : { pub: m.pub, revision: sc.revision, effective: sc.effective });
     document.getElementById("page-lede").textContent = mapLede(m, archive);
 
-    const toggle = !m.rotated ? "" :
+    const toggle = still || !m.rotated ? "" :
       '<div class="seg no-print" role="group" aria-label="Map orientation">' +
       `<button type="button" aria-pressed="true" data-src="${esc(u(m.img))}">Standard</button>` +
       `<button type="button" aria-pressed="false" data-src="${esc(u(m.rotated))}">Rotated (desk view)</button></div>`;
     const connects =
       `<section class="sheet-sec no-print"><h2 id="connects-h">Connects to</h2><div class="map-cards">${join(m.connects, (id) => mapCard(mapById(id)))}</div></section>`;
     const figures = archive
-      ? `<figure class="map-figure"><button type="button" class="map-open" data-zoom aria-label="Open ${esc(m.title)}` +
-        ` map full screen"><img src="${esc(u(m.img))}" alt="${esc(m.alt)}" width="1600" height="1000"></button>` +
-        `<figcaption class="no-print">Tap the map to zoom. ${ROTATE_HINT}</figcaption></figure>`
+      ? '<figure class="map-figure">' +
+        mapOpen(esc(u(m.img)), `Open ${esc(m.title)} map full screen`, `<img src="${esc(u(m.img))}" alt="${esc(m.alt)}" width="1600" height="1000">`) +
+        `<figcaption class="no-print">${whenLive("Tap the map to zoom. ")}${ROTATE_HINT}</figcaption></figure>`
       : join(m.sheets, (id) => sheetFigure(id, m.sheets.length > 1));
     const note = !archive ? "" :
       `<p class="muted small no-print">Earlier hand-drawn map with the old switch numbers. <a href="${u(`crew/maps/${m.id}/index.html`)}">Current ${esc(m.title)} map</a></p>`;
@@ -565,9 +572,9 @@
     const revision = sc.revision ? ` Revision ${sc.revision}${sc.effective ? ` · Effective ${sc.effective}` : ""}.` : "";
     root.innerHTML =
       '<section class="maps-index">' +
-      '<figure class="key-map"><button type="button" class="map-open" data-zoom aria-label="Open the system schematic full screen">' +
-      `<img src="${esc(u(sc.svg))}" alt="${esc(sc.alt)}" width="1056" height="816"></button>` +
-      `<figcaption>${esc(sc.caption + revision)} <a href="${esc(u(sc.pdf))}">PDF to print</a>. <span class="no-print">Tap to zoom.</span></figcaption></figure>` +
+      '<figure class="key-map">' +
+      mapOpen(esc(u(sc.svg)), "Open the system schematic full screen", `<img src="${esc(u(sc.svg))}" alt="${esc(sc.alt)}" width="1056" height="816">`) +
+      `<figcaption>${esc(sc.caption + revision)} <a href="${esc(u(sc.pdf))}">PDF to print</a>.${whenLive(' <span class="no-print">Tap to zoom.</span>')}</figcaption></figure>` +
       '<div><h2 class="sub-h">Station maps</h2><ul class="map-list">' +
       join(data.maps, (m) => mapListItem(mapHref(m.id), mapThumb(m), m.title, m.pub + (sc.revision ? ` · Rev ${sc.revision}` : ""), m.now || m.what)) +
       "</ul>" +
@@ -581,10 +588,10 @@
     const o = data.overview;
     root.innerHTML =
       '<section class="maps-index">' +
-      '<figure class="key-map"><button type="button" class="map-open" data-zoom aria-label="Open the subdivision diagram full screen">' +
-      withWebp(`<img src="${esc(u(o.img))}" alt="${esc(o.alt)}">`, o.img_webp) + "</button>" +
+      '<figure class="key-map">' +
+      mapOpen(esc(u(o.img)), "Open the subdivision diagram full screen", withWebp(`<img src="${esc(u(o.img))}" alt="${esc(o.alt)}">`, o.img_webp)) +
       `<figcaption><strong>${esc(o.title)}</strong> · ${esc(pubLine(o))}<br>${esc(o.what)}` +
-      ' <span class="no-print">Tap to zoom.</span></figcaption></figure><div><h2 class="sub-h">Station maps</h2><ul class="map-list">' +
+      whenLive(' <span class="no-print">Tap to zoom.</span>') + '</figcaption></figure><div><h2 class="sub-h">Station maps</h2><ul class="map-list">' +
       join(data.maps, (m) => mapListItem(mapHref(m.id), u(m.img), m.title, m.pub + (m.revision ? ` · Rev ${m.revision}` : ""), m.what, m.img_webp)) +
       "</ul></div></section>" +
       actions(sourceButton(o.source, "SM-01 source docx") + ghostLink("crew/maps/index.html", "Current station maps"));
@@ -737,15 +744,8 @@
     });
   }
 
-  const PAGE_IDS = {
-    sheet: "crew-sheet",
-    map: "crew-map",
-    maps: "crew-maps",
-    colors: "crew-colors",
-    tt23: "crew-tt23",
-    scale: "crew-scale",
-    industries: "crew-industries",
-  };
+  // The page kinds; a page's id in the nav is "crew-" and its kind.
+  const KINDS = ["sheet", "map", "maps", "colors", "tt23", "scale", "industries"];
   const RENDER = { maps: renderMapsIndex, colors: renderColors, tt23: renderTT23, scale: renderScale, industries: renderIndustries };
 
   function crumbsFor(kind) {
@@ -763,8 +763,8 @@
     }
     const root = document.getElementById("crew-root");
     try {
-      if (!PAGE_IDS[kind]) throw new Error(`No crew page kind ${kind}`);
-      site = await HARTOps.mountChrome(PAGE_IDS[kind]);
+      if (!KINDS.includes(kind)) throw new Error(`No crew page kind ${kind}`);
+      site = await HARTOps.mountChrome(`crew-${kind}`);
       extendCrumb(crumbsFor(kind));
       data = await HARTOps.loadJson("data/crew.json");
       // From here the page script draws the root; a render error shows the error box, not the static copy.
@@ -781,7 +781,7 @@
       if (location.hash === "#print") printWhenReady();
     } catch (err) {
       console.error(err);
-      // The built page carries the sheet as plain HTML (data-static, scripts/portal_nojs_crew.py): keep it.
+      // The built page carries the sheet as plain HTML (data-static, scripts/build_static.js): keep it.
       if (root && !(root.hasAttribute && root.hasAttribute("data-static"))) {
         HARTOps.renderError(root, {
           what: "this sheet",

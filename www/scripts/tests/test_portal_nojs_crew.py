@@ -1,12 +1,9 @@
 """portal_nojs_crew.py and portal_nojs_photos.py (stage 7b): the crew pages and the publications shelf on a fixture
-tree, and the chip ink rule against js/crew.js and the real pages."""
+tree (the crew pages are drawn by js/crew.js under node)."""
 
 import contextlib
 import io
 import json
-import re
-import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -20,8 +17,6 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("www/scripts")
 import portal_nojs_crew  # noqa: E402
 import portal_nojs_photos  # noqa: E402
-
-WWW = hartlib.root.REPO_ROOT / "www"
 
 RED = {
     "id": "red",
@@ -94,9 +89,38 @@ def crew_page(kind: str, pid: str) -> str:
     )
 
 
+def render(text: str, data: dict) -> str | None:
+    """The built page crew/x/index.html with its content filled in, or None when the stage left it alone."""
+    with tempfile.TemporaryDirectory() as tmp:
+        dest = Path(tmp)
+        page = dest / "crew" / "x" / "index.html"
+        page.parent.mkdir(parents=True)
+        page.write_text(text, encoding="utf-8")
+        (dest / "data").mkdir()
+        (dest / "data" / "crew.json").write_text(json.dumps(data), encoding="utf-8")
+        done = portal_nojs_crew.add_crew_pages(dest, portal_nojs_crew.draw(dest, portal_nojs_crew.crew_pages(dest)))
+        return page.read_text(encoding="utf-8") if done else None
+
+
+def shelf(data: dict | None) -> tuple[bool, str, str]:
+    """add_shelf on the real shelf page with this publications.json: its answer, the built page and what it printed."""
+    rel = portal_nojs_photos.DOCS_REL
+    with tempfile.TemporaryDirectory() as tmp:
+        dest = Path(tmp)
+        (dest / "docs").mkdir()
+        (dest / "data").mkdir()
+        (dest / rel).write_text((hartlib.root.REPO_ROOT / "www" / rel).read_text(encoding="utf-8"), encoding="utf-8")
+        if data is not None:
+            (dest / "data" / "publications.json").write_text(json.dumps(data), encoding="utf-8")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            done = portal_nojs_photos.add_shelf(dest, portal_nojs_crew.draw(dest, [rel.as_posix()]))
+        return done, (dest / rel).read_text(encoding="utf-8"), out.getvalue()
+
+
 class CrewPages(unittest.TestCase):
     def sheet(self, pid: str) -> str:
-        out = portal_nojs_crew.render_page(crew_page("sheet", pid), CREW)
+        out = render(crew_page("sheet", pid), CREW)
         assert out is not None
         return out
 
@@ -137,37 +161,21 @@ class CrewPages(unittest.TestCase):
         for kind, pid, data in (("sheet", "nope", CREW), ("map", "east", CREW), ("tt23", "", {"colors": []})):
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
-                self.assertIsNone(portal_nojs_crew.render_page(crew_page(kind, pid), data, "crew/x/index.html"))
+                self.assertIsNone(render(crew_page(kind, pid), data))
             self.assertIn("WARNING: no static content for crew/x/index.html", out.getvalue())
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            self.assertIsNone(portal_nojs_crew.render_page("<p>no call</p>", CREW))
+            self.assertIsNone(render("<p>no call</p>", CREW))
         self.assertEqual(out.getvalue(), "")  # not a crew page: nothing to say
 
     def test_shelf_without_its_data(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            dest = Path(tmp)
-            (dest / "docs").mkdir()
-            (dest / "data").mkdir()
-            (dest / "docs" / "index.html").write_text(
-                '<div id="pub-shelf"><p class="muted">Loading…</p></div>', encoding="utf-8"
-            )
-            out = io.StringIO()
-            with contextlib.redirect_stdout(out):
-                self.assertFalse(portal_nojs_photos.add_shelf(dest))
-            self.assertIn("publications.json is missing", out.getvalue())
-            (dest / "data" / "publications.json").write_text(
-                json.dumps({"groups": [{"id": "g", "label": "G"}], "items": [{"group": "g", "revision": 3}]}),
-                encoding="utf-8",
-            )
-            (dest / "docs" / "index.html").write_text(
-                '<nav class="jump" id="page-jump" aria-label="On this page" hidden></nav>'
-                '<div id="pub-shelf"><p class="muted">Loading…</p></div>',
-                encoding="utf-8",
-            )
-            self.assertTrue(portal_nojs_photos.add_shelf(dest))  # a numeric revision is fine
-            self.assertIn('<li><a href="#g">G</a></li>', (dest / "docs" / "index.html").read_text(encoding="utf-8"))
-            self.assertIn("<small>Rev 3</small>", (dest / "docs" / "index.html").read_text(encoding="utf-8"))
+        done, _page, said = shelf(None)
+        self.assertFalse(done)
+        self.assertIn("publications.json is missing", said)
+        done, page, _said = shelf({"groups": [{"id": "g", "label": "G"}], "items": [{"group": "g", "revision": 3}]})
+        self.assertTrue(done)  # a numeric revision is fine
+        self.assertIn('<li><a href="#g">G</a></li>', page)
+        self.assertIn("<small>Rev 3</small>", page)
 
     def test_shelf(self) -> None:
         data = {
@@ -186,12 +194,12 @@ class CrewPages(unittest.TestCase):
                 }
             ],
         }
-        out = portal_nojs_photos.shelf_html(data, "../")
+        out = shelf(data)[1]
         self.assertIn('<p class="pub-no">SM-01<small>Rev 19</small></p>', out)
         self.assertIn('href="../a%20b.pdf" aria-label="Download PDF Schematic">Download PDF</a>', out)
         self.assertNotIn("x.docx", out)
         self.assertIn('href="../crew/maps/index.html#print" aria-label="Print Schematic">Print</a>', out)
-        self.assertNotIn("None", out)
+        self.assertNotIn("undefined", out)
 
 
 class Esc(unittest.TestCase):
@@ -208,33 +216,6 @@ class Esc(unittest.TestCase):
 
         for mod in (portal_nojs, portal_nojs_library, portal_nojs_pages, portal_nojs_photos, portal_nojs_wiring):
             self.assertIs(mod.esc, portal_nojs_crew.esc, mod.__name__)
-
-
-class ChipInk(unittest.TestCase):
-    def test_bad_input_keeps_the_ink(self) -> None:
-        ink = portal_nojs_crew.Crew.ink
-        self.assertIsNone(ink({"hex": "#FF0000"}))
-        self.assertEqual(ink({"ink": "#fff"}), "#fff")
-        self.assertEqual(ink({"hex": "red", "ink": "#fff"}), "#fff")
-        self.assertEqual(ink({"hex": 5, "ink": "#fff"}), "#fff")
-
-    @unittest.skipUnless(shutil.which("node"), "node is not installed")
-    def test_python_and_js_rules_agree_on_the_real_colours(self) -> None:
-        colors = json.loads((WWW / "data/crew.json").read_text(encoding="utf-8"))["colors"]
-        colors += [{"hex": "red", "ink": "#fff"}, {"hex": "#FF0000"}, {"ink": "#fff"}, {"hex": "#f00", "ink": "#fff"}]
-        src = (WWW / "js/crew.js").read_text(encoding="utf-8")
-        start = src.index("function inkFor(c) {")
-        end = src.index("\n  function chip(", start)
-        script = f"{src[start:end]}\nconst out = JSON.parse(process.argv[1]).map(c => inkFor(c)); console.log(JSON.stringify(out));"
-        done = subprocess.run(["node", "-e", script, json.dumps(colors)], capture_output=True, text=True, check=True)
-        self.assertEqual(json.loads(done.stdout), [portal_nojs_crew.Crew.ink(c) for c in colors])
-
-    def test_operators_cards_chips_match_the_rule(self) -> None:
-        page = (WWW / "operators/cards/index.html").read_text(encoding="utf-8")
-        pairs = re.findall(r"--chip:(#[0-9A-Fa-f]{3,6});--chip-ink:(#[0-9A-Fa-f]{3,6})", page)
-        self.assertTrue(pairs)
-        for hex_, ink in pairs:
-            self.assertEqual(portal_nojs_crew.Crew.ink({"hex": hex_, "ink": ink}), ink, hex_)
 
 
 if __name__ == "__main__":

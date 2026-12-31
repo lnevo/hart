@@ -1,8 +1,10 @@
 /* The alert bell of every www/admin page: what raises an alert, the order of the list, and the bell itself.
-   Two kinds raise an alert and no other:
+   Three kinds raise an alert and no other:
      network  netdata.json: the internet or JMRI reported down, a link status marked bad, or a CRIT or ERROR line (or a
               WARN line that says unreachable, down or failed) in the newest alert batch
      decision a decision still waiting in summary.json
+     merge    what stops every merge, in summary.json: failed checks on main, a serious CodeQL alert, a leaked secret. Once
+              fixed it is a green row, resolved: true, for a day (factory/status/merge_stops.py)
    A late lane or project raises none; the pages mark it themselves. alertRows(summary, net, now) gives them as board rows; order(alerts) puts unacknowledged above acknowledged,
    newest first inside each group (raised, epoch ms: when the fault began, not the newest sample). mount(opts) wires a page with no board of its own: it reads the
    feeds, keeps the acknowledgements and draws the bell. The home page's duty board calls alertRows and renderBell itself.
@@ -138,17 +140,32 @@
     return rows;
   }
 
-  function alertRows(summary, net, now, base) {
-    var b = base || "";
-    return networkRows(net, now, b).concat(decisionRows(summary, now, b));
+  function mergeRows(summary, now) {
+    var list = summary && summary.ok && summary.data && Array.isArray(summary.data.merge_stops) ? summary.data.merge_stops : [];
+    return list.map(function (s) {
+      var at = Date.parse(s.ended || s.at);
+      var clock = new Date(at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+      return {
+        // why: resolved is an alert of its own, so it shows even when the red one was acknowledged
+        id: (s.ended ? "fixed-" : "stop-") + s.id, type: "merge", at: at, raised: at, resolved: Boolean(s.ended),
+        priority: s.ended ? 5 : 1, severity: s.ended ? "ok" : "alert", item: upper(s.what), dept: "ENGINEERING",
+        value: s.ended ? "RESOLVED " + clock : span("OPEN", Math.max(0, now - at)), href: s.url
+      };
+    }).filter(function (r) { return !isNaN(r.at); });
   }
 
-  // unacknowledged above acknowledged, newest first inside each group
+  function alertRows(summary, net, now, base) {
+    var b = base || "";
+    return networkRows(net, now, b).concat(mergeRows(summary, now), decisionRows(summary, now, b));
+  }
+
+  // unacknowledged above acknowledged, open above resolved, newest first inside each group
   function order(alerts) {
     return alerts.map(function (a, i) { return { a: a, i: i }; }).sort(function (x, y) {
       var ax = x.a.acknowledged ? 1 : 0;
       var ay = y.a.acknowledged ? 1 : 0;
       if (ax !== ay) return ax - ay;
+      if (Boolean(x.a.resolved) !== Boolean(y.a.resolved)) return x.a.resolved ? 1 : -1;
       var rx = typeof x.a.raised === "number" ? x.a.raised : 0;
       var ry = typeof y.a.raised === "number" ? y.a.raised : 0;
       if (rx !== ry) return ry - rx;
@@ -241,7 +258,9 @@
     var unack = list.filter(function (a) { return !a.acknowledged; }).length;
     var acked = list.length - unack;
     els.count.textContent = String(unack);
-    els.btn.classList.toggle("has-unack", unack > 0);
+    var red = list.some(function (a) { return !a.acknowledged && !a.resolved; });
+    els.btn.classList.toggle("has-unack", red);
+    els.btn.classList.toggle("has-fixed", unack > 0 && !red);
     els.btn.setAttribute("aria-label", "Alerts, " + unack + " unacknowledged" + (acked ? ", " + acked + " acknowledged" : ""));
     if (list.length === 0) els.meta.textContent = state.stale ? "Feed stale" : "No active alerts";
     else if (unack > 0) els.meta.textContent = unack + " unacknowledged";
@@ -256,7 +275,7 @@
     } else {
       list.forEach(function (alert) {
         var row = document.createElement("div");
-        row.className = "alert-item" + (alert.acknowledged ? " is-acked" : "");
+        row.className = "alert-item" + (alert.acknowledged ? " is-acked" : alert.resolved ? " is-fixed" : "");
         var body = document.createElement("div");
         body.className = "alert-item-body";
         var link = document.createElement("a");
