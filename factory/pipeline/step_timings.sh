@@ -4,10 +4,11 @@
 # step-timings.tsv in <main checkout>/.cache/hart (gitignored, so every worktree appends to one log; step_timings_home).
 # HART_CACHE_DIR does not move the log: a run with a temporary cache folder still writes to the one log.
 # Each line, tab-separated:
-#   iso_time  runner  step  seconds  result  mode  worktree  [via  tests  load  detail]
+#   iso_time  runner  step  seconds  result  mode  worktree  [via  tests  load  detail  cpu]
 # via (check lines only) is where the run came from: ready, static or check.sh (CHECK_VIA). tests and load are empty
 # here (make ready's rows fill them, factory/pipeline/timing_rows.py), detail is host=mac, host=windows or host=cloud,
 # the machine that ran the step (step_timings_host); when it is none of those the line ends at via, as before.
+# cpu (panels lines only) is the CPU seconds of the step's commands, as timing_rows.py writes it (step_timings_cpu).
 # runner is panels or check, step the manifest step's name (check.sh's job name: panels-<step> for the panels jobs),
 # result ok, failed or skipped (a step that printed SKIPPED), mode cold (the schematic cache off, missing or
 # empty when the run started; step_timings_cache_mode), warm or empty, worktree the checkout folder's name (hart for the main checkout, the topic for a worktree).
@@ -127,7 +128,29 @@ step_timings_cache_mode() {
   fi
 }
 
-# step_timing RUNNER STEP SECONDS RESULT MODE: append one line, stamped STEP_TIMINGS_NOW when set (one time for a
+# step_timings_cpu: set STEP_TIMINGS_CPU to the user plus system seconds of the commands this shell has run and waited for,
+# or to "" when they cannot be read; a step's CPU is the difference. `times` goes through a file because a $(...) is a
+# subshell with no children of its own.
+step_timings_cpu() {
+  local f
+  STEP_TIMINGS_CPU=""
+  [[ -n "${STEP_TIMINGS_LOG:-}" ]] && f="$(mktemp 2>/dev/null)" || return 0
+  { times >"$f" && STEP_TIMINGS_CPU="$(LC_ALL=C awk 'NR == 2 { gsub(",", "."); split($1, u, /[ms]/); split($2, s, /[ms]/)
+    printf "%.3f", (u[1] + s[1]) * 60 + u[2] + s[2] }' "$f")"; } 2>/dev/null
+  rm -f "$f"
+  return 0
+}
+
+# step_timings_cpu_since BEFORE: set STEP_TIMINGS_CPU to the CPU seconds since BEFORE, an earlier STEP_TIMINGS_CPU, to
+# one decimal; "" when either is missing.
+step_timings_cpu_since() {
+  step_timings_cpu
+  [[ -n "$1" && -n "$STEP_TIMINGS_CPU" ]] || { STEP_TIMINGS_CPU=""; return 0; }
+  STEP_TIMINGS_CPU="$(LC_ALL=C awk -v a="$1" -v b="$STEP_TIMINGS_CPU" 'BEGIN { printf "%.1f", (b > a ? b - a : 0) }' 2>/dev/null)"
+  return 0
+}
+
+# step_timing RUNNER STEP SECONDS RESULT MODE [VIA [CPU]]: append one line, stamped STEP_TIMINGS_NOW when set (one time for a
 # batch), else now. Any failure is ignored.
 step_timing() {
   [[ -n "${STEP_TIMINGS_LOG:-}" ]] || return 0
@@ -136,6 +159,10 @@ step_timing() {
   local via="${6:+$'\t'$6}"   # an eighth column, set by step_timings_jobs only
   # columns 9 and 10 (tests, load) empty, then the detail host=...
   [[ -z "${STEP_TIMINGS_HOST:-}" ]] || via=$'\t'"${6:-}"$'\t\t\thost='"$STEP_TIMINGS_HOST"
+  if [[ -n "${7:-}" ]]; then   # column 12, after an empty detail when there is no host
+    [[ -n "${STEP_TIMINGS_HOST:-}" ]] || via=$'\t'"${6:-}"$'\t\t\t'
+    via+=$'\t'"$7"
+  fi
   { printf '%s\t%s\t%s\t%s\t%s\t%s\t%s%s\n' "$now" "$1" "$2" "$3" "$4" "$5" "${STEP_TIMINGS_WORKTREE:-}" "$via" \
       >>"$STEP_TIMINGS_LOG"; } 2>/dev/null ||
     step_timings_err "cannot append to $STEP_TIMINGS_LOG"

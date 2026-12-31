@@ -273,7 +273,13 @@ class DryRun(unittest.TestCase):
             [(c[1], c[2], c[4]) for c in cols],
             [("panels", n, "ok") for n in NAMES[: NAMES.index("signals")]] + [("panels", "signals", "failed")],
         )
-        self.assertTrue(all(len(c) == 7 and c[3].isdigit() and c[5] in ("warm", "cold") and c[6] for c in cols), cols)
+        self.assertTrue(
+            all(
+                len(c) == 12 and float(c[11]) >= 0 and c[3].isdigit() and c[5] in ("warm", "cold") and c[6]
+                for c in cols
+            ),
+            cols,
+        )
         self.run_script(SCHEMATIC_CACHE="", PANELS_SAY_SKIPPED="build_hands.py")
         self.assertEqual({line.split("\t")[5] for line in self.timings}, {"cold"})
         self.assertEqual([line.split("\t")[4] for line in self.timings if "\thands\t" in line], ["skipped"])

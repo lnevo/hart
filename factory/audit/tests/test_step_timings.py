@@ -66,6 +66,23 @@ class Shell(unittest.TestCase):
             [(len(c), c[7], c[10]) for c in rows], [(11, "", "host=windows"), (11, "static", "host=windows")]
         )
 
+    def test_the_cpu_of_a_step_is_column_12_with_or_without_a_host(self):
+        burn = f'"{sys.executable}" -c "import time\nwhile time.process_time() < 0.5: pass" | cat'
+        for host in ("mac", ""):
+            with self.subTest(host=host), tempfile.TemporaryDirectory() as tmp:
+                log = Path(tmp) / "step-timings.tsv"
+                r = self.bash(
+                    f'step_timings_open "$PWD"; step_timings_cpu; a=$STEP_TIMINGS_CPU; {burn}; '
+                    'step_timings_cpu_since "$a"; step_timing panels hands 1 ok warm "" "$STEP_TIMINGS_CPU"',
+                    HART_STEP_TIMINGS_LOG=str(log),
+                    HART_TIMINGS_HOST=host,
+                )
+                self.assertEqual((r.returncode, r.stderr), (0, ""))
+                cols = log.read_text(encoding="utf-8").rstrip("\n").split("\t")
+                self.assertEqual((len(cols), cols[7], cols[10]), (12, "", "host=mac" if host else ""))
+                self.assertRegex(cols[11], r"^\d+\.\d$")
+                self.assertGreaterEqual(float(cols[11]), 0.4)
+
     def test_an_unknown_host_ends_the_line_at_via_as_before(self):
         with tempfile.TemporaryDirectory() as tmp:
             log = Path(tmp) / "step-timings.tsv"
