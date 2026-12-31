@@ -59,7 +59,7 @@ async function page(series, late, early, extra, waits = true) {
   assert.ok(p.text("insp-sub").includes("15:00") && p.text("insp-sub").includes("typical of 4 changes, last 7 days"));
   assert.ok(p.html("insp-body").includes("It includes the waiting for a review"));
   const chart = p.html("insp-body");
-  ["Earlier tries and fixes", "Waiting for a GitHub computer", "Tests", "Merge after checks passed", "Documents-only check · did not run", "not counted"].forEach(w => assert.ok(chart.includes(w), w));
+  ["Earlier tries and fixes", "Waiting for a GitHub computer", "Repo checks", "Merge after checks passed", "Documents-only check · did not run", "not counted"].forEach(w => assert.ok(chart.includes(w), w));
 
   /* A missing part and a missing main run say so and carry no 0. */
   const holed = split([50, 5, 20, 0, 30, 300, 0, 25, 170]);
@@ -99,7 +99,7 @@ async function page(series, late, early, extra, waits = true) {
   assert.ok(two.html("trace-chart").includes('data-step="unit" tabindex="0" aria-selected="true"'));
   two.run('selectStage("wait")');
   assert.ok(two.html("insp-body").includes("This stop has no tasks inside it."));
-  /* The GitHub stops: a row a job with its tasks, the slower of the two side by side marked, the tests' files under them. */
+  /* The GitHub stops: a row a job with its tasks, the tests' files under them. */
   const pts = v => [[at(1), v], [at(2), v]];
   const gh = await page([{ id: "ci-pr-slowest-shard", source: "CI", points: pts(50) }, { id: "ci-guards", source: "CI", points: pts(20) }, { id: "ci-shard-1", source: "CI", points: pts(70) }], 0, "", {
     ci_steps: { per_run: [{ id: 1, t: at(1), s: { "checks | ./factory/check.sh": 30, "guards | actions/checkout": 6 } }] },
@@ -108,8 +108,15 @@ async function page(series, late, early, extra, waits = true) {
   ["github", "main"].forEach(stop => {
     gh.run(`selectStage("${stop}")`);
     const t = gh.html("insp-body");
-    ["Choosing the checks", "Tests · slowest, sets the time", "Safety checks", "Test group 1 (before 30 Dec)", "Run the checks and tests", "Fetch the code", "public-text", "test_words", 'aria-expanded="false"'].forEach(w => assert.ok(t.includes(w), stop + ": " + w));
+    ["Choosing the checks", "Repo checks", "Rule checks", "Test group 1 (before 30 Dec)", "Run the checks and tests", "Fetch the code", "public-text", "test_words", 'aria-expanded="false"'].forEach(w => assert.ok(t.includes(w), stop + ": " + w));
   });
+  /* A job counts the runs its tasks do, and the milestone leaves out the runs before it. */
+  const T = ["2026-12-30T05:00:00Z", "2026-12-31T03:00:00Z"];
+  const mile = await page([{ id: "ci-pr-slowest-shard", source: "CI", points: [["2026-12-29T05:00:00Z", 400], [T[0], 130], [T[1], 50]] }], 0, "", {
+    ci_steps: { per_run: T.map((t, i) => ({ id: i, t, s: { "checks | ./factory/check.sh": 90 - 60 * i }, j: { checks: 130 - 80 * i } })) } });
+  const jobTime = range => { mile.run(`state.range = "${range}"; BT.setRange("${range}")`); return mile.run('(() => { const r = jobRows("github", tracePeriods()[0], { rows: [], note: "" }).rows.find(x => x[0] === "Repo checks"); return [r[2], r[5]]; })()'); };
+  assert.deepStrictEqual(Array.from(jobTime("since-3758")), [50, 1]);
+  assert.strictEqual(jobTime("all")[1], 2);
   /* Waiting left out (the page's default): working time only, no waiting stop, segment or row. */
   const work = [{ id: "landing", source: "CI", points: LANDINGS },
     { id: "ci-time", source: "CI", points: [1, 2, 3, 4].map(n => [at(n), 999, "full", "warm", 100, 555, n, null, "full"]) },

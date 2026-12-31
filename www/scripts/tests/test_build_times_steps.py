@@ -57,11 +57,25 @@ class Steps(unittest.TestCase):
         self.assertEqual(feed.tag_run(jobs), ("full", "warm"))
 
     def test_a_run_table_names_the_job_without_its_groups_and_skips_old_cache_files(self) -> None:
-        jobs = [["check shard 2/3: audit tests", "a", "b", "success", [], [["the checks step", 158]]]]
+        jobs = [
+            [
+                "check shard 2/3: audit tests",
+                "2026-12-21T18:00:00Z",
+                "2026-12-21T18:02:50Z",
+                "success",
+                [],
+                [["the checks step", 158]],
+            ]
+        ]
         run = {"id": 7, "updated_at": "2026-12-21T18:03:00Z"}
         self.assertEqual(
             steps.run_table(run, jobs),
-            {"id": 7, "t": run["updated_at"], "s": {"check shard 2/3 | the checks step": 158}},
+            {
+                "id": 7,
+                "t": run["updated_at"],
+                "s": {"check shard 2/3 | the checks step": 158},
+                "j": {"check shard 2/3": 170},
+            },
         )
         self.assertIsNone(steps.run_table(run, [["guards", "a", "b", "success", []]]))  # why: a jobs2 file from before
 
