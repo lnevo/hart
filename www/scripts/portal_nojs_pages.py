@@ -1,6 +1,6 @@
-"""Stage 7b, About, Articles, the two lineage charts and the Layout Explorer: their content as plain HTML.
+"""Stage 7b, About, Prototype, Articles, lineage charts and the Layout Explorer as plain HTML.
 
-about/ draws its sections from data/about.json, articles/ its cards from data/articles.json, plants/ and railroads/
+about/ draws its sections from data/about.json, history/ and articles/ their links from data/articles.json, plants/ and railroads/
 their charts from data/plants-lineage.json and data/chartiers-lineage.json (js/lineage.js), and layout/ its map from
 data/layout-index-cats.json (js/layout-explorer.js). The built copy carries the same content in the markup and classes
 the page scripts write, so a page reads the same with JavaScript off. With JavaScript the scripts redraw it as before;
@@ -21,6 +21,7 @@ from pathlib import Path
 from portal_nojs_crew import _NAV_SRC, esc
 
 ABOUT_REL = Path("about/index.html")
+HISTORY_REL = Path("history/index.html")
 ARTICLES_REL = Path("articles/index.html")
 LAYOUT_REL = Path("layout/index.html")
 SITEMAP_REL = Path("sitemap/index.html")
@@ -31,6 +32,7 @@ LINEAGE = {
 }
 
 _ABOUT_ROOT = re.compile(r'<div id="about-sections"><p class="muted">Loading…</p></div>')
+_READING = re.compile(r'(<ul\b[^>]*\bid="reading-list"[^>]*>).*?(</ul>)', re.S)
 _ART_ROOT = re.compile(r'<div class="catalog-grid" id="art-grid"><p class="muted">Loading…</p></div>')
 _ART_NOTE = re.compile(r"\s*<noscript><style>#art-grid > p\.muted \{ display: none; \}</style>.*?</noscript>", re.S)
 _LIN_NOTE = re.compile(r"\s*<noscript><p class=\"small\">The chart needs JavaScript\..*?</noscript>", re.S)
@@ -97,7 +99,7 @@ def _about_id(heading: object) -> str:
     return "about-" + re.sub(r"[^a-z0-9]+", "-", str(heading or "").lower()).strip("-")
 
 
-def about_section(s: dict, base: str) -> str:
+def about_section(s: dict, base: str, destinations: set[str]) -> str:
     """about/index.html's section(s)."""
     out = (
         f'<section class="panel"><h2 id="{_about_id(s.get("heading"))}">{esc(s.get("heading"))}</h2><div class="prose">'
@@ -113,10 +115,15 @@ def about_section(s: dict, base: str) -> str:
         )
     if s.get("bullets"):
         out += "<ul>" + "".join(f"<li>{esc(b)}</li>" for b in s["bullets"]) + "</ul>"
-    if s.get("links"):
+    links = []
+    for link in s.get("links") or []:
+        if link["href"] not in destinations:
+            destinations.add(link["href"])
+            links.append(f'<a href="{esc(base + link["href"])}">{esc(link["label"])}</a>')
+    if links:
         out += (
             '<p class="about-links muted">See also: '
-            + " · ".join(f'<a href="{esc(base + l["href"])}">{esc(l["label"])}</a>' for l in s["links"])
+            + " · ".join(links)
             + "</p>"
         )
     return out + "</div></section>"
@@ -125,7 +132,8 @@ def about_section(s: dict, base: str) -> str:
 def render_about(text: str, data: dict, base: str = "../") -> str | None:
     if not _ABOUT_ROOT.search(text):
         return None
-    body = "".join(about_section(s, base) for s in data.get("sections") or [])
+    destinations = {m["href"] for m in data.get("more") or []}
+    body = "".join(about_section(s, base, destinations) for s in data.get("sections") or [])
     new = _ABOUT_ROOT.sub(lambda _m: f'<div id="about-sections" data-static>{body}</div>', text, count=1)
     new = _set_text(new, "about-title", data.get("title") or "About HART")
     new = _set_text(new, "about-lede", data.get("lede") or "")
@@ -150,7 +158,26 @@ def render_about(text: str, data: dict, base: str = "../") -> str | None:
     )
 
 
-# —— Articles ——
+# —— Prototype and Articles ——
+
+
+def render_history(text: str, data: dict, base: str = "../") -> str | None:
+    if not _READING.search(text):
+        return None
+    rows = []
+    for item in data.get("items") or []:
+        href = item.get("href") or ""
+        if not href.startswith("library/"):
+            continue
+        kind = f'<span class="eyebrow">{esc(item["kind"])}</span>' if item.get("kind") else ""
+        blurb = f'<span class="detail">{esc(item["blurb"])}</span>' if item.get("blurb") else ""
+        rows.append(
+            f'<li><a class="entry" href="{esc(base + href)}"><span>{kind}'
+            f'<strong>{esc(item.get("title"))}</strong>{blurb}</span></a></li>'
+        )
+    if not rows:
+        return text
+    return _READING.sub(lambda m: m.group(1) + "".join(rows) + m.group(2), text, count=1)
 
 
 def render_articles(text: str, data: dict, base: str = "../") -> str | None:
@@ -479,6 +506,7 @@ def add_pages(dest: Path) -> list[str]:
     what this stage looks for gets a WARNING naming it."""
     jobs = [
         (ABOUT_REL, "data/about.json", render_about),
+        (HISTORY_REL, "data/articles.json", render_history),
         (ARTICLES_REL, "data/articles.json", render_articles),
         (LAYOUT_REL, "data/layout-index-cats.json", render_layout),
     ]

@@ -183,7 +183,7 @@
   }
 }
 @media screen and (prefers-color-scheme: dark) {
-  :root[data-theme="device"] {
+  :root:is([data-theme="device"], :not([data-theme]):has([data-section-nav])) {
     --surface: #0e1418;
     --surface-2: #1c2730;
     --surface-raised: #24313b;
@@ -2571,10 +2571,6 @@ table.roster th {
   margin-bottom: 0.35rem;
 }
 
-#regulars > .section-title {
-  margin-top: 2.5rem;
-}
-
 .hub-group > .section-note {
   margin-bottom: 0.9rem;
 }
@@ -2620,52 +2616,6 @@ table.roster th {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--accent-text);
-}
-
-.reading-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 0.15rem;
-}
-
-.reading-list li {
-  padding: 0.7rem 0;
-  border-bottom: 1px solid var(--rule);
-}
-
-.reading-list li:last-child {
-  border-bottom: 0;
-}
-
-.reading-list a {
-  font-family: var(--font-display);
-  font-size: 1.25rem;
-  letter-spacing: 0.02em;
-  font-weight: 600;
-  text-decoration: none;
-  color: var(--brand);
-}
-
-.reading-list a:hover {
-  color: var(--brand-2);
-}
-
-.reading-list .kind {
-  display: inline-block;
-  margin-left: 0.5rem;
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--accent-text);
-}
-
-.reading-list p {
-  margin: 0.15rem 0 0;
-  color: var(--ink-soft);
-  font-size: 0.95rem;
 }
 
 @media (max-width: 640px) {
@@ -5061,9 +5011,4 @@ html.zoomer-open body {
     font-size: clamp(0.7rem, 3.5vw, 0.95rem);
     white-space: nowrap;
   }
-}
-
-/* The home hero's four section buttons, repeated at the top of each section page; the current one is filled. */
-.hub-switch {
-  margin: 0 0 1rem;
 }

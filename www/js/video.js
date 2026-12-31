@@ -1,7 +1,7 @@
 // Click-to-play YouTube videos.
 // Markup: <div class="video" data-video="<youtube id>"><a href="https://www.youtube.com/watch?v=<id>">Title</a></div>
-// The plain link is the no-JavaScript fallback. This script fills in the thumbnail and caption from
-// data/videos.json, and loads the YouTube player only when the visitor presses play.
+// A plain link is the default fallback. An illustrated page can supply its own .video-frame link.
+// The YouTube player loads only when the visitor presses play.
 (function () {
   var esc = HARTOps.esc;
 
@@ -18,9 +18,12 @@
   }
 
   function render(el, v) {
+    if (el.classList.contains("is-ready")) return;
     var id = v.id;
     var meta = [monthYear(v.date), v.duration].filter(Boolean).join(" · ");
-    el.innerHTML =
+    var frame = el.querySelector("a.video-frame");
+    if (!frame) {
+      el.innerHTML =
       '<a class="video-frame" href="' + esc(watchUrl(id)) + '" aria-label="Play video: ' + esc(v.title) + (v.duration ? ", " + esc(v.duration) : "") + '">' +
       '<img src="https://i.ytimg.com/vi/' + esc(id) + '/hqdefault.jpg" alt="" aria-hidden="true" loading="lazy" width="480" height="360">' +
       '<span class="video-play" aria-hidden="true"></span>' +
@@ -32,8 +35,9 @@
       '<p class="video-meta">' + esc(meta) + (meta ? " · " : "") +
       '<a href="' + esc(watchUrl(id)) + '">YouTube</a></p>' +
       "</div>";
+      frame = el.querySelector(".video-frame");
+    }
     el.classList.add("is-ready");
-    var frame = el.querySelector(".video-frame");
     frame.addEventListener("click", function (ev) {
       // Let ctrl/cmd/shift/middle clicks open YouTube as a normal link.
       if (ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;

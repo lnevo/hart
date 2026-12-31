@@ -7,158 +7,318 @@
   <meta name="description" content="The Diverging Route: how AI is used on the HART Railroad, topic by topic. Research, building, wiring, signals, operations, locomotives, how the work is organized, and the road to Master Model Railroader. Each job says what was asked, what came out and how well it went.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@700&display=swap">
-  <link rel="stylesheet" href="../css/article.css">
+  <link rel="stylesheet" href="../css/theme.css">
   <link rel="stylesheet" href="../css/ai.css">
+  <link rel="stylesheet" href="../css/rerouted.css">
 </head>
 <body data-page="behind-ai">
-  <header class="site-header" data-ops-header></header>
-  <main class="ai-hub">
-    <div class="page-head">
-      <nav class="hero-actions hub-switch" aria-label="Sections">
-          <a class="btn btn-ghost" href="../history/index.html">Prototype</a>
-          <a class="btn btn-ghost" href="../operators/index.html">Operations</a>
-          <a class="btn btn-ghost" href="../behind/index.html">Backshop</a>
-          <a class="btn" href="../ai/index.html" aria-current="page">Rerouted</a>
-        </nav>
-      <h1>The Diverging Route — AI in model railroading</h1>
-      <nav class="jump" id="page-jump" aria-label="On this page">
-        <p class="jump-label">On this page</p>
-        <ul>
-          <li><a href="#topics">Topics</a></li>
-          <li><a href="#start">Get Started</a></li>
-          <li><a href="#first-things">Try This</a></li>
-          <li><a href="#going-further">Go Further</a></li>
-        </ul>
-      </nav>
-      <figure class="hub-banner">
-        <svg class="route-wide route-chart" viewBox="0 8 1000 218" role="img" aria-labelledby="route-desc" focusable="false">
-        <title id="route-desc">Track diagram. A straight main line runs along the bottom. Above it a passing siding leaves the main line and rejoins it, with AI buzzwords along the way: LLMs, Prompts, Agents, Skills, MCP (Model Context Protocol), Vibe coding, Automation. Either way, you end up at the same place.</title>
-        <rect class="ch-paper" x="2" y="10" width="996" height="214"/>
-        <rect class="ch-frame" x="8" y="16" width="984" height="202"/><rect class="ch-frame-in" x="12" y="20" width="976" height="194"/>
-        <path class="ch-ties" d="M20 194 H980"/><path class="ch-rail" d="M20 194 H980"/><path class="ch-ties ch-hot" d="M90 194 C 165 194, 165 104, 240 104 H760 C 835 104, 835 194, 910 194"/><path class="ch-rail ch-hot" d="M90 194 C 165 194, 165 104, 240 104 H760 C 835 104, 835 194, 910 194"/>
-        <path class="ch-frog" d="M90 194 l14 -5 M910 194 l-14 -5"/>
-        <rect class="ch-plate" x="72" y="199.2" width="36" height="14.2"/><text class="ch-small" x="90" y="208.8" text-anchor="middle">SW. 1</text><rect class="ch-plate" x="892" y="199.2" width="36" height="14.2"/><text class="ch-small" x="910" y="208.8" text-anchor="middle">SW. 2</text>
-        <rect class="ch-plate" x="455" y="199.2" width="90" height="14.2"/><text class="ch-small ch-it" x="500" y="208.8" text-anchor="middle">Main Line</text>
-        <path class="ch-lead" d="M275 104 V64"/><rect class="ch-board" x="235.6" y="34" width="78.8" height="30"/><rect class="ch-board-in" x="238.6" y="37" width="72.8" height="24"/><text class="ch-name" x="275" y="55" text-anchor="middle" textLength="47" lengthAdjust="spacingAndGlyphs">LLMS</text><rect class="ch-stn" x="271" y="100" width="8" height="8"/>
-        <path class="ch-lead" d="M350 104 V130"/><rect class="ch-board" x="290.8" y="130" width="118.4" height="30"/><rect class="ch-board-in" x="293.8" y="133" width="112.4" height="24"/><text class="ch-name" x="350" y="151" text-anchor="middle" textLength="86" lengthAdjust="spacingAndGlyphs">PROMPTS</text><rect class="ch-stn" x="346" y="100" width="8" height="8"/>
-        <path class="ch-lead" d="M425 104 V64"/><rect class="ch-board" x="372.4" y="34" width="105.2" height="30"/><rect class="ch-board-in" x="375.4" y="37" width="99.2" height="24"/><text class="ch-name" x="425" y="55" text-anchor="middle" textLength="73" lengthAdjust="spacingAndGlyphs">AGENTS</text><rect class="ch-stn" x="421" y="100" width="8" height="8"/>
-        <path class="ch-lead" d="M500 104 V130"/><rect class="ch-board" x="447.4" y="130" width="105.2" height="30"/><rect class="ch-board-in" x="450.4" y="133" width="99.2" height="24"/><text class="ch-name" x="500" y="151" text-anchor="middle" textLength="73" lengthAdjust="spacingAndGlyphs">SKILLS</text><rect class="ch-stn" x="496" y="100" width="8" height="8"/>
-        <path class="ch-lead" d="M575 104 V64"/><rect class="ch-board" x="542.2" y="34" width="65.6" height="30"/><rect class="ch-board-in" x="545.2" y="37" width="59.6" height="24"/><text class="ch-name" x="575" y="55" text-anchor="middle" textLength="34" lengthAdjust="spacingAndGlyphs">MCP</text><rect class="ch-stn" x="571" y="100" width="8" height="8"/>
-        <path class="ch-lead" d="M650 104 V130"/><rect class="ch-board" x="564.4" y="130" width="171.2" height="30"/><rect class="ch-board-in" x="567.4" y="133" width="165.2" height="24"/><text class="ch-name" x="650" y="151" text-anchor="middle" textLength="139" lengthAdjust="spacingAndGlyphs">VIBE CODING</text><rect class="ch-stn" x="646" y="100" width="8" height="8"/>
-        <path class="ch-lead" d="M725 104 V64"/><rect class="ch-board" x="646.0" y="34" width="158.0" height="30"/><rect class="ch-board-in" x="649.0" y="37" width="152.0" height="24"/><text class="ch-name" x="725" y="55" text-anchor="middle" textLength="126" lengthAdjust="spacingAndGlyphs">AUTOMATION</text><rect class="ch-stn" x="721" y="100" width="8" height="8"/>
-        <g class="ch-block"><rect x="842" y="24" width="140" height="40"/><text class="ch-small" x="912" y="40" text-anchor="middle">THE DIVERGING ROUTE</text><text class="ch-small ch-it" x="912" y="56" text-anchor="middle">Track chart · not to scale</text></g>
-        </svg>
-      </figure>
-      <p class="section-note">
-        Model railroading is many hobbies in one. A layout needs a historian, a carpenter, an
-        electrician, a signal engineer, a programmer and a photographer. On a real railroad, the diverging route is the other way through a switch.
-        The train leaves the straight main line and heads somewhere new.
-        <strong>The Diverging Route</strong> shows, topic by topic, how I bring AI into each of those crafts.
-      </p>
-      <p class="section-note">
-        The main line is still there. Wiring each turnout (track switch) by hand is as rewarding as ever.
-        Artificial Intelligence helps with skills we haven&rsquo;t had time to learn. It can read a wiring
-        diagram, write a script, draw a part for the 3D printer or dig a fact out of an old record. With AI
-        explaining the steps as it goes, I spend less time figuring out how to use a new tool. That gives
-        me more time to build and run trains with friends. <strong>The Diverging Route</strong> is different, but the
-        destination is the same.
-      </p>
-    </div>
-
-    <section class="hub-group" id="topics" aria-labelledby="topics-title">
-      <h2 id="topics-title">Topics</h2>
-      <p class="section-note">
-        Each topic covers one part of building and running the railroad. Each job says what was asked,
-        what came out and how well it went. For the story in the
-        order it happened, read
-        <a href="../library/how-it-was-built-article.html">Bringing the Railroad Together</a>, written in
-        October 2026. The topics keep growing as I try new things.
-        Four of the projects are also a clinic (a talk) for the Sunrise Trails Division.
-        <a href="clinic.html">The Diverging Route clinic</a> has the slides and speaker notes.
-      </p>
-      <p class="section-note">
-        To try AI on your own railroad, see
-        <a href="#start">Getting started</a> below for the habits that helped most.
-      </p>
-      <div class="card-grid" data-card-thumbs>
-        <a class="card" href="research.html">
-          <p class="card-kind">Topic 1</p>
-          <h3>Prototype research</h3>
-          <p>Getting the real island right, and keeping a source for every fact and picture.</p>
-          <p class="ai-count"><span>Place &amp; era</span> · <span>Histories</span> · <span>Archive</span> · <span>Stories &amp; paperwork</span></p>
-        </a>
-        <a class="card" href="construction.html">
-          <p class="card-kind">Topic 2</p>
-          <h3>Construction</h3>
-          <p>From drawings to benchwork (the wooden frame under the layout). Everything planned, cut or printed before track went down.</p>
-          <p class="ai-count"><span>Helix plan</span> · <span>Helix fixtures</span> · <span>Framing plans</span> · <span>Station maps</span></p>
-        </a>
-        <a class="card" href="electronics.html">
-          <p class="card-kind">Topic 3</p>
-          <h3>Electronics</h3>
-          <p>How what happens at the track reaches the computer, and keeping a record of every wire.</p>
-          <p class="ai-count"><span>First client</span> · <span>LCOS (Layout Control Operating System) bridge</span> · <span>Wiring inventory</span></p>
-        </a>
-        <a class="card" href="control.html">
-          <p class="card-kind">Topic 4</p>
-          <h3>Control &amp; signals</h3>
-          <p>How the computer knows where every train is, and how the dispatcher lines routes and clears signals.</p>
-          <p class="ai-count"><span>Panels</span> · <span>Dispatcher desks</span> · <span>Signals</span> · <span>Tables file</span></p>
-        </a>
-        <a class="card" href="operations.html">
-          <p class="card-kind">Topic 5</p>
-          <h3>Operations</h3>
-          <p>Giving every car a reason to move, and keeping the paperwork and the software in agreement.</p>
-          <p class="ai-count"><span>Car cards</span> · <span>Traffic simulator</span> · <span>Ops Pro plugin</span> · <span>Ops Pro setup</span> · <span>STS–JMRI (Java Model Railroad Interface) sync</span> · <span>Stock intake</span></p>
-        </a>
-        <a class="card" href="locomotives.html">
-          <p class="card-kind">Topic 6</p>
-          <h3>Locomotives</h3>
-          <p>Getting each locomotive ready for a session, on its own or running as a pair.</p>
-          <p class="ai-count"><span>Throttle roster</span> · <span>Roster photos</span> · <span>Speed matching</span></p>
-        </a>
-        <a class="card" href="workshop.html">
-          <p class="card-kind">Topic 7</p>
-          <h3>The workshop</h3>
-          <p>How the work is organized so it stays correct and easy to find, and what other modelers can reuse.</p>
-          <p class="ai-count"><span>One repository</span> · <span>One source</span> · <span>Agents &amp; skills</span> · <span>Website</span> · <span>Shared tools</span></p>
-        </a>
-        <a class="card" href="mmr.html">
-          <p class="card-kind">Topic 8</p>
-          <h3>Master Model Railroader</h3>
-          <p>The destination: the Achievement Program of the National Model Railroad Association (NMRA). AI keeps the score and gets the paperwork ready.</p>
-          <p class="ai-count"><span>Keeping score</span> · <span>Operations log</span> · <span>Electrical SOQ</span> · <span>Applications</span></p>
-        </a>
+  <header class="site-header" data-ops-header data-section-nav="behind-ai"></header>
+  <main class="full-bleed main-hub rerouted" id="main" tabindex="-1">
+    <div class="panorama">
+      <svg class="land" viewBox="0 0 1600 520" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <path id="fir" d="M0 0 -10 28 -5 26 -16 48 -9 45 -22 70 -12 67 -27 93 -3 88 -3 100 3 100 3 88 27 93 12 67 22 70 9 45 16 48 5 26 10 28Z"/>
+          <g id="truck" fill="#081b26"><circle cx="0" cy="0" r="10"/><circle cx="38" r="10"/><rect x="-9" y="-12" width="56" height="14" rx="5"/><path stroke="#536168" stroke-width="6" stroke-linecap="round" d="M0 0h1m36 0h1M9-6h20"/></g>
+          <g id="box">
+            <path fill="currentColor" d="M217-87l20 4v62h-20Z"/>
+            <path fill="#061c29" opacity=".55" d="M217-87l20 4v62h-20Z"/>
+            <path stroke="#102937" stroke-width="2" d="M218-76l18 4m-18 9 18 4m-18 9 18 4m-18 9 18 4"/>
+            <use href="#truck" x="24" y="-10"/><use href="#truck" x="155" y="-10"/>
+            <path fill="currentColor" d="M0-83h217v61H0z"/>
+            <path stroke="#0a2331" opacity=".32" stroke-width="52" stroke-dasharray="4 10" d="M8-55H211"/>
+            <path fill="currentColor" stroke="#102937" stroke-width="3" d="M83-78h51v55H83z"/>
+            <path stroke="#102937" stroke-width="6" d="M0-84h217M-8-21h233"/>
+            <path stroke="#fff5d5" stroke-width="3" d="M12-68h26m-26 6h19m148 27h23"/>
+          </g>
+          <pattern id="ashlar" width="20" height="10" patternUnits="userSpaceOnUse"><rect width="20" height="10" fill="#645249"/><path d="M0 0H20M0 5H20M5 0V5M15 5V10" stroke="#b79a74" stroke-width=".8"/></pattern>
+          <g id="pier"><path d="M-28 0H28L31 32H-31Z" fill="url(#ashlar)"/><path d="M-28 0H-11L-12 32H-31Z" fill="#172f36" opacity=".6"/><path d="M-30 1H30" stroke="#27373a" stroke-width="5"/></g>
+          <g id="steel" fill="none" stroke-linejoin="round">
+            <!-- Pennsylvania-Petit, subdivided panels -->
+            <path stroke-width="4" d="M92 142L119 96 167 75 213 69 260 69 310 78 350 144Z"/>
+            <path stroke-width="2" d="M119 96V142L167 75V143L213 69V143M260 69V143L213 69M310 78V144L260 69"/>
+            <path stroke-width="1.25" d="M143 86V143M190 72V143M236 69V143M285 74V143M119 96L143 110 167 143 190 106 213 143 236 106 260 143 285 111 310 144M119 119L143 110 167 109 190 106H236L260 107 285 111 310 111"/>
+            <!-- Double Warren -->
+            <path stroke-width="5" d="M350 144L398 64 736 32 824 149Z"/>
+            <path stroke-width="3.5" d="M398 64L456 145 516 53 580 146 650 40 722 148 767 73M398 144L456 59 516 146 580 47 650 147 736 32M736 32L782 149"/>
+            <path stroke-width="2" d="M398 64V144M456 59V145M516 53V146M580 47V146M650 40V147M736 32L722 148M398 69L736 37"/>
+          </g>
+          <g id="grove"><use href="#fir" transform="translate(0 34) scale(0.26)"/><use href="#fir" transform="translate(10 16) scale(0.44)"/><use href="#fir" transform="translate(20 24) scale(0.36)"/><use href="#fir" transform="translate(30 39) scale(0.21)"/><use href="#fir" transform="translate(40 9) scale(0.51)"/><use href="#fir" transform="translate(50 29) scale(0.31)"/><use href="#fir" transform="translate(60 14) scale(0.46)"/><use href="#fir" transform="translate(70 33) scale(0.27)"/><use href="#fir" transform="translate(80 18) scale(0.42)"/><use href="#fir" transform="translate(90 4) scale(0.56)"/><use href="#fir" transform="translate(100 23) scale(0.37)"/><use href="#fir" transform="translate(110 17) scale(0.43)"/><use href="#fir" transform="translate(120 38) scale(0.22)"/><use href="#fir" transform="translate(130 25) scale(0.35)"/><use href="#fir" transform="translate(140 6) scale(0.54)"/><use href="#fir" transform="translate(150 15) scale(0.45)"/></g>
+        </defs>
+        <circle cx="1165" cy="145" r="106" fill="var(--sun)"/>
+        <g fill="var(--sky-cloud)" opacity=".78"><path d="M850 122h337l-120-6-34-10-43 4-33-12-54 17zM167 84h432l-164-9-47-16-42 7-31-4-54 15zM1220 77h245l-83-8-34-10-56 12z"/></g>
+        <g id="mountains">
+          <path fill="var(--far)" d="M-50 87 75 39 242 139 365 86 470 159 594 111 728 183 859 123 918 149 1032 86 1156 170 1294 101 1400 131 1515 44 1650 93V520H-50Z"/>
+          <path fill="var(--mid)" d="M0 86 147 149 218 120 420 222 500 189 675 250 897 170 978 205 1090 148 1187 199 1390 85 1600 151V520H0Z"/>
+          <path fill="var(--hill)" d="M0 113Q240 153 460 277L690 316Q902 254 1078 260L1400 146 1600 106V520H0Z"/>
+          <g fill="var(--hill)"><use href="#grove" transform="translate(0 80) skewY(13)"/><use href="#grove" transform="translate(160 117) skewY(13)"/><use href="#grove" transform="translate(320 154) skewY(13)"/><use href="#grove" transform="translate(480 191) skewY(13)"/><use href="#grove" transform="translate(640 228) skewY(13)"/><use href="#grove" transform="translate(800 265) skewY(-13)"/><use href="#grove" transform="translate(960 228) skewY(-13)"/><use href="#grove" transform="translate(1120 191) skewY(-13)"/><use href="#grove" transform="translate(1280 154) skewY(-13)"/><use href="#grove" transform="translate(1440 117) skewY(-13)"/></g>
+        </g>
+        <path fill="var(--pine)" d="M0 232 800 464 1600 199V520H0Z"/>
+        <g fill="var(--near)">
+          <path d="M0 336L800 518 1600 336V520H0Z"/>
+          <g fill="var(--near)"><use href="#grove" transform="translate(0 292) skewY(13)"/><use href="#grove" transform="translate(160 329) skewY(13)"/><use href="#grove" transform="translate(320 366) skewY(13)"/><use href="#grove" transform="translate(480 403) skewY(13)"/><use href="#grove" transform="translate(640 440) skewY(13)"/><use href="#grove" transform="translate(800 477) skewY(-13)"/><use href="#grove" transform="translate(960 440) skewY(-13)"/><use href="#grove" transform="translate(1120 403) skewY(-13)"/><use href="#grove" transform="translate(1280 366) skewY(-13)"/><use href="#grove" transform="translate(1440 329) skewY(-13)"/></g>
+          <path d="M1313 366V132h8v234zM1280 142h75v6h-75zm0 20h75v6h-75z"/>
+          <path d="M1286 145q178 74 330-29M1347 145q150 53 270-42M1286 165q178 74 330-29" stroke="var(--near)" stroke-width="2" fill="none"/>
+        </g>
+        <g id="crossing" transform="translate(0 345) scale(1.6)">
+          <!-- Level the entire crossing, including the train on the sloping rail. -->
+          <g transform="matrix(1 -0.00831354 0 1 0 -132)">
+            <use href="#pier" transform="translate(95 146) scale(.71 .62)"/><use href="#pier" transform="translate(350 149) scale(1 .83)"/><use href="#pier" transform="translate(824 154) scale(1.22 1.05)"/>
+            <use href="#steel" transform="translate(35 12) scale(1 .90)" stroke="var(--hill)"/>
+            <g fill="none" stroke="var(--pine)" stroke-width="2"><path d="M119 96L154 98 167 75 202 80 213 69 248 74 260 69 295 74 310 78 345 82 385 144M398 64L433 70 456 59 491 65 516 53 551 60 580 47 615 54 650 40 685 48 736 32 771 41 824 149M736 32L803 84 758 61 786 62 771 41M310 78L361 105 327 106 345 82"/></g>
+            <g>
+              <use href="#box" color="#ba503c" transform="matrix(0.31953 0.00266 0 0.31953 204.44 133.70)"/>
+              <use href="#box" color="#31616a" transform="matrix(0.36578 0.00304 0 0.36578 276.66 134.30)"/>
+              <use href="#box" color="#e8a437" transform="matrix(0.41874 0.00348 0 0.41874 359.32 134.99)"/>
+              <use href="#box" color="#b94c3a" transform="matrix(0.47935 0.00399 0 0.47935 453.96 135.77)"/>
+              <g transform="matrix(0.56257 0.00468 0 0.56257 735.00 138.11)">
+                <path fill="#092e39" d="M-56-102l22 5 10 10v25l-22-3v-24Z"/>
+                <path fill="#bc7525" d="M-18-65l20 4v35l-20-1Z"/>
+                <path fill="#fff1c0" d="M-18-49l20 3v4l-20-3Z"/>
+                <use href="#truck" x="-260" y="-10"/><use href="#truck" x="-91" y="-10"/>
+                <path fill="#091f2b" d="M-302-26h300v10h-12l10 14h-17l-10-14h-93v12h-91v-12h-87zM-212-85v-10h24v10"/>
+                <path fill="#104553" d="M-283-27v-56h178v-16h49l10 10v24h28v38Z"/>
+                <path fill="#ffbd40" d="M-283-48h162l33-24v-24h31l11 9v22h28v38h-265z"/>
+                <path fill="#112938" d="M-110-102h54l13 9h-67zM-99-88h20v17h-20zM-74-88h17l5 4v13h-22z"/>
+                <path stroke="#fff1c0" stroke-width="4" fill="none" d="M-283-43h167l33-22M-300-27v-27h16m266 0h12v26M-300-26H-3"/>
+                <path stroke="#081f29" stroke-width="23" stroke-dasharray="3 4" d="M-275-66h51m80 0h24"/>
+                <text x="-216" y="-56" fill="#fff3cf" font-size="22" font-family="Arial" font-weight="900" letter-spacing="3">HART</text>
+                <circle cx="-45" cy="-78" r="5" fill="#fffacf"/>
+              </g>
+            </g>
+            <use href="#steel" stroke="var(--near)"/>
+            <path d="M0 142L842 149" stroke="var(--near)" stroke-width="7"/>
+            <path d="M0 137L842 144M0 132L842 139" stroke="var(--near)" stroke-width="1.5"/>
+            <path d="M0 137L842 144" stroke="var(--near)" stroke-dasharray="1 10" stroke-width="10"/>
+            <path fill="var(--near)" d="M813 152V128L1000 130V156Z"/><path stroke="var(--hill)" stroke-dasharray="2 21" stroke-width="20" d="M818 141L1000 143"/>
+            <path stroke="var(--hill)" opacity=".7" stroke-width="2" d="M38 169H142M298 179H390M309 184H362M756 189H896M795 194H884M135 192H251"/>
+          </g>
+        </g>
+      </svg>
+      <div class="hero-inner">
+        <h1><span class="headline">The Diverging Route</span><span class="sr-only"> — </span><span class="hero-kicker">AI in model railroading</span></h1>
       </div>
-    </section>
-
-    <section class="hub-group" id="start" aria-labelledby="start-title">
-      <h2 id="start-title">Getting started</h2>
-      <p class="section-note">You don&rsquo;t need to know how AI works to use it well. These habits helped most, roughly in the order to try them. The topics above show them at work.</p>
-      <!-- Eight habits: the desktop route is two columns of four (www/css/ai.css .ai-rules). -->
-      <ol class="ai-rules" role="list">
-        <li><b>Start with something you already know</b>Ask about a locomotive, a real railroad or a technique you know well. Compare the answer with a photo, a manual or your own experience.</li>
-        <li><b>Give it the whole picture</b>Say what you model, the era, the scale and what you already have. Then say what you want back, such as a list, a table or a plan. Clear background helps more than clever wording.</li>
-        <li><b>Make it show its sources</b>Ask where a fact came from, then look. It can sound sure and still get a date, a road number or a part number wrong. Check anything that matters against a photo, a manual, a tape measure or a test run.</li>
-        <li><b>Work in small steps</b>Ask for one thing, look at it, then ask for the next. Let it suggest and you decide. Small steps are easy to check and undo.</li>
-        <li><b>Hand it the dull parts</b>It saves the most time on lists, paperwork, renaming files, tidying data, first drafts and small scripts. Keep the fun parts, like building and running trains, for yourself.</li>
-        <li><b>Write down what you decide</b>A new chat may lack the details of an earlier one. Keep a short note of your choices and why. Paste it in when you start again.</li>
-        <li><b>Keep a master copy</b>Save your files before it changes anything, and keep working copies apart from finished ones. Then you can go back.</li>
-        <li><b>Keep the credit</b>If it helps you find history, photos or quotes, keep the source with them. A picture or fact with no source is hard to trust later.</li>
-      </ol>
-      <h3 class="hub-sub" id="first-things">Good first things to try</h3>
-      <ul class="ai-try">
-        <li>Ask it to explain something you never quite understood, such as how a passing siding works. Then ask it to quiz you.</li>
-        <li>Paste in a long article or forum thread and ask for the five points that matter.</li>
-        <li>Describe the switch list or waybill (paperwork that tells crews where cars go) you want, and ask for a version you can print.</li>
-        <li>Paste an error message from your layout software and ask what it means and what to try.</li>
-        <li>Give it a photo and ask for a caption. Then fix the details it gets wrong.</li>
-        <li>Ask it to compare two ways of building something, with the good and bad of each.</li>
-      </ul>
-      <h3 class="hub-sub" id="going-further">Going further</h3>
-      <p class="ai-adv">Once chat feels easy, agents such as Claude Code, Cursor and Codex can work on a folder of your own files, such as your scripts or your layout&rsquo;s JMRI profile (the settings of the layout control program). They read the files, make changes you can review, and run checks. They follow a short instructions file in the folder, usually called AGENTS.md or CLAUDE.md. It says what the project is, how it is laid out, what must not be touched and how to check the work. Write it once, and each session starts with the same knowledge. Keep a backup or use version control such as Git, so you can undo any change. Have the agent suggest changes for you to approve. For how to write that file, see the <a href="https://agents.md" rel="noopener">AGENTS.md guide</a>, which Codex and Cursor read, and Anthropic&rsquo;s <a href="https://code.claude.com/docs/en/best-practices" rel="noopener">best practices for Claude Code</a>.</p>
-    </section>
+    </div>
+    <article class="workbench">
+      <div class="pair opening">
+        <nav class="contents" id="page-jump" aria-label="On this page">
+          <p class="jump-label">On this page</p>
+          <ul>
+            <li><a href="#topics">Topics<svg class="forward" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a></li>
+            <li><a href="#start">Get Started<svg class="forward" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a></li>
+            <li><a href="#first-things">Try This<svg class="forward" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a></li>
+            <li><a href="#going-further">Go Further<svg class="forward" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a></li>
+          </ul>
+        </nav>
+        <div>
+          <p class="section-note">
+            Model railroading is many hobbies in one. A layout needs a historian, a carpenter, an
+            electrician, a signal engineer, a programmer and a photographer. On a real railroad, the diverging route is the other way through a switch.
+            The train leaves the straight main line and heads somewhere new.
+            <strong>The Diverging Route</strong> shows, topic by topic, how I bring AI into each of those crafts.
+          </p>
+          <figure class="drawing" role="img" aria-label="Track diagram of a passing siding leaving the main line and rejoining it. The siding lists LLMs, prompts, agents, skills, Model Context Protocol, vibe coding and automation.">
+            <svg class="route-wide route-chart" viewBox="0 8 1000 218" aria-hidden="true" focusable="false">
+              <title id="route-desc">Track diagram of a passing siding leaving the main line and rejoining it. The siding lists LLMs, prompts, agents, skills, Model Context Protocol, vibe coding and automation.</title>
+              <rect class="ch-paper" x="2" y="10" width="996" height="214"/>
+              <rect class="ch-frame" x="8" y="16" width="984" height="202"/><rect class="ch-frame-in" x="12" y="20" width="976" height="194"/>
+              <path class="ch-ties" d="M20 194 H980"/><path class="ch-rail" d="M20 194 H980"/><path class="ch-ties ch-hot" d="M90 194 C 165 194, 165 104, 240 104 H760 C 835 104, 835 194, 910 194"/><path class="ch-rail ch-hot" d="M90 194 C 165 194, 165 104, 240 104 H760 C 835 104, 835 194, 910 194"/>
+              <path class="ch-frog" d="M90 194 l14 -5 M910 194 l-14 -5"/>
+              <rect class="ch-plate" x="72" y="199.2" width="36" height="14.2"/><text class="ch-small" x="90" y="208.8" text-anchor="middle">SW. 1</text><rect class="ch-plate" x="892" y="199.2" width="36" height="14.2"/><text class="ch-small" x="910" y="208.8" text-anchor="middle">SW. 2</text>
+              <rect class="ch-plate" x="455" y="199.2" width="90" height="14.2"/><text class="ch-small ch-it" x="500" y="208.8" text-anchor="middle">Main Line</text>
+              <path class="ch-lead" d="M275 104 V64"/><rect class="ch-board" x="235.6" y="34" width="78.8" height="30"/><rect class="ch-board-in" x="238.6" y="37" width="72.8" height="24"/><text class="ch-name" x="275" y="55" text-anchor="middle" textLength="47" lengthAdjust="spacingAndGlyphs">LLMS</text><rect class="ch-stn" x="271" y="100" width="8" height="8"/>
+              <path class="ch-lead" d="M350 104 V130"/><rect class="ch-board" x="290.8" y="130" width="118.4" height="30"/><rect class="ch-board-in" x="293.8" y="133" width="112.4" height="24"/><text class="ch-name" x="350" y="151" text-anchor="middle" textLength="86" lengthAdjust="spacingAndGlyphs">PROMPTS</text><rect class="ch-stn" x="346" y="100" width="8" height="8"/>
+              <path class="ch-lead" d="M425 104 V64"/><rect class="ch-board" x="372.4" y="34" width="105.2" height="30"/><rect class="ch-board-in" x="375.4" y="37" width="99.2" height="24"/><text class="ch-name" x="425" y="55" text-anchor="middle" textLength="73" lengthAdjust="spacingAndGlyphs">AGENTS</text><rect class="ch-stn" x="421" y="100" width="8" height="8"/>
+              <path class="ch-lead" d="M500 104 V130"/><rect class="ch-board" x="447.4" y="130" width="105.2" height="30"/><rect class="ch-board-in" x="450.4" y="133" width="99.2" height="24"/><text class="ch-name" x="500" y="151" text-anchor="middle" textLength="73" lengthAdjust="spacingAndGlyphs">SKILLS</text><rect class="ch-stn" x="496" y="100" width="8" height="8"/>
+              <path class="ch-lead" d="M575 104 V64"/><rect class="ch-board" x="542.2" y="34" width="65.6" height="30"/><rect class="ch-board-in" x="545.2" y="37" width="59.6" height="24"/><text class="ch-name" x="575" y="55" text-anchor="middle" textLength="34" lengthAdjust="spacingAndGlyphs">MCP</text><rect class="ch-stn" x="571" y="100" width="8" height="8"/>
+              <path class="ch-lead" d="M650 104 V130"/><rect class="ch-board" x="564.4" y="130" width="171.2" height="30"/><rect class="ch-board-in" x="567.4" y="133" width="165.2" height="24"/><text class="ch-name" x="650" y="151" text-anchor="middle" textLength="139" lengthAdjust="spacingAndGlyphs">VIBE CODING</text><rect class="ch-stn" x="646" y="100" width="8" height="8"/>
+              <path class="ch-lead" d="M725 104 V64"/><rect class="ch-board" x="646.0" y="34" width="158.0" height="30"/><rect class="ch-board-in" x="649.0" y="37" width="152.0" height="24"/><text class="ch-name" x="725" y="55" text-anchor="middle" textLength="126" lengthAdjust="spacingAndGlyphs">AUTOMATION</text><rect class="ch-stn" x="721" y="100" width="8" height="8"/>
+              <g class="ch-block"><rect x="842" y="24" width="140" height="40"/><text class="ch-small" x="912" y="40" text-anchor="middle">THE DIVERGING ROUTE</text><text class="ch-small ch-it" x="912" y="56" text-anchor="middle">Track chart · not to scale</text></g>
+            </svg>
+            <svg class="route-small route-chart" viewBox="0 0 370 156" aria-hidden="true">
+              <rect class="ch-paper" width="370" height="156"/>
+              <rect class="ch-frame" x="4" y="4" width="362" height="148"/>
+              <rect class="ch-frame-in" x="7" y="7" width="356" height="142"/>
+              <path class="ch-ties" d="M12 127H358"/><path class="ch-rail" d="M12 127H358"/>
+              <path class="ch-ties ch-hot" d="M24 127C40 127 18 59 48 59H322C352 59 330 127 346 127"/>
+              <path class="ch-rail ch-hot" d="M24 127C40 127 18 59 48 59H322C352 59 330 127 346 127"/>
+              <g text-anchor="middle">
+                <path class="ch-lead" d="M52 59V28"/><rect class="ch-stn" x="49" y="56" width="6" height="6"/>
+                <rect class="ch-board" x="25.0" y="16" width="54" height="24"/><text class="ch-name" x="52" y="32">LLMS</text>
+                <path class="ch-lead" d="M90 59V86"/><rect class="ch-stn" x="87" y="56" width="6" height="6"/>
+                <rect class="ch-board" x="50.5" y="74" width="79" height="24"/><text class="ch-name" x="90" y="90">PROMPTS</text>
+                <path class="ch-lead" d="M128 59V28"/><rect class="ch-stn" x="125" y="56" width="6" height="6"/>
+                <rect class="ch-board" x="92.0" y="16" width="72" height="24"/><text class="ch-name" x="128" y="32">AGENTS</text>
+                <path class="ch-lead" d="M174 59V86"/><rect class="ch-stn" x="171" y="56" width="6" height="6"/>
+                <rect class="ch-board" x="143.0" y="74" width="62" height="24"/><text class="ch-name" x="174" y="90">SKILLS</text>
+                <path class="ch-lead" d="M209 59V28"/><rect class="ch-stn" x="206" y="56" width="6" height="6"/>
+                <rect class="ch-board" x="186.0" y="16" width="46" height="24"/><text class="ch-name" x="209" y="32">MCP</text>
+                <path class="ch-lead" d="M270 59V86"/><rect class="ch-stn" x="267" y="56" width="6" height="6"/>
+                <rect class="ch-board" x="217.5" y="74" width="105" height="24"/><text class="ch-name" x="270" y="90">VIBE CODING</text>
+                <path class="ch-lead" d="M297 59V28"/><rect class="ch-stn" x="294" y="56" width="6" height="6"/>
+                <rect class="ch-board" x="241.5" y="16" width="111" height="24"/><text class="ch-name" x="297" y="32">AUTOMATION</text>
+                <text class="ch-small" x="32" y="144">SW. 1</text><text class="ch-small ch-it" x="185" y="144">Main Line</text><text class="ch-small" x="337" y="144">SW. 2</text>
+                <text class="ch-small" x="185" y="114">THE DIVERGING ROUTE · <tspan class="ch-it">Track chart · not to scale</tspan></text>
+              </g>
+            </svg>
+          </figure>
+          <p class="section-note">
+            The main line is still there. Wiring each turnout (track switch) by hand is as rewarding as ever.
+            Artificial Intelligence helps with skills we haven&rsquo;t had time to learn. It can read a wiring
+            diagram, write a script, draw a part for the 3D printer or dig a fact out of an old record. With AI
+            explaining the steps as it goes, I spend less time figuring out how to use a new tool. That gives
+            me more time to build and run trains with friends.
+          </p>
+        </div>
+      </div>
+      <section id="topics" tabindex="-1" aria-labelledby="topics-title">
+        <div class="pair">
+          <h2 id="topics-title">Topics</h2>
+          <div>
+            <p class="section-note">
+              Each topic covers one part of building and running the railroad. Each job says what was asked,
+              what came out and how well it went. For the story in the
+              order it happened, read
+              <a href="../library/how-it-was-built-article.html">Bringing the Railroad Together</a>, written in
+              October 2026. The topics keep growing as I try new things.
+              Four of the projects are also a clinic (a talk) for the Sunrise Trails Division.
+              <a href="clinic.html">The Diverging Route clinic</a> has the slides and speaker notes.
+            </p>
+            <p class="section-note">
+              To try AI on your own railroad, see
+              <a href="#start">Getting started</a> below for the habits that helped most.
+            </p>
+          </div>
+        </div>
+        <div class="plates" data-card-thumbs>
+          <a class="card" href="research.html">
+            <div class="topic-text">
+              <p class="card-kind">Topic 1</p>
+              <h3>Prototype research</h3>
+              <p>Getting the real island right, and keeping a source for every fact and picture.</p>
+              <p class="ai-count"><span>Place &amp; era</span> · <span>Histories</span> · <span>Archive</span> · <span>Stories &amp; paperwork</span></p>
+            </div>
+            <svg class="forward" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+          </a>
+          <a class="card" href="construction.html">
+            <div class="topic-text">
+              <p class="card-kind">Topic 2</p>
+              <h3>Construction</h3>
+              <p>From drawings to benchwork (the wooden frame under the layout). Everything planned, cut or printed before track went down.</p>
+              <p class="ai-count"><span>Helix plan</span> · <span>Helix fixtures</span> · <span>Framing plans</span> · <span>Station maps</span></p>
+            </div>
+            <svg class="forward" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+          </a>
+          <a class="card" href="electronics.html">
+            <div class="topic-text">
+              <p class="card-kind">Topic 3</p>
+              <h3>Electronics</h3>
+              <p>How what happens at the track reaches the computer, and keeping a record of every wire.</p>
+              <p class="ai-count"><span>First client</span> · <span>LCOS (Layout Control Operating System) bridge</span> · <span>Wiring inventory</span></p>
+            </div>
+            <svg class="forward" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+          </a>
+          <a class="card" href="control.html">
+            <div class="topic-text">
+              <p class="card-kind">Topic 4</p>
+              <h3>Control &amp; signals</h3>
+              <p>How the computer knows where every train is, and how the dispatcher lines routes and clears signals.</p>
+              <p class="ai-count"><span>Panels</span> · <span>Dispatcher desks</span> · <span>Signals</span> · <span>Tables file</span></p>
+            </div>
+            <svg class="forward" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+          </a>
+          <a class="card" href="operations.html">
+            <div class="topic-text">
+              <p class="card-kind">Topic 5</p>
+              <h3>Operations</h3>
+              <p>Giving every car a reason to move, and keeping the paperwork and the software in agreement.</p>
+              <p class="ai-count"><span>Car cards</span> · <span>Traffic simulator</span> · <span>Ops Pro plugin</span> · <span>Ops Pro setup</span> · <span>STS–JMRI (Java Model Railroad Interface) sync</span> · <span>Stock intake</span></p>
+            </div>
+            <svg class="forward" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+          </a>
+          <a class="card" href="locomotives.html">
+            <div class="topic-text">
+              <p class="card-kind">Topic 6</p>
+              <h3>Locomotives</h3>
+              <p>Getting each locomotive ready for a session, on its own or running as a pair.</p>
+              <p class="ai-count"><span>Throttle roster</span> · <span>Roster photos</span> · <span>Speed matching</span></p>
+            </div>
+            <svg class="forward" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+          </a>
+          <a class="card" href="workshop.html">
+            <div class="topic-text">
+              <p class="card-kind">Topic 7</p>
+              <h3>The workshop</h3>
+              <p>How the work is organized so it stays correct and easy to find, and what other modelers can reuse.</p>
+              <p class="ai-count"><span>One repository</span> · <span>One source</span> · <span>Agents &amp; skills</span> · <span>Website</span> · <span>Shared tools</span></p>
+            </div>
+            <svg class="forward" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+          </a>
+          <a class="card" href="mmr.html">
+            <div class="topic-text">
+              <p class="card-kind">Topic 8</p>
+              <h3>Master Model Railroader</h3>
+              <p>The destination: the Achievement Program of the National Model Railroad Association (NMRA). AI keeps the score and gets the paperwork ready.</p>
+              <p class="ai-count"><span>Keeping score</span> · <span>Operations log</span> · <span>Electrical SOQ</span> · <span>Applications</span></p>
+            </div>
+            <svg class="forward" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+          </a>
+        </div>
+      </section>
+      <section id="start" tabindex="-1" aria-labelledby="start-title">
+        <div class="pair">
+          <h2 id="start-title">Getting started</h2>
+          <div>
+            <p class="section-note">You don&rsquo;t need to know how AI works to use it well. These habits helped most, roughly in the order to try them. The topics above show them at work.</p>
+          </div>
+        </div>
+        <ol class="habits" role="list">
+          <li><b>Start with something you already know</b>Ask about a locomotive, a real railroad or a technique you know well. Compare the answer with a photo, a manual or your own experience.</li>
+          <li><b>Give it the whole picture</b>Say what you model, the era, the scale and what you already have. Then say what you want back, such as a list, a table or a plan. Clear background helps more than clever wording.</li>
+          <li><b>Make it show its sources</b>Ask where a fact came from, then look. It can sound sure and still get a date, a road number or a part number wrong. Check anything that matters against a photo, a manual, a tape measure or a test run.</li>
+          <li><b>Work in small steps</b>Ask for one thing, look at it, then ask for the next. Let it suggest and you decide. Small steps are easy to check and undo.</li>
+          <li><b>Hand it the dull parts</b>It saves the most time on lists, paperwork, renaming files, tidying data, first drafts and small scripts. Keep the fun parts, like building and running trains, for yourself.</li>
+          <li><b>Write down what you decide</b>A new chat may lack the details of an earlier one. Keep a short note of your choices and why. Paste it in when you start again.</li>
+          <li><b>Keep a master copy</b>Save your files before it changes anything, and keep working copies apart from finished ones. Then you can go back.</li>
+          <li><b>Keep the credit</b>If it helps you find history, photos or quotes, keep the source with them. A picture or fact with no source is hard to trust later.</li>
+        </ol>
+        <div class="pair">
+          <h3 class="hub-sub" id="first-things" tabindex="-1">Good first things to try</h3>
+          <div>
+            <ul class="examples">
+              <li>Ask it to explain something you never quite understood, such as how a passing siding works. Then ask it to quiz you.</li>
+              <li>Paste in a long article or forum thread and ask for the five points that matter.</li>
+              <li>Describe the switch list or waybill (paperwork that tells crews where cars go) you want, and ask for a version you can print.</li>
+              <li>Paste an error message from your layout software and ask what it means and what to try.</li>
+              <li>Give it a photo and ask for a caption. Then fix the details it gets wrong.</li>
+              <li>Ask it to compare two ways of building something, with the good and bad of each.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="pair ending">
+          <h3 class="hub-sub" id="going-further" tabindex="-1">Going further</h3>
+          <p class="ai-adv">Once chat feels easy, agents such as Claude Code, Cursor and Codex can work on a folder of your own files, such as your scripts or your layout&rsquo;s JMRI profile (the settings of the layout control program). They read the files, make changes you can review, and run checks. They follow a short instructions file in the folder, usually called AGENTS.md or CLAUDE.md. It says what the project is, how it is laid out, what must not be touched and how to check the work. Write it once, and each session starts with the same knowledge. Keep a backup or use version control such as Git, so you can undo any change. Have the agent suggest changes for you to approve. For how to write that file, see the <a href="https://agents.md" rel="noopener">AGENTS.md guide</a>, which Codex and Cursor read, and Anthropic&rsquo;s <a href="https://code.claude.com/docs/en/best-practices" rel="noopener">best practices for Claude Code</a>.</p>
+          <a class="interlocking example" href="../agents/">
+            <strong class="panel-title">How agents work on HART</strong>
+            <svg viewBox="0 0 240 182" role="img" aria-label="WEST moves above the track line">
+              <defs>
+                <g id="panel-track" fill="none">
+                  <path stroke="#a1c5cf" stroke-width="4" d="M6 48H234M162 48l30-30h42M32 48l24 23h146"/>
+                  <path stroke="white" stroke-width="2" d="M16 33H56V44M50 44h12"/>
+                  <rect x="8" y="24" width="37" height="18" rx="9" fill="#071117"/>
+                  <circle cx="18" cy="33" r="5" fill="#ff6a5b"/><circle cx="32" cy="33" r="5" fill="#324654"/>
+                </g>
+              </defs>
+              <use href="#panel-track"/><text x="111" y="55">WEST</text>
+              <ellipse cx="111" cy="47" rx="48" ry="24" stroke="#ff8166" stroke-width="2" transform="rotate(-8 111 47)" fill="none"/>
+              <path d="M0 91H240" stroke="#607881" stroke-dasharray="3 5"/>
+              <use href="#panel-track" y="96"/><text x="111" y="132">WEST</text>
+              <path d="M206 162l7 7 16-18" fill="none" stroke="#7ee8bb" stroke-width="4"/>
+            </svg>
+            <span>Follow one job <svg class="forward" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></span>
+          </a>
+        </div>
+      </section>
+    </article>
   </main>
   <footer class="site-footer" data-ops-footer></footer>
   <script src="../js/nav.js" defer></script>

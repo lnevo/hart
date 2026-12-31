@@ -6,18 +6,11 @@
   <title>The Build — HART</title>
   <meta name="description" content="Explore the HART model railroad in 3D, find plans and framing drawings by level, and ride the lower level and helix.">
   <link rel="stylesheet" href="../css/ops.css">
+  <link rel="stylesheet" href="../css/theme.css">
   <script src="../js/theme.js"></script>
   <script>if (location.hash === "#progress") location.replace("timeline.html");</script>
   <style>
-    html { scroll-padding-top: 5.5rem; }
-    .line-icon { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; flex: none; }
     /* The panorama stays in the same place as the reader changes levels. */
-    .room {
-      position: relative;
-      isolation: isolate;
-      color: var(--on-media-strong);
-      background: var(--media-bg);
-    }
     .room img, .room::after {
       position: absolute;
       inset: 0;
@@ -32,80 +25,24 @@
       background: linear-gradient(90deg, color-mix(in srgb, var(--media-bg) 95%, transparent) 0%, color-mix(in srgb, var(--media-bg) 82%, transparent) 24%,
         color-mix(in srgb, var(--media-bg) 64%, transparent) 40%, color-mix(in srgb, var(--media-bg) 4%, transparent) 68%);
     }
-    .room .hero-inner { padding-block: clamp(2.25rem, 3.3vw, 4rem); }
     .room .page-head { margin-block: 0; border: 0; }
     .room .crumb, .room .crumb a { color: var(--on-media-strong); }
-    .room h1 {
-      font: 700 clamp(3.5rem, 6vw, 5.3rem)/1 var(--font-display);
-      margin: 0 0 1rem;
-    }
     .room .intro {
-      color: inherit;
-      margin: 0;
       width: min(26rem, 46%);
-      font-size: 1.15rem;
-      line-height: 1.45;
-      text-wrap: pretty;
-    }
-    .workbench {
-      max-width: var(--max);
-      margin: 0 auto;
-      padding: 1.75rem 1.25rem 0;
-    }
-    .atlas {
-      border: 1px solid var(--border);
-      background: var(--card);
-      box-shadow: var(--shadow);
     }
     .views {
-      display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      background: var(--surface);
     }
     .views button {
       position: relative;
-      display: flex;
-      align-items: center;
       gap: clamp(.55rem, 1.2vw, 1.1rem);
       padding: 1.15rem clamp(.75rem, 1.8vw, 1.6rem);
-      border: 0;
-      border-bottom: 1px solid var(--rule);
-      background: transparent;
       text-align: left;
       font: inherit;
       cursor: pointer;
-      color: var(--brand);
       min-width: 0;
     }
-    .views button + button { border-left: 1px solid var(--rule); }
-    .views button:hover { background: var(--hover-tint); }
-    .views button[aria-selected="true"] {
-      background: var(--card);
-      border-bottom-color: transparent;
-      box-shadow: inset 0 4px var(--accent);
-    }
     .views button:focus-visible { outline-offset: -5px; }
-    .views strong {
-      display: block;
-      font: 700 1.45rem/1.12 var(--font-display);
-    }
-    .views small {
-      display: block;
-      margin-top: .3rem;
-      font: 400 .94rem/1.25 var(--font-body);
-      color: var(--text-soft);
-    }
-    .deck {
-      width: clamp(2.3rem, 4vw, 3.35rem);
-      flex: none;
-      stroke: var(--brand);
-      fill: none;
-      stroke-width: 1.8;
-      stroke-linejoin: round;
-      stroke-linecap: round;
-    }
-    .deck .plane { fill: var(--status-info-bg); }
-    .deck .track { stroke: var(--accent-text); }
     .deck .faint { stroke: var(--border-ui); stroke-dasharray: 3 3.6; stroke-width: 1.4; }
     .spread {
       display: grid;
@@ -147,12 +84,6 @@
     .model:is([data-view="helix"], [data-view="lower"]) .launch { left: auto; right: 1rem; }
     .model:hover .launch, .model:focus-visible .launch { background: var(--brand-bg-2); }
     .launch .line-icon:last-child { width: 1rem; height: 1rem; }
-    .plans { align-self: center; min-width: 0; }
-    .plans h2 {
-      margin: 0 0 .7rem;
-      font: 700 1.95rem/1.12 var(--font-display);
-      color: var(--brand);
-    }
     .plans p { margin: 0 0 1.1rem; line-height: 1.45; color: var(--text-soft); }
     .plans img {
       width: 100%;
@@ -242,8 +173,6 @@
 
     @media (max-width: 1000px) {
       .spread { grid-template-columns: minmax(0, 1.6fr) minmax(18rem, 1fr); padding: 1.25rem; }
-      .views strong { font-size: 1.25rem; }
-      .views small { font-size: .875rem; }
       .filmstrip { gap: 1rem; }
       .filmstrip a { font-size: 1.3rem; padding: .9rem; gap: .65rem; }
       .room .intro { width: min(25rem, 55%); }
@@ -258,12 +187,11 @@
       .filmstrip b { align-self: start; }
     }
     @media (max-width: 640px) {
-      .room .hero-inner { padding: 6.75rem 1rem 1.45rem; }
       .room img { object-position: 59% 55%; }
       .room::after { background: linear-gradient(0deg, color-mix(in srgb, var(--media-bg) 98%, transparent), color-mix(in srgb, var(--media-bg) 76%, transparent) 41%, transparent 85%); }
       .room h1 { font-size: 3.25rem; margin-bottom: .55rem; }
+      .room .intro { width: 100%; }
       .room .intro { width: 100%; font-size: 1rem; }
-      .workbench { padding: 1.1rem 1rem 0; }
       .views { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .views button {
         flex-direction: row;
@@ -273,14 +201,6 @@
         min-height: 4.6rem;
       }
       .views button:nth-child(3) { border-left: 0; }
-      .views button[aria-selected="true"] {
-        border-bottom-color: var(--rule);
-        background: var(--surface-hover);
-        box-shadow: inset 3px 0 var(--accent);
-      }
-      .views strong { font-size: 1.1rem; }
-      .views small { font-size: .8rem; margin-top: .2rem; }
-      .deck { width: 2rem; }
       .spread { padding: 0; gap: 0; }
       .model { border: none; padding: .7rem .2rem 0; gap: .6rem; }
       .model .launch { position: static; justify-content: center; padding: .85rem; margin-inline: -.2rem; }
@@ -297,11 +217,7 @@
       .views button { padding-inline: .75rem; }
       .plans a { gap: .4rem; }
     }
-    @media (forced-colors: active) {
-      .views [aria-selected="true"] strong { text-decoration: underline; }
-    }
 
-    .room h1 { color: var(--on-media-strong); }
     /* The live viewer and a playing video take the picture's own frame. */
     .stage { display: grid; position: relative; min-width: 0; }
     .stage > iframe { width: 100%; height: 100%; min-height: 30rem; border: 1px solid var(--rule); }
@@ -317,7 +233,7 @@
   <noscript><style>.plans[hidden] { display: block; margin-top: 1rem; }</style></noscript>
 </head>
 <body>
-  <header class="site-header" data-ops-header></header>
+  <header class="site-header" data-ops-header data-section-nav="build"></header>
   <main class="full-bleed">
     <div class="room">
       <img width="1800" height="1350" data-webp-widths="640,960,1280,1800" data-sizes="100vw" src="../assets/gallery/progress/IMG_8954.jpg" fetchpriority="high" alt="The railroad wraps around the room beneath a panoramic skyline, with new framing above the tracks.">
@@ -423,7 +339,7 @@
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3v18l15-9Z"/></svg>
           <b>Helix cab ride</b>
         </a>
-        <a href="timeline.html">
+        <a href="timeline.html" id="progress">
           <img width="1000" height="750" data-webp-widths="480,800" data-sizes="(max-width: 640px) 100vw, 370px" src="../assets/build/tile-timeline.jpg" alt="" loading="lazy">
           <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
           <b>Build timeline</b>

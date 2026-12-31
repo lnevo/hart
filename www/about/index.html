@@ -7,28 +7,31 @@
   <meta name="description" content="About HART Railroad, an HO scale model railroad in one room, set on Neville Island in the Ohio River below Pittsburgh: the island, the railroad and its crews.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
-  <style>
-    .panel h2[id] { scroll-margin-top: 6rem; }
-    .about-links { margin: 0.9rem 0 0; font-size: 0.95rem; }
-    .about-links a { white-space: nowrap; }
-  </style>
+  <link rel="stylesheet" href="../css/theme.css">
 </head>
 <body>
-  <header class="site-header" data-ops-header></header>
-  <main>
-    <div class="page-head">
-      <h1 id="about-title">About HART</h1>
-      <figure class="hub-banner hub-banner-photo" style="--banner-focus: 50% 40%">
-        <img width="1916" height="332" src="../assets/panels/digicon-abs.png" alt="A dispatcher panel diagram of the layout, showing the main line, yards and sidings with signal marks." style="object-fit: contain; background: #000; /* colour-ok */" decoding="async">
-      </figure>
-      <p class="section-note" id="about-lede"></p>
-      <nav class="jump" id="page-jump" aria-label="On this page" hidden></nav>
+  <header class="site-header" data-ops-header data-section-nav="about"></header>
+  <main class="full-bleed main-hub about" id="main" tabindex="-1">
+    <div class="panorama about-banner">
+      <img width="1916" height="332" src="../assets/panels/digicon-abs.png" alt="A dispatcher panel diagram of the layout, showing the main line, yards and sidings with signal marks." data-webp-widths="640,960,1280" data-sizes="(max-width: 640px) 100vw, 61vw" fetchpriority="high">
+      <div class="hero-inner">
+        <div class="banner-copy">
+          <p class="hero-kicker">Neville Island</p>
+          <h1 id="about-title">About HART</h1>
+          <p class="intro" id="about-lede">HART Railroad is an HO scale model railroad set on Neville Island, the industrial island in the Ohio River just below Pittsburgh.</p>
+        </div>
+      </div>
     </div>
-    <div id="about-sections"><p class="muted">Loading…</p></div>
-    <section class="panel">
-      <h2 id="more-title"></h2>
-      <div class="card-grid" id="more-grid"></div>
-    </section>
+    <div class="workbench">
+      <nav class="jump" id="page-jump" aria-label="On this page" hidden></nav>
+      <div class="folio narrative">
+        <div id="about-sections"><p class="muted">Loading…</p></div>
+      </div>
+      <section class="folio reading" aria-labelledby="more-title">
+        <h2 id="more-title"></h2>
+        <div class="card-grid" id="more-grid"></div>
+      </section>
+    </div>
   </main>
   <footer class="site-footer" data-ops-footer></footer>
   <script src="../js/nav.js"></script>
@@ -37,14 +40,11 @@
     function link(l) {
       return '<a href="' + esc(HARTOps.base() + l.href) + '">' + esc(l.label) + "</a>";
     }
-    function list(items) {
-      return "<ul>" + (items || []).map(function (b) { return "<li>" + esc(b) + "</li>"; }).join("") + "</ul>";
-    }
     // Each h2 takes an id of its words (about-<slug>); the jump list under the lede links to them.
     function slug(t) {
       return "about-" + String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     }
-    function section(s) {
+    function section(s, destinations) {
       var html = '<section class="panel"><h2 id="' + slug(s.heading) + '">' + esc(s.heading) + '</h2><div class="prose">';
       html += (s.paragraphs || []).map(function (p) { return "<p>" + esc(p) + "</p>"; }).join("");
       if (s.image) {
@@ -55,8 +55,13 @@
       if (s.bullets && s.bullets.length) {
         html += "<ul>" + s.bullets.map(function (b) { return "<li>" + esc(b) + "</li>"; }).join("") + "</ul>";
       }
-      if (s.links && s.links.length) {
-        html += '<p class="about-links muted">See also: ' + s.links.map(link).join(" · ") + "</p>";
+      var links = (s.links || []).filter(function (item) {
+        if (destinations.has(item.href)) return false;
+        destinations.add(item.href);
+        return true;
+      });
+      if (links.length) {
+        html += '<p class="about-links muted">See also: ' + links.map(link).join(" · ") + "</p>";
       }
       return html + "</div></section>";
     }
@@ -66,7 +71,10 @@
         var data = await HARTOps.loadJson("data/about.json");
         document.getElementById("about-title").textContent = data.title || "About HART";
         document.getElementById("about-lede").textContent = data.lede || "";
-        document.getElementById("about-sections").innerHTML = (data.sections || []).map(section).join("");
+        var more = data.more || [];
+        var destinations = new Set(more.map(function (item) { return item.href; }));
+        document.getElementById("about-sections").innerHTML = (data.sections || [])
+          .map(function (item) { return section(item, destinations); }).join("");
         document.getElementById("more-title").textContent = data.more_title || "";
         var heads = (data.sections || []).map(function (x) { return [slug(x.heading), x.heading]; });
         if (data.more_title) heads.push(["more-title", data.more_title]);
@@ -75,7 +83,7 @@
           return '<li><a href="#' + h[0] + '">' + esc(h[1]) + "</a></li>";
         }).join("") + "</ul>";
         nav.hidden = !heads.length;
-        document.getElementById("more-grid").innerHTML = (data.more || [])
+        document.getElementById("more-grid").innerHTML = more
           .map(function (m) {
             return '<a class="card" href="' + esc(HARTOps.base() + m.href) + '"><h3>' +
               esc(m.label) + "</h3><p>" + esc(m.blurb) + "</p></a>";

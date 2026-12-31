@@ -8,147 +8,193 @@
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
   <link rel="stylesheet" href="../css/video.css">
+  <link rel="stylesheet" href="../css/theme.css">
 </head>
 <body>
-  <header class="site-header" data-ops-header></header>
-  <main>
-    <div class="page-head">
-      <nav class="hero-actions hub-switch" aria-label="Sections">
-          <a class="btn btn-ghost" href="../history/index.html">Prototype</a>
-          <a class="btn" href="../operators/index.html" aria-current="page">Operations</a>
-          <a class="btn btn-ghost" href="../behind/index.html">Backshop</a>
-          <a class="btn btn-ghost" href="../ai/index.html">Rerouted</a>
-        </nav>
-      <h1>Operations</h1>
-      <nav class="jump" id="page-jump" aria-label="On this page">
-        <p class="jump-label">On this page</p>
-        <ul>
-          <li><a href="#first-session">First Session</a></li>
-          <li><a href="#paperwork">Paperwork</a></li>
-          <li><a href="#desk">Desk</a></li>
-        </ul>
-      </nav>
-      <figure class="hub-banner hub-banner-photo" style="--banner-focus: 50% 50%">
-        <img width="1600" height="347" src="../assets/media/pov-plant-switcher-6.jpg" alt="Switcher No. 6 working a plant's track ladder, with a cut of hoppers and a tank car ahead and the plant's stacks behind, toned sepia." decoding="async">
-      </figure>
-      <p class="section-note">
-        HART Railroad is an HO scale model railroad that fills one room of the owner's house. It is
-        based on a real place: Neville Island, the industrial island in the Ohio River just below
-        Pittsburgh, and the Pittsburgh &amp; Ohio Valley Railway (P&amp;OV) that switched its plants for
-        nearly a century. Here is everything a crew member needs, from a first look at the railroad to
-        the dispatcher's desk. New to Neville Island? Start with the four pages just below. Regulars, your paperwork is
-        further down.
+  <header class="site-header" data-ops-header data-section-nav="operators"></header>
+  <main class="full-bleed main-hub operations" id="main" tabindex="-1">
+    <div class="panorama operators-banner">
+      <img width="1600" height="347" src="../assets/media/pov-plant-switcher-6.jpg" alt="Switcher No. 6 working a plant's track ladder, with a cut of hoppers and a tank car ahead and the plant's stacks behind, toned sepia." data-webp-widths="640,960,1280" data-sizes="(max-width: 640px) 100vw, 61vw" fetchpriority="high">
+      <div class="hero-inner">
+        <div class="banner-copy">
+          <p class="hero-kicker">Running a session</p>
+          <h1>Operations</h1>
+          <p class="intro">HART is an HO scale model railroad in one room. It models Neville Island and the Pittsburgh &amp; Ohio Valley Railway that switched its plants.</p>
+        </div>
+      </div>
+    </div>
+    <div class="workbench">
+      <div class="folio">
+        <div class="views" id="page-jump" data-section-tabs role="group" aria-label="On this page">
+          <a id="view-first-session" href="#first-session">
+            <svg class="deck" viewBox="0 0 56 52" aria-hidden="true"><path class="plane" d="M10 8q18-8 36 0v29H10Z"/><path d="M16 13h24v11H16Zm12 0v11M17 37 6 50m33-13 11 13M17 44h22M11 49h34M21 37l-2 4m16-4 2 4M10 34h36"/><circle class="track" cx="17" cy="29" r="2.4"/><circle class="track" cx="39" cy="29" r="2.4"/><path d="M24 9h8"/></svg>
+            <span><strong>First session</strong><small>New operators</small></span>
+          </a>
+          <a id="view-paperwork" href="#paperwork">
+            <svg class="deck" viewBox="0 0 56 52" aria-hidden="true"><rect class="plane" x="10" y="6" width="36" height="43" rx="2"/><path d="M20 11h-5v33h26V11h-5M20 6h4a4 4 0 0 1 8 0h4v7H20ZM28 20h9m-9 8h9m-9 8h9"/><path class="track" d="m19 19 2 2 4-4m-6 10 2 2 4-4m-6 10 2 2 4-4"/></svg>
+            <span><strong>Paperwork</strong><small>Regular crews</small></span>
+          </a>
+          <a id="view-desk" href="#desk">
+            <svg class="deck" viewBox="0 0 56 52" aria-hidden="true"><path class="plane" d="M3 6h50v33H3Z"/><path d="M3 34h50M23 39v7h10v-7M15 46h26M7 20h42M13 20l7-7h15l7 7M16 20l7 7h12l7-7"/><path class="track" d="M8 16h5m30 8h5"/><circle cx="22" cy="13" r="2"/><circle cx="35" cy="27" r="2"/></svg>
+            <span><strong>Dispatcher</strong><small>Board &amp; codes</small></span>
+          </a>
+        </div>
+        <section class="chapter" id="first-session" aria-labelledby="first-title">
+          <div class="spread">
+            <div class="feature">
+              <div class="feature-tile" data-card-thumbs>
+                <a class="card" href="../briefing/index.html" data-card-style="tile">
+                  <span class="caption">
+                    <span class="round"><svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></span>
+                    <span><span class="eyebrow">Start here · HB-01</span><strong>New Operator Primer</strong><span class="detail">What a session is like, the island's story, the customers you'll switch, the jobs on the board, destination colors, and how the track scale works.</span></span>
+                  </span>
+                </a>
+              </div>
+            </div>
+            <div class="plans">
+              <h2 id="first-title">Your first session</h2>
+              <p>The crew will walk you through your first session.</p>
+              <div class="rules" data-card-thumbs>
+                <a class="card" href="cards/index.html" data-card-style="entry">
+                  <span class="entry-text">
+                    <span class="eyebrow">How-to</span>
+                    <strong>Car cards &amp; waybills</strong>
+                    <span class="detail">What each card and waybill says, how the color bar sorts cars, and how to read them on your first night.</span>
+                  </span>
+                  <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+                </a>
+                <a class="card" href="../crew/maps/index.html" data-card-style="entry">
+                  <span class="entry-text">
+                    <span class="eyebrow">SM-02 to SM-06</span>
+                    <strong>Station maps</strong>
+                    <span class="detail">The system schematic, then West Yard, South Yard, Barn, East End, and Shenango, with track names and switch numbers.</span>
+                  </span>
+                  <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+                </a>
+                <a class="card" href="../photos/index.html#layout/session-night" data-card-style="entry">
+                  <span class="entry-text">
+                    <span class="eyebrow">Photos</span>
+                    <strong>Session night: the layout room</strong>
+                    <span class="detail">A walk through the room: the lounge, the dispatcher's desk, the yards, the scale, and the crew's paperwork.</span>
+                  </span>
+                  <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+                </a>
+              </div>
+            </div>
+          </div>
+          <div class="chapter-end"><p class="small"><a href="../photos/index.html">Photos</a> of the island, the layout and its equipment.</p><a class="return" href="#top">Back to top</a></div>
+        </section>
+        <section class="chapter" id="paperwork" aria-labelledby="paper-title">
+          <div class="spread">
+            <div class="feature">
+              <div class="feature-tile" data-card-thumbs>
+                <a class="card" href="../crew/index.html#jobs-title" data-card-style="tile">
+                  <span class="caption">
+                    <span class="round"><svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></span>
+                    <span><span class="eyebrow">D749 · NVL · CK1</span><strong>Crew sheets</strong><span class="detail">Your job's steps, your colors, and where you work. Tick steps off as you go.</span></span>
+                  </span>
+                </a>
+              </div>
+            </div>
+            <div class="plans">
+              <h2 id="paper-title">Session paperwork</h2>
+              <p>The crew sheets fit a phone at the fascia, the front edge of the layout.</p>
+              <div class="rules" data-card-thumbs>
+                <a class="card" href="../crew/colors/index.html" data-card-style="entry">
+                  <span class="entry-text">
+                    <span class="eyebrow">Reference</span>
+                    <strong>Destination colors</strong>
+                    <span class="detail">Eight colors, eight places: the island industries and the two interchanges.</span>
+                  </span>
+                  <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+                </a>
+                <a class="card" href="../crew/industries/index.html" data-card-style="entry">
+                  <span class="entry-text">
+                    <span class="eyebrow">Reference</span>
+                    <strong>Industry spot sheets</strong>
+                    <span class="detail">Every customer's history, tracks and spots: which car goes where, and what it carries.</span>
+                  </span>
+                  <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+                </a>
+                <a class="card" href="../crew/scale/index.html" data-card-style="entry">
+                  <span class="entry-text">
+                    <span class="eyebrow">EQ-01</span>
+                    <strong>Scale instructions</strong>
+                    <span class="detail">Calibrating the track scale and weighing the coke pull.</span>
+                  </span>
+                  <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+                </a>
+              </div>
+            </div>
+          </div>
+          <section class="spread video-feature" aria-labelledby="track-scale-title">
+            <div class="video" data-video="BbQ3QSvtR-M">
+              <a class="video-frame" href="https://www.youtube.com/watch?v=BbQ3QSvtR-M" aria-label="Play Virtual track scale using STS, 4:24">
+                <img src="../assets/share/ai-operations.jpg" width="1200" height="630" alt="" loading="lazy" decoding="async">
+                <span class="video-play" aria-hidden="true"></span>
+                <span class="video-len" aria-hidden="true">4:24</span>
+              </a>
+            </div>
+            <div class="plans">
+              <h3 id="track-scale-title">Virtual track scale using STS</h3>
+              <p>A loaded car is weighed on a virtual track scale in STS, then routed out to the customer or back to the yard to have its load adjusted.</p>
+              <p class="video-meta">July 2026 · YouTube</p>
+            </div>
+          </section>
+          <div class="chapter-end"><p class="muted" id="publications">The <a href="../docs/index.html">Publications shelf</a> has current numbered sheets to print.</p><a class="return" href="#top">Back to top</a></div>
+        </section>
+        <section class="chapter" id="desk" aria-labelledby="desk-title">
+          <div class="spread">
+            <div class="feature">
+              <div class="feature-tile" data-card-thumbs>
+                <a class="card" href="../layout/index.html" data-card-style="tile">
+                  <span class="caption">
+                    <span class="round"><svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></span>
+                    <span><span class="eyebrow">Interactive <span class="card-live" title="Generated from the railroad's data files">Live</span></span><strong>Layout Explorer</strong><span class="detail">The full Digicon board. Click any switch or signal mast for its control point and hardware.</span></span>
+                  </span>
+                </a>
+              </div>
+            </div>
+            <div class="plans">
+              <h2 id="desk-title">Dispatcher’s desk</h2>
+              <div class="rules" data-card-thumbs>
+                <a class="card" href="glossary/index.html" data-card-style="entry">
+                  <span class="entry-text">
+                    <span class="eyebrow">Words &amp; codes</span>
+                    <strong>Glossary</strong>
+                    <span class="detail">Plain-language meanings of the railroad words, job codes like D749, and paperwork numbers like YM-01.</span>
+                  </span>
+                  <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+                </a>
+                <a class="card" href="../tools/index.html" data-card-style="entry" data-local-only>
+                  <span class="entry-text">
+                    <span class="eyebrow">At the layout</span>
+                    <strong>Live tools</strong>
+                    <span class="detail">STS, MQTT Mimic, and JMRI web. These links only work on the layout's own network.</span>
+                  </span>
+                  <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+                </a>
+              </div>
+            </div>
+          </div>
+          <div class="chapter-end"><a class="return" href="#top">Back to top</a></div>
+        </section>
+      </div>
+      <section id="regulars" aria-labelledby="regulars-title">
+        <a class="tonight" href="../crew/index.html">
+          <span><strong id="regulars-title">Regular crews</strong><span>Crew sheets, station maps, colors, and the Route 23 timetable.</span></span>
+          <span class="tonight-go">Crew sheets →</span>
+        </a>
+      </section>
+      <p class="muted" id="shop">
+        How the layout works, from the signals to the electronics under the benchwork, is in
+        <a href="../behind/index.html">Backshop</a>. The helix and the build photos are in
+        <a href="../build/index.html">The Build</a>.
       </p>
     </div>
-
-    <section class="hub-group" id="first-session" aria-labelledby="first-title">
-      <h2 id="first-title" class="section-title">Your first session</h2>
-      <p class="section-note">Read these before your first night. Nothing to memorize; the crew will walk you through the rest.</p>
-      <div class="card-grid" data-card-thumbs>
-        <a class="card" href="../briefing/index.html">
-          <p class="card-kind">Start here · HB-01</p>
-          <h3>New Operator Primer</h3>
-          <p>What a session is like, the island's story, the customers you'll switch, the jobs on the board, destination colors, and how the track scale works.</p>
-        </a>
-        <a class="card" href="cards/index.html">
-          <p class="card-kind">How-to</p>
-          <h3>Car cards &amp; waybills</h3>
-          <p>What each card and waybill says, how the color bar sorts cars, and how to read them on your first night.</p>
-        </a>
-        <a class="card" href="../crew/maps/index.html">
-          <p class="card-kind">SM-02 to SM-06</p>
-          <h3>Station maps</h3>
-          <p>The system schematic, then West Yard, South Yard, Barn, East End, and Shenango, with track names and switch numbers.</p>
-        </a>
-        <a class="card" href="../photos/index.html#layout/session-night">
-          <p class="card-kind">Photos</p>
-          <h3>Session night: the layout room</h3>
-          <p>A walk through the room: the lounge, the dispatcher's desk, the yards, the scale, and the crew's paperwork.</p>
-        </a>
-      </div>
-      <p class="small">
-        Also worth a look: <a href="../photos/index.html">Photos</a>, from the island's past to the cars and
-        locomotives you'll run.
-      </p>
-      <p class="back-top"><a href="#top">Back to top</a></p>
-    </section>
-
-    <section id="regulars" aria-labelledby="regulars-title">
-      <h2 id="regulars-title" class="section-title">Regular crews</h2>
-      <p class="section-note">The paperwork you work from at the layout, and the dispatcher's tools.</p>
-
-      <a class="tonight" href="../crew/index.html">
-        <span><strong>At the layout tonight?</strong>
-        <span>Crew sheets, station maps, colors, and the Route 23 timetable.</span></span>
-        <span class="tonight-go">Crew sheets →</span>
-      </a>
-
-      <section class="hub-group" id="paperwork" aria-labelledby="paper-title">
-        <h3 id="paper-title">Session paperwork</h3>
-        <p class="section-note">What's on the clipboard, built for a phone at the fascia (the front edge of the layout).</p>
-        <div class="card-grid" data-card-thumbs>
-          <a class="card" href="../crew/index.html#jobs-title">
-            <p class="card-kind">D749 · NVL · CK1</p>
-            <h3>Crew sheets</h3>
-            <p>Your job's steps, your colors, and where you work. Tick steps off as you go.</p>
-          </a>
-          <a class="card" href="../crew/colors/index.html">
-            <p class="card-kind">Reference</p>
-            <h3>Destination colors</h3>
-            <p>Eight colors, eight places: the island industries and the two interchanges.</p>
-          </a>
-          <a class="card" href="../crew/industries/index.html">
-            <p class="card-kind">Reference</p>
-            <h3>Industry spot sheets</h3>
-            <p>Every customer's history, tracks and spots: which car goes where, and what it carries.</p>
-          </a>
-          <a class="card" href="../crew/scale/index.html">
-            <p class="card-kind">EQ-01</p>
-            <h3>Scale instructions</h3>
-            <p>Calibrating the track scale and weighing the coke pull.</p>
-          </a>
-        </div>
-        <div class="video-grid is-single">
-          <div class="video" data-video="BbQ3QSvtR-M"><a href="https://www.youtube.com/watch?v=BbQ3QSvtR-M">Video: Virtual track scale using STS</a></div>
-        </div>
-        <p class="back-top"><a href="#top">Back to top</a></p>
-      </section>
-
-      <section class="hub-group" id="desk" aria-labelledby="desk-title">
-        <h3 id="desk-title">Dispatcher's desk</h3>
-        <div class="card-grid" data-card-thumbs>
-          <a class="card" href="../layout/index.html">
-            <p class="card-kind">Interactive <span class="card-live" title="Generated from the railroad's data files">Live</span></p>
-            <h3>Layout Explorer</h3>
-            <p>The full Digicon board. Click any switch or signal mast for its control point and hardware.</p>
-          </a>
-          <a class="card" href="../tools/index.html" data-local-only>
-            <p class="card-kind">At the layout</p>
-            <h3>Live tools</h3>
-            <p>STS, MQTT Mimic, and JMRI web. These links only work on the layout's own network.</p>
-          </a>
-          <a class="card" href="glossary/index.html">
-            <p class="card-kind">Words &amp; codes</p>
-            <h3>Glossary</h3>
-            <p>Plain-language meanings of the railroad words, job codes like D749, and paperwork numbers like YM-01.</p>
-          </a>
-        </div>
-        <p class="back-top"><a href="#top">Back to top</a></p>
-      </section>
-
-      <p class="muted" id="publications">
-        Want a sheet on paper? The <a href="../docs/index.html">Publications shelf</a> has every official
-        publication with its number and revision, ready to print.
-      </p>
-    </section>
-
-    <p class="muted" id="shop">
-      How the layout works, from the signals to the electronics under the benchwork, is in
-      <a href="../behind/index.html">Backshop</a>. The helix and the build photos are in
-      <a href="../build/index.html">The Build</a>.
-    </p>
   </main>
   <footer class="site-footer" data-ops-footer></footer>
+  <script src="../js/a11y.js"></script>
   <script src="../js/nav.js"></script>
   <script src="../js/video.js"></script>
   <script>
