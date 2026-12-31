@@ -50,6 +50,18 @@ jobs:
           GIT_HTTP_LOW_SPEED_TIME: 30
         with:
           fetch-depth: 2        # a pull request's merge commit and its first parent (the base): the changed paths
+          # why: the whole checkout took 7-10 s and this job compares names only. These hold the scripts it runs and what
+          # the schematic key below hashes (the root's files always come too); a folder either starts to read goes here
+          filter: blob:none
+          sparse-checkout: |
+            factory/agent
+            factory/audit
+            factory/bin
+            factory/ci
+            tools/hartlib/src
+            jmri/build/schematic
+            jmri/layouts/hart/data
+            jmri/layouts/hart/output
       # the plugin's files: the schematic cache key this job looks up hashes them (hashFiles, below)
       - run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills'
       # A push of a merge: the passing pull_request run for the merged pull request's last commit, whose cache
