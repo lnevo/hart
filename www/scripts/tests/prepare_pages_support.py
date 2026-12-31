@@ -67,7 +67,7 @@ class _Repo(unittest.TestCase):
         self.addCleanup(env.stop)
         for key in [k for k in os.environ if k.startswith("GIT_")]:
             del os.environ[key]
-        subprocess.run(["git", "-C", str(self.repo), "init", "-q"], check=True, env=_clean_env())
+        subprocess.run(["git", "-C", str(self.repo), "init", "-q", "--template="], check=True, env=_clean_env())
         for patch in (
             mock.patch.object(build, "PORTAL", self.portal),
             mock.patch.object(portal_common, "PORTAL", self.portal),
@@ -89,10 +89,12 @@ class _Repo(unittest.TestCase):
         self.addCleanup(build._jpeg_cache_at.cache_clear)
         _write(self.repo, "jmri/build/site/published-files.json", "{}")
 
-    def track(self, rel: str, text: str = "x") -> Path:
-        path = _write(self.portal, rel, text)
-        subprocess.run(["git", "-C", str(self.repo), "add", "-f", f"www/{rel}"], check=True, env=_clean_env())
-        return path
+    def track_files(self, files: dict[str, str]) -> None:
+        for rel, text in files.items():
+            _write(self.portal, rel, text)
+        add = ["git", "-C", str(self.repo), "add", "-f", *(f"www/{rel}" for rel in files)]
+        subprocess.run(add, check=True, env=_clean_env())
 
-    def track_json(self, rel: str, data) -> Path:
-        return self.track(rel, json.dumps(data))
+    def track(self, rel: str, text: str = "x") -> Path:
+        self.track_files({rel: text})
+        return self.portal / rel

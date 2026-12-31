@@ -47,11 +47,14 @@ def _large_photo(seed: int) -> bytes:
 
 
 @unittest.skipIf(Image is None, "Pillow is needed to build photos")
-class PhotoSkip(base.FullBuild):
-    """The FullBuild fixture, plus a page showing a large photo so the late stage (card thumbs, WebP) has work."""
+class PhotoSkip(base.Site):
+    """The small fixture site, plus a page showing a large photo so the late stage (card thumbs, WebP) has work."""
 
     def setUp(self):
         super().setUp()
+        profile = mock.patch.object(build, "_remote_profile_stage", return_value=True)
+        profile.start()
+        self.addCleanup(profile.stop)
         (self.repo / "media/p1.png").write_bytes(_large_photo(1))
         self.track(
             "docs/photo.html",
@@ -274,11 +277,6 @@ class PhotoSkip(base.FullBuild):
             build._jpeg_cache_at.cache_clear()
             self.build()
             self.assertIn("photo stages: full run (the photo cache is off)", self.build())
-
-
-# The inherited FullBuild tests are not repeated here.
-for _name in [n for n in dir(base.FullBuild) if n.startswith("test_")]:
-    setattr(PhotoSkip, _name, None)
 
 
 if __name__ == "__main__":
