@@ -59,6 +59,7 @@
 
       <div class="year-pick" hidden>
         <label for="year"><span id="year-question">Who ran it?</span> <output id="year-out" for="year" aria-live="off">All years</output></label>
+        <button type="button" id="play"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path class="go" d="M4 2l10 6-10 6Z"/><path class="stop" d="M3 2h4v12H3ZM9 2h4v12H9Z"/></svg><span>Play</span></button>
         <button type="button" id="earlier" aria-label="Previous change" title="Previous change">‹</button>
         <div class="scale">
           <span>1853</span>
@@ -72,6 +73,7 @@
         <p class="maybe-key" id="possible" hidden>Dashed marks show who may have run it that year.</p>
       </div>
 
+      <section class="changes" id="changes" aria-label="What changed" hidden><h2 id="changes-year"></h2><ul id="changes-list"></ul></section>
       <section class="tab-panel" id="panel-lineage" aria-label="Lineage">
         <p class="directions" hidden>Read from earliest to latest. Select a company for details.</p>
         <p class="empty" hidden>No marks for this year. Clear to see every company.</p>

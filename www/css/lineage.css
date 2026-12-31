@@ -217,6 +217,29 @@ html:has(.lineage-page) {
 }
 .year-pick button:disabled { opacity: .72; cursor: default; }
 .year-pick button:enabled:hover { background: var(--on-media-tint); }
+#play { display: flex; align-items: center; justify-content: center; gap: .45rem; min-width: 6.1rem; background: var(--accent-on-dark); border-color: transparent; color: var(--on-accent); }
+#play:enabled:hover { background: var(--on-brand); }
+#play path { fill: currentColor; }
+#play:not(.playing) .stop, #play.playing .go { display: none; }
+
+/* What changed in the chosen year, under the slider. */
+.changes {
+  display: grid;
+  grid-template-columns: var(--head) minmax(0,1fr);
+  gap: .5rem var(--gap);
+  margin-top: .8rem;
+  padding: .7rem 0;
+  background: var(--card);
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--accent);
+}
+.changes[hidden] { display: none; }
+.changes h2 { margin: 0; padding-left: 1rem; font: 700 2rem/1.1 var(--font-display); color: var(--brand); }
+.changes ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .6rem 1.25rem; list-style: none; margin: 0; padding: 0 1rem 0 0; }
+.changes li { border-left: 4px solid color-mix(in srgb, var(--lane) 66%, var(--media-bg-deep)); padding-left: .6rem; }
+.changes span { display: block; font-size: .83rem; font-weight: 600; color: var(--text-soft); }
+.changes b { font: 700 1.16rem/1.15 var(--font-display); color: var(--brand); }
+.changes p { margin: .1rem 0 0; font-size: .95rem; line-height: 1.3; }
 .maybe-key { flex: 0 0 100%; font-size: .9rem; line-height: 1.3; margin: 0; }
 .maybe-key::before {
   content: "";
@@ -666,6 +689,10 @@ table.lineage-table { min-width: var(--table-width, 68rem); font-size: .9rem; li
   .maybe-key { padding-bottom: .3rem; font-size: .79rem; }
   .tab-panel { padding-top: .55rem; }
   .directions { font-size: .86rem; }
+  .changes { grid-template-columns: minmax(0,1fr); padding-inline: .75rem; margin-top: .5rem; }
+  .changes h2 { padding: 0; font-size: 1.5rem; }
+  .changes ul { padding: 0; }
+  #play { min-width: 0; }
   .slice .lanes { gap: var(--row-gap); }
   .slice :is(.lane,.trunk,.merge) { display: grid; grid-template-columns: minmax(0,32%) minmax(0,1fr); gap: .24rem; }
   .slice :is(.lane-head,#shared-start) { margin: 0; padding: .27rem .32rem; }
