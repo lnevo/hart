@@ -122,6 +122,13 @@
       "programs": ["Edit", "Write", "MultiEdit", "NotebookEdit"]
     },
     {
+      "id": "edit-stale-copy",
+      "decision": "edits a tracked file, in a worktree on a lane's branch, that origin/main changed after the worktree last merged it; make sync-main lets the edit pass, and a new file, an unfinished merge or rebase, a detached HEAD and a failed fetch pass",
+      "ruling": ["R6"],
+      "runs": "hook",
+      "programs": ["Edit", "Write", "MultiEdit", "NotebookEdit"]
+    },
+    {
       "id": "edit-vendor",
       "decision": "edits vendor source without the owner's instruction",
       "ruling": ["R10"],
