@@ -119,6 +119,7 @@ main.finder { max-width: none; padding: 0 0 3rem; --inset: clamp(1rem, 2.6vw, 2r
 .album .archive-filter-row :is(input,select) { flex: 1; }
 .album .photo-records h3 { margin-top: 1rem; }
 .album .photo-records .g-item { break-inside: avoid; }
+.finder .photo-cat .fleet-list-wrap { overflow-wrap: normal; }
 @media screen {
   .album .photo-cat:not(.live) > :is(.archive-filters, .archive-tabs, .layout-controls, .fleet-controls, #album-bar),
   .album .reading-captions > :not(.photo-records, .caption-switch, .photo-title, .photo-intro) { display: none; }
