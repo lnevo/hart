@@ -286,7 +286,8 @@ exit 1
         self.assertTrue(pages.endswith("/status/ nowhere.invalid:/nowhere/status/"), pages)
         self.assertIn("https://www.hartrailroad.com/status/", curl)
         self.assertTrue(
-            line.startswith("rsync -az --delete ")
+            line.startswith("rsync -az ")
+            and " --delete " in line
             and line.endswith("/status/data/ nowhere.invalid:/nowhere/status/data/"),
             line,
         )
