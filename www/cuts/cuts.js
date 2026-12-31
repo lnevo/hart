@@ -1,4 +1,3 @@
-// One entry point for both the site and the self-contained shop copy.
 (function startCutBook(data) {
 'use strict';
 const $=sel=>document.querySelector(sel), $$=sel=>Array.from(document.querySelectorAll(sel));
@@ -30,13 +29,13 @@ const actions={
  D:'Mark both 23″ arcs first. Lay B2 back up and B3 face up. Leave an extra ½″ on the B2 tab until it fits B1.',
  E:'Mark L2 before cutting H1. Set the trammel pin 56.696″ right and 36.475″ down from the sheet’s top left. Swing a 31″ arc.',
  F:'Start B at the top and C3 at the right. Stop at the dots and leave both ends attached.',
- G:'Keep the gold tab on the strip. Mark the pivots before trimming. Follow the tab curve into A and keep both pieces. Leave the divider recess clear.',
+ G:'Keep the top left corner square. Start A at the top edge, 7.685″ from the left. Retain the level corner beside S1 and the gold tab on the ramp. Leave the divider recess clear.',
  H:'Leave L7 attached to H2. Cut DN through L5N and keep both pieces. Fit the wharf before opening the cap.',
  I:'Cut L5S and T2 as one blank. Cut their shared curve last, keeping the blade on the L5S side. Cut C through L4 and save both pieces.'
 };
 const sheetShort={...names,E:'Yard & NW corner',F:'Peninsula & shelf',H:'Yard & closet',I:'L5S & T2'};
 const sizes=s=>s<'E'?'¾″':'½″', mat=s=>isFoam(s)?'1″ XPS foam':sizes(s)+(s==='C'?' remnant':' plywood');
-const title=id=>foamIds.includes(id)?id.slice(1):id==='Lift'?'B2 lift':id==='L5S'?'L5S + T2':id;
+const title=id=>foamIds.includes(id)?id:id==='Lift'?'B2 lift':id==='L5S'?'L5S + T2':id;
 const all=letter.flatMap(s=>inSheet(s).flatMap(n=>extra(n)?[n,extra(n)]:[n]));
 const colors=[['#b5e3d6','#195e55','#084a41'],['#f6dfaf','#996429','#75481a'],['#c5dff2','#366989','#1f4d6a'],['#dad4ee','#685f89','#51436f']];
 const color=id=>id==='B1'?['#eaedea','#7c8786','#526160']:colors[part(id).ci];
@@ -82,7 +81,7 @@ function sizeLabels(str){
   str.replace(/(\d*)([⅛¼⅜½⅝¾⅞])″/g,(_,n,f)=>inch(+n+frac.indexOf(f)/8))
 }
 const overall=p=>inch(p.w)+' × '+inch(p.h);
-const dimText=n=>n==='FN2'?'57⅞″ × 23⅜″ rough':n==='B2'?'58⅜″ × 41¾″':n==='B1'?'Installed':overall(parts[n]);
+const dimText=n=>n==='S1'?'77.7762″ × 11.675″':n==='L9'?'28.4738″ × 6¾″':n==='FN2'?'57⅞″ × 23⅜″ rough':n==='B2'?'58⅜″ × 41¾″':n==='B1'?'Installed':overall(parts[n]);
 const turn=n=>({FW1:'Right 90°',FW2:'Right 90°',W2:'Left 90°',W3:'Left 90°',L1:'Left 90°',S1:'Left 90°',L9:'Left 90°',H1:'Left 90°',L2:'Left 90°',Cap:'Right 90°',B2:'Flip over'})[n]||'As shown';
 const route=(id,track=trackMode)=>'#'+(letter.includes(id)?'sheet/':['layout','foam'].includes(id)?'':'part/')+id+(track?'/track':'');
 function getRoute() {
@@ -95,14 +94,16 @@ function getRoute() {
 }
 let selected=getRoute(),mode,focusSheet='E',focusPart='H1',q='',zoom=1,reading=false;
 let completed=new Set(ids.filter(id=>sheetOf(id)<'E'));
-const key='hart56e-cutbook-4';
-try{const v=JSON.parse(localStorage.getItem(key));if(Array.isArray(v))completed=new Set(v.filter(id=>ids.includes(id)));}catch(e){}
+const key='hart56k-cutbook-6';
+try{const prev=localStorage.getItem(key)===null;
+const v=JSON.parse(localStorage.getItem(prev?'hart56e-cutbook-4':key));
+if(prev && Array.isArray(v))for(const n of ['S1','L9','S2'])if(v.includes(n))v.splice(v.indexOf(n),1);if(Array.isArray(v))completed=new Set(v.filter(id=>ids.includes(id)));}catch(e){}
 const finished=s=>blanks(s).every(n=>completed.has(n));
 function renderHeader(){
  const brand='<svg class="rails" viewBox="0 0 43 40" fill="none" stroke="currentColor" stroke-width="3.2"><path d="M16 4 5 36M27 4l11 32M11 8h21M8.5 15h26M5 23h33M1 33h41"/></svg>';
  $('#top').innerHTML=`<div class="branding"><a href="${route('E')}" aria-label="HART Railroad cut book">${brand}<span>HART<small>RAILROAD</small></span></a><span class="bookname">Cut book</span></div>
  <nav aria-label="Main">${[['sheets','Cut sheets',focusSheet],['parts','Parts',focusPart],['foam','Foam','F1'],['map','Layout','layout']].map(([m,l,id])=>`<a href="${route(id)}" ${(isFoam(selected)?m==='foam':mode===m)?'aria-current="page"':''} data-tab="${m}">${icon(m,19)}${l}</a>`).join('')}</nav>
- <div class="tools"><span>5.6J track · Rev 5 cuts</span><button class="files" data-do="files" aria-label="Downloads">${icon('download')}<span>Downloads</span></button></div>`;
+ <div class="tools"><span>5.6K track · Rev 6 cuts</span><button class="files" data-do="files" aria-label="Downloads">${icon('download')}<span>Downloads</span></button></div>`;
 }
 const flag=done=>done?`<span class="flag" aria-label="Cut" title="Cut">${icon('tick',14)}</span>`:'';
 function searchPanel(){
@@ -177,16 +178,16 @@ function jointDetail(id){
   <h2>How S2 fits over W2</h2>
   <div class="lap-grid">
    <div><h3>Sheet G · top left</h3>
-    <svg viewBox="-0.65 -2.7 21.6 12.6" role="img" aria-label="The gold tab stays attached to S2. Its curved edge runs into cut A.">
+    <svg viewBox="-0.65 -2.7 21.6 12.6" role="img" aria-label="The gold tab stays on the S2 ramp. Cut A starts at the top edge.">
      ${poly(s.edges,'#c6eadf','#195e55',.09)}${tabArt('S2')}
      <polyline points="${pts(s.cuts[0].points)}" stroke="${red}" stroke-width=".14" fill="none"/>
      ${ln(0,0,tip,0,dgray,.055,'.2 .16')+ln(0,0,0,10,dgray,.055,'.2 .16')}
      ${ln(0,-1.02,tip,-1.02,dgray,.052)+ln(0,-1.32,0,-.25,dgray,.06)+ln(tip,-1.32,tip,-.25,dgray,.06)}
      ${text(3.84,-1.94,inch(tip),.88,700)+text(12.3,-1.7,'S2',1,700,green)}
      ${text(3.75,3.02,'Keep tab',.96,700,'#805000')+ln(6.4,3.0,10.8,1.6,'#805000',.075)+dot(10.8,1.6,.145,'#805000','none',0)}
-     ${text(4.8,7,'Into cut A',.92,700,red)+ln(7.6,heel[1],...heel,dgray,.065,'.18 .12')+dot(...heel,.15,red,'none',0)}
+     ${text(4.8,7,'Cut A',.92,700,red)+ln(7.6,heel[1],...heel,dgray,.065,'.18 .12')+dot(...heel,.15,red,'none',0)}
     </svg>
-    <p>Keep ${inch(heel[0]-tip)} of extra wood along the top. Follow the 33½″ sweep into A. Leave the tab attached.</p></div>
+    <p>Keep both sides of cut A. The square corner stays level beside S1. The gold tab follows the ramp into the W2 foam pocket.</p></div>
    <div><h3>Side view · along the grade</h3>
     <svg viewBox="0 0 340 198" role="img" aria-label="The top of the S2 tab sits flush with the foam above the raised W2 plywood. Cork runs across both.">
      <g transform="rotate(-4 170 95)" stroke-width="1.2" stroke-linejoin="round">
@@ -260,7 +261,7 @@ function render(keep){
  renderHeader();searchPanel();document.title='HART · '+(trackMode?'Track · ':'')+(mode==='foam'?'Foam layout':mode==='map'?'Layout':mode==='sheets'?'Sheet '+selected+' · '+names[selected]:title(selected)+' · '+notes[selected].name);
  const chooser=btn('browse',mode==='parts'?'Browse parts':'Browse sheets','menu','choose');
  $('#main').innerHTML=sizeLabels(chooser+(mode==='foam'?foamLayout():mode==='map'?layout():mode==='sheets'?sheetPage(selected):partPage(selected))+
- '<footer><span>HART Railroad &nbsp; / &nbsp; Neville Island &nbsp; · &nbsp; 5.6J track · Rev 5 cuts</span><span>Inches · Drawings reduced</span></footer>');
+ '<footer><span>HART Railroad &nbsp; / &nbsp; Neville Island &nbsp; · &nbsp; 5.6K track · Rev 6 cuts</span><span>Inches · Drawings reduced</span></footer>');
  $('#main').focus({preventScroll:true});window.scrollTo(0,0);
  if($('.current')){let m=$('.current'),l=$('#library');if(m.offsetTop+m.offsetHeight>l.offsetHeight)l.scrollTop=m.offsetTop-l.offsetHeight/2;}
  if($('#station')){
@@ -302,13 +303,13 @@ function ticks(){
  return a;
 }
 const green='#00684f',red='#b4442c',ink='#284846',dgray='#446365';
-const pos={FW1:[48,12],FN1:[48,35.8],FF:[2.2,26],FW3:[12,24],FN2:[52,11],FW2:[49.75,43.65],N1:[48,11.4],N2:[27,35],W2:[50,8.5],W3:[64,35.8],W1:[12,20],B1:[73,21],B2:[13,32.5],B3:[81,9.5],H1:[31,24],L2:[84,9.25],S4:[39,15.5],L3:[42,41.2],S2:[46,30],H2:[27,28.6],L5N:[86,7.8],Cap:[70.5,38.4],L9:[38,3.25],L5S:[86,41.65],L1:[39.5,3.25],S1:[33,12.8],L4:[19,22.9]};
+const pos={FW1:[48,12],FN1:[48,35.8],FF:[2.2,26],FW3:[12,24],FN2:[52,11],FW2:[49.75,43.65],N1:[48,11.4],N2:[27,35],W2:[50,8.5],W3:[64,35.8],W1:[12,20],B1:[73,21],B2:[13,32.5],B3:[81,9.5],H1:[31,24],L2:[84,9.25],S4:[39,15.5],L3:[42,41.2],S2:[46,30],H2:[27,28.6],L5N:[86,7.8],Cap:[70.5,38.4],L9:[32.24,3.25],L5S:[86,41.65],L1:[39.5,3.25],S1:[38.89,12.8],L4:[19,22.9]};
 function linkShape(n,content,active=true){
  return active?`<a class="region" href="${route(n)}" aria-label="${title(n)} · ${esc(notes[n].name)}"><title>${title(n)} · ${esc(notes[n].name)}</title>${content}</a>`:content
 }
 const trackLabels={
  N1:[40,17],N2:[24,30],W2:[41,6],W1:[17,19],L1:[15,1.9],S1:[8,12],
- L4:[12,21.7],L9:[52,2.0],L3:[27,39],FN1:[39,42],FW1:[36,19],FN2:[50,6],FW2:[65,36]
+ L4:[12,21.7],L9:[42,2.0],L3:[27,39],FN1:[39,42],FW1:[36,19],FN2:[50,6],FW2:[65,36]
 };
 function shape(n,onSheet,unit=1){
  const p=part(n),[bg,outline,tint]=color(n),[x,y]=pos[n];
@@ -1080,7 +1081,7 @@ function snapTrack(e){
 
 function csvFile(){
  const {n,headers,rows,row}=report;let values=[headers,...rows.map(r=>row(r[0],true))].map(a=>a.map(s=>'"'+s.replace(/—/g,'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
- saveAs(new Blob([values],{type:'text/csv'}),(trackMode?'HART-56J-track-':'HART-56J-')+n+'-offsets-inches.csv')
+ saveAs(new Blob([values],{type:'text/csv'}),(trackMode?'HART-56K-track-':'HART-56K-')+n+'-offsets-inches.csv')
 }
 function cutReadout(e){
  const s=$('#drawing');
@@ -1098,7 +1099,7 @@ function placeCutPoint(q){
 function layoutMap(base){
  const list=Object.keys(data.parts).filter(n=>n!=='B1' && (sheetOf(n)<'E')===base);
  let elems='',labs='';
- const xy={N1:[47,12],N2:[123,11],B3:[191,11],W1:[12,44],W2:[12,110],W3:[12,200],B2:[193,73],H1:[74,85],H2:[125,80],L2:[12,12],L3:[84,5.6],L4:[154,5.2],L5N:[200,12],L5S:[201,76],Cap:[107,102],L1:[3.5,72],L9:[3.5,133],S1:[5.9,184],S2:[57,170],S4:[54,199]};
+ const xy={N1:[47,12],N2:[123,11],B3:[191,11],W1:[12,44],W2:[12,110],W3:[12,200],B2:[193,73],H1:[74,85],H2:[125,80],L2:[12,12],L3:[84,5.6],L4:[154,5.2],L5N:[200,12],L5S:[201,76],Cap:[107,102],L1:[3.5,72],L9:[3.5,126.85],S1:[5.9,184],S2:[57,170],S4:[54,199]};
  for(let n of list){
   const p=parts[n],map=point=>installed(n,point);
   let outline=p.edges.map(map);
@@ -1143,7 +1144,7 @@ async function getPDF(name) {
   if (!pdfs[name]) await loadPack(sources[name]);
   if (!pdfs[name]) throw new Error('Pattern not found');
   const bytes = Uint8Array.from(atob(pdfs[name]), ch => ch.charCodeAt(0));
-  saveAs(new Blob([bytes], {type:'application/pdf'}), 'HART-56J-' + name + '.pdf');
+  saveAs(new Blob([bytes], {type:'application/pdf'}), 'HART-56K-' + name + '.pdf');
 }
 
 // Export a fresh page, not a snapshot of the current form, route or progress.
@@ -1159,7 +1160,7 @@ async function offlineBook() {
     if (!response.ok) throw new Error('Styles not available');
     return response.text();
   }));
-  const html = document.implementation.createHTMLDocument('HART Railroad · Cut book');
+  const html = document.implementation.createHTMLDocument('HART 5.6K · Cut book');
   html.documentElement.lang = 'en';
   for (const meta of $$('meta[charset],meta[name="viewport"],meta[name="robots"],meta[name="theme-color"]')) {
     html.head.append(meta.cloneNode(true));
@@ -1175,7 +1176,7 @@ async function offlineBook() {
   script.textContent = '(' + startCutBook.toString() + ')(' + payload + ');';
   html.body.append(script);
   saveAs(new Blob(['<!doctype html>\n', html.documentElement.outerHTML], {type:'text/html;charset=utf-8'}),
-    'HART-56J-Cut-Book.html');
+    'HART-56K-Cut-Book.html');
 }
 
 async function downloadFile(button) {
@@ -1202,7 +1203,8 @@ function saveAs(blob,filename){
  const url=URL.createObjectURL(blob),el=document.createElement('a');el.href=url;el.download=filename;document.body.appendChild(el);el.click();el.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
 }
 function downloads(){
- let items=[['Pivots','Radii and pivot points','Plywood and foam · printable marking guides'],['Plywood-Cuts','Complete cut plan','Overview and sheets A–I · 10 pages'],['Full-Size-Cuts','All full-size patterns','One drawing per sheet · 9 pages']];
+ let items=[['Pivots','Radii and pivot points','Plywood and foam · printable marking guides'],['Plywood-Cuts','Complete cut plan','Overview and sheets A–I · 10 pages'],['Full-Size-Cuts','Main-level full-size patterns','One drawing per sheet · 9 pages']];
+ items.push(['Lower-Level','Lower deck and curved B4 returns','Room plan and pivot marks · 2 pages'],['Lower-Closet-Patterns','B4, B3a and B2a at full size','Lower level · 3 patterns at 1:1']);
  if(['F1','F2','FW1','FW2','W2','T1','S2','foam'].includes(selected))items.unshift(['foam-T1','W2 and W1 foam','Tongue cuts and spacer heights · 2 pages']);
  if(mode==='sheets'&&!isFoam(selected))items.unshift(['sheet-'+selected,'Sheet '+selected,'Letter · dimensions and cutting notes'],['pattern-'+selected,'Sheet '+selected+' at full size','Pattern at 1:1']);
  if(mode==='parts'&&!isFoam(selected)&&selected!=='B1'){
