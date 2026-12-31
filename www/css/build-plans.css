@@ -24,18 +24,12 @@
 .build-plan .sheet { overflow: auto; border: 1px solid var(--rule) }
 .build-plan .sheet :is(img, svg), .track-plan .scenery img { width: 100%; height: auto; display: block }
 .track-plan .sheet svg { padding: .4rem }
-.track-plan .levels section + section { padding: 0; border: 0 }
 .track-plan .levels p { margin: .65rem 0 0 }
 .track-plan #comparison { margin-top: 1.75rem; padding-top: 1.25rem; border-top: 1px solid var(--rule) }
 .track-plan .scenery { max-width: 56rem }
 
 @media screen and (min-width: 42rem) {
   .build-plan .pair { grid-template-columns: repeat(2, minmax(0, 1fr)) }
-}
-@media screen and (min-width: 60rem) {
-  .track-plan .levels { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 0 }
-  .track-plan .levels section { display: grid; grid-template-rows: subgrid; grid-row: span 4; align-items: start }
-  .track-plan .levels .sheet { align-self: stretch; align-content: center }
 }
 @media screen {
   .track-plan .sheet svg { min-width: 32.5rem }
