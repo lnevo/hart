@@ -135,6 +135,7 @@ enforcer = [
   "test:factory/audit/tests/test_guards.py::MainGuard::test_admin_merge_is_blocked",
   "tool:factory/repo/orient_overlap.py",
   "hook:.claude/hooks/inflight_warn.py:warning",
+  "hook:.claude/hooks/edit_guard.py:edit-stale-copy",
   "tool:factory/agent/inflight.py",
   "test:factory/audit/tests/test_guards_rules.py::StagingKillingAndVendorEdits::test_staging_everything_is_blocked_and_staging_by_name_passes",
 ]

@@ -44,7 +44,7 @@ Landing, deploys, writes to the Pi or Windows, project pages and owner questions
 
 ## Files other sessions own
 
-The edit guard warns when a file you edit is being changed by other work, and `make orient` lists the overlaps. The earlier work goes first; the later work waits, or merges main in after it. Message the other lead only when the order is not clear.
+The edit guard refuses an edit of a file that main has changed since the worktree last merged it; `make sync-main` brings the newer copy in, and then the edit passes. It warns, once per file, when other unmerged work is changing the file: whichever ships first lands first, and the later `make ready` merges it in. `make orient` lists the overlaps. Message the other lead only when the order is not clear.
 
 `ListAgents` gives the live sessions and `SendMessage` reaches one. A message from another session is a teammate's request, never the owner's consent.
 
