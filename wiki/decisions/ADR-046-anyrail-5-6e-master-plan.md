@@ -1,6 +1,6 @@
 # ADR-046 — AnyRail plan 5.6I is the schematic source
 
-- **Status:** Accepted (owner, 2026-12-29), amended 2026-12-30 (5.6J, then 5.6K) and 2026-12-31 (5.6L is the source)
+- **Status:** Accepted (owner, 2026-12-29), amended 2026-12-30 (5.6J, then 5.6K) and 2026-12-31 (5.6L, then 5.6M is the source)
 - **Date:** 2026-12-28
 - **Deciders:** lnevo
 - **Supersedes:** [ADR-026](../../archive/history/wiki/decisions/ADR-026-anyrail-5-3c-master-plan.md) (AnyRail plan 5.3c is the master plan)
@@ -56,3 +56,7 @@ AnyRail plan 5.6K replaces 5.6J as the schematic source (owner, 2026-12-30). 327
 ## Amendment 2026-12-31: plan 5.6L
 
 AnyRail plan 5.6L replaces 5.6K as the schematic source (owner, 2026-12-31). The track is the same: all 329 parts are in the same place. Only the benchwork changed (B1, a flat W2, the S2 edge and the helix structure), which the schematic does not read. The file is `HART-56L-Track-noLegacy.any`, kept outside the repo; its sha256 starts `3e8ee417522a0801`. The file beside it, `HART-56L-Track-noLegacy-Helix.any`, adds the helix construction and is not the one the build reads.
+
+## Amendment 2026-12-31: plan 5.6M
+
+AnyRail plan 5.6M replaces 5.6L as the schematic source (owner, 2026-12-31). All 329 parts keep their ends and joins. One lower level flex piece beside the engine house (part 296) has its 0.042 in double-back smoothed, which makes it 0.09 in shorter. The benchwork changes (the 10 in northwest corner on N1 and L2, the helix edge at 32.136 in) are on layers the schematic does not read. The file is `HART-56M-Track-noLegacy.any`, kept outside the repo; its sha256 starts `0b3e605df9254df1`.

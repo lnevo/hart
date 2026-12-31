@@ -1,5 +1,5 @@
 """The schematic-maps plugin's plan reader (`schematic anyplan`, its schematic.anyplan module) on the owner's plans
-5.6L and 5.3c, where they are on this machine (never in CI: the .any files stay private): each committed parts list is
+5.6M and 5.3c, where they are on this machine (never in CI: the .any files stay private): each committed parts list is
 what it reads, each plan has the same runs as the graph built from it, and the checks the owner asked of
 5.3c still hold. The reader's tests on made-up bytes and ends are the plugin's (plugins/schematic-maps/tests)."""
 
@@ -28,16 +28,16 @@ def reader():
     return le_common.plugin_module("anyplan")
 
 
-@unittest.skipUnless(PLAN.exists(), "the owner's plan 5.6L is not on this machine")
+@unittest.skipUnless(PLAN.exists(), "the owner's plan 5.6M is not on this machine")
 class PlanParts(unittest.TestCase):
-    """inputs/parts.json is the plugin's parts list of 5.6L (`schematic anyplan PLAN --parts`), unchanged."""
+    """inputs/parts.json is the plugin's parts list of 5.6M (`schematic anyplan PLAN --parts`), unchanged."""
 
     def test_the_committed_parts_list_is_the_plans(self):
         A = reader()
         self.assertEqual(json.loads((INPUTS / "parts.json").read_text()), A.parts_list(A.read(PLAN)))
 
 
-@unittest.skipUnless(PLAN.exists(), "the owner's plan 5.6L is not on this machine")
+@unittest.skipUnless(PLAN.exists(), "the owner's plan 5.6M is not on this machine")
 class PlanGraphs(unittest.TestCase):
     """Read from the .any file, the plan has the same switch-to-switch runs on each side of the -5 cm cut as the graph in
     inputs/ made from it: lower.json below, main.json above. Each run through the helix is a stub up to the cut."""

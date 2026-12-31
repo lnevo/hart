@@ -101,7 +101,7 @@ def runs(band: Mapping[str, Any], skip: Iterable[str] = ()) -> list[Run]:
 
 def lower_level_lengths(names: Mapping[str, Any], plan_inches: Mapping[str, float] | None = None) -> dict[str, float]:
     """{block: inches} of every lower level block the schematic draws, from block_lengths.csv's plan_in (the AnyRail
-    plan 5.6L, jmri/build/schematic/plan_lengths.py): the plugin cuts a track of several blocks at their
+    plan 5.6M, jmri/build/schematic/plan_lengths.py): the plugin cuts a track of several blocks at their
     plan shares (the Scale track ends in OS Switch 7, which is drawn its turnout's length). BuildError on a drawn
     block with no plan length."""
     plan_inches = plan_lengths() if plan_inches is None else plan_inches
