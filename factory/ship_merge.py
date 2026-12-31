@@ -48,7 +48,7 @@ RUN_FIELDS = "databaseId,status,conclusion,url,headSha"
 FEED_SCRIPT = "www/scripts/build_times_feed.py"
 SITE_SCRIPT = "www/scripts/deploy_hartrailroad.sh"
 LOCK_HELD = 3
-POLL, MERGE_WAIT, REGISTER_WAIT, RUN_WAIT = 15, 3600, 600, 3600
+POLL, MERGE_WAIT, REGISTER_WAIT, RUN_WAIT = 5, 3600, 600, 3600
 
 
 def land_dir() -> Path:

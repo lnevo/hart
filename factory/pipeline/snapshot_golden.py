@@ -93,6 +93,8 @@ RUNNER = "golden"  # why: lane T6a of wiki/projects/timings.md; the step-timings
 
 def covers(globs: Iterable[str], path: str) -> bool:
     # why: a glob, or a plain path that names the file or a folder above it
+    if "/tests/" in path:  # why: no build reads one; test_manifest_scans.py fails when a step loads a module there
+        return False
     return any(path == g or path.startswith(f"{g}/") or so.manifest_base.glob_regex(g).fullmatch(path) for g in globs)
 
 

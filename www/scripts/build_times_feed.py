@@ -384,19 +384,18 @@ def ready_runs(rows: list[list[str]]) -> list[list[list[str]]]:
     return runs
 
 
-def waits_of(group: list[list[str]], waits: list[list[str]]) -> tuple[int, int, int]:
+def waits_of(group: list[list[str]], waits: dict[str, list[list[str]]]) -> tuple[int, int, int]:
     # why: (seconds the run waited, of them to take off the run's step sum, of them to take off its tests row); a run
     # why: with a run= word matches its wait rows by it, and its step rows are net already; an older run matches the
     # why: wait rows of its worktree between its first and last row, the tests row's share up to that row
     def secs(cols: list[str]) -> int:
         return int(float(cols[3])) if cols[3] else 0
 
-    run = next((detail(c)["run"] for c in group if detail(c).get("run")), "")
-    if run:
-        return sum(secs(c) for c in waits if detail(c).get("run") == run), 0, 0
+    if run := run_word(group):
+        return sum(map(secs, waits.get(run, []))), 0, 0
     first, last, place = group[0][0], group[-1][0], group[0][6]
     # why: a wait row with its own run= word belongs to a newer run, never to this one
-    mine = [c for c in waits if len(c) > 6 and c[6] == place and first < c[0] <= last and not detail(c).get("run")]
+    mine = [c for c in waits.get("", []) if len(c) > 6 and c[6] == place and first < c[0] <= last]
     tests = next((c for c in group if c[2] == "tests"), None)
     if tests is None:
         return sum(map(secs, mine)), sum(map(secs, mine)), 0
@@ -405,10 +404,21 @@ def waits_of(group: list[list[str]], waits: list[list[str]]) -> tuple[int, int, 
     return sum(map(secs, mine)), sum(map(secs, mine)), in_tests
 
 
+def waits_by_run(waits: list[list[str]]) -> dict[str, list[list[str]]]:
+    found: dict[str, list[list[str]]] = {}
+    for cols in waits:
+        found.setdefault(detail(cols).get("run", ""), []).append(cols)
+    return found
+
+
+def run_word(group: list[list[str]]) -> str:
+    return next((run for c in group if (run := detail(c).get("run"))), "")
+
+
 def ready_series(rows: list[list[str]]) -> dict[str, list[list]]:
     found: dict[str, list[list]] = {sid: [] for sid, _l, _s in LOCAL_STEPS}
     found["ready-total"], found["ready-wait"] = [], []
-    waits = [c for c in rows if c[1] == "wait" and c[2] in READY_WAITS]
+    waits = waits_by_run([c for c in rows if c[1] == "wait" and c[2] in READY_WAITS])
     golden = golden_steps.ready_rows(rows)
     for group in ready_runs(rows):
         steps = golden_steps.run_steps(group, golden)
