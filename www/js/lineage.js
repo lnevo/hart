@@ -80,7 +80,8 @@
     const jump = byId("page-jump"), lineToggle = byId("line-toggle"), filters = byId("filters");
     const details = byId("details-toggle"), directions = panel.querySelector(".directions"), empty = panel.querySelector(".empty");
     const wrap = page.querySelector(".table-wrap"), key = byId("possible"), split = byId("split-label");
-    const earlier = byId("earlier"), later = byId("later");
+    const earlier = byId("earlier"), later = byId("later"), play = byId("play");
+    const changes = byId("changes"), changesList = byId("changes-list");
     const narrow = window.matchMedia("(max-width: 760px)");
     const groups = all(panel, ".trunk, .lane, .merge").map(prepareGroup);
     const lanes = groups.filter(g => g.id);
@@ -96,6 +97,7 @@
     let years = location.hash === "#years";
     let inspect = null, full = false;
     let stops = [], previous, next;
+    let events = new Map(), timer = null;
 
     function save(update) {
       const url = new URL(location.href);
@@ -155,7 +157,82 @@
         }
         stops = Array.from(changed).sort((a, b) => a - b);
       }
+      updateEvents();
     }
+
+    // What changed in a year, in the chart's own words: a company starts, the first company is broken up, a line
+    // ends. Starts with no recorded year are left out. Map of year -> [{ group, name, text }], in year order.
+    function updateEvents() {
+      const found = [];
+      const add = (at, group, name, text) => {
+        // "1936 · renamed" says the year twice; "30 Oct 1866 · foreclosure" says more than the year.
+        const words = text.replace(/^\d{4} · /, "");
+        found.push([at, { group, name, text: words === name ? "" : words.replace(/^[a-z](?!\.)/, first => first.toUpperCase()) }]);
+      };
+      for (const g of groups.filter(visible)) {
+        for (const c of g.cards) {
+          const before = c.item.previousElementSibling;
+          const note = before?.classList.contains("handoff") ? before.textContent : "";
+          if (!c.el.dataset.from || (note && !/\d{4}/.test(note))) continue;
+          add(+c.el.dataset.from, g, c.name, note || c.el.querySelector(".details p:not(.under)")?.textContent || "");
+        }
+        const end = g.list.querySelector(".lane-end:not(.is-open) .end-note");
+        const to = +g.cards.at(-1).el.dataset.to;
+        if (end && to <= max) add(to, g, "Ended", end.textContent);
+      }
+      const broken = split?.textContent.match(/\d{4}/);
+      if (broken) add(+broken[0], groups[0], groups[0].cards.at(-1).name, split.textContent);
+      events = new Map();
+      for (const [at, event] of found.sort((a, b) => a[0] - b[0])) {
+        if (!events.has(at)) events.set(at, []);
+        events.get(at).push(event);
+      }
+    }
+
+    function changeItem({ group, name, text }) {
+      const item = document.createElement("li");
+      item.style.setProperty("--lane", getComputedStyle(group.el).getPropertyValue("--lane"));
+      for (const [tag, words] of [["span", group.title], ["b", name], ["p", text]]) {
+        if (!words) continue;
+        const part = document.createElement(tag);
+        part.textContent = words;
+        item.append(part);
+      }
+      return item;
+    }
+
+    // The chosen year's changes, or the last ones before it.
+    function paintChanges() {
+      const at = year === null ? undefined : Array.from(events.keys()).findLast(stop => stop <= year);
+      changes.hidden = at === undefined;
+      if (at === undefined) return;
+      byId("changes-year").textContent = at === year ? String(at) : "Last change, " + at;
+      changesList.replaceChildren(...events.get(at).map(changeItem));
+    }
+
+    function stop() {
+      clearTimeout(timer);
+      timer = null;
+      play.classList.remove("playing");
+      play.querySelector("span").textContent = "Play";
+    }
+
+    // One change after another, each up long enough to read. Touching any other control stops it.
+    function step() {
+      const at = Array.from(events.keys()).find(stop => year === null || stop > year);
+      if (at === undefined) return stop();
+      setYear(at, true);
+      const words = changesList.textContent.split(/\s+/).length;
+      timer = setTimeout(step, Math.min(9000, 2200 + 260 * words));
+    }
+
+    play.addEventListener("click", () => {
+      if (timer !== null) return stop();
+      play.classList.add("playing");
+      play.querySelector("span").textContent = "Pause";
+      if (year !== null && year >= Math.max(...events.keys())) year = null;
+      step();
+    });
 
     function updateArrows() {
       previous = year === null ? min : stops.findLast(stop => stop < year);
@@ -240,9 +317,11 @@
         (markedRow?.querySelector("th").textContent || "") : matches.join(". ") || "No marks";
       if (years && markedRow) wrap.scrollTop = markedRow.offsetTop - (wrap.clientHeight - markedRow.offsetHeight) / 2;
       updateArrows();
+      paintChanges();
     }
 
-    function setYear(value) {
+    function setYear(value, playing = false) {
+      if (!playing) stop();
       // Keep a pinned picker in view when replacing a long chart with a short one.
       const top = (years ? yearsPanel : panel).getBoundingClientRect().top;
       const delta = top - picker.getBoundingClientRect().bottom;
@@ -265,6 +344,7 @@
     earlier.addEventListener("click", () => { if (previous != null) setYear(previous); });
     later.addEventListener("click", () => { if (next != null) setYear(next); });
     details.addEventListener("click", () => {
+      stop();
       full = !full;
       paint();
     });
