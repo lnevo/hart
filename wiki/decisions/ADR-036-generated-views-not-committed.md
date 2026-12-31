@@ -47,3 +47,9 @@ The views made from railroad data, and the committed files built from it, are ga
 - The feed is not a `site_views.py` view: it is built from GitHub runs and the local logs, and its older points come from the feed before it. Each build keeps a copy in `~/.cache/hart/build-times/last-feed.json` (`www/scripts/build_times_last.py`) and reads it when the feed file is missing; the first build with no file and no copy starts from the last committed feed in git.
 - The site build copies the newer of the checkout's feed and the kept copy into the build; with neither, the deploy's `rsync --delete` keeps the live copy (`--filter='P /admin/data/build-times.json'`). `serve_portal.py` and `make site-data` copy it into `www/` for the local preview. No page reads `test-timings.json`, so it is not published.
 - **2026-12-26:** the per-test log and `test-timings.json` are gone (rerail W7b); the two mentions above are history.
+
+## Amendment 2026-12-30: the repository guide's generated regions
+
+- **Owner, 2026-12-30:** the generated parts of `www/library/repository-guide.html` leave git. This replaces point 4 and the 2026-12-25 to 29 practice of committing them filled. Every branch that added or removed a file could change the committed counts, and on 2026-12-30 four `make ready` runs failed at the merge on this page.
+- The page stays committed with its prose and its `<!--rg:key-->` markers; each region holds a fixed placeholder (`several` for a count, nothing for a list). The site build fills the built copy from `page-values/` and stops, with the reason, when it cannot. The local preview writes a filled copy into `site-package/` and serves it.
+- The `repo-guide` check fills the page in memory and compares no committed bytes. It still stops on a top-level folder, submodule, layout folder or hartlib module with no description.

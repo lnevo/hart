@@ -138,13 +138,14 @@ class Refresh(unittest.TestCase):
 
 
 class ServePortalStart(unittest.TestCase):
-    def start(self, failed: list[str]) -> tuple[str, str]:
+    def start(self, failed: list[str], guide: list[str] | None = None) -> tuple[str, str]:
         out, err = io.StringIO(), io.StringIO()
         server = mock.Mock()
         server.serve_forever.side_effect = KeyboardInterrupt
         with (
             mock.patch.object(serve_portal.site_views, "preview", return_value=failed) as preview,
             mock.patch.object(serve_portal, "HTTPServer", return_value=server),
+            mock.patch.object(serve_portal, "_fill_guide", return_value=guide or []),
             # why: the test never reads the real feed cache or writes into the real www/
             mock.patch.object(serve_portal.build_times_last, "place", return_value="build-times feed: stub") as place,
             mock.patch.object(sys, "argv", ["serve_portal.py", "0"]),
@@ -166,6 +167,16 @@ class ServePortalStart(unittest.TestCase):
         self.assertIn("Cannot build data/layout-index.json", err)
         self.assertIn("NOT SERVED", err)
         self.assertIn("restart the preview", err)
+
+    def test_the_preview_writes_the_filled_guide_into_the_package(self) -> None:
+        page = serve_portal.repo_guide_page.PAGE_REL
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(serve_portal.site_package, "FOLDER", Path(tmp)):
+                serve_portal.site_package.page_values.write(Path(tmp), ["repository-guide"])  # the package's build
+                self.assertEqual(serve_portal._fill_guide(), [])
+                filled = (Path(tmp) / page).read_text(encoding="utf-8")
+        self.assertIn("<!--rg:folders-->\n                <tr>", filled)
+        self.assertNotIn("<!--rg:folder-count-->several", filled)
 
 
 class PngStamp(unittest.TestCase):

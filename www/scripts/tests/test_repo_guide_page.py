@@ -47,19 +47,18 @@ class RepoGuide(unittest.TestCase):
 
 
 class Cli(unittest.TestCase):
-    def test_check_writes_nothing_and_says_current(self):
+    def test_check_writes_nothing_and_says_it_fills(self):
         with (
             mock.patch.object(rg, "write", side_effect=AssertionError("wrote")),
             mock.patch("sys.stdout", new_callable=io.StringIO) as out,
         ):
             self.assertEqual(0, rg.main(["--check"]))
-        self.assertEqual("repository-guide.html is current\n", out.getvalue())
+        self.assertEqual("repository-guide.html fills from the checkout\n", out.getvalue())
 
-    def test_an_unknown_argument_is_a_usage_error_not_a_write_run(self):
-        for argv in (["--chek"], ["check"], ["--check", "extra"]):
+    def test_no_argument_or_an_unknown_one_is_a_usage_error(self):
+        for argv in ([], ["--chek"], ["check"], ["--check", "extra"]):
             with (
                 self.subTest(argv),
-                mock.patch.object(rg, "write", side_effect=AssertionError("wrote")),
                 mock.patch("sys.stderr", new_callable=io.StringIO) as err,
                 self.assertRaises(SystemExit) as stop,
             ):
@@ -69,21 +68,13 @@ class Cli(unittest.TestCase):
 
     def test_an_error_goes_to_stderr_with_exit_1(self):
         with (
-            mock.patch.object(rg, "write", side_effect=rg.PageError("a &amp; b")),
+            mock.patch.object(rg, "fill", side_effect=rg.PageError("a &amp; b")),
             mock.patch("sys.stdout", new_callable=io.StringIO) as out,
             mock.patch("sys.stderr", new_callable=io.StringIO) as err,
         ):
-            self.assertEqual(1, rg.main([]))
+            self.assertEqual(1, rg.main(["--check"]))
         self.assertEqual("", out.getvalue())
         self.assertEqual("repo_guide_page: a & b\n", err.getvalue())
-
-    def test_a_stale_page_fails_the_check_on_stderr(self):
-        with (
-            mock.patch.object(rg, "fill", return_value="changed"),
-            mock.patch("sys.stderr", new_callable=io.StringIO) as err,
-        ):
-            self.assertEqual(1, rg.main(["--check"]))
-        self.assertIn("is stale", err.getvalue())
 
 
 if __name__ == "__main__":

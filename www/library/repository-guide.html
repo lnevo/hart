@@ -57,7 +57,7 @@
 
       <div class="feature-body">
         <section id="intro" aria-label="Introduction">
-          <p class="lede">The repository is <a href="https://github.com/lnevo/hart">github.com/lnevo/hart</a>. It holds the files for JMRI (Java Model Railroad Interface), which runs the layout, and the desks for CATS (Crandic Automated Traffic System), which the dispatchers use. It also holds the car records, wiring documents, decisions, this website and the scripts that build and check the files. <!--rg:submodule-count-cap-->Seven<!--/rg--> smaller repositories are attached as submodules. The layout computers get their files from the repository. Neither holds a git copy of it.</p>
+          <p class="lede">The repository is <a href="https://github.com/lnevo/hart">github.com/lnevo/hart</a>. It holds the files for JMRI (Java Model Railroad Interface), which runs the layout, and the desks for CATS (Crandic Automated Traffic System), which the dispatchers use. It also holds the car records, wiring documents, decisions, this website and the scripts that build and check the files. <!--rg:submodule-count-cap-->Several<!--/rg--> smaller repositories are attached as submodules. The layout computers get their files from the repository. Neither holds a git copy of it.</p>
         </section>
 
         <section id="overview" aria-labelledby="h-overview">
@@ -66,13 +66,13 @@
           <figure>
             <svg class="repo-svg" viewBox="0 0 480 410" role="img" aria-labelledby="repo-o-t repo-o-d">
               <title id="repo-o-t">How the repository connects to everything else</title>
-              <desc id="repo-o-d">At the top, <!--rg:submodule-count-->seven<!--/rg--> submodules, pinned by commit, feed the hart repository, where the master copy is kept. Deploy arrows lead from it to the layout Pi (JMRI, CATS, MQTT broker, live STS), a second computer (JMRI, CATS, LCOS bridge) and the website. A dashed arrow from the Pi back to the repository shows the pulls: Stores, sessions and STS backups.</desc>
+              <desc id="repo-o-d">At the top, <!--rg:submodule-count-->several<!--/rg--> submodules, pinned by commit, feed the hart repository, where the master copy is kept. Deploy arrows lead from it to the layout Pi (JMRI, CATS, MQTT broker, live STS), a second computer (JMRI, CATS, LCOS bridge) and the website. A dashed arrow from the Pi back to the repository shows the pulls: Stores, sessions and STS backups.</desc>
               <defs>
                 <marker id="repo-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
                 <marker id="repo-arr-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head-b" d="M0,0 L10,5 L0,10 z"/></marker>
               </defs>
               <rect class="sub" x="90" y="10" width="300" height="56" rx="6"/>
-              <text class="t-b" x="240" y="34" text-anchor="middle"><!--rg:submodule-count-cap-->Seven<!--/rg--> submodules · external/</text>
+              <text class="t-b" x="240" y="34" text-anchor="middle"><!--rg:submodule-count-cap-->Several<!--/rg--> submodules · external/</text>
               <text class="t-s" x="240" y="54" text-anchor="middle">their own repositories, pinned by commit</text>
               <path class="line" d="M240,66 L240,100" marker-end="url(#repo-arr)"/>
               <rect class="core" x="40" y="104" width="400" height="104" rx="8"/>
@@ -112,22 +112,11 @@
 
         <section id="folders" aria-labelledby="h-folders">
           <h2 id="h-folders"><span class="num">02</span>The top-level folders</h2>
-          <p>There are <!--rg:folder-count-->eleven<!--/rg--> top-level folders, each with one purpose.</p>
+          <p>There are <!--rg:folder-count-->several<!--/rg--> top-level folders, each with one purpose.</p>
           <div class="table-wrap">
             <table class="roster">
               <thead><tr><th>Folder</th><th>What it holds</th></tr></thead>
               <tbody><!--rg:folders-->
-                <tr><td><code>jmri/</code></td><td>The layout's JMRI files: the tables file, the Operations Pro files, the layout data, and the scripts that build and check them. Also the icons and web pages JMRI uses.</td></tr>
-                <tr><td><code>cats/</code></td><td>The CATS dispatcher desks only: the CTC and ABS desks built from the schematic, their scripts, and the reference panels they were modelled on.</td></tr>
-                <tr><td><code>ops/</code></td><td>Operations: the car repository and its tools (<code>ops/hart-ops/</code>), station maps, car-card intake batches, and runbooks for the parts that run outside JMRI.</td></tr>
-                <tr><td><code>docs/</code></td><td>Every document written for the railroad: wiring, CTC, benchwork, JMRI notes and the crew publications. A check makes sure each one opens with a one-line summary.</td></tr>
-                <tr><td><code>www/</code></td><td>The source of this website and the scripts that build and publish it.</td></tr>
-                <tr><td><code>tools/</code></td><td>Repository-wide tools: the shared library, the AnyRail plan reader, the schematic and panel builders, host and deploy scripts, MQTT helpers and the LCOS mimic.</td></tr>
-                <tr><td><code>factory/</code></td><td>The tools that check and run this repository: the checks, the CI jobs, the status portal and the repo tools.</td></tr>
-                <tr><td><code>external/</code></td><td>The seven submodules, and the STS data folder.</td></tr>
-                <tr><td><code>wiki/</code></td><td>Decision records, one page per active project, the report cards, the owner's standing rulings, and one page per pipeline.</td></tr>
-                <tr><td><code>media/</code></td><td>Photos, video and research material. Kept with the master copy and left out of git.</td></tr>
-                <tr><td><code>archive/</code></td><td>Retired files, kept for reference, grouped into <code>code/</code>, <code>data/</code> and <code>history/</code>. Nothing in it runs.</td></tr>
               <!--/rg--></tbody>
             </table>
           </div>
@@ -151,7 +140,7 @@
                 <tr><td>Main and upper level JMRI names and their physical devices</td><td><code>build_device_map.py</code> builds these rows of the device master from the schematic.</td><td>Tables, both desks and the schematic. JMRI uses internal devices named for each switch, block and mast. The map links them to planned field devices. Those links are still drafts.</td></tr>
                 <tr><td>Lower level devices and masts</td><td>Desk codes in the schematic folder's <code>stations.csv</code> group stations into desk areas. Device rows take their wiring from <code>wiring.csv</code>. Rule ADR-024 places the masts. <code>build_device_map.py</code> writes their rows in the device master. <code>build_masts.py</code> copies them to <code>masts.csv</code>. <code>check_device_master.py --check</code> compares them with <code>tables.xml</code>.</td><td>The Layout Editor panel, signals and both desks</td></tr>
                 <tr><td>Fleet</td><td><code>ops/hart-ops/data/image_metadata.csv</code></td><td>Car cards, the STS traffic simulator, the Operations Pro roster and photo pages</td></tr>
-                <tr><td>Operations Pro setup</td><td><!--rg:ops-count-->six<!--/rg--> files in <code>jmri/layouts/hart/operations/</code></td><td>Each JMRI computer</td></tr>
+                <tr><td>Operations Pro setup</td><td><!--rg:ops-count-->several<!--/rg--> files in <code>jmri/layouts/hart/operations/</code></td><td>Each JMRI computer</td></tr>
                 <tr><td>Car locations and loads</td><td>The live STS database on the Pi</td><td>JMRI Operations Pro gets a one-way update after each step.</td></tr>
               </tbody>
             </table>
@@ -166,13 +155,6 @@
             <table class="roster">
               <thead><tr><th>Folder</th><th>What it holds</th></tr></thead>
               <tbody><!--rg:layout-tree-->
-                <tr><td><code>output/</code></td><td><code>tables.xml</code>, the one tables file, with its panels in it</td></tr>
-                <tr><td><code>data/</code></td><td>The device master, switch files, block lengths, control points, the schematic's inputs, and HART's settings for the STS-to-JMRI refresh</td></tr>
-                <tr><td><code>operations/</code></td><td>The six Operations Pro files</td></tr>
-                <tr><td><code>roster/</code></td><td>The DecoderPro roster: roster.xml and one entry file per loco, which the deploy installs on every host</td></tr>
-                <tr><td><code>scripts/</code></td><td>33 scripts: most build, repair and check the tables where the master copy is, and some run inside JMRI</td></tr>
-                <tr><td><code>parked/</code></td><td>The Entry/Exit, Dispatcher System and USS CTC data kept out of the active tables while those features are parked, with the USS CTC icons and guide and the Dispatcher System's options and train files (parked since the helix-join release, November 2026)</td></tr>
-                <tr><td><code>anyrail/</code></td><td>The AnyRail export the first panels were built from, kept for reference. The schematic now reads the plan itself (see <a href="#owners">Where each fact lives</a>)</td></tr>
               <!--/rg--></tbody>
             </table>
           </div>
@@ -182,7 +164,7 @@
 
         <section id="hartlib" aria-labelledby="h-hartlib">
           <h2 id="h-hartlib"><span class="num">05</span>Shared code</h2>
-          <p>The scripts share a small library, <code>hartlib</code>, in <code>tools/hartlib/</code>. It has <!--rg:hartlib-main-count-->four<!--/rg--> main parts.</p>
+          <p>The scripts share a small library, <code>hartlib</code>, in <code>tools/hartlib/</code>. It has <!--rg:hartlib-main-count-->several<!--/rg--> main parts.</p>
           <ul>
           <li><b><code>paths</code></b> locates files such as the tables and device master in the script's own working copy.</li>
           <li><b><code>tables</code></b> reads and saves <code>tables.xml</code>. Without an edit, it writes back the same bytes JMRI wrote. An edit to one sensor shows up as just that change. It also handles details such as each block appearing twice.</li>
@@ -191,25 +173,18 @@
           </ul>
           <details>
             <summary>The other parts, for narrower jobs</summary>
-            <p><!--rg:hartlib-other-->the DCC group of a JMRI comment, the device master, its dictionary and its checks, each device's ID, taken from the track plan rather than its name, what a build changes in the device master: new, gone and renamed devices, the owner's track names, kept by ID, and how they reach the schematic drawing, each plan switch's number, found by the switch's position in the track plan, the permanent number of every switch, mast and block, which no rename changes, the template and the other parts the generated tables.xml is built from, the split of a pulled PanelPro Store back into the template and the device master, the CATS desk conventions, the parked features, the edits to a JMRI profile: startup actions, window sizes and preferences, the main and upper levels' device names, their control-point masts, the station maps' revision, the schematic's layer files, a section per sheet, which track plan file the tools read, its version and its levels' names, the schematic's bands and the Layout Editor panel named from each, the station tracks of JMRI's Dispatcher System, the physical wiring source (wiring.csv), the main and upper blocks' JMRI numbers, from block_numbering.csv, the lamps JMRI can show on each signal head, the owner's hand lists: block overrides, main lines and the parked USS board, the railroad names in the data masters and the list of tables in code that hold railroad data, which device each piece of the drawing is, keyed by device ID, the pace of the panel and schematic films, a page's picture at desktop and phone width, and the Chrome it runs, an atomic file write and the list of tracked files, a sha256 key for any inputs, a deletable local cache and the committed sha256 list, the checkout a script sits in, and the repo folders it imports from, the Operations Pro rosters' cars, engines and trains, the signal coordinator script and the modules it loads, the stations and control points by id, as the devices and masts name them, the CATS desks' occupancy bindings, each block by its ID, each block's plan length and measured length, and the operating length the Dispatcher takes, the error classes every hartlib reader raises, the layout's levels (1, 2, 3) and their one parser, the typed keys that pair a Store's items with the template's, the device master's row checks, the switch list's rows, read and checked, the wiring source's rows, read and checked, the native SML QA's steps and the lower level devices they drive, the CC waybill label pairs on hand per STS shipment and the waybill cards by card id<!--/rg-->.</p>
+            <p><!--rg:hartlib-other-->several narrower modules<!--/rg-->.</p>
           </details>
           <p>Each script looks up through its parent folders for the library. It can move without an edit, and each working copy uses its own library. An installed copy would be shared across changes.</p>
         </section>
 
         <section id="submodules" aria-labelledby="h-submodules">
           <h2 id="h-submodules"><span class="num">06</span>Submodules</h2>
-          <p>A submodule is a git repository inside another. The hart repository records a commit, or saved version, for each of its <!--rg:submodule-count-->seven<!--/rg--> public submodules under <code>external/</code>. <code>git clone --recurse-submodules</code> puts them at those versions, as does <code>make submodules</code> after a pull.</p>
+          <p>A submodule is a git repository inside another. The hart repository records a commit, or saved version, for each of its <!--rg:submodule-count-->several<!--/rg--> public submodules under <code>external/</code>. <code>git clone --recurse-submodules</code> puts them at those versions, as does <code>make submodules</code> after a pull.</p>
           <div class="table-wrap">
             <table class="roster">
               <thead><tr><th>Folder</th><th>What it is</th><th>How it connects</th></tr></thead>
               <tbody><!--rg:submodules-->
-                <tr><td><code>lcos-bridge/</code></td><td>Firmware for the Arduino that listens to the LCOS radio nodes, and the bridge that turns their messages into MQTT</td><td>The bridge runs on the second computer and publishes to the broker on the Pi</td></tr>
-                <tr><td><code>sts-docker/</code></td><td>The STS traffic simulator packaged to run in Docker</td><td>The Pi runs its release build as the live STS; a test copy runs beside the master copy</td></tr>
-                <tr><td><code>sts-plugins/</code></td><td>Addons for STS: the track scale, coke orders, the JMRI refresh and HART's own settings</td><td>Built into the STS image</td></tr>
-                <tr><td><code>sts-helpers/</code></td><td>Seeding, warm starts and switch lists for STS</td><td>Run beside the master copy, fed from the car repository</td></tr>
-                <tr><td><code>model-railroad-skills/</code></td><td>Skills and plugins for AI coding agents: JMRI panels, signals, MQTT, CATS, STS, Operations Pro, car cards and the schematic drawing</td><td>Installed into the AI tools; the schematic plugin draws the panels and desks</td></tr>
-                <tr><td><code>jmri-cs105-roster-sync/</code></td><td>Copies the JMRI roster into the TCS CS-105 command station</td><td>Run from <code>ops/hart-ops/bin/</code> after a roster change</td></tr>
-                <tr><td><code>crew-call/</code></td><td>Coordinates the people at an operating session: sessions, answers by link, roster, contacts and sign-up</td><td>Served at <code>/sessions/</code> with HART's overlay from <code>ops/crew-call/</code></td></tr>
               <!--/rg--></tbody>
             </table>
           </div>

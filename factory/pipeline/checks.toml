@@ -52,8 +52,6 @@ docs_only = true
 inputs = [
   "jmri/layouts/hart/output/tables.xml",
   "www/scripts/repo_guide_submodules.csv",
-]
-outputs = [
   "www/library/repository-guide.html",
 ]
 

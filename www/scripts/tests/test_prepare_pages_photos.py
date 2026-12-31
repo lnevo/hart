@@ -292,10 +292,11 @@ class RefillFailures(unittest.TestCase):
                 build._refresh_tables_page(root)
             return out.getvalue()
 
-    def test_repo_guide_failures_are_warnings(self):
+    def test_a_repo_guide_failure_stops_the_build_with_its_reason(self):
         for exc in (build.repo_guide_page.PageError("stale"), subprocess.CalledProcessError(1, "git"), OSError("disk")):
             with self.subTest(exc=type(exc).__name__):
-                self.assertIn("WARNING: repository guide not refilled", self.run_refresh(guide=exc))
+                with self.assertRaisesRegex(build.PortalBuildError, "^repository guide not filled: "):
+                    self.run_refresh(guide=exc)
 
     def test_jmri_additions_failures_are_warnings(self):
         for exc in (build.jmri_additions_page.PageError("stale"), OSError("disk"), ValueError("bad")):
