@@ -5,9 +5,7 @@ import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote
 
-from hartlib.layout.levels import ALL_LEVELS, LOWER, SHORT_NAMES as LEVEL
 from portal_nojs_crew import esc
 
 DIFF_REL = Path("library/lcos-differences.html")
@@ -16,7 +14,6 @@ GUIDE_REL = Path("library/opspro-showcase-guide.html")
 GUIDE_MD = Path("library/opspro-showcase-guide.md")
 DATA_REL = "data/lcos-sheets.json"
 
-RANK = {"Clear": 0, "Approach": 1, "Stop": 2}
 TYPE_TEXT = {
     "two-searchlight": "Two searchlight heads, high.",
     "one-searchlight": "One searchlight head, high.",
@@ -26,138 +23,31 @@ TYPE_TEXT = {
 ROLE_NAME = {"T": "Top", "B": "Bottom", "S": "Single head"}
 
 
-def _enc(s: str) -> str:
-    return quote(s, safe="!~*'()")
-
-
-def differing(h: dict) -> list[dict]:
-    rows = []
-    for r in h.get("routes") or []:
-        for c in ("next_clear", "next_stop"):
-            j, x = (r.get("jmri") or {}).get(c), (r.get("lcos") or {}).get(c)
-            if not j or not x or j.get("head") == x:
-                continue
-            rows.append(
-                {
-                    "dest": r["dest"],
-                    "cond": c,
-                    "jasp": j.get("aspect"),
-                    "j": j.get("head"),
-                    "l": x,
-                    "dropped": r.get("dropped"),
-                    "f": "p" if RANK[x] < RANK[j["head"]] else "c",
-                }
-            )
-    return rows
-
-
-def _lamp(a: object, sub: object) -> str:
-    return (
-        f'<td class="l"><span class="lamp {esc(a)}" role="img" aria-label="{esc(a)}"></span>'
-        f"<small>{esc(sub)}</small></td>"
-    )
-
-
-def _situation(r: dict) -> str:
-    bump = r["dest"].startswith("Bumper ")
-    s = (
-        "next signal clear"
-        if r["cond"] == "next_clear"
-        else ("at the bumper (counts as Stop)" if bump else "next signal at Stop")
-    )
-    if r["dropped"]:
-        s += "; LCOS cannot keep this route for this head"
-    dest = re.sub(r"^Mast ", "", r["dest"])
-    return f'<td class="sit"><b>To {esc(dest)}</b><span>{esc(s)}</span></td>'
-
-
-def _card(h: dict) -> str:
-    c = h["compare"]
-    href = "lcos-sheets.html#" + _enc("|".join([h.get("node") or "", h["mast"], h["id"]]))
-    body = "".join(
-        f'<tr class="{r["f"]}">{_situation(r)}{_lamp(r["j"], r["jasp"])}{_lamp(r["l"], r["l"])}'
-        f'<td class="f">{"less restrictive" if r["f"] == "p" else "more cautious"}</td></tr>'
-        for r in h["rows"]
-    )
-    notes = ""
-    if h.get("differences"):
-        notes = '<ul class="lcd-notes">' + "".join(f"<li>{esc(d['text'])}</li>" for d in h["differences"]) + "</ul>"
-    lvl = LEVEL.get(h.get("level") or 0, "")
-    where = f" · {esc(h['node'])}" if h.get("node") else ""
-    return (
-        f'<div class="lcd-card"><div class="lcd-hd"><h4><a href="{esc(href)}">{esc(h["id"])}</a></h4>'
-        f"<span>{esc(lvl)}{where} · {c['match']} of {c['cases']} match</span></div>"
-        f'<div class="lcd-scroll" role="region" aria-label="{esc(h["id"])}" tabindex="0">'
-        '<table><thead><tr><th>Route and situation</th><th class="l">JMRI</th>'
-        '<th class="l">LCOS</th><th><span class="sr-only">Restriction</span></th></tr></thead><tbody>'
-        f"{body}</tbody></table></div>{notes}</div>"
-    )
-
-
-def _by_level(heads: list[dict]) -> str:
-    if not heads:
-        return '<p class="lcd-empty">None.</p>'
-    out = ""
-    for lv in ALL_LEVELS:
-        hs = [h for h in heads if h.get("level") == lv]
-        if hs:
-            out += (
-                f'<section><h3 class="lcd-lvl">{esc(LEVEL[lv])}</h3>'
-                f'<div class="lcd-grid">{"".join(_card(h) for h in hs)}</div></section>'
-            )
-    return out
-
-
 _DIFF_FROM = re.compile(r'<noscript><p class="lcd-empty">This page needs JavaScript\.</p></noscript>\s*', re.S)
 _DIFF_BODY = re.compile(r'(<div class="lcd-figs" id="lcd-figs">.*?<div id="lcd-more"></div>)', re.S)
 _DIFF_SRC = '<span id="lcd-src"></span>'
 
 
-def render_differences(text: str, data: dict) -> str | None:
+def render_differences(text: str, drawn: dict) -> str | None:
+    """drawn is what the page's own script writes (portal_nojs_crew.draw)."""
     if not _DIFF_FROM.search(text) or not _DIFF_BODY.search(text) or _DIFF_SRC not in text:
         return None
-    tot = {"cases": 0, "match": 0, "less": 0, "more": 0}
-    heads = []
-    for h in data["heads"]:
-        c = h["compare"]
-        tot["cases"] += c["cases"]
-        tot["match"] += c["match"]
-        tot["less"] += c["less_restrictive"]
-        tot["more"] += c["more_cautious"]
-        rows = differing(h)
-        if rows:
-            heads.append({**h, "rows": rows})
-    less = [h for h in heads if any(r["f"] == "p" for r in h["rows"])]
-    more = [h for h in heads if not any(r["f"] == "p" for r in h["rows"])]
-    figs = (
-        f'<div class="lcd-figs"><div><b>{tot["match"]}/{tot["cases"]}</b><span>cases match</span></div>'
-        f'<div class="o"><b>{tot["less"]}</b><span>less restrictive</span></div>'
-        f"<div><b>{tot['more']}</b><span>more cautious</span></div>"
-        f"<div><b>{len(heads)}</b><span>heads with a case that differs</span></div></div>"
-    )
-    if less:
-        names = ", ".join(re.sub(r"^Mast ", "", h["id"]) for h in less)
-        note = f"{names}: a less restrictive lamp than JMRI shows, in the rows on orange." + (
-            "" if any(h.get("level") == LOWER for h in less) else " The lower level has none."
-        )
-    else:
-        note = "No head shows a less restrictive lamp than JMRI."
+    if drawn["errors"]:
+        raise ValueError("; ".join(drawn["errors"]))
+    html, words = drawn["html"], drawn["text"]
     static = (
         "<noscript><style>.lcd-js { display: none; }</style>"
-        f'{figs}<h2>LCOS beyond JMRI</h2><p class="note">{esc(note)}</p>{_by_level(less)}'
+        f'<div class="lcd-figs">{html["lcd-figs"]}</div>'
+        f'<h2>LCOS beyond JMRI</h2><p class="note">{esc(words["lcd-lessnote"])}</p>{html["lcd-less"]}'
         '<h2>LCOS more cautious than JMRI</h2><p class="lede">A safe difference: the head shows a lower aspect than '
         "the dispatcher's panel. Mostly a diverging route where LCOS gives yellow and JMRI Diverging Clear, or a route "
-        f"LCOS cannot keep for this head and holds at red.</p>{_by_level(more)}</noscript>"
+        f"LCOS cannot keep for this head and holds at red.</p>{html['lcd-more']}</noscript>"
     )
     m = _DIFF_BODY.search(text)
     assert m is not None
     new = text[: m.start()] + static + '<div class="lcd-js">' + m.group(0) + "</div>" + text[m.end() :]
     new = _DIFF_FROM.sub("", new, count=1)
-    return new.replace(
-        _DIFF_SRC,
-        f'<span id="lcd-src">From the signal twin\'s stored run of {esc(data["snapshot"]["date"])}.</span>',
-        1,
-    )
+    return new.replace(_DIFF_SRC, f'<span id="lcd-src">{esc(words["lcd-src"])}</span>', 1)
 
 
 def cmp_text(c: dict | None) -> str:
@@ -283,170 +173,36 @@ def render_sheets(text: str, data: dict) -> str | None:
     )
 
 
-def _inline(s: str) -> str:
-    codes: list[str] = []
-
-    def keep(m: re.Match) -> str:
-        codes.append(f"<code>{m.group(1)}</code>")
-        return f"\x00{len(codes) - 1}\x00"
-
-    s = re.sub(r"`([^`]+)`", keep, esc(s))
-    s = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s)
-    return re.sub(r"\x00(\d+)\x00", lambda m: codes[int(m.group(1))], s)
-
-
-def _cells(line: str) -> list[str]:
-    return [c.strip() for c in re.sub(r"\|\s*$", "", re.sub(r"^\s*\|", "", line)).split("|")]
-
-
-def _is_row(line: str) -> bool:
-    return bool(re.match(r"^\s*\|.*\|\s*$", line))
-
-
-def _is_sep(line: str) -> bool:
-    return bool(re.match(r"^\s*\|[\s:|-]+\|\s*$", line))
-
-
-_ITEM = re.compile(r"^\s*(\d+\.|-)\s+")
-
-
-_HEADING = re.compile(r"^(#{1,3})\s+(.*)$")
-_RULE = re.compile(r"^-{3,}\s*$")
-
-
-def _md_heading(m: re.Match, ids: dict[str, int]) -> str | None:
-    level, t = len(m.group(1)), m.group(2).strip()
-    if level == 1:
-        return None
-    slug = re.sub(r"[^a-z0-9]+", "-", t.replace("`", "").lower()).strip("-")
-    ids[slug] = ids.get(slug, 0) + 1
-    ident = "md-" + slug + (f"-{ids[slug]}" if ids[slug] > 1 else "")
-    return f'<h{level} id="{ident}">{_inline(t)}</h{level}>'
-
-
-def _table_at(lines: list[str], i: int) -> bool:
-    return _is_row(lines[i]) and i + 1 < len(lines) and _is_sep(lines[i + 1])
-
-
-def _md_table(lines: list[str], i: int) -> tuple[str, int]:
-    head, rows = _cells(lines[i]), []
-    i += 2
-    while i < len(lines) and _is_row(lines[i]):
-        rows.append(_cells(lines[i]))
-        i += 1
-    html = (
-        '<div class="table-wrap"><table class="roster"><thead><tr>'
-        + "".join(f"<th>{_inline(c)}</th>" for c in head)
-        + "</tr></thead><tbody>"
-        + "".join("<tr>" + "".join(f"<td>{_inline(c)}</td>" for c in r) + "</tr>" for r in rows)
-        + "</tbody></table></div>"
-    )
-    return html, i
-
-
-def _md_list(lines: list[str], i: int) -> tuple[str, int]:
-    ordered = bool(re.match(r"^\s*\d+\.", lines[i]))
-    items: list[str] = []
-    while i < len(lines) and _ITEM.match(lines[i]):
-        items.append(_ITEM.sub("", lines[i], count=1))
-        i += 1
-        while i < len(lines) and lines[i].strip() and re.match(r"^\s{2,}\S", lines[i]) and not _ITEM.match(lines[i]):
-            items[-1] += " " + lines[i].strip()
-            i += 1
-    tag = "ol" if ordered else "ul"
-    return f"<{tag}>" + "".join(f"<li>{_inline(x)}</li>" for x in items) + f"</{tag}>", i
-
-
-def _md_paragraphs(lines: list[str], i: int) -> tuple[list[str], int]:
-    para: list[str] = []
-    while (
-        i < len(lines)
-        and lines[i].strip()
-        and not re.match(r"^#{1,3}\s", lines[i])
-        and not _RULE.match(lines[i])
-        and not _ITEM.match(lines[i])
-        and not _table_at(lines, i)
-    ):
-        para.append(lines[i].strip())
-        i += 1
-    out: list[str] = []
-    cur: list[str] = []
-    for p in para:
-        if re.match(r"^\*\*[^*]+\*\*", p) and cur:
-            out.append(f"<p>{_inline(' '.join(cur))}</p>")
-            cur = []
-        cur.append(p)
-    if cur:
-        out.append(f"<p>{_inline(' '.join(cur))}</p>")
-    return out, i
-
-
-def md_to_html(text: str) -> str:
-    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-    out: list[str] = []
-    ids: dict[str, int] = {}
-    i = 0
-    while i < len(lines):
-        ln = lines[i]
-        if not ln.strip():
-            i += 1
-        elif m := _HEADING.match(ln):
-            i += 1
-            if heading := _md_heading(m, ids):
-                out.append(heading)
-        elif _RULE.match(ln):
-            out.append("<hr>")
-            i += 1
-        elif _table_at(lines, i):
-            table, i = _md_table(lines, i)
-            out.append(table)
-        elif _ITEM.match(ln):
-            listing, i = _md_list(lines, i)
-            out.append(listing)
-        else:
-            paras, i = _md_paragraphs(lines, i)
-            out += paras
-    return "\n".join(out)
-
-
 _GUIDE_BODY = '<div class="walk-body" id="walk-body"><p>Loading the walkthrough&hellip;</p></div>'
 
 
-def render_guide(text: str, md: str) -> str | None:
+def render_guide(text: str, body: str) -> str | None:
+    """body is the guide as js/md-view.js draws it."""
     if _GUIDE_BODY not in text or "#walk-body { display: none; }" in text:
         return None
     static = (
         "<noscript><style>.walk-tools, #goals, #walk-body { display: none; }</style>"
-        f'<div class="walk-body">{md_to_html(md)}</div></noscript>'
+        f'<div class="walk-body">{body}</div></noscript>'
     )
     return text.replace(_GUIDE_BODY, _GUIDE_BODY + static, 1)
 
 
-def add_pages(dest: Path) -> list[str]:
+def add_pages(dest: Path, drawn: dict[str, dict]) -> list[str]:
     done = []
-    jobs: list[tuple[Path, Callable[[str, Any], str | None], str | None]] = [
-        (DIFF_REL, render_differences, DATA_REL),
-        (SHEETS_REL, render_sheets, DATA_REL),
-        (GUIDE_REL, render_guide, None),
+    jobs: list[tuple[Path, Path, Callable[[str], str | None]]] = [
+        (DIFF_REL, Path(DATA_REL), lambda text: render_differences(text, drawn[DIFF_REL.as_posix()])),
+        (SHEETS_REL, Path(DATA_REL), lambda text: render_sheets(text, _data(dest))),
+        (GUIDE_REL, GUIDE_MD, lambda text: render_guide(text, drawn[GUIDE_MD.as_posix()]["html"]["md"])),
     ]
-    for rel, render, data_rel in jobs:
+    for rel, src, render in jobs:
         page = dest / rel
         if not page.is_file():
             continue
-        text = page.read_text(encoding="utf-8")
+        if not (dest / src).is_file():
+            print(f"WARNING: no static content for {rel.as_posix()}: {src.as_posix()} is missing")
+            continue
         try:
-            if data_rel:
-                src = dest / data_rel
-                if not src.is_file():
-                    print(f"WARNING: no static content for {rel.as_posix()}: {data_rel} is missing")
-                    continue
-                new = render(text, json.loads(src.read_text(encoding="utf-8")))
-            else:
-                src = dest / GUIDE_MD
-                if not src.is_file():
-                    print(f"WARNING: no static content for {rel.as_posix()}: {GUIDE_MD.as_posix()} is missing")
-                    continue
-                new = render(text, src.read_text(encoding="utf-8"))
+            new = render(page.read_text(encoding="utf-8"))
         except (KeyError, TypeError, IndexError, ValueError) as e:
             print(f"WARNING: no static content for {rel.as_posix()}: its data has no {e!r}")
             continue
@@ -456,3 +212,7 @@ def add_pages(dest: Path) -> list[str]:
         page.write_text(new, encoding="utf-8")
         done.append(rel.as_posix())
     return done
+
+
+def _data(dest: Path) -> Any:
+    return json.loads((dest / DATA_REL).read_text(encoding="utf-8"))

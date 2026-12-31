@@ -1,6 +1,6 @@
 // Session paperwork: crew sheets, YM-01, DS-01, station maps, TT-23, colors, EQ-01, spot sheets.
 // Every page is a thin HTML shell that calls HARTCrew.page(kind, id); the content lives in data/crew.json.
-// The build draws each page's no-JavaScript copy with this file (scripts/build_crew_static.js); test: tests/crew_pages_test.js.
+// The build draws each page's no-JavaScript copy with this file (scripts/build_static.js); test: tests/crew_pages_test.js.
 (function () {
   "use strict";
   let data = null;
@@ -781,7 +781,7 @@
       if (location.hash === "#print") printWhenReady();
     } catch (err) {
       console.error(err);
-      // The built page carries the sheet as plain HTML (data-static, scripts/build_crew_static.js): keep it.
+      // The built page carries the sheet as plain HTML (data-static, scripts/build_static.js): keep it.
       if (root && !(root.hasAttribute && root.hasAttribute("data-static"))) {
         HARTOps.renderError(root, {
           what: "this sheet",

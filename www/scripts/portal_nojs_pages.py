@@ -1,6 +1,7 @@
 """Stage 7b, About, Prototype, Articles, lineage charts and the Layout Explorer as plain HTML.
 
-about/ draws its sections from data/about.json, history/ and articles/ their links from data/articles.json, plants/ and railroads/
+about/ draws its sections from data/about.json, history/ and articles/ their links from data/articles.json (the articles
+cards are what the page's own script writes, run under node), plants/ and railroads/
 their charts from data/plants-lineage.json and data/chartiers-lineage.json, and layout/ its map from
 data/layout-index-cats.json (js/layout-explorer.js). The lineage script filters the built chart in place.
 Other page scripts can redraw their content. A failed JSON load keeps the static copy instead of the error box.
@@ -167,50 +168,32 @@ def render_history(text: str, data: dict, base: str = "../") -> str | None:
     return _READING.sub(lambda m: m.group(1) + "".join(rows) + m.group(2), text, count=1)
 
 
-def render_articles(text: str, data: dict, base: str = "../") -> str | None:
+def render_articles(text: str, drawn: dict) -> str | None:
+    """drawn is what the page's own script writes (portal_nojs_crew.draw)."""
     if not _ART_ROOT.search(text):
         return None
-    groups: dict[str, list[dict]] = {}
-    for item in data.get("items") or []:
-        groups.setdefault(_kind_id(item.get("kind") or ""), []).append(item)
-    cards, kinds, seen = [], [], set()
-    for a in (item for group in groups.values() for item in group):
-        kind = a.get("kind") or ""
-        slug = _kind_id(kind)
-        ident = ""
-        if slug != "kind-" and slug not in seen:
-            seen.add(slug)
-            kinds.append(kind)
-            ident = slug
-        attr = f' id="{ident}"' if ident else ""
-        title = esc(a.get("title"))
-        cards.append(
-            f'<article class="catalog-card"{attr}><p class="kind">{esc(kind)}</p><h2 id="{_art_id(a.get("title"))}">{title}'
-            f'</h2><p>{esc(a.get("blurb"))}</p><div class="actions"><a class="btn" href="{esc(base + a["href"])}"'
-            f' aria-label="Read {title}">Read</a></div></article>'
-        )
+    if drawn["errors"]:
+        raise ValueError("; ".join(drawn["errors"]))
+    html, words = drawn["html"], drawn["text"]
     new = _ART_ROOT.sub(
-        lambda _m: f'<div class="catalog-grid" id="art-grid" data-static>{"".join(cards)}</div>', text, count=1
+        lambda _m: f'<div class="catalog-grid" id="art-grid" data-static>{html.get("art-grid", "")}</div>',
+        text,
+        count=1,
     )
-    new = _set_text(new, "art-title", data.get("title") or "Articles")
-    new = _set_text(new, "art-lede", data.get("lede") or "")
-    if kinds:
-        links = "".join(f'<li><a href="#{_kind_id(k)}">{esc(k)}</a></li>' for k in kinds)
-        new = new.replace(
-            '<nav class="jump" id="page-jump" aria-label="On this page" hidden></nav>',
-            '<nav class="jump" id="page-jump" aria-label="On this page">'
-            f'<p class="jump-label">On this page</p><ul>{links}</ul></nav>',
-            1,
-        )
-    return _ART_NOTE.sub("", new, count=1)
+    new = _set_text(new, "art-title", words["art-title"])
+    new = _set_text(new, "art-lede", words.get("art-lede", ""))
+    return _ART_NOTE.sub("", _fill_jump(new, html["page-jump"]), count=1)
 
 
-def _art_id(title: object) -> str:
-    return "art-" + re.sub(r"[^a-z0-9]+", "-", str(title or "").lower()).strip("-")
-
-
-def _kind_id(kind: str) -> str:
-    return "kind-" + re.sub(r"[^a-z0-9]+", "-", kind.lower()).strip("-")
+def _fill_jump(text: str, jump: str) -> str:
+    """Show the page's jump list, when its script put a link in it."""
+    if "<li>" not in jump:
+        return text
+    return text.replace(
+        '<nav class="jump" id="page-jump" aria-label="On this page" hidden></nav>',
+        f'<nav class="jump" id="page-jump" aria-label="On this page">{jump}</nav>',
+        1,
+    )
 
 
 # —— Lineage charts (js/lineage.js) ——
@@ -510,13 +493,13 @@ def _base(text: str) -> str:
     return m.group(1) if m else "../"
 
 
-def add_pages(dest: Path) -> list[str]:
+def add_pages(dest: Path, drawn: dict[str, dict]) -> list[str]:
     """Fill each built page whose data file is there; the pages filled. A page whose markup has moved away from
     what this stage looks for gets a WARNING naming it."""
     jobs = [
         (ABOUT_REL, "data/about.json", render_about),
         (HISTORY_REL, "data/articles.json", render_history),
-        (ARTICLES_REL, "data/articles.json", render_articles),
+        (ARTICLES_REL, "data/articles.json", lambda text, *_: render_articles(text, drawn[ARTICLES_REL.as_posix()])),
         (LAYOUT_REL, "data/layout-index-cats.json", render_layout),
     ]
     jobs += [(rel, data, render_lineage) for rel, data in LINEAGE.items()]
