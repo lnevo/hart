@@ -42,7 +42,7 @@ _LAYOUT_META = re.compile(r'<p class="intro" id="layout-meta">Loading layout map
 
 # Without JavaScript the Layout Explorer shows the whole board at the page's width with its controls hidden.
 LAYOUT_NOSCRIPT = (
-    "<noscript><style>.explorer-page .toolbar, .explorer-page .map-hint, #detail, #page-jump { display: none; }"
+    "<noscript><style>.explorer-page .toolbar, .explorer-page .map-hint, #detail { display: none; }"
     " .map-scroll-explorer { aspect-ratio: auto; max-height: none; min-height: 0; }"
     " #map-zoom-wrap, #map-stage { display: block; width: 100%; } #map-stage #schematic { width: 100%; }</style>"
     '<p class="small">Without JavaScript the map does not zoom, and its switches and masts do not open. The'
