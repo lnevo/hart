@@ -114,9 +114,17 @@ async function page(series, late, early, extra, waits = true) {
   const T = ["2026-12-30T05:00:00Z", "2026-12-31T03:00:00Z"];
   const mile = await page([{ id: "ci-pr-slowest-shard", source: "CI", points: [["2026-12-29T05:00:00Z", 400], [T[0], 130], [T[1], 50]] }], 0, "", {
     ci_steps: { per_run: T.map((t, i) => ({ id: i, t, s: { "checks | ./factory/check.sh": 90 - 60 * i }, j: { checks: 130 - 80 * i } })) } });
-  const jobTime = range => { mile.run(`state.range = "${range}"; BT.setRange("${range}")`); return mile.run('(() => { const r = jobRows("github", tracePeriods()[0], { rows: [], note: "" }).rows.find(x => x[0] === "Repo checks"); return [r[2], r[5]]; })()'); };
-  assert.deepStrictEqual(Array.from(jobTime("since-3758")), [50, 1]);
-  assert.strictEqual(jobTime("all")[1], 2);
+  const jobTime = name => { mile.run(`state.range = "all"; BT.setRange("all"); var per = tracePeriods().find(p => p.name.startsWith("${name}"))`); return mile.run('(() => { const r = jobRows("github", per, { rows: [], note: "" }).rows.find(x => x[0] === "Repo checks"); return [r[2], r[5]]; })()'); };
+  assert.deepStrictEqual(Array.from(jobTime("Since the 30 Dec")), [50, 1]);
+  assert.strictEqual(jobTime("All recorded")[1], 2);
+  /* Newest first, and only under Which runs: the time span of the page does not offer it. */
+  const starts = mile.run("tracePeriods().filter(p => !p.current && !p.last).map(p => p.from)");
+  assert.deepStrictEqual(Array.from(starts), Array.from(starts).sort((a, b) => b - a));
+  assert.ok(!mile.BT.RANGES.some(r => r[0].startsWith("since")));
+  const day = await page([{ id: "landing", source: "CI", points: [["2026-12-29T05:00:00Z", 900, 1, split([0, 0, 0, 0, 0, 0, 0, 0, 900])], [T[1], 300, 2, split([0, 0, 0, 0, 0, 0, 0, 0, 300])]] }]);
+  day.run('traceState.pick = "p" + tracePeriods().findIndex(p => p.name.startsWith("Since the 30 Dec")); renderTrace(); selectStage("land")');
+  assert.strictEqual(day.run("landingZoom().total"), 300);
+  assert.ok(day.html("trace-period").includes("Since the 30 Dec changes (30 Dec to now)"));
   /* Waiting left out (the page's default): working time only, no waiting stop, segment or row. */
   const work = [{ id: "landing", source: "CI", points: LANDINGS },
     { id: "ci-time", source: "CI", points: [1, 2, 3, 4].map(n => [at(n), 999, "full", "warm", 100, 555, n, null, "full"]) },

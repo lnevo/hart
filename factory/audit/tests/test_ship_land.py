@@ -759,10 +759,19 @@ class LandCase(unittest.TestCase):
         (self.tree / "a.txt").write_text("both\n")
         self.assertEqual(self.sync("--continue")[0], 0)
 
-    def test_sync_main_refuses_uncommitted_changes(self) -> None:
+    def test_sync_main_keeps_uncommitted_work_through_an_abort(self) -> None:
+        self.diverge()
+        work = {HOOK: "mine\n", "new.txt": "new\n"}
+        for name, text in work.items():
+            (self.tree / name).write_text(text)
+        self.assertIn("stopped on 1 conflicted", self.sync()[1])
+        git(self.tree, "add", *work)
+        self.assertEqual(self.sync("--abort")[0], 0)
+        self.assertEqual({name: (self.tree / name).read_text() for name in work}, work)
         (self.tree / "a.txt").write_text("edited\n")
         code, text = self.sync()
-        self.assertEqual((code, "commit them first" in text), (1, True))
+        self.assertEqual((code, "commit these files" in text, text.endswith("\n  a.txt\n")), (1, True, True))
+        self.assertEqual((self.tree / "a.txt").read_text(), "edited\n")
 
     def test_sync_main_continue_refuses_a_file_left_as_the_merge_stopped(self) -> None:
         git(self.main, "rm", "-q", "a.txt")

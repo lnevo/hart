@@ -1170,7 +1170,7 @@ window.HARTHqFrame.clock();
   <div class="range-bar" role="group" aria-label="What to count">
     <label for="range-select">Time span</label>
     <select id="range-select">
-      <option value="24h">Last 24 hours</option><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="since-3758">Since the 30 Dec changes</option><option value="all">All runs</option>
+      <option value="24h">Last 24 hours</option><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="all">All runs</option>
     </select>
     <label class="waits-box"><input type="checkbox" id="waits-check"> Include waiting</label>
     <span class="range-note" id="waits-said"></span>
@@ -1384,8 +1384,7 @@ function spans() {
   const now = Date.now(), from = BT.windowOf(now)[0];
   return { now: [from, Infinity], was: from === -Infinity ? null : [from - (now - from), from - 1] };
 }
-const isSince = () => state.range.startsWith("since-");
-const beforeWords = () => isSince() ? "the same length of time before them" : "the " + BT.RANGE_WORDS[state.range].replace("last ", "") + " before";
+const beforeWords = () => "the " + BT.RANGE_WORDS[state.range].replace("last ", "") + " before";
 /* One card figure from a series: {secs, n} over a window, or null. */
 function seriesFigure(id, win) {
   const v = win ? (BT.series(id) || { points: [] }).points.filter(p => { const t = Date.parse(p[0]); return typeof p[1] === "number" && t >= win[0] && t <= win[1]; }).map(p => p[1]) : [];
@@ -1471,7 +1470,7 @@ function renderRetries(retries) {
 const LANDING_IS = "Merge is the typical time from a change being sent in to merged, by GitHub's clock. It includes the waiting for a review, for another change and for you.";
 const landingIs = () => LANDING_IS;
 /* "the last 7 days", "all recorded runs": the timeframe as a sentence names it. */
-const inWords = () => (state.range === "all" ? "" : isSince() ? "the time " : "the ") + BT.RANGE_WORDS[state.range];
+const inWords = () => (state.range === "all" ? "" : "the ") + BT.RANGE_WORDS[state.range];
 const landingRuns = (n, last) => last === 1 ? "the newest full change" : `typical of ${last ? "the newest " : ""}${n} ${n === 1 ? "change" : "changes"}${last ? "" : ", " + BT.RANGE_WORDS[state.range]}`;
 /* The eleven stations from the first edit to live (owner, 2026-12-21). A series the feed does not have yet is "not timed". The
    ids on the right are the feed series made from the step-timings rows of U-build-logging (review, deploy, golden-warm). */
@@ -1576,6 +1575,8 @@ function tracePeriods() {
   return [
     { name: BT.RANGE_WORDS[state.range].replace(/^./, c => c.toUpperCase()), current: true, from: BT.windowOf()[0], to: Infinity, info: "runs from " + inWords() },
     L("Newest run", 1), L("Newest 5 runs", 5), L("Newest 20 runs", 20),
+    /* Still running: every run from the merge of the last change of that day's work. */
+    P("Since the 30 Dec changes", M(3758), Infinity, "", "runs from 30 Dec to now"),
     P("Before the GitHub checks were trimmed", M(2941), M(3120) - 1, "", "runs from 21 to 23 Dec"),
     P("After the track drawing was worked out once per run", M(2887), M(2935) - 1, "", "runs from 20 to 21 Dec"),
     P("After GitHub saved its setup and split the tests three ways", M(2626), M(2782) - 1, "", "runs from 14 to 19 Dec"),
@@ -1645,7 +1646,7 @@ function periodRows(per) {
     const x = unmarkedRuns(per.from, per.to);
     if (x) { got.github = x; nOf.github = x.n; ghWaits = x.waited; }
   }
-  const landed = state.waits && per.to === Infinity ? BT.landing(null, per.last) : null;
+  const landed = state.waits && per.to === Infinity ? BT.landing(null, per.last, [per.from, per.to]) : null;
   if (landed) got.land = { median: landed.median, n: landed.n, whole: true };
   /* Worked out: the make ready total's median less its checks and tests medians. */
   if (total && got.checks && got.unit) got.push = { n: total.n, median: Math.max(0, total.median - got.checks.median - got.unit.median), worked: true };
@@ -1739,7 +1740,7 @@ function renderTrace() {
   const one = per.last === 1;
   const saved = traceState.cache === "cold" ? "with no cache" : "with the cache used";
   document.getElementById("trace-period-info").textContent = (cmp
-    ? `Dark bars: ${per.name.toLowerCase()} (${per.info.replace("runs from ", "")}). Grey bars: now, the runs in ${inWords()}.${state.waits ? " Merge has no figure for earlier days." : ""}`
+    ? `Dark bars: ${per.name.toLowerCase()} (${per.info.replace("runs from ", "")}). Grey bars: now, the runs in ${inWords()}.${state.waits && per.to !== Infinity ? " Merge has no figure for earlier days." : ""}`
     : per.current ? `The runs in ${inWords()}.`
     : one ? "The newest run of each stop. The stops are not all from one change." : `The newest ${per.last} runs of each stop.`)
     + ` Stops 0, 1 and 5 count only runs ${saved}. The cache is work kept from an earlier run so it need not be done again.`;
@@ -1810,8 +1811,8 @@ const REAL = { static: "make static", panels: "make panels", checks: "make ready
 /* Inside the merge stop: the middle landing's parts, one after another, then main's run, which is not counted. A part
    the feed has no time for is "missing", never 0. */
 function landingZoom() {
-  const last = pickedPeriod().last, x = BT.landing(null, last);
-  if (!x) return { rows: [], note: last ? "No changes merged yet." : "No changes merged in " + inWords() + ".", total: null };
+  const per = pickedPeriod(), last = per.last, x = BT.landing(null, last, [per.from, per.to]);
+  if (!x) return { rows: [], note: last ? "No changes merged yet." : "No changes merged in " + (per.current ? inWords() : "this time") + ".", total: null };
   const rows = x.parts.map(p => {
     const skipped = p.optional && p.secs === 0;
     return { name: p.name + (skipped ? " · did not run" : ""), key: "landing-" + p.key, text: p.what, l: p.secs, note: "missing" };
@@ -1819,7 +1820,7 @@ function landingZoom() {
   rows.push({ name: "Checks after merging" + (x.mainTag === "reused" ? ", already passed" : "") + " · not counted", key: "landing-main", text: "The checks GitHub runs after this merge. They start at the merge and are not in the time.", l: x.main, note: "missing" });
   const gone = x.parts.filter(p => p.secs == null).length;
   const note = `${landingIs()} These are the parts of one change, #${x.pr}, ${last === 1 ? "the newest full one" : "the one in the middle"}, so they add up to its time.${gone ? ` ${gone} ${gone === 1 ? "part is" : "parts are"} missing, so the parts add up to less than that.` : ""}`;
-  return { rows, note, total: x.median, what: landingRuns(x.n, last) };
+  return { rows, note, total: x.median, what: per.current || last ? landingRuns(x.n, last) : `typical of ${x.n} ${x.n === 1 ? "change" : "changes"}, ${per.info.replace("runs from ", "")}` };
 }
 function zoomHead(limit, step, label) {
   const ticks = Array.from({ length: Math.round(limit / step) + 1 }, (_, i) => i * step);
@@ -1906,7 +1907,7 @@ function insideOf(id, per, def) {
     };
   }
   if (id === "land") {
-    if (per.to !== Infinity) return { rows: [], note: "The parts of a merge are only recorded for the time span above and the newest runs." };
+    if (per.to !== Infinity) return { rows: [], note: "The parts of a merge are only recorded for the time span above, the newest runs and the runs since 30 Dec." };
     const z = landingZoom();
     return {
       rows: z.rows.map(r => [r.name, r.text, r.l, null, null, null, "m", r.note, r.l == null]),

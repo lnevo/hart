@@ -272,7 +272,7 @@ class ShipCase(unittest.TestCase):
         git(self.main, "push", "-q", "origin", "HEAD:main")
         code, err = self.ready("--body-file", "b.md", "--files", "a.txt b.md")
         self.assertEqual(code, 1)
-        self.assertIn("conflicts in: a.txt", err)
+        self.assertIn("conflicts in: a.txt; next: run make sync-main, edit", err)
 
     def test_wt_refuses_a_subagent_worktree_and_a_bad_topic(self) -> None:
         agent = self.main / ".claude/worktrees/agent-a0123456789abcdef"

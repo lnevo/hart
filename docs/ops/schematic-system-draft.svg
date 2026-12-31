@@ -266,11 +266,11 @@
 <ellipse cx="1706.0" cy="612.0" rx="6" ry="9" stroke-width="1.6"/>
 <ellipse cx="1713.0" cy="612.0" rx="6" ry="9" stroke-width="1.6"/>
 <circle cx="1655.1" cy="584.0" r="8" stroke-width="1.4" fill="#fff"/>
-<path d="M213.6,500 L213.6,494 L508.9,494 L508.9,500" stroke-width="1.4"/>
-<path d="M626.6,500 L626.6,494 L646.6,494 L646.6,500" stroke-width="1.4"/>
-<path d="M901.9,500 L901.9,494 L1243.1,494 L1243.1,500" stroke-width="1.4"/>
-<path d="M1406.7,500 L1406.7,494 L1610.2,494 L1610.2,500" stroke-width="1.4"/>
-<path d="M672.4,696 L672.4,702 L830.1,702 L830.1,696" stroke-width="1.4"/>
+<path d="M213.6,696 L213.6,702 L508.9,702 L508.9,696" stroke-width="1.4"/>
+<path d="M626.6,696 L626.6,702 L646.6,702 L646.6,696" stroke-width="1.4"/>
+<path d="M901.9,696 L901.9,702 L1243.1,702 L1243.1,696" stroke-width="1.4"/>
+<path d="M1406.7,696 L1406.7,702 L1610.2,702 L1610.2,696" stroke-width="1.4"/>
+<path d="M672.4,500 L672.4,494 L830.1,494 L830.1,500" stroke-width="1.4"/>
 <path d="M257.2,600.8 L257.2,608.8 M257.2,604.8 L253.2,604.8" stroke-width="0.9"/>
 <circle cx="249.6" cy="604.8" r="3.6" stroke-width="0.9" fill="#fff" stroke-dasharray="1.6 1.2"/>
 <path d="M289.0,573.7 L289.0,581.7 M289.0,577.7 L285.0,577.7" stroke-width="0.9"/>
@@ -328,16 +328,16 @@
 <text x="26.0" y="632.0" font-size="10" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" class="in-frame">H1</text>
 <text x="1706.0" y="632.0" font-size="10" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" class="in-frame">H2</text>
 <text x="1655.1" y="587.5" font-size="10" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" >A</text>
-<text x="361.2" y="487.0" font-size="12" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" letter-spacing="1">KOSMOS CEMENT</text>
-<text x="361.2" y="473.0" font-size="8" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.5">20 CARS</text>
-<text x="636.6" y="487.0" font-size="12" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" letter-spacing="1">CALGON CARBON</text>
-<text x="636.6" y="473.0" font-size="8" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.5">7 CARS</text>
-<text x="1072.5" y="487.0" font-size="12" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" letter-spacing="1">ARISTECH CHEMICAL</text>
-<text x="1072.5" y="473.0" font-size="8" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.5">24 CARS</text>
-<text x="1508.4" y="487.0" font-size="12" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" letter-spacing="1">A. STUCKI CO. + FERRELL GAS</text>
-<text x="1508.4" y="473.0" font-size="8" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.5">15 CARS</text>
-<text x="751.3" y="716.0" font-size="12" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" letter-spacing="1">MCKEES ROCKS</text>
-<text x="751.3" y="727.0" font-size="8" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.5">70 CARS</text>
+<text x="361.2" y="716.0" font-size="12" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" letter-spacing="1">KOSMOS CEMENT</text>
+<text x="361.2" y="727.0" font-size="8" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.5">20 CARS</text>
+<text x="636.6" y="716.0" font-size="12" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" letter-spacing="1">CALGON CARBON</text>
+<text x="636.6" y="727.0" font-size="8" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.5">7 CARS</text>
+<text x="1072.5" y="716.0" font-size="12" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" letter-spacing="1">ARISTECH CHEMICAL</text>
+<text x="1072.5" y="727.0" font-size="8" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.5">24 CARS</text>
+<text x="1508.4" y="716.0" font-size="12" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" letter-spacing="1">A. STUCKI CO. + FERRELL GAS</text>
+<text x="1508.4" y="727.0" font-size="8" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.5">15 CARS</text>
+<text x="751.3" y="487.0" font-size="12" text-anchor="middle" font-weight="bold" fill="#000" stroke="none" letter-spacing="1">MCKEES ROCKS</text>
+<text x="751.3" y="473.0" font-size="8" text-anchor="middle" font-weight="normal" fill="#000" stroke="none" letter-spacing="0.5">70 CARS</text>
 <text x="1667.1" y="586.2" font-size="6" text-anchor="start" font-weight="normal" fill="#000" stroke="none" >TO COKE WORKS</text>
 <text x="259.7" y="607.1" font-size="6.5" text-anchor="start" font-weight="normal" fill="#000" stroke="none" >102LA</text>
 <text x="1085.7" y="607.1" font-size="6.5" text-anchor="start" font-weight="normal" fill="#000" stroke="none" >116LA</text>
@@ -456,9 +456,9 @@
 <text x="34" y="766" font-size="11" font-weight="normal" letter-spacing="1">LOWER LEVEL, MAIN LEVEL AND COKE WORKS</text>
 <text x="34" y="784" font-size="11" font-weight="normal" letter-spacing="1">STAGE 0 PROOF, AS BUILT</text>
 <rect x="354" y="728" width="104" height="64" fill="#fff" stroke="#000" stroke-width="1.5"/>
-<text x="362" y="742.5" font-size="9.5" letter-spacing="1">DEC 29, 2026</text>
+<text x="362" y="742.5" font-size="9.5" letter-spacing="1">DEC 30, 2026</text>
 <path d="M354,749.3 L458,749.3" stroke="#000" stroke-width="0.8"/>
-<text x="362" y="763.8" font-size="9.5" letter-spacing="1">REV 25</text>
+<text x="362" y="763.8" font-size="9.5" letter-spacing="1">REV 26</text>
 <path d="M354,770.7 L458,770.7" stroke="#000" stroke-width="0.8"/>
 <text x="362" y="785.2" font-size="9.5" letter-spacing="1">SHEET 1 OF 1</text>
 </svg>
