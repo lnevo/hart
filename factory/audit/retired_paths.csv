@@ -78,3 +78,4 @@ tools/ops/lib/hart_hosts.py,tools/hartlib/src/hartlib/control/hosts.py,hartlib m
 jmri/layout_paths.py,tools/hartlib/src/hartlib/layout/paths.py,hartlib move 2026-12-22
 tools/hartlib/src/hartlib/paths.py,tools/hartlib/src/hartlib/core/paths.py,flat paths module split 2026-12-22
 www/scripts/screenshot.py,tools/hartlib/src/hartlib/screenshot.py,JOB 128 2026-12-29
+www/scripts/build_crew_static.js,www/scripts/build_static.js,pages-one-renderer 2026-12-31

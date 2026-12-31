@@ -6,7 +6,7 @@
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
-const { draw } = require("../build_crew_static.js");
+const { draw } = require("../build_static.js");
 
 const WWW = path.join(__dirname, "..", "..");
 const CREW_JSON = JSON.parse(fs.readFileSync(path.join(WWW, "data", "crew.json"), "utf8"));
@@ -27,7 +27,7 @@ function sitePages() {
   return out.sort((a, b) => a.page.localeCompare(b.page));
 }
 
-// One page drawn by the crew.js at crewPath (scripts/build_crew_static.js's stub page), from a fresh copy of the data.
+// One page drawn by the crew.js at crewPath (scripts/build_static.js's stub page), from a fresh copy of the data.
 async function render(crewPath, kind, id, opts = {}) {
   const data = JSON.parse(JSON.stringify(opts.data || CREW_JSON));
   const { ctx, links, ...page } = await draw(crewPath, kind, id, { ...opts, data, base: "../../" });
