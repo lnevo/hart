@@ -215,7 +215,7 @@ Jobs in progress, one record each (`factory/repo/job_record.py`, `~/.cache/hart/
 
 `make inflight [OFFLINE=1]`
 
-What other open PRs and live worktrees change, with their owners (R6). The edit guard gives the same list as a warning at the edit. `OFFLINE=1` prints the last list.
+What other open PRs and live worktrees change, with their owners (R6). The edit guard gives the same list as a warning at the edit, and refuses an edit of a file main has already changed until `make sync-main`. `OFFLINE=1` prints the last list.
 
 ### capacity
 
