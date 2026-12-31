@@ -31,7 +31,7 @@ GH_FAKE = (
     '[ -z "$GH_MEANWHILE" ] || /bin/sh -c "$GH_MEANWHILE"\n'
     '[ $# -gt 1 ] && [ -d "$GH_FAKE" ] || { echo "this fake has no answer to: $*" >&2; exit 1; }\nkey="$1 $2"\n'
     'if [ "$1" = api ] && [ "$2" != graphql ]; then\n'
-    '  case $2 in (*/commits) key="api commits";; (*) key="api repos";; esac\n'
+    '  case $2 in (*-scanning/alerts*) exit 0;; (*/commits) key="api commits";; (*) key="api repos";; esac\n'
     "  for last; do :; done\n"
     '  [ "$last" = ".[]" ] || { echo "this fake knows only the filter .[]" >&2; exit 1; }\n'
     '  [ -f "$GH_FAKE/$key" ] || { echo "this answer is no list" >&2; exit 1; }\nfi\n'

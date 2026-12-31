@@ -32,6 +32,9 @@ FENCE = re.compile(r"\s*(?:(?:[-*+]|\d+[.)])\s+)*(`{3,}(?!.*`)|~{3,})")
 BOTS = ("app/dependabot", "dependabot[bot]")
 FIX_TITLE = "Fixes main red:"
 FIX_LINE = re.compile(r"^[ \t]*Fixes main red:[ \t]*(.*?)[ \t\r]*$", re.M)
+ALERT_LINE = re.compile(r"^[ \t]*Fixes CodeQL alert:[ \t]*#?(\d+)[ \t\r]*$", re.M)
+# why: the levels that stop merges; the rest, and Dependabot's, reach the owner as a notice (owner, 2026-12-31)
+SERIOUS = '.[] | select((.rule.security_severity_level // .rule.severity) | IN("critical", "high", "error"))'
 RED = ("failure", "cancelled", "timed_out", "startup_failure", "action_required")
 FAILED = ("failure", "timed_out", "startup_failure")
 MIX_QUERY = (
@@ -150,6 +153,55 @@ def check_main_red(repo: Path, pr: dict) -> None:
             f"main is red (run {last.get('databaseId')}, {last.get('url')}): only a PR titled '{FIX_TITLE} ...' whose "
             f"description has the line '{FIX_TITLE} {last.get('databaseId')}' merges"
         )
+
+
+def open_alerts(repo: Path, kind: str, jq: str, ref: str = "") -> dict[str, tuple[str, str]]:
+    """{number: (page, file)} of the alerts open on GitHub now, on main or on `ref`; it starts no scan and waits for none."""
+    url = f"repos/{{owner}}/{{repo}}/{kind}/alerts?state=open&per_page=100" + (f"&ref={ref}" if ref else "")
+    line = '"\\(.number) \\(.html_url) \\(.most_recent_instance.location.path)"'
+    done = gh(repo, "api", url, "--paginate", "--jq", f"{jq} | {line}", check=False)
+    if done.returncode:
+        raise ShipError(f"the {kind} alerts cannot be read: {done.stderr.strip()[-200:]}")
+    found = (row.split(" ", 2) for row in done.stdout.splitlines())
+    return {number: (page, path) for number, page, path in found}
+
+
+def check_alerts(repo: Path, pr: dict) -> None:
+    if leaked := open_alerts(repo, "secret-scanning", ".[]"):
+        raise ShipError(
+            f"a password or key is on GitHub ({', '.join(page for page, _ in leaked.values())}): nothing merges until the owner has "
+            "replaced it and closed the alert there"
+        )
+    ask = "Dismiss a false alarm only with the owner's word"
+    fixes = set(ALERT_LINE.findall(pr.get("body") or ""))
+    on_main = open_alerts(repo, "code-scanning", SERIOUS)
+    if stops := [page for number, (page, _) in on_main.items() if number not in fixes]:
+        raise ShipError(
+            f"main has an open CodeQL alert ({', '.join(stops)}): only a PR whose description has the line "
+            f"'Fixes CodeQL alert: <number>' for each merges. {ask}"
+        )
+    # why: only the scan of this head counts; GitHub leaves an older scan's alerts open on the PR
+    if not any(
+        run.get("name") == "CodeQL" and run.get("conclusion") == "FAILURE" for run in pr.get("statusCheckRollup") or []
+    ):
+        return
+    own, files = (
+        open_alerts(repo, "code-scanning", SERIOUS, f"refs/pull/{pr['number']}/merge"),
+        set(pr_files(repo, pr["number"])),
+    )
+    # why: the scan of a PR that only deletes lines lists the faults of files it did not touch
+    if new := [page for number, (page, path) in own.items() if number not in on_main and path in files]:
+        raise ShipError(f"CodeQL found a fault in PR #{pr['number']} ({', '.join(new)}): fix it there. {ask}")
+
+
+def scan_main(repo: Path, body: str) -> str:
+    """Start CodeQL on main after a fix: its alert stays open, and merges stay stopped, until a scan of main."""
+    if not ALERT_LINE.search(body or ""):
+        return ""
+    done = gh(repo, "workflow", "run", "codeql.yml", "--ref", "main", check=False)
+    if done.returncode:
+        return f"CodeQL scan of main: not started ({done.stderr.strip()[-200:]}); run gh workflow run codeql.yml"
+    return "CodeQL scan of main: started; merges stay stopped until it closes the alert, about 4 minutes"
 
 
 def mixed(repo: Path, number: int) -> list[str]:
@@ -295,6 +347,7 @@ def landable(repo: Path, number: int) -> dict:
             f"PR #{number} conflicts with main; run make sync-main PR={number}, then make ready PR={number}"
         )
     check_main_red(repo, pr)
+    check_alerts(repo, pr)
     if shared := mixed(repo, number):
         raise ShipError(f"PR #{number} carries commits of another open PR: {', '.join(o[:12] for o in shared)}")
     refuse_unreviewed(repo, pr)
@@ -586,6 +639,8 @@ def land_wait(repo: Path, number: int) -> int:
     ship_rows.landed(number)
     ship_rows.merge_event(number, sha, pr.get("body", ""))
     note(number, clear_worktree(repo, pr.get("headRefName", "")))
+    if said := scan_main(repo, pr.get("body", "")):
+        note(number, said)
     code, red = watch_main(repo, sha)
     if code:
         leave_site(repo, number, sha)
