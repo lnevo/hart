@@ -21,6 +21,8 @@ from collections.abc import Callable, Iterator
 
 Kind = Literal["light", "edit", "heavy"]
 POLL = 15.0
+CPU_POLL = 3.0
+FREE_CORES = 2  # why: owner 2026-12-31, start a heavy job on a few free cores rather than wait for its 4
 WAIT_POLL = 30.0
 WAIT_TIMEOUT = 1800.0
 WAIT_SAY = 300.0
@@ -31,18 +33,18 @@ USAGE = (
     "(default 1), the golden pool (`--pool golden`, the golden contract build) 1 core in 2 locks. For `--can heavy` "
     "and the Windows choice a heavy job fits while the held weights plus its own stay within the cores; `heavy -- CMD` "
     "itself takes any free lock of its pool. The load is only an overload guard: over "
-    "HART_BUSY_LOAD (default the core count) no agent or heavy job starts. "
+    "HART_BUSY_LOAD (default the core count) no agent starts, and a heavy job starts once 2 cores are free. "
     "`--can KIND --wait [--timeout 20m]` checks again every 30 s until KIND fits (exit 0 on go) or the "
     "timeout passes (default 30m; exit 1 with the last hold line). "
     "`capacity.py heavy [--remote-ok] [--pool golden] -- CMD` runs CMD holding one lock of its pool; a heavy-pool job "
-    "first waits for the load to drop under the guard (at most HART_HEAVY_MAX_LOAD_WAIT, default 600 s), before it "
+    "over the guard first waits for 2 free cores (at most HART_HEAVY_MAX_LOAD_WAIT, default 60 s), before it "
     "takes a lock, never while holding one; a golden job does not wait for the load. With --remote-ok, when the Mac "
     "is busy (the load over the guard, or no heavy-pool room; with HART_BUSY_LOAD set, only the load, so a taken lock "
     "waits on the Mac) and a Windows slot is free, it runs "
     "`tools/hosts/win_run.sh -- bash -c CMD` (what make remote runs) on this checkout's commit instead, sent as a git bundle when origin lacks it; a checkout with "
     "uncommitted or untracked files waits on the Mac. `--can heavy` says go, naming Windows, when the Mac is busy "
     "and a Windows slot is free. Overrides: HART_CORES, HART_MAX_AGENTS, HART_HEAVY_SLOTS, HART_BUSY_LOAD, "
-    "HART_HEAVY_DIR, HART_HEAVY_MAX_LOAD_WAIT (default 600 s), HART_WIN_CORES (default the CPUs WSL showed in the "
+    "HART_HEAVY_DIR, HART_HEAVY_MAX_LOAD_WAIT (default 60 s), HART_WIN_CORES (default the CPUs WSL showed in the "
     "newest remote log, else 16), WIN_RUN_SLOTS, "
     "WIN_RUN_LOCK, WIN_RUN_LOCK_STALE (a slot with no pid, default 2700 s), HART_OPERATING_FLAG, HART_PROBE_CACHE (a probe holds 30 s)."
 )
@@ -388,18 +390,54 @@ def heavy_slot(
 Pool = Literal["heavy", "golden"]
 
 
-def wait_for_load(say: Callable[[str], None], sleep: Callable[[float], None], snap: Callable[[], Snapshot]) -> None:
-    # why: before a lock is taken, so a load wait never holds a slot another job could use
-    max_wait, waited, began = env_int("HART_HEAVY_MAX_LOAD_WAIT", 600), 0, time.monotonic()
+class CpuUse(NamedTuple):
+    free: float  # cores idle over the last second
+    top: str  # the three busiest programs, name:percent of a core
+
+
+def cpu_use(cores: int) -> CpuUse | None:
+    # why: top's first sample is since boot, so the second one counts; None (not a Mac, no answer) leaves the load rule
+    if sys.platform != "darwin":
+        return None
+    argv = ["/usr/bin/top", "-l", "2", "-s", "1", "-n", "3", "-o", "cpu", "-stats", "cpu,command"]
+    try:
+        out = subprocess.run(argv, capture_output=True, text=True, errors="replace", timeout=20, check=True).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    last = out[out.rfind("CPU usage:") :]
+    idle = re.search(r"([\d.]+)% idle", last)
+    if idle is None:
+        return None
+    rows = re.findall(r"^([\d.]+)\s+(\S.*?)\s*$", last, re.M)
+    return CpuUse(cores * float(idle[1]) / 100, ",".join(f"{timing_rows.slug(n)}:{float(c):.0f}" for c, n in rows))
+
+
+def wait_for_load(
+    say: Callable[[str], None],
+    sleep: Callable[[float], None],
+    snap: Callable[[], Snapshot],
+    use: Callable[[int], CpuUse | None] = cpu_use,
+) -> None:
+    # why: before a lock is taken, so a wait never holds a slot another job could use. The load stays high for minutes
+    # after a build ends, so over the guard the CPU decides: free cores start the job at once
+    max_wait, began, first = env_int("HART_HEAVY_MAX_LOAD_WAIT", 60), time.monotonic(), True
+    waited, detail = 0.0, ""
     while (current := snap()).overloaded:
-        if waited >= max_wait:
-            say(f"capacity: load still high after {waited} s; running anyway ({current.describe()})")
+        now = use(current.cores)
+        if now is not None and now.free >= FREE_CORES:
             break
-        if waited % 60 == 0:
-            say(f"capacity: waiting for the load to drop under the overload guard ({current.describe()})")
-        sleep(POLL)
-        waited += int(POLL)
-    if waited:
+        seen = "CPU not read" if now is None else f"{now.free:.1f} cores free, busiest {now.top}"
+        if waited >= max_wait:
+            say(f"capacity: still busy after {waited:.0f} s; running anyway ({seen})")
+            break
+        if first:
+            say(f"capacity: waiting up to {max_wait} s for {FREE_CORES} free cores ({seen}; {current.describe()})")
+            detail = "" if now is None else f"free={now.free:.1f} top={now.top}"
+            first = False
+        sleep(CPU_POLL)
+        waited = time.monotonic() - began
+    if not first:
+        timing_rows.note("heavy-load", detail=detail, runner="wait")
         timing_rows.record("wait", "heavy-load", time.monotonic() - began, "ok")
 
 
