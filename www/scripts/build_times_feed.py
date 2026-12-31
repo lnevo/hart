@@ -27,6 +27,7 @@ import build_times_steps as steps_ci  # noqa: E402
 import build_times_golden as golden_steps  # noqa: E402
 import build_times_code  # noqa: E402
 import build_times_landing as landing  # noqa: E402
+from build_times_runs import runs_block  # noqa: E402
 import build_times_last  # noqa: E402
 import build_times_shards  # noqa: E402
 
@@ -62,7 +63,7 @@ CI_JOBS: dict[
     str, tuple[str, str]
 ] = {}  # why: check.yml job name -> (series id, label), from the ci_job rows of build_times_series.csv
 # why: series computed from the log on every build: a point of an earlier feed inside the log's window is replaced by the rebuilt one, a point older than the log's first row (the log keeps 30 days) stays
-REBUILT = ("docs-checks",)
+REBUILT = ("docs-checks", "panels-warm", "panels-cold")
 # why: the values of the host= word in a row's detail column; rows without it are unknown
 HOSTS = ("mac", "windows", "cloud")
 READY_TOTAL_STEPS = ("start", "commit", "merge", "checks", "named-tests", "tests", "push", "gate", "pr")
@@ -91,7 +92,7 @@ CPU_COL = (
     11  # why: the CPU seconds of the commands a step ran (timing_rows.extras); rows from before 2026-12-20 have none
 )
 PATHS = ("full", "docs", "light")
-PANELS_FIRST = "hands"
+PANELS_FIRST = ("permanent-numbers", "hands")  # why: hands was the first step until 2026-12-30
 PANELS_MIN_STEPS = 15
 
 
@@ -603,13 +604,15 @@ def attempt_series(rows: list[list[str]]) -> dict[str, list[list]]:
 
 
 def panels_runs(rows: list[list[str]]) -> list[tuple[str, str, list[list[str]]]]:
-    # why: one make panels run is the rows from PANELS_FIRST on; only a whole run (all steps ok) is one: (mode, time of its last row, rows)
+    # why: one make panels run is the rows from its first step (PANELS_FIRST) on; only a whole run (all steps ok) is one: (mode, time of its last row, rows)
     out: list[tuple[str, str, list[list[str]]]] = []
     run: list[list[str]] = []
     stream: list[list[str] | None] = [c for c in rows if c[1] == "panels"]
     stream.append(None)
     for cols in stream:
-        if run and (cols is None or cols[2] == PANELS_FIRST):
+        if run and (
+            cols is None or cols[2] == PANELS_FIRST[0] or (cols[2] == PANELS_FIRST[1] and run[-1][2] != PANELS_FIRST[0])
+        ):
             if len(run) >= PANELS_MIN_STEPS and all(c[4] == "ok" for c in run):
                 out.append(
                     (run[0][5] if len(run[0]) > 5 and run[0][5] in ("warm", "cold") else "warm", run[-1][0], run)
@@ -866,9 +869,9 @@ def series_entry(
     # why: CI points are re-read from GitHub, local ones are kept from earlier builds when the log is not here
     width = 1 if sid in NET_SERIES else 3 if sid == "waits" else 2
     fresh = now[0].get(sid, [])
-    old = earlier[0].get(sid, [])
+    old, old_cpu = earlier[0].get(sid, []), earlier[1].get(sid, [])
     if sid in REBUILT and fresh and window:
-        old = [p for p in old if p[0] < window]
+        old, old_cpu = ([p for p in kept if p[0] < window] for kept in (old, old_cpu))
     points = scrub(merge(old, fresh, keep_old=True, width=width))
     if source == "local log":
         points = with_hosts(points, hosts)
@@ -877,7 +880,7 @@ def series_entry(
     entry: dict[str, Any] = {"id": sid, "label": label, "source": source, "points": points}
     if scope_of(sid):
         entry["scope"] = scope_of(sid)
-    if seconds := merge_cpu(earlier[1].get(sid, []), now[1].get(sid, [])):
+    if seconds := merge_cpu(old_cpu, now[1].get(sid, [])):
         entry["cpu"] = seconds
     return entry
 
@@ -927,6 +930,8 @@ def build(out: Path, days: int, github: bool, log: Path | None, land: Path | Non
         "events": with_affects(events),
         "code_size": build_times_code.code_size(hartlib.root.REPO_ROOT, CACHE, out),
         "code_files": build_times_code.code_files(hartlib.root.REPO_ROOT, out),
+        "code_runs": runs_block(rows, ready_runs(rows), [run for _, _, run in panels_runs(rows)], datetime.now(UTC))
+        or earlier(out, "code_runs"),
     }
 
 

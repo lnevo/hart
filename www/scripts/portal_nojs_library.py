@@ -6,7 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from portal_nojs_crew import esc
+from portal_nojs_shared import esc
 
 DIFF_REL = Path("library/lcos-differences.html")
 SHEETS_REL = Path("library/lcos-sheets.html")
@@ -29,7 +29,7 @@ _DIFF_SRC = '<span id="lcd-src"></span>'
 
 
 def render_differences(text: str, drawn: dict) -> str | None:
-    """drawn is what the page's own script writes (portal_nojs_crew.draw)."""
+    """drawn is what the page's own script writes (portal_nojs_shared.draw)."""
     if not _DIFF_FROM.search(text) or not _DIFF_BODY.search(text) or _DIFF_SRC not in text:
         return None
     if drawn["errors"]:

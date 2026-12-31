@@ -6,7 +6,7 @@
   let data = null;
   let site = null;
   // True while the build draws the no-JavaScript copy: the same markup, less the controls that need a script.
-  const still = !!window.HARTCrewStatic;
+  const still = !!window.HARTStatic;
 
   const esc = HARTOps.esc;
   const u = (rel) => HARTOps.base() + rel;

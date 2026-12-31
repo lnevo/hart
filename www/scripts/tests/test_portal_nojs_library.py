@@ -10,7 +10,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("www/scripts")
-import portal_nojs_crew  # noqa: E402
+import portal_nojs_shared  # noqa: E402
 import portal_nojs_library as lib  # noqa: E402
 
 HEAD = {
@@ -42,7 +42,7 @@ def drawn(files: dict[str, str], pages: list[str], md: str | None = None) -> dic
         for rel, text in files.items():
             (Path(tmp) / rel).parent.mkdir(parents=True, exist_ok=True)
             (Path(tmp) / rel).write_text(text, encoding="utf-8")
-        return portal_nojs_crew.draw(Path(tmp), pages, md)
+        return portal_nojs_shared.draw(Path(tmp), pages, md)
 
 
 class LcosPages(unittest.TestCase):

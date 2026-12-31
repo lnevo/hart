@@ -1,0 +1,23 @@
+/* The page frame every admin page shares: masthead, emblem, clock and gutters. Loaded before a page's own <style>,
+   which wins a tie. The menu and the alert bell are in admin-shell.css. */
+
+/* -- Page gutters and scrolling -- */
+html:root{--gutter:max(16px,5vw);--pad-x:var(--gutter);scroll-padding-top:88px}
+body .mast #theme{margin-left:auto}
+@media(max-width:950px){
+html:root{scroll-padding-top:116px}
+}
+html{scrollbar-gutter:stable}
+@media(max-width:1230px){
+html:root{scroll-padding-top:135px}
+}
+
+/* -- Masthead -- */
+#station-clock{grid-column:-2;grid-row:1;width:88px;height:auto;margin-block:3px}
+.mast .emblem{display:block;padding:0;border:0}
+html[data-theme=dark] .mast .routes a:is(:hover,[aria-current]){border-color:var(--accent)}
+.mast .bell{border-color:var(--edge)}
+#outboxCount{background:var(--hq-f2c469);color:var(--hq-261810);padding:2px 6px;border-radius:20px}
+@media(max-width:950px){
+.mast img{width:40px;height:40px}
+}

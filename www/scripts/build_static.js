@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Runs the browser's own page scripts in a stub page: the build's no-JavaScript copy (portal_nojs.py) and
-// tests/crew_pages_test.js. Stdin is {"root": built tree, "pages": [paths], "md": path}; stdout is, by path,
-// {"html": {id: innerHTML}, "text": {id: textContent}, "errors": [...]}. "md" is a Markdown file drawn by js/md-view.js.
+// Runs the browser's own page scripts in a stub page: the build's no-JavaScript copy (portal_nojs_shared.py) and
+// tests/crew_pages_test.js. Stdin is {"root": built tree, "pages": [paths], "md": path, "roster": path}; stdout is,
+// by path, {"html": {id: innerHTML}, "text": {id: textContent}, "errors": [...]}. "md" is a Markdown file drawn by
+// js/md-view.js, "roster" the device list drawn by js/roster.js.
 "use strict";
 const fs = require("fs");
 const path = require("path");
@@ -20,6 +21,7 @@ function stubEl(id) {
     id, innerHTML: "", textContent: "", inserted: [], hidden: false,
     insertAdjacentHTML(_where, html) { this.inserted.push(html); },
     hasAttribute() { return false; },
+    parentNode: {},
     querySelectorAll() { return []; },
     querySelector() { return null; },
     addEventListener() {},
@@ -55,7 +57,7 @@ function stubPage(ids, opts) {
   };
   ctx.window = ctx;
   ctx.window.addEventListener = () => {};
-  ctx.HARTCrewStatic = !!opts.still;
+  ctx.HARTStatic = !!opts.still;
   vm.createContext(ctx);
   load(path.join(JS, "nav.js"), ctx);
   Object.assign(ctx.HARTOps, {
@@ -95,6 +97,7 @@ async function drawPage(root, rel) {
   const tags = [...text.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
     .map(([, attrs, code]) => ({ src: (/\bsrc=["']([^"'?]+)/.exec(attrs) || [])[1], code }));
   const nav = tags.findIndex((t) => t.src && /^((\.\.\/)*|\/)js\/nav\.js$/.test(t.src));
+  if (nav < 0) return { html: {}, text: {}, errors: ["no js/nav.js script"] };
   const page = stubPage([...text.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]), {
     base: tags[nav].src.slice(0, -"js/nav.js".length), public: true, still: true,
     loadJson: (file) => {
@@ -123,11 +126,26 @@ function drawMarkdown(file) {
   return { html: { md: ctx.HARTMarkdown.render(fs.readFileSync(file, "utf8"), true).html }, text: {}, errors };
 }
 
+function drawRoster(file) {
+  const { ctx, errors } = stubPage([], { loadJson: () => null });
+  load(path.join(JS, "roster.js"), ctx);
+  const out = { html: {}, text: {}, errors };
+  try {
+    const view = ctx.HARTRoster.view(JSON.parse(fs.readFileSync(file, "utf8")).items || []);
+    out.html["roster-body"] = view.rows;
+    out.text["roster-count"] = view.count;
+  } catch (e) {
+    errors.push(e.message);
+  }
+  return out;
+}
+
 async function main() {
-  const { root, pages, md } = JSON.parse(fs.readFileSync(0, "utf8"));
+  const { root, pages, md, roster } = JSON.parse(fs.readFileSync(0, "utf8"));
   const out = {};
   for (const rel of pages) out[rel] = await drawPage(root, rel);
   if (md) out[md] = drawMarkdown(path.join(root, md));
+  if (roster) out[roster] = drawRoster(path.join(root, roster));
   process.stdout.write(JSON.stringify(out));
 }
 
