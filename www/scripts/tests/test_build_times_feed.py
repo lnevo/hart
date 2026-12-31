@@ -326,7 +326,7 @@ class BuildTimesFeed(unittest.TestCase):
 
     def test_panels_runs_and_steps_carry_cpu_and_the_cold_side_has_no_steps(self) -> None:
         names = [f"s{n}" for n in range(15)]
-        names[0] = feed.PANELS_FIRST
+        names[0] = feed.PANELS_FIRST[0]
         rows = [
             ["2026-12-20T01:%02d:00Z" % n, "panels", name, "4", "ok", "warm", "wt", "", "", "", "", "1.5"]
             for n, name in enumerate(names)
@@ -335,6 +335,36 @@ class BuildTimesFeed(unittest.TestCase):
         steps = feed.panel_steps(rows)["steps"]
         self.assertEqual((steps[0]["warm"]["cpu_median"], steps[0]["warm"]["cpu_n"]), (1.5, 1))
         self.assertNotIn("cold", steps[0])
+
+    def test_a_panels_run_starts_at_its_first_step_and_replaces_the_wrongly_dated_points(self) -> None:
+        def run(hour: int, *first: str) -> list[list[str]]:
+            names = [*first, *(f"s{n}" for n in range(15))]
+            return [
+                ["2026-12-30T%02d:%02d:00Z" % (hour, n), "panels", name, "2", "ok", "warm", "wt"]
+                for n, name in enumerate(names)
+            ]
+
+        new, old = feed.PANELS_FIRST
+        failed = ["2026-12-30T04:00:00Z", "panels", new, "1", "failed", "warm", "wt"]
+        rows = [*run(2, old), *run(3, old), failed, *run(5, new, old), *run(6, new, old)]
+        fresh = feed.panels_series(rows)["panels-warm"]
+        right = [
+            ["2026-12-30T02:15:00Z", 32],
+            ["2026-12-30T03:15:00Z", 32],
+            ["2026-12-30T05:16:00Z", 34],
+            ["2026-12-30T06:16:00Z", 34],
+        ]
+        self.assertEqual(fresh, right)
+        before, wrong = ["2026-11-01T00:00:00Z", 50], ["2026-12-30T06:00:00Z", 34]
+        entry = feed.series_entry(
+            "panels-warm",
+            ({"panels-warm": [before, wrong]}, {"panels-warm": [before, wrong]}),
+            ({"panels-warm": fresh}, {"panels-warm": fresh}),
+            {},
+            rows[0][0],
+        )
+        self.assertEqual([p[:2] for p in entry["points"]], [before, *right])
+        self.assertEqual(entry["cpu"], [before, *right])
 
     def cpu_rows(self) -> list[list[str]]:
         def r(stamp: str, step: str, cpu: str, result: str = "ok", runner: str = "ready", mode: str = "") -> list[str]:
