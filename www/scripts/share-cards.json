@@ -487,6 +487,31 @@
       "alt": "GitHub's preview card for the jmri-cs105-roster-sync repository.",
       "from": "https://opengraph.githubassets.com/1/lnevo/jmri-cs105-roster-sync, centre crop"
     },
+    "https://github.com/lnevo/model-railroad-skills/tree/main/plugins/operations-pro": {
+      "image": "assets/share/library-operations-pro-article.jpg",
+      "alt": "Route map of the invented Juniper Falls & Northern: a main line from West Staging through Carrow and Ferris Junction to East Staging, with a branch to Oakhaven and a branch to Northwood.",
+      "from": "drawn from the Map paragraph of external/model-railroad-skills/plugins/operations-pro/examples/showcase/PLAN.md"
+    },
+    "https://github.com/lnevo/model-railroad-skills/tree/main/plugins/car-cards": {
+      "image": "assets/share/library-car-cards-article.jpg",
+      "alt": "The car-cards review page with three photos from the plugin's tests: a flatcar, a CSX hopper and a CSX locomotive, each with fields to correct.",
+      "from": "screenshot of review.html from cards review on the plugin's test photos (www/assets/behind/car-cards/review-page.png)"
+    },
+    "https://github.com/lnevo/model-railroad-skills/tree/main/plugins/schematic-maps": {
+      "image": "assets/share/library-schematic-maps-article.jpg",
+      "alt": "A schematic sheet drawn by the plugin: a yard with ladders either side of a main line, switch numbers beside each turnout.",
+      "from": "plugin sheet for AnyRail example D12 (www/assets/behind/schematic-maps/sheets/D12.svg), rendered and cropped"
+    },
+    "https://github.com/lnevo/stl-studio": {
+      "image": "assets/share/library-stl-studio-article.jpg",
+      "alt": "The STL Studio editor with a column of coloured logic blocks on a dotted grid.",
+      "from": "www/assets/behind/stl-studio/stl-studio-editor.png"
+    },
+    "https://github.com/lnevo/LCOS_ESP32_MQTT_Client": {
+      "image": "assets/share/behind-bridge.jpg",
+      "alt": "A small blue Arduino-based layout control node mounted on a wooden bracket with a network cable plugged in.",
+      "from": "media/photos-layout/IMG_7868.jpg"
+    },
     "https://github.com/lnevo/crew-call": {
       "image": "assets/share/link-github-crew-call.jpg",
       "alt": "GitHub's preview card for the crew-call repository.",
