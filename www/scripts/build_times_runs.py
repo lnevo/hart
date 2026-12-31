@@ -57,7 +57,7 @@ def runs_block(rows: list[Row], ready: list[list[Row]], panels: list[list[Row]],
     listed += [(*SENDING, ready), (*PANELS, panels)]
     out = []
     for name, what, area, topic, runs in listed:
-        # why: dated by its first row; a panels run's last row is the next run's first step (panels_runs)
+        # why: a run is dated by its first row
         times = [sum(float(r[3] or 0) for r in run) for run in runs if run[0][0] >= start]
         first = min((run[0][0] for run in runs), default=None)
         out.append(

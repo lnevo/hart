@@ -21,6 +21,7 @@ import subprocess
 import json
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 from collections.abc import Callable
@@ -129,5 +130,7 @@ def build(
     netdata: dict[str, Any] | None, built: str, fetch: Fetch = fetch_json, run: Callable[..., Any] = subprocess.run
 ) -> dict[str, Any]:
     host = ((netdata or {}).get("hosts") or {}).get("pi")
-    got = {**lamps(host, sensor_names(), fetch), **pi_checks(run)}
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        ssh = pool.submit(pi_checks, run)  # why: two waits on the Pi, side by side
+        got = {**lamps(host, sensor_names(), fetch), **ssh.result()}
     return {"schema": 1, "built": built, "lamps": {k: got.get(k, "unknown") for k in ORDER}}

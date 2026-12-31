@@ -8,11 +8,11 @@ from collections.abc import Callable
 from pathlib import Path
 
 from photo_tabs import tab_subs
-from portal_nojs_crew import esc
-from portal_nojs_pages import _base, _fill_jump, _read, _set_text
+from portal_nojs_shared import esc, fill_jump, page_base, read_json, set_text
 
 PHOTOS_REL = Path("photos/index.html")
 ROSTER_REL = Path("roster/index.html")
+ROSTER_DATA = Path("data/layout-index.json")
 
 _ARCHIVE_ROOT = '<div id="archive-grid"><p class="muted">Loading…</p></div>'
 _LAYOUT_ROOT = '<div class="gallery-masonry" id="layout-grid"><p class="muted">Loading…</p></div>'
@@ -119,39 +119,30 @@ def render_photos(
     return _PHOTOS_NOTE.sub(lambda _m: PHOTOS_NOSCRIPT, new, count=1)
 
 
-def roster_row(item: dict) -> str:
-    places = [p for p in (item.get("cp") or "").split(";") if p]
-    return (
-        f'<tr id="{esc(item.get("id"))}"><td><span class="kind-pill {esc(item.get("kind"))}">{esc(item.get("kind"))}'
-        f'</span></td><td>{esc(item.get("publicName") or "")}</td><td class="mono">{esc(item.get("systemName") or "")}'
-        f'</td><td>{esc(", ".join(places) or "—")}</td><td class="mono">{esc(item.get("hardware") or "—")}</td>'
-        f'<td class="mono">{esc(item.get("mqtt") or "—")}</td><td>{esc(item.get("comment") or "")}</td></tr>'
-    )
-
-
-def render_roster(text: str, data: dict, base: str = "../") -> str | None:
+def render_roster(text: str, drawn: dict) -> str | None:
+    """drawn is the rows and the count js/roster.js writes (portal_nojs_shared.draw)."""
     if _ROSTER_BODY not in text or 'id="roster-count"></span>' not in text:
         return None
-    items = data.get("items") or []
-    new = text.replace(
-        _ROSTER_BODY, f'<tbody id="roster-body" data-static>{"".join(roster_row(i) for i in items)}</tbody>', 1
-    )
-    new = new.replace('id="roster-count"></span>', f'id="roster-count">{len(items)} shown</span>', 1)
+    if drawn["errors"]:
+        raise ValueError("; ".join(drawn["errors"]))
+    rows = drawn["html"]["roster-body"]
+    new = text.replace(_ROSTER_BODY, f'<tbody id="roster-body" data-static>{rows}</tbody>', 1)
+    new = set_text(new, "roster-count", drawn["text"]["roster-count"])
     return _ROSTER_NOTE.sub(lambda _m: ROSTER_NOSCRIPT, new, count=1)
 
 
-def add_pages(dest: Path) -> list[str]:
+def add_pages(dest: Path, drawn: dict[str, dict]) -> list[str]:
     done = []
     page = dest / PHOTOS_REL
     names = {"archive": "data/archive.json", "gallery": "data/gallery.json", "fleet": "data/fleet-gallery.json"}
     if page.is_file():
         try:
-            datas = {k: _read(dest, rel) for k, rel in names.items()}
+            datas = {k: read_json(dest, rel) for k, rel in names.items()}
             text = page.read_text(encoding="utf-8")
             new = (
                 None
                 if None in datas.values()
-                else render_photos(text, datas, _base(text), lambda cat: tab_subs(dest, cat))
+                else render_photos(text, datas, page_base(text), lambda cat: tab_subs(dest, cat))
             )
         except (json.JSONDecodeError, OSError, KeyError, TypeError, ValueError) as e:
             print(f"WARNING: no static content for {PHOTOS_REL.as_posix()}: {e!r}")
@@ -166,10 +157,9 @@ def add_pages(dest: Path) -> list[str]:
     page = dest / ROSTER_REL
     if page.is_file():
         try:
-            data = _read(dest, "data/layout-index.json")
-            text = page.read_text(encoding="utf-8")
-            new = None if data is None else render_roster(text, data, _base(text))
-        except (json.JSONDecodeError, OSError, KeyError, TypeError, ValueError) as e:
+            table = drawn.get(ROSTER_DATA.as_posix())
+            new = None if table is None else render_roster(page.read_text(encoding="utf-8"), table)
+        except (OSError, KeyError, ValueError) as e:
             print(f"WARNING: no static content for {ROSTER_REL.as_posix()}: {e!r}")
         else:
             if new is None:
@@ -190,7 +180,7 @@ DOCS_REL = Path("docs/index.html")
 
 
 def add_shelf(dest: Path, drawn: dict[str, dict]) -> bool:
-    """Fill the built shelf with what its own script writes (portal_nojs_crew.draw)."""
+    """Fill the built shelf with what its own script writes (portal_nojs_shared.draw)."""
     page = dest / DOCS_REL
     if not page.is_file():
         return False
@@ -202,7 +192,7 @@ def add_shelf(dest: Path, drawn: dict[str, dict]) -> bool:
         return False
     html = shelf["html"]
     new = _PUB_ROOT.sub(lambda _m: f'<div id="pub-shelf" data-static>{html.get("pub-shelf", "")}</div>', text, count=1)
-    new = _fill_jump(new, html["page-jump"])
-    new = _set_text(new, "pub-lede", shelf["text"].get("pub-lede", ""))
+    new = fill_jump(new, html["page-jump"])
+    new = set_text(new, "pub-lede", shelf["text"].get("pub-lede", ""))
     page.write_text(_PUB_NOTE.sub("", new, count=1), encoding="utf-8")
     return True

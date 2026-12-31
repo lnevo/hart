@@ -24,34 +24,40 @@
     });
   }
 
+  function row(item) {
+    return (
+      '<tr id="' +
+      esc(item.id) +
+      '"><td><span class="kind-pill ' +
+      esc(item.kind) +
+      '">' +
+      esc(item.kind) +
+      "</span></td><td>" +
+      esc(item.publicName || "") +
+      '</td><td class="mono">' +
+      esc(item.systemName || "") +
+      "</td><td>" +
+      esc(places(item).join(", ") || "—") +
+      '</td><td class="mono">' +
+      esc(item.hardware || "—") +
+      '</td><td class="mono">' +
+      esc(item.mqtt || "—") +
+      "</td><td>" +
+      esc(item.comment || "") +
+      "</td></tr>"
+    );
+  }
+
+  // The count line and table rows for these devices; the build's static copy draws every one (build_static.js).
+  function view(list) {
+    return { count: list.length + " shown", rows: list.map(row).join("") };
+  }
+  window.HARTRoster = { view: view };
+
   function render() {
-    var list = filtered();
-    document.querySelector("#roster-count").textContent = list.length + " shown";
-    document.querySelector("#roster-body").innerHTML = list
-      .map(function (item) {
-        return (
-          '<tr id="' +
-          esc(item.id) +
-          '"><td><span class="kind-pill ' +
-          esc(item.kind) +
-          '">' +
-          esc(item.kind) +
-          "</span></td><td>" +
-          esc(item.publicName || "") +
-          '</td><td class="mono">' +
-          esc(item.systemName || "") +
-          "</td><td>" +
-          esc(places(item).join(", ") || "—") +
-          '</td><td class="mono">' +
-          esc(item.hardware || "—") +
-          '</td><td class="mono">' +
-          esc(item.mqtt || "—") +
-          "</td><td>" +
-          esc(item.comment || "") +
-          "</td></tr>"
-        );
-      })
-      .join("");
+    var shown = view(filtered());
+    document.querySelector("#roster-count").textContent = shown.count;
+    document.querySelector("#roster-body").innerHTML = shown.rows;
     if (location.hash) {
       var el = document.getElementById(decodeURIComponent(location.hash.slice(1)));
       if (el) el.scrollIntoView({ block: "center" });
