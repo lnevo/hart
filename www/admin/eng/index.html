@@ -1555,10 +1555,10 @@ function stationDefs(per) {
   const work = state.waits ? null : since(modeSeries("ci-pr-work"));
   const marked = work || since(modeSeries("ci-pr-full")), all = marked || per.last ? null : unmarkedRuns(per.from, per.to);
   const prFull = marked || all, shard = since("ci-pr-slowest-shard"), guards = since("ci-guards"), queue = since("ci-pr-queue-wait");
-  const codeql = since(STATION_SERIES.codeql), main = since("ci-main"), mainReused = since("ci-main-reused");
+  const codeql = since(STATION_SERIES.codeql), main = since("ci-main"), mainAll = since("ci-main-all"), mainReused = since("ci-main-reused");
   const review = since(STATION_SERIES.review), goldenWarm = since(STATION_SERIES.golden, "built"), goldenHit = since(STATION_SERIES.golden, "hit");
   const site = since(STATION_SERIES.deploySite), pi = since(STATION_SERIES.deployPi), win = since(STATION_SERIES.deployWin), both = since(STATION_SERIES.deployBoth);
-  const mainNote = BT.mainStopped() ? "These stop at #2935. Later runs are not marked as having run the checks or not." : mainReused ? "After a merge, GitHub runs the checks again only when the change has not already passed them. The second row is the runs that skipped them." : "";
+  const mainNote = BT.mainStopped() ? "These stop at #2935. Later runs are not marked as having run the checks or not." : mainReused ? "After a merge, GitHub runs the checks again only when the change has not already passed them. The last row is the runs that skipped them." : "";
   const when = " · " + inWords(), reviewed = reviewName();
   return [
     { id: "static", mp: "Stop 0", name: "Quick file checks", title: "Stop 0 · Quick file checks", what: "Checks that the files agree, run by hand on the Mac" + when, rows: [] },
@@ -1574,7 +1574,7 @@ function stationDefs(per) {
       srow("Security scan (CodeQL)", "Runs alongside the other parts.", codeql), srow("Waiting for a GitHub computer", "Before the first part starts.", queue)] },
     { id: "review", mp: "Stop 6", name: reviewed, title: "Stop 6 · " + reviewed,what: "From the request being opened to the order to merge" + when, rows: [srow("Review", "Time between the change being sent and the order to merge it.", review)] },
     { id: "land", mp: "Stop 7", name: "Merge", title: "Stop 7 · Merge", what: "From sent in to merged, by GitHub's clock", rows: [] },
-    { id: "main", mp: "Stop 8", name: "Checks after merging", title: "Stop 8 · Checks after merging", what: "GitHub runs the checks again on the main copy" + when, note: mainNote, rows: [srow("Ran the checks", "Start to finish" + (state.waits ? "." : ", " + HAS_WAITS + "."), main), srow("Already passed, so skipped", "Only saves work for next time.", mainReused)] },
+    { id: "main", mp: "Stop 8", name: "Checks after merging", title: "Stop 8 · Checks after merging", what: "GitHub runs the checks again on the main copy" + when, note: mainNote, rows: [srow("Every merge", "Whether the checks ran again or not.", mainAll), srow("Ran the checks", "Start to finish" + (state.waits ? "." : ", " + HAS_WAITS + "."), main), srow("Already passed, so skipped", "Only saves work for next time.", mainReused)] },
     { id: "golden", mp: "Stop 9", name: "Get ready for next time", title: "Stop 9 · Get ready for next time", what: "After a merge the Mac builds the copy the next change is compared with" + when, rows: [srow("Built", "Start to finish.", goldenWarm), srow("Already built", "Only the check that it is there.", goldenHit)] },
     { id: "deploy", mp: "Stop 10", name: "Put website live", title: "Stop 10 · Put it live", what: "Updating the website, the layout's Pi computer and its Windows computer" + when, rows: [
       srow("Website", "Start to finish.", site), srow("Pi", "Start to finish.", pi), srow("Windows", "Start to finish.", win), srow("Pi and Windows together", "One update to both.", both)] }
@@ -1640,7 +1640,7 @@ const JOURNEY = [
   { id: "github", mp: "Stop 5", name: "Checks on the request", series: "ci-pr-full" },
   { id: "review", mp: "Stop 6", name: "Waiting for review", series: "review-time" },
   { id: "land", mp: "Stop 7", name: "Merge", series: "landing" },
-  { id: "main", mp: "Stop 8", name: "Checks after merging", series: "ci-main", side: "after the merge" },
+  { id: "main", mp: "Stop 8", name: "Checks after merging", series: "ci-main-all", side: "after the merge" },
   { id: "golden", mp: "Stop 9", name: "Get ready for next time", series: "golden-warm", kind: "built", side: "after the merge" },
   { id: "deploy", mp: "Stop 10", name: "Put website live", series: "deploy-site", side: "after the merge" }
 ];
@@ -1970,8 +1970,6 @@ const JOBS = [
   ["docs-light", "Light checks", "Runs in place of the tests for a change to documents or other light files.", "ci-docs-light"],
   ["check", "Final answer", "Reports pass or fail once the others are done.", null]
 ];
-const OLD_JOBS = [1, 2, 3, 4].map(n => ["Test group " + n + " (before 30 Dec)", "The tests ran as separate groups until 30 Dec. The feed holds no tasks for them.", "ci-shard-" + n])
-  .concat([["Report cards (older job)", "No longer a job of its own.", "ci-report-cards"], ["Habits (older job)", "No longer a job of its own.", "ci-habits"], ["Trim (older job)", "No longer a job of its own.", "ci-trim"]]);
 const STEP_WORDS = [["actions/checkout", "Fetch the code"], ["Set up job", "Start the computer"], ["actions/cache/restore", "Get the saved cache"], ["actions/upload-artifact", "Upload the results"],
   ["pip install", "Install the Python libraries"], ["./factory/check.sh", "Run the checks and tests"], ["bash factory/ci/guards.sh", "Run the rule checks"], ["set -euo pipefail", "Set up the rule checks"], ["git -c ", "Fetch the model railroad skills"]];
 /* The runs on a change whose tasks the feed holds (ci_steps.per_run, the newest 20), inside a period. */
@@ -2025,10 +2023,9 @@ function jobRows(id, per, def) {
   });
   const rows = def.rows.filter(r => !["Rule checks", "Repo checks", "Waiting for a GitHub computer"].includes(r[0]));
   const rest = def.rows.filter(r => r[0] === "Waiting for a GitHub computer");
-  const old = OLD_JOBS.map(([name, desc, sid]) => [name, desc, periodFigure(per, sid)]).filter(a => a[2]).map(a => made(...a));
   const lead = "The rule checks and the repo checks run at the same time. Choosing the checks runs before them and the final answer after. Open a job to see its tasks.";
   const note = [def.note, after ? "The time of Repo checks is from the main copy; the other jobs and all tasks are timed on the checks of changes." : "", runs.length ? `Jobs and their tasks are timed over the same ${runs.length} runs, the newest in this time. Very short tasks are left out.` : "The feed holds no task times for these runs."].filter(Boolean).join(" ");
-  return { rows: rows.concat(jobs, state.waits ? rest : [], old), note, top: lead };
+  return { rows: rows.concat(jobs, state.waits ? rest : []), note, top: lead };
 }
 
 /* plain: a table with no spread columns, for the parts of one change. */
@@ -2199,7 +2196,7 @@ function buckets(id, from, to, size, kind) {
 /* Per UTC day: [{day, landings, stages: {key: {median, n}}}], oldest first. A stage with no run that day is left out. */
 function stackDays(from, to) {
   const at = (id, kind) => new Map(buckets(id, from, to, DAY_MS, kind).map(d => [d.day, d]));
-  const got = { checks: at("ready-checks"), unit: at("ready-tests"), main: at("ci-main"), deploy: at("deploy-site") };
+  const got = { checks: at("ready-checks"), unit: at("ready-tests"), main: at("ci-main-all"), deploy: at("deploy-site") };
   const total = at("ready-total"), landings = new Map();
   (BT.series("landing") || { points: [] }).points.forEach(p => {
     const t = Date.parse(p[0]);

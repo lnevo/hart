@@ -56,6 +56,8 @@ BT.ready.then(() => {
   assert.strictEqual(sp.docs.length, 5);
   assert.strictEqual(BT.series("ci-pr-full").points.length, 11);
 
+  assert.strictEqual(BT.range(), "24h");
+  BT.setRange("7d");
   const m = Object.fromEntries(BT.measures(NOW).map(x => [x.id, x]));
   assert.deepStrictEqual(Object.keys(m), ["ci", "first", "checks", "where"]);
 
