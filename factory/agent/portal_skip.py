@@ -59,6 +59,8 @@ def watched(repo: Path) -> dict[str, Path]:
 
 # why: a .log file in a watched folder (an API job's launch log) is read by no page
 SKIPPED_SUFFIXES = (".log",)
+# why: every working session moves its cost here at each reply, so it made every minute a build; the page has it within MAX_AGE_S
+SKIPPED_PREFIXES = ("sessions.tsv", ".sessions-")
 # why: work.py logs a host-load sample each minute (check() logs it on a skip), so sample lines are no input
 SAMPLE = '"kind": "sample"'
 
@@ -72,11 +74,15 @@ def one_stat(path: Path) -> str:
 
 
 def stat_line(path: Path) -> str:
-    # why: a folder by every file under it (names, sizes and times), less SKIPPED_SUFFIXES; a missing path is a line
+    # why: a folder by every file under it (names, sizes and times), less the skipped ones; a missing path is a line
     if not path.is_dir():
         return one_stat(path) if path.exists() or path.is_symlink() else "missing"
     try:
-        found = sorted(p for p in path.rglob("*") if not p.is_dir() and p.suffix not in SKIPPED_SUFFIXES)
+        found = sorted(
+            p
+            for p in path.rglob("*")
+            if not p.is_dir() and p.suffix not in SKIPPED_SUFFIXES and not p.name.startswith(SKIPPED_PREFIXES)
+        )
     except OSError as err:
         return f"unreadable {err}"
     return "\n".join(f"{p.relative_to(path)} {one_stat(p)}" for p in found)
