@@ -454,8 +454,8 @@
     },
     "benchwork/index.html": {
       "image": "assets/share/link-benchwork-3d.jpg",
-      "alt": "3D drawing of the main level and helix.",
-      "from": "headless Chrome screenshot of the 3D layout page, full layout"
+      "alt": "The main level in 3D with its scenery: track, trees, roads and buildings, with the coke works, the yards and each industry labelled.",
+      "from": "headless Chrome picture of www/benchwork/#full/scenery, cropped; the same file as www/benchwork/benchwork-3d.jpg"
     },
     "benchwork/cut-book.html": {
       "image": "assets/share/link-cut-book.jpg",

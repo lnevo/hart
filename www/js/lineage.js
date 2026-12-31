@@ -160,28 +160,18 @@
       updateEvents();
     }
 
-    // What changed in a year, in the chart's own words: a company starts, the first company is broken up, a line
-    // ends. Starts with no recorded year are left out. Map of year -> [{ group, name, text }], in year order.
+    // What changed in a year, from the plain sentences in the chart's data ("change"): a company starts, the first
+    // company is broken up, a line ends. Map of year -> [{ group, name, text }], in year order.
     function updateEvents() {
       const found = [];
-      const add = (at, group, name, text) => {
-        // "1936 · renamed" says the year twice; "30 Oct 1866 · foreclosure" says more than the year.
-        const words = text.replace(/^\d{4} · /, "");
-        found.push([at, { group, name, text: words === name ? "" : words.replace(/^[a-z](?!\.)/, first => first.toUpperCase()) }]);
+      const add = (at, group, name, el) => {
+        if (el?.dataset.change) found.push([+at, { group, name, text: el.dataset.change }]);
       };
       for (const g of groups.filter(visible)) {
-        for (const c of g.cards) {
-          const before = c.item.previousElementSibling;
-          const note = before?.classList.contains("handoff") ? before.textContent : "";
-          if (!c.el.dataset.from || (note && !/\d{4}/.test(note))) continue;
-          add(+c.el.dataset.from, g, c.name, note || c.el.querySelector(".details p:not(.under)")?.textContent || "");
-        }
-        const end = g.list.querySelector(".lane-end:not(.is-open) .end-note");
-        const to = +g.cards.at(-1).el.dataset.to;
-        if (end && to <= max) add(to, g, "Ended", end.textContent);
+        for (const c of g.cards) add(c.el.dataset.from, g, c.name, c.el);
+        add(g.cards.at(-1).el.dataset.to, g, "Ended", g.list.querySelector(".end-note"));
       }
-      const broken = split?.textContent.match(/\d{4}/);
-      if (broken) add(+broken[0], groups[0], groups[0].cards.at(-1).name, split.textContent);
+      if (split) add(split.textContent.match(/\d{4}/), groups[0], groups[0].cards.at(-1).name, split);
       events = new Map();
       for (const [at, event] of found.sort((a, b) => a[0] - b[0])) {
         if (!events.has(at)) events.set(at, []);
@@ -193,7 +183,6 @@
       const item = document.createElement("li");
       item.style.setProperty("--lane", getComputedStyle(group.el).getPropertyValue("--lane"));
       for (const [tag, words] of [["span", group.title], ["b", name], ["p", text]]) {
-        if (!words) continue;
         const part = document.createElement(tag);
         part.textContent = words;
         item.append(part);
@@ -223,7 +212,7 @@
       if (at === undefined) return stop();
       setYear(at, true);
       const words = changesList.textContent.split(/\s+/).length;
-      timer = setTimeout(step, Math.min(9000, 2200 + 260 * words));
+      timer = setTimeout(step, Math.min(5000, 900 + 100 * words));
     }
 
     play.addEventListener("click", () => {
@@ -235,11 +224,11 @@
     });
 
     function updateArrows() {
-      previous = year === null ? min : stops.findLast(stop => stop < year);
-      next = year === null ? stops.at(-1) : stops.find(stop => stop > year);
+      previous = year === null ? undefined : stops.findLast(stop => stop < year);
+      next = year === null ? min : stops.find(stop => stop > year);
       for (const [control, stop, label] of [
-        [earlier, previous, year === null ? "First year" : "Previous change"],
-        [later, next, year === null ? "Last change" : "Next change"]
+        [earlier, previous, "Previous change"],
+        [later, next, year === null ? "First year" : "Next change"]
       ]) {
         if (stop == null && document.activeElement === control) range.focus({ preventScroll: true });
         control.disabled = stop == null;
@@ -257,7 +246,7 @@
       const label = filtered ? String(year) : "All years";
       byId("year-out").textContent = label;
       byId("year-question").textContent = filtered ? "Who ran it in" : "Who ran it?";
-      if (filtered) range.value = year;
+      range.value = filtered ? year : min;
       range.setAttribute("aria-valuetext", label);
       range.style.setProperty("--position", 100 * (range.value - min) / (max - min) + "%");
       details.hidden = years;
