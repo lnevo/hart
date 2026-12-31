@@ -1170,7 +1170,7 @@ window.HARTHqFrame.clock();
   <div class="range-bar" role="group" aria-label="What to count">
     <label for="range-select">Time span</label>
     <select id="range-select">
-      <option value="24h">Last 24 hours</option><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="all">All runs</option>
+      <option value="24h">Last 24 hours</option><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="since-3758">Since the 30 Dec changes</option><option value="all">All runs</option>
     </select>
     <label class="waits-box"><input type="checkbox" id="waits-check"> Include waiting</label>
     <span class="range-note" id="waits-said"></span>
@@ -1384,7 +1384,8 @@ function spans() {
   const now = Date.now(), from = BT.windowOf(now)[0];
   return { now: [from, Infinity], was: from === -Infinity ? null : [from - (now - from), from - 1] };
 }
-const beforeWords = () => "the " + BT.RANGE_WORDS[state.range].replace("last ", "") + " before";
+const isSince = () => state.range.startsWith("since-");
+const beforeWords = () => isSince() ? "the same length of time before them" : "the " + BT.RANGE_WORDS[state.range].replace("last ", "") + " before";
 /* One card figure from a series: {secs, n} over a window, or null. */
 function seriesFigure(id, win) {
   const v = win ? (BT.series(id) || { points: [] }).points.filter(p => { const t = Date.parse(p[0]); return typeof p[1] === "number" && t >= win[0] && t <= win[1]; }).map(p => p[1]) : [];
@@ -1470,7 +1471,7 @@ function renderRetries(retries) {
 const LANDING_IS = "Merge is the typical time from a change being sent in to merged, by GitHub's clock. It includes the waiting for a review, for another change and for you.";
 const landingIs = () => LANDING_IS;
 /* "the last 7 days", "all recorded runs": the timeframe as a sentence names it. */
-const inWords = () => (state.range === "all" ? "" : "the ") + BT.RANGE_WORDS[state.range];
+const inWords = () => (state.range === "all" ? "" : isSince() ? "the time " : "the ") + BT.RANGE_WORDS[state.range];
 const landingRuns = (n, last) => last === 1 ? "the newest full change" : `typical of ${last ? "the newest " : ""}${n} ${n === 1 ? "change" : "changes"}${last ? "" : ", " + BT.RANGE_WORDS[state.range]}`;
 /* The eleven stations from the first edit to live (owner, 2026-12-21). A series the feed does not have yet is "not timed". The
    ids on the right are the feed series made from the step-timings rows of U-build-logging (review, deploy, golden-warm). */
@@ -1536,8 +1537,8 @@ function stationDefs(per) {
       srow("Comparison with main", "Its last pass before sending.", gate),
       srow("Send", "Sending the change to GitHub.", null), srow("Open the request", "Opening the PR.", null)] },
     { id: "github", mp: "Stop 5", name: "Checks on the request", title: "Stop 5 · Checks on the request", what: "GitHub's checks on a change to the code" + when, rows: [
-      srow("All the checks", all ? "Every check run: the cache use was not recorded." + (all.waited ? " Includes waiting." : "") : state.waits ? "Start to finish." : work ? "Working time, waiting left out." : "Start to finish, " + HAS_WAITS + ".", prFull), srow("Safety checks", "One part of the run.", guards),
-      srow("Tests", "The part that runs the tests. Before 30 Dec, the slowest of three groups.", shard),
+      srow("All the checks", all ? "Every check run: the cache use was not recorded." + (all.waited ? " Includes waiting." : "") : state.waits ? "Start to finish." : work ? "Working time, waiting left out." : "Start to finish, " + HAS_WAITS + ".", prFull), srow("Rule checks", "Whether the change keeps the standing rules.", guards),
+      srow("Repo checks", "Whether the panels, tables, data and site still match their sources. Before 30 Dec, the slowest of three groups.", shard),
       srow("Security scan (CodeQL)", "Runs alongside the other parts.", codeql), srow("Waiting for a GitHub computer", "Before the first part starts.", queue)] },
     { id: "review", mp: "Stop 6", name: reviewed, title: "Stop 6 · " + reviewed,what: "From the request being opened to the order to merge" + when, rows: [srow("Review", "Time between the change being sent and the order to merge it.", review)] },
     { id: "land", mp: "Stop 7", name: "Merge", title: "Stop 7 · Merge", what: "From sent in to merged, by GitHub's clock", rows: [] },
@@ -1929,20 +1930,31 @@ function insideOf(id, per, def) {
 /* The check.yml jobs, in the order they run: [job name in the feed, words, what it does, series of its time]. */
 const JOBS = [
   ["plan", "Choosing the checks", "Works out which checks this change needs. Runs first.", "ci-plan"],
-  ["schematic-warm", "Schematic cache", "Builds it when it is missing. The tests wait for it.", "ci-schematic-warm"],
-  ["guards", "Safety checks", "The rules that block unsafe changes.", "ci-guards"],
-  ["checks", "Tests", "The checks and tests of the whole repo.", null],
+  ["schematic-warm", "Schematic cache", "Builds it when it is missing. The repo checks wait for it.", "ci-schematic-warm"],
+  ["guards", "Rule checks", "Whether the change keeps the standing rules: code style, rulings, retired names and paths, and the documents index.", "ci-guards"],
+  ["checks", "Repo checks", "Whether the panels, tables, data and site still match their sources, and the tests that guard the rulings pass.", null],
   ["docs-light", "Light checks", "Runs in place of the tests for a change to documents or other light files.", "ci-docs-light"],
   ["check", "Final answer", "Reports pass or fail once the others are done.", null]
 ];
 const OLD_JOBS = [1, 2, 3, 4].map(n => ["Test group " + n + " (before 30 Dec)", "The tests ran as separate groups until 30 Dec. The feed holds no tasks for them.", "ci-shard-" + n])
   .concat([["Report cards (older job)", "No longer a job of its own.", "ci-report-cards"], ["Habits (older job)", "No longer a job of its own.", "ci-habits"], ["Trim (older job)", "No longer a job of its own.", "ci-trim"]]);
 const STEP_WORDS = [["actions/checkout", "Fetch the code"], ["Set up job", "Start the computer"], ["actions/cache/restore", "Get the saved cache"], ["actions/upload-artifact", "Upload the results"],
-  ["pip install", "Install the Python libraries"], ["./factory/check.sh", "Run the checks and tests"], ["bash factory/ci/guards.sh", "Run the safety checks"], ["set -euo pipefail", "Set up the safety checks"], ["git -c ", "Fetch the model railroad skills"]];
-/* A job's tasks: the times of each over the newest runs on a change (the feed's ci_steps.per_run), longest typical first. */
-function jobSteps(job) {
-  const c = (BT.feed() || {}).ci_steps, seen = new Map();
-  ((c && c.per_run) || []).forEach(run => Object.entries(run.s).forEach(([key, t]) => {
+  ["pip install", "Install the Python libraries"], ["./factory/check.sh", "Run the checks and tests"], ["bash factory/ci/guards.sh", "Run the rule checks"], ["set -euo pipefail", "Set up the rule checks"], ["git -c ", "Fetch the model railroad skills"]];
+/* The runs on a change whose tasks the feed holds (ci_steps.per_run, the newest 20), inside a period. */
+function stepRuns(per) {
+  const c = (BT.feed() || {}).ci_steps, all = (c && c.per_run) || [];
+  if (per.last) return all.slice().sort((a, b) => b.t.localeCompare(a.t)).slice(0, per.last);
+  return all.filter(r => { const t = Date.parse(r.t); return t >= per.from && t <= per.to; });
+}
+/* A job's time over those runs, so it and its tasks count the same ones; over the whole period when none is held. */
+function jobFigure(per, id, job, runs) {
+  const held = runs.filter(r => r.j);
+  return held.length ? BT.spread(held.map(r => r.j[job]).filter(v => typeof v === "number")) : periodFigure(per, id);
+}
+/* A job's tasks: the times of each over the runs given, longest typical first. */
+function jobSteps(job, runs) {
+  const seen = new Map();
+  runs.forEach(run => Object.entries(run.s).forEach(([key, t]) => {
     const [j, step] = [key.slice(0, key.indexOf(" | ")), key.slice(key.indexOf(" | ") + 3)];
     if (j !== job) return;
     if (!seen.has(step)) seen.set(step, []);
@@ -1964,25 +1976,24 @@ function testRun() {
 }
 /* Stops 5 and 8: the whole run, then one row a job; a job's row opens its tasks, and for the tests the files and tests. */
 function jobRows(id, per, def) {
-  const after = id === "main", t = (BT.feed() || {}).test_shards, newest = t && t.shards && t.shards.length ? Math.max(...t.shards.map(s => s.wall_s)) : null;
+  const after = id === "main", t = (BT.feed() || {}).test_shards, newest = t && t.shards && t.shards.length ? Math.max(...t.shards.map(s => s.wall_s)) : null, runs = stepRuns(per);
   const made = (name, desc, x, none) => [name, desc, x ? x.median : null, x && x.n > 1 ? x.low : null, x && x.n > 1 ? x.high : null, x ? x.n : null, "m", x ? "one run" : none || "not recorded", !x];
   const times = {};
   JOBS.forEach(j => {
-    times[j[0]] = j[0] === "checks" ? (after ? (newest == null ? null : { median: newest, n: 1 }) : periodFigure(per, "ci-pr-slowest-shard")) : j[3] ? periodFigure(per, j[3]) : null;
+    times[j[0]] = j[0] === "checks" ? (after ? (newest == null ? null : { median: newest, n: 1 }) : jobFigure(per, "ci-pr-slowest-shard", "checks", runs)) : j[3] ? jobFigure(per, j[3], j[0], runs) : null;
   });
-  const side = ["guards", "checks"].filter(k => times[k]).sort((a, b) => times[b].median - times[a].median);
   const jobs = JOBS.map(([job, name, desc]) => {
-    const steps = jobSteps(job);
+    const steps = jobSteps(job, runs);
     const inner = (steps.length ? buildStepTable(steps) : `<p class="sh-note">No tasks of this job have a time.</p>`) + (job === "checks" ? testRun() : "");
-    const r = made(name + (side.length === 2 && job === side[0] ? " · slowest, sets the time" : ""), desc + (after && job === "checks" ? " The time is one run, the newest on main." : ""), times[job], job === "check" ? "only its tasks are timed" : "");
+    const r = made(name, desc + (after && job === "checks" ? " The time is one run, the newest on main." : ""), times[job], job === "check" ? "only its tasks are timed" : "");
     r[9] = { key: job, html: inner };
     return r;
   });
-  const rows = def.rows.filter(r => !["Safety checks", "Tests", "Waiting for a GitHub computer"].includes(r[0]));
+  const rows = def.rows.filter(r => !["Rule checks", "Repo checks", "Waiting for a GitHub computer"].includes(r[0]));
   const rest = def.rows.filter(r => r[0] === "Waiting for a GitHub computer");
   const old = OLD_JOBS.map(([name, desc, sid]) => [name, desc, periodFigure(per, sid)]).filter(a => a[2]).map(a => made(...a));
-  const lead = "The safety checks and the tests run at the same time, so that part of the stop takes as long as the slower of the two. Choosing the checks runs before them and the final answer after. Open a job to see its tasks.";
-  const note = [def.note, after ? "Job times count runs before and after merging together. Tasks are timed only on checks of changes." : "", "Task times are over the newest runs on a change, and very short tasks are left out."].filter(Boolean).join(" ");
+  const lead = "The rule checks and the repo checks run at the same time. Choosing the checks runs before them and the final answer after. Open a job to see its tasks.";
+  const note = [def.note, after ? "The time of Repo checks is from the main copy; the other jobs and all tasks are timed on the checks of changes." : "", runs.length ? `Jobs and their tasks are timed over the same ${runs.length} runs, the newest in this time. Very short tasks are left out.` : "The feed holds no task times for these runs."].filter(Boolean).join(" ");
   return { rows: rows.concat(jobs, state.waits ? rest : [], old), note, top: lead };
 }
 

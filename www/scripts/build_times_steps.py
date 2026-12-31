@@ -42,7 +42,7 @@ def slim_steps(job: dict[str, Any]) -> list[list]:
 
 
 def run_table(run: dict[str, Any], jobs: list[list]) -> dict[str, Any] | None:
-    # why: {"id", "t", "s": {"<job> | <step>": seconds}} for one run; None for a run whose cached jobs have no step times
+    # why: {"id", "t", "s": {"<job> | <step>": seconds}, "j": {"<job>": seconds}} for one run; None for a run whose cached jobs have no step times
     if not any(len(j) > 5 for j in jobs):
         return None
     secs: dict[str, int] = {}
@@ -50,7 +50,13 @@ def run_table(run: dict[str, Any], jobs: list[list]) -> dict[str, Any] | None:
         for name, took in job[5] if len(job) > 5 else []:
             key = f"{job_label(job[0])} | {name}"
             secs[key] = secs.get(key, 0) + took  # why: a job can run two steps of one name
-    return {"id": run["id"], "t": run["updated_at"], "s": secs}
+    # why: a job's whole time beside its steps, so the page times both over the same runs
+    whole = {
+        job_label(j[0]): round((parse(j[2]) - parse(j[1])).total_seconds())
+        for j in jobs
+        if j[1] and j[2] and j[3] == "success"
+    }
+    return {"id": run["id"], "t": run["updated_at"], "s": secs, "j": whole}
 
 
 def earlier(out: Path) -> list[dict[str, Any]]:
