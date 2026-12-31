@@ -3,8 +3,6 @@ from __future__ import annotations
 import re
 from datetime import UTC, datetime
 
-DETAIL_COL = 10  # why: lane H2; the k=v detail of a make ready pr row and a land landed row (time_to_land.py)
-
 
 def job_name(job: dict) -> str:
     # why: since 2026-12-31 one job, check, runs the path's checks; the page keeps the name of the job that ran them before
@@ -24,17 +22,12 @@ def job_name(job: dict) -> str:
 SHARD = re.compile(r"check shard (\d+)/\d+|checks$")
 
 
-def detail(cols: list[str]) -> dict[str, str]:
-    text = cols[DETAIL_COL] if len(cols) > DETAIL_COL else ""
-    return dict(p.split("=", 1) for p in text.split() if "=" in p)
-
-
 def iso(dt: datetime) -> str:
     return dt.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def parse(text: str) -> datetime:
-    return datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+    return datetime.fromisoformat(text)
 
 
 def seconds_between(start: str | None, end: str | None) -> int | None:
@@ -47,8 +40,8 @@ def seconds_between(start: str | None, end: str | None) -> int | None:
     return int(gap) if gap > 0 else None
 
 
-def number(cols: list[str], at: int) -> float | None:
+def number(text: str) -> float | None:
     try:
-        return float(cols[at]) if len(cols) > at and cols[at] != "" else None
+        return float(text)
     except ValueError:
         return None

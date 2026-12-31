@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import json
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
@@ -101,18 +99,15 @@ class LatestTest(unittest.TestCase):
                 for i in (1, 2, 3)
             ]
         }
-        with tempfile.TemporaryDirectory() as tmp:
-            out = Path(tmp) / "feed.json"
-            found = shards.latest(read, out, "o/r", lambda args: api, lambda repo, i: LOG)
-            self.assertEqual((found["run"], [s["wall_s"] for s in found["shards"]]), (1, [120, 120, 120]))
-            out.write_text(json.dumps({"test_shards": found}), encoding="utf-8")
-            self.assertEqual(shards.latest([], out, "o/r", None), found)
-            one = {**read[0][0], "id": 4, "updated_at": "2026-12-30T01:00:00Z"}
-            api["jobs"] = [{**api["jobs"][0], "name": "checks"}, {**api["jobs"][1], "name": "check"}]
-            found = shards.latest(
-                [*read, (one, [job("checks"), job("check")], "full")], out, "o/r", lambda args: api, lambda repo, i: LOG
-            )
-            self.assertEqual((found["run"], [(s["shard"], len(s["jobs"])) for s in found["shards"]]), (4, [(1, 3)]))
+        found = shards.latest(read, None, "o/r", lambda args: api, lambda repo, i: LOG)
+        self.assertEqual((found["run"], [s["wall_s"] for s in found["shards"]]), (1, [120, 120, 120]))
+        self.assertEqual(shards.latest([], found, "o/r", None), found)
+        one = {**read[0][0], "id": 4, "updated_at": "2026-12-30T01:00:00Z"}
+        api["jobs"] = [{**api["jobs"][0], "name": "checks"}, {**api["jobs"][1], "name": "check"}]
+        found = shards.latest(
+            [*read, (one, [job("checks"), job("check")], "full")], found, "o/r", lambda args: api, lambda repo, i: LOG
+        )
+        self.assertEqual((found["run"], [(s["shard"], len(s["jobs"])) for s in found["shards"]]), (4, [(1, 3)]))
 
 
 if __name__ == "__main__":

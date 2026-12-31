@@ -5,13 +5,12 @@ from __future__ import annotations
 import json
 import re
 import subprocess
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from functools import lru_cache
 from pathlib import Path
 
 from build_times_last import write_whole
 from build_times_topics import area_of, topic_of
-from build_times_waits import earlier
 
 FIRST_DAY = date(2026, 12, 23)
 REF = "origin/main"  # why: the main checkout can be behind it; the feed does not fetch
@@ -58,7 +57,7 @@ def count(repo: Path, sha: str) -> dict[str, int]:
     return found
 
 
-def code_files(repo: Path, out: Path) -> dict | None:
+def code_files(repo: Path, previous: dict | None) -> dict | None:
     # why: every code file at main's tip under its area and topic, for the Code Size page: [path, lines, index in kinds]
     try:
         tip = git(repo, "rev-parse", REF).decode().strip()
@@ -67,11 +66,11 @@ def code_files(repo: Path, out: Path) -> dict | None:
             area = area_of(path)
             areas.setdefault(area, {}).setdefault(topic_of(path, area), []).append([path, lines, KINDS.index(kind)])
     except (OSError, ValueError, IndexError, subprocess.SubprocessError):
-        return earlier(out, "code_files")
+        return previous
     return {"commit": tip, "kinds": KINDS, "areas": areas}
 
 
-def code_size(repo: Path, cache_dir: Path, out: Path, today: date | None = None) -> dict | None:
+def code_size(repo: Path, cache_dir: Path, previous: dict | None) -> dict | None:
     # why: any git or cache fault keeps the last feed's block, never fails the feed
     store = cache_dir / CACHE_NAME
     try:
@@ -86,15 +85,17 @@ def code_size(repo: Path, cache_dir: Path, out: Path, today: date | None = None)
 
     try:
         tip = git(repo, "rev-parse", REF).decode().strip()
+        log = git(repo, "log", "--format=%ct %H", f"--since={FIRST_DAY} 00:00:00", tip).decode().splitlines()
+        commits = [(int(at), sha) for at, sha in map(str.split, log)]
         days, day = [], FIRST_DAY
-        while day < (today or date.today()):
-            sha = git(repo, "rev-list", "-1", f"--before={day} 23:59:59", tip).decode().strip()
-            if sha:
+        while day < date.today():
+            end = datetime.combine(day, time(23, 59, 59)).timestamp()
+            if sha := next((sha for at, sha in commits if at <= end), None):
                 days.append({"day": day.isoformat(), **counted(sha)})
             day += timedelta(days=1)
         found = {"days": days, "current": counted(tip)}
         cache_dir.mkdir(parents=True, exist_ok=True)
         write_whole(store, json.dumps(counts, separators=(",", ":")) + "\n")
     except (OSError, ValueError, IndexError, subprocess.SubprocessError):
-        return earlier(out, "code_size")
+        return previous
     return found

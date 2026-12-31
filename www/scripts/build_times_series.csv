@@ -1,40 +1,59 @@
-id,ci_job,label
-ci-pr,,
-ci-time,,
-landing,,
-ci-main,,
-ci-shard-1,,
-ci-shard-2,,
-ci-shard-3,,
-ci-guards,,
-ready-total,,
-ready-wait,,
-ready-tests,,
-ready-checks,,
-ready-golden,,
-panels-warm,,
-panels-cold,,
-static-warm,,
-static-cold,,
-ci-pr-runs,,
-ci-pr-wall,,
-ci-pr-slowest-shard,,
-ci-pr-queue-wait,,
-ready-attempts,,
-ready-golden-build,,
-waits,,
-ci-plan,plan,CI plan job (which checks)
-ci-report-cards,report-cards,CI report-cards job
-ci-habits,habits,CI habits job
-ci-docs-light,docs-light,CI docs-light job (docs and light PRs)
-ci-schematic-warm,schematic-warm,CI schematic-warm job (cold schematic cache)
-ci-trim,trim,CI trim job
-land-total,,
-land-gates,,
-land-queue,,
-land-merge,,
-land-ci,,
-land-post-merge,,
-unit-run,,
-ready-merge-main,,
-docs-checks,,
+id,source,label,ci_job,runner,step,extra
+ci-pr,CI,"PR checks (CI wall, pull request runs)",,,,
+ci-time,CI and local log,"CI time (final make ready + GitHub checks, per landed PR)",,,,
+landing,CI,"Landing, PR opened to merged",,,,
+ci-main,CI,"CI wall, main pushes",,,,
+ci-shard-1,CI,CI test group 1,,,,
+ci-shard-2,CI,CI test group 2,,,,
+ci-shard-3,CI,CI test group 3,,,,
+ci-guards,CI,CI guards job,,,,
+ready-total,local log,"Make ready (whole run, without waits)",,,,
+ready-wait,local log,"Make ready waits (heavy and golden slots, load, Windows slot)",,,,
+ready-tests,local log,"make ready tests step (changed tests, repeat-red, golden gate; Mac)",,,,
+ready-checks,local log,"Local checks (make ready, checks step)",,,,
+ready-golden,local log,"Golden gate (make ready, golden step)",,,,
+panels-warm,local log,"Make panels, warm",,,,
+panels-cold,local log,"Make panels, cold",,,,
+static-warm,local log,"Make static, warm",,,,
+static-cold,local log,"Make static, cold",,,,
+ci-pr-runs,CI,"PR check runs, passed and failed (every run, with its result)",,,,
+ci-pr-wall,CI,"PR checks, whole run (first queued to last job done)",,,,
+ci-pr-slowest-shard,CI,"PR checks, the job that runs the tests (the slowest of three before 30 Dec)",,,,
+ci-pr-queue-wait,CI,"PR checks, wait for a runner before the first job",,,,
+ready-attempts,local log,"Make ready, every try (passed or stopped; passed ones carry the PR's first try)",,,,
+ready-golden-build,local log,"Golden gate, the build itself (built or hit)",,,,
+waits,CI and local log,"Waiting: make land, capacity and load holds, GitHub queue (30 s or more)",,,,
+ci-plan,CI,CI plan job (which checks),plan,,,
+ci-report-cards,CI,CI report-cards job,report-cards,,,
+ci-habits,CI,CI habits job,habits,,,
+ci-docs-light,CI,CI docs-light job (docs and light PRs),docs-light,,,
+ci-schematic-warm,CI,CI schematic-warm job (cold schematic cache),schematic-warm,,,
+ci-trim,CI,CI trim job,trim,,,
+land-total,local log,"Make land, start to merged",,,,
+land-gates,local log,"Make land, checks before the queue (review, ETA, main red, resync)",,land,gates,pr
+land-queue,local log,"Make land, wait in the land queue",,wait,land-queue,pr
+land-merge,local log,"Make land, from its turn to auto-merge armed (merged-tree guards)",,land,merge,pr
+land-ci,local log,"Make land, wait for the PR checks and the merge",,wait,land-ci,pr
+land-post-merge,local log,"Make land, after the merge (main's run watched, housekeeping)",,land,post-merge,pr
+unit-run,local log,"Make test, whole run (every suite given, all passed)",,,,
+ready-merge-main,local log,"Make ready, merging main into the branch when both changed a path",,ready ready-step,merge-main,
+docs-checks,local log,"Docs-only make ready, the quick checks (whole set)",,,,
+ci-shard-4,CI,CI test group 4,,,,
+review-time,local log,"Review, start to end of a review round",,review,end,next
+deploy-site,local log,"Website deploy, start to end",,deploy,site,what
+deploy-pi,local log,"Pi deploy, start to end",,deploy,pi,what
+deploy-windows,local log,"Windows deploy, start to end",,deploy,win,what
+deploy-pi-win,local log,"Pi and Windows deployed together, start to end",,deploy,pi-win,what
+land-merged-tree,local log,"Make land, the merged-tree guards (ran or hit)",,land,merged-tree,mode
+golden-warm,local log,Golden warm after a landing (built or hit),,golden-warm,build,mode
+wt-created,local log,Worktree created,,wt,created,
+site-photo-early,local log,"Site check, early photo step",,site-check,photo-early,
+site-photo-late,local log,"Site check, late photo step",,site-check,photo-late,
+site-build-pages,local log,"Site check, building the pages",,site-check,build-pages,
+site-search,local log,"Site check, search index",,site-check,search,
+golden-step-publications,local log,"Golden gate build, publications step (each build of a base or head)",,golden,publications,
+golden-step-site-data,local log,"Golden gate build, site data step (each build of a base or head)",,golden,site-data,
+golden-step-site,local log,"Golden gate build, the full site step (each build of a base or head)",,golden,site,
+golden-step-wiring-deck,local log,"Golden gate build, wiring deck step (each build of a base or head)",,golden,wiring-deck,
+golden-step-lcos-signal-plan,local log,"Golden gate build, LCOS signal plan step (each build of a base or head)",,golden,lcos-signal-plan,
+golden-step-card-template,local log,"Golden gate build, card template step (each build of a base or head)",,golden,card-template,

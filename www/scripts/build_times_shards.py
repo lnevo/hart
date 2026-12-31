@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import ast
-import json
 import re
 import subprocess
 import tomllib
@@ -254,12 +253,10 @@ def read_run(run: dict, repo: str, gh: Callable, log: Callable) -> dict[str, Any
     )
 
 
-def latest(read: list[tuple], out: Path, repo: str, gh: Callable, log: Callable = job_log) -> dict[str, Any] | None:
+def latest(
+    read: list[tuple], previous: dict[str, Any] | None, repo: str, gh: Callable, log: Callable = job_log
+) -> dict[str, Any] | None:
     # why: the newest full run's jobs; with none readable, the earlier feed's, which carry their own run's date
-    try:
-        previous = json.loads(out.read_text(encoding="utf-8")).get("test_shards")
-    except (OSError, ValueError, AttributeError):
-        previous = None
     if previous and previous.get("format") != FORMAT:
         previous = None
     for run in full_runs(read)[:TRIES]:
