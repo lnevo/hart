@@ -56,10 +56,13 @@ def upsert(path: Path, session: str, billed: str, cost: float, now: datetime) ->
         rows = load(path)
         old = rows.get(session)
         started = old[3] if old else now.isoformat()
+        total = f"{max(cost, float(old[2]) if old and old[1] == billed else 0.0):.4f}"
+        if old and old[1:3] == [billed, total]:
+            return  # why: the status line redraws many times a minute; a row that would only get a new time is not a change
         rows[session] = [
             session,
             billed,
-            f"{max(cost, float(old[2]) if old and old[1] == billed else 0.0):.4f}",
+            total,
             started,
             now.isoformat(),
         ]
