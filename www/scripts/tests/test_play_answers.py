@@ -25,55 +25,33 @@ class PlayAnswers(unittest.TestCase):
         r = subprocess.run(["node", str(SCRIPT), "--check"], capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
-    def test_nested_tags_are_fully_stripped(self):
-        code = f"const m=require({json.dumps(str(SCRIPT))});console.log(m.stripTags('a<scr<script>ipt>b<i>c</i>'))"
-        out = subprocess.run(["node", "-e", code], capture_output=True, text=True, timeout=60, check=True).stdout
-        self.assertEqual(out.strip(), "aipt>bc")
-
-    def test_every_run_has_questions_with_one_right_answer(self):
+    def test_the_runs_extracted_from_their_scripts(self):
         code = (
             f"const m=require({json.dumps(str(SCRIPT))});"
             f"const s=m.extract(require('fs').readFileSync({json.dumps(str(RUNS))},'utf8'));"
-            "console.log(JSON.stringify(s.map(x=>({id:x.id,n:x.qs.length,bad:x.qs.filter(q=>!q.right||!q.wrong.length||q.wrong.some(w=>w[0]===q.right)).length}))))"
+            "const twins=q=>!q.right||!q.wrong.length||q.wrong.some(w=>w[0]===q.right);"
+            "console.log(JSON.stringify({text:m.stripTags('a<scr<script>ipt>b<i>c</i>'),runs:s.map(x=>({id:x.id,"
+            "group:x.group,n:x.qs.length,bad:x.qs.filter(twins).length,covers:[...(x.def.covers||[])].sort(),"
+            "asked:[...new Set(x.qs.map(q=>q.sec))].sort()}))}))"
         )
         out = json.loads(
             subprocess.run(["node", "-e", code], capture_output=True, text=True, timeout=60, check=True).stdout
         )
-        self.assertEqual(len(out), 11)  # seven island shifts and the four Chartiers runs
-        for shift in out:
-            self.assertGreater(shift["n"], 0, shift["id"])
-            self.assertEqual(shift["bad"], 0, shift["id"])
-
-    def test_every_run_is_on_the_start_screen_in_its_group(self):
-        code = (
-            f"const m=require({json.dumps(str(SCRIPT))});"
-            f"const s=m.extract(require('fs').readFileSync({json.dumps(str(RUNS))},'utf8'));"
-            "console.log(JSON.stringify(s.map(x=>({id:x.id,group:x.group}))))"
-        )
-        out = json.loads(
-            subprocess.run(["node", "-e", code], capture_output=True, text=True, timeout=60, check=True).stdout
-        )
+        self.assertEqual(out["text"], "aipt>bc")
+        self.assertEqual(len(out["runs"]), 11)  # seven island shifts and the four Chartiers runs
         html = INDEX.read_text()
         sections = {
             "island": html.split('id="gIsland"')[1].split("</section>")[0],
             "chartiers": html.split('id="gChartiers"')[1].split("</section>")[0],
         }
-        for run in out:
-            self.assertIn(f'data-run="{run["id"]}"', sections[run["group"]], run["id"])
-
-    def test_covers_matches_the_sections_each_shift_asks(self):
-        # extract() sees only questions asked from build() (or listed there with H.key), not from after() or info
-        # callbacks; a run that asks a section only from a callback must list that question or this test will miss it.
-        code = (
-            f"const m=require({json.dumps(str(SCRIPT))});"
-            f"const s=m.extract(require('fs').readFileSync({json.dumps(str(RUNS))},'utf8'));"
-            "console.log(JSON.stringify(s.map(x=>({id:x.id,covers:[...(x.def.covers||[])].sort(),asked:[...new Set(x.qs.map(q=>q.sec))].sort()}))))"
-        )
-        out = json.loads(
-            subprocess.run(["node", "-e", code], capture_output=True, text=True, timeout=60, check=True).stdout
-        )
-        for shift in out:
-            self.assertEqual(shift["covers"], shift["asked"], shift["id"])
+        for run in out["runs"]:
+            with self.subTest(run["id"]):
+                self.assertGreater(run["n"], 0)
+                self.assertEqual(run["bad"], 0, "a question without one right answer")
+                self.assertIn(f'data-run="{run["id"]}"', sections[run["group"]])
+                # extract() sees only questions asked from build() (or listed there with H.key), not from after() or
+                # info callbacks; a run that asks a section only from a callback must list that question
+                self.assertEqual(run["covers"], run["asked"])
 
 
 if __name__ == "__main__":

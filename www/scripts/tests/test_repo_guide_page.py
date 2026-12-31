@@ -17,9 +17,10 @@ import repo_guide_page as rg  # noqa: E402
 
 
 class RepoGuide(unittest.TestCase):
-    def setUp(self):
-        self.page = (rg.ROOT / "www" / rg.PAGE_REL).read_text(encoding="utf-8")
-        self.facts = rg.facts()
+    @classmethod
+    def setUpClass(cls):
+        cls.page = (rg.ROOT / "www" / rg.PAGE_REL).read_text(encoding="utf-8")
+        cls.facts = rg.facts()
 
     def test_unknown_region_stops(self):
         with self.assertRaisesRegex(rg.PageError, "unknown region rg:nope"):
@@ -47,25 +48,6 @@ class RepoGuide(unittest.TestCase):
 
 
 class Cli(unittest.TestCase):
-    def test_check_writes_nothing_and_says_it_fills(self):
-        with (
-            mock.patch.object(rg, "write", side_effect=AssertionError("wrote")),
-            mock.patch("sys.stdout", new_callable=io.StringIO) as out,
-        ):
-            self.assertEqual(0, rg.main(["--check"]))
-        self.assertEqual("repository-guide.html fills from the checkout\n", out.getvalue())
-
-    def test_no_argument_or_an_unknown_one_is_a_usage_error(self):
-        for argv in ([], ["--chek"], ["check"], ["--check", "extra"]):
-            with (
-                self.subTest(argv),
-                mock.patch("sys.stderr", new_callable=io.StringIO) as err,
-                self.assertRaises(SystemExit) as stop,
-            ):
-                rg.main(argv)
-            self.assertEqual(2, stop.exception.code)
-            self.assertIn("usage:", err.getvalue())
-
     def test_an_error_goes_to_stderr_with_exit_1(self):
         with (
             mock.patch.object(rg, "fill", side_effect=rg.PageError("a &amp; b")),

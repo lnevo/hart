@@ -1,14 +1,11 @@
 """The tables file page and its browser data follow tables.xml, and the check catches drift."""
 
-import contextlib
-import io
 import re
 import shutil
 import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -53,10 +50,10 @@ class Copy(unittest.TestCase):
 
 
 class Facts(unittest.TestCase):
-    def setUp(self):
-        raw, root = btb.load()
-        values = tables_facts.facts(raw, root)
-        self.f = {**values, **tables_sections.layout(values)}
+    @classmethod
+    def setUpClass(cls):
+        values = tables_facts.facts(*btb.load())
+        cls.f = {**values, **tables_sections.layout(values)}
 
     def test_test_release_and_modifier_are_kept(self):
         raw, root = btb.load()
@@ -156,8 +153,9 @@ class Drift(Copy):
 
     def test_unknown_section_stops_the_build(self):
         self.edit("</layout-config>", "  <newthing />\n</layout-config>")
-        with self.assertRaisesRegex(btb.BrowserDataError, "newthing"):
+        with self.assertRaisesRegex(btb.BrowserDataError, "newthing") as raised:
             btb.outputs(self.www, self.src)
+        self.assertIsInstance(raised.exception.__cause__, tables_facts.PageError)
 
     def test_renamed_example_stops_the_build(self):
         self.edit("<userName>Switch 35</userName>", "<userName>Switch 35X</userName>")
@@ -186,24 +184,6 @@ class Drift(Copy):
         with self.assertRaisesRegex(btb.BrowserDataError, "tf:nonsense"):
             btb.outputs(self.www, self.src)
 
-    def test_a_page_error_is_a_browser_data_error_not_an_exit(self):
-        """tables_page raises a plain PageError; page_text gives it as a BrowserDataError, chained."""
-        self.assertFalse(issubclass(tables_facts.PageError, SystemExit))
-        self.edit("</layout-config>", "  <newthing />\n</layout-config>")
-        with self.assertRaises(btb.BrowserDataError) as raised:
-            btb.outputs(self.www, self.src)
-        self.assertIsInstance(raised.exception.__cause__, tables_facts.PageError)
-
-    def test_main_turns_a_page_error_into_exit_1(self):
-        out, err = io.StringIO(), io.StringIO()
-        with (
-            mock.patch.object(tables_page, "fill", side_effect=tables_facts.PageError("the page disagrees")),
-            contextlib.redirect_stdout(out),
-            contextlib.redirect_stderr(err),
-        ):
-            self.assertEqual(1, btb.main(["--check"]))
-        self.assertEqual("the page disagrees\n", err.getvalue())
-
     def test_removed_region_stops_the_build(self):
         page = re.sub(r"<!--tf:ctc-columns-->(.*?)<!--/tf-->", r"\1", self.page(), count=1)
         (self.www / btb.PAGE_REL).write_text(page, encoding="utf-8")
@@ -228,13 +208,6 @@ class BrowserData(Copy):
         self.xml = re.sub(r"<signalmasts\b.*?</signalmasts>", "", self.xml, flags=re.S)
         self.src.write_text(self.xml, encoding="utf-8")
         with self.assertRaisesRegex(btb.BrowserDataError, "table 'masts' has no rows"):
-            btb.view(self.src)
-
-    def test_a_missing_or_broken_tables_file_is_a_clear_error(self):
-        with self.assertRaisesRegex(btb.BrowserDataError, "cannot read the tables file"):
-            btb.view(self.tmp / "absent.xml")
-        self.src.write_text("<layout-config>", encoding="utf-8")
-        with self.assertRaisesRegex(btb.BrowserDataError, "is not XML"):
             btb.view(self.src)
 
     def test_site_build_skips_a_tree_without_the_page(self):

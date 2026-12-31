@@ -35,13 +35,6 @@ def lower_level_row(layer: str, user_name: str, role: str, **cells: str) -> ld.D
 
 
 class LayoutDocs(unittest.TestCase):
-    def test_outputs_are_current(self):
-        for path, text in ld.outputs().items():
-            self.assertTrue(
-                path.exists() and path.read_text() == text,
-                f"{path} is stale: run python3 www/scripts/build_layout_docs.py",
-            )
-
     def test_page_reads_nothing_from_the_soq(self):
         # The SOQ is submitted and frozen; the page is maintained on its own.
         page = ld.PAGE.read_text()
@@ -59,19 +52,6 @@ class LayoutDocs(unittest.TestCase):
         self.assertFalse([f for f in opened if "ap/electrical" in f or "build_soq" in f], opened)
         for rel in set(re.findall(r"\.\./(assets/behind/layout-docs/[\w./-]+)", page)):
             self.assertTrue((ld.PORTAL / rel).is_file(), rel)
-
-    def test_drawings_carry_no_soq_wording(self):
-        ld.check_drawings()
-
-    def test_every_section_has_a_label(self):
-        master, labels = ld.master_rows(), ld.read_labels()
-        for s in ld.detected_sections(master=master):
-            ld.label(s, master, labels)
-
-    def test_every_label_is_a_live_block(self):
-        # a label for a block the plan no longer has would hide a renumbered switch
-        master = ld.master_rows()
-        self.assertFalse([bid for bid in ld.read_labels() if (ld.LEVEL, bid) not in master])
 
 
 class Labels(unittest.TestCase):

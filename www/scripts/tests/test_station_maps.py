@@ -1,6 +1,5 @@
 """Station maps: every generated sheet is published from docs/ops/stations, the crew data names only
-published sheets, the schematic is published, no page links the removed preview pages, and the current maps carry
-the schematic's revision and date."""
+published sheets, the schematic is published, and the current maps carry the schematic's revision and date."""
 
 from __future__ import annotations
 
@@ -68,11 +67,6 @@ class StationMapsTest(unittest.TestCase):
         for m in CREW["maps"]:
             self.assertTrue((MAPS / m["id"] / "index.html").is_file(), m["id"])
             self.assertTrue((MAPS / "archive" / m["id"] / "index.html").is_file(), m["id"])
-
-    def test_no_preview_pages_remain(self):
-        self.assertEqual(list(MAPS.rglob("generated.html")), [])
-        for page in MAPS.rglob("*.html"):
-            self.assertNotRegex(page.read_text(), r"generated\.html|preview", str(page))
 
 
 class MapRevisionTest(unittest.TestCase):

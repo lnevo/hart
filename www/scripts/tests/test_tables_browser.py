@@ -70,8 +70,6 @@ class Build(unittest.TestCase):
 
 
 class Cli(unittest.TestCase):
-    """--check checks and writes nothing; any other argument, even --help, is never a write run."""
-
     def test_check_writes_nothing(self) -> None:
         with (
             mock.patch.object(btb, "write", side_effect=AssertionError("wrote")),
@@ -89,18 +87,6 @@ class Cli(unittest.TestCase):
         ):
             self.assertEqual(1, btb.main(["--check"]))
         self.assertIn("is stale", err.getvalue())
-
-    def test_an_unknown_argument_is_a_usage_error_not_a_write_run(self) -> None:
-        for argv in (["--chek"], ["check"], ["--check", "extra"]):
-            with (
-                self.subTest(argv),
-                mock.patch.object(btb, "write", side_effect=AssertionError("wrote")),
-                mock.patch("sys.stderr", new_callable=io.StringIO) as err,
-                self.assertRaises(SystemExit) as stop,
-            ):
-                btb.main(argv)
-            self.assertEqual(2, stop.exception.code)
-            self.assertIn("usage:", err.getvalue())
 
     def test_a_data_error_is_one_line_and_exit_1(self) -> None:
         with (

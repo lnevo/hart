@@ -523,6 +523,7 @@ class FullBuild(Site):
             code, _, err = self.run_main()
         self.assertEqual(code, 1)
         self.assertIn("Cannot build library/map.html", err)
+        self.assertIn("the graph has problems", err)
         self.assertNotIn("Traceback", err)
 
     def test_the_files_the_scrubbing_and_the_index_of_a_build_run_twice_which_resizes_nothing_again(self):

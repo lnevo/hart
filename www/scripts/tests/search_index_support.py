@@ -1,5 +1,7 @@
 import sys
+import shutil
 import tempfile
+import unittest
 from pathlib import Path
 
 sys.path[:0] = [
@@ -21,6 +23,7 @@ def _page(title="Session paperwork — HART", body=None, head=""):
 
 def _site(pages: dict[str, str]) -> Path:
     root = Path(tempfile.mkdtemp())
+    unittest.addModuleCleanup(shutil.rmtree, root, True)
     for name, text in pages.items():
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         (root / name).write_text(text, encoding="utf-8")

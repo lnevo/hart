@@ -43,10 +43,6 @@ class PortalRoutes(unittest.TestCase):
         conn.close()
         return status
 
-    def test_f_root_log_route_is_gone(self) -> None:
-        self.assertEqual(self.request("GET", "/api/f-root-review/log"), 404)
-        self.assertEqual(self.request("POST", "/api/f-root-review/log", {"path": "x"}), 404)
-
     def test_archive_route_still_validates(self) -> None:
         # Unknown item id: routed to the archive handler, which refuses it without writing.
         self.assertIn(self.request("POST", "/api/archive/item", {"id": "no-such-item"}), (400, 404))

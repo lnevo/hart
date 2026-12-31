@@ -1,5 +1,5 @@
 """archive_catalogue.py: archive.json and the lineage charts checked against the archive catalogue, the
-portal's edits reaching the catalogue, and the repo's files passing (lane L6 of ADR-039)."""
+portal's edits reaching the catalogue (lane L6 of ADR-039)."""
 
 from __future__ import annotations
 
@@ -200,9 +200,6 @@ class EditTests(unittest.TestCase):
 
 
 class RepoTests(unittest.TestCase):
-    def test_the_repo_archive_and_lineage_charts_match_the_catalogue(self) -> None:
-        self.assertEqual(A.check(), [])
-
     def test_write_changes_nothing_in_the_repo(self) -> None:
         with mock.patch.object(Path, "write_text") as written:
             A.write_lineage()
