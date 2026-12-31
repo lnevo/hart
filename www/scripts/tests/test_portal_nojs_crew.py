@@ -1,12 +1,9 @@
 """portal_nojs_crew.py and portal_nojs_photos.py (stage 7b): the crew pages and the publications shelf on a fixture
-tree, and the chip ink rule against js/crew.js and the real pages."""
+tree (the crew pages are drawn by js/crew.js under node)."""
 
 import contextlib
 import io
 import json
-import re
-import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -20,8 +17,6 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("www/scripts")
 import portal_nojs_crew  # noqa: E402
 import portal_nojs_photos  # noqa: E402
-
-WWW = hartlib.root.REPO_ROOT / "www"
 
 RED = {
     "id": "red",
@@ -94,9 +89,13 @@ def crew_page(kind: str, pid: str) -> str:
     )
 
 
+def render(text: str, data: dict, name: str = "a crew page") -> str | None:
+    return portal_nojs_crew.render_pages({name: text}, data).get(name)
+
+
 class CrewPages(unittest.TestCase):
     def sheet(self, pid: str) -> str:
-        out = portal_nojs_crew.render_page(crew_page("sheet", pid), CREW)
+        out = render(crew_page("sheet", pid), CREW)
         assert out is not None
         return out
 
@@ -137,11 +136,11 @@ class CrewPages(unittest.TestCase):
         for kind, pid, data in (("sheet", "nope", CREW), ("map", "east", CREW), ("tt23", "", {"colors": []})):
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
-                self.assertIsNone(portal_nojs_crew.render_page(crew_page(kind, pid), data, "crew/x/index.html"))
+                self.assertIsNone(render(crew_page(kind, pid), data, "crew/x/index.html"))
             self.assertIn("WARNING: no static content for crew/x/index.html", out.getvalue())
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            self.assertIsNone(portal_nojs_crew.render_page("<p>no call</p>", CREW))
+            self.assertIsNone(render("<p>no call</p>", CREW))
         self.assertEqual(out.getvalue(), "")  # not a crew page: nothing to say
 
     def test_shelf_without_its_data(self) -> None:
@@ -208,33 +207,6 @@ class Esc(unittest.TestCase):
 
         for mod in (portal_nojs, portal_nojs_library, portal_nojs_pages, portal_nojs_photos, portal_nojs_wiring):
             self.assertIs(mod.esc, portal_nojs_crew.esc, mod.__name__)
-
-
-class ChipInk(unittest.TestCase):
-    def test_bad_input_keeps_the_ink(self) -> None:
-        ink = portal_nojs_crew.Crew.ink
-        self.assertIsNone(ink({"hex": "#FF0000"}))
-        self.assertEqual(ink({"ink": "#fff"}), "#fff")
-        self.assertEqual(ink({"hex": "red", "ink": "#fff"}), "#fff")
-        self.assertEqual(ink({"hex": 5, "ink": "#fff"}), "#fff")
-
-    @unittest.skipUnless(shutil.which("node"), "node is not installed")
-    def test_python_and_js_rules_agree_on_the_real_colours(self) -> None:
-        colors = json.loads((WWW / "data/crew.json").read_text(encoding="utf-8"))["colors"]
-        colors += [{"hex": "red", "ink": "#fff"}, {"hex": "#FF0000"}, {"ink": "#fff"}, {"hex": "#f00", "ink": "#fff"}]
-        src = (WWW / "js/crew.js").read_text(encoding="utf-8")
-        start = src.index("function inkFor(c) {")
-        end = src.index("\n  function chip(", start)
-        script = f"{src[start:end]}\nconst out = JSON.parse(process.argv[1]).map(c => inkFor(c)); console.log(JSON.stringify(out));"
-        done = subprocess.run(["node", "-e", script, json.dumps(colors)], capture_output=True, text=True, check=True)
-        self.assertEqual(json.loads(done.stdout), [portal_nojs_crew.Crew.ink(c) for c in colors])
-
-    def test_operators_cards_chips_match_the_rule(self) -> None:
-        page = (WWW / "operators/cards/index.html").read_text(encoding="utf-8")
-        pairs = re.findall(r"--chip:(#[0-9A-Fa-f]{3,6});--chip-ink:(#[0-9A-Fa-f]{3,6})", page)
-        self.assertTrue(pairs)
-        for hex_, ink in pairs:
-            self.assertEqual(portal_nojs_crew.Crew.ink({"hex": hex_, "ink": ink}), ink, hex_)
 
 
 if __name__ == "__main__":

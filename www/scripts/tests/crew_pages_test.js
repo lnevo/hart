@@ -6,7 +6,7 @@
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
-const vm = require("vm");
+const { draw } = require("../build_crew_static.js");
 
 const WWW = path.join(__dirname, "..", "..");
 const CREW_JSON = JSON.parse(fs.readFileSync(path.join(WWW, "data", "crew.json"), "utf8"));
@@ -27,64 +27,12 @@ function sitePages() {
   return out.sort((a, b) => a.page.localeCompare(b.page));
 }
 
-// A stub element: it keeps what crew.js writes (innerHTML, textContent, inserted crumbs) and finds no children.
-function stubEl(id) {
-  return {
-    id, innerHTML: "", textContent: "", inserted: [], hidden: false,
-    insertAdjacentHTML(_where, html) { this.inserted.push(html); },
-    querySelectorAll() { return []; },
-    querySelector() { return null; },
-    addEventListener() {},
-  };
-}
-
-// One page drawn by the crew.js at crewPath: what it wrote into each element, and the document title.
+// One page drawn by the crew.js at crewPath (scripts/build_crew_static.js's stub page), from a fresh copy of the data.
 async function render(crewPath, kind, id, opts = {}) {
-  const els = {};
-  for (const name of ["crew-root", "sheet-head", "page-title", "page-pub", "page-lede"]) els[name] = stubEl(name);
-  const crumb = stubEl("crumb");
-  const errors = [];
-  const store = new Map();
-  const document = {
-    title: "",
-    documentElement: { classList: { add() {}, remove() {} } },
-    getElementById: (n) => els[n] || null,
-    getElementsByTagName: () => [],
-    querySelector: (sel) => (sel === "main .page-head .crumb ol" ? crumb : null),
-    querySelectorAll: () => [],
-    createElement: () => stubEl(""),
-    addEventListener() {},
-    body: { appendChild() {} },
-  };
-  const ctx = {
-    document, console: { error: (e) => errors.push(String(e && e.message || e)) },
-    location: { hash: "", pathname: "/", search: "" }, history: { replaceState() {} },
-    localStorage: opts.localStorage || { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },
-    setTimeout, Promise, JSON, Math, Array, Number, String, Error, encodeURI, decodeURIComponent,
-  };
-  ctx.window = ctx;
-  ctx.window.addEventListener = () => {};
-  vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(path.join(WWW, "js", "nav.js"), "utf8"), ctx, { filename: "nav.js" });
-  Object.assign(ctx.HARTOps, {
-    base: () => "../../",
-    mountChrome: async () => ({ public: !!opts.public }),
-    loadJson: async (rel) => {
-      assert.strictEqual(rel, "data/crew.json");
-      if (opts.fail) throw new Error("data/crew.json 404");
-      return JSON.parse(JSON.stringify(opts.data || CREW_JSON));
-    },
-    renderError: (el, o) => {
-      el.innerHTML = "LOAD ERROR: " + (o.err && o.err.message);
-      if (opts.keep) opts.keep.links = (o.links || []).map((l) => l.href);
-    },
-  });
-  vm.runInContext(fs.readFileSync(crewPath, "utf8"), ctx, { filename: path.basename(crewPath) });
-  if (opts.keep) opts.keep.ctx = ctx; // a test that calls HARTCrew.lib after the page is drawn
-  await ctx.HARTCrew.page(kind, id);
-  const wrote = {};
-  for (const [n, e] of Object.entries(els)) if (e.innerHTML || e.textContent) wrote[n] = e.innerHTML || e.textContent;
-  return { title: document.title, crumbs: crumb.inserted, wrote, errors };
+  const data = JSON.parse(JSON.stringify(opts.data || CREW_JSON));
+  const { ctx, links, ...page } = await draw(crewPath, kind, id, { ...opts, data, base: "../../" });
+  if (opts.keep) Object.assign(opts.keep, { ctx, links }); // a test that calls HARTCrew.lib after the page is drawn
+  return page;
 }
 
 // Every site page, on the local desk and on the public site.
@@ -132,6 +80,31 @@ async function main() {
   const data = JSON.parse(JSON.stringify(CREW_JSON));
   data.timetable.note = '<b>"x"</b> & y';
   assert.match((await render(CREW_JS, "tt23", "", { data })).wrote["crew-root"], /&lt;b&gt;&quot;x&quot;&lt;\/b&gt; &amp; y/);
+
+  // The static copy has no control that needs a script, and its step boxes are disabled.
+  for (const p of sitePages()) {
+    const r = await render(CREW_JS, p.kind, p.id, { public: true, still: true });
+    assert.deepStrictEqual(r.errors, [], p.page);
+    assert.doesNotMatch(r.wrote["crew-root"], /<button|data-zoom|Tap /, p.page);
+    for (const box of r.wrote["crew-root"].match(/<input[^>]*>/g) || []) assert.match(box, / disabled>$/, p.page);
+  }
+
+  // The ten map pages carry the lede the script writes.
+  for (const p of sitePages().filter((x) => x.kind.startsWith("map") && !x.kind.startsWith("maps"))) {
+    const lede = /id="page-lede">([^<]*)</.exec(fs.readFileSync(path.join(WWW, p.page), "utf8"));
+    assert.strictEqual(lede[1].replace(/&amp;/g, "&"), (await render(CREW_JS, p.kind, p.id)).wrote["page-lede"], p.page);
+  }
+
+  // A chip keeps its ink when a colour is missing or is not hex, and the operators cards' chips follow the same rule.
+  const inks = {};
+  await render(CREW_JS, "colors", "", { keep: inks });
+  const inkOf = (c) => /--chip-ink:([^"]*)"/.exec(inks.ctx.HARTCrew.chip(c))[1];
+  assert.deepStrictEqual([{ hex: "#FF0000" }, { ink: "#fff" }, { hex: "red", ink: "#fff" }, { hex: 5, ink: "#fff" }].map(inkOf),
+    ["", "#fff", "#fff", "#fff"]);
+  const cards = fs.readFileSync(path.join(WWW, "operators", "cards", "index.html"), "utf8");
+  const pairs = [...cards.matchAll(/--chip:(#[0-9A-Fa-f]{3,6});--chip-ink:(#[0-9A-Fa-f]{3,6})/g)];
+  assert.ok(pairs.length, "no chips on the operators cards");
+  for (const [, hex, ink] of pairs) assert.strictEqual(inkOf({ hex, ink }), ink, hex);
 
   // An unknown job or map is the page's load error, naming it.
   const lost = await render(CREW_JS, "sheet", "no-such-job");
