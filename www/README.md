@@ -106,6 +106,18 @@ Sentence and heading shapes also read as AI-written:
 
 `admin/system-map.html` gets its "Who does what" rows and its "Skills by trigger" rows at site build (`scripts/system_map_page.py`, the `<!--sm:key-->` regions): names and lines come from the frontmatter in `.claude/`, the domain tags from `scripts/system_map_domains.csv`. The panel drawings are hand-drawn; the build stops when the agents they name differ from `.claude/agents/`.
 
+## Admin page styles
+
+The admin pages share their style sheets, so a change is made once. A page's own `<style>` holds what belongs to that page and loads after these, except `admin-shell.css`, which follows it.
+
+| Sheet | Holds | Pages |
+|---|---|---|
+| `admin/admin-tokens.css` | Colour tokens | all |
+| `admin/admin-shell.css` | Masthead name, site menu, alert bell | all |
+| `admin/admin-frame.css` | Masthead, emblem, clock, page gutters | all but Engineering |
+| `admin/admin-office.css` | The office look: header, desk, Signature tray, department wings | Headquarters, Superintendent, Transportation |
+| `admin/admin-department.css` | Tables, tiles, organisation tree | Superintendent, Transportation |
+
 ## Sections
 
 The menu has seven links (`data/site.json` → `nav`): **Home**, a line, **Prototype · Operations · Backshop · Rerouted**, a line, then **About · Sitemap** (`"rule": true` on Prototype and About draws the lines). Every breadcrumb starts with a Home icon (`homeCrumb` in `js/nav.js`), on the trails nav.js draws and the ones written in a page. The Sitemap page (`sitemap/index.html`) lists every page from `search-index.json`, grouped by the section that lists its page id (a page record's `page`). Each nav entry lists the page ids (the argument to `HARTOps.mountChrome(id)`) that belong to it in `pages`; `js/nav.js` underlines the parent section and adds a small section link above the child page's title. Add a new page's id to the right section's `pages`.
