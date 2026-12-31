@@ -20,6 +20,16 @@ Goal: The benchwork pages repeat each other and hide the 3D view; give each thin
 - The flat scenery drawing goes on the track plan page, not The Build.
 - Everything goes live in one push: 5.6M, the 3D scenery, the finished pages, and the main pages if the owner likes the mockups (owner, 01:48).
 - Nothing of the new look goes live before the owner has seen it.
+- Approved as shown (02:06): The Build, the timeline (no banner needed), and Astra's Prototype, Operations, Backshop and About.
+- Home: the hero stays exactly as it is; the doors may get a subtle polish only (owner, 02:37), mocked up in the `home-polish-astra` job. Rerouted becomes Astra's version B (owner, 02:29): `rerouted-b.html` in the Rerouted job; the article keeps its order, the track chart sits in the introduction, the `/agents/` train is in the banner.
+- Prototype opens with Photos, then Plants, then Railroads.
+- The 118 wording fixes in the nine Prototype articles are approved (02:25). Apply `accepted.json` from the wording job to `www/library/` and the matching `www/docs/*.md`, and update the changed phrases in `factory/data/site_facts.csv`.
+- If the first three articles go well, all articles get the same layout and a polish: simpler phrasing is fine, no content lost, not a rewrite (owner, 02:36).
+- Work goes to Astra, Codex, Grok and the API credit first, to pace the Claude plan (owner, 02:36).
+- Plan 5.6M waits for the push: #3782 stays a draft and arrives with the branch, so land it as a merge. The Cut Book keeps sheets A to D marked as cut; N1 is already cut (owner, 02:40).
+- The article review is mainly about layout: Astra makes the articles fresher and easier to navigate, starting with the P&OV, Voices and Neville Island articles.
+- Plants and Railroads: the Find button is not useful; the owner wants a better view of the whole tree that changes with the slider and the line filter. Three options given at 02:24, a compact tree that opens as you slide recommended; Astra builds it and its own alternative (02:27).
+- Every next-level page gets a review, one group at a time. First group: the Prototype articles (wording only, shown before and after), then Plants and Railroads (Astra's look; every fact, link, picture and chart control stays).
 
 ## In hand
 
@@ -27,6 +37,13 @@ Goal: The benchwork pages repeat each other and hide the 3D view; give each thin
 |------|-------|
 | Build, timeline, Backshop, Operations, helix, 3D page and Cut Book | worktree `agent-a102a2e5b92e72bc7`, finished at commit 0184dfe75, local only, no PR; last good build in the scratchpad `w3/site`. Shown to the owner 02:05 |
 | Mockups of the five main pages and the home page: finished 01:56, shown to the owner at `/look/home.html` on the preview server (port 8790, scratchpad `preview1`) | `~/Documents/Railroad org/jobs/main-pages-astra/` (brief, `note.md`, pages) |
+| Plants and Railroads mockups by Astra | `~/Documents/Railroad org/jobs/plants-railroads-astra/` (`brief.txt`, `site/`, `note.md`) |
+| Compact tree and Astra's alternative | `~/Documents/Railroad org/jobs/plants-railroads-2-astra/` (`site-a`, `site-b`) |
+| 5.6M: schematic PR, then the benchwork pages on a local branch from 0184dfe75 | session "Lighter factory: rules, controls and tests lead" |
+| The one branch for the push: `agent/claude/site-new-look`, holding 0184dfe75, the approved main pages (Codex builds them) and the article wording; `agent/claude/benchwork-56m` merges into it | worktree `site-new-look` |
+| Article layout by Astra | `~/Documents/Railroad org/jobs/articles-layout-astra/` |
+| Two Rerouted mockups by Astra, the lead's idea and its own | `~/Documents/Railroad org/jobs/rerouted-2-astra/` |
+| Wording review of the nine Prototype articles by Sol | `~/Documents/Railroad org/jobs/prototype-articles-sol/part1` to `part3` (`edits.json`, `note.md`) |
 | Astra's approved Build page | `~/Documents/Railroad org/jobs/build-page-2-astra/index.html` |
 | What Astra still owes, as 5.6M | `~/Documents/Codex/2026-12-30/woul/STILL-NEEDED.md`; the owner gives it to Astra |
 
@@ -34,15 +51,14 @@ Goal: The benchwork pages repeat each other and hide the 3D view; give each thin
 
 0. Keep the preview up for the owner: serve `/private/tmp/claude-501/s/285343677092/scratchpad/preview1` on the Mac's LAN address, port 8790 (`/build/`, `/build/timeline.html`, `/look/home.html`). It holds no private pages.
 
-1. Look over both sets of pages at 1300 and 390 px, light and dark; count each main page's cards against today's; show the owner a preview.
-2. After the owner's yes: one PR for the finished pages, then one for the main pages.
+1. Show the owner the article wording and the Plants and Railroads mockups.
+2. Build the approved main pages (Prototype, Operations, Backshop, About) as real pages, counting each page's cards against today's; then the next group of next-level pages.
 3. 5.6M is out (`woul/outputs/HART-56M-*.zip`, 01:38): items 1 to 7 of the list, its website package already uses our green bar; same 329 track ends as 5.6L. Scenery (items 8 and 9) is not in it; the owner asks Astra for it. Bring in the plan, the cut documents, the 3D page (keep the site's own changes to it) and the relabelled scenery drawing.
 
 ## Known
 
 - Offered to the owner, not answered: a calmer Backshop banner than the wiring diagram, a livelier photo for the build timeline tile.
 - Astra's main pages: card by card count against today's pages, dark mode and every tab still to check.
-- The timeline page still needs the wide banner of the new look.
 - The Build's live 3D frame is about 640 x 480 on a desk screen, small beside the viewer's controls: make it larger or open it full width.
 - The lower level ride's YouTube title still says "Staging level FPV"; only the owner can change it.
 
