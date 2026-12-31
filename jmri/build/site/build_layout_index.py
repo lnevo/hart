@@ -64,7 +64,7 @@ class LayoutIndexError(Exception):
 
 
 class NameRecord(TypedDict, total=False):
-    """A lower level row of the device master, as the index joins it ({} when a device has none)."""
+    """A row of the device master, as the index joins it ({} when a device has none)."""
 
     current: str
     proposed: str
@@ -107,19 +107,26 @@ def load_render_mod() -> ModuleType:
     return mod
 
 
+def switch_area(row: device_master.MasterRow, areas: Sequence[tuple[str, str]]) -> str:
+    """The places of a main level device: the stations of stations.csv that hold its switch (a mast's switch, or the
+    ones its name gives: Track 101-103), as the lower level goes by desk area, ";" between. Its control points are numbers until the owner names
+    them, and a hand-thrown switch is in none."""
+    numbers = [row.switch] if row.switch else re.findall(r"\b1\d\d\b", row.user_name)
+    return ";".join(dict.fromkeys(cp for n in numbers if (cp := cp_for(f"Switch {n}", areas, ""))))
+
+
 def load_names(path: Path) -> tuple[dict[str, NameRecord], dict[str, NameRecord]]:
-    """({system name: record}, {user name: record}) of the lower level's rows of the device master: its user name
+    """({system name: record}, {user name: record}) of the device master's rows, every level: its user name
     (current and proposed, as the page keys them), cp, system name (hardware) and JMRI comment
     (hartlib.layout.devices.comment_of)."""
     by_hw: dict[str, NameRecord] = {}
     by_name: dict[str, NameRecord] = {}
+    areas = load_cps(STATIONS)
     for row in device_master.load(path):
-        if row.level_cell != railroad_facts.LOWER_LEVEL:
-            continue
         rec: NameRecord = {
             "current": row.user_name,
             "proposed": row.user_name,
-            "cp": device_master.place(row),
+            "cp": device_master.place(row) if row.level_cell == railroad_facts.LOWER_LEVEL else switch_area(row, areas),
             "hardware": row.system_name,
             "comment": device_master.comment_of(row),
         }
@@ -243,10 +250,7 @@ def cp_for(public: str, pairs: Sequence[tuple[str, str]], fallback: str) -> str:
     if fallback:
         return fallback
     bare = public.replace("Switch ", "").strip()
-    for token, cp in pairs:
-        if token == bare or token in public:
-            return cp
-    return ""
+    return next((cp for token, cp in pairs if token == bare), "")
 
 
 class Overview(NamedTuple):
