@@ -141,12 +141,12 @@ class WhatShipsWhere(GateHarness):
         self.assertEqual([], self.shipped(), self.calls())
         self.assertFalse(self.mac_installed(), "the Mac install ran")
 
-    def test_a_quit_jmri_goes_on_quit_by_the_entry_point_before_the_mac_and_again_by_ship_pi(self) -> None:
+    def test_a_quit_jmri_goes_on_quit_once_by_the_entry_point_before_the_mac(self) -> None:
         done = self.adopt(shared_run(pi_and_win_logging_each_quit, GateHarness))
         self.assertEqual(0, done.returncode, done.stderr[-2000:])
         self.assertIn("Windows deploy done.", done.stdout)
         quits = (self.tmp / "quit.log").read_text().splitlines()
-        self.assertEqual(["quit mac-before --for-deploy", "quit mac-after --for-deploy"], quits)
+        self.assertEqual(["quit mac-before --for-deploy"], quits)
 
     def test_a_pi_failure_stops_before_windows(self) -> None:
         (self.tmp / "pi_ok").unlink()
@@ -346,6 +346,13 @@ class StepsRunAlone(GateHarness):
         self.assertEqual(1, len(asks), calls)
         self.assertLess(next(i for i, c in enumerate(calls) if c.startswith("rsync ")), asks[0])
         self.assertLess(asks[0], next(i for i, c in enumerate(calls) if "apply_hart_package_local.sh" in c))
+
+    def test_ship_pi_does_not_quit_again_after_the_entry_points_quit(self) -> None:
+        self.hosts_ok()
+        done = self.step("ship_pi.sh", self.staged("pi"), HART_GATED="1", HART_PI_QUIT_DONE="1")
+        self.assertEqual(0, done.returncode, done.stderr[-1500:])
+        self.assertEqual([], self.autopull_log())
+        self.assertEqual(1, len([c for c in self.calls() if " bash -s -- '" in c]), self.calls())
 
     def test_ship_pi_sends_nothing_when_jmri_will_not_quit(self) -> None:
         self.hosts_ok()

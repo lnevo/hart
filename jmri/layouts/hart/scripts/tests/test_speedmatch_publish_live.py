@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import json
-import re
-import shlex
+import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -19,23 +19,6 @@ hartlib.root.use("jmri/layouts/hart/scripts/speedmatch/dashboard")
 import publish_live as pl  # noqa: E402
 
 T = 1794300000.0
-
-
-def fake_fetch(folder):
-    """Answer SshSource's list and tail commands from folder instead of the Pi's /tmp."""
-
-    def fetch(cmd):
-        if cmd.startswith('echo "@@NOW'):
-            files = sorted(Path(folder).glob("*.log"), key=lambda p: -p.stat().st_mtime)
-            out = ["@@NOW %d" % int(T + 100)] + ["@@FILE %s %d" % (p, p.stat().st_size) for p in files]
-            return ("\n".join(out) + "\n").encode()
-        m = re.fullmatch(r"tail -c \+(\d+) (.+)", cmd)
-        if m:
-            data = Path(shlex.split(m.group(2))[0]).read_bytes()
-            return data[int(m.group(1)) - 1 :]
-        raise AssertionError("unexpected command " + cmd)
-
-    return fetch
 
 
 STEPRUN = [
@@ -57,7 +40,7 @@ class Publish(unittest.TestCase):
         self.tmp.cleanup()
 
     def pub(self):
-        return pl.Publisher(self.out, fetch=fake_fetch(self.logs))
+        return pl.Publisher(self.out, self.logs)
 
     def test_a_running_log_is_published_and_grows(self):
         log = self.logs / "steprun_CSX_2738_forward_20261113_120000.log"
@@ -77,6 +60,45 @@ class Publish(unittest.TestCase):
         snap = json.loads((self.out / idx[0]["file"]).read_text())
         run = next(r for r in snap["runs"] if r["id"].endswith(idx[0]["id"] + ".log"))
         self.assertEqual(run["status"], "done")
+
+    def test_only_the_runs_that_changed_are_written_again(self):
+        now = pl.time.time()
+        logs = {}
+        for i, name in enumerate(
+            ("steprun_CSX_2738_forward_a", "steprun_CSX_2738_reverse_b", "steprun_CSX_2121_forward_c")
+        ):
+            logs[name] = self.logs / (name + ".log")
+            t = now - 90 + 30 * i
+            lines = ["%.3f RUN loco=CSX 2738 direction=forward" % t, "%.3f STEP 8" % (t + 1)]
+            logs[name].write_text("\n".join(lines + ["%.3f END" % (t + 2)] * (i < 2)) + "\n")
+            os.utime(logs[name], (t, t))
+        names, p, wrote = list(logs), self.pub(), []
+        real = pl.write_atomic
+        with (
+            mock.patch.object(pl, "write_atomic", lambda path, text: (wrote.append(path.stem), real(path, text))),
+            mock.patch.object(pl.time, "time", lambda: now),
+        ):
+            self.assertEqual(p.once(), 3)
+            self.assertEqual(sorted(wrote), sorted([*names, "index"]))
+            wrote.clear()
+            self.assertIsNone(p.once())
+            now += pl.REFRESH_S  # the running one alone is written again
+            p.once()
+            self.assertEqual(wrote, [names[2], "index"])
+            wrote.clear()
+            now += pl.state.STALE_S  # once more to say it is stale, then no more
+            p.once()
+            self.assertEqual(wrote, [names[2], "index"])
+            snap = json.loads((self.out / "runs" / (names[2] + ".json")).read_text())
+            self.assertTrue(next(r for r in snap["runs"] if r["id"] == str(logs[names[2]]))["stale"])
+            now += pl.REFRESH_S
+            self.assertIsNone(p.once())
+            wrote.clear()
+            logs[names[0]].unlink()  # the later runs' files showed it too
+            self.assertEqual(p.once(), 2)
+        self.assertEqual(sorted(wrote), sorted([*names[1:], "index"]))
+        self.assertEqual({r["id"] for r in json.loads((self.out / "index.json").read_text())["runs"]}, set(names[1:]))
+        self.assertEqual({f.stem for f in (self.out / "runs").glob("*.json")}, set(names[1:]))
 
     def test_moveto_logs_are_not_published_and_gone_runs_are_removed(self):
         (self.logs / "moveto_CSX_2738_20261113_120000.log").write_text("%.3f GO x\n" % T)
