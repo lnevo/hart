@@ -123,10 +123,9 @@ class StaleCopy(unittest.TestCase):
         Path(self.main, ".git", STAMP).unlink()
         self.refused("a.txt")
 
-    def test_git_that_fails_blocks(self) -> None:
-        done = self.edit("a.txt", PATH="/nonexistent")
-        self.assertEqual(done.returncode, 2)
-        self.assertIn("BLOCKED [guard-error]", done.stderr)
+    def test_git_that_fails_refuses_nothing(self) -> None:
+        self.land("a.txt")
+        self.assertEqual(self.edit("a.txt", PATH="/nonexistent").returncode, 0)
 
     def test_the_warning_names_other_unmerged_work_once(self) -> None:
         place = {"branch": "agent/claude/y", "pr": 7, "what": "Y", "worktree": None, "files": ["b.txt"]}

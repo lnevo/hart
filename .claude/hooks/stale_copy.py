@@ -2,8 +2,8 @@
 
 `stale` answers for one file. It passes (None) where `make sync-main` is not the way on: outside a linked worktree of a
 repo with factory/ship.py, on main or a detached HEAD, during an unfinished merge, rebase, cherry-pick or revert (its
-conflicts must be edited), for a file git does not track, and with no origin/main. Any other git failure raises, and
-the guard then blocks. A failed or slow fetch never does: the check goes on with origin/main as it is.
+conflicts must be edited), for a file git does not track, and with no origin/main. A git command that fails or
+is slow passes too, the fetch included: the rule saves a merge conflict and must not stop work by itself.
 """
 
 from __future__ import annotations
@@ -65,11 +65,16 @@ def stale(real: str, top: str | None) -> tuple[str, bool] | None:
         return None
     rel = os.path.relpath(real, top).replace(os.sep, "/")
     fetch_if_old(top, dirs[1])
-    if not yes(top, "rev-parse", "--verify", "--quiet", f"{MAIN}^{{commit}}"):
+    # why: this rule saves a merge conflict, so git that fails or is slow here (no merge base in a shallow clone, a
+    # lock, a timeout) lets the edit go on; make ready still merges main
+    try:
+        if not yes(top, "rev-parse", "--verify", "--quiet", f"{MAIN}^{{commit}}"):
+            return None
+        # why: three dots compare origin/main with its merge base with HEAD, so the lane's own changes do not count
+        if yes(top, "diff", "--quiet", f"HEAD...{MAIN}", "--", rel) or not yes(
+            top, "ls-files", "--error-unmatch", "--", rel
+        ):
+            return None
+        return rel, not yes(top, "diff", "--quiet", "HEAD", "--", rel)
+    except (RuntimeError, OSError, subprocess.TimeoutExpired):
         return None
-    # why: three dots compare origin/main with its merge base with HEAD, so the lane's own changes do not count
-    if yes(top, "diff", "--quiet", f"HEAD...{MAIN}", "--", rel) or not yes(
-        top, "ls-files", "--error-unmatch", "--", rel
-    ):
-        return None
-    return rel, not yes(top, "diff", "--quiet", "HEAD", "--", rel)
