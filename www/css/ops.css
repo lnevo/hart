@@ -393,6 +393,13 @@ a:hover {
   margin-left: auto;
 }
 
+/* One row before and after the display font loads; the wider stand-in font wrapped it. */
+@media (min-width: 370px) and (max-width: 880px) {
+  .site-header:not([data-section-nav]) .site-header-inner { flex-wrap: nowrap; }
+  .site-header:not([data-section-nav]) .brand { min-width: 0; white-space: nowrap; }
+  .site-header:not([data-section-nav]) :is(.nav, .site-search) { flex-shrink: 0; }
+}
+
 .nav-toggle {
   display: inline-flex;
   align-items: center;

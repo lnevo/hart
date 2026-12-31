@@ -3,7 +3,8 @@ html:has([data-section-nav]) { scroll-padding-top: 5.5rem; }
 html:has(.main-hub) { scroll-behavior: auto; }
 
 [data-section-nav] .site-header-inner { flex-wrap: nowrap; }
-[data-section-nav] .site-header-inner > noscript { display: contents; }
+/* Only without script: with it, a shown noscript prints its markup as text until the menu mounts. */
+@media (scripting: none) { [data-section-nav] .site-header-inner > noscript { display: contents; } }
 [data-section-nav] .site-search { margin-left: 0; }
 [data-section-nav] .nav { display: flex; margin-left: 0; }
 [data-section-nav] .nav-panel { max-height: calc(100dvh - 8rem); overflow: auto; }
@@ -333,7 +334,7 @@ html:has(.main-hub) { scroll-behavior: auto; }
 }
 @media (max-width: 880px) {
   html:has([data-section-nav]) { scroll-padding-top: 7.6rem; }
-  [data-section-nav] .site-header-inner { flex-wrap: wrap; gap: .4rem; padding-bottom: 0; }
+  [data-section-nav] .site-header-inner { flex-wrap: wrap; gap: .4rem; padding-bottom: 0; min-height: 6.15rem; align-content: flex-start; } /* the two rows the menu fills, so the page does not move when it mounts */
   [data-section-nav] .site-search { margin-left: auto; margin-right: 0; }
   [data-section-nav] .brand:has(+ .sections + :is(.nav, .static-site-menu)) { margin-right: auto; }
   [data-section-nav] .sections { order: 1; width: 100%; gap: 0; }
