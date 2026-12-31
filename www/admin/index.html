@@ -2058,7 +2058,8 @@ function hqApiInfo(hq, now) {
   const [y, m, date] = day(now).split("-").map(Number);
   const opened = new Date(Date.UTC(y, m - (date < 21 ? 2 : 1), 21)), ends = new Date(Date.UTC(opened.getUTCFullYear(), opened.getUTCMonth() + 1, 21));
   const read = !!a && typeof a.cap === "number" && a.cap > 0 && typeof a.left === "number" && typeof a.read_at === "number" && day(a.read_at * 1000) >= opened.toISOString().slice(0, 10);
-  return { pct: read ? Math.max(0, Math.min(100, 100 * (a.cap - a.left) / a.cap)) : null, reset: ends.toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" }) };
+  const money = read ? "$" + a.left.toFixed(2) + " left" : null;
+  return { pct: read ? Math.max(0, Math.min(100, 100 * (a.cap - a.left) / a.cap)) : null, money, reset: ends.toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" }) };
 }
 function hqBackupAge(hq, key) {
   const d = hqHeadquarters(hq), b = d && d.backup_ages ? d.backup_ages[key] : null;
@@ -2098,7 +2099,7 @@ function hqPoolRow(hq, key, id) {
   const label = document.getElementById(id + "-l");
   if (label && p && p.reset) label.textContent = label.textContent.replace(/ · resets .*$/, "") + " · resets " + p.reset;
   const known = p && p.pct != null;
-  hqSet(id, known ? Math.round(p.pct) + "%" : HQ_NR);
+  hqSet(id, known ? Math.round(p.pct) + "%" + (p.money ? " · " + p.money : "") : HQ_NR);
   const bar = document.getElementById(id + "-m");
   if (bar) bar.style.width = known ? Math.max(0, Math.min(100, p.pct)) + "%" : "0";
 }
