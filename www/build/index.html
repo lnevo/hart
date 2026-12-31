@@ -15,166 +15,156 @@
   <main>
     <div class="page-head">
       <h1>The Build</h1>
-      <figure class="hub-banner hub-banner-photo" style="--banner-focus: 50% 40%">
-        <img width="1800" height="1350" data-webp-widths="640,960,1280" data-sizes="(max-width: 1200px) calc(100vw - 3rem), 1100px" src="../assets/gallery/progress/IMG_8954.jpg" alt="The layout room from above, with the skyline backdrop along the walls, benchwork, track and trains." decoding="async">
-      </figure>
       <p class="section-note">
-        HART fills an 18 by 21 foot corner of the basement, with about 280 square feet of layout across its levels. The track plan settled in July 2025: the benchwork footprint, old maps of
-        the island laid over it to place the yards and plants, then the main line, the yard on the
-        peninsula and the helix down to the lower level. Crews already run sessions on the railroad while
-        construction goes on around them.
+        HART fills an 18 by 21 foot corner of the basement, with about 280 square feet of layout laid out over old maps of
+        Neville Island. Crews already run sessions on the railroad while construction goes on around them.
+      </p>
+    </div>
+
+    <section class="hub-group" id="layout-3d" aria-labelledby="layout-3d-title">
+      <h2 id="layout-3d-title">Explore the layout</h2>
+      <figure class="viewer" id="viewer">
+        <div class="viewer-stage" id="viewer-stage">
+          <img width="1600" height="800" data-webp-widths="640,960,1280" data-sizes="(max-width: 1200px) calc(100vw - 3rem), 1080px" src="../assets/build/benchwork-full.jpg" alt="3D drawing of the main level and helix: the north and west walls, the south peninsula, the upper yard and the closet ramp." decoding="async">
+        </div>
+        <figcaption>The main level and helix at Neville Island. Choose All levels to see the lower level beneath them.</figcaption>
+      </figure>
+      <p class="viewer-actions">
+        <button type="button" class="btn btn-ink" id="viewer-load" hidden>Explore the full layout in 3D</button>
+        <a class="btn btn-outline" href="../benchwork/cut-book.html">Open Cut Book</a>
+        <a href="../benchwork/index.html#full">3D layout on its own page</a>
+        <a href="track-plan.html" id="viewer-plan" hidden>Track plan</a>
       </p>
       <nav class="jump" id="page-jump" aria-label="On this page">
         <p class="jump-label">On this page</p>
         <ul>
-          <li><a href="#levels">Plans by level</a></li>
-          <li><a href="#progress">The build timeline</a></li>
+          <li><a href="#lower-level">Lower level</a></li>
+          <li><a href="#helix">The helix</a></li>
+          <li><a href="#main-level">Main level</a></li>
+          <li><a href="#layout-plans">Layout plans</a></li>
+          <li><a href="#progress">Build timeline</a></li>
         </ul>
       </nav>
-    </div>
-
-    <section class="hub-group level-tabs" id="levels" aria-labelledby="levels-title">
-      <h2 id="levels-title">Plans by level</h2>
-      <div class="panel-tabs" role="tablist" aria-label="Level">
-        <button type="button" role="tab" id="tab-lower-level" aria-controls="lower-level" aria-selected="true">Lower level</button>
-        <button type="button" role="tab" id="tab-helix" aria-controls="helix" aria-selected="false">The helix</button>
-        <button type="button" role="tab" id="tab-main-level" aria-controls="main-level" aria-selected="false">Main level</button>
-      </div>
-
-      <section class="level-panel" id="lower-level" role="tabpanel" aria-labelledby="tab-lower-level">
-        <p class="section-note">
-          The lower level is at the bottom of the helix. It is finished, and trains already run on it.
-        </p>
-        <div class="level-row">
-          <div class="video-grid is-single">
-            <div class="video" data-video="K7ahrL7Bb34"><a href="https://www.youtube.com/watch?v=K7ahrL7Bb34">Video: Lower level FPV</a></div>
-          </div>
-          <div class="card-grid">
-            <a class="card" href="track-plan.html">
-              <p class="card-kind">Article</p>
-              <h3>Track plan</h3>
-              <p>Lower and main level drawn to scale from plan 5.6K, with the helix and the plan and timed block lengths.</p>
-            </a>
-            <a class="card" href="files/staging-level-framing.pdf">
-              <p class="card-kind">PDF, 3 pp, draft</p>
-              <h3>Framing drawings (as built)</h3>
-              <p>A draft of how the lower level was built: 1x3 joists on 1x4 + 1x2 L-girders, the closet framed as a long 8 inch shelf on the east wall with a separate box in each alcove, the southwest box on 2x4 legs, and the helix peninsula with its framed access hatch. Sections and plywood pieces. Some dimensions are still to be checked on site.</p>
-            </a>
-            <a class="card" href="lighting-plan.html">
-              <p class="card-kind">Plan, not yet built</p>
-              <h3>Lighting plan</h3>
-              <p>Dimmable, color-tunable LED task lighting over the lower level: 49 ft of tape on four fused runs, two WLED controllers on MQTT, the parts list, wiring and commissioning.</p>
-            </a>
-          </div>
-        </div>
-        <script>
-          document.addEventListener("DOMContentLoaded", function () {
-            HARTVideo.mount(document.getElementById("lower-level")).catch(function (err) {
-              console.error(err);
-            });
-          });
-        </script>
-      </section>
-
-      <section class="level-panel" id="helix" role="tabpanel" aria-labelledby="tab-helix" hidden>
-        <p class="section-note">
-          A helix is a spiral of track that lets trains change levels in a small space. HART's carries two
-          tracks down to the lower level in about three and a half turns, with four inches between loops. The
-          roadbed is cut from plywood and joined with half-laps, using router templates made on a 3D printer.
-        </p>
-        <div class="level-row">
-          <div class="video-grid is-single">
-            <div class="video" data-video="dk2nJ_2-jvk"><a href="https://www.youtube.com/watch?v=dk2nJ_2-jvk">Video: Helix FPV</a></div>
-          </div>
-          <div class="card-grid">
-            <a class="card" href="../helix/files/helix_construction_plan_FINAL_31p75_18p75_2026-09-23.pdf">
-              <p class="card-kind">PDF, 13 pp</p>
-              <h3>Construction plan</h3>
-              <p>Frames, braces, bracket heights, roadbed cut sheets, and the build sequence.</p>
-            </a>
-            <a class="card" href="../helix/index.html">
-              <p class="card-kind">Complete</p>
-              <h3>Neville Island helix</h3>
-              <p>The construction plan, the half-lap screw template, and every printed fixture with its files.</p>
-            </a>
-          </div>
-        </div>
-        <script>
-          document.addEventListener("DOMContentLoaded", function () {
-            HARTVideo.mount(document.getElementById("helix")).catch(function (err) {
-              console.error(err);
-            });
-          });
-        </script>
-      </section>
-
-      <section class="level-panel" id="main-level" role="tabpanel" aria-labelledby="tab-main-level" hidden>
-        <p class="section-note">
-          The main level sits 15 inches above the lower level, at the top of the helix. Its 1x2 joists run from the
-          L-girder already on the back wall to a new front girder (a 1x2 web on the face over a flat 1x3 flange):
-          one piece wall to wall on the north side, tied into the peninsula on the west, with two rods per run
-          down to the lower level legs. Keeping the framing shallow leaves over 11 inches to reach the lower level
-          tracks underneath. The deck is 3/4 in plywood: at -1 along the north and west walls, under 1 in foam that
-          brings it back to 0; bare at -1 on the SW closet strip; and at 0 on the peninsula and in the closet past the helix. The ledges and helix top at +4-1/4 are 1/2 in.
-          The main level framing is under construction.
-        </p>
-        <div class="card-grid">
-          <a class="card" href="track-plan.html">
-            <p class="card-kind">Article</p>
-            <h3>Track plan</h3>
-            <p>Lower and main level drawn to scale from plan 5.6K, with the helix and the plan and timed block lengths.</p>
-          </a>
-          <a class="card" href="files/main-level-joist-construction.pdf">
-            <p class="card-kind">PDF, 7 pp</p>
-            <h3>Framing drawings</h3>
-            <p>A framing plan of the whole level, a section through the shelf, the front girder, the girder joints as built, the step at F3, a typical bay, and the assembly steps with a lumber list.</p>
-          </a>
-          <a class="card" href="files/main-level-plywood-cut-plan.html">
-            <p class="card-kind">Cut plan, 8 sheets + 1 remnant</p>
-            <h3>Plywood cut sheets</h3>
-            <p>Twenty blanks for the 5.6K main level. The base uses three full sheets of 3/4 in plywood and the B1 remnant. Five sheets of 1/2 in plywood cover the upper deck and ramps.</p>
-          </a>
-          <a class="card" href="files/main-level-marking-sheets.pdf">
-            <p class="card-kind">PDF, 41 pp</p>
-            <h3>Marking sheets</h3>
-            <p>Sheet layouts, edge offsets and pivot marks for Rev 6, with closet details and foam lift heights. Print the S2 tab template on page 36 at actual size.</p>
-          </a>
-          <a class="card" href="files/main-level-lumber-cut-list.html">
-            <p class="card-kind">Cut list, 1x2 + 1x3</p>
-            <h3>Lumber cut list</h3>
-            <p>Every joist, girder piece, closet part and riser block assigned to a stick: the closet boxes from the 1x3 on hand first, then the 16 ft sticks, with the lengths to measure in the room before cutting.</p>
-          </a>
-          <a class="card" href="files/main-level-foam-cut-sheet.html">
-            <p class="card-kind">Cut sheet, 2 boards</p>
-            <h3>Foam cut sheet</h3>
-            <p>Six blanks from two 4 × 8 boards of 1 in foam. The drawings show the W1 and W2 cuts, the recess for S2 and the lift along the grade.</p>
-          </a>
-          <a class="card" href="roadbed.html">
-            <p class="card-kind">Article</p>
-            <h3>Cork roadbed plan</h3>
-            <p>The August 2025 plan for the cork: 6 mm under the main, lower level and helix tracks, 3 mm under branch and industry tracks, with the level drawings and the material list.</p>
-          </a>
-          <a class="card" href="scenic-plans.html">
-            <p class="card-kind">Article</p>
-            <h3>Scenic plans</h3>
-            <p>The scenes planned for the layout, each as prototype, benchwork and mockup. First up: the PC&amp;Y and Fleming Park bridges.</p>
-          </a>
-        </div>
-      </section>
     </section>
 
-    <section class="hub-group" id="progress" aria-labelledby="progress-title">
-      <h2 id="progress-title">The build timeline</h2>
+    <section class="hub-group level-section" id="lower-level" aria-labelledby="lower-title">
+      <span id="staging"></span>
+      <h2 id="lower-title">Lower level</h2>
+      <p class="section-note">Finished and running, 15 inches below the main level.</p>
+      <div class="level-row">
+        <a class="level-lead" href="../benchwork/index.html#full/staging">
+          <img width="1200" height="600" data-webp-widths="640,960" data-sizes="(max-width: 760px) calc(100vw - 2.5rem), 560px" src="../assets/build/benchwork-lower.jpg" alt="3D drawing of the lower level: the yard tracks along the north wall, the loop on the peninsula and the track round to the helix." loading="lazy" decoding="async">
+          <span>See the lower level in 3D</span>
+        </a>
+        <div class="card-grid">
+          <a class="card" href="files/staging-level-framing.pdf">
+            <p class="card-kind">PDF, 3 pp, draft</p>
+            <h3>Framing drawings (as built)</h3>
+            <p>A draft of how the lower level was built: 1x3 joists on 1x4 + 1x2 L-girders, the closet framed as a long 8 inch shelf on the east wall with a separate box in each alcove, the southwest box on 2x4 legs, and the helix peninsula with its framed access hatch. Sections and plywood pieces. Some dimensions are still to be checked on site.</p>
+          </a>
+          <a class="card" href="lighting-plan.html">
+            <p class="card-kind">Plan, not yet built</p>
+            <h3>Lighting plan</h3>
+            <p>Dimmable, color-tunable LED task lighting over the lower level: 49 ft of tape on four fused runs, two WLED controllers on MQTT, the parts list, wiring and commissioning.</p>
+          </a>
+        </div>
+      </div>
+      <p class="level-more"><a href="#chapter-lower">Cab ride and photos of the lower level going in</a></p>
+    </section>
+
+    <section class="hub-group level-section" id="helix" aria-labelledby="helix-title">
+      <h2 id="helix-title">The helix</h2>
       <p class="section-note">
-        A look back at the layout before HART, then the room month by month, from bare walls in February 2025
-        to the helix going up in October 2026. Tap a photo to see it larger. More of the build, the
-        finished room and the panels are on the <a href="../photos/index.html#layout/build">Photos</a> page.
+        A spiral of two tracks, at 28 &frac12; and 31 inch radius, climbs 15 inches from the lower level in
+        three and a half turns, four inches per turn. It is built and tracked, with exit board B1 installed.
       </p>
+      <div class="level-row">
+        <div class="video-grid is-single">
+          <div class="video" data-video="dk2nJ_2-jvk"><a href="https://www.youtube.com/watch?v=dk2nJ_2-jvk">Video: Helix FPV</a></div>
+        </div>
+        <div class="card-grid">
+          <a class="card" href="../helix/index.html">
+            <p class="card-kind">Complete</p>
+            <h3>Construction plan &amp; printed fixtures</h3>
+            <p>The 13 page plan, the half-lap screw template and every printed fixture with its files.</p>
+          </a>
+        </div>
+      </div>
+      <p class="level-more"><a class="btn btn-ghost" href="../benchwork/index.html#helix">Explore the helix in 3D</a> <a href="#chapter-helix">Photos of the helix going up</a></p>
+    </section>
+
+    <section class="hub-group level-section" id="main-level" aria-labelledby="main-title">
+      <h2 id="main-title">Main level</h2>
+      <p class="section-note">
+        Framing is under way. The low line is at 0 inches and the high line at +4 &frac14; inches.
+      </p>
+      <p class="level-more">
+        <a class="btn btn-ink" href="../benchwork/cut-book.html">Open Cut Book</a>
+        <a class="btn btn-ghost" href="../benchwork/index.html#full">Explore the main level in 3D</a>
+        <a href="files/main-level-marking-sheets.pdf">Printable marking sheets (PDF, 41 pp)</a>
+      </p>
+      <div class="card-grid">
+        <a class="card" href="files/main-level-joist-construction.pdf">
+          <p class="card-kind">PDF, 7 pp</p>
+          <h3>Framing drawings</h3>
+          <p>A framing plan of the whole level, a section through the shelf, the front girder, the girder joints as built, the step at F3, a typical bay, and the assembly steps with a lumber list.</p>
+        </a>
+        <a class="card" href="files/main-level-lumber-cut-list.html">
+          <p class="card-kind">Cut list, 1x2 + 1x3</p>
+          <h3>Lumber cut list</h3>
+          <p>Every joist, girder piece, closet part and riser block assigned to a stick: the closet boxes from the 1x3 on hand first, then the 16 ft sticks, with the lengths to measure in the room before cutting.</p>
+        </a>
+      </div>
+      <p class="level-more closeups">
+        <span>Close-ups in 3D:</span>
+        <a href="../benchwork/index.html#north">North wall</a>
+        <a href="../benchwork/index.html#west">West wall</a>
+        <a href="../benchwork/index.html#south">South peninsula</a>
+        <a href="../benchwork/index.html#T1">W2/S2 ramp</a>
+        <a href="../benchwork/index.html#T2">Closet ramp</a>
+      </p>
+      <p class="level-more"><a href="#chapter-main">Photos of the main level framing</a></p>
+    </section>
+
+    <section class="hub-group level-section" id="layout-plans" aria-labelledby="plans-title">
+      <h2 id="plans-title">Layout plans</h2>
+      <div class="card-grid">
+        <a class="card" href="track-plan.html">
+          <p class="card-kind">Article</p>
+          <h3>Track plan</h3>
+          <p>Lower and main level drawn to scale, with the helix and the plan and timed block lengths.</p>
+        </a>
+        <a class="card" href="roadbed.html">
+          <p class="card-kind">Article</p>
+          <h3>Cork roadbed plan</h3>
+          <p>The August 2025 plan for the cork: 6 mm under the main, lower level and helix tracks, 3 mm under branch and industry tracks, with the level drawings and the material list.</p>
+        </a>
+        <a class="card" href="scenic-plans.html">
+          <p class="card-kind">Article</p>
+          <h3>Scenic plans</h3>
+          <p>The scenes planned for the layout, each as prototype, benchwork and mockup. First up: the PC&amp;Y and Fleming Park bridges.</p>
+        </a>
+      </div>
+    </section>
+
+    <section class="hub-group level-section" id="progress" aria-labelledby="progress-title">
+      <h2 id="progress-title">The build timeline</h2>
+      <figure class="hub-banner hub-banner-photo" style="--banner-focus: 50% 40%">
+        <img width="1800" height="1350" data-webp-widths="640,960,1280" data-sizes="(max-width: 1200px) calc(100vw - 3rem), 1100px" src="../assets/gallery/progress/IMG_8954.jpg" alt="The layout room from above, with the skyline backdrop along the walls, benchwork, track and trains." loading="lazy" decoding="async">
+      </figure>
+      <p class="section-note">
+        Seven chapters, oldest first, from the empty room in February 2025 to the main level framing. An earlier
+        tabletop layout comes before them. Tap a photo to see it larger. The finished room and the panels are on
+        the <a href="../photos/index.html#layout/build">Photos</a> page.
+      </p>
+      <div class="ch-tools">
+        <button type="button" class="btn btn-ghost" id="jump-latest" hidden>Jump to latest</button>
+        <label id="jump-month-label" hidden>Jump to month <select id="jump-month"></select></label>
+      </div>
       <p class="archive-editbar" id="progress-editbar" hidden>
         Editing on: album, order, title and caption save to <code>data/gallery.json</code>; “→ Photos review” sends a photo back to the Photos To review tab (local server only).
       </p>
-      <nav class="jump" id="month-jump" aria-label="Timeline by month" hidden></nav>
-      <div class="build-timeline" id="progress-grid"><p class="muted">Loading…</p></div>
+      <div class="chapters" id="progress-grid"><p class="muted">Loading…</p></div>
       <div class="archive-toast" id="progress-toast" role="status" aria-live="polite"></div>
       <p class="back-top"><a href="#top">Back to top</a></p>
     </section>
@@ -186,63 +176,131 @@
   <script src="../js/photo-viewer.js"></script>
   <script src="../js/gallery.js"></script>
   <script>
-    document.addEventListener("DOMContentLoaded", async function () {
-      // Level tabs: #lower-level (or the old #staging), #helix and #main-level open that tab; a tab click keeps the address in step.
-      var tabs = document.querySelectorAll('#levels [role="tab"]');
-      function showLevel(id) {
-        tabs.forEach(function (t) {
-          var sel = t.getAttribute("aria-controls") === id;
-          t.setAttribute("aria-selected", sel ? "true" : "false");
-          t.tabIndex = sel ? 0 : -1;
-          document.getElementById(t.getAttribute("aria-controls")).hidden = !sel;
-        });
+    // The timeline's chapters. A chapter holds the photos from its "from" date to the next one's; the last stays open.
+    // lead: a photo id from data/gallery.json, or {video: a YouTube id from data/videos.json}.
+    var VIEW = "../benchwork/index.html";
+    var CHAPTERS = [
+      { id: "before", name: "Before HART", from: "", prologue: true, lead: "progress-before-hart", note: "An earlier tabletop layout." },
+      { id: "room", name: "Getting the room ready", from: "2025-01-01", lead: "progress-the-empty-room", note: "The closet was framed, and the room painted and floored." },
+      { id: "benchwork", name: "Benchwork and backdrops", from: "2025-07-01", lead: "progress-photo-backdrop", note: "Wall and open-grid benchwork with plywood tops, and the skyline backdrop around the walls." },
+      { id: "power", name: "Lights and power", from: "2025-10-01", lead: "progress-power-board", note: "The valance and lights went up, and the breakers, command station and booster went on one board." },
+      { id: "lower", name: "Laying the lower level", from: "2025-12-01", lead: { video: "K7ahrL7Bb34" }, note: "Cork and track went down. The cab ride is one circuit of the lower level, from January 2026.",
+        links: [{ text: "Lower level", href: "#lower-level" }, { text: "Lower level in 3D", href: VIEW + "#full/staging" }] },
+      { id: "controls", name: "Controls, trains and yard work", from: "2026-02-01", lead: "progress-the-room-in-may", note: "Fascia controls, a track diagram, new track and car card boxes.",
+        links: [{ text: "Lower level", href: "#lower-level" }, { text: "Lower level in 3D", href: VIEW + "#full/staging" }] },
+      { id: "helix", name: "Building the helix", from: "2026-09-01", lead: "progress-helix-complete", note: "The frame, brackets and plywood roadbed went up, and every turn was tracked.",
+        links: [{ text: "The helix and its cab ride", href: "#helix" }, { text: "Helix in 3D", href: VIEW + "#helix" }] },
+      { id: "main", name: "Framing the main level", from: "2026-11-01", lead: "progress-main-level-along-the-skyline", note: "Main level joists went up over the lower level.",
+        links: [{ text: "Main level", href: "#main-level" }, { text: "Main level in 3D", href: VIEW + "#full" }] },
+    ];
+
+    // The 3D layout: the picture until tapped, then the viewer in its place (full screen on a phone). Without WebGL
+    // the picture stays, with the plain links.
+    function mountViewer() {
+      var stage = document.getElementById("viewer-stage");
+      var load = document.getElementById("viewer-load");
+      var canvas = document.createElement("canvas");
+      if (!(window.WebGLRenderingContext && (canvas.getContext("webgl2") || canvas.getContext("webgl")))) {
+        document.getElementById("viewer-plan").hidden = false;
+        return;
       }
-      tabs.forEach(function (t) {
-        t.addEventListener("click", function () {
-          showLevel(t.getAttribute("aria-controls"));
-          history.replaceState(null, "", "#" + t.getAttribute("aria-controls"));
-        });
+      function frame() {
+        var f = document.createElement("iframe");
+        f.src = "../benchwork/index.html#full";
+        f.title = "3D layout";
+        f.allowFullscreen = true;
+        return f;
+      }
+      function fullScreen() {
+        var box = document.createElement("div");
+        box.className = "viewer-full";
+        box.setAttribute("role", "dialog");
+        box.setAttribute("aria-modal", "true");
+        box.setAttribute("aria-label", "3D layout");
+        var close = document.createElement("button");
+        close.type = "button";
+        close.className = "btn";
+        close.textContent = "Close";
+        function shut() {
+          box.remove();
+          document.body.style.overflow = "";
+          document.removeEventListener("keydown", keys);
+          load.focus();
+        }
+        function keys(e) {
+          if (e.key === "Escape") shut();
+          else HARTOps.trapTab(box, e);
+        }
+        close.addEventListener("click", shut);
+        document.addEventListener("keydown", keys);
+        box.append(close, frame());
+        document.body.append(box);
+        document.body.style.overflow = "hidden";
+        close.focus();
+      }
+      function open() {
+        if (window.matchMedia("(max-width: 700px)").matches) return fullScreen();
+        if (stage.querySelector("iframe")) return;
+        var f = frame();
+        stage.replaceChildren(f);
+        load.hidden = true;
+        f.focus();
+      }
+      load.hidden = false;
+      load.addEventListener("click", open);
+      stage.classList.add("is-tappable");
+      stage.addEventListener("click", open);
+    }
+
+    // Jump to latest and Jump to month, rebuilt whenever the chapters are drawn.
+    var timeline = null;
+    function showMonth(m) {
+      timeline.open(m.chapter);
+      document.querySelector('#chapter-' + m.chapter + ' [data-month="' + m.key + '"]').scrollIntoView();
+    }
+    function mountJumps(info) {
+      timeline = info;
+      var select = document.getElementById("jump-month");
+      select.replaceChildren(new Option("Choose…", ""));
+      info.months.forEach(function (m) { select.add(new Option(m.label, m.key)); });
+      document.getElementById("jump-month-label").hidden = !info.months.length;
+      document.getElementById("jump-latest").hidden = !info.months.length;
+    }
+
+    document.addEventListener("DOMContentLoaded", async function () {
+      document.getElementById("jump-month").addEventListener("change", function () {
+        var key = this.value;
+        this.value = "";
+        var m = timeline.months.find(function (x) { return x.key === key; });
+        if (m) showMonth(m);
       });
-      var level = location.hash.slice(1);
-      if (level === "staging") level = "lower-level";
-      if (["lower-level", "helix", "main-level"].indexOf(level) >= 0) showLevel(level);
+      document.getElementById("jump-latest").addEventListener("click", function () {
+        showMonth(timeline.months[timeline.months.length - 1]);
+      });
       try {
         await HARTOps.mountChrome("build");
+        mountViewer();
+        HARTVideo.mount(document.getElementById("helix")).catch(function (err) {
+          console.error(err);
+        });
         await HARTGallery.mount({
           dataUrl: "data/gallery.json",
           albums: ["progress"],
           heading: false,
-          groupBy: "month",
+          chapters: CHAPTERS,
+          onRender: function (info) {
+            mountJumps(info);
+            HARTVideo.mount(document.getElementById("progress-grid")).catch(function (err) {
+              console.error(err);
+            });
+          },
           albumBar: "#progress-albums", // none on this page: one album
           grid: "#progress-grid",
           editbar: "#progress-editbar",
           toast: "#progress-toast",
           curate: "/api/gallery",
         });
-        // A link per month of the timeline, so the long page can be jumped through.
-        var months = document.querySelectorAll("#progress-grid .g-month");
-        var mj = document.getElementById("month-jump");
-        if (months.length > 1) {
-          var label = document.createElement("p");
-          label.className = "jump-label";
-          label.textContent = "Jump to a month";
-          var list = document.createElement("ul");
-          months.forEach(function (m, i) {
-            var name = m.querySelector(".g-month-label");
-            if (!name) return;
-            m.id = "month-" + (i + 1);
-            m.style.scrollMarginTop = "5rem";
-            var a = document.createElement("a");
-            a.href = "#month-" + (i + 1);
-            a.textContent = name.textContent.trim();
-            var li = document.createElement("li");
-            li.appendChild(a);
-            list.appendChild(li);
-          });
-          mj.replaceChildren(label, list);
-          mj.hidden = false;
-        }
-        // Any hash scrolls again once the chronology has filled in.
+        // Any hash scrolls again once the chapters have filled in.
         var target = document.getElementById(location.hash.slice(1));
         if (target) target.scrollIntoView();
       } catch (err) {

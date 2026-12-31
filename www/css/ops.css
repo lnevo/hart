@@ -4748,17 +4748,94 @@ html.zoomer-open body {
   }
 }
 
-/* The Build: staging, helix and main level as tabs above the chronology. */
-.level-tabs > .panel-tabs {
-  margin-top: 0.6rem;
+/* The Build: the 3D layout picture that loads the viewer, the three levels, and the timeline's chapters. */
+.viewer {
+  margin: 0.6rem 0 0.9rem;
 }
 
-.level-panel > .section-note {
+.viewer-stage {
+  background: var(--card);
+  border: 1px solid var(--rule);
+  box-shadow: var(--shadow);
+}
+
+.viewer-stage.is-tappable:not(:has(iframe)) {
+  cursor: pointer;
+}
+
+.viewer-stage img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.viewer-stage iframe {
+  display: block;
+  width: 100%;
+  height: 680px;
+  border: 0;
+}
+
+.viewer figcaption {
+  margin-top: 0.4rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.viewer-full {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  background: var(--brand-bg);
+}
+
+.viewer-full .btn {
+  align-self: flex-end;
+  margin: 0.35rem 0.5rem;
+}
+
+.viewer-full iframe {
+  flex: 1;
+  width: 100%;
+  border: 0;
+}
+
+.viewer-actions,
+.level-more,
+.ch-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  margin: 0.8rem 0;
+}
+
+.level-lead {
+  display: block;
+  background: var(--card);
+  border: 1px solid var(--rule);
+  box-shadow: var(--shadow);
+}
+
+.level-lead img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.level-lead span {
+  display: block;
+  padding: 0.6rem 1rem;
+}
+
+.level-section > .section-note {
   margin-top: 0;
   margin-bottom: 0.9rem;
 }
 
-/* Video and its cards side by side; stacked on a phone. */
+/* Picture or video and its cards side by side; stacked on a phone. */
 .level-row > .card-grid {
   margin-top: 1rem;
 }
@@ -4783,10 +4860,158 @@ html.zoomer-open body {
 }
 
 /* The phone header is two rows (about 100px), so clear it by more than the default. */
-.level-tabs,
-.level-panel,
-.level-tabs ~ .hub-group {
+.level-section,
+.chapter,
+.chapter .g-month {
   scroll-margin-top: 7.5rem;
+}
+
+/* The chapters: a gold line with a dot for each, the lead photo beside the story, the months below. */
+.chapters {
+  position: relative;
+  margin-top: 1rem;
+}
+
+.chapters::before {
+  content: "";
+  position: absolute;
+  top: 0.4rem;
+  bottom: 0.4rem;
+  left: 0.3rem;
+  width: 2px;
+  background: var(--accent);
+}
+
+.chapter {
+  position: relative;
+  padding-left: 1.4rem;
+  margin-bottom: 2rem;
+}
+
+.chapter::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.5rem;
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--paper);
+}
+
+.ch-lead .g-item {
+  margin: 0;
+}
+
+.ch-lead .g-item img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+}
+
+.ch-story h3 {
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  letter-spacing: 0.03em;
+  line-height: 1.2;
+  color: var(--brand);
+  margin: 0.6rem 0 0.2rem;
+}
+
+.ch-story p {
+  margin: 0 0 0.6rem;
+}
+
+.ch-story .ch-kicker {
+  margin: 0.6rem 0 0;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+
+.ch-story .ch-kicker + h3 {
+  margin-top: 0.1rem;
+}
+
+.ch-story .ch-dates {
+  color: var(--muted);
+}
+
+.ch-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+}
+
+.ch-months {
+  margin-top: 1rem;
+}
+
+.ch-months .g-month {
+  display: block;
+  padding-left: 0;
+}
+
+.ch-months .g-month::before {
+  content: none;
+}
+
+.ch-months .g-strip {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.is-prologue {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
+  align-items: flex-start;
+}
+
+.is-prologue .g-lead {
+  width: 11rem;
+  margin: 0;
+}
+
+.is-prologue .g-lead img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.is-prologue .g-lead figcaption {
+  display: none;
+}
+
+.is-prologue .ch-story {
+  flex: 1 1 14rem;
+}
+
+@media (min-width: 760px) {
+  .chapter:not(.is-prologue) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 0 1.5rem;
+    align-items: start;
+    padding-left: 1.6rem;
+  }
+
+  .chapter:not(.is-prologue) .ch-kicker,
+  .chapter:not(.is-prologue) .ch-story > h3:first-child {
+    margin-top: 0;
+  }
+
+  .ch-months {
+    grid-column: 1 / -1;
+  }
+
+  .ch-months .g-strip {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 /* —— Tap targets: at least 40px high ——

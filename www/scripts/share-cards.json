@@ -447,6 +447,16 @@
       "alt": "The Extra East title screen in pixel art: Kestrel Valley Railroad, Extra East, Ashby to Ironton, 46 miles, with the steam freight and its red caboose on the line below the tan hills.",
       "from": "make_share_cards.py link-exam-run-title (the title canvas on exam/run.html)"
     },
+    "benchwork/index.html": {
+      "image": "assets/share/link-benchwork-3d.jpg",
+      "alt": "3D drawing of the main level and helix.",
+      "from": "headless Chrome screenshot of the 3D layout page, full layout"
+    },
+    "benchwork/cut-book.html": {
+      "image": "assets/share/link-cut-book.jpg",
+      "alt": "Sheet E of the Cut Book: the H1 and L2 plywood pieces with a radius guide.",
+      "from": "headless Chrome screenshot of the Cut Book, sheet E"
+    },
     "build/index.html#lower-level": {
       "image": "assets/share/link-build-staging.jpg",
       "alt": "A camera-car view along the lower level tracks with a train of passenger cars beside the backdrop.",
