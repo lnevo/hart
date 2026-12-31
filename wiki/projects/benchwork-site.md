@@ -42,6 +42,7 @@ Goal: The benchwork pages repeat each other and hide the 3D view; give each thin
 
 - Offered to the owner, not answered: a calmer Backshop banner than the wiring diagram, a livelier photo for the build timeline tile.
 - Astra's main pages: card by card count against today's pages, dark mode and every tab still to check.
+- The timeline page still needs the wide banner of the new look.
 - The Build's live 3D frame is about 640 x 480 on a desk screen, small beside the viewer's controls: make it larger or open it full width.
 - The lower level ride's YouTube title still says "Staging level FPV"; only the owner can change it.
 
