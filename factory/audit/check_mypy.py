@@ -269,11 +269,26 @@ def extract(root: Path, base: str, into: Path) -> list[str]:
     return sorted(p.relative_to(into).as_posix() for p in into.rglob("*.py") if p.is_file())
 
 
+def warm_base_cache(root: Path) -> None:
+    # why: CI restores only the first run's cache, so the base run was cold (9.8 s against 1.4 s); mypy checks each
+    # entry against its file's hash. Renamed into place, so no other run reads a half-made copy.
+    own, first = paths.cache_dir("mypy-base", root), paths.cache_dir("mypy", root)
+    if own.exists() or not first.is_dir():
+        return
+    part = Path(tempfile.mkdtemp(prefix="mypy-base-", dir=own.parent))
+    try:
+        shutil.copytree(first, part, dirs_exist_ok=True)
+        part.rename(own)
+    except (OSError, shutil.Error):
+        shutil.rmtree(part, ignore_errors=True)
+
+
 def base_counts(root: Path, base: str, python: Path, now: dict[str, int]) -> dict[str, int]:
     if not ratchet_base.changed(root, base, "*.py"):
         return dict(now)
     with tempfile.TemporaryDirectory(prefix="mypy-base-") as tmp:
         tree = Path(tmp)
+        warm_base_cache(root)
         return run(tree, extract(root, base, tree), python, paths.cache_dir("mypy-base", root))
 
 
