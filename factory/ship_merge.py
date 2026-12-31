@@ -8,6 +8,8 @@ import re
 import subprocess
 import sys
 import time
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -35,6 +37,7 @@ FIX_LINE = re.compile(r"^[ \t]*Fixes main red:[ \t]*(.*?)[ \t\r]*$", re.M)
 ALERT_LINE = re.compile(r"^[ \t]*Fixes CodeQL alert:[ \t]*#?(\d+)[ \t\r]*$", re.M)
 # why: the levels that stop merges; the rest, and Dependabot's, reach the owner as a notice (owner, 2026-12-31)
 SERIOUS = '.[] | select((.rule.security_severity_level // .rule.severity) | IN("critical", "high", "error"))'
+RECHECK = timedelta(minutes=15)
 RED = ("failure", "cancelled", "timed_out", "startup_failure", "action_required")
 FAILED = ("failure", "timed_out", "startup_failure")
 MIX_QUERY = (
@@ -142,16 +145,42 @@ def arm(repo: Path, number: int, sha: str) -> subprocess.CompletedProcess[str]:
     return gh(repo, "pr", "merge", str(number), *how)
 
 
+def red_runs_named(body: str) -> list[str]:
+    return [m.group(0) for ref in FIX_LINE.findall(body) for m in re.finditer(r"\d+$", ref)]
+
+
+def who_fixes(repo: Path, topic: str, number: str, named: Callable[[str], list[str]]) -> str:
+    """Who has the fix of a red main or an alert, so that one session makes it and the others wait. The claim is the
+    worktree's folder: make wt refuses a second one of that name."""
+    done = gh(
+        repo, "pr", "list", "--state", "all", "--limit", "40", "--json", "number,state,body,mergedAt", check=False
+    )
+    try:
+        prs = [p for p in json.loads(done.stdout) if number in named(p.get("body") or "")]
+    except (ValueError, TypeError, AttributeError):
+        prs = []  # why: the merge is refused either way; this only words it
+    later = "leave it and run make land again"
+    if up := next((p["number"] for p in prs if p.get("state") == "OPEN"), None):
+        return f"PR #{up} fixes it: unless it is yours, {later} once it has merged"
+    for p in prs:
+        # why: main's check or scan takes a few minutes after the fix; if it is still open later, the fix did not work
+        if p.get("state") == "MERGED" and datetime.now(UTC) - datetime.fromisoformat(p["mergedAt"]) < RECHECK:
+            return f"PR #{p['number']} just merged a fix and GitHub checks main again: {later} in about 5 minutes"
+    if (main_checkout(repo) / ".claude/worktrees" / topic).exists():
+        return f"a session has the fix in .claude/worktrees/{topic}: unless it is yours, {later} later"
+    return f"nobody has the fix: take it with make wt TOPIC={topic}; if that says it already exists, {later} later"
+
+
 def check_main_red(repo: Path, pr: dict) -> None:
     runs = [r for r in main_runs(repo, "--limit", "10", strict=True) if r.get("status") == "completed"]
     last = next(iter(runs), {})
     if last.get("conclusion") not in RED:
         return
-    named = [m.group(0) for ref in FIX_LINE.findall(pr.get("body") or "") for m in re.finditer(r"\d+$", ref)]
-    if not pr["title"].startswith(FIX_TITLE) or str(last.get("databaseId")) not in named:
+    run = str(last.get("databaseId"))
+    if not pr["title"].startswith(FIX_TITLE) or run not in red_runs_named(pr.get("body") or ""):
         raise ShipError(
             f"main is red (run {last.get('databaseId')}, {last.get('url')}): only a PR titled '{FIX_TITLE} ...' whose "
-            f"description has the line '{FIX_TITLE} {last.get('databaseId')}' merges"
+            f"description has the line '{FIX_TITLE} {run}' merges. {who_fixes(repo, f'main-red-{run}', run, red_runs_named)}"
         )
 
 
@@ -175,10 +204,12 @@ def check_alerts(repo: Path, pr: dict) -> None:
     ask = "Dismiss a false alarm only with the owner's word"
     fixes = set(ALERT_LINE.findall(pr.get("body") or ""))
     on_main = open_alerts(repo, "code-scanning", SERIOUS)
-    if stops := [page for number, (page, _) in on_main.items() if number not in fixes]:
+    if stops := {number: page for number, (page, _) in on_main.items() if number not in fixes}:
+        first = min(stops, key=int)
         raise ShipError(
-            f"main has an open CodeQL alert ({', '.join(stops)}): only a PR whose description has the line "
-            f"'Fixes CodeQL alert: <number>' for each merges. {ask}"
+            f"main has an open CodeQL alert ({', '.join(stops.values())}): only a PR whose description has the line "
+            f"'Fixes CodeQL alert: <number>' for each merges. "
+            f"{who_fixes(repo, f'codeql-{first}', first, ALERT_LINE.findall)}. {ask}"
         )
     # why: only the scan of this head counts; GitHub leaves an older scan's alerts open on the PR
     if not any(
