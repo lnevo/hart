@@ -315,7 +315,8 @@ html.night main :is(button,input,select,textarea){border-color:var(--hq-6d8294)}
 
 @media(max-width:920px){
  .tiles{display:block;columns:2;column-gap:10px}
- .tiles>a{break-inside:avoid;display:block;margin-bottom:10px;width:100%}
+ .tiles>a{break-inside:avoid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;column-gap:.5em;margin-bottom:10px;width:100%}
+ .tiles>a>:is(svg,small){grid-column:1/-1}
 }
 @media(min-width:921px){
  .spread[data-view]:not([hidden]){display:block;columns:2;column-gap:var(--gap)}
