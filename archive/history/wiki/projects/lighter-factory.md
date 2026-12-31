@@ -1,6 +1,6 @@
 # Lighter factory
 
-Status: active (2026-12-29)
+Status: done (2026-12-31)
 Goal: A smaller factory that gets in the way less, and railroad tooling that is generic with the layout's facts kept in data, without starting over.
 
 ## Why
@@ -63,15 +63,16 @@ Owner, the night of 2026-12-29 and 2026-12-30:
 
 Round 1 is analysis, proposals and the small rule cuts. It removes no data and no built feature. Later rounds are open until the round 1 reports are in.
 
-## Open
+## Left at the close (2026-12-31)
+
+Closed by the owner on 2026-12-31. What is still to do has a line in [`wiki/home.md`](../../../../wiki/home.md), under Open work; the details are here.
 
 Sub-projects 1 to 3:
 
-- Offered and not started: a workflow to review the enforcer list, a workflow to find tests to delete, and an update of the "Lighter factory plan" artifact.
+- Dropped at the close (owner, 2026-12-31): a workflow to review the enforcer list, a workflow to find tests to delete, an update of the "Lighter factory plan" artifact, and the queued API jobs `50-ci-step-timings`, `51-ci-pattern-sweep` and `64-audit-site`, which never ran.
 - Whether the cuts moved a report-card score shows in the nightly run of 2026-12-30.
 
 - Decision ids left in paths other work had open (31): `.claude/hooks/` (6), `.github/workflows/check.yml:27,295`, `tools/hosts/` (7), `www/scripts/deploy_hartrailroad.sh` and the build-times feed. `deploy_hartrailroad.sh:144` and `check.yml:27,295` still say the report cards are not scored; they are scored nightly.
-- Three API jobs were queued and never launched before the queue was retired: `50-ci-step-timings`, `51-ci-pattern-sweep` and `64-audit-site` in `~/.cache/hart/api-jobs/queue/`.
 - Guard forms the high review named and the lead declined as beyond a plain direct mistake: the flag file's name in other capitals or written through `uniq` or a trace option, a filename attached to curl's `-T`, a grouped pipeline into `gh pr comment`, `git push --repo=origin +HEAD:refs/heads/main`, and `gh pr -R owner/repo checkout`.
 - `make land` on a draft: a PR behind main still needs a second `make land`; the wait is not shown to other sessions.
 - The clear-self waiter's input-line check gave up 11 times in a week, 9 in one session; the cause was not found.
@@ -81,7 +82,7 @@ Sub-projects 1 to 3:
 From the outside reviews of 2026-12-30 (Neon and Astra, both 5 of 10 for "the factory stays out of the way"; reports in the owner's jobs folder `outsider-review-1230`), agreed with the owner and not started:
 
 - The dashboards and report cards stay (owner). No nightly test run (owner).
-- Not checked: a real publish against an STS since the `sts-helpers` changes, a real deploy since #3707, the `/admin/super/` context panel in a browser.
+- Not checked: a real publish against an STS since the `sts-helpers` changes, the `/admin/super/` context panel in a browser. The deploys of 2026-12-30 22:42 to the Pi and Windows ran with #3707 in.
 
 Kept by the owner, not open: the AI dispatcher, the mumble bridge, native SML QA, the signal twin's `--probe` and `freeze_wiring.py`. Paused projects are current code held to today's standards; only parked code (`archive/`) is exempt.
 
@@ -115,6 +116,8 @@ Evening of 2026-12-30: a full `make check`, `make panels CHECK=1` and a site bui
 Night of 2026-12-30: the guard-evasion parsers are retired and one small module, `command_line.py`, serves the kept guards for the layout, privacy and the main checkout (#3739; two Codex rounds, 21 of 33 findings fixed). `make ready` ships a submodule pin, replaces the PR body on a rerun, scans only changed files for public text and lists golden differences without stopping; the fix-forward ledger, the `gh` allow-list, the test-chooser fallback and `AGENT=` are gone (#3743). `make land PR=<n>` waits for a draft's `check`, arms the merge and waits for it; agents no longer run `make capacity`, `make inflight`, `make wt-rm` or `make wt-submodules` by hand; a clear with a recap keeps the tab title; R21 says tests and controls may be removed without asking, except the report cards and build times; the API job queue is retired (#3750). Decision records are history: nothing tells an agent to cite an id, and the citations went from 434 to 131 (#3746). 30 railroad test files moved next to their code (#3740) and 17 worthless tests were deleted (#3744). The public pages say which changes get an independent review (#3738). A late lane is no longer an admin alert and keeps its label on the duty board (#3742). Up Next leaves out the crew channel PR (#3749). The Build Times page is reworked in plain language with an "Include waiting" box and a stacked chart of the stages (#3748). The hook that copies a project page's waiting questions into the tray stays (owner).
 
 Late on 2026-12-30: the agent-experience card rescored at 9.21 (9.54 for agents managed well, 8.88 for work made easy); `make ready` passed on its own steps in 93.5% of 286 runs, and 13 of the 19 failures were merge conflicts with main. Four of those were the repository guide: its lists and counts are no longer committed and are filled when the site is built (#3758). A `make ready` conflict now names the next commands, and `make sync-main` runs with uncommitted work in the tree (#3762). The edit guard refuses an edit of a file main has a newer copy of and says to run `make sync-main` (rule `edit-stale-copy`, #3765; owner); a git command that fails there refuses nothing. Counted from git, it would have fired at most 61 times that day. A wait-and-release between lanes is not built (owner): read the merge failures per day in the event log from 2027-01-03, on days with several lanes running, before deciding. The crew channel PR is out of the status data, so no page lists it (#3752). On the Build Times page a stop's tasks are one chart on a shared time axis, a colour per task (#3753, #3757; Astra's layout, job `step-view-astra`). Not checked: the Build Times chart at a phone width, the live admin pages, the guard in a cloud session. The 31 command timeouts of that day were each a quick command chained with a slow one, about 20 of them a `make test`, under the default 120 s limit; `tools/AGENTS.md` now says to run a larger `make test` in the background or with a longer limit (#3769). One `git commit` timeout is not fully traced. Open: the "Each run" and "Longest first" buttons are faint in the dark theme.
+
+Early on 2026-12-31: `make panels` logs CPU seconds per step, and the "Quick file checks, no cache" card is off the Build Times page (#3778, owner). The panel dials stay blank until `make panels` has run again and the site is deployed after it. Not checked: a no-cache panels run with the new code, and the live page.
 
 Lines of Python, shell, JavaScript and make, counted the same way at each point (factory is `factory/` and `.claude/`; the railroad is the rest outside `archive/` and `external/`):
 
