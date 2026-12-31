@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="../css/theme.css">
   <link rel="stylesheet" href="../css/ai.css">
   <link rel="stylesheet" href="../css/rerouted.css">
+  <link rel="stylesheet" href="../css/rerouted-articles.css">
 </head>
 <body data-page="behind-ai">
   <header class="site-header" data-ops-header data-section-nav="behind-ai"></header>
@@ -99,23 +100,22 @@
       </div>
     </div>
     <article class="workbench">
-      <div class="pair opening">
-        <nav class="contents" id="page-jump" aria-label="On this page">
-          <p class="jump-label">On this page</p>
-          <ul>
-            <li><a href="#topics">Topics<svg class="forward" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a></li>
-            <li><a href="#start">Get Started<svg class="forward" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a></li>
-            <li><a href="#first-things">Try This<svg class="forward" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a></li>
-            <li><a href="#going-further">Go Further<svg class="forward" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a></li>
-          </ul>
-        </nav>
-        <div>
+      <div class="opening">
+        <div class="lead">
           <p class="section-note">
             Model railroading is many hobbies in one. A layout needs a historian, a carpenter, an
             electrician, a signal engineer, a programmer and a photographer. On a real railroad, the diverging route is the other way through a switch.
             The train leaves the straight main line and heads somewhere new.
             <strong>The Diverging Route</strong> shows, topic by topic, how I bring AI into each of those crafts.
           </p>
+          <p class="section-note">
+            The main line is still there. Wiring each turnout (track switch) by hand is as rewarding as ever.
+            Artificial Intelligence helps with skills we haven&rsquo;t had time to learn. It can read a wiring
+            diagram, write a script, draw a part for the 3D printer or dig a fact out of an old record. With AI
+            explaining the steps as it goes, I spend less time figuring out how to use a new tool. That gives
+            me more time to build and run trains with friends.
+          </p>
+        </div>
           <figure class="drawing" role="img" aria-label="Track diagram of a passing siding leaving the main line and rejoining it. The siding lists LLMs, prompts, agents, skills, Model Context Protocol, vibe coding and automation.">
             <svg class="route-wide route-chart" viewBox="0 8 1000 218" aria-hidden="true" focusable="false">
               <title id="route-desc">Track diagram of a passing siding leaving the main line and rejoining it. The siding lists LLMs, prompts, agents, skills, Model Context Protocol, vibe coding and automation.</title>
@@ -161,31 +161,35 @@
               </g>
             </svg>
           </figure>
-          <p class="section-note">
-            The main line is still there. Wiring each turnout (track switch) by hand is as rewarding as ever.
-            Artificial Intelligence helps with skills we haven&rsquo;t had time to learn. It can read a wiring
-            diagram, write a script, draw a part for the 3D printer or dig a fact out of an old record. With AI
-            explaining the steps as it goes, I spend less time figuring out how to use a new tool. That gives
-            me more time to build and run trains with friends.
-          </p>
-        </div>
       </div>
-      <section id="topics" tabindex="-1" aria-labelledby="topics-title">
+      <div class="folio">
+        <div class="views" id="page-jump" data-section-tabs role="group" aria-label="On this page">
+          <a id="view-topics" href="#topics">
+            <svg class="deck" viewBox="0 0 56 52" aria-hidden="true"><path class="plane" d="M4 6h22v18H4ZM30 6h22v18H30ZM4 28h22v18H4ZM30 28h22v18H30Z"/><path d="M8 19l5-6 4 4 3-3 3 5M35 11h12M35 15h12M35 19h7M9 41V33h4v8m3 0v-5h4v5"/><path class="track" d="M34 41c7 0 6-8 14-8M34 41h14"/></svg>
+            <span><strong>Topics</strong><small>Craft by craft</small></span>
+          </a>
+          <a id="view-start" href="#start">
+            <svg class="deck" viewBox="0 0 56 52" aria-hidden="true"><path class="plane" d="M8 5h33l7 7v35H8Z"/><path d="M41 5v7h7M24 17h17M24 27h17M24 37h17"/><path class="track" d="m13 17 3 3 5-6M13 27l3 3 5-6M13 37l3 3 5-6"/></svg>
+            <span><strong>Getting started</strong><small>Habits &amp; first tries</small></span>
+          </a>
+          <a id="view-articles" href="#articles">
+            <svg class="deck" viewBox="0 0 56 52" aria-hidden="true"><path class="plane" d="M4 10h38v36H8a4 4 0 0 1-4-4Z"/><path class="plane" d="M42 18h10v24a4 4 0 0 1-8 4"/><path d="M10 17h26M10 34h11M10 39h11M26 34h10M26 39h10"/><path class="track" d="M10 23h26v6H10Z"/></svg>
+            <span><strong>Articles</strong><small>Longer reads</small></span>
+          </a>
+        </div>
+      <section class="chapter" id="topics" tabindex="-1" aria-labelledby="topics-title">
         <div class="pair">
           <h2 id="topics-title">Topics</h2>
           <div>
             <p class="section-note">
               Each topic covers one part of building and running the railroad. Each job says what was asked,
-              what came out and how well it went. For the story in the
-              order it happened, read
-              <a href="../library/how-it-was-built-article.html">Bringing the Railroad Together</a>, written in
-              October 2026. The topics keep growing as I try new things.
+              what came out and how well it went. The topics keep growing as I try new things.
               Four of the projects are also a clinic (a talk) for the Sunrise Trails Division.
               <a href="clinic.html">The Diverging Route clinic</a> has the slides and speaker notes.
             </p>
             <p class="section-note">
               To try AI on your own railroad, see
-              <a href="#start">Getting started</a> below for the habits that helped most.
+              <a href="#start">Getting started</a> for the habits that helped most.
             </p>
           </div>
         </div>
@@ -264,11 +268,11 @@
           </a>
         </div>
       </section>
-      <section id="start" tabindex="-1" aria-labelledby="start-title">
+      <section class="chapter" id="start" tabindex="-1" aria-labelledby="start-title">
         <div class="pair">
           <h2 id="start-title">Getting started</h2>
           <div>
-            <p class="section-note">You don&rsquo;t need to know how AI works to use it well. These habits helped most, roughly in the order to try them. The topics above show them at work.</p>
+            <p class="section-note">You don&rsquo;t need to know how AI works to use it well. These habits helped most, roughly in the order to try them. The topics show them at work.</p>
           </div>
         </div>
         <ol class="habits" role="list">
@@ -318,9 +322,61 @@
           </a>
         </div>
       </section>
+      <section class="chapter" id="articles" tabindex="-1" aria-labelledby="articles-title">
+        <div class="pair">
+        <h2 id="articles-title">Articles</h2>
+        <ul class="article-rows" role="list">
+          <li>
+            <a class="entry" href="../library/how-it-was-built-article.html">
+              <strong>Bringing the railroad together</strong>
+              <span class="detail">How AI helped me pick an era, write code and build a helix.</span>
+              <time datetime="2026-10">October 2026</time>
+            </a>
+          </li>
+          <li>
+            <a class="entry" href="../library/sts-operations-article.html">
+              <strong>Setting up car movement on the HART Railroad</strong>
+              <span class="detail">From Post-it flags to hundreds of simulated sessions in STS.</span>
+              <time datetime="2026-07">July 2026</time>
+              <span class="article-credit"><cite>The Cannon Ball</cite>, Summer 2026</span>
+            </a>
+          </li>
+          <li>
+            <a class="entry" href="../library/operations-pro-article.html">
+              <strong>The Operations Pro plugin</strong>
+              <span class="detail">How Claude Code checks a JMRI railroad and explains why a car won&rsquo;t move.</span>
+              <time datetime="2026-11">November 2026</time>
+            </a>
+          </li>
+          <li>
+            <a class="entry" href="../library/car-cards-article.html">
+              <strong>The car-cards plugin</strong>
+              <span class="detail">Phone photos of cars and locomotives become printed cards, nine to a sheet.</span>
+              <time datetime="2026-11">November 2026</time>
+            </a>
+          </li>
+          <li>
+            <a class="entry" href="../library/schematic-maps-article.html">
+              <strong>The schematic-maps plugin</strong>
+              <span class="detail">One track plan yields a schematic, a JMRI panel and a CATS dispatcher desk.</span>
+              <time datetime="2026-11">November 2026</time>
+            </a>
+          </li>
+          <li>
+            <a class="entry" href="../library/stl-studio-article.html">
+              <strong>STL Studio: Tower&nbsp;LCC+Q logic with blocks</strong>
+              <span class="detail">Snap blocks together and the editor writes the text the node needs.</span>
+              <time datetime="2026-10">October 2026</time>
+            </a>
+          </li>
+        </ul>
+        </div>
+      </section>
+      </div>
     </article>
   </main>
   <footer class="site-footer" data-ops-footer></footer>
+  <script src="../js/a11y.js" defer></script>
   <script src="../js/nav.js" defer></script>
   <script src="../js/ai-topic.js" defer></script>
 </body>
