@@ -68,7 +68,7 @@ def age_of(stamp: str, now: float) -> float | None:
 def moved_on(head: tuple[str, ...], lock: str | None, was: Was) -> str:
     if head == ("?",):
         return "cannot tell if its HEAD moved after the check"
-    if head != (was.head, f"refs/heads/{was.branch}"):
+    if head != (was.head, f"refs/heads/{was.branch}" if was.branch else "HEAD"):
         return "its HEAD moved after the check"
     return "" if lock == was.lock else "its lock changed after the check"
 
@@ -85,7 +85,7 @@ def decide(facts: Facts, hold: bool = False, was: Was | None = None) -> Verdict:
     if why := known(facts.place):
         return Verdict(why)
     if not known(facts.branch):
-        return Verdict("detached HEAD; remove it by hand")
+        return Verdict("detached HEAD, not on origin/main; remove it by hand")
     if inner := known(facts.inner):
         return Verdict(f"another worktree is inside it ({inner[0]})")
     if numbers := known(facts.open):

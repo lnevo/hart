@@ -48,7 +48,7 @@ KEEPS: tuple[tuple[dict[str, Any], str], ...] = (  # why: in the order in which 
     ({"here": True}, "it is the current folder"),
     ({"link": True}, "its path is a symbolic link"),
     ({"place": "/w has a symbolic link in it"}, "/w has a symbolic link in it"),
-    ({"branch": ""}, "detached HEAD; remove it by hand"),
+    ({"branch": ""}, "detached HEAD, not on origin/main; remove it by hand"),
     ({"inner": ("/w/topic/in", "/w/topic/on")}, "another worktree is inside it (/w/topic/in)"),
     ({"open": "#4, #5"}, "open PR #4, #5"),
     ({"stopped": "a git operation is under way"}, "a git operation is under way"),

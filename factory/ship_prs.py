@@ -1,4 +1,4 @@
-"""What GitHub says of a worktree's branch, for the worktree sweep (ship_tidy.py): its open and merged PRs."""
+"""What GitHub says of a worktree's branch, for the worktree sweep (ship_tidy.py): its open, merged and closed PRs."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from ship_base import ShipError, gh
 
 GH_TIMEOUT = 10  # why: each tree costs up to two gh calls, and the hook stops the sweep at 45 s
 PER_BRANCH = 30
-FIELDS = "nodes { number state mergedAt headRefOid } pageInfo { hasNextPage }"
+FIELDS = "nodes { number state mergedAt closedAt headRefOid } pageInfo { hasNextPage }"
 
 
 class Tree(NamedTuple):
@@ -66,6 +66,8 @@ def by_branch(main: Path, branches: Iterable[str], timeout: float) -> dict[str, 
 
 def ask(main: Path, tree: Tree, state: str, fields: str) -> list[dict]:
     """The branch's PRs in that state; ValueError when GitHub's answer cannot be read."""
+    if not tree.branch:
+        return []  # why: detached; gh would list every branch's PRs
     if tree.prs is not None:
         return [p for p in tree.prs if state in ("all", p["state"].lower())]
     how = ("--head", tree.branch, "--state", state, "--json", fields)
@@ -86,9 +88,15 @@ def open_pr(main: Path, tree: Tree) -> str:
         return "unreadable"
 
 
-def merged_at(main: Path, tree: Tree, fetch: bool = True) -> str:
+def merged_at(main: Path, tree: Tree, fetch: bool = True, state: str = "merged") -> str:
+    """When the PR that holds the worktree's HEAD merged, or closed unmerged with `state` closed; else empty."""
+    when = f"{state}At"
     try:
-        listed = ask(main, tree, "merged", "mergedAt,headRefOid")
+        listed = [
+            p
+            for p in ask(main, tree, state, f"{when},headRefOid,state")
+            if p.get("state") != "MERGED" or state == "merged"
+        ]
     except ValueError as exc:
         raise ShipError("cannot tell if its PR merged (gh pr list failed)") from exc
     # why: a new worktree that reuses an old topic is not merged; only a PR whose head is this HEAD or holds it is
@@ -96,7 +104,7 @@ def merged_at(main: Path, tree: Tree, fetch: bool = True) -> str:
     own = [p for p, v in zip(listed, verdicts) if v]
     if not own and None in verdicts:
         raise ShipError("PR head not local")
-    return (max(str(p.get("mergedAt") or "") for p in own) or "unknown") if own else ""
+    return (max(str(p.get(when) or "") for p in own) or "unknown") if own else ""
 
 
 def holds(main: Path, pr_head: str, tree: Tree, fetch: bool = True) -> bool | None:
