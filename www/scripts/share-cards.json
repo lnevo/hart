@@ -459,8 +459,8 @@
     },
     "benchwork/cut-book.html": {
       "image": "assets/share/link-cut-book.jpg",
-      "alt": "Cartoon of a puzzled carpenter holding a tape measure across a gap in the track, under the words HART Cut Book: I cut it twice and it's still too short!",
-      "from": "copy of www/benchwork/cut-book.jpg, the cut book's own share picture"
+      "alt": "A plywood cut sheet with two parts, H1 and L2, their sizes in inches and the pivot for a 31-inch radius.",
+      "from": "headless Chrome picture of the Sheet E drawing on www/benchwork/cut-book.html; the same file as www/benchwork/cut-book.jpg"
     },
     "build/index.html#lower-level": {
       "image": "assets/share/link-build-staging.jpg",
