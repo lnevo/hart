@@ -13,7 +13,7 @@ From `jobs/desk-url-plan/URL-PLAN.md`. No redirects.
 |---|---|
 | Headquarters | `/admin/` |
 | Superintendent | `/admin/super/` |
-| Engineering | `/admin/eng/` (`#builds`) |
+| Engineering | `/admin/eng/` (`#builds`), Build Times; `/admin/eng/code/`, Code Size |
 | Signals | `/admin/signals/` |
 | Rules | `/admin/rules/` |
 | Transportation | `/admin/ops/` |

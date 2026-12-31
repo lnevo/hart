@@ -1,0 +1,86 @@
+"""The code_files block of the build-times feed (build_times_code.py, build_times_topics.py): the Code Size page."""
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("www/scripts")
+import build_times_code as code  # noqa: E402
+from build_times_topics import AREAS, OTHER, area_of, topic_of  # noqa: E402
+
+
+def git(repo: Path, *args: str) -> None:
+    who = ("-c", "user.name=t", "-c", "user.email=t@example.invalid")
+    subprocess.run(["git", "-C", str(repo), *who, *args], check=True, capture_output=True)
+
+
+class CodeFiles(unittest.TestCase):
+    def test_every_code_file_is_once_under_its_area_and_topic_and_the_sums_agree(self) -> None:
+        files = {
+            "Makefile": 2,
+            "factory/ship/push.py": 3,
+            "www/js/nav.js": 4,
+            "jmri/build/tests/test_panel.py": 5,
+            "newfolder/thing.py": 6,
+            "www/index.html": 7,
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            for path, lines in files.items():
+                (repo / path).parent.mkdir(parents=True, exist_ok=True)
+                (repo / path).write_text("x\n" * lines, encoding="utf-8")
+            git(repo, "init", "-q")
+            git(repo, "add", "-A")
+            git(repo, "commit", "-qm", "files")
+            git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+            got = code.code_files(repo, repo / "feed.json")
+            total = code.count(repo, got["commit"])
+        rows = [row for topics in got["areas"].values() for listed in topics.values() for row in listed]
+        self.assertEqual({p: n for p, n, _kind in rows}, {p: n for p, n in files.items() if p != "www/index.html"})
+        for i, kind in enumerate(got["kinds"]):
+            self.assertEqual(sum(n for _p, n, k in rows if k == i), total[kind], kind)
+        self.assertEqual(got["areas"][OTHER], {OTHER: [["newfolder/thing.py", 6, 2]]})
+
+    def test_a_git_fault_keeps_the_last_block(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "feed.json"
+            out.write_text(json.dumps({"code_files": {"commit": "a"}}), encoding="utf-8")
+            self.assertEqual(code.code_files(Path(tmp), out), {"commit": "a"})
+
+    def test_the_longest_prefix_gives_the_area(self) -> None:
+        for path, area in (
+            ("tools/hartlib/src/hartlib/core/paths.py", "Core"),
+            ("tools/hartlib/src/hartlib/layout/masts.py", "Layout"),
+            ("docs/ctc/history/build.py", "Site"),
+            ("jmri/layouts/hart/roster/x.py", "Operations"),
+            ("docs/wiring/scripts/sml_snapshot.py", "Layout"),
+        ):
+            self.assertEqual(area_of(path), area, path)
+
+    def test_a_topic_goes_by_what_the_file_is_for(self) -> None:
+        for path, topic in (
+            ("tools/hosts/deploy/pi_deploy.sh", "Deploys"),
+            ("ops/hart-ops/crew_list.py", "Crew instructions and lists"),
+            ("www/scripts/ux_page.py", "Page checks"),
+            ("docs/benchwork/helix.py", "Benchwork"),
+        ):
+            self.assertEqual(topic_of(path, area_of(path)), topic, path)
+
+    def test_the_page_names_every_area(self) -> None:
+        page = (hartlib.root.REPO_ROOT / "www/admin/eng/code/index.html").read_text(encoding="utf-8")
+        for table in ("HOLDS", "SPOTS"):
+            text = page.split(f"const {table} = {{", 1)[1].split("\n};", 1)[0]
+            for area in AREAS:
+                self.assertIn(f"{area}: ", text, table)
+
+
+if __name__ == "__main__":
+    unittest.main()
