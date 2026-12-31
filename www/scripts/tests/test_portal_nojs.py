@@ -20,6 +20,7 @@ import portal_nojs  # noqa: E402
 import portal_nojs_crew  # noqa: E402
 import portal_nojs_pages  # noqa: E402
 import portal_nojs_photos  # noqa: E402
+import portal_nojs_shared  # noqa: E402
 
 WWW = hartlib.root.REPO_ROOT / "www"
 
@@ -46,15 +47,29 @@ def page(nav_src: str, body: str = "") -> str:
     )
 
 
-def articles(data: dict) -> str:
-    """The built articles page for this articles.json, as the page's own script draws it."""
-    rel = portal_nojs_pages.ARTICLES_REL
+def built(rel: Path, data_rel: str, data: dict, render) -> str:
+    """The built page for this data file, as the page's own script draws it."""
     with tempfile.TemporaryDirectory() as tmp:
-        for name, text in ((rel, (WWW / rel).read_text(encoding="utf-8")), ("data/articles.json", json.dumps(data))):
+        for name, text in ((rel, (WWW / rel).read_text(encoding="utf-8")), (data_rel, json.dumps(data))):
             (Path(tmp) / name).parent.mkdir(parents=True, exist_ok=True)
             (Path(tmp) / name).write_text(text, encoding="utf-8")
-        drawn = portal_nojs_crew.draw(Path(tmp), [rel.as_posix()])[rel.as_posix()]
-        return portal_nojs_pages.render_articles((WWW / rel).read_text(encoding="utf-8"), drawn) or ""
+        drawn = portal_nojs_shared.draw(Path(tmp), [rel.as_posix()])[rel.as_posix()]
+        return render((WWW / rel).read_text(encoding="utf-8"), drawn) or ""
+
+
+def articles(data: dict) -> str:
+    return built(portal_nojs_pages.ARTICLES_REL, "data/articles.json", data, portal_nojs_pages.render_articles)
+
+
+def roster(data: dict) -> str:
+    """The built device viewer for these devices, its rows and count as js/roster.js writes them."""
+    rel = portal_nojs_photos.ROSTER_DATA.as_posix()
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "data").mkdir()
+        (Path(tmp) / rel).write_text(json.dumps(data), encoding="utf-8")
+        drawn = portal_nojs_shared.draw(Path(tmp), [], roster=rel)[rel]
+    text = (WWW / portal_nojs_photos.ROSTER_REL).read_text(encoding="utf-8")
+    return portal_nojs_photos.render_roster(text, drawn) or ""
 
 
 class Chrome(unittest.TestCase):
@@ -225,7 +240,7 @@ class Pages(unittest.TestCase):
             ],
             "more": [{"href": "m.html", "label": "M", "blurb": "MB"}],
         }
-        out = portal_nojs_pages.render_about(self.real(portal_nojs_pages.ABOUT_REL), data) or ""
+        out = built(portal_nojs_pages.ABOUT_REL, "data/about.json", data, portal_nojs_pages.render_about)
         self.assertIn('<h1 id="about-title">About &lt;X&gt;</h1>', out)
         self.assertIn(
             '<div id="about-sections" data-static><section class="panel"><h2 id="about-h">H</h2><div class="prose"><p>P</p>'
@@ -285,7 +300,7 @@ class Pages(unittest.TestCase):
             (dest / "data").mkdir()
             (dest / "data" / "about.json").write_text('{"a":1,}', encoding="utf-8")
             (dest / "data" / "articles.json").write_text('{"items": []}', encoding="utf-8")
-            drawn = portal_nojs_crew.draw(dest, ["articles/index.html"])
+            drawn = portal_nojs_shared.draw(dest, ["articles/index.html"])
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf):
                 self.assertEqual(portal_nojs_pages.add_pages(dest, drawn), ["articles/index.html"])
@@ -298,22 +313,24 @@ class Pages(unittest.TestCase):
         self.assertIn('if (meta.hasAttribute("data-static")) return;', js)
 
     def test_real_pages_render_from_the_real_data(self) -> None:
-        cases = [
-            (portal_nojs_pages.ABOUT_REL, "data/about.json", portal_nojs_pages.render_about),
-        ]
-        cases += [(rel, d, portal_nojs_pages.render_lineage) for rel, d in portal_nojs_pages.LINEAGE.items()]
-        for rel, data_rel, render in cases:
+        for rel, data_rel in portal_nojs_pages.LINEAGE.items():
             text = self.real(rel)
-            if render is portal_nojs_pages.render_lineage:
-                self.assertIn(f'HARTLineage.mount("{rel.parent.as_posix()}")', text)
-                self.assertIn('<div class="lanes" id="lanes"></div>', text)
+            self.assertIn(f'HARTLineage.mount("{rel.parent.as_posix()}")', text)
+            self.assertIn('<div class="lanes" id="lanes"></div>', text)
             data = json.loads((WWW / data_rel).read_text(encoding="utf-8"))
-            out = render(text, data)
+            out = portal_nojs_pages.render_lineage(text, data)
             self.assertIsNotNone(out, rel)
             self.assertNotIn("Loading…", out or "", rel)
-        real = articles(json.loads((WWW / "data" / "articles.json").read_text(encoding="utf-8")))
+        data = json.loads((WWW / "data" / "articles.json").read_text(encoding="utf-8"))
+        real = articles(data)
         self.assertIn('class="catalog-card"', real)
         self.assertNotIn("Loading…", real)
+        about = json.loads((WWW / "data" / "about.json").read_text(encoding="utf-8"))
+        real = built(portal_nojs_pages.ABOUT_REL, "data/about.json", about, portal_nojs_pages.render_about)
+        self.assertIn('class="about-figure"', real)
+        self.assertNotIn("Loading…", real)
+        real = built(portal_nojs_pages.HISTORY_REL, "data/articles.json", data, portal_nojs_pages.render_history)
+        self.assertIn('<a class="entry" href="../library/', real)
         layout = self.real(portal_nojs_pages.LAYOUT_REL)
         self.assertRegex(layout, portal_nojs_pages._LAYOUT_META)
         self.assertRegex(layout, portal_nojs_pages._LAYOUT_NOTE)
@@ -411,7 +428,7 @@ class PhotosAndRoster(unittest.TestCase):
                 {"id": "s-2", "kind": "sensor"},
             ]
         }
-        out = portal_nojs_photos.render_roster(self.real(portal_nojs_photos.ROSTER_REL), data) or ""
+        out = roster(data)
         self.assertIn(
             '<tr id="to-1"><td><span class="kind-pill turnout">turnout</span></td><td>Switch &lt;1&gt;</td>'
             '<td class="mono">S1</td><td>A, B</td><td class="mono">M1</td><td class="mono">108</td><td>n</td></tr>',
@@ -445,7 +462,7 @@ class RealTree(unittest.TestCase):
     """The stage matches markup by pattern; these fail when the pages or nav.js move away from it."""
 
     def test_every_crew_page_renders_from_the_real_data(self) -> None:
-        drawn = portal_nojs_crew.draw(WWW, portal_nojs_crew.crew_pages(WWW))
+        drawn = portal_nojs_shared.draw(WWW, portal_nojs_crew.crew_pages(WWW))
         pages = {
             p.relative_to(WWW).as_posix() for p in (WWW / "crew").rglob("*.html") if "HARTCrew" in p.read_text("utf-8")
         }
@@ -466,7 +483,7 @@ class RealTree(unittest.TestCase):
             if "data-ops-header" in text:
                 self.assertRegex(text, portal_nojs._EMPTY_HEADER, p)
                 self.assertRegex(text, portal_nojs._EMPTY_FOOTER, p)
-                self.assertRegex(text, portal_nojs._NAV_SRC, p)
+                self.assertRegex(text, portal_nojs_shared.NAV_SRC, p)
 
     def test_primer_page_has_its_loading_line(self) -> None:
         self.assertRegex((WWW / portal_nojs.PRIMER_REL).read_text(encoding="utf-8"), portal_nojs._PRIMER_BODY)
