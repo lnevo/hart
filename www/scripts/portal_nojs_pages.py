@@ -34,10 +34,11 @@ _READING = re.compile(r'(<ul\b[^>]*\bid="reading-list"[^>]*>).*?(</ul>)', re.S)
 _ART_ROOT = re.compile(r'<div class="catalog-grid" id="art-grid"><p class="muted">Loading…</p></div>')
 _ART_NOTE = re.compile(r"\s*<noscript><style>#art-grid > p\.muted \{ display: none; \}</style>.*?</noscript>", re.S)
 _SITEMAP_ROOT = re.compile(
-    r'<div id="sitemap-sections"><p class="muted">Loading…</p></div>\s*<noscript>.*?</noscript>', re.S
+    r'<div class="folio sheet" id="sitemap-sections"><p class="muted">Loading…</p></div>\s*<noscript>.*?</noscript>',
+    re.S,
 )
 _LAYOUT_NOTE = re.compile(r"<noscript><style>#layout-meta \{ display: none; \}</style>.*?</noscript>", re.S)
-_LAYOUT_META = re.compile(r'<p class="muted" id="layout-meta">Loading layout map…</p>')
+_LAYOUT_META = re.compile(r'<p class="intro" id="layout-meta">Loading layout map…</p>')
 
 # Without JavaScript the Layout Explorer shows the whole board at the page's width with its controls hidden.
 LAYOUT_NOSCRIPT = (
@@ -168,19 +169,24 @@ def render_history(text: str, data: dict, base: str = "../") -> str | None:
 def render_articles(text: str, data: dict, base: str = "../") -> str | None:
     if not _ART_ROOT.search(text):
         return None
+    groups: dict[str, list[dict]] = {}
+    for item in data.get("items") or []:
+        groups.setdefault(_kind_id(item.get("kind") or ""), []).append(item)
     cards, kinds, seen = [], [], set()
-    for a in data.get("items") or []:
+    for a in (item for group in groups.values() for item in group):
         kind = a.get("kind") or ""
+        slug = _kind_id(kind)
         ident = ""
-        if _kind_id(kind) != "kind-" and _kind_id(kind) not in seen:
-            seen.add(_kind_id(kind))
+        if slug != "kind-" and slug not in seen:
+            seen.add(slug)
             kinds.append(kind)
-            ident = _kind_id(kind)
+            ident = slug
         attr = f' id="{ident}"' if ident else ""
+        title = esc(a.get("title"))
         cards.append(
-            f'<article class="catalog-card"{attr}><p class="kind">{esc(kind)}</p><h2 id="{_art_id(a.get("title"))}">{esc(a.get("title"))}'
-            f'</h2><p>{esc(a.get("blurb"))}</p><div class="actions"><a class="btn" href="'
-            f'{esc(base + a["href"])}">Read</a></div></article>'
+            f'<article class="catalog-card"{attr}><p class="kind">{esc(kind)}</p><h2 id="{_art_id(a.get("title"))}">{title}'
+            f'</h2><p>{esc(a.get("blurb"))}</p><div class="actions"><a class="btn" href="{esc(base + a["href"])}"'
+            f' aria-label="Read {title}">Read</a></div></article>'
         )
     new = _ART_ROOT.sub(
         lambda _m: f'<div class="catalog-grid" id="art-grid" data-static>{"".join(cards)}</div>', text, count=1
@@ -415,7 +421,7 @@ def render_layout(text: str, data: dict, base: str = "../") -> str | None:
         f"Digicon Master · {c.get('mapped') or 0} devices · {c.get('turnout') or 0} switches · "
         f"{c.get('signal') or 0} masts · panel photos in Photos → Control panels"
     )
-    new = _LAYOUT_META.sub(lambda _m: f'<p class="muted" id="layout-meta" data-static>{esc(meta)}</p>', text, count=1)
+    new = _LAYOUT_META.sub(lambda _m: f'<p class="intro" id="layout-meta" data-static>{esc(meta)}</p>', text, count=1)
     image = data.get("image") or {}
     path = image.get("path") or "assets/layout/HART_cats_digicon.png"
     new = new.replace('<img id="schematic" ', f'<img id="schematic" src="{esc(base + path)}" ', 1)
@@ -459,22 +465,26 @@ def sitemap_groups(site: dict, index: dict) -> list[dict]:
 def render_sitemap(text: str, site: dict, index: dict, base: str = "../") -> str | None:
     if not _SITEMAP_ROOT.search(text):
         return None
-    sections = []
-    for g in sitemap_groups(site, index):
+    sections, links = [], []
+    for n, g in enumerate(sitemap_groups(site, index)):
+        ident, label = f"sitemap-{n}", esc(g["label"])
+        links.append(f'<li><a href="#{ident}">{label}</a></li>')
         items = "".join(
             ('<li class="is-hub">' if r["url"] == g["hub"] else "<li>")
             + f'<a href="{esc(base + r["url"])}">{esc(r["title"])}</a></li>'
             for r in g["items"]
         )
         sections.append(
-            f'<section class="panel"><h2>{esc(g["label"])}</h2><ul class="sitemap-list">{items}</ul></section>'
+            f'<section class="site-group"><h2 id="{ident}">{label}</h2><ul class="sitemap-list">{items}</ul></section>'
         )
-    block = (
-        '<div id="sitemap-sections"><noscript><style>#sitemap-sections > p.muted { display: none; }</style>'
-        + "".join(sections)
-        + '</noscript><p class="muted">Loading…</p></div>'
+    block = f'<div class="folio sheet" id="sitemap-sections" data-static>{"".join(sections)}</div>'
+    new = _SITEMAP_ROOT.sub(lambda _m: block, text, count=1)
+    return new.replace(
+        '<nav class="jump" id="page-jump" aria-label="On this page" hidden></nav>',
+        '<nav class="jump" id="page-jump" aria-label="On this page">'
+        f'<p class="jump-label">On this page</p><ul>{"".join(links)}</ul></nav>',
+        1,
     )
-    return _SITEMAP_ROOT.sub(lambda _m: block, text, count=1)
 
 
 def add_sitemap(dest: Path) -> bool:

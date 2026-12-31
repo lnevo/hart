@@ -7,38 +7,42 @@
   <meta name="description" content="Build status of the Neville Island helix: as-built facts, decisions that override the plan, fixtures and scripts, and open items.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
-  <style>
-    .helix-wrap { max-width: 72rem; }
-    .helix-wrap h2 {
-      font-family: var(--font-display);
-      font-size: 1.55rem;
-      letter-spacing: 0.03em;
-      color: var(--brand);
-      margin: 2rem 0 0.6rem;
-    }
-    .helix-wrap h3 { font-size: 1.08rem; margin: 1.2rem 0 0.3rem; color: var(--brand-2); }
-    .helix-wrap .card h3 { margin-top: 0; }
-    .helix-wrap .note { border-left: 4px solid var(--brand); padding: 0.5rem 0.9rem; background: var(--card); }
-    .helix-wrap table { width: 100%; border-collapse: collapse; margin: 0.6rem 0 1.2rem; font-size: 0.92rem; }
-    .helix-wrap th, .helix-wrap td { vertical-align: top; text-align: left; padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--border); }
-    .helix-wrap tr.grp th { background: var(--card); font-family: var(--font-display); letter-spacing: 0.03em; color: var(--brand); padding-top: 0.7rem; }
-    .helix-wrap code { font-size: 0.86em; overflow-wrap: anywhere; }
-    .helix-wrap ul, .helix-wrap ol { padding-left: 1.3rem; }
-    .helix-3d { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem 1.2rem; }
-    .helix-3d img { display: block; width: 22rem; max-width: 100%; height: auto; border: 1px solid var(--border); }
-    .stl-index td:nth-child(2) { white-space: nowrap; }
-  </style>
+  <link rel="stylesheet" href="../css/theme.css">
+  <link rel="stylesheet" href="../css/article-history.css">
+  <link rel="stylesheet" href="../css/build-plans.css">
 </head>
 <body>
-  <header class="site-header" data-ops-header></header>
-  <main>
-
-    <div class="page-head">
-      <h1>Helix build status</h1>
-      <p class="muted">Rendered from <a href="files/HART_Neville_Helix_BUILD_STATUS.md"><code>HART_Neville_Helix_BUILD_STATUS.md</code></a></p>
+  <header class="site-header" data-ops-header data-section-nav="build"></header>
+  <main id="main" class="full-bleed build-plan helix-status" tabindex="-1">
+    <div class="article-head">
+      <div class="headline">
+        <nav aria-label="Breadcrumb"><a href="index.html">Neville Island helix</a></nav>
+        <h1>Helix build status</h1>
+        <p>Rendered from <a href="files/HART_Neville_Helix_BUILD_STATUS.md"><code>HART_Neville_Helix_BUILD_STATUS.md</code></a></p>
+      </div>
     </div>
-    <div class="guide-body helix-wrap prose">
-<h2>HART Railroad — Neville Island Helix: Build Status</h2>
+    <div class="reader">
+      <nav class="guide" id="page-jump" aria-label="On this page">
+        <div class="guide-title">On this page</div>
+        <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
+        </button>
+        <div id="sections">
+          <a href="#hart-railroad-neville-island-helix-build-status">Overview</a>
+          <a href="#1-as-built-facts-and-datums-these-override-the-pdf-and-the-final-handoff">As-built facts and datums</a>
+          <a href="#2-frame-alignment-advice-2026-10-14">Frame alignment</a>
+          <a href="#3-shop-process">Shop process</a>
+          <a href="#4-fixtures-and-scripts-stl-and-scripts-all-stls-in-mm-watertight-single-bodies">Fixtures and scripts</a>
+          <a href="#5-printing-creality-print-73-sparkx-i7-k2-260-mm-bed">Printing</a>
+          <a href="#6-regenerating">Regenerating</a>
+          <a href="#7-process-lessons">Process lessons</a>
+          <a href="#8-open-items">Open items</a>
+        </div>
+        <a class="return" href="#main">Back to top ↑</a>
+      </nav>
+      <article class="story" aria-label="Helix build status">
+        <section aria-labelledby="hart-railroad-neville-island-helix-build-status">
+<h2 id="hart-railroad-neville-island-helix-build-status" tabindex="-1">HART Railroad — Neville Island Helix: Build Status</h2>
 <p>The single living status file for the helix build: as-built facts, decisions that override the handoff and the PDF plan, every fixture and script, and open items.</p>
 <p><strong>Last updated 2026-12-31.</strong> This is the single living status document. <strong>Update it in place; don't start new addenda.</strong> It replaces the six dated addenda (2026-09-30 through 2026-10-13), which are archived unchanged in <code>archive/history/helix/</code> if the history is ever needed.</p>
 <p>Other <code>superseded/</code> mentions below mean <code>archive/history/helix/superseded/</code>; the obsolete STLs are in <code>archive/history/helix/superseded/obsolete_stl/</code>.</p>
@@ -49,14 +53,16 @@
 4. <strong>This file:</strong> as-built facts, decisions that override the plan and the handoff above, every fixture and script, and open items. <strong>Where this file conflicts with the PDF or the FINAL handoff, this file wins.</strong></p>
 <p>Unless marked <em>tested</em>, the fixtures here are verified only in software (watertight, single body, sections checked).</p>
 <hr />
-<h2>1. As-built facts and datums (these override the PDF and the FINAL handoff)</h2>
-<h3>Track, frame and rise</h3>
+        </section>
+        <section aria-labelledby="1-as-built-facts-and-datums-these-override-the-pdf-and-the-final-handoff">
+<h2 id="1-as-built-facts-and-datums-these-override-the-pdf-and-the-final-handoff" tabindex="-1">1. As-built facts and datums (these override the PDF and the FINAL handoff)</h2>
+<h3 id="track-frame-and-rise" tabindex="-1">Track, frame and rise</h3>
 <ul>
 <li>Track center radii are <strong>28-1/2 in</strong> (inner) and <strong>31 in</strong> (outer). The September drawings say 28 and 30-1/2.</li>
 <li>The diagonal bracing (September PDF p. 12) <strong>was not used</strong>.</li>
 <li>The rails rise <strong>15 in</strong>: 3-1/2 turns at 4 in per turn, and the rest in the entry and the last 30°. The easing through the last 30° is proposed.</li>
 </ul>
-<h3>Heights — use these for all math</h3>
+<h3 id="heights-use-these-for-all-math" tabindex="-1">Heights — use these for all math</h3>
 <ul>
 <li><strong>The height stack is definitive for the roadbed TOP.</strong> <code>p1_height_template</code> = <strong>1-1/32 in</strong> (1.03125) above the -15 in deck at bracket 0, then <strong>+1/2 in per 45°</strong>. The user settled on 1-1/32 by test-fit on 2026-10-02 (1-1/16 was too high). The calculated value was 1.100.</li>
 <li><strong>Plywood is 0.72 in measured.</strong> Underside = top − 0.72 (0.311 in at P1). <strong>Don't use a nominal 3/4.</strong></li>
@@ -64,13 +70,13 @@
 <li><strong>The first-loop piers</strong> were sized as top − 3/4, so they're 0.03 in under the 0.72-based underside. The user checked: the wood lines up, and they stay as built.</li>
 <li><strong>Grade and clearance:</strong> a constant offset changes neither. Railhead-to-underside clearance in the helix = 4.000 − 0.72 − T = <strong>3.12 in</strong> with T = 0.160 (nominal Code 83; caliper the actual track).</li>
 </ul>
-<h3>Half-lap joints (as built in 0.72 ply)</h3>
+<h3 id="half-lap-joints-as-built-in-072-ply" tabindex="-1">Half-lap joints (as built in 0.72 ply)</h3>
 <ul>
 <li><strong>Upper piece keeps 0.26 in, lower piece keeps 0.46 in</strong> (stack 0.72). This replaces the 1/4 + 1/2 split for 3/4 stock. The lap template labels still say LOWER 1/4 | UPPER 1/2.</li>
 <li>The lap is a 3.75° wedge: 1.701 in along the 26 in edge, 2.078 in along 31.75 (2.094 at 32). The shoulder is radial. The nominal joint line is in the middle, 1.875° from each end.</li>
 <li>Label cuts <strong>by piece</strong> (LOWER / UPPER), never "top lap / bottom lap".</li>
 </ul>
-<h3>Bracket grid</h3>
+<h3 id="bracket-grid" tabindex="-1">Bracket grid</h3>
 <ul>
 <li>The grid is relative to the <strong>entry butt joint</strong> (the helix structure is rotated to suit). This supersedes "Post 1 at 6:00 + 21.75°".</li>
 <li><strong>Bracket n</strong> is at <strong>n × 45°</strong> past the butt joint and <strong>n × 0.500 in</strong> above bracket 0. Even n is under a half-lap joint; odd n is mid-piece. The last regular bracket is n = 28 (1260°, +14.000). The final 30° needs separate support.</li>
@@ -78,12 +84,12 @@
 <li>Bracket 0 is under the butt joint. Keep its whole 0.600 strap on the helix side of the cork step.</li>
 <li>Brackets stay square and radial; <strong>grade is tangential</strong>. In the bracket's radial plane the roadbed is level, so grade only leans the bracket sideways (about 1.3°). See the plumb shim in §4.</li>
 </ul>
-<h3>P1 (first roadbed piece)</h3>
+<h3 id="p1-first-roadbed-piece" tabindex="-1">P1 (first roadbed piece)</h3>
 <ul>
 <li>Butt start with no lap: <strong>1.875° trimmed</strong> off the entry end, 0.851 in (≈27/32) on the 26 in edge, 1.039 at 31.75 / 1.047 at 32. Radial cut. That leaves a 91.875° piece, inside chord <strong>37.366 in</strong>.</li>
 <li>The outer radius may be 32 in instead of 31.75 (6 in blank). Every inside-edge check is independent of the outer radius.</li>
 </ul>
-<h3>Entry (approach to the helix)</h3>
+<h3 id="entry-approach-to-the-helix" tabindex="-1">Entry (approach to the helix)</h3>
 <ul>
 <li>The cookie-cut tongue: <strong>5-3/8 in straight</strong> (inner and outer tracks the same) + a curve starting at <strong>4:30</strong> on the 26 in radius, with the existing track and 6 mm cork. The tongue is a <strong>liftout</strong>.</li>
 <li>At the butt joint the <strong>railheads are continuous</strong>: the tongue plywood is 0.236 in lower than P1, and the cork makes up the difference.</li>
@@ -91,13 +97,15 @@
 <li><strong>Clearance under loop 1 over the approach:</strong> 3.12 in at the butt joint. The tongue plywood rises 0.795 in to the butt joint (1.031 − 0.236), so as a straight ramp it climbs about <strong>2.91%</strong> on the inner track and <strong>2.71%</strong> on the outer, steeper than the helix (2.27% / 2.09%). The gap therefore opens up toward 4:30 and the <strong>butt joint is the minimum</strong>. (Corrected 2026-10-22: the earlier 3.06 in figure assumed a tongue shallower than the helix.) Cork doesn't reduce it because the railheads are continuous. Field check: <strong>loop-1 underside above the deck = 4.311 − (degrees back from the butt joint ÷ 90) in</strong>; subtract the measured railhead height at that spot.</li>
 <li>Old deck-height chain (-15 in baseline, GRADE 0.02176): rise to nominal 6:00 = 5.375 × 0.02176 + 0.500. This is history only; the height stack (above) is authoritative.</li>
 </ul>
-<h3>Exit</h3>
+<h3 id="exit" tabindex="-1">Exit</h3>
 <ul>
 <li>The cork may return about 6 in into the 20-15/16 in exit straight (the user's recollection). Helix railhead vs the downstream target there is about +0.26 in at full grade (+0.13 if the grade is flattened at the end of the curve). With 0.72 ply the railhead is 0.03 lower than earlier 3/4-based estimates, which helps slightly.</li>
 <li>Easing the exit early never reduces clearance (the loop below is fixed).</li>
 </ul>
 <hr />
-<h2>2. Frame alignment (advice, 2026-10-14)</h2>
+        </section>
+        <section aria-labelledby="2-frame-alignment-advice-2026-10-14">
+<h2 id="2-frame-alignment-advice-2026-10-14" tabindex="-1">2. Frame alignment (advice, 2026-10-14)</h2>
 <p>The posts must line up with the pockets already routed. <strong>Don't resize the frame first.</strong>
 - <strong>Along the circle:</strong> a 0.600 strap on a 1.5 in post face can slide ±0.45 in (about ±1°), so small errors need no frame change.
 - <strong>Radially:</strong> this one is exact. The 2x4 face is <strong>0.263 in inside the 26 in edge</strong>. <a href="stl/bracket_edge_shim.stl"><code>bracket_edge_shim.stl</code></a> is a go/no-go gauge.
@@ -107,8 +115,11 @@
   3. B off by the same amount everywhere: <strong>scale</strong>. Change each tie's 18.000 long edge by <strong>0.828 × the radial change</strong>.
   4. Leftovers: shim behind that bracket, or move that one post. <strong>Don't</strong> change one side's length to fix one post.</p>
 <hr />
-<h2>3. Shop process</h2>
-<h3>Blanks (31.75 / 32 outer)</h3>
+        </section>
+        <section aria-labelledby="3-shop-process">
+<h2 id="3-shop-process" tabindex="-1">3. Shop process</h2>
+<h3 id="blanks-3175-32-outer" tabindex="-1">Blanks (31.75 / 32 outer)</h3>
+<div class="table-scroll wide" role="region" aria-labelledby="blanks-3175-32-outer" tabindex="0">
 <table>
 <thead>
 <tr>
@@ -150,20 +161,22 @@
 </tr>
 </tbody>
 </table>
-<h3>Nesting (48 × 96, chord along 48, pivots 24 in from the long edge)</h3>
+</div>
+<h3 id="nesting-48-96-chord-along-48-pivots-24-in-from-the-long-edge" tabindex="-1">Nesting (48 × 96, chord along 48, pivots 24 in from the long edge)</h3>
 <p>5.75 wide: 8.611 advance, 10 per sheet. 6.00: 8.918, 10 per sheet. 6.50: 9 per sheet. A fixed 9 in spacing fits 10 at any width up to 6.5 (gap 1.066 / 0.816 / 0.566 / 0.316). Not decided yet; not in the PDF.</p>
-<h3>Cutting</h3>
+<h3 id="cutting" tabindex="-1">Cutting</h3>
 <ul>
 <li>Arcs: Sigerio circle jig + AVID POWER MW104, <strong>1/4 in straight or upcut spiral</strong>, 3–4 passes over a spoil board. For the 26 in arc, measure the pivot to the <strong>far</strong> edge of the bit; for the outer arc, to the <strong>near</strong> edge.</li>
 <li>Radial ends: inside corner at 17.773 along the centerline and <strong>18.976 (18-31/32)</strong> perpendicular from the pivot. Strike the line through the pivot. Outside corner check 23.173 (31.75) / 23.356 (32). <strong>No circular saw</strong> (it runs into the nested neighbor). Use the router against a zero-offset straightedge, kerf to kerf, always with the same side of the base on the fence.</li>
 </ul>
-<h3>Router bits</h3>
+<h3 id="router-bits" tabindex="-1">Router bits</h3>
 <ul>
 <li>User kit (<code>IMG_0718.jpeg</code>): straight bits, flush-trim, profile; no top-bearing bits. <strong>Purchased:</strong> UTRUSTTO 4-pc pattern set (ASIN B0CCFBBVPF), 1/2 in diameter, 1/4 shank, <strong>bearing on top</strong> despite the listing text. Shortest cutter is 1/2 or 25/64 (listings conflict; measure it).</li>
 <li>The bearing must ride the template at every depth: <code>0 ≤ L − depth &lt; T − ~1/8</code>.</li>
 <li>Pockets and lower laps: shortest bit. Upper lap: shortest if L = 1/2; otherwise take it to about 3/8 and finish with the 3/4 bit. Never start a shallow lap with the 3/4 bit.</li>
 </ul>
-<h3>Fasteners</h3>
+<h3 id="fasteners" tabindex="-1">Fasteners</h3>
+<div class="table-scroll wide" role="region" aria-labelledby="fasteners" tabindex="0">
 <table>
 <thead>
 <tr>
@@ -205,12 +218,16 @@
 </tr>
 </tbody>
 </table>
+</div>
 <p><strong>Dry fit, then glue:</strong> drill and screw the laps and brackets snug, number every piece and its up face, take it apart, glue, and re-drive into the same holes. A stripped hole gets a glued toothpick or a #8 in that hole.</p>
 <p><strong>Bracket placement during the dry fit:</strong> put <code>bracket_edge_shim</code> against the 26 in edge, with the bracket back flush in its notch. Center the strap in the pocket (1/32 per side). Pilot through the bracket holes.</p>
 <hr />
-<h2>4. Fixtures and scripts (<code>stl/</code> and <code>scripts/</code>, all STLs in mm, watertight single bodies)</h2>
+        </section>
+        <section aria-labelledby="4-fixtures-and-scripts-stl-and-scripts-all-stls-in-mm-watertight-single-bodies">
+<h2 id="4-fixtures-and-scripts-stl-and-scripts-all-stls-in-mm-watertight-single-bodies" tabindex="-1">4. Fixtures and scripts (<code>stl/</code> and <code>scripts/</code>, all STLs in mm, watertight single bodies)</h2>
 <p>Same filename = overwritten on regeneration. In Creality Print use <strong>Reload from disk</strong>.</p>
-<h3>Router templates</h3>
+<h3 id="router-templates" tabindex="-1">Router templates</h3>
+<div class="table-scroll wide" role="region" aria-labelledby="router-templates" tabindex="0">
 <table>
 <thead>
 <tr>
@@ -247,8 +264,10 @@
 </tr>
 </tbody>
 </table>
+</div>
 <p>A/B hand logic: templates print plate-down and are flipped for use. One lap hand does both ends by flipping the piece. If a template doesn't seat on both the lip and the fence, use the other letter.</p>
-<h3>Heights</h3>
+<h3 id="heights" tabindex="-1">Heights</h3>
+<div class="table-scroll wide" role="region" aria-labelledby="heights" tabindex="0">
 <table>
 <thead>
 <tr>
@@ -295,7 +314,9 @@
 </tr>
 </tbody>
 </table>
-<h3>Entry</h3>
+</div>
+<h3 id="entry" tabindex="-1">Entry</h3>
+<div class="table-scroll wide" role="region" aria-labelledby="entry" tabindex="0">
 <table>
 <thead>
 <tr>
@@ -322,7 +343,9 @@
 </tr>
 </tbody>
 </table>
-<h3>Brackets (Wideskall 4x4, 0.080 steel, 0.600 strap, 0.185 holes)</h3>
+</div>
+<h3 id="brackets-wideskall-4x4-0080-steel-0600-strap-0185-holes" tabindex="-1">Brackets (Wideskall 4x4, 0.080 steel, 0.600 strap, 0.185 holes)</h3>
+<div class="table-scroll wide" role="region" aria-labelledby="brackets-wideskall-4x4-0080-steel-0600-strap-0185-holes" tabindex="0">
 <table>
 <thead>
 <tr>
@@ -349,29 +372,36 @@
 </tr>
 </tbody>
 </table>
-<h3>Paper</h3>
+</div>
+<h3 id="paper" tabindex="-1">Paper</h3>
 <ul>
 <li><a href="files/lap_screw_template.pdf"><code>lap_screw_template.pdf</code></a> (<code>make_lap_screw_template.py</code>): US Letter, <strong>print at 100%</strong> (print only that page; it is also page 13 of the construction plan PDF), check the 2 in / 50 mm bars. Arc on the 26 in edge, seam line on the visible top seam (symmetric, either hand). Six screws at r 26.75 / 29.25 / 30.85, ±0.56 / 0.62 / 0.60 off the joint line, ≥ 3/16 from the pocket and ≥ 0.31 from the seams.</li>
 </ul>
-<h3>Shop tool</h3>
+<h3 id="shop-tool" tabindex="-1">Shop tool</h3>
 <ul>
 <li><code>router_sigerio_test_plate*.stl</code>: MW104 to Sigerio adapter <strong>test</strong> plate. 6 in, 8.32 mm. Router holes 90° countersunk, 3.000 in across the diagonal. Sigerio holes plain on a 4.5 in circle. Hole sizes (0.22, 0.25) and center bore (1.75) are estimates.</li>
 </ul>
-<h3>Obsolete (don't print)</h3>
+<h3 id="obsolete-dont-print" tabindex="-1">Obsolete (don't print)</h3>
 <p><code>bracket_pocket_template.stl</code> (no suffix; inches, not watertight), <code>entry_transition_shim*.stl</code>, <code>entry_wedge_riser.stl</code> (no suffix). The old solid router templates are in <code>superseded/router_templates_solid_2026-10-01/</code>.</p>
 <hr />
-<h2>5. Printing (Creality Print 7.3, SPARKX i7 / K2, 260 mm bed)</h2>
+        </section>
+        <section aria-labelledby="5-printing-creality-print-73-sparkx-i7-k2-260-mm-bed">
+<h2 id="5-printing-creality-print-73-sparkx-i7-k2-260-mm-bed" tabindex="-1">5. Printing (Creality Print 7.3, SPARKX i7 / K2, 260 mm bed)</h2>
 <ul>
 <li>Multipart (modifier) parts ship as Bambu-style 3MF. If the modifier doesn't come in, import the body + <code>_CORE100</code> STL together as one object, set the core to Modifier, sparse infill 100%.</li>
 <li>Templates: router face down, 2–3 walls, 10–15% infill, no supports.</li>
 <li>Thin parts (wedges, plumb shims) print slower. Vase parts need the gap-closing setting above.</li>
 </ul>
-<h2>6. Regenerating</h2>
+        </section>
+        <section aria-labelledby="6-regenerating">
+<h2 id="6-regenerating" tabindex="-1">6. Regenerating</h2>
 <ul>
 <li>Scripts live in <code>archive/code/benchwork-tools/helix/</code>. Use the repo environment: <code>pip install -r requirements.txt</code> into <code>.venv</code>, then <code>.venv/bin/python archive/code/benchwork-tools/helix/&lt;script&gt;.py --out &lt;folder&gt;</code>.</li>
 <li>Run with <code>PYTHONDONTWRITEBYTECODE=1</code> to keep <code>__pycache__</code> out of the folder.</li>
 </ul>
-<h2>7. Process lessons</h2>
+        </section>
+        <section aria-labelledby="7-process-lessons">
+<h2 id="7-process-lessons" tabindex="-1">7. Process lessons</h2>
 <ul>
 <li>Author STLs <strong>in mm</strong> (STL has no units).</li>
 <li>Check <code>len(mesh.split(only_watertight=False)) == 1</code>, not just <code>is_watertight</code>.</li>
@@ -379,7 +409,9 @@
 <li>PDF redactions: keep the rects tight and verify with <code>get_text()</code>.</li>
 <li>After overwriting an STL, remind the user to use <strong>Reload from disk</strong>.</li>
 </ul>
-<h2>8. Open items</h2>
+        </section>
+        <section aria-labelledby="8-open-items">
+<h2 id="8-open-items" tabindex="-1">8. Open items</h2>
 <ol>
 <li>~~PDF entry pages (2, 3, 8)~~ <strong>Done 2026-10-22:</strong> redrawn from §1 by <code>make_entry_pages.py</code> (5-3/8 straight, butt-joint grid, height stack, new exit table).</li>
 <li><strong>Exit straight plan-view direction</strong> vs the lower loop: needs a field answer.</li>
@@ -393,10 +425,13 @@
 <li>Router adapter: verify the hole sizes against the real router and jig.</li>
 <li>~~Add the diagonal bracing to the FINAL handoff's locked list~~ <strong>Closed 2026-12-31:</strong> the helix was built without it.</li>
 </ol>
+        </section>
+      </article>
     </div>
   </main>
   <footer class="site-footer" data-ops-footer></footer>
   <script src="../js/nav.js"></script>
+  <script src="../js/article-history.js"></script>
   <script>document.addEventListener("DOMContentLoaded", function () { HARTOps.mountChrome("helix-status"); });</script>
 </body>
 </html>

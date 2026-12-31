@@ -7,21 +7,33 @@
   <meta name="description" content="Shelf of HART operating publications: primer, timetable, station maps, guides and crew sheets, each on its own page.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
-  <style>
-    .shelf-group { scroll-margin-top: 6rem; }
-  </style>
+  <link rel="stylesheet" href="../css/theme.css">
+  <link rel="stylesheet" href="../css/finder.css">
 </head>
 <body>
-  <header class="site-header" data-ops-header></header>
-  <main>
-    <div class="page-head">
-      <h1 id="pub-title">Publications</h1>
-      <p class="muted" id="pub-lede"></p>
-      <p class="small">At the layout? <a href="../crew/index.html">Crew sheets</a> has the same sheets laid out for a phone.</p>
-      <nav class="jump" id="page-jump" aria-label="On this page" hidden></nav>
+  <header class="site-header" data-ops-header data-section-nav="docs"></header>
+  <main id="main" class="finder" tabindex="-1">
+    <header class="panorama">
+      <img src="../assets/share/docs-index.jpg" alt="The printed Scale Operating Instructions booklet lying on the scale track." width="1200" height="630" data-webp-widths="480,720,960" data-sizes="(max-width: 640px) 100vw, 61vw" fetchpriority="high">
+      <div class="hero-inner">
+        <div class="banner-copy page-head">
+          <nav class="crumb" aria-label="Breadcrumb"><ol><li><a href="../operators/index.html">Operations</a></li></ol></nav>
+          <h1 id="pub-title">Publications</h1>
+          <p class="intro" id="pub-lede"></p>
+        </div>
+      </div>
+    </header>
+    <div class="workbench directory">
+      <div class="rail">
+        <nav class="jump" id="page-jump" aria-label="On this page" hidden></nav>
+        <a class="return" href="#main">Back to top ↑</a>
+      </div>
+      <div class="folio sheet">
+        <p class="small">At the layout? <a href="../crew/index.html">Crew sheets</a> has the same sheets laid out for a phone.</p>
+        <noscript><style>#pub-shelf > p.muted { display: none; }</style><p class="small">The shelf is drawn in the browser and needs JavaScript. Files that open without it: <a href="../crew/maps/schematic/system-schematic.pdf">System Schematic (SM-01, PDF)</a> · <a href="STRR_Speed_Match_Measure_Table_SOP_Rev2.pdf">Speed Matching &amp; Measure Table SOP (PDF)</a>.</p></noscript>
+        <div id="pub-shelf"><p class="muted">Loading…</p></div>
+      </div>
     </div>
-    <noscript><style>#pub-shelf > p.muted { display: none; }</style><p class="small">The shelf is drawn in the browser and needs JavaScript. Files that open without it: <a href="../crew/maps/schematic/system-schematic.pdf">System Schematic (SM-01, PDF)</a> · <a href="STRR_Speed_Match_Measure_Table_SOP_Rev2.pdf">Speed Matching &amp; Measure Table SOP (PDF)</a>.</p></noscript>
-    <div id="pub-shelf"><p class="muted">Loading…</p></div>
   </main>
   <footer class="site-footer" data-ops-footer></footer>
   <script src="../js/nav.js"></script>
@@ -58,22 +70,15 @@
               rows
                 .map(function (d) {
                   var actions = [];
-                  if (d.page) actions.push('<a class="btn" href="' + esc(resolve(d.page)) + '">Open</a>');
-                  if (d.printable) {
-                    actions.push('<a class="btn btn-ghost" href="' + esc(resolve(d.page)) + '#print">Print</a>');
+                  function action(url, label, ghost) {
+                    actions.push('<a class="btn' + (ghost ? " btn-ghost" : "") + '" href="' + esc(url) +
+                      '" aria-label="' + esc(label + " " + d.title) + '">' + esc(label) + '</a>');
                   }
-                  if (d.pdf) {
-                    actions.push(
-                      '<a class="btn' + (d.page ? " btn-ghost" : "") + '" href="' + esc(encodeURI(resolve(d.pdf))) +
-                        '">Download PDF</a>'
-                    );
-                  }
+                  if (d.page) action(resolve(d.page), "Open");
+                  if (d.page && d.printable) action(resolve(d.page) + "#print", "Print", true);
+                  if (d.pdf) action(encodeURI(resolve(d.pdf)), "Download PDF", d.page);
                   if (d.source && !site.public && !d.pdf) {
-                    // The docx files live in ../external and are not on the public site.
-                    actions.push(
-                      '<a class="btn btn-ghost" href="' + esc(encodeURI(resolve(d.source))) + '">Download ' +
-                        esc(d.sourceLabel || "docx") + "</a>"
-                    );
+                    action(encodeURI(resolve(d.source)), "Download " + (d.sourceLabel || "docx"), true);
                   }
                   var rev = d.revision ? (/^(v|Rev)/.test(d.revision) ? d.revision : "Rev " + d.revision) : "";
                   return (
@@ -89,7 +94,7 @@
           .join("");
       } catch (err) {
         console.error(err);
-        // The built page carries the shelf as plain HTML (data-static, scripts/portal_nojs_crew.py): keep it.
+        // The built page carries the shelf as plain HTML (data-static, scripts/portal_nojs_photos.py): keep it.
         if (document.getElementById("pub-shelf").hasAttribute("data-static")) return;
         HARTOps.renderError(document.getElementById("pub-shelf"), {
           what: "the publications",
@@ -99,5 +104,6 @@
       }
     });
   </script>
+  <script src="../js/finder.js"></script>
 </body>
 </html>

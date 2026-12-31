@@ -37,10 +37,15 @@
   white-space: nowrap;
 }
 
+.reader.reference-wide.wiring-page {
+  width: 100%;
+  max-width: none;
+}
+
 /* —— Search and tabs —— */
 .wr-controls {
   position: sticky;
-  top: var(--header-h);
+  top: 0;
   z-index: 10;
   display: grid;
   gap: 0.55rem;
@@ -808,4 +813,9 @@
     flex-wrap: wrap;
     overflow-x: visible;
   }
+}
+
+@media print {
+  .wr-controls, .wr-dialog { display: none !important; }
+  .wr-table-wrap { overflow: visible; }
 }

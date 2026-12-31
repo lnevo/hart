@@ -1,0 +1,165 @@
+/* The Diverging Route uses the history reader. Keep diagrams whole in the banner. */
+.headline .byline { margin-top: .8rem; font-size: .92rem; color: var(--on-media-hint) }
+.cover.diagram { left: 52%; right: max(1.25rem, (100% - var(--max)) / 2 + 1.25rem); inset-block: 1.75rem }
+.cover.diagram img { object-fit: contain; object-position: right center }
+.cover.diagram .still::after, .story h2::before { content: none }
+.guide-end { display: flex; flex: none }
+.guide-end a { flex: auto; justify-content: center; font-weight: 600 }
+.guide-end a:last-child { background: var(--brand-bg); color: var(--on-brand); font-size: .94rem }
+.guide-end a:last-child:is(:hover,:focus-visible) {
+  background: var(--brand-bg-2);
+  color: var(--on-brand);
+  outline-color: var(--accent-on-dark);
+}
+div#sections a[href="#program"] { counter-increment: none }
+div#sections a[href="#program"]::before { content: "§"; min-width: 1.05rem }
+.story .lede { font-size: 1.1em; line-height: 1.55; color: var(--brand) }
+.story .num {
+  flex: none;
+  border-top: .21rem solid var(--accent);
+  padding-top: .35rem;
+  min-width: 1.6rem;
+  color: var(--accent-text);
+  font: 600 1rem/1 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Three facts above the account of each job. */
+.ai-facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.15fr;
+  margin: 0;
+  font: 1rem/1.35 var(--font-body);
+}
+.ai-facts div + div { border-left: 1px solid var(--rule); padding-left: 1rem }
+.ai-facts div:not(:last-child) { padding-right: .8rem }
+.ai-facts dt { color: var(--muted); font-size: .88rem; font-weight: 600 }
+.ai-facts dd { margin: .15rem 0 0 }
+.ai-verdict {
+  margin-top: 1.35rem;
+  background: var(--row-alt);
+  border-left: 3px solid var(--accent);
+  padding: 1rem 1.25rem;
+  font: 1.04rem/1.48 var(--font-body);
+}
+.ai-verdict h3 { margin: 0 0 .4rem; font: 600 1.35rem/1.2 var(--font-display); color: var(--brand) }
+.ai-verdict ul { margin: 0; padding: 0; list-style: none }
+.ai-verdict li { margin: 0 }
+.ai-verdict li + li { margin-top: .5rem }
+.ai-verdict .k, .ai-see b { font-weight: 600; color: var(--brand) }
+p.ai-see, .ai-linkcard { display: block; margin: 1rem 0 0; font: 1rem/1.6 var(--font-body) }
+.ai-linkcard b { display: block; font-size: 1.1em }
+.story .chips { font: 1rem/1.45 var(--font-body); columns: 2 15rem; column-gap: 2rem }
+.chips li { break-inside: avoid; margin: 0 0 .45rem }
+.chips .opt { color: var(--muted); list-style: circle }
+.story code { font-size: .9em }
+
+/* One numbered directory, including the existing previous and next links. */
+.ai-pager, .route-index { font: 1rem/1.3 var(--font-body) }
+.ai-pager { margin-top: 2rem; border-top: 2px solid var(--brand) }
+:is(.ai-pager,.route-index) .guide-title { margin: 0; padding-inline: 0 }
+:is(.ai-pager,.route-index) ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  column-gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: route;
+}
+:is(.ai-pager,.route-index) li { counter-increment: route; border-top: 1px solid var(--rule); margin: 0; display: flex }
+:is(.ai-pager,.route-index) li > :is(a:only-child,span) {
+  display: flex;
+  gap: .65rem;
+  align-items: center;
+  min-height: 2.85rem;
+  width: 100%;
+  padding: .55rem .45rem;
+  text-decoration: none;
+}
+:is(.ai-pager,.route-index) li > *::before {
+  flex: none;
+  content: counter(route, decimal-leading-zero);
+  color: var(--accent-text);
+  font: 600 .9rem/1 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+:is(.ai-pager,.route-index) a:is(:hover,:focus-visible) { text-decoration: underline; background: var(--hover-tint) }
+.ai-pager [aria-current] { background: var(--target-bg); box-shadow: inset 3px 0 var(--accent); color: var(--brand) }
+.ai-pager :is([aria-current],[rel]) { font-weight: 600 }
+.ai-pager > a, .to-top { display: inline-block; padding-block: .8rem }
+
+/* Keep the deck and dashboard at site width, and prose at reading width. */
+.route-wide { max-width: var(--max); padding: 1.5rem 1.25rem 0; margin: auto }
+html:has(.route-wide) { --bar: 0px }
+.route-index { background: var(--card); border: 1px solid var(--rule); box-shadow: var(--shadow); padding: 0 1.25rem .5rem; margin-bottom: 1.5rem }
+.clinic-intro > p { margin-top: 0 }
+.runs { background: var(--card); border: 1px solid var(--rule); padding: 1rem; overflow-wrap: anywhere }
+.runs > section { padding-block: 1.25rem }
+.runs > section > :not(.sm-wrap) { max-width: 44rem; margin-inline: auto }
+.runs > section + section { border-top: 1px solid var(--rule) }
+.runs > section > h2 { margin-block: 0 .8rem; font: 700 2rem/1.12 var(--font-display); color: var(--brand) }
+.runs .ai-sub { margin-block: 1.25rem .5rem; font: 700 1.55rem/1.15 var(--font-display); color: var(--brand-2) }
+.runs > section > p:not(.ai-see,.muted) { font: 1.15rem/1.65 var(--font-story); margin-block: 0 1rem }
+.runs .table-scroll table td:first-child { width: auto }
+.smd :is(#steppanel,.pairs > div,#runs) { overflow: auto }
+#sm:not([data-theme]) :is(.top,.dash) { display: none }
+.smd .card-h, .smd .brand { flex-wrap: wrap }
+.smd .card p:not([class]) { color: inherit }
+.smd .card p:is(.empty,.model,.pair) { color: var(--ink-2) }
+.smd table { overflow-wrap: normal }
+.smd .click:focus-visible { outline-offset: -3px }
+.smd .hero > *, .smd .stats > * { min-width: 0 }
+.smd .picker select, .smd .replay :is(select,input) { min-height: 2.5rem }
+.smd .pairs { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)) }
+@media screen {
+  .table-scroll .ai-tools, .table-scroll .tt-table { min-width: 38rem }
+  .table-scroll .tt-table { font-variant-numeric: tabular-nums; overflow-wrap: normal }
+  .tt-table :is(th,td) { text-align: right }
+}
+@media screen and (max-width: 54rem), screen and (max-height: 30rem) {
+  .guide-end { margin-left: auto }
+  .guide-end a:last-child { padding-inline: .6rem; border: 0 }
+  html:not(.article-mounted) { --bar: 0px }
+  html:not(.article-mounted) .guide { position: static; display: block; height: auto }
+  html:not(.article-mounted) #sections { display: block }
+  html:not(.article-mounted) #sections a { max-width: none; border-top: 1px solid var(--rule) }
+  html:not(.article-mounted) .guide-title { display: block }
+}
+@media (max-width: 43rem) {
+  .cover.diagram { inset: auto; padding: 0 1.15rem 1rem }
+  .cover.diagram img { object-position: center }
+  .headline nav { gap: .5rem }
+  .headline nav::before { width: 1.4rem }
+  .story .num { min-width: 1.3rem; font-size: .9rem }
+  .ai-verdict { padding: .85rem 1rem; font-size: 1rem }
+  .route-wide { padding: 1rem .75rem 0 }
+  .runs { margin-inline: -.75rem; border-inline: 0 }
+  .runs > section > p:not(.ai-see,.muted) { font-size: 1.08rem }
+  .sm-wrap { margin-inline: -.5rem }
+  .smd .tip { inset-inline: 0 auto !important; white-space: normal; max-width: 100% }
+  .route-index ol { grid-template-columns: repeat(2, minmax(0,1fr)); column-gap: .5rem }
+  .route-index { padding-inline: .7rem; font-size: .95rem; overflow-wrap: anywhere }
+  .route-index li > a:only-child { align-items: baseline; padding-inline: 0; gap: .35rem }
+}
+@media (max-width: 32rem) {
+  .ai-facts { grid-template-columns: auto 1fr; gap: .35rem .8rem }
+  .ai-facts div { display: contents }
+  .ai-facts dd { margin: 0 }
+  .ai-facts dt { line-height: 1.55 }
+  .guide-end a:last-child { font-size: .85rem }
+}
+@media (prefers-reduced-motion: reduce) {
+  .smd .gauge > i { transition: none }
+}
+@media print {
+  .ai-pager, .route-index, .to-top, .cover { display: none }
+  .headline .byline { color: inherit }
+  .route-wide, .runs { padding: 0; border: none; margin: 0 }
+  .runs > section > p:not(.ai-see,.muted) { font-size: 11pt }
+  .ai-verdict, .ai-facts, .smd .card { break-inside: avoid }
+  .smd { print-color-adjust: exact }
+  .smd :is(#steppanel,.pairs > div,#runs,.datatable,.strip-wrap) { overflow: visible; max-height: none }
+  .smd .strip { min-width: 0 }
+  .smd .seg { min-width: 0 }
+}

@@ -1,0 +1,183 @@
+/* Secondary pages use the section masthead, panorama and folio from theme.css. */
+html:has(.finder) { scroll-behavior: auto; --mast: 4.15rem; scroll-padding-top: calc(var(--mast) + 1rem); }
+main.finder { max-width: none; padding: 0 0 3rem; --inset: clamp(1rem, 2.6vw, 2rem); }
+.finder .panorama { overflow-wrap: anywhere; }
+.finder .banner-copy { margin: 0; max-width: min(43vw, 30rem); }
+.finder .hero-inner { min-width: 0; padding-block: clamp(1.8rem, 3vw, 3rem); }
+.finder .plain { background: linear-gradient(110deg, var(--media-bg), var(--brand-bg)); }
+.finder .plain .banner-copy { max-width: 56rem; }
+.finder .panorama h1 { letter-spacing: 0; font-size: clamp(2.7rem, 5vw, 4.4rem); margin-bottom: .75rem; }
+.finder .plain h1 { font-size: clamp(2.5rem, 4.6vw, 4rem); }
+.finder .panorama a { color: var(--accent-on-dark); }
+.finder .panorama a:hover { color: var(--on-media-strong); text-decoration: underline; }
+.finder .panorama :focus-visible { outline-color: var(--accent-on-dark); }
+.finder .crumb { margin-bottom: .75rem; }
+.finder .crumb ol { align-items: center; }
+.finder .crumb ol::before { content: ""; width: 2rem; height: 3px; background: var(--accent-on-dark); margin-right: .4rem; }
+.finder .crumb li:last-child a::after { content: none; }
+.finder .plain .intro { font-size: 1.06rem; }
+.finder :is(.directory, .lost, .photo-cat, .tool-intro) { overflow-wrap: anywhere; }
+.finder :is(.sheet, .routes, .photo-cat) { padding: var(--inset); min-width: 0; }
+.finder :is(.sheet, .workspace) [id] { scroll-margin-top: 0; }
+.finder pre, .finder .table-wrap { max-width: 100%; overflow: auto; }
+
+/* Keep the index next to the list, in the same order as its targets. */
+.directory { display: grid; grid-template-columns: 26% minmax(0, 1fr); gap: var(--inset); align-items: start; }
+.rail {
+  position: sticky; top: calc(var(--mast) + 1rem); z-index: 3;
+  background: var(--card); border: 1px solid var(--rule); box-shadow: var(--shadow);
+  max-height: calc(100dvh - var(--mast) - 2rem); overflow: auto;
+}
+.rail .jump-label { padding: 1rem 1rem .8rem; color: var(--accent-text); margin: 0; }
+.rail ul { display: block; padding: 0; margin: 0; }
+.rail a {
+  display: flex; gap: .65rem; padding: .65rem 1rem; border: 0; border-top: 1px solid var(--rule);
+  line-height: 1.3; font-size: 1rem; color: var(--text-soft); font-weight: 400; text-decoration: none;
+}
+.rail .return { color: var(--link); font-size: .9rem; }
+.rail a:hover, .sitemap-list a:hover, .catalog-card:hover, .shelf li:hover { background: var(--hover-tint); }
+.rail a[aria-current] { box-shadow: inset 4px 0 var(--accent); background: var(--target-bg); color: var(--brand); font-weight: 600; }
+.finder :is(.rail, .views, .sitemap-list, .album-bar) :focus-visible { outline-offset: -3px; }
+
+.sheet h2, .photo-records h3 {
+  font: 700 clamp(1.75rem, 2.6vw, 2.1rem)/1.13 var(--font-display); color: var(--brand);
+  margin: 0 0 .8rem; letter-spacing: 0; break-after: avoid;
+}
+.sheet > h2:not(:first-child), .site-group + .site-group, .sheet .shelf-group { margin-top: 2rem; }
+.sheet :is(.site-group, .shelf-group) > h2::before, .sheet > h2::before {
+  content: ""; display: inline-block; width: 1.4rem; margin-right: .65rem;
+  border-top: 3px solid var(--accent); vertical-align: middle;
+}
+.sheet > p:first-child { margin: 0; }
+.sheet .catalog-card, .sheet .shelf li {
+  border: 0; border-top: 1px solid var(--rule); box-shadow: none; padding: 1rem 0;
+  break-inside: avoid; column-gap: 1rem;
+}
+.sheet .catalog-grid { display: block; }
+.sheet .catalog-card { grid-template-columns: minmax(0, 1fr) auto; row-gap: .35rem; }
+.sheet .catalog-card[id]:not(:first-child) { border-top-width: 3px; }
+.sheet .catalog-card:first-child { border: 0; padding-top: 0; }
+.sheet .catalog-card:last-child { padding-bottom: 0; }
+.catalog-card .actions { grid-column: 2; grid-row: 1 / 4; align-self: center; margin: 0; }
+.sheet .catalog-card h2 { margin: 0; font-size: 1.65rem; }
+.sheet .catalog-card .kind { letter-spacing: .1em; }
+.catalog-card:has(:target) h2, .catalog-card:focus-within h2 { text-decoration: underline; text-decoration-color: var(--accent); }
+.sheet .actions .btn, .lost .btn { min-height: 2.6rem; background: var(--brand-bg); color: var(--on-brand); padding: .5rem .9rem; font-weight: 600; }
+.sheet .actions .btn:hover, .lost .btn:hover { background: var(--brand-bg-2); }
+.sheet .catalog-card .btn { background: transparent; color: var(--link); padding-inline: .35rem; }
+.sheet .catalog-card .btn:hover { text-decoration: underline; }
+.catalog-card .btn::after, .sitemap-list a::after, .routes .btn::after { content: "→" / ""; margin-left: .5rem; }
+.sheet .shelf { gap: 0; }
+.sheet .shelf-group { margin-bottom: 0; }
+.sheet .shelf-group:first-child { margin-top: 1.3rem; }
+.sheet .shelf .actions { max-width: 14rem; }
+.sheet .shelf .btn-ghost, .routes .btn-ghost { background: transparent; border-color: var(--border-ui); color: var(--link); }
+.sheet .shelf .btn-ghost:hover, .routes .btn-ghost:hover { background: var(--hover-tint); color: var(--text); }
+.sheet .shelf h3 { font: 600 1.3rem/1.2 var(--font-display); color: var(--brand); }
+.sheet .shelf p:not(.pub-no) { font-size: .96rem; }
+.sheet .shelf .pub-no small { font-size: .8rem; }
+.sitemap-list { columns: 18rem; column-gap: 2rem; list-style: none; margin: 0; padding: 0; }
+.sitemap-list li { break-inside: avoid; }
+.sitemap-list a { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--rule); padding: .55rem .2rem; line-height: 1.35; min-height: 2.7rem; text-decoration: none; }
+.sitemap-list a:is(:focus-visible,:hover) { text-decoration: underline; }
+.sitemap-list .is-hub a { font-weight: 600; color: var(--brand); }
+
+/* Leave the explorer's drawing area at the full available width. */
+.tools .hero-inner { padding-block: 1.4rem; }
+.tools .panorama h1 { font-size: clamp(2.4rem, 4vw, 3.4rem); }
+.tools .panorama { --banner-focus: center 68%; }
+.explorer-page .workspace { max-width: none; padding-inline: 1rem; }
+.tool-intro { display: flex; gap: 1rem 2rem; align-items: center; flex-wrap: wrap; padding-bottom: 1rem; border-bottom: 1px solid var(--rule); margin-bottom: 1rem; }
+.tool-intro > p { flex: 1 1 35rem; margin: 0; }
+.tool-intro noscript { min-width: 0; flex-basis: 100%; }
+.tool-intro ul { margin: 0; }
+.tool-intro :is(p, nav), .toolbar > * { min-width: 0; max-width: 100%; }
+.lost { display: grid; gap: 2rem; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: start; }
+.routes .lost-search { margin: 0 0 1.3rem; font-size: 1.1rem; }
+.routes .lost-actions { display: grid; gap: .7rem; }
+.routes .btn { justify-content: space-between; }
+
+/* Photo tabs replace the in-page jumps only when the viewer is running. */
+.album .views { margin: 0; grid-template-columns: repeat(3,minmax(0,1fr)); border: 0; }
+.album .views [role=tab] {
+  font: 700 clamp(1.07rem, 2vw, 1.55rem)/1.2 var(--font-display); color: var(--brand);
+  justify-content: center; padding: 1rem .2rem; margin: 0; background: transparent;
+  border: 0; border-bottom: 1px solid var(--rule); letter-spacing: 0;
+}
+.album .views [role=tab] + [role=tab] { border-left: 1px solid var(--rule); }
+.album .views [role=tab]:hover { background: var(--hover-tint); }
+.album .views [aria-selected=true] { background: var(--card); box-shadow: inset 0 4px var(--accent); border-bottom-color: transparent; }
+.album .jump { padding: 1rem; }
+.album .photo-title, .album .photo-intro { margin-top: 0; }
+.album .photo-cat:focus-visible { outline-offset: -4px; }
+.album .caption-switch { margin-bottom: 1rem; min-height: 2.6rem; padding: .45rem .8rem; }
+.album .g-item { box-shadow: none; }
+.album .g-item strong { font-size: 1.26rem; }
+.album .g-item img { height: auto; }
+.album :is(.archive-filter-row, .fleet-filters) :is(label,select,input), .album .fleet-stage figure { min-width: 0; max-width: 100%; }
+.album .archive-filter-row label { flex: 1 1 14rem; }
+.album .archive-filter-row :is(input,select) { flex: 1; }
+.album .photo-records h3 { margin-top: 1rem; }
+.album .photo-records .g-item { break-inside: avoid; }
+.finder .photo-cat .fleet-list-wrap { overflow-wrap: normal; }
+@media screen {
+  .album .photo-cat:not(.live) > :is(.archive-filters, .archive-tabs, .layout-controls, .fleet-controls, #album-bar),
+  .album .reading-captions > :not(.photo-records, .caption-switch, .photo-title, .photo-intro) { display: none; }
+  .album.enhanced .photo-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  @supports (content-visibility: hidden) {
+    .album [hidden="until-found"] { display: block !important; content-visibility: hidden; padding: 0; margin: 0; }
+  }
+}
+
+@media (max-width: 880px) {
+  html:has(.finder) { --mast: 7rem; }
+  .directory, .lost { grid-template-columns: minmax(0,1fr); }
+  html:has(.directory) { scroll-padding-top: calc(var(--mast) + 4rem); }
+  .rail { top: var(--mast); max-height: none; min-width: 0; }
+  .rail .jump ul { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; gap: 0; }
+  .rail .jump li { flex: none; }
+  .rail .jump a { display: flex; border: none; padding: .55rem .75rem; min-height: 2.8rem; }
+  .rail .jump-label, .rail .return { display: none; }
+  .rail a[aria-current] { box-shadow: inset 0 -3px var(--accent); }
+  .lost .flimsy { justify-self: center; }
+}
+@media screen and (max-height: 32rem) {
+  .rail { position: static; max-height: none; }
+}
+@media (max-width: 640px) {
+  .finder .banner-copy { max-width: none; }
+  .finder .hero-inner { padding: 7rem 1rem 1.2rem; }
+  .finder .plain .hero-inner { padding-top: 1.4rem; }
+  .finder .panorama:not(.plain)::after {
+    background: linear-gradient(transparent, color-mix(in srgb, var(--media-bg) 94%, transparent) 7rem, var(--media-bg));
+  }
+  .finder .panorama > img, .finder .panorama > picture > img { height: 12rem; }
+  .finder .plain .intro { font-size: 1rem; }
+  .finder .crumb { margin-bottom: .6rem; font-size: .72rem; }
+  .sheet .catalog-card { display: block; }
+  .sheet .catalog-card h2 { margin-block: .4rem; font-size: 1.5rem; }
+  .catalog-card .actions { margin-top: .55rem; }
+  .sheet .shelf .actions { max-width: none; }
+  .sheet .actions .btn { padding: .45rem .75rem; }
+  .album .views [role=tab] { font-size: 1rem; overflow-wrap: anywhere; }
+  .album .archive-filter-row label { flex-basis: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lightbox.open, .finder *, .finder *::before, .finder *::after { transition: none !important; animation: none !important; }
+}
+@media print {
+  .finder .panorama, .finder .panorama :is(a,h1,p), .finder .panorama .intro { background: none; color: black; }
+  .finder .hero-inner, .finder .workbench, .finder .sheet, .finder .photo-cat { display: block; max-width: none; padding: 0; }
+  .finder .panorama h1 { font-size: 2rem; }
+  .finder .panorama { margin-bottom: 1rem; }
+  .finder .panorama, .finder .banner-copy { display: block; max-width: none; }
+  .finder .panorama > :is(picture,img), .finder .panorama::after, .finder .jump, .rail .return, .album .views,
+  .album:has(.photo-records) .photo-cat > :not(.photo-records,.photo-title,.photo-intro) { display: none !important; }
+  .album .photo-cat[hidden], .album .photo-records[hidden] { display: block !important; content-visibility: visible; }
+  .rail, .finder .folio { position: static; border: 0; box-shadow: none; max-height: none; overflow: visible; }
+  .finder .table-wrap { overflow: visible; overflow-wrap: anywhere; }
+  .album .gallery-masonry { columns: 2; }
+  .finder table { font-size: 8pt; width: 100%; table-layout: fixed; overflow-wrap: anywhere; }
+  .finder tr { break-inside: avoid; }
+  .finder .actions .btn { color: black; }
+}

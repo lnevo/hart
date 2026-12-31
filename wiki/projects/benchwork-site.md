@@ -40,25 +40,24 @@ Goal: The benchwork pages repeat each other and hide the 3D view; give each thin
 
 ## In hand
 
-Branch `agent/claude/site-new-look` (worktree `site-new-look`), local commits, no PR yet. It holds plan 5.6M (#3782 arrives with it: land as a merge), the main pages, Home 2, Plants and Railroads B, the nine articles and the 3D fixes. Preview: `http://10.0.0.53:8790/new/`, refreshed by `up.sh`.
+Push 1 is live (#3782, #3786): the main pages, Home 2, Plants and Railroads, the nine Prototype articles, plan 5.6M. Push 2, branch `agent/claude/site-next-pages`: 49 pages below the main ones in Astra's layout, built by Codex, UX reviewed and fixed on 31 December.
 
 | Work | Where, under `~/Documents/Railroad org/jobs/` |
 |------|-------|
 | Tools: page checker, 3D checker, preview refresh, UX review brief, scripted UX result | `site-push-tools/` |
-| Astra: pages under Backshop, The Build, Operations, Rerouted, and the finding and awards pages | `backshop-`, `build-`, `operations-`, `rerouted-`, `hubs-pages-astra/` (`note.md`, `site/`, `today/`) |
-| Codex briefs that turn a mockup into real pages (pattern to copy) | `articles-build/brief.txt`, `lineage-build/brief.txt` |
+| Astra's pages and notes | `backshop-`, `build-`, `operations-`, `rerouted-`, `hubs-pages-astra/` |
+| Codex briefs and logs that turned them into real pages | `push2-build/` |
 
 ## Next
 
-1. Push 1: UX reviewed and fixed (03:20); land it as a merge and check the live site.
-2. Push 2: for each Astra job, check the note and pictures, have Codex Sol build it into `www` (strip what the build writes), check in Chrome, UX review, land.
-3. With push 2: the eight Backshop reference pages (`behind/` agents, bridge, jmri-additions, tables-file, wiring; `library/` repository-guide, lcos-sheets, lcos-differences), the Operations Pro walkthrough and Publication Standards, in the layout of Astra's three samples.
-4. A page that fails its checks keeps its current version and is named in the morning report, with links to every changed page.
+1. The owner looks at the pages that went live unseen, and answers the open points under Known.
+2. Small ones left from the review: Back closes the picture viewer on Photos; credits in the phone's list view on Photos; a wide drawing cannot be enlarged on a phone; the green benchwork bar's small touch targets.
 
 ## Known
 
 - Offered to the owner, not answered: a calmer Backshop banner than the wiring diagram, a livelier photo for the build timeline tile.
-- Astra's main pages: card by card count against today's pages, dark mode and every tab still to check.
+- Scenic plans shows two aerials credited to Allegheny County's Facebook page. They stayed, because the page is a working plan and not an article; the owner may want them out.
+- The two ACS advertisements in the PCC pig iron and Neville Island articles are credited to ACS, but their master files sit in a folder named `ebay`; where the files came from is not recorded.
 - The Build's live 3D frame is about 640 x 480 on a desk screen, small beside the viewer's controls: make it larger or open it full width.
 - The lower level ride's YouTube title still says "Staging level FPV"; only the owner can change it.
 

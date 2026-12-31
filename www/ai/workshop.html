@@ -7,37 +7,51 @@
   <meta name="description" content="How the HART Railroad keeps its AI work in order: one repository, written rules, helpers with one job each, this website, and tools shared with other modelers.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
-  <link rel="stylesheet" href="../css/article.css">
-  <link rel="stylesheet" href="../css/ai.css">
+  <link rel="stylesheet" href="../css/theme.css">
+  <link rel="stylesheet" href="../css/article-history.css">
+  <link rel="stylesheet" href="../css/route-article.css">
 </head>
 <body data-page="behind-ai-workshop">
-  <header class="site-header" data-ops-header></header>
-  <main>
-    <article class="feature">
-      <header class="feature-head">
-        <h1>The workshop</h1>
+  <header class="site-header" data-ops-header data-section-nav="behind-ai"></header>
+  <main id="main" class="full-bleed" tabindex="-1">
+    <header class="article-head">
+      <div class="headline">
+        <nav aria-label="Breadcrumb"><a href="index.html#topics">The Diverging Route</a> <span aria-hidden="true">/</span> <span>Topic 7 of 8</span></nav>
+        <h1 id="topic-title">The workshop</h1>
         <p class="standfirst">The setup behind every other AI job: where the work lives, how each fact is kept in one place, the agents and skills, and what is shared.</p>
         <p class="byline">How it is organized · updated November 2026</p>
-      </header>
+      </div>
+      <div class="cover diagram">
+        <div class="still"><img src="../assets/share/library-repository-guide.jpg" width="1200" height="630" fetchpriority="high" alt="" data-webp-widths="320,480,640,960,1200" data-sizes="(max-width: 43rem) calc(100vw - 2.3rem), 46vw"></div>
+      </div>
+    </header>
 
-      <nav class="feature-toc" aria-label="On this page">
-        <h2>On this page</h2>
-        <ol>
-          <li><a href="#repo">One repository</a></li>
-          <li><a href="#sources">One source for each fact</a></li>
-          <li><a href="#agents">Agents and skills</a></li>
-          <li><a href="#site">This website</a></li>
-          <li><a href="#shared">Tools shared with others</a></li>
-        </ol>
+    <div class="reader">
+      <nav class="guide" aria-label="On this page">
+        <div class="guide-title">On this page</div>
+        <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
+        </button>
+        <div id="sections">
+          <a href="#intro">Introduction</a>
+          <a href="#repo">One repository</a>
+          <a href="#sources" data-short="One source" aria-label="One source for each fact"><span>One source for each fact</span></a>
+          <a href="#agents">Agents and skills</a>
+          <a href="#site">This website</a>
+          <a href="#shared" data-short="Shared tools" aria-label="Tools shared with others"><span>Tools shared with others</span></a>
+        </div>
+        <div class="guide-end">
+          <a class="return" href="#main">Back to top ↑</a>
+          <a href="#topics">Topics ↓</a>
+        </div>
       </nav>
-
-      <div class="feature-body">
-        <section id="intro" aria-label="Introduction">
+      <article class="story" aria-labelledby="topic-title">
+        <section tabindex="-1" id="intro" aria-label="Introduction">
           <p class="lede">At first I asked AI for documents. Now it has a place to work, one owner for each fact, and helpers that know how the railroad&rsquo;s software behaves. Every other topic in this section depends on that.</p>
         </section>
 
-        <section id="repo" aria-labelledby="h-repo">
-          <h2 id="h-repo"><span class="num">01</span>One repository</h2>
+        <section tabindex="-1" id="repo" aria-labelledby="h-repo">
+          <h2 tabindex="-1" id="h-repo"><span class="num">01</span>One repository</h2>
           <dl class="ai-facts">
             <div><dt>Tool</dt><dd>Cursor, then Claude</dd></div>
             <div><dt>When</dt><dd>August to October 2026</dd></div>
@@ -48,12 +62,12 @@
           <h3 class="ai-sub">What AI did</h3>
           <p>Everything was gathered into one repository. A repository is a folder that records every change, so anyone can see what changed and go back. Cursor started the move. Claude finished it, tidied the folders and moved the general knowledge out into public projects. One naming rule now gives a switch, signal or track the same name everywhere. The folder layout is in the guide <a href="../library/repository-guide.html">Inside the Repository</a>.</p>
           <p>A habit came with the move. Important choices are written as short decision records. Each says what was decided, why, and what it replaced. Every AI tool reads the same written rules before it starts, so a tool that forgets everything between sessions can still follow them.</p>
-          <blockquote class="pull"><p>Decisions are written in the wiki, and chat is used as a scratchpad.</p></blockquote>
+          <blockquote class="saying"><p>Decisions are written in the wiki, and chat is used as a scratchpad.</p></blockquote>
           <p>Small automatic checks catch mistakes early. One describes itself as &ldquo;a guardrail against mistakes, not a security boundary&rdquo;.</p>
           <h3 class="ai-sub">What came out</h3>
           <p>A public repository that every computer on the railroad is installed from, and a written set of rules that any tool can pick up.</p>
           <div class="ai-verdict">
-            <b>Verdict</b>
+            <h3>Verdict</h3>
             <ul>
               <li><span class="k">Worked well:</span> the sorting and moving, which is slow and easy to get wrong by hand.</li>
               <li><span class="k">Lesson:</span> the wiki records what we decided, why we decided it and what it replaced.</li>
@@ -62,8 +76,8 @@
           <p class="ai-see"><b>See it:</b> <a href="https://github.com/lnevo/hart">github.com/lnevo/hart</a> · <a href="../library/repository-guide.html">Inside the Repository</a></p>
         </section>
 
-        <section id="sources" aria-labelledby="h-sources">
-          <h2 id="h-sources"><span class="num">02</span>One source for each fact</h2>
+        <section tabindex="-1" id="sources" aria-labelledby="h-sources">
+          <h2 tabindex="-1" id="h-sources"><span class="num">02</span>One source for each fact</h2>
           <dl class="ai-facts">
             <div><dt>Tool</dt><dd>Claude</dd></div>
             <div><dt>When</dt><dd>August to November 2026</dd></div>
@@ -73,8 +87,8 @@
           <p>One folder was only half the fix. The same facts were still written in many places. A signal&rsquo;s wiring sat in a spreadsheet, a slide deck and the JMRI tables. A car sat in the card files, the traffic simulator and Operations Pro. A locomotive sat in DecoderPro and the command station. Each copy was typed separately, so the copies slowly disagreed.</p>
           <h3 class="ai-sub">What AI did</h3>
           <p>For each kind of fact we picked one place that owns it. Everything else became a copy built from that owner. AI rebuilt the copies from the owner instead of patching them by hand, and wrote the scripts that keep them in step.</p>
-          <div class="table-wrap">
-            <table class="ai-tools">
+          <div class="table-scroll" role="region" tabindex="0" aria-labelledby="h-sources">
+            <table class="roster ai-tools">
               <thead>
                 <tr><th>Fact</th><th>Owned by</th><th>Copied into</th></tr>
               </thead>
@@ -91,7 +105,7 @@
           <h3 class="ai-sub">What came out</h3>
           <p>The wiring documents, slide decks, JMRI tables and website now show the same names and wiring. A car or locomotive is the same thing in every system. A change is made once, where the fact is owned, and flows out. To fix a wrong generated file, change the script that made it.</p>
           <div class="ai-verdict">
-            <b>Verdict</b>
+            <h3>Verdict</h3>
             <ul>
               <li><span class="k">Worked well:</span> AI wrote scripts that used the lamp node and port table to generate the wiring workbook and JMRI table comments.</li>
               <li><span class="k">Needed me:</span> choosing each owner. After that, the rest was mechanical.</li>
@@ -101,8 +115,8 @@
           <p class="ai-see"><b>See it:</b> <a href="../behind/wiring.html">Wiring viewer</a> · <a href="../roster/index.html">Device viewer</a> · <a href="../behind/tables-file.html">The tables file</a> · <a href="operations.html#sync">Keeping STS and JMRI in step</a> · <a href="../library/repository-guide.html#owners">Where each fact lives</a></p>
         </section>
 
-        <section id="agents" aria-labelledby="h-agents">
-          <h2 id="h-agents"><span class="num">03</span>Agents and skills</h2>
+        <section tabindex="-1" id="agents" aria-labelledby="h-agents">
+          <h2 tabindex="-1" id="h-agents"><span class="num">03</span>Agents and skills</h2>
           <dl class="ai-facts">
             <div><dt>Tool</dt><dd>Claude</dd></div>
             <div><dt>When</dt><dd>October 2026 on</dd></div>
@@ -116,7 +130,7 @@
           <h3 class="ai-sub">What came out</h3>
           <p>Questions about the signals and panels now get answered from the source and the live layout. The skills were general enough to share, and they became the public <a href="#shared">model-railroad-skills</a> plugin. The Operations Pro and STS plugins followed the same pattern.</p>
           <div class="ai-verdict">
-            <b>Verdict</b>
+            <h3>Verdict</h3>
             <ul>
               <li><span class="k">Worked well:</span> skills checked against the source. The AI says how JMRI works instead of how it ought to work.</li>
               <li><span class="k">Watch for:</span> an agent given my guess tends to come back agreeing with it. Give it the evidence and let it work out the answer.</li>
@@ -125,8 +139,8 @@
           <p class="ai-see"><b>See it:</b> <a href="https://github.com/lnevo/model-railroad-skills">model-railroad-skills on GitHub</a></p>
         </section>
 
-        <section id="site" aria-labelledby="h-site">
-          <h2 id="h-site"><span class="num">04</span>This website</h2>
+        <section tabindex="-1" id="site" aria-labelledby="h-site">
+          <h2 tabindex="-1" id="h-site"><span class="num">04</span>This website</h2>
           <dl class="ai-facts">
             <div><dt>Tool</dt><dd>Cursor, then Claude</dd></div>
             <div><dt>When</dt><dd>2026 on</dd></div>
@@ -139,7 +153,7 @@
           <h3 class="ai-sub">What came out</h3>
           <p>The site you are reading, including this section.</p>
           <div class="ai-verdict">
-            <b>Verdict</b>
+            <h3>Verdict</h3>
             <ul>
               <li><span class="k">Worked well:</span> pages that stay in step with the railroad, and reviews from more than one point of view.</li>
               <li><span class="k">Needed me:</span> the voice, and saying when a page tries to say too much.</li>
@@ -148,8 +162,8 @@
           <p class="ai-see"><b>See it:</b> <a href="../index.html">Home</a></p>
         </section>
 
-        <section id="shared" aria-labelledby="h-shared">
-          <h2 id="h-shared"><span class="num">05</span>Tools shared with others</h2>
+        <section tabindex="-1" id="shared" aria-labelledby="h-shared">
+          <h2 tabindex="-1" id="h-shared"><span class="num">05</span>Tools shared with others</h2>
           <dl class="ai-facts">
             <div><dt>Tool</dt><dd>Claude</dd></div>
             <div><dt>When</dt><dd>October 2026 on</dd></div>
@@ -169,7 +183,7 @@
             <li><a href="../library/stl-studio-article.html">STL Studio</a>: a free web editor for the logic inside an RR-CirKits Tower LCC+Q. You snap blocks together and it writes the exact text the node expects. HART does not use Tower nodes. The editor was built for the wider LCC community.</li>
           </ul>
           <div class="ai-verdict">
-            <b>Verdict</b>
+            <h3>Verdict</h3>
             <ul>
               <li><span class="k">Worked well:</span> writing the rules down for outside users made them clearer.</li>
               <li><span class="k">Rule:</span> nothing specific to this railroad goes into a shared tool. The railroad's own values live in its settings.</li>
@@ -177,15 +191,25 @@
           </div>
         </section>
 
-        <nav class="ai-pager" aria-label="Topics">
-          <a href="locomotives.html">&larr; Locomotives</a>
-          <a href="mmr.html">Master Model Railroader &rarr;</a>
+        <nav class="ai-pager" id="topics" aria-label="Topics" tabindex="-1">
+          <div class="guide-title">Topics</div>
+          <ol>
+            <li><a href="research.html">Prototype research</a></li>
+            <li><a href="construction.html">Construction</a></li>
+            <li><a href="electronics.html">Electronics</a></li>
+            <li><a href="control.html">Control &amp; signals</a></li>
+            <li><a href="operations.html">Operations</a></li>
+            <li><a href="locomotives.html" rel="prev">&larr; Locomotives</a></li>
+            <li><span aria-current="page">The workshop</span></li>
+            <li><a href="mmr.html" rel="next">Master Model Railroader &rarr;</a></li>
+          </ol>
         </nav>
-      </div>
-    </article>
+      </article>
+    </div>
   </main>
   <footer class="site-footer" data-ops-footer></footer>
   <script src="../js/nav.js" defer></script>
   <script src="../js/ai-topic.js" defer></script>
+  <script src="../js/article-history.js" defer></script>
 </body>
 </html>

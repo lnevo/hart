@@ -7,6 +7,10 @@
   <meta name="description" content="How JMRI's tables file, which holds every switch, sensor, block, signal and route, is laid out. Browse every object in it.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
+  <link rel="stylesheet" href="../css/theme.css">
+  <link rel="stylesheet" href="../css/article-history.css">
+  <link rel="stylesheet" href="../css/backshop.css">
+  <link rel="stylesheet" href="../css/reference.css">
   <style>
     /* One figure: shapes use the site tokens. */
     .jm-svg { display: block; width: 100%; max-width: 38rem; height: auto; margin: 0 auto; font-family: var(--font-body); }
@@ -42,44 +46,50 @@
     #tb-table td.mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .82rem; }
     #tb-table td.num, #tb-table th.num { text-align: right; }
     .tb-more { margin-top: .6rem; }
-    /* On wide screens the browser leaves the text column and uses the full page width. */
-    @media (min-width: 900px) {
-      #tb-app { position: relative; width: min(calc(100vw - 2.5rem), calc(var(--max) - 2.5rem)); }
-      #tb-table { width: 100%; }
-      #tb-table td.mono { white-space: normal; overflow-wrap: anywhere; }
-      #tb-table td.user { white-space: nowrap; }
-    }
     @media (max-width: 640px) {
       .tb-tabs { display: none; }
       .tb-pick { display: block; margin-bottom: .6rem; }
     }
     .tf-code { background: var(--paper-2); border: 1px solid var(--rule); border-radius: 6px; padding: .75rem 1rem; overflow-x: auto; font-size: .85rem; line-height: 1.45; }
     .tf-code code { white-space: pre; }
+    @media print {
+      .tb-tabs, .tb-pick, .tb-bar, .tb-more { display: none; }
+      .tb-wrap { max-height: none; overflow: visible; }
+      .tf-code code { white-space: pre-wrap; }
+    }
   </style>
 </head>
 <body>
-  <header class="site-header" data-ops-header></header>
-  <main>
-    <div class="page-head">
-      <h1>The tables file: one file that is the railroad</h1>
-      <p class="section-note">Every switch, sensor, block, signal and route that JMRI (Java Model Railroad Interface) knows about is in one XML file. Here is how it is laid out, with every object in it to browse.</p>
-      <p class="section-note"><!--tf:parked--><strong>Parked.</strong> Since the helix-join release (November 2026) the Entry/Exit pairs, the Dispatcher System with its sections and transits and the USS CTC (Centralized Traffic Control) machine with its CTC data are not in the active file; their data is kept in <code>jmri/layouts/hart/parked/</code>. The table below lists them in their place.<!--/tf--></p>
-      <nav class="jump" id="page-jump" aria-label="On this page">
-        <p class="jump-label">On this page</p>
-        <ul>
-          <li><a href="#what">What the file is</a></li>
-          <li><a href="#layout">How the file is laid out</a></li>
-          <li><a href="#browse">Browse the tables</a></li>
-          <li><a href="#links">How the pieces link</a></li>
-          <li><a href="#writers">Who writes what</a></li>
-          <li><a href="#logixng">The LogixNGs</a></li>
-          <li><a href="#contents">What is in the file</a></li>
-        </ul>
-      </nav>
+  <header class="site-header" data-ops-header data-section-nav="behind"></header>
+  <main id="main" class="full-bleed" tabindex="-1">
+    <div class="article-head reference-head">
+      <div class="headline">
+        <nav aria-label="Breadcrumb"><a href="../behind/index.html">Backshop</a> <span aria-hidden="true">/</span> <a href="index.html#reference">Reference</a></nav>
+        <h1>The tables file: one file that is the railroad</h1>
+        <p>Every switch, sensor, block, signal and route that JMRI (Java Model Railroad Interface) knows about is in one XML file. Here is how it is laid out, with every object in it to browse.</p>
+        <p><!--tf:parked--><strong>Parked.</strong> Since the helix-join release (November 2026) the Entry/Exit pairs, the Dispatcher System with its sections and transits and the USS CTC (Centralized Traffic Control) machine with its CTC data are not in the active file; their data is kept in <code>jmri/layouts/hart/parked/</code>. The table below lists them in their place.<!--/tf--></p>
+      </div>
     </div>
-
-    <article class="explainer prose">
-      <h2 id="what">What the file is</h2>
+    <div class="reader reference">
+      <nav class="guide" id="page-jump" aria-label="On this page">
+        <p class="guide-title">On this page</p>
+        <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
+        </button>
+        <div id="sections">
+          <a href="#what">What the file is</a>
+          <a href="#layout">How the file is laid out</a>
+          <a href="#browse">Browse the tables</a>
+          <a href="#links">How the pieces link</a>
+          <a href="#writers">Who writes what</a>
+          <a href="#logixng">The LogixNGs</a>
+          <a href="#contents">What is in the file</a>
+        </div>
+        <a class="return" href="#main">Back to top ↑</a>
+      </nav>
+      <article class="story" aria-label="The tables file: one file that is the railroad">
+        <section aria-labelledby="what">
+      <h2 id="what" tabindex="-1">What the file is</h2>
       <p>
         JMRI is the free software that runs this layout. It keeps what it knows in tables: turnouts
         (the switches), sensors, blocks (stretches of track) and more. On save, JMRI writes them all into
@@ -92,8 +102,10 @@
         profile. Everything else is here, including the <!--tf:panel-count-->four panels<!--/tf-->.
         The track diagram is the one shown on screen.
       </p>
+        </section>
 
-      <h2 id="layout">How the file is laid out</h2>
+        <section aria-labelledby="layout">
+      <h2 id="layout" tabindex="-1">How the file is laid out</h2>
       <p>
         The file is a list of sections in two parts.
         <strong>Objects</strong> are the things JMRI tracks, such as sensors, turnouts, signal masts and blocks.
@@ -113,7 +125,7 @@ userName    BS K-1<!--/tf--></code></pre>
         A short log of loads and saves ends the file. The largest section is
         <!--tf:largest-->HART Railroad<!--/tf-->, at about <!--tf:largest-share-->28%<!--/tf--> of the file.
       </p>
-      <figure>
+      <figure class="plate">
         <svg class="jm-svg" viewBox="0 0 360 58" role="img" aria-labelledby="tf-o-t tf-o-d">
           <title id="tf-o-t">The file from top to bottom</title>
           <desc id="tf-o-d">A bar for the whole file. About <!--tf:objects-->43%<!--/tf--> is objects, then about <!--tf:panels-->57%<!--/tf--> panels.</desc>
@@ -125,7 +137,7 @@ userName    BS K-1<!--/tf--></code></pre>
         </svg>
         <figcaption class="section-note">The file from top to bottom, left to right, drawn to scale.</figcaption>
       </figure>
-      <div class="table-wrap" role="region" aria-label="Sections of the file" tabindex="0">
+      <div class="table-scroll" role="region" aria-label="Sections of the file" tabindex="0">
         <table class="roster jm-lamps tf-order">
           <thead><tr><th>Section</th><th>What it holds</th><th class="num">Share of the file</th></tr></thead>
           <tbody>
@@ -158,12 +170,15 @@ userName    BS K-1<!--/tf--></code></pre>
           </tbody>
         </table>
       </div>
+        </section>
 
-      <h2 id="browse">Browse the tables</h2>
+        <section aria-labelledby="browse">
+      <h2 id="browse" tabindex="-1">Browse the tables</h2>
       <p>
         Here are the rows and comments of each table of named objects. Pick a table and type to
         filter. The list keeps rows with your text in any column.
       </p>
+      <noscript><style>#tb-app { display: none; }</style></noscript>
       <div id="tb-app">
         <div class="tb-tabs" role="tablist" aria-label="Tables" id="tb-tabs" data-tabpanel="tb-wrap"></div>
         <select class="tb-pick" id="tb-pick" aria-label="Table"></select>
@@ -176,13 +191,15 @@ userName    BS K-1<!--/tf--></code></pre>
         </div>
         <button type="button" class="btn btn-outline tb-more" id="tb-more" hidden></button>
       </div>
+        </section>
 
-      <h2 id="links">How the pieces link</h2>
+        <section aria-labelledby="links">
+      <h2 id="links" tabindex="-1">How the pieces link</h2>
       <p>
         Each table points to the next by name. That is how a detector on the track
         becomes part of a train's route. The figure follows the chain.
       </p>
-      <figure>
+      <figure class="plate">
         <svg class="jm-svg" viewBox="0 0 600 400" role="img" aria-labelledby="tf-t tf-d">
           <title id="tf-t">How the tables link</title>
           <desc id="tf-d">A sensor feeds a layout block, which matches a block with paths that name turnouts. Two masts form a signal mast logic pair that creates a section. Sections chain into a transit, and Entry/Exit reuses the pair.</desc>
@@ -276,8 +293,10 @@ userName    BS K-1<!--/tf--></code></pre>
          sensor2="FB Switch 35 N"&gt;
   &lt;userName&gt;Switch 35&lt;/userName&gt;
 &lt;/turnout&gt;<!--/tf--></code></pre>
+        </section>
 
-      <h2 id="writers">Who writes what</h2>
+        <section aria-labelledby="writers">
+      <h2 id="writers" tabindex="-1">Who writes what</h2>
       <p>
         <code>build_tables.py</code> writes the file from the device master and the template. A change made in PanelPro, such as
         renaming a mast, goes back into those sources when the saved file is pulled. Other jobs each have a script or tool:
@@ -293,8 +312,10 @@ userName    BS K-1<!--/tf--></code></pre>
         Scripts that edit the file run only when PanelPro and CATS (the dispatcher program) are closed.
         Discover runs in a PanelPro started just for it, with no other JMRI session open. Then it saves and quits.
       </p>
+        </section>
 
-      <h2 id="logixng">The LogixNGs</h2>
+        <section aria-labelledby="logixng">
+      <h2 id="logixng" tabindex="-1">The LogixNGs</h2>
       <p>
         Two LogixNGs, small programs in JMRI's newer logic tool, are listed in the Initialization Table.
         So they run when the tables load. One hides windows. The other sets the main level block
@@ -303,7 +324,7 @@ userName    BS K-1<!--/tf--></code></pre>
       <p>
         "<!--tf:logixng-name-->Hide windows on start<!--/tf-->" has <!--tf:logixng-count-->three ConditionalNGs<!--/tf-->, each with one built-in (stock) action:
       </p>
-      <div class="table-wrap" role="region" aria-label="Hide windows on start" tabindex="0">
+      <div class="table-scroll" role="region" aria-label="Hide windows on start" tabindex="0">
         <table class="roster jm-lamps">
           <thead><tr><th>ConditionalNG</th><th>Stock action</th></tr></thead>
           <tbody>
@@ -326,13 +347,15 @@ userName    BS K-1<!--/tf--></code></pre>
         JMRI starts their internal sensors in an unknown state. A signal does not clear into a block whose state is unknown. Without
         this step, every main level signal would show Stop. It also sets the <!--tf:clear-turnouts-->23<!--/tf-->
         internal main level turnouts to their normal position (starting thrown: <!--tf:clear-thrown-->none<!--/tf-->).</p>
+        </section>
 
-      <h2 id="contents">What is in the file</h2>
+        <section aria-labelledby="contents">
+      <h2 id="contents" tabindex="-1">What is in the file</h2>
       <p>
         The file uses JMRI's standard format. What is in it belongs to this railroad: the names, the comments and the internal turnouts of the main level. The data for the CTC lever machine is parked.
       </p>
 
-      <p class="explainer-more">
+      <p class="link-line">
         More: <a href="jmri-additions.html">What we added to JMRI</a> ·
         <a href="signals.html">How the signals work</a> ·
         <a href="bridge.html">LCOS and the Arduino bridge</a> ·
@@ -340,10 +363,13 @@ userName    BS K-1<!--/tf--></code></pre>
         <a href="../library/how-it-was-built-article.html">Bringing the Railroad Together</a> ·
         <a href="https://www.jmri.org/" rel="noopener">jmri.org</a>
       </p>
-    </article>
+        </section>
+      </article>
+    </div>
   </main>
   <footer class="site-footer" data-ops-footer></footer>
   <script src="../js/nav.js"></script>
+  <script src="../js/article-history.js"></script>
   <script src="../js/a11y.js"></script>
   <script src="../js/tables-browser.js"></script>
   <script>

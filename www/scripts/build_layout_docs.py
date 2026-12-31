@@ -325,10 +325,12 @@ def sections_table(rows: list[Section], master: Master, labels: dict[str, str]) 
         for i, s in enumerate(rows, 1)
     )
     return (
-        '<div class="table-wrap">\n        <table class="data-table" id="tab-sections">\n'
-        '          <thead><tr><th scope="col">No.</th><th scope="col">Section</th><th scope="col">Layout name</th>'
+        '<div class="table-scroll long-reference" id="list-sections" role="region" tabindex="0"'
+        ' aria-label="Section list">\n'
+        '            <table class="data-table" id="tab-sections" tabindex="-1" aria-label="Section list">\n'
+        '              <thead><tr><th scope="col">No.</th><th scope="col">Section</th><th scope="col">Layout name</th>'
         '<th scope="col">Node · ch</th><th scope="col">Length, in</th></tr></thead>\n'
-        f"          <tbody>{body}</tbody>\n        </table>\n      </div>"
+        f"              <tbody>{body}</tbody>\n            </table>\n          </div>"
     )
 
 

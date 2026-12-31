@@ -1,0 +1,110 @@
+.article-head { min-height: clamp(14rem, 20vw, 18rem) }
+:is(.terms, .moved) .article-head { min-height: 0 }
+:is(.terms, .moved) .headline > * { width: 100%; max-width: 44rem }
+.cards-page .cover img { object-position: center 53% }
+.sheets .cover img { object-position: center 70% }
+.headline .crumb li:last-child a::after { content: none }
+.headline p a { color: var(--accent-on-dark); text-decoration: underline }
+.headline .sheet-pub { font-size: 1rem; letter-spacing: normal }
+.spot-links { display: grid; max-width: 46rem; padding: 1rem; margin: auto }
+.spot-links a { background: var(--card); padding: .8rem; border-bottom: 1px solid var(--rule) }
+
+/* The contents start at section 01. */
+.guide-title { margin: 0 }
+#sections a:first-child, .story section:first-of-type { counter-increment: entry }
+div#sections a:first-child::before { content: counter(entry, decimal-leading-zero) }
+.story [id] { scroll-margin-top: 0 }
+.story section:target > h2 { text-decoration: underline var(--accent) 2px; text-underline-offset: .17em }
+
+.story .cw-card { float: right; width: 42%; margin: 0 0 .5rem 1.5rem }
+.cw-grid { grid-template-columns: repeat(2, minmax(0, 300px)); justify-content: center }
+.story .cw-colors, .story figcaption { font-family: var(--font-body); line-height: 1.42 }
+
+.primer .guide:not(:has(#sections a)) { display: none }
+.primer .story { grid-column: 2 }
+#sections > noscript { display: contents }
+#briefing-lede { font-size: 1.1em; color: var(--brand); line-height: 1.52 }
+.story .first-night { border: 0 }
+.story .box-kicker { font-family: var(--font-body); border-top: 1px solid var(--rule); padding-top: 1.5rem }
+.story :is(.arrive-strip, .placard-grid) { padding: 0 }
+.story :is(.arrive-strip, .placard-grid) li { margin: 0 }
+.story .arrive-strip { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+.story :is(.placard-grid, .job-grid) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)) }
+.story :is(.placard, .job-card, .swatch) { font: 1rem/1.42 var(--font-body); box-shadow: none }
+.story .placard { grid-template-columns: 5rem minmax(0, 1fr); gap: .9rem }
+.placard-body strong, .job-card a.code { text-decoration: underline; text-underline-offset: .16em }
+.story .job-card { padding: 1rem 0 0; border-width: 1px 0 0 }
+.story .job-card h3 { margin: .4rem 0; font-size: 1.35rem }
+.story :is(.job-card, .signoff) p { margin: 0 }
+.story .swatch { grid-template-columns: 6rem minmax(0, 1fr) auto; gap: .5rem }
+.swatch .chip { print-color-adjust: exact }
+
+/* Keep definitions and job sheets in reading order. */
+:is(.terms, .sheets) .story { font: 1.08rem/1.48 var(--font-body); padding: clamp(1.15rem, 2.5vw, 2rem) }
+.glossary { margin: 0 }
+.glossary > div { border-top: 1px solid var(--rule); padding: .9rem 0 }
+.glossary dt { color: var(--brand); font-weight: 600 }
+.glossary > div:has(:target) { background: var(--target-bg); box-shadow: -.4rem 0 var(--accent); padding-inline: .6rem }
+.finder { position: relative; margin: 0 .8rem .9rem; min-width: 0 }
+.finder input {
+  width: 100%; padding: .68rem; font: inherit; color: var(--ink);
+  background: var(--card); border: 1px solid var(--border-ui); border-radius: 0;
+}
+.finder input::placeholder { color: var(--muted) }
+.finder input:focus-visible { outline-offset: 1px }
+.finder .directory { inset: 100% 0 auto; max-height: min(43dvh, var(--room)) }
+.finder .results { min-height: 0; overscroll-behavior: contain }
+.finder [role=status]:not(:empty) { padding: .65rem 1rem; color: var(--muted); font-size: .93rem }
+.finder .results a:first-child { background: var(--target-bg) }
+
+.crew-grid { gap: 0 1.4rem; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+.crew-grid .crew-tile {
+  grid-template-columns: 3.7rem minmax(0, 1fr) auto; gap: .6rem;
+  border-width: 1px 0 0; box-shadow: none; padding: .86rem 0;
+}
+.crew-tile::after {
+  content: ""; width: .53rem; height: .53rem; border: solid var(--link);
+  border-width: 2px 2px 0 0; transform: rotate(45deg); margin-right: .5rem;
+}
+.crew-grid .code { font-size: 1.45rem; min-width: 0; letter-spacing: 0 }
+.crew-tile strong { color: var(--link); font-weight: 600 }
+.crew-tile small { font-size: .93rem; line-height: 1.35 }
+.crew-tile:is(:hover,:focus-visible), .placard:is(:hover,:focus-visible) { background: var(--hover-tint) }
+.notes { margin-top: 1.5rem; border-top: 1px solid var(--rule); padding-top: 1rem }
+
+@media (min-width: 44rem) {
+  .glossary > div { display: grid; grid-template-columns: 24% minmax(0, 1fr); gap: 1.3rem }
+  .glossary dd { margin: 0 }
+}
+@media (max-width: 54rem), (max-height: 30rem) {
+  html:not(.article-mounted):has(.article-head) { --bar: 0px }
+  html:not(.article-mounted) .guide { position: static; height: auto }
+  html:not(.article-mounted) #sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  html:not(.article-mounted) #sections a { max-width: none; padding: .65rem; border-bottom: 1px solid var(--rule) }
+  .terms .guide:has(.finder:not([hidden])) .step,
+  .terms .guide:not(.open):has(.finder:not([hidden])) #sections { display: none }
+  .terms .guide.open .contents { flex: none }
+  .finder { position: static; flex: 1; margin: .2rem .4rem .2rem .2rem }
+  .finder input { height: 100%; padding-block: .25rem }
+  .finder .directory { inset: 100% 0 auto auto }
+}
+@media (max-width: 43rem) {
+  .article-head { min-height: 0 }
+  .article-head .cover .still { height: clamp(7rem, 34vw, 12rem) }
+  .story .cw-card { float: none; width: 100%; margin: 1rem auto }
+  .crew-grid { grid-template-columns: 1fr }
+  .story .arrive-strip { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .story .swatch { grid-template-columns: 5.25rem minmax(0, 1fr); gap: 0 .7rem }
+  .swatch .chip { grid-row: span 2; font-size: .9rem }
+  .story .swatch .train { white-space: normal }
+}
+@media (max-width: 34rem) {
+  .cw-grid { grid-template-columns: minmax(0, 300px) }
+}
+@media print {
+  .article-head { min-height: 0 }
+  :is(.terms, .sheets) .story { font-size: 10pt; padding: 0 }
+  .story :is(.glossary > div, .crew-tile) { padding-block: .4rem }
+  .story :is(.glossary > div, .crew-tile, .job-card, .placard, .swatch) { break-inside: avoid }
+  .story :is(.cw-grid, .cw-card) img { max-height: 3.6in; object-fit: contain }
+}

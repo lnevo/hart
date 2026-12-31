@@ -7,36 +7,51 @@
   <meta name="description" content="How AI helps the HART Railroad work toward Master Model Railroader: the NMRA and OPSIG award programs, checklists that keep the score, an operations log, an Electrical package built from the railroad's own records, and the next applications.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
-  <link rel="stylesheet" href="../css/article.css">
-  <link rel="stylesheet" href="../css/ai.css">
+  <link rel="stylesheet" href="../css/theme.css">
+  <link rel="stylesheet" href="../css/article-history.css">
+  <link rel="stylesheet" href="../css/route-article.css">
 </head>
 <body data-page="behind-ai-mmr">
-  <header class="site-header" data-ops-header></header>
-  <main>
-    <article class="feature">
-      <header class="feature-head">
-        <h1>Master Model Railroader</h1>
+  <header class="site-header" data-ops-header data-section-nav="behind-ai"></header>
+  <main id="main" class="full-bleed" tabindex="-1">
+    <header class="article-head">
+      <div class="headline">
+        <nav aria-label="Breadcrumb"><a href="index.html#topics">The Diverging Route</a> <span aria-hidden="true">/</span> <span>Topic 8 of 8</span></nav>
+        <h1 id="topic-title">Master Model Railroader</h1>
         <p class="standfirst">What the NMRA and OPSIG award programs ask for. AI keeps the score, turns the railroad&rsquo;s own records into a claim form and gets the applications ready.</p>
         <p class="byline">The Achievement Program · updated November 2026</p>
-      </header>
+      </div>
+      <div class="cover diagram">
+        <div class="still"><img src="../assets/share/ai-mmr.jpg" width="1200" height="630" fetchpriority="high" alt="" data-webp-widths="320,480,640,960,1200" data-sizes="(max-width: 43rem) calc(100vw - 2.3rem), 46vw"></div>
+      </div>
+    </header>
 
-      <nav class="feature-toc" aria-label="On this page">
-        <h2>On this page</h2>
-        <ol>
-          <li><a href="#score">Keeping the score</a></li>
-          <li><a href="#log">The operations log</a></li>
-          <li><a href="#soq">From layout records to an SOQ</a></li>
-          <li><a href="#apply">Getting the applications ready</a></li>
-        </ol>
+    <div class="reader">
+      <nav class="guide" aria-label="On this page">
+        <div class="guide-title">On this page</div>
+        <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
+        </button>
+        <div id="sections">
+          <a href="#intro">Introduction</a>
+          <a href="#program" data-short="Achievement Program" aria-label="The Achievement Program"><span>The Achievement Program</span></a>
+          <a href="#score">Keeping the score</a>
+          <a href="#log">The operations log</a>
+          <a href="#soq" data-short="Layout records" aria-label="From layout records to an SOQ"><span>From layout records to an SOQ</span></a>
+          <a href="#apply" data-short="Applications" aria-label="Getting the applications ready"><span>Getting the applications ready</span></a>
+        </div>
+        <div class="guide-end">
+          <a class="return" href="#main">Back to top ↑</a>
+          <a href="#topics">Topics ↓</a>
+        </div>
       </nav>
-
-      <div class="feature-body">
-        <section id="intro" aria-label="Introduction">
+      <article class="story" aria-labelledby="topic-title">
+        <section tabindex="-1" id="intro" aria-label="Introduction">
           <p class="lede">Master Model Railroader (MMR) is the NMRA&rsquo;s top award. This page shows how AI built the checklists, the log and the claims from the railroad&rsquo;s own records.</p>
         </section>
 
-        <section id="program" aria-labelledby="h-program">
-          <h2 id="h-program">The Achievement Program</h2>
+        <section tabindex="-1" id="program" aria-labelledby="h-program">
+          <h2 tabindex="-1" id="h-program">The Achievement Program</h2>
           <p>The National Model Railroad Association (NMRA) runs the Achievement Program (AP). It has twelve certificates in four groups:</p>
           <ul>
             <li><b>Equipment:</b> Master Builder – Cars, and Master Builder – Motive Power.</li>
@@ -51,8 +66,8 @@
           <p>In November 2026 HART had none of the twelve yet. Model Railroad Engineer – Electrical was ready for a witness. Chief Dispatcher was more than half done. Author had its first formal point.</p>
         </section>
 
-        <section id="score" aria-labelledby="h-score">
-          <h2 id="h-score"><span class="num">01</span>Keeping the score</h2>
+        <section tabindex="-1" id="score" aria-labelledby="h-score">
+          <h2 tabindex="-1" id="h-score"><span class="num">01</span>Keeping the score</h2>
           <dl class="ai-facts">
             <div><dt>Tool</dt><dd>Claude Code</dd></div>
             <div><dt>When</dt><dd>November 2026</dd></div>
@@ -66,7 +81,7 @@
           <h3 class="ai-sub">What came out</h3>
           <p>An NMRA page lists all twelve certificates, a path to seven across all four groups, and a &ldquo;what to do first&rdquo; list. An OPSIG page does the same toward Ninja. Much of the evidence already existed: 43 detected sections for Electrical, a scale track plan for Civil, and enough website articles to reach the 21-point cap on informal work for Author.</p>
           <div class="ai-verdict">
-            <b>Verdict</b>
+            <h3>Verdict</h3>
             <ul>
               <li><span class="k">Worked well:</span> finding evidence the railroad already had, and linking each claim to the rule and the proof.</li>
               <li><span class="k">Needed me:</span> facts only I know. My memberships, and that A&amp;W is my home club, so its sessions do not count for OPSIG Conductor &amp; Engineer. The first STS session only loaded cars into a new database, so four of the five sessions count toward Host.</li>
@@ -75,8 +90,8 @@
           <p class="ai-see"><b>See it:</b> <a href="../ap/index.html">NMRA Achievement Program</a> · <a href="../ap/opsig.html">OPSIG Achievement Program</a></p>
         </section>
 
-        <section id="log" aria-labelledby="h-log">
-          <h2 id="h-log"><span class="num">02</span>The operations log</h2>
+        <section tabindex="-1" id="log" aria-labelledby="h-log">
+          <h2 tabindex="-1" id="h-log"><span class="num">02</span>The operations log</h2>
           <dl class="ai-facts">
             <div><dt>Tool</dt><dd>Claude Code</dd></div>
             <div><dt>When</dt><dd>November 2026</dd></div>
@@ -89,7 +104,7 @@
           <h3 class="ai-sub">What came out</h3>
           <p>The log shows 34 sessions and 108 hours on other layouts, 81 of them as conductor and engineer. That covers the Chief Dispatcher hours except the 10 needed as dispatcher. Sessions hosted on HART are listed apart, as the record for OPSIG Host.</p>
           <div class="ai-verdict">
-            <b>Verdict</b>
+            <h3>Verdict</h3>
             <ul>
               <li><span class="k">Worked well:</span> one log that both programs read from, with the totals worked out from the entries.</li>
               <li><span class="k">Limit:</span> a few sessions were logged without a month.</li>
@@ -98,8 +113,8 @@
           <p class="ai-see"><b>See it:</b> <a href="../ap/log.html">Operations log</a></p>
         </section>
 
-        <section id="soq" aria-labelledby="h-soq">
-          <h2 id="h-soq"><span class="num">03</span>From layout records to an SOQ</h2>
+        <section tabindex="-1" id="soq" aria-labelledby="h-soq">
+          <h2 tabindex="-1" id="h-soq"><span class="num">03</span>From layout records to an SOQ</h2>
           <dl class="ai-facts">
             <div><dt>Tool</dt><dd>Claude Code</dd></div>
             <div><dt>When</dt><dd>November 2026</dd></div>
@@ -113,7 +128,7 @@
           <h3 class="ai-sub">What came out</h3>
           <p>The Electrical SOQ package was submitted on 15 November 2026 and the witness has signed.</p>
           <div class="ai-verdict">
-            <b>Verdict</b>
+            <h3>Verdict</h3>
             <ul>
               <li><span class="k">Worked well:</span> turning the railroad&rsquo;s own documents into the program&rsquo;s format, with drawings redrawn from the data when a fact changes.</li>
               <li><span class="k">Needed me:</span> checking the drawings against the real wiring. The first frog drawing had the gaps on the wrong rails, and the crossover rails were not parallel. I also corrected how the feeders pass through each detector.</li>
@@ -122,8 +137,8 @@
           <p class="ai-see"><b>See it:</b> <a href="../ap/index.html#electrical">Electrical checklist</a> · <a href="https://github.com/lnevo/hart/blob/main/docs/ap/electrical/MRE-Electrical-SOQ.pdf">SOQ package (PDF on GitHub)</a></p>
         </section>
 
-        <section id="apply" aria-labelledby="h-apply">
-          <h2 id="h-apply"><span class="num">04</span>Getting the applications ready</h2>
+        <section tabindex="-1" id="apply" aria-labelledby="h-apply">
+          <h2 tabindex="-1" id="h-apply"><span class="num">04</span>Getting the applications ready</h2>
           <dl class="ai-facts">
             <div><dt>Tool</dt><dd>Claude Code</dd></div>
             <div><dt>When</dt><dd>November 2026</dd></div>
@@ -143,7 +158,7 @@
           </ul>
           <p>Civil is planned into the main level, where three hand-laid turnouts can be built in.</p>
           <div class="ai-verdict">
-            <b>Verdict</b>
+            <h3>Verdict</h3>
             <ul>
               <li><span class="k">Worked well:</span> a next step listed for every certificate.</li>
               <li><span class="k">Needed me:</span> everything people judge. The signatures, the witnesses, the contacts and the models themselves stay mine.</li>
@@ -152,15 +167,26 @@
           <p class="ai-see"><b>See it:</b> <a href="../ap/index.html#path">A path to seven</a> · <a href="../ap/opsig.html#dashboard">Toward Ninja</a></p>
         </section>
 
-        <nav class="ai-pager" aria-label="Topics">
-          <a href="workshop.html">&larr; The workshop</a>
+        <nav class="ai-pager" id="topics" aria-label="Topics" tabindex="-1">
+          <div class="guide-title">Topics</div>
+          <ol>
+            <li><a href="research.html">Prototype research</a></li>
+            <li><a href="construction.html">Construction</a></li>
+            <li><a href="electronics.html">Electronics</a></li>
+            <li><a href="control.html">Control &amp; signals</a></li>
+            <li><a href="operations.html">Operations</a></li>
+            <li><a href="locomotives.html">Locomotives</a></li>
+            <li><a href="workshop.html" rel="prev">&larr; The workshop</a></li>
+            <li><span aria-current="page">Master Model Railroader</span></li>
+          </ol>
           <a href="index.html">All topics &rarr;</a>
         </nav>
-      </div>
-    </article>
+      </article>
+    </div>
   </main>
   <footer class="site-footer" data-ops-footer></footer>
   <script src="../js/nav.js" defer></script>
   <script src="../js/ai-topic.js" defer></script>
+  <script src="../js/article-history.js" defer></script>
 </body>
 </html>

@@ -28,7 +28,7 @@ PAGE = LP.render(LEVELS)[0]
 
 
 def text_of(html):
-    body = html[html.index('<div class="feature-body lv">') :]
+    body = html[html.index('<article class="story"') :]
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", re.sub(r"<svg.*?</svg>", "", body, flags=re.S)))
 
 
@@ -43,7 +43,7 @@ class TheArticle(unittest.TestCase):
         self.assertEqual(LP.drawn_levels(meta), ["lower", "main"])
         self.assertNotIn('id="upper"', html)
         for anchor, level in (("staging", "lower"), ("main", "main")):
-            found = re.search(r'<section id="%s">(.*?)</section>' % anchor, html, re.S)
+            found = re.search(r'<section id="%s"[^>]*>(.*?)</section>' % anchor, html, re.S)
             assert found is not None, f"the article has no {level} section"
             sec = found.group(1)
             self.assertEqual(len(re.findall(r'<text class="tl"', sec)), meta["levels"][level]["switches"])
@@ -51,7 +51,7 @@ class TheArticle(unittest.TestCase):
 
     def test_no_switch_label_or_scale_bar_touches_a_track_or_another_label(self) -> None:
         for level in ("staging", "main"):
-            found = re.search(r'<section id="%s">.*?(<svg.*?</svg>)' % level, PAGE, re.S)
+            found = re.search(r'<section id="%s"[^>]*>.*?(<svg.*?</svg>)' % level, PAGE, re.S)
             assert found is not None, f"the article has no {level} drawing"
             svg = ElementTree.fromstring(found.group(1))
             boxes = [[float(r.get(k, 0)) for k in ("x", "y", "width", "height")] for r in svg.iter("rect")]

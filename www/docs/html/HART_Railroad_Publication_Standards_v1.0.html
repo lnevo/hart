@@ -7,99 +7,138 @@
   <meta name="description" content="HART Railroad Publication Standards Manual, version 1.0: page sizes, visual style, the publication block, publication numbers, dates and writing style for the railroad's operating documents.">
   <link rel="stylesheet" href="../../css/ops.css">
   <script src="../../js/theme.js"></script>
+  <link rel="stylesheet" href="../../css/theme.css" media="screen">
+  <link rel="stylesheet" href="../../css/article-history.css" media="screen">
+  <link rel="stylesheet" href="../../css/backshop.css" media="screen">
+  <link rel="stylesheet" href="../../css/reference.css" media="screen">
   <style>
-    .prose h2[id] { scroll-margin-top: 6rem; }
+    @media print {
+      main.standards-page { padding: 0; }
+      .standards-page :is(.headline nav, .contents, .return, .step) { display: none; }
+      .standards-page .guide #sections { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1.2rem; }
+      .standards-page .guide a { display: inline-block; padding: .25rem .4rem; }
+    }
   </style>
 </head>
 <body>
-  <header class="site-header" data-ops-header></header>
-  <main>
-    <div class="page-head">
-      <h1>Publication Standards Manual</h1>
-      <p class="section-note">HART Railroad · Office of the Superintendent · Neville Island Operations · Version 1.0</p>
+  <header class="site-header" data-ops-header data-section-nav="operators"></header>
+  <main id="main" class="full-bleed standards-page" tabindex="-1">
+    <div class="article-head reference-head">
+      <div class="headline">
+        <nav aria-label="Breadcrumb"><a href="../../docs/index.html">Documents</a></nav>
+        <h1>Publication Standards Manual</h1>
+        <p class="section-note">HART Railroad · Office of the Superintendent · Neville Island Operations · Version 1.0</p>
+      </div>
     </div>
+    <div class="reader reference">
 
-      <nav class="jump" aria-label="On this page">
-        <p class="jump-label">On this page</p>
-        <ul>
-          <li><a href="#purpose">Purpose</a></li>
-          <li><a href="#organization">Organization</a></li>
-          <li><a href="#sizes">Publication sizes</a></li>
-          <li><a href="#visual-style">Visual style</a></li>
-          <li><a href="#pub-block">Publication block</a></li>
-          <li><a href="#numbering">Publication numbering</a></li>
-          <li><a href="#dates">Dates</a></li>
-          <li><a href="#writing-style">Writing style</a></li>
-          <li><a href="#philosophy">Document philosophy</a></li>
-        </ul>
+      <nav class="guide" aria-label="On this page">
+        <p class="guide-title jump-label">On this page</p>
+        <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
+        </button>
+        <div id="sections">
+          <a href="#purpose">Purpose</a>
+          <a href="#organization">Organization</a>
+          <a href="#sizes">Publication sizes</a>
+          <a href="#visual-style">Visual style</a>
+          <a href="#pub-block">Publication block</a>
+          <a href="#numbering">Publication numbering</a>
+          <a href="#dates">Dates</a>
+          <a href="#writing-style">Writing style</a>
+          <a href="#philosophy">Document philosophy</a>
+        </div>
+        <a class="return" href="#main">Back to top ↑</a>
       </nav>
-    <article class="prose">
-      <h2 id="purpose">Purpose</h2>
-      <p>These standards define the visual identity and publication conventions for official HART Railroad operating documents.</p>
+      <div class="story standards-document">
+        <article class="prose">
+        <section aria-labelledby="purpose">
+          <h2 id="purpose" tabindex="-1">Purpose</h2>
+          <p>These standards define the visual identity and publication conventions for official HART Railroad operating documents.</p>
+        </section>
 
-      <h2 id="organization">Organization</h2>
-      <ul>
-        <li>HART Railroad</li>
-        <li>Pittsburgh &amp; Chartiers Valley Division</li>
-        <li>Neville Island Operations</li>
-        <li>Issuing Authority: Office of the Superintendent</li>
-      </ul>
+        <section aria-labelledby="organization">
+          <h2 id="organization" tabindex="-1">Organization</h2>
+          <ul>
+            <li>HART Railroad</li>
+            <li>Pittsburgh &amp; Chartiers Valley Division</li>
+            <li>Neville Island Operations</li>
+            <li>Issuing Authority: Office of the Superintendent</li>
+          </ul>
+        </section>
 
-      <h2 id="sizes">Publication sizes</h2>
-      <ul>
-        <li>Employee Timetables: Letter (8.5x11), landscape, tri-fold</li>
-        <li>Industry Guides: 5x8</li>
-        <li>Train Information Cards: 5x8</li>
-        <li>Dispatcher Forms: Letter</li>
-        <li>Yardmaster Procedures: Letter</li>
-        <li>Bulletins / Notices: Letter</li>
-      </ul>
+        <section aria-labelledby="sizes">
+          <h2 id="sizes" tabindex="-1">Publication sizes</h2>
+          <ul>
+            <li>Employee Timetables: Letter (8.5x11), landscape, tri-fold</li>
+            <li>Industry Guides: 5x8</li>
+            <li>Train Information Cards: 5x8</li>
+            <li>Dispatcher Forms: Letter</li>
+            <li>Yardmaster Procedures: Letter</li>
+            <li>Bulletins / Notices: Letter</li>
+          </ul>
+        </section>
 
-      <h2 id="visual-style">Visual style</h2>
-      <ul>
-        <li>Warm cream paper background</li>
-        <li>Typography-driven layout</li>
-        <li>Minimal graphics</li>
-        <li>Heavy horizontal rules</li>
-        <li>No spreadsheet-style grids unless operationally necessary</li>
-        <li>Clean, professional railroad appearance</li>
-      </ul>
+        <section aria-labelledby="visual-style">
+          <h2 id="visual-style" tabindex="-1">Visual style</h2>
+          <ul>
+            <li>Warm cream paper background</li>
+            <li>Typography-driven layout</li>
+            <li>Minimal graphics</li>
+            <li>Heavy horizontal rules</li>
+            <li>No spreadsheet-style grids unless operationally necessary</li>
+            <li>Clean, professional railroad appearance</li>
+          </ul>
+        </section>
 
-      <h2 id="pub-block">Publication block</h2>
-      <p>Office of the Superintendent<br>Neville Island Operations</p>
-      <p>Publication &lt;ID&gt;<br>Effective &lt;Date&gt;<br>Revision &lt;Letter&gt;</p>
-      <p>Official Publication</p>
+        <section aria-labelledby="pub-block">
+          <h2 id="pub-block" tabindex="-1">Publication block</h2>
+          <p>Office of the Superintendent<br>Neville Island Operations</p>
+          <p>Publication &lt;ID&gt;<br>Effective &lt;Date&gt;<br>Revision &lt;Letter&gt;</p>
+          <p>Official Publication</p>
+        </section>
 
-      <h2 id="numbering">Publication numbering</h2>
-      <ul>
-        <li>TT = Employee Timetables</li>
-        <li>TI = Train Instructions</li>
-        <li>SI = Special Instructions</li>
-        <li>YM = Yardmaster</li>
-        <li>DS = Dispatcher</li>
-        <li>IN = Industry Guides</li>
-        <li>FR = Forms &amp; Records</li>
-        <li>HB = Employee Handbook</li>
-        <li>EQ = Equipment</li>
-      </ul>
+        <section aria-labelledby="numbering">
+          <h2 id="numbering" tabindex="-1">Publication numbering</h2>
+          <ul>
+            <li>TT = Employee Timetables</li>
+            <li>TI = Train Instructions</li>
+            <li>SI = Special Instructions</li>
+            <li>YM = Yardmaster</li>
+            <li>DS = Dispatcher</li>
+            <li>IN = Industry Guides</li>
+            <li>FR = Forms &amp; Records</li>
+            <li>HB = Employee Handbook</li>
+            <li>EQ = Equipment</li>
+          </ul>
+        </section>
 
-      <h2 id="dates">Dates</h2>
-      <p>Operational documents use their actual issue date.</p>
-      <p>Historical or thematic documents should use dates appropriate to the railroad's early-2000s to mid-2010s era (December 2000 to 2016).</p>
+        <section aria-labelledby="dates">
+          <h2 id="dates" tabindex="-1">Dates</h2>
+          <p>Operational documents use their actual issue date.</p>
+          <p>Historical or thematic documents should use dates appropriate to the railroad's early-2000s to mid-2010s era (December 2000 to 2016).</p>
+        </section>
 
-      <h2 id="writing-style">Writing style</h2>
-      <ul>
-        <li>Write as an operating railroad.</li>
-        <li>Use directive language (Employees must..., Train crews will...).</li>
-        <li>Avoid conversational wording.</li>
-      </ul>
+        <section aria-labelledby="writing-style">
+          <h2 id="writing-style" tabindex="-1">Writing style</h2>
+          <ul>
+            <li>Write as an operating railroad.</li>
+            <li>Use directive language (Employees must..., Train crews will...).</li>
+            <li>Avoid conversational wording.</li>
+          </ul>
+        </section>
 
-      <h2 id="philosophy">Document philosophy</h2>
-      <p>Every publication should answer the question: 'Would a railroad have actually printed this?' If not, redesign it until it feels authentic.</p>
-    </article>
+        <section aria-labelledby="philosophy">
+          <h2 id="philosophy" tabindex="-1">Document philosophy</h2>
+          <p>Every publication should answer the question: 'Would a railroad have actually printed this?' If not, redesign it until it feels authentic.</p>
+        </section>
+        </article>
+      </div>
+    </div>
   </main>
   <footer class="site-footer" data-ops-footer></footer>
   <script src="../../js/nav.js"></script>
+  <script src="../../js/article-history.js"></script>
   <script>HARTOps.mountChrome("docs-standards").catch(function (e) { console.error(e); });</script>
 </body>
 </html>

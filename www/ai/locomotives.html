@@ -7,35 +7,49 @@
   <meta name="description" content="How AI helped with the HART Railroad's locomotives: the roster on every throttle, matching roster photos, and speed matching CSX 2121 and 2738 so they can run as a pair.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
-  <link rel="stylesheet" href="../css/article.css">
-  <link rel="stylesheet" href="../css/ai.css">
+  <link rel="stylesheet" href="../css/theme.css">
+  <link rel="stylesheet" href="../css/article-history.css">
+  <link rel="stylesheet" href="../css/route-article.css">
 </head>
 <body data-page="behind-ai-locomotives">
-  <header class="site-header" data-ops-header></header>
-  <main>
-    <article class="feature">
-      <header class="feature-head">
-        <h1>Locomotives</h1>
+  <header class="site-header" data-ops-header data-section-nav="behind-ai"></header>
+  <main id="main" class="full-bleed" tabindex="-1">
+    <header class="article-head">
+      <div class="headline">
+        <nav aria-label="Breadcrumb"><a href="index.html#topics">The Diverging Route</a> <span aria-hidden="true">/</span> <span>Topic 6 of 8</span></nav>
+        <h1 id="topic-title">Locomotives</h1>
         <p class="standfirst">Each locomotive is listed in several places that do not share data. Two locomotives must also run at the same speed before they can work as a pair.</p>
         <p class="byline">Locomotives · updated November 2026</p>
-      </header>
+      </div>
+      <div class="cover">
+        <div class="still"><img src="../assets/share/ai-clinic.jpg" width="1200" height="630" fetchpriority="high" alt="" data-webp-widths="320,480,640,960,1200" data-sizes="(max-width: 43rem) 100vw, 52vw"></div>
+      </div>
+    </header>
 
-      <nav class="feature-toc" aria-label="On this page">
-        <h2>On this page</h2>
-        <ol>
-          <li><a href="#roster">The roster on the throttle</a></li>
-          <li><a href="#photos">Roster photos</a></li>
-          <li><a href="#speed">Speed matching</a></li>
-        </ol>
+    <div class="reader">
+      <nav class="guide" aria-label="On this page">
+        <div class="guide-title">On this page</div>
+        <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
+        </button>
+        <div id="sections">
+          <a href="#intro">Introduction</a>
+          <a href="#roster" data-short="Throttle roster" aria-label="The roster on the throttle"><span>The roster on the throttle</span></a>
+          <a href="#photos">Roster photos</a>
+          <a href="#speed">Speed matching</a>
+        </div>
+        <div class="guide-end">
+          <a class="return" href="#main">Back to top ↑</a>
+          <a href="#topics">Topics ↓</a>
+        </div>
       </nav>
-
-      <div class="feature-body">
-        <section id="intro" aria-label="Introduction">
+      <article class="story" aria-labelledby="topic-title">
+        <section tabindex="-1" id="intro" aria-label="Introduction">
           <p class="lede">This page covers three jobs: a throttle that lists every locomotive by name, photos that look like a set, and two locomotives matched in speed.</p>
         </section>
 
-        <section id="roster" aria-labelledby="h-roster">
-          <h2 id="h-roster"><span class="num">01</span>The roster on the throttle</h2>
+        <section tabindex="-1" id="roster" aria-labelledby="h-roster">
+          <h2 tabindex="-1" id="h-roster"><span class="num">01</span>The roster on the throttle</h2>
           <dl class="ai-facts">
             <div><dt>Tool</dt><dd>Claude</dd></div>
             <div><dt>When</dt><dd>November 2026</dd></div>
@@ -56,7 +70,7 @@
             <li>The script that copies the roster to a second computer reported success for a while and delivered nothing. The files were packed with absolute paths. Now the copy checks the files afterwards and stops with an error if one is missing.</li>
           </ul>
           <div class="ai-verdict">
-            <b>Verdict</b>
+            <h3>Verdict</h3>
             <ul>
               <li><span class="k">Worked well:</span> a script inside JMRI that creates the missing command-station trains and copies the roster into them.</li>
               <li><span class="k">Lesson:</span> a script that says it worked is not proof. Check the result at the far end.</li>
@@ -65,8 +79,8 @@
           <p class="ai-see"><b>See it:</b> <a href="https://github.com/lnevo/jmri-cs105-roster-sync">jmri-cs105-roster-sync on GitHub</a></p>
         </section>
 
-        <section id="photos" aria-labelledby="h-photos">
-          <h2 id="h-photos"><span class="num">02</span>Roster photos</h2>
+        <section tabindex="-1" id="photos" aria-labelledby="h-photos">
+          <h2 tabindex="-1" id="h-photos"><span class="num">02</span>Roster photos</h2>
           <dl class="ai-facts">
             <div><dt>Tool</dt><dd>Claude</dd></div>
             <div><dt>When</dt><dd>November 2026</dd></div>
@@ -79,7 +93,7 @@
           <h3 class="ai-sub">What came out</h3>
           <p>Thirteen locomotives have a photo in the roster, installed on every computer. The newest are on the site too.</p>
           <div class="ai-verdict">
-            <b>Verdict</b>
+            <h3>Verdict</h3>
             <ul>
               <li><span class="k">Worked well:</span> the photos look consistent once the style was fixed.</li>
               <li><span class="k">Needed me:</span> the style. The car-photo tool, tried first, cropped too tight, tilted a level photo and blew out the exposure. A pure white backdrop was rejected. I approve the sheet before anything is recorded.</li>
@@ -88,8 +102,8 @@
           <p class="ai-see"><b>See it:</b> <a href="../photos/index.html#rolling-stock">Rolling stock photos</a></p>
         </section>
 
-        <section id="speed" aria-labelledby="h-speed">
-          <h2 id="h-speed"><span class="num">03</span>Speed matching</h2>
+        <section tabindex="-1" id="speed" aria-labelledby="h-speed">
+          <h2 tabindex="-1" id="h-speed"><span class="num">03</span>Speed matching</h2>
           <dl class="ai-facts">
             <div><dt>Tool</dt><dd>Claude</dd></div>
             <div><dt>When</dt><dd>November 2026</dd></div>
@@ -102,7 +116,7 @@
           <h3 class="ai-sub">What came out</h3>
           <p>2738 now runs within 4 per cent of 2121 from step 24 up, in both directions. The two stop together. The pair is ready to be tried coupled.</p>
           <div class="ai-verdict">
-            <b>Verdict</b>
+            <h3>Verdict</h3>
             <ul>
               <li><span class="k">Worked well:</span> hours of repeatable measuring with nobody at the throttle, and one trim setting that matched both directions.</li>
               <li><span class="k">Be honest about:</span> the slowest steps stay apart. The coupled stop test has not run cleanly.</li>
@@ -111,15 +125,25 @@
           <a class="ai-linkcard" href="speed-runs.html"><b>Read the article: speed matching CSX 2121 and 2738 &rarr;</b>The results, the method and every recorded run.</a>
         </section>
 
-        <nav class="ai-pager" aria-label="Topics">
-          <a href="operations.html">&larr; Operations</a>
-          <a href="workshop.html">The workshop &rarr;</a>
+        <nav class="ai-pager" id="topics" aria-label="Topics" tabindex="-1">
+          <div class="guide-title">Topics</div>
+          <ol>
+            <li><a href="research.html">Prototype research</a></li>
+            <li><a href="construction.html">Construction</a></li>
+            <li><a href="electronics.html">Electronics</a></li>
+            <li><a href="control.html">Control &amp; signals</a></li>
+            <li><a href="operations.html" rel="prev">&larr; Operations</a></li>
+            <li><span aria-current="page">Locomotives</span></li>
+            <li><a href="workshop.html" rel="next">The workshop &rarr;</a></li>
+            <li><a href="mmr.html">Master Model Railroader</a></li>
+          </ol>
         </nav>
-      </div>
-    </article>
+      </article>
+    </div>
   </main>
   <footer class="site-footer" data-ops-footer></footer>
   <script src="../js/nav.js" defer></script>
   <script src="../js/ai-topic.js" defer></script>
+  <script src="../js/article-history.js" defer></script>
 </body>
 </html>

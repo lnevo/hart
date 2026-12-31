@@ -7,44 +7,55 @@
   <meta name="description" content="STL Studio is a free block editor for the logic inside an RR-CirKits Tower LCC+Q node. This page covers what the node and STL are, why typing STL is hard, and how the editor works.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
-  <link rel="stylesheet" href="../css/article.css">
+  <link rel="stylesheet" href="../css/theme.css">
+  <link rel="stylesheet" href="../css/article-history.css">
+  <link rel="stylesheet" href="../css/backshop.css">
 </head>
 <body>
-  <header class="site-header" data-ops-header></header>
-  <main>
-    <article class="feature">
-      <header class="feature-head">
+  <header class="site-header" data-ops-header data-section-nav="behind"></header>
+  <main id="main" class="full-bleed" tabindex="-1">
+    <header class="article-head">
+      <div class="headline">
+        <nav aria-label="Breadcrumb"><a href="../behind/index.html">Backshop</a> <span aria-hidden="true">/</span> <a href="../behind/index.html#tools">Tools</a></nav>
         <h1>STL Studio: Tower LCC+Q logic with blocks</h1>
-        <p class="standfirst">A free web editor for the logic inside an RR-CirKits Tower LCC+Q. You snap blocks together, and it writes the exact text the node needs.</p>
+        <p>A free web editor for the logic inside an RR-CirKits Tower LCC+Q. You snap blocks together, and it writes the exact text the node needs.</p>
         <p class="byline">The workshop · October 2026</p>
-      </header>
-
-      <nav class="feature-toc" aria-label="On this page">
-        <h2>On this page</h2>
-        <ol>
-          <li><a href="#tower">A node that can think</a></li>
-          <li><a href="#stl">STL in one minute</a></li>
-          <li><a href="#hard">Why typing it is hard</a></li>
-          <li><a href="#studio">How STL Studio works</a></li>
-          <li><a href="#hart">Why it's here</a></li>
-          <li><a href="#references">References</a></li>
-        </ol>
+      </div>
+      <figure class="cover blocks">
+        <div class="still"><img fetchpriority="high" src="../assets/share/library-stl-studio-article.jpg" width="1200" height="630" alt="The STL Studio editor with a column of coloured logic blocks on a dotted grid." data-webp-widths="320,480,640,960,1280" data-sizes="(max-width: 43rem) 100vw, (max-width: 60rem) 50vw, 52vw"></div>
+      </figure>
+    </header>
+    <div class="reader manual">
+      <nav class="guide" id="page-jump" aria-label="On this page">
+        <div class="guide-title">On this page</div>
+        <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
+        </button>
+        <div id="sections">
+          <a href="#intro">Introduction</a>
+          <a href="#tower" data-short="The node" aria-label="A node that can think"><span>A node that can think</span></a>
+          <a href="#stl">STL in one minute</a>
+          <a href="#hard" data-short="Typing STL" aria-label="Why typing it is hard"><span>Why typing it is hard</span></a>
+          <a href="#studio" data-short="STL Studio" aria-label="How STL Studio works"><span>How STL Studio works</span></a>
+          <a href="#hart">Why it's here</a>
+          <a href="#references">References</a>
+        </div>
+        <a class="return" href="#main">Back to top ↑</a>
       </nav>
-
-      <div class="feature-body">
-        <section id="intro" aria-label="Introduction">
+      <article class="story" aria-label="STL Studio: Tower LCC+Q logic with blocks">
+        <section tabindex="-1" id="intro" aria-label="Introduction">
           <p class="lede">STL Studio is a free web tool I built for the LCC and model-railroad community. It makes the logic inside an RR-CirKits Tower LCC+Q node easier to write. HART does not use Tower nodes today.</p>
-          <blockquote class="pull"><p>Drag the logic together, read it in plain English, then paste it into the node.</p></blockquote>
+          <blockquote class="saying"><p>Drag the logic together, read it in plain English, then paste it into the node.</p></blockquote>
         </section>
 
-        <section id="tower" aria-labelledby="h-tower">
-          <h2 id="h-tower"><span class="num">01</span>A node that can think</h2>
+        <section tabindex="-1" id="tower" aria-labelledby="h-tower">
+          <h2 tabindex="-1" id="h-tower"><span class="num">01</span>A node that can think</h2>
           <p>LCC (Layout Command Control) is the NMRA's standard for layout control networks. Devices on the network send short messages called <em>events</em>, such as "block 4 occupied" or "show Approach." The Tower LCC+Q from RR-CirKits is an LCC node with 16 input/output lines. It also has a small built-in logic engine, like the controllers (PLCs) that run factory equipment.</p>
           <p>The logic engine can listen for events, combine them, and send new ones. It can run a signal, a crossing flasher, or an interlocking rule ("don't clear this signal if the switch is against it") inside the node, with no computer involved.</p>
         </section>
 
-        <section id="stl" aria-labelledby="h-stl">
-          <h2 id="h-stl"><span class="num">02</span>STL in one minute</h2>
+        <section tabindex="-1" id="stl" aria-labelledby="h-stl">
+          <h2 tabindex="-1" id="h-stl"><span class="num">02</span>STL in one minute</h2>
           <p>The node is programmed in STL, short for Statement List. It is part of the Siemens S7 language for industrial controllers. It handles only on/off values, with no math and no counting. That is enough for signals and interlocking.</p>
           <p>Every item is an on/off bit with a short name:</p>
           <ul>
@@ -55,14 +66,14 @@
             <li><b>T</b>: timers, T0 to T63</li>
           </ul>
           <p>Each line is one step. The node carries one true/false "result" from line to line. This stop signal is from the STL Studio help:</p>
-<pre>O   I0.0    // block occupied
+          <pre class="tree" role="region" tabindex="0" aria-labelledby="h-stl">O   I0.0    // block occupied
 ON  I0.1    // OR switch lever not in position
 =   Q1.0    // show Stop</pre>
           <p>It reads: "If the block is occupied, or the lever is not set, turn on Stop."</p>
         </section>
 
-        <section id="hard" aria-labelledby="h-hard">
-          <h2 id="h-hard"><span class="num">03</span>Why typing it is hard</h2>
+        <section tabindex="-1" id="hard" aria-labelledby="h-hard">
+          <h2 tabindex="-1" id="h-hard"><span class="num">03</span>Why typing it is hard</h2>
           <p>STL looks simple, but it has four traps.</p>
           <div class="aside-box">
             <h3>Common traps</h3>
@@ -76,11 +87,11 @@ ON  I0.1    // OR switch lever not in position
           <p>One wrong letter gives a wrong signal. You may not see it until a train is sitting at it.</p>
         </section>
 
-        <section id="studio" aria-labelledby="h-studio">
-          <h2 id="h-studio"><span class="num">04</span>How STL Studio works</h2>
+        <section tabindex="-1" id="studio" aria-labelledby="h-studio">
+          <h2 tabindex="-1" id="h-studio"><span class="num">04</span>How STL Studio works</h2>
           <p>STL Studio runs in a web browser with nothing to install. It uses Blockly, the same snap-together blocks as Scratch.</p>
-          <figure>
-            <img src="../assets/behind/stl-studio/stl-studio-editor.png" alt="STL Studio: block categories on the left, a stack of colored blocks in the middle such as 'Check I0.4 is ON (OR)' and 'Apply result to Q0.2', and the generated STL with a memory-used bar on the right" width="1400" height="600" loading="lazy">
+          <figure class="plate">
+            <a href="../assets/behind/stl-studio/stl-studio-editor.png"><img src="../assets/behind/stl-studio/stl-studio-editor.png" alt="STL Studio: block categories on the left, a stack of colored blocks in the middle such as 'Check I0.4 is ON (OR)' and 'Apply result to Q0.2', and the generated STL with a memory-used bar on the right" width="1400" height="600" loading="lazy"></a>
             <figcaption><strong>The editor</strong> with the built-in example loaded. The blocks are on the left and center. The STL they make, and how much of the node's memory it uses, is on the right.</figcaption>
           </figure>
           <ol class="step-list">
@@ -101,48 +112,32 @@ ON  I0.1    // OR switch lever not in position
           <p>It can also download the logic, inputs, outputs and track circuits as CSV files for JMRI.</p>
         </section>
 
-        <section id="hart" aria-labelledby="h-hart">
-          <h2 id="h-hart"><span class="num">05</span>Why it's here</h2>
+        <section tabindex="-1" id="hart" aria-labelledby="h-hart">
+          <h2 tabindex="-1" id="h-hart"><span class="num">05</span>Why it's here</h2>
           <p>STL Studio is not part of the railroad's control system, and there are no Tower LCC+Q nodes on the layout. Small radio nodes under the benchwork light the signal lamps. JMRI decides what each signal shows. The dispatcher works the CATS panel (see <a href="../behind/signals.html">How the signals work</a>).</p>
           <p>I built STL Studio for modelers whose signals and interlockings run on Tower nodes. It is free and open source. Send feedback through GitHub.</p>
         </section>
 
-        <section id="references" aria-labelledby="h-refs">
-          <h2 id="h-refs"><span class="num">Notes</span>References</h2>
-          <ol class="refs">
-            <li id="ref-1">STL Studio (live app). <a href="https://lnevo.github.io/stl-studio">lnevo.github.io/stl-studio</a></li>
-            <li id="ref-2">STL Studio source (GitHub). <a href="https://github.com/lnevo/stl-studio">github.com/lnevo/stl-studio</a></li>
-            <li id="ref-3">RR-CirKits. <cite>Tower LCC+Q manual.</cite> <a href="https://www.rr-cirkits.com/">rr-cirkits.com</a></li>
-            <li id="ref-4">JMRI OpenLCB STL Editor help. <a href="https://www.jmri.org/help/en/package/jmri/jmrix/openlcb/swing/stleditor/StlEditorPane.shtml">jmri.org</a></li>
+        <section tabindex="-1" id="references" aria-labelledby="h-refs">
+          <h2 tabindex="-1" id="h-refs"><span class="num">Notes</span>References</h2>
+          <ol class="src">
+            <li tabindex="-1" id="ref-1">STL Studio (live app). <a href="https://lnevo.github.io/stl-studio">lnevo.github.io/stl-studio</a></li>
+            <li tabindex="-1" id="ref-2">STL Studio source (GitHub). <a href="https://github.com/lnevo/stl-studio">github.com/lnevo/stl-studio</a></li>
+            <li tabindex="-1" id="ref-3">RR-CirKits. <cite>Tower LCC+Q manual.</cite> <a href="https://www.rr-cirkits.com/">rr-cirkits.com</a></li>
+            <li tabindex="-1" id="ref-4">JMRI OpenLCB STL Editor help. <a href="https://www.jmri.org/help/en/package/jmri/jmrix/openlcb/swing/stleditor/StlEditorPane.shtml">jmri.org</a></li>
           </ol>
-          <p class="feature-more">More: <a href="../behind/signals.html">How the signals work</a> · <a href="../behind/bridge.html">Electronics &amp; the bridge</a> · <a href="../behind/index.html">Backshop</a></p>
+          <p class="link-line">More: <a href="../behind/signals.html">How the signals work</a> · <a href="../behind/bridge.html">Electronics &amp; the bridge</a> · <a href="../behind/index.html">Backshop</a></p>
         </section>
-      </div>
-    </article>
+      </article>
+    </div>
   </main>
   <footer class="site-footer" data-ops-footer></footer>
   <script src="../js/nav.js"></script>
+  <script src="../js/article-history.js"></script>
   <script>
     document.addEventListener("DOMContentLoaded", function () {
       HARTOps.mountChrome("behind-stl").catch(function (err) {
         console.error(err);
-      });
-
-      // Mark the contents entry for the section being read.
-      var links = Array.prototype.slice.call(document.querySelectorAll(".feature-toc a"));
-      if (!("IntersectionObserver" in window) || !links.length) return;
-      var byId = {};
-      links.forEach(function (a) { byId[a.getAttribute("href").slice(1)] = a; });
-      var observer = new IntersectionObserver(function (entries) {
-        entries.forEach(function (e) {
-          if (!e.isIntersecting || !byId[e.target.id]) return;
-          links.forEach(function (a) { a.removeAttribute("aria-current"); });
-          byId[e.target.id].setAttribute("aria-current", "true");
-        });
-      }, { rootMargin: "-20% 0px -70% 0px" });
-      Object.keys(byId).forEach(function (id) {
-        var el = document.getElementById(id);
-        if (el) observer.observe(el);
       });
     });
   </script>

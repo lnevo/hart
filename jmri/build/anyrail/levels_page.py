@@ -72,8 +72,9 @@ class Sections(NamedTuple):
     """The article's parts, in page order."""
 
     intro: str
-    levels: dict[str, str]  # {level: its text}, lowest first; the timed lengths follow the lowest
+    levels: dict[str, str]
     helix: str  # "" for a plan with no helix: the page leaves it out
+    lengths: list[tuple[str, str, str]]
 
 
 def height_text(cm: float) -> str:
@@ -325,17 +326,17 @@ def level_text(meta: Meta, level: str, fig: str) -> str:
     )
 
 
-def lengths_text(plan: str, loop: list[TimedRow], run: list[TimedRow], notes: Mapping[str, str]) -> str:
+def lengths_text(
+    plan: str, loop: list[TimedRow], run: list[TimedRow], notes: Mapping[str, str]
+) -> list[tuple[str, str, str]]:
     laps = laps_note(loop)
     loop_plan = loop_fit_plan((r.name for r in loop), notes)
     loco, run_name, slow, fast = run_passes((r.name for r in run), notes)
-    return (
-        "<h3>Plan lengths and timed lengths</h3>"
+    intro = (
         "<p>The lower level is drawn and signalled on the plan&rsquo;s lengths. JMRI holds a timed length for the blocks a loco was timed over and the plan length for the rest. "
         "The test loop was timed over %s with each block taken as its share of the loop, fitted to the turnout positions of plan %s. "
         "%s timed the %s run on two passes at different speeds (steps %s and %s). "
         "The loop blocks add up to %s in timed against %s in on plan %s.</p>"
-        '<h3>Test loop</h3><p class="muted">Inches, in the order a loco runs the loop from %s. &plusmn; is the spread over the laps.</p>'
         % (
             laps,
             loop_plan,
@@ -346,12 +347,17 @@ def lengths_text(plan: str, loop: list[TimedRow], run: list[TimedRow], notes: Ma
             format(sum(r.timed_in for r in loop), ",.1f"),
             format(sum(r.plan_in for r in loop), ",.1f"),
             plan,
-            LOOP_START.removeprefix("OS "),
         )
-        + length_table(loop, "Loop total")
-        + f"<h3>{run_name} run</h3>"
-        + length_table(run)
     )
+    loop_note = (
+        '<p class="muted">Inches, in the order a loco runs the loop from %s. &plusmn; is the spread over the laps.</p>'
+        % LOOP_START.removeprefix("OS ")
+    )
+    return [
+        ("lengths", "Plan lengths and timed lengths", intro),
+        ("test-loop", "Test loop", loop_note + length_table(loop, "Loop total")),
+        ("switch-run", f"{run_name} run", length_table(run)),
+    ]
 
 
 def helix_rise(meta: Meta, joins: tuple[str, str], rows: list[HelixRow]) -> str:
@@ -418,8 +424,7 @@ def sections(levels: Path, meta: Meta) -> Sections:
     text = {level: level_text(meta, level, fig) for level, fig in figures(levels, meta).items()}
     loop, run = timed_groups(blocks, measured)
     notes = {name: m.note for name, m in measured.items()}
-    text[drawn_levels(meta)[0]] += lengths_text(meta["plan"], loop, run, notes)
-    return Sections(intro=intro_text(meta), levels=text, helix=helix_text(meta, helix))
+    return Sections(intro_text(meta), text, helix_text(meta, helix), lengths_text(meta["plan"], loop, run, notes))
 
 
 CSS = """
@@ -437,10 +442,6 @@ polyline,line,circle{fill:none;stroke-linecap:round}
 .key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.85rem;color:var(--muted);margin-bottom:8px}
 .key span::before{content:"";display:inline-block;width:22px;height:0;border-top:3px solid;vertical-align:middle;margin-right:6px}
 .k-ramp::before{border-color:var(--sw7)!important;border-top-style:dotted!important}.k-trk::before{border-color:var(--track)!important}
-.feature-body.lv{max-width:none;font-family:var(--font-body);font-size:1rem;line-height:1.55}
-.feature-body.lv h2{margin-top:0}
-.feature-body.lv p{max-width:70ch}
-.lv li{max-width:70ch}
 .lv h2 .num{display:block;font-size:.85rem;letter-spacing:.12em;color:var(--muted)}
 .tw{overflow-x:auto}
 .lv table{border-collapse:collapse;width:100%;font-size:.9rem;font-variant-numeric:tabular-nums}
@@ -490,40 +491,39 @@ SITE = """<!DOCTYPE html>
   <meta name="description" content="Track plan@S@ of the @LEVELS@ level@S@ drawn to scale from plan @PLAN@, with @HELIX@the plan and timed block lengths.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
-  <link rel="stylesheet" href="../css/article.css">
-  <style>
-    :root{--track:#6b7a86;--sw7:#a85a10;--fg:var(--ink);--display:var(--font-display);--body:var(--font-body)}
-    :root[data-theme="dark"]{--track:#8d9892;--sw7:#e0994f}
-    @media screen and (prefers-color-scheme:dark){:root[data-theme="device"]{--track:#8d9892;--sw7:#e0994f}}
-    .lv section,.lv .plan{min-width:0;max-width:100%%}
-    .lv .scenery{max-width:56rem}
-    .lv .scenery img{display:block;width:100%%;height:auto;border:1px solid var(--rule)}
-    .lv h3{font-family:var(--font-display);font-size:1.15rem;margin:1.6rem 0 .4rem;color:var(--brand-2)}
-%s
-  </style>
+  <link rel="stylesheet" href="../css/theme.css">
+  <link rel="stylesheet" href="../css/article-history.css">
+  <link rel="stylesheet" href="../css/build-plans.css">
 </head>
 <body>
-  <header class="site-header" data-ops-header></header>
-  <main>
-    <article class="feature">
-      <header class="feature-head">
+  <header class="site-header" data-ops-header data-section-nav="build"></header>
+  <main id="content" class="full-bleed build-plan track-plan" tabindex="-1">
+    <div class="article-head">
+      <div class="headline">
+        <nav aria-label="Breadcrumb"><p class="byline"><a href="index.html">The Build · November 2026</a></p></nav>
         <h1>Track plan</h1>
-        <p class="standfirst">@CAPITAL_LEVELS@ level drawn to scale from plan @PLAN@, with @HELIX@the plan and timed block lengths.</p>
-        <p class="byline">The Build · November 2026</p>
-      </header>
-      <nav class="feature-toc" aria-label="On this page">
-        <h2>On this page</h2>
-        <ol>
-@LINKS@
-        </ol>
-      </nav>
-      <div class="feature-body lv">
-%s
+        <p>@CAPITAL_LEVELS@ level drawn to scale from plan @PLAN@, with @HELIX@the plan and timed block lengths.</p>
       </div>
-    </article>
+    </div>
+    <div class="reader">
+      <nav class="guide" id="page-jump" aria-label="On this page">
+        <div class="guide-title">On this page</div>
+        <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
+        </button>
+        <div id="sections">
+@LINKS@
+        </div>
+        <a class="return" href="#content">Back to top ↑</a>
+      </nav>
+      <article class="story" aria-label="Track plan">
+@BODY@
+      </article>
+    </div>
   </main>
   <footer class="site-footer" data-ops-footer></footer>
   <script src="../js/nav.js"></script>
+  <script src="../js/article-history.js"></script>
   <script>document.addEventListener("DOMContentLoaded", function () { HARTOps.mountChrome("build-track-plan"); });</script>
 </body>
 </html>
@@ -555,6 +555,56 @@ a{color:var(--track)}
 """
 
 
+def site_table(text: str, label: str) -> str:
+    return text.replace(
+        '<div class="tw">', f'<div class="table-scroll wide" role="region" aria-label="{label}" tabindex="0">'
+    )
+
+
+def site_section(part: tuple[str, str, str], n: int) -> str:
+    anchor, label, text = part
+    text = site_table(text, label).replace(
+        '<div class="plan">', f'<div class="sheet" role="region" aria-label="{label}" tabindex="0">'
+    )
+    return (
+        f'        <section id="{anchor}" tabindex="-1"><h2><span class="num">{n:02d}</span>{label}</h2>{text}</section>'
+    )
+
+
+def site_page(t: Sections) -> str:
+    shown = parts(t)
+    drawings = shown[: len(t.levels)]
+    more = [*shown[len(t.levels) :], SCENERY]
+    links = [
+        *((anchor, label, "") for anchor, label, _ in drawings),
+        ("comparison", "Level comparison", "sub"),
+        *((anchor, label, "sub") for anchor, label, _ in t.lengths),
+        *((anchor, label, "") for anchor, label, _ in more),
+    ]
+    jumps = "\n".join(
+        f'          <a href="#{anchor}" class="sub">{label}</a>'
+        if style
+        else f'          <a href="#{anchor}">{label}</a>'
+        for anchor, label, style in links
+    )
+    anchor, label, intro = t.lengths[0]
+    counts = site_table(t.intro, "Level comparison")
+    body = [
+        '        <div class="levels">',
+        *(site_section(part, n) for n, part in enumerate(drawings, 1)),
+        "        </div>",
+        f'        <section id="comparison" tabindex="-1" aria-label="Level comparison">{counts}</section>',
+        f'        <section id="{anchor}" tabindex="-1"><h2>{label}</h2>{intro}',
+        *(
+            f'          <h3 id="{anchor}" tabindex="-1">{label}</h3>{site_table(text, label)}'
+            for anchor, label, text in t.lengths[1:]
+        ),
+        "        </section>",
+        *(site_section(part, n) for n, part in enumerate(more, len(drawings) + 1)),
+    ]
+    return SITE.replace("@LINKS@", jumps).replace("@BODY@", "\n".join(body))
+
+
 def render(levels: Path) -> tuple[str, str]:
     """(site html, artifact html without a panel picture) for the drawings in `levels`."""
     meta = read_meta(levels)
@@ -563,16 +613,18 @@ def render(levels: Path) -> tuple[str, str]:
         raise LevelsPageError(f"the plan version is a number like 5.6I, not {plan!r}")
     t = sections(levels, meta)
     names = level_words(meta)
-    shown = [*parts(t), SCENERY]
+    art_parts = parts(t)
+    anchor, heading, text = art_parts[0]
+    timed = "".join(f"<h3>{label}</h3>{content}" for _, label, content in t.lengths)
+    art_parts[0] = (anchor, heading, text + timed)
+    site, art = site_page(t), ART % (CSS, body(art_parts, t.intro))
     fills = {
         "@PLAN@": plan,
         "@LEVELS@": names,
         "@CAPITAL_LEVELS@": names.capitalize(),
         "@S@": plural(meta),
         "@HELIX@": "the helix and " if t.helix else "",
-        "@LINKS@": "\n".join('          <li><a href="#%s">%s</a></li>' % part[:2] for part in shown),
     }
-    site, art = SITE % (CSS, body(shown, t.intro)), ART % (CSS, body(parts(t), t.intro))
     for token, text in fills.items():
         site, art = site.replace(token, text), art.replace(token, text)
     return site, art

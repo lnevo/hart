@@ -7,36 +7,50 @@
   <meta name="description" content="How AI helped turn the HART Railroad's track plan into JMRI panels, build the CATS and USS dispatcher desks, set up the signals on stock JMRI, and keep all the settings in one tables file.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
-  <link rel="stylesheet" href="../css/article.css">
-  <link rel="stylesheet" href="../css/ai.css">
+  <link rel="stylesheet" href="../css/theme.css">
+  <link rel="stylesheet" href="../css/article-history.css">
+  <link rel="stylesheet" href="../css/route-article.css">
 </head>
 <body data-page="behind-ai-control">
-  <header class="site-header" data-ops-header></header>
-  <main>
-    <article class="feature">
-      <header class="feature-head">
-        <h1>Control &amp; signals</h1>
+  <header class="site-header" data-ops-header data-section-nav="behind-ai"></header>
+  <main id="main" class="full-bleed" tabindex="-1">
+    <header class="article-head">
+      <div class="headline">
+        <nav aria-label="Breadcrumb"><a href="index.html#topics">The Diverging Route</a> <span aria-hidden="true">/</span> <span>Topic 4 of 8</span></nav>
+        <h1 id="topic-title">Control &amp; signals</h1>
         <p class="standfirst">Getting the track into JMRI (Java Model Railroad Interface, the free software that runs the layout), adding a dispatcher's desk, and making the signals agree with both.</p>
         <p class="byline">Control and signals · updated November 2026</p>
-      </header>
+      </div>
+      <div class="cover">
+        <div class="still"><img src="../assets/share/ai-control.jpg" width="1200" height="630" fetchpriority="high" alt="" data-webp-widths="320,480,640,960,1200" data-sizes="(max-width: 43rem) 100vw, 52vw"></div>
+      </div>
+    </header>
 
-      <nav class="feature-toc" aria-label="On this page">
-        <h2>On this page</h2>
-        <ol>
-          <li><a href="#panels">Track plan to panels</a></li>
-          <li><a href="#desks">The dispatcher desks</a></li>
-          <li><a href="#signals">Setting up the signals</a></li>
-          <li><a href="#tables">One tables file</a></li>
-        </ol>
+    <div class="reader">
+      <nav class="guide" aria-label="On this page">
+        <div class="guide-title">On this page</div>
+        <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
+        </button>
+        <div id="sections">
+          <a href="#intro">Introduction</a>
+          <a href="#panels" data-short="Track panels" aria-label="Track plan to panels"><span>Track plan to panels</span></a>
+          <a href="#desks" data-short="Dispatcher desks" aria-label="The dispatcher desks"><span>The dispatcher desks</span></a>
+          <a href="#signals" data-short="Signals" aria-label="Setting up the signals"><span>Setting up the signals</span></a>
+          <a href="#tables">One tables file</a>
+        </div>
+        <div class="guide-end">
+          <a class="return" href="#main">Back to top ↑</a>
+          <a href="#topics">Topics ↓</a>
+        </div>
       </nav>
-
-      <div class="feature-body">
-        <section id="intro" aria-label="Introduction">
+      <article class="story" aria-labelledby="topic-title">
+        <section tabindex="-1" id="intro" aria-label="Introduction">
           <p class="lede">This topic covers four projects. They are turning the track plan into JMRI panels, building the dispatcher desks, setting up the signals, and keeping JMRI's settings in one tables file. I tried several signal systems before choosing JMRI's own Signal Mast Logic. CATS (Crandic Automated Traffic System) is the dispatcher's desk for Centralized Traffic Control (CTC). PanelPro is the JMRI program used for everyday running.</p>
         </section>
 
-        <section id="panels" aria-labelledby="h-panels">
-          <h2 id="h-panels"><span class="num">01</span>Track plan to panels</h2>
+        <section tabindex="-1" id="panels" aria-labelledby="h-panels">
+          <h2 tabindex="-1" id="h-panels"><span class="num">01</span>Track plan to panels</h2>
           <dl class="ai-facts">
             <div><dt>Tool</dt><dd>Cursor</dd></div>
             <div><dt>When</dt><dd>January to June 2026</dd></div>
@@ -49,7 +63,7 @@
           <h3 class="ai-sub">What came out</h3>
           <p>The panel JMRI runs on. Today the panel is generated from the track plan by script.</p>
           <div class="ai-verdict">
-            <b>Verdict</b>
+            <h3>Verdict</h3>
             <ul>
               <li><span class="k">Worked well:</span> getting from a drawing to a working panel without drawing it again.</li>
               <li><span class="k">Lesson:</span> a generator is great for the first version. After that, the panel itself had to be kept right.</li>
@@ -58,8 +72,8 @@
           <p class="ai-see"><b>See it:</b> <a href="../layout/index.html">Layout Explorer</a></p>
         </section>
 
-        <section id="desks" aria-labelledby="h-desks">
-          <h2 id="h-desks"><span class="num">02</span>The dispatcher desks</h2>
+        <section tabindex="-1" id="desks" aria-labelledby="h-desks">
+          <h2 tabindex="-1" id="h-desks"><span class="num">02</span>The dispatcher desks</h2>
           <dl class="ai-facts">
             <div><dt>Tool</dt><dd>Cursor, then Claude</dd></div>
             <div><dt>When</dt><dd>August 2026 on</dd></div>
@@ -72,7 +86,7 @@
           <h3 class="ai-sub">What came out</h3>
           <p>Two desks that are never run at the same time, with guides for the person in the chair.</p>
           <div class="ai-verdict">
-            <b>Verdict</b>
+            <h3>Verdict</h3>
             <ul>
               <li><span class="k">Worked well:</span> linking hundreds of panel items to their JMRI names.</li>
               <li><span class="k">Needed me:</span> how a desk should feel to use. That only came from sitting at it.</li>
@@ -81,8 +95,8 @@
           <p class="ai-see"><b>See it:</b> <a href="../behind/panel-evolution.html">How the dispatcher panels grew</a></p>
         </section>
 
-        <section id="signals" aria-labelledby="h-signals">
-          <h2 id="h-signals"><span class="num">03</span>Setting up the signals</h2>
+        <section tabindex="-1" id="signals" aria-labelledby="h-signals">
+          <h2 tabindex="-1" id="h-signals"><span class="num">03</span>Setting up the signals</h2>
           <dl class="ai-facts">
             <div><dt>Tool</dt><dd>Cursor, Grok, Claude</dd></div>
             <div><dt>When</dt><dd>August to October 2026</dd></div>
@@ -95,7 +109,7 @@
           <h3 class="ai-sub">What came out</h3>
           <p>Signals that run on a stock JMRI install, and a list of the scripts and files added to it.</p>
           <div class="ai-verdict">
-            <b>Verdict</b>
+            <h3>Verdict</h3>
             <ul>
               <li><span class="k">Worked well:</span> trying several designs quickly.</li>
               <li><span class="k">Lesson:</span> AI builds workarounds unless told otherwise. Fixes were made in the tables data, and JMRI's code stayed stock.</li>
@@ -104,8 +118,8 @@
           <p class="ai-see"><b>See it:</b> <a href="../behind/signals.html">How the signals work</a> · <a href="../behind/jmri-additions.html">What we added to JMRI</a></p>
         </section>
 
-        <section id="tables" aria-labelledby="h-tables">
-          <h2 id="h-tables"><span class="num">04</span>One tables file</h2>
+        <section tabindex="-1" id="tables" aria-labelledby="h-tables">
+          <h2 tabindex="-1" id="h-tables"><span class="num">04</span>One tables file</h2>
           <dl class="ai-facts">
             <div><dt>Tool</dt><dd>Claude</dd></div>
             <div><dt>When</dt><dd>October 2026 on</dd></div>
@@ -118,7 +132,7 @@
           <h3 class="ai-sub">What came out</h3>
           <p>62 signal masts and 81 Signal Mast Logic pairs, all in one place and the same on every computer. The 197 sections and 187 transits (the routes the automatic dispatcher could run) have been parked since the helix-join release (November 2026). Their data is kept in the repository.</p>
           <div class="ai-verdict">
-            <b>Verdict</b>
+            <h3>Verdict</h3>
             <ul>
               <li><span class="k">Worked well:</span> careful, repeatable edits to a large XML file, with a check before each one.</li>
               <li><span class="k">Rule that came with it:</span> do not edit the file while JMRI has it open, because JMRI will write over the change.</li>
@@ -127,15 +141,25 @@
           <p class="ai-see"><b>See it:</b> <a href="../behind/tables-file.html">The tables file</a></p>
         </section>
 
-        <nav class="ai-pager" aria-label="Topics">
-          <a href="electronics.html">← Electronics</a>
-          <a href="operations.html">Operations →</a>
+        <nav class="ai-pager" id="topics" aria-label="Topics" tabindex="-1">
+          <div class="guide-title">Topics</div>
+          <ol>
+            <li><a href="research.html">Prototype research</a></li>
+            <li><a href="construction.html">Construction</a></li>
+            <li><a href="electronics.html" rel="prev">← Electronics</a></li>
+            <li><span aria-current="page">Control &amp; signals</span></li>
+            <li><a href="operations.html" rel="next">Operations →</a></li>
+            <li><a href="locomotives.html">Locomotives</a></li>
+            <li><a href="workshop.html">The workshop</a></li>
+            <li><a href="mmr.html">Master Model Railroader</a></li>
+          </ol>
         </nav>
-      </div>
-    </article>
+      </article>
+    </div>
   </main>
   <footer class="site-footer" data-ops-footer></footer>
   <script src="../js/nav.js" defer></script>
   <script src="../js/ai-topic.js" defer></script>
+  <script src="../js/article-history.js" defer></script>
 </body>
 </html>

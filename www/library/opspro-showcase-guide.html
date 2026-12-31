@@ -7,40 +7,51 @@
   <meta name="description" content="The walkthrough of the Juniper Falls & Northern, an invented railroad built to show what JMRI Operations Pro can do: what you can build, how it works, where to find it, how to see it work, and a change to try.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
-  <link rel="stylesheet" href="../css/article.css">
+  <link rel="stylesheet" href="../css/theme.css">
+  <link rel="stylesheet" href="../css/article-history.css">
+  <link rel="stylesheet" href="../css/backshop.css">
+  <link rel="stylesheet" href="../css/reference.css">
   <link rel="stylesheet" href="../css/walkthrough.css">
 </head>
 <body>
-  <header class="site-header" data-ops-header></header>
-  <main>
-    <article class="feature walk">
-      <header class="feature-head">
-        <p class="kicker"><a href="operations-pro-article.html">&larr; The Operations Pro Plugin</a></p>
+  <header class="site-header" data-ops-header data-section-nav="behind"></header>
+  <main id="main" class="full-bleed walk" tabindex="-1">
+    <header class="article-head">
+      <div class="headline">
+        <nav aria-label="Breadcrumb"><a href="operations-pro-article.html">&larr; The Operations Pro Plugin</a></nav>
         <h1>Operations Pro walkthrough</h1>
-        <p class="standfirst"><span id="case-count">Forty-three</span> things you can set up on a model railroad, each one shown working on an invented one, the Juniper Falls &amp; Northern.</p>
-        <p class="rule" aria-hidden="true"></p>
-        <figure class="hub-banner hub-banner-photo hub-banner-whole">
-          <img width="1200" height="630" src="../assets/share/library-operations-pro-article.jpg" alt="Route map of the invented Juniper Falls &amp; Northern: a main line from West Staging through Carrow and Ferris Junction to East Staging, with a branch to Oakhaven and a branch to Northwood." decoding="async">
-        </figure>
-      </header>
-
-      <div class="walk-tools">
-        <div class="walk-search">
-          <label class="walk-sr" for="case-q">Find a case</label>
-          <input id="case-q" type="search" placeholder="Find a case: try staging, caboose, hazmat" autocomplete="off" spellcheck="false">
-          <button type="button" id="case-clear" class="walk-btn" hidden>Clear</button>
-          <button type="button" id="case-toggle" class="walk-btn" disabled>Open all</button>
-        </div>
-        <p id="case-status" class="walk-status" role="status" aria-live="polite"></p>
-        <p class="walk-key">Every case: What you can build · Why you'd want it · How it works · Set it up · Find it · See it work · Try this.</p>
-        <p class="walk-setup">To follow along you need the railroad's files: see <a href="#before">Before you begin</a>.</p>
+        <p><span id="case-count">Forty-three</span> things you can set up on a model railroad, each one shown working on an invented one, the Juniper Falls &amp; Northern.</p>
       </div>
+      <figure class="cover route-map">
+        <a href="../assets/share/library-operations-pro-article.jpg"><img width="1200" height="630" src="../assets/share/library-operations-pro-article.jpg" alt="Route map of the invented Juniper Falls &amp; Northern: a main line from West Staging through Carrow and Ferris Junction to East Staging, with a branch to Oakhaven and a branch to Northwood." data-webp-widths="480,768,1200" data-sizes="(max-width: 43rem) 100vw, 45vw" fetchpriority="high"></a>
+      </figure>
+    </header>
 
-      <nav class="feature-toc walk-toc" id="goals" aria-label="Goals"></nav>
-
-      <div class="feature-body walk-body" id="walk-body"><p>Loading the walkthrough&hellip;</p></div>
-    </article>
-    <p class="walk-foot"><a href="operations-pro-article.html">&larr; Back to the article</a> &middot; <a href="../behind/index.html">Backshop</a></p>
+    <div class="reader reference">
+      <nav class="guide walk-toc" id="goals" aria-label="Goals" hidden>
+        <p class="guide-title">Goals</p>
+        <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
+        </button>
+        <div id="sections"></div>
+        <a class="return" href="#main">Back to top ↑</a>
+      </nav>
+      <article class="story manual">
+        <div class="walk-tools">
+          <div class="walk-search">
+            <label class="walk-sr" for="case-q">Find a case</label>
+            <input id="case-q" type="search" placeholder="Find a case: try staging, caboose, hazmat" autocomplete="off" spellcheck="false">
+            <button type="button" id="case-clear" class="walk-btn" hidden>Clear</button>
+            <button type="button" id="case-toggle" class="walk-btn" disabled>Open all</button>
+          </div>
+          <p id="case-status" class="walk-status" role="status" aria-live="polite"></p>
+          <p class="walk-key">Every case: What you can build · Why you'd want it · How it works · Set it up · Find it · See it work · Try this.</p>
+          <p class="walk-setup">To follow along you need the railroad's files: see <a href="#before">Before you begin</a>.</p>
+        </div>
+        <div class="walk-body" id="walk-body"><p>Loading the walkthrough&hellip;</p></div>
+        <p class="walk-foot"><a href="operations-pro-article.html">&larr; Back to the article</a> &middot; <a href="../behind/index.html">Backshop</a></p>
+      </article>
+    </div>
   </main>
   <footer class="site-footer" data-ops-footer></footer>
   <script src="../js/nav.js"></script>
@@ -123,7 +134,7 @@
 
       // Page body: the goals, then the guide's other sections.
       var html = groups.map(function (g) {
-        return '<section class="goal" id="' + g.id + '" aria-labelledby="' + g.id + '-h">' +
+        return '<section class="goal" id="' + g.id + '" tabindex="-1" aria-labelledby="' + g.id + '-h">' +
           '<h2 id="' + g.id + '-h"><span class="num">' + g.num + '</span><span class="goal-name">' + esc(g.name) + "</span>" +
           '<span class="count">&middot; ' + plural(g.cases.length) + "</span>" +
           '<a class="up" href="#goals">&uarr; All goals</a></h2>' +
@@ -139,7 +150,7 @@
       function take(id) { used[id] = 1; return sec[id] ? sec[id].html : ""; }
       function sub(title, id) { var h = take(id); return h ? '<h3>' + title + "</h3>" + h : ""; }
 
-      html += '<section class="plain" id="before" aria-labelledby="before-h"><h2 id="before-h">Before you begin</h2>' +
+      html += '<section class="plain" id="before" tabindex="-1" aria-labelledby="before-h"><h2 id="before-h">Before you begin</h2>' +
         "<p>The cases use the railroad's Operations files, which are not on this site. Copy the " +
         '<a href="' + OPS_GITHUB + '"><code>operations/</code> folder</a> from GitHub into a scratch JMRI profile, and work only on that copy.</p>' +
         '<ul class="walk-links"><li><a href="' + OPS_GITHUB + '">The <code>operations/</code> folder</a></li>' +
@@ -148,7 +159,7 @@
         '<li><a href="' + GUIDE_GITHUB + 'REFERENCE.md">Technical reference (REFERENCE.md)</a></li></ul>' +
         take("intro") + sub("How to use it", "how-to-use-it") +
         sub("What a check of the railroad reports", "what-a-check-of-the-railroad-reports") + "</section>";
-      html += '<section class="plain" id="limits" aria-labelledby="limits-h"><h2 id="limits-h">Known limits</h2>' + take("known-limits") + "</section>";
+      html += '<section class="plain" id="limits" tabindex="-1" aria-labelledby="limits-h"><h2 id="limits-h">Known limits</h2>' + take("known-limits") + "</section>";
       html += '<section class="plain" id="detail" aria-labelledby="detail-h"><h2 id="detail-h">The exact detail</h2>' + take("the-exact-detail") + "</section>";
       res.sections.forEach(function (s) {
         if (!used[s.id]) {
@@ -158,40 +169,20 @@
       });
       document.getElementById("walk-body").innerHTML = html;
 
-      // Goals nav: the article's rail on wide screens, a ten-row list on phones.
-      var nav = '<h2>Goals</h2>';
+      var nav = "";
       RUNS.forEach(function (name, r) {
         var rows = groups.filter(function (g) { return g.run === r; });
         if (!rows.length) return;
-        nav += '<div class="toc-run"><h3>' + esc(name) + "</h3><ol>" + rows.map(function (g) {
-          return '<li><a href="#' + g.id + '" data-goal="' + g.id + '"><span class="n">' + g.num + "</span>" +
-            '<span class="t"><b>' + esc(g.name) + '</b><span class="cov">' + esc(g.covers) + " &middot; " + plural(g.cases.length) + "</span></span></a></li>";
-        }).join("") + "</ol></div>";
+        nav += '<p class="toc-run-title">' + esc(name) + "</p>" + rows.map(function (g) {
+          return '<a href="#' + g.id + '" data-goal="' + g.id + '"><span class="n">' + g.num + "</span>" +
+            '<span class="t"><b>' + esc(g.name) + '</b><span class="cov">' + esc(g.covers) + " &middot; " + plural(g.cases.length) + "</span></span></a>";
+        }).join("");
       });
-      nav += '<ul class="toc-more"><li><a href="#before">Before you begin</a></li><li><a href="#limits">Known limits</a></li></ul>';
-      document.getElementById("goals").innerHTML = nav;
+      nav += '<a href="#before">Before you begin</a><a href="#limits">Known limits</a>';
+      document.getElementById("sections").innerHTML = nav;
+      document.getElementById("goals").hidden = false;
 
       document.getElementById("case-count").textContent = words(res.cases.length);
-      return groups;
-    }
-
-    // Scroll-spy: mark the rail entry for the part being read.
-    function watchRail() {
-      var links = Array.prototype.slice.call(document.querySelectorAll(".walk-toc a"));
-      if (!("IntersectionObserver" in window) || !links.length) return;
-      var byId = {};
-      links.forEach(function (a) { byId[a.getAttribute("href").slice(1)] = a; });
-      var observer = new IntersectionObserver(function (entries) {
-        entries.forEach(function (e) {
-          if (!e.isIntersecting || !byId[e.target.id]) return;
-          links.forEach(function (a) { a.removeAttribute("aria-current"); });
-          byId[e.target.id].setAttribute("aria-current", "true");
-        });
-      }, { rootMargin: "-20% 0px -70% 0px" });
-      Object.keys(byId).forEach(function (id) {
-        var el = document.getElementById(id);
-        if (el) observer.observe(el);
-      });
     }
 
     function setupTools(total) {
@@ -265,7 +256,7 @@
     }
 
     document.addEventListener("DOMContentLoaded", function () {
-      HARTOps.mountChrome("behind-opspro-guide").catch(function (err) { console.error(err); });
+      var chrome = HARTOps.mountChrome("behind-opspro-guide").catch(function (err) { console.error(err); });
 
       var body = document.getElementById("walk-body");
       fetch("opspro-showcase-guide.md", { cache: "no-cache" })
@@ -273,8 +264,9 @@
         .then(function (text) {
           var res = HARTMarkdown.renderCases(text);
           buildPage(res);
-          watchRail();
-          setupTools(res.cases.length);
+          // The shared reader indexes the goals after the walkthrough has built them.
+          var reader = import("../js/article-history.js").catch(function (err) { console.error(err); });
+          return Promise.all([chrome, reader]).then(function () { setupTools(res.cases.length); });
         })
         .catch(function (err) {
           HARTOps.renderError(body, {

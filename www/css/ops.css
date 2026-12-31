@@ -1810,6 +1810,14 @@ main:not(.full-bleed) .btn-ghost:hover {
   transform: translateY(-50%);
 }
 
+@media (max-width: 640px) {
+  .lightbox { padding: 4rem 1rem 1rem; }
+  .lightbox-card { max-height: calc(100dvh - 5rem); overflow-wrap: anywhere; }
+  .lightbox .lightbox-nav { top: .5rem; transform: none; width: 3rem; }
+  .lightbox .next { left: 4.5rem; right: auto; }
+  .lightbox .lightbox-close { top: .5rem; }
+}
+
 /* —— Existing layout explorer bits —— */
 .toolbar {
   display: flex;

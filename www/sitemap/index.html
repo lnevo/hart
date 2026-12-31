@@ -7,26 +7,29 @@
   <meta name="description" content="Every page on the HART Railroad site, grouped by the sections of the menu, with the rest under More pages.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
-  <style>
-    .sitemap-list { columns: 16rem; column-gap: 2rem; margin: 0.4rem 0 0; padding-left: 1.1rem; }
-    .sitemap-list li { break-inside: avoid; margin: 0 0 0.35rem; }
-    .sitemap-list li.is-hub { font-weight: 600; }
-    /* Phone width: rows 40px apart so each link is a 40px tap target that touches no other. */
-    @media (max-width: 640px) {
-      .sitemap-list li { margin: 0; }
-      .sitemap-list a { display: flex; align-items: center; min-height: 2.5rem; }
-    }
-  </style>
+  <link rel="stylesheet" href="../css/theme.css">
+  <link rel="stylesheet" href="../css/finder.css">
 </head>
 <body>
-  <header class="site-header" data-ops-header></header>
-  <main>
-    <div class="page-head">
-      <h1>Sitemap</h1>
-      <p class="section-note">Every page on the site, grouped by the sections of the menu. Each section's main page comes first.</p>
+  <header class="site-header" data-ops-header data-section-nav="sitemap"></header>
+  <main id="main" class="finder" tabindex="-1">
+    <header class="panorama plain">
+      <div class="hero-inner">
+        <div class="banner-copy page-head">
+          <nav class="crumb" aria-label="Breadcrumb"><ol><li><a class="crumb-home" href="../index.html">Home</a></li></ol></nav>
+          <h1>Sitemap</h1>
+          <p class="intro">Every page on the site, grouped by the sections of the menu. Each section's main page comes first.</p>
+        </div>
+      </div>
+    </header>
+    <div class="workbench directory">
+      <div class="rail">
+        <nav class="jump" id="page-jump" aria-label="On this page" hidden></nav>
+        <a class="return" href="#main">Back to top ↑</a>
+      </div>
+      <div class="folio sheet" id="sitemap-sections"><p class="muted">Loading…</p></div>
+      <noscript><p class="muted">The page list is drawn in the browser. Without JavaScript the menu sections are linked at the top of every page: <a href="../history/index.html">Prototype</a>, <a href="../operators/index.html">Operations</a>, <a href="../behind/index.html">Backshop</a>, <a href="../ai/index.html">Rerouted</a> and <a href="../about/index.html">About</a>.</p></noscript>
     </div>
-    <div id="sitemap-sections"><p class="muted">Loading…</p></div>
-    <noscript><p class="muted">The page list is drawn in the browser. Without JavaScript the menu sections are linked at the top of every page: <a href="../history/index.html">Prototype</a>, <a href="../operators/index.html">Operations</a>, <a href="../behind/index.html">Backshop</a>, <a href="../ai/index.html">Rerouted</a> and <a href="../about/index.html">About</a>.</p></noscript>
   </main>
   <footer class="site-footer" data-ops-footer></footer>
   <script src="../js/nav.js"></script>
@@ -59,17 +62,20 @@
         groups[at === undefined ? nav.length : at].items.push(r);
       });
       var shown = groups.filter(function (g) { return g.items.length; });
-      var jump = '<nav class="jump" aria-label="On this page"><ul>' + shown.map(function (g, n) {
+      var jump = shown.map(function (g, n) {
         return '<li><a href="#sitemap-' + n + '">' + esc(g.label) + "</a></li>";
-      }).join("") + "</ul></nav>";
-      return jump + shown
+      }).join("");
+      var rail = document.getElementById("page-jump");
+      rail.innerHTML = '<p class="jump-label">On this page</p><ul>' + jump + '</ul>';
+      rail.hidden = !jump;
+      return shown
         .map(function (g, n) {
           g.id = "sitemap-" + n;
           g.items.sort(function (a, b) {
             if ((a.url === g.hub) !== (b.url === g.hub)) return a.url === g.hub ? -1 : 1;
             return a.title.localeCompare(b.title);
           });
-          return '<section class="panel"><h2 id="' + g.id + '">' + esc(g.label) + '</h2><ul class="sitemap-list">' +
+          return '<section class="site-group"><h2 id="' + g.id + '">' + esc(g.label) + '</h2><ul class="sitemap-list">' +
             g.items.map(function (r) {
               return '<li' + (r.url === g.hub ? ' class="is-hub"' : "") + '><a href="' + esc(HARTOps.base() + r.url) +
                 '">' + esc(r.title) + "</a></li>";
@@ -87,9 +93,11 @@
         box.innerHTML = render(site, await res.json());
       } catch (err) {
         console.error(err);
+        if (box.hasAttribute("data-static")) return;
         box.innerHTML = '<p class="muted">The sitemap could not be loaded. The menu sections are linked at the top of every page.</p>';
       }
     });
   </script>
+  <script src="../js/finder.js"></script>
 </body>
 </html>

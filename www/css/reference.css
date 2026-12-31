@@ -1,0 +1,38 @@
+/* Reference pages whose diagrams, controls or document headers need more room. */
+.article-head.reference-head { min-height: 0; }
+.reference-head .headline > * { width: auto; }
+.reference-head .headline p { max-width: 68ch; }
+.headline p + p { margin-top: .8rem; }
+.headline p a { text-decoration: underline; }
+
+.reader.reference-wide {
+  display: block;
+  max-width: 82rem;
+  padding: 1.5rem 1.25rem 0;
+}
+
+.guide #sections .reference-subjump { counter-increment: none; }
+.guide #sections .reference-subjump::before { content: "↳"; }
+
+.story .bridge-node-grid { max-width: 34rem; margin-inline: auto; }
+.story .bridge-video .video-grid { margin: 0; }
+.story .flow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  list-style: none;
+  padding: 0;
+  font: 600 .92rem/1.35 var(--font-body);
+}
+.story .flow li {
+  margin: 0;
+  padding: .35rem .7rem;
+  border-block-end: 1px solid var(--rule);
+  border-inline-start: 3px solid var(--accent);
+}
+.story .link-line { margin-top: 1.4rem; }
+
+@media print {
+  .reader.reference-wide { max-width: none; padding: 0; }
+  .reference-head .headline p { max-width: none; }
+}

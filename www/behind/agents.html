@@ -7,6 +7,10 @@
   <meta name="description" content="How AI agents work on the HART railroad’s software, how changes are checked and which decisions stay with the owner. As of 30 December 2026.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
+  <link rel="stylesheet" href="../css/theme.css">
+  <link rel="stylesheet" href="../css/article-history.css">
+  <link rel="stylesheet" href="../css/backshop.css">
+  <link rel="stylesheet" href="../css/reference.css">
   <style>
     /* The route diagram sits on a fixed dark panel in both themes: the panel colors below are lamp and track colors, not theme tokens. */
     .ag-fig {
@@ -32,14 +36,12 @@
     .ag-figs b { display: block; font: 700 1.9rem/1 var(--font-display); color: var(--brand); }
     .ag-figs span { font-size: 0.9rem; color: var(--ink-soft); }
 
-    .ag-sec { margin: 0 0 2.4rem; }
-    .ag-sec h2 { margin-top: 0; }
+    .ag-overview { margin-bottom: 2rem; }
+    .ag-overview + div { counter-reset: entry; }
     .ag-sec h3 { font-family: var(--font-display); font-size: 1.25rem; letter-spacing: 0.03em; color: var(--brand); margin: 1.2rem 0 0.4rem; }
-    .ag-two { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(1.2rem, 4vw, 3rem); align-items: start; }
-    @media (max-width: 760px) { .ag-two { grid-template-columns: minmax(0, 1fr); } }
     .ag-sec code { font-size: 0.88em; overflow-wrap: anywhere; }
 
-    .ag-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(15em, 1fr)); gap: 0.7rem; }
+    .ag-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15em), 1fr)); gap: 0.7rem; }
     .ag-card { background: var(--card); border: 1px solid var(--rule); padding: 0.75rem 0.9rem; }
     .ag-card b { font-family: var(--font-display); font-size: 1.15rem; letter-spacing: 0.02em; }
     .ag-card p { font-size: 0.95rem; margin: 0.25rem 0 0; color: var(--ink-soft); }
@@ -66,14 +68,14 @@
     .lang-menu button[aria-checked="true"]::after { content: "✓"; margin-left: auto; color: var(--brand); }
     .lang-flag { width: 1.6rem; height: 1.6rem; border-radius: 50%; box-shadow: 0 0 0 1.3px var(--sign-black); }
     .lang-xbuck, .lang-tldr { width: 1.6rem; height: 1.6rem; }
-    .lang-bar { margin: 0.6rem 0 0.9rem; padding: 0.45rem 0.8rem; font-size: 0.92rem; background: var(--note-bg); border-left: 4px solid var(--brand-2); }
-    .lang-bar button { font: inherit; font-weight: 600; color: var(--link, var(--brand)); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
-    .rr-term { border-bottom: 1.5px dotted currentColor; cursor: help; position: relative; }
+    .headline .lang-bar { margin: 0.6rem 0 0.9rem; padding: 0.45rem 0.8rem; font-size: 0.92rem; background: var(--note-bg); color: var(--ink); border-left: 4px solid var(--brand-2); }
+    .headline .lang-bar button { font: inherit; font-weight: 600; color: var(--link, var(--brand)); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
+    .rr-term { position: relative; border-bottom: 1.5px dotted currentColor; cursor: help; }
     .rr-term:hover::after, .rr-term:focus::after { content: "English: " attr(data-orig); position: absolute; left: 0; bottom: calc(100% + 4px); z-index: 3; white-space: nowrap; font: 600 0.8rem/1.2 var(--font-body); padding: 0.3rem 0.5rem; border-radius: 4px; background: var(--text); color: var(--card); }
   </style>
 </head>
 <body>
-  <header class="site-header" data-ops-header></header>
+  <header class="site-header" data-ops-header data-section-nav="behind"></header>
   <div class="lang-switch" hidden>
     <button type="button" class="lang-current" aria-haspopup="true" aria-expanded="false" aria-controls="lang-menu" aria-label="Language: English" title="Language"><span class="lang-icon"><svg class="lang-flag" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="24" height="16" fill="var(--flag-white)"/><path d="M0 0h24v1.23H0zM0 2.46h24v1.23H0zM0 4.92h24v1.23H0zM0 7.38h24v1.23H0zM0 9.85h24v1.23H0zM0 12.31h24v1.23H0zM0 14.77h24V16H0z" fill="var(--flag-red)"/><rect width="10.4" height="8.6" fill="var(--flag-blue)"/><g fill="var(--flag-white)"><circle cx="1.8" cy="1.6" r=".55"/><circle cx="4.4" cy="1.6" r=".55"/><circle cx="7" cy="1.6" r=".55"/><circle cx="9.2" cy="1.6" r=".55"/><circle cx="3.1" cy="3.4" r=".55"/><circle cx="5.7" cy="3.4" r=".55"/><circle cx="8.2" cy="3.4" r=".55"/><circle cx="1.8" cy="5.2" r=".55"/><circle cx="4.4" cy="5.2" r=".55"/><circle cx="7" cy="5.2" r=".55"/><circle cx="9.2" cy="5.2" r=".55"/><circle cx="3.1" cy="7" r=".55"/><circle cx="5.7" cy="7" r=".55"/><circle cx="8.2" cy="7" r=".55"/></g></svg></span><svg class="lang-caret" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button>
     <div class="lang-menu" id="lang-menu" role="menu" aria-label="Language" hidden>
@@ -82,51 +84,60 @@
       <button type="button" role="menuitemradio" data-lang="tldr" aria-checked="false"><svg class="lang-tldr" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="var(--brand)" stroke="var(--sign-black)" stroke-width="1.3"/><text x="12" y="14.4" font-size="6.4" font-weight="700" font-family="Arial, Helvetica, sans-serif" fill="var(--flag-white)" text-anchor="middle">TL;DR</text></svg><span>TL;DR</span></button>
     </div>
   </div>
-  <main>
-    <div class="page-head">
-      <h1>How agents work on HART</h1>
-      <p class="lang-bar" hidden><span aria-hidden="true">🌐</span> <span class="lang-bar-text">Translated from English to Railroadese</span> · <button type="button" class="lang-bar-original" data-lang="en">Show original</button></p>
-      <div data-lang-zone="nav"><nav class="jump" id="page-jump" aria-label="On this page">
-        <p class="jump-label">On this page</p>
-        <ul>
-          <li><a href="#leads">Project leads</a></li>
-          <li><a href="#agents">Builders and readers</a></li>
-          <li><a href="#procedures">Skills and hooks</a></li>
-          <li><a href="#change">Edits and review</a></li>
-          <li><a href="#land">Checks and delivery</a></li>
-          <li><a href="#owner">Layout and owner</a></li>
-        </ul>
-      </nav></div>
-      <div data-lang-zone="note"><p class="section-note">
-        An agent is an AI helper that does one job on the railroad’s files. Claude agents do most of the work on them.
-        The owner decides safety, live changes to the railroad, new looks and removal of data or a built feature. This page shows the setup on
-        30 December 2026.
-      </p></div>
-      <div class="ag-fig" id="route" role="img" aria-label="Track diagram of how a change moves: a task starts, gets its own copy of the files, is built, opens a pull request, is reviewed, joins main and is deployed"><svg id="rs"></svg></div>
-      <div data-lang-zone="figs"><div class="ag-figs"><div><b>{{agents}}</b><span>named agents</span></div><div><b>{{skills}}</b><span>skills, with /done</span></div><div><b>{{workflows}}</b><span>saved {{workflows?workflow|workflows}}</span></div><div><b>{{hooks}}</b><span>hooks</span></div><div><b>{{checks}}</b><span>checks</span></div><div><b>{{rulings}}</b><span>rulings</span></div></div></div>
+  <main id="main" class="full-bleed" tabindex="-1">
+    <div class="article-head reference-head">
+      <div class="headline">
+        <nav aria-label="Breadcrumb"><a href="index.html">Backshop</a> <span aria-hidden="true">/</span> <a href="index.html#today">Today</a></nav>
+        <h1>How agents work on HART</h1>
+        <p class="lang-bar" hidden><span aria-hidden="true">🌐</span> <span class="lang-bar-text">Translated from English to Railroadese</span> · <button type="button" class="lang-bar-original" data-lang="en">Show original</button></p>
+        <div data-lang-zone="note"><p>
+          An agent is an AI helper that does one job on the railroad’s files. Claude agents do most of the work on them.
+          The owner decides safety, live changes to the railroad, new looks and removal of data or a built feature. This page shows the setup on
+          30 December 2026.
+        </p></div>
+      </div>
     </div>
-
-    <div data-lang-zone="article"><article class="explainer prose">
-
-      <section class="ag-sec" id="leads">
+    <div class="reader reference">
+      <nav class="guide" id="page-jump" aria-label="On this page">
+        <p class="guide-title">On this page</p>
+        <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
+        </button>
+        <div id="sections" data-lang-zone="nav">
+          <a href="#leads">Project leads</a>
+          <a href="#agents">Builders and readers</a>
+          <a href="#procedures">Skills and hooks</a>
+          <a href="#change">Edits and review</a>
+          <a href="#land">Checks and delivery</a>
+          <a href="#owner">Layout and owner</a>
+        </div>
+        <a class="return" href="#main">Back to top ↑</a>
+      </nav>
+      <article class="story">
+        <div class="ag-overview">
+          <div class="ag-fig" id="route" role="img" aria-label="Track diagram of how a change moves: a task starts, gets its own copy of the files, is built, opens a pull request, is reviewed, joins main and is deployed"><svg id="rs"></svg></div>
+          <div data-lang-zone="figs"><div class="ag-figs"><div><b>{{agents}}</b><span>named agents</span></div><div><b>{{skills}}</b><span>skills, with /done</span></div><div><b>{{workflows}}</b><span>saved {{workflows?workflow|workflows}}</span></div><div><b>{{hooks}}</b><span>hooks</span></div><div><b>{{checks}}</b><span>checks</span></div><div><b>{{rulings}}</b><span>rulings</span></div></div></div>
+        </div>
+        <div data-lang-zone="article">
+      <section class="ag-sec" id="leads" tabindex="-1">
       <h2>Project leads</h2>
       <p>Each project has a lead session. The owner talks directly to the lead. There is no reporting hierarchy.</p>
       <p>The lead plans with the owner, answers his questions and starts agents in the background. The lead keeps the hand-off note on the project page current.</p>
       <p><code>make orient</code> prints who works on what and who leads each project. <code>make capacity</code> shows where there is room for another job.</p>
       </section>
-      <section class="ag-sec" id="agents">
+      <section class="ag-sec" id="agents" tabindex="-1">
       <h2>Builders and read-only help</h2>
       <p>Builders change files. Each works in a git worktree, a separate working copy of the files. Their edits stay out of each other’s way and the main copy stays clean.</p>
       <div class="ag-grp"><h3>Builders <span class="ag-tag ag-t-edit">own worktree</span></h3><div class="ag-cards"><div class="ag-card"><b>schematic-builder</b><p>Works on schematic and panel code, Layout Editor scripts and device maps.</p></div><div class="ag-card"><b>site-builder</b><p>Works on the public website.</p></div><div class="ag-card"><b>data-lane</b><p>Takes a master data file, its readers and its checks.</p></div><div class="ag-card"><b>docs-keeper</b><p>Keeps the wiki, project pages, decision records and documents.</p></div><div class="ag-card"><b>tool-fixer</b><p>Cleans up code without changing its behaviour and fixes repository tools and checks.</p></div><div class="ag-card"><b>process-engineer</b><p>Works on hooks, automated checks and <code>make</code> commands.</p></div></div></div>
       <div class="ag-grp"><h3>Read-only help <span class="ag-tag ag-t-read">changes no files</span></h3><div class="ag-cards"><div class="ag-card"><b>panel-tracer</b><p>Traces a red signal, a block shown wrong on a panel or the source of a device name.</p></div><div class="ag-card"><b>finding-verifier</b><p>Checks a reported bug against the code.</p></div><div class="ag-card"><b>pr-reviewer</b><p>Reviews one proposed change and reports what it would break.</p></div><div class="ag-card"><b>repo-auditor</b><p>Finds unused code, stale documents and duplication.</p></div><div class="ag-card"><b>site-reviewer</b><p>Reviews the website from a particular point of view.</p></div><div class="ag-card"><b>voice-reviewer</b><p>Checks text against the writing rules.</p></div><div class="ag-card"><b>archive-researcher</b><p>Researches railroad and local history and supplies sources.</p></div><div class="ag-card"><b>advisor</b><p>Gives a second opinion on a small, hard problem.</p></div></div></div>
       <p>Cloud sessions, the Windows PC and outside models take one-off jobs. The outside models, Codex and Cursor, have read-only access.</p>
       </section>
-      <section class="ag-sec" id="procedures">
+      <section class="ag-sec" id="procedures" tabindex="-1">
       <h2>Skills and hooks</h2>
       <p>Skills are written procedures. An agent loads one when the work calls for it, such as a signal change, a deploy or a request for status.</p>
       <p>Hooks are small programs that run before or after an action. They block edits to the main copy and changes sent straight to <code>main</code>, the version that holds the finished work. They also block forced rewrites of shared history and access to the layout while someone else holds it.</p>
       </section>
-      <section class="ag-sec" id="change">
+      <section class="ag-sec" id="change" tabindex="-1">
       <h2>From edit to review</h2>
       <ol>
       <li><code>make wt</code> opens the builder’s worktree.</li>
@@ -136,14 +147,14 @@
       </ol>
       <p>After a task that changed files, <code>/done</code> covers the wiki update, the saved change and pull request, any needed deploy and the report.</p>
       </section>
-      <section class="ag-sec" id="land">
+      <section class="ag-sec" id="land" tabindex="-1">
       <h2>Checks and delivery</h2>
       <p>The project lead runs <code>make land</code>. For a change outside any project, the session that takes it up runs it. Builders never merge changes. For risky files such as hooks, landing code and deploy scripts, the command refuses a pull request unless it names a high-effort review.</p>
       <p><code>make land</code> turns on automatic merging. GitHub adds the change when its <code>check</code> passes. While the check on <code>main</code> is failing, <code>make land</code> accepts just the fix.</p>
       <p>The check asks whether adding the change would break <code>main</code>. It builds what the repository ships, validates data, scans changed files for private information and runs fast guard checks.</p>
       <p>Delivery is a separate step called a deploy. Once a website change passes on <code>main</code>, <code>make land</code> deploys it. The full website build and link checks run at deploy time. Website deploys leave the layout alone.</p>
       </section>
-      <section class="ag-sec" id="owner">
+      <section class="ag-sec" id="owner" tabindex="-1">
       <h2>The layout and the owner</h2>
       <p>The owner holds the layout or hands it to someone for a job. The holder alone can command it or work on its computers, a Raspberry Pi and a Windows PC. Tests, builds and deploys never send commands to the layout.</p>
       <p>Trains and cars move live through the railroad’s own tools. Before a deploy to the layout computers replaces live changes, <code>make tables-pull</code> and <code>make ops-pull</code> bring them back into the repository. JMRI and CATS, which run the layout and dispatcher panels, are used as shipped.</p>
@@ -153,36 +164,35 @@
       </section>
 
       <p class="ag-sources">Sources, as of 30 December 2026: <code>AGENTS.md</code>, <code>wiki/rulings.toml</code>, <code>.claude/agents</code>, <code>.claude/skills</code>, <code>.claude/hooks</code>, <code>.github/workflows/check.yml</code>, <code>.claude/skills/coordinate/merging.md</code>.</p>
-    </article></div>
+        </div>
+      </article>
+    </div>
   </main>
 
   <!-- Railroadese: the same page in railroad terms (owner, 2026-12-12). Templates are not shown without the
        switcher's script, and the site search skips them, so only the English text is indexed. -->
-  <template data-rr-zone="nav"><nav class="jump" id="page-jump" aria-label="On this page">
-        <p class="jump-label">On this page</p>
-        <ul>
-          <li><a href="#leads">Yardmasters</a></li>
-          <li><a href="#agents">Work tracks and spurs</a></li>
-          <li><a href="#procedures">Briefings and derails</a></li>
-          <li><a href="#change">Home signal</a></li>
-          <li><a href="#land">Inspection and delivery</a></li>
-          <li><a href="#owner">Layout token and owner</a></li>
-        </ul>
-      </nav></template>
-  <template data-rr-zone="note"><p class="section-note">
+  <template data-rr-zone="nav">
+    <a href="#leads">Yardmasters</a>
+    <a href="#agents">Work tracks and spurs</a>
+    <a href="#procedures">Briefings and derails</a>
+    <a href="#change">Home signal</a>
+    <a href="#land">Inspection and delivery</a>
+    <a href="#owner">Layout token and owner</a>
+  </template>
+  <template data-rr-zone="note"><p>
         The computer side of HART runs a lot like a railroad. Each AI helper, called an agent, is a crew
         sent out on one job. The owner makes the big calls. This page shows the setup on 30 December 2026.
       </p></template>
   <template data-rr-zone="figs"><div class="ag-figs"><div><b>{{agents}}</b><span>kinds of crew</span></div><div><b>{{skills}}</b><span>job briefings</span></div><div><b>{{workflows}}</b><span>standard {{workflows?run|runs}}</span></div><div><b>{{hooks}}</b><span>derails</span></div><div><b>{{checks}}</b><span>inspections</span></div><div><b>{{rulings}}</b><span>general orders</span></div></div></template>
-  <template data-rr-zone="article"><article class="explainer prose">
+  <template data-rr-zone="article">
 
-      <section class="ag-sec" id="leads">
+      <section class="ag-sec" id="leads" tabindex="-1">
       <h2>Yardmasters</h2>
       <p>Each project has a yardmaster. The owner talks directly to that yardmaster. There is no reporting hierarchy.</p>
       <p>The yardmaster plans with the owner, answers his questions and calls crews for work in the background. The yardmaster keeps the hand-off note on the project page current.</p>
       <p>The lineup shows who is working where and who has each yard [<code>make orient</code>]. A capacity report shows where there is room for another job [<code>make capacity</code>].</p>
       </section>
-      <section class="ag-sec" id="agents">
+      <section class="ag-sec" id="agents" tabindex="-1">
       <h2>Work tracks and dead-end spurs</h2>
       <p>Building crews change files. Each has its own track with a separate working copy of the files. Crews stay clear of each other and leave the main line clear.</p>
       <div class="ag-grp"><h3>Building crews <span class="ag-tag ag-t-edit">own track</span></h3><div class="ag-cards"><div class="ag-card"><b>schematic-builder</b><p>Works on schematic and panel code, Layout Editor scripts and device maps.</p></div><div class="ag-card"><b>site-builder</b><p>Works on the public website.</p></div><div class="ag-card"><b>data-lane</b><p>Takes a master data file, its readers and its inspections.</p></div><div class="ag-card"><b>docs-keeper</b><p>Keeps the wiki, project pages, decision records and documents.</p></div><div class="ag-card"><b>tool-fixer</b><p>Cleans up code without changing its behaviour and fixes repository tools and inspections.</p></div><div class="ag-card"><b>process-engineer</b><p>Works on derails, automatic inspections and <code>make</code> commands.</p></div></div></div>
@@ -190,12 +200,12 @@
       <div class="ag-grp"><h3>Read-only crews <span class="ag-tag ag-t-read">dead-end spurs</span></h3><div class="ag-cards"><div class="ag-card"><b>panel-tracer</b><p>Traces a red signal, a block shown wrong on a panel or the source of a device name.</p></div><div class="ag-card"><b>finding-verifier</b><p>Checks a reported bug against the code.</p></div><div class="ag-card"><b>pr-reviewer</b><p>Reviews one proposed change and reports what it would break.</p></div><div class="ag-card"><b>repo-auditor</b><p>Finds unused code, stale documents and duplication.</p></div><div class="ag-card"><b>site-reviewer</b><p>Reviews the website from a particular point of view.</p></div><div class="ag-card"><b>voice-reviewer</b><p>Checks text against the writing rules.</p></div><div class="ag-card"><b>archive-researcher</b><p>Researches railroad and local history and supplies sources.</p></div><div class="ag-card"><b>advisor</b><p>Gives a second opinion on a small, hard problem.</p></div></div></div>
       <p>Cloud sessions, the Windows PC and outside crews take one-off jobs. The outside crews, Codex and Cursor, have read-only access.</p>
       </section>
-      <section class="ag-sec" id="procedures">
+      <section class="ag-sec" id="procedures" tabindex="-1">
       <h2>Job briefings and derails</h2>
       <p>Job briefings are written procedures. A crew takes the briefing that fits the work, such as a signal change, a delivery or a request for status.</p>
       <p>Derails are small programs that run before or after a move. They block edits on the main line and moves straight onto it. They also block forced rewrites of shared history and entry to the layout while someone else holds it.</p>
       </section>
-      <section class="ag-sec" id="change">
+      <section class="ag-sec" id="change" tabindex="-1">
       <h2>From the siding to the home signal</h2>
       <ol>
       <li>The building crew gets its own track [<code>make wt</code>].</li>
@@ -205,14 +215,14 @@
       </ol>
       <p>After a job that changed files, the close-out [<code>/done</code>] covers the wiki update, the saved change and train at the home signal, any needed delivery and the report.</p>
       </section>
-      <section class="ag-sec" id="land">
+      <section class="ag-sec" id="land" tabindex="-1">
       <h2>Inspection and delivery</h2>
       <p>The project’s yardmaster lines the route [<code>make land</code>]. For a change outside any project, the session that takes it up lines it. Building crews never clear their own trains onto the main line. For risky files such as derails, landing code and deploy scripts, the train is held unless its paperwork names a high-effort review.</p>
       <p>Once the route is lined, GitHub clears the train automatically when it passes inspection [<code>check</code>]. While the main line fails inspection, the yardmaster can line the route just for the repair.</p>
       <p>The inspection asks whether the train would break the main line. It builds what the repository ships, validates data, scans changed files for private information and runs fast guard inspections.</p>
       <p>Delivery is a separate move. Once a website change passes inspection on the main line, <code>make land</code> delivers it. The full website build and link inspections run at delivery time. Website deliveries go round the layout.</p>
       </section>
-      <section class="ag-sec" id="owner">
+      <section class="ag-sec" id="owner" tabindex="-1">
       <h2>The layout token and the owner</h2>
       <p>The owner holds the layout token or hands it to someone for a job. The token holder alone can command the layout or work on its computers, a Raspberry Pi and a Windows PC. Tests, builds and deliveries never send commands to the layout.</p>
       <p>Trains and cars move live through the railroad’s own tools. Before a delivery to the layout computers replaces live changes, the return interchange brings them back into the repository [<code>make tables-pull</code> and <code>make ops-pull</code>]. JMRI and CATS, which run the layout and dispatcher panels, are used as shipped.</p>
@@ -222,48 +232,45 @@
       </section>
 
       <p class="ag-sources">This is the Railroadese translation. The <a href="?lang=en" data-lang="en">English version</a> uses the technical names and lists its sources. Both show the setup on 30 December 2026.</p>
-    </article></template>
+  </template>
   <footer class="site-footer" data-ops-footer></footer>
-  <template data-tldr-zone="nav"><nav class="jump" id="page-jump" aria-label="On this page">
-        <p class="jump-label">On this page</p>
-        <ul>
-          <li><a href="#leads">Project leads</a></li>
-          <li><a href="#agents">Builders and readers</a></li>
-          <li><a href="#procedures">Skills and hooks</a></li>
-          <li><a href="#change">Edits and review</a></li>
-          <li><a href="#land">Checks and delivery</a></li>
-          <li><a href="#owner">Layout and owner</a></li>
-        </ul>
-      </nav></template>
-  <template data-tldr-zone="note"><p class="section-note">The owner runs the railroad. Claude agents do most of the file work.</p></template>
+  <template data-tldr-zone="nav">
+    <a href="#leads">Project leads</a>
+    <a href="#agents">Builders and readers</a>
+    <a href="#procedures">Skills and hooks</a>
+    <a href="#change">Edits and review</a>
+    <a href="#land">Checks and delivery</a>
+    <a href="#owner">Layout and owner</a>
+  </template>
+  <template data-tldr-zone="note"><p>The owner runs the railroad. Claude agents do most of the file work.</p></template>
   <template data-tldr-zone="figs"><div class="ag-figs"><div><b>{{agents}}</b><span>named agents</span></div><div><b>{{skills}}</b><span>skills, with /done</span></div><div><b>{{workflows}}</b><span>saved {{workflows?workflow|workflows}}</span></div><div><b>{{hooks}}</b><span>hooks</span></div><div><b>{{checks}}</b><span>checks</span></div><div><b>{{rulings}}</b><span>rulings</span></div></div></template>
-  <template data-tldr-zone="article"><article class="explainer prose">
-      <section class="ag-sec" id="leads">
+  <template data-tldr-zone="article">
+      <section class="ag-sec" id="leads" tabindex="-1">
       <h2>Project leads</h2>
       <p>The owner plans directly with each project’s lead. The lead starts workers and keeps the hand-off note current.</p>
       </section>
-      <section class="ag-sec" id="agents">
+      <section class="ag-sec" id="agents" tabindex="-1">
       <h2>Builders and read-only help</h2>
       <p>Each builder edits a separate working copy called a worktree. Read-only agents return findings without changing files.</p>
       </section>
-      <section class="ag-sec" id="procedures">
+      <section class="ag-sec" id="procedures" tabindex="-1">
       <h2>Skills and hooks</h2>
       <p>Skills are written procedures loaded as needed. Hooks are small programs that block unsafe actions.</p>
       </section>
-      <section class="ag-sec" id="change">
+      <section class="ag-sec" id="change" tabindex="-1">
       <h2>From edit to review</h2>
       <p>Builders test the scripts they change and open a pull request, a request to add their work to the finished version called <code>main</code>. A change where a mistake is costly gets an independent review, and each finding is checked before a fix; other changes land once the checks pass.</p>
       </section>
-      <section class="ag-sec" id="land">
+      <section class="ag-sec" id="land" tabindex="-1">
       <h2>Checks and delivery</h2>
       <p>The lead runs <code>make land</code> so GitHub can add the change once its check passes. Delivery follows separately, with the full website build and link checks at deploy time.</p>
       </section>
-      <section class="ag-sec" id="owner">
+      <section class="ag-sec" id="owner" tabindex="-1">
       <h2>The layout and the owner</h2>
       <p>The layout and its computers have a single holder at a time. The owner decides safety, live writes, new looks and removal of data or a built feature.</p>
       </section>
       <p class="ag-sources">This is the TL;DR. The <a href="?lang=en" data-lang="en">English version</a> has the details.</p>
-    </article></template>
+  </template>
   <!-- Languages of this page (owner, 2026-12-12). To add one, e.g. Spanish:
        1. an entry here keyed by a short code ("es"): its BCP 47 tag, its own name, "ltr" or "rtl", and its h1, title,
           bar, original ("Show original") and language ("Language") strings, written in that language; a key it
@@ -472,7 +479,7 @@
           items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus();
         }
       });
-      const h1 = document.querySelector(".page-head h1");
+      const h1 = document.querySelector(".headline h1");
       const L = JSON.parse(document.getElementById("ag-langs").textContent), main = document.querySelector("main");
       /** A string of language `lang`, else English's. */
       const str = (lang, key) => (L[lang] && L[lang][key] !== undefined ? L[lang][key] : L.en[key]);
@@ -492,6 +499,14 @@
         return null;
       };
       const saved = {};
+      const zones = document.querySelectorAll("[data-lang-zone]");
+      const fixedZones = new Set(["nav", "article"]);
+
+      // Keep the reader's links and fragment targets mounted when their language changes.
+      for (const zone of zones) {
+        const key = zone.dataset.langZone;
+        if (fixedZones.has(key)) saved[key] = zone.cloneNode(true);
+      }
       const TERMS = [
         ["job briefings", "skills"], ["job briefing", "skill"], ["general orders", "rulings"], ["general order", "ruling"],
         ["records office", "wiki"], ["train sheet", "status portal"], ["home signal", "pull request"], ["main line", "main branch"],
@@ -506,7 +521,7 @@
         if (sec.id === "words") return;
         const seen = new Set();
         const walk = document.createTreeWalker(sec, NodeFilter.SHOW_TEXT, {
-          acceptNode: n => n.parentElement.closest("h2, h3, b, .ag-mute, .ag-chain, table, .rr-term") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+          acceptNode: n => n.parentElement.closest("h2, h3, b, table, .rr-term") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
         });
         const nodes = [];
         while (walk.nextNode()) nodes.push(walk.currentNode);
@@ -529,15 +544,22 @@
         lang = pick(lang) || "en";
         const was = root.dataset.agLang || "en";
         if (was !== lang) {
-          document.querySelectorAll("[data-lang-zone]").forEach(zone => {
+          zones.forEach(zone => {
             const k = zone.dataset.langZone;
-            if (was === "en") {
-              saved[k] = document.createDocumentFragment();
-              while (zone.firstChild) saved[k].appendChild(zone.firstChild);
-            }
             const tpl = document.querySelector(`template[data-${lang}-zone="${k}"]`);
-            if (lang === "en") zone.replaceChildren(saved[k]);
-            else zone.replaceChildren(tpl ? tpl.content.cloneNode(true) : saved[k].cloneNode(true));
+            if (fixedZones.has(k)) {
+              const translated = (tpl?.content ?? saved[k]).cloneNode(true);
+              Array.from(zone.children).forEach((child, i) => {
+                child.replaceChildren(...translated.children[i].childNodes);
+              });
+            } else {
+              if (was === "en") {
+                saved[k] = document.createDocumentFragment();
+                while (zone.firstChild) saved[k].appendChild(zone.firstChild);
+              }
+              if (lang === "en") zone.replaceChildren(saved[k]);
+              else zone.replaceChildren(tpl ? tpl.content.cloneNode(true) : saved[k].cloneNode(true));
+            }
             zone.lang = tpl ? str(lang, "tag") : "en";
             zone.dir = tpl ? str(lang, "dir") : "ltr";
             if (str(lang, "terms") && k === "article") markTerms(zone);
@@ -586,5 +608,6 @@
       set(pick(start) || fromBrowser() || "en", false);
     }
   </script>
+  <script src="../js/article-history.js"></script>
 </body>
 </html>

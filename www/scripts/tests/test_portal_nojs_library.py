@@ -53,7 +53,7 @@ class LcosPages(unittest.TestCase):
         self.assertIn("<li>one more</li>", out)
 
     def test_guide_page_is_filled_once(self) -> None:
-        page = '<main><div class="feature-body walk-body" id="walk-body"><p>Loading the walkthrough&hellip;</p></div></main>'
+        page = '<main><div class="walk-body" id="walk-body"><p>Loading the walkthrough&hellip;</p></div></main>'
         once = lib.render_guide(page, "## A\n\nText.\n")
         self.assertIn("<p>Text.</p>", once)
         self.assertIsNone(lib.render_guide(once, "## A\n\nText.\n"))
