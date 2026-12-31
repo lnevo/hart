@@ -1,9 +1,9 @@
-"""Stage 7b, About, Prototype, Articles, lineage charts and the Layout Explorer as plain HTML.
+"""Stage 7b, About, Prototype, Articles, lineage charts, the Layout Explorer and the Sitemap as plain HTML.
 
-about/ draws its sections from data/about.json, history/ and articles/ their links from data/articles.json, plants/ and railroads/
-their charts from data/plants-lineage.json and data/chartiers-lineage.json, and layout/ its map from
-data/layout-index-cats.json (js/layout-explorer.js). The lineage script filters the built chart in place.
-Other page scripts can redraw their content. A failed JSON load keeps the static copy instead of the error box.
+about/, history/ and articles/ carry what their own page scripts write (the node run in portal_nojs_shared.draw).
+plants/ and railroads/ get their charts from data/plants-lineage.json and data/chartiers-lineage.json, and layout/
+its map from data/layout-index-cats.json (js/layout-explorer.js). The lineage script filters the built chart in
+place. Other page scripts can redraw their content. A failed JSON load keeps the static copy instead of the error box.
 
 Left out of the static copy: the controls that need JavaScript (the year picker, the tabs and the line filter on the
 lineage charts; on the Layout Explorer the search, filters, zoom and the clickable switch and mast dots). Without
@@ -16,7 +16,7 @@ import json
 import re
 from pathlib import Path
 
-from portal_nojs_crew import _NAV_SRC, esc
+from portal_nojs_shared import esc, fill_jump, page_base, read_json, set_text
 
 ABOUT_REL = Path("about/index.html")
 HISTORY_REL = Path("history/index.html")
@@ -71,146 +71,52 @@ def layout_summary(items: list, base: str) -> str:
     )
 
 
-def _read(dest: Path, rel: str):
-    p = dest / rel
-    return json.loads(p.read_text(encoding="utf-8")) if p.is_file() else None
+# —— About, Prototype and Articles: what each page's own script writes ——
 
 
-def _set_text(text: str, el_id: str, value: str) -> str:
-    """Fill an element's text by id (the page's textContent = …), when the tag holds no markup."""
-    pat = re.compile(r'(<(\w+)\b[^>]*\bid="' + re.escape(el_id) + r'"[^>]*>)[^<]*(</\2>)')
-    return pat.sub(lambda m: m.group(1) + esc(value) + m.group(3), text, count=1)
+def _written(drawn: dict) -> tuple[dict, dict]:
+    """(innerHTML by id, textContent by id) of a page the node run drew; ValueError with its script's errors."""
+    if drawn["errors"]:
+        raise ValueError("; ".join(drawn["errors"]))
+    return drawn["html"], drawn["text"]
 
 
-# —— About ——
-
-
-def _about_id(heading: object) -> str:
-    return "about-" + re.sub(r"[^a-z0-9]+", "-", str(heading or "").lower()).strip("-")
-
-
-def about_section(s: dict, base: str, destinations: set[str]) -> str:
-    """about/index.html's section(s)."""
-    out = (
-        f'<section class="panel"><h2 id="{_about_id(s.get("heading"))}">{esc(s.get("heading"))}</h2><div class="prose">'
-    )
-    out += "".join(f"<p>{esc(p)}</p>" for p in s.get("paragraphs") or [])
-    img = s.get("image")
-    if img:
-        out += (
-            f'<figure class="about-figure"><img src="{esc(base + img["src"])}" alt="{esc(img.get("alt") or "")}"'
-            ' loading="lazy">'
-            + (f"<figcaption>{esc(img['caption'])}</figcaption>" if img.get("caption") else "")
-            + "</figure>"
-        )
-    if s.get("bullets"):
-        out += "<ul>" + "".join(f"<li>{esc(b)}</li>" for b in s["bullets"]) + "</ul>"
-    links = []
-    for link in s.get("links") or []:
-        if link["href"] not in destinations:
-            destinations.add(link["href"])
-            links.append(f'<a href="{esc(base + link["href"])}">{esc(link["label"])}</a>')
-    if links:
-        out += '<p class="about-links muted">See also: ' + " · ".join(links) + "</p>"
-    return out + "</div></section>"
-
-
-def render_about(text: str, data: dict, base: str = "../") -> str | None:
+def render_about(text: str, drawn: dict) -> str | None:
     if not _ABOUT_ROOT.search(text):
         return None
-    destinations = {m["href"] for m in data.get("more") or []}
-    body = "".join(about_section(s, base, destinations) for s in data.get("sections") or [])
+    html, words = _written(drawn)
+    body = html.get("about-sections", "")
     new = _ABOUT_ROOT.sub(lambda _m: f'<div id="about-sections" data-static>{body}</div>', text, count=1)
-    new = _set_text(new, "about-title", data.get("title") or "About HART")
-    new = _set_text(new, "about-lede", data.get("lede") or "")
-    new = _set_text(new, "more-title", data.get("more_title") or "")
-    more = "".join(
-        f'<a class="card" href="{esc(base + m["href"])}"><h3>{esc(m.get("label"))}</h3><p>{esc(m.get("blurb"))}</p></a>'
-        for m in data.get("more") or []
-    )
+    for ident in ("about-title", "about-lede", "more-title"):
+        new = set_text(new, ident, words.get(ident, ""))
     new = new.replace(
-        '<div class="card-grid" id="more-grid"></div>', f'<div class="card-grid" id="more-grid">{more}</div>', 1
-    )
-    heads = [(_about_id(s.get("heading")), s.get("heading")) for s in data.get("sections") or []]
-    if data.get("more_title"):
-        heads.append(("more-title", data["more_title"]))
-    if not heads:
-        return new
-    arrow = '<svg class="forward" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>'
-    links = "".join(f'<li><a href="#{i}">{esc(h)}{arrow}</a></li>' for i, h in heads)
-    return new.replace(
-        '<nav class="contents" id="page-jump" aria-label="On this page" hidden></nav>',
-        f'<nav class="contents" id="page-jump" aria-label="On this page"><p class="jump-label">On this page</p><ul>{links}</ul></nav>',
+        '<div class="card-grid" id="more-grid"></div>',
+        f'<div class="card-grid" id="more-grid">{html.get("more-grid", "")}</div>',
         1,
     )
+    return fill_jump(new, html.get("page-jump", ""))
 
 
-# —— Prototype and Articles ——
-
-
-def render_history(text: str, data: dict, base: str = "../") -> str | None:
+def render_history(text: str, drawn: dict) -> str | None:
+    """The page keeps its committed reading list when articles.json names no library page."""
     if not _READING.search(text):
         return None
-    rows = []
-    for item in data.get("items") or []:
-        href = item.get("href") or ""
-        if not href.startswith("library/"):
-            continue
-        kind = f'<span class="eyebrow">{esc(item["kind"])}</span>' if item.get("kind") else ""
-        blurb = f'<span class="detail">{esc(item["blurb"])}</span>' if item.get("blurb") else ""
-        rows.append(
-            f'<li><a class="entry" href="{esc(base + href)}"><span>{kind}'
-            f"<strong>{esc(item.get('title'))}</strong>{blurb}</span></a></li>"
-        )
-    if not rows:
-        return text
-    return _READING.sub(lambda m: m.group(1) + "".join(rows) + m.group(2), text, count=1)
+    rows = _written(drawn)[0].get("reading-list")
+    return _READING.sub(lambda m: m.group(1) + rows + m.group(2), text, count=1) if rows else text
 
 
-def render_articles(text: str, data: dict, base: str = "../") -> str | None:
+def render_articles(text: str, drawn: dict) -> str | None:
     if not _ART_ROOT.search(text):
         return None
-    groups: dict[str, list[dict]] = {}
-    for item in data.get("items") or []:
-        groups.setdefault(_kind_id(item.get("kind") or ""), []).append(item)
-    cards, kinds, seen = [], [], set()
-    for a in (item for group in groups.values() for item in group):
-        kind = a.get("kind") or ""
-        slug = _kind_id(kind)
-        ident = ""
-        if slug != "kind-" and slug not in seen:
-            seen.add(slug)
-            kinds.append(kind)
-            ident = slug
-        attr = f' id="{ident}"' if ident else ""
-        title = esc(a.get("title"))
-        cards.append(
-            f'<article class="catalog-card"{attr}><p class="kind">{esc(kind)}</p><h2 id="{_art_id(a.get("title"))}">{title}'
-            f'</h2><p>{esc(a.get("blurb"))}</p><div class="actions"><a class="btn" href="{esc(base + a["href"])}"'
-            f' aria-label="Read {title}">Read</a></div></article>'
-        )
+    html, words = _written(drawn)
     new = _ART_ROOT.sub(
-        lambda _m: f'<div class="catalog-grid" id="art-grid" data-static>{"".join(cards)}</div>', text, count=1
+        lambda _m: f'<div class="catalog-grid" id="art-grid" data-static>{html.get("art-grid", "")}</div>',
+        text,
+        count=1,
     )
-    new = _set_text(new, "art-title", data.get("title") or "Articles")
-    new = _set_text(new, "art-lede", data.get("lede") or "")
-    if kinds:
-        links = "".join(f'<li><a href="#{_kind_id(k)}">{esc(k)}</a></li>' for k in kinds)
-        new = new.replace(
-            '<nav class="jump" id="page-jump" aria-label="On this page" hidden></nav>',
-            '<nav class="jump" id="page-jump" aria-label="On this page">'
-            f'<p class="jump-label">On this page</p><ul>{links}</ul></nav>',
-            1,
-        )
-    return _ART_NOTE.sub("", new, count=1)
-
-
-def _art_id(title: object) -> str:
-    return "art-" + re.sub(r"[^a-z0-9]+", "-", str(title or "").lower()).strip("-")
-
-
-def _kind_id(kind: str) -> str:
-    return "kind-" + re.sub(r"[^a-z0-9]+", "-", kind.lower()).strip("-")
+    new = set_text(new, "art-title", words["art-title"])
+    new = set_text(new, "art-lede", words.get("art-lede", ""))
+    return _ART_NOTE.sub("", fill_jump(new, html["page-jump"]), count=1)
 
 
 # —— Lineage charts (js/lineage.js) ——
@@ -378,7 +284,7 @@ def render_lineage(text: str, data: dict, base: str = "../") -> str | None:
     if root not in text:
         return None
     lin = Lineage(data, base)
-    new = _set_text(text, "lin-title", data["title"])
+    new = set_text(text, "lin-title", data["title"])
     paras = data["lede"] if isinstance(data["lede"], list) else [data["lede"]]
     lede = f'<p id="lin-lede">{esc(paras[0])}</p>' + "".join(f"<p>{esc(p)}</p>" for p in paras[1:])
     new = new.replace('<p id="lin-lede"></p>', lede, 1)
@@ -400,7 +306,7 @@ def render_lineage(text: str, data: dict, base: str = "../") -> str | None:
             f'<ol class="lane-steps" id="trunk">{lin.steps(data["trunk"])}</ol>',
             1,
         )
-        new = _set_text(new, "split-label", data["split"])
+        new = set_text(new, "split-label", data["split"])
         new = new.replace('id="split-label"', f'id="split-label" data-change="{esc(data["splitChange"])}"', 1)
     new = new.replace(root, f'<div class="lanes" id="lanes">{lin.lanes()}</div>', 1)
     table = data.get("table")
@@ -410,7 +316,7 @@ def render_lineage(text: str, data: dict, base: str = "../") -> str | None:
             return None
         table = lin.railroad_table(int(bounds[1]), int(bounds[2]))
     new = new.replace('id="year-table"></table>', f'id="year-table">{lin.table(table)}</table>', 1)
-    return _set_text(new, "table-note", table["note"])
+    return set_text(new, "table-note", table["note"])
 
 
 # —— Layout Explorer ——
@@ -493,11 +399,11 @@ def render_sitemap(text: str, site: dict, index: dict, base: str = "../") -> str
 
 def add_sitemap(dest: Path) -> bool:
     page = dest / SITEMAP_REL
-    site, index = _read(dest, "data/site.json"), _read(dest, "search-index.json")
+    site, index = read_json(dest, "data/site.json"), read_json(dest, "search-index.json")
     if not page.is_file() or site is None or index is None:
         return False
     text = page.read_text(encoding="utf-8")
-    new = render_sitemap(text, site, index, _base(text))
+    new = render_sitemap(text, site, index, page_base(text))
     if new is None:
         print("WARNING: no static content for sitemap/index.html: its Loading line has moved")
         return False
@@ -505,18 +411,13 @@ def add_sitemap(dest: Path) -> bool:
     return True
 
 
-def _base(text: str) -> str:
-    m = _NAV_SRC.search(text)
-    return m.group(1) if m else "../"
-
-
-def add_pages(dest: Path) -> list[str]:
+def add_pages(dest: Path, drawn: dict[str, dict]) -> list[str]:
     """Fill each built page whose data file is there; the pages filled. A page whose markup has moved away from
     what this stage looks for gets a WARNING naming it."""
     jobs = [
-        (ABOUT_REL, "data/about.json", render_about),
-        (HISTORY_REL, "data/articles.json", render_history),
-        (ARTICLES_REL, "data/articles.json", render_articles),
+        (ABOUT_REL, "data/about.json", lambda text, *_: render_about(text, drawn[ABOUT_REL.as_posix()])),
+        (HISTORY_REL, "data/articles.json", lambda text, *_: render_history(text, drawn[HISTORY_REL.as_posix()])),
+        (ARTICLES_REL, "data/articles.json", lambda text, *_: render_articles(text, drawn[ARTICLES_REL.as_posix()])),
         (LAYOUT_REL, "data/layout-index-cats.json", render_layout),
     ]
     jobs += [(rel, data, render_lineage) for rel, data in LINEAGE.items()]
@@ -526,13 +427,13 @@ def add_pages(dest: Path) -> list[str]:
         if not page.is_file():
             continue
         try:
-            data = _read(dest, data_rel)
+            data = read_json(dest, data_rel)
         except (json.JSONDecodeError, OSError) as e:
             print(f"WARNING: no static content for {rel.as_posix()}: {data_rel} cannot be read ({e})")
             continue
         text = page.read_text(encoding="utf-8")
         try:
-            new = render(text, data, _base(text)) if data is not None else None
+            new = render(text, data, page_base(text)) if data is not None else None
         except (KeyError, TypeError, IndexError, ValueError) as e:
             print(f"WARNING: no static content for {rel.as_posix()}: {data_rel} has no {e!r}")
             continue

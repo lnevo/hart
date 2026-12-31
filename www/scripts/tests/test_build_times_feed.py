@@ -30,8 +30,8 @@ class Points(unittest.TestCase):
         old = [["2026-11-01T00:00:00Z", 30, "cold"], ["2026-12-15T00:00:00Z", 999, "cold"]]
         new = [["2026-12-15T00:00:00Z", 20, "cold"]]
         docs = next(s for s in SERIES if s.id == "docs-checks")
-        entry = feed.series_entry(docs, {"points": old}, new, [], {}, "2026-12-01T00:00:00Z")
-        self.assertEqual(entry["points"], [old[0], new[0]])
+        entry = feed.series_entry(docs, {"points": old, "cpu": old}, new, new, {}, "2026-12-01T00:00:00Z")
+        self.assertEqual((entry["points"], entry["cpu"]), ([old[0], new[0]], [old[0], new[0]]))
 
     def test_a_point_gets_its_host_as_a_trailing_string_once_and_only_when_known(self) -> None:
         points = [["2026-12-20T10:00:00Z", 9], ["2026-12-20T10:00:01Z", 9], ["2026-12-20T10:00:00Z", 9, "mac"]]

@@ -11,10 +11,15 @@
 <script src="/admin/build-times.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Code Size — HART Railroad Headquarters</title>
+<link rel="stylesheet" href="/admin/admin-frame.css">
 <link rel="stylesheet" href="/admin/eng/eng.css">
 <style>
 /* The breakdown: a ring of the areas beside a list of the same parts, each split into the four kinds. */
 #explore,#code-pane{scroll-margin-top:100px}
+/* One colour for each area or topic, in this order round the ring; neighbours stay apart for colour-blind readers in both themes. */
+:root{--part-1:#1f6fd1;--part-2:#dd5a1c;--part-3:#008f7a;--part-4:#b98000;--part-5:#d9559b;--part-6:#6a4ce2;--part-7:#4a9a2a;--part-8:#87440f;--part-9:#0a93b5;--part-10:#b3203f}
+html:root[data-theme=dark]{--part-1:#4595ea;--part-2:#e8702f;--part-3:#12a88c;--part-4:#c48f10;--part-5:#e567a5;--part-6:#9583f2;--part-7:#58b037;--part-8:#ae6526;--part-9:#1ea5c6;--part-10:#e04f63}
+.cx-hue{--code:var(--hue);--tests:color-mix(in srgb,var(--hue) 45%,white)}
 .cx-mode{display:flex;border:1px solid var(--border-strong);background:var(--surface);padding:3px}
 .cx-mode button{min-width:88px;min-height:44px;padding:0 18px;border:0;border-radius:2px;background:none;color:var(--brand);font-size:16px;font-weight:600}
 .cx-mode button[aria-pressed=true]{background:var(--btn-bg);color:var(--btn-ink)}
@@ -47,6 +52,7 @@
 .cx-key{grid-area:key;align-self:end;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:4px 27px 27px}
 #explore .cx-key button{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:4px 9px;padding:10px 12px;border:1px solid var(--border);background:var(--surface);font-size:14px;line-height:1.25}
 #explore .cx-key button[aria-pressed=true]{background:var(--brand-soft);box-shadow:inset 0 0 0 2px var(--brand)}
+#explore .cx-key button[aria-pressed=true] :is(span,b,svg){color:inherit}
 .cx-key .cx-ico{grid-column:3;grid-row:1/3;width:16px}
 .cx-dot{display:inline-block;width:14px;height:14px;border-radius:2px}
 .cx-key .cx-what{color:var(--text-soft)}
@@ -74,6 +80,10 @@
 .cx-sub .cx-chart{width:75%;max-width:320px;aspect-ratio:1}
 .cx-sub .cx-center{top:50%}
 #explore.cx-sub button.cx-row{min-height:60px}
+.cx-no{position:absolute;transform:translate(-50%,-50%);pointer-events:none;font-size:14px;font-weight:600;color:var(--text-soft)}
+.cx-name .cx-dot{margin-right:9px}
+.cx-shades{grid-column:1/-1;font-size:13px;color:var(--text-muted)}
+.cx-rank{display:inline-block;min-width:1.6em;font-style:normal;font-weight:400;color:var(--text-muted)}
 .cx-path .cx-name strong,#explore .cx-filepath{font:600 14px/1.45 var(--font-mono);overflow-wrap:anywhere}
 .cx-title{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 16px;margin:8px 0 10px}
 :is(.cx-title,.cx-file) h3{font:700 21px/1.18 var(--font-display);letter-spacing:.05em;text-transform:uppercase;color:var(--brand)}
@@ -126,6 +136,27 @@
 .cx-row{grid-template-columns:minmax(0,1fr) 64px 46px 16px;gap:6px 7px}
 .cx-crumbs{gap:0 4px;font-size:14px}
 .cx-crumbs strong{font-size:16px}
+}
+/* What runs the most */
+#runs-pane{scroll-margin-top:100px}
+.rn-list{padding:8px 27px 18px}
+.rn-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(96px,26%) 70px 80px 100px;gap:14px;align-items:center;padding:12px 0;border-top:1px solid var(--border)}
+.rn-row.rn-head{padding:8px 0;border-top:0;font-size:13px;font-weight:600;color:var(--text-muted)}
+.rn-row>:nth-child(n+3){text-align:right}
+.rn-name b{display:block;font-size:17px;font-weight:600}
+.rn-name small{display:block;font-size:13px;color:var(--text-muted)}
+.rn-name button{min-height:32px;padding:0;border:0;background:none;text-align:left;font-size:13px;text-decoration:underline;text-underline-offset:3px}
+.rn-bar{height:14px;background:var(--surface-2)}
+.rn-bar i{display:block;height:100%}
+.rn-total{font-size:17px;font-weight:600}
+@media(max-width:840px){
+.rn-list{padding:6px 14px 12px}
+.rn-row{grid-template-columns:minmax(0,1fr) 46px 52px 74px;gap:6px 8px}
+.rn-row:not(.rn-head) .rn-name{grid-column:1/-1}
+.rn-bar{height:8px}
+.rn-head .rn-bar{display:none}
+.rn-row>:nth-child(n+3){font-size:14px}
+.rn-row:not(.rn-head)>.rn-total{font-size:16px}
 }
 /* Code and test lines per day. Darker shades are code, lighter are tests. */
 :root{--cs-fc:var(--hq-aa5025);--cs-ft:var(--hq-efad75);--cs-rc:var(--hq-146377);--cs-rt:var(--hq-82bdc8)}
@@ -199,7 +230,7 @@ table.ledger.code-size tbody td:first-child{min-width:0;font-family:var(--font-m
 </head>
 <body id="code-size">
 <a class="skip-link" href="#main">Skip to the code breakdown</a>
-<link rel="stylesheet" id="hq-brand" href="/admin/admin-shell.css"><nav class="mast"><a class="emblem" href="/admin/"><img width="48" height="48" alt="HART" src="/admin/eng/emblem.png"></a><a class="hq-brand" href="/">HART<span>Railroad · Neville Island</span></a><div class="routes" role="navigation" aria-label="Railroad"><a href="/admin/">GM</a><a href="/admin/super/">Superintendent</a><a href="/admin/ops/">Transportation</a><a href="/admin/signals/">Signals</a><a href="/admin/eng/" aria-current="true">Engineering</a></div><script>
+<link rel="stylesheet" id="hq-brand" href="/admin/admin-shell.css"><nav class="mast"><a class="emblem" href="/admin/"><img width="48" height="48" alt="HART" src="/admin/hq-emblem.webp"></a><a class="hq-brand" href="/">HART<span>Railroad · Neville Island</span></a><div class="routes" role="navigation" aria-label="Railroad"><a href="/admin/">GM</a><a href="/admin/super/">Superintendent</a><a href="/admin/ops/">Transportation</a><a href="/admin/signals/">Signals</a><a href="/admin/eng/" aria-current="true">Engineering</a></div><script>
 window.HARTHqFrame.palette({box:"#0d2b45",card:"#143b5e",ink:"#f2f8ff",cap:"#73dcff",edge:"#42c0eb",line:"#2b5d87"},{nightEdge:true,ribbonB:true,stBtn:true});
 </script><nav class="nav hart-site" aria-label="Primary"><div class="alert-bell-wrap"><button type="button" class="bell alert-bell-btn" id="alert-bell-btn" aria-expanded="false" aria-controls="alert-bell-panel" aria-label="Alerts, 0 unacknowledged"><svg class="bell-icon" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" focusable="false"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span class="bell-count" id="alert-bell-count">0</span></button><div class="alert-panel" id="alert-bell-panel" role="region" aria-label="Active alerts" hidden><div class="alert-panel-head"><strong>Alerts</strong><span class="alert-panel-meta" id="alert-panel-meta">0 unacknowledged</span></div><div class="alert-panel-list" id="alert-panel-list"></div><div class="alert-panel-foot" id="alert-panel-foot" hidden><button type="button" class="alert-reset-btn" id="alert-panel-reset">Reset acknowledgements</button></div></div></div><button type="button" class="theme-toggle" id="theme" aria-pressed="false" aria-label="Dark mode"><svg class="nav-icon theme-icon-sun" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg><svg class="nav-icon theme-icon-moon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="site-menu" aria-label="Menu"><svg class="nav-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path class="nav-icon-bars" d="M4 7h16M4 12h16M4 17h16"/><path class="nav-icon-close" d="M8 8l8 8M16 8l-8 8"/></svg></button><div class="nav-panel" id="site-menu" hidden></div></nav><script>
 window.HARTHqFrame.nav();
@@ -228,6 +259,16 @@ window.HARTHqFrame.clock();
 
   <section class="pane" tabindex="-1" id="explore" aria-label="Code breakdown"><p class="cs-none">reading</p></section>
   <div class="cs-sr" role="status" id="explore-said"></div>
+
+  <section class="pane" id="runs-pane" aria-labelledby="runs-title">
+    <div class="pane-bar">
+      <div>
+        <h2 class="pane-title" id="runs-title">What runs the most</h2>
+        <p class="pane-sub" id="runs-sub"></p>
+      </div>
+    </div>
+    <div id="runs-body"><p class="cs-none">reading</p></div>
+  </section>
 
   <section class="pane" id="code-pane" aria-labelledby="code-title">
     <div class="pane-bar">
@@ -299,7 +340,18 @@ const ICONS = {
   areas: "M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z"
 };
 const icon = name => `<svg class="cx-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
-const dot = k => `<i aria-hidden="true" class="cx-dot cs-${k}"></i>`;
+const dot = (k, hue) => `<i aria-hidden="true" class="cx-dot cx-hue" style="--hue:${hue};background:${kindInk(k)}"></i>`;
+/* The colour of a part goes with its name: an area by this list, a topic by its size within its area, whatever is picked. Darker is code, lighter is tests. */
+const AREA_ORDER = ["Layout", "Factory", "Site", "Operations", "Control", "Documents", "Core", "Other"];
+let topicOrder = {};
+const NEUTRAL = "var(--text-muted)";
+const hueAt = i => i >= 0 && i < 10 ? `var(--part-${i + 1})` : NEUTRAL;
+const areaHue = area => hueAt(AREA_ORDER.indexOf(area));
+const hueOf = (area, topic) => topic === undefined ? areaHue(area) : hueAt(topicOrder[area].indexOf(topic));
+/* The colour of a row or slice in the present view: its own for an area or a topic, its topic's further in. */
+const partHue = name => place.length > 1 ? hueOf(place[0], place[1]) : place.length ? hueOf(place[0], name) : hueOf(name);
+const kindInk = k => k[1] === "c" ? "var(--code)" : "var(--tests)";
+const SHADES = [["rc", "fc"], ["rt", "ft"]];
 const cap = s => s[0].toUpperCase() + s.slice(1);
 
 /* place is the path of picks (area, topic, folder, file), only is a kind, back holds the earlier views. */
@@ -326,6 +378,10 @@ function loadFiles(block) {
     const at = path.lastIndexOf("/");
     return { area, topic, path, lines, k: tone[kind], folder: at < 0 ? "Top folder" : path.slice(0, at), file: path.slice(at + 1) };
   })));
+  topicOrder = Object.fromEntries(Object.keys(block.areas).map(area => {
+    const size = Object.entries(block.areas[area]).map(([topic, rows]) => [topic, rows.reduce((t, r) => t + r[1], 0)]);
+    return [area, size.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(t => t[0])];
+  }));
   $("code-commit").textContent = "Files as of " + block.commit.slice(0, 8);
   drawExplore();
 }
@@ -372,19 +428,24 @@ function sector(a, b, ink) {
   return `<path fill="${ink}" d="M${polar(107, a)} A107 107 0 ${large} 1 ${polar(107, b)} L${polar(67, b)} A67 67 0 ${large} 0 ${polar(67, a)}Z"/>`;
 }
 
-/* All areas: a slice for each area, its four kinds inside it. Further in: one slice for each kind. */
+/* All areas, or one area: a slice for each part in its own colour, code then tests. Further in: one slice for each kind. Slices with no name beside them carry the numbers of the list. */
 function ring({ all, total, groups }) {
-  const root = !place.length && !only;
-  let paths = all[unit] ? "" : sector(0, 360, "var(--surface-2)"), labels = "", leaders = "", start = root ? 7 : 0;
-  if (root) for (const g of groups) {
-    const w = 360 * g[unit] / all[unit], gap = Math.min(1.25, w * .17), open = `data-open="${esc(g.name)}"`;
+  const root = !place.length && !only, parts = place.length < 2;
+  let numbered = -99, paths = total[unit] ? "" : sector(0, 360, "var(--surface-2)"), labels = "", leaders = "", start = root ? 7 : 0;
+  if (parts) for (const [i, g] of groups.entries()) {
+    const w = total[unit] ? 360 * g[unit] / total[unit] : 0, gap = Math.min(1.25, w * .17), open = `data-open="${esc(g.name)}"`;
     let a = start + gap / 2;
-    paths += `<g ${open}>` + KINDS.map(([k]) => {
+    paths += `<g ${open} class="cx-hue" style="--hue:${partHue(g.name)}">` + SHADES.map(ks => {
       const from = a;
-      a += g[unit] ? (w - gap) * g[k] / g[unit] : 0;
-      return sector(from, a, `var(--cs-${k})`);
+      a += g[unit] ? (w - gap) * (g[ks[0]] + g[ks[1]]) / g[unit] : 0;
+      return sector(from, a, kindInk(ks[0]));
     }).join("") + "</g>";
-    if (SPOTS[g.name]) {
+    if (!root && start + w / 2 - numbered >= 12 && start + w / 2 <= 354) {
+      numbered = start + w / 2;
+      const [x, y] = polar(117, numbered);
+      labels += `<span class="cx-no" aria-hidden="true" style="left:${(x - 55) / 2.5}%;top:${(y - 37) / 2.5}%">${i + 1}</span>`;
+    }
+    if (root && SPOTS[g.name]) {
       const [x, y, tx, ty] = SPOTS[g.name], point = polar(109, start + w / 2);
       leaders += `<path d="M${point} L${tx} ${ty}" stroke="var(--border-strong)" stroke-width="1.15"/><circle cx="${point[0]}" cy="${point[1]}" r="1.8" fill="var(--text-soft)"/>`;
       labels += `<button type="button" class="cx-label" ${open} style="left:${x / 3.6}%;top:${y / 3.18}%">${esc(g.name)}<span>${esc(pct(g[unit], all[unit]))}</span></button>`;
@@ -393,30 +454,30 @@ function ring({ all, total, groups }) {
   } else if (all[unit]) for (const [k] of KINDS) {
     if (!all[k]) continue;
     const w = 360 * all[k] / all[unit], pad = w === 360 ? 0 : Math.min(.35, w * .03);
-    paths += `<g data-kind="${k}">${sector(start + pad, start + w - pad, only && only !== k ? "var(--border)" : `var(--cs-${k})`)}</g>`;
+    paths += `<g data-kind="${k}" class="cx-hue" style="--hue:${partHue()}">${sector(start + pad, start + w - pad, only && only !== k ? "var(--border)" : kindInk(k))}</g>`;
     start += w;
   }
   const center = `<div class="cx-center"><b>${fmt(total[unit])}</b><span>${total[unit] === 1 ? unit.slice(0, -1) : unit}</span><small>${count(total[other()], other())}</small></div>`;
-  return `<div class="cx-visual"><div class="cx-chart"><svg aria-hidden="true" viewBox="${root ? "0 0 360 318" : "71 53 218 218"}">${paths}${leaders}</svg>${center}${labels}</div></div>`;
+  return `<div class="cx-visual"><div class="cx-chart"><svg aria-hidden="true" viewBox="${root ? "0 0 360 318" : parts ? "55 37 250 250" : "71 53 218 218"}">${paths}${leaders}</svg>${center}${labels}</div></div>`;
 }
 
 function kindKey({ all, base }) {
   return `<div class="cx-key" role="group" aria-label="Choose a kind in ${esc(place.length ? place.at(-1) : "All areas")}">` + KINDS.map(([k, name]) => {
     const s = stats(base.filter(f => f.k === k));
-    return `<button type="button" data-kind="${k}" aria-pressed="${only === k}" aria-label="${name}, ${both(s)}"${s.files ? "" : " disabled"}>${dot(k)}<span class="cx-what">${name}</span><span class="cx-number"><b>${fmt(all[k])}</b> ${all[k] === 1 ? unit.slice(0, -1) : unit}</span>${s.files ? icon(only === k ? "close" : "next") : ""}</button>`;
-  }).join("") + "</div>";
+    return `<button type="button" data-kind="${k}" aria-pressed="${only === k}" aria-label="${name}, ${both(s)}"${s.files ? "" : " disabled"}>${dot(k, place.length > 1 ? partHue() : NEUTRAL)}<span class="cx-what">${name}</span><span class="cx-number"><b>${fmt(all[k])}</b> ${all[k] === 1 ? unit.slice(0, -1) : unit}</span>${s.files ? icon(only === k ? "close" : "next") : ""}</button>`;
+  }).join("") + '<p class="cx-shades">Darker is code, lighter is tests.</p></div>';
 }
 
 function fileDetails(f, total) {
-  return `<div class="cx-file"><h3>File details</h3><p class="cx-filepath">${esc(f.path)}</p><p>${dot(f.k)}${kindName(f.k)} · ${both(total)}</p><p>${esc(f.area)} › ${esc(f.topic)}</p><button type="button" class="cx-plain" data-depth="3">${icon("back")}Back to file list</button></div>`;
+  return `<div class="cx-file"><h3>File details</h3><p class="cx-filepath">${esc(f.path)}</p><p>${dot(f.k, partHue())}${kindName(f.k)} · ${both(total)}</p><p>${esc(f.area)} › ${esc(f.topic)}</p><button type="button" class="cx-plain" data-depth="3">${icon("back")}Back to file list</button></div>`;
 }
 
-function listRow(g, { key, total, base }, max) {
+function listRow(g, { key, total, base }, max, no) {
   const file = key === "file", tests = pct(g.rt + g.ft, g[unit]), share = pct(g[unit], total[unit]);
   const said = `${g.name}, ${both(g)}, ${share} of this selection. Tests ${tests}. ${cap(unit)} by kind: ${KINDS.map(([k, n]) => `${n} ${fmt(g[k])}`).join(", ")}`;
   const note = key === "area" ? HOLDS[g.name] || "Not in a known area" : count(g[other()], other()) + (only && !file ? "" : ` · ${share}`);
   const last = file ? (base.find(f => f.file === g.name).k[1] === "t" ? "Tests" : "Code") : only ? share : tests;
-  return `<button type="button" class="cx-row" data-open="${esc(g.name)}" aria-label="${esc(said)}"><span class="cx-name"><strong>${esc(g.name)}</strong><small>${esc(note)}</small></span><span class="cx-bar" aria-hidden="true">${KINDS.map(([k]) => `<i class="cs-${k}" style="width:${100 * g[k] / max}%"></i>`).join("")}</span><span class="cx-amount">${fmt(g[unit])}</span><span class="cx-test">${esc(last)}</span>${icon("next")}</button>`;
+  return `<button type="button" class="cx-row" data-open="${esc(g.name)}" aria-label="${esc(said)}"><span class="cx-name"><strong>${no}${esc(g.name)}</strong><small>${esc(note)}</small></span><span class="cx-bar cx-hue" style="--hue:${partHue(g.name)}" aria-hidden="true">${SHADES.map(ks => `<i style="width:${100 * (g[ks[0]] + g[ks[1]]) / max}%;background:${kindInk(ks[0])}"></i>`).join("")}</span><span class="cx-amount">${fmt(g[unit])}</span><span class="cx-test">${esc(last)}</span>${icon("next")}</button>`;
 }
 
 function list(now) {
@@ -431,7 +492,7 @@ function list(now) {
   }
   s += `<div class="cx-row cx-head"><span>${cap(key)}</span><span class="cx-blank"></span><span class="cx-amount">${cap(unit)}</span><span class="cx-test">${key === "file" ? "Kind" : only ? "Share" : "Tests"}</span><span></span></div>`;
   const max = groups[0][unit] || 1, factory = groups.find(g => g.name === "Factory");
-  s += groups.map(g => listRow(g, now, max)).join("");
+  s += groups.map((g, i) => listRow(g, now, max, place.length > 1 ? "" : `<i class="cx-dot" style="background:${partHue(g.name)}"></i>${place.length || only ? `<i class="cx-rank">${i + 1}</i>` : ""}`)).join("");
   if (!place.length && !only && factory && factory.rc + factory.rt) s += `<p class="cx-mix">The Factory area includes ${count(factory.rc + factory.rt, unit)} counted as railroad code.</p>`;
   return s + "</div>";
 }
@@ -442,6 +503,40 @@ function drawExplore() {
   el.innerHTML = `${crumbs()}<div class="cx-pair">${ring(now)}${kindKey(now)}${list(now)}</div>`;
   $("explore-said").textContent = [...place, only ? kindName(only) : "", both(now.total)].filter(Boolean).join(", ");
 }
+
+const span = s => {
+  if (s < 60) return s < 1 ? "<1 s" : `${s} s`;
+  const m = Math.round(s / 60);
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
+};
+
+/* One line for each program, by its running time; its code opens in the breakdown above. */
+function drawRuns(block) {
+  if (!block) {
+    $("runs-body").innerHTML = '<p class="cs-none">not recorded</p>';
+    return;
+  }
+  $("runs-sub").textContent = `Running time in the last ${block.hours} hours. Not recorded here: checks on GitHub, the Mac's other scheduled jobs, the small scripts inside agent sessions, and programs on the Pi and Windows.`;
+  const max = block.rows[0].total || 1;
+  const since = r => r.since ? ` Recorded since ${new Date(r.since).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}.` : "";
+  $("runs-body").innerHTML = `<div class="rn-list"><div class="rn-row rn-head"><span>Program</span><span class="rn-bar" style="background:none"></span><span>Runs</span><span>Typical</span><span>Total</span></div>${block.rows.map(r => {
+    const lines = files.filter(f => f.area === r.area && f.topic === r.topic).reduce((t, f) => t + f.lines, 0);
+    const code = lines ? `<button type="button" data-area="${esc(r.area)}" data-topic="${esc(r.topic)}">${esc(r.area)} › ${esc(r.topic)}, ${count(lines, "lines")}</button>` : "";
+    const none = r.since === null ? "not recorded" : "none";
+    return `<div class="rn-row"><span class="rn-name"><b>${esc(r.name)}</b><small>${esc(r.what)}.${since(r)}</small>${code}</span><span class="rn-bar" aria-hidden="true"><i style="width:${100 * r.total / max}%;background:${areaHue(r.area)}"></i></span><span>${r.runs ? fmt(r.runs) : "0"}</span><span>${r.runs ? esc(span(r.typical)) : "—"}</span><span class="rn-total">${r.runs ? span(r.total) : none}</span></div>`;
+  }).join("")}</div>`;
+}
+
+$("runs-body").addEventListener("click", e => {
+  const b = e.target.closest("[data-topic]");
+  if (!b) return;
+  place = [b.dataset.area, b.dataset.topic];
+  only = "";
+  back = stepsTo(place);
+  drawExplore();
+  $("position").focus({ preventScroll: true });
+  $("explore").scrollIntoView({ block: "start" });
+});
 
 /* The way back to a view reached by the location line: one step for each level above it. */
 const stepsTo = path => path.map((open, i) => ({ place: path.slice(0, i), only: "", open }));
@@ -677,6 +772,7 @@ BT.onLoad(() => {
   const feed = BT.feed();
   document.getElementById("feed-built").textContent = feed && typeof feed.built === "string" ? feed.built.replace("T", " ").replace("Z", " UTC") : "not recorded";
   loadFiles(feed && feed.code_files);
+  drawRuns(feed && feed.code_runs);
   renderCodeSize();
 });
 </script>

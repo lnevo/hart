@@ -24,13 +24,14 @@ import build_times_last  # noqa: E402
 import build_times_shards  # noqa: E402
 from build_times_log import HOSTS, by_runner, host_index, log_rows, panels_runs, ready_runs  # noqa: E402
 from build_times_ready import ReadyRun, attempt_series, read_runs, ready_cpu, ready_series  # noqa: E402
+from build_times_runs import runs_block  # noqa: E402
 from build_times_series import SERIES, Series  # noqa: E402
 from build_times_util import iso  # noqa: E402
 from build_times_waits import land_dir, land_runs, wait_points  # noqa: E402
 
 OUT = hartlib.root.REPO_ROOT / "www" / "admin" / "data" / "build-times.json"
 # why: series computed from the log on every build: a point of an earlier feed inside the log's window is replaced by the rebuilt one, a point older than the log's first row (the log keeps 30 days) stays
-REBUILT = ("docs-checks",)
+REBUILT = ("docs-checks", "panels-warm", "panels-cold")
 # why: how many of a point's first values say it is the same point, 2 (time and seconds) where not listed. The first four's
 # why: old points held waits; a rebuilt point replaces the one at its time. A wait needs its kind too
 SAME_POINT = {"ready-total": 1, "ready-tests": 1, "ready-attempts": 1, "ci-time": 1, "waits": 3}
@@ -59,9 +60,9 @@ def series_entry(
     series: Series, earlier: dict[str, Any], points: list[list], cpu: list[list], hosts: dict[str, str], log_from: str
 ) -> dict[str, Any] | None:
     # why: one series of the feed from its entry in the earlier feed and the points just read; None when it has no point
-    old = earlier.get("points", [])
+    old, old_cpu = earlier.get("points", []), earlier.get("cpu", [])
     if series.id in REBUILT and points:
-        old = [p for p in old if p[0] < log_from]
+        old, old_cpu = ([p for p in kept if p[0] < log_from] for kept in (old, old_cpu))
     points = scrub(merge(old, points, SAME_POINT.get(series.id, 2)))
     if series.source == "local log":
         points = with_hosts(points, hosts)
@@ -70,7 +71,7 @@ def series_entry(
     entry: dict[str, Any] = {"id": series.id, "label": series.label, "source": series.source, "points": points}
     if series.id in SCOPE:
         entry["scope"] = SCOPE[series.id]
-    if cpu := merge(earlier.get("cpu", []), cpu, 1):
+    if cpu := merge(old_cpu, cpu, 1):
         entry["cpu"] = cpu
     return entry
 
@@ -149,6 +150,8 @@ def build(previous: dict, days: int, github: bool, log: Path | None, land: Path 
         "events": github_checks.named_events(events or previous.get("events", [])),
         "code_size": build_times_code.code_size(hartlib.root.REPO_ROOT, github_checks.CACHE, previous.get("code_size")),
         "code_files": build_times_code.code_files(hartlib.root.REPO_ROOT, previous.get("code_files")),
+        "code_runs": runs_block(rows, [run.rows for run in ready], [run for *_, run in panels], datetime.now(UTC))
+        or previous.get("code_runs"),
     }
 
 

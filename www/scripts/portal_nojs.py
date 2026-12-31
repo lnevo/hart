@@ -7,9 +7,10 @@ footer gets the line nav.js writes. mountChrome replaces both with innerHTML, so
 the same chrome and no second set of links. A page's <main> with no id gets id="main", the skip link's target.
 
 The primer (briefing/index.html) is drawn from data/briefing.json in the browser; its built copy also carries the
-primer's text as plain HTML in a <noscript> inside #briefing-body. The crew pages and the publications shelf get
-their content from portal_nojs_crew.py; About, Articles, the lineage charts and the Layout Explorer from
-portal_nojs_pages.py. The lineage script operates on the chart and table this stage writes.
+primer's text as plain HTML, in a layout of its own, in a <noscript> inside #briefing-body. The crew pages, the
+publications shelf, About, Prototype, Articles, the LCOS differences page, the walkthrough and the Device viewer
+table carry what their own scripts write, run once under node (build_static.js). The lineage charts and the Layout
+Explorer are drawn by portal_nojs_pages.py; the lineage script operates on the chart and table this stage writes.
 
 Reads the built tree only (data/site.json after the scrub stage, so engDesk and the localhost tools are gone).
 """
@@ -21,17 +22,15 @@ import re
 from pathlib import Path
 
 import portal_nojs_crew
-from portal_nojs_crew import esc
 import portal_nojs_library
 import portal_nojs_pages
 import portal_nojs_photos
 import portal_nojs_wiring
+from portal_nojs_shared import NAV_SRC, draw, esc
 
 _MAIN = re.compile(r"<main\b([^>]*)>")
 _EMPTY_HEADER = re.compile(r"(<header\b[^>]*\bdata-ops-header\b[^>]*>)\s*(</header>)")
 _EMPTY_FOOTER = re.compile(r"(<footer\b[^>]*\bdata-ops-footer\b[^>]*>)\s*(</footer>)")
-# The same match nav.js base() makes: the ../ (or /) in front of the page's js/nav.js.
-_NAV_SRC = re.compile(r"""<script\b[^>]*\bsrc=["']((?:\.\./)*|/)js/nav\.js(?:\?[^"']*)?["']""")
 _SECTION_NAV = re.compile(r'\bdata-section-nav="([^"]+)"')
 SECTION_LINKS = {"history", "operators", "behind", "ai"}  # the four links in nav.js
 PRIMER_REL = Path("briefing/index.html")
@@ -103,7 +102,7 @@ def add_static_chrome(dest: Path) -> int:
     changed = 0
     for page in sorted(dest.rglob("*.html")):
         text = page.read_text(encoding="utf-8")
-        m = _NAV_SRC.search(text)
+        m = NAV_SRC.search(text)
         header = _EMPTY_HEADER.search(text) if m else None
         if not m or not header:
             continue
@@ -305,16 +304,35 @@ def add_primer_text(dest: Path) -> bool:
 
 
 def nojs_stage(dest: Path) -> None:
-    """Stage 7b: static header and footer on every page, the primer's text on the primer, and the content of the
-    crew pages, the publications shelf, About, Articles, the lineage charts, the Layout Explorer, Photos, the Device viewer and the wiring viewer's zone table."""
+    """Stage 7b: the static header and footer on every page, the primer's text, and the content of the crew pages,
+    the publications shelf, About, Prototype, Articles, the lineage charts, the Layout Explorer, Photos, the Device
+    viewer, the library pages and the wiring viewer's zone table."""
     n = add_static_chrome(dest)
     primer = add_primer_text(dest)
-    crew = portal_nojs_crew.add_crew_pages(dest)
-    shelf = portal_nojs_photos.add_shelf(dest)
+    # One node run draws every page whose static copy is what the browser's own scripts write.
+    own = (
+        portal_nojs_photos.DOCS_REL,
+        portal_nojs_pages.ABOUT_REL,
+        portal_nojs_pages.HISTORY_REL,
+        portal_nojs_pages.ARTICLES_REL,
+        portal_nojs_library.DIFF_REL,
+    )
+    guide, roster = (
+        rel.as_posix() if (dest / rel).is_file() else None
+        for rel in (portal_nojs_library.GUIDE_MD, portal_nojs_photos.ROSTER_DATA)
+    )
+    drawn = draw(
+        dest,
+        portal_nojs_crew.crew_pages(dest) + [p.as_posix() for p in own if (dest / p).is_file()],
+        guide,
+        roster,
+    )
+    crew = portal_nojs_crew.add_crew_pages(dest, drawn)
+    shelf = portal_nojs_photos.add_shelf(dest, drawn)
     pages = (
-        portal_nojs_pages.add_pages(dest)
-        + portal_nojs_photos.add_pages(dest)
-        + portal_nojs_library.add_pages(dest)
+        portal_nojs_pages.add_pages(dest, drawn)
+        + portal_nojs_photos.add_pages(dest, drawn)
+        + portal_nojs_library.add_pages(dest, drawn)
         + portal_nojs_wiring.add_pages(dest)
     )
     print(

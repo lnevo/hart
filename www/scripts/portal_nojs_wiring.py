@@ -4,8 +4,7 @@ import json
 from pathlib import Path
 
 from hartlib.layout.levels import ALL_LEVELS, SHORT_NAMES
-from portal_nojs_crew import esc
-from portal_nojs_pages import _read
+from portal_nojs_shared import esc, read_json
 
 WIRING_REL = Path("behind/wiring.html")
 DATA_REL = "data/wiring-inventory.json"
@@ -59,7 +58,7 @@ def add_pages(dest: Path) -> list[str]:
     if not page.is_file():
         return []
     try:
-        inv = _read(dest, DATA_REL)
+        inv = read_json(dest, DATA_REL)
         if inv is None:
             print(f"WARNING: no static content for {WIRING_REL.as_posix()}: {DATA_REL} is missing")
             return []

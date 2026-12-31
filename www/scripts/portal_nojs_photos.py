@@ -6,14 +6,13 @@ import json
 import re
 from collections.abc import Callable
 from pathlib import Path
-from urllib.parse import quote
 
 from photo_tabs import tab_subs
-from portal_nojs_crew import esc
-from portal_nojs_pages import _base, _read
+from portal_nojs_shared import esc, fill_jump, page_base, read_json, set_text
 
 PHOTOS_REL = Path("photos/index.html")
 ROSTER_REL = Path("roster/index.html")
+ROSTER_DATA = Path("data/layout-index.json")
 
 _ARCHIVE_ROOT = '<div id="archive-grid"><p class="muted">Loading…</p></div>'
 _LAYOUT_ROOT = '<div class="gallery-masonry" id="layout-grid"><p class="muted">Loading…</p></div>'
@@ -120,39 +119,30 @@ def render_photos(
     return _PHOTOS_NOTE.sub(lambda _m: PHOTOS_NOSCRIPT, new, count=1)
 
 
-def roster_row(item: dict) -> str:
-    places = [p for p in (item.get("cp") or "").split(";") if p]
-    return (
-        f'<tr id="{esc(item.get("id"))}"><td><span class="kind-pill {esc(item.get("kind"))}">{esc(item.get("kind"))}'
-        f'</span></td><td>{esc(item.get("publicName") or "")}</td><td class="mono">{esc(item.get("systemName") or "")}'
-        f'</td><td>{esc(", ".join(places) or "—")}</td><td class="mono">{esc(item.get("hardware") or "—")}</td>'
-        f'<td class="mono">{esc(item.get("mqtt") or "—")}</td><td>{esc(item.get("comment") or "")}</td></tr>'
-    )
-
-
-def render_roster(text: str, data: dict, base: str = "../") -> str | None:
+def render_roster(text: str, drawn: dict) -> str | None:
+    """drawn is the rows and the count js/roster.js writes (portal_nojs_shared.draw)."""
     if _ROSTER_BODY not in text or 'id="roster-count"></span>' not in text:
         return None
-    items = data.get("items") or []
-    new = text.replace(
-        _ROSTER_BODY, f'<tbody id="roster-body" data-static>{"".join(roster_row(i) for i in items)}</tbody>', 1
-    )
-    new = new.replace('id="roster-count"></span>', f'id="roster-count">{len(items)} shown</span>', 1)
+    if drawn["errors"]:
+        raise ValueError("; ".join(drawn["errors"]))
+    rows = drawn["html"]["roster-body"]
+    new = text.replace(_ROSTER_BODY, f'<tbody id="roster-body" data-static>{rows}</tbody>', 1)
+    new = set_text(new, "roster-count", drawn["text"]["roster-count"])
     return _ROSTER_NOTE.sub(lambda _m: ROSTER_NOSCRIPT, new, count=1)
 
 
-def add_pages(dest: Path) -> list[str]:
+def add_pages(dest: Path, drawn: dict[str, dict]) -> list[str]:
     done = []
     page = dest / PHOTOS_REL
     names = {"archive": "data/archive.json", "gallery": "data/gallery.json", "fleet": "data/fleet-gallery.json"}
     if page.is_file():
         try:
-            datas = {k: _read(dest, rel) for k, rel in names.items()}
+            datas = {k: read_json(dest, rel) for k, rel in names.items()}
             text = page.read_text(encoding="utf-8")
             new = (
                 None
                 if None in datas.values()
-                else render_photos(text, datas, _base(text), lambda cat: tab_subs(dest, cat))
+                else render_photos(text, datas, page_base(text), lambda cat: tab_subs(dest, cat))
             )
         except (json.JSONDecodeError, OSError, KeyError, TypeError, ValueError) as e:
             print(f"WARNING: no static content for {PHOTOS_REL.as_posix()}: {e!r}")
@@ -167,10 +157,9 @@ def add_pages(dest: Path) -> list[str]:
     page = dest / ROSTER_REL
     if page.is_file():
         try:
-            data = _read(dest, "data/layout-index.json")
-            text = page.read_text(encoding="utf-8")
-            new = None if data is None else render_roster(text, data, _base(text))
-        except (json.JSONDecodeError, OSError, KeyError, TypeError, ValueError) as e:
+            table = drawn.get(ROSTER_DATA.as_posix())
+            new = None if table is None else render_roster(page.read_text(encoding="utf-8"), table)
+        except (OSError, KeyError, ValueError) as e:
             print(f"WARNING: no static content for {ROSTER_REL.as_posix()}: {e!r}")
         else:
             if new is None:
@@ -190,87 +179,20 @@ _PUB_ROOT = re.compile(r'<div id="pub-shelf"><p class="muted">Loading…</p></di
 DOCS_REL = Path("docs/index.html")
 
 
-def encode_uri(s: str) -> str:
-    return quote(s, safe=";,/?:@&=+$-_.!~*'()#")
-
-
-def shelf_html(data: dict, base: str) -> str:
-    def resolve(rel: str | None) -> str:
-        return base + rel if rel else ""
-
-    def item(d: dict) -> str:
-        acts = []
-        title = esc(d.get("title"))
-
-        def action(url: str, label: str, ghost: bool = False) -> None:
-            acts.append(
-                f'<a class="btn{" btn-ghost" if ghost else ""}" href="{esc(url)}"'
-                f' aria-label="{label} {title}">{label}</a>'
-            )
-
-        if d.get("page"):
-            page = resolve(d["page"])
-            action(page, "Open")
-            if d.get("printable"):
-                action(page + "#print", "Print", ghost=True)
-        if d.get("pdf"):
-            action(encode_uri(resolve(d["pdf"])), "Download PDF", ghost=bool(d.get("page")))
-        r = str(d["revision"]) if d.get("revision") else ""
-        rev = (r if re.match(r"^(v|Rev)", r) else "Rev " + r) if r else ""
-        return (
-            f'<li><p class="pub-no">{esc(d.get("pub") or "—")}<small>{esc(rev)}</small></p>'
-            f"<div><h3>{title}</h3><p>{esc(d.get('blurb'))}</p></div>"
-            f'<div class="actions">{"".join(acts)}</div></li>'
-        )
-
-    items = data.get("items") or []
-    out = []
-    for g in data.get("groups") or []:
-        rows = [d for d in items if d.get("group") == g.get("id")]
-        if rows:
-            out.append(
-                f'<section class="shelf-group" id="{esc(g["id"])}"><h2>{esc(g.get("label"))}</h2>'
-                + (f'<p class="muted small">{esc(g["note"])}</p>' if g.get("note") else "")
-                + '<ul class="shelf">'
-                + "".join(item(d) for d in rows)
-                + "</ul></section>"
-            )
-    return "".join(out)
-
-
-def add_shelf(dest: Path) -> bool:
+def add_shelf(dest: Path, drawn: dict[str, dict]) -> bool:
+    """Fill the built shelf with what its own script writes (portal_nojs_shared.draw)."""
     page = dest / DOCS_REL
     if not page.is_file():
         return False
     text = page.read_text(encoding="utf-8")
-    pubs = dest / "data" / "publications.json"
-    if not _PUB_ROOT.search(text) or not pubs.is_file():
-        print(
-            f"WARNING: no static shelf on {DOCS_REL}: "
-            + ("data/publications.json is missing" if _PUB_ROOT.search(text) else "#pub-shelf has no Loading line")
-        )
+    shelf = drawn[DOCS_REL.as_posix()]
+    if not _PUB_ROOT.search(text) or shelf["errors"]:
+        why = "; ".join(shelf["errors"]) if _PUB_ROOT.search(text) else "#pub-shelf has no Loading line"
+        print(f"WARNING: no static shelf on {DOCS_REL}: {why}")
         return False
-    data = json.loads(pubs.read_text(encoding="utf-8"))
-    try:
-        shelf = shelf_html(data, "../")
-    except (KeyError, TypeError) as e:
-        print(f"WARNING: no static shelf on {DOCS_REL}: publications.json has no {e!r}")
-        return False
-    new = _PUB_ROOT.sub(lambda _m: f'<div id="pub-shelf" data-static>{shelf}</div>', text, count=1)
-    items = data.get("items") or []
-    links = "".join(
-        f'<li><a href="#{esc(g["id"])}">{esc(g.get("label"))}</a></li>'
-        for g in data.get("groups") or []
-        if any(d.get("group") == g.get("id") for d in items)
-    )
-    if links:
-        new = new.replace(
-            '<nav class="jump" id="page-jump" aria-label="On this page" hidden></nav>',
-            f'<nav class="jump" id="page-jump" aria-label="On this page"><p class="jump-label">On this page</p><ul>{links}</ul></nav>',
-            1,
-        )
-    new = new.replace(
-        '<p class="intro" id="pub-lede"></p>', f'<p class="intro" id="pub-lede">{esc(data.get("lede"))}</p>', 1
-    )
+    html = shelf["html"]
+    new = _PUB_ROOT.sub(lambda _m: f'<div id="pub-shelf" data-static>{html.get("pub-shelf", "")}</div>', text, count=1)
+    new = fill_jump(new, html["page-jump"])
+    new = set_text(new, "pub-lede", shelf["text"].get("pub-lede", ""))
     page.write_text(_PUB_NOTE.sub("", new, count=1), encoding="utf-8")
     return True
