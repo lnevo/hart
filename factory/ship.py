@@ -705,7 +705,7 @@ def main(argv: list[str] | None = None) -> int:
     wt.add_argument("topic")
     for name in ("project", "lane", "what", "job"):
         wt.add_argument(f"--{name}", default="")
-    sub.add_parser("rm", usage="make wt-rm WT=<path or folder>").add_argument("target")
+    sub.add_parser("rm", usage="make wt-rm TOPIC=<topic> or WT=<path or folder>").add_argument("target")
     sw = sub.add_parser("sweep", usage="make wt-sweep")
     sw.add_argument("--budget", type=float, default=ship_tidy.BUDGET)
     sw.add_argument("--json", action="store_true", help="print the lines, the entries and complete as JSON")
