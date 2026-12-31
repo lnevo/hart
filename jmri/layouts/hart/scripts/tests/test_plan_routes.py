@@ -1,4 +1,4 @@
-"""plan_routes: the walk of a route over plan parts, its errors, and the values read from the owner's plan 5.6K
+"""plan_routes: the walk of a route over plan parts, its errors, and the values read from the owner's plan 5.6L
 where it is on this machine (never in CI: the .any file stays private)."""
 
 import sys
@@ -13,7 +13,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/layouts/hart/scripts/tests", "jmri/layouts/hart/scripts")
 import infer_block_lengths as ibl  # noqa: E402
-import lengths_fixture  # noqa: E402  the routes' values on the plan 5.6K
+import lengths_fixture  # noqa: E402  the routes' values on the plan 5.6L
 import plan_routes as pr  # noqa: E402
 
 PLAN = pr.plan_path()  # plan_lengths.PLAN: ANYRAIL_PLAN, else the owner's copy; absent on GitHub CI
@@ -141,7 +141,7 @@ class ReaderFails(unittest.TestCase):
                 pr.read_plan(Path("plan.any"))
 
 
-@unittest.skipUnless(PLAN.exists(), "the owner's plan 5.6K is not on this machine")
+@unittest.skipUnless(PLAN.exists(), "the owner's plan 5.6L is not on this machine")
 class PlanFile(unittest.TestCase):
     """The values read from the plan file are the fixture's, which the tests without the plan use."""
 
