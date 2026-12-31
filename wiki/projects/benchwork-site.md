@@ -38,6 +38,7 @@ Goal: The benchwork pages repeat each other and hide the 3D view; give each thin
 - Out of scope, "perfect" (03:05): the two Extra East games, the exam deck and answer keys, `/grades/`, `/option/`, `/agents/`, `/remote/`, `/admin/`, the crew sheets, station maps and spot sheets, the printed cut documents, `/benchwork/` and the Cut Book's bar, the timeline.
 - Codex has plenty of usage over the holidays (03:03); it need not be paced.
 - The two Allegheny County aerials on Scenic plans and the two ACS advertisements in the pig iron and Neville Island articles stay (owner, 07:12).
+- The Build shows only the 3D model in its page, and an expand icon opens the full Benchwork 3D page. The Prototype page has no On this page box (owner, 07:29).
 
 ## In hand
 
@@ -57,7 +58,6 @@ Push 1 is live (#3782, #3786): the main pages, Home 2, Plants and Railroads, the
 ## Known
 
 - Offered to the owner, not answered: a calmer Backshop banner than the wiring diagram, a livelier photo for the build timeline tile.
-- The Build's live 3D frame is about 640 x 480 on a desk screen, small beside the viewer's controls: make it larger or open it full width.
 - The lower level ride's YouTube title still says "Staging level FPV"; only the owner can change it.
 
 - Cut N1 and L2 only from 5.6M's Sheets A and E; the 5.6L sheets lack the 10 in northwest corner.
