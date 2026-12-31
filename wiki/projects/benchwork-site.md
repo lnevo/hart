@@ -50,7 +50,7 @@ Branch `agent/claude/site-new-look` (worktree `site-new-look`), local commits, n
 
 ## Next
 
-1. Push 1: run the UX review with `ux-review-brief.md` (it was stopped at a context clear, no result), read `ux-measure.json`, fix the real findings, `make ready`, land, check the live site.
+1. Push 1: UX reviewed and fixed (03:20); land it as a merge and check the live site.
 2. Push 2: for each Astra job, check the note and pictures, have Codex Sol build it into `www` (strip what the build writes), check in Chrome, UX review, land.
 3. With push 2: the eight Backshop reference pages (`behind/` agents, bridge, jmri-additions, tables-file, wiring; `library/` repository-guide, lcos-sheets, lcos-differences), the Operations Pro walkthrough and Publication Standards, in the layout of Astra's three samples.
 4. A page that fails its checks keeps its current version and is named in the morning report, with links to every changed page.
@@ -62,5 +62,5 @@ Branch `agent/claude/site-new-look` (worktree `site-new-look`), local commits, n
 - The Build's live 3D frame is about 640 x 480 on a desk screen, small beside the viewer's controls: make it larger or open it full width.
 - The lower level ride's YouTube title still says "Staging level FPV"; only the owner can change it.
 
-- The live site still has 5.6L's sheets for N1 and L2, without the 10 in northwest corner. Cut them only from 5.6M's Sheets A and E.
+- Cut N1 and L2 only from 5.6M's Sheets A and E; the 5.6L sheets lack the 10 in northwest corner.
 - 5.6M fixes the engine house double-back in the AnyRail file and draws the helix edge at 32.136 in; the installed plywood is not measured.

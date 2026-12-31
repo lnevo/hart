@@ -335,7 +335,7 @@
         if (target) {
           const heading = byId(location.hash.slice(1));
           heading.focus({ preventScroll: true });
-          heading.scrollIntoView({ block: "start" });
+          target.el.scrollIntoView({ block: "start" });
         } else if (years) {
           chart.scrollIntoView({ block: "start" });
         }

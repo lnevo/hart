@@ -14,7 +14,7 @@ html:has(.lineage-page) {
 }
 .lineage-page :is(.lane, .merge, .trunk, .split, .line-choice) {
   --rail: color-mix(in srgb, var(--lane) 68%, var(--text));
-  --lane-ink: color-mix(in srgb, var(--lane) 46%, var(--text));
+  --lane-ink: color-mix(in srgb, var(--lane) 38%, var(--text));
   --lane-fill: color-mix(in srgb, var(--lane) 66%, var(--media-bg-deep));
 }
 .lineage-page .panorama {
@@ -238,6 +238,7 @@ html:has(.lineage-page) {
   overscroll-behavior-x: contain;
 }
 table.lineage-table { min-width: var(--table-width, 68rem); font-size: .9rem; line-height: 1.34; border-collapse: separate; border-spacing: 0; }
+.lineage-table :is(th, td) { overflow-wrap: normal; }
 .lineage-table thead th { position: sticky; top: 0; z-index: 2; }
 .lineage-table thead th:first-child { left: 0; z-index: 3; }
 .lineage-table tbody th {
@@ -295,7 +296,7 @@ table.lineage-table { min-width: var(--table-width, 68rem); font-size: .9rem; li
   line-height: 1.25;
 }
 .empty { margin: 1rem 0; text-align: center; }
-.enhanced :is(.lane-head h2, #merge, .disclose, .table-wrap, .lane-head a) {
+.enhanced :is(.lane, .trunk, #merge, .disclose, .table-wrap, .lane-head a) {
   scroll-margin-top: calc(var(--controls) + .75rem);
 }
 
