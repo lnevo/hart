@@ -37,7 +37,7 @@ Owner decisions of 2026-12-27 unless dated.
 - Panels, desks and sheets say "Lower Level".
 - The hosts and the site are deployed.
 
-The plywood cut sheets and the site's `/cuts/` pages are separate work.
+The plywood cut sheets and the site's `/benchwork/` pages are separate work.
 
 ## Consequences
 

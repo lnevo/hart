@@ -2,20 +2,26 @@
 
 The single living status file for the helix build: as-built facts, decisions that override the handoff and the PDF plan, every fixture and script, and open items.
 
-**Last updated 2026-10-15.** This is the single living status document. **Update it in place; don't start new addenda.** It replaces the six dated addenda (2026-09-30 through 2026-10-13), which are archived unchanged in `archive/history/helix/` if the history is ever needed.
+**Last updated 2026-12-31.** This is the single living status document. **Update it in place; don't start new addenda.** It replaces the six dated addenda (2026-09-30 through 2026-10-13), which are archived unchanged in `archive/history/helix/` if the history is ever needed.
 
 Other `superseded/` mentions below mean `archive/history/helix/superseded/`; the obsolete STLs are in `archive/history/helix/superseded/obsolete_stl/`.
 
 **Read in this order:**
-1. `helix_construction_plan_FINAL_31p75_18p75_2026-09-23.pdf`: fabrication drawings. Entry pages 2, 3 and 8 were redrawn from §1 on 2026-10-22 (`make_entry_pages.py`). **Page 13 is the half-lap screw template** (added 2026-10-15; same as `lap_screw_template.pdf`).
-2. `HART_Neville_Helix_Agent_Handoff_FINAL_31p75_18p75_2026-09-23.md`: design rationale, alternatives, formulas.
-3. **This file:** as-built facts, decisions that override the two above, every fixture and script, and open items. **Where this file conflicts with the PDF or the FINAL handoff, this file wins.**
+1. `HART-56L-Helix-Construction.pdf`: the current drawings for track radii and bracket stations.
+2. `helix_construction_plan_FINAL_31p75_18p75_2026-09-23.pdf`: the original construction plan. Entry pages 2, 3 and 8 were redrawn from §1 on 2026-10-22 (`make_entry_pages.py`). **Page 13 is the half-lap screw template** (added 2026-10-15; same as `lap_screw_template.pdf`).
+3. `HART_Neville_Helix_Agent_Handoff_FINAL_31p75_18p75_2026-09-23.md`: design rationale, alternatives, formulas.
+4. **This file:** as-built facts, decisions that override the plan and the handoff above, every fixture and script, and open items. **Where this file conflicts with the PDF or the FINAL handoff, this file wins.**
 
 Unless marked *tested*, the fixtures here are verified only in software (watertight, single body, sections checked).
 
 ---
 
 ## 1. As-built facts and datums (these override the PDF and the FINAL handoff)
+
+### Track, frame and rise
+- Track center radii are **28-1/2 in** (inner) and **31 in** (outer). The September drawings say 28 and 30-1/2.
+- The diagonal bracing (September PDF p. 12) **was not used**.
+- The rails rise **15 in**: 3-1/2 turns at 4 in per turn, and the rest in the entry and the last 30°. The easing through the last 30° is proposed.
 
 ### Heights — use these for all math
 - **The height stack is definitive for the roadbed TOP.** `p1_height_template` = **1-1/32 in** (1.03125) above the -15 in deck at bracket 0, then **+1/2 in per 45°**. The user settled on 1-1/32 by test-fit on 2026-10-02 (1-1/16 was too high). The calculated value was 1.100.
@@ -183,4 +189,4 @@ A/B hand logic: templates print plate-down and are flipped for use. One lap hand
 8. Nesting spacing (9 in vs 8.611/8.918): decide, then add it to the PDF.
 9. Delete the obsolete STLs listed in §4 once the user agrees.
 10. Router adapter: verify the hole sizes against the real router and jig.
-11. Add the diagonal bracing (PDF p. 12) to the FINAL handoff's locked list. It is in the PDF only: braced bays A-B, C-D, E-F, G-H, two half-diagonals each, 20-5/8 in, 27°.
+11. ~~Add the diagonal bracing to the FINAL handoff's locked list~~ **Closed 2026-12-31:** the helix was built without it.

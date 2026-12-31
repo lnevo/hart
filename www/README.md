@@ -140,6 +140,7 @@ The menu has seven links (`data/site.json` → `nav`): **Home**, a line, **Proto
 
 | Page | Content |
 |------|---------|
+| **Benchwork** | `benchwork/`: the owner's hand-made 3D benchwork page (`index.html`, opens on the full layout; `#helix`, `#north` and the other views) and cut book (`cut-book.html`), each linking to the other and to the Build page. Unlisted (`noindex`), with its own look |
 | **Home** | Bird’s-eye hero, doors into Prototype and Operations, and two smaller doors into Backshop and Rerouted (The Diverging Route, `ai/index.html`) |
 | **Briefing** | HB-01 New Operator Primer (Revision B), the single canonical page; `docs/html/Neville_Island_New_Operator_Primer.html` redirects here. A section with `placards: true` ("Who We Switch", `#industries`) draws one compact placard per entry in `data/industries.json` (logo, destination color as a stripe and in words, up to three commodities; the Interchange entry, `category: "interchange"`, is traffic rather than a customer and gets none; `exclude` drops more by spot id), each linking to its spot sheet |
 | **Glossary** | `operators/glossary/`: plain-language meanings of railroad words, job codes, publication numbers, and the software names (static HTML) |

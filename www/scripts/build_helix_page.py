@@ -28,6 +28,7 @@ HELIX = REPO_ROOT / "docs" / "benchwork" / "helix"
 SRC = HELIX / "stl"
 DOCS = HELIX
 PLAN = "helix_construction_plan_FINAL_31p75_18p75_2026-09-23.pdf"
+DRAWINGS = "HART-56L-Helix-Construction.pdf"
 STATUS = "HART_Neville_Helix_BUILD_STATUS.md"
 HANDOFF = "HART_Neville_Helix_Agent_Handoff_FINAL_31p75_18p75_2026-09-23.md"
 HEAD = Path(__file__).resolve().parent / "helix_page_head.html"
@@ -314,13 +315,14 @@ def status_page(head: str, published: dict[str, str]) -> str:
 def index_page(head: str, rows_html: list[str], n_files: int) -> str:
     """The helix index: the instruction documents and the STL index."""
     plan_kb = size((DOCS / PLAN).stat().st_size)
+    drawings_kb = size((DOCS / DRAWINGS).stat().st_size)
     tmpl_kb = size((DOCS / "lap_screw_template.pdf").stat().st_size)
     obs = ", ".join(f"<code>{f}</code>" for f in OBSOLETE)
     jump = "".join(f'\n          <li><a href="#{group_id(g)}">{g}</a></li>' for g, _ in PARTS)
     return (
         head.replace(
             "{{DESC}}",
-            "Neville Island helix construction plan and printed fixtures: the 13-page plan PDF, the half-lap screw template and the design handoff.",
+            "Neville Island helix construction drawings and printed fixtures: the 5.6L drawings, the 3D view, the original 13-page plan and the half-lap screw template.",
         )
         .replace("{{TITLE}}", "Neville Island helix")
         .replace("{{PAGE}}", "helix")
@@ -329,7 +331,7 @@ def index_page(head: str, rows_html: list[str], n_files: int) -> str:
             f"""
     <div class="page-head">
       <h1>Neville Island helix</h1>
-      <p class="muted">Construction plan and the printed fixtures for the 26 in and 31.75 in helix · updated 15 October 2026</p>
+      <p class="muted">Construction drawings and the printed fixtures for the two-track helix, track radii 28½ and 31 in · updated 31 December 2026</p>
       <nav class="jump" id="page-jump" aria-label="On this page">
         <p class="jump-label">On this page</p>
         <ul>
@@ -340,9 +342,15 @@ def index_page(head: str, rows_html: list[str], n_files: int) -> str:
     </div>
     <div class="guide-body helix-wrap prose">
       <h2 id="instructions">Instructions</h2>
+      <p>As built, the track radii are 28½ and 31 in and the frame has no diagonal bracing. The rails rise 15 in: 3½ turns at 4 in each, and the rest in the entry and the last 30°. The easing through the last 30° is a proposal.</p>
+      <p>The 5.6L drawings are current for the track radii and the bracket stations. The September plan is the original construction plan, with the frame, roadbed cut sheets and build sequence.</p>
       <div class="card-grid">
-        <a class="card" href="files/{PLAN}"><h3>Construction plan (PDF)</h3>
-          <p>13 pages, {plan_kb}. Frames, braces, bracket elevations, roadbed cut sheets, build sequence, diagonal bracing. <strong>Page 13: half-lap screw template.</strong></p></a>
+        <a class="card" href="files/{DRAWINGS}"><h3>Construction drawings, 5.6L (PDF)</h3>
+          <p>2 pages, {drawings_kb}. Helix layout and track centers, then every bracket station and height.</p></a>
+        <a class="card" href="../benchwork/index.html#helix"><h3>Helix in 3D</h3>
+          <p>The 5.6L helix in the benchwork viewer. It draws the outer plywood edge at 32.136 in; the drawings give 31¾ in.</p></a>
+        <a class="card" href="files/{PLAN}"><h3>Original construction plan (PDF)</h3>
+          <p>13 pages, {plan_kb}, September 2026. Frames, bracket elevations, roadbed cut sheets, build sequence. Its track radii of 28 and 30½ in are superseded, and the diagonal bracing was not used. <strong>Page 13: half-lap screw template.</strong></p></a>
         <a class="card" href="files/lap_screw_template.pdf"><h3>Half-lap screw template (PDF)</h3>
           <p>US Letter, {tmpl_kb}. Print at 100% / Actual size, then check the 2 in and 50 mm bars. Six #6 × 5/8 screws per lap.</p></a>
         <a class="card" href="files/{HANDOFF}"><h3>Design handoff (Markdown)</h3>
@@ -373,7 +381,7 @@ def main() -> None:
     except HelixPageError as exc:
         raise SystemExit(str(exc)) from exc
     published = {f: "stl/" + f for f in sorted(listed)}
-    for f in [PLAN, "lap_screw_template.pdf", STATUS, HANDOFF]:
+    for f in [PLAN, DRAWINGS, "lap_screw_template.pdf", STATUS, HANDOFF]:
         published[f] = "files/" + f
     # The generators are archived (archive/code/benchwork-tools/helix/); their names stay as plain text.
     head = HEAD.read_text(encoding="utf-8")
