@@ -69,6 +69,16 @@ class ChosenTests(unittest.TestCase):
             with self.subTest(edits):
                 self.assertEqual(self.picked(edits), want)
 
+    def test_a_fault_in_the_choice_or_the_setup_still_runs_tests(self) -> None:
+        repo, ran = self.changed_repo({"pkg/deep.py": "X = 2\n"}), []
+        fault = mock.Mock(side_effect=ValueError("broken"))
+        with (
+            mock.patch.object(ship_tests, "chosen_tests", fault),
+            mock.patch.object(ship_tests, "run_files", lambda _, tests: ran.extend(tests) or 0),
+        ):
+            ship_tests.unit_tests(repo, "HEAD~1", fault)
+        self.assertEqual(ran, sorted(name for name in FILES if "/test_" in name))
+
     def test_every_chosen_test_runs_and_a_failure_names_the_missing_submodule_and_ops_venv(self) -> None:
         repo, ran = Path(self.enterContext(tempfile.TemporaryDirectory())), []
 
