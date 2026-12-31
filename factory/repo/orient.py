@@ -32,7 +32,6 @@ import argparse
 import functools
 import json
 import os
-import re
 import subprocess
 import sys
 import textwrap
@@ -421,7 +420,7 @@ def open_pr_lines(prs: list[dict] | str) -> list[str]:
     ]
 
 
-FIX_LINE = re.compile(r"^[ \t]*Fixes main red:[ \t]*(.*?)[ \t]*$", re.M)
+FIX_BRANCH = "agent/claude/main-red-"  # why: the job make land gives one session (one_fixer in ship_merge.py)
 EVENTS_BACK = timedelta(days=2)
 
 
@@ -447,7 +446,7 @@ def main_red_lines(
     folder: Path | None = None,
     green: Callable[[], bool] = main_green,
 ) -> list[str]:
-    if isinstance(prs, str) or any(FIX_LINE.search(str(p.get("body") or "")) for p in prs):
+    if isinstance(prs, str) or any(str(p.get("headRefName") or "").startswith(FIX_BRANCH) for p in prs):
         return []
     try:
         evs = list(events.read(((now or datetime.now().astimezone()) - EVENTS_BACK).date(), folder, kinds=("notice",)))
@@ -458,8 +457,8 @@ def main_red_lines(
     if not red or green():
         return []
     return [
-        f"Main is red ({textwrap.shorten(red, 80, placeholder='...')}) and no open PR says so: fix it in a PR whose body has "
-        "Fixes main red: <run URL>"
+        f"Main is red ({textwrap.shorten(red, 80, placeholder='...')}) and no open PR fixes it: make jobs shows who has "
+        "job main-red-<run>; if nobody, make land gives it to the first session it stops"
     ]
 
 
