@@ -267,7 +267,7 @@
           <p>One holder at a time has the layout and its computers: the owner, or whoever he hands it to for a job. While someone holds it, nobody else commands it or works on those computers. Tests, builds and deploys never send commands to it.</p>
           <h3 id="deploy" tabindex="-1">The layout deploy</h3>
           <p><code>tools/hosts/sync_hart_package.sh</code> sends each computer a package, by <code>rsync</code> to the Pi and as one archive to the second computer. It includes <a href="../behind/jmri-additions.html#profile">tables, panels, Operations files and JMRI scripts</a>, plus CATS desks and launchers. Documents and the website stay out.</p>
-          <p>Both computers install the package in <code>JMRI_UserFiles</code>, where JMRI loads its tables. <code>make deploy-status</code> reads the stamp each install leaves with its commit.</p>
+          <p>Both computers install the package in <code>JMRI_UserFiles</code>, where JMRI loads its tables. The same deploy installs the files on the Mac that holds the master copy. <code>make deploy-status</code> reads the stamp each install leaves with its commit.</p>
           <h3 id="pulls" tabindex="-1">What comes back</h3>
           <p>Changes made on the live railroad come back before a deploy would replace them.</p>
           <div class="table-wrap table-scroll" role="region" tabindex="0" aria-label="What each pull brings back">
