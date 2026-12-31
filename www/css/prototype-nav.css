@@ -59,18 +59,18 @@
   }
 }
 
-/* Keep the charts together, with the wider album caption below. */
+/* The wider album card first, with the two charts together below. */
 @media screen and (min-width: 360px) and (max-width: 760px) {
   .prototype #explore .photos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
-  .prototype #explore .card:last-child { grid-column: 1 / -1; }
-  .prototype #explore .card:not(:last-child) .caption {
+  .prototype #explore .card:first-child { grid-column: 1 / -1; }
+  .prototype #explore .card:not(:first-child) .caption {
     position: relative;
     align-self: stretch;
     align-items: start;
     padding: 4.25rem .75rem .9rem;
     background: linear-gradient(transparent, var(--scrim-deep) 4rem);
   }
-  .prototype #explore .card:not(:last-child) .round {
+  .prototype #explore .card:not(:first-child) .round {
     position: absolute;
     top: 3.85rem;
     right: .75rem;
