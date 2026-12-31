@@ -1,8 +1,8 @@
 """Stage 7b, crew pages: their content as plain HTML for visitors without JavaScript (the shelf: portal_nojs_photos.py).
 
 js/crew.js draws each crew page (crew sheets, YM-01, DS-01, station maps, TT-23, colors, EQ-01, spot sheets) from
-data/crew.json. build_crew_static.js runs it under node, once for all the pages, and the built copy carries what it
-draws in #crew-root (and #sheet-head), so a page reads the same with JavaScript off. With JavaScript the script
+data/crew.json. build_static.js runs it under node (draw below, one run for every page stage 7b has drawn by the
+browser's own scripts), and the built copy carries what it draws in #crew-root (and #sheet-head), so a page reads the same with JavaScript off. With JavaScript the script
 replaces it as before; the root carries data-static, and crew.js keeps the static copy when crew.json fails to load.
 crew.js leaves out of the static copy the controls that need JavaScript (Print, Clear ticks, the map zoom and the
 orientation toggle; a map links its drawing instead) and the source docx buttons (never on the public site).
@@ -15,9 +15,7 @@ import re
 import subprocess
 from pathlib import Path
 
-DRAW = Path(__file__).with_name("build_crew_static.js")
-# The page's HARTCrew.page(kind, id) call, as crew_pages_test.js finds it.
-_PAGE_CALL = re.compile(r'HARTCrew\.page\("([\w-]+)", "([\w-]*)"\)')
+DRAW = Path(__file__).with_name("build_static.js")
 _NAV_SRC = re.compile(r"""<script\b[^>]*\bsrc=["']((?:\.\./)*|/)js/nav\.js(?:\?[^"']*)?["']""")
 # The "needs JavaScript" note before the root, and the root with its Loading line.
 _CREW_NOTE = re.compile(r"\s*<noscript><style>#crew-root > p\.muted \{ display: none; \}</style>.*?</noscript>", re.S)
@@ -36,6 +34,21 @@ def esc(s: object) -> str:
     )
 
 
+def draw(dest: Path, pages: list[str], md: str | None = None) -> dict[str, dict]:
+    """What the scripts write on each built page, and js/md-view.js on the Markdown file md: by path relative to dest,
+    {"html": {id: innerHTML}, "text": {id: textContent}, "errors": [...]}."""
+    if not pages and not md:
+        return {}
+    run = subprocess.run(
+        ["node", str(DRAW)],
+        input=json.dumps({"root": str(dest), "pages": pages, "md": md}),
+        stdout=subprocess.PIPE,
+        encoding="utf-8",
+        check=True,
+    )
+    return json.loads(run.stdout)
+
+
 def _fill(text: str, body: str, head: str | None) -> str:
     new = _CREW_ROOT.sub(lambda _m: f'<div id="crew-root" data-static>{body}</div>', text, count=1)
     if head is not None:
@@ -43,42 +56,31 @@ def _fill(text: str, body: str, head: str | None) -> str:
     return _CREW_NOTE.sub("", new, count=1)
 
 
-def render_pages(pages: dict[str, str], data: dict) -> dict[str, str]:
-    """The built crew pages among pages (name: text) with their content filled in. A page that is not a crew page (no
-    HARTCrew.page call or Loading line) is left out, and so is one whose data is missing, with a WARNING naming it."""
-    calls = []
-    for name, text in pages.items():
-        call, nav = _PAGE_CALL.search(text), _NAV_SRC.search(text)
-        if call and nav and _CREW_ROOT.search(text):
-            calls.append((name, {"kind": call[1], "id": call[2], "base": nav[1]}))
-    if not calls:
-        return {}
-    run = subprocess.run(
-        ["node", str(DRAW)],
-        input=json.dumps({"data": data, "pages": [c for _, c in calls]}),
-        stdout=subprocess.PIPE,
-        encoding="utf-8",
-        check=True,
-    )
-    done = {}
-    for (name, call), drawn in zip(calls, json.loads(run.stdout)):
-        if "error" in drawn:
-            print(f"WARNING: no static content for {name} ({call['kind']} {call['id']!r}): {drawn['error']}")
-        else:
-            done[name] = _fill(pages[name], drawn["root"], drawn["head"])
-    return done
-
-
-def add_crew_pages(dest: Path) -> list[str]:
-    """Fill every built crew page; the pages filled, relative to dest."""
-    crew = dest / "data" / "crew.json"
-    if not crew.is_file() or not (dest / "crew").is_dir():
+def crew_pages(dest: Path) -> list[str]:
+    """The built crew pages to draw, relative to dest: those with a HARTCrew.page call and a Loading line."""
+    if not (dest / "data" / "crew.json").is_file():
         return []
-    data = json.loads(crew.read_text(encoding="utf-8"))
-    pages = {
-        p.relative_to(dest).as_posix(): p.read_text(encoding="utf-8") for p in sorted((dest / "crew").rglob("*.html"))
-    }
-    done = render_pages(pages, data)
-    for name, text in done.items():
-        (dest / name).write_text(text, encoding="utf-8")
-    return list(done)
+    return [
+        p.relative_to(dest).as_posix()
+        for p in sorted((dest / "crew").rglob("*.html"))
+        if "HARTCrew.page(" in (text := p.read_text(encoding="utf-8"))
+        and _CREW_ROOT.search(text)
+        and _NAV_SRC.search(text)
+    ]
+
+
+def add_crew_pages(dest: Path, drawn: dict[str, dict]) -> list[str]:
+    """Fill every drawn crew page; the pages filled. One whose data is missing gets a WARNING naming it."""
+    done = []
+    for name, page in drawn.items():
+        if not name.startswith("crew/"):
+            continue
+        if page["errors"]:
+            print(f"WARNING: no static content for {name}: {'; '.join(page['errors'])}")
+            continue
+        path = dest / name
+        text = path.read_text(encoding="utf-8")
+        head = page["html"].get("sheet-head")
+        path.write_text(_fill(text, page["html"].get("crew-root", ""), head), encoding="utf-8")
+        done.append(name)
+    return done

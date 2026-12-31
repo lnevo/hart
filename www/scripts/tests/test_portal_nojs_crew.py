@@ -89,8 +89,33 @@ def crew_page(kind: str, pid: str) -> str:
     )
 
 
-def render(text: str, data: dict, name: str = "a crew page") -> str | None:
-    return portal_nojs_crew.render_pages({name: text}, data).get(name)
+def render(text: str, data: dict) -> str | None:
+    """The built page crew/x/index.html with its content filled in, or None when the stage left it alone."""
+    with tempfile.TemporaryDirectory() as tmp:
+        dest = Path(tmp)
+        page = dest / "crew" / "x" / "index.html"
+        page.parent.mkdir(parents=True)
+        page.write_text(text, encoding="utf-8")
+        (dest / "data").mkdir()
+        (dest / "data" / "crew.json").write_text(json.dumps(data), encoding="utf-8")
+        done = portal_nojs_crew.add_crew_pages(dest, portal_nojs_crew.draw(dest, portal_nojs_crew.crew_pages(dest)))
+        return page.read_text(encoding="utf-8") if done else None
+
+
+def shelf(data: dict | None) -> tuple[bool, str, str]:
+    """add_shelf on the real shelf page with this publications.json: its answer, the built page and what it printed."""
+    rel = portal_nojs_photos.DOCS_REL
+    with tempfile.TemporaryDirectory() as tmp:
+        dest = Path(tmp)
+        (dest / "docs").mkdir()
+        (dest / "data").mkdir()
+        (dest / rel).write_text((hartlib.root.REPO_ROOT / "www" / rel).read_text(encoding="utf-8"), encoding="utf-8")
+        if data is not None:
+            (dest / "data" / "publications.json").write_text(json.dumps(data), encoding="utf-8")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            done = portal_nojs_photos.add_shelf(dest, portal_nojs_crew.draw(dest, [rel.as_posix()]))
+        return done, (dest / rel).read_text(encoding="utf-8"), out.getvalue()
 
 
 class CrewPages(unittest.TestCase):
@@ -136,7 +161,7 @@ class CrewPages(unittest.TestCase):
         for kind, pid, data in (("sheet", "nope", CREW), ("map", "east", CREW), ("tt23", "", {"colors": []})):
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
-                self.assertIsNone(render(crew_page(kind, pid), data, "crew/x/index.html"))
+                self.assertIsNone(render(crew_page(kind, pid), data))
             self.assertIn("WARNING: no static content for crew/x/index.html", out.getvalue())
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
@@ -144,29 +169,13 @@ class CrewPages(unittest.TestCase):
         self.assertEqual(out.getvalue(), "")  # not a crew page: nothing to say
 
     def test_shelf_without_its_data(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            dest = Path(tmp)
-            (dest / "docs").mkdir()
-            (dest / "data").mkdir()
-            (dest / "docs" / "index.html").write_text(
-                '<div id="pub-shelf"><p class="muted">Loading…</p></div>', encoding="utf-8"
-            )
-            out = io.StringIO()
-            with contextlib.redirect_stdout(out):
-                self.assertFalse(portal_nojs_photos.add_shelf(dest))
-            self.assertIn("publications.json is missing", out.getvalue())
-            (dest / "data" / "publications.json").write_text(
-                json.dumps({"groups": [{"id": "g", "label": "G"}], "items": [{"group": "g", "revision": 3}]}),
-                encoding="utf-8",
-            )
-            (dest / "docs" / "index.html").write_text(
-                '<nav class="jump" id="page-jump" aria-label="On this page" hidden></nav>'
-                '<div id="pub-shelf"><p class="muted">Loading…</p></div>',
-                encoding="utf-8",
-            )
-            self.assertTrue(portal_nojs_photos.add_shelf(dest))  # a numeric revision is fine
-            self.assertIn('<li><a href="#g">G</a></li>', (dest / "docs" / "index.html").read_text(encoding="utf-8"))
-            self.assertIn("<small>Rev 3</small>", (dest / "docs" / "index.html").read_text(encoding="utf-8"))
+        done, _page, said = shelf(None)
+        self.assertFalse(done)
+        self.assertIn("publications.json is missing", said)
+        done, page, _said = shelf({"groups": [{"id": "g", "label": "G"}], "items": [{"group": "g", "revision": 3}]})
+        self.assertTrue(done)  # a numeric revision is fine
+        self.assertIn('<li><a href="#g">G</a></li>', page)
+        self.assertIn("<small>Rev 3</small>", page)
 
     def test_shelf(self) -> None:
         data = {
@@ -185,12 +194,12 @@ class CrewPages(unittest.TestCase):
                 }
             ],
         }
-        out = portal_nojs_photos.shelf_html(data, "../")
+        out = shelf(data)[1]
         self.assertIn('<p class="pub-no">SM-01<small>Rev 19</small></p>', out)
         self.assertIn('href="../a%20b.pdf" aria-label="Download PDF Schematic">Download PDF</a>', out)
         self.assertNotIn("x.docx", out)
         self.assertIn('href="../crew/maps/index.html#print" aria-label="Print Schematic">Print</a>', out)
-        self.assertNotIn("None", out)
+        self.assertNotIn("undefined", out)
 
 
 class Esc(unittest.TestCase):

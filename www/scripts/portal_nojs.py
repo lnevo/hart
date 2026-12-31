@@ -7,9 +7,9 @@ footer gets the line nav.js writes. mountChrome replaces both with innerHTML, so
 the same chrome and no second set of links. A page's <main> with no id gets id="main", the skip link's target.
 
 The primer (briefing/index.html) is drawn from data/briefing.json in the browser; its built copy also carries the
-primer's text as plain HTML in a <noscript> inside #briefing-body. The crew pages and the publications shelf get
-their content from portal_nojs_crew.py; About, Articles, the lineage charts and the Layout Explorer from
-portal_nojs_pages.py. The lineage script operates on the chart and table this stage writes.
+primer's text as plain HTML in a <noscript> inside #briefing-body. The crew pages, the publications shelf,
+Articles, the LCOS differences page and the walkthrough carry what their own scripts write, run once under node
+(build_static.js); About, the lineage charts and the Layout Explorer are drawn by portal_nojs_pages.py. The lineage script operates on the chart and table this stage writes.
 
 Reads the built tree only (data/site.json after the scrub stage, so engDesk and the localhost tools are gone).
 """
@@ -309,12 +309,20 @@ def nojs_stage(dest: Path) -> None:
     crew pages, the publications shelf, About, Articles, the lineage charts, the Layout Explorer, Photos, the Device viewer and the wiring viewer's zone table."""
     n = add_static_chrome(dest)
     primer = add_primer_text(dest)
-    crew = portal_nojs_crew.add_crew_pages(dest)
-    shelf = portal_nojs_photos.add_shelf(dest)
+    # One node run draws every page whose static copy is what the browser's own scripts write.
+    own = (portal_nojs_photos.DOCS_REL, portal_nojs_pages.ARTICLES_REL, portal_nojs_library.DIFF_REL)
+    guide = portal_nojs_library.GUIDE_MD
+    drawn = portal_nojs_crew.draw(
+        dest,
+        portal_nojs_crew.crew_pages(dest) + [p.as_posix() for p in own if (dest / p).is_file()],
+        guide.as_posix() if (dest / guide).is_file() else None,
+    )
+    crew = portal_nojs_crew.add_crew_pages(dest, drawn)
+    shelf = portal_nojs_photos.add_shelf(dest, drawn)
     pages = (
-        portal_nojs_pages.add_pages(dest)
+        portal_nojs_pages.add_pages(dest, drawn)
         + portal_nojs_photos.add_pages(dest)
-        + portal_nojs_library.add_pages(dest)
+        + portal_nojs_library.add_pages(dest, drawn)
         + portal_nojs_wiring.add_pages(dest)
     )
     print(

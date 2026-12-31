@@ -35,8 +35,9 @@
   function isRow(l) { return /^\s*\|.*\|\s*$/.test(l); }
   function isSep(l) { return /^\s*\|[\s:|-]+\|\s*$/.test(l); }
 
-  // Returns {html, headings:[{level,id,text}]}.
-  function render(text) {
+  // Returns {html, headings:[{level,id,text}]}. still: the build's no-JavaScript copy (scripts/build_static.js),
+  // with no h1, no anchor links and ids of its own (md-).
+  function render(text, still) {
     var lines = text.replace(/\r\n?/g, "\n").split("\n");
     var out = [], heads = [], i = 0, ids = {};
 
@@ -51,12 +52,15 @@
 
       if ((m = /^(#{1,3})\s+(.*)$/.exec(l))) {
         var level = m[1].length, t = m[2].trim();
+        if (still && level === 1) { i++; continue; }
         // "U01. Title" gets the id u01, so a case can be linked as #u01.
         var code = /^([UR]\d{2})\.\s/.exec(t);
-        var id = uniq(code ? code[1].toLowerCase() : slug(t.replace(/`/g, "")));
+        var id = uniq(code && !still ? code[1].toLowerCase() : slug(t.replace(/`/g, "")));
+        if (still) id = "md-" + id;
         heads.push({ level: level, id: id, text: t });
         out.push("<h" + level + ' id="' + id + '">' + inline(t, true) +
-          ' <a class="anchor" href="#' + id + '" aria-label="Link to this heading">#</a></h' + level + ">");
+          (still ? "" : ' <a class="anchor" href="#' + id + '" aria-label="Link to this heading">#</a>') +
+          "</h" + level + ">");
         i++;
       } else if (/^-{3,}\s*$/.test(l)) {
         out.push("<hr>"); i++;
