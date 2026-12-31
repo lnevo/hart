@@ -97,6 +97,7 @@ async function drawPage(root, rel) {
   const tags = [...text.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
     .map(([, attrs, code]) => ({ src: (/\bsrc=["']([^"'?]+)/.exec(attrs) || [])[1], code }));
   const nav = tags.findIndex((t) => t.src && /^((\.\.\/)*|\/)js\/nav\.js$/.test(t.src));
+  if (nav < 0) return { html: {}, text: {}, errors: ["no js/nav.js script"] };
   const page = stubPage([...text.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]), {
     base: tags[nav].src.slice(0, -"js/nav.js".length), public: true, still: true,
     loadJson: (file) => {
