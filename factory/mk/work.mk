@@ -72,8 +72,8 @@ ticket-done:  ## Close an owner ticket: ID=<T-id>
 wt-submodules:  ## Fill this worktree's submodules and mirrors
 	@$(PY) factory/ship.py submodules
 
-wt-rm:  ## Remove one worktree: WT=<path or folder>
-	@$(PY) factory/ship.py rm $(call sh_arg,WT)
+wt-rm:  ## Remove one worktree: TOPIC=<topic> or WT=<path or folder>
+	@$(PY) factory/ship.py rm $(call sh_arg,$(if $(value WT),WT,TOPIC))
 
 # $(value V): make does not expand $(shell ...) or other references inside the values; the guard refuses them too.
 ready:  ## Commit, check, push and open the PR: TITLE="..." BODY_FILE=<file>
