@@ -78,6 +78,7 @@ p.ai-see, .ai-linkcard { display: block; margin: 1rem 0 0; font: 1rem/1.6 var(--
   text-decoration: none;
 }
 :is(.ai-pager,.route-index) li > *::before {
+  flex: none;
   content: counter(route, decimal-leading-zero);
   color: var(--accent-text);
   font: 600 .9rem/1 var(--font-body);

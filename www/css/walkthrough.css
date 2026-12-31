@@ -42,8 +42,9 @@
 
 /* —— Goal groups —— */
 .walk-body { font-size: 1rem; }
-.walk-body .goal h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; }
-.walk-body .goal h2 .num { flex-basis: 100%; width: fit-content; }
+.walk-body .goal { margin-top: 2.4rem; }
+.walk-body .goal h2 { flex-wrap: wrap; gap: 0 0.7rem; }
+.walk-body .goal h2 .goal-name { flex: 0 1 auto; max-width: calc(100% - 2.6rem); }
 .walk-body .goal h2 .count { font-family: var(--font-body); font-size: 0.95rem; letter-spacing: 0; color: var(--muted); font-weight: 400; }
 .walk-body .goal h2 .up { margin-left: auto; font-family: var(--font-body); font-size: 0.85rem; letter-spacing: 0; font-weight: 600; color: var(--accent-text); text-decoration: none; padding: 0.85rem 0; margin-block: -0.25rem; }
 .walk-body .goal h2 .up:hover { color: var(--ink); }

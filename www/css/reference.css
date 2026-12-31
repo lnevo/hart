@@ -31,8 +31,6 @@
   border-inline-start: 3px solid var(--accent);
 }
 .story .link-line { margin-top: 1.4rem; }
-.standards-page .page-head { margin: 0; }
-.standards-page .page-head h1 { color: inherit; }
 
 @media print {
   .reader.reference-wide { max-width: none; padding: 0; }
