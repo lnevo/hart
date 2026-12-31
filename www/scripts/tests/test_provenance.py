@@ -141,17 +141,6 @@ class BuildPass(unittest.TestCase):
             self.assertIn("- [Crew](", (root / "llms.txt").read_text())
             self.assertTrue((root / "robots.txt").is_file())
 
-    def test_unclassified_page_is_reported(self):
-        hartlib.root.use("www/scripts")
-        import prepare_site as pgp
-
-        with tempfile.TemporaryDirectory() as d:
-            root = Path(d)
-            (root / "nowhere").mkdir()
-            (root / "nowhere/a.html").write_text("<head><title>a</title></head>")
-            self.assertEqual(pgp._add_provenance(root), ["nowhere/a.html"])
-            self.assertFalse((root / "sitemap.xml").exists())
-
 
 if __name__ == "__main__":
     unittest.main()

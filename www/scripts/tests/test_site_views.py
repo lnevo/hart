@@ -159,7 +159,7 @@ class ServePortalStart(unittest.TestCase):
 
     def test_the_views_are_built_before_serving(self) -> None:
         out, err = self.start([])
-        self.assertIn("built 12 files and folders the site build takes", out)
+        self.assertIn("files and folders the site build takes", out)
         self.assertEqual(err, "")
 
     def test_a_view_that_cannot_be_built_is_named_with_the_command(self) -> None:

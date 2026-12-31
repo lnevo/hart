@@ -1,5 +1,6 @@
 // Status and bar rules for www/js/achievements.js (run: node achievements_status_test.js).
 const assert = require("assert");
+const fs = require("fs");
 const path = require("path");
 const A = require(path.join(__dirname, "..", "..", "js", "achievements.js"));
 
@@ -30,5 +31,19 @@ assert.strictEqual(A.bestStatus(["part", "todo", "todo"]), "part"); // Prototype
 assert.strictEqual(A.bestStatus(["part", "done", "todo"]), "done");
 assert.strictEqual(A.bestStatus(["todo", "ready"]), "ready");
 assert.strictEqual(A.bestStatus(["", ""]), "");
+
+// The "path to seven" marks readers without JavaScript see must agree with the checklists the script fills them from.
+const html = fs.readFileSync(path.join(__dirname, "..", "..", "ap/index.html"), "utf8");
+const certStatus = (id) => {
+  const cert = html.match(new RegExp(`<details class="ap-cert" id="${id}"[^>]*>(.*?)</details>`, "s"));
+  assert.ok(cert, `no checklist ${id}`);
+  const lists = [...cert[1].matchAll(/<ul class="ap-list">(.*?)<\/ul>/gs)].map((m) => m[1]).join("");
+  const counts = N({});
+  for (const [, mark] of lists.matchAll(/class="ap-mark (\w+)"/g)) counts[mark] += 1;
+  return S(counts);
+};
+const rows = [...html.matchAll(/class="ap-mark (\w+)" data-ap-path="([^"]+)"/g)];
+assert.ok(rows.length, "no path table rows");
+for (const [, shown, ids] of rows) assert.strictEqual(shown, A.bestStatus(ids.split(" ").map(certStatus)), ids);
 
 console.log("achievements status: ok");

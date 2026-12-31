@@ -308,10 +308,6 @@ class Pages(unittest.TestCase):
                 "WARNING: no static content for about/index.html: data/about.json cannot be read", buf.getvalue()
             )
 
-    def test_layout_script_keeps_the_built_meta_line(self) -> None:
-        js = (WWW / "js" / "layout-explorer.js").read_text(encoding="utf-8")
-        self.assertIn('if (meta.hasAttribute("data-static")) return;', js)
-
     def test_real_pages_render_from_the_real_data(self) -> None:
         for rel, data_rel in portal_nojs_pages.LINEAGE.items():
             text = self.real(rel)

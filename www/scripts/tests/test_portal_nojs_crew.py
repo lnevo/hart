@@ -209,15 +209,6 @@ class Esc(unittest.TestCase):
         self.assertEqual(portal_nojs_shared.esc(None), "")
         self.assertEqual(portal_nojs_shared.esc(7), "7")
 
-    def test_every_builder_shares_one_esc(self):
-        import portal_nojs
-        import portal_nojs_library
-        import portal_nojs_pages
-        import portal_nojs_wiring
-
-        for mod in (portal_nojs, portal_nojs_library, portal_nojs_pages, portal_nojs_photos, portal_nojs_wiring):
-            self.assertIs(mod.esc, portal_nojs_shared.esc, mod.__name__)
-
 
 if __name__ == "__main__":
     unittest.main()

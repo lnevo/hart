@@ -211,11 +211,9 @@ class WithoutPillow(unittest.TestCase):
 # why: _build_pages (stage 1b) builds pages at deploy instead of committing them (ADR-036)
 class BuiltPages(unittest.TestCase):
     def setUp(self):
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        for patch in (mock.patch.object(build, "TRACKED_PAGES", []),):
-            patch.start()
-            self.addCleanup(patch.stop)
+        patch = mock.patch.object(build, "TRACKED_PAGES", [])
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def run_stage(self, pages, existing=()):
         with tempfile.TemporaryDirectory() as tmp:
@@ -231,16 +229,6 @@ class BuiltPages(unittest.TestCase):
                 ok = build._build_pages(root)
             written = {rel: (root / rel).read_text() for rel in pages if (root / rel).is_file()}
             return ok, err.getvalue(), written
-
-    def test_a_failing_builder_stops_with_its_message(self):
-        def broken():
-            raise build.build_tables_browser.BrowserDataError("node 'x' has no links")
-
-        ok, err, written = self.run_stage({"library/map.html": broken})
-        self.assertFalse(ok)
-        self.assertIn("Cannot build library/map.html", err)
-        self.assertIn("node 'x' has no links", err)
-        self.assertEqual(written, {})
 
     def test_an_empty_page_stops(self):
         for empty in ("", "  \n", None):

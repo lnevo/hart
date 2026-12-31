@@ -23,7 +23,7 @@ except ImportError:  # the step raises PillowMissing without Pillow
 import prepare_site as pgp
 
 
-def _noisy_jpeg(path: Path, size=(900, 600), orientation=None) -> None:
+def _noisy_jpeg(path: Path, size=(300, 200), orientation=None) -> None:
     im = Image.frombytes("RGB", size, os.urandom(size[0] * size[1] * 3))
     exif = Image.Exif()
     if orientation:
@@ -49,7 +49,7 @@ class WebpCompanions(unittest.TestCase):
         self.assertGreater(pgp._webp_companions(self.root), 0)
         self.assertIn('<picture><source srcset="a.webp" type="image/webp"><img src="a.jpg"', page.read_text())
         with Image.open(self.root / "a.webp") as w:
-            self.assertEqual(w.size, (600, 900))
+            self.assertEqual(w.size, (200, 300))
 
     def test_video_poster_gets_its_own_webp(self):
         _noisy_jpeg(self.root / "p.jpg")

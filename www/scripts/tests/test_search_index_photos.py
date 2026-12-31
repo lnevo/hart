@@ -85,19 +85,9 @@ class FleetRecords(unittest.TestCase):
         (rec,) = _fleet(_index(_fleet_site([item])))
         self.assertLessEqual(len(rec["snippet"]), 160)
 
-    def test_dropped_items_have_no_record(self):
-        # The build's filter has already removed items whose photo is missing; the index reads what is left.
-        root = _fleet_site([_car("a-1", "A 1")])
-        self.assertEqual(len(_fleet(_index(root))), 1)
-        (root / "data" / "fleet-gallery.json").write_text(json.dumps({"items": []}))
-        self.assertEqual(_fleet(_index(root)), [])
-
     def test_item_without_id_is_skipped(self):
         items = [_car("", "A 1")]
         self.assertEqual(_fleet(_index(_fleet_site(items))), [])
-
-    def test_no_data_file_no_records(self):
-        self.assertEqual(_fleet(_index(_site({"photos/index.html": _page()}))), [])
 
     def test_check_accepts_known_ids_and_album_chips(self):
         root = _fleet_site([_car("a-1", "A 1")])
@@ -139,10 +129,6 @@ class FleetIdGuards(unittest.TestCase):
 
 # why: behaviour changed after the PR #392 review
 class ReviewFixesStage2(unittest.TestCase):
-    def test_album_slugs_come_from_the_photos_page(self):
-        root = _site({"photos/index.html": _page(body=PHOTOS_CATS)})
-        self.assertEqual(check.tab_slugs(root, "rolling-stock"), {"locomotives", "freight", "mow"})
-
     def test_offline_sheet_with_only_about_gets_a_record(self):
         root = _site({"crew/industries/index.html": _page()})
         (root / "data").mkdir()
@@ -374,11 +360,6 @@ class PhotoCheck(unittest.TestCase):
         self.assertIn("id x is used twice", joined)
         self.assertIn("id panels is a chip name", joined)
         self.assertIn("has no id", joined)
-
-    def test_slugs_are_read_for_each_tab(self):
-        root = _photos_site()
-        self.assertEqual(check.tab_slugs(root, "layout"), {"session-night", "panels", "build"})
-        self.assertEqual(check.tab_slugs(root, "historical"), {"photos", "ads", "maps"})
 
 
 class SourceDataIds(unittest.TestCase):

@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -19,9 +20,10 @@ from hartlib.layout import bands  # noqa: E402
 
 
 class JmriAdditions(unittest.TestCase):
-    def setUp(self):
-        self.page = (ja.ROOT / "www" / ja.PAGE_REL).read_text(encoding="utf-8")
-        self.facts = ja.facts()
+    @classmethod
+    def setUpClass(cls):
+        cls.page = (ja.ROOT / "www" / ja.PAGE_REL).read_text(encoding="utf-8")
+        cls.facts = ja.facts()
 
     def test_the_band_panels_are_those_the_script_hides(self):
         # test_hide_band_panels.py holds the script to the same list
@@ -29,13 +31,10 @@ class JmriAdditions(unittest.TestCase):
 
     def test_a_tables_file_that_does_not_parse_is_a_page_error(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            skip = shutil.ignore_patterns("__pycache__")  # why: other test jobs write there during the copy
-            for part in ("jmri", "tools"):
-                shutil.copytree(ja.ROOT / part, root / part, symlinks=True, ignore=skip)
-            (root / jaf.TABLES).write_text("<layout-config>", encoding="utf-8")
-            with self.assertRaisesRegex(ja.PageError, "does not parse"):
-                ja.facts(root)
+            broken = Path(tmp) / "tables.xml"
+            broken.write_text("<layout-config>", encoding="utf-8")
+            with mock.patch.object(jaf, "TABLES", str(broken)), self.assertRaisesRegex(ja.PageError, "does not parse"):
+                ja.facts()
 
     def test_lcos_heads_follow_the_coordinators_rule(self):
         rule = jaf._lcos(ja.ROOT)
