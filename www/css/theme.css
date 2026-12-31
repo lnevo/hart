@@ -339,7 +339,8 @@ html:has(.main-hub) { scroll-behavior: auto; }
   .panorama h1 { font-size: clamp(2.7rem, 12vw, 3.35rem); margin-bottom: .55rem; }
   .panorama .intro, .room .intro { font-size: 1rem; }
   .panorama::after {
-    background: linear-gradient(0deg, var(--media-bg) 5%, color-mix(in srgb, var(--scrim) 83%, transparent) 47%, transparent 90%);
+    background: linear-gradient(0deg, var(--media-bg) 5%, color-mix(in srgb, var(--scrim) 83%, transparent) 47%,
+      color-mix(in srgb, var(--scrim) 72%, transparent) 72%, transparent 94%);
   }
   .panorama > img, .panorama > picture > img { inset-inline: 0; width: 100%; }
   .operators-banner { --banner-focus: 26% 50%; }

@@ -257,7 +257,7 @@
             </svg>
             <span><strong>Whole layout</strong><small>Three levels in one room</small></span>
           </button>
-          <button role="tab" id="main-level" aria-selected="false" tabindex="-1" aria-controls="main-plans" data-view="main" data-route="" data-alt="Main level track around the two peninsulas, the west wall and the north wall.">
+          <button role="tab" id="main-level" aria-selected="false" tabindex="-1" aria-controls="main-plans" data-view="main" data-route="#full/main" data-alt="Main level track around the two peninsulas, the west wall and the north wall.">
             <svg class="deck" viewBox="0 0 56 52" aria-hidden="true">
               <path class="faint" d="M3 33 28 20l25 13-25 13Zm0-14v14m50-14v14M28 32v14"/>
               <path class="plane" d="m3 15 25 13 25-13v4L28 32 3 19Z"/>
@@ -415,17 +415,26 @@
         box.setAttribute("role", "dialog");
         box.setAttribute("aria-modal", "true");
         box.setAttribute("aria-label", "3D layout");
-        function shut() {
+        // Back closes the viewer. Close takes its history entry away again, unless the viewer added some of its own.
+        history.pushState({ viewer: true }, "");
+        var entries = history.length;
+        function gone() {
           box.remove();
           document.body.style.overflow = "";
           document.removeEventListener("keydown", keys);
+          window.removeEventListener("popstate", gone);
           model.focus();
+        }
+        function shut() {
+          gone();
+          if (history.length === entries) history.back();
         }
         function keys(e) {
           if (e.key === "Escape") shut();
           else HARTOps.trapTab(box, e);
         }
         document.addEventListener("keydown", keys);
+        window.addEventListener("popstate", gone);
         var close = closeButton(shut);
         box.append(close, iframe(model.href, "3D layout"));
         document.body.append(box);

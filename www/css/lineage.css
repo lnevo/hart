@@ -627,7 +627,7 @@ table.lineage-table { min-width: var(--table-width, 68rem); font-size: .9rem; li
   .lineage-page .panorama .hero-kicker { font-size: .74rem; }
   .lineage-page .panorama h1 { font-size: clamp(1.6rem, 7.7vw, 2.7rem); }
   .lineage-page .panorama .intro { width: 100%; font-size: .92rem; }
-  .lineage-page .panorama::after { background: linear-gradient(0deg, #061920fc, #061920c9 54%, #06192038 100%); }
+  .lineage-page .panorama::after { background: linear-gradient(0deg, #061920fc, #061920d6 54%, #061920b8 72%, #06192038 100%); }
   .lineage-page:has(.trunk) .panorama { --banner-focus: 50% 66%; }
   .chart { padding: .5rem .75rem 0; }
   .chart-top :is(#details-toggle,summary,.to-history,#line-toggle) {
