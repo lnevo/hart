@@ -186,6 +186,3 @@
   .sm-gallery + .years { display: none }
   .tree { overflow-wrap: anywhere }
 }
-
-/* The Cut Book cover is lettering and a carpenter: the small square shows the carpenter. */
-[href$="cut-book.html"] .card-thumb { object-position: 72% 50%; }
