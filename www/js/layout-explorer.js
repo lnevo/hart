@@ -56,7 +56,7 @@
       esc(item.publicName || item.systemName) +
       "</h2><dl>" +
       row("System", item.systemName === item.publicName ? "" : item.systemName) +
-      row("Control point", (item.cp || "").split(";").filter(Boolean).join(", ")) +
+      row("Place", (item.cp || "").split(";").filter(Boolean).join(", ")) +
       row("Hardware", item.hardware === item.publicName ? "" : item.hardware) +
       row("MQTT", item.mqtt) +
       row("Block", item.block) +
