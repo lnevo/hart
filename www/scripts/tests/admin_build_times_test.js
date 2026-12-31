@@ -30,7 +30,9 @@ BT.ready.then(() => {
   // Main stops at #2935 unless a push is tagged "ran".
   assert.strictEqual(BT.mainStopped(), true);
   assert.strictEqual(BT.series("ci-main").points.length, 6);
+  assert.strictEqual(BT.series("ci-main-all").points.length, 6);
 
+  BT.setRange("7d");
   const all = BT.comparisons(Date.parse("2026-12-22T00:00:00Z"));
   assert.deepStrictEqual(all.map(c => c.id), ["base-now", "peak-now", "2607", "2782", "2958", "2941"]);
 
@@ -42,7 +44,7 @@ BT.ready.then(() => {
   BT.setRange("24h");
   assert.strictEqual(BT.comparisons(Date.parse("2026-12-22T00:00:00Z"))[0].rows[0].b, null);
   BT.setRange("nonsense");
-  assert.strictEqual(BT.range(), "7d");
+  assert.strictEqual(BT.range(), "24h");
   assert.strictEqual(BT.span("ci-pr-full", Date.parse(at(16, 0)), Date.parse(at(17, 0))).median, 240);
 
   // The main row carries the note that it stops at #2935.
