@@ -1,0 +1,49 @@
+/* Keep the hub's ruled article list and align dates just inside its arrows. */
+.rerouted .article-rows { margin: 0; }
+.rerouted .article-rows .entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: .28rem 1rem;
+  align-items: baseline;
+}
+.rerouted .article-rows li:first-child .entry { border-top: 0; padding-top: 0; }
+.rerouted .article-rows li:last-child .entry { padding-bottom: 0; }
+.rerouted .article-rows strong { text-wrap: balance; }
+.rerouted .article-rows .detail { grid-column: 1 / 3; margin: 0; text-wrap: pretty; }
+.rerouted .article-rows :is(time, .article-credit) {
+  color: var(--muted);
+  font-size: .9rem;
+  line-height: 1.4;
+}
+.rerouted .article-rows time { grid-area: 1 / 2; }
+.rerouted .article-credit { grid-column: 1 / -1; }
+.rerouted .article-rows .entry::after {
+  grid-area: 1 / 3;
+  align-self: center;
+  margin: 0;
+}
+
+/* On phones the date and publication share a line below the summary. */
+@media screen and (max-width: 36rem) {
+  .rerouted .article-rows .entry {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: .8rem;
+  }
+  .rerouted .article-rows strong { grid-column: 1 / 3; }
+  .rerouted .article-rows .detail { grid-column: 1 / -1; }
+  .rerouted .article-rows time { grid-area: 3 / 1; }
+  .rerouted .article-credit { grid-column: 2 / -1; }
+}
+
+/* Leave room for all five jump links using the site's narrow-screen treatment. */
+@media (max-width: 32rem) {
+  .rerouted .contents .forward { display: none; }
+}
+
+@media print {
+  .rerouted #articles { display: block; }
+  .rerouted #articles h2 { break-after: avoid; }
+  .rerouted .article-rows li { break-inside: avoid; }
+  .rerouted .article-rows .entry { grid-template-columns: minmax(0, 1fr) auto; padding-block: .55rem; }
+  .rerouted .article-rows .entry::after { display: none; }
+}
