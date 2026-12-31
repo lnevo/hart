@@ -1,6 +1,7 @@
 #!/usr/bin/env hart-python
-"""Block an Edit or Write of vendor source (R10) or of a file git tracks or would track in this repo's main checkout
-(R6); reads pass. Gitignored files there pass, as does anything outside this repo; a link is judged by its target.
+"""Block an Edit or Write of vendor source (R10), of a file git tracks or would track in this repo's main checkout, or
+of a worktree's file that main has a newer copy of (R6, stale_copy.py); reads pass. Gitignored files in the main
+checkout pass, as does anything outside this repo; a link is judged by its target.
 
 An edit that names no path is blocked, as is one the guard fails on. Edits pass the in-flight warning (R6).
 """
@@ -22,6 +23,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use(".claude/hooks")  # loaded by path from the tests
 import checkout_moves  # noqa: E402
 import inflight_warn  # noqa: E402
+import stale_copy  # noqa: E402
 from block_log import Guard, Rule, refuse  # noqa: E402
 
 VENDOR = re.compile(r"(^|/)external/lcos-bridge/(lcos|reference)(/|$)")
@@ -37,9 +39,18 @@ RULES = {
         "The main checkout is read-only (R6): another session's half-done edit there ends up in someone else's commit.",
         "make wt TOPIC=<topic>, then edit the same path under .claude/worktrees/<topic>/",
     ),
+    "edit-stale-copy": Rule(
+        "main has a newer copy of this file (R6).",
+        "run `make sync-main` in this worktree, then edit",
+    ),
     "guard-error": Rule("The edit guard failed on this edit.", "report the edit and this message to the main session"),
 }
 GUARD = Guard("edit_guard", RULES)
+COMMIT_FIRST = Rule(
+    RULES["edit-stale-copy"].why,
+    "commit this file by name, or set it aside with git stash push -u -m <topic> -- <file>, since git will not merge "
+    "over its uncommitted changes; then run `make sync-main` in this worktree, then edit",
+)
 
 
 def lexical_top(path: str) -> str | None:
@@ -126,7 +137,17 @@ def decide(data: dict) -> int:
     # why: link/../f is another file when the link is followed before the `..`
     if any(in_main_checkout(p, str(data.get("cwd") or os.getcwd())) for p in (path, given)):
         return refuse(data, GUARD, "edit-main-checkout", f"edit {path}")
-    return 0
+    return stale_copy_code(data, os.path.realpath(given))
+
+
+def stale_copy_code(data: dict, real: str) -> int:
+    found = stale_copy.stale(real, lexical_top(real))
+    if found is None:
+        return 0
+    rel, uncommitted = found
+    guard = Guard(GUARD.hook, {"edit-stale-copy": COMMIT_FIRST}) if uncommitted else GUARD
+    why = f"main has a newer copy of {rel}" + (", and your copy has uncommitted changes." if uncommitted else ".")
+    return refuse(data, guard, "edit-stale-copy", f"edit {real}", why)
 
 
 if __name__ == "__main__":

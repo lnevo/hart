@@ -13,7 +13,8 @@ from datetime import datetime
 CACHE = "hart-inflight.json"
 SEEN_DIR = "hart-inflight-seen"
 REFRESH_STAMP = "hart-inflight-refresh"
-REFRESH_AFTER = 15 * 60  # why: seconds; a list this old starts one background refresh
+REFRESH_AFTER = 2 * 60  # why: seconds; a list, or a fetch of main (stale_copy.py), this old is read anew at an edit
+REFRESH_WAIT = 5  # why: seconds an edit waits for the refresh, which takes about 2; a slower one ends in the background
 SCRIPT = os.path.join("factory", "agent", "inflight.py")
 VERSION = 1
 
@@ -118,37 +119,45 @@ def remember(path: str, rel: str) -> None:
         fh.write(rel + "\n")
 
 
-def refresh_if_old(top: str, common: str, data: dict | None, now: float | None = None) -> bool:
-    now = time.time() if now is None else now
-    script = os.path.join(top, SCRIPT)
-    if not os.path.isfile(script):
+def recent(path: str) -> bool:
+    try:
+        return time.time() - os.path.getmtime(path) < REFRESH_AFTER
+    except OSError:
         return False
-    try:
-        age = now - os.path.getmtime(os.path.join(common, CACHE)) if data is not None else REFRESH_AFTER
-    except OSError:
-        age = REFRESH_AFTER
-    stamp = os.path.join(common, REFRESH_STAMP)
-    try:
-        last = now - os.path.getmtime(stamp)
-    except OSError:
-        last = REFRESH_AFTER
-    if age < REFRESH_AFTER or last < REFRESH_AFTER:
+
+
+def claim(stamp: str) -> bool:
+    """True, with the stamp set, for the one caller per REFRESH_AFTER that does the stamp's job."""
+    if recent(stamp):
         return False
     with open(stamp, "w", encoding="utf-8"):
         pass
+    return True
+
+
+def refresh_if_old(top: str, common: str, data: dict | None) -> bool:
+    script = os.path.join(top, SCRIPT)
+    if not os.path.isfile(script) or (data is not None and recent(os.path.join(common, CACHE))):
+        return False
+    stamp = os.path.join(common, REFRESH_STAMP)
+    if not claim(stamp):
+        return False
     try:
-        subprocess.Popen(
+        run = subprocess.Popen(
             [sys.executable, script, "refresh", "--quiet"],
             cwd=top,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
-            start_new_session=True,  # why: the edit goes on; the refresh outlives the hook
+            start_new_session=True,  # why: the edit goes on; a slow refresh outlives the hook
         )
     except OSError:
         os.remove(stamp)  # why: a refresh that never started leaves no stamp, so the next edit tries again
         raise
-    return True
+    try:
+        return run.wait(REFRESH_WAIT) == 0
+    except subprocess.TimeoutExpired:
+        return False
 
 
 def warning(payload: dict, path: str, top: str | None) -> str | None:
@@ -161,7 +170,8 @@ def warning(payload: dict, path: str, top: str | None) -> str | None:
     rel = os.path.relpath(path, top).replace(os.sep, "/")
     data = load(common)
     try:
-        refresh_if_old(top, common, data)
+        if refresh_if_old(top, common, data):
+            data = load(common)
     except OSError:
         pass  # why: a refresh that cannot start leaves the list as it is; the warning below still reads it
     if data is None:
@@ -176,5 +186,6 @@ def warning(payload: dict, path: str, top: str | None) -> str | None:
     names = "; ".join(label(p) for p in holders)
     return (
         f"In flight elsewhere (R6): {rel} is also changed by {names}. Leave the file and name its owner, or go on "
-        f"and say why in your report. List from {when(data)}; make inflight shows it all. Said once per file."
+        f"and say why in your report: whichever ships first lands first, and your make ready merges the other in. "
+        f"List from {when(data)}; make inflight shows it all. Said once per file."
     )
