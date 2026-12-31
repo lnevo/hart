@@ -183,7 +183,8 @@
   }
 }
 @media screen and (prefers-color-scheme: dark) {
-  :root:is([data-theme="device"], :not([data-theme]):has([data-section-nav])) {
+  :root:not([data-theme]):has([data-section-nav]),
+  :root[data-theme="device"] {
     --surface: #0e1418;
     --surface-2: #1c2730;
     --surface-raised: #24313b;

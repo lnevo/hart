@@ -110,11 +110,7 @@ def about_section(s: dict, base: str, destinations: set[str]) -> str:
             destinations.add(link["href"])
             links.append(f'<a href="{esc(base + link["href"])}">{esc(link["label"])}</a>')
     if links:
-        out += (
-            '<p class="about-links muted">See also: '
-            + " · ".join(links)
-            + "</p>"
-        )
+        out += '<p class="about-links muted">See also: ' + " · ".join(links) + "</p>"
     return out + "</div></section>"
 
 
@@ -162,7 +158,7 @@ def render_history(text: str, data: dict, base: str = "../") -> str | None:
         blurb = f'<span class="detail">{esc(item["blurb"])}</span>' if item.get("blurb") else ""
         rows.append(
             f'<li><a class="entry" href="{esc(base + href)}"><span>{kind}'
-            f'<strong>{esc(item.get("title"))}</strong>{blurb}</span></a></li>'
+            f"<strong>{esc(item.get('title'))}</strong>{blurb}</span></a></li>"
         )
     if not rows:
         return text

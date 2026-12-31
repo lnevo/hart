@@ -463,7 +463,7 @@ def parts(t: Sections) -> list[tuple[str, str, str]]:
 SCENERY = (
     "scenery",
     "Scenery",
-    '<p>Buildings, roads, trees and bridges planned for the main level. The labels on this drawing, such as 01-6R, are design labels, '
+    "<p>Buildings, roads, trees and bridges planned for the main level. The labels on this drawing, such as 01-6R, are design labels, "
     "not the railroad&rsquo;s switch numbers.</p>"
     '<p class="scenery"><a href="../benchwork/main-level-scenery.png"><img width="1856" height="2800" data-webp-widths="640,1100,1856" '
     'data-sizes="(max-width: 60rem) calc(100vw - 2.5rem), 56rem" src="../assets/build/main-level-scenery.jpg" '

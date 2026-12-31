@@ -62,7 +62,7 @@ def header_html(site: dict, base: str, main_id: str = "main", section_page: str 
     links = "".join(menu)
     if sections:
         nav = (
-            '<nav class="sections" aria-label="Sections">' + "".join(sections) + '</nav>'
+            '<nav class="sections" aria-label="Sections">' + "".join(sections) + "</nav>"
             '<details class="static-site-menu"><summary>Menu</summary>'
             f'<nav class="nav-panel" aria-label="Primary">{links}</nav></details>'
         )
@@ -75,7 +75,7 @@ def header_html(site: dict, base: str, main_id: str = "main", section_page: str 
     return (
         skip + '<div class="site-header-inner">'
         f'<a class="brand" href="{esc(base)}index.html">HART<span>Railroad · Neville Island</span></a>'
-        f'<noscript>{nav}</noscript></div>'
+        f"<noscript>{nav}</noscript></div>"
     )
 
 
