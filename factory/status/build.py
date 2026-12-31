@@ -286,7 +286,9 @@ def news_json(data: Path, work_data: dict[str, Any], from_checkout: bool) -> lis
     try:
         asked, answered = news.decision_stamps(now)
         src = news.Sources(tags=tags, work=work_data, asked=asked, answered=answered, now=now)
-        work.write_json(data / "news.json", news.build(read(LESSONS, from_checkout), check=decisions.name_check(REPO), src=src))
+        work.write_json(
+            data / "news.json", news.build(read(LESSONS, from_checkout), check=decisions.name_check(REPO), src=src)
+        )
     except (subprocess.SubprocessError, OSError, ValueError, KeyError) as e:
         return [*warnings, f"news.json not built: {e}"]
     return warnings
@@ -359,8 +361,9 @@ def main(argv: list[str] | None = None) -> int:
         github_verdict()
         with ThreadPoolExecutor(max_workers=1) as pool:
             # why: record the GM page's answers before the build, so the list it publishes already drops them; never fails the run
-            pool.submit(decisions_feed.pull_quietly)
+            pulled = pool.submit(decisions_feed.pull_quietly)
             fetch_if_due()
+            pulled.result()
         code = main_code()
         if code and code.resolve() != Path(__file__).resolve():
             env = {**os.environ, "HART_REPO": str(REPO), FETCHED_ENV: "1"}
