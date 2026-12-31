@@ -541,7 +541,7 @@ window.HARTHqFrame.clock();
 
   let currentFeed = null;
   let normalizedRows = [];
-  let activeAlerts = [];
+  let activeAlerts = [], resolvedAlerts = [];
   let pinnedRows = [];
   let rotatingRows = [];
   let ackMap = {};
@@ -865,7 +865,7 @@ window.HARTHqFrame.clock();
   }
 
   function renderBell() {
-    const list = activeAlerts.map(a => Object.assign({}, a, { status: a.status || a.value }));
+    const list = activeAlerts.concat(resolvedAlerts).map(a => Object.assign({}, a, { status: a.status || a.value }));
     window.HARTAlerts.renderBell(bellEls, list, { stale: isStale }, ackAlert);
   }
 
@@ -956,12 +956,14 @@ window.HARTHqFrame.clock();
 
   function partitionRows(animate) {
     activeAlerts = [];
+    resolvedAlerts = [];
     const prepared = normalizedRows.map(r => {
       const isAlert = r.severity === "alert";
-      const acked = isAlert && Boolean(ackMap[r.id]);
+      const acked = (isAlert || r.resolved) && Boolean(ackMap[r.id]);
       const pinned = isAlert ? (!acked && r.wantPin) : r.wantPin;
       const item = Object.assign({}, r, { acknowledged: acked, pinned });
       if (isAlert) activeAlerts.push(item);
+      else if (r.resolved) resolvedAlerts.push(item);
       return item;
     });
 
@@ -1022,6 +1024,7 @@ window.HARTHqFrame.clock();
         priority: prio,
         severity: sev,
         wantPin,
+        resolved: r.resolved === true,
         isClearBanner: Boolean(r.isClearBanner),
         item: String(r.item || ""),
         dept: String(r.dept || ""),
@@ -1044,7 +1047,7 @@ window.HARTHqFrame.clock();
 
     ackMap = loadAckMap();
     if (!feedIsStale) {
-      const activeIds = new Set(normalized.filter(r => r.severity === "alert").map(r => r.id));
+      const activeIds = new Set(normalized.filter(r => r.severity === "alert" || r.resolved).map(r => r.id));
       let pruned = false;
       Object.keys(ackMap).forEach(id => {
         if (!activeIds.has(id)) {
@@ -1991,7 +1994,7 @@ function hartBoardRows(work, summary, net, now) {
       });
     });
   }
-  // the two alert kinds (network errors, open decisions) come from the shared bell code
+  // the alert kinds (network errors, stopped merges, open decisions) come from the shared bell code
   window.HARTAlerts.alertRows(summary, net, now, "").forEach(row => rows.push(row));
   HartBuildTimes.rows(["build-panels", "build-static", "build-unit", "build-checks"], "24h").forEach(row => {
     rows.push({
