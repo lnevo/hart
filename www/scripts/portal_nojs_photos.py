@@ -6,11 +6,10 @@ import json
 import re
 from collections.abc import Callable
 from pathlib import Path
-from urllib.parse import quote
 
 from photo_tabs import tab_subs
 from portal_nojs_crew import esc
-from portal_nojs_pages import _base, _read
+from portal_nojs_pages import _base, _fill_jump, _read, _set_text
 
 PHOTOS_REL = Path("photos/index.html")
 ROSTER_REL = Path("roster/index.html")
@@ -190,87 +189,20 @@ _PUB_ROOT = re.compile(r'<div id="pub-shelf"><p class="muted">Loading…</p></di
 DOCS_REL = Path("docs/index.html")
 
 
-def encode_uri(s: str) -> str:
-    return quote(s, safe=";,/?:@&=+$-_.!~*'()#")
-
-
-def shelf_html(data: dict, base: str) -> str:
-    def resolve(rel: str | None) -> str:
-        return base + rel if rel else ""
-
-    def item(d: dict) -> str:
-        acts = []
-        title = esc(d.get("title"))
-
-        def action(url: str, label: str, ghost: bool = False) -> None:
-            acts.append(
-                f'<a class="btn{" btn-ghost" if ghost else ""}" href="{esc(url)}"'
-                f' aria-label="{label} {title}">{label}</a>'
-            )
-
-        if d.get("page"):
-            page = resolve(d["page"])
-            action(page, "Open")
-            if d.get("printable"):
-                action(page + "#print", "Print", ghost=True)
-        if d.get("pdf"):
-            action(encode_uri(resolve(d["pdf"])), "Download PDF", ghost=bool(d.get("page")))
-        r = str(d["revision"]) if d.get("revision") else ""
-        rev = (r if re.match(r"^(v|Rev)", r) else "Rev " + r) if r else ""
-        return (
-            f'<li><p class="pub-no">{esc(d.get("pub") or "—")}<small>{esc(rev)}</small></p>'
-            f"<div><h3>{title}</h3><p>{esc(d.get('blurb'))}</p></div>"
-            f'<div class="actions">{"".join(acts)}</div></li>'
-        )
-
-    items = data.get("items") or []
-    out = []
-    for g in data.get("groups") or []:
-        rows = [d for d in items if d.get("group") == g.get("id")]
-        if rows:
-            out.append(
-                f'<section class="shelf-group" id="{esc(g["id"])}"><h2>{esc(g.get("label"))}</h2>'
-                + (f'<p class="muted small">{esc(g["note"])}</p>' if g.get("note") else "")
-                + '<ul class="shelf">'
-                + "".join(item(d) for d in rows)
-                + "</ul></section>"
-            )
-    return "".join(out)
-
-
-def add_shelf(dest: Path) -> bool:
+def add_shelf(dest: Path, drawn: dict[str, dict]) -> bool:
+    """Fill the built shelf with what its own script writes (portal_nojs_crew.draw)."""
     page = dest / DOCS_REL
     if not page.is_file():
         return False
     text = page.read_text(encoding="utf-8")
-    pubs = dest / "data" / "publications.json"
-    if not _PUB_ROOT.search(text) or not pubs.is_file():
-        print(
-            f"WARNING: no static shelf on {DOCS_REL}: "
-            + ("data/publications.json is missing" if _PUB_ROOT.search(text) else "#pub-shelf has no Loading line")
-        )
+    shelf = drawn[DOCS_REL.as_posix()]
+    if not _PUB_ROOT.search(text) or shelf["errors"]:
+        why = "; ".join(shelf["errors"]) if _PUB_ROOT.search(text) else "#pub-shelf has no Loading line"
+        print(f"WARNING: no static shelf on {DOCS_REL}: {why}")
         return False
-    data = json.loads(pubs.read_text(encoding="utf-8"))
-    try:
-        shelf = shelf_html(data, "../")
-    except (KeyError, TypeError) as e:
-        print(f"WARNING: no static shelf on {DOCS_REL}: publications.json has no {e!r}")
-        return False
-    new = _PUB_ROOT.sub(lambda _m: f'<div id="pub-shelf" data-static>{shelf}</div>', text, count=1)
-    items = data.get("items") or []
-    links = "".join(
-        f'<li><a href="#{esc(g["id"])}">{esc(g.get("label"))}</a></li>'
-        for g in data.get("groups") or []
-        if any(d.get("group") == g.get("id") for d in items)
-    )
-    if links:
-        new = new.replace(
-            '<nav class="jump" id="page-jump" aria-label="On this page" hidden></nav>',
-            f'<nav class="jump" id="page-jump" aria-label="On this page"><p class="jump-label">On this page</p><ul>{links}</ul></nav>',
-            1,
-        )
-    new = new.replace(
-        '<p class="intro" id="pub-lede"></p>', f'<p class="intro" id="pub-lede">{esc(data.get("lede"))}</p>', 1
-    )
+    html = shelf["html"]
+    new = _PUB_ROOT.sub(lambda _m: f'<div id="pub-shelf" data-static>{html.get("pub-shelf", "")}</div>', text, count=1)
+    new = _fill_jump(new, html["page-jump"])
+    new = _set_text(new, "pub-lede", shelf["text"].get("pub-lede", ""))
     page.write_text(_PUB_NOTE.sub("", new, count=1), encoding="utf-8")
     return True

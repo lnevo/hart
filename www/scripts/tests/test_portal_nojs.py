@@ -46,6 +46,17 @@ def page(nav_src: str, body: str = "") -> str:
     )
 
 
+def articles(data: dict) -> str:
+    """The built articles page for this articles.json, as the page's own script draws it."""
+    rel = portal_nojs_pages.ARTICLES_REL
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, text in ((rel, (WWW / rel).read_text(encoding="utf-8")), ("data/articles.json", json.dumps(data))):
+            (Path(tmp) / name).parent.mkdir(parents=True, exist_ok=True)
+            (Path(tmp) / name).write_text(text, encoding="utf-8")
+        drawn = portal_nojs_crew.draw(Path(tmp), [rel.as_posix()])[rel.as_posix()]
+        return portal_nojs_pages.render_articles((WWW / rel).read_text(encoding="utf-8"), drawn) or ""
+
+
 class Chrome(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
@@ -262,7 +273,7 @@ class Pages(unittest.TestCase):
             (dest / "about" / "index.html").write_text(self.real(portal_nojs_pages.ABOUT_REL), encoding="utf-8")
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf):
-                self.assertEqual(portal_nojs_pages.add_pages(dest), [])
+                self.assertEqual(portal_nojs_pages.add_pages(dest, {}), [])
             self.assertIn("WARNING: no static content for about/index.html: data/about.json is missing", buf.getvalue())
 
     def test_broken_data_warns_and_the_other_pages_still_fill(self) -> None:
@@ -274,9 +285,10 @@ class Pages(unittest.TestCase):
             (dest / "data").mkdir()
             (dest / "data" / "about.json").write_text('{"a":1,}', encoding="utf-8")
             (dest / "data" / "articles.json").write_text('{"items": []}', encoding="utf-8")
+            drawn = portal_nojs_crew.draw(dest, ["articles/index.html"])
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf):
-                self.assertEqual(portal_nojs_pages.add_pages(dest), ["articles/index.html"])
+                self.assertEqual(portal_nojs_pages.add_pages(dest, drawn), ["articles/index.html"])
             self.assertIn(
                 "WARNING: no static content for about/index.html: data/about.json cannot be read", buf.getvalue()
             )
@@ -288,7 +300,6 @@ class Pages(unittest.TestCase):
     def test_real_pages_render_from_the_real_data(self) -> None:
         cases = [
             (portal_nojs_pages.ABOUT_REL, "data/about.json", portal_nojs_pages.render_about),
-            (portal_nojs_pages.ARTICLES_REL, "data/articles.json", portal_nojs_pages.render_articles),
         ]
         cases += [(rel, d, portal_nojs_pages.render_lineage) for rel, d in portal_nojs_pages.LINEAGE.items()]
         for rel, data_rel, render in cases:
@@ -300,6 +311,9 @@ class Pages(unittest.TestCase):
             out = render(text, data)
             self.assertIsNotNone(out, rel)
             self.assertNotIn("Loading…", out or "", rel)
+        real = articles(json.loads((WWW / "data" / "articles.json").read_text(encoding="utf-8")))
+        self.assertIn('class="catalog-card"', real)
+        self.assertNotIn("Loading…", real)
         layout = self.real(portal_nojs_pages.LAYOUT_REL)
         self.assertRegex(layout, portal_nojs_pages._LAYOUT_META)
         self.assertRegex(layout, portal_nojs_pages._LAYOUT_NOTE)
@@ -420,7 +434,7 @@ class PhotosAndRoster(unittest.TestCase):
             {"kind": "film!", "title": "t", "href": "a.html"},
             {"kind": "!!", "title": "t", "href": "a.html"},
         ]
-        out = portal_nojs_pages.render_articles(self.real(portal_nojs_pages.ARTICLES_REL), {"items": items}) or ""
+        out = articles({"items": items})
         self.assertEqual(out.count('id="kind-film"'), 1)
         self.assertEqual(out.count('href="#kind-'), 1)
         self.assertNotIn("None", out)
@@ -431,13 +445,14 @@ class RealTree(unittest.TestCase):
     """The stage matches markup by pattern; these fail when the pages or nav.js move away from it."""
 
     def test_every_crew_page_renders_from_the_real_data(self) -> None:
-        data = json.loads((WWW / "data" / "crew.json").read_text(encoding="utf-8"))
-        pages = {p.as_posix(): p.read_text(encoding="utf-8") for p in (WWW / "crew").rglob("*.html")}
-        pages = {name: text for name, text in pages.items() if "HARTCrew.page(" in text}
-        done = portal_nojs_crew.render_pages(pages, data)
-        self.assertEqual(sorted(done), sorted(pages))
-        for name, out in done.items():
-            self.assertNotIn("Loading…", out, name)
+        drawn = portal_nojs_crew.draw(WWW, portal_nojs_crew.crew_pages(WWW))
+        pages = {
+            p.relative_to(WWW).as_posix() for p in (WWW / "crew").rglob("*.html") if "HARTCrew" in p.read_text("utf-8")
+        }
+        self.assertEqual(sorted(drawn), sorted(pages))
+        for name, page in drawn.items():
+            self.assertEqual(page["errors"], [], name)
+            self.assertTrue(page["html"].get("crew-root"), name)
 
     def test_docs_shelf_has_its_loading_line(self) -> None:
         self.assertRegex((WWW / portal_nojs_photos.DOCS_REL).read_text(encoding="utf-8"), portal_nojs_photos._PUB_ROOT)
