@@ -37,6 +37,7 @@ Goal: The benchwork pages repeat each other and hide the 3D view; give each thin
 - The full 3D layout opens with the lower level and the scenery (02:58).
 - Out of scope, "perfect" (03:05): the two Extra East games, the exam deck and answer keys, `/grades/`, `/option/`, `/agents/`, `/remote/`, `/admin/`, the crew sheets, station maps and spot sheets, the printed cut documents, `/benchwork/` and the Cut Book's bar, the timeline.
 - Codex has plenty of usage over the holidays (03:03); it need not be paced.
+- The two Allegheny County aerials on Scenic plans and the two ACS advertisements in the pig iron and Neville Island articles stay (owner, 07:12).
 
 ## In hand
 
@@ -50,14 +51,12 @@ Push 1 is live (#3782, #3786): the main pages, Home 2, Plants and Railroads, the
 
 ## Next
 
-1. The owner looks at the pages that went live unseen, and answers the open points under Known.
+1. The owner looks at the pages that went live unseen.
 2. Small ones left from the review: Back closes the picture viewer on Photos; credits in the phone's list view on Photos; a wide drawing cannot be enlarged on a phone; the green benchwork bar's small touch targets.
 
 ## Known
 
 - Offered to the owner, not answered: a calmer Backshop banner than the wiring diagram, a livelier photo for the build timeline tile.
-- Scenic plans shows two aerials credited to Allegheny County's Facebook page. They stayed, because the page is a working plan and not an article; the owner may want them out.
-- The two ACS advertisements in the PCC pig iron and Neville Island articles are credited to ACS, but their master files sit in a folder named `ebay`; where the files came from is not recorded.
 - The Build's live 3D frame is about 640 x 480 on a desk screen, small beside the viewer's controls: make it larger or open it full width.
 - The lower level ride's YouTube title still says "Staging level FPV"; only the owner can change it.
 
