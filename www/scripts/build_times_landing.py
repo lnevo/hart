@@ -98,7 +98,10 @@ def parts(opened: str, merged: str, run: dict, jobs: list[list]) -> dict[str, in
     plan, gate, docs = done.get("plan"), done.get("check"), done.get("docs-light")
     groups = [j for name, j in done.items() if SHARD.match(name)]
     begun = run.get("run_started_at") or run.get("created_at")
-    if not plan or not gate or not (groups or docs) or not begun or plan[1] < begun:
+    one = max([*groups, *([docs] if docs else [])], key=lambda j: j[2], default=None)
+    if one and not plan and not gate:  # why: since 2026-12-31 one job plans, checks and reports
+        plan, gate = [*one[:1], one[1], one[1]], [*one[:1], one[2], one[2]]
+    if not plan or not gate or not one or not begun or plan[1] < begun:
         return None
     warm = done.get("schematic-warm")
     found = {

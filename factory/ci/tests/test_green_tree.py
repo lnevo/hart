@@ -15,7 +15,7 @@ from hartlib import root
 
 root.use("factory/ci")
 import green_tree
-from check_yml import jobs
+from check_yml import jobs, step
 
 WORKFLOW = root.REPO_ROOT / ".github/workflows/check.yml"
 REPO = "o/r"
@@ -208,24 +208,25 @@ class Workflow(unittest.TestCase):
         self.assertEqual(1, text.count("python3 factory/ci/green_tree.py record"))
         self.assertEqual(1, text.count("path: ${{ runner.temp }}/green-tree.json"))
         check = jobs()["check"]
-        verdict = check.index("- name: The guards and the checks passed")
-        step = check.index("- name: Record this tree as passed")
-        self.assertLess(verdict, step)
+        verdict = check.index("- name: The path's checks ran and passed")
+        records = check.index("- name: Record this tree as passed")
+        self.assertLess(verdict, records)
         cond = re.search(r"Record this tree as passed\n.*?\n        if: (.*)\n", check).group(1)
-        self.assertTrue(cond.startswith("success() && env.KIND != 'passed' && "), cond)
+        self.assertTrue(cond.startswith("success() && steps.kind.outputs.kind != 'passed' && "), cond)
         self.assertIn("github.event.pull_request.head.repo.full_name == github.repository", cond)
         self.assertIn("name: ${{ steps.green.outputs.name }}", check)
 
     def test_only_a_passed_line_takes_the_passed_path_and_only_on_a_push(self) -> None:
-        plan = jobs()["plan"]
-        self.assertIn('if [ "$GITHUB_EVENT_NAME" = push ]; then', plan)
-        self.assertIn("green_tree.py lookup", plan)
-        self.assertIn('passed:*) line="$hit" ;;', plan)
+        check = jobs()["check"]
+        before = step(check, "green_before")
+        self.assertIn("if: github.event_name == 'push'\n", before)
+        self.assertIn("green_tree.py lookup", before)
+        self.assertIn('passed:*) echo "line=$hit"', before)
+        self.assertIn("PASSED: ${{ steps.green_before.outputs.line }}", step(check, "What changed"))
 
-    def test_the_passed_path_runs_no_check_job(self) -> None:
-        self.assertIn("if: needs.plan.outputs.kind != 'passed'", jobs()["guards"])
-        self.assertIn("needs.plan.outputs.kind == 'full' }}", jobs()["checks"])
-        self.assertIn("if: needs.plan.outputs.kind == 'docs'\n", jobs()["docs-light"])
+    def test_the_passed_path_runs_no_checks(self) -> None:
+        self.assertIn("if: steps.kind.outputs.kind == 'full'\n", step(jobs()["check"], "full"))
+        self.assertIn("if: steps.kind.outputs.kind == 'docs'\n", step(jobs()["check"], "docs"))
 
 
 if __name__ == "__main__":

@@ -20,7 +20,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib.core import paths  # noqa: E402
-from build_times_util import SHARD, detail, iso, number, parse, seconds_between  # noqa: E402
+from build_times_util import SHARD, detail, iso, job_name, number, parse, seconds_between  # noqa: E402
 from build_times_waits import earlier, floor_day, land_dir, scrub, station_steps, wait_points  # noqa: E402
 from build_times_phases import LABELS as PHASE_LABELS, land_total_series, phase_series  # noqa: E402
 import build_times_steps as steps_ci  # noqa: E402
@@ -171,7 +171,9 @@ def main_tag(jobs: list[list]) -> str | None:
     if any(SHARD.match(j[0]) and j[3] in ("success", "failure") for j in jobs):
         return "ran"
     guards = [j for j in jobs if j[0] == "guards"]
-    return "reused" if guards and all(j[3] == "skipped" for j in guards) else None
+    if not guards:  # why: since 2026-12-31 the check job itself passes at once
+        return "reused" if any(j[0] == "check" and j[3] == "success" for j in jobs) else None
+    return "reused" if all(j[3] == "skipped" for j in guards) else None
 
 
 def job_points(jobs: list[list], ended: str) -> dict[str, list[list]]:
@@ -268,7 +270,7 @@ def cached_jobs(run_id: int, attempt: int, fetch: bool) -> list[list] | None:
     got = gh([f"repos/{REPO}/actions/runs/{run_id}/jobs?per_page=100"])
     keep = ("Warm the schematic", "Quick docs", "Light checks")
     jobs = [
-        [j["name"], j.get("started_at"), j.get("completed_at"), j.get("conclusion")]
+        [job_name(j), j.get("started_at"), j.get("completed_at"), j.get("conclusion")]
         + [[[x["name"], x.get("conclusion")] for x in j.get("steps", []) if x["name"].startswith(keep)]]
         + [steps_ci.slim_steps(j)]  # why: each step's seconds, from the payload this call already holds
         for j in got.get("jobs", [])

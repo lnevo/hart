@@ -1963,12 +1963,12 @@ function insideOf(id, per, def) {
 
 /* The check.yml jobs, in the order they run: [job name in the feed, words, what it does, series of its time]. */
 const JOBS = [
-  ["plan", "Choosing the checks", "Works out which checks this change needs. Runs first.", "ci-plan"],
-  ["schematic-warm", "Schematic cache", "Builds it when it is missing. The repo checks wait for it.", "ci-schematic-warm"],
-  ["guards", "Rule checks", "Whether the change keeps the standing rules: code style, rulings, retired names and paths, and the documents index.", "ci-guards"],
-  ["checks", "Repo checks", "Whether the panels, tables, data and site still match their sources, and the tests that guard the rulings pass.", null],
+  ["plan", "Choosing the checks", "Worked out which checks a change needs. Part of the repo checks since 31 December 2026.", "ci-plan"],
+  ["schematic-warm", "Schematic cache", "Builds it after a merge when it is missing.", "ci-schematic-warm"],
+  ["guards", "Rule checks", "Part of the repo checks since 31 December 2026. Whether the change keeps the standing rules: code style, rulings, retired names and paths, and the documents index.", "ci-guards"],
+  ["checks", "Repo checks", "Whether the panels, tables, data and site still match their sources, the change keeps the standing rules, and the tests that guard the rulings pass.", null],
   ["docs-light", "Light checks", "Runs in place of the tests for a change to documents or other light files.", "ci-docs-light"],
-  ["check", "Final answer", "Reports pass or fail once the others are done.", null]
+  ["check", "Final answer", "Reported pass or fail once the others were done. Part of the repo checks since 31 December 2026.", null]
 ];
 const STEP_WORDS = [["actions/checkout", "Fetch the code"], ["Set up job", "Start the computer"], ["actions/cache/restore", "Get the saved cache"], ["actions/upload-artifact", "Upload the results"],
   ["pip install", "Install the Python libraries"], ["./factory/check.sh", "Run the checks and tests"], ["bash factory/ci/guards.sh", "Run the rule checks"], ["set -euo pipefail", "Set up the rule checks"], ["git -c ", "Fetch the model railroad skills"]];

@@ -1,7 +1,8 @@
-"""What check.yml runs: every ruling's enforcer, and the `check` job's verdict on the other jobs."""
+"""What check.yml runs: every ruling's enforcer, and the `check` job's verdict on its own steps."""
 
 from __future__ import annotations
 
+import itertools
 import os
 import re
 import subprocess
@@ -53,7 +54,7 @@ def ci_queue() -> list[str]:
     done = subprocess.run(
         ["bash", "-c", script, str(ROOT / "factory/check.sh")],
         cwd=ROOT,
-        env=env | {"CI": "1", "CHECK_GUARDS": "elsewhere"},
+        env=env | {"CI": "1", "CHECK_GUARDS": "pool"},
         capture_output=True,
         text=True,
         timeout=120,
@@ -71,42 +72,33 @@ class Queue(unittest.TestCase):
         self.assertIn("wiring-json", steps)
         text = (ROOT / "factory/ci/guards.sh").read_text(encoding="utf-8")
         guards = set(re.findall(r"^GUARDS=\((\w[^)]*)\)$", text, re.M)[0].split())
-        self.assertEqual(set(), guards & set(queued), "the guards job runs them")
-        self.assertEqual(set(), steps - guards - set(queued))
-
-
-def verdict_script() -> str:
-    text = step(jobs()["check"], "The guards and the checks passed")
-    run = text.split("        run: |\n", 1)[1]
-    return textwrap.dedent(run).replace("${{ needs.plan.outputs.green_run }}", "7")
+        self.assertEqual(set(), (steps | guards) - set(queued))
 
 
 class CheckVerdict(unittest.TestCase):
-    def verdict(self, kind: str, plan: str, checks: str, docs: str, guards: str = "success") -> int:
-        env = {"KIND": kind, "PLAN": plan, "CHECKS": checks, "DOCS_LIGHT": docs, "GUARDS": guards}
-        done = subprocess.run(
-            ["bash", "-c", verdict_script()],
-            env={"PATH": "/usr/bin:/bin", **env},
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        return done.returncode
+    def verdict(self, event: str, kind: str, full: str, docs: str) -> int:
+        text = step(jobs()["check"], "The path's checks ran and passed")
+        script = textwrap.dedent(text.split("        run: |\n", 1)[1])
+        env = {"PATH": "/usr/bin:/bin", "GITHUB_EVENT_NAME": event, "KIND": kind, "FULL": full, "DOCS": docs}
+        return subprocess.run(["bash", "-c", script], env=env, capture_output=True, check=False).returncode
 
-    def test_the_checks_job_must_have_passed(self) -> None:
-        self.assertEqual(0, self.verdict("full", "success", "success", "skipped"))
-        for bad in ("failure", "skipped", "cancelled"):
-            self.assertEqual(1, self.verdict("full", "success", bad, "skipped"), bad)
-        self.assertEqual(1, self.verdict("full", "failure", "success", "skipped"))
-        self.assertEqual(1, self.verdict("full", "success", "success", "success"))
-        self.assertEqual(1, self.verdict("full", "success", "success", "skipped", guards="failure"))
+    def test_a_run_passes_only_when_its_own_paths_checks_passed(self) -> None:
+        good = {("full", "success", "skipped"), ("docs", "skipped", "success")}
+        ends = ("success", "failure", "cancelled", "skipped", "")
+        for event in ("pull_request", "push"):
+            passes = good | ({("passed", "skipped", "skipped")} if event == "push" else set())
+            for case in itertools.product(("full", "docs", "passed", "", "other"), ends, ends):
+                with self.subTest(event=event, case=case):
+                    self.assertEqual(self.verdict(event, *case), 0 if case in passes else 1)
 
-    def test_the_docs_and_passed_paths_are_as_before(self) -> None:
-        self.assertEqual(0, self.verdict("docs", "success", "skipped", "success"))
-        self.assertEqual(1, self.verdict("docs", "success", "success", "skipped"))
-        self.assertEqual(1, self.verdict("docs", "success", "skipped", "skipped"))
-        self.assertEqual(0, self.verdict("passed", "success", "skipped", "skipped", guards="skipped"))
-        self.assertEqual(1, self.verdict("passed", "failure", "skipped", "skipped", guards="skipped"))
+    def test_the_required_job_is_never_skipped_and_waits_for_no_job(self) -> None:
+        # why: GitHub takes a skipped required check as a pass
+        head = jobs()["check"].split("    steps:\n", 1)[0]
+        self.assertNotRegex(head, r"(?m)^    (if|needs|continue-on-error):")
+        found = [s for s in jobs()["check"].split("\n      - ") if "continue-on-error" in s]
+        for part in found:
+            soft = "continue-on-error: ${{ steps.kind.outputs.kind == 'passed' }}" in part
+            self.assertTrue(soft or "Save the schematic cache" in part, part)
 
 
 class Checkouts(unittest.TestCase):
