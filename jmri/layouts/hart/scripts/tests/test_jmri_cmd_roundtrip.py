@@ -22,6 +22,9 @@ SSH = """#!/bin/bash
 printf '%s\\n' "$*" >> "$FAKE/ssh.log"
 case "${@: -1}" in
   "test -f /tmp/jmri_cmd.py"|"test -f /tmp/speedrun.kill"|"test -f /tmp/speedrun.active") exit 1 ;;
+  "for f in jmri_watcher.ready "*) echo jmri_watcher.ready ;;
+  *"cat > /tmp/jmri_cmd.py.tmp") cat > "$FAKE/dropped.py" ;;
+  *"echo renamed"*) printf 'renamed\\nok\\nstarted\\n' ;;
   "cat /tmp/jmri_cmd.out") printf 'ok\\nstarted\\n' ;;
   "cat /tmp/cs105_consist."*) echo END ;;
 esac

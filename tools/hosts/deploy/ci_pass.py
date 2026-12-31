@@ -21,7 +21,7 @@ import subprocess
 import sys
 from collections.abc import Callable
 from contextlib import redirect_stdout
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from subprocess import SubprocessError
 from typing import NoReturn
@@ -221,6 +221,19 @@ def newest_run(slug: str, sha: str, gh: Gh) -> WorkflowRun:
     return WorkflowRun.parse(max(mine, key=lambda r: _int(r, "run_number", "a check.yml run")))
 
 
+def finished_job(slug: str, run: WorkflowRun, name: str, gh: Gh) -> WorkflowRun | None:
+    """`run` with the ending of its job `name`; None when that job has not finished or cannot be read."""
+    what = "the run's jobs"
+    try:
+        data = _json(_get(gh, f"repos/{slug}/actions/runs/{run.id}/jobs", "filter=latest", "per_page=100"), what)
+        mine = [job for job in _objects(_list(data, "jobs", what), what) if job.get("name") == name]
+        if len(mine) != 1 or _str(mine[0], "status", what) != "completed":
+            return None
+        return replace(run, status="completed", conclusion=_str(mine[0], "conclusion", what))
+    except CiPassError:
+        return None
+
+
 def run_url(slug: str, run: WorkflowRun) -> str:
     """The run's page on GitHub: its html_url, else the page its id names."""
     if run.html_url is not None and run.html_url.startswith("https://"):
@@ -241,7 +254,7 @@ def main_red(sha: str, root: Path = ROOT, gh: Gh = run_gh) -> tuple[bool, str]:
     return run_verdict(slug, sha, run)
 
 
-def run_verdict(slug: str, sha: str, run: WorkflowRun) -> tuple[bool, str]:
+def run_verdict(slug: str, sha: str, run: WorkflowRun, part: str = "") -> tuple[bool, str]:
     # why: ci_wait.py reads each poll's run through this, so a wait ends with the same line and stop as one check
     url = run_url(slug, run)
     status, conclusion = run.status, run.conclusion
@@ -251,14 +264,14 @@ def run_verdict(slug: str, sha: str, run: WorkflowRun) -> tuple[bool, str]:
         )
     if conclusion in RED:
         return True, (
-            f"STOP: main is red: the push run of {WORKFLOW} on main for {sha[:12]} ended {conclusion} "
+            f"STOP: main is red: {part}the push run of {WORKFLOW} on main for {sha[:12]} ended {conclusion} "
             f"({url}). Fix forward or revert first, then deploy the fixed main. Nothing was sent to any "
             "host."
         )
     if conclusion == "success":
-        return False, f"main red check: main's push run for {sha[:12]} passed ({url})"
+        return False, f"main red check: {part}main's push run for {sha[:12]} passed ({url})"
     return False, (
-        f"main red check: main's push run for {sha[:12]} ended {conclusion} ({url}), not "
+        f"main red check: {part}main's push run for {sha[:12]} ended {conclusion} ({url}), not "
         f"{', '.join(RED)}; {NOT_BLOCKING}"
     )
 

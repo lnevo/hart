@@ -136,10 +136,11 @@ The live view also runs on the Pi itself, so no Mac is needed during a session:
 (port 12080 is open there); it is not on the public site, which links to it as home-network only.
 
 - **Publisher:** `dashboard/publish_live.py`, the user service `hart-speedmatch-live` on the Pi.
-  Every 1.5 s it reads the newest run logs in `/tmp` (the same `ls`, `stat` and `tail` as the Mac
-  dashboard, run locally), feeds them through `dashstate`, and writes `index.json` and
+  Every 1.5 s it reads the newest run logs in `/tmp` (the files the Mac
+  dashboard reads, listed and read without a shell), feeds them through `dashstate`, and writes `index.json` and
   `runs/<id>.json` into `web/speedmatch/live/` in the website export's shape (`run_view()` in
-  `export_site_runs.py`, shared). It rewrites only when a log grew; each file is written under a
+  `export_site_runs.py`, shared). It rewrites only the runs whose log grew (or
+  that show a run that changed) and, every 5 s, one still running and not stale; each file is written under a
   temporary name and renamed. It writes nowhere else.
 - **Page:** the live page's own `index.html`, `app.js` and `style.css`, built by
   `publish_live.py --build-page` with the recorded mode set to re-read `live/` every 1.5 s. It

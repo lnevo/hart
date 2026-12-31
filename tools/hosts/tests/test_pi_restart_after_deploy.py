@@ -142,7 +142,7 @@ class ScriptsAgreeTest(unittest.TestCase):
             src = path.read_text(encoding="utf-8")
             if path.name == "ship_pi.sh":
                 self.assertNotIn(quit_call, src)
-                quit_at = src.index("\npi_quit_for_deploy\n")
+                quit_at = src.index(" || pi_quit_for_deploy\n")
                 late = src.index('"$ROOT/tools/hosts/operating.sh" guard')
                 self.assertLess(quit_at, src.index("mktemp -d /tmp/hart-deploy"))
                 self.assertLess(quit_at, src.index('push_rsync "$STAGE"'))

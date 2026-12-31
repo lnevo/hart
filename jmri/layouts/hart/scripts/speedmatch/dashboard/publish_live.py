@@ -7,9 +7,8 @@ library only; runs on the Pi as the user service hart-speedmatch-live.
     publish_live.py --build-page DIR  write the page itself (index.html, app.js, style.css, photos)
 
 Every interval it reads the newest run logs in the Pi's /tmp the way the Mac dashboard does
-(dashsources.SshSource, with the same ls, stat and tail commands run locally instead of over
-ssh), feeds them through dashstate, and writes index.json and runs/<id>.json in the shape
-export_site_runs.py writes for the website (run_view, shared). The page at /web/speedmatch/ is
+(dashsources.LocalSource), feeds them through dashstate, and writes index.json and
+runs/<id>.json in the shape export_site_runs.py writes for the website (run_view, shared). The page at /web/speedmatch/ is
 the dashboard's own client in its recorded mode, re-reading those files every 1.5 s. Files are
 written under a temporary name and renamed, so the page never reads half a file. Nothing here
 writes anywhere but --out, and it never touches JMRI, the layout or MQTT.
@@ -22,11 +21,9 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Any
 from collections.abc import Callable
 
 HERE = Path(__file__).resolve().parent
@@ -47,14 +44,6 @@ class PageError(Exception):  # why: build_page raises it; main turns it into the
     pass
 
 
-def local_fetch(cmd: str, timeout: float = 10) -> bytes:
-    """The SshSource fetch, run on this machine: the commands are ls, stat and tail on /tmp."""
-    p = subprocess.run(["bash", "-c", cmd], capture_output=True, timeout=timeout)
-    if p.returncode != 0:
-        raise OSError((p.stderr or b"command failed").decode("utf-8", "replace").strip()[:200])
-    return p.stdout
-
-
 def write_atomic(path: Path, text: str) -> None:
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(text, encoding="utf-8")
@@ -72,21 +61,36 @@ class Publisher:
     def __init__(
         self,
         out: str | Path,
-        fetch: Callable[[str], bytes] = local_fetch,
+        logs: str | Path = "/tmp",
         read: Callable[[str], list[str]] = read_lines,
     ) -> None:
         self.out = Path(out)
-        self.src = sources.SshSource(fetch)
+        self.src = sources.LocalSource(logs)
         self.store = state.Store()
         self.read = read
         if REF_IN_BUNDLE.is_file():  # on the Pi the repo is not there; the bundle carries the CSV
             sources.REF_CSV = REF_IN_BUNDLE
         self.reference = sources.reference_curves()
-        self.seen: tuple[Any, ...] | None = None  # (path, bytes) of every run last written
+        self.seen: dict[str, tuple] | None = None  # what each run's file last written was made from (_made_from)
+        self.entries: dict[str, dict] = {}  # its line in index.json
         self.last_msg = None
 
+    def _made_from(self, rids: list[str]) -> dict[str, tuple]:
+        """What each run's file shows: the state of the run and of every run that began before it (run_view)."""
+        runs, now, pi_now = self.store.runs, time.time(), self.store.pi_now()
+        place = {r: i for i, r in enumerate(self.store.order)}
+        out: dict[str, tuple] = {}
+        upto: tuple = ()
+        for rid in sorted(rids, key=lambda r: ex.began(runs[r].t0, runs[r].t_last, place[r])):
+            stale = runs[rid].stale(now, pi_now)
+            running = not stale and runs[rid].t_end is None and runs[rid].t_last is not None
+            tick = int(now // REFRESH_S) if running else None
+            upto += ((rid, self.src.offsets.get(rid, 0), stale, tick),)
+            out[rid] = upto
+        return out
+
     def once(self) -> int | None:
-        """One poll. Rewrites the files only when a log grew, a run appeared or one went away.
+        """One poll. Rewrites a run's file only when what it shows changed, and index.json when any run did.
         Returns the number of runs published, or None when nothing changed."""
         ok, msg = self.src.poll(self.store)
         if not ok:
@@ -103,29 +107,31 @@ class Publisher:
             self.src.offsets.pop(rid, None)
             self.src.carry.pop(rid, None)
         rids = [rid for rid in self.store.runs if state.kind_of_log(Path(rid).name) in ex.PUBLISH]
-        running = any(self.store.runs[r].t_end is None for r in rids)
-        tick = int(time.time() // REFRESH_S) if running else None
-        seen = (tuple(sorted((rid, self.src.offsets.get(rid, 0)) for rid in rids)), tick)
+        seen = self._made_from(rids)
         if seen == self.seen:
             return None
         (self.out / "runs").mkdir(parents=True, exist_ok=True)
-        index, files = [], set()
+        entries: dict[str, dict] = {}
+        before = self.seen or {}
         for rid in rids:
             run = self.store.runs[rid]
             if run.t_last is None and run.t0 is None:
                 continue  # nothing readable yet
+            if rid in self.entries and before.get(rid) == seen[rid]:
+                entries[rid] = self.entries[rid]
+                continue
             lines = self.read(rid) if run.kind == "stoptest" else []
             moment = ex.Moment(None if run.t_end else time.time(), "live")
             snap, entry = ex.run_view(self.store, ex.RunLog(rid, lines), self.reference, None, moment)
             write_atomic(self.out / entry["file"], json.dumps(snap, separators=(",", ":"), sort_keys=True) + "\n")
-            files.add(Path(entry["file"]).name)
-            index.append(entry)
-        index.sort(key=lambda r: (-(r["start"] or 0), r["id"]))
+            entries[rid] = entry
+        index = sorted(entries.values(), key=lambda r: (-(r["start"] or 0), r["id"]))
         write_atomic(self.out / "index.json", json.dumps({"runs": index}, indent=1, sort_keys=True) + "\n")
+        files = {Path(entry["file"]).name for entry in index}
         for f in (self.out / "runs").glob("*.json"):  # runs whose log is gone (a reboot clears /tmp)
             if f.name not in files:
                 f.unlink()
-        self.seen = seen
+        self.seen, self.entries = seen, entries
         return len(index)
 
 
