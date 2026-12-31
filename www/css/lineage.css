@@ -152,6 +152,12 @@ html:has(.lineage-page) {
 .line-filter button:hover { text-decoration: underline; text-underline-offset: .22em; }
 
 /* Keep the range and its result within reach while reading. */
+/* The script folds the cards and adds the controls. The chart waits for it, so nothing jumps; it shows by itself
+   after two seconds if the script never runs. */
+@media screen and (scripting: enabled) {
+  main:not(.enhanced) .chart { visibility: hidden; animation: chart-shows 0s 2s forwards; }
+}
+@keyframes chart-shows { to { visibility: visible; } }
 .year-pick {
   position: sticky;
   top: var(--mast, 5.5rem);
