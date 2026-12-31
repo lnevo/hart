@@ -608,7 +608,7 @@ class OneListCallCase(TidyBase):
                 self.assertEqual(PRS.by_branch(self.main, [self.BRANCH], 5), {})
         with self.listing(merged, code=1) as alone:
             self.assertEqual(TIDY.sweep(self.main), ["waiting topic: open PR #5"])
-        self.assertEqual(alone, ["merged", "open"])
+        self.assertEqual(alone, ["merged", "closed", "open"])
         shutil.rmtree(self.out)  # why: now GitHub answers no call at all
         with self.listing(text=""):
             self.assertEqual(TIDY.sweep(self.main), ["waiting topic: cannot tell if its PR merged (gh pr list failed)"])

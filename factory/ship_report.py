@@ -5,7 +5,9 @@ from __future__ import annotations
 import re
 
 HOLD_AFTER = 24 * 3600  # why: owner decision 1 of wiki/projects/housekeeping-rest.md
+LEFT_AFTER = 7 * 24 * 3600  # why: edits no PR took, in a worktree nobody touched for a week
 PARTLY = "partly removed"
+CLOSED = "its PR closed unmerged"
 NO_PR, QUIET = "idle on origin/main with no PR", f"it changed in the last {HOLD_AFTER // 3600} hours"
 DONE = {"removed": "merged", "moved": "rescue", "would remove": "merged", "would move": "rescue"}
 REASONS = (

@@ -24,14 +24,15 @@ import events  # noqa: E402
 from context_monitor import write_text_atomic  # noqa: E402
 
 CHECK_WORKFLOW = "check"
-NOT_RECHECKED = ("main-red", "api-balance-old")
+NOT_RECHECKED = ("main-red", "api-balance-old", "security-alert")
+ALERT_KINDS = ("code-scanning", "secret-scanning", "dependabot")
 SEEN_DAYS = 7
 SHOW_FOR = timedelta(days=1)  # why: a session started later is told of an alarm raised within the last day only
 GH_TIMEOUT = 60
 FAILED = ("failure", "timed_out", "startup_failure")
 # why: the alarms left once the GitHub issue was retired (decision 5); old guard-repeat or lane-late events stay unshown
 SITE_FAILED = "site-deploy-failed"  # why: land_site.TRIGGER
-ALARMS = ("main-red", "portal-stale", SITE_FAILED, "api-balance-old")
+ALARMS = ("main-red", "security-alert", "portal-stale", SITE_FAILED, "api-balance-old")
 PORTAL_STAMP = Path.home() / ".cache" / "hart" / "status" / "last-build.json"
 PORTAL_SEEN = PORTAL_STAMP.with_name("stale-seen.json")  # why: the stale stamp the last hourly check read
 PORTAL_STALE = timedelta(minutes=10)  # why: cron builds every minute; ten missed runs is a stopped build
@@ -179,6 +180,21 @@ def check_runs(run: Run = run_cmd) -> list[dict[str, Any]]:
     return runs if isinstance(runs, list) else []
 
 
+def security_alerts(run: Run = run_cmd) -> list[Notice]:
+    """One notice for each alert open on GitHub; raise_new() says it again after SEEN_DAYS while it stays open."""
+    words = ".rule.description // .secret_type_display_name // .security_advisory.summary"
+    found = []
+    for kind in ALERT_KINDS:
+        url = f"repos/{{owner}}/{{repo}}/{kind}/alerts?state=open&per_page=100"
+        done = run(["gh", "api", url, "--jq", f'.[] | "\\(.number) \\(.html_url) \\({words})"'])
+        if done.returncode != 0:
+            raise RuntimeError(f"gh api {kind}: {done.stderr.strip() or done.returncode}")
+        for number, url, what in (line.split(" ", 2) for line in done.stdout.splitlines()):
+            text = f"GitHub {kind} alert {number} is open: {what}. {url} Fix it, or dismiss it with the reason."
+            found.append(Notice("security-alert", f"security-alert:{kind}:{number}", text))
+    return found
+
+
 def raise_new(found: list[Notice], evs: Iterable[Mapping[str, Any]], dry_run: bool) -> list[str]:
     raised = {str(e.get("key")) for e in evs if e.get("kind") == "notice"}
     new = [n for n in found if n.key not in raised]
@@ -200,6 +216,10 @@ def check(dry_run: bool, now: datetime, run: Run = run_cmd) -> list[str]:
         found += main_red(check_runs(run))
     except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired) as err:
         lines.append(f"owner alarms: main not checked: {err}")
+    try:
+        found += security_alerts(run)
+    except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired) as err:
+        lines.append(f"owner alarms: security alerts not checked: {err}")
     return lines + raise_new(found, recent_events(now), dry_run)
 
 

@@ -21,7 +21,7 @@ from ship_decide import ASK_AGAIN, HELD_LOCK, UNREAD, Facts, Was, age_of, decide
 from ship_decide import READ_FILES, READ_QUIET, Verdict, moved_on
 from ship_locks import git_in, linked, stray
 from ship_prs import GH_TIMEOUT, Tree, ask, by_branch, left, merged_at, open_pr
-from ship_report import HOLD_AFTER, NO_PR, PARTLY, QUIET, WAITING, doubt, DOUBTS, verdict
+from ship_report import CLOSED, HOLD_AFTER, LEFT_AFTER, NO_PR, PARTLY, QUIET, WAITING, doubt, DOUBTS, verdict
 
 RESCUE = "refs/rescue/"
 SUBMODULES = ("external/model-railroad-skills",)
@@ -126,7 +126,7 @@ class Look:
             here=here == tree.path or here.is_relative_to(tree.path),
             link=tree.path.is_symlink(),
             place=linked(tree.path.parent),
-            branch=tree.branch,
+            branch=tree.branch or ("detached on origin/main" if self.on_main else ""),
             inner=inner,
             process=process,
         )
@@ -184,7 +184,9 @@ def idle_on_main(look: Look) -> str:
             gitdir = Path(gitdir.read_text().split("gitdir:", 1)[1].strip())
     except (OSError, ValueError, IndexError):
         return ""
-    return ship_locks.idle_stamp(tree.path, gitdir)
+    stamp = ship_locks.idle_stamp(tree.path, gitdir)
+    # why: a detached one is a review's or a trial's; its session may read it for hours and touch nothing
+    return stamp if tree.branch or (age_of(stamp, time.time()) or 0) >= HOLD_AFTER else ""
 
 
 def entries(folder: Path) -> list[str]:
@@ -482,7 +484,7 @@ def hold(main: Path, tree: Tree, lock: str | None, gitdir: Path) -> str:
                 said += f"; git does not know its new place yet, the next sweep tells it ({exc})"
     except OSError as exc:
         raise ShipError(f"it could not be moved to {spot} ({exc})") from exc
-    job_record.end(tree.branch, tree.path.name)
+    job_record.end(*filter(None, (tree.branch, tree.path.name)))
     return said
 
 
@@ -564,6 +566,8 @@ def stopped_on(main: Path, branch: str) -> str:
 
 def drop_branch(main: Path, tree: Tree) -> str:
     """Delete the branch if it still points at the listed head and no worktree uses it; else the words that say why not."""
+    if not tree.branch:
+        return ""
     ref = f"refs/heads/{tree.branch}"
     now, _, used = git(main, "for-each-ref", "--format=%(objectname) %(worktreepath)", ref).partition(" ")
     if not now:
@@ -591,7 +595,7 @@ def remove(main: Path, tree: Tree, seen: Facts, rule: str = "") -> str:
             take_down(main, tree, seen)
     except (OSError, subprocess.SubprocessError) as exc:
         raise ShipError(f"{tree.path.name} is kept: its notes or commits were not saved ({exc})") from exc
-    job_record.end(tree.branch, tree.path.name)
+    job_record.end(*filter(None, (tree.branch, tree.path.name)))
     git(main, "worktree", "prune")
     branch = drop_branch(main, tree)
     why = f" ({rule})" if rule else ""
@@ -690,17 +694,23 @@ def would(main: Path, tree: Tree, gitdir: Path | None, rule: str) -> str:
 
 
 def judge(main: Path, tree: Tree, look: Look, only: str, fetch: bool, stamps: list[str], dry: bool = False) -> str:
-    """The sweep's line for one worktree: empty when it is not merged or idle; OutOfTime when no removal may start.
+    """The sweep's line for one worktree: empty when it is not merged, closed for a day or idle; OutOfTime when no removal may start.
     `tree` holds GitHub's answer; the facts `look` has read are kept for the second call, with the live answer."""
-    stamp, rules = merged_at(main, tree, fetch), []
-    change = first_change(look.changes) if (age_of(stamp, time.time()) or 0) >= HOLD_AFTER else ""
+    stamp, rules, idle = merged_at(main, tree, fetch), [], False
+    if (
+        not stamp
+        and not only
+        and (age_of(shut := merged_at(main, tree, fetch, "closed"), time.time()) or 0) >= HOLD_AFTER
+    ):
+        stamp, rules = shut, [CLOSED]
+    if not stamp and not only and (stamp := idle_on_main(look)):
+        idle, rules = True, [f"{NO_PR} for {ship_locks.idle_limit(tree.path)}"]
+    wait = LEFT_AFTER if idle else HOLD_AFTER
+    change = first_change(look.changes) if (age_of(stamp, time.time()) or 0) >= wait else ""
     tree, gitdir = tree._replace(hold=stamp if change else ""), look.gitdir if change else None
-    if not stamp and not only:
-        stamp = idle_on_main(look)
-        rules = [f"{NO_PR} for {ship_locks.idle_limit(tree.path)}"] if stamp else []
     if not stamp:
         return ""
-    stamps += [stamp, NO_PR] if rules else [stamp]
+    stamps += [stamp, NO_PR] if idle else [stamp]
     with contextlib.nullcontext() if gitdir else ship_locks.gate(main, dry):  # why: hold() takes the gate itself
         facts = (look.seen or look.facts(bool(change)))._replace(open=told(open_pr, main, tree))
         facts, (why, rule) = look.weigh(facts, bool(change))
@@ -740,7 +750,7 @@ def sweep(
     listed = [t._replace(deadline=end) for t in registered(main, max(1.0, end - time.monotonic()))]
     lines += mend(main, listed, dry)
     mine = [t for t in listed if in_place(main, t) and not astray(t)]
-    mine = [t for t in mine if t.branch and (not only or t.branch == only)]
+    mine = [t for t in mine if not only or t.branch == only]
     rest = [t for t in listed[1:] if t not in mine and not ship_locks.held(t.path) and (t.path / ".git").exists()]
     todo = mine + (rest if report is not None else [])
     asked = [] if only or time.monotonic() > end else [t.branch for t in todo if t.branch]
