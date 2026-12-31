@@ -11,7 +11,7 @@ from typing import NamedTuple
 from build_times_util import number
 
 HOSTS = ("mac", "windows", "cloud")
-PANELS_FIRST = "hands"
+PANELS_FIRST = ("permanent-numbers", "hands")  # why: hands was the first step until 2026-12-30
 PANELS_MIN_STEPS = 15
 STAMP = re.compile(r"\d{4}-\d\d-\d\dT")
 COLUMNS = 12
@@ -87,12 +87,13 @@ def ready_runs(rows: list[Row]) -> list[list[Row]]:
 
 
 def panels_runs(rows: list[Row]) -> list[tuple[str, str, list[Row]]]:
-    # why: one make panels run is the rows from PANELS_FIRST on; only a whole run (all steps ok) is one: (mode, time of its last row, rows)
+    # why: one make panels run is the rows from its first step (PANELS_FIRST) on; only a whole run (all steps ok) is one: (mode, time of its last row, rows)
+    new, old = PANELS_FIRST
     runs: list[list[Row]] = []
     for row in rows:
         if row.runner != "panels":
             continue
-        if row.step == PANELS_FIRST or not runs:
+        if not runs or row.step == new or (row.step == old and runs[-1][-1].step != new):
             runs.append([])
         runs[-1].append(row)
     return [

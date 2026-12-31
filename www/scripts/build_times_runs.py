@@ -6,15 +6,15 @@ import statistics
 from collections.abc import Callable
 from datetime import datetime, timedelta
 
+from build_times_log import Row
 from build_times_util import iso
 
 HOURS = 24
-Row = list[str]
 
 
 def rows_of(runner: str, *steps: str) -> Callable[[Row], bool]:
     # why: a "hit" row found the build already made, so nothing ran
-    return lambda cols: cols[1] == runner and cols[2] in steps and cols[5:6] != ["hit"]
+    return lambda row: row.runner == runner and row.step in steps and row.mode != "hit"
 
 
 # why: whole runs only, never a step of another line, so no time is counted twice. The last two are the area and topic of its code
@@ -58,8 +58,8 @@ def runs_block(rows: list[Row], ready: list[list[Row]], panels: list[list[Row]],
     out = []
     for name, what, area, topic, runs in listed:
         # why: a run is dated by its first row
-        times = [sum(float(r[3] or 0) for r in run) for run in runs if run[0][0] >= start]
-        first = min((run[0][0] for run in runs), default=None)
+        times = [sum(float(r.secs or 0) for r in run) for run in runs if run[0].stamp >= start]
+        first = min((run[0].stamp for run in runs), default=None)
         out.append(
             {
                 "name": name,

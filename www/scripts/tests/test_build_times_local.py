@@ -78,16 +78,29 @@ class RowSeries(unittest.TestCase):
 
 class Runs(unittest.TestCase):
     def test_a_panels_run_is_the_steps_from_the_first_one_on_with_their_seconds_and_cpu(self) -> None:
-        names = [PANELS_FIRST, *(f"s{n}" for n in range(14))]
+        names = [PANELS_FIRST[0], *(f"s{n}" for n in range(14))]
         lines = [[*row(f"01:{n:02d}:00", "panels", name, "4", mode="warm"), "1.5"] for n, name in enumerate(names)]
         log, panels = log_of(lines), panels_runs(rows_of(lines))
         self.assertEqual(local.panels_series(panels)["panels-warm"], [[DAY + "01:14:00Z", 60]])
         self.assertEqual(local.local_cpu(log, panels)["panels-warm"], [[DAY + "01:14:00Z", 22.5]])
         self.assertEqual(
             local.panel_steps(log)["steps"][0],
-            {"id": PANELS_FIRST, "warm": {"median": 4, "low": 4, "high": 4, "n": 1, "cpu_median": 1.5, "cpu_n": 1}},
+            {"id": PANELS_FIRST[0], "warm": {"median": 4, "low": 4, "high": 4, "n": 1, "cpu_median": 1.5, "cpu_n": 1}},
         )
         self.assertEqual(panels_runs(rows_of(lines[:5])), [])
+
+    def test_a_panels_run_starts_at_its_first_step_old_or_new(self) -> None:
+        def run(hour: int, *first: str) -> list[list[str]]:
+            names = [*first, *(f"s{n}" for n in range(15))]
+            return [row(f"{hour:02d}:{n:02d}:00", "panels", name, "2", mode="warm") for n, name in enumerate(names)]
+
+        new, old = PANELS_FIRST
+        failed = row("04:00:00", "panels", new, "1", "failed", "warm")
+        lines = [*run(2, old), *run(3, old), failed, *run(5, new, old), *run(6, new, old)]
+        self.assertEqual(
+            local.panels_series(panels_runs(rows_of(lines)))["panels-warm"],
+            [[DAY + "02:15:00Z", 32], [DAY + "03:15:00Z", 32], [DAY + "05:16:00Z", 34], [DAY + "06:16:00Z", 34]],
+        )
 
     def test_a_static_run_is_a_point_of_its_mode_and_a_failed_run_is_none(self) -> None:
         lines = [
