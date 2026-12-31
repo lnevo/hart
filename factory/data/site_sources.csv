@@ -1,6 +1,6 @@
 id,title,kind,url
 icc-val-pcy-wiki,"ICC valuation summary, Pittsburgh, Chartiers & Youghiogheny Railway",ICC,"https://en.wikipedia.org/wiki/Wikipedia:WikiProject_Trains/ICC_valuations/Pittsburgh,_Chartiers_and_Youghiogheny_Railway"
-trainweb-ple,P&LE corporate notes,blog,https://trainweb.us/pt/ple.html
+trainweb-ple,"New York Central Railroad System, 1913 Annual Report: history of the Pittsburgh & Lake Erie (transcribed on TrainWeb)",published,https://trainweb.us/pt/ple.html
 div11-pcc-stl,ICC / Panhandle succession,ICC,http://www.div11-mcr-nmra.info/PRRhist/pcc_stl.htm
 fr-1996-pir,"STB Finance Docket 33308 / 33309, Federal Register 27 Dec 1996",Federal Register,https://www.govinfo.gov/content/pkg/FR-1996-12-27/html/96-32962.htm
 nycshs-ple,"NYCSHS, Pittsburgh & Lake Erie",society,https://www.nycshs.org/pittsburgh-and-lake-erie
@@ -23,7 +23,7 @@ court-neville-coke-1945,"Neville Coke & Chemical Co. v. Commissioner, 148 F.2d 5
 calgon-history,"Calgon Carbon, History and Timeline",company,https://www.calgoncarbon.com/about/history/
 sec-kuraray-8k,"Kuraray / Calgon Carbon, 9 March 2018 acquisition, SEC 8-K exhibit",SEC,https://www.sec.gov/Archives/edgar/data/812701/000119312518077676/d463605dex991.htm
 sec-aristech-10k-1998,Aristech Chemical Form 10-K (fiscal 1998),SEC,https://www.sec.gov/Archives/edgar/data/804104/0000950128-99-000635.txt
-sec-sunoco-8k-2001,"Sunoco 8-K: Aristech purchase effective 1 Jan 2001",SEC,https://www.sec.gov/Archives/edgar/data/95304/000103605001000048/0001036050-01-000048-0001.txt
+sec-sunoco-8k-2001,Sunoco 8-K: Aristech purchase effective 1 Jan 2001,SEC,https://www.sec.gov/Archives/edgar/data/95304/000103605001000048/0001036050-01-000048-0001.txt
 pg-1990-banking-fire,"Jim McKay, Banking the fire: Final heat nears at Neville furnace, Pittsburgh Post-Gazette, 5 December 1990",press,"https://news.google.com/newspapers?id=bG4xAAAAIBAJ&sjid=jG4DAAAAIBAJ&pg=5305,669633"
 pcc-history-blog,"Pittsburgh Coke & Chemical company history, quoted on the P&OV blog, p.116",blog,https://www.tumblr.com/pittsburghohiovalleyrailroad/45275639824
 uss-chemicals-ad,"USS Chemicals Neville Island Plant, “Proud of Our Progress” advertisement",ad,
@@ -36,7 +36,7 @@ pg-2015-dte,"D. Moore, DTE Energy to close Shenango coke plant on Neville Island
 upi-1982-lonestar,"UPI, 4 Mar 1982, Lone Star buys cement company",press,https://www.upi.com/Archives/1982/03/04/Lone-Star-buys-cement-company/7606384066000/
 cfc-1960,"Commercial and Financial Chronicle, 19 Dec 1960",press,https://fraser.stlouisfed.org/title/commercial-financial-chronicle-1339/december-19-1960-556679/fulltext
 whg-2020-lindy,"West Hills Gazette, 24 Nov 2020, Lindy Paving closes on former Shenango Coke Works",press,https://westhillsgazette.com/lindy-paving-closes-on-former-shenango-coke-works-plans-for-site-unknown
-pov-blog,"@pittsburghohiovalleyrailroad Tumblr blog by Mark Connolly",blog,https://www.tumblr.com/pittsburghohiovalleyrailroad
+pov-blog,@pittsburghohiovalleyrailroad Tumblr blog by Mark Connolly,blog,https://www.tumblr.com/pittsburghohiovalleyrailroad
 pittsburgh-plan-1923,"Citizens Committee on City Plan of Pittsburgh, Railroads of the Pittsburgh district: a part of the Pittsburgh plan (1923), transcription on pghbridges.com",published,https://pghbridges.com/articles/railroads/RRhistory_pghplanreview5.htm
 bahs-kirwan,"Bridgeville Area Historical Society, The Kirwan Heights Industrial District",society,https://bridgevillehistory.org/the-kirwan-heights-industrial-district/
 heinz-pitcher,"Heinz History Center, object record 6776 (Canonsburg Pottery pitcher)",society,https://heinzhistorycenter.emuseum.com/objects/6776/pitcher
@@ -50,7 +50,7 @@ epa-ge-bridgeville,"U.S. EPA, GE Lighting Bridgeville Glass",EPA,https://19janua
 radium-city,"Lubenau and Landa, Radium City",published,https://www.heinzhistorycenter.org/wp-content/uploads/2022/08/Radium-City.pdf
 fundinguniverse-lukens,"Funding Universe, Lukens Inc. history",published,https://www.fundinguniverse.com/company-histories/lukens-inc-history/
 doitbest-silhol,"Do it Best, Silhol Builders Supply (about us)",company,https://www.doitbest.com/silhol-builders-supply/about-us/
-cpeo-fort-pitt,"CPEO, Fort Pitt Bridge Works (1896)",blog,https://cpeo.org/lists/brownfields/2006/msg00295.html
+cpeo-fort-pitt,"Tom Barnes, Fort Pitt Bridge Works site to be redeveloped, Pittsburgh Post-Gazette, 23 July 2006 (excerpt on CPEO)",press,https://cpeo.org/lists/brownfields/2006/msg00295.html
 heinz-fort-pitt-records,"Heinz History Center, Guide to the Fort Pitt Bridge Works Records",society,
 lamptech-ge,LampTech / GE Bridgeville plant,published,
 pa-heritage-radium,"Radium City, U.S.A.",published,
@@ -66,7 +66,7 @@ site-glossary,"HART, Glossary",layout,https://www.hartrailroad.com/operators/glo
 site-signals,"HART, How the signals work",layout,https://www.hartrailroad.com/behind/signals.html
 site-photos,"HART, Photos",layout,https://www.hartrailroad.com/photos/
 site-briefing,"HART, New Operator Primer (HB-01)",layout,https://www.hartrailroad.com/briefing/
-site-sts-article,"HART, Setting up car movement on the HART Railroad (The Cannon Ball, Summer 2026)",blog,https://www.hartrailroad.com/library/sts-operations-article.html
+site-sts-article,"HART, Setting up car movement on the HART Railroad (The Cannon Ball, Summer 2026)",layout,https://www.hartrailroad.com/library/sts-operations-article.html
 site-ap-log,"HART, Operations log",layout,https://www.hartrailroad.com/ap/log.html
 sts-facebook-group,Shipper-driven Traffic Simulator (STS) Facebook group (official community and support),blog,https://www.facebook.com/groups/541367466453352/
 pov-r1-1970,"Pittsburgh & Ohio Valley Railway, Form R-1 annual report, year ended 31 Dec 1970",ICC,
@@ -76,3 +76,7 @@ pov-r1-1974,"Pittsburgh & Ohio Valley Railway, Form R-1 annual report, year ende
 pov-r1-1975,"Pittsburgh & Ohio Valley Railway, Form R-1 annual report, year ended 31 Dec 1975",ICC,
 pov-r1-1976,"Pittsburgh & Ohio Valley Railway, Form R-1 annual report, year ended 31 Dec 1976",ICC,
 pov-r1-1977,"Pittsburgh & Ohio Valley Railway, Form R-1 annual report, year ended 31 Dec 1977",ICC,
+sec-pwv-2006,"Pittsburgh & West Virginia Railroad, Form 10-K for 2006",SEC,https://www.sec.gov/Archives/edgar/data/0000078838/000007883807000001/k2006.txt
+fr-1995-walkers-mill,"ICC Docket AB-167 (Sub-No. 1148), Federal Register 14 July 1995, 60 FR 36307",Federal Register,https://www.govinfo.gov/content/pkg/FR-1995-07-14/pdf/95-17332.pdf
+roanoke-1990-wle,"NS sells some Ohio track, Roanoke Times, 18 May 1990",press,https://web.archive.org/web/20191116043632/https://scholar.lib.vt.edu/VA-news/ROA-Times/issues/1990/rt9005/900518/05180855.htm
+rrb-bcd-96-58,"Railroad Retirement Board B.C.D. 96-58, Pittsburgh & Ohio Valley Railway",RRB,https://webarchive.library.unt.edu/eot2008/20090511171158/http://rrb.gov/pdf/bcd/bcd96-58.pdf
