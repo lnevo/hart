@@ -55,6 +55,7 @@ from . import paths
 from .levels import PLAN_GRAPHS as PLAN_GRAPHS
 from .relabel_places import TrackNameError as TrackNameError, relabel_map
 from ..core.errors import FactsError
+from ..core.files import open_text, read_bytes
 
 # A plan override section and the plan graph are JSON read as is: Any is their values' type (json.loads).
 End = tuple[str, str, str]  # a plan run end: (junction, leg, end key)
@@ -78,7 +79,7 @@ def end_order(key: str) -> tuple[int, int, str, str]:
 def plan_graph(sheet: str, data: Path = SCHEMATIC) -> dict[str, Any]:
     path = _beside(data, PLAN_GRAPHS[sheet], "the plan graph")
     try:
-        graph = json.loads(path.read_text(encoding="utf-8"))
+        graph = json.loads(read_bytes(path))
     except (OSError, ValueError) as exc:
         raise TrackNameError(f"the plan graph {path} cannot be read ({exc})") from exc
     if not isinstance(graph, dict) or not isinstance(graph.get("nodes"), dict):
@@ -156,9 +157,8 @@ def owner_names(data: Path = SCHEMATIC) -> dict[tuple[str, str], str]:
     path = _beside(Path(data).parent, FIELD_FILE, "the owner's rows")
     out, bad = {}, []
     try:
-        with path.open(newline="", encoding="utf-8") as fh:
-            numbers = permanent_numbers.read(permanent_numbers.beside(path.parent))
-            rows = permanent_numbers.with_ids(csv.DictReader(fh), numbers)
+        numbers = permanent_numbers.read(permanent_numbers.beside(path.parent))
+        rows = permanent_numbers.with_ids(csv.DictReader(open_text(path)), numbers)
     except FactsError as exc:
         raise TrackNameError(f"{path.name}: {exc}") from exc
     for i, r in enumerate(rows, 2):
@@ -564,17 +564,16 @@ def names_by_id(
     rest = want - set(got)
     if rest:
         gen = _beside(Path(data).parent, devices.GENERATED_FILE, "the generated device rows")
-        with gen.open(newline="", encoding="utf-8") as fh:
-            for r in csv.DictReader(fh):
-                lv = r.get("level") or ""
-                if (
-                    r.get("id") in rest
-                    and lv
-                    and (levels is None or lv in levels)
-                    and r.get("layer") == "block"
-                    and r.get("user_name")
-                ):
-                    got.setdefault(r["id"], {}).setdefault(lv, r["user_name"])
+        for r in csv.DictReader(open_text(gen)):
+            lv = r.get("level") or ""
+            if (
+                r.get("id") in rest
+                and lv
+                and (levels is None or lv in levels)
+                and r.get("layer") == "block"
+                and r.get("user_name")
+            ):
+                got.setdefault(r["id"], {}).setdefault(lv, r["user_name"])
     on = f" on level {'/'.join(sorted(levels))}" if levels else ""
     bad = []
     if missing == STOP:

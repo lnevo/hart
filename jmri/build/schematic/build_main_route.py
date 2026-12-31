@@ -59,6 +59,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
 import publish_draft as pd  # noqa: E402  DATA, GRAPHS and the pinned plugin
+from hartlib.core.files import read_bytes  # noqa: E402
 from hartlib.layout import (  # noqa: E402  (publish_draft put tools/hartlib/src on the path)
     hand_lists,
     layer_files,
@@ -306,7 +307,7 @@ def prepared(overrides: dict, layer: str = "main_upper") -> tuple[dict, Callable
     # stale or old-form name_main never stops the script that rewrites it
     opts.update({k: v for k, v in layer_files.merged(pd.DATA, main=False)[layer].items() if not k.startswith("_")})
     opts.pop("main_route", None)
-    g = sheet.prepare(json.loads((pd.DATA / levels.PLAN_GRAPHS[layer]).read_text()), opts, set())
+    g = sheet.prepare(json.loads(read_bytes(pd.DATA / levels.PLAN_GRAPHS[layer])), opts, set())
     return g, node_ref
 
 

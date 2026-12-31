@@ -102,6 +102,11 @@ missing folder raises `FileNotFoundError` before any change. `MARKER` is `"tools
 
 ### `hartlib.core.files`
 
+`read_bytes(path)` opens a data file once per process and again only after it changed (inode, size and times; a file
+written in the last second is not kept). Every caller gets the same bytes, so a parser cached on them follows the file.
+`open_text(path)` is the same read as an open text file, for `csv`. A loader reads through these and never caches a
+result its callers may change.
+
 `write_atomic(path, text_or_bytes)` replaces a file through a temporary file in its folder and `os.replace`, so a
 reader or a stopped run sees the old file or the new one. It keeps the old file's mode. By default (`Tables.save`) it
 writes through a symlink and rewrites a hard-linked file in place, which is not atomic; `follow_links=False` replaces

@@ -48,6 +48,7 @@ from ..core import paths as core_paths
 from . import permanent_numbers
 from . import track_names
 from ..core.errors import FactsError, HartlibError
+from ..core.files import read_bytes
 
 SCHEMATIC = paths.LAYOUT_DATA / "schematic"
 KINDS = ("plan_overrides", "preferences", "signals")
@@ -205,7 +206,7 @@ def _as_written(kind: str, data: Path) -> dict:
             "delete it (the plugin stops on an input with both)"
         )
     try:
-        text = p.read_text(encoding="utf-8")
+        text = read_bytes(p).decode("utf-8")
     except OSError as exc:
         raise LayerFileError(f"{p}: cannot be read ({exc.strerror or exc})") from exc
     return parse(text, kind, str(p))
@@ -405,7 +406,7 @@ def _names_tracks(kind: str, data: Path) -> bool:
     it either), has nothing to fill; plan_overrides.json must be there."""
     if kind == "preferences":
         try:
-            whole = json.loads(path(kind, data).read_text(encoding="utf-8"))
+            whole = json.loads(read_bytes(path(kind, data)))
         except (OSError, ValueError):
             return False
         if not isinstance(whole, dict) or whole.get(SECTIONS) is not True:

@@ -178,10 +178,9 @@ def os_lengths(band: dict, names: dict, graph: dict, parts: list) -> dict:
     return out
 
 
-def plan_runs(plan: Path) -> dict:
-    """{(part, leg): (inches, far end)} of every switch leg's run in the plan file (anyplan.runs): far end
+def plan_runs(parts: list) -> dict:
+    """{(part, leg): (inches, far end)} of every switch leg's run in the plan file's parts (anyplan.runs): far end
     (part, leg), or None at a buffer stop or a free end. Legs are the graph's (LEG_OF)."""
-    parts = anyplan().read(plan)
     links, _free = anyplan().joins(parts)
     legs = {}
     for p in plan_source.railroad_parts(anyplan(), parts):
@@ -279,7 +278,7 @@ def strand_lengths(sid: str, tracks: list, parts: dict, share: float) -> list[tu
     return [*pieces.items(), (own[0], share - sum(pieces.values()))]
 
 
-def compute(plan: Path | None) -> tuple[dict, bool]:
+def compute(plan: list | None) -> tuple[dict, bool]:
     """({block: inches} of every lower level block, whether the track lengths are in it: False when `plan` is None)."""
     with pd.cache_on():
         band, _opts, _core = sdm.lower_level_band()
@@ -499,14 +498,13 @@ def track_inches(r: dict, pieces: dict, edge_in: dict, bad: list) -> float | Non
     return total
 
 
-def main_edges(plan: Path) -> tuple[dict, list, dict[str, float]]:
-    """main.json, the parts of the plan file it was made from, and main_edge_inches of the two."""
+def main_edges(plan: list) -> tuple[dict, dict[str, float]]:
+    """main.json, and main_edge_inches of it and the parts of the plan file it was made from."""
     graph = json.loads(MAIN_GRAPH.read_text(encoding="utf-8"))
-    parts = anyplan().read(plan)
-    return graph, parts, main_edge_inches(graph, plan_runs(plan), threeway_bumper_inches(parts, graph))
+    return graph, main_edge_inches(graph, plan_runs(plan), threeway_bumper_inches(plan, graph))
 
 
-def main_upper_lengths(plan: Path) -> dict:
+def main_upper_lengths(plan: list) -> dict:
     """{block: (level, inches, the block whose occupancy sensor it has)} of every main and upper block of the device master,
     its parts too (a JMRI block of their own whose sensor is their OS block's; a link whose turnouts touch in the plan
     is 0 in long), but the helix blocks (the lower level's rows; module
@@ -515,7 +513,7 @@ def main_upper_lengths(plan: Path) -> dict:
     from hartlib.layout import devices
 
     parts = json.loads(PARTS.read_text(encoding="utf-8"))
-    graph, plan_parts, edge_in = main_edges(plan)
+    graph, edge_in = main_edges(plan)
     helix = {h["block"] for h in bdm.read_helix_tracks().values()}
     bands, joined, _runs, _corners = bdm.solve()
     mine = [bi for bi, lv in enumerate(lc.band_levels(bands)) if lv not in lc.LOWER_LEVELS]  # main, upper
@@ -525,7 +523,7 @@ def main_upper_lengths(plan: Path) -> dict:
         )
     except LowerLevelMapError as exc:
         raise LengthError(str(exc)) from exc
-    os_in = main_upper_os(bands, graph, parts, threeway_parts(plan_parts))
+    os_in = main_upper_os(bands, graph, parts, threeway_parts(plan))
     out, bad = {}, []
     ix = devices.index()  # built once: a row's location text only for a message
     for _n, r in ix.lines:
@@ -658,14 +656,14 @@ def main(argv: list[str] | None = None) -> int:
             return 1 if os.environ.get("SCHEMATIC_REQUIRED") == "1" else 0
         print(f"plan_lengths.py: {exc}", file=sys.stderr)
         return 2
-    plan = PLAN if PLAN.exists() else None
-    if plan is None and not args.check:
+    if not PLAN.exists() and not args.check:
         print(
             f"plan_lengths.py: no plan file {PLAN} (set ANYRAIL_PLAN): the track lengths need it",
             file=sys.stderr,
         )
         return 2
     try:
+        plan = reader.read(PLAN) if PLAN.exists() else None  # its parts
         lengths, whole = compute(plan)
         main_upper = None
         if plan is not None and whole:

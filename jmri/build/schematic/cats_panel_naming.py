@@ -1,5 +1,5 @@
 import copy
-import hashlib
+import functools
 import re
 from collections.abc import Iterable, Mapping
 from pathlib import Path
@@ -9,6 +9,7 @@ from typing import Any
 import build_device_map as bdm
 from hartlib.layout import devices, drawing_keys, level_devices, permanent_numbers
 from hartlib.core import paths as core_paths
+from hartlib.core.files import read_bytes
 from hartlib.layout.railroad_facts import FactsError
 
 from cats_panel_facts import DEVICE_MAP, CatsPanelError, DeviceMap, Facts
@@ -104,45 +105,31 @@ def drawn_keys(device: DeviceMap | None = None) -> drawing_keys.Keys:
     """The main and upper drawing keys (hartlib.layout.drawing_keys: each schematic piece's device by ID, named from the
     merged view, the name store) of the master `device` was read from (a Facts.device; None: the committed master).
     CatsPanelError on a device made in memory (no path: its rows hold no parts and no ids, so the desk would mix it with
-    the committed master), and naming the file on keys that do not read as one device per piece. A device map's
-    master is read once per content of its files (_master_state: the desk build asks for every block), and only the
-    latest read of each master is kept; the committed master is read each call."""
+    the committed master), and naming the file on keys that do not read as one device per piece. A device map's keys
+    are kept while its master's files hold the same bytes (the desk build asks for every block); the committed master's
+    are made each call."""
     if device is None:
-        path = DEVICE_MAP
-    elif getattr(device, "path", None):
-        path = device.path
-    else:
+        return _read_keys(DEVICE_MAP)
+    if not getattr(device, "path", None):
         raise CatsPanelError(
             "cats_panel.drawn_keys: the device map was made in memory and names no master to read the drawing keys of"
         )
-    state = None if device is None else _master_state(Path(path))
-    if state is not None and state[0] in _DRAWN_KEYS and _DRAWN_KEYS[state[0]][0] == state[1]:
-        return _DRAWN_KEYS[state[0]][1]
+    path = Path(device.path)
+    files = (path.parent / devices.FIELD_FILE, path.parent / devices.GENERATED_FILE)
+    files += (permanent_numbers.beside(path.parent),)
+    return _kept_keys(path, tuple(read_bytes(f) for f in files if f.exists()))
+
+
+@functools.lru_cache(maxsize=2)
+def _kept_keys(path: Path, _content: tuple[bytes, ...]) -> drawing_keys.Keys:
+    return _read_keys(path)
+
+
+def _read_keys(path: Path) -> drawing_keys.Keys:
     try:
-        keys = drawing_keys.read(level_devices.LEVELS, path)
+        return drawing_keys.read(level_devices.LEVELS, path)
     except (drawing_keys.DrawingKeyError, FactsError) as exc:
         raise CatsPanelError(f"{core_paths.rel(path)}: {exc}") from exc
-    if state is not None:
-        _DRAWN_KEYS[state[0]] = (state[1], keys)  # replaces the master's older read
-    return keys
-
-
-MasterState = tuple[Path, str]
-_DRAWN_KEYS: dict[Path, tuple[str, drawing_keys.Keys]] = {}  # master path -> (content hash, its keys): the latest only
-
-
-def _master_state(path: Path) -> MasterState:
-    """The master at `path` and a SHA-256 of the name and bytes of each file of it (the two files hartlib.layout.devices
-    merges, in the master's folder, and the permanent numbers it joins them by): a key that changes when a file's
-    content does, whatever its size or time."""
-    digest = hashlib.sha256()
-    pair = (path.parent / name for name in (devices.FIELD_FILE, devices.GENERATED_FILE))
-    for f in (*pair, permanent_numbers.beside(path.parent)):
-        if f.exists():
-            data = f.read_bytes()
-            digest.update(f"{f.name}\0{len(data)}\0".encode())
-            digest.update(data)
-    return path.resolve(), digest.hexdigest()
 
 
 def part_blocks(device: DeviceMap | None = None) -> dict[str, tuple[str, str]]:

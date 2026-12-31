@@ -1,9 +1,10 @@
-"""hartlib.core.files: the atomic write and the tracked-file list."""
+"""hartlib.core.files: the kept read, the atomic write and the tracked-file list."""
 
 import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -14,6 +15,26 @@ sys.path[:0] = [
 
 from hartlib.layout import tables  # noqa: E402
 from hartlib.core import files  # noqa: E402
+
+
+class ReadBytesTest(unittest.TestCase):
+    def test_a_file_is_opened_again_only_after_a_write(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(files, "SETTLED_NS", 0):
+            path = Path(tmp) / "f"
+            path.write_bytes(b"aa")
+            was = path.stat()
+            time.sleep(0.05)
+            first = files.read_bytes(path)
+            self.assertIs(files.read_bytes(path), first)
+            path.write_bytes(b"bb")
+            os.utime(path, ns=(was.st_atime_ns, was.st_mtime_ns))
+            self.assertEqual(files.read_bytes(path), b"bb")
+
+    def test_a_file_just_written_is_not_kept(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "f"
+            path.write_bytes(b"aa")
+            self.assertIsNot(files.read_bytes(path), files.read_bytes(path))
 
 
 class WriteAtomicTest(unittest.TestCase):

@@ -1,14 +1,18 @@
-"""File helpers several tools wrote for themselves: an atomic write and the checkout's tracked files.
+"""File helpers several tools wrote for themselves: a read kept while the file is unchanged, an atomic write and the
+checkout's tracked files.
 
+files.read_bytes(path)                       # opened once, and again only after the file changed
 files.write_atomic(path, text_or_bytes)     # readers see the old file or the new one, never half
 files.tracked_files(root, ":(glob)**/*.py")  # git ls-files; GitError when git cannot list them
 """
 
 from __future__ import annotations
 
+import io
 import os
 import subprocess
 import tempfile
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 from .errors import HartlibError
@@ -18,6 +22,32 @@ SUBMODULE_MODE = "160000"
 
 class GitError(HartlibError, RuntimeError):
     """git could not run or failed; the message says where and why."""
+
+
+Stamp = tuple[int, int, int, int, int]
+_KEPT: dict[str, tuple[Stamp, bytes]] = {}
+# why: a file system clock can tick only every few ms, so a write just after a read may leave the stamp as it was
+SETTLED_NS = 1_000_000_000
+
+
+def read_bytes(path: Path | str) -> bytes:
+    """The file's bytes, kept for the next call while its inode, size and times stay as they were (the change time
+    moves on every write, even one that sets the modification time back). The same object is returned, so a parser
+    cached on the bytes costs nothing to call again."""
+    key, st = os.path.abspath(path), os.stat(path)
+    stamp = (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+    kept = _KEPT.get(key)
+    if kept is not None and kept[0] == stamp:
+        return kept[1]
+    data = Path(path).read_bytes()
+    if time.time_ns() - st.st_ctime_ns > SETTLED_NS:
+        _KEPT[key] = (stamp, data)
+    return data
+
+
+def open_text(path: Path | str) -> io.StringIO:
+    """The UTF-8 text of read_bytes as an open file, its line ends as written (csv wants them so)."""
+    return io.StringIO(read_bytes(path).decode("utf-8"), newline="")
 
 
 def write_atomic(target: Path | str, data: bytes | str, encoding: str = "utf-8", follow_links: bool = True) -> None:

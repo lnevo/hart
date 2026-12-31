@@ -11,6 +11,7 @@ from typing import NamedTuple
 
 from . import permanent_numbers
 from ..core.errors import FactsError
+from ..core.files import open_text
 from .fact_rows import _int, _where, read_rows
 from .levels import ALL_LEVELS, LOWER, MAIN_UPPER, Level, parse_level
 
@@ -103,7 +104,7 @@ def switch_names(path: Path) -> Mapping[tuple[str, str], str]:
 def _no_label_columns(path: Path) -> None:
     """FactsError when switches.csv's header has a name column (LABEL_COLUMNS): the name store holds the names."""
     try:
-        with path.open(newline="", encoding="utf-8") as fh:
+        with open_text(path) as fh:
             header = next(csv.reader(fh), [])
     except OSError:
         return  # read_rows says why it cannot be read

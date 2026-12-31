@@ -634,13 +634,13 @@ def generated_text(cp_keys: Mapping[str, Mapping[str, object]]) -> str:
 
 
 def solve() -> Drawing:
-    """The Drawing from the solved sheet (publish_draft.solved_sheet) and the plugin's le module. build_layout_le's
+    """The Drawing from the solved sheet (le_common.schematic, solved once per run) and the plugin's le module. build_layout_le's
     BuildError when the plugin or the drawing stops."""
     import build_layout_le as bl
 
-    sheet, le_mod, _core = bl.plugin()
-    built = pd.solved_sheet(sheet)
-    return Drawing(built.bands, le_mod.partners(built.bands), bl.runs, dx_corners(built.bands, le_mod, built.opts))
+    _sheet, le_mod, _core = bl.plugin()
+    bands, opts = bl.schematic()
+    return Drawing(bands, le_mod.partners(bands), bl.runs, dx_corners(bands, le_mod, opts))
 
 
 # ---------------------------------------------------------------- the run
