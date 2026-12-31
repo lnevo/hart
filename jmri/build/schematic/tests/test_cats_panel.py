@@ -61,7 +61,7 @@ class LoopHalvesByID(unittest.TestCase):
             from unittest import mock
 
             fresh = SimpleNamespace(path=devices.master_path(data))
-            cp._DRAWN_KEYS.clear()
+            cp._kept_keys.cache_clear()
             with mock.patch.object(cp.drawing_keys, "read", wraps=cp.drawing_keys.read) as read:
                 self.assertIs(cp.drawn_keys(fresh), cp.drawn_keys(fresh))
                 cp.block_names(fresh)
@@ -148,20 +148,7 @@ class TestDeskErrors(unittest.TestCase):
 
         self.assertIsInstance(caught.exception, HartlibError)
 
-    def test_a_rewritten_master_is_read_again(self):
-        import tempfile
-
-        import cats_panel_naming as cp
-
-        with tempfile.TemporaryDirectory() as tmp:
-            field = Path(tmp) / devices.FIELD_FILE
-            field.write_text("a\n", encoding="utf-8")
-            before = cp._master_state(field)
-            self.assertEqual(before, cp._master_state(field))
-            field.write_text("a,b\n", encoding="utf-8")
-            self.assertNotEqual(before, cp._master_state(field))
-
-    def test_same_size_and_time_new_content_is_read_again_and_only_the_latest_is_kept(self):
+    def test_same_size_and_time_new_content_is_read_again(self):
         import os
         import tempfile
         from types import SimpleNamespace
@@ -173,20 +160,14 @@ class TestDeskErrors(unittest.TestCase):
             field = Path(tmp) / devices.FIELD_FILE
             field.write_text("aa\n", encoding="utf-8")
             st = field.stat()
-            before = cp._master_state(field)
-            field.write_text("bb\n", encoding="utf-8")  # the same size
-            os.utime(field, ns=(st.st_atime_ns, st.st_mtime_ns))  # and the same change time
-            self.assertNotEqual(before, cp._master_state(field))
-            cp._DRAWN_KEYS.clear()
             master = SimpleNamespace(path=field)
             with mock.patch.object(cp.drawing_keys, "read", side_effect=lambda *_a: object()) as read:
                 first = cp.drawn_keys(master)
                 self.assertIs(cp.drawn_keys(master), first)
-                field.write_text("cc\n", encoding="utf-8")
-                os.utime(field, ns=(st.st_atime_ns, st.st_mtime_ns))
+                field.write_text("bb\n", encoding="utf-8")  # the same size
+                os.utime(field, ns=(st.st_atime_ns, st.st_mtime_ns))  # and the same modification time
                 self.assertIsNot(cp.drawn_keys(master), first)
             self.assertEqual(read.call_count, 2)
-            self.assertEqual(list(cp._DRAWN_KEYS), [field.resolve()])  # one entry per master: the latest read
 
 
 class DressBoxes(unittest.TestCase):

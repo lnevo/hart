@@ -30,6 +30,7 @@ from . import level_devices
 from . import paths
 from . import permanent_numbers
 from ..core.errors import FactsError, HartlibError
+from ..core.files import open_text
 
 PATH = paths.LAYOUT_DATA / "schematic" / "block_numbering.csv"
 COLUMNS = ["id", "numbered_as", "append_order", "retired", "number", "notes"]
@@ -55,7 +56,7 @@ def _rows(path: Path) -> tuple[list[tuple[int, dict[str, str]]], dict[str, int]]
     """The file's main, upper and retired rows with their line numbers, and its level 1 rows (the ones with a number)
     as {device ID: number}."""
     try:
-        with open(path, newline="", encoding="utf-8") as fh:
+        with open_text(path) as fh:
             rows = list(csv.DictReader(fh))
     except OSError as exc:
         raise NumberingError(f"{path.name}: cannot read it ({exc.strerror})") from exc

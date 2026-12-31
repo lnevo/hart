@@ -47,6 +47,7 @@ from typing import Any, NamedTuple
 from . import paths
 from . import places
 from ..core.errors import HartlibError
+from ..core.files import open_text
 from .level_devices import HEAD, HEAD_PREFIX
 from .level_devices import BUMPER_PREFIX, BUMPER_TRACK, BUMPER_USER
 from .levels import ALL_LEVELS, LOWER, MAIN_UPPER
@@ -233,7 +234,7 @@ def read(path: Path = PATH, *, levels: tuple[int, ...] | None = None) -> list[di
             f"{path.name}: levels {sorted(set(levels) - set(LEVELS))} are not {', '.join(map(str, LEVELS))}"
         )
     try:
-        with path.open(encoding="utf-8") as fh:
+        with open_text(path) as fh:
             header = fh.readline().rstrip("\r\n").split(",")
     except OSError as exc:
         raise railroad.FactsError(f"{path}: cannot read it ({exc.strerror})") from exc

@@ -10,6 +10,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import NamedTuple
 
+from ..core.files import read_bytes
 from . import permanent_numbers, places
 from .device_merge import check_field, check_generated, merge
 from .device_schema import COLUMNS, MASTER_FILE, DevicesError, Files, check_rows, key_of, places_of, row_text
@@ -39,7 +40,7 @@ def _read(name: str, data: bytes, table: places.Table) -> tuple[Mapping[str, str
 
 def _read_file(path: Path) -> tuple[Mapping[str, str], ...]:
     try:
-        data = path.read_bytes()
+        data = read_bytes(path)
     except OSError as exc:
         raise DevicesError(f"{path}: cannot read it ({exc.strerror})") from exc
     return _read(path.name, data, places_of(path))
@@ -115,7 +116,7 @@ def _owner_file(f: Files) -> _OwnerFile:
         raise DevicesError(f"{f.master}: a one-file copy has no field file")
     numbers = permanent_numbers.beside(f.master.parent)
     try:
-        return _OwnerFile(f.field.name, f.field.read_bytes(), numbers, numbers.read_bytes())
+        return _OwnerFile(f.field.name, read_bytes(f.field), numbers, read_bytes(numbers))
     except OSError as exc:
         raise DevicesError(f"{exc.filename}: cannot read it ({exc.strerror})") from exc
 
@@ -170,7 +171,7 @@ def load_names(files: Files | Path | str | None = None) -> tuple[MasterRow, ...]
 def _load(files: Files | Path | str | None, comments: bool) -> tuple[MasterRow, ...]:
     f = Files.of(files)
     try:
-        gdata = f.master.read_bytes()
+        gdata = read_bytes(f.master)
     except OSError as exc:
         raise DevicesError(f"{f.master}: cannot read it ({exc.strerror})") from exc
     table = places_of(f)

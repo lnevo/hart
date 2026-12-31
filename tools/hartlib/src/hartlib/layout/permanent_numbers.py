@@ -14,9 +14,12 @@ import csv
 import io
 import re
 from collections.abc import Iterable, Mapping
+from functools import lru_cache
 from pathlib import Path
+from types import MappingProxyType
 from typing import NamedTuple
 
+from ..core.files import read_bytes
 from . import device_ids, paths
 from .fact_rows import FactsError, read_rows
 
@@ -40,12 +43,17 @@ class Numbered(NamedTuple):
     retired: str  # the plan version that no longer had it
 
 
+@lru_cache(maxsize=8)
+def _numbers(path: Path, _data: bytes) -> Mapping[str, Numbered]:
+    return MappingProxyType({r["number"]: Numbered(**r) for r in _rows(path, Numbered._fields)})
+
+
 def _rows(path: Path, columns: Iterable[str]) -> list[dict[str, str]]:
     return [row for _line, row in read_rows(path, columns)] if path.exists() else []
 
 
-def read(path: Path = NUMBERS) -> dict[str, Numbered]:
-    return {r["number"]: Numbered(**r) for r in _rows(path, Numbered._fields)}
+def read(path: Path = NUMBERS) -> Mapping[str, Numbered]:
+    return _numbers(path, read_bytes(path)) if path.exists() else {}
 
 
 def read_pieces(path: Path = PIECES) -> dict[str, dict[str, str]]:

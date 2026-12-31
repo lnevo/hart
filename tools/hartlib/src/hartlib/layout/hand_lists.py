@@ -46,6 +46,7 @@ from . import paths
 from . import layer_files, lcos_nodes, permanent_numbers
 from .railroad_facts import natural, read_rows
 from ..core.errors import FactsError, HartlibError
+from ..core.files import open_text
 
 DATA = paths.LAYOUT_DATA
 SCHEMATIC = DATA / "schematic"
@@ -57,9 +58,8 @@ class HandListError(HartlibError, ValueError):
 
 def _dict_rows(path: Path) -> tuple[list[dict[Any, Any]], Sequence[str] | None]:
     try:
-        with open(path, newline="", encoding="utf-8") as fh:
-            reader = csv.DictReader(fh)
-            return list(reader), reader.fieldnames
+        reader = csv.DictReader(open_text(path))
+        return list(reader), reader.fieldnames
     except OSError as exc:
         raise HandListError(f"cannot read {Path(path).name}: {exc}") from exc
 
@@ -667,7 +667,7 @@ def read_mast_cells(data: Path = DATA) -> list[MastCell]:
     out: list[MastCell] = []
     seen: dict[str, int] = {}
     cells: dict[tuple[int, int, str], int] = {}
-    with (data / MAST_CELLS).open(newline="", encoding="utf-8") as fh:
+    with open_text(data / MAST_CELLS) as fh:
         reader = csv.DictReader(fh)
         if reader.fieldnames != MAST_CELL_COLUMNS:
             raise HandListError(
@@ -732,7 +732,7 @@ def _check_mast_cell(cell: MastCell, where: str) -> None:
 def _noted_rows(path: Path, columns: list[str]) -> list[tuple[int, dict[str, str]]]:
     """(line, row) of a CSV below its `# ` note line, values kept as written (a cell name may hold runs of
     spaces)."""
-    with path.open(newline="", encoding="utf-8") as fh:
+    with open_text(path) as fh:
         if not fh.readline().startswith("# "):
             raise HandListError(f"{path.name} line 1: the note line (# ...) saying where the file came from")
         reader = csv.DictReader(fh)
