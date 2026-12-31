@@ -1242,6 +1242,16 @@ window.HARTHqFrame.clock();
     <div class="string-wrap" tabindex="0" role="region" aria-label="Waits chart"><svg class="string-svg" id="waits-svg" role="img" aria-label="Waits by kind over the time span"></svg></div>
   </details>
 
+  <section class="pane" id="code-pane" aria-labelledby="code-title">
+    <div class="pane-bar">
+      <div>
+        <h2 class="pane-title" id="code-title">Code and test lines per day</h2>
+        <p class="pane-sub">Lines of Python, shell, JavaScript, PHP and make files in the main copy at the end of each day, to the nearest 100. Factory is the tooling that builds and checks changes; Railroad is everything else. Current is the main copy at the time of the figures.</p>
+      </div>
+    </div>
+    <div class="tbl-scroll code-scroll" tabindex="0" role="region" aria-labelledby="code-title" id="code-table"></div>
+  </section>
+
   <!-- Band 4: detail for digging, folded away -->
   <h2 class="dig-head">Details</h2>
 
@@ -2410,7 +2420,25 @@ document.getElementById("waits-check").addEventListener("change", e => {
   renderAll();
 });
 
+/* One row per end of day, then Current. The percent is each row's total against the first day's. */
+function renderCodeSize() {
+  const size = BT.feed() && BT.feed().code_size, box = document.getElementById("code-table");
+  if (!size || !size.days.length) { box.textContent = "not recorded"; return; }
+  const keys = ["factory_code", "factory_tests", "railroad_code", "railroad_tests"];
+  const sum = r => keys.reduce((t, k) => t + r[k], 0);
+  const num = v => (Math.round(v / 100) * 100).toLocaleString("en-US");
+  const first = size.days[0], base = sum(first), since = first.day.slice(5);
+  const against = r => {
+    const p = Math.round((sum(r) / base - 1) * 100);
+    return r === first ? "" : p ? `${p < 0 ? "down" : "up"} ${Math.abs(p)}%` : "no change";
+  };
+  const row = (name, r, cls) => `<tr${cls}><td>${name}</td>${keys.map(k => `<td class="num">${num(r[k])}</td>`).join("")}<td class="num">${num(sum(r))}</td><td class="num">${against(r)}</td></tr>`;
+  const heads = ["Factory code", "Factory tests", "Railroad code", "Railroad tests", "Total", `Against ${since}`];
+  box.innerHTML = `<table class="ledger code-size"><thead><tr><th scope="col">End of day</th>${heads.map(h => `<th scope="col" class="num">${h}</th>`).join("")}</tr></thead><tbody>${size.days.map(d => row(d.day.slice(5), d, "")).join("")}${row("Current", size.current, ' class="sum-row"')}</tbody></table>`;
+}
+
 function renderAll() {
+  renderCodeSize();
   renderRange();
   renderInstruments();
   renderTrace();
@@ -2618,6 +2646,18 @@ table.ledger.steps:has(.job-detail),.job-detail table.ledger.steps{width:100%}
 .sh-note{margin:0;padding:0 16px 10px 58px;font-size:12.5px;color:var(--text-muted)}
 .sh-note.sh-from{padding-left:16px}
 @media(max-width:600px){.shards-box details>summary{padding-right:10px}.shards-box .sh-job>summary{padding-left:18px}.shards-box .sh-file>summary{padding-left:26px}.shards-box>.sh-job>summary{padding-left:10px}.shards-box>.sh-job>.sh-file>summary{padding-left:20px}.sh-tests,.sh-note{padding-left:34px;padding-right:10px}}
+/* Code and test lines per day */
+.code-scroll{border:0}
+table.ledger.code-size th,table.ledger.code-size td{vertical-align:bottom}
+table.ledger.code-size tbody td:first-child{min-width:0;font-family:var(--font-mono);font-weight:600;white-space:nowrap}
+table.ledger.code-size tr.sum-row td{font-weight:700;background:var(--surface-2);border-top:2px solid var(--brand)}
+@media(max-width:600px){
+table.ledger.code-size{width:100%;min-width:0;font-size:10px}
+table.ledger.code-size :is(th,td){padding:8px 2px}
+table.ledger.code-size thead th{white-space:normal;font-size:10px;letter-spacing:0}
+table.ledger.code-size tbody td:last-child{white-space:normal}
+table.ledger.code-size tbody td:first-child{min-width:0;font-family:var(--font-mono);font-weight:600;white-space:nowrap}
+}
 </style>
 <script src="/admin/alert-bell.js"></script><script>HARTAlerts.mount();</script>
 </body>
