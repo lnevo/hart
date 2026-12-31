@@ -2,7 +2,7 @@
    Every build time on the admin pages comes through here; a series with no points in the range is "not recorded". */
 (() => {
   "use strict";
-  const RANGES = [["24h", "24 h", 86400], ["7d", "7 days", 604800], ["30d", "30 days", 2592000], ["since-3758", "since 30 Dec", null], ["all", "all", null]];
+  const RANGES = [["24h", "24 h", 86400], ["7d", "7 days", 604800], ["30d", "30 days", 2592000], ["all", "all", null]];
   /* Board and card rows: [row id, label, series id]. A series the feed lacks reads as not recorded. */
   const ROWS = [
     ["build-ready", "MAKE READY", "ready-total"],
@@ -18,7 +18,7 @@
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   /* The one timeframe of the page's figures and charts: a rolling window that needs no upkeep. */
   const DEFAULT_RANGE = "7d";
-  const RANGE_WORDS = { "24h": "last 24 hours", "7d": "last 7 days", "30d": "last 30 days", "since-3758": "since the 30 Dec changes", all: "all recorded runs" };
+  const RANGE_WORDS = { "24h": "last 24 hours", "7d": "last 7 days", "30d": "last 30 days", all: "all recorded runs" };
   /* The fixed baseline of the before-and-after tables (owner, 2026-12-21): 7 to 10 Dec, before the optimising. */
   const BASE_FROM = Date.parse("2026-12-07T00:00:00Z");
   const BASE_TO = Date.parse("2026-12-10T23:59:59Z");
@@ -30,8 +30,6 @@
     2782: "2026-12-19T06:20:39Z", 2887: "2026-12-20T05:29:35Z", 2902: "2026-12-20T07:13:16Z", 2935: "2026-12-21T14:26:18Z", 2941: "2026-12-21T16:39:48Z",
     2958: "2026-12-21T18:46:00Z", 3120: "2026-12-23T01:11:43Z", 3758: "2026-12-31T02:27:45Z"
   };
-  /* A milestone the Time span selector offers: the runs from the merge of the last change of that day's work. */
-  const sinceOf = range => { const m = /^since-(\d+)$/.exec(range); return m ? Date.parse(MARKS[m[1]]) : null; };
   /* #2958 split the checks step into two populations; the page code names it. */
   const CHECKS_CHANGE = { pr: 2958, ts: MARKS[2958] };
   /* From #2935 on, main pushes mix runs that ran the checks with runs that reused an earlier pass (76 to 147 s), so a main
@@ -77,7 +75,6 @@
     }
     const found = RANGES.find(r => r[0] === kind);
     if (!found) return null;
-    if (sinceOf(kind) != null) return [sinceOf(kind), cap];
     return found[2] == null ? [-Infinity, cap] : [now - found[2] * 1000, cap];
   }
 
@@ -194,10 +191,9 @@
     return s.points.filter(p => { const t = Date.parse(p[0]); return t >= b[0] && t <= b[1]; });
   }
 
-  /* The window of equal length just before a relative range (24h, 7d, 30d) or a milestone; null for "all" and for event ranges. */
+  /* The window of equal length just before a relative range (24h, 7d, 30d); null for "all" and for event ranges. */
   function priorBounds(range, b) {
     const found = RANGES.find(r => r[0] === range);
-    if (sinceOf(range) != null) return [b[0] - (b[1] - b[0]), b[0] - 1];
     if (!found || found[2] == null) return null;
     return [b[0] - found[2] * 1000, b[0] - 1];
   }
@@ -464,8 +460,9 @@
     ["merge", "Merge after checks passed", "From the checks passing to the merge. A review still open is inside it."]
   ];
   /* last: the newest that many landings in place of the timeframe's; one is the newest that did not take the docs path. */
-  function landing(now, last) {
-    const s = series("landing"), b = windowOf(now);
+  /* win: a [from, to] window in ms in place of the chosen time span. */
+  function landing(now, last, win) {
+    const s = series("landing"), b = win || windowOf(now);
     const taken = !s ? [] : !last ? inside(s, b) : newestOf(last === 1 ? s.points.filter(p => !(p[3] || {}).docs) : s.points, last);
     const pts = s ? taken.filter(p => typeof p[1] === "number").sort((x, y) => x[1] - y[1] || x[0].localeCompare(y[0])) : [];
     if (!pts.length) return null;
