@@ -135,6 +135,11 @@
       "alt": "AI mockup of a model truss bridge with a boxcar crossing a river below the printed hill backdrop.",
       "from": "www/assets/build/bridge-scene/pcy-mockup.jpg (AI mockup), centre crop focus 50,52"
     },
+    "build/timeline.html": {
+      "image": "assets/share/build-timeline.jpg",
+      "alt": "Main level framing along the printed skyline backdrop, with the helix at the left.",
+      "from": "media/photos-layout/IMG_1084.jpg"
+    },
     "build/track-plan.html": {
       "image": "assets/share/build-track-plan.jpg",
       "alt": "The lower and main level track plans side by side, drawn to scale, with the helix ramps dotted in orange.",
@@ -451,11 +456,6 @@
       "image": "assets/share/link-benchwork-3d.jpg",
       "alt": "3D drawing of the main level and helix.",
       "from": "headless Chrome screenshot of the 3D layout page, full layout"
-    },
-    "benchwork/cut-book.html": {
-      "image": "assets/share/link-cut-book.jpg",
-      "alt": "Sheet E of the Cut Book: the H1 and L2 plywood pieces with a radius guide.",
-      "from": "headless Chrome screenshot of the Cut Book, sheet E"
     },
     "build/index.html#lower-level": {
       "image": "assets/share/link-build-staging.jpg",

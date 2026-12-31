@@ -113,8 +113,8 @@
     );
   }
 
-  // The timeline: one row per month, in the album's own order. offset is the first photo's place in what the page shows.
-  function monthGroupsHtml(visible, look, offset) {
+  // The timeline: one row per month, in the album's own order.
+  function monthGroupsHtml(visible, look) {
     var groups = [];
     visible.forEach(function (it, i) {
       var p = parseDate(it.date);
@@ -124,133 +124,16 @@
         last = { key: key, label: p ? MONTHS[p.m - 1] : "Undated", year: p ? p.y : "", cells: [] };
         groups.push(last);
       }
-      last.cells.push(cellHtml(it, (offset || 0) + i, look));
+      last.cells.push(cellHtml(it, i, look));
     });
     return groups
       .map(function (g) {
         return (
-          '<section class="g-month" data-month="' + g.key + '"><h3 class="g-month-label">' + esc(g.label) + " <span>" + esc(g.year) + "</span></h3>" +
+          '<section class="g-month"><h3 class="g-month-label">' + esc(g.label) + " <span>" + esc(g.year) + "</span></h3>" +
           '<div class="g-strip">' + g.cells.join("") + "</div></section>"
         );
       })
       .join("");
-  }
-
-  // —— Chapters (opts.chapters: the build page's timeline) ——
-  // A chapter is {id, name, from, note, lead, links, prologue}: it holds the photos dated from "from" up to the next
-  // chapter's "from", so the last chapter stays open to new photos. lead is a photo id, or {video: YouTube id}.
-  function chapterIndex(chapters, date) {
-    if (!date) return chapters.length - 1;
-    for (var i = chapters.length - 1; i > 0; i--) if (date >= chapters[i].from) return i;
-    return 0;
-  }
-
-  // The photos chapter by chapter, keeping the album's own order inside each: the order the lightbox steps through.
-  function chapterGroups(chapters, items) {
-    var groups = chapters.map(function (c) { return { chapter: c, items: [] }; });
-    items.forEach(function (it) { groups[chapterIndex(chapters, it.date)].items.push(it); });
-    return groups;
-  }
-
-  function monthKey(date) {
-    var p = parseDate(date);
-    return p ? p.y + "-" + p.m : "undated";
-  }
-
-  // "February–March 2025", "December 2025 – January 2026" or "August 2022".
-  function spanLabel(items) {
-    var dates = items.map(function (it) { return it.date; }).filter(parseDate).sort();
-    if (!dates.length) return "";
-    var a = parseDate(dates[0]), b = parseDate(dates[dates.length - 1]);
-    var last = MONTHS[b.m - 1] + " " + b.y;
-    if (a.y !== b.y) return MONTHS[a.m - 1] + " " + a.y + " – " + last;
-    return a.m === b.m ? last : MONTHS[a.m - 1] + "–" + last;
-  }
-
-  function leadHtml(c, items, offset) {
-    if (c.lead && c.lead.video) {
-      var id = esc(c.lead.video);
-      return '<div class="video" data-video="' + id + '"><a href="https://www.youtube.com/watch?v=' + id + '">Video</a></div>';
-    }
-    var at = items.findIndex(function (it) { return it.id === c.lead; });
-    if (at < 0) at = 0;
-    var it = items[at];
-    var img = c.prologue ? thumbImg(it, it.title) : '<img src="' + esc(resolveSrc(it.src)) + '" alt="' + esc(it.title) + '" loading="lazy" decoding="async">';
-    return '<button type="button" class="g-item g-lead" data-idx="' + (offset + at) + '">' + img +
-      "<figcaption><strong>" + esc(it.title) + "</strong></figcaption></button>";
-  }
-
-  // open holds the ids of the chapters showing their photos.
-  function chaptersHtml(groups, look, open) {
-    var offset = 0, number = 0;
-    return groups
-      .map(function (g) {
-        var c = g.chapter, items = g.items, first = offset;
-        offset += items.length;
-        if (!c.prologue) number += 1;
-        if (!items.length) return "";
-        var links = (c.links || []).map(function (l) { return '<a href="' + esc(l.href) + '">' + esc(l.text) + "</a>"; }).join("");
-        var story =
-          '<div class="ch-story">' +
-          (c.prologue ? "" : '<p class="ch-kicker">Chapter ' + number + "</p>") +
-          "<h3>" + esc(c.name) + '</h3><p class="ch-dates">' + esc(spanLabel(items)) + "</p>" +
-          (c.note ? "<p>" + esc(c.note) + "</p>" : "") +
-          (links ? '<p class="ch-links">' + links + "</p>" : "");
-        var id = "chapter-" + esc(c.id);
-        if (c.prologue) {
-          var cells = look.canEdit ? items.map(function (it) { return curateControls(it, look.albums); }).join("") : "";
-          return '<article class="chapter is-prologue" id="' + id + '">' + leadHtml(c, items, first) + story + cells + "</div></article>";
-        }
-        var isOpen = !!open[c.id];
-        var all = "See all " + items.length + " photos";
-        var months = monthGroupsHtml(items, look, first);
-        return (
-          '<article class="chapter" id="' + id + '">' +
-          '<div class="ch-lead">' + leadHtml(c, items, first) + "</div>" +
-          story +
-          '<button type="button" class="btn btn-ghost ch-toggle" data-chapter="' + esc(c.id) + '" aria-expanded="' + isOpen +
-          '" aria-controls="' + id + '-photos" data-label="' + all + '">' + (isOpen ? "Hide photos" : all) + "</button></div>" +
-          '<div class="ch-months" id="' + id + '-photos"' + (isOpen ? "" : " hidden") + ">" + months + "</div>" +
-          "</article>"
-        );
-      })
-      .join("");
-  }
-
-  // Open or close one chapter's photos without redrawing the page.
-  function setChapter(pg, id, on) {
-    var btn = pg.grid.querySelector('[data-chapter="' + id + '"]');
-    if (!btn) return;
-    pg.openChapters[id] = on;
-    btn.setAttribute("aria-expanded", String(on));
-    btn.textContent = on ? "Hide photos" : btn.getAttribute("data-label");
-    pg.grid.querySelector("#" + btn.getAttribute("aria-controls")).hidden = !on;
-  }
-
-  function renderChapters(pg) {
-    var groups = chapterGroups(pg.opts.chapters, filtered(pg));
-    pg.visible = [].concat.apply([], groups.map(function (g) { return g.items; }));
-    pg.grid.innerHTML = chaptersHtml(groups, { byMonth: true, canEdit: pg.canEdit, albums: pg.data.albums }, pg.openChapters);
-    pg.grid.querySelectorAll("[data-chapter]").forEach(function (b) {
-      b.addEventListener("click", function () { setChapter(pg, b.getAttribute("data-chapter"), b.getAttribute("aria-expanded") !== "true"); });
-    });
-    if (pg.canEdit) {
-      bindCurate(pg.grid, function (src) { return pg.items.find(function (x) { return x.src === src; }); }, function (src, changes, msg) {
-        return runCurate(pg, src, changes, msg);
-      });
-    }
-    bindOpen(pg, "grid");
-    if (pg.opts.onRender) pg.opts.onRender({
-      months: groups.reduce(function (out, g) {
-        if (g.chapter.prologue) return out;
-        g.items.forEach(function (it) {
-          var key = monthKey(it.date), p = parseDate(it.date);
-          if (p && !out.some(function (m) { return m.key === key; })) out.push({ key: key, label: MONTHS[p.m - 1] + " " + p.y, chapter: g.chapter.id });
-        });
-        return out;
-      }, []),
-      open: function (id) { setChapter(pg, id, true); },
-    });
   }
 
   function gridHtml(visible, look) {
@@ -412,7 +295,6 @@
   function renderGrid(pg) {
     pg.visible = filtered(pg);
     if (!pg.grid) return;
-    if (pg.opts.chapters) return renderChapters(pg);
     if (pg.stageIndex >= pg.visible.length) pg.stageIndex = 0;
     var v = pg.viewBar && pg.visible.length ? pg.view : "grid";
     var month = byMonth(pg);
@@ -420,11 +302,11 @@
       pg.grid.classList.toggle("build-timeline", v === "grid" && month);
       pg.grid.classList.toggle("gallery-masonry", v === "grid" && !month);
     }
-    var shown = pg.visible.slice(0, HARTViewer.pageLimit(pg, pg.album + "|" + v));
+    var shown = pg.opts.all ? pg.visible : pg.visible.slice(0, HARTViewer.pageLimit(pg, pg.album + "|" + v));
     if (v === "list") pg.grid.innerHTML = listHtml(shown, pg.data.albums);
     else if (v === "gallery") pg.grid.innerHTML = stageHtml(pg.visible, pg.stageIndex);
     else pg.grid.innerHTML = gridHtml(shown, { byMonth: month, canEdit: pg.canEdit, albums: pg.data.albums });
-    var paged = v !== "gallery";
+    var paged = v !== "gallery" && !pg.opts.all;
     HARTViewer.pageMore(pg.grid, paged ? shown.length : 0, paged ? pg.visible.length : 0, function () {
       var first = shown.length;
       pg.limit += HARTViewer.PAGE;
@@ -492,7 +374,7 @@
 
   // opts: dataUrl, albums (ids this page shows), album (the one open first), heading (false keeps the page's own
   // title and lede), groupBy ("month": a timeline), monthAlbums (albums shown as a timeline when picked), curate (the
-  // review server's API), chapters and onRender (the build timeline, above), and the selectors albumBar, grid, lede, title, editbar, toast, viewBar.
+  // review server's API), all (every photo, no "Show more"), and the selectors albumBar, grid, lede, title, editbar, toast, viewBar.
   async function mount(opts) {
     opts = opts || {};
     var data = await HARTOps.loadJson(opts.dataUrl || "data/gallery.json");
@@ -517,7 +399,6 @@
       stageIndex: 0,
       visible: [],
       canEdit: canEdit,
-      openChapters: {},
       albumBar: document.querySelector(opts.albumBar || "#album-bar"),
       grid: document.querySelector(opts.grid || "#gallery-grid"),
       viewBar: viewBar,

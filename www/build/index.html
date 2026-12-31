@@ -7,213 +7,152 @@
   <meta name="description" content="How the layout is built in one room: track plan, benchwork, and the lower level, helix and main level, with video, drawings and photos.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
-  <link rel="stylesheet" href="../css/archive.css">
-  <link rel="stylesheet" href="../css/video.css">
+  <script>if (location.hash === "#progress") location.replace("timeline.html");</script>
 </head>
 <body>
   <header class="site-header" data-ops-header></header>
   <main>
     <div class="page-head">
       <h1>The Build</h1>
-      <p class="section-note">
-        HART fills an 18 by 21 foot corner of the basement, with about 280 square feet of layout laid out over old maps of
-        Neville Island. Crews already run sessions on the railroad while construction goes on around them.
-      </p>
+      <figure class="hub-banner hub-banner-photo" style="--banner-focus: 50% 40%">
+        <img width="1800" height="1350" data-webp-widths="640,960,1280" data-sizes="(max-width: 1200px) calc(100vw - 3rem), 1100px" src="../assets/gallery/progress/IMG_8954.jpg" alt="The layout room from above, with the skyline backdrop along the walls, benchwork, track and trains." decoding="async">
+      </figure>
+      <p class="section-note">HART fills an 18 by 21 foot corner of the basement, and crews run sessions on it while construction goes on.</p>
     </div>
 
-    <section class="hub-group" id="layout-3d" aria-labelledby="layout-3d-title">
-      <h2 id="layout-3d-title">Explore the layout</h2>
-      <figure class="viewer" id="viewer">
-        <div class="viewer-stage" id="viewer-stage">
-          <img width="1600" height="800" data-webp-widths="640,960,1280" data-sizes="(max-width: 1200px) calc(100vw - 3rem), 1080px" src="../assets/build/benchwork-full.jpg" alt="3D drawing of the main level and helix: the north and west walls, the south peninsula, the upper yard and the closet ramp." decoding="async">
-        </div>
-        <figcaption>The main level and helix at Neville Island. Choose All levels to see the lower level beneath them.</figcaption>
-      </figure>
-      <p class="viewer-actions">
-        <button type="button" class="btn btn-ink" id="viewer-load" hidden>Explore the full layout in 3D</button>
-        <a class="btn btn-outline" href="../benchwork/cut-book.html">Open Cut Book</a>
-        <a href="../benchwork/index.html#full">3D layout on its own page</a>
-        <a href="track-plan.html" id="viewer-plan" hidden>Track plan</a>
-      </p>
-      <nav class="jump" id="page-jump" aria-label="On this page">
-        <p class="jump-label">On this page</p>
-        <ul>
-          <li><a href="#lower-level">Lower level</a></li>
-          <li><a href="#helix">The helix</a></li>
-          <li><a href="#main-level">Main level</a></li>
-          <li><a href="#layout-plans">Layout plans</a></li>
-          <li><a href="#progress">Build timeline</a></li>
-        </ul>
-      </nav>
-    </section>
-
-    <section class="hub-group level-section" id="lower-level" aria-labelledby="lower-title">
-      <span id="staging"></span>
-      <h2 id="lower-title">Lower level</h2>
-      <p class="section-note">Finished and running, 15 inches below the main level.</p>
-      <div class="level-row">
-        <a class="level-lead" href="../benchwork/index.html#full/staging">
-          <img width="1200" height="600" data-webp-widths="640,960" data-sizes="(max-width: 760px) calc(100vw - 2.5rem), 560px" src="../assets/build/benchwork-lower.jpg" alt="3D drawing of the lower level: the yard tracks along the north wall, the loop on the peninsula and the track round to the helix." loading="lazy" decoding="async">
-          <span>See the lower level in 3D</span>
-        </a>
-        <div class="card-grid">
-          <a class="card" href="files/staging-level-framing.pdf">
-            <p class="card-kind">PDF, 3 pp, draft</p>
-            <h3>Framing drawings (as built)</h3>
-            <p>A draft of how the lower level was built: 1x3 joists on 1x4 + 1x2 L-girders, the closet framed as a long 8 inch shelf on the east wall with a separate box in each alcove, the southwest box on 2x4 legs, and the helix peninsula with its framed access hatch. Sections and plywood pieces. Some dimensions are still to be checked on site.</p>
-          </a>
-          <a class="card" href="lighting-plan.html">
-            <p class="card-kind">Plan, not yet built</p>
-            <h3>Lighting plan</h3>
-            <p>Dimmable, color-tunable LED task lighting over the lower level: 49 ft of tape on four fused runs, two WLED controllers on MQTT, the parts list, wiring and commissioning.</p>
-          </a>
-        </div>
+    <!-- The railroad as it is stacked. One picture: a row moves it to its level, a video or the 3D viewer plays in it. -->
+    <div class="stack" id="stack">
+      <div class="viewer" id="viewer">
+          <img id="viewer-poster" width="1500" height="1000" data-webp-widths="640,960,1280" data-sizes="(max-width: 760px) calc(100vw - 2.5rem), 660px" src="../assets/build/benchwork-full.jpg" alt="3D drawing of the layout: the main level and helix with the lower level beneath them." decoding="async">
+          <img hidden width="1500" height="1000" data-webp-widths="640,960,1280" data-sizes="(max-width: 760px) calc(100vw - 2.5rem), 660px" src="../assets/build/benchwork-main.jpg" alt="3D drawing of the main level." decoding="async" loading="lazy">
+          <img hidden width="1500" height="1000" data-webp-widths="640,960,1280" data-sizes="(max-width: 760px) calc(100vw - 2.5rem), 660px" src="../assets/build/benchwork-helix-3x2.jpg" alt="3D drawing of the helix." decoding="async" loading="lazy">
+          <img hidden width="1500" height="1000" data-webp-widths="640,960,1280" data-sizes="(max-width: 760px) calc(100vw - 2.5rem), 660px" src="../assets/build/benchwork-lower.jpg" alt="3D drawing of the lower level." decoding="async" loading="lazy">
+        <button type="button" class="btn btn-ink viewer-open" id="viewer-open" hidden>Open in 3D</button>
+        <button type="button" class="btn viewer-close" id="viewer-close" hidden>Close</button>
       </div>
-      <p class="level-more"><a href="#chapter-lower">Cab ride and photos of the lower level going in</a></p>
-    </section>
-
-    <section class="hub-group level-section" id="helix" aria-labelledby="helix-title">
-      <h2 id="helix-title">The helix</h2>
-      <p class="section-note">
-        A spiral of two tracks, at 28 &frac12; and 31 inch radius, climbs 15 inches from the lower level in
-        three and a half turns, four inches per turn. It is built and tracked, with exit board B1 installed.
-      </p>
-      <div class="level-row">
-        <div class="video-grid is-single">
-          <div class="video" data-video="dk2nJ_2-jvk"><a href="https://www.youtube.com/watch?v=dk2nJ_2-jvk">Video: Helix FPV</a></div>
-        </div>
-        <div class="card-grid">
-          <a class="card" href="../helix/index.html">
-            <p class="card-kind">Complete</p>
-            <h3>Construction plan &amp; printed fixtures</h3>
-            <p>The 5.6L drawings, the original 13 page plan, the half-lap screw template and every printed fixture with its files.</p>
-          </a>
-        </div>
+      <div class="stack-rows">
+        <section class="stack-row" id="main-level">
+          <h2><button type="button" id="main-level-button" aria-expanded="false" aria-controls="main-level-panel"><span class="stack-name">Main level</span> <span class="stack-status">+15 in · Framing underway</span></button></h2>
+          <div class="stack-panel" id="main-level-panel" role="region" aria-labelledby="main-level-button">
+            <p>The low line is at 0 inches and the high line at +4&frac14;.</p>
+            <ul>
+            <li><span class="kind">Page</span> <a href="../benchwork/cut-book.html">Cut Book</a></li>
+            <li><span class="kind">PDF</span> <a href="files/main-level-joist-construction.pdf">Framing drawings</a></li>
+            <li><span class="kind">List</span> <a href="files/main-level-lumber-cut-list.html">Lumber cut list</a></li>
+            <li><span class="kind">PDF</span> <a href="files/main-level-marking-sheets.pdf">Marking sheets</a></li>
+            <li><span class="kind">PDF</span> <a href="files/main-level-w2-foam-spacers.pdf">W2 foam spacers</a></li>
+            </ul>
+          </div>
+        </section>
+        <section class="stack-row" id="helix">
+          <h2><button type="button" id="helix-button" aria-expanded="false" aria-controls="helix-panel"><span class="stack-name">The helix</span> <span class="stack-status">Built · two tracks, 3&frac12; turns</span></button></h2>
+          <div class="stack-panel" id="helix-panel" role="region" aria-labelledby="helix-button">
+            <p>Track radii of 28&frac12; and 31 inches, climbing 15 inches.</p>
+            <ul>
+            <li><span class="kind">Video</span> <a href="https://www.youtube.com/watch?v=dk2nJ_2-jvk" data-play="dk2nJ_2-jvk">Helix cab ride</a></li>
+            <li><span class="kind">Page</span> <a href="../helix/index.html">Construction plan and printed fixtures</a></li>
+            </ul>
+          </div>
+        </section>
+        <section class="stack-row" id="lower-level">
+          <h2><button type="button" id="lower-level-button" aria-expanded="false" aria-controls="lower-level-panel"><span class="stack-name">Lower level</span> <span class="stack-status">Finished · trains running</span></button></h2>
+          <div class="stack-panel" id="lower-level-panel" role="region" aria-labelledby="lower-level-button">
+            <p>The bottom level, reached by the helix.</p>
+            <ul>
+            <li><span class="kind">Video</span> <a href="https://www.youtube.com/watch?v=K7ahrL7Bb34" data-play="K7ahrL7Bb34">Lower level cab ride</a></li>
+            <li><span class="kind">PDF</span> <a href="files/staging-level-framing.pdf">Framing drawings (draft)</a></li>
+            <li><span class="kind">Page</span> <a href="lighting-plan.html">Lighting plan (not yet built)</a></li>
+            </ul>
+          </div>
+        </section>
       </div>
-      <p class="level-more"><a class="btn btn-ghost" href="../benchwork/index.html#helix">Explore the helix in 3D</a> <a href="#chapter-helix">Photos of the helix going up</a></p>
-    </section>
+    </div>
 
-    <section class="hub-group level-section" id="main-level" aria-labelledby="main-title">
-      <h2 id="main-title">Main level</h2>
-      <p class="section-note">
-        Framing is under way. The low line is at 0 inches and the high line at +4 &frac14; inches.
-      </p>
-      <p class="level-more">
-        <a class="btn btn-ink" href="../benchwork/cut-book.html">Open Cut Book</a>
-        <a class="btn btn-ghost" href="../benchwork/index.html#full">Explore the main level in 3D</a>
-        <a href="files/main-level-marking-sheets.pdf">Printable marking sheets (PDF, 41 pp)</a>
-        <a href="files/main-level-w2-foam-spacers.pdf">W2 foam spacers (PDF, 2 pp)</a>
-      </p>
-      <div class="card-grid">
-        <a class="card" href="files/main-level-joist-construction.pdf">
-          <p class="card-kind">PDF, 7 pp</p>
-          <h3>Framing drawings</h3>
-          <p>A framing plan of the whole level, a section through the shelf, the front girder, the girder joints as built, the step at F3, a typical bay, and the assembly steps with a lumber list.</p>
-        </a>
-        <a class="card" href="files/main-level-lumber-cut-list.html">
-          <p class="card-kind">Cut list, 1x2 + 1x3</p>
-          <h3>Lumber cut list</h3>
-          <p>Every joist, girder piece, closet part and riser block assigned to a stick: the closet boxes from the 1x3 on hand first, then the 16 ft sticks, with the lengths to measure in the room before cutting.</p>
-        </a>
-      </div>
-      <p class="level-more closeups">
-        <span>Close-ups in 3D:</span>
-        <a href="../benchwork/index.html#north">North wall</a>
-        <a href="../benchwork/index.html#west">West wall</a>
-        <a href="../benchwork/index.html#south">South peninsula</a>
-        <a href="../benchwork/index.html#T1">W2/S2 ramp</a>
-        <a href="../benchwork/index.html#T2">Closet ramp</a>
-      </p>
-      <p class="level-more"><a href="#chapter-main">Photos of the main level framing</a></p>
-    </section>
-
-    <section class="hub-group level-section" id="layout-plans" aria-labelledby="plans-title">
-      <h2 id="plans-title">Layout plans</h2>
-      <div class="card-grid">
-        <a class="card" href="track-plan.html">
-          <p class="card-kind">Article</p>
-          <h3>Track plan</h3>
-          <p>Lower and main level drawn to scale from plan 5.6L, with the helix and the plan and timed block lengths.</p>
-        </a>
-        <a class="card" href="roadbed.html">
-          <p class="card-kind">Article</p>
-          <h3>Cork roadbed plan</h3>
-          <p>The August 2025 plan for the cork: 6 mm under the main, lower level and helix tracks, 3 mm under branch and industry tracks, with the level drawings and the material list.</p>
-        </a>
-        <a class="card" href="scenic-plans.html">
-          <p class="card-kind">Article</p>
-          <h3>Scenic plans</h3>
-          <p>The scenes planned for the layout, each as prototype, benchwork and mockup. First up: the PC&amp;Y and Fleming Park bridges.</p>
-        </a>
-      </div>
-    </section>
-
-    <section class="hub-group level-section" id="progress" aria-labelledby="progress-title">
-      <h2 id="progress-title">The build timeline</h2>
-      <figure class="hub-banner hub-banner-photo" style="--banner-focus: 50% 40%">
-        <img width="1800" height="1350" data-webp-widths="640,960,1280" data-sizes="(max-width: 1200px) calc(100vw - 3rem), 1100px" src="../assets/gallery/progress/IMG_8954.jpg" alt="The layout room from above, with the skyline backdrop along the walls, benchwork, track and trains." loading="lazy" decoding="async">
-      </figure>
-      <p class="section-note">
-        Seven chapters, oldest first, from the empty room in February 2025 to the main level framing. An earlier
-        tabletop layout comes before them. Tap a photo to see it larger. The finished room and the panels are on
-        the <a href="../photos/index.html#layout/build">Photos</a> page.
-      </p>
-      <div class="ch-tools">
-        <button type="button" class="btn btn-ghost" id="jump-latest" hidden>Jump to latest</button>
-        <label id="jump-month-label" hidden>Jump to month <select id="jump-month"></select></label>
-      </div>
-      <p class="archive-editbar" id="progress-editbar" hidden>
-        Editing on: album, order, title and caption save to <code>data/gallery.json</code>; “→ Photos review” sends a photo back to the Photos To review tab (local server only).
-      </p>
-      <div class="chapters" id="progress-grid"><p class="muted">Loading…</p></div>
-      <div class="archive-toast" id="progress-toast" role="status" aria-live="polite"></div>
-      <p class="back-top"><a href="#top">Back to top</a></p>
-    </section>
+    <div class="card-grid stack-cards" data-card-thumbs>
+      <a class="card" href="timeline.html">
+        <h3>The build timeline</h3>
+        <p>Photos of the room, month by month.</p>
+      </a>
+      <a class="card" href="track-plan.html">
+        <h3>Track plan</h3>
+        <p>Plan 5.6L drawn to scale.</p>
+      </a>
+      <a class="card" href="roadbed.html">
+        <h3>Cork roadbed plan</h3>
+        <p>6 mm and 3 mm cork, level by level.</p>
+      </a>
+      <a class="card" href="scenic-plans.html">
+        <h3>Scenic plans</h3>
+        <p>The scenes, starting with two bridges.</p>
+      </a>
+    </div>
   </main>
   <footer class="site-footer" data-ops-footer></footer>
   <script src="../js/nav.js"></script>
   <script src="../js/a11y.js"></script>
-  <script src="../js/video.js"></script>
-  <script src="../js/photo-viewer.js"></script>
-  <script src="../js/gallery.js"></script>
   <script>
-    // The timeline's chapters. A chapter holds the photos from its "from" date to the next one's; the last stays open.
-    // lead: a photo id from data/gallery.json, or {video: a YouTube id from data/videos.json}.
-    var VIEW = "../benchwork/index.html";
-    var CHAPTERS = [
-      { id: "before", name: "Before HART", from: "", prologue: true, lead: "progress-before-hart", note: "An earlier tabletop layout." },
-      { id: "room", name: "Getting the room ready", from: "2025-01-01", lead: "progress-the-empty-room", note: "The closet was framed, and the room painted and floored." },
-      { id: "benchwork", name: "Benchwork and backdrops", from: "2025-07-01", lead: "progress-photo-backdrop", note: "Wall and open-grid benchwork with plywood tops, and the skyline backdrop around the walls." },
-      { id: "power", name: "Lights and power", from: "2025-10-01", lead: "progress-power-board", note: "The valance and lights went up, and the breakers, command station and booster went on one board." },
-      { id: "lower", name: "Laying the lower level", from: "2025-12-01", lead: { video: "K7ahrL7Bb34" }, note: "Cork and track went down. The cab ride is one circuit of the lower level, from January 2026.",
-        links: [{ text: "Lower level", href: "#lower-level" }, { text: "Lower level in 3D", href: VIEW + "#full/staging" }] },
-      { id: "controls", name: "Controls, trains and yard work", from: "2026-02-01", lead: "progress-the-room-in-may", note: "Fascia controls, a track diagram, new track and car card boxes.",
-        links: [{ text: "Lower level", href: "#lower-level" }, { text: "Lower level in 3D", href: VIEW + "#full/staging" }] },
-      { id: "helix", name: "Building the helix", from: "2026-09-01", lead: "progress-helix-complete", note: "The frame, brackets and plywood roadbed went up, and every turn was tracked.",
-        links: [{ text: "The helix and its cab ride", href: "#helix" }, { text: "Helix in 3D", href: VIEW + "#helix" }] },
-      { id: "main", name: "Framing the main level", from: "2026-11-01", lead: "progress-main-level-along-the-skyline", note: "Main level joists went up over the lower level.",
-        links: [{ text: "Main level", href: "#main-level" }, { text: "Main level in 3D", href: VIEW + "#full" }] },
-    ];
-
-    // The 3D layout: the picture until tapped, then the viewer in its place (full screen on a phone). Without WebGL
-    // the picture stays, with the plain links.
-    function mountViewer() {
-      var stage = document.getElementById("viewer-stage");
-      var load = document.getElementById("viewer-load");
-      var canvas = document.createElement("canvas");
-      if (!(window.WebGLRenderingContext && (canvas.getContext("webgl2") || canvas.getContext("webgl")))) {
-        document.getElementById("viewer-plan").hidden = false;
-        return;
+    document.addEventListener("DOMContentLoaded", function () {
+      // Top to bottom, as the pictures are in the frame after the full layout.
+      var ids = ["main-level", "helix", "lower-level"];
+      var views = ["full", "full/main", "helix", "full/staging"];
+      var stack = document.getElementById("stack");
+      var viewer = document.getElementById("viewer");
+      var pictures = viewer.querySelectorAll("img");
+      var openButton = document.getElementById("viewer-open");
+      var closeButton = document.getElementById("viewer-close");
+      var open = ""; // the open row, or none
+      var frame = null; // the live viewer or a video, in the picture frame
+      var box = null; // the full screen viewer on a phone
+      var webgl = (function () {
+        var c = document.createElement("canvas");
+        return !!(window.WebGLRenderingContext && (c.getContext("webgl2") || c.getContext("webgl")));
+      })();
+      function view() {
+        return ids.indexOf(open) + 1;
       }
-      function frame() {
+      function viewUrl() {
+        return "../benchwork/index.html#" + views[view()];
+      }
+      function clearFrame() {
+        if (frame) frame.remove();
+        frame = null;
+        viewer.classList.remove("is-open", "is-playing");
+        stack.classList.remove("is-wide");
+        closeButton.hidden = true;
+        openButton.hidden = !webgl;
+      }
+      function choose(id) {
+        open = id;
+        ids.forEach(function (x) {
+          document.getElementById(x + "-button").setAttribute("aria-expanded", String(x === id));
+          document.getElementById(x + "-panel").hidden = x !== id;
+          document.getElementById(x).classList.toggle("is-open", x === id);
+        });
+        pictures.forEach(function (p, i) {
+          p.hidden = i !== view();
+          if (p.closest("picture")) p.closest("picture").hidden = p.hidden;
+        });
+        if (frame && viewer.classList.contains("is-open")) frame.contentWindow.location.replace(new URL(viewUrl(), location.href));
+        else clearFrame();
+      }
+      ids.forEach(function (id) {
+        document.getElementById(id + "-button").addEventListener("click", function () {
+          var next = open === id ? "" : id;
+          choose(next);
+          history.replaceState(null, "", next ? "#" + next : location.pathname + location.search);
+        });
+      });
+      function iframe(src, title) {
         var f = document.createElement("iframe");
-        f.src = "../benchwork/index.html#full";
-        f.title = "3D layout";
+        f.src = src;
+        f.title = title;
+        f.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture";
         f.allowFullscreen = true;
+        f.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
         return f;
       }
       function fullScreen() {
-        var box = document.createElement("div");
+        box = document.createElement("div");
         box.className = "viewer-full";
         box.setAttribute("role", "dialog");
         box.setAttribute("aria-modal", "true");
@@ -224,9 +163,10 @@
         close.textContent = "Close";
         function shut() {
           box.remove();
+          box = null;
           document.body.style.overflow = "";
           document.removeEventListener("keydown", keys);
-          load.focus();
+          openButton.focus();
         }
         function keys(e) {
           if (e.key === "Escape") shut();
@@ -234,80 +174,58 @@
         }
         close.addEventListener("click", shut);
         document.addEventListener("keydown", keys);
-        box.append(close, frame());
+        box.append(close, iframe(viewUrl(), "3D layout"));
         document.body.append(box);
         document.body.style.overflow = "hidden";
         close.focus();
       }
-      function open() {
-        if (window.matchMedia("(max-width: 700px)").matches) return fullScreen();
-        if (stage.querySelector("iframe")) return;
-        var f = frame();
-        stage.replaceChildren(f);
-        load.hidden = true;
-        f.focus();
+      openButton.addEventListener("click", function () {
+        if (window.matchMedia("(max-width: 760px)").matches) return fullScreen();
+        clearFrame();
+        frame = iframe(viewUrl(), "3D layout");
+        viewer.append(frame);
+        viewer.classList.add("is-open");
+        stack.classList.add("is-wide"); // the viewer's controls need the whole width
+        openButton.hidden = true;
+        closeButton.hidden = false;
+        frame.focus();
+      });
+      closeButton.addEventListener("click", function () {
+        clearFrame();
+        openButton.focus();
+      });
+      // A video link plays in the picture frame.
+      stack.querySelectorAll("a[data-play]").forEach(function (a) {
+        a.addEventListener("click", function (e) {
+          if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          clearFrame();
+          frame = iframe("https://www.youtube-nocookie.com/embed/" + a.getAttribute("data-play") + "?autoplay=1&rel=0", a.textContent);
+          viewer.append(frame);
+          viewer.classList.add("is-playing");
+          openButton.hidden = true;
+          closeButton.hidden = false;
+          viewer.scrollIntoView({ block: "nearest" });
+          frame.focus();
+        });
+      });
+      // #lower-level (or the old #staging), #helix and #main-level open their row.
+      function fromHash(scroll) {
+        var id = location.hash.slice(1);
+        if (id === "staging") id = "lower-level";
+        if (id === "progress") return location.replace("timeline.html");
+        if (ids.indexOf(id) < 0) return;
+        choose(id);
+        if (scroll) stack.scrollIntoView();
       }
-      load.hidden = false;
-      load.addEventListener("click", open);
-      stage.classList.add("is-tappable");
-      stage.addEventListener("click", open);
-    }
-
-    // Jump to latest and Jump to month, rebuilt whenever the chapters are drawn.
-    var timeline = null;
-    function showMonth(m) {
-      timeline.open(m.chapter);
-      document.querySelector('#chapter-' + m.chapter + ' [data-month="' + m.key + '"]').scrollIntoView();
-    }
-    function mountJumps(info) {
-      timeline = info;
-      var select = document.getElementById("jump-month");
-      select.replaceChildren(new Option("Choose…", ""));
-      info.months.forEach(function (m) { select.add(new Option(m.label, m.key)); });
-      document.getElementById("jump-month-label").hidden = !info.months.length;
-      document.getElementById("jump-latest").hidden = !info.months.length;
-    }
-
-    document.addEventListener("DOMContentLoaded", async function () {
-      document.getElementById("jump-month").addEventListener("change", function () {
-        var key = this.value;
-        this.value = "";
-        var m = timeline.months.find(function (x) { return x.key === key; });
-        if (m) showMonth(m);
-      });
-      document.getElementById("jump-latest").addEventListener("click", function () {
-        showMonth(timeline.months[timeline.months.length - 1]);
-      });
-      try {
-        await HARTOps.mountChrome("build");
-        mountViewer();
-        HARTVideo.mount(document.getElementById("helix")).catch(function (err) {
-          console.error(err);
-        });
-        await HARTGallery.mount({
-          dataUrl: "data/gallery.json",
-          albums: ["progress"],
-          heading: false,
-          chapters: CHAPTERS,
-          onRender: function (info) {
-            mountJumps(info);
-            HARTVideo.mount(document.getElementById("progress-grid")).catch(function (err) {
-              console.error(err);
-            });
-          },
-          albumBar: "#progress-albums", // none on this page: one album
-          grid: "#progress-grid",
-          editbar: "#progress-editbar",
-          toast: "#progress-toast",
-          curate: "/api/gallery",
-        });
-        // Any hash scrolls again once the chapters have filled in.
-        var target = document.getElementById(location.hash.slice(1));
-        if (target) target.scrollIntoView();
-      } catch (err) {
+      choose("");
+      fromHash(true);
+      window.addEventListener("hashchange", function () { fromHash(true); });
+      HARTOps.mountChrome("build").then(function () {
+        if (ids.indexOf(open) >= 0) stack.scrollIntoView();
+      }).catch(function (err) {
         console.error(err);
-        HARTOps.renderError(document.getElementById("progress-grid"), { what: "the build photos", err: err });
-      }
+      });
     });
   </script>
 </body>

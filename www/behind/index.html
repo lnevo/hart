@@ -9,7 +9,11 @@
   <script src="../js/theme.js"></script>
   <link rel="stylesheet" href="../css/video.css">
   <style>
-    /* The two videos sit in the How it works today grid as cards: the same 2:1 picture band and text sizes. */
+    /* The video sits in the How it works today grid as a card, two cards wide with its caption beside it. */
+    @media (min-width: 700px) {
+      .card-grid > .card-video { grid-column: span 2; display: flex; align-items: center; }
+      .card-grid > .card-video .video-frame { flex: 0 0 55%; }
+    }
     .card-grid > .card-video .video-frame { aspect-ratio: 2 / 1; }
     .card-grid > .card-video .video-cap { padding: 0.9rem 1.15rem 1.1rem; }
     .card-grid > .card-video .video-title { font-size: 1.35rem; letter-spacing: 0.03em; }
@@ -51,17 +55,37 @@
         <a class="card" href="../build/index.html">
           <p class="card-kind">Levels and photos</p>
           <h3>The Build</h3>
-          <p>Follow the railroad from an empty basement to running trains. See each level and the photographs chapter by chapter.</p>
+          <p>The layout in 3D and what is built on each level: drawings, cut lists and cab rides.</p>
+        </a>
+        <a class="card" href="../build/timeline.html">
+          <p class="card-kind">Photos · month by month</p>
+          <h3>The build timeline</h3>
+          <p>Photos of the room, month by month from bare walls in February 2025. The earlier tabletop layout comes first.</p>
+        </a>
+        <a class="card" href="../build/track-plan.html">
+          <p class="card-kind">Drawn to scale</p>
+          <h3>The track plan</h3>
+          <p>The lower and main levels, with switch positions, the test loop and block lengths.</p>
+        </a>
+        <a class="card" href="../helix/index.html">
+          <p class="card-kind">Complete</p>
+          <h3>The helix</h3>
+          <p>A spiral of track that lets trains change levels in a small space. The construction plan and every printed fixture.</p>
         </a>
         <a class="card" href="../benchwork/index.html">
           <p class="card-kind">3D · plan 5.6L</p>
           <h3>Benchwork 3D</h3>
           <p>Turn the layout around, separate the decks and look inside the helix.</p>
         </a>
-        <a class="card" href="../benchwork/cut-book.html">
-          <p class="card-kind">Plywood and foam</p>
-          <h3>Cut Book</h3>
-          <p>Find a plywood or foam piece, measure its edges and print the cutting guides.</p>
+        <a class="card" href="panel-evolution.html">
+          <p class="card-kind">Panels</p>
+          <h3>How the dispatcher panels grew</h3>
+          <p>The two CTC panels (the dispatcher's control boards), the Layout Editor panel under them and the system schematic, from the first draft to the finished board.</p>
+        </a>
+        <a class="card" href="../library/how-it-was-built-article.html">
+          <p class="card-kind">Article · October 2026</p>
+          <h3>Bringing the railroad together</h3>
+          <p>How AI grew along with the railroad, from the first research to how the software, research and website were organized by October 2026.</p>
         </a>
       </div>
       <p class="back-top"><a href="#top">Back to top</a></p>
@@ -96,11 +120,6 @@
           <h3>How agents work on HART</h3>
           <p>Who does the work, the path a change takes from a worktree (a separate working copy) to a merged pull request, and what stays with the owner, as of 30 December 2026.</p>
         </a>
-        <a class="card" href="panel-evolution.html">
-          <p class="card-kind">Panels</p>
-          <h3>How the dispatcher panels grew</h3>
-          <p>The two CTC panels (the dispatcher's control boards), the Layout Editor panel under them and the system schematic, from the first draft to the finished board.</p>
-        </a>
         <a class="card" href="../library/sts-operations-article.html">
           <p class="card-kind">Operations · July 2026</p>
           <h3>Setting up car movement on the HART Railroad</h3>
@@ -112,7 +131,6 @@
           <p>AI timed both locomotives over the detection blocks and corrected 2738's decoder (its onboard chip) to match 2121. The results, and every recorded run with its readings and speed curves.</p>
         </a>
         <div class="video card-video" data-video="FBvN-6PZCh4"><a href="https://www.youtube.com/watch?v=FBvN-6PZCh4">Video: Integration between LCOS and JMRI via MQTT</a></div>
-        <div class="video card-video" data-video="BbQ3QSvtR-M"><a href="https://www.youtube.com/watch?v=BbQ3QSvtR-M">Video: Virtual track scale using STS</a></div>
       </div>
       <p class="back-top"><a href="#top">Back to top</a></p>
     </section>
