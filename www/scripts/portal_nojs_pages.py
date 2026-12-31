@@ -236,11 +236,12 @@ class Lineage:
         maybe = f' data-maybe="{esc(c["maybe"][0])}-{esc(c["maybe"][1])}"' if c.get("maybe") else ""
         frm = "" if c.get("from") is None else c["from"]
         to = 9999 if c.get("to") is None else c["to"]
+        change = f' data-change="{esc(c["change"])}"' if c.get("change") else ""
         heading = '<h3 class="sr-only">' if name_mark else "<h3>"
         under = '<p class="under">Under PC&amp;C</p>' if c.get("pcc") else ""
         note = f'<p class="note">{esc(c["note"])}</p>' if c.get("note") else ""
         return (
-            f'<article class="lin-card" data-from="{esc(frm)}" data-to="{esc(to)}"{maybe}>'
+            f'<article class="lin-card" data-from="{esc(frm)}" data-to="{esc(to)}"{maybe}{change}>'
             f"<div {logo_cls}>{logo}</div>"
             f'<div class="lin-body">{heading}{esc(name)}</h3><p class="yrs">{esc(c.get("years"))}</p></div>'
             f'<div class="details">{under}<p class="made">{esc(c.get("made"))}</p>{note}</div>'
@@ -261,9 +262,10 @@ class Lineage:
         if not end:
             return ""
         is_open = end.get("state") == "open"
+        change = f' data-change="{esc(end["change"])}"' if end.get("change") else ""
         return (
             f'<li class="handoff">Today</li><li class="terminus"><div class="lane-end{" is-open" if is_open else ""}">'
-            f'<b>{"Still here" if is_open else "Ended"}</b><span class="end-note">{esc(end.get("text"))}</span></div></li>'
+            f'<b>{"Still here" if is_open else "Ended"}</b><span class="end-note"{change}>{esc(end.get("text"))}</span></div></li>'
         )
 
     def lane(self, lane: dict, merges: bool) -> str:
@@ -399,6 +401,7 @@ def render_lineage(text: str, data: dict, base: str = "../") -> str | None:
             1,
         )
         new = _set_text(new, "split-label", data["split"])
+        new = new.replace('id="split-label"', f'id="split-label" data-change="{esc(data["splitChange"])}"', 1)
     new = new.replace(root, f'<div class="lanes" id="lanes">{lin.lanes()}</div>', 1)
     table = data.get("table")
     if table is None:
