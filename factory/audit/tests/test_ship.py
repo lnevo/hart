@@ -67,6 +67,15 @@ SCRATCH = {
     "Makefile": "pr-kind:\n\t@echo full: a.txt\n",
     SHIP.HOPS_PY: f'#!/bin/sh\nexec "{sys.executable}" "$@"\n',
 }
+SLOW = {"golden": "factory/pipeline/snapshot_golden.py", "unit": "factory/agent/run_tests.py"}
+# why: each waits up to 20 s for a line the other one logs, so it ends well only when the two run at the same time
+WAIT_FOR = """import time
+end = time.monotonic() + 20
+while NAME not in open(os.environ["STEPS"]).read():
+    if time.monotonic() > end:
+        sys.exit(3)
+    time.sleep(0.05)
+"""
 
 
 class ShipCase(unittest.TestCase):
@@ -199,9 +208,9 @@ class ShipCase(unittest.TestCase):
         self.assertIn("ruff format rewrote c.py", out.getvalue())
         self.assertEqual(git(self.tree, "show", "HEAD:c.py"), 'x = {"a": 1}')
 
-    def shipped(self, fail: str = "") -> tuple[list[str], bool, str]:
+    def shipped(self, fail: str = "", **files: str) -> tuple[list[str], bool, str]:
         # why: (the checks that ran, whether the branch was pushed, stderr); gh pr create fails in the shim, after the push
-        for name, text in SCRATCH.items():
+        for name, text in {**SCRATCH, **{SLOW[key]: text for key, text in files.items()}}.items():
             (self.tree / name).parent.mkdir(parents=True, exist_ok=True)
             self.edit(name, text)
             (self.tree / name).chmod(0o755)
@@ -223,13 +232,38 @@ class ShipCase(unittest.TestCase):
     def test_ready_runs_its_checks_in_order_and_not_the_portal_build(self) -> None:
         ran, pushed, err = self.shipped()
         self.assertTrue(pushed, err)
-        want = ["host-values", "check_public_text.py", "run_tests.py", "snapshot_golden.py", "changed_kind.py"]
-        self.assertEqual([*want, "plan.py", "plan.py", "plan-test"], ran, err)
+        beside = {"run_tests.py", "snapshot_golden.py"}
+        self.assertEqual((ran[:2], set(ran[2:4])), (["host-values", "check_public_text.py"], beside), err)
+        self.assertEqual(["changed_kind.py", "plan.py", "plan.py", "plan-test"], ran[4:], err)
         self.assertIn("private host values: passed\n", self.out.getvalue())
         rows = [r.split("\t")[1:3] for r in (self.main.parent / "rows.tsv").read_text().splitlines()]
         self.assertEqual(
             ["start", "commit", "merge", "checks", "tests", "push", "pr"], [n for r, n in rows if r == "ready"]
         )
+
+    def test_the_golden_check_runs_beside_the_unit_tests_and_its_output_is_printed_whole_after_theirs(self) -> None:
+        unit = STEP.replace("sys.exit", WAIT_FOR.replace("NAME", "'snapshot_golden.py'") + "sys.exit", 1)
+        golden = STEP.replace(
+            "sys.exit", WAIT_FOR.replace("NAME", "'run_tests.py'") + "print('one\\ntwo')\nsys.exit", 1
+        )
+        _, pushed, err = self.shipped(unit=unit, golden=golden)
+        self.assertTrue(pushed, err)
+        said = self.out.getvalue()
+        self.assertLess(said.index("unit tests: passed"), said.index("one\ntwo\n"))
+        rows = [r.split("\t")[1:5] for r in (self.main.parent / "rows.tsv").read_text().splitlines()]
+        parts = {name: result for runner, name, _, result in rows if runner == "ready-step"}
+        self.assertEqual((parts["unit-tests"], parts["golden"]), ("ok", "ok"))
+
+    def test_failed_unit_tests_end_a_running_golden_check(self) -> None:
+        unit = STEP.replace("sys.exit", WAIT_FOR.replace("NAME", "'snapshot_golden.py'") + "sys.exit", 1)
+        pid = self.main.parent / "golden.pid"
+        golden = STEP.replace("sys.exit", "import time\ntime.sleep(60)\nsys.exit")
+        golden = golden.replace("with open", f"open({str(pid)!r}, 'w').write(str(os.getpid()))\nwith open", 1)
+        _, pushed, err = self.shipped("run_tests.py", unit=unit, golden=golden)
+        self.assertFalse(pushed)
+        self.assertIn("unit tests: failed", err)
+        with self.assertRaises(ProcessLookupError):
+            os.kill(int(pid.read_text()), 0)
 
     def test_no_private_host_settings_is_one_line_and_no_stop(self) -> None:
         with unittest.mock.patch.dict(os.environ, {"NO_SETTINGS": "1"}):

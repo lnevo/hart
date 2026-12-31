@@ -300,7 +300,8 @@ class ReuseTest(GoldenCase):
         self.assertTrue(G.needs_build(("wiki/w.md",), (*self.steps, free), self.contract))
 
     def test_a_change_no_step_reads_needs_no_build(self) -> None:
-        for changed in (("wiki/w.md",), ("docs/a.md", "wiki/w.md"), ("lib/x.py", "lib/tests/test_x.py")):
+        tests = ("www/scripts/tests/test_p.py", "www/tests/data/p.html")  # why: under an input, and no build reads it
+        for changed in (("wiki/w.md",), ("docs/a.md", "wiki/w.md"), ("lib/x.py", "lib/tests/test_x.py"), tests):
             self.assertFalse(G.needs_build(changed, self.steps, self.contract), changed)
         for changed in (("www/p.html",), (S.PARKED[0] + "/x.xml",)):
             self.assertTrue(G.needs_build(changed, self.steps, self.contract), changed)

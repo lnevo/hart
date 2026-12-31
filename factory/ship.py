@@ -27,6 +27,7 @@ sys.path[:0] = [str(HERE / "repo"), str(HERE / "pipeline")]
 sys.path.insert(0, str(HERE))
 from hartlib.core.paths import main_checkout  # noqa: E402
 import job_record  # noqa: E402
+import ship_golden  # noqa: E402
 import ship_merge  # noqa: E402
 import ship_plan  # noqa: E402
 import ship_report  # noqa: E402
@@ -346,27 +347,9 @@ def checks(repo: Path, base: str, touched: set[str]) -> None:
         say(f"public text: skipped, {HOPS_PY} is missing here")
 
 
-def golden(repo: Path, base: str) -> list[str]:
-    sys.path.insert(0, str(HERE / "agent"))
-    import capacity  # noqa: PLC0415
-
-    with temp_text("", ".txt") as report:
-        argv = [PY, "factory/pipeline/snapshot_golden.py", "--base", base, "--report", report]
-        try:  # why: the time limit is the check's own; the wait for a slot comes before it and prints its lines
-            code = capacity.run_heavy(argv, say, pool="golden", cwd=repo, env=clean_env(), timeout=900)
-        except (OSError, subprocess.TimeoutExpired) as exc:
-            raise ShipError(f"golden check did not finish: {exc}") from exc
-        if code:
-            raise ShipError(f"golden check: a build failed ({code}), so nothing was pushed; its output is above")
-        return Path(report).read_text().splitlines()
-
-
-def gate(repo: Path, base: str) -> tuple[bool, list[str]]:
+def gate(repo: Path, golden: ship_golden.Golden) -> tuple[bool, list[str]]:
     # why: whether the PR opens as a draft, and the outputs that differ; a change that feeds a private-reads check runs the plan checks first
-    diffs: list[str] = []
-    if (repo / "factory/pipeline/snapshot_golden.py").is_file():
-        with ship_rows.sub("golden"):
-            diffs = golden(repo, base)
+    diffs = golden.diffs()
     if run(repo, "make", "-s", "pr-kind").startswith("docs"):
         return False, diffs
     try:
@@ -581,10 +564,15 @@ def ship_steps(repo: Path, args: argparse.Namespace) -> None:
             raise ShipError("the branch has no change against origin/main; nothing to ship")
     with step("checks"):
         checks(repo, base, touched)
-    with step("tests"):
+    with step("tests"), ship_golden.beside(repo, base) as golden:
+
+        def init() -> None:
+            link_and_init(repo, main_checkout(repo))
+            golden.start()  # why: after the links and submodules, which its clone reads, and beside the unit tests
+
         with ship_rows.sub("unit-tests"):
-            ship_tests.unit_tests(repo, base, lambda: link_and_init(repo, main_checkout(repo)))
-        draft, diffs = gate(repo, base)
+            ship_tests.unit_tests(repo, base, init)
+        draft, diffs = gate(repo, golden)
     head = git(repo, "rev-parse", "HEAD")
     with step("push"):
         push(repo, begun.target)
