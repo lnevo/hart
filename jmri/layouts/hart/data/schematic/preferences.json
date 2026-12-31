@@ -185,8 +185,8 @@
    "Lower level, main level and Coke Works",
    "Stage 0 proof, as built"
   ],
-  "date": "2026-12-29",
-  "revision": 25,
+  "date": "2026-12-30",
+  "revision": 26,
   "sheet": "1 of 1",
   "num_px": 6.5,
   "helix_style": "coil",
@@ -371,6 +371,7 @@
    "Coke": 26
   },
   "desk_station_side": {
+   "McKees Rocks": "bottom",
    "Kosmos Cement": "bottom",
    "Calgon Carbon": "bottom",
    "Aristech Chemical": "bottom",
@@ -537,11 +538,20 @@
    "N0006": "C"
   },
   "station_side": {
+   "McKees Rocks": "top",
+   "Kosmos Cement": "bottom",
+   "Calgon Carbon": "bottom",
+   "Aristech Chemical": "bottom",
+   "A. Stucki Co. + Ferrell Gas": "bottom",
+   "Shenango Coke Works": "top"
+  },
+  "_station_side": "Main level (owner, 2026-12-30): McKees Rocks above the band, the others below it. The Layout Editor panel and the CATS desks keep their sides through le_station_side and desk_station_side.",
+  "le_station_side": {
+   "McKees Rocks": "bottom",
    "Kosmos Cement": "top",
    "Calgon Carbon": "top",
    "Aristech Chemical": "top",
-   "A. Stucki Co. + Ferrell Gas": "top",
-   "Shenango Coke Works": "top"
+   "A. Stucki Co. + Ferrell Gas": "top"
   },
   "helix_tag_side": {
    "Main": "below"
