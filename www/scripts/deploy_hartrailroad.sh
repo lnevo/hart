@@ -145,53 +145,70 @@ if [[ -n "$PORTAL" ]]; then
   # why: the job records take their PR, merged and closed from the portal's saved PR list (factory/repo/job_record.py sync) detached; it never slows or fails this run
   [[ -n "$PAGES" ]] || { mkdir -p "$HOME/.cache/hart" && nohup python3 "$REPO/factory/repo/job_record.py" sync >>"$HOME/.cache/hart/jobs-sync.log" 2>&1 </dev/null & } || true
   step_done start
+  cache="$HOME/.cache/hart"
+  known="$cache/deploy_known_hosts"
+  # why: every copy to status/ goes through these two: the login and the host key first, then rsync
+  portal_gate() {
+    need_login "${HART_PORTAL_URL:-https://www.hartrailroad.com/status/}" "copy the portal"
+    step_done login_check
+    if [[ ! -s "$known" ]]; then
+      echo "portal: not uploading, $known is missing or empty; the owner must create it with the deploy server's host key line" >&2
+      exit 1
+    fi
+  }
+  # why: the host key is checked against a file the owner makes (the server's line from ~/.ssh/known_hosts), so ssh
+  # never adds a key on its own (the "Permanently added" warning) and a changed key stops the copy
+  portal_rsync() { "$RSYNC" -az -e "ssh -o UserKnownHostsFile=$known -o StrictHostKeyChecking=yes" "$@"; }
+  # why: nothing under data/ is sent with the pages, and --delete never reaches it
+  portal_send_pages() {
+    portal_rsync --delete --exclude='/data/' --filter='P /data/' "$WORK/status/" "${DEST}status/"
+    step_done upload_pages
+  }
   # why: D1220-2b96 A; the minute build is skipped while its watched inputs are unchanged and the last build is under
-  # 3 minutes old (factory/agent/portal_skip.py); only its exit 3 skips, a crash builds
+  # 3 minutes old (factory/agent/portal_skip.py); only its exits 3 and 4 skip, a crash builds
   if [[ -z "$PAGES" ]]; then
     skip_rc=0
     skip_line="$(python3 "$REPO/factory/agent/portal_skip.py" check --repo "$REPO")" || skip_rc=$?
     [[ -z "$skip_line" ]] || echo "$skip_line"
-    [[ "$skip_rc" -eq 0 || "$skip_rc" -eq 3 ]] || echo "portal: skip check exit $skip_rc, building"
     step_done inputs
-    [[ "$skip_rc" -ne 3 ]] || exit 0
+    case "$skip_rc" in
+      0) ;;
+      3|4)
+        # why: a skipped minute still logs its host-load sample, detached: the Windows box can take 40 s to answer,
+        # and a run that waited for it made the next minute's run skip too
+        python3 "$REPO/factory/agent/portal_skip.py" sample --repo "$REPO" </dev/null &
+        if [[ "$skip_rc" -eq 4 ]]; then
+          # why: the network data is a plain copy of a file the network project writes every 5 minutes
+          portal_gate
+          portal_rsync --chmod=F644 "${HART_NETDATA:-$HOME/dev/net/out/netdata.json}" "${DEST}status/data/netdata.json"
+          step_done upload_network
+          python3 "$REPO/factory/agent/portal_skip.py" done --repo "$REPO" || true
+        fi
+        exit 0 ;;
+      *) echo "portal: skip check exit $skip_rc, building" ;;
+    esac
   fi
   WORK="$(mktemp -d)"
   python3 "$REPO/factory/status/build.py" "$WORK/status"
   chmod -R u+rwX,go+rX,go-w "$WORK/status"
   step_done build
-  need_login "${HART_PORTAL_URL:-https://www.hartrailroad.com/status/}" "copy the portal"
-  step_done login_check
-  cache="$HOME/.cache/hart"
-  # why: the cron sends data/*.json and, when the pages changed since the last upload, the pages too, so the data and
-  # the pages that read it never come from two builds. Every build logs a host-load sample, so its data is always new
-  pages_now=""
-  pages_last="$cache/portal-pages-upload.sha256"
-  if [[ -z "$PAGES" ]]; then
-    [[ -d "$WORK/status/data" ]] || { echo "portal: not uploading, the build made no data/ folder" >&2; exit 1; }
-    pages_now="$(cd "$WORK/status" && find . -path ./data -prune -o -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum | shasum | cut -d' ' -f1)"
-    step_done hash
-  fi
-  # why: the host key is checked against a file the owner makes (the server's line from ~/.ssh/known_hosts), so ssh
-  # never adds a key on its own (the "Permanently added" warning) and a changed key stops the copy
-  known="$cache/deploy_known_hosts"
-  if [[ ! -s "$known" ]]; then
-    echo "portal: not uploading, $known is missing or empty; the owner must create it with the deploy server's host key line" >&2
-    exit 1
-  fi
+  portal_gate
   if [[ -n "$PAGES" ]]; then
-    # why: the pages and the cron's data stay apart: nothing under data/ is sent, and --delete never reaches it
-    "$RSYNC" -az --delete --exclude='/data/' --filter='P /data/' -e "ssh -o UserKnownHostsFile=$known -o StrictHostKeyChecking=yes" "$WORK/status/" "${DEST}status/"
-    step_done upload_pages
+    portal_send_pages
     exit 0
   fi
-  if [[ -n "$pages_now" ]] && ! { [[ -f "$pages_last" ]] && [[ "$(cat "$pages_last")" == "$pages_now" ]]; }; then
-    # why: pages first, so a page that reads a new data field is live before the data that has it
-    "$RSYNC" -az --delete --exclude='/data/' --filter='P /data/' -e "ssh -o UserKnownHostsFile=$known -o StrictHostKeyChecking=yes" "$WORK/status/" "${DEST}status/"
-    step_done upload_pages
-    mkdir -p "$cache" && echo "$pages_now" >"$pages_last.new" && mv "$pages_last.new" "$pages_last"
+  [[ -d "$WORK/status/data" ]] || { echo "portal: not uploading, the build made no data/ folder" >&2; exit 1; }
+  # why: when the pages changed since the last upload they go up before the data, so a page that reads a new data field
+  # is live before the data that has it. The data goes up every time: each build adds a host-load sample
+  pages_now="$(cd "$WORK/status" && find . -path ./data -prune -o -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum | shasum | cut -d' ' -f1)"
+  pages_last="$cache/portal-pages-upload.sha256"
+  step_done hash
+  if [[ "$(cat "$pages_last" 2>/dev/null)" != "$pages_now" ]]; then
+    portal_send_pages
+    echo "$pages_now" >"$pages_last.new" && mv "$pages_last.new" "$pages_last"
   fi
   # why: the include list sends data/*.json only; the excluded rest of status/data/ on the server is not deleted
-  "$RSYNC" -az --delete --include='*.json' --exclude='*' -e "ssh -o UserKnownHostsFile=$known -o StrictHostKeyChecking=yes" "$WORK/status/data/" "${DEST}status/data/"
+  portal_rsync --delete --include='*.json' --exclude='*' "$WORK/status/data/" "${DEST}status/data/"
   step_done upload
   python3 "$REPO/factory/agent/portal_skip.py" done --repo "$REPO" || true
   exit 0

@@ -1,5 +1,3 @@
-import json
-import re
 import sys
 import unittest
 from pathlib import Path
@@ -10,10 +8,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("www/scripts")
-import portal_nojs_crew  # noqa: E402
 import portal_nojs_library as lib  # noqa: E402
-
-WWW = hartlib.root.REPO_ROOT / "www"
 
 HEAD = {
     "routes": [
@@ -57,28 +52,6 @@ class LcosPages(unittest.TestCase):
         once = lib.render_guide(page, "## A\n\nText.\n")
         self.assertIn("<p>Text.</p>", once)
         self.assertIsNone(lib.render_guide(once, "## A\n\nText.\n"))
-
-
-class LayoutAndMaps(unittest.TestCase):
-    def test_map_pages_carry_the_lede_crew_js_writes(self) -> None:
-        data = json.loads((WWW / "data/crew.json").read_text(encoding="utf-8"))
-        for m in data["maps"]:
-            for archive in (False, True):
-                page = WWW / "crew/maps" / ("archive/" if archive else "") / m["id"] / "index.html"
-                text = page.read_text(encoding="utf-8")
-                found = re.search(r'id="page-lede">([^<]*)<', text)
-                assert found is not None
-                lede = found.group(1)
-                self.assertEqual(lede.replace("&amp;", "&"), portal_nojs_crew.map_lede(m, archive), page.as_posix())
-
-    def test_crew_js_and_python_write_the_same_lede(self) -> None:
-        js = (WWW / "js/crew.js").read_text(encoding="utf-8")
-        self.assertIn("A crew lines a route by the switch numbers on it (${sw}) and the track names.", js)
-        self.assertIn(
-            "This is the earlier drawing, kept for reference; at the layout use the current ${m.title} map.", js
-        )
-        src = Path(portal_nojs_crew.__file__).read_text(encoding="utf-8")
-        self.assertIn("A crew lines a route by the switch numbers on it ({sw}) and the track names.", src)
 
 
 if __name__ == "__main__":

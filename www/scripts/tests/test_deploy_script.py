@@ -310,6 +310,9 @@ exit 1
         self.addCleanup(os.environ.pop, "HART_RSYNC", None)
         os.environ["HART_PORTAL_NO_SAMPLE"] = "1"  # why: the skip's host-load sample would probe the real hosts
         self.addCleanup(os.environ.pop, "HART_PORTAL_NO_SAMPLE", None)
+        netdata = self.tmp / "netdata.json"
+        os.environ["HART_NETDATA"] = str(netdata)
+        self.addCleanup(os.environ.pop, "HART_NETDATA", None)
         first = self.deploy("--portal")
         self.assertEqual(first.returncode, 0, first.stderr)
         self.assertIn("portal: step build ", first.stdout)
@@ -319,6 +322,13 @@ exit 1
         self.assertIn("build skipped this minute", second.stdout)
         self.assertNotIn("portal: step build ", second.stdout)
         self.assertEqual(sent, len(self.network()))
+        netdata.write_text("{}")  # why: the network data alone changed, so that file goes up and nothing is built
+        for uploads in (1, 0):
+            sent = len(self.network())
+            third = self.deploy("--portal")
+            self.assertEqual(third.returncode, 0, third.stderr)
+            self.assertNotIn("portal: step build ", third.stdout)
+            self.assertEqual(uploads, sum(f"{netdata} " in line for line in self.network()[sent:]))
 
     def local_rsync(self) -> None:
         # why: the real rsync runs with the ssh option dropped and the server mapped to self.tmp/server
@@ -385,7 +395,6 @@ exit 1
         )
         self.assertEqual((self.tmp / "server/status/index.html").read_text(), "x")
         self.assertEqual((self.tmp / "server/status/data/work.json").read_text(), "old")
-        self.assertFalse((self.cache / "portal-upload.sha256").exists())
         self.assertIn("portal: step upload_pages ", done.stdout)
 
     def test_portal_pages_checks_the_login_and_the_host_key_before_any_upload(self):
@@ -543,9 +552,9 @@ exit 1
     def rsyncs(self) -> list[str]:
         return [line for line in self.network() if line.startswith("rsync")]
 
-    def test_portal_uploads_only_what_changed_and_probes_the_login_every_run(self):
+    def test_portal_sends_the_pages_only_when_changed_and_probes_the_login_every_run(self):
         self.portal_stubs()
-        data_hash = self.cache / "portal-upload.sha256"
+        pages_hash = self.cache / "portal-pages-upload.sha256"
 
         def run() -> list[str]:
             (self.tmp / "network.log").unlink(missing_ok=True)
@@ -555,24 +564,18 @@ exit 1
 
         self.assertEqual(len(run()), 2)  # why: the pages, then the data
         self.assertEqual(self.done.returncode, 0, self.done.stderr)
-        first = data_hash.read_text()
+        first = pages_hash.read_text()
         self.assertEqual(len(first.strip()), 40)  # why: shasum, a SHA-1 hex digest
-        self.assertEqual([], run())
-        self.assertIn("portal: unchanged since the last upload, no upload", self.done.stdout)
-        (self.tmp / "payload").write_text("two")
         (data,) = run()
         self.assertIn("--include=*.json", data)
-        self.assertNotEqual(data_hash.read_text(), first)
         stub = self.repo / "factory/status/build.py"
         stub.write_text(stub.read_text().replace("write_text('x')", "write_text('y')"))
-        pages, data = run()  # why: a changed page goes up before the data, though the data is the same
+        pages, data = run()  # why: a changed page goes up before the data
         self.assertIn("--exclude=/data/", pages)
         self.assertIn("--include=*.json", data)
+        self.assertNotEqual(pages_hash.read_text(), first)
         self.portal_stubs(status="200")
-        (self.repo / "factory/status/build.py").write_text(
-            stub.read_text().replace("write_text('x')", "write_text('y')")
-        )
-        self.assertEqual([], run())  # why: nothing changed, and the open portal is still refused
+        self.assertEqual([], run())  # why: an open portal is refused
         self.assertEqual(self.done.returncode, 1)
         self.assertIn("answered 200", self.done.stderr)
 
@@ -580,7 +583,7 @@ exit 1
         self.portal_stubs()
         stand_in(self.bin / "rsync", "#!/bin/sh\nexit 23\n")
         self.assertNotEqual(self.portal_run().returncode, 0)
-        self.assertFalse((self.cache / "portal-upload.sha256").exists())
+        self.assertFalse((self.cache / "portal-pages-upload.sha256").exists())
 
     def test_portal_without_the_known_hosts_file_refuses_the_upload(self):
         self.portal_stubs(known=False)

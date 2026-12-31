@@ -26,6 +26,7 @@ from context_monitor import read_dict  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 STATE = "portal-inputs.json"  # why: triage of #2928 finding 8; in the shared cache of --repo, as step timings
 SKIP = 3  # why: the exit that tells deploy_hartrailroad.sh --portal to skip the build this minute
+NETWORK = 4  # why: the exit that tells it to send the network data alone, which the build only copies
 # why: under the portal's 5-minute stale mark (ADR-040 point 5); GitHub's PR states, host load and the layout lamps
 # why: are read live and seen by no input below, so a build runs at least this often
 MAX_AGE_S = 180
@@ -55,7 +56,7 @@ def watched() -> dict[str, list[Path]]:
     }
 
 
-# why: work.py logs a host-load sample each minute (check() logs it on a skip), so sample lines are no input
+# why: work.py logs a host-load sample each minute (the sample command does on a skip), so sample lines are no input
 SAMPLE = '"kind": "sample"'
 
 
@@ -119,14 +120,14 @@ def max_age() -> float:
         return MAX_AGE_S
 
 
-def check(
-    repo: Path, state: Path, now: float, git: Run = run_git, sample: Callable[[Path], None] | None = None
-) -> tuple[int, str]:
-    # why: exit SKIP only when the last recorded build saw the same inputs and is under max_age(); any doubt builds
+def check(repo: Path, state: Path, now: float, git: Run = run_git) -> tuple[int, str]:
+    # why: SKIP or NETWORK only when the last recorded build saw the same inputs, or all but the network data, and is
+    # why: under max_age(); any doubt builds
     pending = state.with_name(state.name + ".pending")
     pending.unlink(missing_ok=True)  # why: done() then records only this run's inputs, never an earlier run's
     try:
-        inputs = fingerprint(repo, watched(), git)
+        files = watched()
+        inputs = fingerprint(repo, files, git)
     except (OSError, subprocess.SubprocessError) as err:
         return 0, f"portal: inputs not read ({err}); building"
     try:
@@ -134,21 +135,21 @@ def check(
     except OSError as err:
         return 0, f"portal: inputs not saved ({err}); building"
     last = read_state(state)
-    if last is None or last["inputs"] != inputs:
+    if last is None or not 0 <= now - float(last["at"]) < max_age():
         return 0, ""
-    age = now - float(last["at"])
-    if age < 0 or age >= max_age():
-        return 0, ""
-    line = f"portal: inputs unchanged since the build {round(age)} s ago, build skipped this minute"
-    try:
-        (sample or log_sample)(repo)
-    except (OSError, ImportError, subprocess.SubprocessError) as err:
-        line += f" (host-load sample not written: {err})"
-    return SKIP, line
+    changed = {name for name in inputs if inputs[name] != last["inputs"].get(name)}
+    ago = f"the build {round(now - float(last['at']))} s ago"
+    if not changed:
+        return SKIP, f"portal: inputs unchanged since {ago}, build skipped this minute"
+    if changed == {"netdata"} and files["netdata"][0].is_file():
+        # why: the last build's time stays, so the next one is due when it was
+        pending.write_text(json.dumps({"at": last["at"], "inputs": inputs}), encoding="utf-8")
+        return NETWORK, f"portal: only the network data changed since {ago}, build skipped this minute"
+    return 0, ""
 
 
 def done(state: Path) -> str:
-    # why: after a good upload (or none needed): the inputs check saved before that build become the last build's
+    # why: after a good upload: the inputs check saved before it become the last build's
     pending = state.with_name(state.name + ".pending")
     if read_state(pending) is None:
         return "portal: no saved inputs to record"
@@ -158,18 +159,21 @@ def done(state: Path) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    ap.add_argument("cmd", choices=("check", "done"))
+    ap.add_argument("cmd", choices=("check", "done", "sample"))
     ap.add_argument("--state", type=Path, default=None, help="default: STATE in the shared cache of --repo")
     ap.add_argument("--repo", type=Path, default=ROOT, help="the checkout the cron builds from (default this one)")
     args = ap.parse_args(argv)
+    if args.cmd == "sample":
+        # why: build.py's --no-sample for a skipped minute; a test sets it so no load probe (an ssh to Windows) runs
+        if os.environ.get(NO_SAMPLE_ENV) != "1":
+            log_sample(args.repo)
+        return 0
     args.state = args.state or paths.cache_dir(STATE, args.repo)
     args.state.parent.mkdir(parents=True, exist_ok=True)
     if args.cmd == "done":
         line, code = done(args.state), 0
     else:
-        # why: build.py's --no-sample for the skip path; a test sets it so no load probe (an ssh to Windows) runs
-        quiet = os.environ.get(NO_SAMPLE_ENV) == "1"
-        code, line = check(args.repo, args.state, time.time(), sample=(lambda _r: None) if quiet else log_sample)
+        code, line = check(args.repo, args.state, time.time())
     if line:
         print(line)
     return code
