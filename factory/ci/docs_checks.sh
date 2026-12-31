@@ -59,7 +59,7 @@ run_lines() {
     check_line "$line" </dev/null || failed+=("${line%% *} (its line would not parse)")
   done 3<<<"$1"
 }
-# DOCS_SKIP: the step names CI's docs path leaves out, the guards the guards job runs (.github/workflows/check.yml, "Quick docs checks").
+# DOCS_SKIP: the step names CI's docs path leaves out, the guards the same step ran before it (.github/workflows/check.yml, "Quick docs checks").
 skip=" ${DOCS_SKIP:-} " kept=""
 unset DOCS_SKIP
 while IFS= read -r line; do [[ "$skip" == *" ${line%% *} "* ]] || kept+="$line"$'\n'; done <<<"$lines"

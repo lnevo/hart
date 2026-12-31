@@ -656,6 +656,16 @@ class IncrementalRuns(unittest.TestCase):
         self.assertEqual(feed.main_tag(reused), "reused")
         self.assertEqual(feed.main_tag([["guards", None, None, "skipped"], shard("success")]), "ran")
         self.assertIsNone(feed.main_tag([["guards", None, None, "success"]]))
+        self.assertEqual(feed.main_tag([["check", None, None, "success"]]), "reused")
+
+    def test_the_one_check_job_keeps_the_name_of_the_job_that_ran_its_path_before(self) -> None:
+        for ran, name in (("Run ./factory/check.sh", "checks"), ("Quick docs checks", "docs-light"), ("", "check")):
+            steps = [
+                {"name": n, "conclusion": "success" if n == ran else "skipped"}
+                for n in ("Run ./factory/check.sh", "Quick docs checks")
+            ]
+            self.assertEqual(feed.job_name({"name": "check", "steps": steps}), name)
+        self.assertEqual(feed.job_name({"name": "guards"}), "guards")
         self.assertIsNone(feed.main_tag([["plan", None, None, "success"]]))
 
 

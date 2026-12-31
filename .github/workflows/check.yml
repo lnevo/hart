@@ -18,38 +18,35 @@ permissions:
 concurrency:
   group: ${{ github.event_name == 'pull_request' && format('check-pr-{0}', github.event.pull_request.number) || format('check-push-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-# The jobs: `guards` runs the cheap static checks (factory/ci/guards.sh); one that fails turns that job red and the other
-# jobs run on; `plan` says which path the change takes; on the full path `checks` runs factory/check.sh, every job;
-# `check`, the required status check, passes only when the guards and `checks` passed. A
-# docs-only change skips `checks`: the `docs-light` job runs its quick checks beside guards, and `check` joins its result.
-# `schematic-warm` (full path, when plan found no schematic cache under the exact key) solves the schematic once
-# before `checks` and saves the cache it restores; it gives no verdict.
-# No job checks the test count: habits is no guard (D1222-21ac). Report cards are no longer scored (D1224-86e7). `pyenv-warm` (a push to main only)
-# saves the installed packages pull requests restore; it is outside `check`'s needs and gives no verdict.
-# A passing run records what it checked (`check` uploads green-tree-v1-<tree>, factory/ci/green_tree.py). A push to
+# The jobs: `check`, the required status check, does everything a pull request needs in one job (owner 2026-12-31: a
+# plan job before it and a verdict job after it cost more waiting for computers than the split saved). It reads which
+# path the change takes, then runs that path's checks: `full` is factory/check.sh with the guards among its jobs, `docs`
+# is the guards and the quick docs checks. Its last checking step fails unless the path's own steps passed, so a run that
+# checked nothing is red. It needs no other job and has no `if:`: GitHub takes a skipped required check as a pass.
+# A passing run records what it checked (it uploads green-tree-v1-<tree>, factory/ci/green_tree.py). A push to
 # main whose tree the merged pull request's run or a push run on main checked on the same base takes the `passed`
-# path: no guards, no checks, no `check` job, only the cache jobs whose keys are missing. A push whose tree no run
+# path: no guards and no checks, only the cache jobs whose keys are missing. A push whose tree no run
 # proved (main moved after the pull request's run, or a direct push) takes the path changed_kind.py gives.
+# `schematic-warm` and `pyenv-warm` (a push to main only) save caches that pull requests restore; they give no verdict.
 jobs:
-  # Docs-only changes (factory/ci/changed_kind.py) run the quick docs checks and skip the full check.sh, the
-  # schematic cache and its hand-off. Every other change takes the full path: every check.sh job. A push to main is judged on
-  # its diff from HEAD^1 the same way, unless it is `passed`.
-  plan:
+  check:
     runs-on: ubuntu-latest
     outputs:
       kind: ${{ steps.kind.outputs.kind }}
-      schematic_hit: ${{ steps.schematic.outputs.cache-hit }}
+      schematic_hit: ${{ steps.schematic-cache.outputs.cache-hit }}
       pr_run: ${{ steps.merged.outputs.run }}
-      green_run: ${{ steps.kind.outputs.green_run }}
-      tree: ${{ steps.kind.outputs.tree }}
       pyenv_hit: ${{ steps.pyenv.outputs.cache-hit }}
+    env:
+      CHECK_BASE: HEAD^1        # the ratchets' base
     steps:
+      # A push first looks up whether its tree passed already, with the few folders that takes; most stop there.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'push'
         env:                    # a fetch that stands still fails and is tried again
           GIT_HTTP_LOW_SPEED_LIMIT: 1000
           GIT_HTTP_LOW_SPEED_TIME: 30
         with:
-          fetch-depth: 2        # a pull request's merge commit and its first parent (the base): the changed paths
+          fetch-depth: 2
           # why: the whole checkout took 7-10 s and this job compares names only. These hold the scripts it runs and what
           # the schematic key below hashes (the root's files always come too); a folder either starts to read goes here
           filter: blob:none
@@ -62,8 +59,6 @@ jobs:
             jmri/build/schematic
             jmri/layouts/hart/data
             jmri/layouts/hart/output
-      # the plugin's files: the schematic cache key this job looks up hashes them (hashFiles, below)
-      - run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills'
       # A push of a merge: the passing pull_request run for the merged pull request's last commit, whose cache
       # artifacts the push run reads (schematic-warm). Only a pull request from this repository counts, never a fork's (the schematic entries are
       # pickles, read back as code). A failed lookup is a warning and leaves the run empty: the push takes its path.
@@ -91,8 +86,9 @@ jobs:
       # A push looks its tree up (factory/ci/green_tree.py lookup): only a `passed:` line takes the passed path. It
       # trusts a record from the merged pull request's run above or from a push run on main, no other run (a branch's
       # run runs that branch's own check.yml); no record, an untrusted one or a failed lookup takes the push's path.
-      - name: What changed
-        id: kind
+      - name: Whether this tree passed already
+        id: green_before
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
           PR_RUN: ${{ steps.merged.outputs.run }}
@@ -100,69 +96,196 @@ jobs:
           PR_NUMBER: ${{ steps.merged.outputs.number }}
         run: |
           set -euo pipefail
-          echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
-          hit=""
-          if [ "$GITHUB_EVENT_NAME" = push ]; then
-            hit="$(python3 factory/ci/green_tree.py lookup --repo "$GITHUB_REPOSITORY" --pr-run "${PR_RUN:-}" \
-              --pr-head "${PR_HEAD:-}" --pr-number "${PR_NUMBER:-}" \
-              --github-output "$GITHUB_OUTPUT")" || hit=""
-          fi
+          hit="$(python3 factory/ci/green_tree.py lookup --repo "$GITHUB_REPOSITORY" --pr-run "${PR_RUN:-}" \
+            --pr-head "${PR_HEAD:-}" --pr-number "${PR_NUMBER:-}")" || hit=""
           case "$hit" in
-            passed:*) line="$hit" ;;
-            *) line="$(git diff -z --no-renames --name-only HEAD^1 HEAD | python3 factory/ci/changed_kind.py -z --compare HEAD^1 --why)" ;;
+            passed:*) echo "line=$hit" >> "$GITHUB_OUTPUT" ;;
+            *) find . -mindepth 1 -delete ;;   # the whole checkout below starts from an empty folder
           esac
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.green_before.outputs.line == ''
+        env:                    # a fetch that stands still fails and is tried again
+          GIT_HTTP_LOW_SPEED_LIMIT: 1000
+          GIT_HTTP_LOW_SPEED_TIME: 30
+        with:
+          fetch-depth: 2        # a pull request's merge commit and its first parent (the base): the changed paths
+      # the plugin's files: checks read them, and the schematic cache key hashes them (hashFiles, below)
+      - run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills'
+      - name: What changed
+        id: kind
+        env:
+          PASSED: ${{ steps.green_before.outputs.line }}
+        run: |
+          set -euo pipefail
+          line="$PASSED"
+          [ -n "$line" ] || line="$(git diff -z --no-renames --name-only HEAD^1 HEAD | python3 factory/ci/changed_kind.py -z --compare HEAD^1 --why)"
           kind="${line%%:*}"
           echo "kind=$kind" >> "$GITHUB_OUTPUT"
           echo "changed paths take the $kind path (${line#*: })"
-      # Whether the schematic cache's exact key exists, looked up without a download: schematic-warm runs on the full
-      # path only when it does not, whatever made it miss (the plugin, the builders or their data changed, the
-      # runner's Python moved, or GitHub evicted the cache). The setup comes after the steps above, so they keep the
-      # runner's own Python. A failed setup or lookup leaves schematic_hit empty, and the warm job runs.
+      # On the passed path the steps from here to the pyenv one only look two caches up, for the jobs below; a failure
+      # there leaves the lookup empty, and those jobs run.
       - id: python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        if: (steps.kind.outputs.kind == 'full' || steps.kind.outputs.kind == 'passed')
-        continue-on-error: true
+        continue-on-error: ${{ steps.kind.outputs.kind == 'passed' }}
         with:
           python-version-file: .python-version
       - name: hart-python on PATH (the shebangs' Python)
-        if: (steps.kind.outputs.kind == 'full' || steps.kind.outputs.kind == 'passed') && steps.python.outcome == 'success'
         run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
       - name: Plugin pin
         id: pin
-        if: (steps.kind.outputs.kind == 'full' || steps.kind.outputs.kind == 'passed') && steps.python.outcome == 'success'
-        continue-on-error: true
         run: echo "pin=$(git rev-parse HEAD:external/model-railroad-skills)" >> "$GITHUB_OUTPUT"
-      - id: schematic
-        if: (steps.kind.outputs.kind == 'full' || steps.kind.outputs.kind == 'passed') && steps.pin.outcome == 'success'
-        continue-on-error: true
+      # The schematic plugin's cache (factory/check.sh sets SCHEMATIC_CACHE to this folder). Each entry in it is keyed on
+      # everything its solve reads, so an old one is never used for changed inputs; this key only decides when a run
+      # saves a new copy (the plugin, the builders or their data changed). It starts with the plugin pin, so a run
+      # restores a cache solved with its own plugin first, and main's latest (another pin) only when none is.
+      # why: the key holds the exact Python version. Each entry is keyed on sys.version too, so a runner's Python
+      # patch bump (3.15.2 to 3.15.3, the floating .python-version) made every entry of an old cache a miss while the
+      # key still hit and was never saved again: seven jobs then solved the same sheet cold at once (215-480 s each,
+      # in pairs that finish together) in every pull request run for days.
+      - id: schematic-cache
+        if: steps.kind.outputs.kind != 'docs'
+        continue-on-error: ${{ steps.kind.outputs.kind == 'passed' }}
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/hart/schematic
           key: schematic-py${{ steps.python.outputs.python-version }}-${{ steps.pin.outputs.pin }}-${{ hashFiles('external/model-railroad-skills/plugins/schematic-maps/schematic/**', 'jmri/build/schematic/**', 'jmri/layouts/hart/data/**', 'jmri/layouts/hart/output/tables.xml') }}
-          lookup-only: true
-      # Whether pyenv-warm's key (the installed packages) exists: it then has nothing to save and skips. A failed
-      # lookup leaves pyenv_hit empty, and the job runs.
+          restore-keys: |
+            schematic-py${{ steps.python.outputs.python-version }}-${{ steps.pin.outputs.pin }}-
+            schematic-py${{ steps.python.outputs.python-version }}-
+          lookup-only: ${{ steps.kind.outputs.kind == 'passed' }}
+      # The installed packages pyenv-warm saves on each push (the same requirements file), restored only. The install
+      # below still runs, so every package is at its pin.
       - id: pyenv
-        if: github.event_name == 'push' && steps.python.outcome == 'success'
-        continue-on-error: true
+        continue-on-error: ${{ steps.kind.outputs.kind == 'passed' }}
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ${{ env.pythonLocation }}/lib/python*/site-packages
             ${{ env.pythonLocation }}/bin
           key: pyenv-report-cards-mypy-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt') }}
-          lookup-only: true
-  # One cold solve per run (lane JOB14 of wiki/projects/test-cleanup.md): when plan found no cache
-  # under the exact key, this job restores the nearest one, adds a merged pull request's entries on a push, solves the
-  # sheet once with the panels pipeline in --check mode and saves the cache under the exact key; `checks` then
-  # restores it whole. `checks` runs when this job is skipped or fails (!cancelled()) and warms its own copy on a miss;
-  # continue-on-error keeps a failure out of the run's conclusion, which tools/hosts/deploy/ci_pass.py reads.
+          lookup-only: ${{ steps.kind.outputs.kind == 'passed' }}
+      # The checks import openpyxl (wiring), Pillow (layout-index) and pypdf (public-text), at requirements.txt's pins
+      # (-c), and run ruff and mypy at the versions it pins, read the way the checks do (no pin fails the step).
+      - name: Packages
+        id: pins
+        if: steps.kind.outputs.kind != 'passed'
+        run: |
+          set -euo pipefail
+          ruff="$(python3 factory/audit/check_ruff.py --pin)"
+          mypy="$(python3 -c 'import sys; sys.path.insert(0, "factory/audit"); from pathlib import Path; import check_mypy; print(check_mypy.pinned_version(Path(".")))')"
+          echo "mypy=$mypy" >> "$GITHUB_OUTPUT"
+          pip install --disable-pip-version-check -c requirements.txt openpyxl pillow pypdf "$ruff" "mypy==$mypy"
+      # mypy's cache folder (check_mypy.run_batch's --cache-dir; paths.cache_dir puts it in .cache/hart of the
+      # checkout). mypy checks each cached entry against the file's hash, so a stale entry is never used; the key
+      # holds the pinned mypy version, which changes the cache format. Push and scheduled runs save it under main's
+      # ref; a pull request only restores it.
+      - if: steps.kind.outputs.kind == 'full' && github.event_name != 'pull_request'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/hart/mypy
+          key: mypy-${{ runner.os }}-${{ steps.pins.outputs.mypy }}-${{ github.sha }}
+          restore-keys: |
+            mypy-${{ runner.os }}-${{ steps.pins.outputs.mypy }}-
+      - if: steps.kind.outputs.kind == 'full' && github.event_name == 'pull_request'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/hart/mypy
+          key: mypy-${{ runner.os }}-${{ steps.pins.outputs.mypy }}-
+          restore-keys: |
+            mypy-${{ runner.os }}-${{ steps.pins.outputs.mypy }}-
+      # When the exact key missed, the sheet is solved once before check.sh, whose parallel jobs would each solve it cold
+      # at once (12-34 min runs with a new pin), and saved for the next run. The panels pipeline in --check mode runs one
+      # step after another (the first solves, the rest read the cache). Its verdict is not this step's: check.sh runs the
+      # same checks. A warm-up that stopped part way is not saved: under the exact key it would hit in every later run.
+      - name: Schematic cache from the merged pull request
+        if: github.event_name == 'push' && steps.kind.outputs.kind == 'full' && steps.schematic-cache.outputs.cache-hit != 'true' && steps.merged.outputs.run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ steps.merged.outputs.run }}
+        run: bash factory/ci/merged_schematic_cache.sh
+      - name: Warm the schematic cache when its exact key missed
+        id: warm
+        if: steps.kind.outputs.kind == 'full' && steps.schematic-cache.outputs.cache-hit != 'true'
+        env:
+          SCHEMATIC_REQUIRED: "1"
+          SCHEMATIC_CACHE: ${{ github.workspace }}/.cache/hart/schematic
+        run: bash factory/ci/warm_schematic_cache.sh
+      - name: Save the schematic cache under its exact key
+        if: steps.warm.outputs.ok == 'true'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/hart/schematic
+          key: ${{ steps.schematic-cache.outputs.cache-primary-key }}
+      # Every queued job runs, the guards among them, with no state from another run.
+      - id: full
+        if: steps.kind.outputs.kind == 'full'
+        run: ./factory/check.sh
+        env:
+          SCHEMATIC_REQUIRED: "1"
+          CHECK_GUARDS: pool
+          # the public text check reads the files a pull request or its merge changes; empty on any other push: every tracked file
+          HART_PUBLIC_TEXT_BASE: ${{ (github.event_name == 'pull_request' || steps.merged.outputs.run != '') && 'HEAD^1' || '' }}
+      - name: Quick docs checks
+        id: docs
+        if: steps.kind.outputs.kind == 'docs'
+        env:
+          HART_PUBLIC_TEXT_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
+        # every guard, then the docs list without the guards it names too
+        run: |
+          set -euo pipefail
+          bash factory/ci/guards.sh
+          DOCS_SKIP="$(bash factory/ci/guards.sh --names elsewhere | paste -sd' ' -)" bash factory/ci/docs_checks.sh
+      - name: The path's checks ran and passed
+        env:
+          KIND: ${{ steps.kind.outputs.kind }}
+          FULL: ${{ steps.full.outcome }}
+          DOCS: ${{ steps.docs.outcome }}
+        run: |
+          case "$GITHUB_EVENT_NAME:$KIND:$FULL:$DOCS" in
+            *:full:success:skipped) echo "the full path: check.sh passed" ;;
+            *:docs:skipped:success) echo "the docs path: the guards and the quick docs checks passed" ;;
+            push:passed:skipped:skipped) echo "the passed path: an earlier run passed this tree on this base" ;;
+            *) echo "::error::not a pass: $GITHUB_EVENT_NAME, path '$KIND', check.sh $FULL, docs checks $DOCS"; exit 1 ;;
+          esac
+      # The green record (factory/ci/green_tree.py record): this tree passed on this base, and on which path. A push of
+      # the same tree on the same base reads it and runs no checks. After the verdict step, so a red or cancelled run
+      # never records; a run on the passed path and a fork's run record nothing.
+      - name: Record this tree as passed
+        id: green
+        if: success() && steps.kind.outputs.kind != 'passed' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+        env:
+          KIND: ${{ steps.kind.outputs.kind }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          python3 factory/ci/green_tree.py record --kind "$KIND" --run-id "$GITHUB_RUN_ID" \
+            --event "$GITHUB_EVENT_NAME" --run-attempt "$GITHUB_RUN_ATTEMPT" --pr-number "${PR_NUMBER:-0}" \
+            --out "$RUNNER_TEMP/green-tree.json" --github-output "$GITHUB_OUTPUT"
+      - if: steps.green.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.green.outputs.name }}
+          path: ${{ runner.temp }}/green-tree.json
+          retention-days: 7
+          overwrite: true
+      - name: Hand the schematic cache to the push run of the merge
+        if: steps.kind.outputs.kind == 'full' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: schematic-cache
+          path: .cache/hart/schematic/*.pickle
+          include-hidden-files: true
+          retention-days: 7
+          overwrite: true       # a re-run of the job uploads it again
+          if-no-files-found: warn
+  # After a push on the `passed` path, which solved nothing: saves the schematic cache under main's ref when its exact key
+  # is missing, for the pull requests after it. continue-on-error keeps a failure out of the run's conclusion, which
+  # tools/hosts/deploy/ci_pass.py reads.
   schematic-warm:
-    needs: plan
-    if: (needs.plan.outputs.kind == 'full' || needs.plan.outputs.kind == 'passed') && needs.plan.outputs.schematic_hit != 'true'
+    needs: check
+    if: needs.check.outputs.kind == 'passed' && needs.check.outputs.schematic_hit != 'true'
     runs-on: ubuntu-latest
     continue-on-error: true
-    # why: `checks` waits for this job; a cold solve took 171-480 s, so a stall costs at most 15 minutes
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -190,15 +313,6 @@ jobs:
       - name: Plugin pin
         id: pin
         run: echo "pin=$(git rev-parse HEAD:external/model-railroad-skills)" >> "$GITHUB_OUTPUT"
-      # The schematic plugin's cache. Each entry in it is keyed on everything its solve reads, so an old one is never
-      # used for changed inputs; this key only decides when a run saves a new copy (the plugin, the builders or their
-      # data changed). The key starts with the plugin pin, so a run restores a cache solved with its own plugin first,
-      # and main's latest (another pin) only when none is. This job is the one that saves it (one save per key), and
-      # only after a passing warm-up (the save step below).
-      # why: the key holds the exact Python version. Each entry is keyed on sys.version too, so a runner's Python
-      # patch bump (3.15.2 to 3.15.3, the floating .python-version) made every entry of an old cache a miss while the
-      # key still hit and was never saved again: seven jobs then solved the same sheet cold at once (215-480 s each,
-      # in pairs that finish together) in every pull request run for days.
       - id: schematic-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -207,108 +321,36 @@ jobs:
           restore-keys: |
             schematic-py${{ steps.python.outputs.python-version }}-${{ steps.pin.outputs.pin }}-
             schematic-py${{ steps.python.outputs.python-version }}-
-      # A push run cannot restore a pull request run's cache (GitHub keeps each cache to its own ref), so the push
-      # of a merge solved again what the pull request's run had just solved (408 s, then 406 s). The pull request
-      # run hands its cache folder on as an artifact (schematic-cache, the last step of `checks`), and the push
-      # run adds the entries of the merged pull request's run (plan found it) to the ones restored above. Each entry
-      # is keyed on its inputs, so one solved from other inputs is never read. Without that run (a direct push, a
-      # fork, an expired artifact) the run solves as before.
+      # A push run cannot restore a pull request run's cache (GitHub keeps each cache to its own ref), so the pull
+      # request's run hands its cache folder on as an artifact (the last step of `check`) and this one adds its entries to
+      # the ones restored above. Without that run (a direct push, a fork, an expired artifact) it solves as before.
       - name: Schematic cache from the merged pull request
-        if: github.event_name == 'push' && steps.schematic-cache.outputs.cache-hit != 'true' && needs.plan.outputs.pr_run != ''
+        if: steps.schematic-cache.outputs.cache-hit != 'true' && needs.check.outputs.pr_run != ''
         env:
           GH_TOKEN: ${{ github.token }}
-          RUN: ${{ needs.plan.outputs.pr_run }}
-        run: |
-          set -euo pipefail
-          got="$(mktemp -d)"
-          if ! gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n schematic-cache -D "$got"; then
-            echo "run $RUN: no schematic-cache artifact to download: only the cache restored above"
-            exit 0
-          fi
-          dir="$GITHUB_WORKSPACE/.cache/hart/schematic"
-          mkdir -p "$dir"
-          chmod 700 "$dir"
-          find "$got" -maxdepth 1 -type f -name '*.pickle' -exec cp -f {} "$dir"/ \;
-          echo "added $(find "$dir" -maxdepth 1 -type f -name '*.pickle' | wc -l) entries in all after run $RUN"
-      # The panels pipeline in --check mode solves the sheet once, one step after another (the first step solves, the
-      # rest read the cache). Its verdict is not this job's: `checks` runs the same checks.
+          RUN: ${{ needs.check.outputs.pr_run }}
+        run: bash factory/ci/merged_schematic_cache.sh
       - name: Warm the schematic cache when its exact key missed
         id: warm
         if: steps.schematic-cache.outputs.cache-hit != 'true'
         env:
           SCHEMATIC_REQUIRED: "1"
           SCHEMATIC_CACHE: ${{ github.workspace }}/.cache/hart/schematic
-        run: |
-          start=$SECONDS
-          ok=true
-          bash jmri/build/schematic/build_panels.sh --check > /tmp/warm.log 2>&1 || { ok=false; echo "panels --check reported stale or failed steps; check.sh reports them; the cache is not saved"; }
-          grep -E '^== |: (ok|FAILED)' /tmp/warm.log || true
-          echo "cache warmed in $((SECONDS - start)) s: $(find .cache/hart/schematic -name '*.pickle' | wc -l) entries"
-          echo "ok=$ok" >> "$GITHUB_OUTPUT"
-      # why: a warm-up that stopped part way leaves a partial cache. Saved under the exact key, it would hit in every
-      # later run with these inputs, plan would skip this job and `checks` its warm step, and the missing entries
-      # would be solved cold in each run. After a failed warm-up nothing is saved, and `checks` warms its own copy.
+        run: bash factory/ci/warm_schematic_cache.sh
       - name: Save the schematic cache under its exact key
         if: steps.warm.outputs.ok == 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/hart/schematic
           key: ${{ steps.schematic-cache.outputs.cache-primary-key }}
-  # The guards. One that fails turns this job red, with the guard named in its log; the other jobs run on, and `check`
-  # (always()) reports red once they end. `checks` leaves the guards out (CHECK_GUARDS=elsewhere). All but ruff run on
-  # the runner's own Python. A `passed` push skips them.
-  guards:
-    needs: plan
-    if: needs.plan.outputs.kind != 'passed'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    env:
-      CHECK_BASE: HEAD^1    # the ratchets' base, as in `checks`
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        env:                    # a fetch that stands still fails and is tried again
-          GIT_HTTP_LOW_SPEED_LIMIT: 1000
-          GIT_HTTP_LOW_SPEED_TIME: 30
-        with:
-          fetch-depth: 2
-      - run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills'
-      - id: python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version-file: .python-version
-      - name: hart-python on PATH (the shebangs' Python)
-        run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
-      - run: |
-          set -euo pipefail
-          pin="$(python3 factory/audit/check_ruff.py --pin)"
-          pip install --disable-pip-version-check "$pin"
-      - id: guards
-        run: bash factory/ci/guards.sh
-      # The guards run on the PR merged with main only when no run passed them on that same merged tree
-      # (owner 12-20 Q4). A fork's run uploads none.
-      - name: The tree the guards passed
-        id: guarded
-        if: success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        run: |
-          set -euo pipefail
-          git rev-parse 'HEAD^{tree}' > "$RUNNER_TEMP/guards-tree"
-          echo "tree=$(cat "$RUNNER_TEMP/guards-tree")" >> "$GITHUB_OUTPUT"
-      - if: steps.guarded.outcome == 'success'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: guards-tree-${{ steps.guarded.outputs.tree }}
-          path: ${{ runner.temp }}/guards-tree
-          retention-days: 7
-          overwrite: true
-  # A push to main saves the installed packages that checks, schematic-warm and docs-light restore, under main's
-  # ref, the one scope every pull request can read. Not in `check`'s needs, and continue-on-error: a failure here
+  # A push to main saves the installed packages that check and schematic-warm restore, under main's
+  # ref, the one scope every pull request can read. It is continue-on-error: a failure here
   # costs the next runs a full pip install, never a red run on main. The key keeps its old name (pyenv-report-cards-mypy-):
   # a new name would start every cache cold. Report cards are no longer scored (D1224-86e7); the job once also filled
   # the report cards' per-file cache.
   pyenv-warm:
-    needs: plan
-    if: ${{ !cancelled() && github.event_name == 'push' && needs.plan.outputs.pyenv_hit != 'true' }}
+    needs: check
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.check.outputs.pyenv_hit != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     continue-on-error: true
@@ -336,234 +378,18 @@ jobs:
           pin="$(python3 factory/audit/check_ruff.py --pin)"
           pip install "$pin"
           echo "pin=$pin" >> "$GITHUB_OUTPUT"
-      # mypy at its pin, for `checks`, which restores this job's installed packages (the download took 3 s).
+      # mypy at its pin, for `check`, which restores this job's installed packages (the download took 3 s).
       # The cache's post step saves after this install; "-mypy" in the key starts a copy that holds it (a key that
       # exists is never saved again), and the pin in requirements.txt is in the key's hash.
       - run: |
           set -euo pipefail
           v="$(python3 -c 'import sys; sys.path.insert(0, "factory/audit"); from pathlib import Path; import check_mypy; print(check_mypy.pinned_version(Path(".")))')"
           pip install "mypy==$v"
-  checks:
-    # after schematic-warm, and also when it was skipped or failed (!cancelled()); a cancelled run (a newer push)
-    # starts no checks, a failed guard does not stop them. The name `checks`: the build times page reads it
-    needs: [plan, schematic-warm]
-    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.kind == 'full' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        env:                    # a fetch that stands still fails and is tried again
-          GIT_HTTP_LOW_SPEED_LIMIT: 1000
-          GIT_HTTP_LOW_SPEED_TIME: 30
-        with:
-          fetch-depth: 2
-      - run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills'
-      - id: python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version-file: .python-version
-      - name: hart-python on PATH (the shebangs' Python)
-        run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
-      # The installed packages pyenv-warm saves on each push (the same requirements file), restored only. The installs
-      # below still run, so every pinned package is at its pin; mypy comes on top. The steps import openpyxl (wiring),
-      # Pillow (layout-index) and pypdf (public-text), at requirements.txt's pins (-c).
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ${{ env.pythonLocation }}/lib/python*/site-packages
-            ${{ env.pythonLocation }}/bin
-          key: pyenv-report-cards-mypy-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt') }}
-      - run: pip install -c requirements.txt openpyxl pillow pypdf
-      # ruff for check.sh's pyflakes job, at the version requirements.txt pins (check_ruff.py --pin reads it the way
-      # the check does, and fails the step when there is no pin)
-      - run: |
-          set -euo pipefail
-          pin="$(python3 factory/audit/check_ruff.py --pin)"
-          pip install "$pin"
-      # mypy for check.sh's mypy job, at the version requirements.txt pins
-      - id: mypy
-        run: |
-          set -euo pipefail
-          v="$(python3 -c 'import sys; sys.path.insert(0, "factory/audit"); from pathlib import Path; import check_mypy; print(check_mypy.pinned_version(Path(".")))')"
-          echo "version=$v" >> "$GITHUB_OUTPUT"
-          pip install "mypy==$v"
-      # mypy's cache folder (check_mypy.run_batch's --cache-dir; paths.cache_dir puts it in .cache/hart of the
-      # checkout). mypy checks each cached entry against the file's hash, so a stale entry is never used; the key
-      # holds the pinned mypy version, which changes the cache format. Push and scheduled runs save it under main's
-      # ref; a pull request only restores it.
-      - if: github.event_name != 'pull_request'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .cache/hart/mypy
-          key: mypy-${{ runner.os }}-${{ steps.mypy.outputs.version }}-${{ github.sha }}
-          restore-keys: |
-            mypy-${{ runner.os }}-${{ steps.mypy.outputs.version }}-
-      - if: github.event_name == 'pull_request'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .cache/hart/mypy
-          key: mypy-${{ runner.os }}-${{ steps.mypy.outputs.version }}-
-          restore-keys: |
-            mypy-${{ runner.os }}-${{ steps.mypy.outputs.version }}-
-      # The plugin commit this run pins, and whether it differs from the base's (a pull request's merge commit has
-      # the base as its first parent; a push to main compares with the commit before it).
-      - name: Plugin pin
-        id: pin
-        run: |
-          set -euo pipefail
-          pin="$(git rev-parse HEAD:external/model-railroad-skills)"
-          base="$(git rev-parse HEAD^1:external/model-railroad-skills 2>/dev/null || echo none)"
-          echo "pin=$pin" >> "$GITHUB_OUTPUT"
-          echo "plugin pinned at $pin (base $base)"
-      # The schematic plugin's cache (factory/check.sh sets SCHEMATIC_CACHE to this folder), restored only: the
-      # schematic-warm job saves it under the exact key (its comments say why the key holds the Python version).
-      - id: schematic-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .cache/hart/schematic
-          key: schematic-py${{ steps.python.outputs.python-version }}-${{ steps.pin.outputs.pin }}-${{ hashFiles('external/model-railroad-skills/plugins/schematic-maps/schematic/**', 'jmri/build/schematic/**', 'jmri/layouts/hart/data/**', 'jmri/layouts/hart/output/tables.xml') }}
-          restore-keys: |
-            schematic-py${{ steps.python.outputs.python-version }}-${{ steps.pin.outputs.pin }}-
-            schematic-py${{ steps.python.outputs.python-version }}-
-      # The fallback when schematic-warm saved nothing under the exact key (it failed, or its save did not land): the
-      # restored cache was solved from other inputs, and check.sh's parallel jobs (one per panels step since ADR-037
-      # stage 6, beside the Layout Editor job) would each solve the sheet cold at once (12-34 min runs with a new pin).
-      # A run whose key hit skips this step (no added time).
-      # The panels pipeline in --check mode solves it once, one step after another (the first step solves, the rest
-      # read the cache), so the jobs after it start warm. Its verdict is not this step's: check.sh runs the same checks.
-      - name: Warm the schematic cache when its exact key missed
-        if: steps.schematic-cache.outputs.cache-hit != 'true'
-        env:
-          SCHEMATIC_REQUIRED: "1"
-        run: |
-          start=$SECONDS
-          bash jmri/build/schematic/build_panels.sh --check > /tmp/warm.log 2>&1 || echo "panels --check reported stale or failed steps; check.sh reports them"
-          grep -E '^== |: (ok|FAILED)' /tmp/warm.log || true
-          echo "cache warmed in $((SECONDS - start)) s: $(find .cache/hart/schematic -name '*.pickle' | wc -l) entries"
-      # Every queued job runs, with no state from another run.
-      - run: ./factory/check.sh
-        env:
-          CHECK_BASE: HEAD^1
-          SCHEMATIC_REQUIRED: "1"
-          CHECK_GUARDS: elsewhere     # the guards job ran them
-          # the public text check reads the files a pull request or its merge changes; empty on any other push: every tracked file
-          HART_PUBLIC_TEXT_BASE: ${{ (github.event_name == 'pull_request' || needs.plan.outputs.pr_run != '') && 'HEAD^1' || '' }}
-      - name: Hand the schematic cache to the push run of the merge
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: schematic-cache
-          path: .cache/hart/schematic/*.pickle
-          include-hidden-files: true
-          retention-days: 7
-          overwrite: true       # a re-run of the job uploads it again
-          if-no-files-found: warn
-  # The docs path's checks, in a job of their own that starts beside guards instead of after
-  # them (the old `check` job waited for all of them, then ran these). It gives its verdict to `check`, which fails
-  # unless this job passed on the docs path and was skipped on the full path.
-  docs-light:
-    needs: plan
-    if: needs.plan.outputs.kind == 'docs'
-    runs-on: ubuntu-latest
-    env:
-      KIND: ${{ needs.plan.outputs.kind }}
-      CHECK_BASE: HEAD^1
-      HART_PUBLIC_TEXT_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        env:                    # a fetch that stands still fails and is tried again
-          GIT_HTTP_LOW_SPEED_LIMIT: 1000
-          GIT_HTTP_LOW_SPEED_TIME: 30
-        with:
-          fetch-depth: 2
-      - run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills'
-      - id: python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version-file: .python-version
-      - name: hart-python on PATH (the shebangs' Python)
-        run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
-      # The installed packages pyenv-warm saves on each push, restored only. The docs path installs too: the
-      # public text check reads PDFs with pypdf.
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ${{ env.pythonLocation }}/lib/python*/site-packages
-            ${{ env.pythonLocation }}/bin
-          key: pyenv-report-cards-mypy-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt') }}
-      - run: pip install -c requirements.txt openpyxl pillow pypdf
-      - name: Quick docs checks
-        if: env.KIND == 'docs'
-        # the guards job runs on this path too, so the guards in the docs list (rulings, retired-paths,
-        # docs-index) run there only, once per tree (JOB 57 on #2780; lane L19 of ci-trim)
-        run: DOCS_SKIP="$(bash factory/ci/guards.sh --names elsewhere | paste -sd' ' -)" bash factory/ci/docs_checks.sh
-  # The required status check. It runs whatever happened before it (always()), so a cancelled, failed or wrongly
-  # skipped checks, docs-light or plan is a failed `check`, never a skipped one (which a required check would let through).
-  # A push on the `passed` path skips it: plan already read the pass, and the run is green without another computer.
-  check:
-    needs: [plan, checks, docs-light, guards]
-    if: always() && !(github.event_name == 'push' && needs.plan.result == 'success' && needs.plan.outputs.kind == 'passed')
-    runs-on: ubuntu-latest
-    env:
-      KIND: ${{ needs.plan.outputs.kind }}
-    steps:
-      # why: the job runs one stdlib script of factory/ci (green_tree.py) on the runner's own
-      # python3, so it checks out that folder alone, with no file contents outside it (5-7 s for the whole checkout),
-      # and sets up no Python; green_tree.py reads the trees of HEAD and HEAD^1, which the two commits hold
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        env:                    # a fetch that stands still fails and is tried again
-          GIT_HTTP_LOW_SPEED_LIMIT: 1000
-          GIT_HTTP_LOW_SPEED_TIME: 30
-        with:
-          fetch-depth: 2
-          filter: blob:none
-          sparse-checkout: factory/ci
-      - name: The guards and the checks passed
-        if: always()
-        env:
-          PLAN: ${{ needs.plan.result }}
-          CHECKS: ${{ needs.checks.result }}
-          DOCS_LIGHT: ${{ needs.docs-light.result }}
-          GUARDS: ${{ needs.guards.result }}
-        run: |
-          if [ "$KIND" = passed ]; then
-            echo "the passed path: run ${{ needs.plan.outputs.green_run }} passed this tree on this base; plan $PLAN"
-            [ "$PLAN" = success ] || exit 1
-            exit 0
-          fi
-          if [ "$GUARDS" != success ]; then
-            echo "::error::the guards job: $GUARDS (its log names a guard that failed)"
-            exit 1
-          fi
-          case "$KIND:$PLAN:$CHECKS:$DOCS_LIGHT" in
-            full:success:success:skipped) echo "the full path: the checks job passed" ;;
-            docs:success:skipped:success) echo "the $KIND path: no checks job needed, the docs-light job passed" ;;
-            *) echo "::error::not a pass: path '$KIND', plan $PLAN, checks $CHECKS, docs-light $DOCS_LIGHT"; exit 1 ;;
-          esac
-      # The green record (factory/ci/green_tree.py record): this tree passed on this base, and on which path. A push of
-      # the same tree on the same base reads it and runs no checks. After the verdict step, so a red or cancelled run
-      # never records; a run on the passed path and a fork's run record nothing.
-      - name: Record this tree as passed
-        id: green
-        if: success() && env.KIND != 'passed' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          python3 factory/ci/green_tree.py record --kind "$KIND" --run-id "$GITHUB_RUN_ID" \
-            --event "$GITHUB_EVENT_NAME" --run-attempt "$GITHUB_RUN_ATTEMPT" --pr-number "${PR_NUMBER:-0}" \
-            --out "$RUNNER_TEMP/green-tree.json" --github-output "$GITHUB_OUTPUT"
-      - if: steps.green.outcome == 'success'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ${{ steps.green.outputs.name }}
-          path: ${{ runner.temp }}/green-tree.json
-          retention-days: 7
-          overwrite: true
-
   # Turns on auto-merge for Dependabot PRs that are minor or patch updates; the merge happens once `check` passes.
   # Major updates are left for a reviewed PR each. This job never checks out or runs PR code. It was its own workflow
   # (dependabot-automerge.yml), which started a run, skipped, for every pull request event of every PR (127 a day);
-  # a trigger cannot filter by actor, so the job's `if:` does, here, inside the run that already exists. It is outside
-  # `check`'s needs and gives no verdict. The write permissions are this job's only (the workflow's are read).
+  # a trigger cannot filter by actor, so the job's `if:` does, here, inside the run that already exists. It gives no
+  # verdict. The write permissions are this job's only (the workflow's are read).
   dependabot-automerge:
     if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest

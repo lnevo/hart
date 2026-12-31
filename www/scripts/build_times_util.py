@@ -6,6 +6,20 @@ from datetime import UTC, datetime
 DETAIL_COL = 10  # why: lane H2; the k=v detail of a make ready pr row and a land landed row (time_to_land.py)
 
 
+def job_name(job: dict) -> str:
+    # why: since 2026-12-31 one job, check, runs the path's checks; the page keeps the name of the job that ran them before
+    ran = [s["name"] for s in job.get("steps", []) if s.get("conclusion") in ("success", "failure")]
+    if job["name"] != "check":
+        return job["name"]
+    return (
+        "checks"
+        if any(n.endswith("check.sh") for n in ran)
+        else "docs-light"
+        if "Quick docs checks" in ran
+        else "check"
+    )
+
+
 # why: the job that runs check.sh: "checks", or one of the three shards of a run before 2026-12-30
 SHARD = re.compile(r"check shard (\d+)/\d+|checks$")
 

@@ -11,7 +11,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from build_times_util import SHARD, parse
+from build_times_util import SHARD, job_name, parse
 
 SHARDS = 3
 ONE_JOB = "checks"
@@ -213,7 +213,8 @@ def read_run(run: dict, repo: str, gh: Callable, log: Callable) -> dict[str, Any
     got = gh([f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100"])
     shards, names = [], []
     for job in got.get("jobs", []):
-        match = SHARD.match(job["name"])
+        name = job_name(job)
+        match = SHARD.match(name)
         if not match or job.get("conclusion") != "success":
             continue
         jobs, files = parse_log(log(repo, job["id"]))
@@ -224,7 +225,7 @@ def read_run(run: dict, repo: str, gh: Callable, log: Callable) -> dict[str, Any
             for s in job.get("steps", [])
             if s["name"].endswith("check.sh") and s.get("started_at") and s.get("completed_at")
         ]
-        names.append(job["name"])
+        names.append(name)
         shards.append(
             {
                 "shard": int(match.group(1) or 1),
