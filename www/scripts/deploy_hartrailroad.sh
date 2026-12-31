@@ -178,12 +178,12 @@ if [[ -n "$PORTAL" ]]; then
     skip_line="$(python3 "$REPO/factory/agent/portal_skip.py" check --repo "$REPO")" || skip_rc=$?
     [[ -z "$skip_line" ]] || echo "$skip_line"
     step_done inputs
+    # why: each minute's host-load sample is taken beside the run, detached: the Windows box can take 40 s to answer,
+    # and a run that waited for it was late and made the next minute's run skip
+    python3 "$REPO/factory/agent/portal_skip.py" sample --repo "$REPO" </dev/null &
     case "$skip_rc" in
       0) ;;
       3|4)
-        # why: a skipped minute still logs its host-load sample, detached: the Windows box can take 40 s to answer,
-        # and a run that waited for it made the next minute's run skip too
-        python3 "$REPO/factory/agent/portal_skip.py" sample --repo "$REPO" </dev/null &
         if [[ "$skip_rc" -eq 4 ]]; then
           # why: the network data is a plain copy of a file the network project writes every 5 minutes
           portal_gate
@@ -206,7 +206,7 @@ if [[ -n "$PORTAL" ]]; then
   fi
   [[ -d "$WORK/status/data" ]] || { echo "portal: not uploading, the build made no data/ folder" >&2; exit 1; }
   # why: when the pages changed since the last upload they go up before the data, so a page that reads a new data field
-  # is live before the data that has it. The data goes up every time: each build adds a host-load sample
+  # is live before the data that has it. The data goes up every time: each build has a new build time
   pages_now="$(cd "$WORK/status" && find . -path ./data -prune -o -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum | shasum | cut -d' ' -f1)"
   pages_last="$cache/portal-pages-upload.sha256"
   step_done hash

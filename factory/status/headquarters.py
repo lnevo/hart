@@ -54,10 +54,20 @@ def pi_tables(folder: Path, now: datetime) -> dict[str, Any] | None:
     return age(max(times), now) if times else {"none": True}  # why: iterdir raises if folder missing
 
 
-def pi_unsaved(repo: Path, run: Callable[..., Any] = subprocess.run) -> list[str] | None:
+def pi_unsaved(
+    repo: Path, run: Callable[..., Any] = subprocess.run, env: dict[str, str] | None = None, wait: float = 30
+) -> list[str] | None:
     """What the Pi holds that the repo lacks (ops, tables, roster), from the deploy gate's own read-only check; None: no reading."""
     try:
-        done = run([str(repo / PI_UNPULLED)], capture_output=True, text=True, cwd=str(repo), timeout=30)
+        done = run(
+            [str(repo / PI_UNPULLED)],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            cwd=str(repo),
+            timeout=wait,
+            env=env,
+        )
     except (OSError, subprocess.SubprocessError):
         return None
     words = done.stdout.split()

@@ -36,7 +36,7 @@ Home's first Railroad gauge and a Work tile show the merged PRs of today. The li
 - Cron reads GitHub with `gh`'s file login (`~/.config/gh/hosts.yml`), not the keychain, which cron cannot open (owner, 2026-11-30). With the login back in the keychain, PRs vanish from the portal: `gh auth token | gh auth login --with-token --insecure-storage`, run by the owner.
 - `/status/` is behind the passkey login ([ADR-045](../../../wiki/decisions/ADR-045-passkey-login.md)) and `noindex`: the network page shows LAN addresses and device names. Its data is never committed. nginx checks the oauth2-proxy cookie (7 days, renewed while used) on `/status/`, `/admin/vpn/` and `/sessions/admin/`; the portal bar's Sign out ends the site's and Pocket ID's sessions, and a page whose cookie ran out says "Signed out: reload the page to sign in again".
 - The network data is the network project's (`~/dev/net`, `out/netdata.json`, `schema` 1). Its field names are a contract with `site/net/index.html`; that project raises `schema` for a rename and says which fields changed. HART never edits that project's files, and it never builds pages.
-- Change a page: edit `factory/status/site/`, preview with `python3 factory/status/build.py <scratchpad>/st/out --from-checkout --no-sample` served on 127.0.0.1, and show the owner on the real page after the merge.
+- Change a page: edit `factory/status/site/`, preview with `python3 factory/status/build.py <scratchpad>/st/out --from-checkout --no-notice` served on 127.0.0.1, and show the owner on the real page after the merge.
 
 ## Unowned
 

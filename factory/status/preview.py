@@ -89,7 +89,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     out = (args.out or Path(tempfile.mkdtemp(prefix="hart-status-preview-out-"))).resolve()
     env = {**os.environ, "HART_STATUS_REF": sha, "HART_REPO": str(REPO)}
-    rc = subprocess.run([sys.executable, str(BUILD), str(out), "--no-sample"], check=False, env=env).returncode
+    rc = subprocess.run([sys.executable, str(BUILD), str(out), "--no-notice"], check=False, env=env).returncode
     if rc != 0:
         print(f"status-preview: the build exited {rc}", file=sys.stderr)
         return rc

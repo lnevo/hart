@@ -12,7 +12,7 @@ A line is {"at": ISO time with offset, "kind": KIND, "text": one line, ...fields
   deploy    host, exit, text [commit, counts]               a deploy to the Pi, Windows or the website ended
   remote    branch, exit, text                              a make remote run ended; kind ready: a make ready run, + step, check
   note      project, context, text                          a lead's context %, posted by its statusline; older ones hold an eta or a blocker
-  sample    mac_load1, mac_cpus, win_load1, ...             host load, written by the status build
+  sample    mac_load1, mac_cpus, win_load1, ...             host load, written by portal_skip.py sample
 
 Shell: python3 factory/agent/events.py KIND "TEXT" [key=value ...]   (pr and exit must be integers; the rest stays text)"""
 
