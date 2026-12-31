@@ -6,9 +6,11 @@ import json
 import re
 import subprocess
 from datetime import date, timedelta
+from functools import lru_cache
 from pathlib import Path
 
 from build_times_last import write_whole
+from build_times_topics import area_of, topic_of
 from build_times_waits import earlier
 
 FIRST_DAY = date(2026, 12, 23)
@@ -19,12 +21,16 @@ LEFT_OUT = re.compile(r"^(archive|external|private)/|/vendor/|node_modules|\.min
 FACTORY = re.compile(r"factory/|\.claude/|\.github/|Makefile$")
 TESTS = re.compile(r"/tests/|/test_|_test\.js$|_test\.py$|/fixtures/")
 
+KINDS = ["factory_code", "factory_tests", "railroad_code", "railroad_tests"]
+
 
 def git(repo: Path, *args: str, feed: bytes | None = None) -> bytes:
     return subprocess.run(["git", *args], cwd=repo, input=feed, capture_output=True, check=True, timeout=120).stdout
 
 
-def count(repo: Path, sha: str) -> dict[str, int]:
+@lru_cache(maxsize=1)  # why: the tip is read once for its counts and its files
+def code_rows(repo: Path, sha: str) -> list[tuple[str, int, str]]:
+    # why: each code file as path, lines and its kind, a key of KINDS
     files = []
     for entry in git(repo, "ls-tree", "-r", "-z", sha).split(b"\0")[:-1]:
         meta, name = entry.split(b"\t", 1)
@@ -33,15 +39,36 @@ def count(repo: Path, sha: str) -> dict[str, int]:
         if kind == b"blob" and CODE.search(path) and not LEFT_OUT.search(path):
             files.append((blob, path))
     data = git(repo, "cat-file", "--batch", feed=b"".join(blob + b"\n" for blob, _ in files))
-    found = dict.fromkeys(("factory_code", "factory_tests", "railroad_code", "railroad_tests"), 0)
+    rows = []
     at = 0
     for _blob, path in files:
         start = data.index(b"\n", at) + 1
         size = int(data[at:start].split()[2])
-        area = "factory" if FACTORY.match(path) else "railroad"
-        found[f"{area}_{'tests' if TESTS.search(path) else 'code'}"] += data.count(b"\n", start, start + size)
+        side = "factory" if FACTORY.match(path) else "railroad"
+        kind = f"{side}_{'tests' if TESTS.search(path) else 'code'}"
+        rows.append((path, data.count(b"\n", start, start + size), kind))
         at = start + size + 1
+    return rows
+
+
+def count(repo: Path, sha: str) -> dict[str, int]:
+    found = dict.fromkeys(KINDS, 0)
+    for _path, lines, kind in code_rows(repo, sha):
+        found[kind] += lines
     return found
+
+
+def code_files(repo: Path, out: Path) -> dict | None:
+    # why: every code file at main's tip under its area and topic, for the Code Size page: [path, lines, index in kinds]
+    try:
+        tip = git(repo, "rev-parse", REF).decode().strip()
+        areas: dict[str, dict[str, list]] = {}
+        for path, lines, kind in code_rows(repo, tip):
+            area = area_of(path)
+            areas.setdefault(area, {}).setdefault(topic_of(path, area), []).append([path, lines, KINDS.index(kind)])
+    except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+        return earlier(out, "code_files")
+    return {"commit": tip, "kinds": KINDS, "areas": areas}
 
 
 def code_size(repo: Path, cache_dir: Path, out: Path, today: date | None = None) -> dict | None:

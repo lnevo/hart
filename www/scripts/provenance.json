@@ -98,6 +98,7 @@
 
     "admin/index.html": {"class": "hobby", "note": "Headquarters office for the model railroad. Sample figures on the page are marked."},
     "admin/super/index.html": {"class": "hobby", "note": "Superintendent's office for the model railroad: projects, report cards, deploys and sessions."},
+    "admin/eng/code/index.html": {"class": "hobby", "note": "Engineering code size: the model railroad's software by area and topic."},
     "admin/eng/index.html": {"class": "hobby", "note": "Engineering build times for the model railroad's checks."},
     "admin/ops/index.html": {"class": "hobby", "note": "Transportation office for the model railroad: crew call and VPN invites. Sample figures on the page are marked."},
     "admin/signals/index.html": {"class": "hobby", "note": "Signals and network office for the model railroad."},
