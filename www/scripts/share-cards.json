@@ -458,9 +458,9 @@
       "from": "headless Chrome screenshot of the 3D layout page, full layout"
     },
     "benchwork/cut-book.html": {
-      "image": "benchwork/cut-book.jpg",
+      "image": "assets/share/link-cut-book.jpg",
       "alt": "Cartoon of a puzzled carpenter holding a tape measure across a gap in the track, under the words HART Cut Book: I cut it twice and it's still too short!",
-      "from": "the cut book's own share picture"
+      "from": "copy of www/benchwork/cut-book.jpg, the cut book's own share picture"
     },
     "build/index.html#lower-level": {
       "image": "assets/share/link-build-staging.jpg",
