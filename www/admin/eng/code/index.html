@@ -74,6 +74,8 @@
 .cx-sub .cx-chart{width:75%;max-width:320px;aspect-ratio:1}
 .cx-sub .cx-center{top:50%}
 #explore.cx-sub button.cx-row{min-height:60px}
+.cx-no{position:absolute;transform:translate(-50%,-50%);pointer-events:none;font-size:14px;font-weight:600;color:var(--text-soft)}
+.cx-rank{display:inline-block;min-width:1.6em;font-style:normal;font-weight:400;color:var(--text-muted)}
 .cx-path .cx-name strong,#explore .cx-filepath{font:600 14px/1.45 var(--font-mono);overflow-wrap:anywhere}
 .cx-title{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 16px;margin:8px 0 10px}
 :is(.cx-title,.cx-file) h3{font:700 21px/1.18 var(--font-display);letter-spacing:.05em;text-transform:uppercase;color:var(--brand)}
@@ -126,6 +128,27 @@
 .cx-row{grid-template-columns:minmax(0,1fr) 64px 46px 16px;gap:6px 7px}
 .cx-crumbs{gap:0 4px;font-size:14px}
 .cx-crumbs strong{font-size:16px}
+}
+/* What runs the most */
+#runs-pane{scroll-margin-top:100px}
+.rn-list{padding:8px 27px 18px}
+.rn-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(96px,26%) 70px 80px 100px;gap:14px;align-items:center;padding:12px 0;border-top:1px solid var(--border)}
+.rn-row.rn-head{padding:8px 0;border-top:0;font-size:13px;font-weight:600;color:var(--text-muted)}
+.rn-row>:nth-child(n+3){text-align:right}
+.rn-name b{display:block;font-size:17px;font-weight:600}
+.rn-name small{display:block;font-size:13px;color:var(--text-muted)}
+.rn-name button{min-height:32px;padding:0;border:0;background:none;text-align:left;font-size:13px;text-decoration:underline;text-underline-offset:3px}
+.rn-bar{height:14px;background:var(--surface-2)}
+.rn-bar i{display:block;height:100%;background:var(--brand-2)}
+.rn-total{font-size:17px;font-weight:600}
+@media(max-width:840px){
+.rn-list{padding:6px 14px 12px}
+.rn-row{grid-template-columns:minmax(0,1fr) 46px 52px 74px;gap:6px 8px}
+.rn-row:not(.rn-head) .rn-name{grid-column:1/-1}
+.rn-bar{height:8px}
+.rn-head .rn-bar{display:none}
+.rn-row>:nth-child(n+3){font-size:14px}
+.rn-row:not(.rn-head)>.rn-total{font-size:16px}
 }
 /* Code and test lines per day. Darker shades are code, lighter are tests. */
 :root{--cs-fc:var(--hq-aa5025);--cs-ft:var(--hq-efad75);--cs-rc:var(--hq-146377);--cs-rt:var(--hq-82bdc8)}
@@ -228,6 +251,16 @@ window.HARTHqFrame.clock();
 
   <section class="pane" tabindex="-1" id="explore" aria-label="Code breakdown"><p class="cs-none">reading</p></section>
   <div class="cs-sr" role="status" id="explore-said"></div>
+
+  <section class="pane" id="runs-pane" aria-labelledby="runs-title">
+    <div class="pane-bar">
+      <div>
+        <h2 class="pane-title" id="runs-title">What runs the most</h2>
+        <p class="pane-sub" id="runs-sub"></p>
+      </div>
+    </div>
+    <div id="runs-body"><p class="cs-none">reading</p></div>
+  </section>
 
   <section class="pane" id="code-pane" aria-labelledby="code-title">
     <div class="pane-bar">
@@ -372,11 +405,11 @@ function sector(a, b, ink) {
   return `<path fill="${ink}" d="M${polar(107, a)} A107 107 0 ${large} 1 ${polar(107, b)} L${polar(67, b)} A67 67 0 ${large} 0 ${polar(67, a)}Z"/>`;
 }
 
-/* All areas: a slice for each area, its four kinds inside it. Further in: one slice for each kind. */
+/* All areas, or one area: a slice for each part, its four kinds inside it. Further in: one slice for each kind. An area's slices carry the numbers of the list. */
 function ring({ all, total, groups }) {
-  const root = !place.length && !only;
-  let paths = all[unit] ? "" : sector(0, 360, "var(--surface-2)"), labels = "", leaders = "", start = root ? 7 : 0;
-  if (root) for (const g of groups) {
+  const root = !place.length && !only, parts = place.length < 2 && !only;
+  let numbered = -99, paths = all[unit] ? "" : sector(0, 360, "var(--surface-2)"), labels = "", leaders = "", start = root ? 7 : 0;
+  if (parts) for (const [i, g] of groups.entries()) {
     const w = 360 * g[unit] / all[unit], gap = Math.min(1.25, w * .17), open = `data-open="${esc(g.name)}"`;
     let a = start + gap / 2;
     paths += `<g ${open}>` + KINDS.map(([k]) => {
@@ -384,7 +417,12 @@ function ring({ all, total, groups }) {
       a += g[unit] ? (w - gap) * g[k] / g[unit] : 0;
       return sector(from, a, `var(--cs-${k})`);
     }).join("") + "</g>";
-    if (SPOTS[g.name]) {
+    if (!root && start + w / 2 - numbered >= 12 && start + w / 2 <= 354) {
+      numbered = start + w / 2;
+      const [x, y] = polar(117, numbered);
+      labels += `<span class="cx-no" aria-hidden="true" style="left:${(x - 55) / 2.5}%;top:${(y - 37) / 2.5}%">${i + 1}</span>`;
+    }
+    if (root && SPOTS[g.name]) {
       const [x, y, tx, ty] = SPOTS[g.name], point = polar(109, start + w / 2);
       leaders += `<path d="M${point} L${tx} ${ty}" stroke="var(--border-strong)" stroke-width="1.15"/><circle cx="${point[0]}" cy="${point[1]}" r="1.8" fill="var(--text-soft)"/>`;
       labels += `<button type="button" class="cx-label" ${open} style="left:${x / 3.6}%;top:${y / 3.18}%">${esc(g.name)}<span>${esc(pct(g[unit], all[unit]))}</span></button>`;
@@ -397,7 +435,7 @@ function ring({ all, total, groups }) {
     start += w;
   }
   const center = `<div class="cx-center"><b>${fmt(total[unit])}</b><span>${total[unit] === 1 ? unit.slice(0, -1) : unit}</span><small>${count(total[other()], other())}</small></div>`;
-  return `<div class="cx-visual"><div class="cx-chart"><svg aria-hidden="true" viewBox="${root ? "0 0 360 318" : "71 53 218 218"}">${paths}${leaders}</svg>${center}${labels}</div></div>`;
+  return `<div class="cx-visual"><div class="cx-chart"><svg aria-hidden="true" viewBox="${root ? "0 0 360 318" : parts ? "55 37 250 250" : "71 53 218 218"}">${paths}${leaders}</svg>${center}${labels}</div></div>`;
 }
 
 function kindKey({ all, base }) {
@@ -411,12 +449,12 @@ function fileDetails(f, total) {
   return `<div class="cx-file"><h3>File details</h3><p class="cx-filepath">${esc(f.path)}</p><p>${dot(f.k)}${kindName(f.k)} · ${both(total)}</p><p>${esc(f.area)} › ${esc(f.topic)}</p><button type="button" class="cx-plain" data-depth="3">${icon("back")}Back to file list</button></div>`;
 }
 
-function listRow(g, { key, total, base }, max) {
+function listRow(g, { key, total, base }, max, no) {
   const file = key === "file", tests = pct(g.rt + g.ft, g[unit]), share = pct(g[unit], total[unit]);
   const said = `${g.name}, ${both(g)}, ${share} of this selection. Tests ${tests}. ${cap(unit)} by kind: ${KINDS.map(([k, n]) => `${n} ${fmt(g[k])}`).join(", ")}`;
   const note = key === "area" ? HOLDS[g.name] || "Not in a known area" : count(g[other()], other()) + (only && !file ? "" : ` · ${share}`);
   const last = file ? (base.find(f => f.file === g.name).k[1] === "t" ? "Tests" : "Code") : only ? share : tests;
-  return `<button type="button" class="cx-row" data-open="${esc(g.name)}" aria-label="${esc(said)}"><span class="cx-name"><strong>${esc(g.name)}</strong><small>${esc(note)}</small></span><span class="cx-bar" aria-hidden="true">${KINDS.map(([k]) => `<i class="cs-${k}" style="width:${100 * g[k] / max}%"></i>`).join("")}</span><span class="cx-amount">${fmt(g[unit])}</span><span class="cx-test">${esc(last)}</span>${icon("next")}</button>`;
+  return `<button type="button" class="cx-row" data-open="${esc(g.name)}" aria-label="${esc(said)}"><span class="cx-name"><strong>${no}${esc(g.name)}</strong><small>${esc(note)}</small></span><span class="cx-bar" aria-hidden="true">${KINDS.map(([k]) => `<i class="cs-${k}" style="width:${100 * g[k] / max}%"></i>`).join("")}</span><span class="cx-amount">${fmt(g[unit])}</span><span class="cx-test">${esc(last)}</span>${icon("next")}</button>`;
 }
 
 function list(now) {
@@ -431,7 +469,7 @@ function list(now) {
   }
   s += `<div class="cx-row cx-head"><span>${cap(key)}</span><span class="cx-blank"></span><span class="cx-amount">${cap(unit)}</span><span class="cx-test">${key === "file" ? "Kind" : only ? "Share" : "Tests"}</span><span></span></div>`;
   const max = groups[0][unit] || 1, factory = groups.find(g => g.name === "Factory");
-  s += groups.map(g => listRow(g, now, max)).join("");
+  s += groups.map((g, i) => listRow(g, now, max, place.length === 1 && !only ? `<i class="cx-rank">${i + 1}</i>` : "")).join("");
   if (!place.length && !only && factory && factory.rc + factory.rt) s += `<p class="cx-mix">The Factory area includes ${count(factory.rc + factory.rt, unit)} counted as railroad code.</p>`;
   return s + "</div>";
 }
@@ -442,6 +480,36 @@ function drawExplore() {
   el.innerHTML = `${crumbs()}<div class="cx-pair">${ring(now)}${kindKey(now)}${list(now)}</div>`;
   $("explore-said").textContent = [...place, only ? kindName(only) : "", both(now.total)].filter(Boolean).join(", ");
 }
+
+const span = s => s < 1 ? "under 1 s" : s < 60 ? `${s} s` : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min`;
+
+/* One line for each program, by its running time; its code opens in the breakdown above. */
+function drawRuns(block) {
+  if (!block) {
+    $("runs-body").innerHTML = '<p class="cs-none">not recorded</p>';
+    return;
+  }
+  $("runs-sub").textContent = `Running time in the last ${block.hours} hours. Checks on GitHub, the small scripts that run inside agent sessions, and programs on the Pi and Windows are not recorded here.`;
+  const max = block.rows[0].total || 1;
+  const since = r => r.since ? ` Recorded since ${new Date(r.since).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}.` : "";
+  $("runs-body").innerHTML = `<div class="rn-list"><div class="rn-row rn-head"><span>Program</span><span class="rn-bar" style="background:none"></span><span>Runs</span><span>Typical</span><span>Total</span></div>${block.rows.map(r => {
+    const lines = files.filter(f => f.area === r.area && f.topic === r.topic).reduce((t, f) => t + f.lines, 0);
+    const code = lines ? `<button type="button" data-area="${esc(r.area)}" data-topic="${esc(r.topic)}">${esc(r.area)} › ${esc(r.topic)}, ${count(lines, "lines")}</button>` : "";
+    const none = r.since === null ? "not recorded" : "none";
+    return `<div class="rn-row"><span class="rn-name"><b>${esc(r.name)}</b><small>${esc(r.what)}.${since(r)}</small>${code}</span><span class="rn-bar" aria-hidden="true"><i style="width:${100 * r.total / max}%"></i></span><span>${r.runs ? fmt(r.runs) : "0"}</span><span>${r.runs ? span(r.typical) : "—"}</span><span class="rn-total">${r.runs ? span(r.total) : none}</span></div>`;
+  }).join("")}</div>`;
+}
+
+$("runs-body").addEventListener("click", e => {
+  const b = e.target.closest("[data-topic]");
+  if (!b) return;
+  place = [b.dataset.area, b.dataset.topic];
+  only = "";
+  back = stepsTo(place);
+  drawExplore();
+  $("position").focus({ preventScroll: true });
+  $("explore").scrollIntoView({ block: "start" });
+});
 
 /* The way back to a view reached by the location line: one step for each level above it. */
 const stepsTo = path => path.map((open, i) => ({ place: path.slice(0, i), only: "", open }));
@@ -677,6 +745,7 @@ BT.onLoad(() => {
   const feed = BT.feed();
   document.getElementById("feed-built").textContent = feed && typeof feed.built === "string" ? feed.built.replace("T", " ").replace("Z", " UTC") : "not recorded";
   loadFiles(feed && feed.code_files);
+  drawRuns(feed && feed.code_runs);
   renderCodeSize();
 });
 </script>

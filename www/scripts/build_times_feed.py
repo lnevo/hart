@@ -27,6 +27,7 @@ import build_times_steps as steps_ci  # noqa: E402
 import build_times_golden as golden_steps  # noqa: E402
 import build_times_code  # noqa: E402
 import build_times_landing as landing  # noqa: E402
+from build_times_runs import runs_block  # noqa: E402
 import build_times_last  # noqa: E402
 import build_times_shards  # noqa: E402
 
@@ -927,6 +928,8 @@ def build(out: Path, days: int, github: bool, log: Path | None, land: Path | Non
         "events": with_affects(events),
         "code_size": build_times_code.code_size(hartlib.root.REPO_ROOT, CACHE, out),
         "code_files": build_times_code.code_files(hartlib.root.REPO_ROOT, out),
+        "code_runs": runs_block(rows, ready_runs(rows), [run for _, _, run in panels_runs(rows)], datetime.now(UTC))
+        or earlier(out, "code_runs"),
     }
 
 

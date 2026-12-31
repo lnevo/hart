@@ -126,12 +126,19 @@ SHIPPING=0   # 1 once the copy to the server starts: only then is there a deploy
 # The portal's cron log gets one "portal: step <name> <seconds>s" line per step and a total line on every exit.
 clock() { perl -MTime::HiRes=time -e 'printf "%.2f\n", time'; }
 T0="$(clock)"; TSTEP="$T0"
+# One step-timings row for each run, for the Code Size page's list of what runs the most; it never fails a run.
+portal_row() {
+  [[ "${HART_EVENTS_DIR:-}" != off ]] && declare -F step_timing >/dev/null || return 0
+  step_timings_open "$REPO" portal 2>/dev/null || return 0
+  step_timing portal run "$(awk -v a="$T0" -v b="$(clock)" 'BEGIN{printf "%.0f", b-a}')" "$([[ "$1" == 0 ]] && echo ok || echo failed)" "" 2>/dev/null
+}
 step_done() { local t; t="$(clock)"; echo "portal: step $1 $(awk -v a="$TSTEP" -v b="$t" 'BEGIN{printf "%.2f", b-a}')s"; TSTEP="$t"; }
 cleanup() {
   local code=$?
   deploy_phase_end "$code"
   [[ "$SHIPPING" -eq 1 || "$DEPLOY_LOCK" -eq 0 ]] || deploy_whole site "$code"
   [[ -z "$PORTAL" ]] || echo "portal: total $(awk -v a="$T0" -v b="$(clock)" 'BEGIN{printf "%.2f", b-a}')s exit $code"
+  [[ -z "$PORTAL" ]] || portal_row "$code" || true
   [[ -n "$WORK" ]] && rm -rf "$WORK"; rm -rf "$LOCK"
   [[ "$DEPLOY_LOCK" -eq 0 ]] || python3 "$REPO/tools/hosts/deploy/deploy_lock.py" deploy-release --pid $$ || true
   # The status portal's deploy event (ADR-040 amendment of 2026-11-30); a failure to write it never changes the deploy's exit.
