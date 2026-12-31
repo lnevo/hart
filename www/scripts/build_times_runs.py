@@ -13,7 +13,8 @@ Row = list[str]
 
 
 def rows_of(runner: str, *steps: str) -> Callable[[Row], bool]:
-    return lambda cols: cols[1] == runner and cols[2] in steps
+    # why: a "hit" row found the build already made, so nothing ran
+    return lambda cols: cols[1] == runner and cols[2] in steps and cols[5:6] != ["hit"]
 
 
 # why: whole runs only, never a step of another line, so no time is counted twice. The last two are the area and topic of its code
@@ -56,7 +57,8 @@ def runs_block(rows: list[Row], ready: list[list[Row]], panels: list[list[Row]],
     listed += [(*SENDING, ready), (*PANELS, panels)]
     out = []
     for name, what, area, topic, runs in listed:
-        times = [sum(float(r[3] or 0) for r in run) for run in runs if run[-1][0] >= start]
+        # why: dated by its first row; a panels run's last row is the next run's first step (panels_runs)
+        times = [sum(float(r[3] or 0) for r in run) for run in runs if run[0][0] >= start]
         first = min((run[0][0] for run in runs), default=None)
         out.append(
             {

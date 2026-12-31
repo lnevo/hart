@@ -36,6 +36,19 @@ class Runs(unittest.TestCase):
         self.assertIsNone(by["Control panel build"]["since"], "never recorded")
         self.assertLessEqual({r["area"] for r in got["rows"]}, set(AREAS))
 
+    def test_a_build_already_made_is_not_a_run(self) -> None:
+        built = row("2026-12-31T01:00:00Z", "golden-warm", "build", 10)
+        hit = row("2026-12-31T02:00:00Z", "golden-warm", "build", 0)
+        hit[5] = "hit"
+        by = {r["name"]: r for r in runs_block([built, hit], [], [], NOW)["rows"]}
+        self.assertEqual([by["Build kept for the next change"][k] for k in ("runs", "typical", "total")], [1, 10, 10])
+
+    def test_a_run_is_dated_by_its_first_row(self) -> None:
+        old = [row("2026-12-30T10:00:00Z", "panels", "hands", 9), row("2026-12-31T03:00:00Z", "panels", "next", 1)]
+        new = [row("2026-12-31T03:00:05Z", "panels", "hands", 7)]
+        by = {r["name"]: r for r in runs_block([*old, *new], [], [old, new], NOW)["rows"]}
+        self.assertEqual([by["Control panel build"][k] for k in ("runs", "total")], [1, 7])
+
     def test_no_log_is_no_block(self) -> None:
         self.assertIsNone(runs_block([], [], [], NOW))
 
