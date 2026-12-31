@@ -106,6 +106,14 @@
   }
 }
 
+/* The article and the clinic close the page as a pair, each half its width with the picture at the side. */
+@media (min-width: 641px) {
+  .plates .card[data-wide] { grid-column: span 2; grid-row: auto; display: grid; grid-template: auto / 42% minmax(0, 1fr); align-items: center; }
+  .plates .card[data-wide] .card-thumb { height: 100%; aspect-ratio: auto; min-height: 10rem; object-fit: cover; }
+  .plates .card[data-wide] .topic-text { display: block; grid-row: auto; padding-right: 2.75rem; }
+  .plates .card[data-wide] .forward { top: 1rem; margin: 0; }
+}
+
 .rerouted .habits {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
