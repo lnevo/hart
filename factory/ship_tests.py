@@ -11,7 +11,7 @@ import subprocess
 import time
 from collections import defaultdict
 from collections.abc import Callable, Iterable
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
 from ship_base import PY, ShipError, clean_env, paths, say
@@ -187,6 +187,17 @@ def chosen_tests(repo: Path, base: str) -> list[str]:
     return [t for t in graph.tests() if graph.uses(t) & changed]
 
 
+def nearby_tests(repo: Path, base: str) -> list[str]:
+    # why: for a fault in the choice, so it reads no code: the nearest folder up with a tests/ folder, else the top one
+    tests = [p for p in paths(repo, "ls-files") if "/tests/" in p and is_test(p) and not p.startswith(SKIP)]
+    owners = {p.split("/tests/")[0] for p in tests}
+    areas = set()
+    for path in changed_files(repo, base):
+        ups = [p.as_posix() for p in PurePosixPath(path).parents][:-1]
+        areas |= {next((up for up in ups if up in owners), ups[-1])} if ups else set()
+    return [p for p in tests if any(p.startswith(f"{area}/") for area in areas)]
+
+
 def no_submodule(repo: Path) -> list[str]:
     return [rel for rel in SUBMODULES if not checked_out(repo, rel)]
 
@@ -205,20 +216,20 @@ def run_files(repo: Path, tests: list[str]) -> int:
 
 
 def unit_tests(repo: Path, base: str, init: Callable[[], None]) -> None:
+    why_run = "use what this change touches, directly or through imports"
     try:
         tests = chosen_tests(repo, base)
     except Exception as exc:  # why: a fault in the choice never stops a ship; a failing test does
-        say(f"warning: unit tests: could not choose them, so none ran ({type(exc).__name__}: {exc})")
-        return
+        say(f"warning: unit tests: could not choose them ({type(exc).__name__}: {exc})")
+        tests, why_run = nearby_tests(repo, base), "are in the tests/ folders near the change"
     if not tests:
         say("unit tests: none to run for this change")
         return
     try:
         init()
     except Exception as exc:
-        say(f"warning: unit tests: could not prepare the checkout, so none ran ({type(exc).__name__}: {exc})")
-        return
-    say(f"unit tests: {len(tests)} file(s) use what this change touches, directly or through imports")
+        say(f"warning: unit tests: could not prepare the checkout; they run as it is ({type(exc).__name__}: {exc})")
+    say(f"unit tests: {len(tests)} file(s) {why_run}")
     began = time.monotonic()
     code = run_files(repo, tests)
     if code == 1:
