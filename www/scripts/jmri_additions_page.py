@@ -1,4 +1,4 @@
-"""Fill the "What we added to JMRI" page's counts and host lists from the repository.
+"""Fill the "How JMRI runs the layout" page's counts and host lists from the repository.
 
 behind/jmri-additions.html marks each number and host list that describes the
 railroad's data with a region:

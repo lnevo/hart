@@ -4,59 +4,104 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Inside the repository — HART</title>
-  <meta name="description" content="A guide to the HART repository: its folders, where each fact is kept, how files reach the layout computers and the website, and how a change is made.">
+  <meta name="description" content="We keep the software for the railroad in one public git repository, a folder that keeps every version of its files. Find the source of a change and follow it to the layout or the website.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
   <link rel="stylesheet" href="../css/theme.css">
   <link rel="stylesheet" href="../css/article-history.css">
   <link rel="stylesheet" href="../css/backshop.css">
   <link rel="stylesheet" href="../css/reference.css">
-  <style>
-    /* Overview figure: shapes use the site tokens, so it follows the light and dark themes. */
-    .repo-svg { display: block; width: 100%; max-width: 34rem; height: auto; margin: 0 auto; font-family: var(--font-body); }
-    .repo-svg .box { fill: var(--card); stroke: var(--rule); stroke-width: 1.5; }
-    .repo-svg .sub { fill: var(--card); stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 5 4; }
-    .repo-svg .core { fill: var(--brand-bg); stroke: var(--brand-bg); }
-    .repo-svg .line { fill: none; stroke: var(--ink-soft); stroke-width: 1.6; }
-    .repo-svg .back { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-dasharray: 5 4; }
-    .repo-svg .head { fill: var(--ink-soft); }
-    .repo-svg .head-b { fill: var(--accent); }
-    .repo-svg text { fill: var(--ink); font-size: 15px; }
-    .repo-svg .t-b { font-weight: 700; }
-    .repo-svg .t-s { fill: var(--muted); font-size: 13px; }
-    .repo-svg .t-w { fill: var(--on-brand); }
-    .repo-svg .t-l { fill: var(--ink-soft); font-size: 13px; }
-    /* Where each fact lives: long rows; fixed widths stop the Owned by column taking the whole table. */
-    table.owners { table-layout: fixed; min-width: 40rem; }
-    table.owners code { overflow-wrap: anywhere; }
-  </style>
+  <link rel="stylesheet" href="../css/software.css">
 </head>
 <body>
   <header class="site-header" data-ops-header data-section-nav="behind"></header>
-  <main id="main" class="full-bleed" tabindex="-1">
+  <main id="main" class="full-bleed software" tabindex="-1">
     <header class="article-head reference-head">
       <div class="headline">
         <nav aria-label="Breadcrumb"><a href="../behind/index.html">Backshop</a> <span aria-hidden="true">/</span> <a href="../behind/index.html#reference">Reference</a></nav>
         <h1>Inside the repository</h1>
-        <p>Everything that runs this railroad is kept in one public git repository, a folder that keeps every version of its files. This guide shows how it is laid out, where each fact lives, and how a change reaches the layout.</p>
+        <p>We keep the software for the railroad in one public git repository, a folder that keeps every version of its files. Find the source of a change and follow it to the layout or the website.</p>
         <p class="byline">Backshop · December 2026</p>
       </div>
     </header>
+    <nav class="companions" aria-label="Related software guides">
+      <div><a href="../behind/jmri-additions.html">How JMRI runs the layout</a><a href="../behind/tables-file.html">The JMRI tables file</a></div>
+    </nav>
     <div class="reader reference manual">
-      <nav class="guide" aria-label="On this page">
-        <p class="guide-title">On this page</p>
+      <nav class="guide" aria-label="Repository guide">
+        <p class="guide-title">Repository guide</p>
         <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
           <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
         </button>
+        <details class="lookup">
+          <summary><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg><span>Index<span class="long-label"> of all three guides</span></span></summary>
+          <div class="directory">
+            <input hidden type="search" aria-label="Filter the index of all three guides" placeholder="Topic or file name" autocomplete="off">
+            <div class="results">
+              <strong>Inside the repository</strong>
+              <a href="#folders">Top-level folders</a>
+              <a href="#owners">Source files and their uses</a>
+              <a href="#devices">Device master · devices_field.csv</a>
+              <a href="#switches">Switch numbers · switches.csv</a>
+              <a href="#wiring">Node ports · wiring.csv</a>
+              <a href="#track-plan">AnyRail and the schematic</a>
+              <a href="#device-map">Device map · build_device_map.py</a>
+              <a href="#lower-masts">Lower level · masts.csv</a>
+              <a href="#tables-source">PanelPro Store · build_tables.py</a>
+              <a href="#fleet">Fleet and Operations Pro</a>
+              <a href="#layout">Layout tree · jmri/layouts/hart/</a>
+              <a href="#hartlib">Shared library · hartlib</a>
+              <a href="#submodules">Submodules · external/</a>
+              <a href="#outside">Media and private files</a>
+              <a href="#deploy">Layout deploy</a>
+              <a href="#pulls">Pull commands and backups</a>
+              <a href="#sts">STS traffic simulator</a>
+              <a href="#website">Website deploy</a>
+              <a href="#changes">Worktrees, reviews and tests</a>
+              <a href="#hooks">Agent skills and hooks</a>
+              <a href="#records">Decisions · ADRs and wiki</a>
+              <a href="#references">References</a>
+              <strong>How JMRI runs the layout</strong>
+              <a href="../behind/jmri-additions.html#four-lamps">Status lamps · LCOS, turnouts, signals, track power</a>
+              <a href="../behind/jmri-additions.html#pairs">SML Enabled · field masts</a>
+              <a href="../behind/jmri-additions.html#boot">Boot and force override</a>
+              <a href="../behind/jmri-additions.html#quit">Shutdown</a>
+              <a href="../behind/jmri-additions.html#handover-crash">Crash recovery</a>
+              <a href="../behind/jmri-additions.html#topics">MQTT topics and commands</a>
+              <a href="../behind/jmri-additions.html#scripts">Start Up · Jython scripts</a>
+              <a href="../behind/jmri-additions.html#profile">Profile · DecoderPro roster and icons</a>
+              <a href="../behind/jmri-additions.html#upgrading">Upgrading JMRI · Home.html</a>
+              <a href="../behind/jmri-additions.html#signal-coordinator">signal_coordinator.py</a>
+              <a href="../behind/jmri-additions.html#panel-status">panel_status.py</a>
+              <a href="../behind/jmri-additions.html#hide-cats-desk-windows">hide_cats_desk_windows.py</a>
+              <a href="../behind/jmri-additions.html#hide-band-panels">hide_band_panels.py</a>
+              <a href="../behind/jmri-additions.html#jmri-cmd-watcher">jmri_cmd_watcher.py</a>
+              <a href="../behind/jmri-additions.html#sts-car-sync">sts_car_sync.py</a>
+              <a href="../behind/jmri-additions.html#mimic-relay">mimic_relay.py</a>
+              <a href="../behind/jmri-additions.html#cs105-status">cs105_status.py</a>
+              <strong>The JMRI tables file</strong>
+              <a href="../behind/tables-file.html#browse">Browse and filter tables.xml</a>
+              <a href="../behind/tables-file.html#what">System names, user names and parked features</a>
+              <a href="../behind/tables-file.html#block-example">Blocks · Switch 13 and shared detectors</a>
+              <a href="../behind/tables-file.html#mast-example">Signal Mast Logic · Mast 40LA to Mast 24L</a>
+              <a href="../behind/tables-file.html#turnout-example">Switch 35 · two-sensor feedback</a>
+              <a href="../behind/tables-file.html#file-order">XML sections and panel sizes</a>
+              <a href="../behind/tables-file.html#logixng">LogixNG · hide windows and WiThrottle</a>
+              <a href="../behind/tables-file.html#internal">Main level · clear sensors and turnouts</a>
+              <a href="../behind/tables-file.html#writers">Discover and checks</a>
+            </div>
+            <div role="status"></div>
+          </div>
+        </details>
         <div id="sections">
-          <a href="#overview">The overview</a>
-          <a href="#folders">The top-level folders</a>
+          <a href="#overview">How files reach the layout</a>
+          <a href="#folders">Top-level folders</a>
           <a href="#owners">Where each fact lives</a>
           <a href="#layout">The layout tree</a>
           <a href="#hartlib">Shared code</a>
           <a href="#submodules">Submodules</a>
-          <a href="#outside">What stays out of git</a>
-          <a href="#hosts">From the repository to the railroad</a>
+          <a href="#outside">Outside git</a>
+          <a href="#hosts">Deploys and pulls</a>
           <a href="#changes">Making a change</a>
           <a href="#records">Decisions and documents</a>
           <a href="#references">References</a>
@@ -66,14 +111,15 @@
 
       <article class="story" aria-label="Inside the repository">
         <section id="intro" aria-label="Introduction">
-          <p class="lede">The repository is <a href="https://github.com/lnevo/hart">github.com/lnevo/hart</a>. It holds the files for JMRI (Java Model Railroad Interface), which runs the layout, and the desks for CATS (Crandic Automated Traffic System), which the dispatchers use. It also holds the car records, wiring documents, decisions, this website and the scripts that build and check the files. <!--rg:submodule-count-cap-->Several<!--/rg--> smaller repositories are attached as submodules. The layout computers get their files from the repository. Neither holds a git copy of it.</p>
+          <p class="lede">The <a href="#ref-1">hart repository</a> holds the files for <a href="../behind/jmri-additions.html">JMRI and the CATS dispatcher desks</a>, car records, wiring documents, decisions, this website and the scripts that build and check the files. <!--rg:submodule-count-cap-->Several<!--/rg--> smaller repositories are attached as <a href="#submodules">submodules</a>.</p>
         </section>
 
         <section id="overview" aria-labelledby="h-overview" tabindex="-1">
-          <h2 id="h-overview"><span class="num">01</span>The overview</h2>
-          <p>One computer holds the master copy. Each change is made and checked in a separate working copy, then merged into <code>main</code>. A layout deploy installs the JMRI and CATS files. A website deploy publishes the site. Pull commands bring back changes made on the layout, such as tables saved in PanelPro and the positions of the cars.</p>
+          <h2 id="h-overview"><span class="num">01</span>How files reach the layout</h2>
+          <p>One computer holds the master copy. We make and check each change in a separate working copy before merging it into <code>main</code>. A deploy sends files out. A pull brings back changes such as a saved PanelPro file (a Store) or the positions of the cars.</p>
           <figure class="plate">
-            <svg class="repo-svg" viewBox="0 0 480 410" role="img" aria-labelledby="repo-o-t repo-o-d">
+            <div class="drawing" tabindex="0" role="region" aria-label="How the repository connects to everything else">
+          <svg class="repo-svg" viewBox="0 0 480 410" role="img" aria-labelledby="repo-o-t repo-o-d">
               <title id="repo-o-t">How the repository connects to everything else</title>
               <desc id="repo-o-d">At the top, <!--rg:submodule-count-->several<!--/rg--> submodules, pinned by commit, feed the hart repository, where the master copy is kept. Deploy arrows lead from it to the layout Pi (JMRI, CATS, MQTT broker, live STS), a second computer (JMRI, CATS, LCOS bridge) and the website. A dashed arrow from the Pi back to the repository shows the pulls: Stores, sessions and STS backups.</desc>
               <defs>
@@ -87,7 +133,7 @@
               <rect class="core" x="40" y="104" width="400" height="104" rx="8"/>
               <text class="t-b t-w" x="240" y="136" text-anchor="middle" style="font-size:17px">The hart repository</text>
               <text class="t-w" x="240" y="162" text-anchor="middle">facts · tools · wiki · website source</text>
-              <text class="t-w" x="240" y="186" text-anchor="middle" style="font-size:13px">the master copy, where changes are made</text>
+              <text class="t-w" x="240" y="186" text-anchor="middle" style="font-size:13px">the master copy, where changes are accepted</text>
               <path class="line" d="M110,208 L86,300" marker-end="url(#repo-arr)"/>
               <path class="line" d="M240,208 L240,300" marker-end="url(#repo-arr)"/>
               <path class="line" d="M370,208 L394,300" marker-end="url(#repo-arr)"/>
@@ -106,16 +152,17 @@
               <text class="t-s" x="240" y="368" text-anchor="middle">LCOS bridge</text>
               <rect class="box" x="324" y="304" width="148" height="78" rx="6"/>
               <text class="t-b" x="398" y="330" text-anchor="middle">Website</text>
-              <text class="t-s" x="398" y="350" text-anchor="middle">hartrailroad.com</text>
+              <text class="t-s" x="398" y="350" text-anchor="middle">Site files</text>
               <text class="t-l" x="8" y="402">dashed: pulls back from the Pi (Stores, sessions, STS backups)</text>
             </svg>
-            <figcaption class="section-note">The repository is in the middle. Solid arrows show deploys. The dashed arrow shows what comes back from the layout.</figcaption>
+        </div>
+            <figcaption class="section-note">Solid arrows show <a href="#hosts">deploys</a>. The dashed arrow shows <a href="#pulls">what comes back from the layout</a>.</figcaption>
           </figure>
-          <p>The files are of three kinds.</p>
+          
           <ul>
-          <li><b>Sources of record.</b> Each fact has a home, such as the tables file, the device master or the car records. Changes start there.</li>
+          <li><b>Sources of record.</b> Start with the <a href="#owners">file that owns the fact</a>. For the tables you can also <a href="../behind/tables-file.html#writers">make an edit in PanelPro</a>.</li>
           <li><b>Tools.</b> Scripts build copies from the sources, check that they agree and deploy them.</li>
-          <li><b>Generated files.</b> The tools make the two CATS desks, crew documents and website data. Corrections go into the source or the script that made the copy.</li>
+          <li><b>Generated files.</b> Examples include the two CATS desks, crew documents and website data. Corrections go into the source or the script that made the copy.</li>
           </ul>
         </section>
 
@@ -124,33 +171,33 @@
           <p>There are <!--rg:folder-count-->several<!--/rg--> top-level folders, each with one purpose.</p>
           <div class="table-scroll" role="region" aria-label="Top-level folders" tabindex="0">
             <table class="roster">
-              <thead><tr><th>Folder</th><th>What it holds</th></tr></thead>
+              <thead><tr><th scope="col">Folder</th><th scope="col">What it holds</th></tr></thead>
               <tbody><!--rg:folders-->
               <!--/rg--></tbody>
             </table>
           </div>
-          <p>Three files sit alongside them. <code>README.md</code> is for people. <code>AGENTS.md</code> gives AI tools their working rules. The <code>Makefile</code> supplies short commands for running scripts. <code>make</code> lists them.</p>
+          <p>Three files sit alongside them. <code>README.md</code> is for people. <a href="https://github.com/lnevo/hart/blob/main/AGENTS.md"><code>AGENTS.md</code></a> gives AI tools their working rules. The <code>Makefile</code> supplies short commands for running scripts. <code>make</code> lists them.</p>
         </section>
 
         <section id="owners" aria-labelledby="h-owners" tabindex="-1">
           <h2 id="h-owners"><span class="num">03</span>Where each fact lives</h2>
-          <p>Each kind of fact has one file that owns it. Other files that show a fact are built from its source or checked against it.</p>
+          <p>Other files that show a fact are built from its source or checked against it. For the device master, see <a href="#devices">devices on three levels</a>.</p>
           <div class="table-scroll" role="region" aria-label="Where each fact lives" tabindex="0">
             <table class="roster owners">
               <colgroup><col style="width:22%"><col style="width:44%"><col style="width:34%"></colgroup>
-              <thead><tr><th>Fact</th><th>Owned by</th><th>Used by</th></tr></thead>
+              <thead><tr><th scope="col">Fact</th><th scope="col">Owned by</th><th scope="col">Used by</th></tr></thead>
               <tbody>
-                <tr><td>JMRI sensors, turnouts, blocks, masts and panels</td><td><code>build_tables.py</code> writes <code>jmri/layouts/hart/output/tables.xml</code> from the device master and a template. A saved PanelPro Store is split back into those sources when pulled.</td><td>Each JMRI computer, both CATS desks and this site's tables browser</td></tr>
-                <tr><td>Devices on three levels, with public names, hardware and DCC addresses, control points and wiring</td><td>The tools read the hand-kept <code>jmri/layouts/hart/data/devices_field.csv</code> and the machine-written <code>devices_generated.csv</code> as one file. <code>devices.columns.csv</code> describes the columns.</td><td>Tables, both desks, wiring documents and the device viewer</td></tr>
-                <tr><td>Switch numbers, levels, legs, hands and CTC levers</td><td><code>switches.csv</code> in the same folder has one row per OS block or switch half. <code>switches.columns.csv</code> describes the columns.</td><td>Panel builders and a check against Layout Editor and both desks</td></tr>
+                <tr id="tables-source" tabindex="-1"><td><a href="../behind/tables-file.html#layout">JMRI sensors, turnouts, blocks, masts and panels</a></td><td><code>build_tables.py</code> writes <code>jmri/layouts/hart/output/tables.xml</code> from the device master and a template. A saved PanelPro Store is split back into those sources when pulled.</td><td>Each JMRI computer, both CATS desks and <a href="../behind/tables-file.html#browse">this site’s tables browser</a></td></tr>
+                <tr id="devices" tabindex="-1"><td>Devices on three levels, with public names, hardware and DCC addresses, control points and wiring</td><td>The tools read the hand-kept <code>jmri/layouts/hart/data/devices_field.csv</code> and the machine-written <code>devices_generated.csv</code> as one file. <code>devices.columns.csv</code> describes the columns.</td><td>Tables, both desks, wiring documents and the device viewer</td></tr>
+                <tr id="switches" tabindex="-1"><td>Switch numbers, levels, legs, hands and CTC levers</td><td><code>switches.csv</code> in the same folder has one row per OS block or switch half. <code>switches.columns.csv</code> describes the columns.</td><td>Panel builders and a check against Layout Editor and both desks</td></tr>
                 <tr><td>Levels, with each one's number, name, schematic sheet and line code</td><td><code>levels.csv</code> in the same folder has one row per level. <code>levels.columns.csv</code> describes the columns.</td><td>Schematic, panel and device map builders, and the checks on every file with a <code>level</code> column</td></tr>
-                <tr><td>Nodes and ports for turnouts, feedback, fascia buttons, relays, signal heads and detectors</td><td><code>jmri/layouts/hart/data/wiring.csv</code> is kept by hand. On the main and upper levels, the device map supplies draft assignments until a control point is wired. Then <code>make wiring-freeze</code> adds its rows.</td><td>Device master, wiring workbook and slides, tables comments and wiring viewer</td></tr>
-                <tr><td>Track plan</td><td>The AnyRail plan, version 5.6M, stays with the master copy outside git. The schematic-maps plugin's <code>schematic anyplan</code> reads it into <code>jmri/layouts/hart/data/schematic/inputs/</code> and <code>block_lengths.csv</code>.</td><td>The schematic and the files <code>make panels</code> builds from it. These cover turnout hands, signals, the device map, masts, schematic sheets, station pages, both desks and the Layout Editor panel.</td></tr>
-                <tr><td>Main and upper level JMRI names and their physical devices</td><td><code>build_device_map.py</code> builds these rows of the device master from the schematic.</td><td>Tables, both desks and the schematic. JMRI uses internal devices named for each switch, block and mast. The map links them to planned field devices. Those links are still drafts.</td></tr>
-                <tr><td>Lower level devices and masts</td><td>Desk codes in the schematic folder's <code>stations.csv</code> group stations into desk areas. Device rows take their wiring from <code>wiring.csv</code>. Rule ADR-024 places the masts. <code>build_device_map.py</code> writes their rows in the device master. <code>build_masts.py</code> copies them to <code>masts.csv</code>. <code>check_device_master.py --check</code> compares them with <code>tables.xml</code>.</td><td>The Layout Editor panel, signals and both desks</td></tr>
-                <tr><td>Fleet</td><td><code>ops/hart-ops/data/image_metadata.csv</code></td><td>Car cards, the STS traffic simulator, the Operations Pro roster and photo pages</td></tr>
+                <tr id="wiring" tabindex="-1"><td>Nodes and ports for turnouts, feedback, fascia buttons, relays, signal heads and detectors</td><td><code>jmri/layouts/hart/data/wiring.csv</code> is kept by hand. On the main and upper levels, the device map supplies draft assignments until a control point is wired. Then <code>make wiring-freeze</code> adds its rows.</td><td>Device master, wiring workbook and slides, tables comments and wiring viewer</td></tr>
+                <tr id="track-plan" tabindex="-1"><td>Track plan</td><td>The AnyRail plan, version 5.6M, stays with the master copy outside git. The schematic-maps plugin's <code>schematic anyplan</code> reads it into <code>jmri/layouts/hart/data/schematic/inputs/</code> and <code>block_lengths.csv</code>.</td><td>The schematic and the files <code>make panels</code> builds from it. These cover turnout hands, signals, the device map, masts, schematic sheets, station pages, both desks and the Layout Editor panel.</td></tr>
+                <tr id="device-map" tabindex="-1"><td>Main and upper level JMRI names and their physical devices</td><td><code>build_device_map.py</code> builds these rows of the device master from the schematic.</td><td>Tables, both desks and the schematic. JMRI uses internal devices named for each switch, block and mast. The map links them to planned field devices. Those links are still drafts.</td></tr>
+                <tr id="lower-masts" tabindex="-1"><td>Lower level devices and masts</td><td>Desk codes in the schematic folder's <code>stations.csv</code> group stations into desk areas. Device rows take their wiring from <code>wiring.csv</code>. Rule ADR-024 places the masts. <code>build_device_map.py</code> writes their rows in the device master. <code>build_masts.py</code> copies them to <code>masts.csv</code>. <code>check_device_master.py --check</code> compares them with <code>tables.xml</code>.</td><td>The Layout Editor panel, signals and both desks</td></tr>
+                <tr id="fleet" tabindex="-1"><td>Fleet</td><td><code>ops/hart-ops/data/image_metadata.csv</code></td><td>Car cards, the STS traffic simulator, the Operations Pro roster and photo pages</td></tr>
                 <tr><td>Operations Pro setup</td><td><!--rg:ops-count-->several<!--/rg--> files in <code>jmri/layouts/hart/operations/</code></td><td>Each JMRI computer</td></tr>
-                <tr><td>Car locations and loads</td><td>The live STS database on the Pi</td><td>JMRI Operations Pro gets a one-way update after each step.</td></tr>
+                <tr><td>Car locations and loads</td><td>The live STS database on the Pi</td><td>JMRI Operations Pro gets a one-way <a href="../behind/jmri-additions.html#sts-car-sync">update</a> after each step.</td></tr>
               </tbody>
             </table>
           </div>
@@ -162,29 +209,29 @@
           <p>Most control files for the railroad's one layout live under <code>jmri/layouts/hart/</code>. The <code>level</code> column in the switch files identifies the level.</p>
           <div class="table-scroll" role="region" aria-label="The layout tree" tabindex="0">
             <table class="roster">
-              <thead><tr><th>Folder</th><th>What it holds</th></tr></thead>
+              <thead><tr><th scope="col">Folder</th><th scope="col">What it holds</th></tr></thead>
               <tbody><!--rg:layout-tree-->
               <!--/rg--></tbody>
             </table>
           </div>
-          <p>Most Python scripts read or write files on the computer with the master copy. Others run inside JMRI from each computer's Start Up list. These include panel status and the STS car refresh. They use the built-in Jython (Python 2) and need no shared code. They run wherever JMRI runs.</p>
+          <p>For the active installation, see <a href="../behind/jmri-additions.html#profile">what goes into a profile</a> and <a href="../behind/jmri-additions.html#scripts">which scripts run inside JMRI</a>, including panel status and the STS car refresh.</p>
           <p>In <code>cats/</code>, one script builds both dispatcher desks from the schematic. They are CTC (Centralized Traffic Control) and ABS (Automatic Block Signals). A second script checks them. <code>make desks</code> runs both scripts.</p>
         </section>
 
         <section id="hartlib" aria-labelledby="h-hartlib" tabindex="-1">
           <h2 id="h-hartlib"><span class="num">05</span>Shared code</h2>
-          <p>The scripts share a small library, <code>hartlib</code>, in <code>tools/hartlib/</code>. It has <!--rg:hartlib-main-count-->several<!--/rg--> main parts.</p>
+          <p>The repository’s build and check scripts share a small library, <code>hartlib</code>, in <code>tools/hartlib/</code>. It has <!--rg:hartlib-main-count-->several<!--/rg--> main parts.</p>
           <ul>
-          <li><b><code>paths</code></b> locates files such as the tables and device master in the script's own working copy.</li>
-          <li><b><code>tables</code></b> reads and saves <code>tables.xml</code>. Without an edit, it writes back the same bytes JMRI wrote. An edit to one sensor shows up as just that change. It also handles details such as each block appearing twice.</li>
-          <li><b><code>hosts</code></b> finds the layout computers and the MQTT broker, which passes messages between devices. Like the shell scripts, it checks the environment, a local settings file and <code>tools/env/defaults.env</code>, in that order.</li>
-          <li><b><code>railroad</code></b> reads each source once and checks rules across files. For example, main and upper switches cannot reuse lower level numbers. It lets each panel builder read files from earlier steps, preventing it from reading its own old output. <code>./factory/check.sh</code> runs the check.</li>
+          <li><code>paths</code> locates files such as the tables and device master in the script's own working copy.</li>
+          <li><code>tables</code> reads and saves <code>tables.xml</code>. Without an edit, it writes back the same bytes JMRI wrote. An edit to one sensor shows up as just that change. It also handles details such as each block appearing twice.</li>
+          <li><code>hosts</code> finds the layout computers and the MQTT broker, which passes messages between devices. Like the shell scripts, it checks the environment, a local settings file and <code>tools/env/defaults.env</code>, in that order.</li>
+          <li><code>railroad</code> reads each source once and checks rules across files. For example, main and upper switches cannot reuse lower level numbers. It lets each panel builder read files from earlier steps, preventing it from reading its own old output. <code>./factory/check.sh</code> runs the check.</li>
           </ul>
           <details>
-            <summary>The other parts, for narrower jobs</summary>
+            <summary>Other jobs handled by hartlib</summary>
             <p><!--rg:hartlib-other-->several narrower modules<!--/rg-->.</p>
           </details>
-          <p>Each script looks up through its parent folders for the library. It can move without an edit, and each working copy uses its own library. An installed copy would be shared across changes.</p>
+          <p>Each script that uses <code>hartlib</code> looks up through its parent folders for the library. It can move without an edit, and each working copy uses its own library. An installed copy would be shared across changes.</p>
         </section>
 
         <section id="submodules" aria-labelledby="h-submodules" tabindex="-1">
@@ -192,22 +239,22 @@
           <p>A submodule is a git repository inside another. The hart repository records a commit, or saved version, for each of its <!--rg:submodule-count-->several<!--/rg--> public submodules under <code>external/</code>. <code>git clone --recurse-submodules</code> puts them at those versions, as does <code>make submodules</code> after a pull.</p>
           <div class="table-scroll" role="region" aria-label="Submodules" tabindex="0">
             <table class="roster">
-              <thead><tr><th>Folder</th><th>What it is</th><th>How it connects</th></tr></thead>
+              <thead><tr><th scope="col">Folder</th><th scope="col">What it is</th><th scope="col">How it connects</th></tr></thead>
               <tbody><!--rg:submodules-->
               <!--/rg--></tbody>
             </table>
           </div>
           <p class="wrap-anywhere">Submodules hold software another modeler can use on a different layout. Railroad settings stay in hart, for example in <code>jmri/layouts/hart/data/sts_jmri_ops_settings.json</code>, or in a designated place such as the <code>hart_layout</code> plugin in <code>sts-plugins</code>. A test fails if a HART name appears elsewhere in <code>sts-plugins</code>.</p>
           <p>Tools that mostly work on this railroad's files stay in hart. The car tools, <code>hart-ops</code>, live in <code>ops/hart-ops/</code>.</p>
-          <p>Two other folders have separate arrangements. The STS data folder under <code>external/</code> holds the database, backups and photos outside git. The research scans have a private repository cloned separately into <code>media/</code>.</p>
+          <p>For the separate arrangements for STS data and research scans, see <a href="#outside">what stays out of git</a>.</p>
         </section>
 
         <section id="outside" aria-labelledby="h-outside" tabindex="-1">
           <h2 id="h-outside"><span class="num">07</span>What stays out of git</h2>
           <p>Files too large, private or frequently changed for git stay with the master copy.</p>
           <ul>
-          <li><b>Photos and video</b> live in <code>media/</code>. Car photos have their own folder under <code>ops/</code>. The website build resizes photos.</li>
-          <li><b>The STS database and backups</b> come from the Pi after each session and go into the data folder under <code>external/</code>.</li>
+          <li><b>Photos and video</b> live in <code>media/</code>. Car photos have their own folder under <code>ops/</code>. The research scans have a private repository cloned separately into <code>media/</code>.</li>
+          <li><b>The STS database and backups</b> come from the Pi after each session and go into the data folder under <code>external/</code> alongside the STS photos.</li>
           <li><b>CATS</b> comes from scripts in <code>cats/scripts/</code> that download the release and source.</li>
           <li><b>Local settings</b> include <code>tools/env/hart.env</code>. Credentials also stay outside git.</li>
           </ul>
@@ -215,17 +262,17 @@
         </section>
 
         <section id="hosts" aria-labelledby="h-hosts" tabindex="-1">
-          <h2 id="h-hosts"><span class="num">08</span>From the repository to the railroad</h2>
-          <p>Three computers take part. The <b>Pi</b> is the production computer. It runs JMRI, the CATS desks, the live STS and the MQTT broker every client uses. The <b>second computer</b>, a Windows PC, runs JMRI, CATS and the LCOS (Layout Control Operating System) bridge on the layout. It also runs the longer checks, with <code>make remote</code>. The <b>master copy</b> is where changes are tested and accepted before they reach the Pi.</p>
+          <h2 id="h-hosts"><span class="num">08</span>Deploys and pulls</h2>
+          <p>Neither layout computer holds a git copy of the hart repository. Three computers take part. The Pi is the <a href="#overview">production computer</a>. Every client uses its MQTT broker. The second computer, a Windows PC, runs the LCOS (Layout Control Operating System) bridge on the layout. It also runs the longer checks, with <code>make remote</code>. The master copy is where changes are tested and accepted before they reach the Pi.</p>
           <p>One holder at a time has the layout and its computers: the owner, or whoever he hands it to for a job. While someone holds it, nobody else commands it or works on those computers. Tests, builds and deploys never send commands to it.</p>
-          <h3>The layout deploy</h3>
-          <p><code>tools/hosts/sync_hart_package.sh</code> sends each computer a package, by <code>rsync</code> to the Pi and as one archive to the second computer. It includes tables, panels, Operations files, JMRI scripts, CATS desks and launchers. Documents and the website stay out.</p>
-          <p>Both computers install the package in <code>JMRI_UserFiles</code>, where JMRI loads its tables. <code>make deploy-status</code> reads the stamp each install leaves with its commit.</p>
-          <h3>What comes back</h3>
+          <h3 id="deploy" tabindex="-1">The layout deploy</h3>
+          <p><code>tools/hosts/sync_hart_package.sh</code> sends each computer a package, by <code>rsync</code> to the Pi and as one archive to the second computer. It includes <a href="../behind/jmri-additions.html#profile">tables, panels, Operations files and JMRI scripts</a>, plus CATS desks and launchers. Documents and the website stay out.</p>
+          <p>Both computers install the package in <code>JMRI_UserFiles</code>, where JMRI loads its tables. The same deploy installs the files on the Mac that holds the master copy. <code>make deploy-status</code> reads the stamp each install leaves with its commit.</p>
+          <h3 id="pulls" tabindex="-1">What comes back</h3>
           <p>Changes made on the live railroad come back before a deploy would replace them.</p>
-          <div class="table-wrap">
+          <div class="table-wrap table-scroll" role="region" tabindex="0" aria-label="What each pull brings back">
             <table class="roster">
-              <thead><tr><th>Command</th><th>Brings back</th></tr></thead>
+              <thead><tr><th scope="col">Command</th><th scope="col">Brings back</th></tr></thead>
               <tbody>
                 <tr><td><code>make tables-pull-pi</code>, <code>make tables-pull</code></td><td>A PanelPro Store from the Pi or the master copy into <code>tables.xml</code></td></tr>
                 <tr><td><code>make ops-pull</code></td><td>The Pi's Operations Pro state after a session</td></tr>
@@ -234,9 +281,9 @@
             </table>
           </div>
           <p>The deploy stops if a Store or an Operations Pro session on the Pi still needs pulling. Pulled files are committed like other changes.</p>
-          <h3>STS on the Pi</h3>
+          <h3 id="sts" tabindex="-1">STS on the Pi</h3>
           <p>STS has a separate deploy. Changes are tried in a sandbox, then accepted on the test copy beside the master copy. On the Pi, <code>tools/hosts/pi_sts_update.sh</code> runs a <code>git pull</code> and rebuilds the local copies of <code>sts-docker</code> and <code>sts-plugins</code>.</p>
-          <h3>The website</h3>
+          <h3 id="website" tabindex="-1">The website</h3>
           <p>Once a merged website change passes its check on <code>main</code>, <code>make land</code> deploys the site. Website deploys leave the layout alone.</p>
           <p><code>www/scripts/deploy_hartrailroad.sh</code> builds from tracked files. It brings in the documents and pictures listed in <code>jmri/build/site/published-files.json</code> so the site keeps no separate copies. It resizes photos, checks links and publishes. A sharp drop in page or photo count stops the deploy.</p>
         </section>
@@ -246,7 +293,7 @@
           <p>AI coding agents do most of the work on the files. Each project has a lead session that the owner talks to directly. The lead starts background workers and lands their pull requests. <code>make orient</code> shows who is working on what, and <code>make capacity</code> shows where there is room for another job. <a href="../behind/agents.html">How agents work on HART</a> describes the agents.</p>
           <p>The main checkout stays on <code>main</code>, for pulls and deploys only.</p>
           <ol class="step-list">
-          <li><b>Open a worktree.</b> <code>make wt TOPIC=&lt;topic&gt;</code> creates it in <code>.claude/worktrees/&lt;topic&gt;/</code> on its own branch, with links to the photo folders.</li>
+          <li><b>Open a worktree</b> (a separate working copy). <code>make wt TOPIC=&lt;topic&gt;</code> creates it in <code>.claude/worktrees/&lt;topic&gt;/</code> on its own branch, with links to the photo folders.</li>
           <li><b>Edit and test.</b> Whoever changes a script tests how it behaves. This includes host scripts, factory tools, hooks, JMRI scripts and the signal stand-in. For tables or panels, <code>make panelpro-test</code> loads the tables in PanelPro locally and reports errors.</li>
           <li><b>Open a pull request.</b> <code>make ready</code> commits the named files, runs checks including the public text check, pushes the branch and opens the request for review. When a changed file feeds generated outputs, it compares the results with those from the starting commit on <code>main</code>. Any differences are listed on the pull request.</li>
           <li><b>Review the code.</b> A change where a mistake is costly gets an independent review; other changes land once the checks pass. <code>finding-verifier</code> checks each finding against the code before a fix.</li>
@@ -254,7 +301,7 @@
           </ol>
           <p>For risky files such as hooks, landing code and deploy scripts, <code>make land</code> refuses the request unless it names a high-effort review. While the check on <code>main</code> is failing, <code>make land</code> accepts just the fix.</p>
           <p>GitHub's <code>check</code> asks whether the merge would break <code>main</code>. It builds what the repository ships, validates data, scans changed files for private material and runs quick safeguards. <code>./factory/check.sh</code> runs checks locally to reproduce a failure. The full website build and link checks run at deploy time. A merge and a deploy are separate steps.</p>
-          <h3>Skills and hooks</h3>
+          <h3 id="hooks" tabindex="-1">Skills and hooks</h3>
           <p>Skills are written procedures. Agents load them as needed for work such as a deploy, a signal change or a status request. After a task changes files, <code>/done</code> covers the wiki update, commit and pull request, any needed deploy and the report.</p>
           <p>Hooks in <code>.claude/hooks/</code> run before or after an agent acts. They block edits in the main copy, direct commits or pushes to <code>main</code>, force-pushes and access to the layout while someone else holds it.</p>
         </section>
@@ -264,20 +311,18 @@
           <p>The owner decides matters of safety, writes to the live railroad, new looks and removal of data or a built feature. Agents decide how to work and carry out reviewed plans without asking.</p>
           <p>Hard questions go to <code>advisor</code> first. Agents act on a confident answer and list it for the owner's review. An uncertain answer goes to him. Decisions come to him as multiple-choice questions with a recommended choice.</p>
           <p><code>wiki/rulings.toml</code> lists the owner's standing rulings in numbered rows such as R1 and R4. Each names the check or hook that enforces it.</p>
-          <p>Short records in <code>wiki/decisions/</code> start at ADR-001. Each gives the decision, the reason and what it replaced. Later changes appear as dated amendments. <a href="https://github.com/lnevo/hart/blob/main/wiki/decisions/ADR-007-repository-layout.md">ADR-007</a> covers the folders, <a href="https://github.com/lnevo/hart/blob/main/wiki/decisions/ADR-008-tables-ownership.md">ADR-008</a> the single tables file, <a href="https://github.com/lnevo/hart/blob/main/wiki/decisions/ADR-021-shared-library-and-switch-facts.md">ADR-021</a> the shared library and switch files, and <a href="https://github.com/lnevo/hart/blob/main/wiki/decisions/ADR-024-signals-by-rule.md">ADR-024</a> signal placement.</p>
+          <p>Short records in <code>wiki/decisions/</code> start at ADR-001. Each gives the decision, the reason and what it replaced. Later changes appear as dated amendments. <a href="#ref-3">ADR-007</a> covers the folders, <a href="https://github.com/lnevo/hart/blob/main/wiki/decisions/ADR-008-tables-ownership.md">ADR-008</a> the single tables file, <a href="#ref-4">ADR-021</a> the shared library and switch files, and <a href="https://github.com/lnevo/hart/blob/main/wiki/decisions/ADR-024-signals-by-rule.md">ADR-024</a> signal placement.</p>
           <ul>
           <li><code>wiki/projects/</code> has a page for each active project with its lead, assignments, hand-off note and remaining work.</li>
           <li><code>wiki/pipelines/</code> shows how the files are built.</li>
           <li><code>wiki/report-cards.md</code> describes report cards for the project, code, data, website and agents' experience. Scripts score them nightly. Scores do not hold up pull requests.</li>
-          <li><code>docs/</code> holds the railroad's documents.</li>
-          <li><a href="https://github.com/lnevo/hart/blob/main/AGENTS.md"><code>AGENTS.md</code></a> holds the working rules for AI tools.</li>
           </ul>
-          <p>The wiki home page, <a href="https://github.com/lnevo/hart/blob/main/wiki/home.md"><code>wiki/home.md</code></a>, links to the decision records, the live status, the pipelines and every document.</p>
+          <p>The wiki home page, <a href="#ref-2"><code>wiki/home.md</code></a>, links to the decision records, the live status, the pipelines and every document.</p>
         </section>
 
         <section id="references" aria-labelledby="h-refs" tabindex="-1">
           <h2 id="h-refs"><span class="num">Notes</span>References</h2>
-          <ol class="refs">
+          <ol class="refs sources">
             <li id="ref-1">The hart repository (GitHub). <a href="https://github.com/lnevo/hart">github.com/lnevo/hart</a></li>
             <li id="ref-2">The wiki home page, where to start reading. <a href="https://github.com/lnevo/hart/blob/main/wiki/home.md">wiki/home.md</a></li>
             <li id="ref-3">ADR-007, Repository layout. <a href="https://github.com/lnevo/hart/blob/main/wiki/decisions/ADR-007-repository-layout.md">wiki/decisions/ADR-007-repository-layout.md</a></li>
@@ -286,7 +331,7 @@
             <li id="ref-6">Sibling repositories and submodules. <a href="https://github.com/lnevo/hart/blob/main/wiki/REPOS.md">wiki/REPOS.md</a></li>
             <li id="ref-7">Git and worktree conventions. <a href="https://github.com/lnevo/hart/blob/main/wiki/AGENTS_GIT.md">wiki/AGENTS_GIT.md</a></li>
           </ol>
-          <p class="link-line">More: <a href="../behind/tables-file.html">The tables file</a> · <a href="../ai/workshop.html">The workshop</a> · <a href="how-it-was-built-article.html">Bringing the Railroad Together</a> · <a href="../behind/index.html">Backshop</a></p>
+          <p class="link-line"><a href="../behind/tables-file.html">The JMRI tables file</a> · <a href="../ai/workshop.html">The workshop</a> · <a href="how-it-was-built-article.html">Bringing the Railroad Together</a> · <a href="../behind/index.html">Backshop</a></p>
         </section>
       </article>
     </div>

@@ -29,7 +29,11 @@ GROUPS = {
     ),
     "signalheads": ("objects", "Signal heads", "Virtual heads that carry each lamp's color."),
     "signalmasts": ("objects", "Signal masts", "The signals, real and virtual, all stock Basic."),
-    "blocks": ("objects", "Blocks", "Stretches of track, each with an occupancy sensor and paths to its neighbours."),
+    "blocks": (
+        "objects",
+        "Blocks",
+        "Stretches of track, each with an occupancy sensor. JMRI works out the paths between them.",
+    ),
     "layoutblocks": ("objects", "Layout blocks", "The Layout Editor's view of each block."),
     "sections": ("objects", "Sections", "Dispatcher track pieces, mostly made from pairs of masts."),
     "transits": ("objects", "Transits", "Whole moves that the Dispatcher builds from sections."),
