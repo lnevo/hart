@@ -36,7 +36,10 @@
           "made": "Rook Yard at Carnegie; met the Chartiers Branch near Bridgeville",
           "logo_id": "logo-pittsburgh-west-virginia",
           "logo": "../ops/hart-ops/operator_logos/downloads/pittsburgh-west-virginia.png",
-          "maybe": [1918, 1963],
+          "maybe": [
+            1918,
+            1963
+          ],
           "change": "The Wabash Pittsburgh Terminal went broke. It comes back under a new name."
         },
         {
@@ -437,7 +440,10 @@
           "logo_id": "logo-pov-herald",
           "logo": "assets/logos/pov-herald.png",
           "note": "Met the P&LE and the PC&Y",
-          "maybe": [1924, 1968],
+          "maybe": [
+            1924,
+            1968
+          ],
           "change": "The Army gives the railroad back on July 1."
         },
         {
@@ -452,7 +458,10 @@
           "logo_id": "logo-pov-herald",
           "logo": "assets/logos/pov-herald.png",
           "note": "Crews in the Shenango pension plan by the 1960s",
-          "maybe": [1924, 1968]
+          "maybe": [
+            1924,
+            1968
+          ]
         }
       ],
       "end": {
