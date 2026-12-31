@@ -59,3 +59,11 @@ const mk = (id, raised, acknowledged) => ({ id, raised, acknowledged });
 const sorted = A.order([mk("old", 1, false), mk("ack-new", 9, true), mk("new", 5, false), mk("ack-old", 2, true), mk("tie1", 3, false), mk("tie2", 3, false)]);
 assert.deepStrictEqual(sorted.map(a => a.id), ["new", "tie1", "tie2", "old", "ack-new", "ack-old"]);
 console.log("admin_alert_bell_test ok");
+
+// Merge stops: red while open; once fixed a green row of its own id, below the open ones.
+const stops = { ok: true, data: { decisions: [], merge_stops: [
+  { id: "codeql-1", what: "CodeQL: x", at: iso(now - 90 * MIN), ended: iso(now - MIN), url: "https://e/1" },
+  { id: "main-red-2", what: "Main's checks failed", at: iso(now - 9 * MIN), ended: "", url: "https://e/2" }] } };
+const stopped = A.order(A.alertRows(stops, calm, now));
+assert.deepStrictEqual(stopped.map(r => [r.id, r.severity, r.resolved]), [["stop-main-red-2", "alert", false], ["fixed-codeql-1", "ok", true]]);
+assert.deepStrictEqual(stopped.map(r => r.value), ["OPEN 9 MIN", "RESOLVED 12:59 PM"]);
