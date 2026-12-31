@@ -4,87 +4,428 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>The Build — HART</title>
-  <meta name="description" content="How the layout is built in one room: track plan, benchwork, and the lower level, helix and main level, with video, drawings and photos.">
+  <meta name="description" content="Explore the HART model railroad in 3D, find plans and framing drawings by level, and ride the lower level and helix.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
   <script>if (location.hash === "#progress") location.replace("timeline.html");</script>
+  <style>
+    html { scroll-padding-top: 5.5rem; }
+    /* The panorama stays in the same place as the reader changes levels. */
+    .room {
+      position: relative;
+      isolation: isolate;
+      color: var(--on-media-strong);
+      background: var(--media-bg);
+    }
+    .room img, .room::after {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: -1;
+      object-fit: cover;
+      object-position: 54% 56%;
+    }
+    .room::after {
+      content: "";
+      background: linear-gradient(90deg, color-mix(in srgb, var(--media-bg) 95%, transparent) 0%, color-mix(in srgb, var(--media-bg) 82%, transparent) 24%,
+        color-mix(in srgb, var(--media-bg) 64%, transparent) 40%, color-mix(in srgb, var(--media-bg) 4%, transparent) 68%);
+    }
+    .room .hero-inner { padding-block: clamp(2.25rem, 3.3vw, 4rem); }
+    .room .page-head { margin-block: 0; border: 0; }
+    .room .crumb, .room .crumb a { color: var(--on-media-strong); }
+    .room h1 {
+      font: 700 clamp(3.5rem, 6vw, 5.3rem)/1 var(--font-display);
+      margin: 0 0 1rem;
+    }
+    .room .intro {
+      color: inherit;
+      margin: 0;
+      width: min(26rem, 46%);
+      font-size: 1.15rem;
+      line-height: 1.45;
+      text-wrap: pretty;
+    }
+    .workbench {
+      max-width: var(--max);
+      margin: 0 auto;
+      padding: 1.75rem 1.25rem 0;
+    }
+    .atlas {
+      border: 1px solid var(--border);
+      background: var(--card);
+      box-shadow: var(--shadow);
+    }
+    .views {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      background: var(--surface);
+    }
+    .views button {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: clamp(.55rem, 1.2vw, 1.1rem);
+      padding: 1.15rem clamp(.75rem, 1.8vw, 1.6rem);
+      border: 0;
+      border-bottom: 1px solid var(--rule);
+      background: transparent;
+      text-align: left;
+      font: inherit;
+      cursor: pointer;
+      color: var(--brand);
+      min-width: 0;
+    }
+    .views button + button { border-left: 1px solid var(--rule); }
+    .views button:hover { background: var(--hover-tint); }
+    .views button[aria-selected="true"] {
+      background: var(--card);
+      border-bottom-color: transparent;
+      box-shadow: inset 0 4px var(--accent);
+    }
+    .views button:focus-visible { outline-offset: -5px; }
+    .views strong {
+      display: block;
+      font: 700 1.45rem/1.12 var(--font-display);
+    }
+    .views small {
+      display: block;
+      margin-top: .3rem;
+      font: 400 .94rem/1.25 var(--font-body);
+      color: var(--text-soft);
+    }
+    .deck {
+      width: clamp(2.3rem, 4vw, 3.35rem);
+      flex: none;
+      stroke: var(--brand);
+      fill: none;
+      stroke-width: 1.8;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+    }
+    .deck .plane { fill: var(--status-info-bg); }
+    .deck .track { stroke: var(--accent-text); }
+    .deck .faint { stroke: var(--border-ui); stroke-dasharray: 3 3.6; stroke-width: 1.4; }
+    .spread {
+      display: grid;
+      grid-template-columns: minmax(0, 1.85fr) minmax(20rem, 1fr);
+      gap: clamp(1.25rem, 2.5vw, 2.25rem);
+      padding: 1.65rem 2rem 1.65rem 1.65rem;
+    }
+    .model {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      align-items: center;
+      position: relative;
+      min-width: 0;
+      background: #f5f5ee; /* colour-ok: the paper of the drawings */
+      border: 1px solid var(--rule);
+      text-decoration: none;
+      padding: 1rem .6rem 1.6rem;
+    }
+    .model picture { display: contents; }
+    .model img[hidden] { display: none; }
+    .model img {
+      width: 100%;
+      height: auto;
+      mask-image: linear-gradient(transparent, black 1%, black 99%, transparent);
+    }
+    .model[data-view="helix"] { background: #f2f3ed; } /* colour-ok: the helix drawing's paper */
+    .model .launch {
+      display: inline-flex;
+      align-items: center;
+      gap: .65rem;
+      position: absolute;
+      bottom: 1rem;
+      left: 1rem;
+      background: var(--brand-bg);
+      color: var(--on-brand);
+      padding: .75rem 1rem;
+      font: 600 1rem/1.2 var(--font-body);
+    }
+    .model:is([data-view="helix"], [data-view="lower"]) .launch { left: auto; right: 1rem; }
+    .model:hover .launch, .model:focus-visible .launch { background: var(--brand-bg-2); }
+    .launch .line-icon:last-child { width: 1rem; height: 1rem; }
+    .plans { align-self: center; min-width: 0; }
+    .plans h2 {
+      margin: 0 0 .7rem;
+      font: 700 1.95rem/1.12 var(--font-display);
+      color: var(--brand);
+    }
+    .plans p { margin: 0 0 1.1rem; line-height: 1.45; color: var(--text-soft); }
+    .plans > img {
+      width: 100%;
+      height: 9.25rem;
+      object-fit: cover;
+      margin-bottom: 1rem;
+    }
+    #lower-plans img { object-position: 50% 80%; }
+    .plans a {
+      display: flex;
+      gap: .7rem;
+      align-items: center;
+      text-decoration: none;
+      border-top: 1px solid var(--rule);
+      font-weight: 600;
+      padding: .72rem 0;
+      line-height: 1.3;
+      min-height: 3.05rem;
+    }
+    .plans a:last-child { border-bottom: 1px solid var(--rule); }
+    .plans a:hover { text-decoration: underline; }
+    .plans a .line-icon:last-child { margin-left: auto; width: 1.1rem; }
+    .plans a:hover .line-icon:last-child { transform: translateX(2px); }
+    .plans a span {
+      margin-left: auto;
+      color: var(--muted);
+      font-size: .75rem;
+      letter-spacing: .07em;
+      white-space: nowrap;
+    }
+    .plans a span + .line-icon:last-child { margin-left: 0; }
+
+    /* Two rides and a single route to the photo archive. */
+    .filmstrip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0,1fr));
+      gap: 1.25rem;
+      margin-top: 1.75rem;
+    }
+    .filmstrip a {
+      position: relative;
+      overflow: hidden;
+      isolation: isolate;
+      display: flex;
+      align-items: flex-end;
+      gap: .9rem;
+      padding: 1.25rem;
+      min-height: 12rem;
+      aspect-ratio: 16 / 10;
+      width: 100%;
+      background: var(--media-bg);
+      color: var(--on-media-strong);
+      text-decoration: none;
+      font: 600 1.55rem/1.15 var(--font-display);
+    }
+    .filmstrip img, .filmstrip a::before {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: -2;
+    }
+    /* The video stills include letterboxing above and below the track. */
+    .filmstrip img[width="480"] { top: -17%; height: 134%; }
+    .filmstrip a::before {
+      content: "";
+      z-index: -1;
+      background: linear-gradient(transparent 30%, color-mix(in srgb, var(--media-bg) 46%, transparent) 61%, color-mix(in srgb, var(--media-bg) 98%, transparent));
+    }
+    .filmstrip b { align-self: flex-end; padding-block: .34rem; font-weight: 600; }
+    .filmstrip svg {
+      height: 2.5rem;
+      width: 2.5rem;
+      flex: none;
+      padding: .55rem;
+      border-radius: 50%;
+      color: var(--on-media-strong);
+      border: 1.5px solid currentColor;
+      background: var(--scrim-brand);
+    }
+    .filmstrip a:is(:hover, :focus-visible) svg {
+      color: var(--on-accent);
+      background: var(--accent-on-dark);
+      border-color: transparent;
+    }
+
+    @media (max-width: 1000px) {
+      .spread { grid-template-columns: minmax(0, 1.6fr) minmax(18rem, 1fr); padding: 1.25rem; }
+      .views strong { font-size: 1.25rem; }
+      .views small { font-size: .875rem; }
+      .filmstrip { gap: 1rem; }
+      .filmstrip a { font-size: 1.3rem; padding: .9rem; gap: .65rem; }
+      .room .intro { width: min(25rem, 55%); }
+      .room::after { background: linear-gradient(90deg, color-mix(in srgb, var(--media-bg) 94%, transparent), color-mix(in srgb, var(--media-bg) 68%, transparent) 46%, transparent 90%); }
+    }
+    @media (max-width: 820px) {
+      .views button { flex-direction: column; text-align: center; padding: 1rem .35rem; }
+      .spread { grid-template-columns: 1fr; }
+      .model { padding: .6rem .25rem 1.7rem; }
+      .plans > img { height: 10rem; }
+      .filmstrip a { flex-direction: column; align-items: flex-start; justify-content: end; gap: .3rem; }
+      .filmstrip b { align-self: start; }
+    }
+    @media (max-width: 640px) {
+      .room .hero-inner { padding: 6.75rem 1rem 1.45rem; }
+      .room img { object-position: 59% 55%; }
+      .room::after { background: linear-gradient(0deg, color-mix(in srgb, var(--media-bg) 98%, transparent), color-mix(in srgb, var(--media-bg) 76%, transparent) 41%, transparent 85%); }
+      .room h1 { font-size: 3.25rem; margin-bottom: .55rem; }
+      .room .intro { width: 100%; font-size: 1rem; }
+      .workbench { padding: 1.1rem 1rem 0; }
+      .views { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .views button {
+        flex-direction: row;
+        text-align: left;
+        gap: .55rem;
+        padding: .85rem .6rem;
+        min-height: 4.6rem;
+      }
+      .views button:nth-child(3) { border-left: 0; }
+      .views button[aria-selected="true"] {
+        border-bottom-color: var(--rule);
+        background: var(--surface-hover);
+        box-shadow: inset 3px 0 var(--accent);
+      }
+      .views strong { font-size: 1.1rem; }
+      .views small { font-size: .8rem; margin-top: .2rem; }
+      .deck { width: 2rem; }
+      .spread { padding: 0; gap: 0; }
+      .model { border: none; padding: .7rem .2rem 0; gap: .6rem; }
+      .model .launch { position: static; justify-content: center; padding: .85rem; margin-inline: -.2rem; }
+      .model:focus-visible { outline-offset: -3px; }
+      .plans { padding: 1.25rem 1rem .55rem; }
+      .plans h2 { font-size: 1.65rem; }
+      .plans a:last-child { border-bottom: 0; }
+      .filmstrip { grid-template-columns: 1fr; margin-top: 1.25rem; }
+      .filmstrip a { min-height: 0; aspect-ratio: 2; flex-direction: row; align-items: end; justify-content: start; gap: .75rem; padding: 1rem; font-size: 1.5rem; }
+      .filmstrip b { align-self: end; }
+    }
+    @media (max-width: 375px) {
+      .deck { display: none; }
+      .views button { padding-inline: .75rem; }
+      .plans a { gap: .4rem; }
+    }
+    @media (forced-colors: active) {
+      .views [aria-selected="true"] strong { text-decoration: underline; }
+    }
+
+    /* The live viewer and a playing video take the picture's own frame. */
+    .stage { display: grid; position: relative; min-width: 0; }
+    .stage > iframe { width: 100%; height: 100%; min-height: 30rem; border: 1px solid var(--rule); }
+    .stage > .model[hidden] { display: none; }
+    .stage > .btn { position: absolute; top: -.6rem; right: -.6rem; font-family: inherit; cursor: pointer;
+      padding: .3rem .8rem; background: var(--card); color: var(--ink); border-color: var(--rule); }
+    .filmstrip a.is-playing::before { display: none; }
+    .filmstrip a.is-playing iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+    .viewer-full { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; background: var(--brand-bg); }
+    .viewer-full .btn { align-self: flex-end; margin: .35rem .5rem; font-family: inherit; }
+    .viewer-full iframe { flex: 1; width: 100%; border: 0; }
+  </style>
+  <noscript><style>.plans[hidden] { display: block; margin-top: 1rem; }</style></noscript>
 </head>
 <body>
-  <header class="site-header" data-ops-header></header>
-  <main>
-    <div class="page-head">
-      <h1>The Build</h1>
-      <figure class="hub-banner hub-banner-photo" style="--banner-focus: 50% 40%">
-        <img width="1800" height="1350" data-webp-widths="640,960,1280" data-sizes="(max-width: 1200px) calc(100vw - 3rem), 1100px" src="../assets/gallery/progress/IMG_8954.jpg" alt="The layout room from above, with the skyline backdrop along the walls, benchwork, track and trains." decoding="async">
-      </figure>
-      <p class="section-note">HART fills an 18 by 21 foot corner of the basement, and crews run sessions on it while construction goes on.</p>
-    </div>
-
-    <!-- The railroad as it is stacked. One picture: a row moves it to its level, a video or the 3D viewer plays in it. -->
-    <div class="stack" id="stack">
-      <div class="viewer" id="viewer">
-          <img id="viewer-poster" width="1500" height="1000" data-webp-widths="640,960,1280" data-sizes="(max-width: 760px) calc(100vw - 2.5rem), 660px" src="../assets/build/benchwork-full.jpg" alt="3D drawing of the layout: the main level and helix with the lower level beneath them." decoding="async">
-          <img hidden width="1500" height="1000" data-webp-widths="640,960,1280" data-sizes="(max-width: 760px) calc(100vw - 2.5rem), 660px" src="../assets/build/benchwork-main.jpg" alt="3D drawing of the main level." decoding="async" loading="lazy">
-          <img hidden width="1500" height="1000" data-webp-widths="640,960,1280" data-sizes="(max-width: 760px) calc(100vw - 2.5rem), 660px" src="../assets/build/benchwork-helix-3x2.jpg" alt="3D drawing of the helix." decoding="async" loading="lazy">
-          <img hidden width="1500" height="1000" data-webp-widths="640,960,1280" data-sizes="(max-width: 760px) calc(100vw - 2.5rem), 660px" src="../assets/build/benchwork-lower.jpg" alt="3D drawing of the lower level." decoding="async" loading="lazy">
-        <button type="button" class="btn btn-ink viewer-open" id="viewer-open" hidden>Open in 3D</button>
-        <button type="button" class="btn viewer-close" id="viewer-close" hidden>Close</button>
-      </div>
-      <div class="stack-rows">
-        <section class="stack-row" id="main-level">
-          <h2><button type="button" id="main-level-button" aria-expanded="false" aria-controls="main-level-panel"><span class="stack-name">Main level</span> <span class="stack-status">+15 in · Framing underway</span></button></h2>
-          <div class="stack-panel" id="main-level-panel" role="region" aria-labelledby="main-level-button">
-            <p>The low line is at 0 inches and the high line at +4&frac14;.</p>
-            <ul>
-            <li><span class="kind">Page</span> <a href="../benchwork/cut-book.html">Cut Book</a></li>
-            <li><span class="kind">PDF</span> <a href="files/main-level-joist-construction.pdf">Framing drawings</a></li>
-            <li><span class="kind">List</span> <a href="files/main-level-lumber-cut-list.html">Lumber cut list</a></li>
-            <li><span class="kind">PDF</span> <a href="files/main-level-marking-sheets.pdf">Marking sheets</a></li>
-            <li><span class="kind">PDF</span> <a href="files/main-level-w2-foam-spacers.pdf">W2 foam spacers</a></li>
-            </ul>
-          </div>
-        </section>
-        <section class="stack-row" id="helix">
-          <h2><button type="button" id="helix-button" aria-expanded="false" aria-controls="helix-panel"><span class="stack-name">The helix</span> <span class="stack-status">Built · two tracks, 3&frac12; turns</span></button></h2>
-          <div class="stack-panel" id="helix-panel" role="region" aria-labelledby="helix-button">
-            <p>Track radii of 28&frac12; and 31 inches, climbing 15 inches.</p>
-            <ul>
-            <li><span class="kind">Video</span> <a href="https://www.youtube.com/watch?v=dk2nJ_2-jvk" data-play="dk2nJ_2-jvk">Helix cab ride</a></li>
-            <li><span class="kind">Page</span> <a href="../helix/index.html">Construction plan and printed fixtures</a></li>
-            </ul>
-          </div>
-        </section>
-        <section class="stack-row" id="lower-level">
-          <h2><button type="button" id="lower-level-button" aria-expanded="false" aria-controls="lower-level-panel"><span class="stack-name">Lower level</span> <span class="stack-status">Finished · trains running</span></button></h2>
-          <div class="stack-panel" id="lower-level-panel" role="region" aria-labelledby="lower-level-button">
-            <p>The bottom level, reached by the helix.</p>
-            <ul>
-            <li><span class="kind">Video</span> <a href="https://www.youtube.com/watch?v=K7ahrL7Bb34" data-play="K7ahrL7Bb34">Lower level cab ride</a></li>
-            <li><span class="kind">PDF</span> <a href="files/staging-level-framing.pdf">Framing drawings (draft)</a></li>
-            <li><span class="kind">Page</span> <a href="lighting-plan.html">Lighting plan (not yet built)</a></li>
-            </ul>
-          </div>
-        </section>
+  <main class="full-bleed">
+    <div class="room">
+      <img width="1800" height="1350" data-webp-widths="640,960,1280,1800" data-sizes="100vw" src="../assets/gallery/progress/IMG_8954.jpg" fetchpriority="high" alt="The railroad wraps around the room beneath a panoramic skyline, with new framing above the tracks.">
+      <div class="hero-inner page-head">
+        <h1>The Build</h1>
+        <p class="intro">HART is a model railroad in an 18-by-21-foot corner of the basement. Crews already run sessions while construction continues.</p>
       </div>
     </div>
 
-    <div class="card-grid stack-cards" data-card-thumbs>
-      <a class="card" href="timeline.html">
-        <h3>The build timeline</h3>
-        <p>Photos of the room, month by month.</p>
-      </a>
-      <a class="card" href="track-plan.html">
-        <h3>Track plan</h3>
-        <p>Plan 5.6L drawn to scale.</p>
-      </a>
-      <a class="card" href="roadbed.html">
-        <h3>Cork roadbed plan</h3>
-        <p>6 mm and 3 mm cork, level by level.</p>
-      </a>
-      <a class="card" href="scenic-plans.html">
-        <h3>Scenic plans</h3>
-        <p>The scenes, starting with two bridges.</p>
-      </a>
+    <div class="workbench">
+      <section class="atlas" id="layout" aria-label="Layout and construction plans">
+        <div class="views" role="tablist" aria-label="Choose a view and its plans">
+          <button role="tab" id="whole" aria-selected="true" aria-controls="layout-plans" data-view="full" data-route="#full" data-alt="Both decks of the railroad, with the helix beneath the upper yard.">
+            <svg class="deck" viewBox="0 0 56 52" aria-hidden="true">
+              <path class="plane" d="m3 33 25 13 25-13v4L28 50 3 37Z"/>
+              <path class="plane" d="m3 33 25-13 25 13-25 13Z"/>
+              <path class="track" d="M21 21c-7 4 16 10 16 4s-18 0-18 4 15 6 18 3"/>
+              <path class="plane" d="m3 15 25 13 25-13v4L28 32 3 19Z"/>
+              <path class="plane" d="M3 15 28 2l25 13-25 13Z"/>
+              <path d="M14 15 28 8l14 7-14 7Z"/>
+            </svg>
+            <span><strong>Whole layout</strong><small>Three levels in one room</small></span>
+          </button>
+          <button role="tab" id="main-level" aria-selected="false" tabindex="-1" aria-controls="main-plans" data-view="main" data-route="" data-alt="Main level track around the two peninsulas, the west wall and the north wall.">
+            <svg class="deck" viewBox="0 0 56 52" aria-hidden="true">
+              <path class="faint" d="M3 33 28 20l25 13-25 13Zm0-14v14m50-14v14M28 32v14"/>
+              <path class="plane" d="m3 15 25 13 25-13v4L28 32 3 19Z"/>
+              <path class="plane" d="M3 15 28 2l25 13-25 13Z"/>
+              <path d="m12 11 25 12M20 6l25 13M12 20 36 6M20 24l25-13"/>
+            </svg>
+            <span><strong>Main level</strong><small>Framing underway</small></span>
+          </button>
+          <button role="tab" id="helix" aria-selected="false" tabindex="-1" aria-controls="helix-plans" data-view="helix" data-route="#helix" data-alt="The two tracks spiraling up the helix to the main level.">
+            <svg class="deck" viewBox="0 0 56 52" aria-hidden="true">
+              <path class="faint" d="M6 15v21m44-21v21M28 23v21"/>
+              <path class="track" d="M12 22c7-5 25-6 32-1M12 32c7-5 25-6 32-1"/>
+              <path d="M48 8C37 3 6 5 6 15s44 14 44 3M6 15v4c0 11 44 15 44-1M9 24c-14 11 31 21 41 5M6 26v4c0 11 44 15 44-1M9 35C-2 44 28 50 42 45M6 37v3c0 7 20 11 33 9"/>
+            </svg>
+            <span><strong>Helix</strong><small>Built</small></span>
+          </button>
+          <button role="tab" id="lower-level" aria-selected="false" tabindex="-1" aria-controls="lower-plans" data-view="lower" data-route="#full/staging" data-alt="The lower level, with the oval at the foot of the helix and tracks along the walls.">
+            <svg class="deck" viewBox="0 0 56 52" aria-hidden="true">
+              <path class="faint" d="M3 15 28 2l25 13-25 13ZM3 15v18m50-18v18M28 28v18"/>
+              <path class="plane" d="m3 33 25 13 25-13v4L28 50 3 37Z"/>
+              <path class="plane" d="m3 33 25-13 25 13-25 13Z"/>
+              <path d="M17 30 27 25q2-1 5 1l7 4q6 3 0 6l-8 4q-3 2-7 0l-8-4q-6-3 1-6Z"/>
+            </svg>
+            <span><strong>Lower level</strong><small>Finished &amp; running</small></span>
+          </button>
+        </div>
+
+        <div class="spread">
+          <div class="stage" id="stage">
+          <a class="model" href="../benchwork/index.html#full" data-view="full">
+            <img data-view="full" width="1600" height="800" data-webp-widths="640,960,1200" data-sizes="(max-width: 820px) 100vw, 720px" src="../assets/build/benchwork-full.jpg" alt="Both decks of the railroad, with the helix beneath the upper yard." decoding="async">
+            <img data-view="main" width="1600" height="800" data-webp-widths="640,960,1200" data-sizes="(max-width: 820px) 100vw, 720px" src="../assets/build/benchwork-main.jpg" alt="Main level track around the two peninsulas, the west wall and the north wall." decoding="async" hidden loading="lazy">
+            <img data-view="helix" width="1600" height="800" data-webp-widths="640,960,1200" data-sizes="(max-width: 820px) 100vw, 720px" src="../assets/build/benchwork-helix.jpg" alt="The two tracks spiraling up the helix to the main level." decoding="async" hidden loading="lazy">
+            <img data-view="lower" width="1200" height="600" data-webp-widths="640,960,1200" data-sizes="(max-width: 820px) 100vw, 720px" src="../assets/build/benchwork-lower.jpg" alt="The lower level, with the oval at the foot of the helix and tracks along the walls." decoding="async" hidden loading="lazy">
+            <span class="launch">
+              <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7Zm0 20V12M3 7l9 5 9-5"/></svg>
+              Open in 3D
+              <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg>
+            </span>
+          </a>
+          </div>
+          <div class="plans" role="tabpanel" id="layout-plans" aria-labelledby="whole">
+            <h2>Layout plans</h2>
+            <p>The main level sits 15 inches above the lower level. Two tracks spiral between them in 3½ turns, climbing 4 inches per turn.</p>
+            <a href="track-plan.html">Track plan <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></a>
+            <a href="roadbed.html">Cork roadbed plan <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></a>
+            <a href="scenic-plans.html">Scenic plans <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></a>
+          </div>
+          <div class="plans" role="tabpanel" id="main-plans" aria-labelledby="main-level" hidden>
+            <h2>Framing &amp; cuts</h2>
+            <a href="../benchwork/cut-book.html">Cut Book <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></a>
+            <a href="files/main-level-joist-construction.pdf" aria-label="Main level framing drawings, PDF">Framing drawings <span>PDF</span> <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></a>
+            <a href="files/main-level-lumber-cut-list.html">Lumber cut list <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></a>
+            <a href="files/main-level-marking-sheets.pdf">Marking sheets <span>PDF</span> <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></a>
+            <a href="files/main-level-w2-foam-spacers.pdf">W2 foam spacers <span>PDF</span> <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></a>
+          </div>
+          <div class="plans" role="tabpanel" id="helix-plans" aria-labelledby="helix" hidden>
+            <h2>Helix construction</h2>
+            <img width="1600" height="1200" data-webp-widths="480,800" data-sizes="(max-width: 820px) 100vw, 370px" src="../media/photos-layout/IMG_0883.jpg" alt="The finished helix with track on every turn." loading="lazy">
+            <a href="../helix/index.html">Construction plan and printed fixtures <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></a>
+          </div>
+          <div class="plans" role="tabpanel" id="lower-plans" aria-labelledby="lower-level" hidden>
+            <h2>Framing &amp; lighting</h2>
+            <img width="1600" height="2133" data-webp-widths="480,800" data-sizes="(max-width: 820px) 100vw, 370px" src="../media/photos-layout/IMG_8307.jpg" alt="A diesel on newly laid track." loading="lazy">
+            <a href="files/staging-level-framing.pdf" aria-label="Lower level framing drawings, draft PDF">Framing drawings <span>Draft PDF</span> <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></a>
+            <a href="lighting-plan.html">Lighting plan <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></a>
+          </div>
+        </div>
+      </section>
+
+      <nav class="filmstrip" id="rides" aria-label="Cab rides and build history">
+        <a href="https://www.youtube.com/watch?v=K7ahrL7Bb34" data-play="K7ahrL7Bb34">
+          <img src="https://i.ytimg.com/vi/K7ahrL7Bb34/hqdefault.jpg" loading="lazy" width="480" height="360" alt="">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3v18l15-9Z"/></svg>
+          <b>Lower level cab ride</b>
+        </a>
+        <a href="https://www.youtube.com/watch?v=dk2nJ_2-jvk" data-play="dk2nJ_2-jvk">
+          <img src="https://i.ytimg.com/vi/dk2nJ_2-jvk/hqdefault.jpg" loading="lazy" width="480" height="360" alt="">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3v18l15-9Z"/></svg>
+          <b>Helix cab ride</b>
+        </a>
+        <a href="timeline.html">
+          <img width="1600" height="1200" data-webp-widths="480,800" data-sizes="(max-width: 640px) 100vw, 370px" src="../media/photos-layout/IMG_1086.jpg" loading="lazy" alt="">
+          <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+          <b>Build timeline</b>
+        </a>
+      </nav>
     </div>
   </main>
   <footer class="site-footer" data-ops-footer></footer>
@@ -92,56 +433,46 @@
   <script src="../js/a11y.js"></script>
   <script>
     document.addEventListener("DOMContentLoaded", function () {
-      // Top to bottom, as the pictures are in the frame after the full layout.
-      var ids = ["main-level", "helix", "lower-level"];
-      var views = ["full", "full/main", "helix", "full/staging"];
-      var stack = document.getElementById("stack");
-      var viewer = document.getElementById("viewer");
-      var pictures = viewer.querySelectorAll("img");
-      var openButton = document.getElementById("viewer-open");
-      var closeButton = document.getElementById("viewer-close");
-      var open = ""; // the open row, or none
-      var frame = null; // the live viewer or a video, in the picture frame
-      var box = null; // the full screen viewer on a phone
+      var tabs = [].slice.call(document.querySelectorAll('[role="tab"]'));
+      var stage = document.getElementById("stage");
+      var model = stage.querySelector(".model");
+      var live = null; // the viewer's frame, while it is in the picture's place
       var webgl = (function () {
         var c = document.createElement("canvas");
         return !!(window.WebGLRenderingContext && (c.getContext("webgl2") || c.getContext("webgl")));
       })();
-      function view() {
-        return ids.indexOf(open) + 1;
-      }
-      function viewUrl() {
-        return "../benchwork/index.html#" + views[view()];
-      }
-      function clearFrame() {
-        if (frame) frame.remove();
-        frame = null;
-        viewer.classList.remove("is-open", "is-playing");
-        stack.classList.remove("is-wide");
-        closeButton.hidden = true;
-        openButton.hidden = !webgl;
-      }
-      function choose(id) {
-        open = id;
-        ids.forEach(function (x) {
-          document.getElementById(x + "-button").setAttribute("aria-expanded", String(x === id));
-          document.getElementById(x + "-panel").hidden = x !== id;
-          document.getElementById(x).classList.toggle("is-open", x === id);
+      function selectView(tab) {
+        tabs.forEach(function (option) {
+          var selected = option === tab;
+          option.setAttribute("aria-selected", String(selected));
+          option.tabIndex = selected ? 0 : -1;
+          document.getElementById(option.getAttribute("aria-controls")).hidden = !selected;
         });
-        pictures.forEach(function (p, i) {
-          p.hidden = i !== view();
-          if (p.closest("picture")) p.closest("picture").hidden = p.hidden;
+        model.dataset.view = tab.dataset.view;
+        model.href = "../benchwork/index.html" + tab.dataset.route;
+        model.querySelectorAll("img").forEach(function (img) {
+          img.hidden = img.dataset.view !== tab.dataset.view;
         });
-        if (frame && viewer.classList.contains("is-open")) frame.contentWindow.location.replace(new URL(viewUrl(), location.href));
-        else clearFrame();
+        if (live) live.contentWindow.location.replace(new URL(model.href));
       }
-      ids.forEach(function (id) {
-        document.getElementById(id + "-button").addEventListener("click", function () {
-          var next = open === id ? "" : id;
-          choose(next);
-          history.replaceState(null, "", next ? "#" + next : location.pathname + location.search);
+      tabs.forEach(function (tab, index) {
+        tab.addEventListener("click", function () {
+          selectView(tab);
+        });
+        tab.addEventListener("keydown", function (event) {
+          var next = {
+            ArrowLeft: (index + tabs.length - 1) % tabs.length,
+            ArrowRight: (index + 1) % tabs.length,
+            Home: 0,
+            End: tabs.length - 1
+          }[event.key];
+          if (next === undefined) return;
+          event.preventDefault();
+          tabs[next].focus();
+          selectView(tabs[next]);
         });
       });
+
       function iframe(src, title) {
         var f = document.createElement("iframe");
         f.src = src;
@@ -151,79 +482,83 @@
         f.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
         return f;
       }
+      function closeButton(shut) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "btn";
+        b.textContent = "Close";
+        b.addEventListener("click", shut);
+        return b;
+      }
       function fullScreen() {
-        box = document.createElement("div");
+        var box = document.createElement("div");
         box.className = "viewer-full";
         box.setAttribute("role", "dialog");
         box.setAttribute("aria-modal", "true");
         box.setAttribute("aria-label", "3D layout");
-        var close = document.createElement("button");
-        close.type = "button";
-        close.className = "btn";
-        close.textContent = "Close";
         function shut() {
           box.remove();
-          box = null;
           document.body.style.overflow = "";
           document.removeEventListener("keydown", keys);
-          openButton.focus();
+          model.focus();
         }
         function keys(e) {
           if (e.key === "Escape") shut();
           else HARTOps.trapTab(box, e);
         }
-        close.addEventListener("click", shut);
         document.addEventListener("keydown", keys);
-        box.append(close, iframe(viewUrl(), "3D layout"));
+        var close = closeButton(shut);
+        box.append(close, iframe(model.href, "3D layout"));
         document.body.append(box);
         document.body.style.overflow = "hidden";
         close.focus();
       }
-      openButton.addEventListener("click", function () {
-        if (window.matchMedia("(max-width: 760px)").matches) return fullScreen();
-        clearFrame();
-        frame = iframe(viewUrl(), "3D layout");
-        viewer.append(frame);
-        viewer.classList.add("is-open");
-        stack.classList.add("is-wide"); // the viewer's controls need the whole width
-        openButton.hidden = true;
-        closeButton.hidden = false;
+      // Without WebGL the picture stays an ordinary link to the 3D page.
+      model.addEventListener("click", function (e) {
+        if (!webgl || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        if (window.matchMedia("(max-width: 640px)").matches) return fullScreen();
+        var frame = iframe(model.href, "3D layout");
+        var close = closeButton(function () {
+          frame.remove();
+          close.remove();
+          live = null;
+          model.hidden = false;
+          model.focus();
+        });
+        model.hidden = true;
+        stage.append(frame, close);
+        live = frame;
         frame.focus();
       });
-      closeButton.addEventListener("click", function () {
-        clearFrame();
-        openButton.focus();
-      });
-      // A video link plays in the picture frame.
-      stack.querySelectorAll("a[data-play]").forEach(function (a) {
+      // The cab rides play in their own tiles.
+      document.querySelectorAll(".filmstrip a[data-play]").forEach(function (a) {
         a.addEventListener("click", function (e) {
-          if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          if (a.classList.contains("is-playing") || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
           e.preventDefault();
-          clearFrame();
-          frame = iframe("https://www.youtube-nocookie.com/embed/" + a.getAttribute("data-play") + "?autoplay=1&rel=0", a.textContent);
-          viewer.append(frame);
-          viewer.classList.add("is-playing");
-          openButton.hidden = true;
-          closeButton.hidden = false;
-          viewer.scrollIntoView({ block: "nearest" });
+          var frame = iframe("https://www.youtube-nocookie.com/embed/" + a.dataset.play + "?autoplay=1&rel=0", a.textContent.trim());
+          a.classList.add("is-playing");
+          a.replaceChildren(frame);
+          a.removeAttribute("href");
           frame.focus();
         });
       });
-      // #lower-level (or the old #staging), #helix and #main-level open their row.
-      function fromHash(scroll) {
+
+      // #lower-level (or the old #staging), #helix and #main-level open their tab.
+      function followLevel() {
         var id = location.hash.slice(1);
-        if (id === "staging") id = "lower-level";
         if (id === "progress") return location.replace("timeline.html");
-        if (ids.indexOf(id) < 0) return;
-        choose(id);
-        if (scroll) stack.scrollIntoView();
+        if (id === "staging") id = "lower-level";
+        var tab = tabs.filter(function (t) {
+          return t.id === id;
+        })[0];
+        if (!tab) return;
+        selectView(tab);
+        tab.scrollIntoView({ block: "start" });
       }
-      choose("");
-      fromHash(true);
-      window.addEventListener("hashchange", function () { fromHash(true); });
-      HARTOps.mountChrome("build").then(function () {
-        if (ids.indexOf(open) >= 0) stack.scrollIntoView();
-      }).catch(function (err) {
+      followLevel();
+      window.addEventListener("hashchange", followLevel);
+      HARTOps.mountChrome("build").catch(function (err) {
         console.error(err);
       });
     });
