@@ -74,10 +74,9 @@ def build_story() -> Image.Image:
         f".bg{{position:absolute;inset:0;background:url('{island}') center/cover}}"
         ".veil{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,61,74,.10),rgba(10,61,74,.38))}"
         ".hub-banner{position:absolute;left:50px;right:50px;top:170px;margin:0;padding:26px 30px 22px;"
-        "background:rgba(243,246,248,.8);border:1px solid rgba(183,196,207,.9);border-radius:14px;"
         "box-shadow:0 14px 40px rgba(8,20,28,.45)}.hub-banner svg.route-wide{display:block!important;width:100%;height:auto}"
     )
-    body = f'<div class=bg></div><div class=veil></div><figure class="hub-banner">{kit._svg("ai/index.html", "route-wide")}</figure>'
+    body = f'<div class=bg></div><div class=veil></div><figure class="hub-banner route-panel">{kit._svg("ai/index.html", "route-wide")}</figure>'
     return kit.card(kit.draw("journey", body, style, ("css/ops.css", "css/ai.css")))
 
 

@@ -41,9 +41,6 @@
 .rerouted .drawing { margin: 1.35rem 0; }
 .rerouted .drawing svg { width: 100%; height: auto; display: block; }
 .rerouted .drawing .route-small { display: none; }
-.rerouted .route-small .ch-name { font-size: 12px; letter-spacing: .015em; }
-.rerouted .route-small .ch-ties { stroke-width: 8; }
-.rerouted .route-small .ch-board { stroke-width: 1.3; }
 
 .rerouted .workbench section, .rerouted .workbench section > .pair + .pair,
 .rerouted .workbench .habits + .pair {
@@ -84,8 +81,7 @@
   opacity: 1;
 }
 .plates .topic-text { padding: 1rem 1rem 1.15rem; }
-.rerouted .workbench .plates .card-kind { margin: 0 2rem .5rem 0; }
-.rerouted .workbench .plates h3 { font-size: 1.35rem; letter-spacing: 0; margin: 0 0 .45rem; }
+.rerouted .workbench .plates h3 { font-size: 1.35rem; letter-spacing: 0; margin: 0 2rem .45rem 0; }
 .rerouted .workbench .plates p { line-height: 1.45; margin: 0; }
 .rerouted .workbench .plates .ai-count {
   margin-top: .7rem;
@@ -101,8 +97,8 @@
 @supports (grid-template-rows: subgrid) {
   @media (min-width: 641px) {
     .plates { row-gap: 0; margin-bottom: -1.2rem; }
-    .plates .card { display: grid; grid-row: span 5; grid-template-rows: subgrid; margin-bottom: 1.2rem; }
-    .plates .topic-text { display: grid; grid-row: span 4; grid-template-rows: subgrid; }
+    .plates .card { display: grid; grid-row: span 4; grid-template-rows: subgrid; margin-bottom: 1.2rem; }
+    .plates .topic-text { display: grid; grid-row: span 3; grid-template-rows: subgrid; }
   }
 }
 
@@ -226,11 +222,10 @@
   .plates { display: block; }
   .plates .card { display: grid; grid-template-columns: 35% minmax(0, 1fr) auto; gap: 0 .8rem; padding: 1rem; }
   .plates .topic-text { display: contents; }
-  .plates .card-thumb, .plates .card.no-thumb::before { grid-row: 1 / 3; align-self: center; border: 1px solid var(--rule); }
-  .rerouted .workbench .plates .card-kind { margin: 0 0 .1rem; align-self: end; }
-  .rerouted .workbench .plates h3 { grid-column: 2; margin: 0; font-size: 1.33rem; }
-  .plates .forward { position: static; grid-area: 1 / 3 / 3 / 4; margin: 0; align-self: center; }
-  .rerouted .workbench .plates .topic-text p:not(.card-kind) { grid-column: 1 / -1; margin-top: .7rem; }
+  .plates .card-thumb, .plates .card.no-thumb::before { grid-row: 1; align-self: center; border: 1px solid var(--rule); }
+  .rerouted .workbench .plates h3 { grid-column: 2; align-self: center; margin: 0; font-size: 1.33rem; }
+  .plates .forward { position: static; grid-area: 1 / 3; margin: 0; align-self: center; }
+  .rerouted .workbench .plates .topic-text p { grid-column: 1 / -1; margin-top: .7rem; }
   .plates .card + .card { margin-top: .85rem; }
   .rerouted .habits li { padding-left: 2.65rem; }
   .rerouted .habits li::before { width: 1.9rem; height: 1.9rem; }
@@ -243,5 +238,5 @@
 }
 @media print {
   .rerouted :is(.example, .drawing, .habits li) { break-inside: avoid; }
-  .rerouted :is(.panorama, .example) { print-color-adjust: exact; }
+  .rerouted :is(.panorama, .example, .route-panel) { print-color-adjust: exact; }
 }

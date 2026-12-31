@@ -1,23 +1,11 @@
-/* Diverging Route banner as an old railroad track chart (preview): brown ink on cream paper, thin rails with ties,
-   station boards in drafting capitals. Dark keeps the paper but darkens it so it doesn't glare. */
-.route-chart { --ch-paper: #ece7dd; /* colour-ok: old paper */ --ch-ink: #34302a; /* colour-ok: grey-brown ink */ --ch-hot: #5f4b3c; /* colour-ok: warm grey ink */ }
-:root[data-theme="dark"] .route-chart { --ch-paper: #26231f; /* colour-ok: dark paper */ --ch-ink: #e2ddd3; /* colour-ok: light ink */ --ch-hot: #c7b39c; /* colour-ok: warm grey ink */ }
-.route-chart .ch-paper { fill: var(--ch-paper); }
-.route-chart .ch-frame, .route-chart .ch-frame-in, .route-chart .ch-block rect { fill: none; stroke: var(--ch-ink); }
-.route-chart .ch-frame { stroke-width: 2; }
-.route-chart .ch-frame-in, .route-chart .ch-block rect { stroke-width: 0.8; }
-.route-chart .ch-rail { fill: none; stroke: var(--ch-ink); stroke-width: 2.2; }
-.route-chart .ch-ties { fill: none; stroke: var(--ch-ink); stroke-width: 12; stroke-dasharray: 1.4 7; opacity: 0.7; }
-.route-chart .ch-hot.ch-rail { stroke: var(--ch-hot); stroke-width: 2.6; }
-.route-chart .ch-hot.ch-ties { stroke: var(--ch-hot); }
-.route-chart .ch-frog, .route-chart .ch-lead { fill: none; stroke: var(--ch-ink); stroke-width: 1; }
-.route-chart .ch-lead { stroke-dasharray: 3 3; }
-.route-chart .ch-board { fill: var(--ch-paper); stroke: var(--ch-ink); stroke-width: 1.6; }
-.route-chart .ch-board-in { fill: none; stroke: var(--ch-ink); stroke-width: 0.6; }
-/* Paper-coloured plates under the small labels, between the tie ends (y 200) and the inner frame (y 214). Invisible, but a contrast check reads a label's whole text box, and at phone size the box edges take in light tie and frame pixels. */
-.route-chart .ch-plate { fill: var(--ch-paper); }
-.route-chart .ch-stn { fill: var(--ch-paper); stroke: var(--ch-hot); stroke-width: 2; }
-.route-chart text { fill: var(--ch-ink); font-family: Georgia, "Times New Roman", serif; }
-.route-chart .ch-name { font-size: 17px; letter-spacing: 0.12em; font-weight: 700; }
-.route-chart .ch-small { font-size: 10px; letter-spacing: 0.1em; }
-.route-chart .ch-it { font-style: italic; letter-spacing: 0.04em; }
+/* Diverging Route drawing: a dispatcher's panel with the route lined through the siding. */
+.route-panel { padding: .9rem 0 .5rem; background: radial-gradient(var(--on-media-tint) 1px, transparent 1px) 0 0 / 15px 15px, var(--media-bg); border: 5px solid var(--media-bg-deep); box-shadow: inset 0 0 0 1px var(--accent-on-dark); }
+.route-panel path { fill: none; stroke-linejoin: round; }
+.route-panel .dp-track { stroke: var(--on-media-line); stroke-width: 4; }
+.route-panel .dp-route { stroke: var(--accent-on-dark); stroke-width: 5; }
+.route-panel .dp-lamp { fill: var(--media-bg-deep); stroke: var(--accent-on-dark); stroke-width: 2.5; }
+.route-panel text { font-family: var(--font-display); text-anchor: middle; }
+.route-panel .dp-name { fill: var(--on-media-strong); font-size: 23px; font-weight: 600; }
+.route-panel .dp-label { fill: var(--on-media-hint); font-size: 16px; }
+.route-panel .route-small .dp-name { font-size: 18px; }
+.route-panel .route-small .dp-label { font-size: 15px; }
