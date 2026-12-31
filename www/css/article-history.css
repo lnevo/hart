@@ -544,6 +544,7 @@ div:is(#sections, #guide-links) a[aria-current] {
   .guide, .onward, .headline nav, .reference-tools, .years, .story .work-steps { display: none }
   .article-head, .headline, .reader, .story, .story section { display: block; background: white; color: black; min-height: 0; width: auto; max-width: none; padding: 0; border: 0; box-shadow: none }
   .headline > * { width: auto; max-width: none; color: black }
+  .headline :is(p, p a) { color: black !important }
   .headline h1 { font-size: 24pt }
   .story { font-size: 11pt; line-height: 1.42 }
   .story section + section { margin-top: 1rem; padding-top: 1rem }

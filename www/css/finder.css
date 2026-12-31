@@ -159,11 +159,6 @@ main.finder { max-width: none; padding: 0 0 3rem; --inset: clamp(1rem, 2.6vw, 2r
   .sheet .shelf .actions { max-width: none; }
   .sheet .actions .btn { padding: .45rem .75rem; }
   .album .views [role=tab] { font-size: 1rem; overflow-wrap: anywhere; }
-  .lightbox { padding: 4rem 1rem 1rem; }
-  .lightbox-card { max-height: calc(100dvh - 5rem); overflow-wrap: anywhere; }
-  .lightbox .lightbox-nav { top: .5rem; transform: none; width: 3rem; }
-  .lightbox .next { left: 4.5rem; right: auto; }
-  .lightbox .lightbox-close { top: .5rem; }
   .album .archive-filter-row label { flex-basis: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {

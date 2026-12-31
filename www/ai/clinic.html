@@ -463,6 +463,16 @@
         }
         fit();
       }
+      // Phones have no arrow keys or Esc.
+      [["Previous slide", "‹", function () { show(current - 1); }], ["Close", "×", leave]].forEach(function (b) {
+        var button = document.createElement("button");
+        button.type = "button";
+        button.className = "clinic-touch";
+        button.setAttribute("aria-label", b[0]);
+        button.textContent = b[1];
+        button.addEventListener("click", b[2]);
+        deck.append(button);
+      });
       function fullscreenEl() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
       function leave() {
         if (!deck.classList.contains("presenting")) return;

@@ -103,7 +103,6 @@ div#sections a:first-child::before { content: counter(entry, decimal-leading-zer
 }
 @media print {
   .article-head { min-height: 0 }
-  .headline p a { color: inherit }
   :is(.terms, .sheets) .story { font-size: 10pt; padding: 0 }
   .story :is(.glossary > div, .crew-tile) { padding-block: .4rem }
   .story :is(.glossary > div, .crew-tile, .job-card, .placard, .swatch) { break-inside: avoid }

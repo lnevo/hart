@@ -147,7 +147,7 @@
           <p>This viewer holds every recorded run of the two locomotives on 13 November 2026, newest first. Pick a run to see its readings, the speed curve and the comparison, as the live dashboard drew them during the run. Replay plays the run back as it happened, sped up. Show the result returns to the finished run. Each run says whether the final profile used it. Two are marked. The 11:43 run of 2738 forward is not used, because before a fix the locomotive ran the opposite way to the one asked. The 12:51 run of 2738 forward is superseded by the run after the CV66 change.</p>
     <div class="sm-wrap">
       <div class="smd embed" id="sm">
-        <noscript><p>This viewer needs JavaScript. The results are in the <a href="speed-runs.html">speed-matching article</a>.</p></noscript>
+        <noscript><p>This viewer needs JavaScript. The <a href="#results">results</a> are above.</p></noscript>
         <header class="top">
           <div class="brand"><span class="dot" id="livedot"></span><h2>Recorded runs</h2><span class="mode" id="mode"></span></div>
           <div class="picker">
@@ -231,6 +231,7 @@
         window.SM_RECORDED = { base: "../data/speedmatch/", photos: photos, tz: "America/New_York" };
         var s = document.createElement("script");
         s.src = "../js/speedmatch-runs.js";
+        if (/^#run=/.test(location.hash)) s.onload = function () { viewer.scrollIntoView(); };
         document.body.appendChild(s);
       });
     });

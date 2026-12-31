@@ -175,7 +175,6 @@
   .sm-imgs { grid-template-columns: minmax(0, 1fr) }
 }
 @media print {
-  .headline .byline, .headline .snapshot-note, .headline .byline a { color: black }
   .cover.route-map, .cover.route-map a { padding: 0 }
   .diagram { overflow: visible }
   .diagram svg { min-width: 0; max-height: 5in }

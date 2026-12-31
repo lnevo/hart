@@ -34,5 +34,5 @@
 
 @media print {
   .reader.reference-wide { max-width: none; padding: 0; }
-  .reference-head .headline p { color: black; max-width: none; }
+  .reference-head .headline p { max-width: none; }
 }

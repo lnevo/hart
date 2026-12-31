@@ -52,7 +52,7 @@
     const edge = mastHeight + (narrow.matches || horizontal ? guide.offsetHeight : 0) + 36;
     let index = 0;
     for (let i = 1; i < headings.length; i++) {
-      if (headings[i].getBoundingClientRect().top > edge) break;
+      if (headings[i].getBoundingClientRect().top > edge + parseFloat(getComputedStyle(headings[i]).scrollMarginTop)) break;
       // The scan and its transcript can share a row. Respect the chosen fragment.
       if (headings[index].matches(':target') && headings[i].offsetTop === headings[index].offsetTop) continue;
       index = i;
@@ -73,9 +73,18 @@
     pending = true;
   }
 
+  // The browser goes to a #link while the header still shows its scripts-off menu. Go there again once the
+  // header has its height, until the reader moves. Back and Reload keep their own place.
+  let linked = performance.getEntriesByType('navigation')[0]?.type === 'navigate' && location.hash.slice(1);
+  for (const move of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
+    window.addEventListener(move, () => { linked = ''; }, { passive: true, once: true });
+  }
+
   function measure() {
+    const before = mastHeight;
     mastHeight = getComputedStyle(masthead).position === 'sticky' ? masthead.offsetHeight : 0;
     root.style.setProperty('--mast', mastHeight + 'px');
+    if (linked && mastHeight !== before) document.getElementById(linked)?.scrollIntoView();
     contents.hidden = !narrow.matches;
     if (!narrow.matches) menu(false);
     schedule();
