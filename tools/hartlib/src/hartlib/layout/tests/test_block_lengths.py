@@ -141,7 +141,7 @@ class Files(unittest.TestCase):
         blocks = BL.plan_blocks()
         self.assertEqual(len(blocks), len(plan))
         w1 = blocks["Track W-1"]
-        self.assertEqual((w1.level, w1.id, w1.occupancy_sensor, w1.plan_in), ("1", "block:3B-end", "Block 4-4", 105.2))
+        self.assertEqual((w1.level, w1.id, w1.occupancy_sensor, w1.plan_in), ("1", "block:3B-end", "Block 4-4", 100.4))
         self.assertEqual(blocks["Track Helix Outer"].occupancy_sensor, "BS Helix Outer")  # no occupancy row
         # a part reports on its block's detector
         self.assertEqual(blocks["Track 1-3 at 1"].occupancy_sensor, blocks["OS Switch 1"].occupancy_sensor)
@@ -160,7 +160,7 @@ class Files(unittest.TestCase):
         self.assertEqual(plan["Track Main West"], 231.0)
         self.assertEqual(BL.plan_length("block:1A-23A#1+1A-23A#2", self.plan), 231.0)
         self.assertEqual(BL.operating_length("block:1A-23A#1+1A-23A#2", self.plan), 217.3)
-        self.assertEqual(BL.operating_length("block:3B-end", self.plan), 105.2)
+        self.assertEqual(BL.operating_length("block:3B-end", self.plan), 100.4)
         self.assertEqual(BL.plan_cm(self.plan)["Track Main West"], 231.0 * 2.54)
         self.fails(lambda: BL.plan_length("block:nowhere", self.plan), "no row for block:nowhere")
         # OS Switch 1's detector holds the part Track 1-3 at 1 (5.0 in): the OS block takes the measured rest
@@ -194,9 +194,9 @@ class Files(unittest.TestCase):
     def test_a_bad_plan_row_stops(self) -> None:
         w1 = next(line for line in self.text.splitlines() if line.startswith("1,block:3B-end,"))
         for bad, why in (
-            (w1.replace(",105.2,", ",long,"), "plan_in 'long' is not a number"),
-            (w1.replace(",105.2,", ",,"), "no plan_in"),
-            (w1.replace(",105.2,", ",-1,"), "plan_in -1 is below zero"),
+            (w1.replace(",100.4,", ",long,"), "plan_in 'long' is not a number"),
+            (w1.replace(",100.4,", ",,"), "no plan_in"),
+            (w1.replace(",100.4,", ",-1,"), "plan_in -1 is below zero"),
             (w1.replace("1,block:3B-end,", "4,block:3B-end,"), "a level 1 to 3"),
             (w1.replace("1,block:3B-end,", "1,,"), "a level 1 to 3"),
         ):

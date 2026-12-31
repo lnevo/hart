@@ -2459,14 +2459,14 @@
       <permissive>no</permissive>
       <occupancysensor>BS East Lead</occupancysensor>
     </block>
-    <block systemName="IB:AUTO:0020" length="2672.1" curve="0">
+    <block systemName="IB:AUTO:0020" length="2550.2" curve="0">
       <systemName>IB:AUTO:0020</systemName>
       <userName>Track W-1</userName>
       <comment>Block 4-4 / M2S403; Brick yard Track W-1; access Switch 3 only</comment>
       <permissive>no</permissive>
       <occupancysensor>BS W-1</occupancysensor>
     </block>
-    <block systemName="IB:AUTO:0022" length="2677.2" curve="0">
+    <block systemName="IB:AUTO:0022" length="2552.7" curve="0">
       <systemName>IB:AUTO:0022</systemName>
       <userName>Track W-2</userName>
       <comment>Block 4-3 / M2S402; Brick yard Track W-2; access Switch 3 only</comment>

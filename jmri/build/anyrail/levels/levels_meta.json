@@ -22,11 +22,11 @@
     17.5,
     127.3,
     543.1,
-    781.0
+    768.4
    ],
    "crossovers": 0,
    "flex": 98,
-   "flex_m": 72.65,
+   "flex_m": 72.4,
    "height_cm": -38.1,
    "heights": [
     {
@@ -131,7 +131,7 @@
  },
  "max_grade_pct": 2.49,
  "parts": 329,
- "plan": "5.6J",
+ "plan": "5.6K",
  "ramps": [
   {
    "flex_m": 18.01,
