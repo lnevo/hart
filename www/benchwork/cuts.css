@@ -590,3 +590,18 @@ button[aria-busy=true] { cursor: progress; opacity: .6; }
  .lift-card :is(td,th){font-size:12px;padding:4px 8px}
  .lift-card .filelink{display:none}
 }
+
+#top .tools{gap:13px}
+#top .benchlink{display:flex;align-items:center;gap:7px;font-size:14px;color:#a9efd2;font-weight:650;white-space:nowrap}
+#top .benchlink:hover{color:white}
+#top .benchlink b{display:none}
+#files a.dl{align-items:center}
+@media(max-width:1490px){#top .tools>span{display:none}#top{column-gap:2.5vw}}
+@media(max-width:1170px){#top nav{gap:18px}#top .bookname{display:none}}
+@media(max-width:970px){#top .benchlink b{display:block}#top .benchlink span{display:none}#top .files span{display:none}}
+@media(max-width:800px){#top nav{gap:11px}#top nav a{font-size:14px;gap:4px}#top .tools{gap:8px}}
+@media(max-width:660px){#top nav{gap:0}#top .benchlink b{display:none}#top .benchlink span{display:block}#top .bookname{display:block;padding-left:9px;margin-left:9px;font-size:15px}#top{padding:0 12px;column-gap:4px}}
+@media(max-width:450px){#top .bookname{display:none}#top nav a{padding:0 5px;font-size:13px}}
+@media(max-width:355px){#top .benchlink b{display:block}#top .benchlink span{display:none}}
+#top .buildlink{color:#c1d9d4;font-size:14px;white-space:nowrap}#top .buildlink:hover{color:white}
+@media(max-width:660px){#top .buildlink{font-size:12px}}

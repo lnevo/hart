@@ -1,6 +1,7 @@
 (function startCutBook(data) {
 'use strict';
 const $=sel=>document.querySelector(sel), $$=sel=>Array.from(document.querySelectorAll(sel));
+const view3d=location.protocol==='file:'&&!location.pathname.includes('/benchwork/')?'HART-56L-Benchwork-3D.html':'index.html';
 const { files: pdfs, sources, foam, tracks } = data;
 const parts={...data.parts,...foam.parts};
 const foamIds=Object.keys(foam.parts), foamBoards=['F1','F2'];
@@ -9,9 +10,9 @@ const notes={...data.notes,
   FW1:{name:'West shelf · foam',marks:[['Length','96″'],['Width','23⅞″']],steps:['Rip the full strip. Work from the right end that meets W2.','Cut J and K through the foam from the right edge to the red dots. Keep the end between the dots attached.','Turn the strip right a quarter turn. Butt the north end against N1 and leave ⅛″ clear of the wall. Match the rise at W2.']},
   FN1:{name:'North shelf · foam',marks:[['Depth','23⅜″'],['Radius','10″'],['Pin right / down','10″ / 10″']],steps:['Mark the top-left arc from the two straight edges. Keep the corner that comes off for F.','Fit the round corner under the backdrop. The opposite end meets N2.']},
   FF:{name:'Inside corner · foam',marks:[['Straight edges','10″ each'],['Inside radius','10″']],steps:['Save the curved corner from N1. It is already cut.','Slide it into the inside corner between N1 and W1 without turning it.']},
-  FW3:{name:'South end · foam',marks:[['Width','23⅞″'],['Length','48″']],steps:['Crosscut this piece first so you have the full 48″.','Butt it against W2. Stop at the peninsula edge and leave the last 36″ bare.']},
+  FW3:{name:'South end · foam',marks:[['Width','23⅞″'],['Length','48″']],steps:['Crosscut this piece first so you have the full 48″.','Butt it against W2. Stop at the peninsula edge. Leave 36″ of W3 clear for the southwest bridge.']},
   FN2:{name:'North end · foam',marks:[['Rough length','57⅞″'],['Depth','23⅜″'],['Front bend starts','27.265″ right'],['Right edge','17.355″']],steps:['Leave the blank at 57⅞″ until you fit the end to the wall. The drawn outline ends at 57.855″.','Use the edge offsets to ease the front right corner. Match it to the plywood before gluing.']},
-  FW2:{name:'West middle · foam',marks:[['Length','51½″'],['Width','23⅞″'],['Pocket depth','Match the thickness of S2']],steps:['Cut J and K through the foam from the top edge to the left edge. Keep all three pieces.','Turn right a quarter turn. Match J and K to W1 and lift only the strip above the T1 plywood tongue. Leave the bridge route flat.','Trace the S2 tab on the gold area. Recess only the thickness of S2. Leave foam under it and check the grade before gluing.']}
+  FW2:{name:'West middle · foam',marks:[['Length','51½″'],['Width','23⅞″'],['Pocket depth','Match the thickness of S2']],steps:['Cut J and K through the foam from the top edge to the left edge. Keep all three pieces.','Turn right a quarter turn. Match J and K to W1 and raise the strip on spacers above flat W2. Leave the bridge route flat.','Trace the S2 tab on the gold area. Recess only the thickness of S2. Leave foam under it and check the grade before gluing.']}
 };
 const paths={...tracks.guides,...foam.guides};
 let trackMode=false,showTongues=true;
@@ -19,17 +20,17 @@ const tongueKey='hart-cuts-show-tongues';
 try{showTongues=localStorage.getItem(tongueKey)!=='off'}catch{}
 const letter=[...'ABCDEFGHI',...foamBoards], ids=Object.keys(parts),parent={T1:'W2',Lift:'B2',L7:'H2',T2:'L5S'}, real=id=>parent[id]||id,part=id=>parts[real(id)],sheetOf=id=>part(id).sheet;
 const inSheet=s=>ids.filter(i=>parts[i].sheet===s), blanks=s=>inSheet(s).filter(n=>n!=='B1'),extra=id=>Object.keys(parent).find(k=>parent[k]===id);
-const names={F1:'North & west shelves',F2:'Shelf ends & west middle',A:'North wall',B:'West wall & T1',C:'B1 remnant',D:'Closet bases',E:'Yard & northwest corner',F:'South peninsula & north shelf',G:'South peninsula nose',H:'Yard & closet opening',I:'South closet & T2'};
+const names={F1:'North & west shelves',F2:'Shelf ends & west middle',A:'North wall',B:'West wall & foam lift',C:'B1 remnant',D:'Closet bases',E:'Yard & northwest corner',F:'South peninsula & north shelf',G:'South peninsula nose',H:'Yard & closet opening',I:'South closet & T2'};
 const actions={
  F1:'Rip W1 at 23⅞″. Cut N1 to 23⅜″ deep and round its wall corner with a 10″ radius. Save the offcut for F. Cut J and K on W1 to the stop dots.',
  F2:'Crosscut W3 at 23⅞″ first. Split the rest into two strips for N2 and W2. Cut J and K through W2 foam. Keep all three pieces. Gold marks the shallow S2 pocket.',
  A:'Leave the 13⅞″ × 4½″ tongue on N2. Check the gap behind the plywood before you mark it.',
- B:'Check the rip first. W2, W3 and a ⅛″ kerf use all 48″. Cut J and K in W2 to the dots. Gold shows where S2 sits above the plywood.',
+ B:'Check the rip first. W2, W3 and a ⅛″ kerf use all 48″. Keep W2 flat. Cut J and K only in the foam. Fit spacers between W2 and the foam. Gold marks S2 above W2.',
  C:'Cut W1 from the clear corner of the remnant. B1 is already installed. Its dashed shape is approximate.',
  D:'Mark both 23″ arcs first. Lay B2 back up and B3 face up. Leave an extra ½″ on the B2 tab until it fits B1.',
  E:'Mark L2 before cutting H1. Set the trammel pin 56.696″ right and 36.475″ down from the sheet’s top left. Swing a 31″ arc.',
  F:'Start B at the top and C3 at the right. Stop at the dots and leave both ends attached.',
- G:'Keep the top left corner square. Start A at the top edge, 7.685″ from the left. Retain the level corner beside S1 and the gold tab on the ramp. Leave the divider recess clear.',
+ G:'Keep the corner square. Start A at 7.685″ and keep the gold tab. Start the smooth outside edge at 12.200″ and blend into R18. Leave the divider recess clear.',
  H:'Leave L7 attached to H2. Cut DN through L5N and keep both pieces. Fit the wharf before opening the cap.',
  I:'Cut L5S and T2 as one blank. Cut their shared curve last, keeping the blade on the L5S side. Cut C through L4 and save both pieces.'
 };
@@ -94,16 +95,17 @@ function getRoute() {
 }
 let selected=getRoute(),mode,focusSheet='E',focusPart='H1',q='',zoom=1,reading=false;
 let completed=new Set(ids.filter(id=>sheetOf(id)<'E'));
-const key='hart56k-cutbook-6';
-try{const prev=localStorage.getItem(key)===null;
-const v=JSON.parse(localStorage.getItem(prev?'hart56e-cutbook-4':key));
+const key='hart56l-cutbook-6';
+try{const inherited=localStorage.getItem(key)??localStorage.getItem('hart56k-cutbook-6');const prev=inherited===null;
+const v=JSON.parse(prev?localStorage.getItem('hart56e-cutbook-4'):inherited);
 if(prev && Array.isArray(v))for(const n of ['S1','L9','S2'])if(v.includes(n))v.splice(v.indexOf(n),1);if(Array.isArray(v))completed=new Set(v.filter(id=>ids.includes(id)));}catch(e){}
 const finished=s=>blanks(s).every(n=>completed.has(n));
 function renderHeader(){
+ const area=({N1:'north',N2:'north',L2:'north',L3:'north',L4:'north',FN1:'north',FN2:'north',FF:'north',A:'north',F1:'north',B:'west',C:'west',F2:'west',W1:'west',W2:'west',W3:'west',FW1:'west',FW2:'west',FW3:'west',L1:'west',L9:'west',S1:'south',S2:'south',S4:'south',F:'south',G:'south',D:'T2',I:'T2',B2:'T2',B3:'T2',L5S:'T2',L5N:'T2',Lift:'T2',T1:'T1',T2:'T2',B1:'helix',H1:'helix',H2:'helix',E:'helix',H:'helix'})[selected]||'full';
  const brand='<svg class="rails" viewBox="0 0 43 40" fill="none" stroke="currentColor" stroke-width="3.2"><path d="M16 4 5 36M27 4l11 32M11 8h21M8.5 15h26M5 23h33M1 33h41"/></svg>';
  $('#top').innerHTML=`<div class="branding"><a href="${route('E')}" aria-label="HART Railroad cut book">${brand}<span>HART<small>RAILROAD</small></span></a><span class="bookname">Cut book</span></div>
  <nav aria-label="Main">${[['sheets','Cut sheets',focusSheet],['parts','Parts',focusPart],['foam','Foam','F1'],['map','Layout','layout']].map(([m,l,id])=>`<a href="${route(id)}" ${(isFoam(selected)?m==='foam':mode===m)?'aria-current="page"':''} data-tab="${m}">${icon(m,19)}${l}</a>`).join('')}</nav>
- <div class="tools"><span>5.6K track · Rev 6 cuts</span><button class="files" data-do="files" aria-label="Downloads">${icon('download')}<span>Downloads</span></button></div>`;
+ <div class="tools"><span>5.6L · Smooth S2</span><a class="benchlink" aria-label="Benchwork 3D" href="${view3d}#${area}"><svg viewBox="0 0 24 24" height="20" width="20" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/></svg><span>Benchwork 3D</span><b>3D</b></a>${location.protocol==='file:'?'':'<a class="buildlink" href="../build/index.html">The Build</a>'}<button class="files" data-do="files" aria-label="Downloads">${icon('download')}<span>Downloads</span></button></div>`;
 }
 const flag=done=>done?`<span class="flag" aria-label="Cut" title="Cut">${icon('tick',14)}</span>`:'';
 function searchPanel(){
@@ -170,6 +172,7 @@ function oneFile(key,text){if(!sources[key])return '';return `<button class="fil
 function chip(n){let [bg,,tx]=color(n);return `<span class="code" style="background:${bg};color:${tx}">${title(n)}</span>`}
 // The plan view uses the actual perimeter of S2. The section shows the layers
 // along the track, with vertical dimensions enlarged for clarity.
+const blendPanel=`<section class="card lap"><h2>S2 · Smooth edge at FW2</h2><p>Start the outer edge at 12.200″ on the top of Sheet G, flush with FW2. Bend a flexible strip through the offsets to 18.611″ right, 7.549″ down. Continue on the 18″ radius. Keep cut A and the tab intact.</p><p>Measure from the top left of Sheet G. Choose Decimal for precise offsets or use the full-size pattern.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(122px,1fr));gap:6px;margin:12px 0;font-variant-numeric:tabular-nums"><div style="padding:8px;background:#eef5f2;border-radius:6px">0″ down<br><b>12.200″ right</b></div><div style="padding:8px;background:#eef5f2;border-radius:6px">1″ down<br><b>12.793″ right</b></div><div style="padding:8px;background:#eef5f2;border-radius:6px">2″ down<br><b>13.451″ right</b></div><div style="padding:8px;background:#eef5f2;border-radius:6px">3″ down<br><b>14.181″ right</b></div><div style="padding:8px;background:#eef5f2;border-radius:6px">4″ down<br><b>14.991″ right</b></div><div style="padding:8px;background:#eef5f2;border-radius:6px">5″ down<br><b>15.887″ right</b></div><div style="padding:8px;background:#eef5f2;border-radius:6px">6″ down<br><b>16.876″ right</b></div><div style="padding:8px;background:#eef5f2;border-radius:6px">7″ down<br><b>17.967″ right</b></div><div style="padding:8px;background:#eef5f2;border-radius:6px">7.5492″ down<br><b>18.611″ right</b></div></div><div class="links"><a class="textlink" href="${view3d}#T1/joint">Inspect the smooth joint in 3D ↗</a></div></section>`;
 function jointDetail(id){
  if(!['S2','W2','T1','FW2'].includes(id))return '';
  const s=parts.S2,tip=s.tab[0][0],heel=s.tab.at(-1);
@@ -189,19 +192,23 @@ function jointDetail(id){
     </svg>
     <p>Keep both sides of cut A. The square corner stays level beside S1. The gold tab follows the ramp into the W2 foam pocket.</p></div>
    <div><h3>Side view · along the grade</h3>
-    <svg viewBox="0 0 340 198" role="img" aria-label="The top of the S2 tab sits flush with the foam above the raised W2 plywood. Cork runs across both.">
+    <svg viewBox="0 0 340 198" role="img" aria-label="Spacers rest on flat W2. The S2 tab sits flush in the foam. Cork runs across both.">
+     <g stroke-width="1.2" stroke-linejoin="round">
+      <path d="M12 145 H237 V180 H12 Z" fill="#c6eadf" stroke="#195e55"/>
+      <path d="M26 145 V122 L41 121 V145 Z M87 145 V117.9 L102 116.8 V145 Z M164 145 V112.5 L179 111.4 V145 Z M218 145 V108.7 L233 107.6 V145 Z" fill="#c58550" stroke="#92551e"/>
+      ${text(124,167,'¾″ flat W2',14,700)+text(284,137,'Spacers',13,700,'#774722')+ln(252,137,227,130,ink,1)}
+     </g>
      <g transform="rotate(-4 170 95)" stroke-width="1.2" stroke-linejoin="round">
-      <path d="M10 112 H236 V151 H10 Z" fill="#c6eadf" stroke="#195e55"/>
       <path d="M10 60 H114 V86 H236 V112 H10 Z" fill="#c7e0f7" stroke="#376592"/>
       <path d="M114 60 H330 V86 H114 Z" fill="#ffd477" stroke="#885715"/>
       <path d="M10 51 H330 V60 H10 Z" fill="#bf9169" stroke="#7e5c42"/>
       ${text(48,33,'Cork',14,700)+ln(48,43,48,55,ink,1.1)}
       ${text(215,73,'½″ S2',15,700,'#60400d')+text(64,88,'1″ foam',15,700,'#204c73')}
-      ${text(119,132,'¾″ W2 tongue',15,700)}
+      
       ${ln(114,45,236,45,ink,1)+ln(114,40,114,49,ink,1)+ln(236,40,236,49,ink,1)+text(175,31,'≈ '+inch(4.358)+' overlap',14,700)}
      </g>
     </svg>
-    <p>Trace the tab on the foam over T1. Recess only the thickness of S2. Match the foam cuts to J and K in the plywood. Check the slope before gluing.</p></div>
+    <p>Cut J and K only in the foam. Set the spacers on flat W2, then trace the tab on FW2. Recess only the thickness of S2 and keep foam underneath.</p></div>
   </div>
   <div class="links">${id==='S2'?'':oneFile('detail-S2','S2 tab template · page 3')}${links.filter(([key])=>id!==key).map(([key,label])=>`<a class="textlink" href="${route(key)}">${label}</a>`).join('')}</div>
  </section>`
@@ -212,7 +219,7 @@ function sheetPage(s){
  let perks=blanks(s).map(extra).filter(Boolean).map(n=>`<a class="textlink" href="${route(n)}">${title(n)} measurements</a>`).join('');
  return head(`<b>Sheet ${s}</b><i></i>${mat(s)}<i></i>96″ × 48″`,names[s],finished(s))+
  `<div class="card sheetcard">${view(s)}<div class="note">${icon(['B','C','D','E'].includes(s)?'pin':'info',21)}<span>${actions[s]}</span></div></div>
- ${liftPanel(s)}<div class="partgroup"><div class="rowtitle"><h2>Parts on sheet ${s}</h2><span>Right and down from the sheet’s top left</span></div><div class="card tablebox"><table class="stocktable"><thead><tr><th>Part</th><th>Width × depth</th><th>Right</th><th>Down</th><th>Install</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>
+ ${s==='G'?blendPanel:''}${liftPanel(s)}<div class="partgroup"><div class="rowtitle"><h2>Parts on sheet ${s}</h2><span>Right and down from the sheet’s top left</span></div><div class="card tablebox"><table class="stocktable"><thead><tr><th>Part</th><th>Width × depth</th><th>Right</th><th>Down</th><th>Install</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>
  <div class="links">${oneFile('sheet-'+s,'Sheet '+s+' PDF')}${oneFile('pattern-'+s,'Full-size pattern')}${s==='G'?oneFile('detail-S2','S2 tab template · page 3'):''}${perks}</div>`;
 }
 function partPage(id){
@@ -224,8 +231,8 @@ function partPage(id){
  return head(`<a href="${route(s)}">Sheet ${s}</a><i></i>${mat(s)}<i></i>${parent[id]?'On '+title(n):isB1?'Reference':dimText(n)}`,`<span class="partid">${title(id)}</span> ${j.name}`,isB1||parent[id]?null:completed.has(n))+
  `<div class="partbody"><div class="card figure">${view(id)}<div class="note">${icon('info',19)}<span>${desc}${isB1?'':'. Start '+title(n)+' '+inch(p.x)+' right and '+inch(p.y)+' down on Sheet '+s+'.'}</span></div></div>
  <div class="card keymarks"><h2>${isB1?'As built':'Key measurements'}</h2><p>${isB1?'Approximate dimensions only.':'From the top left of '+title(n)+', unless noted.'}</p><dl>${j.marks.map(k=>`<div><dt>${k[0]}</dt><dd>${k[1]}</dd></div>`).join('')}</dl>${jumps}</div></div>
- <div class="links">${isB1?'':oneFile('part-'+n,'Full-size '+title(n)+' pattern')}${sources['detail-'+n]?oneFile('detail-'+n,n+' dimension sheet'+(n==='S2'?' · tab template on page 3':'')):''}<a class="textlink" href="${route(s)}">${icon('sheets',17)} View sheet ${s}</a></div>
- ${liftPanel(id)}${jointDetail(id)}<section class="instructions"><h2>${isB1?'Fit to B1':'Marking notes'}</h2><ol>${j.steps.map(x=>'<li>'+x+'</li>').join('')}</ol></section>${!isB1?offsetPanel(n):''}`;
+ <div class="links">${isB1?'':oneFile('part-'+n,'Full-size '+title(n)+' pattern')}${sources['detail-'+n]?oneFile('detail-'+n,(isB1?'B1 joint drawing':n+' dimension sheet')+(n==='S2'?' · tab template on page 3':'')):''}<a class="textlink" href="${route(s)}">${icon('sheets',17)} View sheet ${s}</a></div>
+ ${liftPanel(id)}${id==='S2'?blendPanel:''}${jointDetail(id)}${['W3','FW3'].includes(id)?`<div class="links"><a class="textlink" href="${view3d}#south/bridge">36″ southwest bridge in 3D ↗</a></div>`:''}<section class="instructions"><h2>${isB1?'Fit to B1':'Marking notes'}</h2><ol>${j.steps.map(x=>'<li>'+x+'</li>').join('')}</ol></section>${!isB1?offsetPanel(n):''}`;
 }
 function setUnits(value,focus){
  if((value==='frac')===fractions)return;
@@ -261,7 +268,7 @@ function render(keep){
  renderHeader();searchPanel();document.title='HART · '+(trackMode?'Track · ':'')+(mode==='foam'?'Foam layout':mode==='map'?'Layout':mode==='sheets'?'Sheet '+selected+' · '+names[selected]:title(selected)+' · '+notes[selected].name);
  const chooser=btn('browse',mode==='parts'?'Browse parts':'Browse sheets','menu','choose');
  $('#main').innerHTML=sizeLabels(chooser+(mode==='foam'?foamLayout():mode==='map'?layout():mode==='sheets'?sheetPage(selected):partPage(selected))+
- '<footer><span>HART Railroad &nbsp; / &nbsp; Neville Island &nbsp; · &nbsp; 5.6K track · Rev 6 cuts</span><span>Inches · Drawings reduced</span></footer>');
+ '<footer><span>HART Railroad &nbsp; / &nbsp; Neville Island &nbsp; · &nbsp; 5.6L · Smooth S2</span><span>Inches · Drawings reduced</span></footer>');
  $('#main').focus({preventScroll:true});window.scrollTo(0,0);
  if($('.current')){let m=$('.current'),l=$('#library');if(m.offsetTop+m.offsetHeight>l.offsetHeight)l.scrollTop=m.offsetTop-l.offsetHeight/2;}
  if($('#station')){
@@ -386,7 +393,7 @@ function markValues(id,mark){
  const fields=[[setup,inch(radius)],[second?'Pin 1':'Pivot',location(pin)]];
  if(second)fields.push(['Pin 2',location(second)]);
  fields.push(['Start',location(start)],['Finish',location(end)]);
- const tip=(off(pin)||second&&off(second))&&!(mark.n==='L2'||mark.name==='Left shoulder'||mark.name==='Cut A · S4 end')?
+ const tip=(off(pin)||second&&off(second))&&!(mark.n==='L2'||mark.name==='Left shoulder'||mark.name==='Outer arc'||mark.name==='Cut A · S4 end')?
   ' Use the uncut sheet or a flush extension for the pin.':'';
  const fit=kind==='guide'?' Check the sweep against the pattern.':'';
  return '<dl class="curve-values">'+fields.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+value+'</dd></div>').join('')+
@@ -429,7 +436,7 @@ function saws(n,board,U=1){
   t+=line
  }
  if(n==='H2')t+=text(60.7,26,'L7',1.85*U,700,green)
- if(n==='W2')t+=text(44.7,16.7,'T1',1.74*U,700,green);
+ if(n==='W2')t+=text(44.7,16.7,'Flat W2',1.25*U,700,green);
  if(n==='S2')t+=ln(5.9,5.2,10.85,1.6,'#784700',.12*U)+dot(10.85,1.6,.24*U,'#784700','none',0)+
   text(4.65,6.6,'Keep tab',1.68*U,700,'#784700','middle','class="contrast"');
  if(foam.lift[n])t+=liftDrawing(n,board,U);
@@ -479,6 +486,7 @@ function details(n,u){
  return z
 }
 function renderSVG(id){
+ if(id==='B1')return '<svg id="drawing" viewBox="101 101 66 35" data-unit=".8" aria-label="Installed B1 between the helix exit and the 13 inch B2 wall tab"><polygon points="106.2218,110.6981 106.6397,110.9276 107.0618,111.1555 107.4877,111.3818 107.9172,111.6067 108.3500,111.8303 108.7856,112.0527 109.2238,112.2741 109.6643,112.4945 110.1068,112.7142 110.5508,112.9332 110.9962,113.1517 111.4425,113.3698 111.8895,113.5877 112.3367,113.8054 112.7840,114.0231 113.2310,114.2410 113.6773,114.4591 114.1227,114.6776 114.5667,114.8966 115.0092,115.1163 115.4497,115.3367 115.8879,115.5581 116.3235,115.7805 116.7563,116.0041 117.1858,116.2290 117.6117,116.4553 118.0338,116.6831 118.4517,116.9127 118.8650,117.1441 119.2735,117.3774 123.6755,109.7524 102.2113,102.5540 102.0000,102.4894 102.0000,108.5896 102.1398,108.6432 102.9752,108.9978 103.7976,109.3814 104.6063,109.7934 105.4000,110.2333 105.8085,110.4667" fill="#f3dbb7" stroke="#26645b" stroke-width="0.12"/><polygon points="123.6755,109.7524 132.5371,112.7243 133.0446,112.8907 133.5521,113.0460 134.0592,113.1900 134.5657,113.3226 135.0711,113.4438 135.5751,113.5536 136.0775,113.6517 136.5779,113.7383 137.0761,113.8133 137.5716,113.8767 138.0643,113.9284 138.5537,113.9686 139.0397,113.9972 139.5219,114.0143 140.0000,114.0200 158.5000,114.0000 158.5000,130.2500 158.0781,130.2481 157.6561,130.2424 157.2341,130.2329 156.8121,130.2198 156.3900,130.2029 155.9679,130.1823 155.5459,130.1582 155.1238,130.1304 154.7017,130.0991 154.2797,130.0642 153.8577,130.0258 153.4358,129.9840 153.0139,129.9387 152.5921,129.8900 152.1704,129.8380 151.7488,129.7826 151.3273,129.7239 150.9059,129.6619 150.4846,129.5967 150.0635,129.5282 149.6425,129.4566 149.2217,129.3818 148.8010,129.3040 148.3806,129.2230 147.9603,129.1390 147.5402,129.0519 147.1203,128.9619 146.7007,128.8690 146.2813,128.7731 145.8621,128.6743 145.4432,128.5726 145.0245,128.4682 144.6061,128.3609 144.1880,128.2509 143.7703,128.1381 143.3528,128.0227 142.9356,127.9045 142.5188,127.7838 142.1023,127.6604 141.6861,127.5345 141.2704,127.4061 140.8550,127.2751 140.4399,127.1417 140.0253,127.0058 139.6111,126.8676 139.1973,126.7269 138.7839,126.5839 138.3710,126.4386 137.9585,126.2910 137.5464,126.1412 137.1348,125.9891 136.7238,125.8349 136.3132,125.6785 135.9031,125.5201 135.4935,125.3595 135.0844,125.1968 134.6759,125.0322 134.2679,124.8656 133.8605,124.6970 133.4536,124.5264 133.0473,124.3540 132.6416,124.1797 132.2365,124.0036 131.8320,123.8257 131.4281,123.6461 131.0249,123.4647 130.6223,123.2816 130.2203,123.0968 129.8190,122.9104 129.4184,122.7224 129.0185,122.5329 128.6192,122.3418 128.2207,122.1492 127.8229,121.9551 127.4258,121.7595 127.0294,121.5626 126.6338,121.3643 126.2390,121.1646 125.8449,120.9637 125.4516,120.7614 125.0591,120.5579 124.6673,120.3532 124.2764,120.1473 123.8864,119.9402 123.4971,119.7321 123.1087,119.5228 122.7212,119.3125 122.3345,119.1011 121.9487,118.8888 121.5638,118.6755 121.1798,118.4613 120.7966,118.2462 120.4145,118.0302 120.0332,117.8134 119.6529,117.5958 119.2735,117.3774" fill="#ade0d0" stroke="#26645b" stroke-width="0.12"/><polygon points="163.0000,117.2500 163.0000,130.2500 158.5000,130.2500 158.5000,117.2500" fill="#d9e4e5" stroke="#26645b" stroke-width="0.12"/><polyline points="102.0000,103.3047 102.0170,103.3102 102.2221,103.3776 102.4268,103.4464 102.6309,103.5167 102.8347,103.5884 103.0379,103.6615 103.2407,103.7360 103.4429,103.8120 103.6447,103.8894 103.8459,103.9682 104.0467,104.0484 104.2469,104.1301 104.4466,104.2131 104.6458,104.2976 104.8444,104.3835 105.0424,104.4708 105.2399,104.5594 105.4368,104.6495 105.6332,104.7410 105.8289,104.8339 106.0241,104.9282 106.2187,105.0239 106.4127,105.1210 106.6060,105.2194 106.7988,105.3193 106.9909,105.4205 107.1823,105.5232 107.3731,105.6272 107.5633,105.7326 107.7528,105.8393 107.9417,105.9475 108.1835,106.0871 108.4253,106.2267 108.6671,106.3662 108.9089,106.5058 109.1507,106.6453 109.3926,106.7849 109.6344,106.9244 109.8763,107.0639 110.1181,107.2034 110.3600,107.3429 110.6019,107.4824 110.8437,107.6219 111.0856,107.7614 111.3275,107.9008 111.5694,108.0403 111.8113,108.1797 112.0532,108.3192 112.2951,108.4586 112.5370,108.5980 112.7789,108.7374 113.0208,108.8768 113.2627,109.0163 113.5046,109.1557 113.7466,109.2950 113.9885,109.4344 114.2304,109.5738 114.4723,109.7132 114.7143,109.8526 114.9562,109.9920 115.1981,110.1313 115.4401,110.2707 115.6820,110.4101 115.9239,110.5494 116.1659,110.6888 116.4078,110.8282 116.6497,110.9675 116.8917,111.1069 117.1336,111.2463 117.3756,111.3856 117.6175,111.5250 117.8594,111.6643 118.1014,111.8037 118.3433,111.9431 118.5853,112.0824 118.8272,112.2218 119.0691,112.3612 119.3111,112.5006 119.5530,112.6399 119.7949,112.7793 120.0368,112.9187 120.2788,113.0581 120.5207,113.1975 120.7626,113.3369 121.0045,113.4763 121.2464,113.6157 121.4883,113.7551 121.7302,113.8946 121.9721,114.0340 122.2140,114.1734 122.4559,114.3129 122.6978,114.4523 122.9397,114.5918 123.1816,114.7313 123.4235,114.8707 123.6653,115.0102 123.9072,115.1497 124.1490,115.2892 124.3909,115.4287 124.6327,115.5683 124.8746,115.7078 125.1164,115.8473 125.3582,115.9869 125.6000,116.1265 125.8419,116.2661 126.0837,116.4057 126.2573,116.5051 126.4315,116.6032 126.6063,116.7001 126.7818,116.7958 126.9578,116.8901 127.1344,116.9832 127.3116,117.0750 127.4893,117.1655 127.6677,117.2548 127.8466,117.3427 128.0260,117.4294 128.2060,117.5148 128.3865,117.5989 128.5675,117.6818 128.7491,117.7633 128.9312,117.8435 129.1138,117.9225 129.2969,118.0002 129.4804,118.0765 129.6645,118.1516 129.8491,118.2253 130.0341,118.2978 130.2196,118.3689 130.4055,118.4388 130.5920,118.5073 130.7788,118.5745 130.9661,118.6405 131.1538,118.7051 131.3420,118.7683 131.5305,118.8303 131.7195,118.8909 131.9089,118.9503 132.0986,119.0083 132.2888,119.0649 132.4793,119.1203 132.6703,119.1743 132.8615,119.2270 133.0532,119.2783 133.2452,119.3284 133.4375,119.3770 133.6302,119.4244 133.8232,119.4704 134.0166,119.5150 134.2103,119.5583 134.4042,119.6003 134.5985,119.6409 134.7931,119.6802 134.9880,119.7181 135.1831,119.7547 135.3785,119.7899 135.5742,119.8237 135.7702,119.8562 135.9664,119.8874 136.1629,119.9171 136.3596,119.9455 136.5565,119.9725 136.7537,119.9982 136.9511,120.0225 137.1487,120.0454 137.3465,120.0670 137.5445,120.0871 137.7427,120.1059 137.9411,120.1233 138.1397,120.1394 138.3384,120.1540 138.5373,120.1673 138.7364,120.1792 138.9356,120.1896 139.1349,120.1987 139.3344,120.2064 139.5340,120.2127 139.7338,120.2176 139.9336,120.2211 140.1336,120.2232 140.3337,120.2239 140.5785,120.2235 140.8203,120.2221 141.0591,120.2199 141.2952,120.2168 141.5288,120.2129 141.7600,120.2082 141.9890,120.2027 142.2161,120.1964 142.4415,120.1895 142.6652,120.1818 142.8876,120.1735 143.1087,120.1645 143.3289,120.1549 143.5482,120.1447 143.7670,120.1339 143.9853,120.1226 144.2033,120.1107 144.4213,120.0984 144.6395,120.0856 144.8580,120.0723 145.0770,120.0587 145.2967,120.0446 145.5174,120.0302 145.7391,120.0154 145.9622,120.0003 146.1867,119.9850 146.4129,119.9693 146.6410,119.9534 146.8711,119.9374 147.1035,119.9211 147.3384,119.9046 147.5758,119.8880 147.8161,119.8713 148.0594,119.8546 148.3060,119.8377 148.5559,119.8208 148.8094,119.8040 149.0668,119.7871 149.3280,119.7703 149.5935,119.7535 149.8633,119.7368 150.1377,119.7203 150.4168,119.7038 150.7009,119.6876 150.9901,119.6715 151.2845,119.6557 151.5846,119.6401 151.8903,119.6248 152.2019,119.6098 152.5196,119.5951 152.8435,119.5807 153.1740,119.5667 153.5111,119.5532 153.8550,119.5400 154.2060,119.5273 154.5642,119.5150 154.9299,119.5033 155.3031,119.4921 155.6842,119.4814 156.0733,119.4713 156.4706,119.4618 156.8762,119.4530 157.2905,119.4448 157.7135,119.4372 158.1454,119.4304 158.5865,119.4243 159.0370,119.4190 159.4970,119.4144 159.9667,119.4107 160.4464,119.4077 160.9361,119.4057 161.4361,119.4045 161.9467,119.4042 162.4679,119.4049 163.0000,119.4065" stroke="#163939" stroke-width="0.17" fill="none"/><polyline points="102.0000,105.9217 102.0625,105.9437 102.2493,106.0109 102.4357,106.0794 102.6217,106.1493 102.8072,106.2204 102.9922,106.2929 103.1768,106.3666 103.3608,106.4417 103.5444,106.5181 103.7275,106.5957 103.9101,106.6747 104.0922,106.7549 104.2738,106.8364 104.4548,106.9193 104.6353,107.0034 104.8153,107.0888 104.9947,107.1755 105.1736,107.2634 105.3519,107.3527 105.5297,107.4432 105.7069,107.5350 105.8835,107.6281 106.0595,107.7225 106.2350,107.8181 106.4098,107.9150 106.5840,108.0131 106.7576,108.1125 107.0478,108.2801 107.3340,108.4454 107.6164,108.6084 107.8950,108.7693 108.1700,108.9281 108.4414,109.0849 108.7094,109.2397 108.9741,109.3926 109.2355,109.5437 109.4939,109.6930 109.7493,109.8406 110.0017,109.9865 110.2515,110.1308 110.4985,110.2736 110.7430,110.4149 110.9850,110.5549 111.2247,110.6934 111.4622,110.8308 111.6975,110.9668 111.9309,111.1018 112.1623,111.2356 112.3919,111.3684 112.6199,111.5002 112.8462,111.6312 113.0711,111.7613 113.2947,111.8906 113.5169,112.0192 113.7381,112.1471 113.9582,112.2744 114.1774,112.4013 114.3957,112.5276 114.6134,112.6535 114.8305,112.7791 115.0470,112.9044 115.2632,113.0295 115.4791,113.1545 115.6949,113.2793 115.9106,113.4041 116.1263,113.5290 116.3422,113.6539 116.5584,113.7790 116.7750,113.9043 116.9921,114.0299 117.2097,114.1558 117.4281,114.2822 117.6473,114.4090 117.8674,114.5363 118.0885,114.6643 118.3108,114.7928 118.5343,114.9222 118.7592,115.0522 118.9856,115.1832 119.2135,115.3150 119.4431,115.4478 119.6745,115.5816 119.9079,115.7166 120.1432,115.8526 120.3807,115.9899 120.6203,116.1285 120.8624,116.2684 121.1069,116.4098 121.3539,116.5525 121.6036,116.6969 121.8561,116.8428 122.1114,116.9903 122.3698,117.1396 122.6312,117.2907 122.8959,117.4436 123.1639,117.5984 123.4353,117.7552 123.7102,117.9140 123.9888,118.0749 124.2712,118.2379 124.5574,118.4032 124.8476,118.5707 125.0364,118.6789 125.2259,118.7856 125.4161,118.8910 125.6069,118.9950 125.7984,119.0977 125.9905,119.1989 126.1832,119.2988 126.3765,119.3972 126.5705,119.4943 126.7651,119.5900 126.9603,119.6843 127.1560,119.7772 127.3524,119.8687 127.5493,119.9588 127.7468,120.0475 127.9448,120.1347 128.1435,120.2206 128.3426,120.3051 128.5423,120.3881 128.7425,120.4698 128.9433,120.5500 129.1445,120.6288 129.3463,120.7062 129.5485,120.7822 129.7513,120.8567 129.9545,120.9299 130.1583,121.0016 130.3624,121.0718 130.5671,121.1407 130.7722,121.2081 130.9777,121.2740 131.1837,121.3385 131.3902,121.4016 131.5970,121.4633 131.8043,121.5235 132.0119,121.5822 132.2200,121.6395 132.4284,121.6954 132.6373,121.7498 132.8465,121.8027 133.0561,121.8542 133.2660,121.9043 133.4763,121.9528 133.6870,122.0000 133.8980,122.0456 134.1093,122.0898 134.3210,122.1325 134.5329,122.1737 134.7452,122.2135 134.9578,122.2518 135.1706,122.2886 135.3838,122.3240 135.5972,122.3578 135.8109,122.3902 136.0249,122.4211 136.2391,122.4505 136.4536,122.4784 136.6683,122.5048 136.8832,122.5298 137.0984,122.5532 137.3138,122.5751 137.5293,122.5956 137.7451,122.6145 137.9611,122.6320 138.1773,122.6479 138.3936,122.6623 138.6102,122.6752 138.8268,122.6866 139.0437,122.6965 139.2607,122.7049 139.4778,122.7117 139.6950,122.7171 139.9124,122.7209 140.1299,122.7232 140.3476,122.7239 140.6139,122.7234 140.8783,122.7220 141.1408,122.7196 141.4016,122.7162 141.6607,122.7120 141.9183,122.7069 142.1745,122.7010 142.4295,122.6943 142.6833,122.6869 142.9361,122.6787 143.1881,122.6698 143.4392,122.6602 143.6897,122.6500 143.9396,122.6392 144.1891,122.6277 144.4383,122.6158 144.6874,122.6033 144.9364,122.5903 145.1855,122.5768 145.4348,122.5629 145.6844,122.5486 145.9344,122.5339 146.1850,122.5189 146.4363,122.5035 146.6883,122.4879 146.9413,122.4720 147.1954,122.4558 147.4506,122.4395 147.7071,122.4230 147.9650,122.4064 148.2244,122.3897 148.4855,122.3729 148.7484,122.3560 149.0131,122.3391 149.2799,122.3222 149.5488,122.3054 149.8200,122.2887 150.0936,122.2720 150.3696,122.2555 150.6483,122.2391 150.9297,122.2229 151.2140,122.2070 151.5013,122.1913 151.7917,122.1759 152.0853,122.1608 152.3823,122.1460 152.6828,122.1316 152.9868,122.1176 153.2946,122.1040 153.6062,122.0909 153.9218,122.0783 154.2414,122.0662 154.5653,122.0546 154.8935,122.0437 155.2261,122.0333 155.5633,122.0236 155.9052,122.0145 156.2519,122.0062 156.6036,121.9985 156.9603,121.9917 157.3222,121.9856 157.6893,121.9803 158.0619,121.9759 158.4401,121.9724 158.8238,121.9698 159.2134,121.9681 159.6089,121.9673 160.0104,121.9676 160.4181,121.9689 160.8320,121.9713 161.2523,121.9747 161.6792,121.9793 162.1127,121.9850 162.5529,121.9919 163.0000,122.0000" stroke="#163939" stroke-width="0.17" fill="none"/><g fill="#193b36" font-weight="700" text-anchor="middle" font-size="1.85"><text x="119" y="106">Helix exit</text><path d="M119 107L115 109.4M155 109L158.5 114" stroke="#226962" stroke-width=".14" fill="none"/><text x="151" y="108.6">16¼″ at wall</text><text x="146" y="127" font-size="2.8">B1</text><text x="160.7" y="127">B2</text></g><g id="locator" pointer-events="none"></g></svg>';
  const board=letter.includes(id),n=real(id),single=!board&&n!=='B1',p=part(id);
  const set=board?inSheet(id):[n];
  let V=[-5.5,-4.9,104.7,55.1],u=1,b='';
@@ -564,7 +572,7 @@ function setupOffsets(n,keep){
  const calc=(reset=true)=>{
   const axis=+a.value,arr=cellArr(p,axis),len=axis?p.h:p.w,L=['Right','Down'],headers=[L[axis],L[1-axis]+' to edges',...p.cuts.map(c=>L[1-axis]+' to '+c.label)];
   inp.max=len;if(reset)inp.value=+(len/2).toFixed(3);
-  const points=new Set([0,len]);
+  const points=new Set([0,len]); if(n==='S2')for(const [x,y] of [[12.2,0],[13.31,1.794424],[15,4.010912],[18,7.028976],[18.611032,7.549168]])points.add(axis?y:x);
   for(let i=+step.value;i<len;i+=+step.value)points.add(i);
   arr.forEach(row=>{
    points.add(row[0][0]);points.add(row.at(-1)[0]);
@@ -658,22 +666,8 @@ for(const id of ['N2','H2']){
   if(Math.max(a[0],b[0])===x+w)tongues[id].push({points:[a,b],stop:0})
  }
 }
-// Split both T1 saw paths at the foam seam. The stop dots lie on FW1.
-const seam=parts.FW2.installed[1];
-for(const cut of parts.W2.cuts){
- const path=cut.points.map(pt=>installed('W2',pt));
- const i=path.findIndex(pt=>pt[1]<=seam);
- const [ax,ay]=path[i-1],[bx,by]=path[i];
- const joint=[ax+(bx-ax)*(seam-ay)/(by-ay),seam];
- for(const [id,segment] of [['FW2',[...path.slice(0,i),joint]],['FW1',[joint,...path.slice(i)]]]){
-  const p=parts[id];
-  const points=segment.map(pt=>{
-   const [x,y]=foamLocal(p,...pt);
-   return [p.x+x,p.y+y]
-  });
-  (tongues[id]??=[]).push({label:cut.label,points,stop:id==='FW1'?cut.stop:0});
- }
-}
+// Use the two native foam guides directly. W2 has no interior cuts.
+for(const id of ['FW1','FW2'])tongues[id]=parts[id].cuts;
 // Reuse the projected J/K paths for the foam cutting view, its edge ruler
 // and its CSV. Leave the input unmodified for repeated offline exports.
 for(const id of ['FW1','FW2']){
@@ -724,9 +718,9 @@ function liftPanel(view){
   <div class="rowtitle"><h2>${part} foam · spacer heights</h2>${oneFile('foam-T1','Print W2 and W1')}</div>
   <p>Measure right and down from the top left of <b>${board?'board '+view:part+' foam'}</b>. ${id==='FW2'?'Start at the W1 seam. The last two marks show where the track meets the S2 tab and where it leaves W2.':'The climb starts 7¼″ past turnout 07. The last mark meets W2.'}</p>
   <div class="tablebox"><table aria-label="${part} foam offsets and lift in inches"><thead><tr><th>Right</th><th>J down</th><th>Track down</th><th>K down</th><th>Lift</th></tr></thead><tbody>${rows}</tbody></table></div>
-  <p><b>Lift is the total rise above flat foam.</b> If you put spacers between the foam and plywood, subtract the rise already in the plywood. Where the plywood is flat, use the full lift. Where it follows the grade, no extra spacer is needed.</p>
+  <p><b>Lift is the total rise above flat foam.</b> Use the full lift between the flat W2 plywood and the foam. FW1 mark 5 and FW2 mark 1 share one spacer.</p>
   <p>Keep the slope smooth between marks. ${fractions?'Switch to Decimal for the final fit.':''} ${id==='FW2'?'The gold pocket adds no height.':''}</p>
-  <div class="links"><a class="textlink" href="${route(other)}">${title(other)} foam</a><a class="textlink" href="${route('T1')}">T1 plywood</a></div>
+  <div class="links"><a class="textlink" href="${route(other)}">${title(other)} foam</a><a class="textlink" href="${route('T1')}">T1 foam lift</a></div>
  </section>`
 }
 
@@ -777,7 +771,7 @@ function foamLayout(){
     <svg viewBox="-3 -4 162 228" aria-label="North and west foam pieces">${shapes}${trackMode?trackArt(foamIds,1.55,installed):''}</svg>
     <div class="legend">${trackMode?trackLegend(foamIds):''}</div></div>
     <div class="card foam-index">${boardLinks}</div></div>
-    <p class="note">Follow the red cuts across W1 and W2. Gold marks the shallow S2 pocket. Select either piece for lift heights. Leave ⅛″ along the walls. Stop W3 at the peninsula edge, leaving the closet strip bare.</p>`
+    <p class="note">Follow the red cuts across W1 and W2. Gold marks the shallow S2 pocket. Select either piece for lift heights. Leave ⅛″ along the walls. Stop FW3 at the peninsula. The main track crosses the final 36″ of W3 on the southwest bridge to the wall.</p>`
 }
 
 const stock=id=>letter.includes(id)?{x:0,y:0,w:96,h:48}:part(id);
@@ -799,9 +793,9 @@ function trackPage(id){
   parent[id]?`${title(id)} is shown on the whole ${title(n)} blank.`:'',
   set.includes('B2')?'Mark B2 on the back before flipping it left to right.':'',
   set.includes('B1')?'B1 is an approximate outline only.':'',
-  set.includes('S2')?'The gold tab carries about '+inch(4.358)+' of track over W2.':set.includes('FW2')?'Gold marks the shallow pocket for S2.':set.includes('W2')?'Gold shows the S2 tab above the W2 tongue.':'',
+  set.includes('S2')?'The gold tab carries about '+inch(4.358)+' of track over W2.':set.includes('FW2')?'Gold marks the shallow pocket for S2.':set.includes('W2')?'Gold shows the S2 tab above flat W2.':'',
   lines.some(p=>p.grade)?'Orange shows the T1 climb.':'',
-  set.some(k=>foam.lift[k])?'J and K mark the foam cuts over the plywood tongue.':'',
+  set.some(k=>foam.lift[k])?'J and K are foam cuts only. W2 stays flat.':'',
   lines.some(p=>p.reference==='helix')?'The dashed helix top turn is for reference only. The ruler skips it.':'',
   !board&&parts[n].turn.startsWith('Turn')?parts[n].turn+' after marking.':''
  ].filter(Boolean).join(' ');
@@ -1081,7 +1075,7 @@ function snapTrack(e){
 
 function csvFile(){
  const {n,headers,rows,row}=report;let values=[headers,...rows.map(r=>row(r[0],true))].map(a=>a.map(s=>'"'+s.replace(/—/g,'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
- saveAs(new Blob([values],{type:'text/csv'}),(trackMode?'HART-56K-track-':'HART-56K-')+n+'-offsets-inches.csv')
+ saveAs(new Blob([values],{type:'text/csv'}),(trackMode?'HART-56L-track-':'HART-56L-')+n+'-offsets-inches.csv')
 }
 function cutReadout(e){
  const s=$('#drawing');
@@ -1111,7 +1105,7 @@ function layoutMap(base){
   const label=text(x,y,n,sm?6.4:7.5,700,color(n)[2],'middle',sm&&n!=='Cap'?`transform="rotate(-90 ${x} ${y})"`:'');
   elems+=linkShape(n,body+label);
  }
- if(base)labs+=linkShape('B1',ln(125,79,154,79,dgray,.6)+text(122,79,'B1 · installed',6.6,700,ink,'end'))+linkShape('Lift',ln(175,81,175,95,dgray,.6)+text(175,100,'B2 lift',6.6,700,ink));
+ if(base)labs+=linkShape('B1','<polygon points="119.1755,62.1274 128.0371,65.0993 128.5446,65.2657 129.0521,65.4210 129.5592,65.5650 130.0657,65.6976 130.5711,65.8188 131.0751,65.9286 131.5775,66.0267 132.0779,66.1133 132.5761,66.1883 133.0716,66.2517 133.5643,66.3034 134.0537,66.3436 134.5397,66.3722 135.0219,66.3893 135.5000,66.3950 154.0000,66.3750 154.0000,82.6250 153.5781,82.6231 153.1561,82.6174 152.7341,82.6079 152.3121,82.5948 151.8900,82.5779 151.4679,82.5573 151.0459,82.5332 150.6238,82.5054 150.2017,82.4741 149.7797,82.4392 149.3577,82.4008 148.9358,82.3590 148.5139,82.3137 148.0921,82.2650 147.6704,82.2130 147.2488,82.1576 146.8273,82.0989 146.4059,82.0369 145.9846,81.9717 145.5635,81.9032 145.1425,81.8316 144.7217,81.7568 144.3010,81.6790 143.8806,81.5980 143.4603,81.5140 143.0402,81.4269 142.6203,81.3369 142.2007,81.2440 141.7813,81.1481 141.3621,81.0493 140.9432,80.9476 140.5245,80.8432 140.1061,80.7359 139.6880,80.6259 139.2703,80.5131 138.8528,80.3977 138.4356,80.2795 138.0188,80.1588 137.6023,80.0354 137.1861,79.9095 136.7704,79.7811 136.3550,79.6501 135.9399,79.5167 135.5253,79.3808 135.1111,79.2426 134.6973,79.1019 134.2839,78.9589 133.8710,78.8136 133.4585,78.6660 133.0464,78.5162 132.6348,78.3641 132.2238,78.2099 131.8132,78.0535 131.4031,77.8951 130.9935,77.7345 130.5844,77.5718 130.1759,77.4072 129.7679,77.2406 129.3605,77.0720 128.9536,76.9014 128.5473,76.7290 128.1416,76.5547 127.7365,76.3786 127.3320,76.2007 126.9281,76.0211 126.5249,75.8397 126.1223,75.6566 125.7203,75.4718 125.3190,75.2854 124.9184,75.0974 124.5185,74.9079 124.1192,74.7168 123.7207,74.5242 123.3229,74.3301 122.9258,74.1345 122.5294,73.9376 122.1338,73.7393 121.7390,73.5396 121.3449,73.3387 120.9516,73.1364 120.5591,72.9329 120.1673,72.7282 119.7764,72.5223 119.3864,72.3152 118.9971,72.1071 118.6087,71.8978 118.2212,71.6875 117.8345,71.4761 117.4487,71.2638 117.0638,71.0505 116.6798,70.8363 116.2966,70.6212 115.9145,70.4052 115.5332,70.1884 115.1529,69.9708 114.7735,69.7524" fill="#ade0d0" stroke="#26645b" stroke-width="0.45"/>'+(trackMode?'<polyline points="103.5000,58.3562 103.6835,58.4621 103.9253,58.6017 104.1671,58.7412 104.4089,58.8808 104.6507,59.0203 104.8926,59.1599 105.1344,59.2994 105.3763,59.4389 105.6181,59.5784 105.8600,59.7179 106.1019,59.8574 106.3437,59.9969 106.5856,60.1364 106.8275,60.2758 107.0694,60.4153 107.3113,60.5547 107.5532,60.6942 107.7951,60.8336 108.0370,60.9730 108.2789,61.1124 108.5208,61.2518 108.7627,61.3913 109.0046,61.5307 109.2466,61.6700 109.4885,61.8094 109.7304,61.9488 109.9723,62.0882 110.2143,62.2276 110.4562,62.3670 110.6981,62.5063 110.9401,62.6457 111.1820,62.7851 111.4239,62.9244 111.6659,63.0638 111.9078,63.2032 112.1497,63.3425 112.3917,63.4819 112.6336,63.6213 112.8756,63.7606 113.1175,63.9000 113.3594,64.0393 113.6014,64.1787 113.8433,64.3181 114.0853,64.4574 114.3272,64.5968 114.5691,64.7362 114.8111,64.8756 115.0530,65.0149 115.2949,65.1543 115.5368,65.2937 115.7788,65.4331 116.0207,65.5725 116.2626,65.7119 116.5045,65.8513 116.7464,65.9907 116.9883,66.1301 117.2302,66.2696 117.4721,66.4090 117.7140,66.5484 117.9559,66.6879 118.1978,66.8273 118.4397,66.9668 118.6816,67.1063 118.9235,67.2457 119.1653,67.3852 119.4072,67.5247 119.6490,67.6642 119.8909,67.8037 120.1327,67.9433 120.3746,68.0828 120.6164,68.2223 120.8582,68.3619 121.1000,68.5015 121.3419,68.6411 121.5837,68.7807 121.7573,68.8801 121.9315,68.9782 122.1063,69.0751 122.2818,69.1708 122.4578,69.2651 122.6344,69.3582 122.8116,69.4500 122.9893,69.5405 123.1677,69.6298 123.3466,69.7177 123.5260,69.8044 123.7060,69.8898 123.8865,69.9739 124.0675,70.0568 124.2491,70.1383 124.4312,70.2185 124.6138,70.2975 124.7969,70.3752 124.9804,70.4515 125.1645,70.5266 125.3491,70.6003 125.5341,70.6728 125.7196,70.7439 125.9055,70.8138 126.0920,70.8823 126.2788,70.9495 126.4661,71.0155 126.6538,71.0801 126.8420,71.1433 127.0305,71.2053 127.2195,71.2659 127.4089,71.3253 127.5986,71.3833 127.7888,71.4399 127.9793,71.4953 128.1703,71.5493 128.3615,71.6020 128.5532,71.6533 128.7452,71.7034 128.9375,71.7520 129.1302,71.7994 129.3232,71.8454 129.5166,71.8900 129.7103,71.9333 129.9042,71.9753 130.0985,72.0159 130.2931,72.0552 130.4880,72.0931 130.6831,72.1297 130.8785,72.1649 131.0742,72.1987 131.2702,72.2312 131.4664,72.2624 131.6629,72.2921 131.8596,72.3205 132.0565,72.3475 132.2537,72.3732 132.4511,72.3975 132.6487,72.4204 132.8465,72.4420 133.0445,72.4621 133.2427,72.4809 133.4411,72.4983 133.6397,72.5144 133.8384,72.5290 134.0373,72.5423 134.2364,72.5542 134.4356,72.5646 134.6349,72.5737 134.8344,72.5814 135.0340,72.5877 135.2338,72.5926 135.4336,72.5961 135.6336,72.5982 135.8337,72.5989 136.0785,72.5985 136.3203,72.5971 136.5591,72.5949 136.7952,72.5918 137.0288,72.5879 137.2600,72.5832 137.4890,72.5777 137.7161,72.5714 137.9415,72.5645 138.1652,72.5568 138.3876,72.5485 138.6087,72.5395 138.8289,72.5299 139.0482,72.5197 139.2670,72.5089 139.4853,72.4976 139.7033,72.4857 139.9213,72.4734 140.1395,72.4606 140.3580,72.4473 140.5770,72.4337 140.7967,72.4196 141.0174,72.4052 141.2391,72.3904 141.4622,72.3753 141.6867,72.3600 141.9129,72.3443 142.1410,72.3284 142.3711,72.3124 142.6035,72.2961 142.8384,72.2796 143.0758,72.2630 143.3161,72.2463 143.5594,72.2296 143.8060,72.2127 144.0559,72.1958 144.3094,72.1790 144.5668,72.1621 144.8280,72.1453 145.0935,72.1285 145.3633,72.1118 145.6377,72.0953 145.9168,72.0788 146.2009,72.0626 146.4901,72.0465 146.7845,72.0307 147.0846,72.0151 147.3903,71.9998 147.7019,71.9848 148.0196,71.9701 148.3435,71.9557 148.6740,71.9417 149.0111,71.9282 149.3550,71.9150 149.7060,71.9023 150.0642,71.8900 150.4299,71.8783 150.8031,71.8671 151.1842,71.8564 151.5733,71.8463 151.9706,71.8368 152.3762,71.8280 152.7905,71.8198 153.2135,71.8122 153.6454,71.8054 154.0000,71.8005" stroke="#163939" stroke-width="0.38" fill="none"/><polyline points="103.5000,61.2050 103.6700,61.3031 103.9414,61.4599 104.2094,61.6147 104.4741,61.7676 104.7355,61.9187 104.9939,62.0680 105.2493,62.2156 105.5017,62.3615 105.7515,62.5058 105.9985,62.6486 106.2430,62.7899 106.4850,62.9299 106.7247,63.0684 106.9622,63.2058 107.1975,63.3418 107.4309,63.4768 107.6623,63.6106 107.8919,63.7434 108.1199,63.8752 108.3462,64.0062 108.5711,64.1363 108.7947,64.2656 109.0169,64.3942 109.2381,64.5221 109.4582,64.6494 109.6774,64.7763 109.8957,64.9026 110.1134,65.0285 110.3305,65.1541 110.5470,65.2794 110.7632,65.4045 110.9791,65.5295 111.1949,65.6543 111.4106,65.7791 111.6263,65.9040 111.8422,66.0289 112.0584,66.1540 112.2750,66.2793 112.4921,66.4049 112.7097,66.5308 112.9281,66.6572 113.1473,66.7840 113.3674,66.9113 113.5885,67.0393 113.8108,67.1678 114.0343,67.2972 114.2592,67.4272 114.4856,67.5582 114.7135,67.6900 114.9431,67.8228 115.1745,67.9566 115.4079,68.0916 115.6432,68.2276 115.8807,68.3649 116.1203,68.5035 116.3624,68.6434 116.6069,68.7848 116.8539,68.9275 117.1036,69.0719 117.3561,69.2178 117.6114,69.3653 117.8698,69.5146 118.1312,69.6657 118.3959,69.8186 118.6639,69.9734 118.9353,70.1302 119.2102,70.2890 119.4888,70.4499 119.7712,70.6129 120.0574,70.7782 120.3476,70.9457 120.5364,71.0539 120.7259,71.1606 120.9161,71.2660 121.1069,71.3700 121.2984,71.4727 121.4905,71.5739 121.6832,71.6738 121.8765,71.7722 122.0705,71.8693 122.2651,71.9650 122.4603,72.0593 122.6560,72.1522 122.8524,72.2437 123.0493,72.3338 123.2468,72.4225 123.4448,72.5097 123.6435,72.5956 123.8426,72.6801 124.0423,72.7631 124.2425,72.8448 124.4433,72.9250 124.6445,73.0038 124.8463,73.0812 125.0485,73.1572 125.2513,73.2317 125.4545,73.3049 125.6583,73.3766 125.8624,73.4468 126.0671,73.5157 126.2722,73.5831 126.4777,73.6490 126.6837,73.7135 126.8902,73.7766 127.0970,73.8383 127.3043,73.8985 127.5119,73.9572 127.7200,74.0145 127.9284,74.0704 128.1373,74.1248 128.3465,74.1777 128.5561,74.2292 128.7660,74.2793 128.9763,74.3278 129.1870,74.3750 129.3980,74.4206 129.6093,74.4648 129.8210,74.5075 130.0329,74.5487 130.2452,74.5885 130.4578,74.6268 130.6706,74.6636 130.8838,74.6990 131.0972,74.7328 131.3109,74.7652 131.5249,74.7961 131.7391,74.8255 131.9536,74.8534 132.1683,74.8798 132.3832,74.9048 132.5984,74.9282 132.8138,74.9501 133.0293,74.9706 133.2451,74.9895 133.4611,75.0070 133.6773,75.0229 133.8936,75.0373 134.1102,75.0502 134.3268,75.0616 134.5437,75.0715 134.7607,75.0799 134.9778,75.0867 135.1950,75.0921 135.4124,75.0959 135.6299,75.0982 135.8476,75.0989 136.1139,75.0984 136.3783,75.0970 136.6408,75.0946 136.9016,75.0912 137.1607,75.0870 137.4183,75.0819 137.6745,75.0760 137.9295,75.0693 138.1833,75.0619 138.4361,75.0537 138.6881,75.0448 138.9392,75.0352 139.1897,75.0250 139.4396,75.0142 139.6891,75.0027 139.9383,74.9908 140.1874,74.9783 140.4364,74.9653 140.6855,74.9518 140.9348,74.9379 141.1844,74.9236 141.4344,74.9089 141.6850,74.8939 141.9363,74.8785 142.1883,74.8629 142.4413,74.8470 142.6954,74.8308 142.9506,74.8145 143.2071,74.7980 143.4650,74.7814 143.7244,74.7647 143.9855,74.7479 144.2484,74.7310 144.5131,74.7141 144.7799,74.6972 145.0488,74.6804 145.3200,74.6637 145.5936,74.6470 145.8696,74.6305 146.1483,74.6141 146.4297,74.5979 146.7140,74.5820 147.0013,74.5663 147.2917,74.5509 147.5853,74.5358 147.8823,74.5210 148.1828,74.5066 148.4868,74.4926 148.7946,74.4790 149.1062,74.4659 149.4218,74.4533 149.7414,74.4412 150.0653,74.4296 150.3935,74.4187 150.7261,74.4083 151.0633,74.3986 151.4052,74.3895 151.7519,74.3812 152.1036,74.3735 152.4603,74.3667 152.8222,74.3606 153.1893,74.3553 153.5619,74.3509 153.9401,74.3474 154.0000,74.3470" stroke="#163939" stroke-width="0.38" fill="none"/>':'')+ln(116,91,137,79,dgray,.55)+text(114,91,'B1 · installed',6.1,700,ink,'end'))+linkShape('Lift',ln(175,81,175,95,dgray,.6)+text(175,100,'B2 lift',6.6,700,ink));
  else labs+=linkShape('T2',ln(180,27,202,41,dgray,.6)+text(178,27,'T2',6.6,700,ink,'end'))+linkShape('L7',ln(143,49,156,74,dgray,.6)+text(142,45,'L7',6.6,700,ink));
  return `<div class="card mapcard"><h2>${base?'¾″ · Base':'½″ · Upper deck & ramps'}</h2><svg viewBox="-6 -7 224 269" aria-label="Select a part in the ${base?'base':'upper deck'}">${elems+labs}${trackMode?trackArt(list,2.15,installed):''}</svg></div>`
 }
@@ -1125,7 +1119,7 @@ function loadPack(path) {
   if (!pending.has(path)) {
     const request = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = path;
+      script.src = path+'?rev=56l-s2';
       script.onload = () => { script.remove(); resolve(); };
       script.onerror = () => {
         script.remove();
@@ -1144,7 +1138,7 @@ async function getPDF(name) {
   if (!pdfs[name]) await loadPack(sources[name]);
   if (!pdfs[name]) throw new Error('Pattern not found');
   const bytes = Uint8Array.from(atob(pdfs[name]), ch => ch.charCodeAt(0));
-  saveAs(new Blob([bytes], {type:'application/pdf'}), 'HART-56K-' + name + '.pdf');
+  saveAs(new Blob([bytes], {type:'application/pdf'}), 'HART-56L-' + name + '.pdf');
 }
 
 // Export a fresh page, not a snapshot of the current form, route or progress.
@@ -1160,7 +1154,7 @@ async function offlineBook() {
     if (!response.ok) throw new Error('Styles not available');
     return response.text();
   }));
-  const html = document.implementation.createHTMLDocument('HART 5.6K · Cut book');
+  const html = document.implementation.createHTMLDocument('HART 5.6L · Cut book');
   html.documentElement.lang = 'en';
   for (const meta of $$('meta[charset],meta[name="viewport"],meta[name="robots"],meta[name="theme-color"]')) {
     html.head.append(meta.cloneNode(true));
@@ -1176,7 +1170,7 @@ async function offlineBook() {
   script.textContent = '(' + startCutBook.toString() + ')(' + payload + ');';
   html.body.append(script);
   saveAs(new Blob(['<!doctype html>\n', html.documentElement.outerHTML], {type:'text/html;charset=utf-8'}),
-    'HART-56K-Cut-Book.html');
+    'HART-56L-Cut-Book.html');
 }
 
 async function downloadFile(button) {
@@ -1204,8 +1198,9 @@ function saveAs(blob,filename){
 }
 function downloads(){
  let items=[['Pivots','Radii and pivot points','Plywood and foam · printable marking guides'],['Plywood-Cuts','Complete cut plan','Overview and sheets A–I · 10 pages'],['Full-Size-Cuts','Main-level full-size patterns','One drawing per sheet · 9 pages']];
+ items.push(['detail-B1','B1 at the helix exit','Installed board and wall joint · reference only']);
  items.push(['Lower-Level','Lower deck and curved B4 returns','Room plan and pivot marks · 2 pages'],['Lower-Closet-Patterns','B4, B3a and B2a at full size','Lower level · 3 patterns at 1:1']);
- if(['F1','F2','FW1','FW2','W2','T1','S2','foam'].includes(selected))items.unshift(['foam-T1','W2 and W1 foam','Tongue cuts and spacer heights · 2 pages']);
+ if(['F1','F2','FW1','FW2','W2','T1','S2','foam'].includes(selected))items.unshift(['foam-T1','W2 and W1 foam','Foam cuts and spacer heights · 2 pages']);
  if(mode==='sheets'&&!isFoam(selected))items.unshift(['sheet-'+selected,'Sheet '+selected,'Letter · dimensions and cutting notes'],['pattern-'+selected,'Sheet '+selected+' at full size','Pattern at 1:1']);
  if(mode==='parts'&&!isFoam(selected)&&selected!=='B1'){
   const n=real(selected);items.unshift(['part-'+n,title(n)+' at full size','Individual blank · 1:1 pattern']);
@@ -1214,6 +1209,7 @@ function downloads(){
  $('#files').innerHTML=`<div class="rowtitle"><h2 id="fileTitle">Downloads</h2>${icbtn('dismiss','Close','x')}</div>
  <p>The pivot guide covers plywood and foam. Use Print for the current view. Check both scale bars on full-size patterns at 100%.</p>
  ${items.map(([k,h,s])=>`<button data-pdf="${k}" class="dl">${icon('file',22)}<span>${h}<small>${s}</small></span>${icon('download')}</button>`).join('')}
+ ${location.protocol==='file:'?'':`<a class="dl" href="index.html" download="HART-56L-Benchwork-3D.html">${icon('sheets',22)}<span>Benchwork 3D<small>Save beside the offline cut book · HTML</small></span>${icon('download')}</a>`}
  <button class="dl" data-do="offline">${icon('save',22)}<span>Offline cut book<small>All sheets, parts and PDFs · HTML</small></span>${icon('download')}</button><p>Cut status is saved in this browser. The offline copy starts with the ¾″ sheets marked cut.</p><div id="download-status" role="status" class="download-status"></div>`;
  $('#files').showModal();
 }

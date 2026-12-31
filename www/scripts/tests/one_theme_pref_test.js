@@ -29,8 +29,8 @@ for (const f of htmlFiles(WWW, [])) {
   const why = [];
   if (/data-theme-default/.test(tag)) why.push("data-theme-default");
   if (/\bclass\s*=\s*["'][^"']*\b(night|dark)\b/.test(tag)) why.push("theme class on <html>");
-  // www/cuts/ is a hand-made unlisted tool with its own look; it still may not write the theme key (below)
-  if (why.length && !(rel in allow) && !rel.startsWith("www/cuts/")) bad.push(rel + ": " + why.join(", "));
+  // www/benchwork/ is a hand-made unlisted tool with its own look; it still may not write the theme key (below)
+  if (why.length && !(rel in allow) && !rel.startsWith("www/benchwork/")) bad.push(rel + ": " + why.join(", "));
   if (/localStorage\.(set|remove)Item\(\s*["']hart-(admin-)?theme/.test(src) && rel !== "www/admin/admin-theme.js")
     bad.push(rel + ": writes the theme key itself");
 }
