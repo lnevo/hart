@@ -302,11 +302,11 @@
       pg.grid.classList.toggle("build-timeline", v === "grid" && month);
       pg.grid.classList.toggle("gallery-masonry", v === "grid" && !month);
     }
-    var shown = pg.visible.slice(0, HARTViewer.pageLimit(pg, pg.album + "|" + v));
+    var shown = pg.opts.all ? pg.visible : pg.visible.slice(0, HARTViewer.pageLimit(pg, pg.album + "|" + v));
     if (v === "list") pg.grid.innerHTML = listHtml(shown, pg.data.albums);
     else if (v === "gallery") pg.grid.innerHTML = stageHtml(pg.visible, pg.stageIndex);
     else pg.grid.innerHTML = gridHtml(shown, { byMonth: month, canEdit: pg.canEdit, albums: pg.data.albums });
-    var paged = v !== "gallery";
+    var paged = v !== "gallery" && !pg.opts.all;
     HARTViewer.pageMore(pg.grid, paged ? shown.length : 0, paged ? pg.visible.length : 0, function () {
       var first = shown.length;
       pg.limit += HARTViewer.PAGE;
@@ -374,7 +374,7 @@
 
   // opts: dataUrl, albums (ids this page shows), album (the one open first), heading (false keeps the page's own
   // title and lede), groupBy ("month": a timeline), monthAlbums (albums shown as a timeline when picked), curate (the
-  // review server's API), and the selectors albumBar, grid, lede, title, editbar, toast, viewBar.
+  // review server's API), all (every photo, no "Show more"), and the selectors albumBar, grid, lede, title, editbar, toast, viewBar.
   async function mount(opts) {
     opts = opts || {};
     var data = await HARTOps.loadJson(opts.dataUrl || "data/gallery.json");

@@ -4,276 +4,566 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>The Build — HART</title>
-  <meta name="description" content="How the layout is built in one room: track plan, benchwork, and the lower level, helix and main level, with video, drawings and photos.">
+  <meta name="description" content="Explore the HART model railroad in 3D, find plans and framing drawings by level, and ride the lower level and helix.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
-  <link rel="stylesheet" href="../css/archive.css">
-  <link rel="stylesheet" href="../css/video.css">
+  <script>if (location.hash === "#progress") location.replace("timeline.html");</script>
+  <style>
+    html { scroll-padding-top: 5.5rem; }
+    .line-icon { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; flex: none; }
+    /* The panorama stays in the same place as the reader changes levels. */
+    .room {
+      position: relative;
+      isolation: isolate;
+      color: var(--on-media-strong);
+      background: var(--media-bg);
+    }
+    .room img, .room::after {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: -1;
+      object-fit: cover;
+      object-position: 54% 56%;
+    }
+    .room::after {
+      content: "";
+      background: linear-gradient(90deg, color-mix(in srgb, var(--media-bg) 95%, transparent) 0%, color-mix(in srgb, var(--media-bg) 82%, transparent) 24%,
+        color-mix(in srgb, var(--media-bg) 64%, transparent) 40%, color-mix(in srgb, var(--media-bg) 4%, transparent) 68%);
+    }
+    .room .hero-inner { padding-block: clamp(2.25rem, 3.3vw, 4rem); }
+    .room .page-head { margin-block: 0; border: 0; }
+    .room .crumb, .room .crumb a { color: var(--on-media-strong); }
+    .room h1 {
+      font: 700 clamp(3.5rem, 6vw, 5.3rem)/1 var(--font-display);
+      margin: 0 0 1rem;
+    }
+    .room .intro {
+      color: inherit;
+      margin: 0;
+      width: min(26rem, 46%);
+      font-size: 1.15rem;
+      line-height: 1.45;
+      text-wrap: pretty;
+    }
+    .workbench {
+      max-width: var(--max);
+      margin: 0 auto;
+      padding: 1.75rem 1.25rem 0;
+    }
+    .atlas {
+      border: 1px solid var(--border);
+      background: var(--card);
+      box-shadow: var(--shadow);
+    }
+    .views {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      background: var(--surface);
+    }
+    .views button {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: clamp(.55rem, 1.2vw, 1.1rem);
+      padding: 1.15rem clamp(.75rem, 1.8vw, 1.6rem);
+      border: 0;
+      border-bottom: 1px solid var(--rule);
+      background: transparent;
+      text-align: left;
+      font: inherit;
+      cursor: pointer;
+      color: var(--brand);
+      min-width: 0;
+    }
+    .views button + button { border-left: 1px solid var(--rule); }
+    .views button:hover { background: var(--hover-tint); }
+    .views button[aria-selected="true"] {
+      background: var(--card);
+      border-bottom-color: transparent;
+      box-shadow: inset 0 4px var(--accent);
+    }
+    .views button:focus-visible { outline-offset: -5px; }
+    .views strong {
+      display: block;
+      font: 700 1.45rem/1.12 var(--font-display);
+    }
+    .views small {
+      display: block;
+      margin-top: .3rem;
+      font: 400 .94rem/1.25 var(--font-body);
+      color: var(--text-soft);
+    }
+    .deck {
+      width: clamp(2.3rem, 4vw, 3.35rem);
+      flex: none;
+      stroke: var(--brand);
+      fill: none;
+      stroke-width: 1.8;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+    }
+    .deck .plane { fill: var(--status-info-bg); }
+    .deck .track { stroke: var(--accent-text); }
+    .deck .faint { stroke: var(--border-ui); stroke-dasharray: 3 3.6; stroke-width: 1.4; }
+    .spread {
+      display: grid;
+      grid-template-columns: minmax(0, 1.85fr) minmax(20rem, 1fr);
+      gap: clamp(1.25rem, 2.5vw, 2.25rem);
+      padding: 1.65rem 2rem 1.65rem 1.65rem;
+    }
+    .model {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      align-items: center;
+      position: relative;
+      min-width: 0;
+      background: #f5f5ee; /* colour-ok: the paper of the drawings */
+      border: 1px solid var(--rule);
+      text-decoration: none;
+      padding: 1rem .6rem 1.6rem;
+    }
+    .model picture { display: contents; }
+    .model img[hidden] { display: none; }
+    .model img {
+      width: 100%;
+      height: auto;
+      mask-image: linear-gradient(transparent, black 1%, black 99%, transparent);
+    }
+    .model[data-view="helix"] { background: #f2f3ed; } /* colour-ok: the helix drawing's paper */
+    .model .launch {
+      display: inline-flex;
+      align-items: center;
+      gap: .65rem;
+      position: absolute;
+      bottom: 1rem;
+      left: 1rem;
+      background: var(--brand-bg);
+      color: var(--on-brand);
+      padding: .75rem 1rem;
+      font: 600 1rem/1.2 var(--font-body);
+    }
+    .model:is([data-view="helix"], [data-view="lower"]) .launch { left: auto; right: 1rem; }
+    .model:hover .launch, .model:focus-visible .launch { background: var(--brand-bg-2); }
+    .launch .line-icon:last-child { width: 1rem; height: 1rem; }
+    .plans { align-self: center; min-width: 0; }
+    .plans h2 {
+      margin: 0 0 .7rem;
+      font: 700 1.95rem/1.12 var(--font-display);
+      color: var(--brand);
+    }
+    .plans p { margin: 0 0 1.1rem; line-height: 1.45; color: var(--text-soft); }
+    .plans img {
+      width: 100%;
+      height: 9.25rem;
+      object-fit: cover;
+      margin-bottom: 1rem;
+    }
+    #lower-plans img { object-position: 50% 80%; }
+    .plans a {
+      display: flex;
+      gap: .7rem;
+      align-items: center;
+      text-decoration: none;
+      border-top: 1px solid var(--rule);
+      font-weight: 600;
+      padding: .72rem 0;
+      line-height: 1.3;
+      min-height: 3.05rem;
+    }
+    .plans a:last-child { border-bottom: 1px solid var(--rule); }
+    .plans a:hover { text-decoration: underline; }
+    .plans a .line-icon:last-child { margin-left: auto; width: 1.1rem; }
+    .plans a:hover .line-icon:last-child { transform: translateX(2px); }
+    .plans a span {
+      margin-left: auto;
+      color: var(--muted);
+      font-size: .75rem;
+      letter-spacing: .07em;
+      white-space: nowrap;
+    }
+    .plans a span + .line-icon:last-child { margin-left: 0; }
+
+    /* Two rides and a single route to the photo archive. */
+    .filmstrip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0,1fr));
+      gap: 1.25rem;
+      margin-top: 1.75rem;
+    }
+    .filmstrip a {
+      position: relative;
+      overflow: hidden;
+      isolation: isolate;
+      display: flex;
+      align-items: flex-end;
+      gap: .9rem;
+      padding: 1.25rem;
+      min-height: 12rem;
+      aspect-ratio: 16 / 10;
+      width: 100%;
+      background: var(--media-bg);
+      color: var(--on-media-strong);
+      text-decoration: none;
+      font: 600 1.55rem/1.15 var(--font-display);
+    }
+    .filmstrip img, .filmstrip a::before {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: -2;
+    }
+    /* The video stills include letterboxing above and below the track. */
+    .filmstrip img[width="480"] { top: -17%; height: 134%; }
+    .filmstrip a::before {
+      content: "";
+      z-index: -1;
+      background: linear-gradient(transparent 30%, color-mix(in srgb, var(--media-bg) 46%, transparent) 61%, color-mix(in srgb, var(--media-bg) 98%, transparent));
+    }
+    .filmstrip b { align-self: flex-end; padding-block: .34rem; font-weight: 600; }
+    .filmstrip svg {
+      height: 2.5rem;
+      width: 2.5rem;
+      flex: none;
+      padding: .55rem;
+      border-radius: 50%;
+      color: var(--on-media-strong);
+      border: 1.5px solid currentColor;
+      background: var(--scrim-brand);
+    }
+    .filmstrip a:is(:hover, :focus-visible) svg {
+      color: var(--on-accent);
+      background: var(--accent-on-dark);
+      border-color: transparent;
+    }
+
+    @media (max-width: 1000px) {
+      .spread { grid-template-columns: minmax(0, 1.6fr) minmax(18rem, 1fr); padding: 1.25rem; }
+      .views strong { font-size: 1.25rem; }
+      .views small { font-size: .875rem; }
+      .filmstrip { gap: 1rem; }
+      .filmstrip a { font-size: 1.3rem; padding: .9rem; gap: .65rem; }
+      .room .intro { width: min(25rem, 55%); }
+      .room::after { background: linear-gradient(90deg, color-mix(in srgb, var(--media-bg) 94%, transparent), color-mix(in srgb, var(--media-bg) 68%, transparent) 46%, transparent 90%); }
+    }
+    @media (max-width: 820px) {
+      .views button { flex-direction: column; text-align: center; padding: 1rem .35rem; }
+      .spread { grid-template-columns: 1fr; }
+      .model { padding: .6rem .25rem 1.7rem; }
+      .plans img { height: 10rem; }
+      .filmstrip a { flex-direction: column; align-items: flex-start; justify-content: end; gap: .3rem; }
+      .filmstrip b { align-self: start; }
+    }
+    @media (max-width: 640px) {
+      .room .hero-inner { padding: 6.75rem 1rem 1.45rem; }
+      .room img { object-position: 59% 55%; }
+      .room::after { background: linear-gradient(0deg, color-mix(in srgb, var(--media-bg) 98%, transparent), color-mix(in srgb, var(--media-bg) 76%, transparent) 41%, transparent 85%); }
+      .room h1 { font-size: 3.25rem; margin-bottom: .55rem; }
+      .room .intro { width: 100%; font-size: 1rem; }
+      .workbench { padding: 1.1rem 1rem 0; }
+      .views { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .views button {
+        flex-direction: row;
+        text-align: left;
+        gap: .55rem;
+        padding: .85rem .6rem;
+        min-height: 4.6rem;
+      }
+      .views button:nth-child(3) { border-left: 0; }
+      .views button[aria-selected="true"] {
+        border-bottom-color: var(--rule);
+        background: var(--surface-hover);
+        box-shadow: inset 3px 0 var(--accent);
+      }
+      .views strong { font-size: 1.1rem; }
+      .views small { font-size: .8rem; margin-top: .2rem; }
+      .deck { width: 2rem; }
+      .spread { padding: 0; gap: 0; }
+      .model { border: none; padding: .7rem .2rem 0; gap: .6rem; }
+      .model .launch { position: static; justify-content: center; padding: .85rem; margin-inline: -.2rem; }
+      .model:focus-visible { outline-offset: -3px; }
+      .plans { padding: 1.25rem 1rem .55rem; }
+      .plans h2 { font-size: 1.65rem; }
+      .plans a:last-child { border-bottom: 0; }
+      .filmstrip { grid-template-columns: 1fr; margin-top: 1.25rem; }
+      .filmstrip a { min-height: 0; aspect-ratio: 2; flex-direction: row; align-items: end; justify-content: start; gap: .75rem; padding: 1rem; font-size: 1.5rem; }
+      .filmstrip b { align-self: end; }
+    }
+    @media (max-width: 375px) {
+      .deck { display: none; }
+      .views button { padding-inline: .75rem; }
+      .plans a { gap: .4rem; }
+    }
+    @media (forced-colors: active) {
+      .views [aria-selected="true"] strong { text-decoration: underline; }
+    }
+
+    .room h1 { color: var(--on-media-strong); }
+    /* The live viewer and a playing video take the picture's own frame. */
+    .stage { display: grid; position: relative; min-width: 0; }
+    .stage > iframe { width: 100%; height: 100%; min-height: 30rem; border: 1px solid var(--rule); }
+    .stage > .model[hidden] { display: none; }
+    .stage > .btn { position: absolute; top: 0; right: 0; transform: translateY(-100%); font-family: inherit; cursor: pointer;
+      padding: .1rem .8rem; background: var(--card); color: var(--ink); border-color: var(--rule); }
+    .filmstrip a.is-playing::before { display: none; }
+    .filmstrip a.is-playing iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+    .viewer-full { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; background: var(--brand-bg); }
+    .viewer-full .btn { align-self: flex-end; margin: .35rem .5rem; font-family: inherit; }
+    .viewer-full iframe { flex: 1; width: 100%; border: 0; }
+  </style>
+  <noscript><style>.plans[hidden] { display: block; margin-top: 1rem; }</style></noscript>
 </head>
 <body>
   <header class="site-header" data-ops-header></header>
-  <main>
-    <div class="page-head">
-      <h1>The Build</h1>
-      <figure class="hub-banner hub-banner-photo" style="--banner-focus: 50% 40%">
-        <img width="1800" height="1350" data-webp-widths="640,960,1280" data-sizes="(max-width: 1200px) calc(100vw - 3rem), 1100px" src="../assets/gallery/progress/IMG_8954.jpg" alt="The layout room from above, with the skyline backdrop along the walls, benchwork, track and trains." decoding="async">
-      </figure>
-      <p class="section-note">
-        HART fills an 18 by 21 foot corner of the basement, with about 280 square feet of layout across its levels. The track plan settled in July 2025: the benchwork footprint, old maps of
-        the island laid over it to place the yards and plants, then the main line, the yard on the
-        peninsula and the helix down to the lower level. Crews already run sessions on the railroad while
-        construction goes on around them.
-      </p>
-      <nav class="jump" id="page-jump" aria-label="On this page">
-        <p class="jump-label">On this page</p>
-        <ul>
-          <li><a href="#levels">Plans by level</a></li>
-          <li><a href="#progress">The build timeline</a></li>
-        </ul>
-      </nav>
+  <main class="full-bleed">
+    <div class="room">
+      <img width="1800" height="1350" data-webp-widths="640,960,1280,1800" data-sizes="100vw" src="../assets/gallery/progress/IMG_8954.jpg" fetchpriority="high" alt="The railroad wraps around the room beneath a panoramic skyline, with new framing above the tracks.">
+      <div class="hero-inner page-head">
+        <h1>The Build</h1>
+        <p class="intro">HART is a model railroad in an 18-by-21-foot corner of the basement. Crews already run sessions while construction continues.</p>
+      </div>
     </div>
 
-    <section class="hub-group level-tabs" id="levels" aria-labelledby="levels-title">
-      <h2 id="levels-title">Plans by level</h2>
-      <div class="panel-tabs" role="tablist" aria-label="Level">
-        <button type="button" role="tab" id="tab-lower-level" aria-controls="lower-level" aria-selected="true">Lower level</button>
-        <button type="button" role="tab" id="tab-helix" aria-controls="helix" aria-selected="false">The helix</button>
-        <button type="button" role="tab" id="tab-main-level" aria-controls="main-level" aria-selected="false">Main level</button>
-      </div>
+    <div class="workbench">
+      <section class="atlas" id="layout" aria-label="Layout and construction plans">
+        <div class="views" role="tablist" aria-label="Choose a view and its plans">
+          <button role="tab" id="whole" aria-selected="true" aria-controls="layout-plans" data-view="full" data-route="#full" data-alt="Both decks of the railroad, with the helix beneath the upper yard.">
+            <svg class="deck" viewBox="0 0 56 52" aria-hidden="true">
+              <path class="plane" d="m3 33 25 13 25-13v4L28 50 3 37Z"/>
+              <path class="plane" d="m3 33 25-13 25 13-25 13Z"/>
+              <path class="track" d="M21 21c-7 4 16 10 16 4s-18 0-18 4 15 6 18 3"/>
+              <path class="plane" d="m3 15 25 13 25-13v4L28 32 3 19Z"/>
+              <path class="plane" d="M3 15 28 2l25 13-25 13Z"/>
+              <path d="M14 15 28 8l14 7-14 7Z"/>
+            </svg>
+            <span><strong>Whole layout</strong><small>Three levels in one room</small></span>
+          </button>
+          <button role="tab" id="main-level" aria-selected="false" tabindex="-1" aria-controls="main-plans" data-view="main" data-route="" data-alt="Main level track around the two peninsulas, the west wall and the north wall.">
+            <svg class="deck" viewBox="0 0 56 52" aria-hidden="true">
+              <path class="faint" d="M3 33 28 20l25 13-25 13Zm0-14v14m50-14v14M28 32v14"/>
+              <path class="plane" d="m3 15 25 13 25-13v4L28 32 3 19Z"/>
+              <path class="plane" d="M3 15 28 2l25 13-25 13Z"/>
+              <path d="m12 11 25 12M20 6l25 13M12 20 36 6M20 24l25-13"/>
+            </svg>
+            <span><strong>Main level</strong><small>Framing underway</small></span>
+          </button>
+          <button role="tab" id="helix" aria-selected="false" tabindex="-1" aria-controls="helix-plans" data-view="helix" data-route="#helix" data-alt="The two tracks spiraling up the helix to the main level.">
+            <svg class="deck" viewBox="0 0 56 52" aria-hidden="true">
+              <path class="faint" d="M6 15v21m44-21v21M28 23v21"/>
+              <path class="track" d="M12 22c7-5 25-6 32-1M12 32c7-5 25-6 32-1"/>
+              <path d="M48 8C37 3 6 5 6 15s44 14 44 3M6 15v4c0 11 44 15 44-1M9 24c-14 11 31 21 41 5M6 26v4c0 11 44 15 44-1M9 35C-2 44 28 50 42 45M6 37v3c0 7 20 11 33 9"/>
+            </svg>
+            <span><strong>Helix</strong><small>Built</small></span>
+          </button>
+          <button role="tab" id="lower-level" aria-selected="false" tabindex="-1" aria-controls="lower-plans" data-view="lower" data-route="#full/staging" data-alt="The lower level, with the oval at the foot of the helix and tracks along the walls.">
+            <svg class="deck" viewBox="0 0 56 52" aria-hidden="true">
+              <path class="faint" d="M3 15 28 2l25 13-25 13ZM3 15v18m50-18v18M28 28v18"/>
+              <path class="plane" d="m3 33 25 13 25-13v4L28 50 3 37Z"/>
+              <path class="plane" d="m3 33 25-13 25 13-25 13Z"/>
+              <path d="M17 30 27 25q2-1 5 1l7 4q6 3 0 6l-8 4q-3 2-7 0l-8-4q-6-3 1-6Z"/>
+            </svg>
+            <span><strong>Lower level</strong><small>Finished &amp; running</small></span>
+          </button>
+        </div>
 
-      <section class="level-panel" id="lower-level" role="tabpanel" aria-labelledby="tab-lower-level">
-        <p class="section-note">
-          The lower level is at the bottom of the helix. It is finished, and trains already run on it.
-        </p>
-        <div class="level-row">
-          <div class="video-grid is-single">
-            <div class="video" data-video="K7ahrL7Bb34"><a href="https://www.youtube.com/watch?v=K7ahrL7Bb34">Video: Lower level FPV</a></div>
+        <div class="spread">
+          <div class="stage" id="stage">
+          <a class="model" href="../benchwork/index.html#full" data-view="full">
+            <img data-view="full" width="1600" height="800" data-webp-widths="640,960,1200" data-sizes="(max-width: 820px) 100vw, 720px" src="../assets/build/benchwork-full.jpg" alt="Both decks of the railroad, with the helix beneath the upper yard." decoding="async">
+            <img data-view="main" width="1600" height="800" data-webp-widths="640,960,1200" data-sizes="(max-width: 820px) 100vw, 720px" src="../assets/build/benchwork-main.jpg" alt="Main level track around the two peninsulas, the west wall and the north wall." decoding="async" hidden loading="lazy">
+            <img data-view="helix" width="1600" height="800" data-webp-widths="640,960,1200" data-sizes="(max-width: 820px) 100vw, 720px" src="../assets/build/benchwork-helix.jpg" alt="The two tracks spiraling up the helix to the main level." decoding="async" hidden loading="lazy">
+            <img data-view="lower" width="1200" height="600" data-webp-widths="640,960,1200" data-sizes="(max-width: 820px) 100vw, 720px" src="../assets/build/benchwork-lower.jpg" alt="The lower level, with the oval at the foot of the helix and tracks along the walls." decoding="async" hidden loading="lazy">
+            <span class="launch">
+              <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7Zm0 20V12M3 7l9 5 9-5"/></svg>
+              Open in 3D
+              <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg>
+            </span>
+          </a>
           </div>
-          <div class="card-grid">
-            <a class="card" href="track-plan.html">
-              <p class="card-kind">Article</p>
-              <h3>Track plan</h3>
-              <p>Lower and main level drawn to scale from plan 5.6K, with the helix and the plan and timed block lengths.</p>
-            </a>
-            <a class="card" href="files/staging-level-framing.pdf">
-              <p class="card-kind">PDF, 3 pp, draft</p>
-              <h3>Framing drawings (as built)</h3>
-              <p>A draft of how the lower level was built: 1x3 joists on 1x4 + 1x2 L-girders, the closet framed as a long 8 inch shelf on the east wall with a separate box in each alcove, the southwest box on 2x4 legs, and the helix peninsula with its framed access hatch. Sections and plywood pieces. Some dimensions are still to be checked on site.</p>
-            </a>
-            <a class="card" href="lighting-plan.html">
-              <p class="card-kind">Plan, not yet built</p>
-              <h3>Lighting plan</h3>
-              <p>Dimmable, color-tunable LED task lighting over the lower level: 49 ft of tape on four fused runs, two WLED controllers on MQTT, the parts list, wiring and commissioning.</p>
-            </a>
+          <div class="plans" role="tabpanel" id="layout-plans" aria-labelledby="whole">
+            <h2>Layout plans</h2>
+            <p>The main level sits 15 inches above the lower level. Two tracks spiral between them in 3½ turns, climbing 4 inches per turn.</p>
+            <a href="track-plan.html">Track plan <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></a>
+            <a href="roadbed.html">Cork roadbed plan <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></a>
+            <a href="scenic-plans.html">Scenic plans <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></a>
+          </div>
+          <div class="plans" role="tabpanel" id="main-plans" aria-labelledby="main-level" hidden>
+            <h2>Framing &amp; cuts</h2>
+            <a href="../benchwork/cut-book.html">Cut Book <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></a>
+            <a href="files/main-level-joist-construction.pdf" aria-label="Main level framing drawings, PDF">Framing drawings <span>PDF</span> <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></a>
+            <a href="files/main-level-lumber-cut-list.html">Lumber cut list <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></a>
+            <a href="files/main-level-marking-sheets.pdf">Marking sheets <span>PDF</span> <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></a>
+            <a href="files/main-level-w2-foam-spacers.pdf">W2 foam spacers <span>PDF</span> <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></a>
+          </div>
+          <div class="plans" role="tabpanel" id="helix-plans" aria-labelledby="helix" hidden>
+            <h2>Helix construction</h2>
+            <img width="1000" height="750" data-webp-widths="480,800" data-sizes="(max-width: 820px) 100vw, 370px" src="../assets/build/tile-helix.jpg" alt="The finished helix with track on every turn." loading="lazy">
+            <a href="../helix/index.html">Construction plan and printed fixtures <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></a>
+          </div>
+          <div class="plans" role="tabpanel" id="lower-plans" aria-labelledby="lower-level" hidden>
+            <h2>Framing &amp; lighting</h2>
+            <img width="1000" height="1333" data-webp-widths="480,800" data-sizes="(max-width: 820px) 100vw, 370px" src="../assets/build/tile-lower.jpg" alt="A diesel on newly laid track." loading="lazy">
+            <a href="files/staging-level-framing.pdf" aria-label="Lower level framing drawings, draft PDF">Framing drawings <span>Draft PDF</span> <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></a>
+            <a href="lighting-plan.html">Lighting plan <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></a>
           </div>
         </div>
-        <script>
-          document.addEventListener("DOMContentLoaded", function () {
-            HARTVideo.mount(document.getElementById("lower-level")).catch(function (err) {
-              console.error(err);
-            });
-          });
-        </script>
       </section>
 
-      <section class="level-panel" id="helix" role="tabpanel" aria-labelledby="tab-helix" hidden>
-        <p class="section-note">
-          A helix is a spiral of track that lets trains change levels in a small space. HART's carries two
-          tracks down to the lower level in about three and a half turns, with four inches between loops. The
-          roadbed is cut from plywood and joined with half-laps, using router templates made on a 3D printer.
-        </p>
-        <div class="level-row">
-          <div class="video-grid is-single">
-            <div class="video" data-video="dk2nJ_2-jvk"><a href="https://www.youtube.com/watch?v=dk2nJ_2-jvk">Video: Helix FPV</a></div>
-          </div>
-          <div class="card-grid">
-            <a class="card" href="../helix/files/HART-56L-Helix-Construction.pdf">
-              <p class="card-kind">PDF, 2 pp</p>
-              <h3>Construction drawings, 5.6L</h3>
-              <p>Track radii of 28½ and 31 in, the entry, and every bracket station and height.</p>
-            </a>
-            <a class="card" href="../benchwork/index.html#helix">
-              <p class="card-kind">3D view</p>
-              <h3>Helix in 3D</h3>
-              <p>The frame, brackets and roadbed, with the liftout, the exit and the edge check.</p>
-            </a>
-            <a class="card" href="../helix/files/helix_construction_plan_FINAL_31p75_18p75_2026-09-23.pdf">
-              <p class="card-kind">PDF, 13 pp, September 2026</p>
-              <h3>Original construction plan</h3>
-              <p>Frames, bracket heights, roadbed cut sheets and the build sequence. The diagonal bracing was not used, and the track radii are now 28½ and 31 in.</p>
-            </a>
-            <a class="card" href="../helix/index.html">
-              <p class="card-kind">Complete</p>
-              <h3>Neville Island helix</h3>
-              <p>The construction drawings, the half-lap screw template, and every printed fixture with its files.</p>
-            </a>
-          </div>
-        </div>
-        <script>
-          document.addEventListener("DOMContentLoaded", function () {
-            HARTVideo.mount(document.getElementById("helix")).catch(function (err) {
-              console.error(err);
-            });
-          });
-        </script>
-      </section>
-
-      <section class="level-panel" id="main-level" role="tabpanel" aria-labelledby="tab-main-level" hidden>
-        <p class="section-note">
-          The main level sits 15 inches above the lower level, at the top of the helix. Its 1x2 joists run from the
-          L-girder already on the back wall to a new front girder (a 1x2 web on the face over a flat 1x3 flange):
-          one piece wall to wall on the north side, tied into the peninsula on the west, with two rods per run
-          down to the lower level legs. Keeping the framing shallow leaves over 11 inches to reach the lower level
-          tracks underneath. The deck is 3/4 in plywood: at -1 along the north and west walls, under 1 in foam that
-          brings it back to 0; bare at -1 on the SW closet strip; and at 0 on the peninsula and in the closet past the helix. The ledges and helix top at +4-1/4 are 1/2 in.
-          The main level framing is under construction.
-        </p>
-        <div class="card-grid">
-          <a class="card" href="track-plan.html">
-            <p class="card-kind">Article</p>
-            <h3>Track plan</h3>
-            <p>Lower and main level drawn to scale from plan 5.6K, with the helix and the plan and timed block lengths.</p>
-          </a>
-          <a class="card" href="../benchwork/index.html">
-            <p class="card-kind">3D view</p>
-            <h3>Benchwork in 3D</h3>
-            <p>The full layout of plan 5.6L, with each wall, the helix and the ramps.</p>
-          </a>
-          <a class="card" href="../benchwork/cut-book.html">
-            <p class="card-kind">Cut book</p>
-            <h3>Cut book</h3>
-            <p>Every plywood and foam sheet and part, with full-size patterns and PDFs to download.</p>
-          </a>
-          <a class="card" href="files/main-level-joist-construction.pdf">
-            <p class="card-kind">PDF, 7 pp</p>
-            <h3>Framing drawings</h3>
-            <p>A framing plan of the whole level, a section through the shelf, the front girder, the girder joints as built, the step at F3, a typical bay, and the assembly steps with a lumber list.</p>
-          </a>
-          <a class="card" href="files/main-level-plywood-cut-plan.html">
-            <p class="card-kind">Cut plan, 8 sheets + 1 remnant</p>
-            <h3>Plywood cut sheets</h3>
-            <p>Twenty blanks for the 5.6L main level. The base uses three full sheets of 3/4 in plywood and the B1 remnant. Five sheets of 1/2 in plywood cover the upper deck and ramps.</p>
-          </a>
-          <a class="card" href="files/main-level-marking-sheets.pdf">
-            <p class="card-kind">PDF, 41 pp</p>
-            <h3>Marking sheets</h3>
-            <p>Sheet layouts, edge offsets and pivot marks for Rev 6, with closet details and foam lift heights. Print the S2 tab template on page 36 at actual size.</p>
-          </a>
-          <a class="card" href="files/main-level-lumber-cut-list.html">
-            <p class="card-kind">Cut list, 1x2 + 1x3</p>
-            <h3>Lumber cut list</h3>
-            <p>Every joist, girder piece, closet part and riser block assigned to a stick: the closet boxes from the 1x3 on hand first, then the 16 ft sticks, with the lengths to measure in the room before cutting.</p>
-          </a>
-          <a class="card" href="files/main-level-foam-cut-sheet.html">
-            <p class="card-kind">Cut sheet, 2 boards</p>
-            <h3>Foam cut sheet</h3>
-            <p>Six blanks from two 4 × 8 boards of 1 in foam. The drawings show the W1 and W2 cuts, the recess for S2 and the lift along the grade.</p>
-          </a>
-          <a class="card" href="files/main-level-w2-foam-spacers.pdf">
-            <p class="card-kind">PDF, 2 pp</p>
-            <h3>W2 foam spacers</h3>
-            <p>W2 plywood stays flat. J and K are cut in the foam only, and spacers carry the grade.</p>
-          </a>
-          <a class="card" href="roadbed.html">
-            <p class="card-kind">Article</p>
-            <h3>Cork roadbed plan</h3>
-            <p>The August 2025 plan for the cork: 6 mm under the main, lower level and helix tracks, 3 mm under branch and industry tracks, with the level drawings and the material list.</p>
-          </a>
-          <a class="card" href="scenic-plans.html">
-            <p class="card-kind">Article</p>
-            <h3>Scenic plans</h3>
-            <p>The scenes planned for the layout, each as prototype, benchwork and mockup. First up: the PC&amp;Y and Fleming Park bridges.</p>
-          </a>
-        </div>
-      </section>
-    </section>
-
-    <section class="hub-group" id="progress" aria-labelledby="progress-title">
-      <h2 id="progress-title">The build timeline</h2>
-      <p class="section-note">
-        A look back at the layout before HART, then the room month by month, from bare walls in February 2025
-        to the helix going up in October 2026. Tap a photo to see it larger. More of the build, the
-        finished room and the panels are on the <a href="../photos/index.html#layout/build">Photos</a> page.
-      </p>
-      <p class="archive-editbar" id="progress-editbar" hidden>
-        Editing on: album, order, title and caption save to <code>data/gallery.json</code>; “→ Photos review” sends a photo back to the Photos To review tab (local server only).
-      </p>
-      <nav class="jump" id="month-jump" aria-label="Timeline by month" hidden></nav>
-      <div class="build-timeline" id="progress-grid"><p class="muted">Loading…</p></div>
-      <div class="archive-toast" id="progress-toast" role="status" aria-live="polite"></div>
-      <p class="back-top"><a href="#top">Back to top</a></p>
-    </section>
+      <nav class="filmstrip" id="rides" aria-label="Cab rides and build history">
+        <a href="https://www.youtube.com/watch?v=K7ahrL7Bb34" data-play="K7ahrL7Bb34">
+          <img src="https://i.ytimg.com/vi/K7ahrL7Bb34/hqdefault.jpg" loading="lazy" width="480" height="360" alt="">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3v18l15-9Z"/></svg>
+          <b>Lower level cab ride</b>
+        </a>
+        <a href="https://www.youtube.com/watch?v=dk2nJ_2-jvk" data-play="dk2nJ_2-jvk">
+          <img src="https://i.ytimg.com/vi/dk2nJ_2-jvk/hqdefault.jpg" loading="lazy" width="480" height="360" alt="">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3v18l15-9Z"/></svg>
+          <b>Helix cab ride</b>
+        </a>
+        <a href="timeline.html">
+          <img width="1000" height="750" data-webp-widths="480,800" data-sizes="(max-width: 640px) 100vw, 370px" src="../assets/build/tile-timeline.jpg" alt="" loading="lazy">
+          <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+          <b>Build timeline</b>
+        </a>
+      </nav>
+    </div>
   </main>
   <footer class="site-footer" data-ops-footer></footer>
   <script src="../js/nav.js"></script>
   <script src="../js/a11y.js"></script>
-  <script src="../js/video.js"></script>
-  <script src="../js/photo-viewer.js"></script>
-  <script src="../js/gallery.js"></script>
   <script>
-    document.addEventListener("DOMContentLoaded", async function () {
-      // Level tabs: #lower-level (or the old #staging), #helix and #main-level open that tab; a tab click keeps the address in step.
-      var tabs = document.querySelectorAll('#levels [role="tab"]');
-      function showLevel(id) {
-        tabs.forEach(function (t) {
-          var sel = t.getAttribute("aria-controls") === id;
-          t.setAttribute("aria-selected", sel ? "true" : "false");
-          t.tabIndex = sel ? 0 : -1;
-          document.getElementById(t.getAttribute("aria-controls")).hidden = !sel;
+    document.addEventListener("DOMContentLoaded", function () {
+      var tabs = [].slice.call(document.querySelectorAll('[role="tab"]'));
+      var stage = document.getElementById("stage");
+      var model = stage.querySelector(".model");
+      var live = null; // the viewer's frame, while it is in the picture's place
+      var webgl = (function () {
+        var c = document.createElement("canvas");
+        return !!(window.WebGLRenderingContext && (c.getContext("webgl2") || c.getContext("webgl")));
+      })();
+      function selectView(tab) {
+        tabs.forEach(function (option) {
+          var selected = option === tab;
+          option.setAttribute("aria-selected", String(selected));
+          option.tabIndex = selected ? 0 : -1;
+          document.getElementById(option.getAttribute("aria-controls")).hidden = !selected;
         });
+        model.dataset.view = tab.dataset.view;
+        model.href = "../benchwork/index.html" + tab.dataset.route;
+        model.querySelectorAll("img").forEach(function (img) {
+          img.hidden = img.dataset.view !== tab.dataset.view;
+        });
+        if (live) live.contentWindow.location.replace(new URL(model.href));
       }
-      tabs.forEach(function (t) {
-        t.addEventListener("click", function () {
-          showLevel(t.getAttribute("aria-controls"));
-          history.replaceState(null, "", "#" + t.getAttribute("aria-controls"));
+      tabs.forEach(function (tab, index) {
+        tab.addEventListener("click", function () {
+          selectView(tab);
+        });
+        tab.addEventListener("keydown", function (event) {
+          var next = {
+            ArrowLeft: (index + tabs.length - 1) % tabs.length,
+            ArrowRight: (index + 1) % tabs.length,
+            Home: 0,
+            End: tabs.length - 1
+          }[event.key];
+          if (next === undefined) return;
+          event.preventDefault();
+          tabs[next].focus();
+          selectView(tabs[next]);
         });
       });
-      var level = location.hash.slice(1);
-      if (level === "staging") level = "lower-level";
-      if (["lower-level", "helix", "main-level"].indexOf(level) >= 0) showLevel(level);
-      try {
-        await HARTOps.mountChrome("build");
-        await HARTGallery.mount({
-          dataUrl: "data/gallery.json",
-          albums: ["progress"],
-          heading: false,
-          groupBy: "month",
-          albumBar: "#progress-albums", // none on this page: one album
-          grid: "#progress-grid",
-          editbar: "#progress-editbar",
-          toast: "#progress-toast",
-          curate: "/api/gallery",
-        });
-        // A link per month of the timeline, so the long page can be jumped through.
-        var months = document.querySelectorAll("#progress-grid .g-month");
-        var mj = document.getElementById("month-jump");
-        if (months.length > 1) {
-          var label = document.createElement("p");
-          label.className = "jump-label";
-          label.textContent = "Jump to a month";
-          var list = document.createElement("ul");
-          months.forEach(function (m, i) {
-            var name = m.querySelector(".g-month-label");
-            if (!name) return;
-            m.id = "month-" + (i + 1);
-            m.style.scrollMarginTop = "5rem";
-            var a = document.createElement("a");
-            a.href = "#month-" + (i + 1);
-            a.textContent = name.textContent.trim();
-            var li = document.createElement("li");
-            li.appendChild(a);
-            list.appendChild(li);
-          });
-          mj.replaceChildren(label, list);
-          mj.hidden = false;
-        }
-        // Any hash scrolls again once the chronology has filled in.
-        var target = document.getElementById(location.hash.slice(1));
-        if (target) target.scrollIntoView();
-      } catch (err) {
-        console.error(err);
-        HARTOps.renderError(document.getElementById("progress-grid"), { what: "the build photos", err: err });
+
+      function iframe(src, title) {
+        var f = document.createElement("iframe");
+        f.src = src;
+        f.title = title;
+        f.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture";
+        f.allowFullscreen = true;
+        f.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+        return f;
       }
+      function closeButton(shut) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "btn";
+        b.textContent = "Close";
+        b.addEventListener("click", shut);
+        return b;
+      }
+      function fullScreen() {
+        var box = document.createElement("div");
+        box.className = "viewer-full";
+        box.setAttribute("role", "dialog");
+        box.setAttribute("aria-modal", "true");
+        box.setAttribute("aria-label", "3D layout");
+        function shut() {
+          box.remove();
+          document.body.style.overflow = "";
+          document.removeEventListener("keydown", keys);
+          model.focus();
+        }
+        function keys(e) {
+          if (e.key === "Escape") shut();
+          else HARTOps.trapTab(box, e);
+        }
+        document.addEventListener("keydown", keys);
+        var close = closeButton(shut);
+        box.append(close, iframe(model.href, "3D layout"));
+        document.body.append(box);
+        document.body.style.overflow = "hidden";
+        close.focus();
+      }
+      // Without WebGL the picture stays an ordinary link to the 3D page.
+      model.addEventListener("click", function (e) {
+        if (!webgl || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        if (window.matchMedia("(max-width: 640px)").matches) return fullScreen();
+        var frame = iframe(model.href, "3D layout");
+        var close = closeButton(function () {
+          frame.remove();
+          close.remove();
+          live = null;
+          model.hidden = false;
+          model.focus();
+        });
+        model.hidden = true;
+        stage.append(frame, close);
+        live = frame;
+        frame.focus();
+      });
+      // The cab rides play in their own tiles.
+      document.querySelectorAll(".filmstrip a[data-play]").forEach(function (a) {
+        a.addEventListener("click", function (e) {
+          if (a.classList.contains("is-playing") || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          var frame = iframe("https://www.youtube-nocookie.com/embed/" + a.dataset.play + "?autoplay=1&rel=0", a.textContent.trim());
+          a.classList.add("is-playing");
+          a.replaceChildren(frame);
+          a.removeAttribute("href");
+          frame.focus();
+        });
+      });
+
+      // #lower-level (or the old #staging), #helix and #main-level open their tab.
+      function followLevel() {
+        var id = location.hash.slice(1);
+        if (id === "progress") return location.replace("timeline.html");
+        if (id === "staging") id = "lower-level";
+        var tab = tabs.filter(function (t) {
+          return t.id === id;
+        })[0];
+        if (!tab) return;
+        selectView(tab);
+        tab.scrollIntoView({ block: "start" });
+      }
+      followLevel();
+      window.addEventListener("hashchange", followLevel);
+      HARTOps.mountChrome("build").catch(function (err) {
+        console.error(err);
+      });
     });
   </script>
 </body>

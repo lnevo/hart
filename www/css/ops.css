@@ -4748,45 +4748,14 @@ html.zoomer-open body {
   }
 }
 
-/* The Build: staging, helix and main level as tabs above the chronology. */
-.level-tabs > .panel-tabs {
-  margin-top: 0.6rem;
+/* The video tile in the build timeline. */
+.g-video {
+  text-decoration: none;
 }
 
-.level-panel > .section-note {
-  margin-top: 0;
-  margin-bottom: 0.9rem;
-}
-
-/* Video and its cards side by side; stacked on a phone. */
-.level-row > .card-grid {
-  margin-top: 1rem;
-}
-
-@media (min-width: 760px) {
-  .level-row {
-    display: grid;
-    grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
-    gap: 1.1rem;
-    align-items: start;
-    margin-top: 1rem;
-  }
-
-  .level-row > .video-grid,
-  .level-row > .card-grid {
-    margin-top: 0;
-  }
-
-  .level-row > .card-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* The phone header is two rows (about 100px), so clear it by more than the default. */
-.level-tabs,
-.level-panel,
-.level-tabs ~ .hub-group {
-  scroll-margin-top: 7.5rem;
+.g-video .video-frame {
+  display: block;
+  aspect-ratio: 4 / 3;
 }
 
 /* —— Tap targets: at least 40px high ——

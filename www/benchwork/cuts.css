@@ -605,3 +605,30 @@ button[aria-busy=true] { cursor: progress; opacity: .6; }
 @media(max-width:355px){#top .benchlink b{display:block}#top .benchlink span{display:none}}
 #top .buildlink{color:#c1d9d4;font-size:14px;white-space:nowrap}#top .buildlink:hover{color:white}
 @media(max-width:660px){#top .buildlink{font-size:12px}}
+
+/* Dark, the site's saved setting (js/theme.js): the page around the drawings. The drawings stay on light paper, so
+   plywood, foam and track keep their colours. */
+@media screen {
+ :root[data-theme=dark]{color-scheme:dark;color:#dbe7e3;background:#131e1d;--line:#314341;--sub:#a5bdb7;--ink:#dbe7e3;--green:#7fd6b5}
+ :root[data-theme=dark] :is(h1,h2,.searchbar input,.kicker,.legend,.vtools,dt,footer,.note,.note .icon,.tongue-key){color:#cfe0db}
+ :root[data-theme=dark] :is(#side,.card,.btn,dialog,kbd,.inch-toggle,.measurement div,.controls input,.curve-top select,th){background-color:#1a2726;border-color:#314341}
+ :root[data-theme=dark] th{color:#a5bdb7}
+ :root[data-theme=dark] .controls select{background-color:#1a2726;border-color:#314341}
+ :root[data-theme=dark] .searchbar{background:#213130;border-color:#3d524d;color:#a5bdb7}
+ :root[data-theme=dark] .searchbar input::placeholder{color:#93aca6}
+ :root[data-theme=dark] :is(.note,.switches,.bar,.ruler-control){background:#1e2d2b;border-color:#314341}
+ :root[data-theme=dark] :is(#readout,#previewmark,.curves){background:#1c2c37;color:#cbe3f0;border-color:#314a56}
+ :root[data-theme=dark] :is(.curve-values dt,.curves .filelink){color:#9ecbe0}
+ :root[data-theme=dark] :is(.sideitem:hover,.icbtn:hover:enabled,#pct:hover,.btn:hover,.btn.measure:hover,tr[data-part]:hover,.inch-toggle button:hover,.measurement a:hover,.foam-tabs a:hover,.switches button:hover,.ruler-options button:hover){background:#263a37}
+ :root[data-theme=dark] :is(.sideitem.current,.foam-tabs a[aria-current],.btn.measure[aria-pressed=true],.btn.positive){background:#1f4238;border-color:#356b5a;color:#bff0da}
+ :root[data-theme=dark] .sideitem.current small{color:#a9dcc6}
+ :root[data-theme=dark] :is(.btn.primary,.flag,.inch-toggle button[aria-pressed=true],.measurement a[aria-current],.ruler-options button[aria-pressed=true]){background:#1b7f62;border-color:#1b7f62;color:#fff}
+ :root[data-theme=dark] .tracking .measurement a[aria-current]{background:#2a6fa8}
+ :root[data-theme=dark] :is(td,dl div,.partgroup,.dl,#library section+section){border-color:#314341}
+ :root[data-theme=dark] :is(.visual,.mapcard svg){background-color:#f3f6f5;color:#163c39;color-scheme:light}
+ :root[data-theme=dark] .lift-card :is(td,th):last-child{background:#1f4238;color:#bff0da}
+ :root[data-theme=dark] :is(.lift-card td:nth-child(3),.ruler-control,#ruler-value){color:#9ecbe0}
+}
+/* The bar's home and back links. */
+.branding a.bookname{color:inherit}
+@media(max-width:660px){#top .buildlink .long{display:none}}
