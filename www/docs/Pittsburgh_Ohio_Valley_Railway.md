@@ -2,7 +2,7 @@
 
 **Prototype reference for HART** · October 2026
 
-The Pittsburgh & Ohio Valley Railway (P&OV) was a real railroad. From 1899 to January 31, 1994, it switched cars at the east end of Neville Island, first for American Steel & Wire and last for Shenango. HART Railroad's Pittsburgh & Chartiers Valley Division is its successor, a made-up railroad based on the real one.
+The Pittsburgh & Ohio Valley Railway (P&OV) was a real railroad. From 1899 to December 13, 1993, it switched cars at the east end of Neville Island, first for American Steel & Wire and last for Shenango. HART Railroad's Pittsburgh & Chartiers Valley Division is its successor, a made-up railroad based on the real one.
 
 Most of this page comes from the [@pittsburghohiovalleyrailroad Tumblr blog](https://www.tumblr.com/pittsburghohiovalleyrailroad) kept by Mark Connolly, a P&OV trainman and engineer from 1977 to 1991. Each "p." reference is a page of the blog's PDF export and links to the post and its photos. The crew's stories are in [Voices of the P&OV](Voices_of_the_POV.md).
 
@@ -31,7 +31,9 @@ Most of this page comes from the [@pittsburghohiovalleyrailroad Tumblr blog](htt
 | Oct 3, 1990 | A photo is captioned "October 3 1990. The end was near" | [p.49](https://www.tumblr.com/pittsburghohiovalleyrailroad/67469747940) |
 | Dec 1990 | Last casts at Shenango B furnace | [p.71](https://www.tumblr.com/pittsburghohiovalleyrailroad/47695925735), [p.87](https://www.tumblr.com/pittsburghohiovalleyrailroad/46501536254), [Post-Gazette](https://news.google.com/newspapers?id=bG4xAAAAIBAJ&sjid=jG4DAAAAIBAJ&pg=5305,669633) |
 | Dec 5–6, 1990 | Last Shenango furnace expected to run dry. Shenango says it will keep “a small connecting railroad” and two coke batteries | [Post-Gazette](https://news.google.com/newspapers?id=bG4xAAAAIBAJ&sjid=jG4DAAAAIBAJ&pg=5305,669633) |
-| Jan 31, 1994 | P&OV ceases to exist as far as the Railroad Retirement Board is concerned | [p.125](https://www.tumblr.com/pittsburghohiovalleyrailroad/45199766360/january-311994-pov-ceases-to-exist-as-far-as-rrb) |
+| Dec 13, 1993 | P&OV stops all rail operations, and its last employees are let go | [RRB decision 96-58](https://webarchive.library.unt.edu/eot2008/20090511171158/http://rrb.gov/pdf/bcd/bcd96-58.pdf) |
+| Dec 22, 1993 | Most of the P&OV is sold to the Three Rivers Railway, owned by CSX | [RRB decision 96-58](https://webarchive.library.unt.edu/eot2008/20090511171158/http://rrb.gov/pdf/bcd/bcd96-58.pdf) |
+| Jan 31, 1994 | P&OV officially ends: the Railroad Retirement Board stops counting it as a railroad after this date | [p.125](https://www.tumblr.com/pittsburghohiovalleyrailroad/45199766360/january-311994-pov-ceases-to-exist-as-far-as-rrb) |
 | After 1994 | Stanley Quick recalls a friend from the P&OV going to CSX when it took over the work | [DeBruler](https://towns-and-nature.blogspot.com/2022/10/neville-island-pa-shenango-steel-works.html) |
 | Undated | Stanley Quick remembers Tom Connley as P&OV president and, for a time, mayor of McKees Rocks. Date not given; spelling unconfirmed | [DeBruler](https://towns-and-nature.blogspot.com/2022/10/neville-island-pa-shenango-steel-works.html) |
 
