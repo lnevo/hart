@@ -298,7 +298,7 @@ html:has(.main-hub) { scroll-behavior: auto; }
 .main-hub #more-grid .card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .28rem .85rem; }
 .main-hub #more-grid .card p { margin-top: .28rem; }
 .main-hub #more-grid .card::after { grid-area: 1 / 2 / 3 / 3; align-self: center; }
-.main-hub .section-jump, .main-hub.about #page-jump { margin: 0 0 1.25rem; }
+.main-hub.about #page-jump { margin: 0 0 1.25rem; }
 
 @media (max-width: 1000px) {
   .views strong { font-size: 1.25rem; }

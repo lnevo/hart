@@ -83,7 +83,6 @@
     }
     .model:is([data-view="helix"], [data-view="lower"]) .launch { left: auto; right: 1rem; }
     .model:hover .launch, .model:focus-visible .launch { background: var(--brand-bg-2); }
-    .launch .line-icon:last-child { width: 1rem; height: 1rem; }
     .plans p { margin: 0 0 1.1rem; line-height: 1.45; color: var(--text-soft); }
     .plans img {
       width: 100%;
@@ -220,15 +219,12 @@
 
     /* The live viewer and a playing video take the picture's own frame. */
     .stage { display: grid; position: relative; min-width: 0; }
-    .stage > iframe { width: 100%; height: 100%; min-height: 30rem; border: 1px solid var(--rule); }
+    .stage > iframe { width: 100%; border: 1px solid var(--rule); }
+    .stage > .expand { position: absolute; top: .75rem; right: .75rem; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; background: var(--brand-bg); color: var(--on-brand); }
+    .stage > .expand:is(:hover, :focus-visible) { background: var(--brand-bg-2); }
     .stage > .model[hidden] { display: none; }
-    .stage > .btn { position: absolute; top: 0; right: 0; transform: translateY(-100%); font-family: inherit; cursor: pointer;
-      padding: .1rem .8rem; background: var(--card); color: var(--ink); border-color: var(--rule); }
     .filmstrip a.is-playing::before { display: none; }
     .filmstrip a.is-playing iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-    .viewer-full { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; background: var(--brand-bg); }
-    .viewer-full .btn { align-self: flex-end; margin: .35rem .5rem; font-family: inherit; }
-    .viewer-full iframe { flex: 1; width: 100%; border: 0; }
   </style>
   <noscript><style>.plans[hidden] { display: block; margin-top: 1rem; }</style></noscript>
 </head>
@@ -294,9 +290,11 @@
             <img data-view="lower" width="1200" height="600" data-webp-widths="640,960,1200" data-sizes="(max-width: 820px) 100vw, 720px" src="../assets/build/benchwork-lower.jpg" alt="The lower level, with the oval at the foot of the helix and tracks along the walls." decoding="async" hidden loading="lazy">
             <span class="launch">
               <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7Zm0 20V12M3 7l9 5 9-5"/></svg>
-              Open in 3D
-              <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg>
+              View in 3D
             </span>
+          </a>
+          <a class="expand" href="../benchwork/index.html#full" aria-label="Open the full 3D layout with its controls" title="Open the full 3D layout">
+            <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6m0-6-7 7M10 20H4v-6m0 6 7-7"/></svg>
           </a>
           </div>
           <div class="plans" role="tabpanel" id="layout-plans" aria-labelledby="whole">
@@ -355,11 +353,17 @@
       var tabs = [].slice.call(document.querySelectorAll('[role="tab"]'));
       var stage = document.getElementById("stage");
       var model = stage.querySelector(".model");
+      var expand = stage.querySelector(".expand"); // opens the 3D page itself
       var live = null; // the viewer's frame, while it is in the picture's place
       var webgl = (function () {
         var c = document.createElement("canvas");
         return !!(window.WebGLRenderingContext && (c.getContext("webgl2") || c.getContext("webgl")));
       })();
+      function embedded() {
+        var url = new URL(model.href);
+        url.search = "embed";
+        return url.href;
+      }
       function selectView(tab) {
         tabs.forEach(function (option) {
           var selected = option === tab;
@@ -368,11 +372,11 @@
           document.getElementById(option.getAttribute("aria-controls")).hidden = !selected;
         });
         model.dataset.view = tab.dataset.view;
-        model.href = "../benchwork/index.html" + tab.dataset.route;
+        model.href = expand.href = "../benchwork/index.html" + tab.dataset.route;
         model.querySelectorAll("img").forEach(function (img) {
           img.hidden = img.dataset.view !== tab.dataset.view;
         });
-        if (live) live.contentWindow.location.replace(new URL(model.href));
+        if (live) live.contentWindow.location.replace(embedded());
       }
       tabs.forEach(function (tab, index) {
         tab.addEventListener("click", function () {
@@ -401,63 +405,15 @@
         f.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
         return f;
       }
-      function closeButton(shut) {
-        var b = document.createElement("button");
-        b.type = "button";
-        b.className = "btn";
-        b.textContent = "Close";
-        b.addEventListener("click", shut);
-        return b;
-      }
-      function fullScreen() {
-        var box = document.createElement("div");
-        box.className = "viewer-full";
-        box.setAttribute("role", "dialog");
-        box.setAttribute("aria-modal", "true");
-        box.setAttribute("aria-label", "3D layout");
-        // Back closes the viewer. Close takes its history entry away again, unless the viewer added some of its own.
-        history.pushState({ viewer: true }, "");
-        var entries = history.length;
-        function gone() {
-          box.remove();
-          document.body.style.overflow = "";
-          document.removeEventListener("keydown", keys);
-          window.removeEventListener("popstate", gone);
-          model.focus();
-        }
-        function shut() {
-          gone();
-          if (history.length === entries) history.back();
-        }
-        function keys(e) {
-          if (e.key === "Escape") shut();
-          else HARTOps.trapTab(box, e);
-        }
-        document.addEventListener("keydown", keys);
-        window.addEventListener("popstate", gone);
-        var close = closeButton(shut);
-        box.append(close, iframe(model.href, "3D layout"));
-        document.body.append(box);
-        document.body.style.overflow = "hidden";
-        close.focus();
-      }
       // Without WebGL the picture stays an ordinary link to the 3D page.
       model.addEventListener("click", function (e) {
         if (!webgl || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
-        if (window.matchMedia("(max-width: 640px)").matches) return fullScreen();
-        var frame = iframe(model.href, "3D layout");
-        var close = closeButton(function () {
-          frame.remove();
-          close.remove();
-          live = null;
-          model.hidden = false;
-          model.focus();
-        });
+        live = iframe(embedded(), "3D layout");
+        live.style.height = model.offsetHeight + "px";
         model.hidden = true;
-        stage.append(frame, close);
-        live = frame;
-        frame.focus();
+        stage.prepend(live);
+        live.focus();
       });
       // The cab rides play in their own tiles.
       document.querySelectorAll(".filmstrip a[data-play]").forEach(function (a) {
