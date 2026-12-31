@@ -20,7 +20,7 @@
         <carType name="Tank" />
         <locoType name="Diesel" />
       </types>
-      <track id="1s1" name="W-1" trackType="Yard" dir="15" length="760" moves="0">
+      <track id="1s1" name="W-1" trackType="Yard" dir="15" length="725" moves="0">
         <types>
           <carType name="Boxcar" />
           <carType name="Caboose" />
@@ -36,7 +36,7 @@
           <locoType name="Diesel" />
         </types>
         <comments>
-          <track comment="105 in. D749 ties down here" />
+          <track comment="100 in. D749 ties down here" />
           <both comment="" />
           <pickup comment="" />
           <setout comment="" />
@@ -44,7 +44,7 @@
           <printSwitchLists comment="true" />
         </comments>
       </track>
-      <track id="1s2" name="W-2" trackType="Yard" dir="15" length="675" moves="0">
+      <track id="1s2" name="W-2" trackType="Yard" dir="15" length="725" moves="0">
         <types>
           <carType name="Boxcar" />
           <carType name="Caboose" />
@@ -60,7 +60,7 @@
           <locoType name="Diesel" />
         </types>
         <comments>
-          <track comment="93 in" />
+          <track comment="100 in" />
           <both comment="" />
           <pickup comment="" />
           <setout comment="" />
