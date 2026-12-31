@@ -53,6 +53,7 @@ import job_record
 import lane_waits
 import merge_flow
 import merge_local
+import merge_stops
 import owners
 import proposed
 from proposed import listed_lane as pr_lane
@@ -145,6 +146,7 @@ class Logs:
     late_bodies: Callable[[date], list[dict[str, Any]]] | None = None  # why: bodies of merges the PR read missed
     jobs: job_lanes.Jobs = field(default_factory=lambda: job_lanes.Jobs([]))
     registry: list[dict[str, Any]] = field(default_factory=list)
+    stops: list[dict[str, str]] = field(default_factory=list)
 
 
 def open_pr_rows(prs: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -272,6 +274,7 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
         "block_counts": [{"rule": r, "count": n} for r, n in Counter(b["rule"] for b in blocks).most_common()],
         "block_days": BLOCK_DAYS,
         "main": logs.main,
+        "merge_stops": merge_stops.shown(logs.stops, now),
         "decisions": waiting,
         # why: make ready logs every run; dozens a day would push the rest out
         "events": [e for e in evs if e["kind"] not in ("sample", "ready")][-EVENTS_SHOWN:][::-1],
@@ -321,10 +324,11 @@ def main(argv: list[str] | None = None) -> int:
             return fn()
 
     # why: the GitHub reads and the Windows sample are waits, not work; they run side by side (2026-12-18)
-    with ThreadPoolExecutor(max_workers=5) as pool:
+    with ThreadPoolExecutor(max_workers=6) as pool:
         f_logs = pool.submit(read_logs)
         f_prs = pool.submit(timed, "host.github.prs", pull_requests)
         f_ci = pool.submit(timed, "host.github.main_ci", lambda: main_ci(now=now))
+        f_stops = pool.submit(timed, "host.github.merge_stops", merge_stops.read)
         f_flow = pool.submit(timed, "host.github.merge_flow", lambda: read_flow(now))
         f_jobs = pool.submit(timed, "work.jobs", lambda: job_lanes.read(REPO))
         evs, pages, archived, asked = f_logs.result()
@@ -335,7 +339,7 @@ def main(argv: list[str] | None = None) -> int:
         pages.update(unowned.pr_pages(prs or [], {**archived, **pages}, pr_lane, github_prs.page_reader(str(REPO))))
     logs = Logs(
         evs, prs, pages, hook_blocks(since=now - timedelta(days=BLOCK_DAYS)), main, archived,
-        asked=asked, leads=job_record.leads(), flow=flow, jobs=jobs, registry=doing.registry(),
+        asked=asked, leads=job_record.leads(), flow=flow, jobs=jobs, registry=doing.registry(), stops=f_stops.result(),
         files=owners.merged_files(REPO), late_bodies=late_bodies,
     )  # fmt: skip
     with steps.step("work.build"):
