@@ -290,8 +290,8 @@ class Pages(unittest.TestCase):
         for rel, data_rel, render in cases:
             text = self.real(rel)
             if render is portal_nojs_pages.render_lineage:
-                self.assertIn(f'HARTLineage.mount("{rel.parent.as_posix()}", "{data_rel}")', text)
-                self.assertRegex(text, portal_nojs_pages._LIN_NOTE)
+                self.assertIn(f'HARTLineage.mount("{rel.parent.as_posix()}")', text)
+                self.assertIn('<div class="lanes" id="lanes"></div>', text)
             data = json.loads((WWW / data_rel).read_text(encoding="utf-8"))
             out = render(text, data)
             self.assertIsNotNone(out, rel)

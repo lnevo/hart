@@ -9,7 +9,7 @@ the same chrome and no second set of links. A page's <main> with no id gets id="
 The primer (briefing/index.html) is drawn from data/briefing.json in the browser; its built copy also carries the
 primer's text as plain HTML in a <noscript> inside #briefing-body. The crew pages and the publications shelf get
 their content from portal_nojs_crew.py; About, Articles, the lineage charts and the Layout Explorer from
-portal_nojs_pages.py.
+portal_nojs_pages.py. The lineage script operates on the chart and table this stage writes.
 
 Reads the built tree only (data/site.json after the scrub stage, so engDesk and the localhost tools are gone).
 """
