@@ -1,8 +1,8 @@
 {
  "_note": "The AnyRail plan the railroad is built from, and the names its levels go by. The levels themselves are found in the plan (jmri/build/anyrail/plan_shape.py). Read with hartlib.layout.plan_file.",
- "file": "Working Schematic/5.6K/plan/HART-56K-Track-noLegacy.any",
+ "file": "Working Schematic/5.6L/plan/HART-56L-Track-noLegacy.any",
  "_file": "Under ~/Documents/Layout. The plan is private and never committed.",
- "version": "5.6K",
+ "version": "5.6L",
  "levels": [
   {
    "name": "lower",
