@@ -26,10 +26,11 @@ assert.strictEqual(ctx.hartProjectDue({ ...project, due_at: tomorrow, unschedule
 // headquarters.json: the API pool is used-of-grant from a balance reading taken since the 21st, and resets on the next 21st.
 const api = (a, day = "2026-12-28") => ctx.hqApiInfo({ ok: true, data: { api_spend: a } }, Date.parse(day + "T12:00:00-05:00"));
 const read = day => Date.parse(day + "T12:00:00-05:00") / 1000;
-assert.deepStrictEqual({ ...api({ cap: 200, left: 180, read_at: read("2026-12-25"), resets_at: read("2026-12-31") }) }, { pct: 10, reset: "Jan 21" });
+assert.deepStrictEqual({ ...api({ cap: 200, left: 180, read_at: read("2026-12-25"), resets_at: read("2026-12-31") }) }, { pct: 10, money: "$180.00 left", reset: "Jan 21" });
 assert.strictEqual(api({ cap: 200, left: 250, read_at: read("2026-12-25") }).pct, 0);
 assert.strictEqual(api({ cap: 200, left: 180, read_at: read("2026-12-20") }).pct, null);
 assert.strictEqual(api({ cap: 200, spent: 5 }).pct, null);
+assert.strictEqual(api({ cap: 200, spent: 5 }).money, null);
 assert.strictEqual(api(null).pct, null);
 assert.strictEqual(api(null, "2027-01-20").reset, "Jan 21");
 assert.strictEqual(api(null, "2027-01-21").reset, "Feb 21");
