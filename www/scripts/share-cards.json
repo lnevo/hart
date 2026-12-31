@@ -18,8 +18,8 @@
     },
     "ai/index.html": {
       "image": "assets/share/ai-hub.jpg",
-      "alt": "The Diverging Route banner: a main line with a diverging route, marked with the words LLMs, Prompts, Agents, Skills, MCP, Vibe coding and Automation.",
-      "from": "screenshot of ai/index.html (hub banner drawing, 3x)"
+      "alt": "The Diverging Route drawn as a dispatcher's panel: a lit route leaves the main line and rejoins it, marked with the words LLMs, Prompts, Agents, Skills, MCP, Vibe coding and Automation.",
+      "from": "screenshot of the panel drawing in ai/index.html, filling the card"
     },
     "ai/locomotives.html": {
       "image": "assets/share/ai-locomotives.jpg",

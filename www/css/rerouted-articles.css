@@ -1,4 +1,7 @@
 /* The article leads, then the tabs the other hubs use. */
+.rerouted .opening h2 { margin: 0 0 1.1rem; text-wrap: balance; }
+.rerouted .workbench .opening .onward { margin: 1.6rem 0 0; font-size: 1.2rem; line-height: 1.55; color: var(--ink-soft); text-wrap: pretty; }
+.rerouted .onward strong { display: block; margin-bottom: .2rem; font: 600 1.6rem/1.2 var(--font-display); }
 .rerouted .lead { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--gap); }
 .rerouted .opening .lead .section-note { margin: 0; font-size: 1.14rem; color: var(--ink); }
 .rerouted .opening .drawing { margin: 1.5rem 0 0; }
