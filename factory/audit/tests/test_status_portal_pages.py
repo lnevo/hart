@@ -39,7 +39,8 @@ class PagesTest(unittest.TestCase):
 
     def test_no_private_network_details_in_the_page_source(self):
         text = {
-            rel: re.sub(r"\bEastern\b", "", (ROOT / rel).read_text(encoding="utf-8"))
+            # why: a PDF kept as base64 (the cut book's patterns) can hold any of the words by chance
+            rel: re.sub(r"\bEastern\b|[A-Za-z0-9+/=]{500,}", "", (ROOT / rel).read_text(encoding="utf-8"))
             for rel in tracked_files()
             if rel.startswith(("factory/status/", "www/")) and not rel.startswith("www/scripts/tests/")
             if rel.endswith((".html", ".js", ".css", ".json", ".jsonl", ".py", ".md", ".csv", ".php", ".svg", ".txt"))
