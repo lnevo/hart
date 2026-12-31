@@ -25,12 +25,12 @@ class LandRefusals(LandCase):
                 self.pr(**{field: value})
                 self.fails(self.land, 5, text=text)
 
-    def test_red_main_refused_unless_the_title_fixes_it(self) -> None:
+    def test_red_main_refused_unless_the_branch_is_its_fix(self) -> None:
         self.set(run_list=RED)
         self.fails(self.land, 5, text="main is red")
-        self.pr(title="Fixes main red: tweak")
+        self.pr(headRefName="agent/claude/main-red-8")
         self.fails(self.land, 5, text="main is red")
-        self.pr(title="Fixes main red: tweak", body="Fixes main red: 9")
+        self.pr(headRefName="agent/claude/main-red-9")
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(self.land(self.main, 5), 0)
         self.assertEqual(self.merged(), [["pr", "merge", "5", "--auto", "--merge", "--match-head-commit", SHA]])

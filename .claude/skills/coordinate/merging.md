@@ -28,7 +28,7 @@ Run `make sync-main` in the PR's worktree, edit the files it lists, run `make sy
 
 ## Main red
 
-While main's `check` is red, nothing lands and nothing deploys. The PR that broke it is fixed forward or reverted by one PR, titled `Fixes main red: ...` with the template's `Fixes main red: <run id>` line. `make land` lets only such a PR through.
+While main's `check` is red or a serious CodeQL alert is open, nothing lands but the fix, and a red main also stops deploys. `make land` gives the fix to one session as a job (`main-red-<run>` or `codeql-<number>`): the one whose merge turned main red, or else the first it stops. That session runs `make wt TOPIC=<job>`, fixes forward or reverts, and lands it; only that branch lands. Every other landing waits and goes on by itself, so start no fix without the job. The job passes on when its session ends, or when it is past due with no PR and no `make blocked`.
 
 ## Codex review
 

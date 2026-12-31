@@ -42,7 +42,7 @@ HOOK_TEXT = "".join(f"line {n}\n" for n in range(20))
 PULL = "refs/pull/5/head"
 SHA = "a" * 40
 PR = {
-    "number": 5, "title": "t", "state": "OPEN", "baseRefName": "main", "headRefOid": SHA, "isDraft": False,
+    "number": 5, "title": "t", "headRefName": "agent/claude/t", "state": "OPEN", "baseRefName": "main", "headRefOid": SHA, "isDraft": False,
     "body": "", "mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN", "statusCheckRollup": [], "labels": [],
     "author": {"login": "me"}, "autoMergeRequest": {"mergeMethod": "MERGE"}, "changedFiles": 0,
 }  # fmt: skip

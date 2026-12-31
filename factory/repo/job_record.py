@@ -53,6 +53,7 @@ REMOTE_LOST = timedelta(hours=12)
 IDLE_END, LOOK_MOST = timedelta(hours=3), 20.0
 BEFORE_PR = timedelta(minutes=60)  # why: a guess for the build before the PR; set it from a week of records
 LOCK_WAIT = 5.0
+RECHECK = timedelta(minutes=15)  # why: GitHub checks or scans main again after a fix; past this, the fix did not work
 # why: medians of the 200 PRs merged 12-22 to 12-26, from PR open to merge only; the build before the PR is not in them
 PR_OPEN_TO_MERGE_MINUTES = {
     "": (10, 5, 12, 19),
@@ -370,6 +371,30 @@ def start(
         save(job | new)
         for other in same_job(double, job, {link(branch)}):
             drop(other)
+
+
+def claim(topic: str, title: str) -> str:
+    """Give the job of this topic to the session that asks, and return "", or say who has it. A job whose session ended,
+    or that is past due with no PR and no word on what blocks it, goes to the one that asks."""
+    who, live = own_who(), session_registry.running_sessions()
+    with locked():
+        jobs = [j for j in read_all()[0] if j["branch"] and link(j["branch"]) == topic]
+        for job in jobs:
+            if job["state"] == "merged" and now() - local(job["ended"]) < RECHECK:
+                return f"PR #{job['pr']} just merged the fix and GitHub checks main again"
+        held = [j for j in jobs if j["state"] in OPEN]
+        for job in held:
+            stalled = not job["pr"] and not job["blocked_on"] and now() > local(job["due"])
+            runs = live is None or job["who"].get("session") in live or job["who"].get("agent") in REMOTE
+            if runs and not stalled:
+                name = "this session" if job["who"].get("session") == who.get("session") else job["who"].get("name")
+                return f"{name or 'another session'} has the fix, job {job['id']}" + f", PR #{job['pr']}" * bool(
+                    job["pr"]
+                )
+        if who:  # why: with no session to name, the next one that asks gets it
+            job = held[0] if held else fresh(topic)
+            save(job | ({} if job["pr"] else begun()) | {"who": who, "branch": f"agent/claude/{topic}", "title": title})
+    return ""
 
 
 def not_elsewhere(jobs: list[Job], branch: str) -> list[Job]:
