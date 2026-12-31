@@ -46,20 +46,20 @@ def keep(text: str, last: Path | None = None) -> None:
     write_whole(last or LAST, text)
 
 
-def is_feed(text: str) -> bool:
-    # why: a feed is a JSON object with a "series" list; anything else gives no older points
+def parsed(text: str) -> dict | None:
+    # why: a feed is a JSON object with a "series" list, each with its points; anything else gives no older points
     try:
         data = json.loads(text)
-    except ValueError:
-        return False
-    return isinstance(data, dict) and isinstance(data.get("series"), list)
+        return data if all(isinstance(s["points"], list) and s["id"] for s in data["series"]) else None
+    except (ValueError, KeyError, TypeError):
+        return None
 
 
-def parses(path: Path) -> bool:
+def read_feed(path: Path) -> dict | None:
     try:
-        return path.is_file() and is_feed(path.read_text(encoding="utf-8"))
+        return parsed(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError):
-        return False
+        return None
 
 
 def seed_from_git(repo: Path, last: Path | None = None) -> bool:
@@ -73,7 +73,7 @@ def seed_from_git(repo: Path, last: Path | None = None) -> bool:
             return False
         for rev in (sha, sha + "^"):  # why: the newest commit that names it is the one that removed it
             shown = git("show", f"{rev}:{TRACKED}")
-            if shown.returncode == 0 and is_feed(shown.stdout):
+            if shown.returncode == 0 and parsed(shown.stdout):
                 keep(shown.stdout, last)
                 return True
     except (OSError, subprocess.SubprocessError):
@@ -81,23 +81,24 @@ def seed_from_git(repo: Path, last: Path | None = None) -> bool:
     return False
 
 
-def prior(out: Path, repo: Path, last: Path | None = None) -> Path:
-    """The feed a build reads its older points from: the later written of `out` and the kept copy that reads as a
-    feed, the copy seeded from git when neither does. The path returned may not exist: a build then starts with no
-    older points. FeedError when a file is there, none reads as a feed and git has none either."""
+def prior(out: Path, repo: Path, last: Path | None = None) -> dict:
+    """The feed a build takes its older points from: the later written of `out` and the kept copy that reads as a feed,
+    the copy seeded from git when neither does; {} when there is none anywhere. FeedError when a file is there, none
+    reads as a feed and git has none either."""
     last = last or LAST
-    found = later(*(path for path in (out, last) if parses(path)))
-    if found:
-        return found
-    if seed_from_git(repo, last) and parses(last):
-        return last
-    there = [str(path) for path in (out, last) if path.is_file()]
+    there = sorted((p for p in (out, last) if p.is_file()), key=lambda p: p.stat().st_mtime, reverse=True)
+    for path in there:
+        if feed := read_feed(path):
+            return feed
+    if seed_from_git(repo, last) and (feed := read_feed(last)):
+        return feed
     if there:
         raise FeedError(
-            f"no build-times feed could be read from {' or '.join(there)}, and git has no committed feed to start "
-            "from; the feed was not rebuilt, so its older points are not lost. Fix or remove the file, then build again."
+            f"no build-times feed could be read from {' or '.join(map(str, there))}, and git has no committed feed to "
+            "start from; the feed was not rebuilt, so its older points are not lost. Fix or remove the file, then build "
+            "again."
         )
-    return last
+    return {}
 
 
 def later(*paths: Path) -> Path | None:

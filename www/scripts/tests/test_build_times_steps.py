@@ -1,6 +1,5 @@
 """Per-step CI times in the build-times feed (JOB 26)."""
 
-import json
 import sys
 import tempfile
 import unittest
@@ -13,8 +12,9 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("www/scripts")
-import build_times_feed as feed  # noqa: E402
+import build_times_github as github  # noqa: E402
 import build_times_steps as steps  # noqa: E402
+from build_times_util import parse  # noqa: E402
 
 PIN = "3d3c42e5aac5ba805825da76410c181273ba90b1"
 
@@ -47,14 +47,15 @@ class Steps(unittest.TestCase):
         job = payload()["jobs"][0]
         self.assertEqual(steps.slim_steps(job), [["actions/checkout", 6], ["the checks step", 158]])
 
-    def test_the_jobs_call_stores_the_steps_beside_the_ones_tag_run_reads(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(feed, "CACHE", Path(tmp)):
-            with mock.patch.object(feed, "gh", return_value=payload()) as gh:
-                jobs = feed.cached_jobs(7, 1, True)
-                feed.cached_jobs(7, 1, True)
-            self.assertEqual(gh.call_count, 1)  # why: one jobs call per run, as before
+    def test_a_run_s_jobs_are_asked_for_once_and_keep_their_steps_beside_the_ones_the_tag_reads(self) -> None:
+        run = {"id": 7, "created_at": "2026-12-21T18:00:00Z"}
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(github, "CACHE", Path(tmp)):
+            with mock.patch.object(github, "gh", return_value=payload()) as gh:
+                for _ in range(2):
+                    ((_run, jobs),) = github.read_jobs([run], parse("2026-12-21T00:00:00Z"))
+            self.assertEqual(gh.call_count, 1)
         self.assertEqual(jobs[0][5], [["actions/checkout", 6], ["the checks step", 158]])
-        self.assertEqual(feed.tag_run(jobs), ("full", "warm"))
+        self.assertEqual(github.tag_run(jobs), ("full", "warm"))
 
     def test_a_run_table_names_the_job_without_its_groups_and_skips_old_cache_files(self) -> None:
         jobs = [
@@ -86,12 +87,15 @@ class Steps(unittest.TestCase):
         self.assertEqual(got["rows"], [["b", "y", 100, 20], ["a", "x", 15.5, 20]])
         self.assertIsNone(steps.summary([], []))
 
-    def test_an_earlier_feed_keeps_its_runs_and_a_missing_one_gives_none(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            out = Path(tmp) / "build-times.json"
-            self.assertEqual(steps.earlier(out), [])
-            out.write_text(json.dumps({"ci_steps": {"per_run": [{"id": 1, "t": "t", "s": {}}]}}), encoding="utf-8")
-            self.assertEqual(steps.earlier(out), [{"id": 1, "t": "t", "s": {}}])
+    def test_the_tables_are_the_newest_pull_request_runs_whose_jobs_have_step_times(self) -> None:
+        jobs = [["checks", None, None, "success", [], [["x", 5]]]]
+        read = [
+            ({"id": i, "event": "pull_request", "updated_at": f"2026-12-{i:02d}T00:00:00Z"}, jobs, "full")
+            for i in range(1, 26)
+        ]
+        read[24][0]["event"] = "push"
+        read[23] = (read[23][0], [["guards", None, None, "success", []]], "full")
+        self.assertEqual([t["id"] for t in steps.newest_tables(read)], list(range(23, 3, -1)))
 
 
 if __name__ == "__main__":

@@ -1,11 +1,12 @@
 """The code_files block of the build-times feed (build_times_code.py, build_times_topics.py): the Code Size page."""
 
-import json
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -41,7 +42,7 @@ class CodeFiles(unittest.TestCase):
             git(repo, "add", "-A")
             git(repo, "commit", "-qm", "files")
             git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
-            got = code.code_files(repo, repo / "feed.json")
+            got = code.code_files(repo, None)
             total = code.count(repo, got["commit"])
         rows = [row for topics in got["areas"].values() for listed in topics.values() for row in listed]
         self.assertEqual({p: n for p, n, _kind in rows}, {p: n for p, n in files.items() if p != "www/index.html"})
@@ -51,9 +52,22 @@ class CodeFiles(unittest.TestCase):
 
     def test_a_git_fault_keeps_the_last_block(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            out = Path(tmp) / "feed.json"
-            out.write_text(json.dumps({"code_files": {"commit": "a"}}), encoding="utf-8")
-            self.assertEqual(code.code_files(Path(tmp), out), {"commit": "a"})
+            self.assertEqual(code.code_files(Path(tmp), {"commit": "a"}), {"commit": "a"})
+            self.assertEqual(code.code_size(Path(tmp), Path(tmp), {"days": []}), {"days": []})
+
+    def test_a_day_is_counted_at_its_last_commit_and_a_day_without_one_at_the_commit_before(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            git(repo, "init", "-q")
+            for lines, when in enumerate(("12-23T09:00:00", "12-23T23:59:59", "12-25T00:00:00"), 1):
+                (repo / "a.py").write_text("x\n" * lines, encoding="utf-8")
+                git(repo, "add", "-A")
+                with mock.patch.dict(os.environ, {"GIT_COMMITTER_DATE": "2026-" + when}):
+                    git(repo, "commit", "-qm", "files")
+            git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+            got = code.code_size(repo, repo / "cache", None)
+        self.assertEqual([day["railroad_code"] for day in got["days"][:3]], [2, 2, 3])
+        self.assertEqual(got["current"]["railroad_code"], 3)
 
     def test_the_longest_prefix_gives_the_area(self) -> None:
         for path, area in (

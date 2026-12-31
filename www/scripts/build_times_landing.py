@@ -1,4 +1,4 @@
-"""One landing time for the build-times feed, PR opened to merged on GitHub's clock: wiki/projects/rerail.md, W7a."""
+"""What a landed PR took, for the build-times feed: opened to merged on GitHub's clock, and its CI time: wiki/projects/rerail.md, W7a."""
 
 from __future__ import annotations
 
@@ -10,9 +10,10 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from build_times_log import Log
+from build_times_ready import ReadyRun
 from build_times_util import SHARD, iso, parse, seconds_between
 
-LABELS = {"landing": "Landing, PR opened to merged"}
 LIST_CACHE = "pulls-closed.json"
 LIST_LAG = timedelta(hours=1)
 
@@ -45,11 +46,7 @@ def slim_pull(pr: dict) -> dict:
     }
 
 
-def closed_prs(
-    gh: Callable[[list[str]], Any], repo: str, github: bool, runs: dict[int, dict], cache: Path
-) -> list[dict]:
-    if not github:
-        return []
+def closed_prs(gh: Callable[[list[str]], Any], repo: str, runs: dict[int, dict], cache: Path) -> list[dict]:
     path = cache / LIST_CACHE
     asked, prs = held_list(path)
     if asked and not unlisted_merge(runs, prs, asked):
@@ -68,22 +65,55 @@ def closed_prs(
     return prs
 
 
+def landed_prs(log: Log) -> set[int]:
+    return {pr for row in log["land"] if row.step == "landed" and row.ok and (pr := row.count("pr")) is not None}
+
+
 def pr_heads(numbers: set[int], prs: list[dict], cache: Path) -> dict[int, tuple[str | None, str | None]]:
+    # why: a landed PR's head does not change, so its branch and sha are kept once and read from then on
     listed = {p["number"]: p.get("head") or {} for p in prs}
     found: dict[int, tuple[str | None, str | None]] = {}
     for num in sorted(numbers):
         path = cache / f"pr-head-{num}.json"
-        if num in listed:
-            head = listed[num]
-            info = {"branch": head.get("ref"), "sha": (head.get("sha") or "")[:9] or None}
-            cache.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(info), encoding="utf-8")
-        elif path.is_file():
+        if path.is_file():
             info = json.loads(path.read_text(encoding="utf-8"))
+        elif num in listed:
+            info = {"branch": listed[num].get("ref"), "sha": (listed[num].get("sha") or "")[:9] or None}
+            path.write_text(json.dumps(info), encoding="utf-8")
         else:
             continue
         found[num] = (info.get("branch"), info.get("sha"))
     return found
+
+
+def newest_by(points: list[list], at: int) -> dict[Any, list]:
+    found: dict[Any, list] = {}
+    for point in points:
+        if point[at] and (point[at] not in found or point[0] > found[point[at]][0]):
+            found[point[at]] = point
+    return found
+
+
+def ci_time_series(
+    ready: list[ReadyRun], landed: set[int], checks: list[list], heads: dict[int, tuple[str | None, str | None]]
+) -> list[list]:
+    # why: per landed PR, its final make ready run plus its last green pull_request run, never the wait to the merge: [time, ci s, path, cache, local s, github s, PR, golden, local path]
+    # why: GitHub empties a run's pull_requests once its PR merges, so the run is matched by the PR number it still lists or the exact head sha, and by the branch only when neither matches (a reused branch carries several PRs' runs)
+    # why: heads is PR -> (branch, sha); without one the pr row's own branch= and head= words are used
+    unlisted = [point for point in checks if not point[4]]
+    by_pr, by_sha, by_branch = newest_by(checks, 4), newest_by(unlisted, 5), newest_by(unlisted, 6)
+    mine = {pr: run for run in ready if run.whole and (pr := run.steps["pr"].count("pr")) is not None}
+    out = []
+    for num in sorted(landed & mine.keys()):
+        run = mine[num]
+        words = run.steps["pr"].words
+        branch, sha = heads.get(num, (None, None))
+        exact = [p for p in (by_pr.get(num), by_sha.get(sha or words.get("head", "")[:9])) if p]
+        best = max(exact, key=lambda p: p[0]) if exact else by_branch.get(branch or words.get("branch"))
+        if best:
+            ended, github, path, cache, *_ = best
+            out.append([ended, run.spent + github, path, cache, run.spent, github, num, run.golden, run.path])
+    return out
 
 
 def gap(start: str | None, end: str | None) -> int | None:
@@ -122,24 +152,27 @@ def parts(opened: str, merged: str, run: dict, jobs: list[list]) -> dict[str, in
 
 
 def landing_series(prs: list[dict], runs: list[tuple[dict, list[list], str | None]]) -> list[list]:
-    green = [r for r in runs if r[0].get("conclusion") == "success"]
+    pushed: dict[str, tuple[dict, list[list]]] = {}
+    merged_runs: dict[str, dict[str, Any]] = {}
+    for run, jobs, tag in runs:
+        sha = run.get("head_sha")
+        if run.get("conclusion") != "success" or not sha:
+            continue
+        if run.get("event") == "pull_request":
+            if sha not in pushed or run["created_at"] > pushed[sha][0]["created_at"]:
+                pushed[sha] = (run, jobs)
+        elif run.get("event") == "push" and run.get("head_branch") == "main":
+            took = seconds_between(run.get("run_started_at"), run.get("updated_at"))
+            merged_runs[sha] = {"main": took, "main_tag": tag}
     found = []
     for pr in prs:
         opened, merged = pr.get("created_at"), pr.get("merged_at")
         head = (pr.get("head") or {}).get("sha")
         if not opened or not merged or not head or (pr.get("base") or {}).get("ref") != "main":
             continue
-        mine = [r for r in green if r[0].get("event") == "pull_request" and r[0].get("head_sha") == head]
-        if not mine:
-            continue
-        run, jobs, _tag = max(mine, key=lambda r: r[0]["created_at"])
-        split: dict[str, Any] | None = parts(opened, merged, run, jobs)
+        split: dict[str, Any] | None = parts(opened, merged, *pushed[head]) if head in pushed else None
         if split is None:
             continue
-        for main, _jobs, tag in green:
-            if main.get("event") == "push" and main.get("head_branch") == "main":
-                if main.get("head_sha") == pr.get("merge_commit_sha"):
-                    took = seconds_between(main.get("run_started_at"), main.get("updated_at"))
-                    split |= {"main": took, "main_tag": tag}
+        split |= merged_runs.get(pr.get("merge_commit_sha") or "", {})
         found.append([merged, gap(opened, merged), pr["number"], split])
     return sorted(found, key=lambda p: (p[0], p[2]))
