@@ -272,6 +272,7 @@ def build(work: dict[str, Any], scores: dict[str, Any] | None, now: datetime) ->
         "waiting": waiting_on_owner(work.get("projects", [])),
         "decisions": decisions_waiting(work),
         "handling": handling(work, main),
+        "merge_stops": work.get("merge_stops", []),
     }
 
 

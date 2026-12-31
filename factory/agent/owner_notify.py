@@ -76,7 +76,7 @@ def main_red(runs: Iterable[Mapping[str, Any]]) -> list[Notice]:
             "main-red",
             f"main-red:{first.get('databaseId')}",
             f"main's check failed {len(streak)} times in a row (since run {first.get('databaseId')}): "
-            "main needs a fix before more lands.",
+            "make land gives the fix to one session as a job (make jobs); start no other.",
         )
     ]
 
@@ -190,7 +190,7 @@ def security_alerts(run: Run = run_cmd) -> list[Notice]:
         if done.returncode != 0:
             raise RuntimeError(f"gh api {kind}: {done.stderr.strip() or done.returncode}")
         for number, url, what in (line.split(" ", 2) for line in done.stdout.splitlines()):
-            text = f"GitHub {kind} alert {number} is open: {what}. {url} Fix it, or dismiss it with the owner's word and the reason."
+            text = f"GitHub {kind} alert {number} is open: {what}. {url} Start no fix unasked: make land gives a serious one to one session as a job."
             found.append(Notice("security-alert", f"security-alert:{kind}:{number}", text))
     return found
 

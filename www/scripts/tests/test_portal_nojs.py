@@ -432,12 +432,12 @@ class RealTree(unittest.TestCase):
 
     def test_every_crew_page_renders_from_the_real_data(self) -> None:
         data = json.loads((WWW / "data" / "crew.json").read_text(encoding="utf-8"))
-        for p in (WWW / "crew").rglob("*.html"):
-            text = p.read_text(encoding="utf-8")
-            if "HARTCrew.page(" in text:
-                out = portal_nojs_crew.render_page(text, data)
-                self.assertIsNotNone(out, p)
-                self.assertNotIn("Loading…", out or "", p)
+        pages = {p.as_posix(): p.read_text(encoding="utf-8") for p in (WWW / "crew").rglob("*.html")}
+        pages = {name: text for name, text in pages.items() if "HARTCrew.page(" in text}
+        done = portal_nojs_crew.render_pages(pages, data)
+        self.assertEqual(sorted(done), sorted(pages))
+        for name, out in done.items():
+            self.assertNotIn("Loading…", out, name)
 
     def test_docs_shelf_has_its_loading_line(self) -> None:
         self.assertRegex((WWW / portal_nojs_photos.DOCS_REL).read_text(encoding="utf-8"), portal_nojs_photos._PUB_ROOT)
