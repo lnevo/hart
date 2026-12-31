@@ -47,6 +47,6 @@
 | [043](ADR-043-cursor-mirror.md) | Cursor's files are generated from the Claude Code files | Retired 2026-12-22: the Cursor mirror is gone |
 | [044](ADR-044-platform-domains.md) | The platform is seven domains, each with its own home | Accepted, amends 007 and 021, amended 2026-12-09, 2026-12-12 and 2026-12-22 |
 | [045](ADR-045-passkey-login.md) | The site's admin pages use a self-hosted passkey login (Pocket ID, oauth2-proxy) | Accepted |
-| [046](ADR-046-anyrail-5-6e-master-plan.md) | AnyRail plan 5.6I is the schematic source | Accepted, supersedes 026, amended 2026-12-30 (the source is 5.6K) |
+| [046](ADR-046-anyrail-5-6e-master-plan.md) | AnyRail plan 5.6I is the schematic source | Accepted, supersedes 026, amended 2026-12-30 and 2026-12-31 (the source is 5.6L) |
 
 Older consolidation decisions are in git history, and ADR-007 records what became of them.

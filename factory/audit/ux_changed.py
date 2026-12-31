@@ -27,8 +27,8 @@ ROOT = hartlib.root.REPO_ROOT
 WWW = "www/"
 # why: the UX rubric covers the public site; www/admin/ is private, behind sign-in, and out of scope
 PRIVATE = "www/admin/"
-# why: temporary hand-made pages, owner will remove them; cuts/ is a hand-made unlisted tool (public by URL)
-HAND_MADE = ("www/agents/", "www/option/", "www/cuts/")
+# why: temporary hand-made pages, owner will remove them; benchwork/ is a hand-made unlisted tool (public by URL)
+HAND_MADE = ("www/agents/", "www/option/", "www/benchwork/")
 PAGE = re.compile(r"\.html?$")
 ASSET = re.compile(r"\.(css|js)$")
 # why: the same words and file pattern as www/scripts/ux_probe.js images(); a missing alt is axe's image-alt

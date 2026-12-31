@@ -177,10 +177,10 @@ class ThemeHeadTest(unittest.TestCase):
     def test_the_google_verification_file_is_left_out(self):
         self.assertEqual(self.problems({"google542f49f1175c633f.html": "google-site-verification: x"}), [])
 
-    def test_any_page_under_cuts_is_left_out_and_a_neighbour_is_not(self):
+    def test_any_page_under_benchwork_is_left_out_and_a_neighbour_is_not(self):
         bare = "<head><title>x</title></head><body></body>"
-        pages = {"cuts/index.html": bare, "cuts/sheets/a.html": bare, "cutsheet/index.html": bare}
-        self.assertEqual([p.split(":")[0] for p in self.problems(pages)], ["cutsheet/index.html"])
+        pages = {"benchwork/index.html": bare, "benchwork/sheets/a.html": bare, "benchworks/index.html": bare}
+        self.assertEqual([p.split(":")[0] for p in self.problems(pages)], ["benchworks/index.html"])
 
 
 if __name__ == "__main__":

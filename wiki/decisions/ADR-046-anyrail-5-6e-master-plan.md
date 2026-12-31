@@ -1,6 +1,6 @@
 # ADR-046 — AnyRail plan 5.6I is the schematic source
 
-- **Status:** Accepted (owner, 2026-12-29), amended 2026-12-30 (5.6J, then 5.6K, is the source)
+- **Status:** Accepted (owner, 2026-12-29), amended 2026-12-30 (5.6J, then 5.6K) and 2026-12-31 (5.6L is the source)
 - **Date:** 2026-12-28
 - **Deciders:** lnevo
 - **Supersedes:** [ADR-026](../../archive/history/wiki/decisions/ADR-026-anyrail-5-3c-master-plan.md) (AnyRail plan 5.3c is the master plan)
@@ -37,7 +37,7 @@ Owner decisions of 2026-12-27 unless dated.
 - Panels, desks and sheets say "Lower Level".
 - The hosts and the site are deployed.
 
-The plywood cut sheets and the site's `/cuts/` pages are separate work.
+The plywood cut sheets and the site's `/benchwork/` pages are separate work.
 
 ## Consequences
 
@@ -52,3 +52,7 @@ AnyRail plan 5.6J replaces 5.6I as the schematic source (owner, 2026-12-30). It 
 ## Amendment 2026-12-30: plan 5.6K
 
 AnyRail plan 5.6K replaces 5.6J as the schematic source (owner, 2026-12-30). 327 of its 329 parts are the same as in 5.6J. The other two are the last pieces of West Yard's W-1 and W-2, which now end at the wall (room Y 302.5 in), about 5 in shorter each. The plan also holds the plywood and foam cuts and the lower level benchwork on layers of their own, which the schematic does not read. The file is `HART-56K-Track-noLegacy.any`, kept outside the repo.
+
+## Amendment 2026-12-31: plan 5.6L
+
+AnyRail plan 5.6L replaces 5.6K as the schematic source (owner, 2026-12-31). The track is the same: all 329 parts are in the same place. Only the benchwork changed (B1, a flat W2, the S2 edge and the helix structure), which the schematic does not read. The file is `HART-56L-Track-noLegacy.any`, kept outside the repo; its sha256 starts `3e8ee417522a0801`. The file beside it, `HART-56L-Track-noLegacy-Helix.any`, adds the helix construction and is not the one the build reads.
