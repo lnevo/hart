@@ -40,7 +40,7 @@ Goal: The benchwork pages repeat each other and hide the 3D view; give each thin
 
 ## In hand
 
-Push 1 is live (#3782, #3786): the main pages, Home 2, Plants and Railroads, the nine Prototype articles, plan 5.6M. Push 2, branch `agent/claude/site-next-pages`: 49 pages below the main ones in Astra's layout, built by Codex, UX reviewed and fixed on 31 December.
+Push 1 is live (#3782, #3786): the main pages, Home 2, Plants and Railroads, the nine Prototype articles, plan 5.6M. Push 2 is live (#3787): 49 pages below the main ones in Astra's layout, built by Codex, UX reviewed and fixed on 31 December.
 
 | Work | Where, under `~/Documents/Railroad org/jobs/` |
 |------|-------|
