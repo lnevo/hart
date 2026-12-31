@@ -25,6 +25,7 @@ from build_times_waits import earlier, floor_day, land_dir, scrub, station_steps
 from build_times_phases import LABELS as PHASE_LABELS, land_total_series, phase_series  # noqa: E402
 import build_times_steps as steps_ci  # noqa: E402
 import build_times_golden as golden_steps  # noqa: E402
+import build_times_code  # noqa: E402
 import build_times_landing as landing  # noqa: E402
 import build_times_last  # noqa: E402
 import build_times_shards  # noqa: E402
@@ -912,6 +913,7 @@ def build(out: Path, days: int, github: bool, log: Path | None, land: Path | Non
         "ci_steps": steps_ci.summary(step_runs, steps_ci.earlier(out)),
         "test_shards": build_times_shards.latest(read, out, REPO, gh),
         "events": with_affects(events),
+        "code_size": build_times_code.code_size(hartlib.root.REPO_ROOT, CACHE, out),
     }
 
 
