@@ -83,6 +83,13 @@ class Sources(unittest.TestCase):
         tag = provenance.json_ld(Path("history/a.html"), "T", SITE, "D", DATA, ["B source", "A source"])
         self.assertIn(f'"citation": ["A source", "{SITE}library/a.html", "B source"]', tag)
 
+    def test_reads_sources_in_a_scrollable_bibliography(self):
+        page = (
+            '<h2 id="sources">Sources</h2><div class="long-reference bibliography">'
+            '<ol class="src"><li>ICC valuation</li></ol></div>'
+        )
+        self.assertEqual(provenance.sources(page), ["ICC valuation"])
+
     def test_prose_sources_section_does_not_borrow_a_later_list(self):
         page = "<h2>Sources</h2><p>Post-Gazette, 1990.</p><footer><ul><li>Home</li></ul></footer>"
         self.assertEqual(provenance.sources(page), [])

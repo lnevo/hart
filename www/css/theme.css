@@ -1,4 +1,4 @@
-/* Main pages and The Build. Color, type and site controls come from ops.css. */
+/* Section navigation and shared banners. Color, type and site controls come from ops.css. */
 html:has([data-section-nav]) { scroll-padding-top: 5.5rem; }
 html:has(.main-hub) { scroll-behavior: auto; }
 
@@ -27,13 +27,13 @@ html:has(.main-hub) { scroll-behavior: auto; }
 }
 .static-site-menu summary { display: grid; place-items: center; min-height: 2.5rem; cursor: pointer; color: var(--brand); font-weight: 600; }
 
-.panorama, .room {
+.panorama, .room, .article-head {
   isolation: isolate;
   position: relative;
   background: var(--media-bg);
   color: var(--on-media-strong);
 }
-.panorama { display: grid; align-items: center; }
+.panorama, .article-head { display: grid; align-items: center; }
 .panorama { --scrim: var(--media-bg-deep); }
 .panorama > picture > img, .panorama > img, .panorama::after {
   position: absolute;
