@@ -124,7 +124,7 @@
   background: var(--code-bg);
 }
 .tf-code code { white-space: pre; }
-.software #tb-app, .software #tb-static { font: 1rem/1.4 var(--font-body); }
+.software #tb-app { font: 1rem/1.4 var(--font-body); }
 .software .story:has(#tb-app[hidden]) .browser-help { display: none; }
 .tb-tabs { display: flex; flex-wrap: wrap; gap: .3rem; margin-bottom: .8rem; }
 .tb-tabs button, .tb-pick, .tb-bar input {
