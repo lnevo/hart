@@ -481,7 +481,7 @@ function drawExplore() {
   $("explore-said").textContent = [...place, only ? kindName(only) : "", both(now.total)].filter(Boolean).join(", ");
 }
 
-const span = s => s < 1 ? "under 1 s" : s < 60 ? `${s} s` : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min`;
+const span = s => s < 1 ? "<1 s" : s < 60 ? `${s} s` : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min`;
 
 /* One line for each program, by its running time; its code opens in the breakdown above. */
 function drawRuns(block) {
@@ -496,7 +496,7 @@ function drawRuns(block) {
     const lines = files.filter(f => f.area === r.area && f.topic === r.topic).reduce((t, f) => t + f.lines, 0);
     const code = lines ? `<button type="button" data-area="${esc(r.area)}" data-topic="${esc(r.topic)}">${esc(r.area)} › ${esc(r.topic)}, ${count(lines, "lines")}</button>` : "";
     const none = r.since === null ? "not recorded" : "none";
-    return `<div class="rn-row"><span class="rn-name"><b>${esc(r.name)}</b><small>${esc(r.what)}.${since(r)}</small>${code}</span><span class="rn-bar" aria-hidden="true"><i style="width:${100 * r.total / max}%"></i></span><span>${r.runs ? fmt(r.runs) : "0"}</span><span>${r.runs ? span(r.typical) : "—"}</span><span class="rn-total">${r.runs ? span(r.total) : none}</span></div>`;
+    return `<div class="rn-row"><span class="rn-name"><b>${esc(r.name)}</b><small>${esc(r.what)}.${since(r)}</small>${code}</span><span class="rn-bar" aria-hidden="true"><i style="width:${100 * r.total / max}%"></i></span><span>${r.runs ? fmt(r.runs) : "0"}</span><span>${r.runs ? esc(span(r.typical)) : "—"}</span><span class="rn-total">${r.runs ? span(r.total) : none}</span></div>`;
   }).join("")}</div>`;
 }
 

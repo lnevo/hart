@@ -280,7 +280,7 @@ exit 1
         (self.lock / "pid").write_text(f"{os.getpid()}\n")
         done = self.portal_run()
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual([], self.rows(log))
+        self.assertEqual([("portal", "run", "ok")], self.rows(log))
         curl, pages, line = self.network()
         # why: the first run has no pages hash, so the pages go up before the data
         self.assertTrue(pages.endswith("/status/ nowhere.invalid:/nowhere/status/"), pages)
