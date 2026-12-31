@@ -1,3 +1,16 @@
+/* The article leads, then the tabs the other hubs use. */
+.rerouted .lead { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--gap); }
+.rerouted .opening .lead .section-note { margin: 0; font-size: 1.14rem; color: var(--ink); }
+.rerouted .opening .drawing { margin: 1.5rem 0 0; }
+.rerouted .folio { margin-top: var(--gap); }
+.rerouted .workbench .chapter { margin-top: 0; padding: var(--space); border-top: 0; }
+.rerouted .workbench .chapter + .chapter:not([role="tabpanel"]) { border-top: 1px solid var(--rule); }
+.rerouted .chapter .habits { background: none; border: 0; box-shadow: none; padding: 0; }
+.rerouted .chapter .plates .card { background: var(--surface); }
+@media (max-width: 880px) {
+  .rerouted .lead { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+}
+
 /* Keep the hub's ruled article list and align dates just inside its arrows. */
 .rerouted .article-rows { margin: 0; }
 .rerouted .article-rows .entry {
@@ -33,11 +46,6 @@
   .rerouted .article-rows .detail { grid-column: 1 / -1; }
   .rerouted .article-rows time { grid-area: 3 / 1; }
   .rerouted .article-credit { grid-column: 2 / -1; }
-}
-
-/* Leave room for all five jump links using the site's narrow-screen treatment. */
-@media (max-width: 32rem) {
-  .rerouted .contents .forward { display: none; }
 }
 
 @media print {
