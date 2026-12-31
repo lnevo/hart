@@ -71,21 +71,22 @@ def by_title(title: str, slugs: list[str]) -> str:
     return min(hits)[1] if hits else ""
 
 
-def page_paths(pages: Mapping[str, str]) -> dict[str, list[str]]:
-    # why: the files and folders a project page names in backticks are the paths it works on
+def page_paths(pages: Mapping[str, str]) -> dict[str, set[str]]:
+    # why: {path: pages}: the page itself and the files and folders it names in backticks are the paths it works on
     # why: a bare top-level folder (`factory/`) is shared by many projects; it names no one project's work
-    return {
-        slug: sorted(t for t in set(PATH_TOKEN.findall(text)) if t.strip("/").count("/") > 0)
-        for slug, text in pages.items()
-    }
+    out: dict[str, set[str]] = {}
+    for slug, text in pages.items():
+        named = {t for t in PATH_TOKEN.findall(text) if "/" in t.strip("/")}
+        for path in named | {t.rstrip("/") + "/" for t in named} | {f"wiki/projects/{slug}.md"}:
+            out.setdefault(path, set()).add(slug)
+    return out
 
 
-def by_files(files: list[str], paths: Mapping[str, list[str]]) -> str:
+def by_files(files: list[str], paths: Mapping[str, set[str]]) -> str:
     score: Counter[str] = Counter()
     for f in files:
-        for slug, named in paths.items():
-            if f == f"wiki/projects/{slug}.md" or any(f == p or f.startswith(p.rstrip("/") + "/") for p in named):
-                score[slug] += 1
+        folders = (f[: m.end()] for m in re.finditer("/", f))
+        score.update(set().union(*(paths.get(p, ()) for p in (f, *folders))))
     ranked = score.most_common(2)
     if not ranked or ranked[0][1] < MIN_FILES:
         return ""
@@ -145,7 +146,7 @@ def merged_project(pr: Mapping[str, Any], resolver: Resolver) -> str:
     return ""
 
 
-MERGED_KEPT = Path.home() / ".cache" / "hart" / "merged-files.json"  # why: repo, ref, tip sha and {PR number: files}
+MERGED_KEPT = Path.home() / ".cache" / "hart" / "merged-files.json"  # why: tip sha and {PR number: files}
 
 
 def _merges(repo: Path, tip: str, since: str = "") -> dict[int, list[str]]:
@@ -174,8 +175,6 @@ def _load_merges(repo: Path, ref: str) -> dict[int, list[str]]:
     try:
         kept = json.loads(MERGED_KEPT.read_text(encoding="utf-8"))
         files = {int(k): v for k, v in kept["files"].items()}
-        if (kept["repo"], kept["ref"]) != (str(repo), ref):
-            raise KeyError(ref)
         if kept["sha"] != tip:
             git("merge-base", "--is-ancestor", kept["sha"], tip)
             files |= _merges(repo, tip, kept["sha"])
@@ -185,9 +184,7 @@ def _load_merges(repo: Path, ref: str) -> dict[int, list[str]]:
     if kept is None or kept["sha"] != tip:
         with contextlib.suppress(OSError):
             MERGED_KEPT.parent.mkdir(parents=True, exist_ok=True)
-            MERGED_KEPT.write_text(
-                json.dumps({"repo": str(repo), "ref": ref, "sha": tip, "files": files}), encoding="utf-8"
-            )
+            MERGED_KEPT.write_text(json.dumps({"sha": tip, "files": files}), encoding="utf-8")
     return files
 
 

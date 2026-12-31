@@ -18,6 +18,7 @@ FINISHED = ("merged", "done")
 SHOWN_DONE = ("closed", "merged", "done", "failed", "review")
 PAUSED_RUNS = ("queued", "running", "remote", "ci", "blocked")
 OPEN = "open_pr_numbers"  # why: gaps() adds the open PR numbers to each project it hands a project or lane check
+TOPICS = "loose_topics"  # why: and the worktree topics that no event names as a lane, read from the timeline once
 TAKEOVER = re.compile(r"\ATakeover-\d{8,14}\Z")
 # why: one-off work (factory/status/unowned.py) has no plan to post an ETA against; a lane workflow run posts its own
 NO_ETA_PROJECTS = ("unowned",)
@@ -85,9 +86,7 @@ def paused_runs(p: Item, ln: Item) -> bool:
 @check("event_lane", "a coordinator or project event shown as a lane", "lane")
 def event_lane(p: Item, ln: Item) -> bool:
     lid = str(ln.get("id", ""))
-    topics = {e.get("topic") for e in p.get("timeline") or [] if e.get("kind") == "worktree" and not e.get("lane")}
-    named = {e.get("lane") for e in p.get("timeline") or [] if e.get("lane")}
-    return bool(TAKEOVER.match(lid)) or (lid in topics and lid not in named)
+    return bool(TAKEOVER.match(lid)) or lid in p[TOPICS]
 
 
 @check("status", "unknown status", "lane")
@@ -121,6 +120,11 @@ def unowned_pr(work: Item, pr: Item) -> bool:
     return pr.get("number") not in owned and pr.get("number") not in (work.get("unowned") or [])
 
 
+def loose_topics(timeline: list[Item]) -> set[Any]:
+    topics = {e.get("topic") for e in timeline if e.get("kind") == "worktree" and not e.get("lane")}
+    return topics - {e.get("lane") for e in timeline}
+
+
 def gaps(work: dict[str, Any]) -> dict[str, list[str]]:
     out: dict[str, list[str]] = {c.name: [] for c in CHECKS}
     for c in CHECKS:
@@ -131,7 +135,7 @@ def gaps(work: dict[str, Any]) -> dict[str, list[str]]:
     open_nums = {pr.get("number") for pr in work.get("open_prs") or []}
     for item in work.get("projects") or []:
         pid = str(item.get("id", "?"))
-        p = item | {OPEN: open_nums}
+        p = item | {OPEN: open_nums, TOPICS: loose_topics(item.get("timeline") or [])}
         for c in CHECKS:
             if c.scope == "project" and c.gap(p, {}):
                 out[c.name].append(pid)

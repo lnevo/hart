@@ -290,30 +290,26 @@ def read_flow(now: datetime) -> list[dict[str, Any]] | None:
     return merged
 
 
-def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Write the status portal's work data (ADR-040 amendment of 2026-11-30).")
-    ap.add_argument("out")
-    ap.add_argument("--no-sample", action="store_true", help="do not take and log a host-load sample")
-    args = ap.parse_args(argv)
+def run(out: Path, take_sample: bool) -> dict[str, Any]:
     now = events.now()
     since = (now - timedelta(days=DAYS)).date()
     steps = step_timer.Steps("status build")  # why: the cron log shows where each minute's run spends its time
 
+    def sampled() -> list[dict[str, Any]]:
+        try:
+            return [events.append("sample", **work_load.sample(REPO))]
+        except (OSError, subprocess.SubprocessError) as e:
+            print(f"work: sample not written: {e}", file=sys.stderr)
+            return []
+
     def read_logs() -> tuple[Any, ...]:
-        # why: the sample is logged first so this build's own sample is in the events it reads
-        if not args.no_sample:
-            try:
-                with steps.step("host.windows+mac"):
-                    events.append("sample", **work_load.sample(REPO))
-            except (OSError, subprocess.SubprocessError) as e:
-                print(f"work: sample not written: {e}", file=sys.stderr)
         with steps.step("work.events"):
             evs, pages = list(events.read(since)), wiki_pages()
             archived = wiki_pages(
                 folder=ARCHIVED, only={str(e["project"]) for e in evs if e.get("project")} - set(pages)
             )
             ask_since = (now - timedelta(days=decisions.LOOKBACK_DAYS)).date()
-            asked = [e for e in events.read(ask_since) if e["kind"] in ("ask", "answer")]
+            asked = list(events.read(ask_since, kinds=("ask", "answer")))
         return evs, pages, archived, asked
 
     def timed(name: str, fn: Callable[[], Any]) -> Any:
@@ -321,13 +317,16 @@ def main(argv: list[str] | None = None) -> int:
             return fn()
 
     # why: the GitHub reads and the Windows sample are waits, not work; they run side by side (2026-12-18)
-    with ThreadPoolExecutor(max_workers=5) as pool:
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        f_sample = pool.submit(timed, "host.windows+mac", sampled) if take_sample else None
         f_logs = pool.submit(read_logs)
         f_prs = pool.submit(timed, "host.github.prs", pull_requests)
         f_ci = pool.submit(timed, "host.github.main_ci", lambda: main_ci(now=now))
         f_flow = pool.submit(timed, "host.github.merge_flow", lambda: read_flow(now))
         f_jobs = pool.submit(timed, "work.jobs", lambda: job_lanes.read(REPO))
         evs, pages, archived, asked = f_logs.result()
+        # why: the log was read beside the sample, so it holds this build's own only by chance
+        evs += [s for s in (f_sample.result() if f_sample else []) if s not in evs]
         prs, main, flow, jobs = f_prs.result(), f_ci.result(), f_flow.result(), f_jobs.result()
     if flow is not None:
         flow = merge_local.adopt(flow, prs)
@@ -342,11 +341,24 @@ def main(argv: list[str] | None = None) -> int:
         data = build(logs, now)
     with steps.step("work.write"):
         shared = {"schema": 1, "built": data["built"], "shown": SAMPLES_SHOWN, "samples": data.pop("project_samples")}
-        for path, doc in ((str(Path(args.out).with_name("samples.json")), shared), (args.out, data)):
-            tmp = path + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
-            os.replace(tmp, path)
+        write_json(out.with_name("samples.json"), shared)
+        write_json(out, data)
+    return data
+
+
+def write_json(dest: Path, obj: Any) -> None:
+    # why: dumps, not dump: dump writes piece by piece through the slow Python encoder
+    tmp = dest.with_suffix(".tmp")
+    tmp.write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    os.replace(tmp, dest)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Write the status portal's work data (ADR-040 amendment of 2026-11-30).")
+    ap.add_argument("out", type=Path)
+    ap.add_argument("--no-sample", action="store_true", help="do not take and log a host-load sample")
+    args = ap.parse_args(argv)
+    run(args.out, not args.no_sample)
     return 0
 
 

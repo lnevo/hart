@@ -32,91 +32,69 @@ MAX_AGE_S = 180
 MAX_AGE_ENV = "HART_PORTAL_MAX_AGE"
 NO_SAMPLE_ENV = "HART_PORTAL_NO_SAMPLE"
 GIT_TIMEOUT = 20
-# why: git's view of every lane: branch and remote tips (a commit, a fetch, a merge) and the worktree list
+# why: what the pages show of git: the remote tips (a push, a fetch, a merge) and which worktrees and branches there are.
+# why: a commit that is not pushed shows on no page, so local tips and each worktree's HEAD are left out
 GIT_READS = (
-    ("refs", ("for-each-ref", "--format=%(refname) %(objectname)", "refs/heads", "refs/remotes")),
+    ("refs", ("for-each-ref", "--format=%(refname) %(objectname)", "refs/remotes")),
     ("worktrees", ("worktree", "list", "--porcelain")),
 )
 
 Run = Callable[..., "subprocess.CompletedProcess[str]"]
 
 
-def watched(repo: Path) -> dict[str, Path]:
-    # why: the local files the work page reads that change with agent work: events,
-    # why: the network data, the API jobs and ledger and the hook blocks,
-    # why: each from the env name the status build reads it by (build.py, headquarters.py)
-    # why: step-timings.tsv is no input: the status build never reads it and make ready appends to it about every minute
+def watched() -> dict[str, list[Path]]:
+    # why: the files the status build reads that change with agent work, each from the env name it reads them by
     home = Path.home() / ".cache/hart"
     env = os.environ.get
+    jobs = Path(env("HART_API_JOBS_DIR") or home / "api-jobs")
     return {
-        "events": events.events_dir(),
-        "netdata": Path(env("HART_NETDATA") or Path.home() / "dev/net/out/netdata.json"),
-        "api-jobs": Path(env("HART_API_JOBS_DIR") or home / "api-jobs"),
-        "api-ledger": Path(env("HART_API_LEDGER") or home / "api-jobs/ledger.tsv"),
-        "hook-blocks": home / "hooks",
+        "events": sorted(events.events_dir().glob("*.jsonl")),
+        "netdata": [Path(env("HART_NETDATA") or Path.home() / "dev/net/out/netdata.json")],
+        "api-jobs": [Path(env("HART_API_LEDGER") or jobs / "ledger.tsv"), *sorted(jobs.glob("*/result.json"))],
+        "hook-blocks": sorted((home / "hooks").glob("blocks*.jsonl")),
     }
 
 
-# why: a .log file in a watched folder (an API job's launch log) is read by no page
-SKIPPED_SUFFIXES = (".log",)
-# why: every working session moves its cost here at each reply, so it made every minute a build; the page has it within MAX_AGE_S
-SKIPPED_PREFIXES = ("sessions.tsv", ".sessions-")
 # why: work.py logs a host-load sample each minute (check() logs it on a skip), so sample lines are no input
 SAMPLE = '"kind": "sample"'
 
 
-def one_stat(path: Path) -> str:
+def stat_line(path: Path) -> str:
     try:
         s = path.stat()
-    except OSError:  # why: a file that went, or a broken link, is one line; the rest of its folder still counts
-        return "gone"
-    return f"{s.st_size} {s.st_mtime_ns}"
+    except OSError:  # why: a missing file, or one that went, is one line
+        return f"{path} gone"
+    return f"{path} {s.st_size} {s.st_mtime_ns}"
 
 
-def stat_line(path: Path) -> str:
-    # why: a folder by every file under it (names, sizes and times), less the skipped ones; a missing path is a line
-    if not path.is_dir():
-        return one_stat(path) if path.exists() or path.is_symlink() else "missing"
+def event_lines(day: Path) -> list[str]:
     try:
-        found = sorted(
-            p
-            for p in path.rglob("*")
-            if not p.is_dir() and p.suffix not in SKIPPED_SUFFIXES and not p.name.startswith(SKIPPED_PREFIXES)
-        )
+        return [ln for ln in day.read_text(encoding="utf-8", errors="replace").splitlines() if SAMPLE not in ln]
     except OSError as err:
-        return f"unreadable {err}"
-    return "\n".join(f"{p.relative_to(path)} {one_stat(p)}" for p in found)
-
-
-def events_line(folder: Path) -> str:
-    # why: the newest day file by its lines less the samples, every other file as stat_line has it
-    days = sorted(folder.glob("*.jsonl")) if folder.is_dir() else []
-    if not days:
-        return stat_line(folder)
-    try:
-        text = days[-1].read_text(encoding="utf-8", errors="replace")
-    except OSError as err:
-        return f"unreadable {err}"
-    kept = "\n".join(line for line in text.splitlines() if SAMPLE not in line)
-    older = "\n".join(f"{p.name} {one_stat(p)}" for p in days[:-1])
-    return f"{days[-1].name}\n{kept}\n{older}"
+        return [f"unreadable {err}"]
 
 
 def run_git(repo: Path, args: Sequence[str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, timeout=GIT_TIMEOUT)
 
 
-def fingerprint(repo: Path, files: dict[str, Path], git: Run = run_git) -> dict[str, str]:
+def digest(lines: list[str]) -> str:
+    return hashlib.sha256("\n".join(lines).encode()).hexdigest()
+
+
+def fingerprint(repo: Path, files: dict[str, list[Path]], git: Run = run_git) -> dict[str, str]:
     # why: one hash per input; OSError or SubprocessError when git cannot say, and check() then builds
     found: dict[str, str] = {}
     for name, args in GIT_READS:
         done = git(repo, args)
         if done.returncode != 0:
             raise OSError(f"git {args[0]} failed: {done.stderr.strip()[:200]}")
-        found[name] = hashlib.sha256(done.stdout.encode()).hexdigest()
-    for name, path in files.items():
-        line = events_line(path) if name == "events" else stat_line(path)
-        found[name] = hashlib.sha256(line.encode()).hexdigest()
+        found[name] = digest([ln for ln in done.stdout.splitlines() if not ln.startswith("HEAD ")])
+    for name, its in files.items():
+        lines = [stat_line(p) for p in its]
+        if name == "events" and its:
+            lines[-1:] = [str(its[-1]), *event_lines(its[-1])]
+        found[name] = digest(lines)
     return found
 
 
@@ -148,7 +126,7 @@ def check(
     pending = state.with_name(state.name + ".pending")
     pending.unlink(missing_ok=True)  # why: done() then records only this run's inputs, never an earlier run's
     try:
-        inputs = fingerprint(repo, watched(repo), git)
+        inputs = fingerprint(repo, watched(), git)
     except (OSError, subprocess.SubprocessError) as err:
         return 0, f"portal: inputs not read ({err}); building"
     try:

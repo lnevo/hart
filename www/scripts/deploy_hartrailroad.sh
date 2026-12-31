@@ -12,7 +12,7 @@
 # --portal builds the status portal (factory/status/build.py, ADR-040 amendment of 2026-11-30) and copies its data,
 # status/data/*.json, and first the pages when they changed; cron runs it every minute, under its own lock (a run still going skips the minute),
 # and it builds nothing while factory/agent/portal_skip.py finds its inputs unchanged within 3 minutes (D1220-2b96 A).
-# It copies nothing unless status/ asks for a login, nothing when the built data and pages are unchanged since the last upload (D1215-b904),
+# It copies nothing unless status/ asks for a login,
 # and the site deploy never deletes status/.
 # The site deploy copies nothing unless admin/ asks for a login too: both are checked.
 # Only top-level *.json files in data/ go up; any other file there needs the script changed.
@@ -161,30 +161,15 @@ if [[ -n "$PORTAL" ]]; then
   step_done build
   need_login "${HART_PORTAL_URL:-https://www.hartrailroad.com/status/}" "copy the portal"
   step_done login_check
-  # why: the build stamps "built" into every data file, so each build differs; the hash blanks that one field, so only
-  # a real change in the data goes up. Written after a successful upload, never before.
   cache="$HOME/.cache/hart"
-  last="$cache/portal-upload.sha256"
-  # why: a function, because bash 3.2 cannot parse a case pattern inside $( )
-  hash_one() {
-    echo "$1"
-    if [[ "$1" == *.json ]]; then LC_ALL=C sed -E 's/"built": ?"[^"]*"/"built":""/g' "$1" | shasum; else shasum <"$1"; fi
-  }
-  # why: the cron sends data/*.json and, when the pages changed, the pages too, so the data and the pages that read it
-  # never come from two builds; the pages have their own hash, kept apart from the data's
-  now=""
+  # why: the cron sends data/*.json and, when the pages changed since the last upload, the pages too, so the data and
+  # the pages that read it never come from two builds. Every build logs a host-load sample, so its data is always new
   pages_now=""
   pages_last="$cache/portal-pages-upload.sha256"
   if [[ -z "$PAGES" ]]; then
     [[ -d "$WORK/status/data" ]] || { echo "portal: not uploading, the build made no data/ folder" >&2; exit 1; }
-    now="$(cd "$WORK/status/data" && find . -maxdepth 1 -type f -name '*.json' | LC_ALL=C sort | while IFS= read -r f; do hash_one "$f"; done | shasum | cut -d' ' -f1)"
-    pages_now="$(cd "$WORK/status" && find . -path ./data -prune -o -type f -print | LC_ALL=C sort | while IFS= read -r f; do hash_one "$f"; done | shasum | cut -d' ' -f1)"
+    pages_now="$(cd "$WORK/status" && find . -path ./data -prune -o -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum | shasum | cut -d' ' -f1)"
     step_done hash
-    if [[ -n "$now" && -f "$last" && "$(cat "$last")" == "$now" && -n "$pages_now" && -f "$pages_last" && "$(cat "$pages_last")" == "$pages_now" ]]; then
-      echo "portal: unchanged since the last upload, no upload"
-      python3 "$REPO/factory/agent/portal_skip.py" done --repo "$REPO" || true
-      exit 0
-    fi
   fi
   # why: the host key is checked against a file the owner makes (the server's line from ~/.ssh/known_hosts), so ssh
   # never adds a key on its own (the "Permanently added" warning) and a changed key stops the copy
@@ -208,7 +193,6 @@ if [[ -n "$PORTAL" ]]; then
   # why: the include list sends data/*.json only; the excluded rest of status/data/ on the server is not deleted
   "$RSYNC" -az --delete --include='*.json' --exclude='*' -e "ssh -o UserKnownHostsFile=$known -o StrictHostKeyChecking=yes" "$WORK/status/data/" "${DEST}status/data/"
   step_done upload
-  mkdir -p "$cache" && echo "$now" >"$last.new" && mv "$last.new" "$last"
   python3 "$REPO/factory/agent/portal_skip.py" done --repo "$REPO" || true
   exit 0
 fi
