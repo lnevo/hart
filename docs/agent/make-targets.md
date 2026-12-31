@@ -57,7 +57,7 @@ Ships a lane's work from its worktree with `factory/ship.py`: commit, merge of o
 
 `make sync-main [PR=N] [CONTINUE=1 [KEEP="path ..."] | ABORT=1]`
 
-Merges origin/main (or open PR N's branch) into this worktree with `factory/ship.py`. It refuses uncommitted changes and never pushes.
+Merges origin/main (or open PR N's branch) into this worktree with `factory/ship.py`. It never pushes. Uncommitted work may stay in the tree, and `ABORT=1` keeps it, except edits made during the merge to files the merge itself changed. Git refuses the merge when it would overwrite an uncommitted file, or when a change is staged; the message names the files to commit or stash.
 
 ### land
 

@@ -6,7 +6,6 @@ from __future__ import annotations
 import argparse
 import contextlib
 import fcntl
-import hashlib
 import importlib.util
 import json
 import os
@@ -32,6 +31,7 @@ import ship_merge  # noqa: E402
 import ship_plan  # noqa: E402
 import ship_report  # noqa: E402
 import ship_rows  # noqa: E402
+import ship_sync  # noqa: E402
 import ship_tests  # noqa: E402
 import ship_tidy  # noqa: E402
 from ship_base import PY, ShipError, clean_env, gh, git, paths, run, say  # noqa: E402
@@ -64,7 +64,6 @@ SESSION_ENV, ATTRIBUTION_ENV = "CLAUDE_CODE_BRIDGE_SESSION_ID", "HART_READY_ATTR
 SESSION_ID = re.compile(r"session_[A-Za-z0-9]+")
 TRAILER = re.compile(r"([A-Za-z][A-Za-z-]*):\s")
 AGENT_LOCK = "claude agent"
-MARKERS = re.compile(r"^(<{7}|>{7})( |$)|^\|{7} \S", re.M)
 
 
 step = ship_rows.step
@@ -292,7 +291,7 @@ def merge(repo: Path, ref: str) -> None:
         files = paths(repo, "diff", "--name-only", "--diff-filter=U")
         subprocess.run(["git", "merge", "--abort"], cwd=repo, capture_output=True)
         text = f"merging {ref} failed and was aborted; conflicts in: {' '.join(files) or done.stdout + done.stderr}"
-        raise ShipError(text)
+        raise ShipError(text + (f"; next: {ship_sync.NEXT}" if files and ref == "origin/main" else ""))
 
 
 def behind(repo: Path, ref: str) -> bool:
@@ -642,24 +641,6 @@ def open_or_update(repo: Path, view: dict, branch: str, t: Text) -> tuple[int, s
     return made["number"], made["url"]
 
 
-def digests(repo: Path, files: list[str]) -> dict[str, str | None]:
-    return {f: hashlib.sha256((repo / f).read_bytes()).hexdigest() if (repo / f).is_file() else None for f in files}
-
-
-def unresolved(repo: Path, found: list[str], keep: tuple[str, ...], record: Path) -> list[str]:
-    try:
-        before = json.loads(record.read_text())
-    except (OSError, ValueError):
-        before = {}
-    now = digests(repo, found)
-    marked = [f for f in found if (repo / f).is_file() and MARKERS.search((repo / f).read_text(errors="replace"))]
-    same = [f for f in found if f not in marked and f not in keep and (f not in before or before[f] == now[f])]
-    return [f"{f}: conflict markers are still in it" for f in marked] + [
-        f"{f}: unchanged since the merge stopped; edit or delete it, or pass KEEP={f} once it is right as it is"
-        for f in same
-    ]
-
-
 def sync_main(repo: Path, pr: int, resume: bool, abort: bool, keep: tuple[str, ...] = ()) -> int:
     branch = place(repo, 1)
     if not branch or branch == "main":
@@ -668,46 +649,12 @@ def sync_main(repo: Path, pr: int, resume: bool, abort: bool, keep: tuple[str, .
     if (resume or abort) and merging.returncode:
         raise ShipError("no merge in progress")
     if abort:
-        git(repo, "merge", "--abort")
-        say(f"merge aborted; {branch} is back at {git(repo, 'rev-parse', 'HEAD')}")
-        return 0
-    record = Path(git(repo, "rev-parse", "--absolute-git-dir")) / "hart-sync-main2.json"
+        return ship_sync.abort_merge(repo, branch)
     if resume:
-        return continue_merge(repo, branch, keep, record)
+        return ship_sync.continue_merge(repo, branch, keep)
     if not merging.returncode:
         raise ShipError("a merge is in progress; run make sync-main CONTINUE=1 or ABORT=1")
-    return start_merge(repo, pr, branch, record)
-
-
-def continue_merge(repo: Path, branch: str, keep: tuple[str, ...], record: Path) -> int:
-    found = paths(repo, "diff", "--name-only", "--diff-filter=U")
-    if left := unresolved(repo, found, keep, record):
-        say("not resolved, so nothing was staged:\n  " + "\n  ".join(left))
-        return 1
-    for f in found:
-        git(repo, *(("add", "--", f) if (repo / f).exists() else ("rm", "-q", "--cached", "--", f)))
-    git(repo, "commit", "--no-edit", "-q")
-    say(f"merge committed on {branch}: {git(repo, 'rev-parse', 'HEAD')}")
-    return 0
-
-
-def start_merge(repo: Path, pr: int, branch: str, record: Path) -> int:
-    if dirty := git(repo, "status", "--porcelain", "--untracked-files=no"):
-        raise ShipError(f"uncommitted changes would be at risk in a merge; commit them first:\n{dirty[:400]}")
-    head = continue_pr(repo, pr) if pr else "main"
-    upstream = f"origin/{head}"
-    git(repo, "fetch", "-q", "origin", f"+refs/heads/{head}:refs/remotes/{upstream}")
-    done = subprocess.run(["git", "merge", "--no-edit", upstream], cwd=repo, capture_output=True, text=True)
-    if done.returncode == 0:
-        say(f"merged {upstream} into {branch}: {git(repo, 'rev-parse', 'HEAD')}")
-        return 0
-    if found := paths(repo, "diff", "--name-only", "--diff-filter=U"):
-        record.write_text(json.dumps(digests(repo, found)))
-        say(f"merge of {upstream} stopped on {len(found)} conflicted file(s):\n  " + "\n  ".join(found))
-        say("edit them, then run make sync-main CONTINUE=1 (or ABORT=1 to give up the merge)")
-        return 1
-    subprocess.run(["git", "merge", "--abort"], cwd=repo, capture_output=True)
-    raise ShipError(f"git merge {upstream} failed:\n{(done.stdout + done.stderr).strip()}")
+    return ship_sync.start_merge(repo, continue_pr(repo, pr) if pr else "main", branch)
 
 
 def merge_parsers(sub) -> None:

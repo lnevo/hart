@@ -24,7 +24,7 @@ Land first the PRs that others build on. A `hold` label stops a landing: add it 
 
 ## Conflicts
 
-Run `make sync-main` in the PR's worktree, edit the files it lists, run `make sync-main CONTINUE=1` (`ABORT=1` gives up), then `make ready`. From another worktree use `make sync-main PR=N` and `make ready PR=N`. Take main's copy of a generated file and run its generator again. Never rebase.
+Run `make sync-main` in the PR's worktree, edit the files it lists, run `make sync-main CONTINUE=1` (`ABORT=1` gives up), then `make ready`. Uncommitted work can stay in the tree; when git refuses because of it, commit or stash the files the message names. From another worktree use `make sync-main PR=N` and `make ready PR=N`. Take main's copy of a generated file and run its generator again. Never rebase.
 
 ## Main red
 
