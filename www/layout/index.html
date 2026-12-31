@@ -29,17 +29,10 @@
         dispatcher works in CATS (Crandic Automated Traffic System). A CP is a control point: a place whose switches and signals the dispatcher sets from
         that panel. More in the <a href="../operators/glossary/index.html#digicon">Glossary</a>.</p>
         <noscript><style>#layout-meta { display: none; }</style><p class="small">The Layout Explorer needs JavaScript. The <a href="../crew/maps/schematic/system-schematic.pdf">system schematic (SM-01, PDF)</a> shows the whole layout with its switch numbers and masts.</p></noscript>
-        <nav class="jump" id="page-jump" aria-label="On this page">
-          <p class="jump-label">On this page</p>
-          <ul>
-            <li><a href="#map-scroll">Map</a></li>
-            <li><a href="#detail">Switch and mast details</a></li>
-          </ul>
-        </nav>
       </div>
       <div class="toolbar">
         <input id="layout-search" type="search" placeholder="Search switch or mast…">
-        <label class="cp-pick" for="cp-pick">Control point</label>
+        <label class="cp-pick" for="cp-pick">Place</label>
         <select id="cp-pick" class="cp-pick" aria-describedby="cp-status"><option value="">Whole map</option></select>
         <p class="sr-only" id="cp-status" role="status"></p>
         <label class="chip"><input type="checkbox" data-kind="turnout" checked> <span>Switches</span></label>
@@ -53,6 +46,9 @@
         </div>
         <a class="btn btn-ghost" href="../roster/index.html">Device viewer</a>
       </div>
+      <section class="map-detail" id="detail" aria-live="polite">
+        <p class="empty">Click a switch or mast on the Digicon board.</p>
+      </section>
       <div class="map-frame">
         <div class="map-scroll map-scroll-explorer" id="map-scroll">
           <div id="map-zoom-wrap">
@@ -67,9 +63,6 @@
         </div>
       </div>
       <p class="muted small map-hint">Zoom with + and −, a trackpad pinch, Ctrl or ⌘ with the scroll wheel, or a double-click (Shift + double-click zooms out). Drag the map to move it, or use the overview in the corner.</p>
-      <section class="detail-below" id="detail" aria-live="polite">
-        <p class="empty">Click a switch or mast on the Digicon board.</p>
-      </section>
     </div>
   </main>
   <footer class="site-footer" data-ops-footer></footer>

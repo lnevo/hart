@@ -42,7 +42,7 @@ _LAYOUT_META = re.compile(r'<p class="intro" id="layout-meta">Loading layout map
 
 # Without JavaScript the Layout Explorer shows the whole board at the page's width with its controls hidden.
 LAYOUT_NOSCRIPT = (
-    "<noscript><style>.explorer-page .toolbar, .explorer-page .map-hint, #detail, #page-jump { display: none; }"
+    "<noscript><style>.explorer-page .toolbar, .explorer-page .map-hint, #detail { display: none; }"
     " .map-scroll-explorer { aspect-ratio: auto; max-height: none; min-height: 0; }"
     " #map-zoom-wrap, #map-stage { display: block; width: 100%; } #map-stage #schematic { width: 100%; }</style>"
     '<p class="small">Without JavaScript the map does not zoom, and its switches and masts do not open. The'
@@ -59,12 +59,12 @@ def layout_summary(items: list, base: str) -> str:
         if i.get("publicName") not in names:
             names.append(i.get("publicName"))
     rows = "".join(
-        f'<tr><th scope="row">{esc(cp or "No control point")}</th><td>{len(v["switch"])}</td><td>{len(v["mast"])}</td></tr>'
+        f'<tr><th scope="row">{esc(cp or "No place")}</th><td>{len(v["switch"])}</td><td>{len(v["mast"])}</td></tr>'
         for cp, v in by.items()
     )
     return (
-        '<h2>The map by control point</h2><div class="table-wrap"><table class="data-table"><thead><tr>'
-        '<th scope="col">Control point</th><th scope="col">Switches</th><th scope="col">Masts</th></tr></thead>'
+        '<h2>The map by place</h2><div class="table-wrap"><table class="data-table"><thead><tr>'
+        '<th scope="col">Place</th><th scope="col">Switches</th><th scope="col">Masts</th></tr></thead>'
         f"<tbody>{rows}</tbody></table></div>"
         f'<p class="small">The <a href="{esc(base)}crew/maps/schematic/system-schematic.svg">system schematic (SM-01)</a>'
         f' and the <a href="{esc(base)}roster/index.html">Device viewer</a> list each switch and mast by number.</p>'
