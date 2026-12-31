@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import subprocess
 import tempfile
@@ -34,7 +35,5 @@ def read(repo: Path, run: Callable[..., Any] = subprocess.run) -> tuple[dict[str
 
 
 def close(socket: Path, run: Callable[..., Any]) -> None:
-    try:
+    with contextlib.suppress(OSError, subprocess.SubprocessError):  # why: else ControlPersist ends it
         run(["ssh", "-o", f"ControlPath={socket}", "-O", "exit", "pi"], capture_output=True, timeout=5)
-    except (OSError, subprocess.SubprocessError):
-        pass  # why: ControlPersist ends it
