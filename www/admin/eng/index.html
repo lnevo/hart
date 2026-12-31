@@ -2023,7 +2023,7 @@ function jobRows(id, per, def) {
   });
   const rows = def.rows.filter(r => !["Rule checks", "Repo checks", "Waiting for a GitHub computer"].includes(r[0]));
   const rest = def.rows.filter(r => r[0] === "Waiting for a GitHub computer");
-  const lead = "The rule checks and the repo checks run at the same time. Choosing the checks runs before them and the final answer after. Open a job to see its tasks.";
+  const lead = "Since 31 December 2026 one job chooses the checks, runs them and gives the answer. Before that these were separate jobs. Open a job to see its tasks.";
   const note = [def.note, after ? "The time of Repo checks is from the main copy; the other jobs and all tasks are timed on the checks of changes." : "", runs.length ? `Jobs and their tasks are timed over the same ${runs.length} runs, the newest in this time. Very short tasks are left out.` : "The feed holds no task times for these runs."].filter(Boolean).join(" ");
   return { rows: rows.concat(jobs, state.waits ? rest : []), note, top: lead };
 }
