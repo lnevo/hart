@@ -179,8 +179,8 @@ def check_alerts(repo: Path, pr: dict) -> None:
             f"'Fixes CodeQL alert: <number>' for each merges. {ask}"
         )
     own = open_alerts(repo, "code-scanning", SERIOUS, f"refs/pull/{pr['number']}/merge")
-    if own := [page for number, page in own.items() if number not in on_main]:
-        raise ShipError(f"CodeQL found a fault in PR #{pr['number']} ({', '.join(own)}): fix it there. {ask}")
+    if new := [page for number, page in own.items() if number not in on_main]:
+        raise ShipError(f"CodeQL found a fault in PR #{pr['number']} ({', '.join(new)}): fix it there. {ask}")
 
 
 def scan_main(repo: Path, body: str) -> str:
