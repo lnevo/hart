@@ -569,7 +569,7 @@
   }
 
   /* The golden gate's build steps in build order, [step, words]: the feed's golden-step-<step> series (lane T6a of
-     wiki/projects/timings.md; www/scripts/build_times_golden.py GOLDEN_STEPS holds the same list). */
+     wiki/projects/timings.md; www/scripts/build_times_series.csv holds the same list). */
   const GOLDEN_STEPS = [["publications", "publications"], ["site-data", "site data"], ["site", "the full site"],
     ["wiring-deck", "wiring deck"], ["lcos-signal-plan", "LCOS signal plan"], ["card-template", "card template"]];
   /* The page calls the golden gate the comparison with main. */

@@ -1,4 +1,4 @@
-"""The landing series and any number of test groups: wiki/projects/rerail.md, W7a."""
+"""The landing and CI time of a landed PR: wiki/projects/rerail.md, W7a."""
 
 import sys
 import tempfile
@@ -13,8 +13,11 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("www/scripts")
+hartlib.root.use("www/scripts/tests")
 import build_times_feed as feed  # noqa: E402
+import build_times_github as github  # noqa: E402
 import build_times_landing as landing  # noqa: E402
+from build_times_support import log_of, ready_of  # noqa: E402
 
 DAY = datetime.now(UTC).replace(hour=1, minute=0, second=0, microsecond=0) - timedelta(days=1)
 
@@ -130,23 +133,74 @@ class Landing(unittest.TestCase):
             self.assertEqual(landing.landing_series([pr], runs), [], (pr, runs))
 
 
-class Groups(unittest.TestCase):
-    def test_one_three_and_four_groups_are_full_runs_each_with_its_own_series(self) -> None:
-        for count in (1, 3, 4):
-            with self.subTest(count):
-                jobs = full_jobs(0, count)
-                self.assertEqual(feed.tag_run(jobs)[0], "full")
-                self.assertEqual(feed.main_tag(jobs), "ran")
-                measures = feed.pr_measures(run(1, 0), jobs)
-                self.assertEqual(measures["ci-pr-slowest-shard"], [[at(170), 50 + 10 * count]])
-                ids = [f"ci-shard-{n}" for n in range(1, count + 1)]
-                self.assertEqual([k for k in feed.job_points(jobs, at(170)) if k.startswith("ci-shard")], ids)
-                with mock.patch.object(feed, "safe_ci_series", return_value=feed.job_points(jobs, at(170))):
-                    built = feed.build(Path("/nonexistent"), 90, False, None)
-                labels = {s["id"]: s["label"] for s in built["series"]}
-                self.assertEqual(
-                    {k: v for k, v in labels.items() if "shard" in k}, {i: f"CI test group {i[-1]}" for i in ids}
-                )
+def row(stamp: str, step: str, secs: int, via: str) -> list[str]:
+    return [stamp, "ready", step, str(secs), "ok", "", via]
+
+
+class CiTime(unittest.TestCase):
+    def ci_time(self, lines: list[list[str]], checks: list[list], heads: dict | None = None) -> list[list]:
+        return landing.ci_time_series(ready_of(lines), landing.landed_prs(log_of(lines)), checks, heads or {})
+
+    def test_ci_time_is_the_final_ready_run_plus_the_last_green_github_run_of_a_landed_pr(self) -> None:
+        def ready(stamp: str, pr: int, path: str, gate: str) -> list[list[str]]:
+            out = [
+                row(stamp, s, 10, via="t")
+                for s in ("start", "commit", "merge", "checks", "tests", "push", "gate", "pr")
+            ]
+            out[6][5] = gate
+            out[7] += ["", "", "", f"pr={pr} path={path}"]
+            return out
+
+        rows = ready("2026-12-19T01:00:00Z", 12, "full", "built") + ready("2026-12-19T02:00:00Z", 12, "full", "hit")
+        rows += ready("2026-12-19T03:00:00Z", 13, "docs", "hit")
+        landed = ["2026-12-19T04:00:00Z", "land", "landed", "5", "ok", "", "wt", "", "", "", "pr=12"]
+        rows.append(landed)
+        ci = [
+            ["2026-12-19T01:30:00Z", 500, "full", "cold", 12, "aaa", "b"],
+            ["2026-12-19T02:30:00Z", 330, "full", "warm", 12, "bbb", "b"],
+            ["2026-12-19T03:30:00Z", 95, "docs", None, 13, "ccc", "b"],
+        ]
+        # why: PR 13 never landed (no land row) so it is not a point; PR 12 uses its last ready run (80 s) and last green run (330 s)
+        self.assertEqual(
+            self.ci_time(rows, ci), [["2026-12-19T02:30:00Z", 410, "full", "warm", 80, 330, 12, "hit", "full"]]
+        )
+
+    def test_ci_time_joins_a_merged_pr_run_whose_pull_requests_is_empty_by_branch_or_sha(self) -> None:
+        rows = [
+            row("2026-12-19T01:00:00Z", s, 10, via="t")
+            for s in ("start", "commit", "merge", "checks", "tests", "push", "gate", "pr")
+        ]
+        rows[7] += ["", "", "", "pr=12 path=full"]
+        rows.append(["2026-12-19T04:00:00Z", "land", "landed", "5", "ok", "", "wt", "", "", "", "pr=12"])
+        # why: GitHub empties pull_requests once the PR merges, so the point has no PR number, only the branch and sha
+        ci = [["2026-12-19T02:30:00Z", 330, "full", "warm", None, "bbb", "agent/x/topic"]]
+        self.assertEqual(self.ci_time(rows, ci), [])
+        by_branch = self.ci_time(rows, ci, {12: ("agent/x/topic", "zzz")})
+        by_sha = self.ci_time(rows, ci, {12: ("other", "bbb")})
+        self.assertEqual(by_branch, by_sha)
+        self.assertEqual(len(by_branch), 1)
+        self.assertEqual(by_branch[0][5], 330)
+        # why: a run still naming a different PR is not this PR's even on the same branch
+        other = [["2026-12-19T02:30:00Z", 330, "full", "warm", 99, "bbb", "agent/x/topic"]]
+        self.assertEqual(self.ci_time(rows, other, {12: ("agent/x/topic", "bbb")}), [])
+
+    def test_ci_time_gives_each_landed_pr_on_a_reused_branch_its_own_run(self) -> None:
+        steps = ("start", "commit", "merge", "checks", "tests", "push", "gate", "pr")
+        rows = []
+        for when, pr in (("2026-12-10T01:00:00Z", 100), ("2026-12-15T01:00:00Z", 200)):
+            group = [row(when, s, 10, via="t") for s in steps]
+            group[7] += ["", "", "", f"pr={pr} path=full"]
+            rows += group + [[when, "land", "landed", "5", "ok", "", "wt", "", "", "", f"pr={pr}"]]
+        # why: both runs are emptied of their PR number after the merge and carry the same branch; only the sha tells them apart
+        ci = [
+            ["2026-12-10T02:00:00Z", 300, "full", "warm", None, "aaa", "agent/x"],
+            ["2026-12-15T02:00:00Z", 400, "full", "warm", None, "bbb", "agent/x"],
+        ]
+        heads = {100: ("agent/x", "aaa"), 200: ("agent/x", "bbb")}
+        points = {p[6]: (p[0], p[5]) for p in self.ci_time(rows, ci, heads)}
+        self.assertEqual(points, {100: ("2026-12-10T02:00:00Z", 300), 200: ("2026-12-15T02:00:00Z", 400)})
+        # why: with no sha match the branch is the fallback, newest run
+        self.assertEqual(self.ci_time(rows[:9], ci, {100: ("agent/x", "zzz")})[0][5], 400)
 
 
 class Build(unittest.TestCase):
@@ -172,16 +226,19 @@ class Build(unittest.TestCase):
 
     def test_one_list_call_and_an_unreadable_github_keeps_the_points(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            out, log = Path(tmp) / "feed.json", Path(tmp) / "log.tsv"
+            log = Path(tmp) / "log.tsv"
             log.write_text(f"{at(900)}\tland\tlanded\t9\tok\t\twt\t\t\t\tpr=7\n", encoding="utf-8")
             asked: list[str] = []
-            with mock.patch.object(feed, "CACHE", Path(tmp) / "cache"), mock.patch.object(feed, "gh", self.fake(asked)):
-                built = feed.build(out, 2, True, log)
+            with (
+                mock.patch.object(github, "CACHE", Path(tmp) / "cache"),
+                mock.patch.object(github, "gh", self.fake(asked)),
+                mock.patch.multiple(feed.build_times_code, code_size=mock.DEFAULT, code_files=mock.DEFAULT),
+            ):
+                built = feed.build({}, 2, True, log)
                 self.assertEqual(sum("/pulls?" in a for a in asked), 1)
                 self.assertEqual([a for a in asked if "/pulls/7" in a], [])
-                out.write_text(feed.json.dumps(built), encoding="utf-8")
-                with mock.patch.object(feed, "gh", self.fake([], fail=True)):
-                    again = feed.build(out, 2, True, log)
+                with mock.patch.object(github, "gh", self.fake([], fail=True)):
+                    again = feed.build(built, 2, True, log)
         series = {s["id"]: s for s in built["series"]}
         self.assertEqual(series["landing"]["source"], "CI")
         self.assertEqual(series["landing"]["points"][0][:3], [at(1000), 1000, 7])
@@ -205,7 +262,7 @@ class ListCall(unittest.TestCase):
         return self.listed
 
     def ask(self, *runs: dict) -> list[int]:
-        found = landing.closed_prs(self.gh, "o/r", True, {r["id"]: r for r in runs}, self.cache)
+        found = landing.closed_prs(self.gh, "o/r", {r["id"]: r for r in runs}, self.cache)
         return [p["number"] for p in found]
 
     def main_run(self, number: int, sha: str) -> dict:
@@ -225,26 +282,6 @@ class ListCall(unittest.TestCase):
         self.assertEqual((self.ask(late), self.calls), ([7], 3))
         self.down, self.listed = False, [pull(8, merge="m2"), pull()]
         self.assertEqual((self.ask(late), self.ask(late), self.calls), ([8, 7], [8, 7], 4))
-
-
-class Ready(unittest.TestCase):
-    def rows(self) -> list[list[str]]:
-        def row(secs: int, step: str, took: int, runner: str = "ready") -> list[str]:
-            return [at(secs), runner, step, str(took), "ok", "", "wt", "", "", "", "run=r1"]
-
-        steps = ("start", "commit", "merge", "checks", "named-tests")
-        return [
-            *(row(n, s, 10) for n, s in enumerate(steps)),
-            row(20, "golden", 33, "ready-step"),
-            row(21, "tests", 40),
-            row(22, "push", 10),
-            row(23, "pr", 10),
-        ]
-
-    def test_ready_total_counts_the_named_tests_and_golden_is_the_ready_step_row(self) -> None:
-        got = feed.ready_series(self.rows())
-        self.assertEqual(got["ready-total"], [[at(23), 110]])
-        self.assertEqual(got["ready-golden"], [[at(20), 33]])
 
 
 if __name__ == "__main__":
