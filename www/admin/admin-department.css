@@ -1,0 +1,65 @@
+/* The report parts of the Superintendent and Transportation pages. Loaded after admin-office.css and before the
+   page's own <style>. */
+
+/* -- Night colours -- */
+html.night{
+  --paper:var(--hq-0e161e);--sheet:var(--hq-24313b);--cell:var(--hq-1c2730);--wash:var(--hq-0e1418);
+  --ink:var(--hq-e3eaef);--mute:var(--hq-98a8b5);--line:var(--hq-4a5f6e);--brand:var(--hq-9fd3e0);--link:var(--hq-63b6ca);
+  --rust:var(--hq-f0c055);--gold:var(--hq-f0c055);--ok:var(--hq-5dbb8a);--leather:var(--hq-1c2730);
+}
+
+/* -- Tables -- */
+.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;text-align:left}
+td,th{padding:.8em .65em;border-bottom:1px solid var(--line)}
+td{font-size:.94rem}
+tr:last-child td{border:0}
+tbody tr:hover{background:var(--cell)}
+
+/* -- Tiles and figures -- */
+.tiles{display:grid;grid-template-columns:repeat(var(--count,5),minmax(0,1fr));gap:10px}
+figure{margin:1em 0 0}
+figure svg{display:block;width:100%;height:110px;background:repeating-linear-gradient(0deg,var(--cell) 0 calc(25% - 1px),var(--line) 25%)}
+figcaption{display:flex;justify-content:space-between;font-size:.86em;color:var(--mute);margin:.5em 0;gap:.5em;flex-wrap:wrap}
+.trackway:after{content:'';position:absolute;left:50%;top:-4px;bottom:-4px;border-left:2px dashed var(--rust)}
+@media(max-width:920px){
+.tiles{grid-template-columns:repeat(2,1fr)}
+.tiles{display:block;columns:2;column-gap:10px}
+}
+
+/* -- Organisation tree -- */
+.tree{text-align:center;display:grid;gap:1em}
+.branch{display:flex;justify-content:center;flex-wrap:wrap;gap:.65em;position:relative}
+.branch+.branch:before{content:'';position:absolute;bottom:100%;height:1em;border-left:2px solid var(--line)}
+.tree .job{border-style:dashed}
+.tree .chief{background:var(--hq-0a3d4a);color:white;border-color:var(--hq-c99212)}
+.tree a.chief[aria-current]{color:var(--brand)}
+.directory{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+
+/* -- Grades and running rows -- */
+.grade .row b{font-size:1.07rem}
+.running .row{padding-block:13px}
+.running .late{color:var(--rust)}
+.grade .row b{border:3px double var(--ok);border-radius:50%;width:54px;text-align:center;line-height:1.9;font-family:Georgia}
+@media(min-width:761px){
+.desk .running .row{padding-block:.6em}
+}
+html.night .running .late{color:var(--hq-ef8a8a)}
+
+/* -- Banner, switch and layout -- */
+html[data-theme=dark] body>.mast{--nav-ink:var(--hq-eef1ed);--accent:var(--hq-efc376);--edge:var(--hq-6d8294);background:var(--hq-121e28)}
+.banner{display:flex;justify-content:space-between;align-items:center;gap:1em;flex-wrap:wrap;margin-bottom:1.3em}
+.switch{display:flex;flex-wrap:wrap;gap:0 1.4em;border-block:1px solid var(--line);margin-bottom:var(--gap)}
+.spread{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);align-items:stretch}
+.spread>*{min-width:0}
+.full{grid-column:1/-1}
+li{margin-bottom:.55em}
+code{overflow-wrap:anywhere}
+@media(max-width:920px){
+.spread{grid-template-columns:minmax(0,1fr)}
+.box{overflow-wrap:anywhere}
+.spread>.box{min-width:0}
+}
+
+/* -- Tiles and figures (later overrides) -- */
+.trackway{position:relative;min-width:260px;background:repeating-linear-gradient(90deg,var(--line) 0 1px,var(--cell) 1px 16.666%);height:1.1em}
