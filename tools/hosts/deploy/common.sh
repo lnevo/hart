@@ -347,7 +347,7 @@ pi_stop() {
 # running (CATS or PanelPro without a fresh watcher ready file, or a stale command file left in /tmp on the Pi) and
 # could still save, so the run stops, as on any
 # other failure; 3 (the owner holds the layout) keeps its exit. HART_DISCARD_PI_CHANGES=1 (the owner's say) and a dry
-# run skip it. The entry point and ship_pi.sh both call it; the second call finds PanelPro gone and passes.
+# run skip it. The entry point calls it once for its run (HART_PI_QUIT_DONE=1); ship_pi.sh run alone calls it itself.
 pi_quit_for_deploy() {
   [[ "$DRY_RUN" -eq 0 && "${HART_DISCARD_PI_CHANGES:-0}" != "1" ]] || return 0
   local rc=0

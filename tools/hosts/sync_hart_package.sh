@@ -177,7 +177,7 @@ fi
 
 # 3. JMRI on the Pi quit, then the Mac, then the Pi, then Windows (Windows is kept matching the Pi, so the Pi step runs
 # first). A JMRI on the Pi that cannot be quit stops the run here, before anything is installed or sent (common.sh).
-[[ "$DO_PI" -eq 0 ]] || { deploy_phase pi-quit; pi_quit_for_deploy; }
+[[ "$DO_PI" -eq 0 ]] || { deploy_phase pi-quit; pi_quit_for_deploy; export HART_PI_QUIT_DONE=1; }
 if [[ "$DO_MAC_WEB" -eq 1 && "$DRY_RUN" -eq 0 ]]; then
   deploy_phase mac
   bash "$DEPLOY_STEPS/ship_mac.sh"

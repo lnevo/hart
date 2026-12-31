@@ -39,12 +39,13 @@ def git(repo: Path, *args: str) -> str:
 
 
 class FakeGitHub:
-    """Answers the runs list, the one gh call ci_pass makes; the reply can be replaced, or set to an exception."""
+    """Answers the runs list and a run's jobs (none unless set); the reply can be replaced, or set to an exception."""
 
     def __init__(self, sha: str) -> None:
         self.sha = sha
         self.calls: list[list[str]] = []
         self.runs: dict[str, Any] = {"total_count": 1, "workflow_runs": [self.run()]}
+        self.jobs: dict[str, Any] = {"total_count": 0, "jobs": []}
         self.fail: dict[str, Exception] = {}
 
     def run(self, **over) -> dict:
@@ -64,7 +65,10 @@ class FakeGitHub:
     def __call__(self, args: list[str], timeout: int) -> str:
         self.calls.append(args)
         name = "/workflows/check.yml/runs"
-        if not next(a for a in args if a.startswith("repos/")).endswith(name):
+        path = next(a for a in args if a.startswith("repos/"))
+        if path.endswith(f"/actions/runs/{RUN_ID}/jobs"):
+            return json.dumps(self.jobs)
+        if not path.endswith(name):
             raise AssertionError(f"unexpected gh call: {args}")
         if name in self.fail:
             raise self.fail[name]

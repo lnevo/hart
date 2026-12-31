@@ -63,7 +63,7 @@ Merges origin/main (or open PR N's branch) into this worktree with `factory/ship
 
 `make land PR=N`
 
-Lands one PR, start to end; run it as a background command. The lead's command arms GitHub's auto-merge with origin/main's `factory/ship.py` (`factory/land/ship.py` fetches it), then waits for the merge and for main's push run. A draft whose check still runs waits for it first, up to an hour. It refuses a red main (unless `Fixes main red:`), a mixed PR, and a draft whose check failed. It never uses `--admin` or `--squash`. The wait ends with one of these codes (in the last line and `~/.cache/hart/land/N.result`):
+Lands one PR, start to end; run it as a background command. The lead's command arms GitHub's auto-merge with origin/main's `factory/ship.py` (`factory/land/ship.py` fetches it), then waits for the merge and for main's push run. A draft whose check still runs waits for it first, up to an hour. While main is red or has a serious CodeQL alert open, the first landing it stops gets the fix as a job (`main-red-<run>`, `codeql-<number>`), only that job's branch lands, and every other landing waits up to an hour and then lands by itself. It refuses a mixed PR, and a draft whose check failed. It never uses `--admin` or `--squash`. The wait ends with one of these codes (in the last line and `~/.cache/hart/land/N.result`):
 
 - 0: merged and main green (main checkout fast-forwarded, job done, website deployed)
 - 1: nothing merged

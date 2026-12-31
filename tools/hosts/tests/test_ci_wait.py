@@ -45,7 +45,8 @@ class WaitCase(GhRepoCase):
         real = self.gh.__call__
 
         def gh(args: list[str], timeout: int) -> str:
-            self.gh.runs = replies.pop(0) if len(replies) > 1 else replies[0]
+            if not args[3].endswith("/jobs"):
+                self.gh.runs = replies.pop(0) if len(replies) > 1 else replies[0]
             return real(args, timeout)
 
         self.ask = gh
@@ -77,6 +78,30 @@ class PiWaitTest(WaitCase):
         red, line, _, _ = self.wait()
         self.assertTrue(red)
         self.assertTrue(line.startswith("STOP: main is red: "), line)
+
+    def test_the_check_job_decides_while_the_run_goes_on(self) -> None:
+        for conclusion, red, says in (
+            ("success", False, "the check job of main's push run for"),
+            ("failure", True, "STOP: main is red: the check job of the push run"),
+            ("cancelled", True, "ended cancelled"),
+        ):
+            with self.subTest(conclusion=conclusion):
+                self.answers(PENDING)
+                self.gh.jobs = {
+                    "jobs": [
+                        {"name": "check", "status": "completed", "conclusion": conclusion},
+                        {"name": "pyenv-warm", "status": "in_progress", "conclusion": None},
+                    ]
+                }
+                got, line, _, clock = self.wait()
+                self.assertEqual((red, []), (got, clock.slept))
+                self.assertIn(says, line)
+
+    def test_a_check_job_still_going_is_waited_for(self) -> None:
+        self.answers(PENDING, {"conclusion": "failure"})
+        self.gh.jobs = {"jobs": [{"name": "check", "status": "in_progress", "conclusion": None}]}
+        red, _, _, clock = self.wait()
+        self.assertEqual((True, [ci_wait.POLL_SECONDS]), (red, clock.slept))
 
     def test_a_finished_run_is_not_waited_for(self) -> None:
         self.answers({})

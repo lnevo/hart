@@ -18,7 +18,8 @@ import site_wait
 NOT_BLOCKING = ci_pass.NOT_BLOCKING
 STOP = ci_pass.MAIN_RED
 WAIT_MINUTES = 30
-POLL_SECONDS = 20
+POLL_SECONDS = 5
+JOB = "check"
 NO_RUN_SECONDS = 90
 SAY_EVERY = 120
 
@@ -58,10 +59,12 @@ def wait_for_main(
         except ci_pass.CiPassError as e:
             return False, f"main red check: could not ask GitHub ({e}); {NOT_BLOCKING}"
         waited = clock.now() - start
-        if run is not None and run.status == "completed":
-            red, line = ci_pass.run_verdict(slug, sha, run)
+        job = None if run is None else ci_pass.finished_job(slug, run, JOB, gh)
+        if job is not None or (run is not None and run.status == "completed"):
+            red, line = ci_pass.run_verdict(slug, sha, job or run, f"the {JOB} job of " if job else "")
             if waited >= 1:
-                say(f"main red check: main's push run for {short} finished after {round(waited)} s of waiting")
+                what = f"the {JOB} job of main's" if job else "main's"
+                say(f"main red check: {what} push run for {short} finished after {round(waited)} s of waiting")
             return red, line
         if run is None and waited >= limits.no_run:
             # why: a push the workflow does not run for has no run to wait for; the deploy goes on as before
