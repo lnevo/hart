@@ -136,10 +136,11 @@ def render_about(text: str, data: dict, base: str = "../") -> str | None:
         heads.append(("more-title", data["more_title"]))
     if not heads:
         return new
-    links = "".join(f'<li><a href="#{i}">{esc(h)}</a></li>' for i, h in heads)
+    arrow = '<svg class="forward" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>'
+    links = "".join(f'<li><a href="#{i}">{esc(h)}{arrow}</a></li>' for i, h in heads)
     return new.replace(
-        '<nav class="jump" id="page-jump" aria-label="On this page" hidden></nav>',
-        f'<nav class="jump" id="page-jump" aria-label="On this page"><p class="jump-label">On this page</p><ul>{links}</ul></nav>',
+        '<nav class="contents" id="page-jump" aria-label="On this page" hidden></nav>',
+        f'<nav class="contents" id="page-jump" aria-label="On this page"><p class="jump-label">On this page</p><ul>{links}</ul></nav>',
         1,
     )
 

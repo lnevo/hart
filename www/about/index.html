@@ -23,7 +23,9 @@
       </div>
     </div>
     <div class="workbench">
-      <nav class="jump" id="page-jump" aria-label="On this page" hidden></nav>
+      <div class="pair">
+      <nav class="contents" id="page-jump" aria-label="On this page" hidden></nav>
+      <div>
       <div class="folio narrative">
         <div id="about-sections"><p class="muted">Loading…</p></div>
       </div>
@@ -31,6 +33,8 @@
         <h2 id="more-title"></h2>
         <div class="card-grid" id="more-grid"></div>
       </section>
+      </div>
+      </div>
     </div>
   </main>
   <footer class="site-footer" data-ops-footer></footer>
@@ -40,7 +44,7 @@
     function link(l) {
       return '<a href="' + esc(HARTOps.base() + l.href) + '">' + esc(l.label) + "</a>";
     }
-    // Each h2 takes an id of its words (about-<slug>); the jump list under the lede links to them.
+    // Each h2 takes an id of its words (about-<slug>); the list beside the text links to them.
     function slug(t) {
       return "about-" + String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     }
@@ -80,7 +84,7 @@
         if (data.more_title) heads.push(["more-title", data.more_title]);
         var nav = document.getElementById("page-jump");
         nav.innerHTML = '<p class="jump-label">On this page</p><ul>' + heads.map(function (h) {
-          return '<li><a href="#' + h[0] + '">' + esc(h[1]) + "</a></li>";
+          return '<li><a href="#' + h[0] + '">' + esc(h[1]) + '<svg class="forward" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a></li>';
         }).join("") + "</ul>";
         nav.hidden = !heads.length;
         document.getElementById("more-grid").innerHTML = more
