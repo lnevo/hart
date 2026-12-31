@@ -672,8 +672,8 @@
    "sub": "bumper",
    "label": "",
    "xy": [
-    83.98,
-    3688.7
+    84.0,
+    3630.0
    ]
   },
   "END:EB415": {
@@ -681,8 +681,8 @@
    "sub": "bumper",
    "label": "",
    "xy": [
-    113.11,
-    3689.63
+    113.14,
+    3630.0
    ]
   },
   "END:EB421": {
@@ -831,7 +831,7 @@
    "v": "END:EB418",
    "vp": "E",
    "names": [],
-   "cm": 273.2,
+   "cm": 260.7,
    "link": false,
    "main": false,
    "district": "K.02.0 SL Track",
@@ -844,7 +844,7 @@
    "v": "END:EB415",
    "vp": "E",
    "names": [],
-   "cm": 273.8,
+   "cm": 261.1,
    "link": false,
    "main": false,
    "district": "K.02.0 SL Track",

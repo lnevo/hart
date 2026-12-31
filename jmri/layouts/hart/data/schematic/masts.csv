@@ -1,13 +1,13 @@
 level,mast,cp,switch,facing,protects,dir,leg,system_name,head_system_names,device_system_name,toward,run,names,edge_cm,cm_from_toward,schematic_edge,schematic_toward_node
 1,Bumper EH-1,st:engine-house,,Track EH-1,,west,,IF$vsm:basic:one-low($1005),,IF$vsm:basic:one-low($1005),11,11;,EH-1,130.3,130.3,e35,TOL34512
-1,Bumper W-1,st:brick,,Track W-1,,east,,IF$vsm:basic:one-low($1001),,IF$vsm:basic:one-low($1001),3,3;,W-1,267.2,267.2,e7,TOL33902
+1,Bumper W-1,st:brick,,Track W-1,,east,,IF$vsm:basic:one-low($1001),,IF$vsm:basic:one-low($1001),3,3;,W-1,255.0,255.0,e7,TOL33902
 1,Bumper EH-2,st:engine-house,,Track EH-2,,west,,IF$vsm:basic:one-low($1006),,IF$vsm:basic:one-low($1006),9,9;,EH-2,77.0,77.0,e33,TOL34513
-1,Bumper W-2,st:brick,,Track W-2,,east,,IF$vsm:basic:one-low($1002),,IF$vsm:basic:one-low($1002),3,3;,W-2,267.7,267.7,e8,TOL33902
+1,Bumper W-2,st:brick,,Track W-2,,east,,IF$vsm:basic:one-low($1002),,IF$vsm:basic:one-low($1002),3,3;,W-2,255.3,255.3,e8,TOL33902
 1,Mast 2L,st:brick,1,Track Brick-Plane,OS Switch 1,west,,IF$shsm:basic:one-searchlight(IH:HART:C1:2L),IH:HART:C1:2L=Head 2L,IF$shsm:basic:one-searchlight(IH:HART:C1:2L),1,1;5,Brick-Plane,181.9,0.0,e28,TOL34067
 1,Mast 2R,st:brick,1,Track Main West,OS Switch 1,east,,IF$shsm:basic:two-searchlight(IH:HART:C1:2R_Top)(IH:HART:C1:2R_Bottom),IH:HART:C1:2R_Top=Head 2R Top;IH:HART:C1:2R_Bottom=Head 2R Bottom,IF$shsm:basic:two-searchlight(IH:HART:C1:2R_Top)(IH:HART:C1:2R_Bottom),1,1;23,Main West,586.7,0.0,e16,TOL34067
 1,Bumper EH-3,st:engine-house,,Track EH-3,,west,,IF$vsm:basic:one-low($1007),,IF$vsm:basic:one-low($1007),9,9;,EH-3,76.5,76.5,e34,TOL34513
-1,Mast 4LA,st:brick,3,Track W-1,OS Switch 3,west,,IF$shsm:basic:one-low(IH:HART:C1:4LA),IH:HART:C1:4LA=Head 4LA,IF$shsm:basic:one-low(IH:HART:C1:4LA),3,3;,W-1,267.2,0.0,e7,TOL33902
-1,Mast 4LB,st:brick,3,Track W-2,OS Switch 3,west,,IF$shsm:basic:one-low(IH:HART:C1:4LB),IH:HART:C1:4LB=Head 4LB,IF$shsm:basic:one-low(IH:HART:C1:4LB),3,3;,W-2,267.7,0.0,e8,TOL33902
+1,Mast 4LA,st:brick,3,Track W-1,OS Switch 3,west,,IF$shsm:basic:one-low(IH:HART:C1:4LA),IH:HART:C1:4LA=Head 4LA,IF$shsm:basic:one-low(IH:HART:C1:4LA),3,3;,W-1,255.0,0.0,e7,TOL33902
+1,Mast 4LB,st:brick,3,Track W-2,OS Switch 3,west,,IF$shsm:basic:one-low(IH:HART:C1:4LB),IH:HART:C1:4LB=Head 4LB,IF$shsm:basic:one-low(IH:HART:C1:4LB),3,3;,W-2,255.3,0.0,e8,TOL33902
 1,Mast 6LA,st:plane,5,Track Scale,OS Switch 5,west,,IF$shsm:basic:one-searchlight(IH:HART:C1:6LA),IH:HART:C1:6LA=Head 6LA,IF$shsm:basic:one-searchlight(IH:HART:C1:6LA),5,5;7,Scale,401.3,0.0,e29,TOL34057
 1,Mast 6LB,st:plane,5,Track East Ext,OS Switch 5,west,,IF$shsm:basic:one-searchlight(IH432),IH432=Head 6LB,IF$shsm:basic:one-searchlight(IH432),5,5;7,East Ext,392.7,0.0,e0,TOL34057
 1,Mast 6R,st:plane,5,Track Brick-Plane,OS Switch 5,east,,IF$shsm:basic:two-searchlight(IH:HART:C1:6R_Top)(IH:HART:C1:6R_Bottom),IH:HART:C1:6R_Top=Head 6R Top;IH:HART:C1:6R_Bottom=Head 6R Bottom,IF$shsm:basic:two-searchlight(IH:HART:C1:6R_Top)(IH:HART:C1:6R_Bottom),5,5;1,Brick-Plane,181.9,0.0,e28,TOL34057

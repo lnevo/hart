@@ -10,7 +10,7 @@ distances and train length checks. JMRI stores them in millimetres in the block
 `length` attribute of `output/tables.xml`, and `--check` fails if the two disagree
 (`./factory/check.sh` runs it).
 
-**Plan in** is the block's length in the AnyRail plan 5.6J, written by
+**Plan in** is the block's length in the AnyRail plan 5.6K, written by
 `jmri/build/schematic/plan_lengths.py` into `block_lengths.csv`: a track block's run between the turnout ends,
 an OS block its turnout's product length from the points to the frog end. The
 schematic, the Layout Editor panel and the signal rules use it alone.
@@ -24,8 +24,8 @@ Speed matching and the Dispatcher take it.
 
 | Block | Occupancy sensor | Plan in | Measured in | Source | JMRI mm | Note |
 |---|---|---|---|---|---|---|
-| Track W-1 | Block 4-4 | 105.2 |  | plan | 2672.1 |  |
-| Track W-2 | Block 4-3 | 105.4 |  | plan | 2677.2 |  |
+| Track W-1 | Block 4-4 | 100.4 |  | plan | 2550.2 |  |
+| Track W-2 | Block 4-3 | 100.5 |  | plan | 2552.7 |  |
 | Track Brick-Plane | Block 4-6 | 71.6 | 58.1 | timed | 1475.7 | timed share of the AnyRail 5.3b loop, pinned to the plan turnouts either side; +-0.5 in over 33 laps |
 | Track East Lead | Block 1-7 | 107.9 | 103.6 | timed | 2631.4 | timed share of the AnyRail 5.3b loop, pinned to the plan turnouts either side; +-1.4 in over 33 laps; the whole detector |
 | Track Main West | Block 2-1 | 231 | 217.3 | timed | 5519.4 | timed share of the AnyRail 5.3b loop, pinned to the plan turnouts either side; +-1.1 in over 33 laps |
@@ -44,8 +44,8 @@ Speed matching and the Dispatcher take it.
 | Track EH-1 | Block 13-7 | 51.3 |  | plan | 1303.0 |  |
 | Track EH-2 | Block 13-6 | 30.3 |  | plan | 769.6 |  |
 | Track EH-3 | Block 13-5 | 30.1 |  | plan | 764.5 |  |
-| Track Helix Outer | BS Helix Outer | 956.7 |  | plan | 24300.2 | AnyRail 5.6J: the whole helix run, Switch 39 to Switch 101; its detector covers all of it (owner, 2026-11-20). The schematic draws staging's share, 689.0 in up to the -5 cm cut; one block, detector Block 41-2 |
-| Track Helix Inner | BS Helix Inner | 972.9 |  | plan | 24711.7 | AnyRail 5.6J: the whole helix run, Switch 37 to Switch 125; its detector covers all of it (owner, 2026-11-20). The schematic draws staging's share, 644.6 in up to the -5 cm cut; one block, detector Block 41-1 |
+| Track Helix Outer | BS Helix Outer | 956.7 |  | plan | 24300.2 | AnyRail 5.6K: the whole helix run, Switch 39 to Switch 101; its detector covers all of it (owner, 2026-11-20). The schematic draws staging's share, 689.0 in up to the -5 cm cut; one block, detector Block 41-2 |
+| Track Helix Inner | BS Helix Inner | 972.9 |  | plan | 24711.7 | AnyRail 5.6K: the whole helix run, Switch 37 to Switch 125; its detector covers all of it (owner, 2026-11-20). The schematic draws staging's share, 644.6 in up to the -5 cm cut; one block, detector Block 41-1 |
 | Track 1-3 at 1 | Block 4-2 | 5 |  | plan | 127.0 | staging, the plan's length; a part of OS Switch 1, on its detector |
 | Track 1-3 at 3 | Block 4-1 | 5 |  | plan | 127.0 | staging, the plan's length; a part of OS Switch 3, on its detector |
 | Track 9-11 | Block 13-8 | 10.3 |  | plan | 261.6 | staging, the plan's length; a part of OS Switch 9, on its detector |

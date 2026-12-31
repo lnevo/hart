@@ -53,7 +53,7 @@
     "names": [
      "W-1"
     ],
-    "edge_cm": 267.2,
+    "edge_cm": 255.0,
     "cm_from_toward": 0.0,
     "dir": "west",
     "kind": "planned",
@@ -72,7 +72,7 @@
     "names": [
      "W-2"
     ],
-    "edge_cm": 267.7,
+    "edge_cm": 255.3,
     "cm_from_toward": 0.0,
     "dir": "west",
     "kind": "planned",
@@ -549,8 +549,8 @@
     "names": [
      "W-1"
     ],
-    "edge_cm": 267.2,
-    "cm_from_toward": 267.2,
+    "edge_cm": 255.0,
+    "cm_from_toward": 255.0,
     "dir": "east",
     "kind": "virtual",
     "heads": 1,
@@ -568,8 +568,8 @@
     "names": [
      "W-2"
     ],
-    "edge_cm": 267.7,
-    "cm_from_toward": 267.7,
+    "edge_cm": 255.3,
+    "cm_from_toward": 255.3,
     "dir": "east",
     "kind": "virtual",
     "heads": 1,

@@ -260,7 +260,7 @@ class BumperNameTest(unittest.TestCase):
 
 class CommittedTest(unittest.TestCase):
     def test_the_committed_file(self):
-        """One row per visible main or upper mast in the released tables (18 on plan 5.6J), by system
+        """One row per visible main or upper mast in the released tables (18 on plan 5.6K), by system
         name, and the virtual masts (14); the lower level's 30 in the same file."""
         from hartlib.layout import tables
 

@@ -1,5 +1,5 @@
 """jmri/build/anyrail/levels_svg.py: how a part gets its level, how a helix is drawn and each symbol, on made-up parts; and,
-where the owner's plan 5.6J is on this machine (never in CI), that the committed drawings are what it gives and the
+where the owner's plan 5.6K is on this machine (never in CI), that the committed drawings are what it gives and the
 counts agree with the plan's own parts."""
 
 import json
@@ -188,7 +188,7 @@ class Symbols(unittest.TestCase):
 
     def test_the_plan_version_is_read_from_the_file_name(self) -> None:
         self.assertEqual(L.plan_version("/x/Lee Nevo Design Version 5.3c.any"), "5.3c")
-        self.assertEqual(L.plan_version("/x/HART-56J-Track-noLegacy.any"), "5.6J")
+        self.assertEqual(L.plan_version("/x/HART-56K-Track-noLegacy.any"), "5.6K")
         with self.assertRaisesRegex(L.LevelsError, "no 'Version"):
             L.plan_version("/x/plan.any")
 
@@ -286,8 +286,8 @@ class Cli(unittest.TestCase):
         self.assertEqual(got.stdout.strip(), "False")
 
 
-@unittest.skipUnless(PLAN.exists(), "the owner's plan 5.6J is not on this machine")
-class Plan56J(unittest.TestCase):
+@unittest.skipUnless(PLAN.exists(), "the owner's plan 5.6K is not on this machine")
+class Plan56K(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.files = L.build(PLAN)
