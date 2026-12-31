@@ -38,21 +38,16 @@ CLEAR_ENV = (
 )
 
 # A stub ssh that answers drop_job.sh's tests from files in $FAKE_PI (a folder standing for the Pi's /tmp) and
-# logs every command; a stub scp that copies into $FAKE_PI. Neither opens a connection.
+# logs every command; a stub scp that fails. Neither opens a connection.
 SSH = r"""#!/bin/bash
 while [[ "$1" == -o ]]; do shift 2; done
 host="$1"; shift
 echo "$host $*" >> "$FAKE_PI/ssh.log"
 cmd="${*//\/tmp\//$FAKE_PI/}"
-if [[ "$cmd" == *"jmri_cmd.py.tmp"*"jmri_cmd.py" ]]; then mv "$FAKE_PI/jmri_cmd.py.tmp" "$FAKE_PI/jmri_cmd.py"
-  echo started > "$FAKE_PI/jmri_cmd.out"; exit 0; fi
+if [[ "$cmd" == *"jmri_cmd.py.tmp"*"jmri_cmd.py"* ]]; then echo started > "$FAKE_PI/jmri_cmd.out"; fi
 eval "$cmd"
 """
-SCP = r"""#!/bin/bash
-args=(); for a in "$@"; do [[ "$a" == -q ]] && continue; args+=("$a"); done
-while [[ "${args[0]}" == -o ]]; do args=("${args[@]:2}"); done
-dest="${args[1]#*:}"; cp "${args[0]}" "${dest//\/tmp\//$FAKE_PI/}"
-"""
+SCP = "#!/bin/bash\nexit 1\n"
 
 
 class Base(unittest.TestCase):

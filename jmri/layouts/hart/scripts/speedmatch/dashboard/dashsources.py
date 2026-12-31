@@ -103,18 +103,23 @@ def parse_listing(listing: str) -> tuple[float | None, list[tuple[str, int]]]:
     return now, files
 
 
-class SshSource:
+class LogSource:
     mode = "live"
 
-    def __init__(self, fetch: Fetch) -> None:
-        self.fetch = fetch
+    def __init__(self) -> None:
         self.offsets: dict[str, int] = {}  # path -> bytes consumed
         self.carry: dict[str, bytes] = {}  # path -> partial last line
         self.listed: list[str] = []
 
+    def listing(self) -> tuple[float | None, list[tuple[str, int]]]:
+        raise NotImplementedError
+
+    def tail(self, path: str, offset: int) -> bytes:
+        raise NotImplementedError
+
     def poll(self, store: state.Store) -> tuple[bool, str | None]:
         try:
-            now, files = parse_listing(self.fetch(list_cmd()).decode("utf-8", "replace"))
+            now, files = self.listing()
             if now is not None:
                 store.pi_clock = (now, state.clock())
             self.listed = [p for p, _ in files]  # the newest MAX_FILES logs, as listed this poll
@@ -135,7 +140,7 @@ class SshSource:
         if size == off:
             self.offsets.setdefault(path, off)
             return
-        data = self.fetch(tail_cmd(path, off))
+        data = self.tail(path, off)
         self.offsets[path] = off + len(data)
         text = self.carry.pop(path, b"") + data
         body, nl, rest = text.rpartition(b"\n")
@@ -145,6 +150,43 @@ class SshSource:
         self.carry[path] = rest
         for ln in body.decode("utf-8", "replace").splitlines():
             store.feed(path, ln)
+
+
+class SshSource(LogSource):
+    def __init__(self, fetch: Fetch) -> None:
+        super().__init__()
+        self.fetch = fetch
+
+    def listing(self) -> tuple[float | None, list[tuple[str, int]]]:
+        return parse_listing(self.fetch(list_cmd()).decode("utf-8", "replace"))
+
+    def tail(self, path: str, offset: int) -> bytes:
+        return self.fetch(tail_cmd(path, offset))
+
+
+class LocalSource(LogSource):
+    """The same logs read in a folder of this machine (the Pi's publisher), with no shell."""
+
+    def __init__(self, folder: str | Path = "/tmp") -> None:
+        super().__init__()
+        self.folder = str(folder)
+
+    def listing(self) -> tuple[float | None, list[tuple[str, int]]]:
+        found = []
+        with os.scandir(self.folder) as entries:
+            for e in entries:
+                if e.name.endswith(".log") and e.name.startswith(tuple(p + "_" for p in PATTERNS)):
+                    try:
+                        st = e.stat()
+                    except FileNotFoundError:
+                        continue
+                    found.append((-st.st_mtime_ns, e.path, st.st_size))
+        return float(int(time.time())), [(path, size) for _, path, size in sorted(found)[:MAX_FILES]]
+
+    def tail(self, path: str, offset: int) -> bytes:
+        with open(path, "rb") as fh:
+            fh.seek(offset)
+            return fh.read()
 
 
 # ---------------------------------------------------------------- replay and demo

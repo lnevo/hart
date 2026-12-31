@@ -59,10 +59,10 @@ push_rsync() {
 }
 
 # The gate ran before this step: a Store or an Operations save made since then would be replaced (R1). So JMRI on the
-# Pi is quit first, before anything is sent (pi_quit_for_deploy: run alone, this is the first quit; after the entry
-# point's it finds PanelPro gone), then the package is sent, then the Pi's files are asked about once and pulled if
-# they changed, then the apply. A stop removes the drop (on_exit); PanelPro quit for this deploy comes back.
-pi_quit_for_deploy
+# Pi is quit first, before anything is sent (pi_quit_for_deploy; the entry point has done it already and exports
+# HART_PI_QUIT_DONE=1), then the package is sent, then the Pi's files are asked about once and pulled if they changed,
+# then the apply. A stop removes the drop (on_exit); PanelPro quit for this deploy comes back.
+[[ "${HART_PI_QUIT_DONE:-0}" == 1 ]] || pi_quit_for_deploy
 
 echo "Deploy → Pi ($PI_HOST) via rsync..."
 # Each phase is a row in the step-timings log (deploy_phase, timing.sh) in a run that holds the deploy lock.

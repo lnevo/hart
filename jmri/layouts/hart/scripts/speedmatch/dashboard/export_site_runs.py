@@ -192,6 +192,12 @@ def apply_frame(prev, d):
     return cur
 
 
+def began(t0, t_last, place):
+    """A run's place in the order runs began: by its time, else after every other; ties by place."""
+    t = t0 if t0 is not None else t_last
+    return (t if t is not None else float("inf"), place)
+
+
 def run_view(store, log, reference, note=None, moment=RECORDED):
     """(snapshot, index entry) for one run already fed into store. log.rid is the store's id (a log
     name, or a path on the Pi); log.lines are the log's lines. The snapshot is what the live page
@@ -211,13 +217,12 @@ def run_view(store, log, reference, note=None, moment=RECORDED):
     # go by the order the store met the logs.
     order = {r: i for i, r in enumerate(store.order)}
 
-    def began(r):
-        t = r["t0"] if r["t0"] is not None else r["t_last"]
-        return (t if t is not None else float("inf"), order.get(r["id"], 0))
+    def place(r):
+        return began(r["t0"], r["t_last"], order.get(r["id"], 0))
 
-    upto = began(focus)
+    upto = place(focus)
     snap["runs"] = [
-        r for r in snap["runs"] if r is focus or (began(r) <= upto and state.kind_of_log(Path(r["id"]).name) in PUBLISH)
+        r for r in snap["runs"] if r is focus or (place(r) <= upto and state.kind_of_log(Path(r["id"]).name) in PUBLISH)
     ]
     for r in snap["runs"]:
         r["photo"] = r["model"] = None
