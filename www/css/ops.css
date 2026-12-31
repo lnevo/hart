@@ -1867,9 +1867,6 @@ main:not(.full-bleed) .btn-ghost:hover {
   width: 100%;
 }
 
-/* Leave room so detail stays on-screen under the map.
-   Do not use flex justify-content:center here — it clips the left/top
-   overflow so you cannot scroll to the start of a wide map. */
 /* The frame takes the map's own shape (layout-explorer.js sets it from the image; 3780 x 2055 until then), as large as the
    window allows while the toolbar stays in view. A grid with auto margins centres the map at Fit and
    falls back to the top-left corner once it is larger than the frame, so nothing is clipped. */
@@ -1882,7 +1879,7 @@ main:not(.full-bleed) .btn-ghost:hover {
   display: grid;
   width: 100%;
   aspect-ratio: 3780 / 2055;
-  max-height: calc(100vh - 20rem);
+  max-height: calc(100vh - 16rem);
   min-height: 16rem;
   cursor: grab;
 }
@@ -1972,41 +1969,64 @@ main:not(.full-bleed) .btn-ghost:hover {
   height: auto;
 }
 
-.detail-below {
-  margin: 0.85rem 0 1.5rem;
+/* What the clicked switch or mast is: a slim bar over the map that stays under the site header while the map scrolls. Its
+   height is fixed, so the map does not move under the pointer from one click to the next. */
+.map-detail {
+  position: sticky;
+  top: var(--mast);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem 1.5rem;
+  height: 4.25rem;
+  overflow: auto;
+  padding: 0.4rem 1rem;
   background: var(--card);
   border: 1px solid var(--rule);
-  padding: 0.9rem 1.1rem 1.1rem;
-  box-shadow: var(--shadow);
-  min-height: 5.5rem;
+  border-left: 4px solid var(--accent);
+  border-bottom: 0;
 }
 
-.detail-below h2 {
+.map-detail h2 {
+  flex: none;
   font-family: var(--font-display);
   font-size: 1.35rem;
-  margin: 0 0 0.55rem;
+  margin: 0;
   color: var(--brand);
 }
 
-.detail-below dl {
+.map-detail dl {
+  flex: 1;
+  min-width: 0;
   margin: 0;
-  display: grid;
-  grid-template-columns: 8rem 1fr;
-  gap: 0.3rem 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 1.5rem;
   font-size: 0.92rem;
+  line-height: 1.35;
 }
 
-.detail-below dt {
-  color: var(--muted);
+.map-detail dl > div {
+  display: flex;
+  gap: 0.4rem;
 }
 
-.detail-below dd {
+.map-detail dt {
+  color: var(--ink-soft);
+}
+
+.map-detail dd {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
-.detail-below .empty {
+.map-detail > a {
+  flex: none;
+}
+
+.map-detail .empty {
   margin: 0;
-  color: var(--muted);
+  color: var(--ink-soft);
 }
 
 .layout-workspace-3 {
@@ -4828,6 +4848,26 @@ html.zoomer-open body {
   /* A dot at the map's edge reaches 20px past it; the gap keeps that clear of the zoom buttons above. */
   .explorer-page .toolbar {
     margin-bottom: 1.5rem;
+  }
+
+  .map-detail {
+    flex-wrap: wrap;
+    align-content: center;
+    justify-content: space-between;
+    gap: 0.1rem 1rem;
+    height: 8.25rem;
+    padding: 0.4rem 0.75rem;
+  }
+
+  .map-detail h2 {
+    font-size: 1.2rem;
+  }
+
+  .map-detail dl {
+    order: 1;
+    flex-basis: 100%;
+    gap: 0 1rem;
+    font-size: 0.875rem;
   }
 
   /* The control-point menu: a labelled select with a 40px target, and a line saying what the map now shows. */

@@ -38,14 +38,9 @@
   var base = HARTOps.base;
   var esc = HARTOps.esc;
 
+  // One fact of the panel; a fact the device does not have takes no room.
   function row(k, v) {
-    return (
-      "<dt>" +
-      esc(k) +
-      "</dt><dd>" +
-      esc(String(v == null || v === "" ? "—" : v)) +
-      "</dd>"
-    );
+    return v == null || v === "" ? "" : "<div><dt>" + esc(k) + "</dt><dd>" + esc(String(v)) + "</dd></div>";
   }
 
   function showDetail(item) {
@@ -60,18 +55,17 @@
       "<h2>" +
       esc(item.publicName || item.systemName) +
       "</h2><dl>" +
-      row("Kind", item.kind) +
-      row("System", item.systemName) +
+      row("System", item.systemName === item.publicName ? "" : item.systemName) +
       row("Control point", (item.cp || "").split(";").filter(Boolean).join(", ")) +
-      row("Hardware", item.hardware) +
+      row("Hardware", item.hardware === item.publicName ? "" : item.hardware) +
       row("MQTT", item.mqtt) +
       row("Block", item.block) +
       row("Notes", item.comment) +
-      '</dl><p><a href="' +
+      '</dl><a href="' +
       base() +
       "roster/index.html#" +
       encodeURIComponent(item.id) +
-      '">Open in device viewer →</a></p>';
+      '">Open in device viewer →</a>';
   }
 
   function matches(item) {
