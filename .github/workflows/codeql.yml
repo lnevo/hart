@@ -3,7 +3,8 @@
 # Same languages and the same default query suite as the default setup. It runs on a pull request into main only when a
 # file CodeQL reads changed (code, the inline scripts in HTML, the workflows themselves), and once a day on main. A push
 # to main does not run it: the pull request's run scanned the same code. A superseded pull request run is cancelled.
-# Not a required check: main's only required status is `check`, so a skipped run holds nothing up. To switch over, turn the default setup off first
+# Not a required check: main's only required status is `check`, so a skipped run holds nothing up;
+# make land refuses to merge while a serious alert is open (check_alerts in factory/ship_merge.py). To switch over, turn the default setup off first
 # (Settings > Code security > CodeQL analysis > Switch to advanced, or
 # `gh api -X PATCH repos/lnevo/hart/code-scanning/default-setup -f state=not-configured`): GitHub refuses a SARIF
 # upload from this workflow while the default setup is on.
@@ -22,6 +23,7 @@ on:
       - ".github/actions/**"
   schedule:
     - cron: "41 5 * * *"
+  workflow_dispatch: # why: make land starts it after a PR that fixes an alert (scan_main in factory/ship_merge.py)
 permissions:
   contents: read
 concurrency:

@@ -190,7 +190,7 @@ def security_alerts(run: Run = run_cmd) -> list[Notice]:
         if done.returncode != 0:
             raise RuntimeError(f"gh api {kind}: {done.stderr.strip() or done.returncode}")
         for number, url, what in (line.split(" ", 2) for line in done.stdout.splitlines()):
-            text = f"GitHub {kind} alert {number} is open: {what}. {url} Fix it, or dismiss it with the reason."
+            text = f"GitHub {kind} alert {number} is open: {what}. {url} Fix it, or dismiss it with the owner's word and the reason."
             found.append(Notice("security-alert", f"security-alert:{kind}:{number}", text))
     return found
 
