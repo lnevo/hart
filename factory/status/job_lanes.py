@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import subprocess
 import sys
 from collections.abc import Collection, Mapping
@@ -201,10 +202,10 @@ def build_projects(
             builder.branch_lane.setdefault(branch, (unowned.ID, ""))
     for ev in evs:
         builder.add_event(ev)
+    ids = functools.cache(lambda p: {lid.casefold(): lid for lid in lane_whats(pages.get(p) or archived.get(p, ""))})
     open_pr: dict[str, set[str]] = {}
     for (pid, loose), group in groups.items():
-        ids = {lid.casefold(): lid for lid in lane_whats(pages.get(pid) or archived.get(pid, ""))}
-        lid = ids.get(loose, group.name) or f"U-{group.prs[0]['number'] if group.prs else loose}"
+        lid = ids(pid).get(loose, group.name) or f"U-{group.prs[0]['number'] if group.prs else loose}"
         ln = Lane(lid)
         if fill(ln, group, jobs, now):
             open_pr.setdefault(pid, set()).add(lid)

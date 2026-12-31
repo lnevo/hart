@@ -1,7 +1,7 @@
 #!/usr/bin/env hart-python
 """Build the status portal (ADR-040 amendment of 2026-11-30) into one folder, ready for `deploy_hartrailroad.sh --portal` to copy to status/.
 
-  OUT/index.html, work/, net/, shared/   the pages, from origin/main's factory/status/site/ (--from-checkout: this checkout)
+  OUT/index.html, work/, net/, shared/   the pages, from factory/status/site/ beside the code that runs
   OUT/data/work.json                     factory/status/work.py: projects, lanes, PRs, deploys, host load
   OUT/data/cards.json                    scores.json on origin/main and the nightly results, with the cutoffs; cards-detail.json: cards_read.py
   OUT/data/netdata.json                  the network project's file, as it wrote it ($HART_NETDATA, default below)
@@ -108,15 +108,6 @@ def github_verdict() -> None:
         gh_gate.probe()
 
 
-def pages(out: Path, from_checkout: bool) -> None:
-    if from_checkout:
-        shutil.copytree(REPO / SITE, out, dirs_exist_ok=True)
-        return
-    tar = git("archive", "--format=tar", f"{REF}:{SITE}", binary=True)
-    with tarfile.open(fileobj=io.BytesIO(tar)) as t:
-        t.extractall(out, filter="data")
-
-
 def read(path: str, from_checkout: bool) -> str:
     return (REPO / path).read_text(encoding="utf-8") if from_checkout else git_batch.shared(REPO, REF).read(path)
 
@@ -133,19 +124,12 @@ def cards(scores_text: str, built: str, lines: cards_read.Lines = ()) -> dict[st
     return data
 
 
-def write(dest: Path, obj: Any) -> None:
-    tmp = dest.with_suffix(".tmp")
-    tmp.write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    os.replace(tmp, dest)
-
-
-def portal_notice(work_json: Path) -> list[str]:
+def portal_notice(work_data: dict[str, Any]) -> list[str]:
     try:
-        data = json.loads(work_json.read_text(encoding="utf-8"))
         import owner_notify
 
         # why: the stamp owner_notify.py check reads to raise portal-stale
-        return owner_notify.after_build(data.get("github") is True, work.events.now())
+        return owner_notify.after_build(work_data["github"], work.events.now())
     # why: the notice is a side job (another lane's module); the portal still builds
     except (Exception, SystemExit) as e:
         return [f"owner notice not checked: {e}"]
@@ -173,19 +157,19 @@ def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: 
     sign_in_job = pool.submit(sign_in.read)
     unsaved_job = pool.submit(headquarters.pi_unsaved, REPO)
     with steps.step("pages"):
-        pages(out, from_checkout)
+        shutil.copytree(CODE / SITE, out, dirs_exist_ok=True)
     with steps.step("work"):
-        work.main([str(data / "work.json")] + ([] if sample else ["--no-sample"]))
+        work_data = work.run(data / "work.json", sample)
     if sample:  # why: only cron's minute build samples; a scratch or preview build raises no owner notice
         with steps.step("owner_notice"):
-            warnings += portal_notice(data / "work.json")
+            warnings += portal_notice(work_data)
     with steps.step("cards"):
         scores, warnings_cards = cards_and_history(data, built, from_checkout)
     warnings += warnings_cards
     with steps.step("summary"):
-        warnings += summary_json(data, scores)
+        warnings += summary_json(data, work_data, scores)
     with steps.step("news"):
-        warnings += news_json(data, from_checkout)
+        warnings += news_json(data, work_data, from_checkout)
     with steps.step("headquarters"):
         warnings += headquarters_json(
             data, from_checkout, pools_job.result(), sign_in_job.result(), unsaved_job.result()
@@ -257,7 +241,7 @@ def headquarters_json(
     report["sign_in"] = signed_out
     report["pi_unsaved"] = pi_unsaved
     try:
-        write(data / "headquarters.json", report)
+        work.write_json(data / "headquarters.json", report)
     except OSError:
         warnings.append("headquarters.json not written")
     return warnings
@@ -271,20 +255,19 @@ def cards_and_history(data: Path, built: str, from_checkout: bool) -> tuple[Any,
     lines, warnings = cards_read.nightly_lines(today=cards_read.day(built))
     try:
         scores = cards(read(SCORES, from_checkout), built, lines)
-        write(data / "cards.json", scores)
+        work.write_json(data / "cards.json", scores)
     except (subprocess.SubprocessError, OSError, ValueError, KeyError) as e:
         return None, [*warnings, f"cards.json not built: {e}"]
     try:
-        write(data / "cards-detail.json", detail(scores, lines, from_checkout))
+        work.write_json(data / "cards-detail.json", detail(scores, lines, from_checkout))
     except (subprocess.SubprocessError, OSError, ValueError, KeyError) as e:
         return scores, [*warnings, f"cards-detail.json not built: {e}"]
     return scores, warnings
 
 
-def summary_json(data: Path, scores: Any) -> list[str]:
+def summary_json(data: Path, work_data: dict[str, Any], scores: Any) -> list[str]:
     try:
-        work_data = json.loads((data / "work.json").read_text(encoding="utf-8"))
-        write(
+        work.write_json(
             data / "summary.json",
             summary.build(work_data, scores, work.events.now())
             | {
@@ -297,14 +280,15 @@ def summary_json(data: Path, scores: Any) -> list[str]:
     return []
 
 
-def news_json(data: Path, from_checkout: bool) -> list[str]:
+def news_json(data: Path, work_data: dict[str, Any], from_checkout: bool) -> list[str]:
     now = work.events.now()
     tags, warnings = news.fetch_tags(now)
     try:
-        work_data = json.loads((data / "work.json").read_text(encoding="utf-8"))
         asked, answered = news.decision_stamps(now)
         src = news.Sources(tags=tags, work=work_data, asked=asked, answered=answered, now=now)
-        write(data / "news.json", news.build(read(LESSONS, from_checkout), check=decisions.name_check(REPO), src=src))
+        work.write_json(
+            data / "news.json", news.build(read(LESSONS, from_checkout), check=decisions.name_check(REPO), src=src)
+        )
     except (subprocess.SubprocessError, OSError, ValueError, KeyError) as e:
         return [*warnings, f"news.json not built: {e}"]
     return warnings
@@ -324,7 +308,7 @@ def network_and_layout(data: Path, built: str, src: Path) -> list[str]:
     try:
         copied = data / "netdata.json"
         net = json.loads(copied.read_text(encoding="utf-8")) if copied.exists() else None
-        write(data / "layout.json", layout.build(net, built))
+        work.write_json(data / "layout.json", layout.build(net, built))
     except (OSError, ValueError) as e:
         warnings.append(f"layout.json not built: {e}")
     return warnings
@@ -375,9 +359,11 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     if not (args.from_checkout or args.this_code):
         github_verdict()
-        fetch_if_due()
-        # why: record the GM page's answers before the build, so the list it publishes already drops them; never fails the run
-        decisions_feed.pull_quietly()
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            # why: record the GM page's answers before the build, so the list it publishes already drops them; never fails the run
+            pulled = pool.submit(decisions_feed.pull_quietly)
+            fetch_if_due()
+            pulled.result()
         code = main_code()
         if code and code.resolve() != Path(__file__).resolve():
             env = {**os.environ, "HART_REPO": str(REPO), FETCHED_ENV: "1"}

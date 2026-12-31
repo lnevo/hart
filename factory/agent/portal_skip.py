@@ -26,97 +26,76 @@ from context_monitor import read_dict  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 STATE = "portal-inputs.json"  # why: triage of #2928 finding 8; in the shared cache of --repo, as step timings
 SKIP = 3  # why: the exit that tells deploy_hartrailroad.sh --portal to skip the build this minute
+NETWORK = 4  # why: the exit that tells it to send the network data alone, which the build only copies
 # why: under the portal's 5-minute stale mark (ADR-040 point 5); GitHub's PR states, host load and the layout lamps
 # why: are read live and seen by no input below, so a build runs at least this often
 MAX_AGE_S = 180
 MAX_AGE_ENV = "HART_PORTAL_MAX_AGE"
 NO_SAMPLE_ENV = "HART_PORTAL_NO_SAMPLE"
 GIT_TIMEOUT = 20
-# why: git's view of every lane: branch and remote tips (a commit, a fetch, a merge) and the worktree list
+# why: what the pages show of git: the remote tips (a push, a fetch, a merge) and which worktrees and branches there are.
+# why: a commit that is not pushed shows on no page, so local tips and each worktree's HEAD are left out
 GIT_READS = (
-    ("refs", ("for-each-ref", "--format=%(refname) %(objectname)", "refs/heads", "refs/remotes")),
+    ("refs", ("for-each-ref", "--format=%(refname) %(objectname)", "refs/remotes")),
     ("worktrees", ("worktree", "list", "--porcelain")),
 )
 
 Run = Callable[..., "subprocess.CompletedProcess[str]"]
 
 
-def watched(repo: Path) -> dict[str, Path]:
-    # why: the local files the work page reads that change with agent work: events,
-    # why: the network data, the API jobs and ledger and the hook blocks,
-    # why: each from the env name the status build reads it by (build.py, headquarters.py)
-    # why: step-timings.tsv is no input: the status build never reads it and make ready appends to it about every minute
+def watched() -> dict[str, list[Path]]:
+    # why: the files the status build reads that change with agent work, each from the env name it reads them by
     home = Path.home() / ".cache/hart"
     env = os.environ.get
+    jobs = Path(env("HART_API_JOBS_DIR") or home / "api-jobs")
     return {
-        "events": events.events_dir(),
-        "netdata": Path(env("HART_NETDATA") or Path.home() / "dev/net/out/netdata.json"),
-        "api-jobs": Path(env("HART_API_JOBS_DIR") or home / "api-jobs"),
-        "api-ledger": Path(env("HART_API_LEDGER") or home / "api-jobs/ledger.tsv"),
-        "hook-blocks": home / "hooks",
+        "events": sorted(events.events_dir().glob("*.jsonl")),
+        "netdata": [Path(env("HART_NETDATA") or Path.home() / "dev/net/out/netdata.json")],
+        "api-jobs": [Path(env("HART_API_LEDGER") or jobs / "ledger.tsv"), *sorted(jobs.glob("*/result.json"))],
+        "hook-blocks": sorted((home / "hooks").glob("blocks*.jsonl")),
     }
 
 
-# why: a .log file in a watched folder (an API job's launch log) is read by no page
-SKIPPED_SUFFIXES = (".log",)
-# why: every working session moves its cost here at each reply, so it made every minute a build; the page has it within MAX_AGE_S
-SKIPPED_PREFIXES = ("sessions.tsv", ".sessions-")
-# why: work.py logs a host-load sample each minute (check() logs it on a skip), so sample lines are no input
+# why: work.py logs a host-load sample each minute (the sample command does on a skip), so sample lines are no input
 SAMPLE = '"kind": "sample"'
 
 
-def one_stat(path: Path) -> str:
+def stat_line(path: Path) -> str:
     try:
         s = path.stat()
-    except OSError:  # why: a file that went, or a broken link, is one line; the rest of its folder still counts
-        return "gone"
-    return f"{s.st_size} {s.st_mtime_ns}"
+    except OSError:  # why: a missing file, or one that went, is one line
+        return f"{path} gone"
+    return f"{path} {s.st_size} {s.st_mtime_ns}"
 
 
-def stat_line(path: Path) -> str:
-    # why: a folder by every file under it (names, sizes and times), less the skipped ones; a missing path is a line
-    if not path.is_dir():
-        return one_stat(path) if path.exists() or path.is_symlink() else "missing"
+def event_lines(day: Path) -> list[str]:
     try:
-        found = sorted(
-            p
-            for p in path.rglob("*")
-            if not p.is_dir() and p.suffix not in SKIPPED_SUFFIXES and not p.name.startswith(SKIPPED_PREFIXES)
-        )
+        return [ln for ln in day.read_text(encoding="utf-8", errors="replace").splitlines() if SAMPLE not in ln]
     except OSError as err:
-        return f"unreadable {err}"
-    return "\n".join(f"{p.relative_to(path)} {one_stat(p)}" for p in found)
-
-
-def events_line(folder: Path) -> str:
-    # why: the newest day file by its lines less the samples, every other file as stat_line has it
-    days = sorted(folder.glob("*.jsonl")) if folder.is_dir() else []
-    if not days:
-        return stat_line(folder)
-    try:
-        text = days[-1].read_text(encoding="utf-8", errors="replace")
-    except OSError as err:
-        return f"unreadable {err}"
-    kept = "\n".join(line for line in text.splitlines() if SAMPLE not in line)
-    older = "\n".join(f"{p.name} {one_stat(p)}" for p in days[:-1])
-    return f"{days[-1].name}\n{kept}\n{older}"
+        return [f"unreadable {err}"]
 
 
 def run_git(repo: Path, args: Sequence[str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, timeout=GIT_TIMEOUT)
 
 
-def fingerprint(repo: Path, files: dict[str, Path], git: Run = run_git) -> dict[str, str]:
+def digest(lines: list[str]) -> str:
+    return hashlib.sha256("\n".join(lines).encode()).hexdigest()
+
+
+def fingerprint(repo: Path, files: dict[str, list[Path]], git: Run = run_git) -> dict[str, str]:
     # why: one hash per input; OSError or SubprocessError when git cannot say, and check() then builds
     found: dict[str, str] = {}
     for name, args in GIT_READS:
         done = git(repo, args)
         if done.returncode != 0:
             raise OSError(f"git {args[0]} failed: {done.stderr.strip()[:200]}")
-        found[name] = hashlib.sha256(done.stdout.encode()).hexdigest()
-    for name, path in files.items():
-        line = events_line(path) if name == "events" else stat_line(path)
-        found[name] = hashlib.sha256(line.encode()).hexdigest()
+        found[name] = digest([ln for ln in done.stdout.splitlines() if not ln.startswith("HEAD ")])
+    for name, its in files.items():
+        lines = [stat_line(p) for p in its]
+        if name == "events" and its:
+            lines[-1:] = [str(its[-1]), *event_lines(its[-1])]
+        found[name] = digest(lines)
     return found
 
 
@@ -141,14 +120,14 @@ def max_age() -> float:
         return MAX_AGE_S
 
 
-def check(
-    repo: Path, state: Path, now: float, git: Run = run_git, sample: Callable[[Path], None] | None = None
-) -> tuple[int, str]:
-    # why: exit SKIP only when the last recorded build saw the same inputs and is under max_age(); any doubt builds
+def check(repo: Path, state: Path, now: float, git: Run = run_git) -> tuple[int, str]:
+    # why: SKIP or NETWORK only when the last recorded build saw the same inputs, or all but the network data, and is
+    # why: under max_age(); any doubt builds
     pending = state.with_name(state.name + ".pending")
     pending.unlink(missing_ok=True)  # why: done() then records only this run's inputs, never an earlier run's
     try:
-        inputs = fingerprint(repo, watched(repo), git)
+        files = watched()
+        inputs = fingerprint(repo, files, git)
     except (OSError, subprocess.SubprocessError) as err:
         return 0, f"portal: inputs not read ({err}); building"
     try:
@@ -156,21 +135,21 @@ def check(
     except OSError as err:
         return 0, f"portal: inputs not saved ({err}); building"
     last = read_state(state)
-    if last is None or last["inputs"] != inputs:
+    if last is None or not 0 <= now - float(last["at"]) < max_age():
         return 0, ""
-    age = now - float(last["at"])
-    if age < 0 or age >= max_age():
-        return 0, ""
-    line = f"portal: inputs unchanged since the build {round(age)} s ago, build skipped this minute"
-    try:
-        (sample or log_sample)(repo)
-    except (OSError, ImportError, subprocess.SubprocessError) as err:
-        line += f" (host-load sample not written: {err})"
-    return SKIP, line
+    changed = {name for name in inputs if inputs[name] != last["inputs"].get(name)}
+    ago = f"the build {round(now - float(last['at']))} s ago"
+    if not changed:
+        return SKIP, f"portal: inputs unchanged since {ago}, build skipped this minute"
+    if changed == {"netdata"} and files["netdata"][0].is_file():
+        # why: the last build's time stays, so the next one is due when it was
+        pending.write_text(json.dumps({"at": last["at"], "inputs": inputs}), encoding="utf-8")
+        return NETWORK, f"portal: only the network data changed since {ago}, build skipped this minute"
+    return 0, ""
 
 
 def done(state: Path) -> str:
-    # why: after a good upload (or none needed): the inputs check saved before that build become the last build's
+    # why: after a good upload: the inputs check saved before it become the last build's
     pending = state.with_name(state.name + ".pending")
     if read_state(pending) is None:
         return "portal: no saved inputs to record"
@@ -180,18 +159,21 @@ def done(state: Path) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    ap.add_argument("cmd", choices=("check", "done"))
+    ap.add_argument("cmd", choices=("check", "done", "sample"))
     ap.add_argument("--state", type=Path, default=None, help="default: STATE in the shared cache of --repo")
     ap.add_argument("--repo", type=Path, default=ROOT, help="the checkout the cron builds from (default this one)")
     args = ap.parse_args(argv)
+    if args.cmd == "sample":
+        # why: build.py's --no-sample for a skipped minute; a test sets it so no load probe (an ssh to Windows) runs
+        if os.environ.get(NO_SAMPLE_ENV) != "1":
+            log_sample(args.repo)
+        return 0
     args.state = args.state or paths.cache_dir(STATE, args.repo)
     args.state.parent.mkdir(parents=True, exist_ok=True)
     if args.cmd == "done":
         line, code = done(args.state), 0
     else:
-        # why: build.py's --no-sample for the skip path; a test sets it so no load probe (an ssh to Windows) runs
-        quiet = os.environ.get(NO_SAMPLE_ENV) == "1"
-        code, line = check(args.repo, args.state, time.time(), sample=(lambda _r: None) if quiet else log_sample)
+        code, line = check(args.repo, args.state, time.time())
     if line:
         print(line)
     return code
