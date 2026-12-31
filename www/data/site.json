@@ -83,6 +83,7 @@
         "behind-lcos-sheets",
         "behind-lcos-differences",
         "build",
+        "build-timeline",
         "build-track-plan",
         "build-roadbed",
         "build-scenic",
@@ -136,6 +137,12 @@
       {
         "label": "Publications",
         "href": "docs/index.html"
+      }
+    ],
+    "build-timeline": [
+      {
+        "label": "The Build",
+        "href": "build/index.html"
       }
     ],
     "build-track-plan": [

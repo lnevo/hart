@@ -22,6 +22,7 @@ import sys
 from collections.abc import Callable
 from datetime import datetime, UTC
 from http.server import HTTPServer, SimpleHTTPRequestHandler
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlsplit
@@ -38,6 +39,7 @@ import site_sources  # noqa: E402
 import site_views  # noqa: E402
 import build_times_last  # noqa: E402
 import repo_guide_page  # noqa: E402
+import portal_nojs_pages  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 
 ROOT = paths.REPO_ROOT
@@ -129,6 +131,30 @@ class PortalHandler(SimpleHTTPRequestHandler):
         if not self._servable_path():
             return
         super().do_GET()
+
+    def send_head(self):
+        """Render the lineage pages from source on each preview request."""
+        route = unquote(urlsplit(self.path).path)
+        if route.startswith("/www/"):
+            rel = Path(route.removeprefix("/www/") + ("index.html" if route.endswith("/") else ""))
+            if data_rel := portal_nojs_pages.LINEAGE.get(rel):
+                portal = ROOT / "www"
+                try:
+                    source = (portal / rel).read_text(encoding="utf-8")
+                    data = json.loads((portal / data_rel).read_text(encoding="utf-8"))
+                    page = portal_nojs_pages.render_lineage(source, data)
+                except (OSError, ValueError, KeyError):
+                    page = None
+                if page is None:
+                    self.send_error(500, "Cannot render the lineage page")
+                    return None
+                content = page.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(content)))
+                self.end_headers()
+                return BytesIO(content)
+        return super().send_head()
 
     def _read_body(self) -> dict | None:
         length = int(self.headers.get("Content-Length", 0))

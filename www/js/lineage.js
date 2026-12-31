@@ -1,317 +1,385 @@
-// "Who became who" lineage charts (plants/, railroads/). Each page is a static skeleton
-// (see plants/index.html) plus one JSON file:
-//   title, lede, article, years {min, max, start}, pick ("Who ran it in"), trunkColor,
-//   trunk [cards and {handoff}], split, lanes [{id, title, hart | link {label, href}, color, steps, end}],
-//   merge {lanes [ids], label, steps, end}, table {headers, rows, note}.
-// A card is {name, years, from, to, made, logo_id + logo | wordmark, note, pcc, maybe [from, to]}. logo_id is the
-// row of www/scripts/archive_catalogue.csv that credits the logo, and logo is that row's path (archive_catalogue.py checks).
-// "to": null means still running. "maybe" marks years the articles leave open.
-// The built page carries the same chart as plain HTML (scripts/portal_nojs_pages.py); a change here goes there too.
+// The build writes each card and table cell once (portal_nojs_pages.py).
+// The controls filter those elements in place.
 (function () {
-  var esc = HARTOps.esc;
+  "use strict";
 
-  function $(id) {
-    return document.getElementById(id);
+  const byId = id => document.getElementById(id);
+  const all = (root, selector) => Array.from(root.querySelectorAll(selector));
+
+  function match(el) {
+    const { from, to, maybe } = el.dataset;
+    const [first, last] = (maybe || "").split("-").map(Number);
+    return year => {
+      if (year === null) return "";
+      if (from !== "" && +from <= year && year <= +to) return "on";
+      return first <= year && year <= last ? "maybe" : "";
+    };
   }
 
-  // Logos are stored relative to the portal root ("../external/..." locally, "assets/logos/..." when built).
-  function src(path) {
-    return HARTOps.base() + path;
+  function button(label, className) {
+    const control = document.createElement("button");
+    control.type = "button";
+    control.className = className;
+    control.setAttribute("aria-label", label);
+    return control;
   }
 
-  // The built data names a WebP copy (logo_webp) and the PNG's size (logo_w, logo_h); the PNG stays the fallback.
-  function logoImg(c) {
-    var img = '<img src="' + esc(src(c.logo)) + '" alt="' + esc(c.name) + ' logo"' +
-      (c.logo_w ? ' width="' + esc(c.logo_w) + '" height="' + esc(c.logo_h) + '"' : "") + ' loading="lazy">';
-    return c.logo_webp ? '<picture><source srcset="' + esc(src(c.logo_webp)) + '" type="image/webp">' + img + "</picture>" : img;
+  function disclosure(el, content, id, label, handoff) {
+    const control = button(label, "disclose");
+    content.id = id;
+    control.setAttribute("aria-controls", id);
+    el.appendChild(control);
+
+    function open(expanded, showHandoff = expanded) {
+      content.hidden = !expanded;
+      if (handoff) handoff.hidden = !showHandoff;
+      control.setAttribute("aria-expanded", String(expanded));
+    }
+
+    control.addEventListener("click", () => open(content.hidden, content.hidden && !el.closest(".slice")));
+    return { control, open };
   }
 
-  function card(c) {
-    var logo = c.logo
-      ? logoImg(c)
-      :'<span class="wordmark">' + esc(c.wordmark || c.name) + "</span>";
-    var maybe = c.maybe ? ' data-maybe="' + esc(c.maybe[0]) + "-" + esc(c.maybe[1]) + '"' : "";
-    return (
-      '<article class="lin-card" data-from="' + esc(c.from == null ? "" : c.from) + '" data-to="' +
-      esc(c.to == null ? 9999 : c.to) + '"' + maybe + ">" +
-      '<div class="lin-logo">' + logo + "</div>" +
-      '<div class="lin-body">' + (c.pcc ? '<p class="under">Under PC&amp;C</p>' : "") +
-      "<h3>" + esc(c.name) + '</h3><p class="yrs">' + esc(c.years) + "</p>" +
-      '<p class="made">' + esc(c.made) + "</p>" +
-      (c.note ? '<p class="note">' + esc(c.note) + "</p>" : "") +
-      "</div></article>"
-    );
-  }
-
-  function step(s) {
-    return s.handoff
-      ? '<li class="handoff"><span>' + esc(s.handoff) + "</span></li>"
-      : "<li>" + card(s) + "</li>";
-  }
-
-  function endBox(end) {
-    if (!end) return "";
-    var open = end.state === "open";
-    return (
-      '<li class="handoff"><span>Today</span></li><li><p class="lane-end' + (open ? " is-open" : "") + '"><b>' +
-      (open ? "Still here" : "Ended") + "</b>" + esc(end.text) + "</p></li>"
-    );
-  }
-
-  function laneStyle(l, extra) {
-    return ' style="' + (l.color ? "--lane:" + esc(l.color) + ";" : "") + (extra || "") + '"';
-  }
-
-  function lane(l, i, merge) {
-    var hart = l.hart
-      ? '<a href="' + esc(HARTOps.base() + (l.hartHref || "briefing/index.html#industries")) + '">On HART: ' + esc(l.hart) + "</a>"
-      : l.link
-        ? '<a href="' + esc(HARTOps.base() + l.link.href) + '">' + esc(l.link.label) + "</a>"
-        : "";
-    var merges = merge && (merge.lanes || []).indexOf(l.id) !== -1;
-    var place = merge ? "grid-column:" + (i + 1) + ";grid-row:" + (merges ? "1" : "1 / span 2") + ";" : "";
-    return (
-      '<section class="lane' + (merges ? " merges" : "") + '" data-lane="' + esc(l.id) + '" aria-labelledby="lane-' + esc(l.id) + '"' +
-      laneStyle(l, place) + ">" +
-      '<div class="lane-head"><h2 id="lane-' + esc(l.id) + '">' + esc(l.title) + "</h2>" + hart + "</div>" +
-      '<ol class="lane-steps">' + (l.steps || []).map(step).join("") + endBox(l.end) + "</ol>" +
-      (merges ? '<div class="lane-tail" aria-hidden="true"></div>' : "") +
-      "</section>"
-    );
-  }
-
-  function mergeBlock(m, lanes) {
-    var cols = (m.lanes || []).map(function (id) {
-      for (var i = 0; i < lanes.length; i++) if (lanes[i].id === id) return i + 1;
-      return 0;
+  function prepareGroup(el, index) {
+    const title = el.querySelector("h2").textContent;
+    const list = el.querySelector(".lane-steps");
+    const cards = all(list, ".lin-card").map((card, i) => {
+      const name = card.querySelector("h3").textContent;
+      const dates = card.querySelector(".yrs").textContent;
+      const item = card.parentElement;
+      const next = item.nextElementSibling;
+      // The "Today" label belongs to the end state, after the final company.
+      const handoff = next?.classList.contains("handoff") && next.textContent !== "Today" ? next : null;
+      const action = disclosure(card, card.querySelector(".details"), "info-" + index + "-" + i, name + ", " + dates, handoff);
+      return { el: card, item, name, dates, match: match(card), ...action };
     });
-    var a = Math.min.apply(null, cols);
-    var b = Math.max.apply(null, cols);
-    return (
-      '<section class="merge" aria-label="' + esc(m.label) + '" style="--k:' + (b - a + 1) +
-      ";grid-column:" + a + " / " + (b + 1) + ';grid-row:2;">' +
-      '<div class="merge-join" aria-hidden="true"><span class="bar"></span></div>' +
-      '<p class="merge-label">' + esc(m.label) + "</p>" +
-      '<ol class="lane-steps">' + (m.steps || []).map(step).join("") + endBox(m.end) + "</ol></section>"
-    );
+
+    const end = list.querySelector(".lane-end");
+    let terminus;
+    if (end) {
+      const note = end.querySelector(".end-note");
+      const label = title + ", " + end.querySelector("b").textContent;
+      terminus = {
+        item: end.parentElement,
+        ...disclosure(end, note, "end-" + index, label, end.parentElement.previousElementSibling)
+      };
+    }
+    return { el, list, title, cards, terminus, id: el.dataset.lane };
   }
 
-  function table(t) {
-    var heads = ["Years"].concat(t.headers || []);
-    var sep = t.separator == null ? -1 : t.separator; // column index (0-based, after Years) that starts a second group
-    var prev = null;
-    var body = (t.rows || [])
-      .map(function (r) {
-        var cells = r.cells
-          .map(function (cell, i) {
-            var same = prev && prev[i] === cell;
-            return '<td class="' + (same ? "same" : "") + (i === sep ? " sep" : "") + '">' + esc(cell) + "</td>";
-          })
-          .join("");
-        prev = r.cells;
-        return '<tr data-from="' + r.from + '" data-to="' + r.to + '"><th scope="row">' + esc(r.years) + "</th>" + cells + "</tr>";
-      })
-      .join("");
-    return (
-      "<thead><tr>" +
-      heads.map(function (h, i) { return '<th scope="col"' + (i === sep + 1 ? ' class="sep"' : "") + ">" + esc(h) + "</th>"; }).join("") +
-      "</tr></thead><tbody>" + body + "</tbody>"
-    );
-  }
+  function mount(pageId) {
+    const header = document.querySelector(".site-header");
+    const chrome = HARTOps.mountChrome(pageId);
+    const page = byId("main"), chart = byId("chart");
+    const panel = byId("panel-lineage"), yearsPanel = byId("panel-years"), table = byId("year-table");
+    if (!table.tBodies.length) return;
 
-  function mount(pageId, dataPath) {
-    var page = document.querySelector("main.lineage-page");
-    var range = $("year");
-    var out = $("year-out");
-    var clear = $("year-clear");
-    var min = +range.min;
-    var max = +range.max;
+    const picker = page.querySelector(".year-pick"), range = byId("year"), clear = byId("year-clear");
+    const min = +range.min, max = +range.max;
+    const tablist = page.querySelector('[role="tablist"]'), tabs = all(tablist, '[role="tab"]');
+    const jump = byId("page-jump"), lineToggle = byId("line-toggle"), filters = byId("filters");
+    const details = byId("details-toggle"), directions = panel.querySelector(".directions"), empty = panel.querySelector(".empty");
+    const wrap = page.querySelector(".table-wrap"), key = byId("possible"), split = byId("split-label");
+    const earlier = byId("earlier"), later = byId("later");
+    const narrow = window.matchMedia("(max-width: 760px)");
+    const groups = all(panel, ".trunk, .lane, .merge").map(prepareGroup);
+    const lanes = groups.filter(g => g.id);
+    const inputs = lanes.filter(g => g.el.classList.contains("merges"));
+    const merge = groups.find(g => g.el.id === "merge");
+    const tableRows = all(table, "tr");
+    const rows = all(table, "tbody tr").map(el => ({ el, match: match(el) }));
+    const selected = new Set();
+    const params = new URLSearchParams(location.search);
 
-    // —— Year picker: highlights the cards and the table row that cover the year. ——
-    function setYear(y) {
-      var on = y != null;
-      page.classList.toggle("has-year", on);
-      clear.disabled = !on;
-      out.textContent = on ? String(y) : "any year"; // none picked, as in the page's HTML
-      if (on) range.value = y;
-      var els = page.querySelectorAll(".lin-card, #year-table tbody tr");
-      for (var i = 0; i < els.length; i++) {
-        var fs = els[i].getAttribute("data-from");
-        var f = fs === "" ? Infinity : +fs;
-        var t = +els[i].getAttribute("data-to");
-        var hit = on && y >= f && y <= t;
-        var m = (els[i].getAttribute("data-maybe") || "").split("-");
-        var maybe = on && !hit && m.length === 2 && y >= +m[0] && y <= +m[1];
-        els[i].classList.toggle("on", hit);
-        els[i].classList.toggle("maybe", maybe);
-      }
-      var key = page.querySelector(".maybe-key");
-      if (key) key.hidden = !page.querySelector(".lin-card.maybe");
+    let year = Number(params.get("year"));
+    if (!Number.isInteger(year) || year < min || year > max) year = null;
+    let years = location.hash === "#years";
+    let inspect = null, full = false;
+    let stops = [], previous, next;
+
+    function save(update) {
+      const url = new URL(location.href);
+      update(url);
       try {
-        var u = new URL(window.location.href);
-        if (on) u.searchParams.set("year", y);
-        else u.searchParams.delete("year");
-        history.replaceState(null, "", u);
-      } catch (e) {}
+        history.replaceState(null, "", url);
+      } catch (_) { /* A file preview can still use the controls. */ }
     }
 
-    range.addEventListener("input", function () { setYear(+range.value); });
-    clear.addEventListener("click", function () { setYear(null); });
+    function visible(g) {
+      if (g === merge) return inputs.some(visible);
+      return !g.id || !selected.size || selected.has(g.id);
+    }
 
-    // —— Tabs ——
-    var tabs = page.querySelectorAll('[role="tab"]');
-    function showTab(id) {
-      for (var i = 0; i < tabs.length; i++) {
-        var sel = tabs[i].id === id;
-        tabs[i].setAttribute("aria-selected", sel ? "true" : "false");
-        $(tabs[i].getAttribute("aria-controls")).hidden = !sel;
+    function targetGroup() {
+      return groups.find(g => location.hash === (g === merge ? "#merge" : g.id && "#lane-" + g.id));
+    }
+
+    function includeTarget(target) {
+      if (!target || visible(target)) return;
+      if (target === merge) inputs.forEach(g => selected.add(g.id));
+      else selected.add(target.id);
+    }
+
+    function updateFilter() {
+      if (!lineToggle) return;
+      if (selected.size === lanes.length) selected.clear();
+      for (const g of lanes) g.filter.setAttribute("aria-pressed", String(selected.has(g.id)));
+      byId("all-lines").setAttribute("aria-pressed", String(selected.size === 0));
+      const shown = lanes.filter(visible);
+      byId("line-count").textContent = shown.length + "/" + lanes.length;
+      for (const row of tableRows) {
+        groups.forEach((g, i) => { row.children[i + 1].hidden = !visible(g); });
       }
-    }
-    HARTA11y.tabs(page.querySelector('[role="tablist"]'));
-    HARTA11y.scroller(page.querySelector("#panel-years .table-wrap"));
-    for (var i = 0; i < tabs.length; i++) {
-      tabs[i].addEventListener("click", function () {
-        showTab(this.id);
-        try { history.replaceState(null, "", this.id === "tab-years" ? "#years" : window.location.pathname + window.location.search); } catch (e) {}
-        if (this.id === "tab-years") {
-          var row = page.querySelector("#year-table tr.on");
-          if (row) row.scrollIntoView({ block: "center" });
-        }
+      table.style.setProperty("--table-width", (7 + 8 * groups.filter(visible).length) + "rem");
+      save(url => {
+        if (selected.size) url.searchParams.set("lines", shown.map(g => g.id).join(","));
+        else url.searchParams.delete("lines");
+        const target = targetGroup();
+        if (target && !visible(target)) url.hash = "";
       });
     }
 
-    document.addEventListener("DOMContentLoaded", async function () {
-      try {
-        await HARTOps.mountChrome(pageId);
-        var d = await HARTOps.loadJson(dataPath);
-        if (d.title) $("lin-title").textContent = d.title;
-        // lede: one string, or a list of paragraphs.
-        var lede = $("lin-lede");
-        var paras = [].concat(d.lede || []);
-        lede.textContent = paras[0] || "";
-        // The built page already carries the later paragraphs (data-lede, scripts/portal_nojs_pages.py).
-        lede.parentNode.querySelectorAll("p[data-lede]").forEach(function (p) { p.remove(); });
-        paras.slice(1).reverse().forEach(function (txt) {
-          var p = document.createElement("p");
-          p.className = lede.className;
-          p.setAttribute("data-lede", "");
-          p.textContent = txt;
-          lede.parentNode.insertBefore(p, lede.nextSibling);
-        });
-        if (d.article) $("lin-article").href = HARTOps.base() + d.article;
-        if (d.trunkColor) page.style.setProperty("--trunk", d.trunkColor);
-        var lanes = d.lanes || [];
-        page.style.setProperty("--n", String(lanes.length || 1));
-
-        if (d.trunk && d.trunk.length) {
-          $("trunk").innerHTML = d.trunk.map(step).join("");
-          // The trunk cards come before the lane headings, straight after the page's h1.
-          Array.prototype.forEach.call($("trunk").querySelectorAll("h3"), function (h) { h.setAttribute("aria-level", "2"); });
-          $("split-label").textContent = d.split || "";
-        } else {
-          page.classList.add("no-trunk");
-          $("trunk").hidden = true;
-          page.querySelector(".split").hidden = true;
-        }
-
-        var lanesEl = $("lanes");
-        // Optional line filter (d.filter = its label): chips that show or hide lanes, kept in ?lines=.
-        var shown = lanes.map(function (l) { return l.id; });
-        var want = (new URLSearchParams(window.location.search).get("lines") || "").split(",").filter(Boolean);
-        if (d.filter && want.length) {
-          var keep = shown.filter(function (id) { return want.indexOf(id) !== -1; });
-          if (keep.length) shown = keep;
-        }
-
-        function renderLanes() {
-          var vis = lanes.filter(function (l) { return shown.indexOf(l.id) !== -1; });
-          page.style.setProperty("--n", String(vis.length || 1));
-          var merge = d.merge && (d.merge.lanes || []).some(function (id) { return shown.indexOf(id) !== -1; })
-            ? Object.assign({}, d.merge, { lanes: d.merge.lanes.filter(function (id) { return shown.indexOf(id) !== -1; }) })
-            : null;
-          lanesEl.classList.toggle("has-merge", !!merge);
-          // Lanes in DOM order, with the merge right after the last lane it joins (so phones read it in order).
-          var html = [];
-          var last = -1;
-          if (merge) vis.forEach(function (l, i) { if (merge.lanes.indexOf(l.id) !== -1) last = i; });
-          vis.forEach(function (l, i) {
-            html.push(lane(l, i, merge));
-            if (i === last) html.push(mergeBlock(merge, vis));
-          });
-          lanesEl.innerHTML = html.join("");
-        }
-
-        if (d.filter) {
-          var bar = document.createElement("div");
-          bar.className = "line-filter";
-          bar.setAttribute("role", "group");
-          bar.setAttribute("aria-label", d.filter);
-          bar.innerHTML =
-            '<span class="line-filter-label">' + esc(d.filter) + "</span>" +
-            lanes.map(function (l) {
-              return '<button type="button" data-line="' + esc(l.id) + '"' + laneStyle(l) + ' aria-pressed="' +
-                (shown.indexOf(l.id) !== -1) + '">' + esc(l.title) + "</button>";
-            }).join("") +
-            '<button type="button" class="line-filter-all">All</button>';
-          lanesEl.parentNode.insertBefore(bar, lanesEl);
-          var sync = function () {
-            bar.querySelectorAll("[data-line]").forEach(function (b) {
-              b.setAttribute("aria-pressed", String(shown.indexOf(b.getAttribute("data-line")) !== -1));
-            });
-            try {
-              var u = new URL(window.location.href);
-              if (shown.length === lanes.length) u.searchParams.delete("lines");
-              else u.searchParams.set("lines", shown.join(","));
-              history.replaceState(null, "", u);
-            } catch (e) {}
-            renderLanes();
-            setYear(range.value && !clear.disabled ? +range.value : null);
-          };
-          bar.addEventListener("click", function (e) {
-            var b = e.target.closest("button");
-            if (!b) return;
-            if (b.classList.contains("line-filter-all")) {
-              shown = lanes.map(function (l) { return l.id; });
-            } else {
-              var id = b.getAttribute("data-line");
-              var on = shown.indexOf(id) !== -1;
-              if (on && shown.length === 1) return; // keep at least one line
-              shown = on
-                ? shown.filter(function (x) { return x !== id; })
-                : lanes.map(function (l) { return l.id; }).filter(function (x) { return x === id || shown.indexOf(x) !== -1; });
+    // A stop is a change in the marks, including overlaps and a change to or
+    // from an uncertain match. The table uses the starts of its supplied rows.
+    function updateStops() {
+      if (years) {
+        stops = rows.map(row => +row.el.dataset.from);
+      } else {
+        const changed = new Set([min]);
+        for (const g of groups.filter(visible)) {
+          for (const c of g.cards) {
+            for (let y = min + 1; y <= max; y++) {
+              if (c.match(y) !== c.match(y - 1)) changed.add(y);
             }
-            sync();
-          });
+          }
         }
-        renderLanes();
-
-        if (d.table && (d.table.rows || []).length) {
-          $("year-table").innerHTML = table(d.table);
-          $("table-note").textContent = d.table.note || "";
-          if (window.location.hash === "#years") showTab("tab-years");
-        } else {
-          page.querySelector('[role="tablist"]').hidden = true;
-          $("panel-years").hidden = true;
-        }
-
-        if (page.querySelector(".lin-card[data-maybe]")) {
-          var key = document.createElement("p");
-          key.className = "maybe-key";
-          key.hidden = true;
-          key.textContent = d.maybeKey || "Dashed: may have run it that year. The articles give no exact date.";
-          page.querySelector(".year-pick").appendChild(key);
-        }
-
-        var q = parseInt(new URLSearchParams(window.location.search).get("year"), 10);
-        setYear(q >= min && q <= max ? q : null);
-      } catch (err) {
-        console.error(err);
-        // The built page carries the chart as plain HTML (data-static, scripts/portal_nojs_pages.py): keep it.
-        if ($("lanes").hasAttribute("data-static")) return;
-        HARTOps.renderError(document.getElementById("panel-lineage"), { what: "this chart", err: err });
+        stops = Array.from(changed).sort((a, b) => a - b);
       }
+    }
+
+    function updateArrows() {
+      previous = year === null ? min : stops.findLast(stop => stop < year);
+      next = year === null ? stops.at(-1) : stops.find(stop => stop > year);
+      for (const [control, stop, label] of [
+        [earlier, previous, year === null ? "First year" : "Previous change"],
+        [later, next, year === null ? "Last change" : "Next change"]
+      ]) {
+        if (stop == null && document.activeElement === control) range.focus({ preventScroll: true });
+        control.disabled = stop == null;
+        control.dataset.stop = stop ?? "—";
+        control.title = stop == null ? label : label + ", " + stop;
+        control.setAttribute("aria-label", control.title);
+      }
+    }
+
+    function paint() {
+      const filtered = year !== null;
+      page.classList.toggle("has-year", filtered);
+      panel.classList.toggle("slice", filtered);
+      clear.disabled = !filtered;
+      const label = filtered ? String(year) : "All years";
+      byId("year-out").textContent = label;
+      byId("year-question").textContent = filtered ? "Who ran it in" : "Who ran it?";
+      if (filtered) range.value = year;
+      range.setAttribute("aria-valuetext", label);
+      range.style.setProperty("--position", 100 * (range.value - min) / (max - min) + "%");
+      details.hidden = years;
+      details.textContent = full ? "Collapse details" : "Show all details";
+      details.setAttribute("aria-pressed", String(full));
+      panel.hidden = years;
+      yearsPanel.hidden = !years;
+      for (const tab of tabs) {
+        const current = (tab.id === "tab-years") === years;
+        tab.setAttribute("aria-selected", String(current));
+        tab.tabIndex = current ? 0 : -1;
+      }
+
+      let markedRow;
+      for (const row of rows) {
+        const hit = Boolean(row.match(year));
+        row.el.classList.toggle("on", hit);
+        if (hit) {
+          row.el.setAttribute("aria-current", "true");
+          markedRow = row.el;
+        } else {
+          row.el.removeAttribute("aria-current");
+        }
+      }
+      const matches = [];
+      let possible = false;
+      for (const g of groups) {
+        const shown = visible(g);
+        const states = g.cards.map(c => shown ? c.match(year) : "");
+        const reveal = inspect === g && !states.some(Boolean);
+        let owners = 0;
+        for (const [i, c] of g.cards.entries()) {
+          const state = states[i];
+          c.el.classList.toggle("on", state === "on");
+          c.el.classList.toggle("maybe", state === "maybe");
+          c.item.hidden = filtered && !state && !reveal;
+          if (!c.item.hidden) owners++;
+          c.open(full || reveal || (!narrow.matches && Boolean(state)), !filtered && full);
+          c.control.setAttribute("aria-label", c.name + ", " + c.dates +
+            (state === "maybe" ? ", may have run it in " + year : state ? ", marked for " + year : ""));
+          if (state) matches.push(g.title + ", " + c.name + (state === "maybe" ? ", possible" : ""));
+          if (state === "maybe") possible = true;
+        }
+        g.el.hidden = !shown || owners === 0;
+        g.list.style.setProperty("--owners", owners);
+        if (g.terminus) {
+          g.terminus.item.hidden = filtered && !reveal;
+          g.terminus.open(full || reveal, !filtered && full);
+        }
+      }
+
+      if (split) split.hidden = filtered;
+      directions.hidden = filtered || full;
+      empty.hidden = !filtered || matches.length > 0 || inspect !== null;
+      if (key) key.hidden = years || !possible;
+      byId("year-status").textContent = !filtered ? "" : years ?
+        (markedRow?.querySelector("th").textContent || "") : matches.join(". ") || "No marks";
+      if (years && markedRow) wrap.scrollTop = markedRow.offsetTop - (wrap.clientHeight - markedRow.offsetHeight) / 2;
+      updateArrows();
+    }
+
+    function setYear(value) {
+      // Keep a pinned picker in view when replacing a long chart with a short one.
+      const top = (years ? yearsPanel : panel).getBoundingClientRect().top;
+      const delta = top - picker.getBoundingClientRect().bottom;
+      if (delta < -1) window.scrollBy({ top: delta, behavior: "instant" });
+      if (value === null) range.focus({ preventScroll: true });
+      year = value;
+      inspect = null;
+      full = false;
+      paint();
+      save(url => {
+        if (year === null) url.searchParams.delete("year");
+        else url.searchParams.set("year", year);
+        if (targetGroup()) url.hash = "";
+      });
+    }
+
+    range.addEventListener("input", () => setYear(+range.value));
+    range.addEventListener("click", () => { if (year === null) setYear(+range.value); });
+    clear.addEventListener("click", () => setYear(null));
+    earlier.addEventListener("click", () => { if (previous != null) setYear(previous); });
+    later.addEventListener("click", () => { if (next != null) setYear(next); });
+    details.addEventListener("click", () => {
+      full = !full;
+      paint();
     });
+    narrow.addEventListener("change", paint);
+
+    if (lineToggle) {
+      lineToggle.hidden = false;
+      lineToggle.addEventListener("click", () => {
+        filters.hidden = !filters.hidden;
+        lineToggle.setAttribute("aria-expanded", String(!filters.hidden));
+      });
+      function filterChanged() {
+        inspect = null;
+        updateFilter();
+        updateStops();
+        paint();
+      }
+      for (const g of lanes) {
+        if ((params.get("lines") || "").split(",").includes(g.id)) selected.add(g.id);
+        const chip = button(g.title, "line-choice");
+        chip.dataset.line = g.id;
+        chip.style.setProperty("--lane", g.el.style.getPropertyValue("--lane"));
+        chip.textContent = g.title;
+        chip.addEventListener("click", () => {
+          if (selected.has(g.id)) selected.delete(g.id);
+          else selected.add(g.id);
+          filterChanged();
+        });
+        filters.appendChild(chip);
+        g.filter = chip;
+      }
+      const allLines = button("All lines", "line-filter-all");
+      allLines.id = "all-lines";
+      allLines.textContent = "All";
+      allLines.addEventListener("click", () => { selected.clear(); filterChanged(); });
+      filters.appendChild(allLines);
+    }
+
+    HARTA11y.tabs(tablist);
+    HARTA11y.scroller(wrap);
+    panel.setAttribute("role", "tabpanel");
+    panel.removeAttribute("aria-label");
+    panel.setAttribute("aria-labelledby", "tab-lineage");
+    yearsPanel.setAttribute("role", "tabpanel");
+    yearsPanel.setAttribute("aria-labelledby", "tab-years");
+    byId("years").hidden = true;
+    tablist.hidden = false;
+    picker.hidden = false;
+    page.classList.add("enhanced");
+
+    for (const tab of tabs) tab.addEventListener("click", () => {
+      years = tab.id === "tab-years";
+      inspect = null;
+      updateStops();
+      paint();
+      save(url => { url.hash = years ? "years" : ""; });
+    });
+
+    function followHash() {
+      const target = targetGroup();
+      if (target || location.hash === "#years" || location.hash === "") {
+        years = location.hash === "#years";
+        inspect = target || null;
+        includeTarget(target);
+        updateFilter();
+        updateStops();
+        paint();
+        if (target) {
+          const heading = byId(location.hash.slice(1));
+          heading.focus({ preventScroll: true });
+          target.el.scrollIntoView({ block: "start" });
+        } else if (years) {
+          chart.scrollIntoView({ block: "start" });
+        }
+      }
+    }
+
+    document.addEventListener("click", event => {
+      const link = event.target.closest("a");
+      if (link && jump.contains(link) && link.hash === location.hash) followHash();
+      if (!jump.contains(event.target) || link) jump.open = false;
+    });
+    jump.addEventListener("keydown", event => {
+      if (event.key !== "Escape" || !jump.open) return;
+      jump.open = false;
+      jump.querySelector("summary").focus();
+    });
+    window.addEventListener("hashchange", followHash);
+
+    function measure() {
+      const height = header.offsetHeight + "px";
+      page.style.setProperty("--mast", height);
+      document.documentElement.style.setProperty("--lineage-mast", height);
+      page.style.setProperty("--controls", picker.offsetHeight + "px");
+    }
+    measure();
+    if (window.ResizeObserver) {
+      const observer = new ResizeObserver(measure);
+      observer.observe(header);
+      observer.observe(picker);
+    }
+    includeTarget(targetGroup());
+    inspect = targetGroup() || null;
+    updateFilter();
+    updateStops();
+    paint();
+    if (location.hash) {
+      // The shared header may change height after mounting. Land below it.
+      chrome.then(() => {
+        measure();
+        followHash();
+        if (location.hash === "#history") byId("history").scrollIntoView({ block: "start" });
+      });
+    }
   }
 
-  window.HARTLineage = { mount: mount };
+  window.HARTLineage = { mount };
 })();

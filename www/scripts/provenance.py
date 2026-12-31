@@ -111,6 +111,8 @@ class _Sources(HTMLParser):
                 self._heading = []
         elif tag in ("ul", "ol") and self._armed:
             self._depth += 1
+        elif self._armed and tag == "div" and "bibliography" in (dict(attrs).get("class") or "").split():
+            return  # prototype articles put long source lists in a scrollable region
         elif self._armed and not self._depth and tag in _BLOCKS:
             self._done = True  # the section is prose, not a list: no citations to read
         elif tag == "li" and self._depth == 1:

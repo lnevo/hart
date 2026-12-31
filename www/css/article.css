@@ -1,7 +1,7 @@
 /* HART long-form feature articles.
    Reusable by any article: wrap the page in .feature, put the header in .feature-head,
-   the contents list in .feature-toc and the text in .feature-body. Everything here is
-   scoped under those classes so nothing global in ops.css changes. */
+   the contents list in .feature-toc and the text in .feature-body.
+   Prototype articles share the typography and section rules through .story. */
 
 .feature {
   display: grid;
@@ -181,16 +181,23 @@
 
 .feature-body section + section {
   margin-top: 2.6rem;
+}
+
+:is(.feature-body, .story) section + section {
   padding-top: 1.6rem;
   border-top: 1px solid var(--rule);
 }
 
-.feature-body h2 {
+.feature-body h2,
+.story :is(h2, h3) {
   font-family: var(--font-display);
-  font-size: clamp(1.6rem, 3vw, 2rem);
   line-height: 1.1;
-  letter-spacing: 0.03em;
   color: var(--brand);
+}
+
+.feature-body h2 {
+  font-size: clamp(1.6rem, 3vw, 2rem);
+  letter-spacing: 0.03em;
   margin: 0 0 0.8rem;
 }
 
@@ -230,7 +237,8 @@
   color: var(--brand);
 }
 
-.feature-body .pull p {
+.feature-body .pull p,
+.story .saying p {
   margin: 0;
 }
 
@@ -239,8 +247,12 @@
   margin: 1.6rem 0;
 }
 
-.feature-body figure img {
+.feature-body figure img,
+.story .plate img {
   width: 100%;
+}
+
+.feature-body figure img {
   border: 1px solid var(--rule);
   background: var(--matte);
 }

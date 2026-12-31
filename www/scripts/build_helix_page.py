@@ -28,7 +28,7 @@ HELIX = REPO_ROOT / "docs" / "benchwork" / "helix"
 SRC = HELIX / "stl"
 DOCS = HELIX
 PLAN = "helix_construction_plan_FINAL_31p75_18p75_2026-09-23.pdf"
-DRAWINGS = "HART-56L-Helix-Construction.pdf"
+DRAWINGS = "HART-56M-Helix-Construction.pdf"
 STATUS = "HART_Neville_Helix_BUILD_STATUS.md"
 HANDOFF = "HART_Neville_Helix_Agent_Handoff_FINAL_31p75_18p75_2026-09-23.md"
 HEAD = Path(__file__).resolve().parent / "helix_page_head.html"
@@ -322,7 +322,7 @@ def index_page(head: str, rows_html: list[str], n_files: int) -> str:
     return (
         head.replace(
             "{{DESC}}",
-            "Neville Island helix construction drawings and printed fixtures: the 5.6L drawings, the 3D view, the original 13-page plan and the half-lap screw template.",
+            "Neville Island helix construction drawings and printed fixtures: the 5.6M drawings, the 3D view, the original 13-page plan and the half-lap screw template.",
         )
         .replace("{{TITLE}}", "Neville Island helix")
         .replace("{{PAGE}}", "helix")
@@ -341,14 +341,17 @@ def index_page(head: str, rows_html: list[str], n_files: int) -> str:
       </nav>
     </div>
     <div class="guide-body helix-wrap prose">
+      <p class="helix-3d">
+        <a href="../benchwork/index.html#helix"><img width="1600" height="800" data-webp-widths="640,960" data-sizes="(max-width: 30rem) calc(100vw - 2.5rem), 22rem" src="../assets/build/benchwork-helix.jpg" alt="3D drawing of the helix: its frame, the three and a half turns of two-track roadbed and the exit ramp." decoding="async"></a>
+        <a class="btn" href="../benchwork/index.html#helix">Explore the helix in 3D</a>
+        <span class="muted">The 5.6M helix in the benchwork viewer. It draws the outer plywood edge at 32.136 in, as the drawings do.</span>
+      </p>
       <h2 id="instructions">Instructions</h2>
       <p>As built, the track radii are 28½ and 31 in and the frame has no diagonal bracing. The rails rise 15 in: 3½ turns at 4 in each, and the rest in the entry and the last 30°. The easing through the last 30° is a proposal.</p>
-      <p>The 5.6L drawings are current for the track radii and the bracket stations. The September plan is the original construction plan, with the frame, roadbed cut sheets and build sequence.</p>
+      <p>The 5.6M drawings are current for the track radii and the bracket stations. The September plan is the original construction plan, with the frame, roadbed cut sheets and build sequence.</p>
       <div class="card-grid">
-        <a class="card" href="files/{DRAWINGS}"><h3>Construction drawings, 5.6L (PDF)</h3>
+        <a class="card" href="files/{DRAWINGS}"><h3>Construction drawings, 5.6M (PDF)</h3>
           <p>2 pages, {drawings_kb}. Helix layout and track centers, then every bracket station and height.</p></a>
-        <a class="card" href="../benchwork/index.html#helix"><h3>Helix in 3D</h3>
-          <p>The 5.6L helix in the benchwork viewer. It draws the outer plywood edge at 32.136 in; the drawings give 31¾ in.</p></a>
         <a class="card" href="files/{PLAN}"><h3>Original construction plan (PDF)</h3>
           <p>13 pages, {plan_kb}, September 2026. Frames, bracket elevations, roadbed cut sheets, build sequence. Its track radii of 28 and 30½ in are superseded, and the diagonal bracing was not used. <strong>Page 13: half-lap screw template.</strong></p></a>
         <a class="card" href="files/lap_screw_template.pdf"><h3>Half-lap screw template (PDF)</h3>

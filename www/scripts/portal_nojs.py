@@ -9,7 +9,7 @@ the same chrome and no second set of links. A page's <main> with no id gets id="
 The primer (briefing/index.html) is drawn from data/briefing.json in the browser; its built copy also carries the
 primer's text as plain HTML in a <noscript> inside #briefing-body. The crew pages and the publications shelf get
 their content from portal_nojs_crew.py; About, Articles, the lineage charts and the Layout Explorer from
-portal_nojs_pages.py.
+portal_nojs_pages.py. The lineage script operates on the chart and table this stage writes.
 
 Reads the built tree only (data/site.json after the scrub stage, so engDesk and the localhost tools are gone).
 """
@@ -32,25 +32,50 @@ _EMPTY_HEADER = re.compile(r"(<header\b[^>]*\bdata-ops-header\b[^>]*>)\s*(</head
 _EMPTY_FOOTER = re.compile(r"(<footer\b[^>]*\bdata-ops-footer\b[^>]*>)\s*(</footer>)")
 # The same match nav.js base() makes: the ../ (or /) in front of the page's js/nav.js.
 _NAV_SRC = re.compile(r"""<script\b[^>]*\bsrc=["']((?:\.\./)*|/)js/nav\.js(?:\?[^"']*)?["']""")
+_SECTION_NAV = re.compile(r'\bdata-section-nav="([^"]+)"')
+SECTION_LINKS = {"history", "operators", "behind", "ai"}  # the four links in nav.js
 PRIMER_REL = Path("briefing/index.html")
 _PRIMER_BODY = re.compile(r'(<div id="briefing-body">)(<p class="muted">Loading…</p>)(</div>)')
 
 
-def header_html(site: dict, base: str, main_id: str = "main") -> str:
+def header_html(site: dict, base: str, main_id: str = "main", section_page: str = "") -> str:
     """Skip link and brand link home (nav.js headerHtml's markup), then the section links with each section's sub
     entries after it, shown only without JavaScript. No skip link when the page has no <main> (main_id empty)."""
-    links = "".join(
-        f'<a href="{esc(base + n["href"])}">{esc(n["label"])}</a>'
-        + "".join(f'<a href="{esc(base + s["href"])}">{esc(s["label"])}</a>' for s in n.get("sub") or [])
-        for n in site.get("nav", [])
-        if n.get("id") != "home"
-    )
+
+    def link(item: dict, current: str = "") -> str:
+        attr = f' aria-current="{current}"' if current else ""
+        return f'<a href="{esc(base + item["href"])}"{attr}>{esc(item["label"])}</a>'
+
+    sections, menu = [], []
+    for item in site.get("nav", []):
+        if item.get("id") == "home":
+            continue
+        pages = item.get("pages") or []
+        if section_page and item.get("id") in SECTION_LINKS:
+            current = "page" if section_page == item["id"] or section_page in pages[:1] else ""
+            if not current and section_page in pages:
+                current = "true"
+            sections.append(link(item, current))
+        else:
+            menu.append(link(item))
+        menu.extend(link(sub) for sub in item.get("sub") or [])
+    links = "".join(menu)
+    if sections:
+        nav = (
+            '<nav class="sections" aria-label="Sections">' + "".join(sections) + "</nav>"
+            '<details class="static-site-menu"><summary>Menu</summary>'
+            f'<nav class="nav-panel" aria-label="Primary">{links}</nav></details>'
+        )
+    else:
+        nav = (
+            '<nav class="nav" aria-label="Primary" style="display:flex;flex-wrap:wrap;gap:0.3rem 1rem;'
+            f'font-weight:600">{links}</nav>'
+        )
     skip = f'<a class="skip-link" href="#{esc(main_id)}">Skip to content</a>' if main_id else ""
     return (
         skip + '<div class="site-header-inner">'
         f'<a class="brand" href="{esc(base)}index.html">HART<span>Railroad · Neville Island</span></a>'
-        '<noscript><nav class="nav" aria-label="Primary" style="display:flex;flex-wrap:wrap;gap:0.3rem 1rem;'
-        f'font-weight:600">{links}</nav></noscript></div>'
+        f"<noscript>{nav}</noscript></div>"
     )
 
 
@@ -78,11 +103,15 @@ def add_static_chrome(dest: Path) -> int:
     for page in sorted(dest.rglob("*.html")):
         text = page.read_text(encoding="utf-8")
         m = _NAV_SRC.search(text)
-        if not m or "data-ops-" not in text or not _EMPTY_HEADER.search(text):
+        header = _EMPTY_HEADER.search(text) if m else None
+        if not m or not header:
             continue
         base = m.group(1)
         main_id, new = main_target(text)
-        new = _EMPTY_HEADER.sub(lambda h: h.group(1) + header_html(site, base, main_id) + h.group(2), new, count=1)
+        opt_in = _SECTION_NAV.search(header.group(1))
+        section_page = opt_in.group(1) if opt_in else ""
+        chrome = header_html(site, base, main_id, section_page)
+        new = _EMPTY_HEADER.sub(lambda h: h.group(1) + chrome + h.group(2), new, count=1)
         new = _EMPTY_FOOTER.sub(lambda f: f.group(1) + footer_html(site, base) + f.group(2), new, count=1)
         if new != text:
             page.write_text(new, encoding="utf-8")

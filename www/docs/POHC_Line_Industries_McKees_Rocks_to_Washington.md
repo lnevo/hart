@@ -2,27 +2,27 @@
 
 **Prototype reference for HART** · September 2026
 
-The **Pittsburgh & Ohio Central (POHC)** is a short line, a small local railroad. It runs from McKees Rocks and Neville Island south along Chartiers Creek to the Washington, Pennsylvania, area. It is what is left of two older lines. The **Pittsburgh, Chartiers & Youghiogheny (PC&Y)** served the island and McKees Rocks. The Pennsylvania Railroad (PRR) **Chartiers Branch** ran through Bridgeville, Canonsburg and Washington. These are the plants that shipped on those rails.
+The **Pittsburgh & Ohio Central (POHC)** is a short line, a small local railroad that runs from McKees Rocks and Neville Island south along Chartiers Creek to the Washington, Pennsylvania, area. It uses what remains of two older lines. The **Pittsburgh, Chartiers & Youghiogheny (PC&Y)** served Neville Island and McKees Rocks. The Pennsylvania Railroad (PRR) **Chartiers Branch** ran through Bridgeville, Canonsburg and Washington. This article covers the plants that shipped on those lines.
 
 Related pages: [`Neville_Island_Coke_Cement_Chemical_History.md`](Neville_Island_Coke_Cement_Chemical_History.md) · [`Chartiers_Valley_Railroads.md`](Chartiers_Valley_Railroads.md)
 
 ---
 
 ## The corridor
-
-McKees Rocks, on the Ohio River, built freight cars. Kirwan Heights, just north of Bridgeville, packed plants for glass, staybolts, vanadium, specialty steel and brick onto one stretch of the PRR. Canonsburg and Washington added pottery, bridge steel, transformers, stainless sheet and glass bottles.
+Factories in 
+McKees Rocks, on the Ohio River, built freight cars. Along one stretch of the PRR just north of Bridgeville, Kirwan Heights plants made glass, staybolts for locomotive boilers, vanadium, specialty steel, and brick. Plants in Canonsburg and Washington made pottery, bridge steel, transformers, stainless sheet, and glass bottles.
 
 ---
 
 ## McKees Rocks — Pressed Steel Car
 
-**Pressed Steel Car Company of Pittsburgh** was incorporated in New Jersey in **January 1899** from Schoen Pressed Steel (Pittsburgh) and Fox Pressed Steel Equipment (Joliet). Its main Pennsylvania plant was at McKees Rocks. By 1916 it was one of the largest car builders in the country. Its best-documented labor history is the **1909 strike**. Thousands of immigrant workers and the IWW union took part, with deadly street fighting in August.
+**Pressed Steel Car Company of Pittsburgh** was incorporated in New Jersey in **January 1899**. It brought together Schoen Pressed Steel of Pittsburgh and Fox Pressed Steel Equipment of Joliet. Its main Pennsylvania plant was at McKees Rocks. By 1916 it was one of the largest car builders in the country. The **1909 strike** is the best-documented episode in the company’s labor history. Thousands of immigrant workers and the IWW union took part. Deadly street fighting broke out in August.
 
-In July 1936 the New Jersey company filed for bankruptcy under Section 77B. A new **Pressed Steel Car Company, Inc.** was formed on **24 July 1936**. After World War II it branched out, and in **1954** it became **U.S. Industries**. **U.S. Steel** bought what was left in **1956** and used the property as a warehouse.
+In July 1936 the New Jersey company filed for bankruptcy under Section 77B. A new **Pressed Steel Car Company, Inc.** was formed on **24 July 1936**. After World War II the new company expanded into other businesses. In **1954** it became **U.S. Industries**. **U.S. Steel** bought what was left in **1956** and used the property as a warehouse.
 
-In **1986** former managers leased the axle plant from U.S. Steel as **Standard Forged Products** and made crane wheels again. **Trinity Industries** bought it in **1989**. In **2018** Trinity spun its parts businesses off as **Arcosa**. In **2024** Stellex Capital bought Standard Forged Products and McConway & Torley and launched **FerroWorks**. The plant at 75 Nichol Avenue still forges railcar axles and related wheels.
+In **1986** former managers leased the axle plant from U.S. Steel as **Standard Forged Products** and made crane wheels again. **Trinity Industries** bought it in **1989**. In **2018** Trinity separated its parts businesses into a company called **Arcosa**. In **2024** Stellex Capital bought Standard Forged Products and McConway & Torley and launched **FerroWorks**. The plant at 75 Nichol Avenue still forges railcar axles and related wheels.
 
-The **Pittsburgh, Allegheny & McKees Rocks Railroad (PAM)** switched the plant. Pressed Steel’s sternwheel boat *Steel Queen* (1901) worked the Ohio here until she burned at Woods Run on 16 October 1926.
+The **Pittsburgh, Allegheny & McKees Rocks Railroad (PAM)** moved railcars around the plant. Pressed Steel’s sternwheel boat *Steel Queen* (1901) worked the Ohio here until she burned at Woods Run on 16 October 1926.
 
 ---
 
@@ -32,11 +32,11 @@ In the first decade of the 1900s, C. P. Mayer’s Bridgeville Land Improvement C
 
 ### J. B. Higbee Glass → GE Lighting
 
-**J. B. Higbee Glass Company** opened in **1907**, named for John B. Higbee. His son Orlando built the works after the Homestead flood ruined Bryce, Higbee & Co. Tableware lasted until **1918 or 1919** (sources differ: local history says 1918, EPA and Oyler say 1919). Then **General Electric** (GE) bought it and made lighting glass, later glass tubing for lamps. GE closed the Bridgeville glass plant on **11 August 2017** (540 Mayer Street), ending about 60 jobs.
+**J. B. Higbee Glass Company** opened in **1907** and was named for John B. Higbee. His son Orlando built the works after the Homestead flood ruined Bryce, Higbee & Co. Tableware lasted until **1918 or 1919**. Local history gives 1918, while EPA and Oyler give 1919. **General Electric** (GE) then bought the plant and made lighting glass, later making glass tubing for lamps. GE closed the Bridgeville glass plant on **11 August 2017**. The closure ended about 60 jobs at the 540 Mayer Street plant.
 
 ### Universal Rolling Mill → Universal Stainless → Aperam
 
-**Universal Rolling Mill Company** was formed in **1908** and began work in 1909. It became **Universal Steel Company in 1918**. In **1936** it merged with **Cyclops** of Titusville to form **Universal-Cyclops**. **Alleghany Corporation** bought Cyclops in **1987**. **Armco** bought the specialty mills in **1992** and all but shut Bridgeville in late 1993. In **1994** former managers formed **Universal Stainless & Alloy Products** and bought the Bridgeville works, and later Titusville. **Aperam** completed its acquisition of Universal Stainless on **23 January 2025**. The mill is still in Kirwan Heights.
+**Universal Rolling Mill Company** was formed in **1908** and began work in 1909. It became **Universal Steel Company in 1918**. In **1936** it merged with **Cyclops** of Titusville to form **Universal-Cyclops**. **Alleghany Corporation** bought Cyclops in **1987**. **Armco** bought the specialty mills in **1992**. It nearly shut down the Bridgeville mill in late 1993. In **1994** former managers formed **Universal Stainless & Alloy Products** and bought the Bridgeville works. They later bought the Titusville works. **Aperam** completed its acquisition of Universal Stainless on **23 January 2025**. The mill is still in Kirwan Heights.
 
 ### Flannery Bolt, American Vanadium, Standard Chemical
 
@@ -56,17 +56,17 @@ The Flannerys also started **Standard Chemical Company**, incorporated in Delawa
 
 ### Canonsburg Pottery
 
-John George and the George family started **Canonsburg China Company** in 1900. It became **Canonsburg Pottery Company in 1909**. It made dinnerware, later promotional ware and crockpot inserts. The George family sold the company in **1975**; production of dinnerware stopped in **mid-January 1977**. Clay came in by rail on a spur track through the Fort Pitt Bridge Works property.
+John George and the George family started **Canonsburg China Company** in 1900. It became **Canonsburg Pottery Company in 1909**. The company made dinnerware and later made promotional ware and crockpot inserts. The George family sold the company in **1975**. Its production of dinnerware stopped in **mid-January 1977**. Clay came in by rail on a spur track through the Fort Pitt Bridge Works property.
 
 ### Fort Pitt Bridge Works
 
-**Fort Pitt Bridge Works** dates from the **1890s** (one source says 1896). It made structural steel, bridges and mill buildings. At mid-century its Canonsburg works covered on the order of 25 acres and had hundreds of jobs. It was acquired by **Spang & Company in 1963**. **Colonial Steel** bought what was left in **1986** and ran a smaller shop there until **2006**. The land is now Fort Pitt Industrial Park.
+**Fort Pitt Bridge Works** dates from the **1890s** (one source says 1896). It made structural steel, bridges and mill buildings. At mid-century the Canonsburg works covered about 25 acres and provided hundreds of jobs. Fort Pitt Bridge Works was acquired by **Spang & Company in 1963**. **Colonial Steel** bought what was left in **1986** and ran a smaller shop there until **2006**. The land is now Fort Pitt Industrial Park.
 
 ### Pennsylvania Transformer
 
-W.E. Kerr and Samuel Horelick founded **Pennsylvania Transformer Company** in Pittsburgh in **1929**. The firm moved to Canonsburg in **1946 or 1947**. EPA’s site history puts Pennsylvania Transformer on the Curry Avenue property in **1947**, after a Defense Plant Corporation warhead plant. The address today is **30 Curry Avenue**.
+W.E. Kerr and Samuel Horelick founded **Pennsylvania Transformer Company** in Pittsburgh in **1929**. The firm moved to Canonsburg in **1946 or 1947**. According to EPA’s site history, Pennsylvania Transformer was on the Curry Avenue property in **1947**. A Defense Plant Corporation warhead plant had previously occupied the site. The address today is **30 Curry Avenue**.
 
-**McGraw Electric** merged with it in **1952**; **McGraw-Edison** was formed in **1957** (EPA’s site history says 1963). **Cooper** (Cooper Power Systems) bought McGraw-Edison in **1985**. In 1994 Cooper said it would close the plant unless a buyer came forward. It shut that November. **Ravindra Rahangdale** bought the assets in **1996** and formed **Pennsylvania Transformer Technology (PTT)**. PTT still builds power transformers there, now as part of Quanta Services.
+**McGraw Electric** merged with Pennsylvania Transformer in **1952**. **McGraw-Edison** was formed in **1957** (EPA’s site history says 1963). **Cooper** (Cooper Power Systems) bought McGraw-Edison in **1985**. In 1994 Cooper said it would close the plant unless a buyer came forward. The plant shut that November. **Ravindra Rahangdale** bought the assets in **1996** and formed **Pennsylvania Transformer Technology (PTT)**. PTT still builds power transformers there, now as part of Quanta Services.
 
 ---
 
@@ -74,13 +74,13 @@ W.E. Kerr and Samuel Horelick founded **Pennsylvania Transformer Company** in Pi
 
 ### Washington Steel
 
-**T. S. Fitch** founded **Washington Steel Corporation** in the **mid-1940s** (1945 per a company history). Production began in 1947, rolling thin, accurate stainless sheet on a wide Sendzimir mill. The company’s own story includes stainless for the Atlas and Mercury programs (AISI 301 for Atlas).
+**T. S. Fitch** founded **Washington Steel Corporation** in the **mid-1940s** (1945 per a company history). In 1947 the company began production, using a wide Sendzimir mill to roll thin stainless steel sheet to precise dimensions. The company’s own history mentions stainless steel for the Atlas and Mercury programs. It identifies the steel for Atlas as AISI 301.
 
-In **1979** **Blount, Inc.** offered to buy Washington Steel through its subsidiary WS-B (*New York Times*, 12 March 1979: $40 a share, about $57.6 million). **Lukens** agreed to buy the company in **early 1992** (March or April, depending on the source). **Bethlehem Steel** bought Lukens in **1998**. Bethlehem closed Washington’s stainless sheet and strip work in **1999**.
+In **1979** **Blount, Inc.** offered to buy Washington Steel through its subsidiary WS-B. The *New York Times* of 12 March 1979 reported an offer of $40 a share, about $57.6 million. **Lukens** agreed to buy the company in **early 1992** (March or April, depending on the source). **Bethlehem Steel** bought Lukens in **1998**. Bethlehem closed Washington’s stainless sheet and strip work in **1999**.
 
 ### Hazel-Atlas / Brockway glass (Canton Township)
 
-Glass making on this Washington County site began with **Hazel-Atlas in 1907**. **Brockway** ran the plant later, and it closed in the **1980s**. Owens-Illinois combined with Brockway in **1988**, after this plant had already shut. The site is now Brockway Commerce Center.
+Glass making on this Washington County site began with **Hazel-Atlas in 1907**. **Brockway** later ran the plant, which closed in the **1980s**. Owens-Illinois combined with Brockway in **1988**, after this plant had already shut. The site is now Brockway Commerce Center.
 
 ---
 
@@ -90,7 +90,7 @@ The stations were **Glenn, Woodville, Bower Hill, Kirwan, Bridgeville, Mayview, 
 
 - The PC&Y joined the branch at Glenn and Woodville.
 - The **Montour Railroad** joined at **Hills**, at about milepost 8.6.
-- **Rook Yard** (P&WV, later N&W, today the W&LE) is the Carnegie-area yard for that railroad.
+- **Rook Yard** near Carnegie served the P&WV and later the N&W. Today it serves the W&LE.
 - **Scully Yard**, next to **Duffs Junction**, is the old PRR Panhandle yard. POHC still sorts cars there to hand to Norfolk Southern (NS).
 
 ---

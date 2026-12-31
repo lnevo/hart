@@ -7,7 +7,7 @@ The single living status file for the helix build: as-built facts, decisions tha
 Other `superseded/` mentions below mean `archive/history/helix/superseded/`; the obsolete STLs are in `archive/history/helix/superseded/obsolete_stl/`.
 
 **Read in this order:**
-1. `HART-56L-Helix-Construction.pdf`: the current drawings for track radii and bracket stations.
+1. `HART-56M-Helix-Construction.pdf`: the current drawings for track radii and bracket stations.
 2. `helix_construction_plan_FINAL_31p75_18p75_2026-09-23.pdf`: the original construction plan. Entry pages 2, 3 and 8 were redrawn from §1 on 2026-10-22 (`make_entry_pages.py`). **Page 13 is the half-lap screw template** (added 2026-10-15; same as `lap_screw_template.pdf`).
 3. `HART_Neville_Helix_Agent_Handoff_FINAL_31p75_18p75_2026-09-23.md`: design rationale, alternatives, formulas.
 4. **This file:** as-built facts, decisions that override the plan and the handoff above, every fixture and script, and open items. **Where this file conflicts with the PDF or the FINAL handoff, this file wins.**

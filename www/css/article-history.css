@@ -1,0 +1,563 @@
+/* Prototype article layout, using the shared site chrome and article styles. */
+html:has(.article-head) {
+  --mast: 0px;
+  --bar: 0px;
+  scroll-behavior: auto;
+  scroll-padding-top: calc(var(--mast) + var(--bar) + 1rem);
+}
+html:has(.article-head) .site-header { position: relative }
+html.article-mounted .site-header { position: sticky }
+
+.article-head {
+  --deep: #081f27;
+  min-height: clamp(17rem, 23vw, 22rem);
+  background: var(--deep);
+}
+.headline, .reader {
+  width: min(100%, var(--max));
+  margin-inline: auto;
+  min-width: 0;
+  padding: 2rem 1.25rem;
+  overflow-wrap: anywhere;
+}
+.headline { pointer-events: none; z-index: 1 }
+.headline > * { width: 51%; pointer-events: auto }
+.headline nav, .guide-title, .onward span, .results strong {
+  font: 600 .82rem/1.25 var(--font-body);
+  letter-spacing: .105em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+.headline nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem;
+  color: var(--accent-on-dark);
+}
+.headline nav::before { content: ""; width: 2.25rem; height: 3px; background: currentColor }
+.headline a { padding-block: .75rem; margin-block: -.75rem; text-decoration: none; color: inherit }
+.headline a:hover { text-decoration: underline }
+.headline h1 {
+  margin: .8rem 0 1rem;
+  font: 700 clamp(2.65rem, 4.8vw, 4.1rem)/1.02 var(--font-display);
+  text-wrap: balance;
+}
+.headline p {
+  margin: 0;
+  font: 400 1.15rem/1.45 var(--font-body);
+  color: var(--on-media-lede);
+  max-width: 31rem;
+  text-wrap: balance;
+}
+.cover {
+  margin: 0;
+  position: absolute;
+  inset: 0 0 0 48%;
+}
+.cover :is(a, .still), .cover :is(a, .still)::after {
+  position: absolute;
+  inset: 0;
+}
+.cover :is(a, .still)::after {
+  content: "";
+  background: linear-gradient(90deg, var(--deep), rgba(8,31,39,.82) 8%, transparent 35%);
+}
+.cover picture { display: contents }
+.cover img { width: 100%; height: 100%; object-fit: cover; object-position: 44% 45% }
+.cover.foreground img { object-position: 50% 90% }
+.cover figcaption {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 2.75rem 4% .85rem 15%;
+  background: linear-gradient(transparent, rgba(8,25,31,.94) 2.5rem);
+  text-align: right;
+  color: var(--on-media-strong);
+  font: 400 .85rem/1.32 var(--font-body);
+  pointer-events: none;
+}
+.cover span { display: block; color: var(--on-media-lede); font-size: .94em }
+.article-head :focus-visible { outline-color: var(--accent-on-dark) }
+.cover a:focus-visible { outline-offset: -4px }
+
+/* One contents list. Narrow screens scroll it sideways or open the complete list. */
+.reader {
+  display: grid;
+  grid-template-columns: minmax(15rem, 26%) minmax(0, 1fr);
+  gap: clamp(1.5rem, 2.6vw, 2rem);
+  align-items: start;
+  padding-block: 1.85rem 0;
+}
+.guide {
+  --room: calc(100dvh - var(--mast) - 2rem);
+  position: sticky;
+  top: calc(var(--mast) + 1rem);
+  max-height: var(--room);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--text-soft);
+  font-size: 1rem;
+  line-height: 1.24;
+  background: var(--surface-raised);
+  border: 1px solid var(--rule);
+  box-shadow: var(--shadow);
+}
+.guide-title { padding: 1.2rem 1rem .85rem }
+#sections {
+  overflow: auto;
+  scrollbar-width: thin;
+  counter-reset: entry;
+  scroll-padding: .25rem;
+}
+.guide a {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  padding: .6rem 1rem;
+  min-height: 2.65rem;
+  color: inherit;
+  text-decoration: none;
+  border-top: 1px solid var(--rule);
+}
+.guide a:hover, .guide a:focus-visible, .years a:hover { color: var(--brand); background: var(--hover-tint) }
+.guide :focus-visible { outline-offset: -3px }
+#sections a::before, .story h2::before {
+  flex: none;
+  white-space: nowrap;
+  content: counter(entry, decimal-leading-zero);
+  color: var(--accent-text);
+  font: 600 .9rem/1 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+#sections a:not(:first-child) { counter-increment: entry }
+#sections a:first-child::before { content: "↑"; min-width: 1.05rem }
+#sections a[aria-current] {
+  color: var(--brand);
+  background: var(--target-bg);
+  box-shadow: inset .25rem 0 var(--accent);
+  font-weight: 600;
+}
+.guide .return { color: var(--link); font-size: .92rem }
+.guide .step { display: none }
+.lookup { margin: 0 .9rem 1rem }
+.guide svg, .onward svg { stroke: currentColor; stroke-width: 1.8; fill: none; flex: none }
+.lookup summary, .contents {
+  background: var(--brand-bg);
+  color: var(--on-brand);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55rem;
+  min-height: 2.8rem;
+  padding: .6rem;
+  list-style: none;
+  cursor: pointer;
+  font: 600 1rem/1.15 var(--font-body);
+  border: none;
+}
+.lookup summary::-webkit-details-marker { display: none }
+.lookup summary::after {
+  content: "";
+  width: .5rem;
+  height: .5rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  margin: 0 0 .2rem auto;
+  transform: rotate(45deg);
+}
+.lookup[open] summary::after { transform: rotate(225deg); margin-block: .2rem 0 }
+.lookup summary:hover, .contents:hover { background: var(--brand-bg-2) }
+.lookup summary:focus-visible, .contents:focus-visible { outline-color: var(--accent-on-dark) }
+.directory {
+  position: absolute;
+  inset: 6rem -1px auto;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(var(--room) - 6rem);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
+  border: 1px solid var(--border-ui);
+}
+.directory input {
+  margin: .7rem;
+  min-width: 0;
+  padding: .6rem;
+  font: inherit;
+  background: var(--surface);
+  color: inherit;
+  border: 1px solid var(--border-ui);
+}
+.directory input::placeholder { color: var(--muted) }
+.results { overflow: auto; overscroll-behavior: contain }
+.results strong { display: block; padding: .85rem 1rem .5rem; background: var(--paper) }
+.results a { color: var(--link) }
+.results strong:has(a) { padding: 0 }
+.results strong a { color: inherit }
+.directory [role=status]:not(:empty) { padding: .6rem 1rem; font-size: .9rem }
+
+/* Continuous typeset column, with the section numbers keyed to the contents. */
+.story {
+  min-width: 0;
+  background: var(--card);
+  border: 1px solid var(--rule);
+  padding: clamp(1.6rem, 3.5vw, 3rem);
+  box-shadow: var(--shadow);
+  font: 400 1.16rem/1.68 var(--font-story);
+  counter-reset: entry;
+}
+.story section { display: flow-root }
+.story section + section {
+  margin-top: 2rem;
+  counter-increment: entry;
+}
+.story section > :first-child { margin-top: 0 }
+.story section > :last-child { margin-bottom: 0 }
+.story p, .story ul, .story ol { margin: 0 0 1.05em }
+.story :is(ul,ol) { padding-left: 1.25em }
+.story li { margin-block: .55em }
+.story li::marker { color: var(--accent-text); font: 600 .92rem var(--font-body) }
+.story h2, .story h3 {
+  clear: both;
+  font-size: clamp(1.9rem, 2.65vw, 2.28rem);
+  font-weight: 700;
+  margin: 0 0 1.1rem;
+  text-wrap: pretty;
+}
+.story h2 { display: flex; gap: .85rem; align-items: baseline }
+.story h2::before {
+  border-top: .21rem solid var(--accent);
+  padding-top: .42rem;
+  font-size: 1rem;
+  min-width: 1.6rem;
+  letter-spacing: .04em;
+}
+.story h3 { margin: 1.5rem 0 .55rem; font-size: 1.55rem; color: var(--brand-2) }
+.story :is(h2,h3):target { box-shadow: -.5rem 0 var(--card), -.72rem 0 var(--accent) }
+#opening > p:first-of-type { font-size: 1.12em; line-height: 1.55; color: var(--brand) }
+.source-note, #opening > p + p, .link-line {
+  font: 400 1.02rem/1.52 var(--font-body);
+  color: var(--text-soft);
+}
+.source-note { border-left: 3px solid var(--accent); padding-left: 1rem; margin-bottom: 1.3rem }
+.source-note p { margin-bottom: .45rem }
+.plate { clear: both; margin: 1.65rem 0 }
+.plate a { display: block }
+.plate figcaption {
+  border-left: 3px solid var(--accent);
+  margin-top: .8rem;
+  padding-left: .85rem;
+  font: 400 .98rem/1.35 var(--font-body);
+  color: var(--text-soft);
+}
+.plate span { display: block; font-size: .88rem; color: var(--muted); margin-top: .28rem }
+.inset { float: right; width: 39%; margin: .4rem 0 1.25rem 1.65rem }
+.inset figcaption { font-size: .92rem }
+.story a:hover { text-decoration-thickness: .12em }
+
+/* Film frames follow their paragraphs when there is no room alongside. */
+.film-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40%;
+  gap: 1.35rem;
+  margin-bottom: 1.25rem;
+}
+.film-step > :is(p, figure) { margin: 0 }
+.film-credits { font: 1rem/1.5 var(--font-body); margin: 0 0 1.3rem }
+.film-credits dt { color: var(--brand); font-weight: 600; margin-top: .75rem }
+.film-credits dd { margin: .1rem 0 0 }
+.story .work-steps { display: grid; grid-template-columns: repeat(2, 1fr); align-items: stretch }
+.work-steps a { display: flex; align-items: center; justify-content: center; text-align: center }
+
+/* Keep the financial page beside its transcription at reading width. */
+.news-scan { max-width: 360px; margin: 0 auto }
+.news-scan figcaption a { display: inline }
+.clipping .saying p { font: 1.08rem/1.53 var(--font-story) }
+@media screen and (min-width: 64rem) {
+  .clipping { display: grid; grid-template-columns: 39% minmax(0, 1fr); column-gap: 1.6rem }
+  .clipping > :is(#opening, section:last-of-type, .onward) { grid-column: 1 / -1 }
+}
+
+/* Voices */
+.saying { margin: 1.4rem 0; padding-left: 1.25rem; border-left: 3px solid var(--accent) }
+.saying p { font: italic 1.27rem/1.45 var(--font-story) }
+.saying .who { margin-top: .35rem; color: var(--text-soft); font: 1rem/1.45 var(--font-body) }
+.person + .person { border-top: 1px solid var(--rule); margin-top: 1.1rem; padding-top: 1.3rem }
+.person h3 { margin-top: 0; font-size: 1.65rem; color: var(--brand) }
+.role { display: block; color: var(--accent-text); font: 600 1rem/1.35 var(--font-body); margin-top: .25rem }
+.person p { margin: 0 }
+.post-links { display: block; margin-top: .2rem; font: .95rem/1.6 var(--font-body); color: var(--muted) }
+.post-links a { display: inline-block; padding: .25rem .1rem }
+
+/* Reference data stays in the document, including in compact mode. */
+.table-scroll, .tree, .bibliography {
+  overflow: auto;
+  border: 1px solid var(--rule);
+  margin: 1rem 0 1.4rem;
+  scroll-padding-top: 3.25rem;
+}
+.tree {
+  font: .86rem/1.52 ui-monospace, monospace;
+  background: var(--paper);
+  padding: 1rem;
+  color: var(--text);
+  overflow-wrap: normal;
+}
+.table-scroll table {
+  border-spacing: 0;
+  border-collapse: separate;
+  font: 1rem/1.38 var(--font-body);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: normal;
+}
+.table-scroll table :is(th,td) { padding: .62rem .75rem }
+.table-scroll table th { z-index: 1; color: var(--on-brand); background: var(--brand-bg); font-weight: 600 }
+.table-scroll tr:last-child td { border-bottom: none }
+.table-scroll tbody td:first-child { width: 21%; color: var(--brand); font-weight: 600 }
+.table-scroll .refs { width: 23%; font-size: .95em }
+.table-scroll tbody tr:nth-child(even), .src li:nth-child(even) { background: var(--row-alt) }
+.table-scroll tbody tr:is(:focus-within,:hover,:target), .src li:is(:focus-within,:hover) { background: var(--row-on) }
+.table-scroll td a { display: inline-block; padding: .16em .06em; margin: 0; max-width: 100% }
+.plants table { min-width: 40rem }
+.plants th:nth-child(2) { width: 6.5rem }
+.lines table { min-width: 32rem }
+.equipment table { min-width: 37rem }
+.equipment table tbody td:first-child { width: 12% }
+.equipment td:nth-child(2) { width: 24% }
+.bibliography { scroll-padding-top: .5rem }
+.story .src {
+  margin: 0;
+  padding: 0;
+  list-style: decimal;
+  list-style-position: inside;
+  font: 1rem/1.48 var(--font-body);
+  color: var(--text-soft);
+}
+.src li { padding: .75rem 1rem; margin: 0 }
+.src li + li { border-top: 1px solid var(--rule) }
+.years, .reference-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .35rem;
+  margin: .65rem 0;
+  font: 600 .97rem/1.25 var(--font-body);
+}
+.years a, .reference-tools button {
+  padding: .55rem .6rem;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  color: var(--link);
+  text-decoration: none;
+  font: inherit;
+  cursor: pointer;
+}
+.reference-tools { justify-content: space-between; color: var(--muted) }
+.reference-tools button:hover { border-color: var(--link) }
+.reference-tools + .long-reference { margin-top: 0 }
+.long-reference.compact { max-height: clamp(16rem, 47dvh, 32rem) }
+
+.onward {
+  border-top: 2px solid var(--brand);
+  padding-top: 1.2rem;
+  margin-top: 2.5rem;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  font: 1rem/1.3 var(--font-body);
+}
+.onward a { padding-block: .6rem }
+.onward a:first-child {
+  flex: 1 1 18rem;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: .3rem 1rem;
+  align-items: center;
+  text-decoration: none;
+}
+.onward strong { font: 600 1.55rem/1.15 var(--font-display); color: var(--brand) }
+.onward a:hover strong { text-decoration: underline }
+.onward svg { width: 1.75rem; grid-area: 1 / 2 / 3 }
+
+@media (max-width: 60rem) {
+  .cover { left: 50% }
+  .headline > * { width: 53% }
+  .headline p { font-size: 1.06rem }
+  .reader { gap: 1rem; padding-inline: 1rem }
+  .story { font-size: 1.12rem; padding: 1.6rem }
+  .inset { width: 43%; margin-left: 1rem }
+}
+@media (max-width: 54rem), (max-height: 30rem) {
+  html:has(.article-head) { --bar: 3.2rem }
+  .reader { display: block; padding: 0; max-width: 48rem }
+  .guide {
+    --room: calc(100dvh - var(--mast) - var(--bar) - .5rem);
+    flex-direction: row;
+    top: var(--mast);
+    height: var(--bar);
+    max-height: none;
+    border-inline: 0;
+  }
+  .guide-title, .guide .return, .long-label, .lookup summary::after { display: none }
+  .contents, .lookup summary {
+    height: 100%;
+    font-size: .94rem;
+    gap: .3rem;
+    padding-inline: .7rem;
+  }
+  .lookup { margin: 0; order: 2; max-width: 7rem }
+  .lookup summary { background: var(--brand-bg-2); text-align: center }
+  .directory {
+    inset: 100% 0 auto auto;
+    width: min(100%, 23rem);
+    max-height: var(--room);
+  }
+  #sections { display: flex; flex: 1; scrollbar-width: none; scroll-padding: 0 }
+  #sections::-webkit-scrollbar { display: none }
+  #sections a {
+    flex: none;
+    font-size: .96rem;
+    line-height: 1.12;
+    border: 0;
+    padding: .3rem .8rem;
+    gap: .4rem;
+    border-right: 1px solid var(--rule);
+    max-width: 21rem;
+  }
+  .article-mounted .guide:not(.open) #sections {
+    scroll-snap-type: x mandatory;
+  }
+  .article-mounted .guide:not(.open) #sections a {
+    flex: 0 0 100%;
+    max-width: 100%;
+    justify-content: center;
+    scroll-snap-align: start;
+    padding-inline: .25rem;
+    text-align: center;
+    border: none;
+  }
+  .article-mounted .guide:not(.open) #sections a[data-short] span { display: none }
+  .article-mounted .guide:not(.open) #sections a[data-short]::after { content: attr(data-short) }
+  #sections a[aria-current] { box-shadow: inset 0 -3px var(--accent) }
+  .guide.open #sections {
+    display: block;
+    position: absolute;
+    inset: 100% 0 auto;
+    max-height: var(--room);
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    background: var(--card);
+    box-shadow: var(--shadow-pop);
+    border-bottom: 1px solid var(--border-ui);
+  }
+  .guide.open #sections a {
+    max-width: none;
+    min-height: 2.85rem;
+    border-top: 1px solid var(--rule);
+    padding-inline: 1.1rem;
+    gap: .75rem;
+  }
+  .guide.open .lookup { margin-left: auto }
+  .guide.open .contents { background: var(--brand-bg-2) }
+  .guide.open .contents svg { display: none }
+  .guide.open .contents::before { content: "×"; font-size: 1.3rem; line-height: 1 }
+  .guide:not(.open) .step {
+    display: flex;
+    flex: none;
+    border: none;
+    padding: 0 .6rem;
+    color: var(--brand);
+    background: var(--paper);
+  }
+  .step[href="#main"] svg { transform: rotate(-90deg) }
+  .story { border-top: 0; box-shadow: none }
+  html:not(.article-mounted):has(.lookup[open]) { scroll-padding-top: calc(var(--bar) + 42dvh + 1rem) }
+  html:not(.article-mounted) .directory { max-height: 42dvh }
+}
+@media (max-width: 43rem) {
+  /* One gutter between every phone control, snap point and expanded row. */
+  .guide, #sections { gap: .25rem }
+  .guide.open #sections { display: grid; grid-auto-rows: minmax(2.875rem, auto); background: var(--paper) }
+  .guide.open #sections a {
+    padding-block: .25rem;
+    border-top: 0;
+  }
+  .guide.open #sections a:where(:not([aria-current], :hover, :focus-visible)) { background: var(--card) }
+  .guide.open #sections a::before { width: 1.2rem; text-align: center }
+  .guide.open .contents { flex: 1 }
+  .guide:not(.open) #sections a { border-right: 0 }
+  .film-step { grid-template-columns: 1fr; gap: 1rem }
+  .article-head { display: block; min-height: 0 }
+  .headline { padding: 1.35rem 1.15rem 1rem }
+  .headline > * { width: 100% }
+  .headline h1 { font-size: clamp(2.1rem, 8.6vw, 3.1rem); margin: .75rem 0 }
+  .headline nav { font-size: .76rem }
+  .headline p { font-size: 1rem; line-height: 1.35 }
+  .cover { position: relative; inset: auto }
+  .cover :is(a, .still) { position: relative; display: block; height: clamp(9rem, 43vw, 14rem) }
+  .cover :is(a, .still)::after { background: linear-gradient(var(--deep), transparent 19%) }
+  .cover figcaption { position: static; padding: .55rem 1.15rem .75rem; text-align: left; font-size: .82rem }
+  .story { border: none; padding: 1.45rem 1.15rem; font-size: 1.1rem; line-height: 1.6 }
+  #opening > p:first-of-type { font-size: 1.08em }
+  .story section + section { margin-top: 1.65rem; padding-top: 1.35rem }
+  .story h2 { gap: .6rem; font-size: 1.77rem }
+  .story h2::before { min-width: 1.3rem; padding-top: .25rem; font-size: .9rem }
+  .inset { float: none; width: auto; max-width: 18rem; margin: 1rem auto 1.25rem }
+  .story li > a:only-child { display: inline; padding: 0; min-height: 0 }
+  .story .post-links a { max-width: 100% }
+  .story .src li { padding-inline: .75rem }
+  .table-scroll, .tree, .bibliography { margin-inline: -.65rem }
+  .table-scroll table { font-size: .94rem; overflow-wrap: anywhere }
+  .table-scroll table :is(th,td) { padding: .52rem .42rem; hyphens: auto }
+  .table-scroll table td:first-child { width: 24% }
+  .table-scroll .refs { width: 22% }
+  .table-scroll td a { padding-block: .45rem }
+  .table-scroll .schedule td:first-child { width: 19% }
+  .years { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .25rem }
+  .years a { padding: .65rem .1rem; text-align: center }
+  .contents, .lookup summary {
+    flex-direction: column;
+    padding: .2rem .48rem;
+    font-size: .83rem;
+    gap: .15rem;
+  }
+  .lookup { max-width: none }
+  .contents svg, .lookup svg { width: 17px; height: 17px }
+  .guide:not(.open) #sections a { max-width: 62vw; padding-inline: .6rem }
+}
+@media (max-width: 23rem) {
+  .years { grid-template-columns: repeat(3, 1fr) }
+  .story { padding-inline: 1rem }
+}
+@media (max-height: 30rem) {
+  html.article-mounted .site-header { position: relative }
+}
+@media print {
+  .guide, .onward, .headline nav, .reference-tools, .years, .story .work-steps { display: none }
+  .article-head, .headline, .reader, .story, .story section { display: block; background: white; color: black; min-height: 0; width: auto; max-width: none; padding: 0; border: 0; box-shadow: none }
+  .headline > * { width: auto; max-width: none; color: black }
+  .headline h1 { font-size: 24pt }
+  .story { font-size: 11pt; line-height: 1.42 }
+  .story section + section { margin-top: 1rem; padding-top: 1rem }
+  .story h2 { font-size: 17pt }
+  .story h3 { font-size: 14pt }
+  .story h2, .story h3 { break-after: avoid }
+  .cover, .plate { position: static; float: none; margin: 1rem auto; width: 85% }
+  .cover :is(a, .still), .cover figcaption { position: static; display: block; text-align: left; background: none; padding: 0; color: black }
+  .cover :is(a, .still) { height: auto }
+  .cover span { color: black }
+  .cover :is(a, .still)::after { display: none }
+  .cover img, .plate img { height: auto; max-height: 2.4in; object-fit: contain; margin: auto }
+  .long-reference.compact, .table-scroll, .bibliography, .tree { max-height: none; overflow: visible; margin-inline: 0 }
+  .film-step { display: block }
+  .tree { font-size: 8pt; padding: .25rem; white-space: pre-wrap }
+  .table-scroll table, .story .src { min-width: 0; font-size: 9pt; overflow-wrap: anywhere }
+  .table-scroll table th { position: static; color: black; background: white }
+  .table-scroll table :is(td,th), .table-scroll td a { padding: .22rem }
+  .story .src li { padding: .35rem }
+  figure, tr, .src li, .saying { break-inside: avoid }
+}

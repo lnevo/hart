@@ -134,7 +134,9 @@
     sync();
   }
 
-  function headerHtml(site, pageId) {
+  var SECTION_LINKS = ["history", "operators", "behind", "ai"];
+
+  function headerHtml(site, pageId, showSections) {
     var b = base();
     var section = sectionFor(site, pageId);
     function link(item) {
@@ -142,7 +144,7 @@
       if (item.id === pageId) cur = ' aria-current="page"';
       else if (section && item.id === section.id) cur = ' aria-current="true"';
       var label = esc(item.label);
-      return '<a href="' + b + item.href + '"' + cur + ">" + label + "</a>";
+      return '<a href="' + b + esc(item.href) + '"' + cur + ">" + label + "</a>";
     }
     // A section's "sub" entries follow it in the menu, indented. A sub entry is current on the pages it lists.
     function subLink(item) {
@@ -151,8 +153,13 @@
       else if ((item.pages || []).indexOf(pageId) !== -1) cur = ' aria-current="true"';
       return '<a class="nav-sub" href="' + b + item.href + '"' + cur + ">" + esc(item.label) + "</a>";
     }
-    var links = (site.nav || [])
+    var entries = site.nav || [];
+    var sections = showSections && entries.filter(function (item) {
+      return SECTION_LINKS.indexOf(item.id) !== -1;
+    });
+    var links = entries
       .map(function (item) {
+        if (sections && sections.indexOf(item) !== -1) return (item.sub || []).map(subLink).join("");
         // site.json "rule": a divider line above the entry.
         var rule = item.rule ? '<hr class="nav-rule">' : "";
         return rule + link(item) + (item.sub || []).map(subLink).join("");
@@ -168,6 +175,12 @@
       '<a class="brand" href="' +
       b +
       'index.html">HART<span>Railroad · Neville Island</span></a>' +
+      (sections && sections.length ? '<nav class="sections" aria-label="Sections">' + sections.map(function (item) {
+        // The Diverging Route's page id is behind-ai, the first page in its section.
+        var current = pageId === item.id || (item.pages || [])[0] === pageId ? ' aria-current="page"'
+          : item === section ? ' aria-current="true"' : "";
+        return '<a href="' + b + esc(item.href) + '"' + current + '>' + esc(item.label) + '</a>';
+      }).join("") + '</nav>' : "") +
       searchHtml() +
       '<nav class="nav" aria-label="Primary">' +
       themeButtonHtml() +
@@ -182,6 +195,59 @@
       themeChoiceHtml() +
       "</div></nav></div>"
     );
+  }
+
+  // Start with native section links and visible panels. The shared keyboard helper
+  // supplies arrow, Home and End navigation once the links become a tab list.
+  function mountSectionTabs() {
+    var list = document.querySelector("[data-section-tabs]");
+    if (!list || list.getAttribute("role") === "tablist") return;
+    var tabs = Array.from(list.querySelectorAll("a[href^='#']"));
+    var panels = tabs.map(function (tab) {
+      return document.getElementById(tab.hash.slice(1));
+    });
+    if (!tabs.length || panels.some(function (panel) { return !panel; })) return;
+
+    function select(index) {
+      tabs.forEach(function (tab, i) {
+        tab.tabIndex = i === index ? 0 : -1;
+        tab.setAttribute("aria-selected", String(i === index));
+        panels[i].hidden = i !== index;
+      });
+    }
+    function followHash() {
+      var target = document.getElementById(location.hash.slice(1));
+      if (!target) return;
+      var index = panels.findIndex(function (panel) { return panel.contains(target); });
+      if (index < 0) return;
+      select(index);
+      (target === panels[index] ? list : target).scrollIntoView({ block: "start" });
+    }
+
+    list.setAttribute("role", "tablist");
+    tabs.forEach(function (tab, i) {
+      var panel = panels[i];
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-controls", panel.id);
+      panel.setAttribute("role", "tabpanel");
+      panel.setAttribute("aria-labelledby", tab.id);
+      panel.tabIndex = 0;
+      tab.addEventListener("click", function (event) {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        select(i);
+        history.replaceState(history.state, "", tab.hash);
+      });
+      tab.addEventListener("keydown", function (event) {
+        if (event.key !== " " || event.altKey || event.ctrlKey || event.metaKey) return;
+        event.preventDefault();
+        tab.click();
+      });
+    });
+    select(0);
+    followHash();
+    window.addEventListener("hashchange", followHash);
+    if (window.HARTA11y) window.HARTA11y.tabs(list);
   }
 
   // One drop-down menu at every width (owner, 2026-11-28). Closes on Escape (focus back to the
@@ -305,8 +371,6 @@
   function mountCrumb(site, pageId) {
     var head = document.querySelector("main .page-head, main .feature-head");
     if (!head) return;
-    // The four section pages carry the home hero's section buttons instead of a breadcrumb (owner, 2026-12-12).
-    if (head.querySelector(".hub-switch")) return;
     var own = head.querySelector(".crumb ol");
     if (own) return homeCrumb(own);
     var section = sectionFor(site, pageId);
@@ -498,6 +562,7 @@
   }
 
   async function mountChrome(pageId) {
+    mountSectionTabs();
     var site;
     try {
       site = await loadSite();
@@ -509,7 +574,7 @@
     var header = headerEl();
     var footer = footerEl();
     if (header) {
-      header.innerHTML = headerHtml(site, pageId);
+      header.innerHTML = headerHtml(site, pageId, header.hasAttribute("data-section-nav"));
       mountMenu(header);
       mountTheme(header);
       mountSearch(header);

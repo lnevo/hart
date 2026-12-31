@@ -183,6 +183,7 @@
   }
 }
 @media screen and (prefers-color-scheme: dark) {
+  :root:not([data-theme]):has([data-section-nav]),
   :root[data-theme="device"] {
     --surface: #0e1418;
     --surface-2: #1c2730;
@@ -2571,10 +2572,6 @@ table.roster th {
   margin-bottom: 0.35rem;
 }
 
-#regulars > .section-title {
-  margin-top: 2.5rem;
-}
-
 .hub-group > .section-note {
   margin-bottom: 0.9rem;
 }
@@ -2620,52 +2617,6 @@ table.roster th {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--accent-text);
-}
-
-.reading-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 0.15rem;
-}
-
-.reading-list li {
-  padding: 0.7rem 0;
-  border-bottom: 1px solid var(--rule);
-}
-
-.reading-list li:last-child {
-  border-bottom: 0;
-}
-
-.reading-list a {
-  font-family: var(--font-display);
-  font-size: 1.25rem;
-  letter-spacing: 0.02em;
-  font-weight: 600;
-  text-decoration: none;
-  color: var(--brand);
-}
-
-.reading-list a:hover {
-  color: var(--brand-2);
-}
-
-.reading-list .kind {
-  display: inline-block;
-  margin-left: 0.5rem;
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--accent-text);
-}
-
-.reading-list p {
-  margin: 0.15rem 0 0;
-  color: var(--ink-soft);
-  font-size: 0.95rem;
 }
 
 @media (max-width: 640px) {
@@ -4748,45 +4699,14 @@ html.zoomer-open body {
   }
 }
 
-/* The Build: staging, helix and main level as tabs above the chronology. */
-.level-tabs > .panel-tabs {
-  margin-top: 0.6rem;
+/* The video tile in the build timeline. */
+.g-video {
+  text-decoration: none;
 }
 
-.level-panel > .section-note {
-  margin-top: 0;
-  margin-bottom: 0.9rem;
-}
-
-/* Video and its cards side by side; stacked on a phone. */
-.level-row > .card-grid {
-  margin-top: 1rem;
-}
-
-@media (min-width: 760px) {
-  .level-row {
-    display: grid;
-    grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
-    gap: 1.1rem;
-    align-items: start;
-    margin-top: 1rem;
-  }
-
-  .level-row > .video-grid,
-  .level-row > .card-grid {
-    margin-top: 0;
-  }
-
-  .level-row > .card-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* The phone header is two rows (about 100px), so clear it by more than the default. */
-.level-tabs,
-.level-panel,
-.level-tabs ~ .hub-group {
-  scroll-margin-top: 7.5rem;
+.g-video .video-frame {
+  display: block;
+  aspect-ratio: 4 / 3;
 }
 
 /* —— Tap targets: at least 40px high ——
@@ -5092,9 +5012,4 @@ html.zoomer-open body {
     font-size: clamp(0.7rem, 3.5vw, 0.95rem);
     white-space: nowrap;
   }
-}
-
-/* The home hero's four section buttons, repeated at the top of each section page; the current one is filled. */
-.hub-switch {
-  margin: 0 0 1rem;
 }

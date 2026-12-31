@@ -16,7 +16,7 @@
       "date": "2026-07-05",
       "duration": "4:24",
       "blurb": "A loaded car is weighed on a virtual track scale in STS, then routed out to the customer or back to the yard to have its load adjusted.",
-      "pages": ["behind/index.html#today"]
+      "pages": ["operators/index.html#paperwork"]
     },
     {
       "id": "FBvN-6PZCh4",
@@ -32,7 +32,7 @@
       "date": "2026-01-23",
       "duration": "8:53",
       "blurb": "One full circuit of the finished lower level, seen from track level.",
-      "pages": ["build/index.html#staging"]
+      "pages": ["build/index.html#lower-level", "build/timeline.html"]
     }
   ]
 }

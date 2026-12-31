@@ -459,10 +459,25 @@ def parts(t: Sections) -> list[tuple[str, str, str]]:
     return out + ([("helix", "Helix", t.helix)] if t.helix else [])
 
 
-def body(t: Sections) -> str:
-    return t.intro + "".join(
+# The flat scenery drawing (owner, 2026-12-31): made in the design package, not from the plan by script, and on the site copy only.
+SCENERY = (
+    "scenery",
+    "Scenery",
+    "<p>Buildings, roads, trees and bridges planned for the main level. The labels on this drawing, such as 01-6R, are design labels, "
+    "not the railroad&rsquo;s switch numbers.</p>"
+    '<p class="scenery"><a href="../benchwork/main-level-scenery.png"><img width="1856" height="2800" data-webp-widths="640,1100,1856" '
+    'data-sizes="(max-width: 60rem) calc(100vw - 2.5rem), 56rem" src="../assets/build/main-level-scenery.jpg" '
+    'alt="Main level scenery plan: the industries around the walls, Shenango Coke Works and North Yard on the center peninsula, and Aristech Chemical and Main Street on the south one." '
+    'loading="lazy" decoding="async"></a></p>'
+    '<p><a href="../benchwork/main-level-scenery.png">Open the full-size drawing</a> or <a href="../benchwork/index.html#full/scenery">see the scenery in 3D</a>. '
+    "Building and tree heights in the 3D view are provisional.</p>",
+)
+
+
+def body(sections: list[tuple[str, str, str]], intro: str) -> str:
+    return intro + "".join(
         '<section id="%s"><h2><span class="num">%02d</span>%s</h2>%s</section>' % (anchor, n, heading, text)
-        for n, (anchor, heading, text) in enumerate(parts(t), 1)
+        for n, (anchor, heading, text) in enumerate(sections, 1)
     )
 
 
@@ -481,6 +496,8 @@ SITE = """<!DOCTYPE html>
     :root[data-theme="dark"]{--track:#8d9892;--sw7:#e0994f}
     @media screen and (prefers-color-scheme:dark){:root[data-theme="device"]{--track:#8d9892;--sw7:#e0994f}}
     .lv section,.lv .plan{min-width:0;max-width:100%%}
+    .lv .scenery{max-width:56rem}
+    .lv .scenery img{display:block;width:100%%;height:auto;border:1px solid var(--rule)}
     .lv h3{font-family:var(--font-display);font-size:1.15rem;margin:1.6rem 0 .4rem;color:var(--brand-2)}
 %s
   </style>
@@ -546,15 +563,16 @@ def render(levels: Path) -> tuple[str, str]:
         raise LevelsPageError(f"the plan version is a number like 5.6I, not {plan!r}")
     t = sections(levels, meta)
     names = level_words(meta)
+    shown = [*parts(t), SCENERY]
     fills = {
         "@PLAN@": plan,
         "@LEVELS@": names,
         "@CAPITAL_LEVELS@": names.capitalize(),
         "@S@": plural(meta),
         "@HELIX@": "the helix and " if t.helix else "",
-        "@LINKS@": "\n".join('          <li><a href="#%s">%s</a></li>' % part[:2] for part in parts(t)),
+        "@LINKS@": "\n".join('          <li><a href="#%s">%s</a></li>' % part[:2] for part in shown),
     }
-    site, art = (page % (CSS, body(t)) for page in (SITE, ART))
+    site, art = SITE % (CSS, body(shown, t.intro)), ART % (CSS, body(parts(t), t.intro))
     for token, text in fills.items():
         site, art = site.replace(token, text), art.replace(token, text)
     return site, art

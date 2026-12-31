@@ -8,271 +8,367 @@
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
   <link rel="stylesheet" href="../css/video.css">
-  <style>
-    .build-cta { margin: 0 0 1rem; }
-    /* The two videos sit in the How it works today grid as cards: the same 2:1 picture band and text sizes. */
-    .card-grid > .card-video .video-frame { aspect-ratio: 2 / 1; }
-    .card-grid > .card-video .video-cap { padding: 0.9rem 1.15rem 1.1rem; }
-    .card-grid > .card-video .video-title { font-size: 1.35rem; letter-spacing: 0.03em; }
-    .card-grid > .card-video .video-cap p:not(.video-title):not(.video-meta) { font-size: 0.95rem; color: var(--ink-soft); }
-  </style>
+  <link rel="stylesheet" href="../css/theme.css">
 </head>
 <body>
-  <header class="site-header" data-ops-header></header>
-  <main>
-    <div class="page-head">
-      <nav class="hero-actions hub-switch" aria-label="Sections">
-          <a class="btn btn-ghost" href="../history/index.html">Prototype</a>
-          <a class="btn btn-ghost" href="../operators/index.html">Operations</a>
-          <a class="btn" href="../behind/index.html" aria-current="page">Backshop</a>
-          <a class="btn btn-ghost" href="../ai/index.html">Rerouted</a>
-        </nav>
-      <h1>Backshop</h1>
-      <nav class="jump" id="page-jump" aria-label="On this page">
-        <p class="jump-label">On this page</p>
-        <ul>
-          <li><a href="#build">Build</a></li>
-          <li><a href="#today">Today</a></li>
-          <li><a href="#reference">Reference</a></li>
-          <li><a href="#tools">Tools</a></li>
-          <li><a href="#nmra">NMRA</a></li>
-        </ul>
-      </nav>
-      <figure class="hub-banner hub-banner-photo" style="--banner-focus: 50% 40%">
-        <img width="1600" height="853" data-webp-widths="640,960,1280" data-sizes="(max-width: 1200px) calc(100vw - 3rem), 1100px" src="../assets/behind/lcos-client-node-grey.jpg" alt="Wiring diagram of a layout control node, with its input and output boards, block detection and power supply." decoding="async">
-      </figure>
-      <p class="section-note">
-        The room, the radio boards under the layout, the signals and the software that decides which cars move.
-      </p>
-    </div>
-
-    <section class="hub-group" id="build" aria-labelledby="build-title">
-      <h2 id="build-title" class="section-title">The Build</h2>
-      <p class="section-note">
-        HART fills one room. The track plan was settled in July 2025. It started with the benchwork footprint.
-        Old maps of the island, laid over it, placed the yards and plants. Then came the main line, the yard
-        on the peninsula and the helix down to the lower level. Crews already run sessions while building goes on.
-      </p>
-      <p class="build-cta"><a class="btn" href="../build/index.html">Explore the Build →</a></p>
-      <div class="card-grid" data-card-thumbs>
-        <a class="card" href="../build/index.html#progress">
-          <p class="card-kind">Photos · month by month</p>
-          <h3>The build timeline</h3>
-          <p>Photos of the room, from bare walls in February 2025 to the helix going up in October 2026. The earlier tabletop layout comes first.</p>
-        </a>
-        <a class="card" href="../build/index.html#lower-level">
-          <p class="card-kind">Finished</p>
-          <h3>The lower level</h3>
-          <p>The lower level, at the bottom of the helix. It is finished and trains already run on it.</p>
-        </a>
-        <a class="card" href="../helix/index.html">
-          <p class="card-kind">Complete</p>
-          <h3>The helix</h3>
-          <p>A spiral of track that lets trains change levels in a small space. The construction plan and every printed fixture.</p>
-        </a>
-        <a class="card" href="../build/index.html#main-level">
-          <p class="card-kind">Framing and cut sheets</p>
-          <h3>The main level</h3>
-          <p>Framing drawings, plywood cut sheets and a lumber cut list. Main level framing is under construction.</p>
-        </a>
-        <a class="card" href="../build/track-plan.html">
-          <p class="card-kind">Drawn to scale</p>
-          <h3>The track plan</h3>
-          <p>The lower and main levels, with switch positions, the test loop and block lengths.</p>
-        </a>
-        <a class="card" href="../build/roadbed.html">
-          <p class="card-kind">Cork · plan of August 2025</p>
-          <h3>The roadbed plan</h3>
-          <p>6 mm cork under the main, lower level and helix tracks. 3 mm cork under branch and industry tracks. Level drawings, the material list and a photo of cork on the main level.</p>
-        </a>
-        <a class="card" href="panel-evolution.html">
-          <p class="card-kind">Panels</p>
-          <h3>How the dispatcher panels grew</h3>
-          <p>The two CTC panels (the dispatcher's control boards), the Layout Editor panel under them and the system schematic, from the first draft to the finished board.</p>
-        </a>
-        <a class="card" href="../library/how-it-was-built-article.html">
-          <p class="card-kind">Article · October 2026</p>
-          <h3>Bringing the railroad together</h3>
-          <p>How AI grew along with the railroad, from the first research to how the software, research and website were organized by October 2026.</p>
-        </a>
+  <header class="site-header" data-ops-header data-section-nav="behind"></header>
+  <main class="full-bleed main-hub backshop" id="main" tabindex="-1">
+    <div class="panorama behind-banner">
+      <img width="1600" height="853" src="../assets/behind/lcos-client-node-grey.jpg" alt="Wiring diagram of a layout control node, with its input and output boards, block detection and power supply." data-webp-widths="640,960,1280" data-sizes="(max-width: 640px) 100vw, 61vw" fetchpriority="high">
+      <div class="hero-inner">
+        <div class="banner-copy">
+          <p class="hero-kicker">How the layout works</p>
+          <h1>Backshop</h1>
+          <p class="intro">The layout build, radio boards, signals, and software that runs the railroad.</p>
+        </div>
       </div>
-      <p class="back-top"><a href="#top">Back to top</a></p>
-    </section>
-
-    <section class="hub-group" id="today" aria-labelledby="today-title">
-      <h2 id="today-title" class="section-title">How it works today</h2>
-      <p class="section-note">
-        Switch motors, detectors and signal lamps connect to small radio boards called nodes. An Arduino (a small
+    </div>
+    <div class="workbench">
+      <div class="folio">
+        <div class="views" id="page-jump" data-section-tabs role="group" aria-label="On this page">
+          <a id="view-build" href="#build">
+            <svg class="deck" viewBox="0 0 56 52" aria-hidden="true"><path class="plane" d="m3 33 25 13 25-13v4L28 50 3 37Z"/> <path class="plane" d="m3 33 25-13 25 13-25 13Z"/> <path class="track" d="M21 21c-7 4 16 10 16 4s-18 0-18 4 15 6 18 3"/> <path class="plane" d="m3 15 25 13 25-13v4L28 32 3 19Z"/> <path class="plane" d="M3 15 28 2l25 13-25 13Z"/> <path d="M14 15 28 8l14 7-14 7Z"/></svg>
+            <span><strong>Build</strong><small>Track &amp; room</small></span>
+          </a>
+          <a id="view-today" href="#today">
+            <svg class="deck" viewBox="0 0 56 52" aria-hidden="true"><rect class="plane" x="6" y="7" width="44" height="38" rx="2"/><path d="M3 13h9v9h9m14 9h8v8h10M15 45V32h6m14-12h7V7M6 38h4m31-12h9M15 7v8h8"/><rect x="21" y="18" width="14" height="16"/><path class="track" d="M25 23h6v6h-6zM25 12V7m5 5V7m0 32v6m-5-6v6"/><circle cx="42" cy="14" r="2.5"/><circle cx="14" cy="27" r="2.5"/></svg>
+            <span><strong>Today</strong><small>How it works</small></span>
+          </a>
+          <a id="view-reference" href="#reference">
+            <svg class="deck" viewBox="0 0 56 52" aria-hidden="true"><path class="plane" d="M3 10q14-5 25 2 11-7 25-2v33q-13-5-25 2-12-7-25-2Z"/><path d="M28 12v33M7 6q11-3 21 3 10-6 21-3M9 17q7-2 13 1M9 23q7-2 13 1M9 29q7-2 13 1M9 35q7-2 13 1M34 24q6-3 13-1M34 30q6-3 13-1M34 36q6-3 13-1"/><path class="track" d="M35 10v11l4-4 4 3V8"/></svg>
+            <span><strong>Reference</strong><small>Live data</small></span>
+          </a>
+          <a id="view-tools" href="#tools">
+            <svg class="deck" viewBox="0 0 56 52" aria-hidden="true"><path class="plane" d="M46 4 36 14l6 6 10-10c3 11-5 19-15 16L15 48c-7 6-15-3-9-9l22-21C25 9 35 1 46 4Z"/><circle cx="11" cy="43" r="2"/><path d="m5 9 5-5 10 6v5l7 6-5 5-7-7h-5Z"/><path class="track" d="m29 35 14 13q3 3 7-1t0-7L37 27Zm5-1 11 10"/></svg>
+            <span><strong>Tools</strong><small>Plugins &amp; apps</small></span>
+          </a>
+          <a id="view-nmra" href="#nmra">
+            <svg class="deck" viewBox="0 0 56 52" aria-hidden="true"><path class="plane" d="M18 27 9 48l10-4 5 6 6-16 6 16 5-7 8 4-10-22Z"/><circle class="plane" cx="28" cy="19" r="17"/><circle cx="28" cy="19" r="13"/><path class="track" d="m28 10 2.8 6.2 7 .5-5.2 4.8 1.6 7-6.2-3.8-6.2 3.8 1.6-7-5.2-4.8 7-.5Z"/></svg>
+            <span><strong>NMRA</strong><small>Awards &amp; clinics</small></span>
+          </a>
+        </div>
+        <section class="chapter" id="build" aria-labelledby="build-title">
+          <div class="spread">
+            <div class="feature">
+              <div class="feature-tile" data-card-thumbs>
+                <a class="card" href="../build/index.html" data-card-style="tile">
+                  <span class="caption">
+                    <span class="round"><svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></span>
+                    <span><span class="eyebrow">Levels and photos</span><strong>The Build</strong><span class="detail">The layout in 3D and what is built on each level: drawings, cut lists and cab rides.</span></span>
+                  </span>
+                </a>
+              </div>
+              <div class="related">
+                <a href="../build/index.html#lower-level" title="The lower level, at the bottom of the helix. It is finished and trains already run on it.">The lower level</a>
+                <a href="../build/index.html#main-level" title="Framing drawings, plywood cut sheets and a lumber cut list. Main level framing is under construction.">The main level</a>
+                <a href="../build/roadbed.html" title="6 mm cork under the main, lower level and helix tracks. 3 mm cork under branch and industry tracks. Level drawings, the material list and a photo of cork on the main level.">The roadbed plan</a>
+              </div>
+            </div>
+            <div class="plans">
+              <h2 id="build-title">Layout plans</h2>
+              <p>The track plan was settled in July 2025. The benchwork footprint came first, then old maps of Neville Island helped place the yards and plants.</p>
+              <div class="rules" data-card-thumbs>
+                <a class="card" href="../build/track-plan.html" data-card-style="entry">
+                  <span class="entry-text">
+                    <span class="eyebrow">Drawn to scale</span>
+                    <strong>The track plan</strong>
+                    <span class="detail">The lower and main levels, with switch positions, the test loop and block lengths.</span>
+                  </span>
+                  <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+                </a>
+                <a class="card" href="../benchwork/index.html" data-card-style="entry">
+                  <span class="entry-text">
+                    <span class="eyebrow">3D · plan 5.6M</span>
+                    <strong>Benchwork 3D</strong>
+                    <span class="detail">Turn the layout around, separate the decks and look inside the helix.</span>
+                  </span>
+                  <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+                </a>
+                <a class="card" href="../library/how-it-was-built-article.html" data-card-style="entry">
+                  <span class="entry-text">
+                    <span class="eyebrow">Article · October 2026</span>
+                    <strong>Bringing the railroad together</strong>
+                    <span class="detail">How AI grew along with the railroad, from the first research to how the software, research and website were organized by October 2026.</span>
+                  </span>
+                  <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+                </a>
+              </div>
+            </div>
+          </div>
+          <div class="photos build-photos" data-card-thumbs>
+            <a class="card" href="../build/timeline.html" data-card-style="tile">
+              <span class="caption">
+                <span class="round"><svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></span>
+                <span><span class="eyebrow">Photos · month by month</span><strong>The build timeline</strong><span class="detail">Photos of the room, month by month from bare walls in February 2025. The earlier tabletop layout comes first.</span></span>
+              </span>
+            </a>
+            <a class="card" href="../helix/index.html" data-card-style="tile">
+              <span class="caption">
+                <span class="round"><svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></span>
+                <span><span class="eyebrow">Complete</span><strong>The helix</strong><span class="detail">A spiral of track that lets trains change levels in a small space. The construction plan and every printed fixture.</span></span>
+              </span>
+            </a>
+            <a class="card" href="panel-evolution.html" data-card-style="tile">
+              <span class="caption">
+                <span class="round"><svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></span>
+                <span><span class="eyebrow">Panels</span><strong>How the dispatcher panels grew</strong><span class="detail">The two CTC panels (the dispatcher's control boards), the Layout Editor panel under them and the system schematic, from the first draft to the finished board.</span></span>
+              </span>
+            </a>
+          </div>
+          <div class="chapter-end"><a class="return" href="#top">Back to top</a></div>
+        </section>
+        <section class="chapter" id="today" aria-labelledby="today-title">
+          <h2 id="today-title">How it works today</h2>
+          <p class="section-note">Switch motors, detectors and signal lamps connect to small radio boards called nodes. An Arduino (a small
         computer board) passes their messages to JMRI, the layout software. JMRI knows how every switch is set
         and which track is occupied. Each session starts from shipper orders. STS, the Shipper-driven Traffic
-        Simulator, fills them with cars and turns them into waybills and switch lists.
-      </p>
-      <div class="card-grid" data-card-thumbs>
-        <a class="card" href="bridge.html">
-          <p class="card-kind">Electronics</p>
-          <h3>LCOS and the Arduino bridge</h3>
-          <p>The radio nodes, what each one connects to, and how their messages reach JMRI.</p>
-        </a>
-        <a class="card" href="layout-docs.html">
-          <p class="card-kind">Electronics · Drawings</p>
-          <h3>Layout documentation</h3>
-          <p>How the lower level and the helix are wired: power districts, sections and detection, turnouts and crossovers, reversing sections and the computer link.</p>
-        </a>
-        <a class="card" href="signals.html">
-          <p class="card-kind">Control &amp; signals</p>
-          <h3>How the signals work</h3>
-          <p>LCOS and JMRI signals, masts placed by real railroad rules, how JMRI finds routes, and how control passes between the two.</p>
-        </a>
-        <a class="card" href="agents.html">
-          <p class="card-kind">Software · How agents work</p>
-          <h3>How agents work on HART</h3>
-          <p>Who does the work, the path a change takes from a worktree (a separate working copy) to a merged pull request, and what stays with the owner, as of 30 December 2026.</p>
-        </a>
-        <a class="card" href="../library/sts-operations-article.html">
-          <p class="card-kind">Operations · July 2026</p>
-          <h3>Setting up car movement on the HART Railroad</h3>
-          <p>From Post-it flags to STS: car cards and waybills, a track scale for the coke hoppers, and hundreds of simulated sessions to tune the traffic.</p>
-        </a>
-        <a class="card" href="../ai/speed-runs.html">
-          <p class="card-kind">Locomotives · November 2026</p>
-          <h3>Speed matching CSX 2121 and 2738</h3>
-          <p>AI timed both locomotives over the detection blocks and corrected 2738's decoder (its onboard chip) to match 2121. The results, and every recorded run with its readings and speed curves.</p>
-        </a>
-        <div class="video card-video" data-video="FBvN-6PZCh4"><a href="https://www.youtube.com/watch?v=FBvN-6PZCh4">Video: Integration between LCOS and JMRI via MQTT</a></div>
-        <div class="video card-video" data-video="BbQ3QSvtR-M"><a href="https://www.youtube.com/watch?v=BbQ3QSvtR-M">Video: Virtual track scale using STS</a></div>
-      </div>
-      <p class="back-top"><a href="#top">Back to top</a></p>
-    </section>
-
-    <section class="hub-group" id="reference" aria-labelledby="ref-title">
-      <h2 id="ref-title" class="section-title">Reference</h2>
-      <p class="section-note">
-        Pages built from the railroad's data and the repository. Each is rebuilt with the site, so its lists and counts match the railroad.
-      </p>
-      <div class="card-grid" data-card-thumbs>
-        <a class="card" href="../roster/index.html">
-          <p class="card-kind">Devices <span class="card-live" title="Generated from the railroad's data files">Live</span></p>
-          <h3>Device viewer</h3>
-          <p>Every switch, signal and sensor on the railroad, searchable, with its control point and hardware.</p>
-        </a>
-        <a class="card" href="wiring.html">
-          <p class="card-kind">Electronics <span class="card-live" title="Generated from the railroad's data files">Live</span></p>
-          <h3>Wiring viewer</h3>
-          <p>Each radio node, pin by pin. Which output lights each signal lamp, moves each switch or reads each detector.</p>
-        </a>
-        <a class="card" href="jmri-additions.html">
-          <p class="card-kind">Control &amp; signals <span class="card-live" title="Its counts and host lists are generated from the railroad's data">Live</span></p>
-          <h3>What we added to JMRI</h3>
-          <p>The scripts and files we add to a stock JMRI install, and how control of the signal lamps passes between JMRI and the layout.</p>
-        </a>
-        <a class="card" href="tables-file.html">
-          <p class="card-kind">Control &amp; signals <span class="card-live" title="Generated from the railroad's data files">Live</span></p>
-          <h3>The tables file</h3>
-          <p>One XML file holds every block, switch, signal and route JMRI knows. How it is laid out, a browser for every table, and how the parts link.</p>
-        </a>
-        <a class="card" href="../library/repository-guide.html">
-          <p class="card-kind">Software <span class="card-live" title="Its lists and counts are generated from the repository">Live</span></p>
-          <h3>Inside the repository</h3>
-          <p>How the repository (the project's file store) is laid out: the folders, where each fact lives, the shared code and submodules, and how a change reaches the layout and this website.</p>
-        </a>
-        <a class="card" href="../library/lcos-sheets.html">
-          <p class="card-kind">Control &amp; signals <span class="card-live" title="Generated from the railroad's signal data">Live</span></p>
-          <h3>LCOS mast sheets</h3>
-          <p>One sheet per signal mast. It shows the LCOS Signal Manager settings of each head beside what JMRI's signal mast logic does for the same lamp, and where they differ.</p>
-        </a>
-      </div>
-      <p class="back-top"><a href="#top">Back to top</a></p>
-    </section>
-
-    <section class="hub-group" id="tools" aria-labelledby="tools-title">
-      <h2 id="tools-title" class="section-title">Tools to take home</h2>
-      <p class="section-note">
-        Free tools made for HART that also work on other layouts, and one side project.
-      </p>
-      <div class="card-grid" data-card-thumbs>
-        <a class="card" href="https://github.com/lnevo/model-railroad-skills">
-          <p class="card-kind">Plugin · GitHub</p>
-          <h3>model-railroad-skills</h3>
-          <p>Skills for Claude Code on JMRI panels, signals, the Dispatcher System, MQTT, CATS and STS. Each rule is checked against the program's source. Two separate plugins in it manage Operations Pro and print car cards from photos.</p>
-        </a>
-        <a class="card" href="../library/operations-pro-article.html">
-          <p class="card-kind">Article · Operations Pro plugin</p>
-          <h3>The Operations Pro plugin</h3>
-          <p>A plugin that sets up, checks and explains a JMRI Operations Pro railroad. It also covers the invented railroad built to test it and a 43-case walkthrough.</p>
-        </a>
-        <a class="card" href="../library/car-cards-article.html">
-          <p class="card-kind">Article · car-cards plugin</p>
-          <h3>The car cards plugin</h3>
-          <p>A free plugin that turns phone photos of your cars and locomotives into printed car cards. A review page lets you check every number first.</p>
-        </a>
-        <a class="card" href="../library/schematic-maps-article.html">
-          <p class="card-kind">Article · schematic-maps plugin</p>
-          <h3>The schematic-maps plugin</h3>
-          <p>A free plugin that draws a track plan as a schematic sheet, a Layout Editor panel and a CATS desk. It was tested on the 38 example layouts AnyRail publishes.</p>
-        </a>
-        <a class="card" href="https://github.com/lnevo/jmri-cs105-roster-sync">
-          <p class="card-kind">Tool · GitHub</p>
-          <h3>JMRI roster to the CS-105</h3>
-          <p>Copies the JMRI roster into a TCS CS-105 command station, with names and function labels, so LCC throttles list every locomotive.</p>
-        </a>
-        <a class="card" href="https://github.com/lnevo/crew-call">
-          <p class="card-kind">Tool · GitHub</p>
-          <h3>Crew Call</h3>
-          <p>A small web app for an operating session. Guests answer the host's date through a link and pick jobs. The host sees if the crew is enough and assigns them. It is one PHP file and SQLite, so it runs on shared hosting.</p>
-        </a>
-        <a class="card" href="../library/stl-studio-article.html">
-          <p class="card-kind">Article · Side project</p>
-          <h3>STL Studio: building Tower LCC+Q logic with blocks</h3>
-          <p>A free web editor I built for the LCC community: snap blocks together and copy the logic into an RR-CirKits Tower LCC+Q. Not part of HART's control system.</p>
-        </a>
-      </div>
-      <p class="back-top"><a href="#top">Back to top</a></p>
-    </section>
-
-    <section class="hub-group" id="nmra" aria-labelledby="nmra-title">
-      <h2 id="nmra-title" class="section-title">Achievements &amp; clinics</h2>
-      <p class="section-note">
-        HART is working toward Master Model Railroader in the NMRA Achievement Program and toward
+        Simulator, fills them with cars and turns them into waybills and switch lists.</p>
+          <div class="rules paired" data-card-thumbs>
+            <a class="card" href="bridge.html" data-card-style="entry">
+              <span class="entry-text">
+                <span class="eyebrow">Electronics</span>
+                <strong>LCOS and the Arduino bridge</strong>
+                <span class="detail">The radio nodes, what each one connects to, and how their messages reach JMRI.</span>
+              </span>
+              <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+            </a>
+            <a class="card" href="layout-docs.html" data-card-style="entry">
+              <span class="entry-text">
+                <span class="eyebrow">Electronics · Drawings</span>
+                <strong>Layout documentation</strong>
+                <span class="detail">How the lower level and the helix are wired: power districts, sections and detection, turnouts and crossovers, reversing sections and the computer link.</span>
+              </span>
+              <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+            </a>
+            <a class="card" href="signals.html" data-card-style="entry">
+              <span class="entry-text">
+                <span class="eyebrow">Control &amp; signals</span>
+                <strong>How the signals work</strong>
+                <span class="detail">LCOS and JMRI signals, masts placed by real railroad rules, how JMRI finds routes, and how control passes between the two.</span>
+              </span>
+              <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+            </a>
+            <a class="card" href="agents.html" data-card-style="entry">
+              <span class="entry-text">
+                <span class="eyebrow">Software · How agents work</span>
+                <strong>How agents work on HART</strong>
+                <span class="detail">Who does the work, the path a change takes from a worktree (a separate working copy) to a merged pull request, and what stays with the owner, as of 30 December 2026.</span>
+              </span>
+              <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+            </a>
+            <a class="card" href="../library/sts-operations-article.html" data-card-style="entry">
+              <span class="entry-text">
+                <span class="eyebrow">Operations · July 2026</span>
+                <strong>Setting up car movement on the HART Railroad</strong>
+                <span class="detail">From Post-it flags to STS: car cards and waybills, a track scale for the coke hoppers, and hundreds of simulated sessions to tune the traffic.</span>
+              </span>
+              <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+            </a>
+            <a class="card" href="../ai/speed-runs.html" data-card-style="entry">
+              <span class="entry-text">
+                <span class="eyebrow">Locomotives · November 2026</span>
+                <strong>Speed matching CSX 2121 and 2738</strong>
+                <span class="detail">AI timed both locomotives over the detection blocks and corrected 2738's decoder (its onboard chip) to match 2121. The results, and every recorded run with its readings and speed curves.</span>
+              </span>
+              <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+            </a>
+          </div>
+          <section class="spread video-feature" aria-labelledby="lcos-video-title">
+            <div class="video" data-video="FBvN-6PZCh4">
+              <a class="video-frame" href="https://www.youtube.com/watch?v=FBvN-6PZCh4" aria-label="Play Integration between LCOS and JMRI via MQTT, 3:07">
+                <img src="../assets/share/behind-jmri-additions.jpg" width="1200" height="630" alt="" loading="lazy" decoding="async">
+                <span class="video-play" aria-hidden="true"></span>
+                <span class="video-len" aria-hidden="true">3:07</span>
+              </a>
+            </div>
+            <div class="plans">
+              <h3 id="lcos-video-title">Integration between LCOS and JMRI via MQTT</h3>
+              <p>Status events from the LCOS radio nodes reach JMRI through an MQTT message broker. A custom node turns them into messages JMRI understands.</p>
+              <p class="video-meta">February 2026 · YouTube</p>
+            </div>
+          </section>
+          <div class="chapter-end"><a class="return" href="#top">Back to top</a></div>
+        </section>
+        <section class="chapter" id="reference" aria-labelledby="ref-title">
+          <h2 id="ref-title">Reference</h2>
+          <p class="section-note">The site rebuilds these pages from the railroad’s data and repository.</p>
+          <div class="rules paired" data-card-thumbs>
+            <a class="card" href="../roster/index.html" data-card-style="entry">
+              <span class="entry-text">
+                <span class="eyebrow">Devices <span class="card-live" title="Generated from the railroad's data files">Live</span></span>
+                <strong>Device viewer</strong>
+                <span class="detail">Every switch, signal and sensor on the railroad, searchable, with its control point and hardware.</span>
+              </span>
+              <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+            </a>
+            <a class="card" href="wiring.html" data-card-style="entry">
+              <span class="entry-text">
+                <span class="eyebrow">Electronics <span class="card-live" title="Generated from the railroad's data files">Live</span></span>
+                <strong>Wiring viewer</strong>
+                <span class="detail">Each radio node, pin by pin. Which output lights each signal lamp, moves each switch or reads each detector.</span>
+              </span>
+              <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+            </a>
+            <a class="card" href="jmri-additions.html" data-card-style="entry">
+              <span class="entry-text">
+                <span class="eyebrow">Control &amp; signals <span class="card-live" title="Its counts and host lists are generated from the railroad's data">Live</span></span>
+                <strong>What we added to JMRI</strong>
+                <span class="detail">The scripts and files we add to a stock JMRI install, and how control of the signal lamps passes between JMRI and the layout.</span>
+              </span>
+              <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+            </a>
+            <a class="card" href="tables-file.html" data-card-style="entry">
+              <span class="entry-text">
+                <span class="eyebrow">Control &amp; signals <span class="card-live" title="Generated from the railroad's data files">Live</span></span>
+                <strong>The tables file</strong>
+                <span class="detail">One XML file holds every block, switch, signal and route JMRI knows. How it is laid out, a browser for every table, and how the parts link.</span>
+              </span>
+              <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+            </a>
+            <a class="card" href="../library/repository-guide.html" data-card-style="entry">
+              <span class="entry-text">
+                <span class="eyebrow">Software <span class="card-live" title="Its lists and counts are generated from the repository">Live</span></span>
+                <strong>Inside the repository</strong>
+                <span class="detail">How the repository (the project's file store) is laid out: the folders, where each fact lives, the shared code and submodules, and how a change reaches the layout and this website.</span>
+              </span>
+              <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+            </a>
+            <a class="card" href="../library/lcos-sheets.html" data-card-style="entry">
+              <span class="entry-text">
+                <span class="eyebrow">Control &amp; signals <span class="card-live" title="Generated from the railroad's signal data">Live</span></span>
+                <strong>LCOS mast sheets</strong>
+                <span class="detail">One sheet per signal mast. It shows the LCOS Signal Manager settings of each head beside what JMRI's signal mast logic does for the same lamp, and where they differ.</span>
+              </span>
+              <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+            </a>
+          </div>
+          <div class="chapter-end"><a class="return" href="#top">Back to top</a></div>
+        </section>
+        <section class="chapter" id="tools" aria-labelledby="tools-title">
+          <h2 id="tools-title">Tools to take home</h2>
+          <p class="section-note">Tools made for HART and other layouts, plus a project for Tower LCC+Q.</p>
+          <div class="rules paired" data-card-thumbs>
+            <a class="card" href="https://github.com/lnevo/model-railroad-skills" data-card-style="entry">
+              <span class="entry-text">
+                <span class="eyebrow">Plugin · GitHub</span>
+                <strong>model-railroad-skills</strong>
+                <span class="detail">Skills for Claude Code on JMRI panels, signals, the Dispatcher System, MQTT, CATS and STS. Each rule is checked against the program's source. Two separate plugins in it manage Operations Pro and print car cards from photos.</span>
+              </span>
+              <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+            </a>
+            <a class="card" href="../library/operations-pro-article.html" data-card-style="entry">
+              <span class="entry-text">
+                <span class="eyebrow">Article · Operations Pro plugin</span>
+                <strong>The Operations Pro plugin</strong>
+                <span class="detail">A plugin that sets up, checks and explains a JMRI Operations Pro railroad. It also covers the invented railroad built to test it and a 43-case walkthrough.</span>
+              </span>
+              <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+            </a>
+            <a class="card" href="../library/car-cards-article.html" data-card-style="entry">
+              <span class="entry-text">
+                <span class="eyebrow">Article · car-cards plugin</span>
+                <strong>The car cards plugin</strong>
+                <span class="detail">A free plugin that turns phone photos of your cars and locomotives into printed car cards. A review page lets you check every number first.</span>
+              </span>
+              <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+            </a>
+            <a class="card" href="../library/schematic-maps-article.html" data-card-style="entry">
+              <span class="entry-text">
+                <span class="eyebrow">Article · schematic-maps plugin</span>
+                <strong>The schematic-maps plugin</strong>
+                <span class="detail">A free plugin that draws a track plan as a schematic sheet, a Layout Editor panel and a CATS desk. It was tested on the 38 example layouts AnyRail publishes.</span>
+              </span>
+              <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+            </a>
+            <a class="card" href="https://github.com/lnevo/jmri-cs105-roster-sync" data-card-style="entry">
+              <span class="entry-text">
+                <span class="eyebrow">Tool · GitHub</span>
+                <strong>JMRI roster to the CS-105</strong>
+                <span class="detail">Copies the JMRI roster into a TCS CS-105 command station, with names and function labels, so LCC throttles list every locomotive.</span>
+              </span>
+              <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+            </a>
+            <a class="card" href="https://github.com/lnevo/crew-call" data-card-style="entry">
+              <span class="entry-text">
+                <span class="eyebrow">Tool · GitHub</span>
+                <strong>Crew Call</strong>
+                <span class="detail">A small web app for an operating session. Guests answer the host's date through a link and pick jobs. The host sees if the crew is enough and assigns them. It is one PHP file and SQLite, so it runs on shared hosting.</span>
+              </span>
+              <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+            </a>
+            <a class="card" href="../library/stl-studio-article.html" data-card-style="entry">
+              <span class="entry-text">
+                <span class="eyebrow">Article · Side project</span>
+                <strong>STL Studio: building Tower LCC+Q logic with blocks</strong>
+                <span class="detail">A free web editor I built for the LCC community: snap blocks together and copy the logic into an RR-CirKits Tower LCC+Q. Not part of HART's control system.</span>
+              </span>
+              <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+            </a>
+          </div>
+          <div class="chapter-end"><a class="return" href="#top">Back to top</a></div>
+        </section>
+        <section class="chapter" id="nmra" aria-labelledby="nmra-title">
+          <h2 id="nmra-title">Achievements &amp; clinics</h2>
+          <p class="section-note">HART is working toward Master Model Railroader in the NMRA Achievement Program and toward
         the OPSIG operations awards. The trackers show what is done and what is left.
-        The clinic was written for the Sunrise Trails Division.
-      </p>
-      <div class="card-grid" data-card-thumbs>
-        <a class="card" href="../ap/index.html">
-          <p class="card-kind">Tracker</p>
-          <h3>NMRA Achievement Program</h3>
-          <p>Each certificate toward Master Model Railroader, what is left for each one, and which to work on next.</p>
-        </a>
-        <a class="card" href="../ap/opsig.html">
-          <p class="card-kind">Tracker</p>
-          <h3>OPSIG Achievement Program</h3>
-          <p>Each OPSIG operations award, what HART has met, and the count toward Ninja (Qualified Operator).</p>
-        </a>
-        <a class="card" href="../ai/clinic.html">
-          <p class="card-kind">Clinic · Sunrise Trails Division</p>
-          <h3>The Diverging Route clinic</h3>
-          <p>A 45-minute clinic on using AI on a model railroad: the slides, each with its speaker notes.</p>
-        </a>
-        <a class="card" href="../exam/index.html">
-          <p class="card-kind">Study guide</p>
-          <h3>C&amp;E exam study guide</h3>
-          <p>A study guide, flashcards and practice questions for the OPSIG Conductor &amp; Engineer exam, made from the seven OPSIG study guides.</p>
-        </a>
-        <a class="card" href="../exam/run.html#xw">
-          <p class="card-kind">Game</p>
-          <h3>Extra East</h3>
-          <p>A game on the C&amp;E rules. Run a freight extra over the invented Kestrel Valley in 1949 under train orders, or today under track warrants. Or work the Ironton yard job. A new run every day.</p>
-        </a>
-        <a class="card" href="../play/">
-          <p class="card-kind">Game</p>
-          <h3>Extra East: HART Railroad</h3>
-          <p>Work a shift on the Pittsburgh &amp; Ohio Valley, 1979 to 1990. Pick the ore job, the furnace job, the night tricks, an extra, or a yardmaster's desk at South Yard. Jobs and moves come from Mark Connolly's blog.</p>
-        </a>
+        The clinic was written for the Sunrise Trails Division.</p>
+          <div class="rules paired" data-card-thumbs>
+            <a class="card" href="../ap/index.html" data-card-style="entry">
+              <span class="entry-text">
+                <span class="eyebrow">Tracker</span>
+                <strong>NMRA Achievement Program</strong>
+                <span class="detail">Each certificate toward Master Model Railroader, what is left for each one, and which to work on next.</span>
+              </span>
+              <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+            </a>
+            <a class="card" href="../ap/opsig.html" data-card-style="entry">
+              <span class="entry-text">
+                <span class="eyebrow">Tracker</span>
+                <strong>OPSIG Achievement Program</strong>
+                <span class="detail">Each OPSIG operations award, what HART has met, and the count toward Ninja (Qualified Operator).</span>
+              </span>
+              <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+            </a>
+            <a class="card" href="../ai/clinic.html" data-card-style="entry">
+              <span class="entry-text">
+                <span class="eyebrow">Clinic · Sunrise Trails Division</span>
+                <strong>The Diverging Route clinic</strong>
+                <span class="detail">A 45-minute clinic on using AI on a model railroad: the slides, each with its speaker notes.</span>
+              </span>
+              <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+            </a>
+            <a class="card" href="../exam/index.html" data-card-style="entry">
+              <span class="entry-text">
+                <span class="eyebrow">Study guide</span>
+                <strong>C&amp;E exam study guide</strong>
+                <span class="detail">A study guide, flashcards and practice questions for the OPSIG Conductor &amp; Engineer exam, made from the seven OPSIG study guides.</span>
+              </span>
+              <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+            </a>
+            <a class="card" href="../exam/run.html#xw" data-card-style="entry">
+              <span class="entry-text">
+                <span class="eyebrow">Game</span>
+                <strong>Extra East</strong>
+                <span class="detail">A game on the C&amp;E rules. Run a freight extra over the invented Kestrel Valley in 1949 under train orders, or today under track warrants. Or work the Ironton yard job. A new run every day.</span>
+              </span>
+              <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+            </a>
+            <a class="card" href="../play/" data-card-style="entry">
+              <span class="entry-text">
+                <span class="eyebrow">Game</span>
+                <strong>Extra East: HART Railroad</strong>
+                <span class="detail">Work a shift on the Pittsburgh &amp; Ohio Valley, 1979 to 1990. Pick the ore job, the furnace job, the night tricks, an extra, or a yardmaster's desk at South Yard. Jobs and moves come from Mark Connolly's blog.</span>
+              </span>
+              <svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+            </a>
+          </div>
+          <div class="chapter-end"><a class="return" href="#top">Back to top</a></div>
+        </section>
       </div>
-      <p class="back-top"><a href="#top">Back to top</a></p>
-    </section>
-
+    </div>
   </main>
   <footer class="site-footer" data-ops-footer></footer>
+  <script src="../js/a11y.js"></script>
   <script src="../js/nav.js"></script>
   <script src="../js/video.js"></script>
   <script>

@@ -31,29 +31,29 @@ Goal: The benchwork pages repeat each other and hide the 3D view; give each thin
 - Plants and Railroads: the Find button is not useful; the owner wants a better view of the whole tree that changes with the slider and the line filter. Three options given at 02:24, a compact tree that opens as you slide recommended; Astra builds it and its own alternative (02:27).
 - Every next-level page gets a review, one group at a time. First group: the Prototype articles (wording only, shown before and after), then Plants and Railroads (Astra's look; every fact, link, picture and chart control stays).
 
+- **Everything is live by morning, including pages the owner has not seen** (owner, 03:04). This replaces the rule above that nothing goes live unseen. It gets a UX review first (03:02).
+- Plants and Railroads: version B, one row per line (02:47). Home: Home 2 (02:49). The article layout is right for all articles (02:42).
+- No picture from Facebook or eBay in any article, banner or text; they stay in the gallery (02:49).
+- The full 3D layout opens with the lower level and the scenery (02:58).
+- Out of scope, "perfect" (03:05): the two Extra East games, the exam deck and answer keys, `/grades/`, `/option/`, `/agents/`, `/remote/`, `/admin/`, the crew sheets, station maps and spot sheets, the printed cut documents, `/benchwork/` and the Cut Book's bar, the timeline.
+- Codex has plenty of usage over the holidays (03:03); it need not be paced.
+
 ## In hand
 
-| Work | Where |
+Branch `agent/claude/site-new-look` (worktree `site-new-look`), local commits, no PR yet. It holds plan 5.6M (#3782 arrives with it: land as a merge), the main pages, Home 2, Plants and Railroads B, the nine articles and the 3D fixes. Preview: `http://10.0.0.53:8790/new/`, refreshed by `up.sh`.
+
+| Work | Where, under `~/Documents/Railroad org/jobs/` |
 |------|-------|
-| Build, timeline, Backshop, Operations, helix, 3D page and Cut Book | worktree `agent-a102a2e5b92e72bc7`, finished at commit 0184dfe75, local only, no PR; last good build in the scratchpad `w3/site`. Shown to the owner 02:05 |
-| Mockups of the five main pages and the home page: finished 01:56, shown to the owner at `/look/home.html` on the preview server (port 8790, scratchpad `preview1`) | `~/Documents/Railroad org/jobs/main-pages-astra/` (brief, `note.md`, pages) |
-| Plants and Railroads mockups by Astra | `~/Documents/Railroad org/jobs/plants-railroads-astra/` (`brief.txt`, `site/`, `note.md`) |
-| Compact tree and Astra's alternative | `~/Documents/Railroad org/jobs/plants-railroads-2-astra/` (`site-a`, `site-b`) |
-| 5.6M: schematic PR, then the benchwork pages on a local branch from 0184dfe75 | session "Lighter factory: rules, controls and tests lead" |
-| The one branch for the push: `agent/claude/site-new-look`, holding 0184dfe75, the approved main pages (Codex builds them) and the article wording; `agent/claude/benchwork-56m` merges into it | worktree `site-new-look` |
-| Article layout by Astra | `~/Documents/Railroad org/jobs/articles-layout-astra/` |
-| Two Rerouted mockups by Astra, the lead's idea and its own | `~/Documents/Railroad org/jobs/rerouted-2-astra/` |
-| Wording review of the nine Prototype articles by Sol | `~/Documents/Railroad org/jobs/prototype-articles-sol/part1` to `part3` (`edits.json`, `note.md`) |
-| Astra's approved Build page | `~/Documents/Railroad org/jobs/build-page-2-astra/index.html` |
-| What Astra still owes, as 5.6M | `~/Documents/Codex/2026-12-30/woul/STILL-NEEDED.md`; the owner gives it to Astra |
+| Tools: page checker, 3D checker, preview refresh, UX review brief, scripted UX result | `site-push-tools/` |
+| Astra: pages under Backshop, The Build, Operations, Rerouted, and the finding and awards pages | `backshop-`, `build-`, `operations-`, `rerouted-`, `hubs-pages-astra/` (`note.md`, `site/`, `today/`) |
+| Codex briefs that turn a mockup into real pages (pattern to copy) | `articles-build/brief.txt`, `lineage-build/brief.txt` |
 
 ## Next
 
-0. Keep the preview up for the owner: serve `/private/tmp/claude-501/s/285343677092/scratchpad/preview1` on the Mac's LAN address, port 8790 (`/build/`, `/build/timeline.html`, `/look/home.html`). It holds no private pages.
-
-1. Show the owner the article wording and the Plants and Railroads mockups.
-2. Build the approved main pages (Prototype, Operations, Backshop, About) as real pages, counting each page's cards against today's; then the next group of next-level pages.
-3. 5.6M is out (`woul/outputs/HART-56M-*.zip`, 01:38): items 1 to 7 of the list, its website package already uses our green bar; same 329 track ends as 5.6L. Scenery (items 8 and 9) is not in it; the owner asks Astra for it. Bring in the plan, the cut documents, the 3D page (keep the site's own changes to it) and the relabelled scenery drawing.
+1. Push 1: UX reviewed and fixed (03:20); land it as a merge and check the live site.
+2. Push 2: for each Astra job, check the note and pictures, have Codex Sol build it into `www` (strip what the build writes), check in Chrome, UX review, land.
+3. With push 2: the eight Backshop reference pages (`behind/` agents, bridge, jmri-additions, tables-file, wiring; `library/` repository-guide, lcos-sheets, lcos-differences), the Operations Pro walkthrough and Publication Standards, in the layout of Astra's three samples.
+4. A page that fails its checks keeps its current version and is named in the morning report, with links to every changed page.
 
 ## Known
 
@@ -62,5 +62,5 @@ Goal: The benchwork pages repeat each other and hide the 3D view; give each thin
 - The Build's live 3D frame is about 640 x 480 on a desk screen, small beside the viewer's controls: make it larger or open it full width.
 - The lower level ride's YouTube title still says "Staging level FPV"; only the owner can change it.
 
-- The live site still has 5.6L's sheets for N1 and L2, without the 10 in northwest corner. Cut them only from 5.6M's Sheets A and E.
+- Cut N1 and L2 only from 5.6M's Sheets A and E; the 5.6L sheets lack the 10 in northwest corner.
 - 5.6M fixes the engine house double-back in the AnyRail file and draws the helix edge at 32.136 in; the installed plywood is not measured.

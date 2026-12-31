@@ -1,7 +1,7 @@
 (function startCutBook(data) {
 'use strict';
+const benchURL=location.protocol==='file:'&&!location.pathname.includes('/benchwork/')?'HART-56M-Benchwork-3D.html':'index.html';
 const $=sel=>document.querySelector(sel), $$=sel=>Array.from(document.querySelectorAll(sel));
-const view3d=location.protocol==='file:'&&!location.pathname.includes('/benchwork/')?'HART-56L-Benchwork-3D.html':'index.html';
 const { files: pdfs, sources, foam, tracks } = data;
 const parts={...data.parts,...foam.parts};
 const foamIds=Object.keys(foam.parts), foamBoards=['F1','F2'];
@@ -24,11 +24,11 @@ const names={F1:'North & west shelves',F2:'Shelf ends & west middle',A:'North wa
 const actions={
  F1:'Rip W1 at 23⅞″. Cut N1 to 23⅜″ deep and round its wall corner with a 10″ radius. Save the offcut for F. Cut J and K on W1 to the stop dots.',
  F2:'Crosscut W3 at 23⅞″ first. Split the rest into two strips for N2 and W2. Cut J and K through W2 foam. Keep all three pieces. Gold marks the shallow S2 pocket.',
- A:'Leave the 13⅞″ × 4½″ tongue on N2. Check the gap behind the plywood before you mark it.',
+ A:'Round the top left of N1 to R10. Pin 10″ right and 10″ down to match FN1. Leave the 13⅞″ × 4½″ tongue on N2. Check the gap behind the plywood before you mark it.',
  B:'Check the rip first. W2, W3 and a ⅛″ kerf use all 48″. Keep W2 flat. Cut J and K only in the foam. Fit spacers between W2 and the foam. Gold marks S2 above W2.',
  C:'Cut W1 from the clear corner of the remnant. B1 is already installed. Its dashed shape is approximate.',
  D:'Mark both 23″ arcs first. Lay B2 back up and B3 face up. Leave an extra ½″ on the B2 tab until it fits B1.',
- E:'Mark L2 before cutting H1. Set the trammel pin 56.696″ right and 36.475″ down from the sheet’s top left. Swing a 31″ arc.',
+ E:'Mark L2 before cutting H1. Set the trammel pin 56.696″ right and 36.475″ down from the sheet’s top left. Swing a 31″ arc. Round the top right of L2 to R10 with the pin 86″ right and 10″ down.',
  F:'Start B at the top and C3 at the right. Stop at the dots and leave both ends attached.',
  G:'Keep the corner square. Start A at 7.685″ and keep the gold tab. Start the smooth outside edge at 12.200″ and blend into R18. Leave the divider recess clear.',
  H:'Leave L7 attached to H2. Cut DN through L5N and keep both pieces. Fit the wharf before opening the cap.',
@@ -95,17 +95,17 @@ function getRoute() {
 }
 let selected=getRoute(),mode,focusSheet='E',focusPart='H1',q='',zoom=1,reading=false;
 let completed=new Set(ids.filter(id=>sheetOf(id)<'E'));
-const key='hart56l-cutbook-6';
-try{const inherited=localStorage.getItem(key)??localStorage.getItem('hart56k-cutbook-6');const prev=inherited===null;
+const key='hart56m-cutbook-6';
+try{const inherited=localStorage.getItem(key)??localStorage.getItem('hart56l-cutbook-6')??localStorage.getItem('hart56k-cutbook-6');const prev=inherited===null;
 const v=JSON.parse(prev?localStorage.getItem('hart56e-cutbook-4'):inherited);
-if(prev && Array.isArray(v))for(const n of ['S1','L9','S2'])if(v.includes(n))v.splice(v.indexOf(n),1);if(Array.isArray(v))completed=new Set(v.filter(id=>ids.includes(id)));}catch(e){}
+if(prev && Array.isArray(v))for(const n of ['S1','L9','S2'])if(v.includes(n))v.splice(v.indexOf(n),1);if(Array.isArray(v))completed=new Set(v.filter(id=>ids.includes(id)&&(localStorage.getItem(key)!==null||!['N1','L2'].includes(id))));}catch(e){}
 const finished=s=>blanks(s).every(n=>completed.has(n));
 function renderHeader(){
  const area=({N1:'north',N2:'north',L2:'north',L3:'north',L4:'north',FN1:'north',FN2:'north',FF:'north',A:'north',F1:'north',B:'west',C:'west',F2:'west',W1:'west',W2:'west',W3:'west',FW1:'west',FW2:'west',FW3:'west',L1:'west',L9:'west',S1:'south',S2:'south',S4:'south',F:'south',G:'south',D:'T2',I:'T2',B2:'T2',B3:'T2',L5S:'T2',L5N:'T2',Lift:'T2',T1:'T1',T2:'T2',B1:'helix',H1:'helix',H2:'helix',E:'helix',H:'helix'})[selected]||'full';
  const brand='<svg class="rails" viewBox="0 0 43 40" fill="none" stroke="currentColor" stroke-width="3.2"><path d="M16 4 5 36M27 4l11 32M11 8h21M8.5 15h26M5 23h33M1 33h41"/></svg>';
- $('#top').innerHTML=`<div class="branding"><a href="${route('E')}" aria-label="HART Railroad cut book">${brand}<span>HART<small>RAILROAD</small></span></a><span class="bookname">Cut book</span></div>
+ $('#top').innerHTML=`<div class="branding"><a href="${location.protocol==='file:'?route('E'):'../index.html'}" aria-label="HART Railroad home" >${brand}<span>HART<small>RAILROAD</small></span></a><a class="bookname" href="${route('E')}">Cut book</a></div>
  <nav aria-label="Main">${[['sheets','Cut sheets',focusSheet],['parts','Parts',focusPart],['foam','Foam','F1'],['map','Layout','layout']].map(([m,l,id])=>`<a href="${route(id)}" ${(isFoam(selected)?m==='foam':mode===m)?'aria-current="page"':''} data-tab="${m}">${icon(m,19)}${l}</a>`).join('')}</nav>
- <div class="tools"><span>5.6L · Smooth S2</span><a class="benchlink" aria-label="Benchwork 3D" href="${view3d}#${area}"><svg viewBox="0 0 24 24" height="20" width="20" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/></svg><span>Benchwork 3D</span><b>3D</b></a>${location.protocol==='file:'?'':'<a class="buildlink" href="../build/index.html">The Build</a>'}<button class="files" data-do="files" aria-label="Downloads">${icon('download')}<span>Downloads</span></button></div>`;
+ <div class="tools"><span>5.6M · NW corner</span><a class="benchlink" aria-label="Benchwork 3D" href="${benchURL}#${area}"><svg viewBox="0 0 24 24" height="20" width="20" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/></svg><span>Benchwork 3D</span><b>3D</b></a>${location.protocol==='file:'?'':'<a class="buildlink" href="../build/index.html"><span class="long">Back to </span>The Build</a>'}${location.protocol==='file:'?'':'<button type="button" class="lightmode" aria-label="Switch light and dark mode" title="Switch light and dark mode"><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2a8 8 0 0 0 0 16Z" fill="currentColor"/></svg></button>'}<button class="files"  data-do="files" aria-label="Downloads">${icon('download')}<span>Downloads</span></button></div>`;
 }
 const flag=done=>done?`<span class="flag" aria-label="Cut" title="Cut">${icon('tick',14)}</span>`:'';
 function searchPanel(){
@@ -172,7 +172,7 @@ function oneFile(key,text){if(!sources[key])return '';return `<button class="fil
 function chip(n){let [bg,,tx]=color(n);return `<span class="code" style="background:${bg};color:${tx}">${title(n)}</span>`}
 // The plan view uses the actual perimeter of S2. The section shows the layers
 // along the track, with vertical dimensions enlarged for clarity.
-const blendPanel=`<section class="card lap"><h2>S2 · Smooth edge at FW2</h2><p>Start the outer edge at 12.200″ on the top of Sheet G, flush with FW2. Bend a flexible strip through the offsets to 18.611″ right, 7.549″ down. Continue on the 18″ radius. Keep cut A and the tab intact.</p><p>Measure from the top left of Sheet G. Choose Decimal for precise offsets or use the full-size pattern.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(122px,1fr));gap:6px;margin:12px 0;font-variant-numeric:tabular-nums"><div style="padding:8px;background:#eef5f2;border-radius:6px">0″ down<br><b>12.200″ right</b></div><div style="padding:8px;background:#eef5f2;border-radius:6px">1″ down<br><b>12.793″ right</b></div><div style="padding:8px;background:#eef5f2;border-radius:6px">2″ down<br><b>13.451″ right</b></div><div style="padding:8px;background:#eef5f2;border-radius:6px">3″ down<br><b>14.181″ right</b></div><div style="padding:8px;background:#eef5f2;border-radius:6px">4″ down<br><b>14.991″ right</b></div><div style="padding:8px;background:#eef5f2;border-radius:6px">5″ down<br><b>15.887″ right</b></div><div style="padding:8px;background:#eef5f2;border-radius:6px">6″ down<br><b>16.876″ right</b></div><div style="padding:8px;background:#eef5f2;border-radius:6px">7″ down<br><b>17.967″ right</b></div><div style="padding:8px;background:#eef5f2;border-radius:6px">7.5492″ down<br><b>18.611″ right</b></div></div><div class="links"><a class="textlink" href="${view3d}#T1/joint">Inspect the smooth joint in 3D ↗</a></div></section>`;
+const blendPanel=`<section class="card lap"><h2>S2 · Smooth edge at FW2</h2><p>Start the outer edge at 12.200″ on the top of Sheet G, flush with FW2. Bend a flexible strip through the offsets to 18.611″ right, 7.549″ down. Continue on the 18″ radius. Keep cut A and the tab intact.</p><p>Measure from the top left of Sheet G. Choose Decimal for precise offsets or use the full-size pattern.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(122px,1fr));gap:6px;margin:12px 0;font-variant-numeric:tabular-nums"><div style="padding:8px;background:#eef5f2;border-radius:6px">0″ down<br><b>12.200″ right</b></div><div style="padding:8px;background:#eef5f2;border-radius:6px">1″ down<br><b>12.793″ right</b></div><div style="padding:8px;background:#eef5f2;border-radius:6px">2″ down<br><b>13.451″ right</b></div><div style="padding:8px;background:#eef5f2;border-radius:6px">3″ down<br><b>14.181″ right</b></div><div style="padding:8px;background:#eef5f2;border-radius:6px">4″ down<br><b>14.991″ right</b></div><div style="padding:8px;background:#eef5f2;border-radius:6px">5″ down<br><b>15.887″ right</b></div><div style="padding:8px;background:#eef5f2;border-radius:6px">6″ down<br><b>16.876″ right</b></div><div style="padding:8px;background:#eef5f2;border-radius:6px">7″ down<br><b>17.967″ right</b></div><div style="padding:8px;background:#eef5f2;border-radius:6px">7.5492″ down<br><b>18.611″ right</b></div></div><div class="links"><a class="textlink" href="${benchURL}#T1/joint">Inspect the smooth joint in 3D ↗</a></div></section>`;
 function jointDetail(id){
  if(!['S2','W2','T1','FW2'].includes(id))return '';
  const s=parts.S2,tip=s.tab[0][0],heel=s.tab.at(-1);
@@ -232,7 +232,7 @@ function partPage(id){
  `<div class="partbody"><div class="card figure">${view(id)}<div class="note">${icon('info',19)}<span>${desc}${isB1?'':'. Start '+title(n)+' '+inch(p.x)+' right and '+inch(p.y)+' down on Sheet '+s+'.'}</span></div></div>
  <div class="card keymarks"><h2>${isB1?'As built':'Key measurements'}</h2><p>${isB1?'Approximate dimensions only.':'From the top left of '+title(n)+', unless noted.'}</p><dl>${j.marks.map(k=>`<div><dt>${k[0]}</dt><dd>${k[1]}</dd></div>`).join('')}</dl>${jumps}</div></div>
  <div class="links">${isB1?'':oneFile('part-'+n,'Full-size '+title(n)+' pattern')}${sources['detail-'+n]?oneFile('detail-'+n,(isB1?'B1 joint drawing':n+' dimension sheet')+(n==='S2'?' · tab template on page 3':'')):''}<a class="textlink" href="${route(s)}">${icon('sheets',17)} View sheet ${s}</a></div>
- ${liftPanel(id)}${id==='S2'?blendPanel:''}${jointDetail(id)}${['W3','FW3'].includes(id)?`<div class="links"><a class="textlink" href="${view3d}#south/bridge">36″ southwest bridge in 3D ↗</a></div>`:''}<section class="instructions"><h2>${isB1?'Fit to B1':'Marking notes'}</h2><ol>${j.steps.map(x=>'<li>'+x+'</li>').join('')}</ol></section>${!isB1?offsetPanel(n):''}`;
+ ${liftPanel(id)}${id==='S2'?blendPanel:''}${jointDetail(id)}${['W3','FW3'].includes(id)?'<div class="links"><a class="textlink" href="${benchURL}#south/bridge">36″ southwest bridge in 3D ↗</a></div>':''}<section class="instructions"><h2>${isB1?'Fit to B1':'Marking notes'}</h2><ol>${j.steps.map(x=>'<li>'+x+'</li>').join('')}</ol></section>${!isB1?offsetPanel(n):''}`;
 }
 function setUnits(value,focus){
  if((value==='frac')===fractions)return;
@@ -268,7 +268,7 @@ function render(keep){
  renderHeader();searchPanel();document.title='HART · '+(trackMode?'Track · ':'')+(mode==='foam'?'Foam layout':mode==='map'?'Layout':mode==='sheets'?'Sheet '+selected+' · '+names[selected]:title(selected)+' · '+notes[selected].name);
  const chooser=btn('browse',mode==='parts'?'Browse parts':'Browse sheets','menu','choose');
  $('#main').innerHTML=sizeLabels(chooser+(mode==='foam'?foamLayout():mode==='map'?layout():mode==='sheets'?sheetPage(selected):partPage(selected))+
- '<footer><span>HART Railroad &nbsp; / &nbsp; Neville Island &nbsp; · &nbsp; 5.6L · Smooth S2</span><span>Inches · Drawings reduced</span></footer>');
+ '<footer><span>HART Railroad &nbsp; / &nbsp; Neville Island &nbsp; · &nbsp; 5.6M · NW corner</span><span>Inches · Drawings reduced</span></footer>');
  $('#main').focus({preventScroll:true});window.scrollTo(0,0);
  if($('.current')){let m=$('.current'),l=$('#library');if(m.offsetTop+m.offsetHeight>l.offsetHeight)l.scrollTop=m.offsetTop-l.offsetHeight/2;}
  if($('#station')){
@@ -572,7 +572,7 @@ function setupOffsets(n,keep){
  const calc=(reset=true)=>{
   const axis=+a.value,arr=cellArr(p,axis),len=axis?p.h:p.w,L=['Right','Down'],headers=[L[axis],L[1-axis]+' to edges',...p.cuts.map(c=>L[1-axis]+' to '+c.label)];
   inp.max=len;if(reset)inp.value=+(len/2).toFixed(3);
-  const points=new Set([0,len]); if(n==='S2')for(const [x,y] of [[12.2,0],[13.31,1.794424],[15,4.010912],[18,7.028976],[18.611032,7.549168]])points.add(axis?y:x);
+  const points=new Set([0,len]); if(n==='N1')points.add(10);if(n==='L2'){points.add(axis?10:23.625);if(!axis)points.add(25.25)} if(n==='S2')for(const [x,y] of [[12.2,0],[13.31,1.794424],[15,4.010912],[18,7.028976],[18.611032,7.549168]])points.add(axis?y:x);
   for(let i=+step.value;i<len;i+=+step.value)points.add(i);
   arr.forEach(row=>{
    points.add(row[0][0]);points.add(row.at(-1)[0]);
@@ -1075,7 +1075,7 @@ function snapTrack(e){
 
 function csvFile(){
  const {n,headers,rows,row}=report;let values=[headers,...rows.map(r=>row(r[0],true))].map(a=>a.map(s=>'"'+s.replace(/—/g,'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
- saveAs(new Blob([values],{type:'text/csv'}),(trackMode?'HART-56L-track-':'HART-56L-')+n+'-offsets-inches.csv')
+ saveAs(new Blob([values],{type:'text/csv'}),(trackMode?'HART-56M-track-':'HART-56M-')+n+'-offsets-inches.csv')
 }
 function cutReadout(e){
  const s=$('#drawing');
@@ -1119,7 +1119,7 @@ function loadPack(path) {
   if (!pending.has(path)) {
     const request = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = path+'?rev=56l-s2';
+      script.src = path+'?rev=56m-nw';
       script.onload = () => { script.remove(); resolve(); };
       script.onerror = () => {
         script.remove();
@@ -1138,7 +1138,7 @@ async function getPDF(name) {
   if (!pdfs[name]) await loadPack(sources[name]);
   if (!pdfs[name]) throw new Error('Pattern not found');
   const bytes = Uint8Array.from(atob(pdfs[name]), ch => ch.charCodeAt(0));
-  saveAs(new Blob([bytes], {type:'application/pdf'}), 'HART-56L-' + name + '.pdf');
+  saveAs(new Blob([bytes], {type:'application/pdf'}), 'HART-56M-' + name + '.pdf');
 }
 
 // Export a fresh page, not a snapshot of the current form, route or progress.
@@ -1154,7 +1154,7 @@ async function offlineBook() {
     if (!response.ok) throw new Error('Styles not available');
     return response.text();
   }));
-  const html = document.implementation.createHTMLDocument('HART 5.6L · Cut book');
+  const html = document.implementation.createHTMLDocument('HART 5.6M · Cut book');
   html.documentElement.lang = 'en';
   for (const meta of $$('meta[charset],meta[name="viewport"],meta[name="robots"],meta[name="theme-color"]')) {
     html.head.append(meta.cloneNode(true));
@@ -1170,7 +1170,7 @@ async function offlineBook() {
   script.textContent = '(' + startCutBook.toString() + ')(' + payload + ');';
   html.body.append(script);
   saveAs(new Blob(['<!doctype html>\n', html.documentElement.outerHTML], {type:'text/html;charset=utf-8'}),
-    'HART-56L-Cut-Book.html');
+    'HART-56M-Cut-Book.html');
 }
 
 async function downloadFile(button) {
@@ -1209,7 +1209,7 @@ function downloads(){
  $('#files').innerHTML=`<div class="rowtitle"><h2 id="fileTitle">Downloads</h2>${icbtn('dismiss','Close','x')}</div>
  <p>The pivot guide covers plywood and foam. Use Print for the current view. Check both scale bars on full-size patterns at 100%.</p>
  ${items.map(([k,h,s])=>`<button data-pdf="${k}" class="dl">${icon('file',22)}<span>${h}<small>${s}</small></span>${icon('download')}</button>`).join('')}
- ${location.protocol==='file:'?'':`<a class="dl" href="index.html" download="HART-56L-Benchwork-3D.html">${icon('sheets',22)}<span>Benchwork 3D<small>Save beside the offline cut book · HTML</small></span>${icon('download')}</a>`}
+ ${location.protocol==='file:'?'':`<a class="dl" href="${benchURL}" download="HART-56M-Benchwork-3D.html">${icon('sheets',22)}<span>Benchwork 3D<small>Save beside the offline cut book · HTML</small></span>${icon('download')}</a>`}
  <button class="dl" data-do="offline">${icon('save',22)}<span>Offline cut book<small>All sheets, parts and PDFs · HTML</small></span>${icon('download')}</button><p>Cut status is saved in this browser. The offline copy starts with the ¾″ sheets marked cut.</p><div id="download-status" role="status" class="download-status"></div>`;
  $('#files').showModal();
 }
