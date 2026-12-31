@@ -13,7 +13,7 @@ The data code runs from origin/main too, like the pages: CODE_PATHS at origin/ma
 CODE_CACHE/<sha> (again when one is missing there) and this script runs again from there (HART_REPO names this
 checkout for git), so the pages and the data are never from two commits; cron's main checkout is not pulled (2026-12-02).
 
-Usage: python3 factory/status/build.py OUT [--from-checkout] [--no-sample]
+Usage: python3 factory/status/build.py OUT [--from-checkout] [--no-notice]
 """
 
 from __future__ import annotations
@@ -136,7 +136,7 @@ def portal_notice(work_data: dict[str, Any]) -> list[str]:
         return [f"owner notice not checked: {e}"]
 
 
-def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: Path | None = None) -> list[str]:
+def build(out: Path, from_checkout: bool = False, notice: bool = True, netdata: Path | None = None) -> list[str]:
     """Build the portal into `out`; return the warnings (a part that could not be built; the page shows its error)."""
     warnings: list[str] = []
     steps = step_timer.Steps("status build")  # why: the cron log shows where each minute's run spends its time
@@ -160,8 +160,8 @@ def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: 
     with steps.step("pages"):
         shutil.copytree(CODE / SITE, out, dirs_exist_ok=True)
     with steps.step("work"):
-        work_data = work.run(data / "work.json", sample)
-    if sample:  # why: only cron's minute build samples; a scratch or preview build raises no owner notice
+        work_data = work.run(data / "work.json")
+    if notice:  # why: only cron's minute build; a scratch or preview build raises no owner notice
         with steps.step("owner_notice"):
             warnings += portal_notice(work_data)
     with steps.step("cards"):
@@ -354,7 +354,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Build the status portal (ADR-040 amendment of 2026-11-30).")
     ap.add_argument("out", type=Path)
     ap.add_argument("--from-checkout", action="store_true", help="pages from this checkout, not origin/main")
-    ap.add_argument("--no-sample", action="store_true", help="do not take and log a host-load sample")
+    # why: --no-sample is its old name, which preview.py on a branch made before 2027 still passes
+    ap.add_argument("--no-notice", "--no-sample", action="store_true", help="do not check for an owner notice")
     ap.add_argument(
         "--this-code", action="store_true", help="run this copy's code, not origin/main's (set by the re-run)"
     )
@@ -373,18 +374,18 @@ def main(argv: list[str] | None = None) -> int:
                 env[GH_DOWN_ENV] = gh_gate.down()
             rc = subprocess.run(
                 [sys.executable, str(code), str(args.out.resolve()), "--this-code"]
-                + (["--no-sample"] if args.no_sample else []),
+                + (["--no-notice"] if args.no_notice else []),
                 env=env,
                 check=False,
             ).returncode
             if rc == 0:
                 return 0
             print(
-                f"status build: origin/main's code exited {rc}; building with this checkout's, without a sample",
+                f"status build: origin/main's code exited {rc}; building with this checkout's, without an owner notice",
                 file=sys.stderr,
             )
-            args.no_sample = True  # the failed run may have logged this minute's sample already
-    for w in build(args.out, args.from_checkout, not args.no_sample):
+            args.no_notice = True  # why: the failed run may have raised it already
+    for w in build(args.out, args.from_checkout, not args.no_notice):
         print(f"status build: {w}", file=sys.stderr)
     return 0
 

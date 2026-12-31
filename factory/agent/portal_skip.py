@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import fcntl
 import hashlib
 import json
 import os
@@ -24,6 +25,7 @@ import events  # noqa: E402
 from context_monitor import read_dict  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
+SAMPLING = "portal-sample.lock"
 STATE = "portal-inputs.json"  # why: triage of #2928 finding 8; in the shared cache of --repo, as step timings
 SKIP = 3  # why: the exit that tells deploy_hartrailroad.sh --portal to skip the build this minute
 NETWORK = 4  # why: the exit that tells it to send the network data alone, which the build only copies
@@ -56,8 +58,8 @@ def watched() -> dict[str, list[Path]]:
     }
 
 
-# why: what the statusline and the build itself post is no input: a session's context reading (kind context, and a
-# why: lead's note, source statusline) waits for the next build, and work.py logs a host-load sample each minute
+# why: what the statusline and the sample command post is no input: a session's context reading (kind context, and a
+# why: lead's note, source statusline) waits for the next build, and a host-load sample is logged each minute
 NO_INPUT = ('"kind": "sample"', '"kind": "context"', '"source": "statusline"')
 
 
@@ -102,11 +104,21 @@ def fingerprint(repo: Path, files: dict[str, list[Path]], git: Run = run_git) ->
 
 
 def log_sample(repo: Path) -> None:
-    # why: the load history (one sample a minute, work_load.sample) keeps its minutes when the build is skipped
+    # why: beside each minute's run, built or skipped: the Windows box can take 40 s to answer
     hartlib.root.use("factory/status")
     import work_load
 
-    events.append("sample", **work_load.sample(repo))
+    lock = paths.cache_dir(SAMPLING, repo)
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    with lock.open("w") as held:
+        try:
+            fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:  # why: the last minute's sample still goes on; samples never pile up
+            return
+        try:
+            events.append("sample", **work_load.sample(repo))
+        except (OSError, subprocess.SubprocessError) as err:
+            print(f"portal: sample not written: {err}", file=sys.stderr)
 
 
 def read_state(path: Path) -> dict | None:
@@ -166,7 +178,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--repo", type=Path, default=ROOT, help="the checkout the cron builds from (default this one)")
     args = ap.parse_args(argv)
     if args.cmd == "sample":
-        # why: build.py's --no-sample for a skipped minute; a test sets it so no load probe (an ssh to Windows) runs
+        # why: a test sets it so no load probe (an ssh to Windows) runs
         if os.environ.get(NO_SAMPLE_ENV) != "1":
             log_sample(args.repo)
         return 0

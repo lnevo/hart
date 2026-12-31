@@ -11,7 +11,7 @@ Nothing here is typed by a coordinator. Sources:
 
 A lane's state, ETA and PRs come from its job records and GitHub (job_lanes.py); a PR with no record shows from GitHub alone.
 
-Usage: python3 factory/status/work.py OUT.json [--no-sample]
+Usage: python3 factory/status/work.py OUT.json
 """
 
 from __future__ import annotations
@@ -20,7 +20,6 @@ import argparse
 import bisect
 import json
 import os
-import subprocess
 import sys
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -63,7 +62,6 @@ import summary
 import unowned
 import up_next
 import waves
-import work_load
 from lane_table import STARTS_COLUMNS, lane_cells
 from work_github import local, main_ci, portal_prs as pull_requests, wiki_pages
 from work_projects import ms, wiki_status as wiki_status
@@ -293,17 +291,10 @@ def read_flow(now: datetime) -> list[dict[str, Any]] | None:
     return merged
 
 
-def run(out: Path, take_sample: bool) -> dict[str, Any]:
+def run(out: Path) -> dict[str, Any]:
     now = events.now()
     since = (now - timedelta(days=DAYS)).date()
     steps = step_timer.Steps("status build")  # why: the cron log shows where each minute's run spends its time
-
-    def sampled() -> list[dict[str, Any]]:
-        try:
-            return [events.append("sample", **work_load.sample(REPO))]
-        except (OSError, subprocess.SubprocessError) as e:
-            print(f"work: sample not written: {e}", file=sys.stderr)
-            return []
 
     def read_logs() -> tuple[Any, ...]:
         with steps.step("work.events"):
@@ -319,9 +310,8 @@ def run(out: Path, take_sample: bool) -> dict[str, Any]:
         with steps.step(name):
             return fn()
 
-    # why: the GitHub reads and the Windows sample are waits, not work; they run side by side (2026-12-18)
-    with ThreadPoolExecutor(max_workers=7) as pool:
-        f_sample = pool.submit(timed, "host.windows+mac", sampled) if take_sample else None
+    # why: the GitHub reads are waits, not work; they run side by side (2026-12-18)
+    with ThreadPoolExecutor(max_workers=6) as pool:
         f_logs = pool.submit(read_logs)
         f_prs = pool.submit(timed, "host.github.prs", pull_requests)
         f_ci = pool.submit(timed, "host.github.main_ci", lambda: main_ci(now=now))
@@ -329,8 +319,6 @@ def run(out: Path, take_sample: bool) -> dict[str, Any]:
         f_flow = pool.submit(timed, "host.github.merge_flow", lambda: read_flow(now))
         f_jobs = pool.submit(timed, "work.jobs", lambda: job_lanes.read(REPO))
         evs, pages, archived, asked = f_logs.result()
-        # why: the log was read beside the sample, so it holds this build's own only by chance
-        evs += [s for s in (f_sample.result() if f_sample else []) if s not in evs]
         prs, main, flow, jobs = f_prs.result(), f_ci.result(), f_flow.result(), f_jobs.result()
     if flow is not None:
         flow = merge_local.adopt(flow, prs)
@@ -360,9 +348,8 @@ def write_json(dest: Path, obj: Any) -> None:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Write the status portal's work data (ADR-040 amendment of 2026-11-30).")
     ap.add_argument("out", type=Path)
-    ap.add_argument("--no-sample", action="store_true", help="do not take and log a host-load sample")
     args = ap.parse_args(argv)
-    run(args.out, not args.no_sample)
+    run(args.out)
     return 0
 
 

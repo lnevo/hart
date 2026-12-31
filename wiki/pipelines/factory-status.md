@@ -19,7 +19,7 @@ The status portal shows the agents' lanes, PRs, deploys and report cards on the 
   - the event log (today's lines less the host-load samples and the sessions' context readings, the older days by size and time);
   - the network data, the API ledger, each API job's `result.json` and the hook blocks, by size and time.
 - When only the network data changed, the run sends that one file and builds nothing: the build only copies it.
-- A skipped minute logs its host-load sample in the background, so the load history keeps one a minute and a slow Windows box does not hold up the next run.
+- Each minute's run, built or skipped, takes its host-load sample in the background (`portal_skip.py sample`), so a slow Windows box holds up no build; the page shows it with the next build. A sample that is still being taken stops the next one from starting.
 - `portal_skip.py done` records the inputs after a good upload, so a failed upload is tried again at the next run. GitHub's PR states, the host load and the layout lamps are read live and seen by none of these inputs, so they reach the page at most 3 minutes late. A session's context reading and its cost (`sessions.tsv`) start no build either; the hand-over order at 70% reads the session's own file, not the page. Only exits 3 (nothing changed) and 4 (the network data alone) skip: an error builds.
 
 ## Run
