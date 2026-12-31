@@ -8,10 +8,11 @@
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
   <link rel="stylesheet" href="../css/theme.css">
+  <link rel="stylesheet" href="../css/prototype-nav.css">
 </head>
 <body>
   <header class="site-header" data-ops-header data-section-nav="history"></header>
-  <main class="full-bleed main-hub" id="main" tabindex="-1">
+  <main class="full-bleed main-hub prototype" id="main" tabindex="-1">
     <div class="panorama history-banner">
       <img width="2000" height="435" src="../assets/media/pov-property-plan-1961-coke-batteries.jpg" alt="Part of the 1961 Pittsburgh &amp; Ohio Valley property plan of Neville Island, toned sepia: the main line curving past the coke batteries and the furnace tracks." data-webp-widths="640,960,1280" data-sizes="(max-width: 640px) 100vw, 61vw" fetchpriority="high">
       <div class="hero-inner">
@@ -26,12 +27,6 @@
       <section id="explore" aria-labelledby="explore-title">
         <h2 id="explore-title">Explore</h2>
         <div class="photos" data-card-thumbs>
-          <a class="card" href="../photos/index.html#historical" data-card-style="tile">
-            <span class="caption">
-              <span class="round"><svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></span>
-              <span><span class="eyebrow">Album</span><strong>Photos</strong><span class="detail">Old photographs, advertisements, newspaper clippings, timetables, and maps of the island and its railroads, each credited to its source where we could find it.</span></span>
-            </span>
-          </a>
           <a class="card" href="../plants/index.html" data-card-style="tile">
             <span class="caption">
               <span class="round"><svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></span>
@@ -44,10 +39,19 @@
               <span><span class="eyebrow">Chart</span><strong>Railroads</strong><span class="detail">The Chartiers Branch, PC&amp;Y, P&amp;LE, P&amp;WV, and P&amp;OV, owner by owner, down to today's POHC and CSX.</span></span>
             </span>
           </a>
+          <a class="card" href="../photos/index.html#historical" data-card-style="tile">
+            <span class="caption">
+              <span class="round"><svg class="forward" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></span>
+              <span><span class="eyebrow">Album</span><strong>Photos</strong><span class="detail">Old photographs, advertisements, newspaper clippings, timetables, and maps of the island and its railroads, each credited to its source where we could find it.</span></span>
+            </span>
+          </a>
         </div>
       </section>
       <section class="folio reading" id="reading" aria-labelledby="reading-title">
-        <h2 id="reading-title">Start reading</h2>
+        <div class="reading-head">
+          <h2 id="reading-title">Start reading</h2>
+          <a href="../articles/index.html">All articles <svg class="forward" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
+        </div>
         <ul class="rules paired article-rows" id="reading-list">
           <li><a class="entry" href="../library/pittsburgh-ohio-valley-railway.html"><span><span class="eyebrow">Prototype history</span><strong>Pittsburgh &amp; Ohio Valley Railway</strong><span class="detail">The real steel-plant railroad, 1899–1994, that HART&#x27;s proto-freelanced Pittsburgh &amp; Chartiers Valley (P&amp;CV) Division succeeds on the layout: what each job did, track names, typical moves, and locomotives, linked to the original posts and photos.</span></span></a></li>
           <li><a class="entry" href="../library/voices-of-the-pov.html"><span><span class="eyebrow">Crew stories</span><strong>Voices of the P&amp;OV</strong><span class="detail">The crews, trainmasters, and clerks of the P&amp;OV in Mark Connolly&#x27;s words: sayings, yard-office life, Local 150, and the people remembered.</span></span></a></li>
@@ -59,7 +63,6 @@
           <li><a class="entry" href="../library/pcc-pig-iron-1951.html"><span><span class="eyebrow">Clipping</span><strong>Pittsburgh Coke &amp; Chemical doubles pig iron (1951)</strong><span class="detail">New York Times financial page, 6 July 1951: rights offering to raise Neville Island pig iron from 300,000 to 600,000 net tons a year.</span></span></a></li>
           <li><a class="entry" href="../library/coraopolis-record-opinion.html"><span><span class="eyebrow">Clipping</span><strong>Coraopolis Record: “Appreciate The Moment” and “Bring Back The Trolleys”</strong><span class="detail">Two 2016–17 editorials from the revived Coraopolis Record: Dravo, Standard Steel and PC&amp;C remaking the island, and the Route 23 trolley through Neville Island.</span></span></a></li>
         </ul>
-        <p class="lone-link"><a href="../articles/index.html">All articles</a></p>
       </section>
       <p class="small muted">
         Railroads on these pages: P&amp;OV, the Pittsburgh &amp; Ohio Valley Railway; PC&amp;Y, the Pittsburgh,
