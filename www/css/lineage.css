@@ -604,7 +604,7 @@ table.lineage-table { min-width: var(--table-width, 68rem); font-size: .9rem; li
   .enhanced .lane-steps:has(.terminus:not([hidden]) .end-note[hidden]) { grid-template-columns: repeat(var(--owners), minmax(0,1fr)) 4.2rem; }
   .enhanced .tab-panel:not(.slice) .lin-body { padding-inline: .2rem; }
   .enhanced .tab-panel:not(.slice) :is(.lin-body h3, .name-mark .wordmark) { font-size: .92rem; }
-  .enhanced .tab-panel:not(.slice) .lin-logo.name-mark { padding-inline: 1rem; }
+  .enhanced .tab-panel:not(.slice) .lin-logo.name-mark { padding: .95rem .15rem .1rem; }
   .enhanced .tab-panel:not(.slice) .lin-logo:not(.name-mark) { padding-inline: .15rem 1rem; }
   .enhanced .tab-panel:not(.slice) .lin-logo:not(.name-mark) .wordmark { padding-inline: .1rem; letter-spacing: 0; overflow-wrap: normal; }
   .enhanced .tab-panel:not(.slice) .lane-end { padding: .42rem .3rem; }
