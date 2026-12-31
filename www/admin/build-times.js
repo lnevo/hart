@@ -11,7 +11,7 @@
     ["build-unit", "TESTS STEP", "ready-tests"],
     ["build-checks", "LOCAL CHECKS", "ready-checks"],
     ["build-panels", "MAKE PANELS · WARM", "panels-warm"],
-    ["build-static", "MAKE STATIC · WARM", "static-warm"]
+    ["build-static", "MAKE STATIC", "static-warm"]
   ];
   /* Fewer samples than this in a range are not enough to compare two ranges. */
   const MIN_N = 5;

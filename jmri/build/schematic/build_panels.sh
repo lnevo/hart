@@ -46,10 +46,13 @@ done
 # timings summarizes it); a step that printed SKIPPED is logged skipped. mode is cold when the schematic cache is off
 # or empty at the start.
 step_timing() { :; }
+step_timings_cpu() { :; }
+step_timings_cpu_since() { :; }
+STEP_TIMINGS_CPU=""
 timing_mode=""
 if [ ${#check[@]} -eq 0 ] && source tools/hosts/profile_tables_guard.sh 2>/dev/null &&
     ! source factory/pipeline/step_timings.sh 2>/dev/null; then
-  step_timing() { :; }      # a helper that broke while it was read: its .err line, then nothing
+  step_timing() { :; }; step_timings_cpu() { :; }; step_timings_cpu_since() { :; }      # a helper that broke while it was read: its .err line, then nothing
   { mkdir -p "$(hart_main_checkout "$PWD")/.cache/hart" && printf '%s\tpanels\tsource factory/pipeline/step_timings.sh failed\n' \
       "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >>"$(hart_main_checkout "$PWD")/.cache/hart/step-timings.err"; } 2>/dev/null
 elif [ ${#check[@]} -eq 0 ] && type step_timings_open >/dev/null 2>&1; then
@@ -79,16 +82,20 @@ run_step() {
   local stop=$1 kind=$2 name=$3 start=$SECONDS
   shift 3
   echo "== $name"
+  step_timings_cpu
+  local cpu0=$STEP_TIMINGS_CPU
   local out; out=$(mktemp)
   "$@" ${cargs[@]+"${cargs[@]}"} | tee "$out"
   local rc=${PIPESTATUS[0]} tee_rc=${PIPESTATUS[1]}
+  step_timings_cpu_since "$cpu0"
+  local cpu=$STEP_TIMINGS_CPU
   [ "$rc" -eq 0 ] && [ "$tee_rc" -ne 0 ] && { echo "   $name: could not save its output ($out)"; rc=$tee_rc; }
   if [ "$rc" -eq 0 ]; then
     echo "   $name: ok, $((SECONDS - start)) s"
     if grep -q '^SKIPPED' "$out"; then
-      step_timing panels "$name" $((SECONDS - start)) skipped "$timing_mode"
+      step_timing panels "$name" $((SECONDS - start)) skipped "$timing_mode" "" "$cpu"
     else
-      step_timing panels "$name" $((SECONDS - start)) ok "$timing_mode"
+      step_timing panels "$name" $((SECONDS - start)) ok "$timing_mode" "" "$cpu"
     fi
     rm -f "$out"
   else
@@ -102,7 +109,7 @@ run_step() {
       run_step "$stop" "$kind" "$name" "$@"     # once: lengths_written=1 now, so masts held again stop the run
       return
     fi
-    step_timing panels "$name" $((SECONDS - start)) failed "$timing_mode"
+    step_timing panels "$name" $((SECONDS - start)) failed "$timing_mode" "" "$cpu"
     failed+=("$name")
     [ ${#check[@]} -eq 0 ] && { echo "stopped: $stop"; exit 1; }
   fi

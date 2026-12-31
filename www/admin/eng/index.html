@@ -1306,12 +1306,11 @@ window.HARTHqFrame.clock();
 /* Every figure on this page is read from the build-times feed (admin/build-times.js); a run the feed has no point for says "not recorded". */
 const BT = window.HartBuildTimes;
 
-/* The six runs: the feed series each one reads. */
+/* The five runs: the feed series each one reads. */
 const RUN_DEFS = [
   { id: "panels-cold", station: "panels", cache: "cold",   label: "Control panels, no cache", series: "panels-cold" },
   { id: "panels-warm", station: "panels", cache: "warm",   label: "Control panels, cache used", series: "panels-warm" },
-  { id: "static-warm", station: "static", cache: "warm",   label: "Quick file checks, cache used", series: "static-warm" },
-  { id: "static-cold", station: "static", cache: "cold",   label: "Quick file checks, no cache", series: "static-cold" },
+  { id: "static-warm", station: "static", cache: "single", label: "Quick file checks", series: "static-warm" },
   { id: "unit",        station: "unit",   cache: "single", label: "Compare with main",   series: "ready-tests" },
   { id: "checks",      station: "checks", cache: "single", label: "Checks before sending", series: "ready-checks" }
 ];
@@ -1597,7 +1596,7 @@ const sgnMss = d => (d < 0 ? "−" : "+") + mss(Math.abs(d));
 const traceState = { pick: "p0", station: null, shown: "checks", hist: false, cache: "warm", allTasks: false, openJobs: new Set() };
 /* Cold or warm (selector, Warm by default): the series of a stop that the log splits by cache state. The other stops have one
    series and no cold or warm record, so they read the same in both. */
-const modeSeries = id => id === "static-warm" ? "static-" + traceState.cache : id === "panels-warm" ? "panels-" + traceState.cache : id === "ci-pr-full" || id === "ci-pr-work" ? id + "-" + traceState.cache : id;
+const modeSeries = id => id === "panels-warm" ? "panels-" + traceState.cache : id === "ci-pr-full" || id === "ci-pr-work" ? id + "-" + traceState.cache : id;
 /* The stops that are waiting from end to end, or (land) a span holding the checks and the waiting around them. */
 const WAIT_STOPS = ["wait", "review", "land"];
 function tracePeriods() {
@@ -1777,7 +1776,7 @@ function renderTrace() {
     ? `Dark bars: ${per.name.toLowerCase()} (${per.info.replace("runs from ", "")}). Grey bars: now, the runs in ${inWords()}.${state.waits && per.to !== Infinity ? " Merge has no figure for earlier days." : ""}`
     : per.current ? `The runs in ${inWords()}.`
     : one ? "The newest run of each stop. The stops are not all from one change." : `The newest ${per.last} runs of each stop.`)
-    + ` Stops 0, 1 and 5 count only runs ${saved}. The cache is work kept from an earlier run so it need not be done again.`;
+    + ` Stops 1 and 5 count only runs ${saved}. The cache is work kept from an earlier run so it need not be done again.`;
   document.getElementById("trace-title").textContent = per.current ? "Where the time goes" : "Where the time goes · " + per.name;
   document.getElementById("trace-sub").textContent = "A change passes through these stops in order. Each bar is " + (one ? "the newest run" : "the typical time") + " of one stop. " + (state.waits ? "Stop 7 covers the whole wait from sent in to merged, so Stops 5 and 6 happen inside it." : "The waiting stops are left out, and so is Stop 7, Merge: its working time is Stops 2 to 5.") + " Pick a stop to see its tasks in the second table.";
   const len = r => r.l;
@@ -1920,7 +1919,7 @@ function insideOf(id, per, def) {
   const STEP_NOTE = { static: "The checks run at the same time, so their times do not add up to the whole run.", checks: "Each row under the whole run is one check.", unit: "Parts sit inside one another, so the times do not add up to the whole." };
   if (id === "static" || id === "checks" || id === "unit") {
     const inner = taskRows();
-    const wholes = id === "static" ? [whole("Whole run, cache used", "static-warm"), whole("Whole run, no cache", "static-cold")]
+    const wholes = id === "static" ? [whole("Whole run", "static-warm")]
       : [whole(id === "unit" ? "Whole comparison" : "All checks", id)];
     /* The comparison copy's build steps in build order, and the stop's other series. */
     const after = more((EXTRA[id] || []).concat(id === "unit" ? GOLDEN : []));

@@ -601,8 +601,10 @@ def remove(main: Path, tree: Tree, seen: Facts, rule: str = "") -> str:
 
 def rm(repo: Path, target: str) -> str:
     main = main_checkout(repo)
-    given = Path(target)
-    path = (given if given.is_absolute() else main / ".claude/worktrees" / given).resolve()
+    if not target:
+        raise ShipError("set TOPIC=<topic> or WT=<path or folder>")
+    home, given = Path(".claude/worktrees"), Path(target)
+    path = (main / (given if given.is_relative_to(home) else home / given)).resolve()  # why: an absolute path wins
     tree = next((t for t in registered(main) if in_place(main, t) and t.path.resolve() == path), None)
     if tree is None:
         raise ShipError(f"{target} is not a worktree under .claude/worktrees (the main checkout is never removed)")
