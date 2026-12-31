@@ -7,15 +7,18 @@
   <meta name="description" content="Every case where a head's LCOS Signal Manager lamp differs from what JMRI's signal mast logic shows, head by head, with a link to each mast's sheet.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
+  <link rel="stylesheet" href="../css/theme.css">
+  <link rel="stylesheet" href="../css/article-history.css">
+  <link rel="stylesheet" href="../css/backshop.css">
+  <link rel="stylesheet" href="../css/reference.css">
   <style>
     /* LCOS lamps that differ: the cases from data/lcos-sheets.json where the LCOS lamp is not JMRI's, one card per
        head, JMRI's lamp beside LCOS's; less restrictive rows on an orange ground. Shares the mast sheets page's
        lamp colors; the colors follow the site's light or dark setting (js/theme.js). */
     .lcd { --lamp-r: #e0322b; --lamp-y: #f2b705; --lamp-g: #1fa34a; --or: #e2591b; --or-ink: #a24012; --orsoft: color-mix(in srgb, #ff6a1f 14%, transparent);
-           max-width: 1320px; margin: 0 auto; padding: 1.5rem max(16px, 4vw) 3rem; }
+    }
     html[data-theme="dark"] .lcd { --or: #ff7a3d; --or-ink: #ff8c57; }
     @media (prefers-color-scheme: dark) { html[data-theme="device"] .lcd { --or: #ff7a3d; --or-ink: #ff8c57; } }
-    .lcd h1 { margin: 0 0 0.4rem; }
     .lcd .lede { margin: 0; max-width: 80ch; color: var(--muted); }
     .lcd-figs { display: flex; flex-wrap: wrap; gap: 0.6rem 2rem; margin: 1.2rem 0 0.4rem; }
     .lcd-figs b { display: block; font-size: 2.2rem; line-height: 1.05; font-variant-numeric: tabular-nums; }
@@ -27,12 +30,16 @@
     .lcd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); gap: 1rem; }
     .lcd-card { background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 1rem; }
     .lcd-hd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.8rem; margin-bottom: 0.5rem; }
-    .lcd-hd h3 { margin: 0; font-size: 1.15rem; }
+    .lcd-hd h4 { margin: 0; font-size: 1.15rem; }
     /* Links get a 40px tap box by padding and an equal negative margin; the lines keep their height. */
-    .lcd-hd h3 a { color: inherit; display: inline-block; padding-block: 0.65rem; margin-block: -0.65rem; }
-    .lcd .lede a { padding-block: 0.65rem; margin-block: -0.65rem; }
+    .lcd-hd h4 a { color: inherit; display: inline-block; padding-block: 0.65rem; margin-block: -0.65rem; }
     .lcd-hd span { font-size: 0.85rem; color: var(--muted); }
     .lcd-scroll { overflow-x: auto; }
+    @media print {
+      .lcd-scroll { overflow: visible; }
+      .lcd-grid { display: block; }
+      .lcd-card { margin-bottom: 1rem; }
+    }
     .lcd table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
     .lcd th, .lcd td { padding: 0.4rem 0.4rem; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: middle; }
     .lcd thead th { font-size: 0.8rem; border-bottom: 2px solid var(--ink); }
@@ -53,18 +60,28 @@
   </style>
 </head>
 <body>
-  <header class="site-header" data-ops-header></header>
-  <main id="main" class="lcd">
-    <h1>LCOS lamps that differ from JMRI</h1>
-    <p class="lede">Every head's routes, each with the next signal clear and the next signal at Stop, compared lamp for lamp: what JMRI's signal mast logic shows against what the LCOS Signal Manager settings on the <a href="lcos-sheets.html">mast sheets</a> show. The list shows the cases that differ, and each head links to its sheet. <span id="lcd-src"></span></p>
-    <noscript><p class="lcd-empty">This page needs JavaScript.</p></noscript>
-    <div class="lcd-figs" id="lcd-figs"></div>
-    <h2>LCOS beyond JMRI</h2>
-    <p class="note" id="lcd-lessnote">Loading…</p>
-    <div id="lcd-less"></div>
-    <h2>LCOS more cautious than JMRI</h2>
-    <p class="lede">A safe difference: the head shows a lower aspect than the dispatcher's panel. Mostly a diverging route where LCOS gives yellow and JMRI Diverging Clear, or a route LCOS cannot keep for this head and holds at red.</p>
-    <div id="lcd-more"></div>
+  <header class="site-header" data-ops-header data-section-nav="behind"></header>
+  <main id="main" class="full-bleed" tabindex="-1">
+    <div class="article-head">
+      <div class="headline">
+        <nav aria-label="Breadcrumb"><a href="../behind/index.html">Backshop</a> <span aria-hidden="true">/</span> <a href="../behind/index.html#reference">Reference</a></nav>
+        <h1>LCOS lamps that differ from JMRI</h1>
+        <p>Every head's routes, each with the next signal clear and the next signal at Stop, compared lamp for lamp: what JMRI's signal mast logic shows against what the LCOS Signal Manager settings on the <a href="lcos-sheets.html">mast sheets</a> show. The list shows the cases that differ, and each head links to its sheet. <span id="lcd-src"></span></p>
+      </div>
+      <figure class="cover">
+        <div class="still"><img src="../assets/share/library-lcos-sheets.jpg" width="1200" height="630" alt="Five signal masts showing Clear, Approach, Diverging Clear, Stop and Diverging Approach." data-webp-widths="480,768,1200" data-sizes="(max-width: 43rem) 100vw, 52vw" fetchpriority="high"></div>
+      </figure>
+    </div>
+    <div class="reader reference-wide lcd">
+      <noscript><p class="lcd-empty">This page needs JavaScript.</p></noscript>
+      <div class="lcd-figs" id="lcd-figs"></div>
+      <h2>LCOS beyond JMRI</h2>
+      <p class="note" id="lcd-lessnote">Loading…</p>
+      <div id="lcd-less"></div>
+      <h2>LCOS more cautious than JMRI</h2>
+      <p class="lede">A safe difference: the head shows a lower aspect than the dispatcher's panel. Mostly a diverging route where LCOS gives yellow and JMRI Diverging Clear, or a route LCOS cannot keep for this head and holds at red.</p>
+      <div id="lcd-more"></div>
+    </div>
   </main>
   <footer class="site-footer" data-ops-footer></footer>
   <script src="../js/nav.js"></script>
@@ -102,9 +119,9 @@
       }
       function card(h) {
         var c = h.compare;
-        return '<div class="lcd-card"><div class="lcd-hd"><h3><a href="' + esc(sheetHref(h)) + '">' + esc(h.id) + "</a></h3><span>"
+        return '<div class="lcd-card"><div class="lcd-hd"><h4><a href="' + esc(sheetHref(h)) + '">' + esc(h.id) + "</a></h4><span>"
           + esc(LEVEL[h.level] || "") + (h.node ? " · " + esc(h.node) : "") + " · " + c.match + " of " + c.cases + " match</span></div>"
-          + '<div class="lcd-scroll"><table><thead><tr><th>Route and situation</th><th class="l">JMRI</th><th class="l">LCOS</th><th><span class="sr-only">Restriction</span></th></tr></thead><tbody>'
+          + '<div class="lcd-scroll" role="region" aria-label="' + esc(h.id) + '" tabindex="0"><table><thead><tr><th>Route and situation</th><th class="l">JMRI</th><th class="l">LCOS</th><th><span class="sr-only">Restriction</span></th></tr></thead><tbody>'
           + h.rows.map(function (r) {
               return '<tr class="' + r.f + '">' + situation(r) + lamp(r.j, r.jasp) + lamp(r.l, r.l)
                 + '<td class="f">' + (r.f === "p" ? "less restrictive" : "more cautious") + "</td></tr>";
@@ -117,7 +134,7 @@
         if (!list.length) return '<p class="lcd-empty">None.</p>';
         return Object.keys(LEVEL).map(function (l) {
           var hs = list.filter(function (h) { return h.level === +l; });
-          return hs.length ? '<div class="lcd-lvl">' + esc(LEVEL[l]) + '</div><div class="lcd-grid">' + hs.map(card).join("") + "</div>" : "";
+          return hs.length ? '<section><h3 class="lcd-lvl">' + esc(LEVEL[l]) + '</h3><div class="lcd-grid">' + hs.map(card).join("") + "</div></section>" : "";
         }).join("");
       }
 

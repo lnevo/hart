@@ -85,9 +85,10 @@ def _card(h: dict) -> str:
     lvl = LEVEL.get(h.get("level") or 0, "")
     where = f" · {esc(h['node'])}" if h.get("node") else ""
     return (
-        f'<div class="lcd-card"><div class="lcd-hd"><h3><a href="{esc(href)}">{esc(h["id"])}</a></h3>'
+        f'<div class="lcd-card"><div class="lcd-hd"><h4><a href="{esc(href)}">{esc(h["id"])}</a></h4>'
         f"<span>{esc(lvl)}{where} · {c['match']} of {c['cases']} match</span></div>"
-        '<div class="lcd-scroll"><table><thead><tr><th>Route and situation</th><th class="l">JMRI</th>'
+        f'<div class="lcd-scroll" role="region" aria-label="{esc(h["id"])}" tabindex="0">'
+        '<table><thead><tr><th>Route and situation</th><th class="l">JMRI</th>'
         '<th class="l">LCOS</th><th><span class="sr-only">Restriction</span></th></tr></thead><tbody>'
         f"{body}</tbody></table></div>{notes}</div>"
     )
@@ -100,7 +101,10 @@ def _by_level(heads: list[dict]) -> str:
     for lv in ALL_LEVELS:
         hs = [h for h in heads if h.get("level") == lv]
         if hs:
-            out += f'<div class="lcd-lvl">{esc(LEVEL[lv])}</div><div class="lcd-grid">{"".join(_card(h) for h in hs)}</div>'
+            out += (
+                f'<section><h3 class="lcd-lvl">{esc(LEVEL[lv])}</h3>'
+                f'<div class="lcd-grid">{"".join(_card(h) for h in hs)}</div></section>'
+            )
     return out
 
 
@@ -145,7 +149,7 @@ def render_differences(text: str, data: dict) -> str | None:
         "the dispatcher's panel. Mostly a diverging route where LCOS gives yellow and JMRI Diverging Clear, or a route "
         f"LCOS cannot keep for this head and holds at red.</p>{_by_level(more)}</noscript>"
     )
-    m = re.search(r'<div class="lcd-figs" id="lcd-figs">.*?<div id="lcd-more"></div>', text, re.S)
+    m = _DIFF_BODY.search(text)
     assert m is not None
     new = text[: m.start()] + static + '<div class="lcd-js">' + m.group(0) + "</div>" + text[m.end() :]
     new = _DIFF_FROM.sub("", new, count=1)
@@ -267,7 +271,7 @@ def render_sheets(text: str, data: dict) -> str | None:
                 name = f"Head {ROLE_NAME.get(h['role'], h['role'])}" if len(hs) > 1 else "The head"
                 out += f"<p><b>{esc(name)}</b> ({esc(h['id'])})</p>{_head_settings(h)}"
     static = (
-        "<noscript><style>.lcs-nodes, .lcs-tabs, .lcs-sheet, .lcs-legend, #lcs-total { display: none; }</style>"
+        "<noscript><style>.lcs-nodes, .lcs-tabs, .lcs-sub, .lcs-sheet, .lcs-legend, #lcs-total { display: none; }</style>"
         '<div class="lcs-static"><p class="lcs-foot">Without JavaScript the sheets are one list: each node, its masts, '
         "the routes each mast lights, and each head's LCOS settings. Turnout letters: N normal, R reversed.</p>"
         f"{out}</div></noscript>"
@@ -405,8 +409,7 @@ def md_to_html(text: str) -> str:
     return "\n".join(out)
 
 
-_GUIDE_TOOLS = re.compile(r'<div class="walk-tools">.*?</div>\s*(?=<nav class="feature-toc)', re.S)
-_GUIDE_BODY = '<div class="feature-body walk-body" id="walk-body"><p>Loading the walkthrough&hellip;</p></div>'
+_GUIDE_BODY = '<div class="walk-body" id="walk-body"><p>Loading the walkthrough&hellip;</p></div>'
 
 
 def render_guide(text: str, md: str) -> str | None:
@@ -414,7 +417,7 @@ def render_guide(text: str, md: str) -> str | None:
         return None
     static = (
         "<noscript><style>.walk-tools, #goals, #walk-body { display: none; }</style>"
-        f'<div class="feature-body walk-body">{md_to_html(md)}</div></noscript>'
+        f'<div class="walk-body">{md_to_html(md)}</div></noscript>'
     )
     return text.replace(_GUIDE_BODY, _GUIDE_BODY + static, 1)
 

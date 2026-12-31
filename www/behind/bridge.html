@@ -7,35 +7,50 @@
   <meta name="description" content="How small radio boxes on the layout send switch, detector and signal messages to the computer.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
+  <link rel="stylesheet" href="../css/theme.css">
+  <link rel="stylesheet" href="../css/article-history.css">
+  <link rel="stylesheet" href="../css/backshop.css">
+  <link rel="stylesheet" href="../css/reference.css">
   <link rel="stylesheet" href="../css/video.css">
 </head>
 <body>
-  <header class="site-header" data-ops-header></header>
-  <main>
-    <div class="page-head">
-      <h1>LCOS and the Arduino bridge</h1>
-      <p class="section-note">How the switches, train detectors and signal lamps talk to the computer.</p>
-      <nav class="jump" id="page-jump" aria-label="On this page">
-        <p class="jump-label">On this page</p>
-        <ul>
-          <li><a href="#radio-nodes-under-the-layout">Radio nodes under the layout</a></li>
-          <li><a href="#what-a-node-does">What a node does</a></li>
-          <li><a href="#the-bridge">The bridge</a></li>
-          <li><a href="#keeping-the-link-alive">Keeping the link alive</a></li>
-          <li><a href="#open-source">Open source</a></li>
-        </ul>
-      </nav>
+  <header class="site-header" data-ops-header data-section-nav="behind"></header>
+  <main id="main" class="full-bleed" tabindex="-1">
+    <div class="article-head">
+      <div class="headline">
+        <nav aria-label="Breadcrumb"><a href="../behind/index.html">Backshop</a> <span aria-hidden="true">/</span> <a href="index.html#today">Today</a></nav>
+        <h1>LCOS and the Arduino bridge</h1>
+        <p>How the switches, train detectors and signal lamps talk to the computer.</p>
+      </div>
+      <figure class="cover">
+        <div class="still"><img src="../assets/share/behind-bridge.jpg" width="1200" height="630" alt="An Arduino-based layout control node mounted on a wooden bracket." data-webp-widths="480,768,1200" data-sizes="(max-width: 43rem) 100vw, 52vw" fetchpriority="high"></div>
+      </figure>
     </div>
-
-    <article class="explainer prose">
-      <h2 id="radio-nodes-under-the-layout">Radio nodes under the layout</h2>
+    <div class="reader reference">
+      <nav class="guide" id="page-jump" aria-label="On this page">
+        <p class="guide-title">On this page</p>
+        <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
+        </button>
+        <div id="sections">
+          <a href="#radio-nodes-under-the-layout">Radio nodes under the layout</a>
+          <a href="#what-a-node-does">What a node does</a>
+          <a href="#the-bridge">The bridge</a>
+          <a href="#keeping-the-link-alive">Keeping the link alive</a>
+          <a href="#open-source">Open source</a>
+        </div>
+        <a class="return" href="#main">Back to top ↑</a>
+      </nav>
+      <article class="story" aria-label="LCOS and the Arduino bridge">
+        <section aria-labelledby="radio-nodes-under-the-layout">
+      <h2 id="radio-nodes-under-the-layout" tabindex="-1">Radio nodes under the layout</h2>
       <p>
         The layout's field wiring uses LCOS, a wireless control system from Beagle Bay. Small boxes
         called nodes sit in cabinets next to the switches and signals they run. They talk to each other
         by radio, so the layout needs no long cables to one big panel. There are about a dozen nodes
         around the room.
       </p>
-      <figure class="wide">
+      <figure class="plate">
         <a href="../assets/behind/lcos-client-node.jpg"><img width="1600" height="853" src="../assets/behind/lcos-client-node.jpg" alt="Wiring diagram of one LCOS client node with its input, output, signal driver and block detector boards" loading="lazy"></a>
         <figcaption>
           One node. It has an Arduino Nano (a tiny computer board) with a radio, an eight-input board,
@@ -49,7 +64,7 @@
         those. Node 041 is the fourth node attached to node 01. Its messages pass through 01, so it must
         be within radio range of 01. The bridge to the computer is node 015.
       </p>
-      <figure class="tall">
+      <figure class="plate bridge-node-grid">
         <a href="../assets/behind/lcos-node-grid.svg"><img src="../assets/behind/lcos-node-grid.svg" alt="Floor plan grid of the layout room with each LCOS radio node address in the square where that node sits" width="542" height="632" loading="lazy"></a>
         <figcaption>
           Radio addresses on a floor plan of the room. Orange squares are benchwork. Each address is in
@@ -58,16 +73,20 @@
           bridge, 015.
         </figcaption>
       </figure>
+        </section>
 
-      <h2 id="what-a-node-does">What a node does</h2>
+        <section aria-labelledby="what-a-node-does">
+      <h2 id="what-a-node-does" tabindex="-1">What a node does</h2>
       <ul>
         <li><strong>Switches.</strong> Slow-motion switch motors run off the 12-volt outputs. The node reports which way each switch is set.</li>
         <li><strong>Detection.</strong> Block detectors sense a train in a section of track and report it as occupied.</li>
         <li><strong>Signals.</strong> Each searchlight head uses three outputs in a row: red, yellow and green. The output boards sit next to the masts, so the wires are short.</li>
       </ul>
       <p>The <a href="wiring.html">wiring viewer</a> shows every node pin by pin.</p>
+        </section>
 
-      <h2 id="the-bridge">The bridge</h2>
+        <section aria-labelledby="the-bridge">
+      <h2 id="the-bridge" tabindex="-1">The bridge</h2>
       <p>
         The computer that runs JMRI (the layout control program) has no radio. The bridge is one more
         Arduino Nano with the same radio, plugged into the Raspberry Pi by USB. It joins the LCOS network as a node
@@ -83,6 +102,7 @@
         <li>MQTT</li>
         <li>JMRI</li>
       </ol>
+      <div class="film-step bridge-video">
       <p>
         Messages go both ways. From the layout come switch positions, occupied blocks and what each
         signal shows. To the layout go commands to throw a switch or set a signal to red, yellow or
@@ -92,30 +112,38 @@
       <div class="video-grid is-single">
         <div class="video" data-video="FBvN-6PZCh4"><a href="https://www.youtube.com/watch?v=FBvN-6PZCh4">Video: Integration between LCOS and JMRI via MQTT</a></div>
       </div>
+      </div>
+        </section>
 
-      <h2 id="keeping-the-link-alive">Keeping the link alive</h2>
+        <section aria-labelledby="keeping-the-link-alive">
+      <h2 id="keeping-the-link-alive" tabindex="-1">Keeping the link alive</h2>
       <p>
         The Pi checks in with the Nano every few seconds. If the radio link drops, the bridge signs back
         up with the nodes on its own. A lamp on JMRI's track panel shows whether LCOS is connected.
       </p>
+        </section>
 
-      <h2 id="open-source">Open source</h2>
+        <section aria-labelledby="open-source">
+      <h2 id="open-source" tabindex="-1">Open source</h2>
       <p>
         The bridge firmware and the Pi program are not specific to this layout. They work on any LCOS
         layout with a JMRI MQTT connection. The code is on GitHub:
         <a href="https://github.com/lnevo/LCOS_ESP32_MQTT_Client">LCOS_ESP32_MQTT_Client</a>.
       </p>
 
-      <p class="explainer-more">
+      <p class="link-line">
         More: <a href="signals.html">How the signals work</a> ·
         <a href="wiring.html">Wiring viewer</a> ·
         <a href="../roster/index.html">Device viewer</a> ·
         <a href="layout-docs.html">Layout documentation</a>
       </p>
-    </article>
+        </section>
+      </article>
+    </div>
   </main>
   <footer class="site-footer" data-ops-footer></footer>
   <script src="../js/nav.js"></script>
+  <script src="../js/article-history.js"></script>
   <script src="../js/video.js"></script>
   <script>
     document.addEventListener("DOMContentLoaded", function () {

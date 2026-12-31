@@ -1,0 +1,189 @@
+/* Backshop additions to the article reader. */
+.headline .byline, .headline .snapshot-note {
+  margin-top: .7rem;
+  font-size: .96rem;
+  color: var(--on-media-hint);
+}
+.headline .byline a {
+  padding: 0;
+  margin: 0;
+  text-decoration: underline;
+  color: var(--accent-on-dark);
+}
+.headline .byline sup a, .story sup a { padding-inline: .18em }
+.story sup { font: 600 .77rem/0 var(--font-body) }
+.guide-title { margin: 0 }
+.signal-head img { object-position: 8% 42% }
+.blocks img { object-position: 14% 50% }
+@media screen and (width > 43rem) {
+  .signal-head .still::after { background: linear-gradient(90deg, var(--deep), transparent 19%) }
+}
+
+/* The route map needs both ends and a clear margin around the place names. */
+.cover.route-map { left: 54%; right: max(1.25rem, (100% - var(--max)) / 2 + 1.25rem) }
+.route-map a { inset-block: 1.5rem; display: grid; align-items: center }
+.route-map a::after { content: none }
+.route-map img { height: auto; max-height: 100%; object-fit: contain; object-position: center }
+.story .lede { font-size: 1.12em; line-height: 1.55; color: var(--brand) }
+.story .link-line { margin-top: 1.4rem }
+.story code { font: .9em/1.4 ui-monospace, monospace }
+.story .tree { line-height: 1.55 }
+.story .tree, .diagram { scroll-padding: 0 }
+.story :is(figure, .src li, table):target { outline: 3px solid var(--accent); outline-offset: 2px }
+.story section:target > h2 { box-shadow: -.5rem 0 var(--card), -.72rem 0 var(--accent) }
+
+/* Keep the articles' printed numbers and Notes label. Reference pages
+   start with a numbered section instead of a separate introduction. */
+.manual h2::before { content: none }
+.manual h2 .num {
+  border-top: .21rem solid var(--accent);
+  padding-top: .42rem;
+  min-width: 1.6rem;
+  color: var(--accent-text);
+  font: 600 1rem/1 var(--font-body);
+  letter-spacing: .04em;
+}
+.manual #sections a[href="#references"]::before { content: "Notes" }
+.manual .guide.open #sections a[href="#references"]::before { width: auto }
+.reference .story section:first-child, .reference .guide div[id] a:first-child { counter-increment: entry }
+.reference .guide div:is(#sections, #guide-links) a:first-child::before { content: counter(entry, decimal-leading-zero) }
+
+.story .aside-box, .contrast, .stats, .story .chips {
+  font: 1rem/1.5 var(--font-body);
+  color: var(--text-soft);
+  margin-block: 1.5rem;
+}
+.story .aside-box { padding-left: 1.1rem; border-left: 3px solid var(--accent) }
+.aside-box h3, .story .start-title { margin: 0 0 .55rem; color: var(--brand-2); font-size: 1.55rem }
+.aside-box > :last-child { margin-bottom: 0 }
+.aside-box p { margin-bottom: .6rem }
+.story .cta p:last-child { display: flex; gap: .25rem 1.15rem; flex-wrap: wrap }
+.cta p:last-child a { padding-block: .45rem; font-weight: 600 }
+.story .chips {
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  column-gap: 1rem;
+}
+.story .chips li { border-bottom: 1px solid var(--rule); padding: .4rem 0; margin: 0 }
+.story .chips code { color: var(--brand); font-weight: 600 }
+.story .step-list li { padding-left: .35em }
+.manual .stages span { margin-left: .25em }
+.contrast, .outs, .stats, .fig-pair, .photo-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+.contrast > div, .stats > div { border-top: 1px solid var(--rule); padding-top: .65rem }
+.contrast b, .decision b, .stats dt { display: block; color: var(--brand) }
+.mid, .fig-pair figcaption { grid-column: 1 / -1 }
+.decision { text-align: center }
+.decision .arrow { color: var(--accent-text); margin: .4rem 0 }
+.outs > div { padding: .6rem; background: var(--surface) }
+.stats { grid-template-columns: 1fr 1fr 1.4fr }
+.stats dt { font: 700 1.6rem/1.1 var(--font-display) }
+.stats dd { margin: .4rem 0 0 }
+.plate figcaption a, .plate figcaption span { display: inline; font: inherit; color: inherit; margin: 0 }
+.plate figcaption a { color: var(--link) }
+.plate > a, .sm-imgs a { cursor: zoom-in }
+.plate.cc-card { max-width: 18rem; margin-inline: auto }
+.fig-pair { gap: .75rem; align-items: start }
+.fig-pair figcaption { margin-top: 0 }
+.diagram { overflow: auto }
+.diagram svg { min-width: 30rem }
+
+/* Keep each comparison together, including the two missing halves. */
+.sm-pair + .sm-pair { border-top: 1px solid var(--rule); padding-top: 1.65rem }
+.sm-imgs { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: .75rem }
+.sm-imgs img { border: 1px solid var(--rule) }
+.sm-none { display: grid; place-items: center; background: var(--paper); padding: .7rem; font: 1rem var(--font-body) }
+.sm-pair figcaption { line-height: 1.5 }
+.sm-gallery + .years { display: flex }
+
+/* Drawing sheets and photos retain their own proportions. */
+.plans { --max: 78rem; grid-template-columns: minmax(15rem, 23%) minmax(0, 1fr) }
+.plans .story > section > :is(p, ul) { max-width: 68ch }
+.plans .plate img { width: auto; margin: auto }
+.plans .plate > a { background: var(--paper-sheet) }
+.plans .photo > a { background: transparent }
+.plans .photo.single, .plans .tall, #fig-p0 { max-width: 38rem; margin-inline: auto }
+.plans .photo img { width: 100%; max-height: 29rem; object-fit: contain }
+.photo-row { margin-block: 1.6rem; row-gap: 1.6rem; align-items: start }
+.photo-row .photo { margin: 0 }
+.photo-row:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+.plans .table-scroll table { min-width: 32rem; border-collapse: separate; font-size: 1rem }
+.plans .table-scroll th {
+  position: sticky;
+  top: 0;
+  font: 600 1rem/1.3 var(--font-body);
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--on-brand);
+}
+.plans #tab-sections { min-width: 40rem }
+.plans #tab-sections td:first-child { width: auto }
+.plans .num { text-align: right }
+
+/* The four films use the full reader width. Their frame lists sit beside them. */
+.film video { width: 100%; height: auto; display: block; background: var(--code-bg) }
+.film .plate { margin-top: 0 }
+.film p:last-child { margin: 0 }
+.film .stages { padding: 0; list-style-position: inside; font: 1rem/1.32 var(--font-body); color: var(--text-soft) }
+.film .stages li { border-bottom: 1px solid var(--rule); padding: .45rem .25rem; margin: 0 }
+.film .stages li:first-child { padding-top: 0 }
+.film .stages li::marker { font-variant-numeric: tabular-nums }
+@media screen and (width > 54rem) and (height > 30rem) {
+  html:has(.films) { --bar: 4.5rem }
+  .films { display: block; --max: 80rem }
+  .films .guide { top: var(--mast); flex-direction: row; border-bottom: none }
+  .films .guide-title, .films .guide .return { display: none }
+  .films #sections { display: flex; width: 100% }
+  .films #sections a {
+    flex: 1 1 0;
+    justify-content: center;
+    min-height: 4.25rem;
+    border-top: 0;
+    text-align: center;
+    padding: .45rem;
+  }
+  .films #sections a + a { border-left: 1px solid var(--rule) }
+  .films #sections a[aria-current] { box-shadow: inset 0 -3px var(--accent) }
+  .films .story { padding: 2rem }
+  .films #opening p { max-width: 80ch; font-size: 1.05em }
+  .film { display: grid; grid-template-columns: minmax(0, 1.95fr) minmax(16rem, 1fr); gap: 2rem }
+  .film.sheet { grid-template-columns: minmax(0, 1.4fr) minmax(18rem, 1fr) }
+  .film .stages { margin: 0 }
+}
+@media (max-width: 54rem), (max-height: 30rem) {
+  .film .stages { margin: 1.3rem 0 0; list-style-position: outside; padding-left: 1.5rem }
+}
+@media (max-width: 43rem) {
+  .cover.route-map { inset: auto; padding: .25rem 1.15rem 1.25rem }
+  .cover.route-map a { inset: auto; height: auto }
+  .story .lede { font-size: 1.08em }
+  .manual h2 .num { min-width: 1.3rem; font-size: .9rem; padding-top: .25rem }
+  .story .aside-box { padding-left: .85rem }
+  .story .chips { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 .8rem }
+  .story .cta p:last-child { flex-direction: column; align-items: start }
+  .plans .photo-row, .plans .photo-row:has(> :nth-child(3):last-child), .fig-pair, .stats, .contrast { grid-template-columns: minmax(0, 1fr) }
+  .stats { gap: .5rem }
+  .stats > div { display: grid; grid-template-columns: 6rem 1fr; gap: .5rem }
+  .stats dd { margin: 0 }
+  .plans .table-scroll table { font-size: .94rem; overflow-wrap: normal }
+  .plans .photo img { max-height: none }
+  .sm-imgs { grid-template-columns: minmax(0, 1fr) }
+}
+@media print {
+  .headline .byline, .headline .snapshot-note, .headline .byline a { color: black }
+  .cover.route-map, .cover.route-map a { padding: 0 }
+  .diagram { overflow: visible }
+  .diagram svg { min-width: 0; max-height: 5in }
+  .plans .table-scroll table, .plans #tab-sections { min-width: 0; font-size: 9pt; overflow-wrap: anywhere }
+  .plans .table-scroll table th { position: static; font-size: 9pt; color: black; background: white }
+  .plans .photo img, .film video { max-height: 3.2in; object-fit: contain }
+  .photo-row { display: block }
+  .photo-row .photo { margin: 1rem auto }
+  .sm-gallery + .years { display: none }
+  .tree { overflow-wrap: anywhere }
+}

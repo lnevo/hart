@@ -7,7 +7,10 @@
   <meta name="description" content="A guide to the HART repository: its folders, where each fact is kept, how files reach the layout computers and the website, and how a change is made.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
-  <link rel="stylesheet" href="../css/article.css">
+  <link rel="stylesheet" href="../css/theme.css">
+  <link rel="stylesheet" href="../css/article-history.css">
+  <link rel="stylesheet" href="../css/backshop.css">
+  <link rel="stylesheet" href="../css/reference.css">
   <style>
     /* Overview figure: shapes use the site tokens, so it follows the light and dark themes. */
     .repo-svg { display: block; width: 100%; max-width: 34rem; height: auto; margin: 0 auto; font-family: var(--font-body); }
@@ -29,41 +32,47 @@
   </style>
 </head>
 <body>
-  <header class="site-header" data-ops-header></header>
-  <main>
-    <article class="feature">
-      <header class="feature-head">
+  <header class="site-header" data-ops-header data-section-nav="behind"></header>
+  <main id="main" class="full-bleed" tabindex="-1">
+    <header class="article-head reference-head">
+      <div class="headline">
+        <nav aria-label="Breadcrumb"><a href="../behind/index.html">Backshop</a> <span aria-hidden="true">/</span> <a href="../behind/index.html#reference">Reference</a></nav>
         <h1>Inside the repository</h1>
-        <p class="standfirst">Everything that runs this railroad is kept in one public git repository, a folder that keeps every version of its files. This guide shows how it is laid out, where each fact lives, and how a change reaches the layout.</p>
+        <p>Everything that runs this railroad is kept in one public git repository, a folder that keeps every version of its files. This guide shows how it is laid out, where each fact lives, and how a change reaches the layout.</p>
         <p class="byline">Backshop · December 2026</p>
-      </header>
-
-      <nav class="feature-toc" aria-label="On this page">
-        <h2>On this page</h2>
-        <ol>
-          <li><a href="#overview">The overview</a></li>
-          <li><a href="#folders">The top-level folders</a></li>
-          <li><a href="#owners">Where each fact lives</a></li>
-          <li><a href="#layout">The layout tree</a></li>
-          <li><a href="#hartlib">Shared code</a></li>
-          <li><a href="#submodules">Submodules</a></li>
-          <li><a href="#outside">What stays out of git</a></li>
-          <li><a href="#hosts">From the repository to the railroad</a></li>
-          <li><a href="#changes">Making a change</a></li>
-          <li><a href="#records">Decisions and documents</a></li>
-          <li><a href="#references">References</a></li>
-        </ol>
+      </div>
+    </header>
+    <div class="reader reference manual">
+      <nav class="guide" aria-label="On this page">
+        <p class="guide-title">On this page</p>
+        <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
+        </button>
+        <div id="sections">
+          <a href="#overview">The overview</a>
+          <a href="#folders">The top-level folders</a>
+          <a href="#owners">Where each fact lives</a>
+          <a href="#layout">The layout tree</a>
+          <a href="#hartlib">Shared code</a>
+          <a href="#submodules">Submodules</a>
+          <a href="#outside">What stays out of git</a>
+          <a href="#hosts">From the repository to the railroad</a>
+          <a href="#changes">Making a change</a>
+          <a href="#records">Decisions and documents</a>
+          <a href="#references">References</a>
+        </div>
+        <a class="return" href="#main">Back to top ↑</a>
       </nav>
 
-      <div class="feature-body">
+      <article class="story" aria-label="Inside the repository">
         <section id="intro" aria-label="Introduction">
           <p class="lede">The repository is <a href="https://github.com/lnevo/hart">github.com/lnevo/hart</a>. It holds the files for JMRI (Java Model Railroad Interface), which runs the layout, and the desks for CATS (Crandic Automated Traffic System), which the dispatchers use. It also holds the car records, wiring documents, decisions, this website and the scripts that build and check the files. <!--rg:submodule-count-cap-->Several<!--/rg--> smaller repositories are attached as submodules. The layout computers get their files from the repository. Neither holds a git copy of it.</p>
         </section>
 
-        <section id="overview" aria-labelledby="h-overview">
+        <section id="overview" aria-labelledby="h-overview" tabindex="-1">
           <h2 id="h-overview"><span class="num">01</span>The overview</h2>
           <p>One computer holds the master copy. Each change is made and checked in a separate working copy, then merged into <code>main</code>. A layout deploy installs the JMRI and CATS files. A website deploy publishes the site. Pull commands bring back changes made on the layout, such as tables saved in PanelPro and the positions of the cars.</p>
-          <figure>
+          <figure class="plate">
             <svg class="repo-svg" viewBox="0 0 480 410" role="img" aria-labelledby="repo-o-t repo-o-d">
               <title id="repo-o-t">How the repository connects to everything else</title>
               <desc id="repo-o-d">At the top, <!--rg:submodule-count-->several<!--/rg--> submodules, pinned by commit, feed the hart repository, where the master copy is kept. Deploy arrows lead from it to the layout Pi (JMRI, CATS, MQTT broker, live STS), a second computer (JMRI, CATS, LCOS bridge) and the website. A dashed arrow from the Pi back to the repository shows the pulls: Stores, sessions and STS backups.</desc>
@@ -110,10 +119,10 @@
           </ul>
         </section>
 
-        <section id="folders" aria-labelledby="h-folders">
+        <section id="folders" aria-labelledby="h-folders" tabindex="-1">
           <h2 id="h-folders"><span class="num">02</span>The top-level folders</h2>
           <p>There are <!--rg:folder-count-->several<!--/rg--> top-level folders, each with one purpose.</p>
-          <div class="table-wrap">
+          <div class="table-scroll" role="region" aria-label="Top-level folders" tabindex="0">
             <table class="roster">
               <thead><tr><th>Folder</th><th>What it holds</th></tr></thead>
               <tbody><!--rg:folders-->
@@ -123,10 +132,10 @@
           <p>Three files sit alongside them. <code>README.md</code> is for people. <code>AGENTS.md</code> gives AI tools their working rules. The <code>Makefile</code> supplies short commands for running scripts. <code>make</code> lists them.</p>
         </section>
 
-        <section id="owners" aria-labelledby="h-owners">
+        <section id="owners" aria-labelledby="h-owners" tabindex="-1">
           <h2 id="h-owners"><span class="num">03</span>Where each fact lives</h2>
           <p>Each kind of fact has one file that owns it. Other files that show a fact are built from its source or checked against it.</p>
-          <div class="table-wrap">
+          <div class="table-scroll" role="region" aria-label="Where each fact lives" tabindex="0">
             <table class="roster owners">
               <colgroup><col style="width:22%"><col style="width:44%"><col style="width:34%"></colgroup>
               <thead><tr><th>Fact</th><th>Owned by</th><th>Used by</th></tr></thead>
@@ -148,10 +157,10 @@
           <p>Moving a switch's legs takes one row change in <code>switches.csv</code> and a run of <code>make panels</code>. If Layout Editor and a CATS desk disagree, the check fails and names the switch and both files.</p>
         </section>
 
-        <section id="layout" aria-labelledby="h-layout">
+        <section id="layout" aria-labelledby="h-layout" tabindex="-1">
           <h2 id="h-layout"><span class="num">04</span>The layout tree</h2>
           <p>Most control files for the railroad's one layout live under <code>jmri/layouts/hart/</code>. The <code>level</code> column in the switch files identifies the level.</p>
-          <div class="table-wrap">
+          <div class="table-scroll" role="region" aria-label="The layout tree" tabindex="0">
             <table class="roster">
               <thead><tr><th>Folder</th><th>What it holds</th></tr></thead>
               <tbody><!--rg:layout-tree-->
@@ -162,7 +171,7 @@
           <p>In <code>cats/</code>, one script builds both dispatcher desks from the schematic. They are CTC (Centralized Traffic Control) and ABS (Automatic Block Signals). A second script checks them. <code>make desks</code> runs both scripts.</p>
         </section>
 
-        <section id="hartlib" aria-labelledby="h-hartlib">
+        <section id="hartlib" aria-labelledby="h-hartlib" tabindex="-1">
           <h2 id="h-hartlib"><span class="num">05</span>Shared code</h2>
           <p>The scripts share a small library, <code>hartlib</code>, in <code>tools/hartlib/</code>. It has <!--rg:hartlib-main-count-->several<!--/rg--> main parts.</p>
           <ul>
@@ -178,10 +187,10 @@
           <p>Each script looks up through its parent folders for the library. It can move without an edit, and each working copy uses its own library. An installed copy would be shared across changes.</p>
         </section>
 
-        <section id="submodules" aria-labelledby="h-submodules">
+        <section id="submodules" aria-labelledby="h-submodules" tabindex="-1">
           <h2 id="h-submodules"><span class="num">06</span>Submodules</h2>
           <p>A submodule is a git repository inside another. The hart repository records a commit, or saved version, for each of its <!--rg:submodule-count-->several<!--/rg--> public submodules under <code>external/</code>. <code>git clone --recurse-submodules</code> puts them at those versions, as does <code>make submodules</code> after a pull.</p>
-          <div class="table-wrap">
+          <div class="table-scroll" role="region" aria-label="Submodules" tabindex="0">
             <table class="roster">
               <thead><tr><th>Folder</th><th>What it is</th><th>How it connects</th></tr></thead>
               <tbody><!--rg:submodules-->
@@ -193,7 +202,7 @@
           <p>Two other folders have separate arrangements. The STS data folder under <code>external/</code> holds the database, backups and photos outside git. The research scans have a private repository cloned separately into <code>media/</code>.</p>
         </section>
 
-        <section id="outside" aria-labelledby="h-outside">
+        <section id="outside" aria-labelledby="h-outside" tabindex="-1">
           <h2 id="h-outside"><span class="num">07</span>What stays out of git</h2>
           <p>Files too large, private or frequently changed for git stay with the master copy.</p>
           <ul>
@@ -205,7 +214,7 @@
           <p>A check runs before each commit to keep private or ignored files out. Another scans tracked files, including Office documents, for text that must stay private.</p>
         </section>
 
-        <section id="hosts" aria-labelledby="h-hosts">
+        <section id="hosts" aria-labelledby="h-hosts" tabindex="-1">
           <h2 id="h-hosts"><span class="num">08</span>From the repository to the railroad</h2>
           <p>Three computers take part. The <b>Pi</b> is the production computer. It runs JMRI, the CATS desks, the live STS and the MQTT broker every client uses. The <b>second computer</b>, a Windows PC, runs JMRI, CATS and the LCOS (Layout Control Operating System) bridge on the layout. It also runs the longer checks, with <code>make remote</code>. The <b>master copy</b> is where changes are tested and accepted before they reach the Pi.</p>
           <p>One holder at a time has the layout and its computers: the owner, or whoever he hands it to for a job. While someone holds it, nobody else commands it or works on those computers. Tests, builds and deploys never send commands to it.</p>
@@ -232,7 +241,7 @@
           <p><code>www/scripts/deploy_hartrailroad.sh</code> builds from tracked files. It brings in the documents and pictures listed in <code>jmri/build/site/published-files.json</code> so the site keeps no separate copies. It resizes photos, checks links and publishes. A sharp drop in page or photo count stops the deploy.</p>
         </section>
 
-        <section id="changes" aria-labelledby="h-changes">
+        <section id="changes" aria-labelledby="h-changes" tabindex="-1">
           <h2 id="h-changes"><span class="num">09</span>Making a change</h2>
           <p>AI coding agents do most of the work on the files. Each project has a lead session that the owner talks to directly. The lead starts background workers and lands their pull requests. <code>make orient</code> shows who is working on what, and <code>make capacity</code> shows where there is room for another job. <a href="../behind/agents.html">How agents work on HART</a> describes the agents.</p>
           <p>The main checkout stays on <code>main</code>, for pulls and deploys only.</p>
@@ -250,7 +259,7 @@
           <p>Hooks in <code>.claude/hooks/</code> run before or after an agent acts. They block edits in the main copy, direct commits or pushes to <code>main</code>, force-pushes and access to the layout while someone else holds it.</p>
         </section>
 
-        <section id="records" aria-labelledby="h-records">
+        <section id="records" aria-labelledby="h-records" tabindex="-1">
           <h2 id="h-records"><span class="num">10</span>Decisions and documents</h2>
           <p>The owner decides matters of safety, writes to the live railroad, new looks and removal of data or a built feature. Agents decide how to work and carry out reviewed plans without asking.</p>
           <p>Hard questions go to <code>advisor</code> first. Agents act on a confident answer and list it for the owner's review. An uncertain answer goes to him. Decisions come to him as multiple-choice questions with a recommended choice.</p>
@@ -266,7 +275,7 @@
           <p>The wiki home page, <a href="https://github.com/lnevo/hart/blob/main/wiki/home.md"><code>wiki/home.md</code></a>, links to the decision records, the live status, the pipelines and every document.</p>
         </section>
 
-        <section id="references" aria-labelledby="h-refs">
+        <section id="references" aria-labelledby="h-refs" tabindex="-1">
           <h2 id="h-refs"><span class="num">Notes</span>References</h2>
           <ol class="refs">
             <li id="ref-1">The hart repository (GitHub). <a href="https://github.com/lnevo/hart">github.com/lnevo/hart</a></li>
@@ -277,35 +286,20 @@
             <li id="ref-6">Sibling repositories and submodules. <a href="https://github.com/lnevo/hart/blob/main/wiki/REPOS.md">wiki/REPOS.md</a></li>
             <li id="ref-7">Git and worktree conventions. <a href="https://github.com/lnevo/hart/blob/main/wiki/AGENTS_GIT.md">wiki/AGENTS_GIT.md</a></li>
           </ol>
-          <p class="feature-more">More: <a href="../behind/tables-file.html">The tables file</a> · <a href="../ai/workshop.html">The workshop</a> · <a href="how-it-was-built-article.html">Bringing the Railroad Together</a> · <a href="../behind/index.html">Backshop</a></p>
+          <p class="link-line">More: <a href="../behind/tables-file.html">The tables file</a> · <a href="../ai/workshop.html">The workshop</a> · <a href="how-it-was-built-article.html">Bringing the Railroad Together</a> · <a href="../behind/index.html">Backshop</a></p>
         </section>
-      </div>
-    </article>
+      </article>
+    </div>
   </main>
   <footer class="site-footer" data-ops-footer></footer>
   <script src="../js/nav.js"></script>
+  <script src="../js/article-history.js"></script>
   <script>
     document.addEventListener("DOMContentLoaded", function () {
       HARTOps.mountChrome("behind-repo").catch(function (err) {
         console.error(err);
       });
 
-      // Mark the contents entry for the section being read.
-      var links = Array.prototype.slice.call(document.querySelectorAll(".feature-toc a"));
-      if (!("IntersectionObserver" in window) || !links.length) return;
-      var byId = {};
-      links.forEach(function (a) { byId[a.getAttribute("href").slice(1)] = a; });
-      var observer = new IntersectionObserver(function (entries) {
-        entries.forEach(function (e) {
-          if (!e.isIntersecting || !byId[e.target.id]) return;
-          links.forEach(function (a) { a.removeAttribute("aria-current"); });
-          byId[e.target.id].setAttribute("aria-current", "true");
-        });
-      }, { rootMargin: "-20% 0px -70% 0px" });
-      Object.keys(byId).forEach(function (id) {
-        var el = document.getElementById(id);
-        if (el) observer.observe(el);
-      });
     });
   </script>
 </body>

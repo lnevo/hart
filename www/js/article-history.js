@@ -6,7 +6,7 @@
   const masthead = document.querySelector('.site-header');
   const guide = document.querySelector('.guide');
   const contents = guide.querySelector('.contents');
-  const sections = guide.querySelector('#sections');
+  const sections = document.getElementById(contents.getAttribute('aria-controls'));
   const links = Array.from(sections.querySelectorAll('a'));
   const headings = links.map(a => document.getElementById(a.hash.slice(1)));
   const next = document.createElement('a');
@@ -15,6 +15,7 @@
   sections.after(next);
   const lookup = guide.querySelector('.lookup');
   const narrow = matchMedia('(max-width: 54rem), (max-height: 30rem)');
+  const horizontal = guide.hasAttribute('data-horizontal');
   let current;
   let mastHeight = 0;
   let pending = false;
@@ -48,7 +49,7 @@
   function update() {
     pending = false;
     fitMenu();
-    const edge = mastHeight + (narrow.matches ? guide.offsetHeight : 0) + 36;
+    const edge = mastHeight + (narrow.matches || horizontal ? guide.offsetHeight : 0) + 36;
     let index = 0;
     for (let i = 1; i < headings.length; i++) {
       if (headings[i].getBoundingClientRect().top > edge) break;
@@ -109,10 +110,10 @@
       }
     });
 
-    // Filter only the shortcut list. A shared profile has an entry under each surname.
+    // Filter the shortcut list while keeping the complete article available.
     field.hidden = false;
     const entries = Array.from(results.querySelectorAll('a'));
-    const normalize = s => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ');
+    const normalize = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ');
     function filterIndex() {
       const terms = normalize(field.value).split(' ').filter(Boolean);
       let count = 0;

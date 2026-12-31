@@ -172,7 +172,7 @@ class Primer(unittest.TestCase):
         assert body is not None, text
         ns = body.group(1)
         self.assertIn("Welcome &amp; hello.", ns)
-        self.assertIn("<li>Acme</li>", ns)
+        self.assertIn('<li><a href="../crew/industries/index.html#a">Acme</a></li>', ns)
         self.assertNotIn("Skip", ns)
         self.assertNotIn("Interchange", ns)
         self.assertIn("&lt;x&gt;", ns)
@@ -243,10 +243,14 @@ class Pages(unittest.TestCase):
         }
         out = portal_nojs_pages.render_sitemap(self.real(portal_nojs_pages.SITEMAP_REL), site, index) or ""
         self.assertIn(
-            '<h2>Operations</h2><ul class="sitemap-list"><li class="is-hub"><a href="../ops/index.html">Zed', out
+            '<h2 id="sitemap-0">Operations</h2><ul class="sitemap-list"><li class="is-hub"><a href="../ops/index.html">Zed',
+            out,
         )
+        self.assertIn('<li><a href="#sitemap-0">Operations</a></li>', out)
         self.assertIn('<li><a href="../ops/b.html">Beta</a></li>', out)
-        self.assertIn('<h2>More pages</h2><ul class="sitemap-list"><li><a href="../elsewhere.html">Loose', out)
+        self.assertIn(
+            '<h2 id="sitemap-1">More pages</h2><ul class="sitemap-list"><li><a href="../elsewhere.html">Loose', out
+        )
         self.assertNotIn("Skip", out)
         self.assertNotIn("Sitemap</a>", out)
         self.assertNotIn("needs JavaScript", out)
@@ -343,7 +347,9 @@ class PhotosAndRoster(unittest.TestCase):
     def test_photos_show_every_tab_with_links_to_the_full_pictures(self) -> None:
         out = self.photos()
         self.assertIn(
-            '<div id="archive-grid" data-static><h3>Photos</h3><div class="gallery-masonry"><figure class="g-item">'
+            '<div id="archive-grid"></div><div class="photo-records" id="historical-captions">'
+            '<h3>Photos</h3><div class="gallery-masonry"><figure class="g-item">'
+            '<noscript><span id="historical/a"></span></noscript>'
             '<a href="../x/a.jpg"><img src="../x/t/a.jpg" alt="A &amp; B" width="4" height="3" loading="lazy"'
             ' decoding="async"></a><figcaption><strong>A &amp; B</strong><br><span>1949 · Photos</span><br><span>C</span>'
             "<br><span>Cr</span></figcaption></figure></div></div>",
@@ -352,16 +358,16 @@ class PhotosAndRoster(unittest.TestCase):
         self.assertNotIn("Hidden", out)
         self.assertNotIn("<h3>Ads</h3>", out)
         self.assertLess(out.index("<h3>Session night</h3>"), out.index("<h3>Panels</h3>"))
-        self.assertIn('id="fleet-view" data-static><h3>Locomotives</h3>', out)
+        self.assertIn('id="rolling-stock-captions"><h3>Locomotives</h3>', out)
         self.assertNotIn("Loading…", out)
 
-    def test_photos_without_script_unhide_the_sections_and_head_each_one(self) -> None:
+    def test_photos_without_script_show_the_captioned_sections(self) -> None:
         out = self.photos()
-        self.assertIn(".photo-cat[hidden] { display: block !important; }", out)
-        self.assertIn(
-            'id="cat-layout" role="tabpanel" aria-labelledby="tab-layout" hidden><noscript><h2 class="section-title" id="layout">'
-            "Layout</h2></noscript>",
+        self.assertIn("#archive-grid, #layout-grid, #fleet-view { display: none; }", out)
+        self.assertRegex(
             out,
+            r'id="cat-layout" aria-labelledby="layout">\s*'
+            r'<h2 class="section-title photo-title" id="layout">Layout</h2>',
         )
         self.assertNotIn("needs JavaScript", out)
 

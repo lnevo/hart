@@ -7,38 +7,52 @@
   <meta name="description" content="How AI helped run the HART Railroad: car cards made from photos, the STS traffic simulator, the Operations Pro plugin, keeping STS and JMRI in step, and a step-by-step way to add new cars.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
-  <link rel="stylesheet" href="../css/article.css">
-  <link rel="stylesheet" href="../css/ai.css">
+  <link rel="stylesheet" href="../css/theme.css">
+  <link rel="stylesheet" href="../css/article-history.css">
+  <link rel="stylesheet" href="../css/route-article.css">
 </head>
 <body data-page="behind-ai-operations">
-  <header class="site-header" data-ops-header></header>
-  <main>
-    <article class="feature">
-      <header class="feature-head">
-        <h1>Operations</h1>
+  <header class="site-header" data-ops-header data-section-nav="behind-ai"></header>
+  <main id="main" class="full-bleed" tabindex="-1">
+    <header class="article-head">
+      <div class="headline">
+        <nav aria-label="Breadcrumb"><a href="index.html#topics">The Diverging Route</a> <span aria-hidden="true">/</span> <span>Topic 5 of 8</span></nav>
+        <h1 id="topic-title">Operations</h1>
         <p class="standfirst">The cards, waybills and software that decide which cars move in a session, and how a new car joins them.</p>
         <p class="byline">Operations · updated November 2026</p>
-      </header>
+      </div>
+      <div class="cover">
+        <div class="still"><img src="../assets/ai/clinic/card-bins.jpg" width="1264" height="948" fetchpriority="high" alt="" data-webp-widths="320,480,640,960,1200" data-sizes="(max-width: 43rem) 100vw, 52vw"></div>
+      </div>
+    </header>
 
-      <nav class="feature-toc" aria-label="On this page">
-        <h2>On this page</h2>
-        <ol>
-          <li><a href="#cards">Car cards from photos</a></li>
-          <li><a href="#sts">The traffic simulator</a></li>
-          <li><a href="#opspro-plugin">The Operations Pro plugin</a></li>
-          <li><a href="#opspro-hart">Operations Pro for this railroad</a></li>
-          <li><a href="#sync">Keeping STS and JMRI in step</a></li>
-          <li><a href="#intake">Letting new stock in</a></li>
-        </ol>
+    <div class="reader">
+      <nav class="guide" aria-label="On this page">
+        <div class="guide-title">On this page</div>
+        <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
+        </button>
+        <div id="sections">
+          <a href="#intro">Introduction</a>
+          <a href="#cards" data-short="Car cards" aria-label="Car cards from photos"><span>Car cards from photos</span></a>
+          <a href="#sts">The traffic simulator</a>
+          <a href="#opspro-plugin" data-short="Ops Pro plugin" aria-label="The Operations Pro plugin"><span>The Operations Pro plugin</span></a>
+          <a href="#opspro-hart" data-short="Operations Pro" aria-label="Operations Pro for this railroad"><span>Operations Pro for this railroad</span></a>
+          <a href="#sync" data-short="STS and JMRI" aria-label="Keeping STS and JMRI in step"><span>Keeping STS and JMRI in step</span></a>
+          <a href="#intake" data-short="New stock" aria-label="Letting new stock in"><span>Letting new stock in</span></a>
+        </div>
+        <div class="guide-end">
+          <a class="return" href="#main">Back to top ↑</a>
+          <a href="#topics">Topics ↓</a>
+        </div>
       </nav>
-
-      <div class="feature-body">
-        <section id="intro" aria-label="Introduction">
+      <article class="story" aria-labelledby="topic-title">
+        <section tabindex="-1" id="intro" aria-label="Introduction">
           <p class="lede">The first operating session ran on Post-it flags. Since then AI has helped with almost every part of operations. One rule mattered most. Pick one system as the master for each fact, and let the others copy it.</p>
         </section>
 
-        <section id="cards" aria-labelledby="h-cards">
-          <h2 id="h-cards"><span class="num">01</span>Car cards from photos</h2>
+        <section tabindex="-1" id="cards" aria-labelledby="h-cards">
+          <h2 tabindex="-1" id="h-cards"><span class="num">01</span>Car cards from photos</h2>
           <dl class="ai-facts">
             <div><dt>Tool</dt><dd>Cursor, later Claude</dd></div>
             <div><dt>When</dt><dd>Summer 2026 on</dd></div>
@@ -51,7 +65,7 @@
           <h3 class="ai-sub">What came out</h3>
           <p>This is one of the biggest jobs on the project and one of the best uses of AI on it. It began as a one-time job. Now it starts from a photo. A small tool crops the photo, reads what it can, asks about the rest and queues a card to print.</p>
           <div class="ai-verdict">
-            <b>Verdict</b>
+            <h3>Verdict</h3>
             <ul>
               <li><span class="k">Worked well:</span> reading marks and stencils across a whole fleet, and cards that look like the car in your hand.</li>
               <li><span class="k">Watch for:</span> stencilled lettering is hard for a computer to read. A number it is unsure of goes to a person.</li>
@@ -62,8 +76,8 @@
           <p class="ai-see"><b>See it:</b> <a href="../operators/cards/index.html">Car Cards &amp; Waybills</a> · <a href="../library/car-cards-article.html">The Car Cards Plugin</a> · <a href="https://github.com/lnevo/model-railroad-skills/blob/main/plugins/car-cards/README.md">car-cards plugin (GitHub)</a> · <a href="https://github.com/lnevo/hart/blob/main/docs/ops/CAR_CARDS_FROM_PHOTOS_PROMPT.md">Getting started</a></p>
         </section>
 
-        <section id="sts" aria-labelledby="h-sts">
-          <h2 id="h-sts"><span class="num">02</span>The traffic simulator</h2>
+        <section tabindex="-1" id="sts" aria-labelledby="h-sts">
+          <h2 tabindex="-1" id="h-sts"><span class="num">02</span>The traffic simulator</h2>
           <dl class="ai-facts">
             <div><dt>Tool</dt><dd>Cursor, later Claude</dd></div>
             <div><dt>When</dt><dd>Summer 2026 on</dd></div>
@@ -76,7 +90,7 @@
           <h3 class="ai-sub">What came out</h3>
           <p>Session traffic that can be produced again the same way, an article in <cite>The Cannon Ball</cite>, and an operating session in November that ran well.</p>
           <div class="ai-verdict">
-            <b>Verdict</b>
+            <h3>Verdict</h3>
             <ul>
               <li><span class="k">Worked well:</span> simulating more sessions than a person could compare by hand, and spotting where the traffic quietly got worse.</li>
               <li><span class="k">Needed me:</span> what "feels right" means. The score is only a stand-in for what the crews experience.</li>
@@ -85,8 +99,8 @@
           <p class="ai-see"><b>See it:</b> <a href="../library/sts-operations-article.html">Setting up car movement</a> · <a href="https://github.com/lnevo/sts-docker">sts-docker on GitHub</a></p>
         </section>
 
-        <section id="opspro-plugin" aria-labelledby="h-opspro-plugin">
-          <h2 id="h-opspro-plugin"><span class="num">03</span>The Operations Pro plugin</h2>
+        <section tabindex="-1" id="opspro-plugin" aria-labelledby="h-opspro-plugin">
+          <h2 tabindex="-1" id="h-opspro-plugin"><span class="num">03</span>The Operations Pro plugin</h2>
           <dl class="ai-facts">
             <div><dt>Tool</dt><dd>Claude</dd></div>
             <div><dt>When</dt><dd>November 2026</dd></div>
@@ -99,7 +113,7 @@
           <h3 class="ai-sub">What came out</h3>
           <p>A plugin anyone can install, and a walkthrough you can follow in your own copy of JMRI.</p>
           <div class="ai-verdict">
-            <b>Verdict</b>
+            <h3>Verdict</h3>
             <ul>
               <li><span class="k">Worked well:</span> explaining in plain words why a car will not move, using the build report.</li>
               <li><span class="k">Rule:</span> it changes files, so it shows a plan and waits for approval before it writes anything.</li>
@@ -108,8 +122,8 @@
           <p class="ai-see"><b>See it:</b> <a href="../library/operations-pro-article.html">The Operations Pro plugin</a> · <a href="../library/opspro-showcase-guide.html">The walkthrough</a></p>
         </section>
 
-        <section id="opspro-hart" aria-labelledby="h-opspro-hart">
-          <h2 id="h-opspro-hart"><span class="num">04</span>Operations Pro for this railroad</h2>
+        <section tabindex="-1" id="opspro-hart" aria-labelledby="h-opspro-hart">
+          <h2 tabindex="-1" id="h-opspro-hart"><span class="num">04</span>Operations Pro for this railroad</h2>
           <dl class="ai-facts">
             <div><dt>Tool</dt><dd>Claude</dd></div>
             <div><dt>When</dt><dd>November 2026</dd></div>
@@ -122,7 +136,7 @@
           <h3 class="ai-sub">What came out</h3>
           <p>The same Operations Pro railroad on all three computers. The files in the repository are the master. After a session on the layout computer, its changes are brought back and looked at. Only then are they sent out again.</p>
           <div class="ai-verdict">
-            <b>Verdict</b>
+            <h3>Verdict</h3>
             <ul>
               <li><span class="k">Worked well:</span> a rebuild that spans many screens, done in one step, with a written list of every decision.</li>
               <li><span class="k">Lesson:</span> a setting turned off in the rebuild was sent to every computer at each deploy until someone noticed. The repository is the master, so it has to be right.</li>
@@ -130,8 +144,8 @@
           </div>
         </section>
 
-        <section id="sync" aria-labelledby="h-sync">
-          <h2 id="h-sync"><span class="num">05</span>Keeping STS and JMRI in step</h2>
+        <section tabindex="-1" id="sync" aria-labelledby="h-sync">
+          <h2 tabindex="-1" id="h-sync"><span class="num">05</span>Keeping STS and JMRI in step</h2>
           <dl class="ai-facts">
             <div><dt>Tool</dt><dd>Claude</dd></div>
             <div><dt>When</dt><dd>November 2026</dd></div>
@@ -144,7 +158,7 @@
           <h3 class="ai-sub">What came out</h3>
           <p>One answer to "where is that car?", whichever screen you look at.</p>
           <div class="ai-verdict">
-            <b>Verdict</b>
+            <h3>Verdict</h3>
             <ul>
               <li><span class="k">Worked well:</span> a small, one-way job with a clear owner.</li>
               <li><span class="k">Needed me:</span> deciding which system is the master. AI can build the sync in either direction. I picked the one we use.</li>
@@ -152,8 +166,8 @@
           </div>
         </section>
 
-        <section id="intake" aria-labelledby="h-intake">
-          <h2 id="h-intake"><span class="num">06</span>Letting new stock in</h2>
+        <section tabindex="-1" id="intake" aria-labelledby="h-intake">
+          <h2 tabindex="-1" id="h-intake"><span class="num">06</span>Letting new stock in</h2>
           <dl class="ai-facts">
             <div><dt>Tool</dt><dd>Claude</dd></div>
             <div><dt>When</dt><dd>November 2026</dd></div>
@@ -176,7 +190,7 @@
           <h3 class="ai-sub">What came out</h3>
           <p>The first batch was ten CSX hoppers and two locomotives, CSX 2121 and 2738. It showed problems with crops and stencilled lettering. It also showed that the review sheet had to be editable on the page. These lessons went into the written steps.</p>
           <div class="ai-verdict">
-            <b>Verdict</b>
+            <h3>Verdict</h3>
             <ul>
               <li><span class="k">Worked well:</span> AI doing the slow part, reading and checking, while a person approves in bulk.</li>
               <li><span class="k">Lesson:</span> the approval gates matter more than the automation. The first batch tested the process as well as the cars.</li>
@@ -185,15 +199,25 @@
           <p class="ai-see"><b>See it:</b> <a href="../photos/index.html#rolling-stock">Rolling stock photos</a></p>
         </section>
 
-        <nav class="ai-pager" aria-label="Topics">
-          <a href="control.html">← Control &amp; signals</a>
-          <a href="locomotives.html">Locomotives →</a>
+        <nav class="ai-pager" id="topics" aria-label="Topics" tabindex="-1">
+          <div class="guide-title">Topics</div>
+          <ol>
+            <li><a href="research.html">Prototype research</a></li>
+            <li><a href="construction.html">Construction</a></li>
+            <li><a href="electronics.html">Electronics</a></li>
+            <li><a href="control.html" rel="prev">← Control &amp; signals</a></li>
+            <li><span aria-current="page">Operations</span></li>
+            <li><a href="locomotives.html" rel="next">Locomotives →</a></li>
+            <li><a href="workshop.html">The workshop</a></li>
+            <li><a href="mmr.html">Master Model Railroader</a></li>
+          </ol>
         </nav>
-      </div>
-    </article>
+      </article>
+    </div>
   </main>
   <footer class="site-footer" data-ops-footer></footer>
   <script src="../js/nav.js" defer></script>
   <script src="../js/ai-topic.js" defer></script>
+  <script src="../js/article-history.js" defer></script>
 </body>
 </html>

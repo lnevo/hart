@@ -105,7 +105,7 @@ html.article-mounted .site-header { position: sticky }
   box-shadow: var(--shadow);
 }
 .guide-title { padding: 1.2rem 1rem .85rem }
-#sections {
+div:is(#sections, #guide-links) {
   overflow: auto;
   scrollbar-width: thin;
   counter-reset: entry;
@@ -123,7 +123,7 @@ html.article-mounted .site-header { position: sticky }
 }
 .guide a:hover, .guide a:focus-visible, .years a:hover { color: var(--brand); background: var(--hover-tint) }
 .guide :focus-visible { outline-offset: -3px }
-#sections a::before, .story h2::before {
+div:is(#sections, #guide-links) a::before, .story h2::before {
   flex: none;
   white-space: nowrap;
   content: counter(entry, decimal-leading-zero);
@@ -131,9 +131,9 @@ html.article-mounted .site-header { position: sticky }
   font: 600 .9rem/1 var(--font-body);
   font-variant-numeric: tabular-nums;
 }
-#sections a:not(:first-child) { counter-increment: entry }
-#sections a:first-child::before { content: "↑"; min-width: 1.05rem }
-#sections a[aria-current] {
+div:is(#sections, #guide-links) a:not(:first-child) { counter-increment: entry }
+div:is(#sections, #guide-links) a:first-child::before { content: "↑"; min-width: 1.05rem }
+div:is(#sections, #guide-links) a[aria-current] {
   color: var(--brand);
   background: var(--target-bg);
   box-shadow: inset .25rem 0 var(--accent);
@@ -212,6 +212,8 @@ html.article-mounted .site-header { position: sticky }
 .story section { display: flow-root }
 .story section + section {
   margin-top: 2rem;
+  padding-top: 1.6rem;
+  border-top: 1px solid var(--rule);
   counter-increment: entry;
 }
 .story section > :first-child { margin-top: 0 }
@@ -222,8 +224,8 @@ html.article-mounted .site-header { position: sticky }
 .story li::marker { color: var(--accent-text); font: 600 .92rem var(--font-body) }
 .story h2, .story h3 {
   clear: both;
-  font-size: clamp(1.9rem, 2.65vw, 2.28rem);
-  font-weight: 700;
+  color: var(--brand);
+  font: 700 clamp(1.9rem, 2.65vw, 2.28rem)/1.1 var(--font-display);
   margin: 0 0 1.1rem;
   text-wrap: pretty;
 }
@@ -246,6 +248,7 @@ html.article-mounted .site-header { position: sticky }
 .source-note p { margin-bottom: .45rem }
 .plate { clear: both; margin: 1.65rem 0 }
 .plate a { display: block }
+.story .plate img { width: 100% }
 .plate figcaption {
   border-left: 3px solid var(--accent);
   margin-top: .8rem;
@@ -283,6 +286,7 @@ html.article-mounted .site-header { position: sticky }
 
 /* Voices */
 .saying { margin: 1.4rem 0; padding-left: 1.25rem; border-left: 3px solid var(--accent) }
+.story .saying p { margin: 0 }
 .saying p { font: italic 1.27rem/1.45 var(--font-story) }
 .saying .who { margin-top: .35rem; color: var(--text-soft); font: 1rem/1.45 var(--font-body) }
 .person + .person { border-top: 1px solid var(--rule); margin-top: 1.1rem; padding-top: 1.3rem }
@@ -416,9 +420,9 @@ html.article-mounted .site-header { position: sticky }
     width: min(100%, 23rem);
     max-height: var(--room);
   }
-  #sections { display: flex; flex: 1; scrollbar-width: none; scroll-padding: 0 }
-  #sections::-webkit-scrollbar { display: none }
-  #sections a {
+  div:is(#sections, #guide-links) { display: flex; flex: 1; scrollbar-width: none; scroll-padding: 0 }
+  div:is(#sections, #guide-links)::-webkit-scrollbar { display: none }
+  div:is(#sections, #guide-links) a {
     flex: none;
     font-size: .96rem;
     line-height: 1.12;
@@ -428,10 +432,10 @@ html.article-mounted .site-header { position: sticky }
     border-right: 1px solid var(--rule);
     max-width: 21rem;
   }
-  .article-mounted .guide:not(.open) #sections {
+  .article-mounted .guide:not(.open) div:is(#sections, #guide-links) {
     scroll-snap-type: x mandatory;
   }
-  .article-mounted .guide:not(.open) #sections a {
+  .article-mounted .guide:not(.open) div:is(#sections, #guide-links) a {
     flex: 0 0 100%;
     max-width: 100%;
     justify-content: center;
@@ -440,10 +444,10 @@ html.article-mounted .site-header { position: sticky }
     text-align: center;
     border: none;
   }
-  .article-mounted .guide:not(.open) #sections a[data-short] span { display: none }
-  .article-mounted .guide:not(.open) #sections a[data-short]::after { content: attr(data-short) }
-  #sections a[aria-current] { box-shadow: inset 0 -3px var(--accent) }
-  .guide.open #sections {
+  .article-mounted .guide:not(.open) div:is(#sections, #guide-links) a[data-short] span { display: none }
+  .article-mounted .guide:not(.open) div:is(#sections, #guide-links) a[data-short]::after { content: attr(data-short) }
+  div:is(#sections, #guide-links) a[aria-current] { box-shadow: inset 0 -3px var(--accent) }
+  .guide.open div:is(#sections, #guide-links) {
     display: block;
     position: absolute;
     inset: 100% 0 auto;
@@ -454,7 +458,7 @@ html.article-mounted .site-header { position: sticky }
     box-shadow: var(--shadow-pop);
     border-bottom: 1px solid var(--border-ui);
   }
-  .guide.open #sections a {
+  .guide.open div:is(#sections, #guide-links) a {
     max-width: none;
     min-height: 2.85rem;
     border-top: 1px solid var(--rule);
@@ -480,16 +484,16 @@ html.article-mounted .site-header { position: sticky }
 }
 @media (max-width: 43rem) {
   /* One gutter between every phone control, snap point and expanded row. */
-  .guide, #sections { gap: .25rem }
-  .guide.open #sections { display: grid; grid-auto-rows: minmax(2.875rem, auto); background: var(--paper) }
-  .guide.open #sections a {
+  .guide, div:is(#sections, #guide-links) { gap: .25rem }
+  .guide.open div:is(#sections, #guide-links) { display: grid; grid-auto-rows: minmax(2.875rem, auto); background: var(--paper) }
+  .guide.open div:is(#sections, #guide-links) a {
     padding-block: .25rem;
     border-top: 0;
   }
-  .guide.open #sections a:where(:not([aria-current], :hover, :focus-visible)) { background: var(--card) }
-  .guide.open #sections a::before { width: 1.2rem; text-align: center }
+  .guide.open div:is(#sections, #guide-links) a:where(:not([aria-current], :hover, :focus-visible)) { background: var(--card) }
+  .guide.open div:is(#sections, #guide-links) a::before { width: 1.2rem; text-align: center }
   .guide.open .contents { flex: 1 }
-  .guide:not(.open) #sections a { border-right: 0 }
+  .guide:not(.open) div:is(#sections, #guide-links) a { border-right: 0 }
   .film-step { grid-template-columns: 1fr; gap: 1rem }
   .article-head { display: block; min-height: 0 }
   .headline { padding: 1.35rem 1.15rem 1rem }
@@ -527,7 +531,7 @@ html.article-mounted .site-header { position: sticky }
   }
   .lookup { max-width: none }
   .contents svg, .lookup svg { width: 17px; height: 17px }
-  .guide:not(.open) #sections a { max-width: 62vw; padding-inline: .6rem }
+  .guide:not(.open) div:is(#sections, #guide-links) a { max-width: 62vw; padding-inline: .6rem }
 }
 @media (max-width: 23rem) {
   .years { grid-template-columns: repeat(3, 1fr) }

@@ -188,9 +188,9 @@ class CrewPages(unittest.TestCase):
         }
         out = portal_nojs_photos.shelf_html(data, "../")
         self.assertIn('<p class="pub-no">SM-01<small>Rev 19</small></p>', out)
-        self.assertIn('href="../a%20b.pdf">Download PDF</a>', out)
+        self.assertIn('href="../a%20b.pdf" aria-label="Download PDF Schematic">Download PDF</a>', out)
         self.assertNotIn("x.docx", out)
-        self.assertNotIn("#print", out)
+        self.assertIn('href="../crew/maps/index.html#print" aria-label="Print Schematic">Print</a>', out)
         self.assertNotIn("None", out)
 
 

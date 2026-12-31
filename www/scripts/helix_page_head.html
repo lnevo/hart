@@ -7,35 +7,35 @@
   <meta name="description" content="{{DESC}}">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
-  <style>
-    .helix-wrap { max-width: 72rem; }
-    .helix-wrap h2 {
-      font-family: var(--font-display);
-      font-size: 1.55rem;
-      letter-spacing: 0.03em;
-      color: var(--brand);
-      margin: 2rem 0 0.6rem;
-    }
-    .helix-wrap h3 { font-size: 1.08rem; margin: 1.2rem 0 0.3rem; color: var(--brand-2); }
-    .helix-wrap .card h3 { margin-top: 0; }
-    .helix-wrap .note { border-left: 4px solid var(--brand); padding: 0.5rem 0.9rem; background: var(--card); }
-    .helix-wrap table { width: 100%; border-collapse: collapse; margin: 0.6rem 0 1.2rem; font-size: 0.92rem; }
-    .helix-wrap th, .helix-wrap td { vertical-align: top; text-align: left; padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--border); }
-    .helix-wrap tr.grp th { background: var(--card); font-family: var(--font-display); letter-spacing: 0.03em; color: var(--brand); padding-top: 0.7rem; }
-    .helix-wrap code { font-size: 0.86em; overflow-wrap: anywhere; }
-    .helix-wrap ul, .helix-wrap ol { padding-left: 1.3rem; }
-    .helix-3d { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem 1.2rem; }
-    .helix-3d img { display: block; width: 22rem; max-width: 100%; height: auto; border: 1px solid var(--border); }
-    .stl-index td:nth-child(2) { white-space: nowrap; }
-  </style>
+  <link rel="stylesheet" href="../css/theme.css">
+  <link rel="stylesheet" href="../css/article-history.css">
+  <link rel="stylesheet" href="../css/build-plans.css">
 </head>
 <body>
-  <header class="site-header" data-ops-header></header>
-  <main>
+  <header class="site-header" data-ops-header data-section-nav="build"></header>
+  <main id="main" class="full-bleed build-plan {{PAGE}}" tabindex="-1">
+    <div class="article-head">
+{{BANNER}}
+    </div>
+    <div class="reader">
+      <nav class="guide" id="page-jump" aria-label="On this page">
+        <div class="guide-title">On this page</div>
+        <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
+        </button>
+        <div id="sections">
+{{JUMPS}}
+        </div>
+        <a class="return" href="#main">Back to top ↑</a>
+      </nav>
+      <article class="story" aria-label="{{TITLE}}">
 {{BODY}}
+      </article>
+    </div>
   </main>
   <footer class="site-footer" data-ops-footer></footer>
   <script src="../js/nav.js"></script>
-  <script>document.addEventListener("DOMContentLoaded", function () { HARTOps.mountChrome("{{PAGE}}"); });</script>
+  <script src="../js/article-history.js"></script>
+{{FINDER}}  <script>document.addEventListener("DOMContentLoaded", function () { HARTOps.mountChrome("{{PAGE}}"); });</script>
 </body>
 </html>

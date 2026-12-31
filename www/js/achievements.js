@@ -1,14 +1,42 @@
 /* Achievement checklists (ap/): page chrome, Open all / Close all, and opening a
    closed card when the URL hash or an in-page link points at it. */
 (function () {
-  function openFromHash() {
-    var id = decodeURIComponent(location.hash.slice(1));
-    var el = id && document.getElementById(id);
-    if (el && el.tagName === "DETAILS" && !el.open) {
-      el.open = true;
-      el.scrollIntoView();
+  function reveal(hash) {
+    var target;
+    try { target = document.getElementById(decodeURIComponent(hash.slice(1))); }
+    catch (err) { return; }
+    var card = target && target.closest(".ap-cert");
+    if (card && !card.open) {
+      card.open = true;
+      target.scrollIntoView({ block: "start" });
     }
   }
+  function openFromHash() { reveal(location.hash); }
+
+  // Print every checklist, then restore the reader's choices.
+  function bindChecklists() {
+    var tools = document.querySelector(".ap-tools");
+    if (!tools) return;
+    tools.hidden = false;
+    var closed;
+    window.addEventListener("beforeprint", function () {
+      if (closed) return;
+      closed = Array.from(document.querySelectorAll(".ap-cert:not([open])"));
+      closed.forEach(function (card) { card.open = true; });
+    });
+    window.addEventListener("afterprint", function () {
+      if (!closed) return;
+      closed.forEach(function (card) { card.open = false; });
+      closed = undefined;
+    });
+    document.addEventListener("click", function (event) {
+      var link = event.target.closest('a[href^="#"]');
+      if (link && !event.defaultPrevented && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+        reveal(link.hash);
+      }
+    });
+  }
+
   var LABELS = { done: "Done", ready: "Ready", part: "Partly", todo: "To do", ask: "Confirm" };
 
   /* A card's mark sums its checklist counts: all Done is Done; Done plus Ready only
@@ -65,7 +93,6 @@
       if (out) out.textContent = p.text;
       var bar = card.querySelector(".ap-dash-bar > span");
       if (bar) bar.style.width = p.pct + "%";
-      card.classList.toggle("is-done", p.status === "done");
       card.classList.toggle("is-ready", p.status === "ready");
       setMark(card.querySelector(".ap-mark"), p.status);
       if (p.status === "done") earned++;
@@ -81,6 +108,8 @@
     });
     var count = document.querySelector("[data-ap-earned]");
     if (count) count.textContent = earned;
+    var progress = document.querySelector(".ap-dash-sum progress");
+    if (progress) progress.value = earned;
     var note = document.querySelector("[data-ap-ready]");
     var noteCount = document.querySelector("[data-ap-ready-count]");
     if (note && noteCount) {
@@ -104,6 +133,7 @@
           document.querySelectorAll(".ap-cert").forEach(function (d) { d.open = open; });
         });
       });
+      bindChecklists();
       fillDashboard();
       window.addEventListener("hashchange", openFromHash);
       openFromHash();

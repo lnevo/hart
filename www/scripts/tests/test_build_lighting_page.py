@@ -22,10 +22,10 @@ PLAN = "# Plan (Rev. 3, 21 Dec 2026)\n\nNotes on the source PDF.\n\n## 1. Summar
 @unittest.skipUnless(HAVE, "markdown not installed")
 class Lighting(unittest.TestCase):
     def test_the_page_drops_the_source_notes_and_keeps_the_tables(self) -> None:
-        html = lighting.page("{{TITLE}}|{{DESC}}|{{PAGE}}|{{BODY}}", PLAN)
+        html = lighting.page(lighting.HEAD.read_text(encoding="utf-8"), PLAN)
         self.assertNotIn("Notes on the source PDF.", html)
-        self.assertIn('<h2 id="1-summary">1. Summary</h2>', html)
-        self.assertIn('<li><a href="#1-summary">Summary</a></li>', html)
+        self.assertIn('<h2 id="1-summary" tabindex="-1">1. Summary</h2>', html)
+        self.assertIn('<a href="#1-summary">Summary</a>', html)
         self.assertIn("<td>1</td>", html)
         self.assertIn("Rev. 3, 21 Dec 2026. Planned, not yet built.", html)
 

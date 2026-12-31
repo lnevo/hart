@@ -1,0 +1,122 @@
+/* Plan drawings and shop tables within the shared article reader. */
+.build-plan .headline .byline { font: inherit; color: inherit }
+.build-plan .article-head:not(:has(.cover)) .headline > * { width: auto }
+.build-plan .article-head:not(:has(.cover)) .headline p { max-width: 47rem }
+.build-plan .headline p + p { margin-top: .75rem }
+.build-plan .story { font: 1.05rem/1.55 var(--font-body) }
+.build-plan .story h2::before, .build-plan #sections a::before { content: none }
+.build-plan .story section:target > h2 { box-shadow: -.5rem 0 var(--card), -.72rem 0 var(--accent) }
+.build-plan .num { font: 600 1rem/1 var(--font-body); color: var(--accent-text); border-top: 3px solid var(--accent); padding-top: .35rem }
+.build-plan #sections a.sub { padding-inline-start: 1.75rem }
+.build-plan .story code { overflow-wrap: anywhere }
+@media screen and (min-width: 60rem) {
+  :is(.track-plan, .roadbed, .scenic-plans, .helix) .reader { width: min(100%, 82rem); grid-template-columns: 16rem minmax(0, 1fr) }
+  .build-plan.build .headline { display: grid; grid-template-columns: 45% 1fr; column-gap: 4% }
+  .build-plan.build .headline p { grid-area: 1 / 2 / span 2; align-self: center }
+  .build-plan.build .headline p + p { grid-area: 3 / 2 }
+}
+
+.build-plan .pair, .build-plan .levels { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr) }
+.build-plan .pair > figure, .track-plan .levels section { min-width: 0; margin: 0 }
+.roadbed .pair { margin: 1rem 0 0 }
+.roadbed .pair > figcaption { grid-column: 1 / -1 }
+.roadbed .pair figcaption { margin-top: .45rem; font-size: .95rem; color: var(--text-soft) }
+.build-plan .sheet { overflow: auto; border: 1px solid var(--rule) }
+.build-plan .sheet :is(img, svg), .track-plan .scenery img { width: 100%; height: auto; display: block }
+.track-plan .sheet svg { padding: .4rem }
+.track-plan .levels section + section { padding: 0; border: 0 }
+.track-plan .levels p { margin: .65rem 0 0 }
+.track-plan #comparison { margin-top: 1.75rem; padding-top: 1.25rem; border-top: 1px solid var(--rule) }
+.track-plan .scenery { max-width: 56rem }
+
+@media screen and (min-width: 42rem) {
+  .build-plan .pair { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+@media screen and (min-width: 60rem) {
+  .track-plan .levels { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 0 }
+  .track-plan .levels section { display: grid; grid-template-rows: subgrid; grid-row: span 4; align-items: start }
+  .track-plan .levels .sheet { align-self: stretch; align-content: center }
+}
+@media screen {
+  .track-plan .sheet svg { min-width: 32.5rem }
+  .roadbed .sheet img { min-width: 23rem }
+}
+
+.track-plan { --track: var(--text-muted); --ramp: var(--accent-text) }
+.track-plan .key { display: flex; flex-wrap: wrap; gap: .15rem .8rem; margin-bottom: .65rem; color: var(--muted); font-size: .9rem }
+.track-plan .key span::before { content: ""; display: inline-block; width: 1.35rem; margin-inline-end: .4rem; border-top: 3px solid var(--track); vertical-align: middle }
+.track-plan .key .k-ramp::before { border-top: 3px dotted var(--ramp) }
+.track-plan .sheet :is(polyline, line, circle) { fill: none; stroke-linecap: round }
+.track-plan .trk { stroke: var(--track); stroke-width: 1.6 }
+.track-plan .ramp { stroke: var(--ramp); stroke-width: 1.5; stroke-dasharray: 2 2.4 }
+.track-plan :is(.to, .tk, .scale) { stroke: var(--ink); stroke-width: 2 }
+.track-plan .tk { stroke-width: .5 }
+.track-plan .scale { stroke-width: 1.4 }
+.track-plan .tp { fill: var(--card) }
+.track-plan .rl { font: 5.5px var(--font-body); fill: var(--ink) }
+.track-plan .tl { font: 600 7px var(--font-display); fill: var(--ink) }
+
+.scenic-plans .cover { overflow: hidden }
+.scenic-plans .cover img { width: 175%; max-width: none; object-position: left 51% }
+.scenic-plans .story .scene-row { margin: 0; padding: 0 }
+.scenic-plans .story .scene-row li { margin: 0 }
+.scenic-plans .scene-row img { aspect-ratio: auto; object-fit: contain }
+.scenic-plans .scene-row figcaption { font-size: .95rem }
+@media screen and (min-width: 721px) {
+  .scenic-plans .scene-row { flex-wrap: wrap }
+  .scenic-plans .scene-row > .scene-wide { flex-basis: 100% }
+  .scenic-plans .scene-row.is-stack > .scene-narrow { display: grid; grid-template-columns: 2fr 3fr; gap: 1.25rem; max-width: none }
+}
+
+.build-plan .table-scroll table { width: 100%; font-size: .95rem }
+.build-plan .table-scroll :is(th, td) { text-align: left; vertical-align: top; border-bottom: 1px solid var(--rule) }
+.build-plan .table-scroll tbody td:first-child { width: auto }
+.build-plan .table-scroll .n { text-align: right; white-space: nowrap }
+.helix .helix-3d { display: grid; align-items: start; justify-items: start; gap: .8rem 1.2rem }
+.helix .helix-3d img { border: 1px solid var(--rule) }
+.helix .documents a { display: block; padding: .75rem 0; border-top: 1px solid var(--rule); text-decoration: none }
+.helix .documents h3 { margin: 0; font-size: 1.25rem; text-decoration: underline }
+.helix .documents p { margin: .3rem 0 0; color: var(--text-soft) }
+.helix .files .grp th { position: static; background: var(--paper); color: var(--brand) }
+.helix .files .grp:target th { box-shadow: inset .25rem 0 var(--accent) }
+.helix .files tr.match td { background: var(--row-on) }
+.helix .files tr.match td:first-child { border-inline-start: .25rem solid var(--accent) }
+.helix .files td a { overflow-wrap: anywhere }
+.helix .finder { display: flex; align-items: center; gap: .35rem; margin-bottom: .5rem }
+.helix .finder input { min-width: 0; flex: 1; padding: .45rem; border: 1px solid var(--border-ui); background: var(--surface); color: var(--ink); font: inherit }
+.helix .finder button { min-width: 2.65rem; min-height: 2.65rem; border: 1px solid var(--rule); background: var(--paper); color: var(--link); font: inherit; cursor: pointer }
+.helix .finder button:disabled { color: var(--muted); cursor: default }
+.helix .finder output { font-size: .9rem; white-space: nowrap }
+.helix .finder + .files { margin-top: 0 }
+
+@media screen {
+  .build-plan .wide table { min-width: 35rem }
+  .helix .files table { min-width: 54rem }
+  .helix .files td:nth-child(2) { white-space: nowrap }
+}
+@media screen and (min-width: 45rem) {
+  .helix .helix-3d { grid-template-columns: 55% minmax(0, 1fr) }
+  .helix .helix-3d > a:first-child { grid-row: span 2 }
+}
+@media screen and (max-width: 54rem), screen and (max-height: 30rem) {
+  html:has(.build-plan):not(.article-mounted) { --bar: 0px }
+  html:not(.article-mounted) .build-plan .guide { position: static; display: block; height: auto; max-height: none }
+  html:not(.article-mounted) .build-plan #sections { display: flex; flex-wrap: wrap }
+  .build-plan #sections a.sub { padding-inline-start: .7rem }
+  .track-plan .guide .step[href="#main"] svg { transform: none }
+  .track-plan .guide:has(#sections a:last-child[aria-current]) .step { display: none }
+  .track-plan .guide:not(.open):has(#sections a:last-child[aria-current]) .return { display: flex; padding: .25rem .6rem }
+}
+
+@media print {
+  .build-plan .story { font-size: 11pt }
+  .build-plan .story :is(h2, h3, a, td, span, code, figcaption) { color: black }
+  .build-plan .cover:not(figure), .scenic-plans .back-top, .helix .finder { display: none }
+  .build-plan .sheet, .build-plan .pair > figure, .helix .documents a { break-inside: avoid }
+  .build-plan .sheet { overflow: visible }
+  .track-plan { --track: black; --ramp: black; --ink: black; --card: white; --muted: black }
+  .track-plan .sheet svg, .build-plan .pair img { max-height: 7in; object-fit: contain }
+  .build-plan .table-scroll table { font-size: 8.5pt }
+  .build-plan .table-scroll :is(th, td) { white-space: normal; overflow-wrap: anywhere }
+  .helix .files .grp th { color: black; background: white }
+}

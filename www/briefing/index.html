@@ -7,19 +7,35 @@
   <meta name="description" content="New Operator Primer HB-01: the story behind HART Railroad and how an operating session runs, for crew members on a first Neville Island session.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
+  <link rel="stylesheet" href="../css/theme.css">
+  <link rel="stylesheet" href="../css/article-history.css">
+  <link rel="stylesheet" href="../css/operations-pages.css">
 </head>
 <body>
-  <header class="site-header" data-ops-header></header>
-  <main>
-    <div class="page-head">
-      <h1 id="briefing-title">New Operator Primer (HB-01)</h1>
-      <p class="sheet-pub"><span id="briefing-pub">HB-01 · Revision B</span> <span id="briefing-dl"></span></p>
-      <p id="briefing-lede"></p>
+  <header class="site-header" data-ops-header data-section-nav="operators"></header>
+  <main id="main" class="full-bleed primer" tabindex="-1">
+    <header class="article-head">
+      <div class="headline feature-head">
+        <nav class="crumb" aria-label="Breadcrumb"><ol><li><a href="../operators/index.html">Operations</a></li></ol></nav>
+        <h1 id="briefing-title">New Operator Primer (HB-01)</h1>
+        <p class="sheet-pub"><span id="briefing-pub">HB-01 · Revision B</span> <span id="briefing-dl"></span></p>
+      </div>
+      <figure class="cover"><div class="still"><img fetchpriority="high" width="1800" height="720" data-webp-widths="320,480,640,960,1280" data-sizes="(max-width: 43rem) 100vw, (max-width: 60rem) 50vw, 52vw" src="../assets/briefing/engine-house-banner.jpg" alt="Diesel locomotives lined up outside the engine house, ready to be assigned to trains." decoding="async"></div></figure>
+    </header>
+    <div class="reader">
+      <nav class="guide" id="page-jump" aria-label="On this page">
+        <div class="guide-title">On this page</div>
+        <button hidden class="contents" type="button" aria-expanded="false" aria-controls="sections">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg>Contents
+        </button>
+        <div id="sections"></div>
+        <a class="return" href="#main">Back to top ↑</a>
+      </nav>
+      <article class="story" aria-labelledby="briefing-title">
+        <p id="briefing-lede"></p>
+        <div id="briefing-body"><p class="muted">Loading…</p></div>
+      </article>
     </div>
-    <figure class="hub-banner hub-banner-photo" style="--banner-focus: 50% 45%">
-      <img width="1800" height="720" data-webp-widths="640,960,1280" data-sizes="(max-width: 1200px) calc(100vw - 3rem), 1100px" src="../assets/briefing/engine-house-banner.jpg" alt="Diesel locomotives lined up outside the engine house, ready to be assigned to trains." decoding="async">
-    </figure>
-    <div id="briefing-body"><p class="muted">Loading…</p></div>
   </main>
   <footer class="site-footer" data-ops-footer></footer>
   <script src="../js/nav.js"></script>
@@ -33,7 +49,7 @@
 
     // "Your first night" box at the top.
     function firstNightHtml(fn) {
-      var html = '<section class="panel first-night" id="first-night">';
+      var html = '<section class="first-night" id="first-night" tabindex="-1">';
       if (fn.kicker) html += '<p class="box-kicker">' + esc(fn.kicker) + "</p>";
       html += "<h2>" + esc(fn.heading) + "</h2>";
       (fn.paragraphs || []).forEach(function (p) {
@@ -50,17 +66,6 @@
         }).join(" · ") + "</p>";
       }
       return html + "</section>";
-    }
-
-    // In-page contents for the long primer.
-    function jumpHtml(items) {
-      return (
-        '<nav class="jump" aria-label="On this page"><ul>' +
-        items.map(function (i) {
-          return '<li><a href="#' + esc(i.id) + '">' + esc(i.label) + "</a></li>";
-        }).join("") +
-        "</ul></nav>"
-      );
     }
 
     function arriveHtml(arrive, gallery) {
@@ -83,7 +88,7 @@
         .join("");
       if (!cells) return "";
       return (
-        '<section class="panel" id="arrive"><h2>' + esc(arrive.heading) + '</h2><ul class="arrive-strip">' + cells +
+        '<section id="arrive" tabindex="-1"><h2>' + esc(arrive.heading) + '</h2><ul class="arrive-strip">' + cells +
         '</ul><p class="small"><a href="' + href(arrive.more) + '">More photos of the room</a></p></section>'
       );
     }
@@ -192,13 +197,6 @@
           console.error(err);
         }
       }
-      var jump = [];
-      if (data.firstNight) jump.push({ id: "first-night", label: "Your first night" });
-      (data.sections || []).forEach(function (sec) {
-        jump.push({ id: sec.id, label: sec.heading });
-        if (data.arrive && data.arrive.after === sec.id) jump.push({ id: "arrive", label: "When you arrive" });
-      });
-      jump.push({ id: "deeper", label: "Dig deeper" });
       var arriveBlock = "";
       if (data.arrive) {
         try {
@@ -208,10 +206,9 @@
         }
       }
       var html = data.firstNight ? firstNightHtml(data.firstNight) : "";
-      html += jumpHtml(jump);
       html += (data.sections || [])
         .map(function (sec) {
-          var html = '<section class="panel" id="' + esc(sec.id) + '">';
+          var html = '<section id="' + esc(sec.id) + '" tabindex="-1">';
           html += "<h2>" + esc(sec.heading) + "</h2>";
           if (sec.intro) html += '<p class="muted">' + esc(sec.intro) + "</p>";
           (sec.paragraphs || []).forEach(function (p) {
@@ -222,7 +219,10 @@
               return "<li>" + esc(b) + "</li>";
             }).join("") + "</ul>";
           }
-          if (sec.placards && industries) html += placardsHtml(sec, industries);
+          if (sec.placards) {
+            if (industries) html += placardsHtml(sec, industries);
+            html += '<p class="lone-link"><a href="' + href("crew/industries/index.html") + '">All spot sheets</a></p>';
+          }
           if (sec.jobs) {
             html +=
               '<div class="job-grid">' +
@@ -270,7 +270,7 @@
         })
         .join("");
       var deeper = data.deeper || { heading: "If you want to dig deeper", paragraphs: [] };
-      html += '<section class="panel" id="deeper"><h2>' + esc(deeper.heading) + "</h2>";
+      html += '<section id="deeper" tabindex="-1"><h2>' + esc(deeper.heading) + "</h2>";
       (deeper.paragraphs || []).forEach(function (p) {
         html += "<p>" + esc(p) + "</p>";
       });
@@ -298,7 +298,19 @@
       }
       html += "</section>";
       root.innerHTML = html;
-      // The sections arrive after the browser's own jump to the hash (industries/ redirects to #industries).
+      var labels = { "first-night": "Your first night", arrive: "When you arrive", deeper: "Dig deeper" };
+      var sections = Array.from(root.querySelectorAll(":scope > section"));
+      document.getElementById("sections").innerHTML = sections.map(function (section) {
+        var label = labels[section.id] || section.querySelector("h2").textContent;
+        return '<a href="#' + esc(section.id) + '">' + esc(label) + "</a>";
+      }).join("");
+
+      // The reader measures the sticky header before following an incoming fragment.
+      try {
+        await import("../js/article-history.js");
+      } catch (err) {
+        console.error(err);
+      }
       var target = location.hash && document.getElementById(location.hash.slice(1));
       if (target) target.scrollIntoView();
     });

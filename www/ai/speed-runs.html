@@ -7,9 +7,10 @@
   <meta name="description" content="How AI matched the speeds of CSX 2121 and CSX 2738 so they can run as a pair: the timing program, the decoder changes, the results by throttle step, and every recorded run.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
-  <link rel="stylesheet" href="../css/article.css">
-  <link rel="stylesheet" href="../css/ai.css">
+  <link rel="stylesheet" href="../css/theme.css">
+  <link rel="stylesheet" href="../css/article-history.css">
   <link rel="stylesheet" href="../css/speedmatch-runs.css">
+  <link rel="stylesheet" href="../css/route-article.css">
   <style>
     /* Speed-match chart: same tokens. The two series differ by line style and marker as well as color. */
     .speed-svg { display: block; width: 100%; max-width: 38rem; height: auto; margin: 0 auto; font-family: var(--font-body); }
@@ -25,26 +26,27 @@
     .speed-svg .t-s { fill: var(--muted); font-size: 12px; }
     .speed-svg .t-b { font-weight: 700; }
     .speed-svg .t-brand { fill: var(--brand); font-weight: 700; }
-    /* The viewer sits wider than the text column, like the tables browser. */
-    @media (min-width: 900px) {
-      #sm { position: relative; width: min(calc(100vw - 2.5rem), calc(var(--max) - 2.5rem)); }
-    }
     .smd.embed .photo { object-fit: contain; background: var(--matte); }
-    .sm-wrap { margin: 1.25rem 0 2rem; }
+    .sm-wrap { margin-block: 1.25rem 2rem; }
   </style>
 </head>
 <body data-page="behind-ai-speed-runs">
-  <header class="site-header" data-ops-header></header>
-  <main>
-    <article class="feature">
-      <header class="feature-head">
-        <h1>Speed matching CSX 2121 and 2738</h1>
+  <header class="site-header" data-ops-header data-section-nav="behind-ai"></header>
+  <main id="main" class="full-bleed" tabindex="-1">
+    <header class="article-head">
+      <div class="headline">
+        <nav aria-label="Breadcrumb"><a href="index.html#topics">The Diverging Route</a> <span aria-hidden="true">/</span> <a href="locomotives.html#speed">Locomotives</a></nav>
+        <h1 id="topic-title">Speed matching CSX 2121 and 2738</h1>
         <p class="standfirst">Two locomotives that run as a pair need the same speed at each throttle step. AI timed both locomotives over the track blocks and changed 2738&rsquo;s decoder to match 2121.</p>
         <p class="byline">Locomotives · updated November 2026</p>
-      </header>
-
-      <nav class="feature-toc" aria-label="On this page">
-        <h2>On this page</h2>
+      </div>
+      <div class="cover diagram">
+        <div class="still"><img src="../assets/share/ai-speed-runs.jpg" width="1200" height="630" fetchpriority="high" alt="" data-webp-widths="320,480,640,960,1200" data-sizes="(max-width: 43rem) calc(100vw - 2.3rem), 46vw"></div>
+      </div>
+    </header>
+    <article class="route-wide" aria-labelledby="topic-title">
+      <nav class="route-index" aria-label="On this page">
+        <h2 class="guide-title">On this page</h2>
         <ol>
           <li><a href="#job">The job</a></li>
           <li><a href="#results">The 13 November runs</a></li>
@@ -54,21 +56,21 @@
         </ol>
       </nav>
 
-      <div class="feature-body">
-        <section id="job" aria-labelledby="h-job">
-          <h2 id="h-job">The job</h2>
+      <div class="runs">
+        <section tabindex="-1" id="job" aria-labelledby="h-job">
+          <h2 tabindex="-1" id="h-job">The job</h2>
           <p>CSX 2121 and 2738 run as a pair, so 2738&rsquo;s decoder (the chip that controls the motor) had to match 2121&rsquo;s speeds.</p>
           <h3 class="ai-sub">What AI did</h3>
           <p>A program inside JMRI (Java Model Railroad Interface, the software that runs the layout) sets a locomotive to a throttle step. The locomotive runs through the track blocks, and the program times each block. It repeats this for step after step with no hands on the throttle. Block lengths now come from the track plan, and timed passes checked them. On 13 November 2026 both locomotives were measured in both directions. 2738 was adjusted to match 2121, and the two were compared stopping.</p>
           <h3 class="ai-sub">Try it on your layout</h3>
           <p>The <a href="https://github.com/lnevo/hart/blob/main/docs/jmri/speedmatching/prompts/README.md">speed matching prompts page</a> has two prompts to paste into an AI coding agent such as Claude Code. One works out unknown block lengths from timed runs and one known loop length. That is how the lengths here were found. The other starts a speed-matching job. It lists what you need first, the decoder checks, the safety rules for programming on the main track, and the steps.</p>
-                  </section>
+        </section>
 
-        <section id="results" aria-labelledby="h-results">
-          <h2 id="h-results">The 13 November 2026 runs</h2>
+        <section tabindex="-1" id="results" aria-labelledby="h-results">
+          <h2 tabindex="-1" id="h-results">The 13 November 2026 runs</h2>
           <p>2738 now runs within 4 per cent of 2121 at every step from 24 up, in both pairings (most steps within 2 to 3 per cent). Step 16 is 2 per cent fast in one pairing and 6 per cent fast in the other. In a consist (locomotives coupled to run together) the two face away from each other. So 2121 forward runs with 2738 reverse, and the other way round.</p>
-          <div class="table-wrap">
-            <table class="data-table tt-table">
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Speed in mm/s by throttle step, and 2738 against 2121">
+            <table class="roster data-table tt-table">
               <caption class="sr-only">Speed in mm/s by throttle step, and 2738 against 2121</caption>
               <thead>
                 <tr><th>Step</th><th>2121 fwd</th><th>2121 rev</th><th>2738 fwd</th><th>2738 rev</th><th>2738 rev vs 2121 fwd</th><th>2738 fwd vs 2121 rev</th></tr>
@@ -87,8 +89,8 @@
           </div>
           <p>Speeds are in mm/s, as written to the roster. The viewer flags a step outside 3 per cent. A step within 5 per cent is accepted. One step repeats to about 2 per cent between runs, and to 6 per cent at the slowest steps. Step 8 is creep speed. There 2738 is about 20 per cent fast and stays that way.</p>
           <p>2121 ran 3 to 10 per cent faster in reverse than forward. 2738 ran evenly both ways. Raising only 2738&rsquo;s forward trim brought 2738 forward up to 2121 reverse. The other pairing already matched.</p>
-          <div class="table-wrap">
-            <table class="data-table">
+          <div class="table-scroll" tabindex="0" role="region" aria-label="2738 decoder setting">
+            <table class="roster data-table">
               <thead>
                 <tr><th>2738 decoder setting</th><th>Old</th><th>New</th></tr>
               </thead>
@@ -101,13 +103,13 @@
           </div>
           <p>Both locomotives stopped from step 32 and from step 96 on the same track with the same trigger. Every block lit within 0.2 seconds of the other locomotive, and both came to rest in the same block. 2121 slows more gently than its settings predict, and 2738 matches it. The test of the coupled pair did not run cleanly, so the solo match stands for it.</p>
           <p>Both roster entries now hold the measured speed profile, eight points each. 2121 was not changed.</p>
-                  </section>
+        </section>
 
-        <section id="first" aria-labelledby="h-first">
-          <h2 id="h-first">The first run, 8 November 2026</h2>
+        <section tabindex="-1" id="first" aria-labelledby="h-first">
+          <h2 tabindex="-1" id="h-first">The first run, 8 November 2026</h2>
           <p>The first program set each locomotive to a throttle step and timed laps of the whole loop. Both topped out at about the same speed. At the lower steps 2738 ran at only 47 to 74 per cent of 2121&rsquo;s speed. Its settings showed why: the speed table was switched off and it had no momentum.</p>
           <p>2738 was matched to 2121, momentum included. A calculated speed table was programmed on the programming track, and every value read back correctly. Measured again at steps 24, 48 and 126, it ran within 1.2 per cent of 2121. At step 12 it was about 5 per cent fast. At step 96 the two stopped within a tenth of a second of each other and started within three tenths. The two were timed running in opposite directions then. The 13 November runs corrected that.</p>
-          <figure>
+          <figure class="plate">
             <svg class="speed-svg" viewBox="0 0 480 300" role="img" aria-labelledby="speed-t speed-d">
               <title id="speed-t">CSX 2738 against CSX 2121, by throttle step</title>
               <desc id="speed-d">A chart of the speed of CSX 2738 as a percentage of CSX 2121 at each throttle step. Before programming, shown dashed, 2738 starts at 74 per cent at step 8, falls to 47 per cent at step 32, then climbs to 100 per cent at step 96 and about 101 per cent at the top. After programming, shown solid, it measures 105 per cent at step 12 and between 99 and 101 per cent at steps 24, 48 and 126. A shaded band marks 97 to 103 per cent, the repeatability of the measurements.</desc>
@@ -138,10 +140,10 @@
             <figcaption><strong>2738 as a share of 2121&rsquo;s speed.</strong> Dashed with open circles is before programming, solid with squares is after. The after line was measured at four steps only, on 8 November. The shaded band is the 3 per cent the measurements repeat to.</figcaption>
           </figure>
 
-                  </section>
+        </section>
 
-        <section id="recorded" aria-labelledby="h-recorded">
-          <h2 id="h-recorded">Every recorded run</h2>
+        <section tabindex="-1" id="recorded" aria-labelledby="h-recorded">
+          <h2 tabindex="-1" id="h-recorded">Every recorded run</h2>
           <p>This viewer holds every recorded run of the two locomotives on 13 November 2026, newest first. Pick a run to see its readings, the speed curve and the comparison, as the live dashboard drew them during the run. Replay plays the run back as it happened, sped up. Show the result returns to the finished run. Each run says whether the final profile used it. Two are marked. The 11:43 run of 2738 forward is not used, because before a fix the locomotive ran the opposite way to the one asked. The 12:51 run of 2738 forward is superseded by the run after the CV66 change.</p>
     <div class="sm-wrap">
       <div class="smd embed" id="sm">
@@ -189,20 +191,21 @@
     <p class="muted">The chart and the comparison show the latest run of each loco and direction up to the one picked, as the live page showed it then. The faint dotted lines are the 2026-11-08 result scaled to the corrected loop length. Times are Eastern. The raw logs are not published.</p>
         </section>
 
-        <section id="verdict" aria-labelledby="h-verdict">
-          <h2 id="h-verdict">How well it went</h2>
-<h3 class="ai-sub">What came out</h3>
+        <section tabindex="-1" id="verdict" aria-labelledby="h-verdict">
+          <h2 tabindex="-1" id="h-verdict">How well it went</h2>
+          <h3 class="ai-sub">What came out</h3>
           <p>A matched pair, ready to be tried coupled, and a method to repeat for the other fifteen locomotives.</p>
           <div class="ai-verdict">
-            <b>Verdict</b>
+            <h3>Verdict</h3>
             <ul>
               <li><span class="k">Worked well:</span> hours of unattended, repeatable measuring, a speed table worked out from the measured numbers, and one trim setting that matched both directions.</li>
               <li><span class="k">Be honest about:</span> step 8 stays about 20 per cent apart, and step 16 is 6 per cent apart in one pairing. Some loop 2 lengths are still estimates, so scale miles an hour is approximate. A block that lights again behind the locomotive can be mistaken for the next block. This is not fixed. The coupled stop test has not run cleanly.</li>
             </ul>
           </div>
-                    <p class="ai-see"><b>See it:</b> <a href="../docs/STRR_Speed_Match_Measure_Table_SOP_Rev2.pdf">Speed matching and the measure table</a> (the Short Track Rail Road club&rsquo;s procedure, PDF, 37 pp, which HART is adapting for HO) · <a href="https://github.com/lnevo/hart/blob/main/docs/jmri/speedmatching/prompts/README.md">Speed matching prompts (GitHub)</a></p>
+          <p class="ai-see"><b>See it:</b> <a href="../docs/STRR_Speed_Match_Measure_Table_SOP_Rev2.pdf">Speed matching and the measure table</a> (the Short Track Rail Road club&rsquo;s procedure, PDF, 37 pp, which HART is adapting for HO) · <a href="https://github.com/lnevo/hart/blob/main/docs/jmri/speedmatching/prompts/README.md">Speed matching prompts (GitHub)</a></p>
         </section>
       </div>
+      <a class="to-top" href="#main">Back to top ↑</a>
     </article>
   </main>
   <footer class="site-footer" data-ops-footer></footer>
@@ -210,6 +213,12 @@
   <script>
     document.addEventListener("DOMContentLoaded", function () {
       HARTOps.mountChrome("behind-ai-speed-runs").catch(function (err) { console.error(err); });
+      // Use the site palette until the viewer applies its own saved choice.
+      var viewer = document.getElementById("sm");
+      if (window.HARTTheme) {
+        viewer.dataset.theme = HARTTheme.effective();
+        HARTTheme.onChange(function (choice, theme) { viewer.dataset.theme = theme; });
+      }
       // The fleet photos of the two locos, when the site has them; the dashboard shows none otherwise.
       var photos = {};
       fetch("../data/fleet-gallery.json", { cache: "no-cache" }).then(function (r) { return r.json(); }).then(function (d) {

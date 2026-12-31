@@ -7,7 +7,9 @@
   <meta name="description" content="A Claude Code plugin that helps you set up, check, change and understand a JMRI Operations Pro railroad, with a 43-case walkthrough on a small demo railroad.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
-  <link rel="stylesheet" href="../css/article.css">
+  <link rel="stylesheet" href="../css/theme.css">
+  <link rel="stylesheet" href="../css/article-history.css">
+  <link rel="stylesheet" href="../css/backshop.css">
   <style>
     /* Build-stages figure: shapes use the site tokens. */
     .stage-svg { display: block; width: 100%; max-width: 38rem; height: auto; margin: 0 auto; font-family: var(--font-body); }
@@ -19,61 +21,63 @@
     .stage-svg .t-b { font-weight: 700; }
     .stage-svg .t-s { fill: var(--muted); font-size: 14px; }
     .stage-svg .t-p { font-size: 14px; font-weight: 700; }
-    /* Walkthrough call to action. */
-    .feature-body .cta { border-top-color: var(--accent); }
-    .feature-body .cta h3 { margin: 0 0 0.35rem; }
-    .feature-body .cta .btn { margin-top: 0.3rem; }
   </style>
 </head>
 <body>
-  <header class="site-header" data-ops-header></header>
-  <main>
-    <article class="feature">
-      <header class="feature-head">
+  <header class="site-header" data-ops-header data-section-nav="behind"></header>
+  <main id="main" class="full-bleed" tabindex="-1">
+    <header class="article-head">
+      <div class="headline">
+        <nav aria-label="Breadcrumb"><a href="../behind/index.html">Backshop</a> <span aria-hidden="true">/</span> <a href="../behind/index.html#tools">Tools</a></nav>
         <h1>The Operations Pro plugin</h1>
-        <p class="standfirst">A plugin for Claude Code that helps you set up, check, change and understand a JMRI Operations Pro railroad, and tells you why a car will not move.</p>
+        <p>A plugin for Claude Code that helps you set up, check, change and understand a JMRI Operations Pro railroad, and tells you why a car will not move.</p>
         <p class="byline">Operations · November 2026</p>
-        <figure class="hub-banner hub-banner-photo hub-banner-whole">
-          <img width="1200" height="630" src="../assets/share/library-operations-pro-article.jpg" alt="Route map of the invented Juniper Falls &amp; Northern: a main line from West Staging through Carrow and Ferris Junction to East Staging, with a branch to Oakhaven and a branch to Northwood." decoding="async">
-        </figure>
-      </header>
-
-      <nav class="feature-toc" aria-label="On this page">
-        <h2>On this page</h2>
-        <ol>
-          <li><a href="#what">What it is</a></li>
-          <li><a href="#can">What it can do</a></li>
-          <li><a href="#example">One case, up close</a></li>
-          <li><a href="#built">How it built the demo</a></li>
-          <li><a href="#offers">What the demo gives you</a></li>
-          <li><a href="#trust">How far to trust it</a></li>
-          <li><a href="#walkthrough">Using the walkthrough</a></li>
-          <li><a href="#get">Get it</a></li>
-          <li><a href="#references">References</a></li>
-        </ol>
+      </div>
+      <figure class="cover route-map">
+        <a href="../assets/share/library-operations-pro-article.jpg"><img fetchpriority="high" width="1200" height="630" src="../assets/share/library-operations-pro-article.jpg" alt="Route map of the invented Juniper Falls &amp; Northern: a main line from West Staging through Carrow and Ferris Junction to East Staging, with a branch to Oakhaven and a branch to Northwood." decoding="async" data-webp-widths="320,480,640,960,1280" data-sizes="(max-width: 43rem) 100vw, (max-width: 60rem) 42vw, 43vw"></a>
+      </figure>
+    </header>
+    <div class="reader manual">
+      <nav class="guide" id="page-jump" aria-label="On this page">
+        <div class="guide-title">On this page</div>
+        <button hidden type="button" class="contents" aria-controls="sections" aria-expanded="false">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg> Contents
+        </button>
+        <div id="sections">
+          <a href="#intro">Introduction</a>
+          <a href="#what">What it is</a>
+          <a href="#can">What it can do</a>
+          <a href="#example" data-short="One case" aria-label="One case, up close"><span>One case, up close</span></a>
+          <a href="#built" data-short="Building the demo" aria-label="How it built the demo"><span>How it built the demo</span></a>
+          <a href="#offers" data-short="The demo" aria-label="What the demo gives you"><span>What the demo gives you</span></a>
+          <a href="#trust">How far to trust it</a>
+          <a href="#walkthrough" data-short="Walkthrough" aria-label="Using the walkthrough"><span>Using the walkthrough</span></a>
+          <a href="#get">Get it</a>
+          <a href="#references">References</a>
+        </div>
+        <a class="return" href="#main">Back to top ↑</a>
       </nav>
-
-      <div class="feature-body">
-        <section id="intro" aria-label="Introduction">
+      <article class="story" aria-label="The Operations Pro plugin">
+        <section tabindex="-1" id="intro" aria-label="Introduction">
           <p class="lede">JMRI is free software for running model railroads. Its Operations Pro part runs a railroad's freight traffic: cars, loads, schedules, trains and staging. When something goes wrong, it is hard to see why. A car sits on a track and nothing says why. A train will not build and the report runs to hundreds of lines.</p>
           <p>The Operations Pro plugin helps with that. You ask Claude in plain words. It reads your railroad, explains what Operations Pro is doing, and makes the changes you ask for.</p>
           <p>To show it working, the plugin set up a small made-up railroad, the Juniper Falls &amp; Northern, starting from an empty folder. A walkthrough takes you through it in your own copy of JMRI.</p>
           <div class="aside-box cta">
-            <h3>Start here</h3>
+            <h2 class="start-title">Start here</h2>
             <p>Forty-three cases on the Juniper Falls &amp; Northern. Each is something you can build on your own railroad, shown working. You read what it gives you and how to set it up. You find it on the railroad, ask Claude to show it working, and can break it on purpose.</p>
-            <p><a class="btn" href="opspro-showcase-guide.html">Open the walkthrough</a> <a class="btn btn-ghost" href="https://github.com/lnevo/model-railroad-skills/tree/main/plugins/operations-pro">Get the plugin on GitHub</a></p>
+            <p><a href="opspro-showcase-guide.html">Open the walkthrough</a> <a href="https://github.com/lnevo/model-railroad-skills/tree/main/plugins/operations-pro">Get the plugin on GitHub</a></p>
           </div>
         </section>
 
-        <section id="what" aria-labelledby="h-what">
-          <h2 id="h-what"><span class="num">01</span>What it is</h2>
+        <section tabindex="-1" id="what" aria-labelledby="h-what">
+          <h2 tabindex="-1" id="h-what"><span class="num">01</span>What it is</h2>
           <p>It is a plugin for Claude Code, an AI coding assistant. You ask in plain words and it does the work with tools made for Operations Pro. It has two parts. A written skill holds the rules the program follows, such as the order in which the train builder tests a car. The tools work on the whole railroad, not one field at a time, so a change that spans many screens is made in one step.</p>
           <p>The rules were checked against the JMRI 5.16 source or tested in JMRI 5.16, except where a reference file says a point was not checked. It is written for that version.</p>
           <p>Its status is <b>in development</b>. At the time of writing the README counts 85 actions and 21 tools. It has not been checked on versions of JMRI other than 5.16.</p>
         </section>
 
-        <section id="can" aria-labelledby="h-can">
-          <h2 id="h-can"><span class="num">02</span>What it can do</h2>
+        <section tabindex="-1" id="can" aria-labelledby="h-can">
+          <h2 tabindex="-1" id="h-can"><span class="num">02</span>What it can do</h2>
           <ul class="chips" aria-label="Capabilities">
             <li>Set up from nothing</li>
             <li>Audit a railroad</li>
@@ -93,53 +97,55 @@
           <p>It can also check a change against JMRI's own builder. <code>ops_build_check</code> builds copies of your files several times on each side of a change and compares the results. <code>ops_dry_run</code> builds and terminates every enabled train on a copy.</p>
         </section>
 
-        <section id="example" aria-labelledby="h-example">
-          <h2 id="h-example"><span class="num">03</span>One case, up close</h2>
+        <section tabindex="-1" id="example" aria-labelledby="h-example">
+          <h2 tabindex="-1" id="h-example"><span class="num">03</span>One case, up close</h2>
           <p>Case R02 in the walkthrough is a car that needs two trains. JFN 5201 starts at Carrow Packing and has to reach Cold Store at Northwood. The train <code>EAST FREIGHT</code> does not call at Northwood after the car's stop, so on its own it cannot deliver the car.</p>
           <p>Ask <code>ops_why_not</code> about that move with <code>EAST FREIGHT</code> named, and it reports that the car can move. The router found a route of two trains through the interchange Ferris Exchange: <code>EAST FREIGHT</code>, then <code>NORTH JOB</code>. Its direct check, which reads the move as one train, fails at gate D1, "no stop at Northwood after the car's stop on this route". That is why one train alone cannot do it.</p>
           <p>The guide then says what real JMRI 5.16 did. In session 1 the car is left on Ferris Exchange with load Produce. In session 2 it reaches Cold Store, and the schedule turns it into an empty. The guide's "Try this" shows the other side. Tell the interchange it may only send cars to Linden, and the same question fails at G12, "no chain of trains found". In a build the car stays at Carrow Packing with no destination.</p>
-                  </section>
+        </section>
 
-        <section id="built" aria-labelledby="h-built">
-          <h2 id="h-built"><span class="num">04</span>How it built the demo</h2>
+        <section tabindex="-1" id="built" aria-labelledby="h-built">
+          <h2 tabindex="-1" id="h-built"><span class="num">04</span>How it built the demo</h2>
           <p>The Juniper Falls &amp; Northern is invented, with invented towns, industries and roads. It has no connection to any real layout. It has 15 locations, 18 trains, 118 cars and 7 locomotives. The plugin built it as its own test.</p>
           <p>The brief was a railroad that works, where every train builds and every car goes where the design intends. The cases come from setups that people on a model railroad user list found hard, shown set up correctly. They also cover every kind of routing the plugin's skill covers.</p>
-          <figure>
-            <svg class="stage-svg" viewBox="0 0 480 400" role="img" aria-labelledby="st-t st-d">
-              <title id="st-t">The build, stage by stage</title>
-              <desc id="st-d">Six stages from blank to checked. Plan, proved on throwaway railroads. Skeleton, with locations, routes, trains and options. Six batches of cases, A to F. Replay of every step with the plugin's own tools. Ship, with one JMRI load and save and a real build of every train. Check, with tests and a review of 201 claims.</desc>
-              <line class="rail" x1="24" y1="36" x2="24" y2="348"/>
-              <circle class="dot" cx="24" cy="36" r="9"/>
-              <text class="t-b" x="48" y="33">1 Plan</text>
-              <text class="t-s" x="48" y="52">Proved on throwaway railroads</text>
-              <rect class="pill" x="318" y="21" width="152" height="30" rx="15"/>
-              <text class="t-p" x="394" y="41" text-anchor="middle">A design file</text>
-              <circle class="dot" cx="24" cy="98" r="9"/>
-              <text class="t-b" x="48" y="95">2 Skeleton</text>
-              <text class="t-s" x="48" y="114">Locations, routes, 18 trains, options</text>
-              <rect class="pill" x="318" y="83" width="152" height="30" rx="15"/>
-              <text class="t-p" x="394" y="103" text-anchor="middle">From blank</text>
-              <circle class="dot" cx="24" cy="160" r="9"/>
-              <text class="t-b" x="48" y="157">3 Six batches</text>
-              <text class="t-s" x="48" y="176">Cases built in parallel, A to F</text>
-              <rect class="pill" x="318" y="145" width="152" height="30" rx="15"/>
-              <text class="t-p" x="394" y="165" text-anchor="middle">Plugin actions</text>
-              <circle class="dot" cx="24" cy="222" r="9"/>
-              <text class="t-b" x="48" y="219">4 Replay</text>
-              <text class="t-s" x="48" y="238">Every step redone with the tools</text>
-              <rect class="pill" x="318" y="207" width="152" height="30" rx="15"/>
-              <text class="t-p" x="394" y="227" text-anchor="middle">Same files</text>
-              <circle class="dot" cx="24" cy="284" r="9"/>
-              <text class="t-b" x="48" y="281">5 Ship</text>
-              <text class="t-s" x="48" y="300">One JMRI load and save, real builds</text>
-              <rect class="pill" x="318" y="269" width="152" height="30" rx="15"/>
-              <text class="t-p" x="394" y="289" text-anchor="middle">18 of 18 build</text>
-              <circle class="dot now" cx="24" cy="346" r="9"/>
-              <text class="t-b" x="48" y="343">6 Check</text>
-              <text class="t-s" x="48" y="362">Tests, then a review of 201 claims</text>
-              <rect class="pill" x="318" y="331" width="152" height="30" rx="15"/>
-              <text class="t-p" x="394" y="351" text-anchor="middle">Guide corrected</text>
-            </svg>
+          <figure class="plate">
+            <div class="diagram" role="region" tabindex="0" aria-labelledby="st-t">
+              <svg class="stage-svg" viewBox="0 0 480 400" role="img" aria-labelledby="st-t st-d">
+                <title id="st-t">The build, stage by stage</title>
+                <desc id="st-d">Six stages from blank to checked. Plan, proved on throwaway railroads. Skeleton, with locations, routes, trains and options. Six batches of cases, A to F. Replay of every step with the plugin's own tools. Ship, with one JMRI load and save and a real build of every train. Check, with tests and a review of 201 claims.</desc>
+                <line class="rail" x1="24" y1="36" x2="24" y2="348"/>
+                <circle class="dot" cx="24" cy="36" r="9"/>
+                <text class="t-b" x="48" y="33">1 Plan</text>
+                <text class="t-s" x="48" y="52">Proved on throwaway railroads</text>
+                <rect class="pill" x="318" y="21" width="152" height="30" rx="15"/>
+                <text class="t-p" x="394" y="41" text-anchor="middle">A design file</text>
+                <circle class="dot" cx="24" cy="98" r="9"/>
+                <text class="t-b" x="48" y="95">2 Skeleton</text>
+                <text class="t-s" x="48" y="114">Locations, routes, 18 trains, options</text>
+                <rect class="pill" x="318" y="83" width="152" height="30" rx="15"/>
+                <text class="t-p" x="394" y="103" text-anchor="middle">From blank</text>
+                <circle class="dot" cx="24" cy="160" r="9"/>
+                <text class="t-b" x="48" y="157">3 Six batches</text>
+                <text class="t-s" x="48" y="176">Cases built in parallel, A to F</text>
+                <rect class="pill" x="318" y="145" width="152" height="30" rx="15"/>
+                <text class="t-p" x="394" y="165" text-anchor="middle">Plugin actions</text>
+                <circle class="dot" cx="24" cy="222" r="9"/>
+                <text class="t-b" x="48" y="219">4 Replay</text>
+                <text class="t-s" x="48" y="238">Every step redone with the tools</text>
+                <rect class="pill" x="318" y="207" width="152" height="30" rx="15"/>
+                <text class="t-p" x="394" y="227" text-anchor="middle">Same files</text>
+                <circle class="dot" cx="24" cy="284" r="9"/>
+                <text class="t-b" x="48" y="281">5 Ship</text>
+                <text class="t-s" x="48" y="300">One JMRI load and save, real builds</text>
+                <rect class="pill" x="318" y="269" width="152" height="30" rx="15"/>
+                <text class="t-p" x="394" y="289" text-anchor="middle">18 of 18 build</text>
+                <circle class="dot now" cx="24" cy="346" r="9"/>
+                <text class="t-b" x="48" y="343">6 Check</text>
+                <text class="t-s" x="48" y="362">Tests, then a review of 201 claims</text>
+                <rect class="pill" x="318" y="331" width="152" height="30" rx="15"/>
+                <text class="t-p" x="394" y="351" text-anchor="middle">Guide corrected</text>
+              </svg>
+            </div>
             <figcaption><strong>The build.</strong> Six stages from a blank folder to a checked guide. The right-hand label is what each stage left behind.</figcaption>
           </figure>
           <p>In the first stage, the design was tried on throwaway railroads in real JMRI 5.16, using plugin actions only. What it proved shaped the plan. One example is that two trains sharing a staging track take turns unless the track has planned pick ups. The second stage built a shared skeleton in one plan: the locations, the 18 routes and trains, and the global options.</p>
@@ -147,8 +153,8 @@
           <p>In the fourth stage, every step of every batch was applied again through the plugin's own tools on a fresh copy, by helpers that were not allowed to write scripts. The six Operations XML files from that copy matched the scripted replay byte for byte, before JMRI's own save was merged in. The shipped folder is that replay, with one real JMRI load and save and a real build of every train.</p>
         </section>
 
-        <section id="offers" aria-labelledby="h-offers">
-          <h2 id="h-offers"><span class="num">05</span>What the demo gives you</h2>
+        <section tabindex="-1" id="offers" aria-labelledby="h-offers">
+          <h2 tabindex="-1" id="h-offers"><span class="num">05</span>What the demo gives you</h2>
           <p>Each case is a setup you can open, read and copy to your own railroad. The cases cover:</p>
           <ul>
             <li><b>Cars with a purpose.</b> Schedules, custom loads, industries that receive empties, and one schedule shared by several spurs.</li>
@@ -161,17 +167,17 @@
             <li>In JMRI 5.16, an automation that waits for a train it has itself terminated never finishes. Here a second automation, <code>Close Out</code>, does the terminating.</li>
             <li>Staging trains use up their departure track. Four of the demo's trains have nothing to run in later sessions, by design, and the guide shows why.</li>
           </ul>
-                  </section>
+        </section>
 
-        <section id="trust" aria-labelledby="h-trust">
-          <h2 id="h-trust"><span class="num">06</span>How far to trust it</h2>
+        <section tabindex="-1" id="trust" aria-labelledby="h-trust">
+          <h2 tabindex="-1" id="h-trust"><span class="num">06</span>How far to trust it</h2>
           <p>What a case says is what real JMRI 5.16 did on that railroad. Each case has a test that runs JMRI. An independent review then checked 201 claims in the guide, and the guide was corrected from what it found. You can repeat any case with the plugin's own tools.</p>
           <p>Building the demo also improved the plugin. It showed where the tools' answers differed from what JMRI did, and those faults were fixed.</p>
           <p>Three limits remain, listed in the guide. <code>ops_why_not</code> does not follow a load generated for a staging-to-staging move. A locomotive with no terminal track shows as not checked, though that build fails. Overlapping staging pool dates also show as not checked.</p>
         </section>
 
-        <section id="walkthrough" aria-labelledby="h-walk">
-          <h2 id="h-walk"><span class="num">07</span>Using the walkthrough</h2>
+        <section tabindex="-1" id="walkthrough" aria-labelledby="h-walk">
+          <h2 tabindex="-1" id="h-walk"><span class="num">07</span>Using the walkthrough</h2>
           <p>The walkthrough has 43 cases in two parts. <b>U</b> cases are use-cases, things to build, from industries that receive empties to a RIP track. <b>R</b> cases are routing variations, from one train direct to a staging-to-staging turn.</p>
           <ol class="step-list">
             <li><b>Copy the railroad.</b> Copy the <a href="https://github.com/lnevo/model-railroad-skills/tree/main/plugins/operations-pro/examples/showcase/operations"><code>operations/</code> folder</a> into a scratch JMRI profile, or open it with the plugin's reading tools. Nothing in it needs changing.</li>
@@ -183,14 +189,14 @@
           <div class="aside-box cta">
             <h3>Open the walkthrough</h3>
             <p>43 cases: 24 use-cases and 19 routing variations. Keep the railroad's <a href="https://github.com/lnevo/model-railroad-skills/tree/main/plugins/operations-pro/examples/showcase/operations"><code>operations/</code> folder</a> beside you.</p>
-            <p><a class="btn" href="opspro-showcase-guide.html">Open the walkthrough</a></p>
+            <p><a href="opspro-showcase-guide.html">Open the walkthrough</a></p>
           </div>
         </section>
 
-        <section id="get" aria-labelledby="h-get">
-          <h2 id="h-get"><span class="num">08</span>Get it</h2>
+        <section tabindex="-1" id="get" aria-labelledby="h-get">
+          <h2 tabindex="-1" id="h-get"><span class="num">08</span>Get it</h2>
           <p>The plugin is public and free, under the MIT licence: <a href="https://github.com/lnevo/model-railroad-skills/tree/main/plugins/operations-pro">github.com/lnevo/model-railroad-skills/plugins/operations-pro</a>. It installs separately from the read-only skills in the same repository, because it changes your data. In Claude Code, add the repository as a plugin marketplace, then install the plugin:</p>
-<pre>claude plugin marketplace add lnevo/model-railroad-skills
+          <pre class="tree" role="region" tabindex="0" aria-labelledby="h-get">claude plugin marketplace add lnevo/model-railroad-skills
 claude plugin install operations-pro@model-railroad-skills</pre>
           <p>Point it at your Operations folder with the <code>OPS_DIR</code> setting, or pass the folder with each call. A few tools run JMRI's own builder on copies, and those need JMRI installed.</p>
           <p>To run trains in a live JMRI, add a startup item for the web server in JMRI's preferences, exit JMRI, run <code>ops_install_agent</code> and apply its plan, then start JMRI.</p>
@@ -205,42 +211,26 @@ claude plugin install operations-pro@model-railroad-skills</pre>
           </div>
         </section>
 
-        <section id="references" aria-labelledby="h-refs">
-          <h2 id="h-refs"><span class="num">Notes</span>References</h2>
-          <ol class="refs">
-            <li id="ref-1">model-railroad-skills, the public Claude Code plugin repository (GitHub). <a href="https://github.com/lnevo/model-railroad-skills">github.com/lnevo/model-railroad-skills</a></li>
-            <li id="ref-2">The Operations Pro plugin README (GitHub). <a href="https://github.com/lnevo/model-railroad-skills/tree/main/plugins/operations-pro">plugins/operations-pro</a></li>
-            <li id="ref-3">The showcase walkthrough, master copy (GitHub). <a href="https://github.com/lnevo/model-railroad-skills/blob/main/plugins/operations-pro/examples/showcase/GUIDE.md">examples/showcase/GUIDE.md</a>. Read it on this site: <a href="opspro-showcase-guide.html">the walkthrough</a></li>
-            <li id="ref-4">JMRI, Java Model Railroad Interface. <a href="https://www.jmri.org/">jmri.org</a></li>
+        <section tabindex="-1" id="references" aria-labelledby="h-refs">
+          <h2 tabindex="-1" id="h-refs"><span class="num">Notes</span>References</h2>
+          <ol class="src">
+            <li tabindex="-1" id="ref-1">model-railroad-skills, the public Claude Code plugin repository (GitHub). <a href="https://github.com/lnevo/model-railroad-skills">github.com/lnevo/model-railroad-skills</a></li>
+            <li tabindex="-1" id="ref-2">The Operations Pro plugin README (GitHub). <a href="https://github.com/lnevo/model-railroad-skills/tree/main/plugins/operations-pro">plugins/operations-pro</a></li>
+            <li tabindex="-1" id="ref-3">The showcase walkthrough, master copy (GitHub). <a href="https://github.com/lnevo/model-railroad-skills/blob/main/plugins/operations-pro/examples/showcase/GUIDE.md">examples/showcase/GUIDE.md</a>. Read it on this site: <a href="opspro-showcase-guide.html">the walkthrough</a></li>
+            <li tabindex="-1" id="ref-4">JMRI, Java Model Railroad Interface. <a href="https://www.jmri.org/">jmri.org</a></li>
           </ol>
-          <p class="feature-more">More: <a href="opspro-showcase-guide.html">The walkthrough</a> · <a href="how-it-was-built-article.html">Bringing the Railroad Together</a> · <a href="stl-studio-article.html">STL Studio</a> · <a href="../behind/index.html">Backshop</a></p>
+          <p class="link-line">More: <a href="opspro-showcase-guide.html">The walkthrough</a> · <a href="how-it-was-built-article.html">Bringing the Railroad Together</a> · <a href="stl-studio-article.html">STL Studio</a> · <a href="../behind/index.html">Backshop</a></p>
         </section>
-      </div>
-    </article>
+      </article>
+    </div>
   </main>
   <footer class="site-footer" data-ops-footer></footer>
   <script src="../js/nav.js"></script>
+  <script src="../js/article-history.js"></script>
   <script>
     document.addEventListener("DOMContentLoaded", function () {
       HARTOps.mountChrome("behind-opspro").catch(function (err) {
         console.error(err);
-      });
-
-      // Mark the contents entry for the section being read.
-      var links = Array.prototype.slice.call(document.querySelectorAll(".feature-toc a"));
-      if (!("IntersectionObserver" in window) || !links.length) return;
-      var byId = {};
-      links.forEach(function (a) { byId[a.getAttribute("href").slice(1)] = a; });
-      var observer = new IntersectionObserver(function (entries) {
-        entries.forEach(function (e) {
-          if (!e.isIntersecting || !byId[e.target.id]) return;
-          links.forEach(function (a) { a.removeAttribute("aria-current"); });
-          byId[e.target.id].setAttribute("aria-current", "true");
-        });
-      }, { rootMargin: "-20% 0px -70% 0px" });
-      Object.keys(byId).forEach(function (id) {
-        var el = document.getElementById(id);
-        if (el) observer.observe(el);
       });
     });
   </script>
