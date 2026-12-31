@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..core.errors import FactsError
+from ..core.files import open_text
 from .levels import MAIN_UPPER, Level, parse_level
 
 if TYPE_CHECKING:
@@ -60,7 +61,7 @@ def read_rows(
     line, for a row whose quoted field spans lines."""
     required, optional = list(required), [c for c in optional if c not in required]
     try:
-        fh = path.open(newline="", encoding="utf-8")
+        fh = open_text(path)
     except OSError as exc:
         raise FactsError(f"{path}: cannot read it ({exc.strerror})") from exc
     with fh:

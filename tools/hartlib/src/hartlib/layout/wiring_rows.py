@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
+from ..core.files import open_text
 from . import lcos_nodes, permanent_numbers, wiring
 from .device_ids import HEAD_PLACES
 from .levels import ALL_TEXTS, Level, either
@@ -204,7 +205,7 @@ def read_rows(path: Path) -> list[dict[str | None, Any]]:
     # csv.DictReader's rows: Any, as a None key holds a long row's extra fields (a list), every other key a str
     """wiring.csv's rows as csv reads them, joined (with_ids), after its header is checked against COLUMNS."""
     try:
-        with open(path, newline="", encoding="utf-8") as fh:
+        with open_text(path) as fh:
             reader = csv.DictReader(fh)
             rows, header = list(reader), reader.fieldnames or []
     except OSError as exc:

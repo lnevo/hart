@@ -53,6 +53,7 @@ from pathlib import Path
 from collections.abc import Callable, Iterable, Mapping
 from typing import TYPE_CHECKING, NamedTuple
 
+from ..core.files import read_bytes
 from . import paths
 from . import permanent_numbers
 from .device_rows import MasterRow, row_cells
@@ -131,11 +132,6 @@ class _Numbers(NamedTuple):
     path: Path
     data: bytes
 
-    @classmethod
-    def of(cls, folder: Path) -> _Numbers:
-        path = permanent_numbers.beside(folder)
-        return cls(path, _bytes(path))
-
 
 def _switch_name(row: Mapping[str, str], numbers: _Numbers | None, where: str) -> str:
     cell = row.get("switches")
@@ -208,7 +204,7 @@ def _table(stations: bytes, interlockings: bytes, numbers: _Numbers | None = Non
 
 def _bytes(path: Path) -> bytes:
     try:
-        return path.read_bytes()
+        return read_bytes(path)
     except OSError as exc:
         raise _error(f"{path}: cannot read it ({exc.strerror})") from exc
 
@@ -217,7 +213,8 @@ def table(schematic: Path | None = None) -> Table:
     """The places of stations.csv and interlockings.csv in `schematic` (a folder holding both; default the repo's,
     lists_beside finds a copy's), cached on their bytes and the permanent numbers'."""
     st, il = _files(schematic)
-    return _table(_bytes(st), _bytes(il), _Numbers.of(st.parent))
+    numbers = permanent_numbers.beside(st.parent)
+    return _table(_bytes(st), _bytes(il), _Numbers(numbers, _bytes(numbers)))
 
 
 def _map(cell: str, fn: Callable[[str], str]) -> str:
@@ -239,22 +236,10 @@ def _files(schematic: Path | None) -> tuple[Path, Path]:
     return folder / STATIONS.name, folder / INTERLOCKINGS.name
 
 
-def _stamp(path: Path) -> tuple[str, int, int]:
-    try:
-        st = path.stat()
-    except OSError as exc:
-        raise _error(f"{path}: cannot read it ({exc.strerror})") from exc
-    return str(path), st.st_mtime_ns, st.st_size
-
-
 @lru_cache(maxsize=8)
-def _switch_places(
-    stations: tuple[str, int, int], interlockings: tuple[str, int, int], numbers: tuple[str, int, int]
-) -> tuple[Mapping[tuple[str, str], str], Table]:
+def _switch_places(st_path: Path, il_path: Path, places: Table) -> Mapping[tuple[str, str], str]:
     from . import railroad_facts  # it imports level_masts, which imports this module
 
-    st_path, il_path = Path(stations[0]), Path(interlockings[0])
-    places = _table(_bytes(st_path), _bytes(il_path), _Numbers.of(st_path.parent))
     by_name = places.by_name
 
     def ident_of(name: str, fname: str) -> str:
@@ -282,20 +267,14 @@ def _switch_places(
             raise _error(f"{il_path.name}: interlocking {x.name} (level {x.level}) has a station's name")
         for s in x.switches:
             put((str(x.level), s), ident, il_path.name)
-    return out, places
+    return out
 
 
 def switch_places(schematic: Path | None = None) -> Mapping[tuple[str, str], str]:
     """{(level, switch number): place id}: the lower level's switches by desk area (as the naming station's id), main
     and upper's by interlocking (the module text), from the lists in `schematic` (a folder holding stations.csv and
-    interlockings.csv; default the repo's). Cached on their and the permanent numbers' path, mtime and size; a switch
-    given two places stops."""
-    return _placed(schematic)[0]
-
-
-def _placed(schematic: Path | None) -> tuple[Mapping[tuple[str, str], str], Table]:
-    st, il = _files(schematic)
-    return _switch_places(_stamp(st), _stamp(il), _stamp(permanent_numbers.beside(st.parent)))
+    interlockings.csv; default the repo's). Cached on their Table, one per content; a switch given two places stops."""
+    return _switch_places(*_files(schematic), table(schematic))
 
 
 def switch_place(level: str | int, switch: str | int, schematic: Path | None = None) -> str:
@@ -340,7 +319,7 @@ def of(device: MasterRow | Mapping[str, str], schematic: Path | None = None) -> 
     ident = switch_place(row["level"], m.group(1), schematic)
     if not ident:
         return ""
-    by_id = _placed(schematic)[1].by_id
+    by_id = table(schematic).by_id
     if ident not in by_id:  # switch_places gives only ids of the lists; this guards a stand-in for it
         raise _error(
             f"turnout {row.get('user_name', '?')!r} (level {row['level']}): its switch's place {ident!r} "

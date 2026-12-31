@@ -14,6 +14,7 @@ import plan_bands
 import publish_draft as pd
 from map_error import MapError
 from plan_bands import Bands, Levels
+from hartlib.core.files import read_bytes
 from hartlib.layout import layer_files, track_names
 
 KEY = "direction_breaks"
@@ -60,10 +61,7 @@ def _prepared(data: Path) -> dict[str, tuple[Graph, dict]]:
     optlist = [dict(sheet.DEFAULTS, **{k: v for k, v in plan[n].items() if not k.startswith("_")}) for _g, n in inputs]
     declared = [v for o in optlist for v in o.get("helix", {}).values()]
     tracks = sheet.helix_order(declared, optlist[-1])
-    return {
-        name: (sheet.prepare(json.loads(Path(g).read_text(encoding="utf-8")), o, tracks), o)
-        for (g, name), o in zip(inputs, optlist)
-    }
+    return {name: (sheet.prepare(json.loads(read_bytes(g)), o, tracks), o) for (g, name), o in zip(inputs, optlist)}
 
 
 def switch_tracks(g: Graph) -> list[dict]:
