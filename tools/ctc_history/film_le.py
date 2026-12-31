@@ -1,7 +1,7 @@
-"""Build a stop-motion video of the Layout Editor panel evolution (May-Nov 2026).
+"""Build a stop-motion video of the Layout Editor panel evolution (May-Dec 2026).
 
 Sources are the le_panel_*.png screenshots in docs/ctc/history: desktop captures
-of the "HART Railroad" Layout Editor panel, and for November PanelPro painting the
+of the "HART Railroad" Layout Editor panel, and from November PanelPro painting the
 whole panel to a file. Each frame is fitted to the same canvas on the panel's
 light-blue background, with a caption under it.
 
@@ -45,6 +45,11 @@ FRAMES: list[Frame] = [
     Frame(
         "le_panel_20261116_generated.png", "16 November: generated from the schematic, staging, main and upper level"
     ),
+    Frame("le_panel_20261118_generated.png", "18 November: the engine house drawn as built, short tracks named"),
+    Frame("le_panel_20261119_generated.png", "19 November: main and upper switches renumbered, signals placed by rule"),
+    Frame("le_panel_20261121_generated.png", "21 November: refitted to the layout screens, larger station names"),
+    Frame("le_panel_20261228_generated.png", "28 December: Brick and West Yard moved; new Main and Coke Works levels"),
+    Frame("le_panel_20261230_generated.png", "30 December: the Lower Level gets its name"),
 ]
 
 

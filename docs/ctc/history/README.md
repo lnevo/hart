@@ -41,9 +41,11 @@ python3 tools/ctc_history/films.py le     # LE_Panel_Evolution.mp4 and le-poster
 ```
 
 The CATS panel film comes from dated screenshots in `media/screenshots/` (gitignored,
-8 to 9 Aug 2026); `films.py cats` crops each to the panel and builds
+from 8 Aug 2026); `films.py cats` crops each to the panel and builds
 `CATS_Panel_Evolution.mp4`. Override the source folder with `HART_SCREENSHOTS`.
 
 The CATS film gained `cats_dispatcher_20260826_123325.png` (routes lined in green), copied from the Desktop into `media/screenshots/` on 2026-11-09.
 
-The Layout Editor panel film uses the six `le_panel_*.png` captures in this folder (20 May, 7 June, 20 August and 31 August 2026, copied from the Desktop on 2026-11-09, then the hand-drawn panel of 15 November and the generated one of 16 November). `films.py le` builds `LE_Panel_Evolution.mp4` and `le-poster.jpg`. The site copies of all three films and their posters live in `www/assets/behind/panel-evolution/`. The schematic film is not made here: `python3 jmri/build/schematic/evolution.py --site` makes `schematic-evolution.mp4` (0.4 s a version, the last held 2 s) and `schematic-poster.jpg` from the committed drawings and sets the version count on the page; `evolution.py --check` says when the page is behind.
+The CATS and Layout Editor films gained five versions each on 2026-12-30 (18, 19, 21 November, 28 and 30 December): the `tables.xml` and `HART_ABS.xml` of commits `4da41f5bf`, `b112f488f`, `c45daf8c5`, `bc7f7ba2f` and `ea9a2e1d7`, painted by PanelPro and CATS in the sandbox (`tools/hosts/sandbox/README.md`). They are not captures from those days, and the signals show the sandbox's aspects. The CATS pictures are `cats_dispatcher_<date>_generated.png` in `media/screenshots/`.
+
+The Layout Editor panel film uses the eleven `le_panel_*.png` pictures in this folder (20 May, 7 June, 20 August and 31 August 2026, copied from the Desktop on 2026-11-09, then the hand-drawn panel of 15 November, the generated one of 16 November and the five above). `films.py le` builds `LE_Panel_Evolution.mp4` and `le-poster.jpg`. The site copies of all three films and their posters live in `www/assets/behind/panel-evolution/`. The schematic film is not made here: `python3 jmri/build/schematic/evolution.py --site` makes `schematic-evolution.mp4` (0.4 s a version, the last held 2 s) and `schematic-poster.jpg` from the committed drawings and sets the version count on the page; `evolution.py --check` says when the page is behind.

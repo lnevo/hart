@@ -1,4 +1,4 @@
-"""Build a stop-motion video of the CATS Dispatcher Panel evolution (Aug 8-26 2026).
+"""Build a stop-motion video of the CATS Dispatcher Panel evolution (Aug-Dec 2026).
 
 Sources are dated screenshots in media/screenshots (gitignored). Each frame is
 cropped to the panel itself, so browser and editor windows that happened to be
@@ -60,6 +60,27 @@ FRAMES: list[Frame] = [
         "cats_dispatcher_20261116_225112.png",
         None,
         "16 November: generated from the schematic, staging, main and upper level (ABS)",
+    ),
+    Frame(
+        "cats_dispatcher_20261118_generated.png",
+        None,
+        "18 November: signals on the main and upper levels; tighter rows",
+    ),
+    Frame("cats_dispatcher_20261119_generated.png", None, "19 November: main and upper switches renumbered"),
+    Frame(
+        "cats_dispatcher_20261121_generated.png",
+        None,
+        "21 November: refitted to the layout screens, with station names",
+    ),
+    Frame(
+        "cats_dispatcher_20261228_generated.png",
+        None,
+        "28 December: Brick and West Yard moved; new Main and Coke Works levels",
+    ),
+    Frame(
+        "cats_dispatcher_20261230_generated.png",
+        None,
+        "30 December: Main fills the width; the Lower Level and every station named",
     ),
 ]
 
