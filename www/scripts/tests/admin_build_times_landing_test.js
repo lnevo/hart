@@ -11,7 +11,7 @@ const KEYS = ["before_push", "push", "plan", "schematic_warm", "wait", "group", 
 const split = (secs, extra) => Object.assign(Object.fromEntries(KEYS.map((k, i) => [k, secs[i]])), extra);
 const at = h => new Date(Date.now() - h * 3600000).toISOString();
 const LANDINGS = [
-  [at(30), 900, 1, split([100, 5, 20, 0, 30, 400, 0, 25, 320], { main: 200, main_tag: "ran" })],
+  [at(22), 900, 1, split([100, 5, 20, 0, 30, 400, 0, 25, 320], { main: 200, main_tag: "ran" })],
   [at(20), 600, 2, split([50, 5, 20, 0, 30, 300, 0, 25, 170], { main: 100, main_tag: "reused" })],
   [at(10), 1500, 3, split([700, 5, 20, 0, 30, 400, 0, 25, 320])],
   [at(5), 2000, 4, split([1200, 5, 20, 0, 30, 400, 0, 25, 320])],
@@ -52,11 +52,11 @@ async function page(series, late, early, extra, waits = true) {
 (async () => {
   const p = await page([{ id: "landing", source: "CI", points: LANDINGS }]);
   const x = p.BT.landing();
-  /* Four in the last 7 days; the lower of the two middle ones, and its own parts add up to it. */
+  /* Four in the last 24 hours; the lower of the two middle ones, and its own parts add up to it. */
   assert.deepStrictEqual([x.n, x.median, x.pr], [4, 900, 1]);
   assert.strictEqual(x.parts.reduce((t, q) => t + q.secs, 0), 900);
   p.run('selectStage("land")');
-  assert.ok(p.text("insp-sub").includes("15:00") && p.text("insp-sub").includes("typical of 4 changes, last 7 days"));
+  assert.ok(p.text("insp-sub").includes("15:00") && p.text("insp-sub").includes("typical of 4 changes, last 24 hours"));
   assert.ok(p.html("insp-body").includes("It includes the waiting for a review"));
   const chart = p.html("insp-body");
   ["Earlier tries and fixes", "Waiting for a GitHub computer", "Repo checks", "Merge after checks passed", "Documents-only check · did not run", "not counted"].forEach(w => assert.ok(chart.includes(w), w));
@@ -108,7 +108,8 @@ async function page(series, late, early, extra, waits = true) {
   ["github", "main"].forEach(stop => {
     gh.run(`selectStage("${stop}")`);
     const t = gh.html("insp-body");
-    ["Choosing the checks", "Repo checks", "Rule checks", "Test group 1 (before 30 Dec)", "Run the checks and tests", "Fetch the code", "public-text", "test_words", 'aria-expanded="false"'].forEach(w => assert.ok(t.includes(w), stop + ": " + w));
+    assert.ok(!t.includes("before 30 Dec)"), stop + ": the old test groups are gone");
+    ["Choosing the checks", "Repo checks", "Rule checks", "Run the checks and tests", "Fetch the code", "public-text", "test_words", 'aria-expanded="false"'].forEach(w => assert.ok(t.includes(w), stop + ": " + w));
   });
   /* A job counts the runs its tasks do, and the milestone leaves out the runs before it. */
   const T = ["2026-12-30T05:00:00Z", "2026-12-31T03:00:00Z"];

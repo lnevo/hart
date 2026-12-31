@@ -17,7 +17,7 @@
   const MIN_N = 5;
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   /* The one timeframe of the page's figures and charts: a rolling window that needs no upkeep. */
-  const DEFAULT_RANGE = "7d";
+  const DEFAULT_RANGE = "24h";
   const RANGE_WORDS = { "24h": "last 24 hours", "7d": "last 7 days", "30d": "last 30 days", all: "all recorded runs" };
   /* The fixed baseline of the before-and-after tables (owner, 2026-12-21): 7 to 10 Dec, before the optimising. */
   const BASE_FROM = Date.parse("2026-12-07T00:00:00Z");
@@ -149,6 +149,11 @@
     if (id === "ci-main-reused") {
       const raw = rawSeries("ci-main");
       return raw ? Object.assign({}, raw, { id, points: raw.points.filter(p => p[2] === "reused") }) : null;
+    }
+    /* Every tagged main push, whether it ran the checks or reused a pass: what a merge typically waits for. */
+    if (id === "ci-main-all") {
+      const raw = rawSeries("ci-main");
+      return raw ? Object.assign({}, raw, { id, points: raw.points.filter(p => Date.parse(p[0]) < MAIN_MIXED || p[2] === "ran" || p[2] === "reused") }) : null;
     }
     if (id === "ci-main") {
       const raw = rawSeries(id);

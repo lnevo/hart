@@ -28,7 +28,7 @@ concurrency:
 # saves the installed packages pull requests restore; it is outside `check`'s needs and gives no verdict.
 # A passing run records what it checked (`check` uploads green-tree-v1-<tree>, factory/ci/green_tree.py). A push to
 # main whose tree the merged pull request's run or a push run on main checked on the same base takes the `passed`
-# path: no guards, no checks, only the cache jobs whose keys are missing. A push whose tree no run
+# path: no guards, no checks, no `check` job, only the cache jobs whose keys are missing. A push whose tree no run
 # proved (main moved after the pull request's run, or a direct push) takes the path changed_kind.py gives.
 jobs:
   # Docs-only changes (factory/ci/changed_kind.py) run the quick docs checks and skip the full check.sh, the
@@ -433,8 +433,8 @@ jobs:
           CHECK_BASE: HEAD^1
           SCHEMATIC_REQUIRED: "1"
           CHECK_GUARDS: elsewhere     # the guards job ran them
-          # a pull request's public text check reads the files it changes; empty on a push: every tracked file
-          HART_PUBLIC_TEXT_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
+          # the public text check reads the files a pull request or its merge changes; empty on any other push: every tracked file
+          HART_PUBLIC_TEXT_BASE: ${{ (github.event_name == 'pull_request' || needs.plan.outputs.pr_run != '') && 'HEAD^1' || '' }}
       - name: Hand the schematic cache to the push run of the merge
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -486,9 +486,10 @@ jobs:
         run: DOCS_SKIP="$(bash factory/ci/guards.sh --names elsewhere | paste -sd' ' -)" bash factory/ci/docs_checks.sh
   # The required status check. It runs whatever happened before it (always()), so a cancelled, failed or wrongly
   # skipped checks, docs-light or plan is a failed `check`, never a skipped one (which a required check would let through).
+  # A push on the `passed` path skips it: plan already read the pass, and the run is green without another computer.
   check:
     needs: [plan, checks, docs-light, guards]
-    if: always()
+    if: always() && !(github.event_name == 'push' && needs.plan.result == 'success' && needs.plan.outputs.kind == 'passed')
     runs-on: ubuntu-latest
     env:
       KIND: ${{ needs.plan.outputs.kind }}
