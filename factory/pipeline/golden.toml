@@ -18,7 +18,7 @@ inputs = [
   "www/**", "docs/benchwork/**", "docs/ops/**", "docs/wiring/**", "jmri/build/**", "jmri/layouts/**", "jmri/scripts/**",
   "ops/**", "tools/hartlib/**", "tools/env/**", "external/crew-call",
   "external/sts-docker-data", ".deploy-manifest.json",
-  # the rule page's data and the counts on behind/agents.html (agents_page.py)
+  # the rule page's data, the system map and the repository guide
   "wiki/rulings.toml", "archive/rulings-withdrawn.toml", ".claude/agents/*.md", ".claude/skills/*/SKILL.md",
   ".claude/commands/done.md", ".claude/workflows/*.js", ".claude/settings.json", "factory/pipeline/checks.toml",
   "factory/ci/guards.sh",

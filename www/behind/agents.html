@@ -12,28 +12,16 @@
   <link rel="stylesheet" href="../css/backshop.css">
   <link rel="stylesheet" href="../css/reference.css">
   <style>
-    /* The route diagram sits on a fixed dark panel in both themes: the panel colors below are lamp and track colors, not theme tokens. */
-    .ag-board {
+    /* One real job, told step by step on ../agents/. A fixed dark panel in both themes: lamp and track colors, not theme tokens. */
+    .story .ag-job {
       --ag-panel: #163128; /* colour-ok: panel field */
-      --ag-panel-2: #0f241d; /* colour-ok: panel field */
       --ag-track: #e9efe9; /* colour-ok: white track */
-      --ag-red: #e2483b; /* colour-ok: signal red */
       --ag-grn: #3fbf74; /* colour-ok: signal green */
       --ag-yel: #f2c43d; /* colour-ok: signal yellow */
       --ag-label: #ffffff; /* colour-ok: panel text */
       --ag-label-2: #a9bdb2; /* colour-ok: panel text */
-      margin: 1rem 0 0;
-      background: var(--ag-panel-2);
-      border-radius: 10px;
-      overflow: hidden;
+      display: grid; grid-template-columns: 12rem minmax(0, 1fr) auto; align-items: center; gap: 0.3rem 1.3rem; padding: 0.85rem 1.3rem; color: var(--ag-label); background: var(--ag-panel); border-radius: 10px; text-decoration: none;
     }
-    .ag-fig { position: relative; }
-    .ag-fig > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-    .ag-fig svg text { font-family: var(--font-body); }
-    @media (prefers-reduced-motion: reduce) { .ag-fig .train { display: none; } }
-
-    /* The foot of the diagram panel: one real job along that route, told step by step on ../agents/. */
-    .story .ag-job { display: grid; grid-template-columns: 12rem minmax(0, 1fr) auto; align-items: center; gap: 0.3rem 1.3rem; padding: 0.85rem 1.3rem; color: var(--ag-label); background: var(--ag-panel); border-top: 1px solid var(--ag-label-2); text-decoration: none; }
     .ag-job svg { display: block; width: 100%; }
     .ag-job text { font: bold 22px monospace; fill: var(--ag-yel); text-anchor: middle; }
     .ag-job b { display: block; font: 700 1.3rem/1.2 var(--font-display); letter-spacing: 0.02em; }
@@ -43,11 +31,6 @@
     .ag-job:is(:hover, :focus-visible) .ag-go { transform: translateX(4px); }
     .ag-job:focus-visible { outline: 3px solid var(--ag-yel); outline-offset: -4px; }
     @media (max-width: 600px) { .story .ag-job { grid-template-columns: 6.5rem minmax(0, 1fr) auto; gap: 0.3rem 0.8rem; padding: 0.8rem; } }
-
-    .ag-figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5em, 1fr)); gap: 1px; margin: 0.8rem 0 0; background: var(--border); border: 1px solid var(--border); }
-    .ag-figs div { background: var(--card); padding: 0.55rem 0.8rem; }
-    .ag-figs b { display: block; font: 700 1.9rem/1 var(--font-display); color: var(--brand); }
-    .ag-figs span { font-size: 0.9rem; color: var(--ink-soft); }
 
     .ag-overview { margin-bottom: 2rem; }
     .ag-overview + div { counter-reset: entry; }
@@ -128,19 +111,15 @@
       </nav>
       <article class="story">
         <div class="ag-overview">
-          <div class="ag-board">
-            <div class="ag-fig" id="route" role="img" aria-label="Track diagram of how a change moves: a task starts, gets its own copy of the files, is built, opens a pull request, is reviewed, joins main and is deployed"><svg id="rs"></svg></div>
-            <a class="ag-job" href="../agents/">
-              <svg viewBox="0 0 240 78" aria-hidden="true">
-                <path fill="none" stroke="var(--ag-track)" stroke-width="4" d="M4 50H236M162 50l30-30h44M30 50l22 22h130"/>
-                <text x="98" y="36">WEST</text>
-                <path fill="none" stroke="var(--ag-grn)" stroke-width="4" d="M12 24l7 7 14-16"/>
-              </svg>
-              <span><b>Follow one job</b><small>“Can you move that label?” One request, from asking to done.</small></span>
-              <svg class="ag-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
-            </a>
-          </div>
-          <div data-lang-zone="figs"><div class="ag-figs"><div><b>{{agents}}</b><span>named agents</span></div><div><b>{{skills}}</b><span>skills, with /done</span></div><div><b>{{workflows}}</b><span>saved {{workflows?workflow|workflows}}</span></div><div><b>{{hooks}}</b><span>hooks</span></div><div><b>{{checks}}</b><span>checks</span></div><div><b>{{rulings}}</b><span>rulings</span></div></div></div>
+          <a class="ag-job" href="../agents/">
+            <svg viewBox="0 0 240 78" aria-hidden="true">
+              <path fill="none" stroke="var(--ag-track)" stroke-width="4" d="M4 50H236M162 50l30-30h44M30 50l22 22h130"/>
+              <text x="98" y="36">WEST</text>
+              <path fill="none" stroke="var(--ag-grn)" stroke-width="4" d="M12 24l7 7 14-16"/>
+            </svg>
+            <span><b>Follow one job</b><small>“Can you move that label?” One request, from asking to done.</small></span>
+            <svg class="ag-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+          </a>
         </div>
         <div data-lang-zone="article">
       <section class="ag-sec" id="leads" tabindex="-1">
@@ -207,7 +186,6 @@
         The computer side of HART runs a lot like a railroad. Each AI helper, called an agent, is a crew
         sent out on one job. The owner makes the big calls. This page shows the setup on 30 December 2026.
       </p></template>
-  <template data-rr-zone="figs"><div class="ag-figs"><div><b>{{agents}}</b><span>kinds of crew</span></div><div><b>{{skills}}</b><span>job briefings</span></div><div><b>{{workflows}}</b><span>standard {{workflows?run|runs}}</span></div><div><b>{{hooks}}</b><span>derails</span></div><div><b>{{checks}}</b><span>inspections</span></div><div><b>{{rulings}}</b><span>general orders</span></div></div></template>
   <template data-rr-zone="article">
 
       <section class="ag-sec" id="leads" tabindex="-1">
@@ -267,7 +245,6 @@
     <a href="#owner">Layout and owner</a>
   </template>
   <template data-tldr-zone="note"><p>The owner runs the railroad. Claude agents do most of the file work.</p></template>
-  <template data-tldr-zone="figs"><div class="ag-figs"><div><b>{{agents}}</b><span>named agents</span></div><div><b>{{skills}}</b><span>skills, with /done</span></div><div><b>{{workflows}}</b><span>saved {{workflows?workflow|workflows}}</span></div><div><b>{{hooks}}</b><span>hooks</span></div><div><b>{{checks}}</b><span>checks</span></div><div><b>{{rulings}}</b><span>rulings</span></div></div></template>
   <template data-tldr-zone="article">
       <section class="ag-sec" id="leads" tabindex="-1">
       <h2>Project leads</h2>
@@ -298,9 +275,9 @@
   <!-- Languages of this page (owner, 2026-12-12). To add one, e.g. Spanish:
        1. an entry here keyed by a short code ("es"): its BCP 47 tag, its own name, "ltr" or "rtl", and its h1, title,
           bar, original ("Show original") and language ("Language") strings, written in that language; a key it
-          leaves out falls back to English. "diagram" holds the track diagram's labels.
+          leaves out falls back to English.
        2. a menu button in .lang-menu with data-lang="es" and an icon;
-       3. <template data-es-zone="nav|note|figs|article"> blocks with the translated parts. A zone without a template
+       3. <template data-es-zone="nav|note|article"> blocks with the translated parts. A zone without a template
           shows the English one.
        Tags with a private-use part (-x-) are English variants; any other tag is offered on a first visit to a browser
        that asks for that language. -->
@@ -314,46 +291,7 @@
     "title": "How agents work on HART",
     "bar": "",
     "original": "Show original",
-    "language": "Language",
-    "diagram": {
-     "stations": [
-      [
-       "Orient",
-       "who is busy"
-      ],
-      [
-       "Worktree",
-       "own copy"
-      ],
-      [
-       "Build",
-       "an agent"
-      ],
-      [
-       "Ready",
-       "pull request"
-      ],
-      [
-       "Review",
-       "check findings"
-      ],
-      [
-       "Land",
-       "merge to main"
-      ],
-      [
-       "Deploy",
-       "send it live"
-      ]
-     ],
-     "lanes": [
-      "lane A",
-      "lane B",
-      "lane C"
-     ],
-     "hooks": "hooks check each command and edit · one copy per lane",
-     "hooksShort": "hooks check commands and edits"
-    }
+    "language": "Language"
    },
    "rr": {
     "tag": "en-x-rr",
@@ -362,46 +300,7 @@
     "h1": "How the crews work on HART",
     "title": "How the crews work on HART, in Railroadese",
     "bar": "Translated from English to Railroadese",
-    "terms": true,
-    "diagram": {
-     "stations": [
-      [
-       "Crew call",
-       "who is on duty"
-      ],
-      [
-       "Own track",
-       "one per job"
-      ],
-      [
-       "Work",
-       "the crew"
-      ],
-      [
-       "Make up",
-       "air test"
-      ],
-      [
-       "Inspect",
-       "car inspector"
-      ],
-      [
-       "Onto the main",
-       "yardmaster's OK"
-      ],
-      [
-       "Deliver",
-       "to customer"
-      ]
-     ],
-     "lanes": [
-      "job A",
-      "job B",
-      "job C"
-     ],
-     "hooks": "derails guard every move · one track per job",
-     "hooksShort": "derails guard every move"
-    }
+    "terms": true
    },
    "tldr": {
     "tag": "en-x-tldr",
@@ -422,63 +321,6 @@
         console.error(err);
       });
     });
-  </script>
-  <script>
-    /* The route diagram: three lanes leave the orient station, run side by side through worktree, build, ready and
-       review, and join again on main for land and deploy. It runs left to right; on a phone the
-       station names take turns above and below the track. */
-    {
-      const fig = document.getElementById("route"), s = document.getElementById("rs");
-      const L = JSON.parse(document.getElementById("ag-langs").textContent);
-      const D = k => ((L[document.documentElement.dataset.agLang] || {}).diagram || L.en.diagram)[k] ?? L.en.diagram[k];
-      /* Labels come from the JSON block as plain text; escape them before they go into the SVG markup. */
-      const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]);
-      const T = [.05, .2, .36, .52, .67, .82, .95];
-      const draw = () => {
-        const stations = D("stations");
-        const W = fig.clientWidth, H = 205, phone = W < 600;
-        const big = phone ? 14 : W < 820 ? 16 : 17, little = phone ? 12 : W < 820 ? 13 : 14;
-        fig.style.height = H + "px";
-        const pad = phone ? 14 : 30, mid = phone ? 114 : 98, d = phone ? 22 : 30;
-        const P = (t, o) => [pad + t * (W - 2 * pad), mid + o];
-        const pt = p => p.join(",");
-        const lanes = [-d, 0, d];
-        let g = "";
-        const sp = .12, cv = .775;
-        lanes.forEach((o, i) => {
-          const a = P(T[0], 0), b = P(sp, o), c = P(cv, o), e = P(T[5], 0);
-          g += `<path id="ln${i}" d="M${pt(a)} L${pt(P(sp - .04, 0))} L${pt(b)} L${pt(c)} L${pt(P(cv + .04, 0))} L${pt(e)} L${pt(P(T[6], 0))}" fill="none" stroke="var(--ag-track)" stroke-width="${i == 1 ? 5 : 3.5}" stroke-linejoin="round" opacity="${i == 1 ? 1 : .75}"/>`;
-        });
-        for (let t = .24; t < .76; t += .055) lanes.forEach(o => {
-          const q = P(t, o);
-          g += `<line x1="${q[0]}" y1="${q[1] - 5}" x2="${q[0]}" y2="${q[1] + 5}" stroke="var(--ag-panel)" stroke-width="3"/>`;
-        });
-        const lbl = D("lanes");
-        lanes.forEach((o, i) => {
-          const q = P(.235, o);
-          /* Label sits beside its line with a panel-colour halo, so ties and trains stop under the text. */
-          const halo = `stroke="var(--ag-panel-2)" stroke-width="4" stroke-linejoin="round" paint-order="stroke"`;
-          g += `<text x="${q[0] + 4}" y="${q[1] - (phone ? 6 : 10)}" fill="var(--ag-label-2)" font-size="${little - 1}" ${halo}>${esc(phone ? lbl[i].slice(-1) : lbl[i])}</text>`;
-        });
-        stations.forEach((x, i) => {
-          const multi = i >= 1 && i <= 4, c = P(T[i], 0);
-          const lamp = i == 3 || i == 5 ? "var(--ag-yel)" : i == 6 ? "var(--ag-red)" : "var(--ag-grn)";
-          if (multi) lanes.forEach(o => { const q = P(T[i], o); g += `<rect x="${q[0] - 9}" y="${q[1] - 9}" width="18" height="18" rx="4" fill="var(--ag-panel)" stroke="var(--ag-track)" stroke-width="2"/><circle cx="${q[0]}" cy="${q[1]}" r="4.5" fill="${lamp}"/>`; });
-          else g += `<rect x="${c[0] - 12}" y="${c[1] - 12}" width="24" height="24" rx="5" fill="var(--ag-panel)" stroke="var(--ag-track)" stroke-width="2.5"/><circle cx="${c[0]}" cy="${c[1]}" r="6" fill="${lamp}"/>`;
-          const y = phone && i % 2 ? mid - d - 36 : mid + d + 36, edge = phone && (i == 0 ? "start" : i == 6 ? "end" : "");
-          const at = `text-anchor="${edge || "middle"}" x="${edge ? (i ? W - 8 : 8) : c[0]}"`;
-          g += `<text ${at} y="${y}" fill="var(--ag-label)" font-size="${big}" font-weight="600">${esc(x[0])}</text><text ${at} y="${y + little + 5}" fill="var(--ag-label-2)" font-size="${little}">${esc(x[1])}</text>`;
-        });
-        const m = P((T[5] + T[6]) / 2, 0);
-        g += `<text x="${m[0]}" y="${m[1] - (phone ? 20 : 12)}" fill="var(--ag-label)" font-size="${little}" font-weight="600" text-anchor="middle">main</text>`;
-        g += `<text x="${P(.44, 0)[0]}" y="${phone ? 24 : mid - d - 34}" fill="var(--ag-yel)" font-size="${little}" text-anchor="middle">${esc(D(phone ? "hooksShort" : "hooks"))}</text>`;
-        if (!matchMedia("(prefers-reduced-motion: reduce)").matches) [0, 1, 2].forEach(i => g += `<g class="train"><rect x="-11" y="-5" width="22" height="10" rx="3" fill="var(--ag-red)" stroke="var(--ag-label)" stroke-width="1.5"/><animateMotion dur="${8 + i * 2.3}s" begin="0s" repeatCount="indefinite" rotate="auto" keyPoints="0;1" keyTimes="0;1" calcMode="linear"><mpath href="#ln${i}"/></animateMotion></g>`);
-        s.innerHTML = g;
-      };
-      window.agRedraw = draw;
-      let last = 0;
-      new ResizeObserver(() => { if (fig.clientWidth !== last) { last = fig.clientWidth; draw(); } }).observe(fig);
-    }
   </script>
   <script>
     /* English, Railroadese or TL;DR. One language is in the page at a time, so section links work in both; the choice is
@@ -596,7 +438,6 @@
         bar.querySelector(".lang-bar-text").textContent = str(lang, "bar");
         bar.querySelector(".lang-bar-original").textContent = str(lang, "original");
         bar.hidden = lang === "en";
-        if (window.agRedraw) window.agRedraw();
         if (remember) {
           try { localStorage.setItem(KEY, lang); } catch (e) { /* private mode: the choice lasts this visit */ }
           const u = new URL(location.href);
