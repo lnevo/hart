@@ -1,6 +1,6 @@
 # From a track plan to JMRI and CATS
 
-Status: active (2026-12-31): stage 1 is done: the track, route and block rules are in the plugin. In stage 2 the signal rules are there too and follow the agreed standard, and the plugin proposes the main line and the interlockings. CSX-1998 has been tried on a copy of HART's panel; the tables are next.
+Status: active (2026-12-31): stage 1 is done: the track, route and block rules are in the plugin. In stage 2 the signal rules are there too and follow the agreed standard, and the plugin proposes the main line and the interlockings. CSX-1998 and BNSF-1996 have been tried on a copy of HART's panel; the tables are next.
 
 Goal: Someone with an AnyRail plan can build working JMRI tables, a Layout Editor panel and a CATS panel with the public plugin, as HART does. Today the plugin draws the panels, but its Layout Editor file holds no blocks, turnouts, sensors or masts, because the code that makes them is only in HART.
 
@@ -12,6 +12,12 @@ Owner's answers, the same evening:
 - **Signals:** HART has no special signal rules. JMRI and the placement give the signals, and anything HART customized is an override, like its other overrides.
 - **Main line and interlockings:** the plugin proposes them from the plan and the owner corrects them.
 - **Review:** deliver the code, then review it. Keep the optimization and test goals in mind while it is written, do not bring back what was cleaned out, and add no guards to enforce that.
+
+Owner's answers, 2027-01-01:
+
+- **Connections:** internal, MQTT and LCC are what the plugin offers for now; others come later.
+- **The discovery script:** the layout's computers stop getting a copy of it.
+- **Signal systems:** the system is the choice of the plugin's user. The plugin should be ready for a variety of them, and they are worth testing. What counts is what each one supports, not what HART wants shown. HART may well stay on `basic`.
 
 ## Design
 
@@ -63,7 +69,7 @@ The owner agreed this standard on 2026-12-31. HART's rules today are in [ADR-024
 3. An exit dwarf on a spur outside an interlocking has no source, so it is an override. HART has none.
 4. New: the plugin reports a home signal on the main with no signal governing the approach to it, except when leaving a yard or station ([236.310](https://www.law.cornell.edu/cfr/text/49/236.310)). It names none on HART.
 
-**What the signals show** is a separate choice and moves no mast. The plugin offers three of JMRI's stock systems: `basic` (the default), CSX-1998 (eastern speed signaling) and BNSF-1996 (western route signaling). HART stays on `basic`. CSX-1998 was tried on a copy of HART's panel (below). JMRI's AAR-1946 is left out because its two-head mast cannot show a diverging route up to a Stop.
+**What the signals show** is a separate choice, made by the plugin's user, and moves no mast. The plugin is to offer three of JMRI's stock systems, each with its limits stated (below): `basic` (the default), CSX-1998 (eastern speed signaling) and BNSF-1996 (western route signaling). HART stays on `basic`, by its own choice. CSX-1998 and BNSF-1996 were tried on a copy of HART's panel. JMRI's AAR-1946 may be offered too. It is untested; from its files, its two-head searchlight mast has only Approach before a Stop, so it cannot show a diverging route there.
 
 **Open:** the walk that gives a mast its second head (`facing_on_route`) ignores `no_train`: it stops at any track longer than a train, so a track with that cell could cost a mast its second head. HART has no such row.
 
@@ -92,9 +98,54 @@ What a two-head high mast shows, with JMRI's default speeds:
 - **Three heads on the high masts** mend it for every high mast when the thrown speed is Medium. One route from a dwarf is left (Mast 126LB to 122L). With JMRI's default, Restricted, four routes from high masts are wrong too.
 - **What must be set:** the default thrown speed of turnouts to Medium. Closed turnouts and blocks stay at Normal. Limited gives Limited Clear, after which the three-head file has no diverging choice either.
 
-**Recommendation:** HART stays on `basic`. Offer CSX-1998 in the plugin only with three heads on a high mast where a route can diverge, with the thrown speed set to Medium, and say that its two-head dwarf can show a wrong route. JMRI's files for BNSF-1996 (`SL-2A`, `SL-2L`) give a diverging choice after every aspect on two heads, so it is the better second system to offer; that was read from the files and not run.
+**What to offer:** two heads and three heads on the high masts, as the user's choice. Two heads: a diverging route can show a straight-route aspect. Three heads, with the thrown speed at Medium: none from a high mast, but a two-head dwarf still can.
 
-For stage 3, the mapping belongs in the plugin as data: for each signal system, the appearance and number of heads for each of the five mast kinds (one or two heads, high or dwarf, and hidden), and the default thrown speed. The mast rules do not change.
+**BNSF-1996 on a copy of HART's panel** (2027-01-01). The method was the same as for CSX-1998. All 81 pairs worked and discovery added none.
+
+| HART's mast | On `basic` | On BNSF-1996 | Match |
+|-------------|------------|--------------|-------|
+| One head, high | `one-searchlight` | `SL-1A` | Good, with its Restricting aspect turned off (below). Adds Approach Medium, flashing yellow |
+| One head, dwarf, and the hidden masts | `one-low` | `SL-1A` | Fair: the same aspects, but JMRI has no dwarf for this system, so a dwarf is drawn as a high signal |
+| Two heads, high | `two-searchlight` | `SL-2A` | Good: a diverging aspect for every diverging route |
+| Two heads, dwarf | `two-low` | `SL-2A` | Fair: the same aspects, drawn as a high signal |
+
+What a two-head mast shows, with the thrown speed at Medium:
+
+| Route | Next signal | `basic` | BNSF-1996 | Lights on BNSF-1996 |
+|-------|-------------|---------|-----------|---------------------|
+| Straight | Clear, or Approach Medium | Clear | Clear | Green over red |
+| Straight | Approach, or Approach Medium (Diverging) | Clear | Approach Medium | Flashing yellow over red |
+| Straight | Any diverging aspect | Clear | Approach Medium (Diverging) | Yellow over yellow |
+| Straight | Stop | Approach | Approach | Yellow over red |
+| Diverging | Clear, or either Approach Medium | Diverging Clear | Diverging Clear (Medium) | Red over green |
+| Diverging | Approach, or any diverging aspect | Diverging Clear | Diverging Approach Medium | Red over flashing yellow |
+| Diverging | Stop | Diverging Approach | Diverging Approach | Red over yellow |
+
+- **No diverging route can show a straight-route aspect.** It is 0 of the 39 diverging routes from HART's two-head masts, at every thrown speed tried: Restricted, Slow, Medium, Fifty and Sixty. The files say the same for any layout: `SL-2A` and `SL-2L` have a diverging choice after all 22 aspects the next signal can show. No straight route shows a diverging aspect either.
+- **The thrown speed must be set to Medium.** With JMRI's default, Restricted, every diverging route shows only Restricting (Diverging), red over flashing red, whatever is ahead. Slow does the same when the next signal is at Stop or Approach. Fifty and Sixty work too, but a one-head signal then shows Clear when the next signal shows a clear diverging route, without the warning that Medium gives.
+- **Restricting must be turned off on the one-head masts** (Disable Aspects, on the mast in JMRI's Signal Mast table). If not, a diverging route from one shows flashing red when the next signal is clear and yellow when it is at Stop, which is the wrong way round. HART has 12 such routes. Turned off, they show Clear, Approach Medium and Approach.
+- **One head cannot show the route,** as on `basic`.
+- **The heads must be able to flash.** Two of the aspects above do. Whether the LCOS can flash HART's heads was not checked.
+- **`SL-2L`** gives the same aspects, with a dark lower head where `SL-2A` has red. `SL-3A`, with three heads, adds an aspect for two diverging routes in a row; that was read from the files and not run.
+
+**Is it route signaling?** Yes, where a route diverges. Diverging Clear means "Proceed on diverging route not exceeding prescribed speed through turnout"; the prescribed speed is in the railroad's instructions and not in the signal. JMRI has four Diverging Clears, for 60, 50, 40 MPH and slower, and on two heads all four are red over green. JMRI needs the four names to choose the aspect of the signal before. Some other aspects do carry a speed: Approach says to come down to 30 MPH at once, and Approach Medium to pass the next signal at 40 MPH or less.
+
+`basic` is route signaling in the same way, and its Diverging Clear and Diverging Approach have the same lights. The difference on HART's panel is in the signals before: BNSF-1996 warns one signal earlier that the next one shows Approach or a diverging route, where `basic` shows Clear or Diverging Clear. It does this with flashing yellow and yellow over yellow.
+
+**What to offer:** two heads where a route can diverge, the thrown speed at Medium, and Restricting turned off on the one-head masts. With these it supports a diverging aspect on every diverging route and a warning one signal earlier. Its limits are the missing dwarf icons and the need for flashing heads.
+
+**The mapping for stage 3.** It belongs in the plugin as data. The mast rules do not change. Closed turnouts and blocks stay at Normal.
+
+| | `basic` | CSX-1998, two heads | CSX-1998, three heads | BNSF-1996 |
+|---|---------|---------------------|-----------------------|-----------|
+| One head, high | `one-searchlight`, 1 head | `CLS-3-hi`, 1 head | `CLS-3-hi`, 1 head | `SL-1A`, 1 head |
+| One head, dwarf | `one-low`, 1 head | `CLS-3-lo`, 1 head | `CLS-3-lo`, 1 head | `SL-1A`, 1 head |
+| Two heads, high | `two-searchlight`, 2 heads | `CLS-3-3-hi`, 2 heads | `CLS-3-3-3-hi`, 3 heads | `SL-2A`, 2 heads |
+| Two heads, dwarf | `two-low`, 2 heads | `CLS-3-3-lo`, 2 heads | `CLS-3-3-lo`, 2 heads | `SL-2A`, 2 heads |
+| Hidden, at a bumper | `one-low`, virtual | `CLS-3-lo`, virtual | `CLS-3-lo`, virtual | `SL-1A`, virtual |
+| Thrown speed | JMRI's default, Restricted, as on HART | Medium | Medium | Medium |
+| Aspects turned off | None | None | None | Restricting, on `SL-1A` |
+| Known limit | No warning before a signal that shows Approach or a diverging route | A diverging route can show a straight-route aspect (19 of HART's 39), and on a two-head dwarf a straight route up to a Stop shows a diverging aspect | The same two faults, from a two-head dwarf only (1 of HART's 39 diverging routes) | No dwarf icons; some aspects flash |
 
 **Odd and even milepost numbers.** Railroads do number signals by direction, but not the same way, so there is no source for one rule:
 
