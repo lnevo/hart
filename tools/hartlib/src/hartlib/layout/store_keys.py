@@ -10,7 +10,7 @@ import xml.etree.ElementTree as ET
 from typing import NamedTuple, overload
 
 BY_ID, BY_CONTENT = "id", "="
-SecKey = tuple[str, str | None]  # a section's (tag, class): tables_sections.section_key
+SecKey = tuple[str, str | None]  # a section's (tag, class): schematic.jmri_xml.section_key
 
 
 class ById(NamedTuple):
@@ -57,7 +57,7 @@ class BeanKey(NamedTuple):
     kind: str  # "bean"
     section: SecKey
     tag: str
-    group: str  # tables_sections.sort_group: "block-names" for the names-only pass of blocks
+    group: str  # schematic.jmri_xml.sort_group: "block-names" for the names-only pass of blocks
     name: str  # its system name
 
 

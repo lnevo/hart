@@ -24,6 +24,7 @@ hartlib.root.use("jmri/build/schematic")
 import build_layout_le as ble  # noqa: E402
 import build_tables as bt  # noqa: E402
 import publish_draft as pd  # noqa: E402
+from schematic.core import SchematicError  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 from hartlib.layout import tables_sml as sml  # noqa: E402
 
@@ -63,7 +64,7 @@ def main() -> int:
         return bt.EXIT_NO_PLUGIN
     try:
         current = base_digest()
-    except (sml.TablesBuildError, ble.BuildError) as exc:
+    except (sml.TablesBuildError, SchematicError, ble.BuildError) as exc:
         print(f"check_sml_current.py: {exc}", file=sys.stderr)
         return 2
     message = verdict(STAMP, current)

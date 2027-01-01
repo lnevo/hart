@@ -18,6 +18,8 @@ from typing import Final, Literal, NamedTuple
 from ..core import fingerprint
 from . import devices
 from . import jmri_bean
+from . import schematic_plugin  # noqa: F401  puts the plugin on the path
+from schematic import jmri_xml
 from . import tables, tables_sections
 from . import tables_build as tb
 from .store_items import (
@@ -313,7 +315,7 @@ def _build_drafts(c: Compared, key: ItemKey, sides: Sides, el: ET.Element, level
             level_less.changed.setdefault(mine[0], []).append(Touched(key, sides))
             return []
         if g is None and b is None and s is not None and not claimed_name(key, s, c.rows):
-            name = tables.user_name(s) if key.section in (tables_sections.BLOCKS, tables_sections.LAYOUT_BLOCKS) else ""
+            name = tables.user_name(s) if key.section in (jmri_xml.BLOCKS, jmri_xml.LAYOUT_BLOCKS) else ""
             level_less.added.setdefault((LAYER_OF[key.section[0]], name or key.name), []).append(Added(key, b, s))
             return []
     if s is None:
@@ -541,8 +543,8 @@ def unplaced_row(beans: list[tuple[SecKey, ET.Element]], old: Mapping[str, str] 
     as it was, keeps its description."""
     layer = LAYER_OF[beans[0][0][0]]
     main = next(
-        (el for sk, el in beans if sk == tables_sections.BLOCKS and tables_sections.sort_group(el) == "block"),
-        next(el for sk, el in beans if sk != tables_sections.LAYOUT_BLOCKS),
+        (el for sk, el in beans if sk == jmri_xml.BLOCKS and jmri_xml.sort_group(el) == "block"),
+        next(el for sk, el in beans if sk != jmri_xml.LAYOUT_BLOCKS),
     )
     system = tables.system_name(main)
     row = dict.fromkeys(devices.COLUMNS, "")
@@ -555,7 +557,7 @@ def unplaced_row(beans: list[tuple[SecKey, ET.Element]], old: Mapping[str, str] 
         jmri_comment=(main.findtext("comment") or "").strip(),
         description=old["description"] if old else UNPLACED_DESCRIPTION,
     )
-    lb = [el for sk, el in beans if sk == tables_sections.LAYOUT_BLOCKS]
+    lb = [el for sk, el in beans if sk == jmri_xml.LAYOUT_BLOCKS]
     if lb:
         row["layout_block"] = tables.system_name(lb[0])
     row["jmri_bean"] = jmri_bean.bean_json(beans, row)
@@ -574,7 +576,7 @@ def _added_drafts(added: Mapping[tuple[str, str], list[Added]], rows: list[Mappi
         first = got[0]
         sides = Sides(first.base, None, first.store)
         beans = [(a.key.section, a.store) for a in got]
-        if all(sk == tables_sections.LAYOUT_BLOCKS for sk, _ in beans):
+        if all(sk == jmri_xml.LAYOUT_BLOCKS for sk, _ in beans):
             out.append(
                 Draft(
                     DROPPED,
@@ -688,7 +690,7 @@ def _row_side(old: Mapping[str, str], got: list[Touched], *, store: bool) -> lis
 
     out = []
     for sk, el in jmri_bean.row_beans(old):
-        k = BeanKey("bean", sk, el.tag, tables_sections.sort_group(el), tables.system_name(el) or "")
+        k = BeanKey("bean", sk, el.tag, jmri_xml.sort_group(el), tables.system_name(el) or "")
         v = pick(by_key[k]) if k in by_key else el
         if v is not None:
             out.append((sk, v))

@@ -15,7 +15,8 @@ sys.path[:0] = [
 from hartlib.layout import devices as D  # noqa: E402
 from hartlib.layout import jmri_bean as jb  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
-from hartlib.layout.tables_sections import BLOCKS, MQTT_SENSORS, TablesBuildError  # noqa: E402
+from hartlib.layout.tables_sections import MQTT_SENSORS, TablesBuildError  # noqa: E402
+from schematic.jmri_xml import BLOCKS  # noqa: E402
 
 
 def row(**cells: str) -> dict[str, str]:

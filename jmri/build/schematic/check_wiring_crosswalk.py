@@ -42,7 +42,8 @@ sys.path[:0] = [
 from hartlib.layout import level_masts  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
-from hartlib.layout import tables_build  # noqa: E402
+from hartlib.layout import schematic_plugin  # noqa: E402,F401  puts the plugin on the path
+from schematic import jmri_xml  # noqa: E402
 from hartlib.layout import wiring  # noqa: E402
 from hartlib.layout.railroad_facts import FactsError  # noqa: E402
 
@@ -231,10 +232,10 @@ def problems(wiring_rows: list[dict[str, str]], tables_root: ET.Element) -> list
 
 
 def mast_class(system_name: str) -> str:
-    """The class a mast of this system name is written with (tables_build)."""
+    """The class a mast of this system name is written with (the plugin's jmri_xml)."""
     if system_name.startswith("IF$vsm:"):
-        return tables_build.VIRTUAL_MAST_CLASS
-    return tables_build.MAST_CLASS
+        return jmri_xml.VIRTUAL_MAST_CLASS
+    return jmri_xml.MAST_CLASS
 
 
 def named_masts(tables_root: ET.Element) -> tuple[dict[str, ET.Element], list[str]]:

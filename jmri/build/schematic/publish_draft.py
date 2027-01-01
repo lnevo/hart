@@ -65,6 +65,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("ops/lib")
 from hartlib.layout import layer_files, track_names  # noqa: E402
+from hartlib.layout import schematic_plugin  # noqa: E402,F401  puts the plugin on the path; plugin() checks it
 from hartlib.core import paths  # noqa: E402
 from hartlib.screenshot import ChromeMissing, find_chrome  # noqa: E402
 from hartops import map_revision  # noqa: E402
@@ -77,9 +78,6 @@ OUT = REPO / "docs/ops"
 STATIONS = OUT / "stations"  # one SVG per station detail sheet
 INPUTS = [(Path(graph).name, sheet) for sheet, graph in track_names.PLAN_GRAPHS.items()]  # the last sets the page
 
-PLUGIN = Path(os.environ.get("SCHEMATIC_PLUGIN") or REPO / "external/model-railroad-skills/plugins/schematic-maps")
-if PLUGIN.is_dir():
-    hartlib.root.use(".", root=PLUGIN)  # plugin() stops when it is missing or off its pin
 hartlib.root.use("jmri/build/schematic")
 import helix_labels  # noqa: E402
 import host_screen  # noqa: E402

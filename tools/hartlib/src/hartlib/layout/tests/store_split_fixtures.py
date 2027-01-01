@@ -11,7 +11,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.layout import devices as D  # noqa: E402
 from hartlib.layout import store_split as ss  # noqa: E402
-from hartlib.layout import tables_build as tb  # noqa: E402
+from schematic import jmri_xml  # noqa: E402
 from master_edit import fixture_id  # noqa: E402
 
 TURNOUTS = 'class="jmri.jmrix.openlcb.configurexml.OlcbTurnoutManagerXml"'
@@ -128,7 +128,7 @@ def doc(
         + "</layout-config>"
     )
     root = ET.fromstring(text)
-    tb.finish(root)
+    jmri_xml.finish(root)
     return root
 
 

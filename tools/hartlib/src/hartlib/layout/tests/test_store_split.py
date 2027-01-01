@@ -17,7 +17,7 @@ from hartlib.layout import devices as D  # noqa: E402
 from hartlib.layout import jmri_bean  # noqa: E402
 from hartlib.layout import tables, tables_sections  # noqa: E402
 from hartlib.layout import store_split as ss  # noqa: E402
-from hartlib.layout import tables_build as tb  # noqa: E402
+from schematic import jmri_xml  # noqa: E402
 from store_split_fixtures import ROWS, bean, blank, doc, kinds, plan  # noqa: E402
 
 
@@ -144,7 +144,7 @@ TURNOUTS_NOW = bean("turnout", "MTT100", "DCC Switch 1", "Node: 4 Turnout: 0") +
 def unplaced(store: ET.Element, *names: str) -> dict:
     """The level-less row of the beans named `names` in `store` (the row a merge adds)."""
     beans = [
-        (tb.section_key(sec), el)
+        (jmri_xml.section_key(sec), el)
         for sec in tables.elements(store)
         for el in tables.elements(sec)
         if tables.system_name(el) in names

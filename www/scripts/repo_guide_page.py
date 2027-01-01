@@ -146,7 +146,7 @@ HARTLIB_PARTS = {
     "tables_sections": "tables_build",
     "tables_normal": "tables_build",
     "jmri_bean": "tables_build",
-    "startup_logixng": "tables_build",
+    "schematic_plugin": "tables_build",
     "tables_sml": "tables_build",
     "sts_rows": "operations",
 }
