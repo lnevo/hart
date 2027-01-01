@@ -262,9 +262,12 @@ Related pages in this folder: [`Chartiers_Valley_Railroads.md`](Chartiers_Valley
 7. *Commercial and Financial Chronicle*, 26 Aug 1963 (Coke and Iron Division → Shenango Inc.); 19 Dec 1960 and 9 Jan 1961 (Green Bag sale to Marquette). FRASER.
 
 8. National Bureau of Standards report identifying Green Bag portland-pozzolan as a PC&C cement whose pozzolan is blast-furnace slag.  
-   https://doi.org/10.6028/nbs.rpt.1817
+   https://nvlpubs.nist.gov/nistpubs/Legacy/RPT/nbsreport1817.pdf
 
-9. U.S. Bureau of Mines minerals yearbooks: Green Bag / Marquette Neville Island, slag portland, wet process; Morgantown limestone barged to the island.
+9. U.S. Bureau of Mines minerals yearbooks: Green Bag / Marquette Neville Island, slag portland, wet process; Morgantown limestone barged to the island.  
+   https://archive.org/details/mineralindustryo00thom_0  
+   https://archive.org/details/mineralindustryo00kerr_0  
+   https://archive.org/details/mineralindustryo00yelo_2
 
 10. U.S. EPA, *Atmospheric Emissions from the Manufacture of Portland Cement* (Marquette, Neville Island, wet process).  
     https://nepis.epa.gov/Exe/ZyPURL.cgi?Dockey=9100K7MA.TXT
