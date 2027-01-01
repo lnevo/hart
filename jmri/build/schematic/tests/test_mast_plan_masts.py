@@ -20,6 +20,7 @@ import block_override_rows  # noqa: E402
 from map_error import MapError  # noqa: E402
 from schematic import mast_routes  # noqa: E402
 from schematic import plan_tracks  # noqa: E402
+from schematic.block_overrides import split_edges  # noqa: E402
 from plugin_needed import skip_or_fail  # noqa: E402
 from repo_read_only import RepoReadOnly  # noqa: E402
 from mast_plan_fixtures import end, link, node, track  # noqa: E402
@@ -388,7 +389,7 @@ class CommittedPlan(RepoReadOnly, unittest.TestCase):
 
         cls.levels = bdm.LEVELS
         try:
-            bands, joined, runs, _corners = bdm.solve()
+            bands, joined, _corners = bdm.solve()
         except bl.BuildError as exc:
             skip_or_fail(exc, "these data checks")
         rr = railroad.Railroad(bdm.sources(), upto="inputs")
@@ -398,7 +399,7 @@ class CommittedPlan(RepoReadOnly, unittest.TestCase):
         cls.lower_level = plan_tracks.tracks(bands, joined, {1: "H"}, levels={"Lower level": 1})
         plan_tracks.track_names(cls.lower_level)
         cls.lower_level_cp = {s: i.name for i in rr.interlockings if i.level == 1 for s in i.switches}
-        cls.splits = bdm.block_overrides()
+        cls.splits = block_override_rows.read_overrides(bdm.block_overrides())
 
     def test_running_track_on_main_and_upper_is_the_old_hand_list(self):
         self.assertEqual(
@@ -416,11 +417,9 @@ class CommittedPlan(RepoReadOnly, unittest.TestCase):
         self.assertEqual(mr.signalled_spurs(self.lower_level, self.lower_level_cp), set())
 
     def test_the_owners_block_splits(self):
-        self.assertEqual(block_override_rows.read_block_splits(self.splits, self.found, self.levels), set())
+        self.assertEqual(split_edges(self.found, self.levels, self.splits), {})
         # the lower level's: the Princess balloon, K-2 and K-1 (a level 1 row since step 5 part 1)
-        self.assertEqual(
-            block_override_rows.read_block_splits(self.splits, self.lower_level, {"Lower level": 1}), {"Track 37-39"}
-        )
+        self.assertEqual(set(split_edges(self.lower_level, {"Lower level": 1}, self.splits).values()), {"Track 37-39"})
 
 
 if __name__ == "__main__":

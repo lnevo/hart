@@ -6,7 +6,6 @@ from collections.abc import Mapping
 from typing import Any, Literal, NamedTuple, NotRequired, TypedDict
 
 from map_error import MapError
-from block_layer import Runs
 from schematic.plan_tracks import Band, Bands, Joined, Leg
 
 
@@ -98,7 +97,6 @@ class LowerLevelLayer(NamedTuple):
 class SolvedSheet(NamedTuple):
     bands: Bands
     joined: Joined
-    runs: Runs
 
 
 Seqs = dict[

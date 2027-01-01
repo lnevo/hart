@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from device_map_fixtures import BD, R, rows, track  # noqa: E402
+from device_map_fixtures import BD, R, rows  # noqa: E402
 
 
 class MastsLeaveOutDarkMasts(unittest.TestCase):
@@ -130,84 +129,6 @@ class NoBoardRoomOnly(unittest.TestCase):
             if r["layer"] == "head":
                 with self.subTest(head=r["user_name"]):
                     self.assertEqual(len(wiring.head_text(r["comment"]).pins), 3)
-
-
-class SwitchPairLists(unittest.TestCase):
-    """Hand lists (block_overrides.csv) name a track by its end switches, so a renumber does not break them (source
-    data row 5). The rows below are level 2 rows; the tracks are level 2 tracks."""
-
-    HEAD = ",".join(BD.block_override_rows.OVERRIDE_COLUMNS) + "\n"
-
-    def names(self, text, found):
-        """read_block_splits over block_overrides.csv split rows of level 2, one per line of `text` (switch_a,
-        switch_b, parallel, notes)."""
-        text = "".join(
-            "2,split," + line.rsplit(",", 1)[0] + ",,,,," + line.rsplit(",", 1)[1] + "\n" for line in text.splitlines()
-        )
-        found = [dict(t, level=2) for t in found]
-        with tempfile.TemporaryDirectory() as tmp:
-            p = Path(tmp) / "list.csv"
-            p.write_text(self.HEAD + text, encoding="utf-8")
-            return BD.block_override_rows.read_block_splits(p, found, BD.LEVELS)
-
-    def test_a_pair_names_its_track_whichever_way_the_ends_are_stored(self):
-        found = [track("Track 119-121", "121", "119"), track("Track 121-123", "121", "123", row=1)]
-        self.assertEqual(self.names("119,121,,\n", found), {"Track 119-121"})
-
-    def test_a_spur_has_no_second_switch(self):
-        found = [track("Track 241 Spur", "241"), track("Track 227-241", "241", "227", row=1)]
-        self.assertEqual(self.names("241,,,\n", found), {"Track 241 Spur"})
-
-    def test_two_tracks_between_one_pair_need_parallel(self):
-        found = [
-            track("Track 211-217 2", "211", "217", row=5, legs=("C", "A")),
-            track("Track 211-217 1", "211", "217", row=6, legs=("B", "B")),
-        ]
-        with self.assertRaisesRegex(
-            BD.MapError,
-            r"list.csv: line 2: level 2: 2 tracks run Switch 211 to Switch 217 "
-            r"\(Track 211-217 1, Track 211-217 2\): give parallel",
-        ):
-            self.names("211,217,,\n", found)
-        self.assertEqual(self.names("211,217,2,\n", found), {"Track 211-217 2"})
-        with self.assertRaisesRegex(BD.MapError, "parallel 3 of Switch 211 to Switch 217, but 2 tracks"):
-            self.names("211,217,3,\n", found)
-
-    def test_a_pair_with_no_track_names_the_tracks_at_its_switches(self):
-        found = [track("Track 119-121", "119", "121")]
-        with self.assertRaisesRegex(
-            BD.MapError,
-            r"line 3: level 2: no track runs Switch 119 to Switch 123 \(tracks at those "
-            r"switches: Track 119-121\)",
-        ):
-            self.names("119,121,,\n119,123,,\n", found)
-
-    def test_one_track_named_twice_and_bad_rows_stop(self):
-        found = [track("Track 119-121", "119", "121")]
-        for text, msg in (
-            ("119,121,,\n119,121,,\n", "already split on line 2"),
-            ("x,121,,\n", "are switch numbers"),
-            ("119,121,5,\n", "parallel '5'"),
-        ):
-            with self.subTest(text=text), self.assertRaisesRegex(BD.MapError, msg):
-                self.names(text, found)
-
-    def test_a_renumber_leaves_the_row_resolving(self):
-        """The same hand row follows its track when the generated name changes with a switch renumber, which the old
-        name-keyed rows did not ("was Track 123-125")."""
-        before = [track("Track 121-123", "121", "123", row=2)]
-        after = [track("Track 125-127", "125", "127", row=2)]
-        self.assertEqual(self.names("121,123,,\n", before), {"Track 121-123"})
-        with self.assertRaisesRegex(BD.MapError, "no track runs Switch 121 to Switch 123"):
-            self.names("121,123,,\n", after)  # the row is retyped with the switches, not a name
-        self.assertEqual(self.names("125,127,,\n", after), {"Track 125-127"})
-
-    def test_a_loop_is_keyed_by_its_one_switch_twice(self):
-        found = [track("Track 107 Loop", "107", "107", loop=True)]
-        self.assertEqual(self.names("107,107,,\n", found), {"Track 107 Loop"})
-
-    def test_the_committed_rows_split_no_main_level_track(self):
-        self.assertEqual(BD.split_tracks(found=BD.named_tracks()), set())
 
 
 if __name__ == "__main__":

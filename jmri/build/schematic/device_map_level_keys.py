@@ -6,10 +6,10 @@ import re
 from collections import defaultdict
 from collections.abc import Mapping
 
-import block_layer
 import strand_keys
 from map_error import MapError
 from plan_bands import HelixEntry
+from schematic import block_layer
 from schematic.plan_tracks import Band, Bands, Joined, Track
 from strand_records import Ref
 from device_map_inputs import Places

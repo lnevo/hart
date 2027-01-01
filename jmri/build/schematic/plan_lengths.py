@@ -291,8 +291,8 @@ def compute(plan: list | None) -> tuple[dict, bool]:
     import build_device_map as bdm
 
     with pd.cache_on():
-        bands, joined, runs, _corners = bdm.solve()
-    lay, _bi, _found = bdm.lower_level_layer(bands, joined, runs)
+        bands, joined, _corners = bdm.solve()
+    lay, _bi, _found = bdm.lower_level_layer(bands, joined)
     part_cm = {name: p["cm"] for name, p in lay.parts.items()}
     out.update(track_lengths(band, names, edge_runs(graph, plan_runs(plan)), set(out), part_cm))
     drawn = {b for v in names["blocks"].values() for b in v} | set(names["os"].values())
@@ -409,7 +409,7 @@ def main_upper_os(bands: Bands, graph: dict, parts: list, threeways: list[int]) 
         if part is None:
             continue
         if d["kind"] == "dx" and corners is None:
-            _b, _j, _r, dxc = bdm.solve()
+            _b, _j, dxc = bdm.solve()
             corners = bdm.corner_blocks_of(bands, dxc)
         for block, inches in _switch_os(part, number, (level, d), halves, corners or {}):
             out[block] += inches
@@ -515,7 +515,7 @@ def main_upper_lengths(plan: list) -> dict:
     parts = json.loads(PARTS.read_text(encoding="utf-8"))
     graph, edge_in = main_edges(plan)
     helix = {h["block"] for h in bdm.read_helix_tracks().values()}
-    bands, joined, _runs, _corners = bdm.solve()
+    bands, joined, _corners = bdm.solve()
     mine = [bi for bi, lv in enumerate(lc.band_levels(bands)) if lv not in lc.LOWER_LEVELS]  # main, upper
     try:
         pieces = piece_edges(

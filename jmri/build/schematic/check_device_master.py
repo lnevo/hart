@@ -148,13 +148,13 @@ def switch_cps(interlockings: list[railroad.Interlocking], stations_path: Path =
 
 def block_end_switches(lines: list[tuple[int, dict]], drawing=None) -> dict[str, set[str]]:
     """{block: the switches at its track's ends} of every block row whose trial names are tracks of the drawing
-    (`drawing`: (bands, joined, runs), default build_device_map.solve's; its tracks build_device_map.named_tracks,
+    (`drawing`: (bands, joined), default build_device_map.solve's; its tracks build_device_map.named_tracks,
     each strand keyed by strand_keys.band_refs, the grammar of every level's trial names). A row's level is the
     band its track is drawn on, so a track drawn on the upper band from a main level switch (Track 127-221) has that
     switch among them."""
     import build_device_map as bdm  # the drawing's tracks and their end switches (needs the plugin)
 
-    bands, joined, runs = bdm.solve()[:3] if drawing is None else drawing
+    bands, joined = bdm.solve()[:2] if drawing is None else drawing
     ends = _strand_end_switches(bands, joined, bdm.named_tracks(bands, joined))
     out = defaultdict(set)
     for _n, r in lines:
@@ -168,7 +168,7 @@ def block_end_switches(lines: list[tuple[int, dict]], drawing=None) -> dict[str,
             except LowerLevelMapError as exc:
                 raise DeviceMasterError(f"block {r['user_name']}: {exc}") from exc
             out[r["user_name"]] |= set(got or ())
-    for name, sws in _lower_level_end_switches(lines, (bands, joined, runs)).items():
+    for name, sws in _lower_level_end_switches(lines, (bands, joined)).items():
         out[name] |= sws
     return dict(out)
 
@@ -192,7 +192,7 @@ def _lower_level_end_switches(lines: list[tuple[int, dict]], drawing) -> dict[st
 
     try:
         lay, _bi, _found = bdm.lower_level_layer(*drawing)
-    except bdm.MapError as exc:
+    except (bdm.MapError, SchematicError) as exc:
         raise DeviceMasterError(f"the lower level's blocks: {exc}") from exc
     lower_level = {r["user_name"] for _n, r in lines if r["level"] == railroad.LOWER_LEVEL and r["layer"] == "block"}
     tracks = {name: t for name, (t, _h) in lay.tracks.items()} | {name: p["track"] for name, p in lay.parts.items()}

@@ -46,6 +46,8 @@ import mast_rule as mr
 import plan_bands
 from schematic import plan_tracks
 from map_error import MapError
+from schematic.block_layer import LOOP_HALF
+from schematic.core import TAU
 from schematic.plan_tracks import Band, Bands, Leg
 import publish_draft  # noqa: F401  imported for its side effect: it puts hartlib on the path before the hartlib import below
 from hartlib.layout import hand_lists
@@ -55,7 +57,7 @@ from hartlib.layout.levels import LINE_CODES
 RETIRED = hand_lists.RETIRED_MASTS  # the virtual masts dropped from a level (hartlib.layout.hand_lists)
 
 CM_PER_SCALE_MILE = 63360 * 2.54 / 87.1
-LOOP_FIRST = next(leg for leg, half in mr.LOOP_HALF.items() if half == 1)  # a loop's half 1 leaves from leg B
+LOOP_FIRST = next(leg for leg, half in LOOP_HALF.items() if half == 1)  # a loop's half 1 leaves from leg B
 SWITCHES = ("switch", "dx")
 
 Direction = Literal["west", "east"]
@@ -231,7 +233,7 @@ def assign_numbers(pending: Sequence[Pending]) -> list[Intermediate]:
 
 def letter_at(rail: Mapping[str, int], node: str, leg: str) -> str:
     """The direction letter of a mast at switch `node`'s `leg` facing into the switch, as mast_rule.masts names it."""
-    return "L" if mr.TAU[leg] * rail[node] == 1 else "R"
+    return "L" if TAU[leg] * rail[node] == 1 else "R"
 
 
 def _label(band: Band, node: str) -> str:
@@ -577,7 +579,7 @@ def plan(drawn: Drawn, rules: HomeRules, blocks: Blocks, *, home: list[mr.HomeMa
     (plan_tracks.tracks, track_names); `rules.cp_of`: {switch: interlocking} of those levels; `blocks.layer`: {band index: {"os":
     {switch node: OS block}, "blocks": {strand: [block]}}}, the level's block layer, for every band of the levels; `blocks.cm`:
     {block: cm}; `rules.corner_blocks`: a double crossover's corner blocks (device_map_schematic.corner_blocks_of); `rules.split`:
-    the owner's block splits (block_override_rows.read_block_splits); `rules.no_train`: as home_masts'. `home`: home_masts'
+    the owner's block splits (schematic.block_overrides.split_edges); `rules.no_train`: as home_masts'. `home`: home_masts'
     masts when the caller has them already (the block layer reads where they stand: home_posts). MapError when a band of the levels has no block layer or the
     masts' names are not all different."""
     bands, layer = drawn.bands, blocks.layer

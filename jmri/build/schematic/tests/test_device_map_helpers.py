@@ -1,5 +1,5 @@
 """The device map's small readers and lower level helpers that had no test of their own: helix_pins, read_places,
-loop_placeholder, helix_ends, line_cp, part_row, piece_trials, the steps of device_map_as_built.py and
+helix_ends, line_cp, part_row, piece_trials, the steps of device_map_as_built.py and
 taken_bean_names; none needs the schematic plugin."""
 
 from __future__ import annotations
@@ -136,10 +136,6 @@ class Readers(TempFiles):
     def test_an_unreadable_places_file_is_a_map_error(self):
         with self.assertRaisesRegex(bdm.MapError, "stations.csv"):
             self.places("1,,3,none,BK,\n", "")
-
-    def test_loop_placeholder(self):
-        self.assertEqual(bdm.loop_placeholder("Track 107 Loop", 2), "Track 107 Loop 2")
-        self.assertEqual(bdm.loop_placeholder("Track 107-109", None), "Track 107-109")
 
     def test_staging_nodes_are_lcos_nodes_level_1(self):
         want = {n.node for n in railroad.read_lcos_nodes(railroad.Sources.under().lcos_nodes) if n.level == 1}
@@ -403,7 +399,7 @@ class TheRun(TempFiles):
         )
 
     def wanted_with(self, check: bool) -> tuple[list[tuple], list[str]]:
-        drawing = bdm.Drawing([], {}, lambda band: [], {})
+        drawing = bdm.Drawing([], {}, {})
         out = bdm.MapOutput({}, [{"layer": "turnout"}], [])
         calls, said = [], []
 

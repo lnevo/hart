@@ -104,7 +104,7 @@ class StartupThrown(unittest.TestCase):
             ble.plugin()
         except ble.BuildError as exc:  # the schematic-maps plugin is not checked out here, or not at its pin
             skip_or_fail(exc)
-        bands, _joined, _runs, _corners = bdm.solve()
+        bands, _joined, _corners = bdm.solve()
         self.assertEqual(bdm.startup_thrown(bands), set())  # no loop on the main level to line up
 
 

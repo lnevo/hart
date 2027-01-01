@@ -40,8 +40,7 @@ class OneRowPath(RepoReadOnly, unittest.TestCase):
             cls.drawing = bdm.solve()
         except bl.BuildError as exc:
             skip_or_fail(exc)
-        cls.bands, cls.joined, runs, _corners = cls.drawing
-        cls.runs = staticmethod(runs)
+        cls.bands, cls.joined, _corners = cls.drawing
         rr = bdm.railroad.Railroad(bdm.sources(), upto="inputs")
         cls.out = bdm.build(cls.drawing, bdm.MapInputs.of(rr))
         _cp, cls.main_rows, cls.parts = cls.out

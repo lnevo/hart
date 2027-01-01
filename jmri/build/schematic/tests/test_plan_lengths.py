@@ -433,7 +433,7 @@ class MainUpperOs(unittest.TestCase):
         with (
             mock.patch("build_device_map.band_level", side_effect={"Main": 2}.get),
             mock.patch("build_device_map.base", side_effect=lambda label: label),
-            mock.patch("build_device_map.solve", return_value=(None, None, None, None)),
+            mock.patch("build_device_map.solve", return_value=(None, None, None)),
             mock.patch("build_device_map.corner_blocks_of", return_value={"205": {"w": "OS 205 W", "e": "OS 205 E"}}),
             mock.patch("device_map_schematic.half_blocks", return_value={(2, "203"): "OS Switch 203 A"}),
         ):

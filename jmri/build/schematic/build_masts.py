@@ -360,13 +360,13 @@ def build(check: bool = False) -> Built:
     """masts.csv's text with the lower level's visible and virtual masts by the rule (Built). `check`: a run that writes
     nothing."""
     with pd.cache_on():
-        bands, joined, runs, _corners = bdm.solve()
+        bands, joined, _corners = bdm.solve()
     files = device_files()
     problems = devices.stale(files)  # the master is read below: stop if it or the files generated from it are off
     if problems:
         raise RuleError("; ".join(problems))
     master = [r.cells() for r in devices.load(files)]  # the rows as the master's text (MasterCells)
-    got = dabm.lower_level_masts(SolvedSheet(bands, joined, runs), master, files)
+    got = dabm.lower_level_masts(SolvedSheet(bands, joined), master, files)
     current(master, got["rows"])
     rows = file_rows(master, got["facts"])
     placed = got["placed"]

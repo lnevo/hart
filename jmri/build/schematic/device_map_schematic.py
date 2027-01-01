@@ -1,5 +1,6 @@
 """The drawing as the device map reads it (build_device_map.py): its tracks with their names (named_tracks), the
-owner's block splits (split_tracks, split_edges), its balloon loop halves, its block layers and home masts
+owner's block splits (split_edges), its balloon loop halves, its block layers (the schematic plugin's block rules,
+schematic.block_layer, with block_overrides.csv's rows and the name store's names) and home masts
 (main_upper_layer, lower_level_layer, home_and_posts), its double crossovers' corners (dx_corners, xover_corners,
 corner_blocks_of), its helix blocks (helix_tracks, check_helix_ends), a line block's role (line_role) and the control
 points' plan_overrides.json keys (labels_by_level, overrides_keys).
@@ -25,23 +26,25 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
-import block_layer  # noqa: E402  the one block process for every level
 import device_map_inputs as inputs  # noqa: E402  read_pins, which this gives its tracks
 import le_common  # noqa: E402  band_key: the plugin's key for a band, which rotate_bands lists
 import mast_plan  # noqa: E402  the one mast process for every level
-import block_override_rows  # noqa: E402  read_block_splits
+import block_override_rows  # noqa: E402
 import mast_rule  # noqa: E402  running_tracks
+import strand_keys  # noqa: E402  the name store's names by the strands' IDs
 from device_map_inputs import CPS, LOWER_LEVEL_SHEET  # noqa: E402
 from map_error import MapError  # noqa: E402
 from mast_rule import HomeMast  # noqa: E402
-from block_layer import Runs  # noqa: E402
-from plan_bands import band_levels, read_helix_tracks  # noqa: E402
-from schematic.plan_tracks import Band, Bands, Joined, Track, end_label  # noqa: E402
+from plan_bands import HELIX_SOURCE, band_levels, read_helix_tracks  # noqa: E402
+from schematic import block_layer, plan_tracks  # noqa: E402  the one block process for every level
+from schematic.block_overrides import split_edges as splits_of  # noqa: E402
+from schematic.plan_tracks import Band, Bands, Joined, Levels, Track, edge_key, end_label  # noqa: E402
 from hartlib.layout import layer_files, railroad  # noqa: E402
 
 base = railroad.switch_number
 natural = railroad.natural
 Posts = dict[tuple[int, str, str], str]
+OS_PREFIX = "OS Switch "  # an OS block's name is this and its switch number
 
 
 def builder() -> ModuleType:
@@ -86,7 +89,7 @@ def xover_corners(number: str, corners: Mapping[str, str]) -> dict[str, str]:
     leg reaches (`corners`, {leg: corner}: dx_corners); see the module text."""
     if sorted(corners) != list("ABCD") or sorted(corners.values()) != list("ABCD"):
         raise MapError(f"double crossover {number}: legs to corners {corners} is not one corner per leg")
-    return {leg: f"OS Switch {number}{corner.lower()}" for leg, corner in sorted(corners.items())}
+    return {leg: f"{OS_PREFIX}{number}{corner.lower()}" for leg, corner in sorted(corners.items())}
 
 
 def dx_corners(bands: Bands, le_mod: ModuleType, page: Mapping[str, Any]) -> dict[str, dict[str, str]]:
@@ -109,23 +112,13 @@ def block_overrides() -> Path:
     """block_overrides.csv beside plan_overrides.json, as OVERRIDES is when called (a test may patch it): the one path
     every reader here takes for every kind of its rows (splits, track pieces, crossover halves)."""
     bdm = builder()
-    return block_layer.overrides_path(bdm.OVERRIDES.parent)
+    return bdm.OVERRIDES.parent / block_override_rows.OVERRIDES_NAME
 
 
 def helix_tracks() -> dict[str, Any]:
     """read_helix_tracks of OVERRIDES as it is when called (a test may patch it)."""
     bdm = builder()
     return read_helix_tracks(bdm.OVERRIDES)
-
-
-def split_tracks(path: Path | None = None, found: list[Track] | None = None) -> set[str]:
-    """The main and upper track names block_overrides.csv splits into two blocks at their turnback (the owner's choice,
-    not a rule: block_override_rows.read_block_splits): each row's end switches resolved to the generated name in `found` (tracks
-    with names; default: the solved schematic's) at build time, so a renumbered switch moves its row with it."""
-    bdm = builder()
-    return block_override_rows.read_block_splits(
-        path or block_overrides(), named_tracks() if found is None else found, bdm.LEVELS
-    )
 
 
 class TrackNaming(NamedTuple):
@@ -142,31 +135,60 @@ def named_tracks(
     naming: TrackNaming = TrackNaming(),
 ) -> list[Track]:
     """The track entries of the bands `overrides` names (default: the main and upper bands) with their names
-    (block_layer.tracks and name_tracks: the name store's by the strands' IDs, a helix track's helix block, else the
-    end-switch rule); the solved schematic's bands when none are given."""
+    (block_layer.name_tracks: the name store's by the strands' IDs, a helix track's helix block, else the end-switch
+    rule); the solved schematic's bands when none are given. MapError on a track up the helix whose one plan name is
+    not a helix track's (each helix track is one block across levels, so both its pieces need the one name)."""
     bdm = builder()
     if bands is None:
-        bands, joined, _runs, _corners = bdm.solve()
+        bands, joined, _corners = bdm.solve()
     if overrides is None:
         overrides = layer_files.read("plan_overrides", bdm.SHEET, bdm.OVERRIDES.parent)
-    found = block_layer.tracks(
-        bands, joined, band_levels(overrides), block_layer.NameSource(bdm.OVERRIDES.parent, naming.owner)
-    )
-    block_layer.name_tracks(found, helix_tracks() if naming.helix is None else naming.helix)
+    levels = band_levels(overrides)
+    found = plan_tracks.tracks(bands, joined, dict.fromkeys(levels.values(), "H"), levels)
+    _store_names(found, bands, joined, levels, strand_keys.NameStore(overrides, naming.owner, bdm.OVERRIDES.parent))
+    _check_helix_names(found, helix_tracks() if naming.helix is None else naming.helix)
+    block_layer.name_tracks(found)
     return found
 
 
+def _store_names(
+    found: Sequence[Track], bands: Bands, joined: Joined, levels: Levels, store: strand_keys.NameStore
+) -> None:
+    """Give each track of `found` its `names`, {(band index, strand): name}: the name store's for its strands on every
+    band of `levels` (a track cut by a connector is one entry), looked up by their IDs, never the drawing's."""
+    named: dict[tuple[str, int, str], str] = {}
+    for bi, (title, band, _) in enumerate(bands):
+        if title in levels:
+            try:
+                got = strand_keys.strand_names(bands, joined, bi, store)
+            except strand_keys.LowerLevelMapError as exc:
+                raise MapError(f"the track names of {title!r}: {exc}") from exc
+            named |= {(edge_key(band["strands"][sid]["edge"]), bi, sid): nm for sid, nm in got.items()}
+    for t in found:
+        edges = {edge_key(bands[t["band"]][1]["strands"][sid]["edge"]) for sid in t["strands"]}
+        t["names"] = {(bi, sid): nm for (edge, bi, sid), nm in named.items() if edge in edges}
+
+
+def _check_helix_names(found: Sequence[Track], helix: Mapping[str, Any]) -> None:
+    bad = []
+    for t in found:
+        names = sorted({block_layer.given_name(t, t["band"], sid) for sid in t["strands"]} - {""})
+        if any(k == "helix" for k, _v in t["ends"]) and (len(names) != 1 or names[0] not in helix):
+            bad.append(
+                f"level {t['level']}: the track up the helix from Switch "
+                f"{', '.join(v for k, v in t['ends'] if k == 'sw' and v)} has plan name(s) {names or 'none'}, "
+                f"which is not a helix track of {HELIX_SOURCE.name} ({', '.join(sorted(helix))})"
+            )
+    if bad:
+        raise MapError("; ".join(bad))
+
+
 def split_edges(path: Path | None = None, found: list[Track] | None = None) -> dict[str, str]:
-    """{plan edge: track name} of the main and upper split tracks (block_layer.split_edges over block_overrides.csv):
-    each name resolved to the one plan edge its track is drawn on, in `found` (tracks with names; default: the solved
-    schematic's), at build time. Stops on a name no track has, or a track drawn on more than one plan edge (a split
-    needs one track folded at one turnback)."""
-    bdm = builder()
+    """{plan edge: track name} of the main and upper tracks block_overrides.csv splits into two blocks at their
+    turnback (the owner's choice, not a rule): each row's end switches resolved in `found` (tracks with names; default:
+    the solved schematic's) at build time, so a renumbered switch moves its row with it."""
     found = named_tracks() if found is None else found
-    # a block_overrides.csv with no main or upper split gives no drawing key: no splits
-    return block_layer.split_edges(found, bdm.LEVELS, path or block_overrides(), bdm.OVERRIDES.parent).get(
-        bdm.SHEET, {}
-    )
+    return splits_of(found, builder().LEVELS, block_override_rows.read_overrides(path or block_overrides()))
 
 
 def read_pins(
@@ -176,10 +198,10 @@ def read_pins(
     ids: dict[str, str] | None = None,
 ) -> dict[str, inputs.Pin]:
     """device_map_inputs.read_pins over `found` (tracks with names; default named_tracks, the solved schematic's),
-    `split` (default split_tracks of `found`) and `ids` ({block id: name} of this build's tracks, for a pin given by
+    `split` (default split_edges' names of `found`) and `ids` ({block id: name} of this build's tracks, for a pin given by
     id): the tracks its pins resolve against, which the readers do not solve."""
     found = named_tracks() if found is None else found
-    return inputs.read_pins(path, found, split_tracks(found=found) if split is None else split, ids)
+    return inputs.read_pins(path, found, set(split_edges(found=found).values()) if split is None else split, ids)
 
 
 def half_blocks() -> dict[tuple[int, str], str]:
@@ -200,48 +222,30 @@ def _half_blocks_of(path: Path, _version: int) -> tuple[tuple[tuple[int, str], s
     )
 
 
-def loop_halves(band: Band, runs: Runs, split: Mapping[str, str] | None = None) -> dict[str, int]:
+def loop_halves(band: Band, split: Mapping[str, str] | None = None) -> dict[str, int]:
     """{strand id: 1 or 2} of each balloon loop and split track of a main or upper `band` (block_layer.loop_halves);
     `split`: split_edges (default: block_overrides.csv's)."""
-    return block_layer.loop_halves(band, runs, split_edges() if split is None else split, block_overrides().name)
-
-
-class LayerMarks(NamedTuple):
-    """main_upper_layer's split_edges, double crossover corner blocks and home mast posts (home_and_posts)."""
-
-    split_map: dict[str, str]
-    corner_blocks: dict[str, dict[str, str]]
-    posts: Posts
+    return block_layer.loop_halves(band, split_edges() if split is None else split, block_overrides().name)
 
 
 def main_upper_layer(
-    bands: Bands, runs: Runs, found: list[Track], marks: LayerMarks, overrides: Path | None = None
+    bands: Bands, found: list[Track], corners: dict[str, dict[str, str]], posts: Posts, overrides: Path | None = None
 ) -> block_layer.Layer:
-    """block_layer.layer of the main and upper levels, as mast_plan.plan reads it (`bands`, `cm`) and build() writes
-    its rows: `marks` and block_overrides.csv. One block per track, a balloon
-    loop or split track in two halves (half 1 at the lower-numbered switch; each half's length is half the track's), a
-    crossover's inside its switch's OS block, a link (under block_layer.LINK_CM between two switches) a part of an OS
-    block; an OS block counts 0 cm (the boundary is at the switch's leg). `overrides`: block_overrides.csv's path
-    (default block_overrides()), the file the split map was read from too."""
-    bdm = builder()
-    given = block_layer.Given(
-        {bdm.SHEET: marks.split_map},
-        block_layer.read_exceptions(found, bands, bdm.LEVELS, overrides or block_overrides()),
-        corners=marks.corner_blocks,
-        posts=marks.posts,
-        data=bdm.OVERRIDES.parent,
-    )
-    return block_layer.layer(bands, runs, found, bdm.LEVELS, given)
+    """The plugin's block layer of the main and upper levels, as mast_plan.plan reads it (`bands`, `cm`) and build()
+    writes its rows, from their tracks `found`, the double crossovers' `corners` (corner_blocks_of), the home masts'
+    `posts` (home_and_posts) and block_overrides.csv (`overrides`, default block_overrides())."""
+    given = block_override_rows.read_overrides(overrides or block_overrides())
+    return block_layer.layer(bands, found, builder().LEVELS, given, corners=corners, posts=posts, os_prefix=OS_PREFIX)
 
 
 def lower_level_layer(
-    bands: Bands, joined: Joined, runs: Runs, exceptions: Path | None = None
+    bands: Bands, joined: Joined, exceptions: Path | None = None
 ) -> tuple[block_layer.Layer, int, list[Track]]:
-    """(block_layer.layer of the lower level band, its band index, its tracks): the one block process over the lower
-    level's drawing and block_overrides.csv (`exceptions`, default block_overrides()), every kind of its rows from that
-    one file."""
+    """(the plugin's block layer of the lower level band, its band index, its tracks): the one block process over the
+    lower level's drawing and block_overrides.csv (`exceptions`, default block_overrides()), every kind of its rows
+    from that one file."""
     bdm = builder()
-    exceptions = exceptions or block_overrides()
+    given = block_override_rows.read_overrides(exceptions or block_overrides())
     overrides = layer_files.read("plan_overrides", LOWER_LEVEL_SHEET, bdm.OVERRIDES.parent)
     levels = band_levels(overrides)
     found = named_tracks(bands, joined, overrides)
@@ -252,15 +256,9 @@ def lower_level_layer(
     cp_of = {s: r.name for r in cps for s in r.switches}
     _home, posts = home_and_posts(
         mast_plan.Drawn(bands, joined, found, levels),
-        mast_plan.HomeRules(
-            cp_of, None, block_override_rows.read_block_splits(exceptions, found, levels), railroad.no_train_pairs(cps)
-        ),
+        mast_plan.HomeRules(cp_of, None, set(splits_of(found, levels, given).values()), railroad.no_train_pairs(cps)),
     )
-    split = block_layer.split_edges(found, levels, exceptions, bdm.OVERRIDES.parent)
-    given = block_layer.Given(
-        split, block_layer.read_exceptions(found, bands, levels, exceptions), posts=posts, data=bdm.OVERRIDES.parent
-    )
-    lay = block_layer.layer(bands, runs, found, levels, given)
+    lay = block_layer.layer(bands, found, levels, given, posts=posts, os_prefix=OS_PREFIX)
     if len(lay.bands) != 1:
         raise MapError(f"the lower level is drawn on {len(lay.bands)} bands; its trial names need one")
     return lay, next(iter(lay.bands)), found
