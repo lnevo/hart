@@ -324,7 +324,7 @@
     return out;
   }
 
-  // Searches offered when the box is empty (each is tested against the real index, so each finds something).
+  // Searches offered when nothing matches (each is tested against the real index, so each finds something).
   var EXAMPLES = ["YM-01", "Shenango", "Conrail", "waybill", "hopper", "2738"];
 
   var api = {
@@ -369,12 +369,11 @@
     var status = root.querySelector(".search-status");
     var more = root.querySelector(".search-more");
     var empty = root.querySelector(".search-empty");
-    var hint = root.querySelector(".search-hint");
-    // "Try:" row under the hint while the box is empty; each button fills the box and runs the search.
+    // "Or search for:" row under "No match"; each button fills the box and runs the search.
     var tryRow = document.createElement("p");
     tryRow.className = "search-try small";
     tryRow.hidden = true;
-    tryRow.appendChild(document.createTextNode("Try: "));
+    tryRow.appendChild(document.createTextNode("Or search for: "));
     EXAMPLES.forEach(function (q) {
       var b = document.createElement("button");
       b.type = "button";
@@ -382,7 +381,7 @@
       b.textContent = q;
       tryRow.appendChild(b);
     });
-    hint.parentNode.insertBefore(tryRow, hint.nextSibling);
+    empty.parentNode.insertBefore(tryRow, empty.nextSibling);
     tryRow.addEventListener("click", function (e) {
       var b = e.target.closest && e.target.closest(".search-try-btn");
       if (!b) return;
@@ -433,7 +432,6 @@
       shown = [];
       more.hidden = true;
       empty.hidden = true;
-      hint.hidden = true;
       tryRow.hidden = true;
       if (unavailable) {
         input.setAttribute("aria-expanded", "false");
@@ -444,8 +442,6 @@
       }
       if (!q.trim()) {
         input.setAttribute("aria-expanded", "false");
-        hint.hidden = false;
-        tryRow.hidden = false;
         status.textContent = "";
         return;
       }
@@ -458,6 +454,7 @@
         input.setAttribute("aria-expanded", "false");
         empty.hidden = false;
         empty.innerHTML = "No match. Try " + fallbackLinks() + ".";
+        tryRow.hidden = false;
         status.textContent = "No match";
         return;
       }

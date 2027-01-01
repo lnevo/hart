@@ -396,7 +396,7 @@ a:hover {
 @media (min-width: 370px) and (max-width: 880px) {
   .site-header:not([data-section-nav]) .site-header-inner { flex-wrap: nowrap; }
   .site-header:not([data-section-nav]) .brand { min-width: 0; white-space: nowrap; }
-  .site-header:not([data-section-nav]) :is(.nav, .site-search) { flex-shrink: 0; }
+  .site-header:not([data-section-nav]) .nav { flex-shrink: 0; }
 }
 
 .nav-toggle {
@@ -433,31 +433,7 @@ a:hover {
   background: var(--paper-2);
 }
 
-/* Light/dark button beside the menu button (js/nav.js): a moon in light colours, a sun in dark; the choice row
-   (Device, Light, Dark) is at the end of the menu. */
-.theme-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  margin-right: 0.4rem;
-  padding: 0;
-  color: var(--ink);
-  background: transparent;
-  border: 1px solid var(--rule);
-  cursor: pointer;
-}
-
-.theme-toggle:hover {
-  background: var(--paper-2);
-}
-
-.theme-toggle[aria-pressed="true"] .theme-icon-moon,
-.theme-toggle[aria-pressed="false"] .theme-icon-sun {
-  display: none;
-}
-
+/* Light, Dark or Device: the last row of the menu. */
 .theme-choice {
   display: flex;
   flex-wrap: wrap;
@@ -562,43 +538,18 @@ a:hover {
   display: none !important;
 }
 
-/* Search: a magnifier button beside the menu button and a drop-down panel (js/search.js).
-   Desktop: about 560px under the header, right-aligned. Phone: full width under the header. */
+/* Search: a box at the top of the menu (js/nav.js). While it holds words the results (js/search.js) replace the
+   links, and the menu widens to fit them. */
 .site-search {
-  margin-left: auto;
+  padding: 0.35rem;
 }
 
-.site-search + .nav {
-  margin-left: 0;
-}
-
-.search-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  padding: 0;
-  color: var(--ink);
-  background: transparent;
-  border: 1px solid var(--rule);
-  cursor: pointer;
-}
-
-.search-toggle:hover,
-.search-toggle[aria-expanded="true"] {
-  background: var(--paper-2);
-}
-
-.search-panel {
-  position: absolute;
-  top: 100%;
-  right: 1.25rem;
+.nav-panel.searching {
   width: min(35rem, calc(100vw - 2rem));
-  padding: 0.5rem;
-  background: var(--card);
-  border: 1px solid var(--rule);
-  box-shadow: var(--shadow);
+}
+
+.nav-panel.searching > :not(.site-search) {
+  display: none;
 }
 
 .search-input {
@@ -613,7 +564,6 @@ a:hover {
   border: 1px solid var(--rule);
 }
 
-.search-hint,
 .search-try,
 .search-empty {
   margin: 0.6rem 0.3rem 0.3rem;
@@ -639,6 +589,14 @@ a:hover {
   border-color: var(--ink);
 }
 
+.search-empty a {
+  padding: 0;
+  border: 0;
+  color: var(--link);
+  font-size: inherit;
+  text-decoration: underline;
+}
+
 .search-results {
   max-height: min(24rem, 60vh);
   margin: 0.4rem 0 0;
@@ -660,6 +618,7 @@ a:hover {
   min-height: 2.75rem;
   padding: 0.35rem 0.6rem;
   color: var(--ink);
+  font-weight: 400;
   text-decoration: none;
   border-left: 3px solid transparent;
 }
@@ -789,15 +748,6 @@ a:hover {
 
   .nav-panel {
     right: 1rem;
-  }
-
-  /* Phone: the search field spans the header's full width. */
-  .search-panel {
-    left: 0;
-    right: 0;
-    width: auto;
-    border-left: 0;
-    border-right: 0;
   }
 
   .search-results {

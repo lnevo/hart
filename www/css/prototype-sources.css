@@ -154,7 +154,7 @@
   .source-page .brand { min-width: 0; flex: 1; overflow-wrap: anywhere; }
   .source-page .sections { flex: 0 0 100%; min-width: 0; }
   .source-page .sections a { min-width: 0; overflow-wrap: anywhere; font-size: clamp(.78rem, 3.45vw, .91rem); }
-  .source-page :is(.search-toggle, .nav-toggle, .theme-toggle, .crumb a, .site-footer a, .static-site-menu summary, .sections a, .nav-panel a, .theme-choice button) {
+  .source-page :is(.nav-toggle, .crumb a, .site-footer a, .static-site-menu summary, .sections a, .nav-panel a, .theme-choice button) {
     min-height: 44px;
     min-width: 44px;
   }

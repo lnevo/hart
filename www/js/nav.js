@@ -66,42 +66,26 @@
     return null;
   }
 
-  // Search button and its panel; js/search.js fills the results when the panel first opens.
+  // The search box at the top of the menu; js/search.js fills the results when the box first gets focus.
   // The build marks every page with <meta name="hart-search"> when it writes search-index.json, so
-  // pages served from the source tree (no index) show no search button.
+  // pages served from the source tree (no index) show no search box.
   function searchHtml() {
     if (!document.querySelector('meta[name="hart-search"]')) return "";
     return (
       '<div class="site-search">' +
-      '<button type="button" class="search-toggle" aria-expanded="false" aria-controls="site-search-panel" aria-label="Search">' +
-      '<svg class="nav-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">' +
-      '<circle cx="10.5" cy="10.5" r="5.5"/><path d="M15 15l5 5"/></svg></button>' +
-      '<div class="search-panel" id="site-search-panel" hidden>' +
-      '<input type="text" class="search-input" role="combobox" aria-label="Search the site" ' +
+      '<input type="text" class="search-input" role="combobox" aria-label="Search the site" aria-keyshortcuts="/" ' +
       'aria-expanded="false" aria-controls="site-search-results" aria-autocomplete="list" ' +
       'autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Search the site">' +
-      '<p class="search-hint small muted">Type to search pages. Press / anywhere to start.</p>' +
       '<p class="search-empty small" hidden></p>' +
       '<ul class="search-results" id="site-search-results" role="listbox" aria-label="Search results"></ul>' +
       '<button type="button" class="search-more" hidden></button>' +
       '<div class="search-status" role="status" aria-live="polite"></div>' +
-      "</div></div>"
+      "</div>"
     );
   }
 
-  // Light or dark (js/theme.js, loaded in <head>; without it the controls are left out). The header button switches
-  // between the two; the menu's Colors row adds Device, which follows the device's setting.
-  function themeButtonHtml() {
-    if (!window.HARTTheme || !window.HARTTheme.shown) return "";
-    return (
-      '<button type="button" class="theme-toggle" aria-pressed="false" aria-label="Dark mode">' +
-      '<svg class="nav-icon theme-icon-sun" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">' +
-      '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>' +
-      '<svg class="nav-icon theme-icon-moon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">' +
-      '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>'
-    );
-  }
-
+  // Light or dark: the menu's Colors row (js/theme.js, loaded in <head>; without it the row is left out).
+  // Device follows the device's setting.
   function themeChoiceHtml() {
     if (!window.HARTTheme || !window.HARTTheme.live) return "";
     return (
@@ -115,21 +99,14 @@
 
   function mountTheme(header) {
     var T = window.HARTTheme;
-    var toggle = header.querySelector(".theme-toggle");
-    if (!T || !toggle) return;
     var choices = header.querySelectorAll("[data-theme-choice]");
+    if (!T || !choices.length) return;
     function sync() {
-      var dark = T.effective() === "dark";
-      toggle.setAttribute("aria-pressed", dark ? "true" : "false");
-      toggle.title = dark ? "Dark colors on. Switch to light." : "Light colors on. Switch to dark.";
       var chosen = T.choice();
       for (var i = 0; i < choices.length; i++) {
         choices[i].setAttribute("aria-pressed", choices[i].getAttribute("data-theme-choice") === chosen ? "true" : "false");
       }
     }
-    toggle.addEventListener("click", function () {
-      T.set(T.effective() === "dark" ? "light" : "dark");
-    });
     for (var i = 0; i < choices.length; i++) {
       choices[i].addEventListener("click", function (ev) {
         T.set(ev.currentTarget.getAttribute("data-theme-choice"));
@@ -186,15 +163,14 @@
           : item === section ? ' aria-current="true"' : "";
         return '<a href="' + b + esc(item.href) + '"' + current + '>' + esc(item.label) + '</a>';
       }).join("") + '</nav>' : "") +
-      searchHtml() +
       '<nav class="nav" aria-label="Primary">' +
-      themeButtonHtml() +
       '<button type="button" class="nav-toggle" aria-expanded="false" aria-controls="site-menu" aria-label="Menu">' +
         '<svg class="nav-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">' +
         '<path class="nav-icon-bars" d="M4 7h16M4 12h16M4 17h16"/>' +
         '<path class="nav-icon-close" d="M8 8l8 8M16 8l-8 8"/>' +
         '</svg></button>' +
       '<div class="nav-panel" id="site-menu" hidden>' +
+      searchHtml() +
       links +
       eng +
       themeChoiceHtml() +
@@ -255,13 +231,17 @@
     if (window.HARTA11y) window.HARTA11y.tabs(list);
   }
 
-  // One drop-down menu at every width (owner, 2026-11-28). Closes on Escape (focus back to the
-  // button), on a click outside, on choosing a link, and when focus Tabs out of the menu.
+  // One drop-down menu at every width (owner, 2026-11-28), with the search box at its top (owner, 2027-01-01).
+  // Closes on Escape (focus back to the button), on a click outside, on choosing a link, and when focus Tabs
+  // out of the menu.
   function mountMenu(header) {
     var btn = header.querySelector(".nav-toggle");
     var panel = header.querySelector(".nav-panel");
     if (!btn || !panel) return;
+    var nav = btn.parentNode;
+    var search = mountSearch(panel, function () { setOpen(true); });
     function setOpen(open) {
+      if (open && panel.hidden && search) search.clear(); // a fresh menu shows its links, not the last search
       panel.hidden = !open;
       btn.setAttribute("aria-expanded", open ? "true" : "false");
     }
@@ -272,7 +252,8 @@
       if (e.target.closest && e.target.closest("a")) setOpen(false);
     });
     document.addEventListener("click", function (e) {
-      if (!panel.hidden && !btn.parentNode.contains(e.target)) setOpen(false);
+      // why: composedPath still holds the menu when the click redrew the list and removed its target ("Show all")
+      if (!panel.hidden && e.composedPath().indexOf(nav) === -1) setOpen(false);
     });
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape" && !panel.hidden) {
@@ -280,30 +261,28 @@
         btn.focus();
       }
     });
-    btn.parentNode.addEventListener("focusout", function (e) {
-      if (!panel.hidden && e.relatedTarget && !btn.parentNode.contains(e.relatedTarget)) setOpen(false);
+    nav.addEventListener("focusout", function (e) {
+      if (!panel.hidden && e.relatedTarget && !nav.contains(e.relatedTarget)) setOpen(false);
     });
   }
 
-  // Search drop-down. Closes like the menu: Escape (focus back to the button) and a click outside.
-  // js/search.js is fetched on first open, and "/" opens the panel when no field has focus.
+  // Search in the menu: while the box holds words, the results take the place of the links.
+  // js/search.js is fetched when the box first gets focus, and "/" opens the menu at the box when no field has focus.
   var searchLoad = null;
   var openSearchFn = null;
-  function mountSearch(header) {
-    var btn = header.querySelector(".search-toggle");
-    var wrap = header.querySelector(".site-search");
-    var panel = header.querySelector(".search-panel");
-    var input = header.querySelector(".search-input");
-    var menuBtn = header.querySelector(".nav-toggle");
-    var menu = header.querySelector(".nav-panel");
-    if (!btn || !panel || !input) return; // no index on this host: openSearch stays null and links fall through
-    // For links elsewhere on a page (the 404 page): open the panel as "/" does, optionally with words typed in.
+  function mountSearch(panel, openMenu) {
+    var box = panel.querySelector(".site-search");
+    if (!box) return null; // no index on this host: openSearch stays null and links fall through
+    var input = box.querySelector(".search-input");
+    function fill(q) {
+      input.value = q;
+      input.dispatchEvent(new Event("input"));
+    }
+    // For links elsewhere on a page (the 404 page): open the search as "/" does, optionally with words typed in.
     openSearchFn = function (q) {
-      setOpen(true);
-      if (q) {
-        input.value = q;
-        input.dispatchEvent(new Event("input"));
-      }
+      openMenu();
+      input.focus();
+      if (q) fill(q);
     };
     function load() {
       if (searchLoad) return;
@@ -316,49 +295,30 @@
         document.head.appendChild(s);
       }).then(
         function () {
-          window.HARTSearch.attach(panel, base());
+          window.HARTSearch.attach(box, base());
         },
         function () {
           console.warn("Search unavailable: js/search.js did not load");
           input.disabled = true;
-          panel.querySelector(".search-hint").textContent = "Search unavailable";
+          input.value = "";
+          input.placeholder = "Search unavailable";
+          panel.classList.remove("searching");
         }
       );
     }
-    function setOpen(open) {
-      panel.hidden = !open;
-      btn.setAttribute("aria-expanded", open ? "true" : "false");
-      if (!open) return;
-      // One drop-down at a time.
-      if (menu && !menu.hidden) {
-        menu.hidden = true;
-        menuBtn.setAttribute("aria-expanded", "false");
-      }
-      load();
-      input.focus();
-    }
-    btn.addEventListener("click", function () {
-      setOpen(panel.hidden);
-    });
-    document.addEventListener("click", function (e) {
-      if (!panel.hidden && !wrap.contains(e.target)) setOpen(false);
+    input.addEventListener("focus", load);
+    input.addEventListener("input", function () {
+      panel.classList.toggle("searching", !!input.value.trim());
     });
     document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && !panel.hidden) {
-        setOpen(false);
-        btn.focus();
-        return;
-      }
       if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
       var t = e.target;
       var tag = t && t.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (t && t.isContentEditable)) return;
       e.preventDefault();
-      setOpen(true);
+      openSearchFn();
     });
-    wrap.addEventListener("focusout", function (e) {
-      if (!panel.hidden && e.relatedTarget && !wrap.contains(e.relatedTarget)) setOpen(false);
-    });
+    return { clear: function () { if (input.value) fill(""); } };
   }
 
   // Small "Section ›" trail above a child page's title so visitors can get back to the hub.
@@ -582,7 +542,6 @@
       header.innerHTML = headerHtml(site, pageId, header.hasAttribute("data-section-nav"));
       mountMenu(header);
       mountTheme(header);
-      mountSearch(header);
       mountAdminLink(header);
     }
     mountSkipTarget();
@@ -642,7 +601,8 @@
     isLocal: isLocal,
     trapTab: trapTab,
     openSearch: function (q) {
-      if (openSearchFn) openSearchFn(q);
+      // why: after the click that asked for it, which would otherwise count as a click outside and close the menu
+      if (openSearchFn) setTimeout(openSearchFn, 0, q);
       return !!openSearchFn;
     },
   };
