@@ -19,6 +19,7 @@ from ship_base import ShipError, events_run, gh, git, paths, run, say  # noqa: E
 import job_record  # noqa: E402
 import merge_stops  # noqa: E402
 import portal_inputs  # noqa: E402
+import pr_check  # noqa: E402
 import ship_locks  # noqa: E402
 import ship_rows  # noqa: E402
 import ship_tidy  # noqa: E402
@@ -111,14 +112,8 @@ def held(pr: dict) -> bool:
 
 
 def check_state(pr: dict) -> tuple[str, str]:
-    runs = [r for r in pr.get("statusCheckRollup") or [] if r.get("name") == "check"]
-
-    def order(run: dict) -> tuple[bool, str]:
-        pending = str(run.get("status")).upper() != "COMPLETED"  # why: its times may be empty or 0001-01-01
-        return pending, str(run.get("startedAt") or "")
-
-    newest = max(runs, key=order, default={})
-    return str(newest.get("status") or "").upper(), str(newest.get("conclusion") or "").upper()
+    run = pr_check.newest(pr.get("statusCheckRollup"))
+    return str(run.get("status") or "").upper(), str(run.get("conclusion") or "").upper()
 
 
 def main_runs(repo: Path, *extra: str, strict: bool = False) -> list[dict]:
@@ -628,7 +623,7 @@ def await_merge(repo: Path, number: int) -> tuple[dict, int, str]:
         off = off + 1 if pr["state"] == "OPEN" and not pr.get("autoMergeRequest") else 0
         why = (
             "it is closed" if pr["state"] == "CLOSED" else "auto-merge is off" if off >= 2
-            else f"its check ended {conclusion}" if conclusion in ("FAILURE", "TIMED_OUT") else ""
+            else f"its check ended {conclusion}" if conclusion in pr_check.FAILING else ""
         )  # fmt: skip
         if why:
             return pr, 1, f"nothing merged: {why}" + (f"; {stray}: run make land again" if stray else "")

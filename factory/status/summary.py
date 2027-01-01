@@ -8,6 +8,7 @@ from datetime import datetime
 from typing import Any, Literal, TypedDict
 
 import cards_read
+import pr_check
 import work_check
 
 SCHEMA = 1
@@ -17,8 +18,6 @@ UNFINISHED = ("running", "blocked", "review", "queued")
 QUESTION_HEADINGS = re.compile(r"^##+\s+(?:waiting on the owner|questions for the owner|open for the owner)\s*$", re.I)
 NOT_PROSE = re.compile(r"(#|-|\||\*|>|Status:|Claimed:|ETA:|Goal:)")
 BULLET = re.compile(r"^(?:-|\d+\.)\s+")
-CHECK_FAILED = {"FAILURE", "ERROR", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE"}
-CHECK_PASSED = {"SUCCESS", "NEUTRAL", "SKIPPED"}
 # why: check.yml's job "check" is the required status check; another failed check only warns
 REQUIRED_CHECK = "check"
 Trend = Literal["up", "down", "flat", "first"]
@@ -92,35 +91,13 @@ def owner_questions(text: str) -> list[str]:
     return out
 
 
-def check_word(c: dict[str, Any]) -> str:
-    if c.get("__typename") == "StatusContext":
-        return str(c.get("state") or "PENDING").upper()
-    if str(c.get("status") or "").upper() != "COMPLETED":
-        return "PENDING"
-    return str(c.get("conclusion") or "").upper()
-
-
-def check_name(c: dict[str, Any]) -> str:
-    return str(c.get("name") or c.get("context") or "")
-
-
 def checks_state(rollup: list[dict[str, Any]] | None) -> Literal["fail", "pending", "pass", ""]:
-    if not rollup:
-        return ""
-    words = {check_word(c) for c in rollup if check_name(c) == REQUIRED_CHECK}
-    if words & CHECK_FAILED:
-        return "fail"
-    return "pending" if not words or words - CHECK_PASSED else "pass"
+    return pr_check.state(rollup) if rollup else ""
 
 
 def checks_warned(rollup: list[dict[str, Any]] | None) -> list[str]:
-    return sorted(
-        {
-            check_name(c) or "unnamed"
-            for c in rollup or []
-            if check_name(c) != REQUIRED_CHECK and check_word(c) in CHECK_FAILED
-        }
-    )
+    failed = (r for r in rollup or [] if pr_check.ending(r) in pr_check.FAILING)
+    return sorted({pr_check.name(r) or "unnamed" for r in failed if pr_check.name(r) != pr_check.REQUIRED})
 
 
 def main_state(main: dict[str, Any] | None) -> dict[str, Any]:

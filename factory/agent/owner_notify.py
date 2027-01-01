@@ -7,6 +7,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 from collections.abc import Iterable, Mapping
 from datetime import datetime, timedelta
@@ -21,6 +22,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/agent", "factory", "factory/status", root=hartlib.root.find_root(__file__))
 import events  # noqa: E402
 import merge_stops  # noqa: E402
+from hartlib.core.paths import main_checkout  # noqa: E402
 from context_monitor import write_text_atomic  # noqa: E402
 
 SEEN_DAYS = 7
@@ -164,6 +166,18 @@ def resolved_file(shown: Path | None = None) -> Path:
     return shown_file("x", shown).parent.with_name("resolved")
 
 
+def deployed_since(sha: str, at: datetime | None, main: Path) -> bool:
+    """Whether a website deploy that holds commit `sha` finished after `at`, by the deploy's own record."""
+    try:
+        last = json.loads((main / ".deploy-manifest.json").read_text(encoding="utf-8"))["deploy"]
+        if at is None or datetime.fromisoformat(last["finished"].replace("Z", "+00:00")) <= at:
+            return False
+        asked = ["git", "-C", str(main), "merge-base", "--is-ancestor", sha, last["commit"]]
+        return subprocess.run(asked, capture_output=True, timeout=5).returncode == 0
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError):
+        return False
+
+
 def still_holds(ev: Mapping[str, Any], stamp: Path, now: datetime) -> bool:
     key, trigger = str(ev.get("key") or ""), ev.get("trigger")
     if trigger == "portal-stale":
@@ -171,6 +185,8 @@ def still_holds(ev: Mapping[str, Any], stamp: Path, now: datetime) -> bool:
         now_stamp = read_stamp(stamp)
         # why: an unreadable stamp cannot clear the alarm; a newer build or a fresh one does
         return now_stamp is None or (now_stamp["built"] == built and stale(now_stamp, now))
+    if trigger == SITE_FAILED:
+        return not deployed_since(key.rpartition(":")[2], events_at(ev), main_checkout())
     # why: api-balance-old needs a TOML reader; its text says when it was seen
     return True
 

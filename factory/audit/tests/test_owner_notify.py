@@ -65,6 +65,17 @@ class SessionLines(unittest.TestCase):
         self.assertEqual(self.lines("s1"), [], "the same session is not told twice")
         self.assertEqual(self.lines("s2")[1:], [text], "another session is told once too")
 
+    def test_a_failed_site_deploy_is_dropped_once_a_later_deploy_holds_its_commit(self) -> None:
+        fields = {"trigger": N.SITE_FAILED, "key": f"{N.SITE_FAILED}:{'a' * 40}"}
+        events.append("notice", "failed", at=NOW - timedelta(hours=1), folder=self.folder, **fields)
+        main = self.stops.parent
+        with mock.patch.object(N, "main_checkout", return_value=main), mock.patch.object(N.subprocess, "run") as git:
+            git.return_value.returncode = 0
+            for finished, shown in ((NOW - timedelta(hours=2), True), (NOW, False)):
+                record = {"deploy": {"commit": "b" * 40, "finished": finished.isoformat()}}
+                (main / ".deploy-manifest.json").write_text(json.dumps(record))
+                self.assertEqual(bool(self.lines(f"s{shown}")), shown)
+
     def test_only_what_the_bell_has_open_is_shown(self) -> None:
         stop = {"id": "codeql-42", "what": "CodeQL: x", "at": NOW.isoformat(), "ended": "", "url": "https://e/42"}
         self.stops.write_text(json.dumps({"at": NOW.timestamp(), "stops": [stop]}))

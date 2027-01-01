@@ -20,7 +20,7 @@ A deploy to the Pi or Windows ships `origin/main` itself: it fetches `origin/mai
 
 ## G0c: main is red
 
-A deploy or `--dry-run` to the Pi or Windows stops before any ssh when the commit's push run of `check.yml` on main ended failure, cancelled or timed out (owner 2026-11-27): `STOP: main is red: ... (<run URL>). Fix forward or revert first`. A run still going, no push run for the commit yet, another ending or a GitHub error (gh missing, logged out, a timeout, an odd answer) do not block, and a pass goes on; the gate prints a `main red check:` line saying which, naming the error. `--check-only`, `--stage-only`, a Mac-only run and a redeploy do not ask. `python3 tools/hosts/deploy/ci_pass.py --main-red --commit $(git rev-parse HEAD)` shows the answer without deploying. The website deploy has the same check before its build and upload.
+A deploy or `--dry-run` to the Pi or Windows stops before any ssh when the commit's push run of `check.yml` on main ended failure, cancelled, timed out, startup failure or action required, the endings that also stop merges (owner 2026-11-27): `STOP: main is red: ... (<run URL>). Fix forward or revert first`. A run still going, no push run for the commit yet, another ending or a GitHub error (gh missing, logged out, a timeout, an odd answer) do not block, and a pass goes on; the gate prints a `main red check:` line saying which, naming the error. `--check-only`, `--stage-only`, a Mac-only run and a redeploy do not ask. `python3 tools/hosts/deploy/ci_pass.py --main-red --commit $(git rev-parse HEAD)` shows the answer without deploying. The website deploy has the same check before its build and upload.
 
 When to wait for a run still going (the owner's choice, `tools/hosts/deploy/ci_wait.py`):
 

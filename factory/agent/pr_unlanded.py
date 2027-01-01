@@ -18,12 +18,13 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent", "factory/repo")
+hartlib.root.use("factory/agent", "factory/repo", "factory/status")
 import decisions  # noqa: E402
 import events  # noqa: E402
 import job_record  # noqa: E402
 import session_registry  # noqa: E402
-from pr_owner import FAILING, Run, landing, run_cmd  # noqa: E402
+import pr_check  # noqa: E402
+from pr_owner import Run, landing, run_cmd  # noqa: E402
 
 SWEEP_GH_TIMEOUT = 8
 BRANCH_PREFIXES = ("agent/claude/", "worktree-agent-")
@@ -94,14 +95,10 @@ def open_question(pr: Mapping[str, Any], known: Facts) -> str:
 
 
 def check_wait(rollup: Any) -> str:
-    runs = [r for r in rollup or [] if isinstance(r, Mapping)]
-    checks = [r for r in runs if r.get("name") == "check"]
-    newest = max(checks, key=lambda r: str(r.get("completedAt") or r.get("startedAt") or ""), default={})
-    if newest.get("conclusion") == "SUCCESS":
-        return ""
-    if newest.get("conclusion") not in FAILING:
-        return "its check, not finished yet"
-    red = {str(r.get("name")) for r in runs if r.get("conclusion") in FAILING and r.get("name") != "check"}
+    state = pr_check.state(rollup)
+    if state != "fail":
+        return "" if state == "pass" else "its check, not finished yet"
+    red = {pr_check.name(r) for r in rollup if pr_check.ending(r) in pr_check.FAILING} - {pr_check.REQUIRED}
     return f"a red check ({', '.join(sorted(red)) or 'check'})"
 
 
