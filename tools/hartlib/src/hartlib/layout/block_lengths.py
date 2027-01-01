@@ -35,6 +35,7 @@ from pathlib import Path
 from collections.abc import Container, Iterable, Mapping
 from typing import NamedTuple
 
+from . import device_read
 from . import level_devices
 from . import paths
 from ..core.errors import FactsError
@@ -186,10 +187,8 @@ def plan_blocks(path: Path = PLAN, files: Files | Path | str | None = None) -> d
     the device master (`files`, default the one beside `path`, else the repo's). FactsError on a row whose (level,
     id) is no block of the device master (the owner moves its length to the new id, or plan_lengths.py drops it), or
     two rows whose blocks have the same user name."""
-    from . import devices
-
     rows = read_plan(path)
-    master = devices.load(_files_beside(path) if files is None else files)
+    master = device_read.load(_files_beside(path) if files is None else files)
     blocks = {(r.level_cell, r.id): r for r in master if r.level is not None and r.layer == "block"}
     detectors: dict[tuple[str, str], MasterRow] = {}
     for r in master:

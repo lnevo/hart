@@ -40,7 +40,7 @@ from pathlib import Path
 from collections.abc import Iterator, Mapping, Sequence
 from typing import Any, Literal, NamedTuple, cast, get_args
 
-from . import level_masts, levels
+from . import device_read, level_masts, levels
 from . import paths
 
 from . import layer_files, lcos_nodes, permanent_numbers
@@ -232,9 +232,7 @@ def os_block_name(
         )
     if m.group("corner"):
         if names is None:
-            from . import devices
-
-            names = devices.user_names()
+            names = device_read.user_names()
         name = names.get((level, ident))
         if name is None:
             raise HandListError(f"block {ident}: no level {level} OS block of the device master has this id")
@@ -354,9 +352,7 @@ def resolve_stop(token: str, names: Mapping[tuple[str, str], str] | None, where:
             )
         return token
     if names is None:
-        from . import devices
-
-        names = devices.user_names()
+        names = device_read.user_names()
     hit = next((names[(lv, track)] for lv in levels.ALL_TEXTS if (lv, track) in names), None)
     if hit is None:
         raise HandListError(
@@ -393,9 +389,7 @@ def read_main_lines(
     if not mine:
         raise HandListError(f"{path.name} has no main line on sheet {sheet}")
     if names is None and any("block:" in r[c] for r in mine for c in STOP_CELLS):
-        from . import devices
-
-        names = devices.user_names()
+        names = device_read.user_names()
     for n, r in enumerate(rows, 2):
         if r["sheet"] != sheet:
             continue
@@ -697,9 +691,7 @@ def read_mast_cells(data: Path = DATA) -> list[MastCell]:
 
 
 def _named_masts(path: Path, rows: Sequence[dict[str, str]]) -> Iterator[tuple[int, dict[str, str]]]:
-    from . import devices
-
-    names = devices.user_names()
+    names = device_read.user_names()
     for line, row in permanent_numbers.filled_rows(path, enumerate(rows, 2)):
         yield line, {**row, "mast": names.get(("1", row["mast"]), row["mast"])}
 
