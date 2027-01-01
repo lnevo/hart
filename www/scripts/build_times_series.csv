@@ -1,6 +1,8 @@
 id,source,label,ci_job,runner,step,extra
 ci-pr,CI,"PR checks (CI wall, pull request runs)",,,,
 ci-time,CI and local log,"CI time (final make ready + GitHub checks, per landed PR)",,,,
+change-whole,CI and local log,"One change in all: every run on the Mac, GitHub's checks, and what follows the merge",,,,
+hand-tests,local log,"Make test outside make ready, start to end (passed)",,,,
 landing,CI,"Landing, PR opened to merged",,,,
 ci-main,CI,"CI wall, main pushes",,,,
 ci-shard-1,CI,CI test group 1,,,,

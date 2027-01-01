@@ -28,13 +28,14 @@ from build_times_runs import runs_block  # noqa: E402
 from build_times_series import SERIES, Series  # noqa: E402
 from build_times_util import iso  # noqa: E402
 from build_times_waits import land_dir, land_runs, wait_points  # noqa: E402
+from build_times_whole import whole_series  # noqa: E402
 
 OUT = hartlib.root.REPO_ROOT / "www" / "admin" / "data" / "build-times.json"
 # why: series computed from the log on every build: a point of an earlier feed inside the log's window is replaced by the rebuilt one, a point older than the log's first row (the log keeps 30 days) stays
-REBUILT = ("docs-checks", "panels-warm", "panels-cold")
+REBUILT = ("docs-checks", "panels-warm", "panels-cold", "change-whole", "hand-tests")
 # why: how many of a point's first values say it is the same point, 2 (time and seconds) where not listed. The first four's
 # why: old points held waits; a rebuilt point replaces the one at its time. A wait needs its kind too
-SAME_POINT = {"ready-total": 1, "ready-tests": 1, "ready-attempts": 1, "ci-time": 1, "waits": 3}
+SAME_POINT = {"ready-total": 1, "ready-tests": 1, "ready-attempts": 1, "ci-time": 1, "change-whole": 1, "waits": 3}
 # why: a series whose size depends on what the change touched; compare per test, not in total
 SCOPE = {"ready-tests": "affected"}
 PATHS = ("full", "docs", "light")
@@ -111,6 +112,7 @@ def build(previous: dict, days: int, github: bool, log: Path | None, land: Path 
         prs = landing.closed_prs(github_checks.gh, github_checks.REPO, checks.runs, cache)
         heads = landing.pr_heads(landed, prs, cache)
 
+    earlier = {entry["id"]: entry for entry in previous.get("series", [])}
     fresh = {
         **checks.series,
         **ready_series(ready),
@@ -125,8 +127,10 @@ def build(previous: dict, days: int, github: bool, log: Path | None, land: Path 
         "land-total": lands,
         "landing": landing.landing_series(prs, checks.read),
     }
+    # why: the landings GitHub no longer lists are in the earlier feed
+    landings = merge(earlier.get("landing", {}).get("points", []), fresh["landing"])
+    fresh |= whole_series(by, ready, landings, datetime.now(UTC))
     cpu = ready_cpu(ready) | local.local_cpu(by, panels)
-    earlier = {entry["id"]: entry for entry in previous.get("series", [])}
     hosts = host_index(rows)
     log_from = rows[0].stamp if rows else ""
     entries = [

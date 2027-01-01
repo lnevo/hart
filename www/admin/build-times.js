@@ -106,11 +106,10 @@
   /* The parts of a landing in which a GitHub computer is working on the change; the others are waiting. */
   const WORK_PARTS = ["plan", "schematic_warm", "group", "docs", "gate"];
 
-  /* Working time per landed change: its ci-time point (last Mac run, waits already left out) with the GitHub time cut to
-     the working parts of its landing. "work-time" is [time, seconds, path, cache]; "ci-pr-work" is the GitHub side of the
-     full-path runs, also by cache state. A change with no landing split is in neither. */
+  /* GitHub's working time on a landed change that took the full path, also by cache state: [time, seconds, path, cache],
+     from the working parts of its landing. A change with no landing split is left out. */
   function workSeries(id) {
-    const found = /^(work-time|ci-pr-work)(?:-(warm|cold))?$/.exec(id);
+    const found = /^ci-pr-work(?:-(warm|cold))?$/.exec(id);
     const ci = found && rawSeries("ci-time"), landed = found && rawSeries("landing");
     if (!ci || !landed) return null;
     const github = new Map();
@@ -118,15 +117,14 @@
       const parts = WORK_PARTS.map(k => (p[3] || {})[k]).filter(v => typeof v === "number");
       if (parts.length) github.set(p[2], parts.reduce((a, b) => a + b, 0));
     });
-    const whole = found[1] === "work-time";
-    const points = ci.points.filter(p => github.has(p[6]) && typeof p[4] === "number" && (whole || p[2] === "full") && (!found[2] || p[3] === found[2]))
-      .map(p => [p[0], (whole ? p[4] : 0) + github.get(p[6]), p[2], p[3]]);
-    return { id, source: ci.source, label: whole ? "Working time per change" : "PR checks, working time (GitHub)", points };
+    const points = ci.points.filter(p => github.has(p[6]) && p[2] === "full" && (!found[1] || p[3] === found[1]))
+      .map(p => [p[0], github.get(p[6]), p[2], p[3]]);
+    return { id, source: ci.source, label: "PR checks, working time (GitHub)", points };
   }
 
   /* A series id, or one of the two path series made from ci-pr: ci-pr-full and ci-pr-docs (docs and light). */
   function series(id) {
-    if (/^(work-time|ci-pr-work)\b/.test(id)) return workSeries(id);
+    if (/^ci-pr-work\b/.test(id)) return workSeries(id);
     /* ci-pr-full by the cache state its run was tagged with (point value 4): "ci-pr-full-warm" and "ci-pr-full-cold". */
     const mode = /^ci-pr-full-(warm|cold)$/.exec(id);
     if (mode) {
@@ -376,6 +374,27 @@
     return { label: m.short, value, arrow };
   }
 
+  /* The parts of a whole change (feed series "change-whole", www/scripts/build_times_whole.py), by the stages table's groups. */
+  const WHOLE_GROUPS = { making: ["static", "panels", "tests"], send: ["send"], github: ["github"], after: ["main", "golden", "site"] };
+  /* What one change took in all over a [from, to] window in ms, or its newest changes: {secs, n, panels, without, live, groups},
+     each a {secs, n} or null with no change there. secs is the middle change's own total (the lower of two). making counts only
+     the changes that ran something in it; the other groups count every change. */
+  function whole(win, last) {
+    const s = series("change-whole");
+    const pts = !s || !win ? [] : last ? newestOf(s.points, last) : inside(s, win);
+    const mid = v => (v.length ? { secs: v.sort((a, b) => a - b)[(v.length - 1) >> 1], n: v.length } : null);
+    const all = mid(pts.map(p => p[1]));
+    if (!all) return null;
+    const sums = keys => pts.map(p => keys.filter(k => k in p[3]).reduce((t, k) => t + p[3][k], 0));
+    const groups = Object.fromEntries(Object.entries(WHOLE_GROUPS).map(([id, keys]) => [id, mid(id === "making" ? sums(keys).filter(x => x > 0) : sums(keys))]));
+    return Object.assign(all, {
+      groups, panels: mid(pts.filter(p => "panels" in p[3]).map(p => p[1])), without: mid(pts.filter(p => !("panels" in p[3])).map(p => p[1])),
+      live: mid(pts.filter(p => "live" in p[3]).map(p => p[3].live))
+    });
+  }
+  /* When the record of whole changes begins (ms), or null. */
+  const wholeSince = () => { const s = series("change-whole"); return s ? Date.parse(s.points[0][0]) : null; };
+
   /* Splits series ids into those with at least one point in the range and those with none. */
   function recorded(ids, rangeId, now) {
     const have = [], missing = [];
@@ -584,7 +603,7 @@
 
   window.HartBuildTimes = {
     GOLDEN_STEPS, goldenSteps, RANGES, RANGE_WORDS, DEFAULT_RANGE, ROWS, MIN_N, CHECKS_CHANGE, setRange, range: () => state.range, windowOf, bestOf, load, series, stat, steps, newestOf, cpuStat, measures, line, wall, sec, prSplit, recorded, outcomes, rows, event, fmt, dateLabel,
-    MARKS, WORK_PARTS, figure, landMerges, landing, BASE_LABEL, MAIN_MIXED, mainStopped, span, spread, dailySpread, comparisons,
+    MARKS, WORK_PARTS, figure, landMerges, landing, whole, wholeSince, BASE_LABEL, MAIN_MIXED, mainStopped, span, spread, dailySpread, comparisons,
     feed: () => state.feed,
     onLoad: fn => { state.listeners.push(fn); },
     ready: load()

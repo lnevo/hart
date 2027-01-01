@@ -1071,6 +1071,22 @@ function answerCard(title, now, was, counted, lines) {
   </article>`;
 }
 
+/* The card for the whole of one change: every step and every try, as its own total, and what a panel build adds. */
+function wholeCard(w) {
+  const now = BT.whole(w.now), since = BT.wholeSince();
+  /* An earlier span that the record does not cover is nothing to compare with. */
+  const was = w.was && since != null && w.was[0] >= since ? BT.whole(w.was) : null;
+  const kind = x => `${dur(x.secs)} (${x.n} ${x.n === 1 ? "change" : "changes"})`;
+  const split = !now ? "" : !now.panels || now.panels.n < BT.MIN_N ? `${now.panels ? "Too few" : "No"} changes with a panel build to give a time for them.`
+    : `With a panel build: ${kind(now.panels)}.${now.without ? ` Without: ${kind(now.without)}.` : ""}`;
+  return answerCard("Computer working time for one change", now, was, "changes", [
+    split,
+    "Every run on the Mac for the change: file checks, panel builds, tests and every try at sending. Then GitHub's checks on the PR and on main, main's comparison copies, and the website build and upload. Waiting is left out, except inside GitHub's checks on main.",
+    state.waits && now && now.live ? `From the first try at sending to the website live, waiting included: ${dur(now.live.secs)}.` : "",
+    now && since != null && w.now[0] < since ? `Whole changes are recorded from ${dayLabel(since)}.` : ""
+  ].filter(Boolean));
+}
+
 function renderInstruments() {
   const el = document.getElementById("instruments"), retries = document.getElementById("retries");
   if (!BT.feed()) {
@@ -1084,9 +1100,7 @@ function renderInstruments() {
     const update = win => win && seriesFigure("deploy-site", win);
     const hosts = [["Pi computer", "deploy-pi"], ["Windows computer", "deploy-windows"], ["Pi and Windows together", "deploy-pi-win"]]
       .map(([name, id]) => [name, seriesFigure(id, w.now)]).filter(x => x[1]).map(([name, x]) => `${name}: ${dur(x.secs)} (${x.n} ${x.n === 1 ? "update" : "updates"})`);
-    el.innerHTML = answerCard("Computer working time for one change", seriesFigure("work-time", w.now), w.was && seriesFigure("work-time", w.was), "changes", [
-      "The Mac's checks, tests and build comparison before sending, the push, and GitHub's checks on the PR. Waiting is left out."
-    ]) + answerCard("Build and upload the website", update(w.now), update(w.was), "website updates", [
+    el.innerHTML = wholeCard(w) + answerCard("Build and upload the website", update(w.now), update(w.was), "website updates", [
       "From the start of the build to the end of the upload. The pause after the merge is left out.", ...hosts
     ]);
     renderRetries(retries);
@@ -1108,9 +1122,7 @@ function renderInstruments() {
     answerCard("Merged to website live", host(hostsNow), host(hostsWas), "website updates", [
       "Counts website updates that started within an hour of a merge.", ...others
     ]) +
-    answerCard("Computer working time for one change", seriesFigure("ci-time", w.now), w.was && seriesFigure("ci-time", w.was), "changes", [
-      "The last run on the Mac before sending plus GitHub's checks on the PR."
-    ]);
+    wholeCard(w);
   renderRetries(retries);
 }
 
@@ -1191,6 +1203,7 @@ function stationDefs(per) {
   return [
     { id: "static", mp: "Mac", name: "Quick file checks", what: "Short checks that the files agree with each other. An agent runs them on the Mac while making a change" + when, rows: [] },
     { id: "panels", mp: "Mac", name: "Build the panels", what: "Draws the schematic and the CATS dispatcher desks, and writes the signals and the JMRI tables, all from the plan. An agent runs it on the Mac when a change touches the panels, and the built files go in with the change", rows: [] },
+    { id: "tests", mp: "Mac", name: "Run the tests", what: "Tests an agent runs on the Mac while working on a change. The tests that run as part of sending it are counted there" + when, rows: [srow("Whole run", "Start to finish, every test in it passed.", since("hand-tests"))] },
     { id: "checks", mp: "Mac", name: "Checks before sending", what: "A few short checks the Mac runs before sending a change. GitHub runs the rest", rows: [] },
     { id: "unit", mp: "Mac", name: "Tests and build comparison", what: "Runs the tests the change touches. Builds what the change affects, such as the website or the wiring deck, and compares it with the same thing built from main", rows: [] },
     { id: "push", mp: "Mac", name: "Commit, push and open the PR", what: "Saves the change, brings in the latest main, sends it to GitHub and opens the PR" + when, rows: [
@@ -1258,16 +1271,17 @@ const lastWords = (x, last) => x.n === 1 ? `${last === 1 ? "newest run" : "one r
 /* The stages of a period's journey, each with where it runs, what it does, the group it opens, and the feed series its median comes from. "rest" is the make ready
    total less its checks and tests. The land stage runs from the PR opened to merged (BT.landing), so github and review run inside it. */
 const JOURNEY = [
-  { id: "static", group: "While making the change (not in the total)", mp: "Mac", name: "Quick file checks", does: "Checks that the files agree with each other.", series: "static-warm", out: true },
+  { id: "static", group: "While making the change (only when a change needs them)", sum: "making", mp: "Mac", name: "Quick file checks", does: "Checks that the files agree with each other.", series: "static-warm", out: true },
   { id: "panels", mp: "Mac", name: "Build the panels", does: "Draws the schematic and dispatcher desks, and writes the signals and JMRI tables, from the plan.", series: "panels-warm", out: true },
-  { id: "checks", group: "Sending the change", mp: "Mac", name: "Checks before sending", does: "A few short checks. GitHub runs the rest.", series: "ready-checks" },
+  { id: "tests", mp: "Mac", name: "Run the tests", does: "Tests an agent runs while working on the change, before sending it.", series: "hand-tests", out: true },
+  { id: "checks", group: "Sending the change", sum: "send", mp: "Mac", name: "Checks before sending", does: "A few short checks. GitHub runs the rest.", series: "ready-checks" },
   { id: "unit", mp: "Mac", name: "Tests and build comparison", does: "Runs the tests the change touches, and builds a trial copy of the website and documents to show what changed.", series: "ready-tests" },
   { id: "push", mp: "Mac", name: "Commit, push and open the PR", does: "Saves the change, sends it to GitHub and asks to merge it.", rest: true },
   { id: "wait", mp: "Mac", name: "Waiting for room on the Mac", does: "Held until the computer has room for it.", series: "ready-wait" },
-  { id: "github", group: "On GitHub", mp: "GitHub", name: "GitHub's checks on the PR", does: "Checks that the panels, tables and data match their sources, and the rules are kept.", series: "ci-pr-full" },
+  { id: "github", group: "On GitHub", sum: "github", mp: "GitHub", name: "GitHub's checks on the PR", does: "Checks that the panels, tables and data match their sources, and the rules are kept.", series: "ci-pr-full" },
   { id: "review", mp: "GitHub", name: "Review", does: "From the PR being opened to the order to merge it.", series: "review-time" },
   { id: "land", mp: "GitHub", name: "PR opened to merged", does: "The whole time on GitHub, with its checks and all waiting.", series: "landing" },
-  { id: "main", group: "After the merge (these start together)", mp: "GitHub", name: "GitHub's checks on main", does: "Checks main, unless the change already passed the same checks.", series: "ci-main-all", side: true },
+  { id: "main", group: "After the merge (these start together)", sum: "after", mp: "GitHub", name: "GitHub's checks on main", does: "Checks main, unless the change already passed the same checks.", series: "ci-main-all", side: true },
   { id: "golden", mp: "Mac", name: "Build main's comparison copies", does: "Keeps the website and documents built from main, ready to compare the next change with.", series: "golden-warm", kind: "built", side: true },
   { id: "deploy", mp: "Mac", name: "Build and upload the website", does: "Builds the site from main, checks its links and puts it live.", series: "deploy-site", side: true }
 ];
@@ -1317,7 +1331,7 @@ function periodRows(per) {
     if (s.id === "github") opened = t;
     /* With the waiting left out there is no merge stage, so what follows the merge starts where the checks end. */
     if (!state.waits && s.id === "main") merged = t;
-    const x = got[s.id], row = { kind: x ? "" : "none", mp: s.mp, name: s.id === "review" ? reviewName() : s.name, does: s.does, group: s.group, step: s.id, cmp: s.series, x, side: !!s.side, out: !!s.out, par: !!s.side, first: s.id === "main", few: nOf[s.id] > 0 };
+    const x = got[s.id], row = { kind: x ? "" : "none", mp: s.mp, name: s.id === "review" ? reviewName() : s.name, does: s.does, group: s.group, sum: s.sum, step: s.id, cmp: s.series, x, side: !!s.side, out: !!s.out, par: !!s.side, first: s.id === "main", few: nOf[s.id] > 0 };
     if (x) {
       row.l = Math.round(x.median);
       row.note = x.unmarked ? "every check run, cache use not recorded" : x.worked ? "worked out from the others" : x.whole ? "whole span, waiting included" : s.out ? "only when a change needs it" : "";
@@ -1345,7 +1359,7 @@ function comparator(periods) {
   return per.last || per.current ? null : { view: periodRows(currentPeriod()) };
 }
 
-/* An earlier period's two times. Computer time: the typical make ready run (net of waits) plus the typical GitHub checks run,
+/* An earlier period's two times. Last send and GitHub's checks: the typical make ready run (net of waits) plus the typical GitHub checks run,
    never the clock from opened to merged, which is waiting for the most part. Merged to live: per host, the deploy's end less
    the latest merge before it started. */
 function mergedToLive(from, to, last) {
@@ -1363,13 +1377,13 @@ function mergedToLive(from, to, last) {
     return { name, n: taken.length, median: taken.length ? taken[Math.floor((taken.length - 1) / 2)] : null, best: taken[0] };
   });
 }
-const FACTORY_IS = "Computer time is the typical run on the Mac before sending plus GitHub's typical checks on the PR. Waiting is left out where it was recorded.";
+const FACTORY_IS = "The last send is the typical run on the Mac that sent a change, plus GitHub's typical checks on the PR. Waiting is left out where it was recorded.";
 function factoryTime(view, last) {
   const parts = [["Mac", view.factory.mac], ["GitHub", view.factory.github]];
   const got = parts.filter(p => p[1]), gone = parts.filter(p => !p[1]).map(p => p[0]);
   const why = last ? "no runs recorded" : "fewer than " + BT.MIN_N + " runs";
-  if (!got.length) return `<small>Computer time</small><small>${why} on the Mac or on GitHub</small>`;
-  return `<small>Computer time</small><b>${mss(got.reduce((t, p) => t + Math.round(p[1].median), 0))}</b>` +
+  if (!got.length) return `<small>Last send and GitHub's checks</small><small>${why} on the Mac or on GitHub</small>`;
+  return `<small>Last send and GitHub's checks</small><b>${mss(got.reduce((t, p) => t + Math.round(p[1].median), 0))}</b>` +
     `<small>${got.map(p => `${p[0]} ${mss(p[1].median)} (${p[1].n} ${p[1].n === 1 ? "run" : "runs"})`).join(" + ")}</small>` +
     (gone.length ? `<small class="trace-partial">${gone[0]} not counted: ${why}</small>` : "");
 }
@@ -1429,6 +1443,13 @@ function renderTrace() {
   const cell = (c, t) => `<span class="ec-c ${c}" role="cell">${t}</span>`;
   const place = (r, endS) => endS > limit * 0.62 ? `right:calc(${pct(limit - r.s0)} + 9px)` : `left:calc(${pct(endS)} + 9px)`;
   let html = `<div class="ec-row ec-head${cols}" role="row"><span class="ec-c" role="columnheader">Where</span><span class="ec-c" role="columnheader">Stage</span><span class="ec-c ec-num" role="columnheader">Starts</span><span class="ec-c ec-num" role="columnheader">${one ? "Time" : "Typical"}</span>${per ? `<span class="ec-c ec-num" role="columnheader">Runs</span><span class="ec-c ec-num" role="columnheader">${cmp ? "Now" : ""}</span>` : ""}<div class="ec-track" role="columnheader">${ticks.map(t => `<span class="ec-axis" style="left:${pct(t)}">${t / 60}${t ? "" : " min"}</span>`).join("")}</div></div>`;
+  /* Each group's working time in one change, and the whole change under the last stage: from each change's own record. */
+  const all = BT.whole([per.from, per.to], per.last), told = all && (per.last || all.n >= BT.MIN_N) ? all : null;
+  const groupSum = id => {
+    const x = told && told.groups[id];
+    if (!x) return "";
+    return `<span class="ec-sum" role="cell">${id === "making" ? `<b>${mss(x.secs)}</b> in the ${x.n} of ${told.n} changes that ran these` : `<b>${mss(x.secs)}</b> in one change${id === "send" ? ", every try" : id === "after" ? ", added together" : ""}`}</span>`;
+  };
   rows.forEach(r => {
     const mine = per ? ovOf(r.step) : [];
     let bars = "", num = "";
@@ -1442,9 +1463,10 @@ function renderTrace() {
     mine.forEach(o => { bars += `<i class="ec-bar ec-ov" style="left:${pct(o.s0)};width:${pct(o.l)}" title="Now, ${esc(o.name)}: ${mss(o.s0)} to ${mss(o.s0 + o.l)}"></i>`; });
     const none = r.kind === "none";
     const on = r.step === traceState.shown;
-    if (r.group) html += `<div class="ec-group" role="row"><span role="cell">${esc(r.group)}</span></div>`;
+    if (r.group) html += `<div class="ec-group" role="row"><span role="cell">${esc(r.group)}</span>${groupSum(r.sum)}</div>`;
     html += `<div class="ec-row ${r.kind}${r.par ? " parallel" : ""}${r.first ? " first" : ""}${cols}${on ? " on" : ""}" role="row" data-step="${r.step}" tabindex="0" aria-selected="${on}">${cell("ec-mp", esc(r.mp))}<b class="ec-c ec-name" role="cell">${esc(r.name)}<small>${esc(r.does)}</small></b>${cell("ec-num", r.s0 == null ? "" : mss(r.s0))}${cell("ec-num", r.l == null ? (per && none ? `<span class="ec-only">${r.few ? "too few runs" : (r.step === "github" && coldGap(per.to)) || NO_RUNS(r.step)}</span>` : "") : mss(r.l))}${num}<div class="ec-track" role="cell">${bars}</div></div>`;
   });
+  html += `<div class="ec-group ec-whole" role="row"><span role="cell">Whole change, every step and every try</span><span class="ec-sum" role="cell">${told ? `<b>${mss(told.secs)}</b> ${told.n === 1 ? "the newest change" : `typical of ${COMMA(told.n)} changes`}` : "not recorded for these runs"}</span></div>`;
   chart.style.setProperty("--ec-step", pct(300));
   chart.innerHTML = html;
   document.querySelectorAll("#trace-chart .ec-row[data-step]").forEach(el => {
@@ -1454,7 +1476,7 @@ function renderTrace() {
   chart.setAttribute("aria-label", `Typical time of each stage${partial ? ", " + partial : ""}, one row a stage${cmp ? ", with now on the same clock" : ""}`);
   /* The key and the notes under the chart. */
   note.innerHTML = `<ul class="ec-key"><li><i class="ec-bar"></i>${cmp ? esc(per.name) : one ? "Newest run" : "Typical time"}</li>${cmp ? '<li><i class="ec-bar ec-ov"></i>Now</li>' : ""}<li><i class="ec-bar ec-key-par"></i>After the merge</li><li>Times are minutes:seconds</li></ul>` +
-    `<p class="trace-key">The website is built in three of these stages: as a trial copy in Tests and build comparison, from main in Build main's comparison copies, and for upload in Build and upload the website.${state.waits ? " An update of the layout computers waits for the shaded stages at the bottom." : ""} ${per.last ? "" : `A stage needs at least ${BT.MIN_N} runs to show a time. `}Commit, push and open the PR is not timed on its own: it is the whole run on the Mac less the checks and tests before it.</p>`;
+    `<p class="trace-key">The times beside the headings and the whole change are working time, taken from each change's own total. The typical times of the stages do not add up to them exactly, because most changes skip some stages and some take more than one try at sending.</p><p class="trace-key">The website is built in three of these stages: as a trial copy in Tests and build comparison, from main in Build main's comparison copies, and for upload in Build and upload the website.${state.waits ? " An update of the layout computers waits for the shaded stages at the bottom." : ""} ${per.last ? "" : `A stage needs at least ${BT.MIN_N} runs to show a time. `}Commit, push and open the PR is not timed on its own: it is the whole run on the Mac less the checks and tests before it.</p>`;
   renderInside();
 }
 
@@ -1469,7 +1491,7 @@ const niceStep = span => [1, 2, 5, 10, 20, 30, 60, 120, 300, 600].find(x => span
 const stampOf = t => t.slice(8, 10) + " " + ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][Number(t.slice(5, 7)) - 1] + " " + t.slice(11, 16);
 
 /* The names the scripts use for the stages. */
-const REAL = { static: "make static", panels: "make panels", checks: "make ready, checks step", unit: "make ready, tests step (the golden check)", push: "make ready: commit, merge, push and pr steps", wait: "make ready, slot and load waits", github: "GitHub PR checks", review: "review or lane", main: "main CI", golden: "golden warm", deploy: "deploy" };
+const REAL = { static: "make static", panels: "make panels", tests: "make test", checks: "make ready, checks step", unit: "make ready, tests step (the golden check)", push: "make ready: commit, merge, push and pr steps", wait: "make ready, slot and load waits", github: "GitHub PR checks", review: "review or lane", main: "main CI", golden: "golden warm", deploy: "deploy" };
 /* Inside the merge stage: the middle landing's parts, one after another, then main's run, which is not counted. A part
    the feed has no time for is "missing", never 0. */
 function landingZoom() {
@@ -1541,7 +1563,7 @@ function insideOf(id, per, def) {
   const BASE = [["Main's copies, built here", "Runs where they were not already built.", "ready-golden-build", "built"]];
   const EXTRA = {
     checks: [["Documents only: the quick checks", "All of them, for a change to documents only.", "docs-checks"]],
-    unit: BASE.concat([["Every test (make test)", "A run of the whole set that passed, started by an agent.", "unit-run"]])
+    unit: BASE
   };
   const GOLDEN = BT.GOLDEN_STEPS.map(([step, words]) => ["Building the " + words.replace(/^the /, ""), "Each time it was built, from the change or from main.", "golden-step-" + step]);
   const STEP_NOTE = { static: "The checks run at the same time, so their times do not add up to the whole run.", checks: "Each row under the whole run is one check.", unit: "Parts sit inside one another, so the times do not add up to the whole." };
@@ -1869,8 +1891,10 @@ function renderStack(now, from) {
   const whole = d => shown.reduce((t, [key]) => t + (d.stages[key] ? d.stages[key].median : 0), 0);
   const short = d => shown.some(([key]) => !d.stages[key]);
   const thin = d => (d.landings || (d.stages.checks || { n: 0 }).n) < BT.MIN_N;
+  /* The line: each day's typical whole change, working time only, so it is not drawn over bars that hold waiting. */
+  const line = state.waits || !days.length ? [] : BT.dailySpread("change-whole", Math.max(from, days[0].day), now), lineOf = new Map(line.map(d => [d.day, d]));
   const lacking = shown.filter(([key]) => days.some(d => !d.stages[key])).map(x => x[1]);
-  document.getElementById("timeline-sub").textContent = `One bar a day (UTC), ${words}. Each colour is one stage of a change, in order from the bottom. A lower bar is faster.`;
+  document.getElementById("timeline-sub").textContent = `One bar a day (UTC), ${words}. Each colour is one stage of a change, in order from the bottom. ${line.length ? "The line is the whole change. Lower" : "A lower bar"} is faster.`;
   /* What the days from before the landing record are drawn from. */
   const first = (BT.series("landing") || { points: [] }).points[0], since = first ? dayLabel(Date.parse(first[0])) : "";
   const older = days.filter(d => d.stages.github && d.stages.github.fromRuns);
@@ -1878,10 +1902,10 @@ function renderStack(now, from) {
     + (older.some(d => d.stages.github.waited) ? " The oldest of those include the wait for a GitHub computer, which was not yet recorded." : "")
     + (state.waits && since && days.some(d => !d.landings) ? ` The time before and after those checks, up to the merge, was first recorded on ${since}.` : "")
     + (state.waits ? ` "Earlier tries and fixes" runs from the PR being opened to the last push. "Waiting after the checks" is the rest of the merge, a review still open included.` : "");
-  document.getElementById("timeline-how").textContent = `The whole bar is one change, from the checks on the Mac to the website upload. It adds up each stage's typical time that day, so it is close to the typical time of a whole change but not equal to it.${state.waits ? "" : " Waiting is left out."} A hollow bar is a day with fewer than ${BT.MIN_N} changes merged. Today's bar is not complete. Days with no record of the checks on the Mac are left out.`
+  document.getElementById("timeline-how").textContent = `A bar is one try at sending a change, from the checks on the Mac to the website upload. It adds up each stage's typical time that day.${line.length ? ` The line is the typical whole change that day. It also has the file checks, panel builds, tests and earlier tries, and main's comparison copies. It is recorded from ${dayLabel(BT.wholeSince())}.` : ""}${state.waits ? "" : " Waiting is left out."} A hollow bar is a day with fewer than ${BT.MIN_N} changes merged. Today's bar is not complete. Days with no record of the checks on the Mac are left out.`
     + (lacking.length ? ` A faded bar, starred where there is room, has no record of a stage that day (${lacking.join(", ")}), so it is short.` : "") + early;
-  document.getElementById("timeline-key").innerHTML = shown.map(([, name, i]) => `<li><i style="background:${stageColor(i)}"></i>${name}</li>`).join("");
-  document.getElementById("timeline-table").innerHTML = `<table class="ledger"><thead><tr><th>Day</th>${shown.map(x => `<th>${x[1]}</th>`).join("")}<th>Added</th></tr></thead><tbody>${days.map(d => `<tr><td>${dayLabel(d.day)}${short(d) ? " *" : ""}</td>${shown.map(([key]) => `<td>${d.stages[key] ? dur(d.stages[key].median) : "no record"}</td>`).join("")}<td>${dur(whole(d))}</td></tr>`).join("")}</tbody></table>`;
+  document.getElementById("timeline-key").innerHTML = shown.map(([, name, i]) => `<li><i style="background:${stageColor(i)}"></i>${name}</li>`).join("") + (line.length ? '<li><i class="key-line"></i>Whole change, typical that day</li>' : "");
+  document.getElementById("timeline-table").innerHTML = `<table class="ledger"><thead><tr><th>Day</th>${shown.map(x => `<th>${x[1]}</th>`).join("")}<th>Added</th>${line.length ? "<th>Whole change</th>" : ""}</tr></thead><tbody>${days.map(d => `<tr><td>${dayLabel(d.day)}${short(d) ? " *" : ""}</td>${shown.map(([key]) => `<td>${d.stages[key] ? dur(d.stages[key].median) : "no record"}</td>`).join("")}<td>${dur(whole(d))}</td>${line.length ? `<td>${lineOf.has(d.day) ? dur(lineOf.get(d.day).median) : "no record"}</td>` : ""}</tr>`).join("")}</tbody></table>`;
   svg.style.minWidth = "0";
   if (!days.length) {
     tip.textContent = "";
@@ -1891,7 +1915,7 @@ function renderStack(now, from) {
   }
   const d0 = days[0].day, N = Math.round((bucketOf(now, DAY_MS) - d0) / DAY_MS) + 1;
   const W = Math.max(320, Math.round(svg.parentElement.clientWidth - 36)), L = 52, R = W - 4, step = (R - L) / N, TOP = 22, PLOT = 240;
-  const max = Math.max(1, ...days.map(whole));
+  const max = Math.max(1, ...days.map(whole), ...line.map(d => d.median));
   const tick = [10, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14400].find(x => max / x <= 5) || 28800;
   const topV = Math.ceil(max / tick) * tick, yT = v => TOP + PLOT - (v / topV) * PLOT;
   const FONT = 'font-family="var(--font-mono)" font-size="11.5" fill="var(--text-muted)"';
@@ -1912,12 +1936,20 @@ function renderStack(now, from) {
       said.push(words_);
       out += `<rect class="stack-seg" data-i="${said.length - 1}" tabindex="0" x="${x.toFixed(1)}" y="${(y + gap / 2).toFixed(1)}" width="${wide.toFixed(1)}" height="${Math.max(0.5, h - gap).toFixed(1)}" fill="${hollow ? "var(--surface-card)" : stageColor(i)}" stroke="${hollow ? stageColor(i) : "none"}" stroke-width="${hollow ? 1.5 : 0}" opacity="${short(d) ? 0.5 : 1}" aria-label="${esc(words_)}"><title>${esc(words_)}</title></rect>`;
     });
-    const label = (step >= 44 ? mss(base) : "") + (short(d) && step >= 22 ? "*" : "");
+    const label = (step >= 44 && !lineOf.has(d.day) ? mss(base) : "") + (short(d) && step >= 22 ? "*" : "");
     if (label) out += `<text x="${(x + wide / 2).toFixed(1)}" y="${(yT(base) - 6).toFixed(1)}" text-anchor="middle" ${FONT}>${label}</text>`;
+  });
+  const spot = d => [(L + (Math.round((d.day - d0) / DAY_MS) + 0.5) * step).toFixed(1), yT(d.median).toFixed(1)];
+  if (line.length) out += `<polyline points="${line.map(d => spot(d).join(",")).join(" ")}" fill="none" stroke="var(--text)" stroke-width="2"/>`;
+  line.forEach(d => {
+    const [x, y] = spot(d), words_ = `${dayLabel(d.day)} · Whole change: typical ${dur(d.median)}, ${d.n} ${d.n === 1 ? "change" : "changes"}.`;
+    said.push(words_);
+    out += `<circle class="stack-seg" data-i="${said.length - 1}" tabindex="0" cx="${x}" cy="${y}" r="5" fill="${d.n < BT.MIN_N ? "var(--surface-card)" : "var(--text)"}" stroke="var(--text)" stroke-width="1.5" aria-label="${esc(words_)}"><title>${esc(words_)}</title></circle>`;
+    if (step >= 44) out += `<text x="${x}" y="${(y - 11).toFixed(1)}" text-anchor="middle" ${FONT}>${mss(d.median)}</text>`;
   });
   svg.setAttribute("viewBox", `0 0 ${W} ${TOP + PLOT + 26}`);
   svg.innerHTML = out;
-  tip.textContent = "Point at or tap a colour in a bar for its time.";
+  tip.textContent = line.length ? "Point at or tap a colour in a bar, or a dot on the line, for its time." : "Point at or tap a colour in a bar for its time.";
   svg.querySelectorAll(".stack-seg").forEach(el => ["pointerenter", "click", "focus"].forEach(type => el.addEventListener(type, () => { tip.textContent = said[Number(el.dataset.i)]; })));
 }
 
@@ -2175,7 +2207,10 @@ fitStringline();
 .ec-row.per{grid-template-columns:58px minmax(230px,310px) 56px 64px 44px 84px minmax(200px,1fr);min-height:40px}
 .ec-name small{display:block;margin:1px 0 7px;font-size:12.5px;font-weight:400;line-height:1.35;color:var(--text-soft)}
 .ec-row.per>.ec-name{padding-top:7px}
-.ec-group{padding:12px 10px 5px;border-bottom:1px solid var(--border);font:700 13px var(--font-mono);color:var(--brand)}
+.ec-group{padding:12px 10px 5px;border-bottom:1px solid var(--border);font:700 13px var(--font-mono);color:var(--brand);display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 20px}
+.ec-sum{font-weight:400;color:var(--text-soft)}.ec-sum b{color:var(--text);font-size:15px}
+.ec-whole{padding-block:12px;border-top:2px solid var(--brand)}
+.stack-key .key-line{height:3px;background:var(--text);align-self:center}
 .ec-row .ec-c{min-width:0}
 .ec-mp{font:12px var(--font-mono);color:var(--text-muted)}
 .ec-name{font-size:14px}

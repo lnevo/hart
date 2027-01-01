@@ -127,23 +127,32 @@ async function page(series, late, early, extra, waits = true) {
   assert.strictEqual(day.run("landingZoom().total"), 300);
   assert.ok(day.html("trace-period").includes("Since the 30 Dec changes (30 Dec to now)"));
   /* Waiting left out (the page's default): working time only, no waiting stop, segment or row. */
+  const WHOLE = [6, 5, 4, 3, 2, 1].map((n, i) => [at(n), 300, n, { send: 100, tries: 1, github: 150, main: 40, site: 10, live: 400 }]);
+  Object.assign(WHOLE[0][3], { panels: 600 }); WHOLE[0][1] = 900;
+  Object.assign(WHOLE[1][3], { static: 20 }); WHOLE[1][1] = 320;
   const work = [{ id: "landing", source: "CI", points: LANDINGS },
     { id: "ci-time", source: "CI", points: [1, 2, 3, 4].map(n => [at(n), 999, "full", "warm", 100, 555, n, null, "full"]) },
+    { id: "change-whole", source: "CI and local log", points: WHOLE },
     { id: "ready-checks", source: "local log", points: [1, 2, 3, 4, 5].map(n => [at(n), 14]) },
     { id: "ci-main", source: "CI", points: [1, 2, 3, 4, 5].map(n => [at(n), 90, "ran"]) }];
   const off = await page(work, 0, "", {}, false);
-  /* 100 s on the Mac plus each landing's working parts on GitHub; the GitHub waiting of 30 s is not in it. */
-  assert.deepStrictEqual(Array.from(off.BT.series("work-time").points, q => q[1]), [545, 445, 545, 545]);
+  /* The middle change's own total, never the sum of the groups' middle times; the making group counts only the changes that ran it. */
+  const all = off.BT.whole([Date.now() - 86400000, Infinity]);
+  assert.deepStrictEqual([all.secs, all.n, all.panels.secs, all.panels.n, all.without.secs, all.live.secs], [300, 6, 900, 1, 300, 400]);
+  assert.deepStrictEqual(["making", "send", "github", "after"].map(g => [all.groups[g].secs, all.groups[g].n]), [[20, 2], [100, 6], [150, 6], [50, 6]]);
+  assert.deepStrictEqual([off.BT.whole([0, Infinity], 1).secs, off.BT.whole([0, 1])], [300, null]);
   const cards = off.html("instruments");
-  assert.ok(cards.includes("Computer working time for one change") && cards.includes("9 min 5 s") && !cards.includes("Merged to website live"));
+  assert.ok(cards.includes("Computer working time for one change") && cards.includes("5 min 0 s") && cards.includes("Too few changes with a panel build") && !cards.includes("waiting included") && !cards.includes("Merged to website live"));
   assert.strictEqual(off.text("waits-said"), "Waiting is left out, so these are the times the computers spend working.");
   const stops = off.html("trace-chart");
+  ["<b>0:20</b> in the 2 of 6 changes that ran these", "<b>1:40</b> in one change, every try", "<b>5:00</b> typical of 6 changes", 'data-step="tests"'].forEach(w => assert.ok(stops.includes(w), w));
+  assert.ok(off.html("timeline-key").includes("Whole change, typical that day") && off.html("timeline-svg").includes("<polyline"));
   ['data-step="wait"', 'data-step="review"', 'data-step="land"'].forEach(w => assert.ok(!stops.includes(w), w));
   assert.ok(stops.includes("includes waiting"), "the checks after merging are marked");
   assert.ok(!off.html("timeline-key").includes("Before the merge: waiting") && off.html("timeline-key").includes("GitHub's checks on main (includes waiting)"));
   /* Ticked: everything shows again, and the choice is kept. */
   off.el("waits-check").on.change({ target: { checked: true } });
   assert.strictEqual(off.kept.get("hart-build-waits"), "1");
-  assert.ok(off.html("instruments").includes("PR opened to merged") && off.html("trace-chart").includes('data-step="land"') && off.html("timeline-key").includes("Before the merge: waiting"));
+  assert.ok(off.html("instruments").includes("waiting included: 6 min 40 s") && off.html("instruments").includes("PR opened to merged") && off.html("trace-chart").includes('data-step="land"') && off.html("timeline-key").includes("Before the merge: waiting"));
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });
