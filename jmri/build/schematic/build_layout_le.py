@@ -92,7 +92,6 @@ from hartlib.layout import parked  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 from hartlib.core import paths as core_paths  # noqa: E402
 from hartlib.layout import tables, tables_build  # noqa: E402
-from hartlib.layout.level_masts import PATH as MASTS  # noqa: E402  masts.csv
 from schematic import mast_check  # noqa: E402
 
 # The build's parts: their names are re-exported below, so callers and tests read them here. Patch a name in the module that calls it (le_names.placeholder_names).
