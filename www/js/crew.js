@@ -724,6 +724,15 @@
       (c.today ? `<p><strong>Today:</strong> ${c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.today)}</a>` : esc(c.today)}.</p>` : "");
   }
 
+  // Where the story goes on: the plant's branch of Pittsburgh Coke & Chemical, or the railroad that served the others.
+  function historyLinks(i) {
+    const link = (path, text) => `<a href="${u(path)}">${text}</a>`;
+    return `<p><strong>More:</strong> ${i.plants_lane
+      ? `${link(`plants/index.html#lane-${esc(i.plants_lane)}`, "who ran this plant")} · ` +
+        link("library/neville-island-coke-cement-chemical-history.html", "Pittsburgh Coke &amp; Chemical and the island plants")
+      : link("library/pittsburgh-ohio-valley-railway.html", "the Pittsburgh &amp; Ohio Valley Railway")}</p>`;
+  }
+
   // —— Spot sheets (EQ-01) ——
   function industryHtml(i, where) {
     const head = i.trackHead || ["Spot", "Track", "Cars", "In", "Out"];
@@ -731,8 +740,8 @@
       `<section class="panel spot-sheet" id="${esc(i.id)}"><div class="spot-head">${chip(colorById(i.color))}` +
       `<h2>${esc(i.name)}</h2></div><p class="spot-meta">Track ${esc(i.track)} · ${where(i)}` +
       ` · Served by ${esc(i.served)}</p>` +
-      // The company's story (customers.csv), open under the header; off the printed card.
-      `<details class="spot-history no-print" open><summary>About the company</summary>${story(data.customers[i.name])}</details>` +
+      // The plant's story on the island (industries.csv), open under the header; off the printed card.
+      `<details class="spot-history no-print" open><summary>History</summary>${story({ ...data.customers[i.name], about: i.story })}${historyLinks(i)}</details>` +
       `<p class="spot-traffic"><strong>Traffic:</strong> ${esc(i.traffic)}</p>` +
       `<h3>${i.trackHead ? "Tracks" : "Tracks &amp; spots"}</h3>` +
       dataTable("data-table", head.map(esc), i.spots,

@@ -173,7 +173,7 @@ INDUSTRY_HISTORY = HART_OPS_DATA / "industry_history.csv"
 CUSTOMERS = HART_OPS_DATA / "customers.csv"
 HISTORY_VERIFIED = ("yes", "sts only", "unverified")
 SPOT_USAGES = HART_OPS_DATA / "spot_usages.csv"
-INDUSTRY_NAMES = ("public_name", "slug", "blurb")
+INDUSTRY_NAMES = ("public_name", "slug", "blurb", "story", "plants_lane")
 
 
 @dataclass(frozen=True)
@@ -191,6 +191,8 @@ class IndustrySheet:
     public_name: str = ""  # the name the website shows
     slug: str = ""  # the anchor of its spot sheet on the site (crew/industries/#slug)
     blurb: str = ""  # the short public description
+    story: str = ""  # its history on the island, for its spot sheet on the site
+    plants_lane: str = ""  # its lane in www/data/plants-lineage.json
 
 
 def _whole(path: Path, line: int, col: str, cell: str) -> int:
@@ -200,7 +202,7 @@ def _whole(path: Path, line: int, col: str, cell: str) -> int:
 
 
 def read_industry_sheet(path: Path = INDUSTRIES) -> list[IndustrySheet]:
-    """The operator sheet columns of industries.csv, in file order, with its other names (public_name, slug, blurb:
+    """The operator sheet columns of industries.csv, in file order, with its site text (INDUSTRY_NAMES:
     "" when the header has none). Stops on a repeated industry_id or name or a bad number."""
     out: list[IndustrySheet] = []
     cols = ["industry_id", "name", "sheet_order", "waybill_order", "logo", "logo_width"]

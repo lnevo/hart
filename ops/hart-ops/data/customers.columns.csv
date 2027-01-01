@@ -1,6 +1,6 @@
 column,description,type,required,key,refs,values
 name,"The customer: an offsite shipper or receiver as STS prints it, town included (sts_locations.csv's rpt_station), or a local industry's name (industries.csv).",str,yes,yes,,
-about,"The company for a curious visitor to the site, in plain prose and not as a timeline: a sentence or two for an offsite customer, two short paragraphs with a blank line between for a local industry, which its spot sheet shows too. Empty: nothing was found that a source supports.",str,,,,
+about,"The company for a curious visitor to the site, in plain prose and not as a timeline: a sentence or two for an offsite customer, two short paragraphs with a blank line between for a local industry, whose spot sheet has its own text (the story of industries.csv). Empty: nothing was found that a source supports.",str,,,,
 today,"What became of the company, to finish the line ""Today: ..."". Empty: not known.",str,,,,
 url,"The home page of the company or its successor. Empty: it is out of business or its page is not known.",str,,,,
 source,"The pages that support about and today, a space between two, or industry_history.csv.",str,,,,
