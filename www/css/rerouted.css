@@ -1,6 +1,7 @@
 /* The Diverging Route article. The illustrated banner and diagrams use their own drawing colors. */
+/* As tall as the other three section banners: their padding and the height of their text. */
 .rerouted .panorama {
-  min-height: clamp(15rem, 22vw, 25rem);
+  min-height: calc(2 * clamp(2.25rem, 3.3vw, 4rem) + 9.75rem);
   background: #081f28; /* colour-ok: the bridge illustration */
 }
 .rerouted .panorama::after {
@@ -22,13 +23,12 @@ html[data-theme="dark"] .land { background-image: url("../assets/home/banner-dar
 .rerouted .panorama h1 {
   display: flex;
   flex-direction: column;
-  width: min(100%, max(40%, calc(50% - 3.5rem)));
   font-size: clamp(3rem, 4.9vw, 4.5rem);
   margin: 0;
   text-wrap: initial;
 }
 .rerouted .hero-kicker { order: -1; }
-.rerouted .headline { text-wrap: balance; }
+.rerouted .headline { white-space: nowrap; }
 
 .rerouted .workbench { --gap: clamp(1.6rem, 4.4vw, 3.15rem); padding-top: var(--gap); }
 .rerouted .workbench :is(.section-note, .ai-adv) { color: var(--text-soft); line-height: 1.6; text-wrap: pretty; }
@@ -164,9 +164,8 @@ html[data-theme="dark"] .land { background-image: url("../assets/home/banner-dar
   .rerouted .pair :is(h2,h3)::before { display: inline-block; vertical-align: middle; margin: 0 .75rem .2rem 0; }
 }
 @media (max-width: 760px) {
-  .rerouted .panorama { min-height: clamp(18rem, 40vw, 22rem); align-items: end; }
+  .rerouted .panorama { min-height: 14.5rem; align-items: end; }
   .rerouted .hero-inner { padding: 0 1rem 1.35rem; }
-  .rerouted .panorama h1 { width: 100%; }
   .rerouted .panorama::after {
     background: linear-gradient(0deg, #081f28 0 30%, transparent 55%); /* colour-ok: the bridge illustration */
   }
