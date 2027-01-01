@@ -1,5 +1,5 @@
 """jmri/build/anyrail/levels_svg.py: how a part gets its level, how a helix is drawn and each symbol, on made-up parts; and,
-where the owner's plan 5.6M is on this machine (never in CI), that the committed drawings are what it gives and the
+where the owner's plan is on this machine (never in CI), that the committed drawings are what it gives and the
 counts agree with the plan's own parts."""
 
 import json
@@ -23,6 +23,7 @@ hartlib.root.use("jmri/build/anyrail")
 import levels_svg as L  # noqa: E402
 
 PLAN = L.DEFAULT_PLAN
+FACTS = L.plan_source.FACTS
 LEVELS_DIR = HERE.parent / "levels"
 HEIGHTS = {-38.1: "lower", 0.0: "main", 10.79: "upper"}
 
@@ -186,9 +187,9 @@ class Symbols(unittest.TestCase):
         self.assertEqual(L.label_of(dict(left_turnout(9, 0.0), index=9), names), "105")
         self.assertEqual(L.label_of(dict(left_turnout(8, 0.0), index=8), names), "T8")  # no number: its T name
 
-    def test_the_plan_version_is_read_from_the_file_name(self) -> None:
+    def test_the_plan_version_is_plan_jsons_or_read_from_the_file_name(self) -> None:
         self.assertEqual(L.plan_version("/x/Lee Nevo Design Version 5.3c.any"), "5.3c")
-        self.assertEqual(L.plan_version("/x/HART-56M-Track-noLegacy.any"), "5.6M")
+        self.assertEqual(L.plan_version(Path("/x") / FACTS.file), FACTS.version)
         with self.assertRaisesRegex(L.LevelsError, "no 'Version"):
             L.plan_version("/x/plan.any")
 
@@ -286,8 +287,8 @@ class Cli(unittest.TestCase):
         self.assertEqual(got.stdout.strip(), "False")
 
 
-@unittest.skipUnless(PLAN.exists(), "the owner's plan 5.6M is not on this machine")
-class Plan56M(unittest.TestCase):
+@unittest.skipUnless(PLAN.exists(), "the owner's plan is not on this machine")
+class OwnersPlan(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.files = L.build(PLAN)

@@ -3,7 +3,7 @@
  "_note": "Layer 1 for both sheets, one section per input name (publish_draft.INPUTS): facts about the railroad that the plan graph does not hold. Read with hartlib.layout.layer_files; the schematic-maps plugin reads a section as it read the old <sheet>.plan_overrides.json.",
  "lower": {
   "_layer": 1,
-  "_note": "Facts about the railroad that the AnyRail plan 5.6M does not hold or holds wrongly. Every output uses them. Since 5.3c (owner, 2026-11-19) the plan draws the Switch 7 crossover, Switches 13, 11 and 9 with EH-1 to EH-3, and no crossover T41/T43, all left-hand as built; the helix comes from the plan, cut at -5 cm (the schematic-maps plugin's schematic anyplan --cut -5 --stubs).",
+  "_note": "Facts about the railroad that the AnyRail plan does not hold or holds wrongly. Every output uses them. Since 5.3c (owner, 2026-11-19) the plan draws the Switch 7 crossover, Switches 13, 11 and 9 with EH-1 to EH-3, and no crossover T41/T43, all left-hand as built; the helix comes from the plan, cut at -5 cm (the schematic-maps plugin's schematic anyplan --cut -5 --stubs).",
   "left_end": "N0090",
   "direction_breaks": [
    "N0023A-N0048A",
@@ -266,7 +266,7 @@
  },
  "main_upper": {
   "_layer": 1,
-  "_note": "Facts about the railroad that the AnyRail plan 5.6M does not hold (owner's decisions of 2026-12-28, wiki/projects/plan-56e.md). Both decks of the main level, the low line (0 in) and the high line (4 1/4 in), are level 2; level 3 is empty.",
+  "_note": "Facts about the railroad that the AnyRail plan does not hold (owner's decisions of 2026-12-28, wiki/projects/plan-56e.md). Both decks of the main level, the low line (0 in) and the high line (4 1/4 in), are level 2; level 3 is empty.",
   "direction_breaks": [],
   "_direction_breaks": "The runs where direction turns back: none on the main level, whose main runs west to east from Helix Outer to Helix Inner (jmri/build/schematic/plan_directions.py).",
   "edits": [

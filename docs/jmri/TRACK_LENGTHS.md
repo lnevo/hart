@@ -44,8 +44,8 @@ Speed matching and the Dispatcher take it.
 | Track EH-1 | Block 13-7 | 51.3 |  | plan | 1303.0 |  |
 | Track EH-2 | Block 13-6 | 30.3 |  | plan | 769.6 |  |
 | Track EH-3 | Block 13-5 | 30.1 |  | plan | 764.5 |  |
-| Track Helix Outer | BS Helix Outer | 956.7 |  | plan | 24300.2 | AnyRail 5.6M: the whole helix run, Switch 39 to Switch 101; its detector covers all of it (owner, 2026-11-20). The schematic draws staging's share, 689.0 in up to the -5 cm cut; one block, detector Block 41-2 |
-| Track Helix Inner | BS Helix Inner | 972.9 |  | plan | 24711.7 | AnyRail 5.6M: the whole helix run, Switch 37 to Switch 125; its detector covers all of it (owner, 2026-11-20). The schematic draws staging's share, 644.6 in up to the -5 cm cut; one block, detector Block 41-1 |
+| Track Helix Outer | BS Helix Outer | 956.7 |  | plan | 24300.2 | AnyRail plan: the whole helix run, Switch 39 to Switch 101; its detector covers all of it (owner, 2026-11-20). The schematic draws staging's share, 689.0 in up to the -5 cm cut; one block, detector Block 41-2 |
+| Track Helix Inner | BS Helix Inner | 972.9 |  | plan | 24711.7 | AnyRail plan: the whole helix run, Switch 37 to Switch 125; its detector covers all of it (owner, 2026-11-20). The schematic draws staging's share, 644.6 in up to the -5 cm cut; one block, detector Block 41-1 |
 | Track 1-3 at 1 | Block 4-2 | 5 |  | plan | 127.0 | staging, the plan's length; a part of OS Switch 1, on its detector |
 | Track 1-3 at 3 | Block 4-1 | 5 |  | plan | 127.0 | staging, the plan's length; a part of OS Switch 3, on its detector |
 | Track 9-11 | Block 13-8 | 10.3 |  | plan | 261.6 | staging, the plan's length; a part of OS Switch 9, on its detector |
