@@ -35,7 +35,7 @@ import plan_source
 import plan_switches
 import publish_draft as pd
 from hartlib.layout import layer_files, levels, permanent_numbers, plan_file
-from hartlib.layout.relabel_places import PX_PER_CM, nodes_at
+from hartlib.layout.relabel_places import PLACE_CM, PX_PER_CM, nodes_at
 from plan_switches import Switch, Switches
 
 ROOT = hartlib.root.REPO_ROOT
@@ -108,9 +108,9 @@ def nearest(node: Mapping[str, Any], ids: Iterable[str], nodes: Mapping[str, Map
     return sorted(ids, key=lambda n: math.dist(at, [*spot(nodes[n]), nodes[n]["z"]]))[:MAY_BE]
 
 
-def homes(old_at: Mapping[str, Switch], new_at: Mapping[str, Switch], pieces: Pieces) -> dict[str, str]:
-    """{switch: the id in the new graph of its AnyRail piece}, by GUID, kind and hand. `old_at`: {switch: its piece};
-    `new_at`: {node id: its piece}. A GUID that is missing, or on two pieces of a plan, gives none."""
+def homes(old_at: Switches, new_at: Switches, pieces: Pieces) -> dict[str, str]:
+    """{switch: the key in `new_at` of its AnyRail piece}, by GUID, kind and hand. `old_at`: {switch: its piece in the
+    old plan}; `new_at`: the new plan's pieces, by any key. A GUID that is missing, or on two pieces of a plan, gives none."""
     copies = [Counter(map(plan_switches.piece, plan.values())) for plan in (pieces.old, pieces.new)]
     node_of = {plan_switches.piece(s): n for n, s in new_at.items()}
     sure = {
@@ -220,16 +220,21 @@ def piece_nodes(switches: Switches) -> dict[str, dict[str, Any]]:
     return {n: {"kind": s.kind, "xy": [s.x * PX_PER_CM, s.y * PX_PER_CM], "z": s.z} for n, s in switches.items()}
 
 
-def same_answers(moved: Iterable[tuple[Place, Place]], pieces: Pieces) -> list[str]:
-    """The `--same` answers of build_permanent_numbers.py for the moved switches."""
+def same_answers(moved: Iterable[tuple[Place, Place]], pieces: Pieces, last: Switches) -> list[str]:
+    """The `--same` answers of build_permanent_numbers.py for the moved switches, and for those the last run left at
+    another place than the new plan's. `last`: that run's switches by permanent number, which the builder starts from."""
     old_nodes = piece_nodes(pieces.old)
-    answers = []
+    answers = {
+        number: element
+        for number, element in homes(pieces.old, pieces.new, pieces).items()
+        if number in last and plan_switches.apart(last[number], pieces.new[element]) > PLACE_CM
+    }
     for before, after in moved:
         numbers, elements = nodes_at(before, old_nodes), nodes_at(after, pieces.nodes)
         if len(numbers) != 1 or len(elements) != 1:
             raise SwapError(f"{place_name(after)}: numbers {numbers} and plan pieces {elements}, not one of each")
-        answers.append(f"--same={numbers[0]}={elements[0]}")
-    return answers
+        answers[numbers[0]] = elements[0]
+    return [f"--same={number}={element}" for number, element in answers.items()]
 
 
 def at_base(path: Path, base: str) -> str:
@@ -401,8 +406,9 @@ def swap(plan: Path, version: str) -> int:
         hand += hand_files_naming(lost, pieces.old, at_base(permanent_numbers.NUMBERS, base))
     env = os.environ | {"ANYRAIL_PLAN": str(plan)}
     numbers: list[str] = []
-    if moved:
-        numbers = ["python3", "jmri/build/schematic/build_permanent_numbers.py", *same_answers(moved, pieces)]
+    last = old_switches(permanent_numbers.PIECES.read_text(encoding="utf-8"))
+    if same := same_answers(moved, pieces, last):
+        numbers = ["python3", "jmri/build/schematic/build_permanent_numbers.py", *same]
     code, stop, lines = rebuild(numbers, env)
     owner = []
     if code == 0:

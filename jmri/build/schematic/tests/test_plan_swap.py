@@ -61,7 +61,7 @@ class CarryTest(unittest.TestCase):
             with self.subTest(run=run):
                 got = carried(new, now)
                 self.assertEqual([p["cm"][0] for p in now], after)
-                self.assertEqual(same_answers(got.moved.values(), pieces(new)), same)
+                self.assertEqual(same_answers(got.moved.values(), pieces(new), switches(OLD, "N")), same)
                 self.assertEqual(got.lost, {})
         return got
 
@@ -90,9 +90,12 @@ class CarryTest(unittest.TestCase):
                 self.assertEqual(now, places(0, 50, 100))
 
     def test_a_place_goes_back_when_the_switch_does(self) -> None:
-        now = places(0, 75, 100)
-        self.assertEqual(carried({"g1": 0, "g2": 50.1, "g3": 100}, now).moved, {})
+        now, back = places(0, 75, 100), {"g1": 0.0, "g2": 50.1, "g3": 100.0}
+        self.assertEqual(carried(back, now).moved, {})
         self.assertEqual(now, places(0, 50, 100))
+        last = switches(OLD, "N")
+        last["N50"] = last["N50"]._replace(x=75.0)
+        self.assertEqual(same_answers([], pieces(back), last), ["--same=N50=E50.1"])
 
     def test_what_the_owner_changed_by_hand_stays(self) -> None:
         replaced = {"g1": 0.0, "new": 75.0, "g3": 100.0}
