@@ -58,7 +58,7 @@ Why not `pip install -e`:
 `tests/test_core.py` checks both. Code imports `hartlib.core.<module>`.
 
 `hartops` is Operations' package, in `ops/lib/hartops/` and not in this folder (ADR-044 amendment of 2026-12-12). Its
-modules are `operations`, `sts_rows`, `spot_waybills`, `waybill_inventory`, `paths` and `map_revision`,
+modules are `operations`, `sts_rows`, `spot_waybills`, `waybill_inventory`, `paths`, `title_block` and `map_revision`,
 and its tests are in `ops/lib/hartops/tests/`. Operations owns and publishes them.
 Code imports `hartops`, after the script has put `ops/lib` on `sys.path` (next section).
 
@@ -75,7 +75,7 @@ from hartops import operations  # noqa: E402
 
 The folder comes from the checkout `hartlib.root` sits in, so a worktree's script loads that worktree's copy. A
 module that imports the library inside a function needs the `use` call at module level too. The library imports
-`hartlib.core` and the other domains it reads (`hartlib.layout` for `map_revision`) with absolute imports. `changed_kind.py`,
+`hartlib.core` and the other domains it reads (`hartlib.layout` for `title_block` and `map_revision`) with absolute imports. `changed_kind.py`,
 which reads imports, follows `use(...)` folders and `ops/lib`.
 
 `hartlib.control` holds Control's modules (ADR-044): `hosts`, `jmri_profile` and `sml_qa`. Control owns and
@@ -613,10 +613,11 @@ through the shared loader `jmri/scripts/jython_siblings.py`): `sibling_modules(P
 `files(PANEL_STATUS)` and `source(PANEL_STATUS)` work as for the coordinator. `TUPLE_NAMES` maps each script to its
 tuple; any other script is a `CoordinatorError`.
 
-### `hartops.map_revision`
+### `hartops.title_block` and `hartops.map_revision`
 
-The station maps carry the system schematic's revision and date (the title block in `page_prefs()`). `fields(prefs)`
-reads them. `site_files()` gives the files the site build publishes with facts filled in: `data/publications.json` (the
+The station maps carry the system schematic's revision and date. `hartops.title_block` holds them: `page_prefs()` is the
+title block and `fields(prefs)` reads it. The schematic build imports only that module, so a crew or industry change does
+not run the schematic's tests. `map_revision.site_files()` gives the files the site build publishes with facts filled in: `data/publications.json` (the
 maps' revision, and the revision and source file of each crew sheet, TT-23 and EQ-01 from the crew master) and each
 current `crew/maps/<id>/index.html`. The committed files leave those facts out. It builds the crew data through
 `crew_master.build()` in `ops/hart-ops/publications/`, which `build_crew_json.py` calls too.

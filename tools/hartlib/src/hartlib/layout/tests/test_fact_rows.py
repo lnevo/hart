@@ -18,7 +18,7 @@ class ReadRows(unittest.TestCase):
         return path
 
     def test_railroad_facts_gives_the_same_names(self) -> None:
-        for name in ("_int", "_level", "_where", "master_at", "natural", "read_rows"):
+        for name in ("_int", "_level", "_where", "natural", "read_rows"):
             self.assertIs(getattr(rf, name), getattr(fact_rows, name), name)
 
     def test_the_required_and_optional_columns_stripped(self) -> None:

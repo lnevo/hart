@@ -7,7 +7,7 @@ reader still makes its own deeper checks (an XML snippet that parses, a track ID
 
     jmri/layouts/hart/data/schematic/plan_overrides.json   hartlib.layout.layer_files, plan_bands.band_places, track_names,
                                                            layout_docs_facts.py (lower level scale_ratio)
-    jmri/layouts/hart/data/schematic/preferences.json      hartlib.layout.layer_files, map_revision (revision, date),
+    jmri/layouts/hart/data/schematic/preferences.json      hartlib.layout.layer_files, title_block (revision, date),
                                                            host_screen.py, track_names.pref_section, build_station_sets
     jmri/layouts/hart/data/schematic/panel_items.json      hartlib.layout.hand_lists.read_panel_items, panel_items.load
     jmri/build/site/published-files.json                   portal_common, make_share_cards, serve_portal,
@@ -457,7 +457,7 @@ PREFERENCES = obj(
             obj(
                 {
                     **PREF_SECTION_KEYS,
-                    "revision": whole(0),  # map_revision.fields: the title block
+                    "revision": whole(0),  # title_block.fields: the title block
                     "date": text(pattern=r"\d{4}-\d{2}-\d{2}"),
                     "host_screen": HOST_SCREEN,  # host_screen.window
                     "detail_sheets": _detail_sheets("main_upper"),

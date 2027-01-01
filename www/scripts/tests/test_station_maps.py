@@ -24,9 +24,9 @@ hartlib.root.use("ops/hart-ops/publications")
 import build_crew_json  # noqa: E402
 
 from hartlib.layout import layer_files  # noqa: E402
-from hartops import map_revision  # noqa: E402
+from hartops import map_revision, title_block  # noqa: E402
 
-PREFS = map_revision.page_prefs()  # the main_upper section of preferences.json
+PREFS = title_block.page_prefs()  # the main_upper section of preferences.json
 PUBLISHED = json.loads((ROOT / "jmri/build/site/published-files.json").read_text())
 CREW = json.loads(build_crew_json.build())
 MAPS = ROOT / "www/crew/maps"
@@ -36,7 +36,7 @@ FOLDER = "crew/maps/generated-sheets/"
 def page_prefs(data, section):
     """A preferences.json in `data` whose main_upper section, the page's, is `section`."""
     (data / "preferences.json").write_text(json.dumps({"_sections": True, "lower": {}, "main_upper": section}))
-    return layer_files.Section("preferences", map_revision.PAGE_SHEET, data)
+    return layer_files.Section("preferences", title_block.PAGE_SHEET, data)
 
 
 class StationMapsTest(unittest.TestCase):
@@ -95,19 +95,19 @@ class MapRevisionTest(unittest.TestCase):
     def test_fields_from_the_title_block(self):
         with tempfile.TemporaryDirectory() as tmp:
             prefs = page_prefs(Path(tmp), {"revision": 12, "date": "2026-12-01"})
-            self.assertEqual(map_revision.fields(prefs), ("12", "1 December 2026"))
+            self.assertEqual(title_block.fields(prefs), ("12", "1 December 2026"))
             page_prefs(Path(tmp), {"revision": 12, "date": "1 Dec"})
             with self.assertRaisesRegex(ValueError, r"preferences.json\[main_upper\]: date '1 Dec' is not YYYY-MM-DD"):
-                map_revision.fields(prefs)
+                title_block.fields(prefs)
             page_prefs(Path(tmp), {"date": "2026-12-01"})
             with self.assertRaisesRegex(ValueError, "no revision"):
-                map_revision.fields(prefs)
+                title_block.fields(prefs)
             (Path(tmp) / "preferences.json").write_text(json.dumps({"_sections": True, "lower": {}}))
             with self.assertRaisesRegex(ValueError, "no section 'main_upper'"):
-                map_revision.fields(prefs)
+                title_block.fields(prefs)
             (Path(tmp) / "sheet.preferences.json").write_text("{}")
             with self.assertRaisesRegex(ValueError, "move its keys there"):
-                map_revision.page_prefs(Path(tmp))
+                title_block.page_prefs(Path(tmp))
 
 
 class MapRevisionCopy(unittest.TestCase):

@@ -112,7 +112,7 @@ class Roads:
 
 def _rows(path: Path, required: list[str], optional: tuple[str, ...] = ()) -> list[tuple[int, dict[str, str]]]:
     """(line, row) of a CSV: the `required` columns, then `optional` and notes ("" when the header has none)."""
-    from hartlib.layout.railroad_facts import FactsError, read_rows  # here, so reading a roster loads no layout modules
+    from hartlib.layout.fact_rows import FactsError, read_rows  # here, so reading a roster loads no layout modules
 
     try:
         return read_rows(path, required, optional=[*optional, "notes"])

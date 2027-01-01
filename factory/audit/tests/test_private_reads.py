@@ -31,7 +31,7 @@ GROUPS = {
     "jmri/build/schematic/sub/data.json": BOTH,
     "tools/hartlib/src/hartlib/layout/railroad.py": BOTH | {TESTS},
     "tools/hartlib/src/hartlib/a_new_module.py": BOTH,
-    "ops/lib/hartops/map_revision.py": BOTH | {TESTS},
+    "ops/lib/hartops/title_block.py": BOTH | {TESTS},
     "jmri/build/anyrail/levels_svg.py": {LEVELS, TESTS},
     "jmri/build/anyrail/a_new_module.py": {LEVELS},
     "jmri/build/anyrail/tests/test_anyplan.py": {TESTS},
