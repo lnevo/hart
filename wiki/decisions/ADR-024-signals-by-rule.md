@@ -17,7 +17,7 @@ One mast process places every mast on every level (owner, 2026-11-20). The rules
 
 **Where masts go**
 - A home mast stands where a track from outside an interlocking meets one of its switches.
-- A track longer than 150 cm (`LONG_CM`) holds a train and is never inside an interlocking: it has masts at both ends (amendment of 2026-12-31).
+- A track between two switches of one interlocking that is longer than 150 cm (`LONG_CM`) holds a train, so it is not inside the interlocking: it has masts at both ends (amendment of 2026-12-31).
 - A track ending at a bumper gets a dwarf only when it can hold a train (staging's W-1 and W-2).
 - A spur at a switch in no interlocking gets an exit dwarf only by an override (amendment of 2026-12-31); there is none.
 - A home mast whose routes reach no other signal is placed; leaving one out is an override (amendment of 2026-12-31); there is none.
