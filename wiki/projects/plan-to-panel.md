@@ -106,6 +106,10 @@ Every stage: HART's panels do not change, and no rule exists in both places. A p
 
 Changes to the signal code get an independent review. Plugin changes go in the plugin's own public repository, with no HART detail.
 
+## Later: blocks defined in the AnyRail file
+
+Owner, 2026-12-31: at some point the blocks should be defined properly in the AnyRail file too. Nobody has explored or tested it. To find out first: how AnyRail can mark a block, whether the mark is in the `.any` file and in the JMRI export, and whether it survives a save. Blocks read from the plan would then come before the block rules, which fill in the rest, and some rows of `block_overrides.csv` could go. The block rules take their overrides as plain input, so a plan reader could supply them later.
+
 ## Not checked yet
 
 - Whether the plugin's Layout Editor and CATS output for its example loads in the real programs.
