@@ -1,10 +1,17 @@
 # From a track plan to JMRI and CATS
 
-Status: active (2026-12-31): stage 1, the boundary. No code has moved.
+Status: active (2026-12-31): the boundary is set; the first code is moving (stage 1).
 
 Goal: Someone with an AnyRail plan can build working JMRI tables, a Layout Editor panel and a CATS panel with the public plugin, as HART does. Today the plugin draws the panels, but its Layout Editor file holds no blocks, turnouts, sensors or masts, because the code that makes them is only in HART.
 
 Owner, 2026-12-31: one place for the whole path, with a skill that asks for what only the layout's owner knows; other plan formats may come later; well-engineered plugins, clean code and no duplicated work are a priority. Signal placement belongs in the plugin or its skill.
+
+Owner's answers, the same evening:
+
+- **Done** means the general code is in the plugin and HART runs on it. The interview skill and a trial on an outside plan are a later project.
+- **Signals:** HART has no special signal rules. JMRI and the placement give the signals, and anything HART customized is an override, like its other overrides.
+- **Main line and interlockings:** the plugin proposes them from the plan and the owner corrects them.
+- **Review:** deliver the code, then review it. Keep the optimization and test goals in mind while it is written, do not bring back what was cleaned out, and add no guards to enforce that.
 
 ## Design
 
@@ -12,7 +19,7 @@ Owner, 2026-12-31: one place for the whole path, with a skill that asks for what
 - **Four layers.** A reader turns a plan into the track graph. The owner's facts are added from files. The model works out blocks, devices and masts. Writers make the sheet, the JMRI tables with the Layout Editor panel, and the CATS panel. A new plan format adds a reader and changes nothing else.
 - **Code moves once.** In the stage that moves a piece, HART starts to call the plugin's and its own copy is deleted.
 - **The plugin holds no HART facts.** Names, numbers, lengths and rule settings arrive as input.
-- **Code places signals, the skill asks.** The same plan and answers always give the same masts. The skill proposes the answers and explains the result.
+- **One set of signal rules, in code.** The same plan and overrides always give the same masts. There are no styles to choose from.
 
 ## What moves
 
@@ -32,41 +39,35 @@ Paths are in `jmri/build/schematic/` unless given. "Tied by" is what has to be c
 
 **Stays in HART:** the LCOS nodes, wiring and Digicon heads, the device master and its permanent numbers, the swap of virtual devices for physical ones, the Store split, approvals, publishing and deploys.
 
-**To settle in this stage:** the CATS bindings (`cats_panel*.py`), and the parts of `le_names.py` and `le_tables.py` that any railroad needs.
+**To settle before stage 3:** the CATS bindings (`cats_panel*.py`), and the parts of `le_names.py` and `le_tables.py` that any railroad needs.
 
 ## Signal placement
 
-The rules are in [ADR-024](../decisions/ADR-024-signals-by-rule.md). The sorting below is the lead's reading of it and the code. ADR-024 names no published source for the prototype rules, so stage 3 finds one for each before the plugin states it as practice.
+The rules are in [ADR-024](../decisions/ADR-024-signals-by-rule.md). The sorting below is the lead's reading of it and the code. ADR-024 names no published source for the prototype rules, so stage 2 finds one for each before the plugin states it as practice.
 
 | Kind | Rules |
 |------|-------|
 | JMRI needs it | A mast stands at a block boundary. A crossover has two blocks, a double crossover four. Stock discovery makes the logic. A route to a buffer stop gets a hidden mast to end at. In JMRI's `basic` system only a two-head mast shows the diverging aspects |
 | Prototype practice | Home signals at the limits of an interlocking. Two heads where a route can diverge. High masts from running track, dwarfs from yards and leads. Intermediates numbered by milepost, odd one way and even the other |
-| HART's choice, a setting in the plugin | 150 cm holds a train. Links under 50 cm join a switch's block. Mast number is the switch number plus one. Line codes, the milepost origin, the `basic` signal system, no mast whose routes reach no other signal |
+| A default, which an override can change | 150 cm holds a train. Links under 50 cm join a switch's block. Mast number is the switch number plus one. Names, line codes and the milepost origin. The `basic` signal system. No mast whose routes reach no other signal |
 
 **What the plan gives and what the owner gives.** The rules read the main line, the interlockings and the longest train. HART lists its main lines in `main_lines.csv` and its interlockings in `interlockings.csv`. The plugin should propose both and let the owner correct them:
 
 - Main line: from the layer or section the plan marks as main, else the owner picks the two ends.
 - Interlockings: main line switches closer together than a train is long form one group. HART's nine interlockings are the test of this.
 
-**Signal styles.** The owner picks one:
+**Overrides.** `block_overrides.csv` already holds HART's block exceptions, one row each with its reason: a track split in two, a piece of track in another switch's block, a crossover half with its own detector. Mast exceptions take the same form: the row's `no_train` in `interlockings.csv` and the owner's mast names in `devices_field.csv` are two that exist. The rows stay in HART; the plugin reads them as input.
 
-| Style | Masts | State |
-|-------|-------|-------|
-| None | No masts: blocks, turnouts and sensors only | Stage 2 |
-| Interlockings with intermediates | HART's rules: home signals, and a pair at each block boundary between them where both blocks hold a train | Exists in HART |
-| Generic ABS | To design: a signal each way at each block boundary on the main line, with facing switches protected | New. HART's ABS desk changes the CATS discipline only; its masts are the same |
+CATS's discipline for a block (CTC, ABS and others) is not a signal rule. HART's CTC and ABS desks have the same masts.
 
-CATS's discipline for each block (CTC, ABS and others) is a separate answer from the style, as it is on HART's two desks.
+## What a later skill would ask
 
-## What the skill asks
-
-It fills in what the plan gives, shows it and asks for the rest:
+Not in this project. The list shows what the plugin takes as input:
 
 1. Scale, longest train, and which way is east.
 2. Main line, station names and switch numbers.
 3. How turnouts and detectors are connected, with their addresses. Without hardware they are internal, so the panel can be tried first.
-4. Signal style, signal system, and corrections to the proposed interlockings.
+4. Signal system, and corrections to the proposed interlockings.
 5. Tracks to split into two blocks.
 
 Answers go in plain files the owner can edit and keep in git.
@@ -75,17 +76,21 @@ Answers go in plain files the owner can edit and keep in git.
 
 | # | Stage | Done when |
 |---|-------|-----------|
-| 1 | Boundary: this page, the format of the owner's files, the split of the mixed files | The owner has agreed the boundary |
-| 2 | Blocks, turnouts and sensors, one rule group at a time | The made-up example goes from plan to files that load in JMRI and CATS without errors |
-| 3 | Signals: the style setting, proposed interlockings, generic ABS, discovery | The example gets its masts and logic in each style; HART's masts do not change |
-| 4 | For others: interview skill, quick start, shipped example, README, issues 94, 97 and 99 | A real plan that is not HART's goes through to JMRI and CATS |
+| 1 | Tracks, bands, routes and block rules | HART builds its blocks with the plugin's code and its own copy is gone |
+| 2 | Signal rules, and the proposed main line and interlockings | The same for masts. The proposals are compared with HART's lists, and each difference is an override |
+| 3 | The JMRI tables: turnouts, sensors, blocks, masts and discovery; the general part of the CATS bindings | The same for tables. The made-up example also loads in JMRI and CATS |
 
 Every stage: HART's panels do not change, and no rule exists in both places. A plugin file over 800 lines (`le.py`, `le_labels.py`, `draw.py`, `le_band.py`) is split when a stage works in it, not before.
 
-Changes to the signal or block code get an independent review. Plugin changes go in the plugin's own public repository, with no HART detail.
+Changes to the signal code get an independent review. Plugin changes go in the plugin's own public repository, with no HART detail.
 
 ## Not checked yet
 
 - Whether the plugin's Layout Editor and CATS output for its example loads in the real programs.
 - Whether a plan from another railroad gets through the reader and the drawing.
 - How much of each file in the table moves; line counts come with the split.
+
+## Next
+
+1. Stage 1, first job: the track, band and route code.
+2. Stage 1, second job: the block rules and their overrides.
