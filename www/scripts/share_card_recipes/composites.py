@@ -13,7 +13,6 @@ from typing import TYPE_CHECKING, NamedTuple
 import make_share_cards as kit
 from make_share_cards import H, PAPER, PORTAL, REPO, SOURCES, STS_URL, W
 from share_card_recipes import CardError
-from share_card_recipes.page_figures import _page_style
 
 if TYPE_CHECKING:  # Pillow is imported inside each recipe, so --list runs without it
     from PIL import Image
@@ -142,9 +141,7 @@ def link_play_title() -> Image.Image:
 
 def _plan_figures(text: str) -> str:
     """The level drawings of the track plan page TEXT as figures 440 px tall, captioned, the scale bar dropped."""
-    figs = re.findall(
-        r'<div class="plan"><svg viewBox="([^"]+)" role="img" aria-label="([^"]+)">(.*?)</svg></div>', text, re.S
-    )
+    figs = re.findall(r'<svg viewBox="([^"]+)" role="img" aria-label="([^"]+)">(.*?)</svg>', text, re.S)
     if len(figs) != len(TRACK_PLAN_LEVELS):
         raise CardError(
             f"build-track-plan: build/track-plan.html has {len(figs)} plan drawings, the card captions "
@@ -164,20 +161,20 @@ def _plan_figures(text: str) -> str:
 
 def build_track_plan() -> Image.Image:
     """build-track-plan: the level drawings of the track plan article side by side, the helix ramps dotted in orange."""
-    page = "build/track-plan.html"
-    text = (PORTAL / page).read_text(encoding="utf-8")
-    if "</style>" not in text:  # the drawings take their track colours from the page's own style
-        raise CardError(f"build-track-plan: {page} has no <style>; the drawings would lose their colours")
+    import site_views
+
+    text = site_views.build("build/track-plan.html")
+    # the classes the page's stylesheet colours the tracks under
+    body = f'<div class="track-plan"><div class="sheet">{_plan_figures(text)}</div></div>'
     style = (
-        _page_style(page)
-        + "svg text,.tp,.tk{display:none}body{background:"
+        ".track-plan,.sheet{display:contents}.track-plan .sheet svg{padding:0;min-width:0}svg text,.tp,.tk{display:none}body{background:"
         + PAPER
         + ";display:flex;justify-content:center;gap:40px;"
         "align-items:center;box-sizing:border-box;padding:0 30px}figure{margin:0;text-align:center}"
         "svg{height:440px;display:block}figure{flex:none}"
         "figcaption{font:700 40px var(--font-display);letter-spacing:.04em;color:var(--brand);margin-top:16px}"
     )
-    return kit.card(kit.draw("track-plan", _plan_figures(text), style))
+    return kit.card(kit.draw("track-plan", body, style, ("css/ops.css", "css/build-plans.css")))
 
 
 def ai_operations() -> Image.Image:

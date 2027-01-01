@@ -134,7 +134,7 @@ class TheTablesComeFromTheData(unittest.TestCase):
             mock.patch.object(LP, "render", side_effect=LP.LevelsPageError("levels_meta.json has no 'x'")),
             self.assertRaises(SystemExit) as cm,
         ):
-            LP.main(["--check", "--site", "x.html"])
+            LP.main(["--check"])
         self.assertEqual(cm.exception.code, "levels_meta.json has no 'x'")
 
     def test_check_fails_first_on_stale_drawings_from_levels_svg(self) -> None:
@@ -144,7 +144,7 @@ class TheTablesComeFromTheData(unittest.TestCase):
             mock.patch.object(LP, "render", render),
             self.assertRaises(SystemExit) as cm,
         ):
-            LP.main(["--check", "--site", "x.html"])
+            LP.main(["--check"])
         drawn.assert_called_once_with(["--check"])
         self.assertEqual(cm.exception.code, 1)
 
@@ -154,13 +154,13 @@ class TheTablesComeFromTheData(unittest.TestCase):
             mock.patch.object(LP, "render", side_effect=LP.LevelsPageError("stop")),
             self.assertRaises(SystemExit),
         ):
-            LP.main(["--check", "--levels", "/nowhere", "--site", "x.html"])
+            LP.main(["--check", "--levels", "/nowhere"])
         drawn.assert_not_called()
 
     def test_main_with_no_output_points_to_site_package(self) -> None:
         with mock.patch("builtins.print") as shown:
             LP.main([])
-        self.assertIn("site_package.py --tracked --only build/track-plan.html", shown.call_args.args[0])
+        self.assertIn("site_package.py", shown.call_args.args[0])
 
     def test_a_panel_without_the_artifact_is_refused(self) -> None:
         with self.assertRaises(SystemExit), mock.patch("sys.stderr"):

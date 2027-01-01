@@ -59,3 +59,4 @@ The views made from railroad data, and the committed files built from it, are ga
 
 - **Owner, 2027-01-01:** `www/data/crew.json` is untracked and gitignored; the site package builds it, and `crew-json` builds it in memory.
 - `www/data/publications.json` and the five current station map pages stay committed, without the facts held elsewhere: the schematic's revision and date (the title block), and the revision and source file of each crew sheet, TT-23 and EQ-01 (the crew master). `hartops.map_revision` fills them into the package's copies. `make panels` no longer writes any file under `www/` for a new title block.
+- **Owner, 2027-01-01:** `www/build/track-plan.html` is untracked and gitignored too; the site package builds it from the level drawings in `jmri/build/anyrail/levels/`, and `levels-page` builds it in memory.
