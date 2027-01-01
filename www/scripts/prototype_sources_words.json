@@ -466,7 +466,8 @@
     },
     "nytimes.com": {
       "name": "The New York Times",
-      "group": "newspapers-journals"
+      "group": "newspapers-journals",
+      "description": "The sale of Marquette Cement and an offer for Washington Steel."
     },
     "stb.gov": {
       "name": "Surface Transportation Board",
@@ -1745,6 +1746,10 @@
     "https://law.justia.com/cases/federal/appellate-courts/F2/602/594/252429/": {
       "title": "Blount’s $40 a share offer for Washington Steel in a 1979 court case",
       "note": "Washington Steel Corp. v. TW Corp., federal appeals court, 1979"
+    },
+    "https://www.nytimes.com/1979/03/12/archives/wsb-is-seeking-washington-steel.html": {
+      "title": "“WS-B Is Seeking Washington Steel”",
+      "note": "The New York Times, 12 March 1979, page D4"
     }
   },
   "citations": {
