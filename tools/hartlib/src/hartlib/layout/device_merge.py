@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 
 from . import device_schema as schema
+from .device_row_checks import check_rows
 from .device_schema import (
     COLUMNS,
     FIELD_COLUMNS,
@@ -21,7 +22,6 @@ from .device_schema import (
     OCCUPANCY_MARK,
     OCCUPANCY_TEXT,
     DevicesError,
-    check_rows,
     key_of,
     key_text,
     row_rank,

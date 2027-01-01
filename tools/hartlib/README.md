@@ -635,7 +635,7 @@ Each module's docstring gives its rules; these have no section above.
 | `hartlib.layout.railroad_invariants` | the rules that join the fact files, each an `Invariant` that `Railroad.check` runs |
 | `hartlib.layout.switch_rows` | `switches.csv`'s rows read and checked, one step per concern (`railroad_facts.read_switch_rows` calls it) |
 | `hartlib.layout.device_rows` | the device master's row as a record: `MasterRow` (any row of the merged view) and `DeviceRow` (a row with a level) |
-| `hartlib.layout.device_row_checks` | the device master's invariants, one step per concern (`devices.check_rows` calls it) |
+| `hartlib.layout.device_row_checks` | the device master's invariants, one step per concern (`check_rows`, which `devices` also gives) |
 | `hartlib.layout.wiring_rows` | `wiring.csv`'s rows read and checked, one step per concern (`wiring.read` calls it) |
 | `hartlib.layout.device_ids` | a device's ID, a key that is not its name (ADR-033): `switch_id`, `block_id`, `head_id` and the rest |
 | `hartlib.layout.permanent_numbers` | the permanent number of every switch, mast and block, and the plan facts a switch is recognised by (ADR-033); `filled` and `filled_rows` put the switch number or ID it has now in place of each number a hand list gives (the signal lever in a `Mast` or `Head` name) |
