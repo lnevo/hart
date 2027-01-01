@@ -2093,6 +2093,7 @@
       "about": "An underground coal mine in Greene County, opened in 1984. It is part of the largest underground coal mine complex in North America.",
       "today": "Still mining, now under Core Natural Resources",
       "url": "https://corenaturalresources.com/",
+      "logo": "consol_energy",
       "bills": [
         {
           "way": "ships",
@@ -3511,6 +3512,7 @@
       "about": "Andrew Carnegie's steel mill in Braddock, which made its first steel in 1875. Its first product was rails for the Pennsylvania Railroad.",
       "today": "Still making steel, with U.S. Steel now owned by Nippon Steel",
       "url": "https://www.ussteel.com/",
+      "logo": "u_s_steel_edgar_thomson_works",
       "bills": [
         {
           "way": "receives",

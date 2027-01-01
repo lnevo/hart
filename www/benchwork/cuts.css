@@ -633,3 +633,5 @@ button[aria-busy=true] { cursor: progress; opacity: .6; }
 /* The bar's home and back links. */
 .branding a.bookname{color:inherit}
 @media(max-width:660px){#top .buildlink .long{display:none}}
+/* Touch targets of 44px on a phone; the buttons keep their size. */
+@media(max-width:660px){#top .branding a,#top .tools :is(a,button){position:relative}#top .branding a::after,#top .tools :is(a,button)::after{content:"";position:absolute;left:-3px;right:-3px;top:50%;height:44px;transform:translateY(-50%)}}

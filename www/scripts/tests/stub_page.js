@@ -67,6 +67,7 @@ function loadPage(script, opts) {
   for (const id of opts.ids) els[id] = new StubEl("div", id);
   const created = [];
   const docListeners = {};
+  const winListeners = {};
   const urls = [];
   const store = new Map(Object.entries(opts.stored || {}));
   const document = {
@@ -84,7 +85,8 @@ function loadPage(script, opts) {
   const ctx = {
     document, console,
     location: { search: opts.search || "", hash: opts.hash || "", pathname: "/page/" },
-    history: { replaceState: (_s, _t, url) => urls.push(url) },
+    history: { replaceState: (_s, _t, url) => urls.push(url), pushState() {}, back: () => (winListeners.popstate || []).forEach((fn) => fn()) },
+    addEventListener: (type, fn) => (winListeners[type] = winListeners[type] || []).push(fn),
     localStorage: opts.localStorage || { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) },
     fetch: opts.fetch || (async () => { throw new Error("offline"); }),
     setTimeout: () => 0, clearTimeout: () => {}, scrollTo: () => {}, URLSearchParams, Promise,

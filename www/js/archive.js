@@ -196,7 +196,7 @@
           return (
             '<tr class="archive-row" data-idx="' + i + '" tabindex="0">' +
             '<td class="fl-thumb">' + thumbImg(it, "") + "</td>" +
-            "<td><strong>" + esc(it.title) + "</strong>" + editMoves(it, look) + "</td>" +
+            "<td><strong>" + esc(it.title) + "</strong>" + (it.credit ? '<span class="fl-credit">' + esc(it.credit) + "</span>" : "") + editMoves(it, look) + "</td>" +
             "<td>" + esc(it.date || "—") + "</td>" +
             "<td>" + esc(kindLabel(it, look) || "—") + "</td>" +
             '<td class="fl-note">' + esc(it.credit || "") + " " + confBadge(it) + "</td></tr>"

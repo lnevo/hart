@@ -1661,6 +1661,20 @@ main:not(.full-bleed) .btn-ghost:hover {
   background: var(--media-bg-black);
 }
 
+.lb-full {
+  display: block;
+  cursor: zoom-in;
+}
+
+@media (max-width: 640px) {
+  .lb-full::after {
+    content: "Tap the picture to enlarge";
+    display: block;
+    padding: 0.5rem 1.1rem 0;
+    font-size: 0.85rem;
+  }
+}
+
 .lightbox-card .meta {
   padding: 1rem 1.1rem 1.2rem;
 }
@@ -3838,9 +3852,18 @@ html.zoomer-open body {
   font-weight: 600;
 }
 
+.fl-credit {
+  display: none;
+}
+
 @media (max-width: 640px) {
   .fleet-list .fl-note {
     display: none;
+  }
+  .fl-credit {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--muted);
   }
   .fleet-list .fl-thumb {
     width: 4.5rem;

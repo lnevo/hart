@@ -35,7 +35,7 @@
     "briefing/": {"class": "mixed", "note": "New operator primer. The island history and the P&OV dates are real; the railroad after 1994 is invented.", "parts": [
       {"section": "Neville Island", "class": "prototype"},
       {"section": "The Railroad Today", "class": "fiction"},
-      {"section": "Who We Switch; Jobs on the Board; Destination Colors; The Track Scale", "class": "fiction"},
+      {"section": "Who We Switch; Jobs on the Board; Destinations; The Track Scale", "class": "fiction"},
       {"section": "What to Expect; Your first night", "class": "hobby"}]},
     "operators/": {"class": "mixed", "parts": [
       {"section": "Introduction: the real place", "class": "prototype"},

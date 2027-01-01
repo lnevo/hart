@@ -68,6 +68,11 @@ async function main() {
   assert.ok(!lb.isOpen());
   p.fire("keydown", { key: "ArrowRight", target: { tagName: "DIV" } });
   same(painted, ["C", "A", "C"]);
+  // The browser's Back closes it too.
+  lb.open(0);
+  p.ctx.history.back();
+  assert.ok(!lb.isOpen());
+  painted.length = 3;
   // show(i) repaints item i, or closes when the list no longer has it; a click on the backdrop closes.
   lb.open(0);
   lb.show(1);

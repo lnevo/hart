@@ -186,11 +186,6 @@
 }
 
 /* Lightbox additions */
-.archive-lightbox .lb-full {
-  display: block;
-  cursor: zoom-in;
-}
-
 .archive-lightbox .archive-date {
   font-weight: 600;
   color: var(--ink);
