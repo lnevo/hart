@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>History sources — HART</title>
+  <meta name="description" content="Crew stories, photos and records behind our articles on local railroads and plants.">
+  <link rel="stylesheet" href="../css/ops.css">
+  <script src="../js/theme.js"></script>
+  <link rel="stylesheet" href="../css/theme.css">
+  <link rel="stylesheet" href="../css/finder.css">
+  <link rel="stylesheet" href="../css/prototype-sources.css">
+</head>
+<body class="source-page">
+  <header class="site-header" data-ops-header data-section-nav="articles"></header>
+  <main id="main" class="finder" tabindex="-1">
+    <header class="panorama">
+      <img width="2000" height="435" src="../assets/media/pov-property-plan-1961-coke-batteries.jpg" alt="The Pittsburgh &amp; Ohio Valley Railway’s 1961 map shows the main line curving past coke ovens and furnace tracks on Neville Island." data-webp-widths="640,960,1280" data-sizes="(max-width: 640px) 100vw, 61vw" fetchpriority="high">
+      <div class="hero-inner">
+        <div class="banner-copy page-head">
+          <nav class="crumb" aria-label="Breadcrumb"><ol><li><a href="../history/index.html">Prototype</a></li><li><a href="../articles/index.html">Articles</a></li></ol></nav>
+          <h1>History sources</h1>
+          <p class="intro">Crew stories, photos and records behind our articles on local railroads and plants.</p>
+        </div>
+      </div>
+    </header>
+    <div class="workbench source-layout" id="browse">
+      <aside class="source-tools folio" aria-label="Find a source">
+        <form role="search" aria-label="History sources" hidden>
+          <label for="terms">Search</label>
+          <input type="search" id="terms" placeholder="Try Shenango or #105" aria-label="Search history sources">
+          <label for="subject">Topic</label>
+          <select id="subject">
+            <option value="">All topics</option>
+            <option value="railway">P&amp;OV Railway</option>
+            <option value="crews">Island train crews</option>
+            <option value="plants">Neville Island plants</option>
+            <option value="valley">Chartiers Valley trains</option>
+            <option value="line">Factories from McKees Rocks to Washington</option>
+            <option value="trolleys">Coraopolis and streetcars</option>
+            <option value="industry">Who owned the plants</option>
+            <option value="album">Old photos and maps</option>
+            <option value="offline">No outside link</option>
+          </select>
+          <div class="feedback"><span role="status" aria-atomic="true"></span><button type="reset">Clear</button></div>
+        </form>
+        <nav aria-label="Groups of sources">
+          <details id="groups">
+            <summary>Choose a group</summary>
+            <ul><!--ps:groups--><!--/ps--></ul>
+          </details>
+        </nav>
+        <p class="key"><span aria-hidden="true">↗ </span>An arrow means the link opens another site.</p>
+      </aside>
+      <div class="folio sheet source-list">
+        <p id="empty" hidden>No matches. Try a shorter name or clear both filters.</p>
+<!--ps:list--><!--/ps-->
+        <a class="back" href="#browse">Back to the list ↑</a>
+      </div>
+    </div>
+  </main>
+  <footer class="site-footer" data-ops-footer></footer>
+  <script src="../js/nav.js"></script>
+  <script src="../js/prototype-sources.js"></script>
+</body>
+</html>

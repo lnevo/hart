@@ -48,6 +48,7 @@ import repo_guide_page  # noqa: E402
 import jmri_additions_page  # noqa: E402
 import agents_page  # noqa: E402
 import system_map_page  # noqa: E402
+import prototype_sources_page  # noqa: E402
 import page_facts  # noqa: E402
 import portal_common  # noqa: E402
 import portal_nojs  # noqa: E402
@@ -307,6 +308,15 @@ def _fill_repo_guide(dest_root: Path, package: Path | None = None) -> None:
             raise PortalBuildError(f"repository guide not filled: {e}") from e
 
 
+def _fill_sources_page(dest_root: Path) -> None:
+    # why: the committed page holds no list, so one that cannot be read stops the build
+    if (dest_root / prototype_sources_page.PAGE_REL).is_file():
+        try:
+            prototype_sources_page.write(dest_root)
+        except (prototype_sources_page.PageError, OSError, ValueError) as e:
+            raise PortalBuildError(f"history sources page not filled: {e}") from e
+
+
 def _refresh_tables_page(dest_root: Path, package: Path | None = None) -> None:
     """Fill the tables file page from tables.xml (its browser data is a built page, _build_pages), and fill the
     repository guide's lists and counts from the checkout, so the published copies always describe
@@ -319,6 +329,7 @@ def _refresh_tables_page(dest_root: Path, package: Path | None = None) -> None:
     _fill_agents_page(dest_root, package)
     _fill_system_map(dest_root)
     _fill_repo_guide(dest_root, package)
+    _fill_sources_page(dest_root)
     if (dest_root / jmri_additions_page.PAGE_REL).is_file():
         try:
             jmri_additions_page.write(dest_root, package)
@@ -549,6 +560,7 @@ def _prepare_pages(args: argparse.Namespace) -> int:
         _fill_station_maps(dest, rels)
         _fill_system_map(dest)
         _fill_repo_guide(dest)
+        _fill_sources_page(dest)
     _scrub_site_json(dest)
     _strip_external_data(dest)
     if grid := [
