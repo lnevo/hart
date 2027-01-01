@@ -76,7 +76,7 @@ W.E. Kerr and Samuel Horelick founded **Pennsylvania Transformer Company** in Pi
 
 **T. S. Fitch** founded **Washington Steel Corporation** in the **mid-1940s** (1945 per a company history). In 1947 the company began production, using a wide Sendzimir mill to roll thin stainless steel sheet to precise dimensions. The company’s own history mentions stainless steel for the Atlas and Mercury programs. It identifies the steel for Atlas as AISI 301.
 
-In **1979** **Blount, Inc.** offered to buy Washington Steel through its subsidiary WS-B. The *New York Times* of 12 March 1979 reported an offer of $40 a share, about $57.6 million. **Lukens** agreed to buy the company in **early 1992** (March or April, depending on the source). **Bethlehem Steel** bought Lukens in **1998**. Bethlehem closed Washington’s stainless sheet and strip work in **1999**.
+In **1979** **Blount, Inc.** offered $40 a share for Washington Steel through its subsidiary WS-B. Blount took control that March and completed the purchase in June, paying $61.0 million in all. **Lukens** agreed to buy the company in **early 1992** (March or April, depending on the source). **Bethlehem Steel** bought Lukens in **1998**. Bethlehem closed Washington’s stainless sheet and strip work in **1999**.
 
 ### Hazel-Atlas / Brockway glass (Canton Township)
 
@@ -128,8 +128,10 @@ The stations were **Glenn, Woodville, Bower Hill, Kirwan, Bridgeville, Mayview, 
     https://historicpittsburgh.org/islandora/object/pitt:US-QQS-mss959/viewer
 14. Industry Today / PTT company history (founded 1929 by W.E. Kerr and Samuel Horelick; Canonsburg 1946; Cooper closure November 1994; Rahangdale 1996). U.S. EPA, Pennsylvania Transformer Technology, Canonsburg (DPC then Pennsylvania Transformer 1947; Cooper 1985; PTT 1996; site history gives McGraw-Edison as 1963).  
     https://web.archive.org/web/20241113173635/https://www.epa.gov/hwcorrectiveactioncleanups/hazardous-waste-cleanup-pennsylvania-transformer-technology-formerly
-15. “WS-B Is Seeking Washington Steel,” *New York Times*, 12 Mar 1979, p. D4 (Blount / WS-B tender for Washington Steel). UPI, 30 Mar 1992 (Lukens). Smithsonian / Bethlehem acquisition of Lukens; *Baltimore Sun*, 8 Jan 1999 (sheet-and-strip closure).  
+15. “WS-B Is Seeking Washington Steel,” *New York Times*, 12 Mar 1979, p. D4 (Blount / WS-B tender for Washington Steel). Blount, Inc., annual report and Form 10-K for the year ended 29 Feb 1980 (purchase dates and price). UPI, 30 Mar 1992 (Lukens). Smithsonian / Bethlehem acquisition of Lukens; *Baltimore Sun*, 8 Jan 1999 (sheet-and-strip closure).  
     https://www.nytimes.com/1979/03/12/archives/wsb-is-seeking-washington-steel.html  
+    https://archive.org/details/micro_IA41159633_0329  
+    https://archive.org/details/micro_IA41159632_0724  
     https://www.upi.com/Archives/1992/03/30/Lukens-to-buy-Washington-Steel/2309701931600/  
     https://sova.si.edu/record/nmah.ac.1443  
     https://www.baltimoresun.com/1999/01/08/beth-steel-to-close-2-stainless-operations-both-were-lukens-plants-540-stand-to-lose-jobs-metals/

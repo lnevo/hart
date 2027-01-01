@@ -481,7 +481,7 @@
     "archive.org": {
       "name": "Internet Archive",
       "group": "web-archives-reference",
-      "description": "Yearbook pages on the Neville Island cement plant."
+      "description": "Yearbook pages on the Neville Island cement plant, and Blount’s reports on buying Washington Steel."
     }
   },
   "links": {
@@ -1751,6 +1751,14 @@
     "https://www.nytimes.com/1979/03/12/archives/wsb-is-seeking-washington-steel.html": {
       "title": "“WS-B Is Seeking Washington Steel”",
       "note": "The New York Times, 12 March 1979, page D4"
+    },
+    "https://archive.org/details/micro_IA41159633_0329": {
+      "title": "The $61 million Blount paid for Washington Steel",
+      "note": "Blount annual report, year ended 29 February 1980. Search inside the scan for “Washington Steel”."
+    },
+    "https://archive.org/details/micro_IA41159632_0724": {
+      "title": "How Blount bought Washington Steel between March and June 1979",
+      "note": "Blount’s yearly filing with the Securities and Exchange Commission, year ended 29 February 1980"
     }
   },
   "citations": {
