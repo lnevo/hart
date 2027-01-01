@@ -106,6 +106,8 @@ Sentence and heading shapes also read as AI-written:
 
 `admin/system-map.html` gets its "Who does what" rows and its "Skills by trigger" rows at site build (`scripts/system_map_page.py`, the `<!--sm:key-->` regions): names and lines come from the frontmatter in `.claude/`, the domain tags from `scripts/system_map_domains.csv`. The panel drawings are hand-drawn; the build stops when the agents they name differ from `.claude/agents/`.
 
+`library/prototype-sources.html` ("History sources") lists every source behind the Prototype history articles and photos. The committed page is its frame, and `prepare_site.py` (and `serve_portal.py` for the preview) fills it with `www/scripts/prototype_sources_page.py` from the library articles in `data/articles.json` (Sources lists and outside links), the curated items of `data/archive.json` and the verified rows of `industry_history.csv`. `www/scripts/prototype_sources_words.json` holds the plain wording only: a source it does not name shows its own text or credit, an unnamed site goes under "Other websites", and the build prints one line naming what lacks wording.
+
 ## Admin page styles
 
 The admin pages share their style sheets, so a change is made once. A page's own `<style>` holds what belongs to that page and loads after these, except `admin-shell.css`, which follows it.

@@ -1,0 +1,2010 @@
+{
+  "groups": {
+    "main-collections": "Main collections",
+    "local-history-museums": "Local stories and museums",
+    "railroads-bridges": "Rail lines and bridges",
+    "photos-maps-plans": "Photos, maps and drawings",
+    "government-courts": "Government reports and court cases",
+    "newspapers-journals": "News and magazine stories",
+    "companies-plants": "Companies and their plants",
+    "web-archives-reference": "Saved pages and histories"
+  },
+  "articles": {
+    "pittsburgh-ohio-valley": {
+      "short": "P&OV Railway"
+    },
+    "voices-of-the-pov": {
+      "title": "Stories from Pittsburgh & Ohio Valley Railway crews",
+      "short": "Crew stories"
+    },
+    "neville-industry-history": {
+      "short": "Neville Island plants"
+    },
+    "pohc-line-industries": {
+      "title": "Factories along the Pittsburgh & Ohio Central, McKees Rocks to Washington",
+      "short": "Factories from McKees Rocks to Washington"
+    },
+    "chartiers-valley-railroads": {
+      "short": "Chartiers Valley railroads"
+    },
+    "kirwan-heights": {
+      "short": "Kirwan Heights factories"
+    },
+    "coke-making-in-beehive-ovens": {
+      "short": "Making coke in beehive ovens"
+    },
+    "pcc-pig-iron-1951": {
+      "short": "The 1951 pig iron story"
+    },
+    "coraopolis-record-opinion": {
+      "short": "Coraopolis Record"
+    }
+  },
+  "sections": {
+    "P&OV at a glance": "P&OV Railway timeline",
+    "Voices of the P&OV": "Crew stories",
+    "POHC line industries": "Factories from McKees Rocks to Washington",
+    "Typical moves": "How crews moved cars",
+    "Industries and interchange": "Plants and connecting railroads",
+    "Running tracks": "Routes through the yards",
+    "Numbered tracks and switches": "Track and switch numbers",
+    "Still unknown": "Open questions",
+    "Where A and B sat": "Where furnaces A and B stood",
+    "How the furnaces came and went": "The history of the blast furnaces",
+    "Around the yard office": "At the yard office",
+    "EXTRA": "Waiting for extra work",
+    "The jobs": "Crew assignments",
+    "Remembered": "Workers we remember",
+    "Duff Junction (POHC ↔ Norfolk Southern)": "Duff Junction and Norfolk Southern",
+    "Why it is here": "How the ovens differed",
+    "Kirwan Heights": "Kirwan Heights factories",
+    "Source": "Newspaper copies",
+    "#205, second trick": "#205, afternoon shift",
+    "In their own words": "What the crew said",
+    "Other railroads nearby": "Nearby railroads",
+    "Locomotives, equipment, and crew roles": "Engines and crew jobs",
+    "United Transportation Union Local 150": "Union Local 150"
+  },
+  "blogNote": "Mark Connolly worked on the Pittsburgh & Ohio Valley Railway (P&OV) from 1977 to 1991.",
+  "offlineNote": "Our articles and photo album include copies of some of these items.",
+  "places": {
+    "tumblr.com": {
+      "name": "Mark Connolly’s Pittsburgh & Ohio Valley Railway blog",
+      "group": "main-collections",
+      "description": "Photos and stories of the crews, tracks and plants on Neville Island."
+    },
+    "bridgevillehistory.org": {
+      "name": "Bridgeville Area Historical Society",
+      "group": "main-collections",
+      "description": "Which trains ran through Bridgeville and what the factories at Kirwan Heights made."
+    },
+    "historicpittsburgh.org": {
+      "name": "Historic Pittsburgh",
+      "group": "main-collections",
+      "description": "Locomotive photos by Frank B. Fairbanks, a railroad emblem photographed by Ken Kobus and a guide to Calgon’s papers."
+    },
+    "towns-and-nature.blogspot.com": {
+      "name": "Towns and Nature",
+      "group": "main-collections",
+      "description": "Views of Shenango from the air and memories from people who worked there."
+    },
+    "sec.gov": {
+      "name": "U.S. Securities and Exchange Commission",
+      "group": "main-collections",
+      "description": "Company reports on plant sales and railroad leases."
+    },
+    "youtube.com": {
+      "name": "Railroad videos on YouTube",
+      "group": "main-collections",
+      "description": "DJsTrains shows how crews switch cars and how to model a plant. Pittsburgh Railfan shows the Pittsburgh & Ohio Central routes."
+    },
+    "ageofsteamroundhouse.org": {
+      "name": "Age of Steam Roundhouse",
+      "group": "local-history-museums"
+    },
+    "colliertownship.net": {
+      "name": "Local history from Collier Township",
+      "group": "local-history-museums"
+    },
+    "traillink.com": {
+      "name": "ExplorePAHistory on TrailLink",
+      "group": "local-history-museums"
+    },
+    "heinzhistorycenter.org": {
+      "name": "Heinz History Center",
+      "group": "local-history-museums"
+    },
+    "heinzhistorycenter.emuseum.com": {
+      "name": "Pottery at the Heinz History Center",
+      "group": "local-history-museums"
+    },
+    "history.ky.gov": {
+      "name": "Kentucky’s historical markers",
+      "group": "local-history-museums"
+    },
+    "museum.midcontinent.org": {
+      "name": "Mid-Continent Railway Museum",
+      "group": "local-history-museums"
+    },
+    "nycshs.org": {
+      "name": "New York Central System Historical Society",
+      "group": "local-history-museums"
+    },
+    "pa-trolley.org": {
+      "name": "Pennsylvania Trolley Museum",
+      "group": "local-history-museums"
+    },
+    "riversofsteel.com": {
+      "name": "Rivers of Steel",
+      "group": "local-history-museums"
+    },
+    "riversofsteel.sharepoint.com": {
+      "name": "Film at Rivers of Steel",
+      "group": "local-history-museums"
+    },
+    "sharpsvillehistorical.org": {
+      "name": "Sharpsville Area Historical Society",
+      "group": "local-history-museums"
+    },
+    "sia-web.org": {
+      "name": "Society for Industrial Archeology",
+      "group": "local-history-museums",
+      "description": "The society’s website and its group for people interested in iron and steel."
+    },
+    "sia.groups.io": {
+      "name": "Iron and Steel Heritage Forum library",
+      "group": "local-history-museums"
+    },
+    "american-rails.com": {
+      "name": "American-Rails",
+      "group": "railroads-bridges",
+      "description": "Who bought Pittsburgh & Lake Erie tracks and who leased the Pittsburgh & West Virginia line."
+    },
+    "pghbridges.org": {
+      "name": "Bridges and Tunnels of Allegheny County",
+      "group": "railroads-bridges",
+      "description": "Photos of the bridges to Neville Island and accounts of when trains reached nearby towns."
+    },
+    "coalcampusa.com": {
+      "name": "Coal Camp USA",
+      "group": "railroads-bridges"
+    },
+    "div11-mcr-nmra.info": {
+      "name": "National Model Railroad Association, Division 11",
+      "group": "railroads-bridges",
+      "description": "When the island and valley railroads were built and who ran them."
+    },
+    "gwrr.com": {
+      "name": "Genesee & Wyoming",
+      "group": "railroads-bridges",
+      "description": "Where the Pittsburgh & Ohio Central meets other railroads and how a proposed split could affect it."
+    },
+    "jonroma.net": {
+      "name": "Railroad magazines at JonRoma.net",
+      "group": "railroads-bridges"
+    },
+    "pmrr.org": {
+      "name": "Peter’s Model Railroading",
+      "group": "railroads-bridges",
+      "description": "Where the trains stopped, which plants they served and how the tracks fit together."
+    },
+    "pghbridges.com": {
+      "name": "Pittsburgh bridges at PghBridges.com",
+      "group": "railroads-bridges"
+    },
+    "lundsten.dk": {
+      "name": "Preben Lundsten’s railroad notes",
+      "group": "railroads-bridges"
+    },
+    "wiki.radioreference.com": {
+      "name": "RadioReference",
+      "group": "railroads-bridges"
+    },
+    "trainweb.us": {
+      "name": "Railroad history at TrainWeb",
+      "group": "railroads-bridges"
+    },
+    "wx4.org": {
+      "name": "Timetables at WX4",
+      "group": "railroads-bridges"
+    },
+    "livingatlas.arcgis.com": {
+      "name": "Historical Topographic Map Explorer",
+      "group": "photos-maps-plans"
+    },
+    "ebay.com": {
+      "name": "Shipping records on eBay",
+      "group": "photos-maps-plans"
+    },
+    "i.ebayimg.com": {
+      "name": "Pictures from eBay listings",
+      "group": "photos-maps-plans",
+      "description": "Streetcars, an ad for boiler bolts and a painting of Pittsburgh Coke & Chemical."
+    },
+    "facebook.com": {
+      "name": "Railroad and streetcar photos on Facebook",
+      "group": "photos-maps-plans",
+      "description": "Engines on Neville Island and streetcars in Coraopolis and Sewickley."
+    },
+    "pasda.psu.edu": {
+      "name": "Penn Pilot aerial photos",
+      "group": "photos-maps-plans"
+    },
+    "railpictures.net": {
+      "name": "RailPictures.net",
+      "group": "photos-maps-plans"
+    },
+    "tullymodels.com": {
+      "name": "Tully Models",
+      "group": "photos-maps-plans"
+    },
+    "digital.library.pitt.edu": {
+      "name": "University of Pittsburgh photo collection",
+      "group": "photos-maps-plans"
+    },
+    "commons.wikimedia.org": {
+      "name": "Wikimedia Commons",
+      "group": "photos-maps-plans"
+    },
+    "static.case.law": {
+      "name": "Court decisions at Case.law",
+      "group": "government-courts"
+    },
+    "govinfo.gov": {
+      "name": "Federal Register notices",
+      "group": "government-courts",
+      "description": "Who bought the Chartiers Valley lines and which stretch of the Panhandle Conrail could close."
+    },
+    "books.google.com": {
+      "name": "Railroad records on Google Books",
+      "group": "government-courts"
+    },
+    "loc.gov": {
+      "name": "Library of Congress",
+      "group": "government-courts"
+    },
+    "files.dep.state.pa.us": {
+      "name": "Pennsylvania Department of Environmental Protection",
+      "group": "government-courts"
+    },
+    "webarchive.library.unt.edu": {
+      "name": "Railroad Retirement Board decisions",
+      "group": "government-courts",
+      "description": "When the island railroad ended and when two valley railroads became one."
+    },
+    "justice.gov": {
+      "name": "U.S. Department of Justice",
+      "group": "government-courts"
+    },
+    "epa.gov": {
+      "name": "U.S. Environmental Protection Agency",
+      "group": "government-courts",
+      "description": "What Shenango made, who bought the plants and where cleanup was needed."
+    },
+    "nepis.epa.gov": {
+      "name": "U.S. Environmental Protection Agency archives",
+      "group": "government-courts",
+      "description": "The Ohio River Park cleanup and a water pollution case involving coke and pig iron."
+    },
+    "19january2021snapshot.epa.gov": {
+      "name": "U.S. Environmental Protection Agency pages saved in January 2021",
+      "group": "government-courts",
+      "description": "Cleanups at the Bridgeville glass plant and Shenango on Neville Island."
+    },
+    "alleghenyfront.org": {
+      "name": "The Allegheny Front",
+      "group": "newspapers-journals"
+    },
+    "cbsnews.com": {
+      "name": "CBS Pittsburgh",
+      "group": "newspapers-journals",
+      "description": "When Shenango stopped making coke and what people said about the closing."
+    },
+    "cpeo.org": {
+      "name": "Newspaper clipping at cpeo.org",
+      "group": "newspapers-journals"
+    },
+    "fraser.stlouisfed.org": {
+      "name": "Commercial and Financial Chronicle archives",
+      "group": "newspapers-journals",
+      "description": "Pittsburgh Coke & Chemical’s results and the agreement to buy Green Bag Cement stock."
+    },
+    "globalcement.com": {
+      "name": "Global Cement",
+      "group": "newspapers-journals"
+    },
+    "news.google.com": {
+      "name": "Google News Archive",
+      "group": "newspapers-journals"
+    },
+    "doi.org": {
+      "name": "Industrial & Engineering Chemistry",
+      "group": "newspapers-journals",
+      "description": "Pittsburgh Coke & Chemical ads from 1947 and 1949, published by the American Chemical Society."
+    },
+    "jstor.org": {
+      "name": "Railroad history on JSTOR",
+      "group": "newspapers-journals"
+    },
+    "observer-reporter.com": {
+      "name": "Observer-Reporter",
+      "group": "newspapers-journals"
+    },
+    "ogj.com": {
+      "name": "Oil & Gas Journal",
+      "group": "newspapers-journals"
+    },
+    "post-gazette.com": {
+      "name": "Pittsburgh Post-Gazette",
+      "group": "newspapers-journals"
+    },
+    "prnewswire.com": {
+      "name": "PR Newswire",
+      "group": "newspapers-journals",
+      "description": "News from Aristech Surfaces and A. Stucki."
+    },
+    "railwayage.com": {
+      "name": "Railway Age",
+      "group": "newspapers-journals"
+    },
+    "upi.com": {
+      "name": "United Press International",
+      "group": "newspapers-journals"
+    },
+    "westhillsgazette.com": {
+      "name": "West Hills Gazette",
+      "group": "newspapers-journals"
+    },
+    "calgoncarbon.com": {
+      "name": "Calgon Carbon",
+      "group": "companies-plants"
+    },
+    "cemexpuertorico.com": {
+      "name": "CEMEX",
+      "group": "companies-plants"
+    },
+    "delta-institute.org": {
+      "name": "Delta Institute",
+      "group": "companies-plants"
+    },
+    "doitbest.com": {
+      "name": "Do it Best",
+      "group": "companies-plants"
+    },
+    "encyclopedia.com": {
+      "name": "Encyclopedia.com",
+      "group": "companies-plants"
+    },
+    "fundinguniverse.com": {
+      "name": "FundingUniverse",
+      "group": "companies-plants"
+    },
+    "kosmoscement.com": {
+      "name": "Kosmos Cement",
+      "group": "companies-plants"
+    },
+    "mcconway.com": {
+      "name": "McConway & Torley",
+      "group": "companies-plants"
+    },
+    "referenceforbusiness.com": {
+      "name": "Reference for Business",
+      "group": "companies-plants"
+    },
+    "scrapmonster.com": {
+      "name": "ScrapMonster",
+      "group": "companies-plants"
+    },
+    "toxicdocs.org": {
+      "name": "Court and company papers at Toxic Docs",
+      "group": "companies-plants",
+      "description": "U.S. Steel’s Neville Island plant and the chemical business that became Aristech."
+    },
+    "web.archive.org": {
+      "name": "Wayback Machine",
+      "group": "web-archives-reference",
+      "description": "Older copies of U.S. Environmental Protection Agency plant histories and local newspaper pages."
+    },
+    "en.wikipedia.org": {
+      "name": "Wikipedia",
+      "group": "web-archives-reference",
+      "description": "How rail lines and factories started and who owned them over the years."
+    }
+  },
+  "links": {
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad": {
+      "title": "Mark Connolly’s railroad stories and photos, 2013–2026"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/44867144403": {
+      "title": "How the railroad got started and what it owned in 1919",
+      "topic": "How the railroad began, who owned it and how it ended"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45264764116": {
+      "title": "Where the P&OV exchanged cars in 1923",
+      "note": "“Railroad History, Pittsburgh Plan”",
+      "topic": "How the railroad began, who owned it and how it ended"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45275639824": {
+      "title": "The blast furnace Davison bought from U.S. Steel",
+      "note": "Pittsburgh Coke & Chemical’s company history",
+      "topic": "How the railroad began, who owned it and how it ended"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/135257663985": {
+      "title": "How industry changed the land on Neville Island",
+      "note": "“Manufacturing Brownfields: The Case of Neville Island, Pennsylvania” by Hugh Gorman, July 1997",
+      "topic": "How the railroad began, who owned it and how it ended"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/96560242450": {
+      "title": "The book “Neville Island” by Cia Tatone and Dan Holland",
+      "topic": "How the railroad began, who owned it and how it ended"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/182267892425": {
+      "title": "A railroad that ran entirely on one island",
+      "topic": "How the railroad began, who owned it and how it ended"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45202096317": {
+      "title": "American Steel & Wire’s plans for a mill on Neville Island in 1899",
+      "topic": "How the railroad began, who owned it and how it ended"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/44878996212": {
+      "title": "Who controlled the railroad in 1914",
+      "note": "The Interstate Commerce Commission lists American Steel & Wire and Carnegie Steel.",
+      "topic": "How the railroad began, who owned it and how it ended"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/137686795875": {
+      "title": "“Not much of a money maker” in 1915–16",
+      "topic": "How the railroad began, who owned it and how it ended"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/44866356768": {
+      "title": "How much track the railroad had in 1919",
+      "topic": "How the railroad began, who owned it and how it ended"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/44866524462": {
+      "title": "Yard tracks and sidings, including the caboose spot on E5",
+      "topic": "How the railroad began, who owned it and how it ended"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45277464492": {
+      "title": "What the railroad could charge in 1920, with a crew photo from the 1940s",
+      "topic": "How the railroad began, who owned it and how it ended"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/44862162553": {
+      "title": "U.S. Steel’s railroad and the lines it met in 1923",
+      "topic": "How the railroad began, who owned it and how it ended"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/46524504852": {
+      "title": "Did Shenango buy a Neville Island plant in 1939?",
+      "note": "The date is in doubt, and it’s unclear which plant the post means.",
+      "topic": "How the railroad began, who owned it and how it ended"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45353898770": {
+      "title": "Hunter Steel’s Neville Island plant",
+      "note": "The blog says Shenango bought the plant in July 1939.",
+      "topic": "How the railroad began, who owned it and how it ended"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45774618786": {
+      "title": "George B. Moser’s two railroad jobs in the 1950s",
+      "note": "He was president of the P&OV and trainmaster on the Pittsburgh, Chartiers & Youghiogheny Railway (PC&Y).",
+      "topic": "How the railroad began, who owned it and how it ended"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/44877472750": {
+      "title": "Brady Stewart Studio’s 1955 photos of the Pittsburgh Coke & Chemical yard",
+      "topic": "How the railroad began, who owned it and how it ended"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/136878439825": {
+      "title": "Shenango’s 56 coke ovens, 1962–2016",
+      "topic": "How the railroad began, who owned it and how it ended"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/67469747940": {
+      "title": "“The end was near” in a photo from 3 October 1990",
+      "topic": "How the railroad began, who owned it and how it ended"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/47695925735": {
+      "title": "Ron Makowski and one of the last pours of iron at B furnace, December 1990",
+      "topic": "How the railroad began, who owned it and how it ended"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/46501536254": {
+      "title": "Shenango’s B furnace and the machine that emptied ore cars",
+      "topic": "How the railroad began, who owned it and how it ended"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/47120370135": {
+      "title": "A tie tamper for sale in January 1994",
+      "topic": "How the railroad began, who owned it and how it ended"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45199766360/january-311994-pov-ceases-to-exist-as-far-as-rrb": {
+      "title": "Why 31 January 1994 marks the end of the P&OV",
+      "note": "After that day the Railroad Retirement Board no longer counted it as a railroad.",
+      "topic": "How the railroad began, who owned it and how it ended"
+    },
+    "https://pittsburghohiovalleyrailroad.tumblr.com/post/137698321370": {
+      "title": "The end of Neville Island and Davis Island seen from above",
+      "topic": "How the railroad began, who owned it and how it ended"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45668348527": {
+      "title": "Green hats and coffee on the “clean end” with Don Amber and Bob “The Doctor” Paulin",
+      "topic": "Hauling ore to the dumper, job #105"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/46501750755": {
+      "title": "Joe Adamcik and the “ore drags” on the South Runner",
+      "note": "Crews put the ore trains together on this track.",
+      "topic": "Hauling ore to the dumper, job #105"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/87216028880": {
+      "title": "Mike Britzki and the track to the ore dumper",
+      "topic": "Hauling ore to the dumper, job #105"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/85923998090": {
+      "title": "John Iwanonkiw riding empty cars downhill on E2",
+      "topic": "Hauling ore to the dumper, job #105"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/61429804213": {
+      "title": "Joe Adamcik’s ore job, South Yard and the blast furnaces",
+      "topic": "Hauling ore to the dumper, job #105"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/61492033975": {
+      "title": "Coffee at the millwrights’ shop on the track to the furnaces",
+      "topic": "Hauling ore to the dumper, job #105"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/47021942624": {
+      "title": "Nick Niapas on the daylight ore crew",
+      "topic": "Hauling ore to the dumper, job #105"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/61494804614": {
+      "title": "“Foot-board relief” on engine No. 4",
+      "note": "The next crew took over so the first crew could go home early.",
+      "topic": "Hauling ore to the dumper, job #105"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/96556993685": {
+      "title": "Sam Lacenere hauling ore and coke",
+      "topic": "Hauling ore to the dumper, job #105"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/189650563200": {
+      "title": "Nick Niapas and the plant that shipped chemicals in tank cars",
+      "topic": "Hauling ore to the dumper, job #105"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/44864748783": {
+      "title": "John Doubt and the round P&OV emblem",
+      "topic": "Serving the blast furnaces, job #110"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/61492732149": {
+      "title": "John Doubt and John Iwanonkiw working the east end",
+      "topic": "Serving the blast furnaces, job #110"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45184819646": {
+      "title": "Delivering coke to the blast furnace on track F1",
+      "topic": "Serving the blast furnaces, job #110"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45264638064": {
+      "title": "Weighing the coke and riding the first hopper car",
+      "topic": "Serving the blast furnaces, job #110"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/139367141870": {
+      "title": "How crews kept ladle cars full of hot iron clear of the quench car",
+      "topic": "Serving the blast furnaces, job #110"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/47021729095": {
+      "title": "How heat spread the rails on E9 in January 1984",
+      "topic": "Serving the blast furnaces, job #110"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/46331368911": {
+      "title": "Ladle cars and the track to the pig iron yard at Gulf Crossing",
+      "topic": "Serving the blast furnaces, job #110"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/44865338728": {
+      "title": "Taking cars of hot iron out of the ladle house two at a time",
+      "topic": "Serving the blast furnaces, job #110"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/44865298831": {
+      "title": "Gulf Crossing, the Y Interchange and the foundry that took hot iron",
+      "topic": "Serving the blast furnaces, job #110"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45279964421": {
+      "title": "How crews kept the East Runner clear while loading pig iron at A furnace",
+      "topic": "Serving the blast furnaces, job #110"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45908135223": {
+      "title": "Moving pig iron for the barge on track E1’s steep grade",
+      "topic": "Serving the blast furnaces, job #110"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/809168349703602176": {
+      "title": "How a job number told the crew which shift and what work to do",
+      "topic": "Switching cars, covering shifts and working nights"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/47021835262": {
+      "title": "Who wrote the switching orders and weighed the cars",
+      "topic": "Switching cars, covering shifts and working nights"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45908061832": {
+      "title": "The Toledo scale that weighed cars at the yard office",
+      "topic": "Switching cars, covering shifts and working nights"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45196985396": {
+      "title": "Larry Obusek filling in on engine No. 6 for job #115",
+      "topic": "Switching cars, covering shifts and working nights"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/44871790060": {
+      "title": "Elmer Picard on #205, the afternoon shift or “second trick”",
+      "topic": "Switching cars, covering shifts and working nights"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45830819194": {
+      "title": "Where the #305 midnight crew parked for sand on S9",
+      "topic": "Switching cars, covering shifts and working nights"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/47102644216": {
+      "title": "Scott Morrison on the extra board and adding water to No. 4",
+      "note": "The extra board listed workers waiting for a call.",
+      "topic": "Switching cars, covering shifts and working nights"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/60848620277": {
+      "title": "John Iwanonkiw on waiting for a call to work",
+      "topic": "Switching cars, covering shifts and working nights"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/132876471975": {
+      "title": "Engine No. 4, West Yard and nearby Gulf Crossing",
+      "topic": "The yards, buildings and tracks crews used"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45277028350": {
+      "title": "The West Yard crews and the switch to the coke yard",
+      "topic": "The yards, buildings and tracks crews used"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/111864010535": {
+      "title": "Where crews fueled the engines in South Yard",
+      "topic": "The yards, buildings and tracks crews used"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45752089513": {
+      "title": "Conductor Sam Lacenere in South Yard",
+      "topic": "The yards, buildings and tracks crews used"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45187784128": {
+      "title": "The Pittsburgh Coke & Chemical gas holder behind the South Yard fuel stop",
+      "topic": "The yards, buildings and tracks crews used"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/111864115670": {
+      "title": "Engine No. 3, an SW9, and the scrap yard in East Yard",
+      "topic": "The yards, buildings and tracks crews used"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/46331275637": {
+      "title": "Engine No. 6 in East Yard in 1980",
+      "topic": "The yards, buildings and tracks crews used"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/85924369990": {
+      "title": "Kevin Connolly and the scale house where crews weighed cars",
+      "topic": "The yards, buildings and tracks crews used"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/46416057032": {
+      "title": "Who weighed the cars in the yard office",
+      "topic": "The yards, buildings and tracks crews used"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45276058542": {
+      "title": "The view west from the main crossing",
+      "topic": "The yards, buildings and tracks crews used"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/47102506321": {
+      "title": "Gulf Crossing and the yard where the track crew worked",
+      "topic": "The yards, buildings and tracks crews used"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45830765892": {
+      "title": "Coffee at the track crew’s “gandydancer shed” on S1",
+      "topic": "The yards, buildings and tracks crews used"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/44870611179": {
+      "title": "Where the South Runner passed the track crew’s yard",
+      "topic": "The yards, buildings and tracks crews used"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45185617335": {
+      "title": "The lockers and the first microwave in the crew room",
+      "topic": "The yards, buildings and tracks crews used"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/65065960371": {
+      "title": "Jack Burik and the track crane stuck on the East Runner",
+      "topic": "The yards, buildings and tracks crews used"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/44863069017": {
+      "title": "Marquette Cement’s tower beside the East Runner track",
+      "topic": "The yards, buildings and tracks crews used"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/46415908175": {
+      "title": "How crews got the engine around the tank cars on S9",
+      "topic": "The yards, buildings and tracks crews used"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/44862044164": {
+      "title": "The C9 switch that froze solid at −10 °F",
+      "topic": "The yards, buildings and tracks crews used"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/87316582765": {
+      "title": "Shenango’s two blast furnaces and the trestle that carried ore",
+      "topic": "Trading cars and serving the plants"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45339227064": {
+      "title": "Track E2 at the east end ore dumper",
+      "topic": "Trading cars and serving the plants"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/61428754567": {
+      "title": "Where furnaces A and B stood along the Furnace Runner",
+      "topic": "Trading cars and serving the plants"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/96557108420": {
+      "title": "Where crews traded cars with the PC&Y west of Gulf Crossing",
+      "topic": "Trading cars and serving the plants"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/49280924283": {
+      "title": "Joe Adamcik and the tracks at the Y Interchange",
+      "topic": "Trading cars and serving the plants"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/46501354975": {
+      "title": "Wally Latshaw hooking up empty ladle cars",
+      "topic": "Trading cars and serving the plants"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45830706766": {
+      "title": "How John Iwanonkiw let the air out of the gondola brakes",
+      "topic": "Trading cars and serving the plants"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45668500339": {
+      "title": "Trading cars and empty ladles with the PC&Y",
+      "topic": "Trading cars and serving the plants"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/48711679393": {
+      "title": "A photo of the tracks where the two railroads exchanged cars",
+      "topic": "Trading cars and serving the plants"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/87215861080": {
+      "title": "John Iwanonkiw at the trestle for ore cars",
+      "topic": "Trading cars and serving the plants"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/87215758890": {
+      "title": "Paul Hall running the high lift at the ore dumper",
+      "topic": "Trading cars and serving the plants"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/46865812978": {
+      "title": "Ollie Carlini’s fatal fall at the ladle house in March 1987",
+      "topic": "Trading cars and serving the plants"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/87124136010": {
+      "title": "How bars of pig iron dropped into open freight cars",
+      "topic": "Trading cars and serving the plants"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/61114503127": {
+      "title": "A look at Shenango’s A and B blast furnaces",
+      "topic": "Trading cars and serving the plants"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/46272494932": {
+      "title": "Taking hot coke away from the ovens",
+      "topic": "Trading cars and serving the plants"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45281309904": {
+      "title": "The quench car that carried hot coke at Shenango",
+      "topic": "Trading cars and serving the plants"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/678174983205355520": {
+      "title": "Delivering hot iron to the Shenango foundry",
+      "topic": "Trading cars and serving the plants"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/47041786027": {
+      "title": "The tank cars the chemical plant shipped out",
+      "topic": "Trading cars and serving the plants"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/133462743930": {
+      "title": "An occasional boxcar delivery to Stucki",
+      "topic": "Trading cars and serving the plants"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/61429519705": {
+      "title": "Loading scrap as workers took down A furnace",
+      "topic": "Trading cars and serving the plants"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/47040497827": {
+      "title": "Engine No. 3, an SW9, and the men who weighed the cars",
+      "topic": "Yard engines, models and tickets"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45201031743": {
+      "title": "A fresh coat of paint on No. 3 in East Yard",
+      "topic": "Yard engines, models and tickets"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/87316678495": {
+      "title": "Wally Latshaw, Kevin Connolly and engine No. 4",
+      "topic": "Yard engines, models and tickets"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45202617518": {
+      "title": "Two yard engines, No. 4 and No. 5",
+      "topic": "Yard engines, models and tickets"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45768109674": {
+      "title": "Why the crew called No. 5 “A real dog in 1977”",
+      "topic": "Yard engines, models and tickets"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45201724802": {
+      "title": "Engine No. 5 was “just wore out” in 1977",
+      "topic": "Yard engines, models and tickets"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45768926479": {
+      "title": "Engine No. 6 on the relief crew’s shift",
+      "topic": "Yard engines, models and tickets"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/81701975775": {
+      "title": "Where the caboose sat by the yard office",
+      "topic": "Yard engines, models and tickets"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/46265506024": {
+      "title": "The crew’s radio channel, “P&OV General” on 161.160 MHz",
+      "topic": "Yard engines, models and tickets"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/672572820130332672": {
+      "title": "A modeler’s “what if” 50-foot P&OV boxcar",
+      "topic": "Yard engines, models and tickets"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45186051205": {
+      "title": "A ticket from the P&OV scale where crews weighed cars",
+      "topic": "Yard engines, models and tickets"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45264840338": {
+      "title": "A time card for one of the engines",
+      "topic": "Yard engines, models and tickets"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45200399179": {
+      "title": "Parking passes, “one for the Olds and one for the Pontiac”",
+      "topic": "Yard engines, models and tickets"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/809168371433275392": {
+      "title": "Steve Raque’s model of Neville Island as it looked in 1970",
+      "topic": "Yard engines, models and tickets"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/809342753536425984": {
+      "title": "Steve Raque’s model SW9 engines and Shenango ladle cars",
+      "topic": "Yard engines, models and tickets"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/118944091545": {
+      "title": "Walt Cooper on the day shift in the yard office",
+      "topic": "The people who worked the trains and the yard office"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/46862990903": {
+      "title": "How Walt Cooper could tell a loaded car by knocking on it",
+      "topic": "The people who worked the trains and the yard office"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/96556931550": {
+      "title": "Tom Connolly, the “car knocker” who checked and fixed cars",
+      "topic": "The people who worked the trains and the yard office"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45850463617": {
+      "title": "The union’s complaint about Kevin Connolly running “the Dragon” in January 1977",
+      "topic": "The people who worked the trains and the yard office"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/58805707304": {
+      "title": "Conductor Elmer Picard in his own words",
+      "topic": "The people who worked the trains and the yard office"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/61429184082": {
+      "title": "Joe “Chick Chick” Adamcik and the fifth car on the ore train",
+      "topic": "The people who worked the trains and the yard office"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/132876587730": {
+      "title": "First photo of conductor Elmer Edward Picard",
+      "topic": "The people who worked the trains and the yard office"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/111864161130": {
+      "title": "Second photo of conductor Elmer Edward Picard",
+      "topic": "The people who worked the trains and the yard office"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/85924118305": {
+      "title": "Sam Lacenere riding coke trains to track F1",
+      "topic": "The people who worked the trains and the yard office"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45668280730": {
+      "title": "Nick Niapas on the ore job (#105) and the furnace job (#110)",
+      "topic": "The people who worked the trains and the yard office"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45753587352": {
+      "title": "Wally Latshaw weighing boxcars and coupling ladle cars",
+      "topic": "The people who worked the trains and the yard office"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/46585856333": {
+      "title": "Larry Wilcox and Billy Bobak of the “Southside crew”",
+      "topic": "The people who worked the trains and the yard office"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/49950473768": {
+      "title": "Larry Obusek filling in for other crews on #115",
+      "topic": "The people who worked the trains and the yard office"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/44864448319": {
+      "title": "John Doubt running the engine on the furnace job",
+      "topic": "The people who worked the trains and the yard office"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/46440832243": {
+      "title": "Jack Burik at the throttle of Pittsburgh & Lake Erie engine 1554",
+      "topic": "The people who worked the trains and the yard office"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/183313584565": {
+      "title": "Engineer David Drost’s 40 years in the union",
+      "topic": "The people who worked the trains and the yard office"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45185892762": {
+      "title": "Mike Britzki at the controls and Walt Cooper along for the ride",
+      "topic": "The people who worked the trains and the yard office"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/186498189210": {
+      "title": "Jack Burik Sr., a teacher who worked as a clerk in the evenings and summers",
+      "topic": "The people who worked the trains and the yard office"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/53865499600": {
+      "title": "Chauncey Evans, the trainmaster who retired in 1978 after 30 years",
+      "topic": "The people who worked the trains and the yard office"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/44876629245": {
+      "title": "Chauncey Evans’s paycheck from October 1970",
+      "topic": "The people who worked the trains and the yard office"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/68185767372": {
+      "title": "Paul Hall at the controls of the high lift at Shenango",
+      "topic": "The people who worked the trains and the yard office"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/61494249075": {
+      "title": "Merger problems Local 150 faced with the Pittsburgh & Lake Erie and CSX",
+      "topic": "United Transportation Union Local 150, pensions and picnics"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/186515735330": {
+      "title": "Mark Connolly’s 1969 Shenango pension book and 1988 benefits book",
+      "topic": "United Transportation Union Local 150, pensions and picnics"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45265299696": {
+      "title": "The Shenango pension plan that covered P&OV crews by the 1960s",
+      "topic": "United Transportation Union Local 150, pensions and picnics"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/61495245895": {
+      "title": "The crew’s Local 150 hats and the picnic at Scully Yard",
+      "topic": "United Transportation Union Local 150, pensions and picnics"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/46416112784": {
+      "title": "The crews who went to the Scully Yard picnic around 1980",
+      "topic": "United Transportation Union Local 150, pensions and picnics"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/61494926468": {
+      "title": "Jim McCaffery working the Santa Train in Carnegie",
+      "topic": "United Transportation Union Local 150, pensions and picnics"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/46501422494": {
+      "title": "Mark Connolly and Don Dunleavy at the 1991 United Transportation Union convention",
+      "topic": "United Transportation Union Local 150, pensions and picnics"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/46522905316": {
+      "title": "Joe Adamcik remembers the carbon plant explosion on 3 August 1945",
+      "topic": "Workers who died on the job"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45342537691": {
+      "title": "The September 1945 blast at Pittsburgh Coke & Chemical",
+      "topic": "Workers who died on the job"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45852869899": {
+      "title": "William Hutchins, killed by a ladle at the foundry in July 1953",
+      "topic": "Workers who died on the job"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45341927245": {
+      "title": "Ron Minnick and Frank Gottschalk, Shenango furnace workers killed in 1960",
+      "topic": "Workers who died on the job"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/636299926405578752": {
+      "title": "A welder who died at Marquette Cement in the early 1960s",
+      "topic": "Workers who died on the job"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/64964681240": {
+      "title": "Anthony Papst, killed at Shenango on 20 May 1972",
+      "topic": "Workers who died on the job"
+    },
+    "https://www.tumblr.com/pittsburghohiovalleyrailroad/45851389968": {
+      "title": "A track worker killed at the Shenango coke ovens in December 1985",
+      "topic": "Workers who died on the job"
+    },
+    "https://bridgevillehistory.org/the-kirwan-heights-industrial-district/": {
+      "title": "Mayer, the Flannerys and Higbee in “The Kirwan Heights Industrial District”",
+      "note": "Posted 1 November 2018, updated 4 April 2020. The society’s other articles include “The Flannery Brothers”."
+    },
+    "https://bridgevillehistory.org/the-j-b-higbee-glass-company/": {
+      "title": "“The J. B. Higbee Glass Company”",
+      "note": "The tableware the Bridgeville factory made through 1918"
+    },
+    "https://bridgevillehistory.org/bridgeville-railroads-one-century-ago/": {
+      "title": "“Bridgeville Railroads One Century Ago”",
+      "note": "Three railroads that served Bridgeville"
+    },
+    "https://historicpittsburgh.org/islandora/object/pitt:31-PandOV-2-3": {
+      "title": "“On Neville Island”",
+      "note": "Locomotive photo by Frank B. Fairbanks, 27 April 1962"
+    },
+    "https://historicpittsburgh.org/islandora/object/pitt:31-PandOV-2-4": {
+      "title": "“On Neville Island II”",
+      "note": "A second locomotive photo by Frank B. Fairbanks, 27 April 1962"
+    },
+    "https://historicpittsburgh.org/islandora/object/pitt:US-QQS-mss693": {
+      "title": "The Hagan Corporation’s start in Pittsburgh in 1918",
+      "note": "Heinz History Center, “Guide to the Calgon Corporation Records”"
+    },
+    "https://historicpittsburgh.org/islandora/object/pitt:200618.20.3.24": {
+      "title": "Ken Kobus’s photo of the P&OV emblem on an engine"
+    },
+    "https://towns-and-nature.blogspot.com/2022/10/neville-island-pa-shenango-steel-works.html": {
+      "title": "“Neville Island, PA: Shenango Steel Works”",
+      "note": "Dennis DeBruler, 17 October 2022. Other accounts disagree about ownership, the closing date and when the furnaces came down."
+    },
+    "https://www.sec.gov/Archives/edgar/data/0000804104/000095012899000894/0000950128-99-000894.txt": {
+      "title": "Aristech Chemical under Mitsubishi Corporation",
+      "owners": "Mitsubishi took Aristech private in 1990."
+    },
+    "https://www.sec.gov/Archives/edgar/data/0000804104/000095012898000667/0000950128-98-000667.txt": {
+      "title": "How Aristech Chemical grew out of U.S. Steel’s chemicals division",
+      "owners": "Aristech began in 1986 as part of USX. Mitsubishi later bought it."
+    },
+    "https://www.sec.gov/Archives/edgar/data/804104/0000950128-99-000635.txt": {
+      "title": "Aristech’s Neville Island plant made chemicals to keep plastic flexible",
+      "note": "Aristech’s 1998 report traces its history from U.S. Steel to Mitsubishi."
+    },
+    "https://www.sec.gov/Archives/edgar/data/812701/000119312518077676/d463605dex991.htm": {
+      "title": "Kuraray’s purchase of Calgon Carbon on 9 March 2018"
+    },
+    "https://www.sec.gov/Archives/edgar/data/918646/000119312520140702/d886119dex991.htm": {
+      "title": "When the Kosmos Cement partnership began",
+      "note": "Eagle Materials gives the date as 7 March 1988."
+    },
+    "https://www.sec.gov/Archives/edgar/data/918646/000119312520065143/d830454d8k.htm": {
+      "title": "How Eagle Materials bought the Pittsburgh cement terminal",
+      "note": "The Kosmos sale went through on 6 March 2020."
+    },
+    "https://www.sec.gov/Archives/edgar/data/0000060195/000006019595000001/0000060195-95-000001.txt": {
+      "title": "Who ran the Pittsburgh cement plant in 1994",
+      "note": "Lone Star says Kosmos operated the plant and Southdown managed it."
+    },
+    "https://www.sec.gov/Archives/edgar/data/0001048685/000095013709001906/c50017e10vk.htm": {
+      "title": "Metalico bought the Snyder Group, including Neville Metals, on 1 May 2008"
+    },
+    "https://www.sec.gov/Archives/edgar/data/0000078838/000007883807000001/k2006.txt": {
+      "title": "Who leased the Pittsburgh & West Virginia tracks",
+      "note": "The railroad’s 2006 report covers the lease and how the Wheeling & Lake Erie came to use the line."
+    },
+    "https://www.sec.gov/Archives/edgar/data/95304/000103605001000048/0001036050-01-000048-0001.txt": {
+      "title": "Sunoco bought Aristech on 1 January 2001",
+      "note": "Neville Island was one of five plants in the sale."
+    },
+    "https://www.youtube.com/watch?v=ZZ4AUHa1zfA&t=234s": {
+      "title": "Hopper cars in the yard beside the river"
+    },
+    "https://www.youtube.com/watch?v=AJPCA2cwnbU&t=57s": {
+      "title": "The West End Bridge and downtown Pittsburgh"
+    },
+    "https://www.youtube.com/watch?v=AJPCA2cwnbU&t=634s": {
+      "title": "Tracks between the hillside and the river"
+    },
+    "https://www.youtube.com/watch?v=RcJnSNEsFLA&t=210s": {
+      "title": "A hand-drawn map of the yard tracks"
+    },
+    "https://www.youtube.com/watch?v=o3TQN0pnCd4&t=207s": {
+      "title": "A blast furnace and its hot stoves"
+    },
+    "https://www.youtube.com/watch?v=o3TQN0pnCd4&t=249s": {
+      "title": "A riverside coke plant"
+    },
+    "https://www.youtube.com/watch?v=lH4B9VD23GA&t=459s": {
+      "title": "The Pittsburgh skyline beyond the rail yard"
+    },
+    "https://www.youtube.com/watch?v=lH4B9VD23GA&t=484s": {
+      "title": "A closer look at the yard and the Pittsburgh skyline"
+    },
+    "https://www.youtube.com/watch?v=6vkuc9PHMuE&t=140s": {
+      "title": "A freight train passing a tower"
+    },
+    "https://www.youtube.com/watch?v=6vkuc9PHMuE&t=320s": {
+      "title": "Yard tracks at the silo terminal"
+    },
+    "https://www.youtube.com/watch?v=6vkuc9PHMuE&t=510s": {
+      "title": "Yard tracks beside an aggregate terminal"
+    },
+    "https://www.youtube.com/watch?v=6vkuc9PHMuE&t=630s": {
+      "title": "Two tracks through wooded hills"
+    },
+    "https://www.youtube.com/watch?v=6vkuc9PHMuE&t=650s": {
+      "title": "Piles of aggregate along the yard tracks"
+    },
+    "https://www.youtube.com/watch?v=6vkuc9PHMuE&t=660s": {
+      "title": "Loading covered hopper cars at the silos"
+    },
+    "https://www.youtube.com/watch?v=6vkuc9PHMuE&t=860s": {
+      "title": "A short track between warehouses"
+    },
+    "https://www.youtube.com/watch?v=GBE09aEv7Ew&t=72s": {
+      "title": "A map of the Pittsburgh & Ohio Central lines"
+    },
+    "https://www.ageofsteamroundhouse.org/collections/bobber-caboose-pcy-20/": {
+      "title": "Where Pittsburgh, Chartiers & Youghiogheny Railway caboose No. 20 worked",
+      "note": "The museum dates it to 1905. It may be the caboose that stood by the Pittsburgh & Ohio Valley yard office."
+    },
+    "https://colliertownship.net/wp-content/uploads/2023/02/Kirwan-Heights-History_201811080720099575.pdf": {
+      "title": "“Kirwan Heights Industrial District explored”",
+      "note": "John F. Oyler’s newspaper column, 1 November 2018"
+    },
+    "https://www.traillink.com/historic-places/ohio-river-park-superfund-site/": {
+      "title": "“Ohio River Park Superfund Site”",
+      "note": "How industry changed the land at Ohio River Park, based on Hugh Gorman’s 1997 article “Manufacturing Brownfields: The Case of Neville Island, Pennsylvania”"
+    },
+    "https://www.heinzhistorycenter.org/wp-content/uploads/2022/08/Radium-City.pdf": {
+      "title": "Standard Chemical and American Vanadium in “Radium City”",
+      "note": "Lubenau and Landa on Standard Chemical’s start in 1911 and the sale of American Vanadium in 1916"
+    },
+    "https://heinzhistorycenter.emuseum.com/objects/6776/pitcher": {
+      "title": "Who made this Canonsburg Pottery pitcher",
+      "note": "James T. Herron also wrote about the town’s pottery makers."
+    },
+    "https://history.ky.gov/markers/kosmosdale-est-1905": {
+      "title": "The Kosmos Portland Cement Company in Kosmosdale",
+      "owners": "Kosmos changed hands in 1957. Later owners included Moore McCormack in 1984 and CEMEX."
+    },
+    "https://museum.midcontinent.org/rollingstock/builders/pressedsteel1.htm": {
+      "title": "How Pressed Steel Car got its start in New Jersey in 1899",
+      "note": "The museum also covers U.S. Industries in 1954 and U.S. Steel in 1956."
+    },
+    "https://www.nycshs.org/pittsburgh-and-lake-erie": {
+      "title": "How New York Central gained control of the Pittsburgh & Lake Erie by 1889",
+      "note": "In 1934 the Baltimore & Ohio gained the right to run trains over the line."
+    },
+    "https://pa-trolley.org/a-short-history-of-the-chartiers-valley-rr-line/": {
+      "title": "“A Short History of the Chartiers Valley RR Line”",
+      "note": "William Metzger on the stations and connecting lines, 6 September 2023"
+    },
+    "https://riversofsteel.com/": {
+      "title": "Who keeps a copy of “Coke Making in Beehive Ovens”"
+    },
+    "https://riversofsteel.sharepoint.com/:v:/s/RiversofSteel/IQB5fsJk7YCpU-GI-Rq8E-FTAdm1Dd82V2JFu3GWh4ji6Ak?e=0XoaWg": {
+      "title": "Watch “Coke Making in Beehive Ovens”",
+      "note": "A National Park Service film showing how workers made coke"
+    },
+    "https://sharpsvillehistorical.org/documents/ThisIsShenango.pdf": {
+      "title": "“This is Shenango!”",
+      "note": "A copy of the company’s booklet"
+    },
+    "https://www.sia-web.org/iron-and-steel-heritage-forum/": {
+      "title": "The Iron and Steel Heritage Forum"
+    },
+    "https://www.sia-web.org/": {
+      "title": "The society behind the Iron and Steel Heritage Forum"
+    },
+    "https://sia.groups.io/g/Iron-Steel-SIG/files": {
+      "title": "“The History of Cokemaking” by Ken Kobus",
+      "note": "Available to forum members"
+    },
+    "https://american-rails.com/pwv.html": {
+      "title": "The Pittsburgh & West Virginia Railway and the lease that took effect in 1964"
+    },
+    "https://american-rails.com/ple.html": {
+      "title": "The Pittsburgh & Lake Erie and the lines CSX bought in 1991",
+      "note": "Other accounts give 1993."
+    },
+    "https://pghbridges.org/articles/haer/coraopolis_PA217/coraopolis_HAER_PA217a.htm": {
+      "title": "The Coraopolis Bridge, island farms and the auction in December 1921",
+      "note": "Historic American Engineering Record, 1989"
+    },
+    "https://pghbridges.org/articles/railroads/RRhistory_washington5.htm": {
+      "title": "Trains reached Canonsburg in 1870 and Washington in 1871",
+      "note": "Crumrine, “History of Washington County”, 1882"
+    },
+    "https://pghbridges.org/pittsburghW/0577-4482/pcyrrneville.htm": {
+      "title": "The Pittsburgh, Chartiers & Youghiogheny Railway (PC&Y) bridge over the back channel in 2001"
+    },
+    "https://pghbridges.org/pittsburghW/0577-4482/pcyrrnevilleA.htm": {
+      "title": "Views of the Fleming Park and PC&Y bridges"
+    },
+    "https://coalcampusa.com/westpa/pittsburgh/palanka/palanka.htm": {
+      "title": "“Palanka, PA (Midland)”",
+      "note": "Based on Daniel Giosta’s 1970 account"
+    },
+    "http://div11-mcr-nmra.info/PRRhist/p_ov.htm": {
+      "title": "When the Army ran the Pittsburgh & Ohio Valley Railway (P&OV), 1918–19",
+      "note": "American Steel & Wire owned the railroad. Crews exchanged cars with the PC&Y."
+    },
+    "http://www.div11-mcr-nmra.info/PRRhist/pcc_stl.htm": {
+      "title": "Who owned the Panhandle line and who built the Westland and Palanka branches"
+    },
+    "http://www.div11-mcr-nmra.info/PRRhist/pc_y.htm": {
+      "title": "The early years of the Pittsburgh, Chartiers & Youghiogheny Railway"
+    },
+    "https://www.gwrr.com/railroads/pittsburgh-and-ohio-central-railroad": {
+      "title": "Where the Pittsburgh & Ohio Central exchanges cars",
+      "note": "CSX at Pov Junction, Norfolk Southern at Duffs Junction and the Pittsburgh Allegheny & McKees Rocks Railroad at McKees Rocks"
+    },
+    "https://www.gwrr.com/about/news/Genesee--Wyoming-Announces-Plan-to-Separate-into-Three-Geographically-Focused-Companies": {
+      "title": "Where the Pittsburgh & Ohio Central would fit in the proposed split",
+      "note": "“Genesee & Wyoming Announces Plan to Separate into Three Geographically Focused Companies”, 11 November 2026"
+    },
+    "https://jonroma.net/media/signaling/railway-signaling/1951/P%26LE%20Rebuilds%20Interlocking.pdf": {
+      "title": "How the Pittsburgh & Lake Erie rebuilt its system of switches and signals"
+    },
+    "https://pmrr.org/Prototype/Stops/index.php": {
+      "title": "Stations along the Chartiers Branch and the plants at Kirwan"
+    },
+    "https://www.pmrr.org/Prototype/Maps/index.php": {
+      "title": "Peter A. Vanvliet’s map of the Chartiers Branch tracks"
+    },
+    "https://pghbridges.com/articles/railroads/RRhistory_pghplanreview5.htm": {
+      "title": "How far the P&OV ran and which railroads it met",
+      "note": "“Railroad History, Pittsburgh Plan”, 1923"
+    },
+    "http://www.lundsten.dk/railfan_pa/poc/index.html": {
+      "title": "Where Pittsburgh & Ohio Central crews sorted cars and met other railroads",
+      "note": "Duff Junction, Scully, McKees Rocks and Neville Island"
+    },
+    "https://wiki.radioreference.com/index.php/PI-Pittsburgh_Sub": {
+      "title": "CSX mileposts between McKees Rocks and Demmler Yard"
+    },
+    "https://trainweb.us/pt/ple.html": {
+      "title": "How the Pittsburgh & Lake Erie bought half the PC&Y in 1892",
+      "note": "New York Central Railroad System’s 1913 annual report"
+    },
+    "https://wx4.org/to/foam/maps/1-seabass/TTs/1956-07-07PWV27-seabass.pdf": {
+      "title": "The Pittsburgh & West Virginia Railway timetable for 1956"
+    },
+    "https://livingatlas.arcgis.com/topomapexplorer/": {
+      "title": "Neville Island on U.S. Geological Survey maps from 1951–53"
+    },
+    "https://www.ebay.com/itm/335924006516": {
+      "title": "An asphalt shipment bound for Neville Island in July 1967"
+    },
+    "https://i.ebayimg.com/images/g/6DQAAOSwL~ZjPuzk/s-l1600.webp": {
+      "title": "A 1923 ad for Flannery Bolt’s flexible staybolts"
+    },
+    "https://i.ebayimg.com/images/g/11cAAOSwrDVnL7tO/s-l960.webp": {
+      "title": "A streetcar with Neville Island on its sign"
+    },
+    "https://i.ebayimg.com/images/g/dAIAAeSweR9pf43s/s-l1600.webp": {
+      "title": "A painting of Pittsburgh Coke & Chemical"
+    },
+    "https://i.ebayimg.com/images/g/CAoAAOSw5PtnL7tD/s-l1600.webp": {
+      "title": "Streetcar 93 rounding a curve"
+    },
+    "https://www.facebook.com/photo/?fbid=4063776667257404": {
+      "title": "Pittsburgh & Ohio Valley engine No. 6 in the yard where crews exchanged cars"
+    },
+    "https://www.facebook.com/photo/?fbid=28656990627253907": {
+      "title": "Pittsburgh & Lake Erie engine 1583 on Neville Island"
+    },
+    "https://www.facebook.com/photo/?fbid=28656990597253910": {
+      "title": "Engine 1583 with yard engine No. 5"
+    },
+    "https://www.facebook.com/groups/154344274918740/posts/2173886202964527/": {
+      "title": "Three streetcar scenes from “Ghost Rails VI: Harmony Route”"
+    },
+    "https://www.facebook.com/pennsylvaniatrolleymuseum/posts/flashbackfriday-to-a-once-typical-day-of-transit-service-in-this-shot-pittsburgh/10159410936827342/": {
+      "title": "A tinted photo of the streetcar between Sewickley and Coraopolis"
+    },
+    "https://www.pasda.psu.edu/pennpilot/": {
+      "title": "How the Shenango-Penn foundry site looked from the air, 1939–2022"
+    },
+    "https://www.railpictures.net/photo/655088": {
+      "title": "Pittsburgh & Ohio Valley engine No. 3 in 1978, an SW9 switcher"
+    },
+    "https://tullymodels.com/product/by-product-plant-ammonia-absorber/": {
+      "title": "How an Alabama coke plant recovered tar and ammonium sulphate"
+    },
+    "https://digital.library.pitt.edu/islandora/object/pitt:200618.20.3.23": {
+      "title": "Ken Kobus’s photo of Pittsburgh & Ohio Valley engine No. 4"
+    },
+    "https://commons.wikimedia.org/wiki/File:PC%26YRailroadBridgeNevilleIsland.jpg": {
+      "title": "Lee Paxton’s photo of the Pittsburgh, Chartiers & Youghiogheny Railway bridge at dusk"
+    },
+    "https://static.case.law/f2d/148/cases/0599-01.json": {
+      "title": "How Davison became Pittsburgh Coke & Iron in 1936",
+      "note": "The 1945 court case was Neville Coke & Chemical Co. v. Commissioner."
+    },
+    "https://www.govinfo.gov/content/pkg/FR-1996-12-27/html/96-32962.htm": {
+      "title": "The lines Pittsburgh Industrial Railroad bought from Conrail and the Pittsburgh, Chartiers & Youghiogheny Railway",
+      "note": "Federal Register, 27 December 1996"
+    },
+    "https://www.govinfo.gov/content/pkg/FR-1995-07-14/pdf/95-17332.pdf": {
+      "title": "Conrail got permission to close the line from Walkers Mill to Burgettstown",
+      "note": "Federal Register, 14 July 1995"
+    },
+    "https://www.govinfo.gov/content/pkg/FR-2001-01-11/html/01-735.htm": {
+      "title": "Summit View’s purchase of the Pittsburgh Industrial Railroad",
+      "note": "Federal Register, 11 January 2001"
+    },
+    "https://books.google.com/books?id=pQ1YIZz-eosC&pg=PA657": {
+      "title": "What the Pittsburgh & Ohio Valley Railway owned on 30 June 1919",
+      "note": "The Interstate Commerce Commission listed the tracks, three steam engines and one freight car."
+    },
+    "https://www.loc.gov/pictures/item/wv0102/": {
+      "title": "The catalog entry mentioned in the article about “Coke Making in Beehive Ovens”"
+    },
+    "https://files.dep.state.pa.us/water/Wastewater%20Management/eDMRPortalFiles/Permits/PA0091227_FACT_SHEET_20250303_DRAFT_V3.pdf": {
+      "title": "Calgon Carbon’s wastewater permit for the plant at 200 Neville Road",
+      "note": "A state fact sheet about the Neville Island plant"
+    },
+    "https://webarchive.library.unt.edu/eot2008/20090511171158/http://rrb.gov/pdf/bcd/bcd96-58.pdf": {
+      "title": "The Pittsburgh & Ohio Valley’s last day as a railroad in the board’s eyes",
+      "note": "The Railroad Retirement Board counted it through 31 January 1994."
+    },
+    "https://webarchive.library.unt.edu/eot2008/20090511165453mp_/http://www.rrb.gov/blaw/bcd/bcd01-47.html": {
+      "title": "The Pittsburgh Industrial Railroad merged into the Pittsburgh & Ohio Central on 9 February 2001"
+    },
+    "https://www.justice.gov/usao-wdky/pr/kosmos-cement-company-dba-cemex-voluntarily-pleads-guilty-violating-mine-safety-and": {
+      "title": "Kosmos Cement pleaded guilty to breaking mine safety rules",
+      "owners": "Kosmos was doing business as CEMEX."
+    },
+    "https://www.epa.gov/sites/default/files/2015-02/documents/tsd_iron_and_steel_epa_9-8-08.pdf": {
+      "title": "What was still running at Shenango in 2008",
+      "note": "The government listed one set of coke ovens and no working blast furnace."
+    },
+    "https://www.epa.gov/hwcorrectiveactioncleanups/epa-rcra-id-pad004337465": {
+      "title": "Shenango Furnace bought Pittsburgh Coke & Chemical in 1962"
+    },
+    "https://www.epa.gov/hwcorrectiveactioncleanups/epa-rcra-id-pad004334157": {
+      "title": "Cleanup information for the plant linked to Aristech, Sunoco and Ashland",
+      "owners": "Sunoco bought Aristech in 2001."
+    },
+    "https://nepis.epa.gov/Exe/ZyPURL.cgi?Dockey=91003F6U.TXT": {
+      "title": "The history and cleanup of Ohio River Park"
+    },
+    "https://nepis.epa.gov/Exe/ZyPURL.cgi?Dockey=P10157EU.TXT": {
+      "title": "A 1988 water pollution case involving coke and pig iron on Neville Island",
+      "note": "The government report describes the blast furnace and coke ovens."
+    },
+    "https://19january2021snapshot.epa.gov/hwcorrectiveactionsites/hazardous-waste-cleanup-ge-lighting-bridgeville-glass-bridgeville_.html": {
+      "title": "Cleanup at the Bridgeville glass plant",
+      "note": "This account dates General Electric’s purchase to 1919."
+    },
+    "https://19january2021snapshot.epa.gov/hwcorrectiveactionsites/hazardous-waste-cleanup-shenango-incorporated-neville-island-pennsylvania_.html": {
+      "title": "Cleanup at Shenango on Neville Island"
+    },
+    "https://www.alleghenyfront.org/": {
+      "title": "The news site where the Shenango photo may have appeared"
+    },
+    "https://www.cbsnews.com/pittsburgh/news/pittsburgh-area-coke-plant-stops-production-amid-shutdown": {
+      "title": "“Pittsburgh-area coke plant stops production amid shutdown”",
+      "note": "Associated Press, 6 January 2016"
+    },
+    "https://www.cbsnews.com/amp/pittsburgh/news/coke-plant-shutdown-draws-mixed-emotions": {
+      "title": "How people reacted when Shenango’s coke plant closed"
+    },
+    "https://cpeo.org/lists/brownfields/2006/msg00295.html": {
+      "title": "How Fort Pitt Bridge Works began in 1896",
+      "note": "Part of Tom Barnes’s Pittsburgh Post-Gazette story, 23 July 2006"
+    },
+    "https://fraser.stlouisfed.org/files/docs/publications/cfc/cfc_19630826.pdf": {
+      "title": "Pittsburgh Coke & Chemical’s results for six months",
+      "note": "“Pittsburgh Coke & Chemical Co.—Six Mos.’ Report” in the Commercial and Financial Chronicle, 26 August 1963"
+    },
+    "https://fraser.stlouisfed.org/title/commercial-financial-chronicle-1339/december-19-1960-556679/fulltext": {
+      "title": "Marquette and Pittsburgh Coke & Chemical agreed on a deal for Green Bag Cement stock",
+      "note": "Commercial and Financial Chronicle, 19 December 1960"
+    },
+    "https://www.globalcement.com/news/11247-eagle-materials-finalises-kosmos-cement-acquisition": {
+      "title": "“Eagle Materials finalises Kosmos Cement acquisition”",
+      "note": "March 2020"
+    },
+    "https://news.google.com/newspapers?id=bG4xAAAAIBAJ&sjid=jG4DAAAAIBAJ&pg=5305,669633": {
+      "title": "The last days of Shenango’s blast furnace",
+      "note": "Jim McKay, “Banking the fire: Final heat nears at Neville furnace”, Pittsburgh Post-Gazette, 5 December 1990. Includes the map “Where they made the metal”."
+    },
+    "https://doi.org/10.1021/i650473a770": {
+      "title": "“New Products from Pittsburgh’s Isle of Chemicals”"
+    },
+    "https://doi.org/10.1021/ie50456a737": {
+      "title": "“Pittsburgh … a dependable source for coal chemicals”"
+    },
+    "https://www.jstor.org/stable/43520170": {
+      "title": "“Pittsburgh, Chartiers & Youghiogheny Railway” by Ivan W. Saunders"
+    },
+    "https://www.observer-reporter.com/living/2019/oct/07/objects-76/": {
+      "title": "The George family’s sale of Canonsburg Pottery in 1975 and the end of production in 1977",
+      "note": "7 October 2019"
+    },
+    "https://www.ogj.com/refining-processing/petrochemicals/article/17252304/sunoco-to-acquire-aristech": {
+      "title": "“Sunoco to acquire Aristech”"
+    },
+    "https://www.post-gazette.com/powersource/companies/2015/12/17/dte-energy-close-shenango-coke-steel-plant-neville-island-pittsburgh/stories/201512170168/": {
+      "title": "“DTE Energy to close Shenango coke plant on Neville Island”",
+      "note": "17 December 2015"
+    },
+    "https://prnewswire.com/news-releases/aristech-surfaces-commemorates-50-years-of-surface-solutions-301153715.html": {
+      "title": "Aristech Surfaces looks back on 50 years",
+      "owners": "The companies include Aristech Chemical and Aristech Acrylics of Florence, Kentucky."
+    },
+    "https://prnewswire.com/news-releases/a-stucki-company-announces-appointment-of-john-obryan-as-ceo-301292989.html": {
+      "title": "A. Stucki names John O’Bryan chief executive"
+    },
+    "https://www.railwayage.com/news/a-stucki-co-announces-corporate-rebranding/": {
+      "title": "A. Stucki puts all its divisions under one name",
+      "owners": "Stellex Capital Management owned A. Stucki."
+    },
+    "https://www.upi.com/Archives/1982/03/04/Lone-Star-buys-cement-company/7606384066000/": {
+      "title": "“Lone Star buys cement company”",
+      "note": "The deal for Marquette, a Gulf & Western company, 4 March 1982"
+    },
+    "https://westhillsgazette.com/lindy-paving-closes-on-former-shenango-coke-works-plans-for-site-unknown": {
+      "title": "“Lindy Paving closes on former Shenango Coke Works”",
+      "note": "Lindy bought the site on 6 November 2020. The story ran on 24 November."
+    },
+    "https://www.calgoncarbon.com/about/history/": {
+      "title": "Pittsburgh Coke & Chemical’s carbon for gas masks in 1942",
+      "note": "Calgon Carbon’s “History and Timeline”"
+    },
+    "https://cemexpuertorico.com/web/guest/press-releases-2000/-/asset_publisher/mQ0cAvb5HrZz/content/cemex-announces-closing-of-merger-with-southdown": {
+      "title": "“CEMEX announces closing of merger with Southdown”",
+      "note": "16 November 2000"
+    },
+    "https://delta-institute.org/wp-content/uploads/2020/05/Shenango-Reimagined-Site-Visioning-Report-02-28-2020-with-Appendix-reduced-size.pdf": {
+      "title": "Ideas for using the former Shenango site",
+      "note": "“Shenango Reimagined Site Visioning Report”, February 2020"
+    },
+    "https://www.doitbest.com/silhol-builders-supply/about-us/": {
+      "title": "The story of Silhol Builders Supply"
+    },
+    "https://encyclopedia.com/books/politics-and-business-magazines/calgon-carbon-corporation": {
+      "title": "Merck’s part in the history of Calgon Carbon"
+    },
+    "https://www.fundinguniverse.com/company-histories/lukens-inc-history/": {
+      "title": "How Lukens bought Washington Steel in 1992"
+    },
+    "https://www.kosmoscement.com/?p=5603": {
+      "title": "How Kosmos Portland Cement and Eagle Materials are connected",
+      "owners": "Kosmos changed hands in 1957. Eagle Materials bought it in 2020."
+    },
+    "https://mcconway.com/our-history/": {
+      "title": "The 1986 lease and the company’s ties to Trinity in 1989 and Arcosa in 2018"
+    },
+    "https://www.referenceforbusiness.com/history/Ca-Ch/Calgon-Carbon-Corporation.html": {
+      "title": "Pittsburgh Coke & Chemical’s part in Calgon Carbon’s history"
+    },
+    "https://www.scrapmonster.com/company/mckees-rocks-forgings-inc/97002": {
+      "title": "McKees Rocks Forgings and Standard Forged Products"
+    },
+    "https://www.toxicdocs.org/d/1QqbObB9KvxaRxwOXj9YVkqkd": {
+      "title": "U.S. Steel’s Neville Island plant in court papers"
+    },
+    "https://www.toxicdocs.org/d/n9YEdOxqzdNkMRMRJ6bDjNXBw": {
+      "title": "U.S. Steel’s chemical division and the beginnings of Aristech"
+    },
+    "https://web.archive.org/web/20241022102918/https://www.epa.gov/hwcorrectiveactioncleanups/hazardous-waste-cleanup-shenango-incorporated-neville-island": {
+      "title": "Shenango’s 1962 purchase and the history of the ovens and furnaces",
+      "note": "Copy saved in 2024"
+    },
+    "https://web.archive.org/web/20220928180408/https://www.epa.gov/hwcorrectiveactioncleanups/hazardous-waste-cleanup-calgon-carbon-corporation-pittsburgh": {
+      "title": "Calgon Carbon’s Neville Island plants, including the one that made pellets",
+      "note": "Copy saved in 2022"
+    },
+    "https://web.archive.org/web/20241113173635/https://www.epa.gov/hwcorrectiveactioncleanups/hazardous-waste-cleanup-pennsylvania-transformer-technology-formerly": {
+      "title": "Who ran the Canonsburg transformer plant over the years",
+      "note": "Copy saved in 2024"
+    },
+    "https://web.archive.org/web/20191116043632/https://scholar.lib.vt.edu/VA-news/ROA-Times/issues/1990/rt9005/900518/05180855.htm": {
+      "title": "Norfolk Southern’s plans to lease out the Pittsburgh & West Virginia line",
+      "note": "“NS sells some Ohio track”, Roanoke Times, 18 May 1990"
+    },
+    "https://web.archive.org/web/20170316071950/http://www.coraopolisrecord.com/Opinion.html": {
+      "title": "An earlier version of “Bring Back The Trolleys”",
+      "note": "Coraopolis Record opinion page, 16 March 2017"
+    },
+    "https://web.archive.org/web/20221203153343/http://www.coraopolisrecord.com/Opinion.html": {
+      "title": "“Appreciate The Moment” and “Bring Back The Trolleys”",
+      "note": "Coraopolis Record opinion page, 3 December 2022"
+    },
+    "https://web.archive.org/web/20170316212724/http://www.coraopolisrecord.com/": {
+      "title": "What the Coraopolis Record home page looked like in March 2017"
+    },
+    "https://en.wikipedia.org/wiki/Calgon_Carbon": {
+      "title": "How Calgon Carbon changed hands",
+      "owners": "Pittsburgh Coke & Chemical, Calgon Corporation and Kuraray Co."
+    },
+    "https://en.wikipedia.org/wiki/Chartiers_Branch": {
+      "title": "“Chartiers Branch”",
+      "note": "Where the Westland Branch and the tracks to Palanka split off"
+    },
+    "https://en.wikipedia.org/wiki/Conrail": {
+      "title": "When Conrail took up the tracks west of Walkers Mill",
+      "note": "Accounts give 1995 or 1996."
+    },
+    "https://en.wikipedia.org/wiki/Cyclops_Steel": {
+      "title": "The link between Cyclops Steel and Alleghany in 1987"
+    },
+    "https://en.wikipedia.org/wiki/Wikipedia:WikiProject_Trains/ICC_valuations/Pittsburgh_and_West_Virginia_Railway": {
+      "title": "How the Pittsburgh & West Virginia Railway took over the Wabash Pittsburgh Terminal property in 1917"
+    },
+    "https://en.wikipedia.org/wiki/Wikipedia:WikiProject_Trains/ICC_valuations/Pittsburgh,_Chartiers_and_Youghiogheny_Railway": {
+      "title": "The Pittsburgh, Chartiers & Youghiogheny Railway’s start in 1881 and its two owners"
+    },
+    "https://en.wikipedia.org/wiki/McGraw-Edison": {
+      "title": "How McGraw-Edison got its start in 1957"
+    },
+    "https://en.wikipedia.org/wiki/Panhandle_Route": {
+      "title": "The Panhandle Route and the Pennsylvania Railroad’s 1921 lease"
+    },
+    "https://en.wikipedia.org/wiki/Pittsburgh_and_West_Virginia_Railroad": {
+      "title": "The Pittsburgh & West Virginia Railroad and Rook Yard near Carnegie"
+    },
+    "https://en.wikipedia.org/wiki/Pittsburgh_and_West_Virginia_Railway": {
+      "title": "The Pittsburgh & West Virginia Railway lease that took effect in 1964"
+    },
+    "https://en.wikipedia.org/wiki/Pressed_Steel_Car_Company": {
+      "title": "Pressed Steel Car’s ties to U.S. Industries in 1954 and U.S. Steel in 1956"
+    },
+    "https://en.wikipedia.org/wiki/Washington_Steel_Corporation": {
+      "title": "Washington Steel Corporation’s start in 1945"
+    }
+  },
+  "citations": {
+    "New York Times, 6 July 1951: the rights offering that doubled Neville Island pig iron from 300,000 to 600,000 net tons a year. Portal scan: Pittsburgh Coke & Chemical doubles pig iron.": {
+      "title": "Pittsburgh Coke & Chemical’s plan to double pig iron production on Neville Island",
+      "note": "The New York Times, 6 July 1951",
+      "group": "Neville Island plants",
+      "photo": "nyt-1951-pcc-pig-iron"
+    },
+    "New York Times, 6 July 1951 — PC&C rights offering to double Neville Island pig iron from 300,000 to 600,000 net tons a year. Scan.": {
+      "title": "Pittsburgh Coke & Chemical’s plan to double pig iron production on Neville Island",
+      "note": "The New York Times, 6 July 1951"
+    },
+    "Chemical & Engineering News, 17 February 1958, \"Pittsburgh Coke Branches Out\": one Neville Island furnace adapted for ferromanganese and spiegeleisen, about $2.5 million.": {
+      "title": "How a Neville Island furnace was changed to make two iron alloys",
+      "note": "“Pittsburgh Coke Branches Out”, Chemical & Engineering News, 17 February 1958",
+      "group": "Neville Island plants"
+    },
+    "Chemical & Engineering News, 17 February 1958, \"Pittsburgh Coke Branches Out\": one Neville Island furnace adapted for ferromanganese and spiegeleisen.": {
+      "title": "How a Neville Island furnace was changed to make two iron alloys",
+      "note": "“Pittsburgh Coke Branches Out”, Chemical & Engineering News, 17 February 1958"
+    },
+    "National Bureau of Standards: Green Bag portland-pozzolan, pozzolan = blast-furnace slag.": {
+      "title": "How Green Bag used slag from blast furnaces to make cement",
+      "note": "National Bureau of Standards",
+      "group": "Neville Island plants"
+    },
+    "U.S. Bureau of Mines minerals yearbooks: slag portland at Neville Island; Morgantown limestone barged to the plant.": {
+      "title": "How limestone came by barge from Morgantown to the Neville Island cement plant",
+      "note": "U.S. Bureau of Mines, “Minerals Yearbook”",
+      "group": "Neville Island plants"
+    },
+    "New York Times, 5 Mar 1982 — Lone Star buys Marquette from Gulf & Western.": {
+      "title": "Lone Star’s purchase of Marquette from Gulf & Western",
+      "note": "The New York Times, 5 March 1982",
+      "group": "Neville Island plants"
+    },
+    "Sunoco 2005 annual report; EPA RCRA PAD000824730 — BASF tolling, Ashland 2007.": {
+      "title": "Chemicals made on Neville Island for BASF, and the plant’s move to Ashland in 2007",
+      "note": "Sunoco’s 2005 annual report and U.S. Environmental Protection Agency records",
+      "group": "Neville Island plants"
+    },
+    "DTE Energy Form 8-K, 17 Dec 2015; Beaver County Times, 6–7 Jan 2016 (last coke).": {
+      "title": "The last coke made at Shenango in January 2016",
+      "note": "DTE Energy, 17 December 2015, and Beaver County Times, 6–7 January 2016",
+      "group": "Neville Island plants"
+    },
+    "UW-Madison / Howard Shipyards notes: Steel Queen, Pressed Steel Car, burned Woods Run 16 Oct 1926.": {
+      "title": "The riverboat Steel Queen burned at Woods Run on 16 October 1926",
+      "note": "University of Wisconsin–Madison, Howard Shipyards records on Pressed Steel Car",
+      "group": "McKees Rocks factories and railroads"
+    },
+    "UW-Madison / Howard Shipyards: Steel Queen (Pressed Steel Car), burned Woods Run 16 Oct 1926.": {
+      "title": "The riverboat Steel Queen burned at Woods Run on 16 October 1926",
+      "note": "University of Wisconsin–Madison, Howard Shipyards records on Pressed Steel Car"
+    },
+    "STB / Federal Register, 17 Feb 2023 (McKees Rocks Railroad LLC; PAM trackage, MRIE land).": {
+      "title": "Railroad land and tracks at McKees Rocks",
+      "note": "Surface Transportation Board notice for McKees Rocks Railroad LLC, Federal Register, 17 February 2023",
+      "group": "McKees Rocks factories and railroads"
+    },
+    "Federal Register, 17 Feb 2023, McKees Rocks Railroad LLC (PAM trackage; MRIE land).": {
+      "title": "Railroad land and tracks at McKees Rocks",
+      "note": "Surface Transportation Board notice for McKees Rocks Railroad LLC, Federal Register, 17 February 2023"
+    },
+    "In re Pressed Steel Car Co. of New Jersey, 16 F. Supp. 329 (W.D. Pa. 1936) (77B; McKees Rocks and Hegewisch plants).": {
+      "title": "Pressed Steel Car’s McKees Rocks and Hegewisch plants in a 1936 court case",
+      "note": "In re Pressed Steel Car Co. of New Jersey, federal court in western Pennsylvania",
+      "group": "McKees Rocks factories and railroads"
+    },
+    "ExplorePAHistory, McKees Rocks / Pressed Steel Car strike of 1909.": {
+      "title": "The 1909 strike at Pressed Steel Car in McKees Rocks",
+      "note": "ExplorePAHistory",
+      "group": "McKees Rocks factories and railroads"
+    },
+    "McKees Rocks Forgings / Standard Forged Products company history (1986 lease; Trinity 1989; Arcosa 2018); FerroWorks / Stellex 2024.": {
+      "title": "McKees Rocks Forgings from the 1986 lease to FerroWorks and Stellex in 2024",
+      "note": "Standard Forged Products company history, including Trinity in 1989 and Arcosa in 2018",
+      "group": "McKees Rocks factories and railroads"
+    },
+    "Form R-1 annual reports to the Interstate Commerce Commission, Schedule 2801 Inventory of Equipment: Pittsburgh & Ohio Valley Railway, years ended 31 Dec 1970 and 1972 to 1977.": {
+      "title": "The Pittsburgh & Ohio Valley Railway’s equipment in 1970 and 1972–1977",
+      "note": "Yearly lists sent to the Interstate Commerce Commission",
+      "group": "Trains on Neville Island and in the Chartiers Valley"
+    },
+    "RailAmerica 2000 annual report (Pittsburgh Industrial Railroad disposed of December 2000). G&W–Ohio Central 8-K 4 Aug 2008; STB control exemption 30 Dec 2008.": {
+      "title": "The sale of the Pittsburgh Industrial Railroad in December 2000 and the Ohio Central deal in 2008",
+      "note": "RailAmerica’s 2000 report, Genesee & Wyoming on 4 August 2008 and the Surface Transportation Board on 30 December 2008",
+      "group": "Trains on Neville Island and in the Chartiers Valley"
+    },
+    "USGS / TopoQuest, Duffs–Scully Junction Station (Crafton / Thornburg area).": {
+      "title": "Where Duffs–Scully Junction Station stood near Crafton and Thornburg",
+      "note": "U.S. Geological Survey maps on TopoQuest",
+      "group": "Trains on Neville Island and in the Chartiers Valley"
+    },
+    "Railroad.net / railfan notes: CSX D749 Demmler–Neville Island; POHC from McKees Rocks waits for the island bridge.": {
+      "title": "Trains waiting for the Neville Island bridge and the CSX run from Demmler",
+      "note": "Railroad.net readers on Pittsburgh & Ohio Central (POHC) trains from McKees Rocks and CSX train D749",
+      "group": "Trains on Neville Island and in the Chartiers Valley"
+    },
+    "ICC Finance Docket 32055, Three Rivers Railway acquisition of the P&LE (decided 24 September 1992).": {
+      "title": "Three Rivers Railway’s purchase of the Pittsburgh & Lake Erie",
+      "note": "Interstate Commerce Commission decision, 24 September 1992",
+      "group": "Trains on Neville Island and in the Chartiers Valley"
+    },
+    "LampTech / GE Bridgeville plant (Higbee 1907; GE 1918; closed 11 August 2017).": {
+      "title": "Bridgeville’s glass plant from Higbee in 1907 to its closing on 11 August 2017",
+      "note": "LampTech dates General Electric’s purchase to 1918.",
+      "group": "Factories from Kirwan Heights to Washington"
+    },
+    "Universal Stainless 8-K / press, 23 January 2025 (Aperam close); Encyclopedia.com and company history (Universal Stainless 1994 from Armco Bridgeville).": {
+      "title": "Universal Stainless began at Armco’s Bridgeville plant in 1994. Aperam bought it in 2025.",
+      "note": "Encyclopedia.com, company history and Universal Stainless’s announcement on 23 January 2025",
+      "group": "Factories from Kirwan Heights to Washington"
+    },
+    "Historic marker / Cytemp notes: Universal Steel of Bridgeville merged with Cyclops (Titusville) 1936 as Universal-Cyclops.": {
+      "title": "Universal Steel of Bridgeville and Cyclops of Titusville merged in 1936 to form Universal-Cyclops",
+      "note": "Historical marker and Cytemp’s account",
+      "group": "Factories from Kirwan Heights to Washington"
+    },
+    "Pennsylvania Heritage, “Radium City, U.S.A.” (Standard Chemical 1911; Canonsburg mill; Curie 1921).": {
+      "title": "Standard Chemical’s start in 1911, the Canonsburg mill and Curie in 1921",
+      "note": "“Radium City, U.S.A.” in Pennsylvania Heritage",
+      "group": "Factories from Kirwan Heights to Washington"
+    },
+    "American Rifleman, 13 Sep 2018 (E.R. Shaw barrels, Bridgeville, 1950s founding).": {
+      "title": "E.R. Shaw’s gun barrel business in Bridgeville began in the 1950s",
+      "note": "American Rifleman, 13 September 2018",
+      "group": "Factories from Kirwan Heights to Washington"
+    },
+    "Heinz History Center, Guide to the Fort Pitt Bridge Works Records (1896; Spang 1963; Colonial Steel 1986–2006).": {
+      "title": "Fort Pitt Bridge Works from 1896 to Spang in 1963 and Colonial Steel in 1986–2006",
+      "note": "Heinz History Center, “Guide to the Fort Pitt Bridge Works Records”",
+      "group": "Factories from Kirwan Heights to Washington"
+    },
+    "New York Times, 12 Mar 1979 (Blount / WS-B tender for Washington Steel). UPI, 30 Mar 1992 (Lukens). Smithsonian / Bethlehem acquisition of Lukens; 1999 sheet-and-strip closure.": {
+      "title": "The 1979 bid for Washington Steel and the end of sheet and strip production in 1999",
+      "note": "The New York Times on Blount, 12 March 1979. United Press International on Lukens, 30 March 1992. Smithsonian on Bethlehem’s purchase of Lukens.",
+      "group": "Factories from Kirwan Heights to Washington"
+    },
+    "Observer-Reporter (Hazel-Atlas 1907 on the Canton Township site; Brockway later; closed 1980s).": {
+      "title": "Hazel-Atlas in 1907, Brockway and the closing of the Canton Township plant in the 1980s",
+      "note": "Observer-Reporter",
+      "group": "Factories from Kirwan Heights to Washington"
+    },
+    "HART, POHC line industries, McKees Rocks to Washington, for GE’s purchase date (1918 or 1919) and the later Universal Stainless history, with its own sources.": {
+      "title": "The Bridgeville glass plant sale and the start of Universal Stainless",
+      "note": "HART, “POHC line industries, McKees Rocks to Washington”. Accounts date General Electric’s purchase to 1918 or 1919.",
+      "group": "Factories from Kirwan Heights to Washington"
+    },
+    "ICC/Valuation, Pittsburgh & Ohio Valley Railway (AS&W-owned; PC&Y interchange; 1918–19 Ordnance commandeer).": {
+      "withUrl": "http://div11-mcr-nmra.info/PRRhist/p_ov.htm"
+    },
+    "Mid-Continent Railway Museum, Pressed Steel Car builder notes (U.S. Industries 1954; U.S. Steel 1956).": {
+      "withUrl": "https://museum.midcontinent.org/rollingstock/builders/pressedsteel1.htm"
+    },
+    "USS Chemicals Neville Island Plant, “Proud of Our Progress” advertisement, p. 59 of an unidentified Coraopolis-area booklet (Davison 1928; PC&C 1944; Pittsburgh Chemical Company a U.S. Steel division from 1964). On the portal’s Photos page.": {
+      "withUrl": "https://www.tumblr.com/pittsburghohiovalleyrailroad"
+    }
+  },
+  "credits": {
+    "Industrial & Engineering Chemistry 41(5), p. 75A (American Chemical Society)": "Industrial & Engineering Chemistry, American Chemical Society",
+    "Industrial & Engineering Chemistry 39(12), p. 40A (American Chemical Society)": "Industrial & Engineering Chemistry, American Chemical Society",
+    "Unidentified booklet, p. 59; via the Pittsburgh & Ohio Valley Railway Tumblr": "Probably from a Coraopolis area booklet shared on the P&OV blog. We don’t know the booklet’s name.",
+    "The New York Times, 27 October 1899; clipping posted by Mark Connolly on the Pittsburgh & Ohio Valley Railway Tumblr": "The New York Times. Mark Connolly shared the clipping on his P&OV blog.",
+    "Ivan W. Saunders, p. 159; page scan via JSTOR": "Ivan W. Saunders, from a copy on JSTOR",
+    "© 2001 Bruce S. Cridlebaugh, Bridges and Tunnels of Allegheny County, PA": "© 2001 Bruce S. Cridlebaugh, Bridges and Tunnels of Allegheny County, Pennsylvania",
+    "Pittsburgh History & Landmarks Foundation, from Walter C. Kidney, Pittsburgh's Bridges; via Bruce S. Cridlebaugh, Bridges and Tunnels of Allegheny County, PA": "Probably from the Pittsburgh History & Landmarks Foundation, in Walter C. Kidney’s “Pittsburgh's Bridges”. Shared by Bruce S. Cridlebaugh, Bridges and Tunnels of Allegheny County, Pennsylvania.",
+    "© 2000 Bruce S. Cridlebaugh, Bridges and Tunnels of Allegheny County, PA": "© 2000 Bruce S. Cridlebaugh, Bridges and Tunnels of Allegheny County, Pennsylvania",
+    "Lee Paxton, CC BY-SA 4.0, via Wikimedia Commons": "Lee Paxton, CC BY-SA 4.0, Wikimedia Commons",
+    "Allegheny County Government (Facebook photos)": "Probably from Allegheny County Government’s Facebook photos",
+    "Ken Kobus. Ken Kobus Photograph Collection, AIS.2006.18, Archives & Special Collections, University of Pittsburgh Library System": "Ken Kobus Photograph Collection, Archives & Special Collections, University of Pittsburgh Library System",
+    "Joe DeFranco (caption on photo); via the Pittsburgh & Ohio Valley Railway Tumblr; identified in Dennis DeBruler's Towns and Nature": "The caption names Joe DeFranco. The photo probably came through the P&OV blog. Dennis DeBruler identified it in Towns and Nature.",
+    "Unidentified station list; via the Pittsburgh & Ohio Valley Railway Tumblr": "Probably from a station list shared on the P&OV blog. We don’t know who made the list.",
+    "Via the Pittsburgh & Ohio Valley Railway Tumblr": "Probably from the P&OV blog",
+    "eBay listing (seller not recorded)": "Probably from an eBay listing. We don’t know the seller’s name.",
+    "The New York Times, 6 July 1951, p. 26": "The New York Times",
+    "Photographer unknown; from the McKees Rocks Historical Society page, via the Pittsburgh & Ohio Valley Railway Tumblr": "Probably from the McKees Rocks Historical Society page, shared on the P&OV blog. We don’t know who took the photo.",
+    "© Bridgeville Area Historical Society (watermark on image)": "Probably from the Bridgeville Area Historical Society. The photo bears its copyright mark.",
+    "Railway Age, 16 November 1940; scan from martynbane.co.uk": "Railway Age. Copy from martynbane.co.uk.",
+    "Railway Age (page footer); copy from a Facebook post": "Probably from Railway Age. Someone shared this copy on Facebook.",
+    "The Boiler Maker, December 1923 (tear sheet); eBay listing photo": "Probably from The Boiler Maker. The photo comes from an eBay listing.",
+    "eBay listing photo (photographer unknown)": "Probably from an eBay listing. We don’t know who took the photo.",
+    "Railway Signaling and Communications, Aug. 1951 (Google-digitized); PDF from jonroma.net": "Railway Signaling and Communications. Google made the digital copy, available from JonRoma.net.",
+    "Pittsburgh & West Virginia Railway; scan from wx4.org": "Pittsburgh & West Virginia Railway. Copy from WX4.org.",
+    "Scan by Tim Zukas (per file name)": "Tim Zukas probably made this scan.",
+    "Shenango (company booklet); scan from the Sharpsville Area Historical Society": "Shenango. Copy from the Sharpsville Area Historical Society.",
+    "Posted by Keith Clouse (Facebook, September 2026)": "Keith Clouse posted this on Facebook in September 2026.",
+    "Jim Gray (his slide, posted on Facebook, September 2026)": "Jim Gray’s slide, posted on Facebook in September 2026",
+    "© Brady Stewart Studio Inc.; via the Pittsburgh & Ohio Valley Railway Tumblr": "Probably from the P&OV blog. © Brady Stewart Studio Inc.",
+    "eBay listing photo (artist not identified)": "Probably from an eBay listing. We don’t know who painted it.",
+    "Wayne A. Cole, Ghost Rails VI: Harmony Route; posted by Connie Hutson Popp, Friends of Markman Park Road and Marshall Twp., PA (Facebook, April 2024)": "All three photos come from Wayne A. Cole’s “Ghost Rails VI: Harmony Route”. Connie Hutson Popp shared them on Facebook in April 2024.",
+    "Pennsylvania Trolley Museum (Facebook post); photographer not named": "Probably from the Pennsylvania Trolley Museum’s Facebook page. We don’t know who took the photo.",
+    "U.S. Geological Survey (EarthExplorer); crop by Dennis DeBruler, Towns and Nature": "These three aerial photos are probably from the U.S. Geological Survey. Dennis DeBruler cropped them for Towns and Nature.",
+    "USDA aerial photography via Penn Pilot (PASDA), frames APS-71-36 (1939), APS-4R-106 (1957) and APS-1HH-221 (1967); 2022 view USDA NAIP via USGS The National Map": "U.S. Department of Agriculture photos. The first three come from Penn Pilot and the 2022 view from the U.S. Geological Survey’s National Map.",
+    "Todd Olson, Facebook; via Dennis DeBruler's Towns and Nature": "Probably from Todd Olson on Facebook, shared by Dennis DeBruler in Towns and Nature.",
+    "Facebook post (poster not recorded)": "We can’t confirm who shared this on Facebook or who took the photo.",
+    "Historic American Engineering Record, HAER AL-14 (Thomas By-Product Coke Works, Alabama); copy via Steel Mill Modelers Supply (now Tully Models)": "Probably from the Historic American Engineering Record, Thomas By-Product Coke Works, Alabama. Copy from Steel Mill Modelers Supply, now Tully Models.",
+    "U.S. Geological Survey (via the Historical Topographic Map Explorer)": "Probably from the U.S. Geological Survey’s Historical Topographic Map Explorer",
+    "Court exhibit (case not recorded); from Toxic Docs": "Toxic Docs. We don’t know which case this came from.",
+    "The Allegheny Front": "Probably from The Allegheny Front",
+    "Peter A. Vanvliet, The PRR Chartiers Branch (Peter's Model Railroading)": "Peter A. Vanvliet on the Pennsylvania Railroad, “The PRR Chartiers Branch”, Peter’s Model Railroading",
+    "Google Maps imagery; screenshot from Dennis DeBruler's Towns and Nature": "Google Maps image shared by Dennis DeBruler in Towns and Nature",
+    "Pittsburgh Railfan, map dated April 2021, in the video “The Pittsburgh & Ohio Central: Duff Interchange and Arden Turn”": "Pittsburgh Railfan, “The Pittsburgh & Ohio Central: Duff Interchange and Arden Turn”, map from April 2021",
+    "Google Earth imagery": "Google Earth",
+    "Delta Institute, Shenango Reimagined Site Visioning Report (February 2020), PDF page 39": "Delta Institute, February 2020",
+    "Newmark Knight Frank market study, in the Delta Institute’s Shenango Reimagined Site Visioning Report (February 2020), PDF page 86": "Newmark Knight Frank’s study in the Delta Institute report, February 2020",
+    "Steve Raque (composite of USGS topographic maps)": "Steve Raque joined maps from the U.S. Geological Survey.",
+    "Steve Raque (composite of aerial photographs)": "Steve Raque joined several aerial photos.",
+    "Via Steve Raque": "Probably shared by Steve Raque",
+    "Via Steve Raque (drawing marked RSIE/PGH/JRM)": "Steve Raque probably shared this drawing.",
+    "Interstate Commerce Commission, Bureau of Valuation, Washington DC. The scan is stamped as reproduced from the holdings of the National Archives; where this copy came from was not recorded.": "Probably a copy of an Interstate Commerce Commission map from the National Archives. We don’t know who supplied this copy.",
+    "Ken Kobus. Ken Kobus Photograph Collection, AIS.2006.18, Archives & Special Collections, University of Pittsburgh Library System; copy via Steve Raque": "Ken Kobus Photograph Collection, Archives & Special Collections, University of Pittsburgh Library System. Steve Raque shared this copy.",
+    "CSX Transportation; given to DJsTrains as a CSX engineer, who sent it to HART": "CSX Transportation. DJsTrains got it while working as a CSX engineer and sent it to HART.",
+    "Steve Raque": "Steve Raque"
+  },
+  "photos": {
+    "uss-chemicals-proud-of-our-progress": {
+      "title": "U.S. Steel’s Neville Island ad, “Proud of Our Progress”",
+      "note": "The ad mentions Davison in 1928 and Pittsburgh Coke & Chemical in 1944. Pittsburgh Chemical became part of U.S. Steel in 1964."
+    },
+    "ple-district-stations": {
+      "title": "Pittsburgh & Lake Erie stations and connecting lines"
+    },
+    "pov-scale-ticket-sj2047": {
+      "title": "A ticket from the P&OV track scale"
+    },
+    "nyt-1899-steel-mill-to-be-erected": {
+      "title": "“Steel Mill to Be Erected”"
+    },
+    "neville-coke-battery": {
+      "title": "The coke ovens and coal yard"
+    },
+    "neville-davis-island-aerial": {
+      "title": "The tip of Neville Island and Davis Island",
+      "sameAsLink": true
+    },
+    "higbee-glass-postcard": {
+      "title": "The J. B. Higbee glass factory in Bridgeville"
+    },
+    "pov-herald-locomotive": {
+      "title": "The round P&OV emblem on a locomotive",
+      "sameAsLink": true
+    },
+    "pov-sw8-defranco-1978": {
+      "title": "P&OV engine No. 4 at the Shenango foundry"
+    },
+    "riverfront-aerial-bw": {
+      "title": "The east end of Neville Island from above"
+    },
+    "foundry-aerial-1948": {
+      "title": "Dravo Light Metals from above"
+    },
+    "foundry-aerial-1991": {
+      "title": "The Dravo Light Metals site from above"
+    },
+    "shenango-aerial-color": {
+      "title": "The Shenango coke works seen from above"
+    },
+    "google-maps-neville": {
+      "title": "A view from above on Google Maps"
+    },
+    "restored-dj-screenshot-2025-04-30-at-2-02-56-pm": {
+      "title": "Hopper cars in the yard beside the river"
+    },
+    "restored-dj-screenshot-2025-04-29-at-12-04-15-am": {
+      "title": "The West End Bridge and downtown Pittsburgh"
+    },
+    "restored-dj-screenshot-2025-04-29-at-12-06-05-am": {
+      "title": "Tracks between the hillside and the river"
+    },
+    "restored-dj-screenshot-2025-04-28-at-1-08-34-am": {
+      "title": "A hand-drawn map of the yard tracks"
+    },
+    "restored-dj-screenshot-2025-04-29-at-12-08-33-am": {
+      "title": "A blast furnace and its hot stoves"
+    },
+    "restored-dj-screenshot-2025-04-29-at-12-09-26-am": {
+      "title": "A riverside coke plant"
+    },
+    "restored-dj-screenshot-2025-04-30-at-1-52-24-pm": {
+      "title": "The Pittsburgh skyline beyond the rail yard"
+    },
+    "restored-dj-screenshot-2025-04-30-at-1-52-56-pm": {
+      "title": "A closer look at the yard and the Pittsburgh skyline"
+    },
+    "restored-screenshot-2026-04-23-at-8-55-15-pm": {
+      "title": "A freight train passing a tower"
+    },
+    "restored-screenshot-2026-04-23-at-9-15-35-pm": {
+      "title": "Yard tracks at the silo terminal"
+    },
+    "restored-screenshot-2026-04-23-at-9-01-52-pm": {
+      "title": "Yard tracks beside an aggregate terminal"
+    },
+    "restored-screenshot-2026-04-23-at-9-14-16-pm": {
+      "title": "Two tracks through wooded hills"
+    },
+    "restored-screenshot-2026-04-23-at-9-15-10-pm": {
+      "title": "Piles of aggregate along the yard tracks"
+    },
+    "restored-screenshot-2026-04-23-at-9-15-00-pm": {
+      "title": "Loading covered hopper cars at the silos"
+    },
+    "restored-screenshot-2026-04-23-at-9-19-09-pm": {
+      "title": "A short track between warehouses"
+    },
+    "restored-screenshot-2025-05-04-at-3-23-02-pm": {
+      "title": "A map of the Pittsburgh & Ohio Central lines",
+      "date": "April 2021",
+      "kind": "Map"
+    },
+    "this-is-shenango-booklet": {
+      "title": "Inside the company booklet",
+      "kind": "Booklet"
+    },
+    "pcy-back-channel-bridge-2001": {
+      "title": "PC&Y bridge across the back channel",
+      "sameAsLink": true
+    },
+    "fleming-park-bridge-historic": {
+      "title": "The old Fleming Park Bridge with the rail bridge behind it"
+    },
+    "pcy-bridge-from-fleming-park-2000": {
+      "title": "The PC&Y bridge seen from Fleming Park Bridge",
+      "sameAsLink": true
+    },
+    "ple-rebuilds-interlocking-1951": {
+      "title": "“P. & L. E. Rebuilds Interlocking”"
+    },
+    "chartiers-track-scheme": {
+      "title": "Chartiers Branch tracks",
+      "sameAsLink": true
+    },
+    "pwv-timetable-27-1956": {
+      "title": "“Pittsburgh & West Virginia Time Table No. 27”",
+      "sameAsLink": true
+    },
+    "usgs-topo-neville": {
+      "title": "Maps of the hills and river around Neville Island"
+    },
+    "scale-manifest-carle-1967": {
+      "title": "“To Be Weighed” on a shipment of asphalt to Neville Island"
+    },
+    "flannery-boiler-maker-1923": {
+      "title": "Flannery Bolt’s welded flexible staybolts"
+    },
+    "neville-island-streetcar": {
+      "title": "Streetcar showing “NEVILLE ISLAND” as its destination",
+      "sameAsLink": true
+    },
+    "pcc-plant-painting": {
+      "title": "The Pittsburgh Coke & Chemical plant in a painting",
+      "sameAsLink": true
+    },
+    "streetcar-93-curve": {
+      "title": "Streetcar 93 on the curve",
+      "sameAsLink": true
+    },
+    "pov-switcher-6-facebook": {
+      "title": "Engine No. 6 in the yard",
+      "sameAsLink": true
+    },
+    "ple-1583-shenango-facebook": {
+      "title": "Engine 1583 on the island",
+      "sameAsLink": true
+    },
+    "ple-switchers-plant-facebook": {
+      "title": "Engine 1583 beside switcher No. 5",
+      "sameAsLink": true
+    },
+    "pcc-1709-coraopolis": {
+      "title": "A streetcar waiting for the return trip to Coraopolis"
+    },
+    "sewickley-loop": {
+      "title": "The loop where streetcars turned at Sewickley"
+    },
+    "trolley-sewickley-bridge": {
+      "title": "A streetcar crossing the Sewickley Bridge"
+    },
+    "sewickley-streetcar-tinted": {
+      "title": "The tinted view of the Sewickley to Coraopolis car",
+      "sameAsLink": true
+    },
+    "shenango-penn-foundry-aerials": {
+      "title": "The site in 1939, 1957, 1967 and 2022",
+      "date": "First view on 17 May 1939"
+    },
+    "haer-tar-ammonium-sulphate": {
+      "title": "How the plant recovered tar and ammonium sulphate",
+      "date": "Process as it looked in 1952",
+      "sameAsLink": true,
+      "kind": "Drawing"
+    },
+    "pov-locomotive-4-kobus-1994": {
+      "title": "Engine No. 4 at the Monongahela Railway shop"
+    },
+    "pcy-bridge-paxton-2010": {
+      "title": "The railroad bridge in the evening",
+      "sameAsLink": true
+    },
+    "shenango-allegheny-front-2018": {
+      "title": "The coke works in a news photo",
+      "date": "Around 2016–2018",
+      "sameAsLink": true
+    },
+    "pcc-ad-1949-isle-of-chemicals": {
+      "title": "“New Products from Pittsburgh’s Isle of Chemicals”"
+    },
+    "pcc-ad-1947-coal-chemicals": {
+      "title": "“Pittsburgh … a dependable source for coal chemicals”"
+    },
+    "pcy-saunders-article": {
+      "title": "Ivan W. Saunders’s article on the Pittsburgh, Chartiers & Youghiogheny Railway",
+      "date": "Probably from the 1950s",
+      "sameAsLink": true
+    },
+    "restored-screenshot-2025-06-21-at-3-01-28-am": {
+      "title": "The coke plant before it closed",
+      "kind": "Slide"
+    },
+    "restored-screenshot-2025-06-21-at-3-04-02-am": {
+      "title": "What surrounded the former Shenango plant",
+      "kind": "Report"
+    },
+    "pcc-shenango-deposition-exhibit": {
+      "title": "U.S. Steel’s Neville Island plant in court papers"
+    },
+    "nyt-1951-pcc-pig-iron": {
+      "title": "See the original clipping"
+    },
+    "fleming-park-bridge-aerial-a": {
+      "title": "Repairs to Fleming Park Bridge seen from above"
+    },
+    "fleming-park-bridge-aerial-b": {
+      "title": "Fleming Park Bridge and the Pittsburgh, Chartiers & Youghiogheny Railway (PC&Y) bridge from above"
+    },
+    "flannery-railway-age-1940": {
+      "title": "Flannery Bolt’s ad “From the Pacific to the Atlantic”"
+    },
+    "flannery-railway-age-em1": {
+      "title": "Flannery Bolt staybolts for Baltimore & Ohio 2-8-8-4 locomotives"
+    },
+    "shenango-works-color": {
+      "title": "Shenango’s coke ovens and smokestack"
+    },
+    "restored-screenshot-2025-05-15-at-5-37-06-pm": {
+      "title": "The factories at Kirwan Heights seen from above",
+      "kind": "Aerial view"
+    },
+    "raques-neville-island-aerial-mosaic": {
+      "title": "A wide view of Neville Island from above"
+    },
+    "pov-herald-raques": {
+      "title": "The Pittsburgh & Ohio Valley Railway emblem, redrawn"
+    },
+    "prr-panhandle-tt19-1934": {
+      "title": "Pennsylvania Railroad’s “Panhandle Division Time Table No. 19”"
+    },
+    "restored-img-5437": {
+      "title": "CSX tracks on Neville Island that once belonged to the Pittsburgh & Ohio Valley Railway",
+      "date": "About 1996–2000. The map also shows the Pittsburgh Industrial Railroad."
+    },
+    "raques-topo-composite-railroads": {
+      "title": "Railroads west of Pittsburgh on a set of maps"
+    },
+    "pov-property-plan-1961": {
+      "title": "Land and tracks of the Pittsburgh & Ohio Valley Railway"
+    },
+    "pov-property-plan-1961-enhanced": {
+      "title": "A clearer copy of the Pittsburgh & Ohio Valley land and track map"
+    },
+    "pcy-track-chart-neville-island": {
+      "title": "PC&Y tracks at the Neville Island end of the line"
+    },
+    "pcy-neville-island-branch-1982": {
+      "title": "How many cars used the PC&Y’s Neville Island Branch in 1982"
+    },
+    "icc-valuation-map-pcy-railway": {
+      "title": "The Pittsburgh, Chartiers & Youghiogheny Railway in 1916"
+    },
+    "icc-valuation-map-pa-mckees-rocks-1917": {
+      "title": "The Pittsburgh Allegheny & McKees Rocks Railroad in 1917"
+    },
+    "pcy-stations-sidings-1969": {
+      "title": "PC&Y stations and the numbers of the sidings"
+    }
+  }
+}

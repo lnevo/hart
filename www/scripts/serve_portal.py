@@ -39,6 +39,7 @@ import site_sources  # noqa: E402
 import site_views  # noqa: E402
 import build_times_last  # noqa: E402
 import repo_guide_page  # noqa: E402
+import prototype_sources_page  # noqa: E402
 import portal_nojs_pages  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 
@@ -431,17 +432,28 @@ def _update_gallery_item(body: dict) -> Reply:
 
 
 def _fill_guide() -> list[str]:
-    """Write the repository guide, filled, into the package folder, which is served ahead of the committed page; the
-    reason when it cannot be filled."""
-    out = site_package.FOLDER / repo_guide_page.PAGE_REL
-    try:
-        out.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(ROOT / "www" / repo_guide_page.PAGE_REL, out)
-        repo_guide_page.write(site_package.FOLDER, site_package.FOLDER)
-    except (repo_guide_page.PageError, subprocess.CalledProcessError, OSError) as e:
-        out.unlink(missing_ok=True)
-        return [f"Cannot fill {repo_guide_page.PAGE_REL}: {e}"]
-    return []
+    """Write the repository guide and the history sources page, filled, into the package folder, which is served
+    ahead of the committed pages; the reasons when one cannot be filled."""
+    failed = []
+    for rel, write in (
+        (repo_guide_page.PAGE_REL, lambda: repo_guide_page.write(site_package.FOLDER, site_package.FOLDER)),
+        (prototype_sources_page.PAGE_REL, lambda: prototype_sources_page.write(site_package.FOLDER)),
+    ):
+        out = site_package.FOLDER / rel
+        try:
+            out.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / "www" / rel, out)
+            write()
+        except (
+            repo_guide_page.PageError,
+            prototype_sources_page.PageError,
+            subprocess.CalledProcessError,
+            OSError,
+            ValueError,
+        ) as e:
+            out.unlink(missing_ok=True)
+            failed.append(f"Cannot fill {rel}: {e}")
+    return failed
 
 
 def main() -> int:
