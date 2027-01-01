@@ -15,7 +15,7 @@ const fmt=m=>window.GameEngine.fmt(m);
 const reduced=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /* Sources. GC/YL point into the C&E study deck; PV is Mark Connolly's P&OV blog, linked post by post. */
-const DECK="../exam/index.html";
+const DECK="../exam/";
 const POV="../library/pittsburgh-ohio-valley-railway.html";
 const SEC=window.GameEngine.SECTIONS; // the section and source names both games share (js/game-engine.js)
 const srcLabel=s=>window.GameEngine.srcLabel(s,window.GameEngine.PLAY_DOTLESS); // "GCOR 6.3", no dot

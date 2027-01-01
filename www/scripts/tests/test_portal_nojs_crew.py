@@ -139,9 +139,9 @@ class CrewPages(unittest.TestCase):
         self.assertIn('type="checkbox" class="no-print" data-step="1"', out)
         self.assertIn("Your colors", out)  # one of two colors: the job's bright, the other dimmed
         self.assertIn('class="cchip is-dim"', out)
-        self.assertIn('href="../../crew/maps/west/index.html"', out)
+        self.assertIn('href="../../crew/maps/west/"', out)
         self.assertIn('href="../../crew/scale/index.html">Scale</a>', out)
-        self.assertIn('href="../../crew/industries/index.html#dock">Dock &amp; Co</a>', out)
+        self.assertIn('href="../../crew/industries/#dock">Dock &amp; Co</a>', out)
         # nothing that needs JavaScript to do anything
         self.assertNotIn("<button", out)
 
@@ -153,7 +153,7 @@ class CrewPages(unittest.TestCase):
         self.assertNotIn("sheet-engine", out)
         self.assertIn("Destinations", out)
         self.assertIn('<th scope="row">Neville</th>', out)
-        self.assertIn('href="../../crew/index.html">All sheets</a>', out)
+        self.assertIn('href="../../crew/">All sheets</a>', out)
 
     def test_steps_wait_for_the_script(self) -> None:
         self.assertIn('data-step="0" data-static disabled>', self.sheet("full"))

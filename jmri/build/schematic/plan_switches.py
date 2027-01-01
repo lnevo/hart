@@ -105,7 +105,7 @@ def apart(a: Switch, b: Switch) -> float:
     return math.dist((a.x, a.y, a.z), (b.x, b.y, b.z))
 
 
-def _same_type(a: Switch, b: Switch) -> bool:
+def same_type(a: Switch, b: Switch) -> bool:
     return (a.kind, a.hand) == (b.kind, b.hand)
 
 
@@ -113,7 +113,7 @@ def _same_place(a: Switch, b: Switch) -> bool:
     return math.dist((a.x, a.y), (b.x, b.y)) <= PLACE_CM and abs(a.z - b.z) <= PLACE_Z_CM
 
 
-def _piece(s: Switch) -> Hashable:
+def piece(s: Switch) -> Hashable:
     return s.guid, s.element.endswith("b")
 
 
@@ -130,8 +130,8 @@ def match(old: Switches, new: Switches) -> Match:
     """A new switch is an old one when it has its GUID and type, and either stands at its place or, with no other
     switch of the old plan at that place, has at least half its neighbours. With no GUID to go by, the same place, type
     and every neighbour make it the old one, rebuilt. Anything else is not matched."""
-    pairs = [(n, o) for n in new for o in old if _same_type(new[n], old[o])]
-    by_guid = _one_to_one((n, o) for n, o in pairs if new[n].guid and _piece(new[n]) == _piece(old[o]))
+    pairs = [(n, o) for n in new for o in old if same_type(new[n], old[o])]
+    by_guid = _one_to_one((n, o) for n, o in pairs if new[n].guid and piece(new[n]) == piece(old[o]))
     by_place = _one_to_one((n, o) for n, o in pairs if _same_place(new[n], old[o]))
     likely = by_place | by_guid
 
@@ -157,7 +157,7 @@ def match(old: Switches, new: Switches) -> Match:
     left = [n for n in new if n not in found]
     with_guid = {o: n for n, o in by_guid.items()}
     for o in old.keys() - set(found.values()):
-        near = [n for n in left if _same_type(new[n], old[o])]
+        near = [n for n in left if same_type(new[n], old[o])]
         if o in with_guid:
             looks_like[o] = with_guid[o]
         elif near:

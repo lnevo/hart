@@ -416,9 +416,9 @@
 
     function fallbackLinks() {
       return [
-        ["photos/index.html", "Photos"],
-        ["operators/glossary/index.html", "Glossary"],
-        ["briefing/index.html", "New Operator Primer"],
+        ["photos/", "Photos"],
+        ["operators/glossary/", "Glossary"],
+        ["briefing/", "New Operator Primer"],
       ]
         .map(function (l) {
           return '<a href="' + esc(base + l[0]) + '">' + l[1] + "</a>";
@@ -469,7 +469,7 @@
           : "";
         return (
           '<li role="option" id="search-opt-' + n++ + '" class="search-item' + (thumb ? " has-thumb" : "") + '">' +
-          '<a tabindex="-1" href="' + esc(base + (r.url || "")) + '">' +
+          '<a tabindex="-1" href="' + esc(HARTOps.folderUrl(base + (r.url || ""))) + '">' +
           '<span class="search-kind">' + esc(kindLabel(r.kind)) + "</span>" +
           thumb +
           '<span class="search-title">' + esc(r.title) + "</span>" +

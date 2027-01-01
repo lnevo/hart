@@ -10,26 +10,26 @@
     // before the refresh above, which sends a visitor without JavaScript to the shelf.
     (function () {
       var pages = {
-        primer: "../briefing/index.html",
-        "scale-ops": "../crew/scale/index.html",
-        "ym-seq": "../crew/yardmaster/index.html",
-        "ds-list": "../crew/dispatcher/index.html",
-        "crew-d749": "../crew/d749/index.html",
-        "crew-nvl": "../crew/nvl/index.html",
-        "crew-ck1": "../crew/ck1/index.html",
-        "op-sheet": "../crew/industries/index.html",
+        primer: "../briefing/",
+        "scale-ops": "../crew/scale/",
+        "ym-seq": "../crew/yardmaster/",
+        "ds-list": "../crew/dispatcher/",
+        "crew-d749": "../crew/d749/",
+        "crew-nvl": "../crew/nvl/",
+        "crew-ck1": "../crew/ck1/",
+        "op-sheet": "../crew/industries/",
         standards: "html/HART_Railroad_Publication_Standards_v1.0.html",
-        "sm-sub": "../crew/maps/index.html",
-        "sm-ee": "../crew/maps/east-end/index.html",
-        "sm-sh": "../crew/maps/shenango/index.html",
-        "sm-sy": "../crew/maps/south-yard/index.html",
-        "sm-barn": "../crew/maps/barn/index.html",
-        "sm-wy": "../crew/maps/west-yard/index.html",
+        "sm-sub": "../crew/maps/",
+        "sm-ee": "../crew/maps/east-end/",
+        "sm-sh": "../crew/maps/shenango/",
+        "sm-sy": "../crew/maps/south-yard/",
+        "sm-barn": "../crew/maps/barn/",
+        "sm-wy": "../crew/maps/west-yard/",
         strr: "STRR_Speed_Match_Measure_Table_SOP_Rev2.pdf",
-        tt23: "../crew/tt23/index.html"
+        tt23: "../crew/tt23/"
       };
       var id = new URLSearchParams(location.search).get("doc");
-      location.replace(pages[id] || "index.html");
+      location.replace(pages[id] || "./");
     })();
   </script>
   <link rel="stylesheet" href="../css/ops.css">
