@@ -374,7 +374,7 @@ class StartupScriptsOff(WrapperCase):
                     if 'type="ScriptFile"' in l and 'enabled="yes"' in l and "hide_cats" not in l
                 ]
                 self.assertEqual(1, len(runs), runs)
-                self.assertEqual(1, runs[0].count(f"{self.box.root}/{SCRIPTS}/"), runs[0])
+                self.assertEqual(1, runs[0].count(f'name="{self.box.root}/'), runs[0])
                 if wrapper == "run_sml_discover.sh":  # the smoke test runs on copies (the offline and script tests)
                     self.assertIn(f'name="{self.box.root}/jmri/layouts/hart/output/tables.xml"', launched)
                     self.assertEqual(LIVE_ID, (self.box.state / "launch_arg").read_text().strip())
