@@ -52,12 +52,13 @@ async function page(series, late, early, extra, waits = true) {
 (async () => {
   const p = await page([{ id: "landing", source: "CI", points: LANDINGS }]);
   const x = p.BT.landing();
-  /* Four in the last 24 hours; the lower of the two middle ones, and its own parts add up to it. */
+  /* Four in the last 7 days, which the page opens with; the lower of the two middle ones, and its own parts add up to it. */
   assert.deepStrictEqual([x.n, x.median, x.pr], [4, 900, 1]);
   assert.strictEqual(x.parts.reduce((t, q) => t + q.secs, 0), 900);
   p.run('selectStage("land")');
-  assert.ok(p.text("insp-sub").includes("15:00") && p.text("insp-sub").includes("typical of 4 changes, last 24 hours"));
+  assert.ok(p.text("insp-sub").includes("15:00") && p.text("insp-sub").includes("typical of 4 changes, last 7 days"));
   assert.ok(p.html("insp-body").includes("It includes waiting for a review"));
+  ["Last send and GitHub's checks", "Merged to live (updates, last 7 days)"].forEach(w => assert.ok(p.html("trace-head").includes(w), w));
   const chart = p.html("insp-body");
   ["Earlier tries and fixes", "Waiting for a GitHub computer", "Repo checks", "Merge after checks passed", "Light checks (documents only) · did not run", "not counted"].forEach(w => assert.ok(chart.includes(w), w));
 
