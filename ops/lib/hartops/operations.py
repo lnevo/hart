@@ -21,7 +21,7 @@ loco_models.csv; read_roads and read_loco_models are their one reader:
 
 roads.csv has one row per roster road code (`road`, the key, as the rosters and locos.csv give it: BO, CR, CSX). `marks`
 is what a card shows (B&O); empty, a card shows the code. `car_spellings` and `engine_spellings` are the spellings, `;`
-between them, that the car photo matcher (process_car_images) and the loco matcher (engine_lookup) turn into the
+between them, that the car photo matcher (road_marks) and the loco matcher (engine_lookup) turn into the
 code; a spelling may be the code itself, which the car matcher needs to accept a road as written. A spelling names
 one road only. loco_models.csv maps a model (as Operations Pro names it) to its builder (`mfg`).
 
@@ -106,7 +106,7 @@ class OpsDataError(HartlibError, ValueError):
 class Roads:
     codes: tuple[str, ...]  # every road code, in file order
     display: dict[str, str] = field(default_factory=dict)  # code -> marks, for the codes that have marks
-    car_aliases: dict[str, str] = field(default_factory=dict)  # spelling -> code (process_car_images)
+    car_aliases: dict[str, str] = field(default_factory=dict)  # spelling -> code (road_marks)
     engine_aliases: dict[str, str] = field(default_factory=dict)  # spelling -> code (engine_lookup)
 
 

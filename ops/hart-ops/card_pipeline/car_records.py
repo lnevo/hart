@@ -2,7 +2,7 @@
 
 ``CarRow`` and ``QueueItem`` are the CSV rows of ``data/image_metadata.csv`` and
 ``data/car_queue.csv``. ``IntakeContext`` is what the intake stage modules
-(intake_stages, crop_picker, site_gallery) read from cars.py.
+(intake_stages, site_gallery) read from cars.py.
 """
 
 from __future__ import annotations
@@ -89,7 +89,7 @@ class CarMerge(NamedTuple):
 
 @dataclass(frozen=True)
 class IntakeContext:
-    """What the intake stage modules (intake_stages, crop_picker, site_gallery) read from here.
+    """What the intake stage modules (intake_stages, site_gallery) read from here.
 
     Built at call time, so a test that patches a path on this module reaches the stages.
     """

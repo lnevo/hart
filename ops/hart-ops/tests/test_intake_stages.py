@@ -242,7 +242,7 @@ class NumberLengthTests(unittest.TestCase):
 
         ctx = SimpleNamespace(read_rows=lambda: ([], []), guess_roster_id=lambda row, kind: "", find_car=find)
         fake_roster = SimpleNamespace(load_roster=lambda: [{"roster_road": "N&W"}, {"roster_road": "CSXT"}])
-        with mock.patch.dict(sys.modules, {"process_car_images": fake_roster}):
+        with mock.patch.dict(sys.modules, {"road_marks": fake_roster}):
             st.refresh_rows(rows, ctx)
         return [r["flags"] for r in rows]
 
@@ -331,8 +331,8 @@ class ReviewStageTests(unittest.TestCase):
             fake_roster = SimpleNamespace(load_roster=lambda: [{"roster_road": "N&W"}])
             with (
                 mock.patch.object(st, "BATCH_ROOT", root / "intake"),
-                mock.patch.dict(sys.modules, {"process_car_images": fake_roster}),
-                mock.patch("crop_picker.prepare"),
+                mock.patch.dict(sys.modules, {"road_marks": fake_roster}),
+                mock.patch("card_plugin.prepare_picker"),
                 mock.patch.object(st, "contact_sheet"),
             ):
                 self.assertEqual(st.cmd_review(SimpleNamespace(batch="b"), ctx), 0)

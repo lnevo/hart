@@ -4,6 +4,7 @@
     cars.py ai-notes BATCH FILE      Merge an AI reviewer's readings (JSON) into the sheet
     cars.py kind BATCH loco|car P..  Set the kind of photos (locomotive or car)
     cars.py approve BATCH            Approve the unflagged rows; flagged rows are approved by hand
+    cars.py crop BATCH [PHOTO BOX]   Add the crop picker to the page, or re-cut one photo to a box
     cars.py records BATCH            Write approved rows into the repository (cars and locos)
 
 Decision: hart/wiki/decisions/ADR-018-staged-intake-workflow.md. Review writes only the
@@ -125,17 +126,6 @@ def write_csv(path: Path, columns: list[str], rows: Sequence[ReviewRow] | Sequen
         writer.writerows(rows)
 
 
-def blur_score(path: Path) -> float:
-    """Edge-response variance of a downscaled grayscale copy. Higher is sharper."""
-    import numpy as np
-    from PIL import Image, ImageFilter
-
-    image = Image.open(path).convert("L")
-    image.thumbnail((1000, 1000))
-    edges = np.asarray(image.filter(ImageFilter.FIND_EDGES), dtype="float64")
-    return float(edges.var())
-
-
 def flag_row(
     row: ReviewRow,
     known_roads: set[str],
@@ -254,9 +244,9 @@ def contact_sheet(path: Path, rows: list[ReviewRow]) -> None:
     """The review page. Every field can be edited; Download writes review.csv back out."""
     import json
 
-    import crop_picker
+    import card_plugin
 
-    picker_css, picker_html, picker_script, pick = crop_picker.page_parts(path.parent, rows)
+    picker_css, picker_html, picker_script, pick = card_plugin.picker_page(path.parent, rows)
     cells: list[str] = []
     for i, r in enumerate(rows):
         flags = r["flags"].replace(";", " · ") or "ok"
@@ -309,7 +299,7 @@ def contact_sheet(path: Path, rows: list[ReviewRow]) -> None:
 
 
 def known_road_marks(rows: list[CarRow]) -> set[str]:
-    from process_car_images import load_roster
+    from road_marks import load_roster
 
     known = {c["roster_road"] for c in load_roster()} | {c["reporting_marks"] for c in rows}
     known.discard("")
@@ -317,6 +307,8 @@ def known_road_marks(rows: list[CarRow]) -> set[str]:
 
 
 def process_row(ctx: IntakeContext, photo: Path, kind: str) -> tuple[ReviewRow, bool]:
+    from card_plugin import CONFIG, image, loco, photo_paths
+
     final = ctx.FINAL_DIR / f"{photo.stem}.png"
     row: ReviewRow = dict.fromkeys(REVIEW_COLUMNS, "")
     row.update(photo=photo.name, kind=kind, image=str(final), status=PENDING)
@@ -324,22 +316,21 @@ def process_row(ctx: IntakeContext, photo: Path, kind: str) -> tuple[ReviewRow, 
         png = ctx.to_png(photo)
         fields = ctx.process_photo(png)
         if kind == "loco":
-            from car_paths import CARD_FILL_PRINT_DIR
-            from loco_backdrop import loco_picture
-
-            fields["crop_status"] = loco_picture(png, final, CARD_FILL_PRINT_DIR / f"{photo.stem}.png")
+            fields["crop_status"] = loco.loco_picture(png, photo_paths(png.parent, ctx.FINAL_DIR), CONFIG).status
     except PHOTO_FAILURES as err:  # one bad photo must not stop the batch
         row.update(image="", flags="process-failed", note=str(err)[:200])
         print(f"  failed: {row['note']}")
         return row, False
     row.update({k: v for k, v in fields.items() if k in row})
-    row["blur"] = f"{blur_score(final):.0f}" if final.is_file() else ""
+    row["blur"] = f"{image.blur_score(final):.0f}" if final.is_file() else ""
     row["roster_id"] = ctx.guess_roster_id(row, kind)
     return row, True
 
 
 def cmd_review(args: argparse.Namespace, ctx: IntakeContext) -> int:
     """Stage 1. ``ctx`` is the cars module: it supplies the photo processing and repository."""
+    import card_plugin  # before the photos move: a missing plugin stops here
+
     take_in(ctx.INCOMING_DIR, ctx.IMAGES_DIR, ctx.IMAGE_SUFFIXES)
     rows, _ = ctx.read_rows()
     photos = photos_to_review(ctx.IMAGES_DIR, rows, ctx.IMAGE_SUFFIXES)
@@ -361,9 +352,7 @@ def cmd_review(args: argparse.Namespace, ctx: IntakeContext) -> int:
             row["flags"] = ";".join(flag_row(row, known_roads, rows, ctx.find_car, seen))
         review.append(row)
     write_csv(out / "review.csv", REVIEW_COLUMNS, review)
-    import crop_picker
-
-    crop_picker.prepare(out, review, ctx)
+    card_plugin.prepare_picker(out, review, ctx)
     contact_sheet(out / "review.html", review)
     flagged = sum(1 for r in review if r["flags"])
     print(f"\n{len(review)} photos, {flagged} flagged. Sheet: {out / 'review.html'}")
@@ -434,10 +423,10 @@ def cmd_kind(args: argparse.Namespace, ctx: IntakeContext) -> int:
             r["kind"] = args.kind
             r["roster_id"] = ctx.guess_roster_id(r, args.kind)
             r["flags"] = ";".join(f for f in r["flags"].split(";") if f and f not in KIND_FLAGS)
-    import crop_picker
+    import card_plugin
 
-    if (path.parent / crop_picker.DATA_FILE).is_file():  # the picker shows a loco as taken
-        crop_picker.prepare(path.parent, rows, ctx)
+    if (path.parent / card_plugin.picker.DATA_FILE).is_file():  # the picker shows a loco as taken
+        card_plugin.prepare_picker(path.parent, rows, ctx)
     write_csv(path, REVIEW_COLUMNS, rows)
     contact_sheet(batch_dir(args.batch) / "review.html", rows)
     print(f"Set {len(args.photos)} photos to {args.kind}.")
@@ -612,14 +601,43 @@ def cmd_sheet_import(args: argparse.Namespace, ctx: IntakeContext) -> int:
     for r in new:
         if r["status"] not in (PENDING, APPROVED, "rejected"):
             raise CardPipelineError(f"{r['photo']}: status must be pending, approved or rejected.")
-    import crop_picker
+    import card_plugin
 
     for r, before in zip(new, old):  # a crop picked on the page re-cuts the card image
         r["crop"] = r.get("crop", "")
         if r["crop"] and r["crop"] != before.get("crop", ""):
-            print(f"  {r['photo']}: new crop {r['crop']} -> {crop_picker.apply(r, ctx)}")
+            print(f"  {r['photo']}: new crop {r['crop']} -> {card_plugin.recut(path.parent, r, ctx)}")
     refresh_rows(new, ctx, only_pending=False)  # you may have edited approved rows too
     write_csv(path, REVIEW_COLUMNS, new)
     contact_sheet(batch_dir(args.batch) / "review.html", new)
     print(f"Imported {len(new)} rows. Approved: {sum(r['status'] == APPROVED for r in new)}.")
+    return 0
+
+
+def cmd_crop(args: argparse.Namespace, ctx: IntakeContext) -> int:
+    """Add the crop picker to a batch's review page, or re-cut one photo's card image to a box."""
+    import card_plugin
+
+    batch = batch_dir(args.batch)
+    path = batch / "review.csv"
+    if not path.is_file():
+        raise CardPipelineError(f"No batch {args.batch} ({path})")
+    rows = read_csv(path)
+    for r in rows:
+        r.setdefault("crop", "")
+    if args.photo is None:
+        ready = card_plugin.prepare_picker(batch, rows, ctx, force=args.refresh)
+        contact_sheet(batch / "review.html", rows)
+        print(f"Picker ready for {ready} photos. Open {batch / 'review.html'}")
+        return 0
+    if args.box is None:
+        raise CardPipelineError("Give the box too: cars.py crop BATCH PHOTO X,Y,W,H[,ANGLE]")
+    row = next((r for r in rows if r["photo"] == args.photo), None)
+    if row is None:
+        raise CardPipelineError(f"Not in the batch: {args.photo}")
+    row["crop"] = args.box
+    final = card_plugin.recut(batch, row, ctx)
+    write_csv(path, REVIEW_COLUMNS, rows)
+    contact_sheet(batch / "review.html", rows)
+    print(f"{row['photo']}: new card image {final} (blur {row['blur']}). Check it by eye.")
     return 0
