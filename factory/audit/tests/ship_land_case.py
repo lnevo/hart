@@ -180,6 +180,7 @@ class LandCase(unittest.TestCase):
             "factory/agent",
             "factory/audit",
             "factory/pipeline",
+            "factory/status",
             "factory/land",
             "tools/hartlib",
         ):
