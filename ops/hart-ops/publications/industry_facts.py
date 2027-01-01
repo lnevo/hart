@@ -51,7 +51,6 @@ LOGOS = DATA.parent / "operator_logos/party_logo_map.json"
 NAME_ONLY = {
     "hillman_coal",
     "pittsburgh_forge",
-    "r_p_coal",
     "washington_steel",
 }
 COMMODITIES = DATA / "sts_snapshot/commodities.json"

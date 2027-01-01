@@ -3136,6 +3136,7 @@
     "R&P Coal (Brady Twp, PA)": {
       "about": "The Rochester and Pittsburgh Coal Company was formed in 1881 to mine coal in western Pennsylvania. It ran the Helvetia mine in Brady Township, Clearfield County.",
       "today": "Bought by Consol in 1998",
+      "logo": "r_p_coal",
       "bills": [
         {
           "way": "ships",
