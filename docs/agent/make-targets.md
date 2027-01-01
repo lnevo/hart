@@ -336,6 +336,12 @@ Rebuilds every panel drawn from the schematic, in order. `CHECK=1` only checks, 
 
 Waits for this checkout's `make panels BG=1` job, prints its log's end and exits with its code.
 
+### plan-swap
+
+`make plan-swap PLAN=<file.any> VERSION=5.6N`
+
+Swaps the AnyRail plan the railroad is built from: names it in `plan.json`, reads its track graphs, carries the numbers of the switches that moved, runs `make panels`, and lists the hand edits and the owner's approvals that are left. Run it again after a hand step. It never approves, deploys or touches a host. Steps: [A new plan](../../wiki/pipelines/schematic-panels.md#a-new-plan).
+
 ### wiring-freeze
 
 `make wiring-freeze CP="CP 107"`
